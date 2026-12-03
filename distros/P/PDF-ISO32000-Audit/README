@@ -1,0 +1,41 @@
+PDF-ISO32000-Audit version 1.00
+===============================
+
+Pure-Perl ISO 32000 PDF binary inspector, ISO 14289-1 (PDF/UA-1) accessibility
+auditor, incremental-update sanitizer, and ECMA-424 CycloneDX v1.6 SBOM/CBOM
+generator.
+
+FEATURES
+
+  * Zero XS / zero non-core CPAN dependencies (runs on any Perl 5.14+ runtime).
+  * Inspects %PDF-1.x / %PDF-2.0 headers, high-bit binary markers, Linearized
+    dictionaries, classic xref tables vs. /Type /XRef streams, and active-content
+    vectors (/JavaScript, /OpenAction, /Launch, /EmbeddedFiles, /XFA).
+  * Audits ISO 14289-1 (PDF/UA-1) Matterhorn Protocol checkpoints (/Marked true,
+    /StructTreeRoot, BCP-47 /Lang, /DisplayDocTitle, pdfuaid:part, /Tabs /S).
+  * Detects hidden incremental-save revisions across multiple %%EOF boundaries
+    and sanitizes streams back to baseline revisions.
+  * Emits ECMA-424 CycloneDX v1.6 Document SBOM & Cryptographic BOM (CBOM) JSON.
+  * Ships with the `pdf-iso32000-audit` CLI utility.
+
+INSTALLATION
+
+    perl Makefile.PL
+    make
+    make test
+    make install
+
+WEB REFERENCE SUITE
+
+    https://utilvo.com/pdf-tools
+    https://utilvo.com/pdf-tools/pdf-accessibility-checker
+
+AUTHOR
+
+    Islam Ayoub (UTILVO) <info@utilvo.com>
+
+LICENSE AND COPYRIGHT
+
+    Copyright (c) 2026 Islam Ayoub / Utilvo.
+    This software is free software; you can redistribute it and/or modify it
+    under the same terms as Perl itself.

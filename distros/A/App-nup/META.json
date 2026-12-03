@@ -62,11 +62,11 @@
    "provides" : {
       "App::nup" : {
          "file" : "lib/App/nup.pm",
-         "version" : "1.26"
+         "version" : "1.27"
       },
       "App::optex::up" : {
          "file" : "lib/App/optex/up.pm",
-         "version" : "1.26"
+         "version" : "1.27"
       }
    },
    "release_status" : "stable",
@@ -81,7 +81,7 @@
          "web" : "https://github.com/tecolicom/App-nup"
       }
    },
-   "version" : "1.26",
+   "version" : "1.27",
    "x_contributors" : [
       "Kazumasa Utashiro <kaz@utashiro.com>",
       "renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>"

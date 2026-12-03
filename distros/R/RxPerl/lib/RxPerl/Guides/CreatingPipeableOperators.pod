@@ -109,7 +109,7 @@ resulting in smaller code as follows:
     }
 
 Circumstances might be such that you may want to add a callback to be executed when the outer subscription
-terminates (by means of error/complete or unsubscribe) before the the C<< $source->subscribe >> call is made.
+terminates (by means of error/complete or unsubscribe) before the C<< $source->subscribe >> call is made.
 To achieve this, do:
 
     $subscriber->subscription->add($callback);

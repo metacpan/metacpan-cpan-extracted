@@ -50,7 +50,7 @@ nup - n-up, multi-column paged output for commands and files
 
 # VERSION
 
-Version 1.25
+Version 1.26
 
 # DESCRIPTION
 
@@ -236,8 +236,9 @@ mode too:
         nup -L *.txt
 
     With `--no-paginate` and one input, which has nothing to put on the
-    right, this option is ignored.  It cannot be used with rows (`-R`,
-    `-C2,2`, `-G`) or PDF output (`-T`, `-o` with `.pdf`).
+    right, and with `-o`, which writes the pages as without it, this
+    option is ignored.  It cannot be used with rows (`-R`, `-C2,2`,
+    `-G`) or PDF output (`-T`).
     `--auto-paginate` is ignored.  The pages are laid out once, for the
     height of the terminal at that time.
 
@@ -535,8 +536,8 @@ by the line as usual.  `e` and `y` are left to move by the line.
     puts it on `l`, `.`, the right arrow and ESC-), in place of `right-scroll`,
     which goes on past the end.
 
-`-L` runs `less --align-shift --version` to see the version of
-`less`, and whether it has the option below.
+`nup` runs `less` with `--version` and the options below to see its
+version, and whether it has them.
 
 ## The Build in tecolicom/tap
 
@@ -552,6 +553,9 @@ two options:
     stay in place.  _N_ is the lines of a record; `-1` is the height
     of the screen less the prompt line, which is the height of the pages
     of `nup`.  A repeated search goes on from the next record.
+    `nup` adds `--align-record=-1` when the output has pages and the
+    `less` has it, unless the option is given in the pager command or in
+    `LESS`.
 
 - **--align-shift**
 
@@ -577,10 +581,9 @@ the `less` of Homebrew, which has the same command name:
 
     brew install tecolicom/tap/less
 
-With either, use `--align-record` for the pages:
+With either, `--file-size` can be used in place of `+Gg`:
 
     export NUP_PAGER="less --file-size"
-    export NUP_PAGE_PAGER="less --file-size --align-record=-1"
 
 # ENVIRONMENT
 

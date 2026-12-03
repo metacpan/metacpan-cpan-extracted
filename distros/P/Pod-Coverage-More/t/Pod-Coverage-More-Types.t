@@ -6,7 +6,7 @@ use warnings FATAL => q{all};
 use Test2::V1 -i;    ## no critic (ProhibitUnusedImports) -i imports every tool, which the policy cannot see
 use Test2::Plugin::NoWarnings;
 
-use Pod::Coverage::More::Types qw{type_of_value type_of_usage type_named};
+use Pod::Coverage::More::Types qw{type_of_value type_of_usage type_named type_of_plural};
 
 # The name of a constraint, or a dash when there is none, so a failure shows both sides as text.
 sub name_of {
@@ -55,6 +55,17 @@ subtest type_named => sub {
     is( name_of( type_named('NoSuchType') ),                        q{-},                "a name that no library has" );
     is( name_of( type_named(undef) ),                               q{-},                "no name" );
     is( name_of( type_named('fail2ban reads C<%> as a variable') ), q{-},                "prose with a % in it names no type, and warns of nothing" );
+};
+
+subtest type_of_plural => sub {
+    is( name_of( type_of_plural('strings') ),   'Str',      "the plural of a POD type word" );
+    is( name_of( type_of_plural('HASHES') ),    'HashRef',  "in any case, as a container word names a reference to one" );
+    is( name_of( type_of_plural('HashRefs') ),  'HashRef',  "the plural of the name of a type of Types::Standard" );
+    is( name_of( type_of_plural('Ints') ),      'Int',      "however short" );
+    is( name_of( type_of_plural('ArrayRefs') ), 'ArrayRef', "and a reference" );
+    is( name_of( type_of_plural('string') ),    q{-},       "a singular is no plural" );
+    is( name_of( type_of_plural('paths') ),     q{-},       "the plural of a word that names no type" );
+    is( name_of( type_of_plural(undef) ),       q{-},       "no name" );
 };
 
 done_testing;

@@ -2,7 +2,6 @@
 .cirrus.yml
 .github/workflows/testsuite.yml
 .gitignore
-.travis.yml
 .whitesource
 Call/Call.pm
 Call/Call.xs

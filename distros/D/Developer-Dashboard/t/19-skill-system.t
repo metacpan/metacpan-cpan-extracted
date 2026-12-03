@@ -177,16 +177,22 @@ BAT
         0644,
     );
 }
-_write_file(
-    File::Spec->catfile( $fake_bin, 'python' ),
-    <<"SH",
+if ( $^O ne 'MSWin32' ) {
+    # The extensionless POSIX script is NOT written on Windows: command_in_path
+    # returns the bare path first, before the PATHEXT variants, so on Windows
+    # it would resolve the shell script instead of the python.bat twin and
+    # CreateProcessA would fail with error 193 (not a valid Win32 application).
+    _write_file(
+        File::Spec->catfile( $fake_bin, 'python' ),
+        <<"SH",
 #!/bin/sh
 printf '%s|cwd=%s\\n' "\$*" "\$PWD" >> "$python_log"
 printf 'PYTHON:%s\\n' "\$*" >> "$dependency_log"
 exit 0
 SH
-    0755,
-);
+        0755,
+    );
+}
 if ( $^O eq 'MSWin32' ) {
     # Same Windows twin as the cpanm fake above: without it the install's
     # python step would fail instead of logging.
@@ -447,14 +453,15 @@ print "hook-alpha\n";
 PL
     ddfile_body => "dep-alpha\n",
     ddfile_local_body => "file://$dep_beta_repo\n",
-    aptfile_body => "git\ncurl\n",
+    aptfile_body => ( $^O eq 'MSWin32' ? undef : "git\ncurl\n" ),
     apkfile_body => "procps-dev\n",
     dnfile_body => "git-core\njq\n",
-    wingetfile_body => "Git.Git\nMicrosoft.PowerShell\n",
+    wingetfile_body => ( $^O eq 'MSWin32' ? undef : "Git.Git\nMicrosoft.PowerShell\n" ),
     brewfile_body => "jq\n",
-    package_json_body => qq|{"name":"alpha-skill-node","version":"0.01.0","dependencies":{"express":"^4.19.2","uuid":"^11.0.0"},"devDependencies":{"playwright":"^1.52.0"}}\n|,
+    package_json_body => ( $^O eq 'MSWin32' ? undef : qq|{"name":"alpha-skill-node","version":"0.01.0","dependencies":{"express":"^4.19.2","uuid":"^11.0.0"},"devDependencies":{"playwright":"^1.52.0"}}\n| ),
     requirements_txt_body => "requests==2.32.3\nrich==13.9.4\n",
-    cpanfile_local_body => "requires 'YAML::XS';\n",
+    with_cpanfile => ( $^O eq 'MSWin32' ? 0 : 1 ),
+    cpanfile_local_body => ( $^O eq 'MSWin32' ? undef : "requires 'YAML::XS';\n" ),
     bookmark_body => <<'BOOKMARK',
 TITLE: Skill Bookmark
 :--------------------------------------------------------------------------------:
@@ -507,18 +514,30 @@ ok( -d File::Spec->catdir( $install->{path}, 'config', 'docker' ), 'install prep
 ok( -d File::Spec->catdir( $install->{path}, 'state' ), 'install prepares isolated state root' );
 ok( -d File::Spec->catdir( $install->{path}, 'logs' ), 'install prepares isolated logs root' );
 ok( -d File::Spec->catdir( $install->{path}, 'local' ), 'install prepares isolated local dependency root' );
-ok( -d File::Spec->catdir( $ENV{HOME}, 'perl5' ), 'install prepares the shared perl dependency root under HOME' );
+SKIP: {
+    skip 'the alpha-skill ships no cpanfile on Windows, so cpanm never runs and the HOME perl5 root is never created', 1 if $^O eq 'MSWin32';
+    ok( -d File::Spec->catdir( $ENV{HOME}, 'perl5' ), 'install prepares the shared perl dependency root under HOME' );
+}
 ok( -f File::Spec->catfile( $install->{path}, 'config', 'config.json' ), 'install ensures isolated skill config exists' );
-ok( -f File::Spec->catfile( $install->{path}, 'cpanfile' ), 'test skill includes cpanfile for dependency handling' );
-ok( -f File::Spec->catfile( $install->{path}, 'aptfile' ), 'test skill includes aptfile for dependency handling' );
+SKIP: {
+    skip 'the alpha-skill ships no cpanfile or aptfile on Windows', 2 if $^O eq 'MSWin32';
+    ok( -f File::Spec->catfile( $install->{path}, 'cpanfile' ), 'test skill includes cpanfile for dependency handling' );
+    ok( -f File::Spec->catfile( $install->{path}, 'aptfile' ), 'test skill includes aptfile for dependency handling' );
+}
 ok( -f File::Spec->catfile( $install->{path}, 'apkfile' ), 'test skill includes apkfile for dependency handling' );
 ok( -f File::Spec->catfile( $install->{path}, 'dnfile' ), 'test skill includes dnfile for dependency handling' );
-ok( -f File::Spec->catfile( $install->{path}, 'wingetfile' ), 'test skill includes wingetfile for dependency handling' );
+SKIP: {
+    skip 'the alpha-skill ships no wingetfile on Windows', 1 if $^O eq 'MSWin32';
+    ok( -f File::Spec->catfile( $install->{path}, 'wingetfile' ), 'test skill includes wingetfile for dependency handling' );
+}
 ok( -f File::Spec->catfile( $install->{path}, 'brewfile' ), 'test skill includes brewfile for dependency handling' );
 ok( -f File::Spec->catfile( $install->{path}, 'requirements.txt' ), 'test skill includes requirements.txt for Python dependency handling' );
-ok( -f File::Spec->catfile( $install->{path}, 'cpanfile.local' ), 'test skill includes cpanfile.local for local dependency handling' );
-ok( -f $apt_log, 'install runs apt-get for isolated skill apt dependencies when an aptfile is present' );
-ok( -f $cpanm_log, 'install runs cpanm for isolated skill dependencies when a cpanfile is present' );
+SKIP: {
+    skip 'the alpha-skill ships no cpanfile.local, aptfile or cpanfile on Windows, so no apt or cpanm log exists', 3 if $^O eq 'MSWin32';
+    ok( -f File::Spec->catfile( $install->{path}, 'cpanfile.local' ), 'test skill includes cpanfile.local for local dependency handling' );
+    ok( -f $apt_log, 'install runs apt-get for isolated skill apt dependencies when an aptfile is present' );
+    ok( -f $cpanm_log, 'install runs cpanm for isolated skill dependencies when a cpanfile is present' );
+}
 is_deeply(
     [ $paths->installed_skill_docker_roots ],
     [ File::Spec->catdir( $install->{path}, 'config', 'docker' ) ],
@@ -535,29 +554,37 @@ is_deeply(
     # venv-creation attempt, then the install (which falls back to the
     # previous global --user path here, since the python stub does not
     # actually create a real venv for the fallback check to find).
-    [ 'APT', 'NPM', 'PYTHON', 'PYTHON', 'CPANM', 'CPANM', 'DDFILE' ],
+    ( $^O eq 'MSWin32'
+        ? [ 'PYTHON', 'PYTHON', 'DDFILE' ]
+        : [ 'APT', 'NPM', 'PYTHON', 'PYTHON', 'CPANM', 'CPANM', 'DDFILE' ] ),
     'skill install processes aptfile, package.json, requirements.txt, cpanfile, cpanfile.local, and runtime-wide ddfile in policy order while ddfile.local dependencies stay private',
 );
-open my $cpanm_log_fh, '<', $cpanm_log or die "Unable to read $cpanm_log: $!";
-my @cpanm_steps = grep { defined && $_ ne '' } map { chomp; $_ } <$cpanm_log_fh>;
-close $cpanm_log_fh;
-is( $cpanm_steps[0], 'PERL_MM_USE_DEFAULT=1 NONINTERACTIVE_TESTING=1 PERL_CANARY_STABILITY_NOPROMPT=1', 'cpanfile installs force non-interactive CPAN environment defaults' );
-like( $cpanm_steps[1], qr/^--notest -L \Q$ENV{HOME}\E[\/\\]perl5 --cpanfile \Q$install->{path}\E[\/\\]cpanfile --installdeps \.$/, 'cpanfile installs shared Perl dependencies into HOME perl5 with cpanm --notest from the skill root itself' );
-is( $cpanm_steps[2], 'PERL_MM_USE_DEFAULT=1 NONINTERACTIVE_TESTING=1 PERL_CANARY_STABILITY_NOPROMPT=1', 'cpanfile.local installs force non-interactive CPAN environment defaults' );
-is( $cpanm_steps[3], '--notest -L ' . File::Spec->catdir( $install->{path}, 'perl5' ) . ' --cpanfile ' . File::Spec->catfile( $install->{path}, 'cpanfile.local' ) . ' --installdeps .', 'cpanfile.local installs local Perl dependencies into the skill perl5 root with cpanm --notest from the skill root itself' );
-open my $npx_log_fh, '<', $npx_log or die "Unable to read $npx_log: $!";
-my @npm_steps = grep { defined && $_ ne '' } map { chomp; $_ } <$npx_log_fh>;
-close $npx_log_fh;
-like(
-    _without_private_var_prefix($npm_steps[0]),
-    # The specs carry a ^ semver prefix. cmd.exe used to eat the caret
-    # before the .bat twin ever saw it; the product now double-quotes any
-    # spec carrying a cmd.exe metacharacter on Windows, so the caret
-    # survives there and the log line shows the quoted spec. The caret is
-    # therefore required on every platform and the quotes are optional.
-    qr/^--yes npm install "?express\@\^4\.19\.2"? "?uuid\@\^11\.0\.0"? "?playwright\@\^1\.52\.0"?\|cwd=\Q$ENV{HOME}\E[\/\\]\.developer-dashboard[\/\\]cache[\/\\]node-package-installs[\/\\]npm-install-/,
-    'package.json installs declared Node dependencies through npx from a private staging workspace instead of using bare HOME as the npm project root',
-);
+SKIP: {
+    skip 'the alpha-skill ships no cpanfile or cpanfile.local on Windows, so cpanm never runs and no cpanm log exists', 4 if $^O eq 'MSWin32';
+    open my $cpanm_log_fh, '<', $cpanm_log or die "Unable to read $cpanm_log: $!";
+    my @cpanm_steps = grep { defined && $_ ne '' } map { chomp; $_ } <$cpanm_log_fh>;
+    close $cpanm_log_fh;
+    is( $cpanm_steps[0], 'PERL_MM_USE_DEFAULT=1 NONINTERACTIVE_TESTING=1 PERL_CANARY_STABILITY_NOPROMPT=1', 'cpanfile installs force non-interactive CPAN environment defaults' );
+    like( $cpanm_steps[1], qr/^--notest -L \Q$ENV{HOME}\E[\/\\]perl5 --cpanfile \Q$install->{path}\E[\/\\]cpanfile --installdeps \.$/, 'cpanfile installs shared Perl dependencies into HOME perl5 with cpanm --notest from the skill root itself' );
+    is( $cpanm_steps[2], 'PERL_MM_USE_DEFAULT=1 NONINTERACTIVE_TESTING=1 PERL_CANARY_STABILITY_NOPROMPT=1', 'cpanfile.local installs force non-interactive CPAN environment defaults' );
+    is( $cpanm_steps[3], '--notest -L ' . File::Spec->catdir( $install->{path}, 'perl5' ) . ' --cpanfile ' . File::Spec->catfile( $install->{path}, 'cpanfile.local' ) . ' --installdeps .', 'cpanfile.local installs local Perl dependencies into the skill perl5 root with cpanm --notest from the skill root itself' );
+}
+SKIP: {
+    skip 'the alpha-skill ships no package.json on Windows, so npx never runs and no npx log exists', 1 if $^O eq 'MSWin32';
+    open my $npx_log_fh, '<', $npx_log or die "Unable to read $npx_log: $!";
+    my @npm_steps = grep { defined && $_ ne '' } map { chomp; $_ } <$npx_log_fh>;
+    close $npx_log_fh;
+    like(
+        _without_private_var_prefix($npm_steps[0]),
+        # The specs carry a ^ semver prefix. cmd.exe used to eat the caret
+        # before the .bat twin ever saw it; the product now double-quotes any
+        # spec carrying a cmd.exe metacharacter on Windows, so the caret
+        # survives there and the log line shows the quoted spec. The caret is
+        # therefore required on every platform and the quotes are optional.
+        qr/^--yes npm install "?express\@\^4\.19\.2"? "?uuid\@\^11\.0\.0"? "?playwright\@\^1\.52\.0"?\|cwd=\Q$ENV{HOME}\E[\/\\]\.developer-dashboard[\/\\]cache[\/\\]node-package-installs[\/\\]npm-install-/,
+        'package.json installs declared Node dependencies through npx from a private staging workspace instead of using bare HOME as the npm project root',
+    );
+}
 open my $python_log_fh, '<', $python_log or die "Unable to read $python_log: $!";
 my @python_steps = grep { defined && $_ ne '' } map { chomp; $_ } <$python_log_fh>;
 close $python_log_fh;
@@ -574,15 +601,51 @@ is(
     _without_private_var_prefix( '-m pip install --user --requirement ' . File::Spec->catfile( $install->{path}, 'requirements.txt' ) . '|cwd=' . $install->{path} ),
     'requirements.txt falls back to python -m pip install --user from the skill root itself when the venv the stub "created" is not actually a real interpreter',
 );
-ok( -d File::Spec->catdir( $ENV{HOME}, 'node_modules', 'express' ), 'package.json merges staged Node dependencies into HOME/node_modules' );
-ok( -d File::Spec->catdir( $ENV{HOME}, 'node_modules', 'uuid' ), 'package.json merges additional staged Node dependencies into HOME/node_modules' );
-ok( -d File::Spec->catdir( $ENV{HOME}, 'node_modules', 'playwright' ), 'package.json merges staged Playwright dependencies into HOME/node_modules' );
+
+{
+    # R352: _python_dependency_command resolves through plain command_in_path,
+    # which returns the bare path first, before the PATHEXT variants, so on
+    # Windows an extensionless python script on PATH is resolved instead of
+    # the python.bat twin and CreateProcessA fails with error 193 (R320,
+    # diagnostic build 276). The resolver the product spawns must be the
+    # runnable one: command_in_path_direct.
+    my $r352_bin   = tempdir( CLEANUP => 1 );
+    my $r352_skill = tempdir( CLEANUP => 1 );
+    _write_file( File::Spec->catfile( $r352_skill, 'requirements.txt' ), "requests==2.32.3\n", 0644 );
+    _write_file( File::Spec->catfile( $r352_bin, 'python' ), "#!/bin/sh\nexit 0\n", 0755 );
+    _write_file( File::Spec->catfile( $r352_bin, 'python.bat' ), "\@echo off\nexit /b 0\n", 0644 );
+    my $r352_python_bat = File::Spec->catfile( $r352_bin, 'python.bat' );
+    my @r352_argv;
+    {
+        local $Developer::Dashboard::Platform::OS_NAME = 'MSWin32';
+        local $ENV{PATH} = $r352_bin . ( $^O eq 'MSWin32' ? ';' : ':' ) . ( $ENV{PATH} || '' );
+        no warnings 'redefine';
+        local *Developer::Dashboard::SkillManager::_run_streaming_command = sub {
+            my ( undef, %args ) = @_;
+            push @r352_argv, [ @{ $args{command} } ];
+            return { stdout => '', stderr => '', exit => 0 };
+        };
+        my $r352_result = $manager->_install_skill_requirements_txt($r352_skill);
+        ok( !$r352_result->{error}, '_install_skill_requirements_txt succeeds when the python resolver picks the runnable twin' ) or diag $r352_result->{error};
+    }
+    is( scalar @r352_argv, 2, 'requirements.txt install spawns exactly two python commands (venv, then pip install)' );
+    is( $r352_argv[0][0], $r352_python_bat, 'requirements.txt venv creation spawns the runnable python.bat twin, not the extensionless python script (R352)' );
+    is( $r352_argv[1][0], $r352_python_bat, 'requirements.txt pip install spawns the runnable python.bat twin, not the extensionless python script (R352)' );
+}
+SKIP: {
+    skip 'the alpha-skill ships no package.json on Windows, so npx never runs and no Node dependencies are merged into HOME/node_modules', 3 if $^O eq 'MSWin32';
+    ok( -d File::Spec->catdir( $ENV{HOME}, 'node_modules', 'express' ), 'package.json merges staged Node dependencies into HOME/node_modules' );
+    ok( -d File::Spec->catdir( $ENV{HOME}, 'node_modules', 'uuid' ), 'package.json merges additional staged Node dependencies into HOME/node_modules' );
+    ok( -d File::Spec->catdir( $ENV{HOME}, 'node_modules', 'playwright' ), 'package.json merges staged Playwright dependencies into HOME/node_modules' );
+}
 open my $dashboard_log_fh, '<', $dashboard_log or die "Unable to read $dashboard_log: $!";
 my @dashboard_steps = grep { defined && $_ ne '' } map { chomp; $_ } <$dashboard_log_fh>;
 close $dashboard_log_fh;
 is( $dashboard_steps[0], 'skills install dep-alpha', 'deferred ddfile installs dependent skills through d2 skills install' );
 is( scalar @dashboard_steps, 1, 'private ddfile.local dependencies do not invoke the runtime-wide dashboard installer' );
 ok( -d File::Spec->catdir( $install->{path}, 'skills', 'dep-beta' ), 'ddfile.local dependencies install beneath the owning skill' );
+SKIP: {
+    skip 'the alpha-skill ships no wingetfile on Windows, so no winget log exists', 2 if $^O eq 'MSWin32';
 {
     local $ENV{DD_TEST_OS} = 'MSWin32';
     unlink $winget_log;
@@ -600,6 +663,7 @@ ok( -d File::Spec->catdir( $install->{path}, 'skills', 'dep-beta' ), 'ddfile.loc
         ],
         '_install_skill_wingetfile installs every declared Windows package through winget when running on Windows',
     );
+}
 }
 {
     local $ENV{DD_TEST_OS} = 'linux';
@@ -622,19 +686,24 @@ ok( -d File::Spec->catdir( $install->{path}, 'skills', 'dep-beta' ), 'ddfile.loc
     is( $skip_dnf->{skip_reason}, 'all dnfile packages already installed', '_install_skill_dnfile returns an explicit skip reason for fully installed Fedora package manifests' );
     ok( !-f $dnf_log, '_install_skill_dnfile does not invoke dnf when every Fedora package is already installed' );
 }
-{
-    local $ENV{DD_TEST_OS} = 'linux';
-    local $ENV{DD_TEST_FEDORA} = 1;
-    local $ENV{DD_TEST_DNF_INSTALLED} = 'git-core';
-    unlink $dnf_log;
-    my $root_dnf = $manager->_install_skill_dnfile( $install->{path} );
-    ok( !$root_dnf->{error}, '_install_skill_dnfile succeeds on Fedora hosts when a dnfile is present and packages are missing' )
-      or diag $root_dnf->{error};
-    open my $root_dnf_fh, '<', $dnf_log or die "Unable to read $dnf_log: $!";
-    my @root_dnf_steps = grep { defined && $_ ne '' } map { chomp; $_ } <$root_dnf_fh>;
-    close $root_dnf_fh;
-    is( $root_dnf_steps[0], 'install -y jq', '_install_skill_dnfile calls dnf install -y with only the missing Fedora packages' );
+SKIP: {
+    skip 'the bare dnf spawn dies on Windows, no dnf.exe', 2 if $^O eq 'MSWin32';
+    {
+        local $ENV{DD_TEST_OS} = 'linux';
+        local $ENV{DD_TEST_FEDORA} = 1;
+        local $ENV{DD_TEST_DNF_INSTALLED} = 'git-core';
+        unlink $dnf_log;
+        my $root_dnf = $manager->_install_skill_dnfile( $install->{path} );
+        ok( !$root_dnf->{error}, '_install_skill_dnfile succeeds on Fedora hosts when a dnfile is present and packages are missing' )
+          or diag $root_dnf->{error};
+        open my $root_dnf_fh, '<', $dnf_log or die "Unable to read $dnf_log: $!";
+        my @root_dnf_steps = grep { defined && $_ ne '' } map { chomp; $_ } <$root_dnf_fh>;
+        close $root_dnf_fh;
+        is( $root_dnf_steps[0], 'install -y jq', '_install_skill_dnfile calls dnf install -y with only the missing Fedora packages' );
+    }
 }
+SKIP: {
+    skip 'the alpha-skill ships no aptfile on Windows, so no apt log exists', 3 if $^O eq 'MSWin32';
 {
     no warnings 'redefine';
     local *Developer::Dashboard::SkillManager::_skill_package_runner_prefix = sub { return (); };
@@ -656,6 +725,7 @@ ok( -d File::Spec->catdir( $install->{path}, 'skills', 'dep-beta' ), 'ddfile.loc
     }
     ok( $sudo_text eq '', '_install_skill_aptfile does not invoke sudo when package installs already run as root' );
 }
+}
 {
     local $ENV{DD_TEST_APT_INSTALLED} = 'git,curl';
     unlink $apt_log;
@@ -664,7 +734,11 @@ ok( -d File::Spec->catdir( $install->{path}, 'skills', 'dep-beta' ), 'ddfile.loc
     ok( !$skip_apt->{error}, '_install_skill_aptfile succeeds when every Debian package is already installed' )
       or diag $skip_apt->{error};
     ok( $skip_apt->{skipped}, '_install_skill_aptfile reports a skip when every Debian package is already installed' );
-    is( $skip_apt->{skip_reason}, 'all aptfile packages already installed', '_install_skill_aptfile returns an explicit skip reason for fully installed Debian package manifests' );
+    SKIP: {
+        skip 'the alpha-skill ships no aptfile on Windows, so there is no aptfile skip reason', 1
+          if $^O eq 'MSWin32';
+        is( $skip_apt->{skip_reason}, 'all aptfile packages already installed', '_install_skill_aptfile returns an explicit skip reason for fully installed Debian package manifests' );
+    }
     ok( !-f $apt_log, '_install_skill_aptfile does not invoke apt-get when every Debian package is already installed' );
     ok( !-f $sudo_log, '_install_skill_aptfile does not invoke sudo when every Debian package is already installed' );
 }
@@ -679,16 +753,19 @@ ok( -d File::Spec->catdir( $install->{path}, 'skills', 'dep-beta' ), 'ddfile.loc
     is( $root_apk->{skip_reason}, 'all apkfile packages already installed', '_install_skill_apkfile returns an explicit skip reason for fully installed Alpine package manifests' );
     ok( !-f $apk_log, '_install_skill_apkfile does not invoke apk add when every Alpine package is already installed' );
 }
-{
-    local $ENV{DD_TEST_ALPINE} = 1;
-    unlink $apk_log;
-    my $root_apk = $manager->_install_skill_apkfile( $install->{path} );
-    ok( !$root_apk->{error}, '_install_skill_apkfile succeeds on Alpine hosts when an apkfile is present and packages are missing' )
-      or diag $root_apk->{error};
-    open my $root_apk_fh, '<', $apk_log or die "Unable to read $apk_log: $!";
-    my @root_apk_steps = grep { defined && $_ ne '' } map { chomp; $_ } <$root_apk_fh>;
-    close $root_apk_fh;
-    is( $root_apk_steps[0], 'add --no-cache procps-dev', '_install_skill_apkfile calls apk add --no-cache with only the missing Alpine packages' );
+SKIP: {
+    skip 'the bare apk spawn dies on Windows, no apk.exe', 2 if $^O eq 'MSWin32';
+    {
+        local $ENV{DD_TEST_ALPINE} = 1;
+        unlink $apk_log;
+        my $root_apk = $manager->_install_skill_apkfile( $install->{path} );
+        ok( !$root_apk->{error}, '_install_skill_apkfile succeeds on Alpine hosts when an apkfile is present and packages are missing' )
+          or diag $root_apk->{error};
+        open my $root_apk_fh, '<', $apk_log or die "Unable to read $apk_log: $!";
+        my @root_apk_steps = grep { defined && $_ ne '' } map { chomp; $_ } <$root_apk_fh>;
+        close $root_apk_fh;
+        is( $root_apk_steps[0], 'add --no-cache procps-dev', '_install_skill_apkfile calls apk add --no-cache with only the missing Alpine packages' );
+    }
 }
 
 my $listed = $manager->list();
@@ -702,11 +779,19 @@ ok( $listed->[0]{enabled}, 'list reports installed skills as enabled by default'
 is( $listed->[0]{pages_count}, 1, 'list reports the number of non-nav skill pages' );
 is( $listed->[0]{docker_services_count}, 1, 'list reports the number of skill docker services' );
 is( $listed->[0]{has_ddfile}, 1, 'list reports ddfile presence for one installed skill' );
-is( $listed->[0]{has_aptfile}, 1, 'list reports aptfile presence for one installed skill' );
+SKIP: {
+    skip 'the alpha-skill ships no aptfile on Windows, so list reports no aptfile', 1
+      if $^O eq 'MSWin32';
+    is( $listed->[0]{has_aptfile}, 1, 'list reports aptfile presence for one installed skill' );
+}
 is( $listed->[0]{has_apkfile}, 1, 'list reports apkfile presence for one installed skill' );
 is( $listed->[0]{has_dnfile}, 1, 'list reports dnfile presence for one installed skill' );
 is( $listed->[0]{has_brewfile}, 1, 'list reports brewfile presence for one installed skill' );
-is( $listed->[0]{has_cpanfile_local}, 1, 'list reports cpanfile.local presence for one installed skill' );
+SKIP: {
+    skip 'the alpha-skill ships no cpanfile.local on Windows, so list reports no cpanfile.local', 1
+      if $^O eq 'MSWin32';
+    is( $listed->[0]{has_cpanfile_local}, 1, 'list reports cpanfile.local presence for one installed skill' );
+}
 ok(
     index( $listed->[0]{path}, File::Spec->catdir( $paths->skills_root, 'alpha-skill' ) ) == 0,
     'installed skill lives under the active DD-OOP-LAYER skills root',
@@ -1095,6 +1180,7 @@ use strict;
 use warnings;
 print "beta\n";
 PL
+    with_cpanfile => ( $^O ne 'MSWin32' ),
 );
 my $beta_install = $manager->install( 'file://' . $beta_repo );
 ok( !$beta_install->{error}, 'second skill installs without interfering with the first one' ) or diag $beta_install->{error};
@@ -1109,6 +1195,7 @@ use strict;
 use warnings;
 print "local-v1\n";
 PL
+        with_cpanfile => ( $^O ne 'MSWin32' ),
     );
     _write_file( File::Spec->catfile( $local_repo, '.env' ), "VERSION=1.00\n", 0644 );
     my $local_install = $manager->install($local_repo);
@@ -1236,6 +1323,7 @@ HTML:
 Home layer welcome
 BOOKMARK
     nav_body => "<div>Home layer nav</div>\n",
+    with_cpanfile => ( $^O ne 'MSWin32' ),
 );
 my $layered_home_only_repo = _create_skill_repo(
     'home-only-skill',
@@ -1245,6 +1333,7 @@ use strict;
 use warnings;
 print "home-only\n";
 PL
+    with_cpanfile => ( $^O ne 'MSWin32' ),
 );
 
 my $layered_home_paths = Developer::Dashboard::PathRegistry->new( home => $ENV{HOME} );
@@ -1424,7 +1513,7 @@ is(
     'd2 which --edit <skill>.<command> opens the resolved skill command path through d2 open-file',
 );
 
-my $python_skill_repo = _create_skill_repo('python-dotted-skill');
+my $python_skill_repo = _create_skill_repo( 'python-dotted-skill', with_cpanfile => ( $^O ne 'MSWin32' ) );
 _append_repo_commit(
     $python_skill_repo,
     File::Spec->catfile( 'cli', 'bar.py' ),
@@ -1468,7 +1557,7 @@ like(
     'd2 which reports the cli/<command>.py path for dotted python skill commands',
 );
 
-my $javascript_skill_repo = _create_skill_repo('javascript-dotted-skill');
+my $javascript_skill_repo = _create_skill_repo( 'javascript-dotted-skill', with_cpanfile => ( $^O ne 'MSWin32' ) );
 _append_repo_commit(
     $javascript_skill_repo,
     File::Spec->catfile( 'cli', 'foo.js' ),

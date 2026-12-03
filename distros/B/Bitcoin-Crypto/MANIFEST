@@ -52,6 +52,9 @@ lib/Bitcoin/Crypto/PSBT/Map.pm
 lib/Bitcoin/Crypto/Role/Compressed.pm
 lib/Bitcoin/Crypto/Role/Key.pm
 lib/Bitcoin/Crypto/Role/Network.pm
+lib/Bitcoin/Crypto/Role/PSBT/Combiner.pm
+lib/Bitcoin/Crypto/Role/PSBT/Finalizer.pm
+lib/Bitcoin/Crypto/Role/PSBT/Signer.pm
 lib/Bitcoin/Crypto/Role/ShallowClone.pm
 lib/Bitcoin/Crypto/Role/SignVerify.pm
 lib/Bitcoin/Crypto/Role/WithDerivationPath.pm
@@ -64,6 +67,7 @@ lib/Bitcoin/Crypto/Script/Recognition.pm
 lib/Bitcoin/Crypto/Script/Runner.pm
 lib/Bitcoin/Crypto/Script/Transaction.pm
 lib/Bitcoin/Crypto/Script/Tree.pm
+lib/Bitcoin/Crypto/Script/Tree/Leaf.pm
 lib/Bitcoin/Crypto/Secret.pm
 lib/Bitcoin/Crypto/Tapscript.pm
 lib/Bitcoin/Crypto/Tapscript/Opcode.pm
@@ -119,6 +123,9 @@ t/PSBT/bip370-valid.t
 t/PSBT/bip371-invalid.t
 t/PSBT/bip371-valid.t
 t/PSBT/dump.t
+t/PSBT/edge-cases.t
+t/PSBT/integration.t
+t/PSBT/roles.t
 t/Script.t
 t/Script/Tree.t
 t/Script/addresses.t
@@ -138,6 +145,7 @@ t/Taproot/BIP342-minimalif.t
 t/Taproot/BIP342-op-success.t
 t/Taproot/BIP86.t
 t/Taproot/derivation.t
+t/Taproot/edge-cases.t
 t/Taproot/learnmeabitcoin.t
 t/Taproot/live-transactions.t
 t/Transaction/Signer/compat.t
@@ -163,6 +171,7 @@ t/Transaction/sign.t
 t/Transaction/taproot.t
 t/Types.t
 t/Util.t
+t/author-leaks.t
 t/author-pod-links.t
 t/author-pod-syntax.t
 t/blockchain.t

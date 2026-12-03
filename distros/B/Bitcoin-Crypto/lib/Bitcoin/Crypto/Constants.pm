@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Constants;
-$Bitcoin::Crypto::Constants::VERSION = '4.005';
+$Bitcoin::Crypto::Constants::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -401,7 +401,7 @@ Numeric BIP44 native SegWit purpose (BIP84)
 
 =head2 BIP44_TAPROOT_PURPOSE
 
-Numeric BIP44 native SegWit purpose (BIP86)
+Numeric BIP44 Taproot purpose (BIP86)
 
 =head2 UNITS_PER_COIN
 
@@ -507,6 +507,4 @@ A value used for marking bech32m serialization
 Whether the module currently uses BigInts (32-bit architecture compatibility).
 Can be forced to a true value by setting C<BITCOIN_CRYPTO_USE_BIGINTS>
 environmental variable.
-
-=head2
 

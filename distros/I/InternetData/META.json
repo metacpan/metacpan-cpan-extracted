@@ -67,6 +67,6 @@
          "web" : "https://github.com/internetdata/sdk-perl"
       }
    },
-   "version" : "v2.0.0",
+   "version" : "v2.1.0",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

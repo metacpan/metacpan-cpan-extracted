@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Transaction::Signer::Segwit;
-$Bitcoin::Crypto::Transaction::Signer::Segwit::VERSION = '4.005';
+$Bitcoin::Crypto::Transaction::Signer::Segwit::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -16,7 +16,7 @@ sub _finalize
 	my ($self) = @_;
 
 	$self->transaction->inputs->[$self->signing_index]->set_witness(
-		[reverse @{$self->_signature}]
+		[reverse @{$self->signature}]
 	);
 }
 

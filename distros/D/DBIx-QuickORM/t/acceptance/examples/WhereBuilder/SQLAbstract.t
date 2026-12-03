@@ -17,65 +17,59 @@ do_for_pg {
 
     {
         my $orm = DBIx::QuickORM->new(credentials => \%credentials);
-        my $add = sub { $orm->insert(users => {name => $_[0], email => $_[1]}) };
-        $add->('Ann', undef);                # 1
-        $add->('Bob', 'bob@example.com');    # 2
-        $add->('Bea', undef);                # 3
-        $add->('Cal', 'cal@example.com');    # 4
-        $add->('Bob', 'bob5@example.com');   # 5
-        $db->connect->do("SELECT setval('users_id_seq', 14)");
-        $add->('Bob', 'bob15@example.com');  # 15
-        $add->('Fay', 'fay@example.com');    # 16
-        $db->connect->do("SELECT setval('users_id_seq', 24)");
-        $add->('Gus', 'gus@example.com');    # 25
+
+        my @statements;
+        my $guard = on_execute { push @statements => $_[0] };
+        my $where = sub { $_[0]->all; $statements[-1] =~ s/^.* WHERE //r };
 
         # SYNOPSIS
         use DBIx::QuickORM::Value qw/sql/;
 
         my $users = $orm->handle('users');
 
-        my $like  = $users->where({name => {-like => 'B%'}});
-        my $range = $users->where({
-            id => {
-                '>' => 10,
-                '<' => 20,
-            },
-        });
-        my $in    = $users->where({id => {-in => [1, 2, 3]}});
-        my $any   = $users->where([{name => 'Bob'}, {email => undef}]);    # an arrayref is OR
+        my $like    = $users->where({name => {-like => 'B%'}});              # ( "name" LIKE ? )
+        my $range   = $users->where({id   => {'>'   => 10, '<' => 20}});     # ( ( "id" < ? AND "id" > ? ) )
+        my $in      = $users->where({id   => {-in   => [1, 2, 3]}});         # ( "id" IN ( ?, ?, ? ) )
+        my $any     = $users->where([{name => 'Bob'}, {email => undef}]);    # ( ( "name" = ? OR "email" IS NULL ) )
+        my $marker  = $users->where({id => {'>' => sql('? * 2', 5)}});       # ( "id" > ? * 2 )
+        my $literal = $users->where({id => \['> ?', [id => 10]]});           # ( "id" > ? )
+
+        # ( ( ( "id" = ? OR "id" > ? ) AND "name" = ? ) )
         my $mixed = $users->where({
             name => 'Bob',
-            -or  => [
-                {id => 2},
-                {id => {'>' => 10}},
-            ],
+            -or  => [{id => 2}, {id => {'>' => 10}}],
         });
 
-        # value markers anywhere, and SQL::Abstract's literal SQL
-        my $marker  = $users->where({id => {'>' => sql('? * 2', 5)}});
-        my $literal = $users->where({id => \['> ?', [id => 10]]});    # binds as [$field, $value]
+        is($where->($like),    '( "name" LIKE ? )',                               "-like");
+        is($where->($range),   '( ( "id" < ? AND "id" > ? ) )',                   "a range");
+        is($where->($in),      '( "id" IN ( ?, ?, ? ) )',                         "-in");
+        is($where->($any),     '( ( "name" = ? OR "email" IS NULL ) )',           "an arrayref is OR");
+        is($where->($marker),  '( "id" > ? * 2 )',                                "an sql marker");
+        is($where->($literal), '( "id" > ? )',                                    "literal SQL");
+        is($where->($mixed),   '( ( ( "id" = ? OR "id" > ? ) AND "name" = ? ) )', "-or under AND");
+    }
 
-        my $ids = sub { [sort { $a <=> $b } map { $_->field('id') } $_[0]->all] };
-        is($ids->($like),    [2, 3, 5, 15],    "-like");
-        is($ids->($range),   [15, 16],         "both bounds of the range");
-        is($ids->($in),      [1, 2, 3],        "-in");
-        is($ids->($any),     [1, 2, 3, 5, 15], "an arrayref is OR: Bobs with an email, and others without one");
-        is($ids->($mixed),   [2, 15],          "-or nested under AND: not Bob 5, not Fay or Gus");
-        is($ids->($marker),  [15, 16, 25],     "an sql marker as a value");
-        is($ids->($literal), [15, 16, 25],     "literal SQL");
+    # SYNOPSIS: the whole chain
+    {
+        my $orm = DBIx::QuickORM->new(
+            credentials    => \%credentials,
+            where_builders => ['DBIx::QuickORM::WhereBuilder::SQLAbstract'],
+        );
 
-        # SYNOPSIS: the whole chain
-        {
-            my $orm = DBIx::QuickORM->new(
-                credentials    => \%credentials,
-                where_builders => ['DBIx::QuickORM::WhereBuilder::SQLAbstract'],
-            );
+        is($orm->where_builders, ['DBIx::QuickORM::WhereBuilder::SQLAbstract'], "the only builder");
+    }
 
-            is($orm->where_builders, ['DBIx::QuickORM::WhereBuilder::SQLAbstract'], "the only builder");
-            is($orm->handle('users')->where({name => 'Bob'})->count, 3, "a hashref goes through it");
-        }
+    my $orm = DBIx::QuickORM->new(credentials => \%credentials);
 
-        # build_where
+    # can_build_where
+    {
+        my $yes = DBIx::QuickORM::WhereBuilder::SQLAbstract->can_build_where({name => 'Bob'});    # 1
+
+        is($yes, 1, "always true");
+    }
+
+    # build_where
+    {
         my ($sql, $binds) = DBIx::QuickORM::WhereBuilder::SQLAbstract->build_where(
             {name => {-like => 'B%'}},
             $orm->handle('users')->source,
@@ -85,7 +79,7 @@ do_for_pg {
         # $binds: [['name', 'B%']]
 
         is($sql,   '( "name" LIKE ? )', "the SQL");
-        is($binds, [['name', 'B%']], "the binds");
+        is($binds, [['name', 'B%']],    "the binds");
     }
 };
 

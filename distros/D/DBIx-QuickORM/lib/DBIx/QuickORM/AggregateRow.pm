@@ -2,7 +2,7 @@ package DBIx::QuickORM::AggregateRow;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Carp qw/croak/;
 
@@ -22,24 +22,21 @@ with 'DBIx::QuickORM::Role::Row';
 
 =head1 NAME
 
-DBIx::QuickORM::AggregateRow - A computed row that knows its columns' types and foreign keys.
+DBIx::QuickORM::AggregateRow - A computed row that knows its fields' types and foreign keys.
 
 =head1 DESCRIPTION
 
-The row a grouped or computed handle hands out when the ORM uses row
-objects (see L<DBIx::QuickORM::Handle/Computed columns>). Each column carries
-what its spec gave it: a type to inflate through, and foreign keys to follow.
-
-A handle builds its aggregate rows with a plain bless, skipping C<new>'s
-argument checks, while C<new> and C<init> are this class's own and no HashBase
-init hook is registered. Otherwise it calls C<new>.
-
-It has no primary key, so it is never canonical: C<update>, C<delete>,
-C<refresh>, and C<is_canon> croak. Field reads work as in
-L<DBIx::QuickORM::Role::Row>, without any fetch: the row holds every column
-it will ever have.
+The row a grouped or computed handle returns, unless C<row_class()>,
+C<data_only()>, or C<bare()> are set on the handle. Its fields are
+computed and belong to no table. An aggregate row has all the metadata needed
+for fields and foreign keys to work.
 
 =head1 SYNOPSIS
+
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
 
     use DBIx::QuickORM::Value qw/sql/;
 
@@ -62,27 +59,39 @@ it will ever have.
         })
         ->only;
 
-    my $year = $signups->field('newest')->datetime_ref->year;    # MAX keeps the field's type: a DateTime
+    my $year = $signups->field('newest')->datetime_ref->year;    # MAX keeps the field's type
 
-=head1 ATTRIBUTES
+For more details see L<DBIx::QuickORM::Manual::Aggregates>.
+
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
 =item $orm = $row->orm
 
+Returns the L<DBIx::QuickORM> object that built the row.
+
 =item $source = $row->source
 
-The L<DBIx::QuickORM> and the handle's source.
+Returns the source the row was fetched from, an object that does L<DBIx::QuickORM::Role::Source>.
 
 =item \%columns = $row->columns
 
-Each column name mapped to its field record: C<orm_type>, C<db_type>,
-C<type>, C<size>, C<affinity>, and C<fk> (C<< {$table => [{$column =>
-$field}]} >>), each when known.
+Returns a hashref of metadata for the row's fields.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Maps each field name to its metadata. The keys are C<orm_type>, C<db_type>, C<type>, C<size>, C<affinity>, and C<fk>, each present only when known.
+
+=back
 
 =item \%data = $row->row_data
 
-The fetched values, keyed by column name.
+Returns the row's data as a hashref of field names to values as the database returned them.
 
 =back
 
@@ -95,24 +104,31 @@ sub init {
     croak "'row_data' must be a hashref" unless ref($self->{+ROW_DATA}) eq 'HASH';
 }
 
-=head1 PUBLIC METHODS
+=pod
 
 =over 4
 
 =item $table = $row->table
 
-Undef: the row belongs to no table.
+=item $table_obj = $row->qorm_table
+
+Both always return undef, because the row belongs to no table.
+
+    my $table = $stat->table;         # undef
+    my $obj   = $stat->qorm_table;    # undef
 
 =item $row->set_row_data(\%data)
 
-Croaks: an aggregate row's data is never replaced, so C<update_row> and
-C<refresh_row> refuse one before anything is sent.
+Always croaks, because an aggregate row's data is never replaced.
+
+    my $ok = eval { $stat->set_row_data({}); 1 };    # false
 
 =back
 
 =cut
 
 sub table        { undef }
+sub qorm_table   { undef }
 sub set_row_data { croak "An aggregate row's data cannot be replaced" }
 
 =pod
@@ -121,20 +137,34 @@ sub set_row_data { croak "An aggregate row's data cannot be replaced" }
 
 =item $value = $row->inflated_field($name)
 
-=item @values = $row->inflated_fields(\@names)
-
 =item @values = $row->inflated_fields(@names)
 
-Values inflated through each column's type, as L<DBIx::QuickORM::Role::Row>
-hands them out.
+=item @values = $row->inflated_fields(\@names)
 
-    # $signups from the SYNOPSIS
-    my $newest = $signups->inflated_field('newest');                      # through the DateTime type
+Returns field values, inflated through each field's type.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$name - Required: A field name, as given to C<fields()> on the handle.
+
+=back
+
+    my $newest = $signups->inflated_field('newest');    # through the DateTime type
     my ($total, $latest) = $signups->inflated_fields('total', 'newest');
-    my @same = $signups->inflated_fields(['total', 'newest']);
 
-C<fields> comes from there. Croaks for a name that is not a
-column.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks if the name is not a field of the row.
+
+=back
 
 =back
 
@@ -148,10 +178,13 @@ sub inflated_field { ($_[0]->inflated_fields($_[1]))[0] }
 
 =item $value = $row->field($name)
 
-As C<inflated_field>, read straight from the column record and the row data
-while the class keeps this class's read methods (see C<_direct_columns>). A
-subclass that overrides one goes through C<inflated_field>, as does an
-arrayref of names.
+=item @values = $row->fields(@names)
+
+The same as C<inflated_field()> and C<inflated_fields()>, unless a subclass
+overrides them.
+
+    my $count = $stat->field('posts');
+    my ($posts, $top) = $stat->fields('posts', 'top');
 
 =back
 
@@ -165,7 +198,7 @@ sub field {
 
     my ($name) = @_;
     local $_ = $name;    # as the map in inflated_fields set it, so nothing this calls can change the caller's $_
-    my $column = $self->{+COLUMNS}->{$name} // croak "The aggregate row has no column '" . ($name // 'undef') . "'";
+    my $column = $self->{+COLUMNS}->{$name} // croak "The aggregate row has no field '" . ($name // 'undef') . "'";
     return $self->{+ROW_DATA}->{$name} unless $column->{orm_type};
     return ($self->_inflated_value($name, $column))[0];
 }
@@ -180,16 +213,35 @@ sub inflated_fields {
 
 =over 4
 
-=item @raw = $row->raw_fields(\@names)
+=item $raw = $row->raw_field($name)
 
 =item @raw = $row->raw_fields(@names)
 
-Values as fetched. C<raw_field> comes from L<DBIx::QuickORM::Role::Row>.
+=item @raw = $row->raw_fields(\@names)
+
+Returns field values as the database returned them, never inflated.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$name - Required: A field name, as given to C<fields()> on the handle.
+
+=back
 
     my ($count, $when) = $signups->raw_fields('total', 'newest');    # $when is the timestamp text
-    my @raw = $signups->raw_fields(['total', 'newest']);
 
-Croaks for a name that is not a column.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks if the name is not a field of the row.
+
+=back
 
 =back
 
@@ -208,11 +260,29 @@ sub raw_fields {
 
 =item $h = $row->follow_fk($other_table)
 
-=item $h = $row->follow_fk($other_table, link => {$column => $target_field})
+=item $h = $row->follow_fk($other_table, link => {$field => $other_field})
 
-=item $h = $row->follow_fk($other_table, via => {$column => $target_field})
+=item $h = $row->follow_fk($other_table, via => {$field => $other_field})
 
-A handle on the rows of C<$other_table> that a column's foreign key reaches.
+Returns a handle on the rows of C<$other_table> that a field's foreign key reaches.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$other_table - Required: The table to follow to.
+
+=back
+
+=over 4
+
+=item * link => {$field => $other_field} - Optional: Which field's key to follow, when several reach C<$other_table>.
+
+=item * via => {$field => $other_field} - Optional: Follow a field that has no foreign key, such as one made by C<sql()>.
+
+=back
 
     use DBIx::QuickORM::Value qw/sql/;
 
@@ -221,27 +291,32 @@ A handle on the rows of C<$other_table> that a column's foreign key reaches.
         ->order_by('title')
         ->fields({
             title  => 'title',
-            first  => [min => 'user_id'],     # MIN and MAX keep user_id's facts, its key included
+            first  => [min => 'user_id'],     # MIN and MAX keep user_id's foreign key
             last   => [max => 'user_id'],
-            oldest => sql('MIN(user_id)'),    # the ORM cannot read SQL, so this has no key
+            oldest => sql('MIN(user_id)'),    # raw SQL has no foreign key
         })
         ->first;
 
-    my $last   = $span->follow_fk('users', link => {last => 'id'})->only;    # first and last both reach users: name one
-    my $oldest = $span->follow_fk('users', via => {oldest => 'id'})->only;   # oldest has no key: say where it points
+    my $last   = $span->follow_fk('users', link => {last => 'id'})->only;    # first and last both reach users
+    my $oldest = $span->follow_fk('users', via => {oldest => 'id'})->only;   # oldest has no key
 
-Both take C<< {this row's column => the other table's field} >>. Without
-either, the columns' foreign keys must give exactly one such pair into
-C<$other_table>. C<link> picks one of those pairs, by its column and target
-field. C<via> follows a pair no key gives, such as from a column made by
-C<sql()>. The column and the target field must exist.
+B<NOTES:>
 
-The handle is C<single> when the target is the other table's primary key or
-a unique key, and C<multi> otherwise. A NULL value matches no rows.
+=over 4
 
-Croaks when no foreign key (or more than one, without C<link>) points at
-C<$other_table>, when C<link> matches none, and when given both C<link> and
-C<via>.
+=item 1.
+
+Without C<link> or C<via>, exactly one field must have a foreign key to C<$other_table>.
+
+=item 2.
+
+If the field is NULL, the handle finds no rows.
+
+=item 3.
+
+Croaks if no foreign key matches, or if given both C<link> and C<via>.
+
+=back
 
 =back
 
@@ -258,10 +333,10 @@ sub follow_fk {
 
     my $columns = $self->{+COLUMNS};
     if (defined(my $via = $params{via})) {
-        croak "'via' must be one {column => target_field}" unless ref($via) eq 'HASH' && keys(%$via) == 1;
+        croak "'via' must be one {field => target_field}" unless ref($via) eq 'HASH' && keys(%$via) == 1;
         my ($column, $field) = %$via;
-        croak "'via' names '$column', which is not a column of the aggregate row"           unless $columns->{$column};
-        croak "The table '$other' is not in the database map"                               unless $self->{+ORM}->db_map->table($other);
+        croak "'via' names '$column', which is not a field of the aggregate row"           unless $columns->{$column};
+        croak "The table '$other' is not in the database map"                               unless $self->{+ORM}->db_map->table_ref($other);
         croak "'via' names '" . ($field // 'undef') . "', which is not a field of '$other'" unless defined($field) && $self->{+ORM}->db_map->field($other, $field);
         return $self->{+ORM}->_fk_handle($other, {$field => $self->{+ROW_DATA}->{$column}});
     }
@@ -273,58 +348,23 @@ sub follow_fk {
 
     my $link = $params{link};
     if (defined $link) {
-        croak "'link' must be one {column => target_field}" unless ref($link) eq 'HASH' && keys(%$link) == 1;
+        croak "'link' must be one {field => target_field}" unless ref($link) eq 'HASH' && keys(%$link) == 1;
         my ($column, $field) = %$link;
         @links = grep { $_->[0] eq $column && $_->[1] eq $field } @links;
-        croak "The link ($column => $field) matches no foreign key from a column to '$other'" unless @links;
+        croak "The link ($column => $field) matches no foreign key from a field to '$other'" unless @links;
     }
 
-    croak "No column of the aggregate row has a foreign key to '$other'" unless @links;
-    croak "More than one column of the aggregate row has a foreign key to '$other'; choose one with 'link'" if @links > 1;
+    croak "No field of the aggregate row has a foreign key to '$other'" unless @links;
+    croak "More than one field of the aggregate row has a foreign key to '$other'. Choose one with 'link'" if @links > 1;
 
     my ($column, $field) = @{$links[0]};
     return $self->{+ORM}->_fk_handle($other, {$field => $self->{+ROW_DATA}->{$column}});
 }
 
-=head1 PRIVATE METHODS
-
-=over 4
-
-=item $bool = $class->_direct_columns
-
-True when C<field> may read columns directly: the class keeps this class's
-C<inflated_field>, C<inflated_fields>, C<_column>, and C<row_data>, and the
-role's C<_inflated_value>, as they were when the module loaded. Worked out
-once per class, so a method replaced after that class's first read is not
-seen, as with L<DBIx::QuickORM::Row/fast_bless>.
-
-=item \%column = $row->_column($name)
-
-The column's field record. Croaks when there is no such column.
-
-=back
-
-=cut
-
 sub _direct_columns {
     my $class = ref($_[0]) || $_[0];
     return $DIRECT{$class} //= (grep { ($class->can($_) // 0) != $ORIG{$_} } qw/inflated_field inflated_fields _column row_data _inflated_value/) ? 0 : 1;
 }
-
-=pod
-
-=over 4
-
-=item $bool = $class->_bless_ok
-
-True when a handle may bless its aggregate rows directly: C<new> and
-C<init> are still this class's own and no HashBase pre- or post-init hook is
-registered. A handle asks when its query starts, so a hook registered while
-one of its iterators is open applies to the next query.
-
-=back
-
-=cut
 
 sub _bless_ok {
     my $class = shift;
@@ -336,7 +376,7 @@ sub _bless_ok {
 sub _column {
     my $self = shift;
     my ($name) = @_;
-    return $self->{+COLUMNS}->{$name} // croak "The aggregate row has no column '" . ($name // 'undef') . "'";
+    return $self->{+COLUMNS}->{$name} // croak "The aggregate row has no field '" . ($name // 'undef') . "'";
 }
 
 # The read and construction methods as loaded, for _direct_columns and _bless_ok.
@@ -348,6 +388,36 @@ sub _column {
 1;
 
 __END__
+
+=head1 ROW METHODS NOT SUPPORTED
+
+These methods do not work on aggregate rows.
+
+=over 4
+
+=item * C<< $row->update >>
+
+=item * C<< $row->cas_update >>
+
+=item * C<< $row->delete >>
+
+=item * C<< $row->refresh >>
+
+=item * C<< $row->is_canon >>
+
+=item * C<< $row->canon_status >>
+
+=item * C<< $row->insert >>
+
+=item * C<< $row->modify >>
+
+=item * C<< $row->insert_fk >>
+
+=item * C<< $row->insert_many_fk >>
+
+=item * C<< $row->set_row_data >>
+
+=back
 
 =head1 SOURCE
 

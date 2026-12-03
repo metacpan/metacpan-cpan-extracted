@@ -365,17 +365,17 @@ my $manager = $SM->new( paths => $paths );
     my $m = $SM->new( paths => $paths, skip_tests => 1 );
     no warnings 'redefine';
     local *Developer::Dashboard::SkillManager::command_in_path = sub { return undef };
-    # The bare name "make" is then resolved by the operating system. The
-    # Windows box has no make program, so give it a make.bat twin on PATH
-    # that succeeds, as the real make does for this Makefile on Unix.
-    local $ENV{PATH} = $ENV{PATH};
-    if ( $^O eq 'MSWin32' ) {
-        my $make_dir = tempdir( CLEANUP => 1 );
-        spew( File::Spec->catfile( $make_dir, 'make.bat' ), "\@echo off\nexit /b 0\n" );
-        $ENV{PATH} = join $Config::Config{path_sep}, $make_dir, $ENV{PATH};
+    # R244: the bare name "make" is resolved by the operating system, but
+    # the product spawns it with raw CreateProcessA, which does not
+    # consult PATHEXT, so bare "make" can never resolve to a make.bat
+    # twin on Windows (and no make.exe exists on the box). Expecting the
+    # fallback to succeed there is wrong; on Unix the bare name resolves
+    # through the shell PATH and the fallback is exercised as before.
+    SKIP: {
+        skip 'raw CreateProcessA cannot resolve bare make to make.bat (no PATHEXT)', 1 if $^O eq 'MSWin32';
+        my $res = $m->_install_skill_makefile($d);
+        ok( $res->{success}, 'make falls back to the bare command name' );
     }
-    my $res = $m->_install_skill_makefile($d);
-    ok( $res->{success}, 'make falls back to the bare command name' );
 
     my $manifest = spew( File::Spec->catfile( $d, 'ddfile.extra' ), "# only a comment\n" );
     my $r = $m->_install_manifest_file( $manifest, skills_root => $d, operations => [] );

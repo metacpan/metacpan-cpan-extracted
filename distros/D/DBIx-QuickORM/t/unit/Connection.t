@@ -46,13 +46,14 @@ subtest scan => sub {
     isa_ok($conn->db_map, ['DBIx::QuickORM::Map'], "Without a map the database is scanned into one");
     is($conn->db_map->pk('users'), ['id'], "with the tables");
 
-    my $record = {fields => {}};
+    my $record = {name => 't', fields => {}};
     my $map    = DBIx::QuickORM::Map->new(tables => {t => $record});
     my $own    = DBIx::QuickORM::Connection->new(dbh => $dbh, db_map => $map)->db_map;
     ref_is_not($own, $map, "A given map is held as the Connection's own copy");
-    ref_is($own->table('t'), $record, "sharing its table records");
+    ref_is($own->table('t'),     $map->table('t'), "sharing its table objects");
+    ref_is($own->table_ref('t'), $record,          "and so their records");
     $own->add_table(extra => {fields => {}});
-    ok(!$map->table('extra'), "but not its table hash");
+    ok(!$map->table_ref('extra'), "but not its table hash");
 };
 
 subtest lookup => sub {
@@ -91,7 +92,7 @@ subtest lookup => sub {
 
 subtest fetch => sub {
     my $map    = DBIx::QuickORM::Map->new(tables => {files => {fields => {id => {}, data => {affinity => 'binary'}}, pk => ['id']}});
-    my $rows   = sub { my ($conn, $sql) = @_; my $sth = $conn->dbh->prepare($sql); $sth->execute; $conn->_fetch($map->table('files')->{fields}, $sth) };
+    my $rows   = sub { my ($conn, $sql) = @_; my $sth = $conn->dbh->prepare($sql); $sth->execute; $conn->_fetch($map->table_ref('files')->{fields}, $sth) };
     my $bytes  = "\xc3\xa9\xff";
     my $seeded = sub {
         my $conn = DBIx::QuickORM::Connection->new(dbh => dbh(@_), time_zone => 'UTC', db_map => $map);
@@ -147,7 +148,7 @@ subtest fetch => sub {
 
 subtest no_namespace => sub {
     my $mock = mock 'DBIx::QuickORM::Dialect::SQLite' => (override => [namespace => sub { undef }]);
-    like(dies { DBIx::QuickORM::Connection->new(dbh => dbh(), time_zone => 'UTC') }, qr/^The connection has no current schema or database; select one in the DSN/, "No namespace croaks");
+    like(dies { DBIx::QuickORM::Connection->new(dbh => dbh(), time_zone => 'UTC') }, qr/^The connection has no current schema or database\. Select one in the DSN/, "No namespace croaks");
 };
 
 subtest release_in_child => sub {
@@ -210,7 +211,7 @@ subtest release_inherited => sub {
     my $pid = fork // die "Could not fork: $!";
     unless ($pid) {
         $conn->release_inherited;
-        my $released = $conn->dbh->{InactiveDestroy} ? 1 : 0;
+        my $released = $conn->dbh->{InactiveDestroy}        ? 1 : 0;
         my $again    = eval { $conn->release_inherited; 1 } ? 1 : 0;
         POSIX::_exit($released && $again ? 0 : 1);
     }
@@ -229,8 +230,8 @@ subtest txn_caller => sub {
     $txn->rollback;
 
     my $wrap = sub { $conn->txn($_[0], caller => ['Some::Pkg', 'Wrapper.pm', 42]) };
-    is($wrap->(sub { $_[0]->opened_at }), 'Wrapper.pm line 42', "caller => [frame] names another place");
-    is($wrap->(sub { $_[0]->caller }), ['Some::Pkg', 'Wrapper.pm', 42], "kept as the transaction's caller");
+    is($wrap->(sub { $_[0]->opened_at }), 'Wrapper.pm line 42',            "caller => [frame] names another place");
+    is($wrap->(sub { $_[0]->caller }),    ['Some::Pkg', 'Wrapper.pm', 42], "kept as the transaction's caller");
 };
 
 done_testing;

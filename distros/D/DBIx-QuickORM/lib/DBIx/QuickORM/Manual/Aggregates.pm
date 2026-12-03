@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Aggregates;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 =pod
 
@@ -10,43 +10,22 @@ our $VERSION = '0.000033';
 
 =head1 NAME
 
-DBIx::QuickORM::Manual::Aggregates - Group, count, and compute columns, by example.
+DBIx::QuickORM::Manual::Aggregates - Group, count, and compute fields, by example.
 
 =head1 DESCRIPTION
 
-C<group_by>, C<having>, or a hashref given to C<fields> makes a handle query
-computed columns. Its rows are L<DBIx::QuickORM::AggregateRow> objects by
-default: they inflate values and follow foreign keys
-(L<DBIx::QuickORM::Manual::ForeignKeys>), but cannot be written.
+Counting rows, grouping them, and selecting computed fields with a handle.
+Grouped and computed rows are L<DBIx::QuickORM::AggregateRow> objects.
 
-=head1 SCHEMA
-
-The examples use PostgreSQL and this schema:
-
-=for highlighter language=sql
-
-    CREATE TABLE users (
-        id          SERIAL PRIMARY KEY,
-        name        TEXT NOT NULL,
-        email       TEXT UNIQUE,
-        prefs       JSON,
-        referred_by INTEGER REFERENCES users (id),
-        created     TIMESTAMP NOT NULL DEFAULT now()
-    );
-
-    CREATE TABLE posts (
-        id      SERIAL PRIMARY KEY,
-        user_id INTEGER NOT NULL REFERENCES users (id),
-        title   TEXT NOT NULL,
-        views   INTEGER NOT NULL DEFAULT 0
-    );
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
 
 =head1 COUNTING
 
 =for highlighter language=perl
 
-    my $total = $orm->handle('posts')->count;                                   # SELECT COUNT(*)
-    my $alice = $orm->handle('posts')->where({user_id => $alice_id})->count;    # with its WHERE
+    my $total = $orm->handle('posts')->count;                                 # SELECT COUNT(*)
+    my $mine  = $orm->handle('posts')->where({user_id => $ann_id})->count;    # SELECT COUNT(*) with the WHERE clause
 
 =head1 GROUPING
 
@@ -68,98 +47,93 @@ The examples use PostgreSQL and this schema:
         my $user = $stat->follow_fk('users')->only;    # user_id keeps its foreign key
     }
 
-    # Without group_by the whole table is one group.
+    # without group_by, the whole table is one group
     my $all = $orm->handle('posts')->fields({
         posts => [count => '*'],
         top   => [max => 'views'],
     })->only;
 
-    my ($count, $top) = $all->fields(qw/posts top/);
+    # group_by alone selects the grouped fields
+    my @statuses = $orm->handle('posts')->group_by('status')->order_by('status')->all;
 
-    # group_by alone selects the grouped fields.
-    my @groups = $orm->handle('posts')
-        ->group_by('user_id')
-        ->order_by('user_id')
-        ->all;
-
-    # Several fields: pass them all. One row per user and title.
-    my @per_title = $orm->handle('posts')
-        ->group_by('user_id', 'title')
+    # group by several fields
+    my @per_status = $orm->handle('posts')
+        ->group_by('user_id', 'status')
         ->fields({
             user_id => 'user_id',
-            title   => 'title',
+            status  => 'status',
             posts   => [count => '*'],
         })
-        ->order_by(['user_id', 'title'])
+        ->order_by(['user_id', 'status'])
         ->all;
 
-Each row is an L<DBIx::QuickORM::AggregateRow>. C<field>, C<fields>, and
-C<raw_field> read its columns. C<follow_fk> follows a column that kept a
-foreign key (L</COLUMN SPECS>).
+B<NOTES:>
 
-C<count> croaks on a grouped handle. Use C<< posts => [count => '*'] >>, as
-above, to count the rows in each group.
+=over 4
+
+=item 1.
+
+C<count()> croaks if the handle is grouped. Select C<< [count => '*'] >> to count each group.
+
+=item 2.
+
+Aggregate rows have no primary key, so C<update()>, C<delete()>, and C<refresh()> croak on them.
+
+=back
 
 =head1 HAVING
 
-C<having> filters groups, as C<where> filters rows. Use it with C<group_by>
-or computed fields. Without either, it croaks.
-
-Name a computed column to filter on it:
-
     my @busy = $orm->handle('posts')
-        ->where({views => {'>' => 0}})         # filters rows, before grouping
+        ->where({views => {'>' => 0}})    # filters rows, before grouping
         ->group_by('user_id')
         ->fields({
             user_id => 'user_id',
             posts   => [count => '*'],
         })
-        ->having({posts => {'>' => 1}})        # filters groups
+        ->having({posts => {'>' => 1}})    # filters groups
         ->all;
-
-This works on every database. On MySQL and MariaDB the ORM sends the name as
-written, and the server computes the count once. Elsewhere it writes the
-column's SQL there instead, C<COUNT(*) E<gt> ?>: PostgreSQL rejects the
-name in C<HAVING>, and SQLite would let a table column of the same name win.
-
-Every database can name a grouped field:
 
     my @later = $orm->handle('posts')
         ->group_by('user_id')
-        ->having({user_id => {'>' => 1}})
+        ->having({user_id => {'>' => 1}})    # filter on a grouped field
         ->all;
-
-C<sql()> writes the condition yourself. Extra arguments to C<sql()> are
-binds:
 
     my @two = $orm->handle('posts')
         ->group_by('user_id')
-        ->having(sql('COUNT(*) > ?', 1))
+        ->having(sql('COUNT(*) > ?', 1))    # your own SQL, with binds
         ->all;
 
-SQLite sends a bind as text, which never compares with a count, whether the
-having names the column or writes C<sql()>. Write the number into the SQL
-there, C<< {posts => {'>' => \'1'}} >>, or cast the bind:
-C<< sql('COUNT(*) > CAST(? AS INTEGER)', $minimum) >>
-(L<DBIx::QuickORM::Manual::Dialects/"SQL YOU WRITE">). C<sql()> is in
-L<DBIx::QuickORM::Manual::Values>.
+B<NOTES:>
 
-=head1 COLUMN SPECS
+=over 4
+
+=item 1.
+
+C<having()> croaks unless the handle has C<group_by()> or computed fields.
+
+=item 2.
+
+You can name a computed field in C<having()> on every database. Where the database cannot use the name, the ORM writes the field's SQL in its place.
+
+=item 3.
+
+SQLite sends binds as text, which never equals a count. Write the number into the SQL, as in C<< having({posts => {'>' => \'1'}}) >>, or cast it (L<DBIx::QuickORM::Manual::Dialects/"SQL YOU WRITE">).
+
+=back
+
+=head1 FIELD SPECS
 
     my $stat = $orm->handle('posts')
         ->group_by('user_id')
         ->fields({
-            # the field itself: its type and single-column foreign keys come along
-            user_id => 'user_id',
-            posts   => [count => '*'],                  # COUNT(*): '*' stands for the whole row
-            titles  => sql('COUNT(DISTINCT title)'),    # any SQL: no type, no foreign key
-            chars   => \'SUM(LENGTH(title))',          # short for sql('SUM(LENGTH(title))')
+            user_id => 'user_id',                       # a plain field keeps its type and foreign key
+            posts   => [count => '*'],                  # COUNT(*)
+            titles  => sql('COUNT(DISTINCT title)'),    # any SQL, with no type or foreign key
+            chars   => \'SUM(LENGTH(title))',           # short for sql(...)
+            top     => [max => 'views'],                # min and max keep the field's type and key
+            views   => [sum => 'views'],                # other functions keep neither
 
-            # MAX(views): min and max keep the field's type and single-column keys
-            top   => [max => 'views'],
-            views => [sum => 'views'],    # SUM(views): other functions keep neither
-
-            # MAX(id), declared a foreign key to posts
+            # declare a foreign key on a computed field
             latest => {
                 agg => [max => 'id'],
                 fk  => 'posts',
@@ -168,15 +142,22 @@ L<DBIx::QuickORM::Manual::Values>.
         ->order_by('user_id')
         ->first;
 
-    my $author = $stat->follow_fk('users')->only;    # user_id kept its key
-    my $latest = $stat->follow_fk('posts')->only;    # latest was given one
+    my $author = $stat->follow_fk('users')->only;    # through user_id
+    my $latest = $stat->follow_fk('posts')->only;    # through latest
 
-In C<fields>, a reference to a string, C<\'SQL'>, is short for C<sql('SQL')>.
-C<having> and C<order_by> already take L<SQL::Abstract>'s C<\'SQL'> literals.
-C<group_by> takes field names only.
+B<NOTES:>
 
-Insert and update values do not take the shorthand, since a scalar reference
-there can be a JSON boolean (C<\1>, C<\0>). Use C<sql()>.
+=over 4
+
+=item 1.
+
+C<\'SQL'> is short for C<sql('SQL')> in C<fields()>, not in insert or update values. Those use C<sql()>, since C<\1> there is a JSON boolean.
+
+=item 2.
+
+C<group_by()> takes field names only.
+
+=back
 
 =head1 TYPES
 
@@ -185,60 +166,78 @@ there can be a JSON boolean (C<\1>, C<\0>). Use C<sql()>.
         total  => [count => '*'],
     })->only;
 
-    my $year = $signups->field('newest')->datetime_ref->year;    # MAX kept created's type: a DateTime
+    my $year = $signups->field('newest')->datetime_ref->year;    # MAX kept created's type
     my $text = $signups->raw_field('newest');                    # the value as fetched
 
     my $span = $orm->handle('users')->fields({
-        # an sql() column inflates only when told: like takes created's type and keys
+        # like takes the type and keys of created
         first => {
             sql  => sql("date_trunc('day', MIN(created))"),
             like => 'created',
         },
-        # or name the type by hand
+        # or name the type yourself
         last => {
             sql     => sql("date_trunc('day', MAX(created))"),
             type    => 'DateTime',
-            db_type => 'timestamp',
+            db_type => 'timestamptz',
         },
     })->only;
 
-    my ($first, $last) = map { $_->datetime_ref->ymd } $span->fields(qw/first last/);
+B<NOTES:>
 
-C<date_trunc> is PostgreSQL's. Other databases have their own functions.
+=over 4
+
+=item 1.
+
+An C<sql()> field inflates only if you give it C<like> or C<type>.
+
+=item 2.
+
+C<date_trunc()> is a PostgreSQL function. Other databases have their own functions.
+
+=back
 
 =head1 LIKE_AGGREGATES
 
+C<min()> and C<max()> return one of the values they were given, so their
+result is still a value of the field. The ORM keeps the field's type and
+foreign keys for them, and a C<created> timestamp comes back as a DateTime.
+Other aggregate functions, such as C<count()> and C<sum()>, make a new value
+that gets no type. C<like_aggregates> names more functions that return one
+of their inputs, so the ORM treats them the way it treats C<min()> and
+C<max()>.
+
     my $orm = DBIx::QuickORM->new(
-        credentials => {
-            dsn  => $dsn,
-            user => $user,
-            pass => $pass,
-        },
-        like_aggregates => ['any_value'],
+        credentials     => \%credentials,
+        like_aggregates => ['any_value'],    # PostgreSQL 16 and later
     );
 
-    # ANY_VALUE (PostgreSQL 16 and later) gives one of the group's values, so the
-    # column keeps the field's type and keys.
-    my @groups = $orm->handle('users')
-        ->group_by('referred_by')
+    my @by_name = $orm->handle('users')
+        ->group_by('name')
         ->fields({
-            referred_by => 'referred_by',
-            joined      => [any_value => 'created'],
+            name   => 'name',
+            joined => [any_value => 'created'],
         })
-        ->order_by('referred_by')
+        ->order_by('name')
         ->all;
 
-    my $year = $groups[0]->field('joined')->datetime_ref->year;    # a DateTime, like created
+    my $year = $by_name[0]->field('joined')->datetime_ref->year;    # a DateTime, like created
 
-Plain fields, C<min>, and C<max> keep the field's type and single-column
-foreign keys, because their result is one of the field's values.
-C<like_aggregates> adds functions to that list.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Plain fields, C<min>, and C<max> keep the field's type and single-field foreign keys. C<like_aggregates> adds functions to that list.
+
+=back
 
 =head1 OVER A JOIN
 
-    my @by_name = $orm->handle('posts')
+    my @by_author = $orm->handle('posts')
         ->join('users')
-        ->group_by('users.id', 'users.name')    # several fields: a list
+        ->group_by('users.id', 'users.name')
         ->fields({
             name   => 'users.name',
             posts  => [count => '*'],
@@ -247,34 +246,35 @@ C<like_aggregates> adds functions to that list.
         ->order_by('name')
         ->all;
 
-    my ($name, $posts) = $by_name[0]->fields(qw/name posts/);
+    my ($name, $posts) = $by_author[0]->fields(qw/name posts/);
 
-With C<group_by> or computed fields, C<all> returns
-L<DBIx::QuickORM::AggregateRow> objects, joined or not, never join rows. When
-the row class is undef it returns hashrefs instead: C<data_only>, the table's
-row class, or over a join the ORM's C<row_class>. A handle C<row_class>
-replaces C<AggregateRow> (L<DBIx::QuickORM::Manual::RowClasses>).
+B<NOTES:>
 
-Fields are named C<table.field> (or C<alias.field>), as on any join handle
-(L<DBIx::QuickORM::Manual::Joins>).
-C<order_by> may also name a selected column, as C<name> is here.
+=over 4
 
-=head1 AGGREGATE ROWS
+=item 1.
 
-    my $stat = $per_user[0];    # from GROUPING
+If you group a join, it returns aggregate rows, not join rows.
 
-    my $posts    = $stat->field('posts');
-    my ($id, $n) = $stat->fields(qw/user_id posts/);
-    my $pk       = $stat->pk;    # undef: no primary key
+=item 2.
 
-    # Plain hashrefs instead.
-    my @data = $orm->handle('posts')
-        ->group_by('user_id')
-        ->data_only
-        ->all;
+Fields are named C<table.field>, as on any join (L<DBIx::QuickORM::Manual::Joins>). C<order_by()> may name a selected field.
 
-Aggregate rows are L<DBIx::QuickORM::AggregateRow> objects. They have no
-primary key, so C<update>, C<delete>, and C<refresh> croak.
+=back
+
+=head1 HASHREFS
+
+    my @data = $orm->handle('posts')->group_by('user_id')->data_only->all;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If you set C<row_class> on the handle, your class replaces L<DBIx::QuickORM::AggregateRow> (L<DBIx::QuickORM::Manual::RowClasses>).
+
+=back
 
 =cut
 

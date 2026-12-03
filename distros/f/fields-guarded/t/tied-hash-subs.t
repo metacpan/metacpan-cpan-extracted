@@ -8,7 +8,9 @@ use Test::More ('tests' => 16);
 # This script is testing that all the tied hash access methods throw an exception when called
 # from outside the object hierarchy and let the call proceed otherwise
 
-package THS {
+{
+	package THS;
+
 	use fields::guarded (
 		'field1' => ['get', 'set'],
 		'field2' => ['get', 'set'],

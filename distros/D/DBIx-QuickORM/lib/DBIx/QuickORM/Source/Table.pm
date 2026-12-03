@@ -2,7 +2,7 @@ package DBIx::QuickORM::Source::Table;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Carp qw/croak/;
 
@@ -25,30 +25,39 @@ DBIx::QuickORM::Source::Table - A table as a source.
 
 =head1 DESCRIPTION
 
-A table in the map, as L<DBIx::QuickORM::Role::Source> describes. It holds
-the table name and the map, and answers from the map. It is immutable: the ORM
-builds one per table and C<< $orm->handle($table) >> reuses it.
+This module is internal to this distribution. It wraps a table of the map, for a handle to use as its source (L<DBIx::QuickORM::Role::Source>).
 
-=head1 SYNOPSIS
-
-    my $source = DBIx::QuickORM::Source::Table->new(
-        table  => 'users',
-        db_map => $orm->db_map,
-    );
-
-    my $h = $orm->handle($source);
-
-=head1 ATTRIBUTES
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
 =item $name = $source->table
 
-Required. Croaks when the map has no such table.
+Returns the name of the table as a string.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The table name is required. Croaks if the map has no such table.
+
+=back
 
 =item $map = $source->db_map
 
-Required: the L<DBIx::QuickORM::Map>.
+Returns the L<DBIx::QuickORM::Map> that holds the table.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The map is required.
+
+=back
 
 =back
 
@@ -60,20 +69,20 @@ sub init {
     my ($table, $map) = @{$self}{+TABLE, +DB_MAP};
     croak "A 'db_map' is required"                        unless $map;
     croak "A 'table' is required"                         unless defined($table) && length($table);
-    croak "The table '$table' is not in the database map" unless $map->table($table);
+    croak "The table '$table' is not in the database map" unless $map->table_ref($table);
 }
 
-=head1 PUBLIC METHODS
+=pod
 
 =over 4
 
 =item \@fields = $source->pk
 
-The table's primary key fields from the map, or undef when it has none.
+Returns the primary key fields of the table, or undef if it has none.
 
 =item () = $source->query_sql
 
-An empty list: a table source has no SQL of its own to run.
+Returns an empty list, because a table is not a query.
 
 =back
 
@@ -88,8 +97,17 @@ sub query_sql { () }
 
 =item \%fields = $source->field_records
 
-The table's fields in the map, by name and qualified as C<table.field>.
-Built on first use, then the same shared hash every call: do not change it.
+Returns the field records of the table, keyed both by name and by C<table.field>.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The hash is built on first use, and every later call returns the same shared hash. Never change it.
+
+=back
 
 =back
 
@@ -99,7 +117,7 @@ sub field_records {
     my $self = shift;
     return $self->{+FIELD_RECORDS} //= do {
         my $table  = $self->{+TABLE};
-        my $fields = $self->{+DB_MAP}->table($table)->{fields};
+        my $fields = $self->{+DB_MAP}->table_ref($table)->{fields};
         +{%$fields, map { ("$table.$_" => $fields->{$_}) } keys %$fields};
     };
 }
@@ -110,11 +128,27 @@ sub field_records {
 
 =item \@fields = $source->select_fields($given)
 
-The fields to select. With no C<$given>, the table's C<default_fields>, or
-every field sorted. For an arrayref, those fields with the primary key added,
-without duplicates. Computed fields (a hashref) come back as they are.
+Returns the fields to select.
 
-Croaks for a name in the arrayref that is not a field of the table.
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$given - Optional: An arrayref of field names, or a hashref of computed fields. The primary key is added to an arrayref. A hashref is returned as it is. Without C<$given>, the result is the table's C<default_fields>, or every field sorted.
+
+=back
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks if a name in the arrayref is not a field of the table.
+
+=back
 
 =back
 
@@ -126,7 +160,7 @@ sub select_fields {
 
     return $given if ref($given) eq 'HASH';
 
-    my $t = $self->{+DB_MAP}->table($self->{+TABLE});
+    my $t = $self->{+DB_MAP}->table_ref($self->{+TABLE});
     if ($given) {
         $t->{fields}->{$_} or croak "The table '$self->{+TABLE}' has no field '$_'" for @$given;
         my %seen;
@@ -142,7 +176,17 @@ sub select_fields {
 
 =item ($sql, \@binds) = $source->from_sql($dialect)
 
-The quoted table name, with no binds.
+Returns the quoted table name, with no binds.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$dialect - Required: A L<DBIx::QuickORM::Dialect>.
+
+=back
 
 =back
 
@@ -160,12 +204,33 @@ sub from_sql {
 
 =item (\@rows, \&build) = $source->results($orm, \@raw, $ingest, %opts)
 
-The rows, built as the ORM builds rows of the table, with the handle's
-C<row_class> when given.
+Returns the rows and a builder for them. The builder makes rows the same way the ORM makes rows of the table.
 
-With a primary key and C<$ingest>, each row is ingested into the Connection's
-lookup table and the canon row data kept. Otherwise the rows are kept as
-fetched.
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$orm - Required: The L<DBIx::QuickORM>.
+
+=item 2.
+
+\@raw - Required: The fetched rows.
+
+=item 3.
+
+$ingest - Required: If true and the table has a primary key, each row is ingested into the lookup table.
+
+=back
+
+=over 4
+
+=item * row_class => $class - Optional: The handle's C<row_class>.
+
+=item * canonical => $bool - Optional: With C<< row_class => undef >>, hand out the row cache's own hashes instead of copies.
+
+=back
 
 =back
 
@@ -177,13 +242,10 @@ sub results {
 
     my $table = $self->{+TABLE};
     my $pk    = $self->pk;
-    my $rows  = $raw;
-    if ($ingest && $pk && @$pk) {
-        my $lookup = $orm->connection->lookup;
-        $rows = $lookup->ingest_many($table, $raw);
-    }
+    return ($raw, $orm->_row_builder($table, %opts, canonical => 1)) unless $ingest && $pk && @$pk;    # fresh hashes, nothing to copy
 
-    return ($rows, $orm->_row_builder($table, %opts));
+    my $lookup = $orm->connection->lookup;
+    return ($lookup->ingest_many($table, $raw), $orm->_row_builder($table, %opts));
 }
 
 1;

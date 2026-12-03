@@ -3,7 +3,7 @@ package Developer::Dashboard::CLI::RuntimeControl;
 use strict;
 use warnings;
 
-our $VERSION = '6.31';
+our $VERSION = '6.33';
 
 use Getopt::Long qw(GetOptionsFromArray);
 use Time::HiRes qw(sleep);
@@ -493,6 +493,35 @@ sub _render_table {
     return join( "\n", @lines ) . "\n";
 }
 
+# _csv_field($value)
+# Quotes one CSV field per RFC 4180 when the value needs it.
+# Input: field value, may be undefined.
+# Output: an empty string for an undefined value, the value unchanged when
+# it holds no comma, double-quote or newline, otherwise the value with any
+# embedded double-quotes doubled and the whole value wrapped in
+# double-quotes.
+sub _csv_field {
+    my ($value) = @_;
+    return '' if !defined $value;
+    return $value if $value !~ /[",\n]/;
+    $value =~ s/"/""/g;
+    return qq{"$value"};
+}
+
+# _render_csv($header, $rows)
+# Formats a rectangular dataset as comma-separated values.
+# Input: header array reference and row array reference.
+# Output: formatted CSV string. Every field passes through _csv_field, so a
+# value holding a comma, a double-quote or a newline (for example a cron
+# schedule such as "0,30 * * * *") is quoted and a standard CSV parser reads
+# it as one field.
+sub _render_csv {
+    my ( $header, $rows ) = @_;
+    my @lines = ( join( ',', map { _csv_field($_) } @{$header} ) );
+    push @lines, map { join( ',', map { _csv_field($_) } @{$_} ) } @{$rows};
+    return join( "\n", @lines ) . "\n";
+}
+
 # _pad_row($row, $widths)
 # Pads one table row to the configured column widths.
 # Input: row array reference and widths array reference.
@@ -571,7 +600,7 @@ table behavior.
 =head1 WHY IT EXISTS
 
 It exists because restart and stop now need scoped variants such as
-C<d2 restart web> and C<d2 stop collector NAME>, and those flows
+C<d2 restart web> and C<d2 stop web>, and those flows
 should not be duplicated inside the private switchboard. Keeping the logic here
 makes the contract testable and keeps the thin helper loader honest.
 
@@ -598,13 +627,13 @@ runtime-manager tests that verify scoped restart and stop progress plans.
 
   d2 restart
   d2 restart web --port 7901
-  d2 restart collector housekeeper -o json
-  d2 stop collector
+  d2 restart web -o json
+  d2 stop web
   d2 log
   d2 logs --tail 100
   d2 logs --tail=100
   d2 log -t web -n 20 -f
-  d2 log -t collector alpha.collector --tail=50
+  d2 log -t web --tail=50
   d2 logs -f --tail=20
   d2 log web -n 50
 

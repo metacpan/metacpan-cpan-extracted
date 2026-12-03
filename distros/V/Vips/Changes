@@ -1,0 +1,5 @@
+Revision history for Perl distribution Vips
+
+1.00  2026-12-02
+    - Initial release: Perl binding for libvips 8.14 or later, Perl 5.20
+      or later.

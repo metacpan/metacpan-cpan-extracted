@@ -79,7 +79,7 @@ WriteMakefile(
       'provides'=>{
                       'CPAN::Maker::Bootstrapper'=>{
                                                        'file'=>'lib/CPAN/Maker/Bootstrapper.pm',
-                                                       'version'=>'2.6.2'
+                                                       'version'=>'2.6.3'
                                                      },
                       'CPAN::Maker::Bootstrapper::ConfigReader'=>{
                                                                      'file'=>'lib/CPAN/Maker/Bootstrapper/ConfigReader.pm',
@@ -91,7 +91,7 @@ WriteMakefile(
                                                                 },
                       'CPAN::Maker::Bootstrapper::Role::AddPlugin'=>{
                                                                         'file'=>'lib/CPAN/Maker/Bootstrapper/Role/AddPlugin.pm',
-                                                                        'version'=>'2.6.2'
+                                                                        'version'=>'2.6.3'
                                                                       },
                       'CPAN::Maker::Bootstrapper::Role::CreateBuildConfig'=>{
                                                                                 'file'=>'lib/CPAN/Maker/Bootstrapper/Role/CreateBuildConfig.pm',
@@ -123,11 +123,11 @@ WriteMakefile(
                                                                      },
                       'CPAN::Maker::Bootstrapper::Role::DistImporter'=>{
                                                                            'file'=>'lib/CPAN/Maker/Bootstrapper/Role/DistImporter.pm',
-                                                                           'version'=>'2.6.2'
+                                                                           'version'=>'2.6.3'
                                                                          },
                       'CPAN::Maker::Bootstrapper::Role::ExtraFiles'=>{
                                                                          'file'=>'lib/CPAN/Maker/Bootstrapper/Role/ExtraFiles.pm',
-                                                                         'version'=>'2.6.2'
+                                                                         'version'=>'2.6.3'
                                                                        },
                       'CPAN::Maker::Bootstrapper::Role::Filter'=>{
                                                                      'file'=>'lib/CPAN/Maker/Bootstrapper/Role/Filter.pm',
@@ -135,7 +135,7 @@ WriteMakefile(
                                                                    },
                       'CPAN::Maker::Bootstrapper::Role::Importer'=>{
                                                                        'file'=>'lib/CPAN/Maker/Bootstrapper/Role/Importer.pm',
-                                                                       'version'=>'2.6.2'
+                                                                       'version'=>'2.6.3'
                                                                      },
                       'CPAN::Maker::Bootstrapper::Role::Init'=>{
                                                                    'file'=>'lib/CPAN/Maker/Bootstrapper/Role/Init.pm',
@@ -143,7 +143,7 @@ WriteMakefile(
                                                                  },
                       'CPAN::Maker::Bootstrapper::Role::Installer'=>{
                                                                         'file'=>'lib/CPAN/Maker/Bootstrapper/Role/Installer.pm',
-                                                                        'version'=>'2.6.2'
+                                                                        'version'=>'2.6.3'
                                                                       },
                       'CPAN::Maker::Bootstrapper::Role::PerlCritic'=>{
                                                                          'file'=>'lib/CPAN/Maker/Bootstrapper/Role/PerlCritic.pm',

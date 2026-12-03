@@ -21,6 +21,9 @@ my @skip = (
 	sort(keys %local),
 	'Object::Configure',	# the distribution itself
 	'Test::Memory::Cycle',	# optional; recommended in META, t/function.t skips without it
+	'BSD::Resource',	# optional; recommended in META, t/edge_cases.t skips without it
+	'CHI',	# optional; recommended in META, t/integration.t skips without it
+	'Test::Permissions',	# optional; recommended in META, t/edge_cases.t skips one subtest without it
 	qw(base lib strict warnings),	# core pragmas
 );
 

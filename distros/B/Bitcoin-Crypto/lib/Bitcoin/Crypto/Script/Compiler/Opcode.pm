@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Script::Compiler::Opcode;
-$Bitcoin::Crypto::Script::Compiler::Opcode::VERSION = '4.005';
+$Bitcoin::Crypto::Script::Compiler::Opcode::VERSION = '4.006';
 use v5.14;
 use warnings;
 

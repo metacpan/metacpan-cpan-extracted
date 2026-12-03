@@ -51,9 +51,9 @@ subtest forms_and_defaults => sub {
     $orm = DBIx::QuickORM->new(credentials => {dsn => 'dbi:SQLite::memory:', attrs => {RaiseError => 0}});
     ok($orm->connection->dbh->{RaiseError}, "credentials force RaiseError on");
     ok($orm->connection->dbh->{AutoCommit}, "and AutoCommit on");
-    like(dies { DBIx::QuickORM->new(credentials => {dsn => 'dbi:SQLite::memory:', attrs => {AutoCommit => 0}}) }, qr/^Do not turn AutoCommit off in 'credentials' attrs; the ORM manages transactions/, "credentials with AutoCommit off croak");
+    like(dies { DBIx::QuickORM->new(credentials => {dsn => 'dbi:SQLite::memory:', attrs => {AutoCommit => 0}}) }, qr/^Do not turn AutoCommit off in 'credentials' attrs\. The ORM manages transactions/, "credentials with AutoCommit off croak");
 
-    like(dies { DBIx::QuickORM->new(dbh => dbh(AutoCommit => 0)) }, qr/^The database handle must have AutoCommit on and no transaction open; the ORM manages transactions/, "A dbh with AutoCommit off croaks");
+    like(dies { DBIx::QuickORM->new(dbh => dbh(AutoCommit => 0)) }, qr/^The database handle must have AutoCommit on and no transaction open\. The ORM manages transactions/, "A dbh with AutoCommit off croaks");
 
     my $file     = __FILE__;
     my $new_line = __LINE__ + 1;
@@ -83,6 +83,39 @@ subtest forms_and_defaults => sub {
     ok(exists $orm->{autotype} && !defined $orm->autotype, "autotype => undef is kept (autotyping off)");
 };
 
+package My::Dialect::Tweaked {
+    use parent 'DBIx::QuickORM::Dialect::SQLite';
+    sub bind_limit { 10 }
+}
+
+package My::Dialect::Bare {
+    use parent 'DBIx::QuickORM::Dialect';
+}
+
+subtest custom_dialect => sub {
+    my $orm = DBIx::QuickORM->new(dbh => dbh(), dialect => 'My::Dialect::Tweaked');
+    isa_ok($orm->connection->dialect, ['My::Dialect::Tweaked'], "new() takes a dialect class in place of the driver's");
+    is($orm->connection->dialect->bind_limit, 10, "and uses it");
+
+    my $obj = DBIx::QuickORM->new(dbh => dbh(), dialect => My::Dialect::Tweaked->new);
+    isa_ok($obj->connection->dialect, ['My::Dialect::Tweaked'], "or a dialect object");
+
+    like(dies { DBIx::QuickORM->new(dbh => dbh(), dialect => 'No::Such::Dialect') }, qr/'dialect' names the class 'No::Such::Dialect', which could not be loaded/,               "A class that cannot be loaded croaks");
+    like(dies { DBIx::QuickORM->new(dbh => dbh(), dialect => 'DBIx::QuickORM') },    qr/'dialect' names DBIx::QuickORM, which is not a DBIx::QuickORM::Dialect/,                 "and so does one that is no dialect");
+    like(dies { My::Dialect::Bare->tables_sql },                                     qr/^My::Dialect::Bare must provide tables_sql\(\), which every dialect needs/,              "A dialect lacking a required method croaks naming it");
+    like(dies { My::Dialect::Bare->async_ready },                                    qr/must provide async_ready\(\), which every dialect needs when it supports async queries/, "the async ones only when it supports them");
+    my $file = tempdir(CLEANUP => 1) . '/custom.db';
+    my $two  = DBIx::QuickORM->new(connect => sub { DBI->connect("dbi:SQLite:dbname=$file", '', '', {RaiseError => 1}) }, dialect => 'My::Dialect::Tweaked');
+    isa_ok($two->_connect_like($two->connection)->dialect, ['My::Dialect::Tweaked'], "A second connection, as aside and forked queries open, gets it too");
+    unless ($Config{d_pseudofork}) {
+        my $pid = fork // die "Could not fork: $!";
+        POSIX::_exit($two->connection->dialect->isa('My::Dialect::Tweaked') ? 0 : 1) unless $pid;
+        waitpid($pid, 0);
+        is($?, 0, "and so does a forked child's own connection");
+    }
+
+};
+
 subtest lookup_table => sub {
     my $dbh = dbh();
     $dbh->do("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)");
@@ -109,7 +142,7 @@ subtest lookup_table => sub {
     ok(!$orm->is_canon(users => $bob), "and an arrayref of the key values");
     like(dies { $orm->clear_cache(users => [1, 2]) }, qr/^The table 'users' has 1 primary key field\(s\) \(id\), but the arrayref holds 2/, "an arrayref of the wrong length croaks");
 
-    like(dies { $orm->clear_cache(users => \1) },                              qr/^Primary key must be a value, an arrayref, a hashref, or a row; got SCALAR/, "an unblessed reference croaks");
+    like(dies { $orm->clear_cache(users => \1) },                              qr/^Primary key must be a value, an arrayref, a hashref, or a row, but got SCALAR/, "an unblessed reference croaks");
     like(dies { $orm->clear_cache(users => bless({id => 1}, 'Some::Thing')) }, qr/^The field 'id' of 'users' has no type to deflate a reference with/,         "any other object is a value, deflated like find's");
     $lookup->ingest(users => $bob);
     $orm->clear_cache(users => inflated(1));
@@ -179,7 +212,7 @@ subtest settable_settings => sub {
 
     my $line = __LINE__ + 1;
     like(dies { $orm->set_datetime_parsers(['No::Such::Parser']) },    qr/^'datetime_parsers' names the class 'No::Such::Parser', which could not be loaded.*\(from set_datetime_parsers\(\) at \Q$file\E line $line\)/s, "A class that cannot be loaded croaks, naming the caller's line");
-    like(dies { $orm->set_datetime_parsers(['DBIx::QuickORM::Row']) }, qr/^'datetime_parsers' names the class 'DBIx::QuickORM::Row', which has no parse_datetime/,                                                        "A class without parse_datetime croaks");
+    like(dies { $orm->set_datetime_parsers(['DBIx::QuickORM::Row']) }, qr/^'datetime_parsers' names the class 'DBIx::QuickORM::Row', which has no parse_datetime\(\) method/,                                                        "A class without parse_datetime croaks");
     like(dies { $orm->set_datetime_parsers({}) },                      qr/^'datetime_parsers' must be an arrayref of parsers/,                                                                                            "A non-arrayref croaks");
     is(@{$orm->datetime_parsers}, 2, "and a rejected list leaves the parsers as they were");
 
@@ -283,7 +316,7 @@ subtest fresh_lookup_after_fork => sub {
 
     unless ($pid) {
         my $new = $orm->connection;
-        my $ok  = $new != $conn && $new->lookup != $lookup && $new->db_map != $map && $map->table('users') && $new->db_map->table('users') == $map->table('users');
+        my $ok  = $new != $conn && $new->lookup != $lookup && $new->db_map != $map && $map->table_ref('users') && $new->db_map->table_ref('users') == $map->table_ref('users');
         $ok &&= $new->time_zone eq 'Europe/Paris' && $new->retain_cache && !$new->enforce_canon && $new->isolation eq 'server' && @{$new->datetime_parsers} == 1;
         POSIX::_exit($ok ? 0 : 1);
     }
@@ -379,11 +412,11 @@ subtest field_read_after_fork => sub {
     $row->field('id');
     my $pid = fork // die "Could not fork: $!";
     unless ($pid) {
-        my $err = (dies { $row->field('id') }) // '';
-        POSIX::_exit($err =~ m/^This ORM's database cannot be opened by a second connection/ ? 0 : 1);
+        my $id = eval { $row->field('id') } // -1;
+        POSIX::_exit($id == 1 ? 0 : 1);
     }
     waitpid($pid, 0);
-    is($?, 0, "A forked child's first field read goes through the connection, though the parent read the field before forking");
+    is($?, 0, "A forked child reads a row's fields from the row's own table record, needing no connection");
 };
 
 subtest no_cycle => sub {
@@ -480,7 +513,7 @@ subtest argument_checks => sub {
         [sql_builder      => 'DBIx::QuickORM::Row',   qr/'sql_builder' must compose DBIx::QuickORM::Role::SQLBuilder/],
         [datetime_parsers => sub { },                 qr/'datetime_parsers' must be an arrayref of parsers/],
         [datetime_parsers => ['No::Such::Parser'],    qr/'datetime_parsers' names the class 'No::Such::Parser', which could not be loaded/],
-        [datetime_parsers => ['DBIx::QuickORM::Row'], qr/'datetime_parsers' names the class 'DBIx::QuickORM::Row', which has no parse_datetime/],
+        [datetime_parsers => ['DBIx::QuickORM::Row'], qr/'datetime_parsers' names the class 'DBIx::QuickORM::Row', which has no parse_datetime\(\) method/],
         [datetime_parsers => ['not a class'],         qr/'datetime_parsers' must be an arrayref of parsers/],
         [datetime_parsers => [{}],                    qr/'datetime_parsers' must be an arrayref of parsers/],
     );
@@ -490,11 +523,51 @@ subtest argument_checks => sub {
     }
 };
 
+subtest temp_table_hashref => sub {
+    my $dbh = dbh();
+    $dbh->do("CREATE TABLE t1 (id INTEGER PRIMARY KEY)");
+    my $orm = DBIx::QuickORM->new(dbh => $dbh);
+
+    my $t = $orm->temp_table({b => {db_type => 'integer', primary_key => 1}, a => {db_type => 'text', not_null => 1}});
+    $t->handle->insert({a => 'x', b => 1});
+    is($t->handle->only->field('a'), 'x', "A hashref of columns builds a temporary table");
+    is([map { $_->[1] } @{$orm->connection->dbh->selectall_arrayref("PRAGMA table_info(" . $t->name . ")")}], ['a', 'b'], "with its columns in name order");
+    is($orm->connection->db_map->pk($t->name), ['b'], "and the key a column declares");
+
+    my $pair = $orm->temp_table({x => {db_type => 'integer'}, y => {db_type => 'integer'}}, pk => ['y', 'x']);
+    is($orm->connection->db_map->pk($pair->name), ['y', 'x'], "'pk' gives a compound key, in its own order");
+    my $sql = $orm->temp_table({k => \'INTEGER PRIMARY KEY', v => {db_type => 'text'}});
+    is($orm->connection->db_map->pk($sql->name), ['k'], "A column may be SQL");
+
+    my $line = __LINE__ + 1;
+    like(dies { $orm->temp_table({a => {db_type => 'integer', bogus => 1}}) }, qr/^column 'a' got unknown option\(s\): bogus at \S+ line \d+\.\n    \(from temp_table\(\) at \Q${\__FILE__}\E line $line\)\n\z/, "A column's errors keep their place and add the caller's line");
+    like(dies { $orm->temp_table({a => {}}) }, qr/^The column 'a' has no type for SQLite.*\n    \(from temp_table\(\) at /, "and so do errors while it is built");
+    like(dies { $orm->temp_table('x', pk => ['a']) }, qr/^temp_table\(\) takes its definition first or last/, "An option's arrayref is no definition");
+    my $last = $orm->temp_table(pk => ['x', 'y'], {x => {db_type => 'integer'}, y => {db_type => 'integer'}});
+    is($orm->connection->db_map->pk($last->name), ['x', 'y'], "The definition may come last");
+    like(dies { $orm->temp_table(['SELECT id FROM t1']) },                   qr/^temp_table\(\) takes a SELECT as \\\[\$sql, \@binds\], not a plain arrayref/, "A plain arrayref says to wrap it");
+    like(dies { $orm->temp_table({x => {db_type => 'integer'}}, 'name') }, qr/^temp_table\(\) takes its definition first or last/,                          "A definition in an even list croaks");
+    like(dies { $orm->temp_table(pk => {}) }, qr/^temp_table\(\): 'pk' must be an arrayref of field names/, "A bad option value gets its own error");
+    isa_ok($orm->temp_table(undef, name => 'built'), ['DBIx::QuickORM::SchemaBuilder::Table::Temp'], "An undef definition gives the builder");
+    my $view = $orm->temp_view(pk => ['id'], $orm->handle('t1'));
+    is($view->kind, 'view', "for a view too");
+    like(dies { $orm->temp_table({a => {db_type => 'integer'}}, pk => ['nope']) }, qr/names the column 'nope', which was not added.*\n    \(from temp_table\(\) at /s, "'pk' must name a column");
+    like(dies { $orm->handle('t1')->temp_table({a => 1}) }, qr/^temp_table\(\) on a handle takes only name => value options/, "A handle's temp_table takes no columns");
+
+    like(dies { $orm->temp_table({}) },             qr/^temp_table\(\\%columns\) needs at least one column at /,              "No columns croak");
+    like(dies { $orm->temp_table({a => 'text'}) },  qr/^temp_table\(\\%columns\): the column 'a' needs a hashref of its options, \\\$sql, or an sql\(\) marker/, "A column without an options hashref croaks");
+    like(
+        dies { $orm->temp_table({a => {db_type => 'integer', primary_key => 1}}, pk => ['a']) },
+        qr/^temp_table\(\\%columns\) takes the key from 'pk' or from 'primary_key' on columns, not both/,
+        "A key given twice croaks"
+    );
+};
+
 subtest driver_rejection => sub {
     my $dbh = DBI->connect('dbi:NullP:', '', '', {RaiseError => 1});
     like(
         dies { DBIx::QuickORM->new(dbh => $dbh) },
-        qr/^Unsupported database driver 'DBD::NullP', supported drivers are: DBD::DuckDB, DBD::MariaDB, DBD::Pg, DBD::SQLite/,
+        qr/^Unsupported database driver 'DBD::NullP'\. Supported drivers are: DBD::DuckDB, DBD::MariaDB, DBD::Pg, DBD::SQLite/,
         "A driver missing from the table croaks, naming the supported ones",
     );
 };
@@ -513,11 +586,11 @@ subtest loading => sub {
     like(dies { $orm->load_row_class('Not a class') },                              qr/^The row class 'Not a class' is not a valid package name/,                      "A bad name croaks");
     like(dies { $orm->load_row_class('DBIx::QuickORM::Test::RowNSBroken::Users') }, qr/^The row class 'DBIx::QuickORM::Test::RowNSBroken::Users' could not be loaded/, "A class that fails to load croaks");
 
-    is(DBIx::QuickORM->load_class('The JSON type', 'DBIx::QuickORM::Type::JSON'), 1, "load_class returns true for a class it loads");
-    like(dies { DBIx::QuickORM->load_class('My plugin', 'No::Such::Plugin') },    qr/^My plugin could not be loaded: /, "and croaks for a missing module, naming what it loads");
-    is(DBIx::QuickORM->load_class('My plugin', 'No::Such::Plugin', 1),             0,                                    "unless missing_ok, which returns false");
+    is(DBIx::QuickORM::Util::load_class('The JSON type', 'DBIx::QuickORM::Type::JSON'), 1, "load_class returns true for a class it loads");
+    like(dies { DBIx::QuickORM::Util::load_class('My plugin', 'No::Such::Plugin') }, qr/^My plugin could not be loaded: /, "and croaks for a missing module, naming what it loads");
+    is(DBIx::QuickORM::Util::load_class('My plugin', 'No::Such::Plugin', 1), 0, "unless missing_ok, which returns false");
     like(
-        dies { DBIx::QuickORM->load_class('A row class', 'DBIx::QuickORM::Test::RowNSNested::Users', 1) },
+        dies { DBIx::QuickORM::Util::load_class('A row class', 'DBIx::QuickORM::Test::RowNSNested::Users', 1) },
         qr{^A row class could not be loaded: Can't locate DBIx/QuickORM/Test/NoSuchDependency\.pm},
         "An error inside the module, here a module it uses that is missing, croaks even with missing_ok",
     );

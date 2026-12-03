@@ -3,7 +3,7 @@ package Spreadsheet::ParseXLSX::Decryptor;
 use strict;
 use warnings;
 
-our $VERSION = '0.37'; # VERSION
+our $VERSION = '0.38'; # VERSION
 
 # ABSTRACT: helper class to open password protected files
 
@@ -226,7 +226,7 @@ Spreadsheet::ParseXLSX::Decryptor - helper class to open password protected file
 
 =head1 VERSION
 
-version 0.37
+version 0.38
 
 =for Pod::Coverage   new
   open

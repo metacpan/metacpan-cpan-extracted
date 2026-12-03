@@ -1,20 +1,23 @@
 package Bitcoin::Crypto::Script::Tree;
-$Bitcoin::Crypto::Script::Tree::VERSION = '4.005';
+$Bitcoin::Crypto::Script::Tree::VERSION = '4.006';
 use v5.14;
 use warnings;
 
 use Mooish::Base -standard;
 use Types::Common -sigs;
 use List::Util qw(first);
+use Scalar::Util qw(blessed);
+use Carp qw(carp);
 
 use Bitcoin::Crypto::Types -types;
 use Bitcoin::Crypto::Exception;
-use Bitcoin::Crypto::Util::Internal qw(tagged_hash pack_compactsize has_even_y);
+use Bitcoin::Crypto::Util::Internal qw(tagged_hash pack_compactsize has_even_y to_format);
+use Bitcoin::Crypto::Script::Tree::Leaf;
 use Bitcoin::Crypto::Transaction::ControlBlock;
 
 # recursive structure - a binary tree
 has param 'tree' => (
-	isa => ArrayRef [ArrayRef | HashRef],
+	isa => ArrayRef,
 );
 
 has field '_tree_cache' => (
@@ -26,7 +29,7 @@ has field '_tree_cache' => (
 # script trees
 sub _traverse
 {
-	my ($self, $join_action, $leaf_action) = @_;
+	my ($self) = @_;
 
 	my @stack = ({nodes => [@{$self->tree}], results => []});
 	my $result;
@@ -40,28 +43,23 @@ sub _traverse
 				push @stack, {nodes => [@$item], results => []};
 			}
 			else {
-				state $precomputed_type = Dict [hash => ByteStr];
-				state $leaf_type = Dict [
-					leaf_version => IntMaxBits [8],
-					script => BitcoinScript,
-					id => Optional [Int],
-					hash => Optional [ByteStr],
-				];
+				my $value;
 
-				# this value is a leaf which may need calculating
-				my $value = $precomputed_type->coerce($item);
-				if (!$precomputed_type->check($value)) {
-					$value = $leaf_type->assert_coerce($item);
-					if (!defined $value->{hash}) {
-						my $script = $value->{script}->to_serialized;
-						my $script_len = pack_compactsize(length $script);
-
-						$value->{hash} =
-							tagged_hash('TapLeaf', join '', pack('C', $value->{leaf_version}), $script_len, $script);
-					}
+				if (ref $item eq 'HASH') {
+					$value = Bitcoin::Crypto::Script::Tree::Leaf->new(
+						%{$item},
+						depth => scalar @stack,
+					);
+				}
+				elsif (blessed $item && $item->isa('Bitcoin::Crypto::Script::Tree::Leaf')) {
+					$value = $item;
+					$value->set_depth(scalar @stack);
 				}
 
-				$leaf_action->($value, scalar @stack) if defined $leaf_action;
+				Bitcoin::Crypto::Exception->raise(
+					'unknown tree leaf: not a hash, or a Bitcoin::Crypto::Script::Tree::Leaf instance'
+				) unless defined $value;
+
 				push @{$stack[-1]{results}}, $value;
 			}
 		}
@@ -69,13 +67,25 @@ sub _traverse
 		my @results = @{$stack[-1]{results}};
 		if (@results == 2) {
 
+			my @all_leaves;
+			foreach my $key (keys @results) {
+				my ($this_one, $other_one) = @results[$key, ($key + 1) % 2];
+
+				my $is_leaf = blessed $this_one;
+				my @leaves = $is_leaf ? ($this_one) : @{$this_one->{leaves}};
+				push @all_leaves, @leaves;
+
+				foreach my $leaf (@leaves) {
+					push @{$leaf->path}, $other_one->{hash};
+				}
+			}
+
 			# sort result so that smaller hash values come first
 			@results = reverse @results
 				if $results[0]{hash} gt $results[1]{hash};
 
-			my %data = defined $join_action ? $join_action->(@results, scalar @stack) : ();
 			$result = {
-				%data,
+				leaves => \@all_leaves,
 				hash => tagged_hash('TapBranch', join '', map { $_->{hash} } @results),
 			};
 		}
@@ -96,70 +106,40 @@ sub _traverse
 	return $result;
 }
 
-sub _tree_paths_action
-{
-	my ($self) = @_;
-
-	my %paths;
-	my $action = sub {
-		my ($node1, $node2) = @_;
-		my @all_ids;
-
-		foreach my $info ([$node1, $node2], [$node2, $node1]) {
-			my ($this_one, $other_one) = @{$info};
-			next unless defined $this_one->{id};
-			my @ids = ref $this_one->{id} ? @{$this_one->{id}} : $this_one->{id};
-			push @all_ids, @ids;
-
-			foreach my $id (@ids) {
-				push @{$paths{$id}}, $other_one->{hash};
-			}
-		}
-
-		return (
-			id => \@all_ids,
-		);
-	};
-
-	return (\%paths, $action);
-}
-
 sub _build_tree_cache
 {
 	my ($self) = @_;
 
-	my @leaves;
-	my ($paths, $paths_action) = $self->_tree_paths_action;
+	my $root = $self->_traverse;
+	if (blessed $root) {
+		$root = {
+			leaves => [$root],
+			hash => $root->hash,
+		};
+	}
 
-	my $root = $self->_traverse(
-		$paths_action,
-		sub {
-			my $leaf = shift;
-			push @leaves, $leaf;
-		}
-	);
-
-	return {
-		leaves => \@leaves,
-		paths => $paths,
-		root => $root,
-	};
+	return $root;
 }
 
 sub get_merkle_root
 {
 	my ($self) = @_;
 
-	return $self->_tree_cache->{root}{hash};
+	return $self->_tree_cache->{hash};
 }
 
-sub _get_tapleaf
+signature_for get_leaf => (
+	method => !!1,
+	positional => [ByteStr],
+);
+
+sub get_leaf
 {
 	my ($self, $leaf_id) = @_;
 
-	my $leaf = first { exists $_->{id} && $_->{id} == $leaf_id } @{$self->_tree_cache->{leaves}};
+	my $leaf = first { $_->id eq $leaf_id } @{$self->_tree_cache->{leaves}};
 	Bitcoin::Crypto::Exception::ScriptTree->raise(
-		"no such block with id=$leaf_id"
+		"no such leaf with id $leaf_id"
 	) unless defined $leaf;
 
 	return $leaf;
@@ -169,33 +149,58 @@ sub get_tapleaf_script
 {
 	my ($self, $leaf_id) = @_;
 
-	return $self->_get_tapleaf($leaf_id)->{script};
+	carp 'get_tapleaf_script is deprecated - use get_leaf(...)->script instead';
+
+	return $self->get_leaf($leaf_id)->script;
 }
 
 sub get_tapleaf_hash
 {
 	my ($self, $leaf_id) = @_;
 
-	return $self->_get_tapleaf($leaf_id)->{hash};
+	carp 'get_tapleaf_hash is deprecated - use get_leaf(...)->hash instead';
+
+	return $self->get_leaf($leaf_id)->hash;
 }
 
 sub get_tapleaf_version
 {
 	my ($self, $leaf_id) = @_;
 
-	return $self->_get_tapleaf($leaf_id)->{leaf_version};
+	carp 'get_tapleaf_version is deprecated - use get_leaf(...)->leaf_version instead';
+
+	return $self->get_leaf($leaf_id)->leaf_version;
 }
 
 sub get_tree_paths
 {
 	my ($self) = @_;
 
-	return $self->_tree_cache->{paths};
+	my $leaves = $self->get_leaves;
+	my %paths;
+	foreach my $leaf (@{$leaves}) {
+		$paths{$leaf->id} //= $leaf->path;
+	}
+
+	return \%paths;
+}
+
+sub get_leaves
+{
+	my ($self) = @_;
+
+	return $self->_tree_cache->{leaves};
 }
 
 signature_for from_path => (
 	method => !!1,
-	positional => [HashRef, ArrayRef [ByteStr]],
+	positional => [
+		(InstanceOf ['Bitcoin::Crypto::Script::Tree::Leaf'])
+			->plus_coercions(
+				HashRef, q{ Bitcoin::Crypto::Script::Tree::Leaf->new($_) }
+			),
+		ArrayRef [ByteStr]
+	],
 );
 
 sub from_path
@@ -218,23 +223,43 @@ sub from_path
 
 signature_for get_control_block => (
 	method => !!1,
-	positional => [Int, InstanceOf ['Bitcoin::Crypto::Key::Public']],
+	positional => [ByteStr, InstanceOf ['Bitcoin::Crypto::Key::Public']],
 );
 
 sub get_control_block
 {
 	my ($self, $leaf_id, $pubkey) = @_;
-	my $cache = $self->_tree_cache;
 
-	my $leaf_version = $self->get_tapleaf_version($leaf_id);
-	my $tapkey = $pubkey->get_taproot_output_key($cache->{root}{hash});
+	my $leaf = $self->get_leaf($leaf_id);
+	my $tapkey = $pubkey->get_taproot_output_key($self->get_merkle_root);
 	my $parity = has_even_y($tapkey);
 
 	return Bitcoin::Crypto::Transaction::ControlBlock->new(
-		control_byte => $leaf_version | !$parity,
+		control_byte => $leaf->leaf_version | !$parity,
 		public_key => $pubkey,
-		script_blocks => $cache->{paths}{$leaf_id} // [],
+		script_blocks => $leaf->path,
 	);
+}
+
+signature_for dump => (
+	method => !!1,
+	positional => [],
+);
+
+sub dump
+{
+	my ($self) = @_;
+
+	my @result;
+	push @result, 'Tree ' . to_format [hex => $self->get_merkle_root];
+	push @result, @{$self->get_leaves} . ' leaves: ';
+
+	foreach my $leaf (@{$self->get_leaves}) {
+		push @result, $leaf->dump;
+		push @result, '';
+	}
+
+	return join "\n", @result;
 }
 
 1;
@@ -247,6 +272,30 @@ Bitcoin::Crypto::Script::Tree - BIP341 Script trees
 
 =head1 SYNOPSIS
 
+	use Bitcoin::Crypto qw(btc_script_tree);
+	use Bitcoin::Crypto qw(btc_tapscript);
+	use Bitcoin::Crypto::Constants qw(:script);
+
+	# create a script tree with three leaves, two of them prehashed. Mark the
+	# third script with an id
+
+	my $tree = btc_script_tree->new(
+		tree => [
+			{hash => [hex => 'f154e8e8e17c31d3462d7132589ed29353c6fafdb884c5a6e04ea938834f0d9d']},
+			[
+				{
+					id => 'leaf_1',
+					leaf_version => TAPSCRIPT_LEAF_VERSION,
+					script => btc_tapscript->new, # TODO: fill the script
+				},
+				{hash => [hex => 'd7485025fceb78b9ed667db36ed8b8dc7b1f0b307ac167fa516fe4352b9f4ef7']},
+			]
+		]
+	);
+
+	# get the tree merkle root hash
+	my $hash = $tree->get_merkle_root;
+
 =head1 DESCRIPTION
 
 This module contains implementation of script trees described in
@@ -255,20 +304,27 @@ trees are used by taproot and are necessary to build custom taproot scripts.
 
 =head2 Tree leaves
 
-Each leaf in the tree is represented with this Perl structure:
+Each leaf in the tree is represented with an instance of
+L<Bitcoin::Crypto::Script::Tree::Leaf> class. During tree building, this Perl
+structure is most often used, which is turned into an object automatically:
 
 	{
-		id => integer (optional),
+		id => bytestring (optional),
 		leaf_version => integer,
 		script => Bitcoin::Crypto::Script instance (or its coercible),
 	}
 
 Optional C<id> is used to identify the leaf in the tree, which is used in
-methods like L</get_control_block>.
+methods like L</get_control_block>. If it is not present, it is automatically
+assigned as the hash of the leaf.
 
 Currently, C<leaf_version> must be equal to
-L<Bitcoin::Crypto::Constants/TAPSCRIPT_LEAF_VERSION>, since other
-versions are reserved for future use.
+L<Bitcoin::Crypto::Constants/TAPSCRIPT_LEAF_VERSION>, since other versions are
+reserved for future use. For this version, an instance of
+L<Bitcoin::Crypto::Tapscript> should be used for C<script>.
+
+Depth is set automatically for script leaves during tree cache building. If
+depth is already set in a leaf, it gets overwritten.
 
 If the leaf is prehashed or not known, it can be represented as this structure
 instead:
@@ -276,6 +332,11 @@ instead:
 	{
 		hash => bytestring with prehashed leaf,
 	}
+
+Same logic can be applied if only the merkle root of the tree is known - simply
+introduce a prehashed structure as the only element of the tree. This can be
+useful in places where a script tree object is required for its root hash, but
+you don't have the full tree - for example in PSBTs.
 
 =head1 INTERFACE
 
@@ -300,18 +361,16 @@ Example structure:
 	# tree with all scripts known
 	[
 		{
-			id => 0,
 			leaf_version => TAPSCRIPT_LEAF_VERSION,
 			script => [hex => '2071981521ad9fc9036687364118fb6ccd2035b96a423c59c5430e98310a11abe2ac']
 		},
 		[
 			{
-				id => 1,
+				id => 'interesting leaf',
 				leaf_version => TAPSCRIPT_LEAF_VERSION,
 				script => [hex => '20d5094d2dbe9b76e2c245a2b89b6006888952e2faa6a149ae318d69e520617748ac']
 			},
 			{
-				id => 2,
 				leaf_version => TAPSCRIPT_LEAF_VERSION,
 				script => [hex => '20c440b462ad48c7a77f94cd4532d8f2119dcebbd7c9764557e62726419b08ad4cac']
 			}
@@ -333,6 +392,10 @@ disclosing information about a script:
 		]
 	]
 
+The structure in C<tree> is considered immutable and will not be changed. All
+data coercions will be done in separate structures, which can be cleared using
+L</clear_tree_cache> to be updated if the source C<tree> has changed.
+
 =head2 Methods
 
 =head3 new
@@ -346,8 +409,9 @@ Standard Moo constructor - see L</Attributes>.
 	$tree = $class->from_path($leaf, \@path)
 
 This static method builds a new C<$tree> object from key path C<@path>. Key
-path represents a script tree by a series of prehashed leaves. C<$leaf> is
-a tree leaf deserialized from transaction data.
+path represents a script tree by a series of prehashed leaves. C<$leaf> is a
+tree leaf as passed to L</tree> during tree construction. It is usually
+deserialized from transaction data.
 
 C<@path> must only contain bytestrings or their coercibles. Example C<@path>
 could look like this:
@@ -364,9 +428,30 @@ could look like this:
 Calculates a merkle root of the script tree. Returns a bytestring which is the
 root hash of the tree.
 
+=head3 get_leaves
+
+	$leaves = $tree->get_leaves()
+
+Returns an array reference of leaves in the tree - each leaf is an instance of
+L<Bitcoin::Crypto::Script::Tree::Leaf>. The order of leaves in the array is
+strictly determined by the order of leaves in the tree.
+
+=head3 get_leaf
+
+	$leaf = $tree->get_leaf($id_or_hash)
+
+Returns a tree leaf - instance of L<Bitcoin::Crypto::Script::Tree::Leaf>. If
+the leaf does not exist, an exception is raised.
+
+In rare case of ids being duplicated (same script+leaf version, or erroneously
+declared duplicate id), returns the first leaf only. When in doubt,
+L</get_leaves> can be used to make sure the id is not duplicated.
+
 =head3 get_tapleaf_script
 
 	$script = $tree->get_tapleaf_script($leaf_id)
+
+Deprecated - use C<< $tree->get_leaf($leaf_id)->script >> instead.
 
 Returns a tapleaf script of a leaf with given C<$leaf_id>. If such leaf does
 not exist, an exception is thrown. Returns a script instance.
@@ -375,12 +460,16 @@ not exist, an exception is thrown. Returns a script instance.
 
 	$int = $tree->get_tapleaf_version($leaf_id)
 
+Deprecated - use C<< $tree->get_leaf($leaf_id)->leaf_version >> instead.
+
 Returns a tapleaf version of a leaf with given C<$leaf_id>. If such leaf does
 not exist, an exception is thrown. Returns an integer.
 
 =head3 get_tapleaf_hash
 
 	$hash = $tree->get_tapleaf_hash($leaf_id)
+
+Deprecated - use C<< $tree->get_leaf($leaf_id)->hash >> instead.
 
 Calculates a tapleaf hash of a leaf with given C<$leaf_id>. If such leaf does
 not exist, an exception is thrown. Returns a bytestring.
@@ -398,16 +487,30 @@ of L<Bitcoin::Crypto::Transaction::ControlBlock>.
 
 	$paths = $tree->get_tree_paths()
 
-Returns a hash reference of paths for each of leaves in the tree which have an
-id. Each path is an array reference - same as what L</from_path> takes as input.
+Deprecated - use C<< $tree->get_leaf($leaf_id)->path >> instead.
+
+Returns a hash reference of paths for each of leaves in the tree with keys
+being their ids. Each path is an array reference - same as what L</from_path>
+takes as input.
+
+In rare case of ids being duplicated (same script+leaf version, or erroneously
+declared duplicate id), only the first leaf with given id will be present in
+the hash. When in doubt, L</get_leaves> can be used to make sure the id is not
+duplicated. See L<Bitcoin::Crypto::Script::Tree::Leaf/path>.
 
 =head3 clear_tree_cache
 
 	$tree->clear_tree_cache()
 
 Clears the internal cache of the tree, forcing recalculation of merkle root and
-all leaf hashes. Must be done after the internal structure of the tree
+all leaves. Must be done after the internal structure of the tree
 changed.
+
+=head3 dump
+
+	$text = $object->dump()
+
+Returns a readable description of the script tree.
 
 =head1 SEE ALSO
 

@@ -142,8 +142,8 @@ sub to_hash {
     return {
         id         => $self->id,
         pubkey     => $self->pubkey,
-        created_at => $self->created_at,
-        kind       => $self->kind,
+        created_at => 0 + $self->created_at,
+        kind       => 0 + $self->kind,
         tags       => Storable::dclone($self->{tags}),
         content    => $self->content,
         sig        => $self->sig,
@@ -508,6 +508,10 @@ included as UTF-8 bytes rather than escaped as C<\u> sequences.
 Returns a hashref with all seven event fields. The C<tags> value is a
 deep copy, so mutating it will not affect the event. Useful for JSON
 encoding the full event object.
+
+C<kind> and C<created_at> are exported as fresh numeric scalars so JSON
+encoders preserve their number types after validation. Signed field values,
+event IDs, and signatures are unchanged.
 
 =head1 METHODS
 

@@ -10,7 +10,6 @@ lib/Term/ANSIColor/Concise/ColorObject.pm
 lib/Term/ANSIColor/Concise/ColorUtils.pm
 lib/Term/ANSIColor/Concise/Table.pm
 lib/Term/ANSIColor/Concise/Transform.pm
-lib/Term/ANSIColor/Concise/Util.pm
 minil.toml
 t/00_compile.t
 t/01_color.t

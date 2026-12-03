@@ -64,7 +64,7 @@ do_for_all_dbs {
         );
         is([$joined->group_by('customers.name')->having(sql('COUNT(*) > 2'))->all], [{'customers.name' => 'bob'}], "group_by alone names each grouped field component.field");
         is($joined->fields({n => sql('COUNT(*)')})->only,                           {n => 6},                      "a whole-join aggregate");
-        like(dies { $joined->fields({n => 'amount'})->all }, qr/^Column 'n' names 'amount', which is not a field of the handle's source/, "Computed fields over a join name component.field");
+        like(dies { $joined->fields({n => 'amount'})->all }, qr/^The computed field 'n' names 'amount', which is not a field of the handle's source/, "Computed fields over a join name component.field");
     };
 
     subtest columns => sub {
@@ -108,7 +108,7 @@ do_for_all_dbs {
         ref_is($row->orm, $orm, "A handle-built row holds its ORM");
         is(ref($row->columns),  'HASH', "its columns");
         is($row->row_data->{n}, 3,      "and its row data");
-        like(dies { $row->field('bogus') }, qr/^The aggregate row has no column 'bogus'/, "field croaks for a missing column");
+        like(dies { $row->field('bogus') }, qr/^The aggregate row has no field 'bogus'/, "field croaks for a missing column");
         is($by_customer->fields({customer_id => 'customer_id', total => [sum => 'amount']})->first->field('total'), 129, "A summed column reads directly");
 
         my $h = $row->follow_fk('customers');
@@ -116,7 +116,7 @@ do_for_all_dbs {
         is($h->only->field('name'), 'ann',    "and follows it");
 
         my $counts = $by_customer->fields({n => [count => 'customer_id'], m => [MAX => 'amount']})->first;
-        like(dies { $counts->follow_fk('customers') }, qr/^No column of the aggregate row has a foreign key to 'customers'/, "count and an untyped max keep no foreign key");
+        like(dies { $counts->follow_fk('customers') }, qr/^No field of the aggregate row has a foreign key to 'customers'/, "count and an untyped max keep no foreign key");
 
         my $sum = $orm->handle('orders')->where({id => 7})->group_by('id')->fields({c => [sum => 'customer_id']})->only;
         is($sum->follow_fk('customers')->only->field('name'), 'cy', "like_aggregates adds sum to the functions that keep the field's facts");
@@ -124,7 +124,7 @@ do_for_all_dbs {
         my $liked = $by_customer->fields({x => {agg => [max => 'customer_id'], like => 'amount'}, d => {agg => [max => 'created'], like => 'amount'}})->first;
         ok(!ref($liked->field('d')), "like takes nothing from the agg field: no DateTime from created");
         is($liked->field('d'), $liked->raw_field('d'), "so the value reads as fetched");
-        like(dies { $liked->follow_fk('customers') }, qr/^No column of the aggregate row has a foreign key to 'customers'/, "and none of customer_id's foreign keys");
+        like(dies { $liked->follow_fk('customers') }, qr/^No field of the aggregate row has a foreign key to 'customers'/, "and none of customer_id's foreign keys");
 
         my $retyped = $orm->handle('tags')->fields({j => {sql => sql("'[1,2]'"), like => 'ref_uuid', type => 'JSON'}})->first;
         is($retyped->field('j'), [1, 2], "An explicit type inflates, though the like field (text UUID) reads as fetched");
@@ -137,10 +137,10 @@ do_for_all_dbs {
         is([sort map { $_->field('name') } $tier->all], ['ann', 'cy'], "and finds every match");
 
         my @reps = $by_customer->fields({customer_id => 'customer_id', rep => [max => 'rep_id']})->all;
-        like(dies { $reps[0]->follow_fk('customers') }, qr/^More than one column of the aggregate row has a foreign key to 'customers'; choose one with 'link'/, "Two columns with keys to one table are ambiguous");
+        like(dies { $reps[0]->follow_fk('customers') }, qr/^More than one field of the aggregate row has a foreign key to 'customers'. Choose one with 'link'/, "Two columns with keys to one table are ambiguous");
         is($reps[0]->follow_fk('customers', link => {rep         => 'id'})->only->field('name'), 'bob', "link picks the column");
         is($reps[0]->follow_fk('customers', link => {customer_id => 'id'})->only->field('name'), 'ann', "either one");
-        like(dies { $reps[0]->follow_fk('customers', link => {rep => 'tier'}) }, qr/^The link \(rep => tier\) matches no foreign key from a column to 'customers'/, "A link matching no key croaks");
+        like(dies { $reps[0]->follow_fk('customers', link => {rep => 'tier'}) }, qr/^The link \(rep => tier\) matches no foreign key from a field to 'customers'/, "A link matching no key croaks");
 
         my $null = $reps[1]->follow_fk('customers', link => {rep => 'id'});
         is($reps[1]->field('rep'), undef,    "A NULL key column");

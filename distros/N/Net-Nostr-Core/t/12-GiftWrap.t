@@ -32,6 +32,35 @@ subtest 'create_rumor returns unsigned event' => sub {
 # seal validation
 ###############################################################################
 
+subtest 'encrypted rumor and seal preserve numeric JSON fields' => sub {
+    my $rumor = Net::Nostr::GiftWrap->create_rumor(
+        pubkey => $key->pubkey_hex, kind => 1, created_at => 1000,
+        content => '123', tags => [],
+    );
+    my $seal = Net::Nostr::GiftWrap->seal(
+        rumor => $rumor, sender_key => $key,
+        recipient_pubkey => $recipient->pubkey_hex, created_at => 1001,
+    );
+    my $conversation = Net::Nostr::Encryption->get_conversation_key(
+        $recipient->privkey_hex, $key->pubkey_hex,
+    );
+    my $rumor_json = Net::Nostr::Encryption->decrypt($seal->content, $conversation);
+    like $rumor_json, qr/"kind":1(?:,|\})/, 'encrypted rumor kind is a number';
+    like $rumor_json, qr/"created_at":1000(?:,|\})/, 'encrypted rumor timestamp is a number';
+    unlike $rumor_json, qr/"sig":/, 'encrypted rumor remains unsigned';
+    my $wrap = Net::Nostr::GiftWrap->wrap(
+        seal => $seal, recipient_pubkey => $recipient->pubkey_hex,
+    );
+    my $outer_conversation = Net::Nostr::Encryption->get_conversation_key(
+        $recipient->privkey_hex, $wrap->pubkey,
+    );
+    my $seal_json = Net::Nostr::Encryption->decrypt($wrap->content, $outer_conversation);
+    like $seal_json, qr/"kind":13(?:,|\})/, 'encrypted seal kind is a number';
+    like $seal_json, qr/"created_at":1001(?:,|\})/, 'encrypted seal timestamp is a number';
+    my ($unwrapped) = Net::Nostr::GiftWrap->unwrap(event => $wrap, recipient_key => $recipient);
+    is $unwrapped->id, $rumor->id, 'layered round trip preserves the rumor ID';
+};
+
 subtest 'seal requires rumor' => sub {
     like(dies { Net::Nostr::GiftWrap->seal(
         sender_key       => $key,

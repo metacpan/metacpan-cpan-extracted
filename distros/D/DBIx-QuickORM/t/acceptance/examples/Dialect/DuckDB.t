@@ -10,25 +10,84 @@ use lib 't/lib';
 use DBIx::QuickORM::Dialect;
 use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
 
-my @names = map { $_->{name} } grep { $_->{family} eq 'DuckDB' } db_sets();
-skip_all "No DuckDB database set to run the examples on" unless @names;
-local $ENV{QORM_TEST_SETS} = join ',' => @names;
+# The examples that need no database.
+{
+    my $duckdb = DBIx::QuickORM::Dialect->for_name('duckdb');
 
-do_for_all_dbs {
-    my ($db) = @_;
-    my $dbh = $db->connect;
-
-    my $dialect = DBIx::QuickORM::Dialect->for_dbh($dbh);    # this class for DBD::DuckDB
-
-    isa_ok($dialect, ['DBIx::QuickORM::Dialect::DuckDB'], "the dialect for DBD::DuckDB");
-
+    # supports_savepoints
     {
-        my $default = $dialect->identity_sql('drafts', {name => 'id'}, 0);
+        my $nests = $duckdb->supports_savepoints;    # 0
+
+        is($nests, 0, "no savepoints");
+    }
+
+    # bind_limit
+    {
+        my $max = $duckdb->bind_limit;               # 7000
+
+        is($max, 7000, "the bind limit");
+    }
+
+    # identity_sql
+    {
+        my $default = $duckdb->identity_sql('drafts', {name => 'id'}, 0);
         # DEFAULT nextval('drafts_id_seq')
 
         is($default, q{DEFAULT nextval('drafts_id_seq')}, "a default from the table's sequence");
     }
 
+    # generated_sql
+    {
+        my $sql = $duckdb->generated_sql('views * 2');    # GENERATED ALWAYS AS (views * 2) VIRTUAL
+
+        is($sql, 'GENERATED ALWAYS AS (views * 2) VIRTUAL', "a virtual column");
+    }
+
+    # fk_action_sql, add_foreign_key_sql
+    {
+        my $ok = eval { $duckdb->fk_action_sql('cascade'); 1 };    # croaks
+
+        ok(!$ok, "no foreign key actions");
+    }
+
+    # extension_sql
+    {
+        my @sql = $duckdb->extension_sql('json');                  # ('INSTALL "json"', 'LOAD "json"')
+
+        is(\@sql, ['INSTALL "json"', 'LOAD "json"'], "install, then load");
+    }
+
+    # quote_binary
+    {
+        my $dbh;
+        my $literal = $duckdb->quote_binary($dbh, "\xDE\xAD");     # '\xDE\xAD'::BLOB
+
+        is($literal, q{'\xDE\xAD'::BLOB}, "a blob literal");
+    }
+}
+
+my @names = map { $_->{name} } grep { $_->{family} eq 'DuckDB' } db_sets();
+local $ENV{QORM_TEST_SETS} = join ',' => @names;
+
+@names and do_for_all_dbs {
+    my ($db) = @_;
+    my $dbh = $db->connect;
+
+    # SYNOPSIS
+    my $dialect = DBIx::QuickORM::Dialect->for_dbh($dbh);    # this class for DBD::DuckDB
+
+    my $duckdb = DBIx::QuickORM::Dialect->for_name('duckdb');
+
+    isa_ok($dialect, ['DBIx::QuickORM::Dialect::DuckDB'], "the dialect for DBD::DuckDB");
+
+    # supports_second_connection
+    {
+        my $shared = $dialect->supports_second_connection($dbh);    # 0
+
+        is($shared, 0, "no second connection");
+    }
+
+    # drop_sql
     {
         my $spec = {
             columns => [
@@ -50,6 +109,41 @@ do_for_all_dbs {
         is(\@drop, ['DROP TABLE "drafts"', 'DROP SEQUENCE "drafts_id_seq"'], "the table, then its sequence");
     }
 
+    # scan_cache_key
+    {
+        my $key = $dialect->scan_cache_key($dbh, $dialect->namespace($dbh));        # undef for an in-memory database
+
+        my ($path) = $dbh->selectrow_array('SELECT path FROM duckdb_databases() WHERE database_name = current_database()');
+        is(defined($key), !!length($path // ''), "a key only for a database file");
+    }
+
+    # init_session
+    {
+        $dialect->init_session($dbh, 'UTC');
+
+        my ($zone) = $dbh->selectrow_array(q{SELECT current_setting('TimeZone')});    # 'UTC'
+
+        is($zone, 'UTC', "the session's time zone");
+    }
+
+    # text_from_db
+    {
+        my @row = ("caf\xC3\xA9", 'plain', undef);
+        $dialect->text_from_db(@row);                                                 # $row[0] is now "caf\x{e9}"
+
+        is(\@row, ["caf\x{e9}", 'plain', undef], "decoded in place");
+    }
+
+    # text_to_db
+    {
+        my @binds = ("caf\xE9");
+        $dialect->text_to_db(@binds);                                                 # its internal bytes are now UTF-8
+
+        ok(utf8::is_utf8($binds[0]), "upgraded");
+        is($binds[0], "caf\x{e9}", "the same characters");
+    }
+
+    # error_kind
     {
         local $dbh->{PrintError} = 0;
 
@@ -59,6 +153,25 @@ do_for_all_dbs {
         my $kind = $dialect->error_kind($dbh->err, $dbh->state, $dbh->errstr);    # 'not_null_violation'
 
         is($kind, 'not_null_violation', "the kind, from the message");
+    }
+
+    # pk_sql
+    {
+        $dbh->do('CREATE TEMPORARY TABLE scratch (id INTEGER PRIMARY KEY, title TEXT)');
+
+        my $rows = $dbh->selectall_arrayref($dialect->pk_sql($dbh, 'scratch'));    # [['scratch', 'id']]
+
+        is($rows, [['scratch', 'id']], "the temporary table's key");
+    }
+
+    # unique_index_sql
+    {
+        $dbh->do('CREATE TEMPORARY TABLE tags (label TEXT)');
+        $dbh->do('CREATE UNIQUE INDEX tags_label ON tags (label)');
+
+        my $rows = $dbh->selectall_arrayref($dialect->unique_index_sql($dbh, 'tags'));    # [['tags', 'tags_label', q{['"label"']}]]
+
+        is($rows, [['tags', 'tags_label', q{['"label"']}]], "the unique index");
     }
 };
 

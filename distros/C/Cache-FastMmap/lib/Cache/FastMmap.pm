@@ -389,7 +389,7 @@ use strict;
 use warnings;
 use bytes;
 
-our $VERSION = '1.66';
+our $VERSION = '1.67';
 
 require XSLoader;
 XSLoader::load('Cache::FastMmap', $VERSION);

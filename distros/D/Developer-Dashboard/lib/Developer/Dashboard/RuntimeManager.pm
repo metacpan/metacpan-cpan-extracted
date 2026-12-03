@@ -3,7 +3,7 @@ package Developer::Dashboard::RuntimeManager;
 use strict;
 use warnings;
 
-our $VERSION = '6.31';
+our $VERSION = '6.33';
 
 use Capture::Tiny qw(capture);
 use File::Spec;
@@ -196,6 +196,13 @@ sub _start_web_background {
     die "Unable to launch dashboard web service process\n" if !$pid;
 
     for ( 1 .. $self->_runtime_stability_polls ) {
+        # R343: a restart deadline bails out of the start poll as soon as
+        # it passes, instead of running the full 300-poll budget while
+        # the listener never appears. The caller then terminates the
+        # child and dies, as on a poll exhaustion. The deadline lives in
+        # $self->{_restart_deadline} while a restart is running, so a
+        # plain start keeps its full poll budget.
+        last if defined $self->{_restart_deadline} && time() >= $self->{_restart_deadline};
         my @listener_pids = $self->_listener_pids_for_port($port);
         if (@listener_pids && $self->_port_accepting_connections($port)) {
             my $listener_pid = $listener_pids[0];
@@ -257,6 +264,13 @@ sub _start_web_windows_background {
 
     my $running;
     for ( 1 .. $self->_runtime_stability_polls ) {
+        # R343: a restart deadline bails out of the start poll as soon as
+        # it passes, instead of running the full 300-poll budget while
+        # the listener never appears. The caller then confirms the
+        # runtime, which fails fast on the same deadline. The deadline
+        # lives in $self->{_restart_deadline} while a restart is running,
+        # so a plain start keeps its full poll budget.
+        last if defined $self->{_restart_deadline} && time() >= $self->{_restart_deadline};
         # The pid query runs on every poll, as the tests pin: a listener
         # is adopted as soon as the query reports it, even before the
         # port accepts connections. But the query's PowerShell fallback
@@ -757,7 +771,15 @@ sub _wait_for_windows_web_shutdown {
     my @listener_pids = ref($listener_pids) eq 'ARRAY' ? @{$listener_pids} : ();
     return 1 if $pid && kill 0, $pid;
     return 1 if grep { kill 0, $_ } @listener_pids;
-    return 1 if $port && scalar $self->_listener_pids_for_port($port);
+    # R290: gate the PowerShell fallback on the port accepting, as the
+    # readiness waits already do. Without the flag every poll while the
+    # listener is gone pays the ~5s Get-NetTCPConnection fallback, and
+    # this 30-poll shutdown wait burns ~150s and trips the 3-minute
+    # fail-safe (proof 263 stalled here inside d2 restart, after test
+    # 204, with zero test failures). With it, a gone listener costs one
+    # fast netstat probe per poll; a live listener netstat cannot see is
+    # still found once the port accepts.
+    return 1 if $port && scalar $self->_listener_pids_for_port( $port, 1 );
     return 0;
 }
 
@@ -1305,11 +1327,21 @@ sub restart_target {
             ( @names ? ( names => \@names ) : () ),
             structured => 1,
         );
-        my @started = @names
-          ? ( $self->start_named_collector( name => $names[0], progress => $args{progress} ) )
-          : $self->start_collectors(
-            progress => $args{progress},
-          );
+        my @started;
+        if (@names) {
+            @started = ( $self->start_named_collector( name => $names[0], progress => $args{progress} ) );
+        }
+        elsif (@stopped) {
+            # Restart the collectors that were actually running, including
+            # manual ones. start_collectors with no names skips manual
+            # collectors, so restart each stopped collector by name.
+            @started = map { $self->start_named_collector( name => $_->{name}, progress => $args{progress} ) } @stopped;
+        }
+        else {
+            @started = $self->start_collectors(
+                progress => $args{progress},
+            );
+        }
         my %stopped = map { $_->{name} => $_ } @stopped;
         $result{collectors} = [
             map {
@@ -3874,9 +3906,10 @@ sub _listener_pids_for_port {
         # the fallback to find, and each pre-bind poll paid ~5-9s for it
         # (solo #351: Windows restarts took 112-151s). The fallback still
         # runs when the port accepts, so a live listener netstat cannot
-        # see (build #98) is still found. Callers that must be sure the
-        # port is free - the shutdown and port-release waits - do not pass
-        # the flag, so their fallback is ungated as before.
+        # see (build #98) is still found. The shutdown and port-release
+        # waits pass the flag too (R290): while the port is free there is
+        # no live listener for the fallback to find, so returning () is
+        # correct and saves the ~5s per poll that stalled proof 263.
         if ( $fallback_when_accepting && !$self->_port_accepting_connections($port) ) {
             return ();
         }
@@ -4072,11 +4105,37 @@ sub _process_fd_paths {
 sub _wait_for_port_release {
     my ( $self, $port ) = @_;
     return 1 if !$port;
+    # R290: gate the PowerShell fallback on the port accepting, as the
+    # readiness waits already do. Without the flag every poll while the
+    # port is free pays the ~5s Get-NetTCPConnection fallback, and this
+    # 50-poll wait burns ~250s and trips the 3-minute fail-safe (proof
+    # 263 stalled here inside d2 restart, after test 204, with zero test
+    # failures). With it, a free port costs one fast netstat probe per
+    # poll; a live listener netstat cannot see is still found once the
+    # port accepts.
     for ( 1 .. 50 ) {
-        return 1 if !scalar $self->_listener_pids_for_port($port);
+        return 1 if !scalar $self->_listener_pids_for_port( $port, 1 );
         sleep 0.1;
     }
-    return !scalar $self->_listener_pids_for_port($port);
+    return !scalar $self->_listener_pids_for_port( $port, 1 );
+}
+
+# _restart_time_budget()
+# Returns the total wall-clock seconds one restart may spend trying to
+# bring its listener up, including every retry, before it fails fast
+# instead of burning the 3-minute FAIL-SAFE budget.
+# Input: none.
+# Output: positive integer seconds.
+sub _restart_time_budget {
+    my $override = $ENV{DEVELOPER_DASHBOARD_RESTART_TIME_BUDGET};
+    return $override if defined $override && $override =~ /^\d+$/ && $override > 0;
+
+    # Half the 3-minute FAIL-SAFE budget: the stop phase before the
+    # restart is bounded to about 10s, so a restart that runs the full
+    # budget still leaves about 80s for the harness to print the
+    # failure. A healthy listener is ready in seconds, so the budget
+    # only ever bites a slow-to-ready one.
+    return 90;
 }
 
 # _restart_web_with_retry(%args)
@@ -4107,6 +4166,20 @@ sub _restart_web_with_retry {
             label   => 'Start dashboard web service',
         }
     );
+    # R343: bound the total restart time on a wall-clock deadline. The
+    # loop used to run up to 20 attempts, each attempt running a 300-poll
+    # start loop and a 300-poll ready check, so a slow-to-ready listener
+    # burned the 3-minute FAIL-SAFE budget (proof 283 stalled here inside
+    # d2 restart, after test 205, with zero test failures). The deadline
+    # lives in $self->{_restart_deadline} while this restart runs (local,
+    # so it cannot leak into a later start), and the start and ready
+    # poll loops bail out on it, so no single attempt can run past it,
+    # and the loop dies on it instead of starting another attempt. The
+    # restart fails fast with a clear error or succeeds within the
+    # budget, never hangs past it.
+    my $budget = $self->_restart_time_budget();
+    my $deadline = time() + $budget;
+    local $self->{_restart_deadline} = $deadline;
     my $attempts = 20;
     for my $attempt ( 1 .. $attempts ) {
         my $pid = eval { $self->start_web( host => $host, port => $port, workers => $workers, ssl => $ssl ) };
@@ -4140,6 +4213,17 @@ sub _restart_web_with_retry {
         ) if $attempt == $attempts || !$retryable_error;
         die $error if !$retryable_error;
         die $error if $attempt == $attempts;
+        if ( time() >= $deadline ) {
+            $self->_progress_emit(
+                $progress,
+                {
+                    task_id => 'start_web',
+                    status  => 'failed',
+                    label   => 'Start dashboard web service',
+                }
+            );
+            die "Dashboard web service restart exceeded its ${budget}s time budget on $host:$port; the listener was not ready in time\n";
+        }
         sleep 0.25;
     }
 }
@@ -4175,6 +4259,11 @@ sub _web_runtime_ready {
     if ( is_windows() && $port ) {
         my $ready_polls = 0;
         for ( 1 .. $self->_runtime_stability_polls ) {
+            # R343: a restart deadline reports the runtime not ready at
+            # once when it passes, instead of running the full 300-poll
+            # budget while the listener never appears. The deadline lives
+            # in $self->{_restart_deadline} while a restart is running.
+            return 0 if defined $self->{_restart_deadline} && time() >= $self->{_restart_deadline};
             # Consult running_web BEFORE the listener check, as the
             # POSIX branch does: the listener stubs in the tests count
             # running_web calls, so a listener that disappears after a
@@ -4233,6 +4322,11 @@ sub _web_runtime_ready {
 
     my $ready_polls = 0;
     for ( 1 .. $self->_runtime_stability_polls ) {
+        # R343: a restart deadline reports the runtime not ready at once
+        # when it passes, instead of running the full 300-poll budget
+        # while the listener never appears. The deadline lives in
+        # $self->{_restart_deadline} while a restart is running.
+        return 0 if defined $self->{_restart_deadline} && time() >= $self->{_restart_deadline};
         my $running = $self->running_web;
         my $listening = 0;
         my $matches_runtime = 0;

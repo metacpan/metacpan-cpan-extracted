@@ -270,10 +270,18 @@ do_for_all_dbs {
 
     subtest data_only_caches => sub {
         my $objects = DBIx::QuickORM->new(dbh => $dbh, omit => {people => ['bio']});
-        my $row     = $objects->handle('people')->data_only->where({id => 4})->only;
-        is(ref($row), 'HASH', "data_only gives hashrefs");
-        ok($objects->is_canon(people => $row), "that went through the row cache");
-        is($objects->refresh_row(people => {id => 4}, db => 0, data => 1), exact_ref($row), "and are the cache's own copies");
+        my $canon   = $objects->handle('people')->data_only(canonical => 1)->where({id => 4})->only;
+        is(ref($canon), 'HASH', "data_only gives hashrefs");
+        ok($objects->is_canon(people => $canon), "that went through the row cache");
+        is($objects->refresh_row(people => {id => 4}, db => 0, data => 1, canonical => 1), exact_ref($canon), "and with canonical => 1 are the cache's own hashes");
+
+        my $row = $objects->handle('people')->data_only->where({id => 4})->only;
+        ref_is_not($row, $canon, "Without it they are copies");
+        is($row, $canon, "holding the same fields");
+        ok(!$objects->is_canon(people => $row), "which are not canonical");
+        my $was = $canon->{name};
+        $row->{name} = 'changed';
+        is($canon->{name}, $was, "so changing one leaves the cache alone");
     };
 
     subtest bare => sub {
@@ -299,7 +307,7 @@ do_for_all_dbs {
         my $bare = $users->bare;
         is($bare->row_class, undef, "It sets row_class(undef)");
         isa_ok($bare->row_class('DBIx::QuickORM::Row')->where({id => 5})->only, ['DBIx::QuickORM::Row'], "row_class(\$class) brings back row objects");
-        ok($objects->is_canon(people => $bare->cache->where({id => 5})->only), "cache brings back the row cache");
+        ok($objects->is_canon(people => $bare->cache->data_only(canonical => 1)->where({id => 5})->only), "cache brings back the row cache");
 
         like(dies { $users->bare(1) }, qr/^bare\(\) takes no arguments/,                                 "bare takes no argument");
         like(dies { $users->bare; 1 }, qr/^bare\(\) returns a new handle and leaves this one unchanged/, "and croaks in void context");

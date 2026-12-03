@@ -1,7 +1,7 @@
 # ABSTRACT: Declarations of the signatures of Function::Parameters
 # PODNAME: Pod::Coverage::More::Declared::FunctionParameters
 
-package Pod::Coverage::More::Declared::FunctionParameters 0.006;
+package Pod::Coverage::More::Declared::FunctionParameters 0.007;
 
 use 5.036;
 use warnings FATAL => q{all};
@@ -80,7 +80,7 @@ Pod::Coverage::More::Declared::FunctionParameters - Declarations of the signatur
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -95,7 +95,9 @@ Whether L<Function::Parameters> is loaded, so that it can have declared subs of 
 
 =over 4
 
-=item package - Str - the name of the package
+=item package
+
+Str - the name of the package
 
 =back
 
@@ -109,9 +111,13 @@ The declarations of the subs of C<package> that C<names> lists, as L<Pod::Covera
 
 =over 4
 
-=item package - Str - the name of the package
+=item package
 
-=item names - ArrayRef[Str] - the names of the subs
+Str - the name of the package
+
+=item names
+
+ArrayRef[Str] - the names of the subs
 
 =back
 

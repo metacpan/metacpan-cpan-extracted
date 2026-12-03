@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Transaction::Input;
-$Bitcoin::Crypto::Transaction::Input::VERSION = '4.005';
+$Bitcoin::Crypto::Transaction::Input::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -10,7 +10,7 @@ use Feature::Compat::Try;
 
 use Bitcoin::Crypto qw(btc_script btc_utxo);
 use Bitcoin::Crypto::Constants qw(:transaction);
-use Bitcoin::Crypto::Util::Internal qw(to_format pack_compactsize unpack_compactsize);
+use Bitcoin::Crypto::Util::Internal qw(to_format pack_compactsize unpack_compactsize pack_array unpack_array);
 use Bitcoin::Crypto::Types -types;
 use Bitcoin::Crypto::Exception;
 use Bitcoin::Crypto::Script::Common;
@@ -21,6 +21,7 @@ has param 'utxo_location' => (
 
 has option 'utxo' => (
 	isa => InstanceOf ['Bitcoin::Crypto::Transaction::UTXO'],
+	writer => 1,
 	lazy => 1,
 );
 
@@ -203,14 +204,25 @@ sub prevout
 
 sub serialized_witness
 {
-	my ($self) = @_;
+	return pack_array shift->witness;
+}
 
-	my $witness = $self->witness;
+signature_for set_serialized_witness => (
+	method => !!1,
+	head => [ByteStr],
+	named => [
+		pos => Maybe [ScalarRef [PositiveOrZeroInt]],
+		{default => undef},
+	],
+	bless => !!0,
+);
 
-	return join '',
-		pack_compactsize(scalar @{$witness}),
-		(map { pack_compactsize(length $_) . $_ } @{$witness}),
-		;
+sub set_serialized_witness
+{
+	my ($self, $serialized, $args) = @_;
+
+	$self->set_witness(unpack_array $serialized, $args->{pos});
+	return;
 }
 
 sub script_base
@@ -221,23 +233,22 @@ sub script_base
 		my $utxo = $self->utxo;
 
 		my $locking_script = $utxo->output->locking_script;
-		my $program;
 		my %types = (
 			P2WPKH => sub {
 
 				# get script hash from P2WPKH (ignore the first two OPs - version and push)
 				my $hash = substr $locking_script->to_serialized, 2;
-				$program = Bitcoin::Crypto::Script::Common->new(PKH => $hash);
+				return Bitcoin::Crypto::Script::Common->new(PKH => $hash);
 			},
 			P2WSH => sub {
 
 				# NOTE: Transaction::Digest sets witness to signing_subscript,
 				# which takes OP_CODESEPARATORs into account
-				$program = btc_script->from_serialized(($self->witness // [''])->[-1]);
+				return btc_script->from_serialized(($self->witness // [''])->[-1]);
 			},
 		);
 
-		my $type = $utxo->output->locking_script->type;
+		my $type = $locking_script->type;
 
 		if ($type eq 'P2SH') {
 
@@ -248,8 +259,11 @@ sub script_base
 			$locking_script = $nested;
 		}
 
-		$types{$type}->();
-		return $program;
+		Bitcoin::Crypto::Exception->raise(
+			"cannot get script_base of script type $type"
+		) unless $types{$type};
+
+		return $types{$type}->();
 	}
 	else {
 		return $self->utxo->output->locking_script;
@@ -339,6 +353,8 @@ need to set up their UTXOs.
 
 I<Available in the constructor>.
 
+I<writer>: C<set_utxo>
+
 =head3 utxo_location
 
 An array reference with the same data as passed to
@@ -416,6 +432,33 @@ NOTE: serialized input does not include witness data, which is a part of this cl
 	$object = $class->from_serialized($bytestring, %params)
 
 Creates an object instance from serialized data.
+
+C<%params> can be any of:
+
+=over
+
+=item * C<pos>
+
+Position for partial string decoding. Optional. If passed, must be a scalar
+reference to an integer value.
+
+This integer will mark the starting position of C<$bytestring> from which to
+start decoding. It will be set to the next byte after end of input stream.
+
+=back
+
+=head3 serialized_witness
+
+	$bytestring = $object->serialized_witness()
+
+Serializes witness data of the input as it would appear in the serialized
+transaction, and returns it as a bytestring.
+
+=head3 set_serialized_witness
+
+	$object->set_serialized_witness($bytestring, %params)
+
+Sets L</witness> to data obtained by deserializing C<$bytestring>.
 
 C<%params> can be any of:
 

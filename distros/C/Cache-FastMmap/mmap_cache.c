@@ -1311,10 +1311,19 @@ MU32 * _mmc_find_slot(
  *
 */
 void _mmc_init_page(mmap_cache * cache, MU32 p_cur) {
-  /* Setup page details */
   MU64 p_offset = (MU64)p_cur * cache->c_page_size;
-  void * p_ptr = PTR_ADD(cache->mm_var, p_offset);
+  _mmc_init_page_at(cache, PTR_ADD(cache->mm_var, p_offset));
+}
 
+/*
+ * void _mmc_init_page_at(mmap_cache * cache, void * p_ptr)
+ *
+ * Initialise the page at p_ptr as empty. Every empty page is the
+ *  same, so p_ptr needn't be in the mapping: a new share file is
+ *  written as copies of one initialised page
+ *
+*/
+void _mmc_init_page_at(mmap_cache * cache, void * p_ptr) {
   /* Initialise to all 0's, then mark dirty until the header is complete
    * so a death in here leaves a page the next locker knows to redo */
   memset(p_ptr, 0, cache->c_page_size);

@@ -34,10 +34,10 @@ do_for_all_dbs {
         is(scans_during(sub { $first  = DBIx::QuickORM->new(connect => $connect, types    => {sc_docs => {body => 'JSON'}}, omit => {sc_docs => ['body']}) }), 1, "The first ORM for a database scans it");
         is(scans_during(sub { $second = DBIx::QuickORM->new(connect => $connect, autotype => undef) }), 0, "a second one does not");
 
-        is($first->db_map->field(sc_docs => 'body')->{orm_type},  'DBIx::QuickORM::Type::JSON', "Each ORM applies its own arguments to its copy");
-        is($second->db_map->field(sc_docs => 'body')->{orm_type}, undef,                        "so the second, naming no type and with autotype off, has none");
-        is($first->db_map->table('sc_docs')->{default_fields},    ['id'],                       "including its default fields");
-        is($second->db_map->table('sc_docs')->{default_fields},   undef,                        "which the second ORM's copy does not have");
+        is($first->db_map->field(sc_docs => 'body')->{orm_type},    'DBIx::QuickORM::Type::JSON', "Each ORM applies its own arguments to its copy");
+        is($second->db_map->field(sc_docs => 'body')->{orm_type},   undef,                        "so the second, naming no type and with autotype off, has none");
+        is($first->db_map->table_ref('sc_docs')->{default_fields},  ['id'],                       "including its default fields");
+        is($second->db_map->table_ref('sc_docs')->{default_fields}, undef,                        "which the second ORM's copy does not have");
         ok($first->db_map != $second->db_map, "and the maps are separate objects");
     };
 
@@ -45,15 +45,15 @@ do_for_all_dbs {
         $db->connect->do("CREATE TABLE sc_later (id INTEGER NOT NULL PRIMARY KEY)");
 
         my $stale = DBIx::QuickORM->new(connect => $connect);
-        ok(!$stale->db_map->table('sc_later'), "A table made after the first scan is not seen");
+        ok(!$stale->db_map->table_ref('sc_later'), "A table made after the first scan is not seen");
 
         my $fresh;
         is(scans_during(sub { $fresh = DBIx::QuickORM->new(connect => $connect, rescan => 1) }), 1, "rescan scans again");
-        ok($fresh->db_map->table('sc_later'), "and sees the new table");
+        ok($fresh->db_map->table_ref('sc_later'), "and sees the new table");
 
         my $after;
         is(scans_during(sub { $after = DBIx::QuickORM->new(connect => $connect) }), 0, "It refreshed the cache, so the next ORM does not scan");
-        ok($after->db_map->table('sc_later'), "and sees the new table too");
+        ok($after->db_map->table_ref('sc_later'), "and sees the new table too");
     };
 
     subtest db_map => sub {
@@ -81,7 +81,7 @@ do_for_all_dbs {
         my $other;
         my $elsewhere = sub { my $dbh = $db->connect; $dbh->do("SET search_path TO sc_other"); $dbh };
         is(scans_during(sub { $other = DBIx::QuickORM->new(connect => $elsewhere) }), 1, "Another schema of the same database is scanned on its own");
-        ok($other->db_map->table('sc_elsewhere') && !$other->db_map->table('sc_docs'), "and gets its own map");
+        ok($other->db_map->table_ref('sc_elsewhere') && !$other->db_map->table_ref('sc_docs'), "and gets its own map");
 
         # The same current schema with a longer search path names a type found on the path without its schema.
         $db->connect->do("CREATE TYPE sc_other.sc_status AS ENUM ('on', 'off')");
@@ -118,7 +118,7 @@ do_for_all_dbs {
         };
         DBIx::QuickORM->new(connect => $hostless->($db));
         my $map = DBIx::QuickORM->new(connect => $hostless->($second))->db_map;
-        ok($map->table('sc_on_second') && !$map->table('sc_docs'), "and gets its own scan, though the DSN and port are the same");
+        ok($map->table_ref('sc_on_second') && !$map->table_ref('sc_docs'), "and gets its own scan, though the DSN and port are the same");
     };
 };
 

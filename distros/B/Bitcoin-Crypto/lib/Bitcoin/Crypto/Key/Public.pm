@@ -1,11 +1,10 @@
 package Bitcoin::Crypto::Key::Public;
-$Bitcoin::Crypto::Key::Public::VERSION = '4.005';
+$Bitcoin::Crypto::Key::Public::VERSION = '4.006';
 use v5.14;
 use warnings;
 
 use Mooish::Base -standard;
 use Types::Common -sigs;
-use Carp qw(carp);
 
 use Bitcoin::Crypto::Script;
 use Bitcoin::Crypto::Base58 qw(encode_base58check);
@@ -21,9 +20,7 @@ sub _is_private { 0 }
 
 sub get_hash
 {
-	my ($self) = @_;
-
-	return hash160($self->to_serialized);
+	return hash160(shift->to_serialized);
 }
 
 sub get_xonly_key
@@ -106,6 +103,10 @@ sub get_compat_address
 		'compat addresses can only be created with BIP44 in compat (BIP49) mode'
 	) unless $self->has_purpose(BIP44_COMPAT_PURPOSE);
 
+	Bitcoin::Crypto::Exception::AddressGenerate->raise(
+		'segwit addresses must not be generated with uncompressed keys to avoid potential fund loss'
+	) unless $self->compressed;
+
 	return $self->witness_program->get_legacy_address;
 }
 
@@ -160,16 +161,16 @@ sub get_address
 	my ($self) = @_;
 
 	return $self->get_taproot_address
-		if $self->has_purpose(BIP44_TAPROOT_PURPOSE);
+		if $self->has_purpose(BIP44_TAPROOT_PURPOSE, !!1);
 
 	return $self->get_segwit_address
-		if $self->has_purpose(BIP44_SEGWIT_PURPOSE);
+		if $self->has_purpose(BIP44_SEGWIT_PURPOSE, !!1);
 
 	return $self->get_compat_address
-		if $self->has_purpose(BIP44_COMPAT_PURPOSE);
+		if $self->has_purpose(BIP44_COMPAT_PURPOSE, !!1);
 
 	return $self->get_legacy_address
-		if $self->has_purpose(BIP44_PURPOSE);
+		if $self->has_purpose(BIP44_PURPOSE, !!1);
 
 	return $self->get_taproot_address
 		if $self->network->supports_segwit;
@@ -273,7 +274,7 @@ Returns hash160 of the serialized public key.
 
 =head3 witness_program
 
-	$script = $object->witness_program($version, \%args = {})
+	$script = $object->witness_program($version = 0, \%args = {})
 
 Builds a witness program for given witness C<$version> as
 L<Bitcoin::Crypto::Script> instance. C<%args> depends on witness version:
@@ -291,13 +292,17 @@ can be passed.
 
 =back
 
+Unlike other methods, this method accepts positional arguments as a hash
+B<reference> because the positional C<$version> argument is optional, which
+would make parsing positional non-ref arguments error-prone.
+
 =head3 get_taproot_output_key
 
 	$pub = $object->get_taproot_output_key($tweak_suffix = undef)
 
 Returns a new public key instance that represents an output taproot key, or
 this key if it is marked as L</taproot_output>. Optional C<$tweak_suffix> can
-be passed as bytestring.
+be passed as bytestring (script tree merkle root).
 
 =head3 get_xonly_key
 

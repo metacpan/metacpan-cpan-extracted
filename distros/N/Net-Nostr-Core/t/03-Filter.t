@@ -6,6 +6,7 @@ use Test2::V0 -no_srand => 1;
 
 use Net::Nostr::Filter;
 use Net::Nostr::Event;
+use JSON::XS ();
 
 use lib 't/lib';
 use TestFixtures qw(invalid_filter_cases);
@@ -62,6 +63,16 @@ subtest 'valid filter values round-trip through to_hash and construction' => sub
     is $filter->to_hash, \%args, 'valid boundaries and arbitrary non-hex tag values are preserved';
     my $again = Net::Nostr::Filter->new($filter->to_hash);
     is $again->to_hash, \%args, 'reconstructed filter retains all valid values';
+};
+
+subtest 'filter wire fields preserve their JSON types' => sub {
+    my $filter = Net::Nostr::Filter->new(
+        kinds => [0, 39000], since => '1', until => '2', limit => '3',
+        search => '42', '#t' => ['42'],
+    );
+    is(JSON::XS->new->canonical->encode($filter->to_hash),
+        '{"#t":["42"],"kinds":[0,39000],"limit":3,"search":"42","since":1,"until":2}',
+        'numeric filter fields are numbers while search and tag values remain strings');
 };
 
 subtest 'new() with no fields is an empty filter' => sub {

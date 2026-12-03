@@ -1,7 +1,7 @@
 # ABSTRACT: Make sure your POD covers more ground than just subroutines
 # PODNAME: Pod::Coverage::More
 
-package Pod::Coverage::More 0.006;
+package Pod::Coverage::More 0.007;
 
 use 5.036;
 use warnings FATAL => q{all};
@@ -18,6 +18,7 @@ use parent 'Pod::Coverage::TrustPod';
 
 use Pod::Coverage::More::Analyzer;
 use Pod::Coverage::More::Documentation;
+use Pod::Coverage::More::Types qw{type_of_value};
 
 # Set to print what the parse and the coverage found, for debugging.
 our $TRACE_ALL = 0;
@@ -339,18 +340,20 @@ sub _check_returns {
 
     my @statements = @{ $section->{returns} };
     return "No return value documented for $name" if !@statements;
+    my @untyped    = map { "No type in the return value documented for $name (line $_->{line}): $_->{text}" } grep { !$_->{nothing} && !@{ $_->{types} } } @statements;
     my @documented = map { @{ $_->{types} } } @statements;
     if ( !@documented ) {
-        return if !_all_nothing(@statements);
+        return @untyped if @untyped;
 
         # What a call returns is not in this code, and may be nothing, so only another value contradicts the POD.
         return if !@declared && all { $_->{type} eq 'call' || $_->{type} eq 'method' } @returned;
         return "$name is documented to return nothing, but it returns a value";
     }
 
-    my @failures;
+    my @failures = @untyped;
     my %seen;
     my @checked = ( ( map { [ $_->{constraint}, "line $_->{line}", $_->{weak}, $_ ] } grep { $_->{constraint} } @returned ), ( map { [ $_, 'declared', 0 ] } @declared ) );
+    push @checked, _list_items(@returned) if any { $_->{list} } @statements;
     foreach my $returned (@checked) {
         my ( $type, $where, $weak, $evidence ) = @$returned;
         next if _covered( $type, \@documented );
@@ -364,15 +367,33 @@ sub _check_returns {
         # The type of the result of an operator is weak: overloading can change it, so it fails only when it contradicts.
         next if $weak && any { !_contradicts( $_, $type ) } @documented;
         next if $seen{ $type->display_name }++;
-        push @failures, "Return type mismatch for $name: returns " . $type->display_name . " ($where), documented as " . join( ' or ', _names_of( \@documented ) );
+        push @failures, "Return type mismatch for $name: returns " . $type->display_name . " ($where), documented as " . _documented_as(@statements);
     }
     return @failures;
 }
 
-# Whether the statements of the return value only say that it returns nothing.
-sub _all_nothing {
+# The items of each list that the sub returns, whose types the evidence shows, as entries of @checked in _check_returns.
+sub _list_items {
+    my (@returned) = @_;
+    my @items;
+    foreach my $returned ( grep { $_->{type} eq 'list' } @returned ) {
+        foreach my $item ( map { @$_ } @{ $returned->{items} || [] } ) {
+            my $type = type_of_value($item) or next;
+            push @items, [ $type, "line $returned->{line}", $item->{weak}, $item ];
+        }
+    }
+    return @items;
+}
+
+# The documented return types of the statements, as a failure names them, such as "a list of Str or Undef".
+sub _documented_as {
     my (@statements) = @_;
-    return ( any { $_->{nothing} } @statements ) && ( none { @{ $_->{types} } } @statements );
+    my @said;
+    foreach my $statement ( grep { @{ $_->{types} } } @statements ) {
+        my $names = join( ' or ', _names_of( $statement->{types} ) );
+        push @said, $statement->{list} ? "a list of $names" : $names;
+    }
+    return join( ' or ', @said );
 }
 
 sub _value_covered {
@@ -523,7 +544,7 @@ sub analysis {
 }
 
 # The public subs of the package, as L<Pod::Coverage> counts them: not private, not imported, and not trusted.
-# @returns the names of the subs, as a list
+# @returns a list of strings, the names of the subs
 # @example my @names = $pc->public_subs;
 sub public_subs {
     my ($self) = @_;
@@ -548,7 +569,7 @@ Pod::Coverage::More - Make sure your POD covers more ground than just subroutine
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -615,32 +636,45 @@ so an argument of the section that the override does not take is no failure of B
 
 =over 4
 
-=item B<arguments> - each argument that the POD names is a parameter of the sub: a variable assigned from C<@_>,
+=item B<arguments>
+
+Each argument that the POD names is a parameter of the sub: a variable assigned from C<@_>,
 a parameter of a signature, a key of a hash of named arguments, or a parameter that a class builder or a signature module declares.
 A parameter with no name, such as the placeholder C<$> in C<sub check ($self, $)>
 or the C<undef> in C<my ($self, undef) = @_>, takes whatever name the POD gives the argument at its position.
 A slurpy parameter with no name, as the C<@> in C<sub capture ($self, @)>, takes every argument from its position on, whatever their names.
 An argument beyond the parameters of the sub still fails.
 
-=item B<argument_types> - each argument has a documented type that agrees with the code.  A documented type must be the type that
+=item B<argument_types>
+
+Each argument has a documented type that agrees with the code.  A documented type must be the type that
 the code declares or a narrower one, so that the POD never promises that the sub takes what it refuses.
 A type that the code only implies by its use of the argument fails only when it contradicts the documented one,
 as a hash reference where the code uses an array reference.
 The type of a list parameter, such as C<@paths>, is C<ARRAY> or C<HASH>, or else an item that keeps the sigil,
 as C<=item @paths - Str>, gives the type of each element.
 
-=item B<returns> - a sub that returns a value says so with a C<Returns> paragraph or an C<=item Returns>,
+=item B<returns>
+
+A sub that returns a value says so with a C<Returns> paragraph or an C<=item Returns>,
 and the documented types cover every type that the code returns or declares.
+Each such paragraph names a type or says C<nothing>: one that names none, such as C<Returns the count of things>, fails.
 A sub whose POD says that it returns nothing may return the value of a call, such as C<< $self->SUPER::update(@_) >>,
 because what the call returns is not in its code; any other value that it returns fails.
 A documented parameterization of a type that the code returns, such as C<ArrayRef[HashRef]> for C<[ map { {...} } @list ]>,
 covers it, because the code shows the kind of the value and not what is inside it.
+A paragraph such as C<Returns a list of strings> documents the type of each item of a list:
+each item of a list that the code returns must be of a documented type, and a reference, such as C<[ ... ]>, is no list.
 The type of the result of an operator, such as C<$x * 2>, is only probable, because an operand of a class that overloads the operator
 makes the result an object of that class, as L<Math::GMP> does; so such a type fails only when it is of another kind than every documented one
 
-=item B<termination> - a sub that can die, croak, confess, throw or exit, outside an C<eval> or C<try>, says so
+=item B<termination>
 
-=item B<examples> - the section has a verbatim paragraph that calls the sub, by C<name(> or C<< ->name >>,
+A sub that can die, croak, confess, throw or exit, outside an C<eval> or C<try>, says so
+
+=item B<examples>
+
+The section has a verbatim paragraph that calls the sub, by C<name(> or C<< ->name >>,
 and its heading does not assign the call to a variable, which makes the heading an example
 
 =back
@@ -720,7 +754,9 @@ The section that documents the sub C<name> in the POD of the package itself, not
 
 =over 4
 
-=item name - Str - the name of the sub
+=item name
+
+Str - the name of the sub
 
 =back
 
@@ -732,7 +768,7 @@ Returns HashRef, the section.
 
 The public subs of the package, as L<Pod::Coverage> counts them: not private, not imported, and not trusted.
 
-Returns the names of the subs, as a list.
+Returns a list of strings, the names of the subs.
 
     my @names = $pc->public_subs;
 
@@ -742,7 +778,9 @@ The section that documents the sub C<name>, as C<section_for> of L<Pod::Coverage
 
 =over 4
 
-=item name - Str - the name of the sub
+=item name
+
+Str - the name of the sub
 
 =back
 
@@ -795,11 +833,21 @@ George S. Baugh <teodesian@cpan.org>
 
 =back
 
-=head1 CONTRIBUTOR
+=head1 CONTRIBUTORS
 
-=for stopwords troglodyne-robot
+=for stopwords Graham Knop troglodyne-robot
+
+=over 4
+
+=item *
+
+Graham Knop <haarg@haarg.org>
+
+=item *
 
 troglodyne-robot <trogbot@troglodyne.net>
+
+=back
 
 =head1 COPYRIGHT AND LICENSE
 

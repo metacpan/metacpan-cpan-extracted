@@ -12,8 +12,8 @@ BEGIN
 use strict;
 
 my @files = qw( t/filter-util.pl
-             Call/Call.pm 
-             Exec/Exec.pm 
+             Call/Call.pm
+             Exec/Exec.pm
              decrypt/decrypt.pm decrypt/decr decrypt/encrypt
              tee/tee.pm
              lib/Filter/cpp.pm lib/Filter/exec.pm lib/Filter/m4.pm lib/Filter/sh.pm
@@ -40,9 +40,9 @@ my @files = qw( t/filter-util.pl
              t/m4.t
              t/order.t
              t/sh.t
-             t/tee.t         
+             t/tee.t
            );
-             
+
 if ($] < 5.006001) { oldWarnings(@files) }
 # keep the src in the new-warnings style
 #else { newWarnings(@files) }
@@ -57,7 +57,7 @@ WriteMakefile
 		   DIST_DEFAULT => 'tardist'},
    ($] >= 5.005
     ? (ABSTRACT	=> 'Source Filters',
-       AUTHOR  	=> 'Paul Marquess <pmqs@cpan.org>')
+       AUTHOR  	=> 'Reini Urban <reini.urban@gmail.com>')
     : ()
    ),
 
@@ -69,7 +69,7 @@ WriteMakefile
     ('META_MERGE'  =>
      {recommends =>
       {
-	'Filter::Simple'          => '0.88',
+	'Filter::Simple'    => '0.88',
         'Test::More'        => '0.88',
       },
       resources =>
@@ -94,17 +94,17 @@ sub MY::libscan
     my $path = shift;
 
     return undef
-        if $path =~ /(~|\.bak)$/ || 
+        if $path =~ /(~|\.bak)$/ ||
            $path =~ /^\..*\.swp$/ ;
 
-    return $path;    
+    return $path;
 }
 
-#sub MY::postamble 
+#sub MY::postamble
 #{
 #	'
 #
-#MyDoubleCheck:	
+#MyDoubleCheck:
 #	@echo Checking for $$^W in files
 #	@perl -ne \'						\
 #	    exit 1 if /^\s*local\s*\(\s*\$$\^W\s*\)/;		\
@@ -118,6 +118,20 @@ sub MY::libscan
 sub MY::depend {
   "
 release : test dist
+	if test \"\$(shell git rev-parse --abbrev-ref HEAD)\" != \"master\" || \\
+           test \"\$(shell git diff --raw)\" != \"\" || \\
+           test \"\$(shell git diff --cached --raw)\" != \"\" ; then \\
+          echo 'You are not on a clean master branch, aborting.'; \\
+          exit 1; \\
+	fi
+	if test \"\$(shell git ls --show-signature -n 1 | head -n2 | tail -n1 | cut -c1-5)\" != \"gpg: \" ; then \\
+            echo 'need git commit with -S'; \\
+            exit 1; \\
+	fi
+	if test \"\$(shell git ls --no-show-signature -n 1 | head -n5 | tail -n1 | cut -c5-11)\" != \"Release\" ; then \\
+            echo 'need git commit with -m Release'; \\
+            exit 1; \\
+	fi
 	-git tag -f \$(VERSION)
 	cpan-upload \$(DISTVNAME).tar\$(SUFFIX)
 	git push

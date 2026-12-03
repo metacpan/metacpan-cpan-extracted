@@ -25,7 +25,7 @@ is($users->select_fields(['name', 'id']), ['name', 'id'],        "or the given f
 is($users->select_fields(['name']),       ['name', 'id'],        "with the primary key added");
 is($users->select_fields({n => 'name'}),  {n => 'name'},         "and computed fields as they are");
 like(dies { $users->select_fields(['name', 'nope']) }, qr/^The table 'users' has no field 'nope'/, "An unknown field croaks, naming the table and field");
-my $fields = $map->table('users')->{fields};
+my $fields = $map->table_ref('users')->{fields};
 is($users->field_records, {%$fields, map { ("users.$_" => $fields->{$_}) } keys %$fields}, "field_records are the table's fields, by name and qualified");
 is([$users->query_sql],   [],                                                              "A table is not a query");
 ref_is($users->field_records, $users->field_records, "field_records is built once and shared");
@@ -48,7 +48,10 @@ subtest results => sub {
     ref_is($rows->[0], $held, "Rows of a table with a primary key are ingested");
     ok($orm->is_canon(users => $rows->[1]), "every one of them");
     isa_ok($build->($rows->[0]), ['DBIx::QuickORM::Row'], "and built with the table's row class");
-    is(($source->results($orm, $rows, 1, row_class => undef))[1], undef, "or the handle's: undef has no build, so the row data is handed out");
+    my $copy = ($source->results($orm, $rows, 1, row_class => undef))[1];
+    ref_is_not($copy->($rows->[0]), $rows->[0], "or the handle's: undef builds a copy of the row data");
+    is(($source->results($orm, $rows, 1, row_class => undef, canonical => 1))[1], undef, "with canonical, no build, so the row data is handed out");
+    is(($source->results($orm, $rows, 0, row_class => undef))[1], undef, "and none without ingest, since the rows are fresh");
 
     my $fresh = [{id => 3, name => 'c'}];
     my ($kept) = $source->results($orm, $fresh, 0);

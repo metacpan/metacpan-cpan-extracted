@@ -254,9 +254,26 @@ subtest 'testing unpack_compactsize with pos argument' => sub {
 	is $pos, 7, 'position ok';
 };
 
+subtest 'testing unpack_compactsize with truncated data and pos argument' => sub {
+	isa_ok dies {
+		unpack_compactsize("\xff\x01\x01\x01\x01\x01\x01\x01");
+	}, ['Bitcoin::Crypto::Exception'], 'check without pos ok';
+
+	isa_ok dies {
+		my $pos = 2;
+		unpack_compactsize("\x00\x00\xff\x01\x01\x01\x01\x01\x01\x01", \$pos);
+	}, ['Bitcoin::Crypto::Exception'], 'check with pos ok';
+};
+
 subtest 'testing unpack_compactsize with leftover data' => sub {
 	isa_ok dies {
 		unpack_compactsize("\xfe\x61\x25\x01\x00\x00");
+	}, 'Bitcoin::Crypto::Exception';
+};
+
+subtest 'testing compactsize with no data' => sub {
+	isa_ok dies {
+		unpack_compactsize('');
 	}, 'Bitcoin::Crypto::Exception';
 };
 
@@ -356,28 +373,28 @@ subtest 'testing get_taproot_ext' => sub {
 	my $tree = btc_script_tree->new(
 		tree => [
 			{
-				id => 0,
+				id => [hex => 'deadbeef'],
 				leaf_version => TAPSCRIPT_LEAF_VERSION,
 				script => $script,
 			}
 		]
 	);
 
-	my $expected_base = $tree->get_tapleaf_hash(0) . "\x00";
+	my $expected_base = $tree->get_leaf([hex => 'deadbeef'])->hash . "\x00";
 
 	is get_taproot_ext(0), '', 'next_flag=0 ok';
 
 	is get_taproot_ext(
 		1,
 		script_tree => $tree,
-		leaf_id => 0,
+		leaf_id => [hex => 'deadbeef'],
 		),
 		$expected_base . pack('V', 0xffffffff), 'ext_flag=1 no codeseparator ok';
 
 	is get_taproot_ext(
 		1,
 		script_tree => $tree,
-		leaf_id => 0,
+		leaf_id => [hex => 'deadbeef'],
 		codesep_pos => 0,
 		),
 		$expected_base . pack('V', 0), 'zext_flag=1 ero codeseparator ok';
@@ -385,10 +402,32 @@ subtest 'testing get_taproot_ext' => sub {
 	is get_taproot_ext(
 		1,
 		script_tree => $tree,
-		leaf_id => 0,
+		leaf_id => [hex => 'deadbeef'],
 		codesep_pos => 1,
 		),
 		$expected_base . pack('V', 1), 'oext_flag=1 ne codeseparator ok';
+};
+
+subtest 'testing unpack_array' => sub {
+	is unpack_array("\x00"), [], 'zero elements ok';
+	is unpack_array("\x02\x02\xde\xad\x03\xfe\xee\xed"), ["\xde\xad", "\xfe\xee\xed"], 'two elements ok';
+	is unpack_array("\x01\xfd\x01\x00\x00"), ["\x00"], 'multi-byte handling ok';
+
+	my $pos = 1;
+	is unpack_array("\xff\x01\xfd\x01\x00\x00\xff", \$pos), ["\x00"], 'pos handling ok';
+	is $pos, 6, 'pos modified ok';
+};
+
+subtest 'testing pack_array' => sub {
+	is pack_array(["\xde\xad", "\xbe\xef"]), "\x02\x02\xde\xad\x02\xbe\xef", 'two elements ok';
+};
+
+subtest 'testing get_key_type' => sub {
+	is get_key_type(''), undef, 'empty string ok';
+	is get_key_type("\x01"), 1, 'single character ok';
+	is get_key_type("\x01" x 32), 1, '32 characters ok';
+	is get_key_type("\x02" . ("\x01" x 32)), 0, 'compressed pubkey ok';
+	is get_key_type("\x04" . ("\x01" x 64)), 0, 'uncompressed pubkey ok';
 };
 
 done_testing;

@@ -33,7 +33,7 @@ print $result->is_anycast;           # 0
 
 ### With an API key
 
-A paid plan answers every field: the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags as well, the detail behind each flag, the city and coordinates, WHOIS and RWHOIS, the domains hosted on the address, `company` and `abuse`, and `user_agent`, the verdict on a user agent you send with a lookup. Its quotas differ only in how many lookups they include. A free key answers every field on its organization's first lookups each UTC day, then the basics, which a lookup raises as `quota_exceeded`. Create a key in the [console](https://app.internetdata.io), then pass it in:
+A paid plan answers every field: the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags as well, the detail behind each flag, the city and coordinates, WHOIS and RWHOIS, the domains hosted on the address (`reverse_ip`), `company` and `abuse`, and `user_agent`, the verdict on a user agent you send with a lookup. Its quotas differ only in how many lookups they include. A free key answers every field on its organization's first lookups each UTC day, then the basics, which a lookup raises as `quota_exceeded`. Create a key in the [console](https://app.internetdata.io), then pass it in:
 
 ```perl
 my $client = InternetData->new(api_key => $ENV{INTERNETDATA_API_KEY});
@@ -74,6 +74,8 @@ print $domain->has_mx;          # 1 or 0
 ```
 
 The AS number is sent as given, so `9009` and `'AS9009'` both work. Neither call is cached or batched, and `lookup_asn_p` and `lookup_domain_p` are the non-blocking forms. They return an `InternetData::AsnResult` and an `InternetData::DomainResult`, which read like a lookup's result. `lookup` takes an address alone, and refuses anything else as a `bad_request` before sending it.
+
+On a paid plan an AS's answer carries `reverse_asn` and a domain's carries `reverse_ip`, `reverse_ns`, `reverse_mx` and `company`, each a plain hash reference. `hosted_domains` is deprecated for `reverse_ip` on an address and `reverse_asn` on an AS, and `cohosted_domains` for `reverse_ip` on a domain: each is served as the same object and stays until the next major release.
 
 ### Your own address
 

@@ -12,33 +12,58 @@ use DBIx::QuickORM::Test::Examples;
 
 do_for_pg {
     my ($db) = @_;
-    my $orm = DBIx::QuickORM->new(dbh => $db->connect, row_class => undef);
+    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect }, row_class => undef);     # rows as hashrefs
+
+    my $make = sub {
+        $orm->temp_table(sub { $_[0]->add_column('id', {db_type => 'integer', primary_key => 1}) });
+    };
 
     # SYNOPSIS
-    my $t = $orm->temp_table(sub {
-        my $t = shift;
-        $t->add_column('id', {
-            db_type     => 'integer',
-            primary_key => 1,
+    {
+        my $t = $orm->temp_table(sub {
+            my $t = shift;
+            $t->add_column(
+                'id', {
+                    db_type     => 'integer',
+                    primary_key => 1,
+                }
+            );
         });
-    });
 
-    $t->handle->insert({id => 1});
-    my @rows = $orm->handle($t)->all;
+        $t->handle->insert({id => 1});
+        my @rows = $orm->handle($t)->all;
 
-    $t->drop;
+        $t->drop;
 
-    is(\@rows, [{id => 1}], "the temporary table held its row");
-    ok(!$t->is_live, "until dropped");
+        is(\@rows, [{id => 1}], "the temporary table held its row");
+        ok(!$t->is_live, "until dropped");
+    }
+
+    # handle
+    {
+        my $t = $make->();
+        $t->handle->insert({id => $_}) for 1, 2;
+
+        my $count = $t->handle->count;
+
+        is($count, 2, "a handle over it");
+    }
 
     # drop
     {
-        my $t = $orm->temp_table(sub { $_[0]->add_column('id', {db_type => 'integer'}) });
+        my $t = $make->();
+
+        $t->drop;
+
+        ok(!$t->is_live, "dropped");
+    }
+    {
+        my $t = $make->();
 
         my $txn = $orm->txn;
         $t->drop;
         $txn->rollback;
-        my $back = $t->is_live;    # true: the rollback undid the drop
+        my $back = $t->is_live;    # true
 
         ok($back, "the rollback undid the drop");
 
@@ -56,7 +81,22 @@ do_for_pg {
 
         ok(!$old_live, "the dropped table is not live");
         ok($new_live,  "the new one with its name is");
-        is($new->name, $name, "they share the name");
+    }
+
+    # pk / select_fields / from_sql
+    {
+        my $t = $make->();
+
+        my $pk = $t->pk;                 # ['id']
+
+        my $fields = $t->select_fields(['id']);    # ['id']
+
+        my ($from, $binds) = $t->from_sql($orm->connection->dialect);
+
+        is($pk,     ['id'],               "pk");
+        is($fields, ['id'],               "select_fields");
+        is($from,   '"' . $t->name . '"', "from_sql: the quoted name");
+        is($binds,  [],                   "from_sql: no binds");
     }
 };
 

@@ -255,21 +255,21 @@ sub not_flag {
     return 5;
 }
 
-=head2 field_reader(colour)
+=head2 field_reader(color)
 
 =over 4
 
-=item colour - Str - a field of the object, which is no argument
+=item color - Str - a field of the object, which is no argument
 
 =back
 
-Returns the colour.
+Returns Str, the color.
 
 =cut
 
 sub field_reader {
     my ($self) = @_;
-    return $self->{colour};
+    return $self->{color};
 }
 
 =head2 stub(thing)
@@ -424,7 +424,7 @@ sub relay_or_variable ($thing) {
 
     my @missing = Documented::list_elements( {}, 'a', 'b' );
 
-Returns the paths that the snapshot does not have.
+Returns a list of strings, the paths that the snapshot does not have.
 
 =cut
 
@@ -442,7 +442,7 @@ sub list_elements ( $snapshot, @paths ) {
 
     my $path = Documented::scalar_as_list('a');
 
-Returns the path.
+Returns Str, the path.
 
 =cut
 
@@ -505,19 +505,19 @@ sub anonymous_slurpy ( $self, @ ) {
     return;
 }
 
-=head2 named_before_anonymous_slurpy(count, colour, size)
+=head2 named_before_anonymous_slurpy(count, color, size)
 
 =over 4
 
 =item count - Int - how many
 
-=item colour - Str - ignored, as the signature takes it in a slurpy with no name
+=item color - Str - ignored, as the signature takes it in a slurpy with no name
 
 =item size - Int - ignored too
 
 =back
 
-    $object->named_before_anonymous_slurpy( 1, colour => 'red', size => 2 );
+    $object->named_before_anonymous_slurpy( 1, color => 'red', size => 2 );
 
 =cut
 
@@ -622,13 +622,13 @@ sub abstract_ports {
 
 Returns Str.
 
-    my $colour = $object->invocant_only( shade => 'dark' );
+    my $color = $object->invocant_only( shade => 'dark' );
 
 =cut
 
 sub invocant_only {
     my ($self) = @_;
-    return "$self->{colour}";
+    return "$self->{color}";
 }
 
 =head2 $class->abstract_shifted(@questions)
@@ -715,6 +715,100 @@ sub wrongly_named_in_heading {
     my ( $self, $domain, %opts ) = @_;
     $self->{domain} = $domain;
     return $opts{leave_down} ? 1 : 0;
+}
+
+=head2 listed_strings()
+
+Returns a list of strings.
+
+    my @names = Documented::listed_strings();
+
+=cut
+
+sub listed_strings {
+    return ( 'a', 'b' );
+}
+
+=head2 listed_as_reference()
+
+Returns a list of strings, newest first.
+
+    my @versions = Documented::listed_as_reference();
+
+=cut
+
+sub listed_as_reference {
+    return [ 'a', 'b' ];
+}
+
+=head2 listed_wrong_items()
+
+Returns a list of strings.
+
+    my @names = Documented::listed_wrong_items();
+
+=cut
+
+sub listed_wrong_items {
+    return ( {}, {} );
+}
+
+=head2 listed_or_undef($want)
+
+=over 4
+
+=item $want - Bool - whether to list them
+
+=back
+
+Returns a list of HashRefs, or undef when it does not want them.
+
+    my @records = Documented::listed_or_undef(1);
+
+=cut
+
+sub listed_or_undef {
+    my ($want) = @_;
+    return if !$want;
+    return ( {}, {} );
+}
+
+=head2 untyped_count()
+
+Returns the count of things.
+
+    my $count = Documented::untyped_count();
+
+=cut
+
+sub untyped_count {
+    return [ 1, 2 ];
+}
+
+=head2 untyped_list()
+
+Returns a list of the names.
+
+    my @names = Documented::untyped_list();
+
+=cut
+
+sub untyped_list {
+    return ( 'a', 'b' );
+}
+
+=head2 untyped_beside_typed()
+
+Returns Str.
+
+Returns the name, as the label has it.
+
+    my $name = Documented::untyped_beside_typed();
+
+=cut
+
+sub untyped_beside_typed {
+    return 'a';
 }
 
 1;

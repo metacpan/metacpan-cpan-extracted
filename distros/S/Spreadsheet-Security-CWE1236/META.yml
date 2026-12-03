@@ -1,0 +1,46 @@
+---
+abstract: 'Pure-Perl MITRE CWE-1236 CSV formula-injection sanitizer and ECMA-376 (.xlsx/.xlsm) macro, DDE, and external-link exfiltration auditor'
+author:
+  - 'Islam Ayoub <info@utilvo.com>'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  File::Temp: '0'
+  Test::More: '0.98'
+configure_requires:
+  ExtUtils::MakeMaker: '0'
+dynamic_config: 0
+generated_by: 'ExtUtils::MakeMaker version 7.62'
+keywords:
+  - cwe1236
+  - csv
+  - xlsx
+  - ooxml
+  - security
+  - spreadsheet
+  - dde
+  - sanitizer
+license: mit
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Spreadsheet-Security-CWE1236
+no_index:
+  directory:
+    - t
+    - inc
+provides:
+  Spreadsheet::Security::CWE1236:
+    file: lib/Spreadsheet/Security/CWE1236.pm
+    version: '1.00'
+requires:
+  Carp: '0'
+  Getopt::Long: '0'
+  IO::Uncompress::Unzip: '0'
+  JSON::PP: '0'
+  perl: '5.014'
+resources:
+  bugtracker: https://git.sr.ht/~utilvo/cwe1236-spreadsheet-guard
+  homepage: https://utilvo.com/excel-tools
+  repository: https://git.sr.ht/~utilvo/cwe1236-spreadsheet-guard
+version: '1.00'
+x_authority: cpan:UTILVO

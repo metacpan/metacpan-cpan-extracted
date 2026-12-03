@@ -29,7 +29,7 @@ our @EXPORT_OK = qw/
 /;
 our %EXPORT_TAGS = (all => \@EXPORT_OK);
 
-our $VERSION = "v6.30.0";
+our $VERSION = "v6.30.1";
 
 sub op_audit {
     my ($duration_selector) = @_;
@@ -228,12 +228,7 @@ sub op_catch_error {
                     };
                     $ok or return;
 
-                    my $new_subscriber = {
-                        new_subscription => (my $new_subscription = RxPerl::Subscription->new),
-                        %$subscriber,
-                    };
-                    $subscriber->subscription->add($new_subscription);
-                    $new_o->subscribe($new_subscriber);
+                    $new_o->subscribe({ %$subscriber });
                 },
             };
 
@@ -2350,6 +2345,8 @@ sub op_with_latest_from {
                     error    => $subscriber->{error},
                 });
             }
+
+            undef @other_observables;
 
             $source->subscribe({
                 %$subscriber,

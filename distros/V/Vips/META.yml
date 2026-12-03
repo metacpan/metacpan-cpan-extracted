@@ -1,0 +1,38 @@
+---
+abstract: 'Perl binding for libvips'
+author:
+  - 'Sergey Panteleev'
+build_requires:
+  Cwd: '0'
+  ExtUtils::MakeMaker: '0'
+  File::Copy: '0'
+  File::Spec: '0'
+  File::Temp: '0'
+  FindBin: '0'
+  Test::More: '0.96'
+configure_requires:
+  ExtUtils::MakeMaker: '7.12'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+license: mit
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Vips
+no_index:
+  directory:
+    - t
+    - inc
+requires:
+  Exporter: '0'
+  IO::Handle: '0'
+  Scalar::Util: '0'
+  XSLoader: '0'
+  overload: '0'
+  perl: '5.020'
+resources:
+  bugtracker: https://github.com/bambr/perlvips/issues
+  repository: https://github.com/bambr/perlvips.git
+version: '1.00'
+x_libvips_min_version: '8.14'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

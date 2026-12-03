@@ -1,7 +1,7 @@
 # ABSTRACT: Declarations of the classes of Object::Pad
 # PODNAME: Pod::Coverage::More::Declared::ObjectPad
 
-package Pod::Coverage::More::Declared::ObjectPad 0.006;
+package Pod::Coverage::More::Declared::ObjectPad 0.007;
 
 use 5.036;
 use warnings FATAL => q{all};
@@ -81,7 +81,7 @@ Pod::Coverage::More::Declared::ObjectPad - Declarations of the classes of Object
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -101,7 +101,9 @@ Whether L<Object::Pad> built C<package>.
 
 =over 4
 
-=item package - Str - the name of the package
+=item package
+
+Str - the name of the package
 
 =back
 
@@ -115,9 +117,13 @@ The declarations of the subs of C<package> that C<names> lists, as L<Pod::Covera
 
 =over 4
 
-=item package - Str - the name of the package
+=item package
 
-=item names - ArrayRef[Str] - the names of the subs
+Str - the name of the package
+
+=item names
+
+ArrayRef[Str] - the names of the subs
 
 =back
 

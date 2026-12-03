@@ -10,18 +10,54 @@ use lib 't/lib';
 use DBIx::QuickORM::Dialect;
 use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
 
-my @names = map { $_->{name} } grep { $_->{family} eq 'SQLite' } db_sets();
-skip_all "No SQLite database set to run the examples on" unless @names;
-local $ENV{QORM_TEST_SETS} = join ',' => @names;
+# The examples that need no database.
+{
+    my $sqlite = DBIx::QuickORM::Dialect->for_name('sqlite');
 
-do_for_all_dbs {
-    my ($db) = @_;
-    my $dbh = $db->connect;
+    # unsupported
+    {
+        my $old = DBIx::QuickORM::Dialect->for_name('sqlite', '3.34');
+        my $why = $old->unsupported;                                     # 'QuickORM needs SQLite 3.35 or later for RETURNING, found 3.34.0'
 
-    my $dialect = DBIx::QuickORM::Dialect->for_dbh($dbh);    # this class for DBD::SQLite
+        is($why, 'QuickORM needs SQLite 3.35 or later for RETURNING, found 3.34.0', "too old");
+    }
 
-    isa_ok($dialect, ['DBIx::QuickORM::Dialect::SQLite'], "the dialect for DBD::SQLite");
+    # datetime_format
+    {
+        my ($parser, $formatter) = $sqlite->datetime_format;             # ('DateTime::Format::Pg', undef)
 
+        is([$parser, $formatter], ['DateTime::Format::Pg', undef], "a parser and no formatter");
+    }
+
+    # identity_sql
+    {
+        my $field = {
+            name     => 'id',
+            db_type  => 'integer',
+            identity => 1,
+        };
+
+        my $none = $sqlite->identity_sql('drafts', $field, 1);    # undef: "id" integer PRIMARY KEY is enough
+
+        is($none, undef, "no clause for the inline integer key");
+    }
+
+    # quote_binary
+    {
+        my $dbh;
+        my $literal = $sqlite->quote_binary($dbh, "\xDE\xAD");    # X'dead'
+
+        is($literal, q{X'dead'}, "a blob literal");
+    }
+
+    # setting_sql
+    {
+        my $sql = $sqlite->setting_sql(busy_timeout => 5000);     # PRAGMA busy_timeout = 5000
+
+        is($sql, 'PRAGMA busy_timeout = 5000', "a pragma");
+    }
+
+    # rowid_alias
     {
         my $spec = {
             pk      => ['id'],
@@ -33,75 +69,142 @@ do_for_all_dbs {
             ],
         };
 
-        my $rowid = $dialect->rowid_alias($spec);    # 'id'
+        my $rowid = $sqlite->rowid_alias($spec);    # 'id'
 
         is($rowid, 'id', "the integer primary key is the row id");
     }
 
+    # create_enum_sql, enum_column
     {
-        my $field = {
-            name     => 'id',
-            db_type  => 'integer',
-            identity => 1,
-        };
+        my @none = $sqlite->create_enum_sql(post_status => ['draft', 'live']);    # ()
 
-        my $none = $dialect->identity_sql('drafts', $field, 1);    # undef: "id" integer PRIMARY KEY is enough
-
-        is($none, undef, "no clause for the inline integer key");
-    }
-
-    {
-        my @none = $dialect->create_enum_sql(post_status => ['draft', 'live']);    # ()
-
-        my ($type, $check) = $dialect->enum_column('status', 'post_status', ['draft', 'live']);
+        my ($type, $check) = $sqlite->enum_column('status', 'post_status', ['draft', 'live']);
         # 'text' and q{"status" IN ('draft', 'live')}
 
-        is(\@none, [], "no enum type is created");
-        is($type,  'text', "the column is text");
-        is($check, q{"status" IN ('draft', 'live')}, "with a check, temporary or not");
+        is(\@none, [],                               "no enum type is created");
+        is($type,  'text',                           "the column is text");
+        is($check, q{"status" IN ('draft', 'live')}, "with a check");
     }
-};
 
-# The extended result codes, checked entry by entry.
-{
-    my $table = <<'    TABLE';
-    SQLITE_BUSY (5) and its extended codes    lock_timeout
-    SQLITE_LOCKED (6) and its extended codes  lock_timeout
-    SQLITE_CONSTRAINT_UNIQUE (2067)           unique_violation
-    SQLITE_CONSTRAINT_PRIMARYKEY (1555)       unique_violation
-    SQLITE_CONSTRAINT_FOREIGNKEY (787)        foreign_key_violation
-    SQLITE_CONSTRAINT_NOTNULL (1299)          not_null_violation
-    SQLITE_CONSTRAINT_CHECK (275)             check_violation
-    TABLE
+    # add_foreign_key_sql
+    {
+        my $ok = eval { $sqlite->add_foreign_key_sql(posts => {}); 1 };           # croaks
 
-    my $sqlite = DBIx::QuickORM::Dialect->for_name('sqlite');
-    my $kinds  = $sqlite->native_error_kinds;
-    my @lines  = grep { m/\S/ } split m/\n/, $table;
-    is(scalar(@lines), 7, "every row");
-    for my $line (@lines) {
-        my ($code, $kind) = $line =~ m/\((\d+)\).*\s(\w+)\s*$/ or die "bad line '$line'";
-        is($kinds->{$code}, $kind, "code $code is $kind");
+        ok(!$ok, "croaks");
     }
-    is($kinds->{$_}, 'lock_timeout', "the extended busy or locked code $_ too") for 261, 517, 773, 262, 518;
-}
 
-# SQLite's affinity rules, checked rule by rule.
-{
-    my $table = <<'    TABLE';
-    INT                 numeric
-    CHAR, CLOB, TEXT    string
-    BLOB, or no type    binary
-    REAL, FLOA, DOUB    numeric
-    TABLE
+    # native_error_kinds
+    {
+        my $kind = $sqlite->error_kind(2067, undef);                              # 'unique_violation'
 
-    my $sqlite = DBIx::QuickORM::Dialect->for_name('sqlite');
-    for my $line (grep { m/\S/ } split m/\n/, $table) {
-        my ($names, $affinity) = $line =~ m/^\s*(.+?)\s{2,}(\w+)\s*$/ or die "bad line '$line'";
-        for my $name (split m/,\s*/, $names) {
-            my $type = $name eq 'or no type' ? '' : $name;
-            is($sqlite->affinity($type), $affinity, "'$type' is $affinity");
+        is($kind, 'unique_violation', "an extended result code");
+    }
+
+    # The extended result codes, checked entry by entry.
+    {
+        my $table = <<'        TABLE';
+        SQLITE_BUSY (5) and its extended codes    lock_timeout
+        SQLITE_LOCKED (6) and its extended codes  lock_timeout
+        SQLITE_CONSTRAINT_UNIQUE (2067)           unique_violation
+        SQLITE_CONSTRAINT_PRIMARYKEY (1555)       unique_violation
+        SQLITE_CONSTRAINT_FOREIGNKEY (787)        foreign_key_violation
+        SQLITE_CONSTRAINT_NOTNULL (1299)          not_null_violation
+        SQLITE_CONSTRAINT_CHECK (275)             check_violation
+        TABLE
+
+        my $kinds = $sqlite->native_error_kinds;
+        my @lines = grep { m/\S/ } split m/\n/, $table;
+        is(scalar(@lines), 7, "every row");
+        for my $line (@lines) {
+            my ($code, $kind) = $line =~ m/\((\d+)\).*\s(\w+)\s*$/ or die "bad line '$line'";
+            is($kinds->{$code}, $kind, "code $code is $kind");
+        }
+        is($kinds->{$_}, 'lock_timeout', "the extended busy or locked code $_ too") for 261, 517, 773, 262, 518;
+    }
+
+    # affinity
+    {
+        my $string = $sqlite->affinity('VARCHAR(20)');    # 'string'
+        my $binary = $sqlite->affinity('');               # 'binary'
+        my $known  = $sqlite->affinity('boolean');        # 'boolean', from the inherited lookup
+        my $other  = $sqlite->affinity('geometry');       # 'numeric'
+
+        is([$string, $binary, $known, $other], ['string', 'binary', 'boolean', 'numeric'], "the affinities");
+    }
+
+    # SQLite's affinity rules, checked rule by rule.
+    {
+        my $table = <<'        TABLE';
+        INT                 numeric
+        CHAR, CLOB, TEXT    string
+        BLOB, or no type    binary
+        REAL, FLOA, DOUB    numeric
+        TABLE
+
+        for my $line (grep { m/\S/ } split m/\n/, $table) {
+            my ($names, $affinity) = $line =~ m/^\s*(.+?)\s{2,}(\w+)\s*$/ or die "bad line '$line'";
+            for my $name (split m/,\s*/, $names) {
+                my $type = $name eq 'or no type' ? '' : $name;
+                is($sqlite->affinity($type), $affinity, "'$type' is $affinity");
+            }
         }
     }
 }
+
+my @names = map { $_->{name} } grep { $_->{family} eq 'SQLite' } db_sets();
+local $ENV{QORM_TEST_SETS} = join ',' => @names;
+
+@names and do_for_all_dbs {
+    my ($db) = @_;
+    my $dbh = $db->connect;
+
+    # SYNOPSIS
+    my $dialect = DBIx::QuickORM::Dialect->for_dbh($dbh);    # this class for DBD::SQLite
+
+    my $sqlite = DBIx::QuickORM::Dialect->for_name('sqlite');
+
+    isa_ok($dialect, ['DBIx::QuickORM::Dialect::SQLite'], "the dialect for DBD::SQLite");
+
+    my $in_memory = !length($dbh->sqlite_db_filename // '');
+
+    # namespace
+    {
+        my $ns = $dialect->namespace($dbh);    # 'main'
+
+        is($ns, 'main', "always main");
+    }
+
+    # init_session
+    {
+        $dialect->init_session($dbh, 'UTC');
+
+        my ($enforced) = $dbh->selectrow_array('PRAGMA foreign_keys');    # 1
+
+        is($enforced, 1, "foreign keys enforced");
+    }
+
+    # supports_second_connection
+    {
+        my $shared = $dialect->supports_second_connection($dbh);          # 0 for an in-memory database
+
+        is($shared, $in_memory ? 0 : 1, "only a database file");
+    }
+
+    # scan_cache_key
+    {
+        my $key = $dialect->scan_cache_key($dbh, 'main');                 # undef for an in-memory database
+
+        is(defined($key), !$in_memory, "a key only for a database file");
+    }
+
+    # pk_sql
+    {
+        $dbh->do('CREATE TEMPORARY TABLE scratch (id INTEGER PRIMARY KEY, title TEXT)');
+
+        my $rows = $dbh->selectall_arrayref($dialect->pk_sql($dbh, 'scratch'));    # [['scratch', 'id']]
+
+        is($rows, [['scratch', 'id']], "the temporary table's key");
+    }
+};
 
 done_testing;

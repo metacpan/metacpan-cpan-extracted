@@ -19,11 +19,9 @@ sub _random_timestamp {
 
 sub _rumor_hash {
     my ($rumor) = @_;
-    my %h;
-    for my $field (qw(id pubkey created_at kind tags content)) {
-        $h{$field} = $rumor->$field if defined $rumor->$field;
-    }
-    return \%h;
+    my $hash = $rumor->to_hash;
+    delete $hash->{sig};
+    return $hash;
 }
 
 sub create_rumor {

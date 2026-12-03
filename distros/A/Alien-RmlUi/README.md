@@ -2,7 +2,7 @@
 
 Find or build the RmlUi C++ user interface library for Perl distributions.
 
-**Version:** 0.02. System and bundled FreeType integration, native XS tests,
+**Version:** 0.03. System and bundled FreeType integration, native XS tests,
 and combined installation and relocation have been tested on Linux.
 Other platforms are not yet verified.
 
@@ -108,3 +108,5 @@ loops are outside the scope of this package. Windows is not validated.
 - [Alien::Build author guide](https://metacpan.org/pod/Alien::Build::Manual::AlienAuthor)
 
 MIT license. Upstream license notices are preserved in the installed share directory.
+
+Developer-only verification scripts under `tools/` are available in the Git checkout, not the CPAN archive.

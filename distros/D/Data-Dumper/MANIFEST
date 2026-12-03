@@ -22,6 +22,7 @@ t/overload.t
 t/pair.t
 t/perl-74170.t
 t/purity_deepcopy_maxdepth.t
+t/qquote.t
 t/qr.t
 t/quotekeys.t
 t/recurse.t

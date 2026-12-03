@@ -1,0 +1,29 @@
+AI_POLICY.md
+Changes
+lib/DBD/ClickHouse.pm
+lib/DBD/ClickHouse/Format.pm
+lib/DBD/ClickHouse/HTTP.pm
+lib/DBD/ClickHouse/Parser.pm
+lib/DBD/ClickHouse/Types.pm
+LICENSE
+Makefile.PL
+MANIFEST			This list of files
+MANIFEST.SKIP
+README
+t/00-load.t
+t/01-dsn.t
+t/02-quote.t
+t/03-placeholders.t
+t/04-tsv.t
+t/05-rowbinary.t
+t/06-coerce.t
+t/07-errors.t
+t/08-http-mock.t
+t/09-insert-build.t
+t/20-live-basic.t
+t/21-live-stream.t
+t/22-live-insert.t
+t/23-live-meta.t
+t/lib/CHTest.pm
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

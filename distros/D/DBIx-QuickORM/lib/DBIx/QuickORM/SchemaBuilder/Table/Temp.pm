@@ -2,7 +2,7 @@ package DBIx::QuickORM::SchemaBuilder::Table::Temp;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Carp qw/croak/;
 
@@ -18,22 +18,32 @@ DBIx::QuickORM::SchemaBuilder::Table::Temp - Describe a temporary table, then bu
 
 =head1 DESCRIPTION
 
-What C<< $orm->temp_table >> returns or passes to its block. It describes the
-table as L<DBIx::QuickORM::SchemaBuilder::Table> does, and C<build> creates it
-as a temporary table on the ORM's current connection.
+The builder that C<< $orm->temp_table >> returns or passes to its callback.
+It describes the table as L<DBIx::QuickORM::SchemaBuilder::Table> does,
+then creates it as a temporary table on the ORM's current connection.
 
 =head1 SYNOPSIS
 
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
     my $builder = $orm->temp_table(name => 'staged');
-    $builder->add_column('id', {
-        db_type     => 'integer',
-        primary_key => 1,
-    });
+    $builder->add_column(id => {db_type => 'integer', primary_key => 1});
     my $temp = $builder->build;
 
-=head1 ATTRIBUTES
+    $temp->handle->insert({id => 1});
 
-As L<DBIx::QuickORM::SchemaBuilder::Table>, with C<orm> required.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Every method of L<DBIx::QuickORM::SchemaBuilder::Table> works here. The C<orm> attribute is required.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::TempTables>.
 
 =cut
 
@@ -43,7 +53,9 @@ sub init {
     $self->SUPER::init();
 }
 
-=head1 PUBLIC METHODS
+=pod
+
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
@@ -51,29 +63,30 @@ sub init {
 
 =item $builder->add_foreign_key($columns, \%options)
 
-As inherited, but a temporary table's foreign keys are links in the map
-only.
+These work as inherited, but a foreign key is only a link in the ORM's map,
+for joins and C<follow_fk()>. The database does not enforce it.
 
     my $scores = $orm->temp_table(sub {
         my $t = shift;
-        $t->add_column('user_id', {
-            db_type    => 'integer',
-            references => ['users', 'id'],    # for joins and follow_fk
-        });
-        $t->add_column('score', {db_type => 'integer'});
+        $t->add_column(user_id => {db_type => 'integer', references => ['users', 'id']});
+        $t->add_column(score   => {db_type => 'integer'});
     });
 
-    # users.id must be in the ORM's map, but the database does not check the
-    # key: no user 999 is needed
-    $scores->handle->insert({
-        user_id => 999,
-        score   => 1,
-    });
+    $scores->handle->insert({user_id => 999, score => 1});    # no user 999 is needed
 
-No database key acts on them, so C<on_delete> and C<on_update> croak.
+B<NOTES:>
 
-An enum column is C<text> with a C<CHECK> on PostgreSQL and DuckDB, since a
-type created for it would outlive the table.
+=over 4
+
+=item 1.
+
+Croaks if given C<on_delete> or C<on_update>.
+
+=item 2.
+
+An enum column is C<text> with a C<CHECK> on PostgreSQL and DuckDB, since a type created for it would outlive the table.
+
+=back
 
 =back
 
@@ -106,9 +119,19 @@ sub _no_actions {
 
 =item $temp = $builder->build
 
-Creates the table and returns its L<DBIx::QuickORM::Source::Table::Temp>.
-Croaks when called twice, when there are no columns, or when the primary key
-is given both ways or names a column not added.
+Creates the table. Returns its L<DBIx::QuickORM::Source::Table::Temp>.
+
+    my $temp = $builder->build;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks if called twice, if no columns were added, or if C<spec()> would croak.
+
+=back
 
 =back
 

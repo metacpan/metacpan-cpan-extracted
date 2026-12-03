@@ -1,5 +1,9 @@
 Revision history for Perl extension File::Path.
 
+2.20 Wed Dec  2 07:32:56 AM EST 2026
+    - Update bug tracker info only per communication from Timothy Legge;
+      no change in functionality.
+
 2.19 Thu Nov 26 01:38:54 PM EST 2026
     - Update bug tracker info only; no change in functionality.
 

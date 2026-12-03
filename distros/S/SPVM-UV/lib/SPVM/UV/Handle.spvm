@@ -40,5 +40,7 @@ class UV::Handle : pointer {
   
   native method close_raw : void ($close_cb : UV::Callback::Close = undef);
   
+  native method is_active : int ();
+  
   native method DESTROY : void ();
 }

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::Source;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Role::Tiny;
 
@@ -16,96 +16,135 @@ DBIx::QuickORM::Role::Source - What a handle reads from.
 
 =head1 DESCRIPTION
 
-A source is what a L<DBIx::QuickORM::Handle> selects from: a table
-(L<DBIx::QuickORM::Source::Table>), a query (L<DBIx::QuickORM::Source::Query>),
-or tables joined together (L<DBIx::QuickORM::Source::Join>). Most code gets
-one from C<< $orm->handle >> and never touches it.
+This module is internal to this distribution. It is the role every handle source composes: a table, a query, or a join.
 
-The handle asks a source what to select and has it turn the fetched rows into
-results. The SQL builder asks it for the C<FROM> part of a statement. The
-Connection asks it which table, if any, its rows belong to and what fields the
-names in the SQL stand for.
+=head1 ATTRIBUTES AND METHODS
 
-Rows from a source without a table or without a primary key bypass the lookup
-table: they are never canon and cannot be updated, refreshed, or deleted
-through the ORM.
-
-=head1 SYNOPSIS
-
-    package My::Source;
-    use Object::HashBase qw{<view};
-    use Role::Tiny::With qw/with/;
-    with 'DBIx::QuickORM::Role::Source';
-
-    sub table          { undef }
-    sub pk             { undef }
-    sub select_fields  { $_[1] }
-    sub field_records  { {} }
-    sub query_sql      { () }
-    sub from_sql       { my ($self, $dialect) = @_; ($dialect->quote_identifier($self->view), []) }
-
-    sub results {
-        my ($self, $orm, $raw, $ingest, %opts) = @_;
-        ($raw, $orm->_row_builder(undef, %opts));
-    }
-
-=head1 REQUIRED METHODS
+=head2 REQUIRED METHODS
 
 =over 4
 
 =item $name = $source->table
 
-The table the rows belong to, or undef when they belong to none.
+Returns the table the rows belong to, or undef if they belong to none.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If the source has no table or no primary key, its rows bypass the lookup table. The ORM cannot update, refresh, or delete them.
+
+=back
 
 =item \@fields = $source->pk
 
-The primary key fields, or undef when there is none.
+Returns the primary key fields, or undef if there are none.
 
 =item $fields = $source->select_fields($given)
 
-What a select names, for the builder's C<fields> request (see
-L<DBIx::QuickORM::Role::SQLBuilder>), given the handle's C<fields>.
+Returns the C<fields> request for the SQL builder (see L<DBIx::QuickORM::Role::SQLBuilder>), given the C<fields> of the handle.
 
-C<$given> is undef when the handle has none (the result may be undef too, for
-every column), an arrayref of field names (to which a primary key is added),
-or a hashref of computed fields, which is used as it is. A table or join
-croaks for names it does not have. A query passes them on.
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$given - Optional: An arrayref of field names, or a hashref of computed fields. The primary key is added to an arrayref. A hashref is used as it is. C<$given> is undef when the handle has no C<fields>.
+
+=back
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The result may be undef, which selects every field.
+
+=item 2.
+
+A table or join croaks if given a name it does not have. A query passes the names on unchecked.
+
+=back
 
 =item \%fields = $source->field_records
 
-The map's field records (see L<DBIx::QuickORM::Map>) by the names the SQL and
-the fetched columns use them under, or empty when there are none. They are
-used for binding and fetching values by their fields.
+Returns the field records from the map (L<DBIx::QuickORM::Map>), keyed by the names the SQL and the fetched rows use.
 
-The hash may be shared and returned on every call: callers read it and never
-change it.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The hash may be shared between calls. Never change it.
+
+=back
 
 =item ($sql, \@binds) = $source->from_sql($dialect)
 
-What goes after C<FROM>, with its binds as C<[$field, $value]> pairs (the
-field undef when there is none).
+Returns what goes after C<FROM>, with its binds as C<[$field, $value]> pairs.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$dialect - Required: A L<DBIx::QuickORM::Dialect>.
+
+=back
 
 =item ($sql, \@binds) = $source->query_sql
 
-A complete query to run as it is when the handle adds nothing to it, or an
-empty list when the source is not a query.
+Returns a complete query, which the handle runs as it is when it adds nothing. If the source is not a query, it returns an empty list.
 
 =item (\@rows, \&build) = $source->results($orm, \@raw, $ingest, %opts)
 
-Turns the rows a query fetched (C<\@raw>, hashrefs keyed by column name) into
-results: C<\@rows> for the iterator (L<DBIx::QuickORM::Iterator>) and
-C<build>, which turns each into what the iterator hands out, or undef to
-hand the rows out as they are. C<< $orm->_row_builder >> gives the C<build>
-for rows of a table.
+Turns the fetched rows into the iterator's rows. It also returns the code that builds each row as it is handed out.
 
-Ingesting happens here, at once, through the ORM's Connection
-(C<< $orm->connection >>), unless C<$ingest> is false: then rows are kept as
-fetched and never enter the lookup table (a C<no_cache> handle's rows).
-Building happens as each row is handed out.
+B<Arguments:>
 
-C<row_class> in C<%opts> is the handle's C<row_class>, present (even undef)
-only when the handle sets one. Pass the options on to C<_row_builder> to
-build rows the way the handle asks.
+=over 4
+
+=item 1.
+
+$orm - Required: The L<DBIx::QuickORM>.
+
+=item 2.
+
+\@raw - Required: The fetched rows, as hashrefs keyed by field name.
+
+=item 3.
+
+$ingest - Required: If false, the rows stay as fetched and out of the lookup table. A C<no_cache> handle passes false.
+
+=back
+
+=over 4
+
+=item * row_class => $class - Optional: The handle's C<row_class>. This key is present only if the handle sets one, even when it sets undef.
+
+=item * canonical => $bool - Optional: Given by C<< data_only(canonical => 1) >>. With C<< row_class => undef >>, the builder hands out the row cache's own hashes instead of shallow copies.
+
+=back
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<\&build> may be undef. The rows are then handed out as they are.
+
+=item 2.
+
+Ingesting happens at once. Building happens as each row is handed out.
+
+=back
 
 =back
 

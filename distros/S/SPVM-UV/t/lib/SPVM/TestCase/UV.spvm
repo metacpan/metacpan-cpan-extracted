@@ -133,7 +133,17 @@ class TestCase::UV {
       }
     }, 10, 0);
     
+    unless ($uv_timer->is_active) {
+      diag;
+      return 0;
+    }
+    
     $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+    
+    if ($uv_timer->is_active) {
+      diag;
+      return 0;
+    }
     
     if ($uv_timer->close_cb) {
       diag;

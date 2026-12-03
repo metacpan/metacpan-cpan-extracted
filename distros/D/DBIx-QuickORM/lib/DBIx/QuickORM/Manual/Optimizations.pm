@@ -2,7 +2,11 @@ package DBIx::QuickORM::Manual::Optimizations;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
+
+1;
+
+__END__
 
 =pod
 
@@ -14,57 +18,13 @@ DBIx::QuickORM::Manual::Optimizations - What is fast, what is slow, and the fast
 
 =head1 DESCRIPTION
 
-When something feels slow, find it here. Each section says what the default
-costs, what is faster, and what the faster form gives up, with timings next
-to DBIx::Class and raw DBI for scale.
+This manual shows what the default forms cost, what is faster, and what the
+faster form gives up. Timings for DBIx::Class and raw DBI are given alongside
+for scale. L<DBIx::QuickORM::Manual::DBIC/"PERFORMANCE COMPARISONS"> puts the
+two ORMs side by side for each database.
 
-Start with L</IF SOMETHING FEELS SLOW>.
-
-=head1 THE NUMBERS
-
-Collected on 2026-11-28 from commit 1ba80cb5, except the GROUP BY figures,
-re-measured on 2026-11-29 from commit 8f4dfb70, and the C<insert_many>
-figures, re-measured on 2026-11-29 from commit ef46fcc1. One machine (16 cores, 32
-threads), throwaway servers with their data on tmpfs: two MariaDB releases, two
-MySQL releases, PostgreSQL, and SQLite (the benchmark records which). DBIx::Class
-ran with InflateColumn::DateTime and a JSON inflator.
-
-Times are in microseconds (µs, millionths of a second) unless marked ms
-(milliseconds, thousandths of a second) or s (seconds). 1 ms is 1,000 µs, and
-1 s is 1,000 ms. To read a time as a rate, divide one second by it: 15 µs a
-call is about 67,000 calls a second, and 2 µs a row is 500,000 rows a second.
-
-An operation's time is the median of five passes, each pass the median of
-nine runs. A startup time is the median of five fresh processes after a
-warmup. A range spans the six databases unless it says otherwise. Reads of
-many rows are per row. The benchmark lives in the repository's
-F<agent_scripts/bench> (not in the CPAN distribution).
-
-These numbers will grow stale as QuickORM changes. This page may be updated
-from time to time. Treat them as orders of magnitude, and measure your own
-code before and after a change.
-
-=head1 SCHEMA
-
-The examples use PostgreSQL and this schema:
-
-=for highlighter language=sql
-
-    CREATE TABLE users (
-        id          SERIAL PRIMARY KEY,
-        name        TEXT NOT NULL,
-        email       TEXT UNIQUE,
-        prefs       JSON,
-        referred_by INTEGER REFERENCES users (id),
-        created     TIMESTAMP NOT NULL DEFAULT now()
-    );
-
-    CREATE TABLE posts (
-        id      SERIAL PRIMARY KEY,
-        user_id INTEGER NOT NULL REFERENCES users (id),
-        title   TEXT NOT NULL,
-        views   INTEGER NOT NULL DEFAULT 0
-    );
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
 
 =head1 IF SOMETHING FEELS SLOW
 
@@ -72,53 +32,75 @@ The examples use PostgreSQL and this schema:
 
 =item * Reading many rows you do not change
 
-Use C<bare> for plain hashrefs, about 2.1x to 2.5x faster than row objects.
-See L</READING MANY ROWS>.
+Use C<bare()>, which is 1.9x to 2.3x faster than row objects (L</READING MANY ROWS>).
 
-=item * Changing rows you read as C<bare> hashrefs
+=item * Changing hashrefs you read with C<bare()>
 
-Use the ORM's C<cas_update>, which writes them safely without a canonical
-copy. See L</READING MANY ROWS>.
+Write them back with C<cas_update()> on the ORM (L</READING MANY ROWS>).
 
 =item * Reading many rows as row objects you will not write
 
-Use C<no_cache> to skip the row cache, about 1.2x faster.
+Use C<no_cache()>, which is 1.2x to 1.3x faster.
 
 =item * Reading a JSON or date field you only display or pass on
 
-Use C<raw_field> to skip inflation. See L</READING FIELDS>.
+Use C<raw_field()> (L</READING FIELDS>).
 
 =item * Large fields you rarely read
 
-Leave them out with C<auto_omit> or C<omit>, and ask for them with C<fields>
-when you do. See L</LEAVING FIELDS OUT>.
+Leave them out with C<auto_omit> or C<omit>, and ask for them with C<fields()> when you need them (L</LEAVING FIELDS OUT>).
 
-=item * A loop of C<find> calls
+=item * A loop of C<find()> calls
 
-Fetch the rows with one handle and C<-in>. See L</FINDING ROWS>.
+Use one handle with C<-in> (L</FINDING ROWS>).
 
-=item * A loop of C<insert> calls
+=item * A loop of C<insert()> calls
 
-Use C<insert_many>, in void context when you need nothing back. See
-L</WRITING>.
+Use C<insert_many()>, in void context when you need nothing back (L</WRITING>).
 
-=item * A loop of C<update> calls making the same change
+=item * A loop of C<update()> calls making the same change
 
-Use a handle's C<update>: one UPDATE changes every matching row.
+Use C<update()> on a handle (L</WRITING>).
 
 =item * A loop of small transactions
 
-When the whole loop should commit or roll back together, wrap it in one
-transaction.
+Put one transaction around the loop, when it should commit or roll back as a whole.
 
 =item * Writes got slower after turning on C<debug>
 
-Turn it off outside debugging. See L</DEBUG>.
+Turn C<debug> off outside debugging (L</DEBUG>).
 
 =item * A slow start with many tables
 
-Scan instead of loading table classes, and turn off C<autotype> when you do
-not need types. See L</STARTUP>.
+Use the scan instead of table classes, and turn off C<autotype> when you need no types (L</STARTUP>).
+
+=back
+
+=head1 THE NUMBERS
+
+=over 4
+
+=item * The numbers were collected on 2026-12-02 from commit e2589b8b.
+
+=item * The startup times of DBIx::Class and raw DBI come from an earlier run that day on the same machine. Nothing they load changed between the runs.
+
+=item * They come from one machine (16 cores, 32 threads), with throwaway servers keeping their data on tmpfs.
+
+=item * They cover six databases: two MariaDB releases, two MySQL releases, PostgreSQL, and SQLite. A range spans all six unless it says otherwise.
+
+=item * DBIx::Class ran with InflateColumn::DateTime and a JSON inflator.
+
+=item * The benchmark has its own C<users> and C<posts> tables, like the documentation schema, plus C<docs> rows holding about 6 KB of JSON each.
+
+=item * Times are in µs (microseconds) unless marked ms or s. 1 ms is 1,000 µs. 15 µs a call is about 67,000 calls a second.
+
+=item * An operation's time is the median of five passes, each the median of nine runs. A startup time is the median of five fresh processes after a warmup. At 10,000 tables it is the median of six fresh processes, and of five to seven for DBIx::Class.
+
+=item * Times for reads of many rows are per row.
+
+=item * The benchmark lives in the repository's F<agent_scripts/bench>, not in the CPAN distribution.
+
+=item * The numbers grow stale as QuickORM changes. Treat them as orders of magnitude, and measure your own code.
 
 =back
 
@@ -126,110 +108,132 @@ not need types. See L</STARTUP>.
 
 =for highlighter language=perl
 
-    my @rows  = $orm->handle('posts')->all;               # row objects, canonical, in the row cache
-    my @fresh = $orm->handle('posts')->no_cache->all;     # row objects, not in the row cache
-    my @data  = $orm->handle('posts')->data_only->all;    # hashrefs, still in the row cache
-    my @bare  = $orm->handle('posts')->bare->all;         # hashrefs the row cache never sees
+    my @rows  = $orm->handle('posts')->all;                                # row objects, canonical, in the row cache
+    my @fresh = $orm->handle('posts')->no_cache->all;                      # row objects, not in the row cache
+    my @data  = $orm->handle('posts')->data_only->all;                     # copies of the row cache's hashes
+    my @canon = $orm->handle('posts')->data_only(canonical => 1)->all;    # the row cache's own hashes, read-only
+    my @bare  = $orm->handle('posts')->bare->all;                          # hashrefs the row cache never sees
 
     my $views = $bare[0]->{views};
+
+Write a hashref from C<bare()> back with C<cas_update()> on the ORM. It
+returns the new row data. It returns undef if a compared field changed or the row is gone.
+
+    my ($post) = $orm->handle('posts')->where({id => $post_id})->bare->all;
+    my $saved  = $orm->cas_update(posts => $post, {views => $post->{views} + 1});
 
 Fetching 1000 posts and reading one field, per row:
 
 =over 4
 
-=item * Default row objects: 1.8 to 2.0 µs
+=item * Default row objects: 1.4 to 1.7 µs
 
-=item * C<no_cache>: 1.5 to 1.6 µs
+=item * C<no_cache()>: 1.2 to 1.3 µs
 
-=item * C<data_only>: 1.0 to 1.3 µs
+=item * C<data_only()>, copies: 1.2 to 1.5 µs
 
-=item * C<bare>: 0.73 to 0.96 µs
+=item * C<< data_only(canonical => 1) >>, no copies: 0.90 to 1.01 µs
+
+=item * C<bare()>: 0.63 to 0.87 µs
 
 =item * DBIx::Class objects: 1.7 to 1.9 µs
 
-=item * DBIx::Class HashRefInflator: 0.98 to 1.19 µs
+=item * DBIx::Class HashRefInflator: 1.00 to 1.20 µs
 
-=item * Raw DBI hashrefs: 0.55 to 0.83 µs
+=item * Raw DBI hashrefs: 0.56 to 0.81 µs
+
+=item * Walking them one at a time with C<next()>: 2.3 to 2.5 µs, DBIx::Class 4.3 to 4.5 µs
 
 =back
 
-A handle fetches its rows together. Walking those 1000 one at a time with
-C<next> costs 2.7 to 2.9 µs a row, against 4.3 to 4.5 µs for DBIx::Class.
-
-What each gives up, on a table with a primary key (a table without one never
-goes through the row cache, and its rows cannot be refreshed or updated one by
-one):
+B<NOTES:>
 
 =over 4
 
-=item * Default rows
+=item 1.
 
-Each row goes into the row cache, so objects for that row share the current
-canonical copy until a write or a changed or narrower read replaces it
-(L<DBIx::QuickORM::Manual::Caching>). Skipping the cache saved
-16% to 21% of the default read time.
+Default rows go into the row cache (L<DBIx::QuickORM::Manual::Caching>). Skipping the cache saved 17% to 25% of the read time.
 
-=item * C<no_cache>
+=item 2.
 
-Rows are full row objects, but not canonical. Writing one needs
-C<cas_update> or C<< enforce_canon => 0 >>, or a C<refresh> first.
+Rows read with C<no_cache()> are not canonical. To write one, use C<cas_update()>, pass C<< enforce_canon => 0 >>, or call C<refresh()> first.
 
-=item * C<data_only>
+=item 3.
 
-Hashrefs, but still in the row cache. It saves building row objects. Each hashref is
-the cache's own copy, so never change it.
+C<data_only()> hands out copies. Each hashref is a shallow copy of the row cache's hash, so you may change it.
 
-=item * C<bare>
+=item 4.
 
-Hashrefs straight from the fetch: no inflation, no row methods, no cache.
-The ORM's CRUD operations take a hashref wherever a row is expected
-(L<DBIx::QuickORM::Manual::RowClasses/HASHREFS>). A C<bare> hashref is not
-canonical, so write it with the ORM's C<cas_update>, which compares the fields
-it changes with what the hashref holds and writes only while the database
-still holds them. It returns the new row data, or undef when a compared field
-changed since it was read or the row is gone:
+C<< data_only(canonical => 1) >> skips the copy and hands out the row cache's own hashes, 1.4x to 1.5x faster than C<data_only()>. These hashes are read-only. Never change one.
 
-    my ($post) = $orm->handle('posts')->where({id => $post_id})->bare->all;
-    my $saved  = $orm->cas_update(posts => $post, {views => $post->{views} + 1});
+=item 5.
+
+C<bare()> skips the row cache. It gives hashrefs straight from the fetch, with no inflation and no row methods.
+
+=item 6.
+
+The ORM's CRUD operations take a hashref wherever a row is expected (L<DBIx::QuickORM::Manual::RowClasses>).
+
+=item 7.
+
+If a table has no primary key, its rows never use the row cache and cannot be refreshed or updated one by one.
 
 =back
 
 =head1 READING FIELDS
 
     my $user  = $orm->find(users => $id);
-    my $prefs = $user->field('prefs');                    # a Perl hash, decoded on every read
-    my $json  = $user->raw_field('prefs');                # the stored text
+    my $prefs = $user->field('prefs');                        # a Perl hash, decoded on every read
+    my $json  = $user->raw_field('prefs');                    # the stored text
     my $year  = substr($user->raw_field('created'), 0, 4);    # no DateTime built
-
-A DateTime or UUID field inflates on first read, and the row keeps the
-inflated value. JSON is decoded again on every read, which is faster than
-copying decoded data, so changing it cannot change the row. A DateTime is
-built only when used.
 
 Fetching 1000 users and reading one typed field, per row:
 
 =over 4
 
-=item * JSON with C<field>: 3.4 to 3.9 µs
+=item * JSON with C<field()>: 3.1 to 3.8 µs
 
-=item * JSON with C<raw_field>: 2.6 to 3.1 µs
+=item * JSON with C<raw_field()>: 2.4 to 3.0 µs
 
-=item * DBIx::Class JSON: 3.7 to 4.1 µs
+=item * DBIx::Class JSON: 3.6 to 4.2 µs
 
-=item * DateTime year with C<field>: 23 to 24 µs
+=item * DateTime year with C<field()>: 23 to 24 µs
 
-=item * Date text with C<raw_field>: 2.3 to 2.9 µs
+=item * Date text with C<raw_field()>: 2.2 to 2.9 µs
 
-=item * DBIx::Class DateTime year: 23 to 24 µs
+=item * DBIx::Class DateTime year: 23 to 25 µs
+
+=item * A 6 KB JSON document read whole: 35 to 61 µs, DBIx::Class 68 to 93 µs
 
 =back
 
-QuickORM's JSON read took 4% to 8% less time than DBIx::Class's on every
-database, each reading the field once per row. For a 6 KB document read whole,
-QuickORM took 33 to 58 µs a row against 62 to 87 µs.
+B<NOTES:>
 
-Building the DateTime is nearly all of the date cost, for both ORMs. When the
-stored text is enough, C<raw_field> skips it.
+=over 4
+
+=item 1.
+
+A JSON field is decoded again on every read, which is faster than copying decoded data. Changing the decoded value cannot change the row.
+
+=item 2.
+
+QuickORM's JSON read took 8% to 14% less time than DBIx::Class's.
+
+=item 3.
+
+A DateTime or UUID field inflates on first read, and the row keeps the result. The DateTime object itself is built only when used.
+
+=item 4.
+
+Building the DateTime is nearly all of the date cost, for both ORMs.
+
+=item 5.
+
+In a row class of your own, test the table object from C<qorm_table()> with
+C<ref()>, not for truth. A truth test calls its C<bool> overload, a Perl sub
+call on every read (L<DBIx::QuickORM::Map::Table>).
+
+=back
 
 =head1 LEAVING FIELDS OUT
 
@@ -243,67 +247,85 @@ stored text is enough, C<raw_field> skips it.
     # asked for up front: no extra query per row
     my @prefs = map { $_->field('prefs') } $lean->handle('users')->fields([qw/name prefs/])->all;
 
-C<auto_omit> leaves fields out by ORM type or database type, on every table
-with a primary key whose default fields no C<omit>, C<default_fields>, or
-given C<db_map> sets. It keeps primary, unique, and foreign key fields.
-C<< omit => {users => ['prefs']} >> leaves out named fields of one table, and
-C<default_fields> lists what to keep instead. C<omit> refuses primary key
-fields, and C<default_fields> adds them (L<DBIx::QuickORM/Constructor>).
-
-MariaDB reports JSON columns as text, so name their type with C<types> (the
-benchmark did) or match them with C<db_types>.
-
 Fetching 1000 rows and reading a plain field, per row:
 
 =over 4
 
-=item * Documents with about 6 KB of JSON, default: 3.2 to 5.6 µs, and 25 to 26 µs on MySQL
+=item * Documents with about 6 KB of JSON, default: 3.0 to 5.4 µs, and 27 to 28 µs on MySQL
 
-=item * The same with C<auto_omit>: 1.7 to 2.2 µs
+=item * The same with C<auto_omit>: 1.4 to 1.7 µs
 
-=item * DBIx::Class, every column: 2.9 to 6.1 µs, and 26 to 27 µs on MySQL
+=item * DBIx::Class, every column: 3.1 to 6.6 µs, and 27 to 28 µs on MySQL
 
 =item * DBIx::Class, listing columns: 1.6 to 1.9 µs
 
-=item * Users with small JSON, default: 2.1 to 2.6 µs
+=item * Users with small JSON, default: 1.8 to 2.5 µs
 
-=item * The same with C<auto_omit>: 2.0 to 2.2 µs
+=item * The same with C<auto_omit>: 1.7 to 1.8 µs
 
 =back
 
-The gain grows with the size of the field left out. MySQL is slow to send
-large JSON (raw DBI took 25 to 26 µs a row there too), so leaving it out gains
-most there, about 13x. For small fields it saves 6% to 20% of the time.
-
-The cost comes when code reads a field that was left out. On a row object,
-the first read of it sends a query for that row. A C<bare> or C<data_only>
-hashref just lacks the key. Either way, name it in C<fields> when you need it.
-Without that, each row fetches it with its own query:
+Reading the left-out field anyway, per row:
 
 =over 4
 
-=item * Small JSON read with C<auto_omit> and no C<fields>: 33 to 46 µs, against 3.4 to 3.9 µs by default
+=item * Small JSON with C<auto_omit> and no C<fields()>: 36 to 51 µs, against 3.1 to 3.8 µs by default
 
-=item * Large JSON, the same: 65 to 111 µs, against 33 to 58 µs by default
+=item * Large JSON, the same: 72 to 115 µs, against 35 to 61 µs by default
 
-=item * Large JSON with C<fields> asking for it: 35 to 59 µs
+=item * Large JSON with C<fields()> asking for it: 37 to 63 µs
 
 =back
 
-So leave out what is rarely read, and name it in C<fields> on the handles
-that read it.
+B<NOTES:>
 
-Leaving fields out also changes what stays canonical. A read that lacks a
-field the canonical copy holds replaces that copy. So with C<auto_omit> or
-C<omit>, listing a table replaces the canonical copy of every row object that
-holds a field the listing left out. For example, insert a row with its JSON,
-list the table, then update the row: the update croaks, saying the row data is
-no longer canonical. Fix it with C<refresh> before the write, with
-C<cas_update>, or by listing every field the row holds in the listing's
-C<fields>, since C<fields> replaces the default fields
-(L<DBIx::QuickORM::Manual::Caching/FIELDS LEFT OUT OF A SELECT>). A row's
-C<canon_status> says why, and with C<debug> which call replaced it
-(L<DBIx::QuickORM::Manual::Caching/WHY A ROW IS NOT CANONICAL>).
+=over 4
+
+=item 1.
+
+The gain grows with the field's size. It is 17x to 18x on MySQL, which is slow to send large JSON (raw DBI took 25 to 27 µs a row there too). For small fields it saves 5% to 7%, and 23% to 25% on MySQL.
+
+=item 2.
+
+C<auto_omit> leaves fields out by ORM type or database type. It skips tables without a primary key, and tables whose default fields C<omit>, C<default_fields>, or a given C<db_map> set.
+
+=item 3.
+
+C<auto_omit> keeps primary, unique, and foreign key fields.
+
+=item 4.
+
+C<< omit => {users => ['prefs']} >> leaves out named fields of one table. C<default_fields> lists what to keep instead (L<DBIx::QuickORM>).
+
+=item 5.
+
+C<omit> refuses primary key fields, and C<default_fields> adds them.
+
+=item 6.
+
+MariaDB reports JSON fields as text. Name their type with C<types> (the benchmark did) or match them with C<db_types>.
+
+=item 7.
+
+On a row object, the first read of a left-out field sends a query for that row. A hashref from C<bare()> or C<data_only()> just lacks the key. Name the field in C<fields()> on the handles that read it.
+
+=item 8.
+
+If a read lacks a field that the canonical copy holds, the read replaces that copy. So with C<auto_omit> or C<omit>, listing a table replaces the canonical copy of every row object that holds a left-out field.
+
+=item 9.
+
+For example, insert a row with its JSON, list the table, then update the row. The update croaks, saying the row data is no longer canonical.
+
+=item 10.
+
+To fix this, call C<refresh()> before the write, use C<cas_update()>, or name every field the row holds in the C<fields()> call of the listing (L<DBIx::QuickORM::Manual::Caching>).
+
+=item 11.
+
+C<canon_status()> on a row says why the row is not canonical, and with C<debug> on, which call replaced it.
+
+=back
 
 =head1 FINDING ROWS
 
@@ -313,45 +335,70 @@ Finding a user by primary key, per find:
 
 =over 4
 
-=item * C<find>, row not held: 13 to 22 µs
+=item * C<find()>, row not held: 14 to 24 µs
 
-=item * C<find>, the canonical copy already holding every field asked for: 4.3 to 4.6 µs, with no query
+=item * C<find()>, the canonical copy already holding every field asked for: 4.5 to 4.7 µs, with no query
 
-=item * DBIx::Class C<find>: 149 to 167 µs
+=item * DBIx::Class C<find()>: 152 to 169 µs
 
 =item * Raw DBI: 3.6 to 12 µs
 
 =back
 
-Each find that misses the cache sends a query, so a loop of them costs a
-query per key. One handle with C<-in> fetches every matching row in one
-query. The rows come back in the database's order, once each, so rebuild the
-input's order or duplicates yourself if you need them.
-
-=head1 FOLLOWING KEYS AND JOINS
+B<NOTES:>
 
 =over 4
 
-=item * Following a post's key to its author: 54 to 91 µs, DBIx::Class 188 to 207 µs
+=item 1.
 
-=item * Following a user's key back to their 10 posts: 73 to 114 µs, DBIx::Class 201 to 224 µs
+Each C<find()> call that misses the cache sends a query.
 
-=item * Joining posts to authors, per row: 14 to 15 µs, DBIx::Class 44 to 46 µs
+=item 2.
 
-=item * A GROUP BY over 10000 posts into 1000 groups: 0.92 to 6.4 ms, DBIx::Class 1.35 to 7.1 ms
+With C<-in>, the database returns the rows in its own order, once each. Rebuild the input's order or duplicates yourself.
 
 =back
 
-Reading each C<follow_fk> handle sends a query. In a loop over many rows, a
-join fetches the matching pairs in one query, and C<left_join> keeps rows with
-no match (L<DBIx::QuickORM::Manual::Joins>).
+=head1 FOLLOWING KEYS AND JOINS
 
-A grouped read is 1.1x to 1.6x faster than DBIx::Class, closest on MySQL. A
-handle blesses its aggregate rows directly, and C<field> reads their columns
-without the inflation methods unless a column has a type. C<bare> on a grouped
-handle returns hashrefs instead (not measured here):
+    my @per_user = $orm->handle('posts')->group_by('user_id')->fields({
+        user_id => 'user_id',
+        n       => [count => '*'],
+    })->bare->all;
 
-    my @per_user = $orm->handle('posts')->group_by('user_id')->fields({user_id => 'user_id', n => [count => '*']})->bare->all;
+=over 4
+
+=item * Following a post's key to its author: 60 to 72 µs, DBIx::Class 194 to 214 µs
+
+=item * Following a user's key back to their 10 posts: 76 to 94 µs, DBIx::Class 204 to 233 µs
+
+=item * Joining posts to authors, per row: 14 to 15 µs, DBIx::Class 45 to 48 µs
+
+=item * A GROUP BY over 10000 posts into 1000 groups: 1.06 to 6.1 ms, DBIx::Class 1.62 to 6.8 ms
+
+=back
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Each handle from C<follow_fk()> sends a query when read. In a loop, use a join to fetch the pairs in one query. C<left_join()> keeps rows with no match (L<DBIx::QuickORM::Manual::Joins>).
+
+=item 2.
+
+A grouped read is 1.3x to 1.6x faster than DBIx::Class, and only 1.11x to 1.12x on MySQL.
+
+=item 3.
+
+Aggregate rows are blessed directly, and C<field()> skips inflation unless the field has a type.
+
+=item 4.
+
+C<bare()> on a grouped handle returns hashrefs (not measured).
+
+=back
 
 =head1 WRITING
 
@@ -368,65 +415,93 @@ Per row:
 
 =over 4
 
-=item * C<insert>, getting each row back: 31 to 44 µs, DBIx::Class C<create> 99 to 125 µs
+=item * C<insert()>, getting each row back: 36 to 46 µs, DBIx::Class C<create()> 103 to 119 µs
 
-=item * C<insert_many> of 1000, void context: 3.1 to 7.9 µs, DBIx::Class C<populate> 3.8 to 15 µs
+=item * C<insert_many()> of 1000, void context: 3.5 to 7.8 µs, DBIx::Class C<populate()> 4.0 to 17 µs
 
-=item * C<insert_many> of 1000, rows back: 5.6 to 9.8 µs, DBIx::Class C<populate> 68 to 89 µs
+=item * C<insert_many()> of 1000, rows back: 6.0 to 10 µs, DBIx::Class C<populate()> 69 to 93 µs
 
-=item * C<update> of a fetched row: 39 to 51 µs, DBIx::Class 66 to 99 µs
+=item * Raw DBI, one prepared C<INSERT> per row in a transaction: 9.7 to 13 µs on the servers, 1.1 µs on SQLite
 
-=item * A transaction holding one insert: 59 to 84 µs, DBIx::Class 121 to 146 µs
+=item * C<update()> of a fetched row: 43 to 57 µs, DBIx::Class 76 to 92 µs
 
-=item * A nested transaction (savepoint) holding one insert: 42 to 63 µs, DBIx::Class 120 to 130 µs
+=item * A transaction holding one insert: 67 to 91 µs, DBIx::Class 121 to 156 µs
+
+=item * A nested transaction (savepoint) holding one insert: 52 to 79 µs, DBIx::Class 122 to 136 µs
 
 =back
 
-In void context, C<insert_many> is 1.7x to 2.6x faster than C<populate> on
-the servers, and a little faster on SQLite (3.1 against 3.8 µs). On the
-servers it also beats raw DBI executing one prepared C<INSERT> per row in a
-transaction (9.5 to 13 µs). On SQLite that loop takes 1.0 µs.
+Per statement:
 
-A handle's C<update> of 1000 rows took 0.18 to 2.5 ms in one statement. At
-39 to 51 µs a row, updating them one at a time would take about 39 to 51 ms.
-It returns a count, and drops every canonical copy of the table's rows, since
-it cannot tell which changed.
+=over 4
 
-Where the statement supports C<RETURNING>, an C<insert> that returns a row
-(without C<as_given>) or a row C<update> reads back the default fields and the
-fields written, and a row C<update> also the fields the row held. MySQL has no
-C<RETURNING>, and QuickORM does not use MariaDB's on C<UPDATE>
-(L<DBIx::QuickORM::Manual::Dialects/RETURNING>), so there a written row holds
-only its key and other fields load when read. On MySQL, C<insert_many>
-returns rows only when every row carries its key.
+=item * C<update()> on a handle, 1000 rows: 0.18 to 2.8 ms, against about 43 to 57 ms one row at a time
 
-A C<count> is one query: 15 to 16 µs on SQLite and MariaDB, 367 to 432 µs on
-PostgreSQL and MySQL (where raw DBI takes 359 to 424), against 136 to 585 µs
-for DBIx::Class.
+=item * C<count()>: 16 to 18 µs on SQLite and MariaDB, 381 to 446 µs on PostgreSQL and MySQL (raw DBI 362 to 429), DBIx::Class 137 to 590 µs
+
+=back
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+In void context, C<insert_many()> is 1.7x to 2.5x faster than C<populate()> on the servers, and a little faster on SQLite (3.5 against 4.0 µs).
+
+=item 2.
+
+C<update()> on a handle returns a count, and drops every canonical copy of the table's rows.
+
+=item 3.
+
+With C<RETURNING>, an C<insert()> that returns its row (without C<as_given>), or C<update()> on a row, reads back the default fields and the fields written. C<update()> on a row also reads back the fields the row held.
+
+=item 4.
+
+MySQL has no C<RETURNING>, and QuickORM does not use MariaDB's on C<UPDATE> (L<DBIx::QuickORM::Manual::Dialects/RETURNING>). On those databases, a written row holds only its key, and other fields load when read.
+
+=item 5.
+
+On MySQL, C<insert_many()> returns rows only when every row carries its key.
+
+=back
 
 =head1 DEBUG
 
     my $traced = DBIx::QuickORM->new(connect => $connect, debug => 1);    # records which call made a row stale
 
-C<< debug => 1 >> makes C<canon_status>, and the croak for writing a row that
-is no longer canonical, name the call that replaced the row. It is off by
-default because every public call that can write row data then records its
-caller. Per operation:
+Extra cost per operation:
 
 =over 4
 
-=item * C<find>, row not held: 0.2 to 0.8 µs more
+=item * C<find()>, row not held: up to 0.86 µs, within the noise on some databases
 
-=item * C<update> of a fetched row: 0.1 to 4.8 µs more
+=item * C<update()> of a fetched row: up to 5.2 µs, within the noise on some databases
 
-=item * C<insert>, getting the row back: up to 9.8 µs more, within the noise on some databases
+=item * C<insert()>, getting the row back: up to 9.9 µs, within the noise on some databases
+
+=item * A fetch of many rows: nothing per row, unless it replaces canonical copies, each of which gets a note
 
 =back
 
-A fetch of many rows costs nothing more per row, unless it replaces canonical
-copies, each of which gets a note. Turn it on while chasing a
-stale row, or in development and tests
-(L<DBIx::QuickORM::Manual::Caching/WHY A ROW IS NOT CANONICAL>).
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+With C<debug> on, C<canon_status()> and the error for writing a stale row name the call that replaced the row (L<DBIx::QuickORM::Manual::Caching>).
+
+=item 2.
+
+C<debug> is off by default because every call that can write row data then records its caller.
+
+=item 3.
+
+Turn C<debug> on while chasing a stale row, or in development and tests.
+
+=back
 
 =head1 STARTUP
 
@@ -443,54 +518,97 @@ JSON value, in ms, at 10, 100, and 1000 tables:
 
 =over 4
 
-=item * Scan, C<< autotype => undef >>: 40 to 52, 45 to 59, 104 to 144
+=item * Scan, C<< autotype => undef >>: 47 to 59, 53 to 65, 117 to 163
 
-=item * Scan with types: 104 to 121, 112 to 125, 181 to 221
+=item * Scan with types: 115 to 130, 125 to 140, 203 to 246
 
-=item * Table classes: 107 to 124, 123 to 142, 296 to 333
+=item * Table classes: 121 to 135, 138 to 151, 325 to 359
 
-=item * DBIx::Class classes, no inflation: 60 to 69, 78 to 85, 381 to 396
+=item * DBIx::Class classes, no inflation: 61 to 70, 80 to 88, 390 to 398
 
-=item * DBIx::Class classes, inflating dates and JSON: 113 to 125, 142 to 151, 520 to 535
+=item * DBIx::Class classes, inflating dates and JSON: 115 to 125, 141 to 150, 529 to 540
 
-=item * DBIx::Class::Schema::Loader: 164 to 264, 508 to 4921, and 6.7 to 74 s (on MySQL one run at 1000 tables did not finish within 8 minutes)
+=item * DBIx::Class::Schema::Loader: 166 to 268, 512 to 5086, and 6.7 to 75 s (left out on MySQL at 1000 tables, where one run takes over 8 minutes)
 
 =back
 
-At 10 tables, in "scan with types", the first query and its two field reads
-took 58 to 60 ms. That first use also loads DateTime and its formatters. A program that
-touches no date at startup, not even a date primary key, does not pay it.
-DBIx::Class's first inflated read took 54 to 58 ms.
+The same at 10,000 tables, in s, on SQLite, PostgreSQL, and MariaDB 12.3:
 
-A scan builds faster than table classes, which are compiled and merged onto
-the scan. With C<autotype> off, and no C<types> given, nothing is inflated, so
-nothing loads DateTime. That is most of the difference above, since the measurement
-reads a date. It also saved 2.3 to 4.3 ms of build at 10 tables, and 8.8 to
-14 ms at 1000. The cost is that fields
-come back as stored (L<DBIx::QuickORM::Manual::Types>).
+=over 4
 
-The first scan of a database is kept for the rest of the process, so building
-another ORM for the same database and session (after a lost connection, say)
-does not scan again. In-memory SQLite and DuckDB databases, and PostgreSQL
-sessions with temporary tables, always scan. A
-rebuild and one find took 0.25 ms on SQLite, 0.41 to 0.45 ms on MariaDB and
-MySQL, and 2.0 ms on PostgreSQL. DBIx::Class, cloning its compiled classes,
-took 0.43, 0.54 to 0.56, and 2.2 ms. With C<rescan> the scan runs again: 0.47
-ms, 0.82 to 2.2 ms, and 5.6 ms. Pass C<rescan> only when tables changed.
+=item * Scan, C<< autotype => undef >>: 1.3 to 1.6
+
+=item * Scan with types: 1.5 to 1.8
+
+=item * Table classes: 2.7 to 3.0
+
+=item * DBIx::Class classes, no inflation: 21
+
+=back
+
+Rebuilding in a running process and finding one row, in ms:
+
+=over 4
+
+=item * Reusing the scan: 0.30 on SQLite, 0.43 to 0.49 on MariaDB and MySQL, 2.4 on PostgreSQL
+
+=item * DBIx::Class, cloning its compiled classes: 0.43, 0.56 to 0.60, and 2.4
+
+=item * With C<rescan>: 0.53, 0.85 to 2.3, and 6.5
+
+=back
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+At 10 tables, scan with types, the first query and its two field reads took 59 to 61 ms, mostly loading DateTime and its formatters. DBIx::Class's first inflated read took 54 to 56 ms.
+
+=item 2.
+
+If a program touches no date at startup, not even a date primary key, it does not pay that cost.
+
+=item 3.
+
+A scan builds faster than table classes, which are compiled and merged onto the scan.
+
+=item 4.
+
+With C<autotype> off and no C<types>, nothing is inflated, so nothing loads DateTime. Not loading DateTime is most of the difference above.
+
+=item 5.
+
+Turning C<autotype> off also saved 4.7 to 6.6 ms of build at 10 tables, and 12 to 17 ms at 1000. Fields come back as stored (L<DBIx::QuickORM::Manual::Types>).
+
+=item 6.
+
+The first scan of a database is kept for the process, so another ORM for the same database and session does not scan again.
+
+=item 7.
+
+In-memory SQLite and DuckDB databases, and PostgreSQL sessions with temporary tables, always scan.
+
+=item 8.
+
+Pass C<rescan> only when the tables changed.
+
+=back
 
 =head1 SEE ALSO
 
-L<DBIx::QuickORM::Manual::Caching> for what the row cache does,
-L<DBIx::QuickORM::Manual::RowClasses> for hashrefs and row classes,
-L<DBIx::QuickORM::Manual::BulkInsert> for C<insert_many>, and
-L<DBIx::QuickORM::Manual::DBIC> for the same tasks side by side with
-DBIx::Class.
+=over 4
 
-=cut
+=item * L<DBIx::QuickORM::Manual::Caching> - What the row cache does.
 
-1;
+=item * L<DBIx::QuickORM::Manual::RowClasses> - Hashrefs and row classes.
 
-__END__
+=item * L<DBIx::QuickORM::Manual::BulkInsert> - C<insert_many()>.
+
+=item * L<DBIx::QuickORM::Manual::DBIC> - The same tasks side by side with DBIx::Class.
+
+=back
 
 =head1 SOURCE
 

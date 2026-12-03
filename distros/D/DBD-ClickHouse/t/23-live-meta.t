@@ -1,0 +1,32 @@
+use strict; use warnings;
+use Test::More;
+use lib 't/lib';
+use CHTest qw(live_dbh scratch_table);
+my $dbh = live_dbh();
+ok($dbh->ping, 'ping');
+like($dbh->get_info(18), qr/\A\d+\.\d+/, 'SQL_DBMS_VER');
+my $t = scratch_table($dbh, 'id UInt64, s Nullable(String), d Decimal(12, 3), dt DateTime(\'UTC\')');
+my ($db, $name) = split /\./, $t;
+my $sth = $dbh->column_info($db, undef, $name, '%');
+my $cols = $sth->fetchall_arrayref({});
+is_deeply([map { $_->{COLUMN_NAME} } @$cols], [qw(id s d dt)], 'column_info names');
+is($cols->[2]{DECIMAL_DIGITS}, 3, 'decimal scale');
+is($cols->[1]{NULLABLE}, 1, 'nullable');
+my $ti = $dbh->table_info($db, undef, $name, 'TABLE')->fetchall_arrayref({});
+is(scalar @$ti, 1, 'table_info finds the scratch table');
+for my $fmt (qw(json tsv rowbinary)) {
+    $sth = $dbh->prepare("SELECT id, s, d, dt FROM $t", { clickhouse_format => $fmt });
+    $sth->execute;
+    is_deeply($sth->{NAME}, [qw(id s d dt)], "$fmt NAME");
+    is_deeply($sth->{clickhouse_types}, ['UInt64', 'Nullable(String)', 'Decimal(12, 3)', "DateTime('UTC')"], "$fmt clickhouse_types");
+    is($sth->{NUM_OF_FIELDS}, 4, "$fmt NUM_OF_FIELDS");
+    is_deeply($sth->{NULLABLE}, [0, 1, 0, 0], "$fmt NULLABLE");
+    is($sth->{SCALE}[2], 3, "$fmt SCALE");
+    $sth->finish;
+}
+is($dbh->{clickhouse_insert_rows_per_request}, 0, 'rows_per_request default');
+$dbh->{clickhouse_insert_rows_per_request} = 10;
+is($dbh->{clickhouse_insert_rows_per_request}, 10, 'rows_per_request set');
+ok(!eval { $dbh->{clickhouse_insert_rows_per_request} = -1; 1 }, 'negative refused');
+ok($dbh->disconnect, 'disconnect');
+done_testing;

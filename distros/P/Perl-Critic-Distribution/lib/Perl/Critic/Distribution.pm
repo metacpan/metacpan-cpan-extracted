@@ -1,4 +1,4 @@
-package Perl::Critic::Distribution 0.004;
+package Perl::Critic::Distribution 0.005;
 
 # ABSTRACT: Parse a distribution once, for every policy that needs all of it.
 
@@ -397,7 +397,7 @@ Perl::Critic::Distribution - Parse a distribution once, for every policy that ne
 
 =head1 VERSION
 
-version 0.004
+version 0.005
 
 =head1 SYNOPSIS
 

@@ -1,0 +1,10 @@
+bin/image-privacy-sanitize
+Changes
+lib/Image/Privacy/ByteSanitizer.pm
+LICENSE
+Makefile.PL
+MANIFEST
+META.json
+META.yml
+README
+t/01-jpeg-png-webp.t

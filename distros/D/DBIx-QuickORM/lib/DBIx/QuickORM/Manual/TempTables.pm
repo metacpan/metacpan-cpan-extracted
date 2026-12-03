@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::TempTables;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 =pod
 
@@ -14,59 +14,14 @@ DBIx::QuickORM::Manual::TempTables - Temporary tables and views, and the views t
 
 =head1 DESCRIPTION
 
-The ORM can create temporary tables and views and use them like any table.
-They belong to the connection that made them, and every database treats them
-the same way:
-
-=over 4
-
-=item *
-
-A rollback of the transaction that created one removes it.
-
-=item *
-
-A rollback of the transaction that dropped one brings it back.
-
-=item *
-
-Otherwise it lasts until dropped, or until the connection ends.
-
-=back
-
-MySQL and MariaDB have no temporary views, so C<temp_view> croaks there.
-
-The scan also finds the database's own views, which you query like tables.
-Give a view a primary key to use C<find> and row methods on it.
-
-=head1 SCHEMA
-
-The examples use PostgreSQL and this schema:
-
-=for highlighter language=sql
-
-    CREATE TABLE users (
-        id          SERIAL PRIMARY KEY,
-        name        TEXT NOT NULL,
-        email       TEXT UNIQUE,
-        prefs       JSON,
-        referred_by INTEGER REFERENCES users (id),
-        created     TIMESTAMP NOT NULL DEFAULT now()
-    );
-
-    CREATE TABLE posts (
-        id      SERIAL PRIMARY KEY,
-        user_id INTEGER NOT NULL REFERENCES users (id),
-        title   TEXT NOT NULL,
-        views   INTEGER NOT NULL DEFAULT 0
-    );
-
-The examples also use this view, a user's id in C<$id>, and the id of one
-of that user's posts in C<$post_id>:
-
-    CREATE VIEW active_users AS SELECT id, name FROM users;
+This manual shows how to make temporary tables and views from a definition
+or a query, and use them like any table. It also covers the database's own
+views, which the scan finds and you query like tables.
 
 =head1 TEMPORARY TABLES
+
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses. C<$id> is a user's id.
 
 =for highlighter language=perl
 
@@ -82,44 +37,82 @@ of that user's posts in C<$post_id>:
     $scores->handle->insert({user_id => $id, score => 10});
     my $user = $orm->follow_fk($scores->name, {user_id => $id}, 'users')->only;
 
-The block describes the table with the column keywords of schema building
-(L<DBIx::QuickORM::Manual::SchemaBuilding>), which C<:temp> imports (see
-L<DBIx::QuickORM::DSL/":temp">). When it returns, the table is created and
-read back from the database, and a L<DBIx::QuickORM::Source::Table::Temp>
-is returned. Its C<name> is the table's name, made up unless you pass
-C<< name => ... >>.
+The block takes the column keywords of
+L<DBIx::QuickORM::Manual::SchemaBuilding>. C<temp_table()> returns a
+L<DBIx::QuickORM::Source::Table::Temp>. Its C<name()> is made up unless you
+pass C<< name => ... >>.
 
-The keywords act on the block's L<DBIx::QuickORM::SchemaBuilder::Table::Temp>,
-which the block also gets, for method calls. A temporary table's column is
-also its field, so C<add_field> is another name for C<add_column>:
+The block also gets the L<DBIx::QuickORM::SchemaBuilder::Table::Temp>
+object, so you can call methods on it:
 
     my $ranks = $orm->temp_table(sub {
         my $t = shift;
         $t->add_column('user_id', {db_type => 'integer', primary_key => 1});
-        $t->add_field('rank', {db_type => 'integer'});
+        $t->add_field('rank', {db_type => 'integer'});    # the same as add_column()
     });
 
-The keywords stay in the package, so in a module put
-C<no DBIx::QuickORM::DSL;> after the last use: calls before it still work,
-and the keywords do not remain as methods. C<:temp> goes in a C<use> of its
-own, after any DSL blocks in the package.
+Without the DSL or a block, pass a hashref of columns:
+
+    my $visits = $orm->temp_table(
+        pk => ['user_id', 'day'],
+        {
+            user_id => {
+                db_type    => 'integer',
+                not_null   => 1,
+                references => ['users', 'id'],
+            },
+            day     => {db_type => 'date',    not_null => 1},
+            count   => {db_type => 'integer', default  => 0},
+        },
+    );
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<:temp> goes in a C<use> of its own, after any DSL blocks in the package.
+
+=item 2.
+
+The keywords stay in the package. In a module, put C<no DBIx::QuickORM::DSL;> after the last place you use them.
+
+=item 3.
+
+If you pass a hashref of columns, the columns are created in name order. Use a block for another order.
+
+=item 4.
+
+C<add_index> takes columns, and optionally C<name>, C<unique>, and C<using> (PostgreSQL and MySQL only). It cannot make partial or expression indexes.
+
+=back
 
 =head2 From a query
 
     my $busy = $orm->temp_table(
-        $orm->handle('posts')->where({views => {'>' => 100}}),
         pk => ['id'],
+        $orm->handle('posts')->where({views => {'>' => 100}}),
     );
-    my $mine = $orm->temp_table(\['SELECT id, title FROM posts WHERE user_id = ?', $id], name => 'mine');
+    my $mine = $orm->temp_table(name => 'mine', \['SELECT id, title FROM posts WHERE user_id = ?', $id]);
 
-A handle, or a C<SELECT> as C<\[$sql, @binds]>, creates the table from the
-query's rows. Wrap a C<SELECT> that way even with no binds: a plain C<\$sql>
-means a whole C<CREATE TEMPORARY TABLE> statement.
+B<NOTES:>
 
-The database works out the new columns from the query, and their types may
-not match the source's (SQLite keeps few). It copies no key. C<pk> names the
-fields that identify a row, so the ORM can cache rows and C<find> them. The
-database does not enforce it.
+=over 4
+
+=item 1.
+
+Wrap a C<SELECT> as C<\[$sql]> even with no binds. A plain C<\$sql> is a whole C<CREATE TEMPORARY TABLE> statement.
+
+=item 2.
+
+The database picks the column types, which may not match the source's. SQLite keeps few of them.
+
+=item 3.
+
+The query copies no key. C<pk> tells the ORM which fields identify a row, so it can cache rows and C<find()> them. The database does not enforce it.
+
+=back
 
 To choose the columns and keys yourself, describe the table and return what
 fills it:
@@ -130,83 +123,119 @@ fills it:
         $orm->handle('posts')->fields(['id', 'title']);
     });
 
-A block that returns a handle, or C<\[$sql, @binds]>, fills the table from
-it. Anything else it returns is ignored. C<fill> does the same anywhere in
-the block, as a keyword or a method (C<< $t->fill(...) >>).
+B<NOTES:>
 
-From a handle, the columns match by name, so every field the handle
-selects must be a column of the table (a table handle's C<fields> always
-includes its primary key). From C<\[$sql, @binds]>, columns match by
-position, in the order the columns were added.
+=over 4
+
+=item 1.
+
+The block may return a handle or C<\[$sql, @binds]>. Anything else it returns is ignored.
+
+=item 2.
+
+C<fill> does the same anywhere in the block, as a keyword or C<< $t->fill(...) >>.
+
+=item 3.
+
+When a handle fills the table, the ORM matches columns by name, so every field the handle selects must be a column. A table handle always selects its primary key.
+
+=item 4.
+
+When C<\[$sql, @binds]> fills the table, the ORM matches columns by position, in the order they were added.
+
+=back
 
 =head2 Kept on a handle
 
-    my $h = $orm->handle('posts')->where({views => 0});
-    my $t = $h->temp_table(pk => ['id']);      # creates it
-    my $same = $h->temp_table;                 # the same object
+    my $h    = $orm->handle('posts')->where({views => 0});
+    my $t    = $h->temp_table(pk => ['id']);    # creates it
+    my $same = $h->temp_table;                  # the same object
 
     $t->drop;
     $t = $h->temp_table->is_live ? $h->temp_table : $h->temp_table(rebuild => 1);
 
-A handle keeps the temporary table (or view, with C<temp_view>) it made, and
-gives that object back, even once the table is gone. An object always refers
-to the table it was made for, never to a later one with the same name.
-C<< rebuild => 1 >> makes a new table the same way.
-
-A new handle from a modifier, such as C<where> or C<limit>, does not keep the
-old handle's table. A handle in a background mode (C<async>, C<aside>, or
-C<forked>) croaks: C<sync> gives a copy without one.
-
-=head2 Column types
-
-A column's type comes from the first of:
+B<NOTES:>
 
 =over 4
 
-=item *
+=item 1.
 
-C<db_type 'varchar(20)'>, as written.
+The handle gives back the same object, even once its table is gone. C<< rebuild => 1 >> makes a new one.
 
-=item *
+=item 2.
 
-C<< db_type {postgresql => ..., any_mysql => ..., sqlite => ..., duckdb => ...} >>,
-keyed by dialect: C<mysql> and C<mariadb> each alone, C<any_mysql> for both,
-C<any> for every database, the exact dialect first.
+C<temp_view()> on a handle works the same way.
 
-=item *
+=item 3.
 
-The C<type>'s choice. UUID is C<uuid>, or C<binary(16)> on MySQL and on
-MariaDB before 10.7. JSON is C<jsonb> on PostgreSQL 9.4 and later, C<json>
-elsewhere. DateTime is C<timestamptz> on PostgreSQL and DuckDB,
-C<datetime(6)> on MySQL and MariaDB, and C<datetime> on SQLite.
+A handle made from it by a modifier, such as C<where()>, does not keep the table.
+
+=item 4.
+
+C<temp_table()> croaks on a handle in C<async>, C<aside>, or C<forked> mode. C<sync()> gives a copy without the mode.
 
 =back
 
-Otherwise the build croaks.
-
-An enum column holds one of its values:
+=head2 Column types
 
     my $moods = $orm->temp_table(sub {
         column 'user_id' => {db_type => 'integer', primary_key => 1};
         column 'mood'    => sub { enum [qw/happy sad/]; not_null };
     });
 
-It is C<text> with a C<CHECK> on PostgreSQL, DuckDB, and SQLite, and an
-C<ENUM('happy', 'sad')> column on MySQL and MariaDB. A type created for it
-would outlive the table, so none is. In an ORM class, C<enum 'mood'> uses
-one of its named enums the same way.
+A column's type is the first of:
+
+=over 4
+
+=item * C<db_type 'varchar(20)'>, as written.
+
+=item * C<< db_type {postgresql => ..., any_mysql => ..., any => ...} >>, by dialect as in L<DBIx::QuickORM::Manual::SchemaBuilding/"Per-database values">.
+
+=item * The column type that C<type> picks. UUID is C<uuid>, or C<binary(16)> on MySQL and on MariaDB before 10.7. JSON is C<jsonb> on PostgreSQL, C<json> elsewhere. DateTime is C<timestamptz> on PostgreSQL and DuckDB, C<datetime(6)> on MySQL and MariaDB, C<datetime> on SQLite.
+
+=back
+
+If none of these gives a type, the build croaks.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+An enum column is C<text> with a C<CHECK> on PostgreSQL, DuckDB, and SQLite, and C<ENUM(...)> on MySQL and MariaDB. The ORM creates no enum type, since the type would outlive the table.
+
+=item 2.
+
+In an ORM class, C<enum 'mood'> uses the class's named enum the same way.
+
+=item 3.
+
+C<identity> is an identity on PostgreSQL 10+, C<AUTO_INCREMENT> on MySQL and MariaDB (the column must be a key), the rowid on SQLite (a sole C<integer> primary key only), and a temporary sequence on DuckDB.
+
+=item 4.
+
+C<generated \'score * 2'> computes a column. DuckDB computes it on read, and the other databases store it. PostgreSQL needs 12+.
+
+=back
 
 =head2 Foreign keys
 
-    my $teams = $orm->temp_table(sub {
-        column 'id'   => {db_type => 'integer', primary_key => 1};
-        column 'name' => {db_type => 'text'};
-    }, name => 'teams');
+    my $teams = $orm->temp_table(
+        name => 'teams',
+        sub {
+            column 'id'   => {db_type => 'integer', primary_key => 1};
+            column 'name' => {db_type => 'text'};
+        },
+    );
 
-    my $roster = $orm->temp_table(sub {
-        column 'user_id' => sub { db_type 'integer'; primary_key; references 'users', 'id' };
-        column 'team_id' => sub { db_type 'integer'; references 'teams', 'id' };
-    }, name => 'roster');
+    my $roster = $orm->temp_table(
+        name => 'roster',
+        sub {
+            column 'user_id' => sub { db_type 'integer'; primary_key; references 'users', 'id' };
+            column 'team_id' => sub { db_type 'integer'; references 'teams', 'id' };
+        },
+    );
 
     $teams->handle->insert({id => 1, name => 'Blue'});
     $roster->handle->insert({user_id => $id, team_id => 1});
@@ -216,49 +245,63 @@ one of its named enums the same way.
     my $team   = $entry->follow_fk('teams')->only;    # another temporary table
     my @pairs  = $orm->handle('roster')->join('teams')->all;
 
-C<references $table, $column> adds a foreign key to the ORM's map of the
-database, from this column to that table's column (the same name when not
-given), and C<< foreign_key \@columns => {table => $table} >> one over
-several columns. C<follow_fk> and joins use it as they would a key the scan
-found, in either direction. The other table may be an ordinary one or
-another temporary table made earlier.
+B<NOTES:>
 
-The database is not told, so it enforces nothing: a row may name a team that
-does not exist. Most databases refuse a real foreign key from a temporary
-table to an ordinary one, so the ORM never writes one. With no database key
-to act, C<on_delete> and C<on_update> croak.
+=over 4
 
-=head2 Identity and generated columns
+=item 1.
 
-C<identity> makes the database number a column: an identity on
-PostgreSQL 10 and later, C<AUTO_INCREMENT> on MySQL and MariaDB (the column
-must be a key), the rowid on SQLite (only for a sole C<integer> primary key),
-and a temporary sequence on DuckDB.
+C<references> and C<foreign_key> add the key to the ORM's map only. C<follow_fk()> and joins use it in either direction.
 
-C<generated \'score * 2'> computes a column from an SQL expression.
-DuckDB computes it on read, the others store it, and PostgreSQL needs 12 or
-later.
+=item 2.
+
+The ORM does not create the key in the database, so the database enforces nothing. Most databases refuse a key from a temporary table to an ordinary one.
+
+=item 3.
+
+Since no database key exists to carry them out, C<on_delete> and C<on_update> croak.
+
+=back
 
 =head1 TEMPORARY VIEWS
 
-    my $quiet = $orm->temp_view($orm->handle('posts')->where({views => 0}));
+C<$post_id> is the id of one of the user's posts.
+
+    my $quiet  = $orm->temp_view($orm->handle('posts')->where({views => 0}));
     my @titles = map { $_->field('title') } $quiet->handle->all;
 
     my $named = $orm->temp_view(
-        \['SELECT id, title FROM posts WHERE user_id = ?', $id],
         name => 'by_author',
         pk   => ['id'],
+        \['SELECT id, title FROM posts WHERE user_id = ?', $id],
     );
     my $post = $orm->find(by_author => $post_id);
 
-C<temp_view> takes C<\$sql>, C<\[$sql, @binds]>, or a handle that has no
-background mode. A view stores its query and reads the source tables each
-time, while a temporary table made from a query stores the rows it selected
-once.
+C<temp_view()> takes C<\$sql>, C<\[$sql, @binds]>, or a handle. A view
+reads its tables each time you query it. A temporary table made from a query
+holds the rows of one read.
 
-A view cannot hold placeholders, so the binds are written into it as
-literals: the view keeps the values it was created with. C<pk> gives the
-view a primary key, as C<pks> does for a scanned view.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+MySQL and MariaDB have no temporary views, so C<temp_view()> croaks there.
+
+=item 2.
+
+The binds are written into the view as literals, so the view keeps the values it was created with.
+
+=item 3.
+
+Each C<?> in the SQL text is taken for a placeholder, so a question mark inside an SQL string cannot be used. A question mark in a bind value is fine.
+
+=item 4.
+
+C<pk> gives the view a primary key.
+
+=back
 
 =head1 LIFETIME
 
@@ -267,21 +310,37 @@ view a primary key, as C<pks> does for a scanned view.
 
     my @names = $orm->temp_tables;    # what is left, sorted by name
 
-The connection keeps each temporary table or view until it ends, so losing
-the L<DBIx::QuickORM::Source::Table::Temp> loses nothing: C<temp> gives a new object for a
-name, and C<temp_tables> lists the names. Nothing is dropped when an object
-goes out of scope. In a long-running process, drop what you no longer need,
-views before the tables they read.
+C<temp()> gives a new object for a name, and C<temp_tables()> lists the names.
 
-After one ends, C<handle> and C<drop> on its object croak saying why, and
-C<is_live> is false. C<< $orm->handle($name) >> croaks saying why too, and so
-does a handle made before it ended, even when a newer table has taken the
-name.
+B<NOTES:>
 
-A forked child cannot use the parent's temporary tables and views. It opens
-its own connection where it can (not with a given C<dbh>, an in-memory
-SQLite database, or DuckDB). C<aside> and C<forked> queries run on a second
-connection, so they croak on a temporary table or view.
+=over 4
+
+=item 1.
+
+A temporary table or view belongs to the connection that made it, and lasts until dropped or until that connection ends. Nothing is dropped when an object goes out of scope.
+
+=item 2.
+
+In a long-running process, drop what you no longer need. Drop views before the tables they read.
+
+=item 3.
+
+Once a temporary table or view is gone, C<handle()> and C<drop()> on its object croak, and C<is_live()> returns false. C<< $orm->handle($name) >> croaks too, as does a handle made before, even when a newer table took the name.
+
+=item 4.
+
+If you drop a table that a temporary view reads, the database decides what happens. PostgreSQL refuses. SQLite and DuckDB leave a view that fails when used.
+
+=item 5.
+
+A forked child cannot use the parent's temporary tables and views. The child opens its own connection where it can (not with a given C<dbh>, an in-memory SQLite database, or DuckDB).
+
+=item 6.
+
+C<aside> and C<forked> queries run on a second connection, so they croak on a temporary table or view.
+
+=back
 
 =head1 TRANSACTIONS
 
@@ -291,56 +350,59 @@ connection, so they croak on a temporary table or view.
     my $live = $t->is_live;    # false: the rollback removed the table, on every database
 
 A rollback restores the temporary tables and views that existed when its
-transaction began. One created and dropped inside it stays gone. A savepoint
-works the same way.
+transaction or savepoint began.
 
-On MySQL and MariaDB a rollback does not undo creating or dropping a
-temporary table, so the ORM does it: it drops a table created in the rolled
-back transaction, and holds back a drop until the outermost transaction
-commits.
-
-On every database, a name dropped inside a transaction cannot be used for a
-new temporary table or view until that transaction ends.
-
-=head1 VIEWS IN THE SCAN
-
-    my $orm = DBIx::QuickORM->new(
-        credentials => {dsn => $dsn, user => $user, pass => $pass},
-        pks         => {active_users => ['id']},
-    );
-
-The scan finds the database's views (and PostgreSQL's materialized views),
-which then work as tables for handles, joins, and aggregates. A view has no
-primary key unless C<pks> (or C<pk> in a class's C<table> block) gives it
-one. With a key, its rows are cached, and C<find> and the row methods
-(C<update>, C<delete>, C<refresh>) work. Whether a write through a view
-succeeds is up to the database.
-
-The cache clears rows by table name. A write to a table does not clear rows
-read through a view of it, and a write through a view does not clear rows
-read from its tables. Refresh rows that must be current.
-
-=head1 CAVEATS
+B<NOTES:>
 
 =over 4
 
-=item *
+=item 1.
 
-Dropping a temporary table a temporary view reads does what the database
-does: PostgreSQL refuses, SQLite and DuckDB leave a view that fails when
-used. Drop the view first.
+A temporary table or view created and dropped inside the transaction stays gone.
 
-=item *
+=item 2.
 
-C<add_index> takes fields, and optionally a C<name>, C<unique>, and C<using>
-(the index type, on PostgreSQL and MySQL only). It has no partial or
-expression indexes.
+MySQL and MariaDB do not roll these back, so the ORM does it. It drops what the transaction created, and holds back drops until the outermost commit.
 
-=item *
+=item 3.
 
-Each C<?> in a view's SQL text is taken for a placeholder, so SQL with a
-question mark inside a string cannot be used in C<temp_view>. A question mark
-inside a bind value is fine.
+A name dropped inside a transaction cannot be reused until that transaction ends.
+
+=back
+
+=head1 VIEWS IN THE SCAN
+
+This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
+
+    my $orm = DBIx::QuickORM->new(
+        credentials => {
+            dsn  => $dsn,
+            user => $user,
+            pass => $pass,
+        },
+        pks         => {popular_posts => ['id']},
+    );
+
+    my $post = $orm->find(popular_posts => $post_id);
+
+The scan finds views, and PostgreSQL's materialized views. They work as
+tables for handles, joins, and aggregates.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+A view has no primary key unless C<pks>, or C<pk> in its C<view> sub, gives one.
+
+=item 2.
+
+If a view has a key, its rows are cached, and C<find()>, C<update()>, C<delete()>, and C<refresh()> work. Whether a write through a view succeeds is up to the database.
+
+=item 3.
+
+The cache clears rows by table name. A write to a table does not clear rows read through its views, nor the reverse. Call C<refresh()> on rows that must be current.
 
 =back
 

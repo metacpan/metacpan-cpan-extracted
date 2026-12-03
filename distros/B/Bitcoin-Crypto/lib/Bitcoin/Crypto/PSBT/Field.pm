@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::PSBT::Field;
-$Bitcoin::Crypto::PSBT::Field::VERSION = '4.005';
+$Bitcoin::Crypto::PSBT::Field::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -14,6 +14,7 @@ use Bitcoin::Crypto::Util::Internal qw(to_format pack_compactsize unpack_compact
 has field 'map' => (
 	isa => InstanceOf ['Bitcoin::Crypto::PSBT::Map'],
 	writer => -hidden,
+	clearer => 1,
 	weak_ref => 1,
 );
 
@@ -31,6 +32,10 @@ has param 'raw_value' => (
 	coerce => ByteStr,
 	writer => 1,
 	default => '',
+);
+
+with qw(
+	Bitcoin::Crypto::Role::ShallowClone
 );
 
 sub BUILD
@@ -52,7 +57,13 @@ sub BUILD
 	if (defined $args->{key}) {
 		$self->set_key($args->{key});
 	}
+}
 
+sub _cloned
+{
+	my ($self) = @_;
+
+	$self->clear_map;
 }
 
 sub validate
@@ -250,6 +261,13 @@ holds the descriptions of what is the type after deserialization (and before
 serialization). Reading the source of L<Bitcoin::Crypto::PSBT::FieldType> may
 be required if it isn't clear how they are implemented for a specific field.
 
+Even though specific serializers aren't documented, they will be kept
+backward-compatible with the same rules as any other part of Bitcoin::Crypto
+(see L<Bitcoin::Crypto::Manual/Backward compatibility>), with an exception of
+upgrading their behavior to more fitting types when they are implemented. If
+you are unsure whether the given serializer will be modified in the future, you
+can use C<raw_*> attributes and serialize/deserialize manually.
+
 Reading the value through L</raw_value> will return a bytestring, but reading
 through C<value> will use the deserializer. Calling C<set_value> will use the
 serializer to update L</raw_value>. The field only holds raw data and uses
@@ -263,9 +281,11 @@ serializers to update it as a convenience.
 
 The L<Bitcoin::Crypto::PSBT::Map> object this field belongs to. Field can only
 belong to a single map at a time. There is no need to set it manually, it will
-be set when adding the field to a map.
+be set when adding the field to a map or removing it from one.
 
 I<writer:> C<set_map>
+
+I<clearer:> C<clear_map>
 
 =head3 type
 

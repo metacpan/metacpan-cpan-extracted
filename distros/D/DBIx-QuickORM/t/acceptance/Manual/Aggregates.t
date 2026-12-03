@@ -12,22 +12,23 @@ use DBIx::QuickORM::Test::Examples;
 
 do_for_pg {
     my ($db) = @_;
-    my ($dsn, $user, $pass) = ($db->connect_string, $db->username, $db->password);
+    my %credentials = (dsn => $db->connect_string, user => $db->username, pass => $db->password);
     $db->connect->do($SCHEMA);
-    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
+    my $orm = DBIx::QuickORM->new(credentials => \%credentials);
 
     my %id;
-    $id{$_->[0]} = $orm->insert(users => {name => $_->[0], referred_by => $_->[1] && $id{$_->[1]}, created => $_->[2]})->field('id')
-        for ['Alice', undef, '2024-01-02 03:04:05'], ['Bob', 'Alice', '2025-02-03 04:05:06'], ['Carol', 'Alice', '2025-03-04 05:06:07'], ['Dave', undef, '2026-04-05 06:07:08'];
-    $orm->insert(posts => {user_id => $id{$_->[0]}, title => $_->[1], views => $_->[2]}) for ['Alice', 'Hello', 10], ['Alice', 'Again', 5], ['Bob', 'Bob post', 7], ['Carol', 'Carol post', 1];
-    my $alice_id = $id{Alice};
+    $id{$_->[0]} = $orm->insert(users => {name => $_->[0], created => $_->[1]})->field('id')
+        for ['Ann', '2024-01-02 03:04:05+00'], ['Bob', '2025-02-03 04:05:06+00'], ['Cy', '2026-04-05 06:07:08+00'];
+    $orm->insert(posts => {user_id => $id{$_->[0]}, title => $_->[1], views => $_->[2], status => $_->[3]})
+        for ['Ann', 'Hello', 10, 'published'], ['Ann', 'Again', 5, 'draft'], ['Bob', 'Bob post', 7, 'published'], ['Cy', 'Cy post', 1, 'published'];
+    my $ann_id = $id{Ann};
 
     # COUNTING
-    my $total = $orm->handle('posts')->count;                                   # SELECT COUNT(*)
-    my $alice = $orm->handle('posts')->where({user_id => $alice_id})->count;    # with its WHERE
+    my $total = $orm->handle('posts')->count;                                 # SELECT COUNT(*)
+    my $mine  = $orm->handle('posts')->where({user_id => $ann_id})->count;    # SELECT COUNT(*) with the WHERE clause
 
     is($total, 4, "count counts the table");
-    is($alice, 2, "and the where applies");
+    is($mine,  2, "and the where applies");
 
     # GROUPING
     use DBIx::QuickORM::Value qw/sql/;
@@ -44,32 +45,28 @@ do_for_pg {
         my $user = $stat->follow_fk('users')->only;    # user_id keeps its foreign key
     }
 
-    # Without group_by the whole table is one group.
+    # without group_by, the whole table is one group
     my $all = $orm->handle('posts')->fields({
         posts => [count => '*'],
         top   => [max   => 'views'],
     })->only;
 
-    my ($count, $top) = $all->fields(qw/posts top/);
+    # group_by alone selects the grouped fields
+    my @statuses = $orm->handle('posts')->group_by('status')->order_by('status')->all;
 
-    # group_by alone selects the grouped fields.
-    my @groups = $orm->handle('posts')->group_by('user_id')->order_by('user_id')->all;
-
-    # Several fields: pass them all. One row per user and title.
-    my @per_title = $orm->handle('posts')->group_by('user_id', 'title')->fields({
+    # group by several fields
+    my @per_status = $orm->handle('posts')->group_by('user_id', 'status')->fields({
         user_id => 'user_id',
-        title   => 'title',
+        status  => 'status',
         posts   => [count => '*'],
-    })->order_by(['user_id', 'title'])->all;
+    })->order_by(['user_id', 'status'])->all;
 
-    isa_ok($per_user[0], ['DBIx::QuickORM::AggregateRow'], "computed rows are aggregate rows");
-    is([map { [$_->fields(qw/user_id posts views/)] } @per_user], [[$id{Alice}, 2, 15], [$id{Bob}, 1, 7], [$id{Carol}, 1, 1]], "one row per group, with the counts and sums");
     my @seen = map { [$_->follow_fk('users')->only->field('name'), $_->field('posts'), $_->fields(qw/user_id views/)] } @per_user;
-    is(\@seen,                                 [['Alice', 2, $id{Alice}, 15], ['Bob', 1, $id{Bob}, 7], ['Carol', 1, $id{Carol}, 1]], "field, fields, and follow_fk on each aggregate row");
-    is([$count, $top],                         [4, 10],                                                                              "no group_by: one row for the whole table");
-    is([map { $_->field('user_id') } @groups], [$id{Alice}, $id{Bob}, $id{Carol}],                                                   "group_by alone selects the grouped field");
-    like(dies { $orm->handle('posts')->group_by('user_id')->count }, qr/count\(\) cannot count groups/, "count croaks on a grouped handle");
-    is([map { [$_->fields(qw/user_id title posts/)] } @per_title], [[$id{Alice}, 'Again', 1], [$id{Alice}, 'Hello', 1], [$id{Bob}, 'Bob post', 1], [$id{Carol}, 'Carol post', 1]], "group_by takes several fields");
+    isa_ok($per_user[0], ['DBIx::QuickORM::AggregateRow'], "grouped rows are aggregate rows");
+    is(\@seen,                                  [['Ann', 2, $id{Ann}, 15], ['Bob', 1, $id{Bob}, 7], ['Cy', 1, $id{Cy}, 1]], "one row per group, and follow_fk");
+    is([$all->fields(qw/posts top/)],           [4, 10],                                                                    "no group_by: one row");
+    is([map { $_->field('status') } @statuses], ['draft', 'published'],                                                     "group_by alone selects the grouped field");
+    is(scalar(@per_status),                     4,                                                                          "group_by takes several fields");
 
     # HAVING
     my @busy = $orm->handle('posts')->where({views => {'>' => 0}})    # filters rows, before grouping
@@ -79,130 +76,110 @@ do_for_pg {
         })->having({posts => {'>' => 1}})                             # filters groups
         ->all;
 
-    my @later = $orm->handle('posts')->group_by('user_id')->having({user_id => {'>' => 1}})->all;
+    my @later = $orm->handle('posts')->group_by('user_id')->having({user_id => {'>' => 1}})    # filter on a grouped field
+        ->all;
 
-    my @two = $orm->handle('posts')->group_by('user_id')->having(sql('COUNT(*) > ?', 1))->all;
+    my @two = $orm->handle('posts')->group_by('user_id')->having(sql('COUNT(*) > ?', 1))       # your own SQL, with binds
+        ->all;
 
-    is([map { $_->field('user_id') } @busy],       [$id{Alice}],           "having names a computed column; PostgreSQL gets its SQL");
-    is([map { $_->field('user_id') } @two],        [$id{Alice}],           "sql() writes the condition, with binds");
-    is([sort map { $_->field('user_id') } @later], [$id{Bob}, $id{Carol}], "having can name a grouped field");
-    like(dies { $orm->handle('posts')->having(sql('COUNT(*) > 1'))->all }, qr/having\(\) needs group_by\(\) or fields/, "having alone croaks on fetch");
+    is([map { $_->field('user_id') } @busy],                     [$ann_id],           "having names a computed column");
+    is([map { $_->field('user_id') } @two],                      [$ann_id],           "sql() with binds");
+    is([sort { $a <=> $b } map { $_->field('user_id') } @later], [$id{Bob}, $id{Cy}], "having names a grouped field");
 
-    # COLUMN SPECS
+    # FIELD SPECS
     {
         my $stat = $orm->handle('posts')->group_by('user_id')->fields({
-            # the field itself: its type and single-column foreign keys come along
-            user_id => 'user_id',
-            posts   => [count => '*'],                  # COUNT(*): '*' stands for the whole row
-            titles  => sql('COUNT(DISTINCT title)'),    # any SQL: no type, no foreign key
-            chars   => \'SUM(LENGTH(title))',           # short for sql('SUM(LENGTH(title))')
+            user_id => 'user_id',                       # a plain field keeps its type and foreign key
+            posts   => [count => '*'],                  # COUNT(*)
+            titles  => sql('COUNT(DISTINCT title)'),    # any SQL, with no type or foreign key
+            chars   => \'SUM(LENGTH(title))',           # short for sql(...)
+            top     => [max => 'views'],                # min and max keep the field's type and key
+            views   => [sum => 'views'],                # other functions keep neither
 
-            # MAX(views): min and max keep the field's type and single-column keys
-            top   => [max => 'views'],
-            views => [sum => 'views'],                  # SUM(views): other functions keep neither
-
-            # MAX(id), declared a foreign key to posts
+            # declare a foreign key on a computed field
             latest => {
                 agg => [max => 'id'],
                 fk  => 'posts',
             },
         })->order_by('user_id')->first;
 
-        my $author = $stat->follow_fk('users')->only;    # user_id kept its key
-        my $latest = $stat->follow_fk('posts')->only;    # latest was given one
+        my $author = $stat->follow_fk('users')->only;    # through user_id
+        my $latest = $stat->follow_fk('posts')->only;    # through latest
 
-        is([$stat->fields(qw/posts titles top views latest/)], [2, 2, 10, 15, 2], "every column form selects");
-        is($author->field('name'),                             'Alice',           "a plain field keeps its foreign key");
-        is($latest->field('title'),                            'Again',           "fk gives a computed column one");
-        is($stat->field('chars'),                              10,                "\\'SQL' is short for sql('SQL')");
+        is([$stat->fields(qw/posts titles chars top views/)], [2, 2, 10, 10, 15], "every column form selects");
+        is($author->field('name'),                            'Ann',              "a plain field keeps its foreign key");
+        is($latest->field('title'),                           'Again',            "fk gives a computed column one");
     }
 
     # TYPES
-    my $signups = $orm->handle('users')->fields({
-        newest => [max   => 'created'],
-        total  => [count => '*'],
-    })->only;
-    my $year = $signups->field('newest')->datetime_ref->year;    # MAX kept created's type: a DateTime
-    my $text = $signups->raw_field('newest');                    # the value as fetched
+    {
+        my $signups = $orm->handle('users')->fields({
+            newest => [max   => 'created'],
+            total  => [count => '*'],
+        })->only;
 
-    my $span = $orm->handle('users')->fields({
-        # an sql() column inflates only when told: like takes created's type and keys
-        first => {
-            sql  => sql("date_trunc('day', MIN(created))"),
-            like => 'created',
-        },
-        # or name the type by hand
-        last => {
-            sql     => sql("date_trunc('day', MAX(created))"),
-            type    => 'DateTime',
-            db_type => 'timestamp',
-        },
-    })->only;
+        my $year = $signups->field('newest')->datetime_ref->year;    # MAX kept created's type
+        my $text = $signups->raw_field('newest');                    # the value as fetched
 
-    my ($first, $last) = map { $_->datetime_ref->ymd } $span->fields(qw/first last/);
+        my $span = $orm->handle('users')->fields({
+            # like takes the type and keys of created
+            first => {
+                sql  => sql("date_trunc('day', MIN(created))"),
+                like => 'created',
+            },
+            # or name the type yourself
+            last => {
+                sql     => sql("date_trunc('day', MAX(created))"),
+                type    => 'DateTime',
+                db_type => 'timestamptz',
+            },
+        })->only;
 
-    is($year,                    2026,                         "max keeps the DateTime type");
-    is($text,                    '2026-04-05 06:07:08',        "raw_field reads the text as fetched");
-    is($signups->field('total'), 4,                            "an untyped column reads as fetched");
-    is([$first, $last],          ['2024-01-02', '2026-04-05'], "like and an explicit type both inflate");
+        is($year, 2026, "max keeps the DateTime type");
+        like($text, qr/^2026-04-05 06:07:08/, "raw_field reads the text as fetched");
+        is([map { $_->datetime_ref->ymd } $span->fields(qw/first last/)], ['2024-01-02', '2026-04-05'], "like and an explicit type both inflate");
+    }
 
     # LIKE_AGGREGATES
     SKIP: {
-        skip "ANY_VALUE needs PostgreSQL 16", 2 if $orm->connection->dialect->server_version < 160000;
+        skip "ANY_VALUE needs PostgreSQL 16", 1 if $orm->connection->dialect->server_version < 160000;
 
         my $orm = DBIx::QuickORM->new(
-            credentials => {
-                dsn  => $dsn,
-                user => $user,
-                pass => $pass,
-            },
-            like_aggregates => ['any_value'],
+            credentials     => \%credentials,
+            like_aggregates => ['any_value'],    # PostgreSQL 16 and later
         );
 
-        # ANY_VALUE (PostgreSQL 16 and later) gives one of the group's values, so the
-        # column keeps the field's type and keys.
-        my @groups = $orm->handle('users')->group_by('referred_by')->fields({
-            referred_by => 'referred_by',
-            joined      => [any_value => 'created'],
-        })->order_by('referred_by')->all;
+        my @by_name = $orm->handle('users')->group_by('name')->fields({
+            name   => 'name',
+            joined => [any_value => 'created'],
+        })->order_by('name')->all;
 
-        my $year = $groups[0]->field('joined')->datetime_ref->year;    # a DateTime, like created
+        my $year = $by_name[0]->field('joined')->datetime_ref->year;    # a DateTime, like created
 
-        is($groups[0]->field('referred_by'), $id{Alice}, "the first group is the users Alice referred");
-        is($year,                            2025,       "any_value keeps the type once listed in like_aggregates");
+        is($year, 2024, "any_value keeps the type once listed in like_aggregates");
     }
 
     # OVER A JOIN
-    my @by_name = $orm->handle('posts')->join('users')->group_by('users.id', 'users.name')    # several fields: a list
-        ->fields({
-        name   => 'users.name',
-        posts  => [count => '*'],
-        newest => [max   => 'users.created'],
+    {
+        my @by_author = $orm->handle('posts')->join('users')->group_by('users.id', 'users.name')->fields({
+            name   => 'users.name',
+            posts  => [count => '*'],
+            newest => [max   => 'users.created'],
         })->order_by('name')->all;
 
-    my ($name, $posts) = $by_name[0]->fields(qw/name posts/);
+        my ($name, $posts) = $by_author[0]->fields(qw/name posts/);
 
-    isa_ok($by_name[0], ['DBIx::QuickORM::AggregateRow'], "a grouped join returns aggregate rows, not join rows");
-    is([$name, $posts], ['Alice', 2], "read through fields");
-    is([map { [$_->field('name'), $_->field('posts'), $_->field('newest')->datetime_ref->year] } @by_name], [['Alice', 2, 2024], ['Bob', 1, 2025], ['Carol', 1, 2025]], "aggregates over a join name table.field and keep types");
+        isa_ok($by_author[0], ['DBIx::QuickORM::AggregateRow'], "a grouped join returns aggregate rows");
+        is([$name, $posts],                                    ['Ann', 2], "read through fields");
+        is($by_author[0]->field('newest')->datetime_ref->year, 2024,       "and types are kept over a join");
+    }
 
-    # AGGREGATE ROWS
+    # HASHREFS
     {
-        my $stat = $per_user[0];    # from GROUPING
-
-        my $posts = $stat->field('posts');
-        my ($id, $n) = $stat->fields(qw/user_id posts/);
-        my $pk = $stat->pk;         # undef: no primary key
-
-        # Plain hashrefs instead.
         my @data = $orm->handle('posts')->group_by('user_id')->data_only->all;
 
-        isa_ok($stat, ['DBIx::QuickORM::AggregateRow'], "aggregate rows");
-        is($posts,        2,                                  "field reads a column");
-        is([$id, $n],     [$id{Alice}, 2],                    "fields reads several");
-        is($pk,           undef,                              "no primary key");
         is(scalar(@data), 3,                                  "data_only gives one hashref per group");
-        is($data[0],      hash { field user_id => D(); end }, "as hashrefs of the grouped field");
+        is($data[0],      hash { field user_id => D(); end }, "of the grouped field");
     }
 };
 

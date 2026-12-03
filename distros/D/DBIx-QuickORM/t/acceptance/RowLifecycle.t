@@ -38,10 +38,10 @@ do_for_all_dbs {
 
         like(dies { $orm->vivify(people => {nope => 1}) }, qr/has no field 'nope'/, "An unknown field croaks");
 
-        like(dies { $row->update({name => 'x'}) },     qr/^Cannot update a row that is not in the database; insert it first/,     "update croaks");
-        like(dies { $row->cas_update({name => 'x'}) }, qr/^Cannot cas_update a row that is not in the database; insert it first/, "cas_update croaks");
-        like(dies { $row->delete },                    qr/^Cannot delete a row that is not in the database; insert it first/,     "delete croaks");
-        like(dies { $row->refresh },                   qr/^Cannot refresh a row that is not in the database; insert it first/,    "refresh croaks");
+        like(dies { $row->update({name => 'x'}) },     qr/^Cannot update a row that is not in the database\. Insert it first/,     "update croaks");
+        like(dies { $row->cas_update({name => 'x'}) }, qr/^Cannot cas_update a row that is not in the database\. Insert it first/, "cas_update croaks");
+        like(dies { $row->delete },                    qr/^Cannot delete a row that is not in the database\. Insert it first/,     "delete croaks");
+        like(dies { $row->refresh },                   qr/^Cannot refresh a row that is not in the database\. Insert it first/,    "refresh croaks");
 
         my $data = $row->row_data;
         ref_is($row->modify({name => 'changed'}), $row, "modify returns the row");
@@ -57,7 +57,7 @@ do_for_all_dbs {
         is($name_of->(1),        'changed',         "with the row data written");
         is($row->field('prefs'), {theme => 'dark'}, "and reads it back");
         like(dies { $row->insert },                qr/^Cannot insert a row that is already in the database/,     "Inserting it again croaks");
-        like(dies { $row->modify({name => 'x'}) }, qr/^Cannot modify a row that is in the database; use update/, "modify croaks on a stored row");
+        like(dies { $row->modify({name => 'x'}) }, qr/^Cannot modify a row that is in the database\. Use update/, "modify croaks on a stored row");
     };
 
     subtest delete_marks => sub {
@@ -69,7 +69,7 @@ do_for_all_dbs {
         ok($one->was_deleted && $two->was_deleted, "marks every holder of the hash deleted");
         ok(!$one->is_in_db   && !$two->is_in_db,   "so neither is in the database");
         ok(!$one->is_canon, "nor current");
-        like(dies { $two->refresh }, qr/^Cannot refresh a row that is not in the database; insert it first/, "Refreshing a deleted row croaks");
+        like(dies { $two->refresh }, qr/^Cannot refresh a row that is not in the database\. Insert it first/, "Refreshing a deleted row croaks");
 
         $two->modify({name => 'back'});
         ok($two->was_deleted, "modify keeps the deleted mark on the copy");
@@ -156,7 +156,7 @@ do_for_all_dbs {
         my ($viv, $data, @many, $found);
         $orm->txn(sub {
             $viv   = $orm->vivify(people => {id => 21, name => 'v'})->insert;
-            $data  = $orm->insert(people => {id => 22, name => 'd'}, data => 1);
+            $data  = $orm->insert(people => {id => 22, name => 'd'}, data => 1, canonical => 1);
             @many  = @{$orm->insert_many(people => [{id => 23, name => 'm'}, {id => 24, name => 'n'}])};
             $found = $orm->find_or_insert(people => {id => 25, name => 'f'});
             $_[0]->rollback;

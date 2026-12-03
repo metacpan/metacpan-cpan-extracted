@@ -12,188 +12,179 @@ use DateTime;
 use DBIx::QuickORM;
 use DBIx::QuickORM::Test::Examples;
 
-my $V7 = qr/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/;
+# KEYLESS TABLES AND VIEWS: the ORM class
+my $class = <<'PERL';
+package My::ORM;
+use DBIx::QuickORM::DSL ':orm';
+
+orm {
+    table audit_log     => sub { pk 'user_id', 'logged_at' };
+    view  popular_posts => sub { pk 'id' };
+};
+
+1;
+PERL
+eval "$class; 1" or die $@;
 
 do_for_pg {
     my ($db) = @_;
     my ($dsn, $user, $pass) = ($db->connect_string, $db->username, $db->password);
-    my $dbh = $db->connect;
+    $db->connect->do($EXTENDED_SCHEMA);
 
-    # PostgreSQL before 13 has no gen_random_uuid() without pgcrypto. A random version 4 UUID stands in for it.
-    $dbh->do(q{CREATE FUNCTION gen_random_uuid() RETURNS uuid AS $$ SELECT overlay(md5(random()::text) placing '4' from 13 for 1)::uuid $$ LANGUAGE sql}) if $dbh->{pg_server_version} < 130000;
-    $dbh->do(<<'    SQL');
-    CREATE TABLE users (
-        id          SERIAL PRIMARY KEY,
-        name        TEXT NOT NULL,
-        email       TEXT UNIQUE,
-        prefs       JSON,
-        referred_by INTEGER REFERENCES users (id),
-        created     TIMESTAMP NOT NULL DEFAULT now()
+    {
+        my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
+
+        # KEY FORMS
+        my $ann = $orm->insert(users => {name => 'Ann'});
+        my $id  = $ann->field('id');
+
+        my $row = $orm->find(users => $id);         # a value
+        $row = $orm->find(users => [$id]);          # an arrayref, in the key's order
+        $row = $orm->find(users => {id => $id});    # a hashref, other fields ignored
+        $row = $orm->find(users => $ann);           # a row object, or its row data
+
+        $orm->clear_cache(users => $id);            # every key argument takes the same forms
+
+        ref_is($row->row_data, $ann->row_data, "every form finds the held row");
+        ok(!$ann->is_canon, "clear_cache takes a key");
+
+        # COMPOSITE KEYS
+        my $post_id = $orm->insert(posts => {user_id => $id, title => 'Hello'})->field('id');
+
+        my $tag = $orm->insert(post_tags => {post_id => $post_id, tag => 'perl'});
+
+        $tag = $orm->find(post_tags => {post_id => $post_id, tag => 'perl'});
+        $tag = $orm->find(post_tags => [$post_id, 'perl']);                     # post_id, then tag, in the declared order
+
+        my $pk = $tag->pk;                                                      # {post_id => $post_id, tag => 'perl'}
+
+        is($pk, {post_id => $post_id, tag => 'perl'}, "pk gives the key fields");
+        like(dies { $orm->find(post_tags => $post_id) }, qr/compound primary key/, "a single value croaks for a composite key");
+
+        # GENERATED KEYS
+        my $post = $orm->insert(posts => {user_id => $id, title => 'Hello'});
+        my $pid  = $post->field('id');                                          # filled by the database, read back
+
+        like($pid, qr/^\d+$/, "the generated id is read back");
+
+        like(dies { $orm->find(audit_log => 1) }, qr/has no primary key/, "a keyless table cannot be found by key");
+    }
+
+    # KEYLESS TABLES AND VIEWS
+    my $id      = DBIx::QuickORM->new(connect => sub { $db->connect })->insert(users => {name    => 'Bob'})->field('id');
+    my $post_id = DBIx::QuickORM->new(connect => sub { $db->connect })->insert(posts => {user_id => $id, title => 'Hit', views => 150})->field('id');
+
+    my $orm = DBIx::QuickORM->new(
+        credentials => {
+            dsn  => $dsn,
+            user => $user,
+            pass => $pass,
+        },
+        pks         => {
+            audit_log     => ['user_id', 'logged_at'],    # a table with no primary key
+            popular_posts => ['id'],                      # a view
+        },
     );
 
-    CREATE TABLE posts (
-        id      SERIAL PRIMARY KEY,
-        user_id INTEGER NOT NULL REFERENCES users (id),
-        title   TEXT NOT NULL,
-        views   INTEGER NOT NULL DEFAULT 0
+    my $hit = $orm->find(popular_posts => $post_id);
+
+    is($hit->field('title'), 'Hit', "pks keys a view");
+
+    my $dsl = My::ORM->new(
+        credentials => {
+            dsn  => $dsn,
+            user => $user,
+            pass => $pass,
+        },
     );
-
-    CREATE TABLE memberships (
-        user_id INTEGER NOT NULL REFERENCES users (id),
-        team    TEXT NOT NULL,
-        role    TEXT,
-        PRIMARY KEY (user_id, team)
-    );
-
-    CREATE TABLE sessions  (id UUID PRIMARY KEY, owner TEXT);
-    CREATE TABLE events    (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), name TEXT);
-    CREATE TABLE snapshots (taken TIMESTAMPTZ PRIMARY KEY, note TEXT);
-    CREATE TABLE tokens    (token CHAR(36) PRIMARY KEY, note TEXT);
-    SQL
-    $dbh->disconnect;
-
-    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
-    my $id  = $orm->insert(users => {name => 'Ann'})->field('id');
-
-    # KEY FORMS
-    my $ann = $orm->find(users => $id);    # a single value, for a single-field key
-    $ann = $orm->find(users => [$id]);     # an arrayref of the values, in the key's declared order
-
-    # a hashref of the key fields (other fields are ignored, so row data works)
-    $ann = $orm->find(users => {id => $id});
-
-    # a row object (or its row data): read Ann's row again
-    my $fresh = $orm->find(
-        users => $ann,
-        cache => 0,
-    );
-
-    $orm->insert(
-        memberships => {
-            user_id => $id,
-            team    => 'ops',
-            role    => 'lead',
-        }
-    );
-
-    my $member = $orm->find(
-        memberships => {
-            user_id => $id,     # a compound key
-            team    => 'ops',
-        }
-    );
-
-    $member = $orm->find(memberships => [$id, 'ops']);    # user_id, then team: the declared order
-    my $pk = $member->pk;                                 # {user_id => $id, team => 'ops'}
-
-    $orm->clear_cache(memberships => [$id, 'ops']);       # the same forms
-
-    is($ann->field('name'), 'Ann', "every key form finds the row");
-    ref_is($fresh->row_data, $ann->row_data, "a row object as the key reads its own row");
-    is($member->field('role'), 'lead',                          "a compound key as a hashref or an arrayref");
-    is($pk,                    {user_id => $id, team => 'ops'}, "pk gives the key fields");
-    ok(!$member->is_canon, "clear_cache took the arrayref form");
+    is($dsl->find(popular_posts => $post_id)->field('views'), 150, "so does pk in an ORM class");
 
     # TYPED KEYS
-    my $uuid    = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
-    my $session = $orm->insert(
-        sessions => {
-            id    => $uuid,
-            owner => 'Ann',
-        }
-    );
-    my $same = $orm->find(sessions => uc $uuid);    # the held row: a UUID key matches in upper or lower case
-
     use DateTime;
 
-    my $taken = DateTime->new(
-        year      => 2024,
-        month     => 1,
-        day       => 2,
-        hour      => 3,
-        time_zone => 'America/New_York',
-    );
-    my $snap = $orm->insert(
-        snapshots => {
-            taken => $taken,
-            note  => 'nightly',
-        }
-    );
-    # the held row: the same instant
-    my $again = $orm->find(snapshots => $taken->clone->set_time_zone('UTC'));
+    # the $orm above, whose audit_log key is user_id and logged_at
+    my $entry = $orm->insert(audit_log => {
+        user_id   => $id,
+        logged_at => '2024-01-02 03:04:05',
+        action    => 'login',
+    });
 
-    ref_is($same->row_data,  $session->row_data, "an upper-case UUID finds the held row");
-    ref_is($again->row_data, $snap->row_data,    "a DateTime in another zone finds the held row");
+    # finds the held row, since the DateTime and the text are the same key
+    my $logged = DateTime->new(
+        year   => 2024,
+        month  => 1,
+        day    => 2,
+        hour   => 3,
+        minute => 4,
+        second => 5,
+    );
+    my $same   = $orm->find(audit_log => [$id, $logged]);
 
-    # THE FORMAT HINT
-    my $legacy = DBIx::QuickORM->new(
-        credentials => {
-            dsn  => $dsn,
-            user => $user,
-            pass => $pass,
-        },
-        types => {
-            tokens => {
-                token => {
-                    class  => 'UUID',
-                    format => sub { uc $_[0] },    # the table stores upper-case text
+    ref_is($same->row_data, $entry->row_data, "a DateTime finds the row inserted with text");
+
+    # TYPED KEYS: a UUID key in either case
+    {
+        my $sid     = '0190A4C2-7B3E-7C4D-8E5F-1A2B3C4D5E6F';
+        my $session = $orm->insert(sessions => {id => $sid, user_id => $id});
+
+        my $found = $orm->find(sessions => lc $sid);    # the held row
+
+        ref_is($found->row_data, $session->row_data, "a UUID key matches in either case");
+    }
+
+    # TYPED KEYS: the format hint
+    {
+        my @sent;
+        my $guard = mock 'DBI::st' => (around => [execute => sub { my $orig = shift; push @sent => values %{$_[0]->{ParamValues} // {}}; $orig->(@_) }]);
+
+        my $orm = DBIx::QuickORM->new(
+            credentials => {
+                dsn  => $dsn,
+                user => $user,
+                pass => $pass,
+            },
+            types       => {
+                sessions => {
+                    id => {
+                        class  => 'UUID',
+                        format => sub { "{$_[0]}" },
+                    },
                 },
             },
-        },
-    );
+        );
 
-    my $token = $legacy->insert(
-        tokens => {
-            token => $uuid,
-            note  => 'legacy',
-        }
-    );
-    my $text  = $token->raw_field('token');    # '0190A6E8-1D2C-7C3B-9F00-123456789ABC', as stored
-    my $found = $legacy->find(
-        tokens => $uuid,
-        cache  => 0,                           # the database gets the upper-case form too
-    );
+        # sends '{0190a4c2-7b3e-7c4d-8e5f-1a2b3c4d5e6f}'
+        my $found = $orm->find(sessions => '0190a4c2-7b3e-7c4d-8e5f-1a2b3c4d5e6f');
 
-    is($text,                                                                             uc($uuid), "format upper-cases the value sent");
-    is($found->field('note'),                                                             'legacy',  "and the key looked up");
+        ok($found,                                                                  "the formatted key finds the row");
+        ok((grep { ($_ // '') eq '{0190a4c2-7b3e-7c4d-8e5f-1a2b3c4d5e6f}' } @sent), "format changes the text sent");
+    }
 
-    # GENERATED KEYS
-    my $new = $orm->insert(sessions => {owner => 'Bob'});    # id left out: a new version 7 UUID
-    my $id7 = $new->field('id');
+    # GENERATED KEYS: a version 7 UUID
+    {
+        my $session = $orm->insert(sessions => {user_id => $id});
+        my $sid     = $session->field('id');                        # '01a2334f-6fc3-7f70-...'
 
-    # the database fills id (gen_random_uuid), so the ORM leaves it alone
-    my $event = $orm->insert(events => {name => 'start'});
+        like($sid, qr/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-/, "the ORM generates a version 7 UUID");
+    }
 
-    like($id7, $V7, "a UUID key left out is generated, version 7");
-    is($orm->find(sessions => $id7, cache => 0)->field('owner'), 'Bob', "and stored");
-    unlike($event->field('id'), $V7, "a key the database fills is left to it");
-    ok($event->field('id'), "and read back");
+    # GENERATED KEYS: generate => 'none'
+    my $err = dies {
+        my $orm = DBIx::QuickORM->new(
+            credentials => {
+                dsn  => $dsn,
+                user => $user,
+                pass => $pass,
+            },
+            types       => {sessions => {id => {generate => 'none'}}},
+        );
 
-    my $v7_only = DBIx::QuickORM->new(
-        credentials => {
-            dsn  => $dsn,
-            user => $user,
-            pass => $pass,
-        },
-        # always generate, even over the database default
-        types => {events => {id => {generate => 'prefer_orm'}}},
-    );
-    my $forced = $v7_only->insert(events => {name => 'forced'});
+        $orm->insert(sessions => {user_id => $id});                 # croaks, since the database gets NULL for id
+    };
+    like($err, qr/null value in column "id"/, "generate => 'none' sends no key");
 
-    my $never = DBIx::QuickORM->new(
-        credentials => {
-            dsn  => $dsn,
-            user => $user,
-            pass => $pass,
-        },
-        type_options => {UUID => {generate => 'none'}},    # never generate, for every UUID field
-    );
-    # the database rejects the missing key
-    my $ok = eval { $never->insert(sessions => {owner => 'Cy'}); 1 };
-
-    like($forced->field('id'), $V7, "prefer_orm generates over the database default");
-    ok(!$ok, "none never generates");
-    is($@->kind, 'not_null_violation', "so the database rejects the missing key");
+    $dsl->insert(audit_log => {user_id => $id, logged_at => '2024-01-03 00:00:00', action => 'logout'});
+    is($dsl->find(audit_log => [$id, '2024-01-03 00:00:00'])->field('action'), 'logout', "pk keys a keyless table in an ORM class");
 };
 
 done_testing;

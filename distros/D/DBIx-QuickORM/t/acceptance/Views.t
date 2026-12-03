@@ -18,7 +18,7 @@ do_for_all_dbs {
 
     subtest scanned => sub {
         my $orm = DBIx::QuickORM->new(dbh => $dbh, row_class => undef);
-        my $v   = $orm->db_map->table('active_users');
+        my $v   = $orm->db_map->table_ref('active_users');
         ok($v->{view}, "A view is in the map, marked as one");
         is($v->{pk},                                                                                                                     undef,         "with no primary key");
         is([map { $_->{name} } $orm->handle('active_users')->order_by('id')->all],                                                       ['bob', 'cy'], "Its rows read through a handle");
@@ -45,8 +45,7 @@ do_for_all_dbs {
 
             package My::Test::TitledPosts;
             use DBIx::QuickORM::DSL ':view';
-            view {
-                name 'titled_posts';
+            view titled_posts => sub {
                 pk 'id';
                 fk users => {user_id => 'id'};
             };
@@ -60,8 +59,8 @@ do_for_all_dbs {
         $dbh->do("INSERT INTO posts (id, user_id, title) VALUES (5, 3, 'yo')");
         $dbh->do("CREATE VIEW titled_posts AS SELECT id, user_id, title FROM posts");
         my $orm = My::Test::TitledORM->new(dbh => $dbh, rescan => 1);
-        is($orm->db_map->pk('titled_posts'),          ['id'],                         "The view DSL's pk gives the view its key");
-        is($orm->db_map->table('titled_posts')->{fk}, {users => [{user_id => 'id'}]}, "and fk a foreign key");
+        is($orm->db_map->pk('titled_posts'),              ['id'],                         "The view DSL's pk gives the view its key");
+        is($orm->db_map->table_ref('titled_posts')->{fk}, {users => [{user_id => 'id'}]}, "and fk a foreign key");
 
         my $post = $orm->find(titled_posts => 5);
         is($post->follow_fk('users')->only->field('name'), 'cy', "follow_fk from a view row goes through the declared key");
@@ -98,8 +97,8 @@ do_for_all_dbs {
         skip_all "materialized views are PostgreSQL's" unless $family eq 'PostgreSQL';
         $dbh->do("CREATE MATERIALIZED VIEW user_names AS SELECT id, name FROM users");
         my $orm = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, rescan => 1);
-        is({%{$orm->db_map->table('user_names')}, fields => T()}, {fields => T(), view => 1, materialized => 1, pk => undef, unique => [], fk => {}}, "A materialized view is a view, marked materialized");
-        is(scalar($orm->handle('user_names')->all),               3,                                                                                  "and reads like one");
+        is({%{$orm->db_map->table_ref('user_names')}, fields => T()}, {name => 'user_names', fields => T(), view => 1, materialized => 1, pk => undef, unique => [], fk => {}}, "A materialized view is a view, marked materialized");
+        is(scalar($orm->handle('user_names')->all),                   3,                                                                                                        "and reads like one");
         like(dies { $orm->insert(user_names => {id => 9, name => 'x'}) }, qr/materialized view/i, "The database refuses writes to it");
     };
 };

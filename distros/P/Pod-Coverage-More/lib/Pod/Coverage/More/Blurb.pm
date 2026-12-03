@@ -1,7 +1,7 @@
 # ABSTRACT: Read the comment above each sub, which says what POD cannot be inferred from its code
 # PODNAME: Pod::Coverage::More::Blurb
 
-package Pod::Coverage::More::Blurb 0.006;
+package Pod::Coverage::More::Blurb 0.007;
 
 use 5.036;
 use warnings FATAL => q{all};
@@ -200,7 +200,7 @@ Pod::Coverage::More::Blurb - Read the comment above each sub, which says what PO
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -227,17 +227,25 @@ Each tag starts a line, and a line without one continues the tag above it:
 
 =over 4
 
-=item C<@param NAME TYPE DESCRIPTION> - an argument.  NAME may have its sigil.
+=item C<@param NAME TYPE DESCRIPTION>
+
+An argument.  NAME may have its sigil.
 For a list parameter, such as the slurpy C<@paths> of C<sub missing ($self, $snapshot, @paths)>,
 NAME with the sigil C<@> or C<%> says that TYPE is the type of each element, or of each value of the hash:
 C<@param @paths Str each path to look for>.  Without the sigil, TYPE is the type of the parameter itself,
 and no type of a value describes a list.
 
-=item C<@returns TYPE DESCRIPTION> - the return value; C<@return> is the same tag
+=item C<@returns TYPE DESCRIPTION>
 
-=item C<@throws DESCRIPTION> - how the sub fails; C<@dies> is the same tag
+The return value; C<@return> is the same tag
 
-=item C<@example CODE> - one line of an example; consecutive lines make one example,
+=item C<@throws DESCRIPTION>
+
+How the sub fails; C<@dies> is the same tag
+
+=item C<@example CODE>
+
+One line of an example; consecutive lines make one example,
 and each line keeps its indentation relative to the first, as does a line without a tag below them
 
 =back
@@ -267,18 +275,30 @@ C<read_file> and C<read_string> return a HASHREF from the name of each sub with 
 
 =over 4
 
-=item B<description> - ARRAYREF - the paragraphs of the text before the first tag
+=item B<description>
 
-=item B<params> - ARRAYREF - one HASHREF per C<@param>, with C<name>, as written, C<type>, a L<Type::Tiny> constraint or undef,
+ARRAYREF - the paragraphs of the text before the first tag
+
+=item B<params>
+
+ARRAYREF - one HASHREF per C<@param>, with C<name>, as written, C<type>, a L<Type::Tiny> constraint or undef,
 and C<description>
 
-=item B<returns> - HASHREF or undef - the C<@returns>, with C<type> and C<description>
+=item B<returns>
 
-=item B<throws> - ARRAYREF - the descriptions of the C<@throws> tags
+HASHREF or undef - the C<@returns>, with C<type> and C<description>
 
-=item B<examples> - ARRAYREF - one ARRAYREF of code lines per example
+=item B<throws>
 
-=item B<line> - INTEGER - the line of the sub
+ARRAYREF - the descriptions of the C<@throws> tags
+
+=item B<examples>
+
+ARRAYREF - one ARRAYREF of code lines per example
+
+=item B<line>
+
+INTEGER - the line of the sub
 
 =back
 
@@ -290,7 +310,9 @@ The blurbs of the subs in C<file>, as BLURBS describes them.
 
 =over 4
 
-=item file - Str - the path of the file
+=item file
+
+Str - the path of the file
 
 =back
 
@@ -306,7 +328,9 @@ The blurbs of the subs in the perl source C<source>, as BLURBS describes them.
 
 =over 4
 
-=item source - Str - the perl source
+=item source
+
+Str - the perl source
 
 =back
 

@@ -97,7 +97,9 @@ $(eval $(call find-files,SOURCE_FILES,lib bin,*.p[ml].in))
 SOURCE_FILES_IN := $(addsuffix .in,$(SOURCE_FILES))
 
 RENDERED_SOURCE_FILES := $(addsuffix .rendered,$(PERL_MODULES))
-.SECONDARY: $(RENDERED_MODULES)
+ifneq ($(strip $(RENDERED_SOURCE_FILES)),)
+.SECONDARY: $(RENDERED_SOURCE_FILES)
+endif
 
 POD_MODULES = $(PERL_MODULES:.pm=.pod)
 

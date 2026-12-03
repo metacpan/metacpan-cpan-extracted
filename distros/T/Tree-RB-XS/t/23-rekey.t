@@ -96,4 +96,53 @@ subtest rekey_min_to_max => sub {
 	is( [$tree->kv], [ 11,1, 12,2, 13,3 ], 'offset 10 from iter to rev_iter' );
 };
 
+subtest rekey_collide_without_neighbor => sub {
+	# moving node 1 onto node 2 removes node 2, and there is no node before node 1
+	my $tree= Tree::RB::XS->new(compare_fn => 'int', kv => [ 1,'a', 2,'b' ]);
+	$tree->rekey(offset => 1, max => 1);
+	is( [$tree->kv], [ 2,'a' ], 'node 1 replaced node 2' );
+	$tree= Tree::RB::XS->new(compare_fn => 'int', kv => [ 1,'a', 2,'b' ]);
+	$tree->rekey(offset => -1, min => 2);
+	is( [$tree->kv], [ 1,'b' ], 'node 2 replaced node 1' );
+	$tree->_assert_structure;
+};
+
+subtest rekey_empty_range => sub {
+	my $tree= Tree::RB::XS->new(compare_fn => 'int', kv => [ map +($_,$_), 1..5 ]);
+	$tree->rekey(offset => 100, min => 4, max => 2);
+	is( [$tree->keys], [ 1..5 ], 'min > max changes nothing' );
+	$tree->rekey(offset => 100, min => $tree->get_node(4), max => $tree->get_node(2));
+	is( [$tree->keys], [ 1..5 ], 'min node > max node changes nothing' );
+	$tree->rekey(offset => 100, min => 50);
+	is( [$tree->keys], [ 1..5 ], 'min beyond last key changes nothing' );
+	$tree->rekey(offset => -100, max => -50);
+	is( [$tree->keys], [ 1..5 ], 'max before first key changes nothing' );
+	$tree->delete(3);
+	$tree->rekey(offset => 100, min => 3, max => 3);
+	is( [$tree->keys], [ 1,2,4,5 ], 'no keys between min and max changes nothing' );
+	my $other= Tree::RB::XS->new(compare_fn => 'int', kv => [ 1,1 ]);
+	ok( !eval { $tree->rekey(offset => 1, min => $other->min_node); 1 }, 'node of other tree dies' );
+	$tree->_assert_structure;
+};
+
+subtest rekey_float_nonfinite_offset => sub {
+	my $inf= 9**9**9;
+	my $nan= $inf - $inf;
+	my $tree= Tree::RB::XS->new(compare_fn => 'float', kv => [ -$inf,1, 1,1, $inf,1 ]);
+	for my $ofs ($nan, $inf, -$inf) {
+		like( err { $tree->rekey(offset => $ofs) }, qr/finite/, "offset $ofs dies" );
+	}
+	is( [ $tree->keys ], [ -$inf, 1, $inf ], 'keys unchanged' );
+	$tree->rekey(offset => 1);
+	is( [ $tree->keys ], [ -$inf, 2, $inf ], 'finite offset on infinite keys' );
+	$tree->_assert_structure;
+};
+
+subtest rekey_requires_offset => sub {
+	my $tree= Tree::RB::XS->new(compare_fn => 'int', kv => [ 1,1, 2,2 ]);
+	like( err { $tree->rekey(min => 1) }, qr/offset not specified/, 'range with nodes' );
+	like( err { $tree->rekey(min => 5) }, qr/offset not specified/, 'range without nodes' );
+	like( err { Tree::RB::XS->new(compare_fn => 'int')->rekey() }, qr/offset not specified/, 'empty tree' );
+};
+
 done_testing;

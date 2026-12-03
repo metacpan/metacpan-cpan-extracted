@@ -104,7 +104,7 @@ subtest references => sub {
 
     like(dies { $new->()->add_column('x', {references => {a => 'b'}}) }, qr/column 'x': 'references' takes a table, then optionally its column/, "The old hash form croaks");
     like(dies { $new->()->add_column('x', {references => ['a', 'b', 'c']}) },            qr/'references' takes a table/,                                                          "as do extra arguments");
-    like(dies { $new->()->add_column('x', {references => ['a', 'b', {cascade => 1}]}) }, qr/'references' got unknown option\(s\): cascade, it takes 'on_delete' and 'on_update'/, "Only actions");
+    like(dies { $new->()->add_column('x', {references => ['a', 'b', {cascade => 1}]}) }, qr/'references' got unknown option\(s\): cascade\. It takes 'on_delete' and 'on_update'/, "Only actions");
 };
 
 subtest constraints => sub {
@@ -135,17 +135,17 @@ subtest constraints => sub {
     like(dies { $new->()->add_check('a > 0') },                                                                  qr/add_check\(\) takes \\\$sql or an sql\(\) marker, then an optional hashref/,                          "add_check() takes SQL");
     like(dies { $new->()->add_check(\'a > 0', name => 'x') },                                                    qr/add_check\(\) takes \\\$sql or an sql\(\) marker/,                                                    "then a hashref, not a list");
     like(dies { $new->()->add_check(\'a > 0', 'x') },                                                            qr/add_check\(\) takes its options as a hashref/,                                                        "nor a string");
-    like(dies { $new->()->add_check(\'a > 0', {bogus => 1}) },                                                   qr/add_check\(\) got unknown option\(s\): bogus, it takes 'name'/,                                       "and only a name");
+    like(dies { $new->()->add_check(\'a > 0', {bogus => 1}) },                                                   qr/add_check\(\) got unknown option\(s\): bogus\. It takes 'name'/,                                       "and only a name");
     like(dies { $new->()->add_unique() },                                                                        qr/add_unique\(\) needs a column name or an arrayref of them/,                                           "add_unique() needs columns");
     like(dies { $new->()->add_unique([]) },                                                                      qr/add_unique\(\) needs at least one column/,                                                            "at least one");
     like(dies { $new->()->add_unique('a', 'b') },                                                                qr/add_unique\(\) takes its options as a hashref/,                                                       "The old list form croaks");
     like(dies { $new->()->add_unique(['a'], {}, 'x') },                                                          qr/add_unique\(\) takes one column or an arrayref of columns, then an optional hashref/,                 "as does more");
-    like(dies { $new->()->add_unique('a', {using => 'x'}) },                                                     qr/add_unique\(\) got unknown option\(s\): using, it takes 'name'/,                                      "Uniques take a name only");
+    like(dies { $new->()->add_unique('a', {using => 'x'}) },                                                     qr/add_unique\(\) got unknown option\(s\): using\. It takes 'name'/,                                      "Uniques take a name only");
     like(dies { $new->()->add_unique([\'a']) },                                                                  qr/add_unique\(\) takes column names as plain strings/,                                                  "Columns are names");
     like(dies { $new->()->add_foreign_key('a') },                                                                qr/add_foreign_key\(\) needs the other table: \{table => \$name\}/,                                      "add_foreign_key() needs the table");
     like(dies { $new->()->add_foreign_key(['a'], 'o', ['x']) },                                                  qr/add_foreign_key\(\) takes one column or an arrayref of columns/,                                      "The old positional form croaks");
     like(dies { $new->()->add_foreign_key('a', {table => 'o', columns => ['x', 'y']}) },                         qr/as many of the other table's columns as its own/,                                                     "Both sides have one length");
-    like(dies { $new->()->add_foreign_key('a', {table => 'o', cascade => 1}) },                                  qr/got unknown option\(s\): cascade, it takes 'table', 'columns', 'name', 'on_delete', and 'on_update'/, "with known options");
+    like(dies { $new->()->add_foreign_key('a', {table => 'o', cascade => 1}) },                                  qr/got unknown option\(s\): cascade\. It takes 'table', 'columns', 'name', 'on_delete', and 'on_update'/, "with known options");
     like(dies { $new->()->add_column('a', {db_type => 'integer'})->add_unique('b')->spec },                      qr/names the column 'b', which was not added/,                                                           "Uniques name added columns");
     like(dies { $new->()->add_column('a', {db_type => 'integer'})->add_foreign_key('b', {table => 'o'})->spec }, qr/names the column 'b'/,                                                                                "as do foreign keys");
 };

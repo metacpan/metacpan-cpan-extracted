@@ -86,7 +86,7 @@ typedef struct ${ns}node {
 
 typedef int (*${ns}compare_fn)(${cmp_ctx_decl}void *a, void *b);
 
-#define ${ns}node_is_in_tree(node) ((bool) (node)->count)
+#define ${ns}node_is_in_tree(node) ((node)->count != 0)
 
 /* Initialize a tree */
 $api void ${ns}init_tree( $nd *root_sentinel, $nd *leaf_sentinel );
@@ -210,10 +210,10 @@ Credits:
 #define GET_COUNT(node)        ((node)->count)
 #define SET_COUNT(node,val)    ((node)->count= (val))
 #define ADD_COUNT(node,val)    ((node)->count+= (val))
-#define IS_SENTINEL(node)      (!(bool) (node)->count)
-#define IS_ROOTSENTINEL(node)  (!(bool) (node)->parent)
-#define NOT_SENTINEL(node)     ((bool) (node)->count)
-#define NOT_ROOTSENTINEL(node) ((bool) (node)->parent)
+#define IS_SENTINEL(node)      ((node)->count == 0)
+#define IS_ROOTSENTINEL(node)  ((node)->parent == NULL)
+#define NOT_SENTINEL(node)     ((node)->count != 0)
+#define NOT_ROOTSENTINEL(node) ((node)->parent != NULL)
 #define PTR_OFS(node,ofs)      ((void*)(((char*)(void*)(node))+ofs))
 
 static void Balance( $nd *current );

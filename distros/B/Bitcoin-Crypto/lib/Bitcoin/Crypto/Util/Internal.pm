@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Util::Internal;
-$Bitcoin::Crypto::Util::Internal::VERSION = '4.005';
+$Bitcoin::Crypto::Util::Internal::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -33,6 +33,8 @@ our @EXPORT_OK = qw(
 	to_format
 	pack_compactsize
 	unpack_compactsize
+	pack_array
+	unpack_array
 	hash160
 	hash256
 	merkle_root
@@ -174,6 +176,7 @@ sub get_key_type
 {
 	my $entropy = shift;
 
+	return undef unless length $entropy;
 	return 0 if defined get_public_key_compressed($entropy);
 	return 1
 		if length $entropy <= KEY_MAX_LENGTH;
@@ -293,6 +296,10 @@ sub unpack_compactsize
 	my $partial = !!$pos_ref;
 	my $pos = $partial ? $$pos_ref : 0;
 
+	Bitcoin::Crypto::Exception->raise(
+		"cannot unpack CompactSize: no data in stream"
+	) unless $pos < length $stream;
+
 	# if the first byte is 0xfd, 0xfe or 0xff, then CompactSize contains 2, 4 or 8
 	# bytes respectively
 	my $value = ord substr $stream, $pos++, 1;
@@ -301,7 +308,7 @@ sub unpack_compactsize
 
 		Bitcoin::Crypto::Exception->raise(
 			"cannot unpack CompactSize: not enough data in stream"
-		) if length $stream < $length;
+		) if $pos + $length > length $stream;
 
 		if ($length == 2) {
 			$value = unpack "\@$pos v", $stream;
@@ -329,6 +336,42 @@ sub unpack_compactsize
 		if $partial;
 
 	return $value;
+}
+
+sub pack_array
+{
+	my ($array) = @_;
+
+	return join '',
+		pack_compactsize(scalar @{$array}),
+		(map { pack_compactsize(length $_) . $_ } @{$array}),
+		;
+}
+
+sub unpack_array
+{
+	my ($serialized, $pos_ref) = @_;
+
+	my $partial = !!$pos_ref;
+	my $pos = $partial ? $$pos_ref : 0;
+
+	my $count = unpack_compactsize $serialized, \$pos;
+	my @array;
+	for (1 .. $count) {
+		my $size = unpack_compactsize $serialized, \$pos;
+
+		push @array, substr $serialized, $pos, $size;
+		$pos += $size;
+	}
+
+	Bitcoin::Crypto::Exception->raise(
+		'array data is corruputed'
+	) if !$partial && $pos != length $serialized;
+
+	$$pos_ref = $pos
+		if $partial;
+
+	return \@array;
 }
 
 sub hash160
@@ -398,23 +441,16 @@ sub has_even_y
 
 sub get_taproot_ext
 {
-	my ($ext_flag, %args) = @_;
+	my ($ext_flag, $args) = @_;
 
 	if ($ext_flag == 0) {
 		return '';
 	}
 	elsif ($ext_flag == 1) {
-		state $type = Dict [
-			script_tree => BitcoinScriptTree,
-			leaf_id => Int,
-			codesep_pos => Optional [Maybe [PositiveOrZeroInt]],
-		];
-
-		$type->assert_valid(\%args);
 
 		# https://github.com/bitcoin/bips/blob/master/bip-0342.mediawiki#common-signature-message-extension
-		return $args{script_tree}->get_tapleaf_hash($args{leaf_id})
-			. pack('xV', $args{codesep_pos} // 0xffffffff);
+		return $args->{script_tree}->get_leaf($args->{leaf_id})->hash
+			. pack('xV', $args->{codesep_pos} // 0xffffffff);
 	}
 	else {
 		Bitcoin::Crypto::Exception->raise(

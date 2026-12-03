@@ -2,7 +2,7 @@ package DBIx::QuickORM::Txn;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Object::HashBase qw{
     <connection
@@ -22,134 +22,140 @@ DBIx::QuickORM::Txn - A transaction or savepoint.
 
 =head1 DESCRIPTION
 
-Returned by C<< $orm->txn >>, and given to the block of
-C<< $orm->txn(sub { ... }) >>. Finish it with C<commit> or C<rollback>. The
-outermost transaction is a database transaction. One opened while another is
-open is a savepoint inside it. See L<DBIx::QuickORM/Transactions> for how
-transactions affect the rows the ORM holds.
-
-The outermost transaction opens at an explicit isolation level, C<'read
-committed'> unless the ORM or the C<txn> call names another (SQLite and
-DuckDB have none to set). A savepoint runs at its transaction's level. See
-L<DBIx::QuickORM::Manual::Transactions/ISOLATION>.
-
-Only the innermost open transaction may be committed or rolled back. One is
-finished once the database has confirmed its commit or rollback.
-
-A statement that fails inside a transaction marks the innermost one failed,
-even when the error is caught. Then every statement on the connection
-croaks, except the rollback, and C<commit> rolls back instead and croaks.
-Rolling back a savepoint clears its mark, so a nested transaction around work
-that may fail is the way to recover and go on. See
-L<DBIx::QuickORM::Manual::Transactions/"A FAILED STATEMENT">.
-
-An unfinished transaction that goes out of scope is rolled back, together
-with any transaction still open inside it, with a warning naming where it was
-opened. An async query still pending is cancelled first. If the rollback
-fails, the warning says so and the transaction is dropped from the stack
-anyway.
-
-Whenever a transaction's outcome is unknown like this, no row cached from inside
-the root transaction stays canonical. Rows cached from before it that the
-transaction did not touch do. Refresh a row before writing it again.
-
-Row state (C<is_in_db>, C<was_deleted>) then follows the rollback rules, but
-that is a guess: the database may have committed. Re-read the rows the
-transaction touched.
-
-One still open at program exit is left to the database, which discards it
-when the connection closes. One inherited by a forked child does nothing
-there, issues no SQL, and croaks if committed or rolled back.
+An object that represents a transaction, or a savepoint used as a nested
+transaction. Use it to commit or roll back, and to check the transaction's
+state.
 
 =head1 SYNOPSIS
 
-=head2 Block form
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
 
-    # Commits when the block returns. An exception rolls back and is rethrown.
-    $orm->txn(sub {
-        my $bob = $orm->insert(users => {name => 'Bob'});
-        $orm->insert(
-            posts => {
-                user_id => $bob->field('id'),
-                title   => 'Hello',
-            },
-        );
-    });
+    my $txn = $orm->txn;
+    $orm->insert(users => {name => 'Carol'});
+    $txn->commit;
 
-    # Commit or roll back early through the transaction the block is given.
     $orm->txn(sub {
         my $txn = shift;
         $orm->insert(users => {name => 'Temp'});
         $txn->rollback;
     });
 
-=head2 Object form
+B<NOTES:>
 
-    my $txn = $orm->txn;
-    $orm->insert(users => {name => 'Carol'});
-    $txn->commit;
+=over 4
 
-    my $undo = $orm->txn;
-    $orm->insert(users => {name => 'Nobody'});
-    $undo->rollback;
+=item 1.
 
-=head1 ATTRIBUTES
+If a transaction goes out of scope before you commit or roll it back, it rolls back with a warning.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::Transactions>.
+
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
 =item $conn = $txn->connection
 
-The L<DBIx::QuickORM::Connection> that opened it.
+Returns the L<DBIx::QuickORM::Connection> the transaction runs on.
 
 =item $name = $txn->name
 
-Unique within its Connection, and used as a savepoint's name in SQL.
+Returns the name of the transaction as a string, which for a savepoint is its name in SQL.
 
 =item $depth = $txn->depth
 
-1 for the outermost transaction, 2 for a savepoint inside it, and so on.
+Returns the nesting depth of the transaction as a number, 1 for the outermost transaction.
 
-=item $frame = $txn->caller
+B<NOTES:>
 
-Where it was opened, as C<caller> returns it: C<[$package, $file, $line]>.
+=over 4
 
-=item $error = $txn->failed
+=item 1.
 
-The error of the statement that marked it failed, or undef.
+A savepoint inside the outermost transaction has depth 2, and each level deeper adds 1.
 
 =back
 
-=head1 PUBLIC METHODS
+=item $frame = $txn->caller
+
+Returns the frame where the transaction was opened, as an arrayref of C<[$package, $file, $line]>.
+
+=item $error = $txn->failed
+
+Returns the error of a statement that failed inside the transaction, even one you caught, or undef if no statement failed.
+
+B<NOTES:>
 
 =over 4
+
+=item 1.
+
+While the transaction is failed, every statement on the connection croaks, except a rollback.
+
+=back
 
 =item $txn->commit
 
 Commits the transaction, or releases the savepoint. Returns 1.
 
-On a transaction marked failed it rolls back instead, then croaks.
+    my $txn = $orm->txn;
+    $orm->insert(posts => {user_id => $user->field('id'), title => 'Hello'});
+    $txn->commit;
 
-When the database refuses, the transaction is rolled back and the database's
-error rethrown. When the rollback fails too, the transaction is dropped from
-the stack, no row cached from inside the root transaction stays canonical, and
-the croak says its outcome is unknown.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If the transaction has failed, it rolls back instead, then croaks.
+
+=item 2.
+
+If the database refuses the commit, it rolls back and rethrows the error.
+
+=item 3.
+
+See C<rollback()> for the other cases where it croaks.
+
+=back
 
 =item $txn->rollback
 
 Rolls back the transaction or savepoint. Returns 1.
 
-When the database refuses, the transaction stays open and the error is thrown.
+    my $outer = $orm->txn;
+    $orm->insert(users => {name => 'Kept'});
+
+    my $inner = $orm->txn;    # a savepoint
+    $orm->insert(users => {name => 'Dropped'});
+    $inner->rollback;
+
+    $outer->commit;    # 'Kept' only
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If a statement fails inside a savepoint, only the savepoint is marked failed. Rolling the savepoint back lets the outer transaction go on.
+
+=item 2.
+
+Both C<commit()> and C<rollback()> croak when the transaction is finished, when a transaction opened inside it is still open, while an async query is pending, or when called in another process.
 
 =back
 
-Both croak when the transaction is finished, when one opened inside it is
-still open, while an async query is pending on the connection, or when called
-in a process other than the one that opened it.
+=back
 
 =cut
 
 # Each sets the Debug object's caller slot, which records who cleared the row cache of a transaction whose outcome
-# is unknown (see DBIx::QuickORM::Debug, "The caller slot").
+# is unknown (see the caller attribute of DBIx::QuickORM::Debug).
 sub commit {
     my $self  = shift;
     my $debug = $self->{+CONNECTION}->debug;
@@ -170,7 +176,9 @@ sub rollback {
 
 =item $where = $txn->opened_at
 
-Where it was opened, as C<"FILE line N">.
+Returns where the transaction was opened, as C<"FILE line N">.
+
+    warn "Still open: " . $txn->opened_at;
 
 =back
 
@@ -190,7 +198,7 @@ sub DESTROY {
     my $where = $self->opened_at;
     local $@;
     my $ok = eval { $conn->_unwind($self); 1 };
-    return warn "The transaction opened at $where went out of scope without commit() or rollback(); it was rolled back\n" if $ok;
+    return warn "The transaction opened at $where went out of scope without commit() or rollback(), so it was rolled back\n" if $ok;
 
     # Nothing can close it once this object is gone, so it leaves the stack either way.
     my $err = $@;

@@ -1,7 +1,7 @@
 # ABSTRACT: Infer arguments, return values and termination of subs from their compiled op trees
 # PODNAME: Pod::Coverage::More::Analyzer
 
-package Pod::Coverage::More::Analyzer 0.006;
+package Pod::Coverage::More::Analyzer 0.007;
 
 use 5.036;
 use warnings FATAL => q{all};
@@ -294,7 +294,7 @@ sub op_classifiers {
 
 # The kids of C<op>, in order, for the handlers of subclasses.
 # @param   op  B::OP  the op
-# @returns the kids, as a list of B::OP objects
+# @returns a list of B::OP objects, the kids
 # @example my @kids = $self->op_kids($op);
 sub op_kids {
     my ( undef, $op ) = @_;
@@ -1231,7 +1231,7 @@ Pod::Coverage::More::Analyzer - Infer arguments, return values and termination o
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -1264,11 +1264,17 @@ their ops can change from one development release to the next.
 
 =over 4
 
-=item 5.36 - L<Pod::Coverage::More::Analyzer::Perl5_36>
+=item 5.36
 
-=item 5.38 to 5.42 - L<Pod::Coverage::More::Analyzer::Perl5_38>
+L<Pod::Coverage::More::Analyzer::Perl5_36>
 
-=item 5.44 and later - L<Pod::Coverage::More::Analyzer::Perl5_44>
+=item 5.38 to 5.42
+
+L<Pod::Coverage::More::Analyzer::Perl5_38>
+
+=item 5.44 and later
+
+L<Pod::Coverage::More::Analyzer::Perl5_44>
 
 =back
 
@@ -1284,7 +1290,9 @@ When a class builder or a signature module declares a sub, as L<Pod::Coverage::M
 
 =over 4
 
-=item package - Str - the name of the package
+=item package
+
+Str - the name of the package
 
 =back
 
@@ -1298,11 +1306,17 @@ The record of what the op tree of C<code> shows, as RECORDS describes it.
 
 =over 4
 
-=item code - CodeRef - the sub
+=item code
 
-=item name - Str - the name of the sub
+CodeRef - the sub
 
-=item package - Str - the package that the sub belongs to
+=item name
+
+Str - the name of the sub
+
+=item package
+
+Str - the package that the sub belongs to
 
 =back
 
@@ -1316,7 +1330,9 @@ The subclass that handles the perl C<version>.
 
 =over 4
 
-=item version - Num - in the numeric form of C<$]>
+=item version
+
+Num - in the numeric form of C<$]>
 
 =back
 
@@ -1334,7 +1350,9 @@ The C<type> of each is one of C<undef>, C<empty>, C<number>, C<string>, C<boolea
 
 =over 4
 
-=item op - InstanceOf["B::OP"] - the op that produces the value
+=item op
+
+InstanceOf["B::OP"] - the op that produces the value
 
 =back
 
@@ -1348,7 +1366,9 @@ Called once the op tree of a sub was walked, before the parameters are sorted. S
 
 =over 4
 
-=item record - HashRef - the record of the sub, as RECORDS describes it
+=item record
+
+HashRef - the record of the sub, as RECORDS describes it
 
 =back
 
@@ -1388,11 +1408,13 @@ The kids of C<op>, in order, for the handlers of subclasses.
 
 =over 4
 
-=item op - InstanceOf["B::OP"] - the op
+=item op
+
+InstanceOf["B::OP"] - the op
 
 =back
 
-Returns the kids, as a list of B::OP objects.
+Returns a list of B::OP objects, the kids.
 
     my @kids = $self->op_kids($op);
 
@@ -1402,38 +1424,64 @@ The record of a sub, which C<analyze_sub> returns, is a HASHREF with what the op
 
 =over 4
 
-=item B<name>, B<package> - STRING - the name and the package, as given
+=item B<name>, B<package>
 
-=item B<kind> - STRING - C<perl>, C<xs> or C<constant>
+STRING - the name and the package, as given
 
-=item B<value> - SCALAR - the value of a constant
+=item B<kind>
 
-=item B<file>, B<line> - STRING, INTEGER - where the body starts
+STRING - C<perl>, C<xs> or C<constant>
 
-=item B<generated> - BOOLEAN - true when the sub has no source file of its own, was installed under a different name,
+=item B<value>
+
+SCALAR - the value of a constant
+
+=item B<file>, B<line>
+
+STRING, INTEGER - where the body starts
+
+=item B<generated>
+
+BOOLEAN - true when the sub has no source file of its own, was installed under a different name,
 or was compiled in a file other than the one that PACKAGE was loaded from, as an accessor that a class builder installs
 
-=item B<method> - BOOLEAN - true for a C<method> of the core class feature, whose parameter 0 is the implicit C<$self>
+=item B<method>
 
-=item B<signature> - BOOLEAN - true when the sub has a signature, even an empty one
+BOOLEAN - true for a C<method> of the core class feature, whose parameter 0 is the implicit C<$self>
 
-=item B<reads_args> - BOOLEAN - true when the body reads C<@_> in any way: a shift of it, an element, or the whole array
+=item B<signature>
 
-=item B<params> - ARRAYREF - one HASHREF per parameter, in order: C<name> (undef when it has none), C<index>, C<source> (C<shift>, C<list>, C<element>, C<signature>, C<invocant>, or C<checked> for a parameter that a call such as C<< $check->(@_) >> returns), C<slurpy>, C<optional>, C<default>, C<keys>,
+BOOLEAN - true when the sub has a signature, even an empty one
+
+=item B<reads_args>
+
+BOOLEAN - true when the body reads C<@_> in any way: a shift of it, an element, or the whole array
+
+=item B<params>
+
+ARRAYREF - one HASHREF per parameter, in order: C<name> (undef when it has none), C<index>, C<source> (C<shift>, C<list>, C<element>, C<signature>, C<invocant>, or C<checked> for a parameter that a call such as C<< $check->(@_) >> returns), C<slurpy>, C<optional>, C<default>, C<keys>,
 C<inferred>, the L<Type::Tiny> constraint that the uses of the parameter in the body amount to, or undef,
 and C<declared>, a constraint that the code declares for it, with C<declared_by>, what declared it:
 a guard such as C<assert_Int($x)> of a L<Type::Library> or a type check that L<Method::Signatures> compiled,
 a checker of L<Type::Params>, or the declaration of a class builder or a signature module
 
-=item B<usage> - HASHREF - per lexical variable, how the body uses it: C<hashref>, C<arrayref>, C<coderef>, C<numeric>, C<string>, C<methods> and C<keys>
+=item B<usage>
 
-=item B<returns> - ARRAYREF - one HASHREF per value the sub can return, with C<type>, C<line> and C<implicit>,
+HASHREF - per lexical variable, how the body uses it: C<hashref>, C<arrayref>, C<coderef>, C<numeric>, C<string>, C<methods> and C<keys>
+
+=item B<returns>
+
+ARRAYREF - one HASHREF per value the sub can return, with C<type>, C<line> and C<implicit>,
 C<constraint>, the L<Type::Tiny> constraint that the value satisfies when the evidence says,
 C<weak>, true when the value is the result of an operator, which overloading can change, plus details per type
 
-=item B<dies> - ARRAYREF - one HASHREF per explicit termination, with C<via>, C<line> and C<caught>
+=item B<dies>
 
-=item B<never_returns> - BOOLEAN - true when no path of the sub returns: each ends in a termination outside C<eval>,
+ARRAYREF - one HASHREF per explicit termination, with C<via>, C<line> and C<caught>
+
+=item B<never_returns>
+
+BOOLEAN - true when no path of the sub returns: each ends in a termination outside C<eval>,
 or in a call of a sub of its package or a lexical sub that never returns, as a helper that dies for an abstract method.
 The value of such a call is no return value, and the call is no termination of the sub's own
 

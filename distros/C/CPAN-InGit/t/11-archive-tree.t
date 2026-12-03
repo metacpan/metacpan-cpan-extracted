@@ -2,9 +2,9 @@ use FindBin;
 use lib "$FindBin::Bin/lib";
 use Test2AndUtils;
 use File::Temp;
-use Git::Raw;
 use CPAN::InGit;
 use CPAN::InGit::ArchiveTree;
+use Git::Raw;
 use v5.36;
 
 #subtest version_checks => sub {

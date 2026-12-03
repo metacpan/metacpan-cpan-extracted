@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Key::ExtPrivate;
-$Bitcoin::Crypto::Key::ExtPrivate::VERSION = '4.005';
+$Bitcoin::Crypto::Key::ExtPrivate::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -7,7 +7,6 @@ use Mooish::Base -standard;
 use Crypt::Mac::HMAC qw(hmac);
 use Bitcoin::BIP39 qw(bip39_mnemonic_to_entropy);
 use Types::Common -sigs;
-use Carp qw(carp);
 
 use Bitcoin::Crypto::BIP44;
 use Bitcoin::Crypto::Key::ExtPublic;
@@ -177,7 +176,7 @@ Bitcoin::Crypto::Key::ExtPrivate - Bitcoin extended private keys
 =head1 SYNOPSIS
 
 	use Bitcoin::Crypto qw(btc_extprv);
-	use Bitcoin::Crypto::Util qw(generate_mnemonic to_format)
+	use Bitcoin::Crypto::Util qw(generate_mnemonic to_format);
 
 	# generate mnemonic words first
 	my $mnemonic = generate_mnemonic;
@@ -367,7 +366,7 @@ configuration set in the extended key will be used.>
 
 	$fingerprint = $object->get_fingerprint($len = 4)
 
-Returns a fingerprint of the extended key of C<$len> length (byte string)
+Returns a fingerprint (byte string) of the extended key of C<$len> length.
 
 =head1 SEE ALSO
 

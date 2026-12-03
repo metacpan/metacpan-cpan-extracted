@@ -2,7 +2,7 @@ package DBIx::QuickORM::SchemaBuilder::View;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Carp qw/croak/;
 
@@ -21,39 +21,47 @@ DBIx::QuickORM::SchemaBuilder::View - A view's description for schema building.
 
 =head1 DESCRIPTION
 
-Holds what a table class's C<view_sql> calls give (see
-L<DBIx::QuickORM::DSL/":schema">): the view's query per dialect, the tables
-and views it reads, and the column types of what it selects that cannot be
-traced to a table.
+The builder for a view's schema. It holds what the view's C<view_sql> calls
+give (see L<DBIx::QuickORM::DSL>): its query per dialect, the tables and
+views it reads, and the types of its computed columns.
 
 =head1 SYNOPSIS
 
-A view class's C<view_sql> passes its arguments to C<add_sql>:
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
 
-    package My::App::ExampleUsers;
-    use DBIx::QuickORM::DSL qw/:view :schema/;
+C<view_sql> passes its arguments to C<add_sql()>:
 
-    view { name 'example_users'; elective };    # may be missing: none on SQLite
-
-    schema {
-        view_sql(
-            postgresql => q{SELECT id, name FROM users WHERE email ILIKE '%@example.com'},
-            any_mysql  => q{SELECT id, name FROM users WHERE email LIKE '%@example.com'},
-            any        => undef,
-            depends    => ['users'],
-        );
+    view example_users => sub {
+        elective;    # none on SQLite and DuckDB
+        schema {
+            view_sql
+                postgresql => q{SELECT id, name FROM users WHERE email ILIKE '%@example.com'},
+                any_mysql  => q{SELECT id, name FROM users WHERE email LIKE '%@example.com'},
+                any        => undef,
+                depends    => ['users'];
+        };
     };
 
-An undef query builds no view on that dialect, so the view class needs
-C<elective>, or C<new> croaks there for the missing view.
+For more details see L<DBIx::QuickORM::Manual::SchemaBuilding>.
 
-=head1 ATTRIBUTES
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
 =item $name = $view->name
 
-The view's name. Required.
+Returns the name of the view as a string.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The name is required.
+
+=back
 
 =back
 
@@ -66,67 +74,57 @@ sub init {
     $self->{+ENTRIES} = [];
 }
 
-=head1 PUBLIC METHODS
+=pod
 
 =over 4
 
 =item $view->add_sql(dialect => $query, ..., depends => \@names, columns => \%types)
 
-Adds the view's query for some dialects. Here a query comes from a handle,
-through C<view_sql> in a view class:
+Adds the view's query for some dialects. Returns the view.
 
-    package My::App::Shouted;
-    use DBIx::QuickORM::DSL qw/:view :schema/;
+B<Arguments:>
 
-    view { name 'shouted' };
+=over 4
 
-    schema {
-        view_sql(
-            any => sub {
-                my $orm = shift;    # offline: builds SQL, has no database connection
-                return $orm->handle('users')
-                    ->where({name => {'!=' => 'admin'}})
-                    ->fields({
-                        id    => 'id',
-                        shout => \'upper(name)',
-                    });
-            },
-            depends => ['users'],
-            columns => {shout => 'text'},    # a computed column's type
-        );
-    };
+=item * dialect => $query - Required: SQL, a code reference that returns a handle, or undef to build no view for that dialect.
 
-On PostgreSQL that builds:
+=item * depends => \@names - Optional: The tables and views the query reads. They are created first.
 
-=for highlighter language=sql
+=item * columns => \%types - Optional: The column type of each computed column a handle selects.
 
-    CREATE VIEW "shouted" AS SELECT "id" AS "id", upper(name) AS "shout" FROM "users" WHERE ( "name" != 'admin' );
+=back
 
-=for highlighter language=perl
+    my $view = DBIx::QuickORM::SchemaBuilder::View->new(name => 'shouted');
+    $view->add_sql(
+        any => sub {
+            my $orm = shift;    # an offline ORM, which only builds SQL
+            $orm->handle('users')->fields({id => 'id', shout => \'upper(name)'});
+        },
+        depends => ['users'],
+        columns => {shout => 'text'},    # a computed column's type
+    );
 
-Queries are given per dialect, keyed as L<DBIx::QuickORM::Dialect>'s C<dialect_keys>
-(C<any_mysql> for MySQL and MariaDB, C<any> for every database), the exact
-dialect first, then C<any_mysql>, then C<any>. A query is a string or a
-reference to one, undef for no view on that dialect, or a code reference: it
-gets an offline ORM of the ORM's class (one built for SQL only, with no
-database connection) and returns a handle, whose C<SELECT>, binds written
-in, is the query.
+B<NOTES:>
 
-That ORM's map holds the tables built from C<schema> blocks and the views
-built from handles before this one. Tables and views given as SQL are not in
-it, even when C<depends> names them, so a handle cannot read them.
+=over 4
 
-C<depends> names the tables and views these queries read, created first.
-C<columns> gives the column type of each column a handle selects that is not
-one table field (a computed column, an alias of an expression), as
-C<< {name => $db_type} >>. Both apply to this call's dialects only, so
-several calls can give each dialect its own. A dialect key in two calls
-croaks. Returns the builder.
+=item 1.
 
-=item \%spec = $view->spec
+The queries are keyed C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, C<any_mysql>, or C<any>. The entry for the exact dialect is used first, then C<any_mysql>, then C<any>.
 
-The description as plain data: C<< {entries => [{sql => \%by_dialect,
-depends => \@names, columns => \%types}, ...]} >>, one per C<add_sql> call.
+=item 2.
+
+If a dialect's query is undef, no view is built there, so the view must be C<elective>.
+
+=item 3.
+
+A code reference gets an offline ORM of the ORM's class. The offline ORM's map holds the tables built from C<schema> blocks and the views built from handles before this one.
+
+=item 4.
+
+C<depends> and C<columns> apply only to the dialects given in the same call. Croaks if two calls give the same dialect.
+
+=back
 
 =back
 
@@ -145,6 +143,21 @@ sub add_sql {
     push @{$self->{+ENTRIES}} => {sql => $sql, depends => [@{$opts->{depends} // []}], columns => {%{$opts->{columns} // {}}}};
     return $self;
 }
+
+=pod
+
+=over 4
+
+=item $spec = $view->spec
+
+Returns the description as plain data, with one entry per C<add_sql()>
+call.
+
+    my $spec = $view->spec;    # {entries => [{sql => {any => sub {...}}, depends => ['users'], columns => {shout => 'text'}}]}
+
+=back
+
+=cut
 
 sub spec {
     my $self = shift;

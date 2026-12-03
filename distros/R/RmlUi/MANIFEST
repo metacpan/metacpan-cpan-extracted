@@ -1,5 +1,3 @@
-.github/workflows/ci.yml
-.gitignore
 Changes
 LICENSE
 LICENSE.RmlUi-backends
@@ -43,6 +41,5 @@ t/13-native-images.t
 t/14-application.t
 third_party/README.md
 third_party/stb_image.h
-tools/test-dist.sh
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

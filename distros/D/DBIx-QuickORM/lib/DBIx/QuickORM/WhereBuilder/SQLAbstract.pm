@@ -2,7 +2,7 @@ package DBIx::QuickORM::WhereBuilder::SQLAbstract;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Role::Tiny::With qw/with/;
 with 'DBIx::QuickORM::Role::WhereBuilder';
@@ -17,40 +17,33 @@ DBIx::QuickORM::WhereBuilder::SQLAbstract - Any where, through SQL::Abstract.
 
 =head1 DESCRIPTION
 
-Takes every C<where> and renders it as
-L<DBIx::QuickORM::SQLBuilder::SQLAbstract> documents: L<SQL::Abstract>'s
-syntax, with value markers anywhere. It is the last where builder in the
-default chain.
+The where builder for L<SQL::Abstract>'s syntax, with value markers
+(L<DBIx::QuickORM::Value>) allowed anywhere. It takes every C<where>, so it is
+last in the ORM's default chain.
 
 =head1 SYNOPSIS
 
-It is last in the ORM's default chain, so a handle's C<where> reaches it when
-nothing before it takes the C<where>. Each of these reaches it:
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
 
     use DBIx::QuickORM::Value qw/sql/;
 
     my $users = $orm->handle('users');
 
-    my $like  = $users->where({name => {-like => 'B%'}});
-    my $range = $users->where({
-        id => {
-            '>' => 10,
-            '<' => 20,
-        },
-    });
-    my $in    = $users->where({id => {-in => [1, 2, 3]}});
-    my $any   = $users->where([{name => 'Bob'}, {email => undef}]);    # an arrayref is OR
+    my $like    = $users->where({name => {-like => 'B%'}});              # ( "name" LIKE ? )
+    my $range   = $users->where({id => {'>' => 10, '<' => 20}});         # ( ( "id" < ? AND "id" > ? ) )
+    my $in      = $users->where({id => {-in => [1, 2, 3]}});             # ( "id" IN ( ?, ?, ? ) )
+    my $any     = $users->where([{name => 'Bob'}, {email => undef}]);    # ( ( "name" = ? OR "email" IS NULL ) )
+    my $marker  = $users->where({id => {'>' => sql('? * 2', 5)}});       # ( "id" > ? * 2 )
+    my $literal = $users->where({id => \['> ?', [id => 10]]});           # ( "id" > ? )
+
+    # ( ( ( "id" = ? OR "id" > ? ) AND "name" = ? ) )
     my $mixed = $users->where({
         name => 'Bob',
-        -or  => [
-            {id => 2},
-            {id => {'>' => 10}},
-        ],
+        -or  => [{id => 2}, {id => {'>' => 10}}],
     });
-
-    # value markers anywhere, and SQL::Abstract's literal SQL
-    my $marker  = $users->where({id => {'>' => sql('? * 2', 5)}});
-    my $literal = $users->where({id => \['> ?', [id => 10]]});    # binds as [$field, $value]
 
 To render every C<where> through it, make it the whole chain:
 
@@ -59,17 +52,65 @@ To render every C<where> through it, make it the whole chain:
         where_builders => ['DBIx::QuickORM::WhereBuilder::SQLAbstract'],
     );
 
-=head1 PUBLIC METHODS
+B<NOTES:>
 
 =over 4
 
-=item $bool = DBIx::QuickORM::WhereBuilder::SQLAbstract->can_build_where($where)
+=item 1.
 
-Always true.
+An arrayref joins its conditions with C<OR>. A hashref joins them with C<AND>.
 
-=item ($sql, \@binds) = DBIx::QuickORM::WhereBuilder::SQLAbstract->build_where($where, $source, $dialect)
+=item 2.
 
-As L<DBIx::QuickORM::Role::WhereBuilder> describes.
+Binds inside L<SQL::Abstract> literal SQL are C<[$field, $value]> pairs.
+
+=item 3.
+
+An C<sql()> marker directly under a field supplies its own operator, as any L<SQL::Abstract> literal does.
+
+=back
+
+=head1 ATTRIBUTES AND METHODS
+
+=over 4
+
+=item $bool = $wb->can_build_where($where)
+
+Always returns true.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$where - Required: The handle's C<where>.
+
+=back
+
+    my $yes = DBIx::QuickORM::WhereBuilder::SQLAbstract->can_build_where({name => 'Bob'});    # 1
+
+=item ($sql, \@binds) = $wb->build_where($where, $source, $dialect)
+
+Returns the condition L<SQL::Abstract> writes, and its binds.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$where - Required: A C<where> in L<SQL::Abstract>'s syntax.
+
+=item 2.
+
+$source - Required: A L<DBIx::QuickORM::Role::Source>. It is not used.
+
+=item 3.
+
+$dialect - Required: A L<DBIx::QuickORM::Dialect>. The builder uses its quote character.
+
+=back
 
     my ($sql, $binds) = DBIx::QuickORM::WhereBuilder::SQLAbstract->build_where(
         {name => {-like => 'B%'}},

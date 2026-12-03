@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::SQLite;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use DBD::SQLite::Constants qw/DBD_SQLITE_STRING_MODE_UNICODE_STRICT/;
 
@@ -20,30 +20,86 @@ DBIx::QuickORM::Dialect::SQLite - SQLite dialect.
 
 =head1 DESCRIPTION
 
-SQLite through L<DBD::SQLite>. It keeps the base defaults of
-L<DBIx::QuickORM::Dialect>, with strict UTF-8 sessions, foreign keys
-enforced, SQLite's own type affinity rules, and its extended result codes for
-error kinds. The namespace is always C<main>. Attached databases and C<temp>
-are not part of it. SQLite has no session time zone.
+The dialect for SQLite, through L<DBD::SQLite>. It gives the ORM the SQL,
+binding, and catalog queries SQLite needs.
 
 =head1 SYNOPSIS
 
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
+
     my $dialect = DBIx::QuickORM::Dialect->for_dbh($dbh);    # this class for DBD::SQLite
 
-=head1 PUBLIC METHODS
+    my $sqlite = DBIx::QuickORM::Dialect->for_name('sqlite');
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The examples on this page use the C<$dialect>, C<$dbh>, and C<$sqlite> above.
+
+=item 2.
+
+This dialect keeps most defaults of L<DBIx::QuickORM::Dialect>, and adds strict UTF-8 sessions, enforced foreign keys, SQLite's type affinity rules, and its extended result codes.
+
+=item 3.
+
+SQLite has no session time zone.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::Dialects>.
+
+=head1 ATTRIBUTES AND METHODS
+
+This section lists only what this class adds or changes. See
+L<DBIx::QuickORM::Dialect> for the rest, and for the arguments.
 
 =over 4
 
 =item $ns = $dialect->namespace($dbh)
 
-C<main>.
+Always returns C<main>.
+
+    my $ns = $dialect->namespace($dbh);    # 'main'
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Attached databases and C<temp> are not part of the namespace.
+
+=back
+
+=item $why = $dialect->unsupported
+
+Returns a reason for SQLite older than 3.35, the first version with
+C<RETURNING>, and undef otherwise.
+
+    my $old = DBIx::QuickORM::Dialect->for_name('sqlite', '3.34');
+    my $why = $old->unsupported;    # 'QuickORM needs SQLite 3.35 or later for RETURNING, found 3.34.0'
 
 =item ($parser, $formatter) = $dialect->datetime_format
 
-L<DateTime::Format::Pg> parses, and the formatter is undef.
+Returns L<DateTime::Format::Pg> as the parser, and undef as the formatter.
 
-The DateTime type then writes values itself, keeping the colon in an offset
-(C<+05:30>) that SQLite's date functions need.
+    my ($parser, $formatter) = $sqlite->datetime_format;    # ('DateTime::Format::Pg', undef)
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+L<DBIx::QuickORM::Type::DateTime> then writes values itself, keeping the colon in an offset (C<+05:30>) that SQLite's date functions need.
+
+=back
 
 =back
 
@@ -59,8 +115,8 @@ sub datetime_format { ('DateTime::Format::Pg', undef) }
 
 =item $sql = $dialect->identity_sql($table, \%field, $inline_pk)
 
-Undef: an identity is SQLite's rowid alias, a single C<integer> primary key
-declared on its column (see C<_inline_pk>). Croaks for any other field.
+Returns undef, since an identity in SQLite is the rowid alias, a single
+C<integer> primary key declared on its column. Croaks for any other column.
 
     my $field = {
         name     => 'id',
@@ -68,20 +124,24 @@ declared on its column (see C<_inline_pk>). Croaks for any other field.
         identity => 1,
     };
 
-    my $none = $dialect->identity_sql('drafts', $field, 1);    # undef: "id" integer PRIMARY KEY is enough
-
+    my $none = $sqlite->identity_sql('drafts', $field, 1);    # undef: "id" integer PRIMARY KEY is enough
 
 =item $sql = $dialect->quote_binary($dbh, $bytes)
 
-A blob literal, C<X'...'>.
+Returns a blob literal.
+
+    my $literal = $sqlite->quote_binary($dbh, "\xDE\xAD");    # X'dead'
 
 =item $sql = $dialect->setting_sql($name, $value)
 
-C<PRAGMA $name = $value>: SQLite's settings are pragmas.
+Returns C<PRAGMA $name = $value>, since SQLite's settings are pragmas.
+
+    my $sql = $sqlite->setting_sql(busy_timeout => 5000);    # PRAGMA busy_timeout = 5000
 
 =item $column = $dialect->rowid_alias(\%spec)
 
-The single C<integer> primary key, which is the row id, so SQLite fills it.
+Returns the single C<integer> primary key column. That column is the row id,
+so SQLite fills it.
 
     my $spec = {
         pk      => ['id'],
@@ -93,25 +153,35 @@ The single C<integer> primary key, which is the row id, so SQLite fills it.
         ],
     };
 
-    my $rowid = $dialect->rowid_alias($spec);    # 'id'
+    my $rowid = $sqlite->rowid_alias($spec);    # 'id'
 
 =item @sql = $dialect->create_enum_sql($name, \@values)
 
 =item ($db_type, $check) = $dialect->enum_column($column, $enum, \@values, temp => $bool)
 
-No enum types: an enum column is C<text> with a C<CHECK> that the value is
-one of them, and nothing is created for the enum.
+SQLite has no enum types. An enum column is C<text> with a check that the
+value is one of the enum's values, and nothing is created for the enum.
 
-    my @none = $dialect->create_enum_sql(post_status => ['draft', 'live']);    # ()
+    my @none = $sqlite->create_enum_sql(post_status => ['draft', 'live']);    # ()
 
-    my ($type, $check) = $dialect->enum_column('status', 'post_status', ['draft', 'live']);
+    my ($type, $check) = $sqlite->enum_column('status', 'post_status', ['draft', 'live']);
     # 'text' and q{"status" IN ('draft', 'live')}
-
 
 =item $sql = $dialect->add_foreign_key_sql($table, \%fk)
 
-Croaks: SQLite cannot add a foreign key to a table already created, so
-tables that reference each other cannot be built.
+Croaks, since SQLite cannot add a foreign key to a table already created.
+
+    my $ok = eval { $sqlite->add_foreign_key_sql(posts => {}); 1 };    # croaks
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+As a result, SQLite cannot build tables that reference each other.
+
+=back
 
 =back
 
@@ -151,18 +221,31 @@ sub add_foreign_key_sql { croak "SQLite cannot add a foreign key to an existing 
 
 =item $dialect->init_session($dbh, $time_zone)
 
-Sets C<sqlite_string_mode> to C<DBD_SQLITE_STRING_MODE_UNICODE_STRICT>,
-turns on C<sqlite_extended_result_codes>, and sends
-C<PRAGMA foreign_keys = ON>. The time zone is not used.
+Sets C<sqlite_string_mode> to C<DBD_SQLITE_STRING_MODE_UNICODE_STRICT>, turns
+on C<sqlite_extended_result_codes>, and turns on foreign keys. The time zone
+is not used.
 
-In strict mode text is UTF-8 in the database and characters in Perl, and
-invalid UTF-8 read from the database croaks. Extended result codes tell the
-constraint errors apart.
+    $dialect->init_session($dbh, 'UTC');
 
-SQLite enforces foreign keys only when a connection asks, so every connection
-the ORM opens or is given asks, a forked child's reconnect included. It is a
-setting of the connection, not of a transaction: transaction isolation is
-still never set at connect.
+    my ($enforced) = $dbh->selectrow_array('PRAGMA foreign_keys');    # 1
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+In strict mode, the driver croaks if it reads invalid UTF-8 from the database.
+
+=item 2.
+
+Extended result codes tell the constraint errors apart.
+
+=item 3.
+
+SQLite enforces foreign keys only when a connection asks, so every connection the ORM opens or is given asks.
+
+=back
 
 =back
 
@@ -192,7 +275,11 @@ my %NATIVE_KIND = (
 
 =item \%kinds = $dialect->native_error_kinds
 
-The extended result codes:
+Returns kinds for SQLite's extended result codes.
+
+    my $kind = $sqlite->error_kind(2067, undef);    # 'unique_violation'
+
+The codes:
 
 =for highlighter language=text
 
@@ -216,11 +303,25 @@ sub native_error_kinds { \%NATIVE_KIND }
 
 =item $bool = $dialect->supports_second_connection($dbh)
 
-True only for a database file.
+Returns true only for a database file.
 
-An in-memory database (C<:memory:>, an empty file name, or C<mode=memory>) is
-not reopened: another connection would open a new, empty database, unless it
-names a shared in-memory database, which this does not try to tell apart.
+=for highlighter language=perl
+
+    my $shared = $dialect->supports_second_connection($dbh);    # 0 for an in-memory database
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Another connection to C<:memory:>, an empty file name, or C<mode=memory> would open a new, empty database.
+
+=item 2.
+
+A shared in-memory database counts as in-memory too.
+
+=back
 
 =back
 
@@ -239,9 +340,19 @@ sub supports_second_connection {
 
 =item $key = $dialect->scan_cache_key($dbh, $namespace)
 
-The database file's absolute path, or undef for an in-memory database. An
-in-memory database is never cached: its tables can change with no scan to
-notice, and a named one can be shared with other handles.
+Returns the database file's absolute path, or undef for an in-memory database.
+
+    my $key = $dialect->scan_cache_key($dbh, 'main');    # undef for an in-memory database
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The scan of an in-memory database is never cached, since its tables can change with no scan to notice.
+
+=back
 
 =back
 
@@ -259,28 +370,40 @@ sub scan_cache_key {
 
 =over 4
 
-=item $sql = $dialect->tables_sql($dbh, $temp)
-
-=item $sql = $dialect->fields_sql($dbh, $temp)
-
 =item $sql = $dialect->pk_sql($dbh, $temp)
 
-=item $sql = $dialect->unique_sql($dbh, $temp)
+=item $sql = $dialect->tables_sql($dbh, $temp)
 
-=item $sql = $dialect->fk_sql($dbh, $temp)
+These return the scan queries (C<tables_sql()>, C<fields_sql()>,
+C<pk_sql()>, C<unique_sql()>, C<fk_sql()>). They read C<main.sqlite_master>
+and the table pragmas. With C<$temp> they read C<temp.sqlite_master> for that
+one table or view.
 
-The scan queries (see L<C<scan>|DBIx::QuickORM::Dialect/"PUBLIC METHODS">),
-over C<main.sqlite_master> and the table pragmas, leaving out SQLite's own
-C<sqlite_*> tables, or with a temporary name over C<temp.sqlite_master> for
-that one table or view.
+    $dbh->do('CREATE TEMPORARY TABLE scratch (id INTEGER PRIMARY KEY, title TEXT)');
 
-Fields come from C<pragma_table_xinfo>, so generated columns are included and
-the hidden columns of virtual tables are not.
+    my $rows = $dbh->selectall_arrayref($dialect->pk_sql($dbh, 'scratch'));    # [['scratch', 'id']]
 
-A column the database fills has a default, is generated, or is the rowid
-alias. The alias is a key column of a table with no C<pk> index: that rules
-out C<INT PRIMARY KEY>, C<INTEGER PRIMARY KEY DESC>, C<WITHOUT ROWID>
-tables, and compound keys, as SQLite does. Generated columns refuse values.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+SQLite's own C<sqlite_*> tables are left out.
+
+=item 2.
+
+Fields come from C<pragma_table_xinfo>. Generated fields are included, but the hidden columns of virtual tables are not.
+
+=item 3.
+
+The queries mark a field as filled by the database if it has a default, is generated, or is the rowid alias. They mark generated fields as refusing values.
+
+=item 4.
+
+The rowid alias is a key column of a table with no C<pk> index, as SQLite decides it. C<INT PRIMARY KEY>, C<INTEGER PRIMARY KEY DESC>, C<WITHOUT ROWID> tables, and compound keys have no rowid alias.
+
+=back
 
 =back
 
@@ -356,8 +479,17 @@ $where
 
 =item $affinity = $dialect->affinity($db_type)
 
-SQLite's own rules on the declared type, then the inherited lookup, then
-C<numeric>. The rules, in order:
+Applies SQLite's own rules to the declared type first, then the inherited
+lookup. If neither gives an affinity, it returns C<numeric>.
+
+    my $string = $sqlite->affinity('VARCHAR(20)');    # 'string'
+    my $binary = $sqlite->affinity('');               # 'binary'
+    my $known  = $sqlite->affinity('boolean');        # 'boolean', from the inherited lookup
+    my $other  = $sqlite->affinity('geometry');       # 'numeric'
+
+The rules, in order:
+
+=for highlighter language=text
 
     INT                 numeric
     CHAR, CLOB, TEXT    string
@@ -381,44 +513,12 @@ sub affinity {
     return $self->_known_affinity($db_type) // 'numeric';
 }
 
-=head1 PRIVATE METHODS
-
-=over 4
-
-=item $version = $class->_server_version($dbh)
-
-C<SELECT sqlite_version()>, through C<_version_number>.
-
-=back
-
-=cut
-
 sub _server_version {
     my $class     = shift;
     my ($dbh)     = @_;
     my ($version) = $dbh->selectrow_array('SELECT sqlite_version()');
     return $class->_version_number($version);
 }
-
-=pod
-
-=over 4
-
-=item @columns = $dialect->_inline_pk(\%spec)
-
-The primary key column, when it is the only one, an identity, and declared
-C<integer>: SQLite makes such a column the rowid alias only when the key is
-declared on it.
-
-=item ($from, $where, $schema) = $dialect->_scope($dbh, $temp)
-
-The scan queries' C<FROM> and C<WHERE> lines over C<sqlite_master> (as C<m>),
-and the schema the pragmas read: C<main> leaving out SQLite's own tables, or
-with C<$temp> C<temp> and that one name.
-
-=back
-
-=cut
 
 sub _inline_pk {
     my $self   = shift;

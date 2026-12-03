@@ -21,7 +21,7 @@ use InternetData::Error;
 use InternetData::Oauth;
 use InternetData::Result;
 
-our $VERSION = '2.0.0';
+our $VERSION = '2.1.0';
 our @EXPORT_OK = ('is_bogon');
 
 use constant DEFAULT_BASE_URL => 'https://api.internetdata.io';
@@ -128,6 +128,8 @@ my $WHOIS = [fields => [
     [asn => ['integer'], 1],
 ]];
 my $RWHOIS = [fields => [map { [$_ => ['string'], 1] } qw(id name country source domain abuse_email)]];
+# An address's and an AS's reverse lookup, hosted_domains (deprecated) the same.
+my $REVERSE = [fields => [[total => ['integer'], 1], [domains => [list => ['string']]]]];
 our $LOOKUP = [fields => [
     [ip => ['string'], 1], [is_bogon => ['boolean'], 1], [is_vpn => ['boolean']],
     (map { [$_ => ['boolean'], 1] } qw(is_tor is_relay)),
@@ -143,7 +145,8 @@ our $LOOKUP = [fields => [
     [web => [list => $WEB_SERVER]], [dns_resolver => $DNS_RESOLVER_DETAIL], [bittorrent => $BITTORRENT_DETAIL],
     [location => $LOCATION, 1], [asn => $ASN, 1], [company => $COMPANY, NOT_NULL], [hostname => ['string'], 1],
     [abuse => $ABUSE, NOT_NULL], [whois => $WHOIS], [rwhois => $RWHOIS],
-    [hosted_domains => [fields => [[total => ['integer'], 1], [domains => [list => ['string']]]]]],
+    [reverse_ip => $REVERSE],
+    [hosted_domains => $REVERSE],
     [user_agent => [fields => [map { [$_ => ['string'], 1] } qw(agent kind verdict)]]],
     [cap_reached => ['boolean'], NOT_NULL],
 ]];
@@ -159,7 +162,8 @@ our $ASN_LOOKUP = [fields => [
     [whois => [map_of => ['string']]], [prefixes => [list => $AS_PREFIX]],
     [rank => ['integer']], [tier1 => ['boolean']],
     (map { (["num_$_" => ['integer']], [$_ => [list => ['integer']]]) } qw(upstreams peers downstreams)),
-    [hosted_domains => [fields => [[total => ['integer'], 1], [domains => [list => ['string']]]]]],
+    [reverse_asn => $REVERSE],
+    [hosted_domains => $REVERSE],
     [cap_reached => ['boolean'], NOT_NULL],
 ]];
 my $DNS_ADDRESS = [fields => [[ip => ['string'], 1], [last_seen => ['date'], 1]]];
@@ -177,9 +181,13 @@ my $DOMAIN_IP_RANGES = [fields => [
 ]];
 # Each address the domain resolves to, with the address answer's asn.
 my $DOMAIN_HOST = [fields => [[ip => ['string'], 1], [asn => $ASN, 1]]];
-my $COHOSTED_DOMAINS = [fields => [
+# A domain's reverse IP, and cohosted_domains (deprecated), which is the same.
+my $DOMAIN_REVERSE_IP = [fields => [
     [ip => ['string'], 1], [total => ['integer'], 1], [domains => [list => ['string']], 1],
 ]];
+# The registered domains using the domain as their nameserver or their mail server.
+my $DOMAIN_REVERSE_LIST = [fields => [[total => ['integer'], 1], [domains => [list => ['string']], 1]]];
+my $DOMAIN_COMPANY = [fields => [map { [$_ => ['string'], 1] } qw(name domain type country)]];
 my $DOMAIN_WEB = [fields => [
     (map { [$_ => ['string'], 1] } qw(url title description last_seen)),
     [links => [fields => [[total => ['integer'], 1], [hosts => [list => ['string']], 1]]], 1],
@@ -189,8 +197,9 @@ my $DOMAIN_REFERRERS = [fields => [[total => ['integer'], 1], [domains => [list 
 our $DOMAIN_LOOKUP = [fields => [
     [domain => ['string'], 1], [is_registered => ['boolean'], 1], [is_disposable => ['boolean']],
     (map { [$_ => ['boolean'], 1] } qw(has_a has_aaaa has_mx has_ns has_cname)),
-    [dns => $DOMAIN_DNS], [hosting => [list => $DOMAIN_HOST]], [cohosted_domains => $COHOSTED_DOMAINS],
-    [ip_ranges => $DOMAIN_IP_RANGES],
+    [dns => $DOMAIN_DNS], [hosting => [list => $DOMAIN_HOST]], [reverse_ip => $DOMAIN_REVERSE_IP],
+    [cohosted_domains => $DOMAIN_REVERSE_IP], (map { [$_ => $DOMAIN_REVERSE_LIST] } qw(reverse_ns reverse_mx)),
+    [company => $DOMAIN_COMPANY], [ip_ranges => $DOMAIN_IP_RANGES],
     [disposable => [fields => [
         [confidence => ['string']], [providers => [list => ['string']]],
         (map { [$_ => ['date']] } qw(first_seen last_seen)),

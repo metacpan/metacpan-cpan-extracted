@@ -25,7 +25,7 @@ Term::ANSIColor::Concise - Produce ANSI terminal sequence by concise notation
 
 # VERSION
 
-Version 3.06
+Version 3.07
 
 # DESCRIPTION
 
@@ -122,7 +122,9 @@ produced in the order of their presence.  So if they conflict, the
 later one overrides the earlier.
 
 A color is taken as foreground at first, and slash (`/`) switches
-foreground and background.  So `R/W` is red text on white.
+foreground and background.  So `R/W` is red text on white.  Underscore
+(`_`) is for the color of underline: `U_R` is text with a red
+underline.  See ["UNDERLINE COLOR"](#underline-color).
 
 Modifiers described in ["COLOR ADJUSTMENT"](#color-adjustment) can follow a color given
 in RGB, other color spaces or names.
@@ -141,7 +143,7 @@ Single uppercase character representing 8 colors, and alternative
     K  k  Black
     W  w  White
     T     Terminal (default color)
-    V     Values (SGR 38 and 48)
+    V     Values (SGR 38, 48 and 58)
 
 `T` stands for the default color of the Terminal: `T` sets the
 foreground to the default (SGR 39), and `/T` sets the background to
@@ -254,8 +256,9 @@ indicate SGR (Select Graphic Rendition) parameter values:
     E    Erase Line (fill by background color)
 
     ;    No effect
-    /    Toggle foreground/background
-    ^    Reset to foreground
+    /    Background (foreground if already in background)
+    _    Underline color
+    ^    Foreground
     ~    Cancel following effect
 
 `Z` resets everything.  To reset the color alone, use `T` (see
@@ -281,6 +284,25 @@ negated effect such as `~U` takes no colon.
 `E` is an abbreviation for `{EL}` (Erase Line).  It is not an
 attribute of the text, but paints the rest of the line by the
 background color.
+
+## UNDERLINE COLOR
+
+A color after underscore (`_`) is the color of underline (SGR 58).
+All kinds of colors can be used, with modifiers if they take them.
+
+    U_R                red underline
+    U:3_<red>          red curly underline
+    RU/W_B             red text on white with a blue underline
+    U_T                underline in the default color (SGR 59)
+
+It does not draw the underline by itself; give `U` too.
+
+Slash (`/`) after it always goes to background, and `^` goes to
+foreground.  So `R_B/W` is the same as `R/W_B`.
+
+Sequences are produced in the form with colons, such as
+`ESC[58:5:196m` and `ESC[58:2::255:0:0m`.  Underline color is not
+supported by all terminals.
 
 ## CSI SEQUENCES and OTHERS
 

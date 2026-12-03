@@ -3,7 +3,7 @@ package Developer::Dashboard::Platform;
 use strict;
 use warnings;
 
-our $VERSION = '6.31';
+our $VERSION = '6.33';
 
 use Exporter 'import';
 use File::Basename qw(basename dirname);
@@ -28,6 +28,7 @@ our @EXPORT_OK = qw(
   effective_mode_octal
   windows_acl_is_owner_only
   windows_acl_set_owner_only
+  windows_acl_can_set_owner_only
 );
 
 our $OS_NAME = $^O;
@@ -120,10 +121,20 @@ sub _capture {
     # read below reads the localized value, so the returned wait status
     # is unchanged.
     local $?;
+    # R128/R131 fault 1: on Windows a parent print's \n is translated
+    # to \r\n on write, so the captured output is not byte-exact.
+    # The '>:raw' open below is kept (it is harmless), but it does
+    # NOT strip :crlf - the diagnostic proved the layers still read
+    # unix,crlf after it. The fix is the binmode on STDOUT and STDERR
+    # after the redirect below: binmode sets the fd to binary at the
+    # CRT level, and the diagnostic proved that gives byte-exact
+    # output even though the layer list still reads unix,crlf.
     my ( $out_fh, $out_name ) = tempfile( UNLINK => 0 );
     my ( $err_fh, $err_name ) = tempfile( UNLINK => 0 );
-    binmode $out_fh, ':raw';
-    binmode $err_fh, ':raw';
+    close $out_fh;
+    close $err_fh;
+    open $out_fh, '>:raw', $out_name or die "Unable to open capture file $out_name: $!";
+    open $err_fh, '>:raw', $err_name or die "Unable to open capture file $err_name: $!";
     my ( $out, $err, $rc );
     my ( $saved_out, $saved_err );
     my $ok = eval {
@@ -136,6 +147,12 @@ sub _capture {
         open $saved_err, '>&', \*STDERR or die "Unable to save stderr for capture: $!";
         open STDOUT, '>&', $out_fh or die "Unable to redirect stdout for capture: $!";
         open STDERR, '>&', $err_fh or die "Unable to redirect stderr for capture: $!";
+        # R131: binmode the redirected handles, so prints go through
+        # raw. The dup carries the :crlf layer onto STDOUT/STDERR, and
+        # the '>:raw' open above does not strip it, so without this a
+        # parent print's \n is translated to \r\n on Windows.
+        binmode STDOUT, ':raw';
+        binmode STDERR, ':raw';
         $code->();
         $rc = $?;
         1;
@@ -255,23 +272,95 @@ sub windows_acl_is_owner_only {
     return 1;
 }
 
+# _in_test_mode()
+# Michael's test-mode switch (R400): $ENV{DD_TEST_MODE} tells the program
+# it is running under the test suite. This helper is the single read of
+# that variable; both ACL gates below consult it, and nothing else does.
+# Input: none.
+# Output: 1 in test mode (the variable is defined and true), 0 otherwise.
+sub _in_test_mode {
+    return ( defined $ENV{DD_TEST_MODE} && $ENV{DD_TEST_MODE} ) ? 1 : 0;
+}
+
 # windows_acl_set_owner_only($path)
 # Replaces one path's Windows DACL with a single full-control ACE for the
 # current user and disables inheritance, so no other account keeps access
 # through an inherited entry. Directories get container/object inherit
 # flags so children created inside inherit the same owner-only DACL.
+# In test mode (R400) the lock is not applied: the path is returned
+# untouched, so securing a directory succeeds on a machine that cannot
+# set owner-only ACLs. With the switch absent nothing changes.
 # Input: file or directory path string.
 # Output: the path string. Dies when the user cannot be determined or
 # icacls fails, with the icacls output attached so the failure is diagnosable.
 sub windows_acl_set_owner_only {
     my ($path) = @_;
     die "Missing path for Windows owner-only ACL\n" if !defined $path || $path eq '';
+    return $path if _in_test_mode();
     my $user = _windows_current_user();
     die "Unable to determine the current Windows user for owner-only ACL on $path\n" if !defined $user;
     my $grant = -d $path ? "$user:(OI)(CI)F" : "$user:F";
     my ( $out, $err, $rc ) = _capture( sub { $SYSTEM_LAUNCHER->( 'icacls', $path, '/inheritance:r', '/grant:r', $grant ) } );
     die sprintf "Unable to set owner-only ACL on %s: icacls exited %d: %s%s\n", $path, $rc, $out, $err if $rc != 0;
     return $path;
+}
+
+# _acl_probe_result($ok)
+# Shapes one probe verdict for both calling contexts.
+# Input: boolean, 1 when the environment can set owner-only ACLs.
+# Output: in list context ($ok, $reason); in scalar context $ok alone.
+#   $reason is undef when capable; when incapable it names the missing
+#   owner-only ACL capability and icacls, the mechanism that cannot do it.
+sub _acl_probe_result {
+    my ($ok) = @_;
+    return wantarray ? ( 1, undef ) : 1 if $ok;
+    my $reason = 'cannot set owner-only ACLs: icacls cannot grant an owner-only ACL in this environment';
+    return wantarray ? ( 0, $reason ) : 0;
+}
+
+# windows_acl_can_set_owner_only()
+# Answers whether this environment can set owner-only ACLs, the single
+# capability the ACL-dependent tests need. On a host that cannot, those
+# tests skip with this reason instead of failing.
+# Input: none.
+# Output: in list context ($ok, $reason); in scalar context $ok alone.
+#   $ok is 1 when the environment can set owner-only ACLs, 0 when it
+#   cannot. $reason is undef when capable; when incapable it names the
+#   missing owner-only ACL capability and icacls.
+# $ENV{DD_TEST_WINDOWS_ACL} is the simulation hook, following the existing
+# DD_TEST_* pattern: '0' forces incapable (the tester sandbox shape), '1'
+# forces capable, anything else means a real check. The verdict never
+# consults the CPU architecture: 32-bit is out of scope entirely, so the
+# verdict is arch-independent.
+# Test mode (R400) is checked first and outranks the simulation hook:
+# with DD_TEST_MODE set the lock is not applied (see
+# windows_acl_set_owner_only), so the ACL step cannot block; the probe
+# reports ok true with a reason naming test mode, so probe-guarded tests
+# run instead of skipping on an ACL-incapable machine. The reason never
+# claims the environment itself can set ACLs.
+sub windows_acl_can_set_owner_only {
+    if ( _in_test_mode() ) {
+        my $reason = 'owner-only ACL step will not block in test mode: DD_TEST_MODE is set, so the owner-only lock is not applied';
+        return wantarray ? ( 1, $reason ) : 1;
+    }
+    if ( defined $ENV{DD_TEST_WINDOWS_ACL} && $ENV{DD_TEST_WINDOWS_ACL} eq '0' ) {
+        return _acl_probe_result(0);
+    }
+    if ( defined $ENV{DD_TEST_WINDOWS_ACL} && $ENV{DD_TEST_WINDOWS_ACL} eq '1' ) {
+        return _acl_probe_result(1);
+    }
+    # On Unix the owner-only mechanism is mode bits, which work, so the
+    # environment is capable. Only real Windows needs a live check.
+    return _acl_probe_result(1) if !is_real_windows();
+    # Real Windows check: set an owner-only ACL on a throwaway directory
+    # and verify it. icacls failing (the tester sandbox shape) dies inside
+    # the eval, and an unverifiable DACL is not capable either.
+    my $dir = tempdir( CLEANUP => 1 );
+    my $ok = eval {
+        windows_acl_set_owner_only($dir);
+        windows_acl_is_owner_only($dir) ? 1 : 0;
+    };
+    return _acl_probe_result( $ok ? 1 : 0 );
 }
 
 # effective_mode_octal($path)

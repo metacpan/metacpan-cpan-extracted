@@ -6,7 +6,7 @@ use Exporter 'import';
 use Scalar::Util qw(reftype);
 use Filter::Simple;
 
-our $VERSION = '6.31';
+our $VERSION = '6.33';
 
 our @EXPORT = qw(
     go
@@ -597,6 +597,19 @@ my $NEXT_ROUTINE_ID = 0;
 # that sends again. Without a bound that recursion grows until the
 # stack overflows; the guard in pump() turns it into a catchable error.
 our $_PUMP_DEPTH = 0;
+
+# Id of the routine whose callback is currently being dispatched, or
+# undef when no callback is running. receive() uses it to tell a
+# blocking wait inside a callback (which would deadlock the pump)
+# from a wait on the main thread (which may pump). Declared with our
+# (not my) so _dispatch_routine can localize it around the callback.
+our $_DISPATCHING_ID;
+
+# Routine ids made ready by a channel send or close: a value arrived
+# for a routine that yielded in receive(), or a close woke its
+# waiters. These have no C-level trigger, so pump() dispatches them
+# before waiting for triggers.
+my @READY_ROUTINES;
 my $_LOAD_PID = $$; # forked children must not drain the parent's queue
 
 sub _routine_record {
@@ -632,12 +645,15 @@ sub _finish_routine {
     return;
 }
 
-# _cancel_routine($id, $kind) -- $kind is 'killed' or 'timed_out'.
+# _cancel_routine($id, $kind) -- $kind is 'killed' or 'timed_out', and
+# defaults to 'killed' when omitted (R137): without a kind the record's
+# state would be undef and _is_finished_state would warn on every pump.
 # Pending: cancels at once. Running: sets the cooperative flag, which the
 # dispatch honours when the callback returns. Finished: a no-op.
 # Returns true when the routine was pending or running.
 sub _cancel_routine {
     my ($id, $kind) = @_;
+    $kind = 'killed' unless defined $kind;
     my $rec = $ROUTINES{$id};
     return 0 unless $rec;
     return 0 if _is_finished_state($rec->{state});
@@ -702,6 +718,17 @@ sub go (&;$) {
     $opts = {} unless defined $opts;
     die "go() options must be a hash reference" unless ref($opts) eq 'HASH';
 
+    # Validate the IO triggers before creating the record (R135): a
+    # failed go() must not leave a pending record with no triggers,
+    # which would hang every later wait_all().
+    for my $dir (qw(readable writable)) {
+        next unless defined $opts->{$dir};
+        my $given = $opts->{$dir};
+        my $fd = ref($given) ? fileno($given) : $given;
+        die "go() $dir trigger needs a filehandle or a file descriptor"
+            unless defined($fd) && $fd =~ /\A\d+\z/;
+    }
+
     my $id = ++$NEXT_ROUTINE_ID;
     my $now = _ev_now();
     my $rec = {
@@ -759,6 +786,7 @@ sub _dispatch_routine {
     my $rec = $ROUTINES{$id};
     return 0 unless $rec && $rec->{state} eq 'pending';
     $rec->{state} = 'running';
+    local $_DISPATCHING_ID = $id;
     my $err = _ev_invoke_callback($rec->{cb});
     $rec = $ROUTINES{$id};
     if (!defined $err) {
@@ -774,6 +802,16 @@ sub _dispatch_routine {
     # merely mentions the token in its own die message is a failure.
     elsif ($err =~ /\A__GOROUTINE_EXIT__/) {
         _finish_routine($id, 'exited') if $rec;
+    }
+    # A callback that yielded in receive() waiting for a channel value:
+    # leave it pending so it can be re-dispatched when a value arrives
+    # (send() queues it) or the channel closes (close() queues it).
+    # Do not finish it and do not cancel its triggers. The channel
+    # recorded this routine as its waiter before it yielded.
+    elsif ($err =~ /\A__GOROUTINE_WOULD_BLOCK__/) {
+        if ($rec) {
+            $rec->{state} = 'pending';
+        }
     }
     else {
         _finish_routine($id, 'failed', $err) if $rec;
@@ -833,6 +871,12 @@ sub pump {
     # finds nothing. Re-waiting with a zero bound after each dispatch
     # picks up anything already due without blocking again.
     while (1) {
+        # Routines made ready by a channel send or close have no
+        # C-level trigger, so dispatch them before waiting for one.
+        while (@READY_ROUTINES) {
+            my $rid = shift @READY_ROUTINES;
+            $progress += _dispatch_routine($rid) ? 1 : 0;
+        }
         my @due = _ev_wait($wait_ms);
         if (!@due) {
             # The wait was sized to end at a routine timeout, but the wait
@@ -930,6 +974,7 @@ sub channel {
         capacity         => 0 + $capacity,
         sender_queue     => [],
         receiver_waiting => 0,
+        waiting_routines => [],
     }, 'Developer::Dashboard::GoRoutine::Channel';
 }
 
@@ -1000,10 +1045,12 @@ sub send {
             die "send on closed channel" if $self->{closed};
         }
         push @{ $self->{queue} }, $value;
+        $self->_wake_waiter;
         return $self;
     }
     if ($self->{receiver_waiting}) {
         push @{ $self->{queue} }, $value;
+        $self->_wake_waiter;
         return $self;
     }
     # No receiver is waiting: join the queue of pending senders. Each
@@ -1019,6 +1066,33 @@ sub send {
     return $self;
 }
 
+# _wake_waiter()
+# A value is now available for a routine that yielded in receive().
+# Queue the first waiting routine for dispatch and pump once so it
+# runs before this send returns. Returns true when a routine was
+# queued. A routine killed while it waited is skipped, not queued.
+sub _wake_waiter {
+    my ($self) = @_;
+    # Loop over the waiting routines, skipping any that were killed
+    # while they waited, and wake the first live one. Returning 0 on
+    # the first dead entry would strand the live waiters behind it
+    # until the channel closes or another send arrives.
+    while (my $rid = shift @{ $self->{waiting_routines} }) {
+        my $rec = Developer::Dashboard::GoRoutine::_routine_record($rid);
+        next unless $rec && $rec->{state} eq 'pending';
+        push @READY_ROUTINES, $rid;
+        Developer::Dashboard::GoRoutine::pump(0);
+        return 1;
+    }
+    # No live waiter remains. A waiter that yielded here set
+    # receiver_waiting to 1, and if it was killed or cancelled the
+    # flag is never cleared anywhere else, so clear it here: the next
+    # send must fall through to the sender-queue/backpressure path,
+    # not push a value onto queue that no one will ever take.
+    $self->{receiver_waiting} = 0;
+    return 0;
+}
+
 # receive()
 # Receives a value, blocking (by pumping) until one arrives or the channel
 # closes. A queued value is returned first; a sender already offering a
@@ -1030,14 +1104,37 @@ sub receive {
     $self->_check;
     if (@{ $self->{queue} }) {
         my $value = shift @{ $self->{queue} };
+        # A receiver that yielded here is no longer waiting: it has
+        # its value. Clear the flag, or it stays 1 permanently and
+        # every later unbuffered send takes the fast path instead of
+        # the sender-queue/backpressure path.
+        $self->{receiver_waiting} = 0;
         return wantarray ? ($value, 1) : $value;
     }
     if (@{ $self->{sender_queue} }) {
         my $entry = shift @{ $self->{sender_queue} };
         my $value = $entry->[0];
+        $self->{receiver_waiting} = 0;
         return wantarray ? ($value, 1) : $value;
     }
-    return wantarray ? (undef, 0) : undef if $self->{closed};
+    if ($self->{closed}) {
+        $self->{receiver_waiting} = 0;
+        return wantarray ? (undef, 0) : undef;
+    }
+    # Inside a dispatched callback a blocking wait would deadlock the
+    # pump: the main thread is stuck inside send()'s pump waiting for
+    # this callback to return, so no value can ever arrive. Yield
+    # instead: record this routine as the channel's waiter and die
+    # with the would-block token, which _dispatch_routine catches and
+    # leaves the routine pending for re-dispatch when a value arrives
+    # (send()) or the channel closes (close()).
+    if (defined $_DISPATCHING_ID) {
+        $self->{receiver_waiting} = 1;
+        push @{ $self->{waiting_routines} }, $_DISPATCHING_ID
+            unless grep { $_ == $_DISPATCHING_ID }
+            @{ $self->{waiting_routines} };
+        die "__GOROUTINE_WOULD_BLOCK__\n";
+    }
     $self->{receiver_waiting} = 1;
     while (1) {
         last if @{ $self->{queue} } || @{ $self->{sender_queue} } || $self->{closed};
@@ -1060,6 +1157,15 @@ sub close {
     my ($self) = @_;
     $self->_check;
     $self->{closed} = 1;
+    # Wake every routine that yielded in receive(): they must see the
+    # channel is closed and return (undef, 0) instead of waiting for a
+    # value that will never arrive. A routine killed while it waited
+    # is skipped, not queued.
+    while (my $rid = shift @{ $self->{waiting_routines} }) {
+        my $rec = Developer::Dashboard::GoRoutine::_routine_record($rid);
+        next unless $rec && $rec->{state} eq 'pending';
+        push @READY_ROUTINES, $rid;
+    }
     return $self;
 }
 

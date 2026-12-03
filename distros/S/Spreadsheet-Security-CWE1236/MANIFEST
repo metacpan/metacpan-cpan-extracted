@@ -1,0 +1,10 @@
+bin/cwe1236-audit
+Changes
+lib/Spreadsheet/Security/CWE1236.pm
+LICENSE
+Makefile.PL
+MANIFEST
+META.json
+META.yml
+README
+t/01-cwe1236-suite.t

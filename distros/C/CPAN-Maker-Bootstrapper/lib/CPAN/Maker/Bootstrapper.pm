@@ -13,9 +13,9 @@ with 'CPAN::Maker::Role::ModuleUtils';
 
 CLI::Simple->import(qw(:roles .roles/*/role.yml));
 
-our $VERSION   = '2.6.2';
-our $GIT_SHA   = 'dd6ae8342735827a900e66e59050b4f025537659';
-our $GIT_DIRTY = '2.0.0-34-gdd6ae8342735827a900e66e59050b4f025537659';
+our $VERSION   = '2.6.3';
+our $GIT_SHA   = '8648619e71f0f97edc4e098a4f8a597fb863f60b';
+our $GIT_DIRTY = '2.0.0-35-g8648619e71f0f97edc4e098a4f8a597fb863f60b-dirty';
 
 with 'CPAN::Maker::Bootstrapper::Role::Init';
 
@@ -1891,7 +1891,7 @@ Filters C<source-file> to STDOUT, substituting C<@TOKEN@> placeholders
 with values drawn from the environment (or from a C<--vars-file>). This
 is the mechanism the generated F<Makefile> uses to turn F<.pm.in> and
 F<.pl.in> sources into their built C<.pm>/C<.pl> counterparts -- for
-example filling C<2.6.2> from the F<VERSION> file or
+example filling C<2.6.3> from the F<VERSION> file or
 C<@BUILD_DATE@> at build time.
 
 A placeholder is required to have a value only when it appears in live
@@ -3714,7 +3714,7 @@ features are used.
 
 =head1 VERSION
 
-This documentation refers to version 2.6.2
+This documentation refers to version 2.6.3
 
 =head1 AUTHOR
 

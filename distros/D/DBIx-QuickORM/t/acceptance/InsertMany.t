@@ -84,7 +84,7 @@ do_for_all_dbs {
         }
         else {
             like(dies { my $r = $orm->insert_many(widgets => [{name => 'ret1'}]) },                                 qr/^insert_many\(\) into 'widgets' cannot return rows unless every row carries its whole primary key.*count => 1/, "Without RETURNING, generated keys cannot come back");
-            like(dies { my $r = $orm->insert_many(nopk    => [{msg  => 'a'}]) },                                    qr/^insert_many\(\) into 'nopk' cannot return rows: the table has no primary key.*count => 1/,                     "and a table without a primary key croaks");
+            like(dies { my $r = $orm->insert_many(nopk    => [{msg  => 'a'}]) },                                    qr/^insert_many\(\) into 'nopk' cannot return rows, since the table has no primary key.*count => 1/,                     "and a table without a primary key croaks");
             like(dies { my $r = $orm->insert_many(pairs   => [{a    => 1, b => 'x'}, {a => 2, b => sql("'y'")}]) }, qr/cannot return rows unless every row carries its whole primary key/,                                             "a key from sql() is not carried");
             is([$count->('nopk'), $count->('pairs')], [0, 0], "before anything is sent");
 

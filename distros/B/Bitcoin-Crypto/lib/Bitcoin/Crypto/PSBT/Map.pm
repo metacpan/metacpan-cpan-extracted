@@ -1,11 +1,11 @@
 package Bitcoin::Crypto::PSBT::Map;
-$Bitcoin::Crypto::PSBT::Map::VERSION = '4.005';
+$Bitcoin::Crypto::PSBT::Map::VERSION = '4.006';
 use v5.14;
 use warnings;
 
 use Mooish::Base -standard;
 use Types::Common -sigs;
-use List::Util qw(any);
+use List::Util qw(any first);
 
 use Bitcoin::Crypto::PSBT::Field;
 use Bitcoin::Crypto::Types -types;
@@ -30,7 +30,7 @@ sub BUILD
 	my ($self) = @_;
 
 	Bitcoin::Crypto::Exception::PSBT->raise(
-		'Map of type ' . $self->type . ' requires an index'
+		"Map of type '" . $self->type . "' requires an index"
 	) if $self->need_index && !defined $self->index;
 }
 
@@ -77,6 +77,28 @@ sub add
 
 	$field->set_map($self);
 	push @{$self->fields}, $field;
+
+	return $self;
+}
+
+signature_for remove => (
+	method => !!1,
+	positional => [InstanceOf ['Bitcoin::Crypto::PSBT::Field']],
+);
+
+sub remove
+{
+	my ($self, $field) = @_;
+
+	my $fields = $self->fields;
+	my $index = first { $fields->[$_] == $field } keys @{$fields};
+
+	Bitcoin::Crypto::Exception::PSBT->raise(
+		'This field is not used in this map'
+	) unless defined $index;
+
+	$field->clear_map;
+	splice @{$fields}, $index, 1;
 
 	return $self;
 }
@@ -164,9 +186,11 @@ sub from_serialized
 		index => $args->{index},
 	);
 
+	my $finished = !!0;
 	while ($pos < length $serialized) {
 		if (substr($serialized, $pos, 1) eq PSBT_SEPARATOR) {
 			$pos += 1;
+			$finished = !!1;
 			last;
 		}
 
@@ -181,7 +205,7 @@ sub from_serialized
 
 	Bitcoin::Crypto::Exception::PSBT->raise(
 		'serialized map data is corrupted'
-	) if !$partial && $pos != length $serialized;
+	) if !$finished || (!$partial && $pos != length $serialized);
 
 	${$args->{pos}} = $pos
 		if $partial;
@@ -218,7 +242,7 @@ sub dump
 
 		foreach my $item (@{$fields{$key}}) {
 			my $dumped = $item->dump;
-			$dumped =~ s/^/> > /g;
+			$dumped =~ s/^/> > /gm;
 
 			push @result, $dumped;
 		}
@@ -251,7 +275,7 @@ This is a helper class which holds a number of PSBT fields in a single namespace
 =head3 type
 
 B<Required in the constructor>. The type of the map. Must be one of the
-C<psbt_*_map> constants defined in L<Bitcoin::Crypto::Constants>.
+C<PSBT_*_MAP> constants defined in L<Bitcoin::Crypto::Constants>.
 
 =head3 index
 
@@ -293,6 +317,13 @@ Whether this map requires an index.
 Same as L<Bitcoin::Crypto::PSBT/add_field>, but only accepts a constructed
 field. There is also no need to specify the index, since the map knows its own
 index.
+
+=head3 remove
+
+	$map = $map->remove($field)
+
+Removes C<$field> (an instance of L</Bitcoin::Crypto::PSBT::Field>) from the
+map. If the field is not found, an exception is raised.
 
 =head3 find
 

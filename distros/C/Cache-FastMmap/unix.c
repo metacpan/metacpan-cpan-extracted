@@ -32,9 +32,80 @@ char* _mmc_get_def_share_filename(mmap_cache * cache)
   return def_share_file;
 }
 
+/*
+ * Write a complete, initialised share file under a temporary name and
+ * link it into place. Several processes may be creating the same share
+ * file at once: only one link succeeds, and the others use that file, so
+ * nobody ever sees a partly written file or ends up on one that's been
+ * replaced.
+*/
+static int _mmc_create_share_file(mmap_cache* cache) {
+  int fh, i, res = 0;
+  void * page = NULL;
+  size_t len = strlen(cache->share_file) + 32;
+  char * tmp_file = malloc(len);
+
+  if (!tmp_file) {
+    return _mmc_set_error(cache, errno, "Malloc of tmp file name failed");
+  }
+
+  /* Our pid makes the name ours among live processes, so anything already
+   * there was left by a dead one */
+  snprintf(tmp_file, len, "%s.tmp.%ld", cache->share_file, (long)getpid());
+  unlink(tmp_file);
+
+  fh = open(tmp_file, O_WRONLY | O_CREAT | O_EXCL | O_TRUNC | O_APPEND, (mode_t)cache->permissions);
+  if (fh == -1) {
+    _mmc_set_error(cache, errno, "Create of share file %s failed", tmp_file);
+    free(tmp_file);
+    return -1;
+  }
+
+  page = malloc(cache->c_page_size);
+  if (!page) {
+    res = _mmc_set_error(cache, errno, "Malloc of tmp space failed");
+    goto done;
+  }
+  _mmc_init_page_at(cache, page);
+
+  for (i = 0; i < cache->c_num_pages; i++) {
+    int written = write(fh, page, cache->c_page_size);
+    if (written < 0) {
+      res = _mmc_set_error(cache, errno, "Write to share file %s failed", tmp_file);
+      goto done;
+    }
+    if (written < cache->c_page_size) {
+      res = _mmc_set_error(cache, 0, "Write to share file %s failed; short write (%d of %d bytes written)", tmp_file, written, cache->c_page_size);
+      goto done;
+    }
+  }
+
+  if (close(fh) == -1) {
+    fh = -1;
+    res = _mmc_set_error(cache, errno, "Close of share file %s failed", tmp_file);
+    goto done;
+  }
+  fh = -1;
+
+  /* EEXIST means another process linked theirs first, which is fine. A
+   * filesystem without hard links gets rename, which can leave a process
+   * that raced us on a file that's then replaced */
+  if (link(tmp_file, cache->share_file) == -1 && errno != EEXIST) {
+    if (rename(tmp_file, cache->share_file) == -1) {
+      res = _mmc_set_error(cache, errno, "Link of share file %s to %s failed", tmp_file, cache->share_file);
+    }
+  }
+
+done:
+  if (fh != -1) close(fh);
+  unlink(tmp_file);
+  free(page);
+  free(tmp_file);
+  return res;
+}
+
 int mmc_open_cache_file(mmap_cache* cache, int * do_init) {
-  int res, i, fh;
-  void * tmp;
+  int res, fh;
   struct stat statbuf;
 
   /* Check if file exists */
@@ -49,38 +120,10 @@ int mmc_open_cache_file(mmap_cache* cache, int * do_init) {
     }
   }
 
-  /* Create file if it doesn't exist */
+  /* Create file if it doesn't exist, with its pages already initialised */
   res = stat(cache->share_file, &statbuf);
-  if (res == -1) {
-    mode_t permissions = (mode_t)cache->permissions;
-    res = open(cache->share_file, O_WRONLY | O_CREAT | O_EXCL | O_TRUNC | O_APPEND, permissions);
-    if (res == -1) {
-      return _mmc_set_error(cache, errno, "Create of share file %s failed", cache->share_file);
-    }
-
-    /* Fill file with 0's */
-    tmp = calloc(1, cache->c_page_size);
-    if (!tmp) {
-      return _mmc_set_error(cache, errno, "Calloc of tmp space failed");
-    }
-
-    for (i = 0; i < cache->c_num_pages; i++) {
-      int written = write(res, tmp, cache->c_page_size);
-      if (written < 0) {
-        free(tmp);
-        return _mmc_set_error(cache, errno, "Write to share file %s failed", cache->share_file);
-      }
-      if (written < cache->c_page_size) {
-        free(tmp);
-        return _mmc_set_error(cache, 0, "Write to share file %s failed; short write (%d of %d bytes written)", cache->share_file, written, cache->c_page_size);
-      }
-    }
-    free(tmp);
-
-    /* Later on initialise page structures */
-    *do_init = 1;
-
-    close(res);
+  if (res == -1 && _mmc_create_share_file(cache) == -1) {
+    return -1;
   }
 
   /* Open for reading/writing */

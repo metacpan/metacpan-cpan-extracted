@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Transaction::UTXO;
-$Bitcoin::Crypto::Transaction::UTXO::VERSION = '4.005';
+$Bitcoin::Crypto::Transaction::UTXO::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -19,8 +19,6 @@ has param 'txid' => (
 	coerce => ByteStrLen [32],
 );
 
-# NOTE: ideally, utxo should point to a transaction, and transaction should
-# point to a block
 has option 'block' => (
 	isa => InstanceOf ['Bitcoin::Crypto::Block'],
 );

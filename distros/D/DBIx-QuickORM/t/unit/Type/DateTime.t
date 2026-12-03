@@ -141,10 +141,10 @@ subtest parsers => sub {
     like(dies { $T->inflate('soon', \%TS, $bad)->datetime_ref }, qr/^A datetime parser returned 'not a date' for 'soon', not a DateTime/, "A parser returning something else croaks");
     like(
         dies { $T->inflate('soon', \%TS, conn()->connection)->datetime_ref },
-        qr/^Cannot parse 'soon' as a timestamp: add a parser that reads it to the ORM's datetime_parsers, or leave the field untyped with types => \{\$table => \{\$field => undef\}\}/,
+        qr/^Cannot parse 'soon' as a timestamp\. Add a parser that reads it to 'datetime_parsers', or leave the field untyped with types => \{\$table => \{\$field => undef\}\}/,
         "Text no parser reads croaks naming the ways out, when the value is first used"
     );
-    like(dies { $T->inflate('soon', {%TS, table => 'events', name => 'at'}, conn()->connection)->datetime_ref }, qr/^Cannot parse 'soon' as a timestamp for events\.at:/, "and the field, when its record names it");
+    like(dies { $T->inflate('soon', {%TS, table => 'events', name => 'at'}, conn()->connection)->datetime_ref }, qr/^Cannot parse 'soon' as a timestamp for events\.at\./, "and the field, when its record names it");
     ok(lives { ok($T->is_inflated($T->inflate('soon', \%TS, conn()->connection)), "A lazy value over unparseable text is inflated") }, "and answering does not parse it");
     like(dies { $T->deflate('soon', {%TS, table => 'events', name => 'at'}, conn()->connection) }, qr/^Expected a DateTime object for events\.at, got 'soon'/, "Deflating names the field too");
 

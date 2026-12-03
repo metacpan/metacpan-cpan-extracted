@@ -13,105 +13,30 @@ use DBIx::QuickORM::Test::Examples;
 do_for_pg {
     my ($db) = @_;
     $db->connect->do($SCHEMA);
-
     my %credentials = (dsn => $db->connect_string, user => $db->username, pass => $db->password);
-    my $orm         = DBIx::QuickORM->new(credentials => \%credentials);
-
-    my $id  = $orm->insert(users => {name => 'Alice', email => 'alice@example.com', prefs => {theme => 'dark'}})->field('id');
-    my $bob = $orm->insert(users => {name => 'Bob',   email => 'bob@example.com'});
-    $orm->insert(posts => {user_id => $bob->field('id'), title => $_->[0], views => $_->[1]}) for ['Hello', 5], ['Popular', 500];
 
     # SYNOPSIS
     {
-        my $bob  = $orm->insert(users => {name => 'Bob'});
+        my $orm = DBIx::QuickORM->new(credentials => \%credentials);
+
+        my $bob = $orm->insert(users => {name => 'Bob'});
+
         my $name = $bob->field('name');
-        $bob->update({name => 'Robert'});
+        $bob->update({email => 'bob@example.com'});
 
-        is($name,               'Bob',    "insert returns a row");
-        is($bob->field('name'), 'Robert', "update changes it");
+        my @posts = $bob->follow_fk('posts')->all;
+
+        is($name,                'Bob',             "insert returns a row");
+        is($bob->field('email'), 'bob@example.com', "update changes it");
+        is(\@posts,              [],                "follow_fk");
+
+        # qorm_table
+        my $users = $bob->qorm_table;    # DBIx::QuickORM::Map::Table(users)
+
+        is("$users", 'DBIx::QuickORM::Map::Table(users)', "the row's table object");
     }
 
-    # Read fields
-    my $user = $orm->find(users => $id);
-
-    my $name = $user->field('name');
-    my ($nick, $email) = $user->fields('name', 'email');
-    my $theme = $user->field('prefs')->{theme};                 # inflated: JSON as Perl data
-    my $json  = $user->raw_field('prefs');                      # as the database returned it
-    my $year  = $user->field('created')->datetime_ref->year;    # a DateTime, built on first use
-
-    is([$name, $nick, $email], ['Alice', 'Alice', 'alice@example.com'], "field and fields");
-    is($theme,                 'dark',                                  "JSON inflates");
-    like($json, qr/^\{"theme"\s*:\s*"dark"\}$/, "raw_field gives the JSON text");
-    like($year, qr/^\d{4}$/,                    "a timestamp inflates to a DateTime");
-
-    # Change a row
-    # a copy: changing it changes neither the row nor the database
-    my $prefs = $user->field('prefs');
-    $prefs->{theme} = 'light';
-    $user->update({
-        prefs => $prefs,
-        name  => 'Alice Smith',
-    });
-
-    # Only while email still holds what this row read. Undef otherwise.
-    my $ok = $user->update({email => 'alice@example.org'}, cas => ['email']);
-
-    $user->refresh;                 # read it again from the database
-    my $deleted = $user->delete;    # 1
-
-    is($user->field('prefs'), {theme => 'light'}, "update wrote the changed data");
-    is($user->field('name'),  'Alice Smith',      "with the other changes");
-    ok($ok, "compare-and-swap succeeded: nothing else changed the row");
-    is($user->field('email'),                            'alice@example.org', "and its change was written");
-    is($deleted,                                         1,                   "delete returns the count");
-    is($orm->handle('users')->where({id => $id})->count, 0,                   "and the row is gone");
-
-    # Fields not fetched yet
-    {
-        my $slim = $orm->handle('users')->fields(['name'])->where({name => 'Bob'})->only;
-
-        my $email = $slim->field('email');    # fetched now
-
-        is($email, 'bob@example.com', "a field not fetched is fetched when read");
-    }
-
-    # Follow foreign keys
-    my $post   = $orm->handle('posts')->where({title => 'Hello'})->only;
-    my $author = $post->follow_fk('users')->only;                                  # one row
-    my @posts  = $author->follow_fk('posts')->all;                                 # many rows
-    my @busy   = $author->follow_fk('posts')->and({views => {'>' => 100}})->all;
-
-    is($author->field('name'),             'Bob',       "a single foreign key gives one row");
-    is(scalar(@posts),                     2,           "a reverse one gives many");
-    is([map { $_->field('title') } @busy], ['Popular'], "and narrows with and");
-
-    # Insert linked rows
-    {
-        my $reply = $author->insert_fk('posts', {title => 'Reply'});                    # user_id is filled in
-        my $more  = $author->insert_many_fk('posts', {title => 'A'}, {title => 'B'});
-
-        is($reply->field('user_id'),                 $author->field('id'),         "insert_fk fills the link field");
-        is([map { $_->field('user_id') } @$more],    [($author->field('id')) x 2], "insert_many_fk fills it in every row");
-        is([sort map { $_->field('title') } @$more], ['A', 'B'],                   "and returns the rows");
-        $orm->handle('posts')->where({id => [map { $_->field('id') } $reply, @$more]})->delete;
-    }
-
-    # Keys and canonical data
-    $orm->clear_cache;
-
-    my $pk   = $post->pk;          # {id => 1}
-    my $data = $post->row_data;    # the row's data as a hashref: read it, never change it
-
-    unless ($post->is_canon) {
-        $post->refresh;
-    }
-
-    is($pk, {id => 1}, "pk");
-    ok(!$orm->is_canon(posts => $data), "the old data is no longer canonical");
-    ok($post->is_canon,                 "the refreshed row is");
-
-    # Add your own methods
+    # SYNOPSIS: a subclass
     {
 
         package My::User;
@@ -130,9 +55,14 @@ do_for_pg {
             row_classes => {users => 'My::User'},
         );
 
-        my $who = $orm->insert(users => {name => 'Carol'})->display_name;
+        my $who = $orm->insert(users => {name => 'Carol'})->display_name;    # 'Carol'
 
         is($who, 'Carol', "the row class's method works");
+
+        # fast_bless
+        my $fast = My::User->fast_bless;                                     # 1, because display_name does not change how rows are built
+
+        is($fast, 1, "a subclass without init is blessed directly");
     }
 };
 

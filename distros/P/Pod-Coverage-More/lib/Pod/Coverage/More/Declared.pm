@@ -1,7 +1,7 @@
 # ABSTRACT: What class builders and signature modules declare about the subs of a package
 # PODNAME: Pod::Coverage::More::Declared
 
-package Pod::Coverage::More::Declared 0.006;
+package Pod::Coverage::More::Declared 0.007;
 
 use 5.036;
 use warnings FATAL => q{all};
@@ -60,7 +60,7 @@ Pod::Coverage::More::Declared - What class builders and signature modules declar
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -81,18 +81,30 @@ A declaration is a HASHREF:
 
 =over 4
 
-=item B<via> - STRING - the system that declared it, such as C<Moose> or C<Function::Parameters>
+=item B<via>
 
-=item B<role> - STRING - C<constructor>, C<reader>, C<writer>, C<accessor>, C<predicate>, C<clearer>, C<method> or C<function>
+STRING - the system that declared it, such as C<Moose> or C<Function::Parameters>
 
-=item B<params> - ARRAYREF - one HASHREF per parameter: C<name>, the variable or undef, C<index> for a positional parameter
+=item B<role>
+
+STRING - C<constructor>, C<reader>, C<writer>, C<accessor>, C<predicate>, C<clearer>, C<method> or C<function>
+
+=item B<params>
+
+ARRAYREF - one HASHREF per parameter: C<name>, the variable or undef, C<index> for a positional parameter
 or C<named> for the key of a named one, C<type>, a L<Type::Tiny> constraint or undef, C<optional> and C<invocant>
 
-=item B<returns> - ARRAYREF - the L<Type::Tiny> constraints that the sub is declared to return
+=item B<returns>
 
-=item B<attribute>, B<documentation> - STRING - the attribute that an accessor or a constructor parameter belongs to, and its documentation
+ARRAYREF - the L<Type::Tiny> constraints that the sub is declared to return
 
-=item B<body> - CODEREF - the code that does the work, when the sub in the symbol table only wraps it
+=item B<attribute>, B<documentation>
+
+STRING - the attribute that an accessor or a constructor parameter belongs to, and its documentation
+
+=item B<body>
+
+CODEREF - the code that does the work, when the sub in the symbol table only wraps it
 
 =back
 
@@ -100,17 +112,29 @@ or C<named> for the key of a named one, C<type>, a L<Type::Tiny> constraint or u
 
 =over 4
 
-=item L<Pod::Coverage::More::Declared::TypeParams> - signatures of L<Type::Params>
+=item L<Pod::Coverage::More::Declared::TypeParams>
 
-=item L<Pod::Coverage::More::Declared::FunctionParameters> - L<Function::Parameters>
+signatures of L<Type::Params>
 
-=item L<Pod::Coverage::More::Declared::Kavorka> - L<Kavorka>
+=item L<Pod::Coverage::More::Declared::FunctionParameters>
 
-=item L<Pod::Coverage::More::Declared::MOP> - L<Moose>, L<Mouse> and L<Moo>
+L<Function::Parameters>
 
-=item L<Pod::Coverage::More::Declared::ObjectPad> - L<Object::Pad>
+=item L<Pod::Coverage::More::Declared::Kavorka>
 
-=item L<Pod::Coverage::More::Declared::ClassTiny> - L<Class::Tiny>
+L<Kavorka>
+
+=item L<Pod::Coverage::More::Declared::MOP>
+
+L<Moose>, L<Mouse> and L<Moo>
+
+=item L<Pod::Coverage::More::Declared::ObjectPad>
+
+L<Object::Pad>
+
+=item L<Pod::Coverage::More::Declared::ClassTiny>
+
+L<Class::Tiny>
 
 =back
 
@@ -122,9 +146,13 @@ The declarations of the subs of C<package> that C<names> lists and a provider de
 
 =over 4
 
-=item package - Str - the name of the package
+=item package
 
-=item names - ArrayRef[Str] - the names of the subs
+Str - the name of the package
+
+=item names
+
+ArrayRef[Str] - the names of the subs
 
 =back
 
@@ -138,7 +166,9 @@ The declaration of the invocant of a method, parameter 0, for the providers.
 
 =over 4
 
-=item name - Maybe[Str] - the name of the invocant, or undef when it has none
+=item name
+
+Maybe[Str] - the name of the invocant, or undef when it has none
 
 =back
 

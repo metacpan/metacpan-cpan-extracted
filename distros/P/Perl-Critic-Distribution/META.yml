@@ -27,11 +27,15 @@ no_index:
 provides:
   Perl::Critic::Distribution:
     file: lib/Perl/Critic/Distribution.pm
-    version: '0.004'
+    version: '0.005'
+  Perl::Critic::Distribution::PPI:
+    file: lib/Perl/Critic/Distribution/PPI.pm
+    version: '0.005'
 requires:
   Cpanel::JSON::XS: '0'
   Cwd: '0'
   Digest::SHA: '0'
+  Exporter: '0'
   File::Basename: '0'
   File::Find: '0'
   File::Path: '0'
@@ -46,6 +50,7 @@ requires:
   Readonly: '0'
   Time::HiRes: '0'
   autovivification: '0'
+  parent: '0'
   perl: '5.014'
   re: '0'
   strict: '0'
@@ -54,7 +59,7 @@ resources:
   bugtracker: https://github.com/Troglodyne-Internet-Widgets/perl-critic-distribution/issues
   homepage: https://github.com/Troglodyne-Internet-Widgets/perl-critic-distribution
   repository: https://github.com/Troglodyne-Internet-Widgets/perl-critic-distribution.git
-version: '0.004'
+version: '0.005'
 x_contributors:
   - 'troglodyne-bot <troglodyne-bot@users.noreply.github.com>'
   - 'troglodyne-robot <trogbot@troglodyne.net>'

@@ -25,19 +25,12 @@ do_for_pg {
     {
         my $register = sub {
             my ($name, $email) = @_;
+
             use Scalar::Util qw/blessed/;
 
-            my $ok = eval {
-                $orm->insert(
-                    users => {
-                        name  => $name,
-                        email => $email,
-                    },
-                );
-                1;
-            };
-            my $err = $@;
+            my $ok = eval { $orm->insert(users => {name => $name, email => $email}); 1 };
             unless ($ok) {
+                my $err = $@;
                 die $err unless blessed($err) && $err->isa('DBIx::QuickORM::Exception::DB');
                 return already_registered($email) if ($err->kind // '') eq 'unique_violation';
                 die $err;
@@ -55,26 +48,14 @@ do_for_pg {
     {
         use Scalar::Util qw/blessed/;
 
-        sub worth_retrying {
-            my ($err) = @_;
-            return 0 unless blessed($err) && $err->isa('DBIx::QuickORM::Exception::DB');
-            return $err->retriable;
-        }
-
         eval { $orm->insert(users => {email => 'nobody@example.com'}) };
-        my $not_null = worth_retrying($@);    # 0: users.name is NOT NULL, so it fails every time
+        my $not_null = blessed($@) && $@->retriable;    # 0, because users.name is NOT NULL and the insert fails every time
 
         eval { $orm->handle(\'SELECT * FROM no_such_table')->all };
-        my $missing = worth_retrying($@);     # undef: the dialect cannot classify it
+        my $missing = blessed($@) && $@->retriable;     # undef, because the dialect cannot classify it
 
-        is($not_null, 0, "a constraint violation is not retriable");
-        my $err = dies { $orm->insert(users => {email => 'nobody@example.com'}) };
-        is($err->kind, 'not_null_violation', "the insert fails as a NOT NULL violation");
-
-        is($missing, undef, "an unclassified error: retriable is undef");
-        $err = dies { $orm->handle(\'SELECT * FROM no_such_table')->all };
-        isa_ok($err, ['DBIx::QuickORM::Exception::DB'], "a missing table is a database error");
-        is($err->kind, undef, "of unknown kind");
+        is($not_null, 0,     "a constraint violation is not retriable");
+        is($missing,  undef, "an unclassified error: retriable is undef");
     }
 };
 

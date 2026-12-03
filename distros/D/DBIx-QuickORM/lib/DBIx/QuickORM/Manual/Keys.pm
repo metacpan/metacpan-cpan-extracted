@@ -2,7 +2,11 @@ package DBIx::QuickORM::Manual::Keys;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
+
+1;
+
+__END__
 
 =pod
 
@@ -10,216 +14,233 @@ our $VERSION = '0.000033';
 
 =head1 NAME
 
-DBIx::QuickORM::Manual::Keys - Primary keys: their forms, typed keys, the format hint, and generated keys, by example.
+DBIx::QuickORM::Manual::Keys - Primary keys: the forms they take, typed keys, and keys for keyless tables and views.
 
 =head1 DESCRIPTION
 
-Every primary key argument (C<find>, C<clear_cache>, C<refresh_row>) takes
-the same four forms. A typed key (UUID, DateTime) matches the held row in any
-form, and a UUID key can be generated when an insert leaves it out.
+How to give a primary key to C<find()>, C<clear_cache()>, and C<refresh_row()>,
+and how to declare one for a table or view the database reports none for.
 
-=head1 SCHEMA
-
-The examples use PostgreSQL and this schema:
-
-=for highlighter language=sql
-
-    CREATE TABLE users (
-        id          SERIAL PRIMARY KEY,
-        name        TEXT NOT NULL,
-        email       TEXT UNIQUE,
-        prefs       JSON,
-        referred_by INTEGER REFERENCES users (id),
-        created     TIMESTAMP NOT NULL DEFAULT now()
-    );
-
-    CREATE TABLE posts (
-        id      SERIAL PRIMARY KEY,
-        user_id INTEGER NOT NULL REFERENCES users (id),
-        title   TEXT NOT NULL,
-        views   INTEGER NOT NULL DEFAULT 0
-    );
-
-    CREATE TABLE memberships (
-        user_id INTEGER NOT NULL REFERENCES users (id),
-        team    TEXT NOT NULL,
-        role    TEXT,
-        PRIMARY KEY (user_id, team)
-    );
-
-    CREATE TABLE sessions  (id UUID PRIMARY KEY, owner TEXT);
-    CREATE TABLE events    (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), name TEXT);
-    CREATE TABLE snapshots (taken TIMESTAMPTZ PRIMARY KEY, note TEXT);
-    CREATE TABLE tokens    (token CHAR(36) PRIMARY KEY, note TEXT);
-
-C<gen_random_uuid()> is built into PostgreSQL 13 and later. Earlier versions
-need the C<pgcrypto> extension.
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
 
 =head1 KEY FORMS
 
 =for highlighter language=perl
 
-    my $ann = $orm->find(users => $id);    # a single value, for a single-field key
-    $ann = $orm->find(users => [$id]);     # an arrayref of the values, in the key's declared order
+    my $ann = $orm->insert(users => {name => 'Ann'});
+    my $id  = $ann->field('id');
 
-    # a hashref of the key fields (other fields are ignored, so row data works)
-    $ann = $orm->find(users => {id => $id});
+    my $row = $orm->find(users => $id);           # a value
+    $row = $orm->find(users => [$id]);            # an arrayref, in the key's order
+    $row = $orm->find(users => {id => $id});      # a hashref, other fields ignored
+    $row = $orm->find(users => $ann);             # a row object, or its row data
 
-    # a row object (or its row data): read Ann's row again
-    my $fresh = $orm->find(
-        users => $ann,
-        cache => 0,
-    );
+    $orm->clear_cache(users => $id);              # every key argument takes the same forms
 
-    $orm->insert(memberships => {
-        user_id => $id,
-        team    => 'ops',
-        role    => 'lead',
-    });
+=head1 COMPOSITE KEYS
 
-    my $member = $orm->find(memberships => {
-        user_id => $id,    # a compound key
-        team    => 'ops',
-    });
+This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
 
-    $member = $orm->find(memberships => [$id, 'ops']);    # user_id, then team: the declared order
-    my $pk  = $member->pk;                                # {user_id => $id, team => 'ops'}
+    my $tag = $orm->insert(post_tags => {post_id => $post_id, tag => 'perl'});
 
-    $orm->clear_cache(memberships => [$id, 'ops']);    # the same forms
+    $tag = $orm->find(post_tags => {post_id => $post_id, tag => 'perl'});
+    $tag = $orm->find(post_tags => [$post_id, 'perl']);    # post_id, then tag, in the declared order
 
-A single value for a compound key croaks, as does an arrayref of the wrong
-length or a missing key field.
+    my $pk = $tag->pk;    # {post_id => $post_id, tag => 'perl'}
 
-=head1 TYPED KEYS
+B<NOTES:>
 
-    my $uuid    = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
-    my $session = $orm->insert(sessions => {
-        id    => $uuid,
-        owner => 'Ann',
-    });
+=over 4
 
-    my $same = $orm->find(sessions => uc $uuid);    # the held row: a UUID key matches in upper or lower case
+=item 1.
 
-    use DateTime;
+With a composite key, the call croaks if given a single value, an arrayref of the wrong length, or a hashref missing a key field.
 
-    my $taken = DateTime->new(
-        year      => 2024,
-        month     => 1,
-        day       => 2,
-        hour      => 3,
-        time_zone => 'America/New_York',
-    );
-    my $snap = $orm->insert(snapshots => {
-        taken => $taken,
-        note  => 'nightly',
-    });
+=back
 
-    # the held row: the same instant
-    my $again = $orm->find(snapshots => $taken->clone->set_time_zone('UTC'));
+=head1 KEYLESS TABLES AND VIEWS
 
-The ORM keys each held row (L<DBIx::QuickORM::Manual::Caching>) by its type's
-I<canonical form>: one spelling for every form of the same value (lower-case
-text for a UUID, the UTC instant for a timestamp with time zone). So every
-form of one key finds the same row. The database gets the value as you pass
-it, deflated.
+This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
 
-A native C<uuid> column gets the UUID type from the scan. So does a text or
-binary one with C<uuid> as a word of its name (C<uuid>, C<owner_uuid>,
-C<uuid_v7>) and either no declared size or a UUID's (C<CHAR(36)>,
-C<BINARY(16)>). Any other column gets no UUID type from the scan, so C<types>
-names it, as C<tokens> shows next
-(L<DBIx::QuickORM::Manual::Types/"REGISTERING TYPES">).
-
-=head1 THE FORMAT HINT
-
-    my $legacy = DBIx::QuickORM->new(
+    my $orm = DBIx::QuickORM->new(
         credentials => {
             dsn  => $dsn,
             user => $user,
             pass => $pass,
         },
-        types => {
-            tokens => {
-                token => {
+        pks         => {
+            audit_log     => ['user_id', 'logged_at'],    # a table with no primary key
+            popular_posts => ['id'],                     # a view
+        },
+    );
+
+    my $hit = $orm->find(popular_posts => $post_id);
+
+Or in an ORM class:
+
+This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
+
+    package My::ORM;
+    use DBIx::QuickORM::DSL ':orm';
+
+    orm {
+        table audit_log     => sub { pk 'user_id', 'logged_at' };
+        view  popular_posts => sub { pk 'id' };
+    };
+
+    1;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Without a key, you can insert and query rows of the table or view, but not find, update, or delete them one at a time.
+
+=item 2.
+
+C<new()> croaks if C<pks> names a table that has a primary key.
+
+=item 3.
+
+The key is for the ORM only. Nothing checks that it is unique.
+
+=back
+
+=head1 TYPED KEYS
+
+This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
+
+    use DateTime;
+
+    # the $orm above, whose audit_log key is user_id and logged_at
+    my $entry = $orm->insert(audit_log => {
+        user_id   => $id,
+        logged_at => '2024-01-02 03:04:05',
+        action    => 'login',
+    });
+
+    # finds the held row, since the DateTime and the text are the same key
+    my $logged = DateTime->new(
+        year   => 2024,
+        month  => 1,
+        day    => 2,
+        hour   => 3,
+        minute => 4,
+        second => 5,
+    );
+    my $same   = $orm->find(audit_log => [$id, $logged]);
+
+A UUID key matches in either case:
+
+This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
+
+    my $sid     = '0190A4C2-7B3E-7C4D-8E5F-1A2B3C4D5E6F';
+    my $session = $orm->insert(sessions => {id => $sid, user_id => $id});
+
+    my $found = $orm->find(sessions => lc $sid);    # the held row
+
+A C<format> hint changes the text sent for a typed field, for a database that
+wants another form:
+
+This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
+
+    my $orm = DBIx::QuickORM->new(
+        credentials => {
+            dsn  => $dsn,
+            user => $user,
+            pass => $pass,
+        },
+        types       => {
+            sessions => {
+                id => {
                     class  => 'UUID',
-                    format => sub { uc $_[0] },    # the table stores upper-case text
+                    format => sub { "{$_[0]}" },
                 },
             },
         },
     );
 
-    my $token = $legacy->insert(tokens => {
-        token => $uuid,
-        note  => 'legacy',
-    });
+    # sends '{0190a4c2-7b3e-7c4d-8e5f-1a2b3c4d5e6f}'
+    my $found = $orm->find(sessions => '0190a4c2-7b3e-7c4d-8e5f-1a2b3c4d5e6f');
 
-    my $text = $token->raw_field('token');    # '0190A6E8-1D2C-7C3B-9F00-123456789ABC', as stored
+B<NOTES:>
 
-    my $found = $legacy->find(
-        tokens => $uuid,
-        cache  => 0,    # the database gets the upper-case form too
-    );
+=over 4
 
-C<format> runs on the text a type's deflation produces for a non-binary
-field: inserted values, changes, and key lookups. A text column compares
-exact text, so without the hint a lower-case UUID would never match this
-table.
+=item 1.
 
-Values sent as given bypass it: C<raw> values, and the values of a C<where>.
-Wrap a C<where> value in C<inflated()> to deflate and format it
-(L<DBIx::QuickORM::Manual::Values>).
+Held rows (L<DBIx::QuickORM::Manual::Caching>) are keyed by the type's canonical form, so every form of one value finds the same row.
 
-C<< type_options => {UUID => {format => sub { uc $_[0] }}} >> sets the
-default for UUID fields. A field's own C<format> wins.
+=item 2.
+
+A timestamp with time zone matches the same instant in any zone.
+
+=item 3.
+
+The ORM deflates the value as given, then formats it, and sends the result to the database.
+
+=item 4.
+
+C<format> applies to text only, not to binary fields. See L<DBIx::QuickORM::Manual::Types/"REGISTERING TYPES">.
+
+=back
 
 =head1 GENERATED KEYS
 
-    my $new = $orm->insert(sessions => {owner => 'Bob'});    # id left out: a new version 7 UUID
-    my $id7 = $new->field('id');
+    my $post = $orm->insert(posts => {user_id => $id, title => 'Hello'});
+    my $pid  = $post->field('id');    # filled by the database, read back
 
-    # the database fills id (gen_random_uuid), so the ORM leaves it alone
-    my $event = $orm->insert(events => {name => 'start'});
+If an insert leaves out a UUID primary key, the ORM generates a new version 7
+UUID for it:
 
-Only a type with C<generate_key_value> generates a key. Of the built-in types
-only UUID has one, so a DateTime key is never generated. A UUID primary key
-an insert leaves out gets a value when the database does not fill the column.
-The C<generate> hint changes that:
+This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
 
-    my $v7_only = DBIx::QuickORM->new(
+    my $session = $orm->insert(sessions => {user_id => $id});
+    my $sid     = $session->field('id');    # '01a2334f-6fc3-7f70-...'
+
+The C<generate> hint turns that off:
+
+This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
+
+    my $orm = DBIx::QuickORM->new(
         credentials => {
             dsn  => $dsn,
             user => $user,
             pass => $pass,
         },
-        # always generate, even over the database default
-        types => {events => {id => {generate => 'prefer_orm'}}},
+        types       => {sessions => {id => {generate => 'none'}}},
     );
 
-    my $forced = $v7_only->insert(events => {name => 'forced'});
+    $orm->insert(sessions => {user_id => $id});    # croaks, since the database gets NULL for id
 
-    my $never = DBIx::QuickORM->new(
-        credentials => {
-            dsn  => $dsn,
-            user => $user,
-            pass => $pass,
-        },
-        type_options => {UUID => {generate => 'none'}},    # never generate, for every UUID field
-    );
+B<NOTES:>
 
-    # the database rejects the missing key
-    my $ok = eval { $never->insert(sessions => {owner => 'Cy'}); 1 };
+=over 4
 
-C<prefer_db> is the default. On MySQL, which cannot return a key the database
-filled (L<DBIx::QuickORM::Manual::Dialects/RETURNING>), C<prefer_db> generates
-an omitted UUID anyway. An C<AUTO_INCREMENT> id is still recovered after a
-single-row insert. A given value always wins, and a compound key's typed part
-is generated the same way.
+=item 1.
 
-=cut
+C<generate> takes C<prefer_db> (the default, which generates a key unless the database fills the column), C<prefer_orm> (always generate), or C<none>.
 
-1;
+=item 2.
 
-__END__
+If C<prefer_orm> is set on a column that refuses values (C<GENERATED ALWAYS AS IDENTITY>), building the ORM croaks.
+
+=item 3.
+
+MySQL cannot return a key the database filled, so C<prefer_db> generates a UUID there anyway. An C<AUTO_INCREMENT> id is still read back after a single-row insert.
+
+=item 4.
+
+No other built-in type generates keys. If the insert gives a value, the ORM always uses it.
+
+=item 5.
+
+To write a type that generates keys, see C<generate_key_value()> in L<DBIx::QuickORM::Role::Type>.
+
+=back
 
 =head1 SOURCE
 

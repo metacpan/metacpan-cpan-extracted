@@ -1,5 +1,8 @@
 Revision history for Perl-Critic-Distribution
 
+0.005 2026-12-02 TEODESIAN
+    - Add Perl::Critic::Distribution::PPI, which exports packages_in, package_at and passes_value_on for the policies that share them
+
 0.004 2026-12-01 TEODESIAN
     - Place a program in blib/script in bin of its distribution, as a module in blib/lib is in lib
 

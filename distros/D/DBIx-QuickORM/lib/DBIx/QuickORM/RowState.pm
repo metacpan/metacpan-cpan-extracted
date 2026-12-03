@@ -2,7 +2,7 @@ package DBIx::QuickORM::RowState;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Hash::Util::FieldHash qw/fieldhash/;
 use Scalar::Util qw/refaddr/;
@@ -18,53 +18,22 @@ use Object::HashBase qw{
 
 =head1 NAME
 
-DBIx::QuickORM::RowState - Whether a row hash is stored, kept beside it.
+DBIx::QuickORM::RowState - Whether a row hash is deleted or not yet inserted.
 
 =head1 DESCRIPTION
 
-A little state for row hashes, keyed by the hash itself (a fieldhash), never
-stored in it. Each mark is present only when it applies:
-
-=over 4
-
-=item *
-
-C<deleted>: set by a row C<delete>, a C<delete_row>, and a refresh or find
-that finds nothing in the database. A miss from the cache alone marks
-nothing. A handle's bulk delete marks nothing, unless given C<mark_deleted>.
-
-=item *
-
-C<vivified>: the hash was built by the ORM's C<vivify>, never read from the
-database, or its insert was rolled back.
-
-=back
-
-The marks are shared by every connection, so the class methods read and
-write them with no instance. Each Connection also holds an instance, which
-makes the marks follow its transactions:
-
-=over 4
-
-=item *
-
-A hash marked deleted inside a transaction is unmarked when that level rolls
-back, and so is every copy made of it with C<copy>.
-
-=item *
-
-A hash inserted inside a transaction (C<mark_inserted>) is marked vivified
-when that level rolls back. A hash inserted and then deleted in it ends up
-vivified too, and so does the new hash of a row inserted and then updated or
-refreshed in it (C<carry_inserted>).
-
-=back
-
-A savepoint commit carries both records to its parent. A root commit drops
-them. The Connection's transaction code calls the level methods, for every
-lookup table implementation alike.
+Keeps marks beside row hashes, never in them. The C<deleted> mark is for a row
+deleted from the database, and the C<vivified> mark is for a row not inserted
+yet. Rows read the marks through C<is_in_db()> and C<was_deleted()>. Each
+connection holds an instance that undoes or sets marks as its transactions roll
+back.
 
 =head1 SYNOPSIS
+
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
 
     my $row_data = {
         id   => 1,
@@ -73,20 +42,52 @@ lookup table implementation alike.
 
     my $state = DBIx::QuickORM::RowState->state($row_data);    # 'deleted', 'vivified', or undef
 
-    # one of its own: a Connection's follows that Connection's transactions
     my $rs = DBIx::QuickORM::RowState->new;
     $rs->push_level;                  # a transaction or savepoint begins
     $rs->mark_inserted($row_data);
     $rs->rollback_level;              # $row_data is now vivified
 
-=head1 ATTRIBUTES
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The marks are global, shared by every connection. The class methods read and write them with no instance.
+
+=item 2.
+
+When a level rolls back, it unmarks the hashes it marked deleted, and marks the hashes it inserted vivified.
+
+=item 3.
+
+When a savepoint commits, it hands its records to its parent. When a root transaction commits, it drops them.
+
+=item 4.
+
+The connection pushes, commits, and rolls back a level with each transaction and savepoint, whichever lookup table the ORM uses.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::Caching>.
+
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
 =item $debug = $rs->debug
 
-The ORM's L<DBIx::QuickORM::Debug>, or undef. With one, C<mark_deleted>
-notes the call that marked each hash.
+Returns the L<DBIx::QuickORM::Debug> object given to C<new()>, or undef if none was given.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+With a L<DBIx::QuickORM::Debug>, C<mark_deleted()> notes the call that marked each hash.
+
+=back
 
 =back
 
@@ -97,19 +98,31 @@ fieldhash my %STATE;
 
 sub init { $_[0]->{+LEVELS} = [] }
 
-=head1 PUBLIC METHODS
-
-These may be called on the class or on an instance.
+=pod
 
 =over 4
 
 =item $state = DBIx::QuickORM::RowState->state(\%row_data)
 
-C<'deleted'>, C<'vivified'>, or undef for a hash with neither mark.
+Returns C<'deleted'> or C<'vivified'>, or undef if the hash has neither mark.
+
+    my $state = DBIx::QuickORM::RowState->state($row_data);
 
 =item DBIx::QuickORM::RowState->mark_vivified(\%row_data)
 
-Marks a hash vivified (built by C<vivify>). No rollback undoes it.
+Marks a hash vivified, meaning C<vivify()> built it and it was never read from the database.
+
+    DBIx::QuickORM::RowState->mark_vivified($row_data);
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+No rollback undoes this mark.
+
+=back
 
 =back
 
@@ -124,12 +137,17 @@ sub state {
     return $del ? 'deleted' : $state->{vivified} ? 'vivified' : undef;
 }
 
+=pod
+
 =over 4
 
 =item $origin = DBIx::QuickORM::RowState->deleted_origin(\%row_data)
 
-For a hash that reads as deleted, the hash first marked: itself, or for a copy,
-the hash it follows.
+For a hash that reads as deleted, returns the hash that was marked first. That
+is the hash itself, or for a copy, the hash the copy follows. The example under
+C<copy()> shows this.
+
+    my $origin = DBIx::QuickORM::RowState->deleted_origin($copy);
 
 =back
 
@@ -141,13 +159,16 @@ sub deleted_origin {
     return $data;
 }
 
+=pod
+
 =over 4
 
 =item DBIx::QuickORM::RowState->copy(\%from, \%to)
 
-Gives a copy of a row hash the original's state.
+Gives a copy of a row hash the original's marks. A deleted copy follows the
+original, so a rollback that unmarks the original unmarks the copy too.
 
-    my $rs = DBIx::QuickORM::RowState->new;
+    my $rs   = DBIx::QuickORM::RowState->new;
     my $data = {
         id   => 1,
         name => 'Ann',
@@ -162,10 +183,7 @@ Gives a copy of a row hash the original's state.
     my $gone   = DBIx::QuickORM::RowState->state($copy);             # 'deleted'
 
     $rs->rollback_level;
-    my $state = DBIx::QuickORM::RowState->state($copy);              # undef: unmarked with $data
-
-A deleted copy follows the hash first marked deleted, so a rollback that
-unmarks that hash unmarks the copy too.
+    my $state = DBIx::QuickORM::RowState->state($copy);              # undef, unmarked along with $data
 
 =back
 
@@ -181,18 +199,18 @@ sub copy {
 
 =pod
 
-The rest are instance methods.
-
 =over 4
 
 =item $rs->push_level
 
-A transaction or savepoint began.
+Tells the instance that a transaction or savepoint began.
+
+    $rs->push_level;
 
 =item $rs->commit_level
 
-The innermost one committed: a savepoint carries its records to its parent,
-a root transaction drops them.
+Tells the instance that the innermost level committed. A savepoint hands its
+records to its parent, and a root transaction drops them.
 
     my $rs   = DBIx::QuickORM::RowState->new;
     my $data = {
@@ -208,13 +226,15 @@ a root transaction drops them.
 
 =item $rs->rollback_level
 
-The innermost one rolled back: unmarks the hashes it marked deleted, then
+Tells the instance that the innermost level rolled back. It unmarks the hashes it marked deleted, then
 marks the hashes it inserted vivified.
+
+    $rs->rollback_level;
 
 =item $rs->clear_levels
 
-For a transaction whose outcome is unknown: forgets every level's records,
-keeping the number of levels, so nothing is unmarked or marked later.
+Forgets every level's records, for a transaction whose outcome is unknown.
+The number of levels stays, so nothing is unmarked or marked later.
 
     my $rs   = DBIx::QuickORM::RowState->new;
     my $data = {
@@ -225,7 +245,7 @@ keeping the number of levels, so nothing is unmarked or marked later.
     $rs->push_level;
     $rs->mark_inserted($data);
     $rs->clear_levels;      # the outcome is unknown
-    $rs->rollback_level;    # marks nothing: $data has no state
+    $rs->rollback_level;    # marks nothing, because $data has no state
 
 =back
 
@@ -258,14 +278,17 @@ sub rollback_level {
     return;
 }
 
+=pod
+
 =over 4
 
 =item $rs->mark_deleted(@row_data)
 
 Marks each hash deleted, unless it already reads as deleted. Inside a
-transaction the top level records the hashes it newly marked, so rolling that
-level back unmarks them. A copy that follows a hash a rollback unmarked is
-marked in its own right.
+transaction, the innermost level records the mark, so rolling back that level
+unmarks the hash.
+
+    $rs->mark_deleted($data);
 
 =back
 
@@ -284,20 +307,23 @@ sub mark_deleted {
     return;
 }
 
+=pod
+
 =over 4
 
 =item $rs->mark_inserted(@row_data)
 
-Records each hash as inserted in the top level, so rolling that level back
-marks it vivified. Does nothing outside a transaction.
+Records each hash as inserted in the innermost level, so rolling back that
+level marks the hash vivified. Does nothing outside a transaction.
+
+    $rs->mark_inserted($row_data);
 
 =item $rs->carry_inserted(\%old, \%new)
 
-For a write or refresh that gave a row new row data: when an open level
-recorded the old hash as inserted, it records the new one too, so a rollback
-of that level marks both vivified.
+When a write or refresh gave a row new row data, records the new hash as
+inserted wherever the old one is. A rollback then marks both vivified.
 
-    my $rs = DBIx::QuickORM::RowState->new;
+    my $rs  = DBIx::QuickORM::RowState->new;
     my $old = {
         id   => 1,
         name => 'Ann',
@@ -315,7 +341,15 @@ of that level marks both vivified.
 
     $rs->rollback_level;    # both are now vivified
 
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
 Does nothing outside a transaction.
+
+=back
 
 =back
 

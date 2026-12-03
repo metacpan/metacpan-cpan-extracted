@@ -1,5 +1,12 @@
 Revision history for Perl extension Term-ANSIColor-Concise
 
+3.07 2026-12-02T11:28:05Z
+
+    - _ is for the color of underline: U_R gives SGR 4;58:5:1, and _T
+      gives 59.  All kinds of colors can be used after it
+    - / after _ goes to background, and ^ to foreground; specs without _
+      are not changed
+
 3.06 2026-11-20T03:19:45Z
 
     - V is a color by the values written after it: V:5:224 gives

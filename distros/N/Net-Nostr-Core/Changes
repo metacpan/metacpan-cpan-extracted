@@ -1,3 +1,13 @@
+1.002002   2026-09-16
+
+  - Export fresh numeric kind and created_at scalars from event to_hash.
+    JSON::XS no longer serializes validated integers as strings in event
+    hashes, relay messages, or encrypted NIP-59 rumors and seals. Event IDs,
+    signatures, and signed content are unchanged.
+  - Add JSON::XS regression coverage for event exports and encrypted layers.
+  - Preserve numeric kinds, since, until, and limit when exporting filters,
+    with a JSON::XS regression covering numeric-looking search and tag strings.
+
 1.002001   2026-09-09
 
   - Reject references as event content during construction and wire parsing,

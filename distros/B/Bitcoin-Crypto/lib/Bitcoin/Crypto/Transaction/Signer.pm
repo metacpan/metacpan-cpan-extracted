@@ -1,10 +1,10 @@
 package Bitcoin::Crypto::Transaction::Signer;
-$Bitcoin::Crypto::Transaction::Signer::VERSION = '4.005';
+$Bitcoin::Crypto::Transaction::Signer::VERSION = '4.006';
 use v5.14;
 use warnings;
 
 use Mooish::Base -standard;
-use Types::Common -sigs;
+use Types::Common qw(signature_for);    # frees up 'signature' for our field
 use Carp qw(croak);
 
 use Bitcoin::Crypto::Exception;
@@ -13,6 +13,11 @@ use Bitcoin::Crypto::Types -types;
 use Bitcoin::Crypto::Script::Runner;
 use Bitcoin::Crypto::Util::Internal qw(to_format);
 use Bitcoin::Crypto::Helpers qw(die_no_trace);
+
+has param 'flags' => (
+	coerce => TransactionFlags,
+	default => undef,
+);
 
 has param 'transaction' => (
 	isa => InstanceOf ['Bitcoin::Crypto::Transaction'],
@@ -26,7 +31,7 @@ has param 'script' => (
 	coerce => BitcoinScript,
 );
 
-has field '_signature' => (
+has field 'signature' => (
 	isa => ArrayRef,
 	default => sub { [] },
 );
@@ -47,6 +52,7 @@ sub _build_runner
 
 	my $runner = Bitcoin::Crypto::Script::Runner->new(
 		transaction => $temp_tx,
+		flags => $self->flags,
 	);
 
 	$runner->transaction->set_input_index($ind);
@@ -170,7 +176,7 @@ sub add_bytes
 	my ($self, $bytes) = @_;
 
 	unshift @{$self->_runner->stack}, $bytes;
-	push @{$self->_signature}, $bytes;
+	push @{$self->signature}, $bytes;
 
 	return $self;
 }
@@ -263,9 +269,12 @@ sub dump
 
 	my @ops_dump;
 	for my $this_pos ($pos - 2 .. $pos + 2) {
+		next unless $this_pos >= 0;
+
 		my $op = $ops->[$this_pos];
 		push @ops_dump, '**'
 			if $this_pos == $pos;
+
 		next unless $op;
 
 		push @ops_dump, $op->[0]->name;
@@ -304,7 +313,7 @@ Bitcoin::Crypto::Transaction::Signer - Construct a signature for any transaction
 
 	# sign a multisignature transaction
 	$tx->sign(signing_index => 0, script => $p2ms_script, %more_args)
-		->add_signature($priv, SIGHASH_ALL)
+		->add_signature($priv, sighash => SIGHASH_ALL)
 		->add_signature('bytestring signature')
 		->finalize_multisignature
 		->finalize;
@@ -349,6 +358,28 @@ The script being signed. It is required for script hash output types (C<P2SH>
 and C<P2WSH>). Otherwise it will be taken from output locking script. In
 taproot script spends, it will be taken from L</script_tree> and L</leaf_id>.
 
+=head3 flags
+
+A set of flags used for the internal script runner, an instance of
+L<Bitcoin::Crypto::Transaction::Flags>. By default, only consensus-level flags
+will be used.
+
+Note that regardless of the flags used while signing, you can call
+L<Bitcoin::Crypto::Transaction/verify_standard> afterwards to verify using
+full set of standardness flags. Setting flags on signer-level may help catching
+problems early, or when not all transaction inputs are being signed, but
+otherwise is not critically important.
+
+=head3 signature
+
+Not available in the constructor. This is an array reference with the current
+bytestrings which will be used as a signature. Can be used to manually retrieve
+generated signatures or to debug step by step.
+
+Note that the signature may contain more than just what you add to it with
+method calls. For example, for segwit's P2WPKH, it will contain a serialized
+public key before the signature.
+
 =head2 Taproot attributes
 
 These attributes are only used for taproot outputs.
@@ -361,8 +392,9 @@ script path.
 
 =head3 leaf_id
 
-Numeric identifier which marks the leaf in L</script_tree>. Must be passed for
-script spends.
+Bytestring identifier which marks the leaf in L</script_tree>. If the leaf was
+not manually marked using C<id>, a leaf hash must be used instead. Must be
+passed for script spends.
 
 =head3 public_key
 
@@ -424,9 +456,9 @@ C<%args> can be any of:
 
 =item * C<sighash>
 
-The sighash which should be used for the signature. By default L<Bitcoin::Crypto::Constants/SIGHASH_ALL>
-is used for pre-taproot outputs and L<Bitcoin::Crypto::Constants/SIGHASH_DEFAULT> for taproot
-outputs.
+The sighash which should be used for the signature. By default
+L<Bitcoin::Crypto::Constants/SIGHASH_ALL> is used for pre-taproot outputs and
+L<Bitcoin::Crypto::Constants/SIGHASH_DEFAULT> for taproot outputs.
 
 =back
 

@@ -13,9 +13,6 @@ use DBIx::QuickORM::Test::Examples;
 do_for_pg {
     my ($db) = @_;
     $db->connect->do($SCHEMA);
-    $db->connect->do("CREATE TABLE tokens (token CHAR(36) PRIMARY KEY, note TEXT)");    # for the field hints example, before the first scan
-    $db->connect->do("CREATE TABLE requests (id CHAR(32) PRIMARY KEY, note TEXT)");       # for the generated key values example
-    $db->connect->do("CREATE TABLE hosts (id SERIAL PRIMARY KEY, addr INET)");               # for the base_types example
     my %credentials = (dsn => $db->connect_string, user => $db->username, pass => $db->password);
 
     package My::Type::Email;
@@ -53,50 +50,9 @@ do_for_pg {
     is($email,                                            'ann@example.com', "the type deflates what is written");
     is($orm->db_map->field(users => 'email')->{orm_type}, 'My::Type::Email', "autotype chose it by name");
 
-    # Field hints
-    {
-        # CREATE TABLE tokens (token CHAR(36) PRIMARY KEY, note TEXT)
-        # -- a legacy table: UUIDs in upper case
-        my $orm = DBIx::QuickORM->new(
-            credentials => \%credentials,
-            types       => {
-                tokens => {
-                    token => {
-                        class  => 'UUID',
-                        format => sub { uc $_[0] },
-                    },
-                },
-            },
-        );
-
-        my $id = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
-
-        # stores 0190A6E8-...
-        my $token = $orm->insert(
-            tokens => {
-                token => $id,
-                note  => 'legacy',
-            },
-        );
-
-        # looks up 0190A6E8-...
-        my $same = $orm->find(
-            tokens => $id,
-            cache  => 0,
-        );
-
-        is($token->field('token'), uc($id),  "the upper case form is stored");
-        is($same->field('note'),   'legacy', "and a lower case key finds it");
-
-        my %args = (
-            type_options => {UUID => {format => sub { uc $_[0] }}},
-        );
-        my $all = DBIx::QuickORM->new(credentials => \%credentials, %args, types => {tokens => {token => 'UUID'}});
-        is($all->find(tokens => $id)->field('note'), 'legacy', "type_options formats every field of the type");
-    }
-
     # Generated key values
     {
+
         package My::Type::RequestId;    # 32 hex digits, stored in lower case
         use Role::Tiny::With qw/with/;
         with 'DBIx::QuickORM::Role::Type';
@@ -105,7 +61,7 @@ do_for_pg {
         sub deflate             { my ($class, $value, $field, $conn) = @_; lc $value }
         sub canonical_key_value { my ($class, $value, $field, $conn) = @_; lc $value }
 
-        sub is_inflated { 1 }    # deflate every plain value sent, given or generated
+        sub is_inflated { 1 }           # deflate every plain value sent, given or generated
 
         # an id, not a secret: rand is predictable
         sub generate_key_value {
@@ -115,33 +71,28 @@ do_for_pg {
 
         package main;
 
-        # CREATE TABLE requests (id CHAR(32) PRIMARY KEY, note TEXT)
-        my $orm = DBIx::QuickORM->new(
-            credentials => \%credentials,
-            types       => {requests => {id => '+My::Type::RequestId'}},
-        );
+        my $requests = $orm->temp_table(sub {
+            my $t = shift;
+            $t->add_column(
+                'id', {
+                    db_type     => 'char(32)',
+                    primary_key => 1,
+                    type        => '+My::Type::RequestId',
+                }
+            );
+            $t->add_column('note', {db_type => 'text'});
+        });
 
-        my $row = $orm->insert(requests => {note => 'ci'});
-        my $id  = $row->field('id');    # 32 new hex digits, in lower case
+        my $row = $requests->handle->insert({note => 'ci'});
+        my $id  = $row->field('id');                           # 32 new hex digits, in lower case
 
-        my $given = $orm->insert(
-            requests => {
-                id   => 'ABCDEF0123456789ABCDEF0123456789',
-                note => 'given',
-            },
-        );    # stored in lower case
-
-        is($given->field('id'), 'abcdef0123456789abcdef0123456789', "a given key is deflated");
-        is(scalar($db->connect->selectrow_array("SELECT id FROM requests WHERE note = 'given'")), 'abcdef0123456789abcdef0123456789', "and stored in lower case");
-
-        my ($stored) = $db->connect->selectrow_array("SELECT id FROM requests WHERE note = 'ci'");
-        like($stored, qr/^[0-9a-f]{32}\z/, "a left-out key gets a generated value, deflated to lower case");
-        is($id, $stored, "the row holds the stored key");
+        like($id, qr/^[0-9a-f]{32}\z/, "32 new hex digits, in lower case");
     }
 
     # clone_inflated
     {
-        package My::Type::Tags;    # 'a,b' text as ['a', 'b']
+
+        package My::Type::Tags;                                # 'a,b' text as ['a', 'b']
         use Carp qw/croak/;
         use Role::Tiny::With qw/with/;
         with 'DBIx::QuickORM::Role::Type';
@@ -162,14 +113,18 @@ do_for_pg {
 
         my $temp = $orm->temp_table(sub {
             my $t = shift;
-            $t->add_column('id', {
-                db_type     => 'integer',
-                primary_key => 1,
-            });
-            $t->add_column('tags', {
-                db_type => 'text',
-                type    => '+My::Type::Tags',
-            });
+            $t->add_column(
+                'id', {
+                    db_type     => 'integer',
+                    primary_key => 1,
+                }
+            );
+            $t->add_column(
+                'tags', {
+                    db_type => 'text',
+                    type    => '+My::Type::Tags',
+                }
+            );
         });
 
         my $row = $temp->handle->insert({
@@ -180,12 +135,12 @@ do_for_pg {
         push @{$row->field('tags')} => 'c';    # changes a copy
         my $tags = $row->field('tags');        # still ['a', 'b']
 
-        is($tags,                   ['a', 'b'], "a reader's change stays in its copy");
-        is($row->raw_field('tags'), 'a,b',      "the field is stored deflated");
+        is($tags, ['a', 'b'], "a reader's change stays in its copy");
     }
 
     # db_type_for
     {
+
         package My::Type::Short;
         use Role::Tiny::With qw/with/;
         with 'DBIx::QuickORM::Role::Type';
@@ -207,23 +162,58 @@ do_for_pg {
 
     # base_types
     {
+
         package My::Type::Inet;
         use Role::Tiny::With qw/with/;
         with 'DBIx::QuickORM::Role::Type';
         sub inflate { $_[1] }
         sub deflate { $_[1] }
 
-        # claims every inet column
+        # claims every inet field
         sub base_types { 'inet' }
 
         package main;
 
-        my $orm = DBIx::QuickORM->new(credentials => \%credentials, append_autotype => ['+My::Type::Inet']);
-        is($orm->db_map->field(hosts => 'addr')->{orm_type}, 'My::Type::Inet', "autotype gives the inet column the type");
+        is([My::Type::Inet->base_types], ['inet'], "base_types names the column types");
+    }
+
+    # inflate and deflate
+    {
+
+        package My::Type::List;
+        use Role::Tiny::With qw/with/;
+        with 'DBIx::QuickORM::Role::Type';
+
+        sub inflate { my ($class, $raw, $field, $conn) = @_; [split /,/ => $raw] }
+
+        sub deflate { my ($class, $value, $field, $conn) = @_; join ',' => @$value }
+
+        package main;
+
+        is(My::Type::List->inflate('a,b'),      ['a', 'b'], "inflate");
+        is(My::Type::List->deflate(['a', 'b']), 'a,b',      "deflate");
+    }
+
+    # inflate_on_each_read
+    {
+
+        package My::Type::Doc;
+        use Role::Tiny::With qw/with/;
+        with 'DBIx::QuickORM::Role::Type';
+        sub inflate { $_[1] }
+        sub deflate { $_[1] }
+
+        # as JSON does: decoding beats deep-copying the decoded data
+        sub inflate_on_each_read { 1 }
+
+        package main;
+
+        is(My::Type::Doc->inflate_on_each_read, 1, "inflate_on_each_read");
     }
 
     # is_inflated
     {
+
         package My::Type::Compact;
         use Role::Tiny::With qw/with/;
         with 'DBIx::QuickORM::Role::Type';
@@ -242,12 +232,48 @@ do_for_pg {
         ok(!My::Type::Compact->is_inflated('20240203'),  "a stored one is not");
     }
 
+    # deflate_in_queries
+    {
+
+        package My::Type::Queried;
+        use Role::Tiny::With qw/with/;
+        with 'DBIx::QuickORM::Role::Type';
+        sub inflate { $_[1] }
+        sub deflate { $_[1] }
+
+        # as UUID does: a UUID string in a where() matches a binary(16) column too
+        sub deflate_in_queries { 1 }
+
+        package main;
+
+        is(My::Type::Queried->deflate_in_queries, 1, "deflate_in_queries");
+
+        require DateTime;
+        $orm->insert(
+            users => {
+                name    => 'Uma',
+                uuid    => '0190a6e8-1d2c-7c3b-9f00-123456789abc',
+                created => DateTime->new(year => 2024, month => 1, day => 2),
+            },
+        );
+
+        my $uuid   = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
+        my $cutoff = DateTime->new(year => 2024, month => 6, day => 1);
+
+        my $ann    = $orm->handle('users')->where({uuid => $uuid})->first;
+        my @before = $orm->handle('users')->where({created => {'<' => $cutoff}})->all;
+
+        is($ann->field('name'),                 'Uma',   "a UUID string finds the row");
+        is([map { $_->field('name') } @before], ['Uma'], "a DateTime is deflated in the where");
+    }
+
     # inflate_is_identity
     {
+
         package My::Type::Hex;
         use Role::Tiny::With qw/with/;
         with 'DBIx::QuickORM::Role::Type';
-        sub inflate { my ($class, $raw, $field) = @_; ($field->{affinity} // '') eq 'binary' ? unpack('H*', $raw) : $raw }
+        sub inflate { my ($class, $raw,   $field) = @_; ($field->{affinity} // '') eq 'binary' ? unpack('H*', $raw) : $raw }
         sub deflate { my ($class, $value, $field) = @_; ($field->{affinity} // '') eq 'binary' ? pack('H*', $value) : $value }
 
         # as UUID does: inflate changes binary values only
@@ -258,7 +284,7 @@ do_for_pg {
 
         package main;
 
-        ok(My::Type::Hex->inflate_is_identity({affinity => 'string'}),  "text passes through");
+        ok(My::Type::Hex->inflate_is_identity({affinity  => 'string'}), "text passes through");
         ok(!My::Type::Hex->inflate_is_identity({affinity => 'binary'}), "binary does not");
     }
 };

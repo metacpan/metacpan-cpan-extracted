@@ -78,6 +78,14 @@ The callback $close_cb is invoked when the handle has been closed.
 
 The callback $close_cb is stored in L</"close_cb"> field.
 
+=head2 is_active
+
+C<method is_active : int ();>
+
+Checks whether the handle is active.
+
+This method calls the L<uv_is_active|https://docs.libuv.org/en/v1.x/handle.html#c.uv_is_active> function.
+
 =head1 Well Known Child Classes
 
 =over 2

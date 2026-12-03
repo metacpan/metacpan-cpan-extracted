@@ -1,0 +1,49 @@
+---
+abstract: 'Format POD for the terminal, with Japanese line breaking and decoration'
+author:
+  - 'Kazumasa Utashiro'
+build_requires:
+  Test::More: '0.98'
+configure_requires:
+  Module::Build::Tiny: '0.035'
+dynamic_config: 0
+generated_by: 'Minilla/v3.1.29, CPAN::Meta::Converter version 2.150013'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Pod-Text-Fancy
+no_index:
+  directory:
+    - t
+    - xt
+    - inc
+    - share
+    - eg
+    - examples
+    - author
+    - builder
+provides:
+  Pod::Perldoc::ToFancy:
+    file: lib/Pod/Perldoc/ToFancy.pm
+    version: '0.02'
+  Pod::Text::Fancy:
+    file: lib/Pod/Text/Fancy.pm
+    version: '0.02'
+requires:
+  Pod::Perldoc: '3.23'
+  Pod::Text: '4.14'
+  Term::ANSIColor::Concise: '3.07'
+  Text::ANSI::Fold: '2.42'
+  Text::VisualWidth::PP: '0.09'
+  perl: v5.14.0
+resources:
+  bugtracker: https://github.com/tecolicom/Pod-Text-Fancy/issues
+  homepage: https://github.com/tecolicom/Pod-Text-Fancy
+  repository: https://github.com/tecolicom/Pod-Text-Fancy.git
+version: '0.02'
+x_authority: cpan:UTASHIRO
+x_contributors:
+  - 'Kazumasa Utashiro <kaz@utashiro.com>'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_static_install: 1

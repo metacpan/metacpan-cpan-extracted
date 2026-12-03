@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Script;
-$Bitcoin::Crypto::Script::VERSION = '4.005';
+$Bitcoin::Crypto::Script::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -8,12 +8,11 @@ use Types::Common -sigs;
 use Crypt::Digest::SHA256 qw(sha256);
 use Scalar::Util qw(blessed);
 use List::Util qw(any);
-use Carp qw(carp);
 
 use Bitcoin::Crypto::Base58 qw(encode_base58check decode_base58check);
 use Bitcoin::Crypto::Bech32 qw(encode_segwit decode_segwit get_hrp);
-use Bitcoin::Crypto::Constants qw(:witness);
-use Bitcoin::Crypto::Util::Internal qw(hash160 hash256 get_address_type to_format);
+use Bitcoin::Crypto::Constants qw(:witness :script);
+use Bitcoin::Crypto::Util::Internal qw(hash160 get_address_type to_format);
 use Bitcoin::Crypto::Exception;
 use Bitcoin::Crypto::Types -types;
 use Bitcoin::Crypto::Script::Opcode;
@@ -33,9 +32,10 @@ has field '_recognition' => (
 	lazy => 1,
 	clearer => -hidden,
 	handles => {
-		get_raw_address => 'address',
+		get_raw_address => 'public_key',
 		type => 'type',
 		segwit_version => 'segwit_version',
+		required_sigs => 'required_sigs',
 	},
 );
 
@@ -135,12 +135,12 @@ sub _build
 				my ($signatures_num, @pubkeys) = @$data;
 
 				Bitcoin::Crypto::Exception::ScriptPush->raise(
-					'P2MS script first element must be a number between 1 and 15'
-				) unless $signatures_num >= 0 && $signatures_num <= 15;
+					'P2MS script pubkey count should not exceed ' . SCRIPT_MAX_MULTISIG_PUBKEYS
+				) unless @pubkeys <= SCRIPT_MAX_MULTISIG_PUBKEYS;
 
 				Bitcoin::Crypto::Exception::ScriptPush->raise(
-					'P2MS script remaining elements number should be between the number of signatures and 15'
-				) unless @pubkeys >= $signatures_num && @pubkeys <= 15;
+					'P2MS script number of signatures should not be negative or exceed the number of pubkeys'
+				) unless $signatures_num >= 0 && $signatures_num <= @pubkeys;
 
 				$self->push(chr $signatures_num);
 
@@ -195,7 +195,7 @@ sub BUILD
 	if ($args->{type}) {
 		Bitcoin::Crypto::Exception::ScriptPush->raise(
 			'script with a "type" also requires an "address"'
-		) unless $args->{address};
+		) unless defined $args->{address};
 
 		$self->_build($args->{type}, $args->{address});
 	}
@@ -282,8 +282,11 @@ sub push_bytes
 	}
 
 	if ($len <= 75) {
+
+		# NOTE: add_raw (no underscore) to force clearing the object, since no
+		# other add_ is called
 		$self
-			->_add_raw(pack 'Ca*', $len, $bytes);
+			->add_raw(pack 'Ca*', $len, $bytes);
 	}
 	elsif ($len <= 0xff) {
 		$self
@@ -341,6 +344,11 @@ sub is_taproot
 sub get_hash
 {
 	return hash160(shift->_serialized);
+}
+
+sub get_witness_hash
+{
+	return sha256(shift->to_serialized);
 }
 
 sub to_serialized
@@ -401,7 +409,7 @@ sub witness_program
 	my $program = Bitcoin::Crypto::Script->new(network => $self->network);
 	$program
 		->add_operation('OP_' . SEGWIT_WITNESS_VERSION)
-		->push_bytes(sha256($self->to_serialized));
+		->push_bytes($self->get_witness_hash);
 
 	return $program;
 }
@@ -451,11 +459,7 @@ sub get_address
 			'this network does not support segregated witness'
 		) unless $self->network->supports_segwit;
 
-		my $version = pack 'C',
-			$self->is_taproot
-			? TAPROOT_WITNESS_VERSION
-			: SEGWIT_WITNESS_VERSION;
-
+		my $version = pack 'C', $self->segwit_version;
 		return encode_segwit($self->network->segwit_hrp, $version . $address);
 	}
 	elsif ($self->type eq 'P2PKH') {
@@ -467,6 +471,8 @@ sub get_address
 	elsif ($self->type eq 'NULLDATA') {
 		return qq("$address");
 	}
+
+	return undef;
 }
 
 sub has_type
@@ -516,7 +522,7 @@ Bitcoin::Crypto::Script - Bitcoin Script instance
 	use Bitcoin::Crypto::Script;
 
 	my $script = Bitcoin::Crypto::Script->from_standard(
-		[P2WPKH => $my_segwit_address]
+		P2WPKH => $my_segwit_address
 	);
 
 	# getting serialized script
@@ -645,8 +651,8 @@ Creates a new script instance from a bytestring.
 
 =head3 from_standard
 
-	$object = Bitcoin::Crypto::Script->from_standard([P2PKH => '1Ehr6cNDzPCx3wQRu1sMdXWViEi2MQnFzH'])
-	$object = Bitcoin::Crypto::Script->from_standard([address => '1Ehr6cNDzPCx3wQRu1sMdXWViEi2MQnFzH'])
+	$object = Bitcoin::Crypto::Script->from_standard(P2PKH => '1Ehr6cNDzPCx3wQRu1sMdXWViEi2MQnFzH')
+	$object = Bitcoin::Crypto::Script->from_standard(address => '1Ehr6cNDzPCx3wQRu1sMdXWViEi2MQnFzH')
 
 Creates a new object of standard type with given address. The address must be
 of the currently default network. In case of C<NULLDATA>, C<P2MS> and C<P2PK>
@@ -661,7 +667,15 @@ of script type.
 
 	$bytestring = $object->get_hash()
 
-Returns a serialized script parsed with C<HASH160> (C<RIPEMD160> of C<SHA256>).
+Returns a serialized script digested with C<HASH160> (C<RIPEMD160> of
+C<SHA256>).
+
+=head3 get_witness_hash
+
+	$bytestring = $object->get_witness_hash()
+
+Returns a serialized script for use in witness transactions, digested with
+C<SHA256>.
 
 =head3 get_legacy_address
 
@@ -691,16 +705,23 @@ address encoded in the script of standard type. For example, if the script is
 of type C<P2WPKH>, then a bech32 segwit address will be returned. If the script
 is not of standard type or the type does not use addresses, returns C<undef>.
 
-Currently handles script of types C<P2PKH>, C<P2SH>, C<P2WPKH>, C<P2WSH>, C<P2TR>.
+The exception is the C<NULLDATA> script, for which this method returns data
+inside double quotes, for example C<"some data">.
+
+Currently handles script of types C<P2PKH>, C<P2SH>, C<P2WPKH>, C<P2WSH>,
+C<P2TR>, C<NULLDATA>.
 
 =head3 get_raw_address
 
 	$raw_address = $object->get_raw_address()
 
-Same as L</get_address>, but does not encode the address with base58 / bech32,
-and does not add any network markers specific for this type of address. Can be
-used to fetch the data encoded in a standard script type, for example output
-xonly public key for C<P2TR>.
+Returns the data encoded in a standard script type, for example output
+xonly public key for C<P2TR>. This data is not encoded in any way.
+
+While not all script types return addresses via L</get_address>, they still
+return raw address data based on their contents. For C<NULLDATA> it is a text
+stored by the output, for C<P2PK> it is a public key associated with the
+script, and for C<P2MS> this is an array reference of public keys.
 
 =head3 operations
 
@@ -750,7 +771,24 @@ background. This helper is only meant to run simple scripts.
 
 	$boolean = $object->is_native_segwit
 
-Returns true if the type of the script is either C<P2WPKH>, C<P2WSH> or C<P2TR>.
+Returns true if the segregated witness version of the script is known
+(L</segwit_version>).
+
+=head3 segwit_version
+
+	$maybe_int = $object->segwit_version
+
+Returns the segregated witness version of the script as integer, or undef if
+the script is not segwit. Does not take nested variants into account.
+
+=head3 required_sigs
+
+	$maybe_int = $object->required_sigs
+
+Returns the number of key signatures required for this script. This field is
+only present for some known script types, most notably multisignature types
+like C<P2MS>. For convenience, it also returns C<1> for C<P2TR>, C<P2WPKH>,
+C<P2PKH> and C<P2PK>.
 
 =head3 is_empty
 

@@ -9,14 +9,15 @@ subtest spec => sub {
     my $b = $new->();
     ref_is($b->setting(search_path => 'app'), $b, "Describing methods return the builder");
     $b->extension('pgcrypto')->extension('pgcrypto')->extension('uuid-ossp');
-    $b->schema_sql(any        => \'CREATE FUNCTION f ...');
-    $b->schema_sql(postgresql => 'x', any_mysql => \'y', after => 1);
+    $b->schema_header(any => \'CREATE FUNCTION f ...');
+    ref_is($b->schema_footer(postgresql => 'x', any_mysql => \'y'), $b, "schema_footer() returns the builder too");
     is(
         $b->spec,
         {
             settings   => [['search_path', 'app']],
-            extensions => ['pgcrypto',                                             'uuid-ossp'],
-            sql        => [{sql => {any => \'CREATE FUNCTION f ...'}, after => 0}, {sql => {postgresql => 'x', any_mysql => \'y'}, after => 1}],
+            extensions => ['pgcrypto', 'uuid-ossp'],
+            header     => [{any        => \'CREATE FUNCTION f ...'}],
+            footer     => [{postgresql => 'x', any_mysql => \'y'}],
         },
         "spec() gives the description as plain data, an extension once, and no enums"
     );
@@ -27,11 +28,13 @@ subtest no_enum => sub {
 };
 
 subtest croaks => sub {
-    like(dies { $new->()->schema_sql('x') },           qr/schema_sql\(\) takes dialect => \$sql pairs/,                    "schema_sql() takes pairs");
-    like(dies { $new->()->schema_sql(oracle => 'x') }, qr/got 'oracle', which is not a dialect .* or an option \(after\)/, "keyed by known dialects");
-    like(dies { $new->()->setting('bad name' => 1) },  qr/setting\(\) takes a name and a value/,                           "A setting needs a plain name");
-    like(dies { $new->()->setting(a => [1]) },         qr/setting\('a'\) takes a plain value/,                             "and a plain value");
-    like(dies { $new->()->extension('a b') },          qr/extension\(\) takes one extension name/,                         "An extension takes a name");
+    like(dies { $new->()->schema_header('x') }, qr/schema_header\(\) takes dialect => \$sql pairs/, "schema_header() takes pairs");
+    like(dies { $new->()->schema_footer(oracle => 'x') },             qr/schema_footer\(\) got 'oracle', which is not a dialect/, "keyed by known dialects");
+    like(dies { $new->()->schema_footer(any    => 'x', after => 1) }, qr/got 'after', which is not a dialect/,                    "and takes no options");
+    ok(!DBIx::QuickORM::SchemaBuilder::ORM->can('schema_sql'), "schema_sql() is for tables and views only");
+    like(dies { $new->()->setting('bad name' => 1) },   qr/setting\(\) takes a name and a value/, "A setting needs a plain name");
+    like(dies { $new->()->setting(a          => [1]) }, qr/setting\('a'\) takes a plain value/,   "and a plain value");
+    like(dies { $new->()->extension('a b') }, qr/extension\(\) takes one extension name/, "An extension takes a name");
 };
 
 done_testing;

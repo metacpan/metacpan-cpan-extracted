@@ -3,7 +3,7 @@
  * 
  * Author   : Reini Urban
  * Date     : Di 16. Aug 7:59:10 CEST 2022
- * Version  : 1.65
+ * Version  : 1.66
  *
  */
 
@@ -13,6 +13,9 @@
 #include "../Call/ppport.h"
 
 #include <fcntl.h>
+#ifdef I_SYS_WAIT
+#include <sys/wait.h>
+#endif
 
 /* Global Data */
  

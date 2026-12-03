@@ -68,7 +68,7 @@ do_for_all_dbs {
         is([map { $_->row('orders')->field('id') } $orders->join('customers')->where({'customers.badge' => $bytes})->order_by('orders.id')->all], [1, 2],                                                             "A binary field binds as binary through a join");
         is($orders->join('customers')->where({'orders.id' => 1})->only->data->{'customers.badge'},                                                $bytes,                                                             "and is fetched as bytes");
 
-        like(dies { $orders->join('customers')->fields(['name'])->all },       qr/^A join names fields as component\.field; 'name' is not a field of a component/, "A plain name in fields croaks");
+        like(dies { $orders->join('customers')->fields(['name'])->all },       qr/^A join names fields as component\.field, and 'name' is not a field of a component/, "A plain name in fields croaks");
         like(dies { $orders->join('customers')->join('customers') },           qr/^The join already has a component named 'customers'/,                            "A taken name croaks");
         like(dies { $orm->handle('employees')->join('employees', as => 'x') }, qr/^There is more than one foreign key between 'employees' and 'employees'/,        "An ambiguous link croaks");
         like(dies { $orm->handle(\'SELECT 1')->join('customers') },            qr/^Joins start from a table handle/,                                               "Joins start from tables");

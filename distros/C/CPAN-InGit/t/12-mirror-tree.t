@@ -2,8 +2,8 @@ use FindBin;
 use lib "$FindBin::Bin/lib";
 use Test2AndUtils;
 use File::Temp;
-use Git::Raw;
 use CPAN::InGit;
+use Git::Raw;
 use v5.36;
 
 skip_all 'Avoiding queries to public CPAN unless you set TEST_CPAN_INGIT_FETCH_MODULE'

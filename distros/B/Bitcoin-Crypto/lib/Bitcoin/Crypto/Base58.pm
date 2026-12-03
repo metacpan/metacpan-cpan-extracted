@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Base58;
-$Bitcoin::Crypto::Base58::VERSION = '4.005';
+$Bitcoin::Crypto::Base58::VERSION = '4.006';
 use v5.14;
 use warnings;
 

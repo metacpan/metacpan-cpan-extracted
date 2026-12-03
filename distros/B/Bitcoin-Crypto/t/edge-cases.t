@@ -6,9 +6,12 @@ use Bitcoin::Crypto::Util qw(generate_mnemonic);
 use Bitcoin::Crypto::Network;
 
 subtest 'testing invalid hex' => sub {
-	isa_ok dies {
+	my $ex = dies {
 		btc_pub->from_serialized([hex => 'not-a-hex']);
-	}, 'Bitcoin::Crypto::Exception::KeyCreate';
+	};
+
+	isa_ok $ex, 'Bitcoin::Crypto::Exception';
+	like $ex, qr{non-hexadecimal characters}, 'exception ok';
 };
 
 subtest 'testing undef as a bytestring' => sub {
@@ -106,8 +109,13 @@ subtest 'should handle importing wif (multiple networks) with default' => sub {
 subtest 'refuses to generate segwit address from uncompressed key' => sub {
 	my $wif = '5JKZUnxc5G8toCqErCQpHiUYff3t7GvBd2my4bf6odejtZAy7hG';
 	my $key = btc_prv->from_wif($wif);
+
 	isa_ok dies {
 		$key->get_public_key->get_segwit_address;
+	}, 'Bitcoin::Crypto::Exception::AddressGenerate';
+
+	isa_ok dies {
+		$key->get_public_key->get_compat_address;
 	}, 'Bitcoin::Crypto::Exception::AddressGenerate';
 };
 
@@ -174,6 +182,38 @@ subtest 'refuses to change network in single-network mode' => sub {
 	}, qr{single-network mode with bitcoin};
 
 	Bitcoin::Crypto::Network->get->set_default;
+};
+
+subtest 'allows getting legacy address via get_address if the network does not support segwit' => sub {
+	Bitcoin::Crypto::Network->get('dogecoin')->set_default;
+
+	my $key = btc_prv->from_wif('QVVTD1eyReofUsNjiPoYaLTCNanr2xUx6Yx11R4H9q4TayY433BC');
+
+	ok lives {
+		is $key->get_public_key->get_address, 'D6V34ccS3k2o5rwC5NuYomKmbbMTgr1NQt', 'address ok';
+	}, 'address generation succeeds';
+
+	Bitcoin::Crypto::Network->get('bitcoin')->set_default;
+};
+
+subtest 'deriving an extended key with a m path should not override its properties' => sub {
+	my $ser =
+		'xprv9xoYZivLq3T7RYS1sN5uhzQDyGk7gkfvgUKgD7gzwtUGbPu8LxMexvZE39x4Te5r62ekj9aNrjxcfDm4Di3qmHLKeacnmkfQWY8Xubba1Ya';
+
+	my $key = btc_extprv->from_serialized([base58 => $ser]);
+	$key->set_purpose(44);
+
+	my $cloned = $key->derive_key('m');
+	is $cloned->purpose, 44, 'purpose unchanged ok';
+};
+
+subtest 'extended key fingerprint should honor length argument' => sub {
+	my $ser =
+		'xprv9xoYZivLq3T7RYS1sN5uhzQDyGk7gkfvgUKgD7gzwtUGbPu8LxMexvZE39x4Te5r62ekj9aNrjxcfDm4Di3qmHLKeacnmkfQWY8Xubba1Ya';
+
+	my $key = btc_extprv->from_serialized([base58 => $ser]);
+	is length $key->get_fingerprint(), 4, 'default length ok';
+	is length $key->get_fingerprint(12), 12, 'custom length ok';
 };
 
 done_testing;

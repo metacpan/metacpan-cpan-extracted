@@ -9,7 +9,7 @@ my %WriteMakefileArgs = (
 	VERSION_FROM     => 'lib/fields/guarded.pm',
 	ABSTRACT_FROM    => 'lib/fields/guarded.pm',
 	LICENSE          => 'artistic_2',
-	MIN_PERL_VERSION => '5.008003',
+	MIN_PERL_VERSION => '5.009000',
 	CONFIGURE_REQUIRES => {
 		'ExtUtils::MakeMaker' => '0',
 	},

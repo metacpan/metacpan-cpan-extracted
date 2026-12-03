@@ -3,7 +3,11 @@ use warnings;
 use Test::More;
 use RmlUi;
 
-is($RmlUi::VERSION, '0.02', 'Perl binding version');
+is($RmlUi::VERSION, '0.03', 'Perl binding version');
+for my $module (qw(RmlUi::Application RmlUi::Input RmlUi::Renderer RmlUi::System)) {
+    use_ok($module);
+    is($module->VERSION, $RmlUi::VERSION, "$module version matches binding");
+}
 like(RmlUi::version(), qr/^6\.3(?:$|[. -])/, 'native version');
 ok(!RmlUi::is_initialized(), 'not initialized on import');
 ok(RmlUi::initialize(), 'initialize');

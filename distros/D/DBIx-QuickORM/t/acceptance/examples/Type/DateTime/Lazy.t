@@ -9,35 +9,37 @@ use lib 't/lib';
 
 use DateTime;
 use DBIx::QuickORM;
+use DBIx::QuickORM::Type::DateTime::Lazy;
 use DBIx::QuickORM::Test::Examples;
 
 do_for_pg {
     my ($db) = @_;
     $db->connect->do($SCHEMA);
     my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
-    my $row = $orm->insert(users => {name => 'Ann', created => '2024-02-03 04:05:06'});
+    my $ann = $orm->insert(users => {name => 'Ann', created => '2024-02-03 04:05:06'});
 
     # SYNOPSIS
-    my $at   = $row->field('created');     # nothing parsed yet
-    my $year = $at->datetime_ref->year;    # builds the DateTime once
-    my $text = "$at";                      # 2024-02-03T04:05:06
-    my $soon = $at < DateTime->now;        # compares the dates
+    my $at   = $ann->field('created');           # nothing parsed yet
+    my $year = $at->datetime_ref->year;          # builds the DateTime once
+    my $next = $at->datetime->add(days => 1);    # a copy to change
+    my $text = "$at";                            # 2024-02-03T04:05:06+00:00
+    my $past = $at < DateTime->now;              # compares as DateTime does
 
-    is($year, 2024,                  "datetime_ref reads the DateTime");
-    is($text, '2024-02-03T04:05:06', "stringifies to ISO 8601");
-    ok($soon, "compares with a DateTime");
+    is($year,      2024,                        "datetime_ref reads the DateTime");
+    is($next->day, 4,                           "datetime gives a copy to change");
+    is($text,      '2024-02-03T04:05:06+00:00', "stringifies to ISO 8601");
+    ok($past, "compares with a DateTime");
 
-    # DESCRIPTION
+    # datetime
     {
-        my $at = $row->field('created');
+        my $tomorrow = $at->datetime->add(days => 1);    # $at is unchanged
+        is([$tomorrow->day, $at->datetime_ref->day], [4, 3], "a copy");
+    }
 
-        my $year = $at->datetime_ref->year;          # read: no copy
-        my $next = $at->datetime->add(days => 1);    # change a copy
-        $row->update({created => $next});
-
-        is($year,                      2024,                  "read without a copy");
-        is("$at",                      '2024-02-03T04:05:06', "the copy's change leaves the value alone");
-        is($row->raw_field('created'), '2024-02-04 04:05:06', "and is written back");
+    # datetime_ref
+    {
+        my $month = $at->datetime_ref->month;
+        is($month, 2, "reads the DateTime");
     }
 };
 
@@ -70,34 +72,15 @@ do_for_pg {
         return $value->ymd('');
     }
 
-    # share one lazy value: dclone cannot copy it
+    # share one lazy value, since dclone cannot copy it
     sub inflated_is_immutable_for_cache { 1 }
 
     package main;
 
-    do_for_pg {
-        my ($db) = @_;
-        $db->connect->do("CREATE TABLE events (id SERIAL PRIMARY KEY, day CHAR(8) NOT NULL)");
-        my $orm = DBIx::QuickORM->new(connect => sub { $db->connect }, types => {events => {day => '+My::Type::Compact'}});
-
-        my $row = $orm->insert(events => {day => DateTime->new(year => 2024, month => 2, day => 3)});
-        is($row->raw_field('day'), '20240203', "a DateTime is deflated to the stored form");
-
-        my $builds = 0;
-        my $new    = \&DateTime::new;
-        no warnings 'redefine';
-        local *DateTime::new = sub { $builds++; goto &$new };
-
-        my $read = $orm->handle('events')->no_cache->only;
-        my $day  = $read->field('day');
-        is($builds, 0, "reading the row builds no DateTime");
-        isa_ok($day, ['DBIx::QuickORM::Type::DateTime::Lazy'], "the field is a lazy value");
-
-        is("$day",                   '2024-02-03', "its string is the date");
-        is($day->datetime_ref->year, 2024,         "and its DateTime is built from the raw value");
-        is($read->field('day')->datetime_ref->month, 2, "a second read gets the cached value");
-        is($builds, 1, "the builder ran once");
-    };
+    my $day = My::Type::Compact->inflate('20240203');
+    isa_ok($day, ['DBIx::QuickORM::Type::DateTime::Lazy'], "a lazy value");
+    is("$day",                           '2024-02-03', "its string is the date");
+    is(My::Type::Compact->deflate($day), '20240203',   "deflates back");
 }
 
 # string
@@ -116,7 +99,9 @@ do_for_pg {
     );
 
     # a lazy value of the given kind over $dt
-    my $lazy = sub { DBIx::QuickORM::Type::DateTime::Lazy->new(sub { $dt }, $_[0]) };
+    my $lazy = sub {
+        DBIx::QuickORM::Type::DateTime::Lazy->new(sub { $dt }, $_[0]);
+    };
 
     my $instant = $lazy->('timestamptz')->string;    # 2024-02-03T04:05:06.5-07:00
     my $stamp   = $lazy->('timestamp')->string;      # 2024-02-03T04:05:06.5

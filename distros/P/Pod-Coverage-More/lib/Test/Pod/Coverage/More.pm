@@ -1,7 +1,7 @@
 # ABSTRACT: Test that the POD of a module says what each sub takes, returns, and how it fails
 # PODNAME: Test::Pod::Coverage::More
 
-package Test::Pod::Coverage::More 0.006;
+package Test::Pod::Coverage::More 0.007;
 
 use 5.036;
 use warnings FATAL => q{all};
@@ -75,7 +75,7 @@ Test::Pod::Coverage::More - Test that the POD of a module says what each sub tak
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -107,11 +107,17 @@ A module with no public subs passes, as L<Test::Pod::Coverage> rates it.
 
 =over 4
 
-=item MODULE - Str - the name of the module
+=item MODULE
 
-=item OPTIONS - HashRef - optional: the options that OPTIONS describes
+Str - the name of the module
 
-=item NAME - Str - optional: the name of the test
+=item OPTIONS
+
+HashRef - optional: the options that OPTIONS describes
+
+=item NAME
+
+Str - optional: the name of the test
 
 =back
 
@@ -126,7 +132,9 @@ and plans that many tests when nothing planned them yet.
 
 =over 4
 
-=item OPTIONS - HashRef - optional: the options that OPTIONS describes, for every module
+=item OPTIONS
+
+HashRef - optional: the options that OPTIONS describes, for every module
 
 =back
 

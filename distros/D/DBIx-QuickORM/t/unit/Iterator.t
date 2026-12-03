@@ -101,7 +101,7 @@ subtest pending => sub {
             my $err = (dies { $it->next }) // '';
             undef $it;
             require POSIX;
-            POSIX::_exit($err =~ m/^This iterator's query was started in process \d+; it cannot be read in process $$/ && !grep({ $_ eq 'cancel' } @calls) ? 0 : 1);
+            POSIX::_exit($err =~ m/^This iterator's query was started in process \d+, so it cannot be read in process $$/ && !grep({ $_ eq 'cancel' } @calls) ? 0 : 1);
         }
         waitpid($pid, 0);
         is($?, 0, "A child cannot collect or cancel an iterator it inherited");

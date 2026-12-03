@@ -16,6 +16,7 @@ my %runtime_requires = (
 );
 
 my %test_requires = (
+    'JSON::XS'      => 0,
     'Test2::V0'      => 0,
     'Clone'          => 0,
     'AnyEvent'       => 0,

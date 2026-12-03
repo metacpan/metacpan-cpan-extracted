@@ -2,7 +2,11 @@ package DBIx::QuickORM::Manual::DBIC;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
+
+1;
+
+__END__
 
 =pod
 
@@ -14,156 +18,84 @@ DBIx::QuickORM::Manual::DBIC - Coming from DBIx::Class: the concepts mapped, and
 
 =head1 DESCRIPTION
 
-A mapping of DBIx::Class concepts to equivalent DBIx::QuickORM ones, then
-each common task written both ways.
+DBIx::Class concepts mapped to DBIx::QuickORM ones, then common tasks written
+both ways.
 
-The DBIx::QuickORM examples use C<$orm>, an ORM connected to the database
-under L</SCHEMA>. The DBIx::Class examples use C<$schema>, a C<My::Schema>
-over its C<users> and C<posts> tables, with the Result classes
-L</DEFINING THE SCHEMA> shows.
-
-=head1 SCHEMA
-
-The examples use PostgreSQL and this schema:
-
-=for highlighter language=sql
-
-    CREATE TABLE users (
-        id          SERIAL PRIMARY KEY,
-        name        TEXT NOT NULL,
-        email       TEXT UNIQUE,
-        prefs       JSON,
-        referred_by INTEGER REFERENCES users (id),
-        created     TIMESTAMP NOT NULL DEFAULT now()
-    );
-
-    CREATE TABLE posts (
-        id      SERIAL PRIMARY KEY,
-        user_id INTEGER NOT NULL REFERENCES users (id),
-        title   TEXT NOT NULL,
-        views   INTEGER NOT NULL DEFAULT 0
-    );
-
-And a log whose C<user_id> has no foreign key constraint:
-
-    CREATE TABLE audit_log (
-        id      SERIAL PRIMARY KEY,
-        user_id INTEGER,
-        action  TEXT NOT NULL
-    );
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses. C<$orm> is an ORM over it. C<$schema> is a C<My::Schema>
+with the Result classes L</DEFINING THE SCHEMA> shows.
 
 =head1 CONCEPT MAP
 
 =over 4
 
-=item Schema: the ORM object
+=item * Schema: the ORM, C<< DBIx::QuickORM->new(...) >>
 
-C<< My::Schema->connect(...) >> becomes C<< DBIx::QuickORM->new(...) >>
-(L<DBIx::QuickORM>). It holds the connection and the schema, which it reads
-from the database. See L</CONNECTING>.
+The ORM holds the connection, and reads the schema from the database.
 
-=item Result class, ResultSource: a scanned table
+=item * Result class, ResultSource: a scanned table
 
-Tables, columns, primary keys, and foreign keys come from the database. A
-table needs a class only to adjust what the scan found or to add row methods
-(L<DBIx::QuickORM::DSL>, L<DBIx::QuickORM::Manual::Classes>). See
-L</DEFINING THE SCHEMA>.
+You need a class only to adjust the scan or add row methods
+(L<DBIx::QuickORM::Manual::OrmClasses>).
 
-=item ResultSet: Handle
+=item * ResultSet: L<DBIx::QuickORM::Handle>
 
-L<DBIx::QuickORM::Handle>: a query that runs when asked. Every modifier
-returns a new handle, and the one it was called on never changes. It has
-C<next> and C<reset>, and C<iter> returns an L<DBIx::QuickORM::Iterator> with
-its own position. See L</QUERIES>.
+Every modifier returns a new handle.
 
-=item Result object: Row
+=item * Result object: L<DBIx::QuickORM::Row>
 
-L<DBIx::QuickORM::Row>. Fields are read with C<field>. There are no setters and no dirty state:
-C<update> writes at once. See L</CREATE, READ, UPDATE, DELETE>.
+A row has no setters and no dirty state. C<update()> writes at once.
 
-=item belongs_to, has_many: foreign keys, followed with C<follow_fk>
+=item * belongs_to, has_many: scanned foreign keys, C<follow_fk>
 
-Relationships are not declared. The database's foreign keys are scanned.
-C<< $row->follow_fk($table) >> is a handle on the linked rows. For a key the
-database does not declare, C<via> names the fields on one call and C<fks>
-declares the key for all (L<DBIx::QuickORM::Manual::ForeignKeys>).
-See L</RELATIONSHIPS> and L</DEFINING THE SCHEMA>.
+For keys the database does not declare, pass C<via> or C<fks> (L<DBIx::QuickORM::Manual::ForeignKeys>).
 
-=item create_related: C<insert_fk> and C<insert_many_fk>
+=item * create_related: C<insert_fk>, C<insert_many_fk>
 
-C<< $row->insert_fk($table, \%fields) >> inserts a row that points at this
-one, filling in its foreign key fields. See L</RELATIONSHIPS>.
+=item * join, prefetch: C<join>, C<left_join>
 
-=item join, prefetch: C<join> and C<left_join>
+Results are flat join rows (L<DBIx::QuickORM::Manual::Joins>).
 
-Each result is a flat join row (L<DBIx::QuickORM::JoinRow>) holding one row
-object per table. Nothing is collapsed into nested structures
-(L<DBIx::QuickORM::Manual::Joins>). See L</JOINS AND PREFETCH>.
+=item * InflateColumn: types
 
-=item InflateColumn: types
+The ORM picks each field's type from the type the database declares for it (L<DBIx::QuickORM::Manual::Types>).
 
-Chosen from each column's declared type. JSON, UUID, date, and timestamp
-columns inflate without being declared (C<TIME> does not). A type is a class
-that consumes L<DBIx::QuickORM::Role::Type> (L<DBIx::QuickORM::Manual::Types>).
-See L</INFLATION>.
+=item * txn_do, txn_scope_guard: C<txn>
 
-=item txn_do, txn_scope_guard: C<txn>
+A nested C<txn()> is always a savepoint (L<DBIx::QuickORM::Manual::Transactions>).
 
-C<txn> with a block, or C<txn> returning an object
-(L<DBIx::QuickORM::Txn>) to C<commit> or C<rollback>. A nested C<txn> is always a savepoint
-(L<DBIx::QuickORM::Manual::Transactions>). See L</TRANSACTIONS>.
+=item * deploy: schema building
 
-=item deploy: nothing
+An ORM class can describe its tables and create them
+(L<DBIx::QuickORM::Manual::SchemaBuilding>).
 
-The database is the only schema. Create tables with your own SQL or
-migration tool. See L</DEPLOYING>.
+=item * Independent result objects: one canonical copy per row
 
-=item Independent result objects: one canonical copy per row
+L<DBIx::QuickORM::Manual::Caching>.
 
-DBIx::Class gives each query a fresh object for the same row, and each
-writes the columns it changed. DBIx::QuickORM keeps one canonical copy of each
-row's data and rejects a write through a row object whose data it has
-superseded (L<DBIx::QuickORM::Manual::Caching>). See L</ONE COPY PER ROW>.
+=item * get_column, select and as, group_by: computed fields in C<fields>
 
-=item get_column, select and as, group_by: C<count> and computed columns
+L<DBIx::QuickORM::Manual::Aggregates>. C<< $row->get_column >> becomes C<raw_field()>.
 
-C<< $rs->get_column >> for an aggregate is a computed column in C<fields>,
-read from an L<DBIx::QuickORM::AggregateRow>
-(L<DBIx::QuickORM::Manual::Aggregates>). C<< $row->get_column >> is
-C<raw_field>. See L</COUNTS AND AGGREGATES>.
+=item * C<\'NOW()'>, C<\['? + 1', 2]>: C<sql()>
 
-=item C<\'NOW()'>, C<\['? + 1', 2]>: C<sql>
+L<DBIx::QuickORM::Manual::Values>.
 
-Literal SQL is C<sql(...)> from L<DBIx::QuickORM::Value>
-(L<DBIx::QuickORM::Manual::Values>). See L</LITERAL SQL>.
+=item * new_result, insert, in_storage: C<vivify>, C<insert>, C<is_in_db>
 
-=item new_result, insert, in_storage: C<vivify>, C<insert>, C<is_in_db>
+=item * find_or_create: C<find_or_insert>
 
-See L</CREATE, READ, UPDATE, DELETE>.
+=item * HashRefInflator: C<data_only>, C<bare>
 
-=item find_or_create: C<find_or_insert>
+=item * populate: C<insert_many>
 
-See L</CREATE, READ, UPDATE, DELETE>.
-
-=item HashRefInflator: C<data_only> (or C<bare>)
-
-L<DBIx::QuickORM::Manual::RowClasses/HASHREFS>. See L</PLAIN HASHREFS>.
-
-=item populate: C<insert_many>
-
-L<DBIx::QuickORM::Manual::BulkInsert>. See L</BULK WRITES>.
-
-=item discard_changes: C<refresh>
-
-See L</CREATE, READ, UPDATE, DELETE>.
+=item * discard_changes: C<refresh>
 
 =back
 
 =head1 DEFINING THE SCHEMA
 
-DBIx::Class, in three files (C<load_namespaces> finds Result classes on
-disk, but packages in one file register nothing).
-F<lib/My/Schema/Result/User.pm>:
+DBIx::Class, in three files. F<lib/My/Schema/Result/User.pm>:
 
 =for highlighter language=perl
 
@@ -184,10 +116,6 @@ F<lib/My/Schema/Result/User.pm>:
         },
         prefs => {
             data_type   => 'json',
-            is_nullable => 1,
-        },
-        referred_by => {
-            data_type   => 'integer',
             is_nullable => 1,
         },
         # read back after create, like the key
@@ -235,42 +163,31 @@ F<lib/My/Schema.pm>:
 
 DBIx::QuickORM:
 
-    my $orm = DBIx::QuickORM->new(credentials => {
-        dsn  => $dsn,
-        user => $user,
-        pass => $pass,
-    });    # scans the tables, columns, keys, and types
+    # scans the tables, fields, keys, and types
+    my $orm = DBIx::QuickORM->new(
+        credentials => {
+            dsn  => $dsn,
+            user => $user,
+            pass => $pass,
+        },
+    );
 
     my $alice = $orm->insert(users => {
         name  => 'Alice',
         email => 'alice@example.com',
         prefs => {theme => 'dark'},
     });
+    my $post  = $orm->insert(posts => {user_id => $alice->field('id'), title => 'Hello'});
 
-    my $post = $orm->insert(posts => {
-        user_id => $alice->field('id'),
-        title   => 'Hello',
-    });
+    my $author = $post->follow_fk('users')->only;                 # a scanned foreign key
+    my $year   = $alice->field('created')->datetime_ref->year;    # a lazy DateTime, from the field's type
 
-    my $author = $post->follow_fk('users')->only;                 # the foreign key was scanned, not declared
-    my $year   = $alice->field('created')->datetime_ref->year;    # a lazy DateTime, from the column's type
+A foreign key the database does not declare:
 
-Nothing is declared in Perl. To adjust a table or give its rows methods, see
-L</ROW METHODS> and L<DBIx::QuickORM::Manual::Classes>.
+This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
 
-A foreign key the database does not declare, such as C<audit_log.user_id>,
-is followed by naming its fields with C<via>. DBIx::Class declares it as it
-declares every relationship, with C<belongs_to> and C<has_many>.
-
-    my $entry = $orm->insert(audit_log => {
-        user_id => $alice->field('id'),
-        action  => 'login',
-    });
-
-    my $by = $entry->follow_fk('users', via => {user_id => 'id'})->only;
-
-To declare it once for every call, give it to C<new> with C<fks>. Then it is
-followed like a scanned one.
+    my $entry = $orm->insert(audit_log => {user_id => $alice->field('id'), action => 'login'});
+    my $by    = $entry->follow_fk('users', via => {user_id => 'id'})->only;    # named for this call
 
     my $logged = DBIx::QuickORM->new(
         credentials => {
@@ -278,15 +195,9 @@ followed like a scanned one.
             user => $user,
             pass => $pass,
         },
-        fks => {audit_log => {users => [{user_id => 'id'}]}},    # audit_log.user_id points at users.id
+        fks         => {audit_log => {users => [{user_id => 'id'}]}},    # declared for every call
     );
 
-    my $entry = $logged->insert(audit_log => {
-        user_id => $alice->field('id'),
-        action  => 'login',
-    });
-
-    my $who = $entry->follow_fk('users')->only;
     my @log = $logged->find(users => $alice->field('id'))->follow_fk('audit_log')->all;
 
 =head1 CONNECTING
@@ -298,22 +209,29 @@ DBIx::Class:
 
 DBIx::QuickORM:
 
-    my $orm = DBIx::QuickORM->new(credentials => {
-        dsn  => $dsn,
-        user => $user,
-        pass => $pass,
-    });
-
-    # a new handle each call
-    $orm = DBIx::QuickORM->new(
-        connect => sub { DBI->connect($dsn, $user, $pass, {RaiseError => 1}) },
+    my $orm = DBIx::QuickORM->new(
+        credentials => {
+            dsn  => $dsn,
+            user => $user,
+            pass => $pass,
+        },
     );
+    $orm = DBIx::QuickORM->new(connect => sub { DBI->connect($dsn, $user, $pass, {RaiseError => 1}) });
     $orm = DBIx::QuickORM->new(dbh => $dbh);    # a handle you already have
 
-Every form needs C<RaiseError> and C<AutoCommit> on, and C<credentials>
-turns both on itself. With C<dbh> the ORM cannot open a second connection, so
-a forked child, C<aside>, and C<forked> croak
-(L<DBIx::QuickORM::Manual::Background>).
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Every form needs C<RaiseError> and C<AutoCommit> on. C<credentials> turns both on.
+
+=item 2.
+
+With C<dbh> there is no second connection, so forking, C<aside()>, and C<forked()> croak (L<DBIx::QuickORM::Manual::Background>).
+
+=back
 
 =head1 CREATE, READ, UPDATE, DELETE
 
@@ -333,38 +251,36 @@ DBIx::QuickORM:
 
     my $alice = $orm->insert(users => {name => 'Alice'});
     my $found = $orm->find(users => $alice->field('id'));
-
-    # undef when there is none, and croaks on more than one
-    my $bob = $orm->handle('users')->where({email => 'bob@example.com'})->only;
+    my $bob   = $orm->handle('users')->where({email => 'bob@example.com'})->only;
 
     my $name = $alice->field('name');
     $alice->update({name => 'Alice Smith'});    # written now
     $alice->refresh;
     $alice->delete;
 
-C<single> warns and returns the first row when more than one matches, but
-C<only> croaks. C<find> takes the primary key only
-(L<DBIx::QuickORM::Manual::Keys>): there is no lookup by another unique
-constraint.
-
-C<find_or_create> is C<find_or_insert>, finding by the C<by> fields (the
-primary key by default):
-
     my $carol = $orm->find_or_insert(
-        users => {
-            name  => 'Carol',
-            email => 'carol@example.com',
-        },
-        by => ['email'],
+        users => {name => 'Carol', email => 'carol@example.com'},
+        by    => ['email'],
     );
-
-C<new_result>, C<insert>, and C<in_storage> are C<vivify>, C<insert>, and
-C<is_in_db>. A row not yet inserted changes with C<modify>:
 
     my $draft = $orm->vivify(users => {name => 'Draft'});    # not in the database yet
     $draft->modify({email => 'draft@example.com'});
     $draft->insert;
-    my $stored = $draft->is_in_db;    # true
+    my $stored = $draft->is_in_db;                           # true
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<only()> croaks when more than one row matches. C<single()> warns and returns the first.
+
+=item 2.
+
+C<find()> takes the primary key only (L<DBIx::QuickORM::Manual::Keys>).
+
+=back
 
 =head1 QUERIES
 
@@ -389,55 +305,48 @@ DBIx::Class:
 
 DBIx::QuickORM:
 
-    my $h = $orm->handle('posts')
-        ->where({views => {'>' => 5}})
-        ->order_by({-desc => 'views'})
-        ->limit(10)
-        ->offset(20);
+    my $h = $orm->handle('posts')->where({views => {'>' => 5}})->order_by({-desc => 'views'})->limit(10)->offset(20);
 
-    # and() adds to the condition, but where() replaces it
-    my $hellos = $h->and({title => {-like => 'Hello%'}});
+    my $hellos = $h->and({title => {-like => 'Hello%'}});    # and() adds to the condition, where() replaces it
 
-    my $count = $h->count;    # ignores limit and offset: every matching row
-    my @all = $h->all;    # runs the query and fetches every row
+    my $count = $h->count;    # ignores limit and offset, and counts every matching row
+    my @all   = $h->all;
     while (my $post = $h->next) {
         my $title = $post->field('title');
     }
     my $first = $h->first;
     my $it    = $h->iter;    # an independent cursor over the same rows
 
-C<count> ignores C<limit> and C<offset>, so it gives the total DBIx::Class's
-C<pager> would. DBIx::Class's C<count> applies C<rows> and C<offset>.
+    # a custom ResultSet method is a sub
+    sub popular { $_[0]->and({views => {'>' => 5}}) }
+    my $n = popular($hellos)->count;
 
-C<< $rs->next >> and C<< $rs->reset >> are C<< $h->next >> and
-C<< $h->reset >>. A handle runs its query once, on the first read, and keeps
-the rows until C<< $h->clear >>. Every read shares them. For independent
-cursors over the same rows, take iterators with C<iter>.
-
-Conditions take L<SQL::Abstract> syntax in both: DBIx::Class through
-L<SQL::Abstract::Classic> and its extensions, DBIx::QuickORM through
-L<SQL::Abstract> 2.x. The conditions shown work in both.
-
-A C<where> may also be SQL you write: a plain string is used as written, and
-C<sql()> adds binds (L<DBIx::QuickORM::Manual::Values/SQL>). C<and> and C<or>
-put either in parentheses. Never
-interpolate untrusted input into the string.
-
+    # SQL you write
     use DBIx::QuickORM::Value qw/sql/;
-
     my $titled = $h->and("title <> ''");
     my $short  = $h->and(sql('length(title) < ?', 8));
 
-A custom ResultSet class becomes a sub that takes a handle and returns a
-narrower one. Unlike C<search>, C<and> and C<or> croak on a handle with no
-C<where>. Start a condition with C<where>.
+B<NOTES:>
 
-    sub popular {
-        my ($posts) = @_;
-        return $posts->and({views => {'>' => 5}});
-    }
+=over 4
 
-    my $n = popular($hellos)->count;
+=item 1.
+
+A handle runs its query on the first read and keeps the rows until you call C<clear()>. C<next()>, C<all()>, and C<first()> share them.
+
+=item 2.
+
+C<and()> and C<or()> croak if the handle has no C<where()> condition.
+
+=item 3.
+
+Conditions are L<SQL::Abstract> 2.x syntax.
+
+=item 4.
+
+Never interpolate untrusted input into a SQL string. Use binds with C<sql()>.
+
+=back
 
 =head1 LITERAL SQL
 
@@ -453,9 +362,6 @@ DBIx::QuickORM:
     my $ida = $orm->insert(users => {name => 'Ida', created => sql('now()')});
     $orm->handle('posts')->where({id => $post_id})->update({views => sql('views + ?', 2)});
 
-C<sql()> takes the SQL and its binds, as a value or in a C<where>
-(L<DBIx::QuickORM::Manual::Values/SQL>).
-
 =head1 PLAIN HASHREFS
 
 DBIx::Class:
@@ -467,17 +373,23 @@ DBIx::Class:
 
 DBIx::QuickORM:
 
-    my @data  = $orm->handle('posts')->data_only->all;    # row_class(undef)
+    my @data  = $orm->handle('posts')->data_only->all;    # copies of the row cache's hashrefs
+    my @bare  = $orm->handle('posts')->bare->all;         # hashrefs the cache never sees
     my $title = $data[0]->{title};
 
-These hashrefs are the row cache's own copies. C<bare> gives hashrefs the
-cache never sees, like HashRefInflator's.
+B<NOTES:>
 
-For every query of a table, C<< row_classes => {posts => undef} >> when
-constructing the ORM. For every table, C<< row_class => undef >>
-(L<DBIx::QuickORM::Manual::RowClasses/HASHREFS>).
+=over 4
 
-L<DBIx::QuickORM::Manual::Optimizations> times both ORMs at these tasks.
+=item 1.
+
+To get hashrefs from every query of one table, pass C<< row_classes => {posts => undef} >> to C<new()>. For every table, pass C<< row_class => undef >> (L<DBIx::QuickORM::Manual::RowClasses>).
+
+=item 2.
+
+L<DBIx::QuickORM::Manual::Optimizations> times both ORMs.
+
+=back
 
 =head1 RELATIONSHIPS
 
@@ -491,20 +403,26 @@ DBIx::Class:
 
 DBIx::QuickORM:
 
-    # single: user_id reaches the users primary key
     my $author = $post->follow_fk('users')->only;
-    my @posts  = $author->follow_fk('posts')->all;    # multi: any number of posts
-    my $h      = $author->follow_fk('posts');         # a handle
+    my @posts  = $author->follow_fk('posts')->all;
+    my $h      = $author->follow_fk('posts');                      # a handle
     my $busy   = $h->and({views => {'>' => 5}})->count;
     my $new    = $author->insert_fk('posts', {title => 'New'});    # user_id is filled in
+    my $more   = $author->insert_many_fk('posts', {title => 'A'}, {title => 'B'});
 
-C<insert_many_fk> inserts several, as C<insert_many> does:
-C<< $author->insert_many_fk('posts', {title => 'A'}, {title => 'B'}) >>.
+B<NOTES:>
 
-The direction comes from the key. Narrow a C<follow_fk> handle with C<and>:
-C<where> replaces the whole condition, the key's part included. When two keys
-connect the same tables, C<link> picks one
-(L<DBIx::QuickORM::Manual::ForeignKeys>).
+=over 4
+
+=item 1.
+
+Narrow a C<follow_fk()> handle with C<and()>. C<where()> replaces the key's condition too.
+
+=item 2.
+
+When two keys link the same tables, C<link> picks one (L<DBIx::QuickORM::Manual::ForeignKeys>).
+
+=back
 
 =head1 JOINS AND PREFETCH
 
@@ -524,21 +442,26 @@ DBIx::Class:
 
 DBIx::QuickORM:
 
-    my @pairs = $orm->handle('posts')
-        ->join('users')
-        ->where({'users.name' => 'Alice'})
-        ->order_by('posts.id')
-        ->all;
+    my @pairs = $orm->handle('posts')->join('users')->where({'users.name' => 'Alice'})->order_by('posts.id')->all;
 
     for my $pair (@pairs) {
         my $title  = $pair->row('posts')->field('title');
         my $author = $pair->row('users')->field('name');
     }
 
-Fields are C<table.field>. The base table goes by its own name, and there is
-no C<me>. Results are flat: a user with two posts appears in two join rows,
-both holding the same user row object. C<left_join> is the LEFT JOIN
-(L<DBIx::QuickORM::Manual::Joins>).
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Join fields are named C<table.field>. There is no C<me> alias.
+
+=item 2.
+
+Results are flat. A user with two posts appears in two join rows, and both hold the same user row object.
+
+=back
 
 =head1 INFLATION
 
@@ -561,11 +484,47 @@ DBIx::QuickORM:
             user => $user,
             pass => $pass,
         },
-        types => {users => {prefs => undef}},    # prefs stays text
+        types       => {users => {prefs => undef}},    # prefs stays text
     );
 
-Types are chosen when the ORM is built, from each column's declared type.
-C<types> adjusts them. L<DBIx::QuickORM::Manual::Types> is how to write one.
+Types are a first-class part of QuickORM. They also apply to query values and
+computed fields:
+
+    my $since  = DateTime->now->subtract(days => 7);
+    my @recent = $orm->handle('users')->where({created => {'>' => $since}})->all;    # deflated to the column's format
+
+    my $newest = $orm->handle('users')->fields({newest => [max => 'created']})->first;
+    my $when   = $newest->field('newest')->datetime_ref;    # max() keeps the field's type
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+QuickORM gives a field its type from the database scan, so timestamp, JSON,
+UUID, and boolean fields inflate with nothing declared. DBIx::Class needs a component
+and column information in each result class.
+
+=item 2.
+
+A DateTime or a UUID string given to C<where()> is deflated as an insert
+deflates it. DBIx::Class does not deflate a DateTime given to C<search()>, so you format it
+yourself with the storage's C<datetime_parser()>.
+
+=item 3.
+
+C<min()>, C<max()>, and the functions in C<like_aggregates> keep the field's
+type, so their results inflate too. In DBIx::Class, values from
+C<get_column()> or from columns added with C<+select> come back as stored.
+
+=item 4.
+
+Every read of a field inflates the same way: C<field()>, C<fields()>, the
+rows of a join, and aggregate rows. C<raw_field()> gives the stored form when
+you want it.
+
+=back
 
 =head1 TRANSACTIONS
 
@@ -583,19 +542,25 @@ DBIx::QuickORM:
 
     $orm->txn(sub {
         $orm->insert(users => {name => 'Dave'});
-    });    # commits on return. An exception rolls back and is rethrown
+    });    # commits on return, rolls back and rethrows on an exception
 
     my $txn = $orm->txn;
     $orm->insert(users => {name => 'Eve'});
-    # or rollback. Unfinished when it goes out of scope: rolled back, with a warning
-    $txn->commit;
+    $txn->commit;    # rolled back, with a warning, if it goes out of scope first
 
-A C<txn> inside another is always a savepoint (DBIx::Class makes one only
-with C<< auto_savepoint => 1 >>). DuckDB has none and croaks. A root
-transaction starts with an empty row cache: rows read before it are not
-canonical inside it, so a write through one croaks until C<refresh>.
-C<cas_update> writes one without a refresh
-(L<DBIx::QuickORM::Manual::Transactions>).
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+A nested C<txn()> is always a savepoint. DuckDB has no savepoints, so a nested C<txn()> croaks there.
+
+=item 2.
+
+Rows read before a root transaction are not canonical inside it. A write through one croaks until you call C<refresh()> on it.
+
+=back
 
 =head1 BULK WRITES
 
@@ -607,17 +572,23 @@ DBIx::Class:
 
 DBIx::QuickORM:
 
-    $orm->insert_many(users => [{name => 'Fay'}, {name => 'Gus'}]);    # void context: nothing read back
+    $orm->insert_many(users => [{name => 'Fay'}, {name => 'Gus'}]);    # in void context, nothing is read back
     my $changed = $orm->handle('posts')->where({views => 0})->update({views => 1});
     my $removed = $orm->handle('posts')->where({views => {'<' => 0}})->delete;
 
-Like C<populate>, C<insert_many> in void context only inserts. Otherwise it
-returns an arrayref of the new rows, or with C<< count => 1 >> how many it
-inserted (L<DBIx::QuickORM::Manual::BulkInsert>).
+B<NOTES:>
 
-Neither updates the row objects you hold. DBIx::Class's keep their old
-values. DBIx::QuickORM's stop being canonical, so a write through one croaks
-until C<refresh>.
+=over 4
+
+=item 1.
+
+Outside void context, C<insert_many()> returns the new rows (L<DBIx::QuickORM::Manual::BulkInsert>).
+
+=item 2.
+
+After a bulk write, the row objects you hold stop being canonical, so a write through one croaks until you call C<refresh()> on it.
+
+=back
 
 =head1 COUNTS AND AGGREGATES
 
@@ -644,25 +615,19 @@ DBIx::QuickORM:
     use DBIx::QuickORM::Value qw/sql/;
 
     my $n   = $orm->handle('posts')->count;
-    my $top = $orm->handle('posts')
-        ->fields({top => [max => 'views']})
-        ->only
-        ->field('top');
+    my $top = $orm->handle('posts')->fields({top => [max => 'views']})->only->field('top');
 
     my @per_user = $orm->handle('posts')
         ->group_by('user_id')
         ->fields({
             user_id => 'user_id',
             posts   => [count => '*'],
-            views   => sql('SUM(views)'),    # any SQL
+            views   => sql('SUM(views)'),
         })
         ->order_by('user_id')
         ->all;
 
     my $posts = $per_user[0]->field('posts');
-
-A computed column is named once, in C<fields>. There is no separate C<as>
-(L<DBIx::QuickORM::Manual::Aggregates>).
 
 =head1 ONE COPY PER ROW
 
@@ -678,31 +643,27 @@ DBIx::Class:
 
 DBIx::QuickORM:
 
-    my $first = $orm->find(users => $id);
-
-    # a second object over the same canonical copy of the data
-    my $second = $orm->find(users => $id);
+    my $first  = $orm->find(users => $id);
+    my $second = $orm->find(users => $id);    # a second object over the same canonical data
 
     $first->update({name => 'Ann'});
+    my $old     = $second->field('name');     # still the name $second read
+    my $current = $second->is_canon;          # false: $first's write superseded it
 
-    # still the name $second read
-    my $old = $second->field('name');
+    my $ok = eval { $second->update({email => 'b@example.com'}); 1 };    # croaks
 
-    # false: $first's write superseded the data $second holds
-    my $current = $second->is_canon;
-
-    # croaks: $second is not canonical
-    my $ok = eval { $second->update({email => 'b@example.com'}); 1 };
-
-    # Ann, and canonical again
-    $second->refresh;
+    $second->refresh;                                # Ann, and canonical again
     $second->update({email => 'b@example.com'});
 
-DBIx::Class has no identity map (one object per row): each C<find> is a new
-object, and each object writes the columns it changed, so both updates
-survive. DBIx::QuickORM keeps one canonical copy of the data and refuses a
-write through an object it has superseded. C<cas_update> writes such a row
-safely by comparing with the database (L<DBIx::QuickORM::Manual::Caching>).
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<cas_update()> writes a stale row by comparing with the database (L<DBIx::QuickORM::Manual::Caching>).
+
+=back
 
 =head1 ROW METHODS
 
@@ -739,15 +700,11 @@ DBIx::QuickORM:
 
     my $label = $orm->find(users => $id)->display_name;
 
-C<row_classes> names a class per table, C<row_class> one for every table
-(L<DBIx::QuickORM::Manual::RowClasses>).
-
-To skip listing them, name the classes after the tables, as
-C<load_namespaces> does: C<users> gets C<My::Rows::Users>, when that module
-exists.
+For row classes named after the tables, as C<load_namespaces()> does, pass
+C<row_namespace>. The C<users> table gets C<My::Rows::Users>:
 
     my $named = DBIx::QuickORM->new(
-        credentials => {
+        credentials   => {
             dsn  => $dsn,
             user => $user,
             pass => $pass,
@@ -755,24 +712,22 @@ exists.
         row_namespace => 'My::Rows',
     );
 
-Or define the ORM as a package (L<DBIx::QuickORM::DSL>), with table
-adjustments too. C<tables> names a namespace, and every module
-under it is loaded. F<lib/My/ORM.pm>:
+Or let an ORM class find table classes (L<DBIx::QuickORM::Manual::OrmClasses>).
+F<lib/My/Blog.pm>:
 
-    package My::ORM;
+    package My::Blog;
     use DBIx::QuickORM::DSL ':orm';
 
     orm { tables 'My::Tables' };
 
     1;
 
-Each module's C<table> block names its table, and its C<row> block makes the
-module that table's row class. F<lib/My/Tables/Users.pm>:
+F<lib/My/Tables/Users.pm>:
 
     package My::Tables::Users;
     use DBIx::QuickORM::DSL qw/:table :row/;
 
-    table { name 'users' };
+    table 'users';
     row { parent };
 
     sub display_name {
@@ -782,26 +737,40 @@ module that table's row class. F<lib/My/Tables/Users.pm>:
 
     1;
 
-C<< My::ORM->new >> takes the connection arguments, and its C<users> rows
-are C<My::Tables::Users> objects (L<DBIx::QuickORM::Manual::Classes>).
-
-=head1 DEPLOYING
+=head1 SCHEMA BUILDING
 
 DBIx::Class:
 
     $schema->deploy;    # CREATE TABLE from the Result classes
 
-DBIx::QuickORM:
+DBIx::QuickORM, with C<My::ORM> from L<DBIx::QuickORM::Manual::DocSchema>:
 
-    $dbh->do($_) for @create_statements;    # your own SQL, or your migration tool
-    my $orm = DBIx::QuickORM->new(dbh => $dbh, rescan => 1);    # scans what is there now
+    # creates the tables, then scans them
+    my $orm = My::ORM->new(
+        credentials => {
+            dsn  => $dsn,
+            user => $user,
+            pass => $pass,
+        },
+        deploy      => 1,
+    );
 
-Nothing in Perl describes the tables, so there is nothing to deploy from.
+    # or get only the SQL
+    my $sql = My::ORM->build_sql(dialect => 'postgresql', pretty => 1);
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The ORM still reads every table from the database. The schema code only writes the SQL (L<DBIx::QuickORM::Manual::SchemaBuilding>).
+
+=back
 
 =head1 WHAT YOU WRITE YOURSELF
 
-C<create> with related rows: insert the row, then its related rows with
-C<insert_many_fk>, in a transaction (L<DBIx::QuickORM::Manual::Transactions>).
+To create a row with related rows:
 
     my $zed = $orm->txn(sub {
         my $zed = $orm->insert(users => {name => 'Zed'});
@@ -809,11 +778,7 @@ C<insert_many_fk>, in a transaction (L<DBIx::QuickORM::Manual::Transactions>).
         return $zed;
     });
 
-Cascading deletes: DBIx::QuickORM does not cascade. Let the database do it:
-declare the foreign key with C<ON DELETE CASCADE> in the schema
-(C<< user_id INTEGER REFERENCES users (id) ON DELETE CASCADE >>).
-
-Or delete the children first, in a transaction:
+Cascading deletes, without C<ON DELETE CASCADE> in the schema:
 
     $orm->txn(sub {
         $zed->refresh;    # read before the transaction, so not canonical in it
@@ -821,19 +786,196 @@ Or delete the children first, in a transaction:
         $zed->delete;
     });
 
-Without either, deleting a referenced row croaks with the database's foreign
-key error. DBIx::Class's C<has_many> cascade deletes the related rows after
-the parent, so it only helps without a foreign key constraint.
+B<NOTES:>
 
-Also without an equivalent: C<many_to_many> (join through the link table),
-C<update_or_create>, components, and C<resultset_attributes>.
-For the SQL as it runs, L<DBI>'s C<DBI_TRACE> stands in for C<DBIC_TRACE>.
+=over 4
 
-=cut
+=item 1.
 
-1;
+DBIx::QuickORM never cascades. If you use neither form, deleting a referenced row croaks with the database's error.
 
-__END__
+=item 2.
+
+These have no equivalent: C<many_to_many()> (join through the link table instead), C<update_or_create()>, components, and C<resultset_attributes()>.
+
+=item 3.
+
+C<DBI_TRACE> stands in for C<DBIC_TRACE>.
+
+=back
+
+=head1 PERFORMANCE COMPARISONS
+
+These are the measured differences between QuickORM and DBIx::Class on each
+database, from the runs described in
+L<DBIx::QuickORM::Manual::Optimizations/"THE NUMBERS">. Each rate is one over
+the median time.
+
+=head2 Operations
+
+=over 4
+
+=item * The tables are HTML. They show on MetaCPAN and other HTML views of this page, not in C<perldoc>.
+
+=item * Each database has a QuickORM (QORM) and a DBIx::Class (DBIC) column. The higher rate is in bold. Rates within 2% of each other are a tie, both in italics.
+
+=item * The tables cover the latest version of each database measured: MariaDB 13.1, MySQL 26.10, PostgreSQL 18, and SQLite. Older versions measured within a few percent of these.
+
+=item * Rates are in thousands a second unless marked: C</s> for under a thousand a second, C<m/s> for millions. The startup table marks every rate. Rows that read or insert many rows count rows a second. The others count operations a second.
+
+=item * Most rows compare the default forms, row objects on both sides. The C<bare()> row compares QuickORM's hashrefs with DBIx::Class's HashRefInflator.
+
+=back
+
+Where QuickORM is not faster:
+
+=over 4
+
+=item * HashRefInflator is 1.16x to 1.36x faster than C<data_only()>, which hands out copies. C<< data_only(canonical => 1) >> is 1.07x to 1.18x faster than HashRefInflator, and C<bare()> 1.24x to 1.62x.
+
+=item * Reading a DateTime is even (0.98x to 1.00x), except on SQLite (1.08x). Both ORMs spend nearly all the time building the DateTime.
+
+=item * One UPDATE of 1000 rows is even on MariaDB and MySQL (1.02x). The database does most of the work. It is 1.13x on PostgreSQL and 1.21x on SQLite.
+
+=back
+
+=begin html
+
+<table border="1" cellspacing="0" cellpadding="4">
+<thead>
+<tr><th rowspan="2">Operation</th><th colspan="2">MariaDB</th><th colspan="2">MySQL</th><th colspan="2">PostgreSQL</th><th colspan="2">SQLite</th><th rowspan="2">What it measures</th></tr>
+<tr><th>QORM</th><th>DBIC</th><th>QORM</th><th>DBIC</th><th>QORM</th><th>DBIC</th><th>QORM</th><th>DBIC</th></tr>
+</thead>
+<tbody>
+<tr><td><code>find(pk)</code></td><td><strong>56.5</strong></td><td>6.31</td><td><strong>43.1</strong></td><td>5.93</td><td><strong>54.7</strong></td><td>6.39</td><td><strong>73.2</strong></td><td>6.60</td><td>find() by primary key</td></tr>
+<tr><td><code>all()</code></td><td><strong>693</strong></td><td>573</td><td><strong>629</strong></td><td>517</td><td><strong>606</strong></td><td>540</td><td><strong>655</strong></td><td>565</td><td>Rows fetched as row objects</td></tr>
+<tr><td><code>bare()</code></td><td><strong>1.59m/s</strong></td><td>986</td><td><strong>1.31m/s</strong></td><td>845</td><td><strong>1.15m/s</strong></td><td>922</td><td><strong>1.38m/s</strong></td><td>971</td><td>Rows as hashrefs, no cache</td></tr>
+<tr><td><code>next()</code></td><td><strong>440</strong></td><td>234</td><td><strong>403</strong></td><td>224</td><td><strong>410</strong></td><td>226</td><td><strong>424</strong></td><td>230</td><td>Rows walked with an iterator</td></tr>
+<tr><td><code>follow_fk() to one</code></td><td><strong>16.0</strong></td><td>5.07</td><td><strong>14.0</strong></td><td>4.74</td><td><strong>14.0</strong></td><td>5.07</td><td><strong>16.6</strong></td><td>5.16</td><td>A post&#x27;s author, by foreign key</td></tr>
+<tr><td><code>follow_fk() to many</code></td><td><strong>12.5</strong></td><td>4.78</td><td><strong>10.7</strong></td><td>4.29</td><td><strong>11.5</strong></td><td>4.74</td><td><strong>12.6</strong></td><td>4.90</td><td>A user&#x27;s 10 posts, by foreign key</td></tr>
+<tr><td><code>join()</code></td><td><strong>69.6</strong></td><td>21.9</td><td><strong>67.1</strong></td><td>20.9</td><td><strong>65.3</strong></td><td>20.8</td><td><strong>65.7</strong></td><td>21.5</td><td>Rows of posts joined to authors</td></tr>
+<tr><td><code>group_by()</code></td><td><strong>947/s</strong></td><td>616/s</td><td><strong>164/s</strong></td><td>148/s</td><td><strong>463/s</strong></td><td>366/s</td><td><strong>648/s</strong></td><td>475/s</td><td>GROUP BY into 1000 groups</td></tr>
+<tr><td><code>count()</code></td><td><strong>54.9</strong></td><td>6.90</td><td><strong>2.24</strong></td><td>1.74</td><td><strong>2.62</strong></td><td>1.90</td><td><strong>62.7</strong></td><td>7.30</td><td>count() queries</td></tr>
+<tr><td><code>DateTime field</code></td><td><i>42.2</i></td><td><i>43.0</i></td><td><i>41.3</i></td><td><i>41.3</i></td><td><i>42.3</i></td><td><i>42.2</i></td><td><strong>43.2</strong></td><td>40.0</td><td>Rows read for a DateTime</td></tr>
+<tr><td><code>JSON field</code></td><td><strong>320</strong></td><td>274</td><td><strong>261</strong></td><td>240</td><td><strong>295</strong></td><td>255</td><td><strong>303</strong></td><td>265</td><td>Rows read for a JSON value</td></tr>
+<tr><td><code>6 KB JSON read</code></td><td><strong>26.5</strong></td><td>14.0</td><td><strong>16.4</strong></td><td>10.7</td><td><strong>27.7</strong></td><td>14.3</td><td><strong>28.5</strong></td><td>14.8</td><td>Rows of 6 KB documents, JSON read</td></tr>
+<tr><td><code>insert()</code></td><td><strong>24.4</strong></td><td>9.64</td><td><strong>21.9</strong></td><td>8.40</td><td><strong>27.4</strong></td><td>8.65</td><td><strong>27.5</strong></td><td>9.11</td><td>Insert one row, get it back</td></tr>
+<tr><td><code>insert_many()</code></td><td><strong>127</strong></td><td>11.9</td><td><strong>96.3</strong></td><td>11.8</td><td><strong>96.1</strong></td><td>10.7</td><td><strong>168</strong></td><td>14.5</td><td>Insert many rows, get them back</td></tr>
+<tr><td><code>insert_many(), void</code></td><td><strong>177</strong></td><td>71.8</td><td><strong>150</strong></td><td>60.3</td><td><strong>128</strong></td><td>75.3</td><td><strong>285</strong></td><td>251</td><td>Insert many rows, nothing back</td></tr>
+<tr><td><code>update()</code></td><td><strong>23.3</strong></td><td>13.0</td><td><strong>17.6</strong></td><td>10.8</td><td><strong>17.6</strong></td><td>13.0</td><td><strong>20.1</strong></td><td>13.2</td><td>Update a fetched row</td></tr>
+<tr><td><code>update() of many</code></td><td><i>628/s</i></td><td><i>617/s</i></td><td><i>414/s</i></td><td><i>408/s</i></td><td><strong>362/s</strong></td><td>321/s</td><td><strong>5.49</strong></td><td>4.52</td><td>One UPDATE of 1000 rows</td></tr>
+<tr><td><code>txn()</code></td><td><strong>12.1</strong></td><td>7.34</td><td><strong>11.0</strong></td><td>6.40</td><td><strong>14.4</strong></td><td>7.61</td><td><strong>15.0</strong></td><td>8.27</td><td>A transaction holding one insert</td></tr>
+<tr><td><code>savepoint</code></td><td><strong>14.2</strong></td><td>8.15</td><td><strong>14.4</strong></td><td>7.74</td><td><strong>14.2</strong></td><td>7.35</td><td><strong>19.4</strong></td><td>7.77</td><td>A savepoint holding one insert</td></tr>
+</tbody>
+</table>
+
+=end html
+
+=head2 Startup
+
+Tables a second, for a fresh process that loads, builds, and finds one row.
+Plain DBIx::Class classes and Schema::Loader inflate nothing, like the scan
+without types.
+
+=over 4
+
+=item * At 100 tables, plain DBIx::Class classes start faster than any QuickORM form with types. The scan without types is faster than all of them.
+
+=item * At 1000 tables, every QuickORM form starts faster than either kind of DBIx::Class classes.
+
+=item * At 10,000 tables, the scan starts 12x to 14x faster than plain DBIx::Class classes, the scan without types 13x to 17x, and table classes 7.1x to 8.0x. DBIx::Class's rate fell from about 2,500 tables a second at 1000 tables to about 470.
+
+=item * DBIx::Class with inflation and Schema::Loader were not measured at 10,000 tables. Schema::Loader was not measured on MySQL at 1000 tables, where one run takes over 8 minutes.
+
+=item * The 10,000-table run used MariaDB 12.3, and did not cover MySQL.
+
+=back
+
+=begin html
+
+<table border="1" cellspacing="0" cellpadding="4">
+<thead>
+<tr><th>Setup</th><th>MariaDB</th><th>MySQL</th><th>PostgreSQL</th><th>SQLite</th><th>What it measures</th></tr>
+</thead>
+<tbody>
+<tr><th colspan="6">100 tables</th></tr>
+<tr><td>QORM scan, no types</td><td>1.74k/s</td><td>1.73k/s</td><td>1.55k/s</td><td>1.89k/s</td><td>Scan, no field types</td></tr>
+<tr><td>QORM scan</td><td>764/s</td><td>770/s</td><td>716/s</td><td>799/s</td><td>Scan, with field types</td></tr>
+<tr><td>QORM table classes</td><td>708/s</td><td>696/s</td><td>661/s</td><td>724/s</td><td>One class per table</td></tr>
+<tr><td>DBIC classes</td><td>1.22k/s</td><td>1.22k/s</td><td>1.14k/s</td><td>1.24k/s</td><td>Hand-written result classes</td></tr>
+<tr><td>DBIC + InflateColumn</td><td>686/s</td><td>683/s</td><td>666/s</td><td>708/s</td><td>Result classes with inflation</td></tr>
+<tr><td>DBIC Schema::Loader</td><td>78.5/s</td><td>20.6/s</td><td>86.7/s</td><td>195/s</td><td>Classes made at startup</td></tr>
+<tr><th colspan="6">1,000 tables</th></tr>
+<tr><td>QORM scan, no types</td><td>6.15k/s</td><td>6.82k/s</td><td>6.72k/s</td><td>8.55k/s</td><td>Scan, no field types</td></tr>
+<tr><td>QORM scan</td><td>4.08k/s</td><td>4.31k/s</td><td>4.32k/s</td><td>4.93k/s</td><td>Scan, with field types</td></tr>
+<tr><td>QORM table classes</td><td>2.78k/s</td><td>2.97k/s</td><td>2.90k/s</td><td>3.08k/s</td><td>One class per table</td></tr>
+<tr><td>DBIC classes</td><td>2.52k/s</td><td>2.57k/s</td><td>2.51k/s</td><td>2.57k/s</td><td>Hand-written result classes</td></tr>
+<tr><td>DBIC + InflateColumn</td><td>1.88k/s</td><td>1.88k/s</td><td>1.86k/s</td><td>1.88k/s</td><td>Result classes with inflation</td></tr>
+<tr><td>DBIC Schema::Loader</td><td>13.6/s</td><td>&ndash;</td><td>83.7/s</td><td>149/s</td><td>Classes made at startup</td></tr>
+<tr><th colspan="6">10,000 tables</th></tr>
+<tr><td>QORM scan, no types</td><td>6.21k/s</td><td>&ndash;</td><td>7.03k/s</td><td>7.86k/s</td><td>Scan, no field types</td></tr>
+<tr><td>QORM scan</td><td>5.61k/s</td><td>&ndash;</td><td>6.15k/s</td><td>6.79k/s</td><td>Scan, with field types</td></tr>
+<tr><td>QORM table classes</td><td>3.37k/s</td><td>&ndash;</td><td>3.58k/s</td><td>3.76k/s</td><td>One class per table</td></tr>
+<tr><td>DBIC classes</td><td>471/s</td><td>&ndash;</td><td>475/s</td><td>469/s</td><td>Hand-written result classes</td></tr>
+</tbody>
+</table>
+
+=end html
+
+=head2 Schema::Loader
+
+Schema::Loader is by far the slowest way to start. At 1000 tables it took
+6.7 s on SQLite, 12 s on PostgreSQL, and 74 s on MariaDB. That is 33x to 301x
+the time of a QuickORM scan, and 17x to 186x the time of hand-written
+DBIx::Class classes. On MySQL it took 4.8 s at only 100 tables.
+
+Its time, and how many times longer it took than the QuickORM scan, the scan
+without types, and plain hand-written DBIx::Class classes:
+
+At 10 tables:
+
+=over 4
+
+
+=item * MariaDB 13.1: 0.19 s, 1.7x the scan, 4.1x the scan without types, 3.0x plain DBIx::Class classes
+
+
+=item * MySQL 26.10: 0.24 s, 1.9x the scan, 4.7x the scan without types, 3.7x plain DBIx::Class classes
+
+=item * PostgreSQL 18: 0.27 s, 2.1x the scan, 4.5x the scan without types, 3.9x plain DBIx::Class classes
+
+=item * SQLite: 0.17 s, 1.4x the scan, 3.5x the scan without types, 2.7x plain DBIx::Class classes
+
+=back
+
+At 100 tables:
+
+=over 4
+
+
+=item * MariaDB 13.1: 1.3 s, 9.7x the scan, 22x the scan without types, 16x plain DBIx::Class classes
+
+
+=item * MySQL 26.10: 4.8 s, 37x the scan, 84x the scan without types, 59x plain DBIx::Class classes
+
+=item * PostgreSQL 18: 1.2 s, 8.3x the scan, 18x the scan without types, 13x plain DBIx::Class classes
+
+=item * SQLite: 0.51 s, 4.1x the scan, 9.7x the scan without types, 6.4x plain DBIx::Class classes
+
+=back
+
+At 1,000 tables:
+
+=over 4
+
+
+=item * MariaDB 13.1: 74 s, 301x the scan, 454x the scan without types, 186x plain DBIx::Class classes
+
+=item * PostgreSQL 18: 12 s, 52x the scan, 80x the scan without types, 30x plain DBIx::Class classes
+
+=item * SQLite: 6.7 s, 33x the scan, 58x the scan without types, 17x plain DBIx::Class classes
+
+=back
 
 =head1 SOURCE
 

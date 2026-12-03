@@ -3,7 +3,7 @@ package Developer::Dashboard::CLI::Help;
 use strict;
 use warnings;
 
-our $VERSION = '6.31';
+our $VERSION = '6.33';
 
 use Developer::Dashboard::InternalCLI ();
 
@@ -55,11 +55,11 @@ my %COMMANDS = (
             job            => [ 'd2 collector job <name>', 'Print the collector job definition.' ],
             output         => [ 'd2 collector output <name>', 'Print the latest collector output record.' ],
             inspect        => [ 'd2 collector inspect <name>', 'Print combined collector diagnostics.' ],
-            log            => [ 'd2 collector log [name]', 'Print one or all collector logs.' ],
+            log            => [ 'd2 collector log [name] [-t] [-f] [--tail <lines>|--tail=<lines>] [-n <lines>]', 'Print one or all collector logs.' ],
             run            => [ 'd2 collector run <name>', 'Run a configured collector once.' ],
             start          => [ 'd2 collector start <name>', 'Start one collector.' ],
-            stop           => [ 'd2 collector stop <name>', 'Stop one collector.' ],
-            restart        => [ 'd2 collector restart <name>', 'Restart one collector.' ],
+            stop           => [ 'd2 collector stop [name] [-o json|table] [--host <host>] [--port <port>] [--workers <count>] [--ssl|--no-ssl]', 'Stop one or all collectors.' ],
+            restart        => [ 'd2 collector restart [name] [-o json|table] [--host <host>] [--port <port>] [--workers <count>] [--ssl|--no-ssl]', 'Restart one or all collectors.' ],
         },
     },
     complete => {
@@ -132,11 +132,10 @@ my %COMMANDS = (
     init => { usage => 'd2 init', description => 'Initialize the user runtime and stage managed helper assets.' },
     jq => { usage => 'd2 jq [file] [query]', description => 'Query JSON input from a file or standard input.' },
     log => {
-        usage => 'd2 log [-t] [-f] [web|collector [name]] [--tail <lines>|--tail=<lines>] [-n <lines>]',
+        usage => 'd2 log [-t] [-f] [web] [--tail <lines>|--tail=<lines>] [-n <lines>]',
         description => 'Print, timestamp, follow, and tail dashboard or collector logs.',
         actions => {
             web       => [ 'd2 log web [-t] [-f] [--tail <lines>|--tail=<lines>] [-n <lines>]', 'Read, timestamp, follow, or tail the web service log.' ],
-            collector => [ 'd2 log collector [name] [-t] [-f] [--tail <lines>|--tail=<lines>] [-n <lines>]', 'Read, timestamp, follow, or tail one or all collector logs.' ],
         },
     },
     of => {
@@ -179,11 +178,10 @@ my %COMMANDS = (
     ps1 => { usage => 'd2 ps1 [options]', description => 'Render the shell prompt status line.', options => [] },
     propq => { usage => 'd2 propq [file] [query]', description => 'Query Java properties input.' },
     restart => {
-        usage => 'd2 restart [web|collector [name]] [options]',
+        usage => 'd2 restart [web] [options]',
         description => 'Restart dashboard services or collectors.',
         actions => {
             web       => [ 'd2 restart web [options]', 'Restart the web service.' ],
-            collector => [ 'd2 restart collector [name]', 'Restart one or all collectors.' ],
         },
     },
     serve => {
@@ -220,11 +218,10 @@ my %COMMANDS = (
     },
     source => { usage => 'd2 source --files', description => 'List installed d2 source files.' },
     stop => {
-        usage => 'd2 stop [web|collector [name]]',
+        usage => 'd2 stop [web]',
         description => 'Stop dashboard services or collectors.',
         actions => {
             web       => [ 'd2 stop web', 'Stop the web service.' ],
-            collector => [ 'd2 stop collector [name]', 'Stop one or all collectors.' ],
         },
     },
     tomq => { usage => 'd2 tomq [file] [query]', description => 'Query TOML input from a file or standard input.' },
@@ -251,9 +248,9 @@ my %ACTION_ORDER = (
     indicator           => [qw(set list refresh-core)],
     page                => [qw(new save list show encode decode urls render source)],
     path                => [qw(resolve locate cdr complete-cdr add del rm project-root list)],
-    restart             => [qw(web collector)],
-    stop                => [qw(web collector)],
-    log                 => [qw(web collector)],
+    restart             => [qw(web)],
+    stop                => [qw(web)],
+    log                 => [qw(web)],
     serve               => [qw(logs workers)],
     shell               => [qw(bash zsh sh ps powershell pwsh)],
     skills              => [qw(install uninstall enable disable list usage)],
@@ -282,14 +279,14 @@ my %OPTIONS = (
     paths                     => [qw(--output -o)],
     ps1                       => [qw(--jobs --cwd --mode --color --no-color --max-age --width --no-indicators --no-no-indicators)],
     'restart web'             => [qw(--output -o --host --port --workers --ssl --no-ssl)],
-    'restart collector'       => [qw(--output -o --host --port --workers --ssl --no-ssl)],
     restart                   => [qw(--output -o --host --port --workers --ssl --no-ssl)],
     'stop web'                => [qw(--output -o --host --port --workers --ssl --no-ssl)],
-    'stop collector'          => [qw(--output -o --host --port --workers --ssl --no-ssl)],
     stop                      => [qw(--output -o --host --port --workers --ssl --no-ssl)],
     'log web'                 => [qw(-t -f -n --tail)],
-    'log collector'           => [qw(-t -f -n --tail)],
     log                       => [qw(-t -f -n --tail)],
+    'collector log'           => [qw(-t -f -n --tail)],
+    'collector stop'          => [qw(--output -o --host --port --workers --ssl --no-ssl)],
+    'collector restart'       => [qw(--output -o --host --port --workers --ssl --no-ssl)],
     'serve logs'              => [qw(-t -f -n --tail)],
     'serve workers'           => [qw(--host --port)],
     serve                     => [qw(--host --port --workers --ssl --no-ssl --editor --no-editor --endit --no-endit --indicator --no-indicator --indicators --no-indicators --foreground --no-foreground)],

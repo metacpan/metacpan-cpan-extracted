@@ -50,7 +50,7 @@ do_for_all_dbs {
 
     subtest replaced_by_a_write => sub {
         my $one  = $orm->find(people => 3);
-        my $copy = $orm->refresh_row(people => 3, data => 1);
+        my $copy = $orm->refresh_row(people => 3, data => 1, canonical => 1);
         $orm->update_row(people => $copy, {name => 'z'});
         my $line = __LINE__ - 1;    # the call above
         is($one->canon_status, {cause => 'replaced', by => frame_at('DBIx::QuickORM::update_row', $line)}, "A write elsewhere replaces the copy, naming the write");

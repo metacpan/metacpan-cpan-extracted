@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Network;
-$Bitcoin::Crypto::Network::VERSION = '4.005';
+$Bitcoin::Crypto::Network::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -158,7 +158,7 @@ sub get
 # - code in valid constants of the network below
 # - provide resources that will confirm these constant values (in the merge request)
 # - add your network to the POD documentation below
-# - add your network to test file 17-predefined-networks.t
+# - add your network to test file predefined-networks.t
 
 ### BITCOIN
 
@@ -277,7 +277,6 @@ Bitcoin::Crypto::Network - Network management class
 
 	Bitcoin::Crypto::Network->get->name; # 'Bitcoin Mainnet'
 
-	# by default there are two networks specified
 	# find() without arguments returns a list of all network ids
 
 	Bitcoin::Crypto::Network->find; # list of strings
@@ -362,9 +361,9 @@ but some functions of the system will refuse to work without them.
 	my %config = (
 		id             => "(*) string identifier for the network, eg. 'bitcoin'",
 		name           => "(*) human-readable network name, eg. 'Bitcoin Mainnet'",
-		p2pkh_byte     => "(*) p2pkh address prefix byte, eg. 0x00",
-		wif_byte       => "(*) WIF private key prefix byte, eg. 0x80",
-		p2sh_byte      => "p2sh address prefix byte, eg. 0x05",
+		p2pkh_byte     => "(*) p2pkh address prefix byte, eg. \x00",
+		wif_byte       => "(*) WIF private key prefix byte, eg. "\x80",
+		p2sh_byte      => "p2sh address prefix byte, eg. "\x05",
 		segwit_hrp     => "segwit native address human readable part, eg. 'bc'",
 
 		extprv_version        => "version prefix of serialized extended private keys, eg. 0x0488ade4",

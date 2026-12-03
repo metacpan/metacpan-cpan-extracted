@@ -19,30 +19,34 @@ do_for_pg {
     $db->connect->do($SCHEMA);
     my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
 
-    my $alice_id = $orm->insert(users => {name => 'Alice'})->field('id');
-    $orm->insert(posts => {user_id => $alice_id, title => "Post $_"}) for 1 .. 3;
+    my $ann_id = $orm->insert(users => {name => 'Ann'})->field('id');
+    $orm->insert(posts => {user_id => $ann_id, title => "Post $_"}) for 1 .. 3;
 
     # ASYNC
-    my $it = $orm->handle('posts')->order_by('id')->async->iter;    # the query starts, and iter returns at once
-    do_something_else() until $it->ready;                           # polls, and collects the result when ready
-    my @posts = $it->all;
+    {
+        my $it = $orm->handle('posts')->order_by('id')->async->iter;    # starts the query, returns at once
 
-    is([map { $_->field('title') } @posts], ['Post 1', 'Post 2', 'Post 3'], "an async query returns its rows");
+        do_something_else() until $it->ready;                           # polls
 
-    my $pending = $orm->handle('posts')->async->iter;
-    # croaks: an async query is pending on this connection
-    my $count = eval { $orm->handle('users')->count };
-    my @rows  = $pending->all;                                      # collected, and the connection is free again
+        my @posts = $it->all;
 
-    is($count, undef, "another query croaks while the async query is pending");
-    is(scalar(@rows),                3, "the pending query is collected");
-    is($orm->handle('users')->count, 1, "and the connection is free again");
+        my $pending = $orm->handle('posts')->async->iter;
+
+        my $count = eval { $orm->handle('users')->count };              # croaks because the connection is busy
+
+        my @rows = $pending->all;                                       # once the rows are collected, the connection is free again
+
+        is([map { $_->field('title') } @posts], ['Post 1', 'Post 2', 'Post 3'], "an async query returns its rows");
+        is($count,                              undef,                          "another query croaks while one is pending");
+        is(scalar(@rows),                       3,                              "the pending query is collected");
+        is($orm->handle('users')->count,        1,                              "and the connection is free again");
+    }
 
     # ASIDE
     {
-        my $aside = $orm->handle('posts')->aside->iter;    # on a second connection
-        my $count = $orm->handle('users')->count;          # the ORM's own connection is free meanwhile
-        my @posts = $aside->all;                           # the second connection closes
+        my $aside = $orm->handle('posts')->aside->iter;                 # on a second connection
+        my $count = $orm->handle('users')->count;                       # the ORM's connection is free meanwhile
+        my @posts = $aside->all;                                        # the second connection closes
 
         is($count,         1, "the ORM's connection answers while the aside query runs");
         is(scalar(@posts), 3, "and the aside query returns its rows");
@@ -50,77 +54,80 @@ do_for_pg {
 
     # FORKED
     {
-        # in a child process, on its own connection
-        my $forked = $orm->handle('posts')->forked->iter;
+        my $forked = $orm->handle('posts')->forked->iter;               # in a child process, on its own connection
         my $count  = $orm->handle('users')->count;
-        my @posts  = $forked->all;                          # the child sent the rows and exited
+        my @posts  = $forked->all;                                      # the child sent the rows and exited
 
         is($count,         1, "the ORM's connection answers while the forked query runs");
         is(scalar(@posts), 3, "and the forked query returns its rows");
     }
 
-    # ON THE HANDLE OR A NEW ITERATOR
+    # ONE QUERY PER HANDLE
     {
         my $h = $orm->handle('users')->async;
-        do_something_else() until $h->ready;                # the first call starts the query
-        my @users = $h->all;                                # that same query's rows
+        do_something_else() until $h->ready;                            # the first read starts the query
+        my @users = $h->all;                                            # that query's rows
 
-        my $it = $h->iter;                                  # a new iterator over the same query
-        $h->clear;                                          # the next read starts another query
+        my $it = $h->iter;                                              # a new iterator over the same query
+        $h->clear;                                                      # the next read starts a new query
 
         is(scalar(@users),   1, "the handle's ready and all share its query");
         is(scalar($it->all), 1, "and iter reads the same rows");
         is(scalar($h->all),  1, "after clear the handle queries again");
     }
 
-    # AND TRANSACTIONS
+    # TRANSACTIONS
     {
-        # aside and forked: start before the transaction, read after it
+        # start aside and forked queries before the transaction, and read them after it
         my $posts = $orm->handle('posts')->aside->iter;
 
         $orm->txn(sub {
-            $orm->insert(users => {name => 'Zoe'});    # another table meanwhile
+            $orm->insert(users => {name => 'Zoe'});
 
-            my @mine = $orm->handle('posts')->async->iter->all;    # async: the transaction's own connection, sees its writes
+            # async runs on the transaction's connection, and sees its writes
+            my @mine = $orm->handle('posts')->async->iter->all;
         });
 
-        my @posts = $posts->all;
+        my @later = $posts->all;
 
-        # croaks: aside and forked cannot start, or be read, inside a transaction
+        # aside croaks inside a transaction
         my $ok = eval {
             $orm->txn(sub { $orm->handle('posts')->aside->iter });
             1;
         };
 
-        ok(scalar(@posts), "an aside query started before a transaction is read after it");
+        is(scalar(@later), 3, "an aside query started before a transaction is read after it");
         ok(!$ok, "starting one inside a transaction croaks");
     }
 
     # ERRORS
-    # a scalar reference: a handle over SQL you write
-    my $bad = $orm->handle(\'SELECT * FROM no_such_table')->async->iter;
-    # the database error is thrown here, and again on every later read
-    my $rows = eval { [$bad->all] };
+    {
+        my $bad = $orm->handle(\'SELECT * FROM no_such_table')->async->iter;
 
-    is($rows, undef, "a failed query throws on collection");
-    like($@,               qr/no_such_table/, "the database's error");
-    like(dies { $bad->next }, qr/no_such_table/, "and again on a later read");
+        my $rows = eval { [$bad->all] };    # the database error is thrown here, and on every later read
+
+        is($rows, undef, "a failed query throws on collection");
+        like($@,                  qr/no_such_table/, "the database's error");
+        like(dies { $bad->next }, qr/no_such_table/, "and again on a later read");
+    }
 
     # FORKING YOUR OWN PROCESS
-    my $parent = $orm->connection;
+    {
+        my $parent = $orm->connection;
 
-    my $pid = fork // die "Could not fork: $!";
-    unless ($pid) {
-        my $count = $orm->handle('users')->count;    # the ORM reconnects in the child by itself
-        exit($count ? 0 : 1);
+        my $pid = fork // die "Could not fork: $!";
+        unless ($pid) {
+            my $count = $orm->handle('users')->count;    # the child reconnects by itself
+            exit($count ? 0 : 1);
+        }
+        waitpid($pid, 0);
+
+        is($?, 0, "the child queried through its own connection");
+        ref_is($orm->connection, $parent, "and the parent kept its own");
     }
-    waitpid($pid, 0);
-
-    is($?, 0, "the child queried through its own connection");
-    ref_is($orm->connection, $parent, "and the parent kept its own");
 };
 
-# BACKEND SUPPORT, on every database
+# DATABASES WITHOUT ASYNC SUPPORT, on every database
 do_for_all_dbs {
     my ($db, $set) = @_;
 
@@ -131,12 +138,12 @@ do_for_all_dbs {
     $setup->disconnect;
     my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
 
-    my $it = $orm->handle('posts')->order_by('id')->maybe_async->iter;    # async where the database can, otherwise an ordinary query
+    my $it = $orm->handle('posts')->order_by('id')->maybe_async->iter;    # async if the database supports it, an ordinary query if not
 
-    do_something_else() until $it->ready;                                 # the same iterator API either way
+    do_something_else() until $it->ready;                                 # the same API either way
     my @rows = $it->all;
 
-    is([map { $_->field('id') } @rows], [1, 2, 3], "the rows arrive through either iterator");
+    is([map { $_->field('id') } @rows], [1, 2, 3], "the rows arrive either way");
 };
 
 done_testing;

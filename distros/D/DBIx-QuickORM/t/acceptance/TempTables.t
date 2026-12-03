@@ -116,7 +116,7 @@ do_for_all_dbs {
         isa_ok($t, ['DBIx::QuickORM::Source::Table::Temp'], "A block builds the table and returns it");
         like($t->name, qr/^qorm_tmp_\d+_[0-9a-f]{8}\z/, "with a made-up name");
         is($t->kind, 'table', "a table");
-        ok($orm->db_map->table($t->name)->{temp}, "It is in the map, marked temporary");
+        ok($orm->db_map->table_ref($t->name)->{temp}, "It is in the map, marked temporary");
         is($orm->db_map->pk($t->name), ['id'], "with the primary key the database reports");
 
         my $builder = $orm->temp_table(name => 'chained');
@@ -135,7 +135,7 @@ do_for_all_dbs {
 
         my $q   = $dialect->quote_identifier('from_sql');
         my $raw = $orm->temp_table(\"CREATE TEMPORARY TABLE $q (id INTEGER NOT NULL PRIMARY KEY, label VARCHAR(10))", name => 'from_sql');
-        is([sort keys %{$orm->db_map->table('from_sql')->{fields}}], ['id', 'label'], "SQL creates it, and the database reports its fields");
+        is([sort keys %{$orm->db_map->table_ref('from_sql')->{fields}}], ['id', 'label'], "SQL creates it, and the database reports its fields");
         ok($raw->handle->insert({id => 1, label => 'x'}), "and it takes rows");
 
         is([$orm->temp_tables],         [sort $t->name, 'chained', 'from_sql'], "temp_tables lists them");
@@ -145,6 +145,20 @@ do_for_all_dbs {
         my $rc = $orm->temp_table(sub { $_[0]->add_column('id', {db_type => 'integer', primary_key => 1})->row_class('DBIx::QuickORM::Row') });
         isa_ok($rc->handle->insert({id => 1}), ['DBIx::QuickORM::Row'], "row_class() gives the table its row class");
         $rc->drop;
+
+        my $cols = $orm->temp_table(
+            {
+                user_id => {db_type => 'integer', not_null => 1, references => ['users', 'id']},
+                label   => {db_type => 'varchar(10)', default => 'x'},
+            },
+            pk => ['user_id'],
+        );
+        my @cols = map { $_->{name} } values %{$orm->db_map->table_ref($cols->name)->{fields}};
+        is([sort @cols],                     ['label', 'user_id'], "A hashref of columns builds the table");
+        is($orm->db_map->pk($cols->name),    ['user_id'],          "with the key 'pk' gives");
+        $cols->handle->insert({user_id => 1});
+        is($cols->handle->no_cache->where({user_id => 1})->only->{label}, 'x', "and it takes rows, its defaults filled");
+        $cols->drop;
 
         $_->drop for $t, $c, $raw;
         is([$orm->temp_tables], [], "Dropped, they are gone");
@@ -160,7 +174,7 @@ do_for_all_dbs {
             $t->add_column('user_id', {db_type => 'integer', references => ['users', 'id']});
             $t->add_index('user_id');
         });
-        my $map = $orm->db_map->table($t->name);
+        my $map = $orm->db_map->table_ref($t->name);
         is({map { $_ => $map->{fields}->{$_}->{orm_type} } qw/id prefs at/}, {id => 'DBIx::QuickORM::Type::UUID', prefs => 'DBIx::QuickORM::Type::JSON', at => 'DBIx::QuickORM::Type::DateTime'}, "Each type gives the column type for $family");
         is($map->{unique},                                                   [['code']],                                                                                                          "A unique field is a unique key");
         is($map->{fk},                                                       {users => [{user_id => 'id'}]},                                                                                      "references adds a foreign key to the map");
@@ -256,9 +270,9 @@ do_for_all_dbs {
         $dbh->do('BEGIN');
         $dbh->do($mysql ? "DROP TEMPORARY TABLE native_kept" : "DROP TABLE native_kept");
         $dbh->do('ROLLBACK');
-        is($in_db->('native_kept'),   $mysql ? 0 : 1, "$family natively: a rollback $undoes dropping a temporary table");
-        is($in_db->('native_rolled'), $mysql ? 1 : 0, "$family natively: a rollback $undoes creating one");
-        $dbh->do($mysql ? "DROP TEMPORARY TABLE native_rolled" : "DROP TABLE native_kept");
+        is($in_db->('native_kept'), $mysql   ? 0                                    : 1, "$family natively: a rollback $undoes dropping a temporary table");
+        is($in_db->('native_rolled'), $mysql ? 1                                    : 0, "$family natively: a rollback $undoes creating one");
+        $dbh->do($mysql                      ? "DROP TEMPORARY TABLE native_rolled" : "DROP TABLE native_kept");
     };
 
     subtest transactions => sub {
@@ -270,8 +284,8 @@ do_for_all_dbs {
             "undo\n",
             "A block that throws rolls back"
         );
-        ok(!$orm->db_map->table('rolled'), "A table created in a transaction that rolls back leaves the map");
-        ok(!$in_db->('rolled'),            "and the database, on $family too");
+        ok(!$orm->db_map->table_ref('rolled'), "A table created in a transaction that rolls back leaves the map");
+        ok(!$in_db->('rolled'),                "and the database, on $family too");
         like(dies { $t->handle },             qr/The temporary table 'rolled' no longer exists: rolled back/,                                                   "Its object says why");
         like(dies { $orm->handle('rolled') }, qr/The table 'rolled' is not in the database map \(it was a temporary table or view, which ended: rolled back\)/, "So does a handle");
         ok(lives { $simple->('rolled')->drop }, "The name can be used again");
@@ -282,7 +296,7 @@ do_for_all_dbs {
         $orm->txn(sub { $t->handle->insert({id => 1, n => 1}) });
         my $txn = $orm->txn;
         $t->drop;
-        ok(!$orm->db_map->table('kept'), "Dropped in a transaction, it leaves the map at once");
+        ok(!$orm->db_map->table_ref('kept'), "Dropped in a transaction, it leaves the map at once");
         like(dies { $simple->('kept') }, qr/The temporary table 'kept' was dropped in a transaction still open/, "and its name cannot be reused until the transaction ends");
         $txn->rollback;
         ok($t->is_live, "A rollback brings it back");
@@ -370,7 +384,7 @@ do_for_all_dbs {
             name => 'roster_fk',
         );
 
-        is($orm->db_map->table('roster_fk')->{fk}, {users => [{user_id => 'id'}], teams_fk => [{team_id => 'id'}]}, "A temporary table's keys to a table and to another temporary table are in the map");
+        is($orm->db_map->table_ref('roster_fk')->{fk}, {users => [{user_id => 'id'}], teams_fk => [{team_id => 'id'}]}, "A temporary table's keys to a table and to another temporary table are in the map");
 
         $teams->handle->insert({id => 1, name => 'blue'});
         $roster->handle->insert({user_id => 1, team_id => 1});
@@ -414,7 +428,7 @@ do_for_all_dbs {
         my $rc = $orm->temp_table($orm->handle('users')->row_class('DBIx::QuickORM::Row'));
         isa_ok($rc->handle->first, ['DBIx::QuickORM::Row'], "A row class the handle set becomes the table's");
 
-        like(dies { $orm->temp_table($orm->handle('users')->forked) }, qr/cannot use a handle with the forked mode; call ->sync/, "A background mode croaks")
+        like(dies { $orm->temp_table($orm->handle('users')->forked) }, qr/cannot use a handle with the forked mode\. Call sync\(\) on it/, "A background mode croaks")
             if $orm->handle('users')->can_forked;
         ok(lives { $orm->temp_table($orm->handle('users')->maybe_async->sync)->drop }, "sync clears it");
         is($orm->handle('users')->async->sync->mode, undef, "sync gives a handle with no background mode") if $orm->handle('users')->can_async;
@@ -467,14 +481,14 @@ do_for_all_dbs {
     };
 
     subtest options => sub {
-        like(dies { $orm->temp_table('positional') },                            qr/takes a name as name => \$name/,         "The name is a named option");
+        like(dies { $orm->temp_table('positional') },                            qr/takes its definition first or last/,       "A lone string is no definition");
         like(dies { $orm->temp_table(name => undef) },                           qr/'name' must be a non-empty string/,      "and must be a string");
         like(dies { $orm->temp_table(\"CREATE TEMPORARY TABLE x (a INTEGER)") }, qr/needs the 'name' the statement creates/, "CREATE SQL needs its name");
         like(
             dies {
                 $orm->temp_table(sub { $_[0]->add_column('a', {db_type => 'integer'}) }, pk => ['a'])
             },
-            qr/takes 'pk' only with a handle or a SELECT/,
+            qr/takes 'pk' only with \\%columns, a handle, or a SELECT/,
             "A builder declares its own key"
         );
         like(dies { $orm->temp_table(nope => 1, name => 'x') }, qr/got unknown option\(s\): nope/, "Unknown options croak");
@@ -643,7 +657,7 @@ do_for_all_dbs {
             $t->add_column('note', \'text');
             $t->add_foreign_key('uid', {table => 'users', columns => 'id'});
         });
-        is($orm->db_map->table($t->name)->{fk}, {users => [{uid => 'id'}]}, "add_foreign_key() adds a link to the map");
+        is($orm->db_map->table_ref($t->name)->{fk}, {users => [{uid => 'id'}]}, "add_foreign_key() adds a link to the map");
         $t->handle->insert({id => 1, uid => 1, note => 'first'});
         my $row = $orm->find($t->name => 1, cache => 0, row_class => 'DBIx::QuickORM::Row');
         is($row->field('note'),                                               'first', "A literal column takes its SQL");
@@ -662,7 +676,7 @@ do_for_all_dbs {
         skip_all "fork is emulated with threads on Windows" if $Config{d_pseudofork};
         my $pid = fork // die "Could not fork: $!";
         unless ($pid) {
-            my $ok = !$other->db_map->table($t->name) && !eval { $t->handle; 1 } && $@ =~ m/connection the ORM has since replaced/;
+            my $ok = !$other->db_map->table_ref($t->name) && !eval { $t->handle; 1 } && $@ =~ m/connection the ORM has since replaced/;
             POSIX::_exit($ok ? 0 : 1);
         }
         waitpid($pid, 0);

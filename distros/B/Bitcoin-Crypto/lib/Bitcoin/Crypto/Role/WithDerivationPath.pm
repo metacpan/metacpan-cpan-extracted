@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Role::WithDerivationPath;
-$Bitcoin::Crypto::Role::WithDerivationPath::VERSION = '4.005';
+$Bitcoin::Crypto::Role::WithDerivationPath::VERSION = '4.006';
 use v5.14;
 use warnings;
 

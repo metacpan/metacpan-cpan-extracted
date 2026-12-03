@@ -54,6 +54,15 @@ sub _sh_run {
 sub _is_same_as_sh {
     my ( $label, $cmd ) = @_;
     SKIP: {
+        # R244: on Windows the comparison is invalid. Every command here
+        # carries a Windows path ($^X, the temp dir), and Git bash strips
+        # the backslashes from it (C:\Strawberry\perl\bin\perl.exe
+        # becomes C:Strawberryperlbinperl.exe, exit 127) while the native
+        # runner handles the Windows path correctly. sh and the native
+        # runner cannot agree on Windows paths, so the comparison proves
+        # nothing there; the native runner is still exercised directly
+        # by the non-comparison tests below.
+        skip 'sh mangles Windows paths, so the sh comparison is invalid on Windows', 3 if $^O eq 'MSWin32';
         skip 'sh is not available', 3 unless $SH_AVAILABLE;
         my ( $want_out, $want_err, $want_exit ) = _sh_run($cmd);
         my ( $got_out, $got_err, $got_exit ) = run_shell_command( $cmd, { force_windows => 1 } );

@@ -1,4 +1,4 @@
-package Affix::Platform::Unix v1.4.2 {
+package Affix::Platform::Unix v1.4.4 {
     use v5.40;
     use Path::Tiny qw[path];
     use Config     qw[%Config];
@@ -33,15 +33,15 @@ package Affix::Platform::Unix v1.4.2 {
         # Get the first part of the architecture name (e.g., "x86_64" from "x86_64-linux-gnu")
         my ($arch_part)  = split /-/, $Config{archname};
         my $architecture = {
-            'x86_64'  => 'x86_64',
-            'amd64'   => 'x86_64',    # A common alias
-            'aarch64' => 'ARM64',
-            'arm64'   => 'ARM64',
-            'ppc64'   => 'PPC64',
-            'sparc64' => 'SPARC64',
-            'ia64'    => 'Itanium',
-            'riscv64' => 'RISCV',
-            'riscv'   => 'RISCV'
+            x86_64  => 'x86_64',
+            amd64   => 'x86_64',    # A common alias
+            aarch64 => 'ARM64',
+            arm64   => 'ARM64',
+            ppc64   => 'PPC64',
+            sparc64 => 'SPARC64',
+            ia64    => 'Itanium',
+            riscv64 => 'RISCV',
+            riscv   => 'RISCV'
         }->{$arch_part};
 
         # Not a glibc box (Solaris/Illumos, *BSD, Haiku, ...): this probe is
@@ -162,4 +162,10 @@ package Affix::Platform::Unix v1.4.2 {
         $dump =~ /\sSONAME\s+([^\s]+)/ ? $1 : ();
     }
 }
+#
 1;
+__END__
+Copyright (C) Sanko Robinson.
+
+This library is free software; you can redistribute it and/or modify it under the terms found in the Artistic License
+2. Other copyrights, terms, and conditions may apply to data transmitted through this module.

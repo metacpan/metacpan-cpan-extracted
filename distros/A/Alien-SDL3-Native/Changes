@@ -1,5 +1,10 @@
 Revision history for Alien::SDL3::Native
 
+0.03  2026-12-02
+    - Exclude repository-only files and generated build artifacts from CPAN
+      distributions; verify exact release archive membership in CI.
+    - No native SDL3 build or API changes.
+
 0.02  2026-11-29
     - Disable unavailable optional X11 extensions using SDL's own checks.
       Addresses CPAN Testers report 5c0d11bc-ec3e-11f1-a38c-7ef96d8775ea.

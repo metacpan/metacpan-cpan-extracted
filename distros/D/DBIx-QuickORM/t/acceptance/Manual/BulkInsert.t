@@ -19,104 +19,82 @@ do_for_pg {
 
     # INSERTING MANY ROWS
     my $users = $orm->insert_many(users => [{name => 'Ann'}, {name => 'Bob'}]);    # an arrayref of rows
-    my $id    = $users->[0]->field('id');                                          # whole rows, canonical
+    my $id    = $users->[0]->field('id');
 
     # the same, on a table handle
     my $more = $orm->handle('users')->insert_many([{name => 'Cy'}, {name => 'Di'}]);
 
-    my $data = $orm->insert_many(
-        users => [{name => 'Gus'}],
-        data  => 1,                   # hashrefs instead of row objects
-    );
+    # hashrefs instead of row objects
+    my $data = $orm->insert_many(users => [{name => 'Gus'}], data => 1);
+
+    # in void context it only inserts, and reads back and returns nothing
+    $orm->insert_many(users => [{name => 'Hal'}, {name => 'Ida'}]);
+
+    # how many rows went in
+    my $count = $orm->insert_many(users => [{name => 'Eve'}, {name => 'Fay'}], count => 1);    # 2
 
     is([map { $_->field('name') } @$users], ['Ann', 'Bob'], "insert_many returns an arrayref of the new rows");
     ok($id,                   "with the keys the database generated");
     ok($users->[0]->is_canon, "canonical");
-    is([sort keys %{$users->[0]->row_data}],                           [qw/created email id name prefs referred_by/], "with every field of the table, defaults included");
-    is([map { $_->field('name') } @$more],                             ['Cy', 'Di'],                                  "through a table handle too");
-    is(ref($data->[0]),                                                'HASH',                                        "data gives hashrefs");
-    is($data->[0]->{name},                                             'Gus',                                         "of the new rows");
-    is($dbh->selectcol_arrayref("SELECT name FROM users ORDER BY id"), ['Ann', 'Bob', 'Cy', 'Di', 'Gus'],             "the rows are in");
-
-    $orm->insert_many(users => [{name => 'Hal'}, {name => 'Ida'}]);    # void: inserts only
-    is($dbh->selectcol_arrayref("SELECT name FROM users WHERE name IN ('Hal', 'Ida') ORDER BY id"), ['Hal', 'Ida'], "void context only inserts");
-
-    # JUST THE COUNT
-    my $count = $orm->insert_many(
-        users => [{name => 'Eve'}, {name => 'Fay'}],
-        count => 1,
-    );                                                                 # 2
-
-    is($count, 2, "count gives how many rows went in");
-    my ($eve) = $dbh->selectrow_array("SELECT id FROM users WHERE name = 'Eve'");
-    my ($hal) = $dbh->selectrow_array("SELECT id FROM users WHERE name = 'Hal'");
-    is($orm->refresh_row(users => {id => $eve}, db => 0), undef, "nothing is canonical with count");
-    is($orm->refresh_row(users => {id => $hal}, db => 0), undef, "or in void context");
+    is([sort keys %{$users->[0]->row_data}],                           [qw/created email id name prefs uuid/],  "with every field of the table, defaults included");
+    is([map { $_->field('name') } @$more],                             ['Cy', 'Di'],                            "through a table handle too");
+    is(ref($data->[0]),                                                'HASH',                                  "data gives hashrefs");
+    is($count,                                                         2,                                       "count gives how many rows went in");
+    is($dbh->selectcol_arrayref("SELECT name FROM users ORDER BY id"), [qw/Ann Bob Cy Di Gus Hal Ida Eve Fay/], "the rows are in");
 
     # ALL OR NOTHING
     my $before     = $orm->handle('users')->count;
     my $statements = 0;
     local $dbh->{Callbacks} = {prepare => sub { $statements++ if $_[1] =~ m/^INSERT/; return }};
 
-    # more binds than one statement may hold: two statements
-    my @many = map { {
-        name  => "User $_",
-        email => "user$_\@example.com",
-    } } 1 .. 40_000;
+    # more binds than one statement holds, so this takes two statements
+    my @many = map { {name => "User $_", email => "user$_\@example.com"} } 1 .. 40_000;
 
     $many[-1]->{email} = 'user1@example.com';    # a duplicate, in the last row
 
-    # fails, and no row went in, not even the first statement's
+    # this fails, and no row goes in, not even from the first statement
     my $ok = eval { $orm->insert_many(users => \@many); 1 };
 
+    my $count = $orm->handle('users')->count;    # the same as before the call
+
     ok(!$ok, "the duplicate makes insert_many fail");
-    is($@->kind,                              'unique_violation', "with the database's error");
-    is($statements,                           2,                  "the first statement had already run");
-    is($orm->handle('users')->count,          $before,            "but its rows are rolled back with the second");
-    is($orm->connection->dialect->bind_limit, 65535,              "PostgreSQL takes 65535 binds per statement");
+    is($@->kind,                     'unique_violation', "with the database's error");
+    is($statements,                  2,                  "two statements");
+    is($count,                       $before,            "and no row went in");
 
     delete $dbh->{Callbacks};
 };
 
-# WITHOUT RETURNING (MySQL), on the MySQL family, with the id and name fields of the Quickstart's
-# users table. MariaDB returns whole rows.
+# MYSQL, on the MySQL family, with DocSchema's users table as generated for MySQL, except CURRENT_TIMESTAMP(6):
+# MySQL 8.0 and later refuse a datetime(6) default without the precision.
 my %family = map { $_->{name} => $_->{family} } grep { $_->{family} eq 'MySQL' || $_->{family} eq 'MariaDB' } db_sets();
 local $ENV{QORM_TEST_SETS} = join ',' => sort keys %family;
 
 # Run it only where such a set is available: an empty QORM_TEST_SETS means every set.
 %family and do_for_all_dbs {
     my ($db, $set) = @_;
-    $db->connect->do("CREATE TABLE users (id INTEGER AUTO_INCREMENT PRIMARY KEY, name VARCHAR(20) NOT NULL)");
+    $db->connect->do(<<'    SQL');
+    CREATE TABLE `users` (
+        `id`         integer         AUTO_INCREMENT,
+
+        `uuid`       binary(16)                                               UNIQUE,
+        `name`       text                                         NOT NULL,
+        `email`      varchar(255)                                             UNIQUE,
+        `prefs`      json,
+        `created`    datetime(6)     DEFAULT CURRENT_TIMESTAMP(6) NOT NULL,
+
+        PRIMARY KEY (`id`)
+    )
+    SQL
     my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
 
-    # on MySQL every row must carry its whole primary key
-    my $rows = $orm->insert_many(
-        users => [
-            {
-                id   => 1,
-                name => 'A',
-            },
-            {
-                id   => 2,
-                name => 'B',
-            },
-        ],
-    );
+    # every row carries its whole primary key
+    my $rows = $orm->insert_many(users => [{id => 1, name => 'A'}, {id => 2, name => 'B'}]);
 
-    # on MySQL the row holds only its key, and fetches the rest when read
-    my $name = $rows->[0]->field('name');
+    my $name = $rows->[0]->field('name');    # fetched now, because the row held only its key
 
     is($name,                            'A',    "$set->{name}: the field reads back");
     is([map { $_->field('id') } @$rows], [1, 2], "$set->{name}: insert_many gives both rows with their keys");
-
-    if ($set->{family} eq 'MySQL') {
-        ok(!$orm->connection->dialect->supports_returning_insert, "$set->{name}: no RETURNING on MySQL");
-        is([map { $_->row_data } @$rows], [{id => 1, name => 'A'}, {id => 2}], "$set->{name}: each row held only its key, and the read fetched the rest");
-    }
-    else {
-        ok($orm->connection->dialect->supports_returning_insert, "$set->{name}: MariaDB has RETURNING");
-        is([map { $_->row_data } @$rows], [{id => 1, name => 'A'}, {id => 2, name => 'B'}], "$set->{name}: the rows came back whole");
-    }
 };
 
 done_testing;

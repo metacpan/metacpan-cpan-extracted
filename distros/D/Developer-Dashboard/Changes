@@ -1,3 +1,36 @@
+6.33  2026-12-02
+
+  - Add --output to d2 collector list: table by default, plus json
+    and csv with properly quoted fields, instead of always printing
+    JSON and ignoring the option (PR #119).
+  - Fix d2 collector logs printing nothing: the plural form is now
+    an alias of log (PR #118).
+  - Pin the d2 collector --help output with regression tests, so a
+    silent change to the help text fails the suite (PR #117).
+  - Guard the CPAN-facing suites for Windows hosts that cannot set
+    owner-only ACLs: t/995 skips its init cases there and t/999 guards
+    its probe assertions the same way (PR #120).
+  - Add the DD_TEST_MODE test-mode switch (PR #121): the tests set it
+    themselves, and in test mode the owner-only folder lock is not
+    applied and the ACL probe reports the step will not block, so
+    d2 init succeeds on ACL-incapable Windows machines. With the
+    switch absent, the fail-closed behaviour is unchanged.
+  - Add t/1012, the contract test pinning both gates at
+    windows_acl_set_owner_only and through the check-then-set order
+    (PR #121).
+
+6.32  2026-12-02
+
+  - Close the M7 Windows coverage programme: proof 288 green, 55 of 55
+    runs across all five legs, and cover 23 green with coverage at or
+    above 98 percent on every Unix leg.
+  - Resolve python and make through command_in_path_direct so Windows
+    spawns the runnable .bat twin instead of dying with CreateProcessA
+    error 193.
+  - Fix the Windows restart stall with a 90 second wall-clock deadline,
+    and the t/19, t/1011 and t/43 Windows failures.
+  - Fix the Windows plain-prove failures so the cover runs go green.
+
 6.31  2026-11-18
 
   - Replace the GoRoutine perl_clone/ithreads engine with a fully

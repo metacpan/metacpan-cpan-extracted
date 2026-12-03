@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Transaction::Signer::Legacy;
-$Bitcoin::Crypto::Transaction::Signer::Legacy::VERSION = '4.005';
+$Bitcoin::Crypto::Transaction::Signer::Legacy::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -56,7 +56,7 @@ sub _finalize
 	my ($self) = @_;
 
 	my $script = btc_script->new;
-	foreach my $element (reverse @{$self->_signature}) {
+	foreach my $element (reverse @{$self->signature}) {
 		$script->push($element);
 	}
 

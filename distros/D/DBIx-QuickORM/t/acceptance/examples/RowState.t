@@ -16,11 +16,10 @@ use DBIx::QuickORM::RowState;
 
     my $state = DBIx::QuickORM::RowState->state($row_data);    # 'deleted', 'vivified', or undef
 
-    # one of its own: a Connection's follows that Connection's transactions
     my $rs = DBIx::QuickORM::RowState->new;
-    $rs->push_level;                  # a transaction or savepoint begins
+    $rs->push_level;                                           # a transaction or savepoint begins
     $rs->mark_inserted($row_data);
-    $rs->rollback_level;              # $row_data is now vivified
+    $rs->rollback_level;                                       # $row_data is now vivified
 
     is($state,                                     undef,      "no mark");
     is(DBIx::QuickORM::RowState->state($row_data), 'vivified', "a rolled back insert");
@@ -28,7 +27,7 @@ use DBIx::QuickORM::RowState;
 
 # copy
 {
-    my $rs = DBIx::QuickORM::RowState->new;
+    my $rs   = DBIx::QuickORM::RowState->new;
     my $data = {
         id   => 1,
         name => 'Ann',
@@ -43,7 +42,7 @@ use DBIx::QuickORM::RowState;
     my $gone   = DBIx::QuickORM::RowState->state($copy);             # 'deleted'
 
     $rs->rollback_level;
-    my $state = DBIx::QuickORM::RowState->state($copy);              # undef: unmarked with $data
+    my $state = DBIx::QuickORM::RowState->state($copy);              # undef, unmarked along with $data
 
     ref_is($origin, $data, "a copy follows the hash first marked");
     is($gone,                                  'deleted', "the copy reads as deleted");
@@ -53,7 +52,7 @@ use DBIx::QuickORM::RowState;
 
 # carry_inserted
 {
-    my $rs = DBIx::QuickORM::RowState->new;
+    my $rs  = DBIx::QuickORM::RowState->new;
     my $old = {
         id   => 1,
         name => 'Ann',
@@ -103,9 +102,38 @@ use DBIx::QuickORM::RowState;
     $rs->push_level;
     $rs->mark_inserted($data);
     $rs->clear_levels;      # the outcome is unknown
-    $rs->rollback_level;    # marks nothing: $data has no state
+    $rs->rollback_level;    # marks nothing, because $data has no state
 
     is(DBIx::QuickORM::RowState->state($data), undef, "the records were forgotten");
+}
+
+# state / mark_vivified / mark_deleted / deleted_origin / push_level / rollback_level / mark_inserted
+{
+    my $rs       = DBIx::QuickORM::RowState->new;
+    my $row_data = {id => 1, name => 'Ann'};
+    my $data     = {id => 2, name => 'Bob'};
+
+    DBIx::QuickORM::RowState->mark_vivified($row_data);
+
+    my $state = DBIx::QuickORM::RowState->state($row_data);
+    is($state, 'vivified', "mark_vivified");
+
+    $rs->push_level;
+    $rs->mark_deleted($data);
+    my $copy = {%$data};
+    DBIx::QuickORM::RowState->copy($data, $copy);
+
+    my $origin = DBIx::QuickORM::RowState->deleted_origin($copy);
+    ref_is($origin, $data, "deleted_origin");
+
+    $rs->rollback_level;
+    is(DBIx::QuickORM::RowState->state($data), undef, "rollback_level unmarks");
+
+    my $new = {id => 3, name => 'Cy'};
+    $rs->push_level;
+    $rs->mark_inserted($new);
+    $rs->rollback_level;
+    is(DBIx::QuickORM::RowState->state($new), 'vivified', "mark_inserted");
 }
 
 done_testing;

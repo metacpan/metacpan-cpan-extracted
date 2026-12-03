@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::BulkInsert;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 =pod
 
@@ -10,136 +10,132 @@ our $VERSION = '0.000033';
 
 =head1 NAME
 
-DBIx::QuickORM::Manual::BulkInsert - Insert many rows at once with insert_many, by example.
+DBIx::QuickORM::Manual::BulkInsert - Inserting many rows at once, by example.
 
 =head1 DESCRIPTION
 
-C<insert_many> inserts an arrayref of rows in as few statements as the
-database allows, all or nothing. C<insert_many_fk> does the same for rows
-linked to one row (L<DBIx::QuickORM::Manual::ForeignKeys/INSERTING LINKED ROWS>).
-For timings against a loop of C<insert>, see
-L<DBIx::QuickORM::Manual::Optimizations/WRITING>.
+C<insert_many()> inserts many rows in as few statements as the database
+allows, all or nothing. C<insert_many_fk()> does the same for rows linked to
+one row (L<DBIx::QuickORM::Manual::ForeignKeys/"INSERTING LINKED ROWS">).
 
-=head1 SCHEMA
-
-The examples use PostgreSQL and this schema:
-
-=for highlighter language=sql
-
-    CREATE TABLE users (
-        id          SERIAL PRIMARY KEY,
-        name        TEXT NOT NULL,
-        email       TEXT UNIQUE,
-        prefs       JSON,
-        referred_by INTEGER REFERENCES users (id),
-        created     TIMESTAMP NOT NULL DEFAULT now()
-    );
-
-    CREATE TABLE posts (
-        id      SERIAL PRIMARY KEY,
-        user_id INTEGER NOT NULL REFERENCES users (id),
-        title   TEXT NOT NULL,
-        views   INTEGER NOT NULL DEFAULT 0
-    );
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
 
 =head1 INSERTING MANY ROWS
 
 =for highlighter language=perl
 
     my $users = $orm->insert_many(users => [{name => 'Ann'}, {name => 'Bob'}]);    # an arrayref of rows
-    my $id    = $users->[0]->field('id');                                          # whole rows, canonical
+    my $id    = $users->[0]->field('id');
 
     # the same, on a table handle
     my $more = $orm->handle('users')->insert_many([{name => 'Cy'}, {name => 'Di'}]);
 
-    my $data = $orm->insert_many(
-        users => [{name => 'Gus'}],
-        data  => 1,    # hashrefs instead of row objects
-    );
+    # hashrefs instead of row objects
+    my $data = $orm->insert_many(users => [{name => 'Gus'}], data => 1);
 
-Called in void context it only inserts. It builds no rows, returns nothing,
-and sends no C<RETURNING>, so it works on every database, even for rows
-without their whole primary key:
+    # in void context it only inserts, and reads back and returns nothing
+    $orm->insert_many(users => [{name => 'Hal'}, {name => 'Ida'}]);
 
-    $orm->insert_many(users => [{name => 'Hal'}, {name => 'Ida'}]);    # void: inserts only
+    # how many rows went in
+    my $count = $orm->insert_many(users => [{name => 'Eve'}, {name => 'Fay'}], count => 1);    # 2
 
-Otherwise C<insert_many> returns an arrayref of the new rows, never a list.
-Through C<RETURNING> they hold the table's default fields (every field,
-unless C<omit>, C<default_fields>, or C<auto_omit> narrows them) plus the
-fields written.
+B<NOTES:>
 
-Every row must have the same field names. Values are deflated as C<insert>
-deflates them (L<DBIx::QuickORM::Manual::Values>), and a typed primary key a
-row leaves out is generated as C<insert> generates it
-(L<DBIx::QuickORM::Manual::Keys>).
+=over 4
 
-=head1 JUST THE COUNT
+=item 1.
 
-    my $count = $orm->insert_many(
-        users => [{name => 'Eve'}, {name => 'Fay'}],
-        count => 1,
-    );    # 2
+C<insert_many()> returns an arrayref, never a list.
 
-C<< count => 1 >> returns how many rows went in. It works on every database.
+=item 2.
 
-With C<count>, and in void context, the new rows are not read back, so the
-ORM holds no copy of them (L<DBIx::QuickORM::Manual::Caching>).
+Every row must have the same field names.
+
+=item 3.
+
+Values deflate as C<insert()> deflates them, and typed keys left out are generated the same way (L<DBIx::QuickORM::Manual::Keys>).
+
+=item 4.
+
+The new rows hold the table's default fields plus the fields written.
+
+=item 5.
+
+With C<count>, and in void context, no rows are read back, so none are cached. Both work on every database.
+
+=back
+
+L<DBIx::QuickORM::Manual::Optimizations/WRITING> compares C<insert_many()> with calling C<insert()> in a loop.
 
 =head1 ALL OR NOTHING
 
-    # more binds than one statement may hold: two statements
-    my @many = map {
-        {
-            name  => "User $_",
-            email => "user$_\@example.com",
-        }
-    } 1 .. 40_000;
+A long list of rows does not fit in one statement, so C<insert_many()> splits
+it into several. If any of those statements fails, none of the rows go in,
+not even the rows of the statements that already ran. In this example the
+last row repeats an email, so the second statement fails and the first one is
+undone too.
+
+    # more binds than one statement holds, so this takes two statements
+    my @many = map { {name => "User $_", email => "user$_\@example.com"} } 1 .. 40_000;
 
     $many[-1]->{email} = 'user1@example.com';    # a duplicate, in the last row
 
-    # fails, and no row went in, not even the first statement's
+    # this fails, and no row goes in, not even from the first statement
     my $ok = eval { $orm->insert_many(users => \@many); 1 };
 
-Each statement holds as many rows as the dialect's C<bind_limit> allows (65535
-binds on PostgreSQL, and L<DBIx::QuickORM::Manual::Dialects/BULK INSERTS>
-lists the others). More than one statement runs in a transaction of its own
-(L<DBIx::QuickORM::Manual::Transactions>).
+    my $count = $orm->handle('users')->count;    # the same as before the call
 
-Inside an open transaction C<insert_many> always takes a savepoint, so a
-failure undoes only its own rows and leaves your transaction usable. DuckDB
-has no savepoints: there a failure inside your transaction is not undone by
-itself, so roll the transaction back.
+B<NOTES:>
 
-=head1 WITHOUT RETURNING (MySQL)
+=over 4
 
-    # on MySQL every row must carry its whole primary key
-    my $rows = $orm->insert_many(
-        users => [
-            {
-                id   => 1,
-                name => 'A',
-            },
-            {
-                id   => 2,
-                name => 'B',
-            },
-        ],
-    );
+=item 1.
 
-    # on MySQL the row holds only its key, and fetches the rest when read
-    my $name = $rows->[0]->field('name');
+Each statement holds as many rows as C<bind_limit()> on the dialect allows, which is 65535 binds on PostgreSQL (L<DBIx::QuickORM::Manual::Dialects/"BULK INSERTS">).
 
-MySQL cannot return the rows it inserted, so there C<insert_many> gives rows
-holding only their primary keys (L<DBIx::QuickORM::Manual::Dialects/RETURNING>).
-Reading another field of such a row fetches it from the database.
+=item 2.
 
-Every key must be given, or generated by its type before the insert (a UUID
-key is, see L<DBIx::QuickORM::Manual::Keys>). A row without its whole key, or
-a table without a primary key, croaks before anything is sent. Pass
-C<< count => 1 >>, or call it in void context, to insert such rows.
+If the rows take several statements, those statements run in a transaction of their own.
 
-MariaDB, PostgreSQL, SQLite, and DuckDB return whole rows, with the keys they
-generated.
+=item 3.
+
+Inside your transaction, C<insert_many()> takes a savepoint, so a failure undoes only the rows it inserted.
+
+=item 4.
+
+DuckDB has no savepoints, so a failure inside your transaction is not undone there. Roll the transaction back.
+
+=back
+
+=head1 MYSQL
+
+    # every row carries its whole primary key
+    my $rows = $orm->insert_many(users => [{id => 1, name => 'A'}, {id => 2, name => 'B'}]);
+
+    my $name = $rows->[0]->field('name');    # fetched now, because the row held only its key
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+MySQL cannot return inserted rows, so the rows hold only their primary keys.
+
+=item 2.
+
+If a row lacks part of its primary key, or the table has none, C<insert_many()> croaks before anything is sent. A key that its type generates, such as a UUID key, counts as given.
+
+=item 3.
+
+C<< count => 1 >> and void context work without keys.
+
+=item 4.
+
+MariaDB, PostgreSQL, SQLite, and DuckDB return whole rows.
+
+=back
 
 =cut
 

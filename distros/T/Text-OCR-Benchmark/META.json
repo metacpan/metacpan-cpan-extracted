@@ -1,0 +1,88 @@
+{
+   "abstract" : "Pure-Perl Character Error Rate (CER), Word Error Rate (WER), multilingual/Arabic script normalizer, and hOCR spatial IoU evaluator",
+   "author" : [
+      "Islam Ayoub <info@utilvo.com>"
+   ],
+   "dynamic_config" : 0,
+   "generated_by" : "ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010",
+   "keywords" : [
+      "ocr",
+      "cer",
+      "wer",
+      "levenshtein",
+      "hocr",
+      "arabic",
+      "unicode",
+      "benchmark",
+      "document-analysis"
+   ],
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Text-OCR-Benchmark",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Carp" : "0",
+            "Getopt::Long" : "0",
+            "JSON::PP" : "0",
+            "perl" : "5.014"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "File::Temp" : "0",
+            "Test::More" : "0.98"
+         }
+      }
+   },
+   "provides" : {
+      "Text::OCR::Benchmark" : {
+         "file" : "lib/Text/OCR/Benchmark.pm",
+         "version" : "1.00"
+      },
+      "Text::OCR::Benchmark::Layout" : {
+         "file" : "lib/Text/OCR/Benchmark/Layout.pm",
+         "version" : "1.00"
+      },
+      "Text::OCR::Benchmark::Normalize" : {
+         "file" : "lib/Text/OCR/Benchmark/Normalize.pm",
+         "version" : "1.00"
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://git.sr.ht/~utilvo/text-ocr-benchmark"
+      },
+      "homepage" : "https://utilvo.com/ocr-tools",
+      "repository" : {
+         "type" : "git",
+         "url" : "https://git.sr.ht/~utilvo/text-ocr-benchmark",
+         "web" : "https://git.sr.ht/~utilvo/text-ocr-benchmark"
+      }
+   },
+   "version" : "1.00",
+   "x_authority" : "cpan:UTILVO",
+   "x_serialization_backend" : "JSON::PP version 4.06"
+}

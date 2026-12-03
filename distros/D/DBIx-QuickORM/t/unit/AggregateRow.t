@@ -51,8 +51,8 @@ subtest fields => sub {
     isa_ok($day->field('d'), ['DBIx::QuickORM::Type::DateTime::Lazy'], "A DateTime column inflates");
     ref_is($day->field('d'), $day->field('d'), "and an immutable type's cached value is handed out itself");
 
-    like(dies { $row->field('bogus') },     qr/^The aggregate row has no column 'bogus'/, "An unknown column croaks");
-    like(dies { $row->raw_field('bogus') }, qr/^The aggregate row has no column 'bogus'/, "in the raw form too");
+    like(dies { $row->field('bogus') },     qr/^The aggregate row has no field 'bogus'/, "An unknown column croaks");
+    like(dies { $row->raw_field('bogus') }, qr/^The aggregate row has no field 'bogus'/, "in the raw form too");
 };
 
 subtest direct_reads => sub {
@@ -62,7 +62,7 @@ subtest direct_reads => sub {
     is($row->field('doc'),     {a => 1}, "A typed column still inflates");
     is($row->field('nothing'), undef,    "NULL in a typed column stays undef");
     my $warned = warnings {
-        like(dies { $row->field(undef) }, qr/^The aggregate row has no column 'undef'/, "A missing name croaks as before")
+        like(dies { $row->field(undef) }, qr/^The aggregate row has no field 'undef'/, "A missing name croaks as before")
     };
     is(scalar(@$warned), 1, "with the same uninitialized-value warning as before");
 
@@ -119,7 +119,7 @@ subtest direct_reads => sub {
 
     is($row->field(['n']),      3,     "An arrayref of names goes through inflated_field, as before");
     is(scalar($row->field([])), undef, "an empty one reads undef");
-    like(dies { $row->field(['n', 'bogus']) }, qr/^The aggregate row has no column 'bogus'/, "and a missing name in it croaks by name");
+    like(dies { $row->field(['n', 'bogus']) }, qr/^The aggregate row has no field 'bogus'/, "and a missing name in it croaks by name");
 
     {
 
@@ -139,7 +139,7 @@ subtest direct_reads => sub {
 subtest follow_fk => sub {
     my $row = agg_row({cid => 1, other => 2, code => 'b', none => undef}, cid => {fk => {c => [{cid => 'id'}]}}, other => {fk => {c => [{other => 'id'}]}}, code => {fk => {c => [{code => 'code'}]}}, none => {fk => {gone => [{none => 'id'}]}});
 
-    like(dies { $row->follow_fk('c') }, qr/^More than one column of the aggregate row has a foreign key to 'c'; choose one with 'link'/, "Several columns with a key to the table croak");
+    like(dies { $row->follow_fk('c') }, qr/^More than one field of the aggregate row has a foreign key to 'c'. Choose one with 'link'/, "Several columns with a key to the table croak");
     my $h = $row->follow_fk('c', link => {cid => 'id'});
     isa_ok($h, ['DBIx::QuickORM::Handle'], "follow_fk returns a handle");
     is($h->where,                                                        {'c.id' => 1}, "whose where holds the column's value, qualified");
@@ -157,15 +157,15 @@ subtest follow_fk => sub {
 
     my $plain = agg_row({total => 2}, total => {});
     is($plain->follow_fk('c', via => {total => 'id'})->only->field('code'), 'b', "via follows a column with no key");
-    like(dies { $plain->follow_fk('c',    via => {totl  => 'id'}) },  qr/^'via' names 'totl', which is not a column of the aggregate row/, "via checks the column");
+    like(dies { $plain->follow_fk('c',    via => {totl  => 'id'}) },  qr/^'via' names 'totl', which is not a field of the aggregate row/, "via checks the column");
     like(dies { $plain->follow_fk('nope', via => {total => 'id'}) },  qr/^The table 'nope' is not in the database map/,                    "and the table");
     like(dies { $plain->follow_fk('c',    via => {total => 'idd'}) }, qr/^'via' names 'idd', which is not a field of 'c'/,                 "and the target field");
-    like(dies { $plain->follow_fk('c',    via => {total => 'id', x => 'id'}) }, qr/^'via' must be one \{column => target_field\}/, "one pair");
+    like(dies { $plain->follow_fk('c',    via => {total => 'id', x => 'id'}) }, qr/^'via' must be one \{field => target_field\}/, "one pair");
     like(dies { $row->follow_fk('c', link => {cid => 'id'}, via => {cid => 'id'}) }, qr/^Give 'link' or 'via', not both/, "not with link");
 
-    like(dies { $row->follow_fk('c', link => {cid => 'code'}) },              qr/^The link \(cid => code\) matches no foreign key from a column to 'c'/, "A link matching no key croaks");
-    like(dies { $row->follow_fk('c', link => {cid => 'id', other => 'id'}) }, qr/^'link' must be one \{column => target_field\}/,                        "link names one column");
-    like(dies { $row->follow_fk('nope') },                                    qr/^No column of the aggregate row has a foreign key to 'nope'/,           "No key to the table croaks");
+    like(dies { $row->follow_fk('c', link => {cid => 'code'}) },              qr/^The link \(cid => code\) matches no foreign key from a field to 'c'/, "A link matching no key croaks");
+    like(dies { $row->follow_fk('c', link => {cid => 'id', other => 'id'}) }, qr/^'link' must be one \{field => target_field\}/,                        "link names one column");
+    like(dies { $row->follow_fk('nope') },                                    qr/^No field of the aggregate row has a foreign key to 'nope'/,           "No key to the table croaks");
     like(dies { $row->follow_fk('gone') },                                    qr/^The table 'gone' is not in the database map/,                          "A key to a table outside the map croaks");
     like(dies { $row->follow_fk('c', bogus => 1) },                           qr/^Unknown argument\(s\) to follow_fk\(\): bogus/,                        "Unknown arguments croak");
     like(dies { $row->follow_fk(undef) },                                     qr/^follow_fk\(\) needs the table to follow to/,                           "The table is required");

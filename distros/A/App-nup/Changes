@@ -1,5 +1,14 @@
 Revision history for Perl extension App-nup
 
+1.27 2026-12-03T01:22:27Z
+
+    - --align-record=-1 is added to less when the output has pages and
+      the less has the option, as that of tecolicom/tap does: a search
+      shows the whole page.  It is not added when the option is given
+      in the pager command or in LESS
+    - -L is ignored with -o, which writes the pages as without it, so
+      that -L in NUP_OPTS does not get in the way
+
 1.26 2026-11-27T02:27:59Z
 
     - New option --column-opts ... -- (--ac) gives options to

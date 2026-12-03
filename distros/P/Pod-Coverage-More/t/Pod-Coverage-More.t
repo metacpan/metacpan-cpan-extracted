@@ -46,7 +46,7 @@ subtest coverage_arguments => sub {
     is( $result->{status}, 0, "an argument that the sub does not take fails" );
     is(
         messages_of($result),
-        ["Var Mismatch for function wrong_name: colour not in color\n"],
+        ["Var Mismatch for function wrong_name: hue not in color\n"],
         "the message names the function, the argument and the parameters"
     );
 };
@@ -60,7 +60,7 @@ subtest coverage_argument_types => sub {
             "No type declared for arg size of untyped\n",
             "Type mismatch for arg count of wrong_type: got hash, expected scalar\n",
             "Var Type Mismatch for function wrong_sigil: \@items not in \$items\n",
-            "Var colour not documented whatsoever for wrong_name!\n",
+            "Var hue not documented whatsoever for wrong_name!\n",
             "Var second not documented whatsoever for missing_item!\n",
         ],
         "one message for each kind of mistake"
@@ -85,7 +85,7 @@ subtest coverage_report => sub {
     is( $failures{shouty},                                     [],                                                                                                                                                                         "a list of arguments with sigils matches in any case" );
     is( $failures{flag},                                       [],                                                                                                                                                                         "a literal satisfies a documented type by its value, as 1 and 0 are Bool" );
     is( $failures{not_flag},                                   ['[returns] Return type mismatch for not_flag: returns Int (line 255), documented as Bool'],                                                                                "and a literal that does not satisfy it fails" );
-    is( $failures{field_reader},                               ['[arguments] Var Mismatch for function field_reader: colour not in self'],                                                                                                 "a key of the object is a field, and no named argument" );
+    is( $failures{field_reader},                               ['[arguments] Var Mismatch for function field_reader: color not in self'],                                                                                                  "a key of the object is a field, and no named argument" );
     is( $failures{stub},                                       [],                                                                                                                                                                         "the POD names the arguments of a stub, whose code shows none, on the author's word" );
     is( $failures{empty_signature},                            [ '[argument_types] Var thing not documented whatsoever for empty_signature!', '[arguments] Var Mismatch for function empty_signature: thing not in ' ],                    "but an empty signature declares that the sub takes nothing" );
     is( $failures{broader},                                    ['[argument_types] Type mismatch for arg count of broader: documented Num, but Type::Tiny declares Int'],                                                                   "a documented type broader than the declared one fails" );
@@ -119,6 +119,13 @@ subtest coverage_report => sub {
     is( $report->{called_heading}{failures}{examples},         [],                                                                                                                                                                                                                                                "a heading that is a call of a method on a class, with no assignment, is no failure" );
     is( $failures{named_in_heading},                           [],                                                                                                                                                                                                                                                "a key => value pair in the heading documents a key of the named arguments" );
     is( $failures{wrongly_named_in_heading},                   [ '[argument_types] Var Type Mismatch for function wrongly_named_in_heading: stay_down not in $self $domain %opts', '[arguments] Var Mismatch for function wrongly_named_in_heading: stay_down not in self domain opts leave_down' ],              "but a key that the sub does not read still fails" );
+    is( $failures{listed_strings},                             [],                                                                                                                                                                                                                                                "a list of a plural type word covers each item of a list that the sub returns" );
+    is( $failures{listed_as_reference},                        ['[returns] Return type mismatch for listed_as_reference: returns ArrayRef (line 741), documented as a list of Str'],                                                                                                                              "but a reference to an array is no list" );
+    is( $failures{listed_wrong_items},                         ['[returns] Return type mismatch for listed_wrong_items: returns HashRef (line 753), documented as a list of Str'],                                                                                                                                "and an item of another type fails" );
+    is( $failures{listed_or_undef},                            [],                                                                                                                                                                                                                                                "a list of a type or undef covers both" );
+    is( $failures{untyped_count},                              ['[returns] No type in the return value documented for untyped_count (line 778): Returns the count of things.'],                                                                                                                                   "a Returns paragraph that names no type fails" );
+    is( $failures{untyped_list},                               ['[returns] No type in the return value documented for untyped_list (line 790): Returns a list of the names.'],                                                                                                                                    "and so does a list of no type" );
+    is( $failures{untyped_beside_typed},                       ['[returns] No type in the return value documented for untyped_beside_typed (line 804): Returns the name, as the label has it.'],                                                                                                                  "and so does one beside a Returns paragraph that names a type" );
     is( $report->{good}{failures}{examples},                   [],                                                                                                                                                                                                                                                "a verbatim call is an example" );
     is( $report->{narrower}{failures}{examples},               ['No example of narrower in its POD'],                                                                                                                                                                                                             "a section with no verbatim call has no example" );
 };

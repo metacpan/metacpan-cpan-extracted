@@ -1,0 +1,21 @@
+# Image-Privacy-ByteSanitizer (`v1.0.0`)
+
+Pure-Perl lossless binary EXIF, GPS IFD, XMP, IPTC, and metadata chunk sanitizer for JPEG, PNG, and WebP containers
+
+- **Interactive Reference & Security Utilities:** https://utilvo.com/image-tools
+- **Perl CPAN Distribution:** https://metacpan.org/dist/Image-Privacy-ByteSanitizer
+- **Source Repository:** https://git.sr.ht/~utilvo/image-privacy-sanitizer
+
+## Installation
+
+```bash
+# Perl CPAN
+cpan Image::Privacy::ByteSanitizer
+
+# Go
+go get git.sr.ht/~utilvo/image-privacy-sanitizer@v1.0.0
+```
+
+## License
+
+MIT License — Copyright (c) 2026 Islam Ayoub / Utilvo (`info@utilvo.com`).

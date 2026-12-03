@@ -208,6 +208,42 @@ is(ansi_code("/t"),       "\e[49m",        "/t is the same as /T");
 is(ansi_code("v:5:224"),  "\e[38:5:224m",  "v is the same as V");
 is(ansi_code("/v:5:224"), "\e[48:5:224m",  "/v is the same as /V");
 
+# _ is for the color of underline: 58, in the form with colons.
+is(ansi_code("_RGB"),       "\e[58:5:1;58:5:2;58:5:4m", "_ - 8 colors");
+is(ansi_code("_K_W"),       "\e[58:5:0;58:5:7m",   "_ - black and white");
+is(ansi_code("_k_w"),       "\e[58:5:8;58:5:15m",  "_ - bright colors");
+is(ansi_code("_500"),       "\e[58:5:196m",        "_ - 6x6x6");
+is(ansi_code("_L24"),       "\e[58:5:255m",        "_ - gray scale");
+is(ansi_code("_T"),         "\e[59m",              "_T - the default color");
+is(ansi_code("_V:5:224"),   "\e[58:5:224m",        "_V - values");
+is(ansi_code("_ABCDEF"),    "\e[58:5:153m",        "_ - RGB in 256 colors");
+is(rgb24 { ansi_code("_ABCDEF") },        "\e[58:2::171:205:239m", "_ - RGB in 24bit");
+is(rgb24 { ansi_code("_(171,205,239)") }, "\e[58:2::171:205:239m", "_ - decimal RGB in 24bit");
+is(ansi_code("_"),          "",                    "_ alone does nothing");
+is(ansi_code("U_R"),        "\e[4;58:5:1m",        "with underline");
+is(ansi_code("U:3_R"),      "\e[4:3;58:5:1m",      "with underline style");
+is(ansi_code("_RD"),        "\e[58:5:1;1m",        "effects are not affected");
+is(ansi_color("U_R", "text"), "\e[4;58:5:1m"."text".RESET, "ansi_color");
+SKIP: {
+    skip "no color names", 2 unless eval { ansi_code("<red>"); 1 };
+    is(ansi_code("U_<red>"), "\e[4;58:5:196m", "_ - name");
+    is(rgb24 { ansi_code("U_<red>+l20") },
+       rgb24 { ansi_code("U<red>+l20") } =~ s/38;2;(\d+);(\d+);(\d+)/58:2::$1:$2:$3/r,
+       "_ - name with modifier");
+}
+
+# / goes to background from anywhere else, and back to foreground.
+# ^ always goes to foreground.
+is(ansi_code("R_B/W"),      "\e[31;58:5:4;47m",    "R_B/W - background after underline");
+is(ansi_code("R/W_B"),      "\e[31;47;58:5:4m",    "R/W_B - underline after background");
+is(ansi_code("R/W_B/G"),    "\e[31;47;58:5:4;42m", "R/W_B/G - background again");
+is(ansi_code("_B/W/R"),     "\e[58:5:4;47;31m",    "_B/W/R - foreground after background");
+is(ansi_code("_B_G"),       "\e[58:5:4;58:5:2m",   "_ is not a toggle");
+is(ansi_code("_B^R"),       "\e[58:5:4;31m",       "^ after underline");
+is(ansi_code("/W^R"),       "\e[47;31m",           "^ after background");
+is(ansi_code("R/W/G"),      "\e[31;47;32m",        "/ is a toggle without _");
+is(ansi_code("R//G"),       "\e[31;32m",           "// is nothing");
+
 done_testing;
 
 sub ansi_end {

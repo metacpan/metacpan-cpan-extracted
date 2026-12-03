@@ -59,7 +59,7 @@
          "web" : "https://github.com/haxmeister/perl-Alien-FreeType"
       }
    },
-   "version" : "0.01",
+   "version" : "0.02",
    "x_alienfile" : {
       "generated_by" : "Alien::Build::MM version 2.84",
       "requires" : {

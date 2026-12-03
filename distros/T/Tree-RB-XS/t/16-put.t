@@ -176,4 +176,44 @@ subtest comparison_counts => sub {
 	is( $called, 0, 'no comparisons after clear()' ); # ensure no dangling pointer
 };
 
+subtest put_replaces_all_duplicates => sub {
+	# This sequence once left duplicates behind, because the optimization for sequential
+	# inserts only searched a part of the tree that didn't contain every duplicate.
+	my @ops= (0, 1, 5, 1, 4, 3, 2, 5, 2, 3, 1, 1, 2, 1, 4, 4, 4, 5, 2, 4, 2, 2, 2, 2, 2);
+	my $t= Tree::RB::XS->new(compare_fn => 'int', allow_duplicates => 1);
+	$t->insert($_ => 0) for @ops;
+	$t->put(2 => 'x');
+	is( [ $t->get_all(2) ], [ 'x' ], 'one node remains for key 2' );
+	$t->_assert_structure;
+
+	srand(42);
+	my $fail;
+	for my $trial (1..2000) {
+		my $t= Tree::RB::XS->new(compare_fn => 'int', allow_duplicates => 1);
+		my @ops= map int(rand 6), 1..int(rand 30);
+		$t->insert($_ => 0) for @ops;
+		my $k= @ops? $ops[-1] : 0;
+		$t->put($k => 'x');
+		my @vals= $t->get_all($k);
+		if (@vals != 1) { $fail= "inserted (@ops), put($k) left ".scalar(@vals); last }
+	}
+	is( $fail, undef, 'random insert sequences' );
+};
+
+subtest put_after_rekey_creates_duplicates => sub {
+	my $t= Tree::RB::XS->new(compare_fn => 'int', allow_duplicates => 1, kv => [ map +($_,$_), 1..5 ]);
+	$t->get_node(3)->key(4);
+	is( $t->exists(4), 2, 'Node->key created a duplicate' );
+	is( [ $t->get_all(4) ], [ 3, 4 ], 'get_all finds both' );
+	$t->put(4 => 'x');
+	is( [ $t->kv ], [ 1,1, 2,2, 4,'x', 5,5 ], 'put replaced both' );
+
+	$t= Tree::RB::XS->new(compare_fn => 'int', allow_duplicates => 1, kv => [ map +($_,$_), 1..3 ]);
+	$t->rekey(offset => 1, max => 1);
+	is( $t->exists(2), 2, 'rekey created a duplicate' );
+	$t->put(2 => 'x');
+	is( [ $t->kv ], [ 2,'x', 3,3 ], 'put replaced both' );
+	$t->_assert_structure;
+};
+
 done_testing;

@@ -52,7 +52,7 @@ subtest example_indentation => sub {
     my $blurbs = blurbs_of(
         '# @example my $widget = make(',
         '# @example     size   => 3,',
-        '# @example     colour => q{red},',
+        '# @example     color => q{red},',
         '# @example );',
         'sub make {',
         '}',
@@ -67,7 +67,7 @@ subtest example_indentation => sub {
         'sub continued {',
         '}',
     );
-    is( $blurbs->{make}{examples},      [ [ 'my $widget = make(', '    size   => 3,', '    colour => q{red},', ');' ] ], "consecutive \@example lines keep their indentation relative to the first" );
+    is( $blurbs->{make}{examples},      [ [ 'my $widget = make(', '    size   => 3,', '    color => q{red},', ');' ] ], "consecutive \@example lines keep their indentation relative to the first" );
     is( $blurbs->{go}{examples},        [ [ 'if ($ready) {',      '    go();',      '}' ] ],  "under the indentation of the first" );
     is( $blurbs->{continued}{examples}, [ [ 'my $widget = make(', '    size => 3,', ');' ] ], "and lines without the tag keep theirs" );
 };

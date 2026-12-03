@@ -2,7 +2,7 @@
 
 package Term::ANSIColor::Concise::Transform;
 
-our $VERSION = "3.06";
+our $VERSION = "3.07";
 
 use v5.14;
 use warnings;

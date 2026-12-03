@@ -1,4 +1,4 @@
-package Affix v1.4.3 {    # 'FFI' is my middle name!
+package Affix v1.4.4 {    # 'FFI' is my middle name!
 
     #~ |-----------------------------------|-----------------------------------||
     #~ |--------------------------4---5~---|--4--------------------------------||
@@ -741,9 +741,10 @@ package Affix v1.4.3 {    # 'FFI' is my middle name!
     }
 };
 1;
+#
+1;
 __END__
 Copyright (C) Sanko Robinson.
 
-This library is free software; you can redistribute it and/or modify it under
-the terms found in the Artistic License 2. Other copyrights, terms, and
-conditions may apply to data transmitted through this module.
+This library is free software; you can redistribute it and/or modify it under the terms found in the Artistic License
+2. Other copyrights, terms, and conditions may apply to data transmitted through this module.

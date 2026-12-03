@@ -1,0 +1,94 @@
+{
+   "abstract" : "Pure-Perl ISO 32000 PDF binary inspector, ISO 14289-1 (PDF/UA-1) accessibility auditor, incremental-update sanitizer, and ECMA-424 CycloneDX v1.6 SBOM/CBOM generator",
+   "author" : [
+      "Islam Ayoub <info@utilvo.com>"
+   ],
+   "dynamic_config" : 0,
+   "generated_by" : "ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010",
+   "keywords" : [
+      "pdf",
+      "iso32000",
+      "pdfua",
+      "accessibility",
+      "matterhorn",
+      "cyclonedx",
+      "sbom",
+      "cbom",
+      "forensics",
+      "sanitization"
+   ],
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "PDF-ISO32000-Audit",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Carp" : "0",
+            "Digest::SHA" : "0",
+            "Getopt::Long" : "0",
+            "JSON::PP" : "0",
+            "perl" : "5.014"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "File::Temp" : "0",
+            "Test::More" : "0.98"
+         }
+      }
+   },
+   "provides" : {
+      "PDF::ISO32000::Audit" : {
+         "file" : "lib/PDF/ISO32000/Audit.pm",
+         "version" : "1.00"
+      },
+      "PDF::ISO32000::Audit::CycloneDX" : {
+         "file" : "lib/PDF/ISO32000/Audit/CycloneDX.pm",
+         "version" : "1.00"
+      },
+      "PDF::ISO32000::Audit::Incremental" : {
+         "file" : "lib/PDF/ISO32000/Audit/Incremental.pm",
+         "version" : "1.00"
+      },
+      "PDF::ISO32000::Audit::PDFUA" : {
+         "file" : "lib/PDF/ISO32000/Audit/PDFUA.pm",
+         "version" : "1.00"
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://git.sr.ht/~utilvo/pdf-iso32000-audit"
+      },
+      "homepage" : "https://utilvo.com/pdf-tools",
+      "repository" : {
+         "type" : "git",
+         "url" : "https://git.sr.ht/~utilvo/pdf-iso32000-audit",
+         "web" : "https://git.sr.ht/~utilvo/pdf-iso32000-audit"
+      }
+   },
+   "version" : "1.00",
+   "x_authority" : "cpan:UTILVO",
+   "x_serialization_backend" : "JSON::PP version 4.06"
+}

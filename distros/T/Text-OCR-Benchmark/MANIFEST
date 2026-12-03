@@ -1,0 +1,12 @@
+bin/ocr-benchmark
+Changes
+lib/Text/OCR/Benchmark.pm
+lib/Text/OCR/Benchmark/Layout.pm
+lib/Text/OCR/Benchmark/Normalize.pm
+LICENSE
+Makefile.PL
+MANIFEST			This list of files
+META.json
+META.yml
+README
+t/01-ocr-benchmark.t

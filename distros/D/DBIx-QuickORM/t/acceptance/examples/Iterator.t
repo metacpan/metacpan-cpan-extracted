@@ -21,6 +21,7 @@ do_for_pg {
     $orm->insert(users => {name => 'Bob', email => 'bob@example.com'});
     $orm->insert(users => {name => 'Alice'});
 
+    # SYNOPSIS
     my $it = $orm->handle('users')->order_by('name')->iter;
 
     my @names;
@@ -29,21 +30,48 @@ do_for_pg {
     }
 
     $it->reset;    # back to the first row, without running the query again
-    my @all   = $it->all;
-    my $first = $it->first;
+    my @all = $it->all;
 
-    # The one row, or undef. Croaks when there is more than one.
-    my $bob = $orm->handle('users')->where({email => 'bob@example.com'})->iter->only;
+    is(\@names,                          ['Alice', 'Bob'], "next walks the rows");
+    is([map { $_->field('name') } @all], ['Alice', 'Bob'], "all after reset");
 
     my $later = $orm->handle('users')->async->iter;
     do_something_else() until $later->ready;
     my @rows = $later->all;
 
-    is(\@names,                          ['Alice', 'Bob'], "next walks the rows");
-    is([map { $_->field('name') } @all], ['Alice', 'Bob'], "all after reset");
-    is($first->field('name'),            'Alice',          "first");
-    is($bob->field('name'),              'Bob',            "only");
-    is(scalar(@rows),                    2,                "a pending iterator's rows");
+    is(scalar(@rows), 2, "a pending iterator's rows");
+
+    # reset
+    {
+        $it->next;
+        $it->reset;
+        is($it->next->field('name'), 'Alice', "reset goes back to the first row");
+    }
+
+    # next
+    {
+        my @names;
+        $it->reset;
+        while (my $user = $it->next) {
+            push @names => $user->field('name');
+        }
+        is(\@names, ['Alice', 'Bob'], "next");
+    }
+
+    # first / last
+    {
+        my $first = $it->first;
+        my $last  = $it->last;
+
+        is([$first->field('name'), $last->field('name')], ['Alice', 'Bob'], "first and last");
+    }
+
+    # only
+    {
+        my $bob = $orm->handle('users')->where({email => 'bob@example.com'})->iter->only;
+
+        is($bob->field('name'), 'Bob', "only");
+    }
 };
 
 done_testing;

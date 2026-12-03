@@ -91,4 +91,35 @@ subtest insert_as_node => sub {
 	is( $node1->key, 'aA', 'preserved most recent original key' );
 };
 
+subtest int_extremes => sub {
+	my $max= ~0 >> 1;
+	my $min= -$max - 1;
+	my $tree= Tree::RB::XS->new(compare_fn => 'int');
+	$tree->put($_ => 1) for -5, $max, 0, $min, 5;
+	is( [ $tree->keys ], [ $min, -5, 0, 5, $max ], 'extreme integer keys sort correctly' );
+	$tree->_assert_structure;
+};
+
+subtest float_nan_rejected => sub {
+	my $inf= 9**9**9;
+	my $nan= $inf - $inf;
+	my $tree= Tree::RB::XS->new(compare_fn => 'float', kv => [ 1,1, 2,2 ]);
+	$tree->put($_ => $_) for $inf, -$inf;
+	for (
+		[ put      => sub { $tree->put($nan, 1) } ],
+		[ insert   => sub { $tree->insert($nan, 1) } ],
+		[ get      => sub { $tree->get($nan) } ],
+		[ exists   => sub { $tree->exists($nan) } ],
+		[ delete   => sub { $tree->delete($nan) } ],
+		[ node_key => sub { $tree->min_node->key($nan) } ],
+		[ kv       => sub { Tree::RB::XS->new(compare_fn => 'float', kv => [ 1,1, $nan,2 ]) } ],
+	) {
+		my ($name, $code)= @$_;
+		ok( !eval { $code->(); 1 }, "$name dies" );
+		like( $@, qr/NaN/, "$name error message" );
+	}
+	is( [ $tree->keys ], [ -$inf, 1, 2, $inf ], 'tree unchanged' );
+	$tree->_assert_structure;
+};
+
 done_testing;

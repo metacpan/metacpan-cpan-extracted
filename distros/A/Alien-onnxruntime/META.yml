@@ -7,13 +7,11 @@ build_requires:
   Alien::Build::MM: '0.32'
   ExtUtils::MakeMaker: '6.52'
 configure_requires:
-  Alien::Build: '0.32'
+  Alien::Build: '1.19'
   Alien::Build::MM: '0.32'
-  Alien::Build::Plugin::Build::Copy: '0'
-  Alien::Build::Plugin::Download::GitHub: '0.09'
   ExtUtils::MakeMaker: '6.52'
 dynamic_config: 1
-generated_by: 'Dist::Zilla version 6.031, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150015'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -24,23 +22,19 @@ requires:
   base: '0'
   strict: '0'
   warnings: '0'
-version: '0.1'
+version: '0.2'
 x_alienfile:
-  generated_by: 'Dist::Zilla::Plugin::AlienBuild version 0.32'
+  generated_by: 'Dist::Zilla::Plugin::AlienBuild version 0.33'
   requires:
     share:
-      Alien::Build::Plugin::Download::Negotiate: '1.30'
       Alien::Build::Plugin::Gather::IsolateDynamic: '0.48'
-      Archive::Tar: '0'
+      Archive::Zip: '0'
       HTTP::Tiny: '0.044'
       IO::Socket::SSL: '1.56'
-      IO::Zlib: '0'
-      Mojo::DOM58: '1.00'
       Mozilla::CA: '0'
       Net::SSLeay: '1.49'
       URI: '0'
-      URI::Escape: '0'
     system: {}
-x_generated_by_perl: v5.38.2
-x_serialization_backend: 'YAML::Tiny version 1.74'
+x_generated_by_perl: v5.40.2
+x_serialization_backend: 'YAML::Tiny version 1.76'
 x_spdx_expression: 'Artistic-1.0-Perl OR GPL-1.0-or-later'

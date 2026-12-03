@@ -2,11 +2,14 @@ package DBIx::QuickORM::Dialect::MySQL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use DBI();
 
 use parent 'DBIx::QuickORM::Dialect';
+
+# MYSQL_TYPE_JSON in the client protocol
+use constant MYSQL_TYPE_JSON => 245;
 
 =pod
 
@@ -18,26 +21,50 @@ DBIx::QuickORM::Dialect::MySQL - MySQL dialect, and base for MariaDB.
 
 =head1 DESCRIPTION
 
-MySQL through L<DBD::MariaDB>, the only supported driver for the MySQL family.
-Backtick quoting, no C<RETURNING>, native error codes, and async queries
-through the driver. The namespace is C<DATABASE()>.
-
-Which dialect a handle gets is a server fact: a server whose version names
-MariaDB gets L<DBIx::QuickORM::Dialect::MariaDB>. Any other server (MySQL
-Community, Percona) gets this one.
+The dialect for MySQL (Community, Percona), through L<DBD::MariaDB>, and the
+base of L<DBIx::QuickORM::Dialect::MariaDB>. It gives the ORM the SQL,
+binding, and catalog queries MySQL needs.
 
 =head1 SYNOPSIS
 
-    # this class or MariaDB for DBD::MariaDB
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
+
+    # this class, or MariaDB for a MariaDB server
     my $dialect = DBIx::QuickORM::Dialect->for_dbh($dbh);
 
-=head1 PUBLIC METHODS
+    my $mysql = DBIx::QuickORM::Dialect->for_name('mysql');
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The examples on this page use the C<$dialect>, C<$dbh>, and C<$mysql> above.
+
+=item 2.
+
+This dialect changes much of L<DBIx::QuickORM::Dialect>: backtick quoting, no C<RETURNING>, native error codes, and C<DATABASE()> as the namespace.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::Dialects>.
+
+=head1 ATTRIBUTES AND METHODS
+
+This section lists only what this class adds or changes. See
+L<DBIx::QuickORM::Dialect> for the rest, and for the arguments.
 
 =over 4
 
 =item $char = $dialect->quote_char
 
-A backtick.
+Returns a backtick.
+
+    my $users = $mysql->quote_identifier('users');    # `users`
 
 =item $bool = $dialect->supports_returning_insert
 
@@ -45,112 +72,233 @@ A backtick.
 
 =item $bool = $dialect->supports_returning_delete
 
-All false: MySQL has no C<RETURNING>.
+All return false, since MySQL has no C<RETURNING>.
+
+    my $returning = $mysql->supports_returning_insert;    # 0
 
 =item $bool = $dialect->supports_isolation
 
-True.
+=item $bool = $dialect->supports_async
+
+Both return true.
+
+    my $levels = $mysql->supports_isolation;    # 1
+    my $async  = $mysql->supports_async;        # 1
 
 =item @sql = $dialect->begin_sql($level)
 
-C<SET TRANSACTION ISOLATION LEVEL $level> then C<BEGIN> when given a level,
-otherwise C<BEGIN>. Without C<SESSION>, the level applies to the next
-transaction only.
+Returns C<SET TRANSACTION ISOLATION LEVEL $level>, then C<BEGIN>. Without a
+level it returns only C<BEGIN>.
+
+    my @sql = $mysql->begin_sql('SERIALIZABLE');    # ('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', 'BEGIN')
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Without C<SESSION>, the level applies to the next transaction only.
+
+=back
 
 =item $bool = $dialect->having_uses_alias
 
-True: the server resolves the alias in C<HAVING> and computes the column
-once, but it computes a repeated expression a second time.
+Returns true, since the server resolves the alias in C<HAVING> and computes
+the field once.
+
+    my $alias = $mysql->having_uses_alias;    # 1
 
 =item $n = $dialect->bind_limit
 
-65535, the most placeholders a prepared statement may hold.
+Returns 65535, the most placeholders a prepared statement may hold.
+
+    my $max = $mysql->bind_limit;    # 65535
 
 =item ($parser, $formatter, \%instants) = $dialect->datetime_format
 
-L<DateTime::Format::MySQL> for both. C<TIMESTAMP> stores an instant: the
-server converts it from and to the session time zone. C<DATETIME> does not.
+Returns L<DateTime::Format::MySQL> as both the parser and the formatter, and
+lists C<TIMESTAMP> as a type that stores an instant.
 
-=item $bool = $dialect->supports_async
+    my ($parser, $formatter, $instants) = $mysql->datetime_format;    # $instants is {timestamp => 1}
 
-True.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The server converts a C<TIMESTAMP> from and to the session time zone. It leaves a C<DATETIME> alone.
+
+=back
 
 =item $attrs = $dialect->async_prepare_attrs
 
-C<< {mariadb_async => 1} >>.
+Returns C<< {mariadb_async => 1} >>.
+
+    my $attrs = $mysql->async_prepare_attrs;    # {mariadb_async => 1}
 
 =item $bool = $dialect->async_ready($dbh, $sth)
 
 =item $dialect->async_result($dbh, $sth)
 
-C<mariadb_async_ready> and C<mariadb_async_result> on the statement. The
-C<mariadb_> prefix names the driver, but they work against every server of
-the family.
-
 =item $dialect->cancel_async($dbh, $sth)
 
-Waits for the result and discards it: the driver cannot cancel a query on its
-own connection.
+These call C<mariadb_async_ready()> and C<mariadb_async_result()> on the
+statement. C<cancel_async()> waits for the result and discards it.
+
+    my $sth = $dbh->prepare('SELECT 1', $dialect->async_prepare_attrs);
+    $sth->execute;
+    $dialect->async_result($dbh, $sth);
+    my ($one) = $sth->fetchrow_array;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The driver cannot cancel a query on its own connection.
+
+=item 2.
+
+These driver methods work against every server of the family, despite the C<mariadb_> prefix.
+
+=back
 
 =item $bool = $dialect->supports_temp_views
 
-False: MySQL and MariaDB have no temporary views.
-
 =item $bool = $dialect->temp_ddl_transactional
 
-False: a rollback neither removes a temporary table created in the
-transaction nor restores one dropped in it.
+Both return false.
+
+    my $views  = $mysql->supports_temp_views;       # 0
+    my $undone = $mysql->temp_ddl_transactional;    # 0
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+A rollback neither removes a temporary table created in the transaction nor restores one dropped in it.
+
+=back
 
 =item $sql = $dialect->identity_sql($table, \%field, $inline_pk)
 
-C<AUTO_INCREMENT>. The column must be a key.
+Returns C<AUTO_INCREMENT>. The column must be a key.
+
+    my $sql = $mysql->identity_sql('posts', {name => 'id'}, 0);    # AUTO_INCREMENT
 
 =item @sql = $dialect->create_enum_sql($name, \@values)
 
 =item ($db_type, $check) = $dialect->enum_column($column, $enum, \@values, temp => $bool)
 
-No enum types: an enum column is C<ENUM('a', 'b')>, temporary or not, and
-nothing is created for the enum.
+MySQL has no enum types. An enum column is C<ENUM('a', 'b')>, in a temporary
+table or not, and nothing is created for the enum.
 
-    my @none = $dialect->create_enum_sql(post_status => ['draft', 'live']);    # ()
+    my @none = $mysql->create_enum_sql(post_status => ['draft', 'live']);    # ()
 
-    my ($type, $check) = $dialect->enum_column('status', 'post_status', ['draft', 'live']);
+    my ($type, $check) = $mysql->enum_column('status', 'post_status', ['draft', 'live']);
     # "ENUM('draft', 'live')" and undef
-
 
 =item @keys = $dialect->db_type_keys
 
-C<mysql>, then C<any_mysql>, then C<any>.
+Returns C<mysql>, then C<any_mysql>, then C<any>.
+
+    my @keys = $mysql->db_type_keys;    # ('mysql', 'any_mysql', 'any')
 
 =item $sql = $dialect->quote_literal($value)
 
-A string literal: the handle's C<quote> on a connected dialect, so it follows
-the session's SQL mode, including C<NO_BACKSLASH_ESCAPES>.
+Returns a string literal. On a connected dialect it calls C<quote()> on the
+handle, so the literal follows the session's SQL mode. Otherwise it uses
+backslash escapes, as the default SQL mode reads them.
 
-    my $text = $dialect->quote_literal("it's C:\\temp");    # 'it\'s C:\\temp'
+    my $text = $mysql->quote_literal("it's C:\\temp");    # 'it\'s C:\\temp'
 
-A dialect with no live handle (one from C<for_name>, for C<build_sql>)
-escapes as the default SQL mode does: C<\0>, C<\n>, C<\r>, C<\\>, C<\'>,
-C<\">, and C<\Z>. SQL built that way is wrong on a server running
-C<NO_BACKSLASH_ESCAPES>, which treats a backslash as an ordinary character.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If the dialect has no live handle (one from C<for_name()>, as C<build_sql()> uses), the SQL it writes is wrong on a server running C<NO_BACKSLASH_ESCAPES>.
+
+=back
 
 =item $sql = $dialect->quote_binary($dbh, $bytes)
 
-A hex literal, which every SQL mode reads the same way.
+Returns a hex literal, which every SQL mode reads the same way.
 
-    my $literal = $dialect->quote_binary($dbh, "\xDE\xAD");    # X'dead'
+    my $literal = $mysql->quote_binary($dbh, "\xDE\xAD");    # X'dead'
 
 =item $sql = $dialect->index_using_sql($type)
 
-C<USING> and the type in upper case (C<BTREE>, C<HASH>), or a reference's
-SQL as is, placed after the index name inside C<CREATE TEMPORARY TABLE>.
+Returns C<USING> and the type in upper case. Given a reference, it returns
+the reference's SQL as is.
 
-    my $using = $dialect->index_using_sql('hash');    # USING HASH
+    my $using = $mysql->index_using_sql('hash');    # USING HASH
 
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<create_table_sql()> declares indexes inside the C<CREATE TABLE>, since a separate C<CREATE INDEX> would commit the open transaction.
+
+=back
 
 =back
 
 =cut
+
+=pod
+
+=over 4
+
+=item @indexes = $dialect->text_columns($sth, \%fields)
+
+=item $dialect->text_from_db(@values)
+
+MySQL sends C<JSON> values, from a column or a JSON function, with the binary
+character set, so L<DBD::MariaDB> returns them as UTF-8 bytes.
+C<text_columns()> picks those columns, by the driver's type 245, and
+C<text_from_db()> decodes their values, so they come back as characters like
+other text.
+
+    my @row = ("{\"name\":\"Zo\xC3\xAB\"}");
+    $dialect->text_from_db(@row);    # $row[0] is now "{\"name\":\"Zo\x{eb}\"}"
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<text_from_db()> leaves a value that is already characters alone. MariaDB's
+C<JSON> is a C<LONGTEXT> and never has type 245, so its values are never
+decoded twice.
+
+=back
+
+=back
+
+=cut
+
+sub text_columns {
+    my $self = shift;
+    my ($sth) = @_;
+    my $types = $sth->{mariadb_type} or return ();
+    return grep { ($types->[$_] // 0) == MYSQL_TYPE_JSON } 0 .. $#$types;
+}
+
+sub text_from_db {
+    my $self = shift;
+    for (@_) { utf8::decode($_) if defined($_) && !ref($_) && !utf8::is_utf8($_) }
+    return;
+}
 
 sub quote_char                { '`' }
 sub supports_returning_insert { 0 }
@@ -166,9 +314,19 @@ sub supports_temp_views       { 0 }
 sub temp_ddl_transactional    { 0 }
 sub db_type_keys              { ('mysql', 'any_mysql', 'any') }
 sub identity_sql              { 'AUTO_INCREMENT' }
-sub index_using_sql           { ref($_[1]) ? "USING ${$_[1]}" : "USING \U$_[1]" }
-sub create_enum_sql           { () }
-sub enum_column               { ('ENUM(' . join(', ' => map { $_[0]->quote_literal($_) } @{$_[3]}) . ')', undef) }
+
+# MySQL rejects a CURRENT_TIMESTAMP default whose precision differs from its column's, as in datetime(6).
+sub _default_sql {
+    my $self    = shift;
+    my ($field) = @_;
+    my $sql     = $self->SUPER::_default_sql(@_);
+    return $sql unless ref $field->{default};
+    my ($fsp) = ($field->{db_type} // '') =~ m/^\s*(?:datetime|timestamp)\s*\(\s*(\d)\s*\)/i or return $sql;
+    return $sql =~ s/^\s*(CURRENT_TIMESTAMP|NOW)\s*(?:\(\s*\))?\s*\z/\U$1\E($fsp)/ir;
+}
+sub index_using_sql { ref($_[1]) ? "USING ${$_[1]}" : "USING \U$_[1]" }
+sub create_enum_sql { () }
+sub enum_column     { ('ENUM(' . join(', ' => map { $_[0]->quote_literal($_) } @{$_[3]}) . ')', undef) }
 my %ESCAPE = ("\0" => '\\0', "\n" => '\\n', "\r" => '\\r', "\\" => '\\\\', "'" => "\\'", '"' => '\\"', "\x1a" => '\\Z');
 
 # The handle's quote follows the session's sql_mode (NO_BACKSLASH_ESCAPES), so prefer it when there is one.
@@ -194,8 +352,8 @@ sub cancel_async        { $_[2]->mariadb_async_result }
 
 =item $class = DBIx::QuickORM::Dialect::MySQL->dialect_for_dbh($dbh)
 
-L<DBIx::QuickORM::Dialect::MariaDB> when C<SELECT version()> names MariaDB,
-otherwise this class.
+Returns L<DBIx::QuickORM::Dialect::MariaDB> if C<SELECT version()> names
+MariaDB, otherwise this class.
 
     my $class = DBIx::QuickORM::Dialect::MySQL->dialect_for_dbh($dbh);
     # DBIx::QuickORM::Dialect::MariaDB on a MariaDB server
@@ -221,7 +379,12 @@ sub dialect_for_dbh {
 
 =item \%kinds = $dialect->native_error_kinds
 
-The native codes, since MySQL reports a generic SQLSTATE for most errors:
+Returns MySQL's native codes, since MySQL reports a generic SQLSTATE for most
+errors.
+
+    my $kind = $mysql->error_kind(1062, 'HY000');    # 'unique_violation'
+
+The codes:
 
 =for highlighter language=text
 
@@ -253,7 +416,11 @@ sub native_error_kinds { \%NATIVE_KIND }
 
 =item $ns = $dialect->namespace($dbh)
 
-C<DATABASE()>, or undef when the connection has no database selected.
+Returns C<DATABASE()>, or undef if the connection has no database selected.
+
+=for highlighter language=perl
+
+    my $ns = $dialect->namespace($dbh);    # the database the DSN selects
 
 =back
 
@@ -272,13 +439,12 @@ sub namespace {
 
 =item $key = $dialect->scan_cache_key($dbh, $namespace)
 
-The base key, plus what else decides what the scan sees: the server's host
-name, port, and socket (connection attributes outside the DSN can pick the
-server), the account the session resolved to, its C<sql_select_limit> (which
-truncates the catalog queries), its active roles where the
-server has roles (they can change which tables the catalog shows), and, on
-MySQL 8.0.30 and later, whether the catalog shows generated invisible primary
-keys.
+Returns the base key, plus the server's host name, port, and socket, the
+account the session resolved to, its C<sql_select_limit>, its active roles
+(MySQL 8.0 and later), and whether the catalog shows generated invisible
+primary keys (MySQL 8.0.30 and later).
+
+    my $key = $dialect->scan_cache_key($dbh, $dialect->namespace($dbh));
 
 =back
 
@@ -290,19 +456,6 @@ sub scan_cache_key {
     my @session = $dbh->selectrow_array('SELECT ' . join(', ' => '@@hostname', '@@port', '@@socket', 'CURRENT_USER()', '@@session.sql_select_limit', $self->_scan_key_columns));
     return join "\0" => map { $_ // '' } $self->SUPER::scan_cache_key($dbh, $namespace), @session;
 }
-
-=pod
-
-=over 4
-
-=item @sql = $dialect->_scan_key_columns
-
-The server-specific session values C<scan_cache_key> adds: C<CURRENT_ROLE()>
-from MySQL 8.0, and the generated invisible primary key setting from 8.0.30.
-
-=back
-
-=cut
 
 sub _scan_key_columns {
     my $self    = shift;
@@ -319,11 +472,25 @@ sub _scan_key_columns {
 
 =item $dialect->init_session($dbh, $time_zone)
 
-C<SET NAMES utf8mb4>, then C<SET time_zone>. Also records the pid that owns
-the handle, for C<release_inherited>.
+Runs C<SET NAMES utf8mb4>, then C<SET time_zone>, sending C<UTC> as C<+00:00>.
 
-C<UTC> is sent as C<+00:00>, which works without the server's time zone
-tables. Any other zone name needs them.
+    $dialect->init_session($dbh, 'UTC');
+
+    my ($zone) = $dbh->selectrow_array('SELECT @@session.time_zone');    # '+00:00'
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<+00:00> works without the server's time zone tables. Any other zone name needs them.
+
+=item 2.
+
+C<init_session()> also records the process that owns the handle, for C<release_inherited()>.
+
+=back
 
 =back
 
@@ -347,13 +514,28 @@ sub init_session {
 =item $dialect->release_inherited($dbh)
 
 Points the child's copy of the handle's socket at F</dev/null>, then
-disconnects, so the parent's session is untouched. Does nothing for an
-inactive handle.
+disconnects. Does nothing for an inactive handle.
 
-DBD::MariaDB closes every handle it holds when a process exits,
-C<InactiveDestroy> or not, so a forked child that exits normally would
-otherwise end the parent's session. At exit this runs for every still-active
-handle whose recorded pid is not this process.
+    my $pid = fork // die "Could not fork: $!";
+    unless ($pid) {
+        $dialect->release_inherited($dbh);
+        exit 0;
+    }
+    waitpid($pid, 0);
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+DBD::MariaDB closes every handle it holds when a process exits, C<InactiveDestroy> or not.
+
+=item 2.
+
+At exit C<release_inherited()> runs for every active handle a forked child inherited, so a child that exits normally leaves the parent's session open.
+
+=back
 
 =back
 
@@ -377,34 +559,43 @@ sub release_inherited {
 
 =over 4
 
-=item $sql = $dialect->tables_sql($dbh, $temp)
-
-=item $sql = $dialect->fields_sql($dbh, $temp)
-
 =item $sql = $dialect->pk_sql($dbh, $temp)
 
-=item $sql = $dialect->unique_sql($dbh, $temp)
+=item $sql = $dialect->tables_sql($dbh, $temp)
 
-=item $sql = $dialect->fk_sql($dbh, $temp)
+These return the scan queries (C<tables_sql()>, C<fields_sql()>,
+C<pk_sql()>, C<unique_sql()>, C<fk_sql()>). They read C<information_schema>
+for base tables and views in C<DATABASE()>, and ignore C<$temp>.
 
-The scan queries (see L<C<scan>|DBIx::QuickORM::Dialect/"PUBLIC METHODS">),
-over C<information_schema> for base tables and views in C<DATABASE()>.
-They take C<$dbh> and C<$temp> as every dialect's do, but use neither:
-C<information_schema> does not list temporary tables, so C<scan_temp> reads
-C<SHOW COLUMNS> and C<SHOW INDEX> instead.
+    $dbh->do('CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)');
 
-Field types are C<COLUMN_TYPE>.
+    my $rows = $dbh->selectall_arrayref($dialect->pk_sql($dbh, undef));    # [['notes', 'id']]
 
-A column the database fills is auto-increment, generated, or has a default.
-Generated columns refuse values.
+B<NOTES:>
 
-MariaDB reports the default of a nullable column without one as the text
-C<NULL>, which is not a default. On MySQL that text is also how a string
-default C<'NULL'> appears, so such a nullable column misses C<db_fills>.
-Key columns are never nullable.
+=over 4
 
-A unique index over a column prefix or an
-expression is left out.
+=item 1.
+
+C<information_schema> does not list temporary tables. See C<scan_temp()>.
+
+=item 2.
+
+Field types come from C<COLUMN_TYPE>.
+
+=item 3.
+
+The queries mark a field as filled by the database if it is auto-increment, generated, or has a default. They mark generated fields as refusing values.
+
+=item 4.
+
+MariaDB reports a nullable field with no default as having the text C<NULL> as its default. On MySQL a string default C<'NULL'> looks the same, so such a nullable field misses C<db_fills>.
+
+=item 5.
+
+The queries leave out a unique index over a column prefix or an expression.
+
+=back
 
 =back
 
@@ -468,8 +659,10 @@ sub fk_sql {
 
 =item @sql = $dialect->drop_sql($name, $kind, \%spec, temp => 1)
 
-C<DROP TEMPORARY TABLE>, which, unlike C<DROP TABLE>, does not commit the open
-transaction.
+Returns C<DROP TEMPORARY TABLE>, which, unlike C<DROP TABLE>, does not commit
+the open transaction.
+
+    my @sql = $mysql->drop_sql('busy', 'table', undef, temp => 1);    # ('DROP TEMPORARY TABLE `busy`')
 
 =back
 
@@ -488,10 +681,26 @@ sub drop_sql {
 
 =item \%table = $dialect->scan_temp($dbh, $name)
 
-As inherited, from C<SHOW COLUMNS> and C<SHOW INDEX>, read with the same rules
-as the scan queries. Those also find a permanent table, and croak for a
-missing name, so pass only a temporary table created on this handle. A temporary table has no foreign keys here: the MySQL
-family refuses them.
+Returns the same record as the inherited method, read from C<SHOW COLUMNS>
+and C<SHOW INDEX>.
+
+    $dbh->do('CREATE TEMPORARY TABLE scratch (id INTEGER PRIMARY KEY, title TEXT)');
+
+    my $scratch = $dialect->scan_temp($dbh, 'scratch');    # its record, with temp => 1
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<scan_temp()> also finds a permanent table, and croaks if no table has the name. Pass only a temporary table created on this handle.
+
+=item 2.
+
+The record has no foreign keys, since the MySQL family refuses them on temporary tables.
+
+=back
 
 =back
 
@@ -528,13 +737,21 @@ sub scan_temp {
 
 =item \%field = $dialect->field_facts($db_type)
 
-As inherited, but a type whose name ends in C<int> has no C<size>:
-C<int(11)> is a display width.
+Returns the same facts as the inherited method, but a type whose name ends in
+C<int> has no C<size>.
 
-=for highlighter language=perl
+    my $count = $mysql->field_facts('int(11) unsigned');    # no size
+    my $title = $mysql->field_facts('varchar(255)');        # size 255
 
-    my $count = $dialect->field_facts('int(11) unsigned');    # no size
-    my $title = $dialect->field_facts('varchar(255)');        # size 255
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+In C<int(11)> the number is a display width.
+
+=back
 
 =back
 
@@ -546,19 +763,6 @@ sub field_facts {
     delete $field->{size} if $field->{type} =~ m/int$/;
     return $field;
 }
-
-=pod
-
-=over 4
-
-=item [@definitions] = $dialect->_index_sql($table, \@indexes)
-
-The indexes as definitions inside the C<CREATE TEMPORARY TABLE>: a separate
-C<CREATE INDEX> would commit the open transaction.
-
-=back
-
-=cut
 
 sub _index_sql {
     my $self = shift;

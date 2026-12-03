@@ -5,7 +5,7 @@ use warnings;
 
 use Tie::Hash ();
 
-our $VERSION = '1.000001';
+our $VERSION = '1.000002';
 
 =head1 NAME
 
@@ -13,7 +13,7 @@ Tie::GuardedHash - Tied hash that allows access control on the hash operations
 
 =head1 VERSION
 
-version 1.000001
+version 1.000002
 
 =head1 SYNOPSIS
 

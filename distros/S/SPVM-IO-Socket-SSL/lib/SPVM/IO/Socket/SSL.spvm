@@ -2,7 +2,7 @@
 # MIT License
 
 class IO::Socket::SSL extends IO::Socket::IP {
-  version "0.029";
+  version "0.030";
   
   use IO::Socket::SSL::Callback::BeforeConnectSSL;
   use IO::Socket::SSL::Callback::BeforeAcceptSSL;
@@ -386,11 +386,11 @@ class IO::Socket::SSL extends IO::Socket::IP {
         my $again_write = $@ isa Net::SSLeay::Error::SSL_ERROR_WANT_WRITE;
         
         if ($again_read) {
-          Go->gosched_poll_read($context, $fd);
+          $self->{go_poll}->read($context);
           next;
         }
         elsif ($again_write) {
-          Go->gosched_poll_write($context, $fd);
+          $self->{go_poll}->write($context);
           next;
         }
         else {
@@ -423,11 +423,11 @@ class IO::Socket::SSL extends IO::Socket::IP {
         my $again_write = $@ isa Net::SSLeay::Error::SSL_ERROR_WANT_WRITE;
         
         if ($again_read) {
-          Go->gosched_poll_read($context, $fd);
+          $self->{go_poll}->read($context);
           next;
         }
         elsif ($again_write) {
-          Go->gosched_poll_write($context, $fd);
+          $self->{go_poll}->write($context);
           next;
         }
         else {
@@ -469,11 +469,11 @@ class IO::Socket::SSL extends IO::Socket::IP {
         my $again_write = $@ isa Net::SSLeay::Error::SSL_ERROR_WANT_WRITE;
         
         if ($again_read) {
-          Go->gosched_poll_read($context, $fd);
+          $self->{go_poll}->read($context);
           next;
         }
         elsif ($again_write) {
-          Go->gosched_poll_write($context, $fd);
+          $self->{go_poll}->write($context);
           next;
         }
         else {
@@ -500,11 +500,11 @@ class IO::Socket::SSL extends IO::Socket::IP {
         my $again_write = $@ isa Net::SSLeay::Error::SSL_ERROR_WANT_WRITE;
         
         if ($again_read) {
-          Go->gosched_poll_read($context, $fd);
+          $self->{go_poll}->read($context);
           next;
         }
         elsif ($again_write) {
-          Go->gosched_poll_write($context, $fd);
+          $self->{go_poll}->write($context);
           next;
         }
         else {
@@ -532,11 +532,11 @@ class IO::Socket::SSL extends IO::Socket::IP {
         my $again_write = $@ isa Net::SSLeay::Error::SSL_ERROR_WANT_WRITE;
         
         if ($again_read) {
-          Go->gosched_poll_read($context, $fd);
+          $self->{go_poll}->read($context);
           next;
         }
         elsif ($again_write) {
-          Go->gosched_poll_write($context, $fd);
+          $self->{go_poll}->write($context);
           next;
         }
         else {

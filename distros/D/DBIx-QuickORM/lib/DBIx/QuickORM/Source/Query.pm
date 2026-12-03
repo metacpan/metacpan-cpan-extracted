@@ -2,7 +2,7 @@ package DBIx::QuickORM::Source::Query;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Carp qw/croak/;
 
@@ -24,31 +24,39 @@ DBIx::QuickORM::Source::Query - A query as a source.
 
 =head1 DESCRIPTION
 
-An SQL query and its binds, as L<DBIx::QuickORM::Role::Source> describes. The
-SQL is used as written and its binds are sent without types. Its rows belong
-to no table: they bypass the lookup table, and the ORM's default row class
-wraps them unless the handle sets another.
+This module is internal to this distribution. It holds an SQL query and its binds, for a handle to use as its source (L<DBIx::QuickORM::Role::Source>).
 
-A handle that adds nothing to the query runs it as it is. One that adds a
-C<where>, an order, a limit or offset, or fields selects from it as a
-subquery. Some databases need a subquery's column names to be distinct, and an
-C<ORDER BY> inside one may be lost.
-
-=head1 SYNOPSIS
-
-    my $h = $orm->handle(\['SELECT id, name FROM users WHERE age > ?', 40]);
-
-=head1 ATTRIBUTES
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
 =item $sql = $source->sql
 
-Required, and not blank.
+Returns the SQL of the query as a string.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The SQL is required and must not be blank. It is run as written.
+
+=back
 
 =item \@binds = $source->binds
 
-Empty unless given. Must be an arrayref.
+Returns an arrayref of the bind values for the SQL, empty unless some were given.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The binds are sent without types.
+
+=back
 
 =back
 
@@ -62,7 +70,7 @@ sub init {
     croak "'binds' must be an arrayref"              unless ref($self->{+BINDS} //= []) eq 'ARRAY';
 }
 
-=head1 PUBLIC METHODS
+=pod
 
 =over 4
 
@@ -70,15 +78,25 @@ sub init {
 
 =item undef = $source->pk
 
-Undef: a query source has no table, so no primary key.
+Both return undef. A query has no table, so it has no primary key.
 
 =item $fields = $source->select_fields($given)
 
-What the handle gives, or undef (every column).
+Returns C<$given> as it is. C<$given> is the handle's C<fields>, or undef to select every field the query returns.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$given - Optional: The handle's C<fields>.
+
+=back
 
 =item {} = $source->field_records
 
-Empty: the query's columns have no field records.
+Returns an empty hash. The fields a query returns have no field records.
 
 =back
 
@@ -95,7 +113,31 @@ sub field_records { +{} }
 
 =item ($sql, \@binds) = $source->from_sql($dialect)
 
-The query in parentheses with the alias C<qorm_query>.
+Returns the query in parentheses, aliased C<qorm_query>. The handle uses this when it adds a C<where>, an order, a window, or fields.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$dialect - Required: A L<DBIx::QuickORM::Dialect>. It is not used.
+
+=back
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Some databases need the field names a subquery returns to be distinct.
+
+=item 2.
+
+An C<ORDER BY> inside the query may be lost.
+
+=back
 
 =back
 
@@ -113,7 +155,7 @@ sub from_sql {
 
 =item ($sql, \@binds) = $source->query_sql
 
-The query itself.
+Returns the query and its binds. When the handle adds nothing, it runs them as they are.
 
 =back
 
@@ -130,8 +172,33 @@ sub query_sql {
 
 =item (\@rows, \&build) = $source->results($orm, \@raw, $ingest, %opts)
 
-The rows as fetched (nothing to ingest), built with the handle's C<row_class>
-when given, otherwise the ORM's.
+Returns the rows as fetched and a builder for them. The builder uses the handle's C<row_class> if it has one, otherwise the row class of the ORM.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$orm - Required: The L<DBIx::QuickORM>.
+
+=item 2.
+
+\@raw - Required: The fetched rows.
+
+=item 3.
+
+$ingest - Required: It is not used. The rows belong to no table, so they bypass the lookup table.
+
+=back
+
+=over 4
+
+=item * row_class => $class - Optional: The handle's C<row_class>.
+
+=item * canonical => $bool - Optional: Not used. The rows are never cached, so they are never copied.
+
+=back
 
 =back
 

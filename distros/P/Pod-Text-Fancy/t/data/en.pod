@@ -1,0 +1,35 @@
+=head1 NAME
+
+Test - a test document for folding plain ASCII POD
+
+=head1 DESCRIPTION
+
+This is a plain ASCII paragraph that is long enough to be wrapped
+several times, so that the output can be compared with Pod::Text.
+It contains B<bold text>, I<italic text>, C<code>, and F</path/to/file>.
+
+=head2 Subsection
+
+Another paragraph, shorter than the first one, but still long enough to wrap.
+
+=over 4
+
+=item name
+
+Short text.
+
+=item B<bold>
+
+Short text.
+
+=back
+
+    # verbatim paragraph
+    my $x = "string";
+    print $x;
+
+=head1 LINK
+
+https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+=cut

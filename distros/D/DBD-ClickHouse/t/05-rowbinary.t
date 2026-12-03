@@ -1,0 +1,94 @@
+use strict; use warnings;
+use Test::More;
+use DBD::ClickHouse::Format;
+my $F = 'DBD::ClickHouse::Format';
+sub vs { my ($s) = @_; return DBD::ClickHouse::Format::write_varint(length $s) . $s }
+sub header { my ($names, $types) = @_; return DBD::ClickHouse::Format::write_varint(scalar @$names) . join('', map { vs($_) } @$names, @$types) }
+
+# Header
+my $h = header(['a', 'b'], ['UInt8', 'String']);
+my ($hdr, $pos) = DBD::ClickHouse::Format::rowbinary_header(\$h, 0, length $h);
+is_deeply($hdr, { names => ['a', 'b'], types => ['UInt8', 'String'] }, 'header parsed');
+is($pos, length $h, 'header end');
+ok(!DBD::ClickHouse::Format::rowbinary_header(\$h, 0, length($h) - 1), 'partial header returns empty');
+my @rv = DBD::ClickHouse::Format::read_varint(\"\xac\x02", 0, 2);
+is_deeply(\@rv, [300, 2], 'read_varint 300');
+
+# All scalar types, non-null fast path
+my @types = ('Int8', 'UInt8', 'Int16', 'UInt16', 'Int32', 'UInt32', 'Int64', 'UInt64', 'Float32', 'Float64',
+    'Bool', 'String', 'FixedString(4)', 'Date', 'Date32', "DateTime('UTC')", "DateTime64(3, 'UTC')",
+    'UUID', 'IPv4', "Enum8('a' = 1, 'b' = 2)", 'Decimal(9, 2)', 'Decimal64(4)', 'LowCardinality(String)',
+    "DateTime('America/Chicago')");
+my $row = pack('c', -5) . pack('C', 250) . pack('s<', -300) . pack('S<', 60000) . pack('l<', -70000)
+    . pack('L<', 4000000000) . pack('q<', -9000000000) . pack('Q<', 18446744073709551615)
+    . pack('f<', 1.5) . pack('d<', 2.25) . pack('C', 1) . vs("h\xc3\xa9") . "ab\0\0"
+    . pack('S<', 20785) . pack('l<', -1) . pack('L<', 1795867200) . pack('q<', 1795867200123)
+    . reverse(pack('H*', '61f0c4045cb311e7')) . reverse(pack('H*', '907ba6006ad3dba0'))
+    . pack('L<', 0x0A010203) . pack('c', 2) . pack('l<', -1250) . pack('q<', 123456789) . vs('lc')
+    . pack('L<', 1782885600);
+my $body = header([map { "c$_" } 0 .. $#types], \@types) . $row x 3;
+my ($hd, $p0) = DBD::ClickHouse::Format::rowbinary_header(\$body, 0, length $body);
+my $dec = DBD::ClickHouse::Format::rowbinary_decoder($hd->{types}, { server_tz => 'UTC' });
+ok($dec, 'decoder compiled');
+my ($rows, $np) = $dec->(\$body, $p0, length $body, 1e9, 1);
+is(scalar @$rows, 3, 'three rows');
+is($np, length $body, 'consumed body');
+is_deeply($rows->[0], [-5, 250, -300, 60000, -70000, 4000000000, -9000000000, '18446744073709551615', 1.5, 2.25,
+    1, "h\x{e9}", 'ab', '2026-11-28', '1969-12-31', '2026-11-28 12:00:00', '2026-11-28 12:00:00.123',
+    '61f0c404-5cb3-11e7-907b-a6006ad3dba0', '10.1.2.3', 'b', '-12.50', '12345.6789', 'lc', '2026-07-01 01:00:00'], 'values match the text formats');
+
+# epoch_dates and padding
+my $dec2 = DBD::ClickHouse::Format::rowbinary_decoder($hd->{types}, { epoch_dates => 1, keep_fixed_padding => 1 });
+my ($r2) = $dec2->(\$body, $p0, length $body, 1, 1);
+is($r2->[0][15], 1795867200, 'epoch_dates DateTime');
+is($r2->[0][16], '1795867200.123', 'epoch_dates DateTime64');
+is($r2->[0][12], "ab\0\0", 'keep_fixed_padding');
+is($r2->[0][13], '2026-11-28', 'Date stays a string with epoch_dates');
+is(scalar @{ ($dec2->(\$body, $p0, length $body, 2, 1))[0] }, 2, 'row limit honoured');
+
+# Every split point: rows only come back when complete
+my $small = header(['s', 'n'], ['String', 'UInt32']) . join '', map { vs("row$_") . pack('L<', $_) } 1 .. 5;
+my ($sh, $sp) = DBD::ClickHouse::Format::rowbinary_header(\$small, 0, length $small);
+my $sd = DBD::ClickHouse::Format::rowbinary_decoder($sh->{types}, {});
+my $ok = 1;
+for my $cut ($sp .. length $small) {
+    my ($got, $at) = $sd->(\$small, $sp, $cut, 1e9, 0);
+    my ($rest) = $sd->(\$small, $at, length $small, 1e9, 1);
+    my @all = (@$got, @$rest);
+    $ok = 0 unless @all == 5 && $all[4][0] eq 'row5' && $all[4][1] == 5 && $all[0][1] == 1;
+}
+ok($ok, 'decoding split at every byte offset gives the same 5 rows');
+
+# Nullable and long strings take the general path
+my $long = 'x' x 300;
+my $nb = header(['a', 'b', 'c'], ['Nullable(String)', 'Nullable(UInt16)', 'LowCardinality(Nullable(String))'])
+    . "\1" . "\0" . pack('S<', 7) . "\0" . vs('lc')
+    . "\0" . vs($long) . "\1" . "\1";
+my ($nh, $npos) = DBD::ClickHouse::Format::rowbinary_header(\$nb, 0, length $nb);
+my $nd = DBD::ClickHouse::Format::rowbinary_decoder($nh->{types}, {});
+my ($nr, $nend) = $nd->(\$nb, $npos, length $nb, 1e9, 1);
+is_deeply($nr, [[undef, 7, 'lc'], [$long, undef, undef]], 'Nullable and 300-byte string');
+my $lb = header(['s'], ['String']) . vs($long) . vs('short');
+my ($lh, $lp) = DBD::ClickHouse::Format::rowbinary_header(\$lb, 0, length $lb);
+my ($lr) = DBD::ClickHouse::Format::rowbinary_decoder($lh->{types}, {})->(\$lb, $lp, length $lb, 1e9, 1);
+is_deeply($lr, [[$long], ['short']], 'long string on the fast path falls back for that row');
+my @max = (0);
+my ($mr) = DBD::ClickHouse::Format::rowbinary_decoder($lh->{types}, {})->(\$lb, $lp, length $lb, 1e9, 1, \@max);
+is($max[0], 300, 'max_length tracked');
+
+# Unsupported types
+for my $t ('Array(UInt8)', 'Map(String, UInt8)', 'Tuple(UInt8)', 'Int128', 'UInt256', 'Decimal(38, 2)', 'IPv6', 'Nothing') {
+    ok(!DBD::ClickHouse::Format::rowbinary_decoder([$t], {}), "unsupported: $t");
+}
+
+# Formatting helpers
+is(DBD::ClickHouse::Format::format_decimal_int(5, 3), '0.005', 'decimal pad');
+is(DBD::ClickHouse::Format::format_decimal_int(-5, 3), '-0.005', 'negative decimal');
+is(DBD::ClickHouse::Format::format_decimal_int(12, 0), '12', 'scale 0');
+is(DBD::ClickHouse::Format::format_datetime(1795867200, 'America/Chicago'), '2026-11-28 06:00:00', 'Chicago winter');
+is(DBD::ClickHouse::Format::format_datetime(1782885600, 'America/Chicago'), '2026-07-01 01:00:00', 'Chicago summer (CDT)');
+is(DBD::ClickHouse::Format::format_datetime(0, undef), '1970-01-01 00:00:00', 'no zone is UTC');
+is(DBD::ClickHouse::Format::format_datetime64(-1, 3, 'UTC', 0), '1969-12-31 23:59:59.999', 'negative DateTime64');
+is(DBD::ClickHouse::Format::format_date(0), '1970-01-01', 'format_date');
+ok(!exists $ENV{TZ} || defined $ENV{TZ}, 'TZ restored');
+done_testing;

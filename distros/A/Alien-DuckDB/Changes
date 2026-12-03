@@ -1,5 +1,12 @@
 Revision history for Alien-DuckDB
 
+0.041   2026-12-02
+        - Added Inline() method returning AUTO_INCLUDE (#include <duckdb.h>),
+          INC, and LIBS for Inline::C / Inline::CPP / Inline::Pdlpp
+        - Added fallback system probe for standard paths, Homebrew on macOS,
+          and vcpkg/MSYS2 on Windows when pkg-config is unavailable
+        - Guarded dist_dir header check in tests for system installs
+
 0.04    2026-09-13
         - Bundled DuckDB is now 1.5.3, up from 1.2.2 (Torsten Raudssus)
         - Added the LICENSE file MANIFEST had always listed but which was

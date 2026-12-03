@@ -1,0 +1,30 @@
+Revision history for Perl extension Pod-Text-Fancy
+
+0.02 2026-12-03T08:40:03Z
+
+    - Line breaks in the source of Korean text are turned into spaces.
+      They were removed as in Japanese, and the words before and after
+      them were joined.
+    - Line breaks in the source after wide punctuation such as 。 are
+      removed, even when the next line starts with a Latin letter.
+    - Require Text::ANSI::Fold 2.42, and leave word boundaries to it.
+      Korean words are not divided, and variation selectors are not
+      separated from the character before them.
+    - Document less for the multi-column view with nup.
+
+0.01 2026-12-02T15:02:15Z
+
+    - First release.
+    - Pod::Text::Fancy: format POD for the terminal.
+      - Fold lines by display width, with Japanese line breaking by
+        Text::ANSI::Fold.
+      - Decorate by a theme: quiet (default, attributes and gray only),
+        light and dark (a base color and its tint), or none.
+      - Option base gives the base color, also to quiet.  It is used for
+        headings, the background of code, and the underline of links.
+      - Option wall paints the background of the whole page.
+      - Option colormap changes the decoration of each element.
+    - Pod::Perldoc::ToFancy: use it by perldoc -o fancy.
+    - Require Pod::Text 4.14: the test suite passes with podlators
+      4.14, 5.01 and 6.1.1.  Older versions are not tested.
+

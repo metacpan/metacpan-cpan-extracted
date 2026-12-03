@@ -1,10 +1,11 @@
 {
-   "abstract" : "Find or build DuckDB",
+   "abstract" : "Find or build the DuckDB C library for Perl",
    "author" : [
-      "Chris Prather <chris@prather.org>"
+      "Chris Prather <chris@prather.org>",
+      "C.J. Collier <cjac@google.com>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
+   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
    "license" : [
       "perl_5"
    ],
@@ -23,21 +24,13 @@
       "build" : {
          "requires" : {
             "Alien::Build::MM" : "1.74",
-            "HTTP::Tiny" : "0.044",
-            "IO::Socket::SSL" : "1.56",
-            "Mojo::DOM58" : "1.00",
-            "Mozilla::CA" : "0",
-            "Net::SSLeay" : "1.49",
-            "Sort::Versions" : "0",
-            "URI" : "0",
-            "URI::Escape" : "0"
+            "Path::Tiny" : "0.100"
          }
       },
       "configure" : {
          "requires" : {
             "Alien::Build" : "1.40",
             "Alien::Build::MM" : "1.74",
-            "Alien::cmake3" : "0.08",
             "ExtUtils::MakeMaker" : "6.52",
             "Path::Tiny" : "0.100",
             "Sort::Versions" : "0"
@@ -54,31 +47,32 @@
       "test" : {
          "requires" : {
             "Path::Tiny" : "0.100",
-            "Test2::V0" : "0",
             "Test::Alien" : "0.95",
-            "Test::More" : "0.94"
+            "Test::More" : "0.96"
          }
       }
    },
    "release_status" : "stable",
    "resources" : {
       "bugtracker" : {
-         "web" : "https://github.com/perigrin/Alien-DuckDB/issues"
+         "web" : "https://github.com/PDLPorters/Alien-DuckDB/issues"
       },
       "repository" : {
          "type" : "git",
-         "url" : "https://github.com/perigrin/Alien-DuckDB.git",
-         "web" : "https://github.com/perigrin/Alien-DuckDB"
+         "url" : "https://github.com/PDLPorters/Alien-DuckDB.git",
+         "web" : "https://github.com/PDLPorters/Alien-DuckDB"
       }
    },
-   "version" : "0.04",
+   "version" : "0.041",
    "x_alienfile" : {
-      "generated_by" : "Alien::Build::MM version 2.84",
+      "generated_by" : "Alien::Build::MM version 2.88",
       "requires" : {
          "share" : {
+            "Archive::Zip" : "0",
             "HTTP::Tiny" : "0.044",
             "IO::Socket::SSL" : "1.56",
-            "Mojo::DOM58" : "1.00",
+            "Mojo::DOM" : "0",
+            "Mojolicious" : "7.00",
             "Mozilla::CA" : "0",
             "Net::SSLeay" : "1.49",
             "Sort::Versions" : "0",

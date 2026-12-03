@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::MariaDB;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use parent 'DBIx::QuickORM::Dialect::MySQL';
 
@@ -16,17 +16,40 @@ DBIx::QuickORM::Dialect::MariaDB - MariaDB dialect.
 
 =head1 DESCRIPTION
 
-MariaDB through L<DBD::MariaDB>. It inherits everything from
-L<DBIx::QuickORM::Dialect::MySQL> except C<RETURNING> on C<INSERT> and
-C<DELETE>, which MariaDB has, its code for a failed C<CHECK>, and the session
-values its scan cache key adds (roles, but no generated invisible primary
-keys).
+The dialect for MariaDB, through L<DBD::MariaDB>. It gives the ORM the SQL,
+binding, and catalog queries MariaDB needs.
 
 =head1 SYNOPSIS
 
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
+
     my $dialect = DBIx::QuickORM::Dialect->for_dbh($dbh);    # this class for a MariaDB server
 
-=head1 PUBLIC METHODS
+    my $mariadb = DBIx::QuickORM::Dialect->for_name('mariadb');
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The examples on this page use the C<$dialect>, C<$dbh>, and C<$mariadb> above.
+
+=item 2.
+
+This dialect is L<DBIx::QuickORM::Dialect::MySQL> with the few changes below.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::Dialects>.
+
+=head1 ATTRIBUTES AND METHODS
+
+This section lists only what this class changes. See
+L<DBIx::QuickORM::Dialect::MySQL> and L<DBIx::QuickORM::Dialect> for the rest.
 
 =over 4
 
@@ -34,19 +57,51 @@ keys).
 
 =item $bool = $dialect->supports_returning_delete
 
-True. C<UPDATE> does not use C<RETURNING> (inherited, false). MariaDB 13.0.1
-added C<UPDATE ... RETURNING>, but it leaves out rows that matched without
-changing (MDEV-41113), so an update that writes the values a row already holds
-would look like one that matched nothing.
+Both return true. C<supports_returning_update()> still returns false.
+
+    my $insert = $mariadb->supports_returning_insert;    # 1
+    my $update = $mariadb->supports_returning_update;    # 0
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+MariaDB's C<UPDATE ... RETURNING> leaves out rows that matched without changing (MDEV-41113), so an update that writes the values a row already holds would look like one that matched nothing.
+
+=back
+
+=item $why = $dialect->unsupported
+
+Returns a reason for a server older than MariaDB 10.5, the first version with
+C<RETURNING>, and undef otherwise.
+
+    my $old = DBIx::QuickORM::Dialect->for_name('mariadb', '10.4');
+    my $why = $old->unsupported;    # 'QuickORM needs MariaDB 10.5 or later for RETURNING, found 10.4.0'
 
 =item @keys = $dialect->db_type_keys
 
-C<mariadb>, then C<any_mysql>, then C<any>. C<mysql> is MySQL's alone.
+Returns C<mariadb>, then C<any_mysql>, then C<any>.
+
+    my @keys = $mariadb->db_type_keys;    # ('mariadb', 'any_mysql', 'any')
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The C<mysql> key applies to MySQL only.
+
+=back
 
 =item \%kinds = $dialect->native_error_kinds
 
-MySQL's codes, with MariaDB's code for a failed C<CHECK> (4025) in place of
-MySQL's.
+Returns MySQL's codes, with MariaDB's code for a failed C<CHECK> (4025) in
+place of MySQL's.
+
+    my $kind = $mariadb->error_kind(4025, 'HY000');    # 'check_violation'
 
 =back
 
@@ -74,10 +129,12 @@ sub native_error_kinds { \%NATIVE_KIND }
 
 =over 4
 
-=item @sql = $dialect->_scan_key_columns
+=item $key = $dialect->scan_cache_key($dbh, $namespace)
 
-C<CURRENT_ROLE()> from MariaDB 10.0.5, which has roles but not MySQL's
-generated invisible primary keys.
+Returns the MySQL key, with the session's active roles from MariaDB 10.0.5 on.
+It leaves out generated invisible primary keys, which MariaDB does not have.
+
+    my $key = $dialect->scan_cache_key($dbh, $dialect->namespace($dbh));
 
 =back
 

@@ -20,11 +20,11 @@ do_for_pg {
     my %credentials = (dsn => $db->connect_string, user => $db->username, pass => $db->password);
 
     # SYNOPSIS
-    # one that ships, by its short name
+    # a lookup table that ships, by its short name
     my $orm    = DBIx::QuickORM->new(credentials => \%credentials, lookup => 'Scoped');
     my $lookup = $orm->connection->lookup;                                                # a DBIx::QuickORM::LookupTable::Scoped
 
-    # one of your own, by its full name
+    # a lookup table of your own, by its full class name
     my $mine = DBIx::QuickORM->new(credentials => \%credentials, lookup => '+My::LookupTable');
 
     isa_ok($lookup,                   ['DBIx::QuickORM::LookupTable::Scoped'], "a short name");

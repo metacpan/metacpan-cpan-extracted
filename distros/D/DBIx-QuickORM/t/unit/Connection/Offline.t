@@ -12,7 +12,7 @@ my $class   = 'DBIx::QuickORM::Connection::Offline';
 subtest construction => sub {
     my $conn = $class->new(dialect => $dialect, db_map => $map, raw_tables => {raw => 'sql'});
     ref_is($conn->dialect, $dialect, "It holds the dialect");
-    ok($conn->db_map->table('t'), "and a copy of the map");
+    ok($conn->db_map->table_ref('t'), "and a copy of the map");
     ref_is_not($conn->db_map, $map, "not the map itself");
     is($conn->time_zone, 'UTC', "Settings get their defaults");
 

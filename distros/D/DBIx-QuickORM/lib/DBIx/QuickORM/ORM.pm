@@ -2,12 +2,13 @@ package DBIx::QuickORM::ORM;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Carp qw/croak/;
 
 use DBIx::QuickORM::DSL();
 use DBIx::QuickORM::Dialect();
+use DBIx::QuickORM::Util qw/rethrow_at load_class/;
 
 use parent 'DBIx::QuickORM';
 
@@ -21,80 +22,30 @@ DBIx::QuickORM::ORM - Base class for an ORM defined as classes.
 
 =head1 DESCRIPTION
 
-The C<orm> block of L<DBIx::QuickORM::DSL> makes its package a subclass of
-this one. C<new> gathers what the C<orm> block and the table classes collected
-into arguments for L<DBIx::QuickORM's C<new>|DBIx::QuickORM/"PUBLIC METHODS">,
-then constructs the ORM with them.
-
-The table classes are the modules directly under the ORM class's namespace
-(C<My::ORM::*> for C<My::ORM>), found in C<@INC>. Every module there is
-loaded, and those with a C<table> block are used. The C<tables> keyword
-replaces that search with another namespace or a list of classes. A table
-that needs nothing adjusted needs no class.
+The base class of every ORM class. The C<orm> block of
+L<DBIx::QuickORM::DSL> makes its package a subclass of this one. C<new()>
+builds the ORM from what the class's blocks collected, and the other class
+methods build the schema those blocks describe.
 
 =head1 SYNOPSIS
 
-    package My::ORM;
-    use DBIx::QuickORM::DSL ':orm';
-
-    orm {
-        retain_cache 1;
-    };
-
-    package main;
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses. C<My::ORM> is the class it defines.
 
     my $orm = My::ORM->new(
-        dbh   => $dbh,
-        types => {users => {prefs => undef}},
+        credentials => {
+            dsn  => $dsn,
+            user => $user,
+            pass => $pass,
+        },
     );
 
-The schema building examples below use an ORM class whose table classes
-define their tables (see L<DBIx::QuickORM::DSL/":schema">). Each is a file
-of its own. Their identity columns need PostgreSQL 10 or later.
-F<lib/My/Shop.pm>:
+    my $sql = My::ORM->build_sql(dialect => 'postgresql', pretty => 1);
 
-    package My::Shop;
-    use DBIx::QuickORM::DSL qw/:orm enum/;
+For more details see L<DBIx::QuickORM::Manual::OrmClasses> and
+L<DBIx::QuickORM::Manual::SchemaBuilding>.
 
-    enum status => [qw/open shipped/];
-
-    orm { };
-
-    1;
-
-And F<lib/My/Shop/Orders.pm>:
-
-    package My::Shop::Orders;
-    use DBIx::QuickORM::DSL qw/:table :schema/;
-
-    table { name 'orders' };
-
-    schema {
-        column 'id'     => sub { db_type 'integer'; primary_key; identity };
-        column 'status' => sub { enum 'status'; not_null; default 'open' };
-        column 'total'  => {
-            db_type => 'numeric(10,2)',
-            check   => \'total >= 0',
-        };
-    };
-
-    1;
-
-And F<lib/My/Shop/Customers.pm>:
-
-    package My::Shop::Customers;
-    use DBIx::QuickORM::DSL qw/:table :schema/;
-
-    table { name 'customers' };
-
-    schema {
-        column 'id'   => sub { db_type 'integer'; primary_key; identity };
-        column 'name' => sub { db_type 'text'; not_null };
-    };
-
-    1;
-
-=head1 PUBLIC METHODS
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
@@ -102,90 +53,75 @@ And F<lib/My/Shop/Customers.pm>:
 
 =item $orm = My::ORM->new(\%args)
 
-Constructs the ORM from the collected specs and C<%args>, which takes the
-arguments of L<DBIx::QuickORM's C<new>|DBIx::QuickORM/"PUBLIC METHODS">, and
-one more:
+Builds the ORM from the class's blocks and C<%args>.
+
+B<Arguments:>
 
 =over 4
 
-=item deploy => 1
+=item 1.
 
-Creates the schema the table classes define (see C<build_schema>) on the
-connection's first handle, then scans the database as usual, never reusing
-a scan from before:
-
-    # A new, empty database: creates the status enum type, then the tables,
-    # then scans as usual.
-    my $orm = My::Shop->new(
-        credentials => \%credentials,
-        deploy      => 1,
-    );
-
-    my $order = $orm->insert(orders => {total => 5});    # status 'open', the default
-
-It assumes none of the schema exists, and a failing statement croaks.
+%args - Optional: Any argument that C<new()> in L<DBIx::QuickORM> takes.
 
 =back
 
-Precedence, lowest to highest: the C<orm> block's keywords, its C<override>,
-the table classes, then C<%args>. C<time_zone> and its alias C<tz> count as
-one argument, so either spelling in C<%args> beats either in C<override>.
+=over 4
 
-C<types> merge per field and C<fks> per target table: a higher source's
-entry for a field (or target table) replaces the lower one's, and the rest
-stay:
+=item * deploy => $bool - Optional: Creates the schema first, then scans the database.
 
-    package My::Blog;
-    use DBIx::QuickORM::DSL ':orm';
+=back
 
-    orm {
-        retain_cache 0;
-        override(retain_cache => 1);                      # beats the keyword
-        override(types => {users => {prefs => undef}});
-    };
-
-    package main;
-
-    my $orm = My::Blog->new(
+    my $orm = My::ORM->new(
         dbh   => $dbh,
-        types => {users => {created => undef}},    # merges with prefs per field
+        types => {users => {prefs => undef}},    # prefs stays JSON text
     );
 
-    # retain_cache is 1. types merge per field: override's users.prefs entry
-    # and new's users.created entry both apply, so neither field has a type.
+Creating the schema on a new, empty database:
 
-C<omit>, C<default_fields>, and C<row_classes> apply per table: a higher
-source's entry for a table replaces the lower one's entry for that table
-whole. C<omit> and C<default_fields> count as one setting there, so a higher
-source's C<omit> for a table also drops a lower one's C<default_fields> for
-it, and the other way around.
+    my $orm = My::ORM->new(
+        credentials => {
+            dsn  => $dsn,
+            user => $user,
+            pass => $pass,
+        },
+        deploy => 1,
+    );
 
-Croaks when:
+B<NOTES:>
 
 =over 4
 
-=item *
+=item 1.
 
-The class has no C<orm> block of its own. Specs are not inherited, so a
-subclass of an ORM class needs its own.
+Arguments apply in this order, each overriding the ones before it: the C<orm> block's keywords, then C<override>, then the tables, then C<%args>.
 
-=item *
+=item 2.
 
-Two table classes name one table.
+C<types> merges per field, and C<fks> merges per target table.
 
-=item *
+=item 3.
 
-A C<view> class names a table, or a C<table> class a view.
+C<omit>, C<default_fields>, and C<row_classes> replace per table. For this, C<omit> and C<default_fields> count as one argument.
 
-=item *
+=item 4.
 
-A table class names a table the database does not have, unless the table is
-elective (its C<table> block says C<elective>, or C<elective> in C<new> or
-C<override> names it). Elective names from every source add up.
+C<time_zone> and C<tz> count as one argument.
 
-=item *
+=item 5.
 
-C<tables> lists a class without a C<table> block.
+C<deploy> assumes none of the schema exists. Croaks if a statement fails.
+
+=item 6.
+
+Croaks if the class has no C<orm> block of its own. A subclass does not inherit its parent's specs.
+
+=item 7.
+
+Croaks when a declared table is missing from the database, unless it is elective.
+
+=item 8.
+
+Croaks when a C<view> names a table, or when a C<table> names a view.
 
 =back
 
@@ -209,7 +145,7 @@ sub new {
     my $class = shift;
     my %args  = @_ == 1 && ref($_[0]) eq 'HASH' ? %{$_[0]} : @_;
 
-    my $spec = DBIx::QuickORM::DSL->orm_spec($class) or croak "$class has no orm block; DBIx::QuickORM::ORM specs are not inherited";
+    my $spec = DBIx::QuickORM::DSL->orm_spec($class) or croak "$class has no orm block. DBIx::QuickORM::ORM specs are not inherited";
 
     my %orm      = %$spec;
     my $tables   = delete $orm{tables};
@@ -225,24 +161,24 @@ sub new {
     }
     $args{elective} = [sort keys %elective] if %elective;
     if (delete $args{deploy}) {
-        my @classes = $class->_table_classes($tables);
+        my @classes = $class->_table_ids($tables);
         $args{_build_schema} = sub {
             my ($dbh) = @_;
-            my $dialect = DBIx::QuickORM::Dialect->for_dbh($dbh);
+            my $dialect = DBIx::QuickORM::Dialect->for_dbh($dbh, $args{dialect});
             $class->_run_statements($dbh, $class->_build_statements($dialect, \@classes));
         };
     }
     my $self = $class->SUPER::new($class->_merge({%orm, %$override}, $from_tables, \%args), caller => [caller]);
 
     for my $table (sort keys %$claimed) {
-        my $record = $self->db_map->table($table);
+        my $record = $self->db_map->table_ref($table);
         unless ($record) {
             next if $elective{$table};
             croak "$claimed->{$table} names the table '$table', which is not in the database map";
         }
         my $is = $record->{view} ? 'view' : 'table';
         next if $is eq $kind->{$table};
-        croak "$claimed->{$table} names '$table' with a '$kind->{$table}' block, but it is a $is: use a '$is' block (import :$is)";
+        croak "$claimed->{$table} declares '$table' with '$kind->{$table}', but it is a $is. Declare it with '$is'";
     }
 
     return $self;
@@ -252,106 +188,47 @@ sub new {
 
 =over 4
 
-=item $sql = My::ORM->build_sql(dialect => $name, version => $version, tables => \@tables, pretty => $bool)
-
-=item @sql = My::ORM->build_sql(...)
-
-The SQL that creates the schema the table classes define, with no database:
-one string of statements, or the statements in list context.
-
-    # One string: CREATE TYPE "status" ..., then the two CREATE TABLEs
-    my $sql = My::Shop->build_sql(
-        dialect => 'postgresql',
-        pretty  => 1,
-    );
-
-    # One statement each, for MariaDB 10.6
-    my @sql = My::Shop->build_sql(
-        dialect => 'mariadb',
-        version => '10.6',
-    );
-
-    # Only the orders table, and the enum it uses: no customers
-    my $orders = My::Shop->build_sql(
-        dialect => 'postgresql',
-        tables  => ['orders'],
-    );
-
-C<dialect> is required: C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, or
-C<duckdb>.
-
-C<version> is the server version to write for, such as C<'10.6'>. Without
-it, the newest is assumed.
-
-C<tables> limits it to those tables, by name. The named enums the tables
-use come before the tables, so the output still creates them.
-
-C<pretty> makes the SQL easy to read: each table's columns and constraints
-on lines of their own, and in the string a blank line between groups (the
-statements before the tables, each table, each view, and the SQL after).
-
-=item $sql = My::ORM->enum_sql(dialect => $name, version => $version)
-
-=item @sql = My::ORM->enum_sql(...)
-
-The statements that create the named enums the ORM's columns use, as
-C<build_sql> gives them: C<CREATE TYPE> on PostgreSQL and DuckDB, and none
-on MySQL, MariaDB, and SQLite, whose enums are written into the column:
-an C<ENUM(...)> column type on MySQL and MariaDB, a C<text> column with a
-C<CHECK> on SQLite. One-off enums belong to their tables, so they are left
-out.
-
-    my $sql  = My::Shop->enum_sql(dialect => 'postgresql');    # CREATE TYPE "status" AS ENUM ('open', 'shipped');
-    my @none = My::Shop->enum_sql(dialect => 'sqlite');        # (): the column is text with CHECK ("status" IN (...))
-
-=item My::ORM->build_schema(%connection)
-
-Creates the schema on the database a C<new> connection form names (C<dbh>,
-C<connect>, or C<credentials>), without making an ORM. C<new> does the same
-before scanning when given C<< deploy => 1 >>:
-
-    My::Shop->build_schema(credentials => \%credentials);
-
-    my $orm = My::Shop->new(credentials => \%credentials);    # the usual scan finds orders
-
-It assumes none of the schema exists, and a failing statement croaks,
-leaving what was created before it.
-
-=back
-
-=cut
-
-=pod
-
-=over 4
+=item $orm = My::ORM->offline(dialect => $name)
 
 =item $orm = My::ORM->offline(dialect => $name, version => $version)
 
-An ORM with no database, so no connection and no scan: its map is the one
-the schema definitions describe. Handles build their SQL, and anything that
-would send a query croaks.
-C<dialect> and C<version> are as C<build_sql> takes them. For generating
-SQL, tests, and checking definitions.
+Returns an ORM with no database. Its map is built from the schema the
+class defines. Handles still build SQL, but anything that would send a
+query croaks.
 
-    my $orm = My::Shop->offline(dialect => 'postgresql');
+B<Arguments:>
 
-    my $pk = $orm->db_map->pk('orders');    # ['id']
+=over 4
 
-    # A query croaks: an offline ORM has no database.
-    my $ok = eval { $orm->handle('orders')->count; 1 };    # false
+=item * dialect => $name - Required: C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, or C<duckdb>. Or a dialect class or object of your own, as C<new()> takes it.
 
-Tables and views given as SQL, and tables whose class has no C<schema>, are
-not in its map: a handle on one croaks, saying to define it with a
-C<schema> block. Its map differs from a scan
-only in what the database would write differently, such as the spelling
-of column types.
+=item * version => $version - Optional: The server version to write for. Defaults to the newest.
+
+=back
+
+    my $orm = My::ORM->offline(dialect => 'postgresql');
+
+    my $pk = $orm->db_map->pk('users');    # ['id']
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Tables and views given as SQL, or with no schema, are not in the map. Asking for a handle on one croaks.
+
+=back
+
+=item $map = My::ORM->db_map_from_schema(dialect => $name)
 
 =item $map = My::ORM->db_map_from_schema(dialect => $name, version => $version)
 
-That ORM's map, a L<DBIx::QuickORM::Map>, after the usual setup.
+Returns the L<DBIx::QuickORM::Map> that the ORM from C<offline()> would
+have. It takes the same arguments.
 
-    my $map   = My::Shop->db_map_from_schema(dialect => 'postgresql');
-    my $field = $map->field(orders => 'total');    # {type => 'numeric', ...}
+    my $map   = My::ORM->db_map_from_schema(dialect => 'postgresql');
+    my $field = $map->field(users => 'email');    # {type => 'varchar', ...}
 
 =back
 
@@ -363,7 +240,7 @@ sub offline {
     my $class = shift;
     my $frame = [caller];
     my $orm;
-    eval { $orm = $class->_offline("$class->offline()", @_); 1 } or DBIx::QuickORM::_rethrow_at($frame, "$class->offline()", $@);
+    eval { $orm = $class->_offline("$class->offline()", @_); 1 } or rethrow_at($frame, "$class->offline()", $@);
     return $orm;
 }
 
@@ -371,7 +248,7 @@ sub db_map_from_schema {
     my $class = shift;
     my $frame = [caller];
     my $map;
-    eval { $map = $class->_offline("$class->db_map_from_schema()", @_)->db_map; 1 } or DBIx::QuickORM::_rethrow_at($frame, "$class->db_map_from_schema()", $@);
+    eval { $map = $class->_offline("$class->db_map_from_schema()", @_)->db_map; 1 } or rethrow_at($frame, "$class->db_map_from_schema()", $@);
     return $map;
 }
 
@@ -384,12 +261,12 @@ sub _offline {
 
     my $spec    = DBIx::QuickORM::DSL->orm_spec($class) or croak "$class has no orm block";
     my $dialect = DBIx::QuickORM::Dialect->for_name($args{dialect}, $args{version});
-    my $build   = $class->_schema_process($dialect, [$class->_table_classes($spec->{tables})]);
+    my $build   = $class->_schema_process($dialect, [$class->_table_ids($spec->{tables})]);
     my $tables  = $build->map_tables;
 
     # What the map lacks: tables and views given as SQL, and tables with a table class but no schema.
     my %raw = map { $_->{name} => 'sql' } grep { !$tables->{$_->{name}} } @{$build->tables};
-    for my $table_class ($class->_table_classes($spec->{tables})) {
+    for my $table_class ($class->_table_ids($spec->{tables})) {
         my $name = DBIx::QuickORM::DSL->table_spec($table_class)->{name};
         $raw{$name} //= 'none' unless $tables->{$name};
     }
@@ -398,6 +275,44 @@ sub _offline {
     return $class->new(_offline => {dialect => $dialect, db_map => DBIx::QuickORM::Map->new(tables => $tables), raw_tables => \%raw});
 }
 
+=pod
+
+=over 4
+
+=item $sql = My::ORM->build_sql(dialect => $name)
+
+=item @sql = My::ORM->build_sql(dialect => $name)
+
+=item $sql = My::ORM->build_sql(dialect => $name, version => $version, tables => \@tables, pretty => $bool)
+
+Returns the SQL that creates the schema, without a database. In scalar
+context it returns one string of statements. In list context it returns
+one statement per element.
+
+B<Arguments:>
+
+=over 4
+
+=item * dialect => $name - Required: C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, or C<duckdb>. Or a dialect class or object of your own, as C<new()> takes it.
+
+=item * version => $version - Optional: The server version to write for. Defaults to the newest.
+
+=item * tables => \@tables - Optional: Builds only these tables, and the named enums they use.
+
+=item * pretty => $bool - Optional: Writes each column and constraint on its own line, with blank lines between groups.
+
+=back
+
+    my $sql = My::ORM->build_sql(dialect => 'postgresql', pretty => 1);
+
+    my @sql = My::ORM->build_sql(dialect => 'mariadb', version => '10.6');    # one statement each
+
+    my $posts = My::ORM->build_sql(dialect => 'postgresql', tables => ['posts']);    # and the post_status enum
+
+=back
+
+=cut
+
 my %BUILD_SQL_ARGS = map { $_ => 1 } qw/dialect version tables pretty/;
 
 sub build_sql {
@@ -405,7 +320,7 @@ sub build_sql {
     my $frame = [caller];
     my $list  = wantarray;    # an eval block has its own context
     my @out;
-    eval { @out = $class->_build_sql($list, @_); 1 } or DBIx::QuickORM::_rethrow_at($frame, "$class->build_sql()", $@);
+    eval { @out = $class->_build_sql($list, @_); 1 } or rethrow_at($frame, "$class->build_sql()", $@);
     return $list ? @out : $out[0];
 }
 
@@ -418,7 +333,7 @@ sub _build_sql {
 
     my $spec    = DBIx::QuickORM::DSL->orm_spec($class) or croak "$class has no orm block";
     my $dialect = DBIx::QuickORM::Dialect->for_name($args{dialect}, $args{version});
-    my $build   = $class->_schema_process($dialect, [$class->_table_classes($spec->{tables})], $args{tables}, pretty => $args{pretty});
+    my $build   = $class->_schema_process($dialect, [$class->_table_ids($spec->{tables})], $args{tables}, pretty => $args{pretty});
     my @groups  = $build->groups;
     return map { @$_ } @groups if $list;
     return join(
@@ -429,6 +344,48 @@ sub _build_sql {
     );
 }
 
+=pod
+
+=over 4
+
+=item $sql = My::ORM->enum_sql(dialect => $name)
+
+=item @sql = My::ORM->enum_sql(dialect => $name, version => $version)
+
+Returns the statements that create the named enums, as C<build_sql()>
+writes them.
+
+B<Arguments:>
+
+=over 4
+
+=item * dialect => $name - Required: C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, or C<duckdb>. Or a dialect class or object of your own, as C<new()> takes it.
+
+=item * version => $version - Optional: The server version to write for. Defaults to the newest.
+
+=back
+
+    my $sql  = My::ORM->enum_sql(dialect => 'postgresql');    # CREATE TYPE "post_status" AS ENUM ('draft', 'published');
+    my @none = My::ORM->enum_sql(dialect => 'sqlite');        # (), since SQLite writes a CHECK into the column
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+MySQL and MariaDB use an C<ENUM(...)> column type, and SQLite uses a C<CHECK>, so they have no enum statements.
+
+=item 2.
+
+A column's one-off enum belongs to its table, so it is left out.
+
+=back
+
+=back
+
+=cut
+
 my %ENUM_SQL_ARGS = map { $_ => 1 } qw/dialect version/;
 
 sub enum_sql {
@@ -436,7 +393,7 @@ sub enum_sql {
     my $frame = [caller];
     my $list  = wantarray;    # an eval block has its own context
     my @out;
-    eval { @out = $class->_enum_sql($list, @_); 1 } or DBIx::QuickORM::_rethrow_at($frame, "$class->enum_sql()", $@);
+    eval { @out = $class->_enum_sql($list, @_); 1 } or rethrow_at($frame, "$class->enum_sql()", $@);
     return $list ? @out : $out[0];
 }
 
@@ -449,53 +406,88 @@ sub _enum_sql {
 
     my $spec    = DBIx::QuickORM::DSL->orm_spec($class) or croak "$class has no orm block";
     my $dialect = DBIx::QuickORM::Dialect->for_name($args{dialect}, $args{version});
-    my @sql     = $class->_schema_process($dialect, [$class->_table_classes($spec->{tables})])->enum_statements;
+    my @sql     = $class->_schema_process($dialect, [$class->_table_ids($spec->{tables})])->enum_statements;
     return @sql if $list;
     return join '' => map { "$_;\n" } @sql;
 }
+
+=pod
+
+=over 4
+
+=item My::ORM->build_schema(%connection)
+
+=item My::ORM->build_schema(%connection, dialect => $class_or_object)
+
+Creates the schema on a database, without making an ORM.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+%connection - Required: C<dbh>, C<connect>, or C<credentials>, as C<new()> takes them.
+
+=back
+
+=over 4
+
+=item * dialect => $class_or_object - Optional: A dialect of your own in place of the driver's, as C<new()> takes it.
+
+=back
+
+    My::ORM->build_schema(
+        credentials => {
+            dsn  => $dsn,
+            user => $user,
+            pass => $pass,
+        },
+    );
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<build_schema()> assumes none of the schema exists. If a statement fails, it croaks and leaves in place what was created before it.
+
+=back
+
+=back
+
+=cut
 
 my %CONNECT_ARGS = map { $_ => 1 } qw/dbh connect credentials/;
 
 sub build_schema {
     my $class = shift;
     my $frame = [caller];
-    eval { $class->_build_schema(@_); 1 } or DBIx::QuickORM::_rethrow_at($frame, "$class->build_schema()", $@);
+    eval { $class->_build_schema(@_); 1 } or rethrow_at($frame, "$class->build_schema()", $@);
     return;
 }
 
 sub _build_schema {
-    my $class = shift;
-    my %args  = @_;
-    my @bad   = sort grep { !$CONNECT_ARGS{$_} } keys %args;
-    croak "build_schema() takes only a connection form (dbh, connect, or credentials), got: " . join(', ' => @bad) if @bad;
+    my $class   = shift;
+    my %args    = @_;
+    my $dialect = delete $args{dialect};
+    my @bad     = sort grep { !$CONNECT_ARGS{$_} } keys %args;
+    croak "build_schema() takes only a connection form (dbh, connect, or credentials) and 'dialect', got: " . join(', ' => @bad) if @bad;
 
     my $spec        = DBIx::QuickORM::DSL->orm_spec($class) or croak "$class has no orm block";
     my ($connector) = $class->_connector_for({%args});
     my $dbh         = $connector->();
-    $class->_run_statements($dbh, $class->_build_statements(DBIx::QuickORM::Dialect->for_dbh($dbh), [$class->_table_classes($spec->{tables})]));
+    $class->_run_statements($dbh, $class->_build_statements(DBIx::QuickORM::Dialect->for_dbh($dbh, $dialect), [$class->_table_ids($spec->{tables})]));
     return;
 }
-
-=head1 PRIVATE METHODS
-
-=over 4
-
-=item (\%args, \%claimed, \@elective, \%kind) = $class->_table_args($tables)
-
-The table classes' C<new> arguments, which class named each table, the
-tables marked C<elective>, and whether each class's block was C<table> or
-C<view>.
-
-=back
-
-=cut
 
 sub _table_args {
     my $class = shift;
     my ($tables) = @_;
 
     my (%args, %claimed, @elective, %kind);
-    for my $table_class ($class->_table_classes($tables)) {
+    for my $table_class ($class->_table_ids($tables)) {
         my $spec = DBIx::QuickORM::DSL->table_spec($table_class);
         my $name = $spec->{name};
 
@@ -512,18 +504,11 @@ sub _table_args {
     return (\%args, \%claimed, \@elective, \%kind);
 }
 
-=pod
-
-=over 4
-
-=item @classes = $class->_table_classes($tables)
-
-The table classes: those listed, or those found under a namespace (the class's
-own unless C<$tables> names another). Loads each class it looks at.
-
-=back
-
-=cut
+sub _table_ids {
+    my $class = shift;
+    my ($tables) = @_;
+    return (DBIx::QuickORM::DSL->orm_tables($class), $class->_table_classes($tables));
+}
 
 sub _table_classes {
     my $class = shift;
@@ -531,8 +516,8 @@ sub _table_classes {
 
     if (ref($tables) eq 'ARRAY') {
         for my $table_class (@$tables) {
-            $class->load_class("'tables' lists $table_class, which", $table_class) unless DBIx::QuickORM::DSL->table_spec($table_class);
-            croak "'tables' lists $table_class, which has no 'table' block"        unless DBIx::QuickORM::DSL->table_spec($table_class);
+            load_class("'tables' lists $table_class, which", $table_class) unless DBIx::QuickORM::DSL->table_spec($table_class);
+            croak "'tables' lists $table_class, which declares no table or view"   unless DBIx::QuickORM::DSL->table_spec($table_class);
         }
         return @$tables;
     }
@@ -548,57 +533,9 @@ sub _table_classes {
     }
 
     my @classes = sort keys %found;
-    $class->load_class("The table class '$_'", $_) for @classes;
+    load_class("The table class '$_'", $_) for @classes;
     return grep { DBIx::QuickORM::DSL->table_spec($_) } @classes;
 }
-
-=pod
-
-=over 4
-
-=item $orm = $class->_offline($what, %args)
-
-The work of C<offline> and C<db_map_from_schema> (C<$what> names the
-method in errors).
-
-=item $build = $class->_schema_process($dialect, \@table_classes, \@only, pretty => $bool)
-
-=item @sql = $class->_build_statements($dialect, \@table_classes, \@only)
-
-Croaks for a table class that gives an undef entry for a dialect but is not
-C<elective>. The L<DBIx::QuickORM::Process::BuildSchema> for, and the schema
-building statements of, the ORM's own C<schema> block and the
-table classes that define a schema, through
-L<DBIx::QuickORM::Process::BuildSchema>, the tables limited to those in
-C<@only> when given. Croaks when there is no schema at all, and for a name in
-C<@only> no table class defines.
-
-=item @sql = $class->_build_sql($list, %args)
-
-=item @sql = $class->_enum_sql($list, %args)
-
-=item $class->_build_schema(%args)
-
-The work of C<build_sql> and C<enum_sql> (C<$list> true for list context)
-and C<build_schema>, which run it so any error also names the caller's line.
-
-=item $class->_run_statements($dbh, @sql)
-
-Runs each statement on the handle, in order, then empties the scan cache
-(even when a statement fails), so no connection reuses a scan from before.
-A failure dies naming the statement, since drivers do not reliably say.
-
-=item %args = $class->_merge(\%lowest, ..., \%highest)
-
-Merges argument sets, a higher one replacing a lower one's argument, or for
-the per-table arguments its entry for each table it names. C<types> and
-C<fks> go one level deeper: per field and per target table. A table named in a
-higher set's C<omit> or C<default_fields> loses its entries in both from the
-lower sets. C<time_zone> and its alias C<tz> count as one argument.
-
-=back
-
-=cut
 
 sub _build_statements {
     my $class = shift;
@@ -616,15 +553,15 @@ sub _schema_process {
             my $e = $_;
             grep { !defined $e->{sql}->{$_} } keys %{$e->{sql}}
         } @$entries;
-        croak "$table_class gives " . join(', ' => map { "$_ => undef" } @skips) . ", which builds without its table there, so its table block must say 'elective'"
+        croak "$table_class gives " . join(', ' => map { "$_ => undef" } @skips) . ", which builds without its table there, so it must say 'elective'"
             if @skips && !DBIx::QuickORM::DSL->table_spec($table_class)->{elective};
         push @tables => $schema;
     }
     my $orm = DBIx::QuickORM::DSL->orm_schema($class);
-    croak "$class has no schema: no 'schema' block in its orm block, and no table class with a 'schema' block or 'schema_sql'" unless @tables || $orm;
+    croak "$class has no schema. Its orm block has no 'schema' block, and no table or view has a 'schema' block or 'schema_sql'" unless @tables || $orm;
     if ($only) {
         my %have = map { $_->{name} => 1 } @tables;
-        $have{$_} or croak "build_sql() lists the table '$_', which no table class of $class defines a schema for" for @$only;
+        $have{$_} or croak "build_sql() lists the table '$_', which $class defines no schema for" for @$only;
         my %want = map { $_ => 1 } @$only;
         @tables = grep { $want{$_->{name}} } @tables;
     }
@@ -687,6 +624,9 @@ sub _merge {
 
     return %merged;
 }
+
+
+no Importer;    # imported functions are not methods
 
 1;
 

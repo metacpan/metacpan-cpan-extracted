@@ -1,6 +1,6 @@
 package fields::guarded;
 
-use 5.008003;
+use 5.009000;
 
 use strict;
 use warnings;
@@ -11,7 +11,7 @@ use Hash::Util qw(lock_keys);
 use Tie::GuardedHash ();
 
 our @CARP_NOT = qw(Tie::GuardedHash);
-our $VERSION = '1.000001';
+our $VERSION = '1.000002';
 
 =head1 NAME
 
@@ -19,7 +19,7 @@ fields::guarded - fields guarded against direct external access
 
 =head1 VERSION
 
-version 1.000001
+version 1.000002
 
 =head1 SYNOPSIS
 
@@ -264,11 +264,26 @@ sub new {
 		Carp::croak('Field-based object constructor called without import of the pragma in the class hierarchy');
 	}
 
-	lock_keys(my %fields, fields::_accessible_keys($class));
+	lock_keys(my %fields, _get_class_field_names($class));
 
 	tie(my %self, 'Tie::GuardedHash', $access_validator, \%fields);
 
 	return bless(\%self, $class);
+}
+
+sub _get_class_field_names {
+	my ($class) = @_;
+
+	no strict 'refs';
+
+	my @field_names = (
+		keys(%{ "${class}::FIELDS" }),
+		map { _get_class_field_names($_) } @{ "${class}::ISA" }
+	);
+
+	use strict 'refs';
+
+	return @field_names
 }
 
 =head1 AUTHOR

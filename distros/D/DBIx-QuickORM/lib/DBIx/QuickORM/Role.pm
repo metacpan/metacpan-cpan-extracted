@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 =pod
 
@@ -14,8 +14,26 @@ DBIx::QuickORM::Role - Namespace for the DBIx::QuickORM roles.
 
 =head1 DESCRIPTION
 
-This package holds no code. The roles live under it, as
-C<DBIx::QuickORM::Role::*>.
+The namespace the C<DBIx::QuickORM::Role::*> roles live under. This module
+itself is internal to the distribution.
+
+Compose these roles to extend the ORM:
+
+=over 4
+
+=item * L<DBIx::QuickORM::Role::SQLBuilder>
+
+=item * L<DBIx::QuickORM::Role::WhereBuilder>
+
+=item * L<DBIx::QuickORM::Role::Type>
+
+=item * L<DBIx::QuickORM::Role::Row>
+
+=item * L<DBIx::QuickORM::Role::LookupTable>
+
+=back
+
+L<DBIx::QuickORM::Role::Source> is internal.
 
 =cut
 

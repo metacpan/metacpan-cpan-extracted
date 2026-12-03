@@ -8,7 +8,7 @@ use base 'RxPerl::Subject';
 use Carp 'croak';
 use Scalar::Util 'weaken';
 
-our $VERSION = "v6.30.0";
+our $VERSION = "v6.30.1";
 
 sub _on_subscribe {
     my ($self, $subscriber) = @_;

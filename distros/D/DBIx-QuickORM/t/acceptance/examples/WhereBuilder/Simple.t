@@ -14,51 +14,58 @@ do_for_pg {
     my ($db) = @_;
     $db->connect->do($SCHEMA);
     my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
-    $orm->insert(users => {name => 'Bob'});
-    $orm->insert(users => {name => 'Bob', email => 'bob@example.com'});
 
     my @statements;
     my $guard = on_execute { push @statements => $_[0] };
 
     # SYNOPSIS
-    # SELECT ... FROM "users" WHERE ( ( "email" IS NULL AND "name" = ? ) )
-    my @rows = $orm->handle('users')
-        ->where({
-            name  => 'Bob',
-            email => undef,
-        })
-        ->all;
+    {
+        my $users = $orm->handle('users');
 
-    # declined, left to the next builder: a value is a reference
-    my $like = $orm->handle('users')->where({name => {-like => 'B%'}});
+        # Taken
+        my $bob  = $users->where({name         => 'Bob'});                    # WHERE ( "name" = ? )
+        my $both = $users->where({name         => 'Bob', email => undef});    # WHERE ( ( "email" IS NULL AND "name" = ? ) )
+        my $qual = $users->where({'users.name' => 'Bob'});                    # WHERE ( "users"."name" = ? )
 
-    like($statements[-1], qr/ FROM "users" WHERE \( \( "email" IS NULL AND "name" = \? \) \)$/, "the WHERE");
-    is(scalar(@rows), 1, "only the Bob without an email");
+        # Declined, left to the next builder
+        my $like = $users->where({name => {-like => 'B%'}});                  # a value is a reference
+        my $or   = $users->where({-or  => [{name => 'Bob'}]});                # a key is not a field name
 
-    ok(!DBIx::QuickORM::WhereBuilder::Simple->can_build_where($like->where), "declined");
-    is($like->count, 2, "the next builder built it");
+        $bob->all;
+        like($statements[-1], qr/ WHERE \( "name" = \? \)$/, "one field");
+        $both->all;
+        like($statements[-1], qr/ WHERE \( \( "email" IS NULL AND "name" = \? \) \)$/, "two fields, one undef");
+        $qual->all;
+        like($statements[-1], qr/ WHERE \( "users"\."name" = \? \)$/, "a qualified field");
 
-    # can_build_where / build_where
-    my $simple = 'DBIx::QuickORM::WhereBuilder::Simple';
+        ok(!DBIx::QuickORM::WhereBuilder::Simple->can_build_where($like->where), "a reference value is declined");
+        ok(!DBIx::QuickORM::WhereBuilder::Simple->can_build_where($or->where),   "-or is declined");
+    }
 
-    my $yes = $simple->can_build_where({'users.name' => 'Bob'});       # 1: table.field keys too
-    my $no  = $simple->can_build_where({-or => [{name => 'Bob'}]});    # 0
+    # can_build_where
+    {
+        my $simple = 'DBIx::QuickORM::WhereBuilder::Simple';
 
-    my ($sql, $binds) = $simple->build_where(
-        {
-            name  => 'Bob',
-            email => undef,
-        },
-        $orm->handle('users')->source,
-        $orm->connection->dialect,
-    );
-    # $sql:   ( ( "email" IS NULL AND "name" = ? ) )
-    # $binds: [['name', 'Bob']]    # IS NULL takes no bind
+        my $yes = $simple->can_build_where({'users.name' => 'Bob'});                # 1
+        my $no  = $simple->can_build_where({-or          => [{name => 'Bob'}]});    # 0
 
-    is($yes,   1,                                          "a qualified key");
-    is($no,    0,                                          "-or is declined");
-    is($sql,   '( ( "email" IS NULL AND "name" = ? ) )',   "the SQL");
-    is($binds, [['name', 'Bob']],                          "the binds");
+        is($yes, 1, "a qualified key");
+        is($no,  0, "-or");
+    }
+
+    # build_where
+    {
+        my ($sql, $binds) = DBIx::QuickORM::WhereBuilder::Simple->build_where(
+            {name => 'Bob', email => undef},
+            $orm->handle('users')->source,
+            $orm->connection->dialect,
+        );
+        # $sql:   ( ( "email" IS NULL AND "name" = ? ) )
+        # $binds: [['name', 'Bob']]
+
+        is($sql,   '( ( "email" IS NULL AND "name" = ? ) )', "the SQL");
+        is($binds, [['name', 'Bob']],                        "the binds");
+    }
 };
 
 done_testing;

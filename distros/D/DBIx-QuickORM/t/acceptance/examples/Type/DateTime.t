@@ -7,7 +7,9 @@ use Test2::V0;
 
 use lib 't/lib';
 
+use DateTime;
 use DBIx::QuickORM;
+use DBIx::QuickORM::Type::DateTime;
 use DBIx::QuickORM::Test::Examples;
 
 do_for_pg {
@@ -15,27 +17,63 @@ do_for_pg {
     $db->connect->do($SCHEMA);
     my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
 
-    use DateTime;
+    # SYNOPSIS
+    {
+        use DateTime;
 
-    my $ann = $orm->insert(
-        users => {
-            name    => 'Ann',
-            created => DateTime->new(
-                year  => 2024,
-                month => 2,
-                day   => 3,
-            ),
-        },
-    );
+        my $ann = $orm->insert(
+            users => {
+                name    => 'Ann',
+                created => DateTime->new(
+                    year  => 2024,
+                    month => 2,
+                    day   => 3,
+                ),
+            },
+        );
 
-    my $when = $ann->field('created');             # date and timestamp fields are typed by default
-    my $year = $when->datetime_ref->year;          # 2024
-    my $next = $when->datetime->add(days => 1);    # a copy, so $when is unchanged
-    $ann->update({created => $next});
+        my $when = $ann->field('created');             # a lazy DateTime
+        my $year = $when->datetime_ref->year;          # 2024
+        my $next = $when->datetime->add(days => 1);    # a copy, so $when is unchanged
+        $ann->update({created => $next});
 
-    is($year,                      2024,                  "a timestamp inflates to a DateTime");
-    is("$when",                    '2024-02-03T00:00:00', "add leaves the value alone");
-    is($ann->raw_field('created'), '2024-02-04 00:00:00', "and its new value is written back");
+        isa_ok($when, ['DBIx::QuickORM::Type::DateTime::Lazy'], "a lazy value");
+        is($year,   2024,                        "a timestamp inflates to a DateTime");
+        is("$when", '2024-02-03T00:00:00+00:00', "add leaves the value alone");
+    }
+
+    # deflate_in_queries
+    {
+        my $cutoff = DateTime->new(year => 2024, month => 6, day => 1);
+        my @before = $orm->handle('users')->where({created => {'<' => $cutoff}})->all;
+
+        is([map { $_->field('name') } @before], ['Ann'], "a DateTime is deflated in a where");
+    }
+
+    # db_type_for
+    {
+        my $db_type = DBIx::QuickORM::Type::DateTime->db_type_for($orm->connection->dialect);    # 'timestamptz'
+        is($db_type, 'timestamptz', "timestamptz on PostgreSQL");
+    }
+
+    # inflate
+    {
+        my $lazy = DBIx::QuickORM::Type::DateTime->inflate('2024-02-03 04:05:06', {type => 'timestamp'}, $orm->connection);
+        my $hour = $lazy->datetime_ref->hour;                                                                                 # 4
+        is($hour, 4, "inflates to a lazy DateTime");
+    }
+
+    # deflate
+    {
+        my $dt = DateTime->new(
+            year  => 2024,
+            month => 2,
+            day   => 3,
+            hour  => 4,
+        );
+        my $day = DBIx::QuickORM::Type::DateTime->deflate($dt, {type => 'date'}, $orm->connection);                           # '2024-02-03'
+        is($day, '2024-02-03', "a date keeps only its date");
+    }
 
     # canonical_key_value
     {
@@ -48,7 +86,7 @@ do_for_pg {
         my $instant = $type->canonical_key_value('2024-02-03 04:05:06-07', {type => 'timestamptz'}, $conn);
         # 2024-02-03T11:05:06.000000000Z
 
-        # no offset: taken to be in the ORM's time_zone, UTC by default
+        # with no offset, the value is taken to be in the ORM's time_zone (UTC by default)
         my $utc = $type->canonical_key_value('2024-02-03 04:05:06', {type => 'timestamptz'}, $conn);
         # 2024-02-03T04:05:06.000000000Z
 
@@ -61,5 +99,27 @@ do_for_pg {
         is($day,     '2024-02-03',                     "a date keys its date");
     }
 };
+
+# base_types
+{
+    my @types = DBIx::QuickORM::Type::DateTime->base_types;
+    # ('date', 'datetime', 'timestamp', 'timestamptz',
+    #  'timestamp without time zone', 'timestamp with time zone')
+
+    is(\@types, ['date', 'datetime', 'timestamp', 'timestamptz', 'timestamp without time zone', 'timestamp with time zone'], "base_types");
+}
+
+# is_inflated
+{
+    my $dt   = DBIx::QuickORM::Type::DateTime->is_inflated(DateTime->now);    # 1
+    my $text = DBIx::QuickORM::Type::DateTime->is_inflated('2024-02-03');     # 0
+    is([$dt, $text], [1, 0], "is_inflated");
+}
+
+# inflated_is_immutable_for_cache
+{
+    my $shared = DBIx::QuickORM::Type::DateTime->inflated_is_immutable_for_cache;    # 1
+    is($shared, 1, "shared");
+}
 
 done_testing;

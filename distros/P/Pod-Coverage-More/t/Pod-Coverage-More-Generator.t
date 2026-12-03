@@ -30,15 +30,19 @@ subtest sections => sub {
 
 subtest section => sub {
     is( $pod{make}, <<'POD', "the blurb, with the keys of the named arguments, and an object of the class that the code blesses into, its invocant" );
-=head2 make(size, colour)
+=head2 make(size, color)
 
 Make a widget from named options.
 
 =over 4
 
-=item size - Int - how big
+=item size
 
-=item colour - Str - what colour
+Int - how big
+
+=item color
+
+Str - what color
 
 =back
 
@@ -48,16 +52,16 @@ Dies when the size is negative.
 
 Dies with a Blurbed::Exception when the size is over 1000.
 
-    my $widget = Blurbed->make( size => 3, colour => 'red' );
+    my $widget = Blurbed->make( size => 3, color => 'red' );
 
 POD
-    like( $pod{yes},   qr/^Returns[ ]Int[.]$/m,                                         "a literal that the code returns gives the type" );
-    like( $pod{maybe}, qr/^Returns[ ]a[ ]Blurbed[ ]object[ ]or[ ]Undef[.]$/m,           "an object of a class, or undef" );
-    like( $pod{hook},  qr/^=item[ ]record[ ]-[ ]HashRef[ ]-[ ]what[ ]to[ ]work[ ]on$/m, "a stub takes its arguments from its blurb" );
+    like( $pod{yes},   qr/^Returns[ ]Int[.]$/m,                                      "a literal that the code returns gives the type" );
+    like( $pod{maybe}, qr/^Returns[ ]a[ ]Blurbed[ ]object[ ]or[ ]Undef[.]$/m,        "an object of a class, or undef" );
+    like( $pod{hook},  qr/^=item[ ]record\n\nHashRef[ ]-[ ]what[ ]to[ ]work[ ]on$/m, "a stub takes its arguments from its blurb" );
     unlike( $pod{hook}, qr/^Returns/m, "and a sub that returns nothing says nothing of it" );
     like( $pod{port},    qr/^Returns[ ]Int,[ ]443[ ]when[ ]nothing[ ]else[ ]is[ ]set[.]$/m, "a \@returns whose first word names no type is text, after the type that the code shows" );
     like( $pod{missing}, qr/^=head2[ ]missing\(snapshot,[ ]paths\)$/m,                      "a list parameter is named without its sigil in the heading" );
-    like( $pod{missing}, qr/^=item[ ]\@paths[ ]-[ ]Str[ ]-[ ]each/m,                        "and with it in its item, as \@param wrote it, so the type is of each element" );
+    like( $pod{missing}, qr/^=item[ ]\@paths\n\nStr[ ]-[ ]each/m,                           "and with it in its item, as \@param wrote it, so the type is of each element" );
 };
 
 subtest inherited_blurbs => sub {

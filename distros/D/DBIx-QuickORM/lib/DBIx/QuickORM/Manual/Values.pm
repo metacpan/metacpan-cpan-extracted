@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Values;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 =pod
 
@@ -10,43 +10,16 @@ our $VERSION = '0.000033';
 
 =head1 NAME
 
-DBIx::QuickORM::Manual::Values - How values move between Perl and the database: deflation, inflation, and the raw, inflated, binary, and sql markers, by example.
+DBIx::QuickORM::Manual::Values - How values move between Perl and the database: deflation, inflation, and the raw, inflated, binary, and sql markers.
 
 =head1 DESCRIPTION
 
-A value sent to the database by an insert or update is deflated through its
-field's type: a hashref on a JSON field becomes JSON text, a DateTime becomes
-the database's text (L<DBIx::QuickORM::Manual::Types>). The values of a
-C<where> are sent as given, not deflated: pass database form, or wrap one in
-C<inflated()>. A marker from L<DBIx::QuickORM::Value> changes the rule for one
-value.
+This manual explains how values are deflated on the way to the database
+and inflated on the way back, and how the markers of
+L<DBIx::QuickORM::Value> change that for one value.
 
-A value read back is inflated through the same type (L</INFLATION>).
-
-=head1 SCHEMA
-
-The examples use PostgreSQL and this schema:
-
-=for highlighter language=sql
-
-    CREATE TABLE users (
-        id          SERIAL PRIMARY KEY,
-        name        TEXT NOT NULL,
-        email       TEXT UNIQUE,
-        prefs       JSON,
-        referred_by INTEGER REFERENCES users (id),
-        created     TIMESTAMP NOT NULL DEFAULT now()
-    );
-
-    CREATE TABLE posts (
-        id      SERIAL PRIMARY KEY,
-        user_id INTEGER NOT NULL REFERENCES users (id),
-        title   TEXT NOT NULL,
-        views   INTEGER NOT NULL DEFAULT 0
-    );
-
-    CREATE TABLE files (id SERIAL PRIMARY KEY, name TEXT, data BYTEA);
-    CREATE TABLE tags  (id SERIAL PRIMARY KEY, names TEXT[]);
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
 
 =head1 DEFLATION
 
@@ -56,81 +29,111 @@ The examples use PostgreSQL and this schema:
 
     my $ann = $orm->insert(users => {
         name    => 'Ann',
-        prefs   => {theme => 'dark'},
-        created => DateTime->new(
-            year  => 2024,
-            month => 1,
-            day   => 2,
-        ),
-    });
-    my $json = $ann->raw_field('prefs');      # '{"theme":"dark"}': what the database holds
-    my $text = $ann->raw_field('created');    # '2024-01-02 00:00:00'
-
-    my $bob = $orm->insert(users => {
-        name  => 'Bob',
-        prefs => '{"theme":"light"}',    # a plain value is sent as given: already JSON text
+        prefs   => {theme => 'dark'},                                  # deflated to JSON text
+        created => DateTime->new(year => 2024, month => 1, day => 2),    # deflated to the database's text
     });
 
-A reference on a typed field is always deflated. A plain value is deflated
-only when its type recognises it as an inflated value (the UUID type knows a
-UUID string). A plain value on a JSON field is taken as JSON text already (is
-C<123> a number or JSON?), so it goes as given. To store a Perl string as a
-JSON string, encode it yourself (L<DBIx::QuickORM::Type::JSON>).
+    my $json = $ann->raw_field('prefs');      # JSON text, as the database holds it
+    my $text = $ann->raw_field('created');    # '2024-01-02 00:00:00+00'
+
+    my $bob = $orm->insert(users => {name => 'Bob', prefs => '{"theme":"light"}'});    # JSON text already: sent as given
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Inserts and updates deflate values through the field's type (L<DBIx::QuickORM::Manual::Types>).
+
+=item 2.
+
+If a typed field gets a reference, the ORM always deflates it.
+
+=item 3.
+
+If a typed field gets a plain value, the ORM deflates it only when the type says the value is inflated. For example, the UUID type recognizes a UUID string.
+
+=item 4.
+
+The ORM treats a plain value on a JSON field as JSON text already. To store a Perl string as a JSON string, encode it yourself.
+
+=item 5.
+
+Values given to C<where()> are sent as given, unless the field's type deflates query values. UUID, DateTime, and Boolean do, so a UUID string, a DateTime, or C<'true'> works there as it does in an insert. See L</INFLATED>.
+
+=back
 
 =head1 INFLATION
 
-    my $prefs = $ann->field('prefs');                         # {theme => 'dark'}: inflated by the JSON type
+    my $prefs = $ann->field('prefs');                         # {theme => 'dark'}
     my $day   = $ann->field('created')->datetime_ref->day;    # 2
 
-C<field> returns a typed field's value inflated by its type
-(C<inflated_field>). A row class may change that default. C<raw_field>
-returns it as the database returned it (L</DEFLATION>). An untyped field
-gives the same from both.
+B<NOTES:>
 
-See L<DBIx::QuickORM::Role::Row> for the row methods, and
-L<DBIx::QuickORM::Manual::Types> to write a type.
+=over 4
+
+=item 1.
+
+C<field()> returns the value inflated by the field's type, as C<inflated_field()> does. A row class may change that.
+
+=item 2.
+
+C<raw_field()> returns the value as the database returned it.
+
+=item 3.
+
+For an untyped field, both return the same value.
+
+=item 4.
+
+L<DBIx::QuickORM::Role::Row> has the row methods.
+
+=back
 
 =head1 SQL
 
     use DBIx::QuickORM::Value qw/raw inflated binary sql/;
 
-    my $cy = $orm->insert(users => {
-        name    => 'Cy',
-        created => sql('now() - ?::interval', '1 day'),    # literal SQL, with binds
-    });
-
-    # the value the database computed, read back through RETURNING
-    my $when = $cy->field('created');
+    my $cy   = $orm->insert(users => {name => 'Cy', created => sql('now() - ?::interval', '1 day')});
+    my $when = $cy->field('created');    # what the database computed, read back by RETURNING
 
     $cy->update({name => sql('upper(name)')});
 
-    my $post = $orm->insert(posts => {
-        user_id => $cy->field('id'),
-        title   => 'Hi',
-    });
+    my $post   = $orm->insert(posts => {user_id => $cy->field('id'), title => 'Hi'});
+    my $bumped = $orm->handle('posts')->where({user_id => $cy->field('id')})->update({views => sql('views + 1')});    # 1
 
-    my $bumped = $orm->handle('posts')
-        ->where({user_id => $cy->field('id')})
-        ->update({views => sql('views + 1')});    # 1: one row changed
+    my @recent = $orm->handle('users')->where({created => {'>=' => sql('now() - ?::interval', '1 hour')}})->all;
 
-    my @recent = $orm->handle('users')
-        ->where({created => {'>=' => sql('now() - ?::interval', '1 hour')}})
-        ->all;
+B<NOTES:>
 
-Write the SQL yourself: nothing in it is quoted, so pass values through C<?>
-placeholders. Their binds are sent without a declared type, so the database
-decides.
+=over 4
 
-C<sql()> is rejected in primary key lookups (L<DBIx::QuickORM::Manual::Keys>)
-and compare-and-swap comparisons. In an insert or update it can set any field,
-and C<RETURNING> reads the value back. Without it (MySQL, and MariaDB for
-updates, see L<DBIx::QuickORM::Manual::Dialects/RETURNING>) the field is
-fetched when first read, and setting a primary key with C<sql()> in an update
-croaks, since the new key could not be known.
+=item 1.
 
-On MySQL, an insert that computes a single-field primary key with C<sql()>
-runs, then croaks, since the key cannot be read back. An C<AUTO_INCREMENT>
-key is the exception: MySQL reports the value it stored.
+Nothing in the SQL is quoted. Pass values through C<?> placeholders.
+
+=item 2.
+
+Binds are sent without a declared type, so the database decides what type each one is.
+
+=item 3.
+
+The ORM rejects C<sql()> in primary key lookups and compare-and-swap comparisons.
+
+=item 4.
+
+Without C<RETURNING> (MySQL, and MariaDB updates), the ORM fetches a field set by C<sql()> when you first read it (L<DBIx::QuickORM::Manual::Dialects/RETURNING>).
+
+=item 5.
+
+Without C<RETURNING>, an update croaks if it sets the primary key with C<sql()>, since the ORM cannot know the new key.
+
+=item 6.
+
+On MySQL, if an insert computes a single-field primary key with C<sql()>, the insert runs and then croaks. An C<AUTO_INCREMENT> key works.
+
+=back
 
 =head1 RAW
 
@@ -140,21 +143,32 @@ key is the exception: MySQL reports the value it stored.
             prefs   => '{}',
             created => '2024-01-02 03:04:05',
         },
-        raw => 1,    # values are already in database form
+        raw => 1,    # every value is in database form
     );
 
-    # a PostgreSQL array: a reference on a field without a type, sent as is
-    my $tag = $orm->insert(tags => {names => raw(['perl', 'sql'])});
+    $eve->update({created => raw('2024-02-03 04:05:06')});    # one value
 
-C<raw> sends a value as it is, whatever its field's type would do with it.
-Without a marker or C<< raw => 1 >>, a reference on a field without a type
-croaks, since nothing can deflate it.
+B<NOTES:>
 
-C<< raw => 1 >> is an option of C<insert>, C<insert_many>
-(L<DBIx::QuickORM::Manual::BulkInsert>), and the CRUD operations.
-A row's C<update> takes none: mark each value instead.
+=over 4
 
-    $eve->update({created => raw('2024-02-03 04:05:06')});
+=item 1.
+
+C<raw()> sends a value as it is, whatever its type would do.
+
+=item 2.
+
+If a field without a type gets a reference, the ORM croaks unless the value is marked with C<raw()>. A PostgreSQL array takes C<raw(['perl', 'sql'])>.
+
+=item 3.
+
+C<< raw => 1 >> is an option of C<insert()>, C<insert_many()> (L<DBIx::QuickORM::Manual::BulkInsert>), and the other CRUD operations.
+
+=item 4.
+
+C<update()> on a row takes no C<raw> option. Mark each value with C<raw()> instead.
+
+=back
 
 =head1 INFLATED
 
@@ -167,60 +181,50 @@ A row's C<update> takes none: mark each value instead.
         raw => 1,
     );
 
-    use DateTime;
+    my $cutoff = DateTime->new(year => 2024, month => 6, day => 1);
+    my @before = $orm->handle('users')->where({created => {'<' => inflated($cutoff)}})->order_by('id')->all;    # deflated whatever the type does in queries
 
-    my $cutoff = DateTime->new(
-        year  => 2024,
-        month => 6,
-        day   => 1,
-    );
-
-    my @before = $orm->handle('users')
-        # a where sends values as given: mark one to deflate
-        ->where({created => {'<' => inflated($cutoff)}})
-        ->order_by('id')
-        ->all;
-
-=head1 BINARY
-
-    my $bytes = pack('C*', 0, 255, 10, 13);
-    my $file  = $orm->insert(files => {
-        name => 'blob',
-        data => $bytes,    # a BYTEA field is bound as binary automatically
-    });
-
-    # so is a where on the table
-    my $same = $orm->handle('files')->where({data => $bytes})->only;
-
-    # raw SQL has no column information, so mark the bytes
-    my $found = $orm->handle(\'SELECT * FROM files')->where({data => binary($bytes)})->only;
-
-=head1 WHICH ONE
+B<NOTES:>
 
 =over 4
 
-=item *
+=item 1.
 
-On insert or update, pass a hashref for a JSON field or a DateTime for a
-timestamp: the type deflates them. Text already in database form goes
-directly.
+C<inflated()> deflates a value even under C<< raw => 1 >>, and in a C<where()> on a field whose type does not deflate query values.
 
-=item *
+=item 2.
 
-A value the database should compute: C<sql>.
+DateTime, UUID, and Boolean deflate query values themselves, so C<$cutoff> alone works the same here.
 
-=item *
+=item 3.
 
-A reference on a field without a type, or a value its type must not touch:
-C<raw>.
+If a value has no field, as in a query over raw SQL, the ORM has no type to deflate it with, so deflate it yourself.
 
-=item *
+=back
 
-Inflated data under C<< raw => 1 >>, or in a C<where>: C<inflated>.
+=head1 BINARY
 
-=item *
+This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
 
-Bytes in a query over raw SQL: C<binary>.
+    my $bytes = pack('C*', 0, 255, 10, 13);
+    my $file  = $orm->insert(files => {name => 'blob', data => $bytes});    # a binary field binds as binary on its own
+
+    my $same  = $orm->handle('files')->where({data => $bytes})->only;                         # so does a where on the table
+    my $found = $orm->handle(\'SELECT * FROM files')->where({data => binary($bytes)})->only;    # raw SQL knows no fields, so mark the bytes
+
+=head1 WHICH MARKER TO USE
+
+=over 4
+
+=item * A hashref for JSON or a DateTime for a timestamp - no marker, the type deflates it.
+
+=item * A value the database computes - C<sql()>.
+
+=item * A reference on an untyped field, or a value its type must not touch - C<raw()>.
+
+=item * Inflated data under C<< raw => 1 >>, or in a C<where()> on a field whose type does not deflate query values - C<inflated()>.
+
+=item * Bytes in a query over raw SQL - C<binary()>.
 
 =back
 

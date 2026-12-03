@@ -33,28 +33,28 @@ subtest namespace => sub {
     isa_ok($orm, ['DBIx::QuickORM::ORM', 'DBIx::QuickORM'], "new builds the ORM class");
 
     my $map = $orm->db_map;
-    is($map->table('users')->{row_class},         $USERS,                        "A table and row class is its table's row class");
-    is($map->table('orgs')->{row_class},          $ORGROW,                       "A table class names another row class");
-    is($map->table('users')->{default_fields},    [qw/id name org_ref prefs/],   "The table class's omit replaces the orm block's for its table");
-    is($map->table('audit')->{default_fields},    ['id'],                        "The orm block's omit for another table stays");
-    is($map->field(users => 'prefs')->{orm_type}, 'DBIx::QuickORM::Type::JSON',  "type");
-    is($map->table('users')->{fk},                {orgs => [{org_ref => 'id'}]}, "fk");
-    ok(!exists($map->table('audit')->{row_class}), "A table without a class keeps the ORM's row class");
+    is($map->table_ref('users')->{row_class},      $USERS,                        "A table and row class is its table's row class");
+    is($map->table_ref('orgs')->{row_class},       $ORGROW,                       "A table class names another row class");
+    is($map->table_ref('users')->{default_fields}, [qw/id name org_ref prefs/],   "The table class's omit replaces the orm block's for its table");
+    is($map->table_ref('audit')->{default_fields}, ['id'],                        "The orm block's omit for another table stays");
+    is($map->field(users => 'prefs')->{orm_type},  'DBIx::QuickORM::Type::JSON',  "type");
+    is($map->table_ref('users')->{fk},             {orgs => [{org_ref => 'id'}]}, "fk");
+    ok(!exists($map->table_ref('audit')->{row_class}), "A table without a class keeps the ORM's row class");
     is($orm->row_class,    'DBIx::QuickORM::Test::Row', "override() gives new() arguments");
     is($orm->retain_cache, 1,                           "and so do the orm keywords");
     ok($INC{'DBIx/QuickORM/Test/ORM/OrgRow.pm'}, "Every module under the namespace is loaded, table class or not");
 
     load('package DSLT::NsORM; use DBIx::QuickORM::DSL qw/:orm/; orm { tables "DBIx::QuickORM::Test::ORM" };');
     my $ns = DSLT::NsORM->new(dbh => dbh());
-    is($ns->db_map->table('users')->{row_class}, $USERS,                "'tables' names another namespace");
-    is($ns->row_class,                           'DBIx::QuickORM::Row', "with nothing else from that namespace's ORM class");
+    is($ns->db_map->table_ref('users')->{row_class}, $USERS,                "'tables' names another namespace");
+    is($ns->row_class,                               'DBIx::QuickORM::Row', "with nothing else from that namespace's ORM class");
 };
 
 subtest list => sub {
     my $orm = DBIx::QuickORM::Test::ListORM->new(dbh => dbh());
     my $map = $orm->db_map;
-    is($map->table('orgs')->{row_class}, $ORGROW, "A listed table class is used");
-    ok(!exists($map->table('users')->{$_}), "one not listed is not ('$_')") for qw/row_class default_fields/;
+    is($map->table_ref('orgs')->{row_class}, $ORGROW, "A listed table class is used");
+    ok(!exists($map->table_ref('users')->{$_}), "one not listed is not ('$_')") for qw/row_class default_fields/;
     is($orm->row_class, undef, "row_class undef in the orm block");
 };
 
@@ -69,27 +69,27 @@ subtest precedence => sub {
     my $map = $orm->db_map;
     is($orm->row_class,                             'DBIx::QuickORM::Row',        "new() beats override()");
     is($orm->retain_cache,                          0,                            "and the orm keywords");
-    is($map->table('users')->{default_fields},      [qw/bio id name org_ref/],    "and a table class, per table");
-    is($map->table('audit')->{default_fields},      ['id'],                       "leaving the tables it does not name");
+    is($map->table_ref('users')->{default_fields},  [qw/bio id name org_ref/],    "and a table class, per table");
+    is($map->table_ref('audit')->{default_fields},  ['id'],                       "leaving the tables it does not name");
     is($map->field(users => 'prefs')->{orm_type},   'DBIx::QuickORM::Type::JSON', "A table class's types survive new() types for another table");
     is($map->field(audit => 'payload')->{orm_type}, 'DBIx::QuickORM::Type::JSON', "beside new()'s");
 
     my $hash = DBIx::QuickORM::Test::ORM->new({dbh => dbh(), row_classes => {orgs => undef}});
-    is($hash->db_map->table('orgs')->{row_class},  undef,  "new() takes a hashref too");
-    is($hash->db_map->table('users')->{row_class}, $USERS, "and other tables keep their table class's row class");
+    is($hash->db_map->table_ref('orgs')->{row_class},  undef,  "new() takes a hashref too");
+    is($hash->db_map->table_ref('users')->{row_class}, $USERS, "and other tables keep their table class's row class");
 
     my $fields = DBIx::QuickORM::Test::ORM->new(dbh => dbh(), default_fields => {users => ['name']}, omit => {orgs => ['name']});
-    is($fields->db_map->table('users')->{default_fields}, ['id', 'name'], "new()'s default_fields replaces a table class's omit for that table");
-    is($fields->db_map->table('orgs')->{default_fields},  ['id'],         "new()'s omit applies beside it");
-    is($fields->db_map->table('audit')->{default_fields}, ['id'],         "and the orm block's omit for other tables stays");
+    is($fields->db_map->table_ref('users')->{default_fields}, ['id', 'name'], "new()'s default_fields replaces a table class's omit for that table");
+    is($fields->db_map->table_ref('orgs')->{default_fields},  ['id'],         "new()'s omit applies beside it");
+    is($fields->db_map->table_ref('audit')->{default_fields}, ['id'],         "and the orm block's omit for other tables stays");
 
-    load('package DSLT::Fields; use DBIx::QuickORM::DSL qw/:table/; table { name "audit"; default_fields qw/payload/ };');
+    load('package DSLT::Fields; use DBIx::QuickORM::DSL qw/:table/; table audit => sub { default_fields qw/payload/ };');
     load('package DSLT::FieldsORM; use DBIx::QuickORM::DSL qw/:orm/; orm { tables ["DSLT::Fields"]; override(omit => {audit => ["payload"]}) };');
-    is(DSLT::FieldsORM->new(dbh => dbh())->db_map->table('audit')->{default_fields}, ['id', 'payload'], "A table class's default_fields replaces the orm block's omit");
+    is(DSLT::FieldsORM->new(dbh => dbh())->db_map->table_ref('audit')->{default_fields}, ['id', 'payload'], "A table class's default_fields replaces the orm block's omit");
 };
 
 subtest deep_merge => sub {
-    load('package DSLT::Deep; use DBIx::QuickORM::DSL qw/:table/; table { name "users"; type bio => "JSON"; type prefs => "JSON"; fk orgs => {org_ref => "id"} };');
+    load('package DSLT::Deep; use DBIx::QuickORM::DSL qw/:table/; table users => sub { type bio => "JSON"; type prefs => "JSON"; fk orgs => {org_ref => "id"} };');
     load('package DSLT::DeepORM; use DBIx::QuickORM::DSL qw/:orm/; orm { tables ["DSLT::Deep"] };');
 
     my $map = DSLT::DeepORM->new(
@@ -100,26 +100,26 @@ subtest deep_merge => sub {
     is($map->field(users  => 'prefs')->{orm_type}, 'DBIx::QuickORM::Type::JSON', "new() typing other fields of a table keeps the table class's type for this one");
     is($map->field(users  => 'name')->{orm_type},  'DBIx::QuickORM::Type::JSON', "beside new()'s");
     ok(!$map->field(users => 'bio')->{orm_type}, "new()'s entry for a field replaces the table class's");
-    is($map->table('users')->{fk}, {orgs => [{org_ref => 'id'}], audit => [{bio => 'id'}]}, "fks merge per target table");
+    is($map->table_ref('users')->{fk}, {orgs => [{org_ref => 'id'}], audit => [{bio => 'id'}]}, "fks merge per target table");
 
     my $fk = DSLT::DeepORM->new(dbh => dbh(), fks => {users => {orgs => [{bio => 'id'}]}})->db_map;
-    is($fk->table('users')->{fk}, {orgs => [{bio => 'id'}]}, "new()'s keys to a target table replace the table class's to it");
+    is($fk->table_ref('users')->{fk}, {orgs => [{bio => 'id'}]}, "new()'s keys to a target table replace the table class's to it");
 };
 
 subtest view_pk => sub {
     my $dbh = dbh();
     $dbh->do("CREATE VIEW names AS SELECT id, name FROM users");
-    load('package DSLT::Names; use DBIx::QuickORM::DSL qw/:view/; view { name "names"; pk "id" };');
+    load('package DSLT::Names; use DBIx::QuickORM::DSL qw/:view/; view names => sub { pk "id" };');
     load('package DSLT::NamesORM; use DBIx::QuickORM::DSL qw/:orm/; orm { tables ["DSLT::Names"] };');
     is(DSLT::NamesORM->new(dbh => $dbh)->db_map->pk('names'), ['id'], "A view class's pk becomes the view's primary key");
 
-    load('package DSLT::NamesAsTable; use DBIx::QuickORM::DSL qw/:table/; table { name "names" };');
+    load('package DSLT::NamesAsTable; use DBIx::QuickORM::DSL qw/:table/; table "names";');
     load('package DSLT::NamesTableORM; use DBIx::QuickORM::DSL qw/:orm/; orm { tables ["DSLT::NamesAsTable"] };');
-    like(dies { DSLT::NamesTableORM->new(dbh => $dbh) }, qr/DSLT::NamesAsTable names 'names' with a 'table' block, but it is a view: use a 'view' block \(import :view\)/, "A table block on a view croaks");
+    like(dies { DSLT::NamesTableORM->new(dbh => $dbh) }, qr/DSLT::NamesAsTable declares 'names' with 'table', but it is a view\. Declare it with 'view'/, "A table block on a view croaks");
 
-    load('package DSLT::UsersAsView; use DBIx::QuickORM::DSL qw/:view/; view { name "users" };');
+    load('package DSLT::UsersAsView; use DBIx::QuickORM::DSL qw/:view/; view "users";');
     load('package DSLT::UsersViewORM; use DBIx::QuickORM::DSL qw/:orm/; orm { tables ["DSLT::UsersAsView"] };');
-    like(dies { DSLT::UsersViewORM->new(dbh => $dbh) }, qr/DSLT::UsersAsView names 'users' with a 'view' block, but it is a table: use a 'table' block \(import :table\)/, "and a view block on a table");
+    like(dies { DSLT::UsersViewORM->new(dbh => $dbh) }, qr/DSLT::UsersAsView declares 'users' with 'view', but it is a table\. Declare it with 'table'/, "and a view block on a table");
 
     like(dies { load('package DSLT::Both; use DBIx::QuickORM::DSL qw/:table :view/;') }, qr/cannot be both a table class and a view class/, ":table and :view never share a package");
 };
@@ -127,7 +127,7 @@ subtest view_pk => sub {
 subtest table_pk => sub {
     my $dbh = dbh();
     $dbh->do("CREATE TABLE tags (tag VARCHAR(20) NOT NULL UNIQUE, note VARCHAR(20))");
-    load('package DSLT::Tags; use DBIx::QuickORM::DSL qw/:table/; table { name "tags"; pk "tag" };');
+    load('package DSLT::Tags; use DBIx::QuickORM::DSL qw/:table/; table tags => sub { pk "tag" };');
     load('package DSLT::TagsORM; use DBIx::QuickORM::DSL qw/:orm/; orm { tables ["DSLT::Tags"] };');
     my $orm = DSLT::TagsORM->new(dbh => $dbh);
     is($orm->db_map->pk('tags'), ['tag'], "pk declares a key for a table the database gives none");
@@ -136,7 +136,7 @@ subtest table_pk => sub {
     $row->update({note => 'y'});
     is($orm->handle('tags')->find('a')->field('note'), 'y', "so find and row writes work on it");
 
-    load('package DSLT::UsersPK; use DBIx::QuickORM::DSL qw/:table/; table { name "users"; pk "name" };');
+    load('package DSLT::UsersPK; use DBIx::QuickORM::DSL qw/:table/; table users => sub { pk "name" };');
     load('package DSLT::UsersPKORM; use DBIx::QuickORM::DSL qw/:orm/; orm { tables ["DSLT::UsersPK"] };');
     like(dies { DSLT::UsersPKORM->new(dbh => dbh()) }, qr/'pks' names the table 'users', which has a primary key \(id\), so 'pk' cannot declare one/, "A table with a primary key takes no pk");
 };
@@ -149,13 +149,13 @@ subtest override_where_builders => sub {
 subtest override_row_namespace => sub {
     load('package DSLT::RowNSORM; use DBIx::QuickORM::DSL qw/:orm/; orm { override(row_namespace => "DBIx::QuickORM::Test::RowNS") };');
     my $orm = DSLT::RowNSORM->new(dbh => dbh());
-    is($orm->db_map->table('users')->{row_class}, 'DBIx::QuickORM::Test::RowNS::Users', "override() takes row_namespace");
-    ok(!exists $orm->db_map->table('orgs')->{row_class}, "a table without a module keeps the default");
+    is($orm->db_map->table_ref('users')->{row_class}, 'DBIx::QuickORM::Test::RowNS::Users', "override() takes row_namespace");
+    ok(!exists $orm->db_map->table_ref('orgs')->{row_class}, "a table without a module keeps the default");
 
     load('package DSLT::RowNameORM; use DBIx::QuickORM::DSL qw/:orm/; orm { override(row_namespace => "DBIx::QuickORM::Test::RowNS", row_class_name => sub { $_[0] eq "orgs" ? "Users" : undef }) };');
     my $named = DSLT::RowNameORM->new(dbh => dbh());
-    is($named->db_map->table('orgs')->{row_class}, 'DBIx::QuickORM::Test::RowNS::Users', "override() takes row_class_name");
-    ok(!exists $named->db_map->table('users')->{row_class}, "undef from it keeps the default");
+    is($named->db_map->table_ref('orgs')->{row_class}, 'DBIx::QuickORM::Test::RowNS::Users', "override() takes row_class_name");
+    ok(!exists $named->db_map->table_ref('users')->{row_class}, "undef from it keeps the default");
 };
 
 subtest override_time_zone => sub {
@@ -171,16 +171,14 @@ subtest override_time_zone => sub {
 subtest schema_building => sub {
     load(<<'    EOT');
         package SBU::Orgs;
-        use DBIx::QuickORM::DSL qw/:table :schema/;
-        table { name 'orgs' };
-        schema { column 'id' => {db_type => 'integer', primary_key => 1}; column 'name' => sub { db_type 'varchar(20)'; not_null } };
+        use DBIx::QuickORM::DSL ':table';
+        table orgs => schema { column 'id' => {db_type => 'integer', primary_key => 1}; column 'name' => sub { db_type 'varchar(20)'; not_null } };
         package SBU::Users;
-        use DBIx::QuickORM::DSL qw/:table :schema/;
-        table { name 'users' };
-        schema { column 'id' => {db_type => 'integer', primary_key => 1}; column 'org' => {db_type => 'integer', references => ['orgs', 'id']} };
+        use DBIx::QuickORM::DSL ':table';
+        table users => schema { column 'id' => {db_type => 'integer', primary_key => 1}; column 'org' => {db_type => 'integer', references => ['orgs', 'id']} };
         package SBU::Plain;
         use DBIx::QuickORM::DSL qw/:table/;
-        table { name 'plain' };
+        table 'plain';
         package SBU::ORM;
         use DBIx::QuickORM::DSL qw/:orm/;
         orm { tables [qw/SBU::Users SBU::Orgs SBU::Plain/] };
@@ -201,10 +199,10 @@ subtest schema_building => sub {
 
     my ($file, $line) = (__FILE__, __LINE__ + 1);
     like(dies { SBU::ORM->build_sql() }, qr/^build_sql\(\) needs the 'dialect' to write for at \Q$file\E line $line\.\n\z/, "The dialect is required, and errors name the caller");
-    like(dies { SBU::ORM->build_sql(dialect => 'sqlite', bogus  => 1) },        qr/build_sql\(\) got unknown argument\(s\): bogus/,                                "Unknown arguments croak");
-    like(dies { SBU::ORM->build_sql(dialect => 'sqlite', tables => ['nope']) }, qr/lists the table 'nope', which no table class of SBU::ORM defines a schema for/, "as do unknown tables");
+    like(dies { SBU::ORM->build_sql(dialect => 'sqlite', bogus  => 1) },        qr/build_sql\(\) got unknown argument\(s\): bogus/,               "Unknown arguments croak");
+    like(dies { SBU::ORM->build_sql(dialect => 'sqlite', tables => ['nope']) }, qr/lists the table 'nope', which SBU::ORM defines no schema for/, "as do unknown tables");
     ($file, $line) = (__FILE__, __LINE__ + 1);
-    like(dies { SBU::None->build_sql(dialect => 'sqlite') }, qr/SBU::None has no schema: no 'schema' block in its orm block, and no table class with a 'schema' block or 'schema_sql' at \Q$file\E line $line\.\n\z/, "An ORM with no schema croaks, naming the caller");
+    like(dies { SBU::None->build_sql(dialect => 'sqlite') }, qr/SBU::None has no schema\. Its orm block has no 'schema' block, and no table or view has a 'schema' block or 'schema_sql' at \Q$file\E line $line\.\n\z/, "An ORM with no schema croaks, naming the caller");
 
     my $dbh = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
     $dbh->do('CREATE TABLE plain (id integer primary key)');
@@ -225,7 +223,92 @@ subtest schema_building => sub {
     my $fresh = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
     $fresh->do('CREATE TABLE plain (id integer primary key)');
     my $orm = SBU::ORM->new(dbh => $fresh, deploy => 1);
-    ok($orm->db_map->table($_), "new(deploy => 1) builds '$_' before the scan") for qw/orgs users/;
+    ok($orm->db_map->table_ref($_), "new(deploy => 1) builds '$_' before the scan") for qw/orgs users/;
+
+    my $built = 0;
+    {
+        no warnings 'once';
+        @SBU::Dialect::ISA = ('DBIx::QuickORM::Dialect::SQLite');
+        my $orig = DBIx::QuickORM::Dialect::SQLite->can('create_table_sql');
+        *SBU::Dialect::create_table_sql = sub { $built++; $orig->(@_) };
+    }
+    my $again = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
+    $again->do('CREATE TABLE plain (id integer primary key)');
+    SBU::ORM->new(dbh => $again, deploy => 1, dialect => 'SBU::Dialect');
+    ok($built, "new(deploy => 1) writes the schema with the dialect given to new()");
+
+    $built = 0;
+    my $third = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
+    SBU::ORM->build_schema(dbh => $third, dialect => 'SBU::Dialect');
+    ok($built, "and so does build_schema()");
+
+    $built = 0;
+    SBU::ORM->build_sql(dialect => 'SBU::Dialect');
+    ok($built, "build_sql() takes a dialect class in place of a name");
+    isa_ok(SBU::ORM->offline(dialect => SBU::Dialect->new)->connection->dialect, ['SBU::Dialect'], "and offline() a dialect object");
+};
+
+subtest inline => sub {
+    load(<<'    EOT');
+        package INL::Posts;
+        use DBIx::QuickORM::DSL qw/:table/;
+        table posts => sub {
+            type body => 'JSON';
+            schema {
+                column 'id'      => sub { db_type 'integer'; primary_key };
+                column 'user_id' => sub { db_type 'integer'; references 'users', 'id' };
+                column 'body'    => {db_type => 'text'};
+            };
+        };
+
+        package INL;
+        use DBIx::QuickORM::DSL qw/:orm/;
+        orm {
+            tables ['INL::Posts'];
+            table users => sub {
+                omit 'bio';
+                schema {
+                    column 'id'  => sub { db_type 'integer'; primary_key };
+                    column 'bio' => {db_type => 'text'};
+                };
+            };
+            table tags => schema { column 'name' => {db_type => 'text'} };
+            table 'legacy';
+            view active => sub {
+                pk 'id';
+                schema { view_sql any => 'SELECT id FROM users', depends => ['users'] };
+            };
+        };
+
+        package INL::Dup;
+        use DBIx::QuickORM::DSL qw/:orm/;
+        orm {
+            tables ['INL::Posts'];
+            table 'posts';
+        };
+    EOT
+
+    is(
+        [INL->build_sql(dialect => 'sqlite')],
+        [
+            q{CREATE TABLE "tags" ("name" text)},
+            q{CREATE TABLE "users" ("id" integer, "bio" text, PRIMARY KEY ("id"))},
+            q{CREATE TABLE "posts" ("id" integer, "user_id" integer, "body" text, PRIMARY KEY ("id"), FOREIGN KEY ("user_id") REFERENCES "users" ("id"))},
+            q{CREATE VIEW "active" AS SELECT id FROM users},
+        ],
+        "Tables and views in the orm block build beside those of table classes"
+    );
+
+    my $dbh = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
+    $dbh->do('CREATE TABLE legacy (id integer primary key)');
+    my $orm = INL->new(dbh => $dbh, deploy => 1);
+    is($orm->db_map->table_ref('users')->{default_fields},             ['id'],                       "The orm block's per-table settings apply");
+    is($orm->db_map->table_ref('active')->{pk},                        ['id'],                       "to views too");
+    is($orm->db_map->table_ref('posts')->{fields}->{body}->{orm_type}, 'DBIx::QuickORM::Type::JSON', "beside a table class's");
+
+    like(dies { INL::Dup->new(dbh => $dbh) },                                                                  qr/^Both INL::Dup\/posts and INL::Posts name the table 'posts'/, "A table in the orm block and in a table class croaks");
+    like(dies { load('package INL::Twice; use DBIx::QuickORM::DSL qw/:orm/; orm { table "a"; table "a" };') }, qr/^The orm block in INL::Twice defines 'a' twice/,              "and so does one defined twice in the orm block");
+    ok(!defined(&{"INL::$_"}), "'$_' is gone with the orm block") for qw/table view omit schema column/;
 };
 
 subtest enums => sub {
@@ -239,26 +322,23 @@ subtest enums => sub {
         use DBIx::QuickORM::DSL qw/enum/;
         enum size => [qw/s m l/];
         package SBN::People;
-        use DBIx::QuickORM::DSL qw/:table :schema/;
-        table { name 'people' };
-        schema {
+        use DBIx::QuickORM::DSL ':table';
+        table people => schema {
             column 'id'   => {db_type => 'integer', primary_key => 1};
             column 'mood' => sub { enum 'mood'; not_null; default 'happy' };
             column 'lvl'  => sub { enum [qw/low high/] };
             column 'kind' => {enum => [qw/a b/]};
         };
         package SBN::Pets;
-        use DBIx::QuickORM::DSL qw/:table :schema/;
-        table { name 'pets' };
-        schema {
+        use DBIx::QuickORM::DSL ':table';
+        table pets => schema {
             column 'id'    => {db_type => 'integer', primary_key => 1};
             column 'size'  => sub { enum 'size' };
             column 'owner' => sub { db_type 'integer'; references 'people', 'id' };
         };
         package SBN::Things;
-        use DBIx::QuickORM::DSL qw/:table :schema/;
-        table { name 'things' };
-        schema { column 'id' => {db_type => 'integer', primary_key => 1} };
+        use DBIx::QuickORM::DSL ':table';
+        table things => schema { column 'id' => {db_type => 'integer', primary_key => 1} };
     EOT
 
     my @named = (q{CREATE TYPE "mood" AS ENUM ('happy', 'sad')}, q{CREATE TYPE "size" AS ENUM ('s', 'm', 'l')});
@@ -300,9 +380,8 @@ subtest enums => sub {
 
     load(<<'    EOT');
         package SBN::Unknown::T;
-        use DBIx::QuickORM::DSL qw/:table :schema/;
-        table { name 'unk' };
-        schema { column 'c' => sub { enum 'nope' } };
+        use DBIx::QuickORM::DSL ':table';
+        table unk => schema { column 'c' => sub { enum 'nope' } };
         package SBN::Unknown;
         use DBIx::QuickORM::DSL qw/:orm/;
         orm { tables ['SBN::Unknown::T'] };
@@ -311,9 +390,8 @@ subtest enums => sub {
 
     load(<<'    EOT');
         package SBN::Other::T;
-        use DBIx::QuickORM::DSL qw/:table :schema/;
-        table { name 'oth' };
-        schema { column 'c' => sub { enum 'SBN::ORM', 'mood' } };
+        use DBIx::QuickORM::DSL ':table';
+        table oth => schema { column 'c' => sub { enum 'SBN::ORM', 'mood' } };
         package SBN::Other;
         use DBIx::QuickORM::DSL qw/:orm/;
         orm { tables ['SBN::Other::T'] };
@@ -326,9 +404,8 @@ subtest enums => sub {
         use DBIx::QuickORM::DSL qw/enum/;
         enum phase => [qw/new old/];
         package SBN::Late::T;
-        use DBIx::QuickORM::DSL qw/:table :schema/;
-        table { name 'late' };
-        schema { column 'p' => sub { enum 'phase' } };
+        use DBIx::QuickORM::DSL ':table';
+        table late => schema { column 'p' => sub { enum 'phase' } };
     EOT
     load(<<'    EOT');
         package SBN::Lost::Enums;
@@ -336,7 +413,7 @@ subtest enums => sub {
         enum gone => [qw/a/];
     EOT
     load('package SBN::Late; use DBIx::QuickORM::DSL qw/:orm/; orm { tables ["SBN::Late::T"] };');
-    like(dies { SBN::Late->build_sql(dialect => 'postgresql') }, qr/^The enum 'gone' at \(eval \d+\) line \d+ belongs to no ORM class: no package in SBN::Lost::Enums's name is one/, "A waiting enum with no ORM class croaks at build");
+    like(dies { SBN::Late->build_sql(dialect => 'postgresql') }, qr/^The enum 'gone' at \(eval \d+\) line \d+ belongs to no ORM class, because no package in SBN::Lost::Enums's name is one/, "A waiting enum with no ORM class croaks at build");
     load('package SBN::Lost; use DBIx::QuickORM::DSL qw/:orm/; orm { };');
     is([SBN::Late->build_sql(dialect => 'postgresql')], [q{CREATE TYPE "phase" AS ENUM ('new', 'old')}, q{CREATE TABLE "late" ("p" "phase")}], "Waiting enums are placed with their ORM class at build");
 };
@@ -344,9 +421,8 @@ subtest enums => sub {
 subtest mariadb_10_6 => sub {
     load(<<'    EOT');
         package SBM::Feelings;
-        use DBIx::QuickORM::DSL qw/:table :schema/;
-        table { name 'feelings' };
-        schema {
+        use DBIx::QuickORM::DSL ':table';
+        table feelings => schema {
             column 'id'    => sub { db_type 'integer'; primary_key };
             column 'mood'  => sub { enum 'mood'; not_null };
             column 'level' => sub { enum [qw/low high/] };
@@ -375,10 +451,10 @@ subtest elective => sub {
     load(<<'    EOT');
         package SBE::Gone;
         use DBIx::QuickORM::DSL qw/:table/;
-        table { name 'gone'; elective; omit 'x' };
+        table gone => sub { elective; omit 'x' };
         package SBE::Other;
         use DBIx::QuickORM::DSL qw/:table/;
-        table { name 'other' };
+        table 'other';
         package SBE::ORM;
         use DBIx::QuickORM::DSL qw/:orm/;
         orm { tables [qw/SBE::Gone SBE::Other/]; override(elective => ['other']) };
@@ -386,20 +462,17 @@ subtest elective => sub {
         use DBIx::QuickORM::DSL qw/:orm/;
         orm { tables ['SBE::Other'] };
         package SBE::Skip;
-        use DBIx::QuickORM::DSL qw/:table :schema/;
-        table { name 'skip' };
-        schema_sql postgresql => 'CREATE TABLE skip (a int)', sqlite => undef;
+        use DBIx::QuickORM::DSL ':table';
+        table skip => sub { schema_sql postgresql => 'CREATE TABLE skip (a int)', sqlite => undef; };
         package SBE::SkipORM;
         use DBIx::QuickORM::DSL qw/:orm/;
         orm { tables ['SBE::Skip'] };
         package SBE::Base;
-        use DBIx::QuickORM::DSL qw/:table :schema/;
-        table { name 'base' };
-        schema { column 'id' => {db_type => 'integer'} };
+        use DBIx::QuickORM::DSL ':table';
+        table base => schema { column 'id' => {db_type => 'integer'} };
         package SBE::SkipView;
-        use DBIx::QuickORM::DSL qw/:view :schema/;
-        view { name 'skip_view' };
-        schema { view_sql postgresql => 'SELECT id FROM base', any => undef, depends => ['base'] };
+        use DBIx::QuickORM::DSL ':view';
+        view skip_view => schema { view_sql postgresql => 'SELECT id FROM base', any => undef, depends => ['base'] };
         package SBE::SkipViewORM;
         use DBIx::QuickORM::DSL qw/:orm/;
         orm { tables [qw/SBE::Base SBE::SkipView/] };
@@ -412,14 +485,14 @@ subtest elective => sub {
     like(dies { SBE::Strict->new(dbh => dbh()) }, qr/SBE::Other names the table 'other', which is not in the database map/, "Without elective the claim croaks");
     ok(SBE::Strict->new(dbh => dbh(), elective => ['other']), "and elective in new() allows it");
 
-    like(dies { SBE::SkipORM->build_sql(dialect => 'sqlite') }, qr/SBE::Skip gives sqlite => undef, which builds without its table there, so its table block must say 'elective'/, "An undef entry needs elective");
-    like(dies { SBE::SkipViewORM->build_sql(dialect => 'sqlite') }, qr/SBE::SkipView gives any => undef, which builds without its table there, so its table block must say 'elective'/, "and so does a view's undef query");
+    like(dies { SBE::SkipORM->build_sql(dialect => 'sqlite') },     qr/SBE::Skip gives sqlite => undef, which builds without its table there, so it must say 'elective'/,  "An undef entry needs elective");
+    like(dies { SBE::SkipViewORM->build_sql(dialect => 'sqlite') }, qr/SBE::SkipView gives any => undef, which builds without its table there, so it must say 'elective'/, "and so does a view's undef query");
 };
 
 subtest croaks => sub {
-    load('package DSLT::OrgsA; use DBIx::QuickORM::DSL qw/:table/; table { name "orgs" };');
-    load('package DSLT::OrgsB; use DBIx::QuickORM::DSL qw/:table/; table { name "orgs" };');
-    load('package DSLT::Nope;  use DBIx::QuickORM::DSL qw/:table/; table { name "nope" };');
+    load('package DSLT::OrgsA; use DBIx::QuickORM::DSL qw/:table/; table "orgs";');
+    load('package DSLT::OrgsB; use DBIx::QuickORM::DSL qw/:table/; table "orgs";');
+    load('package DSLT::Nope;  use DBIx::QuickORM::DSL qw/:table/; table "nope";');
     load('package DSLT::Dup;     use DBIx::QuickORM::DSL qw/:orm/; orm { tables [qw/DSLT::OrgsA DSLT::OrgsB/] };');
     load('package DSLT::Missing; use DBIx::QuickORM::DSL qw/:orm/; orm { tables ["DSLT::Nope"] };');
     load('package DSLT::NoSpec;  use DBIx::QuickORM::DSL qw/:orm/; orm { tables ["DBIx::QuickORM::Test::Row"] };');
@@ -427,19 +500,19 @@ subtest croaks => sub {
     load('package DSLT::NoFile;  use DBIx::QuickORM::DSL qw/:orm/; orm { tables ["No::Such::TableClass"] };');
     load('package DSLT::Unknown; use DBIx::QuickORM::DSL qw/:orm/; orm { override(bogus => 1) };');
 
-    like(dies { DSLT::Dup->new(dbh => dbh()) },     qr/^Both DSLT::OrgsA and DSLT::OrgsB name the table 'orgs'/,               "Two classes claiming one table croak");
-    like(dies { DSLT::Missing->new(dbh => dbh()) }, qr/^DSLT::Nope names the table 'nope', which is not in the database map/,  "A table class for a table the database lacks croaks");
-    like(dies { DSLT::NoSpec->new(dbh => dbh()) },  qr/^'tables' lists DBIx::QuickORM::Test::Row, which has no 'table' block/, "A listed class without a table block croaks");
-    like(dies { DSLT::BadTbl->new(dbh => dbh()) },  qr/^'tables' must be a namespace or an arrayref of class names/,           "'tables' of another shape croaks");
-    like(dies { DSLT::NoFile->new(dbh => dbh()) },  qr/^'tables' lists No::Such::TableClass, which could not be loaded/,       "A listed class that cannot be loaded croaks");
-    like(dies { DSLT::Unknown->new(dbh => dbh()) }, qr/^Unknown argument\(s\) to new\(\): bogus/,                              "new() checks what override() gave");
+    like(dies { DSLT::Dup->new(dbh => dbh()) },     qr/^Both DSLT::OrgsA and DSLT::OrgsB name the table 'orgs'/,                    "Two classes claiming one table croak");
+    like(dies { DSLT::Missing->new(dbh => dbh()) }, qr/^DSLT::Nope names the table 'nope', which is not in the database map/,       "A table class for a table the database lacks croaks");
+    like(dies { DSLT::NoSpec->new(dbh => dbh()) },  qr/^'tables' lists DBIx::QuickORM::Test::Row, which declares no table or view/, "A listed class without a table block croaks");
+    like(dies { DSLT::BadTbl->new(dbh => dbh()) },  qr/^'tables' must be a namespace or an arrayref of class names/,                "'tables' of another shape croaks");
+    like(dies { DSLT::NoFile->new(dbh => dbh()) },  qr/^'tables' lists No::Such::TableClass, which could not be loaded/,            "A listed class that cannot be loaded croaks");
+    like(dies { DSLT::Unknown->new(dbh => dbh()) }, qr/^Unknown argument\(s\) to new\(\): bogus/,                                   "new() checks what override() gave");
     my $quiet = dbh();
     $quiet->{RaiseError} = 0;
     my ($file, $line) = (__FILE__, __LINE__ + 1);
     like(dies { DBIx::QuickORM::Test::ORM->new(dbh => $quiet) }, qr/^The database handle must have RaiseError on at .*\n    \(from DBIx::QuickORM::Test::ORM->new\(\) at \Q$file\E line $line\)\n\z/, "An ORM class's new() adds its caller's line too");
 
     load('package DSLT::Sub; our @ISA = ("DBIx::QuickORM::Test::ORM");');
-    like(dies { DSLT::Sub->new(dbh => dbh()) }, qr/^DSLT::Sub has no orm block; DBIx::QuickORM::ORM specs are not inherited/, "A subclass without its own orm block croaks");
+    like(dies { DSLT::Sub->new(dbh => dbh()) }, qr/^DSLT::Sub has no orm block\. DBIx::QuickORM::ORM specs are not inherited/, "A subclass without its own orm block croaks");
 };
 
 done_testing;

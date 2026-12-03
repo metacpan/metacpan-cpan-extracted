@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::JSON;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Cpanel::JSON::XS();
 
@@ -19,32 +19,16 @@ DBIx::QuickORM::Type::JSON - Perl data structures stored as JSON text.
 
 =head1 DESCRIPTION
 
-Inflates JSON text into Perl data and deflates references into JSON text.
-Encoding is canonical (hash keys sorted), so the same data always deflates to
-the same text. Any JSON value may be stored, including a plain string or
-number at the top level.
-
-A reference is inflated data and is encoded. A plain value is JSON text and is
-sent as is, even inside C<inflated()>: C<'{"a":1}'> stores that object.
-
-So C<'foo'> is not valid JSON, but C<'"foo"'> is: encode a string with a JSON
-encoder, or write proper JSON. To write back a decoded top-level string, such
-as C<foo> read from the JSON C<"foo">, encode it or send C<raw_field>'s text.
-
-Inflated data can be changed by whoever holds it, so every read decodes the
-JSON text again and gets data of its own (C<inflate_on_each_read>, see
-L<DBIx::QuickORM::Role::Type/Cached inflated values>): changing the data read
-from a row changes neither the row nor the next read. Decoding is faster than
-deep-copying decoded data at every size measured. Write changes back with
-C<< $row->update >>.
-
-Reading a large document often means decoding it each time, but
-C<< $row->raw_field >> gives the JSON text without decoding.
+A field type that inflates JSON text into Perl data and deflates Perl data
+into canonical JSON text (hash keys sorted). JSON fields, and text fields
+named like C<json>, get it by default.
 
 =head1 SYNOPSIS
 
-    # json and jsonb fields are typed
-    my $orm = DBIx::QuickORM->new(credentials => \%credentials);
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
 
     my $ann = $orm->insert(
         users => {
@@ -56,51 +40,127 @@ C<< $row->raw_field >> gives the JSON text without decoding.
         },
     );
 
-    my $theme = $ann->field('prefs')->{theme};
-    my $text  = $ann->raw_field('prefs');    # the JSON text
+    my $theme = $ann->field('prefs')->{theme};    # 'dark'
+    my $text  = $ann->raw_field('prefs');         # the JSON text, not decoded
 
-    # a plain string is JSON text
-    $orm->insert(
+    # a plain string is JSON text, sent as is
+    my $bo = $orm->insert(
         users => {
             name  => 'Bo',
             prefs => '{"theme":"light"}',
         },
     );
 
-    # Keep a JSON field as text:
+    # keep a JSON field as text
     my $plain = DBIx::QuickORM->new(
         credentials => \%credentials,
         types       => {users => {prefs => undef}},
     );
 
-    my $json = $plain->find(users => $ann->field('id'))->field('prefs');
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The type treats a plain value as JSON text, even inside C<inflated()>. So C<'foo'> is not valid JSON, but C<'"foo"'> is.
+
+=item 2.
+
+Any JSON value may be stored, even a plain string or number at the top level.
+
+=item 3.
+
+Every read decodes the text again, so changing the data read changes neither the row nor the next read.
+
+=item 4.
+
+Write changed data back with C<< $row->update >>.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::Values>.
 
 =cut
 
 my $JSON       = Cpanel::JSON::XS->new->canonical(1)->allow_nonref(1);
 my $JSON_BYTES = Cpanel::JSON::XS->new->utf8(1)->allow_nonref(1);
 
-=head1 PUBLIC METHODS
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
 =item @types = $type->base_types
 
-C<json> and C<jsonb>.
+Returns the database types that C<autotype> gives this type to, C<json> and
+C<jsonb>.
+
+    my @types = DBIx::QuickORM::Type::JSON->base_types;    # ('json', 'jsonb')
 
 =item $bool = $type->is_inflated($value)
 
-True for a reference, which is never JSON text. Undef for a plain value: it
-cannot tell, so the value is sent as given.
+Returns true for a reference. For a plain value it returns undef, and the
+value is sent as given.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$value - Required: A value about to be sent.
+
+=back
+
+    my $data = DBIx::QuickORM::Type::JSON->is_inflated({a => 1});     # 1
+    my $text = DBIx::QuickORM::Type::JSON->is_inflated('{"a":1}');    # undef
 
 =item $bool = $type->inflate_on_each_read
 
-True: rows decode the JSON text for every read instead of caching decoded
-data and copying it.
+Returns true, so rows decode the text on every read instead of caching and
+copying the data.
+
+    my $each = DBIx::QuickORM::Type::JSON->inflate_on_each_read;    # 1
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Decoding was faster than copying decoded data at every size measured.
+
+=item 2.
+
+For a large document read often, C<< $row->raw_field >> skips the decoding.
+
+=back
 
 =item $db_type = $type->db_type_for($dialect)
 
-C<jsonb> on PostgreSQL 9.4 and later, C<json> elsewhere.
+Returns the column type for schema building and temporary tables.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$dialect - Required: Instance of L<DBIx::QuickORM::Dialect>.
+
+=back
+
+    my $db_type = DBIx::QuickORM::Type::JSON->db_type_for($orm->connection->dialect);    # 'jsonb'
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The column type is C<jsonb> on PostgreSQL 9.4 and later, and C<json> elsewhere.
+
+=back
 
 =back
 
@@ -117,10 +177,38 @@ sub inflate_on_each_read { 1 }
 
 =item $bool = $type->matches($field_name, \%field, $dialect)
 
-True for a field of C<string> affinity named C<json>, C<..._json>,
-C<json_...>, or C<..._json_...>.
+Returns true for a text field named C<json>, C<..._json>, C<json_...>, or
+C<..._json_...>.
 
-This covers MariaDB, whose C<JSON> columns report themselves as C<longtext>.
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$field_name - Required: The field's name.
+
+=item 2.
+
+\%field - Required: The field's record. Only C<affinity> is used.
+
+=item 3.
+
+$dialect - Optional: Not used.
+
+=back
+
+    my $named = DBIx::QuickORM::Type::JSON->matches('settings_json', {affinity => 'string'});    # 1
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Matching by name catches MariaDB C<JSON> fields, which report themselves as C<longtext>.
+
+=back
 
 =back
 
@@ -140,8 +228,31 @@ sub matches {
 
 Decodes the JSON text.
 
-Text without Perl's UTF-8 flag, as the driver returns MySQL's C<JSON>
-columns, is decoded as UTF-8 bytes.
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$raw - Required: The JSON text.
+
+=item 2.
+
+\%field, $conn - Optional: Not used.
+
+=back
+
+    my $data = DBIx::QuickORM::Type::JSON->inflate('{"a":[1,2]}');    # {a => [1, 2]}
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If the text lacks Perl's UTF-8 flag, the type decodes it as UTF-8 bytes.
+
+=back
 
 =back
 
@@ -159,7 +270,24 @@ sub inflate {
 
 =item $raw = $type->deflate($value, \%field, $conn)
 
-Canonical JSON text for a reference. A plain value is returned as given.
+Returns canonical JSON text for a reference, and a plain value as given.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$value - Required: The data, or JSON text.
+
+=item 2.
+
+\%field, $conn - Optional: Not used.
+
+=back
+
+    my $text = DBIx::QuickORM::Type::JSON->deflate({b => 2, a => 1});    # '{"a":1,"b":2}'
+    my $same = DBIx::QuickORM::Type::JSON->deflate('{"b":2}');           # '{"b":2}'
 
 =back
 

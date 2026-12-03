@@ -65,7 +65,7 @@ subtest 'checking p2sh' => sub {
 			->push(
 				[
 					hex =>
-					'522103c0e8a0663fe1c4d6c6ff91421498dfc443af470494ccf02949fd1a9931e403db210307cc351c1c63b02229807c6177d0ac1bd2345dac305cce870ab7b51ef2c964ef2103147c2a372e4bc2893c7367b9b9c8cdc7aca7f154fa83899525912ab2547793a953ae '
+					'522103c0e8a0663fe1c4d6c6ff91421498dfc443af470494ccf02949fd1a9931e403db210307cc351c1c63b02229807c6177d0ac1bd2345dac305cce870ab7b51ef2c964ef2103147c2a372e4bc2893c7367b9b9c8cdc7aca7f154fa83899525912ab2547793a953ae'
 				]
 			)
 	);
@@ -281,6 +281,24 @@ subtest 'checking null_fail' => sub {
 			->add('OP_1'),
 		btc_script->new
 			->push([hex => '0bad']),
+	);
+
+	# need to also disable der_signatures
+	ok lives { $tx->verify(flags => {der_signatures => !!0}) }, 'checking with consensus flags ok';
+	ok dies { $tx->verify(flags => $flags) }, 'checking with test flag ok';
+};
+
+subtest 'checking null_fail with signature of length 1' => sub {
+	my $flags = Bitcoin::Crypto::Transaction::Flags->new_empty(null_fail => !!1);
+
+	# sighash is stripped off the signature, check if that does not collide with null_fail
+	my $tx = build_tx(
+		btc_script->new
+			->push($privkey->get_public_key->to_serialized)
+			->add('OP_CHECKSIG')
+			->add('OP_1'),
+		btc_script->new
+			->push([hex => '01']),
 	);
 
 	# need to also disable der_signatures

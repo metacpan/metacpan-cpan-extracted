@@ -1,3 +1,7 @@
+// Include the C++ compatibility math header before perl.h: on Windows
+// Perl defines isnan as _isnan, which would rewrite GCC's using std::isnan.
+#include <cmath>
+#include <math.h>
 #include <RmlUi/Core.h>
 #include "NativeWindow.h"
 #include <RmlUi/Core/ObserverPtr.h>
@@ -5,7 +9,6 @@
 #include <RmlUi/Core/SystemInterface.h>
 #include <RmlUi/Core/Input.h>
 #include <RmlUi/Core/Box.h>
-#include <cmath>
 #include <initializer_list>
 #include <RmlUi/Core/Matrix4.h>
 #include <RmlUi/Core/DecorationTypes.h>

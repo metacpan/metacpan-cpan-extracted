@@ -2,7 +2,7 @@ package DBIx::QuickORM::WhereBuilder::Simple;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Role::Tiny::With qw/with/;
 with 'DBIx::QuickORM::Role::WhereBuilder';
@@ -17,61 +17,111 @@ DBIx::QuickORM::WhereBuilder::Simple - Fast equality conditions.
 
 =head1 DESCRIPTION
 
-Takes a C<where> that is a hashref of field names to plain values: each
-field equals its value, and an undef value means C<IS NULL>. The SQL and
-binds are exactly what L<DBIx::QuickORM::WhereBuilder::SQLAbstract> gives for
-the same hashref, built without L<SQL::Abstract>.
-
-It declines anything else: a value that is a reference (including value
-markers and operator hashes), and a key that is not a word or C<table.word>
-(including C<-and> and C<-or>).
+The where builder for a hashref of fields to plain values, each field equal
+to its value. It writes the same SQL as
+L<DBIx::QuickORM::WhereBuilder::SQLAbstract>, without loading
+L<SQL::Abstract>. It is second in the ORM's default chain.
 
 =head1 SYNOPSIS
 
-It is in the ORM's default chain, so a handle's C<where> reaches it:
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
 
-    # SELECT ... FROM "users" WHERE ( ( "email" IS NULL AND "name" = ? ) )
-    my @rows = $orm->handle('users')
-        ->where({
-            name  => 'Bob',
-            email => undef,
-        })
-        ->all;
+=for highlighter language=perl
 
-    # declined, left to the next builder: a value is a reference
-    my $like = $orm->handle('users')->where({name => {-like => 'B%'}});
+    my $users = $orm->handle('users');
 
-The doubled parentheses are L<SQL::Abstract>'s, kept so both builders write
-the same statement.
+    # Taken
+    my $bob  = $users->where({name => 'Bob'});                    # WHERE ( "name" = ? )
+    my $both = $users->where({name => 'Bob', email => undef});    # WHERE ( ( "email" IS NULL AND "name" = ? ) )
+    my $qual = $users->where({'users.name' => 'Bob'});            # WHERE ( "users"."name" = ? )
 
-=head1 PUBLIC METHODS
+    # Declined, left to the next builder
+    my $like = $users->where({name => {-like => 'B%'}});    # a value is a reference
+    my $or   = $users->where({-or => [{name => 'Bob'}]});    # a key is not a field name
+
+B<NOTES:>
 
 =over 4
 
-=item $bool = DBIx::QuickORM::WhereBuilder::Simple->can_build_where($where)
+=item 1.
 
-=item ($sql, \@binds) = DBIx::QuickORM::WhereBuilder::Simple->build_where($where, $source, $dialect)
+An undef value means C<IS NULL>.
 
-As L<DBIx::QuickORM::Role::WhereBuilder> describes. Fields are sorted and
-quoted through the dialect.
+=item 2.
+
+Value markers are references, so this builder declines them.
+
+=item 3.
+
+L<SQL::Abstract> writes the doubled parentheses. This builder writes them too, so both builders write the same statement.
+
+=back
+
+=head1 ATTRIBUTES AND METHODS
+
+=over 4
+
+=item $bool = $wb->can_build_where($where)
+
+Returns true for a hashref whose keys are C<field> or C<table.field> and whose values
+are not references.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$where - Required: The handle's C<where>.
+
+=back
 
     my $simple = 'DBIx::QuickORM::WhereBuilder::Simple';
 
-    my $yes = $simple->can_build_where({'users.name' => 'Bob'});       # 1: table.field keys too
+    my $yes = $simple->can_build_where({'users.name' => 'Bob'});       # 1
     my $no  = $simple->can_build_where({-or => [{name => 'Bob'}]});    # 0
 
-    my ($sql, $binds) = $simple->build_where(
-        {
-            name  => 'Bob',
-            email => undef,
-        },
+=item ($sql, \@binds) = $wb->build_where($where, $source, $dialect)
+
+Returns the conditions joined with C<AND>. The fields are sorted and quoted
+through the dialect.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$where - Required: A hashref this builder can build.
+
+=item 2.
+
+$source - Required: A L<DBIx::QuickORM::Role::Source>. It is not used.
+
+=item 3.
+
+$dialect - Required: A L<DBIx::QuickORM::Dialect>.
+
+=back
+
+    my ($sql, $binds) = DBIx::QuickORM::WhereBuilder::Simple->build_where(
+        {name => 'Bob', email => undef},
         $orm->handle('users')->source,
         $orm->connection->dialect,
     );
     # $sql:   ( ( "email" IS NULL AND "name" = ? ) )
-    # $binds: [['name', 'Bob']]    # IS NULL takes no bind
+    # $binds: [['name', 'Bob']]
 
-An empty hashref is accepted and is no condition: C<('', [])>.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If C<$where> is an empty hashref, there is no condition, and it returns C<('', [])>.
+
+=back
 
 =back
 

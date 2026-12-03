@@ -1,10 +1,17 @@
 package CPAN::InGit::MutableTree;
 # ABSTRACT: Utility object that represents a Git Tree and pending changes
-our $VERSION = '0.009'; # VERSION
+our $VERSION = '0.010'; # VERSION
 
 
 use Carp;
 use Moo;
+BEGIN {
+   # Don't actually need SSLeay here, but if it loads after Git::Raw it can
+   # trigger a segfault per https://github.com/jacquesg/p5-Git-Raw/issues/231
+   # and the only workaround is to make sure Net::SSLeay loads first.
+   eval 'require Net::SSLeay';
+   # Once Git::Raw is fixed upstream, this can go away.
+}
 use Git::Raw::Index;
 use Scalar::Util 'blessed';
 use v5.36;
@@ -593,7 +600,7 @@ one, and the L</branch> attribute is updated to refer to the local branch.
 
 =head1 VERSION
 
-version 0.009
+version 0.010
 
 =head1 AUTHOR
 

@@ -1,7 +1,7 @@
 # ABSTRACT: Declarations of the attributes of Moose, Mouse and Moo classes
 # PODNAME: Pod::Coverage::More::Declared::MOP
 
-package Pod::Coverage::More::Declared::MOP 0.006;
+package Pod::Coverage::More::Declared::MOP 0.007;
 
 use 5.036;
 use warnings FATAL => q{all};
@@ -113,7 +113,7 @@ Pod::Coverage::More::Declared::MOP - Declarations of the attributes of Moose, Mo
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -132,7 +132,9 @@ Whether L<Moose>, L<Mouse> or L<Moo> built C<package>.
 
 =over 4
 
-=item package - Str - the name of the package
+=item package
+
+Str - the name of the package
 
 =back
 
@@ -146,9 +148,13 @@ The declarations of the subs of C<package> that C<names> lists, as L<Pod::Covera
 
 =over 4
 
-=item package - Str - the name of the package
+=item package
 
-=item names - ArrayRef[Str] - the names of the subs
+Str - the name of the package
+
+=item names
+
+ArrayRef[Str] - the names of the subs
 
 =back
 

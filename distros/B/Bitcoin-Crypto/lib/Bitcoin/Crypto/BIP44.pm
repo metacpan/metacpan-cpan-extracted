@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::BIP44;
-$Bitcoin::Crypto::BIP44::VERSION = '4.005';
+$Bitcoin::Crypto::BIP44::VERSION = '4.006';
 use v5.14;
 use warnings;
 

@@ -1,17 +1,18 @@
 # ABSTRACT: What the POD of a module says about each of its subs
 # PODNAME: Pod::Coverage::More::Documentation
 
-package Pod::Coverage::More::Documentation 0.006;
+package Pod::Coverage::More::Documentation 0.007;
 
 use 5.036;
 use warnings FATAL => q{all};
 use re q{/xsaa};
 
-use List::Util qw{any};
+use Lingua::EN::Inflect qw{NUMWORDS};
+use List::Util          qw{any};
 use Pod::Simple::SimpleTree;
 use Types::Standard qw{Bool InstanceOf Int Str Undef};
 
-use Pod::Coverage::More::Types qw{type_named};
+use Pod::Coverage::More::Types qw{type_named type_of_plural};
 
 
 # A reader of POD.
@@ -42,7 +43,7 @@ sub parse_string {
 }
 
 # The sections, in the order of the POD, as SECTIONS describes them.
-# @returns the sections, as a list of HASHREFs
+# @returns a list of HASHREFs, the sections
 # @example my @headings = map { $_->{heading} } $doc->sections;
 sub sections {
     my ($self) = @_;
@@ -67,7 +68,7 @@ sub section_for {
 }
 
 # The names of all the subs that the headings name, which L<Pod::Coverage> counts as documented.
-# @returns the names, as a list
+# @returns a list of strings, the names
 # @example my @documented = $doc->identifiers;
 sub identifiers {
     my ($self) = @_;
@@ -93,6 +94,19 @@ our $CLASS_NAME = qr/['"]?([\w:]+)['"]?/;
 
 # A class name that starts with a capital, followed by "object" or "instance", as in "a new Foo object".
 our $CLASS_OBJECT = qr/(?-i:(?=['"]?[[:upper:]]))$CLASS_NAME\s+(?:object|instance)\b/i;
+
+# The same in the plural, as in "a list of Foo objects".
+our $CLASS_OBJECTS = qr/(?-i:(?=['"]?[[:upper:]]))$CLASS_NAME\s+(?:objects|instances)\b/i;
+
+# How many items a list has, in digits or in words up to ninety-nine, as in "a list of two integers".
+our $COUNT = do {
+    my @words;
+    foreach my $count ( 1 .. 99 ) {
+        push @words, NUMWORDS($count);
+    }
+    my $words = join q{|}, @words;
+    qr/(?:\d+|$words)/i;
+};
 
 our %LEVEL = ( head1 => 1, head2 => 2, head3 => 3, head4 => 4, method => 2, func => 2, attr => 2 );
 
@@ -208,7 +222,15 @@ sub _content {
 
     if ( $type =~ m/\Aover-/ ) {
         my ( undef, undef, @kids ) = @$node;
-        foreach my $kid ( grep { ref } @kids ) {
+        @kids = grep { ref } @kids;
+        while ( my $kid = shift @kids ) {
+            my $name = $kid->[0] eq 'item-text' ? _flatten($kid) : undef;
+            if ( defined $name && $name =~ m/\A\s*\S+\s*\z/ && @kids && $kids[0][0] eq 'Para' ) {
+                my $text = _flatten( shift @kids );
+                $self->_item( $section, "$name - $text", $kid->[1]{start_line} );
+                push @{ $section->{terminations} }, $text if $text =~ $TERMINATION;
+                next;
+            }
             $self->_content( $section, $kid );
         }
         return;
@@ -279,22 +301,28 @@ our %LITERAL_TYPES = ( undef => Undef, true => Bool, false => Bool, boolean => B
 sub _returned {
     my ($rest) = @_;
     my @types;
+    my $list = 0;
     while (1) {
         $rest =~ s/\A\s*(?:an?|the)\s+(?=\S)//i;
-        return { types => [], nothing => 1 } if !@types && $rest =~ m/\A\s*(?:nothing|no\s+value|an?\s+empty\s+list)\b/i;
-        my $type = _type_at_start( \$rest ) or last;
+        return { types => [], nothing => 1, list => 0 } if !@types && $rest =~ m/\A\s*(?:nothing|no\s+value|an?\s+empty\s+list)\b/i;
+        $list = 1 if !@types && $rest =~ s/\A\s*list\s+of\s+(?:$COUNT\s+)?//i;
+        my $type = _type_at_start( \$rest, $list ) or last;
         push @types, $type;
         last if $rest !~ s/\A\s*(?:,\s*)?(?:or\b|\|)\s*//i;
     }
-    return { types => \@types, nothing => 0 };
+    return { types => \@types, nothing => 0, list => $list };
 }
 
+# The type that the start of the text in REST names, which it removes; in a list, as after "a list of", a plural names it too.
 sub _type_at_start {
-    my ($rest) = @_;
+    my ( $rest, $list ) = @_;
     if ( $$rest =~ s/\A\s*(?:an?\s+)?instance\s+of\s+(?:class\s+)?$CLASS_NAME//i ) {
         return InstanceOf [$1];
     }
     if ( $$rest =~ s/\A\s*(?:new\s+)?$CLASS_OBJECT//i ) {
+        return InstanceOf [$1];
+    }
+    if ( $list && $$rest =~ s/\A\s*(?:new\s+)?$CLASS_OBJECTS//i ) {
         return InstanceOf [$1];
     }
     my $literals = join q{|}, map { s/[ ]/\\s+/gr } sort keys %LITERAL_TYPES;
@@ -306,7 +334,7 @@ sub _type_at_start {
 
     my ($word) = $$rest =~ m/\A\s*($TYPE_NAME $TYPE_PARAMS?)/;
     return if !defined $word;
-    my $type = type_named($word) or return;
+    my $type = type_named($word) // ( $list ? type_of_plural($word) : undef ) or return;
     $$rest =~ s/\A\s*\Q$word\E//;
     return $type;
 }
@@ -325,7 +353,7 @@ Pod::Coverage::More::Documentation - What the POD of a module says about each of
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -375,11 +403,22 @@ or of each value of the hash:
 
     =item @paths - Str - each path to look for
 
+An item that is only a name, followed by a paragraph, reads as the name followed by that paragraph,
+so that the paragraph starts with the type.  So does an C<=item Returns>:
+
+    =item count
+
+    INTEGER - how many
+
 A paragraph that starts with C<Returns>, or an C<=item Returns>, documents the return value:
 
     Returns HashRef[Str] or undef when the file is empty.
     Returns a Foo object.
     Returns nothing.
+    Returns a list of strings, newest first.
+
+After C<a list of>, the types are the types of each item, and a plural names a type as its singular does,
+such as C<strings>, C<HashRefs> or C<Foo objects>.  A count before the type, such as C<two> or C<2>, is skipped.
 
 =head1 SECTIONS
 
@@ -387,28 +426,48 @@ C<section_for> returns a HASHREF with these keys:
 
 =over 4
 
-=item B<heading> - STRING - the text of the heading, without formatting codes
+=item B<heading>
 
-=item B<line> - INTEGER - the line of the heading
+STRING - the text of the heading, without formatting codes
 
-=item B<functions> - ARRAYREF - the names of the subs that the heading names
+=item B<line>
 
-=item B<assigns> - BOOLEAN - true when the heading assigns its call to a variable, as C<$paths = $obj-E<gt>paths()>
+INTEGER - the line of the heading
 
-=item B<strength> - HASHREF - per sub, 2 when the heading writes it as a call, 1 when it writes only its bare name
+=item B<functions>
 
-=item B<args> - HASHREF - per sub, the ARRAYREF of the argument names in its argument list, for a sub that has one
+ARRAYREF - the names of the subs that the heading names
 
-=item B<types> - HASHREF - per sub, a HASHREF from the lower case name of an argument without sigils to its documented type:
+=item B<assigns>
+
+BOOLEAN - true when the heading assigns its call to a variable, as C<$paths = $obj-E<gt>paths()>
+
+=item B<strength>
+
+HASHREF - per sub, 2 when the heading writes it as a call, 1 when it writes only its bare name
+
+=item B<args>
+
+HASHREF - per sub, the ARRAYREF of the argument names in its argument list, for a sub that has one
+
+=item B<types>
+
+HASHREF - per sub, a HASHREF from the lower case name of an argument without sigils to its documented type:
 a HASHREF with C<word>, the lower case text of the type, and C<type>, its L<Type::Tiny> constraint or undef,
 or a C<word> of the empty string for an item with no type, and C<sigil>, the C<@> or C<%> that the item wrote before the name, or undef
 
-=item B<returns> - ARRAYREF - one HASHREF per statement of the return value, with C<types>, an ARRAYREF of L<Type::Tiny> constraints,
-C<nothing>, true for "Returns nothing", C<text> and C<line>
+=item B<returns>
 
-=item B<terminations> - ARRAYREF - the paragraphs that say how the sub dies, croaks, throws or exits
+ARRAYREF - one HASHREF per statement of the return value, with C<types>, an ARRAYREF of L<Type::Tiny> constraints,
+C<nothing>, true for "Returns nothing", C<list>, true for "Returns a list of" when C<types> are the types of each item, C<text> and C<line>
 
-=item B<verbatim> - ARRAYREF - the verbatim paragraphs
+=item B<terminations>
+
+ARRAYREF - the paragraphs that say how the sub dies, croaks, throws or exits
+
+=item B<verbatim>
+
+ARRAYREF - the verbatim paragraphs
 
 =back
 
@@ -420,7 +479,9 @@ C<name> without its sigils and backslashes, in lower case, as arguments in the P
 
 =over 4
 
-=item name - Str - an argument or a parameter, such as C<\%Options>
+=item name
+
+Str - an argument or a parameter, such as C<\%Options>
 
 =back
 
@@ -432,7 +493,7 @@ Returns Str, the bare name.
 
 The names of all the subs that the headings name, which L<Pod::Coverage> counts as documented.
 
-Returns the names, as a list.
+Returns a list of strings, the names.
 
     my @documented = $doc->identifiers;
 
@@ -442,7 +503,9 @@ A reader of POD.
 
 =over 4
 
-=item subs - ArrayRef[Str] - optional: the names of the subs of the package, which tell the headings that document subs from the others
+=item subs
+
+ArrayRef[Str] - optional: the names of the subs of the package, which tell the headings that document subs from the others
 
 =back
 
@@ -456,7 +519,9 @@ Reads the POD of C<file>.
 
 =over 4
 
-=item file - Str - the path of the file
+=item file
+
+Str - the path of the file
 
 =back
 
@@ -470,7 +535,9 @@ Reads the POD in the string C<pod>.
 
 =over 4
 
-=item pod - Str - the POD
+=item pod
+
+Str - the POD
 
 =back
 
@@ -484,7 +551,9 @@ The section whose heading names the sub C<name>, or nothing. A heading that writ
 
 =over 4
 
-=item name - Str - the name of the sub
+=item name
+
+Str - the name of the sub
 
 =back
 
@@ -496,7 +565,7 @@ Returns HashRef, the section.
 
 The sections, in the order of the POD, as SECTIONS describes them.
 
-Returns the sections, as a list of HASHREFs.
+Returns a list of HASHREFs, the sections.
 
     my @headings = map { $_->{heading} } $doc->sections;
 

@@ -14,6 +14,7 @@ class    #
     use File::Spec::Functions qw[catfile catdir rel2abs abs2rel splitdir curdir];
     use JSON::PP 2            qw[encode_json decode_json];
     use File::Temp            qw[tempfile];
+    use Getopt::Long 2.36     ();
 
     # Not in CORE
     use Path::Tiny qw[path cwd];
@@ -34,20 +35,27 @@ class    #
     field $meta : reader = CPAN::Meta->load_file('META.json');
 
     # Params to Build script
-    field $install_base  : param    //= '';
-    field $installdirs   : param    //= '';
-    field $uninst        : param    //= 0;    # Make more sense to have a ./Build uninstall command but...
-    field $install_paths : param    //= ExtUtils::InstallPaths->new( dist_name => $meta->name );
-    field $verbose       : param(v) //= 0;
-    field $dry_run       : param    //= 0;
-    field $pureperl      : param    //= 0;
-    field $jobs          : param    //= 1;
-    field $destdir       : param    //= '';
-    field $prefix        : param    //= '';
+    field $install_base         : param    //= '';
+    field $installdirs          : param    //= '';
+    field $install_path         : param    //= {};
+    field $uninst               : param    //= 0;       # Make more sense to have a ./Build uninstall command but...
+    field $create_packlist      : param    //= 1;
+    field $install_paths        : param    //= undef;
+    field $verbose              : param(v) //= 0;
+    field $dry_run              : param    //= 0;
+    field $pureperl             : param    //= 0;
+    field $jobs                 : param    //= 1;
+    field $destdir              : param    //= '';
+    field $prefix               : param    //= '';
+    field $config               : param    //= {};
+    field $extra_compiler_flags : param    //= '';
+    field $extra_linker_flags   : param    //= '';
     #
     ADJUST {
         die "No META information provided\n" unless -e 'META.json';
         die "OS unsupported: Affix requires a 64-bit architecture\n" if $Config{ptrsize} < 8;
+        $_ = detildefy($_) for grep { defined && length } $install_base, $destdir, $prefix, values %{$install_path};
+        $install_paths //= $self->_build_install_paths();
 
         # Configure Flags
         my $is_bsd = $^O =~ /bsd/i;
@@ -119,12 +127,12 @@ class    #
         $self->step_build() unless -d 'blib';
         my %res;
         install(
-            [   from_to     => $install_paths->install_map,
-                verbose     => $verbose,
-                always_copy => 1,
-                dry_run     => $dry_run,
-                uninst      => $uninst,
-                result      => \%res
+            [   from_to           => $install_paths->install_map,
+                verbose           => $verbose,
+                always_copy       => 1,
+                dry_run           => $dry_run,
+                uninstall_shadows => $uninst,
+                result            => \%res
             ]
         );
 
@@ -257,11 +265,104 @@ class    #
         }
         return $failures > 0 ? 1 : 0;
     }
+    my @cli_options = qw[
+        install_base=s
+        install_path=s%
+        installdirs=s
+        destdir=s
+        prefix=s
+        config=s%
+        uninst:1
+        v|verbose:1
+        dry_run:1
+        pureperl|pureperl-only|pureperl_only:1
+        create_packlist=i
+        jobs|j=i
+        make=s
+        force:1
+        debug:1
+        extra_compiler_flags=s
+        extra_linker_flags=s
+    ];
+    my @fuzz_options = qw[
+        all:1
+        smoke:1
+        target=s@
+        iter=i
+        timeout=i
+    ];
+    my %bare_opt_keys = map { $_ => 1 } qw[
+        install_base install_path installdirs destdir prefix config
+        uninst v verbose dry_run pureperl pureperl-only pureperl_only
+        create_packlist jobs j make force debug
+        extra_compiler_flags extra_linker_flags
+        all smoke target iter timeout
+    ];
+    my %fuzz_opt_keys = map { $_ => 1 } qw[all smoke target iter timeout];
+
+    sub _parse_args (@sources) {
+        my %opt;
+        my $parser = Getopt::Long::Parser->new( config => ['pass_through'] );
+        for my $src (@sources) {
+            next unless ref $src eq 'ARRAY' && @$src;
+            my @args = map { /\A([a-zA-Z_][a-zA-Z0-9_-]*)=(.*)\z/s && $bare_opt_keys{$1} ? "--$1=$2" : $_ } @$src;
+            $parser->getoptionsfromarray( \@args, \%opt, @cli_options, @fuzz_options );
+        }
+        my %fuzz_opt;
+        for my $k ( keys %fuzz_opt_keys ) {
+            $fuzz_opt{$k} = delete $opt{$k} if exists $opt{$k};
+        }
+        return ( \%opt, \%fuzz_opt );
+    }
+
+    method _build_install_paths() {
+        my %ip_args = ( dist_name => $meta->name );
+        $ip_args{install_base}    = $install_base    if defined $install_base       && length $install_base;
+        $ip_args{installdirs}     = $installdirs     if defined $installdirs        && length $installdirs;
+        $ip_args{destdir}         = $destdir         if defined $destdir            && length $destdir;
+        $ip_args{prefix}          = $prefix          if defined $prefix             && length $prefix;
+        $ip_args{install_path}    = $install_path    if ref $install_path eq 'HASH' && %$install_path;
+        $ip_args{create_packlist} = $create_packlist if defined $create_packlist;
+        $ip_args{verbose}         = $verbose         if defined $verbose;
+
+        if ( ref $config eq 'HASH' && %$config ) {
+            require ExtUtils::Config;
+            $ip_args{config} = ExtUtils::Config->new($config);
+        }
+        return ExtUtils::InstallPaths->new(%ip_args);
+    }
 
     method get_arguments (@sources) {
-        $_ = detildefy($_) for grep {defined} $install_base, $destdir, $prefix, values %{$install_paths};
-        $install_paths = ExtUtils::InstallPaths->new( dist_name => $meta->name );
-        return;
+        my ( $opts, undef ) = _parse_args(@sources);
+        for my $path_key (qw[install_base destdir prefix]) {
+            $opts->{$path_key} = detildefy( $opts->{$path_key} ) if defined $opts->{$path_key} && length $opts->{$path_key};
+        }
+        if ( ref $opts->{install_path} eq 'HASH' ) {
+            $_ = detildefy($_) for grep { defined && length } values %{ $opts->{install_path} };
+        }
+        $install_base    = $opts->{install_base}    if exists $opts->{install_base};
+        $installdirs     = $opts->{installdirs}     if exists $opts->{installdirs};
+        $destdir         = $opts->{destdir}         if exists $opts->{destdir};
+        $prefix          = $opts->{prefix}          if exists $opts->{prefix};
+        $install_path    = $opts->{install_path}    if exists $opts->{install_path};
+        $create_packlist = $opts->{create_packlist} if exists $opts->{create_packlist};
+        $verbose         = $opts->{v}               if exists $opts->{v};
+        $config          = $opts->{config}          if exists $opts->{config};
+        $install_paths   = $self->_build_install_paths();
+        return %$opts;
+    }
+
+    sub run_from_cli ($class) {
+        my @argv   = @ARGV;
+        my $action = @argv && $argv[0] =~ /\A\w+\z/ ? shift @argv : 'build';
+        my ( $env, $bargv ) = ( [], [] );
+        if ( -f '_build_params' ) {
+            my $params = decode_json( path('_build_params')->slurp_utf8 );
+            ( $env, $bargv ) = @$params if ref $params eq 'ARRAY';
+        }
+        my ( $opts, $fuzz_opts ) = _parse_args( $env, $bargv, \@argv );
+        my $builder = $class->new( %$opts, action => $action );
+        $builder->Build( $action eq 'fuzz' ? %$fuzz_opts : () );
     }
 
     method Build(@args) {
@@ -271,34 +372,29 @@ class    #
     }
 
     method Build_PL() {
-        die "Pure perl Affix? Ha! You wish.\n" if $pureperl;
+        my @env  = defined $ENV{PERL_MB_OPT} ? split_like_shell( $ENV{PERL_MB_OPT} ) : ();
+        my @argv = @ARGV;
+        my %opts = $self->get_arguments( \@env, \@argv );
+        die "Pure perl Affix? Ha! You wish.\n" if $pureperl || $opts{pureperl};
         say sprintf 'Creating new Build script for %s %s', $meta->name, $meta->version;
-        $self->write_file( 'Build', sprintf <<'', $^X, __PACKAGE__, __PACKAGE__ );
+        $self->write_file( 'Build', sprintf <<~'', $^X, __PACKAGE__, __PACKAGE__ );
 #!%s
 use lib 'builder';
 use %s;
-my $action = @ARGV && $ARGV[0] =~ /\A\w+\z/ ? shift @ARGV : 'build';
-my $opts = {};
-while ( @ARGV ) {
-    my $a = shift @ARGV;
-    if ( $a =~ /^-(\w+)$/ ) { $opts->{$1} = shift @ARGV // 1; }
-    elsif ( $a =~ /^-(\w+)=(.+)$/ ) { $opts->{$1} = $2; }
-}
-%s->new( action => $action )->Build( %%$opts );
+%s->run_from_cli();
 
         make_executable('Build');
-        my @env = defined $ENV{PERL_MB_OPT} ? split_like_shell( $ENV{PERL_MB_OPT} ) : ();
-        $self->write_file( '_build_params', encode_json( [ \@env, \@ARGV ] ) );
+        $self->write_file( '_build_params', encode_json( [ \@env, \@argv ] ) );
+
         if ( my $dynamic = $meta->custom('x_dynamic_prereqs') ) {
             my %meta = ( %{ $meta->as_struct }, dynamic_config => 1 );
-            $self->get_arguments( \@env, \@ARGV );
             require CPAN::Requirements::Dynamic;
             my $dynamic_parser = CPAN::Requirements::Dynamic->new();
             my $prereq         = $dynamic_parser->evaluate($dynamic);
             $meta{prereqs} = $meta->effective_prereqs->with_merged_prereqs($prereq)->as_string_hash;
             $meta = CPAN::Meta->new( \%meta );
         }
-        $meta->save(@$_) for ['MYMETA.json'];
+        $meta->save(@$_) for ['MYMETA.json'], [ 'MYMETA.yml' => { version => 1.4 } ];
     }
 
     sub find ( $pattern, $base ) {
@@ -415,11 +511,11 @@ while ( @ARGV ) {
         return ''                                if $^O eq 'MSWin32' || $^O eq 'android';
         warn "Checking if -lrt is required...\n" if $verbose;
         my $cc        = $Config{cc} || 'cc';
-        my $test_code = <<'END_C';
-#include <sys/mman.h>
-#include <fcntl.h>
-int main(void) { shm_open("/test", O_RDONLY, 0); return 0; }
-END_C
+        my $test_code = <<~'';
+            #include <sys/mman.h>
+            #include <fcntl.h>
+            int main(void) { shm_open("/test", O_RDONLY, 0); return 0; }
+
         my ( $fh, $src ) = tempfile( SUFFIX => '.c', UNLINK => 1 );
         print $fh $test_code;
         close $fh;
@@ -538,8 +634,13 @@ END_C
                     cwd->child('infix')->child('include')->realpath->stringify, cwd->child('infix')->child('src')->realpath->stringify,
                     $source->dirname,                                           $pre->child( $meta->name, 'include' )->stringify
                 ],
-                extra_compiler_flags =>
-                    ( '-fPIC -std=' . ( $cxx ? $cppver : $cver ) . ' ' . $cflags . ( $debug ? ' -ggdb3 -g -Wall -Wextra -pedantic' : '' ) )
+                extra_compiler_flags => (
+                    '-fPIC -std=' .
+                        ( $cxx ? $cppver : $cver ) . ' ' .
+                        $cflags .
+                        ( $debug                                                        ? ' -ggdb3 -g -Wall -Wextra -pedantic' : '' ) .
+                        ( defined $extra_compiler_flags && length $extra_compiler_flags ? " $extra_compiler_flags"             : '' )
+                )
                 ) :
                 $obj;
         }
@@ -553,8 +654,11 @@ END_C
 
             # Removed incorrect -lstdc++ logic. Added -lm for math.
             # -pthread is already in $ldflags via ADJUST
-            extra_linker_flags =>
-                [ split( ' ', $ldflags ), "-L$infix_build_lib", '-linfix', ( $lrt_flag ? ( split( ' ', $lrt_flag ) ) : () ), '-lm' ],
+            extra_linker_flags => [
+                split( ' ', $ldflags ),
+                "-L$infix_build_lib", '-linfix', ( $lrt_flag ? ( split( ' ', $lrt_flag ) ) : () ),
+                '-lm', ( defined $extra_linker_flags && length $extra_linker_flags ? split_like_shell($extra_linker_flags) : () )
+            ],
             objects     => [@objs],
             lib_file    => $lib_file,
             module_name => join '::',
@@ -564,4 +668,5 @@ END_C
         return $builder->link(%$data);
     }
     };
+#
 1;

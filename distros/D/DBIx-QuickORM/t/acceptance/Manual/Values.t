@@ -14,29 +14,7 @@ use DBIx::QuickORM::Test::Examples;
 
 do_for_pg {
     my ($db) = @_;
-    my $dbh = $db->connect;
-    $dbh->do(<<'    SQL');
-    CREATE TABLE users (
-        id          SERIAL PRIMARY KEY,
-        name        TEXT NOT NULL,
-        email       TEXT UNIQUE,
-        prefs       JSON,
-        referred_by INTEGER REFERENCES users (id),
-        created     TIMESTAMP NOT NULL DEFAULT now()
-    );
-
-    CREATE TABLE posts (
-        id      SERIAL PRIMARY KEY,
-        user_id INTEGER NOT NULL REFERENCES users (id),
-        title   TEXT NOT NULL,
-        views   INTEGER NOT NULL DEFAULT 0
-    );
-
-    CREATE TABLE files (id SERIAL PRIMARY KEY, name TEXT, data BYTEA);
-    CREATE TABLE tags  (id SERIAL PRIMARY KEY, names TEXT[]);
-    SQL
-    $dbh->disconnect;
-
+    $db->connect->do($SCHEMA);
     my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
 
     # DEFLATION
@@ -45,32 +23,24 @@ do_for_pg {
     my $ann = $orm->insert(
         users => {
             name    => 'Ann',
-            prefs   => {theme => 'dark'},
-            created => DateTime->new(
-                year  => 2024,
-                month => 1,
-                day   => 2,
-            ),
-        }
-    );
-    my $json = $ann->raw_field('prefs');      # '{"theme":"dark"}': what the database holds
-    my $text = $ann->raw_field('created');    # '2024-01-02 00:00:00'
-
-    my $bob = $orm->insert(
-        users => {
-            name  => 'Bob',
-            prefs => '{"theme":"light"}',    # a plain value is sent as given: already JSON text
+            prefs   => {theme => 'dark'},                                    # deflated to JSON text
+            created => DateTime->new(year => 2024, month => 1, day => 2),    # deflated to the database's text
         }
     );
 
-    is($json,                '{"theme":"dark"}',    "a hashref on a JSON field is deflated to JSON text");
-    is($text,                '2024-01-02 00:00:00', "a DateTime to the database's text");
-    is($ann->field('prefs'), {theme => 'dark'},     "and inflates back");
-    is($bob->field('prefs'), {theme => 'light'},    "a plain value went as given, and inflates");
+    my $json = $ann->raw_field('prefs');      # JSON text, as the database holds it
+    my $text = $ann->raw_field('created');    # '2024-01-02 00:00:00+00'
+
+    my $bob = $orm->insert(users => {name => 'Bob', prefs => '{"theme":"light"}'});    # JSON text already: sent as given
+
+    like($json, qr/^\{"theme":\s*"dark"\}$/, "a hashref on a JSON field is deflated to JSON text");
+    is($text,                '2024-01-02 00:00:00+00', "a DateTime to the database's text");
+    is($ann->field('prefs'), {theme => 'dark'},  "and inflates back");
+    is($bob->field('prefs'), {theme => 'light'}, "a plain value went as given, and inflates");
 
     # INFLATION
-    my $prefs = $ann->field('prefs');                         # {theme => 'dark'}: inflated by the JSON type
-    my $day   = $ann->field('created')->datetime_ref->day;    # 2
+    my $prefs = $ann->field('prefs');                                                  # {theme => 'dark'}
+    my $day   = $ann->field('created')->datetime_ref->day;                             # 2
 
     is($prefs, {theme => 'dark'}, "field() inflates a JSON field");
     is($day,   2,                 "and a timestamp");
@@ -78,32 +48,22 @@ do_for_pg {
     # SQL
     use DBIx::QuickORM::Value qw/raw inflated binary sql/;
 
-    my $cy = $orm->insert(
-        users => {
-            name    => 'Cy',
-            created => sql('now() - ?::interval', '1 day'),    # literal SQL, with binds
-        }
-    );
-    # the value the database computed, read back through RETURNING
-    my $when = $cy->field('created');
+    my $cy   = $orm->insert(users => {name => 'Cy', created => sql('now() - ?::interval', '1 day')});
+    my $when = $cy->field('created');                                                                   # what the database computed, read back by RETURNING
 
     $cy->update({name => sql('upper(name)')});
 
-    my $post = $orm->insert(
-        posts => {
-            user_id => $cy->field('id'),
-            title   => 'Hi',
-        }
-    );
-    my $bumped = $orm->handle('posts')->where({user_id => $cy->field('id')})->update({views => sql('views + 1')});    # 1: one row changed
+    my $post   = $orm->insert(posts => {user_id => $cy->field('id'), title => 'Hi'});
+    my $bumped = $orm->handle('posts')->where({user_id => $cy->field('id')})->update({views => sql('views + 1')});    # 1
+
     my @recent = $orm->handle('users')->where({created => {'>=' => sql('now() - ?::interval', '1 hour')}})->all;
 
     isa_ok($when, ['DBIx::QuickORM::Type::DateTime::Lazy'], "the computed value comes back and inflates");
     ok($when < DateTime->now, "as the database computed it");
-    is($cy->field('name'),                       'CY',           "sql() in an update");
-    is($bumped,                                  1,              "sql() in a bulk update changed the one post");
-    is($post->refresh->field('views'),           1,              "which the database incremented");
-    is([map { $_->field('name') } @recent], ['Bob'], "sql() in a where, with binds");    # Bob was inserted now, Ann in 2024, Cy a day ago
+    is($cy->field('name'),                  'CY',    "sql() in an update");
+    is($bumped,                             1,       "sql() in a bulk update changed the one post");
+    is($post->refresh->field('views'),      1,       "which the database incremented");
+    is([map { $_->field('name') } @recent], ['Bob'], "sql() in a where, with binds");                                 # Bob was inserted now, Ann in 2024, Cy a day ago
 
     # RAW
     my $eve = $orm->insert(
@@ -112,18 +72,12 @@ do_for_pg {
             prefs   => '{}',
             created => '2024-01-02 03:04:05',
         },
-        raw => 1,    # values are already in database form
+        raw => 1,    # every value is in database form
     );
 
-    # a PostgreSQL array: a reference on a field without a type, sent as is
-    my $tag = $orm->insert(tags => {names => raw(['perl', 'sql'])});
+    $eve->update({created => raw('2024-02-03 04:05:06')});                                                            # one value
 
-    is($eve->raw_field('created'), '2024-01-02 03:04:05', "raw => 1 sends every value as given");
-    is($tag->field('names'),       ['perl', 'sql'],       "raw() sends an arrayref to an array column");
-
-    $eve->update({created => raw('2024-02-03 04:05:06')});
-
-    is($eve->raw_field('created'), '2024-02-03 04:05:06', "a row's update takes raw() per value");
+    is($eve->field('created')->datetime_ref->month, 2, "a row's update takes raw() per value");
 
     # INFLATED
     my $fay = $orm->insert(
@@ -135,36 +89,30 @@ do_for_pg {
         raw => 1,
     );
 
-    use DateTime;
+    my $cutoff = DateTime->new(year => 2024, month => 6, day => 1);
+    my @before = $orm->handle('users')->where({created => {'<' => inflated($cutoff)}})->order_by('id')->all;    # deflated whatever the type does in queries
 
-    my $cutoff = DateTime->new(
-        year  => 2024,
-        month => 6,
-        day   => 1,
-    );
-    my @before = $orm->handle('users')
-        # a where sends values as given: mark one to deflate
-        ->where({created => {'<' => inflated($cutoff)}})->order_by('id')->all;
-
-    is($fay->raw_field('prefs'),            '{"theme":"dark"}',    "inflated() is deflated under raw => 1");
+    is($fay->field('prefs'),                {theme => 'dark'},     "inflated() is deflated under raw => 1");
     is([map { $_->field('name') } @before], ['Ann', 'Eve', 'Fay'], "inflated() in a where is deflated through the field's type");
+};
+
+do_for_pg {
+    my ($db) = @_;
+    $db->connect->do($EXTENDED_SCHEMA);
+    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
+
+    use DBIx::QuickORM::Value qw/binary/;
 
     # BINARY
     my $bytes = pack('C*', 0, 255, 10, 13);
-    my $file  = $orm->insert(
-        files => {
-            name => 'blob',
-            data => $bytes,    # a BYTEA field is bound as binary automatically
-        }
-    );
-    # so is a where on the table
-    my $same = $orm->handle('files')->where({data => $bytes})->only;
-    # raw SQL has no column information, so mark the bytes
-    my $found = $orm->handle(\'SELECT * FROM files')->where({data => binary($bytes)})->only;
+    my $file  = $orm->insert(files => {name => 'blob', data => $bytes});    # a binary field binds as binary on its own
 
-    is($file->raw_field('data'),                                            $bytes, "bytes to a BYTEA field round-trip");
-    is($same->field('name'),                                                'blob', "a where on the table binds them as binary");
-    is($found->field('name'),                                               'blob', "binary() does the same in a query");
+    my $same  = $orm->handle('files')->where({data => $bytes})->only;                           # so does a where on the table
+    my $found = $orm->handle(\'SELECT * FROM files')->where({data => binary($bytes)})->only;    # raw SQL knows no fields, so mark the bytes
+
+    is($file->raw_field('data'), $bytes, "bytes to a binary column round-trip");
+    is($same->field('name'),     'blob', "a where on the table binds them as binary");
+    is($found->field('name'),    'blob', "binary() does the same in a query");
 };
 
 done_testing;

@@ -61,7 +61,7 @@ do_for_all_dbs {
     };
 
     subtest auto_commit => sub {
-        my $off = qr/^The database handle must have AutoCommit on and no transaction open; the ORM manages transactions/;
+        my $off = qr/^The database handle must have AutoCommit on and no transaction open\. The ORM manages transactions/;
         like(dies { DBIx::QuickORM->new(dbh => $db->connect(undef, RaiseError => 1, AutoCommit => 0)) }, $off, "A dbh with AutoCommit off croaks");
         like(
             dies {
@@ -78,7 +78,7 @@ do_for_all_dbs {
 
         like(
             dies { DBIx::QuickORM->new(credentials => {%creds, attrs => {AutoCommit => 0}}) },
-            qr/^Do not turn AutoCommit off in 'credentials' attrs; the ORM manages transactions/,
+            qr/^Do not turn AutoCommit off in 'credentials' attrs\. The ORM manages transactions/,
             "credentials with AutoCommit off croak",
         );
         ok(DBIx::QuickORM->new(credentials => {%creds, attrs => {AutoCommit => 1}})->connection->dbh->{AutoCommit}, "credentials with AutoCommit on are accepted");
@@ -89,7 +89,7 @@ do_for_all_dbs {
         (my $dsn = $creds{dsn}) =~ s/dbname=[^;]*;?//;
         like(
             dies { DBIx::QuickORM->new(credentials => {%creds, dsn => $dsn}) },
-            qr/^The connection has no current schema or database; select one in the DSN/,
+            qr/^The connection has no current schema or database\. Select one in the DSN/,
             "A connection with no database selected croaks",
         );
     };

@@ -20,29 +20,29 @@ sub has_sub {
 
 subtest import => sub {
     load('package DSLT::Import; use DBIx::QuickORM::DSL qw/:table/;');
-    ok(has_sub('DSLT::Import',  $_), "'$_' is imported") for qw/table name omit default_fields type fk pk row_class/;
-    ok(!has_sub('DSLT::Import', $_), "'$_' is not")      for qw/row orm parent tables column enum/;
+    ok(has_sub('DSLT::Import',  $_), "'$_' is imported") for qw/table omit default_fields type fk pk row_class elective schema schema_sql view_sql column enum/;
+    ok(!has_sub('DSLT::Import', $_), "'$_' is not")      for qw/row orm view parent tables setting schema_header/;
 
-    load('package DSLT::Plain; use DBIx::QuickORM::DSL qw/table name/;');
-    ok(has_sub('DSLT::Plain',  $_), "'$_' is imported by name") for qw/table name/;
-    ok(!has_sub('DSLT::Plain', $_), "'$_' is not")              for qw/omit type fk/;
+    load('package DSLT::Plain; use DBIx::QuickORM::DSL qw/table omit/;');
+    ok(has_sub('DSLT::Plain',  $_), "'$_' is imported by name") for qw/table omit/;
+    ok(!has_sub('DSLT::Plain', $_), "'$_' is not")              for qw/default_fields type fk/;
 
     load('package DSLT::Part; use DBIx::QuickORM::DSL qw/:table !fk/;');
     ok(!has_sub('DSLT::Part', 'fk'), "A tag may leave a keyword out");
     ok(has_sub('DSLT::Part',  'pk'), "keeping the rest");
 
-    load('package DSLT::Kw; use DBIx::QuickORM::DSL qw/:row name/;');
-    ok(has_sub('DSLT::Kw', $_), "'$_' is imported with a keyword of a block not imported") for qw/row parent name/;
+    load('package DSLT::Kw; use DBIx::QuickORM::DSL qw/:row omit/;');
+    ok(has_sub('DSLT::Kw', $_), "'$_' is imported with a keyword of a block not imported") for qw/row parent omit/;
 
     load('package DSLT::EnumOnly; use DBIx::QuickORM::DSL "enum";');
     ok(has_sub('DSLT::EnumOnly',  'enum'), "A single keyword is imported by name");
     ok(!has_sub('DSLT::EnumOnly', $_),     "and nothing else ('$_')") for qw/schema column db_type orm table/;
 
-    like(dies { load('package DSLT::None; use DBIx::QuickORM::DSL;') },                                             qr/^Name the tags or keywords to import, such as :orm, :table, :view, :row, :schema, or :temp/, "Importing nothing croaks");
-    like(dies { load('package DSLT::Bad; use DBIx::QuickORM::DSL qw/:nope/;') },                                    qr/does not export the :nope tag/,                                                              "An unknown tag croaks");
-    like(dies { load('package DSLT::BadKw; use DBIx::QuickORM::DSL qw/nope/;') },                                   qr/does not export \&nope/,                                                                     "and an unknown keyword");
-    like(dies { load('package DSLT::Both; use DBIx::QuickORM::DSL qw/:orm :table/;') },                             qr/^DSLT::Both cannot be both an ORM class and a table/,                                        "orm with table croaks");
-    like(dies { load('package DSLT::Both2; use DBIx::QuickORM::DSL qw/:row/; use DBIx::QuickORM::DSL qw/:orm/;') }, qr/cannot be both an ORM class/,                                                                "even in separate imports");
+    like(dies { load('package DSLT::None; use DBIx::QuickORM::DSL;') },                                             qr/^Name the tags or keywords to import, such as :orm, :table, :view, :row, or :temp/, "Importing nothing croaks");
+    like(dies { load('package DSLT::Bad; use DBIx::QuickORM::DSL qw/:nope/;') },                                    qr/does not export the :nope tag/,                                                     "An unknown tag croaks");
+    like(dies { load('package DSLT::BadKw; use DBIx::QuickORM::DSL qw/nope/;') },                                   qr/does not export \&nope/,                                                            "and an unknown keyword");
+    like(dies { load('package DSLT::Both; use DBIx::QuickORM::DSL qw/:orm :table/;') },                             qr/^DSLT::Both cannot be both an ORM class and a table/,                               "orm with table croaks");
+    like(dies { load('package DSLT::Both2; use DBIx::QuickORM::DSL qw/:row/; use DBIx::QuickORM::DSL qw/:orm/;') }, qr/cannot be both an ORM class/,                                                       "even in separate imports");
     like(
         dies { load('package DSLT::Had; sub type { 1 } BEGIN { DBIx::QuickORM::DSL->import(":table") }') },
         qr/^DSLT::Had already has a sub named 'type', which the DSL would replace/,
@@ -56,8 +56,7 @@ subtest table => sub {
         use DBIx::QuickORM::DSL qw/:table/;
         our @name = ('kept');
         sub upper { uc $_[0] }
-        table {
-            name 'users';
+        table users => sub {
             omit qw/bio/;
             omit qw/notes/;
             type prefs  => 'JSON';
@@ -81,23 +80,25 @@ subtest table => sub {
         },
         "The block collects new() arguments for its table",
     );
-    ok(!has_sub('DSLT::Table', $_), "'$_' is gone once the block finishes") for qw/table name omit default_fields type fk pk row_class/;
+    ok(!has_sub('DSLT::Table', $_), "'$_' is gone once the table is given") for qw/table omit default_fields type fk pk row_class schema schema_sql column/;
     is(do { no warnings 'once'; \@DSLT::Table::name }, ['kept'], "Other slots of a removed name survive");
     is($DSL->orm_spec('DSLT::Table'),                  undef,    "No orm spec");
 
-    load('package DSLT::ViewPK; use DBIx::QuickORM::DSL qw/:table/; table { name "v"; pk qw/a b/ };');
+    load('package DSLT::ViewPK; use DBIx::QuickORM::DSL qw/:table/; table v => sub { pk qw/a b/ };');
     is($DSL->table_spec('DSLT::ViewPK'), {kind => 'table', name => 'v', pks => [qw/a b/]}, "pk gives the view's entry in pks");
 
-    load('package DSLT::Fields; use DBIx::QuickORM::DSL qw/:table/; table { name "t"; default_fields qw/a b/ };');
+    load('package DSLT::Fields; use DBIx::QuickORM::DSL qw/:table/; table t => sub { default_fields qw/a b/ };');
     is($DSL->table_spec('DSLT::Fields'), {kind => 'table', name => 't', default_fields => [qw/a b/]}, "default_fields");
 
-    like(dies { load('package DSLT::NoName; use DBIx::QuickORM::DSL qw/:table/; table { omit "x" };') }, qr/^The 'table' block in DSLT::NoName needs a 'name'/, "A block without 'name' croaks");
+    like(dies { load('package DSLT::NoName; use DBIx::QuickORM::DSL qw/:table/; table sub { omit "x" };') },    qr/^'table' takes a name, then optionally a sub or a schema block/, "A table without a name croaks");
+    like(dies { load('package DSLT::BadHow; use DBIx::QuickORM::DSL qw/:table/; table t => {omit => "x"};') },  qr/^'table' takes a name, then optionally a sub or a schema block/, "and so does anything but a sub or a schema block after it");
+    like(dies { load('package DSLT::Extra;  use DBIx::QuickORM::DSL qw/:table/; table t => sub { 1 }, "x";') }, qr/^'table' takes a name, then optionally a sub or a schema block/, "or more than one thing");
     like(
-        dies { load('package DSLT::Omit; use DBIx::QuickORM::DSL qw/:table/; table { name "t"; omit "a"; default_fields "b" };') },
-        qr/^The 'table' block in DSLT::Omit gives both 'omit' and 'default_fields'/,
+        dies { load('package DSLT::Omit; use DBIx::QuickORM::DSL qw/:table/; table t => sub { omit "a"; default_fields "b" };') },
+        qr/^The table 't' in DSLT::Omit gives both 'omit' and 'default_fields'/,
         "omit with default_fields croaks",
     );
-    like(dies { load('package DSLT::Twice; use DBIx::QuickORM::DSL qw/:table/; table { name "a" }; table { name "b" };') }, qr/^The 'table' block in DSLT::Twice already ran; each block runs once per package/, "A second block croaks");
+    like(dies { load('package DSLT::Twice; use DBIx::QuickORM::DSL qw/:table/; table "a"; table "b";') }, qr/^DSLT::Twice already gave its 'table'\. Each package gives one/, "A second table croaks");
 };
 
 subtest row => sub {
@@ -122,7 +123,7 @@ subtest row => sub {
         "A parent that cannot be loaded croaks",
     );
 
-    load('package DSLT::Role; use Object::HashBase qw/<orm <table row_data/; use DBIx::QuickORM::DSL qw/:row/; row { with_role };');
+    load('package DSLT::Role; use Object::HashBase qw/<orm <table row_data <qorm_table/; use DBIx::QuickORM::DSL qw/:row/; row { with_role };');
     ok(DSLT::Role->DOES('DBIx::QuickORM::Role::Row'), "with_role defaults to DBIx::QuickORM::Role::Row");
     can_ok('DSLT::Role', [qw/field update follow_fk/], "and applies it");
 };
@@ -131,25 +132,25 @@ subtest combined => sub {
     load(<<'    EOT');
         package DSLT::Combined;
         use DBIx::QuickORM::DSL qw/:table :row/;
-        table { name 'users' };
+        table 'users';
         row { parent };
         sub display_name { 'x' }
     EOT
 
     is($DSL->table_spec('DSLT::Combined'), {kind => 'table', name => 'users', row_class => 'DSLT::Combined'}, "A table and row package is its table's row class");
     is(DSLT::Combined->can('table'),       DBIx::QuickORM::Row->can('table'),                                 "'table' is the row accessor again once the block is gone");
-    ok(!DSLT::Combined->can($_), "no '$_' method left") for qw/row name type parent/;
+    ok(!DSLT::Combined->can($_), "no '$_' method left") for qw/row omit type parent column/;
 
-    load('package DSLT::Same; use DBIx::QuickORM::DSL qw/:table :row/; table { name "t"; row_class "DSLT::Same" }; row { parent };');
+    load('package DSLT::Same; use DBIx::QuickORM::DSL qw/:table :row/; table t => sub { row_class "DSLT::Same" }; row { parent };');
     is($DSL->table_spec('DSLT::Same')->{row_class}, 'DSLT::Same', "row_class may name the package itself");
 
-    load('package DSLT::RowFirst; use DBIx::QuickORM::DSL qw/:table :row/; row { parent }; table { name "t" };');
+    load('package DSLT::RowFirst; use DBIx::QuickORM::DSL qw/:table :row/; row { parent }; table "t";');
     is($DSL->table_spec('DSLT::RowFirst')->{row_class}, 'DSLT::RowFirst', "The row block may come first");
 
-    load('package DSLT::NoRow; use DBIx::QuickORM::DSL qw/:table :row/; table { name "t" };');
+    load('package DSLT::NoRow; use DBIx::QuickORM::DSL qw/:table :row/; table "t";');
     is($DSL->table_spec('DSLT::NoRow'), {kind => 'table', name => 't'}, "Importing :row registers nothing: without a row block the table keeps the default row class");
 
-    load('package DSLT::Later; use DBIx::QuickORM::DSL qw/:table :row/; table { name "t" };');
+    load('package DSLT::Later; use DBIx::QuickORM::DSL qw/:table :row/; table "t";');
     is($DSL->table_spec('DSLT::Later'), {kind => 'table', name => 't'}, "Before its row block runs, the package is not the row class");
     load('package DSLT::Later; row { parent };');
     is($DSL->table_spec('DSLT::Later')->{row_class}, 'DSLT::Later', "and becomes it when the row block runs");
@@ -158,33 +159,33 @@ subtest combined => sub {
     is($DSL->table_spec('DSLT::NoTable'), undef, "Importing :table registers nothing until the table block runs");
 
     like(
-        dies { load('package DSLT::Other; use DBIx::QuickORM::DSL qw/:table :row/; table { name "t"; row_class "My::Row" }; row { parent };') },
+        dies { load('package DSLT::Other; use DBIx::QuickORM::DSL qw/:table :row/; table t => sub { row_class "My::Row" }; row { parent };') },
         qr/^DSLT::Other is the row class of the table 't', but its 'row_class' names My::Row/,
         "row_class naming another class croaks when the row block runs",
     );
     like(
-        dies { load('package DSLT::OtherFirst; use DBIx::QuickORM::DSL qw/:table :row/; row { parent }; table { name "t"; row_class "My::Row" };') },
+        dies { load('package DSLT::OtherFirst; use DBIx::QuickORM::DSL qw/:table :row/; row { parent }; table t => sub { row_class "My::Row" };') },
         qr/^DSLT::OtherFirst is the row class of the table 't', but its 'row_class' names My::Row/,
         "or when the table block runs after it",
     );
-    like(dies { load('package DSLT::Undef; use DBIx::QuickORM::DSL qw/:table :row/; table { name "t"; row_class undef }; row { parent };') }, qr/'row_class' names undef/,                                 "and so does undef");
-    like(dies { load('package DSLT::Wrong; use DBIx::QuickORM::DSL qw/:table :row/; row { name "t" };') },                                    qr/^'name' can only be used inside 'table' or 'view' block/, "A keyword in another block croaks");
+    like(dies { load('package DSLT::Undef; use DBIx::QuickORM::DSL qw/:table :row/; table t => sub { row_class undef }; row { parent };') }, qr/'row_class' names undef/,                           "and so does undef");
+    like(dies { load('package DSLT::Wrong; use DBIx::QuickORM::DSL qw/:table :row/; row { omit "t" };') },                                   qr/^'omit' can only be used inside 'table' or 'view'/, "A keyword in another block croaks");
 };
 
 subtest collision => sub {
     my $warnings = warnings {
         like(
-            dies { load('package DSLT::CollideName; use DBIx::QuickORM::DSL qw/:table/; table { name "t" }; sub name { "mine" }') },
-            qr/^The DSL keyword 'name' in DSLT::CollideName, installed as 'name', was replaced or removed before its 'table' block ran/,
+            dies { load('package DSLT::CollideName; use DBIx::QuickORM::DSL qw/:table/; table "t"; sub omit { "mine" }') },
+            qr/^The DSL keyword 'omit' in DSLT::CollideName, installed as 'omit', was replaced or removed before its 'table' ran/,
             "A sub named like a keyword after the block, with no 'no', croaks",
         );
     };
-    like($warnings, [qr/^Subroutine name redefined/], "after Perl's own warning");
+    like($warnings, [qr/^Subroutine omit redefined/], "after Perl's own warning");
 
     $warnings = warnings {
         like(
-            dies { load('package DSLT::Collide; use DBIx::QuickORM::DSL qw/:table :row/; table { name "t" }; sub type { "row method" }') },
-            qr/^The DSL keyword 'type' in DSLT::Collide, installed as 'type', was replaced or removed before its 'table' block ran; rename the keyword \(e\.g\. type => \{-as => 'my_type'\}\), move any sub named 'type' to another package, or put 'no DBIx::QuickORM::DSL' before that sub/,
+            dies { load('package DSLT::Collide; use DBIx::QuickORM::DSL qw/:table :row/; table "t"; sub type { "row method" }') },
+            qr/^The DSL keyword 'type' in DSLT::Collide, installed as 'type', was replaced or removed before its 'table' ran\. Rename the keyword \(e\.g\. type => \{-as => 'my_type'\}\), move any sub named 'type' to another package, or put 'no DBIx::QuickORM::DSL' before that sub/,
             "A row method named like a keyword croaks before the block runs",
         );
     };
@@ -235,44 +236,44 @@ subtest orm => sub {
 
 subtest unimport => sub {
     load('package DSLT::No; use DBIx::QuickORM::DSL qw/:table :row/; no DBIx::QuickORM::DSL;');
-    ok(!has_sub('DSLT::No', $_), "'$_' is gone") for qw/table row name parent/;
+    ok(!has_sub('DSLT::No', $_), "'$_' is gone") for qw/table row omit parent/;
 
     load('package DSLT::NoTable; use DBIx::QuickORM::DSL qw/:table :row/; no DBIx::QuickORM::DSL qw/:table/;');
-    ok(!has_sub('DSLT::NoTable', $_), "'$_' is gone") for qw/table name type/;
+    ok(!has_sub('DSLT::NoTable', $_), "'$_' is gone") for qw/table omit type column/;
     ok(has_sub('DSLT::NoTable',  $_), "'$_' stays")   for qw/row parent/;
 
-    load('package DSLT::Early; use DBIx::QuickORM::DSL qw/:table/; table { name "early" }; no DBIx::QuickORM::DSL;');
+    load('package DSLT::Early; use DBIx::QuickORM::DSL qw/:table/; table "early"; no DBIx::QuickORM::DSL;');
     is($DSL->table_spec('DSLT::Early'), {kind => 'table', name => 'early'}, "A block compiled before a trailing 'no' still runs");
 
     my $warnings = warnings {
         like(
-            dies { load('package DSLT::Late; use DBIx::QuickORM::DSL qw/:table/; table { name "t" }; sub name { "mine" }; no DBIx::QuickORM::DSL;') },
-            qr/^The DSL keyword 'name' in DSLT::Late, installed as 'name', was replaced or removed/,
+            dies { load('package DSLT::Late; use DBIx::QuickORM::DSL qw/:table/; table "t"; sub omit { "mine" }; no DBIx::QuickORM::DSL;') },
+            qr/^The DSL keyword 'omit' in DSLT::Late, installed as 'omit', was replaced or removed/,
             "A sub defined before a trailing 'no' replaces the keyword, so the block croaks",
         );
     };
-    like($warnings, [qr/^Subroutine name redefined/], "after Perl's own warning");
+    like($warnings, [qr/^Subroutine omit redefined/], "after Perl's own warning");
     is($DSL->table_spec('DSLT::Late'), undef, "and nothing is registered");
 
-    $warnings = warnings { load('package DSLT::After; use DBIx::QuickORM::DSL qw/:table/; table { name "after" }; no DBIx::QuickORM::DSL; sub name { "mine" }') };
+    $warnings = warnings { load('package DSLT::After; use DBIx::QuickORM::DSL qw/:table/; table "after"; no DBIx::QuickORM::DSL; sub omit { "mine" }') };
     is($warnings,                       [],                                 "A sub defined after 'no' lands in a new name, no warning");
     is($DSL->table_spec('DSLT::After'), {kind => 'table', name => 'after'}, "and the block still uses the keyword");
-    is(DSLT::After->can('name')->(),    'mine',                             "while the sub is callable on its own");
+    is(DSLT::After->can('omit')->(),    'mine',                             "while the sub is callable on its own");
 
-    load('package DSLT::NoKw; use DBIx::QuickORM::DSL qw/:table :row/; no DBIx::QuickORM::DSL qw/name parent/;');
-    ok(!has_sub('DSLT::NoKw', $_), "'$_' is gone, named alone") for qw/name parent/;
+    load('package DSLT::NoKw; use DBIx::QuickORM::DSL qw/:table :row/; no DBIx::QuickORM::DSL qw/omit parent/;');
+    ok(!has_sub('DSLT::NoKw', $_), "'$_' is gone, named alone") for qw/omit parent/;
     ok(has_sub('DSLT::NoKw',  $_), "'$_' stays")                for qw/table row type/;
 
     load('package DSLT::NoEnum; use DBIx::QuickORM::DSL qw/:table enum/; no DBIx::QuickORM::DSL "enum";');
     ok(!has_sub('DSLT::NoEnum', 'enum'), "no DBIx::QuickORM::DSL 'enum' removes enum");
-    ok(has_sub('DSLT::NoEnum',  $_),     "and leaves '$_'") for qw/table name/;
+    ok(has_sub('DSLT::NoEnum',  $_),     "and leaves '$_'") for qw/table omit/;
 
     load('package DSLT::NoTemp; use DBIx::QuickORM::DSL ":temp"; no DBIx::QuickORM::DSL ":temp";');
     ok(!has_sub('DSLT::NoTemp', $_), "no DBIx::QuickORM::DSL ':temp' removes '$_'") for qw/column db_type not_null foreign_key add_index enum fill row_class/;
 
     like(
         dies { load('package DSLT::NoBad; no DBIx::QuickORM::DSL qw/bogus :nope/;') },
-        qr/^Unknown tag\(s\) or keyword\(s\): bogus, :nope, give :orm, :table, :view, :row, :schema, :temp, or keywords/,
+        qr/^Unknown tag\(s\) or keyword\(s\): bogus, :nope\. Give :orm, :table, :view, :row, :temp, or keywords/,
         "Anything but a tag or keyword croaks"
     );
 };
@@ -282,7 +283,7 @@ subtest rename => sub {
         package DSLT::Renamed;
         use DBIx::QuickORM::DSL ':table', type => {-as => 'col_type'}, ':row';
         BEGIN { main::ok(!main::has_sub('DSLT::Renamed', 'type'), "A renamed keyword is not also installed under its own name") }
-        table { name 'users'; col_type prefs => 'JSON' };
+        table users => sub { col_type prefs => 'JSON' };
         row { parent };
         sub type { 'row method' }
     EOT
@@ -290,9 +291,9 @@ subtest rename => sub {
     ok(!has_sub('DSLT::Renamed', 'col_type'), "and is removed once the block finishes");
     is(DSLT::Renamed->type, 'row method', "while a sub of the keyword's own name is left alone");
 
-    load('package DSLT::Prefixed; use DBIx::QuickORM::DSL ":table" => {-prefix => "t_"}; t_table { t_name "p" };');
+    load('package DSLT::Prefixed; use DBIx::QuickORM::DSL ":table" => {-prefix => "t_"}; t_table "p";');
     is($DSL->table_spec('DSLT::Prefixed'), {kind => 'table', name => 'p'}, "A prefix renames the whole tag");
-    ok(!has_sub('DSLT::Prefixed', $_), "'$_' is gone") for qw/t_table t_name t_type/;
+    ok(!has_sub('DSLT::Prefixed', $_), "'$_' is gone") for qw/t_table t_omit t_type/;
 
     like(
         dies { load('package DSLT::RenHad; sub col_type { 1 } BEGIN { DBIx::QuickORM::DSL->import(":table", type => {-as => "col_type"}) }') },
@@ -302,14 +303,14 @@ subtest rename => sub {
 
     my $warnings = warnings {
         like(
-            dies { load('package DSLT::RenCollide; use DBIx::QuickORM::DSL ":table", type => {-as => "col_type"}; table { name "t" }; sub col_type { 1 }') },
-            qr/^The DSL keyword 'type' in DSLT::RenCollide, installed as 'col_type', was replaced or removed before its 'table' block ran/,
+            dies { load('package DSLT::RenCollide; use DBIx::QuickORM::DSL ":table", type => {-as => "col_type"}; table "t"; sub col_type { 1 }') },
+            qr/^The DSL keyword 'type' in DSLT::RenCollide, installed as 'col_type', was replaced or removed before its 'table' ran/,
             "A sub taking over a renamed keyword croaks before the block runs",
         );
     };
     like($warnings, [qr/^Subroutine col_type redefined/], "after Perl's own warning");
 
-    load('package DSLT::RenTrail; use DBIx::QuickORM::DSL ":table", type => {-as => "col_type"}; table { name "t"; col_type a => "JSON" }; no DBIx::QuickORM::DSL;');
+    load('package DSLT::RenTrail; use DBIx::QuickORM::DSL ":table", type => {-as => "col_type"}; table t => sub { col_type a => "JSON" }; no DBIx::QuickORM::DSL;');
     is($DSL->table_spec('DSLT::RenTrail'), {kind => 'table', name => 't', types => {a => 'JSON'}}, "A renamed keyword works with a trailing 'no'");
 
     load(<<'    EOT');
@@ -326,10 +327,9 @@ subtest rename => sub {
 subtest schema => sub {
     load(<<'    EOT');
         package DSLT::Schema;
-        use DBIx::QuickORM::DSL qw/:table :schema/;
-        table { name 'things' };
+        use DBIx::QuickORM::DSL qw/:table/;
         our $RAN = 0;
-        schema {
+        table things => schema {
             my $b = shift;
             $RAN++;
             column 'id' => sub { db_type 'integer'; primary_key };
@@ -353,10 +353,11 @@ subtest schema => sub {
 
     load(<<'    EOT');
         package DSLT::SchemaSQL;
-        use DBIx::QuickORM::DSL qw/:table :schema/;
-        table { name 'raw' };
-        schema_sql postgresql => 'CREATE TABLE raw (a int)', any_mysql => \'CREATE TABLE raw (b int)', depends => ['things'];
-        schema_sql sqlite => undef;
+        use DBIx::QuickORM::DSL qw/:table/;
+        table raw => sub {
+            schema_sql postgresql => 'CREATE TABLE raw (a int)', any_mysql => \'CREATE TABLE raw (b int)', depends => ['things'];
+            schema_sql sqlite => undef;
+        };
     EOT
     is(
         $DSL->table_schema('DSLT::SchemaSQL'),
@@ -367,23 +368,20 @@ subtest schema => sub {
 
     load(<<'    EOT');
         package DSLT::SchemaFill;
-        use DBIx::QuickORM::DSL qw/:table :schema/;
-        table { name 'filled' };
-        schema { my $b = shift; column 'id' => sub { db_type 'integer' }; $b->fill(\['SELECT 1']) };
+        use DBIx::QuickORM::DSL qw/:table/;
+        table filled => schema { my $b = shift; column 'id' => sub { db_type 'integer' }; $b->fill(\['SELECT 1']) };
 
         package DSLT::SchemaRowClass;
-        use DBIx::QuickORM::DSL qw/:table :schema/;
-        table { name 'classed' };
-        schema { my $b = shift; column 'id' => sub { db_type 'integer' }; $b->row_class(undef) };
+        use DBIx::QuickORM::DSL qw/:table/;
+        table classed => schema { my $b = shift; column 'id' => sub { db_type 'integer' }; $b->row_class(undef) };
     EOT
     like(dies { $DSL->table_schema('DSLT::SchemaFill') },     qr/calls fill\(\), which is for temporary tables only/,      "fill() in a schema block croaks");
     like(dies { $DSL->table_schema('DSLT::SchemaRowClass') }, qr/calls row_class\(\), which is for temporary tables only/, "row_class() in a schema block croaks");
 
     load(<<'    EOT');
         package DSLT::SchemaView;
-        use DBIx::QuickORM::DSL qw/:view :schema/;
-        view { name 'active' };
-        schema {
+        use DBIx::QuickORM::DSL qw/:view/;
+        view active => schema {
             view_sql postgresql => \'SELECT 1', depends => ['things'];
             view_sql any => 'SELECT 2', columns => {n => 'integer'};
         };
@@ -394,19 +392,18 @@ subtest schema => sub {
         "view_sql makes the table a view, its calls adding up"
     );
 
-    load('package DSLT::ViewInTable; use DBIx::QuickORM::DSL qw/:table :schema/; table { name "vt" }; schema { view_sql any => "SELECT 1" };');
-    like(dies { $DSL->table_schema('DSLT::ViewInTable') }, qr/DSLT::ViewInTable gives 'view_sql', so it names a view: use a 'view' block/, "view_sql needs a view class");
-    load('package DSLT::ViewNoSQL; use DBIx::QuickORM::DSL qw/:view :schema/; view { name "vn" }; schema { column "a" => {db_type => "int"} };');
-    like(dies { $DSL->table_schema('DSLT::ViewNoSQL') }, qr/DSLT::ViewNoSQL is a view class, so its 'schema' block gives its query with 'view_sql'/, "and a view class's schema block gives view_sql");
-    load('package DSLT::ViewRaw; use DBIx::QuickORM::DSL qw/:view :schema/; view { name "vr" }; schema_sql any => "CREATE VIEW vr AS SELECT 1";');
-    like(dies { $DSL->table_schema('DSLT::ViewRaw') }, qr/DSLT::ViewRaw is a view class, so it gives its query with view_sql inside a 'schema' block, not with schema_sql/, "not schema_sql");
-    is($DSL->table_spec('DSLT::SchemaView')->{kind}, 'view', "A view block records its kind");
+    load('package DSLT::ViewInTable; use DBIx::QuickORM::DSL qw/:table/; table vt => schema { view_sql any => "SELECT 1" };');
+    like(dies { $DSL->table_schema('DSLT::ViewInTable') }, qr/DSLT::ViewInTable gives 'view_sql', so it names a view\. Declare it with 'view' in place of 'table'/, "view_sql needs a view");
+    load('package DSLT::ViewNoSQL; use DBIx::QuickORM::DSL qw/:view/; view vn => schema { column "a" => {db_type => "int"} };');
+    like(dies { $DSL->table_schema('DSLT::ViewNoSQL') },                                                                                                qr/DSLT::ViewNoSQL is a view, so its 'schema' block gives its query with 'view_sql'/,            "and a view's schema block gives view_sql");
+    like(dies { load('package DSLT::ViewRaw; use DBIx::QuickORM::DSL qw/:view/; view vr => sub { schema_sql any => "CREATE VIEW vr AS SELECT 1" };') }, qr/^'schema_sql' is for tables\. A view gives its query with 'view_sql' inside a 'schema' block/, "not schema_sql");
+    is($DSL->table_spec('DSLT::SchemaView')->{kind}, 'view', "A view records its kind");
 
-    load('package DSLT::ViewMix; use DBIx::QuickORM::DSL qw/:view :schema/; view { name "mix" }; schema { view_sql any => "SELECT 1"; column "a" => {db_type => "int"} };');
+    load('package DSLT::ViewMix; use DBIx::QuickORM::DSL qw/:view/; view mix => schema { view_sql any => "SELECT 1"; column "a" => {db_type => "int"} };');
     like(dies { $DSL->table_schema('DSLT::ViewMix') }, qr/gives 'view_sql' and also describes a table/, "A view describes no table");
-    load('package DSLT::ViewTwice; use DBIx::QuickORM::DSL qw/:view :schema/; view { name "twice" }; schema { view_sql any => "SELECT 1"; view_sql any => "SELECT 2" };');
+    load('package DSLT::ViewTwice; use DBIx::QuickORM::DSL qw/:view/; view twice => schema { view_sql any => "SELECT 1"; view_sql any => "SELECT 2" };');
     like(dies { $DSL->table_schema('DSLT::ViewTwice') }, qr/gives 'any' in two view_sql calls/, "and gives each dialect once");
-    load('package DSLT::ViewOpt; use DBIx::QuickORM::DSL qw/:view :schema/; view { name "opt" }; schema { view_sql any => "SELECT 1", materialized => 1 };');
+    load('package DSLT::ViewOpt; use DBIx::QuickORM::DSL qw/:view/; view opt => schema { view_sql any => "SELECT 1", materialized => 1 };');
     like(dies { $DSL->table_schema('DSLT::ViewOpt') }, qr/got 'materialized', which is not a dialect .* or an option \(columns, depends\)/, "and takes only depends and columns");
 
     load(<<'    EOT');
@@ -419,16 +416,16 @@ subtest schema => sub {
                 $RAN++;
                 setting search_path => 'app';
                 extension 'pgcrypto';
-                schema_sql any => \'SELECT 1', after => 1;
-                $b->schema_sql(postgresql => 'SELECT 2');
+                schema_footer any => \'SELECT 1';
+                $b->schema_header(postgresql => 'SELECT 2');
             };
         };
     EOT
     is($DSLT::OrmSchema::RAN, 0, "The orm block's schema block does not run when the class loads");
-    ok(!has_sub('DSLT::OrmSchema', $_), "'$_' is removed with the orm block's keywords") for qw/schema setting extension schema_sql/;
+    ok(!has_sub('DSLT::OrmSchema', $_), "'$_' is removed with the orm block's keywords") for qw/schema setting extension schema_header schema_footer/;
     is(
         $DSL->orm_schema('DSLT::OrmSchema'),
-        {settings => [['search_path', 'app']], extensions => ['pgcrypto'], sql => [{sql => {any => \'SELECT 1'}, after => 1}, {sql => {postgresql => 'SELECT 2'}, after => 0}]},
+        {settings => [['search_path', 'app']], extensions => ['pgcrypto'], header => [{postgresql => 'SELECT 2'}], footer => [{any => \'SELECT 1'}]},
         "orm_schema() runs it, the keywords still bound"
     );
     $DSL->orm_schema('DSLT::OrmSchema');
@@ -437,22 +434,87 @@ subtest schema => sub {
     is($DSL->orm_schema('DSLT::Schema'), undef, "A package without one gives undef");
     like(dies { load('package DSLT::OrmTwice; use DBIx::QuickORM::DSL qw/:orm/; orm { schema { 1 }; schema { 2 } };') }, qr/gives 'schema' twice/,                                                   "One schema block per orm block");
     like(dies { load('package DSLT::OrmSet; use DBIx::QuickORM::DSL qw/:orm/; orm { setting a => 1 };') },               qr/'setting' can only be used inside the 'schema' block of an 'orm' block/, "Its keywords work only inside it");
+    load('package DSLT::OrmSQL; use DBIx::QuickORM::DSL qw/:orm/; orm { schema { schema_sql any => "x" } };');
+    like(dies { $DSL->orm_schema('DSLT::OrmSQL') }, qr/^'schema_sql' is for tables\. Inside an orm block's 'schema' block, use 'schema_header' or 'schema_footer'/, "schema_sql is not for the orm");
 
-    load('package DSLT::SchemaNoTable; use DBIx::QuickORM::DSL qw/:schema/; schema { column "a" => {db_type => "int"} };');
-    like(dies { $DSL->table_schema('DSLT::SchemaNoTable') }, qr/DSLT::SchemaNoTable defines a schema but has no 'table' or 'view' block naming it/, "A schema needs the table block");
+    my $t = sub { my ($pkg, $body) = @_; load("package $pkg; use DBIx::QuickORM::DSL qw/:table/; $body") };
+    like(dies { $t->('DSLT::SQLTwice', 'table x => sub { schema_sql any => "x"; schema_sql any => "y" };') }, qr/^The table 'x' gives 'any' in two 'schema_sql' calls/,                                                "A dialect once across calls");
+    like(dies { $t->('DSLT::Mixed',    'table x => sub { schema { 1 }; schema_sql any => "y" };') },          qr/^The table 'x' gives a 'schema' block, so it takes no 'schema_sql'/,                                  "Not with a schema block");
+    like(dies { $t->('DSLT::Mixed2',   'table x => sub { schema_sql any => "y"; schema { 1 } };') },          qr/^The table 'x' gives 'schema_sql', so it takes no 'schema' block/,                                    "in either order");
+    like(dies { $t->('DSLT::SchTwice', 'table x => sub { schema { 1 }; schema { 2 } };') },                   qr/^The table 'x' gives 'schema' twice/,                                                                 "One schema block per table");
+    like(dies { $t->('DSLT::BadSQL',   'table x => sub { schema_sql oracle => "x" };') },                     qr/got 'oracle', which is not a dialect/,                                                                "schema_sql names known dialects");
+    like(dies { $t->('DSLT::BadForm',  'table x => sub { schema_sql "x" };') },                               qr/'schema_sql' takes dialect => \$sql pairs/,                                                           "as pairs");
+    like(dies { $t->('DSLT::BadDep',   'table x => sub { schema_sql any => "x", depends => "a" };') },        qr/'depends' as an arrayref/,                                                                            "and depends is a list");
+    like(dies { $t->('DSLT::BadOpt',   'table x => sub { schema_sql any => "x", after => 1 };') },            qr/got 'after', which is not a dialect .* or an option \(depends\)/,                                     "and takes only depends");
+    like(dies { $t->('DSLT::TopSQL',   'schema_sql any => "x";') },                                           qr/^'schema_sql' can only be used inside a 'table' sub/,                                                 "schema_sql goes inside a table");
+    like(dies { $t->('DSLT::TopSch',   'schema { 1 };') },                                                    qr/^A 'schema' block goes in an orm block, in a 'table' or 'view' sub, or after a table or view's name/, "and so does a schema block in void context");
 
-    like(dies { load('package DSLT::Twice; use DBIx::QuickORM::DSL qw/:table :schema/; schema_sql any => "x"; schema_sql any => "y";') }, qr/DSLT::Twice gives 'any' in two 'schema_sql' calls/,                                                               "A dialect once across calls");
-    like(dies { load('package DSLT::Mixed; use DBIx::QuickORM::DSL qw/:table :schema/; schema { 1 }; schema_sql any => "y";') },          qr/defines its table with a 'schema' block, so it takes no 'schema_sql'/,                                            "Not with a schema block");
-    like(dies { load('package DSLT::BadSQL; use DBIx::QuickORM::DSL qw/:schema/; schema_sql oracle => "x";') },                           qr/got 'oracle', which is not a dialect/,                                                                            "schema_sql names known dialects");
-    like(dies { load('package DSLT::BadForm; use DBIx::QuickORM::DSL qw/:schema/; schema_sql "x";') },                                    qr/'schema_sql' takes dialect => \$sql pairs/,                                                                       "as pairs");
-    like(dies { load('package DSLT::BadDep; use DBIx::QuickORM::DSL qw/:schema/; schema_sql any => "x", depends => "a";') },              qr/'depends' as an arrayref/,                                                                                        "and depends is a list");
-    like(dies { load('package DSLT::BadOpt; use DBIx::QuickORM::DSL qw/:schema/; schema_sql any => "x", after => 1;') },                  qr/got 'after', which is not a dialect .* or an option \(depends\)/,                                                 "and takes only depends");
-    like(dies { load('package DSLT::InTable; use DBIx::QuickORM::DSL qw/:table :schema/; table { name "x"; schema_sql(any => "y") };') }, qr/'schema_sql' can only be used at the top level of a table class, or inside the 'schema' block of an 'orm' block/, "Not inside other blocks");
-
-    load('package DSLT::Early; use DBIx::QuickORM::DSL qw/:schema/; our $code = \&column; our $nn = \&not_null;');
+    load('package DSLT::Early; use DBIx::QuickORM::DSL qw/:table/; our $code = \&column; our $nn = \&not_null;');
     no warnings 'once';
     like(dies { $DSLT::Early::code->('a', {db_type => 'int'}) }, qr/^'column' can only be used inside a 'schema' block, or a temp_table\(\) callback with :temp/, "Keywords croak outside a running schema block");
     like(dies { $DSLT::Early::nn->() },                          qr/^'not_null' can only be used inside a column: column 'name' => sub \{ not_null \.\.\. \}/,    "and column keywords outside a column");
+};
+
+subtest context => sub {
+    load(<<'    EOT');
+        package DSLT::Ctx;
+        use DBIx::QuickORM::DSL qw/:table/;
+        our $block = schema { column 'a' => {db_type => 'int'} };
+        table ctx => $block;
+    EOT
+    no warnings 'once';
+    isa_ok($DSLT::Ctx::block, ['DBIx::QuickORM::DSL::Schema'], "A schema block used as a value gives the block");
+    is([map { $_->{name} } @{$DSL->table_schema('DSLT::Ctx')->{spec}->{columns}}], ['a'], "which table takes");
+
+    load('package DSLT::CtxLast; use DBIx::QuickORM::DSL qw/:table/; table last => sub { omit "a"; schema { column "a" => {db_type => "int"} } };');
+    is($DSL->table_schema('DSLT::CtxLast')->{name}, 'last', "A schema block last in a table sub attaches to it");
+
+    load('package DSLT::CtxOrm; use DBIx::QuickORM::DSL qw/:orm/; orm { tables []; schema { extension "x" } };');
+    is($DSL->orm_schema('DSLT::CtxOrm')->{extensions}, ['x'], "and last in an orm block to the orm");
+};
+
+subtest inline => sub {
+    load(<<'    EOT');
+        package DSLT::Inline;
+        use DBIx::QuickORM::DSL qw/:orm/;
+        orm {
+            row_class undef;
+            table 'plain';
+            table users => sub {
+                omit 'bio';
+                row_class 'My::User';
+                schema { column 'id' => {db_type => 'int'} };
+            };
+            table tags => schema { column 'name' => {db_type => 'text'} };
+            view active => sub { pk 'id' };
+        };
+    EOT
+    is([$DSL->orm_tables('DSLT::Inline')],                                       [map { "DSLT::Inline/$_" } qw/plain users tags active/],                      "orm_tables() lists the orm block's tables and views, in order");
+    is($DSL->orm_spec('DSLT::Inline'),                                           {row_class => undef},                                                         "They stay out of the orm spec, where row_class is the ORM-wide default");
+    is($DSL->table_spec('DSLT::Inline/plain'),                                   {kind => 'table', name => 'plain'},                                           "A name alone");
+    is($DSL->table_spec('DSLT::Inline/users'),                                   {kind => 'table', name => 'users', omit => ['bio'], row_class => 'My::User'}, "A sub gives its settings, row_class the table's own");
+    is($DSL->table_spec('DSLT::Inline/active'),                                  {kind => 'view', name => 'active', pks => ['id']},                            "Views too");
+    is($DSL->table_schema('DSLT::Inline/users')->{spec}->{columns}->[0]->{name}, 'id',                                                                         "A schema block inside the sub");
+    is($DSL->table_schema('DSLT::Inline/tags')->{spec}->{columns}->[0]->{name},  'name',                                                                       "or after the name");
+    is($DSL->table_schema('DSLT::Inline/plain'),                                 undef,                                                                        "and none without");
+
+    like(dies { load('package DSLT::InTbl; use DBIx::QuickORM::DSL qw/:orm/; orm { table t => sub { table "u" } };') }, qr/^A 'table' cannot be given inside another block/,                                      "A table inside a table croaks");
+    like(dies { load('package DSLT::OrmTop; use DBIx::QuickORM::DSL qw/:orm/; table "t";') },                           qr/^DSLT::OrmTop is an ORM class, so it gives its tables and views inside its orm block/, "An ORM class gives its tables inside its orm block");
+
+    load(<<'    EOT');
+        package DSLT::Helper;
+        sub add { DSLT::Inline2::table('helped') }
+        package DSLT::Inline2;
+        use DBIx::QuickORM::DSL qw/:orm/;
+        orm { DSLT::Helper::add(); table 'own' };
+    EOT
+    is([$DSL->orm_tables('DSLT::Inline2')], ['DSLT::Inline2/helped', 'DSLT::Inline2/own'], "A table a helper in another package gives during the orm block is the ORM's");
+
+    load('package DSLT::ByName; use DBIx::QuickORM::DSL qw/orm tables table/; orm { table "named" };');
+    is([$DSL->orm_tables('DSLT::ByName')], ['DSLT::ByName/named'], "The orm block's keywords may be imported by name, table among them");
+
+    load('package DSLT::ByName2; use DBIx::QuickORM::DSL qw/:orm/; use DBIx::QuickORM::DSL qw/table/; orm { table "again" };');
+    is([$DSL->orm_tables('DSLT::ByName2')], ['DSLT::ByName2/again'], "even in a later use");
 };
 
 # Builds a table class from a schema block, giving its table_schema() spec, or the error.
@@ -461,7 +523,7 @@ my $SCHEMA_N = 0;
 sub schema_spec {
     my ($body) = @_;
     my $package = 'DSLT::Cols' . ++$SCHEMA_N;
-    load("package $package; use DBIx::QuickORM::DSL qw/:table :schema/; table { name 't$SCHEMA_N' }; schema { $body };");
+    load("package $package; use DBIx::QuickORM::DSL qw/:table/; table t$SCHEMA_N => schema { $body };");
     return $DSL->table_schema($package)->{spec};
 }
 
@@ -520,30 +582,30 @@ subtest columns => sub {
         "Every column keyword gives its option, references defaulting to the column's own name"
     );
 
-    like(dies { schema_spec(q{not_null}) },                                                               qr/^'not_null' can only be used inside a column: column 'name' => sub \{ not_null \.\.\. \}/,   "A column keyword directly in a schema block croaks");
-    like(dies { schema_spec(q{db_type 'integer'}) },                                                      qr/^'db_type' can only be used inside a column/,                                                "every one ('db_type')");
-    like(dies { schema_spec(q{identity}) },                                                               qr/^'identity' can only be used inside a column/,                                               "every one ('identity')");
-    like(dies { schema_spec(q{default 1}) },                                                              qr/^'default' can only be used inside a column/,                                                "every one ('default')");
-    like(dies { schema_spec(q{generated \'1'}) },                                                         qr/^'generated' can only be used inside a column/,                                              "every one ('generated')");
-    like(dies { schema_spec(q{collate 'C'}) },                                                            qr/^'collate' can only be used inside a column/,                                                "every one ('collate')");
-    like(dies { schema_spec(q{indexed}) },                                                                qr/^'indexed' can only be used inside a column/,                                                "every one ('indexed')");
-    like(dies { schema_spec(q{references 'orgs'}) },                                                      qr/^'references' can only be used inside a column/,                                             "every one ('references')");
-    like(dies { schema_spec(q{type 'JSON'}) },                                                            qr/^'type' can only be used inside a 'table' or 'view' block, or a column/,                     "'type' in a schema block but not a column croaks");
-    like(dies { schema_spec(q{enum 'mood'}) },                                                            qr/^'enum' can only be used inside a column, or outside any block to define an enum/,           "and so does 'enum'");
-    like(dies { schema_spec(q{column 'a' => sub { db_type 'int'; foreign_key 'a' => {table => 'o'} }}) }, qr/^Inside a column, give its foreign key with 'references'/,                                   "foreign_key croaks inside a column");
-    like(dies { schema_spec(q{column 'a' => sub { db_type 'int'; add_index 'a' }}) },                     qr/^Inside a column, index it with 'indexed'/,                                                  "and add_index");
-    like(dies { schema_spec(q{column 'a' => sub { column 'b' }}) },                                       qr/^'column' cannot be used inside another column/,                                             "and column");
-    like(dies { schema_spec(q{column 'a' => sub { not_null; not_null }}) },                               qr/^column 'a' gives 'not_null' twice/,                                                         "A keyword given twice in one column croaks");
-    like(dies { schema_spec(q{column 'a' => sub { db_type 'int'; db_type 'text' }}) },                    qr/^column 'a' gives 'db_type' twice/,                                                          "for every keyword");
-    like(dies { schema_spec(q{column 'a' => sub { not_null 1 }}) },                                       qr/^'not_null' takes no arguments inside a column/,                                             "A flag takes no arguments");
-    like(dies { schema_spec(q{column 'a' => sub { db_type 'a', 'b' }}) },                                 qr/^'db_type' takes one argument/,                                                              "and the others one");
-    like(dies { schema_spec(q{column 'a' => sub { indexed 1, 2 }}) },                                     qr/^'indexed' takes nothing, or a hashref of dialect => index options/,                         "indexed nothing or a hash");
-    like(dies { schema_spec(q{column 'a' => sub { references }}) },                                       qr/^'references' takes a table, then optionally its column/,                                    "references a table first");
-    like(dies { schema_spec(q{column 'a' => sub { enum 'x', 'y', 'z' }}) },                               qr/^'enum' in a column takes an enum's name, a namespace and a name, or an arrayref of values/, "enum one of its forms");
-    like(dies { schema_spec(q{column 'a' => sub { enum mood => [qw/a b/] }}) },                           qr/^Define enums outside any block: enum NAME => \\\@values, then use one with enum NAME/,      "Defining an enum inside a column croaks");
-    like(dies { schema_spec(q{column 'a' => sub { enum 'mood'; db_type 'text' }}) },                      qr/^column 'a': 'enum' gives the column's type, so it takes no 'db_type' or 'type'/,            "An enum column takes no db_type");
-    like(dies { schema_spec(q{column 'a', 'b', 'c'}) },                                                   qr/^'column' takes a name, then a block, a hashref of options, or SQL/,                         "column takes a name and one more");
-    like(dies { schema_spec(q{column 'a' => {nullable => 1}}) },                                          qr/^column 'a' got unknown option\(s\): nullable/,                                              "A hash's keys are the keywords");
+    like(dies { schema_spec(q{not_null}) },                                                               qr/^'not_null' can only be used inside a column: column 'name' => sub \{ not_null \.\.\. \}/,                  "A column keyword directly in a schema block croaks");
+    like(dies { schema_spec(q{db_type 'integer'}) },                                                      qr/^'db_type' can only be used inside a column/,                                                               "every one ('db_type')");
+    like(dies { schema_spec(q{identity}) },                                                               qr/^'identity' can only be used inside a column/,                                                              "every one ('identity')");
+    like(dies { schema_spec(q{default 1}) },                                                              qr/^'default' can only be used inside a column/,                                                               "every one ('default')");
+    like(dies { schema_spec(q{generated \'1'}) },                                                         qr/^'generated' can only be used inside a column/,                                                             "every one ('generated')");
+    like(dies { schema_spec(q{collate 'C'}) },                                                            qr/^'collate' can only be used inside a column/,                                                               "every one ('collate')");
+    like(dies { schema_spec(q{indexed}) },                                                                qr/^'indexed' can only be used inside a column/,                                                               "every one ('indexed')");
+    like(dies { schema_spec(q{references 'orgs'}) },                                                      qr/^'references' can only be used inside a column/,                                                            "every one ('references')");
+    like(dies { schema_spec(q{type 'JSON'}) },                                                            qr/^'type' can only be used inside a 'table' or 'view' sub, or a column/,                                      "'type' in a schema block but not a column croaks");
+    like(dies { schema_spec(q{enum 'mood'}) },                                                            qr/^'enum' can only be used inside a column, in an orm block, or outside any block to define an enum/,         "and so does 'enum'");
+    like(dies { schema_spec(q{column 'a' => sub { db_type 'int'; foreign_key 'a' => {table => 'o'} }}) }, qr/^Inside a column, give its foreign key with 'references'/,                                                  "foreign_key croaks inside a column");
+    like(dies { schema_spec(q{column 'a' => sub { db_type 'int'; add_index 'a' }}) },                     qr/^Inside a column, index it with 'indexed'/,                                                                 "and add_index");
+    like(dies { schema_spec(q{column 'a' => sub { column 'b' }}) },                                       qr/^'column' cannot be used inside another column/,                                                            "and column");
+    like(dies { schema_spec(q{column 'a' => sub { not_null; not_null }}) },                               qr/^column 'a' gives 'not_null' twice/,                                                                        "A keyword given twice in one column croaks");
+    like(dies { schema_spec(q{column 'a' => sub { db_type 'int'; db_type 'text' }}) },                    qr/^column 'a' gives 'db_type' twice/,                                                                         "for every keyword");
+    like(dies { schema_spec(q{column 'a' => sub { not_null 1 }}) },                                       qr/^'not_null' takes no arguments inside a column/,                                                            "A flag takes no arguments");
+    like(dies { schema_spec(q{column 'a' => sub { db_type 'a', 'b' }}) },                                 qr/^'db_type' takes one argument/,                                                                             "and the others one");
+    like(dies { schema_spec(q{column 'a' => sub { indexed 1, 2 }}) },                                     qr/^'indexed' takes nothing, or a hashref of dialect => index options/,                                        "indexed nothing or a hash");
+    like(dies { schema_spec(q{column 'a' => sub { references }}) },                                       qr/^'references' takes a table, then optionally its column/,                                                   "references a table first");
+    like(dies { schema_spec(q{column 'a' => sub { enum 'x', 'y', 'z' }}) },                               qr/^'enum' in a column takes an enum's name, a namespace and a name, or an arrayref of values/,                "enum one of its forms");
+    like(dies { schema_spec(q{column 'a' => sub { enum mood => [qw/a b/] }}) },                           qr/^Define enums in the orm block or outside any block: enum NAME => \\\@values, then use one with enum NAME/, "Defining an enum inside a column croaks");
+    like(dies { schema_spec(q{column 'a' => sub { enum 'mood'; db_type 'text' }}) },                      qr/^column 'a': 'enum' gives the column's type, so it takes no 'db_type' or 'type'/,                           "An enum column takes no db_type");
+    like(dies { schema_spec(q{column 'a', 'b', 'c'}) },                                                   qr/^'column' takes a name, then a block, a hashref of options, or SQL/,                                        "column takes a name and one more");
+    like(dies { schema_spec(q{column 'a' => {nullable => 1}}) },                                          qr/^column 'a' got unknown option\(s\): nullable/,                                                             "A hash's keys are the keywords");
 };
 
 subtest table_constraints => sub {
@@ -584,10 +646,10 @@ subtest table_constraints => sub {
 };
 
 subtest type => sub {
-    load('package DSLT::TypeTable; use DBIx::QuickORM::DSL qw/:table :schema/; table { name "typed"; type tok => "UUID" }; schema { column "tok" => sub { type "UUID"; db_type "text" } };');
-    is($DSL->table_spec('DSLT::TypeTable')->{types},             {tok => 'UUID'},                                      "'type' in a table block is the field-type override");
+    load('package DSLT::TypeTable; use DBIx::QuickORM::DSL qw/:table/; table typed => sub { type tok => "UUID"; schema { column "tok" => sub { type "UUID"; db_type "text" } } };');
+    is($DSL->table_spec('DSLT::TypeTable')->{types},             {tok => 'UUID'},                                      "'type' in a table sub is the field-type override");
     is($DSL->table_schema('DSLT::TypeTable')->{spec}->{columns}, [{name => 'tok', type => 'UUID', db_type => 'text'}], "and in a column the ORM type of the column");
-    like(dies { DBIx::QuickORM::DSL::type(a => 'JSON') }, qr/^'type' can only be used inside a 'table' or 'view' block, or a column/, "Outside both it croaks");
+    like(dies { DBIx::QuickORM::DSL::type(a => 'JSON') }, qr/^'type' can only be used inside a 'table' or 'view' sub, or a column/, "Outside both it croaks");
 };
 
 subtest temp => sub {
@@ -598,12 +660,12 @@ subtest temp => sub {
 
     load(<<'    EOT');
         package DSLT::Temp;
-        use DBIx::QuickORM::DSL qw/:table :schema enum/;
-        table { name 'reports' };
-        schema { column 'id' => sub { db_type 'integer'; primary_key } };
-        BEGIN { main::ok(main::has_sub('DSLT::Temp', $_), "'$_' is imported before :temp") for qw/table name schema enum/ }
+        use DBIx::QuickORM::DSL qw/:table/;
+        table reports => schema { column 'id' => sub { db_type 'integer'; primary_key } };
+
+        BEGIN { main::ok(main::has_sub('DSLT::Temp', $_), "'$_' is imported before :temp") for qw/table omit schema enum/ }
         use DBIx::QuickORM::DSL ':temp';
-        BEGIN { main::ok(!main::has_sub('DSLT::Temp', $_), ":temp removes '$_'") for qw/table name schema schema_sql view_sql/ }
+        BEGIN { main::ok(!main::has_sub('DSLT::Temp', $_), ":temp removes '$_'") for qw/table omit schema schema_sql view_sql/ }
         BEGIN { main::ok(main::has_sub('DSLT::Temp', $_), ":temp imports '$_'") for qw/column db_type type not_null primary_key identity unique default check collate generated references indexed enum foreign_key add_index fill row_class/ }
         our $CB = sub {
             column 'score' => sub { db_type 'integer'; not_null };
@@ -629,7 +691,7 @@ subtest temp => sub {
     is($builder->_fill,    \['SELECT 1, 2'],                                                                                 "and fill fills it");
 
     like(dies { DBIx::QuickORM::DSL::fill(\['SELECT 1']) }, qr/^'fill' can only be used inside a 'schema' block, or a temp_table\(\) callback with :temp/, "fill croaks outside a callback");
-    load('package DSLT::FillSchema; use DBIx::QuickORM::DSL qw/:table :schema/; use DBIx::QuickORM::DSL qw/fill/; table { name "fs" }; schema { fill \["SELECT 1"] };');
+    load('package DSLT::FillSchema; use DBIx::QuickORM::DSL qw/:table/; use DBIx::QuickORM::DSL qw/fill/; table fs => schema { fill \["SELECT 1"] };');
     like(dies { $DSL->table_schema('DSLT::FillSchema') }, qr/^'fill' can only be used in a temp_table\(\) callback/, "and in a schema block");
 };
 
@@ -667,7 +729,7 @@ subtest enums => sub {
     like(dies { load('package DSLE::ORM::Order; use DBIx::QuickORM::DSL "enum"; enum mood => [qw/sad happy/];') }, qr/is already defined with other values/, "in another order too");
 
     like(dies { $DSL->enum_values('DSLE::ORM', 'nope',                                      "The column 'c' of the table 't'") }, qr/^The column 'c' of the table 't' uses the enum 'nope', which nothing defines for DSLE::ORM/, "An unknown enum croaks");
-    like(dies { $DSL->enum_values(undef,       'mood',                                      "The column 'c' of the table 't'") }, qr/uses the enum 'mood', but this ORM is no ORM class, so it has no enums/,                     "and so does a name without an ORM class");
+    like(dies { $DSL->enum_values(undef,       'mood',                                      "The column 'c' of the table 't'") }, qr/uses the enum 'mood', but this ORM is no ORM class, so it has no named enums. Give the values instead: enum => \[\.\.\.\]/, "and so does a name without an ORM class");
     like(dies { $DSL->enum_values('DSLE::ORM', {namespace => 'DSLE::Nope', name => 'mood'}, 'x') },                               qr/^x uses the enum 'mood', which nothing defines for DSLE::Nope/,                              "or a namespace without it");
 
     like(dies { load('package DSLE::Bad1; use DBIx::QuickORM::DSL "enum"; enum "mood";') },                         qr/^'enum' defines with a name and an arrayref of values, as enum mood => \[\.\.\.\] or enum 'My::ORM', mood => \[\.\.\.\]/, "A definition needs values");
@@ -676,14 +738,17 @@ subtest enums => sub {
     like(dies { load('package DSLE::Bad4; use DBIx::QuickORM::DSL "enum"; enum "DSLE::ORM", mood => [qw/a a/];') }, qr/^The enum 'mood' needs distinct plain strings as values/,                                                                 "Values are distinct");
     like(dies { load('package DSLE::Bad5; use DBIx::QuickORM::DSL "enum"; enum "DSLE::ORM", mood => [];') },        qr/^The enum 'mood' needs distinct plain strings as values/,                                                                 "and there are some");
 
-    like(dies { load('package DSLE::InOrm; use DBIx::QuickORM::DSL qw/:orm enum/; orm { enum mood => ["a"] };') }, qr/^'enum' can only be used inside a column, or outside any block to define an enum/, "enum in the orm block croaks");
+    load('package DSLE::InOrm; use DBIx::QuickORM::DSL qw/:orm/; orm { enum mood => ["a", "b"] };');
+    is([$DSL->enum_values('DSLE::InOrm', 'mood', 'x')], ['mood', [qw/a b/]], "The orm block defines an enum for its own class");
+    like(dies { load('package DSLE::InOrmNS; use DBIx::QuickORM::DSL qw/:orm/; orm { enum "DSLE::ORM", mood => ["a"] };') }, qr/^Inside an orm block, 'enum' defines with a name and an arrayref of values/, "taking no namespace there");
+    like(dies { load('package DSLE::InOrmStr; use DBIx::QuickORM::DSL qw/:orm/; orm { enum mood => "a" };') },               qr/^Inside an orm block, 'enum' defines with a name and an arrayref of values/, "and only an arrayref of values");
     load('package DSLE::InOrmSchema; use DBIx::QuickORM::DSL qw/:orm enum/; orm { schema { enum mood => ["a"] } };');
-    like(dies { $DSL->orm_schema('DSLE::InOrmSchema') },                                                                           qr/^'enum' can only be used inside a column, or outside any block to define an enum/, "and in its schema block");
-    like(dies { load('package DSLE::InTable; use DBIx::QuickORM::DSL qw/:table enum/; table { name "t"; enum mood => ["a"] };') }, qr/^'enum' can only be used inside a column, or outside any block/,                   "and in a table block");
+    like(dies { $DSL->orm_schema('DSLE::InOrmSchema') },                                                                          qr/^'enum' can only be used inside a column, in an orm block, or outside any block to define an enum/, "and in its schema block");
+    like(dies { load('package DSLE::InTable; use DBIx::QuickORM::DSL qw/:table enum/; table t => sub { enum mood => ["a"] };') }, qr/^'enum' can only be used inside a column, in an orm block, or outside any block/,                   "and in a table block");
 
     # Defined before any ORM class in its name exists: it waits.
     load('package DSLE::Later::Enums; use DBIx::QuickORM::DSL "enum"; enum phase => [qw/new old/];');
-    like(dies { $DSL->enum_values('DSLE::ORM', 'mood', 'x') }, qr/^The enum 'phase' at \(eval \d+\) line \d+ belongs to no ORM class: no package in DSLE::Later::Enums's name is one, so give the namespace, as enum 'My::ORM', phase => \[\.\.\.\]/, "A waiting definition with no ORM class croaks when an enum is looked up");
+    like(dies { $DSL->enum_values('DSLE::ORM', 'mood', 'x') }, qr/^The enum 'phase' at \(eval \d+\) line \d+ belongs to no ORM class, because no package in DSLE::Later::Enums's name is one\. Give the namespace, as in enum 'My::ORM', phase => \[\.\.\.\]/, "A waiting definition with no ORM class croaks when an enum is looked up");
     is([$DSL->enum_values('DSLE::ORM', [qw/a/], 'x')], [undef, ['a']], "but not for a one-off");
     load('package DSLE::Later; use DBIx::QuickORM::DSL qw/:orm/; orm { };');
     is([$DSL->enum_values('DSLE::Later', 'phase', 'x')], ['phase', [qw/new old/]],   "Once its ORM class exists, it is placed there");
@@ -703,8 +768,55 @@ subtest enums => sub {
 };
 
 subtest outside => sub {
-    like(dies { DBIx::QuickORM::DSL::name('x') },      qr/^'name' can only be used inside 'table' or 'view' block/,               "A keyword outside its block croaks");
-    like(dies { DBIx::QuickORM::DSL::row_class('x') }, qr/^'row_class' can only be used inside 'orm' or 'table' or 'view' block/, "naming every block that takes it");
+    like(dies { DBIx::QuickORM::DSL::omit('x') },      qr/^'omit' can only be used inside 'table' or 'view' at /,               "A keyword outside its block croaks");
+    like(dies { DBIx::QuickORM::DSL::row_class('x') }, qr/^'row_class' can only be used inside 'orm' or 'table' or 'view' at /, "naming every block that takes it");
+};
+
+subtest error_context => sub {
+    # Each block runs from a string named "dsl" so the lines are known.
+    my $one = <<'EOT';
+package My::DSLErr::One;
+use DBIx::QuickORM::DSL ':orm';
+orm {
+    table users => sub {
+        schema_sql 'x';
+    };
+};
+1;
+EOT
+    ok(!eval "#line 1 dsl\n$one", "A bad keyword dies");
+    like($@, qr/^'schema_sql' takes dialect => \$sql pairs at .*\n    \(from table\(\) at dsl line \d+\)\n    \(from orm\(\) at dsl line \d+\)\n\z/, "Its error keeps its line and gains each enclosing call");
+
+    my $two = <<'EOT';
+package My::DSLErr::Two;
+use DBIx::QuickORM::DSL ':orm';
+orm {
+    table things => schema {
+        column id => {db_type => 'integer', bogus => 1};
+    };
+};
+1;
+EOT
+    eval "#line 1 dsl\n$two" or die $@;
+    like(
+        dies { My::DSLErr::Two->build_sql(dialect => 'sqlite') },
+        qr/^column 'id' got unknown option\(s\): bogus at .*\n    \(from column\(\) at dsl line 5\)\n    \(from schema\(\) at dsl line \d+\)\n/,
+        "A schema block's error names the column and schema calls when it runs"
+    );
+
+    require DBI;
+    require DBIx::QuickORM;
+    my $orm   = DBIx::QuickORM->new(dbh => DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1}));
+    my $three = <<'EOT';
+package My::DSLErr::Three;
+use DBIx::QuickORM::DSL ':temp';
+$orm->temp_table(sub {
+    column x => {db_type => 'integer', bogus => 1};
+});
+1;
+EOT
+    ok(!eval "#line 1 dsl\n$three", "A bad temp_table block dies");
+    like($@, qr/\n    \(from column\(\) at dsl line 4\)\n    \(from temp_table\(\) at dsl line 5\)\n\z/, "and its error names the column and temp_table calls");
 };
 
 done_testing;

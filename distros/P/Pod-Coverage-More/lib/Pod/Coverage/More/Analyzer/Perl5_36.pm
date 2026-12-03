@@ -1,7 +1,7 @@
 # ABSTRACT: Op tree analysis for perl 5.36
 # PODNAME: Pod::Coverage::More::Analyzer::Perl5_36
 
-package Pod::Coverage::More::Analyzer::Perl5_36 0.006;
+package Pod::Coverage::More::Analyzer::Perl5_36 0.007;
 
 use 5.036;
 use warnings FATAL => q{all};
@@ -95,7 +95,7 @@ Pod::Coverage::More::Analyzer::Perl5_36 - Op tree analysis for perl 5.36
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -117,7 +117,9 @@ How the default of a signature parameter applies, from its C<argdefelem> op. 5.3
 
 =over 4
 
-=item argdefelem - InstanceOf["B::UNOP"] - the op of the default
+=item argdefelem
+
+InstanceOf["B::UNOP"] - the op of the default
 
 =back
 

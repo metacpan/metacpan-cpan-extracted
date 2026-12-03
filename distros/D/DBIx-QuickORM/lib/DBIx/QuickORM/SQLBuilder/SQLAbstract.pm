@@ -2,14 +2,15 @@ package DBIx::QuickORM::SQLBuilder::SQLAbstract;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Carp qw/croak/;
 use Scalar::Util qw/blessed/;
 use SQL::Abstract 2.000001;
 
-use DBIx::QuickORM::Value();
+use DBIx::QuickORM::Value qw/sql/;
 use DBIx::QuickORM::WhereBuilder::SQLAbstract();
+use DBIx::QuickORM::Util qw/is_marker is_sql/;
 
 use Object::HashBase qw{
     +sqla
@@ -28,41 +29,16 @@ DBIx::QuickORM::SQLBuilder::SQLAbstract - The default SQL builder.
 
 =head1 DESCRIPTION
 
-The builder handles use unless the ORM is given another. It fulfils
-L<DBIx::QuickORM::Role::SQLBuilder> with L<SQL::Abstract> 2.x for the
-C<where>, C<having>, and order, and writes everything else itself.
-
-The C<WHERE> is built by the request's C<where_builders>, the first whose
-C<can_build_where> is true (see L<DBIx::QuickORM::Role::WhereBuilder>). When
-no builder can, it croaks. Without C<where_builders> it is built as below, by
-L<DBIx::QuickORM::WhereBuilder::SQLAbstract>.
-
-A C<where> uses L<SQL::Abstract>'s syntax with its C<columns> bind type.
-Binds inside literal SQL are C<[$name, $value]> pairs, as in
-C<< \["views > ?", [views => 40]] >>. The name decides how the value is bound
-when it is a field of the table. A name with a dot is read as qualified
-(C<table.field>).
-
-C<having> uses the C<where> syntax, and C<order_by> L<SQL::Abstract>'s order
-syntax.
-
-C<limit> and C<offset> must be non-negative integers and are written into the
-SQL. An C<offset> without a C<limit> gets the largest limit every supported
-database accepts.
-
-Value markers (L<DBIx::QuickORM::Value>) may be values anywhere in a C<where>.
-An C<sql> marker becomes L<SQL::Abstract> literal SQL with its binds,
-C<< \[$sql, @binds] >>. The others become binds of the field they are under,
-resolved when the SQL runs.
-
-As with any L<SQL::Abstract> literal, an C<sql> marker directly under a field
-supplies its own operator: C<< {views => sql('= 2 + ?', 5)} >>, or
-C<< {views => {'=' => sql('2 + ?', 5)}} >>. Markers inside L<SQL::Abstract>'s
-own literal SQL are left to its binds.
-
-L<DBIx::QuickORM::WhereBuilder::SQLAbstract> shows the C<where> shapes.
+The SQL builder handles use unless the ORM is given another. It renders the
+C<WHERE> through the request's where builders, and C<having> and
+C<order_by> through L<SQL::Abstract> 2.x.
 
 =head1 SYNOPSIS
+
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
 
     my $orm = DBIx::QuickORM->new(
         credentials => \%credentials,
@@ -82,21 +58,67 @@ L<DBIx::QuickORM::WhereBuilder::SQLAbstract> shows the C<where> shapes.
     # $sql:   SELECT * FROM "users" WHERE ( "name" = ? ) LIMIT 10
     # $binds: [['name', 'bob']]
 
-=head1 PUBLIC METHODS
+B<NOTES:>
 
-These fulfil L<DBIx::QuickORM::Role::SQLBuilder>, which describes their
-arguments. Each croaks on a request key it does not know. The examples use
-C<$builder> and C<$dialect> from the L</SYNOPSIS>.
+=over 4
+
+=item 1.
+
+Each method croaks if the request has a key it does not know.
+
+=item 2.
+
+Without C<where_builders>, L<DBIx::QuickORM::WhereBuilder::SQLAbstract> renders the C<where>.
+
+=item 3.
+
+Croaks if no where builder takes the C<where>.
+
+=item 4.
+
+C<having> uses the C<where> syntax. C<order_by> uses the order syntax of L<SQL::Abstract>.
+
+=item 5.
+
+C<limit> and C<offset> must be non-negative integers. They are written into the SQL.
+
+=back
+
+For the C<where> forms see L<DBIx::QuickORM::WhereBuilder::SQLAbstract>.
+
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
 =item $builder = DBIx::QuickORM::SQLBuilder::SQLAbstract->new
 
-A new builder. It takes no arguments.
+Returns a new builder.
+
+    my $builder = DBIx::QuickORM::SQLBuilder::SQLAbstract->new;
+
+=item ($sql, \@binds) = $builder->select($source, $dialect, where => $where)
 
 =item ($sql, \@binds) = $builder->select($source, $dialect, %request)
 
-A C<SELECT> of the request's fields, conditions, order, and window.
+Returns a C<SELECT> of the request's fields, conditions, order, and window.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$source - Required: A L<DBIx::QuickORM::Role::Source>.
+
+=item 2.
+
+$dialect - Required: A L<DBIx::QuickORM::Dialect>.
+
+=item 3.
+
+%request - Optional: The keys L<DBIx::QuickORM::Role::SQLBuilder> lists for C<select()>.
+
+=back
 
     my $posts = $orm->handle('posts')->source;
 
@@ -116,35 +138,92 @@ A C<SELECT> of the request's fields, conditions, order, and window.
     #       GROUP BY "user_id" HAVING ( count("id") > ? ) ORDER BY "posts" DESC
     #       LIMIT 9223372036854775807 OFFSET 5
     # $binds: [['posts', 1]]
-    # the LIMIT: an offset without a limit gets the largest 64-bit integer,
-    # since some databases take an OFFSET only after a LIMIT
 
-Computed columns come in name order. A C<having> naming one writes its SQL
-where the dialect cannot name the alias there.
+B<NOTES:>
 
-The function name of C<[$func, $field]> is written into the SQL as given. A
-handle checks it is a word, but a direct call does not, so pass only fixed
-names, never user input.
+=over 4
 
-A C<select> that adds nothing to a query source returns the query as it is.
+=item 1.
+
+If C<offset> is given without C<limit>, the limit is the largest 64-bit integer, since some databases take an C<OFFSET> only after a C<LIMIT>.
+
+=item 2.
+
+Computed fields appear in the SQL in name order.
+
+=item 3.
+
+If C<having> names a computed field and the dialect cannot use the alias in C<HAVING>, the SQL of the computed field is written in its place.
+
+=item 4.
+
+C<$FUNC> in C<[$FUNC, $field]> is written into the SQL as given. Pass only fixed names, never user input.
+
+=item 5.
+
+If the source is a query and the request adds nothing to it, C<select()> returns the query as it is.
+
+=back
 
 =item ($sql, \@binds) = $builder->count($source, $dialect, where => $where, where_builders => \@builders)
 
-=item ($sql, \@binds) = $builder->delete($source, $dialect, where => $where, where_builders => \@builders)
+Returns a C<SELECT COUNT(*) AS count> of the rows the C<where> matches.
 
-As L<DBIx::QuickORM::Role::SQLBuilder> describes.
+B<Arguments:>
 
-    my ($count_sql, $count_binds) = $builder->count($users, $dialect, where => {name => 'bob'});
-    # SELECT COUNT(*) AS count FROM "users" WHERE ( "name" = ? )
-    # [['name', 'bob']]
+=over 4
 
-    my ($delete_sql, $delete_binds) = $builder->delete($users, $dialect, where => {name => 'bob'});
-    # DELETE FROM "users" WHERE ( "name" = ? )
-    # [['name', 'bob']]
+=item 1.
+
+$source - Required: A L<DBIx::QuickORM::Role::Source>.
+
+=item 2.
+
+$dialect - Required: A L<DBIx::QuickORM::Dialect>.
+
+=back
+
+=over 4
+
+=item * where => $where - Optional: The condition.
+
+=item * where_builders => \@builders - Optional: The where builders to render C<where> through.
+
+=back
+
+    my ($sql, $binds) = $builder->count($users, $dialect, where => {name => 'bob'});
+    # $sql:   SELECT COUNT(*) AS count FROM "users" WHERE ( "name" = ? )
+    # $binds: [['name', 'bob']]
 
 =item ($sql, \@binds) = $builder->update($source, $dialect, \%values, where => $where, where_builders => \@builders)
 
-An C<UPDATE> setting each field to its value, fields in name order.
+Returns an C<UPDATE> that sets each field to its value. The fields appear in name order.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$source - Required: A L<DBIx::QuickORM::Role::Source>.
+
+=item 2.
+
+$dialect - Required: A L<DBIx::QuickORM::Dialect>.
+
+=item 3.
+
+\%values - Required: A hashref of fields to their new values. It must hold at least one field.
+
+=back
+
+=over 4
+
+=item * where => $where - Optional: The condition.
+
+=item * where_builders => \@builders - Optional: The where builders to render C<where> through.
+
+=back
 
     use DBIx::QuickORM::Value qw/sql/;
 
@@ -157,16 +236,65 @@ An C<UPDATE> setting each field to its value, fields in name order.
     # $sql:   UPDATE "posts" SET "views" = views + ? WHERE ( "id" = ? )
     # $binds: [[undef, 1], ['id', 7]]
 
-An C<sql> marker is written into the SQL, its binds tied to no field: an
-undef field means the value is bound without a field's type. Any other value
-is a C<?> bound as its field. A C<binary> marker keeps its field name too, and
-the Connection binds it as binary whatever the field.
+B<NOTES:>
 
-It croaks without a hashref of at least one value.
+=over 4
+
+=item 1.
+
+If a value is an C<sql()> marker, its SQL is written into the statement and its binds are tied to no field.
+
+=item 2.
+
+If a value is a C<binary()> marker, it is bound as binary whatever the field type.
+
+=back
+
+=item ($sql, \@binds) = $builder->delete($source, $dialect, where => $where, where_builders => \@builders)
+
+Returns a C<DELETE> of the rows the C<where> matches.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$source - Required: A L<DBIx::QuickORM::Role::Source>.
+
+=item 2.
+
+$dialect - Required: A L<DBIx::QuickORM::Dialect>.
+
+=back
+
+=over 4
+
+=item * where => $where - Optional: The condition.
+
+=item * where_builders => \@builders - Optional: The where builders to render C<where> through.
+
+=back
+
+    my ($sql, $binds) = $builder->delete($users, $dialect, where => {name => 'bob'});
+    # $sql:   DELETE FROM "users" WHERE ( "name" = ? )
+    # $binds: [['name', 'bob']]
 
 =item $where = $builder->combine_where(op => $op, left => $left, right => $right)
 
-C<< {-and => [$left, $right]} >> or C<< {-or => [$left, $right]} >>.
+Returns C<< {-and => [$left, $right]} >> or C<< {-or => [$left, $right]} >>, as C<op> says.
+
+B<Arguments:>
+
+=over 4
+
+=item * op => $op - Required: C<'and'> or C<'or'>.
+
+=item * left => $left - Required: A condition.
+
+=item * right => $right - Required: A condition.
+
+=back
 
     my $both = $builder->combine_where(
         op    => 'and',
@@ -175,22 +303,28 @@ C<< {-and => [$left, $right]} >> or C<< {-or => [$left, $right]} >>.
     );
     # {-and => [{name => 'Bob'}, \['( id > 10 OR id < 5 )']]}
 
+If one side matches every row, the builder does not combine the two:
+
     my $any = $builder->combine_where(
         op    => 'or',
         left  => {name => 'Bob'},
         right => {},
     );
-    # {}: an empty side matches every row
+    # {}
 
-A side that is wholly literal SQL, a plain string, an C<sql> marker, or
-C<< \[...] >>, is wrapped in parentheses, so an C<OR> in it stays grouped.
-Literal SQL you nest inside C<-and> or C<-or> yourself is not touched.
+B<NOTES:>
 
-A side that is undef, an empty string, or an empty hash or array matches
-every row. Under C<and> the other side is returned as it is, and under C<or>
-the result is C<{}>.
+=over 4
 
-It croaks on an C<op> other than C<'and'> or C<'or'>.
+=item 1.
+
+If a side is wholly literal SQL (a string, an C<sql()> marker, or C<< \[...] >>), it is wrapped in parentheses.
+
+=item 2.
+
+Undef, an empty string, and an empty hash or array match every row. If one side is such a value, C<and> returns the other side and C<or> returns C<{}>.
+
+=back
 
 =back
 
@@ -279,7 +413,21 @@ sub combine_where {
 
 =item $sqla = $builder->sqla($dialect)
 
-The L<SQL::Abstract> for the dialect's quote character, made on first use.
+Returns the L<SQL::Abstract> object for the quote character of the dialect. It is made on first use.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$dialect - Required: A L<DBIx::QuickORM::Dialect>.
+
+=back
+
+    my ($sql, @binds) = $builder->sqla($dialect)->where({name => 'bob'});
+    # $sql:   ' WHERE ( "name" = ? )'
+    # @binds: (['name', 'bob'])
 
 =back
 
@@ -298,8 +446,18 @@ sub sqla {
 
 =item $where = $builder->convert_where($where)
 
-A copy of C<$where> with every value marker, at any depth, in the form
+Returns a copy of C<$where> with every value marker, at any depth, in the form
 L<SQL::Abstract> takes.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$where - Required: A C<where> in L<SQL::Abstract>'s syntax.
+
+=back
 
     use DBIx::QuickORM::Value qw/sql inflated raw/;
 
@@ -314,44 +472,62 @@ L<SQL::Abstract> takes.
     #     id    => {-value => raw(5)},
     # }
 
-An C<sql> marker becomes literal SQL, its binds tied to no field. Any other
-marker becomes C<< {-value => $marker} >>, a bind of the field it is under.
+B<NOTES:>
 
-A marker holding undef becomes a plain undef, so it gives C<IS NULL> (or
-C<IS NOT NULL> under C<!=>) as a plain undef does.
+=over 4
+
+=item 1.
+
+If a marker holds undef, it becomes undef, so it gives C<IS NULL> as a plain undef does.
+
+=item 2.
+
+If a field's value is C<\1> or C<\0>, it becomes 1 or 0, a boolean, where L<SQL::Abstract> would write it as SQL. Under an operator, as in C<< {n => {'>' => \'2'}} >>, it stays literal SQL.
+
+=back
 
 =back
 
 =cut
 
 sub convert_where {
-    my $self    = shift;
+    my $self = shift;
     my ($where) = @_;
-    my $type    = ref($where) or return $where;
+    return $self->_convert_where($where, 0);
+}
+
+# $ops is true for the operator hash under a field, and what is inside it.
+sub _convert_where {
+    my $self = shift;
+    my ($where, $ops) = @_;
+    my $type = ref($where) or return $where;
 
     if (blessed($where)) {
-        return $where             unless $where->isa('DBIx::QuickORM::Value');
+        return $where             unless is_marker($where);
         return undef              unless $where->kind eq 'sql' || defined $where->value;    # so SQL::Abstract writes IS NULL
         return {-value => $where} unless $where->kind eq 'sql';
         return \[$where->value, map { [undef, $_] } @{$where->binds}];
     }
 
-    return {map { ($_ => $self->convert_where($where->{$_})) } keys %$where} if $type eq 'HASH';
-    return [map { $self->convert_where($_) } @$where]                        if $type eq 'ARRAY';
-    return $where;
+    return [map { $self->_convert_where($_, $ops) } @$where] if $type eq 'ARRAY';
+    return $where unless $type eq 'HASH';
+
+    my %out;
+    for my $key (keys %$where) {
+        my $value = $where->{$key};
+        if ($ops || $key =~ m/^-/) {
+            $out{$key} = $self->_convert_where($value, $ops);
+        }
+        # {field => \1} is a boolean. SQL::Abstract would write the invalid SQL "field 1".
+        elsif (ref($value) eq 'SCALAR' && defined($$value) && $$value =~ m/^[01]\z/) {
+            $out{$key} = $$value;
+        }
+        else {
+            $out{$key} = $self->_convert_where($value, 1);
+        }
+    }
+    return \%out;
 }
-
-=head1 PRIVATE METHODS
-
-=over 4
-
-=item $builder->_check($method, \%known, \%request)
-
-Croaks naming every request key not in C<%known>.
-
-=back
-
-=cut
 
 sub _check {
     my $self = shift;
@@ -359,20 +535,6 @@ sub _check {
     my @unknown = sort grep { !$known->{$_} } keys %$request;
     croak "Unknown request key(s) for $method(): " . join(', ' => @unknown) if @unknown;
 }
-
-=pod
-
-=over 4
-
-=item ($sql, \@binds) = $builder->_from($prefix, $source, $dialect, where => $where, where_builders => \@chain, group_by => \@fields, having => $having, order_by => $order, computed => \%computed)
-
-C<$prefix>, the source's C<FROM> part, then the C<WHERE>, C<GROUP BY>,
-C<HAVING>, and C<ORDER BY> for the clauses given. With C<computed> (from
-C<_having_computed>), the C<HAVING> writes those names as their SQL.
-
-=back
-
-=cut
 
 sub _from {
     my $self = shift;
@@ -393,21 +555,6 @@ sub _from {
     return ("$sql$having$order", [@$from_binds, @$where_binds, @having_binds, @order_binds]);
 }
 
-=pod
-
-=over 4
-
-=item ($sql, \@binds) = $builder->_where_clause($source, $dialect, $where, \@chain)
-
-The C<WHERE> clause, with a leading space, or an empty string, from the first
-where builder in C<@chain> that can build it, or
-L<DBIx::QuickORM::WhereBuilder::SQLAbstract> without a chain. Croaks when
-none can. An undef or empty-string C<where> asks no builder.
-
-=back
-
-=cut
-
 my @DEFAULT_CHAIN = ('DBIx::QuickORM::WhereBuilder::SQLAbstract');
 
 sub _where_clause {
@@ -423,21 +570,6 @@ sub _where_clause {
 
     croak "No where builder can build this where: " . (ref($where) || $where);
 }
-
-=pod
-
-=over 4
-
-=item ($sql, \@binds) = $builder->_fields($dialect, $fields)
-
-The select list: C<*> for undef, or the names of an arrayref quoted as
-C<_name> does. For a hashref, each expression (a field name, an C<sql()>
-marker, or C<FUNC(field)> from C<[$func, $field]>, the field C<*> left
-unquoted) C<AS> its quoted name, sorted by name.
-
-=back
-
-=cut
 
 sub _fields {
     my $self = shift;
@@ -456,46 +588,13 @@ sub _fields {
     return (join(', ' => @sql), \@binds);
 }
 
-=pod
-
-=over 4
-
-=item ($sql, @binds) = $builder->_expr($dialect, $expr)
-
-One computed column's SQL: a field name, an C<sql()> marker, or
-C<FUNC(field)> from C<[$func, $field]>, the field C<*> left unquoted.
-
-=back
-
-=cut
-
 sub _expr {
     my $self = shift;
     my ($dialect, $expr) = @_;
-    return $self->_value(undef, $expr)                                                            if $self->_is_sql($expr);
+    return $self->_value(undef, $expr)                                                            if is_sql($expr);
     return ("$expr->[0](" . ($expr->[1] eq '*' ? '*' : $self->_name($dialect, $expr->[1])) . ')') if ref($expr) eq 'ARRAY';
     return ($self->_name($dialect, $expr));
 }
-
-=pod
-
-=over 4
-
-=item \%computed = $builder->_having_computed($dialect, $fields, $having)
-
-Each computed column's SQL and binds, C<< {$name => [$sql, @binds]} >>, an
-C<sql()> column's in parentheses, for a C<having> to name. Undef when there
-is no C<having>, no computed columns, or the dialect's C<having_uses_alias>
-is true.
-
-=item $sqla = $builder->_computed_sqla($dialect, \%computed)
-
-An L<SQL::Abstract> like C<sqla>'s that writes each name in C<%computed> as
-that column's SQL.
-
-=back
-
-=cut
 
 sub _having_computed {
     my $self = shift;
@@ -505,7 +604,7 @@ sub _having_computed {
     my %computed;
     for my $name (keys %$fields) {
         my ($sql, @binds) = $self->_expr($dialect, $fields->{$name});
-        $sql = "($sql)" if $self->_is_sql($fields->{$name});                # sql() may hold a low-precedence operator
+        $sql = "($sql)" if is_sql($fields->{$name});                # sql() may hold a low-precedence operator
         $computed{$name} = [$sql, @binds];
     }
     return \%computed;
@@ -533,35 +632,11 @@ sub _computed_sqla {
     return $sqla;
 }
 
-=pod
-
-=over 4
-
-=item $sql = $builder->_name($dialect, $name)
-
-A field name quoted through the dialect, a dot separating a qualifier.
-
-=back
-
-=cut
-
 sub _name {
     my $self = shift;
     my ($dialect, $name) = @_;
     return join '.' => map { $dialect->quote_identifier($_) } split m/\./, $name, -1;
 }
-
-=pod
-
-=over 4
-
-=item $n = $builder->_count_arg($name, $value)
-
-The value, or undef for undef. Croaks unless it is a non-negative integer.
-
-=back
-
-=cut
 
 sub _count_arg {
     my $self = shift;
@@ -571,62 +646,26 @@ sub _count_arg {
     return $value;
 }
 
-=pod
-
-=over 4
-
-=item ($sql, @binds) = $builder->_value($field, $value)
-
-C<?> and the bind for one value, or an C<sql> marker's SQL and binds.
-
-=back
-
-=cut
-
 sub _value {
     my $self = shift;
     my ($field, $value) = @_;
-    return ('?',           [$field => $value]) unless $self->_is_sql($value);
+    return ('?',           [$field => $value]) unless is_sql($value);
     return ($value->value, map { [undef, $_] } @{$value->binds});
 }
 
-=pod
-
-=over 4
-
-=item $bool = $builder->_is_sql($value)
-
-True for an C<sql> marker.
-
-=back
-
-=cut
-
-sub _is_sql { blessed($_[1]) && $_[1]->isa('DBIx::QuickORM::Value') && $_[1]->kind eq 'sql' ? 1 : 0 }
-
-=pod
-
-=over 4
-
-=item $side = $builder->_group($side)
-
-A side of C<combine_where> in parentheses when the whole side is literal SQL:
-a plain string, an C<sql> marker, or C<< \[$sql, @binds] >>. Any other side
-is returned as it is. Nothing inside a side is touched.
-
-=back
-
-=cut
 
 sub _group {
     my $self = shift;
     my ($side) = @_;
     return \["( $side )"] unless ref($side);
-    return DBIx::QuickORM::Value::sql("( " . $side->value . " )", @{$side->binds}) if $self->_is_sql($side);
+    return sql("( " . $side->value . " )", @{$side->binds}) if is_sql($side);
     return $side unless ref($side) eq 'REF' && ref($$side) eq 'ARRAY';
     my ($sql, @binds) = @$$side;
     return \["( $sql )", @binds];
 }
+
+
+no Importer;    # imported functions are not methods
 
 1;
 

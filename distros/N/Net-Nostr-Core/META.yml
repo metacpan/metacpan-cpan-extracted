@@ -6,9 +6,10 @@ build_requires:
   AnyEvent: '0'
   AnyEvent::HTTP: '0'
   Clone: '0'
+  JSON::XS: '0'
   Test2::V0: '0'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013'
+generated_by: 'ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010'
 license: gpl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -32,5 +33,5 @@ requires:
   perl: '5.016'
   strictures: '2'
 resources: {}
-version: '1.002001'
+version: '1.002002'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

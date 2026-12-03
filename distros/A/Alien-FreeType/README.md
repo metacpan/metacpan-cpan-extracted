@@ -2,7 +2,7 @@
 
 Find or build the FreeType font rendering library for Perl distributions.
 
-**Version:** 0.01. System discovery, bundled builds, native XS tests,
+**Version:** 0.02. System discovery, bundled builds, native XS tests,
 installation relocation, and archive creation have been verified on Linux.
 Other platforms have not yet been verified.
 

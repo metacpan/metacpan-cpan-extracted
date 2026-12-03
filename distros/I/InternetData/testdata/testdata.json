@@ -242,6 +242,20 @@
         "kind": "server_error",
         "retryable": true
       }
+    },
+    {
+      "name": "error-wins-over-rc",
+      "status": 403,
+      "headers": {},
+      "body": {
+        "error": "source address not allowed for this API key",
+        "rc": "NOT_LICENSED"
+      },
+      "expect": {
+        "kind": "forbidden",
+        "retryable": false,
+        "message": "source address not allowed for this API key"
+      }
     }
   ],
   "standings": [
@@ -259,7 +273,7 @@
     "mmdb"
   ],
   "bogonResponse": {
-    "why": "A bogon is answered locally, never on the network, in the shape the API answers one on a paid plan: every flag present and false, every detail object present and empty (Web IP's list empty), location, asn, company, abuse, whois and rwhois with every key empty, hostname empty, hosted_domains 0 with no domains, and is_bogon true. On a lower plan it carries more members than a served answer, so a caller must not infer a plan from it.",
+    "why": "A bogon is answered locally, never on the network, in the shape the API answers one on a paid plan: every flag present and false, every detail object present and empty (Web IP's list empty), location, asn, company, abuse, whois and rwhois with every key empty, hostname empty, reverse_ip and its deprecated twin hosted_domains 0 with no domains, and is_bogon true. On a lower plan it carries more members than a served answer, so a caller must not infer a plan from it.",
     "flagsFalse": [
       "is_vpn",
       "is_tor",
@@ -475,6 +489,10 @@
         "source": "",
         "domain": "",
         "abuse_email": ""
+      },
+      "reverse_ip": {
+        "total": 0,
+        "domains": []
       },
       "hosted_domains": {
         "total": 0,
@@ -2002,6 +2020,7 @@
           "bittorrent",
           "whois",
           "rwhois",
+          "reverse_ip",
           "hosted_domains",
           "cap_reached",
           "company",
@@ -2147,6 +2166,10 @@
           "domain": "",
           "abuse_email": ""
         },
+        "reverse_ip": {
+          "total": 0,
+          "domains": []
+        },
         "hosted_domains": {
           "total": 0,
           "domains": []
@@ -2202,6 +2225,7 @@
           "abuse",
           "whois",
           "rwhois",
+          "reverse_ip",
           "hosted_domains"
         ],
         "empty": [
@@ -2322,6 +2346,7 @@
             "bittorrent",
             "whois",
             "rwhois",
+            "reverse_ip",
             "hosted_domains",
             "company",
             "abuse"
@@ -2443,6 +2468,7 @@
             "bittorrent",
             "whois",
             "rwhois",
+            "reverse_ip",
             "hosted_domains",
             "company",
             "abuse"
@@ -2564,6 +2590,7 @@
             "bittorrent",
             "whois",
             "rwhois",
+            "reverse_ip",
             "hosted_domains",
             "company",
             "abuse"
@@ -2753,6 +2780,10 @@
           "domain": "",
           "abuse_email": ""
         },
+        "reverse_ip": {
+          "total": 0,
+          "domains": []
+        },
         "hosted_domains": {
           "total": 0,
           "domains": []
@@ -2808,6 +2839,7 @@
           "abuse",
           "whois",
           "rwhois",
+          "reverse_ip",
           "hosted_domains"
         ],
         "empty": [
@@ -2828,8 +2860,329 @@
       }
     },
     {
+      "name": "paid-every-detail",
+      "why": "A paid plan with every flag true and every detail object populated, each member a value no other member holds, so a decoder that reads one member into another, or one detail object for another, fails.",
+      "call": "lookup",
+      "target": "146.70.116.130",
+      "status": 200,
+      "body": {
+        "ip": "146.70.116.130",
+        "is_bogon": false,
+        "is_vpn": true,
+        "is_tor": true,
+        "is_relay": true,
+        "is_resproxy": true,
+        "is_dcproxy": true,
+        "is_mobproxy": true,
+        "is_pubproxy": true,
+        "is_hosting": true,
+        "is_cdn": true,
+        "is_bot": true,
+        "is_anycast": true,
+        "is_carrier": true,
+        "is_satellite": true,
+        "is_ssh": true,
+        "is_smtp": true,
+        "is_web": true,
+        "is_dns_resolver": true,
+        "is_bittorrent": true,
+        "location": {
+          "continent": "EU",
+          "continent_name": "Europe",
+          "country": "AT",
+          "country_name": "Austria",
+          "timezone": "Europe/Vienna",
+          "currency_code": "EUR",
+          "currency_name": "Euro",
+          "currency_symbol": "€",
+          "flag_emoji": "🇦🇹",
+          "flag_unicode": "U+1F1E6 U+1F1F9",
+          "region": "Vienna",
+          "region_code": "AT-9",
+          "city": "Vienna",
+          "postal_code": "1230",
+          "latitude": 48.20849,
+          "longitude": 16.37208,
+          "accuracy_radius": 10,
+          "geoname_id": "2761369",
+          "dma_code": "",
+          "last_changed": "2026-10-06"
+        },
+        "vpn": {
+          "provider": "mullvad",
+          "provider_name": "Mullvad",
+          "confidence": "high",
+          "last_seen": "2026-11-13"
+        },
+        "tor": {
+          "provider": "torproject",
+          "provider_name": "Tor Project",
+          "confidence": "medium",
+          "last_seen": "2026-11-14"
+        },
+        "relay": {
+          "provider": "icloud_private_relay",
+          "provider_name": "iCloud Private Relay",
+          "confidence": "low",
+          "last_seen": "2026-11-15"
+        },
+        "resproxy": {
+          "provider": "oxylabs",
+          "provider_name": "Oxylabs",
+          "first_seen": "2026-09-01",
+          "last_seen": "2026-11-16",
+          "hits": 41,
+          "hits_days_pct": 57,
+          "providers_num": 3
+        },
+        "dcproxy": {
+          "provider": "webshare",
+          "provider_name": "Webshare",
+          "first_seen": "2026-09-02",
+          "last_seen": "2026-11-17",
+          "hits": 42,
+          "hits_days_pct": 58,
+          "providers_num": 4
+        },
+        "mobproxy": {
+          "provider": "soax",
+          "provider_name": "SOAX",
+          "first_seen": "2026-09-03",
+          "last_seen": "2026-11-18",
+          "hits": 43,
+          "hits_days_pct": 59,
+          "providers_num": 5
+        },
+        "pubproxy": {
+          "entry": true,
+          "exit": false,
+          "protocols": [
+            "http",
+            "socks5"
+          ],
+          "num_ports": 6,
+          "num_proxies": 7,
+          "last_seen": "2026-11-19",
+          "last_usable": "2026-11-08"
+        },
+        "hosting": {
+          "provider": "m247",
+          "provider_name": "M247",
+          "confidence": "high",
+          "last_seen": "2026-11-20"
+        },
+        "cdn": {
+          "provider": "cloudflare",
+          "provider_name": "Cloudflare",
+          "confidence": "medium",
+          "last_seen": "2026-11-21"
+        },
+        "bot": {
+          "provider": "google",
+          "provider_name": "Google",
+          "agents": [
+            "Google-CloudVertexBot",
+            "GoogleOther",
+            "Googlebot"
+          ],
+          "categories": [
+            "ai_search",
+            "other",
+            "search_engine"
+          ],
+          "verified": true,
+          "identity": "verified",
+          "verified_by": "list",
+          "confidence": "high",
+          "first_seen": "2026-11-21",
+          "last_seen": "2026-11-21"
+        },
+        "carrier": {
+          "name": "Magenta Telekom",
+          "mcc": "232",
+          "mnc": "03",
+          "country": "AT",
+          "confidence": "low"
+        },
+        "satellite": {
+          "provider": "starlink",
+          "provider_name": "Starlink",
+          "orbit": "leo",
+          "segment": "consumer",
+          "country": "US",
+          "asn": 14593,
+          "confidence": "medium"
+        },
+        "ssh": {
+          "port": 2222,
+          "banner": "SSH-2.0-OpenSSH_9.6",
+          "host_key_fp": "SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8",
+          "session_ok": true,
+          "first_seen": "2026-09-04",
+          "last_seen": "2026-11-22"
+        },
+        "smtp": {
+          "port": 587,
+          "banner": "220 mail.example.net ESMTP",
+          "session_ok": false,
+          "first_seen": "2026-09-05",
+          "last_seen": "2026-11-23"
+        },
+        "web": [
+          {
+            "port": 8443,
+            "tls_ok": true,
+            "session_ok": false,
+            "status_code": 403,
+            "server": "nginx",
+            "location": "https://www.example.net/",
+            "title": "Forbidden",
+            "cert_subject_cn": "www.example.net",
+            "cert_subject_o": "Example Net",
+            "cert_issuer_dn": "CN=R11,O=Let's Encrypt,C=US",
+            "cert_browser_trusted": true,
+            "tls_version": "TLS1.3",
+            "first_seen": "2026-09-06",
+            "last_seen": "2026-11-24"
+          }
+        ],
+        "dns_resolver": {
+          "port": 53,
+          "recursion_available": true,
+          "rcode": 0,
+          "answer_correct": true,
+          "first_seen": "2026-08-09",
+          "last_seen": "2026-11-07"
+        },
+        "bittorrent": {
+          "verified": true,
+          "id_matches_ip": false,
+          "first_seen": "2026-10-21",
+          "last_seen": "2026-11-12",
+          "last_reachable": "",
+          "days_seen": 19,
+          "num_ports": 84,
+          "peak_num_ports": 9,
+          "indexer": false,
+          "clients": [
+            "qBittorrent"
+          ]
+        },
+        "asn": {
+          "asn": 9009,
+          "name": "M247 Europe SRL",
+          "domain": "m247global.com",
+          "type": "hosting",
+          "prefix": "146.70.116.0/24",
+          "country": "RO",
+          "rpki_status": "not_found"
+        },
+        "company": {
+          "name": "M247 LTD Vienna Infrastructure",
+          "domain": "m247.ro",
+          "type": "hosting",
+          "country": "AT"
+        },
+        "hostname": "",
+        "abuse": {
+          "email": "abuse@m247.ro",
+          "name": "M247 Europe",
+          "phone": "",
+          "address": "Sos. Fabrica de Glucoza, Nr 11B, etaj 1, Sector 2, Bucuresti Romania",
+          "country": "AT",
+          "network": "146.70.116.0-146.70.116.255",
+          "validated": false,
+          "unvalidated_since": ""
+        },
+        "whois": {
+          "id": "M247-LTD-Vienna",
+          "name": "M247 Vienna",
+          "org": "ORG-MES59-RIPE",
+          "country": "AT",
+          "status": "LEGACY",
+          "source": "ripe",
+          "domain": "m247.ro",
+          "abuse_email": "abuse@m247.ro",
+          "asn": 9009
+        },
+        "rwhois": {
+          "id": "",
+          "name": "",
+          "country": "",
+          "source": "",
+          "domain": "",
+          "abuse_email": ""
+        },
+        "reverse_ip": {
+          "total": 0,
+          "domains": []
+        },
+        "hosted_domains": {
+          "total": 0,
+          "domains": []
+        },
+        "cap_reached": false
+      },
+      "expect": {
+        "present": {
+          "ip": "146.70.116.130",
+          "is_bogon": false,
+          "is_vpn": true,
+          "is_tor": true,
+          "is_relay": true,
+          "is_resproxy": true,
+          "is_dcproxy": true,
+          "is_mobproxy": true,
+          "is_pubproxy": true,
+          "is_hosting": true,
+          "is_cdn": true,
+          "is_bot": true,
+          "is_anycast": true,
+          "is_carrier": true,
+          "is_satellite": true,
+          "is_ssh": true,
+          "is_smtp": true,
+          "is_web": true,
+          "is_dns_resolver": true,
+          "is_bittorrent": true,
+          "hostname": "",
+          "cap_reached": false
+        },
+        "objects": [
+          "location",
+          "vpn",
+          "tor",
+          "relay",
+          "resproxy",
+          "dcproxy",
+          "mobproxy",
+          "pubproxy",
+          "hosting",
+          "cdn",
+          "bot",
+          "carrier",
+          "satellite",
+          "ssh",
+          "smtp",
+          "web",
+          "dns_resolver",
+          "bittorrent",
+          "asn",
+          "company",
+          "abuse",
+          "whois",
+          "rwhois",
+          "reverse_ip",
+          "hosted_domains"
+        ],
+        "empty": [],
+        "absent": [],
+        "absentIn": {}
+      }
+    },
+    {
       "name": "paid-services",
-      "why": "A paid answer for an address in the Services tables: each flag true has its detail, Web IP's a list, and hosted_domains its count and 10 most popular domains.",
+      "why": "A paid answer for an address in the Services tables: each flag true has its detail, Web IP's a list, and reverse_ip (and its deprecated twin hosted_domains) its count and 10 most popular domains.",
       "call": "lookup",
       "target": "1.1.1.1",
       "status": 200,
@@ -2983,6 +3336,21 @@
           "domain": "",
           "abuse_email": ""
         },
+        "reverse_ip": {
+          "total": 23427,
+          "domains": [
+            "lomalinda-ca.gov",
+            "vetusware.com",
+            "rentspb.com",
+            "getshifter.net",
+            "worldteach.org",
+            "anne-sexton.net",
+            "greatukrainians.com.ua",
+            "getusinfo.com",
+            "medicinanet.com.br",
+            "imgup.net"
+          ]
+        },
         "hosted_domains": {
           "total": 23427,
           "domains": [
@@ -3049,6 +3417,7 @@
           "abuse",
           "whois",
           "rwhois",
+          "reverse_ip",
           "hosted_domains"
         ],
         "empty": [
@@ -3204,6 +3573,10 @@
           "domain": "",
           "abuse_email": ""
         },
+        "reverse_ip": {
+          "total": 0,
+          "domains": []
+        },
         "hosted_domains": {
           "total": 0,
           "domains": []
@@ -3259,6 +3632,7 @@
           "abuse",
           "whois",
           "rwhois",
+          "reverse_ip",
           "hosted_domains"
         ],
         "empty": [
@@ -3325,6 +3699,7 @@
           "peers",
           "num_downstreams",
           "downstreams",
+          "reverse_asn",
           "hosted_domains",
           "cap_reached"
         ]
@@ -3428,6 +3803,13 @@
           3210,
           3503
         ],
+        "reverse_asn": {
+          "total": 51759,
+          "domains": [
+            "fotopedia.com",
+            "kissfm.ro"
+          ]
+        },
         "hosted_domains": {
           "total": 51759,
           "domains": [
@@ -3465,6 +3847,7 @@
           "upstreams",
           "peers",
           "downstreams",
+          "reverse_asn",
           "hosted_domains"
         ],
         "empty": [],
@@ -3523,6 +3906,7 @@
             "peers",
             "num_downstreams",
             "downstreams",
+            "reverse_asn",
             "hosted_domains"
           ]
         }
@@ -3530,7 +3914,7 @@
     },
     {
       "name": "domain-free-answer",
-      "why": "A domain on the free plan: whether it is registered and which record types it has; the records themselves, the network on each address, its co-hosted domains, its IP ranges, Disposable Domain, its home page, redirects and backlinks are absent.",
+      "why": "A domain on the free plan: whether it is registered and which record types it has; the records themselves, the network on each address, its co-hosted domains, the domains naming it their nameserver or mail server, its company, its IP ranges, Disposable Domain, its home page, redirects and backlinks are absent.",
       "call": "lookupDomain",
       "target": "example.com",
       "status": 200,
@@ -3559,7 +3943,11 @@
           "is_disposable",
           "dns",
           "hosting",
+          "reverse_ip",
           "cohosted_domains",
+          "reverse_ns",
+          "reverse_mx",
+          "company",
           "ip_ranges",
           "disposable",
           "web",
@@ -3571,7 +3959,7 @@
     },
     {
       "name": "domain-paid-answer",
-      "why": "A domain on a paid plan: the records, the network announcing each address, the other domains on its first IPv4 address, its organization's IP ranges, is_disposable, its home page, and the domains whose home page redirects or links to it.",
+      "why": "A domain on a paid plan: the records, the network announcing each address, the other domains on its first IPv4 address, the domains naming it their nameserver or mail server (none and one, itself left out), the company IP Company names by it, its organization's IP ranges, is_disposable, its home page, and the domains whose home page redirects or links to it.",
       "call": "lookupDomain",
       "target": "example.com",
       "status": 200,
@@ -3642,6 +4030,15 @@
             }
           }
         ],
+        "reverse_ip": {
+          "ip": "192.0.2.10",
+          "total": 3,
+          "domains": [
+            "example.net",
+            "example.org",
+            "shop.example"
+          ]
+        },
         "cohosted_domains": {
           "ip": "192.0.2.10",
           "total": 3,
@@ -3650,6 +4047,22 @@
             "example.org",
             "shop.example"
           ]
+        },
+        "reverse_ns": {
+          "total": 0,
+          "domains": []
+        },
+        "reverse_mx": {
+          "total": 1,
+          "domains": [
+            "example.net"
+          ]
+        },
+        "company": {
+          "name": "Example Corp",
+          "domain": "example.com",
+          "type": "business",
+          "country": "US"
         },
         "ip_ranges": {
           "domain": "example.com",
@@ -3709,7 +4122,11 @@
         "objects": [
           "dns",
           "hosting",
+          "reverse_ip",
           "cohosted_domains",
+          "reverse_ns",
+          "reverse_mx",
+          "company",
           "ip_ranges",
           "disposable",
           "web",
@@ -3762,7 +4179,11 @@
             "is_disposable",
             "dns",
             "hosting",
+            "reverse_ip",
             "cohosted_domains",
+            "reverse_ns",
+            "reverse_mx",
+            "company",
             "ip_ranges",
             "disposable",
             "web",
@@ -7659,6 +8080,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 0
+          },
           "hosted_domains": {
             "total": 0
           }
@@ -7823,6 +8247,9 @@
             "source": "",
             "domain": "",
             "abuse_email": ""
+          },
+          "reverse_ip": {
+            "total": 23427
           },
           "hosted_domains": {
             "total": 23427
@@ -8099,6 +8526,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 0
+          },
           "hosted_domains": {
             "total": 0
           }
@@ -8250,6 +8680,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 0
+          },
           "hosted_domains": {
             "total": 0
           }
@@ -8399,6 +8832,9 @@
             "source": "",
             "domain": "",
             "abuse_email": ""
+          },
+          "reverse_ip": {
+            "total": 0
           },
           "hosted_domains": {
             "total": 0
@@ -8550,6 +8986,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 0
+          },
           "hosted_domains": {
             "total": 0
           }
@@ -8699,6 +9138,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 0
+          },
           "hosted_domains": {
             "total": 0
           }
@@ -8847,6 +9289,9 @@
             "source": "",
             "domain": "",
             "abuse_email": ""
+          },
+          "reverse_ip": {
+            "total": 0
           },
           "hosted_domains": {
             "total": 0
@@ -9003,6 +9448,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 0
+          },
           "hosted_domains": {
             "total": 0
           }
@@ -9158,6 +9606,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 0
+          },
           "hosted_domains": {
             "total": 0
           }
@@ -9311,6 +9762,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 0
+          },
           "hosted_domains": {
             "total": 0
           }
@@ -9462,6 +9916,9 @@
             "source": "",
             "domain": "",
             "abuse_email": ""
+          },
+          "reverse_ip": {
+            "total": 0
           },
           "hosted_domains": {
             "total": 0
@@ -9615,6 +10072,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 0
+          },
           "hosted_domains": {
             "total": 0
           }
@@ -9766,6 +10226,9 @@
             "source": "",
             "domain": "",
             "abuse_email": ""
+          },
+          "reverse_ip": {
+            "total": 0
           },
           "hosted_domains": {
             "total": 0
@@ -9920,6 +10383,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 0
+          },
           "hosted_domains": {
             "total": 0
           }
@@ -10071,6 +10537,9 @@
             "source": "",
             "domain": "",
             "abuse_email": ""
+          },
+          "reverse_ip": {
+            "total": 0
           },
           "hosted_domains": {
             "total": 0
@@ -10224,6 +10693,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 0
+          },
           "hosted_domains": {
             "total": 0
           }
@@ -10375,6 +10847,9 @@
             "source": "",
             "domain": "",
             "abuse_email": ""
+          },
+          "reverse_ip": {
+            "total": 0
           },
           "hosted_domains": {
             "total": 0
@@ -10528,6 +11003,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 0
+          },
           "hosted_domains": {
             "total": 0
           }
@@ -10679,6 +11157,9 @@
             "source": "",
             "domain": "",
             "abuse_email": ""
+          },
+          "reverse_ip": {
+            "total": 0
           },
           "hosted_domains": {
             "total": 0
@@ -10974,6 +11455,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 0
+          },
           "hosted_domains": {
             "total": 0
           }
@@ -11123,6 +11607,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 0
+          },
           "hosted_domains": {
             "total": 0
           }
@@ -11271,6 +11758,9 @@
             "source": "",
             "domain": "",
             "abuse_email": ""
+          },
+          "reverse_ip": {
+            "total": 0
           },
           "hosted_domains": {
             "total": 0
@@ -11434,6 +11924,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 0
+          },
           "hosted_domains": {
             "total": 0
           }
@@ -11584,6 +12077,9 @@
             "source": "",
             "domain": "",
             "abuse_email": ""
+          },
+          "reverse_ip": {
+            "total": 0
           },
           "hosted_domains": {
             "total": 0
@@ -11736,6 +12232,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 0
+          },
           "hosted_domains": {
             "total": 0
           }
@@ -11887,6 +12386,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 0
+          },
           "hosted_domains": {
             "total": 0
           }
@@ -12037,6 +12539,9 @@
             "source": "",
             "domain": "",
             "abuse_email": ""
+          },
+          "reverse_ip": {
+            "total": 0
           },
           "hosted_domains": {
             "total": 0
@@ -12191,6 +12696,9 @@
             "source": "",
             "domain": "",
             "abuse_email": ""
+          },
+          "reverse_ip": {
+            "total": 0
           },
           "hosted_domains": {
             "total": 0
@@ -12375,6 +12883,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 0
+          },
           "hosted_domains": {
             "total": 0
           }
@@ -12557,6 +13068,9 @@
             "source": "",
             "domain": "",
             "abuse_email": ""
+          },
+          "reverse_ip": {
+            "total": 0
           },
           "hosted_domains": {
             "total": 0
@@ -12741,6 +13255,9 @@
             "source": "",
             "domain": "",
             "abuse_email": ""
+          },
+          "reverse_ip": {
+            "total": 0
           },
           "hosted_domains": {
             "total": 0
@@ -12928,6 +13445,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 0
+          },
           "hosted_domains": {
             "total": 0
           }
@@ -13079,6 +13599,9 @@
             "source": "",
             "domain": "",
             "abuse_email": ""
+          },
+          "reverse_ip": {
+            "total": 0
           },
           "hosted_domains": {
             "total": 0
@@ -13406,6 +13929,9 @@
             "source": "",
             "domain": "",
             "abuse_email": ""
+          },
+          "reverse_ip": {
+            "total": 0
           },
           "hosted_domains": {
             "total": 0
@@ -13741,6 +14267,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 0
+          },
           "hosted_domains": {
             "total": 0
           }
@@ -13953,6 +14482,9 @@
             "domain": "",
             "abuse_email": ""
           },
+          "reverse_ip": {
+            "total": 23427
+          },
           "hosted_domains": {
             "total": 23427
           }
@@ -14125,6 +14657,9 @@
             "source": "",
             "domain": "",
             "abuse_email": ""
+          },
+          "reverse_ip": {
+            "total": 23427
           },
           "hosted_domains": {
             "total": 23427

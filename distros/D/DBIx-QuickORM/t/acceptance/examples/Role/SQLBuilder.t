@@ -14,21 +14,30 @@ use DBIx::QuickORM::Test::Examples;
 package My::Recorder {
     use parent 'DBIx::QuickORM::SQLBuilder::SQLAbstract';
     our @CALLS;
-    for my $method (qw/select update combine_where/) {
+    for my $method (qw/select count update delete combine_where/) {
         no strict 'refs';
         my $super = "DBIx::QuickORM::SQLBuilder::SQLAbstract::$method";
         *{$method} = sub { my $self = shift; push @CALLS => [$method, @_]; $self->$super(@_) };
     }
 }
 
+# The request the handle sent, then the one the example shows, are the same.
+sub same_request {
+    my ($method, $name)  = @_;
+    my ($sent,   $shown) = grep { $_->[0] eq $method } @My::Recorder::CALLS;
+    my $args = $method eq 'combine_where' ? 1 : $method eq 'update' ? 4 : 3;
+    is([@{$sent}[0 .. $args - 1]],   [@{$shown}[0 .. $args - 1]],    "$name: the same arguments");
+    is({@{$sent}[$args .. $#$sent]}, {@{$shown}[$args .. $#$shown]}, "$name: the same request");
+}
+
 do_for_pg {
     my ($db) = @_;
     $db->connect->do($SCHEMA);
     my %credentials = (dsn => $db->connect_string, user => $db->username, pass => $db->password);
+    $db->connect->do("INSERT INTO users (name) VALUES ('Bob')");
 
     # SYNOPSIS
     {
-        $db->connect->do("INSERT INTO users (name) VALUES ('Bob')");
         my @statements;
         my $guard = on_execute { push @statements => $_[0] };
 
@@ -59,55 +68,57 @@ do_for_pg {
             sql_builder => 'My::SQLBuilder',    # a class name or an object
         );
 
-        # runs: /* my-app */ SELECT ... FROM "users" WHERE ( "name" = ? )
-        my @bobs = $orm->handle('users')
-            ->where({name => 'Bob'})
-            ->all;
+        # /* my-app */ SELECT ... FROM "users" WHERE ( "name" = ? )
+        my @bobs = $orm->handle('users')->where({name => 'Bob'})->all;
 
-        isa_ok($orm->sql_builder, ['My::SQLBuilder'], "the ORM built the builder from its class");
         is(scalar(@bobs), 1, "the handle found the row through it");
         like($statements[-1], qr{^/\* my-app \*/ SELECT .* FROM "users" WHERE \( "name" = \? \)$}, "the SELECT went through the builder");
-        $db->connect->do('DELETE FROM users');
     }
 
     my $orm = DBIx::QuickORM->new(credentials => \%credentials, sql_builder => 'My::Recorder');
-    $orm->insert(users => {name => 'Bob'});
 
     # select
     {
         local @My::Recorder::CALLS;
 
-        my $h = $orm->handle('users')
-            ->fields(['name'])
-            ->where({name => 'Bob'})
-            ->order_by('name')
-            ->limit(10);
+        my $h = $orm->handle('users')->fields(['name'])->where({name => 'Bob'})->order_by('name')->limit(10);
 
         my @bobs = $h->all;
 
-        # asks the SQL builder for
+        # The handle asks the SQL builder for this:
         my ($sql, $binds) = $orm->sql_builder->select(
             $h->source,
             $orm->connection->dialect,
-            fields         => ['name', 'id'],    # the handle adds the primary key
+            fields         => ['name', 'id'],         # the handle adds the primary key
             where          => {name => 'Bob'},
             where_builders => $orm->where_builders,
             order_by       => 'name',
             limit          => 10,
         );
 
-        is(scalar(@My::Recorder::CALLS), 2, "the handle asked once, the example once");
-        my ($sent, $shown) = @My::Recorder::CALLS;
-        is([@{$sent}[0 .. 2]], [@{$shown}[0 .. 2]], "same method, source, and dialect");
-        is({@{$sent}[3 .. $#$sent]}, {@{$shown}[3 .. $#$shown]}, "the request the handle sent is the one shown");
-        is($sql, 'SELECT "name", "id" FROM "users" WHERE ( "name" = ? ) ORDER BY "name" LIMIT 10', "the SQL");
-        is(scalar(@bobs), 1, "the handle found Bob");
+        same_request(select => 'select');
+    }
+
+    # count
+    {
+        local @My::Recorder::CALLS;
+
+        my $n = $orm->handle('users')->where({name => 'Bob'})->count;
+
+        # The handle asks the SQL builder for this:
+        my ($sql, $binds) = $orm->sql_builder->count(
+            $orm->handle('users')->source,
+            $orm->connection->dialect,
+            where          => {name => 'Bob'},
+            where_builders => $orm->where_builders,
+        );
+
+        same_request(count => 'count');
     }
 
     # update
     {
-        my $uid = $orm->handle('users')->first->field('id');
-        $orm->insert(posts => {id => 7, user_id => $uid, title => 'Seven', views => 3});
+        $orm->insert(posts => {id => 7, user_id => $orm->handle('users')->first->field('id'), title => 'Seven'});
         local @My::Recorder::CALLS;
 
         use DBIx::QuickORM::Value qw/sql/;
@@ -115,47 +126,51 @@ do_for_pg {
         my $h = $orm->handle('posts')->where({id => 7});
         $h->update({views => sql('views + ?', 1)});
 
-        # asks the SQL builder for
+        # The handle asks the SQL builder for this:
         my ($sql, $binds) = $orm->sql_builder->update(
             $h->source,
             $orm->connection->dialect,
-            {views => sql('views + ?', 1)},    # sql and binary markers as given
+            {views => sql('views + ?', 1)},
             where          => {id => 7},
             where_builders => $orm->where_builders,
         );
 
-        is($orm->handle('posts')->where({id => 7})->data_only->first->{views}, 4, "post 7 was updated by the marker's SQL");
+        same_request(update => 'update');
+    }
 
-        my @updates = grep { $_->[0] eq 'update' } @My::Recorder::CALLS;
-        is(scalar(@updates), 2, "the handle asked once, the example once");
-        my ($sent, $shown) = @updates;
-        is($sent, $shown, "the request the handle sent is the one shown");
-        is($sent->[3]->{views}->kind, 'sql', "the marker reached the builder as given");
-        is($sql, 'UPDATE "posts" SET "views" = views + ? WHERE ( "id" = ? )', "the SQL");
+    # delete
+    {
+        local @My::Recorder::CALLS;
+
+        $orm->handle('posts')->where({views => 0})->delete;
+
+        # The handle asks the SQL builder for this:
+        my ($sql, $binds) = $orm->sql_builder->delete(
+            $orm->handle('posts')->source,
+            $orm->connection->dialect,
+            where          => {views => 0},
+            where_builders => $orm->where_builders,
+        );
+
+        same_request(delete => 'delete');
     }
 
     # combine_where
     {
         local @My::Recorder::CALLS;
 
-        my $either = $orm->handle('users')
-            ->where({name => 'Bob'})
-            ->or({name => 'Ann'});
+        my $either = $orm->handle('users')->where({name => 'Bob'})->or({name => 'Ann'});
 
-        # asks the SQL builder for
+        # The handle asks the SQL builder for this:
         my $where = $orm->sql_builder->combine_where(
             op    => 'or',
             left  => {name => 'Bob'},
             right => {name => 'Ann'},
         );
         # the default builder: {-or => [{name => 'Bob'}, {name => 'Ann'}]}
-        # which becomes $either->where
 
-        my ($sent, $shown) = @My::Recorder::CALLS;
-        is({@{$sent}[1 .. $#$sent]}, {@{$shown}[1 .. $#$shown]}, "the request the handle sent is the one shown");
-        is($where,          {-or => [{name => 'Bob'}, {name => 'Ann'}]}, "the default builder's result");
-        is($either->where,  $where,                                      "the new handle's where");
-        is($either->count,  1,                                           "it runs");
+        same_request(combine_where => 'combine_where');
+        is($where, {-or => [{name => 'Bob'}, {name => 'Ann'}]}, "the default builder's result");
     }
 };
 

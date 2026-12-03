@@ -65,11 +65,13 @@ subtest cycles => sub {
 
 subtest resolve => sub {
     my $got = $build->($pg, $table->('t', {name => 'n', db_type => {any_mysql => 'int', postgresql => 'int4'}, collate => {postgresql => 'C'}}));
-    like($got->[0],                                                                                              qr/"n" int4 COLLATE "C"/,                                                             "Types and collations are picked for the dialect");
+    like($got->[0], qr/"n" int4 COLLATE "C"/, "Types and collations are picked for the dialect");
     like(dies { $build->($sq, $table->('t', {name => 'n', db_type => 'int', collate => {postgresql => 'C'}})) }, qr/The column 'n' of the table 't' has no collation for SQLite/,                      "A missing collation croaks");
     like(dies { $build->($sq, $table->('t', {name => 'n', db_type => {postgresql => 'int4'}})) },                qr/The column 'n' has no type for SQLite/,                                            "as does a missing type");
-    like(dies { $build->($sq, raw('r', {postgresql => 'x'}, [])) },                                              qr/The table 'r' gives no SQL for the SQLite dialect: give it, or 'sqlite => undef'/, "and missing raw SQL");
-    like(dies { $build->($sq, $table->('t'), $table->('t')) },                                                   qr/The table 't' is defined twice/,                                                   "Two definitions of a table croak");
+    like(dies { $build->($sq, raw('r', {postgresql => 'x'}, [])) },                                              qr/The table 'r' gives no SQL for the SQLite dialect\. Give SQL for it, or 'sqlite => undef'/, "and missing raw SQL");
+    is($build->($pg, raw('r', {any => "CREATE TABLE r (a int)\n"},  [])), ['CREATE TABLE r (a int)'], "Raw SQL loses trailing whitespace, as from a heredoc");
+    is($build->($pg, raw('r', {any => "CREATE TABLE r (a int);\n"}, [])), ['CREATE TABLE r (a int)'], "and a trailing semicolon");
+    like(dies { $build->($sq, $table->('t'), $table->('t')) }, qr/The table 't' is defined twice/, "Two definitions of a table croak");
 };
 
 subtest views => sub {
@@ -89,14 +91,15 @@ subtest orm_level => sub {
     my $orm = {
         settings   => [['search_path', 'app']],
         extensions => ['pgcrypto'],
-        sql        => [{sql => {any => \'SELECT 1;'}, after => 0}, {sql => {sqlite => 'SELECT 2'}, after => 0}, {sql => {any => 'SELECT 3'}, after => 1}],
+        header     => [{any => \'SELECT 1;'}, {sqlite => 'SELECT 2'}],
+        footer     => [{any => 'SELECT 3'}],
     };
     my $t   = $table->('t', {name => 'm', enum => 'mood'});
     my $got = [DBIx::QuickORM::Process::BuildSchema->new(dialect => $pg, tables => [$t, view('v', 'SELECT 9', [])], orm => $orm, namespace => 'BST::ORM')->statements];
     is(
         $got,
         [q{SET search_path = 'app'}, 'CREATE EXTENSION IF NOT EXISTS "pgcrypto"', q{CREATE TYPE "mood" AS ENUM ('a', 'b')}, 'SELECT 1', 'CREATE TABLE "t" ("id" integer, "m" "mood", PRIMARY KEY ("id"))', 'CREATE VIEW "v" AS SELECT 9', 'SELECT 3'],
-        "Settings, extensions, enums, SQL, tables, views, then SQL given after, other databases' SQL left out"
+        "Settings, extensions, enums, the header, tables, views, then the footer, other databases' SQL left out"
     );
 
     my $sqlite = [DBIx::QuickORM::Process::BuildSchema->new(dialect => $sq, tables => [$t], orm => {%$orm, extensions => [], settings => []}, namespace => 'BST::ORM')->statements];
@@ -206,21 +209,21 @@ subtest handle_views => sub {
     is($map->{jv}->{fields}->{twice}->{db_type}, 'integer',                 "a computed one takes the type given in columns");
 
     my $missing = view('jv', {any => sub { $_[0]->handle('u')->fields({twice => \'n * 2'}) }}, ['u']);
-    like(dies { DBIx::QuickORM::Process::BuildSchema->new(dialect => $sq, tables => [@tables, $missing])->map_tables }, qr/The view 'jv' selects 'twice', which no table field gives: give the column type in 'columns'/, "An untraced column without a type croaks");
+    like(dies { DBIx::QuickORM::Process::BuildSchema->new(dialect => $sq, tables => [@tables, $missing])->map_tables }, qr/The view 'jv' selects 'twice', which no table column gives\. Give the column type in 'columns'/, "An untraced column without a type croaks");
 };
 
 subtest groups => sub {
-    my $orm    = {settings => [], extensions => [], sql => [{sql => {any => 'SELECT 3'}, after => 1}]};
+    my $orm    = {settings => [], extensions => [], footer => [{any => 'SELECT 3'}]};
     my @groups = DBIx::QuickORM::Process::BuildSchema->new(
         dialect   => $pg,
         orm       => $orm,
         namespace => 'BST::ORM',
         tables    => [$table->('a', {name => 'm', enum => 'one'}), $table->('b', {name => 'a', db_type => 'integer', references => {table => 'a', column => 'id'}}), view('v', 'SELECT 1', [])],
     )->groups;
-    is([map { scalar @$_ } @groups], [1, 1, 1, 1, 1], "The statements before the tables, each table, each view, and the SQL after, each a group");
+    is([map { scalar @$_ } @groups], [1, 1, 1, 1, 1], "The statements before the tables, each table, each view, and the footer, each a group");
     like($groups[0]->[0], qr/^CREATE TYPE/, "the enum first");
     like($groups[3]->[0], qr/^CREATE VIEW/, "a view after the tables");
-    is($groups[4], ['SELECT 3'], "the SQL after last");
+    is($groups[4], ['SELECT 3'], "the footer last");
 
     my @pretty = DBIx::QuickORM::Process::BuildSchema->new(dialect => $pg, tables => [$table->('a')], pretty => 1)->statements;
     like($pretty[0], qr/^CREATE TABLE "a" \(\n    "id"\s+integer\b/, "pretty reaches the tables");

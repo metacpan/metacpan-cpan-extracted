@@ -3,7 +3,7 @@ package Developer::Dashboard::EnvInclude;
 use strict;
 use warnings;
 
-our $VERSION = '6.31';
+our $VERSION = '6.33';
 
 use File::Spec;
 use Developer::Dashboard::DirEntries qw(sorted_dir_entries);

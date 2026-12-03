@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::Type;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Carp qw/croak/;
 use Storable();
@@ -19,219 +19,16 @@ DBIx::QuickORM::Role::Type - The interface for field types.
 
 =head1 DESCRIPTION
 
-A type converts between the raw value a database stores and the inflated
-value Perl code works with. A type is a class used through class methods. The
-map names it by class (a field's C<orm_type>) and never holds objects. A type
-needs C<inflate> and C<deflate>. This role supplies defaults for its other
-methods.
-
-The CRUD operations deflate the values they send (see
-L<DBIx::QuickORM/"CRUD operations">), and row objects inflate field values
-when they are read (see L<DBIx::QuickORM::Role::Row>). NULL is never passed to
-C<inflate> or C<deflate>.
-
-C<inflate> and C<deflate> get the map's record for the field and the
-L<DBIx::QuickORM::Connection>, which gives the dialect
-(C<< $conn->dialect >>) and the time zone (C<< $conn->time_zone >>).
-
-A field record has C<table> and C<name> (the field's own), C<affinity>,
-C<db_type>, C<type>, C<size>, C<orm_type> (this type's class), the hints
-C<format> and C<generate>, and the scan facts C<db_fills> and
-C<db_refuses_value>.
-Any key may be missing. A hand-written record may have only some of them.
-C<_for_field> turns C<table> and C<name> into text for croaks.
-
-For C<autotype>, a type claims fields with C<base_types>, the base C<type>
-names it takes, or C<matches($field_name, \%field, $dialect)>, for fields
-known by name (the SYNOPSIS shows C<matches>):
-
-    # claims every inet column
-    sub base_types { 'inet' }
-
-It needs at least one of the two. A type used only through
-C<types> needs neither. This role provides neither.
-
-=head2 Cached inflated values
-
-A row hands every reader a value of its own, so code changing a value it read
-cannot change what the next reader gets. The type says how with
-C<inflated_is_immutable_for_cache>, C<inflate_on_each_read>, and
-C<clone_inflated>.
-
-A custom type takes one of three paths:
-
-=over 4
-
-=item *
-
-It inflates to values nobody can change (plain strings, or objects that
-hand out copies to change, as L<DBIx::QuickORM::Type::DateTime::Lazy>
-does) and declares C<inflated_is_immutable_for_cache> true.
-
-=item *
-
-It declares C<inflate_on_each_read> true when inflating the raw value again
-is cheaper than copying an inflated one. Rows then inflate on every read and
-cache nothing for the field. L<DBIx::QuickORM::Type::JSON> does this: decoding
-JSON text was faster than deep-copying the decoded data at every size
-measured, from 23 bytes to 6 KB.
-
-=item *
-
-It leaves both false (the default). Rows cache the inflated value and hand out
-C<clone_inflated> copies. It provides C<clone_inflated> when C<dclone>
-(L<Storable>) cannot copy its values.
-
-=back
-
-C<inflated_is_immutable_for_cache> wins over C<inflate_on_each_read>. To pick
-between copying and inflating again, time both on realistic values. Code
-reading large values often may prefer C<raw_field>, or a type with immutable
-values.
-
-A type class that does not consume this role must provide
-C<inflated_is_immutable_for_cache>, and C<clone_inflated> unless it is true or
-the class provides a true C<inflate_on_each_read>.
-
-=head2 Primary key fields
-
-A type on a primary key field needs C<canonical_key_value> (see the
-SYNOPSIS), which this role does not provide. Building the map croaks for a
-key field whose type lacks it.
-
-It returns the string the row cache files the key value under. It gets every
-form a value can arrive in: database text, an inflated value, or what
-C<deflate> returned. Every form of one value must give the same string. Keep
-it fast: it runs for every row read from a table whose key it covers.
-
-A field with no type is keyed by its value as it is.
-
-=head2 Generated key values
-
-A type may provide C<generate_key_value(\%field, $conn)>, which this role does
-not. It returns a new inflated value for a primary key field an insert left
-out.
-
-    package My::Type::RequestId;    # 32 hex digits, stored in lower case
-    use Role::Tiny::With qw/with/;
-    with 'DBIx::QuickORM::Role::Type';
-
-    sub inflate             { my ($class, $raw,   $field, $conn) = @_; $raw }
-    sub deflate             { my ($class, $value, $field, $conn) = @_; lc $value }
-    sub canonical_key_value { my ($class, $value, $field, $conn) = @_; lc $value }
-
-    sub is_inflated { 1 }    # deflate every plain value sent, given or generated
-
-    # an id, not a secret: rand is predictable
-    sub generate_key_value {
-        my ($class, $field, $conn) = @_;
-        return join '' => map { sprintf('%02X', int rand 256) } 1 .. 16;
-    }
-
-    package main;
-
-    # CREATE TABLE requests (id CHAR(32) PRIMARY KEY, note TEXT)
-    my $orm = DBIx::QuickORM->new(
-        credentials => \%credentials,
-        types       => {requests => {id => '+My::Type::RequestId'}},
-    );
-
-    my $row = $orm->insert(requests => {note => 'ci'});
-    my $id  = $row->field('id');    # 32 new hex digits, in lower case
-
-    my $given = $orm->insert(
-        requests => {
-            id   => 'ABCDEF0123456789ABCDEF0123456789',
-            note => 'given',
-        },
-    );    # stored in lower case
-
-The insert deflates it like any given value. The field's C<generate> hint
-decides when it is called.
-
-L<DBIx::QuickORM::Type::UUID> provides one.
-
-=head2 Field hints
-
-A field may carry a C<format> code reference beside its type. After the type
-deflates a value to plain text, the ORM sends what C<format> returns for it.
-Binary fields are never formatted. Reads and the row cache are unchanged.
-
-    # CREATE TABLE tokens (token CHAR(36) PRIMARY KEY, note TEXT)
-    # -- a legacy table: UUIDs in upper case
-    my $orm = DBIx::QuickORM->new(
-        credentials => \%credentials,
-        types       => {
-            tokens => {
-                token => {
-                    class  => 'UUID',
-                    format => sub { uc $_[0] },
-                },
-            },
-        },
-    );
-
-    my $id = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
-
-    # stores 0190A6E8-...
-    my $token = $orm->insert(
-        tokens => {
-            token => $id,
-            note  => 'legacy',
-        },
-    );
-
-    # looks up 0190A6E8-...
-    my $same = $orm->find(
-        tokens => $id,
-        cache  => 0,
-    );
-
-That gives one field a format. C<type_options> gives one to every field of a
-type, and a field's own wins:
-
-    type_options => {UUID => {format => sub { uc $_[0] }}},
-
-C<format> must be a code reference, on a field that has a type. C<lc> and
-C<uc> are built-in functions, so C<\&lc> does not work: write
-C<sub { lc $_[0] }>, or C<\&CORE::lc> on Perl 5.16 and later.
-
-C<generate> says when a primary key field an insert leaves out gets a value
-from its type's C<generate_key_value> (see L</Generated key values>):
-
-=over 4
-
-=item C<prefer_db> (the default)
-
-When the database does not fill the column itself, or fills it on a backend
-without C<RETURNING> on insert (MySQL), which could not return the value.
-Auto-increment integer keys are unaffected: the last insert id reads them.
-
-=item C<prefer_orm>
-
-Always, even over a database default. Use it when the database's own values
-are not the ones you want, such as UUIDs of another version.
-
-=item C<none>
-
-Never. On a backend without C<RETURNING>, a key that is not auto-increment
-is then unknown after the insert, so call C<insert> in void context or pass
-the key.
-
-=back
-
-It is given like C<format>: per field in C<types>, or per type in
-C<type_options>, such as C<< {UUID => {generate => 'prefer_orm'}} >>.
-
-C<prefer_orm> on a column that refuses values (PostgreSQL C<GENERATED ALWAYS
-AS IDENTITY>) croaks when the map is built. A type without
-C<generate_key_value> ignores the hint.
-
-Whether the database fills a column comes from the scan. A map passed as
-C<db_map> without those facts reads as "it does not", so C<prefer_db>
-generates, and the C<prefer_orm> croak cannot fire.
+The role a field type consumes. A type converts between the raw value the
+database stores and the inflated value Perl code works with. A type is a class
+used through class methods, never an object.
 
 =head1 SYNOPSIS
+
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
 
     package My::Type::Email;
     use Role::Tiny::With qw/with/;
@@ -265,17 +62,181 @@ generates, and the C<prefer_orm> croak cannot fire.
 
     my $email = $ann->field('email');    # ann@example.com
 
-=head1 REQUIRED METHODS
+B<NOTES:>
 
 =over 4
 
-=item $value = $type->inflate($raw, \%field, $conn)
+=item 1.
 
-The inflated value for a raw value the database returned.
+C<inflate()> and C<deflate()> are never called with NULL.
 
-=item $raw = $type->deflate($value, \%field, $conn)
+=item 2.
 
-The raw value to send to the database for an inflated value.
+For C<autotype> to pick a type, the type needs C<base_types()> or C<matches()>. A type named only in C<types> needs neither.
+
+=item 3.
+
+A type class that does not consume this role must provide C<inflated_is_immutable_for_cache()> and C<db_type_for()>. It must also provide C<clone_inflated()> unless C<inflated_is_immutable_for_cache()> or C<inflate_on_each_read()> returns true.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::Types>.
+
+=head1 ATTRIBUTES AND METHODS
+
+=over 4
+
+=item @types = $type->base_types
+
+Optional, and the role does not provide it. Returns the database types this
+type claims. C<autotype> gives this type to every field of one of those types.
+
+    # claims every inet field
+    sub base_types { 'inet' }
+
+=item $bool = $type->matches($field_name, \%field, $dialect)
+
+Optional, and the role does not provide it. Returns true when C<autotype>
+should give this type to the field.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$field_name - Required: The field's name.
+
+=item 2.
+
+\%field - Required: The field's record.
+
+=item 3.
+
+$dialect - Required: Instance of L<DBIx::QuickORM::Dialect>.
+
+=back
+
+    sub matches { my ($class, $name, $field, $dialect) = @_; $name eq 'email' }
+
+=item $key = $type->canonical_key_value($value, \%field, $conn)
+
+Optional, and the role does not provide it. A type used on a primary key field
+needs it. Returns the string the row cache files a key value under.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$value - Required: Database text, an inflated value, or what C<deflate()> returned.
+
+=item 2.
+
+\%field - Required: The field's record.
+
+=item 3.
+
+$conn - Required: The L<DBIx::QuickORM::Connection>.
+
+=back
+
+    sub canonical_key_value { my ($class, $value, $field, $conn) = @_; lc $value }
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Every form of one value must give the same string.
+
+=item 2.
+
+C<canonical_key_value()> runs for every row read from a table whose key uses this type, so keep it fast.
+
+=item 3.
+
+Building the map croaks if the type of a key field lacks this method.
+
+=back
+
+=item $value = $type->generate_key_value(\%field, $conn)
+
+Optional, and the role does not provide it. Returns a new inflated value for a
+primary key field that an insert left out.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+\%field - Required: The field's record.
+
+=item 2.
+
+$conn - Required: The L<DBIx::QuickORM::Connection>.
+
+=back
+
+    package My::Type::RequestId;    # 32 hex digits, stored in lower case
+    use Role::Tiny::With qw/with/;
+    with 'DBIx::QuickORM::Role::Type';
+
+    sub inflate             { my ($class, $raw,   $field, $conn) = @_; $raw }
+    sub deflate             { my ($class, $value, $field, $conn) = @_; lc $value }
+    sub canonical_key_value { my ($class, $value, $field, $conn) = @_; lc $value }
+
+    sub is_inflated { 1 }    # deflate every plain value sent, given or generated
+
+    # an id, not a secret: rand is predictable
+    sub generate_key_value {
+        my ($class, $field, $conn) = @_;
+        return join '' => map { sprintf('%02X', int rand 256) } 1 .. 16;
+    }
+
+    package main;
+
+    my $requests = $orm->temp_table(sub {
+        my $t = shift;
+        $t->add_column('id', {
+            db_type     => 'char(32)',
+            primary_key => 1,
+            type        => '+My::Type::RequestId',
+        });
+        $t->add_column('note', {db_type => 'text'});
+    });
+
+    my $row = $requests->handle->insert({note => 'ci'});
+    my $id  = $row->field('id');    # 32 new hex digits, in lower case
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The insert deflates the value like any given value.
+
+=item 2.
+
+The field's C<generate> hint says when the ORM calls C<generate_key_value()>. See L<DBIx::QuickORM::Manual::Keys/"GENERATED KEYS">.
+
+=item 3.
+
+With C<prefer_db> (the default), the ORM calls it when the database does not fill the field, or cannot return the value it filled (MySQL).
+
+=item 4.
+
+With C<prefer_orm>, the ORM always calls it. If the field refuses values (C<GENERATED ALWAYS AS IDENTITY>), building the map croaks.
+
+=item 5.
+
+With C<none>, the ORM never calls it.
+
+=back
 
 =back
 
@@ -283,14 +244,24 @@ The raw value to send to the database for an inflated value.
 
 requires qw/inflate deflate/;
 
-=head1 PUBLIC METHODS
+=pod
 
 =over 4
 
 =item $bool = $type->is_inflated($value)
 
-Whether a plain (non-reference) value is in inflated form and must be
-deflated before it is sent.
+Returns true if a plain (non-reference) value is inflated and must be deflated
+before it is sent, false if not, and undef when the type cannot tell.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$value - Required: A plain value about to be sent.
+
+=back
 
     # dates written 2024-02-03 are inflated, stored ones (20240203) are not
     sub is_inflated {
@@ -298,12 +269,23 @@ deflated before it is sent.
         return $value =~ m/^\d{4}-\d\d-\d\d\z/ ? 1 : 0;
     }
 
-Undef by default, so C<deflate> never sees an unmarked plain value unless
-this says so. A value marked C<inflated($value)> (L<DBIx::QuickORM::Value>)
-is deflated whatever this says, even under C<< raw => 1 >>.
+B<NOTES:>
 
-True, false, or undef when the type cannot tell. The ORM deflates a plain
-value only when this is true. A reference is always deflated.
+=over 4
+
+=item 1.
+
+The default returns undef, so a plain value is sent as given.
+
+=item 2.
+
+The ORM always deflates a reference.
+
+=item 3.
+
+The ORM always deflates a value marked with C<inflated()> (L<DBIx::QuickORM::Value>), whatever C<is_inflated()> returns.
+
+=back
 
 =back
 
@@ -315,22 +297,80 @@ sub is_inflated { undef }
 
 =over 4
 
+=item $bool = $type->deflate_in_queries
+
+Returns true when values given to C<where()> for a field of this type are
+deflated the way an insert deflates them. The default returns false, so those
+values are sent as given.
+
+    # as UUID does: a UUID string in a where() matches a binary(16) column too
+    sub deflate_in_queries { 1 }
+
+With the built-in types, query values need no marker:
+
+    my $uuid   = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
+    my $cutoff = DateTime->new(year => 2024, month => 6, day => 1);
+
+    my $ann    = $orm->handle('users')->where({uuid => $uuid})->first;
+    my @before = $orm->handle('users')->where({created => {'<' => $cutoff}})->all;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+When it returns true, the ORM deflates a reference, and deflates a plain value only when C<is_inflated()> returns true for it.
+
+=item 2.
+
+UUID, DateTime, and Boolean return true. JSON returns false, since JSON values do not belong in a C<where()>.
+
+=item 3.
+
+When it returns false, a value is deflated only if it is wrapped in C<inflated()> (L<DBIx::QuickORM::Value>).
+
+=item 4.
+
+If a value has no field, such as a bind in raw SQL or in C<sql()>, it is sent as given, since no type can deflate it.
+
+=item 5.
+
+C<update()> on a handle sends values it already deflated through the same path. When C<deflate_in_queries()> returns true, C<is_inflated()> must return false for what C<deflate()> returns, or those values are deflated twice.
+
+=back
+
+=back
+
+=cut
+
+sub deflate_in_queries { 0 }
+
+=pod
+
+=over 4
+
 =item $db_type = $type->db_type_for($dialect)
 
-The column type a temporary table or schema building declares for a field
-of this type, when the field gives no C<db_type> of its own.
+Returns the column type that a temporary table or schema building declares for
+a field of this type when the field has no C<db_type> of its own. The default
+returns undef.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$dialect - Required: Instance of L<DBIx::QuickORM::Dialect>, which provides C<name()> and C<server_version()>.
+
+=back
 
     # text, but a column MySQL and MariaDB can index whole
     sub db_type_for {
         my ($class, $dialect) = @_;
         return $dialect->name =~ m/^(?:MySQL|MariaDB)\z/ ? 'varchar(255)' : 'text';
     }
-
-Undef by default, which leaves the field needing one.
-
-C<$dialect> is a L<DBIx::QuickORM::Dialect> object: the Connection's, or
-the one schema building writes for. The answer can depend on its C<name>
-and C<server_version>.
 
 =back
 
@@ -344,11 +384,24 @@ sub db_type_for { undef }
 
 =item $bool = $type->inflated_is_immutable_for_cache
 
-True when nothing can change an inflated value, so a row may hand every reader
-the one value it cached. False by default.
+Returns true when nothing can change an inflated value, so every reader of a
+row shares the cached one. The default returns false.
 
-False means a row must hand out a value of its own: inflated again when
-C<inflate_on_each_read> is true, otherwise a copy made by C<clone_inflated>.
+    sub inflated_is_immutable_for_cache { 1 }    # plain strings: nothing to copy
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+When it returns false and C<inflate_on_each_read()> returns true, a row inflates the value again on each read. When both return false, a row hands out copies made by C<clone_inflated()>.
+
+=item 2.
+
+When it returns true, the ORM does not ask C<inflate_on_each_read()>.
+
+=back
 
 =back
 
@@ -362,11 +415,25 @@ sub inflated_is_immutable_for_cache { 0 }
 
 =item $bool = $type->inflate_on_each_read
 
-True when inflating the raw value again is cheaper than copying an inflated
-one, so a row inflates on every read and caches nothing for the field. False
-by default.
+Returns true when inflating again is cheaper than copying an inflated value. A
+row then inflates on every read and caches nothing. The default returns false.
 
-Rows ask it only when C<inflated_is_immutable_for_cache> is false.
+    # as JSON does: decoding beats deep-copying the decoded data
+    sub inflate_on_each_read { 1 }
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The ORM asks only when C<inflated_is_immutable_for_cache()> returns false.
+
+=item 2.
+
+To choose, time both inflating and copying on realistic values.
+
+=back
 
 =back
 
@@ -380,7 +447,18 @@ sub inflate_on_each_read { 0 }
 
 =item $bool = $type->inflate_is_identity(\%field)
 
-True when C<inflate> returns its input unchanged for the field.
+Returns true when C<inflate()> returns its input unchanged for the field. The
+default returns false.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+\%field - Required: The field's record.
+
+=back
 
     # as UUID does: inflate changes binary values only
     sub inflate_is_identity {
@@ -388,13 +466,19 @@ True when C<inflate> returns its input unchanged for the field.
         return ($field->{affinity} // '') ne 'binary';
     }
 
-False by default.
+B<NOTES:>
 
-A subclass that overrides C<inflate> must override C<inflate_is_identity> too.
+=over 4
 
-The ORM asks once per field when it builds the map and marks such fields
-C<passthrough> (see L<DBIx::QuickORM::Map>). Reading one then returns the raw
-value with no C<inflate> call and nothing cached.
+=item 1.
+
+The ORM asks once per field, when it builds the map. When it returns true, reading the field returns the raw value without calling C<inflate()> or caching anything.
+
+=item 2.
+
+A subclass that overrides C<inflate()> must override C<inflate_is_identity()> too.
+
+=back
 
 =back
 
@@ -408,7 +492,18 @@ sub inflate_is_identity { 0 }
 
 =item $copy = $type->clone_inflated($value)
 
-A copy of an inflated value that shares nothing changeable with it.
+Returns a copy of an inflated value that shares nothing changeable with the
+original.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$value - Required: An inflated value, which need not be an object.
+
+=back
 
     package My::Type::Tags;    # 'a,b' text as ['a', 'b']
     use Carp qw/croak/;
@@ -449,10 +544,19 @@ A copy of an inflated value that shares nothing changeable with it.
     push @{$row->field('tags')} => 'c';    # changes a copy
     my $tags = $row->field('tags');        # still ['a', 'b']
 
-Called on the type class with the value, which need not be an object. By
-default a plain value is returned as it is and a reference is copied with
-C<dclone> (L<Storable>), croaking when that cannot copy it (code references, for
-instance).
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+By default a plain value is returned as it is, and a reference is copied with C<dclone()> (L<Storable>).
+
+=item 2.
+
+The default croaks if C<dclone()> cannot copy the value, as with code references.
+
+=back
 
 =back
 
@@ -468,26 +572,94 @@ sub clone_inflated {
     return $copy;
 }
 
-=head1 PRIVATE METHODS
-
-=over 4
-
-=item $text = $type->_for_field(\%field)
-
-The C<" for table.field"> suffix for a croak about a field: C<" for name">
-when the record has a C<name> but no C<table>, and empty without a C<name>.
-Use it as C<< croak "Bad value" . $class->_for_field($field) >>.
-
-=back
-
-=cut
-
 sub _for_field {
     my $class = shift;
     my ($field) = @_;
     return '' unless $field && defined $field->{name};
     return ' for ' . join('.' => grep { defined } $field->{table}, $field->{name});
 }
+
+=pod
+
+=head2 REQUIRED METHODS
+
+=over 4
+
+=item $value = $type->inflate($raw, \%field, $conn)
+
+Returns the inflated value for a raw value the database returned.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$raw - Required: The stored value, never undef.
+
+=item 2.
+
+\%field - Required: The field's record (see the notes).
+
+=item 3.
+
+$conn - Required: The L<DBIx::QuickORM::Connection>, for C<< $conn->dialect >> and C<< $conn->time_zone >>.
+
+=back
+
+    sub inflate { my ($class, $raw, $field, $conn) = @_; [split /,/ => $raw] }
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The field record may hold C<table>, C<name>, C<affinity>, C<db_type>, C<type>, C<size>, C<orm_type>, the hints C<format> and C<generate>, and the scan facts C<db_fills> and C<db_refuses_value>.
+
+=item 2.
+
+Any key may be missing.
+
+=back
+
+=item $raw = $type->deflate($value, \%field, $conn)
+
+Returns the raw value to send to the database for an inflated value.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$value - Required: The inflated value, never undef.
+
+=item 2.
+
+\%field - Required: The field's record.
+
+=item 3.
+
+$conn - Required: The L<DBIx::QuickORM::Connection>.
+
+=back
+
+    sub deflate { my ($class, $value, $field, $conn) = @_; join ',' => @$value }
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If the field has a C<format> hint, the hint then rewrites the text sent. See L<DBIx::QuickORM::Manual::Types/"REGISTERING TYPES">.
+
+=back
+
+=back
+
+=cut
 
 1;
 

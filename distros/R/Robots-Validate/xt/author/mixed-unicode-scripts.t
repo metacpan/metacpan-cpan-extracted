@@ -25,7 +25,9 @@ my @files = (
     't/20-basic-algorithm-ahocorasick.t',
     't/20-basic-toml-tiny.t',
     't/21-cache_failure-default.t',
-    't/22-matcher-state-reset.t'
+    't/22-matcher-state-reset.t',
+    't/30-web-bot-auth.t',
+    't/31-web-bot-auth-cached.t'
 );
 
 file_scripts_ok($_, { scripts => \@scxs } ) for @files;

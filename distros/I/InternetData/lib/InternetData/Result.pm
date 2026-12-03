@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '2.0.0';
+our $VERSION = '2.1.0';
 
 our @FLAGS = qw(
     is_vpn is_tor is_relay is_resproxy is_dcproxy is_mobproxy is_pubproxy is_hosting is_cdn
@@ -18,7 +18,7 @@ our @DETAILS = qw(
 );
 # Where the address is and who holds it, copied as served: objects, and the
 # reverse-DNS hostname's string.
-our @OBJECTS = qw(location asn company hostname abuse whois rwhois hosted_domains);
+our @OBJECTS = qw(location asn company hostname abuse whois rwhois reverse_ip hosted_domains);
 # The members of each shared object. Those the spec does not require are paid,
 # and absent from an answer whose plan leaves them out.
 our %MEMBERS = (
@@ -194,11 +194,16 @@ empty.
 
     my $email = ($result->abuse // {})->{email} // '';
 
-=head2 whois, rwhois, hosted_domains
+=head2 whois, rwhois, reverse_ip
 
 Paid: the WHOIS and RWHOIS records for the range, and how many domains point at
 the address with the 10 most popular (C<< {total => 4, domains => [...]} >>), or
 C<undef> when your plan omits them.
+
+=head2 hosted_domains
+
+Deprecated: use L</reverse_ip>, which answers the same object. Kept, served
+beside it, until the next major release.
 
 =head2 user_agent
 

@@ -23,7 +23,7 @@ our @EXPORT_OK = qw/
 /;
 our %EXPORT_TAGS = (all => \@EXPORT_OK);
 
-our $VERSION = "v6.30.0";
+our $VERSION = "v6.30.1";
 
 use constant rx_observable => 'RxPerl::Observable';
 use constant rx_behavior_subject => 'RxPerl::BehaviorSubject';
@@ -239,10 +239,14 @@ sub rx_from {
             });
 
             $thing->on_ready(sub {
-                if ($thing->is_cancelled) {
+                my $future = shift;
+
+                if ($future->is_cancelled) {
                     $subscriber->{complete}->() if defined $subscriber->{complete};
                 }
             });
+
+            return;
         });
     }
 
@@ -284,11 +288,15 @@ sub rx_from {
 sub rx_from_event {
     my ($object, $event_type) = @_;
 
-    croak 'invalid object type, at rx_from_event' if not $object->isa('Mojo::EventEmitter');
+    croak 'invalid object type, at rx_from_event'
+        unless blessed $object and $object->isa('Mojo::EventEmitter');
 
     weaken($object);
     return rx_observable->new(sub {
         my ($subscriber) = @_;
+
+        # the emitter is gone, so no event will ever arrive
+        defined $object or return;
 
         my $cb = sub {
             my ($e, @args) = @_;
@@ -296,8 +304,10 @@ sub rx_from_event {
             $subscriber->{next}->(splice @args, 0, 1) if defined $subscriber->{next};
         };
 
+        # the emitter keeps $cb alive; holding it strongly here too would form a cycle
+        weaken(my $w_cb = $cb);
         $subscriber->subscription->add(sub {
-            $object->unsubscribe($event_type, $cb) if defined $object;
+            $object->unsubscribe($event_type, $w_cb) if defined $object and defined $w_cb;
         });
 
         $object->on($event_type, $cb);
@@ -309,11 +319,15 @@ sub rx_from_event {
 sub rx_from_event_array {
     my ($object, $event_type) = @_;
 
-    croak 'invalid object type, at rx_from_event_array' if not $object->isa('Mojo::EventEmitter');
+    croak 'invalid object type, at rx_from_event_array'
+        unless blessed $object and $object->isa('Mojo::EventEmitter');
 
     weaken($object);
     return rx_observable->new(sub {
         my ($subscriber) = @_;
+
+        # the emitter is gone, so no event will ever arrive
+        defined $object or return;
 
         my $cb = sub {
             my ($e, @args) = @_;
@@ -321,8 +335,10 @@ sub rx_from_event_array {
             $subscriber->{next}->([@args]) if defined $subscriber->{next};
         };
 
+        # the emitter keeps $cb alive; holding it strongly here too would form a cycle
+        weaken(my $w_cb = $cb);
         $subscriber->subscription->add(sub {
-            $object->unsubscribe($event_type, $cb) if defined $object;
+            $object->unsubscribe($event_type, $w_cb) if defined $object and defined $w_cb;
         });
 
         $object->on($event_type, $cb);
@@ -365,6 +381,8 @@ sub rx_generate {
                 last;
             }
         }
+
+        return;
     });
 }
 

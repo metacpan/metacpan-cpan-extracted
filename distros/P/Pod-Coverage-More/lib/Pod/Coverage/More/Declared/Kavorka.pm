@@ -1,7 +1,7 @@
 # ABSTRACT: Declarations of the signatures of Kavorka
 # PODNAME: Pod::Coverage::More::Declared::Kavorka
 
-package Pod::Coverage::More::Declared::Kavorka 0.006;
+package Pod::Coverage::More::Declared::Kavorka 0.007;
 
 use 5.036;
 use warnings FATAL => q{all};
@@ -64,7 +64,7 @@ Pod::Coverage::More::Declared::Kavorka - Declarations of the signatures of Kavor
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -79,7 +79,9 @@ Whether L<Kavorka> is loaded, so that it can have declared subs of C<package>.
 
 =over 4
 
-=item package - Str - the name of the package
+=item package
+
+Str - the name of the package
 
 =back
 
@@ -93,9 +95,13 @@ The declarations of the subs of C<package> that C<names> lists, as L<Pod::Covera
 
 =over 4
 
-=item package - Str - the name of the package
+=item package
 
-=item names - ArrayRef[Str] - the names of the subs
+Str - the name of the package
+
+=item names
+
+ArrayRef[Str] - the names of the subs
 
 =back
 

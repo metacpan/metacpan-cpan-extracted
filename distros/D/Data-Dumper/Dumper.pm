@@ -17,7 +17,8 @@ use warnings;
 use 5.008_001;
 require Exporter;
 
-use constant IS_PRE_516_PERL => $] < 5.016;
+use constant IS_PRE_516_PERL => "$]" < 5.016;
+use constant SUPPORTS_CORE_BOOLS => defined &builtin::is_bool;
 
 use Carp ();
 
@@ -29,7 +30,7 @@ our ( $Indent, $Trailingcomma, $Purity, $Pad, $Varname, $Useqq, $Terse, $Freezer
 our ( @ISA, @EXPORT, @EXPORT_OK, $VERSION );
 
 BEGIN {
-    $VERSION = '2.183'; # Don't forget to set version and release
+    $VERSION = '2.193'; # Don't forget to set version and release
                         # date in POD below!
 
     @ISA = qw(Exporter);
@@ -209,7 +210,7 @@ sub Dump {
   return &Dumpxs
     unless $Data::Dumper::Useperl || (ref($_[0]) && $_[0]->{useperl})
             # Use pure perl version on earlier releases on EBCDIC platforms
-        || (! $IS_ASCII && $] lt 5.021_010);
+        || (! $IS_ASCII && "$]" < 5.021_010);
   return &Dumpperl;
 }
 
@@ -364,16 +365,33 @@ sub _dump {
         else {
           $pat = "$val";
         }
-        $pat =~ s <
-                     (\\.)           # anything backslash escaped
-                   | (\$)(?![)|]|\z) # any unescaped $, except $| $) and end
-                   | /               # any unescaped /
-                  >
-                  {
-                      $1 ? $1
-                          : $2 ? '${\q($)}'
-                          : '\\/'
-                  }gex;
+        # Escape the pattern to make sure it is processed properly if the output
+        # is evalled. This includes handling things like escaping / characters
+        # as we output it as a qr/.../, along with sigils or other entities which
+        # might be misinterpreted.
+        # Note 1: Try to keep the $ anchor exceptions in sync with S_scan_const()
+        #         in toke.c and the regex parser logic in regcomp.c
+        # Note 2: The exceptions are not required and this code should still DTRT
+        #         but produce uglier output if the '$' exception rule were removed.
+        # Note 3: This escaping looks weird, but allows us to avoid concerns
+        #         about whether we have misparsed the pattern or not. When the
+        #         pattern is interpolated it comes back just as it was before, without
+        #         us worrying if we misidentified something. The exception list is
+        #         purely to make the output more readable in common cases where we
+        #         are confident we won't misparse a $.
+        $pat =~ s ~
+                     (\\.)              # 1 == anything backslash escaped
+                   | ( \@[\{\[]*        # 2 == unescaped @ and optional { or [
+                     | \$               #   or unescaped $
+                       (?![()|\\ \t\r\n]|\z) # .. except before one of these
+                       [\{\[]*
+                     )                  #   and optional { or [
+                   | /                  # Otherwise: any unescaped /
+                  ~
+                      $1 ? $1 :
+                      $2 ? '${\\q(' . $2 . ')}' :
+                           '\\/'
+                  ~gex;
         $out .= "qr/$pat/$flags";
     }
     elsif ($realtype eq 'SCALAR' || $realtype eq 'REF'
@@ -550,6 +568,12 @@ sub _dump {
     }
     elsif (!defined($val)) {
       $out .= "undef";
+    }
+    elsif (SUPPORTS_CORE_BOOLS && do {
+      BEGIN { SUPPORTS_CORE_BOOLS and warnings->unimport("experimental::builtin") }
+      builtin::is_bool($val)
+    }) {
+      $out .= $val ? '!!1' : '!!0';
     }
     # This calls the XSUB _vstring (if the XS code is loaded). I'm not *sure* if
     # if belongs in the "Pure Perl" implementation. It sort of depends on what
@@ -740,37 +764,29 @@ my %esc = (
     "\e" => "\\e",
 );
 
-my $low_controls = ($IS_ASCII)
-
-                   # This includes \177, because traditionally it has been
-                   # output as octal, even though it isn't really a "low"
-                   # control
-                   ? qr/[\0-\x1f\177]/
-
-                     # EBCDIC low controls.
-                   : qr/[\0-\x3f]/;
+# The low controls are considered to be everything below SPACE, plus the
+# outlier \c? control (but that wasn't properly in existence in early perls,
+# so reconstruct its value here.  This abandons EBCDIC support for this
+# character for perls below 5.8)
+my $low_controls = join "", map { quotemeta chr $_ } 0.. (ord(" ") - 1);
+$low_controls .= ($] < 5.008 || $IS_ASCII)
+                 ? "\x7f"
+                 : chr utf8::unicode_to_native(0x9F);
+my $low_controls_re = qr/[$low_controls]/;
 
 # put a string value in double quotes
 sub qquote {
   local($_) = shift;
+  return qq("") unless defined && length;  # fast exit if undef/empty
   s/([\\\"\@\$])/\\$1/g;
 
   # This efficiently changes the high ordinal characters to \x{} if the utf8
   # flag is on.  On ASCII platforms, the high ordinals are all the
   # non-ASCII's.  On EBCDIC platforms, we don't include in these the non-ASCII
-  # controls whose ordinals are less than SPACE, excluded below by the range
-  # \0-\x3f.  On ASCII platforms this range just compiles as part of :ascii:.
-  # On EBCDIC platforms, there is just one outlier high ordinal control, and
-  # it gets output as \x{}.
+  # controls.
   my $bytes; { use bytes; $bytes = length }
-  s/([^[:ascii:]\0-\x3f])/sprintf("\\x{%x}",ord($1))/ge
-    if $bytes > length
-
-       # The above doesn't get the EBCDIC outlier high ordinal control when
-       # the string is UTF-8 but there are no UTF-8 variant characters in it.
-       # We want that to come out as \x{} anyway.  We need is_utf8() to do
-       # this.
-       || (! $IS_ASCII && utf8::is_utf8($_));
+  s/([^[:ascii:]$low_controls])/sprintf("\\x{%x}",ord($1))/ge
+    if $bytes > length;
 
   return qq("$_") unless /[[:^print:]]/;  # fast exit if only printables
 
@@ -779,21 +795,17 @@ sub qquote {
   s/([\a\b\t\n\f\r\e])/$esc{$1}/g;
 
   # no need for 3 digits in escape for octals not followed by a digit.
-  s/($low_controls)(?!\d)/'\\'.sprintf('%o',ord($1))/eg;
+  s/($low_controls_re)(?!\d)/'\\'.sprintf('%o',ord($1))/eg;
 
   # But otherwise use 3 digits
-  s/($low_controls)/'\\'.sprintf('%03o',ord($1))/eg;
+  s/($low_controls_re)/'\\'.sprintf('%03o',ord($1))/eg;
 
     # all but last branch below not supported --BEHAVIOR SUBJECT TO CHANGE--
   my $high = shift || "";
     if ($high eq "iso8859") {   # Doesn't escape the Latin1 printables
-      if ($IS_ASCII) {
-        s/([\200-\240])/'\\'.sprintf('%o',ord($1))/eg;
-      }
-      else {
-        my $high_control = utf8::unicode_to_native(0x9F);
-        s/$high_control/sprintf('\\%o',ord($1))/eg;
-      }
+      # Could use /u and [:cntrl:] etc, if khw were confident it worked in
+      # early early perls
+      s/([\200-\240])/'\\'.sprintf('%o',ord($1))/eg if $IS_ASCII;
     } elsif ($high eq "utf8") {
 #     Some discussion of what to do here is in
 #       https://rt.perl.org/Ticket/Display.html?id=113088
@@ -872,7 +884,7 @@ Data::Dumper - stringified perl data structures, suitable for both printing and 
     }
 
     # OO usage
-    $d = Data::Dumper->new([$foo, $bar], [qw(foo *ary)]);
+    my $d = Data::Dumper->new([$foo, $bar], [qw(foo *ary)]);
        ...
     print $d->Dump;
        ...
@@ -887,9 +899,28 @@ perl syntax. The references can also be objects.  The content of each
 variable is output in a single Perl statement.  Handles self-referential
 structures correctly.
 
-The return value can be C<eval>ed to get back an identical copy of the
-original reference structure.  (Please do consider the security implications
-of eval'ing code from untrusted sources!)
+Data::Dumper outputs Perl code which can be C<eval>ed to reconstruct data
+structures. This is useful in controlled debugging and development work,
+for example to generate a data set for tests when you control both its
+generation and its use. Using Data::Dumper and C<eval> for serialization in
+production is not supported.
+
+Reconstruction is a limited best effort. We aim to produce output that can
+be C<eval>ed without error, but cannot guarantee an exact round trip or safe
+evaluation of dumps of arbitrary, uncontrolled data, B<including data from
+untrusted sources>. This applies both to received dumps and to dumps you
+generate from untrusted data. Do not C<eval> dumps from untrusted sources.
+C<Purity> improves reconstruction of references, but does not guarantee
+fidelity or safety. See also L</BUGS>.
+
+For secure, portable data exchange over a network, use JSON (see
+L<JSON::PP|https://metacpan.org/pod/JSON::PP> or
+L<JSON|https://metacpan.org/pod/JSON>), Sereal (see
+L<Sereal::Encoder|https://metacpan.org/pod/Sereal::Encoder> and
+L<Sereal::Decoder|https://metacpan.org/pod/Sereal::Decoder>), or another data
+format designed for serialization. Use its decoder rather than C<eval>, and
+follow its guidance for untrusted input, resource limits, and object handling.
+Choose a format that supports the data structures you need to exchange.
 
 Any references that are the same as one of those passed in will be named
 C<$VAR>I<n> (where I<n> is a numeric suffix), and other duplicate references
@@ -897,7 +928,7 @@ to substructures within C<$VAR>I<n> will be appropriately labeled using arrow
 notation.  You can specify names for individual values to be dumped if you
 use the C<Dump()> method, or you can change the default C<$VAR> prefix to
 something else.  See C<$Data::Dumper::Varname> and C<$Data::Dumper::Terse>
-below.
+in L</Configuration Variables or Methods> below.
 
 The default output of self-referential structures can be C<eval>ed, but the
 nested references to C<$VAR>I<n> will be undefined, since a recursive
@@ -930,7 +961,7 @@ for details.
 Returns a newly created C<Data::Dumper> object.  The first argument is an
 anonymous array of values to be dumped.  The optional second argument is an
 anonymous array of names for the values.  The names need not have a leading
-C<$> sign, and must be comprised of alphanumeric characters.  You can begin
+C<$> sign, and must be composed of alphanumeric characters.  You can begin
 a name with a C<*> to specify that the dereferenced type must be dumped
 instead of the reference itself, for ARRAY and HASH references.
 
@@ -1461,7 +1492,7 @@ modify it under the same terms as Perl itself.
 
 =head1 VERSION
 
-Version 2.183
+Version 2.193
 
 =head1 SEE ALSO
 

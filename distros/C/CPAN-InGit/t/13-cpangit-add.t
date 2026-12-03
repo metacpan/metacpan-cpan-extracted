@@ -4,12 +4,12 @@ use Test::Mojo;
 use Test2AndUtils;
 use Archive::Tar;
 use File::Temp;
-use Git::Raw;
 use IO::Compress::Gzip 'gzip';
 use IO::Uncompress::Gunzip 'gunzip';
 use POSIX 'strftime';
 use CPAN::InGit;
 use CPAN::InGit::Server;
+use Git::Raw;
 use v5.36;
 
 for my $selection (

@@ -7,41 +7,48 @@ Robots::Validate - Validate that IP addresses are associated with known robots
 ```perl
 use Robots::Validate;
 
-my $rv = Robots::Validate->new;
+use LWP::UserAgent::Cached;
+
+my $rv = Robots::Validate->new(
+  user_agent => LWP::UserAgent::Cached->new( ... ),
+  cache      => CHI->new( ... ),
+);
 
 ...
 
-if ( my $res = $rs->validate( $ip, $user_agent ) ) {
+if ( my $res = $rs->validate( $env ) ) {
    ...
 }
 ```
 
 # DESCRIPTION
 
-This module allows one to validate a robot user-agent string against the IP addresses.
+This module allows one to validate a robot user-agent string against the IP addresses or web-bot-auth signature.
 
 # RECENT CHANGES
 
-Changes for version v0.4.18 (2026-11-29)
+Changes for version v0.5.1 (2026-12-02)
 
 - Enhancements
     - Added or updated the robot rules for the following:
-        - 2ip bot (updated network)
-        - AcademicBotRTU (updated network)
-        - CDMSiteBot
-        - ChatGPT-User (updated network)
-        - DomainMetaDataBot
-        - ethicrawl (updated network)
-        - FreeConnector (updated network)
-        - GeneralRetrievalBot (updated network)
-        - Google-User (updated network)
-        - Grounder
-        - KosoBot
-        - NetAPI (updated network)
-        - PerplexityBot (updated network)
-        - SocktBot
+        - AhrefsBot (added auth)
+        - Cloudflare-AgentReadiness (fixed typo)
+        - Epochal-Search and Epochal-User
+        - EureakaSearch and EureakaGPT
+        - HomininBot
+        - HostSherlock (added auth and alternate agent names)
+        - KamataBot
+        - KeystoneBot and KeystoneSignals
+        - LargerioBot
+        - PayMeMerchantBot
+        - ShapBot and Shap-User (added auth)
+    - Removed robot rules for the following:
+        - StyneBot
+        - Mokapot
 
 See the `Changes` file for more details.
+
+Please see the UPGRADING section of the module documentation when upgrading to version v0.5.0 or later.
 
 # REQUIREMENTS
 
@@ -50,6 +57,7 @@ This module lists the following modules as runtime dependencies:
 - [Algorithm::AhoCorasick::SearchMachine](https://metacpan.org/pod/Algorithm%3A%3AAhoCorasick%3A%3ASearchMachine)
 - [File::ShareDir](https://metacpan.org/pod/File%3A%3AShareDir)
 - [File::Slurper](https://metacpan.org/pod/File%3A%3ASlurper)
+- [HTTP::Message::Signature](https://metacpan.org/pod/HTTP%3A%3AMessage%3A%3ASignature) version v0.2.0 or later
 - [List::Util](https://metacpan.org/pod/List%3A%3AUtil) version 1.33 or later
 - [Module::Load](https://metacpan.org/pod/Module%3A%3ALoad)
 - [Moo](https://metacpan.org/pod/Moo) version 1 or later

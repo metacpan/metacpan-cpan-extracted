@@ -15,7 +15,7 @@ our @EXPORT_OK = (
 );
 our %EXPORT_TAGS = (all => \@EXPORT_OK);
 
-our $VERSION = "v6.30.0";
+our $VERSION = "v6.30.1";
 
 1;
 __END__
@@ -76,7 +76,7 @@ The code samples in this section assume C<$observer> has been set to:
 =head2 OBSERVABLE CREATION OPERATORS
 
 Creation operators create and return an I<observable>. They are usually unicast, which means that when an
-L</rx_interval> I<observable> is subscribed to three seperate times there will be three different & distinct recurring
+L</rx_interval> I<observable> is subscribed to three separate times there will be three different & distinct recurring
 intervals. Exceptions to this are with L<subjects|/rx_subject> and that any observable can be transformed into a
 L<multicasting|https://www.learnrxjs.io/learn-rxjs/operators/multicasting> one using the L</op_share> pipeable
 operator (or by other similar operators).
@@ -216,7 +216,7 @@ more. So this function serves to pack all of them in an arrayref, and emit that 
 
 L<https://rxjs.dev/api/index/function/generate>
 
-    # 2, 5, 10, 17, 26
+    # 2, 5, 10, 17, 26, complete
     rx_generate(
         1, # initializer
         sub ($x) { $x <= 5 }, # check, and can also use $_ here
@@ -324,7 +324,7 @@ L<https://rxjs.dev/api/index/function/race>
     # 0, 10, 20, 30, ... (every 0.7 seconds)
     rx_race(
         rx_interval(1)->pipe( op_map(sub {$_[0] * 100}) ),
-        rx_interval(0.7)->pipe( op_map(sub {$_[0] * 10) ),
+        rx_interval(0.7)->pipe( op_map(sub {$_[0] * 10}) ),
     )->subscribe($observer);
 
 =item rx_range
@@ -341,7 +341,7 @@ L<https://rxjs.dev/api/index/class/ReplaySubject>
 Works like rxjs's "replaySubject", except the C<window_time> parameter is in seconds instead of ms.
 
     # 20, 30, 40, 50, complete
-    my $rs = rx_replay_subject(2);
+    my $rs = rx_replay_subject->new(2);
     $rs->next(10);
     $rs->next(20);
     $rs->next(30);
@@ -500,7 +500,7 @@ Similar to rx_combine_latest, but as a pipeable operator.
 
 L<https://rxjs.dev/api/operators/concatAll>
 
-    # 0, 1, 2, 0, 1, 2, 0, 1, complete
+    # 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, complete
     rx_interval(0.7)->pipe(
         op_map(sub { rx_interval(1)->pipe( op_take(3) ) }),
         op_concat_all(),
@@ -952,7 +952,7 @@ L<https://rxjs.dev/api/operators/mergeWith>
 
     # 0, 0, 1, 1, 2, 3, 2, 4, 3, ...
     rx_interval(0.7)->pipe(
-        rx_merge_with( rx_interval(1) ),
+        op_merge_with( rx_interval(1) ),
     )->subscribe($observer);
 
 =item op_min
@@ -1304,7 +1304,7 @@ L<https://rxjs.dev/api/operators/throwIfEmpty>
 
 L<https://rxjs.dev/api/operators/timeInterval>
 
-    # { value => 0, interval => 0.7 }, { vale => 1, interval => 0.7 }, complete
+    # { value => 0, interval => 0.7 }, { value => 1, interval => 0.7 }, complete
     rx_interval(0.7)->pipe(
         op_take(2),
         op_time_interval(),

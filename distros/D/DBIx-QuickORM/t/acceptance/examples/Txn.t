@@ -16,40 +16,53 @@ do_for_pg {
     my $orm   = DBIx::QuickORM->new(connect => sub { $db->connect });
     my $named = sub { $orm->handle('users')->where({name => $_[0]})->count };
 
-    # Block form
-    # Commits when the block returns. An exception rolls back and is rethrown.
-    $orm->txn(sub {
-        my $bob = $orm->insert(users => {name => 'Bob'});
-        $orm->insert(
-            posts => {
-                user_id => $bob->field('id'),
-                title   => 'Hello',
-            },
-        );
-    });
+    # SYNOPSIS
+    {
+        my $txn = $orm->txn;
+        $orm->insert(users => {name => 'Carol'});
+        $txn->commit;
 
-    # Commit or roll back early through the transaction the block is given.
-    $orm->txn(sub {
-        my $txn = shift;
-        $orm->insert(users => {name => 'Temp'});
+        $orm->txn(sub {
+            my $txn = shift;
+            $orm->insert(users => {name => 'Temp'});
+            $txn->rollback;
+        });
+    }
+    is($named->('Carol'), 1, "commit");
+    is($named->('Temp'),  0, "a block can roll back");
+
+    # commit
+    my $user = $orm->insert(users => {name => 'Ann'});
+    {
+        my $txn = $orm->txn;
+        $orm->insert(posts => {user_id => $user->field('id'), title => 'Hello'});
+        $txn->commit;
+    }
+    is($orm->handle('posts')->count, 1, "the post is committed");
+
+    # rollback
+    {
+        my $outer = $orm->txn;
+        $orm->insert(users => {name => 'Kept'});
+
+        my $inner = $orm->txn;    # a savepoint
+        $orm->insert(users => {name => 'Dropped'});
+        $inner->rollback;
+
+        $outer->commit;           # 'Kept' only
+    }
+    is($named->('Kept'),    1, "the outer transaction commits");
+    is($named->('Dropped'), 0, "without the savepoint's work");
+
+    # opened_at
+    {
+        my $txn = $orm->txn;
+        my @warnings;
+        local $SIG{__WARN__} = sub { push @warnings => @_ };
+        warn "Still open: " . $txn->opened_at;
+        like(\@warnings, [qr/^Still open: \S+ line \d+/], "opened_at names the file and line");
         $txn->rollback;
-    });
-
-    is($named->('Bob'),              1, "the block committed");
-    is($orm->handle('posts')->count, 1, "everything in it");
-    is($named->('Temp'),             0, "a block can roll back");
-
-    # Object form
-    my $txn = $orm->txn;
-    $orm->insert(users => {name => 'Carol'});
-    $txn->commit;
-
-    my $undo = $orm->txn;
-    $orm->insert(users => {name => 'Nobody'});
-    $undo->rollback;
-
-    is($named->('Carol'),  1, "commit");
-    is($named->('Nobody'), 0, "rollback");
+    }
 };
 
 done_testing;

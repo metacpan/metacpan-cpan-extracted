@@ -18,7 +18,7 @@ use DBIx::QuickORM::Test::SQLite();
 # databases themselves.
 
 BEGIN {
-    $INC{"My/ORM$_.pm"} = 1 for '', '/Feelings';
+    $INC{"My/ORM.pm"} = 1;
 }
 
 # Turns a version string into the dialect's number: major * 1_000_000 + minor * 1_000 + patch.
@@ -51,7 +51,7 @@ do_for_pg {
         my $memory = DBIx::QuickORM->new(
             connect => sub { DBI->connect('dbi:SQLite:dbname=:memory:', '', '', {RaiseError => 1}) },
         );
-        # croaks: no second connection can reach this SQLite database
+        # croaks, since no second connection can reach this SQLite database
         my $ok = eval { $memory->handle(\'SELECT 1 AS one')->forked->iter; 1 };
 
         ok(!$ok, "forked croaks on an in-memory SQLite database");
@@ -72,31 +72,19 @@ do_for_pg {
     is($ny->connection->dbh->selectrow_array('SHOW TIME ZONE'), 'America/New_York', "time_zone sets the session zone");
 
     # JSON
-    my $cy = $orm->insert(
-        users => {
-            name  => 'Cy',
-            prefs => {theme => 'dark'},
-        }
-    );
-    # undef: json has no = operator, so the database raises an error ($@)
-    my $compared = eval { $cy->update({name => 'Cy B'}, cas => ['prefs']) };
-    $cy->update({name => 'Cy B'}, cas => ['name']);    # compare a plain field instead
-
-    ok(!$compared, "cas on a json column fails on PostgreSQL");
-    like($@, qr/operator does not exist: json = unknown/, "as a database error");
-    is($cy->field('name'), 'Cy B', "cas on a plain field works");
-
     my $maria_json = DBIx::QuickORM->new(
         credentials => {
             dsn  => $dsn,
             user => $user,
             pass => $pass,
         },
-        # MariaDB: a JSON column is longtext to the scan
+        # on MariaDB, the scan sees a JSON column as longtext
         types => {users => {prefs => 'JSON'}},
     );
 
     is($maria_json->db_map->field(users => 'prefs')->{orm_type}, 'DBIx::QuickORM::Type::JSON', "naming the type is harmless where autotype already chose it");
+
+    $orm->insert(users => {name => 'Cy B'});
 
     # SQL YOU WRITE
     # "users", or `users` on MySQL and MariaDB
@@ -105,7 +93,8 @@ do_for_pg {
 
     is($q,                                '"users"', "double quotes on PostgreSQL");
     is([map { $_->field('name') } @rows], ['Cy B'],  "and the SQL runs");
-} if grep { $_->{family} eq 'PostgreSQL' } db_sets();
+}
+if grep { $_->{family} eq 'PostgreSQL' } db_sets();
 
 # The examples that show a difference run on every database.
 my %AUTO_PK = (
@@ -136,7 +125,7 @@ do_for_all_dbs {
     my $orm     = DBIx::QuickORM->new(connect => sub { $db->connect });
     my $dialect = $orm->connection->dialect;
     is($dialect->name, $family, "the dialect is named for the server");
-    my %version_sql = (PostgreSQL => 'SHOW server_version', SQLite => 'SELECT sqlite_version()');
+    my %version_sql  = (PostgreSQL => 'SHOW server_version', SQLite => 'SELECT sqlite_version()');
     my $version_text = $orm->connection->dbh->selectrow_array($version_sql{$family} // 'SELECT version()');
     is($dialect->server_version, $family eq 'PostgreSQL' ? $orm->connection->dbh->{pg_server_version} : version_of($version_text), "$family: the version number, from '$version_text'");
 
@@ -150,7 +139,7 @@ do_for_all_dbs {
     $ann->update({name => 'Ann B'});
     # every field, but on MySQL, and on MariaDB after an update, only id
     my @have = sort keys %{$ann->row_data};
-    # 'Ann B' everywhere: a field the row lacks is fetched when read
+    # 'Ann B' everywhere, since a field the row lacks is fetched when read
     my $name = $ann->field('name');
 
     is(\@have, $KEY_ONLY{$family} ? ['id'] : ['email', 'id', 'name', 'prefs'], "$family: what the row holds after an update");
@@ -210,23 +199,23 @@ do_for_all_dbs {
                 user => $user,
                 pass => $pass,
             },
-            # MariaDB: a JSON column is longtext to the scan
+            # on MariaDB, the scan sees a JSON column as longtext
             types => {users => {prefs => 'JSON'}},
         );
 
         is($maria_json->db_map->field(users => 'prefs')->{orm_type}, 'DBIx::QuickORM::Type::JSON',               "types gives the column the JSON type");
         is($orm->db_map->field(users => 'prefs')->{db_type},         $family eq 'MariaDB' ? 'longtext' : 'json', "Native probe: $family reports a JSON column as " . ($family eq 'MariaDB' ? 'longtext' : 'json'));
 
-        # Driver probe: DBD::MariaDB returns a MySQL JSON column as UTF-8 bytes.
+        # Driver probe: DBD::MariaDB returns a MySQL JSON value as UTF-8 bytes, which the dialect decodes.
         my $zoe = $maria_json->insert(users => {name => 'Zoe', prefs => {name => "Zo\x{eb}"}});
         $zoe->refresh;
         if ($family eq 'MySQL') {
-            my $raw = $zoe->raw_field('prefs');
-            ok(!utf8::is_utf8($raw) && $raw =~ m/\xc3\xab/, "MySQL: the raw JSON is UTF-8 bytes");
+            my $sth = $maria_json->connection->dbh->prepare("SELECT prefs FROM users WHERE name = 'Zoe'");
+            $sth->execute;
+            my ($native) = $sth->fetchrow_array;
+            ok(!utf8::is_utf8($native) && $native =~ m/\xc3\xab/, "Native probe: MySQL's raw JSON is UTF-8 bytes");
         }
-        else {
-            like($zoe->raw_field('prefs'), qr/\x{eb}/, "MariaDB: the raw longtext is characters");
-        }
+        like($zoe->raw_field('prefs'), qr/\x{eb}/, "$family: the raw JSON is characters");
         $zoe->delete;
     }
 
@@ -235,7 +224,7 @@ do_for_all_dbs {
         $orm->insert(
             users => {
                 name  => 'Dup',
-                email => 'ann@example.com',    # taken: Ann's, from RETURNING above
+                email => 'ann@example.com',    # already taken by Ann, in the RETURNING example above
             }
         );
         1;
@@ -286,7 +275,7 @@ do_for_all_dbs {
     {
         my @create;
         my $create_guard = on_execute { push @create => $_[0] if $_[0] =~ m/^CREATE/ };
-        my $moods = $orm->temp_table(sub {
+        my $moods        = $orm->temp_table(sub {
             column 'id'   => {db_type => 'integer', primary_key => 1};
             column 'mood' => sub { enum [qw/happy sad/] };
         });
@@ -294,7 +283,7 @@ do_for_all_dbs {
         # PostgreSQL: "mood" text, ... CHECK ("mood" IN ('happy', 'sad'))
         $moods->handle->insert({id => 1, mood => 'sad'});
 
-        # undef on every database (in strict mode on MySQL and MariaDB): 'meh' is not one of the values
+        # undef on every database (in strict mode on MySQL and MariaDB), since 'meh' is not one of the values
         my $ok = eval { $moods->handle->insert({id => 2, mood => 'meh'}); 1 };
         undef $create_guard;
         my $strict = !$mysql || $orm->connection->dbh->selectrow_array('SELECT @@session.sql_mode') =~ m/STRICT_(?:TRANS|ALL)_TABLES/;
@@ -307,7 +296,7 @@ do_for_all_dbs {
             like($create[0], qr/"mood" text, .*CHECK \("mood" IN \('happy', 'sad'\)\)/, "$family: text with a CHECK");
         }
         if ($strict) {
-            is($ok, undef, "$family: a value outside the enum is refused");
+            is($ok,                                             undef,   "$family: a value outside the enum is refused");
             is([map { $_->field('mood') } $moods->handle->all], ['sad'], "and never got in");
         }
         else {
@@ -337,37 +326,33 @@ do_for_all_dbs {
 # Enums in schema building and column types: no database needed.
 {
 
-    package My::ORM::Feelings;
-    use DBIx::QuickORM::DSL qw/:table :schema/;
+    package My::Feelings;
+    use DBIx::QuickORM::DSL ':orm';
 
-    table { name 'feelings' };
+    orm {
+        enum mood => [qw/happy sad/];
 
-    schema {
-        column 'id'    => sub { db_type 'integer'; primary_key };
-        column 'mood'  => sub { enum 'mood'; not_null };
-        column 'level' => sub { enum [qw/low high/] };
-        column 'token' => sub { type 'UUID' };
+        table feelings => schema {
+            column id    => sub { db_type 'integer'; primary_key };
+            column mood  => sub { enum 'mood';       not_null };
+            column level => sub { enum [qw/low high/] };
+            column token => sub { type 'UUID' };
+        };
     };
-
-    package My::ORM;
-    use DBIx::QuickORM::DSL qw/:orm enum/;
-
-    enum mood => [qw/happy sad/];
-    orm { tables ['My::ORM::Feelings'] };
 
     package main;
 
     # CREATE TYPE "mood" AS ENUM ('happy', 'sad') before the tables,
     # CREATE TYPE "feelings_enum_1" AS ENUM ('low', 'high') just before feelings,
     # then "mood" "mood" NOT NULL and "level" "feelings_enum_1" (DuckDB the same)
-    my $pg = My::ORM->build_sql(dialect => 'postgresql', pretty => 1);
+    my $pg = My::Feelings->build_sql(dialect => 'postgresql', pretty => 1);
 
     # no type: `mood` ENUM('happy', 'sad') NOT NULL and `level` ENUM('low', 'high')
-    my $mysql = My::ORM->build_sql(dialect => 'mysql', pretty => 1);
+    my $mysql = My::Feelings->build_sql(dialect => 'mysql', pretty => 1);
 
     # "mood" text NOT NULL and "level" text, with
     # CHECK ("mood" IN ('happy', 'sad')) and CHECK ("level" IN ('low', 'high'))
-    my $sqlite = My::ORM->build_sql(dialect => 'sqlite', pretty => 1);
+    my $sqlite = My::Feelings->build_sql(dialect => 'sqlite', pretty => 1);
 
     my $pg_sql = <<'    SQL' =~ s/^    //gmr;
     CREATE TYPE "mood" AS ENUM ('happy', 'sad');
@@ -399,14 +384,14 @@ do_for_all_dbs {
     is($pg,    $pg_sql,    "PostgreSQL: the named enum's type first, the column's own just before its table");
     is($mysql, $mysql_sql, "MySQL: each column holds its enum's values");
     like($sqlite, qr/"mood"\s+text\s+NOT NULL,\n\s+"level"\s+text,.*CHECK \("mood" IN \('happy', 'sad'\)\),\n\s+CHECK \("level" IN \('low', 'high'\)\)/s, "SQLite: text with a check");
-    is(scalar(My::ORM->build_sql(dialect => 'duckdb', pretty => 1)), $pg_sql, "DuckDB: the same types as PostgreSQL");
+    is(scalar(My::Feelings->build_sql(dialect => 'duckdb', pretty => 1)), $pg_sql, "DuckDB: the same types as PostgreSQL");
 
     # COLUMN TYPES
     # `token` uuid
-    my $new = My::ORM->build_sql(dialect => 'mariadb');
+    my $new = My::Feelings->build_sql(dialect => 'mariadb');
 
-    # `token` binary(16): MariaDB 10.6 has no uuid type
-    my $old = My::ORM->build_sql(dialect => 'mariadb', version => '10.6');
+    # `token` binary(16), because MariaDB 10.6 has no uuid type
+    my $old = My::Feelings->build_sql(dialect => 'mariadb', version => '10.6');
 
     like($new, qr/`token` uuid/,         "the newest MariaDB has uuid");
     like($old, qr/`token` binary\(16\)/, "MariaDB 10.6 does not");

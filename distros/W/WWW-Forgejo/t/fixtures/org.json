@@ -1,0 +1,14 @@
+{
+   "id" : 1,
+   "name" : "test-org",
+   "username" : "test-org",
+   "full_name" : "Test Organization",
+   "description" : "Test organization",
+   "email" : "",
+   "location" : "",
+   "website" : "",
+   "avatar_url" : "https://src.ci/avatars/test-org",
+   "visibility" : "public",
+   "repo_admin_change_team_access" : true,
+   "created" : "2026-01-01T00:00:00Z"
+}

@@ -1,5 +1,10 @@
 Revision history for fields-guarded
 
+1.000002    2026-12-02
+  - Update unit tests to be compatible with Perl versions lower than 5.14.0
+  - Update the minimum required Perl version to 5.9.0
+  - Remove usage of a private subroutine from fields
+
 1.000001    2026-12-02
   - Fix the validation subroutine in Tie::GuardedFields synopsis
   - Fix encoding issue in metadata

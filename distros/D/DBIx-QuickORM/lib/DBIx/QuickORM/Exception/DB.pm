@@ -2,7 +2,7 @@ package DBIx::QuickORM::Exception::DB;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Object::HashBase qw{
     <kind
@@ -25,66 +25,99 @@ DBIx::QuickORM::Exception::DB - A classified database error.
 
 =head1 DESCRIPTION
 
-Every error the database reports on the ORM's handle is thrown as one of
-these. C<kind> says what went wrong when the dialect can tell, and
-C<retriable> whether running the transaction again may help.
-
-It stringifies to DBI's message, so code matching C<$@> against DBI's text
-keeps working. The ORM's own complaints about how it was called stay plain
-strings.
+The exception thrown for every error the database reports on the ORM's
+handle. Use it to tell what went wrong and whether a retry may help.
 
 =head1 SYNOPSIS
 
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
+
     use Scalar::Util qw/blessed/;
 
-    my $ok = eval {
-        $orm->insert(
-            users => {
-                name  => $name,
-                email => $email,
-            },
-        );
-        1;
-    };
-    my $err = $@;
+    my $ok = eval { $orm->insert(users => {name => $name, email => $email}); 1 };
     unless ($ok) {
+        my $err = $@;
         die $err unless blessed($err) && $err->isa('DBIx::QuickORM::Exception::DB');
         return already_registered($email) if ($err->kind // '') eq 'unique_violation';
         die $err;
     }
 
-=head1 ATTRIBUTES
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The exception stringifies to DBI's message, so matching C<$@> against DBI's text still works.
+
+=item 2.
+
+Errors in how the ORM was called are plain strings, not exceptions of this class.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::Errors>.
+
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
 =item $kind = $err->kind
 
-What went wrong, as far as the dialect can tell from the error codes, or
-undef: C<deadlock>, C<serialization_failure>, C<lock_timeout>,
-C<unique_violation>, C<foreign_key_violation>, C<not_null_violation>, or
-C<check_violation>.
+Returns the kind of error as a string, as the dialect classified it.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The kind is one of C<deadlock>, C<serialization_failure>, C<lock_timeout>, C<unique_violation>, C<foreign_key_violation>, C<not_null_violation>, C<check_violation>, or undef if the dialect cannot tell.
+
+=back
 
 =item $sqlstate = $err->state
 
-The SQLSTATE the driver reported, or undef. Some drivers report a generic one
-(C<S1000>, C<HY000>) for most errors.
+Returns the SQLSTATE code the driver reported, as a string, or undef if it reported none.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Some drivers report a generic SQLSTATE (C<S1000>, C<HY000>) for most errors.
+
+=back
 
 =item $code = $err->native
 
-The driver's native error code (DBI's C<err>).
+Returns the driver's native error code, which DBI returns from C<err()>.
 
 =item $text = $err->errstr
 
-The driver's error text (DBI's C<errstr>).
+Returns the driver's error text, which DBI returns from C<errstr()>.
 
 =item $sql = $err->statement
 
-The SQL the handle last ran, when DBI knows it.
+Returns the SQL the handle last ran, as a string, or undef if DBI does not know it.
 
 =item $text = $err->message
 
-DBI's message, which the exception stringifies to. Defaults to C<errstr>, or
-C<Unknown database error> without one.
+Returns the full error message DBI reported, as a string.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The exception stringifies to this message. It defaults to C<errstr>, or to C<Unknown database error> when there is no C<errstr>.
+
+=back
 
 =back
 
@@ -95,33 +128,33 @@ sub init {
     $self->{+MESSAGE} //= $self->{+ERRSTR} // 'Unknown database error';
 }
 
-=head1 PUBLIC METHODS
+=pod
 
 =over 4
 
 =item $bool = $err->retriable
 
-Whether running the transaction again may get past the error.
+Returns whether running the transaction again may get past the error. It
+returns 1 for a deadlock, serialization failure, or lock timeout, 0 for a
+constraint violation, and undef if the kind is unknown.
 
     use Scalar::Util qw/blessed/;
 
-    sub worth_retrying {
-        my ($err) = @_;
-        return 0 unless blessed($err) && $err->isa('DBIx::QuickORM::Exception::DB');
-        return $err->retriable;
-    }
-
     eval { $orm->insert(users => {email => 'nobody@example.com'}) };
-    my $not_null = worth_retrying($@);    # 0: users.name is NOT NULL, so it fails every time
+    my $not_null = blessed($@) && $@->retriable;    # 0, because users.name is NOT NULL and the insert fails every time
 
     eval { $orm->handle(\'SELECT * FROM no_such_table')->all };
-    my $missing = worth_retrying($@);     # undef: the dialect cannot classify it
+    my $missing = blessed($@) && $@->retriable;     # undef, because the dialect cannot classify it
 
-C<< $orm->txn(sub { ... }, retry => $n) >> does this for you: it runs the whole
-outermost block again, but only after an error whose C<retriable> is true.
+B<NOTES:>
 
-1 for a deadlock, a serialization failure, or a lock timeout, 0 for the
-constraint violations, and undef when the kind is unknown.
+=over 4
+
+=item 1.
+
+C<< $orm->txn(retry => $n, sub { ... }) >> uses C<retriable()> to decide whether to run the block again.
+
+=back
 
 =back
 

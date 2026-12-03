@@ -735,6 +735,10 @@ subtest 'a member of the wrong type or a null is a retried server_error' => sub 
         ['lookup, abuse validated of "false"', 'lookup', { %$lookup, abuse => { email => 'e', validated => 'false' } }],
         ['lookup, a whois of no asn', 'lookup', { %$lookup, whois => { map { ($_ => '') } qw(id name org country status source domain abuse_email) } }],
         ['lookup, hosted_domains of "3"', 'lookup', { %$lookup, hosted_domains => { total => '3' } }],
+        ['lookup, reverse_ip of "3"', 'lookup', { %$lookup, reverse_ip => { total => '3' } }],
+        ['lookup, reverse_ip without total', 'lookup', { %$lookup, reverse_ip => { domains => [] } }],
+        ['lookup, reverse_ip domains of [1]', 'lookup', { %$lookup, reverse_ip => { total => 1, domains => [1] } }],
+        ['lookup, reverse_ip of "r"', 'lookup', { %$lookup, reverse_ip => 'r' }],
         ['lookup, cap_reached of "true"', 'lookup', { %$lookup, cap_reached => 'true' }],
         ['lookup, cap_reached of null', 'lookup', { %$lookup, cap_reached => undef }],
         ['my_ip, cap_reached of 1', 'my_ip', { %$lookup, cap_reached => 1 }],
@@ -749,6 +753,9 @@ subtest 'a member of the wrong type or a null is a retried server_error' => sub 
         ['lookup_asn, upstreams of ["174"]', 'lookup_asn', InternetDataTest::asn(upstreams => ['174'])],
         ['lookup_asn, downstreams of [null]', 'lookup_asn', InternetDataTest::asn(downstreams => [undef])],
         ['lookup_asn, hosted_domains without total', 'lookup_asn', InternetDataTest::asn(hosted_domains => { domains => [] })],
+        ['lookup_asn, reverse_asn without total', 'lookup_asn', InternetDataTest::asn(reverse_asn => { domains => [] })],
+        ['lookup_asn, a reverse_asn total of "3"', 'lookup_asn', InternetDataTest::asn(reverse_asn => { total => '3', domains => [] })],
+        ['lookup_asn, reverse_asn domains of [1]', 'lookup_asn', InternetDataTest::asn(reverse_asn => { total => 1, domains => [1] })],
         ['lookup_asn, a whois value of 1', 'lookup_asn', InternetDataTest::asn(whois => { handle => 1 })],
         ['lookup_asn, a prefix missing its size', 'lookup_asn', InternetDataTest::asn(prefixes => [{
             prefix => 'p', peer_count => 1, rpki_status => 'valid', first_seen => '2026-10-02', country => 'RO', other_origins => [],
@@ -770,6 +777,19 @@ subtest 'a member of the wrong type or a null is a retried server_error' => sub 
         ['lookup_domain, hosting of [null]', 'lookup_domain', InternetDataTest::domain(hosting => [undef])],
         ['lookup_domain, a cohosted total of "3"', 'lookup_domain', InternetDataTest::domain(cohosted_domains => { ip => '', total => '3', domains => [] })],
         ['lookup_domain, cohosted domains of null', 'lookup_domain', InternetDataTest::domain(cohosted_domains => { ip => '', total => 3, domains => undef })],
+        ['lookup_domain, a reverse_ip total of "3"', 'lookup_domain', InternetDataTest::domain(reverse_ip => { ip => '', total => '3', domains => [] })],
+        ['lookup_domain, a reverse_ip without its ip', 'lookup_domain', InternetDataTest::domain(reverse_ip => { total => 3, domains => [] })],
+        ['lookup_domain, reverse_ip domains of null', 'lookup_domain', InternetDataTest::domain(reverse_ip => { ip => '', total => 3, domains => undef })],
+        ['lookup_domain, a reverse_ns total of "3"', 'lookup_domain', InternetDataTest::domain(reverse_ns => { total => '3', domains => [] })],
+        ['lookup_domain, reverse_ns without domains', 'lookup_domain', InternetDataTest::domain(reverse_ns => { total => 3 })],
+        ['lookup_domain, reverse_ns of []', 'lookup_domain', InternetDataTest::domain(reverse_ns => [])],
+        ['lookup_domain, a reverse_mx total of "3"', 'lookup_domain', InternetDataTest::domain(reverse_mx => { total => '3', domains => [] })],
+        ['lookup_domain, reverse_mx without total', 'lookup_domain', InternetDataTest::domain(reverse_mx => { domains => [] })],
+        ['lookup_domain, reverse_mx domains of [1]', 'lookup_domain', InternetDataTest::domain(reverse_mx => { total => 1, domains => [1] })],
+        ['lookup_domain, a company without its country', 'lookup_domain', InternetDataTest::domain(company => { name => '', domain => '', type => '' })],
+        ['lookup_domain, a company name of 1', 'lookup_domain', InternetDataTest::domain(company => { name => 1, domain => '', type => '', country => '' })],
+        ['lookup_domain, a company of []', 'lookup_domain', InternetDataTest::domain(company => [])],
+        ['lookup_domain, a company of "c"', 'lookup_domain', InternetDataTest::domain(company => 'c')],
         ['lookup_domain, a web without links', 'lookup_domain', InternetDataTest::domain(web => { url => '', title => '', description => '', last_seen => '' })],
         ['lookup_domain, a web last_seen of 20261118', 'lookup_domain', InternetDataTest::domain(web => {
             url => '', title => '', description => '', last_seen => 20261118, links => { total => 0, hosts => [] },
@@ -817,6 +837,29 @@ subtest 'a member of the wrong type or a null is a retried server_error' => sub 
     is(eval { $client->lookup('9.9.9.9')->location->{longitude} }, -16.37208, 'a coordinate is any JSON number');
     $body = InternetDataTest::domain(disposable => {}, is_disposable => \0);
     is(eval { $client->lookup_domain('example.com')->is_disposable }, 0, 'a domain answer reads');
+
+    # The reverse members read as served, beside the deprecated twins that carry the same objects.
+    my $reverse = { total => 2, domains => ['a.example', 'b.example'] };
+    $body = { %$lookup, reverse_ip => $reverse, hosted_domains => $reverse };
+    $read = eval { $client->lookup('9.9.9.9') };
+    is_deeply($read && $read->reverse_ip, $reverse, 'an address reverse_ip reads');
+    is_deeply($read && $read->hosted_domains, $reverse, 'and its deprecated twin still does');
+    $body = InternetDataTest::asn(reverse_asn => $reverse, hosted_domains => $reverse);
+    $read = eval { $client->lookup_asn(9009) };
+    is_deeply($read && $read->reverse_asn, $reverse, 'an AS reverse_asn reads');
+    is_deeply($read && $read->hosted_domains, $reverse, 'and its deprecated twin still does');
+    my $cohosted = { ip => '192.0.2.10', %$reverse };
+    my $company = { name => '', domain => '', type => '', country => '' };
+    $body = InternetDataTest::domain(
+        reverse_ip => $cohosted, cohosted_domains => $cohosted, reverse_ns => $reverse, reverse_mx => { total => 0, domains => [] },
+        company => $company,
+    );
+    $read = eval { $client->lookup_domain('example.com') };
+    is_deeply($read && $read->reverse_ip, $cohosted, 'a domain reverse_ip reads');
+    is_deeply($read && $read->cohosted_domains, $cohosted, 'and its deprecated twin still does');
+    is_deeply($read && $read->reverse_ns, $reverse, 'reverse_ns reads');
+    is_deeply($read && $read->reverse_mx, { total => 0, domains => [] }, 'reverse_mx reads');
+    is_deeply($read && $read->company, $company, 'a company of empty strings, served where none is known, reads');
 };
 
 # A seen day is `format: date`: RFC 3339's full-date on a day that exists. Each
@@ -890,6 +933,7 @@ subtest 'a batch entry of the wrong type is that address error alone' => sub {
     my %results = (
         '9.9.9.1' => lookup_body(ip => '9.9.9.1', is_cdn => 'yes'),
         '9.9.9.2' => lookup_body(ip => '9.9.9.2', hosted_domains => { total => '3' }),
+        '9.9.9.6' => lookup_body(ip => '9.9.9.6', reverse_ip => { total => '3' }),
         '9.9.9.3' => lookup_body(ip => '9.9.9.3', is_bogon => undef),
         '1.1.1.1' => lookup_body(ip => '1.1.1.1', pubproxy => {}),
     );
@@ -899,7 +943,7 @@ subtest 'a batch entry of the wrong type is that address error alone' => sub {
     my $answers = $client->lookup_batch([sort(keys %results, keys %errors)]);
 
     is($answers->{'1.1.1.1'}->ip, '1.1.1.1', 'the readable entry is the answer');
-    for my $ip (qw(9.9.9.1 9.9.9.2 9.9.9.3 9.9.9.4 9.9.9.5)) {
+    for my $ip (qw(9.9.9.1 9.9.9.2 9.9.9.3 9.9.9.4 9.9.9.5 9.9.9.6)) {
         isa_ok($answers->{$ip}, 'InternetData::Error', $ip);
         is($answers->{$ip}->kind, 'server_error', "$ip: a server_error");
         is($answers->{$ip}->status, 200, "$ip: carrying the status");

@@ -4,7 +4,6 @@ use lib "$FindBin::Bin/lib";
 use Test2AndUtils;
 use Archive::Tar;
 use File::Temp;
-use Git::Raw;
 use IO::Compress::Gzip qw(gzip $GzipError);
 use IO::Compress::Zip qw(zip $ZipError);
 use Test::Mojo;
@@ -12,6 +11,7 @@ use Mojo::Server::PSGI;
 use Time::Piece;
 use CPAN::InGit;
 use CPAN::InGit::Server;
+use Git::Raw;
 use v5.36;
 
 my $repodir= $ENV{TEST_CPAN_INGIT_GIT_DIR}

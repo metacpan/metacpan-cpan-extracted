@@ -1,0 +1,37 @@
+Text-OCR-Benchmark version 1.00
+===============================
+
+Pure-Perl Character Error Rate (CER), Word Error Rate (WER), multilingual/Arabic
+script normalizer, and hOCR spatial bounding-box IoU evaluator.
+
+FEATURES
+
+  * Zero XS / zero non-core CPAN dependencies (runs on any Perl 5.14+ runtime).
+  * Computes exact Character Error Rate (CER) and Word Error Rate (WER) with
+    substitution, insertion, deletion, and match counts via Wagner-Fischer DP.
+  * Normalizes Unicode ligatures (fi, fl, ffi), zero-width marks, Arabic tatweel,
+    optional harakat diacritics, Alef/Hamza variants, and Arabic-Indic numerals.
+  * Evaluates hOCR word/line bounding-box Intersection-over-Union (IoU),
+    precision, recall, and F1 score.
+  * Includes the `ocr-benchmark` CLI tool.
+
+INSTALLATION
+
+    perl Makefile.PL
+    make
+    make test
+    make install
+
+WEB REFERENCE SUITE
+
+    https://utilvo.com/ocr-tools
+
+AUTHOR
+
+    Islam Ayoub (UTILVO) <info@utilvo.com>
+
+LICENSE AND COPYRIGHT
+
+    Copyright (c) 2026 Islam Ayoub / Utilvo.
+    This software is free software; you can redistribute it and/or modify it
+    under the same terms as Perl itself.

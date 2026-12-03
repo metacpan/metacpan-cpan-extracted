@@ -162,14 +162,14 @@ subtest key_field_not_in_map => sub {
     my $map  = DBIx::QuickORM::Map->new(tables => {t => {name => 't', pk => ['id'], fields => {name => {name => 'name', type => 'text'}}}});
     my $conn = DBIx::QuickORM::Connection->new(dbh => $dbh, db_map => $map);
     like(dies { $conn->refresh_row(t => 1) }, qr/^The table 't' has no field 'id'/, "A key field missing from a given map croaks for a plain key too");
-    is([sort keys %{$map->table('t')->{fields}}], ['name'], "and adds no field record for it");
+    is([sort keys %{$map->table_ref('t')->{fields}}], ['name'], "and adds no field record for it");
 
     for my $case ([absent => {}], [undef => {fields => undef}]) {
         my ($name, $extra) = @$case;
         my $bare = DBIx::QuickORM::Map->new(tables => {t => {name => 't', pk => ['id'], %$extra}});
         my $c    = DBIx::QuickORM::Connection->new(dbh => $dbh, db_map => $bare);
         like(dies { $c->refresh_row(t => 1) }, qr/^The table 't' has no field 'id'/, "A table record with its fields $name croaks for a plain key");
-        is($bare->table('t'), {name => 't', pk => ['id'], %$extra}, "and is left as it was");
+        is($bare->table_ref('t'), {name => 't', pk => ['id'], %$extra}, "and is left as it was");
     }
 };
 

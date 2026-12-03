@@ -19,8 +19,7 @@ L<DBIx::QuickORM::Test::ORM::OrgRow> objects.
 
 =cut
 
-table {
-    name 'orgs';
+table orgs => sub {
     row_class 'DBIx::QuickORM::Test::ORM::OrgRow';
 };
 

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 =pod
 
@@ -14,143 +14,142 @@ DBIx::QuickORM::Manual - The DBIx::QuickORM manual.
 
 =head1 DESCRIPTION
 
-This is the documentation hub. Several subsystems and capabilities of the
-ORM deserve their own manual page, as piecing them together from individual
-module docs would be tedious.
+An index of the manual pages. Start with L<DBIx::QuickORM/QUICKSTART>.
 
-There is also a quickstart guide for anyone who wants the quickest possible
-introduction to using the ORM and many of its advanced features, all building
-off a simple initial example.
+=head1 START HERE
 
-=head1 FOR NEWCOMERS
+=over 4
 
-This is the documentation most useful to people who are new to the ORM: the
-quickstart guide, and a map for readers coming from DBIx::Class.
+=item * L<DBIx::QuickORM/QUICKSTART>
 
-=head2 QUICKSTART
+Connecting, row operations, transactions, handles, temporary tables, and
+background queries, by example.
 
-L<DBIx::QuickORM::Manual::Quickstart> - The quickstart introduces the
-fundamentals with a simple example, then expands into advanced capabilities
-from there.
+=item * L<DBIx::QuickORM::Manual::DocSchema>
 
-=head2 DBIC
+The schema every example in the documentation uses.
 
-L<DBIx::QuickORM::Manual::DBIC> - Coming from DBIx::Class: Schema,
-ResultSet, Row, relationships, prefetch, inflation, and transactions mapped
-to the ORM, with each task side by side.
+=item * L<DBIx::QuickORM::Manual::DocSchema::Extended>
 
-=head1 DATABASE FUNCTIONALITY
+The larger schema some examples use.
 
-Database capabilities the ORM exposes: joins, aggregates, background queries,
-transactions, foreign keys, temporary tables and views, and what differs
-between databases.
+=item * L<DBIx::QuickORM::Manual::DBIC>
 
-=head2 AGGREGATES
+For DBIx::Class users: each task in DBIx::Class and in DBIx::QuickORM, side
+by side.
 
-L<DBIx::QuickORM::Manual::Aggregates> - C<group_by>, C<having>, computed
-columns and their specs, types and keys on aggregate rows.
+=back
 
-=head2 BACKGROUND
+=head1 QUERIES
 
-L<DBIx::QuickORM::Manual::Background> - C<async>, C<aside>, and C<forked>
-queries, one query shared by a handle's reading methods versus a new one per
-C<iter>, transactions, forking, and which databases support what.
+=over 4
 
-=head2 DIALECTS
+=item * L<DBIx::QuickORM::Manual::Joins>
 
-L<DBIx::QuickORM::Manual::Dialects> - What differs between PostgreSQL,
-MySQL, MariaDB, SQLite, and DuckDB, and what it means for your code.
+Inner, left, and self joins, aliases, and join rows.
 
-=head2 FOREIGNKEYS
+=item * L<DBIx::QuickORM::Manual::Aggregates>
 
-L<DBIx::QuickORM::Manual::ForeignKeys> - C<follow_fk>: direction, C<link>,
-single and multi handles, NULL keys, and following from aggregate and join
-rows. Also C<insert_fk> and C<insert_many_fk> for inserting linked rows.
+C<group_by()>, C<having()>, computed fields, and aggregate rows.
 
-=head2 JOINS
+=item * L<DBIx::QuickORM::Manual::ForeignKeys>
 
-L<DBIx::QuickORM::Manual::Joins> - Inner and left joins, aliases, self
-joins, joining from a joined table, and the flat join rows.
+C<follow_fk()>, C<insert_fk()>, C<insert_many_fk()>, and keys the database
+does not declare.
 
-=head2 SCHEMABUILDING
+=item * L<DBIx::QuickORM::Manual::Background>
 
-L<DBIx::QuickORM::Manual::SchemaBuilding> - Writing the database's tables in
-code: constraints, foreign keys, column types and collations per database,
-tables as SQL, views, settings, extensions, enum types, creating the
-schema, and getting its SQL.
+C<async()>, C<aside()>, and C<forked()> queries.
 
-=head2 TEMPTABLES
+=item * L<DBIx::QuickORM::Manual::TempTables>
 
-L<DBIx::QuickORM::Manual::TempTables> - Temporary tables and views: building
-them, column types, their lifetime and transactions on every database, and
-the views the scan finds.
+Temporary tables and views.
 
-=head2 TRANSACTIONS
+=back
 
-L<DBIx::QuickORM::Manual::Transactions> - Block and object forms,
-savepoints, C<retry>, the rows you hold across a transaction, and writing a
-row read before it began.
+=head1 WRITING
 
-=head1 ORM CONCEPTS
+=over 4
 
-Things the ORM provides and manages itself, which are not a direct map to a
-database feature.
+=item * L<DBIx::QuickORM::Manual::BulkInsert>
 
-=head2 BULKINSERT
+C<insert_many()>, which inserts many rows in few statements.
 
-L<DBIx::QuickORM::Manual::BulkInsert> - C<insert_many> and C<insert_many_fk>:
-the rows it returns, just the count, all-or-nothing batches, and MySQL
-without C<RETURNING>.
+=item * L<DBIx::QuickORM::Manual::Transactions>
 
-=head2 CACHING
+Transactions, savepoints, and C<retry>.
 
-L<DBIx::QuickORM::Manual::Caching> - The one canonical copy of each row: why
-writes need it, C<enforce_canon>, reads from the canonical copy,
-C<retain_cache>, C<clear_cache>, and when to care.
+=item * L<DBIx::QuickORM::Manual::Errors>
 
-=head2 ERRORS
+Database errors, their kinds, and retrying.
 
-L<DBIx::QuickORM::Manual::Errors> - Database errors and their kinds, the
-ORM's own errors, and retrying after deadlocks, serialization failures, and
-lock timeouts.
+=item * L<DBIx::QuickORM::Manual::Caching>
 
-=head2 KEYS
+The canonical copy of each row, and why a write can refuse a stale row.
 
-L<DBIx::QuickORM::Manual::Keys> - Primary key forms, typed keys that match
-in any form, the C<format> hint, and generated keys.
+=item * L<DBIx::QuickORM::Manual::RowData>
 
-=head2 OPTIMIZATIONS
+The plain hashref behind every row: missing keys, undef values, what the ORM
+keeps about it, and passing it in place of a row.
 
-L<DBIx::QuickORM::Manual::Optimizations> - What is fast, what is slow, and
-the faster forms (C<bare>, C<no_cache>, C<raw_field>, leaving fields out,
-bulk writes), with timings next to DBIx::Class.
+=back
 
-=head2 VALUES
+=head1 FIELDS AND VALUES
 
-L<DBIx::QuickORM::Manual::Values> - Deflation, inflation, and the C<raw>,
-C<inflated>, C<binary>, and C<sql> markers: when and why.
+=over 4
 
-=head1 CUSTOMIZING THE ORM
+=item * L<DBIx::QuickORM::Manual::Values>
 
-How to plug your own code into the ORM: ORM classes, row classes, and types.
+Inflation, deflation, and the C<raw>, C<inflated>, C<binary>, and C<sql>
+markers.
 
-=head2 CLASSES
+=item * L<DBIx::QuickORM::Manual::Keys>
 
-L<DBIx::QuickORM::Manual::Classes> - The C<orm>, C<table>, and C<row>
-blocks: an ORM defined as classes, with C<override>, omitted and default
-fields, typed fields with hints, a renamed keyword, C<no>, and precedence.
+Primary key forms, typed keys, and generated keys.
 
-=head2 ROWCLASSES
+=item * L<DBIx::QuickORM::Manual::Types>
 
-L<DBIx::QuickORM::Manual::RowClasses> - Row classes for one table, every
-table (or each table by name), or one query. Also plain hashrefs, rows not in
-the database, consuming the role, and what the ORM needs of a row class.
+Writing a type of your own.
 
-=head2 TYPES
+=back
 
-L<DBIx::QuickORM::Manual::Types> - Writing a type: C<inflate> and
-C<deflate>, claims for C<autotype>, canonical keys, cached values, and
-registering it, with a Money and a Tags type.
+=head1 DEFINING THE ORM
+
+=over 4
+
+=item * L<DBIx::QuickORM::Manual::ScanOverrides>
+
+Changing or adding to what the scan finds: types, time zones, omitted
+fields, keys, row classes, and missing tables.
+
+=item * L<DBIx::QuickORM::Manual::OrmClasses>
+
+An ORM defined in a Perl package, with tables inline or in classes of their
+own.
+
+=item * L<DBIx::QuickORM::Manual::RowClasses>
+
+Row classes for one table, every table, or one query.
+
+=item * L<DBIx::QuickORM::Manual::SchemaBuilding>
+
+Writing the tables in code, and getting their SQL.
+
+=back
+
+=head1 DATABASES AND SPEED
+
+=over 4
+
+=item * L<DBIx::QuickORM::Manual::Dialects>
+
+What differs between PostgreSQL, MySQL, MariaDB, SQLite, and DuckDB.
+
+=item * L<DBIx::QuickORM::Manual::Optimizations>
+
+What is fast, what is slow, and the faster forms.
+
+=back
 
 =cut
 

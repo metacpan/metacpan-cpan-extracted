@@ -5,29 +5,39 @@ use warnings;
 
 use Test::More ('tests' => 29);
 
-package IONE {
+{
+	package IONE;
+
 	eval 'use fields::guarded qw(field1);';
 
 	::like($@, qr/^Odd number of elements in import arguments/, 'fail when module is used with argument not looking like a hash');
 }
 
-package INHOA {
+{
+	package INHOA;
+
 	eval 'use fields::guarded ("field1" => "get", "field2" => "get");';
 
 	::like($@, qr/^Values of import arguments hash must be array refs/, 'fail when module argument is not a hash of array refs');
 }
 
-package IUFP {
+{
+	package IUFP;
+
 	eval 'use fields::guarded ("field1" => ["has"]);';
 
 	::like($@, qr/^Unknown field property 'has'/, 'fail when module is used with unknown properties for fields');
 }
 
-package IVNF {
+{
+	package IVNF;
+
 	use fields::guarded;
 }
 
-package IVGP {
+{
+	package IVGP;
+
 	use fields::guarded (
 		'field1' => [ 'get' ]
 	);
@@ -43,7 +53,9 @@ package IVGP {
 	}
 }
 
-package IVP {
+{
+	package IVP;
+
 	use base qw(IVGP);
 
 	sub get_field1_as_string {
@@ -53,7 +65,9 @@ package IVP {
 	}
 }
 
-package IVC {
+{
+	package IVC;
+
 	use base qw(IVP);
 
 	use fields::guarded (
@@ -72,7 +86,9 @@ package IVC {
 	}
 }
 
-package IVGC {
+{
+	package IVGC;
+
 	use base qw(IVC);
 
 	use fields::guarded (

@@ -1,0 +1,11 @@
+Revision history for Text-OCR-Benchmark
+
+1.00  2026-12-02
+    - Initial CPAN release by Islam Ayoub (UTILVO).
+    - Exact Wagner-Fischer Levenshtein Character Error Rate (CER) and Word
+      Error Rate (WER) alignment with S/I/D decomposition (Text::OCR::Benchmark).
+    - Unicode ligature, zero-width control, Arabic kashida/tatweel, diacritic,
+      Alef/Hamza, and Indic numeral canonicalizer (Text::OCR::Benchmark::Normalize).
+    - hOCR spatial bounding-box IoU, precision, recall, and F1 layout evaluator
+      (Text::OCR::Benchmark::Layout).
+    - Command-line utility `ocr-benchmark`.

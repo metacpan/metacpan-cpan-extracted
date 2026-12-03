@@ -12,6 +12,7 @@ bin/cpangit-create
 bin/cpangit-diff
 bin/cpangit-server
 dist.ini
+inc/WeaverH1Nester.pm
 lib/CPAN/InGit.pm
 lib/CPAN/InGit/Advisories.pm
 lib/CPAN/InGit/ArchiveTree.pm

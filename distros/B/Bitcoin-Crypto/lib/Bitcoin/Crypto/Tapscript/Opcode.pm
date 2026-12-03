@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Tapscript::Opcode;
-$Bitcoin::Crypto::Tapscript::Opcode::VERSION = '4.005';
+$Bitcoin::Crypto::Tapscript::Opcode::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -7,7 +7,7 @@ use Mooish::Base -standard;
 
 use List::Util qw(none);
 use Bitcoin::Crypto::Util::Internal qw(lift_x get_taproot_ext);
-use Bitcoin::Crypto::Helpers qw(ecc die_no_trace);
+use Bitcoin::Crypto::Helpers qw(ecc die_no_trace check_sighash);
 use Bitcoin::Crypto::Script::Opcode;
 use Bitcoin::Crypto::Exception;
 use Bitcoin::Crypto::Types -types;
@@ -44,10 +44,6 @@ sub _OP_CHECKSIG
 
 		# rules according to https://github.com/bitcoin/bips/blob/master/bip-0342.mediawiki#rules-for-signature-opcodes
 		if (length $raw_pubkey == 32) {
-
-			# TODO: this uses ecc directly and skips creating a new public key
-			# with lift_x - this saves time, but maybe an abstraction for that
-			# should be made as Key::Schnorr (which would use SignVerify)?
 			$known_pubkey_type = !!1;
 		}
 		elsif (length $raw_pubkey == 0) {
@@ -63,24 +59,6 @@ sub _OP_CHECKSIG
 			push @$stack, $runner->from_bool(!!0);
 			return;
 		}
-		else {
-			($sig, $hashtype) = unpack 'a64C', $sig
-				if length $sig == 65;
-
-			state $allowed_sighash = {
-				map { $_ => !!1 } (
-					SIGHASH_ALL,
-					SIGHASH_ALL | SIGHASH_ANYONECANPAY,
-					SIGHASH_SINGLE,
-					SIGHASH_SINGLE | SIGHASH_ANYONECANPAY,
-					SIGHASH_NONE,
-					SIGHASH_NONE | SIGHASH_ANYONECANPAY,
-				)
-			};
-
-			$runner->_invalid_script('bad sighash')
-				if defined $hashtype && !$allowed_sighash->{$hashtype};
-		}
 
 		my $tx = $runner->transaction;
 
@@ -95,12 +73,12 @@ sub _OP_CHECKSIG
 			die_no_trace 'no script_tree in script transaction object'
 				unless $tx->has_script_tree;
 
-			# leaf for this script must be defined with id 0 to get a proper hash
 			$ext = get_taproot_ext(
-				$ext_flag,
-				script_tree => $tx->script_tree,
-				leaf_id => 0,
-				codesep_pos => $runner->codeseparator,
+				$ext_flag, {
+					script_tree => $tx->script_tree,
+					leaf_id => $tx->leaf_id,
+					codesep_pos => $runner->codeseparator,
+				}
 			);
 		}
 
@@ -109,11 +87,20 @@ sub _OP_CHECKSIG
 			return;
 		}
 
+		($sig, $hashtype) = unpack 'a64C', $sig
+			if length $sig == 65;
+
+		$runner->_invalid_script('bad sighash')
+			if defined $hashtype && !check_sighash($hashtype);
+
 		my $preimage = $tx->get_digest(
 			sighash => $hashtype,
 			taproot_ext => $ext
 		);
 
+		# TODO: this uses ecc directly and skips creating a new public key
+		# with lift_x - this saves time, but maybe an abstraction for that
+		# should be made as Key::Schnorr (which would use SignVerify)?
 		my $result = ecc->verify_digest_schnorr($raw_pubkey, $sig, $preimage->hash);
 
 		$runner->_invalid_script('signature verification failed') unless $result;
@@ -167,15 +154,10 @@ sub _build_opcodes
 		},
 		OP_CHECKMULTISIG => {
 			code => 0xae,
-			needs_transaction => !!1,
-			runner => $class->_OP_CHECKMULTISIG,
-		},
-		OP_CHECKMULTISIG => {
-			code => 0xae,
 			runner => $class->_OP_CHECKMULTISIG,
 		},
 		OP_CHECKMULTISIGVERIFY => {
-			code => 0xae,
+			code => 0xaf,
 			runner => $class->_OP_CHECKMULTISIGVERIFY,
 		},
 		OP_CHECKSIGADD => {

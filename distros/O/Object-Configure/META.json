@@ -17,6 +17,9 @@
       "directory" : [
          "t",
          "inc"
+      ],
+      "package" : [
+         "Object::Configure::_Usr1Chain"
       ]
    },
    "prereqs" : {
@@ -31,9 +34,14 @@
          }
       },
       "runtime" : {
+         "recommends" : {
+            "Config::Abstraction" : "0.44"
+         },
          "requires" : {
             "Carp" : "0",
             "Config::Abstraction" : "0.38",
+            "Cwd" : "0",
+            "Digest::SHA" : "0",
             "File::Spec" : "0",
             "File::stat" : "0",
             "IPC::System::Simple" : "0",
@@ -44,6 +52,7 @@
             "Readonly" : "0",
             "Return::Set" : "0",
             "Scalar::Util" : "0",
+            "Storable" : "0",
             "Time::HiRes" : "0",
             "autodie" : "0",
             "mro" : "0",
@@ -52,16 +61,20 @@
       },
       "test" : {
          "recommends" : {
+            "BSD::Resource" : "0",
+            "CHI" : "0",
             "Test::Memory::Cycle" : "0",
             "Test::Permissions" : "0"
          },
          "requires" : {
+            "Config" : "0",
             "Errno" : "0",
             "File::Temp" : "0",
             "IO::Handle" : "0",
             "Test::DescribeMe" : "0",
             "Test::Exception" : "0",
             "Test::Mockingbird" : "0.1",
+            "Test::Mockingbird::TimeTravel" : "0",
             "Test::More" : "0",
             "Test::Most" : "0",
             "Test::Needs" : "0",
@@ -87,6 +100,6 @@
          "x_repository" : "https://github.com/nigelhorne/Object-Configure"
       }
    },
-   "version" : 0.26,
+   "version" : "0.27",
    "x_serialization_backend" : "JSON::PP version 4.18"
 }

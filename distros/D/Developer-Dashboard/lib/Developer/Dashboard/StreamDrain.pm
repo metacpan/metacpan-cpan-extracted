@@ -3,7 +3,7 @@ package Developer::Dashboard::StreamDrain;
 use strict;
 use warnings;
 
-our $VERSION = '6.31';
+our $VERSION = '6.33';
 
 use Exporter 'import';
 use Time::HiRes ();
@@ -56,11 +56,27 @@ sub _drain_ready_handle {
     # That loop cannot busy-spin: sysread on a blocking handle waits for bytes or
     # a signal, so between interrupts it is asleep, not turning. It is the
     # standard EINTR idiom, not a poll.
+    # Read with the :crlf layer on Windows (R220): the child writes CRLF
+    # there (its CRT fds default to O_TEXT), and sysread returns the raw
+    # CRLF, which the 6i test then sees as an extra newline. The :crlf
+    # layer translates CRLF to LF, so the drained output is the expected
+    # bytes. The 6j probe proves it: sysread 8 bytes [m7-out CRLF],
+    # :crlf read 7 bytes [m7-out LF]. ReadFile is not viable (0 bytes).
+    # On POSIX the child writes LF and there is nothing to translate, so
+    # sysread stays. The binmode is set here, on the drain's read end,
+    # so the spawn stays untouched. Only pipes take the layer: a PerlIO
+    # read on a non-pipe handle breaks its close, while sysread leaves
+    # it closable, so non-pipes keep sysread and the old path.
+    my $layered = $^O eq 'MSWin32' && -p $handle;
+    binmode $handle, ':crlf' if $layered;
+
     my $chunk = '';
     my $read;
 
     while (1) {
-        $read = sysread( $handle, $chunk, 8192 );
+        $read = $layered
+            ? read( $handle, $chunk, 8192 )
+            : sysread( $handle, $chunk, 8192 );
         last if defined $read;
 
         # RETRYABLE. The read was interrupted before any bytes moved; the child
@@ -139,6 +155,25 @@ sub _drain_child_streams_windows {
         push @streams, { is_stdout => $is_stdout, fh => $fh, handle => $handle, done => 0 };
     }
 
+    # Read with the :crlf layer (R220): the child writes CRLF on Windows
+    # (its CRT fds default to O_TEXT), and sysread returns the raw CRLF,
+    # which the 6i test then sees as an extra newline. The :crlf layer
+    # translates CRLF to LF, so the drained output is the expected bytes.
+    # The 6j probe proves it: sysread 8 bytes [m7-out CRLF], :crlf read
+    # 7 bytes [m7-out LF]. ReadFile is not viable (0 bytes). The binmode
+    # is set here, on the drain's read ends, so the spawn stays untouched.
+    # PeekNamedPipe still guards every read, so the non-blocking behaviour
+    # is preserved: read is only called when bytes are waiting.
+    # Only pipes take the layer: a PerlIO read on a non-pipe handle (the
+    # section 12 directory handle) breaks its close, while sysread leaves
+    # it closable, so non-pipes keep sysread and the old path.
+    for my $stream (@streams) {
+        if ( -p $stream->{fh} ) {
+            binmode $stream->{fh}, ':crlf';
+            $stream->{layered} = 1;
+        }
+    }
+
     # Poll both pipes until each reaches end of file. A pipe whose peek
     # reports bytes is read at once; a pipe with nothing buffered waits for
     # the next round; a pipe whose peek fails is broken, so the read that
@@ -165,7 +200,9 @@ sub _drain_child_streams_windows {
             my $chunk = '';
             my $read;
             while (1) {
-                $read = sysread( $stream->{fh}, $chunk, 8192 );
+                $read = $stream->{layered}
+                    ? read( $stream->{fh}, $chunk, 8192 )
+                    : sysread( $stream->{fh}, $chunk, 8192 );
                 last if defined $read;
                 next if $!{EINTR};
                 warn "reading a child handle failed: $!\n";

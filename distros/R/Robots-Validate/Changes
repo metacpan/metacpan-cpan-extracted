@@ -1,5 +1,59 @@
 Revision history for Robots-Validate:
 
+v0.5.1    2026-12-02 17:36:59+00:00 Europe/London
+  [Enhancements]
+  - Added or updated the robot rules for the following:
+    - AhrefsBot (added auth)
+    - Cloudflare-AgentReadiness (fixed typo)
+    - Epochal-Search and Epochal-User
+    - EureakaSearch and EureakaGPT
+    - HomininBot
+    - HostSherlock (added auth and alternate agent names)
+    - KamataBot
+    - KeystoneBot and KeystoneSignals
+    - LargerioBot
+    - PayMeMerchantBot
+    - ShapBot and Shap-User (added auth)
+
+  - Removed robot rules for the following:
+    - StyneBot
+    - Mokapot
+
+v0.5.0    2026-12-01 19:39:21+00:00 Europe/London (TRIAL RELEASE)
+  [Enhancements]
+  - Added support for web-bot-auth, GH#8.
+
+  - Added or updated the robot rules for the following:
+    - AIWebIndex (added auth and updated agent strings)
+    - AprycoBot
+    - CialloSoBot and CialloRssBot
+    - Cloudflare-AgentReadiness
+    - CrawlPriceIndexBot
+    - DesearchBot
+    - DuckAssistBot (added auth)
+    - EmissarBot
+    - ExaSearchBot, ExaSearchBot-Images and ExaSearchUser
+    - GeedoShopProductFinder (added auth)
+    - GeneralRetrievalBot (added auth)
+    - IbouBot (added auth)
+    - IntutivBot and IntutivBot-User
+    - IsonSearchBot (added auth)
+    - LockleyBot
+    - OctenSearchBot
+    - PAPCheckerBot
+    - PegasusKYA
+    - RiverBot (added auth)
+    - SPBoucherBot
+    - TagsOnBot
+    - TechLeadsBot
+    - threadsearch
+    - YioopBot (added auth)
+
+  [Documentation]
+  - Updated SYNOPSIS and DESCRIPTION.
+
+  - Added an UPGRADING section.
+
 v0.4.18   2026-11-29 12:59:26+00:00 Europe/London
   [Enhancements]
   - Added or updated the robot rules for the following:

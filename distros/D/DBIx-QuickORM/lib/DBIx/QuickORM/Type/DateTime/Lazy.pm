@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::DateTime::Lazy;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Scalar::Util qw/blessed/;
 
@@ -23,49 +23,75 @@ DBIx::QuickORM::Type::DateTime::Lazy - A DateTime built on first use.
 
 =head1 DESCRIPTION
 
-What L<DBIx::QuickORM::Type::DateTime> inflates to. It holds the value as the
-database returned it and builds the L<DateTime> the first time one is needed.
-
-It has three methods: C<datetime> (a copy to use and change), C<datetime_ref>
-(the DateTime itself, read only), and C<string>. Call DateTime methods on one
-of the first two:
-
-    my $year = $at->datetime_ref->year;          # read: no copy
-    my $next = $at->datetime->add(days => 1);    # change a copy
-    $row->update({created => $next});
-
-Comparisons work as DateTime's do, against a DateTime or another lazy value:
-C<==>, C<< < >>, C<eq>, C<lt>, C<sort>, and the rest. Comparing with
-anything else, such as a plain string, croaks.
-
-With a DateTime on the left, DateTime's own comparison runs, and it croaks on
-a lazy value. Put the lazy value first, or compare its C<datetime_ref>.
-
-It stringifies to C<string>, an ISO 8601 form for display. It is always true.
-
-A row hands out the same cached lazy value on every read (see
-L<DBIx::QuickORM::Role::Type/Cached inflated values>), so never change the
-DateTime C<datetime_ref> returns.
-
-The object is a blessed closure, so dumps show only a code reference. A
-fetched value that does not parse croaks when the DateTime is built, not when
-it is fetched.
+L<DBIx::QuickORM::Type::DateTime> inflates values to this class. A lazy value
+holds the value as the database returned it, and builds the L<DateTime> the
+first time one is needed.
 
 =head1 SYNOPSIS
 
-    my $at   = $row->field('created');    # nothing parsed yet
-    my $year = $at->datetime_ref->year;   # builds the DateTime once
-    my $text = "$at";                     # 2024-02-03T04:05:06
-    my $soon = $at < DateTime->now;       # compares the dates
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
 
-=head1 PUBLIC METHODS
+=for highlighter language=perl
+
+    my $at   = $ann->field('created');           # nothing parsed yet
+    my $year = $at->datetime_ref->year;          # builds the DateTime once
+    my $next = $at->datetime->add(days => 1);    # a copy to change
+    my $text = "$at";                            # 2024-02-03T04:05:06+00:00
+    my $past = $at < DateTime->now;              # compares as DateTime does
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Comparisons (C<==>, C<< < >>, C<eq>, C<lt>, C<sort>, ...) accept a DateTime or another lazy value. Comparing with anything else croaks.
+
+=item 2.
+
+If the DateTime is on the left, DateTime runs its own comparison, which croaks. Put the lazy value first.
+
+=item 3.
+
+A lazy value stringifies to what C<string()> returns, and is always true.
+
+=item 4.
+
+Every reader of a row shares one lazy value, so never change the DateTime C<datetime_ref()> returns.
+
+=item 5.
+
+A lazy value is a blessed closure, so dumps show only a code reference.
+
+=item 6.
+
+If the text does not parse, building the DateTime croaks. Fetching the row does not.
+
+=back
+
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
 =item $lazy = DBIx::QuickORM::Type::DateTime::Lazy->new(\&build, $kind)
 
-A lazy value. C<build> returns the DateTime, and is called once, on first
-need.
+Returns a lazy value that calls C<\&build> to make its DateTime, once, the
+first time the DateTime is needed.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+\&build - Required: A code reference that returns the DateTime. L<DateTime> is loaded before it runs.
+
+=item 2.
+
+$kind - Required: C<date>, C<timestamp>, or C<timestamptz>. The kind picks the form C<string()> returns.
+
+=back
 
     package My::Type::Compact;    # dates stored as 20240203
     use Role::Tiny::With qw/with/;
@@ -93,18 +119,18 @@ need.
         return $value->ymd('');
     }
 
-    # share one lazy value: dclone cannot copy it
+    # share one lazy value, since dclone cannot copy it
     sub inflated_is_immutable_for_cache { 1 }
 
-The default C<clone_inflated> croaks on a lazy value, so a type that inflates
-to them needs another path (see
-L<DBIx::QuickORM::Role::Type/Cached inflated values>). This one declares
-C<inflated_is_immutable_for_cache> true, so every reader shares one lazy value
-and the text is parsed once.
+B<NOTES:>
 
-L<DateTime> is loaded just before C<build> runs, so C<build> may call
-C<< DateTime->new >> without loading it. C<$kind> is the field's: C<date>,
-C<timestamp>, or C<timestamptz>. It picks the C<string> form.
+=over 4
+
+=item 1.
+
+The default C<clone_inflated()> croaks on a lazy value, so a type that inflates to one must make C<inflated_is_immutable_for_cache()> return true.
+
+=back
 
 =back
 
@@ -130,12 +156,25 @@ sub new {
 
 =item $dt = $lazy->datetime
 
-The DateTime: a copy, so changing it does not change this value.
+Returns a copy of the DateTime, which you are free to change.
+
+    my $tomorrow = $at->datetime->add(days => 1);    # $at is unchanged
 
 =item $dt = $lazy->datetime_ref
 
-The DateTime itself, without copying it. Fast, but discouraged: changing it
-changes every reader's value. Use it only to read.
+Returns the DateTime itself, not a copy. Use it only to read the value.
+
+    my $month = $at->datetime_ref->month;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Changing the returned DateTime changes the value for every reader of the row.
+
+=back
 
 =back
 
@@ -150,7 +189,8 @@ sub datetime_ref { $_[0]->() }
 
 =item $text = $lazy->string
 
-The value in ISO 8601, for display. It is never sent to the database.
+Returns the value in ISO 8601, for display. The ORM never sends this text to
+the database.
 
     use DateTime;
 
@@ -166,30 +206,27 @@ The value in ISO 8601, for display. It is never sent to the database.
     );
 
     # a lazy value of the given kind over $dt
-    my $lazy = sub { DBIx::QuickORM::Type::DateTime::Lazy->new(sub { $dt }, $_[0]) };
+    my $lazy = sub {
+        DBIx::QuickORM::Type::DateTime::Lazy->new(sub { $dt }, $_[0]);
+    };
 
     my $instant = $lazy->('timestamptz')->string;    # 2024-02-03T04:05:06.5-07:00
     my $stamp   = $lazy->('timestamp')->string;      # 2024-02-03T04:05:06.5
     my $day     = $lazy->('date')->string;           # 2024-02-03
 
+B<NOTES:>
+
 =over 4
 
-=item *
+=item 1.
 
-A timestamp with time zone: C<YYYY-MM-DDTHH:MM:SS+HH:MM>.
+Fractional seconds appear only when there are any.
 
-=item *
+=item 2.
 
-A timestamp without one: the same without the offset.
-
-=item *
-
-A date: C<YYYY-MM-DD>.
+Croaks if the value does not parse, as C<datetime_ref()> does.
 
 =back
-
-Fractional seconds follow the seconds when there are any. Croaks, as
-C<datetime_ref> does, when the value does not parse.
 
 =back
 
@@ -206,21 +243,6 @@ sub string {
     $out .= DateTime::TimeZone->offset_as_string($dt->offset, ':') if $kind eq 'timestamptz';
     return $out;
 }
-
-=pod
-
-=head1 PRIVATE METHODS
-
-=over 4
-
-=item $cmp = $lazy->_compare($other, $swapped)
-
-The overloaded C<< <=> >> and C<cmp>: L<DateTime>'s C<compare>, which croaks
-when C<$other> is not a DateTime. A lazy C<$other> counts as its DateTime.
-
-=back
-
-=cut
 
 sub _compare {
     my ($self, $other, $swap) = @_;

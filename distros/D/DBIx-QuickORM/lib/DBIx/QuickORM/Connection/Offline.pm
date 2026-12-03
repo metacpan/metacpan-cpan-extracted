@@ -2,7 +2,7 @@ package DBIx::QuickORM::Connection::Offline;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Carp qw/croak/;
 
@@ -21,24 +21,25 @@ DBIx::QuickORM::Connection::Offline - The stand-in connection of an offline ORM.
 
 =head1 DESCRIPTION
 
-What C<offline> on an ORM class (see L<DBIx::QuickORM::ORM>) connects through:
-a L<DBIx::QuickORM::Connection> with a dialect and a map but no database. It
-scans nothing and sets up no session. Its C<dbh> is a stand-in that dies
-with a stack trace for any method, so anything that would send a query dies
-there, while handles still build their SQL.
+This module is internal to the DBIx-QuickORM distribution.
 
-=head1 ATTRIBUTES
-
-As L<DBIx::QuickORM::Connection>, with C<dialect> and C<db_map> required and
-no C<dbh>, and:
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
 =item \%names = $conn->raw_tables
 
-The tables and views the map lacks, by name: C<sql> for those the schema
-gives as SQL, C<none> for those with a table class but no schema. A handle
-naming one says how to have it offline. Default none.
+Returns a hashref of the tables and views the map lacks, keyed by name.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Each value is C<sql> when the schema gives the table as SQL, and C<none> when its table class has no schema.
+
+=back
 
 =back
 
@@ -57,25 +58,12 @@ sub init {
     $self->{+PID} = $$;
 }
 
-=head1 PRIVATE METHODS
-
-=over 4
-
-=item $note = $conn->_gone_note($name)
-
-As inherited, and for a table the map lacks, a note saying to define it
-with a C<schema> block to use it offline.
-
-=back
-
-=cut
-
 sub _gone_note {
     my $self   = shift;
     my ($name) = @_;
     my $why    = defined($name) && $self->{+RAW_TABLES}->{$name};
-    return " (the schema gives it as SQL, which an offline ORM cannot map; define it with a 'schema' block to use it offline)" if $why && $why eq 'sql';
-    return " (its table class has no schema; give it a 'schema' block to use it offline)" if $why;
+    return " (the schema gives it as SQL, which an offline ORM cannot map. Define it with a 'schema' block to use it offline)" if $why && $why eq 'sql';
+    return " (its table class has no schema. Give it a 'schema' block to use it offline)" if $why;
     return $self->SUPER::_gone_note(@_);
 }
 

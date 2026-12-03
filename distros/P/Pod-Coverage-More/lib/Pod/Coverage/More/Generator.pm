@@ -1,7 +1,7 @@
 # ABSTRACT: Write the POD of each sub from its blurb and the analysis of its code
 # PODNAME: Pod::Coverage::More::Generator
 
-package Pod::Coverage::More::Generator 0.006;
+package Pod::Coverage::More::Generator 0.007;
 
 use 5.036;
 use warnings FATAL => q{all};
@@ -29,7 +29,7 @@ sub new {
 
 # One section per sub that gets one, in the order of the names of the subs:
 # a HASHREF with C<name>, the name of the sub, and C<pod>, the text of its section, which starts with a C<=head2>.
-# @returns the sections, as a list
+# @returns a list of HashRefs, the sections
 # @example my @sections = $generator->sections;
 sub sections {
     my ($self)   = @_;
@@ -103,8 +103,8 @@ sub _section {
     if (@args) {
         $pod .= "=over 4\n\n";
         foreach my $arg (@args) {
-            my @parts = ( "$arg->{sigil}$arg->{name}", $arg->{type} ? $arg->{type}->display_name : (), $arg->{description} ne q{} ? $arg->{description} : () );
-            $pod .= '=item ' . join( ' - ', @parts ) . "\n\n";
+            my @parts = ( $arg->{type} ? $arg->{type}->display_name : (), $arg->{description} ne q{} ? $arg->{description} : () );
+            $pod .= "=item $arg->{sigil}$arg->{name}\n\n" . join( ' - ', @parts ) . "\n\n";
         }
         $pod .= "=back\n\n";
     }
@@ -219,7 +219,7 @@ Pod::Coverage::More::Generator - Write the POD of each sub from its blurb and th
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -243,17 +243,25 @@ A section says what the blurb says, and fills in what the code declares where th
 
 =over 4
 
-=item The arguments are the parameters of the sub, and the keys of a hash of named arguments.
+=item *
+
+The arguments are the parameters of the sub, and the keys of a hash of named arguments.
 A sub whose code shows no parameters, as a stub, takes the arguments of its blurb.
 
-=item The type of an argument is the type in its C<@param>, or else the type that the code declares.
-A C<@param> that names a list parameter with its sigil, as C<@param @paths Str>, gives the type of each element,
-and its item keeps the sigil, as C<=item @paths - Str>.
+=item *
 
-=item The return value is the C<@returns>, or else the type that the code declares,
+The type of an argument is the type in its C<@param>, or else the type that the code declares.
+A C<@param> that names a list parameter with its sigil, as C<@param @paths Str>, gives the type of each element,
+and its item keeps the sigil, as C<=item @paths>, and the paragraph under the item starts with the type, as C<Str - each path>.
+
+=item *
+
+The return value is the C<@returns>, or else the type that the code declares,
 or else the types of the values that it returns for certain, as literals and C<bless> into a class.
 
-=item Each C<@throws> is a sentence of its own.  It starts with "Dies", unless its text starts with a verb that says how,
+=item *
+
+Each C<@throws> is a sentence of its own.  It starts with "Dies", unless its text starts with a verb that says how,
 such as C<croaks when>.
 
 =back
@@ -269,9 +277,13 @@ A generator for the package C<package>, which must be loaded.
 
 =over 4
 
-=item package - Str - the name of the package
+=item package
 
-=item file - Str - optional: the file to read the blurbs from, by default the file that the package was loaded from
+Str - the name of the package
+
+=item file
+
+Str - optional: the file to read the blurbs from, by default the file that the package was loaded from
 
 =back
 
@@ -291,7 +303,7 @@ Returns Str, the POD, or the empty string when no sub gets a section.
 
 One section per sub that gets one, in the order of the names of the subs: a HASHREF with C<name>, the name of the sub, and C<pod>, the text of its section, which starts with a C<=head2>.
 
-Returns the sections, as a list.
+Returns a list of HashRefs, the sections.
 
     my @sections = $generator->sections;
 

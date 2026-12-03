@@ -18,7 +18,7 @@ subtest for_dbh => sub {
     is($D->for_dbh($dbh)->quote_char, '"',                                          "Each call gives a new object, which answers like the class");
     like(
         dies { $D->for_dbh(DBI->connect('dbi:NullP:', '', '', {RaiseError => 1})) },
-        qr/^Unsupported database driver 'DBD::NullP', supported drivers are: DBD::DuckDB, DBD::MariaDB, DBD::Pg, DBD::SQLite at /,
+        qr/^Unsupported database driver 'DBD::NullP'\. Supported drivers are: DBD::DuckDB, DBD::MariaDB, DBD::Pg, DBD::SQLite at /,
         "An unsupported driver croaks, naming the supported ones",
     );
 };
@@ -35,6 +35,18 @@ subtest defaults => sub {
     is($D->supports_second_connection(undef),                                                                                  1,                                                "A second connection reaches the same data by default");
     is($D->bind_limit,                                                                                                         999,                                              "The lowest bind limit");
     is([$D->datetime_format],                                                                                                  ['DateTime::Format::Pg', 'DateTime::Format::Pg'], "DateTime::Format::Pg parses and formats dates by default");
+};
+
+subtest text_columns => sub {
+    my $sth = {NAME => [qw/id name data/]};
+    is([$D->text_columns($sth, {data => {affinity => 'binary'}})], [], "None while text_from_db is the base one");
+
+    {
+        package My::Decoding;
+        our @ISA = ('DBIx::QuickORM::Dialect');
+        sub text_from_db { }
+    }
+    is([My::Decoding->text_columns($sth, {data => {affinity => 'binary'}})], [0, 1], "Every non-binary column when a dialect decodes text");
 };
 
 subtest begin_sql => sub {
@@ -188,7 +200,7 @@ subtest scan => sub {
     );
     my $dbh   = mock {} => (add => [selectall_arrayref => sub { $rows{$_[1]} }]);
     my $guard = mock $D => (
-        add => [
+        override => [
             map {
                 my $k = $_;
                 ("${k}_sql" => sub { $k })
@@ -213,12 +225,12 @@ subtest scan => sub {
 
 subtest unsupported => sub {
     my $old = DBIx::QuickORM::Dialect->for_name('mariadb', '10.4.3');
-    is($old->unsupported, 'QuickORM needs MariaDB 10.5 or later for RETURNING, found 10.4.3', "MariaDB before 10.5 is unsupported");
-    is(DBIx::QuickORM::Dialect->for_name('mariadb', '10.5.0')->unsupported, undef, "10.5 is fine");
-    is(DBIx::QuickORM::Dialect->for_name('sqlite', '3.34.1')->unsupported, 'QuickORM needs SQLite 3.35 or later for RETURNING, found 3.34.1', "SQLite before 3.35 is unsupported");
-    is(DBIx::QuickORM::Dialect->for_name('sqlite', '3.35.0')->unsupported, undef, "3.35 is fine");
-    is(DBIx::QuickORM::Dialect->for_name($_, '1.0.0')->unsupported, undef, "$_ has no minimum") for qw/postgresql mysql duckdb/;
-    is(DBIx::QuickORM::Dialect::MariaDB->unsupported, undef, "a class has no version to check");
+    is($old->unsupported,                                                   'QuickORM needs MariaDB 10.5 or later for RETURNING, found 10.4.3', "MariaDB before 10.5 is unsupported");
+    is(DBIx::QuickORM::Dialect->for_name('mariadb', '10.5.0')->unsupported, undef,                                                              "10.5 is fine");
+    is(DBIx::QuickORM::Dialect->for_name('sqlite', '3.34.1')->unsupported,  'QuickORM needs SQLite 3.35 or later for RETURNING, found 3.34.1',  "SQLite before 3.35 is unsupported");
+    is(DBIx::QuickORM::Dialect->for_name('sqlite', '3.35.0')->unsupported,  undef,                                                              "3.35 is fine");
+    is(DBIx::QuickORM::Dialect->for_name($_, '1.0.0')->unsupported,         undef,                                                              "$_ has no minimum") for qw/postgresql mysql duckdb/;
+    is(DBIx::QuickORM::Dialect::MariaDB->unsupported,                       undef,                                                              "a class has no version to check");
 
     my $dbh = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
     require DBIx::QuickORM::Connection;

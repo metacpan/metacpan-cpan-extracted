@@ -3,6 +3,7 @@ abstract: 'Runtime Configuration for an Object'
 author:
   - 'Nigel Horne <njh@nigelhorne.com>'
 build_requires:
+  Config: '0'
   Errno: '0'
   ExtUtils::MakeMaker: '0'
   File::Temp: '0'
@@ -10,6 +11,7 @@ build_requires:
   Test::DescribeMe: '0'
   Test::Exception: '0'
   Test::Mockingbird: '0.1'
+  Test::Mockingbird::TimeTravel: '0'
   Test::More: '0'
   Test::Most: '0'
   Test::Needs: '0'
@@ -30,9 +32,15 @@ no_index:
   directory:
     - t
     - inc
+  package:
+    - Object::Configure::_Usr1Chain
+recommends:
+  Config::Abstraction: '0.44'
 requires:
   Carp: '0'
   Config::Abstraction: '0.38'
+  Cwd: '0'
+  Digest::SHA: '0'
   File::Spec: '0'
   File::stat: '0'
   IPC::System::Simple: '0'
@@ -43,6 +51,7 @@ requires:
   Readonly: '0'
   Return::Set: '0'
   Scalar::Util: '0'
+  Storable: '0'
   Time::HiRes: '0'
   autodie: '0'
   mro: '0'
@@ -51,5 +60,5 @@ resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=Object-Configure
   homepage: https://metacpan.org/pod/Object::Configure
   repository: git://github.com/nigelhorne/Object-Configure.git
-version: 0.26
+version: '0.27'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

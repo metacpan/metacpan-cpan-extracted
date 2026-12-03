@@ -42,6 +42,7 @@ agents=[
   "AhrefsSiteAudit",
   "YepBot",
 ]
+auth="ahrefs.com"
 domain=[
   ".ahrefs.com",
   ".ahrefs.net",
@@ -2282,6 +2283,21 @@ network=[
   "17.166.155.0/24",
 ]
 
+[aprycobot]
+## Date: 2026-11-30
+## About: https://apryco.com/bot
+## Network: https://apryco.com/bot/ips.json
+
+agents="AprycoBot"
+auth="apryco.com"
+domain=".apryco.com"
+network=[
+  "46.4.88.87/32",
+  "23.88.37.78/32",
+  "23.88.34.247/32",
+  "167.233.108.67/32",
+]
+
 [archive-org]
 ## About: http://archive-it.org/files/site-owners.html
 
@@ -2586,6 +2602,7 @@ network=[
 
 [chatgpt]
 ## Date: 2026-11-25
+## About: https://developers.openai.com/api/docs/bots
 ## Network: https://openai.com/gptbot.json
 
 agents="GPTBot"
@@ -2612,6 +2629,7 @@ network=[
 
 [chatgpt-user]
 ## Date: 2026-11-25
+## About: https://developers.openai.com/api/docs/bots
 ## Network: https://openai.com/chatgpt-user.json
 
 agents="ChatGPT-User"
@@ -2985,6 +3003,12 @@ network=[
   "9.234.97.96/28",
 ]
 
+[cialloso]
+## About: https://ciallo.so/about#spider
+
+agents=[ "CialloSoBot", "CialloRssBot" ]
+auth="ciallo.so"
+
 [claude]
 ## Date: 2026-11-25
 ## Network: https://claude.com/crawling/bots.json
@@ -3024,6 +3048,12 @@ agents=[
 network=[
   "143.110.230.182/32",
 ]
+
+[cloudflare-agentreadiness]
+## About: https://web-bot-auth.chambers.cfdata.org/
+
+agents="Cloudflare-AgentReadiness"
+auth="web-bot-auth.chambers.cfdata.org"
 
 [clueweb]
 ## About: https://boston.lti.cs.cmu.edu/CMU-ClueWeb-Crawler/
@@ -3069,6 +3099,12 @@ network=[
   "157.1.136.4/30",
   "157.1.136.8/30",
 ]
+
+[crawlpriceindex]
+## About: https://crawlpriceindex.com/methodology
+
+agents="CrawlPriceIndexBot/"
+auth="crawlpriceindex.com"
 
 [criteobot]
 ## Date: 2026-10-19
@@ -3194,6 +3230,12 @@ network=[
   "103.241.52.5/32",
   "92.118.208.185/32",
 ]
+
+[desearchbot]
+## About: https://www.desearch.ai/crawler
+
+agents="DesearchBot"
+auth="www.desearch.ai"
 
 [dnscrawler]
 ## Note: the UA string contains a link to a web server at the specific IP, e.g. https://crawler-us-ma-001.dns-stats.info/
@@ -3759,6 +3801,7 @@ network=[
 agents=[
   "DuckAssistBot",
 ]
+auth="assistbot.duckduckgo.com"
 network=[
   "104.43.54.127/32",
   "104.43.55.116/32",
@@ -4262,9 +4305,17 @@ network=[
 ## About: https://www.hostsherlock.com/bot
 
 domain=".emailsherlock.com"
+auth="www.hostsherlock.com"
 agents=[
   "EmailSherlock",
-  "HostSherlock",
+  "HostSherlock-Crawler/",
+  "HostSherlock-Redner/",
+  "HostSherlock-Imprint/",
+  "HostSherlock-Lookalike/",
+  "HostSherlock-Hsts/",
+  "HostSherlock-MtaSts/",
+  "HostSherlock-Bimi/",
+  "HostSherlock-Verify/",
 ]
 network=[
   "188.34.187.171",
@@ -4287,6 +4338,25 @@ network=[
   "2600:1f18:100d:9f00::/52",
 ]
 
+[emisarbot]
+## About: https://emissar.ai/bot
+
+agents="EmissarBot/"
+auth="emissar.ai"
+
+[epochal]
+## Date: 2026-12-02
+## About: https://crawler.epochal.com/
+## Network: https://crawler.epochal.com/crawler/epochal-search.json
+
+agents=[ "Epochal-Search/", "Epochal-User/" ]
+network=[
+  "129.153.73.166/32",
+  "144.24.14.84/32",
+  "161.153.35.148/32",
+  "129.153.206.251/32",
+]
+
 [ethicrawl]
 ## Date: 2026-11-25
 ## About: http://ethicrawl.ai/crawler
@@ -4296,6 +4366,45 @@ agents="ethicrawl"
 network=[
   "83.217.175.180/32",
 ]
+
+[eureakagpt]
+## Date: 2026-12-02
+## About: https://eurekagpt.eu/bot/
+## Network: https://eurekagpt.eu/eurekagpt-bot.json
+
+agents="EurekaGPT-Bot/"
+auth="eurekagpt.eu"
+network=[ "167.235.11.254/32" ]
+
+[eureakasearchbot]
+## Date: 2026-12-02
+## About: https://eurekagpt.eu/bot/
+## Network: https://eurekagpt.eu/eurekasearchbot.json
+
+agents=[ "EurekaSearchBot/", "EurekaSearch/" ]
+auth="eurekagpt.eu"
+network=[
+  "91.99.39.163/32",
+  "2a01:4f8:2230:155b::2/128",
+]
+
+[exasearch]
+## About: https://crawler.exa.ai/
+
+agents="ExaSearchBot/"
+auth="crawler.exa.ai"
+
+[exasearch-images]
+## About: https://images.crawler.exa.ai/
+
+agents="ExaSearchBot-Images/"
+auth="images.crawler.exa.ai"
+
+[exauser]
+## About: https://exauser.crawler.exa.ai/
+
+agents="ExaUser/"
+auth="exauser.crawler.exa.ai"
 
 [facebook]
 ## About: https://developers.facebook.com/docs/sharing/webmasters/web-crawlers
@@ -4374,6 +4483,7 @@ network=[
 [geedo]
 agents="GeedoShopProductFinder"
 domain=".geedo.com"
+auth="geedo.com"
 network="83.99.206.0/24"
 
 [generalretrievalbot]
@@ -4381,6 +4491,7 @@ network="83.99.206.0/24"
 ## About: https://generalretrieval.com/bot
 ## Network: https://keys.generalretrieval.com/crawler-ips.json
 
+auth="keys.generalretrieval.com"
 domain=".crawl.generalretrieval.com"
 agents=[
   "GeneralRetrievalBot",
@@ -6784,6 +6895,12 @@ network=[
 agents="ev-crawler"
 domain=".headline.com"
 
+[homininbot]
+## About: https://hominin.com/bot
+
+agents="HomininBot"
+auth="hominin.com"
+
 [hubspot]
 ## See-Also: https://www.hubspot.com
 
@@ -6820,6 +6937,7 @@ agents=[
 ## Network: https://ibou.io/iboubot-ip-ranges.json
 
 agents="IbouBot"
+auth="iboi.io"
 domain=".ibou.io"
 network=[
   "217.113.196.0/24",
@@ -6981,6 +7099,20 @@ network=[
   "2604:a880:800:14::5633:c000/124",
 ]
 
+[intuitivbot]
+## About: https://inferrai-new.vercel.app/bot
+## See-Also: https://app.intutiv.ai/bot
+
+agents="IntutivBot/"
+auth="intutiv-crawler.fly.dev"
+
+[intuitivbot-user]
+## About: https://inferrai-new.vercel.app/bot
+## See-Also: https://app.intutiv.ai/bot
+
+agents="IntutivBot-User/"
+auth="app.intutiv.ai"
+
 [ionos]
 ## About: https://www.ionos.de/terms-gtc/faq-crawler-en/
 
@@ -6993,6 +7125,7 @@ domain=".1and1.org"
 ## Network: https://search.isonai.com/bot/ips.json
 
 agents="IsonSearchBot"
+auth="search.isonai.com"
 network=[
   "103.121.17.220/32",
   "103.150.197.169/32",
@@ -7021,6 +7154,12 @@ network=[
   "104.254.65.50",
   "209.151.156.194",
 ]
+
+[kamatabot]
+## About: https://api.kamata.ai/bot
+
+agents="KamataBot/"
+auth="api.kamata.ai"
 
 [kauper]
 ## Date: 2026-11-25
@@ -7087,12 +7226,24 @@ network=[
   "35.202.5.108/32",
 ]
 
+[keystonebot]
+## About: https://www.stibnite.co/crawler
+
+agents=[ "KeystoneBot/", "KeystoneSignals-A3/" ]
+auth="www.stibnite.co"
+
 [kosobot]
 ## Date: 2026-11-27
 ## About: https://koso.ai/bot
 agents="KosoBot"
 domain=[ ".koov.tech", ".koso.ai" ]
 network="174.129.148.39"
+
+[largerio]
+## About: https://larger.io/bot
+
+agents="LargerioBot/"
+domain=".larger.io"
 
 [liberaitebot]
 ## Date: 2026-11-19
@@ -7170,6 +7321,12 @@ network=[
   "51.77.32.93/32",
 ]
 
+[lockleybot]
+## About: https://lockley.ai/bot
+
+agents="LockleyBot"
+auth="lockley.ai"
+
 [lohisoft]
 agents="LohiSoftBot"
 domain=".bot.lohisoft.com"
@@ -7196,7 +7353,8 @@ network=[
 ## About: https://www.lyrenth.com/bot
 ## Network: https://www.lyrenth.com/bot/ip-ranges.json
 
-agents="AIWebIndex"
+agents=[ "AIWebIndex/", "AIWebIndex-Agent/" ]
+auth="api.lyrenth.com"
 domain=".lyrenth.com"
 network=[
   "46.224.73.201/32",
@@ -7330,12 +7488,6 @@ network=[
   "5.102.173.64/28",
 ]
 
-[mokapot]
-agents="MokaPot"
-network=[
-  "159.195.55.60",
-]
-
 [monsidobot]
 ## Date: 2026-08-16
 ## About: http://monsido.com/bot.html
@@ -7388,6 +7540,12 @@ network=[
   "157.90.32.238/32",
   "95.217.57.136/32",
 ]
+
+[octensearchbot]
+## About: https://crawler.octen.ai/
+
+agents="OctenSearchBot"
+auth="crawler.octen.ai"
 
 [oi-crawler]
 ## About: https://openintel.nl/webcrawl/
@@ -7473,6 +7631,12 @@ network=[
   "193.224.0.0/15",
 ]
 
+[papcheckerbot]
+## About: https://papchecker.com/bot
+
+agents=[ "PAPCheckerBot/", "poppy-validator/" ]
+auth="papchecker.com"
+
 [pactmeshbot]
 ## Date: 2026-11-25
 ## About: https://bot.pactmesh.net/
@@ -7492,6 +7656,12 @@ network=[
 agents="PartnexRadarBot"
 domain=".getpartnex.com"
 
+[paymerchantbot]
+## About: https://bot.payme.io
+
+agents="PayMeMerchantBot/"
+auth="bot.payme.io"
+
 [pceuropa]
 ## Date: 2026-11-25
 ## About: https://pceuropa.net/bot
@@ -7502,6 +7672,12 @@ network=[
   "45.11.61.99/32",
   "185.56.209.219/32",
 ]
+
+[pegasuskya]
+## About: https://pegasuskya.ai/our-agent
+
+agents="PegasusKYA"
+auth="pegasuskya.ai"
 
 [perplexity]
 ## Date: 2026-11-25
@@ -7642,6 +7818,7 @@ network="91.99.61.80/32"
 ## Network: https://river.ai/riverbot.json
 
 agents="RiverBot"
+auth="river.ai"
 network=[
   "3.93.98.160/32",
   "3.93.250.231/32",
@@ -8920,6 +9097,7 @@ network=[
 ## Network: https://docs.parallel.ai/resources/shapbot.json
 
 agents="ShapBot"
+auth="shapbot.parallel.ai"
 network=[
   "23.251.146.115/32",
   "34.9.172.22/32",
@@ -8937,6 +9115,7 @@ network=[
 ## About: https://parallel.ai/parallel-web-systems-bots
 
 agents="Shap-User"
+auth="shap-user.parallel.ai"
 network=[]
 
 [sitegraphbot]
@@ -9027,6 +9206,15 @@ network=[
 agents="Sogou"
 domain=".crawl.sogou.com"
 
+[spboucherbot]
+## Date: 2026-12-01
+## About: https://bot.spboucher.ai/bot
+## Network: https://bot.spboucher.ai/ips.json
+## Query: .egress_ips[]
+
+agents="SPBoucherBot"
+network="51.161.112.85"
+
 [speroll]
 ## About: https://crawler.speroll.com/crawler
 
@@ -9038,24 +9226,6 @@ network=[
 [stractbot]
 agents="StractBot"
 domain=".stract.com"
-
-[stynebot]
-## Date: 2026-10-20
-## About: https://styne.ai/bot/
-## Network: https://styne.ai/bot-ips.json
-## Network: https://styne.ai/bot-fetch-ips.json
-
-agents="StyneBot"
-network=[
-  "13.41.146.117/32",
-  "13.41.17.173/32",
-  "16.60.148.168/32",
-  "18.169.229.36/32",
-  "3.8.35.252/32",
-  "35.179.27.68/32",
-  "63.254.168.148/32",
-  "63.254.168.189/32",
-]
 
 [syntoradatabot]
 ## Date: 2026-09-28
@@ -9087,17 +9257,35 @@ network=[
   "198.251.100.79/32",
 ]
 
+[tagsonbot]
+## About: https://tagson.app/bot
+
+agents="TagsOnBot"
+auth="tagson.app"
+
 [taktikal]
 ## About: https://taktikal.fasttvltd.com/bot
 
 agents="Taktikal-Scanner"
 domain=".scanner.fasttvltd.com"
 
+[techleadsbot]
+## About: https://techleads.fyi/bot
+
+agents="TechLeadsBot"
+auth="techleads.fyi"
+
 [telegram]
 ## Note: the user-agent string is "TelegramBot (like TwitterBot)" so do not use "TwitterBot" for anything else
 
 agents="TelegramBot"
 domain=".telegram.org"
+
+[threadsearch]
+## About: https://threadsearch.app/crawler
+
+agents="threadsearch/"
+auth="threadsearch.app"
 
 [tineye]
 ## About: +http://www.tineye.com/cr.html
@@ -9377,6 +9565,7 @@ network=[
 ## About: https://www.yioop.com/bot
 
 agents="YioopBot"
+auth="www.yioop.com"
 network=[
   "173.13.143.73/32",
   "173.13.143.74/31",
@@ -9392,4 +9581,3 @@ domain=".search.you.com"
 network=[
   "68.67.112.0/24",
 ]
-

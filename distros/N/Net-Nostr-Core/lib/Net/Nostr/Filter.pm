@@ -182,11 +182,12 @@ sub to_hash {
     my %h;
 
     for my $f (@LIST_FIELDS) {
-        $h{$f} = [@{$self->{$f}}] if defined $self->{$f};
+        $h{$f} = [map { $f eq 'kinds' ? 0 + $_ : $_ } @{$self->{$f}}]
+            if defined $self->{$f};
     }
     for my $f (@SCALAR_FIELDS) {
         my $val = $self->$f;
-        $h{$f} = $val if defined $val;
+        $h{$f} = $f eq 'search' ? $val : 0 + $val if defined $val;
     }
 
     if ($self->_tag_filters) {
@@ -328,7 +329,8 @@ tag name was not specified.
     # { kinds => [1], authors => [...], '#t' => ['nostr'] }
 
 Returns a hashref suitable for JSON encoding in a REQ message. Only
-includes fields that were set.
+includes fields that were set. C<kinds>, C<since>, C<until>, and C<limit>
+are exported as numeric scalars so JSON encoders preserve their wire types.
 
 =head2 ids
 

@@ -1,3 +1,31 @@
+0.000034  2026-12-02 14:38:18-08:00 America/Los_Angeles
+    - DBIx::QuickORM->load_class() is now load_class() in DBIx::QuickORM::Util, exported on request, beside croak_at(), rethrow_at(), is_marker(), and is_sql().
+    - New Boolean type, on by default, reads boolean and MySQL or MariaDB tinyint(1) fields as JSON::PP::true or false, and takes 'true', \1, and the like. Boolean::Strict skips tinyint(1).
+    - Types can deflate where() values with deflate_in_queries(). UUID and DateTime do, so a UUID string matches a binary(16) column and a DateTime needs no inflated().
+    - data_only() and data => 1 return shallow copies of cached row data you may change. Pass canonical => 1 for the row cache's own hash, which writes need.
+    - MySQL JSON values, from a column or a JSON function, come back as characters instead of UTF-8 bytes, so raw_field(), untyped fields, and row data all get text.
+    - The manual page DBIx::QuickORM::Manual::Classes is now DBIx::QuickORM::Manual::OrmClasses, and row blocks are shown in DBIx::QuickORM::Manual::RowClasses.
+    - A DSL error keeps its own location and gains a "(from column() at FILE line N)" line for each enclosing keyword, such as column, table, orm, and schema.
+    - temp_table() and temp_view() take their definition (a block, \%columns, a handle, or SQL) first or last, as in temp_table(name => 'scores', sub { ... }).
+    - String errors from temp_table() and temp_view() keep their own location and add the caller's line.
+    - temp_table() takes a hashref of column names to their options, so a temporary table needs no DSL, as in temp_table({ id => { db_type => 'integer', primary_key => 1 } }).
+    - txn() takes its block first or last, so $orm->txn(retry => 3, sub { ... }) reads in the order a person writes it.
+    - New Debug method with_caller(\@frame, sub { ... }) runs code with the debug caller frame set, which is safer than localizing the frame by hand.
+    - new() and build_schema() take a dialect argument, a class or object that replaces the driver's dialect.
+    - build_sql(), offline(), enum_sql(), and db_map_from_schema() take a dialect class or object as well as a name.
+    - The Dialect base class croaks when a dialect lacks a method it must provide, and names the method.
+    - Rows keep their table's map record (qorm_table_record()), so rows of a dropped or reused temporary table can still read their fields.
+    - $map->table() now returns a Map::Table object, and $map->table_ref() returns the record.
+    - New DBIx::QuickORM::Manual::RowData covers the plain hashref behind every row, what its missing keys and undef values mean, and passing it in place of a row.
+    - Rewrite every module's documentation code first, with examples on one shared schema. The main module's QUICKSTART replaces DBIx::QuickORM::Manual::Quickstart.
+    - The orm block may define enums for its class with enum NAME => [...].
+    - Tables are declared as table 'NAME', table NAME => sub { ... }, or table NAME => schema { ... }, and views the same way.
+    - The table { name ... } block form, the name keyword, the :schema tag, and top-level schema blocks are gone.
+    - An orm block may declare its tables and views itself, so a whole schema fits in one module, mixed freely with table classes. :orm imports the table, view, and schema keywords for it.
+    - The orm block's schema block takes schema_header and schema_footer for SQL before and after the tables, replacing schema_sql there and its after => 1 option.
+    - Raw SQL given to schema building (schema_sql, view_sql, schema_header, schema_footer) may end in whitespace, such as a heredoc's newline.
+    - On MySQL and MariaDB, schema building gives a CURRENT_TIMESTAMP or NOW() default its datetime column's precision, which MySQL 8 and later require.
+
 0.000033  2026-11-30 22:04:16-08:00 America/Los_Angeles
     - Schema building no longer prints a failed statement's database error before croaking with it.
     - The Transactions manual says what a rolled-back update leaves in a row on databases without UPDATE RETURNING.

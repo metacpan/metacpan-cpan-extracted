@@ -2,7 +2,7 @@ package DBIx::QuickORM::Source::Join;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Carp qw/croak confess/;
 use Scalar::Util qw/refaddr/;
@@ -31,51 +31,51 @@ DBIx::QuickORM::Source::Join - Tables joined together, as a source.
 
 =head1 DESCRIPTION
 
-A base table and the tables joined to it, as L<DBIx::QuickORM::Role::Source>
-describes. Handles build joins with C<join>, C<inner_join>, and C<left_join>
-(see L<DBIx::QuickORM::Handle>). Each result row is a
-L<DBIx::QuickORM::JoinRow>.
+This module is internal to this distribution. A handle uses it as its source (L<DBIx::QuickORM::Role::Source>) after you call C<join()>, C<inner_join()>, or C<left_join()>.
 
-Each joined table is a component with a name (its alias in the SQL), joined
-from an earlier component along a foreign key link, as an inner or a left
-join. A join is an immutable value: adding a component returns a new one.
-
-Fields are named C<component.field> everywhere, so components may share
-field names. The select list holds each component's default fields and
-primary key.
-
-Every component with a primary key is ingested into the lookup table (as
-for a table's rows, not under C<no_cache>), and within one query the same canon row data gives the same row object. The rows
-belong to no single table, so a join cannot be written through.
-
-=head1 SYNOPSIS
-
-    my $h = $orm->handle('orders')
-        ->join('customers')
-        ->left_join(
-            'employees',
-            as   => 'rep',
-            link => {rep_id => 'id'},
-        );
-
-    my $source = $h->source;    # a DBIx::QuickORM::Source::Join
-
-=head1 ATTRIBUTES
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
+=item $join = DBIx::QuickORM::Source::Join->new(db_map => $map, components => \@components)
+
+Creates a join of a base table and the tables joined to it.
+
+B<Arguments:>
+
+=over 4
+
+=item * db_map => $map - Required: The L<DBIx::QuickORM::Map>.
+
+=item * components => \@components - Required: The base table C<< {as => $name, table => $table} >>, then one C<< {as => $name, table => $table, type => $type, from => $name, link => \%link} >> for each joined table, in join order.
+
+=back
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<as> is the component's alias in the SQL. C<type> is C<inner> or C<left>.
+
+=item 2.
+
+C<link> is C<< {from_field => field} >>. It maps fields of the component named C<from> to fields of this one.
+
+=item 3.
+
+Croaks if a table is not in the map, if a component name is already taken, or if C<from> names no earlier component.
+
+=item 4.
+
+A join is immutable. C<extend()> returns a new one.
+
+=back
+
 =item $map = $join->db_map
 
-Required: the L<DBIx::QuickORM::Map>.
-
-=item components => [{as => $name, table => $table}, {as => $name, table => $table, type => 'inner' or 'left', from => $name, link => \%link}, ...]
-
-Required at construction: the base table, then each joined component in
-order. C<link> is C<< {from_field => field} >>, from the component named
-C<from> to this one.
-
-Croaks without at least the base table, for a table not in the map, a
-component name already taken, or a C<from> that names no earlier component.
+Returns the L<DBIx::QuickORM::Map> that holds the joined tables.
 
 =back
 
@@ -91,7 +91,7 @@ sub init {
     my (%seen, %labels, %label_of, %records);
     for my $i (0 .. $#$components) {
         my ($as, $table, $from) = @{$components->[$i]}{qw/as table from/};
-        my $t = $map->table($table) or confess "The table '$table' is not in the database map";
+        my $t = $map->table_ref($table) or confess "The table '$table' is not in the database map";
         push @{$self->{+TEMP_RECORDS}} => [$table, $t] if $t->{temp};
         confess "The join has no component named '$from'"      if $i && !$seen{$from};
         confess "The join already has a component named '$as'" if $seen{$as}++;
@@ -110,7 +110,7 @@ sub init {
     $self->{+RECORDS}  = \%records;
 }
 
-=head1 PUBLIC METHODS
+=pod
 
 =over 4
 
@@ -118,16 +118,15 @@ sub init {
 
 =item undef = $join->pk
 
-Undef: the rows belong to no single table, so a join has no table and no
-primary key.
+Both return undef. The rows belong to no single table, so you cannot write through a join.
 
 =item () = $join->query_sql
 
-An empty list: a join is not a query.
+Returns an empty list, because a join is not a query.
 
 =item \%fields = $join->field_records
 
-The field records by internal label and by C<component.field>.
+Returns the field records, keyed both by internal label and by C<component.field>.
 
 =back
 
@@ -145,11 +144,41 @@ sub field_records { $_[0]->{+RECORDS} }
 
 =item $join2 = $join->extend($type, $table, as => $name, from => $name, link => \%link)
 
-A new join with one more component. C<$type> is C<inner> or C<left>. C<as>
-defaults to the table name and C<from> to the base table's component.
+Returns a new join with one more component.
 
-Croaks for any other C<$type>, and as construction does for a bad table,
-C<as>, or C<from>.
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$type - Required: C<inner> or C<left>.
+
+=item 2.
+
+$table - Required: The table to join.
+
+=back
+
+=over 4
+
+=item * as => $name - Optional: The component name for the new table. Default: the table name.
+
+=item * from => $name - Optional: The component the new table joins from. Default: the base table.
+
+=item * link => \%link - Required: C<< {from_field => field} >>, the fields the join matches on.
+
+=back
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks if C<$type> is anything else, and in the same cases as C<new()>.
+
+=back
 
 =back
 
@@ -168,14 +197,33 @@ sub extend {
 
 =over 4
 
-=item $table = $join->component_table($name)
-
-The table of a component, the base table's for an undef name. Croaks when
-there is no such component.
-
 =item @tables = $join->tables
 
-Every component's table, in join order.
+Returns the table of every component, in join order.
+
+=item $table = $join->component_table($name)
+
+Returns the table of a component.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$name - Optional: The component name. Pass undef for the base table.
+
+=back
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks when there is no such component.
+
+=back
 
 =back
 
@@ -201,14 +249,31 @@ sub component_table {
 
 =item $fields = $join->select_fields($given)
 
-The labeled select list, a hashref of label to C<component.field>.
+Returns the select list as a hashref of internal label to C<component.field>.
 
-With no C<$given>, each component's default fields. For an arrayref of
-C<component.field> names, those. Either way each component's primary key is
-added. Computed fields (a hashref) come back as they are.
+B<Arguments:>
 
-Croaks for a plain field name (in either shape) that is not
-C<component.field>, or that names no component or field.
+=over 4
+
+=item 1.
+
+$given - Optional: An arrayref of C<component.field> names, or a hashref of computed fields. A hashref is returned as it is. Without C<$given>, the list holds the default fields of each component.
+
+=back
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Each component's primary key is always added.
+
+=item 2.
+
+Croaks if a plain field name is not in C<component.field> form, or names no component or field.
+
+=back
 
 =back
 
@@ -220,13 +285,13 @@ sub select_fields {
 
     my $label_of = $self->{+LABEL_OF};
     my @bad      = grep { !ref($_) && !$label_of->{$_} } ref($given) eq 'HASH' ? values %$given : @{$given // []};
-    confess "A join names fields as component.field; '$bad[0]' is not a field of a component" if @bad;
+    confess "A join names fields as component.field, and '$bad[0]' is not a field of a component" if @bad;
     return $given                                                                             if ref($given) eq 'HASH';
 
     my $map = $self->{+DB_MAP};
     my @names;
     for my $c (@{$self->{+COMPONENTS}}) {
-        my $t = $map->table($c->{table});
+        my $t = $map->table_ref($c->{table});
         push @names => map { "$c->{as}.$_" } @{$given ? [] : $t->{default_fields} // [sort keys %{$t->{fields}}]}, @{$t->{pk} // []};
     }
 
@@ -239,8 +304,27 @@ sub select_fields {
 
 =item ($sql, \@binds) = $join->from_sql($dialect)
 
-The base table and every C<JOIN ... ON ...>, each table with its component
-name as its alias. No binds.
+Returns the base table and every C<JOIN ... ON ...>, each aliased by its component name. There are no binds.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$dialect - Required: A L<DBIx::QuickORM::Dialect>.
+
+=back
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks when a temporary table or view among the components has ended or been replaced.
+
+=back
 
 =back
 
@@ -271,16 +355,51 @@ sub from_sql {
 
 =item (\@rows, \&build) = $join->results($orm, \@raw, $ingest, %opts)
 
-Splits each fetched row into its components' row data and builds each into a
-L<DBIx::QuickORM::JoinRow>.
+Splits each fetched row into its components and builds it into a L<DBIx::QuickORM::JoinRow>.
 
-With C<$ingest>, the row data of components with a primary key is ingested. A
-left-joined component that matched nothing (its primary key, or every field
-without one, NULL) is undef.
+B<Arguments:>
 
-Component rows use their tables' row classes, the same canon row data giving
-the same row object for the whole result. With C<row_class> undef, each row is
-the join row's raw C<data> instead. Croaks for any other C<row_class>.
+=over 4
+
+=item 1.
+
+$orm - Required: The L<DBIx::QuickORM>.
+
+=item 2.
+
+\@raw - Required: The fetched rows.
+
+=item 3.
+
+$ingest - Required: If true, each component with a primary key is ingested into the lookup table.
+
+=back
+
+=over 4
+
+=item * row_class => undef - Optional: Pass undef to get the raw C<data> of each join row instead of a L<DBIx::QuickORM::JoinRow>.
+
+=item * canonical => $bool - Optional: Not used. The raw C<data> of each join row is a new hash.
+
+=back
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If a left-joined component matched nothing, it is undef.
+
+=item 2.
+
+Each component is built with the row class of its table. A canon row that appears more than once in the result gets one row object.
+
+=item 3.
+
+Croaks if C<row_class> is anything other than undef.
+
+=back
 
 =back
 
@@ -289,7 +408,7 @@ the join row's raw C<data> instead. Croaks for any other C<row_class>.
 sub results {
     my $self = shift;
     my ($orm, $raw, $ingest, %opts) = @_;
-    confess "A join handle's row_class can only be undef (for each row's raw data); its components use their tables' row classes" if defined $opts{row_class};
+    confess "A join handle's row_class can only be undef (for each row's raw data). Its components use their tables' row classes" if defined $opts{row_class};
 
     my $components = $self->{+COMPONENTS};
     my $labels     = $self->{+LABELS};
@@ -338,25 +457,12 @@ sub results {
     return (\@rows, $build);
 }
 
-=pod
-
-=over 4
-
-=item $join->_check_temps
-
-Croaks unless every temporary table or view among the components is still
-the one the join was made for.
-
-=back
-
-=cut
-
 sub _check_temps {
     my $self = shift;
     my $map  = $self->{+DB_MAP};
     for my $temp (@{$self->{+TEMP_RECORDS}}) {
         my ($table, $was) = @$temp;
-        my $now = $map->table($table);
+        my $now = $map->table_ref($table);
         next if $now && $now == $was;
         confess "The temporary table or view '$table' this join was made for " . ($now ? "was replaced by another of the same name" : "no longer exists (dropped, rolled back, or its connection replaced)");
     }

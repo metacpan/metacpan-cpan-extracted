@@ -96,4 +96,34 @@ subtest dclone => sub {
 	};
 };
 
+subtest freeze_keeps_object_each => sub {
+	my $tree= Tree::RB::XS->new(compare_fn => 'int', kv => [ 1,1 ]);
+	@{$tree}{qw( a b c d )}= (1..4);
+	my ($first)= each %$tree;
+	my $copy= thaw(freeze($tree));
+	is( { %$copy }, { %$tree }, 'attributes copied' ) or note explain $copy;
+	my @rest;
+	# %$tree was copied above, which resets 'each', so start again
+	keys %$tree;
+	($first)= each %$tree;
+	freeze($tree);
+	while (my ($k)= each %$tree) { push @rest, $k }
+	is( [ sort $first, @rest ], [ qw( a b c d ) ], 'each continued after freeze' );
+	# Delete the key each() just returned, which perl frees only when the iterator moves on
+	keys %$tree;
+	($first)= each %$tree;
+	delete $tree->{$first};
+	freeze($tree);
+	@rest= ();
+	while (my ($k)= each %$tree) { push @rest, $k }
+	is( [ sort $first, @rest ], [ qw( a b c d ) ], 'each continued after deleting current key and freeze' );
+};
+
+subtest node_thaw_twice_returns_nothing => sub {
+	my $tree= Tree::RB::XS->new(compare_fn => 'int', kv => [ 1,1, 2,2 ]);
+	my $node= $tree->min_node;
+	is( [ $node->STORABLE_thaw(0, 0, $tree) ], [], 'no return values' );
+	is( $node->key, 1, 'node unchanged' );
+};
+
 done_testing;

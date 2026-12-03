@@ -192,4 +192,21 @@ subtest iter_delete => sub {
 	is( $tref, undef, 'tree freed' );
 };
 
+subtest clone_keeps_direction => sub {
+	my $tree= Tree::RB::XS->new(compare_fn => 'int', track_recent => 1);
+	$tree->put($_ => $_) for 3, 1, 5, 2, 4;
+	for (
+		[ iter       => [ 1, 2, 3, 4, 5 ] ],
+		[ rev_iter   => [ 5, 4, 3, 2, 1 ] ],
+		[ iter_newer => [ 3, 1, 5, 2, 4 ] ],
+		[ iter_older => [ 4, 2, 5, 1, 3 ] ],
+	) {
+		my ($method, $order)= @$_;
+		my $iter= $tree->$method;
+		$iter->next;
+		my $clone= $iter->clone;
+		is( [ $clone->next_keys('*') ], [ @{$order}[1..4] ], "clone of $method" );
+	}
+};
+
 done_testing;

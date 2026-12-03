@@ -12,6 +12,37 @@ ok(!eval { RmlUi::Application->new; 1 }, 'cannot replace existing runtime');
 ok(RmlUi::is_initialized(), 'headless runtime preserved');
 RmlUi::shutdown();
 
+# Exercise the wrapper independently of an SDL/OpenGL display.
+{
+    package Local::DocumentContext;
+    sub load_document { shift->_load(@_) }
+    sub load_document_from_string { shift->_load(@_) }
+    sub _load {
+        my ($self, @args) = @_;
+        $self->{args} = \@args;
+        return $self->{result};
+    }
+}
+
+subtest 'document loading contract without a display' => sub {
+    my $document = bless {}, 'Local::Document';
+    my $context = bless { result => $document }, 'Local::DocumentContext';
+    my $app = bless {}, 'RmlUi::Application';
+    no warnings 'redefine';
+    local *RmlUi::Application::context = sub { $context };
+    for my $method (qw(load_document load_document_from_string)) {
+        my @args = $method eq 'load_document' ? ('test.rml') : ('<rml/>', 'test.rml');
+        $context->{result} = $document;
+        is($app->$method(@args), $document, "$method returns the document");
+        is_deeply($context->{args}, \@args, "$method forwards arguments");
+        $context->{result} = undef;
+        my $ok = eval { $app->$method(@args); 1 };
+        ok(!$ok, "$method throws on failure");
+        like($@, qr/Cannot load RmlUi document/, "$method reports the load failure");
+    }
+    done_testing;
+};
+
 subtest 'native application lifecycle' => sub {
     plan skip_all => 'set RMLUI_TEST_WINDOW=1 to exercise native applications'
         unless $ENV{RMLUI_TEST_WINDOW};

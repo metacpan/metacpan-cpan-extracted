@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use 5.010;
 
-our $VERSION = '0.37'; # VERSION
+our $VERSION = '0.38'; # VERSION
 
 # ABSTRACT: parse XLSX files
 
@@ -338,13 +338,15 @@ sub _parse_sheet {
           $sheet->{MaxCol} = $col
             if $sheet->{MaxCol} < $col;
           my $type = $cell->att('t') || 'n';
-          my $val_xml;
+          my $val;
           if ($type ne 'inlineStr') {
-            $val_xml = $cell->first_child('s:v');
-          } elsif (defined $cell->first_child('s:is')) {
-            $val_xml = ($cell->find_nodes('.//s:t'))[0];
+               my $val_xml = $cell->first_child('s:v');
+               $val = $val_xml ? $val_xml->text : undef;
           }
-          my $val = $val_xml ? $val_xml->text : undef;
+          elsif (defined $cell->first_child('s:is')) {
+              my @text = map { $_ ? $_->text: undef } ($cell->find_nodes('.//s:t'));
+              $val = join ' ', @text;
+          }
 
           my $long_type;
           my $Rich;
@@ -1171,7 +1173,7 @@ Spreadsheet::ParseXLSX - parse XLSX files
 
 =head1 VERSION
 
-version 0.37
+version 0.38
 
 =head1 SYNOPSIS
 
@@ -1328,7 +1330,7 @@ Jesse Luehrs <doy@tozt.net>
 
 =head1 CONTRIBUTORS
 
-=for stopwords Alex Alexey Mazurin Daryl Anderman Dave Clarke Fitz Elliott FL Gareth Tunley Meredith Howard Michael Conrad Daum Nick Moore oharakouhei rdboisvert Ricardo Signes Robert Boisvert Steve Simms Stuart Watt theevilapplepie zhouzhen1
+=for stopwords Alex Alexey Mazurin Daryl Anderman Dave Clarke Fitz Elliott FL Gareth Tunley Meredith Howard Michael Conrad Daum Mithun Bhattacharya Nick Moore oharakouhei rdboisvert Ricardo Signes Robert Boisvert Steve Simms Stuart Watt theevilapplepie zhouzhen1
 
 =over 4
 
@@ -1371,6 +1373,10 @@ Michael Conrad <mike@nrdvana.net>
 =item *
 
 Michael Daum <daum@michaeldaumconsulting.com>
+
+=item *
+
+Mithun Bhattacharya <mithun@luke.tatooni.stream>
 
 =item *
 

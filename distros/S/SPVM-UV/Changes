@@ -1,78 +1,83 @@
+Revision history for SPVM::UV
+
+0.016 2026-12-03
+  [New Features]
+    - Add is_active method to UV::Handle class.
 0.015 2026-12-02
   [Bug Fix]
-    * Fix a bug. "Set close_cb to undef after callback called."
+    - Fix a bug. "Set close_cb to undef after callback called."
 0.014 2026-12-02
   [Changes]
-    * Set close_cb to undef after callback called.
+    - Set close_cb to undef after callback called.
 0.013 2026-12-01
   [Changes]
-    * close becomes safety when handle is not registered to UV loop.
+    - close becomes safety when handle is not registered to UV loop.
     
 0.012 2026-12-01
   [Changes]
-    * Set async_cb to undef after close.
+    - Set async_cb to undef after close.
     
 0.011 2026-11-30
   [New Features]
-    * Add is_closing method to UV::Handle class.
-    * Add close method to UV::Handle class.
-    * Add close_raw method to UV::Handle class.
+    - Add is_closing method to UV::Handle class.
+    - Add close method to UV::Handle class.
+    - Add close_raw method to UV::Handle class.
   [Changes]
-    * Make close_safe a non-native method in UV::Handle class.
-    * Call stop before close.
-    * Clear callbacks in stop methods.
-    * Clear write_cb after write callback execution.
-    * Register and remove write requests on UV::Loop.
-    * Clear on_exit_cb after process exit callback execution.
-    * Add uv_requests_h field to UV::Loop class.
+    - Make close_safe a non-native method in UV::Handle class.
+    - Call stop before close.
+    - Clear callbacks in stop methods.
+    - Clear write_cb after write callback execution.
+    - Register and remove write requests on UV::Loop.
+    - Clear on_exit_cb after process exit callback execution.
+    - Add uv_requests_h field to UV::Loop class.
 0.010 2026-11-27
   [Summary]
-    * Support uv_tcp_t and add UV::Loop#alive.
+    - Support uv_tcp_t and add UV::Loop#alive.
   [New Features]
-    * Add alive method to UV::Loop class.
-    * Add tcp_init method to UV::Loop class.
-    * Add UV::Handle::TCP class.
+    - Add alive method to UV::Loop class.
+    - Add tcp_init method to UV::Loop class.
+    - Add UV::Handle::TCP class.
   [Changes]
-    * Add version_from to all classes.
+    - Add version_from to all classes.
 0.009 2026-11-16
   [Summary]
-    * Support uv_fs_event_t.
+    - Support uv_fs_event_t.
   [New Features]
-    * Add fs_event_init method to UV::Loop.
-    * Add UV::Handle::FsEvent class.
+    - Add fs_event_init method to UV::Loop.
+    - Add UV::Handle::FsEvent class.
 0.008 2026-11-16
   [Summary]
-    * Support signal.
+    - Support signal.
   [New Features]
-    * Add signal_init method to UV::Loop.
-    * Add UV::Handle::Signal class.
+    - Add signal_init method to UV::Loop.
+    - Add UV::Handle::Signal class.
 0.007 2026-11-11
   [New Features]
-    * Add stop method to UV::Handle::Poll class.
+    - Add stop method to UV::Handle::Poll class.
 0.006 2026-11-11
   [New Features]
-    * Add stop method to UV::Handle::Idle class.
+    - Add stop method to UV::Handle::Idle class.
 0.005 2026-11-11
   [New Features]
-    * Add stop method to UV::Handle::Timer class.
-    * Add again method to UV::Handle::Timer class.
-    * Add read_stop method to UV::Handle::Stream class.
+    - Add stop method to UV::Handle::Timer class.
+    - Add again method to UV::Handle::Timer class.
+    - Add read_stop method to UV::Handle::Stream class.
 0.004 2026-10-28
   [Requirement Changes]
-    * Require SPVM 0.990204.
+    - Require SPVM 0.990204.
   [New Features]
-    * Add UV::Loop#spawn method to spawn process and do IPC communication.
+    - Add UV::Loop#spawn method to spawn process and do IPC communication.
 0.003 2026-09-18
   [Requirement Changes]
-    * Require SPVM::Sys 0.581 for tests.
+    - Require SPVM::Sys 0.581 for tests.
   [Test Improvement]
-    * Improve tests by using Sys::Util::Socket methods.
+    - Improve tests by using Sys::Util::Socket methods.
 0.002 2026-09-18
   [Requirement Changes]
-    * Require SPVM::Sys 0.580 for tests.
+    - Require SPVM::Sys 0.580 for tests.
   [Test Improvement]
-    * Add UV tests.
+    - Add UV tests.
 0.001 2026-09-04
   [Changes]
-    * First release.
+    - First release.
   

@@ -411,7 +411,9 @@ do_for_all_dbs {
         isa_ok($row, ['DBIx::QuickORM::Row'], "insert returns a row");
         my $data = $orm->insert(plain => {id => 61, val => 'b'}, data => 1);
         is(ref($data), 'HASH', "and the row data with data => 1");
-        ok($orm->is_canon(plain => $data), "held as current");
+        ok(!$orm->is_canon(plain => $data), "as a copy, not the cache's own hash");
+        my $canon = $orm->insert(plain => {id => 69, val => 'c'}, data => 1, canonical => 1);
+        ok($orm->is_canon(plain => $canon), "canonical => 1 gives the cache's own hash");
 
         my $rows = $orm->insert_many(plain => [{id => 62}, {id => 63}]);
         is([map { ref } @$rows], [('DBIx::QuickORM::Row') x 2], "insert_many returns an arrayref of rows");
@@ -466,7 +468,7 @@ do_for_all_dbs {
         for my $case ([read_only => $ro], [aggregate => $agg]) {
             my ($name, $row) = @$case;
             my $data = $row->row_data;
-            my $want = qr/^A row object passed to update_row\(\) must take new data with set_row_data; pass its row_data instead/;
+            my $want = qr/^A row object passed to update_row\(\) must take new data with set_row_data\(\)\. Pass \$row->row_data instead/;
 
             like(dies { my $x = $orm->update_row(plain => $row, {val => 'gone'}, enforce_canon => 0) }, $want,                                       "$name: update_row croaks in scalar context");
             like(dies { $orm->update_row(plain => $row, {val => 'gone'}, enforce_canon => 0) },         $want,                                       "$name: and in void context");

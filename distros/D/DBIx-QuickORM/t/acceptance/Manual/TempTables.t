@@ -15,7 +15,6 @@ do_for_pg {
     my ($dsn, $user, $pass) = ($db->connect_string, $db->username, $db->password);
     my $dbh = $db->connect;
     $dbh->do($SCHEMA);
-    $dbh->do("CREATE VIEW active_users AS SELECT id, name FROM users;");
 
     my $orm     = DBIx::QuickORM->new(dbh => $dbh);
     my $id      = $orm->insert(users => {name    => 'Alice'})->field('id');
@@ -42,21 +41,35 @@ do_for_pg {
         my $ranks = $orm->temp_table(sub {
             my $t = shift;
             $t->add_column('user_id', {db_type => 'integer', primary_key => 1});
-            $t->add_field('rank', {db_type => 'integer'});
+            $t->add_field('rank', {db_type => 'integer'});    # the same as add_column()
         });
 
-        is([sort keys %{$orm->db_map->table($ranks->name)->{fields}}], ['rank', 'user_id'], "add_column and add_field both add a column");
-        $ranks->drop;
+        my $visits = $orm->temp_table(
+            pk => ['user_id', 'day'],
+            {
+                user_id => {
+                    db_type    => 'integer',
+                    not_null   => 1,
+                    references => ['users', 'id'],
+                },
+                day     => {db_type => 'date',    not_null => 1},
+                count   => {db_type => 'integer', default  => 0},
+            },
+        );
+
+        is([sort keys %{$orm->db_map->table_ref($ranks->name)->{fields}}], ['rank', 'user_id'], "add_column and add_field both add a column");
+        is($orm->db_map->pk($visits->name), ['user_id', 'day'], "a hashref of columns, with its key");
+        $_->drop for $ranks, $visits;
     }
 
     # From a query
     {
         $orm->insert(posts => {user_id => $id, title => 'Popular', views => 500});
         my $busy = $orm->temp_table(
-            $orm->handle('posts')->where({views => {'>' => 100}}),
             pk => ['id'],
+            $orm->handle('posts')->where({views => {'>' => 100}}),
         );
-        my $mine = $orm->temp_table(\['SELECT id, title FROM posts WHERE user_id = ?', $id], name => 'mine');
+        my $mine = $orm->temp_table(name => 'mine', \['SELECT id, title FROM posts WHERE user_id = ?', $id]);
 
         my $staged = $orm->temp_table(sub {
             column 'id'    => {db_type => 'integer', primary_key => 1};
@@ -100,19 +113,19 @@ do_for_pg {
     # Foreign keys
     {
         my $teams = $orm->temp_table(
+            name => 'teams',
             sub {
                 column 'id'   => {db_type => 'integer', primary_key => 1};
                 column 'name' => {db_type => 'text'};
             },
-            name => 'teams'
         );
 
         my $roster = $orm->temp_table(
+            name => 'roster',
             sub {
                 column 'user_id' => sub { db_type 'integer'; primary_key; references 'users', 'id' };
                 column 'team_id' => sub { db_type 'integer'; references 'teams', 'id' };
             },
-            name => 'roster'
         );
 
         $teams->handle->insert({id => 1, name => 'Blue'});
@@ -123,9 +136,9 @@ do_for_pg {
         my $team   = $entry->follow_fk('teams')->only;             # another temporary table
         my @pairs  = $orm->handle('roster')->join('teams')->all;
 
-        is($member->field('name'),                  'Alice', "the reference to users leads to the user");
-        is($team->field('name'),                    'Blue',  "the reference to the temporary teams table leads to the team");
-        is(scalar(@pairs),                          1,       "a join follows it too");
+        is($member->field('name'), 'Alice', "the reference to users leads to the user");
+        is($team->field('name'),   'Blue',  "the reference to the temporary teams table leads to the team");
+        is(scalar(@pairs),         1,       "a join follows it too");
         $_->drop for $roster, $teams;
     }
 
@@ -135,9 +148,9 @@ do_for_pg {
         my @titles = map { $_->field('title') } $quiet->handle->all;
 
         my $named = $orm->temp_view(
-            \['SELECT id, title FROM posts WHERE user_id = ?', $id],
             name => 'by_author',
             pk   => ['id'],
+            \['SELECT id, title FROM posts WHERE user_id = ?', $id],
         );
         my $post = $orm->find(by_author => $post_id);
 
@@ -169,18 +182,30 @@ do_for_pg {
         ok(!$live, "the rollback removed the table");
         is([$orm->temp_tables], [], "and nothing is left");
     }
-
-    # VIEWS IN THE SCAN
-    {
-        my $orm = DBIx::QuickORM->new(
-            credentials => {dsn          => $dsn, user => $user, pass => $pass},
-            pks         => {active_users => ['id']},
-        );
-
-        is($orm->find(active_users => $id)->field('name'), 'Alice', "a scanned view with a declared key works with find");
-    }
 };
 
 no DBIx::QuickORM::DSL;
+
+# VIEWS IN THE SCAN
+do_for_pg {
+    my ($db) = @_;
+    my ($dsn, $user, $pass) = ($db->connect_string, $db->username, $db->password);
+    $db->connect->do($EXTENDED_SCHEMA);
+    $db->connect->do("INSERT INTO users (name) VALUES ('Alice'); INSERT INTO posts (user_id, title, views) VALUES (1, 'Hit', 150)");
+    my $post_id = 1;
+
+    my $orm = DBIx::QuickORM->new(
+        credentials => {
+            dsn  => $dsn,
+            user => $user,
+            pass => $pass,
+        },
+        pks         => {popular_posts => ['id']},
+    );
+
+    my $post = $orm->find(popular_posts => $post_id);
+
+    is($post->field('title'), 'Hit', "a scanned view with a declared key works with find");
+};
 
 done_testing;

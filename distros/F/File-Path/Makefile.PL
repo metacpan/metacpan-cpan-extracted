@@ -36,10 +36,15 @@ my %WriteMakefileArgs = (
     (eval { ExtUtils::MakeMaker->VERSION(6.46) } ? ( META_MERGE => {
       'meta-spec' => { version => 2 },
       resources => {
+        homepage => 'http://thenceforward.net/perl/modules/File-Path/',
+
         repository  => {
           url  => 'https://github.com/jkeenan/File-Path.git',
           web  => 'https://github.com/jkeenan/File-Path',
           type => 'git',
+        },
+        bugtracker => {
+          web  => 'https://github.com/jkeenan/File-Path/issues',
         },
       },
       license => 'perl',

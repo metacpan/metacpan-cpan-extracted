@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Script::Recognition;
-$Bitcoin::Crypto::Script::Recognition::VERSION = '4.005';
+$Bitcoin::Crypto::Script::Recognition::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -7,13 +7,15 @@ use Mooish::Base -standard;
 
 use Bitcoin::Crypto::Helpers qw(standard_push);
 use Bitcoin::Crypto::Script::Opcode;
+use Bitcoin::Crypto::Tapscript::Opcode;
 use Bitcoin::Crypto::Script::Runner;
 
 has param 'type' => (
 	default => undef,
 );
 
-has param 'address' => (
+# one or more, depending on the script type
+has param 'public_key' => (
 	default => undef,
 );
 
@@ -21,13 +23,16 @@ has param 'segwit_version' => (
 	default => undef,
 );
 
+has param 'required_sigs' => (
+	default => undef,
+);
+
 use constant {
 	KIND_OPCODE => 1,
-	KIND_SEGWIT_VERSION => 2,
-	KIND_NUMBER => 3,
-	KIND_ADDRESS => 4,
-	KIND_DATA => 5,
-	KIND_DATA_REPEATED => 6,
+	KIND_NUMBER => 2,
+	KIND_DATA => 3,
+	KIND_REPEATED => 4,
+	KIND_CHECK => 5,
 };
 
 sub _blueprints
@@ -45,175 +50,224 @@ sub _build_blueprints
 	# more common script types should be placed first so they can be found faster
 	my @blueprints = (
 		[
-			P2TR => [
-				[KIND_SEGWIT_VERSION, 1],
-				[KIND_ADDRESS, 32],
-			]
+			'P2TR',
+			[KIND_NUMBER, 'segwit_version', 1],
+			[KIND_DATA, 'public_key', 32],
+			sub {
+				$_[0]->{vars}{required_sigs} = 1;
+			}
 		],
 
 		[
-			P2WPKH => [
-				[KIND_SEGWIT_VERSION, 0],
-				[KIND_ADDRESS, 20],
+			'P2WPKH',
+			[KIND_NUMBER, 'segwit_version', 0],
+			[KIND_DATA, 'public_key', 20],
+			sub {
+				$_[0]->{vars}{required_sigs} = 1;
+			}
+		],
+
+		[
+			'P2WSH',
+			[KIND_NUMBER, 'segwit_version', 0],
+			[KIND_DATA, 'public_key', 32],
+		],
+
+		[
+			'P2PKH',
+			'OP_DUP',
+			'OP_HASH160',
+			[KIND_DATA, 'public_key', 20],
+			'OP_EQUALVERIFY',
+			'OP_CHECKSIG',
+			sub {
+				$_[0]->{vars}{required_sigs} = 1;
+			}
+		],
+
+		[
+			'P2SH',
+			'OP_HASH160',
+			[KIND_DATA, 'public_key', 20],
+			'OP_EQUAL',
+		],
+
+		[
+			'P2PK',
+			[KIND_DATA, 'public_key', 33, 65],
+			'OP_CHECKSIG',
+			sub {
+				$_[0]->{vars}{required_sigs} = 1;
+			}
+		],
+
+		[
+			'UNKNOWN_SEGWIT',
+			[KIND_NUMBER, 'segwit_version', 0 .. 16],
+			[KIND_DATA, 'public_key', 2 .. 40],
+		],
+
+		[
+			'NULLDATA',
+			'OP_RETURN',
+			[KIND_DATA, 'public_key', 1 .. 80],
+		],
+
+		[
+			'P2MS',
+			[KIND_NUMBER, 'required_sigs', 0 .. 20],
+			[
+				KIND_REPEATED,
+				[KIND_DATA, 'public_keys', 33, 65],
 			],
+			[KIND_NUMBER, 'pubkeys_number', 0 .. 20],
+			sub {
+				$_[0]->{vars}{public_keys} //= [];
+				$_[0]->{vars}{pubkeys_number} == @{$_[0]->{vars}{public_keys}}
+					&& $_[0]->{vars}{pubkeys_number} >= $_[0]->{vars}{required_sigs};
+			},
+			'OP_CHECKMULTISIG',
 		],
 
 		[
-			P2WSH => [
-				[KIND_SEGWIT_VERSION, 0],
-				[KIND_ADDRESS, 32],
-			]
-		],
-
-		[
-			P2PKH => [
-				'OP_DUP',
-				'OP_HASH160',
-				[KIND_ADDRESS, 20],
-				'OP_EQUALVERIFY',
-				'OP_CHECKSIG',
-			]
-		],
-
-		[
-			P2SH => [
-				'OP_HASH160',
-				[KIND_ADDRESS, 20],
-				'OP_EQUAL',
-			]
-		],
-
-		[
-			P2PK => [
-				[KIND_DATA, 33, 65],
-				'OP_CHECKSIG',
-			]
-		],
-
-		[
-			'UNKNOWN_SEGWIT' => [
-				[KIND_SEGWIT_VERSION, 0 .. 16],
-				[KIND_DATA, 2 .. 40],
+			['TAPSCRIPT_MULTISIG', 'Bitcoin::Crypto::Tapscript::Opcode'],
+			[KIND_DATA, 'first_public_key', 32],
+			'OP_CHECKSIG',
+			[
+				KIND_REPEATED,
+				[KIND_DATA, 'public_keys', 32],
+				'OP_CHECKSIGADD',
 			],
-		],
-
-		[
-			NULLDATA => [
-				'OP_RETURN',
-				[KIND_ADDRESS, 1 .. 80],
-			]
-		],
-
-		[
-			P2MS => [
-				[KIND_NUMBER, 0 .. 20],
-				[KIND_DATA_REPEATED, 33, 65],
-				[KIND_NUMBER, 0 .. 20],
-				'OP_CHECKMULTISIG',
-			]
+			[KIND_NUMBER, 'required_sigs', 0 .. 100],    # arbitrary max number of signatures
+			'OP_NUMEQUAL',
+			sub {
+				$_[0]->{vars}{public_keys} //= [];
+				unshift @{$_[0]->{vars}{public_keys}}, $_[0]->{vars}{first_public_key};
+				@{$_[0]->{vars}{public_keys}} >= $_[0]->{vars}{required_sigs};
+			},
 		],
 	);
 
-	# pre-process blueprints for faster execution
-	foreach my $variant (@blueprints) {
-		my ($type, $parts) = @$variant;
+	my $in_repeat_group;
+	my $opcode_class;
+	my $preprocess_parts;
+	$preprocess_parts = sub {
+		my @parts = @_;
 
-		foreach my $part (@$parts) {
-			if (ref $part) {
+		foreach my $part (@parts) {
+			if (ref $part eq 'ARRAY') {
 				my ($kind, @vars) = @$part;
 
-				if ($kind == KIND_ADDRESS || $kind == KIND_DATA) {
+				if ($kind == KIND_DATA || $kind == KIND_NUMBER) {
+					my $name = shift @vars;
 
-					# no special handling
-				}
-				elsif ($kind == KIND_DATA_REPEATED) {
+					@vars = map { Bitcoin::Crypto::Script::Runner->from_int($_) } @vars
+						if $kind == KIND_NUMBER;
 
-					# no special handling
+					my %lookup = map { $_ => !!1 } @vars;
+					$part = [$kind, $name, \%lookup, !!$in_repeat_group];
 				}
-				elsif ($kind == KIND_NUMBER || $kind == KIND_SEGWIT_VERSION) {
-					@vars = map { Bitcoin::Crypto::Script::Runner->from_int($_) } @vars;
+				elsif ($kind == KIND_REPEATED) {
+					my $old_repeat_group = $in_repeat_group;
+					$in_repeat_group = !!1;
+					$part = [$kind, [$preprocess_parts->(@vars)]];
+					$in_repeat_group = $old_repeat_group;
 				}
 				else {
 					die "invalid blueprint kind: $kind";
 				}
-
-				my %lookup = map { $_ => !!1 } @vars;
-				$part = [$kind, \%lookup];
+			}
+			elsif (ref $part eq 'CODE') {
+				$part = [KIND_CHECK, $part];
 			}
 			else {
-				my $opcode = Bitcoin::Crypto::Script::Opcode->get_opcode_by_name($part);
+				my $opcode = $opcode_class->get_opcode_by_name($part);
 				$part = [KIND_OPCODE, $opcode->code];
 			}
 		}
+
+		return @parts;
+	};
+
+	# pre-process blueprints for faster execution
+	foreach my $variant (@blueprints) {
+		my ($type, @parts) = @$variant;
+
+		if (ref $type eq 'ARRAY') {
+			($type, $opcode_class) = @{$type};
+		}
+		else {
+			$opcode_class = 'Bitcoin::Crypto::Script::Opcode';
+		}
+
+		$variant = [$type, [$preprocess_parts->(@parts)]];
 	}
 
 	return \@blueprints;
 }
 
-sub _check_blueprint
+sub _check_blueprint_segment
 {
-	my ($class, $ops, $type, $parts) = @_;
-
-	my $parts_size = @{$parts};
-	my $pos = 0;
-
-	my $address;
-	my $segwit_version;
+	my ($ops, $parts, $state) = @_;
 
 	foreach my $part (@{$parts}) {
-		my ($kind, $lookup) = @{$part};
-		my $op_data = $ops->[$pos];
-		return undef unless $op_data;
+		my ($kind, @args) = @{$part};
 
-		if ($kind == KIND_OPCODE) {
-			return undef unless $lookup == $op_data->[0]->code;
-		}
-		elsif ($kind == KIND_ADDRESS || $kind == KIND_DATA) {
-			return undef unless $op_data->[0]->pushop;
-			return undef unless $lookup->{length $op_data->[2]};
-			return undef unless standard_push($op_data->[0]->name, $op_data->[2]);
+		if ($kind == KIND_OPCODE || $kind == KIND_DATA || $kind == KIND_NUMBER) {
+			my $op_data = $ops->[$state->{pos}];
+			return 0 unless $op_data;
 
-			$address = $op_data->[2]
-				if $kind == KIND_ADDRESS;
-		}
-		elsif ($kind == KIND_NUMBER || $kind == KIND_SEGWIT_VERSION) {
-			return undef unless $op_data->[0]->pushop;
-			return undef unless $lookup->{$op_data->[2]};
-			return undef unless standard_push($op_data->[0]->name, $op_data->[2]);
+			if ($kind == KIND_OPCODE) {
+				return 0 unless $args[0] == $op_data->[0]->code;
+			}
+			else {
+				return 0 unless $op_data->[0]->pushop;
+				return 0 unless standard_push($op_data->[0]->name, $op_data->[2]);
 
-			# numify bigint on 32 bit arch
-			$segwit_version = '' . Bitcoin::Crypto::Script::Runner->to_int($op_data->[2])
-				if $kind == KIND_SEGWIT_VERSION;
-		}
-		elsif ($kind == KIND_DATA_REPEATED) {
-			my $count = 0;
-			while (1) {
-				return undef unless $op_data && $op_data->[0]->pushop;
-				return undef unless standard_push($op_data->[0]->name, $op_data->[2]);
-				last unless $lookup->{length $op_data->[2]};
+				my ($name, $lookup, $in_repeat_group) = @args;
+				my $value;
 
-				$pos += 1;
-				$op_data = $ops->[$pos];
-				$count += 1;
+				if ($kind == KIND_DATA) {
+					return 0 unless $lookup->{length $op_data->[2]};
+
+					$value = $op_data->[2];
+				}
+				elsif ($kind == KIND_NUMBER) {
+					return 0 unless $lookup->{$op_data->[2]};
+
+					# numify bigint on 32 bit arch
+					$value = '' . Bitcoin::Crypto::Script::Runner->to_int($op_data->[2]);
+				}
+
+				if ($in_repeat_group) {
+					push @{$state->{vars}{$name}}, $value;
+				}
+				else {
+					$state->{vars}{$name} = $value;
+				}
 			}
 
-			return undef unless $op_data->[0]->pushop;
-			return undef unless Bitcoin::Crypto::Script::Runner->from_int($count) eq $op_data->[2];
-
-			# check the same opcode again with next blueprint part
-			next;
+			$state->{pos} += 1;
 		}
+		elsif ($kind == KIND_REPEATED) {
+			while (1) {
 
-		++$pos;
+				# state copy avoids having temporary data stored inside
+				# state if repeated part fails, as well as rewinding the
+				# position to the last one which was valid
+				my %state_cpy = %{$state};
+				last unless _check_blueprint_segment($ops, $args[0], \%state_cpy);
+
+				# commit state copy back into state (since matching succeded)
+				%{$state} = %state_cpy;
+			}
+		}
+		elsif ($kind == KIND_CHECK) {
+			return 0 unless $args[0]->($state);
+		}
 	}
 
-	return undef unless $pos == @{$ops};
-
-	return $class->new(
-		type => $type,
-		address => $address,
-		segwit_version => $segwit_version,
-	);
+	return 1;
 }
 
 sub check
@@ -222,11 +276,23 @@ sub check
 
 	my $compiler = $script->_compiler;
 	if (!$compiler->has_errors) {
-		my $operations = $compiler->operations;
+		my $ops = $compiler->operations;
 
-		foreach my $variant (@{$class->_blueprints}) {
-			my $recognized = $class->_check_blueprint($operations, @{$variant});
-			return $recognized if defined $recognized;
+		foreach my $blueprint (@{$class->_blueprints}) {
+			my %state = (
+				pos => 0,
+				vars => {},
+			);
+
+			next unless _check_blueprint_segment($ops, $blueprint->[1], \%state);
+			next unless $state{pos} == @{$ops};
+
+			return $class->new(
+				type => $blueprint->[0],
+				public_key => $state{vars}{public_keys} // $state{vars}{public_key},
+				segwit_version => $state{vars}{segwit_version},
+				required_sigs => $state{vars}{required_sigs},
+			);
 		}
 	}
 

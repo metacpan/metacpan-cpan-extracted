@@ -15,36 +15,30 @@ do_for_pg {
     $db->connect->do($SCHEMA);
     my $orm = DBIx::QuickORM->new(dbh => $db->connect, row_class => undef);
 
-    # SYNOPSIS
-    my $builder = $orm->temp_table(name => 'staged');
-    $builder->add_column('id', {
-        db_type     => 'integer',
-        primary_key => 1,
-    });
-    my $temp = $builder->build;
+    # SYNOPSIS, build
+    {
+        my $builder = $orm->temp_table(name => 'staged');
+        $builder->add_column(id => {db_type => 'integer', primary_key => 1});
+        my $temp = $builder->build;
 
-    is($temp->name, 'staged', "the named builder built its table");
+        $temp->handle->insert({id => 1});
+
+        is($temp->name,          'staged',    "the named builder built its table");
+        is([$temp->handle->all], [{id => 1}], "which takes rows");
+    }
 
     # add_column and add_foreign_key
     {
         my $scores = $orm->temp_table(sub {
             my $t = shift;
-            $t->add_column('user_id', {
-                db_type    => 'integer',
-                references => ['users', 'id'],    # for joins and follow_fk
-            });
-            $t->add_column('score', {db_type => 'integer'});
+            $t->add_column(user_id => {db_type => 'integer', references => ['users', 'id']});
+            $t->add_column(score   => {db_type => 'integer'});
         });
 
-        # users.id must be in the ORM's map, but the database does not check the
-        # key: no user 999 is needed
-        $scores->handle->insert({
-            user_id => 999,
-            score   => 1,
-        });
+        $scores->handle->insert({user_id => 999, score => 1});    # no user 999 is needed
 
-        is([$scores->handle->all], [{user_id => 999, score => 1}], "a key no user has is stored");
-        is($orm->db_map->table($scores->name)->{fk}, {users => [{user_id => 'id'}]}, "the map links the temp table to users");
+        is([$scores->handle->all],                       [{user_id => 999, score => 1}], "a key no user has is stored");
+        is($orm->db_map->table_ref($scores->name)->{fk}, {users => [{user_id => 'id'}]}, "the map links the temp table to users");
     }
 };
 

@@ -1,10 +1,11 @@
 #! /usr/bin/perl
 use FindBin;
 use lib "$FindBin::Bin/lib";
+use Test::Mojo ();
 use Test2AndUtils;
 use File::Temp;
-use Git::Raw;
 use CPAN::InGit;
+use Git::Raw;
 use v5.36;
 
 # A fresh clone has remote-tracking branches, but no local branches for them
@@ -70,7 +71,6 @@ subtest commit => sub {
 };
 
 subtest server => sub {
-   require Test::Mojo;
    require CPAN::InGit::Server;
    my $repo= $clone->('clone4.git', 'origin');
    my $t= Test::Mojo->new('Mojolicious');

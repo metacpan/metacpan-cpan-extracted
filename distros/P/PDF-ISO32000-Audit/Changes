@@ -1,0 +1,13 @@
+Revision history for PDF-ISO32000-Audit
+
+1.00  2026-12-02
+    - Initial CPAN release by Islam Ayoub (UTILVO).
+    - Pure-Perl ISO 32000-1 / ISO 32000-2 binary header, cross-reference, Info/XMP,
+      and active-content risk vector inspector (PDF::ISO32000::Audit).
+    - ISO 14289-1 (PDF/UA-1) & Matterhorn Protocol structural tag auditor
+      (PDF::ISO32000::Audit::PDFUA).
+    - Multi-EOF incremental-update forensics & deterministic baseline revision
+      sanitizer (PDF::ISO32000::Audit::Incremental).
+    - ECMA-424 CycloneDX v1.6 Document SBOM & Cryptographic BOM (CBOM) generator
+      supporting RC4-40/128 and AES-128/256 handlers (PDF::ISO32000::Audit::CycloneDX).
+    - Command-line interface `pdf-iso32000-audit`.

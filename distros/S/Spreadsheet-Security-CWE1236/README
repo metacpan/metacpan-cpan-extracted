@@ -1,0 +1,21 @@
+# Spreadsheet-Security-CWE1236 (`v1.0.0`)
+
+Pure-Perl MITRE CWE-1236 CSV formula-injection sanitizer and ECMA-376 (.xlsx/.xlsm) macro, DDE, and external-link exfiltration auditor
+
+- **Interactive Reference & Security Utilities:** https://utilvo.com/excel-tools
+- **Perl CPAN Distribution:** https://metacpan.org/dist/Spreadsheet-Security-CWE1236
+- **Source Repository:** https://git.sr.ht/~utilvo/cwe1236-spreadsheet-guard
+
+## Installation
+
+```bash
+# Perl CPAN
+cpan Spreadsheet::Security::CWE1236
+
+# Go
+go get git.sr.ht/~utilvo/cwe1236-spreadsheet-guard@v1.0.0
+```
+
+## License
+
+MIT License — Copyright (c) 2026 Islam Ayoub / Utilvo (`info@utilvo.com`).

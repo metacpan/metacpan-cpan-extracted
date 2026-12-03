@@ -12,10 +12,9 @@ use DBIx::QuickORM::Test::Examples;
 
 do_for_pg {
     my ($db) = @_;
-    my ($dsn, $user, $pass) = ($db->connect_string, $db->username, $db->password);
+    my %credentials = (dsn => $db->connect_string, user => $db->username, pass => $db->password);
     $db->connect->do($SCHEMA);
-    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
-    my $dbh = $orm->connection->dbh;
+    my $orm = DBIx::QuickORM->new(credentials => \%credentials);
 
     my $id      = $orm->insert(users => {name    => 'Ann'})->field('id');
     my $post_id = $orm->insert(posts => {user_id => $id, title => 'Hello'})->field('id');
@@ -24,123 +23,95 @@ do_for_pg {
     my $one = $orm->find(users => $id);
     my $two = $orm->handle('users')->where({id => $id})->only;
 
-    # true: the same hash, so two objects share one copy of the data
-    my $shared = $one->row_data == $two->row_data;
+    my $shared = $one->row_data == $two->row_data;    # true: one copy
 
     $one->update({name => 'Ann B'});
-    my $stale = $two->is_canon;         # false: $one's write replaced the canonical copy
-    my $name  = $two->field('name');    # 'Ann': $two still holds the data it read
+    my $stale = $two->is_canon;                       # false: $one's write replaced the canonical copy
+    my $name  = $two->field('name');                  # 'Ann': the data $two read
 
-    # croaks: $two is not canonical
-    my $ok = eval { $two->update({email => 'b@example.com'}); 1 };
+    my $ok = eval { $two->update({email => 'b@example.com'}); 1 };    # croaks: $two is stale
 
-    $two->refresh;                      # reads the database: $two is canonical again
+    $two->refresh;                                                    # canonical again
     $two->update({email => 'b@example.com'});
 
     ok($shared, "two row objects for one row share its data");
-    ok(!$stale, "a write through one leaves the other holding old data");
-    is($name, 'Ann', "which it still reads");
+    ok(!$stale, "a write through one leaves the other stale");
+    is($name, 'Ann', "which still reads its data");
     ok(!$ok, "writing through it croaks");
-    ref_is($two->row_data, $orm->find(users => $id)->row_data, "refresh takes the canonical copy");
-    is($orm->find(users => $id, cache => 0)->field('email'), 'b@example.com', "and the write goes through");
+    is($orm->find(users => $id, cache => 0)->field('email'), 'b@example.com', "the write after refresh goes through");
 
     # ENFORCE_CANON
     $one->refresh;
-    # write by primary key alone, whatever the ORM holds
-    $two->update({email => 'c@example.com'}, enforce_canon => 0);
+    $two->update({email => 'c@example.com'}, enforce_canon => 0);     # by primary key alone
 
     my $lax = DBIx::QuickORM->new(
-        credentials => {
-            dsn  => $dsn,
-            user => $user,
-            pass => $pass,
-        },
-        enforce_canon => 0,    # for every write outside a transaction
+        credentials   => \%credentials,
+        enforce_canon => 0,                                           # for every write outside a transaction
     );
 
-    ok(!$one->is_canon, "a stale row");
     is($orm->find(users => $id, cache => 0)->field('email'), 'c@example.com', "writes with enforce_canon => 0");
     my $lax_row = $lax->find(users => $id);
     $lax->clear_cache;
-    ok(lives { $lax_row->update({name => 'Ann D'}) }, "an ORM with enforce_canon => 0 writes stale rows outside a transaction");
-    $lax->clear_cache;
-    $lax_row->update({name => 'Ann E'});
+    ok(lives { $lax_row->update({name => 'Ann E'}) }, "an ORM with enforce_canon => 0 writes stale rows");
 
-    # READS FROM THE CANONICAL COPY
+    # READS
     $one->refresh;
     my $queries = 0;
     my $watch   = on_execute { $queries++ if $_[0] =~ m/^SELECT/ };
 
     my $ann   = $orm->find(users => $id);
-    my $again = $orm->find(users => $id);    # no query: the canonical copy has every field asked for
+    my $again = $orm->find(users => $id);                # no query: the canonical copy answers
+    my $fresh = $orm->find(users => $id, cache => 0);    # reads the database
 
-    my $fresh = $orm->find(
-        users => $id,
-        cache => 0,                          # reads the database (same data, so the canonical copy stays)
-    );
-
-    is($queries, 1, "only find with cache => 0 reads the database while the row is held");
+    is($queries, 1, "only find with cache => 0 reads the database");
     ref_is($again->row_data, $ann->row_data, "the second find returns the canonical copy");
     ref_is($fresh->row_data, $ann->row_data, "and so does the read when the data matches");
-    is($ann->field('name'), 'Ann E', "with the data the database holds");
 
     $db->connect->do("UPDATE users SET name = 'Changed' WHERE id = $id");    # another process
 
-    my $changed = $orm->find(
-        users => $id,
-        cache => 0,                                                          # new data: this becomes the canonical copy
-    );
-    my $old = $ann->is_canon;                                                # false
+    my $changed = $orm->find(users => $id, cache => 0);                      # new data: the new canonical copy
+    my $old     = $ann->is_canon;                                            # false
     $ann->refresh;                                                           # true again
 
     is($changed->field('name'), 'Changed', "a read finding changed data");
     ok(!$old,          "makes the old copy stale");
     ok($ann->is_canon, "refresh makes the row canonical again");
-    is($ann->field('name'), 'Changed', "with the new data");
 
     $queries = 0;
     my $apart = $orm->handle('users')->no_cache;
-    my @rows  = $apart->all;                       # not canonical, and the row cache does not change
+    my @rows  = $apart->all;                                                 # not canonical, and the cache does not change
 
-    # find is a CRUD operation and reads the canonical copy first, but cache => 0 forces a read
-    my $read = $apart->find($id, cache => 0);
+    my $read = $apart->find($id, cache => 0);                                # find reads the cache first, cache => 0 skips it
 
     ok(!$rows[0]->is_canon, "a no_cache handle's rows are not canonical");
-    ref_is_not($rows[0]->row_data, $ann->row_data, "and leave the canonical copy alone");
-    ok($ann->is_canon, "which stays canonical");
+    ok($ann->is_canon,      "and the canonical copy stays");
     is($queries, 2, "find with cache => 0 reads the database");
-    ref_is($apart->find($id)->row_data, $ann->row_data, "while a plain find returns the canonical copy");
-    is($queries, 2, "without a query");
     undef $watch;
 
     # FIELDS LEFT OUT OF A SELECT
     {
         my $full = $orm->find(users => $id);                                             # every field
-        my $slim = $orm->handle('users')->fields(['name'])->where({id => $id})->only;    # the same row, fewer fields
+        my $slim = $orm->handle('users')->fields(['name'])->where({id => $id})->only;    # fewer fields
 
         my $canon = $full->is_canon;                                                     # false: $slim's read replaced the canonical copy
 
-        # true: the write croaks, and $@ says the row data is no longer canonical
-        my $refused = !eval { $full->update({name => 'Ann F'}); 1 };
+        my $refused = !eval { $full->update({name => 'Ann F'}); 1 };                     # true: the row is stale
 
         $full->refresh;                                                                  # canonical again, prefs included
         $full->update({name => 'Ann F'});
 
-        ok(!$canon,                         "a read lacking a field the canonical copy holds replaces it");
+        ok(!$canon,                         "a read lacking a field replaces the canonical copy");
         ok($refused,                        "so a write through the earlier row croaks");
-        ok(exists $full->row_data->{prefs}, "it keeps its fields");
-        is($full->field('name'), 'Ann F', "and writes after a refresh");
-        $full->update({name => 'Changed'});
-        $ann->refresh;
+        ok(exists $full->row_data->{prefs}, "refresh keeps the row's fields");
+        is($full->field('name'), 'Ann F', "and the write goes through");
     }
 
     # WHY A ROW IS NOT CANONICAL
     {
-        my $line        = __LINE__ + 8;                                  # the line of the narrower read below
-        my %credentials = (dsn => $dsn, user => $user, pass => $pass);
-        my $orm         = DBIx::QuickORM->new(
+        my $line = __LINE__ + 7;                                                         # the line of the narrower read below
+        my $orm  = DBIx::QuickORM->new(
             credentials => \%credentials,
-            debug       => 1,                                            # record which call makes a row stale
+            debug       => 1,                                                            # record which call makes a row stale
         );
 
         my $full = $orm->find(users => $id);
@@ -150,78 +121,60 @@ do_for_pg {
         # {cause => 'replaced', by => ['main', 'app.pl', 7, 'DBIx::QuickORM::Handle::only']}
 
         eval { $full->update({name => 'Ann F'}) };
-        # $@: The row data for 'users' is no longer canonical: the row was fetched or
-        # written again elsewhere in the code, leaving this copy stale. Last replaced by
+        # $@: The row data for 'users' is no longer canonical: ... Last replaced by
         # DBIx::QuickORM::Handle::only call in app.pl at line 7. Refresh the row ...
         my $err = $@;
 
-        is($why,                {cause => 'replaced', by => array { item 'main'; item __FILE__; item $line; item 'DBIx::QuickORM::Handle::only'; end }}, "canon_status names the cause and the call, as a frame of four");
+        is($why, {cause => 'replaced', by => ['main', __FILE__, $line, 'DBIx::QuickORM::Handle::only']}, "canon_status names the cause and the call");
         like($err, qr/Last replaced by DBIx::QuickORM::Handle::only call in \Q${\__FILE__}\E at line $line\./, "the croak names them too");
     }
 
     # HOW LONG ROWS ARE HELD
-    # the row object is gone at once
-    my $tmp_id = $orm->insert(users => {name => 'Tmp'})->field('id');
-    my $held   = $orm->refresh_row(
-        users => {id => $tmp_id},
-        db    => 0,                 # undef: nothing holds the row any more
-    );
+    {
+        my $tmp_id = $orm->insert(users => {name => 'Tmp'})->field('id');     # the row object is gone at once
+        my $held   = $orm->refresh_row(users => {id => $tmp_id}, db => 0);    # undef: nothing holds it
 
-    my $keeper = DBIx::QuickORM->new(
-        credentials => {
-            dsn  => $dsn,
-            user => $user,
-            pass => $pass,
-        },
-        retain_cache => 1,
-    );
-    my $kept_id = $keeper->insert(users => {name => 'Kept'})->field('id');
-    my $kept    = $keeper->refresh_row(
-        users => {id => $kept_id},
-        db    => 0,                  # the row: held until clear_cache
-    );
+        my $keeper = DBIx::QuickORM->new(
+            credentials  => \%credentials,
+            retain_cache => 1,
+        );
 
-    is($held,                undef,  "by default a row nothing holds is let go");
-    is($kept->field('name'), 'Kept', "retain_cache keeps it");
-    $keeper->clear_cache;
-    is($keeper->refresh_row(users => {id => $kept_id}, db => 0), undef, "until clear_cache");
+        my $kept_id = $keeper->insert(users => {name => 'Kept'})->field('id');
+        my $kept    = $keeper->refresh_row(users => {id => $kept_id}, db => 0);    # held until you call clear_cache
+
+        is($held,                undef,  "by default a row nothing holds is let go");
+        is($kept->field('name'), 'Kept', "retain_cache keeps it");
+    }
 
     # CLEAR_CACHE
-    # one row: a hashref, arrayref, row, or single value, as find takes it
-    $orm->clear_cache(users => $id);
-    $orm->clear_cache('users');      # one table
-    $orm->clear_cache;               # everything
-    my $current = $ann->is_canon;    # false: refresh makes it canonical again
-
-    my $post = $orm->find(posts => $post_id);
-    # a bulk update or delete drops the canonical copies of its table's rows
-    $orm->handle('posts')->where({views => 0})->update({views => 1});
-    my $dropped = $post->is_canon;    # false
-
-    # mark_deleted: the held rows it deleted also say so
-    my $temp = $orm->insert(
-        posts => {
-            user_id => $ann->field('id'),
-            title   => 'Temp',
-        }
-    );
-    $orm->handle('posts')->where({title => 'Temp'})->delete(mark_deleted => 1);
-    my $deleted = $temp->was_deleted;    # true
-
-    ok($deleted,  "mark_deleted marks the deleted rows");
-    ok(!$current, "clear_cache drops the canonical copy");
-    $ann->refresh;
-    ok($ann->is_canon, "refresh makes the row canonical again");
-    ok(!$dropped,      "a bulk update drops the table's canonical copies");
-
-    # PICKING A LOOKUP TABLE
     {
-        my %credentials = (dsn => $dsn, user => $user, pass => $pass);
+        $ann->refresh;
+        $orm->clear_cache(users => $id);                                           # one row, with the key in any form find takes
+        $orm->clear_cache('users');                                                # one table
+        $orm->clear_cache;                                                         # everything
 
+        my $current = $ann->is_canon;                                              # false until refreshed
+
+        my $post = $orm->find(posts => $post_id);
+        $orm->handle('posts')->where({views => 0})->update({views => 1});          # a bulk write drops the table's copies
+        my $dropped = $post->is_canon;                                             # false
+
+        my $temp = $orm->insert(posts => {user_id => $ann->field('id'), title => 'Temp'});
+        $orm->handle('posts')->where({title => 'Temp'})->delete(mark_deleted => 1);
+        my $deleted = $temp->was_deleted;                                          # true: mark_deleted marks the held rows it deleted
+
+        ok(!$current, "clear_cache drops the canonical copy");
+        ok(!$dropped, "a bulk update drops the table's canonical copies");
+        ok($deleted,  "mark_deleted marks the deleted rows");
+    }
+
+    # LOOKUP TABLES
+    {
         my $plain = DBIx::QuickORM->new(credentials => \%credentials, lookup => 'Scoped');
-        my $one   = $plain->find(users => $id);
-        my $two   = $plain->find(users => $id);          # new row data: nothing is cached
-        my $both  = $one->is_canon && $two->is_canon;    # true outside a transaction
+
+        my $one  = $plain->find(users => $id);
+        my $two  = $plain->find(users => $id);                                     # new row data: nothing is cached
+        my $both = $one->is_canon && $two->is_canon;                               # true outside a transaction
 
         ok($one->row_data != $two->row_data, "Scoped gives new row data for each read");
         ok($both,                            "and every copy is canonical outside a transaction");

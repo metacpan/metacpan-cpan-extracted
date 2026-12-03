@@ -31,7 +31,7 @@ do_for_all_dbs {
         is(ref($data),                                         'HASH', "the ORM form takes row data; data => 1 returns row data");
         is($orm->find(posts => $data->{id})->field('user_id'), 1,      "linked to that row");                                        # MySQL's data holds only the key
 
-        like(dies { $ann->insert_fk('posts', {id => 3}, {id => 4}) }, qr/^insert_fk\(\) inserts one row; use insert_many_fk\(\) for more at \Q${\__FILE__}\E line \d+\.$/, "insert_fk croaks on more than one row, at the caller");
+        like(dies { $ann->insert_fk('posts', {id => 3}, {id => 4}) }, qr/^insert_fk\(\) inserts one row. Use insert_many_fk\(\) for more at \Q${\__FILE__}\E line \d+\.$/, "insert_fk croaks on more than one row, at the caller");
         like(dies { $ann->insert_fk('posts') },                       qr/^insert_fk\(\) inserts one row/,                                                                  "and on none");
     };
 
@@ -52,7 +52,7 @@ do_for_all_dbs {
     };
 
     subtest links => sub {
-        like(dies { $ann->insert_fk('reviews', {id => 1}) }, qr/^There is more than one foreign key between 'users' and 'reviews'; choose one with 'link'/, "two keys need a link");
+        like(dies { $ann->insert_fk('reviews', {id => 1}) }, qr/^There is more than one foreign key between 'users' and 'reviews'\. Choose one with 'link'/, "two keys need a link");
 
         my $review = $ann->insert_fk('reviews', link => {id => 'editor_id'}, {id => 1});
         is($review->field('editor_id'), 1,     "link chooses the key");
@@ -63,7 +63,7 @@ do_for_all_dbs {
 
         like(
             dies { $ann->insert_fk('users', link => {manager_id => 'id'}, {id => 4}) },
-            qr/^insert_fk\(\) inserts rows that point at the 'users' row; the link \(manager_id => id\) points from it/,
+            qr/^insert_fk\(\) inserts rows that point at the 'users' row, but the link \(manager_id => id\) points from it/,
             "a link pointing from the row croaks, naming the direction",
         );
 
@@ -81,7 +81,7 @@ do_for_all_dbs {
     };
 
     subtest croaks => sub {
-        like(dies { $ann->insert_fk('posts', {id => 20, user_id => 1}) },              qr/^insert_fk\(\) sets the link field\(s\) itself; remove user_id from the row/, "a row setting a link field croaks, even to the same value");
+        like(dies { $ann->insert_fk('posts', {id => 20, user_id => 1}) },              qr/^insert_fk\(\) sets the link field\(s\) itself\. Remove user_id from the row/, "a row setting a link field croaks, even to the same value");
         like(dies { $ann->insert_fk('posts', nope => 1, {id => 20}) },                 qr/^Unknown argument to insert_fk\(\): nope/,                                    "unknown options croak");
         like(dies { $ann->insert_fk('posts', as_given => 1, count => 1, {id => 20}) }, qr/^Unknown argument to insert_fk\(\): count/,                                   "insert_fk takes insert's options, not insert_many's");
         like(dies { $ann->insert_many_fk('posts', as_given => 1, {id => 20}) },        qr/^Unknown argument to insert_many_fk\(\): as_given/,                           "and insert_many_fk insert_many's");

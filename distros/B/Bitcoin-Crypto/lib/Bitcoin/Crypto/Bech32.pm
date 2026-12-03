@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Bech32;
-$Bitcoin::Crypto::Bech32::VERSION = '4.005';
+$Bitcoin::Crypto::Bech32::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -122,7 +122,7 @@ sub split_bech32
 		'bech32 string contains mixed case'
 	) if lc $bech32enc ne $bech32enc;
 
-	my @parts = split /1/, $bech32enc;
+	my @parts = split /1/, $bech32enc, -1;
 
 	Bitcoin::Crypto::Exception::Bech32InputFormat->raise(
 		'bech32 separator character missing'
@@ -243,7 +243,12 @@ sub encode_bech32
 		$checksum = create_checksum_bech32m($hrp, $result);
 	}
 
-	return $hrp . 1 . $result . $checksum;
+	$result = $hrp . 1 . $result . $checksum;
+
+	# feed the result back into split_bech32, which validates it
+	split_bech32($result);
+
+	return $result;
 }
 
 signature_for encode_segwit => (
@@ -278,7 +283,11 @@ sub decode_bech32
 sub decode_segwit
 {
 	my ($hrp, $data, $type) = decode_bech32 @_;
+
 	my $ver = shift @{$data};
+	Bitcoin::Crypto::Exception::Bech32InputData->raise(
+		'bech32 with empty data passed to decode_segwit'
+	) unless defined $ver;
 
 	Bitcoin::Crypto::Exception::Bech32InputChecksum->raise(
 		'wrong bech32 checksum calculated for given segwit program'

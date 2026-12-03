@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Key::ExtPublic;
-$Bitcoin::Crypto::Key::ExtPublic::VERSION = '4.005';
+$Bitcoin::Crypto::Key::ExtPublic::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -72,7 +72,7 @@ Bitcoin::Crypto::Key::ExtPublic - Bitcoin extended public keys
 =head1 SYNOPSIS
 
 	use Bitcoin::Crypto qw(btc_extprv);
-	use Bitcoin::Crypto::Util qw(generate_mnemonic to_format)
+	use Bitcoin::Crypto::Util qw(generate_mnemonic to_format);
 
 	my $mnemonic = generate_mnemonic;
 	my $key = btc_extprv->from_mnemonic($mnemonic)->get_public_key;
@@ -198,7 +198,7 @@ account, effectively only using C<change> and C<index> attributes.
 
 	$fingerprint = $object->get_fingerprint($len = 4)
 
-Returns a fingerprint of the extended key of C<$len> length (byte string)
+Returns a fingerprint (byte string) of the extended key of C<$len> length.
 
 =head1 SEE ALSO
 

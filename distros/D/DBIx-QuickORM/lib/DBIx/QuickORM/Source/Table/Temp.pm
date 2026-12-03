@@ -2,7 +2,7 @@ package DBIx::QuickORM::Source::Table::Temp;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Carp qw/croak/;
 use Scalar::Util qw/weaken/;
@@ -22,25 +22,20 @@ use Object::HashBase qw{
 
 =head1 NAME
 
-DBIx::QuickORM::Source::Table::Temp - A temporary table or view the ORM created, as a source.
+DBIx::QuickORM::Source::Table::Temp - A temporary table or view the ORM created.
 
 =head1 DESCRIPTION
 
-What C<temp_table>, C<temp_view>, and C<temp> return: a
-L<DBIx::QuickORM::Source::Table> over one temporary table or view, so a
-handle reads from it directly (C<< $orm->handle($temp) >>). The connection
-owns the table or view itself, so letting this object go drops nothing.
-C<< $orm->temp($name) >> gives a new one, and C<< $orm->temp_tables >> lists
-the names.
-
-A temporary table or view belongs to the connection that created it. It ends
-when dropped, when the transaction that created it rolls back, or when that
-connection ends (a fork or reconnect replaces it). After that, C<handle>,
-C<drop>, and every use as a source croak saying why, and C<is_live> is false.
-The object knows the exact table it was made for, so it never acts on a later
-one that reuses the name.
+An object of this class is one temporary table or view, used as a source.
+C<temp_table()>, C<temp_view()>, and C<temp()> on the ORM return one. To read
+and write it, call C<< $t->handle >> or pass it to C<< $orm->handle >>.
 
 =head1 SYNOPSIS
+
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
 
     my $t = $orm->temp_table(sub {
         my $t = shift;
@@ -55,19 +50,45 @@ one that reuses the name.
 
     $t->drop;
 
-=head1 ATTRIBUTES
-
-As L<DBIx::QuickORM::Source::Table>, plus:
+B<NOTES:>
 
 =over 4
 
-=item $orm = $temp->orm
+=item 1.
 
-The ORM. Required.
+A temporary table or view belongs to the connection that created it.
 
-=item $kind = $temp->kind
+=item 2.
 
-C<table> or C<view>. Required.
+The temporary table or view ends when it is dropped, when the transaction that created it rolls back, or when that connection ends. A fork or reconnect replaces the connection.
+
+=item 3.
+
+Once it has ended, C<handle()>, C<drop()>, and every use as a source croak with the reason.
+
+=item 4.
+
+Letting go of this object does not drop the table or view. C<< $orm->temp($name) >> returns a new object for it.
+
+=item 5.
+
+This object never acts on a later table or view that reuses its name.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::TempTables>.
+
+=head1 ATTRIBUTES AND METHODS
+
+=over 4
+
+=item $orm = $t->orm
+
+Returns the L<DBIx::QuickORM> instance that created the temporary table or view.
+
+=item $kind = $t->kind
+
+Returns the kind of the temporary source as a string, C<table> or C<view>.
 
 =back
 
@@ -79,7 +100,7 @@ sub init {
     croak "'kind' must be 'table' or 'view'" unless ($self->{+KIND} // '') =~ m/^(?:table|view)\z/;
     $self->SUPER::init();
 
-    my $record = $self->{+DB_MAP}->table($self->{+TABLE});
+    my $record = $self->{+DB_MAP}->table_ref($self->{+TABLE});
     croak "The table '$self->{+TABLE}' is not a temporary table or view" unless $record->{temp};
     $self->{+RECORD} = $record;
 
@@ -87,34 +108,46 @@ sub init {
     weaken($self->{+CONNECTION});
 }
 
-=head1 PUBLIC METHODS
+=pod
 
 =over 4
 
-=item $name = $temp->name
+=item $name = $t->name
 
-Its name in the map, the same as C<table>.
+Returns the name of the temporary table or view as a string.
 
-=item $h = $temp->handle
+=item $h = $t->handle
 
-A L<DBIx::QuickORM::Handle> over it, the same as C<< $orm->handle($temp) >>.
+Returns a L<DBIx::QuickORM::Handle> on the table or view, the same as C<< $orm->handle($t) >>.
 
-=item $temp->drop
+    my $count = $t->handle->count;
 
-Drops it.
+=item $t->drop
+
+Drops the table or view.
+
+    $t->drop;
+
+If you drop it inside a transaction, it comes back when the transaction rolls back:
 
     my $txn = $orm->txn;
     $t->drop;
     $txn->rollback;
-    my $back = $t->is_live;    # true: the rollback undid the drop
+    my $back = $t->is_live;    # true
 
-Dropped inside a transaction, a rollback of that transaction brings it back,
-unless the same transaction created it (see
-L<DBIx::QuickORM::Manual::TempTables>).
+B<NOTES:>
 
-=item $bool = $temp->is_live
+=over 4
 
-True while it exists for the ORM's current connection.
+=item 1.
+
+If the same transaction created it, it does not come back. The rollback removes it instead.
+
+=back
+
+=item $bool = $t->is_live
+
+Returns true while the table or view exists for the current connection of the ORM.
 
     my $name = $t->name;
     $t->drop;
@@ -126,9 +159,6 @@ True while it exists for the ORM's current connection.
 
     my $old_live = $t->is_live;      # false: $t was dropped
     my $new_live = $new->is_live;    # true
-
-False once it is gone, even when another temporary table or view now has its
-name.
 
 =back
 
@@ -152,7 +182,7 @@ sub is_live {
     my $self = shift;
     my $conn = $self->{+CONNECTION} or return 0;
     return 0 unless $self->{+ORM}->connection == $conn;
-    my $now = $self->{+DB_MAP}->table($self->{+TABLE});
+    my $now = $self->{+DB_MAP}->table_ref($self->{+TABLE});
     return $now && $now == $self->{+RECORD} ? 1 : 0;
 }
 
@@ -160,14 +190,53 @@ sub is_live {
 
 =over 4
 
-=item \@fields = $temp->pk
+=item \@fields = $t->pk
 
-=item $fields = $temp->select_fields($given)
+Returns the primary key fields, or undef if there are none.
 
-=item ($sql, \@binds) = $temp->from_sql($dialect)
+    my $pk = $t->pk;    # ['id']
 
-As L<DBIx::QuickORM::Source::Table>, after checking that it still exists, so a
-handle made before it ended never reads another table.
+=item $fields = $t->select_fields($given)
+
+Returns the fields a select from it names, given the C<fields> of a handle.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$given - Optional: An arrayref of field names, or a hashref of computed fields. The primary key is added to an arrayref. A hashref is returned as it is. Without C<$given>, the result is the table's C<default_fields>, or every field sorted.
+
+=back
+
+    my $fields = $t->select_fields(['id']);    # ['id']
+
+=item ($sql, \@binds) = $t->from_sql($dialect)
+
+Returns its quoted name, for use in a C<FROM> clause.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$dialect - Required: A L<DBIx::QuickORM::Dialect>.
+
+=back
+
+    my ($from, $binds) = $t->from_sql($orm->connection->dialect);
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<pk()>, C<select_fields()>, and C<from_sql()> croak once it has ended. That way a handle made before then never reads another table.
+
+=back
 
 =back
 
@@ -177,28 +246,13 @@ sub pk            { my $self = shift; $self->_check; $self->SUPER::pk(@_) }
 sub select_fields { my $self = shift; $self->_check; $self->SUPER::select_fields(@_) }
 sub from_sql      { my $self = shift; $self->_check; $self->SUPER::from_sql(@_) }
 
-=head1 PRIVATE METHODS
-
-=over 4
-
-=item $conn = $temp->_check
-
-The Connection that created it. Croaks when the ORM has another connection
-now, when the table or view ended, or when its name now belongs to another
-one. One that a handle's C<temp_table> or C<temp_view> made says how to get a
-new one there.
-
-=back
-
-=cut
-
 sub _check {
     my $self = shift;
     my ($name, $kind) = @{$self}{+TABLE, +KIND};
     my $conn = $self->{+CONNECTION};
     croak "The temporary $kind '$name' belonged to a connection the ORM has since replaced (after a fork or reconnect), which took it along" unless $conn && $self->{+ORM}->connection == $conn;
 
-    my $now = $self->{+DB_MAP}->table($name);
+    my $now = $self->{+DB_MAP}->table_ref($name);
     return $conn if $now && $now == $self->{+RECORD};
 
     my $reason = $now                  ? "it was replaced by another temporary table or view of the same name"                                : $conn->temp_gone($name) // 'dropped';

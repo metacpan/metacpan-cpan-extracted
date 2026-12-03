@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Util;
-$Bitcoin::Crypto::Util::VERSION = '4.005';
+$Bitcoin::Crypto::Util::VERSION = '4.006';
 use v5.14;
 use warnings;
 use Exporter qw(import);
@@ -21,6 +21,8 @@ use Bitcoin::Crypto::Util::Internal qw(
 	to_format
 	pack_compactsize
 	unpack_compactsize
+	pack_array
+	unpack_array
 	hash160
 	hash256
 	merkle_root
@@ -44,6 +46,8 @@ our @EXPORT_OK = qw(
 	to_format
 	pack_compactsize
 	unpack_compactsize
+	pack_array
+	unpack_array
 	hash160
 	hash256
 	merkle_root
@@ -137,6 +141,14 @@ signature_for unpack_compactsize => (
 	positional => [ByteStr, Maybe [ScalarRef [PositiveOrZeroInt]], {default => undef}],
 );
 
+signature_for pack_array => (
+	positional => [ArrayRef [ByteStr]],
+);
+
+signature_for unpack_array => (
+	positional => [ByteStr, Maybe [ScalarRef [PositiveOrZeroInt]], {default => undef}],
+);
+
 signature_for hash160 => (
 	positional => [ByteStr],
 );
@@ -159,6 +171,18 @@ signature_for lift_x => (
 
 signature_for has_even_y => (
 	positional => [ByteStr | InstanceOf ['Bitcoin::Crypto::Key::Public']],
+);
+
+signature_for get_taproot_ext => (
+	head => [PositiveOrZeroInt],
+	positional => [
+		Dict [] | Dict [
+			script_tree => BitcoinScriptTree,
+			leaf_id => ByteStr,
+			codesep_pos => Optional [Maybe [PositiveOrZeroInt]],
+		],
+		{slurpy => !!1}
+	],
 );
 
 1;
@@ -228,7 +252,7 @@ Returns the detected segwit program version.
 
 =head2 get_address_type
 
-	$type = get_address_type($address, $network = Bitcoin::Crypto::Network->get)
+	$type = get_address_type($address, $network = Bitcoin::Crypto::Network->get->id)
 
 Tries to guess the type of C<$address>. Returns C<P2PKH>, C<P2SH>, C<P2WPKH>,
 C<P2WSH> or C<P2TR>. May throw Base58, Bech32, SegwitProgram, Address or other
@@ -391,6 +415,26 @@ position at which to start the decoding. It will be modified to contain the
 next position after the CompactSize. If not, decoding will start at 0 and will raise
 an exception if C<$bytestr> contains anything other than CompactSize.
 
+=head2 pack_array
+
+	$bytestr = pack_array($array_ref)
+
+Serializes C<$array_ref> of bytestrings as commonly done in Bitcoin - a
+compactsize count, then each array item prepended by its compactsize byte
+length.
+
+=head2 unpack_array
+
+	$array_ref = unpack_array($bytestr, $pos = undef)
+
+Deserializes an array from C<$bytestr> as commonly done in Bitcoin - see
+L</pack_array>.
+
+If C<$pos> is passed, it must be a reference to a scalar containing the
+position at which to start the decoding. It will be modified to contain the
+next position after the array. If not, decoding will start at 0 and will raise
+an exception if C<$bytestr> contains anything other than the array.
+
 =head2 hash160
 
 	$hash = hash160($data)
@@ -456,7 +500,7 @@ C<%args> are empty, an empty string is generated.
 
 C<script_tree> - instance of L<Bitcoin::Crypto::Script::Tree> (required)
 
-C<leaf_id> - integer, identifier of C<script_tree> leaf for current context (required)
+C<leaf_id> - bytestring, identifier of C<script_tree> leaf for current context (required)
 
 C<codesep_pos> - position of last executed codeseparator, or undef if there was none (optional)
 

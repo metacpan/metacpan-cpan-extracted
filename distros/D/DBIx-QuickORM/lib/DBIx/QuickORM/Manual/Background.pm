@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Background;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 =pod
 
@@ -10,213 +10,229 @@ our $VERSION = '0.000033';
 
 =head1 NAME
 
-DBIx::QuickORM::Manual::Background - Run queries in the background with async, aside, and forked, by example.
+DBIx::QuickORM::Manual::Background - Queries that run while your code goes on: async, aside, and forked.
 
 =head1 DESCRIPTION
 
-C<async>, C<aside>, and C<forked> are handle modifiers. The first read
-(C<iter>, C<ready>, or another) then starts the query without waiting.
-Reading the rows waits for them.
+C<async()>, C<aside()>, and C<forked()> make a handle's query run in the
+background.
 
-=head1 SCHEMA
-
-The examples use PostgreSQL and this schema:
-
-=for highlighter language=sql
-
-    CREATE TABLE users (
-        id          SERIAL PRIMARY KEY,
-        name        TEXT NOT NULL,
-        email       TEXT UNIQUE,
-        prefs       JSON,
-        referred_by INTEGER REFERENCES users (id),
-        created     TIMESTAMP NOT NULL DEFAULT now()
-    );
-
-    CREATE TABLE posts (
-        id      SERIAL PRIMARY KEY,
-        user_id INTEGER NOT NULL REFERENCES users (id),
-        title   TEXT NOT NULL,
-        views   INTEGER NOT NULL DEFAULT 0
-    );
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
 
 =head1 ASYNC
 
 =for highlighter language=perl
 
-    my $it = $orm->handle('posts')
-        ->order_by('id')
-        ->async
-        ->iter;    # the query starts, and iter returns at once
+    my $it = $orm->handle('posts')->order_by('id')->async->iter;    # starts the query, returns at once
 
-    do_something_else() until $it->ready;    # polls, and collects the result when ready
+    do_something_else() until $it->ready;    # polls
 
     my @posts = $it->all;
 
-The query runs on the ORM's own connection. Until the iterator collects its
-rows (C<ready> finding them, or any reading method), anything else that sends
-SQL on that connection croaks:
-
     my $pending = $orm->handle('posts')->async->iter;
 
-    # croaks: an async query is pending on this connection
-    my $count = eval { $orm->handle('users')->count };
+    my $count = eval { $orm->handle('users')->count };    # croaks because the connection is busy
 
-    my @rows = $pending->all;    # collected, and the connection is free again
+    my @rows = $pending->all;    # once the rows are collected, the connection is free again
 
-A C<find> answered from the canonical copy still works meanwhile
-(L<DBIx::QuickORM::Manual::Caching>).
+B<NOTES:>
 
-Discard the handle and every iterator over its query before the rows are
-collected and the query is given up: PostgreSQL is asked to cancel it, while
-MySQL and MariaDB wait for the result and discard it
-(L<DBIx::QuickORM::Manual::Dialects>). On PostgreSQL, giving a query up inside
-a transaction aborts that transaction.
+=over 4
+
+=item 1.
+
+In all three modes the first read starts the query, and reading the rows waits for them.
+
+=item 2.
+
+An C<async()> query runs on the ORM's own connection. Until you collect its rows, any other query on that connection croaks.
+
+=item 3.
+
+While the query is pending, C<find()> still works if the row is in the row cache (L<DBIx::QuickORM::Manual::Caching>).
+
+=item 4.
+
+C<async()> currently works on PostgreSQL, MySQL, and MariaDB. Other dialects may add support later.
+
+=item 5.
+
+If you drop the handle and its iterators before collecting the rows, the ORM gives the query up. PostgreSQL cancels it, and MySQL and MariaDB wait for it and discard the rows. On PostgreSQL, giving the query up aborts an open transaction.
+
+=back
 
 =head1 ASIDE
 
-C<aside> is like C<async>, but runs on a second connection, so the ORM's own
-connection stays free. It cannot be used inside a transaction. You can start
-it, run a whole transaction on the main connection, then read its rows once
-the transaction is done (L</AND TRANSACTIONS>).
+C<aside()> is an async query run on a second connection, which the ORM opens
+for it. The ORM's own connection stays free for other queries meanwhile, and
+the second connection closes once the rows are read.
 
     my $aside = $orm->handle('posts')->aside->iter;    # on a second connection
-    my $count = $orm->handle('users')->count;          # the ORM's own connection is free meanwhile
+    my $count = $orm->handle('users')->count;          # the ORM's connection is free meanwhile
     my @posts = $aside->all;                           # the second connection closes
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<aside()> currently works on PostgreSQL, MySQL, and MariaDB. Other dialects may add support later.
+
+=item 2.
+
+An C<aside()> query cannot start, or be read, inside a transaction (L</TRANSACTIONS>).
+
+=back
 
 =head1 FORKED
 
-C<forked> is like C<async> and C<aside>, but runs in a separate child
-process, on that process's own connection.
+C<forked()> runs the query in a child process, on the child's own connection.
+The parent keeps working, and reading the rows waits for the child to send
+them. It needs no async support from the driver, so it works on more
+databases than C<async()> and C<aside()>.
 
-    # in a child process, on its own connection
-    my $forked = $orm->handle('posts')->forked->iter;
+    my $forked = $orm->handle('posts')->forked->iter;    # in a child process, on its own connection
     my $count  = $orm->handle('users')->count;
-    my @posts  = $forked->all;    # the child sent the rows and exited
+    my @posts  = $forked->all;                           # the child sent the rows and exited
 
-C<forked> needs no async support from the database, only a second
-connection, so it also works on a SQLite file.
+B<NOTES:>
 
-=head1 ON THE HANDLE OR A NEW ITERATOR
+=over 4
+
+=item 1.
+
+C<forked()> works on any database a second connection can reach. That leaves out DuckDB and in-memory SQLite databases.
+
+=item 2.
+
+A C<forked()> query cannot start, or be read, inside a transaction (L</TRANSACTIONS>).
+
+=item 3.
+
+If the child fails, reading the rows throws its error as C<The forked query failed: ...>.
+
+=back
+
+=head1 ONE QUERY PER HANDLE
 
     my $h = $orm->handle('users')->async;
-    do_something_else() until $h->ready;    # the first call starts the query
-    my @users = $h->all;                    # that same query's rows
+    do_something_else() until $h->ready;    # the first read starts the query
+    my @users = $h->all;                    # that query's rows
 
     my $it = $h->iter;    # a new iterator over the same query
-    $h->clear;            # the next read starts another query
+    $h->clear;            # the next read starts a new query
 
-A handle runs one query, started by its first read (C<iter> included), and
-sends it once. Its reading methods and every iterator share that one
-response, and collecting through any of them collects for all. Each iterator
-keeps its own position. Each read builds a new row object, but the row
-objects for one row all wrap the same row data hash. (With C<data_only> or
-C<row_class(undef)>, every read hands out that hash itself.) C<clear> forgets
-the query.
+B<NOTES:>
 
-With C<async>, starting a query croaks while another is pending on the
-connection.
+=over 4
 
-=head1 AND TRANSACTIONS
+=item 1.
 
-    # aside and forked: start before the transaction, read after it
+A handle sends its query once. Its reads and iterators share the result, each iterator with its own position.
+
+=item 2.
+
+On an C<async()> handle, any call that starts a second query while one is pending croaks.
+
+=back
+
+=head1 TRANSACTIONS
+
+    # start aside and forked queries before the transaction, and read them after it
     my $posts = $orm->handle('posts')->aside->iter;
 
     $orm->txn(sub {
-        $orm->insert(users => {name => 'Zoe'});    # another table meanwhile
+        $orm->insert(users => {name => 'Zoe'});
 
-        my @mine = $orm->handle('posts')
-            ->async
-            ->iter
-            ->all;    # async: the transaction's own connection, sees its writes
+        # async runs on the transaction's connection, and sees its writes
+        my @mine = $orm->handle('posts')->async->iter->all;
     });
 
-    my @posts = $posts->all;
+    my @later = $posts->all;
 
-    # croaks: aside and forked cannot start, or be read, inside a transaction
+    # aside croaks inside a transaction
     my $ok = eval {
         $orm->txn(sub { $orm->handle('posts')->aside->iter });
         1;
     };
 
-C<async> runs on the ORM's own connection, so inside a transaction it works
-like any query: it sees the transaction's writes.
+B<NOTES:>
 
-C<aside> and C<forked> run on other connections. Starting one, or reading its
-rows (C<ready> included), croaks while a transaction is open. One started
-before a transaction may keep running during it. Read it after the
-transaction ends.
+=over 4
 
-Rows read then are ingested like any others, and may be stale if the
-transaction changed the same rows. Reading one table in the background while
-a short transaction writes another is fine.
+=item 1.
 
-Table rows with a primary key become canonical when collected, which
-ordinary updates and deletes check by default
-(L<DBIx::QuickORM::Row/"Keys and canonical data">,
-L<DBIx::QuickORM::Manual::Caching>).
+If the transaction changed the rows, the ones you read after it may be stale.
 
-An explicit C<rollback> croaks while an async query is pending. When the
-transaction unwinds by itself (its block died, or its object went out of
-scope) the query is given up, and later reads from the iterator croak.
+=item 2.
+
+Calling C<rollback()> croaks while an async query is pending. If the transaction unwinds by itself, the ORM gives the query up, and later reads croak.
+
+=back
 
 =head1 ERRORS
 
-    # a scalar reference: a handle over SQL you write
     my $bad = $orm->handle(\'SELECT * FROM no_such_table')->async->iter;
 
-    # the database error is thrown here, and again on every later read
-    my $rows = eval { [$bad->all] };
+    my $rows = eval { [$bad->all] };    # the database error is thrown here, and on every later read
 
-A forked child's error arrives the same way, as C<The forked query failed: ...>.
 L<DBIx::QuickORM::Manual::Errors> covers database errors.
 
 =head1 FORKING YOUR OWN PROCESS
 
     my $pid = fork // die "Could not fork: $!";
     unless ($pid) {
-        my $count = $orm->handle('users')->count;    # the ORM reconnects in the child by itself
+        my $count = $orm->handle('users')->count;    # the child reconnects by itself
         exit($count ? 0 : 1);
     }
     waitpid($pid, 0);
 
-Rows the child inherited are not canonical there: refresh one before writing
-it (L<DBIx::QuickORM::Manual::Caching>). A pending iterator from the parent
-cannot be collected in the child. On an ORM given a C<dbh>, on DuckDB, or on
-an in-memory SQLite database the child cannot reconnect, and croaks.
-
-=head1 BACKEND SUPPORT
-
-    my $it = $orm->handle('posts')
-        ->order_by('id')
-        ->maybe_async
-        ->iter;    # async where the database can, otherwise an ordinary query
-
-    do_something_else() until $it->ready;    # the same iterator API either way
-    my @rows = $it->all;
-
-When the mode cannot run, C<maybe_async>, C<maybe_aside>, and C<maybe_forked>
-leave the handle as it was: an ordinary handle runs an ordinary query on the
-ORM's connection. Inside a transaction that query sees the
-transaction's own uncommitted writes, where C<aside> and C<forked> croak.
-C<can_async>, C<can_aside>, and C<can_forked> ask first.
-L<DBIx::QuickORM::Manual::Dialects> has the other differences.
+B<NOTES:>
 
 =over 4
 
-=item C<async> and C<aside>
+=item 1.
 
-PostgreSQL, MySQL, and MariaDB. SQLite and DuckDB croak.
+Rows the child inherited from the parent are not canonical in the child. Call C<refresh()> on one before writing it.
 
-=item C<forked>
+=item 2.
 
-Any database a second connection can reach: not DuckDB, and not an in-memory
-SQLite database.
+A pending iterator from the parent cannot be read in the child.
 
-=item An ORM given a C<dbh>
+=item 3.
 
-It cannot open a second connection, so C<aside> and C<forked> croak, and a
-forked child cannot use the ORM.
+The child cannot reconnect, and croaks, if the ORM was given a C<dbh>, or if the database is DuckDB or an in-memory SQLite database.
+
+=back
+
+=head1 DATABASES WITHOUT ASYNC SUPPORT
+
+    my $it = $orm->handle('posts')->order_by('id')->maybe_async->iter;    # async if the database supports it, an ordinary query if not
+
+    do_something_else() until $it->ready;    # the same API either way
+    my @rows = $it->all;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<maybe_async()>, C<maybe_aside()>, and C<maybe_forked()> leave the handle as it was if the database cannot run that mode.
+
+=item 2.
+
+C<can_async()>, C<can_aside()>, and C<can_forked()> tell you first whether the mode can run.
+
+=item 3.
+
+If the ORM was given a C<dbh>, it cannot open a second connection, so C<aside()> and C<forked()> croak.
+
+=item 4.
+
+L<DBIx::QuickORM::Manual::Dialects> lists what each database supports.
 
 =back
 

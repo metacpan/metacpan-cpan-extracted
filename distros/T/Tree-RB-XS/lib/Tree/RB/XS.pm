@@ -1,5 +1,5 @@
 package Tree::RB::XS;
-$Tree::RB::XS::VERSION = '0.21';
+$Tree::RB::XS::VERSION = '0.22';
 # VERSION
 # ABSTRACT: Red/Black Tree and LRU Cache implemented in C
 
@@ -689,6 +689,7 @@ if the key already exists.
   my $count= $tree->delete($key);
                ...->delete($key1, $key2);
                ...->delete($node1, $node2);
+               ...->delete($iter, $tree->max_node);
                ...->delete($start, $tree->get_node_lt($limit));
 
 Delete any node with a key identical to C<$key>, and return the number of nodes
@@ -697,6 +698,12 @@ all nodes inbetween; C<$key1> is searched with mode C<GET_GE> and C<$key2> is
 searched with mode C<GET_LE_LAST>, so the keys themselves do not need to be found in
 the tree.
 The keys (or nodes) must be given in ascending order, else no nodes are deleted.
+
+Either argument may also be a L<Node|/NODE OBJECTS> or an L<Iterator|/ITERATOR OBJECTS>,
+meaning the node the iterator is currently on, and you can mix them with keys.  An iterator
+moves to its next node if that node is deleted.  The ends of the range are inclusive, so an
+iterator that has reached the end (has no current node) is an error, as is a node or
+iterator of a different tree.
 
 If you want to delete a range *exclusive* of one or both ends of the range, just
 use the L</get_node> method with the desired mode to look up each end of the nodes
@@ -1213,7 +1220,7 @@ fast and minimal.  Tree::RB::XS can do the same a bit faster with:
 
 =head1 VERSION
 
-version 0.21
+version 0.22
 
 =head1 AUTHOR
 

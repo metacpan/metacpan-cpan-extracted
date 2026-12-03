@@ -2,11 +2,11 @@ package DBIx::QuickORM::Value;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Carp qw/croak/;
 
-use Exporter qw/import/;
+use Importer 'Importer' => qw/import/;
 our @EXPORT_OK = qw/raw inflated binary sql/;
 
 use Object::HashBase qw{
@@ -25,15 +25,15 @@ DBIx::QuickORM::Value - Mark how one value is sent to the database.
 
 =head1 DESCRIPTION
 
-Wrapping a value in a marker says how the ORM treats that one value. A marker
-overrides the call's C<raw> flag and the usual deflation rules (see
-L<DBIx::QuickORM/"CRUD operations">).
-
-Markers work in inserted values, changes, compare-and-swap values, primary key
-values, a handle's bulk changes, and as values in a handle's C<where>, where
-the SQL builder turns them into SQL and binds.
+Exports markers that wrap a single value to say how the ORM sends it: as
+given, deflated through its type, bound as binary, or as literal SQL.
 
 =head1 SYNOPSIS
+
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
 
     use DBIx::QuickORM::Value qw/raw inflated binary sql/;
 
@@ -45,7 +45,7 @@ the SQL builder turns them into SQL and binds.
         },
     );
 
-    # Every value is in database form (raw => 1) except prefs, which still needs deflating.
+    # raw => 1: every value is in database form, except prefs
     $orm->insert(
         users => {
             name    => 'Bo',
@@ -55,45 +55,172 @@ the SQL builder turns them into SQL and binds.
         raw => 1,
     );
 
-    my @today = $orm->handle('users')->where({created => {'>=' => sql('CURRENT_DATE')}})->all;
+B<NOTES:>
 
-    # A query knows no field types, so mark a binary value (files has a BYTEA data column).
-    my @same = $orm->handle(\'SELECT * FROM files')->where({data => binary($bytes)})->all;
+=over 4
+
+=item 1.
+
+A marker overrides the C<raw> flag of the call and what C<is_inflated()> on the field's type returns.
+
+=item 2.
+
+Markers work in inserted values, changes, compare-and-swap values, primary key values, bulk changes, and C<where> values.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::Values>.
+
+=head1 ATTRIBUTES AND METHODS
+
+=over 4
+
+=item $kind = $marker->kind
+
+Returns the kind of marker as a string, which says how the ORM sends the value.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The kind is one of C<raw>, C<inflated>, C<binary>, or C<sql>.
+
+=back
+
+=item $value = $marker->value
+
+Returns the wrapped value, exactly as given to the marker.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+For an C<sql> marker, the value is the SQL.
+
+=back
+
+=item \@binds = $marker->binds
+
+Returns an arrayref of the bind values given to C<sql()>, or undef for any other marker.
+
+=back
 
 =head1 EXPORTS
 
-All are exported on request. C<raw>, C<inflated>, and C<binary> each croak
-unless given exactly one value.
+Each function is exported on request.
 
 =over 4
 
 =item $marker = raw($value)
 
-Already in database form: never deflated.
+Marks a value as already in database form, so it is never deflated.
 
-Also the way to send a reference to a field without a type, such as a
-PostgreSQL array.
+B<Arguments:>
 
-    # tags is a TEXT[] column of a labels table
-    my $label = $orm->insert(labels => {tags => raw(['perl', 'orm'])});
+=over 4
+
+=item 1.
+
+$value - Required: The value as the database takes it.
+
+=back
+
+    my $raw = $orm->insert(
+        users => {
+            name  => 'Cy',
+            prefs => raw('{"theme":"dark"}'),
+        },
+    );
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<raw()> also lets you send a reference to a field with no type, such as a PostgreSQL array.
+
+=item 2.
+
+Croaks unless given exactly one value.
+
+=back
 
 =item $marker = inflated($value)
 
-Deflated through the field's type, even under C<< raw => 1 >> and even when
-the type cannot tell the value is inflated.
+Marks a value to deflate through the field's type, even under C<< raw => 1 >>.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$value - Required: The inflated value.
+
+=back
 
     use DateTime;
 
-    # A where value is sent as given, so mark one to deflate it.
-    my $cutoff = DateTime->now->subtract(days => 30);
-    my @recent = $orm->handle('users')->where({created => {'>=' => inflated($cutoff)}})->all;
+    # raw => 1 sends the name as given, and inflated() still deflates the DateTime
+    my $cal = $orm->insert(
+        users => {
+            name    => 'Cal',
+            created => inflated(DateTime->new(year => 2024, month => 1, day => 2)),
+        },
+        raw => 1,
+    );
 
-The type still decides: on a JSON field a plain value is JSON text, sent as
-is (see L<DBIx::QuickORM::Type::JSON>).
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The type still decides how to deflate. On a JSON field, for example, a plain value is JSON text and is sent as is.
+
+=item 2.
+
+In a C<where()>, use it on a field whose type does not deflate query values. UUID, DateTime, and Boolean deflate query values without it.
+
+=item 3.
+
+Croaks unless given exactly one value.
+
+=back
 
 =item $marker = binary($value)
 
-Raw, and bound as binary whatever the field.
+Marks a value as raw and bound as binary, whatever the field.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$value - Required: The bytes.
+
+=back
+
+This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
+
+    # a query knows no field types (files.data is a binary field)
+    my @same = $orm->handle(\'SELECT * FROM files')->where({data => binary($bytes)})->all;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks unless given exactly one value.
+
+=back
 
 =back
 
@@ -109,24 +236,56 @@ sub binary   { __PACKAGE__->_mark(binary   => @_) }
 
 =item $marker = sql($sql, @binds)
 
-Literal SQL in place of the value, used as written: nothing in it is quoted,
-and its binds are sent without types.
+Returns a marker that puts literal SQL in place of the value, used as written.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$sql - Required: The SQL, a non-blank string.
+
+=item 2.
+
+@binds - Optional: Values for the placeholders in the SQL, sent without types.
+
+=back
 
     $post->update({views => sql('views + ?', 10)});
     my $views = $post->field('views');    # 10 more than before
 
-Croaks unless the SQL is a non-blank string.
+    my @today = $orm->handle('users')->where({created => {'>=' => sql('CURRENT_DATE')}})->all;
 
-In inserted values and changes the field's new value comes back through
-C<RETURNING>, except from an insert with C<< as_given => 1 >>, which leaves it
-out of the row. A database without it (MySQL and MariaDB, for an update) leaves
-the field out of the row too. Either way, a row object's first read of it
-fetches it with one more query.
+B<NOTES:>
 
-It croaks in compare-and-swap values and primary key lookups. A primary key
-set by it in an update without C<RETURNING> (MySQL, MariaDB) croaks too, since
-the new key could not be known. An insert without C<RETURNING> falls back to
-the last insert id for a single-field key, as C<insert> describes.
+=over 4
+
+=item 1.
+
+The ORM quotes nothing in the SQL.
+
+=item 2.
+
+The field's new value comes back through C<RETURNING>.
+
+=item 3.
+
+When there is no C<RETURNING> (an insert with C<< as_given => 1 >>, or an update on MySQL or MariaDB), the first read of the field from the row runs one more query.
+
+=item 4.
+
+Croaks if used in compare-and-swap values or primary key lookups.
+
+=item 5.
+
+Croaks if used to set a primary key in an update without C<RETURNING>.
+
+=item 6.
+
+Without C<RETURNING>, an insert falls back to the last insert id for a single-field key.
+
+=back
 
 =back
 
@@ -137,36 +296,6 @@ sub sql {
     croak "sql() needs the SQL as a string" unless defined($sql) && !ref($sql) && $sql =~ m/\S/;
     return __PACKAGE__->new(kind => 'sql', value => $sql, binds => \@binds);
 }
-
-=head1 ATTRIBUTES
-
-=over 4
-
-=item $kind = $marker->kind
-
-C<raw>, C<inflated>, C<binary>, or C<sql>.
-
-=item $value = $marker->value
-
-The value, or the SQL of an C<sql> marker.
-
-=item \@binds = $marker->binds
-
-The binds of an C<sql> marker.
-
-=back
-
-=head1 PRIVATE METHODS
-
-=over 4
-
-=item $marker = DBIx::QuickORM::Value->_mark($kind, $value)
-
-A marker of the kind for the value. Croaks unless given exactly one value.
-
-=back
-
-=cut
 
 sub _mark {
     my $class = shift;

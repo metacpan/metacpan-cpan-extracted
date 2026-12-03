@@ -18,17 +18,25 @@ qorm-generate-sql - Print the SQL that creates an ORM class's schema.
 
 =head1 SYNOPSIS
 
-    qorm-generate-sql -I lib --pretty --dialect postgresql My::App > schema.sql
-    qorm-generate-sql -I lib --dialect mariadb --version 10.11 --table users My::App
+    qorm-generate-sql -I lib --pretty --dialect postgresql My::ORM > schema.sql
+    qorm-generate-sql -I lib --pretty --dialect mariadb --version 10.11 --table users My::ORM
 
 =head1 DESCRIPTION
 
-Loads the ORM class and prints, with no database, the SQL its schema
-definitions create (see L<DBIx::QuickORM::Manual::SchemaBuilding>).
-C<--dialect> is required. The options are listed in
-L<DBIx::QuickORM::Command::GenerateSQL>, and by C<--help>.
+Prints the SQL an ORM class's schema definitions create, with no database.
+C<My::ORM> is the class from L<DBIx::QuickORM::Manual::DocSchema>.
 
-Exits 0 on success, 1 for an error, and 2 for bad usage.
+B<NOTES:>
+
+=over 4
+
+=item C<--dialect> is required. L<DBIx::QuickORM::Command::GenerateSQL> and C<--help> list the options.
+
+=item Exits 0 on success, 1 for an error, and 2 for bad usage.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::SchemaBuilding>.
 
 =head1 SOURCE
 

@@ -23,6 +23,7 @@ my %WriteMakefileArgs = (
     "Dist::Zilla::Plugin::InlineFiles" => 0,
     "Dist::Zilla::Role::PrereqSource" => 0,
     "Exporter" => 0,
+    "Lingua::EN::Inflect" => 0,
     "List::Util" => 0,
     "Module::Runtime" => 0,
     "Moose" => 0,
@@ -76,7 +77,7 @@ my %WriteMakefileArgs = (
     "lib" => 0,
     "strict" => 0
   },
-  "VERSION" => "0.006",
+  "VERSION" => "0.007",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -99,6 +100,7 @@ my %FallbackPrereqs = (
   "FindBin" => 0,
   "IO::Handle" => 0,
   "IPC::Open3" => 0,
+  "Lingua::EN::Inflect" => 0,
   "List::Util" => 0,
   "Module::Runtime" => 0,
   "Moose" => 0,

@@ -1,7 +1,7 @@
 # ABSTRACT: Weave the POD of each sub that has a blurb, from its blurb and its code
 # PODNAME: Pod::Weaver::Section::Blurbs
 
-package Pod::Weaver::Section::Blurbs 0.006;
+package Pod::Weaver::Section::Blurbs 0.007;
 
 use 5.036;
 use warnings FATAL => q{all};
@@ -114,7 +114,7 @@ Pod::Weaver::Section::Blurbs - Weave the POD of each sub that has a blurb, from 
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -173,9 +173,13 @@ Adds the generated sections of the module that C<input> describes to C<document>
 
 =over 4
 
-=item document - InstanceOf["Pod::Elemental::Document"] - the POD that is woven
+=item document
 
-=item input - HashRef - with C<filename>, the path of the module from the current directory, and C<ppi_document>, the module as L<PPI> reads it
+InstanceOf["Pod::Elemental::Document"] - the POD that is woven
+
+=item input
+
+HashRef - with C<filename>, the path of the module from the current directory, and C<ppi_document>, the module as L<PPI> reads it
 
 =back
 

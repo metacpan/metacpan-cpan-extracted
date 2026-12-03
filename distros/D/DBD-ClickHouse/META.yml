@@ -1,0 +1,71 @@
+---
+abstract: 'DBI driver for ClickHouse over HTTP'
+author:
+  - 'Mike Schienle <mschienle@cpan.org>'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  Test::More: '0.98'
+configure_requires:
+  ExtUtils::MakeMaker: '0'
+dynamic_config: 0
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: DBD-ClickHouse
+no_index:
+  directory:
+    - t
+    - inc
+  package:
+    - DBD::ClickHouse::HTTP::Error
+    - DBD::ClickHouse::HTTP::Stream
+provides:
+  DBD::ClickHouse:
+    file: lib/DBD/ClickHouse.pm
+    version: '0.11'
+  DBD::ClickHouse::Format:
+    file: lib/DBD/ClickHouse/Format.pm
+    version: '0.11'
+  DBD::ClickHouse::HTTP:
+    file: lib/DBD/ClickHouse/HTTP.pm
+    version: '0.11'
+  DBD::ClickHouse::Parser:
+    file: lib/DBD/ClickHouse/Parser.pm
+    version: '0.11'
+  DBD::ClickHouse::Types:
+    file: lib/DBD/ClickHouse/Types.pm
+    version: '0.11'
+  DBD::ClickHouse::db:
+    file: lib/DBD/ClickHouse.pm
+    version: '0.11'
+  DBD::ClickHouse::dr:
+    file: lib/DBD/ClickHouse.pm
+    version: '0.11'
+  DBD::ClickHouse::st:
+    file: lib/DBD/ClickHouse.pm
+    version: '0.11'
+recommends:
+  Cpanel::JSON::XS: '4.0'
+  IO::Socket::SSL: '2.0'
+  JSON::XS: '4.0'
+requires:
+  Carp: '0'
+  Compress::Raw::Zlib: '0'
+  DBI: '1.643'
+  Encode: '0'
+  Errno: '0'
+  IO::Compress::Gzip: '0'
+  IO::Socket::INET: '0'
+  JSON::PP: '2.27'
+  POSIX: '0'
+  Socket: '0'
+  Time::Local: '1.25'
+  perl: '5.016'
+resources:
+  bugtracker: https://github.com/CustomVisuals/DBD-ClickHouse/issues
+  license: http://dev.perl.org/licenses/
+  repository: https://github.com/CustomVisuals/DBD-ClickHouse.git
+version: '0.11'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

@@ -99,12 +99,16 @@ subtest 'lateral' => sub {
     # less is told not to wrap the lines and to shift by the pane width
     my $bin = File::Temp->newdir;
     open my $fh, '>', "$bin/less" or die;
-    # FAKE_LESS tells the version, and "align-shift" if it has the option
+    # FAKE_LESS tells the version, and "align-shift" and "align-record"
+    # if it has the options
     print $fh <<'SH';
 #!/bin/sh
 case "$*" in *--version*)
     case "$FAKE_LESS" in *align-shift*) ;;
         *) echo 'There is no --align-shift option ("less --help" for help)' ;;
+    esac
+    case "$FAKE_LESS" in *align-record*) ;;
+        *) echo 'There is no --align-record=-1 option ("less --help" for help)' ;;
     esac
     echo "less ${FAKE_LESS%% *} (fake)"
     exit 0 ;;
@@ -218,6 +222,35 @@ SH
         like($out, qr/^KEYS: \Q@{[ $keys->($right, $align) ]}\E$/m,
              "less $less: right is $right" . ($align ? ', space and b by a count' : ''));
     }
+    # A less that has --align-record shows the whole page by a search.
+    # It is for the pages, and not added when the user gives it.
+    {
+        local $ENV{FAKE_LESS} = '713x align-shift align-record';
+        my $args = sub { (optex('-Mup', @_, @cmd)->run->stdout =~ /^ARGS: (.*)$/m)[0] };
+        is($args->('-C2'), '--file-size --align-record=-1', 'align-record: pages');
+        is($args->('-L', '-S20'),
+           "--file-size --align-record=-1 -S --shift=@{[ $fit->(20) ]} --rscroll=- --align-shift",
+           'align-record: pages in a row');
+        is($args->('-C2', '--no-paginate'), '--file-size', 'align-record: not without pages');
+        is($args->('-C1', '-A'), '--file-size', 'align-record: not with one pane and -A');
+        unlike($args->('-L', '-S20', '--no-paginate'), qr/align-record/,
+               'align-record: not in a row without pages');
+        {
+            local $ENV{NUP_PAGE_PAGER} = 'less --align-record=10';
+            is($args->('-C2'), '--align-record=10', 'align-record: given in the pager');
+        }
+        {
+            local $ENV{LESS} = '-R --align-record=10';
+            is($args->('-C2'), '--file-size', 'align-record: given in LESS');
+        }
+        {
+            local $ENV{NUP_LESSKEY} = '';
+            is($args->('-C2'), '--file-size --align-record=-1',
+               'align-record: not changed by NUP_LESSKEY');
+        }
+        $ENV{FAKE_LESS} = '713x align-shift';
+        is($args->('-C2'), '--file-size', 'align-record: not with a less without it');
+    }
     like(optex('-Mup', '-L', "--pager=$bin/less -R", @cmd)->run->stdout,
          qr/^ARGS: -R -S --shift=@{[ $fit->(85) ]} --rscroll=-$/m,
          '-L, less given by --pager with a path, default pane width');
@@ -259,11 +292,22 @@ SH
     is($other->status, 0, 'another pager gets no option of less');
 
     # what makes no sense with one row of pages
-    for my $with ('-R2', '-C2,2', '-G2x2', '-T a4', '-o out.pdf') {
+    for my $with ('-R2', '-C2,2', '-G2x2', '-T a4') {
         isnt(run("-Mup --lateral $with --no-pager -- true")->status, 0,
              "--lateral with $with fails");
     }
-    ok(!-e 'out.pdf', 'no file is written');
+
+    # -o writes the pages as without --lateral
+    use File::Temp ();
+    my $dir = File::Temp::tempdir(CLEANUP => 1);
+    my $out = sub {
+        run("-Mup @_ -o $dir/out.txt -S20 -- seq 100");
+        open my $fh, '<', "$dir/out.txt" or return '';
+        local $/; scalar <$fh>;
+    };
+    my $plain = $out->();
+    isnt($plain, '', '-o writes the text');
+    is($out->('--lateral'), $plain, '--lateral is ignored with -o');
 };
 
 # Test PDF output: a device other than tty is a paper, printed by ansi2pdf
@@ -306,6 +350,8 @@ subtest 'device and output' => sub {
     $pdf->("-T tty -o $dir/e.pdf");
     like   $file->('e.pdf'), qr/hello/, '-T tty -o FILE.pdf writes the text';
     unlike $file->('e.pdf'), qr/%PDF-/, '-T tty -o FILE.pdf is not PDF';
+    $pdf->("--lateral -o $dir/f.pdf");
+    like   $file->('f.pdf'), qr/%PDF-/, '--lateral is ignored with -o FILE.pdf';
     isnt run("-Mup -T nosuch --no-pager -- true")->status, 0,
         'unknown paper fails';
 

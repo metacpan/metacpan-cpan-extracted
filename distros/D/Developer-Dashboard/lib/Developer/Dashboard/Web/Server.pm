@@ -3,7 +3,7 @@ package Developer::Dashboard::Web::Server;
 use strict;
 use warnings;
 
-our $VERSION = '6.31';
+our $VERSION = '6.33';
 
 use Capture::Tiny qw(capture);
 use Errno qw(EAGAIN EINTR EWOULDBLOCK);
@@ -653,7 +653,8 @@ sub _ssl_frontend_client_wait_first {
             Proto    => 'tcp',
             Timeout  => 5,
         );
-        die "Unable to connect to internal SSL backend: $!" if !$backend;
+        die "Unable to connect to internal SSL backend: $!"
+          if !$backend || ( $backend->can('connected') && !$backend->connected );
         $backend->blocking(0) if $backend->can('blocking');
         $state->{backend} = $backend;
         $state->{phase} = 'PROXY';

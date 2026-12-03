@@ -18,8 +18,7 @@ Adjusts the C<users> table and is the class of its rows.
 
 =cut
 
-table {
-    name 'users';
+table users => sub {
     omit qw/bio/;
     type prefs => 'JSON';
     fk orgs => {org_ref => 'id'};

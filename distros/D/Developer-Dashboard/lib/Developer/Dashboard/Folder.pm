@@ -3,7 +3,7 @@ package Developer::Dashboard::Folder;
 use strict;
 use warnings;
 
-our $VERSION = '6.31';
+our $VERSION = '6.33';
 
 use Developer::Dashboard::PathIdentity qw(current_working_directory);
 use File::Basename qw(dirname);

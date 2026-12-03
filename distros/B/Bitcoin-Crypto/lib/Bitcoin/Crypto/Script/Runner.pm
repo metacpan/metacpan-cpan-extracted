@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Script::Runner;
-$Bitcoin::Crypto::Script::Runner::VERSION = '4.005';
+$Bitcoin::Crypto::Script::Runner::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -34,10 +34,7 @@ has option 'transaction' => (
 );
 
 has param 'flags' => (
-	coerce => (InstanceOf ['Bitcoin::Crypto::Transaction::Flags'])
-		->plus_coercions(
-			Undef, q{Bitcoin::Crypto::Transaction::Flags->new}
-		),
+	coerce => TransactionFlags,
 	writer => 1,
 	default => undef,
 );
@@ -108,6 +105,7 @@ sub to_int
 		if length $bytes > $max_bytes;
 
 	return 0 if !length $bytes;
+	my $orig_bytes = $bytes;
 
 	my $negative = !!0;
 	my $last = substr $bytes, -1, 1;
@@ -130,7 +128,7 @@ sub to_int
 	}
 
 	die_no_trace 'number is not minimally encoded'
-		if ref $self && $self->flags->minimal_data && $bytes ne $self->from_int($value);
+		if ref $self && $self->flags->minimal_data && $orig_bytes ne $self->from_int($value);
 
 	return $value;
 }
@@ -149,7 +147,7 @@ sub from_int
 		return '' if $value == 0;
 
 		$negative = $value < 0;
-		$value->babs if $negative;
+		$value = $value->copy->babs if $negative;
 
 		$bytes = reverse pack 'H*', pad_hex($value->to_hex);
 	}
@@ -341,7 +339,7 @@ sub _step
 
 		Bitcoin::Crypto::Exception::TransactionScript->raise(
 			'no transaction is set for the script runner'
-		) if $op->needs_transaction && !$has_transaction;
+		) if !$has_transaction && $op->needs_transaction;
 
 		Bitcoin::Crypto::Exception::ScriptRuntime->trap_into(
 			sub {
@@ -423,15 +421,17 @@ sub success
 
 	my $stack = $self->stack;
 	return !!0 if !$stack;
-	return !!0 if !$stack->[-1];
+	return !!0 if !defined $stack->[-1];
 	return !!0 if !$self->to_bool($stack->[-1]);
 
 	# NOTE: clean_stack rule does not check altstack, because altstack can only
 	# be manipulated by the script itself, so there is no chance for witness
 	# malleability
 	if (@$stack > 1) {
-		my $segwit = $self->has_transaction && $self->transaction->is_native_segwit;
-		return !!0 if $segwit || $self->is_tapscript || $self->flags->clean_stack;
+		return !!0 if
+			$self->is_tapscript
+			|| ($self->has_transaction && $self->transaction->is_segwit)
+			|| $self->flags->clean_stack;
 	}
 
 	return !!1;
@@ -632,8 +632,7 @@ Depending on the input spending segwit, the subscript will behave differently:
 
 =item * pre-segwit
 
-Removes all codeseparators after the last executed codeseparator. B<Currently
-does not remove the signature (known as FindAndDelete)>.
+Removes all codeseparators after the last executed codeseparator.
 
 =item * segwit
 

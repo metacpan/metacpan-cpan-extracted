@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Joins;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 =pod
 
@@ -10,109 +10,90 @@ our $VERSION = '0.000033';
 
 =head1 NAME
 
-DBIx::QuickORM::Manual::Joins - Join tables and read the joined rows, by example.
+DBIx::QuickORM::Manual::Joins - Joining tables with a handle, by example.
 
 =head1 DESCRIPTION
 
-A join handle returns one join row per result row. A join row holds a row
-object for every table in the join, or undef for a left-joined table that
-matched nothing.
+A join handle returns one L<DBIx::QuickORM::JoinRow> per result row, holding
+a row object for each table in the join.
 
-=head1 SCHEMA
-
-The examples use PostgreSQL and this schema:
-
-=for highlighter language=sql
-
-    CREATE TABLE users (
-        id          SERIAL PRIMARY KEY,
-        name        TEXT NOT NULL,
-        email       TEXT UNIQUE,
-        prefs       JSON,
-        referred_by INTEGER REFERENCES users (id),
-        created     TIMESTAMP NOT NULL DEFAULT now()
-    );
-
-    CREATE TABLE posts (
-        id      SERIAL PRIMARY KEY,
-        user_id INTEGER NOT NULL REFERENCES users (id),
-        title   TEXT NOT NULL,
-        views   INTEGER NOT NULL DEFAULT 0
-    );
-
-C<posts.user_id> and C<users.referred_by> both reference C<users.id>.
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
 
 =head1 INNER AND LEFT JOINS
 
 =for highlighter language=perl
 
-    my $joined = $orm->handle('posts')
-        ->join('users')
-        ->order_by('posts.id');
+    my $joined = $orm->handle('posts')->join('users')->order_by('posts.id');
 
     my @pairs = $joined->all;
     my $count = $joined->count;
-    my $first = $joined->first;
 
     my $it = $joined->iter;
     while (my $pair = $it->next) {
         my $post   = $pair->row('posts');                 # a full posts row
-        my $title  = $post->field('title');
         my $author = $pair->row('users')->field('name');
         my @names  = $pair->aliases;                      # ('posts', 'users')
     }
 
-A join handle is a handle: C<all>, C<first>, C<only>, C<iter>, and C<count>
-work as on a table. C<row> returns a component's row, in its table's row
-class (L<DBIx::QuickORM::Manual::RowClasses>), with every row method:
-C<field>, C<update>, C<follow_fk>, and the rest.
+    # every user, with or without posts. row('posts') is undef for users without posts
+    my @everyone = $orm->handle('users')->left_join('posts')->order_by('users.id')->all;
 
-A left join keeps rows that match nothing. Here there is one row per
-user-post pair, and one for each user without posts, with C<row('posts')>
-undef:
+B<NOTES:>
 
-    my @everyone = $orm->handle('users')
-        ->left_join('posts')
-        ->order_by('users.id')
-        ->all;
+=over 4
 
-C<join> and C<inner_join> are the same. Omit C<link> when exactly one foreign
-key connects the two tables, in either direction. Otherwise the join croaks.
-A self reference counts once per direction (L</SELF JOINS>). To join on
-fields no foreign key connects, name them with C<via>, in C<link>'s form
-(L<DBIx::QuickORM::Manual::ForeignKeys/KEYS THE MAP DOES NOT KNOW>).
+=item 1.
+
+A join handle is a handle, so C<all()>, C<first()>, C<only()>, C<iter()>, and C<count()> work as they do on a table.
+
+=item 2.
+
+C<row()> returns the table's row in its row class, with every row method.
+
+=item 3.
+
+C<join()> and C<inner_join()> are the same.
+
+=item 4.
+
+The foreign key between the tables picks the join condition. If the tables have more than one foreign key between them, give C<link> (L</SELF JOINS>). If they have none, give C<via> (L<DBIx::QuickORM::Manual::ForeignKeys/"KEYS THE DATABASE DOES NOT DECLARE">).
+
+=back
 
 =head1 FILTERING, ORDERING, AND FIELDS
 
     my @popular = $orm->handle('posts')
         ->join('users')
         ->where({
-            'users.name'  => 'Alice',
+            'users.name'  => 'Ann',
             'posts.views' => {'>' => 5},
         })
         ->order_by([{-desc => 'posts.views'}, 'posts.id'])
-        ->fields(['posts.title', 'users.name'])    # a subset (each primary key is always added)
+        ->fields(['posts.title', 'users.name'])    # each primary key is added
         ->all;
 
-    my $n = $orm->handle('posts')
-        ->join('users')
-        ->where({'users.name' => 'Alice'})
-        ->count;
+B<NOTES:>
 
-Fields are named C<alias.field>. The alias defaults to the table name.
+=over 4
+
+=item 1.
+
+Fields are named C<alias.field>. The alias is the table name unless C<as> gives another.
+
+=back
 
 =head1 ALIASES
 
-    my @by_author = $orm->handle('posts')
-        ->join('users', as => 'author')
-        ->order_by('author.name')
-        ->all;
+    my @by_author = $orm->handle('posts')->join('users', as => 'author')->order_by('author.name')->all;
 
     my $writer = $by_author[0]->row('author')->field('name');
 
 =head1 SELF JOINS
 
-    # Each referred user with whoever referred them.
+This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
+
+    # each referred user with whoever referred them
     my @referred = $orm->handle('users')
         ->join(
             'users',
@@ -122,12 +103,10 @@ Fields are named C<alias.field>. The alias defaults to the table name.
         ->order_by('users.id')
         ->all;
 
-    for my $pair (@referred) {
-        my $who = $pair->row('users')->field('name');
-        my $by  = $pair->row('referrer')->field('name');
-    }
+    my $who = $referred[0]->row('users')->field('name');
+    my $by  = $referred[0]->row('referrer')->field('name');
 
-    # The other way round: each referrer with the users they referred.
+    # the other way: each referrer with the users they referred
     my @referrals = $orm->handle('users')
         ->join(
             'users',
@@ -137,14 +116,23 @@ Fields are named C<alias.field>. The alias defaults to the table name.
         ->order_by('referral.id')
         ->all;
 
-C<as> names the second C<users> row. C<link> picks the direction of
-C<referred_by>: a self reference offers each direction as its own mapping,
-so without C<link> the join croaks. C<link> is
-C<< {from_field => joined_field} >>: the left side is a field of the table
-joined from (the base table, unless C<from> names another), the right side a
-field of the table being joined.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<link> takes a hashref of the form C<< {from_field => joined_field} >>.
+
+=item 2.
+
+A self reference offers each direction as its own mapping, so it needs C<link>.
+
+=back
 
 =head1 JOINING FROM A JOINED TABLE
+
+This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
 
     my @chain = $orm->handle('posts')
         ->join('users')
@@ -157,46 +145,45 @@ field of the table being joined.
         ->order_by('posts.id')
         ->all;
 
-    my $author   = $chain[0]->row('users')->field('name');
     my $referrer = $chain[0]->row('referrer');    # undef when the author was not referred
 
-C<from> names a component already in the join, by its alias (the table name
-unless C<as> gave another). The default is the base table.
+B<NOTES:>
 
-=head1 FLAT ROWS
+=over 4
 
-    # one join row per post
-    my @pairs = $orm->handle('users')
-        ->join('posts')
-        ->order_by('posts.id')
-        ->all;
+=item 1.
 
-    my @aliases = $pairs[0]->aliases;    # ('users', 'posts'), in join order
+C<from> names a table already in the join, by its alias. The default is the handle's own table.
 
-    # {'users.id' => 1, 'users.name' => 'Alice', 'posts.title' => 'Hello', ...}
-    my $data = $pairs[0]->data;
+=back
 
-    # Plain hashrefs keyed table.field, with no row objects at all.
-    my @raw = $orm->handle('users')
-        ->join('posts')
-        ->row_class(undef)
-        ->all;
+=head1 JOIN ROWS
 
-Results are flat: a user with two posts appears in two rows, and both rows in
-this result share one user object.
+    my @pairs = $orm->handle('users')->join('posts')->order_by('posts.id')->all;    # one per post
 
-=head1 WRITING AND FOLLOWING KEYS
+    my $data = $pairs[0]->data;    # {'users.id' => 1, 'users.name' => 'Ann', 'posts.title' => 'Hello', ...}
 
-    my $pair = $orm->handle('posts')
-        ->join('users')
-        ->where({'posts.id' => $post_id})
-        ->only;
+    my @raw = $orm->handle('users')->join('posts')->row_class(undef)->all;    # hashrefs keyed by table.field
 
-    $pair->row('posts')->update({views => 11});    # write through the table's row
-    my @posts = $pair->row('users')->follow_fk('posts')->all;
+    $pairs[0]->row('posts')->update({views => 11});    # write through a table's row
 
-A join row has no write methods. Following keys from join rows:
-L<DBIx::QuickORM::Manual::ForeignKeys/"FROM AGGREGATE AND JOIN ROWS">.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Results are flat. A user with two posts appears in two join rows, which share one user row.
+
+=item 2.
+
+A join row has no write methods. Write through the row that C<row()> returns.
+
+=item 3.
+
+L<DBIx::QuickORM::Manual::ForeignKeys/"FROM AGGREGATE AND JOIN ROWS"> shows how to follow keys from a join row.
+
+=back
 
 =cut
 

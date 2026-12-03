@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::WhereBuilder;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Role::Tiny;
 
@@ -12,35 +12,33 @@ use Role::Tiny;
 
 =head1 NAME
 
-DBIx::QuickORM::Role::WhereBuilder - The interface a handle's WHERE is rendered through.
+DBIx::QuickORM::Role::WhereBuilder - The role a where builder composes.
 
 =head1 DESCRIPTION
 
-The SQL builder renders a handle's C<where> through a chain of where
-builders: the first whose C<can_build_where> is true builds it. The chain is
-the ORM's C<where_builders>, or the handle's when set. The default chain is
-L<DBIx::QuickORM::WhereBuilder::RawSQL>,
-L<DBIx::QuickORM::WhereBuilder::Simple>, then
-L<DBIx::QuickORM::WhereBuilder::SQLAbstract>, which takes everything.
-
-With the default SQL builder, a C<where> that every builder in the chain
-declines croaks.
-
-Only the C<WHERE> goes through the chain. C<having> and C<order_by> do not.
-
-A where builder is a class or an object, and its methods are called on it as
-given.
-
-A handle's C<and> and C<or> combine its C<where> in the SQL builder's syntax
-(C<combine_where>). A shape only your builder knows reaches it whole only
-through C<where>.
+A where builder turns a handle's C<where> into SQL. The chain of where
+builders on the ORM decides which builder renders each form of C<where>. Compose this role to add a form of your own.
 
 =head1 SYNOPSIS
 
-A builder that takes C<< {ids => \@ids} >>. An empty list matches no rows.
-A shape that let an empty list fall through to another builder could render
-no C<WHERE> at all, and an C<update> or C<delete> would then touch every row.
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
 
+With the default chain, each C<where> below reaches the builder named in its comment:
+
+=for highlighter language=perl
+
+    use DBIx::QuickORM::Value qw/sql/;
+
+    my $users = $orm->handle('users');
+
+    my $marker = $users->where(sql('id > ?', 10));                  # RawSQL
+    my $string = $users->where("name LIKE 'B%'");                   # RawSQL
+    my $equal  = $users->where({name => 'Bob', email => undef});    # Simple
+    my $like   = $users->where({name => {-like => 'B%'}});          # SQLAbstract
+    my $any    = $users->where([{name => 'Bob'}, {id => 1}]);       # SQLAbstract
+
+A builder for C<< {ids => \@ids} >>:
 
     package My::WhereBuilder::Ids;
     use Role::Tiny::With qw/with/;
@@ -49,22 +47,21 @@ no C<WHERE> at all, and an C<update> or C<delete> would then touch every row.
     sub can_build_where {
         my ($class, $where) = @_;
         return 0 unless ref($where) eq 'HASH' && keys(%$where) == 1 && ref($where->{ids}) eq 'ARRAY';
-        return !grep { !defined($_) || ref($_) || !m/^\d+\z/ } @{$where->{ids}};    # every id a plain integer
+        return !grep { !defined($_) || ref($_) || !m/^\d+\z/ } @{$where->{ids}};    # true only if every id is a plain integer
     }
 
     sub build_where {
         my ($class, $where, $source, $dialect) = @_;
         my @ids = @{$where->{ids}};
-        return ('1 = 0', []) unless @ids;    # no ids match no rows, never every row
+        return ('1 = 0', []) unless @ids;    # with no ids, match no rows, never every row
 
-        my $id = $dialect->quote_identifier('id');    # assumes the key field is named id
+        my $id = $dialect->quote_identifier('id');
         my $in = join ', ' => map { '?' } @ids;
-        return ("$id IN ($in)", [map { ['id', $_] } @ids]);    # each bound as the id field
+        return ("$id IN ($in)", [map { ['id', $_] } @ids]);
     }
 
     package main;
 
-    # first in the ORM's chain, the defaults after it
     my $orm = DBIx::QuickORM->new(
         credentials    => \%credentials,
         where_builders => [
@@ -75,39 +72,122 @@ no C<WHERE> at all, and an C<update> or C<delete> would then touch every row.
         ],
     );
 
-    # SELECT ... FROM "users" WHERE "id" IN (?, ?)
-    my @users = $orm->handle('users')
+    my @users = $orm->handle('users')->where({ids => [1, 3]})->all;    # WHERE "id" IN (?, ?)
+    my @bobs  = $orm->handle('users')->where({name => 'Bob'})->all;    # Simple takes it
+
+A handle can use its own chain instead of the ORM's:
+
+    my @rows = $orm->handle('users')
+        ->where_builders(['My::WhereBuilder::Ids'])
         ->where({ids => [1, 3]})
         ->all;
 
-    # any other where falls through to the defaults
-    my @bobs = $orm->handle('users')
-        ->where({name => 'Bob'})
-        ->all;
-
-A handle can take its own chain instead of the ORM's:
-
-    my $by_id = $orm->handle('users')->where_builders(['My::WhereBuilder::Ids']);
-
-    my @rows = $by_id->where({ids => [1, 3]})->all;
-
-=head1 REQUIRED METHODS
-
-The L</SYNOPSIS> builder shows both.
+B<NOTES:>
 
 =over 4
 
-=item $bool = $builder->can_build_where($where)
+=item 1.
 
-True when this builder renders C<$where>. The chain asks each builder in
-order until one says true, for every C<where> built, so keep it cheap.
+The first builder whose C<can_build_where()> returns true renders the C<where>.
 
-=item ($sql, \@binds) = $builder->build_where($where, $source, $dialect)
+=item 2.
 
-The condition without the C<WHERE> keyword, or an empty string for none, and
-its binds. Binds are C<[$field, $value]> pairs as
-L<DBIx::QuickORM::Role::SQLBuilder> describes them. C<$source> is a
-L<DBIx::QuickORM::Role::Source> and C<$dialect> a L<DBIx::QuickORM::Dialect>.
+Croaks if no builder in the chain takes the C<where>.
+
+=item 3.
+
+Only C<where> goes through the chain. C<having> and C<order_by> do not.
+
+=item 4.
+
+A builder is a class or an object. The chain calls the methods on it as given.
+
+=item 5.
+
+C<and()> and C<or()> on a handle combine conditions in the syntax of the SQL builder. So a form that only your builder knows reaches it only through C<where()>.
+
+=item 6.
+
+A custom form that selects nothing, such as C<< {ids => []} >>, must render a false condition, never an empty string. An empty string means no WHERE, so C<update()> or C<delete()> would touch every row.
+
+=back
+
+=head1 ATTRIBUTES AND METHODS
+
+=head2 REQUIRED METHODS
+
+=over 4
+
+=item $bool = $wb->can_build_where($where)
+
+Returns true if this builder renders C<$where>.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$where - Required: The handle's C<where>, in any form.
+
+=back
+
+    my $yes = My::WhereBuilder::Ids->can_build_where({ids => [1, 3]});    # true
+    my $no  = My::WhereBuilder::Ids->can_build_where({name => 'Bob'});    # false
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<can_build_where()> runs for every C<where> built, so keep it cheap.
+
+=back
+
+=item ($sql, \@binds) = $wb->build_where($where, $source, $dialect)
+
+Returns the condition, without the C<WHERE> keyword, and its binds.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$where - Required: A C<where> this builder said it can build.
+
+=item 2.
+
+$source - Required: A L<DBIx::QuickORM::Role::Source>.
+
+=item 3.
+
+$dialect - Required: A L<DBIx::QuickORM::Dialect>.
+
+=back
+
+    my ($sql, $binds) = My::WhereBuilder::Ids->build_where(
+        {ids => [1, 3]},
+        $orm->handle('users')->source,
+        $orm->connection->dialect,
+    );
+    # $sql:   "id" IN (?, ?)
+    # $binds: [['id', 1], ['id', 3]]
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Return an empty string for no condition.
+
+=item 2.
+
+Each bind is C<[$field, $value]>. The field decides how the value is bound. If the field is undef, the value is bound without a type.
+
+=back
 
 =back
 

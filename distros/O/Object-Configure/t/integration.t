@@ -10,10 +10,14 @@ use Readonly;
 use Scalar::Util qw(blessed weaken);
 use Time::HiRes qw(sleep);
 
-# All runtime dependencies of Object::Configure are in 'requires' (not optional).
-# Test::Without::Module is imported to document that finding and to verify the module
-# remains functional when unrelated modules that calling code might use are absent.
-use Test::Without::Module qw(SomeHypothetical::OptionalModule);
+# Object::Configure has no optional dependencies of its own, but its config
+# reader (Config::Abstraction) loads optional parsers on demand.  Those are
+# hidden per child process with -MTest::Without::Module (a module cannot be
+# unloaded once used), so it is only loaded here to fail early if missing.
+use Test::Without::Module ();
+use Test::Returns;
+use Errno qw(EACCES);
+use Config;
 
 # Load required modules
 BEGIN {
@@ -882,26 +886,6 @@ EOF
 };
 
 # =============================================================================
-# Optional dependencies: no optional runtime deps (Test::Without::Module finding)
-# All of Object::Configure's runtime deps are listed under 'requires' in cpanfile.
-# There are no 'recommends' or 'suggests' entries with fallback code paths.
-# This subtest verifies the module functions correctly even when unrelated optional
-# modules (that calling code might try to load) are unavailable.
-# =============================================================================
-subtest 'Optional deps: Object::Configure unaffected by unrelated missing modules' => sub {
-	# SomeHypothetical::OptionalModule was excluded at the top of this file via
-	# Test::Without::Module.  Object::Configure must not depend on it in any way.
-
-	my $result = Object::Configure::configure('Test::NoDeps', { key => 'val' });
-
-	ok(ref($result) eq 'HASH',    'configure() returns hashref without optional modules');
-	ok(blessed($result->{logger}), 'Logger created without optional modules');
-	is($result->{key}, 'val',     'Params preserved');
-
-	done_testing();
-};
-
-# =============================================================================
 # Env var precedence: env vars (level 4) override config file values (level 3)
 # Validates the POD-documented precedence table end-to-end through Config::Abstraction.
 # =============================================================================
@@ -1195,6 +1179,1049 @@ subtest 'Integration: Signal handler chaining' => sub {
 		delete $Object::Configure::_object_registry{'SignalChain::Test'};
 		$SIG{USR1} = $original;
 	}
+
+	done_testing();
+};
+
+# #############################################################################
+# CROSS-MODULE WORKFLOWS UNDER STRESS
+#
+# Object::Configure sits between the caller, Config::Abstraction (files and
+# environment), Log::Abstraction (logging) and the OS (filesystem, fork,
+# signals).  The subtests below exercise whole workflows across those
+# boundaries: missing optional parsers, permission drops, misbehaving
+# collaborators, many objects at once, and first-time users who know none
+# of the conventions.
+# #############################################################################
+
+Readonly my %ITEST => (
+	windows        => 'MSWin32',
+	idle_interval  => 3600,	# watcher interval that never fires by itself
+	watch_interval => 1,	# shortest interval the watcher accepts
+	signal_wait    => 6,	# seconds to wait for a watcher signal
+	poll_step      => 0.1,	# seconds between checks while waiting
+	latency        => 0.3,	# seconds of injected collaborator latency
+	latency_slack  => 2,	# seconds allowed on top of the injected latency
+	instances      => 5,	# objects created at once in the concurrency tests
+	repeat         => 3,	# calls in the repeated-call tests
+
+	# Parsers Config::Abstraction loads on demand for the formats
+	# Object::Configure searches (.yml .yaml .json .conf)
+	optional_parsers => [ qw(YAML::XS JSON::Parse TOML::Tiny Config::IniFiles Config::Auto Config::General) ],
+);
+
+Readonly my %IMSG => (
+	cant_load     => q{Warning: Can't load configuration from },
+	no_settings   => ': no settings could be read (is a parser for this format installed?)',
+	reload_failed => 'Failed to reload config for object: ',
+	dirs_array    => 'Object::Configure: configure: config_dirs must be an array reference',
+);
+
+# State dumps only under prove -v
+sub verbose_diag { diag(@_) if $ENV{TEST_VERBOSE}; return; }
+
+# Poll $cond until true or $limit seconds pass (signals cut each sleep short)
+sub wait_until {
+	my ($cond, $limit) = @_;
+	my $deadline = Time::HiRes::time() + $limit;
+	until($cond->()) {
+		return 0 if Time::HiRes::time() > $deadline;
+		sleep($ITEST{poll_step});
+	}
+	return 1;
+}
+
+# Run a Perl script in a clean child process that sees this test's @INC,
+# optionally with some modules hidden.  Returns the child's "key<TAB>value..."
+# output lines, read back from a file (portable: no list-form pipe opens).
+sub run_child {
+	my ($script, $hidden, @args) = @_;
+	my $out = File::Spec->catfile(tempdir(CLEANUP => 1), 'child.out');
+	local $ENV{PERL5LIB} = join($Config{path_sep}, grep { !ref } @INC);
+	my @hide = @{$hidden} ? ('-MTest::Without::Module=' . join(',', @{$hidden})) : ();
+
+	system($^X, @hide, $script, $out, @args) == 0
+		or return [ "child\tfailed\t$?" ];
+	open(my $fh, '<', $out) or return [ "child\tno-output\t$!" ];
+	chomp(my @lines = <$fh>);
+	close($fh);
+	return \@lines;
+}
+
+# A user's own class written the documented way: configure() in new(),
+# register for hot reload when a file was loaded
+{
+	package ITest::Service;
+	sub new {
+		my ($class, %args) = @_;
+		my $self = bless Object::Configure::configure($class, \%args), $class;
+		Object::Configure::register_object($class, $self) if $self->{_config_file};
+		return $self;
+	}
+
+	package ITest::Service::Child;
+	our @ISA = ('ITest::Service');
+
+	package ITest::Other;
+	our @ISA = ('ITest::Service');
+}
+
+# =============================================================================
+# Optional parsers: every combination present/absent
+# =============================================================================
+
+# Strategy: Object::Configure documents YAML, JSON and conf files, and
+# Config::Abstraction reads them with parsers it loads only if installed.
+# For every combination of the installed optional parsers being hidden, a
+# fresh child process configures one class per format.  Whatever is
+# missing, configure() must never die, must keep the caller's values and
+# must not emit "uninitialized" warnings; each format must load whenever
+# the parser it needs is present.  Before 0.27 a .conf file with no usable
+# parser made configure() crash ("Can't use string as a HASH ref").
+subtest 'Optional parsers: every present/absent combination degrades gracefully' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	create_test_config($dir, 'fmt-yaml.yml',   "---\nFmt__Yaml:\n  source: yaml\n");
+	create_test_config($dir, 'fmt-json.json',  qq({"Fmt__Json":{"source":"json"}}\n));
+	create_test_config($dir, 'fmt-conf.conf',  "[Fmt__Conf]\nsource=conf\n");
+	create_test_config($dir, 'fmt-colon.conf', "Fmt__Colon:\n  source: colon\n");
+
+	my $script = create_test_config($dir, 'matrix-child.pl', <<'CHILD');
+use strict;
+use warnings;
+use Object::Configure;
+
+my ($out, $dir, @parsers) = @ARGV;
+my $uninit = 0;
+local $SIG{__WARN__} = sub { $uninit++ if $_[0] =~ /uninitialized/ };
+
+open(my $fh, '>', $out) or die "$out: $!";
+foreach my $case (['Fmt::Yaml', 'fmt-yaml.yml'], ['Fmt::Json', 'fmt-json.json'],
+		['Fmt::Conf', 'fmt-conf.conf'], ['Fmt::Colon', 'fmt-colon.conf']) {
+	my ($class, $file) = @{$case};
+	my $p = eval { Object::Configure::configure($class, { config_file => "$dir/$file", mine => 1 }) };
+	(my $err = $@ // '') =~ s/\s+/ /g;
+	print {$fh} join("\t", 'result', $class, ($@ ? 'died' : 'ok'),
+		($p && $p->{mine}) // '', ($p && $p->{source}) // '', $err), "\n";
+}
+foreach my $parser (@parsers) {
+	print {$fh} join("\t", 'avail', $parser, (eval "require $parser; 1") ? 1 : 0), "\n";
+}
+print {$fh} "uninit\t$uninit\n";
+close($fh);
+CHILD
+
+	# Only parsers installed here can be hidden; absent ones are absent in every run
+	my @installed = grep { my $m = $_; eval "require $m; 1" } @{ $ITEST{optional_parsers} };
+	my $combos = 2 ** scalar(@installed);
+	verbose_diag("installed optional parsers: @installed ($combos combinations)");
+
+	# Which parser each fixture needs, and the value it carries when loaded
+	my %needs = (
+		'Fmt::Yaml'  => [ 'YAML::XS',         'yaml'  ],
+		'Fmt::Conf'  => [ 'Config::IniFiles', 'conf'  ],
+		'Fmt::Colon' => [ 'YAML::XS',         'colon' ],
+	);
+
+	my @json_without_yaml;
+	foreach my $mask (0 .. $combos - 1) {
+		my @hidden = map { $installed[$_] } grep { $mask & (1 << $_) } 0 .. $#installed;
+		my $label  = @hidden ? "without @hidden" : 'all installed parsers present';
+		my $lines  = run_child($script, \@hidden, $dir, @{ $ITEST{optional_parsers} });
+
+		my (%result, %avail, $uninit, @problems);
+		foreach my $line (@{$lines}) {
+			my ($kind, @f) = split /\t/, $line, -1;
+			if($kind eq 'result') {
+				$result{$f[0]} = { status => $f[1], mine => $f[2], source => $f[3], error => $f[4] };
+			} elsif($kind eq 'avail') {
+				$avail{$f[0]} = $f[1];
+			} elsif($kind eq 'uninit') {
+				$uninit = $f[0];
+			} else {
+				push @problems, "child: @f";
+			}
+		}
+
+		foreach my $class (sort keys %result) {
+			my $r = $result{$class};
+			push @problems, "$class died: $r->{error}" if $r->{status} ne 'ok';
+			push @problems, "$class lost the caller's value" if $r->{mine} ne '1';
+			if(my $need = $needs{$class}) {
+				my ($parser, $value) = @{$need};
+				push @problems, "$class not loaded although $parser is present"
+					if $avail{$parser} && $r->{source} ne $value;
+			}
+		}
+		push @problems, 'expected 4 results, got ' . scalar(keys %result) if keys(%result) != 4;
+		push @problems, "$uninit uninitialized-value warning(s)" if $uninit;
+
+		# .json is read with JSON::MaybeXS, a hard dependency, so it should load
+		# in every combination; tracked separately (see the TODO below)
+		push @json_without_yaml, $label
+			if $result{'Fmt::Json'} && $result{'Fmt::Json'}{source} ne 'json' && !$avail{'YAML::XS'};
+		push @problems, 'Fmt::Json not loaded'
+			if $result{'Fmt::Json'} && $result{'Fmt::Json'}{source} ne 'json' && $avail{'YAML::XS'};
+
+		ok(!@problems, $label) or diag(join("\n", @problems));
+	}
+
+	TODO: {
+		local $TODO = 'Config::Abstraction 0.43 misreads .json files when YAML::XS is not installed';
+		ok(!@json_without_yaml, '.json loads whatever optional parsers are missing')
+			or verbose_diag("combinations: @json_without_yaml");
+	}
+
+	done_testing();
+};
+
+# =============================================================================
+# Environmental permission drops
+# =============================================================================
+
+# Strategy: take search permission away from directories the workflow
+# touches.  A locked entry in config_dirs must be skipped in favour of the
+# next directory; a config_file inside a locked directory must fail with a
+# clear EACCES croak without poisoning later calls; and a registered object
+# whose file becomes unreachable must ride out a reload unchanged, then pick
+# up edits once access returns.
+subtest 'Permission drops: unsearchable directories in config and reload workflows' => sub {
+	eval { require Test::Permissions; 1 }
+		or plan skip_all => 'Test::Permissions not installed';
+	my $root = tempdir(CLEANUP => 1);
+	plan skip_all => 'chmod cannot make a directory unsearchable here'
+		unless Test::Permissions::can_revoke_search($root);
+
+	my $locked = File::Spec->catdir($root, 'locked');
+	my $open   = File::Spec->catdir($root, 'open');
+	mkdir($_) or die "mkdir $_: $!" for ($locked, $open);
+	my $locked_file = create_test_config($locked, 'i-test-perm.yml', "---\nITest__Perm:\n  where: locked\nITest__Service:\n  where: locked\n");
+	create_test_config($open, 'i-test-perm.yml', "---\nITest__Perm:\n  where: open\nITest__Service:\n  where: open\n");
+
+	my @warnings;
+	local $SIG{__WARN__} = sub { push @warnings, @_ };
+	my $eacces = do { local $! = EACCES; "$!" };
+
+	Test::Permissions::with_revoked(search => $locked, sub {
+		my $obj = ITest::Service->new(config_file => 'i-test-perm.yml', config_dirs => [ $locked, $open ]);
+		is($obj->{where}, 'open', 'locked config_dirs entry skipped, next directory used');
+
+		throws_ok { Object::Configure::configure('ITest::Perm', { config_file => $locked_file }) }
+			qr/\AITest::Perm: \Q$locked_file\E: \Q$eacces\E at /, 'file in a locked directory: clear EACCES croak';
+
+		my $after = Object::Configure::configure('ITest::Perm', { config_file => 'i-test-perm.yml', config_dirs => [$open] });
+		is($after->{where}, 'open', 'a failed call does not poison the next one');
+	});
+
+	# Hot reload across a permission drop and recovery
+	local %Object::Configure::_object_registry = ();
+	my $obj = ITest::Service->new(config_file => $locked_file);
+	is($obj->{where}, 'locked', 'loaded while accessible');
+
+	create_test_config($locked, 'i-test-perm.yml', "---\nITest__Perm:\n  where: edited\nITest__Service:\n  where: edited\n");
+	my $count = Test::Permissions::with_revoked(search => $locked, sub { Object::Configure::reload_config() });
+	is($count, 0, 'reload with the directory locked: nothing reloaded');
+	is($obj->{where}, 'locked', 'object keeps its last good values');
+
+	is(Object::Configure::reload_config(), 1, 'access restored: reload succeeds');
+	is($obj->{where}, 'edited', 'and picks up the edit');
+	is(scalar(@warnings), 0, 'no warnings anywhere in the workflow') or diag(@warnings);
+
+	done_testing();
+};
+
+# Strategy: point a file logger into a directory without create permission.
+# Configuring, logging and reloading must all keep working - a log sink is
+# never allowed to take the application down.  Ideally the failure would
+# also be reported; Log::Abstraction does not do that yet, so that part is
+# a TODO rather than a silent omission.
+subtest 'Permission drops: file logger in a directory without create permission' => sub {
+	eval { require Test::Permissions; 1 }
+		or plan skip_all => 'Test::Permissions not installed';
+	my $root = tempdir(CLEANUP => 1);
+	plan skip_all => 'chmod cannot stop file creation here'
+		unless Test::Permissions::can_revoke_create($root);
+
+	my $no_create = File::Spec->catdir($root, 'no-create');
+	mkdir($no_create) or die "mkdir $no_create: $!";
+	my $log_file = File::Spec->catfile($no_create, 'app.log');
+	my $cfg = create_test_config($root, 'i-test-log.yml',
+		"---\nITest__Log:\n  k: v\n  logger:\n    file: $log_file\n    level: debug\n");
+
+	local %Object::Configure::_object_registry = ();
+	my @warnings;
+	local $SIG{__WARN__} = sub { push @warnings, @_ };
+
+	Test::Permissions::with_revoked(create => $no_create, sub {
+		my $obj;
+		lives_ok { $obj = ITest::Service->new(config_file => $cfg) } 'configure() with an uncreatable log file';
+		lives_ok { $obj->{logger}->info('hello'); $obj->{logger}->warn('careful') } 'logging does not die';
+		is(Object::Configure::reload_config(), 1, 'reload still succeeds (and logs best-effort)');
+		ok(!-e $log_file, 'no log file appeared');
+	});
+	verbose_diag("warnings: @warnings");
+
+	TODO: {
+		local $TODO = 'Log::Abstraction does not report a log file it cannot open';
+		ok(scalar(@warnings), 'the logging failure is reported');
+	}
+
+	done_testing();
+};
+
+# =============================================================================
+# Subsystem sabotage
+# =============================================================================
+
+# Strategy: spy on Config::Abstraction (no behaviour change) while a child
+# class with base and child files is configured: exactly one constructor
+# call per file, each with that file and that class's env prefix.  Then add
+# latency to the same collaborator: configure() must take roughly the
+# injected time per file - no retries, no hang.
+subtest 'Sabotage: Config::Abstraction calls are exact, and latency is not amplified' => sub {
+	my $dir   = tempdir(CLEANUP => 1);
+	my $base  = create_test_config($dir, 'itest-service.yml', "---\nITest__Service:\n  tier: base\n");
+	my $child = create_test_config($dir, 'itest-service-child.yml', "---\nITest__Service__Child:\n  leaf: child\n");
+	local %Object::Configure::_object_registry = ();
+
+	my $spy = spy('Config::Abstraction', 'new');
+	my $obj = ITest::Service::Child->new(config_file => $child);
+	my @calls = $spy->();
+	restore_all();
+
+	my %seen = map {
+		my (undef, undef, %args) = @{$_};
+		($args{config_file} // 'env-only') => $args{env_prefix};
+	} @calls;
+	verbose_diag(explain(\%seen));
+	is(scalar(@calls), 2, 'one Config::Abstraction->new per file');
+	is($seen{$base},  'ITest__Service__',        'base file with the base env prefix');
+	is($seen{$child}, 'ITest__Service__Child__', 'child file with the child env prefix');
+	is_deeply([ @{$obj}{qw(tier leaf)} ], [qw(base child)], 'both files merged');
+
+	my $real_new = \&Config::Abstraction::new;
+	my $calls = 0;
+	my $guard = mock_scoped('Config::Abstraction', 'new', sub {
+		$calls++;
+		sleep($ITEST{latency});
+		return $real_new->(@_);
+	});
+	my $started = Time::HiRes::time();
+	ITest::Service::Child->new(config_file => $child);
+	my $elapsed = Time::HiRes::time() - $started;
+
+	is($calls, 2, 'latency does not trigger retries');
+	cmp_ok($elapsed, '<', 2 * $ITEST{latency} + $ITEST{latency_slack}, 'elapsed time tracks the injected latency');
+
+	done_testing();
+};
+
+# Strategy: make the child's file time out inside Config::Abstraction (the
+# base file still loads).  configure() must fail fast with the upstream
+# exception unchanged, and nothing may be left behind that breaks the next
+# call once the collaborator recovers (no cascading failure).
+subtest 'Sabotage: upstream timeout fails fast and does not cascade' => sub {
+	my $dir   = tempdir(CLEANUP => 1);
+	create_test_config($dir, 'itest-service.yml', "---\nITest__Service:\n  tier: base\n");
+	my $child = create_test_config($dir, 'itest-service-child.yml', "---\nITest__Service__Child:\n  leaf: child\n");
+	local %Object::Configure::_object_registry = ();
+
+	my $real_new = \&Config::Abstraction::new;
+	{
+		my $guard = mock_scoped('Config::Abstraction', 'new', sub {
+			my ($class, %args) = @_;
+			die "upstream timeout\n" if ($args{config_file} // '') eq $child;
+			return $real_new->(@_);
+		});
+		my $started = Time::HiRes::time();
+		throws_ok { ITest::Service::Child->new(config_file => $child) }
+			qr/\Aupstream timeout\n\z/, 'timeout propagates unchanged';
+		cmp_ok(Time::HiRes::time() - $started, '<', $ITEST{latency_slack}, 'and promptly');
+	}
+	ok(!%Object::Configure::_object_registry, 'no half-built object registered');
+
+	my $obj = ITest::Service::Child->new(config_file => $child);
+	is_deeply([ @{$obj}{qw(tier leaf)} ], [qw(base child)], 'next call, after recovery, is complete');
+
+	done_testing();
+};
+
+# Strategy: have Config::Abstraction hand back payloads that are not a hash
+# of settings - the shapes a buggy or partly-installed parser stack can
+# produce.  configure() must warn with the documented message, keep the
+# caller's values and carry on; reload must leave a live object alone and
+# still reload the others.
+subtest 'Sabotage: malformed payloads from Config::Abstraction' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $cfg = create_test_config($dir, 'i-test-payload.yml', "---\nITest__Payload:\n  k: file\n");
+	my $ok_cfg = create_test_config($dir, 'i-test-healthy.yml', "---\nITest__Healthy:\n  k: new\n");
+
+	foreach my $payload ('', 'garbage', [ 1, 2 ], \'scalar', bless({}, 'Not::Settings'), undef) {
+		my $label = ref($payload) || (defined($payload) ? "'$payload'" : 'undef');
+		my $guard = mock_scoped('Config::Abstraction', 'merge_defaults', sub { return $payload });
+
+		my @warnings;
+		local $SIG{__WARN__} = sub { push @warnings, @_ };
+		my $result;
+		lives_ok { $result = Object::Configure::configure('ITest::Payload', { config_file => $cfg, mine => 1 }) }
+			"payload $label: configure() lives";
+		is($result->{mine}, 1, "payload $label: caller value kept");
+		like($warnings[0] // '', qr/\A\Q$IMSG{cant_load}$cfg$IMSG{no_settings}\E/, "payload $label: documented warning");
+	}
+
+	# Reload: one object gets garbage, its neighbour must still be reloaded
+	local %Object::Configure::_object_registry = ();
+	my $victim  = bless { _config_file => $cfg,    k => 'old' }, 'ITest::Payload';
+	my $healthy = bless { _config_file => $ok_cfg, k => 'old' }, 'ITest::Healthy';
+	Object::Configure::register_object(ref($_), $_) for ($victim, $healthy);
+
+	my $real_merge = \&Config::Abstraction::merge_defaults;
+	my $guard = mock_scoped('Config::Abstraction', 'merge_defaults', sub {
+		my ($self, %args) = @_;
+		return '' if $args{section} eq 'ITest__Payload';
+		return $real_merge->(@_);
+	});
+	my $count = Object::Configure::reload_config();
+	is($count, 1, 'only the healthy object counted');
+	is($victim->{k},  'old', 'garbage payload left the object alone');
+	is($healthy->{k}, 'new', 'neighbour reloaded regardless');
+
+	done_testing();
+};
+
+# Strategy: real malformed files, no mocks.  However the parsers react,
+# configure() must not die and the caller's values must survive.
+subtest 'Sabotage: malformed JSON and YAML files on disk' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my %files = (
+		'ITest::BadJson' => create_test_config($dir, 'bad.json', qq({"ITest__BadJson": {"k": \n)),
+		'ITest::BadYaml' => create_test_config($dir, 'bad.yml',  "---\nITest__BadYaml:\n  k: [unclosed\n  : :\n"),
+	);
+	local $SIG{__WARN__} = sub { verbose_diag("warning: @_") };
+
+	foreach my $class (sort keys %files) {
+		my $result;
+		lives_ok { $result = Object::Configure::configure($class, { config_file => $files{$class}, mine => 1 }) }
+			"$class: configure() lives";
+		is($result->{mine}, 1, "$class: caller value kept");
+	}
+
+	done_testing();
+};
+
+# Strategy: break Log::Abstraction two ways.  A logger whose sink dies must
+# not make a reload count as failed (the settings are already applied; that
+# used to be reported as "Failed to reload").  A logger that cannot even be
+# built fails configure() fast with its own exception, and the next call
+# works once it recovers.
+subtest 'Sabotage: Log::Abstraction failures do not cascade' => sub {
+	{
+		package ITest::DeadSink;
+		sub new  { return bless {}, shift }
+		sub info { die "log sink down\n" }
+	}
+	my $dir = tempdir(CLEANUP => 1);
+	my $cfg = create_test_config($dir, 'i-test-sink.yml', "---\nITest__Sink:\n  k: new\n");
+	local %Object::Configure::_object_registry = ();
+
+	my $obj = bless { _config_file => $cfg, k => 'old', logger => ITest::DeadSink->new }, 'ITest::Sink';
+	Object::Configure::register_object('ITest::Sink', $obj);
+	my @warnings;
+	{
+		local $SIG{__WARN__} = sub { push @warnings, @_ };
+		is(Object::Configure::reload_config(), 1, 'dead log sink: reload still counted');
+	}
+	is($obj->{k}, 'new', 'settings applied');
+	ok(!grep({ /\A\Q$IMSG{reload_failed}\E/ } @warnings), 'not reported as a failed reload');
+
+	{
+		my $guard = mock_scoped('Log::Abstraction', 'new', sub { die "logger timed out\n" });
+		throws_ok { Object::Configure::configure('ITest::NoLogger', {}) }
+			qr/\Alogger timed out\n\z/, 'logger construction failure propagates unchanged';
+	}
+	isa_ok(Object::Configure::configure('ITest::NoLogger', {})->{logger}, 'Log::Abstraction',
+		'next call after recovery');
+
+	done_testing();
+};
+
+# =============================================================================
+# Concurrency: many independent objects
+# =============================================================================
+
+# Strategy: build several objects through new() at once - different
+# classes, the same class from different files, the same file twice - each
+# with its own arrayref logger.  Settings, nested settings and log output
+# must stay with their own object.
+subtest 'Concurrency: independent objects from new() do not interfere' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	local %Object::Configure::_object_registry = ();
+
+	my (@objects, @logs);
+	foreach my $n (1 .. $ITEST{instances}) {
+		my $file = create_test_config($dir, "svc-$n.yml",
+			"---\nITest__Service:\n  id: $n\n  nested:\n    level: $n\n");
+		push @logs, [];
+		push @objects, new_ok('ITest::Service' => [ config_file => $file, logger => $logs[-1] ]);
+	}
+	my $twin = new_ok('ITest::Service' => [ config_file => File::Spec->catfile($dir, 'svc-1.yml') ]);
+
+	$_->{logger}->warn("from $_->{id}") for @objects;
+	$objects[0]{nested}{level} = 'tampered';
+
+	foreach my $n (1 .. $ITEST{instances}) {
+		my $obj = $objects[$n - 1];
+		is($obj->{id}, $n, "object $n kept its own id");
+		is(scalar(@{ $logs[$n - 1] }), 1, "object $n logged only to its own array");
+		like($logs[$n - 1][0]{message} // '', qr/from $n\b/, "object $n log line is its own");
+		is($obj->{nested}{level}, $n, "object $n nested settings untouched") if $n > 1;
+	}
+	is($twin->{nested}{level}, 1, 'same file, separate object: nested settings not shared');
+	returns_ok($twin, { type => 'object' }, 'new() returns an object');
+
+	done_testing();
+};
+
+# Strategy: the real hot-reload loop with several objects across two
+# classes.  Editing one class's file must update every object of that
+# class - and nothing else - through an actual watcher signal.
+subtest 'Concurrency: hot reload updates exactly the objects whose file changed' => sub {
+	plan skip_all => 'Hot reload is not supported on Windows' if $^O eq $ITEST{windows};
+
+	my $dir = tempdir(CLEANUP => 1);
+	my $svc_file   = create_test_config($dir, 'conc-svc.yml',   "---\nITest__Service:\n  v: one\n");
+	my $other_file = create_test_config($dir, 'conc-other.yml', "---\nITest__Other:\n  v: one\n");
+
+	local %Object::Configure::_object_registry   = ();
+	local %Object::Configure::_config_watchers   = ();
+	local %Object::Configure::_config_file_stats = ();
+	local $Object::Configure::_original_usr1_handler;
+	local $SIG{USR1} = 'DEFAULT';
+
+	my @svc   = map { ITest::Service->new(config_file => $svc_file) } 1 .. $ITEST{instances};
+	my $other = ITest::Other->new(config_file => $other_file);
+
+	my $reloads = 0;
+	my $pid = Object::Configure::enable_hot_reload(
+		interval => $ITEST{watch_interval},
+		callback => sub { $reloads++ },
+	);
+	my $ok = eval {
+		returns_ok($pid, { type => 'integer', min => 1 }, 'watcher started');
+		create_test_config($dir, 'conc-svc.yml', "---\nITest__Service:\n  v: two-longer\n");
+		ok(wait_until(sub { $reloads }, $ITEST{signal_wait}), 'watcher signalled a reload');
+		is_deeply([ map { $_->{v} } @svc ], [ ('two-longer') x $ITEST{instances} ], 'every object of the edited class updated');
+		is($other->{v}, 'one', 'the other class untouched');
+		1;
+	};
+	my $err = $@;
+	Object::Configure::disable_hot_reload();	# always: never leave a watcher behind
+	fail("unexpected exception: $err") unless $ok;
+	ok(!kill(0, $pid), 'watcher reaped');
+
+	done_testing();
+};
+
+# =============================================================================
+# Zero-assumption first-time users
+# =============================================================================
+
+# Strategy: a brand-new process with no config files, no registrations and
+# no handlers, calling the public entry points in an unhelpful order:
+# reload before anything exists, restore and disable before enable, then
+# minimal calls with every optional argument omitted.  Every call must give
+# a safe default and the whole run must be warning-free.
+subtest 'First-time user: public entry points in any order, from a clean process' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $script = create_test_config($dir, 'first-time.pl', <<'CHILD');
+use strict;
+use warnings;
+use Object::Configure;
+
+my ($out, $windows) = @ARGV;
+my @warnings;
+local $SIG{__WARN__} = sub { push @warnings, @_ };
+
+{
+	package First::Thing;
+	sub new { my ($class, $args) = @_; return bless { %{$args} }, $class; }
+}
+
+my %r;
+$r{reload_before_anything} = Object::Configure::reload_config();
+my $info = Object::Configure::get_signal_handler_info();
+$r{info_inactive} = (!$info->{hot_reload_active} && !defined($info->{watcher_pid})
+	&& !defined($info->{original_usr1})) ? 1 : 0;
+$r{restore_before_register} = scalar(my @restored = Object::Configure::restore_signal_handlers());
+$r{disable_before_enable}   = scalar(my @disabled = Object::Configure::disable_hot_reload());
+
+my $min = Object::Configure::configure('First::Min');
+$r{configure_one_arg} = (ref($min) eq 'HASH' && ref($min->{logger})
+	&& !exists($min->{_config_file})) ? 1 : 0;
+
+my $thing = Object::Configure::instantiate(class => 'First::Thing');
+$r{instantiate_class_only} = (ref($thing) eq 'First::Thing') ? 1 : 0;
+Object::Configure::register_object('First::Thing', $thing);
+$r{reload_without_files} = Object::Configure::reload_config();
+
+if($^O eq $windows) {
+	$r{enable_disable_cycle} = 1;
+} else {
+	my $pid = Object::Configure::enable_hot_reload();
+	Object::Configure::disable_hot_reload();
+	$r{enable_disable_cycle} = ($pid && !kill(0, $pid)) ? 1 : 0;
+}
+Object::Configure::restore_signal_handlers();
+$r{warnings} = scalar(@warnings);
+
+open(my $fh, '>', $out) or die "$out: $!";
+print {$fh} map { "$_\t$r{$_}\n" } sort keys %r;
+print {$fh} map { "warning\t$_" } @warnings;
+close($fh);
+CHILD
+
+	my %got = map { split(/\t/, $_, 2) } grep { !/^warning\t/ } @{ run_child($script, [], $ITEST{windows}) };
+	verbose_diag(explain(\%got));
+	is_deeply(\%got, {
+		reload_before_anything  => 0,
+		info_inactive           => 1,
+		restore_before_register => 0,
+		disable_before_enable   => 0,
+		configure_one_arg       => 1,
+		instantiate_class_only  => 1,
+		reload_without_files    => 0,
+		enable_disable_cycle    => 1,
+		warnings                => 0,
+	}, 'every entry point safe, in any order, warning-free');
+
+	done_testing();
+};
+
+# Strategy: the raw inputs a newcomer actually types.  An empty config_dirs
+# list must fail as helpfully as no list at all (it used to load nothing,
+# silently); a single directory given as a string must be named as the
+# mistake; and a trailing slash or a repeated directory must still find
+# the file exactly once.
+subtest 'First-time user: unnormalised and minimal inputs' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $path = create_test_config($dir, 'i-test-raw.yml', "---\nITest__Raw:\n  k: v\n");
+	my $missing = File::Spec->catfile($dir, 'missing.yml');
+
+	throws_ok { Object::Configure::configure('ITest::Raw', { config_file => $missing, config_dirs => [] }) }
+		qr/\AITest::Raw: \Q$missing\E: /, 'empty config_dirs: helpful croak, as with none';
+	throws_ok { Object::Configure::configure('ITest::Raw', { config_file => 'i-test-raw.yml', config_dirs => $dir }) }
+		qr/\A\Q$IMSG{dirs_array}\E at /, 'directory as a string: named as the mistake';
+
+	my @warnings;
+	local $SIG{__WARN__} = sub { push @warnings, @_ };
+	my $result = Object::Configure::configure('ITest::Raw', {
+		config_file => 'i-test-raw.yml',
+		config_dirs => [ "$dir/", $dir, "$dir/" ],
+	});
+	is($result->{k}, 'v', 'found through a trailing-slash, repeated directory list');
+	is(scalar(@{ $result->{_config_files} }), 1, 'loaded exactly once');
+	is(scalar(@warnings), 0, 'no warnings') or diag(@warnings);
+
+	done_testing();
+};
+
+# Strategy: call the same entry points repeatedly, as a long-running
+# program does.  Results must be identical each time, per-call state must
+# not accumulate, and registrations must vanish with their objects.
+subtest 'First-time user: repeated calls are stable and do not accumulate state' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $cfg = create_test_config($dir, 'i-test-repeat.yml', "---\nITest__Repeat:\n  k: v\n");
+	local %Object::Configure::_object_registry = ();
+
+	my @results = map { Object::Configure::configure('ITest::Repeat', { config_file => $cfg }) } 1 .. $ITEST{repeat};
+	my $stats_size = scalar(keys %Object::Configure::_config_file_stats);
+	Object::Configure::configure('ITest::Repeat', { config_file => $cfg }) for 1 .. $ITEST{repeat};
+
+	is_deeply([ map { $_->{k} } @results ], [ ('v') x $ITEST{repeat} ], 'same answer every time');
+	is(scalar(keys %Object::Configure::_config_file_stats), $stats_size, 'watched-file table does not grow');
+
+	{
+		my @objects = map { ITest::Service->new(config_file => $cfg) } 1 .. $ITEST{repeat};
+		is(scalar(@{ $Object::Configure::_object_registry{'ITest::Service'} }), $ITEST{repeat},
+			'one registration per object (push semantics)');
+	}
+	is(Object::Configure::reload_config(), 0, 'objects gone: nothing to reload');
+	ok(!exists $Object::Configure::_object_registry{'ITest::Service'}, 'and their registrations pruned');
+
+	done_testing();
+};
+
+# #############################################################################
+# SIGUSR1 daisy chaining, end to end: real signals, real files, and child
+# processes for the teardown that happens at program exit.
+# #############################################################################
+
+# A third-party class configured through instantiate()
+{
+	package Chain::Widget;	## no critic (ProhibitMultiplePackages)
+	sub new { my ($class, $params) = @_; return bless { %{$params} }, $class }
+}
+
+# Strategy: the program's own SIGUSR1 handler exists before any object is
+# registered.  After instantiate() registers an object, a real signal (sent
+# to ourselves) must both reload the edited config file AND reach the
+# program's handler.  Then a third party installs a handler on top of ours
+# that chains to us, as well-behaved code does: one signal must reach all
+# three.
+subtest 'Daisy chain: a real SIGUSR1 reloads config and reaches every handler' => sub {
+	plan skip_all => 'SIGUSR1 not available on Windows' if $^O eq $ITEST{windows};
+
+	my $dir  = tempdir(CLEANUP => 1);
+	my $path = create_test_config($dir, 'chain-widget.yml', "---\nChain__Widget:\n  colour: red\n");
+
+	my @seen;
+	local $SIG{USR1} = sub { push @seen, "program:$_[0]" };
+	local $Object::Configure::_original_usr1_handler;
+	local $Object::Configure::_usr1_guard;
+	local %Object::Configure::_object_registry = ();
+	local %Object::Configure::_config_watchers = ();
+
+	my $widget = Object::Configure::instantiate(class => 'Chain::Widget', config_file => $path);
+	is($widget->{colour}, 'red', 'initial value loaded');
+
+	create_test_config($dir, 'chain-widget.yml', "---\nChain__Widget:\n  colour: blue and green\n");
+	kill('USR1', $$);
+	ok(wait_until(sub { @seen && $widget->{colour} eq 'blue and green' }, $ITEST{signal_wait}),
+		'one signal: object reloaded');
+	is_deeply(\@seen, [ 'program:USR1' ], 'one signal: program handler called once, with the signal name');
+
+	my $ours = $SIG{USR1};
+	local $SIG{USR1} = sub { push @seen, 'third-party'; $ours->(@_) };
+	@seen = ();
+	create_test_config($dir, 'chain-widget.yml', "---\nChain__Widget:\n  colour: violet\n");
+	kill('USR1', $$);
+	ok(wait_until(sub { @seen >= 2 && $widget->{colour} eq 'violet' }, $ITEST{signal_wait}),
+		'stacked: object reloaded through the third-party handler');
+	is_deeply(\@seen, [ 'third-party', 'program:USR1' ], 'stacked: every handler called, outermost first');
+	verbose_diag(explain(Object::Configure::get_signal_handler_info()));
+
+	done_testing();
+};
+
+# Child script for the teardown tests.  Its END block is compiled before
+# Object::Configure is loaded, so it runs after the module's END and sees
+# what the teardown left in $SIG{USR1}.
+my $TEARDOWN_CHILD = <<'CHILD';
+use strict;
+use warnings;
+
+my ($out, $mode) = @ARGV;
+our ($program, $top);
+my @log;
+
+END {
+	my $now = $SIG{USR1};
+	my $who = !ref($now)                     ? "string:$now"
+	        : ($program && $now == $program) ? 'program'
+	        : ($top && $now == $top)         ? 'third-party'
+	        :                                  'other';
+	open(my $fh, '>>', $out) or die "$out: $!";
+	print $fh "after_end\t$who\n";
+	close($fh);
+}
+
+use Object::Configure;
+
+$program = sub { push @log, 'program' };
+$SIG{USR1} = $program;
+Object::Configure::register_object('Child::Obj', my $obj = bless {}, 'Child::Obj');
+
+if($mode eq 'on_top') {
+	my $ours = $SIG{USR1};
+	$top = sub { push @log, 'third-party'; $ours->(@_) };
+	$SIG{USR1} = $top;
+}
+
+kill('USR1', $$);
+for (1 .. 100) { last if @log && $log[-1] eq 'program'; select(undef, undef, undef, 0.05) }
+
+open(my $fh, '>', $out) or die "$out: $!";
+print $fh "chain\t@log\n";
+close($fh);
+CHILD
+
+# Strategy: run a real program to completion.  With nothing else touching
+# SIGUSR1, the program's own handler must be back in place after
+# Object::Configure's END; with a third-party handler installed on top of
+# ours, that handler must be left alone.  The exit status must be clean.
+subtest 'Teardown at exit: previous handler restored, later handlers kept' => sub {
+	plan skip_all => 'SIGUSR1 not available on Windows' if $^O eq $ITEST{windows};
+
+	my $dir    = tempdir(CLEANUP => 1);
+	my $script = create_test_config($dir, 'teardown-child.pl', $TEARDOWN_CHILD);
+
+	my %expect = (
+		plain  => { chain => 'program',             after_end => 'program' },
+		on_top => { chain => 'third-party program', after_end => 'third-party' },
+	);
+	foreach my $mode (sort keys %expect) {
+		my $lines = run_child($script, [], $mode);
+		verbose_diag("$mode: @{$lines}");
+		my %got = map { split /\t/, $_, 2 } @{$lines};
+		is_deeply(\%got, $expect{$mode}, "$mode: handlers chained and teardown correct, clean exit");
+	}
+
+	done_testing();
+};
+
+# #############################################################################
+# Hot reload re-merges every file, end to end
+# #############################################################################
+
+{
+	package Merge::Base;	## no critic (ProhibitMultiplePackages)
+	sub new { my ($class, $params) = @_; return bless { %{$params} }, $class }
+	package Merge::Child;	## no critic (ProhibitMultiplePackages)
+	our @ISA = ('Merge::Base');
+}
+
+# Strategy: three objects built by instantiate() over universal.yml, an
+# ancestor file and the class's own file.  Each step edits files and sends a
+# real SIGUSR1 (a direct reload_config() call on Windows, which has no
+# SIGUSR1), then checks every object:
+#   1. edits to universal.yml and the ancestor's file now take effect, with
+#      the child's file still winning where keys overlap;
+#   2. the same with Config::Abstraction's reload() unavailable (pre-0.44);
+#   3. a deleted ancestor file is skipped and the rest are re-merged: a key
+#      only it set keeps its last value (a3); a key it shared with a lower
+#      file falls back to that file (shared: universal).
+subtest 'Hot reload: universal, ancestor and own files are all re-merged' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my %file = (
+		universal => 'universal.yml',
+		base      => 'merge-base.yml',
+		child     => 'merge-child.yml',
+	);
+	my $write = sub {
+		my ($tag) = @_;
+		create_test_config($dir, $file{universal}, "UNIVERSAL:\n  u: u$tag\n  shared: universal\n");
+		create_test_config($dir, $file{base},      "Merge__Base:\n  a: a$tag\n  shared: base\n");
+		create_test_config($dir, $file{child},     "Merge__Child:\n  c: c$tag\n");
+	};
+	$write->(1);
+
+	local $SIG{USR1} = 'DEFAULT' unless $^O eq $ITEST{windows};
+	local $Object::Configure::_original_usr1_handler;
+	local $Object::Configure::_usr1_guard;
+	local %Object::Configure::_object_registry = ();
+	local %Object::Configure::_config_watchers = ();
+	local %Object::Configure::_config_sources  = ();
+	local $Object::Configure::_config_abstraction_can_reload = $Object::Configure::_config_abstraction_can_reload;
+
+	my @objs = map {
+		Object::Configure::instantiate(class => 'Merge::Child', config_file => File::Spec->catfile($dir, $file{child}))
+	} 1 .. $ITEST{instances};
+	my $state = sub { [ map { join('/', map { $_ // 'undef' } @{$_}{qw(u a c shared)}) } @objs ] };
+	is_deeply($state->(), [ ('u1/a1/c1/base') x $ITEST{instances} ], 'initial merge');
+
+	my $reload = sub {
+		my ($expect, $label) = @_;
+		if($^O eq $ITEST{windows}) {
+			Object::Configure::reload_config();
+		} else {
+			kill('USR1', $$);
+		}
+		ok(wait_until(sub { $state->()->[-1] eq $expect }, $ITEST{signal_wait}), "$label: reload seen");
+		is_deeply($state->(), [ ($expect) x $ITEST{instances} ], "$label: every object updated");
+		verbose_diag("$label: " . explain($state->()));
+	};
+
+	$write->(2);
+	$reload->('u2/a2/c2/base', 'with reload()');
+
+	$Object::Configure::_config_abstraction_can_reload = 0;
+	$write->(3);
+	$reload->('u3/a3/c3/base', 'without reload()');
+
+	unlink(File::Spec->catfile($dir, $file{base})) or die "unlink: $!";
+	create_test_config($dir, $file{universal}, "UNIVERSAL:\n  u: u4\n  shared: universal\n");
+	create_test_config($dir, $file{child},     "Merge__Child:\n  c: c4\n");
+	$reload->('u4/a3/c4/universal', 'ancestor file deleted');
+
+	done_testing();
+};
+
+# #############################################################################
+# Opt-in config file cache, end to end (real CHI)
+# #############################################################################
+
+{
+	package Cached::Base;	## no critic (ProhibitMultiplePackages)
+	sub new { my ($class, $params) = @_; return bless { %{$params} }, $class }
+	package Cached::Child;	## no critic (ProhibitMultiplePackages)
+	our @ISA = ('Cached::Base');
+}
+
+# Strategy: objects built through instantiate() with a CHI cache must match
+# objects built without one, on the first call, on a cached call, after a
+# file is edited and after the class's environment variable changes.
+subtest 'Cache: results identical to uncached configure(), and kept fresh' => sub {
+	plan skip_all => 'CHI not installed' unless eval { require CHI; 1 };
+
+	my $dir   = tempdir(CLEANUP => 1);
+	my $child = File::Spec->catfile($dir, 'cached-child.yml');
+	create_test_config($dir, 'cached-base.yml',  "Cached__Base:\n  a: base\n  shared: base\n");
+	create_test_config($dir, 'cached-child.yml', "Cached__Child:\n  b: child\n  shared: child\n");
+
+	local %Object::Configure::_object_registry = ();
+	my $cache = CHI->new(driver => 'RawMemory', global => 0);
+	my $both  = sub {
+		my %args = (class => 'Cached::Child', config_file => $child, logger => 'NULL');
+		my ($plain, $cached) = map { Object::Configure::instantiate(%args, %{$_}) } {}, { cache => $cache };
+		return [ map { join('/', map { $_ // 'undef' } @{$_}{qw(a b shared)}) } $plain, $cached ];
+	};
+
+	my $first = $both->();
+	is($first->[1], $first->[0], 'first call matches uncached');
+	is($both->()->[1], $first->[0], 'cached call matches uncached');
+
+	create_test_config($dir, 'cached-base.yml', "Cached__Base:\n  a: edited\n  shared: base\n");
+	my $edited = $both->();
+	is_deeply($edited, [ ('edited/child/child') x 2 ], 'edited ancestor file seen through the cache');
+
+	local $ENV{Cached__Child__b} = 'from env';
+	is_deeply($both->(), [ ('edited/from env/child') x 2 ], 'changed environment variable seen through the cache');
+
+	done_testing();
+};
+
+# #############################################################################
+# The watcher never signals a process that has no handler
+# #############################################################################
+
+# Child script: hot reload is started in an order that used to leave
+# SIGUSR1 unhandled, then a config file is edited.  Before the fix the
+# watcher's signal met Perl's default action and ended the child, so it
+# never wrote its output.
+my $ORDER_CHILD = <<'CHILD';
+use strict;
+use warnings;
+use Object::Configure;
+use Time::HiRes qw(sleep time);
+use POSIX ();
+
+my ($out, $mode, $file) = @ARGV;
+my $write = sub {
+	open(my $fh, '>', $file) or die "$file: $!";
+	print $fh "Order__Obj:\n  value: $_[0]\n";
+	close($fh);
+};
+$write->('first');
+
+my $obj = bless Object::Configure::configure('Order::Obj', { config_file => $file, logger => 'NULL' }), 'Order::Obj';
+my $callbacks = 0;
+my %report;
+
+if($mode eq 'parent_dies') {
+	# Die without running END blocks, so nothing stops the watcher: it must
+	# notice on its own that its parent has gone
+	Object::Configure::register_object('Order::Obj', $obj);
+	my $pid = Object::Configure::enable_hot_reload(interval => 1);
+	open(my $fh, '>', $out) or die "$out: $!";
+	print $fh "watcher\t$pid\n";
+	close($fh);
+	POSIX::_exit(0);
+}
+
+if($mode eq 'enable_first') {
+	# The watcher is started before any object is registered
+	Object::Configure::enable_hot_reload(interval => 1, callback => sub { $callbacks++ });
+	$report{handler} = ref(Object::Configure::get_signal_handler_info()->{current_usr1}) || 'none';
+	Object::Configure::register_object('Order::Obj', $obj);
+	sleep 1.5;
+	$write->('second, longer value');
+	my $deadline = time() + 6;
+	sleep 0.1 until $callbacks || time() > $deadline;
+} else {
+	# Restoring the handlers while the watcher runs
+	Object::Configure::register_object('Order::Obj', $obj);
+	my $pid = Object::Configure::enable_hot_reload(interval => 1);
+	Object::Configure::restore_signal_handlers();
+	$report{watcher} = kill(0, $pid) ? 'running' : 'stopped';
+	$write->('second, longer value');
+	sleep 2.5;
+}
+
+$report{survived} = 1;
+$report{callbacks} = $callbacks ? 'yes' : 'no';
+$report{value} = $obj->{value};
+Object::Configure::disable_hot_reload();
+open(my $fh, '>', $out) or die "$out: $!";
+print $fh map { "$_\t$report{$_}\n" } sort keys %report;
+close($fh);
+CHILD
+
+# Strategy: run each risky order in a child process, so that a regression
+# kills the child, not the test.  enable_hot_reload() before
+# register_object() must install the handler itself, and the edit must then
+# be reloaded; restore_signal_handlers() while watching must stop the
+# watcher, so the later edit sends nothing.
+subtest 'Hot reload: no ordering of calls lets SIGUSR1 end the program' => sub {
+	plan skip_all => 'SIGUSR1 not available on Windows' if $^O eq $ITEST{windows};
+
+	my $dir    = tempdir(CLEANUP => 1);
+	my $script = create_test_config($dir, 'order-child.pl', $ORDER_CHILD);
+	my %expect = (
+		enable_first => { survived => 1, handler => 'CODE', callbacks => 'yes', value => 'second, longer value' },
+		restore      => { survived => 1, watcher => 'stopped', callbacks => 'no', value => 'first' },
+	);
+	foreach my $mode (sort keys %expect) {
+		my $file  = File::Spec->catfile($dir, "order-obj-$mode.yml");
+		my $lines = run_child($script, [], $mode, $file);
+		verbose_diag("$mode: @{$lines}");
+		my %got = map { split /\t/, $_, 2 } @{$lines};
+		is_deeply(\%got, $expect{$mode}, "$mode: program survives the edit");
+	}
+
+	done_testing();
+};
+
+# Strategy: a program that dies abruptly (no END blocks, so no
+# disable_hot_reload()) leaves its watcher behind.  The watcher must see that
+# its parent has gone and exit within a poll or two.  Before the fix it ran
+# forever: it held this test's output pipe open, so prove hung, and it would
+# have sent SIGUSR1 to whatever process adopted it.  If it is still alive the
+# test fails and kills it, so a regression cannot hang the run.
+subtest 'Hot reload: an orphaned watcher exits on its own' => sub {
+	plan skip_all => 'SIGUSR1 not available on Windows' if $^O eq $ITEST{windows};
+
+	# kill(0, $pid) cannot tell whether the watcher has exited: when the
+	# process that adopts the orphan never reaps it (a container's PID 1 is
+	# often "tail -f /dev/null", as in GitHub's Alpine job), the watcher stays
+	# a zombie, and kill(0) succeeds on a zombie.  Exiting closes every file
+	# descriptor, zombie or not, so the test waits for end-of-file on a pipe
+	# whose write end only the child and its watcher hold.
+	my ($reader, $writer);
+	{
+		local $^F = 1024;	# not close-on-exec: the child must inherit it
+		pipe($reader, $writer) or die "pipe: $!";
+	}
+
+	my $dir    = tempdir(CLEANUP => 1);
+	my $script = create_test_config($dir, 'order-child.pl', $ORDER_CHILD);
+	my $lines  = run_child($script, [], 'parent_dies', File::Spec->catfile($dir, 'order-obj-orphan.yml'));
+	close($writer);	# now only the watcher, if it still runs, holds it
+	my %got    = map { split /\t/, $_, 2 } @{$lines};
+	my $pid    = $got{watcher};
+
+	ok(defined($pid) && $pid =~ /\A\d+\z/ && $pid > 1, 'child started a watcher') or return;
+
+	my $gone     = 0;
+	my $deadline = Time::HiRes::time() + $ITEST{signal_wait};
+	while(!$gone && (my $left = $deadline - Time::HiRes::time()) > 0) {
+		my $bits = '';
+		vec($bits, fileno($reader), 1) = 1;
+		next unless select(my $ready = $bits, undef, undef, $left) > 0;
+		$gone = 1 unless sysread($reader, my $byte, 1);	# 0: end of file
+	}
+	close($reader);
+	ok($gone, 'watcher exited after its parent died');
+	verbose_diag("watcher $pid " . ($gone ? 'exited' : 'still running'));
+	kill('KILL', $pid) unless $gone;
 
 	done_testing();
 };

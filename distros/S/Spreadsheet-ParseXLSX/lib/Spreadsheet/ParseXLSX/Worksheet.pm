@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use Scalar::Util ();
 
-our $VERSION = '0.37'; # VERSION
+our $VERSION = '0.38'; # VERSION
 
 # ABSTRACT: wrapper class around L<Spreadsheet::ParseExcel::Worksheet>
 
@@ -45,7 +45,7 @@ Spreadsheet::ParseXLSX::Worksheet - wrapper class around L<Spreadsheet::ParseExc
 
 =head1 VERSION
 
-version 0.37
+version 0.38
 
 =head1 DESCRIPTION
 

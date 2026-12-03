@@ -143,7 +143,7 @@ subtest format_where_and_raw => sub {
     my $h   = $orm->handle('tokens');
 
     is($h->find($U, cache => 0)->{note},                 'legacy', "A key is formatted before it is sent");
-    is($h->where({token => $U})->all,                    0,        "A where value is sent as given, unformatted");
+    is($h->where({token => $U})->only->{note},           'legacy', "A where value is deflated and formatted, since UUID deflates query values");
     is($h->where({token => inflated($U)})->only->{note}, 'legacy', "inflated() in a where is deflated and formatted");
     is($h->find($U, cache => 0, raw => 1),               undef,    "A raw key bypasses the format");
     is($h->find(uc($U), cache => 0, raw => 1)->{note},   'legacy', "so it must be given in stored form");

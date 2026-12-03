@@ -1,0 +1,73 @@
+{
+   "abstract" : "Perl binding for libvips",
+   "author" : [
+      "Sergey Panteleev"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "mit"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Vips",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "7.12"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Exporter" : "0",
+            "IO::Handle" : "0",
+            "Scalar::Util" : "0",
+            "XSLoader" : "0",
+            "overload" : "0",
+            "perl" : "5.020"
+         }
+      },
+      "test" : {
+         "recommends" : {
+            "Devel::Leak" : "0",
+            "Pod::Checker" : "0",
+            "threads" : "0"
+         },
+         "requires" : {
+            "Cwd" : "0",
+            "File::Copy" : "0",
+            "File::Spec" : "0",
+            "File::Temp" : "0",
+            "FindBin" : "0",
+            "Test::More" : "0.96"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/bambr/perlvips/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/bambr/perlvips.git",
+         "web" : "https://github.com/bambr/perlvips"
+      }
+   },
+   "version" : "1.00",
+   "x_libvips_min_version" : "8.14",
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

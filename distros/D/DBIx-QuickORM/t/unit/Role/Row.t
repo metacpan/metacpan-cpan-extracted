@@ -7,9 +7,10 @@ use DBIx::QuickORM::Test::SQLite;
 use DBI;
 use DBIx::QuickORM;
 use DBIx::QuickORM::Value qw/sql/;
+use DBIx::QuickORM::DSL 'column';
 
 package My::Row {
-    use Object::HashBase qw{<orm <table row_data};
+    use Object::HashBase qw{<orm <table row_data <qorm_table};
     use Role::Tiny::With qw/with/;
     with 'DBIx::QuickORM::Role::Row';
 }
@@ -36,7 +37,7 @@ package DBIx::QuickORM::Test::Type::Maybe {
 
 # Override points: field gives the raw form, and no cached value survives new row data.
 package My::RawRow {
-    use Object::HashBase qw{<orm <table row_data};
+    use Object::HashBase qw{<orm <table row_data <qorm_table};
     use Role::Tiny::With qw/with/;
     with 'DBIx::QuickORM::Role::Row';
 
@@ -52,7 +53,7 @@ package My::RawRow {
 
 # Override point: hands out every typed value tagged.
 package My::TagRow {
-    use Object::HashBase qw{<orm <table row_data};
+    use Object::HashBase qw{<orm <table row_data <qorm_table};
     use Role::Tiny::With qw/with/;
     with 'DBIx::QuickORM::Role::Row';
 
@@ -69,8 +70,8 @@ sub orm {
 subtest requires => sub {
     like(
         dies { Role::Tiny->apply_roles_to_package('My::Half', 'DBIx::QuickORM::Role::Row') },
-        qr/missing orm, table, row_data, set_row_data/,
-        "orm, table, row_data, and set_row_data are required",
+        qr/missing orm, table, row_data, set_row_data, qorm_table/,
+        "orm, table, row_data, set_row_data, and qorm_table are required",
     );
 };
 
@@ -97,7 +98,7 @@ subtest accessors => sub {
     like(dies { $row->raw_fields(qw/v nope/) },      qr/^The table 't' has no field 'nope'/, "so does raw_fields, beside a present field");
     like(dies { $row->inflated_fields(qw/v nope/) }, qr/^The table 't' has no field 'nope'/, "and inflated_fields");
 
-    ref_is($orm->_table_fields('t'), $orm->db_map->table('t')->{fields}, "The ORM gives rows the map's field records");
+    ref_is($orm->_table_fields('t'), $orm->db_map->table_ref('t')->{fields}, "The ORM gives rows the map's field records");
     {
         my $maps = 0;
         my $mock = mock 'DBIx::QuickORM' => (around => [db_map => sub { my $orig = shift; $maps++; $orig->(@_) }]);
@@ -129,6 +130,70 @@ subtest accessors => sub {
     is([$loose->raw_fields(qw/a b/)],      ['raw', [1]], "A row with no table reads raw");
     is([$loose->inflated_fields(qw/a b/)], ['raw', [1]], "in both forms");
     is($loose->field('nope'),              undef, "with no field check");
+};
+
+subtest table_record => sub {
+    my $dbh = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1, AutoCommit => 1});
+    $dbh->do('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)');
+    my $orm = DBIx::QuickORM->new(dbh => $dbh);
+    $orm->insert(users => {id => 1, name => 'Ann'});
+
+    my $user = $orm->find(users => 1);
+    is($user->qorm_table_record->{pk}, ['id'], "A row gives its table's record");
+    ref_is($user->qorm_table_record, $orm->db_map->table_ref('users'), "the map's own");
+
+    my $temp = $orm->temp_table(sub { column 'id' => {db_type => 'integer', primary_key => 1, references => ['users', 'id']}; column 'v' => {db_type => 'text'} }, name => 'scratch');
+    $temp->handle->insert({id => 1, v => 'old'});
+    my $old    = $temp->handle->where({id => 1})->only;
+    my $agg    = $temp->handle->fields({total => \'count(*)'})->only;
+    my $joined = $orm->handle('users')->join($temp->name, as => 's', link => {id => 'id'})->only;
+    $temp->drop;
+
+    is($old->field('v'),                'old',     "A row of a dropped temporary table still reads its fields");
+    is($old->qorm_table_record->{temp}, 1,         "from its own table's record");
+    is($old->pk,                        {id => 1}, "and gives its key from it");
+    is($agg->field('total'),            1,         "and so does an aggregate row over it");
+    is($joined->row('s')->field('v'),   'old',     "and a joined row's component");
+
+    my $again = $orm->temp_table(sub { column 'id' => {db_type => 'integer', primary_key => 1}; column 'w' => {db_type => 'text'} }, name => 'scratch');
+    like(dies { $old->field('w') }, qr/no field 'w'/, "A reused name leaves an old row with its own table's fields");
+    ok($again, "beside the new table");
+    $again->drop;
+
+    my $kept = $orm->temp_table(sub { column 'id' => {db_type => 'integer', primary_key => 1} }, name => 'kept');
+    my $obj  = $orm->connection->db_map->table('kept');
+    my $txn  = $orm->txn;
+    $kept->drop;
+    ok(!$orm->connection->db_map->table('kept'), "A drop inside a transaction takes the table out of the map");
+    $txn->rollback;
+    ref_is($orm->connection->db_map->table('kept'), $obj, "A rolled-back drop restores the table's own object");
+
+    # The map wraps a temporary table's record before the ORM finishes it.
+    my $uuid = $orm->temp_table(sub { column 'id' => {type => 'UUID', primary_key => 1} });
+    is($orm->connection->db_map->table_ref($uuid->name)->{pk_types}, ['DBIx::QuickORM::Type::UUID'], "A temporary table's typed key reaches the map");
+    $uuid->drop;
+
+    my $keyed = $orm->temp_table($orm->handle('users'), pk => ['name']);
+    is($orm->connection->db_map->table_ref($keyed->name)->{pk}, ['name'], "A declared 'pk' reaches the map");
+    $keyed->drop;
+};
+
+subtest given_db_map => sub {
+    my $dbh = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1, AutoCommit => 1});
+    $dbh->do('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)');
+    my $data = DBIx::QuickORM->new(dbh => $dbh)->db_map->dump;
+    delete $_->{name} for values %$data;
+
+    my $orm = DBIx::QuickORM->new(dbh => $dbh, db_map => $data);
+    is($orm->db_map->table_ref('users')->{name}, 'users', "A given map's records are named");
+    ok(!exists $data->{users}->{name}, "on a copy: the hashes given stay as they were");
+
+    my $given = $orm->db_map;
+    my $other = DBIx::QuickORM->new(dbh => $dbh, db_map => $given);
+    ok($other->db_map->table_ref('users') != $given->table_ref('users'), "A given map object is copied too");
+
+    my $mixed = DBIx::QuickORM->new(dbh => $dbh, db_map => {users => $given->table('users')});
+    ok($mixed->db_map->table_ref('users') != $given->table_ref('users'), "and so is a table object in a hash");
 };
 
 subtest inflation_cache => sub {
@@ -320,14 +385,14 @@ subtest primitives => sub {
     ref_is($calls[-1]->[0], $row, "after passing itself to the ORM's refresh_row");
 
     like(dies { $row->update('x') },                       qr/^update\(\) needs a hashref of changes/,                                        "Changes must be a hashref");
-    like(dies { $row->update({v => 'box:x'}, data => 1) }, qr/^update\(\) always returns the row; use the ORM's update_row\(\) for row data/, "update takes no data option");
+    like(dies { $row->update({v => 'box:x'}, data => 1) }, qr/^update\(\) always returns the row\. Call update_row\(\) on the ORM for row data/, "update takes no data option");
     like(dies { $row->refresh(data => 1) },                qr/^refresh\(\) takes no arguments/,                                               "refresh takes no arguments");
     like(dies { $row->update({v => [1]}) },                qr/^The field .v. of .t. has no type to deflate a reference with/,                 "A reference on a field without a type croaks");
     like(dies { $row->update({nope => [1]}) },             qr/^The table 't' has no field 'nope'/,                                            "An unknown field is reported before anything is deflated");
 
     is($row->delete, 1, "delete calls the Connection's delete_row");
     ok($row->was_deleted && !$row->is_in_db, "and the row is marked deleted");
-    like(dies { $row->update({v => 'box:x'}) }, qr/^Cannot update a row that is not in the database; insert it first/, "so it can no longer be updated");
+    like(dies { $row->update({v => 'box:x'}) }, qr/^Cannot update a row that is not in the database\. Insert it first/, "so it can no longer be updated");
 };
 
 subtest update_compare_and_swap => sub {
@@ -336,16 +401,16 @@ subtest update_compare_and_swap => sub {
     my $stored = sub { [$dbh->selectrow_array('SELECT tags, v FROM t WHERE id = 1')] };
     my $row    = $orm->insert(t => {id => 1, tags => ['a'], v => 'one'});
 
-    ref_is($row->update({tags => ['b']}, cas => ['v']), $row, "A compare-and-swap that matches returns the row");
-    ref_is($row->update({v => 'two'}, auto_cas => 1),   $row, "and so does an auto_cas one");
+    ref_is($row->update({tags => ['b']}, cas      => ['v']), $row, "A compare-and-swap that matches returns the row");
+    ref_is($row->update({v    => 'two'}, auto_cas => 1),     $row, "and so does an auto_cas one");
     is($stored->(), ['b', 'two'], "both were written");
 
     $dbh->do("UPDATE t SET v = 'elsewhere' WHERE id = 1");
     my $data = $row->row_data;
-    is($row->update({tags => ['c']}, cas => ['v']), undef, "cas: undef once the compared field changed elsewhere");
-    is($row->update({v => 'three'}, auto_cas => 1), undef, "auto_cas: undef once a changed field changed elsewhere");
+    is($row->update({tags => ['c']},   cas      => ['v']), undef, "cas: undef once the compared field changed elsewhere");
+    is($row->update({v    => 'three'}, auto_cas => 1),     undef, "auto_cas: undef once a changed field changed elsewhere");
     ref_is($row->row_data, $data, "the row is left as it was");
-    is($row->field('v'), 'two',             "still holding what it read");
+    is($row->field('v'), 'two',              "still holding what it read");
     is($stored->(),      ['b', 'elsewhere'], "and nothing was written");
 };
 
@@ -359,8 +424,8 @@ subtest update_with_sql => sub {
     my $v = $row->field('v');
     undef $watch;
 
-    is($v, '5!', "A field changed with sql() reads the database's new value");
-    is(scalar(@sql), 1, "in one statement");
+    is($v,           '5!', "A field changed with sql() reads the database's new value");
+    is(scalar(@sql), 1,    "in one statement");
     like($sql[0], qr/^UPDATE .* RETURNING /, "an UPDATE that reads it back");
 };
 

@@ -1,0 +1,80 @@
+{
+  "abstract": "Pure-Perl lossless binary EXIF, GPS IFD, XMP, IPTC, and metadata chunk sanitizer for JPEG, PNG, and WebP containers",
+  "author": [
+    "Islam Ayoub <info@utilvo.com>"
+  ],
+  "dynamic_config": 0,
+  "generated_by": "ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010",
+  "keywords": [
+    "exif",
+    "gps",
+    "privacy",
+    "jpeg",
+    "png",
+    "webp",
+    "metadata",
+    "sanitizer",
+    "deidentification"
+  ],
+  "license": [
+    "mit"
+  ],
+  "meta-spec": {
+    "url": "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+    "version": 2
+  },
+  "name": "Image-Privacy-ByteSanitizer",
+  "no_index": {
+    "directory": [
+      "t",
+      "inc"
+    ]
+  },
+  "prereqs": {
+    "build": {
+      "requires": {
+        "ExtUtils::MakeMaker": "0"
+      }
+    },
+    "configure": {
+      "requires": {
+        "ExtUtils::MakeMaker": "0"
+      }
+    },
+    "runtime": {
+      "requires": {
+        "Carp": "0",
+        "Getopt::Long": "0",
+        "JSON::PP": "0",
+        "perl": "5.014",
+        "Digest::SHA": "0"
+      }
+    },
+    "test": {
+      "requires": {
+        "File::Temp": "0",
+        "Test::More": "0.98"
+      }
+    }
+  },
+  "provides": {
+    "Image::Privacy::ByteSanitizer": {
+      "file": "lib/Image/Privacy/ByteSanitizer.pm",
+      "version": "1.00"
+    }
+  },
+  "release_status": "stable",
+  "resources": {
+    "bugtracker": {
+      "web": "https://git.sr.ht/~utilvo/image-privacy-sanitizer"
+    },
+    "homepage": "https://utilvo.com/image-tools",
+    "repository": {
+      "type": "git",
+      "url": "https://git.sr.ht/~utilvo/image-privacy-sanitizer",
+      "web": "https://git.sr.ht/~utilvo/image-privacy-sanitizer"
+    }
+  },
+  "version": "1.00",
+  "x_authority": "cpan:UTILVO"
+}

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::DateTime;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Carp qw/croak/;
 use Hash::Util::FieldHash qw/fieldhash/;
@@ -23,60 +23,17 @@ DBIx::QuickORM::Type::DateTime - Date and timestamp fields as DateTime objects.
 
 =head1 DESCRIPTION
 
-Inflates date, timestamp (or datetime), and timestamp with time zone fields
-into L<DateTime> objects, each wrapped in a
-L<DBIx::QuickORM::Type::DateTime::Lazy> that builds the DateTime only when it
-is used. Call DateTime methods on its C<datetime> (a copy to change) or
-C<datetime_ref> (read only).
-
-Dates and timestamps without a zone are floating wall clocks, kept as
-stored. They inflate to floating DateTimes, unless the stored text carries an
-offset (SQLite text such as C<2024-02-03T04:05:06Z>, read by
-L<DateTime::Format::ISO8601>), which keeps that zone. A DateTime is written
-as its own wall clock, whatever its zone: nothing converts them. A wall clock
-the ORM's zone skips (a daylight saving gap) still works.X<banned-words-ok>
-
-A timestamp with time zone keeps its offset both ways. PostgreSQL and DuckDB
-store the instant, so it comes back in another offset, as the same instant. A
-floating DateTime written to one is taken to be in the ORM's C<time_zone>.
-
-On MySQL and MariaDB, C<TIMESTAMP> is the timestamp with time zone: the
-server stores the instant and reads and writes it in the session zone, the
-ORM's C<time_zone>. A DateTime is converted to that zone when written, and a
-value comes back in it. C<DATETIME> is the one without a zone.
-
-A MySQL or MariaDB C<TIMESTAMP> in the hour a daylight saving zone repeats
-(clocks set back) is ambiguous: the session zone cannot say which of the two
-instants it is, so it may read back an hour off. For exact instants keep the
-ORM's C<time_zone> at its default, C<UTC>, and convert for display with
-C<< $value->datetime->set_time_zone($zone) >>.
-
-L<DateTime::Format::MySQL> 0.08 silently ignores an offset after fractional
-seconds: C<'2024-02-03 15:05:06.12-07:00'> reads as 15:05:06.12 with no zone.
-Pass such a value (a primary key given as text, say) as a DateTime, or without
-the fraction. This is reported upstream.
-
-C<time> and C<interval> fields are left alone: a MySQL C<TIME> is a duration,
-not a time of day.
-
-Only a DateTime (a lazy value counts) is deflated. A plain string is sent as
-given, so it must already be in a form the database accepts.
-
-Values are parsed and formatted by the Format classes the dialect names (see
-C<datetime_format> in L<DBIx::QuickORM::Dialect>): L<DateTime::Format::Pg> on
-PostgreSQL and DuckDB, L<DateTime::Format::MySQL> on MySQL and MariaDB.
-
-Text the dialect's parser cannot read goes to L<DateTime::Format::ISO8601>,
-then to the ORM's C<datetime_parsers> in order. The first DateTime wins. Text
-none of them reads croaks when the DateTime is built.
-
-On SQLite, values are parsed by L<DateTime::Format::Pg> and written by this
-type as C<YYYY-MM-DD HH:MM:SS.fraction+HH:MM>. The fraction appears only when
-there is one, and the offset only for a timestamp with time zone. SQLite's
-date functions need the colon in the offset. SQLite stores whatever is sent,
-and its C<CURRENT_TIMESTAMP> is in UTC whatever the ORM's zone.
+A field type for date, timestamp, and timestamp with time zone fields. It
+inflates each value to a L<DBIx::QuickORM::Type::DateTime::Lazy>, which builds
+the L<DateTime> the first time it is used, and deflates a DateTime into the
+form the database takes.
 
 =head1 SYNOPSIS
+
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
 
     use DateTime;
 
@@ -91,33 +48,137 @@ and its C<CURRENT_TIMESTAMP> is in UTC whatever the ORM's zone.
         },
     );
 
-    my $when = $ann->field('created');             # date and timestamp fields are typed by default
+    my $when = $ann->field('created');             # a lazy DateTime
     my $year = $when->datetime_ref->year;          # 2024
     my $next = $when->datetime->add(days => 1);    # a copy, so $when is unchanged
     $ann->update({created => $next});
 
-=head1 PUBLIC METHODS
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Dates and timestamps without a zone are floating wall clocks. The type keeps them as stored and never converts them.
+
+=item 2.
+
+If the stored text has an offset (SQLite's C<2024-02-03T04:05:06Z>), the DateTime keeps that zone.
+
+=item 3.
+
+A timestamp with time zone keeps its offset when read and when written. If you write a floating DateTime to one, the type takes it to be in the ORM's C<time_zone>.
+
+=item 4.
+
+PostgreSQL and DuckDB store the instant, so a value may come back in another offset.
+
+=item 5.
+
+On MySQL and MariaDB, C<TIMESTAMP> is the type with a time zone, and the type reads and writes it in the ORM's C<time_zone>. C<DATETIME> has no time zone.
+
+=item 6.
+
+If a MySQL or MariaDB C<TIMESTAMP> falls in the hour a zone repeats (when clocks are set back), it may read back an hour off. Keep C<time_zone> at C<UTC> for exact instants.
+
+=item 7.
+
+L<DateTime::Format::MySQL> 0.08 ignores an offset after fractional seconds. Pass such a value as a DateTime.
+
+=item 8.
+
+C<time> and C<interval> fields are left alone.
+
+=item 9.
+
+The type deflates only a DateTime, lazy or not, in writes and in C<where()> alike. A plain string is sent as given.
+
+=item 10.
+
+If the dialect's parser cannot read the text, the type tries L<DateTime::Format::ISO8601>, then the ORM's C<datetime_parsers>. If none of them can read it, building the DateTime croaks.
+
+=item 11.
+
+On SQLite, values are written as C<YYYY-MM-DD HH:MM:SS>. A C<.fraction> follows only when the seconds have one, and a C<+HH:MM> only for a timestamp with time zone. A date is written as C<YYYY-MM-DD>.
+
+=item 12.
+
+SQLite's C<CURRENT_TIMESTAMP> is UTC whatever the ORM's zone.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::ScanOverrides/"TIME ZONES">.
+
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
 =item @types = $type->base_types
 
-C<date>, C<datetime>, C<timestamp>, C<timestamptz>, C<timestamp without time
-zone>, and C<timestamp with time zone>.
+Returns the database types that C<autotype> gives this type to.
+
+    my @types = DBIx::QuickORM::Type::DateTime->base_types;
+    # ('date', 'datetime', 'timestamp', 'timestamptz',
+    #  'timestamp without time zone', 'timestamp with time zone')
 
 =item $bool = $type->is_inflated($value)
 
-True for a DateTime, including a lazy value. A lazy value is not parsed to
-answer.
+Returns true for a DateTime or a lazy value. Answering does not parse a lazy
+value.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$value - Required: A value about to be sent.
+
+=back
+
+    my $dt   = DBIx::QuickORM::Type::DateTime->is_inflated(DateTime->now);    # 1
+    my $text = DBIx::QuickORM::Type::DateTime->is_inflated('2024-02-03');     # 0
+
+=item $bool = $type->deflate_in_queries
+
+Returns true, so a DateTime given to C<where()> is written in the column's
+format and zone.
+
+    my $cutoff = DateTime->new(year => 2024, month => 6, day => 1);
+    my @before = $orm->handle('users')->where({created => {'<' => $cutoff}})->all;
 
 =item $bool = $type->inflated_is_immutable_for_cache
 
-True: nothing changes a lazy value, and its C<datetime> is a copy.
+Returns true. Readers share one lazy value, and C<datetime()> on it returns a
+copy.
+
+    my $shared = DBIx::QuickORM::Type::DateTime->inflated_is_immutable_for_cache;    # 1
 
 =item $db_type = $type->db_type_for($dialect)
 
-C<timestamptz> on PostgreSQL and DuckDB, C<datetime(6)> on MySQL and MariaDB,
-C<datetime> on SQLite.
+Returns the column type for schema building and temporary tables.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$dialect - Required: Instance of L<DBIx::QuickORM::Dialect>.
+
+=back
+
+    my $db_type = DBIx::QuickORM::Type::DateTime->db_type_for($orm->connection->dialect);    # 'timestamptz'
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The column type is C<timestamptz> on PostgreSQL and DuckDB, C<datetime(6)> on MySQL and MariaDB, and C<datetime> on SQLite.
+
+=back
 
 =back
 
@@ -127,6 +188,7 @@ my %DB_TYPE = (PostgreSQL => 'timestamptz', DuckDB => 'timestamptz', MySQL => 'd
 
 sub base_types                      { ('date', 'datetime', 'timestamp', 'timestamptz', 'timestamp without time zone', 'timestamp with time zone') }
 sub is_inflated                     { blessed($_[1]) && ($_[1]->isa('DateTime') || $_[1]->isa('DBIx::QuickORM::Type::DateTime::Lazy')) ? 1 : 0 }
+sub deflate_in_queries              { 1 }
 sub inflated_is_immutable_for_cache { 1 }
 sub db_type_for                     { $DB_TYPE{$_[1]->name} }
 
@@ -136,7 +198,28 @@ sub db_type_for                     { $DB_TYPE{$_[1]->name} }
 
 =item $lazy = $type->inflate($raw, \%field, $conn)
 
-A L<DBIx::QuickORM::Type::DateTime::Lazy> over the raw string.
+Returns a L<DBIx::QuickORM::Type::DateTime::Lazy> over the raw text.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$raw - Required: The stored text.
+
+=item 2.
+
+\%field - Required: The field's record. Its C<type> key picks date, timestamp, or timestamp with time zone.
+
+=item 3.
+
+$conn - Required: The L<DBIx::QuickORM::Connection>, which provides the dialect, C<time_zone>, and C<datetime_parsers>.
+
+=back
+
+    my $lazy = DBIx::QuickORM::Type::DateTime->inflate('2024-02-03 04:05:06', {type => 'timestamp'}, $orm->connection);
+    my $hour = $lazy->datetime_ref->hour;    # 4
 
 =back
 
@@ -162,9 +245,44 @@ sub inflate {
 
 =item $raw = $type->deflate($datetime, \%field, $conn)
 
-The DateTime formatted for the field. A date keeps only its date.
+Returns the DateTime formatted for the field. For a date field it keeps only
+the date.
 
-Croaks for anything but a DateTime.
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$datetime - Required: A DateTime or a lazy value.
+
+=item 2.
+
+\%field - Required: The field's record.
+
+=item 3.
+
+$conn - Required: The L<DBIx::QuickORM::Connection>.
+
+=back
+
+    my $dt = DateTime->new(
+        year  => 2024,
+        month => 2,
+        day   => 3,
+        hour  => 4,
+    );
+    my $day = DBIx::QuickORM::Type::DateTime->deflate($dt, {type => 'date'}, $orm->connection);    # '2024-02-03'
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks if given anything but a DateTime or a lazy value.
+
+=back
 
 =back
 
@@ -185,8 +303,25 @@ sub deflate {
 
 =item $key = $type->canonical_key_value($value, \%field, $conn)
 
-The key form of a value given as database text or as a DateTime (a lazy
-value counts).
+Returns the string the row cache files a key value under.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$value - Required: Database text, a DateTime, or a lazy value.
+
+=item 2.
+
+\%field - Required: The field's record.
+
+=item 3.
+
+$conn - Required: The L<DBIx::QuickORM::Connection>.
+
+=back
 
     my $type = 'DBIx::QuickORM::Type::DateTime';
     my $conn = $orm->connection;
@@ -197,40 +332,38 @@ value counts).
     my $instant = $type->canonical_key_value('2024-02-03 04:05:06-07', {type => 'timestamptz'}, $conn);
     # 2024-02-03T11:05:06.000000000Z
 
-    # no offset: taken to be in the ORM's time_zone, UTC by default
+    # with no offset, the value is taken to be in the ORM's time_zone (UTC by default)
     my $utc = $type->canonical_key_value('2024-02-03 04:05:06', {type => 'timestamptz'}, $conn);
     # 2024-02-03T04:05:06.000000000Z
 
     my $day = $type->canonical_key_value('2024-02-03', {type => 'date'}, $conn);
     # 2024-02-03
 
-Database text is parsed as C<inflate> parses it.
+B<NOTES:>
 
 =over 4
 
-=item *
+=item 1.
 
-A timestamp with time zone gives its UTC instant: C<YYYY-MM-DDTHH:MM:SS.nnnnnnnnnZ>.
+For a timestamp with time zone the key is the UTC instant. For a timestamp it is the wall clock, and for a date it is C<YYYY-MM-DD>.
 
-=item *
+=item 2.
 
-A timestamp without one gives its wall clock as it is, the same without the
-C<Z>.
+If a DateTime with a zone is given for a date or timestamp field, the key is its own wall clock, as C<deflate()> writes it.
 
-=item *
+=item 3.
 
-A date gives C<YYYY-MM-DD>.
+The fraction always has nine digits.
+
+=item 4.
+
+If a DateTime is more precise than the field stores, its key does not match the key of the stored, rounded value.
+
+=item 5.
+
+On DuckDB, if the fraction has a leading zero, the keys do not match either, because DBD::DuckDB prints 500 microseconds as C<.500>.
 
 =back
-
-A date or timestamp given as a DateTime with a zone gives its own wall clock,
-as C<deflate> writes it.
-
-The fraction always has nine digits, the nanoseconds a DateTime holds.
-
-A DateTime finer than the column stores is not the key of the stored, rounded
-value. Nor is one whose fraction has a leading zero on DuckDB: DBD::DuckDB
-prints 500 microseconds as C<.500>, which reads back as another instant.
 
 =back
 
@@ -254,37 +387,11 @@ sub canonical_key_value {
     return $dt->ymd . 'T' . $dt->hms . sprintf('.%09d', $dt->nanosecond) . (defined($zone) ? 'Z' : '');
 }
 
-=head1 PRIVATE METHODS
-
-=over 4
-
-=item $value = $type->_unwrap($value)
-
-A lazy value's DateTime (its C<datetime_ref>), or any other value as given.
-
-=back
-
-=cut
-
 sub _unwrap {
     my $class = shift;
     my ($value) = @_;
     return blessed($value) && $value->isa('DBIx::QuickORM::Type::DateTime::Lazy') ? $value->datetime_ref : $value;
 }
-
-=pod
-
-=over 4
-
-=item ($parser, $formatter, $kind) = $type->_facts(\%field, $conn)
-
-The dialect's C<datetime_format> parser and formatter, and the field's
-C<_kind>. Worked out on the first use for a field and dialect, then cached
-per field record.
-
-=back
-
-=cut
 
 # Keyed by field record: [$dialect, $parser, $formatter, $kind].
 fieldhash my %FACTS;
@@ -302,20 +409,6 @@ sub _facts {
     return @{$FACTS{$field}}[1 .. 3];
 }
 
-=pod
-
-=over 4
-
-=item $kind = $type->_kind(\%field, \%instants)
-
-
-C<date>, C<timestamptz>, or C<timestamp>. A base type in C<%instants> (the
-dialect's, from C<datetime_format>) is a C<timestamptz>.
-
-=back
-
-=cut
-
 sub _kind {
     my $class = shift;
     my ($field, $instants) = @_;
@@ -325,39 +418,11 @@ sub _kind {
     return 'timestamp';
 }
 
-=pod
-
-=over 4
-
-=item $zone = $type->_zone($kind, $conn)
-
-The zone a value of this kind is put in when it has none: the ORM's
-C<time_zone> for a timestamp with time zone. Undef for a date or timestamp,
-which stay floating, their wall clock as given.
-
-=back
-
-=cut
-
 sub _zone {
     my $class = shift;
     my ($kind, $conn) = @_;
     return $kind eq 'timestamptz' ? $conn->time_zone : undef;
 }
-
-=pod
-
-=over 4
-
-=item $type->_load_datetime
-
-Loads L<DateTime> and the dialects' formatters. C<_parse> and C<_format> call
-it, so loading this type (the default C<autotype> does) does not load them.
-Leaves C<$@> alone.
-
-=back
-
-=cut
 
 sub _load_datetime {
     local $@;
@@ -366,28 +431,6 @@ sub _load_datetime {
     require DateTime::Format::MySQL;
     require DateTime::Format::Pg;
 }
-
-=pod
-
-=over 4
-
-=item $dt = $type->_parse($parser, \@parsers, $kind, $raw, $zone, \%field)
-
-The DateTime for a raw value. One without a zone of its own is put in
-C<$zone>, keeping its wall clock. An undef C<$zone> leaves it floating.
-
-Tries the dialect's C<$parser>, then L<DateTime::Format::ISO8601>, then each
-of C<@parsers> (the ORM's C<datetime_parsers>). A parser fails by returning
-undef or dying. The first DateTime wins, and the caller's C<$@> is left
-alone. Croaks when one returns anything else, and when none reads the text,
-naming the field when C<%field> has its C<table> and C<name>.
-
-C<parse_datetime> stands in for any method the dialect's parser lacks
-(L<DateTime::Format::MySQL> has no C<parse_timestamptz>).
-
-=back
-
-=cut
 
 sub _parse {
     my $class = shift;
@@ -413,26 +456,8 @@ sub _parse {
         return $dt;
     }
 
-    croak "Cannot parse '$raw' as a $kind" . $class->_for_field($field) . ": add a parser that reads it to the ORM's datetime_parsers, or leave the field untyped with types => {\$table => {\$field => undef}}";
+    croak "Cannot parse '$raw' as a $kind" . $class->_for_field($field) . ". Add a parser that reads it to 'datetime_parsers', or leave the field untyped with types => {\$table => {\$field => undef}}";
 }
-
-=pod
-
-=over 4
-
-=item $raw = $type->_format($formatter, $kind, $dt, $zone)
-
-The database form of a DateTime, its wall clock as it is. A floating one is
-put in C<$zone> first, when C<$zone> is defined.
-
-C<format_datetime> stands in for a method the formatter lacks. It writes no
-offset, so a C<timestamptz> is then converted to C<$zone>, the session's zone
-(L<DateTime::Format::MySQL> has no C<format_timestamptz>). An undef
-C<$formatter> means C<_format_own>.
-
-=back
-
-=cut
 
 sub _format {
     my $class = shift;
@@ -448,18 +473,6 @@ sub _format {
     $dt->set_time_zone($zone)       if $kind eq 'timestamptz';
     return $formatter->format_datetime($dt);
 }
-
-=pod
-
-=over 4
-
-=item $raw = $type->_format_own($kind, $dt)
-
-This type's own form of a DateTime already in its zone, used for SQLite.
-
-=back
-
-=cut
 
 sub _format_own {
     my $class = shift;

@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::PSBT::FieldType;
-$Bitcoin::Crypto::PSBT::FieldType::VERSION = '4.005';
+$Bitcoin::Crypto::PSBT::FieldType::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -9,13 +9,14 @@ use List::Util qw(any notall);
 
 use Bitcoin::Crypto qw(btc_extpub btc_pub btc_transaction btc_script btc_tapscript btc_script_tree);
 use Bitcoin::Crypto::Transaction::Output;
-use Bitcoin::Crypto::Constants qw(:transaction);
-use Bitcoin::Crypto::Exception;
-use Bitcoin::Crypto::Util::Internal qw(pack_compactsize unpack_compactsize lift_x);
-use Bitcoin::Crypto::Helpers qw(encode_64bit decode_64bit die_no_trace);
-use Bitcoin::Crypto::Types -types;
+use Bitcoin::Crypto::Script::Tree::Leaf;
 use Bitcoin::Crypto::Transaction::ControlBlock;
 use Bitcoin::Crypto::DerivationPath;
+use Bitcoin::Crypto::Constants qw(:transaction);
+use Bitcoin::Crypto::Exception;
+use Bitcoin::Crypto::Util::Internal qw(pack_compactsize unpack_compactsize pack_array unpack_array lift_x);
+use Bitcoin::Crypto::Helpers qw(encode_64bit decode_64bit die_no_trace);
+use Bitcoin::Crypto::Types -types;
 
 use constant {
 	REQUIRED => 'required',
@@ -310,9 +311,9 @@ my %types = (
 			my $hash = ($sig->(@_))[0];
 
 			my $raw = $hash->{raw_value} // 0;
-			$raw |= 0x01 if $hash->{inputs_modifiable};
-			$raw |= 0x02 if $hash->{outputs_modifiable};
-			$raw |= 0x04 if $hash->{has_sighash_single};
+			$raw = $hash->{inputs_modifiable} ? $raw | 0x01 : $raw & ~0x01;
+			$raw = $hash->{outputs_modifiable} ? $raw | 0x02 : $raw & ~0x02;
+			$raw = $hash->{has_sighash_single} ? $raw | 0x04 : $raw & ~0x04;
 
 			return pack 'C', $raw;
 		},
@@ -434,13 +435,22 @@ my %types = (
 
 	PSBT_IN_FINAL_SCRIPTWITNESS => {
 		code => 0x08,
-		value_data => "Bytestring value",
+		value_data => "Array reference, representing witness stack",
+		serializer => sub {
+			state $sig = signature(positional => [ArrayRef [ByteStr]]);
+			my ($array) = $sig->(@_);
+
+			return pack_array $array;
+		},
+		deserializer => sub { unpack_array shift },
 		version_status => {
 			0 => AVAILABLE,
 			2 => AVAILABLE,
 		},
 	},
 
+	# NOTE: this comes from BIP127 which isn't technically implemented, but no
+	# harm in keeping it anyway
 	PSBT_IN_POR_COMMITMENT => {
 		code => 0x09,
 		value_data => "Bytestring value",
@@ -526,7 +536,7 @@ my %types = (
 		%uint_32bitLE_serializers,
 		validator => sub {
 			my ($value) = @_;
-			die_no_trace 'must be greather than or equal to '
+			die_no_trace 'must be greater than or equal to '
 				. LOCKTIME_HEIGHT_THRESHOLD
 				if $value < LOCKTIME_HEIGHT_THRESHOLD;
 		},
@@ -613,12 +623,12 @@ my %types = (
 			return Bitcoin::Crypto::Transaction::ControlBlock->from_serialized($val);
 		},
 		value_data =>
-			"Array reference, where the first item is Bitcoin::Crypto::Script and second element is a leaf version number",
+			"Instance of Bitcoin::Crypto::Script::Tree::Leaf (with script and leaf version)",
 		serializer => sub {
-			state $sig = signature(positional => [BitcoinScript, PositiveOrZeroInt]);
-			my ($script, $leaf_version) = $sig->(@{$_[0]});
+			state $sig = signature(positional => [InstanceOf ['Bitcoin::Crypto::Script::Tree::Leaf']]);
+			my ($leaf) = $sig->(@_);
 
-			return $script->to_serialized . pack 'C', $leaf_version;
+			return $leaf->script->to_serialized . pack 'C', $leaf->leaf_version;
 		},
 		deserializer => sub {
 			my $val = shift;
@@ -627,10 +637,19 @@ my %types = (
 			my $script_raw = $val;
 
 			# NOTE: we assume here that future leaf versions will also use tapscript
-			return [
-				btc_tapscript->from_serialized($script_raw),
-				$leaf_version,
-			];
+			return Bitcoin::Crypto::Script::Tree::Leaf->new(
+				script => btc_tapscript->from_serialized($script_raw),
+				leaf_version => $leaf_version,
+			);
+		},
+		validator => sub {
+			my ($key, $value) = @_;
+
+			die_no_trace 'leaf object must have leaf_version'
+				unless $value->has_leaf_version;
+
+			die_no_trace 'leaf object must have script'
+				unless $value->has_script;
 		},
 		version_status => {
 			0 => AVAILABLE,
@@ -754,21 +773,21 @@ my %types = (
 			my $tree = ($sig->(@_))[0];
 
 			my @list;
-			my $action = sub {
-				my ($value, $depth) = @_;
-
+			foreach my $leaf (@{$tree->get_leaves}) {
 				die_no_trace 'tree must have all its leaves unhashed'
-					unless defined $value->{script};
+					unless $leaf->has_script && $leaf->has_leaf_version;
 
-				my $serialized = $value->{script}->to_serialized;
+				# this should always be the case, but check nonetheless
+				die_no_trace 'tree must have depth set for its leaves'
+					unless $leaf->has_depth;
 
-				push @list, pack('C', $depth)
-					. pack('C', $value->{leaf_version})
+				my $serialized = $leaf->script->to_serialized;
+
+				push @list, pack('C', $leaf->depth)
+					. pack('C', $leaf->leaf_version)
 					. pack_compactsize(length $serialized)
 					. $serialized;
-			};
-
-			$tree->_traverse(undef, $action);
+			}
 
 			return join '', @list;
 
@@ -797,7 +816,7 @@ my %types = (
 					script => btc_tapscript->from_serialized($script_raw),
 				};
 
-				while ($#stack > $depth) {
+				while ($#stack > $depth || (@stack && @{$stack[-1]} == 2)) {
 					pop @stack;
 				}
 

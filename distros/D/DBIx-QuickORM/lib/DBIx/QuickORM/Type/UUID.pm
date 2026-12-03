@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::UUID;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Carp qw/croak/;
 use UUID();
@@ -20,54 +20,86 @@ DBIx::QuickORM::Type::UUID - UUIDs stored as text or as 16 bytes.
 
 =head1 DESCRIPTION
 
-The inflated form is the 36-character string. A field of C<binary> affinity
-(C<binary(16)>, C<bytea>, C<BLOB>) stores the 16 bytes. Any other field,
-including a native C<uuid> column, stores the string as given.
-
-A primary key field of this type that an insert leaves out gets a new
-version 7 UUID, unless the database fills the column and can return it
-with C<RETURNING> (so on MySQL it is generated). The field's
-C<generate> hint changes that (see
-L<DBIx::QuickORM::Role::Type/Field hints>).
+A field type whose inflated form is the 36-character UUID string. A binary
+field stores the 16 bytes. Any other field, including a native C<uuid> one,
+stores the string. The type can also generate version 7 UUIDs for primary keys.
 
 =head1 SYNOPSIS
 
-    # CREATE TABLE sessions (id UUID PRIMARY KEY, owner_uuid BYTEA)
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
 
-    my $uuid    = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
-    my $session = $orm->insert(
-        sessions => {
-            id         => $uuid,
-            owner_uuid => $uuid,
+=for highlighter language=perl
+
+    my $uuid = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
+    my $ann  = $orm->insert(
+        users => {
+            name => 'Ann',
+            uuid => $uuid,
         },
     );
 
-    my $sid   = $session->field('id');            # the string, from a native uuid column
-    my $owner = $session->field('owner_uuid');    # the string, stored as 16 bytes
+    my $same = $ann->field('uuid');    # $uuid, a plain string
 
-    my $fresh = $orm->insert(sessions => {owner_uuid => $uuid});    # id gets a new version 7 UUID
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If an insert leaves out a primary key of this type, the key gets a new version 7 UUID, unless the database fills it and can return it.
+
+=item 2.
+
+The field's C<generate> hint changes that (see L<DBIx::QuickORM::Manual::Keys/"GENERATED KEYS">).
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::Values>.
 
 =cut
 
 my $UUID = qr/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i;
 
-=head1 PUBLIC METHODS
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
 =item @types = $type->base_types
 
-C<uuid>.
+Returns C<uuid>, the one database type that C<autotype> gives this type to.
+
+    my @types = DBIx::QuickORM::Type::UUID->base_types;    # ('uuid')
 
 =item $bool = $type->inflated_is_immutable_for_cache
 
-True: a UUID inflates to a plain string.
+Returns true. A UUID inflates to a plain string, so readers share it.
+
+    my $shared = DBIx::QuickORM::Type::UUID->inflated_is_immutable_for_cache;    # 1
+
+=item $bool = $type->deflate_in_queries
+
+Returns true, so a UUID string given to C<where()> matches a binary field's 16
+bytes.
+
+    my $ann = $orm->handle('users')->where({uuid => '0190a6e8-1d2c-7c3b-9f00-123456789abc'})->first;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+A value that is not a UUID string, such as the 16 bytes themselves, is sent as given.
+
+=back
 
 =back
 
 =cut
 
 sub base_types                      { 'uuid' }
+sub deflate_in_queries              { 1 }
 sub inflated_is_immutable_for_cache { 1 }
 
 =pod
@@ -76,8 +108,33 @@ sub inflated_is_immutable_for_cache { 1 }
 
 =item $db_type = $type->db_type_for($dialect)
 
-C<uuid> where the database has the type (PostgreSQL, SQLite as a declared
-name, DuckDB, MariaDB 10.7 and later), else C<binary(16)>.
+Returns the column type for schema building and temporary tables.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$dialect - Required: Instance of L<DBIx::QuickORM::Dialect>.
+
+=back
+
+    my $db_type = DBIx::QuickORM::Type::UUID->db_type_for($orm->connection->dialect);    # 'uuid'
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The column type is C<uuid> on PostgreSQL, SQLite, DuckDB, and MariaDB 10.7 and later.
+
+=item 2.
+
+The column type is C<binary(16)> on MySQL and older MariaDB.
+
+=back
 
 =back
 
@@ -98,7 +155,20 @@ sub db_type_for {
 
 =item $bool = $type->is_inflated($value)
 
-True for a 36-character UUID string.
+Returns true for a 36-character UUID string.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$value - Required: A plain value about to be sent.
+
+=back
+
+    my $yes = DBIx::QuickORM::Type::UUID->is_inflated('0190a6e8-1d2c-7c3b-9f00-123456789abc');    # 1
+    my $no  = DBIx::QuickORM::Type::UUID->is_inflated('not a uuid');                              # 0
 
 =back
 
@@ -116,11 +186,46 @@ sub is_inflated {
 
 =item $bool = $type->matches($field_name, \%field, $dialect)
 
-True for a field named C<uuid>, C<..._uuid>, C<uuid_...>, or C<..._uuid_...>
-that can hold one: C<binary> affinity of size 16 or no size, or C<string>
-affinity of size 36 or no size.
+Returns true for a field named C<uuid>, C<..._uuid>, C<uuid_...>, or
+C<..._uuid_...> that can hold a UUID.
 
-C<uuid_count int> is not a UUID.
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$field_name - Required: The field's name.
+
+=item 2.
+
+\%field - Required: The field's record. Only C<affinity> and C<size> are used.
+
+=item 3.
+
+$dialect - Optional: Not used.
+
+=back
+
+    my $owner = DBIx::QuickORM::Type::UUID->matches(
+        'owner_uuid',
+        {
+            affinity => 'binary',
+            size     => 16,
+        },
+    );    # 1
+
+    my $count = DBIx::QuickORM::Type::UUID->matches('uuid_count', {affinity => 'numeric'});    # 0
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+A field can hold a UUID if it has C<binary> affinity and size 16, C<string> affinity and size 36, or either affinity and no size.
+
+=back
 
 =back
 
@@ -144,11 +249,44 @@ sub matches {
 
 =item $uuid = $type->inflate($raw, \%field, $conn)
 
-The lowercase string for the 16 bytes of a binary field, or text as stored.
-The example under C<deflate> shows both.
+For a binary field, returns the lowercase string for the 16 bytes. For any
+other field, returns the text as stored.
 
-A binary value that is not 16 bytes croaks, naming the field when its
-record has its C<table> and C<name>.
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$raw - Required: The stored value.
+
+=item 2.
+
+\%field - Required: The field's record. Only C<affinity> is read, plus C<table> and C<name> for error messages.
+
+=item 3.
+
+$conn - Optional: Not used.
+
+=back
+
+    my $type = 'DBIx::QuickORM::Type::UUID';
+    my $uuid = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
+
+    my $bytes = $type->deflate($uuid, {affinity => 'binary'});     # 16 bytes
+    my $back  = $type->inflate($bytes, {affinity => 'binary'});    # $uuid again
+
+    my $text = $type->inflate($uuid, {affinity => 'string'});      # $uuid as stored
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks if a binary value is not 16 bytes.
+
+=back
 
 =back
 
@@ -172,7 +310,20 @@ sub inflate {
 
 =item $bool = $type->inflate_is_identity(\%field)
 
-True for a text field, which C<inflate> returns as stored.
+Returns true for a text field, since C<inflate()> returns its value as stored.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+\%field - Required: The field's record. Only C<affinity> is used.
+
+=back
+
+    my $text   = DBIx::QuickORM::Type::UUID->inflate_is_identity({affinity => 'string'});    # 1
+    my $binary = DBIx::QuickORM::Type::UUID->inflate_is_identity({affinity => 'binary'});    # 0
 
 =back
 
@@ -186,19 +337,46 @@ sub inflate_is_identity { ($_[1]->{affinity} // '') ne 'binary' ? 1 : 0 }
 
 =item $raw = $type->deflate($uuid, \%field, $conn)
 
-The 16 bytes for a binary field, or the value as given for any other field.
+For a binary field, returns the 16 bytes. For any other field, returns the
+value as given.
 
-    my $uuid = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$uuid - Required: The UUID string.
+
+=item 2.
+
+\%field - Required: The field's record. Only C<affinity> is read, plus C<table> and C<name> for error messages.
+
+=item 3.
+
+$conn - Optional: Not used.
+
+=back
+
     my $type = 'DBIx::QuickORM::Type::UUID';
+    my $uuid = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
 
     my $bytes = $type->deflate($uuid, {affinity => 'binary'});    # 16 bytes
-    my $back  = $type->inflate($bytes, {affinity => 'binary'});   # $uuid again
+    my $text  = $type->deflate($uuid, {affinity => 'string'});    # $uuid as given
 
-    my $text = $type->deflate($uuid, {affinity => 'string'});     # $uuid as given
-    my $same = $type->inflate($text, {affinity => 'string'});     # $uuid as stored
+B<NOTES:>
 
-A reference croaks. For a binary field, so does anything but a UUID string.
-The croak names the field when its record has its C<table> and C<name>.
+=over 4
+
+=item 1.
+
+Croaks if given a reference.
+
+=item 2.
+
+For a binary field, croaks if given anything but a UUID string.
+
+=back
 
 =back
 
@@ -223,7 +401,19 @@ sub deflate {
 
 =item $uuid = $type->generate_key_value(\%field, $conn)
 
-A new version 7 UUID string, from L<UUID/uuid7>.
+Returns a new version 7 UUID string, made by L<UUID/uuid7>.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+\%field, $conn - Optional: Not used.
+
+=back
+
+    my $new = DBIx::QuickORM::Type::UUID->generate_key_value;
 
 =back
 
@@ -237,7 +427,21 @@ sub generate_key_value { UUID::uuid7() }
 
 =item $key = $type->canonical_key_value($value, \%field, $conn)
 
-The lowercase hyphenated string for a key value.
+Returns the lowercase string the row cache files a key value under.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$value - Required: The UUID string in any case, or its 16 bytes.
+
+=item 2.
+
+\%field, $conn - Optional: Not used.
+
+=back
 
     my $type = 'DBIx::QuickORM::Type::UUID';
     my $uuid = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
@@ -247,9 +451,19 @@ The lowercase hyphenated string for a key value.
     my $from_upper = $type->canonical_key_value(uc $uuid);
     my $from_bytes = $type->canonical_key_value($type->deflate($uuid, {affinity => 'binary'}));
 
-The value may be that string, in upper case, or 16 bytes, told apart by
-length alone (the digits are not checked). Any other length is returned as
-given.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The type tells the forms apart by length alone, and does not check the digits.
+
+=item 2.
+
+If the value has any other length, it is returned as given.
+
+=back
 
 =back
 

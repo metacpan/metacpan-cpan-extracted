@@ -17,7 +17,7 @@ $dbh->do("INSERT INTO a (id, b1, b2) VALUES (1, 1, 2)");
 my $orm = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, fks => {a => {b => [{b1 => 'id'}, {b2 => 'id'}]}});
 my $row = $orm->refresh_row('a', {id => 1});
 
-like(dies { $orm->follow_fk(a => $row, 'b') }, qr/^There is more than one foreign key between 'a' and 'b'; choose one with 'link'/, "Two keys without a link croak");
+like(dies { $orm->follow_fk(a => $row, 'b') }, qr/^There is more than one foreign key between 'a' and 'b'\. Choose one with 'link'/, "Two keys without a link croak");
 is($orm->follow_fk(a => $row, 'b', link => {b1 => 'id'})->only->{id}, 1, "a link chooses one");
 is($orm->follow_fk(a => $row, 'b', link => {b2 => 'id'})->only->{id}, 2, "or the other");
 like(dies { $orm->follow_fk(a => $row, 'b', link => {b1 => 'code'}) }, qr/^The link \(b1 => code\) matches no foreign key between 'a' and 'b'/, "A link that matches no key croaks");
@@ -37,7 +37,7 @@ is($null->where, {'b.id' => object { call kind => 'sql'; call value => 'IS NULL 
 is($null->state, 'single',                                                                     "and keeps the link's state");
 is([$null->all], [],                                                                           "so it matches nothing");
 
-my $data = $orm->db_map->tables;
+my $data = $orm->db_map->dump;
 $data->{a}->{fk}->{ghost} = [{b1 => 'id'}];
 my $ghostly = DBIx::QuickORM->new(dbh => $dbh, db_map => $data);
 like(dies { $ghostly->follow_fk(a => {id => 1}, 'ghost') }, qr/^'a' has a foreign key to 'ghost', which is not in the database map/, "A key to a table outside the map croaks");

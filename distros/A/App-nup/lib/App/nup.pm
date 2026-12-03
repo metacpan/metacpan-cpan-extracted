@@ -1,6 +1,6 @@
 package App::nup;
 
-our $VERSION = "1.26";
+our $VERSION = "1.27";
 
 1;
 =encoding utf-8
@@ -56,7 +56,7 @@ nup - n-up, multi-column paged output for commands and files
 
 =head1 VERSION
 
-Version 1.26
+Version 1.27
 
 =cut
 =head1 DESCRIPTION
@@ -250,8 +250,9 @@ the ends; C<g> and C<G> go to the first and the last line.
     nup -L *.txt
 
 With C<--no-paginate> and one input, which has nothing to put on the
-right, this option is ignored.  It cannot be used with rows (C<-R>,
-C<-C2,2>, C<-G>) or PDF output (C<-T>, C<-o> with C<.pdf>).
+right, and with C<-o>, which writes the pages as without it, this
+option is ignored.  It cannot be used with rows (C<-R>, C<-C2,2>,
+C<-G>) or PDF output (C<-T>).
 C<--auto-paginate> is ignored.  The pages are laid out once, for the
 height of the terminal at that time.
 
@@ -575,8 +576,8 @@ which goes on past the end.
 
 =back
 
-C<-L> runs C<less --align-shift --version> to see the version of
-C<less>, and whether it has the option below.
+C<nup> runs C<less> with C<--version> and the options below to see its
+version, and whether it has them.
 
 =head2 The Build in tecolicom/tap
 
@@ -594,6 +595,9 @@ top of the screen, instead of the matching line, so that the pages
 stay in place.  I<N> is the lines of a record; C<-1> is the height
 of the screen less the prompt line, which is the height of the pages
 of C<nup>.  A repeated search goes on from the next record.
+C<nup> adds C<--align-record=-1> when the output has pages and the
+C<less> has it, unless the option is given in the pager command or in
+C<LESS>.
 
 =item B<--align-shift>
 
@@ -621,10 +625,9 @@ the C<less> of Homebrew, which has the same command name:
 
     brew install tecolicom/tap/less
 
-With either, use C<--align-record> for the pages:
+With either, C<--file-size> can be used in place of C<+Gg>:
 
     export NUP_PAGER="less --file-size"
-    export NUP_PAGE_PAGER="less --file-size --align-record=-1"
 
 =head1 ENVIRONMENT
 

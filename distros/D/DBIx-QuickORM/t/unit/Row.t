@@ -50,11 +50,14 @@ subtest fast_bless => sub {
         return [ref($r), map { ($_ => "$r->{$_}") } sort keys %$r];
     };
     my $built = $orm->_row_builder('t')->($data);
-    is($flat->($built), $flat->(DBIx::QuickORM::Row->new(row_data => $data, orm => $orm, table => 't')), "A fast-blessed row is the same as one from new");
+    is($flat->($built), $flat->(DBIx::QuickORM::Row->new(row_data => $data, orm => $orm, table => 't', qorm_table => $orm->db_map->table('t'))), "A fast-blessed row is the same as one from new");
 
     my $init = $orm->_row_builder('t', row_class => 'My::Row::Init')->($data);
     ok($init->{seen}, "A class with an init is built through new");
-    is($orm->_row_builder('t', row_class => undef), undef, "No class: no builder, rows stay hashrefs");
+    my $copy = $orm->_row_builder('t', row_class => undef);
+    ref_is_not($copy->($data), $data, "row_class => undef copies the row data");
+    is($copy->($data),                                              $data, "holding the same fields");
+    is($orm->_row_builder('t', row_class => undef, canonical => 1), undef, "With canonical: no builder, rows stay as they are");
 };
 
 done_testing;

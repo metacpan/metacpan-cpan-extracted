@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Script::Opcode;
-$Bitcoin::Crypto::Script::Opcode::VERSION = '4.005';
+$Bitcoin::Crypto::Script::Opcode::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -16,7 +16,8 @@ use Bitcoin::Crypto::Constants qw(:script :sighash :transaction);
 use Bitcoin::Crypto::Exception;
 use Bitcoin::Crypto::Types -types;
 use Bitcoin::Crypto::Util::Internal qw(hash160 hash256);
-use Bitcoin::Crypto::Helpers qw(standard_push check_strict_public_key check_strict_der_signature die_no_trace);
+use Bitcoin::Crypto::Helpers
+	qw(standard_push check_strict_public_key check_strict_der_signature die_no_trace check_sighash);
 use Bitcoin::Crypto::Transaction::Input;
 
 has param 'name' => (
@@ -209,21 +210,10 @@ sub __checksig
 {
 	my ($runner, $sig, $hashtype, $raw_pubkey, $preimage) = @_;
 
-	state $allowed_sighash = {
-		map { $_ => !!1 } (
-			SIGHASH_ALL,
-			SIGHASH_ALL | SIGHASH_ANYONECANPAY,
-			SIGHASH_SINGLE,
-			SIGHASH_SINGLE | SIGHASH_ANYONECANPAY,
-			SIGHASH_NONE,
-			SIGHASH_NONE | SIGHASH_ANYONECANPAY,
-		)
-	};
-
 	if (defined $hashtype) {
 		$runner->_invalid_script('bad sighash')
 			if $runner->flags->strict_encoding
-			&& !$allowed_sighash->{$hashtype};
+			&& !check_sighash($hashtype);
 
 		$runner->_invalid_script('non-strict DER signature')
 			if $runner->flags->strict_signatures
@@ -635,6 +625,7 @@ sub _OP_TUCK
 
 		$runner->_stack_error unless @$stack >= 2;
 		splice @$stack, -2, 0, $stack->[-1];
+		$class->_verify_stack($runner);
 	};
 }
 
@@ -942,9 +933,9 @@ sub _OP_MIN
 		my $stack = $runner->stack;
 
 		$runner->_stack_error unless @$stack >= 2;
-		my ($first, $second) = splice @$stack, -2, 2;
-		push @$stack, $runner->to_int($first) < $runner->to_int($second)
-			? $first : $second;
+		my ($first, $second) = map { $runner->to_int($_) } splice @$stack, -2, 2;
+		my $smaller = $first < $second ? $first : $second;
+		push @$stack, $runner->from_int($smaller);
 	};
 }
 
@@ -957,9 +948,9 @@ sub _OP_MAX
 		my $stack = $runner->stack;
 
 		$runner->_stack_error unless @$stack >= 2;
-		my ($first, $second) = splice @$stack, -2, 2;
-		push @$stack, $runner->to_int($first) > $runner->to_int($second)
-			? $first : $second;
+		my ($first, $second) = map { $runner->to_int($_) } splice @$stack, -2, 2;
+		my $larger = $first > $second ? $first : $second;
+		push @$stack, $runner->from_int($larger);
 	};
 }
 
@@ -1076,7 +1067,7 @@ sub _OP_CHECKSIG
 		my $result = __checksig($runner, $sig, $hashtype, $raw_pubkey, $preimage);
 
 		$runner->_script_error('non-empty signature verification failed')
-			if !$result && $runner->flags->null_fail && $sig ne '';
+			if !$result && $runner->flags->null_fail && $sig_orig ne '';
 
 		push @$stack, $runner->from_bool($result);
 	};
@@ -1694,12 +1685,13 @@ sub non_push_opcode
 
 sub execute
 {
-	my ($self, @args) = @_;
+	my $self = shift;
 
+	my $runner = $self->runner;
 	die_no_trace $self->name . ' is not implemented'
-		unless $self->implemented;
+		unless $runner;
 
-	return $self->runner->(@args);
+	goto $runner;
 }
 
 sub _make_unknown

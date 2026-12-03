@@ -322,6 +322,11 @@ my @tests_segwit = (
 	},    # Invalid program length
 
 	{
+		case => 'tb1pqqqqp399et2xygdj5xreqhjjvcmzhxw4aywxecjdzew6hylgvsesf3hn0c1',
+		exception => 'Bech32InputFormat'
+	},    # trailing 1
+
+	{
 		case => 'tb1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3q0sL5k7',
 		exception => 'Bech32InputFormat'
 	},    # Mixed case
@@ -390,6 +395,11 @@ my @tests_segwit = (
 		case => 'tb1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vpggkg4j',
 		exception => 'Bech32InputData'
 	},    # Non-zero padding in 8-to-5 conversion
+
+	{
+		case => 'bc1gmk9yu',
+		exception => 'Bech32InputData',
+	},    # empty data part
 );
 
 for my $test (@tests_bech32) {
@@ -432,6 +442,17 @@ for my $test (@tests_segwit) {
 subtest 'old bech32 constants are available (backcompat)' => sub {
 	is Bitcoin::Crypto::Bech32::BECH32, BECH32, 'bech32 ok';
 	is Bitcoin::Crypto::Bech32::BECH32M, BECH32M, 'bech32m ok';
+};
+
+subtest 'encoding should not produce broken bech32' => sub {
+	isa_ok dies { encode_bech32('', [0, 1, 2, 3, 4]) },
+		['Bitcoin::Crypto::Exception::Bech32InputFormat'], 'empty hrp ok';
+
+	isa_ok dies { encode_bech32('a' x 83, [0]) },
+		['Bitcoin::Crypto::Exception::Bech32InputFormat'], 'too long hrp ok';
+
+	isa_ok dies { encode_bech32('a' x 80, [0, 1, 2, 3]) },
+		['Bitcoin::Crypto::Exception::Bech32InputFormat'], 'too long string ok';
 };
 
 done_testing;

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Iterator;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Carp qw/croak/;
 
@@ -22,37 +22,16 @@ DBIx::QuickORM::Iterator - Iteration over the rows a query fetched.
 
 =head1 DESCRIPTION
 
-An iterator walks every row a query returned, fetched at once, with its own
-position. C<next>, C<first>, C<last>, C<all>, and C<only> hand rows out, and
-C<reset> rewinds. Each row is built anew through C<build> every time it is
-handed out (the handle makes row objects there).
-
-The rows live in a C<query> hashref that several iterators can share: a
-handle's iterators all read its one query, each at its own position.
-
-A pending iterator (from a handle's C<async>, C<aside>, or C<forked>) starts
-with a query still running elsewhere and no rows. C<ready> checks on it
-without waiting. The reading methods wait for its rows first. Once the result
-is there, the rows are collected at once, for every iterator sharing the
-query, and the iterator works like any other.
-
-Only the process that started a pending query may collect it. A pending
-query may also refuse to be read for now (C<aside> and C<forked> while a
-transaction is open): every reading method, C<ready> included, croaks, and the
-query stays pending. When the last
-iterator over it is freed before it was collected, in that process, the query
-is cancelled (a failed cancel warns).
-
-When collecting fails (the query failed, or was cancelled when its
-transaction was rolled back) the error is thrown, and every reading method of
-every iterator sharing the query throws it again, every time. C<reset> and the
-attribute accessors neither wait nor throw.
-
-The C<state> says how many rows the query can rightly return. C<single> (a
-foreign key followed to a primary or unique key) croaks when a second row is
-asked for. C<multi> forbids C<only>, and undef allows anything.
+An iterator walks the rows from one run of a handle's query, keeping a
+position of its own. Call C<iter()> on a handle to get one. Several iterators
+from one handle share its rows, each at its own position.
 
 =head1 SYNOPSIS
+
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
 
     my $it = $orm->handle('users')->order_by('name')->iter;
 
@@ -61,40 +40,102 @@ asked for. C<multi> forbids C<only>, and undef allows anything.
         push @names => $user->field('name');
     }
 
-    $it->reset;              # back to the first row, without running the query again
-    my @all   = $it->all;
-    my $first = $it->first;
+    $it->reset;    # back to the first row, without running the query again
+    my @all = $it->all;
 
-    # The one row, or undef. Croaks when there is more than one.
-    my $bob = $orm->handle('users')
-        ->where({email => 'bob@example.com'})
-        ->iter
-        ->only;
+A background handle's iterator is pending until its rows arrive:
 
     my $later = $orm->handle('users')->async->iter;
     do_something_else() until $later->ready;
     my @rows = $later->all;
 
-=head1 ATTRIBUTES
+B<NOTES:>
 
-A constructor argument of the wrong shape croaks.
+=over 4
+
+=item 1.
+
+All rows are fetched at once. Each is built into a row object as it is handed out.
+
+=item 2.
+
+On a pending iterator, the reading methods wait for the rows. If the query failed, every call throws its error.
+
+=item 3.
+
+If the last iterator of a pending query is freed before it collects the rows, the query is cancelled.
+
+=item 4.
+
+Only the process that started a pending query may read it.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::Background>.
+
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
 =item \%query = $it->query
 
-Required: the internal state a handle's iterators share (its rows, pending
-query, and error). It is not an interface.
+Returns the hashref that holds one run of the query, including its rows, shared by all iterators of the handle.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The keys of the hash are internal.
+
+=back
 
 =item $state = $it->state
 
-C<single>, C<multi>, or undef (the default).
+Returns the state of the iterator as a string, C<single> or C<multi>, or undef if it has none.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+With C<single>, the iterator croaks when asked for a second row. With C<multi>, C<only()> croaks. With undef, anything is allowed.
+
+=item 2.
+
+When the query follows a foreign key to a primary or unique key, the state is C<single>.
+
+=back
 
 =item \@rows = $it->rows
 
+Reads C<rows> from the shared C<query> hash.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Holds the rows as fetched, before they are built into row objects. The value is undef while the iterator is pending.
+
+=back
+
 =item $code = $it->build
 
-The query's C<rows> and C<build>.
+Reads C<build> from the shared C<query> hash.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The code turns each row's data into the row the iterator hands out. The value is undef when rows are handed out as fetched.
+
+=back
 
 =back
 
@@ -143,18 +184,30 @@ sub init {
 sub rows  { $_[0]->{+QUERY}->{rows} }
 sub build { $_[0]->{+QUERY}->{build} }
 
-=head1 PUBLIC METHODS
+=pod
 
 =over 4
 
 =item $bool = $it->ready
 
-True when the rows are there.
+Returns true when the rows have arrived. A pending iterator checks without waiting, and
+collects the rows once they have arrived.
 
-Always true for an iterator that is not pending. For a pending one it checks
-without waiting and collects the rows once the result has arrived, so the
-query's error is thrown here. After a failed collection it is true, and the
-reading methods throw the error.
+    do_something_else() until $later->ready;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+It always returns true for an iterator that is not pending.
+
+=item 2.
+
+If collecting the rows fails, it throws the query's error.
+
+=back
 
 =back
 
@@ -175,8 +228,19 @@ sub ready {
 
 =item $it->reset
 
-Rewinds the position to the first row. It does not wait for a pending
-iterator's rows, and does not throw a failed collection's error.
+Moves the position back to the first row.
+
+    $it->reset;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<reset()> never waits for a pending iterator's rows, and never throws.
+
+=back
 
 =back
 
@@ -190,7 +254,11 @@ sub reset { $_[0]->{+INDEX} = 0; return }
 
 =item $row = $it->next
 
-The next row, or undef when there are no more.
+Returns the row at the position, then moves the position on. Returns undef when there are no more rows.
+
+    while (my $user = $it->next) {
+        push @names => $user->field('name');
+    }
 
 =back
 
@@ -213,8 +281,11 @@ sub next {
 
 =item $row = $it->last
 
-The first or last row, or undef when there are none. The position is left
-alone.
+Returns the first or last row, or undef when there are no rows. The position
+does not move.
+
+    my $first = $it->first;
+    my $last  = $it->last;
 
 =back
 
@@ -239,7 +310,9 @@ sub last {
 
 =item @rows = $it->all
 
-Every row. The position is left alone.
+Returns every row. The position does not move.
+
+    my @all = $it->all;
 
 =back
 
@@ -262,8 +335,19 @@ sub all {
 
 =item $row = $it->only
 
-The one row, or undef when there are none. Croaks when there are more, and
-always under C<multi>.
+Returns the one row, or undef when there are no rows.
+
+    my $bob = $orm->handle('users')->where({email => 'bob@example.com'})->iter->only;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks if there is more than one row. Under the C<multi> state it always croaks.
+
+=back
 
 =back
 
@@ -276,21 +360,6 @@ sub only {
     croak "only() found more than one row"                if @{$self->{+QUERY}->{rows}} > 1;
     return $self->first;
 }
-
-=head1 PRIVATE METHODS
-
-=over 4
-
-=item $it->_collect
-
-Waits for a pending query's result and stores its rows and C<build> in the
-shared query, for every iterator over it. Does nothing for one that is not
-pending. An error thrown while collecting is stored there and thrown again on
-every later call.
-
-=back
-
-=cut
 
 sub _collect {
     my $self  = shift;
@@ -307,40 +376,14 @@ sub _collect {
     die($query->{error} = $@);
 }
 
-=pod
-
-=over 4
-
-=item $it->_check_pid
-
-Croaks unless this process started the query, and with the pending query's
-C<blocked> reason when it gives one, before anything is read.
-
-=back
-
-=cut
-
 sub _check_pid {
     my $self = shift;
     my $pid  = $self->{+QUERY}->{pid};
-    croak "This iterator's query was started in process $pid; it cannot be read in process $$" unless $pid == $$;
+    croak "This iterator's query was started in process $pid, so it cannot be read in process $$" unless $pid == $$;
     my $blocked = $self->{+QUERY}->{pending}->{blocked} or return;
     my $why     = $blocked->()                          or return;
     croak $why;
 }
-
-=pod
-
-=over 4
-
-=item $row = $it->_row($i)
-
-The row at the index, through C<build>. Croaks for any row but the first
-under C<single>.
-
-=back
-
-=cut
 
 sub _row {
     my $self = shift;

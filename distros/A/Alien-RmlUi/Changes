@@ -1,5 +1,10 @@
 Revision history for Alien-RmlUi
 
+0.03  2026-12-02
+    - Exclude repository-only files and generated build artifacts from CPAN
+      distributions; verify exact release archive membership in CI.
+    - No native RmlUi build or API changes.
+
 0.02  2026-11-28
     - Use Alien::FreeType for bundled RmlUi builds.
     - Preserve FreeType dependency flags and support independent relocation.

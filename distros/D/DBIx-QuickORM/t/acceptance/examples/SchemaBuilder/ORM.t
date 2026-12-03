@@ -10,48 +10,58 @@ use DBIx::QuickORM::SchemaBuilder::ORM;
 ## no critic
 {
 
-    package My::App::Users;
-    use DBIx::QuickORM::DSL qw/:table :schema/;
-    table { name 'users' };
-
-    schema {
-        my $t = shift;
-        $t->add_column('id',   {db_type => 'integer', primary_key => 1});
-        $t->add_column('name', {db_type => 'text'});
-    };
-
     # SYNOPSIS
-    package My::App;
+    package My::Synopsis;
     use DBIx::QuickORM::DSL qw/:orm/;
 
     orm {
-        tables ['My::App::Users'];
-
         schema {
             my $builder = shift;
-            $builder->setting(search_path => 'public');
+            $builder->setting(client_min_messages => 'warning');
             $builder->extension('pg_trgm');
-            $builder->schema_sql(
-                postgresql => 'CREATE INDEX users_name_trgm ON users USING gin (name gin_trgm_ops)',
-                after      => 1,
-            );
+            $builder->schema_footer(postgresql => 'CREATE INDEX users_name_trgm ON users USING gin (name gin_trgm_ops)');
+        };
+
+        table users => schema {
+            column id => sub { db_type 'integer'; primary_key; identity };
+            column name => sub { db_type 'text'; not_null };
         };
     };
 
-    # schema_sql
-    package My::App2;
+    # setting, extension, schema_header, schema_footer
+    package My::Methods;
     use DBIx::QuickORM::DSL qw/:orm/;
 
     orm {
-        tables ['My::App::Users'];
-
         schema {
             my $builder = shift;
-            $builder->schema_sql(
+
+            $builder->setting(client_min_messages => 'warning');    # SET client_min_messages = 'warning'
+
+            $builder->extension('citext');                          # CREATE EXTENSION IF NOT EXISTS "citext"
+        };
+
+        table users => schema {
+            column id => sub { db_type 'integer'; primary_key };
+        };
+    };
+
+    package My::Around;
+    use DBIx::QuickORM::DSL qw/:orm/;
+
+    orm {
+        schema {
+            my $builder = shift;
+            $builder->schema_header(postgresql => 'CREATE SCHEMA IF NOT EXISTS archive');
+            $builder->schema_footer(
                 postgresql => 'CREATE INDEX users_name_lower ON users (lower(name))',
                 any_mysql  => 'CREATE INDEX users_name_prefix ON users (name(20))',
-                after      => 1,
             );    # none on SQLite and DuckDB
+        };
+
+        table users => schema {
+            column id   => sub { db_type 'integer'; primary_key };
+            column name => sub { db_type 'text' };
         };
     };
 }
@@ -59,32 +69,44 @@ use DBIx::QuickORM::SchemaBuilder::ORM;
 
 # SYNOPSIS: the SQL around the tables
 {
-    my $sql = My::App->build_sql(dialect => 'postgresql', pretty => 1);
-    $sql =~ s/^CREATE TABLE .*?^\);\n/-- the tables and views\n/ms or fail("the tables are in the SQL");
+    my $sql = My::Synopsis->build_sql(dialect => 'postgresql', pretty => 1);
+    $sql =~ s/^CREATE TABLE .*?^\);\n/-- the tables\n/ms or fail("the tables are in the SQL");
 
-    is($sql, <<'SQL', "the setting and the extension before the tables, the SQL after");
-SET search_path = 'public';
+    is($sql, <<'SQL', "the setting and the extension before the tables, the footer after");
+SET client_min_messages = 'warning';
 CREATE EXTENSION IF NOT EXISTS "pg_trgm";
 
--- the tables and views
+-- the tables
 
 CREATE INDEX users_name_trgm ON users USING gin (name gin_trgm_ops);
 SQL
 }
 
-# schema_sql
+# The methods
 {
-    my @pg     = My::App2->build_sql(dialect => 'postgresql');
-    my @mysql  = My::App2->build_sql(dialect => 'mysql');
-    my @maria  = My::App2->build_sql(dialect => 'mariadb');
-    my @sqlite = My::App2->build_sql(dialect => 'sqlite');
-    my @duck   = My::App2->build_sql(dialect => 'duckdb');
+    my @pg = My::Methods->build_sql(dialect => 'postgresql');
+    is($pg[0], q{SET client_min_messages = 'warning'},     "setting");
+    is($pg[1], q{CREATE EXTENSION IF NOT EXISTS "citext"}, "extension");
 
-    is($pg[-1],    'CREATE INDEX users_name_lower ON users (lower(name))', "PostgreSQL gets its own");
-    is($mysql[-1], 'CREATE INDEX users_name_prefix ON users (name(20))',   "MySQL gets the any_mysql entry");
-    is($maria[-1], 'CREATE INDEX users_name_prefix ON users (name(20))',   "and so does MariaDB");
+    @pg = My::Around->build_sql(dialect => 'postgresql');
+    is($pg[0],  'CREATE SCHEMA IF NOT EXISTS archive',                  "schema_header, before the tables");
+    is($pg[-1], 'CREATE INDEX users_name_lower ON users (lower(name))', "schema_footer, after them");
+
+    my @maria = My::Around->build_sql(dialect => 'mariadb');
+    is($maria[-1], 'CREATE INDEX users_name_prefix ON users (name(20))', "MariaDB gets the any_mysql entry");
+
+    my @sqlite = My::Around->build_sql(dialect => 'sqlite');
     is(scalar(@sqlite), 1, "SQLite gets only the table");
-    is(scalar(@duck),   1, "and so does DuckDB");
+}
+
+# spec
+{
+    my $builder = DBIx::QuickORM::SchemaBuilder::ORM->new;
+    $builder->extension('citext');
+
+    my $spec = $builder->spec;    # {settings => [], extensions => ['citext'], header => [], footer => []}
+
+    is($spec, {settings => [], extensions => ['citext'], header => [], footer => []}, "the description as data");
 }
 
 done_testing;

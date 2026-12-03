@@ -2,7 +2,7 @@ package Net::Nostr::Core;
 
 use strictures 2;
 
-our $VERSION = '1.002001';
+our $VERSION = '1.002002';
 
 1;
 

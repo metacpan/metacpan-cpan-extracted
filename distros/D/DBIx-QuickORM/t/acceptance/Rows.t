@@ -294,8 +294,8 @@ do_for_all_dbs {
         my $row = $orm->insert(people => {id => 2, name => 'gone'});
         is($row->delete,         1,     "delete deletes the row");
         is($stored->('name', 2), undef, "from the database");
-        like(dies { $row->refresh },      qr/^Cannot refresh a row that is not in the database; insert it first/,                 "Refreshing a deleted row croaks");
-        like(dies { $row->field('bio') }, qr/^Cannot fetch missing fields of a row that is not in the database; insert it first/, "and so does fetching a field");
+        like(dies { $row->refresh },      qr/^Cannot refresh a row that is not in the database\. Insert it first/,                 "Refreshing a deleted row croaks");
+        like(dies { $row->field('bio') }, qr/^Cannot fetch missing fields of a row that is not in the database\. Insert it first/, "and so does fetching a field");
 
         my $viv = $orm->vivify(people => {id => 5, name => 'viv'});
         is($viv->field('bio'),                 undef,                 "A vivified row gives undef for a field it was not given");
@@ -307,7 +307,7 @@ do_for_all_dbs {
         like(dies { $behind->field('bio') }, qr/^Cannot fetch missing fields: the row is no longer in the table 'people'/, "Fetching a field of a row deleted behind the ORM croaks");
         ok($behind->was_deleted, "and marks it deleted");
 
-        my $data = $orm->insert(people => {id => 4, name => 'data'}, data => 1);
+        my $data = $orm->insert(people => {id => 4, name => 'data'}, data => 1, canonical => 1);
         is($orm->delete_row(people => $data),      1,         "delete_row on row data");
         is(DBIx::QuickORM::RowState->state($data), 'deleted', "marks the row data deleted");
     };

@@ -2,13 +2,12 @@
 #include "EXTERN.h"
 #include "perl.h"
 #include "XSUB.h"
-#ifdef USE_PPPORT_H
-#  define NEED_my_snprintf
-#  define NEED_my_sprintf
-#  define NEED_sv_2pv_flags
-#  define NEED_utf8_to_uvchr_buf
-#  include "ppport.h"
-#endif
+#define NEED_my_snprintf
+#define NEED_my_sprintf
+#define NEED_sv_2pv_flags
+#define NEED_utf8_to_uvchr_buf
+#define NEED_sv_vstring_get
+#include "ppport.h"
 
 #ifndef strlcpy
 #  ifdef my_strlcpy
@@ -287,14 +286,13 @@ esc_q_utf8(pTHX_ SV* sv, const char *src, STRLEN slen, I32 do_utf8, I32 useqq)
                              * outputs the raw char */
             normal++;
         }
-        else {  /* Is qq, low ordinal, non-printable.  Output escape
-                 * sequences */
+        else {  /* Is qq, non-printable.  Output escape sequences */
             if (   k == '\a' || k == '\b' || k == '\t' || k == '\n' || k == '\r'
                 || k == '\f' || k == ESC_NATIVE)
             {
                 grow += 2;  /* 1 char plus backslash */
             }
-            else /* The other low ordinals are output as an octal escape
+            else /* The other non-printable controls are output as an octal escape
                   * sequence */
                  if (s + 1 >= send || isDIGIT(*(s+1))) {
                 /* When the following character is a digit, use 3 octal digits
@@ -341,9 +339,8 @@ esc_q_utf8(pTHX_ SV* sv, const char *src, STRLEN slen, I32 do_utf8, I32 useqq)
             }
 
             /* Here 1) isn't UTF-8; or
-             *      2) the current character is ASCII; or
-             *      3) it is an EBCDIC platform and is a low ordinal
-             *         non-ASCII control.
+             *      2) the current character is represented as the same single
+             *         byte regardless of the string's UTF-8ness
              * In each case the character occupies just one byte */
             k = *(U8*)s;
             increment = 1;
@@ -582,6 +579,20 @@ dump_regexp(pTHX_ SV *retval, SV *val)
     rend = p + rlen;
     do_utf8 = DO_UTF8(sv_pattern);
 
+    /* Escape the pattern to make sure it is processed properly if the output
+     * is evalled. This includes handling things like escaping / characters
+     * as we output it as a qr/.../, along with sigils or other entities which
+     * might be misinterpreted.
+     * Note 1: Try to keep the $ anchor exceptions in sync with S_scan_const()
+     *         in toke.c and the regex parser logic in regcomp.c
+     * Note 2: The exceptions are not required and this code should still DTRT
+     *         but produce uglier output if the '$' exception rule were removed.
+     * Note 3: This escaping looks weird, but allows us to avoid concerns
+     *         about whether we have misparsed the pattern or not. When the
+     *         pattern is interpolated it comes back just as it was before, without
+     *         us worrying if we misidentified something. The exception list is
+     *         purely to make the output more readable in common cases where we
+     *         are confident we won't misparse a $. */
     while (p < rend) {
         UV k = *p;
         int saw_backslash = k == '\\';
@@ -597,10 +608,14 @@ dump_regexp(pTHX_ SV *retval, SV *val)
 
         if (/* / that was not backslashed */
             (k == '/' && !saw_backslash)
-            /* $ that was not backslashed, unless it is at the end of the regex
-               or it is followed by | or it is followed by ) */
+            /* Unescaped sigils can interpolate when the dump is evaluated. */
+            || (k == '@' && !saw_backslash)
+            /* Match the $ anchor exceptions in S_scan_const() in toke.c. */
             || (k == '$' && !saw_backslash
-                && (p + 1 != rend && p[1] != '|' && p[1] != ')'))
+                && (p + 1 != rend && p[1] != ' '
+                    && p[1] != '(' && p[1] != ')' && p[1] != '|'
+                    && p[1] != '\\'
+                    && p[1] != '\t' && p[1] != '\r' && p[1] != '\n'))
             /* or need to use \x{} notation. */
             || (do_utf8 && ! UTF8_IS_INVARIANT(k)))
         {
@@ -613,10 +628,14 @@ dump_regexp(pTHX_ SV *retval, SV *val)
                 sv_catpvs(retval, "\\/");
                 ++p;
             }
-            else if (k == '$') {
-                /* this approach suggested by Eirik Berg Hanssen: */
-                sv_catpvs(retval, "${\\q($)}");
+            else if (k == '@' || k == '$') {
+                const U8 *start = p;
                 ++p;
+                while (p < rend && (*p == '{' || *p == '['))
+                    ++p;
+                sv_catpvs(retval, "${\\q(");
+                sv_catpvn(retval, (const char *) start, p - start);
+                sv_catpvs(retval, ")}");
             }
             else {
                 /* If there was a \, we have copied it already, so all that is
@@ -1244,7 +1263,8 @@ DD_dump(pTHX_ SV *val, const char *name, STRLEN namelen, SV *retval, HV *seenhv,
     }
     else {
 	STRLEN i;
-	const MAGIC *mg;
+	STRLEN vstr_len;
+	const char *vstr_pv;
 	
 	if (namelen) {
 	    id_buffer = PTR2UV(val);
@@ -1281,6 +1301,17 @@ DD_dump(pTHX_ SV *val, const char *name, STRLEN namelen, SV *retval, HV *seenhv,
 	    }
 	}
 
+#ifdef SvIsBOOL
+	if (SvIsBOOL(val)) {
+		if (SvTRUE(val)) {
+			sv_catpvs(retval, "!!1");
+		}
+		else {
+			sv_catpvs(retval, "!!0");
+		}
+	}
+    else
+#endif
         if (DD_is_integer(val)) {
             STRLEN len;
 	    if (SvIsUV(val))
@@ -1317,7 +1348,7 @@ DD_dump(pTHX_ SV *val, const char *name, STRLEN namelen, SV *retval, HV *seenhv,
 		SvCUR_set(retval, SvCUR(retval)+2);
                 i = 3 + esc_q_utf8(aTHX_ retval, c, i,
 #ifdef GvNAMEUTF8
-			!!GvNAMEUTF8(val), style->useqq
+			cBOOL(GvNAMEUTF8(val)), style->useqq
 #else
 			0, style->useqq || globname_supra_ascii(c, i)
 #endif
@@ -1379,17 +1410,17 @@ DD_dump(pTHX_ SV *val, const char *name, STRLEN namelen, SV *retval, HV *seenhv,
 	    sv_catpvs(retval, "undef");
 	}
 #ifdef SvVOK
-	else if (SvMAGICAL(val) && (mg = mg_find(val, 'V'))) {
+	else if (SvVOK(val) && (vstr_pv = SvVSTRING(val, vstr_len))) {
 # if !defined(PL_vtbl_vstring) && PERL_VERSION_LT(5,17,0)
 	    SV * const vecsv = sv_newmortal();
 #  if PERL_VERSION_LT(5,10,0)
-	    scan_vstring(mg->mg_ptr, vecsv);
+	    scan_vstring(vstr_pv, vecsv);
 #  else
-	    scan_vstring(mg->mg_ptr, mg->mg_ptr + mg->mg_len, vecsv);
+	    scan_vstring(vstr_pv, vstr_pv + vstr_len, vecsv);
 #  endif
 	    if (!sv_eq(vecsv, val)) goto integer_came_from_string;
 # endif
-	    sv_catpvn(retval, (const char *)mg->mg_ptr, mg->mg_len);
+	    sv_catpvn(retval, vstr_pv, vstr_len);
 	}
 #endif
 
@@ -1694,13 +1725,13 @@ Data_Dumper__vstring(sv)
 	CODE:
 	{
 #ifdef SvVOK
-	    const MAGIC *mg;
-	    RETVAL =
-		SvMAGICAL(sv) && (mg = mg_find(sv, 'V'))
-		 ? newSVpvn((const char *)mg->mg_ptr, mg->mg_len)
-		 : &PL_sv_undef;
-#else
-	    RETVAL = &PL_sv_undef;
+	    if(SvVOK(sv)) {
+		STRLEN vstr_len;
+		const char *vstr_pv = SvVSTRING(sv, vstr_len);
+		RETVAL = newSVpvn(vstr_pv, vstr_len);
+	    }
+	    else
 #endif
+	    RETVAL = &PL_sv_undef;
 	}
 	OUTPUT: RETVAL

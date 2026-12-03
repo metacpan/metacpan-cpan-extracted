@@ -169,7 +169,7 @@ do_for_all_dbs {
             my $txn = $orm->txn;
             $orm->insert(t => {id => 40, name => 'x'});
         };
-        is($warnings,      [match qr/^The transaction opened at \Q$FILE\E line $line went out of scope without commit\(\) or rollback\(\); it was rolled back$/], "An unfinished transaction going out of scope warns, naming where it was opened");
+        is($warnings,      [match qr/^The transaction opened at \Q$FILE\E line $line went out of scope without commit\(\) or rollback\(\), so it was rolled back$/], "An unfinished transaction going out of scope warns, naming where it was opened");
         is($depth->(),     0,                                                                                                                                     "and is closed");
         is($name_of->(40), undef,                                                                                                                                 "by rolling back");
 
@@ -204,7 +204,7 @@ do_for_all_dbs {
             my $commit = (dies { $txn->commit }) // '';
             undef $txn;
 
-            my $ok = $commit =~ m/^Cannot commit the transaction opened at .* from process $$; process \d+ opened it/;
+            my $ok = $commit =~ m/^Cannot commit the transaction opened at .* from process $$, because process \d+ opened it/;
             POSIX::_exit($ok && !$sql && !@warnings ? 0 : 1);
         }
         waitpid($pid, 0);
@@ -508,7 +508,22 @@ do_for_all_dbs {
         );
         is($tries, 1, "which runs once");
 
+        $tries = 0;
+        ok(
+            dies {
+                $orm->txn(retry => 2, sub { $tries++; die "plain\n" })
+            },
+            "The block may come last"
+        );
+        is($tries, 1, "after the named arguments");
+        is($orm->txn(retry => 1, sub { 'last' }),                  'last', "and its result comes back");
+        is($orm->connection->txn(retry => 1, sub { 'conn last' }), 'conn last', "on a Connection too");
+
         like(dies { $orm->txn(retry => 1) }, qr/^'retry' needs a block/, "retry needs a block");
+        like(dies { $orm->txn(sub { 1 }, retry => 1, sub { 2 }) },              qr/^txn\(\) takes one block, first or last/, "Two blocks croak");
+        like(dies { $orm->txn('retry') },                                       qr/^txn\(\) takes one block, first or last/, "and so does a name with no value");
+        like(dies { $orm->connection->txn(sub { 1 }, retry => 1, sub { 2 }) }, qr/^txn\(\) takes one block, first or last/, "on a Connection too");
+        is($orm->connection->txn(isolation => 'server', sub { 'iso last' }), 'iso last', "A Connection takes isolation before the block");
         like(
             dies {
                 $orm->txn(sub { 1 }, retry => 'x')

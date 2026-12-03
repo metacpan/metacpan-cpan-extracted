@@ -10,6 +10,29 @@ use TransactionStore;
 my $tx;
 my $prv = btc_prv->from_serialized("\x12" x 32);
 
+subtest 'should properly handle serializing transactions with zero inputs' => sub {
+	ok lives { btc_transaction->new->to_serialized };
+
+	ok lives {
+		my $tx = btc_transaction->new;
+		$tx->add_input(
+			utxo => [[hex => '0437cd7f8525ceed2324359c2d0ba26006d92d856a9c20fa0241106ee5a597c9'], 0],
+		);
+
+		$tx->to_serialized;
+	};
+
+	isa_ok dies {
+		my $tx = btc_transaction->new;
+		$tx->add_output(
+			value => 1,
+			locking_script => btc_script->new->add('OP_1'),
+		);
+
+		$tx->to_serialized;
+	}, 'Bitcoin::Crypto::Exception::Transaction';
+};
+
 subtest 'should checksig a non-standard transaction' => sub {
 	$tx = btc_transaction->new;
 
@@ -216,8 +239,12 @@ subtest 'should verify segwit transactions with uncompressed public keys (P2WSH)
 		utxo => [$random_txid, 0],
 	);
 
+	# generate this compat address without get_compat_address, as this method
+	# rejects uncompressed keys
+	my $compat_address = $prv->get_public_key->witness_program->get_legacy_address;
+
 	$tx->add_output(
-		locking_script => [P2SH => $prv->get_public_key->get_compat_address],
+		locking_script => [P2SH => $compat_address],
 		value => $tx->fee - 1,
 	);
 
@@ -271,6 +298,60 @@ subtest 'should serialize tx into the witness form, if it was deserialized with 
 subtest 'should raise an exception when set_rbf is called with no inputs' => sub {
 	$tx = btc_transaction->new;
 	isa_ok dies { $tx->set_rbf }, 'Bitcoin::Crypto::Exception::Transaction';
+};
+
+subtest 'should automatically enfore cleanstack rule on P2SH nested in P2WSH' => sub {
+	my $script = btc_script->new->add('OP_1');
+
+	$tx = btc_transaction->new;
+	$tx->add_input(
+		utxo => btc_utxo->new(
+			txid => "\x01" x 32,
+			output_index => 0,
+			output => {
+				locking_script => [address => $script->get_compat_address],
+				value => 1000,
+			},
+		),
+	);
+	$tx->add_output(
+		value => 1000,
+		locking_script => $script->get_segwit_address,
+	);
+
+	$tx->sign(
+		signing_index => 0,
+		script => $script,
+		compat => !!1,
+		)
+		->add_number(1)
+		->finalize;
+
+	my $ex = dies { $tx->verify };
+	isa_ok $ex, 'Bitcoin::Crypto::Exception::TransactionScript';
+	like $ex, qr{\Qsegwit redeem script: execution yielded failure\E}, 'fail reason ok';
+};
+
+subtest 'setting rbf on transaction should refresh digest' => sub {
+	$tx = btc_transaction->new;
+	$tx->add_input(
+		utxo => btc_utxo->new(
+			txid => "\x01" x 32,
+			output_index => 0,
+			output => {
+				locking_script => btc_script->new->add('OP_1'),
+				value => 1000,
+			},
+		),
+	);
+	$tx->add_output(
+		value => 1000,
+		locking_script => [NULLDATA => 'rbf'],
+	);
+
+	my $digest1 = $tx->get_digest_object(signing_index => 0);
+	$tx->set_rbf;
+	ok $tx->get_digest_object(signing_index => 0) != $digest1, 'digest object refreshed ok';
 };
 
 done_testing;

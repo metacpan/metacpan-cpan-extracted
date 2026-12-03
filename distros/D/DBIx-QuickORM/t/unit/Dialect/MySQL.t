@@ -118,4 +118,15 @@ subtest field_facts => sub {
     is($D->field_facts('varchar(20)'),      {db_type => 'varchar(20)', type => 'varchar', affinity => 'string', size => 20}, "Other sizes stay");
 };
 
+subtest json_text => sub {
+    is([$D->text_columns({mariadb_type => [3, 245, 252, 245]}, {})], [1, 3], "The columns of driver type 245 (JSON) are text to decode");
+    is([$D->text_columns({}, {})],                                  [],     "None without type information");
+
+    my @values = ("{\"n\":\"Zo\xC3\xAB\"}", "{\"n\":\"Zo\x{eb}\"}", undef);
+    $D->text_from_db(@values);
+    is($values[0], "{\"n\":\"Zo\x{eb}\"}", "UTF-8 bytes decode");
+    is($values[1], "{\"n\":\"Zo\x{eb}\"}", "Characters stay as they are");
+    is($values[2], undef,                  "undef stays undef");
+};
+
 done_testing;

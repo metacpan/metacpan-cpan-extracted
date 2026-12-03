@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::DuckDB;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Carp qw/croak/;
 
@@ -18,37 +18,71 @@ DBIx::QuickORM::Dialect::DuckDB - DuckDB dialect.
 
 =head1 DESCRIPTION
 
-DuckDB through L<DBD::DuckDB>. It keeps the base defaults of
-L<DBIx::QuickORM::Dialect>, but has no savepoints (so transactions cannot
-nest), allows no second connection, and classifies errors by message. The
-namespace is C<current_schema()>.
-
-DBD::DuckDB exchanges bytes, so this dialect decodes fetched text and
-upgrades text it sends.
+The dialect for DuckDB, through L<DBD::DuckDB>. It gives the ORM the SQL,
+binding, and catalog queries DuckDB needs.
 
 =head1 SYNOPSIS
 
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
+
     my $dialect = DBIx::QuickORM::Dialect->for_dbh($dbh);    # this class for DBD::DuckDB
 
-=head1 PUBLIC METHODS
+    my $duckdb = DBIx::QuickORM::Dialect->for_name('duckdb');
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The examples on this page use the C<$dialect>, C<$dbh>, and C<$duckdb> above.
+
+=item 2.
+
+This dialect keeps most defaults of L<DBIx::QuickORM::Dialect>, but has no savepoints and no second connection, converts text the driver exchanges as bytes, and classifies errors by message.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::Dialects>.
+
+=head1 ATTRIBUTES AND METHODS
+
+This section lists only what this class adds or changes. See
+L<DBIx::QuickORM::Dialect> for the rest, and for the arguments.
 
 =over 4
 
 =item $bool = $dialect->supports_savepoints
 
-False.
+Returns false, so transactions cannot nest.
+
+    my $nests = $duckdb->supports_savepoints;    # 0
 
 =item $bool = $dialect->supports_second_connection($dbh)
 
-False: DuckDB holds an exclusive lock on its database file, and an in-memory
-database belongs to its one connection.
+Returns false. DuckDB holds an exclusive lock on its database file, and an
+in-memory database belongs to its one connection.
+
+    my $shared = $dialect->supports_second_connection($dbh);    # 0
 
 =item $n = $dialect->bind_limit
 
-7000.
+Returns 7000.
 
-DuckDB sets no limit, but bulk inserts measured about 30% slower at 65535
-binds a statement than at 3,000 to 7,000.
+    my $max = $duckdb->bind_limit;    # 7000
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+DuckDB sets no limit, but bulk inserts measured about 30% slower at 65535 binds per statement than at 3,000 to 7,000.
+
+=back
 
 =back
 
@@ -64,35 +98,58 @@ sub bind_limit                 { 7000 }
 
 =item $sql = $dialect->identity_sql($table, \%field, $inline_pk)
 
-C<DEFAULT nextval(...)> from a temporary sequence named for the table and
-field, which C<create_table_sql> creates first and C<drop_sql>
-drops after the table. DuckDB has no identity columns.
+Returns C<DEFAULT nextval(...)> on a sequence named for the table and column,
+since DuckDB has no identity columns.
 
-    my $default = $dialect->identity_sql('drafts', {name => 'id'}, 0);
+    my $default = $duckdb->identity_sql('drafts', {name => 'id'}, 0);
     # DEFAULT nextval('drafts_id_seq')
 
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<create_table_sql()> creates the sequence before the table, and C<drop_sql()> drops it after.
+
+=back
 
 =item $sql = $dialect->generated_sql($expression)
 
-C<GENERATED ALWAYS AS ($expression) VIRTUAL>: DuckDB stores no generated
-column.
+Returns C<GENERATED ALWAYS AS ($expression) VIRTUAL>, since DuckDB does not
+store generated columns.
+
+    my $sql = $duckdb->generated_sql('views * 2');    # GENERATED ALWAYS AS (views * 2) VIRTUAL
 
 =item $sql = $dialect->fk_action_sql($action)
 
-Croaks: DuckDB has no foreign key actions.
+=item $sql = $dialect->add_foreign_key_sql($table, \%fk)
+
+Both croak. DuckDB has no foreign key actions, and cannot add a foreign key
+to a table already created.
+
+    my $ok = eval { $duckdb->fk_action_sql('cascade'); 1 };    # croaks
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+As a result, DuckDB cannot build tables that reference each other.
+
+=back
 
 =item @sql = $dialect->extension_sql($name)
 
-C<INSTALL> and C<LOAD> the extension.
+Returns the statements that C<INSTALL> and C<LOAD> the extension.
 
-=item $sql = $dialect->add_foreign_key_sql($table, \%fk)
-
-Croaks: DuckDB cannot add a foreign key to a table already created, so
-tables that reference each other cannot be built.
+    my @sql = $duckdb->extension_sql('json');    # ('INSTALL "json"', 'LOAD "json"')
 
 =item @sql = $dialect->drop_sql($name, $kind, \%spec, temp => 1)
 
-As inherited, then a C<DROP SEQUENCE> for each identity field of C<%spec>.
+Returns the inherited statements, then a C<DROP SEQUENCE> for each identity
+column of C<%spec>.
 
     my $spec = {
         columns => [
@@ -111,10 +168,11 @@ As inherited, then a C<DROP SEQUENCE> for each identity field of C<%spec>.
     # ('DROP TABLE "drafts"', 'DROP SEQUENCE "drafts_id_seq"')
     $dbh->do($_) for @drop;
 
-
 =item $sql = $dialect->quote_binary($dbh, $bytes)
 
-A C<BLOB> literal of C<\xHH> escapes.
+Returns a C<BLOB> literal of C<\xHH> escapes.
+
+    my $literal = $duckdb->quote_binary($dbh, "\xDE\xAD");    # '\xDE\xAD'::BLOB
 
 =back
 
@@ -142,8 +200,10 @@ sub drop_sql {
 
 =item $key = $dialect->scan_cache_key($dbh, $namespace)
 
-The database file's path and the namespace, or undef for an in-memory
-database, which is never cached.
+Returns the database file's path and the namespace. Returns undef for an
+in-memory database, so its scan is never cached.
+
+    my $key = $dialect->scan_cache_key($dbh, $dialect->namespace($dbh));    # undef for an in-memory database
 
 =back
 
@@ -163,8 +223,11 @@ sub scan_cache_key {
 
 =item $dialect->init_session($dbh, $time_zone)
 
-C<SET TimeZone>. DuckDB's sessions are UTF-8 already. The text conversion is
-done by C<text_from_db> and C<text_to_db>.
+Runs C<SET TimeZone>. DuckDB's sessions are UTF-8 already.
+
+    $dialect->init_session($dbh, 'UTC');
+
+    my ($zone) = $dbh->selectrow_array(q{SELECT current_setting('TimeZone')});    # 'UTC'
 
 =back
 
@@ -182,8 +245,10 @@ sub init_session {
 
 =item $dialect->text_from_db(@values)
 
-Decodes each value holding non-ASCII bytes from UTF-8, in place. DBD::DuckDB
-returns text as bytes.
+Decodes each value holding non-ASCII bytes from UTF-8, in place.
+
+    my @row = ("caf\xC3\xA9", 'plain', undef);
+    $dialect->text_from_db(@row);    # $row[0] is now "caf\x{e9}"
 
 =back
 
@@ -204,8 +269,18 @@ sub text_from_db {
 Upgrades each value holding non-ASCII characters in place, so its bytes are
 UTF-8.
 
-DBD::DuckDB sends a string's internal bytes as they are, which for a Latin-1
-string that was never upgraded are not UTF-8.
+    my @binds = ("caf\xE9");
+    $dialect->text_to_db(@binds);    # its internal bytes are now UTF-8
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+DBD::DuckDB sends a string's internal bytes as they are. For a Latin-1 string that was never upgraded those are not UTF-8.
+
+=back
 
 =back
 
@@ -223,18 +298,31 @@ sub text_to_db {
 
 =item $kind = $dialect->error_kind($native, $state, $errstr)
 
-The kind from the error text, since DBD::DuckDB reports the same code and
-SQLSTATE for every error.
+Reads the kind from the error message, since DBD::DuckDB reports the same
+code and SQLSTATE for every error.
 
     $dbh->do('CREATE TEMPORARY TABLE notes (body TEXT NOT NULL)');
 
     eval { $dbh->do('INSERT INTO notes VALUES (NULL)') };
     my $kind = $dialect->error_kind($dbh->err, $dbh->state, $dbh->errstr);    # 'not_null_violation'
 
+B<NOTES:>
 
-C<Constraint Error> messages give the constraint kinds, and a
-C<TransactionContext Error> naming a conflict gives
-C<serialization_failure>. Anything else is undef.
+=over 4
+
+=item 1.
+
+C<Constraint Error> messages give the constraint kinds.
+
+=item 2.
+
+A C<TransactionContext Error> naming a conflict gives C<serialization_failure>.
+
+=item 3.
+
+For any other error it returns undef.
+
+=back
 
 =back
 
@@ -265,27 +353,37 @@ sub error_kind {
 
 =over 4
 
-=item $sql = $dialect->tables_sql($dbh, $temp)
-
-=item $sql = $dialect->fields_sql($dbh, $temp)
-
 =item $sql = $dialect->pk_sql($dbh, $temp)
 
-=item $sql = $dialect->unique_sql($dbh, $temp)
+=item $sql = $dialect->tables_sql($dbh, $temp)
 
-=item $sql = $dialect->fk_sql($dbh, $temp)
+These return the scan queries (C<tables_sql()>, C<fields_sql()>,
+C<pk_sql()>, C<unique_sql()>, C<fk_sql()>). They read C<duckdb_tables()>,
+C<duckdb_views()>, C<duckdb_columns()>, and C<duckdb_constraints()> in
+C<current_database()> and C<current_schema()>. With C<$temp> they read only
+the temporary object of that name.
 
-The scan queries (see L<C<scan>|DBIx::QuickORM::Dialect/"PUBLIC METHODS">),
-over C<duckdb_tables()>, C<duckdb_views()>, C<duckdb_columns()>, and
-C<duckdb_constraints()> in C<current_database()> and C<current_schema()>, or
-for the one temporary object named, in the C<temp> database.
+    $dbh->do('CREATE TEMPORARY TABLE scratch (id INTEGER PRIMARY KEY, title TEXT)');
 
-A column the database fills has a default, such as C<nextval('seq')>.
-No column is marked as refusing values: the catalog does not mark generated
-columns, and DuckDB allows no key on one.
+    my $rows = $dbh->selectall_arrayref($dialect->pk_sql($dbh, 'scratch'));    # [['scratch', 'id']]
 
-Unique keys come from C<UNIQUE> constraints and from unique indexes (see
-C<_unique_rows>).
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The queries mark a field as filled by the database if it has a default, such as C<nextval('seq')>.
+
+=item 2.
+
+The queries mark no field as refusing values. The catalog does not mark generated fields, and DuckDB allows no key on one.
+
+=item 3.
+
+Unique keys come from C<UNIQUE> constraints, and from unique indexes (see C<unique_index_sql()>).
+
+=back
 
 =back
 
@@ -349,8 +447,23 @@ $scope
 
 =item $sql = $dialect->unique_index_sql($dbh, $temp)
 
-The C<(table, index, expressions)> rows of the unique indexes, from
-C<duckdb_indexes()>.
+Returns the query for the unique indexes, which reads
+C<(table, index, expressions)> rows from C<duckdb_indexes()>.
+
+    $dbh->do('CREATE TEMPORARY TABLE tags (label TEXT)');
+    $dbh->do('CREATE UNIQUE INDEX tags_label ON tags (label)');
+
+    my $rows = $dbh->selectall_arrayref($dialect->unique_index_sql($dbh, 'tags'));    # [['tags', 'tags_label', q{['"label"']}]]
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<expressions> is a string such as C<['"label"']>. Only a plain list of names is read. If it holds anything else, such as an expression, the index is left out.
+
+=back
 
 =back
 
@@ -378,24 +491,6 @@ $scope
     EOT
 }
 
-=head1 PRIVATE METHODS
-
-=over 4
-
-=item \@rows = $dialect->_unique_rows($dbh, $temp)
-
-The unique constraints' rows, then a C<(table, "index $name", field)> row for
-each field of each unique index.
-
-DuckDB reports an index's fields as a string such as C<[b, a]>, quoting a
-name that needs it (C<['"we ird"']>). Only a plain list of such names is
-read. Anything else, such as an expression (C<['(lower(c))']>), gives one
-undef field, so the scan leaves the index out.
-
-=back
-
-=cut
-
 # A bracketed list of bare names, or names in '"..."' holding no quote or comma.
 my $INDEX_FIELDS = qr/^\[((?:\w+|'"[^"',]+"')(?:, (?:\w+|'"[^"',]+"'))*)\]\z/;
 
@@ -413,24 +508,6 @@ sub _unique_rows {
     return \@rows;
 }
 
-=pod
-
-=over 4
-
-=item @sql = $dialect->_sequence_sql($table, \%spec, $temp)
-
-A C<CREATE SEQUENCE> (temporary with C<$temp>) for each identity field.
-
-=item $name = $dialect->_sequence_name($table, $field)
-
-=item @columns = $dialect->_identity_columns(\%spec)
-
-The sequence behind an identity column, and the spec's identity columns.
-
-=back
-
-=cut
-
 sub _sequence_sql {
     my $self = shift;
     my ($table, $spec, $temp) = @_;
@@ -443,20 +520,6 @@ sub _sequence_name { "$_[1]_$_[2]_seq" }
 sub _identity_columns {
     grep { $_->{identity} } @{($_[1] // {})->{columns} // []};
 }
-
-=pod
-
-=over 4
-
-=item $sql = $dialect->_scope($dbh, $temp, $name_column)
-
-The scan queries' C<WHERE> lines: the current database and schema, or with
-C<$temp> the C<temp> database and that one name in C<$name_column> (default
-C<table_name>).
-
-=back
-
-=cut
 
 sub _scope {
     my $self = shift;

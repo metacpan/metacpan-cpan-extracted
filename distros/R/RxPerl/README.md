@@ -52,7 +52,7 @@ The code samples in this section assume `$observer` has been set to:
 ## OBSERVABLE CREATION OPERATORS
 
 Creation operators create and return an _observable_. They are usually unicast, which means that when an
-["rx\_interval"](#rx_interval) _observable_ is subscribed to three seperate times there will be three different & distinct recurring
+["rx\_interval"](#rx_interval) _observable_ is subscribed to three separate times there will be three different & distinct recurring
 intervals. Exceptions to this are with [subjects](#rx_subject) and that any observable can be transformed into a
 [multicasting](https://www.learnrxjs.io/learn-rxjs/operators/multicasting) one using the ["op\_share"](#op_share) pipeable
 operator (or by other similar operators).
@@ -190,7 +190,7 @@ should apply to RxPerl too).
 
     [https://rxjs.dev/api/index/function/generate](https://rxjs.dev/api/index/function/generate)
 
-        # 2, 5, 10, 17, 26
+        # 2, 5, 10, 17, 26, complete
         rx_generate(
             1, # initializer
             sub ($x) { $x <= 5 }, # check, and can also use $_ here
@@ -298,7 +298,7 @@ should apply to RxPerl too).
         # 0, 10, 20, 30, ... (every 0.7 seconds)
         rx_race(
             rx_interval(1)->pipe( op_map(sub {$_[0] * 100}) ),
-            rx_interval(0.7)->pipe( op_map(sub {$_[0] * 10) ),
+            rx_interval(0.7)->pipe( op_map(sub {$_[0] * 10}) ),
         )->subscribe($observer);
 
 - rx\_range
@@ -315,7 +315,7 @@ should apply to RxPerl too).
     Works like rxjs's "replaySubject", except the `window_time` parameter is in seconds instead of ms.
 
         # 20, 30, 40, 50, complete
-        my $rs = rx_replay_subject(2);
+        my $rs = rx_replay_subject->new(2);
         $rs->next(10);
         $rs->next(20);
         $rs->next(30);
@@ -470,7 +470,7 @@ apply to RxPerl too).
 
     [https://rxjs.dev/api/operators/concatAll](https://rxjs.dev/api/operators/concatAll)
 
-        # 0, 1, 2, 0, 1, 2, 0, 1, complete
+        # 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, complete
         rx_interval(0.7)->pipe(
             op_map(sub { rx_interval(1)->pipe( op_take(3) ) }),
             op_concat_all(),
@@ -922,7 +922,7 @@ apply to RxPerl too).
 
         # 0, 0, 1, 1, 2, 3, 2, 4, 3, ...
         rx_interval(0.7)->pipe(
-            rx_merge_with( rx_interval(1) ),
+            op_merge_with( rx_interval(1) ),
         )->subscribe($observer);
 
 - op\_min
@@ -1274,7 +1274,7 @@ apply to RxPerl too).
 
     [https://rxjs.dev/api/operators/timeInterval](https://rxjs.dev/api/operators/timeInterval)
 
-        # { value => 0, interval => 0.7 }, { vale => 1, interval => 0.7 }, complete
+        # { value => 0, interval => 0.7 }, { value => 1, interval => 0.7 }, complete
         rx_interval(0.7)->pipe(
             op_take(2),
             op_time_interval(),

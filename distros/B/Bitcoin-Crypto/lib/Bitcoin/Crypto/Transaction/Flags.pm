@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Transaction::Flags;
-$Bitcoin::Crypto::Transaction::Flags::VERSION = '4.005';
+$Bitcoin::Crypto::Transaction::Flags::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -8,49 +8,49 @@ use Mooish::Base -standard;
 # BIP16
 has param 'p2sh' => (
 	coerce => Bool,
-	default => 1,
+	default => !!1,
 	writer => 1,
 );
 
 # BIP65
 has param 'checklocktimeverify' => (
 	coerce => Bool,
-	default => 1,
+	default => !!1,
 	writer => 1,
 );
 
 # BIP66
 has param 'der_signatures' => (
 	coerce => Bool,
-	default => 1,
+	default => !!1,
 	writer => 1,
 );
 
 # BIP112
 has param 'checksequenceverify' => (
 	coerce => Bool,
-	default => 1,
+	default => !!1,
 	writer => 1,
 );
 
 # BIP141
 has param 'segwit' => (
 	coerce => Bool,
-	default => 1,
+	default => !!1,
 	writer => 1,
 );
 
 # BIP147
 has param 'null_dummy' => (
 	coerce => Bool,
-	default => 1,
+	default => !!1,
 	writer => 1,
 );
 
 # BIP341
 has param 'taproot' => (
 	coerce => Bool,
-	default => 1,
+	default => !!1,
 	writer => 1,
 );
 
@@ -58,69 +58,69 @@ has param 'taproot' => (
 
 has param 'signature_pushes_only' => (
 	coerce => Bool,
-	default => 0,
+	default => !!0,
 	writer => 1,
 );
 
 # segwit only
 has param 'minimal_if' => (
 	coerce => Bool,
-	default => 0,
+	default => !!0,
 	writer => 1,
 );
 
 # segwit only
 has param 'compressed_pubkeys' => (
 	coerce => Bool,
-	default => 0,
+	default => !!0,
 	writer => 1,
 );
 
 has param 'strict_encoding' => (
 	coerce => Bool,
-	default => 0,
+	default => !!0,
 	writer => 1,
 );
 
 has param 'low_s_signatures' => (
 	coerce => Bool,
-	default => 0,
+	default => !!0,
 	writer => 1,
 );
 
 has param 'minimal_data' => (
 	coerce => Bool,
-	default => 0,
+	default => !!0,
 	writer => 1,
 );
 
 has param 'null_fail' => (
 	coerce => Bool,
-	default => 0,
+	default => !!0,
 	writer => 1,
 );
 
 has param 'clean_stack' => (
 	coerce => Bool,
-	default => 0,
+	default => !!0,
 	writer => 1,
 );
 
 has param 'const_script' => (
 	coerce => Bool,
-	default => 0,
+	default => !!0,
 	writer => 1,
 );
 
 has param 'known_witness' => (
 	coerce => Bool,
-	default => 0,
+	default => !!0,
 	writer => 1,
 );
 
 has param 'illegal_upgradeable_nops' => (
 	coerce => Bool,
-	default => 0,
+	default => !!0,
 	writer => 1,
 );
 
@@ -180,10 +180,13 @@ Bitcoin::Crypto::Transaction::Flags - Consensus flags
 
 	use Bitcoin::Crypto::Transaction::Flags;
 
-	# full set of flags
-	my $all_flags = Bitcoin::Crypto::Transaction::Flags->new;
+	# full set of flags (standardness rules)
+	my $all_flags = Bitcoin::Crypto::Transaction::Flags->new_full;
 
-	# disable some flags (those not passed are active)
+	# default set of flags (consensus rules)
+	my $consensus_flags = Bitcoin::Crypto::Transaction::Flags->new;
+
+	# disable some flags
 	my $some_flags = Bitcoin::Crypto::Transaction::Flags->new(
 		der_signatures => !!0,
 	);
@@ -203,6 +206,10 @@ module progress, more rules may be added all enabled by default on arrival.
 Since Bitcoin is extended through softforks (implemented in a
 backward-compatible manner), this should rarely pose a problem with
 Bitcoin::Crypto code. If you want to be extra sure, see L</new_empty>.
+
+To verify a transaction which will go through mempool, L</new_full> should be
+used, as it verifies all rules which must be satisfied by a transaction (both
+consensus and standardness).
 
 =head1 INTERFACE
 
@@ -271,7 +278,7 @@ applicable to Segregated Witness scripts.
 
 =head3 compressed_pubkeys
 
-Whether public keys used is signature-checking scripts must be compressed. Only
+Whether public keys used in signature-checking scripts must be compressed. Only
 applicable to Segregated Witness scripts.
 
 =head3 strict_encoding
@@ -280,7 +287,7 @@ Disallows non-strictly encoded DER signatures and public keys.
 
 =head3 low_s_signatures
 
-Disallows signatures encoded with low S.
+Disallows signatures encoded with high S.
 
 =head3 minimal_data
 

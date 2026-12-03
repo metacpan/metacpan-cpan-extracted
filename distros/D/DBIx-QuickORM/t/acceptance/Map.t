@@ -113,7 +113,7 @@ do_for_all_dbs {
     build_schema($dbh, $family);
 
     my $map    = DBIx::QuickORM->new(dbh => $dbh)->db_map;
-    my $tables = $map->tables;
+    my $tables = $map->dump;
 
     isa_ok($map, ['DBIx::QuickORM::Map'], "The ORM has a map");
     is([sort keys %$tables],                                [sort keys %KEYS], "The namespace's tables and views: no temporary tables, system tables, or other namespaces");
@@ -148,26 +148,26 @@ do_for_all_dbs {
             $dbh->do("CREATE TABLE pg_extra (id bytes PRIMARY KEY, a INTEGER, b INTEGER)");
             $dbh->do("CREATE UNIQUE INDEX pg_extra_ab ON pg_extra (a) INCLUDE (b)") if $dbh->{pg_server_version} >= 110000;
             my $map = $scan->();
-            is($map->field(pg_extra => 'id'),     {table => 'pg_extra', name => 'id', db_type => 'bytes', type => 'bytes', affinity => 'binary'}, "A domain's base type decides the affinity");
-            is($map->table('pg_extra')->{unique}, $dbh->{pg_server_version} >= 110000 ? [['a']] : [],                                             "INCLUDE columns are not part of a unique key");
+            is($map->field(pg_extra => 'id'),         {table => 'pg_extra', name => 'id', db_type => 'bytes', type => 'bytes', affinity => 'binary'}, "A domain's base type decides the affinity");
+            is($map->table_ref('pg_extra')->{unique}, $dbh->{pg_server_version} >= 110000 ? [['a']] : [],                                             "INCLUDE columns are not part of a unique key");
         }
         elsif ($family eq 'SQLite') {
             $dbh->do("CREATE TABLE lite_extra (id INTEGER PRIMARY KEY, untyped, twice INTEGER GENERATED ALWAYS AS (id * 2), org INTEGER REFERENCES orgs)");
             my $map = $scan->();
             is($map->field(lite_extra => 'untyped'), {table => 'lite_extra', name => 'untyped', db_type => '', type => '', affinity => 'binary'}, "A field without a type has SQLite's blob affinity");
             ok($map->field(lite_extra => 'twice'), "Generated columns are fields");
-            is($map->table('lite_extra')->{fk}, {orgs => [{org => 'id'}]}, "A foreign key without fields names the other table's primary key");
+            is($map->table_ref('lite_extra')->{fk}, {orgs => [{org => 'id'}]}, "A foreign key without fields names the other table's primary key");
         }
         elsif ($family eq 'MySQL') {
             $dbh->do("CREATE TABLE my_extra (id INTEGER PRIMARY KEY, email VARCHAR(50), UNIQUE KEY my_lower ((lower(email))))");
-            is($scan->()->table('my_extra')->{unique}, [], "An expression unique index is left out");
+            is($scan->()->table_ref('my_extra')->{unique}, [], "An expression unique index is left out");
         }
         elsif ($family eq 'DuckDB') {
             $dbh->do("CREATE TABLE duck_extra (id INTEGER PRIMARY KEY, code VARCHAR(10), a INTEGER, \"we ird\" INTEGER, UNIQUE (a))");
             $dbh->do("CREATE UNIQUE INDEX duck_$_->[0] ON duck_extra ($_->[1])") for [code => 'code'], [weird => '"we ird", a'], [a => 'a'], [id => 'id'];
             $dbh->do("CREATE TABLE duck_ref (id INTEGER PRIMARY KEY, code VARCHAR(10))");
             my $orm = DBIx::QuickORM->new(rescan => 1, dbh => $dbh, row_class => undef, fks => {duck_ref => {duck_extra => [{code => 'code'}]}});
-            is($orm->db_map->table('duck_extra')->{unique},                              [['a'], ['a', 'we ird'], ['code']], "Unique indexes are unique keys, quoted names too, without repeating a constraint or the primary key");
+            is($orm->db_map->table_ref('duck_extra')->{unique},                          [['a'], ['a', 'we ird'], ['code']], "Unique indexes are unique keys, quoted names too, without repeating a constraint or the primary key");
             is($orm->follow_fk(duck_ref => {id => 1, code => 'x'}, 'duck_extra')->state, 'single',                           "so a link to one is single");
         }
         else {
@@ -201,7 +201,7 @@ do_for_all_dbs {
             my %got;
             for my $table (sort keys %{$map->tables}) {
                 next unless $table =~ m/^(?:orgs|people|fills.*)$/;
-                my $fields = $map->table($table)->{fields};
+                my $fields = $map->table_ref($table)->{fields};
                 for my $name (keys %$fields) {
                     my @facts = grep { $fields->{$name}->{$_} } qw/db_fills db_refuses_value/;
                     $got{"$table.$name"} = join ',' => @facts if @facts;

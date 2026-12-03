@@ -41,7 +41,7 @@ sub map_of { orm(@_)->db_map }
 # The orm_type of every typed field, as {"table.field" => class}.
 sub types_of {
     my ($map) = @_;
-    my $tables = $map->tables;
+    my $tables = $map->dump;
     my %types;
     for my $t (keys %$tables) {
         my $fields = $tables->{$t}->{fields};
@@ -58,11 +58,11 @@ sub croaks_like {
 subtest scan => sub {
     my $map = map_of();
     isa_ok($map, ['DBIx::QuickORM::Map'], "db_map is the built map");
-    is([sort keys %{$map->tables}], [qw/logs orgs pairs users/],  "Every table is scanned");
-    is($map->pk('pairs'),           ['b', 'a'],                   "Primary keys in key order");
-    is($map->table('users')->{fk},  {orgs => [{org_id => 'id'}]}, "Foreign keys");
-    is(types_of($map),              {},                           "The built-in types claim none of these fields");
-    ok(!exists $map->table('users')->{$_}, "No '$_' unless asked") for qw/default_fields row_class/;
+    is([sort keys %{$map->tables}],    [qw/logs orgs pairs users/],  "Every table is scanned");
+    is($map->pk('pairs'),              ['b', 'a'],                   "Primary keys in key order");
+    is($map->table_ref('users')->{fk}, {orgs => [{org_id => 'id'}]}, "Foreign keys");
+    is(types_of($map),                 {},                           "The built-in types claim none of these fields");
+    ok(!exists $map->table_ref('users')->{$_}, "No '$_' unless asked") for qw/default_fields row_class/;
 };
 
 subtest autotype => sub {
@@ -141,11 +141,11 @@ subtest field_hints => sub {
 
 subtest key_types => sub {
     my $map = map_of(types => {orgs => {id => 'UUID'}, pairs => {b => 'UUID'}});
-    is($map->table('orgs')->{pk_types},  ['DBIx::QuickORM::Type::UUID'],        "A typed key field's type is recorded for the lookup table");
-    is($map->table('pairs')->{pk_types}, ['DBIx::QuickORM::Type::UUID', undef], "in key order, undef for an untyped field");
-    ok(!exists $map->table('users')->{pk_types}, "Nothing is recorded when no key field has a type");
+    is($map->table_ref('orgs')->{pk_types},  ['DBIx::QuickORM::Type::UUID'],        "A typed key field's type is recorded for the lookup table");
+    is($map->table_ref('pairs')->{pk_types}, ['DBIx::QuickORM::Type::UUID', undef], "in key order, undef for an untyped field");
+    ok(!exists $map->table_ref('users')->{pk_types}, "Nothing is recorded when no key field has a type");
 
-    croaks_like([types => {orgs => {id => 'JSON'}}], qr/^The primary key field 'id' of the table 'orgs' has the type 'DBIx::QuickORM::Type::JSON', which has no canonical_key_value\(\); pass types => \{'orgs' => \{'id' => undef\}\} to key it by its plain value/, "A key type without canonical_key_value croaks, naming the fix");
+    croaks_like([types => {orgs => {id => 'JSON'}}], qr/^The primary key field 'id' of the table 'orgs' has the type 'DBIx::QuickORM::Type::JSON', which has no canonical_key_value\(\)\. Pass types => \{'orgs' => \{'id' => undef\}\} to key it by its plain value/, "A key type without canonical_key_value croaks, naming the fix");
     my $dbh = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
     $dbh->do("CREATE TABLE docs (data JSON PRIMARY KEY)");
     like(dies { DBIx::QuickORM->new(dbh => $dbh) }, qr/^The primary key field 'data' of the table 'docs' has the type 'DBIx::QuickORM::Type::JSON'/, "Autotyped keys are checked too");
@@ -153,7 +153,7 @@ subtest key_types => sub {
 
     my $refusing = map_of();
     $refusing->field(orgs => 'id')->{db_refuses_value} = 1;
-    my $croak = qr/^The primary key field 'id' of the table 'orgs' has generate => 'prefer_orm', but the database refuses values for it \(such as GENERATED ALWAYS AS IDENTITY\); give it generate => 'prefer_db'/;
+    my $croak = qr/^The primary key field 'id' of the table 'orgs' has generate => 'prefer_orm', but the database refuses values for it \(such as GENERATED ALWAYS AS IDENTITY\)\. Give it generate => 'prefer_db'/;
     croaks_like([db_map => $refusing, types => {orgs => {id => {class => 'UUID', generate => 'prefer_orm'}}}], $croak, "prefer_orm on a key the database refuses values for croaks, naming the fix");
     croaks_like([db_map => $refusing, types => {orgs => {id => 'UUID'}}, type_options => {UUID => {generate => 'prefer_orm'}}], $croak, "from type_options too");
     ok(orm(db_map => $refusing, types => {orgs => {id => {class => 'UUID',     generate => 'prefer_db'}}}),  "prefer_db leaves it to the database");
@@ -162,8 +162,8 @@ subtest key_types => sub {
 
 subtest fks => sub {
     my $map = map_of(fks => {users => {orgs => [{org_id => 'id'}, {parent_ref => 'name'}], users => [{parent_ref => 'name'}]}, pairs => {pairs => [{a => 'b'}]}});
-    is($map->table('users')->{fk}, {orgs  => [{org_id => 'id'}, {parent_ref => 'name'}], users => [{parent_ref => 'name'}]}, "Virtual foreign keys are added; one identical to a scanned key is ignored");
-    is($map->table('pairs')->{fk}, {pairs => [{a      => 'b'}]},                                                             "A table that had none gets them");
+    is($map->table_ref('users')->{fk}, {orgs  => [{org_id => 'id'}, {parent_ref => 'name'}], users => [{parent_ref => 'name'}]}, "Virtual foreign keys are added; one identical to a scanned key is ignored");
+    is($map->table_ref('pairs')->{fk}, {pairs => [{a      => 'b'}]},                                                             "A table that had none gets them");
 
     croaks_like([fks => {users => {orgs => [{org_id => 'name'}]}}], qr/^'fks' gives the table 'users' a foreign key to 'orgs' on \(org_id\) that differs from the one it has/, "A conflicting key croaks");
     croaks_like([fks => {nope => {orgs => [{id => 'id'}]}}],        qr/^'fks' names the table 'nope', which is not in the database map/,                                       "An unknown table croaks");
@@ -175,7 +175,7 @@ subtest fks => sub {
 };
 
 subtest default_fields => sub {
-    my $tables = map_of(omit => {users => ['bio', 'bio']}, default_fields => {pairs => ['note', 'note'], orgs => ['name']})->tables;
+    my $tables = map_of(omit => {users => ['bio', 'bio']}, default_fields => {pairs => ['note', 'note'], orgs => ['name']})->dump;
     is($tables->{users}->{default_fields}, [qw/id name org_id parent_ref/], "omit leaves every other field, sorted");
     is($tables->{pairs}->{default_fields}, [qw/a b note/],                  "default_fields gets the primary key, deduplicated and sorted");
     is($tables->{orgs}->{default_fields},  [qw/id name/],                   "and again");
@@ -192,7 +192,7 @@ subtest default_fields => sub {
 };
 
 subtest row_classes => sub {
-    my $tables = map_of(row_classes => {users => 'My::User', logs => undef})->tables;
+    my $tables = map_of(row_classes => {users => 'My::User', logs => undef})->dump;
     is($tables->{users}->{row_class}, 'My::User', "A table's row class");
     ok(exists $tables->{logs}->{row_class} && !defined $tables->{logs}->{row_class}, "undef is kept (hashrefs)");
     ok(!exists $tables->{orgs}->{row_class},                                         "Other tables have none");
@@ -215,7 +215,7 @@ subtest row_namespace => sub {
     $dbh->do("CREATE TABLE user_posts (id INTEGER PRIMARY KEY, title TEXT)");
 
     my $orm    = DBIx::QuickORM->new(dbh => $dbh, row_namespace => $ns, row_classes => {orgs => 'My::User'});
-    my $tables = $orm->db_map->tables;
+    my $tables = $orm->db_map->dump;
     is($orm->row_namespace,                $ns,                "row_namespace keeps the argument");
     is($tables->{users}->{row_class},      "${ns}::Users",     "A table gets the class named after it");
     is($tables->{user_posts}->{row_class}, "${ns}::UserPosts", "each _-separated part capitalized");
@@ -223,7 +223,7 @@ subtest row_namespace => sub {
     ok(!exists $tables->{logs}->{row_class}, "A table whose class has no module keeps the default");
     isa_ok($orm->insert(users => {name => 'a'}), ["${ns}::Users"], "Rows are built with the class");
 
-    my $undef = map_of(row_namespace => $ns, row_classes => {users => undef})->tables;
+    my $undef = map_of(row_namespace => $ns, row_classes => {users => undef})->dump;
     ok(exists $undef->{users}->{row_class} && !defined $undef->{users}->{row_class}, "row_classes undef wins too");
 
     croaks_like([row_namespace => 'DBIx::QuickORM::Test::RowNSBroken'], qr/^'row_namespace' gives the table 'users' the row class 'DBIx::QuickORM::Test::RowNSBroken::Users', which could not be loaded: This row class fails to load on purpose/,                 "A module that fails to load croaks with its error");
@@ -231,8 +231,8 @@ subtest row_namespace => sub {
     croaks_like([row_namespace => 'DBIx::QuickORM::Test::RowNSPlain'],  qr/^'row_namespace' gives the table 'users' the row class 'DBIx::QuickORM::Test::RowNSPlain::Users', which does not do DBIx::QuickORM::Role::Row/,                                         "A module that is not a row class croaks, naming the table and class");
     croaks_like([row_namespace => 'Bad::'],                             qr/^'row_namespace' must be a package name/,                                                                                                                                               "A namespace that is not a package name croaks");
 
-    is(DBIx::QuickORM->load_class(x => 'No::Such::Module', 1), 0, "load_class with missing_ok returns false for a missing module");
-    is(DBIx::QuickORM->load_class(x => "${ns}::Users"),        1, "and true for one it loads");
+    is(DBIx::QuickORM::Util::load_class(x => 'No::Such::Module', 1), 0, "load_class with missing_ok returns false for a missing module");
+    is(DBIx::QuickORM::Util::load_class(x => "${ns}::Users"),        1, "and true for one it loads");
 };
 
 subtest row_class_name => sub {
@@ -243,14 +243,14 @@ subtest row_class_name => sub {
     my $orm;
     my $warnings = warnings { $orm = DBIx::QuickORM->new(dbh => $dbh, row_namespace => $ns) };
     is($warnings, [match qr/^'row_namespace' skips the table '2fa_codes': '2faCodes' is not a valid class name part at \Q${\__FILE__}\E line/], "A table whose default name is not a valid part warns, at the caller's line");
-    ok(!exists $orm->db_map->table('2fa_codes')->{row_class}, "and keeps the default row class");
-    is($orm->db_map->table('users')->{row_class}, "${ns}::Users", "The other tables are named as usual");
+    ok(!exists $orm->db_map->table_ref('2fa_codes')->{row_class}, "and keeps the default row class");
+    is($orm->db_map->table_ref('users')->{row_class}, "${ns}::Users", "The other tables are named as usual");
 
     my %part = (users => 'UserPosts', orgs => 'Bad::Part', pairs => '');
     my $name = sub { $part{$_[0]} };
     $warnings = warnings { $orm = orm(row_namespace => $ns, row_class_name => $name) };
     is($orm->row_class_name, $name, "row_class_name keeps the argument");
-    my $tables = $orm->db_map->tables;
+    my $tables = $orm->db_map->dump;
     is($tables->{users}->{row_class}, "${ns}::UserPosts", "The callback names the class part from the table");
     ok(!exists $tables->{logs}->{row_class}, "undef keeps the default row class");
     ok(!exists $tables->{$_}->{row_class},   "and so does an invalid part ($_)") for qw/orgs pairs/;
@@ -269,7 +269,7 @@ subtest passthrough => sub {
     my $orm = DBIx::QuickORM->new(dbh => $dbh, types => {things => {prefs => 'JSON', at => 'DateTime'}});
     my $map = $orm->db_map;
 
-    my %flagged = map { ($_ => 1) } grep { $map->field(things => $_)->{passthrough} } keys %{$map->table('things')->{fields}};
+    my %flagged = map { ($_ => 1) } grep { $map->field(things => $_)->{passthrough} } keys %{$map->table_ref('things')->{fields}};
     is(\%flagged, {text_uuid => 1}, "Only a field whose type returns the raw value unchanged is marked passthrough");
 
     my $row = $orm->insert(things => {id => 1, text_uuid => '0190a6e8-1d2c-7c3b-9f00-123456789abc'});
@@ -312,8 +312,8 @@ subtest elective => sub {
         row_classes => {gone => undef},
         fks         => {gone => {users => {a => 'id'}}, users => {gone => {id => 'a'}}},
     );
-    ok($orm,                                        "Arguments naming an absent elective table are dropped instead of croaking");
-    ok(!$orm->db_map->table('users')->{fk}->{gone}, "as are foreign keys to it");
+    ok($orm,                                            "Arguments naming an absent elective table are dropped instead of croaking");
+    ok(!$orm->db_map->table_ref('users')->{fk}->{gone}, "as are foreign keys to it");
     like(dies { $orm->handle('gone') }, qr/The table 'gone' is not in the database map \(it is elective, and this database does not have it\)/, "A handle on it says it is elective and absent");
 
     like(dies { orm(types    => {gone => {a => 'JSON'}}) }, qr/'types' names the table 'gone', which is not in the database map/, "Without elective it still croaks");
@@ -323,22 +323,22 @@ subtest elective => sub {
 subtest db_map => sub {
     my $first    = orm(autotype => [$BY_NAME], omit => {users => ['bio']}, row_classes => {users => 'My::User', logs => 'My::Log'});
     my $orig     = $first->db_map;
-    my $snapshot = $orig->clone->tables;
+    my $snapshot = $orig->clone->dump;
 
     my $dbh = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});    # an empty database: no scan
     my $map = DBIx::QuickORM->new(dbh => $dbh, db_map => $orig)->db_map;
-    is($map->tables, $snapshot, "A given map is used instead of a scan, types and all");
+    is($map->dump, $snapshot, "A given map is used instead of a scan, types and all");
     ref_is_not($map, $orig, "as a copy");
 
     $map->field(users => 'id')->{orm_type} = 'Changed';
-    push @{$map->table('users')->{default_fields}} => 'x';
-    is($orig->tables, $snapshot, "Changing the copy leaves the original alone");
+    push @{$map->table_ref('users')->{default_fields}} => 'x';
+    is($orig->dump, $snapshot, "Changing the copy leaves the original alone");
 
     $map = DBIx::QuickORM->new(dbh => $dbh, db_map => $orig, default_fields => {users => ['name']}, row_classes => {users => undef})->db_map;
-    is($map->table('users')->{default_fields}, ['id', 'name'], "Arguments replace what the map holds for the tables they name");
-    is($map->table('users')->{row_class},      undef,          "including undef");
-    is($map->table('logs')->{row_class},       'My::Log',      "Other tables keep what the map had");
-    is($orig->tables,                          $snapshot,      "and the original is still untouched");
+    is($map->table_ref('users')->{default_fields}, ['id', 'name'], "Arguments replace what the map holds for the tables they name");
+    is($map->table_ref('users')->{row_class},      undef,          "including undef");
+    is($map->table_ref('logs')->{row_class},       'My::Log',      "Other tables keep what the map had");
+    is($orig->dump,                                $snapshot,      "and the original is still untouched");
 
     is(types_of(DBIx::QuickORM->new(dbh => $dbh, db_map => $orig, autotype        => [$BY_BASE])->db_map), {map { ($_ => 'DBIx::QuickORM::Test::Type::ByBase') } qw/orgs.id users.id users.org_id users.parent_ref pairs.a pairs.b/}, "autotype clears the map's types and chooses them again");
     is(types_of(DBIx::QuickORM->new(dbh => $dbh, db_map => $orig, autotype        => undef)->db_map),      {},                                                                                                                        "autotype => undef clears them");

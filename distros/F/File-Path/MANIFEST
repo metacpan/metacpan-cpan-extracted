@@ -3,7 +3,6 @@ lib/File/Path.pm
 Makefile.PL
 MANIFEST			This list of files
 MANIFEST.SKIP
-META.yml
 README
 t/FilePathTest.pm
 t/Path-Class.t
@@ -13,4 +12,5 @@ t/Path_win32.t
 t/taint.t
 xt/extra.t
 xt/setup_tests.pl
+META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

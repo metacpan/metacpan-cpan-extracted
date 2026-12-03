@@ -194,6 +194,12 @@ subtest helpers => sub {
     is($b->convert_where([a => $s, $s]),                [a => \['= ?', [undef, 1]], \['= ?', [undef, 1]]],                     "convert_where does not look at position: every sql marker is left bare");
 
     is($b->convert_where({a => raw(undef), b => {'!=' => inflated(undef)}, c => binary(undef)}), {a => undef, b => {'!=' => undef}, c => undef}, "a marker holding undef becomes a plain undef");
+
+    is(
+        $b->convert_where({a => \1, b => \0, -or => [{c => \1}, {d => {'>' => \'1'}}], e => \'2', f => [\1]}),
+        {a => 1, b => 0, -or => [{c => 1}, {d => {'>' => \'1'}}], e => \'2', f => [\1]},
+        "A field's \\1 or \\0 becomes 1 or 0, under -or too, while other literal SQL and anything under an operator or in a list is kept",
+    );
 };
 
 done_testing;

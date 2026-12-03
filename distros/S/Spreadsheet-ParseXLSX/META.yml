@@ -12,7 +12,7 @@ build_requires:
 configure_requires:
   ExtUtils::MakeMaker: '0'
 dynamic_config: 0
-generated_by: 'Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150013'
 license: mit
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -21,22 +21,22 @@ name: Spreadsheet-ParseXLSX
 provides:
   Spreadsheet::ParseXLSX:
     file: lib/Spreadsheet/ParseXLSX.pm
-    version: '0.37'
+    version: '0.38'
   Spreadsheet::ParseXLSX::Cell:
     file: lib/Spreadsheet/ParseXLSX/Cell.pm
-    version: '0.37'
+    version: '0.38'
   Spreadsheet::ParseXLSX::Decryptor:
     file: lib/Spreadsheet/ParseXLSX/Decryptor.pm
-    version: '0.37'
+    version: '0.38'
   Spreadsheet::ParseXLSX::Decryptor::Agile:
     file: lib/Spreadsheet/ParseXLSX/Decryptor/Agile.pm
-    version: '0.37'
+    version: '0.38'
   Spreadsheet::ParseXLSX::Decryptor::Standard:
     file: lib/Spreadsheet/ParseXLSX/Decryptor/Standard.pm
-    version: '0.37'
+    version: '0.38'
   Spreadsheet::ParseXLSX::Worksheet:
     file: lib/Spreadsheet/ParseXLSX/Worksheet.pm
-    version: '0.37'
+    version: '0.38'
 requires:
   Archive::Zip: '1.34'
   Crypt::Mode::CBC: '0'
@@ -56,7 +56,7 @@ requires:
 resources:
   bugtracker: https://github.com/MichaelDaum/spreadsheet-parsexlsx/issues
   repository: https://github.com/MichaelDaum/spreadsheet-parsexlsx
-version: '0.37'
+version: '0.38'
 x_Dist_Zilla:
   perl:
     version: '5.042002'
@@ -252,7 +252,7 @@ x_Dist_Zilla:
           branch: ~
           changelog: Changes
           signed: 0
-          tag: '0.37'
+          tag: '0.38'
           tag_format: '%v'
           tag_message: '%v'
         Dist::Zilla::Role::Git::Repo:
@@ -394,7 +394,7 @@ x_Dist_Zilla:
           inherit_version: 1
           meta_noindex: 1
         Dist::Zilla::Role::ModuleMetadata:
-          Module::Metadata: '1.000038'
+          Module::Metadata: '1.000039'
           version: '0.006'
       name: MetaProvides::Package
       version: '2.004003'
@@ -466,6 +466,7 @@ x_contributors:
   - 'Meredith Howard <mhoward@roomag.org>'
   - 'Michael Conrad <mike@nrdvana.net>'
   - 'Michael Daum <daum@michaeldaumconsulting.com>'
+  - 'Mithun Bhattacharya <mithun@luke.tatooni.stream>'
   - 'Nick Moore <nick.moore@strategicdata.com.au>'
   - 'oharakouhei <gofue0723@gmail.com>'
   - 'rdboisvert <rdbprog@gmail.com>'

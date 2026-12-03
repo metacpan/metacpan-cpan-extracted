@@ -1,5 +1,5 @@
 package CPAN::InGit::Server;
-our $VERSION = '0.009'; # VERSION
+our $VERSION = '0.010'; # VERSION
 # ABSTRACT: A Mojolicious::Controller that serves the ArchiveTrees from a git repo
 
 
@@ -671,6 +671,10 @@ Each tree also has an index page for people, where the modules of the branch can
 compared with the versions available from the branch's import source, and checked for known
 CVEs (see L<CPAN::InGit::Advisories>).
 
+=for html <p><img src="https://raw.githubusercontent.com/nrdvana/perl-CPAN-InGit/main/screenshot.png"
+  alt="Module index of a branch, with a release highlighted as affected by a CVE"
+  style="max-width:100%"></p>
+
 =head1 ATTRIBUTES
 
 =head2 cpan_repo
@@ -817,10 +821,6 @@ is handled by L</serve_dist_member>.
 
 Serve content after gzipping it and setting the content type to C<< application/gzip >>.
 
-=for html <p><img src="https://raw.githubusercontent.com/nrdvana/perl-CPAN-InGit/main/screenshot.png"
-  alt="Module index of a branch, with a release highlighted as affected by a CVE"
-  style="max-width:100%"></p>
-
 =head1 ROUTES
 
 =head2 Cpan Mirror Paths
@@ -909,7 +909,7 @@ URLs are more convenient.
 
 =head1 VERSION
 
-version 0.009
+version 0.010
 
 =head1 AUTHOR
 

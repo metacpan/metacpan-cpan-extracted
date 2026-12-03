@@ -13,6 +13,16 @@ package My::Type {
 
 ok(My::Type->DOES('DBIx::QuickORM::Role::Type'), "A class with inflate and deflate consumes the role");
 is(My::Type->is_inflated('x'), undef, "is_inflated cannot tell by default");
+is(My::Type->deflate_in_queries, 0, "Query values are sent as given by default");
+
+subtest deflate_in_queries => sub {
+    require DBIx::QuickORM::Type::UUID;
+    require DBIx::QuickORM::Type::DateTime;
+    require DBIx::QuickORM::Type::JSON;
+    is(DBIx::QuickORM::Type::UUID->deflate_in_queries,     1, "UUID deflates query values");
+    is(DBIx::QuickORM::Type::DateTime->deflate_in_queries, 1, "DateTime deflates query values");
+    is(DBIx::QuickORM::Type::JSON->deflate_in_queries,     0, "JSON does not");
+};
 ok(!My::Type->can($_), "The role provides no '$_'") for qw/base_types matches/;
 
 subtest cache_facts => sub {
@@ -66,7 +76,7 @@ subtest db_type_for => sub {
     is($D{mariadb}->column_type({name => 'code', type => 'My::Type::Short', db_type => 'char(8)'}), 'char(8)', "A db_type of the column's own wins");
     like(
         dies { $D{postgresql}->column_type({name => 'code', type => 'My::Type'}) },
-        qr/^The column 'code' has no type for PostgreSQL: give it a 'db_type' \(My::Type names none\)/,
+        qr/^The column 'code' has no type for PostgreSQL \(My::Type names none\)\. Give it a 'db_type'/,
         "A type whose db_type_for gives none croaks, naming the type",
     );
 };

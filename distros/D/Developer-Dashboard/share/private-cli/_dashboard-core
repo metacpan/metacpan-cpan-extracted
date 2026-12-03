@@ -5,7 +5,6 @@ use warnings;
 use utf8;
 
 use Config ();
-use Capture::Tiny qw(capture);
 use FindBin qw($Bin);
 use lib grep { defined && -d } ( $ENV{DEVELOPER_DASHBOARD_REPO_LIB}, "$Bin/../lib" );
 use Developer::Dashboard::PerlEnv ();
@@ -22,6 +21,12 @@ BEGIN {
         dashboard_lib => $dashboard_lib,
     );
 }
+
+# These come after the BEGIN block: bootstrap_perl5lib puts the checkout's
+# local lib on @INC, and Capture::Tiny lives there. Loading it before the
+# BEGIN block dies in a bare checkout with no inherited PERL5LIB.
+use Capture::Tiny qw(capture);
+use Encode ();
 
 use Developer::Dashboard::Platform qw(
   is_windows
@@ -96,7 +101,7 @@ require Developer::Dashboard::FileRegistry;
 require Developer::Dashboard::Housekeeper;
 require Developer::Dashboard::IndicatorStore;
 require Developer::Dashboard::JSON;
-Developer::Dashboard::JSON->import(qw(json_encode));
+Developer::Dashboard::JSON->import(qw(json_encode json_encode_with_options));
 require Developer::Dashboard::PageDocument;
 require Developer::Dashboard::PageRuntime;
 require Developer::Dashboard::PageResolver;
@@ -226,6 +231,28 @@ sub _tmux_ticket_ref {
         return $1 if $line =~ /^TICKET_REF=(.+)$/;
     }
     return;
+}
+
+# _decode_cli_text($value)
+# Decodes one command-line argument from UTF-8 bytes into a Perl character
+# string. @ARGV arrives as bytes, so a non-ASCII label or icon passed on the
+# command line would otherwise reach json_encode() still encoded and come
+# back double-encoded (T3). An already-decoded string or a plain ASCII string
+# passes through unchanged, and bytes that are not valid UTF-8 are left alone
+# rather than dying.
+# Input: scalar string value.
+# Output: decoded character string, or the input unchanged when there is
+# nothing to decode.
+sub _decode_cli_text {
+    my ($value) = @_;
+    return $value if !defined $value;
+    my $text = "$value";
+    return $text if utf8::is_utf8($text) || $text !~ /[\x80-\xFF]/;
+    my $decoded = eval {
+        Encode::decode( 'UTF-8', $text, Encode::FB_CROAK() );
+    };
+    return $decoded if !$@;
+    return $text;
 }
 
 sub _load_configured_path_aliases {
@@ -485,6 +512,29 @@ sub _install_runtime_cpan_modules {
     };
 }
 
+sub _parse_collector_lifecycle_options {
+    my ( $action, $argv ) = @_;
+    my $output = 'table';
+    my ( $host, $port, $workers, $ssl );
+    GetOptionsFromArray(
+        $argv,
+        'output|o=s' => \$output,
+        'host=s'     => \$host,
+        'port=i'     => \$port,
+        'workers=i'  => \$workers,
+        'ssl!'       => \$ssl,
+    );
+    die "Usage: d2 collector $action [name] [-o json|table] [--host <host>] [--port <port>] [--workers <count>] [--ssl|--no-ssl]\n"
+      if $output ne 'json' && $output ne 'table';
+    return (
+        output  => $output,
+        host    => $host,
+        port    => $port,
+        workers => $workers,
+        ssl     => $ssl,
+    );
+}
+
 if ( $cmd eq 'encode' ) {
     local $/;
     my $text = <STDIN>;
@@ -505,23 +555,26 @@ elsif ( $cmd eq 'indicator' ) {
         my ( $name, $label, $icon, $status ) = @ARGV;
         die "Usage: d2 indicator set <name> <label> <icon> <status>\n" if !$status;
         my $item = $indicators->set_indicator(
-            $name,
-            label          => $label,
-            icon           => $icon,
-            status         => $status,
+            _decode_cli_text($name),
+            label          => _decode_cli_text($label),
+            icon           => _decode_cli_text($icon),
+            status         => _decode_cli_text($status),
             priority       => 100,
             prompt_visible => 1,
         );
-        print json_encode($item);
+        # STDOUT carries :encoding(UTF-8), so the JSON printed here must
+        # be a character string: json_encode returns UTF-8 bytes, which
+        # the layer would encode a second time (T3).
+        print json_encode_with_options( $item, pretty => 1 );
         exit 0;
     }
     elsif ( $action eq 'list' ) {
-        print json_encode( [ $indicators->list_indicators ] );
+        print json_encode_with_options( [ $indicators->list_indicators ], pretty => 1 );
         exit 0;
     }
     elsif ( $action eq 'refresh-core' ) {
         my $cwd = shift @ARGV || current_working_directory();
-        print json_encode( $indicators->refresh_core_indicators( cwd => $cwd ) );
+        print json_encode_with_options( $indicators->refresh_core_indicators( cwd => $cwd ), pretty => 1 );
         exit 0;
     }
 }
@@ -546,7 +599,32 @@ elsif ( $cmd eq 'collector' ) {
         exit 0;
     }
     elsif ( $action eq 'list' ) {
-        print json_encode( [ $collectors->list_collectors ] );
+        my $output = 'table';
+        GetOptionsFromArray( \@ARGV, 'o|output=s' => \$output );
+        die "Usage: d2 collector list [-o json|table|csv]\n"
+          if @ARGV || ( $output ne 'json' && $output ne 'table' && $output ne 'csv' );
+        my @records = $collectors->list_collectors;
+        if ( $output eq 'json' ) {
+            print json_encode( \@records );
+            exit 0;
+        }
+        require Developer::Dashboard::CLI::RuntimeControl;
+        my @columns = ( 'Name', 'Schedule', 'Running', 'Last exit', 'Last run', 'Timed out' );
+        my @rows = map {
+            [
+                $_->{name} || '-',
+                $_->{schedule} || '-',
+                $_->{running} ? 'yes' : 'no',
+                defined $_->{last_exit_code} ? $_->{last_exit_code} : '-',
+                $_->{last_run} || '-',
+                $_->{timed_out} ? 'yes' : 'no',
+            ]
+        } @records;
+        if ( $output eq 'csv' ) {
+            print Developer::Dashboard::CLI::RuntimeControl::_render_csv( \@columns, \@rows );
+            exit 0;
+        }
+        print Developer::Dashboard::CLI::RuntimeControl::_render_table( \@columns, \@rows );
         exit 0;
     }
     elsif ( $action eq 'job' ) {
@@ -564,32 +642,45 @@ elsif ( $cmd eq 'collector' ) {
         print json_encode( $collectors->inspect_collector($name) || {} );
         exit 0;
     }
-    elsif ( $action eq 'log' ) {
+    elsif ( $action eq 'log' || $action eq 'logs' ) {
+        my $timestamps = 0;
+        my $follow     = 0;
+        my $tail;
+        GetOptionsFromArray(
+            \@ARGV,
+            't'      => \$timestamps,
+            'f'      => \$follow,
+            'tail=i' => \$tail,
+            'n=i'    => \$tail,
+        );
         my $name = shift @ARGV;
-        die "Usage: d2 collector log [name]\n" if @ARGV;
-        if ( defined $name && $name ne '' ) {
-            die "Unknown collector '$name'\n" if !_collector_known($name);
-            my $log = $collectors->read_log($name);
-            if ( !defined $log || $log eq '' ) {
-                print "No log entries are available yet for collector '$name'.\n";
-                exit 0;
-            }
-            print $log;
-            exit 0;
+        die "Usage: d2 collector log [name] [-t] [-f] [--tail <lines>] [-n <lines>]\n" if @ARGV;
+        if ( defined $tail && $tail < 0 ) {
+            die "Usage: d2 collector log [name] [-t] [-f] [--tail <lines>] [-n <lines>]\n";
         }
-        my @names = _known_collector_names();
-        if ( !@names ) {
-            print "No collector logs are available yet.\n";
-            exit 0;
-        }
-        my @logs;
-        for my $collector_name (@names) {
-            my $log = $collectors->read_log($collector_name);
-            $log = "No log entries are available yet for collector '$collector_name'.\n"
-              if !defined $log || $log eq '';
-            push @logs, $log;
-        }
-        print join "\n", @logs;
+        require Developer::Dashboard::CLI::RuntimeControl;
+        die "Unknown collector '$name'\n" if defined $name && $name ne '' && !_collector_known($name);
+        my $sources = Developer::Dashboard::CLI::RuntimeControl::_read_log_sources(
+            scope      => 'collector',
+            name       => $name,
+            runtime    => $runtime,
+            config     => $config,
+            collectors => $collectors,
+        );
+        my $output = Developer::Dashboard::CLI::RuntimeControl::_render_log_sources( $sources, 'collector', $name );
+        $output = Developer::Dashboard::CLI::RuntimeControl::_timestamp_log_text($output) if $timestamps;
+        $output = Developer::Dashboard::CLI::RuntimeControl::_tail_log_text( $output, $tail ) if defined $tail;
+        binmode STDOUT if $^O eq 'MSWin32';
+        print $output;
+        Developer::Dashboard::CLI::RuntimeControl::_follow_log_sources(
+            sources    => $sources,
+            scope      => 'collector',
+            name       => $name,
+            runtime    => $runtime,
+            config     => $config,
+            collectors => $collectors,
+            timestamps => $timestamps,
+        ) if $follow;
         exit 0;
     }
     elsif ( $action eq 'run' ) {
@@ -606,18 +697,56 @@ elsif ( $cmd eq 'collector' ) {
         exit 0;
     }
     elsif ( $action eq 'stop' ) {
-        my $name = shift @ARGV || die "Usage: d2 collector stop <name>\n";
-        my @stopped = $runtime->stop_collectors( names => [$name], structured => 1 );
-        my ($entry) = grep { ( $_->{name} || '' ) eq $name } @stopped;
-        my $pid = $entry ? $entry->{pid} : undef;
-        print defined $pid ? "$pid\n" : '';
+        my %lifecycle_options = _parse_collector_lifecycle_options( $action, \@ARGV );
+        my $name = shift @ARGV;
+        die "Usage: d2 collector stop [name] [-o json|table] [--host <host>] [--port <port>] [--workers <count>] [--ssl|--no-ssl]\n" if @ARGV;
+        if ( defined $name && $name ne '' ) {
+            die "Unknown collector '$name'\n" if !_collector_known($name);
+            my @stopped = $runtime->stop_collectors( names => [$name], structured => 1 );
+            if ( $lifecycle_options{output} eq 'json' ) {
+                my ($entry) = grep { ( $_->{name} || '' ) eq $name } @stopped;
+                my $entry_ref = $entry || { name => $name, status => 'stopped', pid => undef, details => '' };
+                print json_encode( { scope => 'collector', target => $name, collector => $entry_ref } );
+            }
+            else {
+                my ($entry) = grep { ( $_->{name} || '' ) eq $name } @stopped;
+                my $pid = $entry ? $entry->{pid} : undef;
+                print defined $pid ? "$pid\n" : '';
+            }
+            exit 0;
+        }
+        my @stopped = $runtime->stop_collectors( names => undef, structured => 1 );
+        if ( $lifecycle_options{output} eq 'json' ) {
+            print json_encode( { scope => 'collector', collectors => \@stopped } );
+        }
+        else {
+            print join '', map { defined $_->{pid} ? "$_->{pid}\n" : '' } @stopped;
+        }
         exit 0;
     }
     elsif ( $action eq 'restart' ) {
-        my $name = shift @ARGV || die "Usage: d2 collector restart <name>\n";
-        my $result = $runtime->restart_target( scope => 'collector', name => $name );
-        my $collector = $result->{collectors}[0] || {};
-        print $collector->{pid} . "\n" if defined $collector->{pid};
+        my %lifecycle_options = _parse_collector_lifecycle_options( $action, \@ARGV );
+        my $name = shift @ARGV;
+        die "Usage: d2 collector restart [name] [-o json|table] [--host <host>] [--port <port>] [--workers <count>] [--ssl|--no-ssl]\n" if @ARGV;
+        if ( defined $name && $name ne '' ) {
+            die "Unknown collector '$name'\n" if !_collector_known($name);
+            my $result = $runtime->restart_target( scope => 'collector', name => $name );
+            if ( $lifecycle_options{output} eq 'json' ) {
+                print json_encode($result);
+            }
+            else {
+                my $collector = $result->{collectors}[0] || {};
+                print $collector->{pid} . "\n" if defined $collector->{pid};
+            }
+            exit 0;
+        }
+        my $result = $runtime->restart_target( scope => 'collector', name => undef );
+        if ( $lifecycle_options{output} eq 'json' ) {
+            print json_encode($result);
+        }
+        else {
+            print join '', map { defined $_->{pid} ? "$_->{pid}\n" : '' } @{ $result->{collectors} || [] };
+        }
         exit 0;
     }
 }
@@ -1225,6 +1354,9 @@ elsif ( $cmd eq 'collector-supervisor-foreground' ) {
     exit 0;
 }
 elsif ( $cmd eq 'stop' ) {
+    if ( defined $ARGV[0] && $ARGV[0] eq 'collector' ) {
+        die "d2 stop collector is no longer supported; use d2 collector stop [name]\n";
+    }
     require Developer::Dashboard::CLI::RuntimeControl;
     exit Developer::Dashboard::CLI::RuntimeControl::run_runtime_command(
         command    => $cmd,
@@ -1235,6 +1367,9 @@ elsif ( $cmd eq 'stop' ) {
     );
 }
 elsif ( $cmd eq 'restart' ) {
+    if ( defined $ARGV[0] && $ARGV[0] eq 'collector' ) {
+        die "d2 restart collector is no longer supported; use d2 collector restart [name]\n";
+    }
     _load_configured_path_aliases();
     require Developer::Dashboard::CLI::RuntimeControl;
     exit Developer::Dashboard::CLI::RuntimeControl::run_runtime_command(
@@ -1246,6 +1381,9 @@ elsif ( $cmd eq 'restart' ) {
     );
 }
 elsif ( $cmd eq 'log' || $cmd eq 'logs' ) {
+    if ( defined $ARGV[0] && $ARGV[0] eq 'collector' ) {
+        die "d2 $cmd collector is no longer supported; use d2 collector log [name]\n";
+    }
     require Developer::Dashboard::CLI::RuntimeControl;
     exit Developer::Dashboard::CLI::RuntimeControl::run_runtime_command(
         command    => $cmd,

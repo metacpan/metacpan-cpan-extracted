@@ -1,11 +1,11 @@
+alienfile
 Changes
+lib/Alien/DuckDB.pm
 LICENSE
+Makefile.PL
 MANIFEST
 MANIFEST.SKIP
-Makefile.PL
 README.md
-alienfile
-lib/Alien/DuckDB.pm
-t/basic.t
-META.yml
-META.json
+t/00-load.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

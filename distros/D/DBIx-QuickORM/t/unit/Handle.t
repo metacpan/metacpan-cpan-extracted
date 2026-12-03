@@ -88,7 +88,7 @@ subtest immutable => sub {
         my @args = @{$calls{$method}};
         like(
             dies { $vh->$method(@args); return },
-            qr/^\Q$method\E\(\) returns a new handle and leaves this one unchanged; calling it in void context does nothing at \Q${\__FILE__}\E/,
+            qr/^\Q$method\E\(\) returns a new handle and leaves this one unchanged, so calling it in void context does nothing at \Q${\__FILE__}\E/,
             "$method() croaks in void context, at the caller",
         );
         ok(lives { my $x = $vh->$method(@args) }, "$method() is fine in scalar context");
@@ -100,7 +100,7 @@ subtest immutable => sub {
 subtest and_or => sub {
     my $h = $orm->handle('t');
     my $line;
-    like(dies { $line = __LINE__; my $x = $h->and({id => 1}) }, qr/^and\(\) needs a where to combine with; this handle has none, use where\(\) instead at \Q${\__FILE__}\E line $line\./, "and on a handle without a where croaks, pointing to where(), at the caller");
+    like(dies { $line = __LINE__; my $x = $h->and({id => 1}) }, qr/^and\(\) needs a where to combine with, and this handle has none\. Use where\(\) instead at \Q${\__FILE__}\E line $line\./, "and on a handle without a where croaks, pointing to where(), at the caller");
     like(dies { my $x = $h->or({id => 1}) }, qr/^or\(\) needs a where to combine with/, "and so does or");
     for my $empty ({}, [], '') {
         my $e    = $h->where($empty);
@@ -170,7 +170,7 @@ subtest row_class => sub {
     is(ref($data->first), 'HASH', "data_only means row data");
     is($data->row_class,  undef,  "as row_class(undef)");
     isa_ok($data->row_class('DBIx::QuickORM::Test::Row')->first, ['DBIx::QuickORM::Test::Row'], "row_class(\$class) undoes it");
-    like(dies { $data->data_only(1) }, qr/^data_only\(\) takes no arguments/,   "data_only takes no argument");
+    like(dies { $data->data_only(1) }, qr/^data_only\(\) takes only 'canonical => \$bool'/, "data_only takes only the canonical option");
     like(dies { $data->data_only },    qr/^data_only\(\) returns a new handle/, "and croaks in void context");
     isa_ok($classy->handle('t')->row_class('DBIx::QuickORM::Row')->first, ['DBIx::QuickORM::Row'], "a class on the handle wins");
     isa_ok($classy->handle(\'SELECT 1 AS one')->first,                    ['DBIx::QuickORM::Row'], "Query rows use the ORM's row class");
@@ -225,7 +225,7 @@ subtest aggregate => sub {
         dies {
             $g->fields({n => sub { 1 }})
         },
-        qr/^Column 'n' must be a field name, an sql\(\) marker/,
+        qr/^The computed field 'n' must be a field name, an sql\(\) marker/,
         "and take column specs"
     );
     is($g->fields({n => \'COUNT(*)'})->only, {n => 3}, "\\'SQL' is short for sql('SQL')");
@@ -266,12 +266,12 @@ subtest columns => sub {
     is($cols->(x => {sql => sql('1'), fk => {c => 'info'}})->{x}->{fk},                                {c => [{x => 'info'}]},                                                                                                                                         "fk => {table => field}");
     is($cols->(x => {agg => [max => 'c_id'], fk => {o => 'id'}})->{x}->{fk},                           {o => [{x => 'id'}]},                                                                                                                                           "and replaces the implied foreign keys");
 
-    like(dies { $cols->(x => [max => 'nope']) },                           qr/^Column 'x' names 'nope', which is not a field of the handle's source/,             "An unknown field croaks");
-    like(dies { $cols->(x => 'nope') },                                    qr/^Column 'x' names 'nope'/,                                                          "as a plain field too");
-    like(dies { $cols->(x => ['max(1); --' => 'n']) },                     qr/^Column 'x' names the function 'max\(1\); --', which is not a word/,                "A function name that is not a word croaks");
+    like(dies { $cols->(x => [max => 'nope']) },                           qr/^The computed field 'x' names 'nope', which is not a field of the handle's source/,             "An unknown field croaks");
+    like(dies { $cols->(x => 'nope') },                                    qr/^The computed field 'x' names 'nope'/,                                                          "as a plain field too");
+    like(dies { $cols->(x => ['max(1); --' => 'n']) },                     qr/^The computed field 'x' names the function 'max\(1\); --', which is not a word/,                "A function name that is not a word croaks");
     like(dies { $cols->(x => [max => 'n', 1]) },                           qr/^'agg' in column 'x' must be \[func, field\]/,                                      "agg takes two items");
-    like(dies { $cols->(x => {agg => [max => 'n'], sql => sql('1')}) },    qr/^Column 'x' needs exactly one of 'sql' or 'agg'/,                                   "both sql and agg croak");
-    like(dies { $cols->(x => {like => 'n'}) },                             qr/^Column 'x' needs exactly one of 'sql' or 'agg'/,                                   "and so does neither");
+    like(dies { $cols->(x => {agg => [max => 'n'], sql => sql('1')}) },    qr/^The computed field 'x' needs exactly one of 'sql' or 'agg'/,                                   "both sql and agg croak");
+    like(dies { $cols->(x => {like => 'n'}) },                             qr/^The computed field 'x' needs exactly one of 'sql' or 'agg'/,                                   "and so does neither");
     like(dies { $cols->(x => {sql => sql('1'), bogus => 1}) },             qr/^Unknown key\(s\) in column 'x': bogus/,                                            "An unknown key croaks");
     like(dies { $cols->(x => {sql => 'COUNT(*)'}) },                       qr/^'sql' in column 'x' must be an sql\(\) marker/,                                    "sql takes a marker");
     like(dies { $cols->(x => {sql => sql('1'), fk => 'nope'}) },           qr/^'fk' in column 'x' names the table 'nope', which is not in the database map/,      "fk to an unknown table croaks");
@@ -283,7 +283,7 @@ subtest columns => sub {
     is([$o->fields({x => sql('1')})->join('c')->fields({x => [max => 'c.id']})->_columns->{x}->{expr}], [['MAX', 'c.id']], "Join columns name alias.field");
     my $joined = $o->join('c')->fields({x => 'c.id'})->_columns->{x};
     is([$joined->{name}, exists $joined->{table}], ['x', ''], "and are named for themselves with no table: a join has none");
-    like(dies { $o->fields({x => 'c_id'})->join('c')->all }, qr/^Column 'x' names 'c_id', which is not a field of the handle's source/, "and a column set before the join is checked again after it");
+    like(dies { $o->fields({x => 'c_id'})->join('c')->all }, qr/^The computed field 'x' names 'c_id', which is not a field of the handle's source/, "and a column set before the join is checked again after it");
     is($o->join('c')->fields({x => [count => '*']})->_columns->{x}->{expr},   ['COUNT', '*'],                             "'*' on a join is not qualified");
     is($orm->handle(\'SELECT 1 AS a')->fields({x => [max => 'a']})->_columns, {x => {expr => ['MAX', 'a'], name => 'x'}}, "A query source knows no fields, so names pass unchecked, and has no table");
 
@@ -312,7 +312,7 @@ subtest find => sub {
     is($cp->find([1, 'x'])->{v},           'one',      "and an arrayref in the key's declared order");
     is($cp->find(['x', 1]),                undef,      "not the column order");
 
-    like(dies { $cp->find(1) },                   qr/^The table 'cp' has a compound primary key \(a, b\); give a hashref of its fields or an arrayref of its values in that order/, "A plain value for a compound key croaks");
+    like(dies { $cp->find(1) },                   qr/^The table 'cp' has a compound primary key \(a, b\)\. Give a hashref of its fields or an arrayref of its values in that order/, "A plain value for a compound key croaks");
     like(dies { $cp->find([1]) },                 qr/^The table 'cp' has 2 primary key field\(s\) \(a, b\), but the arrayref holds 1 value\(s\)/,                                   "an arrayref of the wrong length croaks");
     like(dies { $cp->find({a => 1}) },            qr/^The primary key field 'b' of the table 'cp' is missing or undefined/,                                                         "a hash missing a key field croaks");
     like(dies { $orm->handle('t')->find(undef) }, qr/^The primary key field 'id' of the table 't' is missing or undefined/,                                                         "an undef value croaks");

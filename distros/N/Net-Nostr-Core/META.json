@@ -4,7 +4,7 @@
       "Nicholas B. Hubbard <nicholashubbard@posteo.net>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
+   "generated_by" : "ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010",
    "license" : [
       "gpl_3"
    ],
@@ -42,12 +42,13 @@
             "AnyEvent" : "0",
             "AnyEvent::HTTP" : "0",
             "Clone" : "0",
+            "JSON::XS" : "0",
             "Test2::V0" : "0"
          }
       }
    },
    "release_status" : "stable",
    "resources" : {},
-   "version" : "1.002001",
+   "version" : "1.002002",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

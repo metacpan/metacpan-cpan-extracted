@@ -24,7 +24,8 @@ sub returns_of {
         foreach my $type ( @{ $statement->{types} } ) {
             push @names, $type->display_name;
         }
-        push @short, $statement->{nothing} ? 'nothing' : join( ' or ', @names );
+        my $names = join( ' or ', @names );
+        push @short, $statement->{nothing} ? 'nothing' : $statement->{list} ? "a list of $names" : $names;
     }
     return \@short;
 }
@@ -126,6 +127,35 @@ subtest items => sub {
     ok( !$types->{plain}{type}, "a description is no type" );
 };
 
+subtest items_with_a_paragraph => sub {
+    my $doc = read_pod(
+        undef,
+        '=head2 typed(count, @paths, plain, inline)',
+        '=over 4',
+        '=item B<count>',
+        'INTEGER - how many',
+        '=item @paths',
+        'Str - each path',
+        '=item plain',
+        'How big it is, with no type.',
+        '=item inline - Int - the type is on the item',
+        'Str - so this paragraph is only text',
+        '=back',
+    );
+    my $types = $doc->section_for('typed')->{types}{typed};
+    is( { map { $_ => $types->{$_}{word} } keys %$types }, { count => 'integer', paths => 'str', plain => q{}, inline => 'int' }, "an item that is only a name takes its type from the start of the paragraph under it" );
+    is( $types->{paths}{sigil},                            '@',                                                                   "and keeps the sigil of its name" );
+
+    my $returns = read_pod( undef, '=head2 one', '=over 4', '=item Returns', 'Str - the name', '=back' );
+    is( returns_of( $returns->section_for('one') ), ['Str'], "an =item Returns takes the return value from the paragraph under it" );
+
+    my $dies = read_pod( undef, '=head2 one(path)', '=over 4', '=item path', 'Str - croaks when it is missing', '=back' );
+    is( $dies->section_for('one')->{terminations}, ['Str - croaks when it is missing'], "the paragraph under an item still says how the sub terminates" );
+
+    my $bullets = read_pod( undef, '=head2 one', '=over 4', '=item *', 'Returns Int.', '=back' );
+    is( returns_of( $bullets->section_for('one') ), ['Int'], "the paragraph under a bullet is a paragraph of its own" );
+};
+
 subtest list_items => sub {
     my $doc   = read_pod( undef, '=head2 listed(paths, opts, one)', '=over 4', '=item @paths - Str - each path', '=item %opts - Int', '=item one - Str', '=back' );
     my $types = $doc->section_for('listed')->{types}{listed};
@@ -135,16 +165,30 @@ subtest list_items => sub {
 
 subtest returns => sub {
     my %expected = (
-        'Returns nothing.'                          => ['nothing'],
-        'Returns undef.'                            => ['Undef'],
-        'Returns true or false.'                    => ['Bool or Bool'],
-        'Returns 1 when it worked.'                 => ['Int'],
-        'Returns a Foo object.'                     => ['InstanceOf["Foo"]'],
-        q{Returns an instance of class 'Bar'.}      => ['InstanceOf["Bar"]'],
-        'Returns HashRef[Str] or undef when empty.' => ['HashRef[Str] or Undef'],
-        'Returns MIXED: 1 or 0'                     => ['Any'],
-        'Returns the output of the other function.' => [q{}],
-        'Returns an analyzer object.'               => [q{}],
+        'Returns nothing.'                           => ['nothing'],
+        'Returns undef.'                             => ['Undef'],
+        'Returns true or false.'                     => ['Bool or Bool'],
+        'Returns 1 when it worked.'                  => ['Int'],
+        'Returns a Foo object.'                      => ['InstanceOf["Foo"]'],
+        q{Returns an instance of class 'Bar'.}       => ['InstanceOf["Bar"]'],
+        'Returns HashRef[Str] or undef when empty.'  => ['HashRef[Str] or Undef'],
+        'Returns MIXED: 1 or 0'                      => ['Any'],
+        'Returns the output of the other function.'  => [q{}],
+        'Returns an analyzer object.'                => [q{}],
+        'Returns a list of Str.'                     => ['a list of Str'],
+        'Returns a list of strings, newest first.'   => ['a list of Str'],
+        'Returns a list of HashRefs or undef.'       => ['a list of HashRef or Undef'],
+        'Returns a list of integers or HASHES.'      => ['a list of Int or HashRef'],
+        'Returns a list of Foo objects.'             => ['a list of InstanceOf["Foo"]'],
+        'Returns the list of ArrayRef[Str].'         => ['a list of ArrayRef[Str]'],
+        'Returns a list of the names.'               => ['a list of '],
+        'Returns a list of two integers: the ahead.' => ['a list of Int'],
+        'Returns a list of 2 strings.'               => ['a list of Str'],
+        'Returns a list of twenty HashRefs.'         => ['a list of HashRef'],
+        'Returns a list of many strings.'            => ['a list of '],
+        'Returns a list.'                            => [q{}],
+        'Returns strings.'                           => [q{}],
+        'Returns Foo objects.'                       => [q{}],
     );
     foreach my $text ( sort keys %expected ) {
         my $doc = read_pod( undef, '=head2 one', $text );

@@ -36,7 +36,7 @@
             "Tie::Hash" : "0",
             "base" : "0",
             "fields" : "0",
-            "perl" : "5.008003",
+            "perl" : "5.009000",
             "strict" : "0",
             "warnings" : "0"
          }
@@ -58,6 +58,6 @@
          "web" : "https://github.com/antoinemarechal/perl-fields-guarded"
       }
    },
-   "version" : "1.000001",
+   "version" : "1.000002",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

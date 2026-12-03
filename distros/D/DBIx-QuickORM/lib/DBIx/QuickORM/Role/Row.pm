@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::Row;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Carp qw/croak/;
 use Hash::Util::FieldHash qw/fieldhash/;
@@ -11,7 +11,7 @@ use DBIx::QuickORM::RowState();
 
 use Role::Tiny;
 
-requires qw/orm table row_data set_row_data/;
+requires qw/orm table row_data set_row_data qorm_table/;
 
 =pod
 
@@ -19,68 +19,43 @@ requires qw/orm table row_data set_row_data/;
 
 =head1 NAME
 
-DBIx::QuickORM::Role::Row - The logic of a row object.
+DBIx::QuickORM::Role::Row - The methods of a row object.
 
 =head1 DESCRIPTION
 
-A row object wraps one row's data (a hashref, as the ORM's CRUD operations
-return it) with the ORM and the table it came from. C<raw_field> gives a value
-as the database returned it. C<inflated_field>, and C<field>, give it
-inflated through the field's type. A row in the database changes only through
-C<update>, C<cas_update>, and C<delete>. There are no setters.
-
-A row need not be in the database: one built by the ORM's C<vivify>, one
-deleted, or one whose insert was rolled back. C<is_in_db> and C<was_deleted>
-tell. Such a row is changed with C<modify> and written with C<insert>.
-C<update>, C<cas_update>, C<delete>, and C<refresh> croak on it.
-
-Inflated values are cached per field, except for types that inflate on each
-read. When the row data is replaced (by
-C<update>, C<refresh>, a field fetch that finds the row changed, or any call
-of C<set_row_data>), cached values of fields whose raw value is unchanged are
-kept and the rest are dropped.
-
-A read hands out the cached value itself, a fresh inflation, or a copy of the
-cached value, as the type says (see
-L<DBIx::QuickORM::Role::Type/"Cached inflated values">), so changing a value
-read from a row never changes the row or the next read.
-
-A field missing from the row data was not fetched: it was omitted, or the row
-came back from a write without C<RETURNING>. Reading it, in either form,
-fetches every field asked for with one C<refresh_row>. When that shows the
-row changed, the row takes the new row data, as C<refresh> would. Reading an
-omitted field from each row in a loop can run one query per row.
-
-A row that is not canon (from a C<no_cache> handle, say) fetches its missing
-fields without the row cache: they are added to its own row data, nothing the
-ORM holds changes, and the row stays not canon.
-
-A row with no table (a row of a query, or a computed row given a row class)
-returns the row data's values as they are from every field reader: no field
-check, no inflation, and no fetch.
-
-C<update>, C<cas_update>, and C<refresh> call the ORM's CRUD operations and
-take the row data they return. C<delete> calls C<delete_row>. Options mean
-what L<DBIx::QuickORM/"CRUD operations"> says.
-
-Any class providing the required methods can consume the role. It keeps
-nothing in the object. L<DBIx::QuickORM::Row> is the default row class.
-
-=head2 Overriding
-
-A row class changes what C<field> and C<fields> return by overriding them
-(say, to give the raw form). It changes the cache policy by overriding
-C<_inflation_cache> and C<_inflated_value>, the two supported override points.
-Nothing else about the cache is.
+The role that gives a row its methods, to read its fields, write it, and follow
+its foreign keys. L<DBIx::QuickORM::Row>, the default row class, is this role
+and nothing more. Any class with the methods under L</"REQUIRED METHODS"> can
+consume it, however it stores them.
 
 =head1 SYNOPSIS
 
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
+
+    my $ann = $orm->insert(users => {name => 'Ann', prefs => {theme => 'dark'}});
+
+    my $name  = $ann->field('name');
+    my $theme = $ann->field('prefs')->{theme};    # inflated from JSON to Perl data
+    my $json  = $ann->raw_field('prefs');         # the JSON text
+
+    $ann->update({email => 'ann@example.com'});
+
+    my $post  = $ann->insert_fk('posts', {title => 'Hello'});
+    my @posts = $ann->follow_fk('posts')->all;
+
+    $post->delete;
+
+A row class of your own consumes the role:
+
     package My::Row;
-    use Object::HashBase qw{<orm <table row_data};
+    use Object::HashBase qw{<orm <table row_data <qorm_table};
     use Role::Tiny::With qw/with/;
     with 'DBIx::QuickORM::Role::Row';
 
-    # Raw values by default, but inflated_field and inflated_fields still inflate.
+    # field() returns raw values. inflated_field() still inflates.
     sub field  { my $self = shift; $self->raw_field(@_) }
     sub fields { my $self = shift; $self->raw_fields(@_) }
 
@@ -91,70 +66,137 @@ Nothing else about the cache is.
         row_class   => 'My::Row',
     );
 
-    my $ann = $orm->insert(
-        users => {
-            name  => 'Ann',
-            prefs => {theme => 'dark'},
-        },
-    );
+    my $bob   = $orm->insert(users => {name => 'Bob', prefs => {theme => 'dark'}});
+    my $text  = $bob->field('prefs');             # the JSON text
+    my $prefs = $bob->inflated_field('prefs');    # {theme => 'dark'}
 
-    my $raw = $ann->field('prefs');             # the JSON text
-    my $all = $ann->inflated_field('prefs');    # {theme => 'dark'}
-
-=head1 REQUIRED METHODS
+B<NOTES:>
 
 =over 4
 
-=item $orm = $row->orm
+=item 1.
 
-The L<DBIx::QuickORM> the row came from.
+Rows have no setters. A row in the database changes only through C<update()>, C<cas_update()>, and C<delete()>.
 
-=item $table = $row->table
+=item 2.
 
-The name of the row's table, or undef for a row with no table.
+Changing a value read from a row never changes the row or the next read.
 
-=item \%data = $row->row_data
+=item 3.
 
-The row data the row wraps.
+If you read a field the row did not fetch, the row fetches it from the database. In a loop, that runs one query per row.
 
-=item $row->set_row_data(\%data)
+=item 4.
 
-Replaces the row data. The role calls it whenever the ORM returns new row
-data for the row.
+If the row has no table (a row of an SQL query), it returns its values as they are. It does not check field names, inflate values, or fetch missing fields.
+
+=item 5.
+
+A row class may override C<_inflation_cache()> and C<_inflated_value()>. These two methods are the supported override points of the inflation cache.
 
 =back
+
+For more details see L<DBIx::QuickORM::Manual::RowClasses>.
+
+=head1 ATTRIBUTES AND METHODS
+
+The role provides the methods below. The methods a row class must provide are
+under L</"REQUIRED METHODS">.
 
 =cut
 
 # Inside-out, keyed by row object: {data => the row data the values came from, values => {field => inflated}}.
 fieldhash my %CACHE;
 
-=head1 PUBLIC METHODS
+=pod
 
 =over 4
 
 =item $value = $row->field($name)
 
-=item @values = $row->fields(\@names)
-
 =item @values = $row->fields(@names)
 
-The inflated form: C<inflated_field> and C<inflated_fields>.
+=item @values = $row->fields(\@names)
 
-    my $name          = $row->field('name');
-    my ($nick, $mail) = $row->fields('name', 'email');
-    my @both          = $row->fields(['name', 'email']);
+Returns field values, inflated through each field's type. These call
+C<inflated_field()> and C<inflated_fields()> unless a row class overrides them.
 
-Override these to give a row class another default form.
+B<Arguments:>
 
-A row whose class keeps this role's C<inflated_field> and C<_inflated_value>
-reads a field it holds without going through C<inflated_field>, which is
-faster. The value is the same. The class is checked on its first read, as
-C<fast_bless> is, so methods replaced at run time after that are not seen.
+=over 4
+
+=item 1.
+
+$name - Required: A field of the row's table.
+
+=back
+
+    my $name  = $user->field('name');
+    my $prefs = $user->field('prefs');                       # {theme => 'dark'}
+    my $year  = $user->field('created')->datetime_ref->year;
+
+    my ($nick, $email) = $user->fields('name', 'email');
+    my @both           = $user->fields(['name', 'email']);
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If the row did not fetch a field, the first read fetches it. One query fetches every missing field asked for.
+
+=item 2.
+
+Croaks if the table does not have the field.
+
+=back
 
 =back
 
 =cut
+
+=pod
+
+=over 4
+
+=item \%record = $row->qorm_table_record
+
+Returns the map record of the row's table, as it was when the row was built.
+Returns undef if the row has no table.
+
+    my $pk     = $post->qorm_table_record->{pk};        # ['id']
+    my $fields = $post->qorm_table_record->{fields};    # name to field record
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If the row comes from a temporary table, it keeps its record after the table is dropped or its name is reused.
+
+=item 2.
+
+It reads the record through C<qorm_table()>, which the row class provides.
+
+=back
+
+=back
+
+=cut
+
+sub qorm_table_record {
+    my $t = $_[0]->qorm_table;
+    return ref($t) ? $t->() : undef;
+}
+
+# The field records the row reads through: its own table's, or the map's for a row built without one. ref(), not
+# truth: a map table's bool overload is a sub call.
+sub _qorm_fields {
+    my $t = $_[0]->qorm_table;
+    return ref($t) ? $t->()->{fields} : $_[0]->orm->_table_fields($_[1]);
+}
 
 # Classes whose field() may skip inflated_field: they keep the role's inflated_field and _inflated_value.
 my %DIRECT;
@@ -171,10 +213,12 @@ sub field {
     return $self->inflated_field(@_) unless $DIRECT{ref $self} // $self->_direct_field;
 
     my ($name) = @_;
-    my $table  = $self->table;
-    my $data   = $self->row_data;
-    return $self->inflated_field($name) unless defined $table && exists $data->{$name};
-    my $field = $self->orm->_table_fields($table)->{$name} or return $self->inflated_field($name);
+    my $data = $self->row_data;
+
+    # Inlined _qorm_fields: a row built with its table's map record (so with a table) reads the record directly.
+    my $t     = $self->qorm_table;
+    my $field = ref($t) ? $t->()->{fields}->{$name} : do { my $table = $self->table; defined($table) ? $self->orm->_table_fields($table)->{$name} : undef };
+    return $self->inflated_field($name) unless $field && exists $data->{$name};
 
     return $data->{$name} unless $field->{orm_type};
     return $self->_inflated_value($name, $field);
@@ -188,29 +232,45 @@ sub fields { my $self = shift; $self->inflated_fields(@_) }
 
 =item $value = $row->inflated_field($name)
 
-=item @values = $row->inflated_fields(\@names)
-
 =item @values = $row->inflated_fields(@names)
 
-Values inflated through each field's type.
+=item @values = $row->inflated_fields(\@names)
 
-    my $prefs = $row->inflated_field('prefs');    # {theme => 'dark'}
-    $prefs->{theme} = 'light';                    # yours alone: the row still holds dark
+Returns field values, inflated through each field's type, even when a row class
+makes C<field()> return something else.
 
-    my ($name, $settings) = $row->inflated_fields('name', 'prefs');
+B<Arguments:>
 
-Each value is the cached value, a fresh
-inflation, or a copy of the cached value, as the type says (see
-L</DESCRIPTION>). The raw value for an untyped field,
-undef for NULL, and undef for an undef inflated value (a JSON C<null>).
-Missing fields are fetched with one C<refresh_row> (one C<no_cache> read for a
-row that is not canon). A row built by C<vivify>
-returns undef for a field it was not given. So does a row whose insert
-was rolled back.
+=over 4
 
-Croaks for a field the table does not have, and for a missing field that
-cannot be fetched (no primary key, or the row is deleted or no longer in the
-database).
+=item 1.
+
+$name - Required: A field of the row's table.
+
+=back
+
+    my $prefs = $user->inflated_field('prefs');    # {theme => 'dark'}
+    $prefs->{theme} = 'light';                     # changes only your copy, the row still holds dark
+
+    my ($name, $settings) = $user->inflated_fields('name', 'prefs');
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Both NULL and a JSON C<null> are returned as undef.
+
+=item 2.
+
+If C<vivify()> built the row, a field it was not given reads as undef.
+
+=item 3.
+
+Croaks if the table does not have the field, or if a missing field cannot be fetched.
+
+=back
 
 =back
 
@@ -224,7 +284,7 @@ sub inflated_field {
     my $table = $self->table;
     return $self->row_data->{$name} unless defined $table;
 
-    my $field = $self->orm->_table_fields($table)->{$name};
+    my $field = $self->_qorm_fields($table)->{$name};
     $self->_fetch_missing($name) unless $field && exists $self->row_data->{$name};
     return $self->_inflated_value($name, $field);
 }
@@ -236,7 +296,7 @@ sub inflated_fields {
     my $table = $self->table;
     return @{$self->row_data}{@names} unless defined $table;
 
-    my $fields = $self->orm->_table_fields($table);
+    my $fields = $self->_qorm_fields($table);
     my $data   = $self->row_data;
     $self->_fetch_missing(@names) if grep { !$fields->{$_} || !exists $data->{$_} } @names;
     return map                            { $self->_inflated_value($_, $fields->{$_}) } @names;
@@ -248,17 +308,34 @@ sub inflated_fields {
 
 =item $raw = $row->raw_field($name)
 
-=item @raw = $row->raw_fields(\@names)
-
 =item @raw = $row->raw_fields(@names)
 
-Values as the database returned them, never inflated.
+=item @raw = $row->raw_fields(\@names)
 
-    my $json        = $row->raw_field('prefs');    # '{"theme":"dark"}'
-    my ($id, $text) = $row->raw_fields(['id', 'prefs']);
+Returns field values as the database returned them, never inflated.
 
-Missing fields are
-fetched and unknown ones croak, as for C<inflated_fields>.
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$name - Required: A field of the row's table.
+
+=back
+
+    my $json        = $user->raw_field('prefs');           # the JSON text
+    my ($id, $when) = $user->raw_fields('id', 'created');  # $when is the timestamp text
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+As with C<inflated_field()>, it fetches missing fields and croaks if a field is unknown.
+
+=back
 
 =back
 
@@ -277,7 +354,7 @@ sub raw_fields {
 
     my $table = $self->table;
     if (defined $table) {
-        my $fields = $self->orm->_table_fields($table);
+        my $fields = $self->_qorm_fields($table);
         my $data   = $self->row_data;
         $self->_fetch_missing(@names) if grep { !$fields->{$_} || !exists $data->{$_} } @names;
     }
@@ -290,8 +367,19 @@ sub raw_fields {
 
 =item \%pk = $row->pk
 
-The primary key fields and their values from the row data. Undef when the row
-has no table or the table has no primary key.
+Returns the row's primary key fields and their values.
+
+    my $pk = $user->pk;    # {id => 1}
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Returns undef if the row has no table, or its table has no primary key.
+
+=back
 
 =back
 
@@ -300,7 +388,8 @@ has no table or the table has no primary key.
 sub pk {
     my $self  = shift;
     my $table = $self->table // return undef;
-    my $pk    = $self->orm->db_map->pk($table) or return undef;
+    my $t     = $self->qorm_table;
+    my $pk    = (ref($t) ? $t->()->{pk} : $self->orm->db_map->pk($table)) or return undef;
     my $data  = $self->row_data;
     return {map { $_ => $data->{$_} } @$pk};
 }
@@ -309,28 +398,60 @@ sub pk {
 
 =over 4
 
-=item $row = $row->update(\%changes, %update_row_options)
+=item $row = $row->update(\%changes)
 
-Writes the changes with C<update_row> and takes the new row data.
+=item $row = $row->update(\%changes, cas => \@fields)
 
-    $row->update({name => 'Ann Smith'});
+=item $row = $row->update(\%changes, %opts)
 
-    # Only while email still holds what this row read. Undef otherwise.
-    my $ok = $row->update({name => 'Ann Jones'}, cas => ['email']);
+Writes the changes to the database and takes the new row data. Returns the
+row, or undef when no row matched.
 
-    # Only while each changed field the row holds still has the value it read.
-    $ok = $row->update({email => 'ann@example.org'}, auto_cas => 1);
+B<Arguments:>
 
-Returns the row, or undef when no row matched (a compare-and-swap failed, or
-the row is gone), leaving the row as it was.
+=over 4
 
-Each change is deflated through its field's type. The options are those of
-C<update_row>: C<enforce_canon>, C<cas>, C<auto_cas>. A row that is not
-canonical croaks under C<enforce_canon>. C<cas_update> writes one safely.
+=item 1.
 
-Croaks when the changes are not a hashref, when given C<data> (it always
-returns the row), when the row is not in the database, or when it has no
-usable primary key.
+\%changes - Required: Field names and their new values, in Perl form.
+
+=back
+
+=over 4
+
+=item * enforce_canon => $bool - Optional: Pass 0 to write a row that is not canonical.
+
+=item * cas => \@fields - Optional: Write only if these fields still hold what the row read.
+
+=item * auto_cas => $bool - Optional: Write only if each changed field still holds what the row read.
+
+=back
+
+    $user->update({name => 'Ann Smith'});
+
+For a compare-and-swap, the update writes only if the database still holds what
+this row read. On a conflict it returns undef and leaves the row as it was.
+
+    my $ok = $user->update({name => 'Ann Jones'}, cas => ['email']);
+    $ok = $user->update({email => 'ann@example.org'}, auto_cas => 1);
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks if the row is not canonical, unless given C<< enforce_canon => 0 >>. Use C<cas_update()> for such a row.
+
+=item 2.
+
+C<cas> compares with C<=>, which does not suit floats or JSON.
+
+=item 3.
+
+Croaks if the row is not in the database, or has no usable primary key.
+
+=back
 
 =back
 
@@ -340,7 +461,7 @@ sub update {
     my $self = shift;
     my ($changes, %params) = @_;
     croak "update() needs a hashref of changes" unless ref($changes) eq 'HASH';
-    croak "update() always returns the row; use the ORM's update_row() for row data" if exists $params{data};
+    croak "update() always returns the row. Call update_row() on the ORM for row data" if exists $params{data};
     croak "update() always returns the row itself, so it takes no row_class"         if exists $params{row_class};
 
     $self->_require_in_db('update');
@@ -359,46 +480,60 @@ sub update {
 
 =item $row = $row->cas_update(\%changes, cas => \@fields)
 
-Writes the changes only if the database still holds the row's values for the
-changed fields (or the C<cas> fields).
+Writes the changes only if the database still holds the row's values for
+the changed fields, or for the C<cas> fields. Returns the row, or undef on a
+conflict, leaving the row as it was.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+\%changes - Required: Field names and their new values, in Perl form.
+
+=back
+
+=over 4
+
+=item * cas => \@fields - Optional: The fields to compare, in place of the changed ones.
+
+=back
+
+The row need not be canonical, so C<cas_update()> can write a row read before a
+transaction began, where C<update()> croaks.
 
     my $ann = $orm->find(users => $id);
 
     $orm->txn(sub {
-        # Read before the transaction, so update() would croak here.
         $ann->cas_update({name => 'Ann B'}) or die "Ann changed since we read her\n";
     });
 
-    # JSON cannot be compared, so compare the name: the prefs write goes through
-    # only while the name is still what this row read. A change to prefs alone
-    # since then is not caught, and is overwritten.
+JSON cannot be compared, so compare another field:
+
     my $saved = $ann->cas_update({prefs => {theme => 'light'}}, cas => ['name']);
-    warn "Ann was renamed, prefs not saved\n" unless $saved;
 
-Returns the row with the new data, or undef on a conflict, leaving the row as
-it was.
+B<NOTES:>
 
-The row need not be canonical, even inside a transaction, so this is how
-to write a row read before the transaction began. The changes are deflated as
-C<update> deflates them.
+=over 4
 
-It compares the changed fields with C<=>, which does not suit floats,
-PostgreSQL C<json>, or MySQL C<JSON>: pass C<cas> to compare other fields. On
-MySQL and MariaDB a successful update leaves only the primary key in the row
-data, so another C<cas_update> croaks until the row is refreshed (or the
-compared fields are read again).
+=item 1.
 
-Croaks when the changes are not a hashref of at least one change, on any
-option but C<cas>, on an empty C<cas> list (an unconditional write), when the
-row is not in the database, when it has no usable primary key, or when it does
-not hold a field it compares.
+C<cas_update()> compares with C<=>, which does not suit floats or JSON.
 
-It calls the ORM's C<cas_update> (L<DBIx::QuickORM/"CRUD operations">), which
-does the same for row data, a C<bare> hashref included.
+=item 2.
 
-A field left out of the row's select (C<omit>, C<default_fields>, or
-C<auto_omit>) must be read first (C<< $row->field($name) >>), or selected
-with C<fields>, before C<cas_update> compares it.
+On MySQL and MariaDB, a successful write leaves only the primary key in the row data. Call C<refresh()> before another C<cas_update()>.
+
+=item 3.
+
+If the row did not fetch a compared field, read that field first.
+
+=item 4.
+
+Croaks if the row is not in the database, has no usable primary key, or is given an empty C<cas> list.
+
+=back
 
 =back
 
@@ -428,26 +563,38 @@ sub cas_update {
 
 =item $count = $row->delete(enforce_canon => $bool)
 
-Deletes the row with C<delete_row> and returns how many rows went.
+Deletes the row and marks it deleted. Returns how many rows the database
+deleted, 1 or 0.
 
-    my $count = $row->delete;         # 1
-    my $gone  = $row->was_deleted;    # 1
-    my $in_db = $row->is_in_db;       # 0
+B<Arguments:>
 
-    # Another user, read around the cache: not canonical, so a plain delete croaks.
-    my $copy = $orm->handle('users')
-        ->no_cache
-        ->where({id => $other_id})
-        ->only;
-    $count = $copy->delete(enforce_canon => 0);    # deleted by its key
+=over 4
 
-The row, and every row holding the same row data, is then marked deleted.
-C<enforce_canon> is as for C<update_row>.
+=item * enforce_canon => $bool - Optional: Pass 0 to delete a row that is not canonical.
 
-A delete that matches no row also marks it deleted (it is not in the
-database) and returns 0.
+=back
 
-Croaks when the row is not in the database or has no usable primary key.
+    my $count = $post->delete;           # 1
+    my $gone  = $post->was_deleted;      # 1
+
+A row read around the cache is not canonical, so C<delete()> without options croaks:
+
+    my $copy = $orm->handle('posts')->no_cache->where({id => $post_id})->only;
+    $copy->delete(enforce_canon => 0);
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Every row holding the same row data is marked deleted too.
+
+=item 2.
+
+Croaks if the row is not in the database, or has no usable primary key.
+
+=back
 
 =back
 
@@ -469,12 +616,24 @@ sub delete {
 
 =item $row = $row->refresh
 
-Reads the row from the database and takes the new row data. Takes no
-arguments.
+Reads the row again from the database and takes the new row data. Returns the
+row.
 
-Croaks when given any, when the row is not in the database (as this ORM last
-saw it), or has no usable primary key. Croaks too when the row is no longer
-there, marking it deleted.
+    $user->refresh;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If the row is gone from the database, marks it deleted and croaks.
+
+=item 2.
+
+Croaks if the row is not in the database, or has no usable primary key.
+
+=back
 
 =back
 
@@ -497,9 +656,23 @@ sub refresh {
 
 =item $bool = $row->is_canon
 
-True when the row data is the ORM's canonical copy of the row. False for a row
-not in the database, even one without its key. Croaks when a row in the
-database has no usable primary key.
+Returns true when the row data is the ORM's canonical copy of the row.
+
+    $user->refresh unless $user->is_canon;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Returns false if the row is not in the database.
+
+=item 2.
+
+Croaks if the row is in the database but has no usable primary key.
+
+=back
 
 =back
 
@@ -512,19 +685,33 @@ sub is_canon {
     return $self->orm->connection->is_canon($table, $self->row_data);
 }
 
+=pod
+
 =over 4
 
 =item $status = $row->canon_status
 
-Undef while the row is canonical. Otherwise a hashref saying why not: its
-C<cause>, and the call behind it (C<by>, or C<last_clear>) when the ORM was
-built with C<< debug => 1 >>. This is the ORM's C<canon_status> for the row,
-which lists the causes.
+Returns undef while the row is canonical. Otherwise it returns a hashref saying why not.
 
-    my $why = $row->canon_status;    # {cause => 'replaced', by => [$pkg, $file, $line, $sub]}
+    my $why = $user->canon_status;    # {cause => 'replaced', by => [$pkg, $file, $line, $sub]}
 
-Croaks for a row with no table, and as C<is_canon> does for a row in the
-database without a usable primary key.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<by> (or C<last_clear>) is set only on an ORM built with C<< debug => 1 >>.
+
+=item 2.
+
+L<DBIx::QuickORM> lists the causes under C<canon_status()>.
+
+=item 3.
+
+Croaks if the row has no table.
+
+=back
 
 =back
 
@@ -535,37 +722,46 @@ sub canon_status {
     return $self->orm->canon_status($self->_require_table('canon_status'), $self);
 }
 
+=pod
+
 =over 4
 
 =item $bool = $row->is_in_db
 
-True unless the row was built by C<vivify> and not yet inserted, or was
-marked deleted (see C<was_deleted>). This is what this ORM last saw, not a
-check of the database.
-
-C<insert> sets it. A rollback of the inserting transaction or savepoint
-clears it again, so the row can be inserted again.
-
-An update or refresh of that row in the same transaction carries this along.
-A plain re-read that gives the row changed data does not: after a rollback
-such a row may still report C<is_in_db>, so C<refresh> it to check.
-
 =item $bool = $row->was_deleted
 
-True when the row was marked deleted. Three things mark it: a row
-C<delete>, a C<delete_row>, and a C<refresh> or C<find> that finds nothing in
-the database.
-A vivified row is neither in the database nor deleted.
+C<is_in_db()> returns true unless C<vivify()> built the row and it was not
+inserted, or the row was marked deleted. C<was_deleted()> returns true when the
+row was marked deleted.
 
-A bulk C<delete> on a handle marks nothing unless given
-C<< mark_deleted => 1 >>. Otherwise rows already held keep C<is_in_db> true,
-so refresh them to check.
+    my $draft = $orm->vivify(users => {name => 'Draft'});
+    my $in_db = $draft->is_in_db;    # 0
 
-    my $dee = $orm->find(users => $dee_id);
-    $orm->handle('users')->where({id => $dee_id})->delete(mark_deleted => 1);
-    my $gone = $dee->was_deleted;    # 1, but 0 without mark_deleted
+    my $gone = $post->was_deleted;    # 0
+    $post->delete;
+    $gone = $post->was_deleted;       # 1
 
-A delete inside a transaction or savepoint that rolls back is undone here too.
+A bulk delete marks the rows it deletes only when given C<mark_deleted>:
+
+    $orm->handle('posts')->where({views => 0})->delete(mark_deleted => 1);
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Both report what this ORM last saw, and never check the database. C<refresh()> checks the database.
+
+=item 2.
+
+C<delete()> on a row, C<delete_row()>, and a C<refresh()> or C<find()> that finds nothing all mark a row deleted.
+
+=item 3.
+
+If the transaction that inserted or deleted the row rolls back, both methods report the state from before it.
+
+=back
 
 =back
 
@@ -584,22 +780,23 @@ sub was_deleted {
 
 =item $row = $row->insert
 
-Inserts a row that is not in the database, with the ORM's C<insert>, and takes
-the new row data.
+Inserts a row that is not in the database and takes the new row data. Returns
+the row.
 
     my $draft = $orm->vivify(users => {name => 'Draft'});
-    $draft->modify({email => 'draft@example.com'});    # nothing written yet
-    my $in_db = $draft->is_in_db;                      # 0
-
     $draft->insert;
-    $in_db = $draft->is_in_db;                         # 1
-    my $id = $draft->field('id');                      # filled in by the database
 
-The row is then in the database, and canonical when the table has a primary
-key. Returns the row.
+    my $new_id = $draft->field('id');    # filled in by the database
 
-Croaks when given arguments, for a row with no table, and for a row already
-in the database.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks if the row has no table, or is already in the database.
+
+=back
 
 =back
 
@@ -612,7 +809,7 @@ sub insert {
     croak "Cannot insert a row that is already in the database (table '$table')" if $self->is_in_db;
     my $debug = $self->orm->debug;
     local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
-    $self->set_row_data($self->orm->insert($table => $self->row_data, data => 1, raw => 1));
+    $self->set_row_data($self->orm->insert($table => $self->row_data, data => 1, canonical => 1, raw => 1));
     return $self;
 }
 
@@ -622,15 +819,36 @@ sub insert {
 
 =item $row = $row->modify(\%changes)
 
-Changes the fields of a row that is not in the database, before its
-C<insert>. Nothing is written. Returns the row. The example under C<insert>
-shows it.
+Changes the fields of a row that is not in the database yet. Nothing is
+written until you call C<insert()>. Returns the row.
 
-The changes are deflated as C<update> deflates them. The row takes a changed
-copy of its row data, so other rows holding the old row data are untouched.
+B<Arguments:>
 
-Croaks when the changes are not a hashref, for a row with no table, for a
-field the table does not have, and for a row in the database: use C<update>.
+=over 4
+
+=item 1.
+
+\%changes - Required: Field names and their new values, in Perl form.
+
+=back
+
+    my $draft = $orm->vivify(users => {name => 'Draft'});
+    $draft->modify({email => 'draft@example.com'});    # nothing written yet
+    $draft->insert;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks if the row is in the database. Use C<update()> for such a row.
+
+=item 2.
+
+Croaks if the table does not have a given field, or if the row has no table.
+
+=back
 
 =back
 
@@ -641,7 +859,7 @@ sub modify {
     my ($changes) = @_;
     croak "modify() needs a hashref of changes" unless ref($changes) eq 'HASH';
     my $table = $self->_require_table('modify');
-    croak "Cannot modify a row that is in the database; use update()" if $self->is_in_db;
+    croak "Cannot modify a row that is in the database. Use update()" if $self->is_in_db;
 
     my $old = $self->row_data;
     my $new = {%$old, %{$self->orm->connection->deflate($table, $changes)}};
@@ -660,24 +878,69 @@ sub modify {
 
 =item $h = $row->follow_fk($other_table, via => \%via)
 
-The ORM's C<follow_fk> from this row: a handle on the rows it links to.
+Returns a handle (L<DBIx::QuickORM::Handle>) on the rows of C<$other_table>
+that a foreign key links to this row. These are the row it points at, or the
+rows pointing at it.
 
-    my $author = $post->follow_fk('users')->only;    # the user this post's user_id points at
+B<Arguments:>
 
-    # The same key from the other side: posts whose user_id is this user's id.
-    my @posts = $author->follow_fk('posts')->all;
+=over 4
 
-    # users.referred_by points at users too, so give the direction.
-    # link is {this row's field => the other row's field}.
-    my $referrer = $author->follow_fk('users', link => {referred_by => 'id'})->only;    # the user who referred this one
-    my @referred = $author->follow_fk('users', link => {id => 'referred_by'})->all;    # the users this one referred
+=item 1.
 
-    # posts.editor_id holds a user's id, but no key declares it. link only follows
-    # keys in the ORM's map, so it croaks here. via takes the same mapping and
-    # needs no key.
-    my $editor = $post->follow_fk('users', via => {editor_id => 'id'})->only;
+$other_table - Required: The table to follow to.
 
-Croaks for a row with no table.
+=back
+
+=over 4
+
+=item * link => \%link - Optional: Which foreign key to follow, as C<< {this row's field => the other row's field} >>.
+
+=item * via => \%via - Optional: Follow fields that no foreign key declares, in the same form.
+
+=back
+
+    my $author = $post->follow_fk('users')->only;    # the user posts.user_id points at
+    my @posts  = $author->follow_fk('posts')->all;   # the posts pointing at this user
+
+    my @busy = $author->follow_fk('posts')->and({views => {'>' => 100}})->all;
+
+C<link> picks the direction when a table points at itself.
+
+This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
+
+    my $referrer = $user->follow_fk('users', link => {referred_by => 'id'})->only;    # who referred this user
+    my @referred = $user->follow_fk('users', link => {id => 'referred_by'})->all;     # whom this user referred
+
+C<via> follows a link the database does not declare.
+
+This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
+
+    my $commenter = $comment->follow_fk('users', via => {user_id => 'id'})->only;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Without C<link> or C<via> there must be exactly one foreign key between the two tables.
+
+=item 2.
+
+Narrow the handle with C<and()>. C<where()> would replace the link.
+
+=item 3.
+
+If the link field is NULL, the handle finds no rows.
+
+=item 4.
+
+Croaks if the row has no table.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::ForeignKeys>.
 
 =back
 
@@ -695,17 +958,56 @@ sub follow_fk {
 
 =over 4
 
+=item $new = $row->insert_fk($other_table, \%fields)
+
+=item \@new = $row->insert_many_fk($other_table, \%fields, ...)
+
 =item $new = $row->insert_fk($other_table, %opts, \%fields)
 
-=item \@new = $row->insert_many_fk($other_table, %opts, @fields)
+Inserts rows into C<$other_table> that point at this row, with their foreign
+key fields filled in from it. C<insert_fk()> returns the new row, and
+C<insert_many_fk()> returns an arrayref of the new rows.
 
-The ORM's C<insert_fk> and C<insert_many_fk> from this row: insert rows that
-point at it.
+B<Arguments:>
 
-    my $post  = $alice->insert_fk('posts', {title => 'One'});
-    my $posts = $alice->insert_many_fk('posts', link => {id => 'user_id'}, {title => 'A'}, {title => 'B'});
+=over 4
 
-Croaks for a row with no table.
+=item 1.
+
+$other_table - Required: The table to insert into.
+
+=item 2.
+
+\%fields - Required: The new row's fields, without the link fields.
+
+=back
+
+=over 4
+
+=item * link => \%link - Optional: Which foreign key to fill, as for C<follow_fk()>.
+
+=item * via => \%via - Optional: Fields that no foreign key declares, as for C<follow_fk()>.
+
+=back
+
+    my $post  = $user->insert_fk('posts', {title => 'One'});    # user_id is filled in
+    my $posts = $user->insert_many_fk('posts', {title => 'A'}, {title => 'B'});
+
+    my $linked = $user->insert_fk('posts', link => {id => 'user_id'}, {title => 'Linked'});
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The other options are those of C<insert()> and C<insert_many()> on the ORM.
+
+=item 2.
+
+Croaks if the fields set a link field, or if the row has no table.
+
+=back
 
 =back
 
@@ -731,30 +1033,28 @@ sub insert_many_fk {
 
 =item $bool = $class->fast_bless
 
-True when the ORM may build rows of the class by blessing
-C<< {orm => $orm, table => $table, row_data => \%data} >> directly, skipping
-C<new>. False here. L<DBIx::QuickORM::Row> says when it is true.
+Returns true when the ORM may build rows of the class by blessing
+C<< {orm => $orm, table => $table, row_data => \%data, qorm_table => $table_obj} >>,
+skipping C<new()>.
+The role returns false, and L<DBIx::QuickORM::Row> overrides it.
 
-The ORM takes the answer once per row class per ORM, not once per row.
+    my $fast = My::Row->fast_bless;    # 0
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Each ORM calls C<fast_bless()> once per row class.
+
+=back
 
 =back
 
 =cut
 
 sub fast_bless { 0 }
-
-=head1 PRIVATE METHODS
-
-=over 4
-
-=item $table = $row->_require_pk($action)
-
-The row's table. Croaks naming the action unless the table has a primary key
-and the row data holds all of it.
-
-=back
-
-=cut
 
 sub _require_pk {
     my $self = shift;
@@ -768,26 +1068,10 @@ sub _require_pk {
     return $table;
 }
 
-=pod
-
-=over 4
-
-=item $row->_require_in_db($action)
-
-Croaks naming the action unless the row is in the database.
-
-=item $table = $row->_require_table($action)
-
-The row's table. Croaks naming the action for a row with no table.
-
-=back
-
-=cut
-
 sub _require_in_db {
     my $self = shift;
     my ($action) = @_;
-    croak "Cannot $action a row that is not in the database; insert it first" unless $self->is_in_db;
+    croak "Cannot $action a row that is not in the database. Insert it first" unless $self->is_in_db;
 }
 
 sub _require_table {
@@ -798,31 +1082,12 @@ sub _require_table {
     return $table;
 }
 
-=pod
-
-=over 4
-
-=item $row->_fetch_missing(@names)
-
-Fetches the missing fields, all of them with one C<refresh_row> that also
-asks for the fields already present, and takes the row data it returns. A vivified row fetches nothing: its missing fields
-read as undef. Croaks for a field the table does not have, and for a deleted
-row.
-
-A row that is not canon reads just the missing fields through a C<no_cache>
-handle and adds them to its own row data: the row cache is not touched, and
-the row stays not canon.
-
-=back
-
-=cut
-
 sub _fetch_missing {
     my $self = shift;
     my (@names) = @_;
 
     my $table  = $self->table;
-    my $fields = $self->orm->_table_fields($table);
+    my $fields = $self->_qorm_fields($table);
     for my $name (@names) {
         croak "The table '$table' has no field '$name'" unless $fields->{$name};
     }
@@ -854,24 +1119,6 @@ sub _fetch_missing {
     $self->set_row_data($new) unless $new == $data;
 }
 
-=pod
-
-=over 4
-
-=item \%values = $row->_inflation_cache
-
-The cache of inflated values (field name to value) for the current row data.
-A supported override point.
-
-When the row data has been replaced since the cache was built, a new cache is
-started, keeping the values of fields present in both whose raw values do not
-differ by the lookup table's C<differ>, so a lookup table that overrides it
-decides here too.
-
-=back
-
-=cut
-
 sub _inflation_cache {
     my $self = shift;
     my $data = $self->row_data;
@@ -894,39 +1141,6 @@ sub _inflation_cache {
     return \%keep;
 }
 
-=pod
-
-=over 4
-
-=item $value = $row->_inflated_value($name, \%field)
-
-The value to hand out for a present field. A supported override point.
-
-The raw value when it is NULL, the field is untyped, or the field is
-C<passthrough> (its type would return it unchanged). Otherwise, by the type:
-
-=over 4
-
-=item *
-
-C<inflated_is_immutable_for_cache> true: the value cached by
-C<_inflation_cache>, inflated on first read, handed out as it is.
-
-=item *
-
-Else C<inflate_on_each_read> true: the raw value inflated again for this read,
-with nothing cached.
-
-=item *
-
-Else: the cached value, copied by C<clone_inflated>.
-
-=back
-
-=back
-
-=cut
-
 sub _inflated_value {
     my $self = shift;
     my ($name, $field) = @_;
@@ -942,6 +1156,49 @@ sub _inflated_value {
     $cache->{$name} = $type->inflate($raw, $field, $self->orm->connection) unless exists $cache->{$name};
     return $immutable ? $cache->{$name} : $type->clone_inflated($cache->{$name});
 }
+
+=pod
+
+=head2 REQUIRED METHODS
+
+A row class built with L<Object::HashBase> gets these from
+C<< use Object::HashBase qw{<orm <table row_data <qorm_table} >>.
+
+=over 4
+
+=item $orm = $row->orm
+
+=item $table = $row->table
+
+Returns the L<DBIx::QuickORM> object that built the row, and the name of the row's table as a string. C<table()> returns undef if the row has no table.
+
+=item \%data = $row->row_data
+
+=item $row->set_row_data(\%data)
+
+Returns the row's data as a hashref of field names to the values in database form. Given a hashref, C<set_row_data()> replaces it.
+
+=item $table_obj = $row->qorm_table
+
+Returns the L<DBIx::QuickORM::Map::Table> the row was built with, or undef if the row has no table.
+
+=back
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The ORM builds rows with C<< new(row_data => ..., orm => ..., table => ..., qorm_table => ...) >>, or with a plain bless when C<fast_bless()> on the class returns true.
+
+=item 2.
+
+The role calls C<set_row_data()> whenever the ORM returns new row data for the row.
+
+=back
+
+=cut
 
 1;
 

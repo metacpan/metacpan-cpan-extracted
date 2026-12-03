@@ -5,14 +5,14 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '2.0.0';
+our $VERSION = '2.1.0';
 
 # Copied as served. Those the spec does not require are paid, and absent from an
 # answer whose plan leaves them out.
 our @MEMBERS = qw(
     name country registry allocated domain type num_ips num_prefixes4 num_prefixes6 rpki_valid
     rpki_invalid rpki_not_found whois prefixes rank num_upstreams upstreams num_peers peers
-    num_downstreams downstreams hosted_domains
+    num_downstreams downstreams reverse_asn hosted_domains
 );
 our @MARKERS = qw(tier1 cap_reached);
 
@@ -107,10 +107,15 @@ Paid: how many AS numbers it gets transit from, exchanges routes with and
 provides transit to, and each list of them as an array reference of integers,
 ascending, up to 20000.
 
-=head2 hosted_domains
+=head2 reverse_asn
 
 Paid: a hash reference with C<total>, how many registered domains it hosts, and
 C<domains>, an array reference of the 10 most popular.
+
+=head2 hosted_domains
+
+Deprecated: use L</reverse_asn>, which answers the same object. Kept, served
+beside it, until the next major release.
 
 =head2 cap_reached
 

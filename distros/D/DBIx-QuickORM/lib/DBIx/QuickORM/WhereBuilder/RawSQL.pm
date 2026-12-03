@@ -2,9 +2,10 @@ package DBIx::QuickORM::WhereBuilder::RawSQL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Scalar::Util qw/blessed/;
+use DBIx::QuickORM::Util qw/is_sql/;
 
 use Role::Tiny::With qw/with/;
 with 'DBIx::QuickORM::Role::WhereBuilder';
@@ -19,37 +20,59 @@ DBIx::QuickORM::WhereBuilder::RawSQL - A where that is SQL already.
 
 =head1 DESCRIPTION
 
-Takes a C<where> that is a plain string, used as SQL with no binds, or a
-single C<sql()> marker (L<DBIx::QuickORM::Value>), used with its binds. It
-declines everything else.
+The where builder for SQL you write yourself: an C<sql()> marker
+(L<DBIx::QuickORM::Value>) or a plain string. It is first in the ORM's
+default chain.
 
 =head1 SYNOPSIS
 
-It is in the ORM's default chain, so a handle's C<where> reaches it:
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
 
     use DBIx::QuickORM::Value qw/sql/;
 
-    # SELECT ... FROM "users" WHERE ( id > ? )
-    my @rows = $orm->handle('users')
-        ->where(sql('id > ?', 10))
-        ->all;
+    my $users = $orm->handle('users');
 
-    # A plain string is SQL with no binds. Pass values through sql() as above,
-    # and never put untrusted input in a string like this one.
-    my @named = $orm->handle('users')
-        ->where("name LIKE 'B%'")
-        ->all;
+    # Taken
+    my $marker = $users->where(sql('id > ?', 10));    # WHERE ( id > ? )
+    my $string = $users->where("name LIKE 'B%'");     # WHERE ( name LIKE 'B%' )
 
-=head1 PUBLIC METHODS
+    # Declined, left to the next builder
+    my $hash = $users->where({name => 'Bob'});
+
+B<NOTES:>
 
 =over 4
 
-=item $bool = DBIx::QuickORM::WhereBuilder::RawSQL->can_build_where($where)
+=item 1.
 
-=item ($sql, \@binds) = DBIx::QuickORM::WhereBuilder::RawSQL->build_where($where, $source, $dialect)
+A plain string is used as written, with no binds. Never put untrusted input in one. Pass values through C<sql()>.
 
-As L<DBIx::QuickORM::Role::WhereBuilder> describes. The SQL is wrapped in
-parentheses, and an C<sql> marker's binds are tied to no field.
+=item 2.
+
+The SQL is wrapped in parentheses.
+
+=back
+
+=head1 ATTRIBUTES AND METHODS
+
+=over 4
+
+=item $bool = $wb->can_build_where($where)
+
+Returns true for a plain string or an C<sql()> marker.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$where - Required: The handle's C<where>.
+
+=back
 
     use DBIx::QuickORM::Value qw/sql/;
 
@@ -58,7 +81,29 @@ parentheses, and an C<sql> marker's binds are tied to no field.
     my $yes = $raw->can_build_where(sql('id > ?', 10));    # 1
     my $no  = $raw->can_build_where({name => 'Bob'});      # 0
 
-    my ($sql, $binds) = $raw->build_where(
+=item ($sql, \@binds) = $wb->build_where($where, $source, $dialect)
+
+Returns the SQL in parentheses, and the binds of the marker.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$where - Required: A plain string or an C<sql()> marker.
+
+=item 2.
+
+$source - Required: A L<DBIx::QuickORM::Role::Source>. It is not used.
+
+=item 3.
+
+$dialect - Required: A L<DBIx::QuickORM::Dialect>. It is not used.
+
+=back
+
+    my ($sql, $binds) = DBIx::QuickORM::WhereBuilder::RawSQL->build_where(
         sql('id > ?', 10),
         $orm->handle('users')->source,
         $orm->connection->dialect,
@@ -66,7 +111,19 @@ parentheses, and an C<sql> marker's binds are tied to no field.
     # $sql:   ( id > ? )
     # $binds: [[undef, 10]]
 
-An empty string is no condition: C<('', [])>.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The binds are tied to no field.
+
+=item 2.
+
+If C<$where> is an empty string, there is no condition, and it returns C<('', [])>.
+
+=back
 
 =back
 
@@ -76,7 +133,7 @@ sub can_build_where {
     my $class = shift;
     my ($where) = @_;
     return 1 if defined($where) && !ref($where);
-    return blessed($where) && $where->isa('DBIx::QuickORM::Value') && $where->kind eq 'sql' ? 1 : 0;
+    return is_sql($where);
 }
 
 sub build_where {
@@ -85,6 +142,9 @@ sub build_where {
     my ($sql, @binds) = ref($where) ? ($where->value, map { [undef, $_] } @{$where->binds}) : ($where);
     return length($sql) ? ("( $sql )", \@binds) : ('', []);
 }
+
+
+no Importer;    # imported functions are not methods
 
 1;
 

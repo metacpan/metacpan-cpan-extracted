@@ -18,7 +18,7 @@ BEGIN {
 
 use Exporter ();
 use vars qw($VERSION @ISA @EXPORT @EXPORT_OK);
-$VERSION   = '2.19';
+$VERSION   = '2.20';
 $VERSION   = eval $VERSION;
 @ISA       = qw(Exporter);
 @EXPORT    = qw(mkpath rmtree);
@@ -633,7 +633,7 @@ File::Path - Create or remove directory trees
 
 =head1 VERSION
 
-2.19 - released November 26 2026.
+2.20 - released December 2 2026.
 
 =head1 SYNOPSIS
 
@@ -1227,11 +1227,10 @@ Gisle Aas made a number of improvements to the documentation for
 
 =head1 AUTHORS
 
-Prior authors and maintainers: Tim Bunce, Charles Bailey, and
-David Landgren <F<david@landgren.net>>.
+Prior authors and maintainers: Tim Bunce, Charles Bailey,
+David Landgren <F<david@landgren.net>> and Richard Elberger <F<riche@cpan.org>>.
 
-Current maintainers are Richard Elberger <F<riche@cpan.org>> and
-James (Jim) Keenan <F<jkeenan@cpan.org>>.
+Current maintainer is James E Keenan <F<jkeenan@pobox.com>>.
 
 =head1 CONTRIBUTORS
 
@@ -1245,7 +1244,7 @@ Contributors to File::Path, in alphabetical order by first name.
 
 =item Craig A. Berry <F<craigberry@mac.com>>
 
-=item James E Keenan <F<jkeenan@cpan.org>>
+=item James E Keenan <F<jkeenan@pobox.com>>
 
 =item John Lightsey <F<john@perlsec.org>>
 
@@ -1256,6 +1255,8 @@ Contributors to File::Path, in alphabetical order by first name.
 =item Ryan Yee <F<ryee@cpan.org>>
 
 =item Skye Shaw <F<shaw@cpan.org>>
+
+=item Timothy Legge
 
 =item Tom Lutz <F<tommylutz@gmail.com>>
 

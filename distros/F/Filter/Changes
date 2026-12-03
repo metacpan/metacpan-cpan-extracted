@@ -1,3 +1,14 @@
+1.66 2026-12-03 rurban
+----
+  * real_import() - return early if filter_add fails (Richard Leach, RT #95772)
+  * cpp: hide all non-directive '#' from cpp, so perl comments,
+    $#array, qw(#) etc. survive (GH #15, by David Christensen).
+    Fall back to cpp from PATH when perl has no cppstdin.
+  * Call: return early if filter_add fails at runtime (GH #22,
+    by Richard Leach)
+  * Exec: include sys/wait.h for wait() (fixes perl 5.8 build with gcc 14)
+  * tests: pass with spaces in $^X (GH #21, by mauke)
+
 1.65 2025-09-08 rurban
 ----
   * Docs and CI only

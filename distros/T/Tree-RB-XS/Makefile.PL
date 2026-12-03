@@ -69,9 +69,10 @@ my %WriteMakefileArgs = (
     "Test2::V0" => 0,
     "Time::HiRes" => 0,
     "lib" => 0,
+    "overload" => 0,
     "parent" => 0
   },
-  "VERSION" => "0.21",
+  "VERSION" => "0.22",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -94,6 +95,7 @@ my %FallbackPrereqs = (
   "Time::HiRes" => 0,
   "XSLoader" => 0,
   "lib" => 0,
+  "overload" => 0,
   "parent" => 0,
   "strict" => 0,
   "warnings" => 0

@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Block;
-$Bitcoin::Crypto::Block::VERSION = '4.005';
+$Bitcoin::Crypto::Block::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -88,6 +88,7 @@ sub _build_height
 {
 	my ($self) = @_;
 
+	return undef unless $self->version >= 2;
 	return undef unless $self->has_transactions;
 
 	my $tx = $self->transactions->[0];
@@ -153,13 +154,7 @@ sub to_serialized
 	my ($self, $args) = @_;
 
 	# Bitcoin block serialization format:
-	# - Block header (80 bytes):
-	#   - version (4 bytes)
-	#   - prev_block_hash (32 bytes)
-	#   - merkle_root (32 bytes)
-	#   - timestamp (4 bytes)
-	#   - bits (4 bytes)
-	#   - nonce (4 bytes)
+	# - Block header (80 bytes)
 	# - Transaction count (VarInt)
 	# - Transactions (variable length)
 
@@ -202,7 +197,7 @@ sub from_serialized
 
 	# Parse block header (80 bytes)
 	my ($version, $prev_block_hash, $merkle_root, $timestamp, $bits, $nonce)
-		= unpack 'Va32a32VVV', $serialized;
+		= unpack "\@$pos Va32a32VVV", $serialized;
 	$pos += 80;
 
 	$prev_block_hash = reverse $prev_block_hash;
@@ -220,7 +215,7 @@ sub from_serialized
 		);
 	}
 
-	Bitcoin::Crypto::Exception::Transaction->raise(
+	Bitcoin::Crypto::Exception::Block->raise(
 		'serialized block data is corrupted'
 	) if !$partial && $pos != length $serialized;
 
@@ -262,10 +257,16 @@ sub get_header
 {
 	my ($self) = @_;
 
-	# Return just the 80-byte block header
+	# - version (4 bytes)
+	# - prev_block_hash (32 bytes)
+	# - merkle_root (32 bytes)
+	# - timestamp (4 bytes)
+	# - bits (4 bytes)
+	# - nonce (4 bytes)
+
 	return pack 'Va32a32VVV',
 		$self->version,
-		scalar(reverse $self->prev_block_hash),
+		scalar(reverse($self->prev_block_hash // ("\x00" x 32))),
 		scalar(reverse $self->merkle_root),
 		$self->timestamp,
 		$self->bits,
@@ -303,7 +304,6 @@ sub median_time_past
 
 	my $current = $self;
 	for my $count (1 .. 11) {
-		push @stamps, $current->timestamp;
 
 		# NOTE: since we do not expect full blockchain to be available, exit
 		# the loop early if we didn't get full 11 blocks required for MTP. Same
@@ -311,8 +311,11 @@ sub median_time_past
 		# blocks
 		last unless $current->has_previous;
 		$current = $current->previous;
+
+		push @stamps, $current->timestamp;
 	}
 
+	return $self->timestamp unless @stamps;
 	@stamps = sort { $a <=> $b } @stamps;
 	return $stamps[int(@stamps / 2)];
 }
@@ -430,7 +433,7 @@ Bitcoin::Crypto::Block - Bitcoin block implementation
 	print "Block weight: " . $block->weight . " WU\n";
 
 	# Parse from serialized data
-	my $block = btc_block->from_serialized($block_hex);
+	my $block = btc_block->from_serialized([hex => $block_hex]);
 
 	# Serialize block
 	my $serialized = $block->to_serialized;
@@ -448,13 +451,15 @@ Bitcoin::Crypto::Block - Bitcoin block implementation
 
 This is a complete Bitcoin block implementation that can parse, construct, and
 serialize Bitcoin blocks. It supports all standard Bitcoin block operations
-including transaction management, merkle root calculation, and block validation.
+including transaction management, and merkle root calculation.
 
 The class also provides the functionality required for locktime and sequence
 checks in transactions, as used in L<Bitcoin::Crypto::Transaction/verify> and
 L<Bitcoin::Crypto::Transaction::UTXO/block>. For transaction verification purposes,
 only the L</timestamp>, L</height>, and optionally L</previous> attributes are
 required - other block header fields can be omitted.
+
+This class does not yet provide a way to verify the block.
 
 =head1 INTERFACE
 
@@ -515,7 +520,8 @@ I<writer:> C<set_nonce>
 =head3 height
 
 Optional block height. If the block has transactions, it will reach to the
-first (coinbase) transaction and attempt to read it from it.
+first (coinbase) transaction and attempt to read it from it (for blocks of
+version 2 and above).
 
 I<Available in the constructor>.
 
@@ -652,7 +658,11 @@ of previous 11 blocks).
 
 Since this block implementation can be used without full chain, it will happily
 calculate median time past from less than 11 blocks, if there aren't enough
-blocks chained via L</previous>.
+blocks chained via L</previous>. If there is no previous block, it returns this
+block's timestamp.
+
+It also currently calculates median time for all blocks, regardless of version
+bits that enabled median time past.
 
 =head3 dump
 
@@ -663,7 +673,7 @@ block header fields, metrics, and transaction summaries.
 
 =head1 CAVEATS
 
-Some details of block verification are curretly unimplemented. For example,
+Some details of block verification are currently unimplemented. For example,
 block subsidy is not validated. Note that to validate it, UTXOs for each of the
 block's transactions must be known (to calculate fee) - so validating it will
 only ever be possible in a full blockchain scenario.

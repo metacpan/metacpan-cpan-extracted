@@ -52,6 +52,7 @@
             "Cpanel::JSON::XS" : "0",
             "Cwd" : "0",
             "Digest::SHA" : "0",
+            "Exporter" : "0",
             "File::Basename" : "0",
             "File::Find" : "0",
             "File::Path" : "0",
@@ -66,6 +67,7 @@
             "Readonly" : "0",
             "Time::HiRes" : "0",
             "autovivification" : "0",
+            "parent" : "0",
             "perl" : "5.014",
             "re" : "0",
             "strict" : "0",
@@ -87,7 +89,11 @@
    "provides" : {
       "Perl::Critic::Distribution" : {
          "file" : "lib/Perl/Critic/Distribution.pm",
-         "version" : "0.004"
+         "version" : "0.005"
+      },
+      "Perl::Critic::Distribution::PPI" : {
+         "file" : "lib/Perl/Critic/Distribution/PPI.pm",
+         "version" : "0.005"
       }
    },
    "release_status" : "stable",
@@ -102,7 +108,7 @@
          "web" : "https://github.com/Troglodyne-Internet-Widgets/perl-critic-distribution"
       }
    },
-   "version" : "0.004",
+   "version" : "0.005",
    "x_contributors" : [
       "troglodyne-bot <troglodyne-bot@users.noreply.github.com>",
       "troglodyne-robot <trogbot@troglodyne.net>"

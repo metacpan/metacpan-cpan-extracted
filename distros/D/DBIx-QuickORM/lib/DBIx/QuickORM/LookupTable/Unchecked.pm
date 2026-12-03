@@ -2,7 +2,7 @@ package DBIx::QuickORM::LookupTable::Unchecked;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Role::Tiny::With;
 
@@ -18,26 +18,16 @@ DBIx::QuickORM::LookupTable::Unchecked - No row cache and no canonical checks.
 
 =head1 DESCRIPTION
 
-C<< lookup => 'Unchecked' >>. Every read gives new row data, nothing is
-cached, and all row data is canonical, so C<enforce_canon> never croaks, not
-even inside a transaction or for row data that is deleted or not in the
-database. Keeping rows current, and keeping them inside their transactions,
-is the caller's job. It costs the least.
-
-It implements L<DBIx::QuickORM::Role::LookupTable> and inherits
-L<DBIx::QuickORM::LookupTable>. Every method of the role does nothing:
-C<ingest>, C<store>, and C<update_entry> return the row data given, C<lookup>
-finds nothing, C<is_canon> is true, and C<canon_status> is undef.
-
-Row state still applies: a row's C<is_in_db> and C<was_deleted> follow
-deletes and rolled-back inserts, a row not in the database is not canonical
-itself (C<< $row->is_canon >>), and the row methods that need a stored row
-(C<update>, C<delete>, C<refresh>) still croak on one. Its C<canon_status>
-stays undef even then: C<is_in_db> and C<was_deleted> are what tell.
-C<retain_cache> croaks with this lookup table, and C<cache> options always
-miss.
+This is the lookup table for C<< lookup => 'Unchecked' >>. It caches nothing
+and checks nothing. It costs the least, for callers that keep their rows current
+themselves.
 
 =head1 SYNOPSIS
+
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
 
     my $orm = DBIx::QuickORM->new(credentials => \%credentials, lookup => 'Unchecked');
 
@@ -45,7 +35,39 @@ miss.
     $ann->delete;
 
     my $status = $orm->canon_status(users => $ann);    # undef: all row data is canonical
-    my $stored = $ann->is_in_db;                       # 0: this is what tells
+    my $stored = $ann->is_in_db;                       # 0: row state still shows the delete
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Every read returns new row data, and all row data is canonical.
+
+=item 2.
+
+Writes never croak under C<enforce_canon>, not even in a transaction or for deleted rows.
+
+=item 3.
+
+Every method of L<DBIx::QuickORM::Role::LookupTable> does nothing. Reads and writes return the row data they are given, and C<lookup()> finds nothing.
+
+=item 4.
+
+Row state still applies. C<is_in_db()> and C<was_deleted()> still follow deletes and rolled-back inserts.
+
+=item 5.
+
+C<update()>, C<delete()>, and C<refresh()> still croak if the row is not in the database.
+
+=item 6.
+
+The ORM croaks if C<retain_cache> is set, and C<cache> options always miss.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::Caching/"LOOKUP TABLES">.
 
 =cut
 

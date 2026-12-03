@@ -7,6 +7,7 @@ use Test2::V0 -no_srand => 1;
 use Clone 'clone';
 use Digest::SHA qw(sha256_hex);
 use JSON ();
+use JSON::XS ();
 
 use lib 't/lib';
 use TestFixtures qw(%FIATJAF_EVENT @REAL_EVENTS);
@@ -35,6 +36,24 @@ subtest 'new()' => sub {
     );
     is($event->created_at, time(), 'automatically determines created_at');
 
+};
+
+subtest 'event hashes retain numeric JSON field types' => sub {
+    my $key = Net::Nostr::Key->new;
+    my $event = $key->create_event(
+        kind => 1, created_at => 1000, tags => [['t', '123']], content => '456',
+    );
+    my $json = JSON::XS->new;
+    for my $copy ($event, Net::Nostr::Event->from_wire($event->to_hash)) {
+        my $wire = $json->encode($copy->to_hash);
+        like $wire, qr/"kind":1(?:,|\})/, 'kind is a JSON number';
+        like $wire, qr/"created_at":1000(?:,|\})/, 'timestamp is a JSON number';
+        like $wire, qr/"content":"456"/, 'numeric-looking content stays a string';
+        like $wire, qr/"tags":\[\["t","123"\]\]/, 'numeric-looking tags stay strings';
+        my $decoded = Net::Nostr::Event->from_wire($json->decode($wire));
+        is $decoded->id, $event->id, 'round trip preserves the signed event ID';
+        ok $decoded->validate, 'round trip preserves the signature';
+    }
 };
 
 subtest 'json_serialize()' => sub {

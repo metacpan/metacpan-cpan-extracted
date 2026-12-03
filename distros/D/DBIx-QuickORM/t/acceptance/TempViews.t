@@ -32,7 +32,7 @@ do_for_all_dbs {
         my $v = $orm->temp_view(\"SELECT id, name FROM users WHERE active = 1");
         isa_ok($v, ['DBIx::QuickORM::Source::Table::Temp'], "SQL makes a view");
         is($v->kind, 'view', "of kind view");
-        ok($orm->db_map->table($v->name)->{view} && $orm->db_map->table($v->name)->{temp}, "in the map as a temporary view");
+        ok($orm->db_map->table_ref($v->name)->{view} && $orm->db_map->table_ref($v->name)->{temp}, "in the map as a temporary view");
         is($names->($v), ["bob's", 'cy'], "that reads its rows");
 
         my $b = $orm->temp_view(\["SELECT id, name FROM users WHERE name = ? OR id = ?", "bob's", 3], name => 'by_name');

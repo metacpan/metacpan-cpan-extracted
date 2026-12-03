@@ -18,27 +18,32 @@ do_for_pg {
     my $id = $orm->insert(users => {name => 'Alice'})->field('id');
     $orm->insert(posts => {user_id => $id, title => 'Hello'});
 
-    my $jrow  = $orm->handle('posts')->join('users')->first;
-    my $post  = $jrow->row('posts');
-    my $name  = $jrow->row('users')->field('name');
-    my @names = $jrow->aliases;                                # ('posts', 'users')
-    my $title = $jrow->data->{'posts.title'};
+    # SYNOPSIS
+    {
+        my $jrow = $orm->handle('posts')->join('users')->first;
 
-    is($post->field('title'), 'Hello',            "a component row");
-    is($name,                 'Alice',            "the joined row");
-    is(\@names,               ['posts', 'users'], "aliases in join order");
-    is($title,                'Hello',            "the raw data");
+        my $post  = $jrow->row('posts');
+        my $name  = $jrow->row('users')->field('name');
+        my @names = $jrow->aliases;                       # ('posts', 'users')
+        my $title = $jrow->data->{'posts.title'};
+
+        $post->update({views => 1});
+
+        is($post->field('title'),                        'Hello',            "a component row");
+        is($name,                                        'Alice',            "the joined row");
+        is(\@names,                                      ['posts', 'users'], "aliases in join order");
+        is($title,                                       'Hello',            "the raw data");
+        is($orm->handle('posts')->first->field('views'), 1,                  "written through the component row");
+    }
 
     # row
     {
         $orm->insert(users => {name => 'Bob'});
 
         my @rows  = $orm->handle('users')->left_join('posts')->all;
-        my @quiet = grep { !defined $_->row('posts') } @rows;    # users with no posts
+        my @quiet = grep { !defined $_->row('posts') } @rows;         # users with no posts
 
         is([map { $_->row('users')->field('name') } @quiet], ['Bob'], "a left join that matched nothing gives undef");
-        my ($bob) = grep { $_->row('users')->field('name') eq 'Bob' } @rows;
-        is($bob->row('posts'), undef, "Bob's posts component is undef");
     }
 };
 

@@ -11,7 +11,7 @@ use Test2::V0;
 use Exporter 'import';
 our @EXPORT = qw/ obs_is cold /;
 
-our $VERSION = "v6.30.0";
+our $VERSION = "v6.30.1";
 
 sub cold {
     my ($marble, $mapping) = @_;

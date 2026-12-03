@@ -9,7 +9,7 @@ our @EXPORT_OK = qw/
     call_safely
 /;
 
-our $VERSION = "v6.30.0";
+our $VERSION = "v6.30.1";
 
 my %KEEP_ALIVE;
 

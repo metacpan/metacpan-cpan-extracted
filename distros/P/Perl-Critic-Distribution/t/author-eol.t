@@ -16,7 +16,9 @@ use Test::EOL;
 
 my @files = (
     'lib/Perl/Critic/Distribution.pm',
+    'lib/Perl/Critic/Distribution/PPI.pm',
     't/00-compile.t',
+    't/Perl-Critic-Distribution-PPI.t',
     't/author-critic.t',
     't/author-distmeta.t',
     't/author-eol.t',

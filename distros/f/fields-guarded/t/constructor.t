@@ -5,7 +5,9 @@ use warnings;
 
 use Test::More ('tests' => 3);
 
-package CNCN {
+{
+	package CNCN;
+
 	use fields::guarded;
 
 	sub new {
@@ -13,7 +15,9 @@ package CNCN {
 	}
 }
 
-package CCNIH {
+{
+	package CCNIH;
+
 	use fields::guarded;
 
 	sub new {
@@ -21,7 +25,9 @@ package CCNIH {
 	}
 }
 
-package CNPI {
+{
+	package CNPI;
+
 	use fields::guarded (); # importing with an epmty list skips the import subroutine
 
 	sub new {

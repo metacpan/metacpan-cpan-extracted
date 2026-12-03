@@ -1,5 +1,11 @@
 Revision history for Pod-Coverage-More
 
+0.007 2026-12-02 TEODESIAN
+    - Read "Returns a list of strings" as a list of Str, so that a sub that returns an array reference, or items of another type, fails the returns check
+    - Fail a Returns paragraph that names no type, such as "Returns the count of things"
+    - Skip a count after "a list of", as in "Returns a list of two integers"
+    - Read the type of an argument, and the return value, from the paragraph under an =item that is only a name, so that the POD that the generator writes passes the checks
+
 0.006 2026-11-30 TEODESIAN
     - Let dzil listdeps --missing name the prerequisites of a module whose prerequisites are not installed yet, rather than stop in [Blurbs]
 

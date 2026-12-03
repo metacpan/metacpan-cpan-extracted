@@ -2,7 +2,7 @@ package DBIx::QuickORM::Handle;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Atomic::Pipe();
 use Carp qw/croak/;
@@ -13,7 +13,8 @@ use Storable qw/freeze thaw/;
 use DBIx::QuickORM::AggregateRow();
 use DBIx::QuickORM::Iterator();
 use DBIx::QuickORM::Source::Join();
-use DBIx::QuickORM::Value();
+use DBIx::QuickORM::Value qw/sql/;
+use DBIx::QuickORM::Util qw/rethrow_at is_sql/;
 
 use Object::HashBase qw{
     <orm
@@ -25,6 +26,7 @@ use Object::HashBase qw{
     +offset
     +fields
     +row_class
+    +canonical
     +iterator
     +group_by
     +having
@@ -42,36 +44,21 @@ use Object::HashBase qw{
 
 =head1 NAME
 
-DBIx::QuickORM::Handle - Build a query and fetch its rows.
+DBIx::QuickORM::Handle - Build a query, then read, update, or delete its rows.
 
 =head1 DESCRIPTION
 
-A handle is a query over a source (L<DBIx::QuickORM::Role::Source>): a table,
-an SQL query, or tables joined together. Modifiers such as C<where> and
-C<order_by> each return a new handle, so a handle can be refined and reused
-freely. The fetching methods run the query and hand out rows. The writing
-methods update or delete what it matches.
-
-A handle is stateless until its query is sent. Then the results are cached
-on it until C<clear>. Every reading method and every C<iter> shares that one
-run of the query. A modifier's new handle starts without it.
-
-Running the query fetches every row at once, ingests the rows of a table with
-a primary key into the lookup table (see L<DBIx::QuickORM>) unless the handle
-is C<no_cache> (or C<bare>), and hands them out through an iterator
-(L<DBIx::QuickORM::Iterator>).
-
-The SQL comes from the ORM's C<sql_builder>, whose documentation describes the
-syntax of C<where> and C<order_by>. The default is
-L<DBIx::QuickORM::SQLBuilder::SQLAbstract>, using L<SQL::Abstract>'s syntax.
-
-Rows are built with the handle's C<row_class> when one was set (even to undef,
-for row data), otherwise as the ORM resolves them for the table. Rows of a
-query use the ORM's C<row_class>. Rows of a join are L<DBIx::QuickORM::JoinRow>
-objects (see L</Joins>), and computed rows are L<DBIx::QuickORM::AggregateRow>
-objects (see L</Computed columns>).
+A handle is a query on a table, an SQL query, or tables joined together. Each
+modifier, such as C<where()> or C<order_by()>, returns a new handle, so a handle
+can be refined and reused freely. Reading methods run the query and hand out
+its rows. Writing methods update or delete the rows it matches.
 
 =head1 SYNOPSIS
+
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
 
     my $h = $orm->handle('users')
         ->where({name => {-like => 'A%'}})
@@ -81,107 +68,70 @@ objects (see L</Computed columns>).
     my $n   = $h->count;
     my @all = $h->all;
 
+    while (my $user = $h->next) {
+        my $name = $user->field('name');
+    }
+
     my $user = $orm->handle('users')->find($id);
     $orm->handle('posts')->where({views => 0})->delete;
 
-=head1 EXAMPLES
+B<NOTES:>
 
-=head2 Filter, sort, and page
+=over 4
 
-    my @page = $orm->handle('users')
-        ->where({
-            name  => {-like => 'A%'},
-            email => {'!=' => undef},
-        })
-        ->order_by([{-desc => 'created'}, 'name'])
-        ->limit(20)
-        ->offset(40)
-        ->all;
+=item 1.
 
-=head2 Narrow or widen a condition
+A modifier never changes the handle it is called on, and croaks if called in void context.
 
-    my $alice   = $orm->handle('users')->where({name => 'Alice'});
-    my $emailed = $alice->and({email => {'!=' => undef}});    # both conditions
-    my $either  = $alice->or({name => 'Bob'});                # either condition
-    my $bob     = $alice->where({name => 'Bob'});             # where replaces the condition
+=item 2.
 
-=head2 Compare with SQL
+The query runs on the first read. Its rows stay on the handle until you call C<clear()>, and every read and every C<iter()> shares them.
 
-    use DBIx::QuickORM::Value qw/sql/;
+=item 3.
 
-    my @old = $orm->handle('users')
-        ->where({created => {'<' => sql("now() - interval '30 days'")}})
-        ->all;
+C<where()> takes what the ORM's where builders take (see C<where_builders> in L<DBIx::QuickORM>). C<order_by()> and C<having()> use the syntax of the ORM's C<sql_builder>, L<SQL::Abstract> by default.
 
-=head2 Read only some fields
+=item 4.
 
-    my @users = $orm->handle('users')->fields(['name'])->all;    # name, plus the primary key
-    # a field not fetched loads on first read
-    my $email = $users[0]->field('email');
+Rows of a table with a primary key go through the row cache, unless the handle comes from C<no_cache()> or C<bare()>.
 
-=head2 Get plain hashrefs instead of row objects
+=back
 
-    my @data = $orm->handle('users')->data_only->all;
-    my $name = $data[0]->{name};
+=head1 ATTRIBUTES AND METHODS
 
-    # hashrefs the row cache never sees
-    my @bare = $orm->handle('users')->bare->all;
-
-=head2 Query with your own SQL
-
-    my $dupes = $orm->handle(
-        \['SELECT name, COUNT(*) AS n FROM users GROUP BY name HAVING COUNT(*) > ?', 1],
-    );
-    my @dupes = $dupes->all;
-    my @named = $dupes->where({name => 'Alice'})->all;    # the query becomes a subquery
-
-=head2 Insert many rows and get them back
-
-    my $posts = $orm->handle('posts')->insert_many(
-        [
-            map {
-                +{
-                    user_id => $id,
-                    title   => "Post $_",
-                }
-            } 1 .. 3
-        ],
-    );    # an arrayref of the new rows
-
-=head2 Loop over the same rows twice at once
-
-Each C<iter> call returns a new iterator with its own position, so each loop
-has its own. They share the handle's one run of the query.
-
-    my $h = $orm->handle('posts')->order_by('id');
-
-    my @pairs;
-    my $outer = $h->iter;
-    while (my $left = $outer->next) {
-        my $inner = $h->iter;    # the same rows, no second query
-        while (my $right = $inner->next) {
-            push @pairs => [$left->field('id'), $right->field('id')];
-        }
-    }
-
-=head1 ATTRIBUTES
+=head2 Attributes
 
 =over 4
 
 =item $orm = $h->orm
 
+Returns the L<DBIx::QuickORM> instance the handle runs its queries through.
+
 =item $source = $h->source
 
-Both required.
+Returns the source the handle queries, an object that does L<DBIx::QuickORM::Role::Source>, such as a table, an SQL query, or a join.
 
 =item $state = $h->state
 
-The iterator state (see L<DBIx::QuickORM::Iterator>), undef unless given. A
-new C<where> (also through C<and> or C<or>) or a join drops it.
+Returns the state of the handle as a string, C<single> or C<multi>, or undef if it has none.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+L<DBIx::QuickORM::Iterator> says what each state allows.
+
+=item 2.
+
+A new condition from C<where()>, C<and()>, or C<or()>, or a join, drops the state.
+
+=back
 
 =item $mode = $h->mode
 
-C<async>, C<aside>, or C<forked>, or undef for an ordinary handle.
+Returns the mode of the handle as a string, C<async>, C<aside>, or C<forked>, or undef for an ordinary handle.
 
 =back
 
@@ -193,94 +143,352 @@ sub init {
     croak "A 'source' is required (a DBIx::QuickORM::Role::Source)" unless blessed($self->{+SOURCE}) && $self->{+SOURCE}->DOES('DBIx::QuickORM::Role::Source');
 }
 
-=head1 PUBLIC METHODS
+=pod
 
-=head2 Modifiers
+=head2 Building a query
+
+A modifier returns a new handle with that setting replaced and no rows
+fetched. Without a value, C<where()>, C<order_by()>, C<limit()>, C<offset()>,
+C<fields()>, C<group_by()>, C<having()>, C<row_class()>, and
+C<where_builders()> return the current setting instead.
 
     my $users  = $orm->handle('users');
     my $recent = $users->order_by({-desc => 'created'})->limit(5);    # $users is unchanged
-    # 5: without an argument, the setting
-    my $limit  = $recent->limit;
-
-Each returns a new handle with the one setting replaced and no cached rows, and
-leaves the handle it was called on unchanged. So a modifier called in void
-context would do nothing, and croaks instead. One that takes a value returns
-the current setting when called without one. An argument of the wrong shape croaks, at the
-latest when the query runs.
+    my $limit  = $recent->limit;                                      # 5
 
 =over 4
 
 =item $h2 = $h->where($where)
 
-The condition: a hashref or arrayref in the builder's syntax, an C<sql()>
-marker, or a plain string of SQL.
+=item $where = $h->where
+
+Sets the condition rows must meet, replacing any condition the handle had.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$where - Required: A hashref or arrayref in the builder's syntax, an C<sql()> marker, or a string of SQL.
+
+=back
 
     use DBIx::QuickORM::Value qw/sql/;
 
     my $users  = $orm->handle('users');
     my $alice  = $users->where({name => 'Alice'});
     my $either = $users->where([{name => 'Alice'}, {name => 'Bob'}]);    # an arrayref is OR
-    my $lower  = $users->where(sql('lower(name) = ?', 'alice'));    # SQL with binds
-    my $silent = $users->where('email IS NULL');                     # SQL used as written
-    my $where  = $alice->where;                                      # {name => 'Alice'}
+    my $lower  = $users->where(sql('lower(name) = ?', 'alice'));         # SQL with binds
+    my $silent = $users->where('email IS NULL');                         # SQL used as written
 
-The where builders render it (see C<where_builders>).
+    my @old = $users->where({created => {'<' => sql("now() - interval '30 days'")}})->all;
 
-A plain string is raw SQL, used as written. Never interpolate untrusted input
-into it. Pass values as binds with C<sql('... ?', $value)>.
+B<NOTES:>
 
-A new C<where> replaces the old one entirely, including one C<follow_fk> set.
-Use C<and> to narrow a handle's condition instead.
+=over 4
+
+=item 1.
+
+A string is used as written. Never put untrusted input in it: pass values as binds with C<sql('... ?', $value)>.
+
+=item 2.
+
+C<where()> also replaces the condition C<follow_fk()> set. Use C<and()> to narrow a handle instead.
+
+=item 3.
+
+On a handle of an SQL query, the query becomes a subquery.
+
+=back
+
+=back
+
+=cut
+
+sub where { shift->_modify(where => WHERE(), @_) }
+
+=pod
+
+=over 4
 
 =item $h2 = $h->and($where)
 
 =item $h2 = $h->or($where)
 
-The handle with its C<where> combined with C<$where>: rows must meet both
-(C<and>) or either (C<or>). See L</Narrow or widen a condition> for the
-common use.
+Returns a new handle whose condition combines the current one with another.
+With C<and()> rows must meet both, and with C<or()> rows must meet either.
 
-    # the string goes in parentheses, so its OR stays grouped:
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$where - Required: A condition, as C<where()> takes it.
+
+=back
+
+    my $alice   = $orm->handle('users')->where({name => 'Alice'});
+    my $emailed = $alice->and({email => {'!=' => undef}});    # both conditions
+    my $either  = $alice->or({name => 'Bob'});                # either condition
+
+A string side is put in parentheses, so its C<OR> stays grouped:
+
     # (name = 'Amy' OR name = 'Bob') AND email IS NOT NULL
-    my $emailed = $orm->handle('users')
+    my $amy_or_bob = $orm->handle('users')
         ->where(q{name = 'Amy' OR name = 'Bob'})
         ->and({email => {'!=' => undef}});
 
-Both need a condition to add to: on a handle without a C<where>, or with an
-empty one (C<{}>, C<[]>, or C<''>), they croak. Use C<where> there. Value
-markers work in either part. Neither returns the current setting, but
-C<where> does.
+B<NOTES:>
 
-A side that is wholly a string, C<sql()>, or C<< \[...] >> is put in
-parentheses when combined, so an C<OR> in it stays grouped. A literal you nest
-yourself inside C<-and> or C<-or> is yours to parenthesize.
+=over 4
+
+=item 1.
+
+Both croak if the handle has no condition, or an empty one. Use C<where()> there.
+
+=back
+
+=back
+
+=cut
+
+# Perl keywords, but fine as method names: they are only ever called as $h->and(...) and $h->or(...).
+sub and { shift->_combine_where(and => @_) }
+sub or  { shift->_combine_where(or  => @_) }
+
+=pod
+
+=over 4
 
 =item $h2 = $h->order_by($order)
 
-The order of the rows, in the builder's syntax.
+=item $order = $h->order_by
+
+Sets the order of the rows.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$order - Required: A field name, or an order in the builder's syntax.
+
+=back
+
+    my @by_name = $orm->handle('users')->order_by('name')->all;
+    my @newest  = $orm->handle('users')->order_by([{-desc => 'created'}, 'name'])->all;
+
+=back
+
+=cut
+
+sub order_by { shift->_modify(order_by => ORDER_BY(), @_) }
+
+=pod
+
+=over 4
 
 =item $h2 = $h->limit($n)
 
 =item $h2 = $h->offset($n)
 
-The most rows to return, and how many rows to skip before them.
+=item $n = $h->limit
+
+C<limit()> sets the most rows to return, and C<offset()> sets how many rows to skip before them.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$n - Required: A count.
+
+=back
+
+    my @page_3 = $orm->handle('users')
+        ->order_by('name')
+        ->limit(20)
+        ->offset(40)
+        ->all;
+
+=back
+
+=cut
+
+sub limit  { shift->_modify(limit  => LIMIT(),  @_) }
+sub offset { shift->_modify(offset => OFFSET(), @_) }
+
+=pod
+
+=over 4
 
 =item $h2 = $h->fields(\@fields)
 
-Selects only these fields. The primary key is always added. Without it the
-table's default fields are selected (every column for a query).
+=item $h2 = $h->fields(\%computed)
 
-=item $h2 = $h->fields({$name => $spec, ...})
+=item $spec = $h->fields
 
-Computed columns, each selected as C<$name>. See L</Computed columns>. The
-rows are computed rows.
+C<\@fields> selects only those fields of the table. C<\%computed> selects
+computed fields instead, and the rows are computed rows
+(L<DBIx::QuickORM::AggregateRow>).
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+\@fields - Required: Field names. The primary key is always added.
+
+=item 2.
+
+\%computed - Required: Names of computed fields, each mapped to one of these specs:
+
+=over 4
+
+=item * 'field' - The field itself (C<alias.field> on a join), with its type and foreign keys.
+
+=item * sql(...) or \'SQL' - An SQL expression, with no type and no foreign key.
+
+=item * [$func, 'field'] - C<FUNC(field)>. C<min> and C<max> keep the field's type and foreign keys. Other functions keep neither. C<'*'> gives C<FUNC(*)>.
+
+=item * {sql => ... or agg => [...], %facts} - The same, with its facts adjusted by the keys below.
+
+=back
+
+=back
+
+=over 4
+
+=item * like => 'field' - Optional, in a spec hashref: Take that field's type, declared type, and foreign keys.
+
+=item * type => $type - Optional, in a spec hashref: The type, named as in the ORM's C<types>.
+
+=item * db_type => $db_type - Optional, in a spec hashref: The declared type, keeping the type.
+
+=item * fk => $fk - Optional, in a spec hashref: A foreign key, given as a table name, C<[$table, $field]>, or C<< {$table => $field} >>.
+
+=back
+
+    my @users = $orm->handle('users')->fields(['name'])->all;    # name, plus the primary key
+    my $email = $users[0]->field('email');                       # a field not fetched loads on first read
+
+Computed fields:
+
+    use DBIx::QuickORM::Value qw/sql/;
+
+    my @per_user = $orm->handle('posts')
+        ->group_by('user_id')
+        ->order_by('user_id')
+        ->fields({
+            user_id => 'user_id',                    # with its type and foreign key
+            posts   => [count => '*'],               # COUNT(*)
+            titles  => sql('COUNT(DISTINCT title)'),
+            views   => [sum => 'views'],
+            latest  => {                             # MAX(id), followed to that post
+                agg => [max => 'id'],
+                fk  => 'posts',
+            },
+        })
+        ->all;
+
+    my $count  = $per_user[0]->field('posts');
+    my $user   = $per_user[0]->follow_fk('users')->only;
+    my $latest = $per_user[0]->follow_fk('posts')->only;
+
+Adjusted facts:
+
+    use DBIx::QuickORM::Value qw/sql/;
+
+    my $stats = $orm->handle('users')
+        ->fields({
+            users  => \'COUNT(*)',
+            newest => {
+                sql     => sql('CAST(MAX(created) AS date)'),
+                like    => 'created',                          # inflates to a DateTime
+                db_type => 'date',
+            },
+            first  => {
+                sql => sql('MIN(id)'),
+                fk  => ['users', 'id'],
+            },
+            names  => {
+                sql  => sql('json_agg(name ORDER BY name)'),
+                type => 'JSON',                                # an arrayref
+            },
+        })
+        ->only;
+
+    my $day   = $stats->field('newest')->datetime_ref->ymd;
+    my $names = $stats->field('names');                    # ['Alice', 'Bob', ...]
+    my $first = $stats->follow_fk('users')->only;          # the first user's row
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Without C<fields()>, a table handle selects the table's default fields, and a query handle selects every field of the query.
+
+=item 2.
+
+Aggregate functions listed in the ORM's C<like_aggregates> keep the field's facts, as C<min> and C<max> do.
+
+=item 3.
+
+Over no rows, an aggregate is NULL, so its field is undef.
+
+=item 4.
+
+Computed rows belong to no table. They have no primary key and never enter the row cache.
+
+=item 5.
+
+A grouped or computed handle hands out L<DBIx::QuickORM::AggregateRow> objects unless C<row_class()>, C<data_only()>, or C<bare()> are set on the handle. If the table's row class is undef, it hands out row data.
+
+=item 6.
+
+Croaks on an unknown key, an unknown field, a function name that is not a word, or an C<fk> not in the map.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::Aggregates>.
+
+=back
+
+=cut
+
+sub fields { shift->_modify(fields => FIELDS(), @_) }
+
+=pod
+
+=over 4
 
 =item $h2 = $h->group_by(@fields)
 
 =item $h2 = $h->having($condition)
 
-Group the rows by these fields, and keep the groups matching the condition.
+Groups the rows by the fields, and keeps the groups that meet the condition.
 The rows are computed rows.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+@fields - Required: Field names, as a list.
+
+=item 2.
+
+$condition - Required: A condition, as C<where()> takes it. It may name grouped and computed fields.
+
+=back
 
     use DBIx::QuickORM::Value qw/sql/;
 
@@ -290,7 +498,6 @@ The rows are computed rows.
         ->having(sql('COUNT(*) > ?', 2))
         ->all;
 
-    # a computed field's name works in having
     my @read = $orm->handle('posts')
         ->group_by('user_id')
         ->fields({
@@ -300,28 +507,53 @@ The rows are computed rows.
         ->having({total_views => {'>' => 100}})
         ->all;
 
-    # several fields are a list, not an arrayref
-    my @pairs = $orm->handle('posts')
-        ->group_by('user_id', 'views')
-        ->all;    # one row per user and view count
+B<NOTES:>
 
-C<having> is in the builder's syntax, as for C<where>. It can name grouped
-fields and computed fields, or take an C<sql()> marker such as
-C<< sql('COUNT(*) > ?', 2) >>. A computed field's name goes to MySQL and
-MariaDB as written. Elsewhere the builder writes the field's SQL in its place
-(PostgreSQL rejects a select alias in C<HAVING>).
+=over 4
 
-Without computed fields the handle selects the grouped fields, or the
-C<fields> given as a list. A handle with C<having> but neither croaks when
-run.
+=item 1.
 
-SQLite sends a bind in an C<sql()> marker as text, which an aggregate's number
-never matches. Cast the bind there:
-C<< sql('COUNT(*) > CAST(? AS INTEGER)', $n) >>.
+Without computed fields the handle selects the grouped fields.
 
-=item $h2 = $h->row_class($class_or_undef)
+=item 2.
 
-The class rows from this handle are built with. Undef means row data.
+SQLite sends a bind as text, which an aggregate never matches. Cast it: C<< sql('COUNT(*) > CAST(? AS INTEGER)', $n) >>.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::Aggregates>.
+
+=back
+
+=cut
+
+sub group_by {
+    my $self = shift;
+    return $self->{+GROUP_BY} unless @_;
+    croak "group_by() takes field names" if grep { !defined($_) || ref($_) || !length($_) } @_;
+    return $self->_modify(group_by => GROUP_BY(), [@_]);
+}
+sub having { shift->_modify(having => HAVING(), @_) }
+
+=pod
+
+=over 4
+
+=item $h2 = $h->row_class($class)
+
+=item $h2 = $h->row_class(undef)
+
+Sets the class this handle builds rows with. With undef, the handle hands out row data, which is plain hashrefs copied as C<data_only()> copies them.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$class - Required: A row class, loaded when it has no C<new()> yet, or undef for row data.
+
+=back
 
     package My::User;
     use parent 'DBIx::QuickORM::Row';
@@ -335,335 +567,280 @@ The class rows from this handle are built with. Undef means row data.
 
     my $data = $orm->handle('users')->row_class(undef)->find($id);    # a hashref
 
-A class without a C<new> is loaded now, as the ORM loads its row classes. One
-that cannot be loaded croaks.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks if the class cannot be loaded.
+
+=item 2.
+
+On a join handle only undef works. Croaks if given a class.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::RowClasses>.
+
+=back
+
+=cut
+
+sub row_class {
+    my $self = shift;
+    $self->{+ORM}->load_row_class($_[0]) if @_ == 1 && defined($_[0]) && !ref($_[0]);
+    return $self->_modify(row_class => ROW_CLASS(), @_);
+}
+
+=pod
+
+=over 4
 
 =item $h2 = $h->data_only
 
-Shorthand for C<row_class(undef)>: rows come back as row data, as the
-CRUD operations' C<< data => 1 >> gives. A row object given to C<update_row> or
-C<refresh_row> is still returned as itself. Pass C<< data => 1 >> for its row
-data.
+=item $h2 = $h->data_only(canonical => 1)
 
-Table rows still go through the lookup table. For a table with a primary key
-each hashref is the cache's own copy, so never change it. Use C<bare> for
-hashrefs the cache never sees.
+The same as C<row_class(undef)>: rows come back as plain hashrefs. Each
+hashref is a shallow copy of the row cache's hash, so you may change it.
 
-It takes no argument. C<row_class($class)> undoes it.
+B<Arguments:>
+
+=over 4
+
+=item * canonical => $bool - Optional: Return the row cache's own hashes instead of copies.
+
+=back
+
+    my @data = $orm->handle('users')->data_only->all;
+    my $name = $data[0]->{name};
+    $data[0]->{name} = 'Changed';    # changes nothing the ORM holds
+
+With C<< canonical => 1 >> you get the hashes the row cache holds, which the
+write methods accept:
+
+    my $canon = $orm->handle('users')->data_only(canonical => 1)->find($id);
+    $orm->update_row(users => $canon, {email => 'alice@example.org'});
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The rows still go through the row cache. Only the hashrefs handed to you are copies.
+
+=item 2.
+
+A copy is not canonical. If you pass one to C<update_row()> or C<delete_row()>, the call croaks under C<enforce_canon>, as it does for a C<bare()> hashref.
+
+=item 3.
+
+With C<< canonical => 1 >>, the hashrefs are the row cache's own. Never change them.
+
+=item 4.
+
+The copy is shallow. A value that is a reference, such as a PostgreSQL array, is shared with the row cache's hash.
+
+=item 5.
+
+A copy does not keep the row in the row cache. Hold a row object or the canonical hash for that.
+
+=item 6.
+
+C<bare()> also gives hashrefs you may change, and is faster, since it skips the row cache.
+
+=item 7.
+
+If the table has no primary key, or the lookup table caches nothing (C<Scoped>, C<Unchecked>), every read gives new hashrefs. Nothing is copied, and C<< canonical => 1 >> changes nothing.
+
+=back
+
+=back
+
+=cut
+
+sub data_only {
+    my $self = shift;
+    croak "data_only() takes only 'canonical => \$bool'" if @_ && !(@_ == 2 && $_[0] eq 'canonical');
+    my %opts = @_;
+    return $self->_modify(data_only => ROW_CLASS(), undef)->_modify(data_only => CANONICAL(), $opts{canonical} ? 1 : undef);
+}
+
+=pod
+
+=over 4
 
 =item $h2 = $h->no_cache
 
-Its reads skip the lookup table: rows come back as fetched, and nothing the
-ORM holds changes. C<find> and C<refresh_row> are not such reads. They use the
-cache as their own options say.
+Returns a handle whose reads skip the row cache. Rows come back as fetched, and
+nothing the ORM holds changes.
 
     my $fresh = $orm->handle('users')->no_cache;
     my @seen  = $fresh->all;            # as fetched, not canonical
     my $user  = $fresh->find($id);      # find still gives the canonical row
-    my @canon = $fresh->cache->all;     # back through the lookup table
 
-It takes no argument. Undo it with C<cache>.
+B<NOTES:>
 
-The rows, row objects or hashrefs, are not canonical. Writing with them
-croaks under the default C<enforce_canon>. C<find> or C<refresh_row> gives a
-canonical row.
+=over 4
+
+=item 1.
+
+Rows from a C<no_cache()> handle are not canonical, so the write methods croak on them unless you pass C<< enforce_canon => 0 >>.
+
+=item 2.
+
+C<find()> and C<refresh_row()> still use the cache, as their own options say.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::Caching>.
+
+=back
+
+=cut
+
+sub no_cache {
+    my $self = shift;
+    croak "no_cache() takes no arguments" if @_;
+    return $self->_modify(no_cache => NO_CACHE(), 1);
+}
+
+=pod
+
+=over 4
 
 =item $h2 = $h->cache
 
-Undoes C<no_cache>: reads go through the lookup table again and their rows are
-canonical. It takes no argument.
+Undoes C<no_cache()>, so reads go through the row cache again.
+
+    my @canon = $fresh->cache->all;    # canonical rows
+
+=back
+
+=cut
+
+sub cache {
+    my $self = shift;
+    croak "cache() takes no arguments" if @_;
+    return $self->_modify(cache => NO_CACHE(), 0);
+}
+
+=pod
+
+=over 4
 
 =item $h2 = $h->bare
 
-Shorthand for C<data_only> and C<no_cache> together: rows come back as
-hashrefs, as fetched, and the lookup table never sees them. Changing one
-changes nothing the ORM holds, though the handle's other reads hand out the
-same hashref.
+The same as C<data_only()> and C<no_cache()> together. Rows come back as plain
+hashrefs, as fetched, that the row cache never sees.
 
-They are not canonical, so writing with them croaks under the default
-C<enforce_canon>. It takes no argument. C<row_class($class)> brings back row
-objects, and C<cache> brings back the lookup table.
+    my @bare = $orm->handle('users')->bare->all;
+    $bare[0]->{name} = 'Changed';    # changes nothing the ORM holds
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The handle's other reads hand out the same hashrefs.
+
+=item 2.
+
+Call C<row_class($class)> to get row objects back, and C<cache()> to use the row cache again.
+
+=back
+
+=back
+
+=cut
+
+sub bare {
+    my $self = shift;
+    croak "bare() takes no arguments" if @_;
+    return $self->_modify(bare => ROW_CLASS(), undef)->_modify(bare => NO_CACHE(), 1);
+}
+
+=pod
+
+=over 4
 
 =item $h2 = $h->where_builders(\@builders)
 
-The where builders this handle's C<where> is rendered through, replacing the
-ORM's C<where_builders> (see L<DBIx::QuickORM>).
+=item \@builders = $h->where_builders
 
-    # this handle's where always goes to SQL::Abstract
+Sets the where builders this handle renders its C<where()> condition through,
+in place of the ORM's C<where_builders>.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+\@builders - Required: Where builder classes, loaded as the ORM loads them.
+
+=back
+
     my $h = $orm->handle('users')
         ->where_builders(['DBIx::QuickORM::WhereBuilder::SQLAbstract'])
         ->where({name => 'Bob'});
-    my $builders = $h->where_builders;    # the handle's own list
 
-Each class is loaded as the ORM loads them. Without an argument it returns
-the handle's own setting, undef unless set.
-
-=back
-
-Computed rows are keyed by the selected names, which the order may name.
-They belong to no table: no primary key is added and they never enter the
-lookup table.
-
-They are L<DBIx::QuickORM::AggregateRow> objects, which inflate and follow
-foreign keys by each column's spec. When the row class resolved for the source
-(the table's, or the ORM's) is undef they are hashrefs. A handle C<row_class>
-replaces either: undef for hashrefs, or a class built as for a query's rows.
-
-=head2 Computed columns
-
-    use DBIx::QuickORM::Value qw/sql/;
-
-    my @per_user = $orm->handle('posts')
-        ->group_by('user_id')
-        ->order_by('user_id')
-        ->fields({
-            # the field itself, with its type and foreign key
-            user_id => 'user_id',
-            # COUNT(*)
-            posts   => [count => '*'],
-            # an SQL expression: no type, no foreign key
-            titles  => sql('COUNT(DISTINCT title)'),
-            # SUM(views)
-            views   => [sum => 'views'],
-            # MAX(id), followed to that post
-            latest  => {
-                agg => [max => 'id'],
-                fk  => 'posts',
-            },
-        })
-        ->all;
-
-    my $count  = $per_user[0]->field('posts');
-    my $user   = $per_user[0]->follow_fk('users')->only;
-    my $latest = $per_user[0]->follow_fk('posts')->only;
-
-C<< fields({$name => $spec}) >> takes one of these per column:
+B<NOTES:>
 
 =over 4
 
-=item $name => 'field'
+=item 1.
 
-The field itself (C<alias.field> on a join), with the facts C<like> gives
-below: its type and foreign keys.
+With no arguments it returns the handle's own list, which is undef unless set.
 
-=item $name => sql(...)
+=back
 
-=item $name => \'SQL'
+=back
 
-An SQL expression (see L<DBIx::QuickORM::Value>), with no type and no
-foreign key. C<\'SQL'> is short for C<sql('SQL')>.
+=cut
 
-=item $name => [$func, 'field']
+sub where_builders {
+    my $self = shift;
+    my @args = @_ == 1 ? ($self->{+ORM}->_where_builders('where_builders()', $_[0])) : @_;
+    return $self->_modify(where_builders => WHERE_BUILDERS(), @args);
+}
 
-C<FUNC(field)>, the field quoted for the database. C<$func> must be a word
-(it is written into the SQL), and the field must exist. When C<$func> is
-C<min> or C<max>, or one of the ORM's C<like_aggregates> (any case), the
-result is one of the field's values, so the column takes the field's type
-and foreign keys. Any other function's result has neither.
-
-The field C<*> gives C<FUNC(*)>: C<< [count => '*'] >> counts rows. Such a
-column has no type or foreign key. A function that does not take C<*> fails
-when the query runs, with the database's error.
-
-=item $name => {sql => sql(...) | agg => [$func, 'field'], type => $type, db_type => $db_type, fk => $fk, like => 'field'}
-
-A column with its facts adjusted.
-
-    use DBIx::QuickORM::Value qw/sql/;
-
-    my $stats = $orm->handle('users')
-        ->fields({
-            # \'SQL' is short for sql('SQL')
-            users    => \'COUNT(*)',
-            # the created field's type (a lazy DateTime), declared as a date
-            newest   => {
-                sql     => sql('CAST(MAX(created) AS date)'),
-                like    => 'created',
-                db_type => 'date',
-            },
-            # a foreign key to a field: [$table, $field] or {$table => $field}
-            referrer => {
-                sql => sql('MIN(referred_by)'),
-                fk  => ['users', 'id'],
-            },
-            # a type of your choosing: an arrayref from JSON
-            names    => {
-                sql  => sql('json_agg(name ORDER BY name)'),
-                type => 'JSON',
-            },
-        })
-        ->only;
-
-    my $newest = $stats->field('newest');
-    my $day    = $newest->datetime_ref->ymd;              # datetime_ref gives the DateTime
-    my $names  = $stats->field('names');                  # ['Alice', 'Amy', ...]
-    my $first  = $stats->follow_fk('users')->only;        # the referrer's row
-
-Over no rows the aggregates give NULL, so those columns are undef then.
-
-Exactly one of C<sql> or C<agg>, which work as above. The other keys adjust
-the column:
+=pod
 
 =over 4
 
-=item like => 'field'
+=item $h2 = $h->join($table, %opts)
 
-The column takes the field's facts: its type, its declared type (and what
-follows from it, such as affinity), and its single-field foreign keys. With
-C<like>, nothing comes from C<agg>'s field.
+=item $h2 = $h->left_join($table, %opts)
 
-=item type => $type
+=item $h2 = $h->inner_join($table, %opts)
 
-The type, named as in the ORM's C<types>. Replaces what C<like> or C<agg>
-gave.
+Joins another table to a table or join handle. C<join()> and C<inner_join()>
+are inner joins. The rows are L<DBIx::QuickORM::JoinRow> objects.
 
-=item db_type => $db_type
-
-The declared type. Replaces what C<like> or C<agg> gave, but keeps the type
-they implied. Give C<type> too to change it.
-
-=item fk => $fk
-
-A single-field foreign key, replacing what C<like> or C<agg> gave: a table
-name (that table's primary key, which must be one field), C<[$table, $field]>,
-or C<< {$table => $field} >>.
-
-=back
-
-=back
-
-Croaks on an unknown key, an unknown field, a function name that is not a
-word, or an C<fk> naming a table or field not in the map.
-
-=head2 Running elsewhere
-
-    # the query starts, and iter() returns at once
-    my $it = $orm->handle('posts')->async->iter;
-    do_something_else() until $it->ready;
-    my @posts = $it->all;
-
-    my $aside  = $orm->handle('posts')->aside->iter;     # on a second connection
-    my $forked = $orm->handle('posts')->forked->iter;    # in a child process
-    $orm->insert(users => {name => 'Busy'});             # the ORM's own connection stays free
-    my @all = ($aside->all, $forked->all);
+B<Arguments:>
 
 =over 4
 
-=item $h2 = $h->async
+=item 1.
 
-The handle's query starts without waiting on its first read: C<iter> returns a
-pending iterator (see L<DBIx::QuickORM::Iterator>), whose C<ready> checks without
-waiting and whose reading methods wait for the rows. Every iterator of the
-handle shares that one query.
-
-The query runs on the ORM's own connection, so its rows are canonical like any
-other's, inside a transaction or not. Until it is collected the connection is
-busy, and every other query, write, and transaction statement on it croaks.
-
-A query not yet collected is cancelled once nothing can read it: the handle
-is freed or cleared, and so is every iterator over it. A transaction rolled
-back because its block threw or it went out of scope cancels it too. Its
-iterators then throw when read. On PostgreSQL, cancelling inside a
-transaction aborts that transaction. MySQL and MariaDB cannot cancel, so they
-wait for the result and discard it.
-
-Needs a database with async queries (PostgreSQL, MySQL, MariaDB). Croaks on
-any other. On some platforms a child forked while a PostgreSQL async query is
-pending may crash on exit (L<https://github.com/bucardo/dbdpg/issues/218>).
-
-=item $h2 = $h->aside
-
-Like C<async>, but each query runs on a new connection from the ORM's
-connector, so the ORM's own connection stays free.
-
-The connection is closed once the rows are collected, or when the query is
-cancelled before that. It sees only committed data. Its rows are ingested as
-usual.
-
-Starting the query, or reading its rows (C<ready> included), croaks while a
-transaction is open. A query started before a transaction may run during it,
-so read it after the transaction ends. Its rows may then be stale if the
-transaction changed the same rows.
-
-Needs a database with async queries that a second connection can reach (not
-an in-memory database). On an ORM given a C<dbh>, C<aside> itself croaks.
-
-=item $h2 = $h->forked
-
-Each query runs in a forked child process, on a new connection from the
-connector, and the child sends the rows back and exits.
-
-The iterator is pending as for C<async>. Rows are ingested, and transactions
-are refused, as for C<aside>. An error in the child is thrown on
-collection as C<The forked query failed: ...> with the child's message.
-Cancelling the query kills and reaps the child.
-
-The child never touches the parent's connection. A forked query can race
-changes the parent makes meanwhile to the same rows, as any other reader can.
-
-Needs a database a second connection can reach (not DuckDB or an in-memory
-SQLite database). On an ORM given a C<dbh>, C<forked> itself croaks.
-
-=item $bool = $h->can_async
-
-=item $bool = $h->can_aside
-
-=item $bool = $h->can_forked
-
-True when the mode can run here, false where it would croak.
-
-=item $h2 = $h->maybe_async
-
-=item $h2 = $h->maybe_aside
-
-=item $h2 = $h->maybe_forked
-
-The mode when it can run, otherwise no mode change.
-
-    my $posts = $orm->handle('posts');
-
-    # in a child process where this database and ORM allow one
-    my $it  = $posts->maybe_forked->iter;
-    my @all = $it->all;
-
-    # the same choice by hand
-    my $h = $posts->can_forked ? $posts->forked : $posts->sync;
-
-    # an ORM given a dbh has no second connection
-    my $given = DBIx::QuickORM->new(dbh => $dbh);
-    my $async = $given->handle('posts')->can_async;    # true: its own connection
-    my $aside = $given->handle('posts')->can_aside;    # false
-
-The check covers the database, the ORM, and temporary tables, not
-transactions. Inside one, C<aside> and C<forked> still croak when read.
-
-Either way a new handle without cached rows, as for any modifier. Void
-context croaks.
-
-On an ordinary handle, falling back runs the query normally on the ORM's
-connection. A handle already in another mode keeps it. Inside a
-transaction that query sees the transaction's own uncommitted writes, while
-C<aside> and C<forked> see committed data only.
-
-Everything else (C<iter>, C<ready>, C<all>, C<count>) works the same either
-way.
-
-=item $h2 = $h->sync
-
-A new handle with the same query and no background mode: its reads run on the
-ORM's connection when asked for.
-
-    my $aside = $orm->handle('posts')->aside;
-    my $now   = $aside->sync;    # $now->mode is undef
-
-    # a temporary table needs an ordinary handle
-    my $t = $orm->temp_table($aside->sync);
-
-Like any modifier, it keeps no cached rows, and void context croaks.
+$table - Required: The table to join.
 
 =back
 
-=head2 Joins
+=over 4
+
+=item * as => $name - Optional: The component's name, the table name by default.
+
+=item * from => $name - Optional: The component the link starts at, the first table by default.
+
+=item * link => \%link - Optional: The foreign key to join on, C<< {from_field => field} >>, as C<follow_fk()> takes it.
+
+=item * via => \%via - Optional: Fields to join on that no key links, in the same form.
+
+=back
 
     my @rows = $orm->handle('posts')
         ->join('users', as => 'author')
@@ -680,39 +857,17 @@ Like any modifier, it keeps no cached rows, and void context croaks.
         my $title  = $row->data->{'posts.title'};
     }
 
-    # Every user and their posts, keeping users without any.
+A left join keeps rows that match nothing:
+
     my @users = $orm->handle('users')
-        ->left_join('posts', link => {id => 'user_id'})
+        ->left_join('posts')
         ->order_by('users.name')
         ->all;
 
-=over 4
+    my @quiet = grep { !$_->row('posts') } @users;    # users without posts
 
-=item $h2 = $h->join($table, as => $name, from => $name, link => \%link)
+C<via> joins on fields no key links:
 
-=item $h2 = $h->join($table, as => $name, from => $name, via => \%via)
-
-=item $h2 = $h->inner_join($table, ...)
-
-=item $h2 = $h->left_join($table, ...)
-
-Join another table to a table handle, or to a join handle (see
-L<DBIx::QuickORM::Source::Join>). C<join> and C<inner_join> are inner joins,
-C<left_join> a left join.
-
-    # Posts, their author, and whoever referred the author.
-    my @rows = $orm->handle('posts')
-        ->join('users', as => 'author')
-        ->left_join(
-            'users',
-            as   => 'referrer',
-            from => 'author',
-            link => {referred_by => 'id'},
-        )
-        ->all;
-    my $referrer = $rows[0]->row('referrer');    # undef when nobody referred the author
-
-    # Different users sharing a name. No key links the names, so via names the fields.
     my @same = $orm->handle('users')
         ->inner_join(
             'users',
@@ -722,142 +877,64 @@ C<left_join> a left join.
         ->where('users.id <> twin.id')
         ->data_only
         ->all;
+
     my $twin = $same[0]->{'twin.name'};    # row data, keyed component.field
 
-Options (an unknown one croaks):
+C<from> joins to a table already joined:
+
+This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
+
+    # posts, their author, and whoever referred the author
+    my @chain = $orm->handle('posts')
+        ->join('users', as => 'author')
+        ->left_join(
+            'users',
+            as   => 'referrer',
+            from => 'author',
+            link => {referred_by => 'id'},
+        )
+        ->all;
+
+    my $referrer = $chain[0]->row('referrer');    # undef when nobody referred the author
+
+B<NOTES:>
 
 =over 4
 
-=item as => $name
+=item 1.
 
-The component's name, the table name by default. A table can be joined more
-than once, even to itself, under different names. A name already taken croaks.
+Without C<link> or C<via> there must be exactly one foreign key between the two tables.
 
-=item from => $name
+=item 2.
 
-The component the link starts at, the base table by default.
+On a join handle, C<where()>, C<order_by()>, C<fields()>, C<group_by()>, and C<having()> name fields as C<component.field>.
 
-=item link => \%link
+=item 3.
 
-The foreign key to join on, C<< {from_field => field} >>, as C<follow_fk>
-takes it (see L<DBIx::QuickORM/Following foreign keys>). Without it there
-must be exactly one foreign key between the two tables.
+A join cannot be written through. Write through its component rows.
 
-=item via => \%via
+=item 4.
 
-The fields to join on when the map knows no key between the tables, in the
-same form: C<< via => {editor_id => 'id'} >>. Every field must exist. Not with
-C<link>.
+Croaks if given an unknown option, or an C<as> name already taken.
 
 =back
 
-On a join handle C<where>, C<order_by>, C<fields>, C<group_by>, and C<having>
-name fields as C<component.field>. C<fields> croaks for any other name.
-
-The rows are L<DBIx::QuickORM::JoinRow> objects. With C<row_class(undef)> they
-are each row's raw data instead, a hashref keyed C<component.field>. Any other
-C<row_class> croaks. A join cannot be written through: write through its
-component rows.
+For more details see L<DBIx::QuickORM::Manual::Joins>.
 
 =back
 
 =cut
 
-sub where    { shift->_modify(where    => WHERE(),    @_) }
-sub order_by { shift->_modify(order_by => ORDER_BY(), @_) }
-sub limit    { shift->_modify(limit    => LIMIT(),    @_) }
-sub offset   { shift->_modify(offset   => OFFSET(),   @_) }
-sub fields   { shift->_modify(fields   => FIELDS(),   @_) }
-sub having   { shift->_modify(having   => HAVING(),   @_) }
-
-# Perl keywords, but fine as method names: they are only ever called as $h->and(...) and $h->or(...).
-sub and { shift->_combine_where(and => @_) }
-sub or  { shift->_combine_where(or  => @_) }
-
-sub async  { $_[0]->_run_mode('async') }
-sub aside  { $_[0]->_run_mode('aside') }
-sub forked { $_[0]->_run_mode('forked') }
-
-sub can_async  { $_[0]->_cannot_run('async')  ? 0 : 1 }
-sub can_aside  { $_[0]->_cannot_run('aside')  ? 0 : 1 }
-sub can_forked { $_[0]->_cannot_run('forked') ? 0 : 1 }
-
-sub maybe_async  { $_[0]->_run_mode('async',  1) }
-sub maybe_aside  { $_[0]->_run_mode('aside',  1) }
-sub maybe_forked { $_[0]->_run_mode('forked', 1) }
-
-sub sync {
-    my $self = shift;
-    croak "sync() takes no arguments" if @_;
-    return $self->_modify(sync => MODE(), undef);
-}
-
 sub join       { shift->_join([caller], join       => @_) }
 sub inner_join { shift->_join([caller], inner_join => @_) }
 sub left_join  { shift->_join([caller], left_join  => @_) }
 
-sub row_class {
-    my $self = shift;
-    $self->{+ORM}->load_row_class($_[0]) if @_ == 1 && defined($_[0]) && !ref($_[0]);
-    return $self->_modify(row_class => ROW_CLASS(), @_);
-}
+=pod
 
-sub data_only {
-    my $self = shift;
-    croak "data_only() takes no arguments" if @_;
-    return $self->_modify(data_only => ROW_CLASS(), undef);
-}
+=head2 Reading
 
-sub no_cache {
-    my $self = shift;
-    croak "no_cache() takes no arguments" if @_;
-    return $self->_modify(no_cache => NO_CACHE(), 1);
-}
-
-sub cache {
-    my $self = shift;
-    croak "cache() takes no arguments" if @_;
-    return $self->_modify(cache => NO_CACHE(), 0);
-}
-
-sub bare {
-    my $self = shift;
-    croak "bare() takes no arguments" if @_;
-    return $self->_modify(bare => ROW_CLASS(), undef)->_modify(bare => NO_CACHE(), 1);
-}
-
-sub where_builders {
-    my $self = shift;
-    my @args = @_ == 1 ? ($self->{+ORM}->_where_builders('where_builders()', $_[0])) : @_;
-    return $self->_modify(where_builders => WHERE_BUILDERS(), @args);
-}
-
-sub group_by {
-    my $self = shift;
-    return $self->{+GROUP_BY} unless @_;
-    croak "group_by() takes field names" if grep { !defined($_) || ref($_) || !length($_) } @_;
-    return $self->_modify(group_by => GROUP_BY(), [@_]);
-}
-
-=head2 Fetching
-
-    my $h = $orm->handle('users')->order_by('name');
-
-    my $first = $h->first;    # runs the query
-    my $last  = $h->last;     # same rows, no second query
-    my @all   = $h->all;
-
-    my $bob = $h->where({email => 'bob@example.com'})->only;    # one row or undef, croaks on more
-
-    my @names;
-    while (my $user = $h->next) {    # the handle's own position
-        push @names => $user->field('name');
-    }
-    $h->reset;
-    my $again = $h->next;    # the first row again
-
-    my $it = $h->iter;    # a new position over the same rows
-    $h->clear;            # forget the rows, so the next read runs the query again
+The first read runs the query. Every later read, and every C<iter()>, shares
+its rows.
 
 =over 4
 
@@ -865,21 +942,12 @@ sub group_by {
 
 =item $row = $h->last
 
-=item @rows = $h->all
+Returns the first or last row, or undef when there are no rows.
 
-=item $row = $h->only
+    my $h = $orm->handle('users')->order_by('name');
 
-=item $bool = $h->ready
-
-=item $row = $h->next
-
-=item $h->reset
-
-The iterator methods (see L<DBIx::QuickORM::Iterator>), on the handle's own
-iterator over the handle's one run of the query.
-
-The query runs on the first read (these or C<iter>), and the rows stay on the
-handle until C<clear>. A modifier's new handle does not share them.
+    my $first = $h->first;    # runs the query
+    my $last  = $h->last;     # same rows, no second query
 
 =back
 
@@ -887,9 +955,75 @@ handle until C<clear>. A modifier's new handle does not share them.
 
 sub first { $_[0]->_read('first') }
 sub last  { $_[0]->_read('last') }
-sub all   { $_[0]->_read('all') }
-sub only  { $_[0]->_read('only') }
-sub ready { $_[0]->_read('ready') }
+
+=pod
+
+=over 4
+
+=item @rows = $h->all
+
+Returns every row.
+
+    my @all = $orm->handle('users')->all;
+
+=back
+
+=cut
+
+sub all { $_[0]->_read('all') }
+
+=pod
+
+=over 4
+
+=item $row = $h->only
+
+Returns the one row, or undef when there are no rows.
+
+    my $bob = $orm->handle('users')->where({email => 'bob@example.com'})->only;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks when there is more than one row.
+
+=back
+
+=back
+
+=cut
+
+sub only { $_[0]->_read('only') }
+
+=pod
+
+=over 4
+
+=item $row = $h->next
+
+=item $h->reset
+
+C<next()> returns the row at the handle's own position and moves the position
+on. It returns undef when there are no more rows. C<reset()> moves the position
+back to the first row.
+
+    my $h = $orm->handle('users')->order_by('name');
+
+    my @names;
+    while (my $user = $h->next) {
+        push @names => $user->field('name');
+    }
+
+    $h->reset;
+    my $again = $h->next;    # the first row again
+
+=back
+
+=cut
+
 sub next  { $_[0]->_read('next') }
 sub reset { $_[0]->_iter->reset }
 
@@ -897,14 +1031,49 @@ sub reset { $_[0]->_iter->reset }
 
 =over 4
 
+=item $bool = $h->ready
+
+Returns true when the rows have arrived. A background handle checks without waiting.
+
+    my $h = $orm->handle('posts')->async;
+    do_something_else() until $h->ready;
+    my @posts = $h->all;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+For an ordinary handle, it runs the query and always returns true.
+
+=back
+
+=back
+
+=cut
+
+sub ready { $_[0]->_read('ready') }
+
+=pod
+
+=over 4
+
 =item $it = $h->iter
 
-A new iterator, every call, with its own position over the handle's one run
-of the query. The first read sends the query. Later calls reuse its rows.
+Returns a new L<DBIx::QuickORM::Iterator> over the handle's rows, with a
+position of its own.
 
-In C<async>, C<aside>, or C<forked> mode there is one background query per
-handle, however many iterators read it. Collecting through any of them
-collects for all.
+    my $h = $orm->handle('posts')->order_by('id');
+
+    my @pairs;
+    my $outer = $h->iter;
+    while (my $left = $outer->next) {
+        my $inner = $h->iter;    # the same rows, no second query
+        while (my $right = $inner->next) {
+            push @pairs => [$left->field('id'), $right->field('id')];
+        }
+    }
 
 =back
 
@@ -921,11 +1090,28 @@ sub iter {
 
 =item $h->clear
 
-Forgets the handle's cached rows and its own position, in place, so the next
-read sends the query again. Returns nothing.
+Forgets the handle's rows, so the next read runs the query again.
 
-Iterators already returned by C<iter> keep the old rows. The ORM's lookup
-table is untouched. C<clear_cache> on the ORM clears that.
+    my $h      = $orm->handle('users');
+    my @before = $h->all;
+
+    $orm->insert(users => {name => 'New'});
+    $h->clear;
+    my @after = $h->all;    # includes New
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Iterators already returned keep the old rows.
+
+=item 2.
+
+The row cache is untouched. C<clear_cache()> on the ORM clears that.
+
+=back
 
 =back
 
@@ -937,77 +1123,29 @@ sub clear { delete $_[0]->{+ITERATOR}; return }
 
 =over 4
 
-=item $temp = $h->temp_table(name => $name, pk => \@fields)
-
-=item $temp = $h->temp_table
-
-=item $temp = $h->temp_table(rebuild => 1)
-
-=item $temp = $h->temp_view(...)
-
-A temporary table (or view) made from the handle's query, as
-C<< $orm->temp_table($h, ...) >> and C<< $orm->temp_view($h, ...) >> make one,
-kept on this handle. C<name> and C<pk> are optional.
-
-    my $h = $orm->handle('posts')->where({views => 0});
-
-    my $t = $h->temp_table(
-        name => 'unread',
-        pk   => ['id'],
-    );
-    my $kept = $h->temp_table;    # the same table, not a new one
-    my @rows = $t->handle->all;
-
-    $t->drop;
-    my $live = $h->temp_table->is_live ? $h->temp_table : $h->temp_table(rebuild => 1);
-
-    my $v = $h->temp_view;    # a view over the same query, kept beside the table
-
-=over 4
-
-=item *
-
-The first call creates it. A call without arguments returns the one kept,
-even once it no longer exists, so the caller always knows which table it
-holds.
-
-=item *
-
-A call with C<name> or C<pk> croaks while the kept one exists. Once it no
-longer does (dropped, rolled back, or its connection replaced), such a call
-creates and keeps a new one.
-
-=item *
-
-C<< rebuild => 1 >> creates the kept one again, with the options that created
-it. It croaks while the kept one still exists, on a handle that kept
-none, and with C<name> or C<pk>.
-
-=back
-
-A new handle from a modifier does not keep this handle's table or view.
-C<clear> leaves it kept.
-
-=back
-
-=cut
-
-sub temp_table { my $self = shift; $self->_temp(table => @_) }
-sub temp_view  { my $self = shift; $self->_temp(view  => @_) }
-
-=pod
-
-=over 4
-
 =item $n = $h->count
 
-How many rows match the C<where>, counted by the database (C<SELECT
-COUNT(*)>).
+Returns how many rows match the condition, counted by the database.
 
-The order, limit, and offset are ignored, and nothing is ingested. It runs at
-once on the ORM's connection, whatever the handle's mode. Croaks with
-a C<group_by> or C<having>. Count groups with computed fields instead,
-C<< fields({n => [count => '*']}) >>.
+    my $n = $orm->handle('users')->where({email => undef})->count;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<count()> ignores the order, limit, and offset, and fetches no rows.
+
+=item 2.
+
+The count runs at once on the ORM's connection, whatever the handle's mode.
+
+=item 3.
+
+Croaks if the handle has C<group_by()> or C<having()>. Count groups with C<< fields({n => [count => '*']}) >>.
+
+=back
 
 =back
 
@@ -1017,7 +1155,7 @@ sub count {
     my $self = shift;
 
     my @set = grep { defined $self->{$_} } GROUP_BY(), HAVING();
-    croak "count() cannot count groups (the handle has a " . CORE::join(', ' => @set) . "); select fields({n => [count => '*']}) instead" if @set;
+    croak "count() cannot count groups (the handle has a " . CORE::join(', ' => @set) . "). Use fields({n => [count => '*']}) instead" if @set;
 
     my ($orm, $source) = @{$self}{+ORM, +SOURCE};
     my $conn = $orm->connection;
@@ -1025,62 +1163,58 @@ sub count {
     return (values %$row)[0];
 }
 
+=pod
+
 =head2 Writing
 
-    my $posts = $orm->handle('posts');
+The writing methods need a table handle. On a query or join handle they croak.
 
-    my $post = $posts->insert({
-        user_id => $id,
-        title   => 'Draft',
-    });
-    $posts->update_row($post, {title => 'Final'});
-    $posts->delete_row($post);
+B<NOTES:>
 
-    my $changed = $posts->where({user_id => $id})->update({views => 0});    # how many rows changed
-    my $deleted = $posts->where({views => 0})->delete;                       # how many rows went
+=over 4
 
-These need a table handle. On a query or join handle they croak.
+=item 1.
+
+The row methods, C<insert()> through C<find_or_insert()>, act on the whole table. They croak when the handle has a condition, order, limit, offset, C<group_by()>, or C<having()>.
+
+=back
 
 =over 4
 
 =item $count = $h->update(\%changes)
 
-=item $count = $h->delete
+Updates every row the handle matches, in one statement. Returns how many rows
+changed.
 
-=item $count = $h->delete(mark_deleted => 1)
+B<Arguments:>
 
-Updates or deletes every row matching the C<where> (every row of the table
-without one) in one statement, and returns the number of rows the database
-reports.
+=over 4
 
-Changes are deflated as for C<update_row>, and a field the table does not have
-croaks. C<update> takes exactly one hashref. C<delete> takes only
-C<mark_deleted>. Both croak when the handle has an order, limit, offset,
-C<group_by>, or C<having>.
+=item 1.
 
-The ORM then drops every canonical copy of the table's rows, since it cannot
-tell which rows changed. Inside a transaction that includes the table's rows
-cached from before the transaction began: they are dropped, and rolling the
-outermost transaction back does not bring them back.
+\%changes - Required: Field names and their new values, in Perl form.
 
-C<< mark_deleted => 1 >> makes C<delete> also learn which rows it deleted.
-Held rows for them say C<was_deleted>, as after a row C<delete>. The table's
-other rows are dropped as usual. A rollback undoes the marks. A table
-without a primary key croaks.
+=back
 
-    my $stale = $posts->find($post_id);
-    $posts->where({views => 0})->delete(mark_deleted => 1);
-    my $gone = $stale->was_deleted;    # true if that post had no views
+    my $changed = $orm->handle('posts')->where({user_id => $id})->update({views => 0});
 
-The cost: the database sends back the primary key of every deleted row, and
-the ORM holds them all at once, so a huge delete uses memory in proportion.
+B<NOTES:>
 
-MySQL has no C<RETURNING> on C<DELETE> (MariaDB has), so there it is slower:
-a C<SELECT ... FOR UPDATE> of the keys runs first, locking the rows until the
-transaction ends, then the C<DELETE>. Outside a transaction both run in one
-of their own. A row another session inserts and commits between the two
-statements may be deleted without being marked (MySQL and Percona at
-C<READ COMMITTED>, not MariaDB, which uses C<RETURNING>).
+=over 4
+
+=item 1.
+
+Without a condition it updates every row of the table.
+
+=item 2.
+
+Croaks if the handle has an order, limit, offset, C<group_by()>, or C<having()>, and for a field the table does not have.
+
+=item 3.
+
+The ORM cannot tell which rows changed, so it drops every cached row of the table.
+
+=back
 
 =back
 
@@ -1099,6 +1233,59 @@ sub update {
     my $conn = $orm->connection;
     return $conn->bulk_write($source, $orm->sql_builder->update($source, $conn->dialect, $conn->deflate($table, $changes), $self->_where_request));
 }
+
+=pod
+
+=over 4
+
+=item $count = $h->delete
+
+=item $count = $h->delete(mark_deleted => 1)
+
+Deletes every row the handle matches, in one statement. Returns how many rows
+were deleted.
+
+B<Arguments:>
+
+=over 4
+
+=item * mark_deleted => $bool - Optional: Mark the rows it deletes, so held rows report C<was_deleted()>.
+
+=back
+
+    my $deleted = $orm->handle('posts')->where({views => 0})->delete;
+
+With C<mark_deleted>, rows already held learn they are gone:
+
+    my $held = $orm->find(posts => $post_id);
+    $orm->handle('posts')->where({views => 0})->delete(mark_deleted => 1);
+    my $gone = $held->was_deleted;    # true if that post had no views
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Without a condition it deletes every row of the table.
+
+=item 2.
+
+C<delete()> croaks as C<update()> does, and drops the table's cached rows.
+
+=item 3.
+
+C<mark_deleted> needs a primary key. The database returns every deleted key, so a huge delete uses memory in proportion.
+
+=item 4.
+
+On MySQL C<mark_deleted> first selects the keys C<FOR UPDATE>. At C<READ COMMITTED> a row inserted between the two statements may be deleted unmarked.
+
+=back
+
+=back
+
+=cut
 
 sub delete {
     my $self  = shift;
@@ -1126,76 +1313,28 @@ sub delete {
 
 =over 4
 
+=item $row = $h->insert(\%fields)
+
 =item $row = $h->insert(\%fields, %opts)
 
-=item \@rows = $h->insert_many(\@rows, %opts)
+Calls C<insert()> on the ORM for the handle's table, and builds the row with
+the handle's row class.
 
-=item $row = $h->find($pk, %opts)
+B<Arguments:>
 
-=item $row = $h->update_row($row_or_data, \%changes, %opts)
+=over 4
 
-=item $count = $h->delete_row($row_or_data, %opts)
+=item 1.
 
-=item $row = $h->refresh_row($row_or_data, %opts)
+\%fields - Required: The new row's fields.
 
-The ORM's CRUD operations (see L<DBIx::QuickORM/"CRUD operations">) on the
-handle's table, with rows built as the handle builds them. L</Writing> shows
-C<insert>, C<update_row>, and C<delete_row>.
-L</Insert many rows and get them back> shows C<insert_many>.
+=item 2.
 
-    my $users = $orm->handle('users');
-    my $user  = $users->find($id);
-    $user = $users->refresh_row($user, cache => 0);    # read again from the database
+%opts - Optional: The options C<insert()> on the ORM takes.
 
-    my $data = $users->data_only->find($id);    # data_only makes rows plain hashrefs
+=back
 
-They follow the ORM's return rule, building rows with the handle's row class.
-
-C<refresh_row> takes row data, a row, or a primary key. C<find> is
-C<refresh_row> given a primary key. A key comes in any form:
-
-    my $users = $orm->handle('users');
-    my $user  = $users->find({id => $id});    # a hashref of the key fields (row data works)
-    $user = $users->find([$id]);              # an arrayref of the values
-    $user = $users->find($id);                # a single value, for a single-field key
-
-The arrayref holds every key field's value, such as C<[$org_id, $user_id]>,
-in the primary key's declared order, not the table's column order. A row
-object works as its row data. Key values are deflated like any value sent,
-so a C<DateTime> or a value marker works.
-
-A typed key finds the cached row in any form: a C<DateTime> in any zone or
-the database's text, a UUID in upper case or as 16 bytes.
-
-The database gets the key as you pass it, deflated, while the cache matches
-canonical values. On a text column, which compares exact text, pass the form
-it stores, or give the field a C<format> (see
-L<DBIx::QuickORM::Role::Type/Field hints>).
-
-C<normalize_pk> in L<DBIx::QuickORM::Map> lists what croaks.
-
-Each croaks when the handle has a C<where>, order, limit, offset, C<group_by>,
-or C<having>.
-
-=item $row = $h->find_or_insert(\%fields, by => \@fields, %opts)
-
-The ORM's C<find_or_insert> (see L<DBIx::QuickORM/Finding or inserting>) on
-the handle's table, building the row with the handle's row class.
-
-    my $users = $orm->handle('users');
-    my $gil   = $users->find_or_insert(
-        {
-            name  => 'Gil',
-            email => 'gil@example.com',
-        },
-        by => ['email'],
-    );
-    my $same = $users->data_only->find_or_insert(
-        {email => 'gil@example.com'},
-        by => ['email'],
-    );    # finds Gil's row as row data: no insert, so no name needed
-
-It croaks as the CRUD operations above do, and on a join or query handle.
+    my $post = $orm->handle('posts')->insert({user_id => $id, title => 'Draft'});
 
 =back
 
@@ -1208,6 +1347,42 @@ sub insert {
     $self->_primitive(insert => @_);
 }
 
+=pod
+
+=over 4
+
+=item \@rows = $h->insert_many(\@rows)
+
+=item \@rows = $h->insert_many(\@rows, %opts)
+
+Calls C<insert_many()> on the ORM for the handle's table, and builds the rows
+with the handle's row class.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+\@rows - Required: A hashref of fields per row.
+
+=item 2.
+
+%opts - Optional: The options C<insert_many()> on the ORM takes.
+
+=back
+
+    my $posts = $orm->handle('posts')->insert_many([
+        {user_id => $id, title => 'Post 1'},
+        {user_id => $id, title => 'Post 2'},
+    ]);    # an arrayref of the new rows
+
+For more details see L<DBIx::QuickORM::Manual::BulkInsert>.
+
+=back
+
+=cut
+
 sub insert_many {
     my $self  = shift;
     my $debug = $self->{+ORM}->debug;
@@ -1215,19 +1390,67 @@ sub insert_many {
     $self->_primitive(insert_many => @_);
 }
 
-sub update_row {
-    my $self  = shift;
-    my $debug = $self->{+ORM}->debug;
-    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
-    $self->_primitive(update_row => @_);
-}
+=pod
 
-sub refresh_row {
-    my $self  = shift;
-    my $debug = $self->{+ORM}->debug;
-    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
-    $self->_primitive(refresh_row => @_);
-}
+=over 4
+
+=item $row = $h->find($pk)
+
+=item $row = $h->find($pk, %opts)
+
+Calls C<find()> on the ORM for the handle's table. Returns the row with this
+primary key, or undef if there is none. The row is built with the handle's row
+class.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$pk - Required: A single value, an arrayref of every key value, or a hashref of key fields (row data and row objects work).
+
+=item 2.
+
+%opts - Optional: The options C<find()> on the ORM takes.
+
+=back
+
+    my $users = $orm->handle('users');
+
+    my $user = $users->find($id);              # a single value, for a single-field key
+    $user = $users->find([$id]);               # an arrayref of the values
+    $user = $users->find({id => $id});         # a hashref of the key fields
+
+    my $data = $users->data_only->find($id);   # a hashref
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+An arrayref lists the values in the primary key's declared order.
+
+=item 2.
+
+Key values are deflated, so a C<DateTime> or a value marker works.
+
+=item 3.
+
+With a typed key, the cached row is found from the key in any form, such as a UUID in upper case.
+
+=item 4.
+
+On a text key the database compares exact text, so pass the form it stores.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::Keys>.
+
+=back
+
+=cut
 
 sub find {
     my $self  = shift;
@@ -1237,11 +1460,117 @@ sub find {
     return $self->{+ORM}->find($self->_row_table('find'), $pk, $self->_row_class_arg, @args);
 }
 
-sub find_or_insert {
-    my $self = shift;
-    my ($fields, @args) = @_;
-    return $self->{+ORM}->_find_or_insert($self->{+ORM}->debug ? [(caller(0))[0 .. 3]] : [caller], $self->_row_table('find_or_insert'), $fields, $self->_row_class_arg, @args);
+=pod
+
+=over 4
+
+=item $row = $h->refresh_row($row_or_data)
+
+=item $row = $h->refresh_row($row_or_data, %opts)
+
+Calls C<refresh_row()> on the ORM for the handle's table, and returns the row read again.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$row_or_data - Required: A row, its row data, or a primary key.
+
+=item 2.
+
+%opts - Optional: The options C<refresh_row()> on the ORM takes.
+
+=back
+
+    my $users = $orm->handle('users');
+    my $user  = $users->refresh_row($users->find($id), cache => 0);    # read from the database
+
+=back
+
+=cut
+
+sub refresh_row {
+    my $self  = shift;
+    my $debug = $self->{+ORM}->debug;
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
+    $self->_primitive(refresh_row => @_);
 }
+
+=pod
+
+=over 4
+
+=item $row = $h->update_row($row_or_data, \%changes)
+
+=item $row = $h->update_row($row_or_data, \%changes, %opts)
+
+Calls C<update_row()> on the ORM for the handle's table.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$row_or_data - Required: A row, or its row data.
+
+=item 2.
+
+\%changes - Required: Field names and their new values.
+
+=item 3.
+
+%opts - Optional: The options C<update_row()> on the ORM takes.
+
+=back
+
+    my $posts = $orm->handle('posts');
+    my $post  = $posts->insert({user_id => $id, title => 'Draft'});
+
+    $posts->update_row($post, {title => 'Final'});
+
+=back
+
+=cut
+
+sub update_row {
+    my $self  = shift;
+    my $debug = $self->{+ORM}->debug;
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
+    $self->_primitive(update_row => @_);
+}
+
+=pod
+
+=over 4
+
+=item $count = $h->delete_row($row_or_data)
+
+=item $count = $h->delete_row($row_or_data, %opts)
+
+Calls C<delete_row()> on the ORM for the handle's table. Returns how many rows were deleted.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$row_or_data - Required: A row, or its row data.
+
+=item 2.
+
+%opts - Optional: The options C<delete_row()> on the ORM takes.
+
+=back
+
+    $posts->delete_row($post);
+
+=back
+
+=cut
 
 sub delete_row {
     my $self  = shift;
@@ -1251,22 +1580,314 @@ sub delete_row {
     return $self->{+ORM}->connection->delete_row($table, @_);
 }
 
-=head1 PRIVATE METHODS
+=pod
 
 =over 4
 
-=item $it = $h->_iter
+=item $row = $h->find_or_insert(\%fields, by => \@fields)
 
-=item $it = $h->_iter(\@frame)
+=item $row = $h->find_or_insert(\%fields, by => \@fields, %opts)
 
-The handle's own iterator, made on the first read by sending the query. It
-holds the query every C<iter> shares, so a pending query lives as long as the
-handle or any of its iterators. C<@frame>, or its caller's (a public
-reader's), goes to C<_send>.
+Calls C<find_or_insert()> on the ORM for the handle's table. Returns the row
+whose C<by> fields match, inserting it first when there is none.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+\%fields - Required: The fields to find by, and to insert with.
+
+=item 2.
+
+%opts - Optional: The options C<find_or_insert()> on the ORM takes.
+
+=back
+
+=over 4
+
+=item * by => \@fields - Required: The fields that find the row.
+
+=back
+
+    my $users = $orm->handle('users');
+
+    my $gil = $users->find_or_insert(
+        {
+            name  => 'Gil',
+            email => 'gil@example.com',
+        },
+        by => ['email'],
+    );
+
+    # found, so no insert and no name needed
+    my $same = $users->find_or_insert({email => 'gil@example.com'}, by => ['email']);
 
 =back
 
 =cut
+
+sub find_or_insert {
+    my $self = shift;
+    my ($fields, @args) = @_;
+    return $self->{+ORM}->_find_or_insert($self->{+ORM}->debug ? [(caller(0))[0 .. 3]] : [caller], $self->_row_table('find_or_insert'), $fields, $self->_row_class_arg, @args);
+}
+
+=pod
+
+=head2 Temporary tables
+
+=over 4
+
+=item $temp = $h->temp_table
+
+=item $temp = $h->temp_table(name => $name, pk => \@fields)
+
+=item $temp = $h->temp_view(%opts)
+
+Returns a temporary table or view holding the handle's query, and keeps it on
+this handle. The first call creates it. Later calls with no arguments return
+the kept one.
+
+B<Arguments:>
+
+=over 4
+
+=item * name => $name - Optional: The name of the table or view. One is generated if not given.
+
+=item * pk => \@fields - Optional: The primary key of the table or view.
+
+=item * rebuild => 1 - Optional: Create the kept one again, with the options that first created it.
+
+=back
+
+    my $h = $orm->handle('posts')->where({views => 0});
+
+    my $t    = $h->temp_table(name => 'unread', pk => ['id']);
+    my $kept = $h->temp_table;    # the same table, not a new one
+    my @rows = $t->handle->all;
+
+    my $v = $h->temp_view;    # a view of the same query, kept beside the table
+
+Once the table is gone, C<rebuild> creates it again:
+
+    $t->drop;
+    my $live = $h->temp_table->is_live ? $h->temp_table : $h->temp_table(rebuild => 1);
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+With no arguments it returns the kept one, even after it is dropped.
+
+=item 2.
+
+Croaks if given C<name> or C<pk> while the kept one exists. Once the kept one is gone, they create a new one.
+
+=item 3.
+
+Croaks if given C<rebuild> while the kept one exists, on a handle that kept none, or together with C<name> or C<pk>.
+
+=item 4.
+
+The new handle a modifier returns keeps no temporary table or view. C<clear()> keeps it.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::TempTables>.
+
+=back
+
+=cut
+
+sub temp_table {
+    my $self  = shift;
+    my $frame = [caller];
+    my $temp;
+    eval { $temp = $self->_temp(table => @_); 1 } or rethrow_at($frame, 'temp_table()', $@);
+    return $temp;
+}
+
+sub temp_view {
+    my $self  = shift;
+    my $frame = [caller];
+    my $temp;
+    eval { $temp = $self->_temp(view => @_); 1 } or rethrow_at($frame, 'temp_view()', $@);
+    return $temp;
+}
+
+=pod
+
+=head2 Running in the background
+
+=over 4
+
+=item $h2 = $h->async
+
+=item $h2 = $h->aside
+
+=item $h2 = $h->forked
+
+Returns a handle that runs its query in the background. C<iter()> and
+C<ready()> return at once, and the reads wait for the rows. C<async()> runs the
+query on the ORM's own connection, C<aside()> on a second connection, and
+C<forked()> in a child process.
+
+    my $it = $orm->handle('posts')->async->iter;    # the query starts, iter returns at once
+    do_something_else() until $it->ready;
+    my @posts = $it->all;
+
+    my $aside  = $orm->handle('posts')->aside->iter;     # on a second connection
+    my $forked = $orm->handle('posts')->forked->iter;    # in a child process
+    $orm->insert(users => {name => 'Busy'});             # the ORM's own connection stays free
+    my @all = ($aside->all, $forked->all);
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<async> keeps the ORM's connection busy until the rows are read. Until then, any other query on that connection croaks.
+
+=item 2.
+
+C<async> needs PostgreSQL, MySQL, or MariaDB. C<aside> needs one of those reachable by a second connection.
+
+=item 3.
+
+C<forked> needs a database a second connection can reach (not DuckDB or an in-memory SQLite).
+
+=item 4.
+
+C<aside> and C<forked> see only committed data. Croaks if you start or read one while a transaction is open.
+
+=item 5.
+
+C<aside> and C<forked> croak on an ORM given a C<dbh>, and on a temporary table.
+
+=item 6.
+
+When nothing can read a query any more, the query is cancelled. On PostgreSQL the cancel aborts an open transaction. MySQL and MariaDB wait for the rows and discard them.
+
+=item 7.
+
+If the forked child fails, reading the results throws C<The forked query failed: ...>.
+
+=item 8.
+
+If you fork while a PostgreSQL C<async> query is pending, the child may crash on exit (L<https://github.com/bucardo/dbdpg/issues/218>).
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::Background>.
+
+=back
+
+=cut
+
+sub async  { $_[0]->_run_mode('async') }
+sub aside  { $_[0]->_run_mode('aside') }
+sub forked { $_[0]->_run_mode('forked') }
+
+=pod
+
+=over 4
+
+=item $bool = $h->can_async
+
+=item $bool = $h->can_aside
+
+=item $bool = $h->can_forked
+
+Returns true when the mode can run here, and false where it would croak.
+
+    my $posts = $orm->handle('posts');
+    my $h     = $posts->can_forked ? $posts->forked : $posts->sync;
+
+    my $given = DBIx::QuickORM->new(dbh => $dbh);
+    my $async = $given->handle('posts')->can_async;    # true: its own connection
+    my $aside = $given->handle('posts')->can_aside;    # false: no second connection
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The check covers the database, the ORM, and temporary tables, not transactions.
+
+=back
+
+=back
+
+=cut
+
+sub can_async  { $_[0]->_cannot_run('async')  ? 0 : 1 }
+sub can_aside  { $_[0]->_cannot_run('aside')  ? 0 : 1 }
+sub can_forked { $_[0]->_cannot_run('forked') ? 0 : 1 }
+
+=pod
+
+=over 4
+
+=item $h2 = $h->maybe_async
+
+=item $h2 = $h->maybe_aside
+
+=item $h2 = $h->maybe_forked
+
+Returns a handle in that mode where the mode can run. Otherwise it returns the handle with its mode unchanged.
+
+    my @all = $orm->handle('posts')->maybe_forked->all;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+When an ordinary handle falls back, the query runs on the ORM's connection.
+
+=item 2.
+
+An open transaction does not cause a fallback. C<aside> and C<forked> handles still croak when started or read inside one.
+
+=back
+
+=back
+
+=cut
+
+sub maybe_async  { $_[0]->_run_mode('async',  1) }
+sub maybe_aside  { $_[0]->_run_mode('aside',  1) }
+sub maybe_forked { $_[0]->_run_mode('forked', 1) }
+
+=pod
+
+=over 4
+
+=item $h2 = $h->sync
+
+Returns the same query with no background mode.
+
+    my $aside = $orm->handle('posts')->aside;
+    my $now   = $aside->sync;    # $now->mode is undef
+
+    my $t = $orm->temp_table($aside->sync);    # a temporary table needs an ordinary handle
+
+=back
+
+=cut
+
+sub sync {
+    my $self = shift;
+    croak "sync() takes no arguments" if @_;
+    return $self->_modify(sync => MODE(), undef);
+}
 
 sub _iter {
     my $self = shift;
@@ -1277,21 +1898,6 @@ sub _iter {
     $frame //= [(caller(1))[0 .. 3]] if $self->{+ORM}->debug;
     return $self->{+ITERATOR} = DBIx::QuickORM::Iterator->new(query => $self->_send($frame), state => $self->{+STATE});
 }
-
-=pod
-
-=over 4
-
-=item @out = $h->_read($method)
-
-The handle's iterator's C<$method>, for the reader of that name. While the
-query is pending, the reader's frame goes in the query's C<frame> for the
-collection (see L<DBIx::QuickORM::Iterator>), so the rows it brings arrive
-under that frame. A collected query is read as it is.
-
-=back
-
-=cut
 
 sub _read {
     my $self = shift;
@@ -1304,22 +1910,6 @@ sub _read {
     local $query->{frame} = [(caller(1))[0 .. 3]] if $query->{debug};    # the iterator hands it to the collection, after its process check
     return $it->$method;
 }
-
-=pod
-
-=over 4
-
-=item \%query = $h->_send(\@frame)
-
-Sends the handle's query and returns the query hashref its iterators share
-(see L<DBIx::QuickORM::Iterator>): the rows, or the pending query in a
-background mode. Rows read at once arrive under C<@frame> in the Debug
-object's C<caller> slot, unless it is set. C<aside> and C<forked> croak while a transaction is open,
-and give the pending query a C<blocked> that refuses reads while one is.
-
-=back
-
-=cut
 
 sub _send {
     my $self = shift;
@@ -1338,14 +1928,14 @@ sub _send {
     }
 
     my $async = $mode eq 'async';
-    croak "$mode() cannot start a query while a transaction is open; start it before the transaction, or after it ends" if !$async && @{$conn->txns};
+    croak "$mode() cannot start a query while a transaction is open. Start it before the transaction, or after it ends" if !$async && @{$conn->txns};
 
     my $pending =
           $async           ? $conn->select(@query, async => 1)
         : $mode eq 'aside' ? $self->_aside($conn, @query)
         :                    $self->_forked($conn, @query);
     my $collect = $pending->{collect};
-    my $blocked = $async ? undef : sub { @{$orm->connection->txns} ? "This $mode() query cannot be read while a transaction is open; read it after the transaction ends" : undef };
+    my $blocked = $async ? undef : sub { @{$orm->connection->txns} ? "This $mode() query cannot be read while a transaction is open. Read it after the transaction ends" : undef };
     # The iterator passes its reader's frame, so the rows the result brings are attributed to that call.
     my $take = sub {
         my $debug = $orm->debug;    # $orm, not the handle, so the handle's pending query makes no cycle
@@ -1355,43 +1945,12 @@ sub _send {
     return {pending => {%$pending, collect => $take, blocked => $blocked}, debug => $orm->debug};
 }
 
-=pod
-
-=over 4
-
-=item $out = $h->_primitive($method, @args)
-
-The ORM's CRUD operation on the handle's table, with rows built as the handle
-builds them.
-
-=back
-
-=cut
-
 sub _primitive {
     my $self = shift;
     my ($method, $arg, @args) = @_;
     my @changes = $method eq 'update_row' ? (shift @args) : ();
     return $self->{+ORM}->_primitive($method, $self->_row_table($method), $arg, @changes, $self->_row_class_arg, @args);
 }
-
-=pod
-
-=over 4
-
-=item $value = $h->_modify($method, $key)
-
-=item $h2 = $h->_modify($method, $key, $value)
-
-The setting, or a copy of the handle with it replaced, without the iterator
-(and without the state when the C<where> or the source changes). C<$method>
-is the public modifier, for messages. Croaks on more than one argument, a bad
-C<fields> or C<row_class> value, or void context, where the copy would be
-lost.
-
-=back
-
-=cut
 
 sub _modify {
     my $self = shift;
@@ -1400,33 +1959,20 @@ sub _modify {
     croak "$method() takes one argument" if @args > 1;
 
     my ($value) = @args;
-    croak "fields() takes an arrayref of field names or a hashref of computed columns" if $key eq FIELDS()    && !$self->_fields_ok($value);
+    croak "fields() takes an arrayref of field names or a hashref of computed fields" if $key eq FIELDS()    && !$self->_fields_ok($value);
     croak "row_class() takes a class name or undef"                                    if $key eq ROW_CLASS() && ref($value);
 
     my %clone = (%$self, $key => $value);
     delete @clone{+ITERATOR, +TEMP_TABLE, +TEMP_VIEW};
+    delete $clone{+CANONICAL} if $key eq ROW_CLASS();
     delete $clone{+STATE} if $key eq WHERE() || $key eq SOURCE();
     delete $clone{+COLUMNS} if $key eq FIELDS() || $key eq SOURCE() || $key eq GROUP_BY();
 
     my $clone = bless(\%clone, ref($self));
     $clone->_columns if $key eq FIELDS() && ref($value) eq 'HASH';
-    croak "$method() returns a new handle and leaves this one unchanged; calling it in void context does nothing" unless defined wantarray;
+    croak "$method() returns a new handle and leaves this one unchanged, so calling it in void context does nothing" unless defined wantarray;
     return $clone;
 }
-
-=pod
-
-=over 4
-
-=item $h2 = $h->_combine_where($op, $where)
-
-The handle with its C<where> combined with C<$where> by the builder's
-C<combine_where>. Croaks, pointing to C<where>, when the handle has no
-C<where> or an empty one.
-
-=back
-
-=cut
 
 sub _combine_where {
     my $self = shift;
@@ -1435,25 +1981,11 @@ sub _combine_where {
 
     my $old  = $self->{+WHERE};
     my $type = ref($old);
-    croak "$op() needs a where to combine with; this handle has none, use where() instead"
+    croak "$op() needs a where to combine with, and this handle has none. Use where() instead"
         if !defined($old) || ($type eq 'HASH' && !%$old) || ($type eq 'ARRAY' && !@$old) || ($type eq '' && $old eq '');
 
     return $self->_modify($op, WHERE(), $self->{+ORM}->sql_builder->combine_where(op => $op, left => $old, right => $args[0]));
 }
-
-=pod
-
-=over 4
-
-=item $h2 = $h->_join(\@frame, $method, $table, %opts)
-
-The handle over its source with one more joined table, making a join from a
-table source first. Link errors report at C<@frame>, the public method's
-C<caller> frame.
-
-=back
-
-=cut
 
 sub _join {
     my $self = shift;
@@ -1475,28 +2007,6 @@ sub _join {
     my $link = $orm->_link_for($frame, $map, $source->component_table($opts{from}), $table, {link => delete $opts{link}, via => delete $opts{via}});
     return $self->_modify($method, SOURCE(), $source->extend($type, $table, %opts, link => $link));
 }
-
-=pod
-
-=over 4
-
-=item $h2 = $h->_run_mode($mode)
-
-=item $h2 = $h->_run_mode($mode, $maybe)
-
-The handle with the mode set. Without C<$maybe> it croaks with
-C<_cannot_run>'s reason. With it, a mode that cannot run leaves the mode as
-it was, but the handle is still a new one.
-
-=item $reason = $h->_cannot_run($mode)
-
-Why the mode cannot run, or undef when it can: the database has no async
-queries, or the mode needs a second connection and none can reach the
-database or the ORM was given a C<dbh>.
-
-=back
-
-=cut
 
 sub _run_mode {
     my $self = shift;
@@ -1523,29 +2033,11 @@ sub _cannot_run {
     return undef;
 }
 
-=pod
-
-=over 4
-
-=item $temp = $h->_temp($kind, %opts)
-
-C<temp_table> and C<temp_view>, for C<$kind> C<table> or C<view>. The kept
-one and its first call's options sit in the handle's C<temp_table> or
-C<temp_view> slot as C<[$temp, \%opts]>.
-
-=item %row_class = $h->_temp_row_class
-
-C<< (row_class => $class_or_undef) >> when the handle set a row class itself
-(C<row_class>, C<data_only>, C<bare>), else an empty list.
-
-=back
-
-=cut
-
 my %TEMP_ARGS = map { $_ => 1 } qw/name pk rebuild/;
 
 sub _temp {
     my $self = shift;
+    croak "temp_$_[0]() on a handle takes only name => value options" unless @_ % 2;
     my ($kind, %opts) = @_;
     my $method = "temp_$kind";
     my @bad    = sort grep { !$TEMP_ARGS{$_} } keys %opts;
@@ -1576,44 +2068,17 @@ sub _temp {
 
 sub _temp_row_class { exists($_[0]->{+ROW_CLASS}) ? (row_class => $_[0]->{+ROW_CLASS}) : () }
 
-=pod
-
-=over 4
-
-=item $name = $h->_temp_source
-
-The first temporary table or view the handle's source reads (its table, or a
-join's components), or undef. A query source's SQL is not looked into.
-
-=back
-
-=cut
-
 sub _temp_source {
     my $self   = shift;
     my $source = $self->{+SOURCE};
     my $map    = $self->{+ORM}->db_map;
     my @tables = $source->isa('DBIx::QuickORM::Source::Join') ? $source->tables : ($source->table);
     for my $table (grep { defined } @tables) {
-        my $t = $map->table($table);
+        my $t = $map->table_ref($table);
         return $table if $t && $t->{temp};
     }
     return undef;
 }
-
-=pod
-
-=over 4
-
-=item \%pending = $h->_aside($conn, $source, $sql, \@binds)
-
-Starts the query as an async one on a new Connection like C<$conn>, and
-returns its pending code references, closing that connection once it is
-collected or cancelled. The code references hold the ORM, not the handle.
-
-=back
-
-=cut
 
 sub _aside {
     my $self = shift;
@@ -1639,26 +2104,6 @@ sub _aside {
         },
     };
 }
-
-=pod
-
-=over 4
-
-=item \%pending = $h->_forked($conn, $source, $sql, \@binds)
-
-Forks a child that runs the query on a new Connection like C<$conn>, writes
-one message, and leaves through C<POSIX::_exit> on every path, so nothing it
-inherited is destroyed there.
-
-The message is a L<Storable> C<freeze> of C<< {rows => \@rows} >> or
-C<< {error => $message} >>. It is not C<nfreeze>, which keeps no more than 15
-significant digits of a float.
-C<ready> reads without blocking, C<collect> blocks, and C<cancel> kills and
-reaps the child.
-
-=back
-
-=cut
 
 sub _forked {
     my $self = shift;
@@ -1703,22 +2148,6 @@ sub _forked {
     };
 }
 
-=pod
-
-=over 4
-
-=item $code = $h->_results
-
-A code reference turning fetched rows into C<(\@rows, \&build)> for an
-iterator, given the rows: through the source's C<results>, ingesting them
-unless the handle is C<no_cache>, or as computed rows. It holds
-the ORM and the source, not the handle, so a pending iterator kept in the
-handle makes no cycle.
-
-=back
-
-=cut
-
 sub _results {
     my $self = shift;
     my ($orm, $source) = @{$self}{+ORM, +SOURCE};
@@ -1740,21 +2169,6 @@ sub _results {
     return sub { ($_[0], sub { bless({orm => $orm, source => $source, columns => $columns, row_data => $_[0]}, $class) }) };
 }
 
-=pod
-
-=over 4
-
-=item %request = $h->_select_request
-
-The builder's C<select> request: the handle's settings (the C<where> through
-C<_where_request>), with the primary key
-added to C<fields>, or the source's default fields. For computed rows, each
-column's expression under its name.
-
-=back
-
-=cut
-
 sub _select_request {
     my $self   = shift;
     my $source = $self->{+SOURCE};
@@ -1769,19 +2183,6 @@ sub _select_request {
     return ($self->_where_request, map { defined($request{$_}) ? ($_ => $request{$_}) : () } keys %request);
 }
 
-=pod
-
-=over 4
-
-=item %request = $h->_where_request
-
-The C<where> and C<where_builders> for a builder request: the handle's where
-builders, or the ORM's. Empty without a C<where>.
-
-=back
-
-=cut
-
 sub _where_request {
     my $self  = shift;
     my $where = $self->{+WHERE};
@@ -1789,36 +2190,11 @@ sub _where_request {
     return (where => $where, where_builders => $self->{+WHERE_BUILDERS} // $self->{+ORM}->where_builders);
 }
 
-=pod
-
-=over 4
-
-=item $bool = $h->_computed
-
-True when the handle yields computed rows.
-
-=back
-
-=cut
-
 sub _computed {
     my $self = shift;
     return 1 if ref($self->{+FIELDS}) eq 'HASH';
     return defined($self->{+GROUP_BY}) || defined($self->{+HAVING}) ? 1 : 0;
 }
-
-=pod
-
-=over 4
-
-=item $bool = $h->_fields_ok($value)
-
-True for what C<fields> takes: an arrayref of field names, or a non-empty
-hashref (its columns are checked by C<_columns>).
-
-=back
-
-=cut
 
 sub _fields_ok {
     my $self = shift;
@@ -1826,23 +2202,6 @@ sub _fields_ok {
     return !grep { !$self->_is_name($_) } @$value if ref($value) eq 'ARRAY';
     return ref($value) eq 'HASH' && %$value ? 1 : 0;
 }
-
-=pod
-
-=over 4
-
-=item \%columns = $h->_columns
-
-The computed columns, built once per handle: each name mapped to its field
-record (as L<DBIx::QuickORM::AggregateRow> takes C<columns>) plus C<expr>, a
-field name, an C<sql()> marker, or C<[$FUNC, $field]> (C<$field> may be C<*>). A record's C<name> is
-the column's, and its C<table> the source's table, absent when it has none.
-Without a C<fields> hashref, the grouped or listed fields each name
-themselves. Croaks when C<having> has neither.
-
-=back
-
-=cut
 
 sub _columns {
     my $self = shift;
@@ -1871,42 +2230,29 @@ sub _columns {
 
 my %COLUMN_KEYS = map { $_ => 1 } qw/sql agg type db_type fk like/;
 
-=pod
-
-=over 4
-
-=item \%column = $h->_column($name, $spec, \%like)
-
-One column of C<_columns>. C<%like> holds the lowercased names of the
-aggregate functions that keep the field's facts.
-
-=back
-
-=cut
-
 sub _column {
     my $self = shift;
     my ($name, $spec, $like) = @_;
 
     return {expr => $spec, $self->_field_facts($name, $spec)} if $self->_is_name($spec);
-    $spec = DBIx::QuickORM::Value::sql($$spec) if ref($spec) eq 'SCALAR';    # \"SQL" is sql("SQL")
-    $spec = $self->_is_sql($spec) ? {sql => $spec} : ref($spec) eq 'ARRAY' ? {agg => $spec} : $spec;
-    croak "Column '$name' must be a field name, an sql() marker, \\'SQL', [func, field], or a hashref" unless ref($spec) eq 'HASH';
+    $spec = sql($$spec) if ref($spec) eq 'SCALAR';    # \"SQL" is sql("SQL")
+    $spec = is_sql($spec) ? {sql => $spec} : ref($spec) eq 'ARRAY' ? {agg => $spec} : $spec;
+    croak "The computed field '$name' must be a field name, an sql() marker, \\'SQL', [func, field], or a hashref" unless ref($spec) eq 'HASH';
 
     my @unknown = sort grep { !$COLUMN_KEYS{$_} } keys %$spec;
     croak "Unknown key(s) in column '$name': " . CORE::join(', ' => @unknown) if @unknown;
-    croak "Column '$name' needs exactly one of 'sql' or 'agg'" unless exists($spec->{sql}) xor exists($spec->{agg});
+    croak "The computed field '$name' needs exactly one of 'sql' or 'agg'" unless exists($spec->{sql}) xor exists($spec->{agg});
 
     my %column;
     if (exists $spec->{sql}) {
-        croak "'sql' in column '$name' must be an sql() marker" unless $self->_is_sql($spec->{sql});
+        croak "'sql' in column '$name' must be an sql() marker" unless is_sql($spec->{sql});
         $column{expr} = $spec->{sql};
     }
     else {
         my $agg = $spec->{agg};
         my ($func, $field) = ref($agg) eq 'ARRAY' && @$agg == 2 ? @$agg : ();
         croak "'agg' in column '$name' must be [func, field]" unless $self->_is_name($func) && $self->_is_name($field);
-        croak "Column '$name' names the function '$func', which is not a word (/^\\w+\$/)" unless $func =~ m/^\w+\z/;
+        croak "The computed field '$name' names the function '$func', which is not a word (/^\\w+\$/)" unless $func =~ m/^\w+\z/;
         # _field_facts also checks the field exists. '*' names no field, so has no facts.
         my %facts = $field eq '*' ? () : $self->_field_facts($name, $field);
         %column = (expr => [uc($func), $field], $like->{lc $func} && !defined($spec->{like}) ? %facts : ());
@@ -1930,35 +2276,20 @@ sub _column {
     return \%column;
 }
 
-=pod
-
-=over 4
-
-=item %facts = $h->_field_facts($name, $field)
-
-The field's record from the map (C<orm_type>, C<db_type>, C<type>, C<size>,
-C<affinity>, as it has them) and its single-field foreign keys as C<fk>, for
-the column C<$name>. Croaks when the field is not a field of the source. A
-query source knows no fields, so a name passes unchecked with no facts.
-
-=back
-
-=cut
-
 sub _field_facts {
     my $self = shift;
     my ($name, $field) = @_;
 
-    croak "Column '$name' must name a field" unless $self->_is_name($field);
+    croak "The computed field '$name' must name a field" unless $self->_is_name($field);
 
     my $source  = $self->{+SOURCE};
     my $records = $source->field_records;
     return () unless %$records;
-    my $record = $records->{$field} or croak "Column '$name' names '$field', which is not a field of the handle's source";
+    my $record = $records->{$field} or croak "The computed field '$name' names '$field', which is not a field of the handle's source";
 
     my ($alias, $short) = $field =~ m/^(?:(.+)\.)?([^.]+)\z/;
-    my $table = $source->table                             // $source->component_table($alias);
-    my $fks   = $self->{+ORM}->db_map->table($table)->{fk} // {};
+    my $table = $source->table                                 // $source->component_table($alias);
+    my $fks   = $self->{+ORM}->db_map->table_ref($table)->{fk} // {};
 
     my %fk;
     for my $other (keys %$fks) {
@@ -1968,21 +2299,6 @@ sub _field_facts {
 
     return (%$record, %fk ? (fk => \%fk) : ());
 }
-
-=pod
-
-=over 4
-
-=item \%fk = $h->_column_fk($name, $fk)
-
-An C<fk> given for column C<$name> (a table, C<[$table, $field]>, or
-C<< {$table => $field} >>) as C<< {$table => [{$name => $field}]} >>. Croaks
-when its table or field is not in the map, or a bare table's primary key is
-not one field.
-
-=back
-
-=cut
 
 sub _column_fk {
     my $self = shift;
@@ -1994,7 +2310,7 @@ sub _column_fk {
     croak "'fk' in column '$name' must be a table, [table, field], or {table => field}" unless $ok && !grep { !$self->_is_name($_) } @parts;
 
     my ($table, $field) = @parts;
-    my $t = $self->{+ORM}->db_map->table($table) or croak "'fk' in column '$name' names the table '$table', which is not in the database map";
+    my $t = $self->{+ORM}->db_map->table_ref($table) or croak "'fk' in column '$name' names the table '$table', which is not in the database map";
     unless (defined $field) {
         my $pk = $t->{pk};
         croak "'fk' in column '$name' names the table '$table', whose primary key is not a single field" unless $pk && @$pk == 1;
@@ -2005,71 +2321,19 @@ sub _column_fk {
     return {$table => [{$name => $field}]};
 }
 
-=pod
-
-=over 4
-
-=item $bool = $h->_is_name($value)
-
-True for a defined, non-empty plain string.
-
-=item $bool = $h->_is_sql($value)
-
-True for an C<sql()> marker.
-
-=back
-
-=cut
-
 sub _is_name { defined($_[1]) && !ref($_[1])                         && length($_[1])        ? 1 : 0 }
-sub _is_sql  { blessed($_[1]) && $_[1]->isa('DBIx::QuickORM::Value') && $_[1]->kind eq 'sql' ? 1 : 0 }
 
-=pod
-
-=over 4
-
-=item @args = $h->_row_class_arg
-
-The handle's row class as named arguments, C<< (row_class => $class) >>,
-when one was set (even to undef), or an empty list when none was. The ORM's
-C<_row>, C<_row_builder>, CRUD calls, and a source's C<results> take it as
-their C<row_class> option.
-
-=back
-
-=cut
-
-sub _row_class_arg { exists($_[0]->{+ROW_CLASS}) ? (row_class => $_[0]->{+ROW_CLASS}) : () }
-
-=pod
-
-=over 4
-
-=item $row = $h->_row(\%data)
-
-The row data built into a row as the handle builds rows, or undef for undef.
-
-=back
-
-=cut
+sub _row_class_arg {
+    my $self = shift;
+    return () unless exists $self->{+ROW_CLASS};
+    return (row_class => $self->{+ROW_CLASS}, $self->{+CANONICAL} ? (canonical => 1) : ());
+}
 
 sub _row {
     my $self = shift;
     my ($data) = @_;
     return $self->{+ORM}->_row($self->{+SOURCE}->table, $data, $self->_row_class_arg);
 }
-
-=pod
-
-=over 4
-
-=item $table = $h->_table($action)
-
-The source's table. Croaks naming the action for a source without one.
-
-=back
-
-=cut
 
 sub _table {
     my $self     = shift;
@@ -2078,20 +2342,6 @@ sub _table {
     croak "$action() needs a handle on a table, not a query or join" unless defined $table;
     return $table;
 }
-
-=pod
-
-=over 4
-
-=item $table = $h->_bulk_table($action)
-
-=item $table = $h->_row_table($action)
-
-The table, after croaking for the settings the action cannot honor.
-
-=back
-
-=cut
 
 sub _bulk_table {
     my $self     = shift;
@@ -2110,6 +2360,9 @@ sub _row_table {
     croak "$action() works on the whole table, but the handle has a " . CORE::join(', ' => @set) if @set;
     return $table;
 }
+
+
+no Importer;    # imported functions are not methods
 
 1;
 

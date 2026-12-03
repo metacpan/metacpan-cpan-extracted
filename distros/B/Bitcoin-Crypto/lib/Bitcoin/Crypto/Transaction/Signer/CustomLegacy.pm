@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Transaction::Signer::CustomLegacy;
-$Bitcoin::Crypto::Transaction::Signer::CustomLegacy::VERSION = '4.005';
+$Bitcoin::Crypto::Transaction::Signer::CustomLegacy::VERSION = '4.006';
 use v5.14;
 use warnings;
 

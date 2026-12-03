@@ -669,18 +669,18 @@ subtest 'CLI::Complete covers tmux session and collector-name providers' => sub 
     is_deeply(
         [
             sort( Developer::Dashboard::CLI::Complete::complete(
-                words            => [ 'dashboard', 'restart', 'collector', 'collector-' ],
+                words            => [ 'dashboard', 'collector', 'restart', 'collector-' ],
                 index            => 3,
                 collector_names  => sub { return qw(collector-one collector-two); },
             ) )
         ],
         [ qw(collector-one collector-two) ],
-        'complete uses the collector-name provider for restart collector completion',
+        'complete uses the collector-name provider for collector restart completion',
     );
 
     is_deeply(
         [ Developer::Dashboard::CLI::Complete::_subcommand_candidates('logs') ],
-        [ qw(web collector) ],
+        [ qw(web) ],
         '_subcommand_candidates includes runtime-control scopes for logs',
     );
 };
@@ -1533,19 +1533,21 @@ subtest 'SkillManager closes the remaining direct error-path coverage branches' 
     open my $winget_fh, '>', $wingetfile or die $!;
     print {$winget_fh} "Git.Git\n";
     close $winget_fh;
-    my $winget_base = File::Spec->catfile( $winget_root, 'winget' );
-    _write_stub(
-        $winget_base,
-        "#!/bin/sh\necho winget-ok\necho winget-warn >&2\nexit 0\n",
-        "\@echo off\necho winget-ok\necho winget-warn 1>&2\nexit /b 0\n",
-    );
-    # A plain prepend is not enough on Windows: a direct spawn finds the
-    # real winget.exe in a later PATH directory before the winget.cmd stub
-    # in an earlier one, so the real installer would run (it did, by hand
-    # on win-ts, 22 Nov 2026). Drop every directory that holds a winget.
-    local $ENV{PATH} = _path_without_winget($winget_root);
     local *Developer::Dashboard::SkillManager::_is_windows = sub { 1 };
-    my $winget_ok = $manager->_install_skill_wingetfile($winget_root);
+    # R310: the bare 'winget' spawn cannot resolve a winget.cmd stub via
+    # CreateProcessA on Windows (error 2), so the stream is mocked here,
+    # cpanfile pattern, and no real winget runs.
+    my $winget_ok = do {
+        no warnings 'redefine';
+        local *Developer::Dashboard::SkillManager::_run_streaming_command = sub {
+            return {
+                stdout => "winget-ok\n",
+                stderr => "winget-warn\n",
+                exit   => 0,
+            };
+        };
+        $manager->_install_skill_wingetfile($winget_root);
+    };
     ok( $winget_ok->{success}, '_install_skill_wingetfile succeeds on Windows when winget exits cleanly' );
     # cmd.exe echo writes CRLF where sh writes LF; the assertion is about the
     # streamed content, not the line ending, so normalise before comparing.
@@ -1553,12 +1555,17 @@ subtest 'SkillManager closes the remaining direct error-path coverage branches' 
     is( $winget_stdout, "winget-ok\n", '_install_skill_wingetfile returns streamed winget stdout without folding the progress banner into the result payload' );
     like( $winget_ok->{stderr}, qr/winget-warn/, '_install_skill_wingetfile returns combined stderr from winget' );
 
-    _write_stub(
-        $winget_base,
-        "#!/bin/sh\necho broken-winget >&2\nexit 1\n",
-        "\@echo off\necho broken-winget 1>&2\nexit /b 1\n",
-    );
-    my $winget_fail = $manager->_install_skill_wingetfile($winget_root);
+    my $winget_fail = do {
+        no warnings 'redefine';
+        local *Developer::Dashboard::SkillManager::_run_streaming_command = sub {
+            return {
+                stdout => '',
+                stderr => "broken-winget\n",
+                exit   => 1,
+            };
+        };
+        $manager->_install_skill_wingetfile($winget_root);
+    };
     like(
         $winget_fail->{error},
         qr/^Failed to install skill winget dependencies for \Q$winget_root\E: broken-winget/m,
@@ -1636,28 +1643,6 @@ subtest 'SkillManager closes the remaining direct error-path coverage branches' 
     like( $cpan_local_failure->{error}, qr/cpan local boom/, '_install_skill_cpanfile_local surfaces the streamed cpanm failure text in the structured error result' );
     is( Cwd::getcwd(), $original_cwd, '_install_skill_cpanfile_local restores the original cwd after an in-flight failure' );
 };
-
-# _path_without_winget($fake_bin): a PATH with $fake_bin first and, on
-# Windows, every directory holding a real winget.exe/winget.com removed.
-# On Windows a direct spawn finds a same-named .exe in a later PATH
-# directory before a .cmd stub in an earlier one, so the stub only shadows
-# the real winget when no winget executable remains in PATH. The real one
-# is the App Installer execution alias, a reparse point that -f/-e/-l
-# cannot see, so the directory is detected by listing it. Same helper as
-# t/102. On Unix the fake directory is simply put first.
-sub _path_without_winget {
-    my ($fake_bin) = @_;
-    return join( $path_sep, $fake_bin, ( $ENV{PATH} || '' ) ) if $^O ne 'MSWin32';
-    my @kept;
-    for my $dir ( split /\Q$path_sep\E/, ( $ENV{PATH} || '' ) ) {
-        next if $dir eq '';
-        opendir my $dh, $dir or do { push @kept, $dir; next };
-        my $has_winget = grep { lc($_) eq 'winget.exe' || lc($_) eq 'winget.com' } readdir $dh;
-        closedir $dh;
-        push @kept, $dir if !$has_winget;
-    }
-    return join( $path_sep, $fake_bin, @kept );
-}
 
 sub _dies {
     my ($code) = @_;

@@ -6,6 +6,10 @@ use Alien::RmlUi 0.02;
 use Alien::SDL3::Native 0.01;
 
 my $cxx = $ENV{CXX} || 'c++';
+# Perl's Config can contain C-only standard options (e.g. Strawberry's
+# -std=c99). Retain the ABI/platform flags but select C++17 below.
+my $perl_ccflags = $Config{ccflags};
+$perl_ccflags =~ s/(?<!\S)-std=(?:(?:c|gnu)(?:89|90|99|9x|11|1x|17|18|2x|23)|iso9899:[0-9]+)(?!\S)//g;
 my $cflags = Alien::RmlUi->cflags;
 my $libs = Alien::RmlUi->libs;
 die "Alien::RmlUi did not provide compiler/linker flags\n"
@@ -43,7 +47,7 @@ WriteMakefile(
     },
     CC => $cxx,
     LD => $cxx,
-    CCFLAGS => "$Config{ccflags} -std=c++17 $cflags",
+    CCFLAGS => "$perl_ccflags -std=c++17 $cflags",
     # Preserve archive paths and link order from the Alien. MakeMaker's
     # LIBS parser may discard flags it does not recognize.
     LIBS => [''],

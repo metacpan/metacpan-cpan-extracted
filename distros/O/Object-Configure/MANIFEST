@@ -25,6 +25,7 @@ t/inheritance.t
 t/instantiate.t
 t/integration.t
 t/locales.t
+t/logic.t
 t/manifest.t
 t/mutant_killer.t
 t/path.t
@@ -36,6 +37,7 @@ t/reload.t
 t/simple.t
 t/strict.t
 t/transaction.t
+t/transition.t
 t/unit.t
 t/universal.t
 t/version.t

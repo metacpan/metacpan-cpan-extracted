@@ -3,10 +3,10 @@ use FindBin;
 use lib "$FindBin::Bin/lib";
 use Test2AndUtils;
 use File::Temp;
-use Git::Raw;
 use JSON::PP;
 use CPAN::InGit;
 use CPAN::InGit::Advisories;
+use Git::Raw;
 use v5.36;
 
 my $feed_json= "WARNING: this text precedes the JSON\n" . JSON::PP->new->canonical->encode({

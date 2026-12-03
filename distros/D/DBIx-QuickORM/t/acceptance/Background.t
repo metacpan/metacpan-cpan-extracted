@@ -9,7 +9,7 @@ use Time::HiRes qw/sleep time/;
 use DBIx::QuickORM;
 use DBIx::QuickORM::Test qw/do_for_all_dbs on_execute/;
 
-my $BUSY = qr/^An async query is still pending on this connection; collect its iterator/;
+my $BUSY = qr/^An async query is still pending on this connection\. Collect its iterator/;
 
 # A lock one session holds and another's query waits on, so a query can be held back without timing.
 my %GATE = (
@@ -75,8 +75,8 @@ do_for_all_dbs {
     # Aside and forked queries cannot start, or be read, while a transaction is open.
     my $txn_rules = sub {
         my ($mode) = @_;
-        my $START  = qr/^$mode\(\) cannot start a query while a transaction is open; start it before the transaction, or after it ends/;
-        my $READ   = qr/^This $mode\(\) query cannot be read while a transaction is open; read it after the transaction ends/;
+        my $START  = qr/^$mode\(\) cannot start a query while a transaction is open\. Start it before the transaction, or after it ends/;
+        my $READ   = qr/^This $mode\(\) query cannot be read while a transaction is open\. Read it after the transaction ends/;
 
         my $txn = $orm->txn;
         like(dies { $h->$mode->iter }, $START, "Starting a query inside a transaction croaks");
@@ -350,7 +350,7 @@ do_for_all_dbs {
             $orm->insert(items => {id => 5, name => 'e'});
             $it = $h->async->iter;
         };
-        is($warnings,   [match qr/went out of scope without commit\(\) or rollback\(\); it was rolled back/], "a transaction dropped with an async query pending is rolled back");
+        is($warnings,   [match qr/went out of scope without commit\(\) or rollback\(\), so it was rolled back/], "a transaction dropped with an async query pending is rolled back");
         is($conn->txns, [],                                                                                   "and closed");
         like(dies { $it->all },  $CANCELLED, "its pending query was cancelled");
         like(dies { $it->next }, $CANCELLED, "and every later read says so");
@@ -405,7 +405,7 @@ do_for_all_dbs {
         my $it     = $h->async->iter;
         my $status = in_child(sub {
             my $err = (dies { $it->next }) // '';
-            return $err =~ m/^This iterator's query was started in process \d+; it cannot be read in process $$/ ? 0 : 1;
+            return $err =~ m/^This iterator's query was started in process \d+, so it cannot be read in process $$/ ? 0 : 1;
         });
         is($status,         0,           "a child cannot collect an iterator it inherited");
         is(names($it->all), [qw/a b c/], "and the parent still can");
@@ -417,7 +417,7 @@ do_for_all_dbs {
         my $shared = $ah->iter;
         my $read   = in_child(sub {
             my $err = (dies { $ah->next }) // '';
-            return $err =~ m/^This iterator's query was started in process \d+; it cannot be read in process $$/ ? 0 : 1;
+            return $err =~ m/^This iterator's query was started in process \d+, so it cannot be read in process $$/ ? 0 : 1;
         });
         is($read,               0,           "a child reading the pending query through the handle gets the same refusal, before touching the connection");
         is(names($shared->all), [qw/a b c/], "and the parent still collects it");

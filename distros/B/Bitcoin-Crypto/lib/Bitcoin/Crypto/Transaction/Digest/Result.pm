@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Transaction::Digest::Result;
-$Bitcoin::Crypto::Transaction::Digest::Result::VERSION = '4.005';
+$Bitcoin::Crypto::Transaction::Digest::Result::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -107,7 +107,7 @@ This bytestring is a hashed preimage. If it is not set, it will be generated laz
 
 =head3 new
 
-	$block = $class->new(%args)
+	$object = $class->new(%args)
 
 This is a standard Moo constructor, which can be used to create the object. It
 takes arguments specified in L</Attributes>.

@@ -1,0 +1,22 @@
+# Local-only; not part of the CPAN tarball.
+^backups/
+^bench/
+^reports/
+^README\.local\.md$
+^nytprof
+\.out$
+^cover_db/
+^MANIFEST\.bak$
+^MYMETA\.
+^Makefile$
+^blib/
+^pm_to_blib
+^tools/
+^release/
+^README\.md$
+^\.git/
+^\.gitignore$
+^\.DS_Store$
+^DBD-ClickHouse-
+^MANIFEST\.bak$
+^Makefile\.old$

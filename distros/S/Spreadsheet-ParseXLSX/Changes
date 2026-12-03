@@ -1,5 +1,10 @@
 Revision history for Spreadsheet-ParseXLSX
 
+0.38  2026-12-02
+
+     - Merge pull request #28 from mithnb/master
+     - Multi line data is not being handled correctly
+
 0.37  2026-06-16
 
      - fixed build on open suse by adding NoLWP to XML::Twig constructor

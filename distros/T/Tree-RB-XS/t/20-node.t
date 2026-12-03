@@ -241,4 +241,13 @@ subtest resize_key => sub {
 	}
 };
 
+subtest set_key_of_pruned_node => sub {
+	my $t= Tree::RB::XS->new(kv => [ a => 1 ]);
+	my $node= $t->get_node('a');
+	$node->prune;
+	ok( !eval { $node->key('b'); 1 }, 'setting key of pruned node dies' );
+	like( $@, qr/removed from the tree/, 'error message' );
+	is( $node->key, 'a', 'key unchanged' );
+};
+
 done_testing;

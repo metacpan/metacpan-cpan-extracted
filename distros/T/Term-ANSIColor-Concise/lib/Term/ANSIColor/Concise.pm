@@ -2,7 +2,7 @@
 
 package Term::ANSIColor::Concise;
 
-our $VERSION = "3.06";
+our $VERSION = "3.07";
 
 use v5.14;
 use warnings;
@@ -22,7 +22,6 @@ use Data::Dumper;
 $Data::Dumper::Sortkeys = 1;
 use List::Util qw(min max first);
 
-use Term::ANSIColor::Concise::Util;
 use Term::ANSIColor::Concise::Transform qw(transform $mod_re);
 
 use aliased;
@@ -162,8 +161,9 @@ my %numbers = (
 
 my $colorspec_re = qr{
     (?<spec>
-      (?<toggle> /)                      # /
+      (?<slash> /)                       # /
     | (?<reset> \^)                      # ^
+    | (?<uline> _)                       # _
     # Fullcolor with modifier
     | ((?<fullcolor>
          (?<hex>     [0-9a-f]{6}         ## RGB 24bit hex
@@ -198,20 +198,39 @@ my $colorspec_re = qr{
     )
 }xi;
 
+# What a color is for: added to 38, the number for foreground.
+use constant { FG => 0, BG => 10, UL => 20 };
+
 sub ansi_numbers {
     local $_ = shift // '';
     my @numbers;
-    my $toggle = ToggleValue->new(value => 10);
+    my $target = FG;
     my %F;
-    my $rgb_numbers = sub { 38 + $toggle->value, rgbseq($F{mod}, @_) };
+    my $color_numbers = sub {
+        my($type, @values) = @_;
+        my $n = 38 + $target;
+        return ($n, $type, @values) if $target != UL;
+        # Underline color is not as old as the others, and has no
+        # reason to use semicolons.  A terminal which does not know it
+        # would take the numbers after 58 as effects.
+        #
+        # ITU-T T.416: 2:[color space]:R:G:B.  The color space is left
+        # empty.
+        unshift @values, '' if $type == 2;
+        return join ':', $n, $type, @values;
+    };
+    my $rgb_numbers = sub { $color_numbers->(rgbseq($F{mod}, @_)) };
 
     while (m{\G (?: $colorspec_re | (?<err> .+ ) ) }xig) {
         %F = %+;
-        if ($+{toggle}) {
-            $toggle->toggle;
+        if ($+{slash}) {
+            $target = $target == BG ? FG : BG;
         }
         elsif ($+{reset}) {
-            $toggle->reset;
+            $target = FG;
+        }
+        elsif ($+{uline}) {
+            $target = UL;
         }
         elsif ($+{hex}) {
             my @rgb = rgb24($+{hex});
@@ -250,13 +269,19 @@ sub ansi_numbers {
             }
         }
         elsif ($+{c256}) {
-            push @numbers, 38 + $toggle->value, 5, ansi256_number $+{c256};
+            push @numbers, $color_numbers->(5, ansi256_number $+{c256});
         }
         elsif ($+{c16}) {
-            push @numbers, $numbers{$+{c16}} + $toggle->value;
+            my $n = $numbers{$+{c16}};
+            if ($target == UL and $n != 39) {
+                # 30-37 and 90-97 have no counterpart for underline
+                push @numbers, $color_numbers->(5, $n < 90 ? $n - 30 : $n - 90 + 8);
+            } else {
+                push @numbers, $n + $target;
+            }
         }
         elsif ($+{value}) {
-            push @numbers, (38 + $toggle->value) . $+{values};
+            push @numbers, (38 + $target) . $+{values};
         }
         elsif ($+{efct}) {
             my $efct = uc $+{efct};
@@ -512,7 +537,7 @@ Term::ANSIColor::Concise - Produce ANSI terminal sequence by concise notation
 
 =head1 VERSION
 
-Version 3.06
+Version 3.07
 
 
 =head1 DESCRIPTION
@@ -617,7 +642,9 @@ produced in the order of their presence.  So if they conflict, the
 later one overrides the earlier.
 
 A color is taken as foreground at first, and slash (C</>) switches
-foreground and background.  So C<R/W> is red text on white.
+foreground and background.  So C<R/W> is red text on white.  Underscore
+(C<_>) is for the color of underline: C<U_R> is text with a red
+underline.  See L</UNDERLINE COLOR>.
 
 Modifiers described in L</COLOR ADJUSTMENT> can follow a color given
 in RGB, other color spaces or names.
@@ -636,7 +663,7 @@ Single uppercase character representing 8 colors, and alternative
     K  k  Black
     W  w  White
     T     Terminal (default color)
-    V     Values (SGR 38 and 48)
+    V     Values (SGR 38, 48 and 58)
 
 C<T> stands for the default color of the Terminal: C<T> sets the
 foreground to the default (SGR 39), and C</T> sets the background to
@@ -754,8 +781,9 @@ indicate SGR (Select Graphic Rendition) parameter values:
     E    Erase Line (fill by background color)
 
     ;    No effect
-    /    Toggle foreground/background
-    ^    Reset to foreground
+    /    Background (foreground if already in background)
+    _    Underline color
+    ^    Foreground
     ~    Cancel following effect
 
 C<Z> resets everything.  To reset the color alone, use C<T> (see
@@ -781,6 +809,25 @@ negated effect such as C<~U> takes no colon.
 C<E> is an abbreviation for C<{EL}> (Erase Line).  It is not an
 attribute of the text, but paints the rest of the line by the
 background color.
+
+=head2 UNDERLINE COLOR
+
+A color after underscore (C<_>) is the color of underline (SGR 58).
+All kinds of colors can be used, with modifiers if they take them.
+
+    U_R                red underline
+    U:3_<red>          red curly underline
+    RU/W_B             red text on white with a blue underline
+    U_T                underline in the default color (SGR 59)
+
+It does not draw the underline by itself; give C<U> too.
+
+Slash (C</>) after it always goes to background, and C<^> goes to
+foreground.  So C<R_B/W> is the same as C<R/W_B>.
+
+Sequences are produced in the form with colons, such as
+C<ESC[58:5:196m> and C<ESC[58:2::255:0:0m>.  Underline color is not
+supported by all terminals.
 
 =head2 CSI SEQUENCES and OTHERS
 

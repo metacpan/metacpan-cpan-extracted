@@ -244,6 +244,7 @@ void mmc_reset_page_details(mmap_cache * cache);
 /* Internal functions */
 int _mmc_set_error(mmap_cache *, int, char *, ...);
 void _mmc_init_page(mmap_cache *, MU32);
+void _mmc_init_page_at(mmap_cache *, void *);
 void _mmc_repair_page(mmap_cache *, MU32, char *);
 void _mmc_mark_dirty(mmap_cache *);
 int _mmc_check_entry(mmap_cache *, MU32);

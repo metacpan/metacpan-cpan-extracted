@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Transaction::Signer::P2TR;
-$Bitcoin::Crypto::Transaction::Signer::P2TR::VERSION = '4.005';
+$Bitcoin::Crypto::Transaction::Signer::P2TR::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -18,7 +18,7 @@ has option 'script_tree' => (
 );
 
 has option 'leaf_id' => (
-	isa => Int,
+	coerce => ByteStr,
 );
 
 has option 'public_key' => (
@@ -44,7 +44,7 @@ sub _build_script
 	my ($self) = @_;
 
 	if ($self->script_spend) {
-		return $self->script_tree->get_tapleaf_script($self->leaf_id);
+		return $self->script_tree->get_leaf($self->leaf_id)->script;
 	}
 	else {
 		my $segwit_program = $self->transaction->inputs->[$self->signing_index]->utxo->output->locking_script;
@@ -71,6 +71,7 @@ sub _build_runner
 	if ($self->script_spend) {
 		$runner->transaction->set_taproot_ext_flag(1);
 		$runner->transaction->set_script_tree($self->script_tree);
+		$runner->transaction->set_leaf_id($self->leaf_id);
 	}
 
 	return $runner;
@@ -83,10 +84,11 @@ sub _get_taproot_ext
 	return undef unless $self->script_spend;
 
 	my $ext = get_taproot_ext(
-		$self->taproot_ext_flag,
-		script_tree => $self->script_tree,
-		leaf_id => $self->leaf_id,
-		codesep_pos => $codesep_pos,
+		$self->taproot_ext_flag, {
+			script_tree => $self->script_tree,
+			leaf_id => $self->leaf_id,
+			codesep_pos => $codesep_pos,
+		}
 	);
 
 	return $ext;
@@ -109,7 +111,7 @@ sub _initialize
 
 	if ($self->script_spend) {
 		my $control_block = $self->script_tree->get_control_block($self->leaf_id, $self->public_key);
-		push @{$self->_signature}, $control_block->to_serialized, $self->script->to_serialized;
+		push @{$self->signature}, $control_block->to_serialized, $self->script->to_serialized;
 	}
 }
 
@@ -119,8 +121,11 @@ sub _get_signature
 	my $runner = $self->_runner;
 
 	# make sure we have a taproot output key
+	# NOTE: if this is a script spend, tweaking the key with script tree is
+	# erroneus - the tree merkle root itself will be affected by the public
+	# key, so it's not possible to do it that way.
 	$privkey = $privkey->get_taproot_output_key(
-		$self->has_script_tree ? $self->script_tree->get_merkle_root : undef
+		!$self->script_spend && $self->has_script_tree ? $self->script_tree->get_merkle_root : undef
 	);
 	my $pubkey = $privkey->get_public_key;
 

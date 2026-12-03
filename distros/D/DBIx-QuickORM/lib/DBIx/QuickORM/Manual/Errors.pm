@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Errors;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 =pod
 
@@ -10,37 +10,15 @@ our $VERSION = '0.000033';
 
 =head1 NAME
 
-DBIx::QuickORM::Manual::Errors - Database errors, their kinds, and retrying, by example.
+DBIx::QuickORM::Manual::Errors - Catching and retrying database errors, by example.
 
 =head1 DESCRIPTION
 
-A DBI error on the ORM's connected handle is thrown as a
-L<DBIx::QuickORM::Exception::DB> object that says what kind of error it was
-and whether trying again may help. The ORM's own complaints (a misused
-method, a refused write) are plain strings. A C<forked> query reports its
-child's error as text (L<DBIx::QuickORM::Manual::Background>).
+A database error is thrown as a L<DBIx::QuickORM::Exception::DB> that says
+what kind of error it was and whether trying again may help.
 
-=head1 SCHEMA
-
-The examples use PostgreSQL and this schema:
-
-=for highlighter language=sql
-
-    CREATE TABLE users (
-        id          SERIAL PRIMARY KEY,
-        name        TEXT NOT NULL,
-        email       TEXT UNIQUE,
-        prefs       JSON,
-        referred_by INTEGER REFERENCES users (id),
-        created     TIMESTAMP NOT NULL DEFAULT now()
-    );
-
-    CREATE TABLE posts (
-        id      SERIAL PRIMARY KEY,
-        user_id INTEGER NOT NULL REFERENCES users (id),
-        title   TEXT NOT NULL,
-        views   INTEGER NOT NULL DEFAULT 0
-    );
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
 
 =head1 CATCHING A DATABASE ERROR
 
@@ -48,16 +26,10 @@ The examples use PostgreSQL and this schema:
 
     use Scalar::Util qw/blessed/;
 
-    my $ann = $orm->insert(users => {
-        name  => 'Ann',
-        email => 'ann@example.com',
-    });
+    my $ann = $orm->insert(users => {name => 'Ann', email => 'ann@example.com'});
 
     my $ok = eval {
-        $orm->insert(users => {
-            name  => 'Ann Again',
-            email => 'ann@example.com',    # the address is taken
-        });
+        $orm->insert(users => {name => 'Ann Again', email => 'ann@example.com'});    # the address is taken
         1;
     };
     my $err = $@;
@@ -69,113 +41,128 @@ The examples use PostgreSQL and this schema:
 
 =head1 WHAT AN ERROR CARRIES
 
-    my $kind    = $err->kind;         # 'unique_violation'
-    my $state   = $err->state;        # '23505': the SQLSTATE, when the driver reports one
-    my $native  = $err->native;       # the driver's own code
-    my $text    = $err->errstr;       # the driver's message
-    my $sql     = $err->statement;    # the INSERT that failed
-    my $message = "$err";             # DBI's message: matching $@ against DBI's text still works
+    my $kind      = $err->kind;         # 'unique_violation'
+    my $state     = $err->state;        # '23505', when the driver reports a SQLSTATE
+    my $native    = $err->native;       # the driver's own code
+    my $text      = $err->errstr;       # the driver's message
+    my $sql       = $err->statement;    # the INSERT that failed
+    my $message   = "$err";             # DBI's message
+    my $retriable = $err->retriable;    # 0 here
 
-    # 0 here, 1 for a deadlock, serialization failure, or lock timeout,
-    # and undef when the kind is unknown
-    my $retriable = $err->retriable;
+B<NOTES:>
 
-The kinds, the same on every database: C<unique_violation>,
-C<foreign_key_violation>, C<not_null_violation>, C<check_violation>,
-C<deadlock>, C<serialization_failure>, C<lock_timeout>, or undef when the
-dialect cannot tell.
+=over 4
 
-SQLite and the MySQL family report native codes rather than useful SQLSTATEs.
-DuckDB reports the same code and SQLSTATE for every error, so the ORM
-classifies its message (L<DBIx::QuickORM::Manual::Dialects/ERRORS>).
+=item 1.
+
+C<kind()> returns one of these, the same on every database: C<unique_violation>, C<foreign_key_violation>, C<not_null_violation>, C<check_violation>, C<deadlock>, C<serialization_failure>, or C<lock_timeout>. It returns undef when the kind is unknown.
+
+=item 2.
+
+C<retriable()> returns 1 for a deadlock, serialization failure, or lock timeout, 0 for the other kinds, and undef when the kind is unknown.
+
+=item 3.
+
+L<DBIx::QuickORM::Manual::Dialects/ERRORS> shows how each database reports these errors.
+
+=back
 
 =head1 THE ORM'S OWN ERRORS
 
     my $croaked = !eval { $orm->insert(users => {nope => 1}); 1 };
-    my $plain   = !ref($@);    # true: a complaint about how the ORM was called is a plain string
+    my $plain   = !ref($@);    # true: a plain string
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The ORM's own complaints are plain strings, not exception objects.
+
+=back
 
 =head1 UNKNOWN ERRORS
 
-    # a scalar reference: a handle over SQL you write
-    my $failed = !eval { $orm->handle(\'SELECT * FROM no_such_table')->all; 1 };
+    my $failed  = !eval { $orm->handle(\'SELECT * FROM no_such_table')->all; 1 };
+    my $unknown = blessed($@) && !defined $@->kind;    # true for a missing table, a syntax error, or a lost connection
 
-    # true: a syntax error, a missing table, a lost connection (retriable is undef too)
-    my $unknown = blessed($@) && !defined $@->kind;
+=head1 RETRYING
 
-=head1 DEADLOCKS AND SERIALIZATION FAILURES
-
-    my $post_id = $orm->insert(posts => {
-        user_id => $ann->field('id'),
-        title   => 'Hello',
-    })->field('id');
+    my $post_id = $orm->insert(posts => {user_id => $ann->field('id'), title => 'Hello'})->field('id');
 
     $orm->txn(
+        isolation => 'serializable',    # a conflicting write is then a serialization failure
+        retry     => 3,                 # runs the whole block again, in a new transaction, up to 3 more times
         sub {
             my $post = $orm->find(posts => $post_id);
             $post->update({views => $post->field('views') + 1});
         },
-        isolation => 'serializable',    # a conflicting write is then a serialization failure
-        # the whole block runs again, in a new transaction, up to 3 more times
-        retry     => 3,
     );
 
-These errors mean the database gave up on the transaction, and running it
-again usually succeeds, so C<retry> is the answer. C<< retry => 3 >> allows
-four attempts. The last failure is rethrown, as is any error that is not
-retriable.
+B<NOTES:>
 
-The block must be safe to run again: anything it did outside the database
-happens again too.
+=over 4
 
-At the default C<read committed> level a read-then-write like this does not
-fail at all: it silently overwrites.
-L<DBIx::QuickORM::Manual::Transactions/RETRY> shows the alternatives.
+=item 1.
+
+Only a retriable error makes the block run again. The ORM rethrows the last failure, or any other error.
+
+=item 2.
+
+The block must be safe to run again, since anything it did outside the database happens again too.
+
+=item 3.
+
+At the default C<read committed> level, this read-then-write does not fail. It silently overwrites the other write (L<DBIx::QuickORM::Manual::Transactions/RETRY>).
+
+=back
 
 =head1 AFTER AN ERROR IN A TRANSACTION
 
     my $txn = $orm->txn;
-    my $dup = !eval {
-        $orm->insert(users => {
-            name  => 'Dup',
-            email => 'ann@example.com',
-        });
-        1;
-    };
+    my $dup = !eval { $orm->insert(users => {name => 'Dup', email => 'ann@example.com'}); 1 };
+    $txn->rollback;    # after an error only a rollback works
 
-    # after an error every statement croaks until the transaction is rolled back
-    $txn->rollback;
-
+    # a savepoint keeps the outer transaction going
     $orm->txn(sub {
         my $ok = eval {
-            $orm->txn(sub {    # a savepoint: the error rolls back only this insert
-                $orm->insert(users => {
-                    name  => 'Dup',
-                    email => 'ann@example.com',
-                });
-            });
+            $orm->txn(sub { $orm->insert(users => {name => 'Dup', email => 'ann@example.com'}) });
             1;
         };
         unless ($ok) {
             my $err = $@;
-            # rethrow anything unexpected
             die $err unless blessed($err) && $err->isa('DBIx::QuickORM::Exception::DB');
             die $err unless ($err->kind // '') eq 'unique_violation';
         }
         $orm->insert(users => {name => 'Bob'});    # the transaction goes on
     });
 
-A failed statement marks its transaction failed, on every database, even
-when the error is caught: then only a rollback may follow, and a commit rolls
-back and croaks. See
-L<DBIx::QuickORM::Manual::Transactions/"A FAILED STATEMENT">.
+B<NOTES:>
 
-A block's exception rolls its transaction back by itself and is rethrown.
-With the object form, roll back yourself. The inner block above rolls back to
-its savepoint and rethrows. A bare C<eval> would swallow every error, so keep
-only the one you expect.
+=over 4
 
-DuckDB has no savepoints, so the nested form croaks there: roll the whole
-transaction back instead. See L<DBIx::QuickORM::Manual::Transactions>.
+=item 1.
+
+A failed statement marks its transaction failed, even when the error is caught. From then on, every statement croaks until a rollback, and a commit rolls back and croaks.
+
+=item 2.
+
+If the block dies, the ORM rolls back its transaction or savepoint, then rethrows the error.
+
+=item 3.
+
+Catch only the error you expect. A bare C<eval> swallows every error.
+
+=item 4.
+
+DuckDB has no savepoints, so the nested form croaks there.
+
+=item 5.
+
+See L<DBIx::QuickORM::Manual::Transactions/"A FAILED STATEMENT">.
+
+=back
 
 =cut
 

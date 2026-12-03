@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::ForeignKeys;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 =pod
 
@@ -10,193 +10,214 @@ our $VERSION = '0.000033';
 
 =head1 NAME
 
-DBIx::QuickORM::Manual::ForeignKeys - Follow foreign keys from a row, and insert rows linked to it, by example.
+DBIx::QuickORM::Manual::ForeignKeys - Following and inserting through foreign keys, by example.
 
 =head1 DESCRIPTION
 
-C<follow_fk> returns a handle for the row this key points to, or for rows
-pointing back to this one. C<insert_fk> and C<insert_many_fk> insert rows
-that point back to this one.
+C<follow_fk()> returns a handle for the rows a foreign key links to this row,
+in either direction. C<insert_fk()> and C<insert_many_fk()> insert rows that
+point back at this one.
 
-=head1 SCHEMA
-
-The examples use PostgreSQL and this schema:
-
-=for highlighter language=sql
-
-    CREATE TABLE users (
-        id          SERIAL PRIMARY KEY,
-        name        TEXT NOT NULL,
-        email       TEXT UNIQUE,
-        prefs       JSON,
-        referred_by INTEGER REFERENCES users (id),
-        created     TIMESTAMP NOT NULL DEFAULT now()
-    );
-
-    CREATE TABLE posts (
-        id      SERIAL PRIMARY KEY,
-        user_id INTEGER NOT NULL REFERENCES users (id),
-        title   TEXT NOT NULL,
-        views   INTEGER NOT NULL DEFAULT 0
-    );
-
-And a log whose C<user_id> has no foreign key constraint:
-
-    CREATE TABLE audit_log (
-        id      SERIAL PRIMARY KEY,
-        user_id INTEGER,
-        action  TEXT NOT NULL
-    );
-
-C<posts.user_id> and C<users.referred_by> both reference C<users.id>.
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
 
 =head1 FOLLOWING A KEY
 
 =for highlighter language=perl
 
-    my $post = $orm->handle('posts')->where({id => $post_id})->only;
+    my $post = $orm->find(posts => $post_id);
 
-    # the user posts.user_id points at
-    my $author = $post->follow_fk('users')->only;
+    my $author = $post->follow_fk('users')->only;                    # the user posts.user_id points at
+    my @posts  = $author->follow_fk('posts')->order_by('id')->all;    # the posts pointing at this user
 
-    # the posts whose user_id points at this user
-    my @posts = $author->follow_fk('posts')->order_by('id')->all;
-
-=head1 SINGLE AND MULTI
+=head1 SINGLE-ROW AND MULTI-ROW HANDLES
 
     my $one  = $post->follow_fk('users');      # single: user_id reaches the users primary key
     my $many = $author->follow_fk('posts');    # multi: any number of posts may point here
 
     my $user  = $one->only;      # the row, or undef
     my @all   = $many->all;
-    my $state = $many->state;    # 'multi': only() croaks if multi is true
+    my $state = $many->state;    # 'multi'
 
-Single when the linked fields on the other table are its primary key or a
-unique key, multi otherwise. The schema decides, not the data.
+B<NOTES:>
 
-=head1 DIRECTION WITH LINK
+=over 4
 
-    # users.referred_by points at users.id: the same key read both ways.
+=item 1.
 
-    # who referred Bob
-    my $referrer = $bob->follow_fk('users', link => {referred_by => 'id'})->only;
+A handle is single when the fields it reaches are the other table's primary key or a unique key. The schema decides, not the data.
 
-    # whom Alice referred
-    my @referrals = $alice->follow_fk('users', link => {id => 'referred_by'})
-        ->order_by('id')
-        ->all;
+=item 2.
 
-C<link> is C<< {my_field => their_field} >>: this row's field on the left,
-the other table's on the right. Omit it when exactly one field mapping fits
-between the two tables, counting both directions. Otherwise C<follow_fk>
-croaks. Here C<link> distinguishes Bob's referrer from the users Bob referred.
+C<only()> croaks on a multi handle.
 
-=head1 NULL LINKS
-
-    # Alice was not referred
-    my $nobody = $alice->follow_fk('users', link => {referred_by => 'id'});
-    my $who    = $nobody->only;    # undef: a NULL key points at nothing
-
-A NULL key matches nothing, not even rows holding NULL in the linked field.
-The handle keeps its single or multi state.
+=back
 
 =head1 NARROWING AND JOINING
 
-    my @popular = $author->follow_fk('posts')
-        ->and({views => {'>' => 5}})
-        ->all;
+    my @popular = $author->follow_fk('posts')->and({views => {'>' => 5}})->all;
 
-    # Bob's referrer with each of their posts
-    my @theirs = $bob->follow_fk('users', link => {referred_by => 'id'})
-        ->join('posts')
-        ->order_by('posts.id')
-        ->all;
+    my @with_author = $post->follow_fk('users')->join('posts')->order_by('posts.id')->all;
 
-C<and> keeps the key condition. C<where> would replace it. Either one drops
-the single or multi state. C<join> is in L<DBIx::QuickORM::Manual::Joins>.
+B<NOTES:>
 
-=head1 KEYS THE MAP DOES NOT KNOW
+=over 4
 
-    # audit_log.user_id points at users.id, but nothing declares it
-    my $entry = $orm->insert(audit_log => {user_id => $alice_id, action => 'login'});
+=item 1.
 
-    my $who = $entry->follow_fk('users', via => {user_id => 'id'})->only;
-    my @log = $alice->follow_fk('audit_log', via => {id => 'user_id'})->all;
+C<and()> keeps the key condition. C<where()> replaces it.
 
-    my @pairs = $orm->handle('audit_log')
-        ->join('users', via => {user_id => 'id'})
-        ->all;
+=item 2.
 
-    my $next = $alice->insert_fk('audit_log', via => {id => 'user_id'}, {action => 'logout'});
+Calling C<and()> or C<where()> drops the single or multi state.
 
-C<via> takes a mapping in C<link>'s form, C<< {my_field => their_field} >>,
-and needs no foreign key. It works wherever C<link> does. Both tables and
-every named field must exist, so a typo still croaks. C<via> and C<link>
-together croak. Single or multi still comes from the target fields.
+=item 3.
 
-To declare the key once, for every call, give C<fks> to C<new>
-(L<DBIx::QuickORM>). C<link> and the plain forms then work too.
+Joins are in L<DBIx::QuickORM::Manual::Joins>.
+
+=back
+
+=head1 DIRECTION WITH LINK
+
+This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
+
+    # users.referred_by points at users.id, one key read both ways
+    my $referrer  = $bob->follow_fk('users', link => {referred_by => 'id'})->only;               # who referred Bob
+    my @referrals = $ann->follow_fk('users', link => {id => 'referred_by'})->order_by('id')->all;    # whom Ann referred
+
+    my $nobody = $ann->follow_fk('users', link => {referred_by => 'id'})->only;    # undef: Ann was not referred
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<link> takes a hashref of the form C<< {my_field => their_field} >>.
+
+=item 2.
+
+Leave it out when only one field mapping links the two tables, counting both directions. Otherwise C<follow_fk()> croaks.
+
+=item 3.
+
+If the key is NULL, the handle finds no rows, not even rows holding NULL.
+
+=back
+
+=head1 KEYS THE DATABASE DOES NOT DECLARE
+
+This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
+
+    # comments.user_id holds a users.id, but declares no foreign key
+    my $comment = $orm->insert(comments => {
+        post_id => $post_id,
+        user_id => $ann_id,
+        body    => 'Nice',
+    });
+
+    my $who  = $comment->follow_fk('users', via => {user_id => 'id'})->only;
+    my @said = $ann->follow_fk('comments', via => {id => 'user_id'})->all;
+
+    my @pairs = $orm->handle('comments')->join('users', via => {user_id => 'id'})->all;
+
+    my $next = $ann->insert_fk(
+        'comments',
+        via => {id => 'user_id'},
+        {post_id => $post_id, body => 'Thanks'},
+    );
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<via> takes a mapping in C<link>'s form and needs no foreign key. It works wherever C<link> does.
+
+=item 2.
+
+Both tables and every field named must exist. A call croaks if given both C<via> and C<link>.
+
+=item 3.
+
+To declare the key once, for every call, give C<fks> to C<new()> (L<DBIx::QuickORM::Manual::ScanOverrides/"FOREIGN KEYS">).
+
+=back
 
 =head1 INSERTING LINKED ROWS
 
-    my $post  = $alice->insert_fk('posts', {title => 'Hi'});    # user_id is Alice's id
-    my $posts = $alice->insert_many_fk('posts', {title => 'A'}, {title => 'B'});    # an arrayref of rows
-    my $count = $alice->insert_many_fk('posts', count => 1, {title => 'C'}, {title => 'D'});
+    my $post  = $ann->insert_fk('posts', {title => 'Hi'});                                  # user_id is Ann's id
+    my $posts = $ann->insert_many_fk('posts', {title => 'A'}, {title => 'B'});               # an arrayref of rows
+    my $count = $ann->insert_many_fk('posts', count => 1, {title => 'C'}, {title => 'D'});    # 2
 
-    # only keys pointing back at Alice count, so users.referred_by needs no link
-    my $dan = $alice->insert_fk('users', {name => 'Dan'});    # referred by Alice
+    my $note = $orm->insert_fk(users => {id => $ann_id}, 'posts', {title => 'Note'});    # without a row object
 
-    my $note = $orm->insert_fk(users => {id => $alice_id}, 'posts', {title => 'Note'});
+B<NOTES:>
 
-The new rows' foreign key fields come from the row, so the given fields must
-not set them. Options go between the table and the rows: C<link> picks the
-key when more than one points back, and the rest are C<insert>'s or
-C<insert_many>'s. C<insert_fk> returns the row. C<insert_many_fk> returns
-what C<insert_many> does (L<DBIx::QuickORM::Manual::BulkInsert>).
+=over 4
 
-Only rows pointing at this one: to add the row it points at, insert that row,
-then C<update> this one. A NULL linked value, or a row not in the database,
-croaks.
+=item 1.
+
+The key fields come from the row, so the given fields must not set them.
+
+=item 2.
+
+Options go between the table and the rows. Give C<link> first, then any options C<insert()> or C<insert_many()> takes.
+
+=item 3.
+
+C<insert_fk()> and C<insert_many_fk()> insert only rows that point at this one. To add a row that this one points at, insert it, then call C<update()> on this row.
+
+=item 4.
+
+C<insert_fk()> and C<insert_many_fk()> croak if a linked value is NULL, or if the row is not in the database.
+
+=item 5.
+
+C<insert_many_fk()> returns what C<insert_many()> does (L<DBIx::QuickORM::Manual::BulkInsert>).
+
+=back
 
 =head1 WITHOUT ROW OBJECTS
 
-    my $data = $orm->handle('posts')
-        ->data_only
-        ->where({id => $post_id})
-        ->only;    # a hashref
+    my $data = $orm->handle('posts')->data_only->where({id => $post_id})->only;    # a hashref
 
-    my $who = $orm->follow_fk('posts', $data, 'users')->only;    # a users row object
+    my $who    = $orm->follow_fk('posts', $data, 'users')->only;
+    my $by_key = $orm->follow_fk('posts', {id => $post_id}, 'users')->only;    # user_id is fetched first
 
-    # user_id is fetched first
-    my $by_key = $orm->follow_fk('posts', {id => $post_id}, 'users')->only;
+B<NOTES:>
 
-C<< $orm->follow_fk >> takes row data in place of a row object
-(L<DBIx::QuickORM::Manual::RowClasses/HASHREFS>). If a linked field is
-missing, supply the row's primary key so the ORM can fetch it.
+=over 4
+
+=item 1.
+
+When a linked field is missing, give the primary key so the ORM can fetch it.
+
+=back
 
 =head1 FROM AGGREGATE AND JOIN ROWS
 
     my $stat = $orm->handle('posts')
         ->group_by('user_id')
-        ->fields({
-            user_id => 'user_id',
-            posts   => [count => '*'],
-        })
+        ->fields({user_id => 'user_id', posts => [count => '*']})
         ->order_by('user_id')
         ->first;
 
     my $user = $stat->follow_fk('users')->only;    # user_id kept its key
 
-    my $jrow = $orm->handle('posts')
-        ->join('users')
-        ->order_by('posts.id')
-        ->first;
-    # each table's row in a join is an ordinary row
-    my @more = $jrow->row('users')->follow_fk('posts')->all;
+    my $pair = $orm->handle('posts')->join('users')->order_by('posts.id')->first;
+    my @more = $pair->row('users')->follow_fk('posts')->all;    # each table's row is an ordinary row
 
-L<DBIx::QuickORM::Manual::Aggregates> shows which computed columns keep a
-foreign key, and how to declare one. L<DBIx::QuickORM::Manual::Joins> covers
-join rows.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+L<DBIx::QuickORM::Manual::Aggregates/"FIELD SPECS"> says which computed fields keep a key, and how to declare one.
+
+=back
 
 =cut
 

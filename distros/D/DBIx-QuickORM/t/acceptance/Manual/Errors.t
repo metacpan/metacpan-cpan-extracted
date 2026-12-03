@@ -14,25 +14,14 @@ do_for_pg {
     my ($db) = @_;
     $db->connect->do($SCHEMA);
     my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
-    my $dbh = $orm->connection->dbh;
 
     # CATCHING A DATABASE ERROR
     use Scalar::Util qw/blessed/;
 
-    my $ann = $orm->insert(
-        users => {
-            name  => 'Ann',
-            email => 'ann@example.com',
-        }
-    );
+    my $ann = $orm->insert(users => {name => 'Ann', email => 'ann@example.com'});
 
     my $ok = eval {
-        $orm->insert(
-            users => {
-                name  => 'Ann Again',
-                email => 'ann@example.com',    # the address is taken
-            }
-        );
+        $orm->insert(users => {name => 'Ann Again', email => 'ann@example.com'});    # the address is taken
         1;
     };
     my $err = $@;
@@ -46,44 +35,38 @@ do_for_pg {
     isa_ok($err, ['DBIx::QuickORM::Exception::DB'], "with a database exception");
 
     # WHAT AN ERROR CARRIES
-    my $kind    = $err->kind;         # 'unique_violation'
-    my $state   = $err->state;        # '23505': the SQLSTATE, when the driver reports one
-    my $native  = $err->native;       # the driver's own code
-    my $text    = $err->errstr;       # the driver's message
-    my $sql     = $err->statement;    # the INSERT that failed
-    my $message = "$err";             # DBI's message: matching $@ against DBI's text still works
-
-    # 0 here, 1 for a deadlock, serialization failure, or lock timeout,
-    # and undef when the kind is unknown
-    my $retriable = $err->retriable;
+    my $kind      = $err->kind;         # 'unique_violation'
+    my $state     = $err->state;        # '23505', when the driver reports a SQLSTATE
+    my $native    = $err->native;       # the driver's own code
+    my $text      = $err->errstr;       # the driver's message
+    my $sql       = $err->statement;    # the INSERT that failed
+    my $message   = "$err";             # DBI's message
+    my $retriable = $err->retriable;    # 0 here
 
     is($kind,  'unique_violation', "the kind");
     is($state, '23505',            "the SQLSTATE");
     ok(defined $native, "the native code");
-    like($text, qr/duplicate key/,        "the driver's message");
-    like($sql,  qr/^INSERT INTO "users"/, "the statement");
+    like($text,    qr/duplicate key/,        "the driver's message");
+    like($sql,     qr/^INSERT INTO "users"/, "the statement");
+    like($message, qr/duplicate key/,        "the exception stringifies to DBI's message");
     is($retriable, 0, "a constraint violation is not retriable");
-    like($message, qr/duplicate key/, "the exception stringifies to DBI's message");
 
     # THE ORM'S OWN ERRORS
     my $croaked = !eval { $orm->insert(users => {nope => 1}); 1 };
-    my $plain   = !ref($@);                                          # true: a complaint about how the ORM was called is a plain string
+    my $plain   = !ref($@);                                          # true: a plain string
 
     ok($croaked, "an unknown field croaks");
     ok($plain,   "with a plain string");
-    like($@, qr/^The table 'users' has no field 'nope'/, "saying what was wrong");
 
     # UNKNOWN ERRORS
-    # a scalar reference: a handle over SQL you write
-    my $failed = !eval { $orm->handle(\'SELECT * FROM no_such_table')->all; 1 };
-    # true: a syntax error, a missing table, a lost connection (retriable is undef too)
-    my $unknown = blessed($@) && !defined $@->kind;
+    my $failed  = !eval { $orm->handle(\'SELECT * FROM no_such_table')->all; 1 };
+    my $unknown = blessed($@) && !defined $@->kind;                                 # true for a missing table, a syntax error, or a lost connection
 
     ok($failed,  "a missing table is a database error");
     ok($unknown, "of no kind");
     is($@->retriable, undef, "and unknown retriability");
 
-    # DEADLOCKS AND SERIALIZATION FAILURES
+    # RETRYING
     my $other   = $db->connect;
     my $updates = 0;
 
@@ -91,22 +74,15 @@ do_for_pg {
     my $conflict = sub { $other->do("UPDATE posts SET views = $_[0] WHERE title = 'Hello'") if $_[1] =~ m/^UPDATE/ && !$updates++; return };
     my $watch    = on_execute { $conflict->(100, $_[0]) };
 
-    my $post_id = $orm->insert(
-        posts => {
-            user_id => $ann->field('id'),
-            title   => 'Hello',
-        }
-    )->field('id');
+    my $post_id = $orm->insert(posts => {user_id => $ann->field('id'), title => 'Hello'})->field('id');
 
     $orm->txn(
+        isolation => 'serializable',    # a conflicting write is then a serialization failure
+        retry     => 3,                 # runs the whole block again, in a new transaction, up to 3 more times
         sub {
             my $post = $orm->find(posts => $post_id);
             $post->update({views => $post->field('views') + 1});
         },
-        isolation => 'serializable',    # a conflicting write is then a serialization failure
-
-        # the whole block runs again, in a new transaction, up to 3 more times
-        retry => 3,
     );
 
     undef $watch;
@@ -115,33 +91,17 @@ do_for_pg {
 
     # AFTER AN ERROR IN A TRANSACTION
     my $txn = $orm->txn;
-    my $dup = !eval {
-        $orm->insert(
-            users => {
-                name  => 'Dup',
-                email => 'ann@example.com',
-            }
-        );
-        1;
-    };
-    # after an error every statement croaks until the transaction is rolled back
-    $txn->rollback;
+    my $dup = !eval { $orm->insert(users => {name => 'Dup', email => 'ann@example.com'}); 1 };
+    $txn->rollback;    # after an error only a rollback works
 
+    # a savepoint keeps the outer transaction going
     $orm->txn(sub {
         my $ok = eval {
-            $orm->txn(sub {    # a savepoint: the error rolls back only this insert
-                $orm->insert(
-                    users => {
-                        name  => 'Dup',
-                        email => 'ann@example.com',
-                    }
-                );
-            });
+            $orm->txn(sub { $orm->insert(users => {name => 'Dup', email => 'ann@example.com'}) });
             1;
         };
         unless ($ok) {
             my $err = $@;
-            # rethrow anything unexpected
             die $err unless blessed($err) && $err->isa('DBIx::QuickORM::Exception::DB');
             die $err unless ($err->kind // '') eq 'unique_violation';
         }

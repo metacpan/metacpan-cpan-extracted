@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Transaction;
-$Bitcoin::Crypto::Transaction::VERSION = '4.005';
+$Bitcoin::Crypto::Transaction::VERSION = '4.006';
 use v5.14;
 use warnings;
 
@@ -132,6 +132,16 @@ sub to_serialized
 	my $inputs = $self->inputs;
 	my $outputs = $self->outputs;
 
+	# NOTE: this avoids the bug where segwit flag 0x0001 may get recognized
+	# from a transaction with no witness data, but zero inputs. We can't simply
+	# disallow empty transactions, as some code may use them. The middle ground
+	# is to disallow transactions that may trigger this problem - 0 inputs, and
+	# >0 outputs. More broad criteria (>0 outputs rather than 1 output) will
+	# help users to spot the problem sooner
+	Bitcoin::Crypto::Exception::Transaction->raise(
+		'cannot serialize a transaction with zero inputs and non-zero outputs'
+	) if @{$inputs} == 0 && @{$outputs} > 0;
+
 	my $with_witness = $args->{witness}
 		&& ($self->had_witness_flag || any { $_->has_witness } @{$inputs});
 
@@ -192,6 +202,10 @@ sub from_serialized
 	# has already been checked.
 	local $Bitcoin::Crypto::Types::CHECK_BYTESTRINGS = !!0;
 
+	Bitcoin::Crypto::Exception::Transaction->raise(
+		'cannot deserialize transaction: no data in stream'
+	) if length $serialized < $pos + 6;
+
 	my ($version, $witness_flag) = unpack "\@$pos Vn", $serialized;
 	$pos += 6;
 
@@ -219,16 +233,7 @@ sub from_serialized
 
 	if ($witness_flag) {
 		foreach my $input (@inputs) {
-			my $input_witness = unpack_compactsize $serialized, \$pos;
-			my @witness;
-			for (1 .. $input_witness) {
-				my $witness_count = unpack_compactsize $serialized, \$pos;
-
-				push @witness, substr $serialized, $pos, $witness_count;
-				$pos += $witness_count;
-			}
-
-			$input->set_witness(\@witness);
+			$input->set_serialized_witness($serialized, pos => \$pos);
 		}
 	}
 
@@ -352,6 +357,7 @@ sub set_rbf
 		) unless defined $input;
 
 		$input->set_sequence_no(RBF_SEQUENCE_NO_THRESHOLD);
+		$self->clear_digest_object;
 	}
 
 	return $self;
@@ -465,8 +471,7 @@ sub _verify_script_default
 	if (defined $redeem_script) {
 		$redeem_script = btc_script->from_serialized($redeem_script);
 
-		my $type = $redeem_script->type // '';
-		if ($script_runner->flags->segwit && ($type eq 'P2WPKH' || $type eq 'P2WSH')) {
+		if ($script_runner->flags->segwit && $redeem_script->is_native_segwit) {
 			$self->_verify_script_segwit($input, $script_runner, $redeem_script);
 		}
 		else {
@@ -542,6 +547,7 @@ sub _verify_script_segwit
 sub _verify_script_taproot
 {
 	my ($self, $input, $script_runner) = @_;
+	my $run_script = !!1;
 
 	die_no_trace 'signature script is not empty in taproot input'
 		unless $input->signature_script->is_empty;
@@ -564,13 +570,7 @@ sub _verify_script_taproot
 		$script = Bitcoin::Crypto::Script::Common->new(TR => $pubkey);
 	}
 	else {
-		my $control_block = Bitcoin::Crypto::Exception->trap_into(
-			sub {
-				return Bitcoin::Crypto::Transaction::ControlBlock->from_serialized(pop @witness_stack);
-			},
-			'invalid control block'
-		);
-
+		my $control_block = Bitcoin::Crypto::Transaction::ControlBlock->from_serialized(pop @witness_stack);
 		my $raw_script = pop @witness_stack;
 
 		my $leaf_version = $control_block->get_leaf_version;
@@ -579,16 +579,16 @@ sub _verify_script_taproot
 			$script_runner->transaction->set_taproot_ext_flag(1);
 		}
 		else {
+			$script = btc_script->from_serialized($raw_script);
+
 			# future compatibility - script must succeed
 			# https://github.com/bitcoin/bips/blob/master/bip-0341.mediawiki#cite_note-12
-			return;
+			$run_script = !!0;
 		}
 
-		# TODO: for now, leaf must have id 0 to get recognized by runner (see
-		# OP_CHECKSIG for tapscript)
 		my $tree = btc_script_tree->from_path(
 			{
-				id => 0,
+				id => 'spending script',
 				leaf_version => $leaf_version,
 				script => $script,
 			},
@@ -596,6 +596,7 @@ sub _verify_script_taproot
 		);
 
 		$script_runner->transaction->set_script_tree($tree);
+		$script_runner->transaction->set_leaf_id('spending script');
 
 		my $tweaked = $control_block->public_key->get_taproot_output_key($tree->get_merkle_root);
 		my $expected_parity = !has_even_y($tweaked);
@@ -614,12 +615,17 @@ sub _verify_script_taproot
 				unless $script_runner->success;
 		},
 		'taproot script'
-	);
+	) if $run_script;
 }
 
 sub verify_script
 {
 	my ($self, $input_index, $script_runner) = @_;
+
+	# optimization - no need to keep checking bytestrings on every level. All
+	# input has already been checked.
+	local $Bitcoin::Crypto::Types::CHECK_BYTESTRINGS = !!0;
+
 	$script_runner->transaction->_clear;
 	$script_runner->transaction->set_input_index($input_index);
 
@@ -742,7 +748,7 @@ sub verify
 		if (defined $block && ($is_timestamp || $block->has_height)) {
 			Bitcoin::Crypto::Exception::Transaction->raise(
 				'locktime was not satisfied'
-			) if $locktime > ($is_timestamp ? $block->median_time_past : $block->height);
+			) if $locktime >= ($is_timestamp ? $block->median_time_past : $block->height);
 		}
 		else {
 			carp 'trying to verify locktime but block was not set';
@@ -1082,16 +1088,17 @@ force this by calling C<clear_digest_object>.
 	$digest_object = $object->get_digest_object(%params)
 
 Same as L</get_digest>, but returns an object of
-C<Bitcoin::Crypto::Transaction::Digest> instead of a bytestring. Advanced use
-only.
+C<Bitcoin::Crypto::Transaction::Digest> class instead of digest result.
+Advanced use only.
 
 =head3 fee
 
 	$fee = $object->fee()
 
 Returns the fee - the difference between sum of input values and the sum of
-output values. The fee is always zero or positive integer, but can be undefined
-if the UTXOs were not registered.
+output values. The correct fee is always zero or positive integer, but can
+negative for badly built / incomplete transactions, or undefined if the UTXOs
+were not registered.
 
 =head3 fee_rate
 

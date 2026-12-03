@@ -1,0 +1,309 @@
+{
+   "abstract" : "Read Team Fortress 2 demos",
+   "author" : [
+      "davenonymous <perl@davenonymous.com>"
+   ],
+   "dynamic_config" : 0,
+   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Games-TF2-Demo",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc",
+         "libtfdemo",
+         "tools",
+         "t"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::CppGuess" : "0.22",
+            "ExtUtils::MakeMaker" : "7.12"
+         }
+      },
+      "develop" : {
+         "requires" : {
+            "CPAN::Uploader" : "0",
+            "Perl::Critic" : "0",
+            "Perl::Tidy" : "20250214",
+            "Pod::Markdown" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Exception::Class" : "0",
+            "Object::Pad" : "0.800",
+            "Readonly" : "0",
+            "Scalar::Util" : "0",
+            "XSLoader" : "0",
+            "perl" : "5.026"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test2::V0" : "0"
+         }
+      }
+   },
+   "provides" : {
+      "Games::TF2::Demo" : {
+         "file" : "lib/Games/TF2/Demo.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Chat" : {
+         "file" : "lib/Games/TF2/Demo/Chat.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Diagnostics" : {
+         "file" : "lib/Games/TF2/Demo/Diagnostics.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::DirectHit" : {
+         "file" : "lib/Games/TF2/Demo/DirectHit.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Entity" : {
+         "file" : "lib/Games/TF2/Demo/Entity.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Error" : {
+         "file" : "lib/Games/TF2/Demo/Error.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::GameState" : {
+         "file" : "lib/Games/TF2/Demo/GameState.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::GameState::Building" : {
+         "file" : "lib/Games/TF2/Demo/GameState/Building.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::GameState::Cart" : {
+         "file" : "lib/Games/TF2/Demo/GameState/Cart.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::GameState::ControlPoint" : {
+         "file" : "lib/Games/TF2/Demo/GameState/ControlPoint.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::GameState::Player" : {
+         "file" : "lib/Games/TF2/Demo/GameState/Player.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::GameState::Projectile" : {
+         "file" : "lib/Games/TF2/Demo/GameState/Projectile.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Handler" : {
+         "file" : "lib/Games/TF2/Demo/Handler.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Header" : {
+         "file" : "lib/Games/TF2/Demo/Header.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Item" : {
+         "file" : "lib/Games/TF2/Demo/Item.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Item::ConsoleCommand" : {
+         "file" : "lib/Games/TF2/Demo/Item/ConsoleCommand.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Item::EntityChange" : {
+         "file" : "lib/Games/TF2/Demo/Item/EntityChange.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Item::GameEvent" : {
+         "file" : "lib/Games/TF2/Demo/Item/GameEvent.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Item::Message" : {
+         "file" : "lib/Games/TF2/Demo/Item/Message.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Item::Sound" : {
+         "file" : "lib/Games/TF2/Demo/Item/Sound.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Item::StringTableChange" : {
+         "file" : "lib/Games/TF2/Demo/Item/StringTableChange.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Item::TempEntity" : {
+         "file" : "lib/Games/TF2/Demo/Item/TempEntity.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Item::Tick" : {
+         "file" : "lib/Games/TF2/Demo/Item/Tick.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Item::UserMessage" : {
+         "file" : "lib/Games/TF2/Demo/Item/UserMessage.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Iterator" : {
+         "file" : "lib/Games/TF2/Demo/Iterator.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Names" : {
+         "file" : "lib/Games/TF2/Demo/Names.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Player" : {
+         "file" : "lib/Games/TF2/Demo/Player.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::ServerInfo" : {
+         "file" : "lib/Games/TF2/Demo/ServerInfo.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::StateReader" : {
+         "file" : "lib/Games/TF2/Demo/StateReader.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::StringTable" : {
+         "file" : "lib/Games/TF2/Demo/StringTable.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Summary" : {
+         "file" : "lib/Games/TF2/Demo/Summary.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Summary::ChatLine" : {
+         "file" : "lib/Games/TF2/Demo/Summary/ChatLine.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Summary::Death" : {
+         "file" : "lib/Games/TF2/Demo/Summary/Death.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Summary::Pause" : {
+         "file" : "lib/Games/TF2/Demo/Summary/Pause.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Summary::Round" : {
+         "file" : "lib/Games/TF2/Demo/Summary/Round.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Summary::User" : {
+         "file" : "lib/Games/TF2/Demo/Summary/User.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Demo::Vector" : {
+         "file" : "lib/Games/TF2/Demo/Vector.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server" : {
+         "file" : "lib/Games/TF2/Server.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server::Event" : {
+         "file" : "lib/Games/TF2/Server/Event.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server::Event::Chat" : {
+         "file" : "lib/Games/TF2/Server/Event/Chat.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server::Event::Convars" : {
+         "file" : "lib/Games/TF2/Server/Event/Convars.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server::Event::CvarQuery" : {
+         "file" : "lib/Games/TF2/Server/Event/CvarQuery.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server::Event::Disconnected" : {
+         "file" : "lib/Games/TF2/Server/Event/Disconnected.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server::Event::EntityFrame" : {
+         "file" : "lib/Games/TF2/Server/Event/EntityFrame.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server::Event::GameEvent" : {
+         "file" : "lib/Games/TF2/Server/Event/GameEvent.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server::Event::InGame" : {
+         "file" : "lib/Games/TF2/Server/Event/InGame.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server::Event::LevelChange" : {
+         "file" : "lib/Games/TF2/Server/Event/LevelChange.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server::Event::Menu" : {
+         "file" : "lib/Games/TF2/Server/Event/Menu.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server::Event::Print" : {
+         "file" : "lib/Games/TF2/Server/Event/Print.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server::Event::ServerInfo" : {
+         "file" : "lib/Games/TF2/Server/Event/ServerInfo.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server::Event::Stats" : {
+         "file" : "lib/Games/TF2/Server/Event/Stats.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server::Event::UserMessage" : {
+         "file" : "lib/Games/TF2/Server/Event/UserMessage.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server::FrameEntity" : {
+         "file" : "lib/Games/TF2/Server/FrameEntity.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server::Handler" : {
+         "file" : "lib/Games/TF2/Server/Handler.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server::MenuItem" : {
+         "file" : "lib/Games/TF2/Server/MenuItem.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server::Player" : {
+         "file" : "lib/Games/TF2/Server/Player.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server::SourceTV" : {
+         "file" : "lib/Games/TF2/Server/SourceTV.pm",
+         "version" : "0.01"
+      },
+      "Games::TF2::Server::Stats" : {
+         "file" : "lib/Games/TF2/Server/Stats.pm",
+         "version" : "0.01"
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/davenonymous/perl-tfdemo/issues"
+      },
+      "homepage" : "https://github.com/davenonymous/perl-tfdemo",
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/davenonymous/perl-tfdemo.git",
+         "web" : "https://github.com/davenonymous/perl-tfdemo"
+      }
+   },
+   "version" : "0.01",
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

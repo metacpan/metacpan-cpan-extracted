@@ -5,7 +5,7 @@ use warnings;
 use Hash::Ordered;
 use Scalar::Util 'blessed', 'reftype', 'weaken';
 
-our $VERSION = "v6.30.0";
+our $VERSION = "v6.30.1";
 
 sub new {
     my ($class) = @_;
@@ -54,12 +54,19 @@ sub _execute_item {
 sub _add_to_subscribers {
     my ($self, $subscriber) = @_;
 
-    push @{ $self->{subscribers} }, $subscriber;
+    my $subscribers = $self->{subscribers};
 
-    weaken($self->{subscribers}[-1]);
+    # forget subscribers that no longer exist (splice keeps the remaining references weak)
+    for (my $i = $#$subscribers; $i >= 0; $i--) {
+        splice @$subscribers, $i, 1 if !defined $subscribers->[$i];
+    }
+
+    push @$subscribers, $subscriber;
+
+    weaken($subscribers->[-1]);
 
     # wrap 'complete' and 'error' of first subscriber
-    if ((grep defined, @{ $self->{subscribers} }) == 1) {
+    if (@$subscribers == 1) {
         foreach (qw/ error complete /) {
             # wrap with 'unsubscribe'
             my $orig_fn = $subscriber->{$_};

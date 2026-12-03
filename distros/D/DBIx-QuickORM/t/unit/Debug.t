@@ -59,4 +59,28 @@ subtest clears => sub {
     is($debug->last_clear('users'), $one, "Clearing everything resets the table records");
 };
 
+subtest with_caller => sub {
+    my $debug = DBIx::QuickORM::Debug->new;
+    my @got   = $debug->with_caller(['A', 'a.pl', 1, 'x'], sub { ($debug->caller->[0], wantarray ? 'list' : 'scalar') });
+    is(\@got,          ['A', 'list'], "with_caller sets the slot for the code, which runs in the caller's context");
+    is($debug->caller, undef,         "and clears it after");
+
+    my $inner;
+    $debug->with_caller(
+        ['Outer', 'o.pl', 1, 'x'],
+        sub {
+            $debug->with_caller(['Inner', 'i.pl', 2, 'y'], sub { $inner = $debug->caller->[0] });
+        }
+    );
+    is($inner, 'Outer', "the outermost frame wins");
+
+    like(
+        dies {
+            $debug->with_caller(sub { 1 })
+        },
+        qr/^with_caller\(\) takes a frame arrayref and a code reference/,
+        "It needs both"
+    );
+};
+
 done_testing;

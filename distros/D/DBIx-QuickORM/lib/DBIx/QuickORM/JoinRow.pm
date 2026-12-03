@@ -2,7 +2,7 @@ package DBIx::QuickORM::JoinRow;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Carp qw/croak/;
 
@@ -22,33 +22,45 @@ DBIx::QuickORM::JoinRow - One row of a join: its component rows and raw data.
 
 =head1 DESCRIPTION
 
-A row fetched through a join (L<DBIx::QuickORM::Source::Join>). It holds the
-row of each component, built with that table's row class, and the fetched
-values. It has no write methods, so write through the component rows.
+The row a join handle returns. It holds one row per joined table, each
+built with that table's row class, and the fetched values. Write through the
+component rows, since a join row has no write methods.
 
 =head1 SYNOPSIS
 
-    my $jrow  = $orm->handle('posts')->join('users')->first;
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
+
+    my $jrow = $orm->handle('posts')->join('users')->first;
+
     my $post  = $jrow->row('posts');
     my $name  = $jrow->row('users')->field('name');
-    my @names = $jrow->aliases;                 # ('posts', 'users')
+    my @names = $jrow->aliases;                    # ('posts', 'users')
     my $title = $jrow->data->{'posts.title'};
 
-=head1 ATTRIBUTES
+    $post->update({views => 1});
 
-All three are required at construction, and one of the wrong shape croaks.
+For more details see L<DBIx::QuickORM::Manual::Joins>.
+
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
-=item $data = $jrow->data
+=item \%data = $jrow->data
 
-The fetched values as a hashref keyed C<component.field>.
+Returns a hashref of every value the join fetched.
 
-=item aliases => \@names
+B<NOTES:>
 
-=item rows => {$name => $row_or_undef}
+=over 4
 
-Read through the C<aliases> and C<row> methods.
+=item 1.
+
+The keys are C<component.field>, and the values are as the database returned them.
+
+=back
 
 =back
 
@@ -61,13 +73,15 @@ sub init {
     croak "'data' must be a hashref"      unless ref($self->{+DATA}) eq 'HASH';
 }
 
-=head1 PUBLIC METHODS
+=pod
 
 =over 4
 
 =item @names = $jrow->aliases
 
-The component names, in join order.
+Returns the component names, in join order.
+
+    my @names = $jrow->aliases;    # ('posts', 'users')
 
 =back
 
@@ -81,12 +95,30 @@ sub aliases { @{$_[0]->{+ALIASES}} }
 
 =item $row = $jrow->row($name)
 
-The component's row, or undef when a left join matched nothing.
+Returns the row of one component. Returns undef if a left join matched nothing for it.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$name - Required: A component name, as C<aliases()> lists them.
+
+=back
 
     my @rows  = $orm->handle('users')->left_join('posts')->all;
     my @quiet = grep { !defined $_->row('posts') } @rows;    # users with no posts
 
-Croaks for a name that is not a component.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks if the name is not a component.
+
+=back
 
 =back
 

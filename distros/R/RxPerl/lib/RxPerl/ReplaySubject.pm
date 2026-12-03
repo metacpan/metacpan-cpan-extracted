@@ -8,7 +8,7 @@ use base 'RxPerl::Subject';
 use Scalar::Util 'weaken';
 use Time::HiRes 'time';
 
-our $VERSION = "v6.30.0";
+our $VERSION = "v6.30.1";
 
 sub _on_subscribe {
     my ($self, $subscriber) = @_;
@@ -38,9 +38,11 @@ sub new {
     weaken(my $w_self = $self);
     my $next_orig = $self->{next};
     $self->{next} = sub {
-        push @{$w_self->{_replay_values}}, [$_[0], time] unless $w_self->{_closed};
-        splice @{$w_self->{_replay_values}}, 0, -$replay_size if defined $replay_size;
-        $w_self->_remove_expired;
+        if ($w_self) {
+            push @{$w_self->{_replay_values}}, [$_[0], time] unless $w_self->{_closed};
+            splice @{$w_self->{_replay_values}}, 0, -$replay_size if defined $replay_size;
+            $w_self->_remove_expired;
+        }
         $next_orig->($_[0]);
     };
 

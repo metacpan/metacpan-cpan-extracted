@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Helpers;
-$Bitcoin::Crypto::Helpers::VERSION = '4.005';
+$Bitcoin::Crypto::Helpers::VERSION = '4.006';
 use v5.14;
 use warnings;
 use Exporter qw(import);
@@ -7,7 +7,7 @@ use Carp qw(croak carp);
 use MIME::Base64;
 use Bitcoin::Secp256k1;
 
-use Bitcoin::Crypto::Constants qw(USE_BIGINTS);
+use Bitcoin::Crypto::Constants qw(USE_BIGINTS :sighash);
 use Bitcoin::Crypto::Exception;
 
 BEGIN {
@@ -27,7 +27,6 @@ our @EXPORT_OK = qw(
 	ensure_length
 	encode_64bit
 	decode_64bit
-	carp_once
 	parse_formatdesc
 	ecc
 	standard_push
@@ -35,26 +34,21 @@ our @EXPORT_OK = qw(
 	check_strict_der_signature
 	make_strict_der_signature
 	die_no_trace
+	check_sighash
 );
 
 our @CARP_NOT;
 my %warned;
 
-sub carp_once
-{
-	my ($msg) = @_;
-
-	return if $warned{$msg};
-	$warned{$msg} = 1;
-	local @CARP_NOT = ((caller)[0]);
-	carp($msg);
-}
-
 sub pad_hex
 {
 	my ($hex) = @_;
 	$hex =~ s/\A0x//;
-	$hex =~ tr/0-9a-fA-F//cd;
+
+	Bitcoin::Crypto::Exception->raise(
+		'non-hexadecimal characters in a hex string'
+	) if $hex =~ /[^0-9a-fA-F]/;
+
 	return '0' x (length($hex) % 2) . $hex;
 }
 
@@ -228,7 +222,7 @@ sub check_strict_der_signature
 
 	# check s length
 	return !!0
-		if $r_len + $s_len + 7 != $len;
+		if !defined $s_len || $r_len + $s_len + 7 != $len;
 
 	for my $item ([$r_len, 2], [$s_len, $r_len + 4]) {
 		($t1, $t2, $t3) = unpack '@0C @2C @3C', substr $signature, $item->[1];
@@ -264,16 +258,16 @@ sub make_strict_der_signature
 
 	# remove padding
 	$r = substr($r, 1)
-		while unpack('C', $r) == 0;
+		while length $r && unpack('C', $r) == 0;
 	$s = substr($s, 1)
-		while unpack('C', $s) == 0;
+		while length $s && unpack('C', $s) == 0;
 
 	# top bit may be 1, so prepend with zero to avoid being interpreted as
 	# negative
 	$r = "\x00$r"
-		if unpack('C', $r) & 0x80;
+		if length $r && unpack('C', $r) & 0x80;
 	$s = "\x00$s"
-		if unpack('C', $s) & 0x80;
+		if length $s && unpack('C', $s) & 0x80;
 
 	# return extracted strict signature
 	return pack "aCaCa*aCa*",
@@ -290,6 +284,24 @@ sub make_strict_der_signature
 sub die_no_trace
 {
 	die $_[0] . "\n";
+}
+
+sub check_sighash
+{
+	my ($hashtype) = @_;
+
+	state $allowed_sighash = {
+		map { $_ => 1 } (
+			SIGHASH_ALL,
+			SIGHASH_ALL | SIGHASH_ANYONECANPAY,
+			SIGHASH_SINGLE,
+			SIGHASH_SINGLE | SIGHASH_ANYONECANPAY,
+			SIGHASH_NONE,
+			SIGHASH_NONE | SIGHASH_ANYONECANPAY,
+		)
+	};
+
+	return exists $allowed_sighash->{$hashtype};
 }
 
 1;

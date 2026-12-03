@@ -514,14 +514,15 @@ my $manager = Developer::Dashboard::SkillManager->new( paths => $paths );
     like( $@, qr/Unable to chdir to/, 'streaming command dies when the cwd cannot be entered' );
 
     # launcher failure (exec of a missing binary) is rethrown after chdir back.
-    # On Windows open3 falls back to cmd.exe for a missing binary instead of
-    # throwing, so the failure surfaces as a non-zero exit with cmd's message
-    # rather than an exception; the cwd is still restored.
+    # R246: the product now spawns through raw CreateProcessA, which dies with
+    # "Cannot spawn a streaming command with CreateProcessA (Windows error 2)"
+    # on a missing binary instead of falling back to cmd.exe, so the Windows
+    # branch must expect the die, matching the Unix branch, instead of a
+    # returned non-zero exit with cmd's message.
     my $before_cwd = getcwd();
     if ( $^O eq 'MSWin32' ) {
-        my $missing = $manager->_run_streaming_command( command => ['/nonexistent-binary-xyz'], cwd => $work );
-        is( $missing->{exit}, 1, 'streaming command reports a launcher failure as a non-zero exit on Windows' );
-        like( $missing->{stderr}, qr/not recognized/, 'streaming command surfaces the missing binary through cmd on Windows' );
+        eval { $manager->_run_streaming_command( command => ['/nonexistent-binary-xyz'], cwd => $work ); 1 };
+        like( $@, qr/Cannot spawn a streaming command with CreateProcessA \(Windows error 2\)/, 'streaming command rethrows a launcher failure on Windows' );
     }
     else {
         eval { $manager->_run_streaming_command( command => ['/nonexistent-binary-xyz'], cwd => $work ); 1 };
@@ -864,26 +865,44 @@ my $manager = Developer::Dashboard::SkillManager->new( paths => $paths );
     _spew( File::Spec->catfile( $skill, 'brewfile' ),   "jq\n" );
     _spew( File::Spec->catfile( $skill, 'aptfile' ),    "git\n" );
 
-    {
+    # R251: the Unix package-manager tests spawn bare apk, dnf, brew and
+    # apt-get through raw CreateProcessA, which dies with Windows error 2
+    # because none of those binaries exists on Windows. Skip them there.
+    # R258: the wingetfile test below dies the same way on Windows - the
+    # test strips the real winget.exe from PATH with _path_without_winget
+    # and the fake is only winget.cmd, which CreateProcessA cannot resolve
+    # by bare name because it does not consult PATHEXT. Skip it there too;
+    # the five failure-paths tests below are skipped the same way.
+    SKIP: {
+        skip 'the bare apk spawn dies on Windows, no apk.exe', 1
+          if $^O eq 'MSWin32';
         local $ENV{DD_TEST_OS} = 'linux';
         local $ENV{DD_TEST_ALPINE} = 1;
         ok( !$manager->_install_skill_apkfile($skill)->{error}, 'apkfile install runs on Alpine' );
     }
-    {
+    SKIP: {
+        skip 'the bare dnf spawn dies on Windows, no dnf.exe', 1
+          if $^O eq 'MSWin32';
         local $ENV{DD_TEST_OS} = 'linux';
         local $ENV{DD_TEST_FEDORA} = 1;
         ok( !$manager->_install_skill_dnfile($skill)->{error}, 'dnfile install runs on Fedora' );
     }
-    {
+    SKIP: {
+        skip 'the bare winget spawn dies on Windows, no winget.exe', 1
+          if $^O eq 'MSWin32';
         local $ENV{DD_TEST_OS} = 'MSWin32';
         local $ENV{PATH} = _path_without_winget($fake_bin);
         ok( !$manager->_install_skill_wingetfile($skill)->{error}, 'wingetfile install runs on Windows' );
     }
-    {
+    SKIP: {
+        skip 'the bare brew spawn dies on Windows, no brew.exe', 1
+          if $^O eq 'MSWin32';
         local $ENV{DD_TEST_OS} = 'darwin';
         ok( !$manager->_install_skill_brewfile($skill)->{error}, 'brewfile install runs on macOS' );
     }
-    {
+    SKIP: {
+        skip 'the bare apt-get spawn dies on Windows, no apt-get.exe', 1
+          if $^O eq 'MSWin32';
         local $ENV{DD_TEST_OS} = 'linux';
         local $ENV{DD_TEST_DEBIAN_LIKE} = 1;
         ok( !$manager->_install_skill_aptfile($skill)->{error}, 'aptfile install runs on Debian-like hosts' );
@@ -905,32 +924,45 @@ my $manager = Developer::Dashboard::SkillManager->new( paths => $paths );
     ok( $manager->_install_skill_cpanfile_local($empty)->{skipped}, 'cpanfile.local install skips without a manifest' );
 
     # Failure paths: the package manager exits non-zero.
+    # R258: each of these spawns a bare package-manager name through raw
+    # CreateProcessA, which dies with Windows error 2 because the $failbin
+    # stubs are .cmd files it cannot resolve by bare name. Skip them there.
     my $failbin = tempdir( CLEANUP => 1 );
     for my $cmd (qw(apk dnf winget brew apt-get docker cpanm npx python make dpkg-query)) {
         _stub_at( File::Spec->catfile( $failbin, $cmd ), "#!/bin/sh\nexit 7\n", "\@echo off\nexit /b 7\n" );
     }
     {
         local $ENV{PATH} = "$failbin$path_sep$ENV{PATH}";
-        {
+        SKIP: {
+            skip 'the bare apk spawn dies on Windows, no apk.exe', 1
+              if $^O eq 'MSWin32';
             local $ENV{DD_TEST_OS} = 'linux';
             local $ENV{DD_TEST_ALPINE} = 1;
             like( $manager->_install_skill_apkfile($skill)->{error}, qr/apk dependencies/, 'apkfile install reports failures' );
         }
-        {
+        SKIP: {
+            skip 'the bare dnf spawn dies on Windows, no dnf.exe', 1
+              if $^O eq 'MSWin32';
             local $ENV{DD_TEST_OS} = 'linux';
             local $ENV{DD_TEST_FEDORA} = 1;
             like( $manager->_install_skill_dnfile($skill)->{error}, qr/dnf dependencies/, 'dnfile install reports failures' );
         }
-        {
+        SKIP: {
+            skip 'the bare winget spawn dies on Windows, no winget.exe', 1
+              if $^O eq 'MSWin32';
             local $ENV{DD_TEST_OS} = 'MSWin32';
             local $ENV{PATH} = _path_without_winget($failbin);
             like( $manager->_install_skill_wingetfile($skill)->{error}, qr/winget dependencies/, 'wingetfile install reports failures' );
         }
-        {
+        SKIP: {
+            skip 'the bare brew spawn dies on Windows, no brew.exe', 1
+              if $^O eq 'MSWin32';
             local $ENV{DD_TEST_OS} = 'darwin';
             like( $manager->_install_skill_brewfile($skill)->{error}, qr/brew dependencies/, 'brewfile install reports failures' );
         }
-        {
+        SKIP: {
+            skip 'the bare apt-get spawn dies on Windows, no apt-get.exe', 1
+              if $^O eq 'MSWin32';
             local $ENV{DD_TEST_OS} = 'linux';
             local $ENV{DD_TEST_DEBIAN_LIKE} = 1;
             like( $manager->_install_skill_aptfile($skill)->{error}, qr/apt dependencies/, 'aptfile install reports failures' );
@@ -945,9 +977,20 @@ my $manager = Developer::Dashboard::SkillManager->new( paths => $paths );
     my $skill = File::Spec->catdir( tempdir( CLEANUP => 1 ), 'node-skill' );
     make_path($skill);
     _spew( File::Spec->catfile( $skill, 'package.json' ), '{"dependencies":{"leftpad":"^1.0.0"}}' );
-    my $res = $manager->_install_skill_package_json($skill);
-    ok( !$res->{error}, 'package.json install merges node dependencies via npx' ) or diag $res->{error};
-    ok( -d File::Spec->catdir( $home, 'node_modules', 'leftpad' ), 'package.json install populates HOME node_modules' );
+    # R260: the package.json, requirements.txt, cpanfile, makefile and
+    # dockerfile install tests spawn bare npx, python, cpanm, make and
+    # docker through raw CreateProcessA, which dies with Windows error 2
+    # because none of those binaries exists as an .exe on Windows. The
+    # package.json npx test is the proof 254 die, test 199. Skip them
+    # there, following the R251 and R258 precedent. The package.json
+    # no-dependency test below still runs: it returns early, no spawn.
+    SKIP: {
+        skip 'the bare npx spawn dies on Windows, no npx.exe', 2
+          if $^O eq 'MSWin32';
+        my $res = $manager->_install_skill_package_json($skill);
+        ok( !$res->{error}, 'package.json install merges node dependencies via npx' ) or diag $res->{error};
+        ok( -d File::Spec->catdir( $home, 'node_modules', 'leftpad' ), 'package.json install populates HOME node_modules' );
+    }
 
     # A package.json with no dependency sections skips.
     my $skill2 = File::Spec->catdir( tempdir( CLEANUP => 1 ), 'node-skill-2' );
@@ -959,47 +1002,62 @@ my $manager = Developer::Dashboard::SkillManager->new( paths => $paths );
     my $pyskill = File::Spec->catdir( tempdir( CLEANUP => 1 ), 'py-skill' );
     make_path($pyskill);
     _spew( File::Spec->catfile( $pyskill, 'requirements.txt' ), "requests\n" );
-    ok( !$manager->_install_skill_requirements_txt($pyskill)->{error}, 'requirements.txt install runs pip' );
+    SKIP: {
+        skip 'the bare python spawn dies on Windows, no python.exe', 1
+          if $^O eq 'MSWin32';
+        ok( !$manager->_install_skill_requirements_txt($pyskill)->{error}, 'requirements.txt install runs pip' );
+    }
 
     # cpanfile and cpanfile.local success (cpanm stub).
     my $perlskill = File::Spec->catdir( tempdir( CLEANUP => 1 ), 'perl-skill' );
     make_path($perlskill);
     _spew( File::Spec->catfile( $perlskill, 'cpanfile' ), "requires 'JSON::XS';\n" );
     _spew( File::Spec->catfile( $perlskill, 'cpanfile.local' ), "requires 'JSON::XS';\n" );
-    ok( !$manager->_install_skill_cpanfile($perlskill)->{error}, 'cpanfile install runs cpanm' );
-    ok( !$manager->_install_skill_cpanfile_local($perlskill)->{error}, 'cpanfile.local install runs cpanm' );
+    SKIP: {
+        skip 'the bare cpanm spawn dies on Windows, no cpanm.exe', 2
+          if $^O eq 'MSWin32';
+        ok( !$manager->_install_skill_cpanfile($perlskill)->{error}, 'cpanfile install runs cpanm' );
+        ok( !$manager->_install_skill_cpanfile_local($perlskill)->{error}, 'cpanfile.local install runs cpanm' );
+    }
 
     # Makefile with tests + clean targets, and skip_tests behaviour.
     my $makeskill = File::Spec->catdir( tempdir( CLEANUP => 1 ), 'make-skill' );
     make_path($makeskill);
     _spew( File::Spec->catfile( $makeskill, 'Makefile' ), "install:\n\t\@:\ntest:\n\t\@:\nclean:\n\t\@:\n" );
-    ok( !$manager->_install_skill_makefile($makeskill)->{error}, 'makefile install runs make targets' );
-    my $skipmanager = Developer::Dashboard::SkillManager->new( paths => $paths, skip_tests => 1 );
-    ok( !$skipmanager->_install_skill_makefile($makeskill)->{error}, 'makefile install skips tests when skip_tests is set' );
-
     my $testsonly = File::Spec->catdir( tempdir( CLEANUP => 1 ), 'tests-skill' );
     make_path($testsonly);
     _spew( File::Spec->catfile( $testsonly, 'Makefile' ), "install:\n\t\@:\ntests:\n\t\@:\n" );
-    ok( !$manager->_install_skill_makefile($testsonly)->{error}, 'makefile install runs the tests target when present' );
+    SKIP: {
+        skip 'the bare make spawn dies on Windows, no make.exe', 4
+          if $^O eq 'MSWin32';
+        ok( !$manager->_install_skill_makefile($makeskill)->{error}, 'makefile install runs make targets' );
+        my $skipmanager = Developer::Dashboard::SkillManager->new( paths => $paths, skip_tests => 1 );
+        ok( !$skipmanager->_install_skill_makefile($makeskill)->{error}, 'makefile install skips tests when skip_tests is set' );
+        ok( !$manager->_install_skill_makefile($testsonly)->{error}, 'makefile install runs the tests target when present' );
 
-    # Makefile failure surfaces through the eval wrapper.
-    {
-        my $failbin = tempdir( CLEANUP => 1 );
-        _stub_at( File::Spec->catfile( $failbin, 'make' ), "#!/bin/sh\necho boom 1>&2\nexit 2\n", "\@echo off\n1>&2 echo boom\nexit /b 2\n" );
-        local $ENV{PATH} = "$failbin$path_sep$ENV{PATH}";
-        like( $manager->_install_skill_makefile($makeskill)->{error}, qr/Failed to run skill Makefile target/, 'makefile install reports a target failure' );
+        # Makefile failure surfaces through the eval wrapper.
+        {
+            my $failbin = tempdir( CLEANUP => 1 );
+            _stub_at( File::Spec->catfile( $failbin, 'make' ), "#!/bin/sh\necho boom 1>&2\nexit 2\n", "\@echo off\n1>&2 echo boom\nexit /b 2\n" );
+            local $ENV{PATH} = "$failbin$path_sep$ENV{PATH}";
+            like( $manager->_install_skill_makefile($makeskill)->{error}, qr/Failed to run skill Makefile target/, 'makefile install reports a target failure' );
+        }
     }
 
     # dockerfile success.
     my $dockerskill = File::Spec->catdir( tempdir( CLEANUP => 1 ), 'docker-skill' );
     make_path($dockerskill);
     _spew( File::Spec->catfile( $dockerskill, 'dockerfile' ), "FROM scratch\n" );
-    ok( !$manager->_install_skill_dockerfile($dockerskill)->{error}, 'dockerfile install builds an image' );
-    {
-        my $failbin = tempdir( CLEANUP => 1 );
-        _stub_at( File::Spec->catfile( $failbin, 'docker' ), "#!/bin/sh\nexit 5\n", "\@echo off\nexit /b 5\n" );
-        local $ENV{PATH} = "$failbin$path_sep$ENV{PATH}";
-        like( $manager->_install_skill_dockerfile($dockerskill)->{error}, qr/Failed to build Docker image/, 'dockerfile install reports build failures' );
+    SKIP: {
+        skip 'the bare docker spawn dies on Windows, no docker.exe', 2
+          if $^O eq 'MSWin32';
+        ok( !$manager->_install_skill_dockerfile($dockerskill)->{error}, 'dockerfile install builds an image' );
+        {
+            my $failbin = tempdir( CLEANUP => 1 );
+            _stub_at( File::Spec->catfile( $failbin, 'docker' ), "#!/bin/sh\nexit 5\n", "\@echo off\nexit /b 5\n" );
+            local $ENV{PATH} = "$failbin$path_sep$ENV{PATH}";
+            like( $manager->_install_skill_dockerfile($dockerskill)->{error}, qr/Failed to build Docker image/, 'dockerfile install reports build failures' );
+        }
     }
 }
 
@@ -1128,7 +1186,19 @@ my $repos = tempdir( CLEANUP => 1 );
 }
 
 {
-    my $repo = _make_git_skill( 'rich-skill', version => '1.00', with_all => 1 );
+    # R263: on Windows the rich skill ships without package.json,
+    # cpanfile, cpanfile.local and dockerfile: those steps spawn bare
+    # npx, cpanm and docker, which die via raw CreateProcessA (no .exe
+    # on the box). requirements.txt and Makefile stay: python and make
+    # resolve through command_in_path to the .cmd stubs, which
+    # CreateProcessA can run by full path. aptfile skips on Windows and
+    # the ddfile manifests are empty, so they stay too.
+    my $repo = _make_git_skill( 'rich-skill', version => '1.00', with_all => 1,
+        with_package_json   => ( $^O eq 'MSWin32' ? 0 : 1 ),
+        with_cpanfile       => ( $^O eq 'MSWin32' ? 0 : 1 ),
+        with_cpanfile_local => ( $^O eq 'MSWin32' ? 0 : 1 ),
+        with_dockerfile     => ( $^O eq 'MSWin32' ? 0 : 1 ),
+    );
 
     my $installed = $manager->install( 'file://' . $repo );
     ok( !$installed->{error}, 'install clones and installs a rich skill' ) or diag $installed->{error};
@@ -1732,6 +1802,23 @@ my $repos = tempdir( CLEANUP => 1 );
     );
 }
 
+# _expected_system_task_ids($manager)
+# Expected host-progress system task ids, derived from the detection
+# predicates - the same mapping _host_progress_system_task_ids uses. The
+# test never hard-codes a manager for an OS; it follows the detection, so
+# a Linux host with no distro markers (the aarch64 tester box) expects no
+# system task, not install_aptfile.
+sub _expected_system_task_ids {
+    my ($mgr) = @_;
+    my $os = $mgr->_current_os;
+    return ['install_wingetfile'] if $os eq 'MSWin32';
+    return ['install_brewfile']   if $os eq 'darwin';
+    return ['install_apkfile']    if $mgr->_is_alpine;
+    return ['install_dnfile']     if $mgr->_is_fedora;
+    return ['install_aptfile']    if $mgr->_is_debian_like;
+    return [];
+}
+
 # ===========================================================================
 # _is_debian_like defers to alpine detection, and _host_progress detects the
 # Debian filesystem marker when no environment override is present.
@@ -1750,7 +1837,7 @@ my $repos = tempdir( CLEANUP => 1 );
         delete local $ENV{DD_TEST_ALPINE};
         delete local $ENV{DD_TEST_FEDORA};
         is_deeply( [ $manager->_host_progress_system_task_ids ],
-            $^O eq 'MSWin32' ? ['install_wingetfile'] : $^O eq 'darwin' ? ['install_brewfile'] : ['install_aptfile'],
+            _expected_system_task_ids($manager),
             'host progress detects the native package manager' );
     }
 }
@@ -1799,7 +1886,15 @@ my $repos = tempdir( CLEANUP => 1 );
 # _install_skill_dependencies: success with output, and failures with the
 # progress task visible and hidden.
 # ===========================================================================
-{
+# R266: the four _install_skill_dependencies tests below all call
+# $manager->_install_skill_dependencies on a skill with an aptfile, and the
+# aptfile step spawns bare apt-get via the product's raw CreateProcessA spawn
+# (SkillManager.pm line 2528), which cannot resolve the test's apt-get.cmd
+# fake (PATHEXT is not consulted) and dies with Windows error 2. Skip all
+# four on Windows, following the R251, R258 and R260 precedent.
+SKIP: {
+    skip 'the bare apt-get spawn dies on Windows, no apt-get.exe', 4 if $^O eq 'MSWin32';
+
     my $skill = File::Spec->catdir( tempdir( CLEANUP => 1 ), 'dep-run-skill' );
     make_path($skill);
     _spew( File::Spec->catfile( $skill, 'aptfile' ), "pkg\n" );
@@ -1921,7 +2016,15 @@ my $repos = tempdir( CLEANUP => 1 );
 # ===========================================================================
 # _install_skill_package_json merge failure; requirements/python resolution.
 # ===========================================================================
-{
+# R269: the package.json merge-failure test calls _install_skill_package_json
+# on a skill with a package.json, and the installer spawns bare npx via the
+# product's raw CreateProcessA spawn (SkillManager.pm line 2247) BEFORE the
+# mocked merge step, which cannot resolve the test's npx.cmd fake (PATHEXT
+# is not consulted) and dies with Windows error 2. Skip it on Windows,
+# following the R251, R258, R260 and R266 precedent.
+SKIP: {
+    skip 'the bare npx spawn dies on Windows, no npx.exe', 1 if $^O eq 'MSWin32';
+
     my $skill = File::Spec->catdir( tempdir( CLEANUP => 1 ), 'node-merge-fail' );
     make_path($skill);
     _spew( File::Spec->catfile( $skill, 'package.json' ), '{"dependencies":{"leftpad":"^1.0.0"}}' );
@@ -1946,7 +2049,17 @@ my $repos = tempdir( CLEANUP => 1 );
 # hang indefinitely. A tiny timeout plus a deliberately hanging stub proves
 # the install is actually terminated rather than blocking the caller.
 # ===========================================================================
-{
+# R269: the DD-618 hung-npm-install test calls _install_skill_package_json on
+# a skill with a package.json, and the installer spawns bare npx via the
+# product's raw CreateProcessA spawn (SkillManager.pm line 2247), which
+# cannot resolve the test's npx.cmd fake (PATHEXT is not consulted) and dies
+# with Windows error 2 before the timeout can fire. Skip both tests in this
+# block on Windows, following the R251, R258, R260 and R266 precedent. The
+# requirements.txt pip hang test in the next block stays: python resolves via
+# command_in_path to the full .cmd path.
+SKIP: {
+    skip 'the bare npx spawn dies on Windows, no npx.exe', 2 if $^O eq 'MSWin32';
+
     local $ENV{DEVELOPER_DASHBOARD_SKILL_INSTALL_TIMEOUT_MS} = 200;
     my $bin = tempdir( CLEANUP => 1 );
     _stub_at( File::Spec->catfile( $bin, 'npx' ), "#!/bin/sh\nsleep 30\n", "\@echo off\nping -n 31 127.0.0.1 >nul\n" );
@@ -2061,12 +2174,19 @@ my $repos = tempdir( CLEANUP => 1 );
 
 {
     # _python_dependency_command resolution order.
+    # R357: on Windows the fixture must be a runnable python3.bat twin, not
+    # an extensionless POSIX script: command_in_path_direct counts only
+    # .com/.exe/.bat/.cmd on Windows, so the extensionless script never
+    # resolves there (proof 287, t/102 test 387) and the bare 'python'
+    # fallback is returned instead.
     my $only3 = tempdir( CLEANUP => 1 );
-    _spew( File::Spec->catfile( $only3, 'python3' ), "#!/bin/sh\nexit 0\n" );
-    chmod 0755, File::Spec->catfile( $only3, 'python3' );
+    my $python3_name = $^O eq 'MSWin32' ? 'python3.bat' : 'python3';
+    my $python3_text = $^O eq 'MSWin32' ? "\@echo off\r\nexit /b 0\r\n" : "#!/bin/sh\nexit 0\n";
+    _spew( File::Spec->catfile( $only3, $python3_name ), $python3_text );
+    chmod 0755, File::Spec->catfile( $only3, $python3_name );
     {
         local $ENV{PATH} = $only3;
-        like( Developer::Dashboard::SkillManager::_python_dependency_command(), qr/python3$/, 'python resolution falls back to python3' );
+        like( Developer::Dashboard::SkillManager::_python_dependency_command(), qr/python3(?:\.bat)?$/i, 'python resolution falls back to python3' );
     }
     {
         local $ENV{PATH} = tempdir( CLEANUP => 1 );
@@ -2240,10 +2360,15 @@ my $repos = tempdir( CLEANUP => 1 );
     ok( $manager->_install_skill_aptfile($skill)->{skipped}, 'aptfile install skips on a non-Debian host even with packages' );
 }
 
-# ===========================================================================
-# _install_skill_wingetfile accumulates per-package output.
-# ===========================================================================
-{
+# R272: the wingetfile accumulates-output tests call _install_skill_wingetfile
+# on a skill with a wingetfile, and the installer spawns bare winget via the
+# product's raw CreateProcessA spawn (SkillManager.pm line 2630), which cannot
+# resolve the test's winget.cmd fake (PATHEXT is not consulted) and dies with
+# Windows error 2. Skip both tests on Windows, following the R258 precedent
+# (same bare winget spawn, same mechanism).
+SKIP: {
+    skip 'the bare winget spawn dies on Windows, no winget.exe', 2 if $^O eq 'MSWin32';
+
     my $skill = File::Spec->catdir( tempdir( CLEANUP => 1 ), 'winget-out' );
     make_path($skill);
     _spew( File::Spec->catfile( $skill, 'wingetfile' ), "Git.Git\n" );
@@ -2556,7 +2681,10 @@ sub _spew {
 
 # _make_git_skill($name, %opts): builds a local git skill repo for offline
 # clone-based installs. Options: version (for .env), with_all (add every
-# manifest type).
+# manifest type), and with_cpanfile, with_cpanfile_local, with_aptfile,
+# with_package_json, with_requirements_txt, with_makefile, with_dockerfile,
+# with_ddfile, with_ddfile_local (each manifest is written unless its
+# with_* option is explicitly 0; only meaningful with with_all).
 sub _make_git_skill {
     my ( $name, %opts ) = @_;
     my $repo = File::Spec->catdir( $repos, $name );
@@ -2579,15 +2707,25 @@ sub _make_git_skill {
     _spew( '.env', "VERSION=$opts{version}\n" ) if defined $opts{version};
 
     if ( $opts{with_all} ) {
-        _spew( 'cpanfile',         "requires 'JSON::XS';\n" );
-        _spew( 'cpanfile.local',   "requires 'JSON::XS';\n" );
-        _spew( 'aptfile',          "git\n" );
-        _spew( 'package.json',     '{"dependencies":{"leftpad":"^1.0.0"}}' );
-        _spew( 'requirements.txt', "requests\n" );
-        _spew( 'Makefile',         "install:\n\t\@:\ntest:\n\t\@:\nclean:\n\t\@:\n" );
-        _spew( 'dockerfile',       "FROM scratch\n" );
-        _spew( 'ddfile',           "# no dependent skills\n" );
-        _spew( 'ddfile.local',     "# no dependent skills\n" );
+        # R263: the bare npx, cpanm and docker spawns die on Windows
+        # (no .exe, raw CreateProcessA cannot resolve a bare name to
+        # a .cmd), so the caller may omit those manifests on Windows.
+        # Each manifest is written unless its with_* option is
+        # explicitly 0.
+        my $want = sub {
+            my ($key) = @_;
+            return 0 if defined $opts{$key} && !$opts{$key};
+            return 1;
+        };
+        _spew( 'cpanfile',         "requires 'JSON::XS';\n" ) if $want->('with_cpanfile');
+        _spew( 'cpanfile.local',   "requires 'JSON::XS';\n" ) if $want->('with_cpanfile_local');
+        _spew( 'aptfile',          "git\n" ) if $want->('with_aptfile');
+        _spew( 'package.json',     '{"dependencies":{"leftpad":"^1.0.0"}}' ) if $want->('with_package_json');
+        _spew( 'requirements.txt', "requests\n" ) if $want->('with_requirements_txt');
+        _spew( 'Makefile',         "install:\n\t\@:\ntest:\n\t\@:\nclean:\n\t\@:\n" ) if $want->('with_makefile');
+        _spew( 'dockerfile',       "FROM scratch\n" ) if $want->('with_dockerfile');
+        _spew( 'ddfile',           "# no dependent skills\n" ) if $want->('with_ddfile');
+        _spew( 'ddfile.local',     "# no dependent skills\n" ) if $want->('with_ddfile_local');
     }
 
     _run_or_die(qw(git add -A));

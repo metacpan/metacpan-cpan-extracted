@@ -1,5 +1,15 @@
 Revision history for Perl extension Cache::FastMmap.
 
+1.67 Wed Dec 2 2026
+  - Fix a race when several processes create the same missing
+    share file at once. One could remove the file while another
+    was still filling it, so the other failed with "Open of share
+    file ... No such file or directory" (or "Create of share file
+    ... File exists"), and a process could also open a file whose
+    pages weren't initialised yet. A new share file is now written
+    complete under a temporary name and hard linked into place,
+    so every process ends up using the same complete file.
+
 1.66 Sun Sep 20 2026
   - Test fixes only, from cpantesters reports on 1.65:
     t/26.t forks, so skip it on Windows; it also damaged pages

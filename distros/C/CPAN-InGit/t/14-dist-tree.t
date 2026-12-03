@@ -3,12 +3,12 @@ use lib "$FindBin::Bin/lib";
 use Test2AndUtils;
 use Archive::Tar;
 use File::Temp;
-use Git::Raw;
 use IO::Compress::Gzip 'gzip';
 use JSON::PP;
 use POSIX 'strftime';
 use CPAN::InGit;
 use CPAN::InGit::DistTree;
+use Git::Raw;
 use v5.36;
 
 # Build a .tar.gz from  path => $content | [ $content, $mode ] | { link => $target }

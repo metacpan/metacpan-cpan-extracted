@@ -2,7 +2,7 @@ package DBIx::QuickORM::Process::BuildSchema;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Carp qw/croak/;
 use Scalar::Util qw/blessed/;
@@ -31,60 +31,59 @@ DBIx::QuickORM::Process::BuildSchema - Turn table definitions into the SQL that 
 
 =head1 DESCRIPTION
 
-Takes the tables an ORM class defines for schema building and a dialect, and
-gives the statements that create them on that database, in an order that
-works: every table after the tables its foreign keys name, and the views
-after every table, each after the views it reads. Keys between
-tables that reference each other are added after all the tables, with
-C<ALTER TABLE>, which SQLite and DuckDB cannot do, so they croak there.
+This module is internal to this distribution. It does the schema building behind C<build_sql()> in L<DBIx::QuickORM::ORM>.
 
-Use it through C<build_sql> and C<deploy> on an ORM class (see
-L<DBIx::QuickORM::ORM>).
-
-=head1 SYNOPSIS
-
-    my $build = DBIx::QuickORM::Process::BuildSchema->new(
-        dialect => DBIx::QuickORM::Dialect->for_name('postgresql'),
-        tables  => [map { DBIx::QuickORM::DSL->table_schema($_) } @table_classes],
-    );
-    my @sql = $build->statements;
-
-=head1 ATTRIBUTES
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
 =item $dialect = $build->dialect
 
-The L<DBIx::QuickORM::Dialect> object to write SQL for. Required.
+Returns the L<DBIx::QuickORM::Dialect> the SQL is written for.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The C<dialect> argument to C<new()> is required.
+
+=back
 
 =item \@tables = $build->tables
 
-What L<DBIx::QuickORM::DSL>'s C<table_schema> gives for each table class:
-C<< {name => $table, spec => \%spec} >> from a C<schema> block,
-C<< {name => $view, view => {sql => $sql, depends => \@names}} >> from one
-giving C<view_sql>, or C<< {name => $table, sql => $sql, depends => \@tables} >>
-from C<schema_sql>.
-Required.
+Returns an arrayref of the table and view definitions to build, as C<table_schema()> in L<DBIx::QuickORM::DSL> returns them.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The C<tables> argument to C<new()> is required.
+
+=item 2.
+
+Each entry is C<< {name => $name, spec => \%spec} >> from a C<schema> block, C<< {name => $name, view => \%view} >> from one that gives C<view_sql>, or C<< {name => $name, raw => \@entries} >> from C<schema_sql>.
+
+=back
 
 =item \%spec = $build->orm
 
-What the C<schema> block inside the ORM's C<orm> block describes, as
-L<DBIx::QuickORM::SchemaBuilder::ORM>'s C<spec>, or undef: its settings,
-extensions, and SQL go around the tables.
+Returns the C<spec()> hashref of the C<orm> block's C<schema> block (L<DBIx::QuickORM::SchemaBuilder::ORM>), or undef if there is none. The hashref holds the settings, extensions, C<header>, and C<footer>.
 
 =item $class = $build->namespace
 
-The ORM class whose enums (L<DBIx::QuickORM::DSL>'s C<enum>) a column's
-C<enum> names, or undef for none.
+Returns the name of the ORM class that defines the enums a column's C<enum> names, or undef if there is none.
 
 =item $bool = $build->pretty
 
-Writes each table's columns and constraints on lines of their own.
+Returns true if each column and constraint is written on a line of its own.
 
 =item $class = $build->types
 
-The class whose C<require_type> loads field types, the ORM class. Default
-L<DBIx::QuickORM>.
+Returns the name of the class whose C<require_type()> loads field types, which is L<DBIx::QuickORM> unless another was given.
 
 =back
 
@@ -99,7 +98,7 @@ sub init {
     $self->{+ONE_OFF} = {};
 }
 
-=head1 PUBLIC METHODS
+=pod
 
 =over 4
 
@@ -107,14 +106,30 @@ sub init {
 
 =item @groups = $build->groups
 
-The statements, in order, or the same as arrayrefs in groups: the ORM's
-statements and the named enums the tables use before the tables, each table
-with its one-off enums, sequences, and indexes, the keys added afterwards,
-each view, and the ORM's SQL given C<after>. Empty groups are left out.
-Croaks for two definitions of one table, a column type or collation missing
-for the database, an enum nothing defines, raw SQL missing for it, a cycle
-among raw SQL tables, or keys between tables that reference each other on a
-database that cannot add them later.
+C<statements()> returns the statements in an order that works. C<groups()>
+returns the same statements as arrayrefs, in groups.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The order is: the C<orm> block's settings, extensions, named enums, and C<header>, then each table (with its one-off enums, sequences, and indexes), the foreign keys added later, each view, and the C<orm> block's C<footer>.
+
+=item 2.
+
+A table comes after the tables its foreign keys name, a view after the views it reads.
+
+=item 3.
+
+Foreign keys between tables that reference each other are added with C<ALTER TABLE> after every table is created. SQLite and DuckDB cannot add them that way, so building croaks there.
+
+=item 4.
+
+Croaks if a table is defined twice, a type or collation is missing for the database, a column names an enum that nothing defines, raw SQL is missing for the database, or raw SQL tables or views form a cycle.
+
+=back
 
 =back
 
@@ -186,8 +201,7 @@ sub groups {
 
 =item @sql = $build->enum_statements
 
-The statements that create the named enums every builder table uses, sorted
-by name: what C<groups> puts before the tables, alone.
+Returns the statements that create the named enums the tables use, sorted by name.
 
 =back
 
@@ -227,10 +241,10 @@ sub _pick_items {
         }
 
         my ($kind,  $entries) = $t->{view} ? ('view', $t->{view}->{entries}) : ('table', $t->{raw});
-        my ($entry, $sql)     = $self->_pick_entry($entries) or croak "The $kind '$name' gives no SQL for $on: give it, or '" . lc($dialect->name) . " => undef' to build without it there";
-        next unless defined $sql;    # not on this dialect
+        my ($entry, $sql)     = $self->_pick_entry($entries) or croak "The $kind '$name' gives no SQL for $on. Give SQL for it, or '" . lc($dialect->name) . " => undef' to build without it there";
+        next unless defined $sql;                  # not on this dialect
         $sql = $$sql if ref($sql) eq 'SCALAR';
-        $sql =~ s/;\s*\z// unless ref $sql;
+        $sql =~ s/\s*;?\s*\z// unless ref $sql;    # a heredoc ends in a newline
 
         if ($kind eq 'view') {
             $views{$name} = {sql => $sql, depends => $entry->{depends}, columns => $entry->{columns}};
@@ -264,14 +278,15 @@ sub _orm_statements {
         (map { $dialect->extension_sql($_) } @{$orm->{extensions} // []}),
         $self->_enum_sql,
     );
-    my @after;
-    for my $item (@{$orm->{sql} // []}) {
-        my ($found, $sql) = $dialect->pick_entry($item->{sql});
-        next unless defined $sql;    # SQL for other databases only
-        $sql = $$sql if ref $sql;
-        push @{$item->{after} ? \@after : \@before} => $sql =~ s/;\s*\z//r;
-    }
-    return (\@before, \@after);
+    # A dialect with no entry skips it: such SQL is for other databases only.
+    my $pick = sub {
+        map {
+            my (undef, $sql) = $dialect->pick_entry($_);
+            defined($sql) ? (ref($sql) ? $$sql : $sql) =~ s/\s*;?\s*\z//r : ();
+        } @_;
+    };
+    push @before => $pick->(@{$orm->{header} // []});
+    return (\@before, [$pick->(@{$orm->{footer} // []})]);
 }
 
 sub _view_statements {
@@ -315,18 +330,29 @@ sub _view_order {
 
 =item \%tables = $build->map_tables
 
-The map the definitions describe, as the tables of a L<DBIx::QuickORM::Map>,
-before the ORM's setup: a record for each table a C<schema> block describes
-and each view built from a handle. Tables and views given as SQL are left
-out. A column given as SQL gets the facts of the type its SQL starts with,
-and no fill facts.
+Returns the tables of the L<DBIx::QuickORM::Map> that the definitions describe, before the ORM's setup.
 
-A field record holds the dialect's C<field_facts> for its column type, with
-C<db_fills> for a default, identity, generated column, or rowid alias, and
-C<db_refuses_value> for a generated column. A table holds its C<pk>, its
-C<unique> keys (each sorted, the primary key not repeated), and its C<fk>
-links. A view built from a handle holds the fields it selects, with no fill
-facts, and C<view> set to 1.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The result holds a record for each table a C<schema> block describes and each view built from a handle. Tables and views given as SQL are left out.
+
+=item 2.
+
+Each field gets the facts that C<field_facts()> on the dialect gives for its type. Its C<db_fills> and C<db_refuses_value> facts come from the column's default, identity, or generated expression.
+
+=item 3.
+
+If a column is given as SQL, its field gets the facts of the type the SQL starts with, and no fill facts.
+
+=item 4.
+
+A view's field gets the facts of the source field it selects, or of its type in the view's C<columns>. Croaks for any other view field.
+
+=back
 
 =back
 
@@ -403,7 +429,7 @@ sub _handle_view {
     my $h = $view->{sql}->($orm);
     croak "The view '$name' gives a code reference, which must return a handle of the ORM it is given" unless blessed($h) && $h->isa('DBIx::QuickORM::Handle');
     my $source = $h->source;
-    croak "The view '$name' is built from a handle on a query, whose columns cannot be traced; give it as SQL" if $source->isa('DBIx::QuickORM::Source::Query');
+    croak "The view '$name' is built from a handle on a query, whose columns cannot be traced. Give it as SQL" if $source->isa('DBIx::QuickORM::Source::Query');
 
     my ($src, $sql, $binds) = $orm->_temp_select(view_sql => $h, 0);
     my $select = $orm->connection->inline_binds($src, $sql, $binds);
@@ -431,76 +457,10 @@ sub _handle_view {
         }
         $record{$column} = {%rec, table => $name, name => $column};
     }
-    croak "The view '$name' selects " . join(', ' => map { "'$_'" } @missing) . ", which no table field gives: give the column type in 'columns'" if @missing;
+    croak "The view '$name' selects " . join(', ' => map { "'$_'" } @missing) . ", which no table column gives. Give the column type in 'columns'" if @missing;
 
     return ($select, {fields => \%record, pk => undef, unique => [], fk => {}, view => 1});
 }
-
-=head1 PRIVATE METHODS
-
-=over 4
-
-=item @fks = $build->_foreign_keys(\%spec)
-
-The table's foreign keys: one for each column's C<references> (with its
-C<on_delete> and C<on_update>), then those from C<add_foreign_key>.
-
-=item @names = $build->_view_order(\%views)
-
-The views' names, each after the views it depends on. Croaks for views that
-depend on each other.
-
-=item \%record = $build->_table_record($name, \%resolved_spec)
-
-=item ($select_sql, \%record) = $build->_handle_view($name, \%view, \%tables)
-
-A table's map record, and a view built from a handle: the code gets an
-offline ORM of the C<types> class over the tables so far, its handle's
-C<SELECT> has its binds written in, and the record holds the columns it
-selects. A column that is one source field keeps that field's facts, a
-column in the view's C<columns> gets that column type's, and any other
-croaks.
-
-=item ($tables, $views) = $build->_items
-
-=item ($tables, $views) = $build->_pick_items
-
-=item ($entry, $sql) = $build->_pick_entry(\@entries)
-
-The tables and views for the dialect: builder tables as given, raw tables
-and views from the entry for the dialect (the exact one, then C<any_mysql>,
-then C<any>, across every call's entries), left out where that entry is
-undef. Croaks for a name defined twice, or a raw table or view with no entry
-for the dialect.
-
-=item @sql = $build->_enum_sql
-
-The C<CREATE TYPE> statements of the named enums recorded so far.
-
-=item (\@before, \@after) = $build->_orm_statements
-
-The ORM's settings, extensions, the named enums the tables use (sorted by
-name), and its SQL without C<after>, which go before the tables, and its SQL with C<after>, which goes last. SQL with
-no entry for the database is left out.
-
-=item @sql = $build->_view_statements(\%views)
-
-The C<CREATE VIEW> statements, each view after the views it depends on.
-Croaks for views that depend on each other, or a query missing for the
-database.
-
-=item \%spec = $build->_resolve(\%spec, $table)
-
-A copy of the spec with each column's type loaded and its C<db_type> and
-C<collate> chosen for the dialect. An enum column gets the dialect's enum
-column, and its check, where the dialect gives one, joins the table's. Its
-enum is recorded: a named one for the statements before the tables (two
-enums of one name with different values croak), a one-off one, named
-C<${table}_enum_N>, for the table's own statements.
-
-=back
-
-=cut
 
 sub _foreign_keys {
     my $self = shift;

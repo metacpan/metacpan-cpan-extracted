@@ -3,7 +3,7 @@ package RmlUi::Application;
 use strict;
 use warnings;
 
-our $VERSION = '0.02';
+our $VERSION = '0.03';
 use Carp qw(croak);
 
 sub new {
@@ -37,12 +37,16 @@ sub context {
 
 sub load_document {
     my ($self, @args) = @_;
-    return $self->context->load_document(@args) or croak "Cannot load RmlUi document";
+    my $document = $self->context->load_document(@args)
+        or croak "Cannot load RmlUi document";
+    return $document;
 }
 
 sub load_document_from_string {
     my ($self, @args) = @_;
-    return $self->context->load_document_from_string(@args) or croak "Cannot load RmlUi document";
+    my $document = $self->context->load_document_from_string(@args)
+        or croak "Cannot load RmlUi document";
+    return $document;
 }
 
 sub quit {

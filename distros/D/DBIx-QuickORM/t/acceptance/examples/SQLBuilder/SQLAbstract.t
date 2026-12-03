@@ -34,11 +34,14 @@ do_for_pg {
     # $sql:   SELECT * FROM "users" WHERE ( "name" = ? ) LIMIT 10
     # $binds: [['name', 'bob']]
 
-    {
+    is($sql,   'SELECT * FROM "users" WHERE ( "name" = ? ) LIMIT 10', "SYNOPSIS: the SQL");
+    is($binds, [['name', 'bob']],                                     "SYNOPSIS: the binds");
 
-        isa_ok($builder, ['DBIx::QuickORM::SQLBuilder::SQLAbstract'], "the ORM built the named class");
-        is($sql,   'SELECT * FROM "users" WHERE ( "name" = ? ) LIMIT 10', "SYNOPSIS: the SQL");
-        is($binds, [['name', 'bob']],                                     "SYNOPSIS: the binds");
+    # new
+    {
+        my $builder = DBIx::QuickORM::SQLBuilder::SQLAbstract->new;
+
+        isa_ok($builder, ['DBIx::QuickORM::SQLBuilder::SQLAbstract'], "a builder");
     }
 
     # select
@@ -61,31 +64,23 @@ do_for_pg {
         #       GROUP BY "user_id" HAVING ( count("id") > ? ) ORDER BY "posts" DESC
         #       LIMIT 9223372036854775807 OFFSET 5
         # $binds: [['posts', 1]]
-        # the LIMIT: an offset without a limit gets the largest 64-bit integer,
-        # since some databases take an OFFSET only after a LIMIT
 
         is(
             $sql,
             'SELECT count("id") AS "posts", "user_id" AS "user_id" FROM "posts" GROUP BY "user_id" HAVING ( count("id") > ? ) ORDER BY "posts" DESC LIMIT 9223372036854775807 OFFSET 5',
-            "select: computed columns, grouping, having, order, and offset",
+            "select: the SQL",
         );
-        is($binds, [['posts', 1]], "select: the having's bind");
+        is($binds, [['posts', 1]], "select: the binds");
     }
 
-    # count / delete
+    # count
     {
-        my ($count_sql, $count_binds) = $builder->count($users, $dialect, where => {name => 'bob'});
-        # SELECT COUNT(*) AS count FROM "users" WHERE ( "name" = ? )
-        # [['name', 'bob']]
+        my ($sql, $binds) = $builder->count($users, $dialect, where => {name => 'bob'});
+        # $sql:   SELECT COUNT(*) AS count FROM "users" WHERE ( "name" = ? )
+        # $binds: [['name', 'bob']]
 
-        my ($delete_sql, $delete_binds) = $builder->delete($users, $dialect, where => {name => 'bob'});
-        # DELETE FROM "users" WHERE ( "name" = ? )
-        # [['name', 'bob']]
-
-        is($count_sql,    'SELECT COUNT(*) AS count FROM "users" WHERE ( "name" = ? )', "count: the SQL");
-        is($count_binds,  [['name', 'bob']],                                            "count: the binds");
-        is($delete_sql,   'DELETE FROM "users" WHERE ( "name" = ? )',                   "delete: the SQL");
-        is($delete_binds, [['name', 'bob']],                                            "delete: the binds");
+        is($sql,   'SELECT COUNT(*) AS count FROM "users" WHERE ( "name" = ? )', "count: the SQL");
+        is($binds, [['name', 'bob']],                                            "count: the binds");
     }
 
     # update
@@ -105,6 +100,16 @@ do_for_pg {
         is($binds, [[undef, 1], ['id', 7]],                                     "update: the binds");
     }
 
+    # delete
+    {
+        my ($sql, $binds) = $builder->delete($users, $dialect, where => {name => 'bob'});
+        # $sql:   DELETE FROM "users" WHERE ( "name" = ? )
+        # $binds: [['name', 'bob']]
+
+        is($sql,   'DELETE FROM "users" WHERE ( "name" = ? )', "delete: the SQL");
+        is($binds, [['name', 'bob']],                          "delete: the binds");
+    }
+
     # combine_where
     {
         my $both = $builder->combine_where(
@@ -119,10 +124,20 @@ do_for_pg {
             left  => {name => 'Bob'},
             right => {},
         );
-        # {}: an empty side matches every row
+        # {}
 
         is($both, {-and => [{name => 'Bob'}, \['( id > 10 OR id < 5 )']]}, "combine_where: a string side is grouped");
-        is($any,  {},                                                       "combine_where: an empty side under or");
+        is($any,  {},                                                      "combine_where: an empty side under or");
+    }
+
+    # sqla
+    {
+        my ($sql, @binds) = $builder->sqla($dialect)->where({name => 'bob'});
+        # $sql:   ' WHERE ( "name" = ? )'
+        # @binds: (['name', 'bob'])
+
+        is($sql,    ' WHERE ( "name" = ? )', "sqla: the SQL");
+        is(\@binds, [['name', 'bob']],       "sqla: the binds");
     }
 
     # convert_where

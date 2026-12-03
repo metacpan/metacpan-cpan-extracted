@@ -37,7 +37,8 @@ do_for_all_dbs {
         is($names->($h->where({-or => [{id => inflated($UUID)}, {id => inflated($OTHER)}]})), ['a', 'b'], "under -or");
         is($names->($h->where({id => {-in => [inflated($UUID), inflated($OTHER)]}})),         ['a', 'b'], "inside -in");
         is($names->($h->where({id => {'!=' => inflated($UUID)}})),                            ['b'],      "under an operator");
-        is($names->($h->where({id => $UUID})),                                                [],         "An unmarked where value is sent as given, so a UUID string does not match bytes");
+        is($names->($h->where({id => $UUID})),                                                ['a'],      "An unmarked UUID string is deflated too, since UUID deflates query values");
+        is($names->($h->where({id => $BYTES})),                                               ['a'],      "and unmarked bytes are sent as given");
         is($names->($h->where({id => raw($BYTES)})),                                          ['a'],      "raw() bytes do");
         is($names->($h->where({id => binary($BYTES)})),                                       ['a'],      "and binary() bytes");
         is($names->($h->where(\['id = ?', [token => binary($BYTES)]])),                       ['a'],      "binary() inside literal SQL under a name that is not a field");

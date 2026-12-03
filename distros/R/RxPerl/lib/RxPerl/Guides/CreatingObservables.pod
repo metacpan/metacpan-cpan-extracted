@@ -24,7 +24,7 @@ be processed during observable completion or when it throws an error.
         my $timer = Mojo::IOLoop->timer(5, sub {
             my $temperature = get_temperature_from_sensor();
             $subscriber->next($temperature);
-        };
+        });
 
         return sub {
             Mojo::IOLoop->remove($timer);

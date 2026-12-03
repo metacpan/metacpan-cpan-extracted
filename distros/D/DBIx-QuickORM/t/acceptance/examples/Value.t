@@ -12,15 +12,10 @@ use DBIx::QuickORM::Test::Examples;
 
 do_for_pg {
     my ($db) = @_;
-    $db->connect->do($SCHEMA);
-    $db->connect->do("CREATE TABLE files (id SERIAL PRIMARY KEY, data BYTEA)");
-    $db->connect->do("CREATE TABLE labels (id SERIAL PRIMARY KEY, tags TEXT[])");
+    $db->connect->do($EXTENDED_SCHEMA);
     my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
 
-    my $bytes = "\x00\xff\x01";
-    $orm->insert(files => {data => $bytes});
-    $orm->insert(files => {data => "\x02"});
-
+    # SYNOPSIS
     use DBIx::QuickORM::Value qw/raw inflated binary sql/;
 
     my $ann = $orm->insert(
@@ -31,7 +26,7 @@ do_for_pg {
         },
     );
 
-    # Every value is in database form (raw => 1) except prefs, which still needs deflating.
+    # raw => 1: every value is in database form, except prefs
     $orm->insert(
         users => {
             name    => 'Bo',
@@ -41,22 +36,53 @@ do_for_pg {
         raw => 1,
     );
 
-    my @today = $orm->handle('users')->where({created => {'>=' => sql('CURRENT_DATE')}})->all;
-
-    # A query knows no field types, so mark a binary value (files has a BYTEA data column).
-    my @same = $orm->handle(\'SELECT * FROM files')->where({data => binary($bytes)})->all;
-
-    is($ann->raw_field('prefs'),                                           '{"theme":"dark"}', "raw() sends a value as given");
+    is($ann->field('prefs'),                                               {theme => 'dark'},  "raw() sends a value as given");
     is($orm->handle('users')->where({name => 'Bo'})->only->field('prefs'), {theme => 'light'}, "inflated() deflates even under raw => 1");
-    is(scalar(@today),                                                     1,                  "sql() in a where, and in an insert");
-    is([map { $_->field("id") } @same],                                    [1],                "binary() binds as binary");
+
+    # kind, value, binds
+    {
+        my $marker = sql('views + ?', 10);
+        is([$marker->kind, $marker->value, $marker->binds], ['sql', 'views + ?', [10]], "the getters");
+    }
 
     # raw
     {
-        # tags is a TEXT[] column of a labels table
-        my $label = $orm->insert(labels => {tags => raw(['perl', 'orm'])});
+        my $raw = $orm->insert(
+            users => {
+                name  => 'Cy',
+                prefs => raw('{"theme":"dark"}'),
+            },
+        );
 
-        is($label->field('tags'), ['perl', 'orm'], "raw() sends an arrayref to a field without a type");
+        is($raw->field('prefs'), {theme => 'dark'}, "sent as given");
+    }
+
+    # inflated
+    {
+        use DateTime;
+
+        # raw => 1 sends the name as given, and inflated() still deflates the DateTime
+        my $cal = $orm->insert(
+            users => {
+                name    => 'Cal',
+                created => inflated(DateTime->new(year => 2024, month => 1, day => 2)),
+            },
+            raw => 1,
+        );
+
+        is($cal->field('created')->datetime_ref->ymd, '2024-01-02', "the DateTime is deflated under raw => 1");
+    }
+
+    # binary
+    {
+        my $bytes = "\x00\xff\x01";
+        $orm->insert(files => {name => 'a', data => $bytes});
+        $orm->insert(files => {name => 'b', data => "\x02"});
+
+        # a query knows no field types (files.data is a binary field)
+        my @same = $orm->handle(\'SELECT * FROM files')->where({data => binary($bytes)})->all;
+
+        is([map { $_->field("id") } @same], [1], "binary() binds as binary");
     }
 
     # sql
@@ -66,21 +92,10 @@ do_for_pg {
         $post->update({views => sql('views + ?', 10)});
         my $views = $post->field('views');    # 10 more than before
 
-        is($views, 15, "sql() with a bind, in a change: 5 + 10");
-    }
+        my @today = $orm->handle('users')->where({created => {'>=' => sql('CURRENT_DATE')}})->all;
 
-    # inflated
-    {
-        $orm->insert(users => {name => 'Long ago', created => '2000-01-01 00:00:00'});
-
-        use DateTime;
-
-        # A where value is sent as given, so mark one to deflate it.
-        my $cutoff = DateTime->now->subtract(days => 30);
-        my @recent = $orm->handle('users')->where({created => {'>=' => inflated($cutoff)}})->all;
-
-        ok(!(grep { $_->field('name') eq 'Long ago' } @recent), "the old row is left out");
-        ok(scalar(@recent), "the recent ones are found");
+        is($views,                                  15,            "sql() with a bind, in a change: 5 + 10");
+        is([sort map { $_->field('name') } @today], ['Ann', 'Cy'], "sql() in a where");
     }
 };
 

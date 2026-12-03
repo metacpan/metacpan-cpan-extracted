@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Secret;
-$Bitcoin::Crypto::Secret::VERSION = '4.005';
+$Bitcoin::Crypto::Secret::VERSION = '4.006';
 use v5.14;
 use warnings;
 

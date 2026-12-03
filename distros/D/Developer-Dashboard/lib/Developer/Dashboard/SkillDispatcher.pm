@@ -3,12 +3,13 @@ package Developer::Dashboard::SkillDispatcher;
 use strict;
 use warnings;
 
-our $VERSION = '6.31';
+our $VERSION = '6.33';
 
 use Config ();
 use Developer::Dashboard::DirEntries qw(sorted_dir_entries);
 use IPC::Open3 qw(open3);
 use File::Spec;
+use IO::Handle ();
 use IO::Select;
 use JSON::XS qw(encode_json decode_json);
 use Capture::Tiny qw(capture);
@@ -369,6 +370,44 @@ sub _run_child_command_streaming {
     my $stdout;
     my ( $stdout_text, $stderr_text ) = ( '', '' );
     my $pid;
+
+    # On Windows the drain resolves the child pipes with
+    # Win32API::File::GetOsFHandle, and that call cannot resolve the pipes
+    # open3 creates: the drain returns 0 and the select fallback reads
+    # nothing (Windows select cannot see pipes), so the child's output
+    # arrives empty even though the child runs and exits 0. Create the
+    # pipes here instead, exactly as t/1009 proves the drain with, keeping
+    # the read ends for the drain. The child is connected to them by
+    # _spawn_streaming_child, not by open3: open3's DO_SPAWN path never
+    # connects the child to the pipes (R211), so the dup form is gone.
+    # The three ends the child needs are made inheritable first: a pipe
+    # end Perl creates is not inherited by a spawned child, so without
+    # this the child runs and exits 0 with its output reaching nothing,
+    # which is the empty drain 233 showed on section 9 (R213 Group 1).
+    # Only those ends are flagged; the read ends and the stdin write end
+    # stay non-inheritable, so the child cannot hold them open and the
+    # read ends still see end of file when the child exits. The stdin
+    # pipe is only created for null mode: inherit mode leaves the
+    # parent's STDIN alone so the child reads the caller's stdin (t/21).
+    # Off Windows open3 keeps creating the pipes, as before.
+    # No binmode here: the R212 parent-side binmode is proven not to
+    # reach the child's fds (Faye Item 1, R213), so it is omitted.
+    my ( $stdout_write, $stderr_write, $stdin_read, $stdin_write );
+    if ( $^O eq 'MSWin32' ) {
+        pipe( $stdout, $stdout_write )
+          or die "Cannot pipe streaming stdout: $!\n";
+        pipe( $stderr, $stderr_write )
+          or die "Cannot pipe streaming stderr: $!\n";
+        if ( $stdin_mode eq 'null' ) {
+            pipe( $stdin_read, $stdin_write )
+              or die "Cannot pipe streaming stdin: $!\n";
+        }
+        for my $child_end ( $stdin_read, $stdout_write, $stderr_write ) {
+            next if !defined $child_end;
+            $self->_make_stream_handle_inheritable($child_end)
+              or die "Cannot make a streaming pipe inheritable by the child\n";
+        }
+    }
     {
         local %ENV = ( %ENV, %env );
         Developer::Dashboard::Runtime::Result::set_current($result_state);
@@ -382,9 +421,30 @@ sub _run_child_command_streaming {
             paths        => $self->{manager}{paths},
             skill_layers => \@skill_layers,
         );
-        $pid = open3( $stdin_spec, $stdout, $stderr, @command, @argv );
+        if ( $^O eq 'MSWin32' ) {
+            $pid = $self->_spawn_streaming_child(
+                $stdin_read, $stdout_write, $stderr_write,
+                [ @command, @argv ],
+            );
+        }
+        else {
+            $pid = open3( $stdin_spec, $stdout, $stderr, @command, @argv );
+        }
     }
     close $stdin_fh if $stdin_fh;
+
+    # The child inherited the write ends through the spawn above, so
+    # close this process's copies now: while any write end stays open the
+    # read ends never see end of file and the drain polls until the
+    # deadline. On other platforms these are undef and nothing closes.
+    # The stdin pipe ends close here too, so a null-mode child sees end
+    # of file on stdin at once.
+    if ( $^O eq 'MSWin32' ) {
+        close $stdin_read if defined $stdin_read;
+        close $stdin_write if defined $stdin_write;
+    }
+    close $stdout_write if defined $stdout_write;
+    close $stderr_write if defined $stderr_write;
 
     my $selector  = IO::Select->new( $stdout, $stderr );
     my $stdout_fd = fileno($stdout);
@@ -434,12 +494,205 @@ sub _run_child_command_streaming {
         }
     }
 
-    waitpid( $pid, 0 );
+    if ( $^O eq 'MSWin32' ) {
+        # The child was spawned through GoRoutine, and waitpid cannot
+        # see a GoRoutine child on Windows, so collect its exit code
+        # with wait_process, which also releases the kept handle.
+        # Report it through $? as a wait status, so the return below
+        # reads it the same way waitpid leaves it on other platforms.
+        require Developer::Dashboard::GoRoutine;
+        my $code = Developer::Dashboard::GoRoutine::wait_process($pid);
+        $? = $code << 8;
+    }
+    else {
+        waitpid( $pid, 0 );
+    }
     return {
         stdout    => $stdout_text,
         stderr    => $stderr_text,
         exit_code => $? >> 8,
     };
+}
+
+# _make_stream_handle_inheritable($fh)
+# Marks one pipe handle inheritable by a spawned child on Windows, so a
+# child spawned with the parent's standard handles redirected onto it
+# actually receives it. A pipe end Perl creates is not inherited by a
+# spawned child, which is why the R211 drain came back empty: the child
+# ran and exited 0 while its output reached nothing. The flag is set on
+# the real Win32 HANDLE behind the filehandle, taken from GetOsFHandle,
+# with SetHandleInformation from kernel32. Mirrors SkillManager's
+# helper of the same name. Input: one pipe filehandle.
+# Output: true when the handle is now inheritable, false when the Windows
+# primitive was unavailable or the call failed, in which case the caller
+# fails loudly instead of silently returning empty output.
+sub _make_stream_handle_inheritable {
+    my ( $self, $fh ) = @_;
+    return 0 if !defined $fh || !defined fileno($fh);
+    my $made = eval {
+        require Win32API::File;
+        require Win32::API;
+        my $handle = Win32API::File::GetOsFHandle($fh);
+        die "Could not resolve a Win32 HANDLE for a streaming pipe\n" if !defined $handle;
+        my $set = Win32::API->new( 'kernel32', 'SetHandleInformation', 'QII', 'I' );
+        die "Could not import SetHandleInformation from kernel32\n" if !defined $set;
+        $set->Call( $handle, 1, 1 ) ? 1 : 0;
+    };
+    return 0 if !$made;
+    return 1;
+}
+
+# _windows_command_line($command)
+# Builds one Windows command line string from an argv array reference,
+# with the standard MSVC quoting rules, exactly as GoRoutine's
+# dd_windows_command_line does in C: an argument is quoted when it is
+# empty or contains a space, tab, newline, vertical tab or double quote;
+# a backslash before a double quote is doubled with the quote escaped,
+# and trailing backslashes inside quotes are doubled before the closing
+# quote. Mirrors SkillManager's helper of the same name. Input: command
+# array reference. Output: command line string.
+sub _windows_command_line {
+    my ( $self, $command ) = @_;
+    my @parts;
+    for my $arg ( @{$command} ) {
+        my $quote = $arg eq '' || $arg =~ /[ \t\n\v"]/;
+        my $out = '';
+        $out .= '"' if $quote;
+        my $slashes = 0;
+        for my $ch ( split //, $arg ) {
+            if ( $ch eq '\\' ) {
+                $slashes++;
+                next;
+            }
+            if ( $ch eq '"' ) {
+                $out .= '\\' x ( $slashes * 2 );
+                $out .= '\\"';
+                $slashes = 0;
+                next;
+            }
+            $out .= '\\' x $slashes;
+            $slashes = 0;
+            $out .= $ch;
+        }
+        if ($quote) {
+            $out .= '\\' x ( $slashes * 2 );
+            $out .= '"';
+        }
+        else {
+            $out .= '\\' x $slashes;
+        }
+        push @parts, $out;
+    }
+    return join( ' ', @parts );
+}
+
+# _spawn_streaming_child($stdin_read, $stdout_write, $stderr_write, $command)
+# Spawns one streaming child on Windows with its standard handles connected
+# to the given CRT-backed pipe ends, with Win32::API CreateProcessA (R214).
+# The fdopen redirect plus GoRoutine spawn (R211) connects the child through
+# the parent's standard handles, and the child CRT creates new fds for the
+# inherited HANDLEs defaulting to O_TEXT, so the child's output gains an
+# extra trailing newline (R213 Group 3, 232 and 233). CreateProcessA hands
+# the raw pipe HANDLEs to the child directly in STARTUPINFO with
+# STARTF_USESTDHANDLES, with no parent standard handle redirect, so the
+# child side is the only side that touches the pipes. The handles were made
+# inheritable by the caller, and bInheritHandles is true. The child is
+# registered with GoRoutine _keep_spawn_handle so the GoRoutine wait and
+# termination API works, and the PROCESS_INFORMATION handles are closed
+# after registering. The stdin read end is undef for inherit mode, in which
+# case the parent's own STDIN handle is passed, so the child reads the
+# caller's stdin (t/21); a null-mode child gets the stdin pipe, which is
+# closed after the spawn so it sees end of file at once. No binmode is set
+# here: the R212 parent-side binmode is proven not to reach the child's
+# fds. Mirrors SkillManager's helper of the same name, with the stdin
+# handle conditional on the mode. Input: the stdin read end or undef, the
+# stdout and stderr write ends, and the command array reference.
+# Output: child process id integer. The caller closes its own copies of
+# the pipe ends after the spawn, exactly as for open3, and collects the
+# child with GoRoutine wait_process, because waitpid cannot see a
+# GoRoutine child on Windows.
+sub _spawn_streaming_child {
+    my ( $self, $stdin_read, $stdout_write, $stderr_write, $command ) = @_;
+
+    # Resolve the raw Win32 HANDLEs for the three child ends. The caller
+    # made the pipe ends inheritable already, so CreateProcessA with
+    # bInheritHandles true duplicates them into the child. In inherit mode
+    # the stdin read end is undef and the parent's own STDIN handle is
+    # passed instead, made inheritable first so the child receives it.
+    require Win32API::File;
+    require Win32::API;
+    my $h_in;
+    if ( defined $stdin_read ) {
+        $h_in = Win32API::File::GetOsFHandle($stdin_read);
+        die "Could not resolve a Win32 HANDLE for streaming stdin\n" if !defined $h_in;
+    }
+    else {
+        $self->_make_stream_handle_inheritable( \*STDIN )
+          or die "Cannot make the parent STDIN inheritable by the child\n";
+        $h_in = Win32API::File::GetOsFHandle( \*STDIN );
+        die "Could not resolve a Win32 HANDLE for streaming stdin\n" if !defined $h_in;
+    }
+    my $h_out = Win32API::File::GetOsFHandle($stdout_write);
+    die "Could not resolve a Win32 HANDLE for streaming stdout\n" if !defined $h_out;
+    my $h_err = Win32API::File::GetOsFHandle($stderr_write);
+    die "Could not resolve a Win32 HANDLE for streaming stderr\n" if !defined $h_err;
+
+    my $cmdline = $self->_windows_command_line($command);
+
+    # Build the STARTUPINFO struct with the raw pipe HANDLEs, and a blank
+    # PROCESS_INFORMATION struct for CreateProcessA to fill. The handle
+    # fields are the last three pointer-sized fields of STARTUPINFO, so
+    # their offsets depend on the pointer size: 64-bit packs them at 80,
+    # 88 and 96 in a 104-byte struct, 32-bit at 56, 60 and 64 in a
+    # 68-byte struct.
+    my $ptrsize = $Config::Config{ptrsize} || 8;
+    my ( $startup, $procinfo );
+    if ( $ptrsize == 8 ) {
+        $startup = pack( 'L x4 Q Q Q L L L L L L L L S S x4 Q Q Q Q',
+            104, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x100, 0, 0, 0,
+            $h_in, $h_out, $h_err );
+        $procinfo = "\0" x 24;
+    }
+    else {
+        $startup = pack( 'L L L L L L L L L L L L S S L L L L',
+            68, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x100, 0, 0, 0,
+            $h_in, $h_out, $h_err );
+        $procinfo = "\0" x 16;
+    }
+
+    my $create = Win32::API->new( 'kernel32', 'CreateProcessA', 'PPPPIIPPPP', 'I' );
+    die "Could not import CreateProcessA from kernel32\n" if !defined $create;
+    my $close = Win32::API->new( 'kernel32', 'CloseHandle', 'P', 'I' );
+    die "Could not import CloseHandle from kernel32\n" if !defined $close;
+
+    # CREATE_NO_WINDOW (0x08000000), matching GoRoutine's spawn: the
+    # child runs with no console window, and the parent's current
+    # directory is inherited.
+    my $ok = $create->Call( 0, $cmdline, 0, 0, 1, 0x08000000,
+        0, 0, $startup, $procinfo );
+    if ( !$ok ) {
+        my $get_error = Win32::API->new( 'kernel32', 'GetLastError', '', 'I' );
+        my $code = defined $get_error ? $get_error->Call() : 0;
+        die "Cannot spawn a streaming command with CreateProcessA (Windows error $code)\n";
+    }
+
+    # Read the child pid and the two handles out of PROCESS_INFORMATION,
+    # register the child with GoRoutine so the wait and termination API
+    # works, then close the PROCESS_INFORMATION handles: GoRoutine keeps
+    # its own handle opened by pid, so these are duplicates.
+    my ( $h_process, $h_thread, $pid );
+    if ( $ptrsize == 8 ) {
+        ( $h_process, $h_thread, $pid ) = unpack( 'Q Q L L', $procinfo );
+    }
+    else {
+        ( $h_process, $h_thread, $pid ) = unpack( 'L L L L', $procinfo );
+    }
+    die "CreateProcessA returned no child process id\n" if !$pid;
+    require Developer::Dashboard::GoRoutine;
+    Developer::Dashboard::GoRoutine::_keep_spawn_handle($pid);
+    $close->Call($h_process);
+    $close->Call($h_thread);
+    return $pid;
 }
 
 # _exec_resolved_command($cmd_path, $command, $args)

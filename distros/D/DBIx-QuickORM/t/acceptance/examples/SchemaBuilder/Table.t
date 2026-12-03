@@ -3,7 +3,7 @@ use Test2::Require::AuthorTesting;
 # This test runs copies of the code examples in lib/DBIx/QuickORM/SchemaBuilder/Table.pm. Whenever an example
 # there changes, change its copy here to match: t/acceptance/Examples.t fails while any example has no
 # copy in an example test.
-use Test2::V0;
+use Test2::V0 '!check';    # the DSL's schema keywords have a check keyword
 
 use lib 't/lib';
 
@@ -14,265 +14,146 @@ use DBIx::QuickORM::Test::Examples;
 ## no critic
 {
 
-    package My::App::Users;
-    use DBIx::QuickORM::DSL qw/:table :schema/;
-    table { name 'users' };
-
-    # the users table's schema block
-    schema {
-        my $t = shift;
-        $t->add_column('id', {
-            db_type     => 'integer',
-            identity    => 1,
-            primary_key => 1,
-        });
-        $t->add_column('name', \'text NOT NULL');
-        $t->add_column('email', {
-            db_type => 'text',
-            unique  => 1,
-        });
-        $t->add_column('prefs', {type => 'JSON'});
-        $t->add_column('referred_by', {
-            db_type    => 'integer',
-            references => ['users', 'id'],
-        });
-        $t->add_column('created', {
-            db_type  => 'timestamp',
-            not_null => 1,
-            default  => \'now()',
-        });
-    };
-
-    package My::App::Tickets;
-    use DBIx::QuickORM::DSL qw/:table :schema/;
-    table { name 'tickets' };
-
-    schema {
-        my $t = shift;
-
-        use DBIx::QuickORM::Value qw/sql/;
-
-        $t->add_column('status', sql('text NOT NULL DEFAULT ?', 'new'));    # "status" text NOT NULL DEFAULT 'new'
-    };
-
-    package My::App::Posts;
-    use DBIx::QuickORM::DSL qw/:table :schema/;
-    table { name 'posts' };
-
-    schema {
-        my $t = shift;
-        $t->add_column('id',      {db_type => 'integer', primary_key => 1, identity => 1});
-        $t->add_column('user_id', {db_type => 'integer', not_null    => 1, references => ['users', 'id']});
-        $t->add_column('title',   {db_type => 'text',    not_null    => 1});
-
-        # the posts table's schema block, after its columns
-        $t->add_index('user_id');
-        $t->add_index(['user_id', 'title'], {
-            name   => 'posts_user_title',
-            unique => 1,
-        });
-        $t->add_index('title', {
-            dialect => {
-                postgresql => {using => \'gin (to_tsvector(\'english\', title))'},
-                sqlite     => undef,
-            },
-        });
-    };
-
-    package My::App::Constrained;
-    use DBIx::QuickORM::DSL qw/:table :schema/;
-    table { name 'constrained' };
-
-    schema {
-        my $t = shift;
-        $t->add_column('user_id', {db_type => 'integer'});
-        $t->add_column('title',   {db_type => 'text'});
-        $t->add_column('views',   {db_type => 'integer'});
-
-        use DBIx::QuickORM::Value qw/sql/;
-
-        # the posts table's schema block, after its columns
-        $t->add_check(\'views >= 0');                                     # CHECK (views >= 0)
-        $t->add_check(sql('title <> ?', ''), {name => 'title_given'});    # CONSTRAINT "title_given" CHECK (title <> '')
-        $t->add_unique(['user_id', 'title']);                              # UNIQUE ("user_id", "title")
-    };
-
-    package My::App::Memberships;
-    use DBIx::QuickORM::DSL qw/:table :schema/;
-    table { name 'memberships' };
-
-    schema {
-        my $t = shift;
-        $t->add_column('user_id', {db_type => 'integer'});
-        $t->add_column('org_id',  {db_type => 'integer'});
-        $t->primary_key(['user_id', 'org_id']);
-    };
-
-    package My::App::Grants;
-    use DBIx::QuickORM::DSL qw/:table :schema/;
-    table { name 'grants' };
-
-    schema {
-        my $t = shift;
-        $t->add_column('user_id',    {db_type => 'integer'});
-        $t->add_column('org_id',     {db_type => 'integer'});
-        $t->add_column('granted_by', {db_type => 'integer'});
-
-        # the grants table's schema block, after its columns
-        $t->add_foreign_key(['user_id', 'org_id'], {
-            table     => 'memberships',
-            on_delete => 'cascade',
-        });
-        $t->add_foreign_key('granted_by', {
-            table   => 'users',
-            columns => ['id'],
-            name    => 'grants_granted_by',
-        });
-    };
-
     package My::App;
-    use DBIx::QuickORM::DSL qw/:orm/;
-    orm { tables ['My::App::Users', 'My::App::Tickets', 'My::App::Posts', 'My::App::Constrained', 'My::App::Memberships', 'My::App::Grants'] };
+    use DBIx::QuickORM::DSL ':orm';
+    use DBIx::QuickORM::Value qw/sql/;
+
+    orm {
+        # add_column
+        table users => schema {
+            my $t = shift;
+
+            $t->add_column(id      => {db_type => 'integer', primary_key => 1, identity => 1});
+            $t->add_column(name    => \'text NOT NULL');
+            $t->add_column(prefs   => {type => 'JSON'});
+            $t->add_column(created => {type => 'DateTime', not_null => 1, default => \'CURRENT_TIMESTAMP'});
+
+            use DBIx::QuickORM::Value qw/sql/;
+
+            $t->add_column(status => sql('text NOT NULL DEFAULT ?', 'draft'));    # "status" text NOT NULL DEFAULT 'draft'
+        };
+
+        # SYNOPSIS
+        table posts => schema {
+            my $t = shift;
+            $t->add_column(id      => {db_type => 'integer', primary_key => 1, identity   => 1});
+            $t->add_column(user_id => {db_type => 'integer', not_null    => 1, references => ['users', 'id']});
+            $t->add_column(title   => {db_type => 'text',    not_null    => 1});
+            $t->add_index('user_id');
+        };
+
+        # add_index, add_check, add_unique, add_foreign_key
+        table post_drafts => schema {
+            my $t = shift;
+            $t->add_column(user_id => {db_type => 'integer'});
+            $t->add_column(title   => {db_type => 'text'});
+            $t->add_column(views   => {db_type => 'integer'});
+
+            $t->add_index('user_id');
+            $t->add_index(['user_id', 'title'], {name    => 'posts_user_title', unique => 1});
+            $t->add_index('title', {
+                dialect => {
+                    postgresql => {using => \q{gin (to_tsvector('english', title))}},
+                    sqlite     => undef,
+                },
+            });
+
+            $t->add_check(\'views >= 0');                                     # CHECK (views >= 0)
+            $t->add_check(sql('title <> ?', ''), {name => 'title_given'});    # CONSTRAINT "title_given" CHECK (title <> '')
+
+            $t->add_unique(['user_id', 'title'], {name => 'one_title_per_user'});
+
+            $t->add_foreign_key('user_id', {
+                table     => 'users',
+                columns   => ['id'],
+                on_delete => 'cascade',
+            });
+        };
+
+        # primary_key
+        table post_tags => schema {
+            my $t = shift;
+            $t->add_column(post_id => {db_type => 'integer'});
+            $t->add_column(tag     => {db_type => 'varchar(50)'});
+
+            $t->primary_key(['post_id', 'tag']);
+        };
+    };
 }
 ## use critic
 
-# add_column
-is(My::App->build_sql(dialect => 'postgresql', pretty => 1, tables => ['users']), <<'SQL', "add_column: the users table");
-CREATE TABLE "users" (
-    "id"             integer      GENERATED BY DEFAULT AS IDENTITY,
-
-    "name"           text NOT NULL,
-    "email"          text                                      UNIQUE,
-    "prefs"          jsonb,
-    "referred_by"    integer,
-    "created"        timestamp    DEFAULT now()    NOT NULL,
-
-    PRIMARY KEY ("id"),
-    FOREIGN KEY ("referred_by") REFERENCES "users" ("id")
-);
-SQL
-
-like(scalar(My::App->build_sql(dialect => 'postgresql', pretty => 1, tables => ['tickets'])), qr/"status"\s+text NOT NULL DEFAULT 'new'/, "an sql() marker's binds are written in as literals");
-
-# add_check and add_unique
-is(My::App->build_sql(dialect => 'postgresql', pretty => 1, tables => ['constrained']), <<'SQL', "add_check and add_unique: the table constraints");
-CREATE TABLE "constrained" (
-    "user_id"    integer,
-    "title"      text,
-    "views"      integer,
-
-    UNIQUE ("user_id", "title"),
-    CHECK (views >= 0),
-    CONSTRAINT "title_given" CHECK (title <> '')
-);
-SQL
-
-# add_index
 {
-    my @pg = grep { m/^CREATE (?:UNIQUE )?INDEX/ } My::App->build_sql(dialect => 'postgresql', pretty => 1, tables => ['posts']);
-    is(join('' => map { "$_;\n" } @pg), <<'SQL', "add_index: the indexes on PostgreSQL");
-CREATE INDEX "posts_idx_1" ON "posts" ("user_id");
-CREATE UNIQUE INDEX "posts_user_title" ON "posts" ("user_id", "title");
-CREATE INDEX "posts_idx_2" ON "posts" USING gin (to_tsvector('english', title));
-SQL
+    my $sql = My::App->build_sql(dialect => 'postgresql');
+    like($sql, qr/"id" integer GENERATED BY DEFAULT AS IDENTITY/,                                                   "add_column: options");
+    like($sql, qr/"name" text NOT NULL/,                                                                            "SQL");
+    like($sql, qr/"prefs" jsonb/,                                                                                   "a type class");
+    like($sql, qr/"created" timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL/,                                        "a default expression");
+    like($sql, qr/"status" text NOT NULL DEFAULT 'draft'/,                                                          "an sql() marker's binds written in");
+    like($sql, qr/FOREIGN KEY \("user_id"\) REFERENCES "users" \("id"\)\)/,                                         "SYNOPSIS: references");
+    like($sql, qr/CREATE INDEX "posts_idx_1" ON "posts" \("user_id"\)/,                                             "and an index");
+    like($sql, qr/CREATE INDEX "post_drafts_idx_1" ON "post_drafts" \("user_id"\)/,                                 "add_index: one column");
+    like($sql, qr/CREATE UNIQUE INDEX "posts_user_title" ON "post_drafts" \("user_id", "title"\)/,                  "options");
+    like($sql, qr/CREATE INDEX "post_drafts_idx_2" ON "post_drafts" USING gin \(to_tsvector\('english', title\)\)/, "per dialect");
+    like($sql, qr/CHECK \(views >= 0\)/,                                                                            "add_check");
+    like($sql, qr/CONSTRAINT "title_given" CHECK \(title <> ''\)/,                                                  "with a name and binds");
+    like($sql, qr/CONSTRAINT "one_title_per_user" UNIQUE \("user_id", "title"\)/,                                   "add_unique");
+    like($sql, qr/FOREIGN KEY \("user_id"\) REFERENCES "users" \("id"\) ON DELETE CASCADE/,                         "add_foreign_key");
+    like($sql, qr/PRIMARY KEY \("post_id", "tag"\)/,                                                                "primary_key");
 
-    my @sqlite = grep { m/^CREATE (?:UNIQUE )?INDEX/ } My::App->build_sql(dialect => 'sqlite', pretty => 1, tables => ['posts']);
-    is(\@sqlite, [$pg[0], $pg[1]], "SQLite gets the first two, and no index on title");
+    my $sqlite = My::App->build_sql(dialect => 'sqlite');
+    unlike($sqlite, qr/post_drafts_idx_2/, "no title index on SQLite");
 }
-
-# add_foreign_key
-is(My::App->build_sql(dialect => 'postgresql', pretty => 1, tables => ['grants']), <<'SQL', "add_foreign_key: the grants table");
-CREATE TABLE "grants" (
-    "user_id"       integer,
-    "org_id"        integer,
-    "granted_by"    integer,
-
-    FOREIGN KEY ("user_id", "org_id") REFERENCES "memberships" ("user_id", "org_id") ON DELETE CASCADE,
-    CONSTRAINT "grants_granted_by" FOREIGN KEY ("granted_by") REFERENCES "users" ("id")
-);
-SQL
 
 # spec
 {
     my $t = DBIx::QuickORM::SchemaBuilder::Table->new(name => 'tags');
-    $t->add_column('name', {db_type => 'text'});
+    $t->add_column(name => {db_type => 'text'});
     $t->primary_key('name');
 
-    my $spec = $t->spec;
-    # {
-    #     columns      => [{name => 'name', db_type => 'text'}],
-    #     indexes      => [],
-    #     pk           => ['name'],
-    #     checks       => [],
-    #     uniques      => [],
-    #     foreign_keys => [],
-    # }
+    my $spec = $t->spec;    # {columns => [{name => 'name', db_type => 'text'}], pk => ['name'], indexes => [], ...}
 
-    is(
-        $spec,
-        {
-            columns      => [{name => 'name', db_type => 'text'}],
-            indexes      => [],
-            pk           => ['name'],
-            checks       => [],
-            uniques      => [],
-            foreign_keys => [],
-        },
-        "spec: the description as plain data",
-    );
+    is($spec, hash { field columns => [{name => 'name', db_type => 'text'}]; field pk => ['name']; field indexes => []; etc }, "the description as data");
 }
 
 do_for_pg {
     my ($db) = @_;
     $db->connect->do($SCHEMA);
-    my $orm = DBIx::QuickORM->new(dbh => $db->connect, row_class => undef);
+    my $orm  = DBIx::QuickORM->new(dbh => $db->connect);
+    my $user = $orm->insert(users => {name => 'Ann'});
+    $orm->insert(posts => {user_id => $user->field('id'), title => 'Big', views => 50});
+    $orm->insert(posts => {user_id => $user->field('id'), title => 'Small'});
 
-    my $ann = $orm->insert(users => {name => 'Ann'});
-    my $bo  = $orm->insert(users => {name => 'Bo'});
-    $orm->insert(posts => {user_id => $ann->{id}, title => 'Busy',  views => 50});
-    $orm->insert(posts => {user_id => $ann->{id}, title => 'Quiet', views => 2});
-
-    # SYNOPSIS
-    my $t = $orm->temp_table(sub {
-        my $t = shift;
-        $t->add_column('id', {
-            type        => 'UUID',
-            primary_key => 1,
+    # row_class
+    {
+        my $temp = $orm->temp_table(sub {
+            my $t = shift;
+            $t->add_column(id => {db_type => 'integer'});
+            $t->row_class(undef);
         });
-        $t->add_column('name', {
-            db_type => 'varchar(255)',
-            unique  => 1,
-        });
-        $t->add_column('rank', {db_type => 'integer'});
-        $t->add_index('rank');
-    });
 
-    is($orm->db_map->field($t->name, 'id')->{orm_type}, 'DBIx::QuickORM::Type::UUID', "the block's table has its typed key");
-    is($orm->db_map->table($t->name)->{unique},         [['name']],                   "and its unique field");
+        $temp->handle->insert({id => 1});
+        is(ref(($temp->handle->all)[0]), 'HASH', "row_class undef: hashrefs");
+    }
 
     # fill
     {
-        # from a handle: columns match by name
         my $names = $orm->temp_table(sub {
             my $t = shift;
-            $t->add_column('id', {
-                db_type     => 'integer',
-                primary_key => 1,
-            });
-            $t->add_column('name', {db_type => 'text'});
-            $t->fill($orm->handle('users')->fields(['name']));    # the key comes too: id and name
+            $t->add_column(id   => {db_type => 'integer', primary_key => 1});
+            $t->add_column(name => {db_type => 'text'});
+            $t->fill($orm->handle('users')->fields(['name']));    # the primary key is selected too
         });
 
-        # from a SELECT: columns match by position
         my $popular = $orm->temp_table(sub {
             my $t = shift;
-            $t->add_column('post_id', {db_type => 'integer'});
-            $t->add_column('title',   {db_type => 'text'});
+            $t->add_column(post_id => {db_type => 'integer'});
+            $t->add_column(title   => {db_type => 'text'});
             $t->fill(\['SELECT id, title FROM posts WHERE views > ?', 10]);
         });
 
-        is([$orm->handle($names)->order_by('id')->all], [{id => $ann->{id}, name => 'Ann'}, {id => $bo->{id}, name => 'Bo'}], "fill from a handle copies the users by name");
-        is([$orm->handle($popular)->all],              [{post_id => 1, title => 'Busy'}],                                    "fill from a SELECT copies by position");
+        my $row = ($names->handle->all)[0];
+        is([$row->field('id'), $row->field('name')],           [$user->field('id'), 'Ann'], "from a handle, the key too");
+        is([map { $_->field('title') } $popular->handle->all], ['Big'],                     "from a SELECT");
     }
 };
 

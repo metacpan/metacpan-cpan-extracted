@@ -63,7 +63,7 @@ sub wrong_sigil {
     return $items;
 }
 
-=head2 wrong_name(colour)
+=head2 wrong_name(hue)
 
 =cut
 

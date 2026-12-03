@@ -21,7 +21,7 @@ do_for_pg {
     $ann->delete;
 
     my $status = $orm->canon_status(users => $ann);    # undef: all row data is canonical
-    my $stored = $ann->is_in_db;                       # 0: this is what tells
+    my $stored = $ann->is_in_db;                       # 0: row state still shows the delete
 
     is($status, undef, "canonical, though deleted");
     is($stored, 0,     "not in the database");

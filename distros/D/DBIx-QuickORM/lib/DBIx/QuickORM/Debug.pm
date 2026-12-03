@@ -2,8 +2,9 @@ package DBIx::QuickORM::Debug;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
+use Carp qw/croak/;
 use Hash::Util::FieldHash qw/fieldhash/;
 
 use Object::HashBase qw{
@@ -22,63 +23,87 @@ DBIx::QuickORM::Debug - What the ORM records with debug => 1.
 
 =head1 DESCRIPTION
 
-The ORM builds one of these when given C<< debug => 1 >>, and passes it to its
-Connection, the Connection's lookup table, and its row state. Without
-C<debug> none is built, this module is never loaded, and C<< $orm->debug >>
-is undef.
-
-It records who made a row hash stop being canonical (see
-L<DBIx::QuickORM::LookupTable::Identity/"Who made a hash stop being canon">):
-
-=over 4
-
-=item *
-
-The C<caller> slot: the public call in progress, as a frame of package, file,
-line, and the method called.
-
-=item *
-
-Notes on row hashes, keyed by the hash itself (a fieldhash), never stored in
-it: why a hash stopped being canon, and which call marked it deleted.
-
-=item *
-
-The call that last cleared each table, or everything. A reconnect counts as
-clearing everything.
-
-=back
-
-It refers to nothing else, so anything may hold it strongly. A reconnect
-passes the same object to the new Connection, so its notes outlive the old
-lookup table.
-
-=head2 The caller slot
-
-Public APIs that may write or replace canonical row data set the slot to
-their caller, unless it is already set, so the outermost such call is the one
-recorded. It clears when they return:
-
-    my $debug = $orm->debug;
-    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
-
-No call stack is walked. Code that does its work further down passes the
-public call's frame down and sets the slot there.
+The record an ORM built with C<< debug => 1 >> keeps of who made a row hash
+stop being canonical, who marked it deleted, and who last cleared each table.
+The ORM shares it with its connection, lookup table, and row state.
 
 =head1 SYNOPSIS
+
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
 
     my $orm   = DBIx::QuickORM->new(credentials => \%credentials, debug => 1);
     my $debug = $orm->debug;
 
     my $frame = $debug->caller;    # [$package, $file, $line, $method] or undef
 
-=head1 ATTRIBUTES
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Without C<debug>, the ORM builds no Debug object and C<< $orm->debug >> returns undef.
+
+=item 2.
+
+A reconnect keeps the same object, so its notes outlive the old lookup table.
+
+=item 3.
+
+Notes are keyed by the row hash itself (a fieldhash), never stored in it.
+
+=back
+
+For more details see L<DBIx::QuickORM/canon_status>.
+
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
 =item $frame = $debug->caller
 
-The public call in progress, or undef. Set with C<local> as shown above.
+Returns the public call in progress as an arrayref, C<[$package, $file, $line, $method]>, or undef if there is none.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Each public method that may change canonical row data sets it while it runs, unless it is already set, so the outermost call is the one recorded. See C<with_caller()>.
+
+=back
+
+=item @ret = $debug->with_caller(\@frame, sub { ... })
+
+Runs the code with C<caller> set to C<\@frame>, unless it is already set, and
+returns what the code returns, in the caller's context.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+\@frame - Required: C<[$package, $file, $line, $method]>, as C<< (caller(0))[0 .. 3] >> gives.
+
+=item 2.
+
+sub { ... } - Required: The work that may change canonical row data.
+
+=back
+
+    my $debug = $orm->debug;
+    $debug->with_caller([(caller(0))[0 .. 3]], sub { $orm->clear_cache('users') });
+    my $who = $debug->last_clear('users');    # names this frame
+
+The faster, less safe form sets the slot with C<local>, as the distribution's
+own hot paths do. It skips a sub call, but reaches into the object's hash:
+
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
 
 =back
 
@@ -91,24 +116,29 @@ sub init {
     $self->{+CLEARS} = {};
 }
 
-=head1 PUBLIC METHODS
+sub with_caller {
+    my $self = shift;
+    my ($frame, $code) = @_;
+    croak "with_caller() takes a frame arrayref and a code reference" unless ref($frame) eq 'ARRAY' && ref($code) eq 'CODE';
+    local $self->{+CALLER} = $frame                                   unless $self->{+CALLER};
+    return $code->();
+}
+
+=pod
 
 =over 4
 
 =item $debug->note_decanon($cause, \%row_data)
 
-Notes that the hash stopped being canonical, and why (C<replaced> or
-C<cache_cleared>), with the C<caller> slot's frame. Does nothing for undef.
+Records that the hash stopped being canonical, the cause (C<replaced> or
+C<cache_cleared>), and the C<caller> frame. Does nothing if the hash is undef.
 
 =item $note = $debug->decanon(\%row_data)
 
-The note: C<[$cause, $frame_or_undef]>, or undef.
+Returns the note as C<[$cause, $frame_or_undef]>, or undef if there is none.
 
     my $debug = DBIx::QuickORM::Debug->new;
-    my $data  = {
-        id   => 1,
-        name => 'Ann',
-    };
+    my $data  = {id => 1, name => 'Ann'};
     {
         local $debug->{caller} = ['My::App', 'lib/My/App.pm', 12, 'DBIx::QuickORM::find'];
         $debug->note_decanon(replaced => $data);
@@ -130,30 +160,35 @@ sub note_decanon {
     return;
 }
 
+=pod
+
 =over 4
 
 =item $debug->note_deleted(\%row_data)
 
-Notes the C<caller> slot's frame as the call that marked the hash deleted,
-replacing any older note (undef when the slot is empty).
+Records the C<caller> frame as the call that marked the hash deleted.
 
 =item $frame = $debug->deleted_by(\%row_data)
 
-That frame, or undef.
+Returns that frame, or undef if there is none.
 
     my $debug = DBIx::QuickORM::Debug->new;
-    my $data  = {
-        id   => 1,
-        name => 'Ann',
-    };
+    my $data  = {id => 1, name => 'Ann'};
     {
         local $debug->{caller} = ['main', 'app.pl', 7, 'DBIx::QuickORM::Row::delete'];
         $debug->note_deleted($data);
     }
     my $by = $debug->deleted_by($data);    # ['main', 'app.pl', 7, 'DBIx::QuickORM::Row::delete']
 
-    $debug->note_deleted($data);            # again, with no call in progress
-    my $now = $debug->deleted_by($data);    # undef: the older frame is gone
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+A new note replaces the old one, even when no call is in progress (the frame is then undef).
+
+=back
 
 =back
 
@@ -168,18 +203,20 @@ sub note_deleted {
     return;
 }
 
+=pod
+
 =over 4
 
 =item $debug->note_clear
 
 =item $debug->note_clear($table)
 
-Records the C<caller> slot as the call that cleared everything (which resets
-every table's record) or the table, even when the slot is empty.
+Records the C<caller> frame as the call that cleared everything, or one
+table.
 
 =item $frame = $debug->last_clear($table)
 
-The call that last cleared the table or everything, or undef.
+Returns the call that last cleared the table or everything, or undef.
 
     my $debug = DBIx::QuickORM::Debug->new;
     {
@@ -189,7 +226,21 @@ The call that last cleared the table or everything, or undef.
     $debug->note_clear('posts');    # one table, with no call in progress
 
     my $users = $debug->last_clear('users');    # ['main', 'app.pl', 3, 'DBIx::QuickORM::clear_cache']
-    my $posts = $debug->last_clear('posts');    # undef: a table's own record wins over an older clear of everything
+    my $posts = $debug->last_clear('posts');    # undef, because the table's own record is newer
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Clearing everything resets every table's record.
+
+=item 2.
+
+A reconnect counts as clearing everything.
+
+=back
 
 =back
 

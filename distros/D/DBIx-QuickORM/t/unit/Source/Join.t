@@ -36,8 +36,8 @@ subtest source => sub {
     );
 
     my $records = $two->field_records;
-    ref_is($records->{'boss.name'}, $map->table('people')->{fields}->{name}, "field_records by component.field");
-    ref_is($records->{qorm_1_2},    $records->{'boss.name'},                 "and by label");
+    ref_is($records->{'boss.name'}, $map->table_ref('people')->{fields}->{name}, "field_records by component.field");
+    ref_is($records->{qorm_1_2},    $records->{'boss.name'},                     "and by label");
 };
 
 subtest select_fields => sub {
@@ -46,7 +46,7 @@ subtest select_fields => sub {
     is($all->select_fields(['pets.name']),      {qorm_2_0 => 'pets.name', qorm_0_1 => 'p.id', qorm_1_1 => 'boss.id'},                       "a component without a primary key adds none");
     is($two->select_fields({n => 'boss.name'}), {n => 'boss.name'},                                                                         "Computed fields as they are");
 
-    like(dies { $two->select_fields(['name']) },      qr/^A join names fields as component\.field; 'name' is not a field of a component/, "A plain name croaks");
+    like(dies { $two->select_fields(['name']) },      qr/^A join names fields as component\.field, and 'name' is not a field of a component/, "A plain name croaks");
     like(dies { $two->select_fields({n => 'name'}) }, qr/'name' is not a field of a component/,                                           "in computed fields too");
     like(dies { $two->select_fields(['x.name']) },    qr/'x\.name' is not a field of a component/,                                        "and so does an unknown component");
 };

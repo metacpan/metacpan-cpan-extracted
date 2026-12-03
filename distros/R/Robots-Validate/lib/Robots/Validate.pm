@@ -9,6 +9,7 @@ use Moo 1;
 use Algorithm::AhoCorasick::SearchMachine;
 use File::ShareDir qw( dist_file );
 use File::Slurper  qw( read_binary );
+use HTTP::Message::Signature v0.2.0;
 use List::Util     1.33 qw( all any );
 use Module::Load qw( load );
 use Net::DNS::Resolver;
@@ -30,7 +31,7 @@ use experimental qw( lexical_subs signatures );
 
 use namespace::autoclean;
 
-our $VERSION = 'v0.4.18';
+our $VERSION = 'v0.5.1';
 
 
 has resolver => (
@@ -218,6 +219,13 @@ has max_matches => (
 );
 
 
+has user_agent => (
+    is        => 'ro',
+    isa       => InstanceOf ['LWP::UserAgent'],
+    predicate => 1,
+);
+
+
 sub validate( $self, $ip, $agent = undef, $opts = undef ) {
 
     if ( is_plain_hashref($agent) && !$opts ) {
@@ -226,15 +234,18 @@ sub validate( $self, $ip, $agent = undef, $opts = undef ) {
     }
 
     if ( is_plain_hashref($ip) && !$agent ) {
-        $agent = $ip->{HTTP_USER_AGENT};
-        $ip   =  $ip->{REMOTE_ADDR};
+        $agent       = $ip->{HTTP_USER_AGENT};
+        $opts->{env} = $ip;
+        $ip          = $ip->{REMOTE_ADDR};
     }
+
+    $opts //= {};
 
     if ( !$opts->{no_cache} && $self->has_cache ) {
-        return $self->_cache_compute( $ip, $agent, $opts // { } );
+        return $self->_cache_compute( $ip, $agent, $opts );
     }
 
-    return $self->_revalidate( $ip, $agent // "" );
+    return $self->_revalidate( $ip, $agent // "", $opts );
 }
 
 # Note: we implement our own _cache_compute method rather than use the CHI compute method so that we can modify the
@@ -256,10 +267,16 @@ sub _cache_compute( $self, $ip, $agent, $opts ) {
     my $value = $cache->get( $key, %get_opts );
     unless ( defined $value ) {
 
-        $value = $self->_revalidate( $ip, $agent // "" );
+        $value = $self->_revalidate( $ip, $agent // "", $opts );
         if ( $value || $opts->{cache_failure} ) {
-            $set_opts{expires_in} = $opts->{cache_failure}
-              if !$value && $opts->{cache_failure} && $opts->{cache_failure} ne "1";
+            if ( $value ) {
+                if ( my $time = $opts->{expires_at} ) {
+                    $set_opts{expires_at} = $time;
+                }
+            }
+            elsif ( $opts->{cache_failure} && $opts->{cache_failure} ne "1" ) {
+                $set_opts{expires_in} = $opts->{cache_failure};
+            }
             $cache->set( $key, $value, \%set_opts );
         }
 
@@ -274,14 +291,14 @@ sub _revalidate( $self, @args ) {
     return $self->$method(@args);
 }
 
-sub _first_revalidate( $self, $ip, $agent ) {
+sub _first_revalidate( $self, $ip, $agent, $opts ) {
 
     if ( $agent ne "" ) {
 
         $self->_agents; # ensure agents are instantiated
 
         if ( my $str = $self->_first_match( lc $agent ) ) {
-            my $res = $self->_validators->{$str}->($ip);
+            my $res = $self->_validators->{$str}->( $ip, $opts );
             my $rule = $res && $self->index->{$res};
             if ( $rule && $rule->{ignore} ) {
                 return undef;
@@ -301,7 +318,7 @@ sub _first_revalidate( $self, $ip, $agent ) {
     return undef;
 }
 
-sub _relaxed_revalidate( $self, $ip, $agent ) {
+sub _relaxed_revalidate( $self, $ip, $agent, $opts ) {
 
     if ( $agent ne "" ) {
 
@@ -315,7 +332,7 @@ sub _relaxed_revalidate( $self, $ip, $agent ) {
         for my $str (@matches) {
             my $fn = $self->_validators->{$str};
             next if exists $seen{ refaddr $fn };
-            my $res = $seen{ refaddr $fn } = $fn->($ip);
+            my $res = $seen{ refaddr $fn } = $fn->( $ip, $opts );
             unless ($res) {
                 $fails++ if defined $res;
                 next;
@@ -341,7 +358,7 @@ sub _relaxed_revalidate( $self, $ip, $agent ) {
     return undef;
 }
 
-sub _strict_revalidate( $self, $ip, $agent ) {
+sub _strict_revalidate( $self, $ip, $agent, $opts ) {
 
     if ( $agent ne "" ) {
 
@@ -355,7 +372,7 @@ sub _strict_revalidate( $self, $ip, $agent ) {
         for my $str (@matches) {
             my $fn = $self->_validators->{$str};
             next if exists $seen{ refaddr $fn };
-            my $res = $seen{ refaddr $fn } = $fn->($ip);
+            my $res = $seen{ refaddr $fn } = $fn->( $ip, $opts );
             next unless defined $res;
             my $rule = $res && $self->index->{$res};
             next if $rule && $rule->{ignore};
@@ -400,7 +417,7 @@ sub _add_rule( $self, $rule ) {
 
     if ( $rule->{ignore} ) {
 
-        push @fns, set_subname "_ignore_${name}", sub($) { 1 };
+        push @fns, set_subname "_ignore_${name}", sub($,$) { 1 };
 
     }
     else {
@@ -412,7 +429,7 @@ sub _add_rule( $self, $rule ) {
 
             $self->_add_network( $_, $name ) for ( $network->@* );
 
-            push @fns, set_subname "_check_ip_${name}", sub($ip) { $self->_check_ip( $name, $ip ) };
+            push @fns, set_subname "_check_ip_${name}", sub( $ip, $opt ) { $self->_check_ip( $name, $ip, $opt ) };
         }
 
         if ($domain) {
@@ -428,15 +445,23 @@ sub _add_rule( $self, $rule ) {
 
             if ( is_plain_arrayref($domain) ) {
                 my @res = map { _to_regexp($_) } $domain->@*;
-                $fn = sub($ip) { $self->_check_dns( $name => \@res, $ip ) };
+                $fn = sub($ip,$) { $self->_check_dns( $name => \@res, $ip ) };
             }
             else {
                 my $re = _to_regexp($domain);
-                $fn = sub($ip) { $self->_check_dns( $name => $re, $ip ) };
+                $fn = sub($ip,$) { $self->_check_dns( $name => $re, $ip ) };
             }
 
             push @fns, set_subname "_check_dns_${name}", $fn;
-        }
+       }
+
+       if (my $auth = $rule->{auth}) {
+
+           my $fn = sub( $, $opts ) { $self->_check_signature( $name, $auth, $opts ) };
+           push @fns, set_subname "_check_signature_${name}", $fn;
+
+       }
+
     }
 
     if (@fns) {
@@ -447,15 +472,15 @@ sub _add_rule( $self, $rule ) {
         my $fn = set_subname "_verify_${name}", (
 
             ( @fns == 1 )
-            ? sub($ip) { $fns[0]->($ip) and $name }
+            ? sub( $ip, $opt ) { $fns[0]->( $ip, $opt ) and $name }
             : (
 
                 $type eq "any"
-                ? sub($ip) {
-                    any { $_->($ip) } @fns and $name;
+                ? sub( $ip, $opt ) {
+                    any { $_->( $ip, $opt ) } @fns and $name;
                   }
-                : sub($ip) {
-                    all { $_->($ip) } @fns and $name;
+                : sub( $ip, $opt ) {
+                    all { $_->( $ip, $opt ) } @fns and $name;
                 }
             )
         );
@@ -483,6 +508,48 @@ sub _add_rule( $self, $rule ) {
 
 }
 
+sub _check_signature( $self, $name, $auth, $opts ) {
+
+    return try {
+
+        my $env = $opts->{env} or die "missing environment\n";
+
+        my $sig = HTTP::Message::Signature->new(
+            message          => $env,
+            require_tag      => "web-bot-auth",
+            maybe user_agent => $self->has_user_agent ? $self->user_agent : undef,
+        );
+
+        return undef unless $sig->has_signature;
+
+        if ( $sig->signature_agent_uri->authority ne $auth ) {
+            warn "mismatched authority";
+            return 0;
+        }
+
+        if ( $sig->verify ) {
+
+            my $input = $sig->_get_input_from_label( $sig->_get_default_label );
+            if ( my $expires = $input->params->get("expires") ) {
+                $opts->{expires_at} = $expires->value;
+            }
+
+            return $name;
+        }
+        else {
+            return 0;
+        }
+
+    }
+    catch {
+
+        warn $_;
+        return undef;
+
+    };
+
+}
+
 sub _add_network( $self, $cidr, $name ) {
     try {
         $self->_add_string( $cidr, $name );
@@ -496,7 +563,7 @@ sub _match_ip( $self, $ip ) {
     return $self->_match_string( $ip );
 }
 
-sub _check_ip( $self, $name, $ip ) {
+sub _check_ip( $self, $name, $ip, $ ) {
     my $check = $self->_match_ip($ip);
     return $name if $check && $check eq $name;
     return undef;
@@ -599,7 +666,7 @@ __END__
 
 =encoding UTF-8
 
-=for stopwords Aho CIDR Corasick GoogleBot TOML dotless googlebot iMessage superstrings validator yacybot
+=for stopwords Aho CIDR Corasick GoogleBot TOML dotless googlebot iMessage superstrings validator yacybot auth
 
 =head1 NAME
 
@@ -607,23 +674,39 @@ Robots::Validate - Validate that IP addresses are associated with known robots
 
 =head1 VERSION
 
-version v0.4.18
+version v0.5.1
 
 =head1 SYNOPSIS
 
   use Robots::Validate;
 
-  my $rv = Robots::Validate->new;
+  use LWP::UserAgent::Cached;
+
+  my $rv = Robots::Validate->new(
+    user_agent => LWP::UserAgent::Cached->new( ... ),
+    cache      => CHI->new( ... ),
+  );
 
   ...
 
-  if ( my $res = $rs->validate( $ip, $user_agent ) ) {
+  if ( my $res = $rs->validate( $env ) ) {
      ...
   }
 
 =head1 DESCRIPTION
 
-This module allows one to validate a robot user-agent string against the IP addresses.
+This module allows one to validate a robot user-agent string against the IP addresses or web-bot-auth signature.
+
+=head1 UPGRADING
+
+Since v0.5.0, Robots::Validate supports web-bot-auth, which requires a user agent to retrieve public keys.
+
+Any subclass of L<LWP::UserAgent> can be used for the L</user_agent> attribute.
+We recommend a version that supports caching.
+
+If you want to disable this feature, remove all rules from F<robots.toml> that use the C<auth> key.
+
+If you intend to use these rules for versions of Robots::Validate before v0.5.0, then you should also remove these rules.
 
 =head1 ATTRIBUTES
 
@@ -691,6 +774,10 @@ Also note that the TOML format will require slashes to be escaped, e.g.
 =item network
 
 This is an array reference of CIDR network blocks.
+
+=item auth
+
+This is hostname of the signature-agent, if the robot is validated using web-bot-auth.
 
 =item match
 
@@ -817,6 +904,16 @@ This is ignored when the L</validation_mode> is C<first>.
 
 This was added in version v0.3.11.
 
+=head2 user_agent
+
+This is an optional user agent, used for retrieving public keys for validating signatures.
+
+Ideally this should be a caching user-agent.
+
+=head2 has_user_agent
+
+This is true if the user agent is specified in the constructor.
+
 =head1 METHODS
 
 =head2 validate
@@ -893,6 +990,14 @@ Note that a C<relaxed> L</validation_mode> mode means that a validated robot tha
     "TelegramBot (like TwitterBot)"
 
 will not be classified as a bad robot.
+
+=begin :readme
+
+=head1 append:RECENT CHANGES
+
+Please see the UPGRADING section of the module documentation when upgrading to version v0.5.0 or later.
+
+=end :readme
 
 =head1 KNOWN ISSUES
 

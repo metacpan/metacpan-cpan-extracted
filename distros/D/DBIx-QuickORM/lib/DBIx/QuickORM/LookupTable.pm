@@ -2,7 +2,7 @@ package DBIx::QuickORM::LookupTable;
 use strict;
 use warnings;
 
-our $VERSION = '0.000033';
+our $VERSION = '0.000034';
 
 use Carp qw/croak/;
 use Scalar::Util qw/weaken/;
@@ -27,75 +27,136 @@ DBIx::QuickORM::LookupTable - Base class for the lookup tables.
 
 =head1 DESCRIPTION
 
-A lookup table decides which row hashes are canonical, and may cache rows by
-primary key. Each Connection builds one, of the class the ORM's C<lookup>
-argument names (C<< lookup => 'Identity' >> unless given). A bare name gets
-the C<DBIx::QuickORM::LookupTable::> prefix, and a leading C<+> marks a fully
-qualified class. The class is loaded when needed, and must compose
-L<DBIx::QuickORM::Role::LookupTable>, which says what the Connection calls.
-
-=over 4
-
-=item L<DBIx::QuickORM::LookupTable::Identity>
-
-The default. One canonical hash per table and primary key, cached, with
-writes and re-reads replacing it, inside and outside transactions.
-
-=item L<DBIx::QuickORM::LookupTable::Scoped>
-
-No cache, and every copy of a row canonical, except across a transaction
-boundary: row data from outside a transaction cannot write in it, and row data
-from one that rolled back cannot write anywhere.
-
-=item L<DBIx::QuickORM::LookupTable::Unchecked>
-
-No cache, and all row data canonical: no checks at all.
-
-=back
-
-This class holds what every implementation needs from its Connection. An
-implementation need not inherit it, but then must hold the connection weakly
-itself.
+The base class for lookup tables. A lookup table decides which row hashes are
+canonical, and may cache rows by primary key. Each connection builds one, from
+the class named by the C<lookup> argument to the ORM. This base class holds what
+every implementation needs from its connection.
 
 =head1 SYNOPSIS
 
-    # one that ships, by its short name
+See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
+documentation uses.
+
+=for highlighter language=perl
+
+    # a lookup table that ships, by its short name
     my $orm    = DBIx::QuickORM->new(credentials => \%credentials, lookup => 'Scoped');
     my $lookup = $orm->connection->lookup;    # a DBIx::QuickORM::LookupTable::Scoped
 
-    # one of your own, by its full name
+    # a lookup table of your own, by its full class name
     my $mine = DBIx::QuickORM->new(credentials => \%credentials, lookup => '+My::LookupTable');
 
-L<DBIx::QuickORM::Role::LookupTable> shows how to write one.
+B<NOTES:>
 
-=head1 ATTRIBUTES
+=over 4
 
-Each but C<connection> comes from the connection unless given.
+=item 1.
+
+L<DBIx::QuickORM::LookupTable::Identity> is the default. It caches one canonical hash per row.
+
+=item 2.
+
+L<DBIx::QuickORM::LookupTable::Scoped> caches nothing and checks only transaction boundaries.
+
+=item 3.
+
+L<DBIx::QuickORM::LookupTable::Unchecked> caches nothing and checks nothing.
+
+=item 4.
+
+A bare name gets the C<DBIx::QuickORM::LookupTable::> prefix. A leading C<+> marks a full class name.
+
+=item 5.
+
+The class is loaded when needed. It must compose L<DBIx::QuickORM::Role::LookupTable>, which shows how to write a lookup table.
+
+=item 6.
+
+An implementation does not have to inherit this class. If it does not, it must hold its connection weakly itself.
+
+=back
+
+For more details see L<DBIx::QuickORM::Manual::Caching/"LOOKUP TABLES">.
+
+=head1 ATTRIBUTES AND METHODS
+
+Unless given to C<new()>, every attribute except C<connection> is taken from the connection.
 
 =over 4
 
 =item $conn = $lookup->connection
 
-Required: the L<DBIx::QuickORM::Connection>, held weakly, since it holds the
-lookup table. Once the connection is freed the lookup table cannot be used,
-so nothing should keep one past its connection.
+Returns the L<DBIx::QuickORM::Connection> this lookup table caches rows for.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Required. The lookup table holds the connection weakly, since the connection holds the lookup table.
+
+=item 2.
+
+The lookup table cannot be used once its connection is freed.
+
+=back
 
 =item $map = $lookup->db_map
 
-The connection's L<DBIx::QuickORM::Map>, which gives each table's primary key.
+Returns the L<DBIx::QuickORM::Map> the lookup table reads primary keys from.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The default is the connection's L<DBIx::QuickORM::Map>, which gives each table's primary key.
+
+=back
 
 =item $bool = $lookup->retain
 
-The connection's C<retain_cache>.
+Returns true if the lookup table keeps cached rows alive after the program drops them, instead of holding them weakly.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The default is the connection's C<retain_cache> setting.
+
+=back
 
 =item $debug = $lookup->debug
 
-The connection's L<DBIx::QuickORM::Debug>, or undef.
+Returns the L<DBIx::QuickORM::Debug> object the lookup table records into, or undef if there is none.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The default is the connection's L<DBIx::QuickORM::Debug> object, or undef when it has none.
+
+=back
 
 =item $rs = $lookup->row_states
 
-The connection's L<DBIx::QuickORM::RowState>, through which an implementation
-marks the hashes it holds.
+Returns the L<DBIx::QuickORM::RowState> object that marks rows as deleted or not yet inserted.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The default is the connection's L<DBIx::QuickORM::RowState>. An implementation marks the hashes it holds through it.
+
+=back
 
 =back
 
@@ -110,20 +171,6 @@ sub init {
     $self->{+ROW_STATES} = $conn->row_states   unless exists $self->{+ROW_STATES};
     weaken($self->{+CONNECTION});
 }
-
-=head1 PRIVATE METHODS
-
-=over 4
-
-=item $status = $lookup->_stored_status(\%row_data)
-
-The C<canon_status> of row data that is not in the database, from its
-L<DBIx::QuickORM::RowState>: C<deleted> (with the marking call under
-C<debug>) or C<not_in_db>. Undef for row data with neither mark.
-
-=back
-
-=cut
 
 sub _stored_status {
     my $self   = shift;

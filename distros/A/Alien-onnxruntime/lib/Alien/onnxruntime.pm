@@ -22,11 +22,11 @@ Alien::onnxruntime
 
 The above methods are inherited from L<Alien::Base>.
 
-Otherwise it will download a latest from L<onnxruntime|https://github.com/microsoft/onnxruntime>.
+Otherwise it downloads the latest stable onnxruntime NuGet package (Microsoft.ML.OnnxRuntime, linux-x64), or the version in C<ALIEN_ONNXRUNTIME_VERSION>.
 
 =head1 DESCRIPTION
 
-Discover or download and install L<onnxruntime|https://github.com/microsoft/onnxruntime>
+Discover or download and install L<onnxruntime|https://onnxruntime.ai>
 
 =head1 AUTHOR
 
