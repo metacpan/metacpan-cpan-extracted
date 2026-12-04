@@ -14,6 +14,7 @@ t/config-restore.t
 t/doc-traversal.t
 t/export-qrcode.t
 t/export-translate.t
+t/form-allfields-args.t
 t/form-getter-once.t
 t/global-destruction.t
 t/invalidPlugin.t
@@ -29,6 +30,7 @@ t/translate.t
 t/user-row-fields.t
 t/callbackery.cfg
 t/lib/CallBackeryTest.pm
+lib/CallBackery/Command/showconfig.pm
 lib/CallBackery/Config.pm
 lib/CallBackery/Controller/RpcService.pm
 lib/CallBackery/Database.pm

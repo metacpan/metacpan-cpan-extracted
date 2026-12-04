@@ -8,7 +8,10 @@ no warnings 'experimental::builtin';
 
 use Carp qw(croak);
 
-our $VERSION = '0.04';
+our $VERSION = '0.10';
+
+my %SUPPORTED_OPS =
+    map {$_ => 1} ('=', '!=', '<', '<=', '>', '>=', 'contains', 'ilike');
 
 =head1 NAME
 
@@ -131,13 +134,17 @@ sub _validate_and_plan ($self) {
         return $self->_set_error('Query requires a non-empty "goals" array', 'INVALID_SPEC');
     }
 
-    $self->{distinct}   = exists $spec->{distinct} ? ($spec->{distinct} ? 1 : 0)             : 1;
-    $self->{limit}      = defined $spec->{limit} && $spec->{limit} > 0 ? int($spec->{limit}) : 50;
-    $self->{max_steps}  = defined $spec->{max_steps}  ? int($spec->{max_steps})  : undef;
-    $self->{timeout_ms} = defined $spec->{timeout_ms} ? int($spec->{timeout_ms}) : undef;
+    $self->{distinct} =
+        exists $spec->{distinct} ? ($spec->{distinct} ? 1 : 0) : 1;
+    $self->{limit} =
+        defined $spec->{limit} && $spec->{limit} > 0 ? int($spec->{limit}) : 50;
+    $self->{max_steps} =
+        defined $spec->{max_steps} ? int($spec->{max_steps}) : undef;
+    $self->{timeout_ms} =
+        defined $spec->{timeout_ms} ? int($spec->{timeout_ms}) : undef;
 
-    # Extract schema map from program describe
-    my $desc = $self->{program}->describe(include_stdlib => 1);
+    # Extract schema map from program describe (including private for internal queries)
+    my $desc = $self->{program}->describe(include_stdlib => 1, include_private => 1);
     my %cat_map;
     my %arities_by_name;
     for my $p (@{ $desc->{predicates} // [] }) {
@@ -163,10 +170,11 @@ sub _validate_and_plan ($self) {
     my $selected_vars = $self->_resolve_select_vars($select_spec, $planned);
     return unless defined $selected_vars;
 
-    $self->{goals}        = $planned;
-    $self->{select_vars}  = $selected_vars;
-    $self->{goal_strings} = [map {$self->_format_goal_string($_)} @$planned];
-    $self->{is_valid}     = 1;
+    $self->{goals}       = $planned;
+    $self->{select_vars} = $selected_vars;
+    $self->{goal_strings} =
+        [map {$self->_format_goal_string($_)} @$planned];
+    $self->{is_valid} = 1;
     return;
 }
 
@@ -179,6 +187,13 @@ sub _normalize_and_validate_goals ($self, $raw_goals, $schema_info) {
         if (!defined $g || ref($g) ne 'HASH') {
             $self->_set_error("Goal #$idx must be a JSON object", 'INVALID_SPEC');
             return undef;
+        }
+
+        if (exists $g->{op}) {
+            my $op_goal = $self->_normalize_op_goal($g, $idx);
+            return undef unless defined $op_goal;
+            push @normalized, $op_goal;
+            next;
         }
 
         my ($pred, $args, $negated);
@@ -231,7 +246,44 @@ sub _normalize_and_validate_goals ($self, $raw_goals, $schema_info) {
     return \@normalized;
 }
 
+sub _normalize_op_goal ($self, $g, $idx) {
+    my $op = $g->{op};
+    if (!defined $op || ref($op) || !exists $SUPPORTED_OPS{$op}) {
+        my $label = defined $op ? "$op" : 'undef';
+        $self->_set_error(
+            "Unknown operator '$label' in goal #$idx "
+                . '(supported: =, !=, <, <=, >, >=, contains, ilike)',
+            'INVALID_SPEC'
+        );
+        return undef;
+    }
+
+    my $args = $g->{args};
+    if (!defined $args || ref($args) ne 'ARRAY') {
+        $self->_set_error("Operator '$op' in goal #$idx missing 'args' array", 'INVALID_SPEC');
+        return undef;
+    }
+    if (scalar(@{$args}) != 2) {
+        my $got = scalar(@{$args});
+        $self->_set_error("Operator '$op' expects arity 2, got $got in goal #$idx",
+            'ARITY_MISMATCH');
+        return undef;
+    }
+
+    return {
+        is_op    => 1,
+        op       => $op,
+        args     => [@{$args}],
+        negated  => 0,
+        orig_idx => $idx,
+    };
+}
+
 sub _candidate_goal_score ($self, $g, $bound_vars) {
+    if ($g->{is_op}) {
+        return $self->_op_goal_score($g, $bound_vars);
+    }
+
     if ($g->{negated}) {
 
         # Negated goals can only be scheduled when ALL their variables are already bound
@@ -249,6 +301,30 @@ sub _candidate_goal_score ($self, $g, $bound_vars) {
         return $self->_goal_selectivity($g, $bound_vars);
     }
     return undef;
+}
+
+sub _op_goal_score ($self, $g, $bound_vars) {
+    my @args = @{ $g->{args} };
+    if ($g->{op} eq '=') {
+        my $ground_count = 0;
+        for my $arg (@args) {
+            my $vn = $self->_var_name($arg);
+            if (!defined $vn) {
+                $ground_count++;
+            } elsif ($vn ne '_' && $bound_vars->{$vn}) {
+                $ground_count++;
+            }
+        }
+        return $ground_count >= 1 ? 5 : undef;
+    }
+
+    for my $arg (@args) {
+        my $vn = $self->_var_name($arg);
+        if (defined $vn && ($vn eq '_' || !$bound_vars->{$vn})) {
+            return undef;
+        }
+    }
+    return 3;
 }
 
 sub _plan_goal_order ($self, $goals) {
@@ -270,36 +346,15 @@ sub _plan_goal_order ($self, $goals) {
         }
 
         if (!defined $best_idx) {
-
-            # Failed to schedule next goal. Inspect why:
-            my $blocked = $remaining[0];
-            if ($blocked->{negated}) {
-                my @unground;
-                for my $arg (@{ $blocked->{args} }) {
-                    my $vn = $self->_var_name($arg);
-                    push @unground, "\$$vn" if defined $vn && $vn ne '_' && !$bound_vars{$vn};
-                }
-                my $vlist = join(', ', @unground);
-                $self->_set_error(
-"Negated goal '$blocked->{pred}/$blocked->{arity}' contains unground free variable(s): $vlist",
-                    'UNSAFE_NEGATION'
-                );
-                return undef;
-            }
-
-            my $reqs = join(', ', @{ $blocked->{spec}{ground_required} // [] });
-            $self->_set_error(
-"Predicate '$blocked->{pred}/$blocked->{arity}' requires ground (bound) argument(s): $reqs",
-                'UNBOUND_REQUIRED_ARG'
-            );
-            return undef;
+            return $self->_report_unschedulable_goal($remaining[0], \%bound_vars);
         }
 
         my $chosen = splice(@remaining, $best_idx, 1);
         push @scheduled, $chosen;
 
-        # If positive, record newly bound variables
-        if (!$chosen->{negated}) {
+        # Record newly bound variables from positive predicate goals or '=' unification
+        if (!$chosen->{negated}
+            && (!$chosen->{is_op} || $chosen->{op} eq '=')) {
             for my $arg (@{ $chosen->{args} }) {
                 my $vn = $self->_var_name($arg);
                 $bound_vars{$vn} = 1 if defined $vn && $vn ne '_';
@@ -308,6 +363,55 @@ sub _plan_goal_order ($self, $goals) {
     }
 
     return \@scheduled;
+}
+
+sub _report_unschedulable_goal ($self, $blocked, $bound_vars) {
+    if ($blocked->{is_op}) {
+        my @unground;
+        for my $arg (@{ $blocked->{args} }) {
+            my $vn = $self->_var_name($arg);
+            if (defined $vn && ($vn eq '_' || !$bound_vars->{$vn})) {
+                push @unground, "\$$vn";
+            }
+        }
+        my $vlist = join(', ', @unground);
+        $self->_set_error("Operator '$blocked->{op}' requires bound operand(s): $vlist",
+            'UNBOUND_REQUIRED_ARG');
+        return undef;
+    }
+
+    if ($blocked->{negated}) {
+        my @unground;
+        for my $arg (@{ $blocked->{args} }) {
+            my $vn = $self->_var_name($arg);
+            push @unground, "\$$vn"
+                if defined $vn && $vn ne '_' && !$bound_vars->{$vn};
+        }
+        my $vlist = join(', ', @unground);
+        $self->_set_error(
+"Negated goal '$blocked->{pred}/$blocked->{arity}' contains unground free variable(s): $vlist",
+            'UNSAFE_NEGATION'
+        );
+        return undef;
+    }
+
+    my $args_spec = $blocked->{spec}{args} // [];
+    my @req_labels;
+    for my $req (@{ $blocked->{spec}{ground_required} // [] }) {
+        if (   $req =~ m{\A\d+\z}x
+            && defined $args_spec->[$req]
+            && defined $args_spec->[$req]{name}) {
+            push @req_labels, "$req ('$args_spec->[$req]{name}')";
+        } else {
+            push @req_labels, $req;
+        }
+    }
+    my $reqs = join(', ', @req_labels);
+    $self->_set_error(
+        "Predicate '$blocked->{pred}/$blocked->{arity}' requires ground (bound) argument(s): $reqs",
+        'UNBOUND_REQUIRED_ARG'
+    );
+    return undef;
 }
 
 sub _ground_reqs_met ($self, $goal, $bound_vars) {
@@ -405,6 +509,9 @@ sub _format_goal_string ($self, $goal) {
             my $escaped = $arg =~ s/'/\\'/grx;
             push @arg_strs, "'$escaped'";
         }
+    }
+    if ($goal->{is_op}) {
+        return "$arg_strs[0] $goal->{op} $arg_strs[1]";
     }
     my $args_joined = join(', ', @arg_strs);
     my $prefix      = $goal->{negated} ? '\\+ ' : '';

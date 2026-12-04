@@ -18,7 +18,7 @@ __END__
 
 =head1 NAME
 
-doctor - private built-in command wrapper for Developer Dashboard
+doctor - audit and repair runtime permissions (d2 doctor)
 
 =head1 SYNOPSIS
 

@@ -27,8 +27,10 @@ WriteMakefile(
 		# Params::Get (via Config::Abstraction) uses autodie qw(:all) but
 		# doesn't declare IPC::System::Simple, which that needs
 		'IPC::System::Simple' => 0,
-		'JSON::PP' => 0,
+		'JSON::MaybeXS' => 0,
 		'Log::Log4perl' => 0,
+		'MIME::Base64' => 0,	# non-ASCII email
+		'MIME::QuotedPrint' => 0,
 		'Params::Get' => 0.15,
 		'parent' => 0,	# the Log::Abstraction::Backend::* classes
 		'POSIX' => 0,
@@ -45,10 +47,12 @@ WriteMakefile(
 	TEST_REQUIRES => {
 		'Config' => 0,
 		'Data::Dumper' => 0,
+		'Encode' => 0,
 		'File::Path' => 0,
 		'File::Spec' => 0,
 		'File::Temp' => 0,
 		'IPC::Open3' => 0,
+		'JSON::PP' => 0,
 		'POSIX' => 0,
 		'Test::DescribeMe' => 0,
 		'Test::Memory::Cycle' => 0,
@@ -100,15 +104,12 @@ WriteMakefile(
 		}, resources => {
 			homepage => 'https://metacpan.org/pod/Log::Abstraction',
 			repository => {
-				repository => 'https://github.com/nigelhorne/Log-Abstraction',
 				type => 'git',
-				url => 'git://github.com/nigelhorne/Log-Abstraction.git',
+				url => 'https://github.com/nigelhorne/Log-Abstraction.git',
 				web => 'https://github.com/nigelhorne/Log-Abstraction'
 			}, bugtracker => {
 				mailto => 'bug-Log-Abstraction@rt.cpan.org',
-				url => 'https://rt.cpan.org/Public/Dist/Display.html?Name=Log-Abstraction',
 				web => 'https://rt.cpan.org/Public/Dist/Display.html?Name=Log-Abstraction',
-				# url => 'https://github.com/nigelhorne/Log-Abstraction/issues',
 				# web => 'https://github.com/nigelhorne/Log-Abstraction/issues'
 			}
 		},

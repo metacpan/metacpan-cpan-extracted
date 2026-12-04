@@ -66,10 +66,10 @@ requires:
   TOML::Tiny: '0'
   XML::PP: '0.06'
   YAML::XS: '0.80'
-  perl: '5.010000'
+  perl: '5.026000'
 resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=Config-Abstraction
   homepage: https://metacpan.org/pod/Config::Abstraction
   repository: git://github.com/nigelhorne/Config-Abstraction.git
-version: '0.44'
+version: '0.45'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

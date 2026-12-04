@@ -602,18 +602,17 @@ subtest 'clone — 1000 clones in a chain do not crash' => sub {
 # 9. Object logger delegation — boundary conditions
 # ============================================================
 
-subtest 'object logger — method that dies propagates exception' => sub {
+subtest 'object logger — method that dies is trapped' => sub {
 	plan tests => 1;
 
 	my $exploding = bless {}, 'ExplodingLogger';
 	{ no warnings 'once'; *ExplodingLogger::debug = sub { die "logger exploded\n" } }
 
 	my $logger = Log::Abstraction->new(logger => $exploding, level => 'debug');
-	throws_ok(
-		sub { $logger->debug('trigger') },
-		qr/logger exploded/,
-		'exception from object logger propagates'
-	);
+	my @warnings;
+	local $SIG{__WARN__} = sub { push @warnings, @_ };
+	$logger->debug('trigger');
+	like("@warnings", qr/ExplodingLogger logger failed: logger exploded/, 'carped, not fatal');
 };
 
 subtest 'object logger — unsupported level with no info fallback croaks' => sub {
@@ -657,18 +656,17 @@ subtest 'object logger — returns from method not inspected' => sub {
 # 10. Coderef logger — boundary conditions
 # ============================================================
 
-subtest 'coderef logger — that dies propagates exception' => sub {
+subtest 'coderef logger — that dies is trapped' => sub {
 	plan tests => 1;
 
 	my $logger = Log::Abstraction->new(
 		logger => sub { die "coderef exploded\n" },
 		level  => 'debug',
 	);
-	throws_ok(
-		sub { $logger->debug('trigger') },
-		qr/coderef exploded/,
-		'exception from coderef logger propagates'
-	);
+	my @warnings;
+	local $SIG{__WARN__} = sub { push @warnings, @_ };
+	$logger->debug('trigger');
+	like("@warnings", qr/code logger failed: coderef exploded/, 'carped, not fatal');
 };
 
 subtest 'coderef logger — that returns undef does not crash' => sub {

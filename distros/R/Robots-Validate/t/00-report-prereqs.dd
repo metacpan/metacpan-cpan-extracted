@@ -95,7 +95,8 @@ do { my $x = {
                     },
        'test' => {
                    'recommends' => {
-                                     'CPAN::Meta' => '2.120900'
+                                     'CPAN::Meta' => '2.120900',
+                                     'Devel::Size' => '0'
                                    },
                    'requires' => {
                                    'Devel::Hide' => '0',

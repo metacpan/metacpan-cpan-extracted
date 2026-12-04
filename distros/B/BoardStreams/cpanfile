@@ -3,9 +3,9 @@ requires 'Future::AsyncAwait', '0.71';
 requires 'Mojo::Pg', '5.01';
 requires 'Mojolicious', '9.54';
 
-requires 'RxPerl';
-requires 'RxPerl::Mojo';
-requires 'RxPerl::Extras';
+requires 'RxPerl', 'v6.30.1';
+requires 'RxPerl::Mojo', 'v6.8.2';
+requires 'RxPerl::Extras', 'v0.0.5';
 
 on 'test' => sub {
     requires 'Test::More', '0.98';

@@ -10,7 +10,7 @@ use Developer::Dashboard::FileRegistry;
 use Developer::Dashboard::Config;
 use Developer::Dashboard::JSON qw(json_decode);
 
-our $VERSION = '6.33';
+our $VERSION = '6.35';
 
 our $AUTOLOAD;
 
@@ -98,10 +98,10 @@ sub _registry {
 }
 
 # AUTOLOAD($name, @args)
-# Begins a lazy command chain. Returns a proxy that accumulates dotted segments
+# Begins a lazy command chain. Returns a proxy that accumulates segments
 # as each bareword method is called and shells out ONLY when the chain is
 # terminated with a call - d2()->collector->list->() runs `dashboard
-# collector.list`. Nothing executes here: an un-terminated chain is inert in
+# collector list`. Nothing executes here: an un-terminated chain is inert in
 # boolean, numeric and string context (owner decision Q-100), and there is no
 # depth-1 special case, so a bare d2()->doctor is a proxy too (Q-101).
 # Input: the method name Perl could not resolve, plus any arguments.
@@ -123,9 +123,10 @@ use strict;
 use warnings;
 
 # A deferred command chain. It exists so that d2()->foo->bar->() can mirror the
-# CLI's own dotted dispatch (`d2 foo.bar`) at arbitrary depth: the first method
-# call cannot know whether another is coming, so it must return something
-# chainable rather than a value.
+# CLI's own dispatch at arbitrary depth - the spaced form (`d2 foo bar`) for
+# ordinary commands, the dotted form (`d2 foo.bar`) for a chain onto an
+# installed skill: the first method call cannot know whether another is
+# coming, so it must return something chainable rather than a value.
 #
 # THE THREE VALUE CONTEXTS ARE ALL DECLARED EXPLICITLY. Perl autogenerates a
 # missing stringify from numify, so leaving q{""} out would silently replace the
@@ -207,14 +208,37 @@ sub AUTOLOAD {
 }
 
 # _execute(@args)
-# Terminates the chain: joins the segments with '.' exactly as the CLI's dotted
-# dispatch expects and hands them to Handle::run, which shells out through the
-# real entrypoint and so gets layered hook execution for free.
+# Terminates the chain and hands it to Handle::run, which shells out through
+# the real entrypoint and so gets layered hook execution for free. The form
+# dispatched depends on the first segment (R501): the switchboard resolves a
+# dotted token as a skill command only, so a chain onto an installed skill
+# keeps the dotted form (`d2 example-skill.hello`), while any other chain
+# dispatches its segments as separate argv words, the spaced form the CLI
+# accepts for multi-word built-ins (`d2 collector list`). A single-segment
+# chain is the same under either form.
 # Input: any further arguments. Output: whatever run() returns.
 sub _execute {
     my ( $self, @args ) = @_;
-    return $self->{handle}
-      ->run( ( join '.', @{ $self->{segments} } ), _cli_args( @{ $self->{args} }, @args ) );
+    my @segments = @{ $self->{segments} };
+    my @cli_args = _cli_args( @{ $self->{args} }, @args );
+    return $self->{handle}->run( ( join '.', @segments ), @cli_args )
+      if @segments < 2 || $self->_first_segment_is_installed_skill;
+    return $self->{handle}->run( @segments, @cli_args );
+}
+
+# _first_segment_is_installed_skill()
+# Reports whether the chain's first segment names an installed skill, using
+# the switchboard's own source of truth: SkillManager->get_skill_path over
+# the handle's path registry, the same lookup bin/d2's
+# _skill_dotted_command_parts performs before it accepts a dotted token as
+# a skill command. A word that is neither a built-in nor an installed skill
+# does not resolve here, so its chain takes the spaced form too.
+# Input: none. Output: boolean.
+sub _first_segment_is_installed_skill {
+    my ($self) = @_;
+    require Developer::Dashboard::SkillManager;
+    my $manager = Developer::Dashboard::SkillManager->new( paths => $self->{handle}->_registry );
+    return $manager->get_skill_path( $self->{segments}[0], include_disabled => 1 ) ? 1 : 0;
 }
 
 # _cli_args(@args)
@@ -259,7 +283,7 @@ __END__
 Developer::Dashboard::Handle - in-process proxy for the dashboard/d2 CLI
 
 =head1 VERSION
-6.33
+6.35
 
 =head1 PURPOSE
 
@@ -297,7 +321,7 @@ parsing its output itself.
     # A bareword method starts a LAZY chain. Nothing runs until the chain is
     # terminated with a call - the trailing ->().
     my $out = d2->doctor->();                # shells to `d2 doctor`
-    my $lst = d2->collector->list->();       # shells to `d2 collector.list`
+    my $lst = d2->collector->list->();       # shells to `d2 collector list`
 
     # Un-terminated, a chain is inert and says so if you print it:
     print d2->collector->list;               # "d2 proxy: collector.list"
@@ -313,7 +337,7 @@ parsing its output itself.
     # complete pairs, so it passes through unchanged as a positional
     # argument instead - Perl cannot itself tell ('a' => 'b') apart from
     # ('a', 'b') at runtime, so arity is the only question this can answer.
-    my $del = d2->path->del('myalias')->(); # shells to `d2 path.del myalias`
+    my $del = d2->path->del('myalias')->(); # shells to `d2 path del myalias`
 
 C<d2()> (exported by L<Developer::Dashboard>) memoizes one handle per working
 directory, so repeated calls from the same directory reuse the same
@@ -336,7 +360,7 @@ build their own registries directly, unchanged by this module.
     # UNDERSCORES BECOME HYPHENS in every segment, because a Perl method name
     # cannot contain a hyphen and hyphenated commands are the shell's normal
     # spelling. Without the rewrite that half of the CLI is unreachable here.
-    my $out = d2->foo->bar->soemthing_executable->();  # `dashboard foo.bar.soemthing-executable`
+    my $out = d2->foo->bar->soemthing_executable->();  # `dashboard foo bar soemthing-executable`
 
     # The cost of that rewrite: a command genuinely spelled with an underscore
     # cannot be named through the chain. Use run() for those - it is verbatim.
@@ -345,7 +369,7 @@ build their own registries directly, unchanged by this module.
     # Anything else the CLI can do - remember the terminating ->():
     my $version_text = d2->version->();
 
-    # Arbitrary depth, mirroring the CLI's own dotted dispatch:
-    my $out = d2->foo->bar->zzz->();  # `dashboard foo.bar.zzz`
+    # Arbitrary depth, dispatched as separate words like the CLI itself:
+    my $out = d2->foo->bar->zzz->();  # `dashboard foo bar zzz`
 
 =cut

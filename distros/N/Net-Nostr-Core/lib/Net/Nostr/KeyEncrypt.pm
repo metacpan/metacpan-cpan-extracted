@@ -2,6 +2,7 @@ package Net::Nostr::KeyEncrypt;
 
 use strictures 2;
 
+use Net::Nostr::Bech32 ();
 use Net::Nostr::_ConstructorArgs ();
 
 use Carp qw(croak);
@@ -10,7 +11,7 @@ use Crypt::PRNG qw(random_bytes);
 use Crypt::ScryptKDF qw(scrypt_raw);
 use Encode qw(encode);
 use Unicode::Normalize qw(NFKC);
-use Bitcoin::Crypto::Bech32 qw(encode_bech32 translate_5to8 translate_8to5);
+use Bitcoin::Crypto::Bech32 qw(translate_5to8 translate_8to5);
 use Exporter 'import';
 
 our @EXPORT_OK = qw(
@@ -98,7 +99,7 @@ sub encrypt_private_key {
     my $raw = chr($VERSION_BYTE) . chr($log_n) . $salt . $nonce . $aad . $ciphertext_and_tag;
 
     my $data5 = translate_8to5($raw);
-    return encode_bech32('ncryptsec', $data5, 'bech32');
+    return Net::Nostr::Bech32::_nostr_encode_bech32('ncryptsec', $data5);
 }
 
 sub decrypt_private_key {
@@ -262,8 +263,9 @@ All functions are exportable. None are exported by default.
         key_security => $byte,   # optional, defaults to 0x02
     );
 
-Encrypts a private key with a password. Returns a bech32-encoded
-C<ncryptsec> string. Croaks if any argument is missing, out of range,
+Encrypts a private key with a password. Encodes the 91-byte NIP-49 payload
+as a 162-character C<ncryptsec> string with the original Bech32 checksum.
+Croaks if a required argument is missing or an argument is out of range
 or malformed.
 
 Arguments:

@@ -192,6 +192,13 @@ my %ledger = (
 	# encrypt_value()
 	'encrypt_value: returns ENC[AES256GCM,...] token'	=> 1,
 	'encrypt_value: croaks with no encryption key configured'=> 1,
+	# merge_arrays constructor option
+	'new: merge_arrays defaults to the override list first'	=> 1,
+	'new: merge_arrays append keeps the base list first'	=> 1,
+	'new: merge_arrays append applies to included files'	=> 1,
+	'new: merge_arrays append applies to remote config_dirs'	=> 1,
+	'new: merge_arrays append applies to data and data_handle'	=> 1,
+	'new: invalid merge_arrays value croaks'		=> 1,
 );
 
 # ---------------------------------------------------------------------------
@@ -234,6 +241,14 @@ sub _write_file
 	print {$fh} $content;
 	close $fh;
 	return $path;
+}
+
+# An in-memory handle behaves like \*DATA without needing a __DATA__ section
+sub _memory_handle
+{
+	my $text = $_[0];
+	open(my $fh, '<', \$text) or die "Cannot open in-memory handle: $!";
+	return $fh;
 }
 
 # ===========================================================================
@@ -1868,6 +1883,160 @@ subtest 'requires Crypt::AuthEnc::GCM' => sub {
 # Ledger delete is outside the SKIP block: the entry is removed whether or not
 # CryptX is installed, so the ledger assertion never fails on machines without it.
 delete $ledger{'encrypt_value: returns ENC[AES256GCM,...] token'};
+
+# ===========================================================================
+# merge_arrays constructor option
+# POD: default 'prepend' puts the overriding list first; 'append' adds the
+# overriding elements after the base list; any other value croaks.
+# ===========================================================================
+
+subtest 'new() - merge_arrays defaults to the overriding list first' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	_write_file($dir, 'base.yaml', "plugins:\n  - auth\n  - cache\n");
+	_write_file($dir, 'local.yaml', "plugins:\n  - debug\n");
+	my $cfg = Config::Abstraction->new(
+		config_dirs => [$dir],
+		env_prefix  => $ENV_PREFIX,
+	);
+	is_deeply($cfg->get('plugins'), ['debug', 'auth', 'cache'],
+		'default policy keeps the Hash::Merge order: override first');
+	delete $ledger{'new: merge_arrays defaults to the override list first'};
+};
+
+subtest 'new() - merge_arrays append keeps the base list first' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	_write_file($dir, 'base.yaml', <<'END_YAML');
+plugins:
+  - auth
+  - cache
+database:
+  hosts:
+    - db1
+  port: 5432
+END_YAML
+	_write_file($dir, 'local.yaml', <<'END_YAML');
+plugins:
+  - debug
+database:
+  hosts:
+    - db2
+  port: 6543
+END_YAML
+	my $cfg = Config::Abstraction->new(
+		config_dirs  => [$dir],
+		env_prefix   => $ENV_PREFIX,
+		merge_arrays => 'append',
+	);
+	is_deeply($cfg->get('plugins'), ['auth', 'cache', 'debug'],
+		'top-level list is base first, override appended');
+	is_deeply($cfg->get('database.hosts'), ['db1', 'db2'],
+		'nested list is base first, override appended');
+	is($cfg->get('database.port'), 6543,
+		'a non-list value is still overridden');
+	delete $ledger{'new: merge_arrays append keeps the base list first'};
+};
+
+subtest 'new() - merge_arrays append applies to included files' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	_write_file($dir, 'base.yaml', "include: extra.yaml\nplugins:\n  - auth\n  - cache\n");
+	_write_file($dir, 'extra.yaml', "plugins:\n  - debug\n");
+	my $default = Config::Abstraction->new(
+		config_dirs    => [$dir],
+		env_prefix     => $ENV_PREFIX,
+		allow_includes => 1,
+	);
+	is_deeply($default->get('plugins'), ['auth', 'cache', 'debug'],
+		'default policy keeps the including file first');
+	my $cfg = Config::Abstraction->new(
+		config_dirs    => [$dir],
+		env_prefix     => $ENV_PREFIX,
+		allow_includes => 1,
+		merge_arrays   => 'append',
+	);
+	is_deeply($cfg->get('plugins'), ['debug', 'auth', 'cache'],
+		'included list keeps its order, including file appended');
+	delete $ledger{'new: merge_arrays append applies to included files'};
+};
+
+# Provide a minimal stub so the remote-directory test below runs whether or not
+# File::Slurp::Remote is installed.  The subtest mocks read_file, so no SSH
+# connection is ever made.  Mirrors the pattern used in t/function.t.
+unless(eval { require File::Slurp::Remote; 1 }) {
+	no warnings 'once';
+	*File::Slurp::Remote::read_file = sub {};
+	$INC{'File/Slurp/Remote.pm'} = 1;
+}
+
+subtest 'new() - merge_arrays append applies to remote config_dirs' => sub {
+	# config_dirs entries beginning with /../host/path are fetched through
+	# File::Slurp::Remote and merged by _load_remote_dir, which must honour the
+	# same array policy as the local file pipeline.
+	my $remote = '/../cfg.example.com/etc/myapp';
+	my $guard  = mock_scoped 'File::Slurp::Remote::read_file' => sub {
+		my ($host, $path) = @_;
+		return "plugins:\n  - auth\n  - cache\n" if $path =~ m{/base\.yaml$};
+		return "plugins:\n  - debug\n"         if $path =~ m{/local\.yaml$};
+		return undef;	# other standard files absent on the remote host
+	};
+	my $default = Config::Abstraction->new(
+		config_dirs => [$remote],
+		env_prefix  => $ENV_PREFIX,
+	);
+	is_deeply($default->get('plugins'), [ 'debug', 'auth', 'cache' ],
+		'default policy keeps the remote override list first');
+	my $cfg = Config::Abstraction->new(
+		config_dirs  => [$remote],
+		env_prefix   => $ENV_PREFIX,
+		merge_arrays => 'append',
+	);
+	is_deeply($cfg->get('plugins'), [ 'auth', 'cache', 'debug' ],
+		'remote base list comes first, remote override appended');
+	ok((grep { m{/cfg\.example\.com/etc/myapp/} } @{ $cfg->found() }),
+		'values came from the remote host, not from disk');
+	delete $ledger{'new: merge_arrays append applies to remote config_dirs'};
+};
+
+subtest 'new() - merge_arrays append applies to data and data_handle' => sub {
+	my %data = (
+		plugins  => [ 'auth', 'cache' ],
+		database => { hosts => ['db1'], port => 5432 },
+	);
+	my $yaml = "plugins:\n  - debug\ndatabase:\n  hosts:\n    - db2\n";
+	my $default = Config::Abstraction->new(
+		data          => { plugins => [ 'auth', 'cache' ] },
+		data_handle   => _memory_handle($yaml),
+		config_dirs   => [],
+		env_prefix    => $ENV_PREFIX,
+	);
+	is_deeply($default->get('plugins'), [ 'debug', 'auth', 'cache' ],
+		'default policy keeps the data_handle list first');
+	my $cfg = Config::Abstraction->new(
+		data          => \%data,
+		data_handle   => _memory_handle($yaml),
+		config_dirs   => [],
+		env_prefix    => $ENV_PREFIX,
+		merge_arrays  => 'append',
+	);
+	is_deeply($cfg->get('plugins'), [ 'auth', 'cache', 'debug' ],
+		'constructor data list comes first, data_handle appended');
+	is_deeply($cfg->get('database.hosts'), [ 'db1', 'db2' ],
+		'nested list is data first, data_handle appended');
+	is($cfg->get('database.port'), 5432,
+		'a value only the data argument sets is kept');
+	delete $ledger{'new: merge_arrays append applies to data and data_handle'};
+};
+
+subtest 'new() - invalid merge_arrays value croaks' => sub {
+	throws_ok {
+		Config::Abstraction->new(
+			data         => { key => 'value' },
+			config_dirs  => [],
+			merge_arrays => 'sideways',
+		)
+	} qr/invalid merge_arrays value 'sideways': must be 'prepend' or 'append'/,
+		'invalid merge_arrays value croaks';
+	delete $ledger{'new: invalid merge_arrays value croaks'};
+};
 
 # ===========================================================================
 # Ledger assertion - every documented POD state must have been exercised

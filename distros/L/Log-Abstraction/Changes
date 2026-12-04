@@ -1,6 +1,46 @@
 Revision history for Log-Abstraction
 
-0.41	Thu Oct 22 10:41:55 AM EDT 2026
+0.42	Thu Dec  3 12:23:42 PM EST 2026
+	[ Incompatibilities ]
+	- A CODE or object logger that dies no longer stops the program: the
+	  failure is reported like a syslog failure, and the other backends
+	  still get the message.  A logger without a method for the level
+	  still croaks.
+	- A bad setlogsock() option in the syslog hash, which used to croak at
+	  the first message, is now reported as a syslog failure.
+	- A syslog failure is no longer carped when another backend takes the
+	  report of it.
+	- While a message is delivered, a program's __DIE__ handler is set
+	  aside: it is not called for errors that are trapped, nor for those
+	  inside a CODE or object logger.
+
+	[ Bug Fixes ]
+	- A clone is now checked like new(): bad overrides croak instead of
+	  being accepted, and a clone that adds syslog gets a script_name.
+	- format => 'json' wrote objects inside arrays or hashes, NaN and
+	  infinite numbers as null; they are now strings.
+	- Non-ASCII email is now sent with MIME headers, as UTF-8.
+	- A message with wide characters failed to be sent to syslog; syslog
+	  now gets UTF-8.
+	- A report that syslog failed is not held back by sendmail's
+	  min_interval.
+	- A closed or broken fd, and the warnings about journald, email,
+	  Log::Any and Log::Dispatch failures, can no longer end a program
+	  whose __WARN__ handler dies.
+	- A syslog failure, including one from setlogsock() or openlog(), can
+	  no longer stop the program.  Instead of a carp, it is now logged
+	  once, at error level, to the other backends, saying why and how the
+	  syslog daemon was being contacted; it is carped only if there is no
+	  other backend.
+
+	[ Enhancements ]
+	- When syslog, or a CODE or object logger, recovers, a warning says how
+	  many messages were not delivered.
+	- JSON is encoded by JSON::MaybeXS, which uses Cpanel::JSON::XS or
+	  JSON::XS if installed, so format => 'json' is faster with either.
+	- New dependencies: JSON::MaybeXS, MIME::Base64 and MIME::QuotedPrint.
+
+0.41	2026-10-22T10:41:55-04:00
 	[ Bug Fixes ]
 	- Loading Log::Abstraction no longer sets Sub::Private's mode to
 	  enforce for the whole process.  Every module loaded afterwards that
@@ -11,7 +51,7 @@ Revision history for Log-Abstraction
 	  use Sub::Private { mode => 'enforce' }.  Sub::Private 0.07 is
 	  required for that.
 
-0.40	Sun Oct 11 02:48:00 PM EDT 2026
+0.40	2026-10-11T14:48:00-04:00
 	[ Enhancements ]
 	- New log_any and log_dispatch backends in the logger hash send
 	  messages on to Log::Any (a category name or a Log::Any logger) and

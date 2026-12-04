@@ -25,8 +25,8 @@ our @EXPORT_OK = qw(
 my $HEX64 = qr/\A[0-9a-f]{64}\z/;
 my $MAX_BECH32_LENGTH = 5000;
 
-# Bech32 decode without BIP-173's 90-char limit (NIP-19 allows up to 5000)
-# Reuses polymod/checksum logic from Bitcoin::Crypto::Bech32 internals.
+# NIP-19 TLV identifiers can exceed BIP-173's 90-character limit.
+# The polymod and HRP expansion below are adapted from Bitcoin::Crypto::Bech32.
 {
     my @ALPHABET = qw(
         q p z r y 9 x 8  g f 2 t v d w 0
@@ -50,6 +50,17 @@ my $MAX_BECH32_LENGTH = 5000;
     sub _hrp_expand {
         my @hrp = split //, shift;
         return [map({ ord($_) >> 5 } @hrp), 0, map({ ord($_) & 31 } @hrp)];
+    }
+
+    sub _nostr_encode_bech32 {
+        my ($hrp, $data5) = @_;
+        # Include the separator and the six checksum characters.
+        croak "bech32 string exceeds 5000 character limit"
+            if length($hrp) + 1 + @$data5 + 6 > $MAX_BECH32_LENGTH;
+
+        my $checksum = _polymod([@{_hrp_expand($hrp)}, @$data5, (0) x 6]) ^ 1;
+        my @checksum5 = map { ($checksum >> $_) & 31 } (25, 20, 15, 10, 5, 0);
+        return $hrp . '1' . join('', @ALPHABET[@$data5, @checksum5]);
     }
 
     sub _nostr_decode_bech32 {
@@ -147,10 +158,7 @@ sub _encode_tlv {
         $payload .= pack('CC', $type, length($value)) . $value;
     }
     my $data5 = translate_8to5($payload);
-    my $encoded = encode_bech32($hrp, $data5, 'bech32');
-    croak "bech32 string exceeds 5000 character limit"
-        if length($encoded) > $MAX_BECH32_LENGTH;
-    return $encoded;
+    return _nostr_encode_bech32($hrp, $data5);
 }
 
 sub _decode_tlv {
@@ -428,7 +436,10 @@ Nostr keys, event IDs, and shareable identifiers with metadata.
 These encodings are for display and sharing only. They MUST NOT be used
 in NIP-01 event fields or filters - use hex format there.
 
-Uses bech32 (not bech32m) encoding per the NIP-19 specification.
+Uses the original bech32 checksum. C<nprofile>, C<nevent>, and C<naddr>
+identifiers can exceed 90 characters. Encoding and decoding croak if the
+complete identifier exceeds 5000 characters, including the prefix,
+separator, and checksum.
 
 =head1 FUNCTIONS
 

@@ -64,17 +64,18 @@ web hosting which disables an "unlimited traffic" web site if a single bot hamme
 the site with a moderate load.  An alternate ExifTool homepage is available at
 <a href="http://exiftool.sourceforge.net/">http://exiftool.sourceforge.net/</a></i></p> -->
 
-<p><i class=orng><b>Note:</b> IP's that access web pages too quickly will be blocked,
-and I have had to get even more strict about blocking access to the forum to help
-deal with a plague of badly-behaving AI bots.  Send an email with your IP address to
-exiftool@gmail.com if you think you have been wrongly denied access.</i></p>
+<p><i class=orng><b>Note:</b> The forum is currently disabled due excessive
+traffic by badly behaving AI scraping bots and absolutely no tools at
+DreamHost to deal with this.  It will remain down indefinitely until I can
+find a solution to this issue.</i></p>
 
 <div class=wide><table class=links><tr>
 <th><a href="install.html" class=wt>&nbsp;Installing&nbsp;</a></th>
 <th><a href="TagNames/index.html" class=wt>&nbsp;Tag&nbsp;Names&nbsp;</a></th>
 <th><a href="#links" class=wt>&nbsp;Resources&nbsp;</a></th>
 <th><a href="history.html" class=wt>&nbsp;History&nbsp;</a></th>
-<th><a href="https://exiftool.org/forum/" class=wt>&nbsp;Forum&nbsp;</a></th>
+<th><a href="https://github.com/exiftool/exiftool/discussions" class=wt>&nbsp;Discussions&nbsp;</a></th>
+<!-- <th><a href="https://exiftool.org/forum/" class=wt>&nbsp;Forum&nbsp;</a></th> -->
 <th class=rt><a href="faq.html" class=wt>&nbsp;FAQ&nbsp;</a></th>
 </tr></table></div>
 <div class=index>
@@ -106,13 +107,13 @@ exiftool@gmail.com if you think you have been wrongly denied access.</i></p>
 <p><i class=red><b>(To reduce load on the exiftool.org server,
 the download links now point to SourceForge)</b></i></p>
 
-<p><b>--&gt; <a href="checksums-13.55.txt">Click here for the checksums of all distribution
+<p><b>--&gt; <a href="checksums-13.65.txt">Click here for the checksums of all distribution
 packages</a>.</b></p>
 
 <blockquote><table class='dl lg'><tr><td><b>
-<a href="https://sourceforge.net/projects/exiftool/files/Image-ExifTool-13.55.tar.gz/download">
-Download        Version 13.55</a> (7.8 MB) -
-<a href="history.html">Apr. 7, 2026</a></b></td></tr></table></blockquote>
+<a href="https://sourceforge.net/projects/exiftool/files/Image-ExifTool-13.65.tar.gz/download">
+Download        Version 13.65</a> (8.0 MB) -
+<a href="history.html">Dec. 3, 2026</a></b></td></tr></table></blockquote>
 
 <p><b>ExifTool is a platform-independent <a href="ExifTool.html">Perl
 library</a> plus a <a href="exiftool_pod.html">command-line application</a> for
@@ -166,11 +167,11 @@ only, and do not include the HTML documentation or other files of the full
 distribution above.)</i></p>
 
 <blockquote><table class='dl lg'><tr><td rowspan=2><b><a name="alone">Windows</a></b></td><td><b>
-32-bit: <a href="https://sourceforge.net/projects/exiftool/files/exiftool-13.55_32.zip/download">
-         exiftool-13.55_32.zip</a> (11.3 MB)</b></td></tr>
+32-bit: <a href="https://sourceforge.net/projects/exiftool/files/exiftool-13.65_32.zip/download">
+         exiftool-13.65_32.zip</a> (11.5 MB)</b></td></tr>
 <tr><td><b>64-bit:
-<a href="https://sourceforge.net/projects/exiftool/files/exiftool-13.55_64.zip/download">
-         exiftool-13.55_64.zip</a> (11.1 MB)</b></td></tr>
+<a href="https://sourceforge.net/projects/exiftool/files/exiftool-13.65_64.zip/download">
+         exiftool-13.65_64.zip</a> (11.3 MB)</b></td></tr>
          </table></blockquote>
 
 <p><b>The Windows executable</b> archives include Perl. Just download and un-zip
@@ -182,14 +183,12 @@ the "<code>exiftool_files</code>" folder</b> to the same location.</p>
 
 <p><i>(The Windows packages are based on work by Oliver Betz, and use his
 launcher.  <a href="https://oliverbetz.de/pages/Artikel/ExifTool-for-Windows">Oliver
-also provides self-installing versions of these executables</a>.
-See <a href="https://exiftool.org/forum/index.php/topic,10128.0.html">this forum post</a>
-if you have any problems/comments with these versions.)</i></p>
+also provides self-installing versions of these executables</a>.)</i></p>
 
 <blockquote><table class='dl lg'><tr><td><b>
 MacOS Package:
-<a href="https://sourceforge.net/projects/exiftool/files/ExifTool-13.55.pkg/download">
-         ExifTool-13.55.pkg</a> (5.7 MB)</b></td></tr></table></blockquote>
+<a href="https://sourceforge.net/projects/exiftool/files/ExifTool-13.65.pkg/download">
+         ExifTool-13.65.pkg</a> (5.8 MB)</b></td></tr></table></blockquote>
 
 <p><b>The MacOS package</b> installs the ExifTool command-line application and
 libraries in /usr/local/bin. After installing, type "<code>exiftool</code>" in a
@@ -392,6 +391,7 @@ metadata types for each file format.  C2PA metadata is not currently <b>W</b>rit
 <tr><td>F4A, F4B, F4P, F4V</td><td>R/W</td><td>Adobe Flash Player 9+ Audio/Video (<a href="TagNames/QuickTime.html">QuickTime</a>-based)</td><td>R/W<span class=sup>3</span></td><td>R/W<span class=sup>3</span></td><td>R/W/C</td><td>-</td><td>R/D</td><td>R/W/C <a href="TagNames/QuickTime.html">QuickTime</a></td></tr>
 <tr><td>FFF</td><td>R/W<span class=sup>6</span></td><td>Hasselblad Flexible File Format (<a href="TagNames/EXIF.html">TIFF</a>-based)</td><td>R/W/C</td><td>R/W/C</td><td>R/W/C</td><td>R/W/C</td><td>R/D</td><td>-</td></tr>
 <tr><td><a href="TagNames/FLIR.html#FFF">FFF</a></td><td>R</td><td>FLIR Systems thermal image File Format</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>R <a href="TagNames/FLIR.html#FFF">FLIR</a></td></tr>
+<tr><td><a href="TagNames/Garmin.html#FIT">FIT</a></td><td>R</td><td>Garmin Flexible and Interoperable data Transfer</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>R <a href="TagNames/Garmin.html">Garmin</a></td></tr>
 <tr><td><a href="TagNames/FITS.html">FITS</a></td><td>R</td><td>Flexible Image Transport System</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>R <a href="TagNames/FITS.html">FITS</a></td></tr>
 <tr><td>FLA</td><td>R</td><td>Macromedia/Adobe Flash project (<a href="TagNames/FlashPix.html">FPX</a>-like)</td><td>-</td><td>-</td><td>R</td><td>R</td><td>-</td><td>R <a href="TagNames/FlashPix.html">FlashPix</a></td></tr>
 <tr><td><a href="TagNames/FLAC.html">FLAC</a></td><td>R</td><td>Free Lossless Audio Codec</td><td>-</td><td>-</td><td>-</td><td>-</td><td>R</td><td>R <a href="TagNames/FLAC.html">FLAC</a> <a href="TagNames/ID3.html">ID3</a> <a href="TagNames/ID3.html#Lyrics3">Lyrics3</a></td></tr>
@@ -438,6 +438,7 @@ metadata types for each file format.  C2PA metadata is not currently <b>W</b>rit
 <tr><td>MAX</td><td>R</td><td>3D Studio MAX (<a href="TagNames/FlashPix.html">FPX</a>-like)</td><td>-</td><td>-</td><td>R</td><td>R</td><td>-</td><td>R <a href="TagNames/FlashPix.html">FlashPix</a></td></tr>
 <tr><td>MEF</td><td>R/W</td><td>Mamiya (RAW) Electronic Format (<a href="TagNames/EXIF.html">TIFF</a>-based)</td><td>R/W/C</td><td>R/W/C</td><td>R/W/C</td><td>R/W/C</td><td>R/D</td><td>-</td></tr>
 <tr><td><a href="TagNames/MIE.html">MIE</a></td><td>R/W/C</td><td>Meta Information Encapsulation (<a href="MIE1.1-20070121.pdf">MIE specification</a>)</td><td>R/W/C</td><td>R/W/C</td><td>R/W/C</td><td>R/W/C</td><td>R/D</td><td>R/W/C <a href="TagNames/MIE.html">MIE</a></td></tr>
+<tr><td><a href="TagNames/Mini.html">MIF3</a></td><td>R/W</td><td>Multi-Image Format v3 (.HEIF or .AVIF)</td><td>R/W/C</td><td>-</td><td>R/W/C</td><td>R/W/C</td><td>-</td><td>R/W <a href="TagNames/Mini.html">Mini</a></td></tr>
 <tr><td><a href="TagNames/MIFF.html">MIFF, MIF</a></td><td>R</td><td>Magick Image File Format</td><td>R</td><td>R</td><td>R</td><td>R</td><td>-</td><td>R <a href="TagNames/MIFF.html">MIFF</a> <a href="TagNames/Photoshop.html">Photoshop</a></td></tr>
 <tr><td><a href="TagNames/Matroska.html">MKA, MKV, MKS</a></td><td>R</td><td>Matroska Audio/Video/Subtitle</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>R <a href="TagNames/Matroska.html">Matroska</a></td></tr>
 <tr><td><a href="TagNames/Palm.html">MOBI, AZW, AZW3</a></td><td>R</td><td>Mobipocket electronic book (<a href="TagNames/Palm.html">Palm</a>-based)</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>R <a href="TagNames/Palm.html">Palm</a> <a href="TagNames/Palm.html#MOBI">MOBI</a></td></tr>
@@ -575,7 +576,7 @@ of meta information in JPEG images:</p>
 <tr><td>APP2 - <a href="TagNames/MPF.html">MPF</a></td><td>R</td><td>Multi-Picture Format</td></tr>
 <tr><td>APP2 - <a href="TagNames/InfiRay.html#Version">InfiRay Version</a></td><td>R</td><td>InfiRay IJPEG Version header</td></tr>
 <tr><td>APP2 - AROT</td><td>R</td><td>HDR Gain Curve</td></tr>
-<tr><td>APP2 - PreviewImage</td><td>R</td><td>Samsung/GE APP2 preview image (multi-segment)</td></tr>
+<tr><td>APP2 - PreviewImage</td><td>R</td><td>APP2 preview image (multi-segment)</td></tr>
 <tr><td>APP3 - <a href="TagNames/Kodak.html#Meta">Kodak Meta</a></td><td>R/W</td><td>Kodak Meta information (EXIF-like)</td></tr>
 <tr><td>APP3 - <a href="TagNames/Stim.html">Stim</a></td><td>R</td><td>Stereo Still Image format</td></tr>
 <tr><td>APP3 - <a href="TagNames/JPEG.html#JPS">JPS</a></td><td>R</td><td>JPEG Stereo image</td></tr>
@@ -893,7 +894,8 @@ descriptions for all information in a file.  It may also be helpful to use the
 
 <ol><li>Tag names sometimes differ from their descriptions.  Use the
 <code>-s</code> command-line option to see the actual tag names instead of the
-descriptions shown when extracting information.</li>
+descriptions shown when extracting information.  The <code>-lang</code> option
+affects the tag descriptions, but not the tag names.</li>
 <li>When extracting information, tags will not appear in the output unless they
 exist in the file, even if they are specified on the command line.  The
 <code>-f</code> option may be used to force all specified tags to be displayed
@@ -903,7 +905,7 @@ single file.  By default these duplicate tags are suppressed, but the <code>-a</
 option may be used to extract all tags.</li>
 <li>Tag names may be suffixed by a '<code>#</code>' character to disable the
 print conversion on a per-tag basis.  See the
-<a href="exiftool_pod.html#item_n">-n option</a> in the application
+<a href="exiftool_pod.html#n---printConv">-n option</a> in the application
 documentation for more information.</li>
 </ol>
 
@@ -949,60 +951,82 @@ of the group names in each family:</p>
 <td class=sm>AAC, AFCP, AIFF, APE, APP0, APP1, APP10, APP11, APP12, APP13, APP14, APP15,
 APP2, APP3, APP4, APP5, APP6, APP7, APP8, APP9, ASF, Audible, Canon,
 CanonVRD, Composite, DICOM, DjVu, DNG, Ducky, DV, EXE, EXIF, ExifTool, File,
-FITS, FLAC, Flash, FlashPix, FLIR, Font, FotoStation, GeoTiff, GIF, GIMP,
-GM, GoPro, H264, HTML, ICC_Profile, ID3, IPTC, ISO, ITC, JFIF, JPEG,
+FITS, FLAC, Flash, FlashPix, FLIR, Font, FotoStation, Garmin, GeoTiff, GIF,
+GIMP, GM, GoPro, H264, HTML, ICC_Profile, ID3, IPTC, ISO, ITC, JFIF, JPEG,
 Jpeg2000, JSON, JUMBF, Kandao, Leaf, LNK, Lytro, M2TS, MakerNotes, Matroska,
-Meta, MIE, MIFF, MISB, MNG, MOI, MPC, MPEG, MPF, MXF, Ogg, OpenEXR, Opus,
-Palm, PanasonicRaw, Parrot, PDF, PhotoCD, PhotoMechanic, Photoshop, PICT,
-PLIST, PNG, PostScript, PrintIM, Protobuf, PSP, QuickTime, Radiance, RAF,
-Rawzor, Real, Red, RIFF, RSRC, RTF, SigmaRaw, Sony, Stim, SVG, Theora,
-Torrent, Trailer, VCard, Vorbis, WTV, XML, XMP, ZIP
+Meta, MIE, MIFF, MISB, MNG, MOI, MPC, MPEG, MPF, MXF, Ogg, OpenEXR, Opus, Palm,
+PanasonicRaw, Parrot, PDF, PhotoCD, PhotoMechanic, Photoshop, PICT, PLIST, PNG,
+PostScript, PrintIM, Protobuf, PSP, QuickTime, Radiance, RAF, Rawzor, Real, Red,
+RIFF, RSRC, RTF, SigmaRaw, Sony, Stim, SVG, Theora, Torrent, Trailer, VCard,
+Vorbis, WTV, XML, XMP, ZIP
 </td></tr>
 <tr><td><b>1&nbsp;(Specific&nbsp;Location)</b></td>
-<td class=sm>AAC, AC3, Adobe, AdobeCM, AdobeDNG, AFCP, AIFF, APE, APP2, Apple, AROT, ASF,
-Audible, AudioItemList, AudioKeys, AudioUserData, AVI1, CameraIFD, Canon,
-CanonCustom, CanonDR4, CanonRaw, CanonVRD, Casio, CBOR, Chapter#, CIFF,
-Composite, DICOM, DJI, DjVu, DjVu-Meta, DNG, Ducky, DV, EPPIM, EXE, EXIF,
-ExifIFD, ExifTool, File, FITS, FLAC, Flash, FlashPix, FLIR, Font,
-FotoStation, FujiFilm, FujiIFD, Garmin, GE, GeoTiff, GIF, GIMP,
-GlobParamIFD, GM, Google, GoPro, GPS, GraphConv, GSpherical, H264, HP, HTC,
-HTML, HTML-dc, HTML-ncc, HTML-office, HTML-prod, HTML-vw96, HTTP-equiv,
-ICC-chrm, ICC-cicp, ICC-clrt, ICC-header, ICC-meas, ICC-meta, ICC-view,
-ICC_Profile, ICC_Profile#, ID3, ID3v1, ID3v1_Enh, ID3v2_2, ID3v2_3, ID3v2_4,
-IFD0, IFD1, InfiRay, Insta360, InteropIFD, IPTC, IPTC#, ISO, ITC, ItemList,
-iTunes, JFIF, JFXX, JPEG, JPEG-HDR, Jpeg2000, JPS, JSON, JUMBF, JVC,
-KDC_IFD, Keys, KFIX, Kodak, KodakBordersIFD, KodakEffectsIFD, KodakIFD,
-KSTB, KVAR, KyoceraRaw, Leaf, LeafSubIFD, Leica, LNK, Lyrics3, Lytro, M-RAW,
-M2TS, MAC, MacOS, MakerNotes, MakerUnknown, Matroska, MediaJukebox, Meta,
-MetaIFD, Microsoft, MIE-Audio, MIE-Camera, MIE-Canon, MIE-Doc, MIE-Extender,
-MIE-Flash, MIE-Geo, MIE-GPS, MIE-Image, MIE-Lens, MIE-Main, MIE-MakerNotes,
-MIE-Meta, MIE-Orient, MIE-Preview, MIE-Thumbnail, MIE-Unknown, MIE-UTM,
-MIE-Video, MIFF, Minolta, MinoltaRaw, MISB, MNG, MOBI, MOI, Motorola, MPC,
-MPEG, MPF0, MPImage, MS-DOC, MXF, Nextbase, Nikon, NikonCapture,
-NikonCustom, NikonScan, NikonSettings, NineEdits, Nintendo, NITF, Ocad, Ogg,
-Olympus, OnePlus, OpenEXR, Opus, Palm, Panasonic, PanasonicRaw, Parrot, PDF,
-Pentax, PhaseOne, PhotoCD, PhotoMechanic, Photoshop, PICT, PictureInfo, PNG,
-PNG-cICP, PNG-pHYs, PostScript, PreviewIFD, PrintIM, ProfileIFD, PSP,
-Qualcomm, QuickTime, Radiance, RAF, RAF2, Rawzor, Real, Real-CONT,
-Real-MDPR, Real-PROP, Real-RA3, Real-RA4, Real-RA5, Real-RJMD, Reconyx, Red,
-Ricoh, RIFF, RMETA, RSRC, RTF, Samsung, Sanyo, Scalado, SEAL, Sigma,
-SigmaRaw, Sony, SonyIDC, SPIFF, SR2, SR2DataIFD, SR2SubIFD, SRF#, Stim,
-SubIFD, SVG, System, Theora, Torrent, Track#, Track#ItemList, Track#Keys,
-Track#UserData, UserData, VCalendar, VCard, Version0, VideoItemList,
-VideoKeys, VideoUserData, Vivo, VNote, Vorbis, WTV, XML, XMP, XMP-aas,
-XMP-acdsee, XMP-acdsee-rs, XMP-album, XMP-apdi, XMP-apple-fi, XMP-ast,
-XMP-aux, XMP-cc, XMP-cell, XMP-crd, XMP-creatorAtom, XMP-crs, XMP-dc,
-XMP-Device, XMP-dex, XMP-DICOM, XMP-digiKam, XMP-drone-dji, XMP-dwc, XMP-et,
-XMP-exif, XMP-exifEX, XMP-expressionmedia, XMP-extensis, XMP-fpv,
-XMP-GAudio, XMP-GCamera, XMP-GContainer, XMP-GCreations, XMP-GDepth,
-XMP-getty, XMP-GFocus, XMP-GImage, XMP-GPano, XMP-GSpherical, XMP-hdr,
-XMP-HDRGainMap, XMP-hdrgm, XMP-ics, XMP-iptcCore, XMP-iptcExt, XMP-LImage,
-XMP-lr, XMP-mediapro, XMP-microsoft, XMP-MP, XMP-MP1, XMP-mwg-coll,
-XMP-mwg-kw, XMP-mwg-rs, XMP-nine, XMP-panorama, XMP-pdf, XMP-pdfx,
-XMP-photomech, XMP-photoshop, XMP-PixelLive, XMP-plus, XMP-pmi, XMP-prism,
-XMP-prl, XMP-prm, XMP-pur, XMP-rdf, XMP-sdc, XMP-seal, XMP-swf, XMP-tiff,
-XMP-x, XMP-xmp, XMP-xmpBJ, XMP-xmpDM, XMP-xmpDSA, XMP-xmpMM, XMP-xmpNote,
-XMP-xmpPLUS, XMP-xmpRights, XMP-xmpTPg, ZIP
+<td class=sm>AAC, AADAccelFeatures, AC3, AccelData, Activity, Adobe, AdobeCM, AdobeDNG,
+AFCP, AIFF, AntChannelID, AntRx, AntTx, APE, APP2, Apple, AROT, ASF,
+Audible, AudioItemList, AudioKeys, AudioUserData, AuxBattery, AVI1,
+AviationAttitude, Barometer, BeatIntervals, BikeProfile, BloodPress,
+CadenceZone, CameraEvent, CameraIFD, Canon, CanonCustom, CanonDR4, CanonRaw,
+CanonVRD, Capabilities, Casio, CBOR, Chapter#, ChronoShotData,
+ChronoShotSession, CIFF, ClimbPro, Composite, Connectivity, Course,
+CoursePoint, DevDataID, DeviceInfo, DeviceSettings, DICOM, DiveAlarm,
+DiveApneaAlarm, DiveGas, DiveSettings, DiveSummary, DJI, DjVu, DjVu-Meta,
+DNG, Ducky, DV, EPPIM, Event, ExdDataConceptConfig, ExdDataFieldConfig,
+ExdScreenConfig, EXE, ExerciseTitle, EXIF, ExifIFD, ExifTool, FieldCaps,
+FieldDescr, File, FileCaps, FileCreator, FileID, FITS, FLAC, Flash,
+FlashPix, FLIR, Font, FotoStation, FujiFilm, FujiIFD, Garmin, GE, GeoTiff,
+GIF, GIMP, GlobParamIFD, GM, Goal, Google, GoPro, GPS, GraphConv,
+GSpherical, GyroData, H264, HP, HR, HRMProfile, HRV, HRVStatusSummary,
+HRVValue, HRZone, HSA_HRData, HSA_SPO2Data, HSAAccelData, HSABodyBattery,
+HSAConfigData, HSAEvent, HSAGyroData, HSARespirData, HSAStepData,
+HSAStressData, HSAWristTemp, HTC, HTML, HTML-dc, HTML-ncc, HTML-office,
+HTML-prod, HTML-vw96, HTTP-equiv, ICC-chrm, ICC-cicp, ICC-clrt, ICC-header,
+ICC-meas, ICC-meta, ICC-view, ICC_Profile, ICC_Profile#, ID3, ID3v1,
+ID3v1_Enh, ID3v2_2, ID3v2_3, ID3v2_4, IFD0, IFD1, InfiRay, Insta360,
+InteropIFD, IPTC, IPTC#, ISO, ITC, ItemList, iTunes, JFIF, JFXX, JPEG,
+JPEG-HDR, Jpeg2000, JPS, JSON, JUMBF, Jump, JVC, JXL, KDC_IFD, Keys, KFIX,
+Kodak, KodakBordersIFD, KodakEffectsIFD, KodakIFD, KVAR, KyoceraRaw, Lap,
+Leaf, LeafSubIFD, Leica, Length, LNK, Lyrics3, Lytro, M-RAW, M2TS, MAC,
+MacOS, MagData, MakerNotes, MakerUnknown, Matroska, MaxMetData,
+MediaJukebox, MemoGlob, MesgCaps, Meta, MetaIFD, MetZone, Microsoft,
+MIE-Audio, MIE-Camera, MIE-Canon, MIE-Doc, MIE-Extender, MIE-Flash, MIE-Geo,
+MIE-GPS, MIE-Image, MIE-Lens, MIE-Main, MIE-MakerNotes, MIE-Meta,
+MIE-Orient, MIE-Preview, MIE-Thumbnail, MIE-Unknown, MIE-UTM, MIE-Video,
+MIFF, Mini, Minolta, MinoltaRaw, MISB, MNG, MOBI, MOI, MonitorHRData,
+MonitorInfo, Monitoring, Motorola, MPC, MPEG, MPF0, MPImage, MS-DOC, MXF,
+NapEvent, Nextbase, Nikon, NikonCapture, NikonCustom, NikonScan,
+NikonSettings, NineEdits, Nintendo, NITF, NMEA, OBDIIData, Ocad, Ogg,
+OHRSettings, Olympus, OneDSensorCal, OnePlus, OpenEXR, Opus, Palm,
+Panasonic, PanasonicRaw, Parrot, PDF, Pentax, PhaseOne, PhotoCD,
+PhotoMechanic, Photoshop, PICT, PictureInfo, PNG, PNG-cICP, PNG-pHYs,
+PostScript, PowerZone, PreviewIFD, PrintIM, ProfileIFD, PSP, Qualcomm,
+QuickTime, Radiance, RAF, RAF2, RawBBI, Rawzor, Real, Real-CONT, Real-MDPR,
+Real-PROP, Real-RA3, Real-RA4, Real-RA5, Real-RJMD, Reconyx, Record, Red,
+RespirationRate, Ricoh, RIFF, RMETA, RSRC, RTF, Samsung, Sanyo, Scalado,
+Schedule, SDMProfile, SEAL, SegFile, SegLap, SegLeaderboard, SegmentID,
+SegPoint, Session, Set, Sigma, SigmaRaw, SkinTempOvernight, SlaveDevice,
+SleepAssessment, SleepDisruptOvernight, SleepDisruptPeriod, SleepLevel,
+Software, Sony, SonyIDC, SpeedZone, SPIFF, Split, SplitSummary, SPO2Data,
+Sport, SR2, SR2DataIFD, SR2SubIFD, SRF#, Stim, StressLevel, SubIFD, SVG,
+System, TankSummary, TankUpdate, Theora, ThreeDSensorCal, TimeInZone,
+Torrent, Totals, Track#, Track#ItemList, Track#Keys, Track#UserData,
+TrainingFile, TrainingSettings, TSCorrelation, UserData, UserProfile,
+VCalendar, VCard, Version0, Video, VideoClip, VideoDescr, VideoFrame,
+VideoItemList, VideoKeys, VideoTitle, VideoUserData, Vivo, VNote, Vorbis,
+WatchfaceSettings, WeatherAlert, WeatherConditions, WeightScale, Workout,
+WorkoutSess, WorkoutStep, WTV, XML, XMP, XMP-aas, XMP-acdsee, XMP-acdsee-rs,
+XMP-album, XMP-apdi, XMP-apple-fi, XMP-ast, XMP-aux, XMP-cc, XMP-cell,
+XMP-crd, XMP-creatorAtom, XMP-crs, XMP-dc, XMP-Device, XMP-dex, XMP-DICOM,
+XMP-digiKam, XMP-drone-dji, XMP-dwc, XMP-et, XMP-exif, XMP-exifEX,
+XMP-expressionmedia, XMP-extensis, XMP-fpv, XMP-GAudio, XMP-GCamera,
+XMP-GContainer, XMP-GCreations, XMP-GDepth, XMP-getty, XMP-GFocus,
+XMP-GImage, XMP-GPano, XMP-GSpherical, XMP-hdr, XMP-HDRGainMap, XMP-hdrgm,
+XMP-ics, XMP-iptcCore, XMP-iptcExt, XMP-LImage, XMP-lr, XMP-mediapro,
+XMP-microsoft, XMP-MP, XMP-MP1, XMP-mwg-coll, XMP-mwg-kw, XMP-mwg-rs,
+XMP-nine, XMP-panorama, XMP-pdf, XMP-pdfx, XMP-photomech, XMP-photoshop,
+XMP-PixelLive, XMP-plus, XMP-pmi, XMP-prism, XMP-prl, XMP-prm, XMP-pur,
+XMP-rdf, XMP-sdc, XMP-seal, XMP-swf, XMP-tiff, XMP-x, XMP-xmp, XMP-xmpBJ,
+XMP-xmpDM, XMP-xmpDSA, XMP-xmpMM, XMP-xmpNote, XMP-xmpPLUS, XMP-xmpRights,
+XMP-xmpTPg, ZIP, ZonesTarget
 </td></tr>
 <tr><td><b>2&nbsp;(Category)</b></td>
 <td>Audio, Author, Camera, Device, Document, ExifTool, Image, Location, Other,
@@ -1075,7 +1099,7 @@ syntax is used (to prevent shell redirection).</p>
 basis by suffixing any tag name (including '<code>all</code>') with the
 '<code>#</code>' character.  This has the same effect as the
 <code>-n</code> option, but for a single tag.  See the
-<a href="exiftool_pod.html#item_n">-n option</a> in the application
+<a href="exiftool_pod.html#n---printConv">-n option</a> in the application
 documentation for more details.</p>
 
 <p><b>Note:</b> Changes to PDF files are reversible because the original
@@ -1117,7 +1141,7 @@ destination file, in which case they aren't written.</p>
 
 <p>This option may also be used to transfer information between different tags
 within a single image or between different images.  See the
-<a href="exiftool_pod.html#item__2dtagsfromfile_srcfile_or_fmt">-tagsFromFile
+<a href="exiftool_pod.html#exiftool--tagsFromFile-src.cr2-dst.jpg">-tagsFromFile
 option</a> in the application documentation for more details.</p>
 
 <h2><font color='#cc0000'><a name="limitations">Writer Limitations</a></font></h2>
@@ -1187,12 +1211,14 @@ when editing if it had previously been edited by DPP4 followed by ExifTool.
 <i class=grn>[ExifTool 11.45 fixes this by structuring the CR3 to make it safe
 for editing with DPP4, and may be used to restructure files written by older
 ExifTool versions.]</i></li>
-<li><span class=red>[2018-09-27]</span>
+<li><span class=grn>[2018-09-27]</span>
 The <b>Sony Imaging Edge applications</b> give an error when trying to open
 <b>ARW</b> or <b>ARQ</b> images edited by ExifTool, although other RAW image
 utilities including Sony IDC (Sony's older RAW image converter), Adobe
 Photoshop, Lightroom and DNG Converter, Apple Preview, dcraw, Capture One,
-Affinity Photo, and LibRaw's SonyPixelShift2DNG have no problems with these.</li>
+Affinity Photo, and LibRaw's SonyPixelShift2DNG have no problems with these.
+<i class=grn>[ExifTool 13.61 patches this issue to sort IFD entries in an
+order that makes Sony's dumb software happy (<a href="https://github.com/exiftool/exiftool/issues/465">github #465</a>).]</i></li>
 <li><span class=grn>[2016-08-03]</span>
 Some antivirus software has been known to cause problems for the <b>Windows</b>
 version of ExifTool. <b>Norton Antivirus</b> may delete ExifTool when it is run,
@@ -1214,7 +1240,7 @@ in the file name</b>.  This is due to an underlying lack of support for Unicode
 filenames in the Windows standard C I/O libraries. <i class=grn>[This deficiency
 was addressed in ExifTool 9.79, and ExifTool now supports Windows Unicode file
 names with some exceptions.  See the
-<a href="exiftool_pod.html#windows_unicode_file_names">WINDOWS UNICODE FILE NAMES</a>
+<a href="exiftool_pod.html#WINDOWS-UNICODE-FILE-NAMES">WINDOWS UNICODE FILE NAMES</a>
 section of the application documentation for details.]</i></li>
 <li><span class=grn>[2013-11-08]</span>
 <b>Apple</b> Spotlight and Preview (OS X 10.8.5) and <b>Adobe</b> Photoshop
@@ -1421,7 +1447,8 @@ binary data.  The simple script above does not handle this case.</p>
 <ul>
 <li><a href="https://exiftool.org/">ExifTool Home Page</a></li>
 <li><a href="faq.html">ExifTool FAQ</a></li>
-<li><a href="https://exiftool.org/forum/">ExifTool Forum</a></li>
+<li><a href="https://github.com/exiftool/exiftool/discussions" class=wt>ExifTool Discussions</a> (github)</li>
+<!-- <li><a href="https://exiftool.org/forum/">ExifTool Forum</a></li> -->
 <li><a href="TagNames/index.html">ExifTool Tag Names</a> (<a href="https://exiftool.org/TagNames.pdf">download in PDF format</a>)</li>
 <li><a href="history.html">ExifTool Revision History</a> (<a href="https://exiftool.org/rss.xml">RSS feed</a>)</li>
 <li><a href="exiftool_pod.html">exiftool Application Documentation</a> (<a href="https://exiftool.org/exiftool_pod.pdf">download in PDF format</a>)</li>
@@ -1443,7 +1470,7 @@ binary data.  The simple script above does not handle this case.</p>
 <li><a href="https://exiftool.org/sample_images.html">JPEG Image Samples</a> (and
     <a href="https://exiftool.org/makernote_types.html">Table of Makernote Types</a>)</li>
 <li><a href="https://metacpan.org/release/Image-ExifTool">Image::ExifTool at MetaCPAN</a></li>
-<li><a href="https://exiftool.org/forum/index.php?board=6.0">ExifTool Bug Reports</a> (ExifTool Forum -- the preferred method)</li>
+<!-- <li><a href="https://exiftool.org/forum/index.php?board=6.0">ExifTool Bug Reports</a> (ExifTool Forum -- the preferred method)</li> -->
 <li><a href="https://github.com/exiftool/exiftool/issues">ExifTool Bug Reports</a> (Github)</li>
 <li><a href="https://rt.cpan.org/Public/Dist/Display.html?Name=Image-ExifTool">ExifTool Bug Reports</a> (CPAN Request Tracker)</li>
 <!-- Seems to be defunct <li><a href="http://www.cpantesters.org/distro/I/Image-ExifTool.html">ExifTool Test Reports</a> (CPAN Testers)</li> -->
@@ -1452,7 +1479,7 @@ binary data.  The simple script above does not handle this case.</p>
 
 <p><b><a name="user_docs">User-contributed Documentation</a></b></p>
 <ul>
-<li>ExifTool Tutorial (video in 4 parts -- see <a href="https://exiftool.org/forum/index.php?msg=93461">this post</a> for links to the videos)</li>
+<!-- <li>ExifTool Tutorial (video in 4 parts -- see <a href="https://exiftool.org/forum/index.php?msg=93461">this post</a> for links to the videos)</li> -->
 <li><a href="http://www.youtube.com/watch?v=K9PAD7GqUag">Using the ExifTool on Linux to read/write Exif Tags to your photo collection</a> (video by <a href="http://www.linuxbyexample.org">Linux By Example</a>)</li>
 <li><a href="http://www.youtube.com/watch?v=WchknYwbFJY">Working with jpg Metadata Comments - Exiftool - BASH - Linux Command Line</a> (video by <a href="http://www.linuxbyexample.org">Linux By Example</a>)</li>
 <li><a href="http://sourceforge.net/projects/exiftool1line/files/">Useful one-line ExifTool commands</a> (.txt file)</li>
@@ -1495,6 +1522,7 @@ binary data.  The simple script above does not handle this case.</p>
 <li><a href="https://nordlien.github.io/PhotoTags-Synchronizer/">PhotoTags-Synchronizer</a>: Windows GUI for tagging and synchronizing metadata</li>
 <li><a href="https://github.com/electro-logic/DngOpcodesEditor">DNG Opcodes Editor</a>: Change DNG opcodes and see the effect on the image in real-time</li>
 <li><a href="https://phototoolbox.fotoblog-reiseberichte.de/index.php/en/welcome-to-the-photography-toolbox-homepage/">Photography Toolbox</a>: Organize your digital photographs</li>
+<li><a href="https://sourceforge.net/projects/phor/">PHOR</a>: Organize your photos with metadata analysis and geotagging</li>
 </ul>
 
 <p><b><a name="related_mac">MacOS</a></b></p>
@@ -1521,7 +1549,8 @@ three droplets to extract information [exiftool must be installed] (thanks to Ro
 <li><a href="https://itunes.apple.com/us/app/geotagster/id1180435565">GeoTagster</a>: Geotagging from GPX files ($0.99 paid app)</li>
 <li><a href="http://www.exifphotoworker.com/">Exif Photoworker</a>: Smart rename and organize your photos and videos in a few clicks</li>
 <li><a href="https://neededapps.com/metaimage/">MetaImage</a>: Reads, writes and edits your image metadata in a familiar interface</li>
-<li><a href="https://zalodesignstudio.com/portfolio/metascope/">MetaScope</a>: Professional metadata editor for photographers, digital asset managers, and creative teams</li>
+<li><a href="https://parergon.io/">Parergon</a>: Professional metadata editor for photographers, digital asset managers, and creative teams</li>
+<li><a href="https://github.com/benchub/Geolignment">Geoalignment</a>: Geotag photos from GPX tracks with interactive time synchronization</li>
 </ul>
 
 <p><b><a name="related_linux">Linux</a></b></p>
@@ -1531,7 +1560,7 @@ three droplets to extract information [exiftool must be installed] (thanks to Ro
 <!-- dead <li><a href="http://beam.at/aenima">Photo related scripts</a>: Includes EXIFInfo script to provide statistics from EXIF data</li> -->
 <li><a href="http://hugin.sourceforge.net/">Hugin</a>: Panorama photo stitcher</li>
 <li><a href="https://savannah.nongnu.org/projects/fotopreprocessor/">FotoPreProcessor</a>: PyQt4-based frontend for exiftool to graphically edit metadata</li>
-<li><a href="https://exiftool.org/forum/index.php/topic,4715.0.html">ExZenToo</a>: Script for basic ExifTool GUI using Zenity</li>
+<!-- <li><a href="https://exiftool.org/forum/index.php/topic,4715.0.html">ExZenToo</a>: Script for basic ExifTool GUI using Zenity</li> -->
 <li><a href="https://github.com/Glutanimate/PDFMtEd">PDFMted</a>: A set of bash scripts for easy viewing and editing of PDF metadata</li>
 <li><a href="https://github.com/HeLiBloks/exiftool-zsh-completion">exiftool-zsh-completion</a>: zsh completion for exiftool</li>
 <li><a href="https://sourceforge.net/projects/image-metawriter/">Image MetaWriter</a>: Batch processing Linux command-line program for adding metadata to images</li>
@@ -1572,8 +1601,8 @@ three droplets to extract information [exiftool must be installed] (thanks to Ro
 <p><b><a name="related_web">Web Browser</a></b></p>
 <ul>
 <li><a href="https://github.com/lucasgelfond/exiftool-web">ExifTool-web</a>: ExifTool implementation that runs in the client's web browser</li>
-<li><a href="https://github.com/uswriting/exiftool">@uswriting/exiftool</a>: WebAssembly-based API for reading metadata in a web browser or Node.js</li>
-<li><a href="https://github.com/vaibhavshirole/exiftool-write">exiftool-write</a>: Fork of @uswriting/exiftool with the ability to write metadata</li>
+<li><a href="https://github.com/6over3/exiftool">@uswriting/exiftool</a>: WebAssembly-based API for reading metadata in a web browser or Node.js</li>
+<li><a href="https://github.com/boustanihani/exiftool-js">exiftool-js</a>: A JavaScript implementation of ExifTool</li>
 </ul>
 
 <p><b><a name="related_online">Online</a></b></p>
@@ -1601,19 +1630,19 @@ three droplets to extract information [exiftool must be installed] (thanks to Ro
 <li><a href="https://exiftool.org/get_tags.sit">Download</a> sample AppleScript to extract tags into AppleScript record (thanks to Rob Lewis)</li>
 <li><a href="https://exiftool.org/ExifToolWrapper.zip">Download</a> example of a simple Visual C++ wrapper for exiftool (thanks Mark Borg and &#40643;&#29790;&#26124;)</li>
 <li><a href="https://exiftool.org/ExifToolWrapper_cs.zip">Download</a> C# version of simple exiftool wrapper (thanks Willem Semmelink)</li>
-<li><a href="https://exiftool.org/forum/index.php?topic=11286.0">Example C# code</a> for running ExifTool with the -stay_open option</li>
+<!-- <li><a href="https://exiftool.org/forum/index.php?topic=11286.0">Example C# code</a> for running ExifTool with the -stay_open option</li> -->
 <li><a href="https://exiftool.org/modExiftool_101.zip">Download</a> Visual Basic 6.0 example script v1.01 for reading tags with exiftool (thanks Michael Wandel)</li>
 <li><a href="https://exiftool.org/vb_sample.html">Sample VB.NET subroutine</a> to extract a preview image (thanks Claus Beckmann)</li>
 <li><a href="https://exiftool.org/TC_Extractor.txt">Sample VBA for Mac code</a> to extract start timecode from a WAV file (thanks Adam Newns)</li>
 <li><a href="https://exiftool.org/tagInfoSql.zip">tagInfoSql</a>: SQLite database of ExifTool tag repository, including Perl script (thanks Wernfried)</li>
-<li><a href="https://exiftool.org/forum/index.php/topic,5857.0.html">ExifToolIO</a>: .NET wrapper for ExifTool, optimized for speed (using VB.NET)</li>
-<li><a href="https://exiftool.org/forum/index.php/topic,5262.0.html">ExifToolWrapper</a>: .NET wrapper for ExifTool (using C#)</li>
+<!-- <li><a href="https://exiftool.org/forum/index.php/topic,5857.0.html">ExifToolIO</a>: .NET wrapper for ExifTool, optimized for speed (using VB.NET)</li> -->
+<!-- <li><a href="https://exiftool.org/forum/index.php/topic,5262.0.html">ExifToolWrapper</a>: .NET wrapper for ExifTool (using C#)</li> -->
 <li><a href="https://github.com/janfri/mini_exiftool">MiniExiftool</a>: Ruby library wrapper for ExifTool</li>
 <li><a href="https://github.com/mceachen/exiftoolr">exiftoolr</a>: Ruby wrapper for ExifTool</li>
 <li><a href="https://github.com/sylikc/pyexiftool">pyexiftool</a>: Python wrapper for ExifTool</li>
 <li><a href="https://github.com/guinslym/pyexifinfo">PyExifInfo</a>: Another Python wrapper for ExifTool</li>
 <li><a href="https://github.com/romainneutron/PHPExiftool">PHPExiftool</a>: PHP wrapper for ExifTool (in development)</li>
-<li><a href="https://exiftool.org/forum/index.php/topic,5381.0.html">ExifTool_PHP_StayOpen</a>: ExifTool PHP fast processing script using -stayOpen and Gearman</li>
+<!-- <li><a href="https://exiftool.org/forum/index.php/topic,5381.0.html">ExifTool_PHP_StayOpen</a>: ExifTool PHP fast processing script using -stayOpen and Gearman</li> -->
 <li><a href="http://sourceforge.net/projects/moss/">Moss</a>: Collection of Java utilities which includes an exiftool interface</li>
 <li><a href="http://im4java.sourceforge.net">im4java</a>: Java interface to ImageMagick, ExifTool, and other image utilities</li>
 <li><a href="https://github.com/mjeanroy/exiftool">Java ExifTool</a>: Enhanced Java Integration for ExifTool</li>
@@ -1678,7 +1707,7 @@ to the code:</p>
 <li>Warren Hatch for decoding many Nikon tags</li>
 <li>Jos Roost for decoding many Sony tags for various models</li>
 <li>Iliah Borg and <a href="http://www.libraw.org/">LibRaw</a> for decoding many raw development tags</li>
-<li>Bryan K. Williams and Hayo Baan for their help with the <a href="https://exiftool.org/forum/">ExifTool Forum</a></li>
+<li>Bryan K. Williams and Hayo Baan for their help with ExifTool support</li>
 </ul>
 
 <h2><a name="license">License</a></h2>
@@ -1736,8 +1765,8 @@ book.</p>
 <h2><a name="contact">Contact Me</a></h2>
 
 <p>If you have any comments, suggestions or questions, please post to the
-<a href="https://exiftool.org/forum/">ExifTool Forum</a> so other people may
-benefit from your experiences.  (I will respond in the forum more quickly than
+<a href="https://github.com/exiftool/exiftool/discussions">Github discussions</a> so other people may
+benefit from your experiences.  (I will respond in the discussions more quickly than
 by email.)  Otherwise, if you must contact me directly, my e-mail address is on
 the first line of the README file in the full distribution. Thanks. &nbsp; -
 <i>Phil Harvey</i></p>
@@ -1747,7 +1776,8 @@ the first line of the README file in the full distribution. Thanks. &nbsp; -
 <th><a href="TagNames/index.html" class=wt>&nbsp;Tag&nbsp;Names&nbsp;</a></th>
 <th><a href="#links" class=wt>&nbsp;Resources&nbsp;</a></th>
 <th><a href="history.html" class=wt>&nbsp;History&nbsp;</a></th>
-<th><a href="https://exiftool.org/forum/" class=wt>&nbsp;Forum&nbsp;</a></th>
+<th><a href="https://github.com/exiftool/exiftool/discussions" class=wt>&nbsp;Discussions&nbsp;</a></th>
+<!-- <th><a href="https://exiftool.org/forum/" class=wt>&nbsp;Forum&nbsp;</a></th> -->
 <th class=rt><a href="faq.html" class=wt>&nbsp;FAQ&nbsp;</a></th>
 </tr></table></div>
 </body>

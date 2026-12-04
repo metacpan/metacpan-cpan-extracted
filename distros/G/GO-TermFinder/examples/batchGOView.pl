@@ -1,13 +1,12 @@
 #!/usr/bin/perl
 
-# $Id: batchGOView.pl,v 1.7 2009/10/29 18:31:01 sherlock Exp $
 
 # Date   : 4th December 2003
 # Author : Gavin Sherlock
 
 # License information (the MIT license)
 
-# Copyright (c) 2003 Gavin Sherlock; Stanford University
+# Copyright (c) 2003, 2026 Gavin Sherlock; Stanford University
 
 # Permission is hereby granted, free of charge, to any person
 # obtaining a copy of this software and associated documentation files
@@ -243,7 +242,7 @@ sub GenerateHTMLFile{
     my $numRows = $report->print(pvalues      => $pvaluesRef,
 				 aspect       => $conf->{'aspect'},
 				 numGenes     => $numGenes,
-				 totalNum     => $conf->{'totalNumGenes'},
+				 totalNum     => $termFinder->totalNumGenes,
 				 fh           => $htmlFh,
 				 pvalueCutOff => $conf->{'pvalueCutOff'},
 				 geneUrl      => $conf->{'geneUrl'},
@@ -321,7 +320,7 @@ sub ReadConfFile{
     $conf{'geneUrl'} ||= "";
     $conf{'goidUrl'} ||= "";
 
-    $conf{'pvalueCutOff'} ||= 1;
+    $conf{'pvalueCutOff'} = 1 unless defined $conf{'pvalueCutOff'} && length $conf{'pvalueCutOff'};
 
     $conf{'calculateFDR'} ||= 0;
 
@@ -391,6 +390,6 @@ sub GenerateFrameset{
 
 Gavin Sherlock
 
-sherlock@genome.stanford.edu
+gsherloc@stanford.edu
 
 =cut

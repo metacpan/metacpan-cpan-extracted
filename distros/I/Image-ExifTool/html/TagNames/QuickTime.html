@@ -61,7 +61,7 @@ assume these values are properly stored as UTC, and will convert them to
 local time when extracting.</p>
 
 <p>When writing string-based date/time tags, the system time zone is added if
-the PrintConv option is enabled and no time zone is specified.  This is
+the <a href="../ExifTool.html#PrintConv">PrintConv</a> option is enabled and no time zone is specified.  This is
 because Apple software may display crazy values if the time zone is missing
 for some tags.</p>
 
@@ -205,73 +205,80 @@ and is used in the AvgBitrate calculation)</span></span></td></tr>
 <td class=c>-</td>
 <td>--&gt; <a href='QuickTime.html#Meta'>QuickTime Meta Tags</a></td></tr>
 <tr class=b>
+<td>'mini'</td>
+<td>Mini</td>
+<td class=c>-</td>
+<td>--&gt; <a href='Mini.html'>Mini Tags</a></td></tr>
+<tr>
 <td>'moof'</td>
 <td>MovieFragment</td>
 <td class=c>-</td>
 <td>--&gt; <a href='QuickTime.html#MovieFragment'>QuickTime MovieFragment Tags</a></td></tr>
-<tr>
+<tr class=b>
 <td>'moov'</td>
 <td>Movie</td>
 <td class=c>-</td>
 <td>--&gt; <a href='QuickTime.html#Movie'>QuickTime Movie Tags</a></td></tr>
-<tr class=b>
+<tr>
 <td>'mpvd'</td>
 <td>MotionPhotoVideo</td>
 <td class=c>undef</td>
 <td><span class=s><span class=n>(MP4-format video saved in Samsung motion-photo HEIC images.)</span></span></td></tr>
-<tr>
+<tr class=b>
 <td>'nbmt'</td>
 <td>NextbaseMeta</td>
 <td class=c>-</td>
 <td>--&gt; <a href='QuickTime.html#Stream'>QuickTime Stream Tags</a></td></tr>
-<tr class=b>
+<tr>
 <td>'pict'</td>
 <td>PreviewPICT</td>
 <td class=c>no</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'pnot'</td>
 <td>Preview</td>
 <td class=c>-</td>
 <td>--&gt; <a href='QuickTime.html#Preview'>QuickTime Preview Tags</a></td></tr>
-<tr class=b>
+<tr>
 <td>'prrt'</td>
 <td>ARDroneTelemetry</td>
 <td class=c>no</td>
 <td><span class=s><span class=n>(telemetry information for each video frame: status1, status2, time, pitch,
 roll, yaw, speed, altitude)</span></span></td></tr>
-<tr>
+<tr class=b>
 <td>'sefd'</td>
 <td>SamsungTrailer</td>
 <td class=c>-</td>
 <td>--&gt; <a href='Samsung.html#Trailer'>Samsung Trailer Tags</a></td></tr>
-<tr class=b>
+<tr>
 <td>'skip'</td>
 <td>CanonSkip
-  <br>PreviewImage
-  <br>SkipInfo
+  <br>SkipInfoBE
+  <br>SkipInfoLE
   <br>LigoGPSInfo
-  <br>Skip?</td>
-<td class=c>-<br>no<br>-<br>-<br>no</td>
+  <br>Skip?
+  <br>PreviewImage</td>
+<td class=c>-<br>-<br>-<br>-<br>no<br>no</td>
 <td>--&gt; <a href='Canon.html#Skip'>Canon Skip Tags</a>
   <br>--&gt; <a href='QuickTime.html#SkipInfo'>QuickTime SkipInfo Tags</a>
+  <br>--&gt; <a href='QuickTime.html#SkipInfo'>QuickTime SkipInfo Tags</a>
   <br>--&gt; <a href='QuickTime.html#Stream'>QuickTime Stream Tags</a></td></tr>
-<tr>
+<tr class=b>
 <td>'thm '</td>
 <td>ThumbnailImage</td>
 <td class=c>no</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>'thum'</td>
 <td>ThumbnailImage</td>
 <td class=c>no</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'udat'</td>
 <td>GPSLog</td>
 <td class=c>no</td>
 <td><span class=s><span class=n>(parsed to extract GPS separately when ExtractEmbedded is used)</span></span></td></tr>
-<tr class=b>
+<tr>
 <td>'udta'</td>
 <td>KenwoodData
   <br>LigoJSON
@@ -282,7 +289,7 @@ roll, yaw, speed, altitude)</span></span></td></tr>
   <br>--&gt; <a href='QuickTime.html#Stream'>QuickTime Stream Tags</a>
   <br>--&gt; <a href='QuickTime.html#Stream'>QuickTime Stream Tags</a>
   <br>--&gt; <a href='FLIR.html#UserData'>FLIR UserData Tags</a></td></tr>
-<tr>
+<tr class=b>
 <td>'uuid'</td>
 <td>XMP
   <br>UUID-PROF
@@ -290,21 +297,23 @@ roll, yaw, speed, altitude)</span></span></td></tr>
   <br>UUID-Canon2
   <br>SensorData
   <br>SensorData
+  <br>UUID-Vivo
   <br>JUMBF
   <br>CBOR
   <br>PreviewImage
   <br>ThumbnailImage
   <br>UUID-Unknown?</td>
-<td class=c>-<br>-<br>-<br>-<br>-<br>no<br>-<br>-<br>no<br>no<br>no</td>
+<td class=c>-<br>-<br>-<br>-<br>-<br>no<br>-<br>-<br>-<br>no<br>no<br>no</td>
 <td>--&gt; <a href='XMP.html'>XMP Tags</a>
   <br>--&gt; <a href='QuickTime.html#Profile'>QuickTime Profile Tags</a>
   <br>--&gt; <a href='QuickTime.html#Flip'>QuickTime Flip Tags</a>
   <br>--&gt; <a href='Canon.html#uuid2'>Canon uuid2 Tags</a>
   <br>--&gt; <a href='QuickTime.html#Tags360Fly'>QuickTime Tags360Fly Tags</a>
   <br><span class=n>(raw 360Fly sensor data without ExtractEmbedded option)</span>
+  <br>--&gt; <a href='Vivo.html'>Vivo Tags</a>
   <br>--&gt; <a href='Jpeg2000.html'>Jpeg2000 Tags</a>
   <br>--&gt; <a href='CBOR.html'>CBOR Tags</a></td></tr>
-<tr class=b>
+<tr>
 <td>'wide'</td>
 <td>Wide?</td>
 <td class=c>no</td>
@@ -315,7 +324,7 @@ roll, yaw, speed, altitude)</span></span></td></tr>
 <p>The tags below are extracted from timed metadata in QuickTime and other
 formats of video files when the ExtractEmbedded option is used.  Although
 most of these tags are combined into the single table below, ExifTool
-currently reads 122 different types of timed GPS metadata from video files.</p>
+currently reads 128 different types of timed GPS metadata.</p>
 <blockquote>
 <table class=frame><tr><td>
 <table class=inner cellspacing=1>
@@ -1293,6 +1302,16 @@ after the decimal)</span></span></td></tr>
 <td class=c>yes</td>
 <td>&nbsp;</td></tr>
 <tr class=b>
+<td>'spatial.aggressors-seen'</td>
+<td>SpatialAggressorsSeen</td>
+<td class=c>yes</td>
+<td>&nbsp;</td></tr>
+<tr>
+<td>'spatial.format-version'</td>
+<td>SpatialFormatVersion</td>
+<td class=c>yes</td>
+<td>&nbsp;</td></tr>
+<tr class=b>
 <td>'still-image-time'</td>
 <td>StillImageTime</td>
 <td class=c>no</td>
@@ -1399,11 +1418,16 @@ VideoKeys family 1 gorup.</p>
 <td class=c>yes</td>
 <td>&nbsp;</td></tr>
 <tr class=b>
+<td>'camera.lens_irisfnumber'</td>
+<td>LensIrisFNumber</td>
+<td class=c>yes</td>
+<td>&nbsp;</td></tr>
+<tr>
 <td>'camera.lens_model'</td>
 <td>LensModel</td>
 <td class=c>yes</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'com.apple.photos.captureMode'</td>
 <td>CaptureMode</td>
 <td class=c>yes</td>
@@ -1723,6 +1747,8 @@ and subtitle text in some other videos.</p>
   <br>&#39;aax &#39; = Audible Enhanced Audiobook (.AAX)
   <br>&#39;avc1&#39; = MP4 Base w/ AVC ext [ISO 14496-12:2005]
   <br>&#39;avif&#39; = AV1 Image File Format (.AVIF)
+  <br>&#39;avio&#39; = AV1 Intra-Only Image (.AVIF)
+  <br>&#39;avis&#39; = AV1 Image Sequence (.AVIF)
   <br>&#39;caqv&#39; = Casio Digital Camera
   <br>&#39;crx &#39; = Canon Raw (.CRX)
   <br>&#39;da0a&#39; = DMB MAF w/ MPEG Layer II aud, MOT slides, DLS, JPG/PNG/MNG images
@@ -1759,7 +1785,9 @@ and subtitle text in some other videos.</p>
   <br>&#39;isom&#39; = MP4 Base Media v1 [IS0 14496-12:2003]
   <br>&#39;jpm &#39; = JPEG 2000 Compound Image (.JPM) [ISO 15444-6]
   <br>&#39;jpx &#39; = JPEG 2000 with extensions (.JPX) [ISO 15444-2]
+  <br>&#39;miaf&#39; = Multi-Image Application Format (.AVIF)
   <br>&#39;mif1&#39; = High Efficiency Image Format still image (.HEIF)
+  <br>&#39;mif3&#39; = Multi-Image Format v3
   <br>&#39;mj2s&#39; = Motion JPEG 2000 [ISO 15444-3] Simple Profile
   <br>&#39;mjp2&#39; = Motion JPEG 2000 [ISO 15444-3] General Profile
   <br>&#39;mmp4&#39; = MPEG-4/3GPP Mobile Profile (.MP4/3GP) (for NTT)
@@ -1769,6 +1797,7 @@ and subtitle text in some other videos.</p>
   <br>&#39;mp71&#39; = MP4 w/ MPEG-7 Metadata [per ISO 14496-12]
   <br>&#39;mqt &#39; = Sony / Mobile QuickTime (.MQV) US Patent 7,477,830 (Sony Corp)
   <br>&#39;msf1&#39; = High Efficiency Image Format sequence (.HEIFS)
+  <br>&#39;msf3&#39; = Multi-Sequence Format v3
   <br>&#39;odcf&#39; = OMA DCF DRM Format 2.0 (OMA-TS-DRM-DCF-V2_0-20060303-A)
   <br>&#39;opf2&#39; = OMA PDCF DRM Format 2.1 (OMA-TS-DRM-DCF-V2_1-20070724-C)
   <br>&#39;opx2&#39; = OMA PDCF DRM + XBS extensions (OMA-TS-DRM_XBS-V1_0-20070529-C)
@@ -1779,8 +1808,9 @@ and subtitle text in some other videos.</p>
   <br>&#39;ssc2&#39; = Samsung stereoscopic, dual stream</span></td></tr>
 <tr class=b>
 <td class=r title='1 = 0x1'>1</td>
-<td>MinorVersion</td>
-<td class=c>no</td>
+<td>MinorVersion
+  <br>CompatibleBrand</td>
+<td class=c>no<br>no</td>
 <td>&nbsp;</td></tr>
 <tr>
 <td class=r title='2 = 0x2'>2</td>
@@ -1839,9 +1869,9 @@ and subtitle text in some other videos.</p>
 <td>&nbsp;</td></tr>
 <tr class=b>
 <td>'grpl'</td>
-<td>Unknown_grpl</td>
+<td>GroupsList</td>
 <td class=c>-</td>
-<td>--&gt; <a href='QuickTime.html#grpl'>QuickTime grpl Tags</a></td></tr>
+<td>--&gt; <a href='QuickTime.html#GroupsList'>QuickTime GroupsList Tags</a></td></tr>
 <tr>
 <td>'hdlr'</td>
 <td>Handler</td>
@@ -1953,13 +1983,45 @@ and subtitle text in some other videos.</p>
 <td>&nbsp;</td></tr>
 </table></td></tr></table></blockquote>
 
-<h2><a name='grpl'>QuickTime grpl Tags</a></h2>
+<h2><a name='GroupsList'>QuickTime GroupsList Tags</a></h2>
 <blockquote>
 <table class=frame><tr><td>
 <table class=inner cellspacing=1>
 <tr class=h><th>Tag&nbsp;ID</th><th>Tag Name</th>
 <th>Writable</th><th>Values / <span class=n>Notes</span></th></tr>
-<tr><td colspan=4 class=c><i>[no tags known]</i></td></tr>
+<tr>
+<td>'ster'</td>
+<td>StereoImage</td>
+<td class=c>-</td>
+<td>--&gt; <a href='QuickTime.html#StereoImage'>QuickTime StereoImage Tags</a></td></tr>
+</table></td></tr></table></blockquote>
+
+<h2><a name='StereoImage'>QuickTime StereoImage Tags</a></h2>
+<blockquote>
+<table class=frame><tr><td>
+<table class=inner cellspacing=1>
+<tr class=h><th>Index4</th><th>Tag Name</th>
+<th>Writable</th><th>Values / <span class=n>Notes</span></th></tr>
+<tr>
+<td class=r title='1 = 0x1'>1</td>
+<td>StereoImageGroupID</td>
+<td class=c>no</td>
+<td>&nbsp;</td></tr>
+<tr class=b>
+<td class=r title='2 = 0x2'>2</td>
+<td>StereoImageEntities</td>
+<td class=c>no</td>
+<td>&nbsp;</td></tr>
+<tr>
+<td class=r title='3 = 0x3'>3</td>
+<td>StereoImageLeftID</td>
+<td class=c>no</td>
+<td>&nbsp;</td></tr>
+<tr class=b>
+<td class=r title='4 = 0x4'>4</td>
+<td>StereoImageRightID</td>
+<td class=c>no</td>
+<td>&nbsp;</td></tr>
 </table></td></tr></table></blockquote>
 
 <h2><a name='Handler'>QuickTime Handler Tags</a></h2>
@@ -2185,145 +2247,150 @@ box because Apple software may ignore ItemList tags otherwise, but the API
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
 <tr>
+<td>'cust'</td>
+<td>CameraInfo</td>
+<td class=c>string</td>
+<td>&nbsp;</td></tr>
+<tr class=b>
 <td>'desc'</td>
 <td>Description</td>
 <td class=c title=' / = Avoid'>string/</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>'disk'</td>
 <td>DiskNumber</td>
 <td class=c>undef</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'dscp'</td>
 <td>Description</td>
 <td class=c title=' / = Avoid'>string/</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>'egid'</td>
 <td>EpisodeGlobalUniqueID</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'geID'</td>
 <td>GenreID</td>
 <td class=c>int32s</td>
 <td>--&gt; <a href='QuickTime.html#GenreID'>QuickTime GenreID Values</a></td></tr>
-<tr class=b>
+<tr>
 <td>'gnre'</td>
 <td>Genre</td>
 <td class=c title=' / = Avoid'>undef/</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'grup'</td>
 <td>Grouping</td>
 <td class=c title=' / = Avoid'>string/</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>'gshh'</td>
 <td>GoogleHostHeader</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'gspm'</td>
 <td>GooglePingMessage</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>'gspu'</td>
 <td>GooglePingURL</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'gssd'</td>
 <td>GoogleSourceData</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>'gsst'</td>
 <td>GoogleStartTime</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'gstd'</td>
 <td>GoogleTrackDuration</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>'hdvd'</td>
 <td>HDVideo</td>
 <td class=c>int8s</td>
 <td><span class=s>0 = No
   <br>1 = Yes</span></td></tr>
-<tr>
+<tr class=b>
 <td>'itnu'</td>
 <td>iTunesU</td>
 <td class=c>int8s</td>
 <td><span class=s>0 = No
   <br>1 = Yes</span></td></tr>
-<tr class=b>
+<tr>
 <td>'keyw'</td>
 <td>Keyword</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'ldes'</td>
 <td>LongDescription</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>'ownr'</td>
 <td>Owner</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'pcst'</td>
 <td>Podcast</td>
 <td class=c>int8s</td>
 <td><span class=s>0 = No
   <br>1 = Yes</span></td></tr>
-<tr class=b>
+<tr>
 <td>'perf'</td>
 <td>Performer</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'pgap'</td>
 <td>PlayGap</td>
 <td class=c>int8s</td>
 <td><span class=s>0 = Insert Gap
   <br>1 = No Gap</span></td></tr>
-<tr class=b>
+<tr>
 <td>'plID'</td>
 <td>AlbumID</td>
 <td class=c>int32s[2]</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'prID'</td>
 <td>ProductID</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>'purd'</td>
 <td>PurchaseDate</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'purl'</td>
 <td>PodcastURL</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>'rate'</td>
 <td>RatingPercent</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'rldt'</td>
 <td>ReleaseDate</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>'rtng'</td>
 <td>Rating</td>
 <td class=c>int8s</td>
@@ -2331,58 +2398,58 @@ box because Apple software may ignore ItemList tags otherwise, but the API
   <br>1 = Explicit
   <br>2 = Clean
   <br>4 = Explicit (old)</span></td></tr>
-<tr>
+<tr class=b>
 <td>'sdes'</td>
 <td>StoreDescription</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>'sfID'</td>
 <td>AppleStoreCountry</td>
 <td class=c>int32s</td>
 <td>--&gt; <a href='QuickTime.html#AppleStoreCountry'>QuickTime AppleStoreCountry Values</a></td></tr>
-<tr>
+<tr class=b>
 <td>'shwm'</td>
 <td>ShowMovement</td>
 <td class=c>int8s</td>
 <td><span class=s>0 = No
   <br>1 = Yes</span></td></tr>
-<tr class=b>
+<tr>
 <td>'snal'</td>
 <td>PreviewImage</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'soaa'</td>
 <td>SortAlbumArtist</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>'soal'</td>
 <td>SortAlbum</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'soar'</td>
 <td>SortArtist</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>'soco'</td>
 <td>SortComposer</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'sonm'</td>
 <td>SortName</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>'sosn'</td>
 <td>SortShow</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'stik'</td>
 <td>MediaType</td>
 <td class=c>int8s</td>
@@ -2399,222 +2466,222 @@ box because Apple software may ignore ItemList tags otherwise, but the API
   <br>21 = Podcast
   <br>23 = iTunes U</td></tr></table>
 </td></tr>
-<tr class=b>
+<tr>
 <td>'titl'</td>
 <td>Title</td>
 <td class=c title=' / = Avoid'>string/</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'tmpo'</td>
 <td>BeatsPerMinute</td>
 <td class=c>int16s</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>'tnal'</td>
 <td>ThumbnailImage</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'trkn'</td>
 <td>TrackNumber</td>
 <td class=c>undef</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>'tven'</td>
 <td>TVEpisodeID</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'tves'</td>
 <td>TVEpisode</td>
 <td class=c>int32s</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>'tvnn'</td>
 <td>TVNetworkName</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'tvsh'</td>
 <td>TVShow</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>'tvsn'</td>
 <td>TVSeason</td>
 <td class=c>int32u</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'xid '</td>
 <td>ISRC</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>'yrrc'</td>
 <td>Year</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>"&copy;ART"</td>
 <td>Artist</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>"&copy;alb"</td>
 <td>Album</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>"&copy;ard"</td>
 <td>ArtDirector</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>"&copy;arg"</td>
 <td>Arranger</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>"&copy;aut"</td>
 <td>Author</td>
 <td class=c title=' / = Avoid'>string/</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>"&copy;cmt"</td>
 <td>Comment</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>"&copy;com"</td>
 <td>Composer</td>
 <td class=c title=' / = Avoid'>string/</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>"&copy;con"</td>
 <td>Conductor</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>"&copy;cpy"</td>
 <td>Copyright</td>
 <td class=c title=' / = Avoid'>string/</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>"&copy;day"</td>
 <td>ContentCreateDate</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>"&copy;des"</td>
 <td>Description</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>"&copy;dir"</td>
 <td>Director</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>"&copy;enc"</td>
 <td>EncodedBy</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>"&copy;gen"</td>
 <td>Genre</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>"&copy;grp"</td>
 <td>Grouping</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>"&copy;lyr"</td>
 <td>Lyrics</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>"&copy;mvc"</td>
 <td>MovementCount</td>
 <td class=c>int16s</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>"&copy;mvi"</td>
 <td>MovementNumber</td>
 <td class=c>int16s</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>"&copy;mvn"</td>
 <td>MovementName</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>"&copy;nam"</td>
 <td>Title</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>"&copy;nrt"</td>
 <td>Narrator</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>"&copy;ope"</td>
 <td>OriginalArtist</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>"&copy;prd"</td>
 <td>Producer</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>"&copy;pub"</td>
 <td>Publisher</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>"&copy;sne"</td>
 <td>SoundEngineer</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>"&copy;sol"</td>
 <td>Soloist</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>"&copy;st3"</td>
 <td>Subtitle</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>"&copy;too"</td>
 <td>Encoder</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>"&copy;trk"</td>
 <td>Track</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>"&copy;wrk"</td>
 <td>Work</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>"&copy;wrt"</td>
 <td>Composer</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td>"&copy;xpd"</td>
 <td>ExecutiveProducer</td>
 <td class=c>string</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>"&copy;xyz"</td>
 <td>GPSCoordinates</td>
 <td class=c>string</td>
@@ -7546,11 +7613,16 @@ spherical coordinates left/right degrees, down/up degrees, distance)</span></spa
 <td class=c>no</td>
 <td>&nbsp;</td></tr>
 <tr class=b>
+<td>'hfov'</td>
+<td>HorizontalFieldOfView</td>
+<td class=c>no</td>
+<td>&nbsp;</td></tr>
+<tr>
 <td>'pasp'</td>
 <td>PixelAspectRatio</td>
 <td class=c>no</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td>'st3d'</td>
 <td>Stereoscopic3D</td>
 <td class=c>no</td>
@@ -7559,11 +7631,16 @@ spherical coordinates left/right degrees, down/up degrees, distance)</span></spa
   <br>2 = Stereoscopic Left-Right
   <br>3 = Stereoscopic Stereo-Custom
   <br>4 = Stereoscopic Right-Left</span></td></tr>
-<tr class=b>
+<tr>
 <td>'sv3d'</td>
 <td>SphericalVideo</td>
 <td class=c>-</td>
 <td>--&gt; <a href='QuickTime.html#sv3d'>QuickTime sv3d Tags</a></td></tr>
+<tr class=b>
+<td>'vexu'</td>
+<td>VideoExtendedUsage</td>
+<td class=c>-</td>
+<td>--&gt; <a href='QuickTime.html#vexu'>QuickTime vexu Tags</a></td></tr>
 </table></td></tr></table></blockquote>
 
 <h2><a name='CleanAperture'>QuickTime CleanAperture Tags</a></h2>
@@ -7636,6 +7713,15 @@ for the specification.</p>
 <td>ProjectionHeader</td>
 <td class=c>-</td>
 <td>--&gt; <a href='QuickTime.html#prhd'>QuickTime prhd Tags</a></td></tr>
+<tr class=b>
+<td>'prji'</td>
+<td>ProjectionInfo</td>
+<td class=c>no</td>
+<td><span class=s>&#39;equi&#39; = Equirectangular
+  <br>&#39;fish&#39; = Fisheye Lens
+  <br>&#39;hequ&#39; = Half Equirectangular
+  <br>&#39;prim&#39; = Parametric Immersive
+  <br>&#39;rect&#39; = Rectilinear</span></td></tr>
 </table></td></tr></table></blockquote>
 
 <h2><a name='cbmp'>QuickTime cbmp Tags</a></h2>
@@ -7703,6 +7789,76 @@ for the specification.</p>
 <tr>
 <td class=r title='3 = 0x3'>3</td>
 <td>PoseRollDegrees</td>
+<td class=c>no</td>
+<td>&nbsp;</td></tr>
+</table></td></tr></table></blockquote>
+
+<h2><a name='vexu'>QuickTime vexu Tags</a></h2>
+<blockquote>
+<table class=frame><tr><td>
+<table class=inner cellspacing=1>
+<tr class=h><th>Tag&nbsp;ID</th><th>Tag Name</th>
+<th>Writable</th><th>Values / <span class=n>Notes</span></th></tr>
+<tr>
+<td>'eyes'</td>
+<td>Eyes</td>
+<td class=c>-</td>
+<td>--&gt; <a href='QuickTime.html#eyes'>QuickTime eyes Tags</a></td></tr>
+<tr class=b>
+<td>'proj'</td>
+<td>Projection</td>
+<td class=c>-</td>
+<td>--&gt; <a href='QuickTime.html#proj'>QuickTime proj Tags</a></td></tr>
+</table></td></tr></table></blockquote>
+
+<h2><a name='eyes'>QuickTime eyes Tags</a></h2>
+<blockquote>
+<table class=frame><tr><td>
+<table class=inner cellspacing=1>
+<tr class=h><th>Tag&nbsp;ID</th><th>Tag Name</th>
+<th>Writable</th><th>Values / <span class=n>Notes</span></th></tr>
+<tr>
+<td>'cams'</td>
+<td>StereoCameraSystem</td>
+<td class=c>-</td>
+<td>--&gt; <a href='QuickTime.html#cams'>QuickTime cams Tags</a></td></tr>
+<tr class=b>
+<td>'cmfy'</td>
+<td>StereoComfort</td>
+<td class=c>-</td>
+<td>--&gt; <a href='QuickTime.html#cmfy'>QuickTime cmfy Tags</a></td></tr>
+<tr>
+<td>'stri'</td>
+<td>StereoInfo</td>
+<td class=c>no</td>
+<td><span class=s>Bit 0 = Has left eye
+  <br>Bit 1 = Has right eye
+  <br>Bit 2 = Has additional views
+  <br>Bit 3 = Eye views reversed</span></td></tr>
+</table></td></tr></table></blockquote>
+
+<h2><a name='cams'>QuickTime cams Tags</a></h2>
+<blockquote>
+<table class=frame><tr><td>
+<table class=inner cellspacing=1>
+<tr class=h><th>Tag&nbsp;ID</th><th>Tag Name</th>
+<th>Writable</th><th>Values / <span class=n>Notes</span></th></tr>
+<tr>
+<td>'blin'</td>
+<td>Baseline</td>
+<td class=c>no</td>
+<td><span class=s><span class=n>(distance between stereo eyes)</span></span></td></tr>
+</table></td></tr></table></blockquote>
+
+<h2><a name='cmfy'>QuickTime cmfy Tags</a></h2>
+<blockquote>
+<table class=frame><tr><td>
+<table class=inner cellspacing=1>
+<tr class=h><th>Tag&nbsp;ID</th><th>Tag Name</th>
+<th>Writable</th><th>Values / <span class=n>Notes</span></th></tr>
+<tr>
+<td>'dadj'</td>
+<td>DisparityAdjustment</td>
 <td class=c>no</td>
 <td>&nbsp;</td></tr>
 </table></td></tr></table></blockquote>
@@ -9661,6 +9817,11 @@ the value is set to zero if the tag is deleted individually)</span></span></td><
 <td class=c>no</td>
 <td>&nbsp;</td></tr>
 <tr class=b>
+<td>'tima'</td>
+<td>Duration</td>
+<td class=c>no</td>
+<td>&nbsp;</td></tr>
+<tr>
 <td>'ver '</td>
 <td>Version</td>
 <td class=c>no</td>
@@ -10098,7 +10259,7 @@ the value is set to zero if the tag is deleted individually)</span></span></td><
 
 <hr>
 (This document generated automatically by Image::ExifTool::BuildTagLookup)
-<br><i>Last revised Apr 7, 2026</i>
+<br><i>Last revised Dec 3, 2026</i>
 <p class=lf><a href='index.html'>&lt;-- ExifTool Tag Names</a></p>
 </body>
 </html>

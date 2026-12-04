@@ -13,6 +13,9 @@
  */
 static void *secret_buffer_auto_ctor(pTHX_ SV *owner) {
    secret_buffer *buf= NULL;
+   /* Perl code and the C API rely on the object being a hash, for stringify_mask */
+   if (SvTYPE(owner) != SVt_PVHV)
+      croak("Crypt::SecretBuffer object must be a blessed hashref");
    Newxz(buf, 1, secret_buffer);
    buf->wrapper= owner;
    return buf;
@@ -34,8 +37,9 @@ secret_buffer* secret_buffer_from_magic(SV *obj, int flags) {
 secret_buffer* secret_buffer_new(size_t capacity, SV **ref_out) {
    dTHX;
    SV *ref= sv_2mortal(newRV_noinc((SV*) newHV()));
+   secret_buffer *buf;
    sv_bless(ref, gv_stashpv("Crypt::SecretBuffer", GV_ADD));
-   secret_buffer *buf= secret_buffer_from_magic(ref, SECRET_BUFFER_MAGIC_AUTOCREATE);
+   buf= secret_buffer_from_magic(ref, SECRET_BUFFER_MAGIC_AUTOCREATE);
    if (capacity) secret_buffer_alloc_at_least(buf, capacity);
    if (ref_out) *ref_out= ref;
    return buf;
@@ -72,7 +76,7 @@ void secret_buffer_realloc(secret_buffer *buf, size_t new_capacity) {
       
       /* If has been exposed as "stringify" sv, update that SV */
       if (buf->stringify_sv) {
-         SvPVX(buf->stringify_sv)= buf->data;
+         SvPVX(buf->stringify_sv)= buf->data? buf->data : (char*) "";
          SvCUR(buf->stringify_sv)= buf->len;
       }
    }
@@ -104,8 +108,51 @@ void secret_buffer_set_len(secret_buffer *buf, size_t new_len) {
       SvCUR(buf->stringify_sv)= new_len;
 }
 
+/* Does this object overload stringification?  (possibly by inheriting it) */
+static bool sb_has_string_overload(pTHX_ SV *obj) {
+   HV *stash= SvSTASH(SvRV(obj));
+   /* overload stores the handler for '""' in the stash as a method named ("" */
+   return stash && Gv_AMG(stash) && gv_fetchmeth(stash, "(\"\"", 3, -1);
+}
+
+/* Check that 'thing' can usefully be seen as a string, and return the SV to read it from,
+ * which is 'thing' itself or the scalar it refers to.  The result is a plain scalar, a
+ * SecretBuffer, a Span, or an object which overloads stringification, and its 'get' magic
+ * has been called.
+ * Anything else croaks: that means references and globs, whose only string form is perl's
+ * default like "HASH(0x1234)", which is never what the caller meant.
+ */
+static SV *sb_stringlike_sv(pTHX_ SV *thing) {
+   /* Values like substr() results and tied scalars are not defined until fetched */
+   SvGETMAGIC(thing);
+   /* A ref to a scalar (but not a ref to an object) means that scalar */
+   if (SvROK(thing) && !sv_isobject(thing)) {
+      thing= SvRV(thing);
+      /* A ref to an array, hash, or sub would otherwise silently act as an empty string,
+       * and a ref to a ref as its address. */
+      if (SvTYPE(thing) == SVt_PVAV || SvTYPE(thing) == SVt_PVHV || SvTYPE(thing) == SVt_PVCV
+         || SvTYPE(thing) == SVt_PVFM || SvTYPE(thing) == SVt_PVIO
+         || (SvROK(thing) && !sv_isobject(thing)))
+         croak("Expected a string, scalar-ref, SecretBuffer, or Span, but got a ref to %s",
+            sv_reftype(thing, 0));
+      SvGETMAGIC(thing);
+   }
+   /* Any reference at this point is an object */
+   if (SvROK(thing)) {
+      if (!secret_buffer_from_magic(thing, 0) && !secret_buffer_span_from_magic(thing, 0)
+         && !sb_has_string_overload(aTHX_ thing))
+         croak("Expected a string, scalar-ref, SecretBuffer, or Span, but got a %s object"
+            " which does not overload stringification", sv_reftype(SvRV(thing), 1));
+   }
+   /* a glob would stringify as its name */
+   else if (isGV_with_GP(thing))
+      croak("Expected a string, scalar-ref, SecretBuffer, or Span, but got a GLOB");
+   return thing;
+}
+
 /* Return a pointer to some data and the length of that data, using SvPVbyte or equivalent
  * for SecretBuffer or SecretBuffer::Span objects.
+ * Croaks for anything which can't usefully be seen as a string of bytes.
  */
 const char *secret_buffer_SvPVbyte(SV *thing, STRLEN *len_out) {
    dTHX;
@@ -114,10 +161,8 @@ const char *secret_buffer_SvPVbyte(SV *thing, STRLEN *len_out) {
    // The string is not NUL-terminated, so the user must use this value
    if (!len_out)
       croak("len_out is required");
-   // if it is a ref to something that isn't an object (like a scalar-ref)
-   // then load from that instead.
-   if (thing && SvROK(thing) && !sv_isobject(thing))
-      thing= SvRV(thing);
+   if (thing)
+      thing= sb_stringlike_sv(aTHX_ thing);
    // NULL or undef represent an empty string
    if (!thing || !SvOK(thing)) {
       *len_out= 0;
@@ -136,8 +181,42 @@ const char *secret_buffer_SvPVbyte(SV *thing, STRLEN *len_out) {
       *len_out= span->lim - span->pos;
       return src_buf->data? (src_buf->data + span->pos) : "";
    }
-   else {
+   else
       return SvPVbyte(thing, *len_out);
+}
+
+/* Return true if 'ptr' points into the allocated memory of 'buf'.
+ * Such pointers become invalid if 'buf' is reallocated, and their bytes can change if
+ * 'buf' is modified.
+ */
+static bool sb_points_into(secret_buffer *buf, const void *ptr) {
+   return buf->data && buf->capacity
+      && (const char*) ptr >= buf->data && (const char*) ptr < buf->data + buf->capacity;
+}
+
+/* For each of 'n' ranges that point into the memory of 'buf', copy the bytes into a
+ * temporary (mortal) SecretBuffer and update the range to point there, so that 'buf' can
+ * then be reallocated or overwritten while copying from the ranges.
+ */
+static void sb_unalias_ranges(pTHX_ secret_buffer *buf, secret_buffer_byte_range *ranges, int n) {
+   size_t alias_len= 0;
+   secret_buffer *tmp;
+   char *dst;
+   int i;
+   for (i= 0; i < n; i++)
+      if (ranges[i].len && sb_points_into(buf, ranges[i].ptr))
+         alias_len += ranges[i].len;
+   if (!alias_len)
+      return;
+   tmp= secret_buffer_new(alias_len, NULL);
+   secret_buffer_set_len(tmp, alias_len);
+   dst= tmp->data;
+   for (i= 0; i < n; i++) {
+      if (ranges[i].len && sb_points_into(buf, ranges[i].ptr)) {
+         memcpy(dst, ranges[i].ptr, ranges[i].len);
+         ranges[i].ptr= (const U8*) dst;
+         dst += ranges[i].len;
+      }
    }
 }
 
@@ -148,13 +227,19 @@ void secret_buffer_splice(secret_buffer *buf, size_t ofs, size_t len,
       const char *replacement, size_t replacement_len
 ) {
    dTHX;
-   IV tail_len;
-   const char *splice_pos;
+   size_t tail_len;
+   char *splice_pos;
+   secret_buffer_byte_range repl;
 
    if (ofs > buf->len)
       croak("Attempt to splice beyond end of buffer");
-   if (ofs + len > buf->len)
+   if (len > buf->len - ofs)
       len= buf->len - ofs;
+   /* If the replacement comes from this same buffer, copy it out first */
+   repl.ptr= (const U8*) replacement;
+   repl.len= replacement_len;
+   sb_unalias_ranges(aTHX_ buf, &repl, 1);
+   replacement= (const char*) repl.ptr;
 
    tail_len= buf->len - (ofs + len);
    if (replacement_len > len) /* buffer is growing */
@@ -228,19 +313,24 @@ IV secret_buffer_append_random(secret_buffer *buf, size_t n, unsigned flags) {
       got= read(fd, buf->data + buf->len, n);
       #endif
       if (got <= 0) {
-         if (got < 0 && errno == EINTR)
+         int err= errno;
+         if (got < 0 && err == EINTR)
             continue; /* keep trying */
-         if ((flags & SECRET_BUFFER_NONBLOCK) && (got == 0 || errno == EWOULDBLOCK || errno == EAGAIN))
+         if ((flags & SECRET_BUFFER_NONBLOCK) && (got == 0 || err == EWOULDBLOCK || err == EAGAIN))
             break; /* user requested a single try */
          #ifdef HAVE_GETRANDOM
-         croak_with_syserror("getrandom", errno);
+         croak_with_syserror("getrandom", err);
          #else
-         croak_with_syserror("read /dev/random", errno);
+         close(fd);
+         croak_with_syserror("read /dev/random", err);
          #endif
       }
       secret_buffer_set_len(buf, buf->len + got);
       n -= got;
    }
+   #ifndef HAVE_GETRANDOM
+   close(fd);
+   #endif
 #endif
    return (IV)(buf->len - orig_len);
 }

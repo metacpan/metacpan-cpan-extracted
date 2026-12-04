@@ -5,7 +5,7 @@ use warnings;
 use v5.10;
 use lib 'lib', '../lib'; # able to run prove in project dir and .t locally
 
-use Test::More tests => 2 + 4*3 + 7 + 5;
+use Test::More tests => 2 + 4*3 + 7 + 5 + 2 + 5;
 
 use_ok('Data::Identifier');
 use_ok('Data::Identifier::Cloudlet');
@@ -48,5 +48,24 @@ ok(!$cl->is_entry(Data::Identifier->new(sid => 1)), 'Is is entry negative');
 $cl->add_entry(Data::Identifier->new(sid => 1));
 ok(!$cl->is_root( Data::Identifier->new(sid => 1)), 'Is root negative');
 ok( $cl->is_entry(Data::Identifier->new(sid => 1)), 'Is is entry positive');
+
+{
+    my $x;
+
+    $x = $cl->as('Data::Identifier::Cloudlet');
+    isa_ok($x, 'Data::Identifier::Cloudlet');
+    $x = Data::Identifier::Cloudlet->new(from => $cl);
+    isa_ok($x, 'Data::Identifier::Cloudlet');
+}
+
+{
+    my $list = [Data::Identifier->new(sid => 1)];
+    $cl = Data::Identifier::Cloudlet::as($list, 'Data::Identifier::Cloudlet');
+    isa_ok($cl, 'Data::Identifier::Cloudlet');
+    ok( $cl->is_root( Data::Identifier->new(sid => 1)), 'Is root positive');
+    ok(!$cl->is_root( Data::Identifier->new(sid => 2)), 'Is root negative');
+    ok( $cl->is_entry(Data::Identifier->new(sid => 1)), 'Is is entry positive');
+    ok(!$cl->is_entry(Data::Identifier->new(sid => 2)), 'Is is entry negative');
+}
 
 exit 0;

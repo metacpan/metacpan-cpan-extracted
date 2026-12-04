@@ -20,6 +20,7 @@ version/v5.8.1/t/12-nonexist-export.t
 version/v5.14/MANIFEST
 version/v5.14/lib/FindBin/libs.pm
 version/v5.14/t/00-cwd-sanity.t
+version/v5.14/t/00-lib-check.t
 version/v5.14/t/01-use-ok.t
 version/v5.14/t/02-export-base.t
 version/v5.14/t/04-export-nouse-base.t
@@ -34,6 +35,7 @@ version/v5.14/t/12-nonexist-export.t
 version/v5.28/MANIFEST
 version/v5.28/lib/FindBin/libs.pm
 version/v5.28/t/00-cwd-sanity.t
+version/v5.28/t/00-lib-check.t
 version/v5.28/t/01-use-ok.t
 version/v5.28/t/02-export-base.t
 version/v5.28/t/04-export-nouse-base.t

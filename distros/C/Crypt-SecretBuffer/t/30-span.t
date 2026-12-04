@@ -226,6 +226,89 @@ subtest parse => sub {
       'parse nothing from nonempty buffer';
 };
 
+subtest parse_packed => sub {
+   plan skip_all => 'parse_packed is not implemented in this build'
+      unless Crypt::SecretBuffer::Span->can('parse_packed');
+
+   my @tests= (
+      # If perl 5.8's "pack" doesn't support a particular feature, pre-encode in the 3rd column.
+      [ 'ccccc',     [ 0, 1, -1, 127, -128 ] ],
+      [ 'C4',        [ 0, 1, 128, 255 ] ],
+      [ 'x C x C',   [ 0xAA, 0xBB ],              "\x11\xAA\x22\xBB" ],
+      [ 's[4]',      [ 0, 1, 0x7FFF, -0x8000 ] ],
+      [ 's< s>',     [ 1, 1 ],                    "\1\0\0\1" ],
+      [ 'l[4]',      [ 0, 1, 0x7FFFFFFF, -0x80000000 ] ],
+      [ 'l< l>',     [ 1, 1 ],                    "\1\0\0\0\0\0\0\1" ],
+      [ 'v[3]',      [ 0, 1, 0xFFFF ] ],
+      [ 'V[3]',      [ 0, 1, 0xFFFFFFFF ] ],
+      [ 'n[3]',      [ 0, 1, 0xFFFF ] ],
+      [ 'N[3]',      [ 0, 1, 0xFFFFFFFF ] ],
+      [ 'w3',        [ 1, 0xFEDCBA98, 0xFFFFFFFF ] ],
+      [ '(C s<)[2]', [ 7, 0x1234, 8, 0x5678 ],    "\7\x34\x12\x08\x78\x56" ],
+      [ '(((((((C v s)[2])>1))2)))',
+                     [ 7, 0x1234, 1, 8, 0x5678, 1, 7, 0x1234, 1, 8, 0x5678, 1 ],
+                     pack('C v n C v n C v n C v n', 7, 0x1234, 1, 8, 0x5678, 1, 7, 0x1234, 1, 8, 0x5678, 1),
+      ],
+      # Q should be supported regardless of whether perl has 64-bit SVs, using automatic BigInts
+      [ 'Q<',        [ "144115188075855873" ],    "\1\0\0\0\0\0\0\2" ],
+      [ 'Q>',        [ "72057594037927938" ],     "\1\0\0\0\0\0\0\2" ],
+   );
+
+   for my $test (@tests) {
+      my ($fmt, $vals, $packed)= @$test;
+      subtest "Format $fmt" => sub {
+         $packed= pack($fmt, @$vals) unless defined $packed;
+         my $sb= secret($packed);
+         my $span= $sb->span;
+
+         is( [ $span->unpack($fmt) ], $vals, "unpack" );
+         is( $span->pos, 0, ' unpack does not consume bytes' );
+         is( $span->len, length($packed), ' unpack leaves span length unchanged' );
+
+         is( $span->unpack_to_array($fmt), $vals, "unpack_to_array" );
+         is( $span->pos, 0, ' unpack_to_array does not consume bytes' );
+
+         is( [ $span->parse_packed($fmt) ], $vals, "parse_packed" );
+         is( $span->len, 0, ' parse_packed consumed all bytes' );
+         is( $span->last_error, undef, ' parse_packed left no error' );
+
+         $span= $sb->span;
+         is( $span->parse_packed_to_array($fmt), $vals,
+            "parse_packed_to_array" );
+         is( $span->len, 0, ' parse_packed_to_array consumed all bytes' );
+         is( $span->last_error, undef, ' parse_packed_to_array left no error' );
+      }
+   }
+   
+   like( dies { secret->span->unpack("("x1000) }, qr/too deep/, 'recursion limit' );
+
+   subtest 'failed parses do not consume input' => sub {
+      my $span= secret(pack('C', 0x7F))->span;
+      is( [ $span->parse_packed('C C') ], [],
+         'list context parse failure returns empty list' );
+      is( $span->pos, 0, 'pos unchanged after list parse failure' );
+      like( $span->last_error, qr/end of span/i, 'last_error reports end of span' );
+
+      is( $span->parse_packed_to_array('C C'), undef,
+         'arrayref parse failure returns undef' );
+      is( $span->pos, 0, 'pos unchanged after arrayref parse failure' );
+      like( $span->last_error, qr/end of span/i, 'last_error still reports end of span' );
+   };
+
+   subtest 'format errors croak' => sub {
+      my $span= secret(pack('C', 0))->span;
+      ok( !eval { $span->unpack('Z'); 1 }, 'unsupported format dies' );
+      like( $@, qr/unsupported pack notation/, 'unsupported format error message' );
+
+      ok( !eval { $span->unpack('(C'); 1 }, 'unmatched open paren dies' );
+      like( $@, qr/Unmatched '\('/, 'unmatched open paren error message' );
+
+      ok( !eval { $span->unpack('C[abc]'); 1 }, 'invalid bracket repeat dies' );
+      like( $@, qr/missing digits|repeat count|unsupported pack notation/,
+         'invalid repeat error message' );
+   };
+};
+
 subtest trim => sub {
    my $buf= secret(" 1\r\n2\t3\r\n");
    is $buf->span->trim,
@@ -376,6 +459,30 @@ subtest copy_base64 => sub {
       secret($b64)->span(encoding => BASE64)->copy_to($tmp, encoding => ISO8859_1);
       is( $tmp, $str, "decode $b64" );
    }
+
+   my $tmp;
+   secret("abcdefghijkl")->span->copy_to($tmp,
+      encoding => BASE64,
+      wrap => 8,
+      wrap_delim => '--',
+   );
+   is( $tmp, "YWJjZGVm--Z2hpamts", 'base64 wrap and join' );
+
+   secret("abcdefghijkl")->span->copy_to($tmp,
+      encoding => BASE64,
+      wrap => 8,
+   );
+   is( $tmp, "YWJjZGVm\nZ2hpamts", 'base64 wrap default join newline' );
+};
+
+subtest copy_hex_wrap => sub {
+   my $tmp;
+   secret("abcdef")->span->copy_to($tmp,
+      encoding => HEX,
+      wrap => 4,
+      wrap_delim => ':',
+   );
+   is( $tmp, '6162:6364:6566', 'hex wrap and join' );
 };
 
 subtest codepointcmp => sub {
@@ -387,13 +494,82 @@ subtest codepointcmp => sub {
    is( secret($utf16)->span(encoding => 'UTF16LE') cmp $unicode, 0, 'utf16 cmp utf8' );
 };
 
+# Regression: setting ->len always died with "BUG"
+subtest len_setter => sub {
+   my $s= secret("hello world")->span(2);
+   is( $s->len(3), 3, 'set len' );
+   is( [ $s->pos, $s->lim ], [ 2, 5 ], 'pos and lim' );
+   is( $s->length(4), 4, 'set length' );
+   is( $s->lim, 6, 'lim updated' );
+};
+
+# Regression: the internal-only encoding number 7 was accepted, and then ->encoding died
+subtest reject_internal_encoding => sub {
+   my $s= secret("abc")->span;
+   like( dies { $s->encoding(7) }, qr/Invalid encoding/, 'encoding(7) rejected' );
+   is( $s->encoding, ISO8859_1, 'encoding unchanged' );
+};
+
+# Regression: the charset parsed from a regex was cached on the variable holding the regex,
+# so assigning a different regex to the same variable kept using the old charset.
+subtest charset_cache_per_regex => sub {
+   my $buf= secret("123abc");
+   my $re= qr/[a-z]/;
+   is( [ $buf->scan($re) ], [ 3, 1 ], 'scan [a-z]' );
+   $re= qr/[0-9]/;
+   is( [ $buf->scan($re) ], [ 0, 1 ], 'scan [0-9] using same variable' );
+   my $span= $buf->span;
+   $re= qr/[a-z]/;
+   is( $span->scan($re)->pos, 3, 'Span->scan [a-z] using same variable' );
+};
+
+# Regression: codepoint U+0080 was tested against the byte-semantics bitmap
+subtest charset_codepoint_0x80 => sub {
+   my $s= secret("a\xC2\x80b")->span(encoding => UTF8);
+   my $found= $s->scan(qr/[[:cntrl:]]/);
+   ok( $found, 'U+0080 matches [[:cntrl:]]' );
+   is( $found && $found->pos, 1, 'found at byte 1' );
+};
+
+# Same rule as the SecretBuffer methods: a pattern or comparison argument which is a
+# reference or glob with only perl's default stringification is always a bug.
+subtest pattern_argument_types => sub {
+   { package Local::Plain; sub new { bless {}, shift } }
+   { package Local::Stringy; use overload '""' => sub { 'ab' }; }
+   my $buf= secret('abcdef');
+   for ([ arrayref => [ 1 ] ], [ hashref => {} ], [ coderef => sub { 1 } ], [ 'ref to ref' => \\'ab' ],
+        [ glob => *STDOUT ], [ globref => \*STDOUT ],
+        [ 'object without overloading' => Local::Plain->new ],
+   ) {
+      my ($name, $pattern)= @$_;
+      for my $method (qw( parse rparse scan starts_with ends_with trim ltrim rtrim cmp )) {
+         my $span= $buf->span;
+         like( dies { $span->$method($pattern) }, qr/Expected a string/, "$method: $name dies" );
+         is( [ $span->pos, $span->lim ], [ 0, 6 ], "$method: $name leaves the span unchanged" );
+      }
+   }
+   like( dies { $buf->span->cmp(qr/x/) }, qr/Expected a string/, 'cmp with a regexp dies' );
+
+   for ([ string => 'ab' ], [ 'scalar-ref' => \'ab' ], [ SecretBuffer => secret('ab') ],
+        [ Span => secret('xabx')->span(1, 2) ],
+        [ 'object with overloaded stringification' => bless({}, 'Local::Stringy') ],
+   ) {
+      my ($name, $pattern)= @$_;
+      ok( $buf->span->starts_with($pattern), "starts_with: $name" );
+      my $span= $buf->span;
+      ok( $span->parse($pattern), "parse: $name" );
+      is( $span->pos, 2, "parse: $name advanced pos" );
+      is( $buf->span(0, 2)->cmp($pattern), 0, "cmp: $name" );
+   }
+};
+
 subtest clean_namespace => sub {
    my $ns= \%Crypt::SecretBuffer::Span::;
    my @public= qw(
-      append_to buf buffer can clone cmp consume_bom copy copy_to default_trim_regex encoding
+      append_to buf buffer bytes_needed can clone cmp consume_bom copy copy_to default_trim_regex encoding
       ends_with last_error len length lim ltrim memcmp new parse parse_asn1_der_length
-      parse_base128be parse_base128le parse_lenprefixed pos rparse rtrim scan set_up_us_the_bom
-      starts_with subspan trim
+      parse_base128be parse_base128le parse_lenprefixed parse_packed parse_packed_to_array pos
+      rparse rtrim scan set_up_us_the_bom starts_with subspan trim unpack unpack_to_array
    );
    is( [ grep /^[a-z]/ && $_ ne 'isa', sort keys %$ns ], \@public )
       or diag explain $ns;

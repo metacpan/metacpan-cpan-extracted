@@ -48,6 +48,6 @@
       },
       "x_MailingList" : "mailto:tcltk@perl.org"
    },
-   "version" : "1.53",
+   "version" : "1.54",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

@@ -16,7 +16,7 @@ use parent 'Data::Identifier::Interface::Userdata';
 use Carp;
 use Scalar::Util qw(weaken);
 
-our $VERSION = v0.39.02;
+our $VERSION = v0.39.03;
 
 my %_types = (
     db          => 'Data::TagDB',
@@ -103,7 +103,7 @@ Data::Identifier::Interface::Subobjects - format independent identifier object
 
 =head1 VERSION
 
-version v0.39.02
+version v0.39.03
 
 =head1 SYNOPSIS
 

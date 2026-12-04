@@ -107,7 +107,7 @@ else {
         prove => $prove,
         open => $open,
         compile_force => $compile_force,
-        'without-diff' => $option{'without-diff'},
+        without_diff => $option{'without-diff'},
     );
     $liveman->transforms;
     exit 0 if $compile_only;
@@ -224,11 +224,15 @@ Denies the version in C<requires> to the output of C<-D>/C<--cpanfile> and C<-d>
 
 B<-w>, B<--with-diff>
 
-Generate tests with C<String::Diff>/C<Data::Dumper>/C<Term::ANSIColor> helpers (diffs in diagnostics).
+Generate tests with C<String::Diff>/C<Data::Dumper>/C<Term::ANSIColor> helpers (diagnostic differences).
+
+Use with C<-f>/C<--force> to recompile the manual.
 
 B<-W>, B<--without-diff>
 
 Generate tests without C<String::Diff>/C<Data::Dumper>/C<Term::ANSIColor> helpers. The assertions are regular C<Test::More> (C<is>, C<like>, C<ok>) without diff diagnostics.
+
+Use with C<-f>/C<--force> to recompile the manual.
 
 B<-D>, B<--cpanfile>
 

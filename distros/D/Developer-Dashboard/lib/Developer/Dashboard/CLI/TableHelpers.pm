@@ -3,7 +3,7 @@ package Developer::Dashboard::CLI::TableHelpers;
 use strict;
 use warnings;
 
-our $VERSION = '6.33';
+our $VERSION = '6.35';
 
 use Exporter 'import';
 use Developer::Dashboard::PathIdentity qw(current_working_directory);

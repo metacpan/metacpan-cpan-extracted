@@ -102,11 +102,15 @@ liveman [-h] [--man] [-A pkg [license]] [-u] [-w|-W] [-o][-c][-f][-p|-y] [-a] [<
 
 **-w**, **--with-diff**
 
-Генерировать тесты с хелперами `String::Diff`/`Data::Dumper`/`Term::ANSIColor` (диффы в диагностике).
+Генерировать тесты с хелперами `String::Diff`/`Data::Dumper`/`Term::ANSIColor` (дифы в диагностике).
+
+Используйте с `-f`/`--force`, чтобы перекомпилировать мануал.
 
 **-W**, **--without-diff**
 
 Генерировать тесты без хелперов `String::Diff`/`Data::Dumper`/`Term::ANSIColor`. Утверждения – обычные `Test::More` (`is`, `like`, `ok`) без diff-диагностики.
+
+Используйте с `-f`/`--force`, чтобы перекомпилировать мануал.
 
 **-D**, **--cpanfile**
 

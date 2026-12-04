@@ -18,6 +18,16 @@ $admin->db->query("drop schema if exists $schema cascade");
 $admin->db->query("create schema $schema");
 
 my $joins = 0;
+my $sabotage = 0;    # how many more updates of the "fragile" handlers lose their database connection
+
+# Called while an update holds its transaction open: ends that connection,
+# as an outage at that moment would.
+sub sabotage {
+    return unless $sabotage-- > 0;
+    $admin->db->query(
+        "select pg_terminate_backend(pid) from pg_stat_activity
+         where state = 'idle in transaction' and pid <> pg_backend_pid() and datname = current_database()");
+}
 
 sub build_app (%conf) {
     my $in  = delete $conf{schema} // $schema;
@@ -39,6 +49,7 @@ sub build_app (%conf) {
             whoami    => sub ($ctx, $payload) { $ctx->emit(iam => $ctx->user) },
             kick_me   => sub ($ctx, $payload) { $ctx->kick('asked_for_it', $payload) },
             hangup_me => sub ($ctx, $payload) { $ctx->disconnect('asked_for_it', $payload) },
+            poke_fragile => sub ($ctx, $payload) { $ctx->update(sub ($u) { sabotage(); $u->emit(poked => $payload) }) },
         },
         requests => {
             add => async sub ($ctx, $payload) {
@@ -49,6 +60,10 @@ sub build_app (%conf) {
                     push $u->state->{log}->@*, $payload->{by};
                     $u->emit(added => { by => $payload->{by} });
                 });
+                return { thanks => Mojo::JSON->true };
+            },
+            add_fragile => async sub ($ctx, $payload) {
+                await $ctx->update(sub ($u) { sabotage(); $u->state->{n} += $payload->{by} });
                 return { thanks => Mojo::JSON->true };
             },
             peek => sub ($ctx, $payload) { 'nothing changed' },
@@ -537,6 +552,153 @@ subtest 'a graceful stop closes the connections' => sub {
     is_deeply $_->{messages}, ['heartbeat', 'joined'], '...without the message that tells a client to stay away' for $first, $second;
     is probe($tm), 1001, 'a connection that arrives during the stop is turned away';
     $loop->unsubscribe('finish');
+};
+
+subtest 'a message that the database outage kept from being handled is not answered' => sub {
+    my $tm   = Test::Mojo->new($t->app);
+    my $join = sub ($since = undef) {
+        ws($tm)->send_ok({ json => { type => 'join', channel => 'counter:outage', (defined $since ? (since => $since) : ()) } });
+    };
+    my $snapshot = sub { my $snap; $t->app->boardstreams->snapshot('counter:outage')->then(sub { $snap = shift })->wait; $snap };
+    my $messages = sub ($count) {
+        my %got;
+        for (1 .. $count) { $tm->message_ok; my $m = Mojo::JSON::decode_json($tm->message->[1]); $got{ $m->{type} } = $m }
+        return \%got;
+    };
+
+    my $request = { type => 'request', channel => 'counter:outage', id => 'outage-r', name => 'add_fragile', payload => { by => 3 } };
+    $join->();
+    msg $tm, { type => 'joined', channel => 'counter:outage', seq => 0, state => { n => 0, log => [] } }, 'joined';
+    $sabotage = 1;
+    $tm->send_ok({ json => $request })->finished_ok(1013);
+    is_deeply $snapshot->(), { seq => 0, state => { n => 0, log => [] } }, 'the request took no effect';
+    $join->(0);
+    msg $tm, { type => 'joined', channel => 'counter:outage', seq => 0, updates => [] },
+        'the browser was told nothing about it, only lost its connection, and rejoins';
+    $tm->send_ok({ json => $request });
+    my $got = $messages->(2);
+    is_deeply $got->{response}, { type => 'response', id => 'outage-r', seq => 1, ok => Mojo::JSON->true, payload => { thanks => Mojo::JSON->true } },
+        'sent again, as a client does, the request succeeds';
+    is_deeply $snapshot->(), { seq => 1, state => { n => 3, log => [] } }, '...and took effect once';
+
+    my $action = { type => 'action', channel => 'counter:outage', id => 'outage-a', name => 'poke_fragile', payload => 'hey' };
+    $sabotage = 1;
+    $tm->send_ok({ json => $action })->finished_ok(1013);
+    is $snapshot->()->{seq}, 1, 'an action in the same situation took no effect either';
+    $join->(1);
+    msg $tm, { type => 'joined', channel => 'counter:outage', seq => 1, updates => [] }, '...and was not acknowledged: only the connection ended';
+    $tm->send_ok({ json => $action });
+    $got = $messages->(2);
+    is_deeply $got->{update}, { type => 'update', channel => 'counter:outage', seq => 2, events => [{ name => 'poked', payload => 'hey' }] },
+        'sent again, it takes effect';
+    is_deeply $got->{ack}, { type => 'ack', id => 'outage-a' }, '...and is acknowledged';
+
+    $tm->send_ok({ json => { type => 'request', channel => 'counter:outage', id => 'outage-boom', name => 'boom' } });
+    msg $tm, { type => 'response', id => 'outage-boom', seq => 0, ok => Mojo::JSON->false, error => { reason => 'internal_error', data => undef } },
+        'a handler that fails by itself is still answered with internal_error';
+    $tm->finish_ok;
+
+    my $err;
+    $sabotage = 1;
+    $t->app->boardstreams->update('counter:outage', sub ($u) { sabotage(); $u->emit('never') })->catch(sub { $err = shift })->wait;
+    isa_ok $err, 'BoardStreams::Hub::Unavailable', 'what update rejects with when it loses the database';
+    like "$err", qr/\S/, '...which reads as the error message';
+    undef $err;
+    $t->app->boardstreams->update('counter:outage', sub ($u) { die "my own mistake\n" })->catch(sub { $err = shift })->wait;
+    is $err, "my own mistake\n", 'a failure of the callback itself comes through as it is';
+};
+
+subtest 'a message sent again while its first copy is still being handled' => sub {
+    my $tm = Test::Mojo->new($t->app);
+    my $db = $admin->db;
+    $db->query("set search_path to $schema");
+    ws($tm)->send_ok({ json => { type => 'join', channel => 'counter:again' } })->message_ok;
+    my $send = sub ($id) {
+        $tm->send_ok({ json => { type => 'request', channel => 'counter:again', id => $id, name => 'add', payload => { by => 1 } } });
+    };
+
+    # What the first copy leaves behind once it has changed the channel,
+    # before its outcome is recorded.
+    $db->query("insert into bs_request (id, channel, seq) values ('again-1', 'counter:again', 0), ('again-2', 'counter:again', 0)");
+    $send->('again-1');
+    Mojo::IOLoop->timer(0.5 => sub {
+        $db->query("update bs_request set response = ? where id = 'again-1'", { json => { ok => Mojo::JSON->true, payload => 'from the first copy' } });
+    });
+    msg $tm, { type => 'response', id => 'again-1', seq => 0, ok => Mojo::JSON->true, payload => 'from the first copy' },
+        'it waits for the outcome of the first copy and answers with that';
+
+    my $from = time;
+    $send->('again-2');
+    $tm->message_ok('an answer came in the end');
+    is_deeply Mojo::JSON::decode_json($tm->message->[1]), { type => 'response', id => 'again-2', seq => 0, ok => Mojo::JSON->true, payload => undef },
+        'if the outcome never appears, the answer says that it succeeded, without a payload';
+    cmp_ok time - $from, '>=', 4, '...after waiting some seconds';
+    my $snap;
+    $t->app->boardstreams->snapshot('counter:again')->then(sub { $snap = shift })->wait;
+    is $snap->{seq}, 0, 'neither was handled a second time';
+    $tm->finish_ok;
+};
+
+subtest 'two copies of a message handled at the same time, with other work waiting' => sub {
+    # One database connection at a time, to have the other work wait.
+    my $app = build_app(max_connections => 1);
+    my ($one, $two) = (Test::Mojo->new($app), Test::Mojo->new($app));
+    ws($_)->send_ok({ json => { type => 'join', channel => 'counter:twice' } })->message_ok for $one, $two;
+    my $request = sub ($id) { { json => { type => 'request', channel => 'counter:twice', id => $id, name => 'add', payload => { by => 1 } } } };
+    my $from = time;
+    $one->send_ok($request->('twice-1'));
+    $two->send_ok($request->('twice-1'));
+    $one->send_ok($request->('twice-2'));
+    my %got;
+    for my $case ([one => $one, 4], [two => $two, 3]) {
+        my ($who, $tm, $count) = @$case;
+        for (1 .. $count) {
+            $tm->message_ok;
+            my $m = Mojo::JSON::decode_json($tm->message->[1]);
+            push $got{$who}{ $m->{type} }->@*, $m->{id} // $m->{seq};
+        }
+    }
+    is_deeply [sort $got{one}{response}->@*], ['twice-1', 'twice-2'], 'both requests of the first browser are answered';
+    is_deeply $got{two}{response}, ['twice-1'], '...and so is the second copy, sent by another';
+    is_deeply [$got{one}{update}, $got{two}{update}], [[1, 2], [1, 2]], 'the copies took effect once between them';
+    cmp_ok time - $from, '<', 10, 'nothing waited for anything else for long';
+    $_->finish_ok for $one, $two;
+};
+
+subtest 'rejoining far behind' => sub {
+    my $hub = $t->app->boardstreams;
+    my $tm  = Test::Mojo->new($t->app);
+    my $all = Mojo::Promise->resolve;
+    for my $n (1 .. 520) { $all = $all->then(sub { $hub->emit('counter:far', tick => $n) }) }
+    $all->wait;
+
+    ws($tm)->send_ok({ json => { type => 'join', channel => 'counter:far', since => 0 } })->message_ok;
+    my $joined = Mojo::JSON::decode_json($tm->message->[1]);
+    is_deeply [@$joined{qw(type seq)}, exists $joined->{gap} ? 'gap' : (), exists $joined->{state} ? 'state' : ()], ['joined', 500],
+        'a browser that is more than one batch behind joins part of the way, without a gap';
+    is_deeply [map { $_->{seq} } $joined->{updates}->@*], [1 .. 500], '...with the first batch of what it missed';
+    my @rest;
+    for (501 .. 520) { $tm->message_ok; push @rest, Mojo::JSON::decode_json($tm->message->[1]) }
+    is_deeply [map { [$_->{type}, $_->{seq}, $_->{events}[0]{payload}] } @rest], [map { ['update', $_, $_] } 501 .. 520],
+        '...and is sent the rest as updates';
+    $tm->finish_ok;
+};
+
+subtest 'the hub uses no more database connections at a time than max_connections' => sub {
+    for my $case ([1, []], [2, ['second']]) {
+        my ($limit, $meanwhile) = @$case;
+        my $hub  = build_app(max_connections => $limit)->boardstreams;
+        my $gate = Mojo::Promise->new;
+        my @done;
+        # Holds its connection until the gate opens.
+        $hub->update("counter:busy$limit", sub ($u) { $u->emit('first'); $gate })->then(sub { push @done, 'first' });
+        $hub->emit("counter:idle$limit", 'second')->then(sub { push @done, 'second' });
+        Mojo::Promise->timer(0.3)->wait;
+        is_deeply \@done, $meanwhile, "with a limit of $limit, other work " . ($limit == 1 ? 'waits' : 'goes ahead') . ' while an update is under way';
+        $gate->resolve;
+        Mojo::Promise->timer(0.3)->wait;
+        is_deeply [sort @done], ['first', 'second'], '...and all of it is done in the end';
+    }
 };
 
 subtest 'deleting a channel' => sub {

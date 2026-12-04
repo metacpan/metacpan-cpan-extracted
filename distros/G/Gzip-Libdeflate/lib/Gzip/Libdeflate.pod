@@ -25,14 +25,14 @@ produces output
     ABCDEFGABCDEFG
 
 
-(This example is included as L<F<synopsis.pl>|https://fastapi.metacpan.org/source/BKB/Gzip-Libdeflate-0.13/examples/synopsis.pl> in the distribution.)
+(This example is included as L<F<synopsis.pl>|https://fastapi.metacpan.org/source/BKB/Gzip-Libdeflate-0.14/examples/synopsis.pl> in the distribution.)
 
 
 =head1 VERSION
 
-This documents version 0.13 of Gzip-Libdeflate
-corresponding to L<git commit a623f166bfc6a7dd44fdd8006526b6001df420ca|https://github.com/benkasminbullock/gzip-libdeflate/commit/a623f166bfc6a7dd44fdd8006526b6001df420ca> released on Sun Aug 23 09:16:40 2026 +0900. This
-distribution also includes libdeflate version 1.26. 
+This documents version 0.14 of Gzip-Libdeflate
+corresponding to L<git commit 9a58e9cb61901dfa5897a21da0116d9d5f922a5a|https://github.com/benkasminbullock/gzip-libdeflate/commit/9a58e9cb61901dfa5897a21da0116d9d5f922a5a> released on Fri Dec 4 11:00:43 2026 +0900. This
+distribution also includes libdeflate version 1.27. 
 
 =head1 DESCRIPTION
 
@@ -47,6 +47,9 @@ is not necessary to have that on your system.
 An ISO C99 compiler is required. For example Gcc (Gnu Compiler
 Collection) version 4.9 or later, or Clang version 3.9 or later, are
 required. This restriction is imposed by libdeflate.
+
+libdeflate uses very extensive compiler optimisations, which may cause
+compilation problems on older versions of Strawberry Perl.
 
 =head1 METHODS
 

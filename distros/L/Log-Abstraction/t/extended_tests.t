@@ -612,12 +612,8 @@ subtest '_log() — hash-ref logger fd: format tokens expanded' => sub {
 subtest '_high_priority — plain multi-arg list joined correctly' => sub {
 	plan tests => 2;
 
-	# CODE FIX NEEDED: Params::Get throws "Usage:" on odd-count plain lists
-	# (e.g. 3 args) that don't start with a recognised key name.
-	# _high_priority must wrap get_params in eval{} and fall back to
-	# join(grep{defined}@_) when get_params fails or returns no 'warning' key.
+	# Params::Get dies on an odd-count plain list; _high_priority traps that
 	my ($logger, $log) = array_logger();
-	local $TODO = 'odd-count plain list: _high_priority must eval{} get_params call';
 	$logger->warn('alpha ', 'beta ', 'gamma');
 	is(scalar(@{$log}), 1,                    'one entry for multi-arg warn');
 	is($log->[0]{message}, 'alpha beta gamma', 'multi-arg warn joined correctly');
@@ -635,7 +631,6 @@ subtest '_high_priority — error() with plain multi-arg list' => sub {
 	plan tests => 2;
 
 	my ($logger, $log) = array_logger();
-	local $TODO = 'odd-count plain list: _high_priority must eval{} get_params call';
 	$logger->error('err ', 'part1 ', 'part2');
 	is(scalar(@{$log}), 1,                    'one entry for multi-arg error');
 	is($log->[0]{message}, 'err part1 part2', 'multi-arg error joined correctly');

@@ -48,7 +48,7 @@ use diagnostics;
 
 use vars qw ($VERSION);
 
-$VERSION = 0.10;
+$VERSION = '0.90';
 
 ######################################################################################
 sub new{
@@ -115,6 +115,7 @@ fh       : A reference to a file handle to which the table should be
 
 cutoff   : The p-value cutoff, above which p-values and associated
            information will not be printed.  Default is no cutoff.
+           Uses raw p-values when correction was disabled.
 
 table    : 0 for standard output, 1 for tab delimited table.  Default is 0
 
@@ -146,7 +147,7 @@ table    : 0 for standard output, 1 for tab delimited table.  Default is 0
     my $numGenes = $args{'numGenes'};
     my $totalNum = $args{'totalNum'};
     my $fh       = $args{'fh'}     || \*STDOUT;
-    my $cutoff   = $args{'cutoff'} || 1;
+    my $cutoff   = defined $args{'cutoff'} ? $args{'cutoff'} : 1;
     my $table    = $args{'table'}  || 0;
 
     my $rows;
@@ -168,30 +169,9 @@ table    : 0 for standard output, 1 for tab delimited table.  Default is 0
 
 	# skip if above cutoff
 
-	next if ($pvalue->{CORRECTED_PVALUE} > $cutoff);
-	
-	# now format the p-value	
-
-	my $value = $pvalue->{CORRECTED_PVALUE};
-
-	# if it's in scientific notation, we want up to two of the decimal places
-
-	$value =~ s/^(.*\.[0-9]{2}).*(e.+)$/$1$2/;
-	
-	# otherwise, we'll take up to five decimal places
-
-	$value =~ s/^(0\.[0-9]{5})[0-9]*$/$1/;
-
-	if (defined ($pvalue->{NUM_OBSERVATIONS}) && $pvalue->{NUM_OBSERVATIONS} == 0){
-
-	    # simulations were used to generate the corrected p-value.
-	    # If we never saw anything better than this p-value in the
-	    # simulations, then prepend a less than sign to the
-	    # corrected p-value
-
-	    $value = "<".$value;
-
-	}
+	my $corrected = $pvalue->{CORRECTED_PVALUE};
+	my $cutoffValue = defined $corrected ? $corrected : $pvalue->{PVALUE};
+	next if $cutoffValue > $cutoff;
 	
 	if (!$table){
 
@@ -199,15 +179,18 @@ table    : 0 for standard output, 1 for tab delimited table.  Default is 0
 
 		"-- $hypothesis of ", scalar @{$pvalues}, " --\n",
 		"GOID\t", $pvalue->{NODE}->goid, "\n",
-		"TERM\t", $pvalue->{NODE}->term, "\n",
-		"CORRECTED P-VALUE\t", $pvalue->{CORRECTED_PVALUE}, "\n",
-		"UNCORRECTED P-VALUE\t", $pvalue->{PVALUE}, "\n";
+		"TERM\t", $pvalue->{NODE}->term, "\n";
+	    if (defined $corrected){
+		my $prefix = defined $pvalue->{NUM_OBSERVATIONS} && $pvalue->{NUM_OBSERVATIONS} == 0 ? '<' : '';
+		print $fh "CORRECTED P-VALUE\t", $prefix, $corrected, "\n";
+	    }
+	    print $fh "UNCORRECTED P-VALUE\t", $pvalue->{PVALUE}, "\n";
 
 	}else{
 
 	    print $fh join("\t", ($pvalue->{NODE}->goid, 
 				  $pvalue->{NODE}->term,
-				  $pvalue->{CORRECTED_PVALUE},
+				  defined $corrected ? $corrected : '',
 				  $pvalue->{PVALUE},
 				  $pvalue->{NUM_ANNOTATIONS},
 				  $numGenes,
@@ -218,26 +201,19 @@ table    : 0 for standard output, 1 for tab delimited table.  Default is 0
 	
 	# deal with FDR
 
-	my ($fdr, $falsePositives);
+        if (defined $pvalue->{FDR_RATE}) {
+            my $fdr = sprintf("%.2f%%", $pvalue->{FDR_RATE} * 100);
+            my $falsePositives;
+            $falsePositives = sprintf("%.2f", $pvalue->{EXPECTED_FALSE_POSITIVES})
+                if defined $pvalue->{EXPECTED_FALSE_POSITIVES};
 
-	if (exists ($pvalue->{FDR_RATE})){
-
-	    $fdr = sprintf ("%.2f%%", $pvalue->{FDR_RATE} * 100);
-
-	    $falsePositives = sprintf ("%.2f", $pvalue->{EXPECTED_FALSE_POSITIVES});
-
-	    if(!$table){
-
-		print $fh 
-
-		    "FDR_RATE\t", $fdr, "\n",
-		    "EXPECTED_FALSE_POSITIVES\t", $falsePositives, "\n";
-
-	    }else{
-
-	      print $fh $fdr, "\t", $falsePositives, "\t";
-
-	    }
+            if ($table) {
+                print $fh $fdr, "\t", ($falsePositives // ''), "\t";
+            } else {
+                print $fh "FDR_RATE\t", $fdr, "\n";
+                print $fh "EXPECTED_FALSE_POSITIVES\t", $falsePositives, "\n"
+                    if defined $falsePositives;
+            }
 
 	}else{
 
@@ -275,6 +251,6 @@ table    : 0 for standard output, 1 for tab delimited table.  Default is 0
 
 Gavin Sherlock
 
-sherlock@genome.stanford.edu
+gsherloc@stanford.edu
 
 =cut

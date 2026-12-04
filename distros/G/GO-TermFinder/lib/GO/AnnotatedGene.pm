@@ -5,11 +5,10 @@ package GO::AnnotatedGene;
 # Author     : Gavin Sherlock
 # Date Begun : March 9th 2003
 
-# $Id: AnnotatedGene.pm,v 1.2 2003/11/26 19:23:52 sherlock Exp $
 
 # License information (the MIT license)
 
-# Copyright (c) 2003 Gavin Sherlock; Stanford University
+# Copyright (c) 2003, 2026 Gavin Sherlock; Stanford University
 
 # Permission is hereby granted, free of charge, to any person
 # obtaining a copy of this software and associated documentation files
@@ -72,7 +71,7 @@ A lot....
 use vars qw ($PACKAGE $VERSION);
 
 $PACKAGE = "GO::AnnotatedGene";
-$VERSION = "0.11";
+$VERSION = '0.90';
 
 # CLASS Attributes
 #
@@ -328,6 +327,6 @@ Usage:
 
 =head1 AUTHOR
 
-Gavin Sherlock, sherlock@genome.stanford.edu
+Gavin Sherlock, gsherloc@stanford.edu
 
 =cut

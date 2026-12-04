@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use utf8;
 
-our $VERSION = '6.33';
+our $VERSION = '6.35';
 
 use Developer::Dashboard::PathIdentity qw(current_working_directory);
 use Fcntl qw(:flock);
@@ -35,6 +35,15 @@ my $STATUS_ICONS = {
         dirty     => '&#x1F6A8;',
         down      => '&#x1F6A8;',
     },
+};
+
+# Item 30: collector-managed indicators render their run state in the
+# circle family the stored page icons already use - orange while a
+# worker is running, green on a good finish, red on a bad one.
+my $COLLECTOR_STATUS_ICONS = {
+    running => '&#x1F7E0;',
+    ok      => '&#x1F7E2;',
+    error   => '&#x1F534;',
 };
 
 my $PROMPT_STATUS_ICONS = {
@@ -963,12 +972,20 @@ sub prompt_status_icon {
 
 # _page_status_icon($indicator)
 # Resolves the page-header status icon for one indicator record.
+# An explicit page_status_icon on the record always wins. Collector-managed
+# records resolve their run states (running, ok, error) through the circle
+# family in $COLLECTOR_STATUS_ICONS (item 30); every other record, and any
+# other collector status, uses the shared $STATUS_ICONS table as before.
 # Input: indicator hash reference.
 # Output: HTML entity or plain icon string.
 sub _page_status_icon {
     my ( $self, $indicator ) = @_;
     return '' if ref($indicator) ne 'HASH';
     return $indicator->{page_status_icon} if defined $indicator->{page_status_icon} && $indicator->{page_status_icon} ne '';
+    if ( $indicator->{managed_by_collector} ) {
+        my $status = defined $indicator->{status} ? lc $indicator->{status} : '';
+        return $COLLECTOR_STATUS_ICONS->{$status} if exists $COLLECTOR_STATUS_ICONS->{$status};
+    }
     return $self->_status_icon_for( $indicator, $STATUS_ICONS );
 }
 

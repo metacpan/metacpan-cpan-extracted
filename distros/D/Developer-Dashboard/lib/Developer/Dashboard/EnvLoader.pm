@@ -3,7 +3,7 @@ package Developer::Dashboard::EnvLoader;
 use strict;
 use warnings;
 
-our $VERSION = '6.33';
+our $VERSION = '6.35';
 
 use File::Basename qw(dirname);
 use File::Spec;
@@ -11,6 +11,7 @@ use File::Spec;
 use Developer::Dashboard::JSON qw(json_decode);
 use Developer::Dashboard::EnvAudit;
 use Developer::Dashboard::PathIdentity ();
+use Developer::Dashboard::PerlEnv ();
 
 our $INHERITED_ENV_KEYS = '_DEVELOPER_DASHBOARD_INHERITED_ENV_KEYS';
 
@@ -177,7 +178,12 @@ sub load_skill_layers_into_hash {
 # load_files(%args)
 # Loads a specific ordered list of .env and .env.pl files, updating both %ENV
 # and the shared EnvAudit inventory while preserving caller-exported variables.
-# Input: hash with files => array reference of candidate file paths.
+# After a successful load, any PERL5LIB entry the files contributed is also
+# synced into @INC: @INC is fixed at interpreter startup, so without the sync
+# a path named only in an env file could never load a module in this process.
+# Input: hash with files => array reference of candidate file paths and
+# optional sync_inc => boolean (default true; isolated loads that only
+# compute an overlay for another process pass false).
 # Output: ordered array reference of the env files that were actually loaded.
 sub load_files {
     my ( $class, %args ) = @_;
@@ -204,7 +210,53 @@ sub load_files {
     my $error = $@;
     $class->_restore_inherited_env($protected_env);
     die $error if !$ok;
+    $class->_sync_inc_from_perl5lib if !exists $args{sync_inc} || $args{sync_inc};
     return \@loaded;
+}
+
+# _perl5lib_entries($value)
+# Splits one PERL5LIB value into its ordered, non-empty path entries.
+# Input: PERL5LIB string or undef.
+# Output: list of path entry strings in their original order.
+sub _perl5lib_entries {
+    my ( $class, $value ) = @_;
+    return grep { $_ ne '' }
+      split /\Q@{[ Developer::Dashboard::PerlEnv::path_separator() ]}\E/, ( $value || '' );
+}
+
+# _merge_perl5lib($inherited, $loaded)
+# Merges an inherited PERL5LIB with the value env files left behind. PERL5LIB
+# is a path list, not a scalar: restoring the inherited value outright would
+# silently discard every entry the files added. Inherited entries keep the
+# documented precedence (caller-exported values sit above file values), so
+# they come first; file entries not already present follow in file order.
+# Input: inherited PERL5LIB string and file-loaded PERL5LIB string.
+# Output: merged PERL5LIB string.
+sub _merge_perl5lib {
+    my ( $class, $inherited, $loaded ) = @_;
+    my @merged;
+    my %seen;
+    for my $entry ( $class->_perl5lib_entries($inherited), $class->_perl5lib_entries($loaded) ) {
+        next if $seen{$entry}++;
+        push @merged, $entry;
+    }
+    return join( Developer::Dashboard::PerlEnv::path_separator(), @merged );
+}
+
+# _sync_inc_from_perl5lib()
+# Prepends any entry of the effective PERL5LIB that is not already in @INC,
+# in PERL5LIB order, so modules that only resolve through a path the env
+# files named can load in the running process. Mirrors the dedup approach
+# PerlEnv::bootstrap_perl5lib uses at interpreter bootstrap.
+# Input: none; reads $ENV{PERL5LIB}.
+# Output: true value.
+sub _sync_inc_from_perl5lib {
+    my ($class) = @_;
+    return 1 if !defined $ENV{PERL5LIB} || $ENV{PERL5LIB} eq '';
+    my %in_inc = map { $_ => 1 } @INC;
+    my @new = grep { !$in_inc{$_}++ } $class->_perl5lib_entries( $ENV{PERL5LIB} );
+    unshift @INC, @new if @new;
+    return 1;
 }
 
 # inherited_key_names($env)
@@ -244,14 +296,19 @@ sub _capture_inherited_env {
 
 # _restore_inherited_env($protected)
 # Restores inherited caller variables after env files have run and removes
-# their misleading file-origin audit records.
+# their misleading file-origin audit records. PERL5LIB is the one exception
+# to a plain restore: it is a path list, so its inherited entries are merged
+# with whatever the files set instead of replacing the file value outright.
 # Input: hash reference of environment key/value pairs captured before loading.
 # Output: true value after restoring values or removing keys that were absent.
 sub _restore_inherited_env {
     my ( $class, $protected ) = @_;
     return 1 if ref($protected) ne 'HASH';
     for my $key ( keys %{$protected} ) {
-        if ( defined $protected->{$key} ) {
+        if ( $key eq 'PERL5LIB' && defined $protected->{$key} ) {
+            $ENV{$key} = $class->_merge_perl5lib( $protected->{$key}, $ENV{$key} );
+        }
+        elsif ( defined $protected->{$key} ) {
             $ENV{$key} = $protected->{$key};
         }
         else {
@@ -277,7 +334,7 @@ sub load_files_into_hash {
     local $ENV{DEVELOPER_DASHBOARD_ENV_AUDIT};
     local %Developer::Dashboard::EnvAudit::AUDIT;
 
-    my $loaded = $class->load_files( files => $args{files} );
+    my $loaded = $class->load_files( files => $args{files}, sync_inc => 0 );
     my %overlay;
     for my $key ( sort keys %ENV ) {
         next

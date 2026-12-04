@@ -1,5 +1,10 @@
 Revision history for Logic-Relational-MCP
 
+0.11    2026-12-04
+        - Exposed Logic::Relational 0.10 built-in comparison and string-matching op goals (=, !=, <, <=, >, >=, contains, ilike) in kb_query schema, guide, and server instructions
+        - Automatically hide and block predicates marked private => 1 in Logic::Relational metadata
+        - Require Logic::Relational >= 0.10
+
 0.10    2026-11-28
         - Initial release of Logic::Relational::MCP
         - Model Context Protocol (MCP) server wrapper for Logic::Relational (>= 0.04)

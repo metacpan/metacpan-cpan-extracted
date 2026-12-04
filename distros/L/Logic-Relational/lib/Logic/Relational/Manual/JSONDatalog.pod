@@ -8,7 +8,7 @@ Logic::Relational::Manual::JSONDatalog - Declarative JSON-Datalog query interfac
 
 =head1 VERSION
 
-Version 0.04
+Version 0.10
 
 =head1 SYNOPSIS
 
@@ -116,6 +116,10 @@ The C<describe()> method inspects a target L<Logic::Relational::Program> (or pac
 
 When set to 0, standard library built-ins (such as C<append/3>, C<member/2>, C<between/3>) are excluded, returning only user-defined facts, rules, and generators.
 
+=item * C<< include_private => 0 | 1 >> (default: 0)
+
+When set to 0 (default), predicates declared with C<< private => 1 >> metadata are omitted from the schema catalog. Set to 1 to include internal helper predicates.
+
 =item * C<< format => 'hash' | 'json' >> (default: 'hash')
 
 Specifies whether to return an unblessed Perl hashref or a formatted JSON string.
@@ -157,6 +161,8 @@ Each predicate descriptor contains:
 =item * C<tabled> (boolean): C<true> if iterative fixpoint tabling is enabled for this predicate.
 
 =item * C<builtin> (boolean): C<true> if the predicate is exported from L<Logic::Relational::StdLib>.
+
+=item * C<private> (boolean): C<true> if the predicate was marked C<< private => 1 >> in metadata.
 
 =item * C<ground_required> (array of integers): Zero-based argument indices that must be ground (bound) at query time.
 
@@ -228,6 +234,31 @@ Applies Negation-as-Failure (NAF). Succeeds only if the inner goal cannot be sat
     { "pred": "on_leave", "args": ["$name"], "negated": true }
 
 Functionally identical to nested negation.
+
+=head3 4. Built-in Comparison and String-Matching Operators (op)
+
+    { "op": "!=",       "args": ["$a", "$b"] }
+    { "op": ">=",       "args": ["$years", 5] }
+    { "op": "contains", "args": ["$indication", "back pain"] }
+    { "op": "ilike",    "args": ["$indication", "low%back pain"] }
+
+Evaluates a built-in binary operator without requiring custom predicates in the knowledge base. Supported operators:
+
+=over 4
+
+=item * C<=> - Equality / unification. If one operand is ground or bound, unifies and binds the other operand.
+
+=item * C<!=> - Inequality (numeric when both operands are numbers, string otherwise).
+
+=item * C<E<lt>>, C<E<lt>=>, C<E<gt>>, C<E<gt>=> - Ordering comparisons (numeric when both operands are numbers, lexicographical string order otherwise).
+
+=item * C<contains> - Case-insensitive substring match (true if operand 0 contains operand 1).
+
+=item * C<ilike> - Case-insensitive SQL-style wildcard match where C<%> matches any sequence of characters and C<_> matches any single character (all regex metacharacters are safely escaped).
+
+=back
+
+The planner automatically schedules C<op> goals after the positive goals that bind their variables. All operators except C<=> require their variable operands to be bound by preceding positive goals; otherwise the query is rejected with C<UNBOUND_REQUIRED_ARG>.
 
 =head2 Terms: Variables vs Literals
 

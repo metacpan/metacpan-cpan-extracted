@@ -9,6 +9,21 @@
 #undef MAX
 #undef ALIGN
 
+/* Google AI says this will fix the problem seen here:
+   https://www.cpantesters.org/cpan/report/757ee1c4-eec4-11f1-9703-ec41bb6e5b83 */
+
+#ifdef bswap16
+#  undef bswap16
+#endif
+
+#ifdef bswap32
+#  undef bswap32
+#endif
+
+#ifdef bswap64
+#  undef bswap64
+#endif
+
 /* https://www.perlmonks.org/?node_id=11128586 */
 
 #ifdef WIN32

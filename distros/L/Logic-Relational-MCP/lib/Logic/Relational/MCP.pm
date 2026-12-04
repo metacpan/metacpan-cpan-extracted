@@ -11,7 +11,7 @@ use JSON::PP             ();
 use MCP::Server          ();
 use MCP::Server::Context ();
 
-our $VERSION = '0.10';
+our $VERSION = '0.11';
 
 my $DEFAULT_PREFIX         = 'kb_';
 my $DEFAULT_LIMIT          = 50;
@@ -41,7 +41,7 @@ Logic::Relational::MCP - Model Context Protocol (MCP) server for Logic::Relation
 
 =head1 VERSION
 
-Version 0.10
+Version 0.11
 
 =head1 SYNOPSIS
 
@@ -302,6 +302,11 @@ sub is_predicate_visible ($self, $pred_name, $arity = undef) {
         return 0 if $hidden;
     }
 
+    if ($self->program->can('predicate_metadata')) {
+        my $meta = $self->program->predicate_metadata($pred_name, $arity);
+        return 0 if $meta && $meta->{private};
+    }
+
     return 1;
 }
 
@@ -407,16 +412,20 @@ sub _register_query_tool ($self) {
     my $query_desc = <<"DESC";
 Execute a read-only JSON-Datalog conjunctive query against the knowledge base.
 
-EXAMPLE:
+EXAMPLES:
 {"goals": [{"pred": "some_predicate", "args": ["\$x", "literal_value"]}], "select": ["\$x"]}
+{"goals": [{"pred": "some_predicate", "args": ["\$x", "\$text"]}, {"op": "contains", "args": ["\$text", "keyword"]}], "select": ["\$x"]}
 
 RULES:
-- "goals" is a list of predicates evaluated in logical conjunction (AND).
+- "goals" is a list of predicates or built-in operator filters evaluated in logical conjunction (AND).
 - Variables start with "\$" (e.g. "\$x", "\$y"). Anonymous wildcards use "\$_".
 - Literal constants are plain JSON strings, numbers, or booleans.
   Do NOT wrap string literals in extra inner quotes (pass "literal_value", NOT "\\"literal_value\\"").
 - Negation uses {"not": {"pred": "...", "args": [...]}} or {"pred": "...", "args": [...], "negated": true}.
   All variables in negated goals must be bound by a positive goal.
+- Built-in comparison and matching filters use {"op": "<op>", "args": [lhs, rhs]} where <op> is one of:
+  =, !=, <, <=, >, >=, contains (case-insensitive substring), ilike (case-insensitive: % = any chars, _ = single char).
+  Variables used in filter operators must be bound by a positive goal.
 - "select" lists variables to project into result rows (defaults to all positive variables).
   Omit "select" for yes/no ground checks that have no variables.
 - Call ${prefix}describe first to verify predicate names, arities, and ground_required arguments.
@@ -431,8 +440,9 @@ DESC
             properties => {
                 goals => {
                     type        => 'array',
-                    description => 'Conjunction of positive or negated goal objects to prove.',
-                    items       => {
+                    description =>
+'Conjunction of positive, negated, or built-in operator goal objects to prove.',
+                    items => {
                         anyOf => [
                             {
                                 type       => 'object',
@@ -467,6 +477,26 @@ DESC
                                     },
                                 },
                                 required => ['not'],
+                            },
+                            {
+                                type       => 'object',
+                                properties => {
+                                    op => {
+                                        type => 'string',
+                                        enum =>
+                                            ['=', '!=', '<', '<=', '>', '>=', 'contains', 'ilike',],
+                                        description =>
+'Built-in comparison or case-insensitive string-matching operator.',
+                                    },
+                                    args => {
+                                        type        => 'array',
+                                        minItems    => 2,
+                                        maxItems    => 2,
+                                        description =>
+'Two operands: "$var" variables or plain JSON literals.',
+                                    },
+                                },
+                                required => ['op', 'args'],
                             },
                         ],
                     },
@@ -704,6 +734,7 @@ ${summary}## Tools
 - **Wildcards:** Use `\$_` when an argument's value is not needed.
 - **Literals:** Plain strings, numbers, or booleans match exact values.
 - **Negation:** Use `{"not": {"pred": "...", "args": [...]}}`. Every variable inside a negated goal must be bound by a positive goal.
+- **Built-in Filters (`op`):** Use `{"op": "<op>", "args": [lhs, rhs]}` with `=`, `!=`, `<`, `<=`, `>`, `>=`, `contains` (case-insensitive substring), or `ilike` (case-insensitive `%`/`_` wildcard). Variables must be bound by a positive goal.
 
 ## Example Query
 ```json
@@ -891,8 +922,9 @@ WORKFLOW:
 2. Call ${prefix}query with structured JSON-Datalog goals:
    - Variables start with "\$" (e.g. "\$x", "\$name").
    - Anonymous wildcards use "\$_".
-   - Literal constants are exact strings, numbers, or booleans.
+   - Literal constants are plain JSON strings, numbers, or booleans (do not wrap strings in extra inner quotes).
    - Negation uses {"not": {"pred": "...", "args": [...]}}; negated variables must be bound by a positive goal.
+   - Built-in comparison/matching filters use {"op": "<op>", "args": [lhs, rhs]} with =, !=, <, <=, >, >=, contains, or ilike.
 3. Ground all factual claims strictly in returned query results. Do not guess or hallucinate facts.
 INST
 
@@ -1021,7 +1053,7 @@ C<kb_describe>.
 
 =head1 DYNAMIC KNOWLEDGE BASES VIA GENERATORS
 
-Although C<Logic::Relational::MCP> v0.10 exposes a read-only MCP interface, your
+Although C<Logic::Relational::MCP> v0.11 exposes a read-only MCP interface, your
 underlying knowledge base does I<not> have to be static.
 
 By backing predicates with L<Logic::Relational> C<generator>s - for example, querying a

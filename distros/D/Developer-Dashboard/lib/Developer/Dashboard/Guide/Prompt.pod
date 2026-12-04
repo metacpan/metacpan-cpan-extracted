@@ -1,0 +1,163 @@
+=head1 NAME
+
+Developer::Dashboard::Guide::Prompt - prompt integration
+
+=encoding UTF-8
+
+=head1 DESCRIPTION
+
+Prompt integration: how dashboard status is rendered into the shell prompt.
+
+This guide is part of the L<Developer::Dashboard> manual. The main page is the front door for the whole set.
+
+=begin html
+
+<p><img src="https://raw.githubusercontent.com/manif3station/developer-dashboard/master/docs/images/ps1.png" alt="A terminal window showing d2 ps1 printing the prompt: the time in brackets, the Home layer path, and the prompt character on the next line." /></p>
+
+=end html
+
+C<d2 ps1> prints the prompt the shell integration draws: the time, the place, and collector status when there is status to show.
+
+=head1 Prompt Integration
+
+Render prompt text directly:
+
+  d2 ps1 --jobs 2
+
+C<d2 ps1> now follows the original F<~/bin/ps1> shape more closely: a
+C<(YYYY-MM-DD HH:MM:SS)> timestamp prefix, dashboard status and workspace info, a
+bracketed working directory, an optional jobs suffix, and a trailing
+C<🌿branch> marker when git metadata is available. The prompt helper reads the
+branch directly from on-disk git metadata instead of shelling out to
+C<git branch>, so repeated prompt renders stay lightweight on slower hosts such
+as iSH.
+
+Working-directory lookup uses C<Cwd::getcwd> for the ordinary physical
+path; it preserves a distinct logical C<$PWD> only after confirming that both
+paths identify the same directory.
+
+If the workspace workflow seeded
+C<WORKSPACE_REF> or the older
+C<TICKET_REF> into the current tmux session, C<d2 ps1> also reads that
+context from tmux when the shell environment does not already export it, but it
+skips that tmux probe entirely when the shell is not inside tmux. The branch marker preserves every component of a local branch such as
+C<team/feature>.
+
+If HEAD is detached at a commit that matches an
+C<origin> remote-tracking ref, the marker shows C<origin/team/feature> unless
+the same-named local branch points to the same commit; only then is the
+redundant C<origin/> prefix omitted.
+
+Packed and loose refs are both recognised,
+while symlinked refs are not followed. When no matching remote ref exists, it
+keeps the short commit id. All generated shell adapters
+call this same C<d2 ps1> renderer, so the branch label is consistent in
+Bash, Zsh, sh, and PowerShell.
+
+Generate shell bootstrap:
+
+  d2 shell bash
+  d2 shell zsh
+  d2 shell sh
+  d2 shell ps
+
+The generated shell helper keeps the same bookmark-aware C<cdr>, C<dd_cdr>,
+C<d2>,
+and C<which_dir> functions across all supported shells. C<cdr> first tries a
+saved alias, then falls back to an AND-matched directory search beneath the
+alias root or the current directory depending on whether that first argument
+was a known alias.
+
+One match changes directory, multiple matches print the
+list, and C<which_dir> prints the same selected target or match list without
+changing directory.
+
+The generated prompt adapters handle job counts by shell:
+
+=over 4
+
+=item *
+
+Bash uses C<\j>.
+
+=item *
+
+Zsh refreshes C<PS1> through a C<precmd> hook.
+
+=item *
+
+POSIX C<sh> uses a prompt command without bash-specific escapes.
+
+=item *
+
+PowerShell uses a C<prompt> function.
+
+=back
+
+The shell checks compare canonical paths, so equivalent macOS paths such as
+C</var/...> and C</private/var/...> are treated as the same location.
+
+C<d2> is the command. It is a real, installed command shipped in C<bin>, so
+you can run C<d2 version>, C<d2 doctor>, or C<d2 docker compose ps> -- in
+scripts and fresh shells as well as interactively, without depending on the
+shell bootstrap.
+
+The same generated bootstrap also wires live tab completion for C<d2>.
+Bash registers C<_dashboard_complete>, zsh registers
+C<_dashboard_complete_zsh>, and PowerShell registers
+C<Register-ArgumentCompleter> for the command name. Completion candidates
+come from the live runtime instead of a hardcoded shell list, so built-in
+commands, layered custom CLI commands, and installed dotted skill commands
+all show up in suggestions.
+
+For bash, the generated helper captures
+completion payloads first instead of relying on process substitution, which
+keeps completion responsive on macOS and inside packaged install-test shells.
+
+The generated bootstrap also wires C<cdr>,
+C<dd_cdr>, and C<which_dir> completion. The first argument suggests saved
+aliases plus matching directory names beneath the current directory, and later
+arguments suggest matching directory basenames beneath the resolved alias root
+or current directory without crashing when one subtree is not readable.
+
+For the POSIX shell bootstrap, the generated helper now decodes its JSON
+payloads through the same Perl interpreter that generated the shell fragment
+instead of a bare C<perl -MJSON::XS ...> call. That keeps C<cdr> and
+C<which_dir> stable on macOS installs where C</usr/bin/perl> and a user-local
+C<~/perl5> XS stack do not belong to the same Perl build.
+
+The generated
+C<d2> shortcut re-enters the C<d2> script directly instead of
+hardcoding the current Perl binary path, so the shortcut still works when the
+bootstrap is loaded by a shell whose preferred Perl lives somewhere else.
+
+On Windows, C<d2 shell> auto-selects PowerShell by default, and
+interpreter-backed runtime entrypoints such as collector C<command> strings,
+trusted command actions, saved Ajax files, custom CLI commands, hook files,
+and update scripts now resolve C<.ps1>, C<.cmd>, C<.bat>, and C<.pl>
+runners without assuming C<sh> or C<bash>. That keeps Strawberry Perl installs
+usable without requiring a Unix shell just to load the dashboard runtime.
+
+The Windows command launcher also normalises extensionless local C<cmd> shims
+back to C<cmd.exe> so Linux, WSL, and packaging hosts that happen to expose a
+helper named C<cmd> do not break the expected Windows C<.cmd> and C<.bat>
+dispatch contract during cross-platform tests or tarball installs.
+
+The repository-only Windows verification assets follow the same layered
+approach: fast forced-Windows unit coverage in C<t/>, a real Strawberry Perl
+host smoke in the source checkout, and a host-side rerun helper that delegates
+to the QEMU launcher for release-grade Windows compatibility claims. The
+supported baseline on Windows is PowerShell plus Strawberry Perl. Git Bash is
+optional. Scoop is optional. They are setup helpers, not runtime requirements
+for the installed C<d2> command.
+
+In the Dockur-backed path, the launcher
+stages the Strawberry Perl MSI from the Linux host into the OEM bundle and can
+keep multiple retained Windows guests alive on configurable host web/RDP ports
+while it reruns the same smoke.
+
+=head1 SEE ALSO
+
+L<Developer::Dashboard>
+
+=cut

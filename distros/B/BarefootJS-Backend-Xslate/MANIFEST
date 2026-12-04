@@ -6,6 +6,7 @@ CONTRIBUTING.md
 SECURITY.md
 MANIFEST
 Makefile.PL
+t/island.t
 t/meta_provides.t
 t/render.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)

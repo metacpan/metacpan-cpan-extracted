@@ -27,5 +27,9 @@ t/04_client.t
 t/05_client_hub.t
 t/06_graceful_stop.t
 t/07_route_behind_under.t
+t/08_restarts.t
+t/stress/emitter.pl
+t/stress/listener.mjs
+t/stress/server.pl
 META.yml
 MANIFEST

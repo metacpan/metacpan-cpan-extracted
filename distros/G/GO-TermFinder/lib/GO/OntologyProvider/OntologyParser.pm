@@ -5,11 +5,10 @@ package GO::OntologyProvider::OntologyParser;
 # Date Begun : Summer 2001
 # Rewritten  : September 29th 2002
 
-# $Id: OntologyParser.pm,v 1.19 2007/03/18 03:11:19 sherlock Exp $
 
 # License information (the MIT license)
 
-# Copyright (c) 2003 Gavin Sherlock; Stanford University
+# Copyright (c) 2003, 2026 Gavin Sherlock; Stanford University
 
 # Permission is hereby granted, free of charge, to any person
 # obtaining a copy of this software and associated documentation files
@@ -156,7 +155,7 @@ use GO::Node;
 
 use Storable qw (nstore);
 
-$VERSION = 0.15;
+$VERSION = '0.90';
 $PACKAGE = "GO::OntologyProvider::OntologyParser";
 
 ##################################################################
@@ -784,7 +783,7 @@ Usage:
 
 =head1 Authors
 
-    Gavin Sherlock; sherlock@genome.stanford.edu
+    Gavin Sherlock; gsherloc@stanford.edu
     Elizabeth Boyle; ell@mit.edu
 
 =cut

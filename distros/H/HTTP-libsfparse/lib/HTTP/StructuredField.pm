@@ -10,7 +10,7 @@ use Sub::Util ();
 
 use experimental qw( postderef signatures );
 
-our $VERSION = 'v0.0.5';
+our $VERSION = 'v0.0.7';
 
 # ABSTRACT: parse RFC 9651 HTTP Structured Fields
 
@@ -99,10 +99,6 @@ __END__
 =head1 NAME
 
 HTTP::StructuredField - parse RFC 9651 HTTP Structured Fields
-
-=head1 VERSION
-
-version v0.0.1
 
 =head1 SYNOPSIS
 

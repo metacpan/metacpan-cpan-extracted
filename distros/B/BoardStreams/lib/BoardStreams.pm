@@ -1,7 +1,7 @@
 package BoardStreams;
 use v5.44;
 
-our $VERSION = "v0.0.60";
+our $VERSION = "v0.0.61";
 
 # The version of the protocol spoken between server and client: the
 # messages that travel over the WebSocket and what they mean. A server and
@@ -125,6 +125,17 @@ Seconds between retries while PostgreSQL is unreachable. Defaults to 1.
 Seconds between checks that this process still receives PostgreSQL
 notifications; see L</LOSING POSTGRESQL>. Defaults to 5.
 
+=item max_connections
+
+How many PostgreSQL connections the hub of one server process uses at a
+time for its own work (joins, updates, actions and requests), not counting
+the one it listens on; further work waits its turn. Defaults to 10. This
+keeps a burst, such as every browser sending again what it could not get
+through during an outage, from asking PostgreSQL for more connections than
+it allows. Connections that your handlers open themselves are not counted.
+A C<Mojo::Pg> object keeps only one idle connection open by default; set its
+C<max_connections> to the same number to have them reused.
+
 =item lazy_migrate
 
 By default the plugin creates its tables (C<bs_channel>, C<bs_event>,
@@ -217,6 +228,16 @@ A process notices a closed PostgreSQL connection at once. To notice one
 that died silently, it sends itself a notification every
 C<listener_check_interval> seconds and treats one that fails to arrive by
 the next check as a lost connection.
+
+An action or request that arrives just as PostgreSQL goes away cannot be
+answered truthfully: if the server cannot look the message up, or the
+handler's update fails because the database is unreachable, the server
+sends no answer and closes that connection (close code 1013). The client
+sends the message again once it is back, and it takes effect once. A
+handler that dies for a reason of its own is still answered with
+C<internal_error>. Called from elsewhere, C<update> and C<emit> return a
+promise that rejects with a C<BoardStreams::Hub::Unavailable> object in this
+situation; in a string it reads as the error message.
 
 =head1 CHANNEL PATTERNS
 

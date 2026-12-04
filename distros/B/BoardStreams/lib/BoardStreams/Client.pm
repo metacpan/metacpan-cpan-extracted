@@ -5,7 +5,7 @@ use experimental 'class';
 # Perl counterpart of the JavaScript client, ported from it and meant to
 # behave identically. See the POD at the end of this file.
 class BoardStreams::Client {
-    our $VERSION = "v0.0.60";
+    our $VERSION = "v0.0.61";
 
     use Mojo::UserAgent;
     use RxPerl::Mojo qw(rx_behavior_subject rx_interval rx_observable rx_timer);

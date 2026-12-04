@@ -21,7 +21,7 @@
 ^tmp/
 
 # Previously built distributions
-^HTTP-libsfparse-[0-9._]+/
-^HTTP-libsfparse-[0-9._]+\.tar\.gz$
-^HTTP-StructuredField-[0-9._]+/
-^HTTP-StructuredField-[0-9._]+\.tar\.gz$
+^HTTP-libsfparse-v[0-9._]+/
+^HTTP-libsfparse-v[0-9._]+\.tar\.gz$
+^HTTP-StructuredField-v[0-9._]+/
+^HTTP-StructuredField-v[0-9._]+\.tar\.gz$

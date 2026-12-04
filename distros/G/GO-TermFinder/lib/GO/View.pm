@@ -159,7 +159,7 @@ Shuai Weng, shuai@genome.stanford.edu
 
 =head1 COPYRIGHT
 
-Copyright (c) 2003 Stanford University. All Rights Reserved.
+Copyright (c) 2003, 2026 Stanford University. All Rights Reserved.
 This module is free software; you can redistribute it and/or 
 modify it under the same terms as Perl itself.
 
@@ -180,7 +180,7 @@ use GO::View::GD;
 use vars qw ($PACKAGE $VERSION);
 
 $PACKAGE = 'GO::View';
-$VERSION = 0.15;
+$VERSION = '0.90';
 
 my $kReplacementText = "<REPLACE_THIS>";
 
@@ -307,7 +307,7 @@ sub createImage {
 
     if ($self->graph) {
 
-	$self->{CREATE_IMAGE_ONLY} = 1;
+	local $self->{CREATE_IMAGE_ONLY} = 1;
 
 	return $self->_createAndShowImage;
 	
@@ -575,7 +575,7 @@ sub _init {
 	# we're dealing with GO::TermFinder output, so we'll
 	# store and initialize all the information we need
 
-	$self->{PVALUE_CUTOFF} = $args{-pvalueCutOff} || 0.01;
+	$self->{PVALUE_CUTOFF} = defined $args{-pvalueCutOff} ? $args{-pvalueCutOff} : 0.01;
 
 	$self->{ANNOTATION} = $args{-annotationProvider};
 
@@ -602,9 +602,7 @@ sub _init {
 
     $self->_initVariablesFromConfigFile($args{-configFile});
 
-    # only make the graph if we had at least one node passing our p value cutoff
-
-    $self->_createGraph if ($count > 0);
+    $self->_createGraph if !$self->{TERM_FINDER} || $count > 0;
 
 }
 
@@ -720,10 +718,8 @@ sub _createGraph {
 						       \%foundNode, 
 						       \%foundEdge); 
 
-	    # we can skip to the next goid if no new nodes were added
-	    # to the graph
-
-	    next if (!$found);
+	    # The top node is already on the graph, but it can have direct annotations.
+	    next unless $found || $goid eq $topAncestorNode->goid;
 
 	    $i++;
 
@@ -812,8 +808,6 @@ sub _addChildOfTheNodeToGraph {
 
     if (!$generation) { $generation = 1; }
     
-    my @childNodes = $node->childNodes;
-
     foreach my $childNode ($node->childNodes) {
 
 	my $parentGoid = $node->goid;
@@ -848,7 +842,7 @@ sub _addChildOfTheNodeToGraph {
 	    $self->_addChildOfTheNodeToGraph($childNode, 
 					     $foundNodeHashRef, 
 					     $foundEdgeHashRef,
-					     $generation++);
+					     $generation + 1);
 	}
 
     }
@@ -1072,7 +1066,7 @@ sub _createAndShowImage {
 
     # if we can get the height and width, we'll get them
 
-    if ($graphText =~ /graph \[bb=\"0,0,([0-9]+),([0-9]+)\" *\]\;/) {
+    if ($graphText =~ /^\s*graph\s*\[\s*bb="0,0,(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)"/m) {
        
 	$width  = $1 * $self->{WIDTH_DISPLAY_RATIO};
 
@@ -1085,13 +1079,13 @@ sub _createAndShowImage {
 	# this seems to be undocumented - I'm not sure under what
 	# circumstances we can't actually get the height and width
 
-	$self->graph->as_png($self->{IMAGE_DIR}."goPath.$$.png");
+	my $imageFile = $self->{IMAGE_FILE};
+	my $renderer = $imageFile =~ /\.gif$/i ? 'as_gif' : 'as_png';
+	$self->graph->$renderer($imageFile);
 
-        return $self->{IMAGE_DIR}."goPath.$$.png";
+	return $imageFile;
 
     }
-
-    my @graphLine = split(/\n/, $graphText);
 
     # add borders sizes to the height and width
 
@@ -1147,57 +1141,21 @@ sub _createAndShowImage {
 
     my (@nodeLine, @edgeLine);
 
-    my $preLine;
-
-    # now go through each line of the output from the graph->as_text method
-
-    foreach my $line (@graphLine) {
-
-	if ($line =~ /\\$/) { 
-
-	    # if it ends with a backslash (i.e. is a wrapped line), we
-	    # simply remove the trailing slash, and any leading
-	    # spaces, and remember it.
-
-	    $line =~ s/\\$//;
-
-	    $line =~ s/^ *//;
-
-	    $preLine .= $line;
-
-	    next;
-
-	}elsif ($preLine && $line =~ /\;$/ && $line !~ / *node[0-9]/) {
-
-	    # if we have some remembered previous line, and this line
-	    # ends in a semi-colon (which terminates the entity), and
-	    # this line does not begin the definition of a node, then
-	    # we add the previous line information to this line, and
-	    # undef the $preLine variable
-
-	    $line = $preLine.$line;
-
-	    undef $preLine;
-
+    $graphText =~ s/\\\n//g;
+    my $quoted = qr/"(?:\\.|[^"\\])*"/;
+    while ($graphText =~ /^[ \t]*node\d+\s*(->\s*node\d+\s*)?\[((?:$quoted|[^"\]])*)\]\s*;/gim) {
+	my ($edge, $attributes) = ($1, $2);
+	my %attributes;
+	while ($attributes =~ /(\w+)\s*=\s*($quoted|[^,\s]+)/g) {
+	    my ($name, $value) = ($1, $2);
+	    $value =~ s/^"(.*)"$/$1/s;
+	    $attributes{$name} = $value;
 	}
-
-	# now store type of entity (nodes vs edges) in different
-	# arrays
-
-	if ($line =~ / *node[0-9]+ *\[(label=.+)\]\;$/i) {
-
-	    # it's a node
-
-	    push(@nodeLine, $1);
-
-	}elsif ($line  =~ / *node[0-9]+ *-> *node[0-9]+ \[pos=\"(.+)\"\]\;$/i) {
-
-	    # it's an edge
-
-	    push(@edgeLine, $1);
-
+	if ($edge) {
+	    push @edgeLine, $attributes{pos} if defined $attributes{pos};
+	} elsif (defined $attributes{label}) {
+	    push @nodeLine, \%attributes;
 	}
-
     }
 
     # add the keys, which are either keys for the p-value colors, or a
@@ -1321,17 +1279,7 @@ sub _drawNode {
 
     # get the label - may or may not be surrounded in quotes
 
-    my $label;
-
-    if ($line =~ /label=\"([^\"]*)\"/){
-    
-	$label = $1;
-
-    }elsif ($line =~ /label=(.+?), /){
-
-	$label = $1;
-	
-    }
+    my $label = $line->{label};
 
     my @label = split(/\\n/, $label);
 
@@ -1339,13 +1287,9 @@ sub _drawNode {
     # don't know where the use of the value '60' comes from.  The documentation for graphviz says that
     # the default scale is actually 72 pixels per inch...
 
-    $line =~ /width=\"([^\"]+)\"/;
-
-    my $boxW = $1 * 60;
-
-    $line =~ /height=\"([^\"]+)\"/;
-
-    my $boxH = $1 * 60;
+    return unless defined $line->{width} && defined $line->{height} && defined $line->{pos};
+    my $boxW = $line->{width} * 60;
+    my $boxH = $line->{height} * 60;
 
     # remove some arbitrary amount based on the label - presumably
     # this is because we're removing the GO id from the label?
@@ -1371,11 +1315,11 @@ sub _drawNode {
     # use that to work out the coordinate of the bounding box for the
     # node.
 
-    $line =~ /pos=\"([0-9]+),([0-9]+)\"/;
-
-    my $x1 = $1 * $self->{WIDTH_DISPLAY_RATIO}-$boxW/2 + $border;
+    my ($centerX, $centerY) = split /,/, $line->{pos};
+    return unless defined $centerY;
+    my $x1 = $centerX * $self->{WIDTH_DISPLAY_RATIO}-$boxW/2 + $border;
     
-    my $y1 = $height - $2 * $self->{HEIGHT_DISPLAY_RATIO} - $boxH/2 + $border + $self->{MOVE_Y};
+    my $y1 = $height - $centerY * $self->{HEIGHT_DISPLAY_RATIO} - $boxH/2 + $border + $self->{MOVE_Y};
 
     my $x2 = $x1 + $boxW;
 
@@ -1613,7 +1557,7 @@ sub _drawEdge {
     # where each pair of coordinates defines a point on the line.
     # Thus to draw the line, we simply connect the points.
 
-    my @point = split(/ /, $line);
+    my @point = split ' ', $line;
 
     # get rid of everything prior to the first point
     
@@ -1623,6 +1567,7 @@ sub _drawEdge {
 
     foreach my $point (@point) {
 
+	next if $point =~ /^[es],/;
 	my ($x, $y) = split(/\,/, $point);
 
 	# modify the x coorfinate to take account of the border and
@@ -1969,29 +1914,15 @@ sub _addNode {
 	    
 	}
 	
-	# reformat the goid
-	
-	my $stdGoid;
-	
-	if (!$self->{PVALUE_HASH_REF_FOR_GOID}) {
-	    
-	    $stdGoid = $self->_formatGoid($goid);
-	    
-	}else {
-	    
-	    $stdGoid = $goid;
-	    
-	}
-	
 	# append the goid to the processed label
 	
 	if ($label) {
 	    
-	    $label = $self->_processLabel($label)."\n".$stdGoid;
+	    $label = $self->_processLabel($label)."\n".$goid;
 	    
 	}else { 
 	    
-	    $label = $stdGoid;
+	    $label = $goid;
 	    
 	}
 
@@ -2057,7 +1988,7 @@ sub _descendantCount {
     
     foreach my $generation (1..$generationDown) {
 
-	$nodeNum += $descendantCount4generation{$generation};
+	$nodeNum += $descendantCount4generation{$generation} // 0;
 	
     }
 
@@ -2089,35 +2020,15 @@ sub _setGeneration {
 
     $self->_descendantCount4generation($node, \%descendantCount4generation); 
     
-    my $nodeNum = 0; 
-    my $preNodeNum = 0;
-    
+    my $nodeNum = 0;
+
     foreach my $generation (sort {$a<=>$b} (keys %descendantCount4generation)) {
+        $nodeNum += $descendantCount4generation{$generation};
+        last if $nodeNum > $self->{MAX_NODE};
 
-	$nodeNum += $descendantCount4generation{$generation};
-
-	if ($nodeNum == $self->{MAX_NODE}) { 
-
-	    $self->{GENERATION} = $generation;
-
-	    $self->{NODE_NUM} = $nodeNum;
-
-	    last;
-
-	}
-
-	if ($nodeNum > $self->{MAX_NODE}) {
-
-	    $self->{GENERATION} = $generation-1;
-
-	    $self->{NODE_NUM} = $preNodeNum;
-
-	    last;
-
-	}
-	
-        $preNodeNum = $nodeNum;
-
+        $self->{GENERATION} = $generation;
+        $self->{NODE_NUM} = $nodeNum;
+        last if $nodeNum == $self->{MAX_NODE};
     }
 
     if (!$self->{GENERATION} || $self->{GENERATION} < 1) { 
@@ -2144,8 +2055,7 @@ sub _descendantCount4generation {
 # Usage   : $self->_descendantCount4generation($node, 
 #                                              $nodeCountHashRef,
 #                                              $generation);
-#           automatically called by _descendantCount(),
-#                                   _setGeneration(), and itself.
+#           automatically called by _descendantCount() and _setGeneration().
 # Function: Gets the descebdant count for each generation.
 # Returns : void
 #           
@@ -2153,20 +2063,22 @@ sub _descendantCount4generation {
 #
 #########################################################################
 
-    my ($self, $node, $nodeCountHashRef, $generation) = @_;
-    
-    if (!$generation) { $generation = 1; }
-    
-    my @childNodes = $node->childNodes;
+    my ($self, $node, $nodeCountHashRef) = @_;
 
-    $nodeCountHashRef->{$generation} += scalar(@childNodes);
+    # Count each descendant at its shortest distance from the starting node.
+    my %seen = ($node->goid => 1);
+    my @level = ($node);
+    my $generation = 0;
 
-    foreach my $childNode ($node->childNodes) {
+    while (@level) {
+        my @next;
+        foreach my $parent (@level) {
+            push @next, grep { !$seen{$_->goid}++ } $parent->childNodes;
+        }
 
-	$self->_descendantCount4generation($childNode, 
-					   $nodeCountHashRef, 
-					   $generation++);
-
+        last unless @next;
+        $nodeCountHashRef->{++$generation} = scalar @next;
+        @level = @next;
     }
 
 }
@@ -2360,11 +2272,11 @@ sub _initPvaluesGeneNamesDescendantGoids {
 	
 	    # now go through each goid that the gene was annotated to
 
-	    foreach my $goid (@{$goidArrayRef}) {
+	    foreach my $annotationGoid (@{$goidArrayRef}) {
 
 		# get a GO::Node object for it
 
-		my $node = $self->_ontologyProvider->nodeFromId($goid);
+		my $node = $self->_ontologyProvider->nodeFromId($annotationGoid);
 
 		# the following check is probably superfluous, but
 		# there may be cases where a node in the annotation
@@ -2372,6 +2284,7 @@ sub _initPvaluesGeneNamesDescendantGoids {
 		# ignore them
 
 		next if (!$node);
+		my $goid = $node->goid;
 
 		# We only want to keep information about genes
 		# directly annotated to this node if it is a
@@ -2453,7 +2366,7 @@ sub _initVariablesFromConfigFile {
 
 	$value =~ s/^ *(.+) *$/$1/;
 	
-	if ($name =~ /^maxNode/i) {
+	if ($name =~ /^maxNode\b/i) {
 
 	    $self->{MAX_NODE} = $value;
 
@@ -2524,7 +2437,7 @@ sub _getBoxColor {
     my ($self, $gd, $goid) = @_;
     
     if ($self->{PVALUE_HASH_REF_FOR_GOID} && 
-	$self->{PVALUE_HASH_REF_FOR_GOID}->{$goid}) {
+	defined $self->{PVALUE_HASH_REF_FOR_GOID}->{$goid}) {
 
 	return $self->_color4pvalue($gd, 
 				    $self->{PVALUE_HASH_REF_FOR_GOID}->{$goid});
@@ -2588,7 +2501,7 @@ sub _colorForNode{
     my ($self, $goid) = @_;
     
     if ($self->{PVALUE_HASH_REF_FOR_GOID} && 
-	$self->{PVALUE_HASH_REF_FOR_GOID}->{$goid}) {
+	defined $self->{PVALUE_HASH_REF_FOR_GOID}->{$goid}) {
 
 	my $pvalue = $self->{PVALUE_HASH_REF_FOR_GOID}->{$goid};
 
@@ -2706,7 +2619,7 @@ sub _formatGoid {
 #
 # Title   : _formatGoid
 # Usage   : my $goid = $self->_formatGoid($goid); 
-#           automatically called by _init() and _addNode().
+#           automatically called by _init().
 # Function: Reformats the goid (plain number) to STD GOID format 
 #           (GO:0000388)
 # Returns : std GOID

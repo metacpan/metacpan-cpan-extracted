@@ -2,25 +2,34 @@ package Testophile;
 
 use v5.8;
 
+use Cwd             qw( abs_path );
+use File::Temp      qw( tempdir );
+
 use Test::More tests => 2;
 
-BEGIN   { mkdir './blib/foo', 0555  }
-END     { rmdir './blib/foo'        }
+# the search starts from Bin=, not from t/, so the fixture lives in
+# a private tempdir (tmpfs where TMPDIR is one): nothing is written
+# to the tree, parallel tests cannot collide, and tempdir removes it,
+# and the foo under it, at exit.
+
+my $tmp_d   = tempdir CLEANUP => 1;
+
+mkdir "$tmp_d/base"
+or die "Cannot create '$tmp_d/base': $!\n";
+
+mkdir "$tmp_d/base/foo", 0555
+or die "Cannot create '$tmp_d/base/foo': $!\n";
 
 require FindBin::libs;
 
-FindBin::libs->import( qw( base=blib subdir=foo subonly ) );
+FindBin::libs->import( "Bin=$tmp_d", qw( base=base subdir=foo subonly ) );
 
-# Note: Old test uses File::Spec::catpath to compose a subdir
-# for comparision. Catch is that windoze can't decide which
-# slashes to use and end returning with C:/foo/bar on some
-# systems C:\foo\bar on others and catpath is consistent. 
-# Fix is replacing the literal with a regex; less specific 
-# test but should work well enough for the purpose.
+# abs_path gives the same form of the path as the module, whatever
+# the slashes or symlinks in TMPDIR.
 
-for my $expect ( qr{ \W blib \W foo $ }x )
+for my $expect ( abs_path "$tmp_d/base/foo" )
 {
-    like $INC[0], $expect, "Found only foo subdir ($INC[0])";
+    is $INC[0], $expect, "Found only foo subdir ($INC[0])";
 }
 
 FindBin::libs->import;

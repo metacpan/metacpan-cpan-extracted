@@ -62,32 +62,33 @@ static MGVTBL secret_buffer_charset_magic_vtbl = {
 };
 
 /* Set a bit in the bitmap */
-static inline void sbc_bitmap_set(uint64_t *bitmap, U8 c) {
+PERL_STATIC_INLINE void sbc_bitmap_set(uint64_t *bitmap, U8 c) {
    bitmap[c >> 6] |= (1ULL << (c & 63));
 }
 /* Test for byte in bitmap */
-static inline bool sbc_bitmap_test(const uint64_t *bitmap, U8 c) {
+PERL_STATIC_INLINE bool sbc_bitmap_test(const uint64_t *bitmap, U8 c) {
    return (bitmap[c >> 6] >> (c & 63)) & 1;
 }
 
 /* Helper to test if a unicode codepoint matches the charset */
 static bool sbc_test_codepoint(pTHX_ const secret_buffer_charset *cset, U32 cp) {
    /* Codepoints 0..7F are cached.  Could cache up to 0xFF but locale might mess things up */
-   if (cp <= 0x80)
+   if (cp < 0x80)
       return sbc_bitmap_test(cset->bitmap, (U8) cp);
    /* High codepoint handling */
    if (cset->unicode_above_7F == SECRET_BUFFER_CHARSET_TESTUNI) {
+      SV *test_sv;
+      char *utf8_buf, *end;
       /* Must test with regex engine */
       if (!cset->rx) return false;
-      SV *test_sv= sv_2mortal(newSV(8));
-      char *utf8_buf= SvPVX(test_sv);
-      char *end = (char*) uvchr_to_utf8((U8*) utf8_buf, cp);
+      test_sv= sv_2mortal(newSV(8));
+      utf8_buf= SvPVX(test_sv);
+      end= (char*) uvchr_to_utf8((U8*) utf8_buf, cp);
       *end= '\0';
       SvPOK_on(test_sv);
       SvCUR_set(test_sv, (end - utf8_buf));
       SvUTF8_on(test_sv);
-      I32 result = pregexec(cset->rx, utf8_buf, end, utf8_buf, 0, test_sv, 1);
-      return result > 0;
+      return pregexec(cset->rx, utf8_buf, end, utf8_buf, 0, test_sv, 1) > 0;
    }
    else
       return cset->unicode_above_7F == SECRET_BUFFER_CHARSET_ALLUNI;
@@ -194,7 +195,7 @@ static bool parse_simple_charclass(pTHX_ secret_buffer_charset *cset, SV *qr_ref
          /* is it a special constant? */
          case 'a': c= '\a'; break;
          case 'b': c= '\b'; break;
-         case 'e': c= '\e'; break;
+         case 'e': c= 27; break; /* \e doesn't exist in Visual Studio 12 */
          case 'f': c= '\f'; break;
          case 'n': c= '\n'; break;
          case 'r': c= '\r'; break;
@@ -281,15 +282,15 @@ static bool parse_simple_charclass(pTHX_ secret_buffer_charset *cset, SV *qr_ref
 static void build_charset_via_regex_engine(pTHX_ secret_buffer_charset *cset) {
    SV *test_sv= sv_2mortal(newSV(2));
    int c;
+   char *buf;
    SvPOK_on(test_sv);
    SvCUR_set(test_sv, 1);
-   char *buf= SvPVX(test_sv);
+   buf= SvPVX(test_sv);
    //warn("Run regex test on chars 0x00-0xFF\n");
    for (c= 0; c < 256; c++) {
       buf[0]= (char) c;
       /* find the next match */
-      I32 result = pregexec(cset->rx, buf, buf+1, buf, 0, test_sv, 1);
-      if (result > 0)
+      if (pregexec(cset->rx, buf, buf+1, buf, 0, test_sv, 1) > 0)
          sbc_bitmap_set(cset->bitmap, (unsigned char) c);
    }
 }
@@ -321,16 +322,20 @@ static bool regex_is_single_charclass(REGEXP *rx) {
 secret_buffer_charset *secret_buffer_charset_from_regexpref(SV *qr_ref) {
    MAGIC *mg;
    REGEXP *rx;
+   SV *rx_sv;
    secret_buffer_charset *cset;
    dTHX;
 
    /* Validate input */
    if (!qr_ref || !(rx= (REGEXP*)SvRX(qr_ref)))
       croak("Expected Regexp ref");
+   /* Cache the charset on the regex object itself, not on the variable referencing it,
+    * since the variable could later be assigned a different regex. */
+   rx_sv= SvROK(qr_ref)? SvRV(qr_ref) : qr_ref;
 
    /* Check for existing cached charset */
-   if (SvMAGICAL(qr_ref)) {
-      mg = mg_findext(qr_ref, PERL_MAGIC_ext, &secret_buffer_charset_magic_vtbl);
+   if (SvMAGICAL(rx_sv)) {
+      mg = mg_findext(rx_sv, PERL_MAGIC_ext, &secret_buffer_charset_magic_vtbl);
       if (mg && mg->mg_ptr) {
          cset= (secret_buffer_charset*)mg->mg_ptr;
          cset->rx= rx; // in case threading cloned us
@@ -359,8 +364,12 @@ secret_buffer_charset *secret_buffer_charset_from_regexpref(SV *qr_ref) {
    }
 
    /* Attach magic to cache the charset */
-   sv_magicext(qr_ref, NULL, PERL_MAGIC_ext,
+   mg= sv_magicext(rx_sv, NULL, PERL_MAGIC_ext,
                &secret_buffer_charset_magic_vtbl, (char*)cset, 0);
+#ifdef USE_ITHREADS
+   /* each thread needs its own copy, else both would free it */
+   mg->mg_flags |= MGf_DUP;
+#endif
 
    return cset;
 }

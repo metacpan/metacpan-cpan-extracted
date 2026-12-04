@@ -335,4 +335,25 @@ subtest 'multiple buffers with append_console_line' => sub {
    close($read_fh);
 };
 
+# Regression: re-enabling line_input on POSIX also disabled ISIG, so ^C stopped working
+subtest 'ConsoleState line_input preserves ISIG' => sub {
+   skip_all("POSIX termios not used on Win32") if $^O eq 'MSWin32';
+   skip_all("IO::Pty required for TTY tests")
+      unless eval { require POSIX; require IO::Pty; IO::Pty->new(); 1 };
+   my $pty= IO::Pty->new;
+   my $tty= $pty->slave;
+   my $isig= sub {
+      my $t= POSIX::Termios->new;
+      $t->getattr(fileno $tty) or die "getattr: $!";
+      $t->getlflag & POSIX::ISIG();
+   };
+   ok( $isig->(), 'ISIG initially enabled' );
+   my $st= Crypt::SecretBuffer::ConsoleState->new(handle => $tty, line_input => 0, auto_restore => 1);
+   ok( !$st->line_input, 'line_input disabled' );
+   ok( $isig->(), 'ISIG enabled with line_input off' );
+   $st->line_input(1);
+   ok( $st->line_input, 'line_input re-enabled' );
+   ok( $isig->(), 'ISIG still enabled' );
+};
+
 done_testing;

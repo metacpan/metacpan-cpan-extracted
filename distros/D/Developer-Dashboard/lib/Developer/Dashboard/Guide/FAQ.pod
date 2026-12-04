@@ -1,0 +1,73 @@
+=head1 NAME
+
+Developer::Dashboard::Guide::FAQ - frequently asked questions
+
+=encoding UTF-8
+
+=head1 DESCRIPTION
+
+Frequently asked questions about Developer Dashboard.
+
+This guide is part of the L<Developer::Dashboard> manual. The main page is the front door for the whole set.
+
+
+=head1 Is this tied to a specific company or codebase?
+
+No. The core distribution is intended to be reusable for any project.
+
+=head1 Where should project-specific behaviour live?
+
+In configuration, saved pages, and user CLI extensions. The core should stay generic.
+
+=head1 Is the software spec implemented?
+
+The current distribution implements the core runtime, page engine, action runner, provider loader, prompt and collector system, web lifecycle manager, and Docker Compose resolver described by the software spec.
+
+What remains intentionally lightweight is breadth, not architecture:
+
+- provider pages and action handlers are implemented in a compact v1 form
+- bookmark-file pages are supported, with Template Toolkit rendering and one clean sandpit package per page run so C<CODE*> blocks can share state within a bookmark render without leaking runtime globals into later requests
+
+=head1 How is the browser UI served?
+
+The browser UI runs as the dashboard web service you start with
+C<d2 serve>. Internally that service is a PSGI application served
+through the shipped web runtime, while CLI-only commands continue to work
+without keeping the browser service running.
+
+=head1 Why does a custom hostname sometimes require login?
+
+Only loopback-origin requests with a loopback hostname such as C<127.0.0.1>,
+C<::1>, or C<localhost> receive automatic local-admin treatment. A custom alias
+hostname also works as local admin when you list it under
+C<web.ssl_subject_alt_names> and the request still arrives from loopback.
+
+=head1 Why does a non-loopback host still get 401 without a login page?
+
+Until at least one helper user exists, outsider access is disabled entirely.
+That includes non-loopback IPs, forwarded hostnames, and any hostname that is
+not loopback-local for the current request. Add a helper user first, then
+outsider requests will receive the login page instead of the disabled-access
+response.
+
+=head1 Why is the runtime file-backed?
+
+Because prompt rendering, dashboards, and wrappers should consume prepared state quickly instead of re-running expensive checks inline.
+
+=head1 What JSON implementation does the project use?
+
+The project uses C<JSON::XS> for JSON encoding and decoding, including shell helper decoding paths.
+
+=head1 What does the project use for command capture and HTTP clients?
+
+The project uses C<Capture::Tiny> for command-output capture via C<capture>,
+with exit codes returned from the capture block rather than read separately.
+It uses C<LWP::UserAgent> for real outbound HTTP in active runtime paths such
+as the Java source lookup or mirror path behind C<d2 of> and
+C<d2 open-file>.
+
+=head1 SEE ALSO
+
+L<Developer::Dashboard>
+
+=cut

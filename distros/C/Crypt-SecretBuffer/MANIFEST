@@ -12,6 +12,7 @@ SECURITY.md
 SecretBuffer.h
 SecretBuffer.xs
 build-manual-linkage-header.pl
+compat_endian.h
 dist.ini
 dzil-prove
 inc/ExtUtils/CFeatureTest.pm
@@ -39,6 +40,7 @@ t/03-leak-check.t
 t/04-unmask.t
 t/05-stringify.t
 t/06-memcmp.t
+t/07-splice.t
 t/10-substr.t
 t/11-index.t
 t/12-sysread.t
@@ -50,11 +52,13 @@ t/21-write-async.t
 t/22-as_pipe.t
 t/30-span.t
 t/31-var-length-int.t
+t/32-pack.t
 t/40-ini.t
 t/41-pem.t
 t/90-c-api.t
 t/91-optional-c-support.t
 t/92-with-inline.t
+t/93-threads.t
 t/author-pod-coverage.t
 t/author-pod-syntax.t
 t/lib/Test2AndUtils.pm

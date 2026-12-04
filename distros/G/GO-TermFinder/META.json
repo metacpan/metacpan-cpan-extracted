@@ -1,0 +1,60 @@
+{
+   "abstract" : "Gene Ontology enrichment analysis and utilities",
+   "author" : [
+      "Gavin Sherlock <gsherloc@stanford.edu>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
+   "license" : [
+      "mit"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "GO-TermFinder",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "6.64"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "CGI" : "0",
+            "GD" : "0",
+            "GraphViz" : "0",
+            "Storable" : "0"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::More" : "0.96"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/gsherloc/GO-TermFinder/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/gsherloc/GO-TermFinder.git",
+         "web" : "https://github.com/gsherloc/GO-TermFinder"
+      }
+   },
+   "version" : "0.90",
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

@@ -1,6 +1,7 @@
 MANIFEST
 lib/FindBin/libs.pm
 t/00-cwd-sanity.t
+t/00-lib-check.t
 t/01-use-ok.t
 t/02-export-base.t
 t/04-export-nouse-base.t

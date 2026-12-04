@@ -42,7 +42,7 @@ use GD;
 use vars qw ($PACKAGE $VERSION);
 
 $PACKAGE = "GO::View::GD";
-$VERSION = 0.11;
+$VERSION = '0.90';
 
 #######################################################################
 sub new {      ############ constructor ###############################
@@ -469,7 +469,7 @@ arrowHeight  : The height of the arrowhead
 	    $Y2 = $numY2;
 	}
 	$self->_drawTriangle($barColor, $X1, $Y1, 
-			     $X2, $Y1, $arrow, $arrowHeight);
+			     $X2, $Y2, $arrow, $arrowHeight);
     }
 
     return $numX2+5; 
@@ -621,13 +621,13 @@ sub _drawTriangle {
     elsif ($arrow =~ /left/i) {
 	$numX = ($numX1 + $numX2)/2 - $height;
 	$numY = ($numY1 + $numY2)/2;
-	$midX = $numX - $height/2;
+	$midX = $numX + $height/2;
 	$midY = $numY;
     }
     else {
 	$numX = ($numX1 + $numX2)/2 + $height;
 	$numY = ($numY1 + $numY2)/2;
-	$midX = $numX + $height/2;
+	$midX = $numX - $height/2;
 	$midY = $numY;
     }
 

@@ -4,7 +4,6 @@
  * Author      : Ihab A.B. Awad
  * Date Begun  : October 08 2004
  *
- * $Id: Distributions.hxx,v 1.2 2004/10/14 22:35:13 ihab Exp $
  *
  * License information (the MIT license)
  *
@@ -72,9 +71,8 @@ public:
    * positives from a sample of n, given that there are M positives in
    * a population of N.
    *
-   * If the value of N as supplied here is greater than the
-   * constructor parameter maxPopulationSize, the behavior of this
-   * method is undefined.
+   * The tail is 1 at or below the minimum feasible count and 0 above
+   * the maximum. Invalid parameters throw a standard exception.
    *
    */
 
@@ -111,9 +109,8 @@ public:
    * this means we can now calculate log(n choose r) for our
    * hypergeometric calculation.
    *
-   * If the value of N as supplied here is greater than the
-   * constructor parameter maxPopulationSize, the behavior of this
-   * method is undefined.
+   * An infeasible nonnegative count has zero probability. Invalid
+   * distribution parameters throw a standard exception.
    *
    */
 
@@ -135,9 +132,7 @@ public:
    * 
    *   log(nCr) = log(n!) - (log(r!) + log((n-r)!))
    *
-   * If the value of N as supplied here is greater than the
-   * constructor parameter maxPopulationSize, the behavior of this
-   * method is undefined.
+   * Requires 0 <= r <= n and n within the factorial cache.
    *
    */
   
@@ -148,8 +143,7 @@ public:
    *
    * Return the value of log(n!) from the cache.
    *
-   * If n > _maxPopulationSize, the the behavior of this method is
-   * undefined.
+   * Throws if n is outside the factorial cache.
    *
    */
 
@@ -158,6 +152,8 @@ public:
 protected:
 
 private:
+
+  void validateHypergeometric(int x, int n, int M, int N) const;
 
   typedef std::map< std::pair< int, int >, double > LogNCrMap;
   typedef std::vector< double > LogFactorialList;

@@ -1,0 +1,600 @@
+=head1 NAME
+
+Developer::Dashboard::Guide::Namespacing - module namespacing and built-in command help
+
+=encoding UTF-8
+
+=head1 DESCRIPTION
+
+Module namespacing: the shared runtime parts, the transient web token policy, user CLI extensions, built-in command help, and the open-file and data query commands.
+
+This guide is part of the L<Developer::Dashboard> manual. The main page is the front door for the whole set.
+
+
+All project modules are scoped under the C<Developer::Dashboard::> namespace
+to prevent pollution of the CPAN ecosystem. Core helper modules are available
+under this namespace:
+
+=over 4
+
+=item * Developer::Dashboard::File
+
+File I/O helpers with alias support for older bookmark compatibility.
+
+=item * Developer::Dashboard::Folder
+
+Folder path resolution and discovery with runtime registry support.
+
+=item * Developer::Dashboard::DataHelper
+
+JSON encoding and decoding helpers for older bookmark code.
+
+=item * Developer::Dashboard::Zipper
+
+Token encoding and Ajax command building for transient URL construction.
+
+=item * Developer::Dashboard::Runtime::Result
+
+Hook result environment variable decoding and access for command runners.
+
+=back
+
+Project-owned modules now live only under the C<Developer::Dashboard::>
+namespace so the distribution does not pollute the CPAN ecosystem with
+generic package names. The bookmark CODE runtime imports the short JSON helper
+names from C<Developer::Dashboard::DataHelper> automatically for every block.
+The shared JSON wrapper lazily reuses its fixed-configuration canonical
+encoder and UTF-8 decoder within each Perl interpreter; calls requiring
+different encoder options construct their own configured encoder.
+
+=begin html
+
+<p><img src="https://raw.githubusercontent.com/manif3station/developer-dashboard/master/docs/images/namespacing-map.png" alt="A diagram of the Developer::Dashboard namespace: one root box for Developer::Dashboard above four family boxes, Engines, Web layer, CLI helpers and the Guide pods." /></p>
+
+=end html
+
+One root module, and the four families that live beneath it.
+
+=head1 Main Concepts
+
+The runtime has a few shared parts:
+
+=over 4
+
+=item * Path and file registries
+
+Resolve the layered home, project, and skill locations used for configuration,
+pages, logs, collectors, and other runtime data.
+
+=item * Pages and actions
+
+Store saved pages, render browser views, and run configured actions with their
+working directory, environment, and timeout settings.
+
+=item * Collectors and indicators
+
+Run scheduled or on-demand checks, save their results, and expose concise
+status to the browser and shell prompt.
+
+=item * Web and command interfaces
+
+Provide the local browser UI and the C<d2> command line entry point over
+the same runtime data.
+
+=item * Skills and extensions
+
+Add isolated commands, pages, configuration, and collectors that can be
+layered with the shared and project runtimes.
+
+=back
+
+The implementation modules are under the C<Developer::Dashboard::> namespace.
+The command guides below describe supported user-facing behaviour; module
+references are most useful when embedding or extending the system.
+
+=head1 Transient Web Token Policy
+
+Transient page tokens still exist for CLI workflows such as C<d2 page encode>
+and C<d2 page decode>, but browser routes that execute a transient payload
+from C<token=> or C<atoken=> are disabled by default.
+
+That means links such as:
+
+=over 4
+
+=item * C<http://127.0.0.1:7890/?token=...>
+
+=item * C<http://127.0.0.1:7890/action?atoken=...>
+
+=item * C<http://127.0.0.1:7890/ajax?token=...>
+
+=back
+
+return a C<403> unless C<DEVELOPER_DASHBOARD_ALLOW_TRANSIENT_URLS> is enabled.
+Saved bookmark-file routes such as C</app/index> and
+C</app/index/action/...> continue to work without that flag.
+
+Saved bookmark
+editor pages also stay on their named C</app/E<lt>idE<gt>/edit> and
+C</app/E<lt>idE<gt>> routes when you save from the browser, so editing an
+existing bookmark file does not fall back to transient C<token=> URLs under the
+default deny policy.
+
+C<Ajax> helper calls inside saved bookmark C<CODE*> blocks should use
+an explicit C<file =E<gt> 'name.json'> argument. When a saved page supplies that
+name, the helper stores the Ajax Perl code under the saved dashboard ajax tree and emits a
+stable saved-bookmark endpoint such as
+C</ajax/name.json?type=text>.
+
+Skill pages use the same helper contract. Without
+extra skill route metadata the generated saved endpoint is namespaced under the
+longest matching skill route, for example
+C</ajax/example-skill/name.json?type=text> or
+C</ajax/example-skill/sub-skill/name.json?type=text>.
+
+The runtime config tree
+and installed skills can both ship C<config/routes.json> to declare canonical
+custom paths for normal saved app pages, skill-local app pages, Ajax handlers,
+JavaScript assets, CSS assets, and other public assets. The schema is a JSON
+object whose keys are the public custom paths and whose values are either one
+smart local route string or an object with C<to> plus an optional C<type>, for
+example
+
+  {
+     "/java" : "/app/learn.ai",
+     "/v1/status" : {
+        "to" : "/ajax/status",
+        "type" : "json"
+     },
+     "/hello/world" : "/app/hello/world",
+     "/main.css" : "/css/hello/world.css",
+     "/hey.js" : "/js/hey/how/are/you.js",
+     "/what/are/you" : "/others/hello/world/you.html"
+  }
+
+When that file is present, skill pages emit the declared canonical
+C<ajax> path such as C</v1/status> instead of the default C</ajax/...> url,
+and runtime-level aliases such as C</java> can point at normal saved bookmark
+ids such as C</app/learn.ai> without treating the dot as skill notation. The
+same manifest also makes the declared custom C</app>, C</js>, C</css>, and
+C</others> paths requestable.
+
+The smart longest-prefix routes remain the
+parent resolvers:
+C</app/example-skill/...>, C</ajax/example-skill/...>,
+C</js/example-skill/...>, C</css/example-skill/...>, and
+C</others/example-skill/...> are always checked first, and any declared custom
+path is checked only after the normal smart route misses.
+
+Runtime-level custom
+paths from the active C<config/routes.json> layer chain follow the same
+fallback rule against the built-in C</app>, C</ajax>, C</js>, C</css>, and
+C</others> route handlers. If neither the smart route nor the custom path
+resolves, the request falls through to the normal C<404> response.
+
+Ajax custom
+routes default to C<json> when no explicit C<type> is present, and the
+optional C<type> value can also be C<html>,
+C<text>, or an arbitrary raw mime type such as
+C<application/vnd.example+json>. Those saved Ajax handlers run the stored file
+as a real process, defaulting to Perl unless the file starts with a shebang,
+and stream both C<stdout> and C<stderr> back to the browser as they happen.
+
+That keeps bookmark Ajax workflows usable even while transient token URLs stay
+disabled by default, and it means bookmark Ajax code can rely on normal
+C<print>, C<warn>, C<die>, C<system>, and C<exec> process behaviour instead of
+a buffered JSON wrapper. The same layered runtime config chain and installed-skill config trees can now
+ship C<config/api.json> files that authorise selected C</ajax/...> routes for
+machine-to-machine callers without forcing a helper login form.
+
+The schema is a
+JSON object keyed by API client name.
+
+Each entry must provide a stored SHA-256
+hex digest under C<secret> plus an C<ajax> array of exact saved Ajax route
+paths such as C</ajax/stream.txt> or
+C</ajax/example-skill/status.json>. When a non-admin remote request targets one
+of those registered C</ajax/...> paths, the caller can send
+C<X-DD-API-Key: NAME> and C<X-DD-API-Secret: RAW-SECRET>.
+
+Developer Dashboard
+hashes the raw secret with SHA-256, compares it to the stored digest, and
+executes the saved Ajax handler when they match.
+
+Missing or wrong credentials
+for a registered API route return C<403> with the JSON body
+C<{"status":"forbidden"}>.
+
+Existing helper-session auth still works on the
+same saved Ajax routes, so browser workflows and machine callers can coexist on
+one handler without adding a second copy of the route. Like the rest of
+C<DD-OOP-LAYERS>, runtime C<config/api.json> files merge from home to the
+deepest active child layer, and installed skills contribute their own layered
+C<config/api.json> fragments for skill-local saved Ajax routes.
+
+The built-in
+C<d2 api> command is the supported way to inspect or update the writable
+runtime layer for that registry.
+
+An entry carrying C<"disabled": true> (or the same flag under C<_disabled>)
+is dropped from the registry; a JSON literal C<false> there keeps the key
+visible, including values such as C<"disabled": 0> or C<"disabled": "no">.
+
+Saved bookmark Ajax handlers default to C<text/plain> when no explicit
+C<type =E<gt> ...> argument is supplied, and the generated Perl wrapper now
+enables autoflush on both C<STDOUT> and C<STDERR> so long-running handlers
+show incremental output in the browser instead of stalling behind process
+buffers.
+
+If a saved handler also needs refresh-safe process reuse, pass
+C<singleton =E<gt> 'NAME'> in the C<Ajax> helper.
+
+The generated URL carries the singleton name, and the worker runs as
+C<d2 ajax: NAME>. A refreshed request replaces the older matching
+worker.
+
+C<d2 stop> and C<d2 restart> also stop singleton Ajax workers.
+Closing a browser tab sends a C<pagehide> cleanup request to
+C</ajax/singleton/stop?singleton=NAME>.
+
+If C<code =E<gt> ...> is omitted, C<Ajax(file =E<gt> 'name')> targets the
+existing executable at C<dashboards/ajax/name> instead of rewriting it. Static files referenced by saved bookmarks are resolved from the effective
+runtime public tree first and then from the saved bookmark root.
+
+The web layer
+also provides a built-in bundled C</js/jquery.js> asset that serves the local
+copy of jQuery 4.0.0, with C</js/jquery-4.0.0.min.js> kept as a compatibility
+alias for the same shipped payload even when no runtime file has been copied
+into C<dashboard/public/js> yet.
+
+The bundled browser tab icon works the same
+way: browsers request C</favicon.ico> on their own for every page load, so that
+route is served outside the authorisation gate, on every trust tier and before
+any helper login, from the bundled 16x16 icon. Dropping your own
+C<dashboard/public/others/favicon.ico> into any runtime layer overrides it.
+
+Skills can ship the same classes of assets
+under their own dashboard tree: C<dashboards/ajax/*> resolves at
+C</ajax/E<lt>repo-nameE<gt>/...> or
+C</ajax/E<lt>repo-nameE<gt>/E<lt>sub-skillE<gt>/...>, and
+C<dashboards/public/js/*>, C<dashboards/public/css/*>, and
+C<dashboards/public/others/*> resolve at
+C</js/E<lt>repo-nameE<gt>/...>, C</css/E<lt>repo-nameE<gt>/...>, and
+C</others/E<lt>repo-nameE<gt>/...> with the same nested-skill extension,
+for example C</js/E<lt>repo-nameE<gt>/E<lt>sub-skillE<gt>/path/file.js>.
+
+If a
+request such as C</js/E<lt>repo-nameE<gt>/foo/bar.js> or
+C</js/E<lt>repo-nameE<gt>/E<lt>sub-skillE<gt>/foo/bar.js> does not exist in the
+skill-local public tree, the web layer falls back to the normal nested
+saved-bookmark asset path C<dashboards/public/js/...> or saved Ajax file path
+C<dashboards/ajax/...> instead of assuming the leading path segments must
+belong to a skill.
+
+Saved bookmark editor and view-source routes also protect literal inline
+script content from breaking the browser bootstrap. If a bookmark body
+contains HTML such as C</script>, the editor now escapes the inline JSON
+assignment used to reload the source text, so the browser keeps the full
+bookmark source inside the editor instead of spilling raw text below the page.
+
+Saved browser workspaces can also show a request-specific token form above the
+editor whenever the current request uses C<{{token}}> placeholders, carrying
+those token values across matching placeholders in the same workflow so later
+requests can reuse the operator-supplied values without manual copy-and-paste.
+
+Bookmark rendering now emits saved C<set_chain_value()> bindings after
+the bookmark body HTML, so pages that declare C<var endpoints = {}> and then
+call helpers from C<$(document).ready(...)> receive their saved C</ajax/...>
+endpoint URLs without throwing a play-route JavaScript C<ReferenceError>.
+
+Bookmark pages now also expose
+C<fetch_value(url, target, options, formatter)>,
+C<stream_value(url, target, options, formatter)>, and
+C<stream_data(url, target, options, formatter)> helpers so a bookmark can bind
+saved Ajax endpoints into DOM targets without hand-writing the fetch and
+render boilerplate. C<stream_data()> and C<stream_value()> now use
+C<XMLHttpRequest> progress events for browser-visible incremental updates, so
+a saved C</ajax/...> endpoint that prints early output updates the DOM before
+the request finishes.
+
+Those helpers support plain text, JSON, and HTML output. Saved Ajax bindings
+are available after the page declares its endpoint root, so
+C<$(document).ready(...)> callbacks can call helpers such as
+C<fetch_value(endpoints.foo, '#foo')> on first render.
+
+For response inspection panels, place the Response Body and Response Headers
+tabs below the response C<pre> box. This keeps the main response visible while
+the details remain accessible.
+
+=head1 User CLI Extensions
+
+Unknown top-level subcommands can be provided by executable files under
+the current working directory's F<./.developer-dashboard/cli> first, then the
+nearest git-backed project runtime F<./.developer-dashboard/cli> when it is a
+different directory, and then F<~/.developer-dashboard/cli>. For example,
+C<d2 foobar a b> will exec the first matching
+F<cli/foobar> with C<a b> as argv, while preserving stdin, stdout, and
+stderr.
+
+A direct custom command can also be stored as an executable
+F<cli/E<lt>commandE<gt>.pl>, F<cli/E<lt>commandE<gt>.py>, F<cli/E<lt>commandE<gt>.js>, F<cli/E<lt>commandE<gt>.go>,
+F<cli/E<lt>commandE<gt>.java>, F<cli/E<lt>commandE<gt>.sh>,
+F<cli/E<lt>commandE<gt>.bash>, F<cli/E<lt>commandE<gt>.ps1>,
+F<cli/E<lt>commandE<gt>.cmd>, or F<cli/E<lt>commandE<gt>.bat>, and
+C<d2 E<lt>commandE<gt>> resolves the same logical command name to
+those files.
+
+Concrete source-backed examples:
+
+  d2 hi
+  d2 foo
+
+If F<cli/hi.go> is executable, C<d2 hi> runs it through C<go run>.
+If F<cli/report.py> is executable, C<d2 report> runs it through C<python>.
+
+If F<cli/webhook.js> is executable, C<d2 webhook> runs it through C<node>.
+If F<cli/foo.java> is executable, C<d2 foo> compiles it with C<javac>
+into an isolated temp directory and then runs the declared main class with
+C<java>.
+
+To demonstrate a custom C<update> command with a hook, create both files in a
+runtime CLI layer and then invoke the switchboard:
+
+  mkdir -p ~/.developer-dashboard/cli/update.d
+  printf '#!/usr/bin/env perl\nprint "custom update\\n";\n' > ~/.developer-dashboard/cli/update
+  chmod +x ~/.developer-dashboard/cli/update
+  printf '#!/bin/sh\nprintf "before update\\n"\n' > ~/.developer-dashboard/cli/update.d/01-log
+  chmod +x ~/.developer-dashboard/cli/update.d/01-log
+  perl -Ilib bin/d2 update
+
+The command file is user-provided, not a built-in. The hook runs before it;
+project-local runtime layers take precedence over the home layer.
+
+If a user mistypes a command, dashboard now prints an explicit unknown-command
+error together with the closest matching public command before the usual usage
+summary. The same guidance also applies to dotted skill commands, so
+C<d2 alpha-skill.run-tset> suggests the nearest installed dotted skill
+command instead of only dumping generic help.
+
+=head1 Built-in command help and completion
+
+Every dashboard-managed built-in command and its public actions use one help
+catalogue. Request help with C<--help>, C<-h>, or a trailing C<help>, for
+example C<d2 api add --help>, C<d2 api add help>, or the global form
+C<d2 help docker development enable>.
+
+The public C<version> command also
+supports C<d2 version --help> and global C<d2 help version>. Bare C<d2 help>,
+C<d2 --help>, and C<d2 -h> print a concise index of public built-in commands
+instead of the full module manual.
+
+Top-level TAB completion lists commands and
+dotted skill commands; path aliases are offered in the C<d2 workspace
+E<lt>aliasE<gt>> position instead of being mixed into the command list. Help is returned before the built-in
+command body runs, while the normal main and per-command hook order is
+preserved. The global help form and command help include actionable usage and
+the available action/options where applicable.
+
+The same catalogue supplies TAB candidates for public commands, nested actions,
+and supported option flags. Bash and zsh call the live C<d2 complete>
+helper, so their candidates stay aligned with the command catalogue rather than
+maintaining separate shell-side action lists. Existing dynamic completions for
+skills, workspace sessions, collectors, and workspace path aliases remain
+available.
+
+When a skill with the same name exists in project and home runtime
+layers, its dotted command candidates are merged from every participating
+layer and duplicate command names appear once; execution still uses the
+normal deepest-layer lookup.
+
+C<cdr> TAB completion lists aliases and direct
+child directories. Each entered narrowing term descends one matching directory level before
+suggesting the next child, avoiding recursive scans of unrelated repository
+and dependency trees. When a command has a default action, the root help and completion also expose
+that action's options; for example, C<d2 api --key helper-bot -o json> lists
+API keys without requiring the explicit C<ls> action.
+
+C<DD-OOP-LAYERS> is now the runtime contract for the whole local ecosystem.
+Starting at the home directory and walking down through every parent directory
+until the current working directory, every existing F<.developer-dashboard/>
+and F<.d2/> runtime directory participates. When both names exist at the same
+depth, both are searched independently; F<.developer-dashboard/> has priority
+over F<.d2/> at that depth and remains the write target.
+
+The deepest available
+runtime root is the write target, but bookmarks, C<nav/*.tt>, config,
+collectors, indicators, auth/session state lookups, runtime
+F<local/lib/perl5>, Docker Compose service folders, skills, and custom CLI
+hooks are inherited across the full chain instead of only a single
+project-or-home split.
+
+Per-command hooks can live in C<cli/E<lt>commandE<gt>> or
+C<cli/E<lt>commandE<gt>.d> at each runtime layer, from home to the current
+directory.
+
+Executable hooks run in sorted order within each layer. Layers run from home
+to the deepest active directory, and non-executable files are skipped.
+
+Hook output streams to the terminal and is also accumulated as JSON in
+C<RESULT>.
+
+If that JSON grows too large for a safe
+C<exec()> environment, C<d2> spills it into C<RESULT_FILE> and
+C<Developer::Dashboard::Runtime::Result> reads the same logical payload from
+there so later hooks and the final command still see the same result set
+without tripping C<Argument list too long>. Built-in commands such as C<d2 jq>
+use the same hook directory.
+
+A
+directory-backed custom command can provide its real executable as
+F<~/.developer-dashboard/cli/E<lt>commandE<gt>/run>, and that runner receives
+the final C<RESULT> plus C<LAST_RESULT> environment variables.
+
+After each hook
+finishes, the updated C<RESULT> JSON is written back into the environment
+before the next sorted hook starts, and C<LAST_RESULT> is rewritten to the
+structured result for the hook that just ran, so later hook scripts can react
+to earlier hook output and also inspect the immediate previous hook in a stable
+shape. C<LAST_RESULT> carries C<file>, C<exit>, C<STDOUT>, and C<STDERR>.
+
+Only an explicit C<[[STOP]]> marker in one hook's C<stderr> stops the
+remaining hook files for that command. A non-zero exit code alone is still
+recorded, but it does not skip later hooks.
+
+Executable F<.py> hook files and
+direct F<.py> custom commands run through C<python>. Executable F<.js> hook files and
+direct F<.js> custom commands run through C<node>.
+
+Executable F<.go> hook files and
+direct F<.go> custom commands run through C<go run>. Executable F<.java>
+hook files and direct F<.java> custom commands are compiled with C<javac>
+into an isolated temp directory and then run through C<java> using the
+declared main class from the source file.
+
+Perl hook code can use C<Runtime::Result> to decode C<RESULT> safely, read the
+immediate C<last_result>, and inspect per-hook C<stdout>, C<stderr>, exit
+codes, or the last recorded hook entry.
+If a Perl-backed command wants a compact final summary after its hook files
+run, it can also call C<Developer::Dashboard::Runtime::Result-E<gt>report()> to print a simple
+success/error report for each sorted hook file.
+
+=head1 Open File Commands
+
+C<d2 of> is the shorthand name for C<d2 open-file>.
+
+These commands support:
+
+=over 4
+
+=item *
+
+direct file paths
+
+=item *
+
+C<file:line> references
+
+=item *
+
+Perl module names such as C<My::Module>, resolved against every directory in
+the running Perl's C<@INC>
+
+=item *
+
+Java class names such as C<com.example.App> or C<javax.jws.WebService>
+
+=item *
+
+recursive regex searches inside a resolved directory alias or path
+
+=item *
+
+recursive content searches with C<d2 of grep -nr E<lt>patternE<gt>
+E<lt>directoryE<gt>>
+
+=back
+
+Without C<--print>, C<d2 of> and C<d2 open-file> now behave like
+the older picker workflow again: one unique match opens directly in
+C<--editor>, C<VISUAL>, C<EDITOR>, or C<vim> as the final fallback, and
+multiple matches render a numbered prompt. At that prompt you can press Enter
+to open all matches with C<vim -p>, type one number to open one file, type comma-separated
+numbers such as C<1,3>, or use a range such as C<2-5>.
+
+Scoped searches also
+rank exact helper/script names before broader regex hits, so
+C<d2 of . jq> lists C<jq> and C<jq.js> ahead of C<jquery.js>.
+
+Every
+scoped search token is treated as a case-insensitive regex, so
+C<d2 of . 'Ok\.js$'> matches C<ok.js> but not C<ok.json>. Content grep passes arguments directly to the system C<grep> executable (no
+shell expansion), adds filename and line-number output for reliable file
+selection, then opens the unique matching files using the same chooser. Add
+C<--print> before C<grep> to print the unique paths without opening an editor.
+
+Java class lookup first checks live F<.java> files under the current project,
+workspace roots, and C<@INC>-adjacent source trees. If no live source file
+exists, it also searches local source archives such as F<-sources.jar>,
+F<-src.jar>, F<src.zip>, F<war>, and F<jar> files under the current roots,
+F<~/.m2/repository>, Gradle caches, and C<JAVA_HOME>.
+
+When a local archive
+still does not provide the requested class, the helper can fetch a matching
+Maven source jar, cache it under
+F<~/.developer-dashboard/cache/open-file/>, and then open the extracted Java
+source.
+
+=head1 Data Query Commands
+
+These built-in commands parse structured text and can then either extract a
+dotted path or evaluate a Perl expression against the decoded document through
+C<$d>:
+
+=over 4
+
+=item *
+
+C<d2 jq [path] [file]> for JSON
+
+=item *
+
+C<d2 yq [path] [file]> for YAML
+
+=item *
+
+C<d2 tomq [path] [file]> for TOML
+
+=item *
+
+C<d2 propq [path] [file]> for Java properties
+
+=item *
+
+C<d2 iniq [path] [file]> for INI
+
+=item *
+
+C<d2 csvq [path] [file]> for CSV
+
+=item *
+
+C<d2 xmlq [path] [file]> for XML
+
+=back
+
+If the selected value is a hash or array, the command prints canonical JSON.
+If the selected value is a scalar, it prints the scalar plus a trailing
+newline.
+
+The file path and query text are order-independent, and C<$d> selects the
+whole parsed document. For example, C<cat file.json | d2 jq '$d'> and
+C<d2 jq file.json '$d'> return the same result.
+
+If the query text uses
+C<$d> inside a Perl expression, the command evaluates that expression against
+the decoded document. For example, C<echo '{"foo":[1],"bar":[2]}' | dashboard
+jq 'sort keys %$d'> prints C<["bar","foo"]>.
+
+The same contract applies to
+C<yq>, C<tomq>, C<propq>, C<iniq>, C<csvq>, and C<xmlq>.
+
+C<xmlq> follows the same decoded-data model as the other query commands. XML
+elements decode into nested hashes and arrays, repeated sibling tags become
+arrays, attributes live under C<_attributes>, and mixed text lives under
+C<_text>. That means C<printf '<root><value>demo</value></root>' | dashboard
+xmlq root.value> prints C<demo>, while C<d2 xmlq feed.xml '$d'> prints
+the full decoded XML tree as canonical JSON.
+
+=begin html
+
+<p><img src="https://raw.githubusercontent.com/manif3station/developer-dashboard/master/docs/images/csvq.png" alt="A terminal session: a small CSV file of three products is shown, then d2 csvq returns its first row as JSON, and the price of the second row by its path, 4.25." /></p>
+
+=end html
+
+C<csvq> reads a CSV file as data: a row comes back as JSON, and a single cell by its path.
+
+=head1 SEE ALSO
+
+L<Developer::Dashboard>
+
+=cut

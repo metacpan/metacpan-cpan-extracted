@@ -242,7 +242,7 @@ Return all field values of the form.
 
 =cut
 
-sub getAllFieldValues ($self, $parentForm, $currentForm, $args) {
+sub getAllFieldValues ($self, $parentForm, $currentForm, $args = undef) {
     my %map;
     my @promises;
     $self->args($currentForm) if $currentForm;

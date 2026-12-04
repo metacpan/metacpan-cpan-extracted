@@ -1,18 +1,42 @@
 use v5.44;
 use experimental 'class';
 
+# What a promise of the hub rejects with when the work failed because the
+# database could not be reached, as opposed to failing in itself. In a
+# string it reads as the original error message.
+#
+# (Declared first: a field with attributes fails to compile after an
+# "async sub" that has a signature, with Future::AsyncAwait 0.71.)
+class BoardStreams::Hub::Unavailable {
+    field $error :param :reader;
+    use overload q("") => sub { $_[0]->error }, fallback => 1;
+}
+
+# The database handles that have work under way in this process, by address.
+my %ACTIVE;
+
+# A process that exits with queries under way (a worker that stops while
+# handlers are running) would wait for each query as its connection is
+# taken apart, and for ever if the query waits for a lock that a connection
+# taken apart after it holds. So the queries are cancelled first.
+END {
+    for my $db (grep { defined } values %ACTIVE) {
+        eval { my $dbh = $db->dbh; $dbh->pg_cancel if $dbh->{pg_async_status} };
+    }
+}
+
 # The server side of BoardStreams: registers channel handlers, talks to
 # browsers over WebSockets, and keeps channel state and events in
 # PostgreSQL so that they survive disconnections and restarts.
 class BoardStreams::Hub {
-    our $VERSION = "v0.0.60";
+    our $VERSION = "v0.0.61";
 
     use Future::AsyncAwait future_class => "Mojo::Promise";
     use Mojo::IOLoop;
     use Mojo::JSON qw(encode_json from_json to_json);
     use Mojo::Log;
     use Mojo::Promise;
-    use Scalar::Util qw(blessed weaken);
+    use Scalar::Util qw(blessed refaddr weaken);
 
     use BoardStreams ();
     use BoardStreams::Context;
@@ -24,6 +48,10 @@ class BoardStreams::Hub {
     use constant PUMP_BATCH  => 500;
     use constant CONTROL_NAME => 'boardstreams_control';
     use constant CONTROL_MAX  => 7000;    # PostgreSQL allows notifications of just under 8000 bytes
+    use constant TURN_WAIT    => 30;      # seconds that work may wait for a database connection
+    # Pauses between looks at a message whose first copy has changed the
+    # channel but has no recorded outcome yet: about five seconds in all.
+    use constant OUTCOME_WAITS => (0.1, 0.2, 0.4, 0.8, 1.5, 2);
 
     field $pg :param :reader;
     field $log :param = Mojo::Log->new;
@@ -32,6 +60,7 @@ class BoardStreams::Hub {
     field $heartbeat_interval :param = 25;    # seconds between heartbeats to each browser
     field $identify :param = undef;       # sub ($c) returning who a connection belongs to
     field $listener_check_interval :param = 5;    # seconds between checks that notifications still arrive
+    field $max_connections :param = 10;   # database connections this hub uses at a time, the listener's aside
 
     field @specs;         # registered channels, each { pattern, regex, ... }
     field %conns;         # connection id => { c => controller, channels => { name => 1 }, user => ... }
@@ -51,6 +80,8 @@ class BoardStreams::Hub {
     field $outdated = 0;      # schema version that a newer process announced, if above this code's
     field $stopping = 0;      # true once this process has begun to stop gracefully
     field $on_finish;         # this hub's subscriber to the event loop's finish event
+    field $busy = 0;          # database connections in use by _with_db
+    field @waiting;           # work waiting for one: [promise, timer]
 
     my $SCHEMA = <<~'SQL';
         -- 1 up
@@ -176,41 +207,110 @@ class BoardStreams::Hub {
         return $pg->db;
     }
 
+    # Runs work that needs the tables: calls $work with a database handle
+    # and returns a promise of what it returns (or of what the promise it
+    # returns resolves to).
+    #
+    # At most max_connections pieces of work run at a time; the rest wait
+    # their turn. Without that, a burst of messages (every browser sending
+    # again what it had not got through, after an outage) would open a
+    # connection each, PostgreSQL would refuse most of them, and the
+    # browsers would send them all again.
+    #
+    # If the work fails because the database cannot be reached, the promise
+    # rejects with a BoardStreams::Hub::Unavailable, which tells callers
+    # that trying again later makes sense.
+    method _with_db ($work, %opt) {
+        return (async sub {
+            await $self->_turn($opt{first});
+            my ($db, $result);
+            my $ok = eval {
+                $db = $self->_db;
+                weaken($ACTIVE{ refaddr $db } = $db);
+                $result = await Mojo::Promise->resolve($work->($db));
+                1;
+            };
+            my $err = $@;
+            delete $ACTIVE{ refaddr $db } if $db;
+            # No connection at all, or one that the failure left dead.
+            my $unreachable = (!$ok and !$outdated and !blessed $err and !($db and eval { $db->ping }));
+            undef $db;
+            $self->_done;
+            return $result if $ok;
+            die BoardStreams::Hub::Unavailable->new(error => "$err") if $unreachable;
+            die $err;
+        })->();
+    }
+
+    # A promise of a turn to use a database connection; _done ends the turn.
+    # Work that finishes what was begun goes to the front of the queue.
+    method _turn ($first = 0) {
+        return Mojo::Promise->resolve if $busy++ < $max_connections;
+        $busy--;
+        my $promise = Mojo::Promise->new;
+        # Work that holds a connection while it waits for another could
+        # otherwise wait for ever.
+        my $timer = Mojo::IOLoop->timer(TURN_WAIT, sub {
+            @waiting = grep { $_->[0] != $promise } @waiting;
+            $promise->reject(BoardStreams::Hub::Unavailable->new(
+                error => "BoardStreams: waited @{[TURN_WAIT]} seconds for a database connection (max_connections is $max_connections)\n"));
+        });
+        if ($first) { unshift @waiting, [$promise, $timer] }
+        else        { push @waiting, [$promise, $timer] }
+        return $promise;
+    }
+
+    method _done {
+        my $next = shift @waiting or return $busy--;
+        Mojo::IOLoop->remove($next->[1]);
+        $next->[0]->resolve;    # the turn passes on
+        return;
+    }
+
     # Changes a channel's state and/or emits events on it, as one atomic
     # step with one sequence number. The callback receives a
     # BoardStreams::Update. Returns a promise of the channel's sequence
     # number afterwards.
     method update ($channel, $cb, %opt) {
-        return (async sub {
-            my $db = $self->_db;
+        return $self->_with_db(async sub ($db) {
             my $tx = $db->begin;
-            my $row = await $self->_row($db, $channel, ' for update');
-            my $seq = $row->{seq} + 0;
+            my ($row, $seq);
+            my $ok = eval {
+                $row = await $self->_row($db, $channel, ' for update');
+                $seq = $row->{seq} + 0;
 
-            my $update = BoardStreams::Update->new(state => from_json($row->{state}));
-            await Mojo::Promise->resolve($cb->($update));
-            my $diff   = diff(from_json($row->{state}), $update->state);
-            my @events = $update->events;
+                my $update = BoardStreams::Update->new(state => from_json($row->{state}));
+                await Mojo::Promise->resolve($cb->($update));
+                my $diff   = diff(from_json($row->{state}), $update->state);
+                my @events = $update->events;
 
-            if ($diff or @events) {
-                $seq++;
-                await $db->query_p('update bs_channel set seq = ?, state = ? where name = ?',
-                    $seq, { json => $update->state }, $channel);
-                await $db->query_p('insert into bs_event (channel, seq, diff, events) values (?, ?, ?, ?)',
-                    $channel, $seq, ($diff ? { json => $diff } : undef), { json => \@events });
-                await $db->query_p('select pg_notify(?, ?)', NOTIFY_NAME, "$seq $channel");
-            }
-            if (defined(my $id = $opt{request_id})) {
-                my $inserted = (await $db->query_p(
-                    'insert into bs_request (id, channel, seq) values (?, ?, ?) on conflict (id) do nothing',
-                    $id, $channel, $seq))->rows;
-                die BoardStreams::Hub::Duplicate->new unless $inserted > 0;
-            }
-            $tx->commit;
+                if ($diff or @events) {
+                    $seq++;
+                    await $db->query_p('update bs_channel set seq = ?, state = ? where name = ?',
+                        $seq, { json => $update->state }, $channel);
+                    await $db->query_p('insert into bs_event (channel, seq, diff, events) values (?, ?, ?, ?)',
+                        $channel, $seq, ($diff ? { json => $diff } : undef), { json => \@events });
+                    await $db->query_p('select pg_notify(?, ?)', NOTIFY_NAME, "$seq $channel");
+                }
+                if (defined(my $id = $opt{request_id})) {
+                    my $inserted = (await $db->query_p(
+                        'insert into bs_request (id, channel, seq) values (?, ?, ?) on conflict (id) do nothing',
+                        $id, $channel, $seq))->rows;
+                    die BoardStreams::Hub::Duplicate->new unless $inserted > 0;
+                }
+                $tx->commit;
+                1;
+            };
+            my $err = $@;
+            # Ends the transaction now, if it is still open. Left to itself it
+            # would last, with its lock on the channel's row, for as long as
+            # anything holds on to this promise.
+            undef $tx;
+            die $err unless $ok;
 
             $self->_pump($channel);
             return $seq;
-        })->();
+        });
     }
 
     method emit ($channel, $name, $payload = undef) {
@@ -219,10 +319,10 @@ class BoardStreams::Hub {
 
     # Promise of { seq => ..., state => ... } for a channel.
     method snapshot ($channel) {
-        return (async sub {
-            my $row = await $self->_row($self->_db, $channel, '');
+        return $self->_with_db(async sub ($db) {
+            my $row = await $self->_row($db, $channel, '');
             return { seq => $row->{seq} + 0, state => from_json($row->{state}) };
-        })->();
+        });
     }
 
     # The row of a channel, created first if the channel does not exist.
@@ -606,8 +706,15 @@ class BoardStreams::Hub {
                     if (defined $since and $since =~ /\A[0-9]+\z/ and !$gap) {
                         if    ($since == $seq) { $updates = [] }
                         elsif ($since < $seq) {
+                            # At most PUMP_BATCH of them; a browser further
+                            # behind than that joins at the last one it is
+                            # given here, and is sent the rest as updates.
                             my $rows = await $self->_updates($channel, $since, $seq);
-                            $updates = $rows if @$rows == $seq - $since;
+                            if (@$rows and $rows->[-1]{seq} == $since + @$rows
+                                and (@$rows == PUMP_BATCH or $rows->[-1]{seq} == $seq)) {
+                                $updates = $rows;
+                                $seq     = $rows->[-1]{seq};
+                            }
                         }
                         $gap = 1 unless $updates;
                     }
@@ -635,11 +742,11 @@ class BoardStreams::Hub {
     }
 
     method _updates ($channel, $after, $upto = undef) {
-        return $self->_db->query_p(
-            'select seq, diff::text as diff, events::text as events from bs_event
-             where channel = ? and seq > ? and seq <= ? order by seq limit ?',
-            $channel, $after, $upto // $after + PUMP_BATCH, PUMP_BATCH
-        )->then(sub ($results) {
+        return $self->_with_db(async sub ($db) {
+            my $results = await $db->query_p(
+                'select seq, diff::text as diff, events::text as events from bs_event
+                 where channel = ? and seq > ? and seq <= ? order by seq limit ?',
+                $channel, $after, $upto // $after + PUMP_BATCH, PUMP_BATCH);
             return $results->hashes->map(sub {
                 return {
                     seq    => $_->{seq} + 0,
@@ -725,8 +832,26 @@ class BoardStreams::Hub {
             my $handler = defined $name ? $spec->{$kind}{$name} : undef;
             return $reply->($failure->("unknown_" . ($is_request ? 'request' : 'action')), 0) unless $handler;
 
+            # When the database cannot be reached there is no telling the
+            # browser anything true: not that the message took effect, and
+            # not that it failed for good. So it gets no answer, and loses
+            # its connection instead, which makes it send the message
+            # again later; the id keeps that from taking effect twice.
+            my $give_up = sub ($err) {
+                $log->warn("BoardStreams: cannot handle $name on $channel now, closing the connection: $err");
+                $conns{$id}{tx}->finish(1013) if $conns{$id};
+                return;
+            };
+            my $stored_now = async sub {
+                my $stored;
+                return (1, $stored) if eval { $stored = await $self->_stored($msg_id); 1 };
+                $give_up->($@);
+                return 0;
+            };
+
             if (defined $msg_id) {
-                my $stored = await $self->_stored($msg_id);
+                my ($ok, $stored) = await $stored_now->();
+                return unless $ok;
                 return $reply->(@$stored) if $stored;
             }
 
@@ -738,10 +863,12 @@ class BoardStreams::Hub {
             if (eval { $res = { ok => \1, payload => await Mojo::Promise->resolve($handler->($ctx, $msg->{payload})) }; 1 }) { }
             elsif (blessed $@ and $@->isa('BoardStreams::Hub::Duplicate')) {
                 # Another copy of this message got there first.
-                my $stored = await $self->_stored($msg_id);
+                my ($ok, $stored) = await $stored_now->();
+                return unless $ok;
                 return $reply->(@$stored) if $stored;
                 $res = $failure->('internal_error');
             }
+            elsif (blessed $@ and $@->isa('BoardStreams::Hub::Unavailable')) { return $give_up->($@) }
             elsif (_is_rejection($@)) { $res = $failure->($@->reason, $@->data) }
             else {
                 $log->error("BoardStreams: $kind handler '$name' on $channel died: $@");
@@ -751,11 +878,13 @@ class BoardStreams::Hub {
             my $seq = $ctx->seq;
             if (defined $msg_id) {
                 eval {
-                    my $row = (await $self->_db->query_p(
-                        'insert into bs_request (id, channel, seq, response) values (?, ?, ?, ?)
-                         on conflict (id) do update set response = excluded.response returning seq',
-                        $msg_id, $channel, $seq, { json => $res }))->hash;
-                    $seq = $row->{seq} + 0;
+                    $seq = await $self->_with_db(async sub ($db) {
+                        my $row = (await $db->query_p(
+                            'insert into bs_request (id, channel, seq, response) values (?, ?, ?, ?)
+                             on conflict (id) do update set response = excluded.response returning seq',
+                            $msg_id, $channel, $seq, { json => $res }))->hash;
+                        return $row->{seq} + 0;
+                    }, first => 1);
                     1;
                 } or $log->warn("BoardStreams: cannot record outcome of $msg_id: $@");
             }
@@ -763,17 +892,28 @@ class BoardStreams::Hub {
         })->();
     }
 
-    # The recorded outcome of an already handled message, as [$response, $seq].
-    # If the first copy changed the channel but its outcome was never
-    # recorded (the process died in between), the best that can be said is
-    # that it succeeded.
+    # The recorded outcome of an already handled message, as [$response, $seq];
+    # undef if the message is new.
+    #
+    # A message that has changed the channel but has no outcome yet is, as
+    # a rule, still being handled: its sender lost the connection meanwhile
+    # and sent it again, to this process or another. So this waits a while
+    # for the outcome to appear. If it never does (the process handling
+    # the first copy died in between), the best that can be said is that
+    # the message succeeded.
     method _stored ($msg_id) {
-        return $self->_db->query_p('select seq, response::text as response from bs_request where id = ?', $msg_id)
-            ->then(sub ($results) {
-                my $row = $results->hash or return undef;
-                my $res = defined $row->{response} ? from_json($row->{response}) : { ok => \1, payload => undef };
-                return [$res, $row->{seq} + 0];
-            });
+        return (async sub {
+            my $row;
+            for my $pause (0, OUTCOME_WAITS) {
+                await Mojo::Promise->timer($pause) if $pause;
+                $row = await $self->_with_db(async sub ($db) {
+                    return (await $db->query_p('select seq, response::text as response from bs_request where id = ?', $msg_id))->hash;
+                });
+                return undef unless $row;
+                return [from_json($row->{response}), $row->{seq} + 0] if defined $row->{response};
+            }
+            return [{ ok => \1, payload => undef }, $row->{seq} + 0];
+        })->();
     }
 
     sub _is_rejection ($err) { blessed $err and $err->isa('BoardStreams::Rejection') }

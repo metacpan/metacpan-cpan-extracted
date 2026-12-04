@@ -1,6 +1,7 @@
 use strictures 2;
 use Test2::V0 -no_srand => 1;
 
+use Net::Nostr::Bech32 qw(encode_npub);
 use Net::Nostr::KeyEncrypt qw(
     encrypt_private_key
     decrypt_private_key
@@ -40,12 +41,25 @@ subtest 'NIP-49: password NFKC normalization' => sub {
 # NIP-49 test vector: decryption
 ###############################################################################
 
-subtest 'NIP-49: spec decryption test vector' => sub {
+subtest 'NIP-49: spec ncryptsec vector in both directions' => sub {
     my $ncryptsec = 'ncryptsec1qgg9947rlpvqu76pj5ecreduf9jxhselq2nae2kghhvd5g7dgjtcxfqtd67p9m0w57lspw8gsq6yphnm8623nsl8xn9j4jdzz84zm3frztj3z7s35vpzmqf6ksu8r89qk5z2zxfmu5gv8th8wclt0h4p';
     my $expected = '3501454135014541350145413501453fefb02227e449e57cf4d3a3ce05378683';
 
     my $privkey = decrypt_private_key($ncryptsec, 'nostr', log_n => 16);
     is($privkey, $expected, 'decrypts to expected private key');
+
+    # Reuse the published salt and nonce for this encryption only.
+    my @salt_and_nonce = (
+        pack('H*', '52d7c3f8580e7b41953381e5bc49646b'),
+        pack('H*', 'c33f02a7dcaac8bdd8da23cd449783240b6ebc12edeea7bf'),
+    );
+    my $mock = mock 'Net::Nostr::KeyEncrypt' => (
+        override => [random_bytes => sub ($) { shift @salt_and_nonce }],
+    );
+    my $encoded = encrypt_private_key(
+        privkey_hex => $expected, password => 'nostr', log_n => 16, key_security => 0x00,
+    );
+    is($encoded, $ncryptsec, 'reproduces the published Bech32 string byte for byte');
 };
 
 ###############################################################################
@@ -62,6 +76,7 @@ subtest 'round-trip: encrypt then decrypt' => sub {
         log_n       => 16,
     );
     like($encrypted, qr/\Ancryptsec1/, 'starts with ncryptsec1');
+    is(length($encrypted), 162, 'encodes a fresh key as a 162-character ncryptsec');
 
     my $decrypted = decrypt_private_key($encrypted, $password, log_n => 16);
     is($decrypted, $privkey, 'round-trips correctly');
@@ -226,7 +241,6 @@ subtest 'decrypt: wrong password fails' => sub {
 
 subtest 'decrypt: invalid ncryptsec prefix' => sub {
     # Use a real npub (valid bech32, wrong prefix for ncryptsec)
-    use Net::Nostr::Bech32 qw(encode_npub);
     my $npub = encode_npub('aa' x 32);
     like(
         dies { decrypt_private_key($npub, 'test') },
@@ -316,7 +330,7 @@ subtest 'version: non-0x02 version rejected' => sub {
     # Change version from 0x02 to 0x01
     substr($raw, 0, 1, chr(0x01));
     my $tampered_data5 = translate_8to5($raw);
-    my $tampered = encode_bech32('ncryptsec', $tampered_data5, 'bech32');
+    my $tampered = Net::Nostr::Bech32::_nostr_encode_bech32($hrp, $tampered_data5);
 
     like(
         dies { decrypt_private_key($tampered, 'test', log_n => 16) },
@@ -341,7 +355,7 @@ subtest 'AAD tamper: modified key_security_byte causes decryption failure' => su
     # Change key_security from 0x00 to 0x02
     substr($raw, 42, 1, chr(0x02));
     my $tampered_data5 = translate_8to5($raw);
-    my $tampered = encode_bech32('ncryptsec', $tampered_data5, 'bech32');
+    my $tampered = Net::Nostr::Bech32::_nostr_encode_bech32($hrp, $tampered_data5);
 
     like(
         dies { decrypt_private_key($tampered, 'test', log_n => 16) },

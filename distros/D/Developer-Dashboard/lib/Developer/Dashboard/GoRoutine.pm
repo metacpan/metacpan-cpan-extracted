@@ -6,7 +6,7 @@ use Exporter 'import';
 use Scalar::Util qw(reftype);
 use Filter::Simple;
 
-our $VERSION = '6.33';
+our $VERSION = '6.35';
 
 our @EXPORT = qw(
     go
@@ -1469,6 +1469,431 @@ exceptions; callers must not treat an inspection failure as a stopped process.
   }
   my $exit = Developer::Dashboard::GoRoutine::wait_process($pid);
 
+=head1 FUNCTIONS
+
+This section is the reference for every public function in the package.
+A function marked as exported can be imported into the caller's package
+by name, as the SYNOPSIS shows. A function that is not exported is
+called by its fully qualified name. The module also installs a small
+source filter, so the declaration forms shown for C<share> and the
+named-call form of C<go> are rewritten into plain calls while the
+importing file compiles.
+
+=head2 go
+
+Exported. Schedules a Perl callback on the main thread and returns a
+routine handle. The callback does not run at once: it runs when the
+engine is pumped and one of its triggers fires, or at the next pump
+tick when it has no trigger. A callback MUST be short and
+non-blocking, because it runs on the main thread and a blocking
+callback stalls the whole process. A callback that needs to wait uses
+a trigger, or yields by pumping, instead of blocking.
+
+Takes: a code reference, and an optional hash reference of trigger
+options (see L</go triggers and call forms>). The plain form is
+C<go sub { ... }>; the trigger form is C<go sub { ... }, \%opts>; the
+named-call form C<go name(ARGS)> runs a named subroutine as the
+callback, with its arguments evaluated in the caller first.
+
+Returns: a routine handle, an object of
+C<Developer::Dashboard::GoRoutine::Routine>. A fresh routine reports
+status C<pending> until the engine dispatches it.
+
+Throws: C<go() expects a code reference> when the first argument is
+not a code reference; C<go() options must be a hash reference> when
+the options are not a hash reference; C<go() readable trigger needs a
+filehandle or a file descriptor> (and the C<writable> form of the same
+message) when an IO trigger names neither; C<go named-call target is
+not a CODE reference> when the named-call form resolves to something
+that is not a subroutine.
+
+Inside a routine, Perl C<exit> is scoped to that routine: it unwinds
+the routine, which finishes with status C<exited>, instead of ending
+the process. C<exit> in the main interpreter keeps its normal meaning.
+
+=head2 go triggers and call forms
+
+Both call forms take the same trigger options. The options are keys
+of the hash reference passed as the second argument:
+
+C<after> is a one-shot timer in seconds: the callback runs once, that
+long after the C<go> call.
+
+C<every> is a repeating timer in seconds: the callback runs each time
+the interval passes. The routine is a service, not a task: C<wait_all>
+does not wait for it, and it keeps firing until it is killed, it fails,
+or the process exits.
+
+C<readable> and C<writable> fire when a filehandle or file descriptor
+is ready to read or write. The value is a filehandle or a numeric file
+descriptor; on Windows an IO trigger is for sockets. With C<repeat>
+set to a true value the trigger stays registered after it fires, so
+the routine repeats; without it the trigger fires once.
+
+C<pid> fires when the named process exits.
+
+Triggers can be combined in one options hash: the callback runs when
+any of them fires. With no trigger at all, the callback runs at the
+next pump tick. The two call forms are the anonymous form,
+C<go sub { ... }>, with or without an options hash, and the named-call
+form, C<go name(ARGS)>, which the source filter rewrites into a call
+that registers the named subroutine with the arguments captured at
+the call site.
+
+=head2 share
+
+Exported. Marks a variable as shared. In this engine there is one
+interpreter, so the shared value IS the plain Perl value, visible to
+the main interpreter and to every routine with normal Perl
+dereferencing; C<share> exists so code written for the old threaded
+engine keeps working, and so a variable can be marked as shared for
+readers. See DESCRIPTION for the value types supported.
+
+The declaration forms are:
+
+  share my $x = VALUE;
+  share $x;
+  share my @a = (...);
+  share my %h = (...);
+  share my ($a, @b, %c) = (...);
+  share $a, @b, %c;
+  open share my $fh, '<', $file;
+
+Takes: one scalar, array or hash variable, or a comma-separated list
+of them in the multi-variable forms. A value assigned in the
+declaration is stored after the shared slot is installed, and a
+variable that already holds a value keeps it: C<my $x = 123; share $x>
+works.
+
+Returns: the value unchanged. The scalar form is an lvalue function,
+which is what lets the declaration assignment store into the shared
+slot.
+
+Throws: C<share() called on an already tied scalar> (with the array
+and hash forms of the message for tied aggregates) when the variable
+is already tied; C<share() expects scalar, array, or hash variables>
+for anything else. A malformed declaration dies while the file
+compiles: an unterminated variable list, a missing semicolon, or
+unsupported text after the declaration.
+
+=head2 channel
+
+Exported. Creates a channel: a process-wide queue that routines and
+the main thread use to exchange plain Perl values, passed by
+reference without copying. A channel does not need C<share>.
+
+Takes: an optional capacity. With no argument the channel is
+unbuffered, matching an unbuffered Go channel: a send blocks until a
+receiver accepts the value. C<channel(N)> creates a buffered channel
+of capacity N: sends block only while the buffer is full.
+
+Returns: a channel object, of
+C<Developer::Dashboard::GoRoutine::Channel>. Its methods are listed
+under L</CHANNEL METHODS>. Blocking always pumps the engine, never
+sleeps, so other routines keep running while a sender or a receiver
+waits.
+
+Throws: C<channel() capacity must be a non-negative integer> when the
+capacity is not a non-negative integer.
+
+=head2 wait_all
+
+Exported. The explicit barrier: pumps the engine until no finite
+routine is pending, so call it whenever outstanding routines must
+finish before the program continues or exits.
+
+Takes: nothing. Returns: nothing.
+
+Repeating routines are services, not tasks, and are not waited for,
+or the call would wait forever. A routine that is currently running,
+which is the case when C<wait_all> is called from inside a callback,
+is not waited for either, or it would wait for itself. At normal
+process exit an END block drains outstanding finite routines first,
+with a 30 second bound, so a routine that was scheduled but never
+waited for still runs before the process ends; see DESCRIPTION.
+
+=head2 pump
+
+Not exported: call it as C<Developer::Dashboard::GoRoutine::pump>.
+Runs one engine iteration: waits for the next trigger, then
+dispatches every routine that is due. Routine timeouts are checked
+and applied here. Most code never calls C<pump> directly, because
+C<wait_all> and the channel operations pump as needed; it is public
+for event-loop style code and for supervisors that interleave routine
+work with other polling.
+
+Takes: an optional timeout in seconds. With no argument, or an
+undefined one, it waits until the next trigger fires. The wait is
+also bounded by the nearest routine timeout, so a timeout fires
+promptly even when the next trigger is far away.
+
+Returns: how many due routines and timeouts were processed. Zero
+means the engine had nothing registered at all.
+
+Throws: C<GoRoutine pump recursion too deep> when pumps nest more
+than 100 deep, which means a callback is pumping without returning.
+
+=head2 spawn
+
+Exported. Starts an independent operating system process through the
+Dashboard XS bundle. The child is a real process, separate from the
+C<go> engine: it can outlive its caller and is identified by its
+process id alone.
+
+Takes: an array reference of literal argument strings, run without a
+shell, and an options hash reference. The options are C<cwd> (the
+child's working directory), C<env> (a hash reference of environment
+overrides), C<stdin>, C<stdout> and C<stderr> (stream redirection),
+and C<process_group> (a true value puts the child in its own process
+group).
+
+Returns: the child's positive process id.
+
+Throws: on Windows the environment overrides are validated before
+the child starts, because the native layer merges them into the
+parent environment for the duration of the spawn: C<GoRoutine child
+environment keys must be non-empty and contain no '=' or NUL>,
+C<GoRoutine child environment values must be defined scalars>, and
+C<GoRoutine child environment values must not contain NUL>. Invalid
+identifiers and operating system errors from the native layer are
+also reported as exceptions.
+
+On Windows, one handle per child is kept open until C<wait_process>
+or a reap collects the child, so a child that has exited still
+reports as existing, and its real exit code survives, until it is
+collected. That is the POSIX zombie shape; see L</NATIVE PROCESSES>.
+
+=head2 process_running
+
+Exported. Reports whether a process still exists.
+
+Takes: a process id. Returns: true when the process exists, false
+when it does not. On Windows a spawned child counts as existing until
+C<wait_process> or a reap collects it, even after it has exited,
+matching the POSIX zombie shape that callers rely on when they reap
+children.
+
+Throws: an inspection failure is reported as an exception. Callers
+must not treat an exception as a stopped process.
+
+=head2 process_exited
+
+Exported. Reports whether a process has finished, without collecting
+it.
+
+Takes: a process id. Returns: true when the process has exited. On
+POSIX the check does not reap the child, so a supervisor can poll
+safely and still collect the real exit status afterwards with
+C<wait_process>.
+
+Throws: an inspection failure is reported as an exception, as with
+C<process_running>.
+
+=head2 wait_process
+
+Exported. Waits for a child process to finish and collects its exit
+status.
+
+Takes: a process id. Returns: the shell-style exit status. On
+Windows, collecting the child releases the handle kept for it;
+waiting again afterwards, or waiting for a child that a reap already
+collected, returns 255, the unknown sentinel, because no exit code
+survives to report.
+
+Throws: an invalid identifier is an exception: on Windows a process
+id of 0, or one above the Windows range, reaches the native layer,
+which reports C<invalid GoRoutine child process identifier>.
+Operating system errors are also reported as exceptions.
+
+=head2 reap_child
+
+Not exported: call it as
+C<Developer::Dashboard::GoRoutine::reap_child>. Reaps one child that
+this process spawned through C<spawn> and that has already exited,
+collecting it without returning its exit status.
+
+Takes: a process id. Returns: 1 when this call reaped the child, and
+0 when the id is invalid, when the child is not tracked, or when it
+has not exited yet. Throws: nothing; bad input returns 0.
+
+The spawn registry tracks children on Windows, where it keeps each
+child's process object alive; on POSIX the registry stays empty and
+children are collected with C<waitpid> as usual, so this function
+returns 0 there. It exists so C<waitpid>-based helpers can collect
+GoRoutine children on Windows, where C<waitpid> cannot see them.
+
+=head2 reap_any_exited
+
+Not exported: call it as
+C<Developer::Dashboard::GoRoutine::reap_any_exited>. Reaps every
+spawned child that has already exited, in one call.
+
+Takes: nothing. Returns: how many children it reaped. Throws:
+nothing.
+
+This is how a long-lived supervisor collects its direct children on
+Windows, where C<waitpid(-1)> has no equivalent. On POSIX the
+registry is empty, as described under L</reap_child>, and the call
+returns 0.
+
+=head2 is_spawn_child
+
+Not exported: call it as
+C<Developer::Dashboard::GoRoutine::is_spawn_child>. Reports whether
+a process id belongs to a child this process spawned through
+C<spawn> and still tracks, so a caller can tell a child with a handle
+to collect from one it never spawned, and can skip polling for a pid
+that was never tracked.
+
+Takes: a process id. Returns: 1 when the registry holds an entry for
+the id, and 0 otherwise, including for invalid ids. Throws: nothing.
+On POSIX the registry stays empty, so the answer is always 0 there.
+
+=head2 terminate_process
+
+Exported. Sends a signal to a process, to stop it.
+
+Takes: a process id and a signal name. On POSIX the signal is one of
+C<TERM>, C<KILL>, C<HUP> or C<INT>. Windows supports C<TERM> and
+C<KILL> only, mapped to native process termination, because POSIX
+signal handlers are unavailable there.
+
+Returns: no useful value. Success is reported by returning normally;
+every failure is an exception.
+
+Throws: unsupported signals, invalid identifiers and operating
+system errors are all reported as exceptions.
+
+=head1 ROUTINE HANDLE METHODS
+
+C<go> returns a handle object of
+C<Developer::Dashboard::GoRoutine::Routine>. These methods inspect
+and control that one routine. Every method in this section throws
+C<invalid go routine handle> when the handle does not name a live
+routine record. Releasing the handle does not stop the routine: the
+registry holds the callback, not the handle, so the routine keeps
+running until it finishes or is cancelled.
+
+=head2 status
+
+Takes: nothing. Returns: the routine's state, one of C<pending>
+(scheduled, not yet dispatched), C<running> (its callback is running
+now), C<done> (the callback returned), C<failed> (the callback
+died), C<exited> (the callback called C<exit>), C<killed> (cancelled
+by C<kill>) or C<timed_out> (cancelled by its timeout).
+
+=head2 is_running
+
+Takes: nothing. Returns: 1 while the routine's state is C<running>,
+and 0 at every other time.
+
+=head2 age
+
+Takes: nothing. Returns: the routine's age in seconds: the time from
+when C<go> scheduled it to when it finished, or to now while it is
+unfinished.
+
+=head2 error
+
+Takes: nothing. Returns: the error a failed routine died with, or an
+undefined value when it did not fail. A routine that dies with a
+false value, an empty string or 0, still records it: the error is
+defined, even though it is false.
+
+=head2 kill
+
+Takes: nothing. Cancels the routine. A pending routine is cancelled
+at once; a running routine cannot be interrupted safely, so the
+cancellation is recorded as a request the callback can observe with
+C<cancel_requested>, and the routine finishes as C<killed> when its
+callback returns. Returns: 1 when the routine was pending or running,
+and 0 when it had already finished.
+
+=head2 cancel_requested
+
+Takes: nothing. Returns: 1 when C<kill> or a timeout has asked this
+routine to stop while it was running, and 0 otherwise. A callback
+that yields, by pumping or by returning and being redispatched,
+should check this and wind down: the engine cannot interrupt code
+that never yields.
+
+=head2 is_killed
+
+Takes: nothing. Returns: 1 when the routine's status is C<killed> or
+C<timed_out>, and 0 otherwise.
+
+=head2 timeout
+
+Takes: a non-negative number of seconds. Sets the routine's deadline:
+when it passes, a pending routine finishes as C<timed_out> and a
+running routine gets a cancellation request of the same kind.
+Timeouts are checked whenever the engine pumps. Zero clears an
+existing timeout. Returns: the handle, so calls can be chained, as
+in the SYNOPSIS.
+
+Throws: C<timeout() requires a non-negative number of seconds> when
+the value is missing, is not a number, or is out of range, in
+addition to the shared handle error above.
+
+=head1 CHANNEL METHODS
+
+A channel object, of C<Developer::Dashboard::GoRoutine::Channel>,
+comes from C<channel>. Every method in this section throws
+C<invalid channel handle> when the handle is not a channel. Blocking
+methods pump the engine while they wait, so other routines keep
+running; they never sleep.
+
+=head2 send
+
+Takes: one value, any plain Perl value, passed by reference without
+copying. Sends it on the channel. On a buffered channel the call
+blocks only while the buffer is full; on an unbuffered channel it
+blocks until a receiver takes the value. Returns: the channel, so
+calls can be chained.
+
+Throws: C<send on closed channel> when the channel is closed,
+including when it is closed while the send is blocked waiting.
+
+=head2 receive
+
+Takes: nothing. Receives the next value, blocking until one arrives
+or the channel closes. A value already queued is returned first; a
+value offered by a blocked sender is taken next. Returns: in scalar
+context, the value; in list context, the value and a true flag,
+C<($value, 1)>. From a closed channel that has been drained, it
+returns an undefined value in scalar context, or C<(undef, 0)> in
+list context, so a list-context caller can tell the end of the
+channel from a real undefined value.
+
+Inside a routine callback, a receive that would block yields
+instead of deadlocking the pump: the routine stays pending and is
+dispatched again when a value arrives or the channel closes.
+
+=head2 close
+
+Takes: nothing. Closes the channel and wakes every routine waiting
+in C<receive>, so each of them sees the channel is closed instead of
+waiting for a value that will never arrive. Values already queued
+can still be received after the close; the close takes effect once
+the channel is drained. Returns: the channel. Closing a channel that
+is already closed does no harm.
+
+=head2 is_closed
+
+Takes: nothing. Returns: 1 when the channel has been closed, and 0
+otherwise.
+
+=head2 size
+
+Takes: nothing. Returns: how many values a C<receive> would return
+at once: the values in the buffer, plus any value already offered by
+a blocked sender on an unbuffered channel.
+
+=head2 capacity
+
+Takes: nothing. Returns: the channel's capacity: the number given to
+C<channel>, or 0 for an unbuffered channel.
+
 =head1 EXAMPLES
 
 Share a counter between a routine and the main program, then wait for the
@@ -1486,5 +1911,72 @@ Start and collect a child process using literal arguments, without a shell:
   my $pid = spawn([ $^X, '-e', 'print "ready\\n"' ], {});
   my $exit = wait_process($pid);
   die "child failed with status $exit" if $exit != 0;
+
+Run a routine when a timer fires. The C<after> trigger runs the
+callback once; a C<every> routine is a service and keeps firing
+until it is killed:
+
+  use Developer::Dashboard::GoRoutine qw(go wait_all);
+  go sub { print "alarm\n" }, { after => 2 };
+  wait_all();    # returns once the alarm has fired
+
+  my $ticker = go sub { print "tick\n" }, { every => 1 };
+  Developer::Dashboard::GoRoutine::pump(1.5);   # lets the ticker fire
+  $ticker->kill;    # a service runs until it is killed
+
+Use a buffered channel so a sender can run ahead of its receiver.
+Two sends fit the buffer at once, so neither blocks:
+
+  use Developer::Dashboard::GoRoutine qw(channel);
+  my $chan = channel(2);
+  $chan->send('first');
+  $chan->send('second');
+  print $chan->receive;    # first
+  print $chan->receive;    # second
+
+Give a routine a timeout. The routine below would fire after a
+minute, but its timeout ends it after a fifth of a second:
+
+  use Developer::Dashboard::GoRoutine qw(go wait_all);
+  my $late = go sub { print "too late\n" }, { after => 60 };
+  $late->timeout(0.2);
+  wait_all();
+  print $late->status;    # timed_out
+
+Cancel a repeating routine cooperatively. The callback checks its
+own handle and winds down when a cancellation is requested:
+
+  use Developer::Dashboard::GoRoutine qw(go);
+  my $worker;
+  $worker = go sub {
+      return if $worker->cancel_requested;
+      print "still working\n";
+  }, { every => 0.1 };
+  Developer::Dashboard::GoRoutine::pump(0.35);
+  $worker->kill;
+  print $worker->status;    # killed
+
+Start a child process in a chosen working directory, with an
+environment override, and collect its exit status:
+
+  use Developer::Dashboard::GoRoutine qw(spawn wait_process);
+  my $pid = spawn(
+      [ $^X, '-e', 'print $ENV{GREETING}' ],
+      { cwd => $workspace, env => { GREETING => 'hello' } },
+  );
+  my $exit = wait_process($pid);
+  die "child failed with status $exit" if $exit != 0;
+
+Collect spawned children with a supervisor loop. On Windows, where
+C<waitpid(-1)> has no equivalent, C<reap_any_exited> is how a
+supervisor collects its direct children:
+
+  use Developer::Dashboard::GoRoutine qw(spawn);
+  my @pids = map { spawn([ $^X, '-e', 'sleep 1' ], {}) } 1 .. 3;
+  my $left = @pids;
+  while ($left) {
+      $left -= Developer::Dashboard::GoRoutine::reap_any_exited();
+      select undef, undef, undef, 0.05 if $left;
+  }
 
 =cut

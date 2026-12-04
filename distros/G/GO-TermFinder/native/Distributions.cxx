@@ -4,7 +4,6 @@
  * Author      : Ihab A.B. Awad
  * Date Begun  : October 08 2004
  *
- * $Id: Distributions.cxx,v 1.7 2009/11/19 17:27:52 sherlock Exp $
  *
  * License information (the MIT license)
  *
@@ -34,13 +33,17 @@
 
 #include "Distributions.hxx"
 
-#include <stdio.h>
+#include <algorithm>
+#include <cstddef>
 #include <math.h>
-#include <stdlib.h>
+#include <stdexcept>
 
 Distributions::Distributions(const int maxPopulationSize)
+  : _maxPopulationSize(maxPopulationSize)
 {
-  this->_maxPopulationSize = maxPopulationSize;
+  if (maxPopulationSize < 0) {
+    throw std::out_of_range("Maximum population size must be nonnegative");
+  }
   buildLogFactorialCache();
 }
 
@@ -48,44 +51,39 @@ Distributions::~Distributions()
 {
 }
 
-double 
+void
+Distributions::validateHypergeometric(const int x, const int n,
+                                     const int M, const int N) const
+{
+  if (N < 0 || N > this->_maxPopulationSize) {
+    throw std::out_of_range("Population size is outside the factorial cache");
+  }
+  if (n < 0 || n > N || M < 0 || M > N || x < 0) {
+    throw std::invalid_argument("Hypergeometric arguments require 0 <= n, M <= N and x >= 0");
+  }
+}
+
+double
 Distributions::pValueByHypergeometric(const int x, 
 				      const int n, 
 				      const int M, 
 				      const int N)
 {
-  int min = (M < n) ? M : n;
-  double pValue = 0;
-
-  /* do some error checking */
-
-  if ((N - M) < (n - x)){
-
-    /* this situation should never arise, because the number of
-     * failures in the sampling cannot exceed the total number of
-     * failures in the population.  For example, if all but one gene
-     * has a particular annotation, then you can't pick 3 genes and
-     * get 2 without it
-     */
-
-    fprintf(stderr, "For N, M, n, x being %d, %d, %d, %d, (N - M) < (n - x), which is impossible\n", N, M, n, x);
-    exit(1);
-	
-  }else if (x > n){
-
-    fprintf(stderr, "For n, x being %d, %d, n < x, which is impossible\n", n, x);
-    exit(1);
-
-  }else if (M > N){
-
-    fprintf(stderr, "For N, M being %d, %d, N < M, which is impossible\n", N, M);
-    exit(1);
-
+  validateHypergeometric(x, n, M, N);
+  const int lower = std::max(0, n - (N - M));
+  const int upper = std::min(n, M);
+  if (x <= lower) {
+    return 1;
+  }
+  if (x > upper) {
+    return 0;
   }
 
-  for (int i = x; i <= min; i++) {
+  double pValue = 0;
+  for (int i = x; i < upper; i++) {
     pValue += this->hypergeometric(i, n, M, N);
   }
+  pValue += this->hypergeometric(upper, n, M, N);
 
   if (pValue > 1){ /* fix rounding errors */
 
@@ -102,6 +100,11 @@ Distributions::hypergeometric(const int x,
 			      const int M,
 			      const int N)
 {
+  validateHypergeometric(x, n, M, N);
+  if (x < std::max(0, n - (N - M)) || x > std::min(n, M)) {
+    return 0;
+  }
+
   double z =
     this->logNCr(M, x) +
     this->logNCr(N - M, n - x)  -
@@ -113,6 +116,10 @@ double
 Distributions::logNCr(const int n,
 		      const int r)
 {
+  if (n < 0 || n > this->_maxPopulationSize || r < 0 || r > n) {
+    throw std::out_of_range("logNCr requires 0 <= r <= n within the factorial cache");
+  }
+
   const std::pair< int, int > key(n, r);
   LogNCrMap::const_iterator found = this->_logNCrCache.find(key);
 
@@ -138,21 +145,24 @@ Distributions::computeLogNCr(const int n,
     (this->logFactorial(r) + this->logFactorial(n - r));
 }
 
-void 
+void
 Distributions::buildLogFactorialCache()
 {
-  this->_logFactorialCache.resize(this->_maxPopulationSize + 1);
+  this->_logFactorialCache.resize(static_cast<std::size_t>(this->_maxPopulationSize) + 1);
 
   this->_logFactorialCache[0] = 0;
-  this->_logFactorialCache[1] = 0;
 
-  for (int i = 2; i < this->_maxPopulationSize + 1; i++) {
-    this->_logFactorialCache[i] = this->_logFactorialCache[i - 1] + log(i);
+  for (std::size_t i = 1; i < this->_logFactorialCache.size(); i++) {
+    this->_logFactorialCache[i] =
+      this->_logFactorialCache[i - 1] + log(i);
   }
 }
 
 double
 Distributions::logFactorial(const int n)
 {
+  if (n < 0 || n > this->_maxPopulationSize) {
+    throw std::out_of_range("Factorial argument is outside the cache");
+  }
   return this->_logFactorialCache[n];
 }

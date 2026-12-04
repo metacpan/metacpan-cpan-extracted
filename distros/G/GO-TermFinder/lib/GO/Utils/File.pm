@@ -31,7 +31,7 @@ use Exporter;
 @ISA = ('Exporter');
 @EXPORT_OK = qw(GenesFromFile);
 
-$VERSION = 0.12;
+$VERSION = '0.90';
 
 ##########################################################################
 sub GenesFromFile{
@@ -79,7 +79,7 @@ Usage:
 	    $gene =~ s/\s+$//; # remove any trailing or leading whitespace
 	    $gene =~ s/^\s+//;
 	    
-	    next unless $gene;
+	    next unless length $gene;
 	    
 	    push (@genes, $gene);
 
@@ -99,6 +99,6 @@ Usage:
 
 =head1 AUTHOR
 
-Gavin Sherlock; sherlock@genome.stanford.edu
+Gavin Sherlock; gsherloc@stanford.edu
 
 =cut

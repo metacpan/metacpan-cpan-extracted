@@ -1,10 +1,9 @@
 #!/usr/bin/perl
 
-# $Id: termFinderClient.pl,v 1.9 2007/03/18 05:46:39 sherlock Exp $
 
 # License information (the MIT license)
 
-# Copyright (c) 2003-2007 Gavin Sherlock; Stanford University
+# Copyright (c) 2003-2007, 2026 Gavin Sherlock; Stanford University
 
 # Permission is hereby granted, free of charge, to any person
 # obtaining a copy of this software and associated documentation files
@@ -82,8 +81,8 @@ my $report = GO::TermFinderReport::Text->new();
 my $cutoff = 0.05;
 
 my $numHypotheses = $report->print(pvalues  => \@pvalues,
-				   numGenes => scalar(@genes),
-				   totalNum => $totalNum,
+				   numGenes => scalar($termFinder->genesDatabaseIds),
+				   totalNum => $termFinder->totalNumGenes,
 				   cutoff   => $cutoff);
 
 # if they had no significant P-values
@@ -434,6 +433,6 @@ Spellman et al, 1998:
 
 =head1 AUTHORS
 
-Gavin Sherlock, sherlock@genome.stanford.edu
+Gavin Sherlock, gsherloc@stanford.edu
 
 =cut

@@ -3,7 +3,7 @@ package Developer::Dashboard::ProcessSupervision;
 use strict;
 use warnings;
 
-our $VERSION = '6.33';
+our $VERSION = '6.35';
 
 use Exporter 'import';
 
@@ -94,6 +94,28 @@ sub _reap_child_process {
     return $waited == $pid ? 1 : 0;
 }
 
+# _process_has_exited($pid)
+# Native exit proof for one pid, independent of the existence probe. The
+# GoRoutine XS check asks the operating system for the process's completion
+# state directly (waitid on POSIX, the process object's signalled state on
+# Windows), so it can prove a pid has exited in exactly the case the probe
+# cannot: on Windows the probe degrades to a bare kill(0) when the Win32 API
+# import has failed, and kill(0) keeps answering yes for an exited process
+# whose object lingers while a handle to it is held (proof 312, item 33).
+# The proof is one-directional: it only ever vetoes a "running" answer, and
+# any doubt - a live process, an uninspectable pid, an XS error - answers
+# false here and leaves the decision to the checks around it, so behaviour
+# is unchanged wherever this proof does not positively fire. Called as a
+# plain function, not a method: it needs no object state and no per-module
+# variation. Input: process id integer. Output: boolean true when the pid
+# has provably exited.
+sub _process_has_exited {
+    my ($pid) = @_;
+    require Developer::Dashboard::GoRoutine;
+    my $exited = eval { Developer::Dashboard::GoRoutine::process_exited($pid) };
+    return $exited ? 1 : 0;
+}
+
 # _pid_is_running($pid)
 # Determines whether one runtime-managed pid is still alive after opportunistic
 # child reaping.
@@ -104,6 +126,7 @@ sub _pid_is_running {
     return 0 if !defined $pid || $pid !~ /^\d+$/ || $pid < 1;
     return 0 if $self->_reap_child_process($pid);
     return 0 if ( $self->_read_process_state($pid) || '' ) eq 'Z';
+    return 0 if _process_has_exited($pid);
     return $self->_process_exists($pid) ? 1 : 0;
 }
 

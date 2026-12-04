@@ -1,7 +1,7 @@
 package BoardStreams::Diff;
 use v5.44;
 
-our $VERSION = "v0.0.60";
+our $VERSION = "v0.0.61";
 
 use Exporter 'import';
 use Mojo::JSON qw(encode_json);

@@ -6,7 +6,7 @@ use warnings;
 
 use parent 'Log::Abstraction::Backend';
 
-our $VERSION = '0.40';
+our $VERSION = '0.42';
 
 =head1 NAME
 
@@ -14,7 +14,7 @@ Log::Abstraction::Backend::Sendmail - email messages
 
 =head1 VERSION
 
-0.40
+0.42
 
 =head1 DESCRIPTION
 
@@ -45,6 +45,16 @@ sub emit {
 	if(my $interval = $sm->{'min_interval'}) {
 		my $last = $logger->{'_last_email_sent'};
 		$throttled = defined($last) && ((time() - $last) < $interval);
+	}
+
+	# A report that another backend failed gets through, but only once per
+	# interval, so that a flapping destination can't flood
+	if($throttled && $event->{'urgent'}) {
+		my $last = $logger->{'_last_report_email'};
+		if(!defined($last) || ((time() - $last) >= $sm->{'min_interval'})) {
+			$throttled = 0;
+			$logger->{'_last_report_email'} = time();
+		}
 	}
 
 	# A throttled message is dropped, or with digest held for the next

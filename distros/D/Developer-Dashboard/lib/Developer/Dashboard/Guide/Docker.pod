@@ -1,0 +1,248 @@
+=head1 NAME
+
+Developer::Dashboard::Guide::Docker - Docker Compose workflows
+
+=encoding UTF-8
+
+=head1 DESCRIPTION
+
+The Docker Compose workflows: the dashboard Compose commands, the service toggles and the development overlays.
+
+This guide is part of the L<Developer::Dashboard> manual. The main page is the front door for the whole set.
+
+=begin html
+
+<p><img src="https://raw.githubusercontent.com/manif3station/developer-dashboard/master/docs/images/docker-compose.png" alt="A diagram of the compose stack being assembled: the base stack, the development overlay that loads only when develop.yml is present, and disabled markers, combining into the running services." /></p>
+
+=end html
+
+The base stack, the development overlay and the disabled markers combine into the services that run.
+
+=head1 Docker Compose
+
+Show the Docker command reference without starting or inspecting containers:
+
+  d2 docker --help
+
+Both C<d2 docker --help> and C<d2 docker --help> print the available
+Compose and service-management commands. The shell completion list includes
+C<compose>, C<list>, C<enable>, C<disable>, and C<development>; after
+C<docker development>, completion offers C<enable> and C<disable>.
+
+Inspect the resolved compose stack without running Docker:
+
+  d2 docker compose --dry-run config
+
+Include addons or modes:
+
+  d2 docker compose --addon mailhog --mode dev up -d
+  d2 docker compose config green
+  d2 docker compose config
+  d2 docker list
+  d2 docker list --disabled
+  d2 docker list --enabled
+  d2 docker disable green
+  d2 docker enable green
+  d2 docker development enable green
+  d2 docker development disable green
+
+The resolver also supports isolated service folders without adding entries to
+dashboard JSON config. If
+C<./.developer-dashboard/config/docker/green/compose.yml> exists in the current
+project it wins; otherwise the resolver falls back to
+C<~/.developer-dashboard/config/docker/green/compose.yml>. C<d2 docker compose config> and operational commands first resolve the
+base Compose config, including configured non-service project/addon/mode
+files, and read its resulting C<services:> map.
+
+Only those service names are
+used to discover isolated service folders; a service name appearing only in
+the CLI arguments or in an unrelated runtime folder cannot introduce an
+overlay. The base config resolution is a real C<docker compose config> call,
+not a raw YAML parse, so Compose's own includes, interpolation, and merge
+rules determine the authoritative list. The selected per-service files are
+then layered and materialised before the requested operation runs.
+
+Service names emitted by Compose must be non-empty single path segments;
+names containing separators or directory-navigation segments are rejected
+before runtime folders are searched. If any matching C<config/docker/E<lt>serviceE<gt>> directory in the active
+runtime layers contains C<disabled.yml>, the service is skipped. Each enabled isolated folder
+contributes C<compose.yml> as its base whenever it exists.
+
+Its optional
+C<development.compose.yml> is layered after the base only when C<develop.yml>
+exists in any matching service folder across those layers; without a marker,
+the development file is ignored even when present.
+
+If the marker exists but the development
+file does not, only the base is loaded and no error is raised. Toggle
+development mode without creating or deleting the file manually with
+C<d2 docker development enable E<lt>serviceE<gt>> or
+C<d2 docker development disable E<lt>serviceE<gt>>.
+
+A newly enabled
+marker is written under the selected home runtime: C<~/.developer-dashboard>
+when it exists (or when neither runtime name exists), otherwise C<~/.d2>. Disabling development removes every C<develop.yml> marker for that service
+across active layers.
+
+To toggle the disabled marker without
+creating or deleting the file manually, use
+C<d2 docker disable E<lt>serviceE<gt>> or
+C<d2 docker enable E<lt>serviceE<gt>>. The disable toggle uses the same
+selected home runtime root.
+
+C<d2 docker enable E<lt>serviceE<gt>> removes
+every C<disabled.yml> marker for that service across active layers. To inspect the effective marker state without walking the folders manually,
+use C<d2 docker list>.
+
+Add C<--disabled> to show only disabled
+services or C<--enabled> to show only enabled services.
+
+If the invocation directory contains C<compose.yml>, C<compose.yaml>,
+C<docker-compose.yml>, or C<docker-compose.yaml>, those local files are the
+base stack and the Compose command runs from that directory. For execution,
+the first C<docker compose config> runs against the base and other configured
+non-service layers.
+
+Its resolved services—not service names guessed from
+command arguments—control isolated-service lookup across home, project, and
+nested skill runtime roots. The selected service files are added only after
+that first config succeeds; disabled folders are excluded and development
+files require a matching C<develop.yml> marker.
+
+In a dry run, Docker is not
+invoked, so the resolver reports a source-based preview instead of a
+Compose-resolved service list. This distinction keeps dry-run non-executing
+while ensuring real operations follow Compose's own effective service map. If
+no local base or explicit Compose file exists but isolated runtime service
+files do, the enabled files seed the first config pass to preserve
+ecosystem-wide auto-discovery; Compose's resulting service map still controls
+the final stack.
+
+For operational actions such as C<build>, C<up>, and C<down>, layered files are
+first materialised into a temporary Compose file. The final Compose invocation
+also receives the original project directory explicitly, so relative build and
+volume paths and the default project identity continue to come from the local
+Compose project rather than the temporary file's directory.
+
+An explicit
+C<--project-directory> supplied by the user is preserved. An undefined Compose
+argument or an empty/missing project-directory value is rejected before the
+Compose executable is called.
+
+The public helper routes these actions through
+the materialising runner (not directly through the unresolved C<-f> list),
+keeps the temporary merged file until the operation exits, and streams Compose
+stdout and stderr normally. This applies to C<build>, C<up>, C<down>, and other
+Compose operations; C<config> remains available for inspection without starting
+containers.
+
+Before saving that merged output, the resolver preserves valid UTF-8 sequences
+and converts isolated non-UTF-8 Windows-1252 bytes from the combined inputs to
+UTF-8. The temporary file is written as raw bytes only after normalisation, so
+the same clean merged YAML is used by C<config>, C<up>, C<down>, C<build>,
+C<ps>, C<logs>, and other Compose operations. Undefined Windows-1252 octets
+become the Unicode replacement character rather than being written as invalid
+UTF-8.
+
+This materialisation also runs when the dashboard resolver found no explicit
+layered files. In that case Docker Compose discovers its ordinary base file
+from the configured Compose working directory, emits the effective config,
+and the requested operation consumes the generated temporary file. This keeps
+the UTF-8 normalisation and common execution path consistent for C<build>,
+C<ps>, and other verbs even when no runtime overlay was selected.
+
+During compose execution the dashboard exports C<DDDC> as the runtime
+C<config/docker> directory for the current runtime, so compose YAML can keep using
+C<${DDDC}> paths inside the YAML itself. Project-local isolated services are
+discovered from that same
+C<./.developer-dashboard/config/docker/E<lt>serviceE<gt>/...> tree.
+
+Wrapper flags such as
+C<--service>, C<--addon>, C<--mode>, C<--project>, and C<--dry-run> are
+consumed first, and all remaining docker compose flags such as C<-d> and
+C<--build> pass straight through to the real C<docker compose> command.
+
+If one resolved service comes from an installed skill docker root, the
+resolver also loads that skill's F<E<lt>skill-rootE<gt>/.env> file into the compose
+environment before docker-config, addon, and mode env overlays are applied. Only skills whose compose service files actually participate are included,
+disabled skills are skipped, and F<E<lt>skill-rootE<gt>/.env.pl> is not executed from
+this compose path.
+
+Nested skill services expand their env chain from the root
+nested skill to the participating leaf service, preserving overwritten parent
+keys under cumulative aliases such as C<foo_VERSION> and
+C<foo_bar_VERSION> before the leaf value becomes the plain key. The resolver
+also exports one skill-specific C<E<lt>skill-nameE<gt>_DDDC> variable for each
+participating skill, using the leaf skill name with non-identifier characters
+normalised to underscores and pointing that variable at the owning
+F<config/docker/> root.
+
+Nested skill services additionally export the full
+cumulative skill path alias such as C<foo_bar_zzz_DDDC> for the same compose
+root, while the leaf alias stays available as C<zzz_DDDC>.
+
+When one or more Compose services are explicitly selected, skill env files
+are resolved only for those selected services during interpolation; unrelated
+skill service folders cannot replace a selected service's same-named env key
+merely because they are enumerated later. If no selected service is present
+in the effective base config, or the operation selects no service, env files
+for all effective base services are used.
+
+This keeps sequential commands such
+as C<d2 docker compose up foo> and C<d2 docker compose up bar> scoped to the
+matching skill env while preserving all-service operations. When C<--dry-run> is omitted, the dashboard hands off with C<exec> so the
+terminal sees the normal streaming output from C<docker compose> itself
+instead of a dashboard JSON wrapper.
+
+=head2 Publishing Docker Hub images
+
+The repository's master-push workflow publishes a runnable Docker image from
+the latest C<master> checkout. It first runs the repository C<install.sh> to
+install the platform tools and Perl environment, then builds a fresh
+Dist::Zilla archive from that checked-out source and installs that archive
+into the image with C<cpanm --notest>.
+
+This final local-archive install deliberately
+replaces the version that the bootstrap installer may have fetched from
+MetaCPAN, so the image contains the current repository code.
+
+The regular container/release gates run the full test and coverage suites
+before publishing. The multi-platform image build skips rerunning those suites
+under QEMU for each target architecture; the tarball itself is still installed
+and its install is verified separately in a blank Docker environment.
+
+The workflow selects the GitHub Actions environment C<release>, whose
+secrets C<DOCKER_HUB_USER> and C<DOCKER_HUB_TOKEN> provide the Docker Hub
+credentials. It pushes two tags under C<DOCKER_HUB_USER/developer-dashboard>:
+the distribution version read from C<dist.ini> (for example C<5.88>) and
+C<latest>.
+
+A manual workflow dispatch also builds the current C<master>
+branch. The image targets C<linux/amd64> and
+C<linux/arm64>; Docker does not support a macOS-kernel image platform, while
+Apple Silicon can run the Linux arm64 image using Docker Desktop's Linux VM.
+
+The Ubuntu Linux base image is pinned by its multi-platform manifest digest,
+and every GitHub Action dependency is pinned to a full commit SHA.
+
+For example, pull the moving tag or a pinned version:
+
+  docker pull YOUR_DOCKER_HUB_USER/developer-dashboard:latest
+  docker pull YOUR_DOCKER_HUB_USER/developer-dashboard:5.88
+
+The container entrypoint is C<d2>. The versioned tag is intended for selecting
+a known image build; C<latest> follows successful master builds.
+
+=begin html
+
+<p><img src="https://raw.githubusercontent.com/manif3station/developer-dashboard/master/docs/images/docker.png" alt="A terminal session: d2 docker list reports two services, db and web, each enabled, with the path of its disabled marker file." /></p>
+
+=end html
+
+C<d2 docker list> shows every service folder the resolver found, and whether each one is enabled.
+
+=head1 SEE ALSO
+
+L<Developer::Dashboard>
+
+=cut

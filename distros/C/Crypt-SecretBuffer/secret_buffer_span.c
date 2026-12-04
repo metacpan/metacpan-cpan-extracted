@@ -4,6 +4,9 @@
 
 void *secret_buffer_span_auto_ctor(pTHX_ SV *owner) {
    secret_buffer_span *span= NULL;
+   /* The Span holds its buffer reference in the hash field "buf" */
+   if (SvTYPE(owner) != SVt_PVHV)
+      croak("Crypt::SecretBuffer::Span object must be a blessed hashref");
    Newxz(span, 1, secret_buffer_span);
    return span;
 }
@@ -36,12 +39,13 @@ int secret_buffer_span_magic_dup(pTHX_ MAGIC *mg, CLONE_PARAMS *param) {
 }
 #endif
 
-static SV *new_mortal_span_obj(pTHX_ secret_buffer *buf, UV pos, UV lim, int encoding) {
+static SV *new_mortal_span_obj(pTHX_ secret_buffer *buf, size_t pos, size_t lim, int encoding) {
    HV *hv= newHV();
    SV *ref= sv_2mortal(newRV_noinc((SV*) hv));
+   secret_buffer_span *span;
    sv_bless(ref, gv_stashpv("Crypt::SecretBuffer::Span", GV_ADD));
 
-   secret_buffer_span *span= secret_buffer_span_from_magic(ref, SECRET_BUFFER_MAGIC_AUTOCREATE);
+   span= secret_buffer_span_from_magic(ref, SECRET_BUFFER_MAGIC_AUTOCREATE);
    hv_stores(hv, "buf", newRV_inc(buf->wrapper));
    span->pos= pos;
    span->lim= lim;

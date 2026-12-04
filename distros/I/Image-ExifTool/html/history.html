@@ -11,11 +11,215 @@
 
 <p>RSS feed: <a href="https://exiftool.org/rss.xml">https://exiftool.org/rss.xml</a></p>
 
-<p><b>Note:</b> The most recent production release is <a href="https://sourceforge.net/projects/exiftool/files/Image-ExifTool-13.55.tar.gz/download">Version 13.55</a>. (Other versions are
+<p><b>Note:</b> The most recent production release is <a href="https://sourceforge.net/projects/exiftool/files/Image-ExifTool-13.65.tar.gz/download">Version 13.65</a>. (Other versions are
 considered development releases, and are not uploaded to <a href="https://metacpan.org/release/Image-ExifTool">MetaCPAN</a>.)</p>
 
 <!-- Use line width of 80 -->
 <!-- *********************************************************************** -->
+
+<a name='v13.65'><b>Dec. 3, 2026 - Version 13.65</b></a> <span class=grn>(production release)</span>
+<ul>
+<li>Added ability to geotag from 70Mai .txt track logs
+<li>Added a new FujiFilm FilmMode (<a href="https://github.com/exiftool/exiftool/issues/532">github #532</a>)
+<li>Decode a number of new MISB tags from the ST0601.19 specification
+<li>Decode more Photoshop ClippingPath information (<a href="https://sourceforge.net/p/exiftool/discussion/dev/thread/4fe0aa9e99/">SF 4fe0aa9e99</a>)
+<li>Extract MISB metadata from transport packet 6 of M2TS videos
+<li>Decode some Vivo live photo information from MP4 videos and keep the Vivo
+    UUID box at the end of the file so Android still recognizes it as part of a
+    live photo pair
+<li>Enhanced the -o option to provide a method to avoid writing the output file
+    if nothing was changed
+<li>Enhanced warning message to add leading "[error]" string if the warning was
+    a result of a hard error in an embedded metadata directory
+<li>Improved decoding of Sony maker notes for newer models (thanks Jos Roost)
+<li>Renamed PreviewJXL to EmbeddedJXL when it is a full image (<a href="https://github.com/exiftool/exiftool/issues/519">github #519</a>)
+<li>Fixed problem reading MISB BER-OID tag ID's greater than 127 (<a href="https://github.com/exiftool/exiftool/issues/479">github #479</a>)
+<li>Fixed unnecessary escaping of some characters in #[CSTR] lines of a -@
+    argfile
+<li>Fixed possible "substr outside of string" error when editing binary data
+    records (<a href="https://github.com/exiftool/exiftool/issues/523">github #523</a>)
+<li>Fixed incorrect date extracted from timed GPS of Nextbase dashcam videos
+(<a href="https://github.com/exiftool/exiftool/issues/521">github #521</a>)
+<li>Fixed decoding of a Canon tag and decode some new ones (<a href="https://github.com/exiftool/exiftool/issues/520">github #520</a>)
+<li>Fixed bug handling an XMP rational value with a leading "+" (<a href="https://sourceforge.net/p/exiftool/discussion/dev/thread/72cc22184e/">SF 72cc22184e</a>)
+<li>Fixed another problem reading Xiaomi HEIC files (<a href="https://github.com/exiftool/exiftool/issues/525">github #525</a>)
+</ul>
+
+<a name='v13.64'><b>Nov. 16, 2026 - Version 13.64</b></a>
+<ul>
+<li>Added a couple of new Nikon LensID's (thanks Warren Hatch)
+<li>Decode Orientation from JXL codestream (thanks Jan Wagner)
+<li>Decode another Canon tag (thanks Peter Wem <a href="https://github.com/exiftool/exiftool/issues/510">github #510</a>)
+<li>Decode a couple more tags from 70Mai videos
+<li>More tweaks to the new Canon tag names/descriptions
+<li>Patched to deal with improperly written Insta360 X6 Meta box and empty
+    ItemList boxes in MP4 videos
+<li>Patched "Corrupted Insta360 trailer" error when writing Insta360 X6 MP4
+    videos
+<li>Fixed problem reading some M2TS videos (<a href="https://github.com/exiftool/exiftool/issues/420">github #420</a>)
+<li>Fixed ValueConv warning that may occur when using the -v option while
+    reading R3D images from newer RED models (<a href="https://github.com/exiftool/exiftool/issues/443">github #443</a>)
+<li>Fixed a couple of minor issues with the new Red tags added in 13.62
+<li>Fixed bug where reading back a file contaning IPTCDigest using the
+    -stay_open feature after writing a file with IPTCDigest would result in an
+    erroneous "Bad Photoshop IRB resource" warning (<a href="https://github.com/exiftool/exiftool/issues/516">github #516</a>)
+<li>Fixed bug where new PhotoshopSettings were created in TIFF-format files with
+    an appropriate format code instead of the improper code used by Adobe
+<li>Fixed bug where -IPTCDigest=new could generate an incorrect digest when
+    writing new IPTC to TIFF-format files (due to the padding which may be
+    required due to the improper TIFF format used by Adobe for IPTC-NAA)
+</ul>
+
+<a name='v13.63'><b>Nov. 10, 2026 - Version 13.63</b></a>
+<ul>
+<li>Decode more Pentax tags (thanks Rich Adams)
+<li>Changed name of one of the new Canon tags
+<li>Fixed typo in new Mini tag name
+<li>Fixed bug introduced in 13.62 when reading GIF extensions
+</ul>
+
+<a name='v13.62'><b>Nov. 9, 2026 - Version 13.62</b></a>
+<ul>
+<li>Added read/write support for <a href="TagNames/Mini.html">low-overhead mif3 SlimHEIF 'mini' metadata</a>,
+    including support for compressed EXIF and XMP (<a href="https://github.com/exiftool/exiftool/issues/503">github #503</a>)
+<li>Added ability to delete C2PA metadata from GIF images (<a href="https://github.com/exiftool/exiftool/issues/515">github #515</a>)
+<li>Decode more Canon tags (thanks Peter Wem <a href="https://github.com/exiftool/exiftool/issues/510">github #510</a>, <a href="https://github.com/exiftool/exiftool/issues/511">#511</a>, <a href="https://github.com/exiftool/exiftool/issues/512">#512</a>)
+<li>Decode more Red tags (<a href="https://github.com/exiftool/exiftool/issues/443">github #443</a>)
+<li>Fixed crash introduced in 13.60 when trying to delete then recreate EXIF in
+    a Xiaomi HEIC file (<a href="https://github.com/exiftool/exiftool/issues/485">github #485</a>)
+</ul>
+
+<a name='v13.61'><b>Nov. 5, 2026 - Version 13.61</b></a>
+<ul>
+<li>Added a new Olympus CameraType (thanks Herb <a href="https://github.com/exiftool/exiftool/issues/502">github #502</a>)
+<li>Added arg_files/audio2itemlist.args to the distribution (<a href="https://github.com/exiftool/exiftool/issues/497">github #497</a>)
+<li>Decode some more Canon tags (<a href="https://github.com/exiftool/exiftool/issues/505">github #505</a>, <a href="https://github.com/exiftool/exiftool/issues/506">#506</a>, <a href="https://github.com/exiftool/exiftool/issues/507">#507</a>)
+<li>Recognize the SlimHEIF mif3 file type (<a href="https://github.com/exiftool/exiftool/issues/503">github #503</a>)
+<li>Changed DJI NRSetting tag name to NoiseReduction for consistency
+<li>Patched issue where a corrupted FLIF file could cause a hang (<a href="https://github.com/exiftool/exiftool/issues/500">github #500</a>)
+<li>Patched to avoid backward seek on empty QuickTime atom (<a href="https://github.com/exiftool/exiftool/issues/482">github #482</a>)
+<li>Patched compatibility issue with Sony Imaging Edge applications when writing
+    ARW files (<a href="https://github.com/exiftool/exiftool/issues/465">github #465</a>)
+<li>Patched a few places where corrupt metadata could result in excessive memory
+    usage
+<li>Fixed performance issue when using -j on a file with large binary tag values
+(<a href="https://github.com/exiftool/exiftool/issues/496">github #496</a>)
+</ul>
+
+<a name='v13.60'><b>Oct. 28, 2026 - Version 13.60</b></a>
+<ul>
+<li>Added definitions for the new Exif for XMP tags
+<li>Added support for the Pentax KF (thanks Karsten Geiselmann)
+<li>Added warning for possibly corrupted IFD if the first entry has a bad format
+<li>Added a few new FujiFilm AdvancedFilter values (<a href="https://github.com/exiftool/exiftool/issues/454">github #454</a>)
+<li>Added some new FujiFilm GrainEffectRoughness values (<a href="https://github.com/exiftool/exiftool/issues/455">github #455</a>)
+<li>Added missing values for EXIF NoiseReduction (<a href="https://github.com/exiftool/exiftool/issues/416">github #416</a>)
+<li>Added some new Canon and Nikon LensIDs (<a href="https://github.com/exiftool/exiftool/issues/415">github #415</a>, <a href="https://github.com/exiftool/exiftool/issues/418">#418</a>, <a href="https://github.com/exiftool/exiftool/issues/486">#486</a>)
+<li>Added support for reading RED XE R3D files (<a href="https://github.com/exiftool/exiftool/issues/443">github #443</a>)
+<li>Decode some new Canon tags (<a href="https://github.com/exiftool/exiftool/issues/400">github #400</a>, <a href="https://github.com/exiftool/exiftool/issues/464">#464</a>, <a href="https://github.com/exiftool/exiftool/issues/488">#488</a>, <a href="https://github.com/exiftool/exiftool/issues/490">#490</a>)
+<li>Decode a new tag for the Ricoh GR IV Monochrome, and add a few other values
+<li>Decode a few new Garmin FIT tags
+<li>Decode a new Nikon NCTG tag (thanks Wade Tregaskis)
+<li>Decode more DJI protobuf tags (thanks Alexey Dogaev)
+<li>Decode timed GPS for more DJI models (<a href="https://github.com/exiftool/exiftool/issues/412">github #412</a>, <a href="https://github.com/exiftool/exiftool/issues/436">#436</a>, <a href="https://github.com/exiftool/exiftool/issues/440">#440</a>)
+<li>Decode HEIC stereo image information (<a href="https://github.com/exiftool/exiftool/issues/480">github #480</a>)
+<li>Decode timed GPS for another dashcam (<a href="https://github.com/exiftool/exiftool/issues/487">github #487</a>)
+<li>Decode more tags for the Ricoh GR IV Monochrome (<a href="https://github.com/exiftool/exiftool/issues/461">github #461</a>)
+<li>Decode Olympus WhiteBalanceFineTune (<a href="https://github.com/exiftool/exiftool/issues/462">github #462</a>)
+<li>Decode ShutterCount for some firmware versions of the Canon EOS RP
+<li>Extract APP2 PreviewImage from EXIF data of Xiaomi HEIC files
+<li>Improved handling of Canon CameraInfo firmware versions
+<li>Relaxed PDF parsing to accept some questionable XREF tables (<a href="https://github.com/exiftool/exiftool/issues/481">github #481</a>)
+<li>Disambiguate Garmin FIT developer messages which result in the same tag name
+    (<a href="https://github.com/exiftool/exiftool/issues/463">github #463</a>)
+<li>Update for Nikon Z6iii firmware 2.0 (thanks Warren Hatch)
+<li>Lowered priority of Composite:ISO for Canon MP4 videos (<a href="https://github.com/exiftool/exiftool/issues/431">github #431</a>)
+<li>Removed goto statements from Geotag.pm to make JavaScript translation easier
+<li>Patched to fix html injection issue in -htmlDump feature (<a href="https://github.com/exiftool/exiftool/issues/444">github #444</a>)
+<li>Patched to recognized LigoGPS trailer with different marker (<a href="https://github.com/exiftool/exiftool/issues/470">github #470</a>)
+<li>Patched to avoid hang when using -stay_open and piping arguments from stdin
+    if the pipe is closed (<a href="https://github.com/exiftool/exiftool/issues/458">github #458</a>)
+<li>Patched to fix conversion of ModelReleaseYear for new Sony ILCE-1M2 firmware
+<li>Patched potential deep recursion when reading malformed PGF file
+<li>Patched potential crash issue when reading GM PDR metadata
+<li>Fixed issue where extraneous non-EXIF APP segments weren't handled properly
+    in the EXIF data of Xiaomi HEIC files (<a href="https://github.com/exiftool/exiftool/issues/485">github #485</a>)
+<li>Fixed potential "pointer references previous directory" error when
+    processing some PNG images (<a href="https://github.com/exiftool/exiftool/issues/453">github #453</a>)
+<li>Fixed problem where Samsung HEIC motion-photo images weren't recognized as
+    motion photo after editing with ExifTool ('sefd' atom must come last). 
+    Re-editing with this version of ExifTool will repair any damaged files
+<li>Fixed failed Garmin test on some systems (<a href="https://github.com/exiftool/exiftool/issues/423">github #423</a>)
+<li>Fixed hang issue when reading truncated Geolocation database (<a href="https://github.com/exiftool/exiftool/issues/495">github #495</a>)
+<li>API Changes:
+    <ul>
+    <li>Added <a href="ExifTool.html#QuickTimeUndLang">QuickTimeUndLang</a> option (<a href="https://github.com/exiftool/exiftool/issues/451">github #451</a>)
+    </ul>
+</ul>
+
+<a name='v13.59'><b>May 27, 2026 - Version 13.59</b></a>
+<ul>
+<li>Security update
+<li>Added NewUUID <a href="TagNames/Extra.html">Extra tag</a> (thanks Daniel Dumitriu, <a href="https://github.com/exiftool/exiftool/issues/421">github #421</a>)
+<li>Added a new Canon RF lens (thanks Norbert Wasser)
+<li>Added config_files/novelty.config to the distribution (<a href="https://github.com/exiftool/exiftool/issues/422">github #422</a>)
+<li>Decode tags from the Sony ILCE-7RM6 (thanks Jos Roost)
+<li>Decode a new FujiFilm tag (thanks Iliah Borg)
+<li>Decode a few more DJI protobuf tags
+<li>Decode a new Ricoh Pentax tag
+<li>Issue Error instead of Warning when writing XMP with some problems which
+    could cause loss of data
+<li>Improved error message when reading wrongly encoded CSV or JSON file
+<li>Enhanced -config option to allow piped input with "-config -"
+<li>Enhanced -validate option to do more strict checking of EXIF-for-XMP tags
+<li>Patched -sort option avoid inconsistent output ordering of same-named tags
+<li>Patched Composite SubSec date/time tags to specify the EXIF group for the
+    SubSec and OffsetTime tags upon which they are based (avoids non-standard
+    XMP tags from being incorrectly used here)
+<li>Fixed bug in -diff feature when finding differences for specific tags and a
+    specified tag was missing from the source file
+</ul>
+
+<a name='v13.58'><b>May 5, 2026 - Version 13.58</b></a>
+<ul>
+<li>Added a few new Nikon Z lenses (thanks Warren Hatch)
+<li>Added a few new QuickTime MajorBrand values (thanks Herb)
+<li>Added a new RAFCompression value
+<li>Added undocumented -eh option (alias for -E/-escapeHTML)
+<li>Decode timed GPS from INNOVV N2 TS videos
+<li>Improved decoding of Canon ColorData for some models (thanks Iliah Borg)
+<li>Changed the name of the RAFVersion tag to FirmwareVersion
+<li>Removed conversion for Garmin FIT DeviceIndex values
+<li>Properly parse XML CDATA and comment sections
+<li>Fixed issue which could cause failed Garmin test on some systems
+</ul>
+
+<a name='v13.57'><b>Apr. 17, 2026 - Version 13.57</b></a>
+<ul>
+<li>Added print conversions for Garmin FIT enum tags
+<li>Decode a number of undocumented Garmin FIT tags
+<li>Reverted XML patch of 13.56 which broke structured output for XMP files with
+    an XML header
+</ul>
+
+<a name='v13.56'><b>Apr. 15, 2026 - Version 13.56</b> - "Exif 3.1"</a>
+<ul>
+<li>Added new tags of the Exif 3.1 specification
+<li>Added ability to geotag directly from any supported file(s) containing GPS
+<li>Added read support for <a href="TagNames/Garmin.html">Garmin FIT files</a>, and the ability to use them with
+    the -geotag option
+<li>Added a new Panasonic AFAreaMode (thanks Andrew)
+<li>Decode maker notes from newer FLIR cameras (<a href="https://github.com/exiftool/exiftool/issues/408">github #408</a>)
+<li>Improved config_files/local_time.config to add LocalTag UserParam feature
+<li>Updated Compression value re-purposed by GoPro (<a href="https://github.com/exiftool/exiftool/issues/411">github #411</a>)
+<li>Allow a few more different characters in the Windows -progress title string
+<li>Avoid trying to return structured information from XML files
+<li>Patched bug when reading QuickTime MTDT metadata (thanks Thurein Oo)
+<li>API Changes:
+    <ul>
+    <li>Enhanced GetValue so input tag name is no longer case sensitive
+    </ul>
+</ul>
 
 <a name='v13.55'><b>Apr. 7, 2026 - Version 13.55</b></a> <span class=grn>(production release)</span>
 <ul>
@@ -84,7 +288,7 @@ considered development releases, and are not uploaded to <a href="https://metacp
 
 <a name='v13.50'><b>Feb. 7, 2026 - Version 13.50</b></a> <span class=grn>(production release)</span>
 <ul>
-<li>Security update (MacOS only, thanks Tay Kiat Loong)
+<li>Security update (MacOS only)
 <li>Added a few new Sony lenses (thanks Jos Roost)
 <li>Added a couple of new Canon lenses (thanks Norbert Wasser)
 <li>Decode another Samsung trailer tag
@@ -92,221 +296,6 @@ considered development releases, and are not uploaded to <a href="https://metacp
 <li>Updated Sony maker note decoding for the ILCE-7M5 (thanks Jos Roost)
 <li>Fixed -list options so reading image files beforehand doesn't add tags to
     the output when running multiple commands using the -execute feature
-</ul>
-
-<a name='v13.49'><b>Feb. 3, 2026 - Version 13.49</b></a>
-<ul>
-<li>Decode a couple of new Samsung trailer tags
-<li>Disabled decoding of MenuSettings for the Nikon Z6III firmware 2.0 until the
-    changes can be worked through in detail
-<li>Fixed problem where Google Photos had problems displaying ExifTool-edited
-    HEIC MotionPhoto images.  Files written by older versions of ExifTool may be
-    repaired by re-writing with 13.49 or later
-</ul>
-
-<a name='v13.48'><b>Jan. 31, 2026 - Version 13.48</b></a>
-<ul>
-<li>Added a new Nikon LensID (<a href="https://github.com/exiftool/exiftool/issues/385">github #385</a>)
-<li>Added support for quoted entries in input -geotag CSV files
-<li>Fixed decoding of Nikon Z6III menu settings for firmware 2.0 update
-<li>Fixed -fast2 to avoid processing maker notes in some QuickTime-based files
-<li>Fixed bug introduced in version 13.46 where some tags may be associated with
-    the next fix when geotagging from GPX files
-</ul>
-
-<a name='v13.47'><b>Jan. 27, 2026 - Version 13.47</b></a>
-<ul>
-<li>Enhanced -fast option to avoid scanning QuickTime MediaData for metadata
-    (improves performance when reading CR3 files from slow media, <a href="https://github.com/exiftool/exiftool/issues/384">github #384</a>)
-    and -fast2 to avoid reading HDRP maker notes
-<li>Fixed hang problem when reading HDRPMakerNotes from some Google phones
-<li>API Changes:
-    <ul>
-    <li>Added CSV support to <a href="ExifTool.html#GeoUserTag">GeoUserTag</a> option
-    </ul>
-</ul>
-
-<a name='v13.46'><b>Jan. 25, 2026 - Version 13.46</b></a>
-<ul>
-<li>Added a new Pentax LensType
-<li>Decode some new Canon tags (<a href="https://github.com/exiftool/exiftool/issues/380">github #380</a>)
-<li>Renamed a newly added Canon tag (thanks Martin Chv&aacute;tal)
-<li>Improved identification of Canon RF lenses in edited images when an extender
-    was used
-<li>Changed description of FocalLength35efl to add "35mm Equiv"
-<li>Patched -validate option to recognize DNG 1.7.1 tags
-<li>Patched to remove maker note error/warning when writing files from some
-    Google phones (<a href="https://github.com/exiftool/exiftool/issues/377">github #377</a>)
-<li>Patched to improve warning for corrupted HEIC files downloaded from
-    heic.digital, and added ability to delete this garbage when writing
-    (<a href="https://github.com/exiftool/exiftool/issues/361">github #361</a> and <a href="https://github.com/exiftool/exiftool/issues/378">#378</a>)
-<li>Fixed minor error when writing some DJI DNG files
-<li>API Changes:
-    <ul>
-    <li>Added <a href="ExifTool.html#GeoUserTag">GeoUserTag</a> option
-    </ul>
-</ul>
-
-<a name='v13.45'><b>Dec. 26, 2025 - Version 13.45</b></a>
-<ul>
-<li>Added a number of new values for some Sony tags (thanks Milo&scaron; Komar&ccaron;evi&cacute;)
-<li>Added a few new button functions for the Nikon Z9 (thanks Warren Hatch)
-<li>Added some Nikon subject detection values (thanks Warren Hatch)
-<li>Added a new Canon SubjectSwitching value
-<li>Decode Ricoh APP7 maker notes
-<li>Patched to allow a specific PreviewImage to be written to a DNG file
-    containing multiple previews
-<li>Fixed bug reading large Protobuf integers on 32-bit systems (<a href="https://github.com/exiftool/exiftool/issues/373">github #373</a>)
-<li>Fixed minor error when writing some DJI DNG files
-<li>API Changes:
-    <ul>
-    <li>Added <a href="ExifTool.html#SystemTimeRes">SystemTimeRes</a> option
-    </ul>
-</ul>
-
-<a name='v13.44'><b>Dec. 15, 2025 - Version 13.44</b></a> <span class=grn>(production release)</span>
-<ul>
-<li>Added read support for <a href="TagNames/Kandao.html">Kandao KVAR</a> files
-<li>Added a few new Panasonic tags (<a href="https://github.com/exiftool/exiftool/issues/365">github #365</a>)
-<li>Added a new XMP-crs tag
-<li>Added a few new Matroska tags</li>
-<li>Added a few values related to the new RAW file types for the Sony ILCE-7M5
-    (thanks Milo&scaron; Komar&ccaron;evi&cacute;)
-<li>Decode a few new PhaseOne tags (<a href="https://github.com/exiftool/exiftool/issues/372">github #372</a>)
-<li>Decode timed GPS and other metadata from Kandao MP4 videos
-<li>Improvements to family 1 and 5 groups for tags in Matroska videos, and
-    prioritize top-level tags when duplicates exist
-<li>Assume a default TimecodeScale of 1ms for MKV videos
-<li>Patched to avoid runtime warning when parsing corrupted QuickTime data
-    (thanks Neal Krawetz)
-<li>Fixed decoding of ShutterCount for Sony ILCE-7M5  (<a href="https://github.com/exiftool/exiftool/issues/369">github #369</a>)
-</ul>
-
-<a name='v13.43'><b>Dec. 4, 2025 - Version 13.43</b></a>
-<ul>
-<li>Added support for a couple of new Android QuickTime Keys tags
-<li>Added date/time conversion for RIFF DateCreated
-<li>Added ability to read/write (but not create/delete) the HEIF Mirroring tag
-<li>Added a new SonyModelID
-<li>Added a new Canon LensType (thanks Matthias)
-<li>Decode ShutterCount for the Canon EOS R6 Mark III
-<li>Decode another Samsung trailer tag
-<li>Convert invalid Panasonic AFPointPosition to 'n/a'
-<li>Fixed issue extracting timed GPS from some Wolfbox G900 MP4 videos
-</ul>
-
-<a name='v13.42'><b>Nov. 17, 2025 - Version 13.42</b></a>
-<ul>
-<li>Added warning if tag arguments come before -csv= or -json= in a command
-<li>Added a new CanonModelID and RFLensType (thanks Norbert Wasser)
-<li>Added ability to read XML as a block from Sony MP4 videos
-<li>Added "EOS" to the R5 Mark II CanonModelID string
-<li>Decode ReEditData in Samsung trailer
-<li>Decode a couple more Sony rtmd tags from MP4 videos
-<li>Tolerate some types of trailer corruption as caused by Samsung Gallery
-<li>Restrict decoding of MetaImageSize to HEIC files only
-<li>Fixed issue writing Keys tags to Sony PMW-EX1R videos
-<li>Fixed behaviour of CSV/JSON import when specifying tags to import into an
-    existing list, or when importing ValueConv values (ie. "TAG#"), or when
-    specifying a group name of "All"
-</ul>
-
-<a name='v13.41'><b>Nov. 5, 2025 - Version 13.41</b></a>
-<ul>
-<li>Added a new Canon LensType
-<li>Added <a href="TagNames/Extra.html">Extra</a> MakerNoteByteOrder tag
-<li>Added byte-order indication to the -v3 output for EXIF and BinaryData
-    directories
-<li>Added a new Panasonic/Olympus LensType (<a href="https://github.com/exiftool/exiftool/issues/363">github #363</a>)
-<li>Added a new ProfileCMMType value (thanks Herb)
-<li>Extract EnvironmentTarget from LNK files (<a href="https://github.com/exiftool/exiftool/issues/362">github #362</a>)
-<li>Extract HighlightMarkers from DJI videos
-<li>Decode another Red tag
-<li>Recognize LRF file extension
-<li>Updated CanonColorData decoding for the R50V
-<li>Enhanced -csv= and -json= database import options to support full
-    redirection and advanced formatting expressions
-<li>Require tags to be specified after the corresponding -csv= or -json= option
-    when importing specific tags from a database
-<li>Fixed problem reading R3D images from the Red Komodo
-</ul>
-
-<a name='v13.40'><b>Oct. 24, 2025 - Version 13.40</b></a>
-<ul>
-<li>Added read support for WOFF and WOFF2 font files (<a href="https://github.com/exiftool/exiftool/issues/358">github #358</a>)
-<li>Added read support for Windows .URL files
-<li>Added new XMP-iptcExt generative AI tags (thanks IPTC)
-<li>Added config_files/local_time.config to the full distribution
-<li>Enhanced CSV import to allow SourceFile entries with a different case
-</ul>
-
-<a name='v13.39'><b>Oct. 15, 2025 - Version 13.39</b></a>
-<ul>
-<li>Added a few new Sony lens types and improved support for a few new cameras
-    (thanks Jos Roost)
-<li>Added a new Olympus LensType (thanks Karsten Gieselmann)
-<li>Added some new Pentax PictureMode values (thanks Karsten Gieselmann)
-<li>Decode GPS from a number of new DJI protobuf formats (thanks Juan Irache,
-    <a href="https://github.com/exiftool/exiftool/pull/355">github #355</a>)
-<li>Improved identification of M4A audio files (<a href="https://github.com/exiftool/exiftool/issues/80">github #80</a>)
-<li>Properly recognize VSDX files (<a href="https://github.com/exiftool/exiftool/issues/357">github #357</a>)
-<li>Patched to use date from the previous RMC sentence when missing an RMC
-    sentence in timed GPS from the buggy NextBase 662GW
-<li>API Changes:
-    <ul>
-    <li>Added <a href="ExifTool.html#GeoHPosErr">GeoHPosErr</a> option to set GPSHPositioningError when geotagging
-    </ul>
-</ul>
-
-<a name='v13.38'><b>Sept. 30, 2025 - Version 13.38</b></a>
-<ul>
-<li>Added read support for DSF audio files (<a href="https://github.com/exiftool/exiftool/issues/331">github #331</a>)
-<li>Decode a couple more GoPro tags
-<li>Improved WavPack audio file support to recognize the WVP extension and
-    extract more than just RIFF metadata
-<li>Updated Sony decoding for the ILCE-6400A (thanks Jos Roost)
-<li>Set family 0 group name to "Composite" for approximated GPSDateTime in timed
-    video metadata
-<li>Patched to recognize M2TS videos which begin in the middle of a packet
-<li>Patched to attempt reading XMP which has an invalid encoding (<a href="https://github.com/exiftool/exiftool/issues/348">github #348</a>)
-<li>Patched to avoid possible runtime warning when reading a EXE file with
-    corrupt resources (<a href="https://github.com/exiftool/exiftool/issues/354">github #354</a>)
-<li>Fixed typo in a GoPro tag name
-</ul>
-
-<a name='v13.37'><b>Sept. 22, 2025 - Version 13.37</b></a>
-<ul>
-<li>Added support for geotagging from Columbus GPS logger CSV files
-<li>Added some new Canon, Sony and Olympus lenses (thanks Hubert Figui&egrave;re,
-    <a href="https://github.com/exiftool/exiftool/issues/352">github #352</a> and Jos Roost)
-<li>Added new Canon RFLensType and CanonModelID values (thanks Norbert Wasser
-    and Hubert Figui&egrave;re, <a href="https://github.com/exiftool/exiftool/issues/350">github #350</a>)
-<li>Added a new FujiFilm FaceElementType value
-<li>Decode <a href="TagNames/Google.html#HDRPMakerNote">Google HDRP maker notes</a> (both text and Protobuf formats)
-<li>Decode Reconyx MicroFire and Hyperfire 4K maker notes (thanks Reconyx)
-<li>Decode a number of new Canon and Pentax tags and add a number of new values
-    (thanks Karsten Gieselmann)
-<li>Decode maker notes from Ricoh GR III videos
-<li>Decode a new Sony tag (thanks Jos Roost)
-<li>Raised size limit on QuickTime atoms extracted for the -ee option, and added
-    a minor warning and allow bypassing with the -m option if over this limit
-<li>Minor change to verbose output for XMP metadata
-<li>Fixed possible hang/crash when reading Windows executables (<a href="https://github.com/exiftool/exiftool/issues/351">github #351</a>)
-<li>Fixed incorrect FujiFilm PanoramaDirection values
-<li>API Changes:
-    <ul>
-    <li>Fixed <a href="ExifTool.html#GeoDir">GeoDir</a> option so alternate languages are loaded properly when a
-        relative path is specified
-    </ul>
-</ul>
-
-<a name='v13.36'><b>Sept. 9, 2025 - Version 13.36</b></a> <span class=grn>(production release)</span>
-<ul>
-<li>Added a new Nikon LensID (thanks Max, <a href="https://github.com/exiftool/exiftool/issues/345">github #345</a>)
-<li>Added new Sony and Pentax camera ID's (thanks Hubert Figui&egrave;re, <a href="https://github.com/exiftool/exiftool/issues/347">github #347</a>)
-<li>Tolerate 'junk' after 'WAVE' chunk in LA, PAC, OFR and WV audio files
-<li>Use gnu tar 1.35 to build the .tar.gz distribution package (versions
-    13.31-13.35 used bsdtar 3.5.3, and earlier versions used bsdtar 2.8.3)
 </ul>
 
 <a name='ancient' href="ancient_history.html"><b>History of older versions</b> (back to Nov. 19, 2003 - Version 1.00) --&gt;</a><br><br>

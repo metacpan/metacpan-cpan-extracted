@@ -15,7 +15,7 @@ my %WriteMakefileArgs = (
         'ExtUtils::MakeMaker' => '0',
     },
     PREREQ_PM => {
-        'Logic::Relational' => '0.04',
+        'Logic::Relational' => '0.10',
         'MCP'               => '0.15',
         'JSON::PP'          => '0',
         'Getopt::Long'      => '0',

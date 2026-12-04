@@ -18,7 +18,7 @@ __END__
 
 =head1 NAME
 
-decode - private built-in command wrapper for Developer Dashboard
+decode - turn dashboard tokens back into readable text (d2 decode)
 
 =head1 SYNOPSIS
 

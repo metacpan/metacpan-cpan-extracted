@@ -19,7 +19,7 @@ WriteMakefile(
 	((defined($ExtUtils::MakeMaker::VERSION) && ($ExtUtils::MakeMaker::VERSION >= 6.3002))
 		? ('LICENSE'=> 'gpl_2')
 		: ()),
-	MIN_PERL_VERSION => '5.10.0',
+	MIN_PERL_VERSION => '5.26.0',	# Params::Validate::Strict 0.40 onwards needs 5.26
 	PL_FILES => {},
 	CONFIGURE_REQUIRES => {
 		'ExtUtils::MakeMaker' => 6.64,	# Minimum version for TEST_REQUIRES

@@ -16,7 +16,7 @@ use Readonly ();
 # _send is private to this package (see Log::Abstraction)
 use Sub::Private 0.07 { mode => 'enforce' };
 
-our $VERSION = '0.40';
+our $VERSION = '0.42';
 
 # Default path to the journald native-protocol socket on systemd systems
 Readonly::Scalar my $DEFAULT_SOCKET => '/run/systemd/journal/socket';
@@ -40,7 +40,7 @@ Log::Abstraction::Backend::Journald - send messages to the systemd journal
 
 =head1 VERSION
 
-0.40
+0.42
 
 =head1 DESCRIPTION
 
@@ -123,10 +123,13 @@ sub emit {
 	# Carp only on the first failure, so that a system without journald
 	# (FreeBSD, macOS) isn't flooded with warnings; a later success re-arms
 	# the warning.
-	if(eval { $self->_send($self->{'socket'}, %entry); 1 }) {
+	if(eval { local $SIG{__DIE__}; $self->_send($self->{'socket'}, %entry); 1 }) {
 		delete $logger->{'_journald_failed'};
-	} elsif(!$logger->{'_journald_failed'}++) {
-		Carp::carp(ref($logger), ": journald send failed: $@");
+	} else {
+		my $error = $@;
+		if(!$logger->{'_journald_failed'}++) {
+			$self->_carp(ref($logger), ': journald send failed: ', $error);
+		}
 	}
 }
 

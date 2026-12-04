@@ -4,11 +4,10 @@ package GO::TermFinder;
 # Author      : Gavin Sherlock
 # Date Begun  : December 31st 2002
 
-# $Id: TermFinder.pm,v 1.52 2009/11/19 17:27:52 sherlock Exp $
 
 # License information (the MIT license)
 
-# Copyright (c) 2003-2006 Gavin Sherlock; Stanford University
+# Copyright (c) 2003-2006, 2026 Gavin Sherlock; Stanford University
 
 # Permission is hereby granted, free of charge, to any person
 # obtaining a copy of this software and associated documentation files
@@ -92,13 +91,14 @@ extremely improbable if the genes had simply been picked at random.
 use strict;
 use warnings;
 use diagnostics;
+use Scalar::Util qw(looks_like_number);
 
 use vars qw ($PACKAGE $VERSION $WARNINGS);
 
 use GO::Node;
 use GO::TermFinder::Native;
 
-$VERSION = '0.86';
+$VERSION = '0.90';
 $PACKAGE = 'GO::TermFinder';
 
 $WARNINGS = 1; # toggle this to zero if you don't want warnings
@@ -278,7 +278,11 @@ sub __checkAndStoreArgs{
 
     if (exists($args{'totalNumGenes'})){
 
-	$self->{$kArgs}{'totalNumGenes'} = $args{'totalNumGenes'};
+	my $size = $args{'totalNumGenes'};
+	die "totalNumGenes must be a nonnegative integer within native int range."
+	    unless defined($size) && !ref($size) && looks_like_number($size)
+	        && $size >= 0 && $size <= 2147483647 && $size == int($size);
+	$self->{$kArgs}{'totalNumGenes'} = $size;
 
     }
 
@@ -359,24 +363,12 @@ sub __init{
 
     if ($populationSize < $self->totalNumGenes){
 
-    	# if there are extra, entirely unannotated genes (indicated by
-    	# the total number of genes provided being greater than the
-    	# number that existed in the annotation provider), we must
-    	# make sure that it's treated that they will at least be
-    	# annotated to the root (Gene Ontology), and its immediate
-    	# child (which is the name of the Ontology, eg
-    	# Biological_process, Molecular_function, and
-    	# Cellular_component), and the 'unannotated' node
-
-	# so simply add extra annotations
+	# Extra unannotated genes count toward the ontology root and the
+	# unannotated node.
 
 	my $rootNodeId  = $self->__ontologyProvider->rootNode->goid;
 	
-	my $childNodeId = ($self->__ontologyProvider->rootNode->childNodes())[0]->goid;
-
 	$totalNodeCounts->{$rootNodeId} = $self->totalNumGenes;
-
-	$totalNodeCounts->{$childNodeId} += ($self->totalNumGenes - $populationSize);
 
 	$totalNodeCounts->{$kUnannotatedNode->goid} += ($self->totalNumGenes - $populationSize);
 
@@ -518,16 +510,38 @@ able to retrieve it.  What it does mean is that you can determine if
 the predominant feature of a set of genes is that they have no
 annotation.
 
-If more genes are provided that have been indicated exist in the
-genome (as provided during object construction), then an error message
-will be printed out, and an empty list will be returned.
+=head2 Obsolete and unrecognized GO identifiers
 
-In addition, it is possible that for a small list of genes, that no
-hypotheses will be tested - in this case, those genes will only have
-annotated nodes with a count of 1, other than the Gene_Ontology node
-itself, and the node corresponding to the aspect of the ontology.
-Neither of these are considered for p-value testing, as a priori they
-must have a p-value of 1.
+The Gene Ontology and its associated annotation files are updated
+independently. Consequently, annotation files may contain GO
+identifiers that are not present in the supplied ontology.
+
+Annotations to obsolete or otherwise unrecognized GO identifiers
+are silently ignored. The associated genes remain eligible for
+inclusion in the background population, and any other valid
+annotations associated with those genes are retained.
+
+Genes for which no valid annotations remain in the selected
+ontology aspect are treated as unannotated in that aspect.
+
+Alternative GO identifiers are resolved to their primary
+identifiers, ensuring that annotations to primary and alternative
+identifiers are counted together.
+
+Obsolete GO identifiers are not automatically mapped to suggested
+replacement terms.
+
+For maximum annotation coverage and reproducibility, users are
+encouraged to use ontology and annotation files from the same
+GO release.
+
+If the resolved query is larger than the background population,
+an empty list is returned and a diagnostic is printed when warnings
+are enabled.
+
+A term must have at least two query hits to be tested. The synthetic
+Gene_Ontology root is excluded. The aspect root can be tested when
+at least two query genes are directly annotated to it.
 
 MULTIPLE HYPOTHESIS CORRECTION
 
@@ -539,11 +553,8 @@ are:
 
 bonferroni, none, simulation
 
- : 'bonferroni' will correct the p-values by using as the correction
-    factor the total number of nodes to which the provided list of
-    genes are annotated, either directly or indirectly, excepting any
-    nodes that are annotated only once in the background distribution,
-    as, a priori, these cannot be overrepresented.
+ : 'bonferroni' multiplies each p-value by the number of hypotheses
+    tested and caps the result at one.
 
  : 'none' will perform no multiple hypothesis correction
 
@@ -632,7 +643,10 @@ population.\n\n", join("\n", @discardedGenes), "\n\n";
 
     # let's check that they have provided the required information
 
-    $self->__checkAndStoreFindTermsArgs(%args);
+    unless ($self->__checkAndStoreFindTermsArgs(%args)){
+	$self->{$kPvalues} = [];
+	return ();
+    }
     
     # now we determine all the count for direct and indirect
     # annotations for the provided list of genes.
@@ -847,12 +861,13 @@ sub __checkAndStoreFindTermsArgs{
 
 	}
 
-	return (); # simply return an empty list
+	return 0;
 
     }
 
 
 
+    return 1;
 }
 
 #####################################################################
@@ -1119,6 +1134,9 @@ sub __determineDatabaseIdsFromGenes{
 		
 		}
 
+		$genes{$gene} = undef;
+		next;
+
 	    }
 	    
 	}else{
@@ -1334,35 +1352,34 @@ sub __allGOIDsForDatabaseId{
 	foreach my $goid (@{$self->__annotationProvider->goIdsByDatabaseId(databaseId => $databaseId,
 									   aspect     => $self->aspect)}){
 
-	    # just in case an annotation is to a goid not present in the ontology
+	    # Resolve the GO identifier to its ontology node.
+	    # Annotations to obsolete or otherwise unrecognized GO
+	    # identifiers are silently ignored, as ontology and
+	    # annotation releases may not be synchronized.
 
-	    if (!$self->__ontologyProvider->nodeFromId($goid)){
+	    my $node = $self->__ontologyProvider->nodeFromId($goid);
 
-		if ($WARNINGS){
+	    next unless $node;
 
-		    print STDERR "\nWarning : $goid, used to annotate $databaseId with an aspect of ".$self->aspect.", does not appear in the provided ontology.\n";
-		    
-		}
-		    
-		# don't record annotations to this goid
+	    # Use the primary GO identifier, ensuring that annotations
+	    # to primary and alternative identifiers are counted
+	    # together.
 
-		next;
+	    my $primaryGoid = $node->goid;
 
-	    }
+	    # Record the primary GO identifier and its ancestors.
 
-	    # record the goid and its ancestors
+	    $goids{$primaryGoid} = undef;
 
-	    $goids{$goid} = undef;
-
-	    foreach my $ancestor ($self->__ontologyProvider->nodeFromId($goid)->ancestors){
+	    foreach my $ancestor ($node->ancestors){
 
 		$goids{$ancestor->goid} = undef;
 
 	    }
 
-	    # record in the self object if it's directly annotated to the aspectId
+	    # Record direct annotation to the aspect node.
 
-	    if ($goid eq $aspectId){
+	    if ($primaryGoid eq $aspectId){
 
 		$self->{$kDirectAnnotationToAspect}{$databaseId} = undef;
 
@@ -1408,10 +1425,8 @@ sub __calculatePValues{
 
 	next if ($goid eq $rootGoid);
 
-	# skip any that has only one (or zero - could happen for the
-	# aspect goid, as we replaced its counts) annotation in the
-	# background distribution, as by definition these cannot be
-	# overrepresented
+	# Test only terms annotated to at least two query genes.
+	# Direct-only counting can leave the aspect root with zero hits.
 
 	next if ($self->__numAnnotationsToGoId($goid) <= 1);
 
@@ -1572,10 +1587,11 @@ sub __correctPvaluesBybonferroni{
 
     my $correctionFactor = scalar(@{$self->{$kPvalues}});
 
-    # no correction needs to be done if there is 0 or 1 hypotheses
-    # that were tested
+    # Populate CORRECTED_PVALUE even when only one hypothesis was
+    # tested, in which case the corrected and uncorrected p-values are
+    # identical.
 
-    if ($correctionFactor > 1){
+    if ($correctionFactor >= 1){
 
 	# simply go through each hypothesis and calculate the corrected
 	# p-value by multiplying the uncorrected p-value by the number of
@@ -1742,7 +1758,7 @@ sub __restoreVariables{
 
     my ($self, $hashRef) = @_;
 
-    foreach my $key (%{$hashRef}){
+    foreach my $key (keys %{$hashRef}){
 
       $self->{$key} = $hashRef->{$key};
 
@@ -1771,7 +1787,9 @@ sub __samplingPopulation{
 
     if ($self->__isUsingPopulation){
 
-	@names = @{$self->__population};
+	# Resolve aliases and duplicates exactly as for the background counts.
+	my ($ids) = $self->__determineDatabaseIdsFromGenes($self->__population);
+	@names = @{$ids};
 
     }else{
 
@@ -1826,19 +1844,10 @@ sub __runOneSimulation{
 
     my $listRef = $self->__listOfRandomGenes($namesRef, $numGenes, $populationSize);	
 
-    # now we have a list of genes, we can findTerms for them
-	
-    # however, we have to make sure that for these guys, we attempt
-    # no p-value correction, otherwise we will infinitely recurse,
-    # and make sure that we don't ask to calculate the FDR
-    
-    my @pvals = $self->findTerms(genes        => $listRef,
-				 correction   => 'none',
-				 calculateFDR => 0);
-
-    # now return the hypotheses
-
-    return (@pvals);
+    $self->{$kDatabaseIds} = $listRef;
+    $self->{$kGoCounts} = $self->__buildHashRefOfAnnotations($listRef);
+    $self->__calculatePValues;
+    return $self->__pValues;
 
 }
 
@@ -1931,38 +1940,12 @@ sub __calculateFDR{
 
 	next if !@pvals;
 
-	# now we look at the best pvalue for the random genes, and
-	# determine whether it is more significant that any of the
-	# p-values generated for the real genes.  We will keep a count
-	# of how many times we see a p-value that is better than one
-	# calculated with the real genes, on a per simulation basis
-
-	# if we go through the p-values for the real nodes in reverse
-	# order (we reversed them above), then we can quit out of the
-	# loop as soon as we have a p-value better than the best one
-	# generated from the random genes
-
+	my $matched = 0;
+	my $numSimulated = scalar @pvals;
 	foreach my $realHypothesis (@realHypotheses){
-
-	    # count the number of nodes that this simulation has
-	    # generated a P_VALUE that is better than the P_VALUE for
-	    # the currently considered hypothesis.
-
-	    foreach my $pval (@pvals){
-
-		# finish considering this real hypothesis as soon as
-		# we see a pvalue that is worse from the simulated
-		# data
-
-		last if ($pval->{PVALUE} > $realHypothesis->{PVALUE});
-
-		# if we get here, our simulated pvalue must exceed the
-		# pvalue associated with the real hypothesis
-
-		$realHypothesis->{FDR_OBSERVATIONS}++;
-		
-	    }
-
+	    my $cutoff = $realHypothesis->{PVALUE};
+	    $matched++ while $matched < $numSimulated && $pvals[$matched]->{PVALUE} <= $cutoff;
+	    $realHypothesis->{FDR_OBSERVATIONS} += $matched if $matched;
 	}
 
     }
@@ -1974,7 +1957,15 @@ sub __calculateFDR{
     # real data.  We threshold this at a maximum of 1, as we can't
     # have a FDR of greater than 100%
 
+    my $numDiscoveries = 0;
     foreach (my $i = 0; $i < @realHypotheses; $i++){
+
+        # A p-value cutoff includes every member of a tie.
+        $numDiscoveries = $i + 1 if $numDiscoveries <= $i;
+        while ($numDiscoveries < @realHypotheses &&
+               $realHypotheses[$numDiscoveries]->{PVALUE} == $realHypotheses[$i]->{PVALUE}){
+            $numDiscoveries++;
+        }
 
 	if (exists $realHypotheses[$i]->{FDR_OBSERVATIONS}){
 
@@ -1984,7 +1975,7 @@ sub __calculateFDR{
 
 	    $realHypotheses[$i]->{FDR_OBSERVATIONS} /= $numSimulations;
 
-	    $realHypotheses[$i]->{FDR_RATE} = $realHypotheses[$i]->{FDR_OBSERVATIONS} / ($i + 1);
+	    $realHypotheses[$i]->{FDR_RATE} = $realHypotheses[$i]->{FDR_OBSERVATIONS} / $numDiscoveries;
 
 	    if ($realHypotheses[$i]->{FDR_RATE} > 1){
 
@@ -2009,7 +2000,7 @@ sub __calculateFDR{
 	# be chosen at this point, we can calculate the expected number of
 	# false positives, as the FDR x the number of hypotheses
 
-	$realHypotheses[$i]->{EXPECTED_FALSE_POSITIVES} = $realHypotheses[$i]->{FDR_RATE} * ($i+1);	
+	$realHypotheses[$i]->{EXPECTED_FALSE_POSITIVES} = $realHypotheses[$i]->{FDR_RATE} * $numDiscoveries;
 
     }
 
@@ -2041,6 +2032,7 @@ sub __addAnnotationsToPValues{
     # entry in the pValues array
 
     my %nodeToIndex;
+    my $aspectGoid = ($self->__ontologyProvider->rootNode->childNodes())[0]->goid;
 
     for (my $i = 0; $i < @{$self->{$kPvalues}}; $i++){
     
@@ -2057,6 +2049,7 @@ sub __addAnnotationsToPValues{
 	foreach my $goid (@{$self->__allGOIDsForDatabaseId($databaseId)}){
 	    
 	    next if (! exists $nodeToIndex{$goid}); # this node wasn't a hypothesis
+	    next if $goid eq $aspectGoid && !exists $self->{$kDirectAnnotationToAspect}{$databaseId};
 	    
 	    # if this goid was a hypothesis, we can annotate the
 	    # corresponding hypothesis with the gene
@@ -2123,8 +2116,8 @@ __END__
 
 =head1 Authors
 
-    Gavin Sherlock; sherlock@genome.stanford.edu
-    Elizabeth Boyle; ell@mit.edu
-    Ihab Awad; ihab@genome.stanford.edu
+    Gavin Sherlock; gsherloc@stanford.edu
+    Elizabeth Boyle
+    Ihab Awad
 
 =cut

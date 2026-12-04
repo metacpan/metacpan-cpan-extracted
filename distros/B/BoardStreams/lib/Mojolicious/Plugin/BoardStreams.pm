@@ -1,7 +1,7 @@
 package Mojolicious::Plugin::BoardStreams;
 use v5.44;
 
-our $VERSION = "v0.0.60";
+our $VERSION = "v0.0.61";
 
 use Mojo::Base 'Mojolicious::Plugin', -signatures;
 
@@ -16,7 +16,7 @@ sub register ($self, $app, $conf) {
     my $hub = BoardStreams::Hub->new(
         pg  => $pg,
         log => $app->log,
-        map { $_ => $conf->{$_} } grep { defined $conf->{$_} } qw(retention retry_delay heartbeat_interval identify listener_check_interval),
+        map { $_ => $conf->{$_} } grep { defined $conf->{$_} } qw(retention retry_delay heartbeat_interval identify listener_check_interval max_connections),
     );
     $app->helper(boardstreams => sub { $hub });
 

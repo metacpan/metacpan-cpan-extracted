@@ -1,7 +1,7 @@
 package Liveman;
 use common::sense;
 
-our $VERSION = "4.3";
+our $VERSION = "4.4";
 
 use File::Basename qw/dirname/;
 use File::Find::Wanted qw/find_wanted/;
@@ -16,7 +16,7 @@ use Liveman::Cpanfile;
 use Liveman::MinillaPod2Markdown;
 
 # Конструктор
-	sub new {
+sub new {
 	my $cls = shift;
 	my $self = bless {@_}, $cls;
 	delete $self->{files} if $self->{files} && !scalar @{$self->{files}};
@@ -29,14 +29,15 @@ sub test_path {
 	my ($self, $md) = @_;
 
 	my ($volume, $chains) = File::Spec->splitpath($md, 1);
-	my @dirs = File::Spec->splitdir($chains);
+	my @dirs = grep { length } File::Spec->splitdir($chains);
 
-	shift @dirs; # Удаляем lib
+	# Удаляем всё до последнего компонента lib включительно (работает и для абсолютных путей)
+	my $i = -1;
+	for(my $k = 0; $k < @dirs; $k++) { $i = $k if $dirs[$k] eq 'lib' }
+	$i >= 0 ? @dirs = @dirs[$i+1 .. $#dirs]: shift @dirs;
 	$dirs[$#dirs] =~ s!\.md$!\.t!;
 
-	my $md = File::Spec->catfile("t", map { lcfirst($_) =~ s/[A-Z]/"-" . lc $&/gre } @dirs);
-
-	$md
+	File::Spec->catfile("t", map { lcfirst($_) =~ s/[A-Z]/"-" . lc $&/gre } @dirs);
 }
 
 # Трансформирует md-файлы
@@ -83,9 +84,9 @@ sub transforms {
 	$self
 }
 
-# Эскейпинг для qr!!
+# Эскейпинг для qr{}
 sub _qr_esc($) {
-	$_[0] =~ s/!/\\!/gr
+	$_[0]
 }
 
 # Эскейпинг для строки в двойных кавычках
@@ -107,9 +108,8 @@ sub _to_testing {
 	my $expected = $x{expected};
 	my $q = _q_esc($line =~ s!\s*$!!r);
 	my $code = trim($x{code});
-
-	if($self->{'without-diff'}) {
-		my $qm = quotemeta $expected;
+	
+	if($self->{without_diff}) {
 		return do {
 			if(exists $x{is_deeply}) { "::is_deeply scalar do {$code}, scalar do {$expected}, '$q';\n" }
 			elsif(exists $x{is}) { "::is scalar do {$code}, scalar do {$expected}, '$q';\n" }
@@ -118,14 +118,14 @@ sub _to_testing {
 			elsif(exists $x{file}) { "{ my \$s = '${\_q_esc $x{file}}'; open my \$__f__, '<:encoding(UTF-8)', \$s or die \"Read \$s: \$!\"; my \$got = join '', <\$__f__>; close \$__f__; ::is \$got, '${\_q_esc $expected}', '$q' }\n" }
 			elsif(exists $x{like}) { "::like scalar do {$code}, qr{${\_qr_esc $expected}}, '$q';\n" }
 			elsif(exists $x{unlike}) { "::unlike scalar do {$code}, qr{${\_qr_esc $expected}}, '$q';\n" }
-			elsif(exists $x{qqbegins}) { "::like scalar do {$code}, qr{^${\_q_esc $qm}}, '$q';\n" }
-			elsif(exists $x{qqends}) { "::like scalar do {$code}, qr{${\_q_esc $qm}\$}, '$q';\n" }
-			elsif(exists $x{qqinners}) { "::like scalar do {$code}, qr{${\_q_esc $qm}}, '$q';\n" }
-			elsif(exists $x{begins}) { "::like scalar do {$code}, qr{^${\_q_esc $qm}}, '$q';\n" }
-			elsif(exists $x{ends}) { "::like scalar do {$code}, qr{${\_q_esc $qm}\$}, '$q';\n" }
-			elsif(exists $x{inners}) { "::like scalar do {$code}, qr{${\_q_esc $qm}}, '$q';\n" }
-			elsif(exists $x{error}) { "eval {$code}; ::like \$\@, qr{^${\_q_esc $qm}}, '$q';\n" }
-			elsif(exists $x{qqerror}) { "eval {$code}; ::like \$\@, qr{^${\_q_esc $qm}}, '$q';\n" }
+			elsif(exists $x{qqbegins}) { "::like scalar do {$code}, do { my \$e = \"${\_qq_esc $expected}\"; qr{^\\Q\$e\\E} }, '$q';\n" }
+			elsif(exists $x{qqends}) { "::like scalar do {$code}, do { my \$e = \"${\_qq_esc $expected}\"; qr{\\Q\$e\\E\$} }, '$q';\n" }
+			elsif(exists $x{qqinners}) { "::like scalar do {$code}, do { my \$e = \"${\_qq_esc $expected}\"; qr{\\Q\$e\\E} }, '$q';\n" }
+			elsif(exists $x{begins}) { "::like scalar do {$code}, do { my \$e = '${\_q_esc $expected}'; qr{^\\Q\$e\\E} }, '$q';\n" }
+			elsif(exists $x{ends}) { "::like scalar do {$code}, do { my \$e = '${\_q_esc $expected}'; qr{\\Q\$e\\E\$} }, '$q';\n" }
+			elsif(exists $x{inners}) { "::like scalar do {$code}, do { my \$e = '${\_q_esc $expected}'; qr{\\Q\$e\\E} }, '$q';\n" }
+			elsif(exists $x{error}) { "eval {$code}; ::like \$\@, do { my \$e = '${\_q_esc $expected}'; qr{^\\Q\$e\\E} }, '$q';\n" }
+			elsif(exists $x{qqerror}) { "eval {$code}; ::like \$\@, do { my \$e = \"${\_qq_esc $expected}\"; qr{^\\Q\$e\\E} }, '$q';\n" }
 			elsif(exists $x{qrerror}) { "eval {$code}; ::like \$\@, qr{${\_qr_esc $expected}}, '$q';\n" }
 			elsif(exists $x{unqrerror}) { "eval {$code}; ::unlike \$\@, qr{${\_qr_esc $expected}}, '$q';\n" }
 			else { # Что-то ужасное вырвалось на волю!
@@ -151,8 +151,8 @@ sub _to_testing {
 	elsif(exists $x{begins}) { "local (\$::_g0 = do {$code}, \$::_e0 = '${\_q_esc $expected}'); ::ok \$::_g0 =~ /^\${\\quotemeta \$::_e0}/, '$q' or ::diag ::_string_diff(\$::_g0, \$::_e0, 1); $clear\n" }
 	elsif(exists $x{ends}) { "local (\$::_g0 = do {$code}, \$::_e0 = '${\_q_esc $expected}'); ::ok \$::_g0 =~ /\${\\quotemeta \$::_e0}\$/, '$q' or ::diag ::_string_diff(\$::_g0, \$::_e0, -1); $clear\n" }
 	elsif(exists $x{inners}) { "local (\$::_g0 = do {$code}, \$::_e0 = '${\_q_esc $expected}'); ::ok \$::_g0 =~ quotemeta \$::_e0, '$q' or ::diag ::_string_diff(\$::_g0, \$::_e0, 0); $clear\n" }
-	elsif(exists $x{error}) { "eval {$code}; local (\$::_g0 = \$\@, \$::_e0 = '${\_q_esc $expected}'); ok defined(\$::_g0) && \$::_g0 =~ /^\${\\quotemeta \$::_e0}/, '$q' or ::diag ::_string_diff(\$::_g0, \$::_e0, 1); $clear\n" }
-	elsif(exists $x{qqerror}) { "eval {$code}; local (\$::_g0 = \$\@, \$::_e0 = \"${\_qq_esc $expected}\"); ok defined(\$::_g0) && \$::_g0 =~ /^\${\\quotemeta \$::_e0}/, '$q' or ::diag ::_string_diff(\$::_g0, \$::_e0, 1); $clear\n" }
+	elsif(exists $x{error}) { "eval {$code}; local (\$::_g0 = \$\@, \$::_e0 = do { my \$E = \"${\_q_esc $expected}\"; qr{^\\Q\$E\\E} }); ok defined(\$::_g0) && \$::_g0 =~ \$::_e0, '$q' or ::diag defined(\$::_g0)? \"Got:\$::_g0\": 'Got is undef'; $clear\n" }
+	elsif(exists $x{qqerror}) { "eval {$code}; local (\$::_g0 = \$\@, \$::_e0 = do { my \$E = \"$expected\"; qr{^\\Q\$E\\E} }); ok defined(\$::_g0) && \$::_g0 =~ \$::_e0, '$q' or ::diag defined(\$::_g0)? \"Got:\$::_g0\": 'Got is undef'; $clear\n" }
 	elsif(exists $x{qrerror}) { "eval {$code}; local (\$::_g0 = \$\@, \$::_e0 = qr{${\_qr_esc $expected}}); ok defined(\$::_g0) && \$::_g0 =~ \$::_e0, '$q' or ::diag defined(\$::_g0)? \"Got:\$::_g0\": 'Got is undef'; $clear\n" }
 	elsif(exists $x{unqrerror}) { "eval {$code}; local (\$::_g0 = \$\@, \$::_e0 = qr{${\_qr_esc $expected}}); ok defined(\$::_g0) && \$::_g0 !~ \$::_e0, '$q' or ::diag defined(\$::_g0)? \"Got:\$::_g0\": 'Got is undef'; $clear\n" }
 	else { # Что-то ужасное вырвалось на волю!
@@ -185,8 +185,14 @@ sub load_po {
 	return $self unless $md;
 
 	my ($volume, $chains) = File::Spec->splitpath($md, 1);
-	my @dirs = File::Spec->splitdir($chains);
-	$dirs[0] = 'i18n'; # Удаляем lib
+	my @dirs = grep { length } File::Spec->splitdir($chains);
+
+	# Отрезаем всё до последнего lib включительно (путь может быть абсолютным)
+	my $i = -1;
+	for(my $k = 0; $k < @dirs; $k++) { $i = $k if $dirs[$k] eq 'lib' }
+	@dirs = $i >= 0? @dirs[$i+1 .. $#dirs]: @dirs[1 .. $#dirs];
+
+	unshift @dirs, 'i18n';
 	$dirs[$#dirs] =~ s!\.md$!\.$from-$to.po!;
 
 	$self->{po_file} = File::Spec->catfile(@dirs);
@@ -289,7 +295,7 @@ sub markdown2pod {
 sub test_head {
 	my ($self) = @_;
 	
-	join "", << 'END', $self->{'without-diff'}? "": << 'END2';
+	join "", << 'END', $self->{without_diff}? "": << 'END2';
 use common::sense;
 use open qw/:std :utf8/;
 
@@ -322,11 +328,18 @@ BEGIN {
 	my $project_name = $dirs[$#dirs-%(T_DIRS)];
 	my @test_dirs = @dirs[$#dirs-%(T_DIRS)+2 .. $#dirs];
 
-	$ENV{TMPDIR} = $ENV{LIVEMAN_TMPDIR} if exists $ENV{LIVEMAN_TMPDIR};
+	my $live_root = File::Spec->catdir($ENV{LIVEMAN_TMPDIR} // File::Spec->tmpdir, '.liveman');
+	$ENV{TMPDIR} = $live_root;
 
-	my $dir_for_tests = File::Spec->catfile(File::Spec->tmpdir, ".liveman", $project_name, join("!", @test_dirs, File::Basename::basename(__FILE__)));
+	my $dir_for_tests = File::Spec->catfile($live_root, $project_name, join("!", @test_dirs, File::Basename::basename(__FILE__)));
 	
-	File::Find::find(sub { chmod 0700, $_ if !/^\.{1,2}\z/ }, $dir_for_tests), File::Path::rmtree($dir_for_tests) if -e $dir_for_tests;
+	my $cwd = Cwd::abs_path(Cwd::getcwd);
+	my $target = Cwd::abs_path($dir_for_tests) // '';
+	chdir File::Spec->rootdir if length $target && index($cwd, $target) == 0;
+	if(-e $dir_for_tests) {
+		File::Find::find(sub { chmod 0700, $_ if !/^\.{1,2}\z/ }, $dir_for_tests) if -d $dir_for_tests;
+		File::Path::rmtree($dir_for_tests);
+	}
 	File::Path::mkpath($dir_for_tests);
 	
 	chdir $dir_for_tests or die "chdir $dir_for_tests: $!";
@@ -350,31 +363,33 @@ use String::Diff qw//;
 use Data::Dumper qw//;
 use Term::ANSIColor qw//;
 
-my $white = Term::ANSIColor::color('BRIGHT_WHITE');
-my $red = Term::ANSIColor::color('BRIGHT_RED');
-my $green = Term::ANSIColor::color('BRIGHT_GREEN');
-my $reset = Term::ANSIColor::color('RESET');
-my @diff = (
-	remove_open => "$white\[$red",
-	remove_close => "$white]$reset",
-	append_open => "$white\{$green",
-	append_close => "$white}$reset",
-);
-
-sub _string_diff {
-	my ($got, $expected, $chunk) = @_;
-	$got = substr($got, 0, length $expected) if $chunk == 1;
-	$got = substr($got, -length $expected) if $chunk == -1;
-	String::Diff::diff_merge($got, $expected, @diff)
-}
-
-sub _struct_diff {
-	my ($got, $expected) = @_;
-	String::Diff::diff_merge(
-		Data::Dumper->new([$got], ['diff'])->Indent(0)->Useqq(1)->Dump,
-		Data::Dumper->new([$expected], ['diff'])->Indent(0)->Useqq(1)->Dump,
-		@diff
-	)
+{
+	my $white = Term::ANSIColor::color('BRIGHT_WHITE');
+	my $red = Term::ANSIColor::color('BRIGHT_RED');
+	my $green = Term::ANSIColor::color('BRIGHT_GREEN');
+	my $reset = Term::ANSIColor::color('RESET');
+	my @diff = (
+		remove_open => "$white\[$red",
+		remove_close => "$white]$reset",
+		append_open => "$white\{$green",
+		append_close => "$white}$reset",
+	);
+	
+	sub _string_diff {
+		my ($got, $expected, $chunk) = @_;
+		$got = substr($got, 0, length $expected) if $chunk == 1;
+		$got = substr($got, -length $expected) if $chunk == -1;
+		String::Diff::diff_merge($got, $expected, @diff)
+	}
+	
+	sub _struct_diff {
+		my ($got, $expected) = @_;
+		String::Diff::diff_merge(
+			Data::Dumper->new([$got], ['diff'])->Indent(0)->Useqq(1)->Dump,
+			Data::Dumper->new([$expected], ['diff'])->Indent(0)->Useqq(1)->Dump,
+			@diff
+		)
+	}
 }
 
 END2
@@ -384,9 +399,14 @@ END2
 sub transform {
 	my ($self, $md, $test) = @_;
 	local $_;
-	$test //= $self->test_path($md);
 
-	print colored(" ^‥^", "bright_black"), " $md ", colored("-->", "bright_black"), " $test ", colored("...", "bright_white"), " ";
+	my $md_local = $md;
+	my $test_md = $test // $self->test_path($md);
+	$md = File::Spec->rel2abs($md);
+	$test = $test_md;
+	my $test_abs = File::Spec->rel2abs($test_md);
+
+	print colored(" ^‥^", "bright_black"), " $md_local ", colored("-->", "bright_black"), " $test ", colored("...", "bright_white"), " ";
 
 	my $markdown = read_text($md);
 
@@ -477,7 +497,7 @@ sub transform {
 	);
 	$test_head =~ s/%\((\w+)\)/$inter{$1}/ge;
 
-	write_text $test, join "", $test_head, @test;
+	write_text $test_abs, join "", $test_head, @test;
 
 	# Меняем версию:
 	my $v = uc "version";
@@ -513,7 +533,7 @@ sub transform {
 sub tests {
 	my ($self) = @_;
 
-	local $ENV{LIVEMAN_TMPDIR} = Cwd::abs_path(File::Spec->catfile($ENV{TMPDIR} // '/tmp'));
+	local $ENV{LIVEMAN_TMPDIR} = Cwd::abs_path(File::Spec->catdir($ENV{TMPDIR} // File::Spec->tmpdir, '.liveman'));
 	mkpath($ENV{LIVEMAN_TMPDIR});
 
 	my $cover = "/usr/bin/site_perl/cover";
@@ -577,7 +597,7 @@ Liveman - compiler from Markdown to tests and documentation
 
 =head1 VERSION
 
-4.3
+4.4
 
 =head1 SYNOPSIS
 
@@ -861,11 +881,11 @@ Returns the header (preamble) of the generated C<t/**.t> file.
 Typically the header contains the C<_string_diff>/C<_struct_diff> helpers and includes C<String::Diff>, C<Data::Dumper>, C<Term::ANSIColor>. With the C<without-diff> option, these helpers and modules are not included - the tests use only C<Test::More>.
 
 	my $head = Liveman->new->test_head;
-	$head =~ /use Test::More 0\.98;/     # -> 1
+	$head =~ /use Test::More 0\.98;/    # -> 1
 	$head =~ /use String::Diff/         # -> 1
 	$head =~ /sub _string_diff/         # -> 1
 	
-	my $head_no_diff = Liveman->new('without-diff' => 1)->test_head;
+	my $head_no_diff = Liveman->new(without_diff => 1)->test_head;
 	$head_no_diff =~ /use Test::More 0\.98;/  # -> 1
 	$head_no_diff =~ /use String::Diff/       # -> ""
 	$head_no_diff =~ /sub _string_diff/       # -> ""

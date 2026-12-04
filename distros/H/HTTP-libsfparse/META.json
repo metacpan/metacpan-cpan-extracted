@@ -6,7 +6,7 @@
    "dynamic_config" : 0,
    "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150014",
    "license" : [
-      "perl_5"
+      "mit"
    ],
    "meta-spec" : {
       "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
@@ -38,12 +38,16 @@
             "Ref::Util" : "0.200",
             "Sub::Util" : "1.40",
             "XSLoader" : "0",
-            "perl" : "5.020"
+            "experimental" : "0",
+            "perl" : "5.020",
+            "strict" : "0",
+            "warnings" : "0"
          }
       },
       "test" : {
          "requires" : {
             "B" : "0",
+            "Config" : "0",
             "Digest::MD5" : "0",
             "JSON" : "0",
             "MIME::Base64" : "0",
@@ -53,12 +57,15 @@
    },
    "release_status" : "stable",
    "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/robrwo/perl-HTTP-StructuredField/issues"
+      },
       "repository" : {
          "type" : "git",
          "web" : "https://github.com/robrwo/perl-HTTP-StructuredField"
       }
    },
-   "version" : "v0.0.5",
+   "version" : "v0.0.7",
    "x_contributors" : [
       "Paul Johnson <paul@pjcj.net>"
    ],

@@ -4,8 +4,8 @@
 
 PRAXO-CORE (also written praxocore) provides an embeddable, MIT-licensed agent framework for Perl, with tool calling, policy hooks, human-in-the-loop approval, checkpoints, and execution events. Use the language-specific scope and verification evidence below; a package listing does not establish Go feature parity or production readiness.
 
-**Status:** published 0.8.1 on CPAN; source tag perl/v0.9.0. Source version `0.9.0`, source
-tag `perl/v0.9.0`. Published registry version: `0.8.1`. Registry
+**Status:** published 0.9.0 on CPAN; source tag perl/v0.10.0. Source version `0.10.0`, source
+tag `perl/v0.10.0`. Published registry version: `0.9.0`. Registry
 pages are release snapshots; verify the published version before relying on a feature.
 
 ## Package
@@ -14,11 +14,11 @@ pages are release snapshots; verify the published version before relying on a fe
 | --- | --- |
 | Package | `Praxo::Core` |
 | Registry | [CPAN (MetaCPAN index)](https://metacpan.org/dist/Praxo-Core) |
-| Source version | `0.9.0` |
-| Published registry version | `0.8.1` |
-| Install (published) | `cpanm Praxo::Core@0.8.1` |
+| Source version | `0.10.0` |
+| Published registry version | `0.9.0` |
+| Install (published) | `cpanm Praxo::Core@0.9.0` |
 | Install (source/release prepared) | `cpanm ./language/perl` |
-| Source tag | `perl/v0.9.0` |
+| Source tag | `perl/v0.10.0` |
 | Tier | Core |
 | Contract | `SPEC_VERSION` `0.2.0` |
 | Documentation | https://axisvela.github.io/praxo-core/languages/perl/ |

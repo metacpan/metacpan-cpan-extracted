@@ -183,4 +183,28 @@ subtest 'hash logger with file sub-key and json format' => sub {
 	is($obj->{message}, 'hash file json',  'message correct');
 };
 
+subtest 'objects at any depth, NaN, Inf, cycles and booleans' => sub {
+	require JSON::PP;
+	{ package Local::Str; use overload '""' => sub { 'STR' }, fallback => 1 }
+	my $cycle = { n => '42' };
+	$cycle->{self} = $cycle;
+	my $output = '';
+	open my $fh, '>', \$output;
+	Log::Abstraction->new(fd => $fh, format => 'json', level => 'info')->info('x', {
+		deep => [ { o => bless({}, 'Local::Str') } ],
+		inf => 9**9**9,
+		nan => -sin(9**9**9),
+		cycle => $cycle,
+		yes => JSON::PP::true(),
+		text => '42',
+	});
+	my $fields = JSON::PP->new->decode($output)->{fields};
+	is_deeply($fields->{deep}, [ { o => 'STR' } ], 'nested object stringified');
+	like($fields->{inf}, qr/^inf/i, 'infinity is a string');
+	like($fields->{nan}, qr/nan/i, 'NaN is a string');
+	like($fields->{cycle}{self}, qr/^HASH\(0x/, 'a cycle is stringified');
+	ok(JSON::PP::is_bool($fields->{yes}), 'booleans are kept');
+	like($output, qr/"text":"42"/, 'a numeric string stays a string');
+};
+
 done_testing();

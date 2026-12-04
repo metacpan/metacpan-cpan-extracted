@@ -128,8 +128,11 @@ sb_console_state * secret_buffer_console_state_from_magic(SV *owner, int flags) 
 }
 int secret_buffer_console_state_magic_free(pTHX_ SV *sv, MAGIC *mg) {
    sb_console_state *cs= (sb_console_state *) mg->mg_ptr;
-   if (cs)
+   if (cs) {
       sb_console_state_destroy(aTHX_ cs);
+      Safefree(cs);
+      mg->mg_ptr= NULL;
+   }
    return 0;
 }
 #ifdef USE_ITHREADS
@@ -322,6 +325,7 @@ sb_append_console_char(pTHX_ sb_console_state *state, secret_buffer *dest) {
       out.pos = (U8 *) dest->data + old_len;
       out.lim = out.pos + need;
       out.error = NULL;
+      out.bytes_needed = 0;
       out.encoding = SECRET_BUFFER_ENCODING_UTF8;
       out.pos_bit = out.lim_bit = 0;
       out.sbuf = dest;
@@ -391,8 +395,9 @@ static bool sb_console_state_get_line_input(sb_console_state *state) {
 static bool sb_console_state_set_line_input(sb_console_state *state, bool enable) {
    struct termios new_st= state->cur_state;
    /* to keep this similar to disabling *only* the line buffering of Win32,
-      enable ISIG so that ^C is still handled by the OS */
-   new_st.c_lflag= enable? ((new_st.c_lflag | ICANON) & ~(tcflag_t)ISIG)
+      enable ISIG so that ^C is still handled by the OS.  Leave ISIG alone when
+      re-enabling line input. */
+   new_st.c_lflag= enable? (new_st.c_lflag | ICANON)
                          : ((new_st.c_lflag & ~(tcflag_t)ICANON) | ISIG);
    if (tcsetattr(state->fd, TCSANOW, &new_st) == 0) {
       state->cur_state= new_st;

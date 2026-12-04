@@ -1,3 +1,35 @@
+6.35  2026-12-04
+
+  - Surface an unlink failure from FileRegistry::remove instead of
+    reporting success when the file could not be removed
+    (PR #137).
+  - Pin the documentation standard rules in the t/15 release
+    metadata tests (PR #135).
+  - Stub the R445 trust gate in the t/100 Windows stop_web block
+    so the runtime manager coverage test runs clean on Windows
+    (PR #136).
+
+6.34  2026-12-03
+
+  - Fix the collector list Running flag, and add Working, Health,
+    Uptime and the humanised Schedule columns to d2 collector list
+    (PR #123).
+  - Exclude script/, integration/, doc/ and the non-POD
+    documentation files (README.md, SECURITY.md and the plain
+    README) from the CPAN tarball, so the release ships POD only
+    (PR #124).
+  - Show the collector status indicator as orange while a collector
+    is running, green on a good finish and red on a bad one
+    (PR #125).
+  - Verify a recorded web pid is the d2 web server before stop_web
+    signals it, so a stale or reused pid is never signalled by
+    mistake (PR #126).
+  - Add the full GoRoutine package reference and examples to the
+    main POD (PR #127).
+  - Tolerate a collector pid proven exited in the stop
+    confirmation, so d2 stop no longer reports a spurious failure
+    when the collector has already gone (PR #128).
+
 6.33  2026-12-02
 
   - Add --output to d2 collector list: table by default, plus json

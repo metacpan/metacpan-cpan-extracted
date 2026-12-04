@@ -137,15 +137,15 @@ sub update
     for ($i = 0; $i < $num; $i++)
     {
         $aw = $hmtx->{'advance'}[$i];
-        $lsb = $hmtx->{'lsb'}[$i];
+        $maw = $aw if (!defined ($maw) or $aw > $maw);
         if (defined $glyphs->[$i])
-        { $ext = $lsb + $glyphs->[$i]->read->{'xMax'} - $glyphs->[$i]{'xMin'}; }
-        else
-        { $ext = $aw; }
-        $maw = $aw if ($aw > $maw);
-        $mlsb = $lsb if ($lsb < $mlsb or $i == 0);
-        $mrsb = $aw - $ext if ($aw - $ext < $mrsb or $i == 0);
-        $mext = $ext if ($ext > $mext);
+        { 
+            $lsb = $hmtx->{'lsb'}[$i];
+            $ext = $lsb + $glyphs->[$i]->read->{'xMax'} - $glyphs->[$i]{'xMin'}; 
+            $mlsb = $lsb if (!defined($mlsb) or $lsb < $mlsb);
+            $mrsb = $aw - $ext if (!defined($mrsb) or $aw - $ext < $mrsb);
+            $mext = $ext if ($ext > $mext);
+        }
     }
     $self->{'advanceWidthMax'} = $maw;
     $self->{'minLeftSideBearing'} = $mlsb;
@@ -170,7 +170,7 @@ Martin Hosken L<http://scripts.sil.org/FontUtils>.
 
 =head1 LICENSING
 
-Copyright (c) 1998-2016, SIL International (http://www.sil.org) 
+Copyright (c) 1998-2026, SIL Global (http://www.sil.org) 
 
 This module is released under the terms of the Artistic License 2.0. 
 For details, see the full text of the license in the file LICENSE.

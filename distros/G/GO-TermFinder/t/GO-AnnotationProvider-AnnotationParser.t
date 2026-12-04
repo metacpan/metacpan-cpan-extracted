@@ -11,7 +11,6 @@ BEGIN { plan tests => 68 };
 # Author     : Gavin Sherlock
 # Date Begun : March 9th 2002
 
-# $Id: GO-AnnotationProvider-AnnotationParser.t,v 1.4 2007/03/18 01:37:14 sherlock Exp $
 
 # This file forms a set of tests for the
 # GO::AnnotationProvider::AnnotationParser class
@@ -242,9 +241,6 @@ ok($fakeAnnotations->nameIsAmbiguous('GeNe5'));
 
 CVS info is listed here:
 
- # $Author: sherlock $
- # $Date: 2007/03/18 01:37:14 $
- # $Log: GO-AnnotationProvider-AnnotationParser.t,v $
  # Revision 1.4  2007/03/18 01:37:14  sherlock
  # various updates to the tests
  #

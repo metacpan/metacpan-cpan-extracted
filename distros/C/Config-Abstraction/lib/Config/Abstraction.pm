@@ -51,11 +51,11 @@ Config::Abstraction - Merge and manage configuration data from different sources
 
 =head1 VERSION
 
-Version 0.44
+Version 0.45
 
 =cut
 
-our $VERSION = '0.44';
+our $VERSION = '0.45';
 
 =head1 SYNOPSIS
 
@@ -659,6 +659,30 @@ a reference to code,
 a reference to an array,
 or a filename.
 
+=item * C<merge_arrays>
+
+How two lists for the same key are combined when a later source overrides an
+earlier one.  With the default, C<'prepend'>, the overriding list's elements
+come first and the base list's follow, which is the order C<Hash::Merge> has
+always produced.  Set it to C<'append'> to keep the base list in order and add
+the overriding elements at the end:
+
+  # base.yaml:  plugins: [auth, cache]
+  # local.yaml: plugins: [debug]
+  my $config = Config::Abstraction->new(
+      config_dirs  => ['config'],
+      merge_arrays => 'append',
+  );
+  # plugins is [auth, cache, debug] instead of [debug, auth, cache]
+
+The policy applies wherever two sources are merged by key: C<data>, the
+C<data_handle> text, each configuration file tier (remote ones too) and
+included files.  An included file is merged under the file that includes it,
+so with C<'append'> its elements come before the including file's.  A value
+from an environment variable or a command-line argument is a single scalar, so
+it replaces the list rather than extending it.  C<merge_defaults()> is not
+affected.  Any value other than C<'prepend'> or C<'append'> croaks.
+
 =item * C<path>
 
 A synonym of C<config_dirs>.
@@ -878,6 +902,7 @@ If just one argument is given, it is assumed to be the name of a file.
   include_max_depth   -- INTEGER  -- deepest include nesting (default 10)
   interpolate         -- BOOLEAN  -- expand ${...} references (default 0)
   interpolate_strict  -- BOOLEAN  -- croak on an unresolved reference (default 1)
+  merge_arrays        -- SCALAR   -- array policy: 'prepend' (default) or 'append'
   required            -- BOOLEAN  -- croak when no configuration is found (default 0)
 
 =head4 Output
@@ -894,6 +919,7 @@ If just one argument is given, it is assumed to be the name of a file.
   croaks   no configuration found: the files and directories searched
            (when required is true)
   croaks   invalid environment name
+  croaks   invalid merge_arrays value
   croaks   an include outside the permitted directories, a circular include,
            or includes nested more than include_max_depth deep
   croaks   an unresolved, circular or non-scalar ${...} reference (when
@@ -960,6 +986,14 @@ sub new
 	# Cache the compiled sep_char regex once so get() and exists() do not
 	# recompile it on every key lookup.
 	$self->{'_sep_re'} = qr/\Q$self->{'sep_char'}\E/;
+
+	# Validate the array merge policy here so that a typo is reported at
+	# construction time even with lazy => 1.
+	if(defined(my $policy = $self->{'merge_arrays'})) {
+		unless(!ref($policy) && (($policy eq 'prepend') || ($policy eq 'append'))) {
+			Carp::croak(ref($self) . ": invalid merge_arrays value '$policy': must be 'prepend' or 'append'");
+		}
+	}
 
 	# Keep the validation settings for reload(), copied from the same place the
 	# initial load takes them from: eager mode validates against the constructor
@@ -1671,7 +1705,7 @@ sub _merge_data_handle
 		label     => '__DATA__ section',
 		flat_data => { _flatten_keys($data) },
 	};
-	%{$merged} = %{ merge($data, $merged) };
+	$self->_merge_into($merged, $data);
 	return;
 }
 
@@ -1746,6 +1780,49 @@ sub _merge_argv
 	return;
 }
 
+# Purpose:      Merge one source over the configuration accumulated so far.
+# Entry:        $merged is the accumulator (lower precedence); $override the
+#               newly parsed source (higher precedence).
+# Exit status:  None; $merged is updated in place.
+# Side effects: None.
+# Why:          With the default merge_arrays policy Hash::Merge concatenates
+#               two lists with the overriding source first.  'append' keeps the
+#               base list in order and adds the overriding elements after it.
+sub _merge_into
+{
+	my ($self, $merged, $override) = @_;
+
+	if(($self->{'merge_arrays'} // 'prepend') eq 'append') {
+		%{$merged} = %{ $self->_append_arrays($merged, $override) };
+	} else {
+		%{$merged} = %{ merge($override, $merged) };
+	}
+	return;
+}
+
+# Recursively merge $override over $base, placing the elements of an overriding
+# list after the base list.  Hashes are merged key by key; any other value from
+# the override replaces the base value.
+sub _append_arrays
+{
+	my ($self, $base, $override) = @_;
+
+	return $override unless(ref($base) eq 'HASH' && ref($override) eq 'HASH');
+
+	my %merged = %{$base};
+	for my $key (keys %{$override}) {
+		my ($b, $o) = ($base->{$key}, $override->{$key});
+		if(ref($b) eq 'HASH' && ref($o) eq 'HASH') {
+			$merged{$key} = $self->_append_arrays($b, $o);
+		} elsif(ref($b) eq 'ARRAY' && ref($o) eq 'ARRAY') {
+			$merged{$key} = [ @{$b}, @{$o} ];
+		} else {
+			$merged{$key} = $o;
+		}
+	}
+	return \%merged;
+}
+
 # Purpose:      Report a configuration file that could not be parsed.
 # Entry:        $format is a label such as 'YAML'; $path the file; $err the
 #               parser's message.
@@ -1815,7 +1892,7 @@ sub _merge_file_data
 	# Only a hash can be merged; a scalar here (e.g. a plain-text file that
 	# a parser returned as a string) used to die under strict refs.
 	if(ref($full) eq 'HASH') {
-		%{$merged} = %{ merge($full, $merged) };
+		$self->_merge_into($merged, $full);
 	}
 	push @{$merged->{'config_path'}}, $path, @{$inc_paths};
 	# share_dir() needs this in flat mode too, where config_path is flattened.
@@ -3484,12 +3561,20 @@ sub _process_includes
 				label     => $tr,
 				flat_data => { _flatten_keys($inc_own) },
 			};
-			%acc = %{ merge($inc_full, \%acc) };
+			$self->_merge_into(\%acc, $inc_full);
 			push @paths, $tr, @{$inc_paths};
 		}
 	}
 
-	return (\%own, scalar(keys %acc) ? merge(\%own, \%acc) : \%own, \@paths);
+	# The including file is the higher-precedence source, so it is the override.
+	# _merge_into writes into its first argument, so merge into a copy: %own is
+	# returned unmerged as the file's own data.
+	my $full = \%own;
+	if(scalar(keys %acc)) {
+		$full = { %acc };
+		$self->_merge_into($full, \%own);
+	}
+	return (\%own, $full, \@paths);
 }
 
 # Expand ${...} references in every string value of the merged configuration
@@ -3855,7 +3940,7 @@ sub _load_remote_dir
 			label     => $remote_path,
 			flat_data => { _flatten_keys($data) },
 		};
-		%{$merged_ref} = %{ merge($data, $merged_ref) };
+		$self->_merge_into($merged_ref, $data);
 		push @{$merged_ref->{'config_path'}}, $remote_path;
 	}
 }

@@ -5,7 +5,7 @@ Liveman - компиллятор из markdown в тесты и документ
 
 # VERSION
 
-4.3
+4.4
 
 # SYNOPSIS
 
@@ -301,11 +301,11 @@ Liveman->new->test_path("lib/PathFix/RestFix.md") # => t/path-fix/rest-fix.t
 
 ```perl
 my $head = Liveman->new->test_head;
-$head =~ /use Test::More 0\.98;/     # -> 1
+$head =~ /use Test::More 0\.98;/    # -> 1
 $head =~ /use String::Diff/         # -> 1
 $head =~ /sub _string_diff/         # -> 1
 
-my $head_no_diff = Liveman->new('without-diff' => 1)->test_head;
+my $head_no_diff = Liveman->new(without_diff => 1)->test_head;
 $head_no_diff =~ /use Test::More 0\.98;/  # -> 1
 $head_no_diff =~ /use String::Diff/       # -> ""
 $head_no_diff =~ /sub _string_diff/       # -> ""

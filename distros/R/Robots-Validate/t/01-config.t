@@ -30,7 +30,7 @@ subtest 'arrayref' => sub {
         ]
     );
 
-    is $v->config,
+    is $v->_config,
       [
         {
             name    => "02",
@@ -66,7 +66,7 @@ subtest 'hashref' => sub {
         }
     );
 
-    is $v->config,
+    is $v->_config,
       [
         {
             name    => "01",
@@ -108,7 +108,7 @@ CONFIG
 
     ok my $v = Robots::Validate->new( config => $filename );
 
-    is $v->config,
+    is $v->_config,
       [
         {
             name    => "first",
@@ -131,7 +131,7 @@ subtest 'default' => sub {
 
     ok my $v = Robots::Validate->new();
 
-    ok $v->config, "has config";
+    ok $v->_config, "has config";
 };
 
 done_testing;

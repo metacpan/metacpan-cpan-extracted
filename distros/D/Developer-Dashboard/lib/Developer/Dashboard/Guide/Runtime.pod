@@ -1,0 +1,334 @@
+=head1 NAME
+
+Developer::Dashboard::Guide::Runtime - runtime lifecycle and state updates
+
+=encoding UTF-8
+
+=head1 DESCRIPTION
+
+The runtime lifecycle: how the dashboard services run day to day, and how runtime state is updated.
+
+This guide is part of the L<Developer::Dashboard> manual. The main page is the front door for the whole set.
+
+=begin html
+
+<p><img src="https://raw.githubusercontent.com/manif3station/developer-dashboard/master/docs/images/runtime-lifecycle.png" alt="A diagram of the runtime lifecycle: four boxes in a row, Stopped, Starting, Running and Stopping, with d2 serve moving from Stopped to Starting, ready moving to Running, and d2 stop moving to Stopping, and a note that the supervisor restarts a worker that dies while Running." /></p>
+
+=end html
+
+The four states of the web runtime, and the commands that move it between them.
+
+=head1 Runtime Lifecycle
+
+The runtime manager follows the older local-service pattern:
+
+=over 4
+
+=item *
+
+C<d2 serve> starts the web service in the background by default
+
+=item *
+
+On POSIX, background web startup launches the private C<web-foreground>
+helper through GoRoutine's shell-free process API. The runtime records the
+listener only after the configured port accepts connections; if readiness
+times out, it terminates and reaps the child and reports its exit status and
+log paths.
+
+=item *
+
+C<d2 serve> starts the configured collector loops alongside the web
+service, so a plain serve keeps collectors and the web runtime under the same
+lifecycle action
+
+=item *
+
+C<d2 serve --foreground> keeps the web service attached to the terminal
+
+=item *
+
+C<d2 serve --ssl> enables HTTPS in Starman with the generated local
+certificate and key, keeps that certificate on a browser-correct SAN profile
+covering localhost, loopback IPs, the concrete non-wildcard bind host, and any
+configured C<web.ssl_subject_alt_names>, regenerates older dashboard certs when
+they are stale, redirects non-HTTPS requests to the matching C<https://...>
+URL, and reuses the saved SSL setting on later C<d2 restart> runs unless
+you override it
+
+=item *
+
+In SSL mode, the public frontend starts C<web-ssl-backend-foreground> with
+GoRoutine's shell-free OS-process API. Accepted client sockets are handled by
+GoRoutine routines using the 0.12 shared filehandle support; shutdown stops
+and waits for the backend process and drains client routine errors explicitly.
+If a client or listener socket close fails, the frontend retains the first
+close error, joins its workers, stops the managed backend, and then reports the
+saved error so cleanup is not abandoned at the first failed close.
+
+=item *
+
+On Windows, saved-Ajax C<stdout> and C<stderr> pipes are drained by one Perl
+reader thread per pipe because C<IO::Select> cannot reliably report anonymous
+pipe readiness there. Chunks and read errors pass through a bounded event
+queue; interrupted reads are retried, and a disconnected writer or fatal stream
+error terminates the child and joins both readers before returning.
+
+=item *
+
+C<d2 serve --no-editor> and C<d2 serve --no-endit> keep the
+browser in read-only mode by hiding Share, Play, and View Source chrome,
+denying C</app/E<lt>idE<gt>/edit>, C</app/E<lt>idE<gt>/source>, and
+bookmark-save POST routes with C<403>, and persisting that read-only flag for
+later C<d2 restart> runs until C<d2 serve --editor> turns it back
+off
+
+=item *
+
+C<d2 serve --no-indicators> and C<d2 serve --no-indicator> keep
+normal page rendering and left-side page chrome intact while clearing the
+whole top-right browser-only chrome area, including the status strip,
+username, host or IP link, and live date-time line, and persisting that flag
+for later C<d2 restart> runs until C<d2 serve --indicators>
+turns it back off
+
+=item *
+
+C<d2 serve logs> prints the web-service runtime log captured in the
+d2 log file. C<-t> prefixes lines with UTC timestamps, C<--tail N>,
+C<--tail=N>, and C<-n N> limit the initial output, and C<-f> follows appended
+lines. For example, C<d2 serve logs -t --tail 100 -f> starts with the
+final 100 lines and then follows new output.
+
+=item *
+
+C<d2 serve workers N> saves the default Starman worker count and starts
+the web service immediately when it is currently stopped; C<--host HOST> and
+C<--port PORT> can steer that auto-start path, and both
+C<d2 serve --workers N> and C<d2 restart --workers N> can still
+override the worker count for one run
+
+=item *
+
+C<d2 stop> stops both the web service and managed collector loops and,
+prints the final lifecycle summary as a terminal table by default or JSON with
+C<-o json>; on an interactive terminal it also prints the full stop task board
+on C<stderr> before work starts so each shutdown step becomes visible instead
+of silent waiting.
+
+The shutdown path now also follows the saved managed
+listener port back to the real listener pid when the live web process has
+renamed itself into a C<starman master> shape, so minimal Docker runs still
+stop the actual serving process instead of leaving the listener behind.
+
+Managed collector stop and restart flows also wait for the previous loop to
+really die before accepting a replacement, so a slow shutdown does not leave a
+stale collector process rewriting loop state while the next restart is proving
+the new pid.
+
+=item *
+
+C<d2 stop web> only stops the managed web service
+
+=item *
+
+C<d2 collector stop> only stops managed collector loops
+
+=item *
+
+C<d2 collector stop E<lt>nameE<gt>> only stops the requested managed
+collector loop, and collector-name shell completion suggests registered
+collector names
+
+=item *
+
+C<d2 restart> stops both, starts configured collector loops again, then
+starts the web service, prints the final lifecycle summary as a terminal table
+by default or JSON with C<-o json>, and only reports success after the
+replacement collector loops and web runtime become visible and survive a short
+post-ready confirmation window, with the web side still holding a live managed
+pid and an accepting listener on the requested port.
+
+Restart now also reuses
+the saved listener port to recover the real serving pid when the web process
+has renamed itself into the underlying C<starman master> form, so container
+restarts still own and replace the active listener instead of losing control
+after startup. On Linux hosts that are also running Developer Dashboard inside
+Docker containers, managed stop and restart paths now reject sibling runtime
+pids that live in a different Linux pid namespace, so a host-side restart does
+not accidentally kill or adopt a container-owned web listener or collector
+loop
+
+=item *
+
+C<d2 restart web> only restarts the managed web service
+
+=item *
+
+C<d2 collector restart> only restarts managed collector loops
+
+=item *
+
+C<d2 collector restart E<lt>nameE<gt>> only restarts the requested
+collector loop, including an on-demand manual collector by converting it into
+a managed interval loop, and collector-name shell completion suggests
+registered collector names
+
+=item *
+
+managed collector loops also run under a watchdog supervisor; if a loop dies
+unexpectedly after startup, the watchdog restarts it automatically, records
+the restart attempt in collector status/logs, and after too many crashes
+inside the watchdog window marks the collector C<attention_required> so the
+operator sees an explicit problem instead of infinite silent restart churn
+
+=item *
+
+C<d2 log> and C<d2 logs> print the combined dashboard web log
+plus collector logs
+
+=item *
+
+C<d2 logs --tail 100> or C<d2 logs --tail=100> prints only the
+last 100 lines of the combined output. The same C<--tail> option accepts both
+spellings for C<d2 log web>, C<d2 collector log>, and a named
+collector log. C<-n N> remains a compatible short form. C<--tail=0> prints no
+lines; negative or non-integer counts are rejected with usage information.
+
+C<-t> prefixes each displayed line with a UTC timestamp. Collector output uses
+the recorded run timestamp; raw web output, which has no stored per-line event
+time, uses the time it is read. C<-f> follows new lines from web logs, one
+collector, all collectors, or the combined view. Flags may be combined, so
+C<d2 logs -f -t --tail 50> starts with the last 50 combined lines and
+continues following both sources.
+
+=item *
+
+C<d2 log web> prints only the dashboard web log and supports C<-t>,
+C<--tail N>, C<--tail=N>, C<-n N>, and C<-f>
+
+=item *
+
+C<d2 collector log> prints only collector logs and accepts C<-t>,
+C<-f>, and the same trailing-line limit
+
+=item *
+
+C<d2 collector log E<lt>nameE<gt>> prints only the requested collector
+log, accepts C<-t>, C<-f>, C<--tail N>, and C<--tail=N>, and collector-name
+shell completion suggests registered collector names
+
+=item *
+
+interactive restart and stop task boards mark the active step with a blue
+C<->, stream active detail lines in blue, mark completed steps with a green
+C<[OK]>, mark failed steps with a red C<[X]> plus red failure detail lines,
+keep the final table or JSON summary on C<stdout>, and use numeric POSIX
+shutdown signals so minimal Alpine/iSH Perl builds that reject C<TERM> by
+name still terminate managed web and collector processes correctly
+
+=item *
+
+web shutdown and duplicate detection do not trust pid files alone; they validate managed processes by environment marker or process title and use a C<pkill>-style scan fallback when needed
+
+=item *
+
+When a collector pid file is missing, duplicate detection checks both the
+process table and the parent-written loop state. That state closes the short
+startup interval before a newly forked supervisor adopts its process title, so
+a concurrent start does not fork a second loop.
+
+=back
+
+=head1 Updating Runtime State
+
+Run your user-provided update command:
+
+  d2 update
+
+If F<./.developer-dashboard/cli/update> or
+F<./.developer-dashboard/cli/update/run> exists in the current project it is
+used first; otherwise the home runtime fallback is used. C<d2 update>
+runs that command after any sorted hook files from F<update/> or F<update.d>.
+
+Re-running C<d2 init> keeps an existing
+F<~/.developer-dashboard/config/config.json> intact. If the file is missing,
+init creates it as C<{}>. The command refreshes dashboard-managed helpers in
+F<~/.developer-dashboard/cli/dd/> and preserves user-owned saved pages.
+
+When C<d2 init> refreshes a dashboard-managed helper or shipped
+starter file, it compares the existing content against the shipped content by
+MD5 inside Perl first. If the content already matches, init skips the copy
+instead of rewriting the file unnecessarily.
+
+When bookmark C<HTML:> or shared C<nav/*.tt> fragments hit a Template Toolkit
+syntax error, render mode now shows a visible C<runtime-error> block instead
+of leaking the raw C<[% ... %]> source into the browser or
+C<d2 page render> output.
+
+Home helper staging is non-destructive too. C<d2 init> may add or
+update dashboard-managed built-in helpers only under
+F<~/.developer-dashboard/cli/dd/>. User commands and hook directories stay in
+F<~/.developer-dashboard/cli/> and in child-layer
+F<./.developer-dashboard/cli/> roots, and init must not overwrite or delete
+those user-space files while refreshing the home-only dd namespace.
+
+The public C<d2> entrypoint also stays thin for all built-in commands. It only stages and execs helper assets from F<share/private-cli/>: dedicated
+helper bodies for C<d2 jq>, C<d2 yq>, C<d2 of>,
+C<d2 open-file>, C<d2 workspace>, C<d2 path>,
+C<d2 paths>, C<d2 file>, C<d2 files>, and
+C<d2 ps1>, plus thin wrappers for the
+remaining built-ins that hand off to the shared private
+C<_dashboard-core> runtime.
+
+The shipped starter bookmark source lives under
+F<share/seeded-pages/>, and the shipped helper scripts live under
+F<share/private-cli/>, so neither bookmark bodies nor helper script bodies
+are embedded directly in the command script. Installed copies resolve the same seeded pages and helper assets from the
+distribution share directory, so C<d2 init> works after a C<cpanm>
+install and not just from a source checkout.
+
+Those helper-backed built-ins
+also rewrite their live process title to C<developer-dashboard ...>, so
+process listings stay aligned with the public command names instead of
+exposing the staged helper path.
+
+When C<d2> re-execs a Perl-backed helper or hook, it also forces the
+same active dashboard F<lib/> root into that child Perl process. That keeps
+thin switchboard handoff on the current checkout code instead of drifting onto
+an older installed C<Developer::Dashboard> copy that may also be visible in
+C<PERL5LIB>.
+
+C<d2 cpan E<lt>Module...E<gt>> installs optional Perl modules into the
+active runtime-local F<./.developer-dashboard/local> tree and appends matching
+C<requires 'Module';> lines to F<./.developer-dashboard/cpanfile>.
+
+The command
+stays implemented in the d2 entrypoint rather than introducing a
+separate CPAN manager product module, and saved Ajax workers infer the
+same runtime-local C<local/lib/perl5> path directly from the active runtime
+root. When the requested modules include C<DBD::*>, the command also installs
+and records C<DBI> automatically so generic database driver requests work with
+a single command.
+
+=begin html
+
+<p><img src="https://raw.githubusercontent.com/manif3station/developer-dashboard/master/docs/images/serve.png" alt="A terminal session: d2 serve with the editor integrations off reports the running app as a status document listing the housekeeper, demo.clock and demo.disk collectors with their process ids, host 0.0.0.0, port 7890 and one worker." /></p>
+
+=end html
+
+C<d2 serve> reports the running app: its process, its port, and the collectors it supervises.
+
+=begin html
+
+<p><img src="https://raw.githubusercontent.com/manif3station/developer-dashboard/master/docs/images/doctor.png" alt="A terminal session: d2 doctor prints its audit as a document with ok true, an issue count of zero, and one entry per runtime root it checked." /></p>
+
+=end html
+
+C<d2 doctor> audits the runtime and reports every root it checked; this run is clean.
+
+=head1 SEE ALSO
+
+L<Developer::Dashboard>
+
+=cut

@@ -1,100 +1,49 @@
 use ExtUtils::MakeMaker;
-use File::Find;
-
+use File::Spec;
 use strict;
 use warnings;
-
-# work out whether it's windows or not, and whether it is under
-# Cygwin.  If it is, instead of g++, look for g++.exe - we'll also add
-# in another parameter for WriteMakefile, and note that the PATH
-# separator is different under windows, though not under Cygwin
 
 use constant CYGWIN => $^O =~ /cygwin/i ? 1 : 0;
 use constant MSWIN  => $^O =~ /MSWin32|Windows_NT/i ? 1 : 0;
 
-# not clear how to portably identify what c++ compiler there is, so
-# we'll see if g++ exists, and if not die, indicating that they need
-# to hand edit the $CC variable.
+my $configured = $ENV{CXX};
+my $suffix = MSWIN || CYGWIN ? '.exe' : '';
+my @compilers = defined($configured) && length($configured)
+    ? ($configured)
+    : map { $_ . $suffix } ('g++', 'c++', 'clang++');
 
-my $CC            = 'g++';
-my $WIN_CC        = $CC.'.exe';
-my $found         = 0; # indicates whether we have found the C++ compiler
-my $pathseparator = ':';
-
-if (MSWIN || CYGWIN){
-
-    $CC = $WIN_CC;
-    
-}
-
-if (MSWIN){
-
-    $pathseparator = ';';
-
-}
-
-my @directories = split($pathseparator, $ENV{"PATH"});
-
-# they may have some garbage in their PATH, so only keep the real
-# directories to search
-
-my @realDirectories;
-
-foreach my $directory (@directories){
-
-    if (-e $directory && -d $directory){
-
-	push (@realDirectories, $directory);
-
+my $compiler;
+for my $candidate (@compilers) {
+    my ($volume, $directory) = File::Spec->splitpath($candidate);
+    my @paths = length($volume) || length($directory)
+        ? ($candidate)
+        : map { File::Spec->catfile($_, $candidate) } File::Spec->path();
+    if (grep { -f $_ && -x _ } @paths) {
+        $compiler = $candidate;
+        last;
     }
-
 }
 
-find(\&wanted, @realDirectories); 
-
-if (!$found){
-
-    # we didn't find $CC
-
-    die "\n\n********************************************************************
-
-*** Error compiling C++ code ***
-
-Not able to locate $CC.
-
-You will have to edit native/Makefile.PL to indicate the name of the
-C++ compiler on your system.
-
-********************************************************************
-\n\n";
-
+unless (defined $compiler) {
+    my $searched = join(', ', @compilers);
+    die "GO-TermFinder requires a C++ compiler. Could not find: $searched.\n"
+      . "Install a C++ compiler, add it to PATH, or set CXX to its executable.\n";
 }
 
-# See lib/ExtUtils/MakeMaker.pm for details of how to influence
-# the contents of the Makefile that is written.
+my %makeArgs = (
+    'NAME'   => 'GO::TermFinder::Native',
+    'LIBS'   => ['-lm'],
+    'CC'     => $compiler,
+    'LD'     => $compiler,
+    'OBJECT' => 'Distributions.o Native_wrap.o',
+);
 
-my %makeArgs      = (
-		     'NAME'	       => 'GO::TermFinder::Native',
-		     'LIBS'            => ['-lm -lstdc++'],
-		     'CC'              => $CC,
-		     'LD'              => '$(CC)',
-		     'OBJECT'          => 'Distributions.o Native_wrap.o',
-
-		     );
-
-if (CYGWIN){
-
-    # This is needed to make it work under Cygwin - not sure if this
-    # is needed on Windows when not using Cygwin
-
+if (CYGWIN) {
     $makeArgs{LDDLFLAGS} = q[-shared];
+}
 
+if ($^O eq 'linux') {
+    $makeArgs{dynamic_lib} = { OTHERLDFLAGS => '-lstdc++' };
 }
 
 WriteMakefile(%makeArgs);
-
-sub wanted {
-
-    $found = 1 if $_ eq $CC;
-
-}

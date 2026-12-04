@@ -1,7 +1,7 @@
 package Crypt::SecretBuffer::ConsoleState;
 # VERSION
 # ABSTRACT: Disable TTY echo within a scope
-$Crypt::SecretBuffer::ConsoleState::VERSION = '0.024';
+$Crypt::SecretBuffer::ConsoleState::VERSION = '0.025';
 1;
 
 __END__
@@ -104,7 +104,7 @@ read, or check the code page and UTF-8 nature of the bytes received.
 
 =head1 VERSION
 
-version 0.024
+version 0.025
 
 =head1 AUTHOR
 

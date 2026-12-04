@@ -3142,6 +3142,12 @@ network=[
   "178.128.255.20",
 ]
 
+[cysmos]
+## About: https://cysmos.bot/cysmosdirectorybot
+
+agents="CysmosDirectoryBot/"
+domain="cysmos.com"
+
 [dataforseo]
 ## About: https://dataforseo.com/dataforseo-bot
 
@@ -4428,6 +4434,19 @@ domain=[
 [faviconhub]
 agents="FavicoHub"
 domain=".favicohub.com"
+
+[firmscounter]
+## Date: 2026-12-03
+## About: https://firmscouter.com/crawler
+## Network: https://firmscouter.com/crawler/ips.json
+
+agents=[ "firmscouter-crawler/", "projectdex-crawler" ]
+network=[
+  "135.181.73.227/32",
+  "2a01:4f9:4b:11d7::2/128",
+  "2.29.250.228/32",
+  "2a01:4f9:3120:32e6::2/128",
+]
 
 [flipboardproxy]
 ## About: https://about.flipboard.com/proxy-service/
@@ -6937,7 +6956,7 @@ agents=[
 ## Network: https://ibou.io/iboubot-ip-ranges.json
 
 agents="IbouBot"
-auth="iboi.io"
+auth="ibou.io"
 domain=".ibou.io"
 network=[
   "217.113.196.0/24",
@@ -7630,6 +7649,10 @@ domain=".oszk.hu"
 network=[
   "193.224.0.0/15",
 ]
+
+[pandalytics]
+agents="Pandalytics/"
+auth="domainsbot.com"
 
 [papcheckerbot]
 ## About: https://papchecker.com/bot
@@ -9222,10 +9245,6 @@ agents="Speroll-AdsTxt-Crawler"
 network=[
   "15.204.142.87",
 ]
-
-[stractbot]
-agents="StractBot"
-domain=".stract.com"
 
 [syntoradatabot]
 ## Date: 2026-09-28

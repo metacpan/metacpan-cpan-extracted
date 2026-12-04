@@ -4,6 +4,7 @@ author:
   - 'Robert Rothenberg <perl@rhizomnic.com>'
 build_requires:
   B: '0'
+  Config: '0'
   Digest::MD5: '0'
   ExtUtils::MakeMaker: '0'
   JSON: '0'
@@ -13,7 +14,7 @@ configure_requires:
   ExtUtils::MakeMaker: '6.64'
 dynamic_config: 0
 generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150014'
-license: perl
+license: mit
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
   version: '1.4'
@@ -29,10 +30,14 @@ requires:
   Ref::Util: '0.200'
   Sub::Util: '1.40'
   XSLoader: '0'
+  experimental: '0'
   perl: '5.020'
+  strict: '0'
+  warnings: '0'
 resources:
+  bugtracker: https://github.com/robrwo/perl-HTTP-StructuredField/issues
   repository: https://github.com/robrwo/perl-HTTP-StructuredField
-version: v0.0.5
+version: v0.0.7
 x_contributors:
   - 'Paul Johnson <paul@pjcj.net>'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

@@ -4,11 +4,10 @@ package GO::AnnotationProvider;
 # Author      : Gavin Sherlock
 # Date Begun  : September 26th 2002
 
-# $Id: AnnotationProvider.pm,v 1.13 2006/07/27 23:59:48 sherlock Exp $
 
 # License information (the MIT license)
 
-# Copyright (c) 2003 Gavin Sherlock; Stanford University
+# Copyright (c) 2003, 2026 Gavin Sherlock; Stanford University
 
 # Permission is hereby granted, free of charge, to any person
 # obtaining a copy of this software and associated documentation files
@@ -36,7 +35,7 @@ use diagnostics;
 
 use vars qw ($VERSION);
 
-$VERSION = 0.12;
+$VERSION = '0.90';
 
 =pod
 
@@ -708,6 +707,6 @@ sub __complainStubMethod{
 
 =head1 AUTHOR
 
-Gavin Sherlock,  sherlock@genome.stanford.edu
+Gavin Sherlock,  gsherloc@stanford.edu
 
 =cut

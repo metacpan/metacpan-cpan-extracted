@@ -25,12 +25,17 @@ my @ran;
 
     my $code = \&{$proxy};
     is( ref $code, 'CODE', 'dereferencing the proxy as code yields a code reference' );
-    is( $code->( 'one', 'two' ), 'ran some-command.nested', 'calling that code reference runs the whole chain through Handle::run' );
-    is_deeply( \@ran, [ 'some-command.nested', '--one', 'two' ], 'the chain and the call arguments (translated to CLI flag form) are handed to run' );
+    # RE-POINTED BY R507: run() originally received the chain as the single
+    # dotted token 'some-command.nested'; under the R501 spaced dispatch it
+    # receives the two words 'some-command' and 'nested', so the stub's
+    # 'ran <command>' answer names the first word only. The stringification
+    # above keeps the dotted display form - that is display, not dispatch.
+    is( $code->( 'one', 'two' ), 'ran some-command', 'calling that code reference runs the whole chain through Handle::run' );
+    is_deeply( \@ran, [ 'some-command', 'nested', '--one', 'two' ], 'the chain and the call arguments (translated to CLI flag form) are handed to run' );
 
     @ran = ();
-    is( $proxy->(), 'ran some-command.nested', 'calling the proxy directly runs the chain with no extra arguments' );
-    is_deeply( \@ran, ['some-command.nested'], 'only the chain is handed to run when there are no arguments' );
+    is( $proxy->(), 'ran some-command', 'calling the proxy directly runs the chain with no extra arguments' );
+    is_deeply( \@ran, [ 'some-command', 'nested' ], 'only the chain is handed to run when there are no arguments' );
 }
 
 done_testing;

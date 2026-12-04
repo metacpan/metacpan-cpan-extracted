@@ -11,7 +11,6 @@ BEGIN { plan tests => 7991 };
 # Author     : Gavin Sherlock
 # Date Begun : September 1st 2003
 
-# $Id: GO-TermFinder-Obo.t,v 1.2 2007/11/15 18:34:39 sherlock Exp $
 
 # This file forms a set of tests for the GO::TermFinder class
 
@@ -660,9 +659,6 @@ sub compareHypotheses{
 
  CVS information:
 
- # $Author: sherlock $
- # $Date: 2007/11/15 18:34:39 $
- # $Log: GO-TermFinder-Obo.t,v $
  # Revision 1.2  2007/11/15 18:34:39  sherlock
  # Tweaked test to be regex instead of equality, as different Perls might
  # add different things to exceptions.  This fixes a failure I was seeing

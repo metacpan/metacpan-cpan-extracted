@@ -28,6 +28,7 @@ Hash of property values keyed by glyph number
 
 use strict;
 use vars qw(@ISA);
+require Font::TTF::Table;
 use Font::TTF::Utils;
 use Font::TTF::AATutils;
 use Font::TTF::Segarr;
@@ -140,7 +141,7 @@ sub meaning_
         "Segment separator",
         "Whitespace",
         "Other neutral");
-    $res = $types[$val & 0x001f] or ("Undefined [" . ($val & 0x001f) . "]");
+    $res = $types[$val & 0x001f] || ("Undefined [" . ($val & 0x001f) . "]");
     
     $res .= ", floater" if $val & 0x8000;
     $res .= ", hang left" if $val & 0x4000;
@@ -168,7 +169,7 @@ Jonathan Kew L<http://scripts.sil.org/FontUtils>.
 
 =head1 LICENSING
 
-Copyright (c) 1998-2016, SIL International (http://www.sil.org) 
+Copyright (c) 1998-2026, SIL Global (http://www.sil.org) 
 
 This module is released under the terms of the Artistic License 2.0. 
 For details, see the full text of the license in the file LICENSE.

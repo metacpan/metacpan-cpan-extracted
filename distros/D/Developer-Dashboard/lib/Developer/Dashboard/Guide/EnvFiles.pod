@@ -1,0 +1,287 @@
+=head1 NAME
+
+Developer::Dashboard::Guide::EnvFiles - layered environment files and variables
+
+=encoding UTF-8
+
+=head1 DESCRIPTION
+
+Environment files and variables: layered .env and .env.pl loading, expansion forms, and the customisation variables.
+
+This guide is part of the L<Developer::Dashboard> manual. The main page is the front door for the whole set.
+
+=begin html
+
+<p><img src="https://raw.githubusercontent.com/manif3station/developer-dashboard/master/docs/images/env-layers.png" alt="A diagram of layered env files: three stacked boxes, the home runtime .env, the project .env and the subfolder .env, with arrows pointing down and a note that a name set in two layers takes the deeper value." /></p>
+
+=end html
+
+Env files layer from the home runtime down to the folder you are standing in; the deeper layer wins.
+
+=head1 Environment Customisation
+
+After installing with C<cpanm>, the runtime can be customised with these environment variables:
+
+=over 4
+
+=item * C<DEVELOPER_DASHBOARD_BOOKMARKS>
+
+Overrides the saved page or bookmark directory.
+
+=item * C<DEVELOPER_DASHBOARD_CHECKERS>
+
+Limits enabled collector or checker jobs to a colon-separated list of names.
+
+=item * C<DEVELOPER_DASHBOARD_CONFIGS>
+
+Overrides the config directory.
+
+=item * C<DEVELOPER_DASHBOARD_ALLOW_TRANSIENT_URLS>
+
+Allows browser execution of transient C</?token=...>, C</action?atoken=...>,
+and older C</ajax?token=...> payloads. The default is off, so the web UI only
+executes saved bookmark files unless this is set to a truthy value such as
+C<1>, C<true>, C<yes>, or C<on>.
+
+=back
+
+Collector definitions come only from dashboard configuration JSON, so config
+remains the single source of truth for path aliases, providers, collectors,
+and Docker compose overlays.
+
+=head1 Environment Variables
+
+The distribution supports these compatibility-style customisation variables:
+
+=over 4
+
+=item * C<DEVELOPER_DASHBOARD_BOOKMARKS>
+
+Override the saved page root.
+
+=item * C<DEVELOPER_DASHBOARD_CHECKERS>
+
+Filter enabled collector/checker names.
+
+=item * C<DEVELOPER_DASHBOARD_CONFIGS>
+
+Override the config root.
+
+=item * C<DEVELOPER_DASHBOARD_ALLOW_TRANSIENT_URLS>
+
+Allow browser execution of transient C</?token=...>, C</action?atoken=...>,
+and older C</ajax?token=...> payloads. The default is off, so the web UI only
+executes saved bookmark files unless this is set to a truthy value such as
+C<1>, C<true>, C<yes>, or C<on>.
+
+=back
+
+=head1 Layered Env Files
+
+Environment files are part of the same C<DD-OOP-LAYERS> contract.
+When C<dashboard ...> runs, it loads every participating plain-directory env
+file and runtime-layer env file from parent to child before command hooks,
+custom commands, or built-in helpers execute. This is one interleaved pass,
+not a pass over all plain directories followed by a pass over all runtime
+directories.
+
+For each directory from the selected root toward the current directory, the
+pass loads its plain C<.env> and C<.env.pl> files, then the C<.env> and
+C<.env.pl> files in runtime roots located under that directory. Sibling
+C<.d2> and C<.developer-dashboard> roots retain their discovered order, with
+deeper directories loaded later. Explicit runtime roots outside the plain
+directory chain are loaded before that chain so child C<.env.pl> files can
+read their inherited values. The participating files are:
+
+=over 4
+
+=item *
+
+F<E<lt>rootE<gt>/.env>
+
+=item *
+
+F<E<lt>rootE<gt>/.env.pl>
+
+=item *
+
+each deeper ancestor directory F<.env>
+
+=item *
+
+each deeper ancestor directory F<.env.pl>
+
+=item *
+
+each participating F<.developer-dashboard/.env> and F<.d2/.env>
+
+=item *
+
+each participating F<.developer-dashboard/.env.pl> and F<.d2/.env.pl>
+
+=back
+
+Deeper files win because later layers overwrite earlier keys. Plain F<.env>
+files must contain explicit C<KEY=VALUE> lines, and the load order at one
+directory is always F<.env> first and then F<.env.pl>, followed by its
+runtime-root files. Plain F<.env> parsing
+ignores blank lines, whole-line C<#> comments, whole-line C<//> comments, and
+C</* ... */> block comments that can span multiple lines. Plain F<.env>
+values also support:
+
+=over 4
+
+=item *
+
+leading C<~> expansion to C<$HOME>
+
+=item *
+
+C<$NAME> expansion from the current effective environment
+
+=item *
+
+C<${NAME:-default}> expansion with a fallback value
+
+=item *
+
+C<${Namespace::function():-default}> expansion through a static Perl function
+
+=back
+
+Expansion can see system env keys, values loaded from earlier layers, and
+values assigned by earlier lines in the same F<.env> file. Missing functions,
+malformed lines, malformed keys, and unterminated block comments fail
+explicitly instead of being skipped silently. Executable logic can live in
+F<.env.pl>, which is run directly and may set C<%ENV> programmatically.
+
+Skill-local env files are loaded only when a skill command or skill hook is
+actually running. A normal non-skill command inherits only the root-to-leaf
+runtime env chain. For a skill command, home-level runtime env files load
+first as defaults, then each participating skill root loads from the base
+installed skill layer to the deepest matching child skill layer, applying:
+
+=over 4
+
+=item *
+
+F<E<lt>skill-rootE<gt>/.env>
+
+=item *
+
+F<E<lt>skill-rootE<gt>/.env.pl>
+
+=back
+
+Skill C<.env> and C<.env.pl> values override matching values from the home
+runtime. Skill C<cli/.env> and C<cli/.env.pl> values are applied after the skill
+root files.
+
+Any deeper project runtime layers are applied last, so the nearest
+project runtime still has final precedence among file-based values. Values
+explicitly inherited from the invoking shell have highest precedence and are
+preserved across every env-file layer; a file may populate a variable that the
+caller did not set, but cannot replace an exported caller value.
+
+Skill
+overrides stay isolated to the skill execution path and do not leak into
+unrelated commands.
+
+The runtime chain is collected from the DD-OOP layers rooted at the current
+working directory, walking its existing parent directories toward the leaf.
+For skill execution, the home runtime portion is applied before the skill
+chain and deeper runtime layers after it. Therefore a nested command such as
+C<d2 foo.bar.bob> receives home defaults, then the C<foo> and C<bar> skill
+overrides, then any nearer project runtime values.
+
+For nested skill commands such as C<d2 foo.bar.zzz.show>, the skill env
+chain expands from the root nested skill to the leaf skill before the command
+runs:
+
+=over 4
+
+=item *
+
+F<skills/foo/.env>
+
+=item *
+
+F<skills/foo/skills/bar/.env>
+
+=item *
+
+F<skills/foo/skills/bar/skills/zzz/.env>
+
+=back
+
+If a deeper nested skill overrides the same key, the parent value is preserved
+under that parent skill alias before the deeper skill replaces the plain key.
+For example, if all three nested skills assign C<VERSION>, the leaf command
+sees C<VERSION> from C<zzz>, C<foo_VERSION> from C<foo>, and
+C<foo_bar_VERSION> from C<foo.bar>.
+
+The Docker Compose resolver also loads F<E<lt>skill-rootE<gt>/.env> for each installed
+skill whose C<config/docker/E<lt>serviceE<gt>/compose.yml> or
+C<config/docker/E<lt>serviceE<gt>/development.compose.yml> file actually participates in
+the resolved compose stack. A service's C<compose.yml> is its base and is loaded
+whenever present; C<development.compose.yml> is loaded afterward only while the
+service's C<develop.yml> marker is enabled.
+
+That compose-only skill env layer
+stays isolated to the compose resolver, respects disabled skills, and does not
+execute F<E<lt>skill-rootE<gt>/.env.pl>.
+
+Nested skill compose services use that same
+root-to-leaf env expansion, so a participating leaf service such as
+F<skills/foo/skills/bar/skills/zzz/config/docker/zzz/compose.yml> loads the
+env chain from C<foo> to C<foo.bar> to C<foo.bar.zzz> and preserves parent
+overrides under aliases such as C<foo_VERSION> and C<foo_bar_VERSION>.
+
+Perl code can inspect where a dashboard-managed env key came from with
+C<Developer::Dashboard::EnvAudit>.
+
+Single-key lookup:
+
+  use Developer::Dashboard::EnvAudit;
+
+  my $entry = Developer::Dashboard::EnvAudit->key('FOO');
+
+That returns either C<undef> for normal system env keys or a hashref like:
+
+  {
+      value   => 'bar',
+      envfile => '/full/path/to/.env',
+  }
+
+Full inventory lookup:
+
+  my $all = Developer::Dashboard::EnvAudit->keys;
+
+The audit records only dashboard-loaded env keys. System-provided keys that
+did not come from a dashboard-managed F<.env> or F<.env.pl> file are left
+untracked on purpose.
+
+For example, a layered F<.env> file can now look like:
+
+  # root defaults
+  ROOT_CACHE=~/cache
+  API_BASE=https://example.test
+  TOKEN=${ACCESS_TOKEN:-anonymous}
+  MESSAGE=${Local::Env::Helper::message():-hello}
+
+  /*
+  child layers can still override
+  any value later in the root-to-leaf chain
+  */
+  CHAINED=$ROOT_CACHE/$TOKEN
+
+A separate mechanism, C<# include E<lt>skill.pathE<gt>>, pulls another
+skill's own F<.env>/F<.env.pl> in by name rather than by layer position -
+see L<Developer::Dashboard::Guide::Embedding> for C<env-E<gt>include(...)>, its C<.env.pl>
+counterpart.
+
+=head1 SEE ALSO
+
+L<Developer::Dashboard>
+
+=cut

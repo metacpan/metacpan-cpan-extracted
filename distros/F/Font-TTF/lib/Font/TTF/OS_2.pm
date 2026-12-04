@@ -265,7 +265,7 @@ be the negative of Descender.
 sub update
 {
     my ($self) = @_;
-    my ($map, @keys, $table, $i, $avg, $hmtx);
+    my ($map, @keys, $table, $i, $avg, $hmtx, $has_smp);
 
     return undef unless ($self->SUPER::update);
 
@@ -273,10 +273,12 @@ sub update
     $map = $self->{' PARENT'}{'cmap'}->find_ms || return undef;
     $hmtx = $self->{' PARENT'}{'hmtx'}->read;
 
-    @keys = sort {$a <=> $b} grep {$_ < 0x10000} keys %{$map->{'val'}};
-
+    # @keys = sort {$a <=> $b} grep {$_ < 0x10000} keys %{$map->{'val'}};
+    @keys = sort {$a <=> $b} keys %{$map->{'val'}};
+    $has_smp = $keys[-1] >= 0x10000;
+    
+    $self->{'usLastCharIndex'} = $has_smp ? 0xFFFF : $keys[-1] ;
     $self->{'usFirstCharIndex'} = $keys[0];
-    $self->{'usLastCharIndex'} = $keys[-1];
 
     $table = $self->{' PARENT'}{'hhea'}->read;
     
@@ -329,14 +331,7 @@ sub update
     }
 
     $self->{'ulUnicodeRange2'} &= ~0x2000000;
-    foreach $i (keys %{$map->{'val'}})
-    {
-        if ($i >= 0x10000)
-        {
-            $self->{'ulUnicodeRange2'} |= 0x2000000;
-            last;
-        }
-    }
+    $self->{'ulUnicodeRange2'} |= 0x2000000 if $has_smp;
 
     $self->{'Version'} = 1 if (defined $self->{'ulCodePageRange1'} && $self->{'Version'} < 1);
     $self->{'Version'} = 2 if (defined $self->{'maxLookups'} && $self->{'Version'} < 2);
@@ -1025,7 +1020,7 @@ Martin Hosken L<http://scripts.sil.org/FontUtils>.
 
 =head1 LICENSING
 
-Copyright (c) 1998-2016, SIL International (http://www.sil.org) 
+Copyright (c) 1998-2026, SIL Global (http://www.sil.org) 
 
 This module is released under the terms of the Artistic License 2.0. 
 For details, see the full text of the license in the file LICENSE.

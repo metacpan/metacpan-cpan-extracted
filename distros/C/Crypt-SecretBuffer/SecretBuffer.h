@@ -61,10 +61,23 @@ extern bool secret_buffer_charset_test_codepoint(const secret_buffer_charset *cs
  * secret_buffers or on spans within one, or even a span within a perl SV.
  * Crypt::SecretBuffer::Span does not have a public struct for now, but can be
  * used to initialize a parse struct using secret_buffer_parse_init_from_sv.
+ *
+ * When a parse function fails, it sets 'error' to a static message.  If it failed because
+ * the span ended before the item being parsed was complete, it also sets 'bytes_needed' to
+ * the minimum number of additional bytes which must follow 'lim' before that item could
+ * succeed.  This is a lower bound, since whatever follows that item is not yet known.
+ * For every other kind of failure 'bytes_needed' is 0, meaning more data will not help.
+ * Whenever 'error' is cleared, 'bytes_needed' is reset to 0.
+ *
+ * 'bytes_needed' was added in version 0.025, which changed the size and layout of both
+ * structs.  C code compiled against an earlier SecretBuffer.h must be recompiled, and code
+ * which fills in a struct field-by-field (rather than calling secret_buffer_parse_init or
+ * zeroing it first) must also initialize the new field.
  */
 typedef struct {
    const U8 *pos, *lim;
    const char *error;
+   size_t bytes_needed;
    int encoding;
    U8 pos_bit, lim_bit;
    secret_buffer *sbuf; /* may be NULL when referencing a span from a plain PV */
@@ -74,6 +87,7 @@ typedef struct {
 typedef struct {
    U8 *pos, *lim;
    const char *error;
+   size_t bytes_needed;
    int encoding;
    U8 pos_bit, lim_bit;
    secret_buffer *sbuf; /* may be NULL when referencing a span from a plain PV */
@@ -85,7 +99,10 @@ typedef struct {
 extern bool secret_buffer_parse_init(secret_buffer_parse *parse,
    secret_buffer *buf, size_t pos, size_t lim, int encoding);
 
-/* Initialize a parse struct, either from a Span, or a SecretBuffer, or a plain Scalar.
+/* Initialize a parse struct, either from a Span, or a SecretBuffer, or a plain Scalar, or a
+ * ref to one of those, or an object which overloads stringification.  Returns false and sets
+ * ->error if the scalar is undef or the Span is invalid.  Croaks for anything else.
+ * (rather than stringifying uselessly to "HASH(0x1234)" and hiding bugs)
  */
 extern bool secret_buffer_parse_init_from_sv(secret_buffer_parse *parse, SV *sv);
 
@@ -210,6 +227,28 @@ extern bool secret_buffer_parse_uv_base128le(secret_buffer_parse *parse, UV *out
 extern void secret_buffer_append_uv_base128be(secret_buffer *buf, UV val);
 extern bool secret_buffer_parse_uv_base128be(secret_buffer_parse *parse, UV *out);
 
+/* Unpack values from the span described by 'parse' according to a subset of perl's pack
+ * notation, described in the documentation of Crypt::SecretBuffer::Span->unpack.
+ * Note that 'W' is the ASN.1 DER length (not perl's wide character) and 'w' accepts '<'.
+ * Integers are pushed onto 'dst' as IV/UV scalars (or Math::BigInt, for 64-bit values on a
+ * perl with 32-bit IV) and 'a' items are pushed as Crypt::SecretBuffer::Span objects, which
+ * requires parse->sbuf to be set.  'dst' must be a plain non-magical AV.
+ * On success, returns true and advances parse->pos.  If the data does not match the format,
+ * returns false, sets parse->error, and leaves parse->pos and 'dst' as they were.
+ * Croaks if the format is invalid.
+ */
+extern bool secret_buffer_parse_packed(secret_buffer_parse *parse, const char *fmt, size_t fmt_len, AV *dst);
+
+/* Append to 'buf' the bytes described by a pack format (same notation as above), taking
+ * values from 'args', which may be a pointer into the perl stack.  Integers are read from
+ * numeric scalars, and 'a' items from anything accepted by secret_buffer_SvPVbyte.
+ * That includes 'buf' itself or a Span of it, which give the content of 'buf' before the call.
+ * Croaks on any error, including values out of range for their type and missing or leftover
+ * arguments.  In that case 'buf' keeps its original length (though its capacity may have
+ * grown) and any bytes written before the error are wiped.
+ */
+extern void secret_buffer_append_pack(secret_buffer *buf, const char *fmt, size_t fmt_len, SV **args, size_t n_args);
+
 /* Overwrite a span of the buffer with the supplied bytes.  The buffer length is updated
  * to match.  Offset and length are unsigned, so they do not support the "negative from end of
  * buffer" convention common to Perl.
@@ -225,6 +264,8 @@ extern void secret_buffer_splice_sv(secret_buffer *buf, size_t ofs, size_t len, 
  * returning a pointer into a SecretBuffer, namely that if you alter that SecretBuffer
  * elsewhere the pointer is no longer valid.  It may even return a pointer to static data.
  * The string is *NOT* terminated with a NUL byte, and you must pass 'len_out'.
+ * This applies the same rule as secret_buffer_parse_init_from_sv for what counts as a string,
+ * and croaks for the rest, except that undef is an empty string.
  */
 extern const char * secret_buffer_SvPVbyte(SV *thing, STRLEN *len_out);
 

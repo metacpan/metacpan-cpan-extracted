@@ -1089,12 +1089,258 @@ if ( !$UNDER_COVER ) {
     my $cron_run = json_decode( _run_in_home( $collector_log_home, "$perl -I'$lib' '$dashboard' collector run cron.collector" ) );
     is( $cron_run->{exit_code}, 0, 'd2 collector run cron.collector succeeds before CSV quoting inspection' );
     my $list_csv_cron = _run_in_home( $collector_log_home, "$perl -I'$lib' '$dashboard' collector list --output csv" );
-    like( $list_csv_cron, qr/"0,30 \* \* \* \*"/, 'd2 collector list --output csv quotes a schedule containing a comma' );
+    like( $list_csv_cron, qr/each 30 minutes/, 'd2 collector list --output csv shows the readable frequency for the comma schedule' );
     my @list_csv_cron_lines = split /\n/, $list_csv_cron;
     my ($cron_csv_row) = grep { /\Acron\.collector,/ } @list_csv_cron_lines;
     my @cron_csv_fields = parse_line( ',', 0, $cron_csv_row );
-    is( scalar @cron_csv_fields, 6, 'd2 collector list --output csv parses the comma schedule row to six fields' );
-    is( $cron_csv_fields[1], '0,30 * * * *', 'd2 collector list --output csv reads the comma schedule as one field' );
+    is( scalar @cron_csv_fields, 7, 'd2 collector list --output csv parses the comma schedule row to seven fields' );
+    is( $cron_csv_fields[6], 'each 30 minutes', 'd2 collector list --output csv reads the schedule as the last field in readable form' );
+
+    # R419-R421 use an isolated home of their own, entered with the
+    # ambient HOME switched to it, so the in-process collector store
+    # and the CLI subprocesses resolve the same runtime state, and
+    # the fixtures cannot disturb the log assertions below.
+    {
+        my $collector_running_home = tempdir( CLEANUP => 1 );
+        local $ENV{HOME} = $collector_running_home;
+        _run_in_home( $collector_running_home, "$perl -I'$lib' '$dashboard' init" );
+
+    # R419: collector list must keep reporting a collector as running
+    # while one of its runs is still active, even when a result is
+    # recorded through the write-result path mid-run. That path calls
+    # Collector::write_result with no status callback (the
+    # _dashboard-core write-result action passes only exit_code and
+    # stdout), and write_result defaults the running flag to 0 while
+    # leaving the active-run counter untouched, so the flag and the
+    # counter disagree and list reads "no" during a live run.
+    # Michael's report, 2 Dec 2026: a live money run process while
+    # list read no, with last_run current (write_result also stamps
+    # last_run mid-run).
+    my $running_collectors = Developer::Dashboard::Collector->new(
+        paths => Developer::Dashboard::PathRegistry->new_from_all_folders
+    );
+    $running_collectors->mark_run_started( 'running.collector', { enabled => 1 } );
+    $running_collectors->write_result(
+        'running.collector',
+        exit_code => 0,
+        stdout    => "mid-run result\n",
+        stderr    => '',
+    );
+    my $list_json_running = json_decode( _run_in_home( $collector_running_home, "$perl -I'$lib' '$dashboard' collector list --output json" ) );
+    my ($running_row) = grep { $_->{name} eq 'running.collector' } @{$list_json_running};
+    ok( $running_row && $running_row->{running}, 'd2 collector list still reports a collector as running when a result is recorded mid-run' );
+    is( $running_collectors->read_status('running.collector')->{active_runs}, 1, 'the active-run counter still counts the live run after the mid-run result' );
+    $running_collectors->mark_run_finished( 'running.collector', exit_code => 0, stdout => "done\n", stderr => '' );
+    my $list_json_finished = json_decode( _run_in_home( $collector_running_home, "$perl -I'$lib' '$dashboard' collector list --output json" ) );
+    my ($finished_row) = grep { $_->{name} eq 'running.collector' } @{$list_json_finished};
+    ok( $finished_row && !$finished_row->{running}, 'd2 collector list reports the collector as not running once its run finishes' );
+
+    # R420/R421: the list gains a Health column (ok when the last
+    # completed run exited 0, error when it exited non-zero or timed
+    # out - the old Last exit and Timed out columns fold into it and
+    # no longer appear), and the Schedule column shows the frequency
+    # in readable form instead of the bare mode word the runner
+    # stores in the status (interval / cron). Fixtures write the job
+    # and the run state exactly as production does: _schedule_mode
+    # stores 'interval' for an interval job and 'cron' for a job
+    # keyed by cron, and the frequency itself lives only in the job.
+    my %r420_fixtures = (
+        'interval.collector' => { job => { interval => 300 }, schedule => 'interval', exit_code => 0 },
+        'interval30.collector' => { job => { interval => 30 }, schedule => 'interval', exit_code => 0 },
+        'minute.collector'   => { job => { interval => 60 }, schedule => 'interval', exit_code => 0 },
+        'hourly.collector'   => { job => { interval => 3600 }, schedule => 'interval', exit_code => 0 },
+        'cronword.collector' => { job => { cron => '0,30 * * * *' }, schedule => 'cron', exit_code => 0 },
+        'stepcron.collector' => { job => { cron => '*/5 * * * *' }, schedule => 'cron', exit_code => 0 },
+        'schedkey.collector' => { job => { schedule => '0,30 * * * *' }, schedule => '0,30 * * * *', exit_code => 0 },
+        'failing.collector'  => { job => { interval => 300 }, schedule => 'interval', exit_code => 1 },
+        'timeout.collector'  => { job => { interval => 300 }, schedule => 'interval', exit_code => 0, timed_out => 1 },
+    );
+    for my $fixture_name ( sort keys %r420_fixtures ) {
+        my $fixture = $r420_fixtures{$fixture_name};
+        $running_collectors->write_job( $fixture_name,
+            { name => $fixture_name, command => q{perl -e "print qq(ok\n)"}, cwd => 'home', %{ $fixture->{job} } } );
+        $running_collectors->mark_run_started( $fixture_name, { enabled => 1, schedule => $fixture->{schedule} } );
+        $running_collectors->mark_run_finished( $fixture_name,
+            exit_code => $fixture->{exit_code}, stdout => "ok\n", stderr => '',
+            ( $fixture->{timed_out} ? ( timed_out => 1 ) : () ) );
+    }
+    my $list_csv_r420 = _run_in_home( $collector_running_home, "$perl -I'$lib' '$dashboard' collector list --output csv" );
+    my @list_csv_r420_lines = split /\n/, $list_csv_r420;
+    my @r420_header = parse_line( ',', 0, $list_csv_r420_lines[0] );
+    my ($health_col)   = grep { $r420_header[$_] eq 'Health' } 0 .. $#r420_header;
+    my ($schedule_col) = grep { $r420_header[$_] eq 'Schedule' } 0 .. $#r420_header;
+    my %r420_rows;
+    for my $line (@list_csv_r420_lines) {
+        next if $line !~ /\A([a-z0-9._-]+),/;
+        my $row_name = $1;
+        $r420_rows{$row_name} = [ parse_line( ',', 0, $line ) ];
+    }
+    ok( defined $health_col, 'd2 collector list has a Health column' );
+    ok( !grep { $_ eq 'Last exit' } @r420_header, 'd2 collector list no longer has a Last exit column (folded into Health)' );
+    ok( !grep { $_ eq 'Timed out' } @r420_header, 'd2 collector list no longer has a Timed out column (folded into Health)' );
+    is( $r420_rows{'interval.collector'}[$health_col], 'ok', 'd2 collector list health is ok when the last run exited 0' );
+    is( $r420_rows{'failing.collector'}[$health_col], 'error', 'd2 collector list health is error when the last run exited non-zero' );
+    is( $r420_rows{'timeout.collector'}[$health_col], 'error', 'd2 collector list health is error when the last run timed out' );
+    is( $r420_rows{'interval.collector'}[$schedule_col], 'each 5 minutes', 'd2 collector list schedule shows the frequency for a 300 second interval' );
+    is( $r420_rows{'interval30.collector'}[$schedule_col], 'each 30 seconds', 'd2 collector list schedule shows the frequency for a 30 second interval' );
+    is( $r420_rows{'minute.collector'}[$schedule_col], 'each minute', 'd2 collector list schedule shows the frequency for a 60 second interval' );
+    is( $r420_rows{'hourly.collector'}[$schedule_col], 'each hour', 'd2 collector list schedule shows the frequency for a 3600 second interval' );
+    is( $r420_rows{'cronword.collector'}[$schedule_col], 'each 30 minutes', 'd2 collector list schedule shows a readable form for a cron-keyed schedule' );
+    is( $r420_rows{'stepcron.collector'}[$schedule_col], 'each 5 minutes', 'd2 collector list schedule shows a readable form for a step cron schedule' );
+    is( $r420_rows{'schedkey.collector'}[$schedule_col], 'each 30 minutes', 'd2 collector list schedule shows the same readable form when the schedule is stored under the schedule key' );
+    my ($last_run_col) = grep { $r420_header[$_] eq 'Last run' } 0 .. $#r420_header;
+    like( $r420_rows{'interval.collector'}[$last_run_col], qr/\A\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/, 'd2 collector list last run shows the timestamp of the last run' );
+
+    # R424: the fallback rulings. A never-run collector shows Health
+    # blank (neither ok nor error is earned yet); a manual collector
+    # shows Schedule as manual; a complex cron (here a minute list
+    # with an hour and a day-of-week field, outside the readable set)
+    # shows the expression itself - its commas also keep the CSV
+    # quoting pinned, since the row is read back through parse_line;
+    # an orphaned status with no job file shows no frequency.
+    $running_collectors->write_job( 'neverrun.collector',
+        { name => 'neverrun.collector', command => q{perl -e "print qq(ok\n)"}, cwd => 'home', interval => 300 } );
+    $running_collectors->write_status( 'neverrun.collector', { name => 'neverrun.collector', enabled => 1 } );
+    $running_collectors->write_job( 'manual.collector',
+        { name => 'manual.collector', command => q{perl -e "print qq(ok\n)"}, cwd => 'home' } );
+    $running_collectors->mark_run_started( 'manual.collector', { enabled => 1, schedule => 'manual' } );
+    $running_collectors->mark_run_finished( 'manual.collector', exit_code => 0, stdout => "ok\n", stderr => '' );
+    $running_collectors->write_job( 'complexcron.collector',
+        { name => 'complexcron.collector', command => q{perl -e "print qq(ok\n)"}, cwd => 'home', cron => '0,30 9 * * 1' } );
+    $running_collectors->mark_run_started( 'complexcron.collector', { enabled => 1, schedule => 'cron' } );
+    $running_collectors->mark_run_finished( 'complexcron.collector', exit_code => 0, stdout => "ok\n", stderr => '' );
+    $running_collectors->mark_run_started( 'orphan.collector', { enabled => 1, schedule => 'interval' } );
+    $running_collectors->mark_run_finished( 'orphan.collector', exit_code => 0, stdout => "ok\n", stderr => '' );
+    my $list_csv_r424 = _run_in_home( $collector_running_home, "$perl -I'$lib' '$dashboard' collector list --output csv" );
+    my @list_csv_r424_lines = split /\n/, $list_csv_r424;
+    my @r424_header = parse_line( ',', 0, $list_csv_r424_lines[0] );
+    my ($r424_health_col)   = grep { $r424_header[$_] eq 'Health' } 0 .. $#r424_header;
+    my ($r424_schedule_col) = grep { $r424_header[$_] eq 'Schedule' } 0 .. $#r424_header;
+    my %r424_rows;
+    for my $line (@list_csv_r424_lines) {
+        next if $line !~ /\A([a-z0-9._-]+),/;
+        my $row_name = $1;
+        $r424_rows{$row_name} = [ parse_line( ',', 0, $line ) ];
+    }
+    is( $r424_rows{'neverrun.collector'}[$r424_health_col], '', 'd2 collector list health is blank when the collector has never run' );
+    is( $r424_rows{'manual.collector'}[$r424_schedule_col], 'manual', 'd2 collector list schedule shows manual for a manual collector' );
+    is( $r424_rows{'complexcron.collector'}[$r424_schedule_col], '0,30 9 * * 1', 'd2 collector list schedule shows the expression itself for a complex cron' );
+    is( $r424_rows{'orphan.collector'}[$r424_schedule_col], '', 'd2 collector list schedule is blank when the collector has no job file' );
+
+    # R429 (Q finding on PR #123): a completed run with no recorded
+    # outcome - last_completed_at set, last_exit_code undef, the shape
+    # a partial write or an old schema leaves - must not report Health
+    # ok. A collector cannot claim success for a run whose outcome was
+    # never recorded, so Health reads error.
+    $running_collectors->write_status( 'partial.collector',
+        { name => 'partial.collector', enabled => 1, last_run => '2026-12-02T10:00:00+00:00', last_completed_at => '2026-12-02T10:00:00+00:00' } );
+    my $list_csv_r429 = _run_in_home( $collector_running_home, "$perl -I'$lib' '$dashboard' collector list --output csv" );
+    my @list_csv_r429_lines = split /\n/, $list_csv_r429;
+    my @r429_header = parse_line( ',', 0, $list_csv_r429_lines[0] );
+    my ($r429_health_col) = grep { $r429_header[$_] eq 'Health' } 0 .. $#r429_header;
+    my %r429_rows;
+    for my $line (@list_csv_r429_lines) {
+        next if $line !~ /\A([a-z0-9._-]+),/;
+        my $row_name = $1;
+        $r429_rows{$row_name} = [ parse_line( ',', 0, $line ) ];
+    }
+    is( $r429_rows{'partial.collector'}[$r429_health_col], 'error', 'd2 collector list health is error when a completed run has no recorded exit code' );
+
+    # R421: Working and Running are two separate facts. Working means
+    # the collector process (its loop) is alive; Running means a
+    # worker is on a run right now. A real loop with a long-running
+    # worker pins both, plus the Uptime of the collector process.
+    my $working_config_file = File::Spec->catfile( $collector_running_home, '.developer-dashboard', 'config', 'config.json' );
+    open my $working_config_wh, '>:raw', $working_config_file or die "Unable to write $working_config_file: $!";
+    my $working_config_json = json_encode(
+        { collectors => [ { name => 'working.collector', command => q{perl -e "sleep 45"}, cwd => 'home', interval => 300 } ] } );
+    $working_config_json = encode( 'UTF-8', $working_config_json ) if utf8::is_utf8($working_config_json);
+    print {$working_config_wh} $working_config_json;
+    close $working_config_wh;
+    my $working_started_pid = _run_in_home( $collector_running_home, "$perl -I'$lib' '$dashboard' collector start working.collector" );
+    chomp $working_started_pid;
+    my $working_snapshot;
+    for my $attempt ( 1 .. 20 ) {
+        my $poll_csv = _run_in_home( $collector_running_home, "$perl -I'$lib' '$dashboard' collector list --output csv" );
+        my @poll_lines = split /\n/, $poll_csv;
+        my @poll_header = parse_line( ',', 0, $poll_lines[0] );
+        my %poll_col = map { $poll_header[$_] => $_ } 0 .. $#poll_header;
+        my ($working_line) = grep { /\Aworking\.collector,/ } @poll_lines;
+        if ($working_line) {
+            my @working_fields = parse_line( ',', 0, $working_line );
+            $working_snapshot = { map { $_ => ( defined $poll_col{$_} ? $working_fields[ $poll_col{$_} ] : undef ) } keys %poll_col };
+            $working_snapshot->{_header} = \@poll_header;
+            last if ( $working_snapshot->{Running} || '' ) eq 'yes';
+        }
+        sleep 1;
+    }
+    _run_in_home( $collector_running_home, "$perl -I'$lib' '$dashboard' collector stop working.collector" );
+    ok( $working_snapshot && grep { $_ eq 'Working' } @{ $working_snapshot->{_header} }, 'd2 collector list has a Working column' );
+    is( $working_snapshot->{Working}, 'yes', 'd2 collector list working is yes while the collector process is alive' );
+    is( $working_snapshot->{Running}, 'yes', 'd2 collector list running is yes while a worker is on a run' );
+    my ($working_col) = grep { $r420_header[$_] eq 'Working' } 0 .. $#r420_header;
+    is( defined $working_col ? $r420_rows{'interval.collector'}[$working_col] : undef, 'no', 'd2 collector list working is no when no collector process exists' );
+    ok( $working_snapshot && defined $working_snapshot->{Uptime} && $working_snapshot->{Uptime} ne '-' && $working_snapshot->{Uptime} =~ /\d/, 'd2 collector list uptime shows how long the collector process has been up' );
+
+    # R429 (Q finding on PR #123): a loop state whose started_at is
+    # structurally fine but semantically out of range (month 13, day
+    # 32 - the shape a corrupted or hand-edited state file could
+    # carry) must not take the whole list down with it. The loop
+    # state's merge-on-write preserves started_at across ticks, so
+    # corrupting the file on disk is stable while the loop runs.
+    # R431: the first version corrupted and listed at once, before the
+    # loop's first run had written a status.json - and list_collectors
+    # returns only collectors with a readable status, so the missing
+    # row was a timing miss on both heads and the red never isolated
+    # the crash. The pin now polls the list until the row exists
+    # BEFORE corrupting, then corrupts and lists again: on the broken
+    # head the second list dies; on the fixed head the row renders.
+    {
+        my $badts_config_file = File::Spec->catfile( $collector_running_home, '.developer-dashboard', 'config', 'config.json' );
+        open my $badts_config_wh, '>:raw', $badts_config_file or die "Unable to write $badts_config_file: $!";
+        my $badts_config_json = json_encode(
+            { collectors => [ { name => 'badts.collector', command => q{perl -e "sleep 45"}, cwd => 'home', interval => 300 } ] } );
+        $badts_config_json = encode( 'UTF-8', $badts_config_json ) if utf8::is_utf8($badts_config_json);
+        print {$badts_config_wh} $badts_config_json;
+        close $badts_config_wh;
+        $running_collectors->write_job( 'badts.collector',
+            { name => 'badts.collector', command => q{perl -e "sleep 45"}, cwd => 'home', interval => 300 } );
+        _run_in_home( $collector_running_home, "$perl -I'$lib' '$dashboard' collector start badts.collector" );
+        my $badts_state_file = File::Spec->catfile( $running_collectors->{paths}->collector_dir('badts.collector'), 'loop.json' );
+        my $badts_state;
+        for my $attempt ( 1 .. 20 ) {
+            if ( -f $badts_state_file ) {
+                my $raw = do { open my $fh, '<:raw', $badts_state_file or die "Unable to read $badts_state_file: $!"; local $/; <$fh> };
+                $badts_state = eval { json_decode($raw) };
+                last if $badts_state && $badts_state->{started_at};
+            }
+            sleep 1;
+        }
+        my $badts_listed = 0;
+        for my $attempt ( 1 .. 20 ) {
+            my $pre_corrupt_csv = _run_in_home( $collector_running_home, "$perl -I'$lib' '$dashboard' collector list --output csv" );
+            if ( grep { /\Abadts\.collector,/ } split /\n/, $pre_corrupt_csv ) { $badts_listed = 1; last; }
+            sleep 1;
+        }
+        ok( $badts_listed, 'd2 collector list shows the loop collector once its first status is written' );
+        $badts_state->{started_at} = '2026-13-32T10:00:00+00:00';
+        open my $badts_state_wh, '>:raw', $badts_state_file or die "Unable to write $badts_state_file: $!";
+        my $badts_state_json = json_encode($badts_state);
+        $badts_state_json = encode( 'UTF-8', $badts_state_json ) if utf8::is_utf8($badts_state_json);
+        print {$badts_state_wh} $badts_state_json;
+        close $badts_state_wh;
+        my $list_csv_badts = _run_in_home( $collector_running_home, "$perl -I'$lib' '$dashboard' collector list --output csv" );
+        _run_in_home( $collector_running_home, "$perl -I'$lib' '$dashboard' collector stop badts.collector" );
+        my @badts_lines = split /\n/, $list_csv_badts;
+        my @badts_header = @badts_lines ? parse_line( ',', 0, $badts_lines[0] ) : ();
+        my ($badts_working_col) = grep { $badts_header[$_] eq 'Working' } 0 .. $#badts_header;
+        my ($badts_row_line) = grep { /\Abadts\.collector,/ } @badts_lines;
+        my $badts_row = defined $badts_row_line ? [ parse_line( ',', 0, $badts_row_line ) ] : undef;
+        ok( $badts_row, 'd2 collector list still renders a collector whose loop started_at is out of range' );
+        is( $badts_row ? $badts_row->[$badts_working_col] : undef, 'yes', 'd2 collector list renders the out-of-range collector with its loop working' );
+        unlike( $list_csv_badts, qr/out of range/, 'd2 collector list does not die on an out-of-range loop started_at' );
+    }
+    }
 
     my $collector_log_files = Developer::Dashboard::FileRegistry->new(
         paths => Developer::Dashboard::PathRegistry->new( home => $collector_log_home )
@@ -3523,6 +3769,95 @@ my ( $progress_stop_stdout, $progress_stop_stderr, $progress_stop_exit ) = captu
 is( $progress_stop_exit, 0, 'd2 stop still succeeds when forced terminal progress output is enabled' );
 like( $progress_stop_stderr, qr/d2 stop progress/, 'd2 stop progress output prints the task-board title when enabled' );
 like( $progress_stop_stderr, qr/\[OK\] Stop dashboard web service/, 'd2 stop progress output marks the web shutdown task complete' );
+
+# R445: a restart must not kill a process that is not a d2 web
+# server just because the recorded web state names its pid (the
+# R441 root cause: the stop phase signals the recorded pid with no
+# identity check, so a recycled pid makes it kill an unrelated
+# process - or the restart's own tree). Seed the state with a
+# bystander's pid, as the R441 reproduction did on the Windows
+# ARM64 sandbox: the bystander must survive, and the restart must
+# still complete and print its table.
+my $trust_port_first = _find_free_port();
+my ( $trust_first_stdout, $trust_first_stderr, $trust_first_exit ) = _sh_capture(
+    "cd '$plain_repo' && $perl -I'$repo/lib' '$repo/bin/d2' restart --host 127.0.0.1 --port $trust_port_first",
+    { env => \%restart_env },
+);
+is( $trust_first_exit, 0, 'd2 restart succeeds before the recorded-pid trust seed' );
+my $trust_files = Developer::Dashboard::FileRegistry->new(
+    paths => Developer::Dashboard::PathRegistry->new_from_all_folders
+);
+# The restart subprocess resolves its runtime layer from its own
+# working directory, which need not match the layer this test
+# process resolves, so find the state file the restart actually
+# wrote by its content: the one recorded for the first trust port.
+my $trust_state_base = dirname( dirname( $trust_files->web_state ) );
+my ( $trust_state_file, $trust_state );
+opendir my $trust_base_dh, $trust_state_base or die "Unable to open $trust_state_base: $!";
+my @trust_state_dirs = grep { $_ ne '.' && $_ ne '..' } readdir $trust_base_dh;
+closedir $trust_base_dh;
+for my $trust_dir (@trust_state_dirs) {
+    my $candidate = File::Spec->catfile( $trust_state_base, $trust_dir, 'web.json' );
+    open my $candidate_fh, '<:raw', $candidate or next;
+    my $decoded = eval { json_decode( do { local $/; <$candidate_fh> } ) };
+    close $candidate_fh;
+    next if !$decoded || !defined $decoded->{port} || $decoded->{port} != $trust_port_first;
+    ( $trust_state_file, $trust_state ) = ( $candidate, $decoded );
+    last;
+}
+BAIL_OUT("Unable to locate the web state written for port $trust_port_first under $trust_state_base")
+  if !$trust_state_file;
+my $trust_real_pid = $trust_state->{pid};
+ok( $trust_real_pid && Developer::Dashboard::GoRoutine::process_running($trust_real_pid),
+    'the genuine web server is running before the recorded-pid trust seed' );
+ok( Developer::Dashboard::GoRoutine::terminate_process( $trust_real_pid, 'KILL' ),
+    'the genuine web server is killed out from under its recorded state' );
+my $trust_deadline = time + 30;
+while ( Developer::Dashboard::GoRoutine::process_running($trust_real_pid) && time < $trust_deadline ) {
+    sleep 1;
+}
+ok( !Developer::Dashboard::GoRoutine::process_running($trust_real_pid),
+    'the genuine web server is gone while its recorded state survives' );
+my $trust_bystander = Developer::Dashboard::GoRoutine::spawn(
+    [ $^X, '-e', 'sleep 600' ],
+    {},
+);
+ok( Developer::Dashboard::GoRoutine::process_running($trust_bystander)
+      && !Developer::Dashboard::GoRoutine::process_exited($trust_bystander),
+    'the bystander process is running before its pid is seeded into the web state' );
+$trust_state->{pid} = $trust_bystander;
+open my $trust_seed_fh, '>:raw', $trust_state_file or die "Unable to seed $trust_state_file: $!";
+print {$trust_seed_fh} json_encode($trust_state);
+close $trust_seed_fh or die "Unable to close $trust_state_file: $!";
+my $trust_pid_file = File::Spec->catfile( dirname($trust_state_file), 'web.pid' );
+open my $trust_pid_fh, '>:raw', $trust_pid_file or die "Unable to seed $trust_pid_file: $!";
+print {$trust_pid_fh} "$trust_bystander\n";
+close $trust_pid_fh or die "Unable to close $trust_pid_file: $!";
+my $trust_port_second = _find_free_port();
+my ( $trust_restart_stdout, $trust_restart_stderr, $trust_restart_exit ) = _sh_capture(
+    "cd '$plain_repo' && $perl -I'$repo/lib' '$repo/bin/d2' restart --host 127.0.0.1 --port $trust_port_second",
+    { env => \%restart_env },
+);
+is( $trust_restart_exit, 0, 'd2 restart still succeeds when the recorded web pid names a bystander process' );
+like( $trust_restart_stdout, qr/Component\s+Target\s+Status/, 'd2 restart prints a table summary when the recorded web pid names a bystander process' );
+like( $trust_restart_stdout, qr/\bweb\b/, 'd2 restart table summary includes the web row when the recorded web pid names a bystander process' );
+# process_exited, not process_running: process_running reports
+# existence, and a killed child of this test process still exists
+# as an unreaped zombie, so only the completion state separates a
+# killed bystander from a live one.
+ok( !Developer::Dashboard::GoRoutine::process_exited($trust_bystander),
+    'd2 restart does not kill the bystander process named by the recorded web pid' );
+my ( $trust_stop_stdout, $trust_stop_stderr, $trust_stop_exit ) = capture {
+    local $ENV{PERL5OPT} if _coverage_requested();
+    local $ENV{HARNESS_PERL_SWITCHES} if _coverage_requested();
+    system $perl, '-I' . $lib, $dashboard, 'stop';
+    return $? >> 8;
+};
+is( $trust_stop_exit, 0, 'd2 stop succeeds after the recorded-pid trust restart check' );
+if ( Developer::Dashboard::GoRoutine::process_running($trust_bystander) ) {
+    Developer::Dashboard::GoRoutine::terminate_process( $trust_bystander, 'KILL' );
+    Developer::Dashboard::GoRoutine::wait_process($trust_bystander);
+}
 
 my $project_root = File::Spec->catdir( $ENV{HOME}, 'projects', 'local-cli-project' );
 make_path( File::Spec->catdir( $project_root, '.git' ) );

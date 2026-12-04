@@ -1,3 +1,7 @@
+v0.39.03  2026-12-04Z
+    - Fixed typo
+    - Improved tests
+
 v0.39.02  2026-11-25Z
     - Corrected copyright header
     - Added more tests

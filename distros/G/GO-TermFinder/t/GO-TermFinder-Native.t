@@ -4,16 +4,14 @@ use strict;
 use warnings;
 use diagnostics;
 
-use Test;
-BEGIN { plan tests => 15 };
+use Test::More tests => 15;
 
 # File       : GO-TermFinder-Native.t
 # Author     : Ihab A.B. Awad
 # Date Begun : October 13th 2004
-
-# $Id: GO-TermFinder-Native.t,v 1.2 2007/03/18 01:37:14 sherlock Exp $
-
-# This file tests the native math functions in module GO::TermFinder::Native.
+#
+# This file tests the native math functions in
+# GO::TermFinder::Native.
 
 use GO::TermFinder::Native;
 
@@ -21,130 +19,134 @@ $| = 1;
 
 my $d = GO::TermFinder::Native::Distributions->new(8192);
 
-# check that the logfactorial is okay
+# Allow for floating-point differences arising from
+# calculations performed in log space.
 
-# first calculate factorials from 0 through 10
+my $relativeTolerance = 1e-10;
 
-my @factorials = (1, 1); # initialize for 0 and 1
+sub checkClose {
+    my ($observed, $expected, $description) = @_;
 
-for (my $i = 2; $i <= 10; $i++){
+    my $absoluteError = abs($observed - $expected);
+    my $allowedError = $relativeTolerance * abs($expected);
 
+    ok($absoluteError <= $allowedError, $description)
+        or diag(
+            sprintf(
+                "Expected: %.17g\nObserved: %.17g\n" .
+                "Absolute error: %.17g\nAllowed error: %.17g",
+                $expected,
+                $observed,
+                $absoluteError,
+                $allowedError
+            )
+        );
+}
+
+# ------------------------------------------------------------
+# Tests 1-11: log factorials
+# ------------------------------------------------------------
+
+my @factorials = (1, 1);
+
+for (my $i = 2; $i <= 10; $i++) {
     $factorials[$i] = $factorials[$i-1] * $i;
-
 }
 
-# now check them against the log values from the Distributions object
-
-for (my $i = 0; $i <= 10; $i++){
-
-    ok(log($factorials[$i]), $d->logFactorial($i));
-
+for (my $i = 0; $i <= 10; $i++) {
+    checkClose(
+        $d->logFactorial($i),
+        log($factorials[$i]),
+        "logFactorial($i)"
+    );
 }
 
-# now check that the __logNCr method is working correctly
+# ------------------------------------------------------------
+# Test 12: log binomial coefficient
+# ------------------------------------------------------------
 
-# test that we get the correct value as if 6 had been chosen out of 10,
-# given that:
-#
-#           n!
-# nCr =  ---------
-#        r! (n-r)!
-
-{ # lexically scope, to prevent collision between this $n and the $n
-  # used below
-
+{
     my $n = 10;
     my $r = 6;
 
-    my $nChooseR = $factorials[$n] / ($factorials[$r] * $factorials[$n-$r]);
+    my $nChooseR =
+        $factorials[$n] /
+        ($factorials[$r] * $factorials[$n-$r]);
 
-    # now check against the log value that the TermFinder will return
-
-    ok($d->logNCr($n, $r), log($nChooseR));
-
+    checkClose(
+        $d->logNCr($n, $r),
+        log($nChooseR),
+        "logNCr(10, 6)"
+    );
 }
 
-# now let's test that the hypergeometric function works correctly
+# ------------------------------------------------------------
+# Test 13: hypergeometric probability mass
+# ------------------------------------------------------------
 #
-# we'll do a simple test for the probability of picking 3 out of 5,
-# given that in the population there is 4 out of 10
+# N = population size
+# M = successes in the population
+# n = sample size
+# x = observed successes
 #
-# The calculation is the probability of picking x positives from a
-# sample of n, given that there are M positives in a population of N.
+# P(X = x) = C(M,x) * C(N-M,n-x) / C(N,n)
 #
-# The value is calculated as:
+# For this example:
 #
-#       (M choose x) (N-M choose n-x)
-# P =   -----------------------------
-#               N choose n
-#
+# P(X = 3) = C(4,3) * C(6,2) / C(10,5)
+#          = 4 * 15 / 252
+#          = 60 / 252
 
 my $M = 4;
 my $N = 10;
-
 my $n = 5;
 my $x = 3;
 
-my $a = $factorials[$M] / ($factorials[$x] * $factorials[$M-$x]);
-my $b = $factorials[$N - $M] / ($factorials[$n - $x] * $factorials[($N - $M) - ($n - $x)]);
-my $c = $factorials[$N] / ($factorials[$n] * $factorials[$N-$n]);
+my $expectedProbability = 60 / 252;
 
-my $probability = ($a * $b) / $c;
+checkClose(
+    $d->hypergeometric($x, $n, $M, $N),
+    $expectedProbability,
+    "Hypergeometric probability mass"
+);
 
-ok($probability, $d->hypergeometric($x, $n, $M, $N));
-
-# now we want to check the pvalue using the hypergeometric
+# ------------------------------------------------------------
+# Test 14: upper-tail probability by direct summation
+# ------------------------------------------------------------
 #
-# the pvalue is the probability of getting x or more from a sample of
-# n, given M positives in a population of N
+# The maximum possible number of successes is min(n,M).
+# In this example, X can be 3 or 4 in the upper tail.
 #
-# We'll use the same example as above, and calculate the pvalue for 3
-# of 5, given 4 of 10 in the population
-
-my $pvalue = 0;
-
-for (my $i = $x; $i <= $n; $i++){
-
-    my $a = $factorials[$M] / ($factorials[$i] * $factorials[$M-$i]);
-    my $b = $factorials[$N - $M] / ($factorials[$n - $i] * $factorials[($N - $M) - ($n - $i)]);
-    my $c = $factorials[$N] / ($factorials[$n] * $factorials[$N-$n]);
-
-    my $probability = ($a * $b) / $c;
-
-    $pvalue += $probability;
-
-}
-
-# because the GO::TermFinder::Native::Distributions module uses log
-# space internally to calculate factorials and nChooseR, it is not as
-# precise as this test-suite.  Thus we need to reduce the precision a
-# little.
+# P(X = 3) = 60 / 252
+# P(X = 4) =  6 / 252
 #
-# Should get GO::TermFinder to use BigInt sometime....
+# P(X >= 3) = 66 / 252 = 11 / 42
 
-$pvalue = sprintf("%.8f", $pvalue);
+my $expectedUpperTail = (60 + 6) / 252;
 
-my $test = sprintf("%.8f", $d->pValueByHypergeometric($x, $n, $M, $N));
+my $observedPvalue =
+    $d->pValueByHypergeometric($x, $n, $M, $N);
 
-ok($pvalue, $test);
+checkClose(
+    $observedPvalue,
+    $expectedUpperTail,
+    "Hypergeometric upper-tail probability"
+);
 
-$pvalue = 0;
+# ------------------------------------------------------------
+# Test 15: upper-tail probability by complementary calculation
+# ------------------------------------------------------------
+#
+# P(X = 0) = C(4,0) * C(6,5) / 252 =   6 / 252
+# P(X = 1) = C(4,1) * C(6,4) / 252 =  60 / 252
+# P(X = 2) = C(4,2) * C(6,3) / 252 = 120 / 252
+#
+# P(X >= 3) = 1 - P(X < 3)
 
-for (my $i = 0; $i < $x; $i++){
+my $expectedComplement = 1 - (6 + 60 + 120) / 252;
 
-    my $a = $factorials[$M] / ($factorials[$i] * $factorials[$M-$i]);
-    my $b = $factorials[$N - $M] / ($factorials[$n - $i] * $factorials[($N - $M) - ($n - $i)]);
-    my $c = $factorials[$N] / ($factorials[$n] * $factorials[$N-$n]);
-
-    my $probability = ($a * $b) / $c;
-
-    $pvalue += $probability;
-
-}
-
-$pvalue = 1 - $pvalue;
-
-$pvalue = sprintf("%.8f", $pvalue);
-
-ok($pvalue, $test);
-
+checkClose(
+    $observedPvalue,
+    $expectedComplement,
+    "Hypergeometric upper-tail probability by complement"
+);

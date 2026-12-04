@@ -1,0 +1,848 @@
+=head1 NAME
+
+Developer::Dashboard::Guide::Skills - the skills system
+
+=encoding UTF-8
+
+=head1 DESCRIPTION
+
+The skills system: installing, managing and authoring skill packages that extend the dashboard.
+
+This guide is part of the L<Developer::Dashboard> manual. The main page is the front door for the whole set.
+
+=begin html
+
+<p><img src="https://raw.githubusercontent.com/manif3station/developer-dashboard/master/docs/images/skills-flow.png" alt="A diagram of a skill being installed: four boxes, the skill source, d2 skills install, Registered, and the dotted command d2 skill.command, with a note that a skill's dependencies are installed for the skill, never into the core." /></p>
+
+=end html
+
+A skill travels from its source into the runtime's own skill root, and then answers to its dotted command.
+
+=head1 Skills System
+
+Extend dashboard with isolated skill packages:
+
+Install a skill from either a Git repository URL or a local checked-out skill
+repository:
+
+  d2 skills install browser
+  d2 skills install foo/bar
+  d2 skills install git@github.com:user/example-skill.git
+  d2 skills install https://github.com/user/example-skill.git
+  d2 skills install /absolute/path/to/example-skill
+  d2 skills install --notest browser
+  d2 skills install -b main git@github.com:user/example-skill.git
+  d2 skills install browser foo/bar git@github.com:user/example-skill.git
+  d2 skills install --ddfile
+  d2 skill list
+
+Bare one-word skill names are expanded against the official
+C<https://github.com/manif3station/> GitHub base, so
+C<d2 skills install browser> clones
+C<https://github.com/manif3station/browser>. Two-part C<owner/repo>
+shorthand is expanded against GitHub too, so
+C<d2 skills install foo/bar> clones C<https://github.com/foo/bar>.
+
+Full URLs such as C<https://github.com/user/example-skill.git> and
+C<git@github.com:user/example-skill.git> are used exactly as supplied. Use C<-b E<lt>branchE<gt>> or C<--branch E<lt>branchE<gt>> to select a remote
+Git branch explicitly.
+
+For a new checkout without this option, the installer
+tries C<master> first and C<main> second. On a reinstall, it keeps the named
+branch currently checked out in the installed skill directory unless an
+explicit C<-b> overrides it.
+
+A detached checkout has no named branch to keep,
+so the normal C<master> then C<main> selection is used. The branch option is
+for remote Git sources; it is rejected for local directory and C<--ddfile>
+installs rather than being silently ignored.
+
+When a skill contains C<ddfile> or C<ddfile.local> but no dependency install is
+needed, the progress label says so; it reports the manifest as missing only
+when that file is actually absent. Multiple explicit sources can be supplied to one install command.
+
+Developer
+Dashboard installs them in the order given, prints a progress rundown before
+work starts, and registers every source once. The default install summary is a terminal table with each skill's F<.env>
+C<VERSION> before and after the install.
+
+Use C<-o json> when a script needs the
+raw result payload.
+
+C<d2 skill> is
+accepted as a singular alias for the C<d2 skills> management command
+family, so C<d2 skill list> and C<d2 skill install browser> are
+equivalent to the plural form. It does not replace dotted skill execution;
+installed skill commands still run as C<d2 E<lt>skillE<gt>.E<lt>commandE<gt>>.
+
+For Perl commands, the C<lib/> directory of the skill layer providing the
+command is the first module search path in the child process C<@INC>. Other
+participating skill libraries follow it, then shared local libraries.
+
+For
+C</app/E<lt>skillE<gt>/E<lt>pageE<gt>> pages, CODE blocks similarly place the
+exact skill layer supplying the page first in their scoped C<@INC>, followed
+by the remaining skill layers. A skill can therefore use a module such as
+C<DB.pm> with C<use DB;> without adding a manual library path.
+
+Git sources are cloned. Direct local checked-out directories are synced in
+place instead of recloned, using C<rsync> when it is available and the
+built-in Perl tree-copy fallback when it is not. That means
+C<d2 skills install> also acts as reinstall and update for an already
+installed skill.
+
+A direct local directory is only accepted when it is a
+checked-out Git repository with a F<.git/> directory plus a F<.env> file that
+declares C<VERSION=...>; otherwise the install is rejected. The installed
+copy lives in its own isolated skill root under the deepest participating
+C<DD-OOP-LAYERS> runtime.
+
+In a home-only session that is
+F<~/.developer-dashboard/skills/E<lt>repo-nameE<gt>/>. In a deeper project
+layer that already has its own F<.developer-dashboard/>, the install target
+becomes
+F<E<lt>that-layerE<gt>/.developer-dashboard/skills/E<lt>repo-nameE<gt>/>. Each explicit C<d2 skills install E<lt>sourceE<gt>>, including every
+source in a multi-source command, also registers that exact source in
+F<~/.developer-dashboard/ddfile> unless it is already listed there.
+
+When
+F<~/.developer-dashboard/.gitignore> already exists, the install also adds
+C<skills/E<lt>repo-nameE<gt>/> for each installed skill without duplicating
+existing entries, so users who keep the dashboard runtime in Git do not
+accidentally track cloned skill trees. The installer also honors an existing
+F<~/.developer-dashboard/.gitiignore> spelling as a compatibility safety net.
+
+Calling bare C<d2 skills install> with no source reads that root
+F<ddfile> and reinstalls every listed skill as an update batch, showing the
+same progress rundown and before/after version table.
+
+If no listed skill
+changes version, the summary explicitly says C<No update.>. First-time installs
+from that root F<ddfile> still report C<installed> even when the skill ships no
+F<.env> C<VERSION> metadata. If the root F<ddfile> does not exist yet or has no
+installable entries, the command returns an explicit error telling the user to
+install a skill first or pass a skill source.
+
+When an operator later runs
+C<d2 skills uninstall E<lt>repo-nameE<gt>>, the home root
+F<ddfile> now drops any exact source lines that resolve back to that repo name
+while leaving comments and unrelated entries untouched.
+
+Long-running dependency manifests now show a Docker-build-style live detail
+window under the active epic task. That rolling window keeps the newest ten
+detail lines from tools such as C<brew>, C<npx npm install>, C<cpanm>, and
+C<make>, collapses automatically when the task completes, and leaves the full
+epic checklist visible while the active manifest streams.
+
+Developer Dashboard does not merge the skill's C<cli/>, C<dashboards/>,
+C<config/>, C<ddfile>, C<ddfile.local>, C<aptfile>, C<apkfile>, C<dnfile>,
+C<wingetfile>, C<brewfile>, C<Makefile>, C<dockerfile>, C<package.json>, C<cpanfile>,
+C<cpanfile.local>, or Docker files into the
+normal runtime folders.
+
+C<d2 skills install --ddfile> reads dependency manifests from the
+current directory instead of taking one explicit skill source. If F<ddfile>
+exists there, each listed source installs into the base home-layer skills root
+at F<~/.developer-dashboard/skills/E<lt>repo-nameE<gt>/> even when the command
+is run inside a deeper child F<.developer-dashboard/> layer.
+
+If F<ddfile.local>
+exists there, each listed source installs into the current directory's nested
+F<skills/E<lt>repo-nameE<gt>/> tree instead. When both manifests are present,
+the command processes F<ddfile> first and F<ddfile.local> second.
+
+Repeated
+C<d2 skills install --ddfile> runs also act as reinstall and refresh
+for already-installed targets, just like repeated explicit
+C<d2 skills install E<lt>sourceE<gt>> runs. Interactive C<d2 skills install> runs also print a task board on
+C<stderr>; multi-source and bare update-all installs show one task for every
+source before any clone or dependency step starts.
+
+For a single skill, the
+board begins with fetch and layout only, then appends dependency tasks after
+the fetched skill root has been inspected.
+
+A dependency row appears only when
+the matching manifest file really exists, and operating-system-specific rows
+such as F<aptfile>, F<apkfile>, F<dnfile>, F<wingetfile>, and F<brewfile>
+appear only on matching host families.
+
+When a single skill ships dependency
+manifests such as F<package.json> or F<Makefile>, the matching task updates to
+show the detected file path so a long-running C<npm>, C<make>, C<cpanm>, or
+package-manager step stays visible instead of looking blind, with a rolling
+detail window that keeps the newest progress lines under the active task in
+blue and leaves failure detail lines visible in red when a manifest step stops
+with an error.
+
+Installed dotted skill commands such as C<d2 demo-skill.foo> now hand
+control to the real skill command after hook processing instead of wrapping
+the main command in an extra capture layer. That keeps interactive prompting
+behaviour intact for commands that print a prompt and then read from standard
+input.
+
+Skill lookup also follows C<DD-OOP-LAYERS>, but a same-named deeper skill is
+now layered instead of flattening the whole repo. The home
+F<~/.developer-dashboard/skills/E<lt>repo-nameE<gt>/> checkout is the base
+layer, and any deeper
+F<.developer-dashboard/skills/E<lt>repo-nameE<gt>/> checkout becomes an
+inherited layer for that same skill.
+
+Runtime lookup walks those
+participating skill layers for C<cli/E<lt>commandE<gt>>,
+C<cli/E<lt>commandE<gt>.d>, C<dashboards/*>, C<dashboards/nav/*>,
+C<config/config.json>, and C<perl5/lib/perl5>.
+
+If a child layer omits a file,
+folder, or config key, lookup falls back to the base layer. If multiple
+layers provide the same file or config key, the deepest layer still wins that
+override.
+
+List installed skills:
+
+  d2 skills list
+  d2 skills list -o json
+
+The default output is a padded table with the columns C<Repo>, C<Enabled>,
+C<CLI>, C<Pages>, C<Docker>, C<Collectors>, and C<Indicators>. The
+C<Enabled> column prints the readable values C<enabled> or C<disabled> so the
+table stays aligned and copied terminal output stays unambiguous.
+
+Use C<-o json> when you want structured output. It returns a C<skills> array
+where each item reports:
+
+=over 4
+
+=item *
+
+repo name
+
+=item *
+
+installed path
+
+=item *
+
+C<enabled> as a JSON boolean
+
+=item *
+
+CLI command, page, docker service, collector, and indicator counts
+
+=item *
+
+JSON booleans for C<has_config>, C<has_ddfile>, C<has_aptfile>,
+C<has_apkfile>, C<has_dnfile>, C<has_brewfile>, C<has_cpanfile>,
+C<has_cpanfile_local>, C<has_makefile>, and C<has_dockerfile>
+
+=back
+
+Inspect one installed skill:
+
+  d2 skills usage example-skill
+  d2 skills usage example-skill -o json
+
+The default output is a readable multi-section summary. It still returns the
+installed skill state even when the skill is disabled, including:
+
+=over 4
+
+=item *
+
+CLI commands plus whether each command has hooks and how many
+
+=item *
+
+bookmark pages and C<dashboards/nav/*> entries
+
+=item *
+
+docker service folders and the files inside each one
+
+=item *
+
+the merged config key such as C<_example-skill>
+
+=item *
+
+declared collectors, their repo-qualified names, and indicator metadata
+
+=back
+
+Use C<-o json> when you need the full machine-readable payload for the same
+usage data.
+
+Update registered skills to their latest versions:
+
+  d2 skills install
+
+Disable a skill without uninstalling it:
+
+  d2 skills disable example-skill
+
+Disabling keeps the checkout in its current layered skills root but removes it
+from normal runtime lookup. That means:
+
+=over 4
+
+=item *
+
+C<d2 E<lt>repo-nameE<gt>.E<lt>commandE<gt>> stop dispatching into that
+skill
+
+=item *
+
+C</app/E<lt>repo-nameE<gt>> and C</app/E<lt>repo-nameE<gt>/E<lt>pageE<gt>>
+stop serving that skill's pages
+
+=item *
+
+skill collectors, docker roots, config, and shared nav stop joining the
+active runtime
+
+=item *
+
+C<d2 skills list> and
+C<d2 skills usage E<lt>repo-nameE<gt>> still report the installed skill
+so it can be inspected and re-enabled later
+
+=back
+
+Enable a previously disabled skill:
+
+  d2 skills enable example-skill
+
+Enabling removes the local disabled marker and restores the skill to command
+dispatch, browser routes, collector loading, docker lookup, config merge, and
+shared nav rendering.
+
+Execute a skill command:
+
+  d2 example-skill.somecmd arg1 arg2
+
+The dotted form is the public route. If C<example-skill> is installed and
+ships C<cli/somecmd>, C<d2 example-skill.somecmd> resolves the correct
+layered skill command. If the active child layer for that same repo omits
+C<cli/somecmd>, the command falls back to the nearest inherited skill layer
+that still provides it.
+
+That same dotted dispatch also applies to runtime-backed command files such as
+C<cli/report.py> and C<cli/webhook.js>. In those cases the resolved skill
+command still runs through the same public C<d2 E<lt>skillE<gt>.E<lt>commandE<gt>>
+route, with Python-backed files launched through C<python> and JavaScript-backed
+files launched through C<node>.
+
+If the skill command itself lives below nested
+C<skills/E<lt>repoE<gt>/.../skills/E<lt>repoE<gt>> trees, the same dotted
+public form keeps walking those nested skill roots until it resolves the final
+C<cli/E<lt>cmdE<gt>> file. For example:
+
+  d2 nest.level1.level2.here
+  d2 which nest.level1.level2.here
+
+The first command executes the nested skill command. The second prints the
+resolved nested C<cli/here> file plus any matching hook files that would run
+before it.
+
+Nested skill trees under C<skills/E<lt>repoE<gt>/cli/> stay reachable through
+that same public dotted route, including multiple nested levels. For example,
+if C<example-skill> ships C<skills/foo/skills/bar/cli/baz>, then
+C<d2 example-skill.foo.bar.baz> resolves the nested command through the
+installed skill tree.
+
+A nested skill can also expose its default command as C<cli/__init__> (with any
+supported executable extension). Naming that nested skill directly invokes
+its initializer, including at multiple nested levels:
+
+  d2 example-skill.foo
+  d2 example-skill.foo.bar
+
+When a deeper nested skill has its own initializer, it takes precedence over
+an ancestor skill's generic initializer. Explicit command files are resolved
+before initializer fallbacks, so a real command is never shadowed by
+C<__init__>.
+
+isolated skill root, runs sorted hooks from C<cli/somecmd.d/>, and then runs the
+main command.
+
+Uninstall a skill:
+
+  d2 skills uninstall example-skill
+
+Each installed skill lives under
+F<E<lt>participating-layerE<gt>/.developer-dashboard/skills/E<lt>repo-nameE<gt>/>
+with:
+
+=over 4
+
+=item B<cli/>
+
+Skill commands (executable scripts, never installed to system PATH)
+
+=item B<cli/E<lt>cmdE<gt>.d/>
+
+Hook files for commands (sorted pre-command hooks)
+
+=item B<dashboards/>
+
+Skill-shipped pages, including C<dashboards/index>
+
+=item B<dashboards/nav/>
+
+Skill nav fragments and bookmark pages loaded into
+C</app/E<lt>repo-nameE<gt>> routes and into the shared nav strip rendered
+above normal saved C</app/E<lt>pageE<gt>> routes such as C</app/index>
+
+=item B<config/config.json>
+
+Skill-local JSON config, merged into runtime config under
+C<_E<lt>repo-nameE<gt>>. Any declared C<collectors> join the managed fleet
+under repo-qualified names such as C<example-skill.status>
+
+=item B<config/api.json>
+
+Skill-local machine auth config for selected C</ajax/...> routes. Entries merge
+through the same skill-layer contract, keep SHA-256 secret digests plus exact
+saved Ajax route lists, and allow remote callers to send C<X-DD-API-Key> plus
+C<X-DD-API-Secret> instead of a helper session for those registered saved Ajax
+handlers.
+
+=item B<config/docker/>
+
+Skill-local Docker Compose roots that participate in layered docker service lookup
+
+=item B<state/>
+
+Persistent skill state and data
+
+=item B<logs/>
+
+Skill output logs
+
+=item B<ddfile>
+
+Optional dependent skill list installed after package managers run
+
+=item B<ddfile.local>
+
+Optional skill-private dependent skill list installed after C<ddfile> into the
+owning skill's C<skills/E<lt>repo-nameE<gt>/> tree, separate from the runtime-wide
+skill inventory
+
+=item B<aptfile>
+
+Optional Debian-family system packages installed through
+C<sudo apt-get install -y> after Dashboard checks each listed package and
+keeps only the missing packages in the install request
+
+=item B<brewfile>
+
+Optional macOS Homebrew packages installed through C<brew install>
+
+=item B<wingetfile>
+
+Optional Windows packages installed through C<winget install --id ... --exact
+--accept-package-agreements --accept-source-agreements --disable-interactivity>
+
+=item B<Makefile>
+
+Optional skill install workflow run before C<ddfile>, using C<make>,
+C<make test> when a C<test> or C<tests> target exists unless
+C<d2 skills install --notest> is used, C<make install>, and
+C<make clean> when a C<clean> target exists
+
+=item B<dnfile>
+
+Optional Fedora system packages installed through
+C<sudo dnf install -y> after Dashboard checks each listed package and keeps
+only the missing packages in the install request
+
+=item B<package.json>
+
+Optional Node dependencies installed into C<$HOME/node_modules> by running
+C<npx --yes npm install E<lt>dependency-spec...E<gt>> inside a private dashboard staging
+workspace and then merging the resulting packages into
+C<$HOME/node_modules>
+
+=item B<requirements.txt>
+
+Optional Python dependencies installed through
+C<python -m pip install --user --requirement requirements.txt>
+
+=item B<cpanfile>
+
+Optional shared Perl dependencies installed into C<~/perl5>
+
+=item B<cpanfile.local>
+
+Optional skill-local Perl dependencies installed into
+C<E<lt>skill-rootE<gt>/perl5>
+
+=back
+
+Skills are completely isolated from the main dashboard runtime and from other
+skills. Removing a skill is simple: C<d2 skills uninstall E<lt>repo-nameE<gt>>
+cleanly removes only that skill's directory and unregisters matching install
+sources from the home root F<ddfile>.
+
+Hook lifecycle details:
+
+=over 4
+
+=item *
+
+hooks run in sorted filename order from C<cli/E<lt>commandE<gt>.d/>
+
+=item *
+
+each hook result is appended to C<RESULT>
+
+=item *
+
+the immediately previous hook payload is exposed through C<LAST_RESULT>
+
+=item *
+
+oversized hook payloads spill into C<RESULT_FILE> or
+C<LAST_RESULT_FILE> before later skill hook or command execs would hit the
+kernel arg/env limit
+
+=item *
+
+executable F<.py> hooks run through C<python>
+
+=item *
+
+executable F<.js> hooks run through C<node>
+
+=item *
+
+executable F<.go> hooks run through C<go run>
+
+=item *
+
+executable F<.java> hooks compile with C<javac> and then run through C<java>
+
+=item *
+
+later hooks are skipped only when a hook writes the explicit marker
+C<[[STOP]]> to C<stderr>
+
+=item *
+
+ordinary non-zero exit codes are recorded but do not act like an implicit stop
+request
+
+=back
+
+=head2 Additional Skill Behaviour
+
+When F<~/.developer-dashboard/.gitignore> exists, skill installs add
+C<skills/<repo-name>/> entries without duplication so cloned skill trees stay
+out of the tracked runtime tree.
+
+Skill-shipped pages mount under app-style routes such as
+C</app/<repo-name>> and C</app/<repo-name>/<page>>.
+
+Under C<DD-OOP-LAYERS>, same-name skills shadow by the deepest matching repo
+name while missing files still fall back to the base skill layer.
+
+Skill fleet integration:
+
+=over 4
+
+=item *
+
+collectors declared in a skill C<config/config.json> join the same managed
+fleet used by the system config
+
+=item *
+
+C<d2 serve>, C<d2 restart>, and C<d2 stop> manage those
+skill collectors together with the system-owned collectors
+
+=item *
+
+skill collector names are normalised to
+C<E<lt>repo-nameE<gt>.E<lt>collector-nameE<gt>> so collector process titles,
+status rows, and indicator state stay unambiguous
+
+=item *
+
+indicator configuration attached to those skill collectors participates in the
+normal prompt and browser status flow
+
+=item *
+
+disabled skills are excluded from that fleet until they are re-enabled
+
+=back
+
+Skill browser routes:
+
+=over 4
+
+=item *
+
+C</app/E<lt>repo-nameE<gt>> renders C<dashboards/index>
+
+=item *
+
+C</app/E<lt>repo-nameE<gt>/E<lt>pageE<gt>> renders C<dashboards/E<lt>pageE<gt>>
+
+=item *
+
+nested child skills under C<skills/E<lt>repo-nameE<gt>/> extend those same
+routes, so C</app/E<lt>repo-nameE<gt>/E<lt>sub-skillE<gt>> renders that child
+skill's C<dashboards/index> and
+C</app/E<lt>repo-nameE<gt>/E<lt>sub-skillE<gt>/E<lt>pageE<gt>> renders that
+child skill's C<dashboards/E<lt>pageE<gt>>
+
+=item *
+
+skill-local ajax handlers under C<dashboards/ajax/*> resolve at
+C</ajax/E<lt>repo-nameE<gt>/...> and nested child skills extend that prefix as
+C</ajax/E<lt>repo-nameE<gt>/E<lt>sub-skillE<gt>/...>. Optional
+C<config/routes.json> metadata can also publish canonical custom ajax
+paths such as C</v1/status>, but the smart
+C</ajax/E<lt>repo-nameE<gt>/...> resolver stays the parent route and custom
+paths are fallback-only after smart route lookup misses
+
+=item *
+
+runtime-level C<config/routes.json> aliases can also point at normal saved
+bookmark ids such as C</app/learn.ai> plus the built-in C</ajax/...>,
+C</js/...>, C</css/...>, and C</others/...> route families, so one dashboard
+runtime can expose shorter stable public paths like C</java> without changing
+the underlying saved filename
+
+=item *
+
+skill-local static assets under C<dashboards/public/js/*>,
+C<dashboards/public/css/*>, and C<dashboards/public/others/*> resolve at
+C</js/E<lt>repo-nameE<gt>/...>, C</css/E<lt>repo-nameE<gt>/...>, and
+C</others/E<lt>repo-nameE<gt>/...>, with nested child skills extending those
+same prefixes under C</js/.../E<lt>sub-skillE<gt>/...>,
+C</css/.../E<lt>sub-skillE<gt>/...>, and C</others/.../E<lt>sub-skillE<gt>/...>.
+
+Optional C<config/routes.json> metadata can also publish canonical custom
+C</js>, C</css>, and C</others> paths for those same assets, but the smart
+C</js/...>, C</css/...>, and C</others/...> routes still stay the parent
+resolvers and custom paths remain fallback-only after the smart lookup misses
+
+=item *
+
+the installed web server uses the same smart longest-prefix dispatcher for
+those C</app>, C</ajax>, C</js>, C</css>, and C</others> routes, so installed
+skill-local pages, Ajax handlers, and public assets work through the shipped
+PSGI route layer without being copied into the shared dashboard roots
+
+=item *
+
+C<dashboards/nav/*> is loaded into those skill app routes and into the shared
+nav strip above normal saved C</app/E<lt>pageE<gt>> routes such as
+C</app/index>, so every installed skill can contribute top-level nav at once.
+Nested installed skills under repeated C<skills/E<lt>repoE<gt>> trees also
+join that shared nav discovery path, which means a route such as
+C</app/ho/coverage> can pick up nav fragments from
+C<skills/ho/skills/coverage/dashboards/nav/*> in addition to the top-level
+skill nav
+
+=item *
+
+the older C</skill/E<lt>repo-nameE<gt>/bookmarks/E<lt>idE<gt>> route still works for direct bookmark rendering
+
+=item *
+
+disabled skills drop out of both the dedicated skill routes and the shared nav
+strip until they are re-enabled
+
+=back
+
+Skill dependency and docker layering:
+
+=over 4
+
+=item *
+
+if a C<ddfile> exists, each listed dependency is installed after package and
+language dependency manifests through
+C<d2 skills install E<lt>dependencyE<gt>> while already-installed or
+in-flight skills are skipped to avoid loops
+
+=item *
+
+if a C<ddfile.local> exists under an installed skill, each listed dependency
+is then installed into that owning skill's private
+F<skills/E<lt>repo-nameE<gt>/> tree, separate from the runtime-wide skills
+inventory
+
+=item *
+
+if an operator runs C<d2 skills install --ddfile> inside a directory
+that contains F<ddfile>, every listed source is reinstalled or refreshed into
+the base F<~/.developer-dashboard/skills/> root
+
+=item *
+
+if that same directory also contains F<ddfile.local>, every listed source is
+then reinstalled or refreshed into the current directory's nested
+F<skills/E<lt>repo-nameE<gt>/> tree after the global F<ddfile> pass completes
+
+=item *
+
+if an C<aptfile> exists on a Debian-family host, Dashboard checks each listed
+package first and only prints and installs the packages that are still missing
+through C<sudo apt-get install -y>; interactive progress output only shows this
+row when both the manifest exists and the host is Debian-family
+
+=item *
+
+if an C<apkfile> exists on an Alpine host, Dashboard checks each listed
+package first and only prints and installs the packages that are still missing
+through C<sudo apk add --no-cache>; interactive progress output only shows this
+row when both the manifest exists and the host is Alpine
+
+=item *
+
+if a C<dnfile> exists on a Fedora host, Dashboard checks each listed package
+first and only prints and installs the packages that are still missing through
+C<sudo dnf install -y>; interactive progress output only shows this row when
+both the manifest exists and the host is Fedora
+
+=item *
+
+if a C<wingetfile> exists on a Windows host, Dashboard installs each listed
+package id through C<winget install --id ... --exact
+--accept-package-agreements --accept-source-agreements
+--disable-interactivity>; interactive progress output only shows this row when
+both the manifest exists and the host is Windows
+
+=item *
+
+if a C<brewfile> exists on macOS, its package list is printed and then
+installed through C<brew install>; interactive progress output only shows this
+row when both the manifest exists and the host is macOS
+
+=item *
+
+if a C<Makefile> exists, Dashboard runs it after the Perl dependency
+manifests and before any deferred C<ddfile> processing, using C<make>,
+C<make test> when a C<test> or C<tests> target exists unless
+C<d2 skills install --notest> was requested, C<make install>, and
+C<make clean> when a C<clean> target exists; interactive progress output only
+shows this row when the file exists
+
+=item *
+
+if a C<package.json> exists, its Node dependencies are installed into
+C<$HOME/node_modules> by running C<npx --yes npm install E<lt>dependency-spec...E<gt>>
+inside a private dashboard staging workspace and then merging the resulting
+packages into C<$HOME/node_modules>, so unrelated C<$HOME/package.json> files
+do not break skill installs; interactive progress output only shows this row
+when the file exists
+
+=item *
+
+if a C<requirements.txt> exists, its Python dependencies are installed through
+C<python -m pip install --user --requirement requirements.txt> from the skill
+root before the Perl dependency manifests run; interactive progress output only
+shows this row when the file exists
+
+=item *
+
+if a C<cpanfile> exists, its Perl dependencies are installed into C<~/perl5>;
+interactive progress output only shows this row when the file exists
+
+=item *
+
+if a C<cpanfile.local> exists, its Perl dependencies are installed into the
+skill-local C<perl5/> tree; interactive progress output only shows this row
+when the file exists
+
+=item *
+
+skill C<config/docker/...> roots participate in docker service discovery after
+the home runtime C<config/docker> root and before deeper project-layer
+C<config/docker/...> overrides
+
+=item *
+
+disabled skills are skipped by docker root discovery until they are
+re-enabled
+
+=back
+
+=head2 Skill Authoring
+
+To build a new skill, start with a Git repository that contains C<cli/>,
+C<config/config.json>, optional C<config/api.json>, and optional C<dashboards/>, C<dashboards/nav/>,
+C<state/>, C<logs/>, C<ddfile>, C<ddfile.local>, C<aptfile>, C<apkfile>,
+C<dnfile>,
+C<brewfile>, C<Makefile>, C<package.json>, C<requirements.txt>, C<cpanfile>, and C<cpanfile.local> files under the skill
+root.
+
+Skill commands are file-based
+commands run through the dotted
+C<d2 E<lt>repo-nameE<gt>.E<lt>commandE<gt>> form.
+
+Skill hook files live
+under C<cli/E<lt>commandE<gt>.d/>, skill app pages render from
+C</app/E<lt>repo-nameE<gt>> and C</app/E<lt>repo-nameE<gt>/E<lt>idE<gt>>, and
+the older C</skill/E<lt>repo-nameE<gt>/bookmarks/E<lt>idE<gt>> route still
+resolves direct bookmark renders. If C<config/config.json> declares
+collectors, those collectors join the normal managed fleet under
+repo-qualified names such as C<example-skill.status>, which means
+C<d2 serve>, C<d2 restart>, and C<d2 stop> treat them the
+same way they treat system-owned collectors.
+
+If C<config/api.json> declares API
+clients, those entries join the layered machine-auth allowlist for exact
+saved C</ajax/...> route paths owned by that skill.
+
+The repository also ships a dedicated skill authoring guide, and the installed
+reference is available through the POD module
+C<Developer::Dashboard::SKILLS>.
+
+Together they cover the isolated skill layout, environment variables such as
+C<DEVELOPER_DASHBOARD_SKILL_ROOT>, bookmark syntax such as C<TITLE:> and
+C<CODE1:>, browser helpers such as C<fetch_value()> and C<stream_data()>, and
+configuration merge keys such as C<_example-skill>.
+
+The guide describes automatic dependency installation order:
+C<aptfile -> apkfile -> dnfile -> wingetfile -> brewfile -> package.json -> requirements.txt -> cpanfile -> cpanfile.local -> Makefile -> ddfile -> ddfile.local>.
+The explicit C<d2 skills install --ddfile> option handles the deferred
+C<ddfile -> ddfile.local> pass separately.
+
+It also explains shared and skill-local dependency directories, the install
+targets used for Node and Python packages, optional Makefile commands, Docker
+layering, and when to use dashboard-wide command hooks instead of skill-local
+hooks.
+
+Skill dashboard CODE blocks and saved skill Ajax handlers load the active
+skill's root-to-leaf C<.env> and C<.env.pl> files. For example,
+C<print $ENV{FOO}> in either path can read C<FOO=BAR> from that skill's
+C<.env>. Page values are request-local and saved Ajax values are passed only to
+the child process; neither leaks into the long-lived web worker or other
+requests.
+
+For operators rather than authors, C<d2 skills list>,
+C<d2 skills usage E<lt>repo-nameE<gt>>,
+C<d2 skills disable E<lt>repo-nameE<gt>>, and
+C<d2 skills enable E<lt>repo-nameE<gt>> are the supported controls for
+inventorying and toggling installed skills without deleting their isolated
+runtime trees.
+
+=begin html
+
+<p><img src="https://raw.githubusercontent.com/manif3station/developer-dashboard/master/docs/images/skills.png" alt="A terminal session: d2 skills install of a local checkout reports the demo skill installed at version 1.0, and d2 skills list shows it enabled with one CLI command." /></p>
+
+=end html
+
+Installing a skill from a local checkout, then listing what the runtime now has.
+
+=head1 SEE ALSO
+
+L<Developer::Dashboard>
+
+=cut

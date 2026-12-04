@@ -10,6 +10,9 @@ subtest memcmp => sub {
    is( $buf->memcmp("tesu"),  -1, 'memcmp lt' );
    is( $buf->memcmp("tes"),    1, 'memcmp gt' );
    is( $buf->memcmp("tess"),   1, 'memcmp gt' );
+   # bytes compare as unsigned, like C memcmp
+   is( secret("\x80")->memcmp("\x01"),  1, 'high-bit byte gt' );
+   is( secret("\x01")->memcmp("\xFF"), -1, 'low byte lt high-bit byte' );
 
    subtest const_time => sub {
       plan skip_all => "Set SB_TEST_CONSTTIME to enable this test"

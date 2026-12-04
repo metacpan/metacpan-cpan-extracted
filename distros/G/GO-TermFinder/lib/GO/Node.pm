@@ -4,11 +4,10 @@ package GO::Node;
 # Author      : Gavin Sherlock
 # Date Begun  : December 23rd 2002
 
-# $Id: Node.pm,v 1.11 2007/03/18 02:54:46 sherlock Exp $ 
 
 # License information (the MIT license)
 
-# Copyright (c) 2003 Gavin Sherlock; Stanford University
+# Copyright (c) 2003, 2026 Gavin Sherlock; Stanford University
 
 # Permission is hereby granted, free of charge, to any person
 # obtaining a copy of this software and associated documentation files
@@ -74,7 +73,7 @@ use diagnostics;
 
 use vars qw ($PACKAGE $VERSION);
 
-$VERSION = 0.16;
+$VERSION = '0.90';
 $PACKAGE = "GO::Node";
 
 # CLASS CONSTANTS
@@ -208,6 +207,7 @@ sub addPathToRoot{
     my ($self, @nodes) = @_;
 
     push (@{$self->{$kPaths}}, \@nodes);
+    delete $self->{$kAncestors};
 
 }
 
@@ -455,7 +455,7 @@ sub lengthOfShortestPathToRoot{
 
     }
 
-    return $minLength;
+    return defined $minLength ? $minLength : 0;
 
 }
 
@@ -958,6 +958,6 @@ Usage:
 
 =head1 Authors
 
-    Gavin Sherlock; sherlock@genome.stanford.edu
+    Gavin Sherlock; gsherloc@stanford.edu
 
 =cut

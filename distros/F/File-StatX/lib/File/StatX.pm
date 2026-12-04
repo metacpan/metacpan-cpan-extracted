@@ -1,5 +1,5 @@
 package File::StatX;
-$File::StatX::VERSION = '0.006';
+$File::StatX::VERSION = '0.007';
 use strict;
 use warnings;
 
@@ -18,7 +18,7 @@ our %EXPORT_TAGS = (
 );
 
 use Carp 'croak';
-use Time::Spec;
+use Time::Spec 0.008;
 
 sub statx {
 	my ($path, $flags, $mask) = @_;
@@ -57,7 +57,7 @@ File::StatX - StatX for Perl
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 

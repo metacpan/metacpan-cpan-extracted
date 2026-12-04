@@ -220,4 +220,52 @@ subtest 'digest_max is validated' => sub {
 	lives_ok(sub { Log::Abstraction->new(logger => { array => [] }) }, 'no sendmail at all');
 };
 
+subtest 'a report that syslog failed is not throttled, but only once an interval' => sub {
+	@bodies = ();
+	my $g = Test::Mockingbird::mock_scoped('Sys::Syslog::openlog' => sub { 1 });
+	my $up = 0;
+	my $g2 = Test::Mockingbird::mock_scoped('Sys::Syslog::syslog' => sub { die "down\n" unless($up) });
+	my $g3 = Test::Mockingbird::mock_scoped('Sys::Syslog::closelog' => sub { 1 });
+	my $log = Log::Abstraction->new(level => 'debug', script_name => 'test', logger => {
+		syslog => {},
+		sendmail => { to => 'ops@example.com', min_interval => 300 },
+	});
+	$log->error('one');
+	is(scalar(@bodies), 2, 'the message, then the report despite min_interval');
+	like($bodies[1], qr/^syslog failed: down/, 'the report');
+
+	$up = 1;
+	$log->error('two');
+	$up = 0;
+	$log->error('three');
+	is(scalar(@bodies), 2, 'a second failure within the interval is throttled');
+};
+
+subtest 'non-ASCII email is MIME encoded' => sub {
+	my $email;
+	my $g = Test::Mockingbird::mock_scoped('Email::Sender::Transport::SMTP::send_email' => sub { $email = $_[1]; 1 });
+	my $subject = "\x{dc}n\x{ef}code \x{2713}" x 8;
+	my $to = "J\x{f6}rg <ops\@example.com>, \"Plain\" <b\@example.com>";
+	utf8::upgrade($to);	# a character string, as text from a config file is
+	Log::Abstraction->new(logger => { sendmail => {
+		to => $to, subject => $subject,
+	} })->error("caf\x{2713}");
+
+	require Encode;
+	require MIME::QuotedPrint;
+	my $header = $email->get_header('Subject');
+	unlike($email->as_string(), qr/[^\x00-\x7F]/, 'all ASCII on the wire');
+	is(Encode::decode('MIME-Header', $header), $subject, 'subject decodes');
+	is(Encode::decode('MIME-Header', $email->get_header('To')),
+		$to, 'only the name is encoded');
+	like($email->get_header('Content-Type'), qr/charset=UTF-8/, 'charset given');
+	(my $body = $email->get_body()) =~ s/\r\n/\n/g;
+	$body = MIME::QuotedPrint::decode_qp($body);
+	utf8::decode($body);
+	like($body, qr/^caf\x{2713}\n?\z/, 'body decodes');
+
+	Log::Abstraction->new(logger => { sendmail => { to => 'ops@example.com' } })->error('plain');
+	is($email->get_header('Content-Type'), undef, 'ASCII is sent as before');
+};
+
 done_testing();

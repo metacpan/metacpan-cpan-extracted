@@ -14,6 +14,7 @@ use JSON::XS ();
 use Test::More;
 use version ();
 use Archive::Tar;
+use Developer::Dashboard::CLI::Help ();
 
 plan skip_all => 'source-tree release metadata/citation gate; installed tarballs omit checkout-only files'
     if !-e '.git';
@@ -24,6 +25,17 @@ my %tracked_repo_paths = _tracked_repo_paths();
 my $pm = _slurp( _repo_path('lib', 'Developer', 'Dashboard.pm') );
 my $version_pm = _slurp( _repo_path( 'lib', 'Developer', 'Dashboard', 'Version.pm' ) );
 my $readme = _slurp_optional( _repo_path('README.md') );
+
+# Item 36 Phase 1 (R489): the product manual is no longer one file. The
+# front door stays in Dashboard.pm and the deep topics live in the Guide
+# pods under lib/Developer/Dashboard/Guide/, so behaviour assertions that
+# used to run against README.md and Dashboard.pm - each of which held the
+# whole manual - now run against the manual set as a whole.
+my @guide_pod_paths   = _guide_pod_paths();
+my $collectors_guide  = _slurp( _repo_path( 'lib', 'Developer', 'Dashboard', 'Guide', 'Collectors.pod' ) );
+my $namespacing_guide = _slurp( _repo_path( 'lib', 'Developer', 'Dashboard', 'Guide', 'Namespacing.pod' ) );
+my $faq_guide         = _slurp( _repo_path( 'lib', 'Developer', 'Dashboard', 'Guide', 'FAQ.pod' ) );
+my $manual            = join( "\n", $pm, map { _slurp($_) } @guide_pod_paths );
 my $plain_readme = _slurp_optional( _repo_path('README') );
 my $skill_guide = _slurp_optional( _repo_path('SKILL.md') );
 my $release_doc = _slurp_optional( _repo_path( 'doc', 'update-and-release.md' ) );
@@ -148,14 +160,10 @@ like(
     qr/\A<!-- Generated from lib\/Developer\/Dashboard\.pm POD by script\/sync-readme-from-pod\. Do not edit manually\. -->\n\n#/,
     'README.md is generated from the canonical POD source',
 ) if $readme ne '';
-like( $pm, qr/once at the start of every hour.*0 \*\/1 \* \* \*/is,
-    'main POD gives the correct minute-zero expression for one run each hour' );
-like( $pm, qr/\* \*\/1 \* \* \*.*every minute/is,
-    'main POD explains that a wildcard minute field runs every minute' );
-like( $readme, qr/once at the start of every hour.*0 \*\/1 \* \* \*/is,
-    'generated README gives the correct minute-zero expression for one run each hour' );
-like( $readme, qr/\* \*\/1 \* \* \*.*every minute/is,
-    'generated README explains that a wildcard minute field runs every minute' );
+like( $collectors_guide, qr/once at the start of every hour.*0 \*\/1 \* \* \*/is,
+    'Guide::Collectors gives the correct minute-zero expression for one run each hour' );
+like( $collectors_guide, qr/\* \*\/1 \* \* \*.*every minute/is,
+    'Guide::Collectors explains that a wildcard minute field runs every minute' );
 like( $collector_cron_doc, qr/once at the start of every hour.*0 \*\/1 \* \* \*/is,
     'collector cron reference gives the correct minute-zero expression for one run each hour' );
 like( $collector_cron_doc, qr/\* \*\/1 \* \* \*.*every minute/is,
@@ -348,8 +356,7 @@ like(
     like( $dist, qr/^exclude_match = \^\\\.worktrees\/$/m, 'dist.ini excludes .worktrees so ticket worktrees do not leak into release tarballs' );
     like( $dist, qr/^exclude_match = \^\\\.developer-dashboard\/$/m, 'dist.ini excludes .developer-dashboard so operator runtime state does not leak into release tarballs' );
     like( $dist, qr/^exclude_match = \^_developer-dashboard\/$/m, 'dist.ini excludes _developer-dashboard so a non-dot rename of the runtime root does not leak into release tarballs (DD-432 class)' );
-    unlike( $dist, qr/^exclude_match = \^integration\/$/m, 'dist.ini keeps integration assets in the release tarball so install-time integration tests can read them' );
-    unlike( $dist, qr/^exclude_match = \\.md\$$/m, 'dist.ini keeps Markdown documentation in the release tarball so release tests can read the shipped docs' );
+    unlike( $dist, qr/^exclude_match = \\.md\$$/m, 'dist.ini excludes Markdown by path-specific patterns, never a blanket .md extension rule, so every exclusion stays sampled and no pattern can sweep up a .pod file' );
     like( $dist, qr/^\[ShareDir\]$/m, 'dist.ini installs the seeded share assets into the built distribution' );
     unlike( $dist, qr/^Test::Pod = 0$/m, 'dist.ini does not ship Test::Pod as a distribution test prerequisite' );
 }
@@ -402,7 +409,7 @@ for my $module (
     )
   )
 {
-    like( $pm, qr/\Q$module\E/, "main POD documents $module" );
+    like( $namespacing_guide, qr/\Q$module\E/, "Guide::Namespacing documents $module" );
 }
 
 unlike( $makefile, qr/bin\/pjq|bin\/pyq|bin\/ptomq|bin\/pjp|bin\/jq|bin\/yq|bin\/tomq|bin\/propq|bin\/iniq|bin\/csvq|bin\/xmlq|bin\/of|bin\/open-file/, 'Makefile.PL does not install generic helper commands into the global PATH' );
@@ -586,6 +593,12 @@ my @operator_local_files = qw(
         test_by_michael/Dockerfile
         updates/2026-01-01-migrate.pl
         blogs/2026-release-notes.md
+        script/coverage-gate
+        integration/blank-env/run-integration.pl
+        doc/testing.md
+        README.md
+        SECURITY.md
+        README
     );
     ok( $excluded->($_), "dist.ini exclusions actually match $_ so it cannot be gathered" ) for @must_be_excluded;
 
@@ -614,8 +627,8 @@ my @operator_local_files = qw(
         bin/d2
         t/15-release-metadata.t
         share/public/js/jquery-4.0.0.min.js
-        integration/blank-env/run-integration.pl
-        doc/testing.md
+        CONTRIBUTING.pod
+        SECURITY.pod
         install.sh
     );
     ok( !$excluded->($_), "dist.ini exclusions leave $_ in the release tarball" ) for @must_be_shipped;
@@ -647,17 +660,7 @@ my @required_tarball_paths = (
     "Developer-Dashboard-$version/brewfile",
     "Developer-Dashboard-$version/share/public/js/jquery-4.0.0.min.js",
     "Developer-Dashboard-$version/share/public/others/favicon.ico",
-    "Developer-Dashboard-$version/doc/integration-test-plan.md",
-    "Developer-Dashboard-$version/doc/testing.md",
-    "Developer-Dashboard-$version/doc/windows-testing.md",
-    "Developer-Dashboard-$version/integration/blank-env/run-integration.pl",
-    "Developer-Dashboard-$version/integration/browser/run-bookmark-browser-smoke.pl",
-    "Developer-Dashboard-$version/integration/windows/run-qemu-windows-smoke.sh",
-    "Developer-Dashboard-$version/integration/windows/run-strawberry-smoke.ps1",
 );
-push @required_tarball_paths, "Developer-Dashboard-$version/doc/install-bootstrap.md"
-  if $tracked_repo_paths{'doc/install-bootstrap.md'};
-push @required_tarball_paths, "Developer-Dashboard-$version/doc/docker-hub-image.md";
 my $matching_tarball = _repo_path("Developer-Dashboard-$version.tar.gz");
 SKIP: {
     skip "matching release tarball $matching_tarball has not been built yet",
@@ -765,7 +768,7 @@ SKIP: {
     unlike( $meta_content, qr/"Test::Pod"\s*:/, 'packaged metadata does not ship Test::Pod as an install prerequisite' );
 }
 
-for my $doc ( grep { defined && $_ ne '' } ( $readme, $pm ) ) {
+for my $doc ( grep { defined && $_ ne '' } ($manual) ) {
     like( $doc, qr/~\/\.developer-dashboard\/cli/, 'docs describe private helper extraction under the runtime cli root' );
     like( $doc, qr/\bof\b.*~\/\.developer-dashboard\/cli|~\/\.developer-dashboard\/cli.*\bof\b/s, 'docs describe private of/open-file helper staging' );
     like( $doc, qr/\bworkspace\b.*~\/\.developer-dashboard\/cli|~\/\.developer-dashboard\/cli.*\bworkspace\b/s, 'docs describe private workspace helper staging' );
@@ -838,8 +841,7 @@ for my $doc ( grep { defined && $_ ne '' } ( $readme, $pm ) ) {
 }
 
 for my $doc (
-    [ 'README.md', $readme ],
-    [ 'lib/Developer/Dashboard.pm', $pm ],
+    [ 'lib/Developer/Dashboard/Guide/Collectors.pod', $collectors_guide ],
     [ 'doc/housekeeper-rotation.md', $housekeeper_rotation_doc ],
   )
 {
@@ -918,43 +920,43 @@ for my $path (@pod_paths) {
     like( $auth_hunt_body, qr/DNS-rebinding admin-trust/, 'auth regression test body still pins the DNS-rebinding admin-trust invariant' );
 }
 
-for my $doc ( grep { defined && $_ ne '' } ($readme) ) {
-    like( $doc, qr/install\.sh/, 'README documents the repo bootstrap installer' );
-    like( $doc, qr/cpanm --no-wget --notest Developer::Dashboard/, 'README documents the repo bootstrap installer cpanm contract' );
-    like( $doc, qr/aptfile.*apkfile.*brewfile|aptfile.*brewfile.*apkfile|apkfile.*aptfile.*brewfile|apkfile.*brewfile.*aptfile|brewfile.*aptfile.*apkfile|brewfile.*apkfile.*aptfile/is, 'README documents the repo bootstrap package manifests' );
-    like( $doc, qr/checkout-only.*install\.sh|install\.sh.*checkout-only/is, 'README documents install.sh as a checkout-only bootstrap script instead of an installed CPAN command' );
-    like( $doc, qr/checkout-only.*install\.ps|install\.ps.*checkout-only/is, 'README and POD document install.ps1 as a checkout-only bootstrap script instead of an installed CPAN command' );
-    like( $doc, qr/PowerShell.*install\.ps|install\.ps.*PowerShell/is, 'README and POD document install.ps1 as the Windows bootstrap entrypoint' );
-    like( $doc, qr/d2 skills install/, 'README documents skill installation' );
-    like( $doc, qr/d2 skills install browser foo\/bar git\@github\.com:user\/example-skill\.git/, 'README documents multi-source skill installation' );
-    like( $doc, qr/d2 skill list|`d2 skill`/, 'README documents the singular skill management alias' );
-    like( $doc, qr/\.gitignore.*skills\/<repo-name>\//s, 'README documents home gitignore skill tree registration' );
-    like( $doc, qr/d2 skills install \/absolute\/path\/to\/example-skill/, 'README documents direct local skill installation' );
-    like( $doc, qr/d2 skills uninstall/, 'README documents skill uninstallation' );
-    like( $doc, qr/Update registered skills.*d2 skills install/s, 'README documents bare install as the registered-skill update command' );
-    like( $doc, qr/-o json.*raw result payload|raw result payload.*-o json/s, 'README documents JSON output as an explicit skill install option' );
-    like( $doc, qr/d2 skills enable/, 'README documents skill enablement' );
-    like( $doc, qr/d2 skills disable/, 'README documents skill disablement' );
-    like( $doc, qr/d2 skills usage/, 'README documents skill usage inspection' );
-    like( $doc, qr/d2 skills list -o json|d2 skills usage example-skill -o json|default output is a readable multi-section summary|default output is a padded table/is, 'README documents the human-summary plus explicit JSON contract for skill inspection' );
-    like( $doc, qr/d2 skills list -o json/, 'README documents explicit JSON output for the skills list' );
-    like( $doc, qr/default output is a padded table|default output is a .*table/i, 'README documents table as the default skills list output' );
-    like( $doc, qr/d2 example-skill\.somecmd/, 'README documents dotted isolated skill command dispatch' );
-    like( $doc, qr/d2 example-skill\.foo\.bar\.baz|skills\/foo\/skills\/bar\/cli\/baz/, 'README documents dotted dispatch for multi-level nested skills/<repo>/cli commands' );
+for my $doc ( grep { defined && $_ ne '' } ($manual) ) {
+    like( $doc, qr/install\.sh/, 'manual documents the repo bootstrap installer' );
+    like( $doc, qr/cpanm --no-wget --notest Developer::Dashboard/, 'manual documents the repo bootstrap installer cpanm contract' );
+    like( $doc, qr/aptfile.*apkfile.*brewfile|aptfile.*brewfile.*apkfile|apkfile.*aptfile.*brewfile|apkfile.*brewfile.*aptfile|brewfile.*aptfile.*apkfile|brewfile.*apkfile.*aptfile/is, 'manual documents the repo bootstrap package manifests' );
+    like( $doc, qr/checkout-only.*install\.sh|install\.sh.*checkout-only/is, 'manual documents install.sh as a checkout-only bootstrap script instead of an installed CPAN command' );
+    like( $doc, qr/checkout-only.*install\.ps|install\.ps.*checkout-only/is, 'manual documents install.ps1 as a checkout-only bootstrap script instead of an installed CPAN command' );
+    like( $doc, qr/PowerShell.*install\.ps|install\.ps.*PowerShell/is, 'manual documents install.ps1 as the Windows bootstrap entrypoint' );
+    like( $doc, qr/d2 skills install/, 'manual documents skill installation' );
+    like( $doc, qr/d2 skills install browser foo\/bar git\@github\.com:user\/example-skill\.git/, 'manual documents multi-source skill installation' );
+    like( $doc, qr/d2 skill list|`d2 skill`/, 'manual documents the singular skill management alias' );
+    like( $doc, qr/\.gitignore.*skills\/<repo-name>\//s, 'manual documents home gitignore skill tree registration' );
+    like( $doc, qr/d2 skills install \/absolute\/path\/to\/example-skill/, 'manual documents direct local skill installation' );
+    like( $doc, qr/d2 skills uninstall/, 'manual documents skill uninstallation' );
+    like( $doc, qr/Update registered skills.*d2 skills install/s, 'manual documents bare install as the registered-skill update command' );
+    like( $doc, qr/-o json.*raw result payload|raw result payload.*-o json/s, 'manual documents JSON output as an explicit skill install option' );
+    like( $doc, qr/d2 skills enable/, 'manual documents skill enablement' );
+    like( $doc, qr/d2 skills disable/, 'manual documents skill disablement' );
+    like( $doc, qr/d2 skills usage/, 'manual documents skill usage inspection' );
+    like( $doc, qr/d2 skills list -o json|d2 skills usage example-skill -o json|default output is a readable multi-section summary|default output is a padded table/is, 'manual documents the human-summary plus explicit JSON contract for skill inspection' );
+    like( $doc, qr/d2 skills list -o json/, 'manual documents explicit JSON output for the skills list' );
+    like( $doc, qr/default output is a padded table|default output is a .*table/i, 'manual documents table as the default skills list output' );
+    like( $doc, qr/d2 example-skill\.somecmd/, 'manual documents dotted isolated skill command dispatch' );
+    like( $doc, qr/d2 example-skill\.foo\.bar\.baz|skills\/foo\/skills\/bar\/cli\/baz/, 'manual documents dotted dispatch for multi-level nested skills/<repo>/cli commands' );
     unlike( $doc, qr/d2 skill example-skill/, 'README no longer documents the removed singular dispatcher' );
-    like( $doc, qr/aptfile/, 'README documents skill apt dependency bootstrap' );
-    like( $doc, qr/_example-skill|_<repo-name>/, 'README documents underscored skill config merge keys' );
-    like( $doc, qr{/app/<repo-name>|/app/<repo-name>/<page>}, 'README documents app-style skill routes' );
-    like( $doc, qr{/ajax/<repo-name>/|/js/<repo-name>/|/css/<repo-name>/|/others/<repo-name>/}, 'README documents skill-local ajax and public asset routes' );
-    like( $doc, qr/disabled skills.*re-enabled|re-enabled.*disabled skills/is, 'README documents disabled-skill runtime exclusion and restoration' );
-    like( $doc, qr/DD-OOP-LAYERS.*skills|skills.*DD-OOP-LAYERS/is, 'README documents layered skill lookup through DD-OOP-LAYERS' );
-    like( $doc, qr/deepest.*shadow|shadow.*deepest|deepest matching repo name/is, 'README documents deepest-layer skill shadowing' );
-    like( $doc, qr/fix -> test -> commit -> push -> rerun scorecard/, 'README documents the post-commit Scorecard enforcement loop explicitly' );
-    like( $doc, qr/git-push-mf|~\/bin\/git-push-mf/, 'README documents the authenticated push helper in the Scorecard timing flow' );
-    like( $doc, qr/Do not treat Scorecard as a pre-commit local gate/, 'README documents that live Scorecard runs happen after local gates and commit/push' );
-    like( $doc, qr/after the\s+normal\s+`prove -lr t`\s+test gate|after the\s+normal\s+C<prove -lr t>\s+test gate/is, 'README documents the explicit post-test numeric coverage QA gate ordering' );
-    like( $doc, qr/every change, not only releases|not only releases.*every change|every change.*not only releases/is, 'README documents the per-change numeric coverage QA gate scope' );
-    like( $doc, qr/target is 100\.0 on all four metrics/is, 'README documents numeric 100 percent library coverage as a completion gate on every metric' );
+    like( $doc, qr/aptfile/, 'manual documents skill apt dependency bootstrap' );
+    like( $doc, qr/_example-skill|_<repo-name>/, 'manual documents underscored skill config merge keys' );
+    like( $doc, qr{/app/<repo-name>|/app/<repo-name>/<page>}, 'manual documents app-style skill routes' );
+    like( $doc, qr{/ajax/<repo-name>/|/ajax/E<lt>repo-nameE<gt>/|/js/<repo-name>/|/css/<repo-name>/|/others/<repo-name>/}, 'manual documents skill-local ajax and public asset routes' );
+    like( $doc, qr/disabled skills.*re-enabled|re-enabled.*disabled skills/is, 'manual documents disabled-skill runtime exclusion and restoration' );
+    like( $doc, qr/DD-OOP-LAYERS.*skills|skills.*DD-OOP-LAYERS/is, 'manual documents layered skill lookup through DD-OOP-LAYERS' );
+    like( $doc, qr/deepest.*shadow|shadow.*deepest|deepest matching repo name/is, 'manual documents deepest-layer skill shadowing' );
+    like( $doc, qr/fix -> test -> commit -> push -> rerun scorecard/, 'manual documents the post-commit Scorecard enforcement loop explicitly' );
+    like( $doc, qr/git-push-mf|~\/bin\/git-push-mf/, 'manual documents the authenticated push helper in the Scorecard timing flow' );
+    like( $doc, qr/Do not treat Scorecard as a pre-commit local gate/, 'manual documents that live Scorecard runs happen after local gates and commit/push' );
+    like( $doc, qr/after the\s+normal\s+`prove -lr t`\s+test gate|after the\s+normal\s+C<prove -lr t>\s+test gate/is, 'manual documents the explicit post-test numeric coverage QA gate ordering' );
+    like( $doc, qr/every change, not only releases|not only releases.*every change|every change.*not only releases/is, 'manual documents the per-change numeric coverage QA gate scope' );
+    like( $doc, qr/target is 100\.0 on all four metrics/is, 'manual documents numeric 100 percent library coverage as a completion gate on every metric' );
 }
 like( $release_doc, qr/dzil build/, 'release doc still documents the dzil build step' ) if $release_doc ne '';
 like( $release_doc, qr/OWASP ASVS 5\.0|ASVS 5\.0/, 'release doc references the current OWASP ASVS gate version' ) if $release_doc ne '';
@@ -998,21 +1000,19 @@ unlike( $readme, qr/real\s+inputs.*outputs|outputs.*real\s+inputs/is, 'README no
 unlike( $pm, qr/real\s+inputs.*outputs|outputs.*real\s+inputs/is, 'main module POD no longer carries file-level FULL-POD-DOC contributor guidance' );
 unlike( $readme, qr/common\s+path.*edge|edge.*common\s+path/is, 'README no longer carries the contributor example-bank wording' ) if $readme ne '';
 unlike( $pm, qr/common\s+path.*edge|edge.*common\s+path/is, 'main module POD no longer carries the contributor example-bank wording' );
-like( $readme, qr/How is the browser UI served\?|browser UI runs as the dashboard web service.*d2 serve/is, 'README explains the browser service entrypoint instead of framing it as a framework requirement' ) if $readme ne '';
-like( $pm, qr/How is the browser UI served\?|browser UI runs as the dashboard web service.*d2 serve/is, 'main module explains the browser service entrypoint instead of framing it as a framework requirement' );
+like( $faq_guide, qr/How is the browser UI served\?|browser UI runs as the dashboard web service.*d2 serve/is, 'Guide::FAQ explains the browser service entrypoint instead of framing it as a framework requirement' );
 unlike( $pm, qr/=head2 Does it require a web framework\?/m, 'main module no longer carries the misleading web framework FAQ heading' );
 unlike( $readme, qr/minimal HTTP layer implemented with core Perl-oriented modules/i, 'README no longer claims the web stack avoids a framework' ) if $readme ne '';
 unlike( $pm, qr/minimal HTTP layer implemented with core Perl-oriented modules/i, 'main module no longer claims the web stack avoids a framework' );
-like( $readme, qr/LWP::UserAgent.*open-file|open-file.*LWP::UserAgent/is, 'README describes active LWP::UserAgent usage' ) if $readme ne '';
-like( $pm, qr/LWP::UserAgent.*open-file|open-file.*LWP::UserAgent/is, 'main module POD describes active LWP::UserAgent usage' );
+like( $faq_guide, qr/LWP::UserAgent.*open-file|open-file.*LWP::UserAgent/is, 'Guide::FAQ describes active LWP::UserAgent usage' );
 unlike( $readme, qr/no outbound HTTP client in the core runtime/i, 'README no longer claims outbound HTTP is unused' ) if $readme ne '';
 unlike( $pm, qr/no outbound HTTP client in the core runtime/i, 'main module POD no longer claims outbound HTTP is unused' );
 
 my $main_see_also = _section_body( $pm, 'SEE ALSO' );
-like( $main_see_also, qr/L<\/Main Concepts>/, 'main module SEE ALSO links to the local Main Concepts section' );
-like( $main_see_also, qr/L<\/Working With Collectors>/, 'main module SEE ALSO links to the local collector guide section' );
-like( $main_see_also, qr/L<\/Runtime Lifecycle>/, 'main module SEE ALSO links to the local runtime lifecycle section' );
-like( $main_see_also, qr/L<\/Skills System>/, 'main module SEE ALSO links to the local skills guide section' );
+like( $main_see_also, qr/L<Developer::Dashboard::Guide::Namespacing>/, 'main module SEE ALSO links to the namespacing guide, home of Main Concepts' );
+like( $main_see_also, qr/L<Developer::Dashboard::Guide::Collectors>/, 'main module SEE ALSO links to the collectors guide' );
+like( $main_see_also, qr/L<Developer::Dashboard::Guide::Runtime>/, 'main module SEE ALSO links to the runtime guide' );
+like( $main_see_also, qr/L<Developer::Dashboard::Guide::Skills>/, 'main module SEE ALSO links to the skills guide' );
 unlike(
     $main_see_also,
     qr/L<Developer::Dashboard::PathRegistry>|L<Developer::Dashboard::PageStore>|L<Developer::Dashboard::CollectorRunner>|L<Developer::Dashboard::Prompt>/,
@@ -1020,9 +1020,236 @@ unlike(
 );
 unlike(
     $pm,
-    qr/L<Developer::Dashboard::[A-Za-z:]+>/,
-    'main module product manual avoids brittle private-module POD links and stays self-contained',
+    qr/L<Developer::Dashboard::(?!Guide::)[A-Za-z:]+>/,
+    'main module product manual avoids brittle private-module POD links and stays self-contained, the Guide pods aside',
 );
+
+# R497 (item 38): the documentation standard as standing rules, so a future
+# change cannot drift from it silently. Rule 1: every shipped module and
+# helper carries a distinct, non-stock NAME abstract. Rule 2: every image
+# referenced from any POD file exists in docs/images/ at the path its
+# reference names, carries alt text (the caption carrier, per Michael's
+# ruling), and has its source beside it. Rule 3: a built-in command or a
+# public option named in the code must appear in the manual set, with a
+# shrink-only known-missing register for the pre-existing gaps.
+
+# The stock patterns are data: when a documentation phase names a line it
+# removes as stock, the pattern joins this list and any file still carrying
+# it fails. Seeded with the pure-filler template - an abstract that says
+# nothing beyond "module for the Developer Dashboard".
+my @STOCK_ABSTRACT_PATTERNS = (
+    qr/\A(?:perl\s+)?(?:module|helper|utility|utilities)\s+for\s+(?:the\s+)?(?:developer\s+dashboard|d2)\z/i,
+    qr/\Aprivate built-in command wrapper for Developer Dashboard\z/,
+    qr/\Aprivate open-file helper for Developer Dashboard\z/,
+);
+
+# The known-non-distinct register: share/private-cli helpers that still
+# carry a shared stock abstract. Phase 2 (PR #130) burned the original 20
+# entries down; what remains is listed here. An entry is valid only while
+# the file's abstract is unchanged and still shared, so the register can
+# only shrink as each helper gets its own abstract.
+my %KNOWN_NON_DISTINCT_ABSTRACT = (
+    'share/private-cli/of' => 'private open-file helper for Developer Dashboard',
+    'share/private-cli/open-file' => 'private open-file helper for Developer Dashboard',
+);
+
+my %abstract_owner;
+my %abstract_by_path;
+my @shipped_doc_paths = _shipped_perl_doc_paths();
+for my $path (@shipped_doc_paths) {
+    my $abstract = _name_abstract( _extract_pod( _slurp($path) ) );
+    $abstract_by_path{$path} = $abstract;
+    # The owner tally governs the distinctness check, which registered
+    # files never face - so registered paths stay out of the tally and
+    # the count reflects only the unregistered population (R537).
+    $abstract_owner{$abstract}++
+        if defined $abstract && $abstract ne ''
+        && !exists $KNOWN_NON_DISTINCT_ABSTRACT{ _tracked_key($path) };
+}
+for my $path (@shipped_doc_paths) {
+    my $abstract = $abstract_by_path{$path};
+    ok( defined $abstract && $abstract ne '', "$path carries a NAME abstract" )
+        or diag( "$path: " . _name_abstract_problem( _extract_pod( _slurp($path) ) ) );
+    next if !defined $abstract || $abstract eq '';
+    if ( exists $KNOWN_NON_DISTINCT_ABSTRACT{ _tracked_key($path) } ) {
+        ok(
+            $abstract eq $KNOWN_NON_DISTINCT_ABSTRACT{ _tracked_key($path) },
+            "$path NAME abstract is a registered shared stock abstract (register must shrink)",
+        );
+        next;
+    }
+    ok( $abstract_owner{$abstract} == 1, "$path NAME abstract is distinct" )
+        or diag "abstract shared by $abstract_owner{$abstract} files: $abstract";
+    for my $pattern (@STOCK_ABSTRACT_PATTERNS) {
+        unlike( $abstract, $pattern, "$path NAME abstract is not a stock line" );
+    }
+}
+for my $key ( sort keys %KNOWN_NON_DISTINCT_ABSTRACT ) {
+    my ($path) = grep { _tracked_key($_) eq $key } @shipped_doc_paths;
+    ok( defined $path, "known-non-distinct entry '$key' still names a shipped file (register must shrink)" );
+}
+
+# Rule 2. A reference is an img tag or a docs/images/ path named in the POD.
+# Michael's ruling: alt text alone satisfies the standard - the alt text is
+# the caption carrier (R506, collapsed to a single check by R520), so a
+# reference with missing or empty alt fails the one alt text check; a bare
+# path reference carries no alt text and fails it, by design.
+my @image_references;
+for my $path ( _perl_doc_paths(), _guide_pod_paths() ) {
+    my $pod = $path =~ /\.pod\z/ ? _slurp($path) : _extract_pod( _slurp($path) );
+    for my $ref ( _pod_image_references($pod) ) {
+        push @image_references, { %{$ref}, from => $path };
+    }
+}
+
+# Population guard: the extractor must find a reference in a known string,
+# so an empty real population cannot pass silently because extraction broke.
+# The extractor has two paths - the img-tag path and the bare docs/images/
+# prose path - and each is guarded separately (R521), so one path breaking
+# cannot hide behind the other still working. A count alone cannot tell the
+# paths apart (a broken img-tag path still yields one reference, found by
+# the bare path with no alt text), so the img-tag guard also asserts the
+# alt text, which only the img-tag path captures.
+my @img_guard_refs = _pod_image_references('<img src="https://raw.githubusercontent.com/manif3station/developer-dashboard/master/docs/images/guard.png" alt="guard" title="guard caption">');
+is(
+    scalar(@img_guard_refs),
+    1,
+    'image reference extractor finds a known img-tag reference (population guard)',
+);
+is(
+    $img_guard_refs[0]{alt} // '',
+    'guard',
+    'and reads its alt text, which only the img-tag path captures (population guard)',
+);
+is(
+    scalar( _pod_image_references('The flow is drawn in docs/images/guard-bare.png beside the text.') ),
+    1,
+    'image reference extractor finds a known bare-path reference (population guard)',
+);
+
+for my $ref ( sort { $a->{file} cmp $b->{file} || $a->{from} cmp $b->{from} } @image_references ) {
+    my $file = $ref->{file};
+    ok( -e _repo_path( 'docs', 'images', $file ), "referenced image docs/images/$file exists (referenced from $ref->{from})" );
+    # Michael's ruling: alt text alone satisfies the standard.
+    ok( defined $ref->{alt} && $ref->{alt} ne '', "docs/images/$file reference carries alt text (the caption, per Michael's ruling) (referenced from $ref->{from})" );
+    my ($stem) = $file =~ /\A(.+)\.[^.]+\z/;
+    # The source conventions, as the visuals programme actually keeps them
+    # (R505): a screenshot's session text sits beside it as <stem>-session.txt,
+    # a diagram's draw script lives at script/draw-<stem>.py, and a bare
+    # <stem>.<ext> beside the image still counts. Anything else is source-less
+    # and fails, so the widened matcher keeps its bite.
+    my @sources = grep { -e $_ } (
+        ( map { _repo_path( 'docs', 'images', "$stem.$_" ) } qw(txt md pl py sh) ),
+        _repo_path( 'docs', 'images', "$stem-session.txt" ),
+        _repo_path( 'script', "draw-$stem.py" ),
+    );
+    ok( scalar(@sources) >= 1, "docs/images/$file has its source beside it (session text or draw script)" );
+}
+
+# Rule 3. The code side is the CLI::Help registry itself: command_names,
+# actions_for and the rendered help text carry every built-in command path
+# and every public option the code names. The module is loaded with the use
+# declarations at the top of this file (R523), so a load failure is a
+# compile-time error, never a die mid-test-stream.
+my %registry_path;
+my %registry_option;
+for my $command ( Developer::Dashboard::CLI::Help::command_names() ) {
+    $registry_path{$command} = 1;
+    for my $action ( Developer::Dashboard::CLI::Help::actions_for($command) ) {
+        $registry_path{"$command $action"} = 1;
+    }
+    my $help = Developer::Dashboard::CLI::Help::help_text($command);
+    while ( $help =~ /(--[A-Za-z][A-Za-z0-9_-]*)/g ) {
+        $registry_option{$1} = 1;
+    }
+}
+
+# The known-missing register: pre-existing manual gaps, triaged by hand at
+# R497. An entry fails the moment it stops being missing or stops existing
+# in the registry, so the register can only shrink and never goes stale.
+my @KNOWN_MISSING_PATHS = (
+    'ask',
+    'auth list-users',
+    'collector inspect',
+    'collector job',
+    'collector start',
+    'collector write-result',
+    'config show',
+    'decode',
+    'encode',
+    'file locate',
+    'indicator refresh-core',
+    'indicator set',
+    'page source',
+    'page urls',
+    'path cdr',
+    'path complete-cdr',
+    'path locate',
+    'shell powershell',
+    'shell pwsh',
+    'upgrade',
+);
+
+my @KNOWN_MISSING_OPTIONS = (
+    '--claude',
+    '--codex',
+    '--color',
+    '--copilot',
+    '--cwd',
+    '--docker',
+    '--docs',
+    '--endit',
+    '--file',
+    '--gemini',
+    '--indicator',
+    '--max-age',
+    '--model',
+    '--new',
+    '--no-color',
+    '--no-dry-run',
+    '--no-edit',
+    '--no-fix',
+    '--no-foreground',
+    '--no-memory',
+    '--no-no-indicators',
+    '--no-online',
+    '--no-print',
+    '--no-ssl',
+    '--nova',
+    '--online',
+    '--output',
+    '--reset',
+    '--width',
+);
+
+my %known_missing_path   = map { $_ => 1 } @KNOWN_MISSING_PATHS;
+my %known_missing_option = map { $_ => 1 } @KNOWN_MISSING_OPTIONS;
+
+for my $path ( sort keys %registry_path ) {
+    next if $known_missing_path{$path};
+    ok( _manual_documents_path( $manual, $path ), "manual documents the built-in command path '$path'" );
+}
+for my $path (@KNOWN_MISSING_PATHS) {
+    ok(
+        exists $registry_path{$path} && !_manual_documents_path( $manual, $path ),
+        "known-missing command path '$path' is still missing and still in the registry (register must shrink)",
+    );
+}
+# The option match is a full token, never a prefix (R522 assessment, R526
+# widening): the lookahead rejects a following character from the whole
+# token alphabet - letters of either case, digits, hyphen, underscore - so
+# --no-edit does not match the manual's --no-editor, and --output does not
+# match --outputFoo.
+for my $option ( sort keys %registry_option ) {
+    next if $known_missing_option{$option};
+    ok( $manual =~ /\Q$option\E(?![A-Za-z0-9_-])/, "manual documents the public option '$option'" );
+}
+for my $option (@KNOWN_MISSING_OPTIONS) {
+    ok(
+        exists $registry_option{$option} && $manual !~ /\Q$option\E(?![A-Za-z0-9_-])/,
+        "known-missing option '$option' is still missing and still in the registry (register must shrink)",
+    );
+}
 
 for my $path ( _perl_doc_paths() ) {
     my $content = _slurp($path);
@@ -1049,7 +1276,7 @@ my @forbidden_full_pod_boilerplate = (
     qr/That example is only a quick load check\./,
 );
 
-for my $path ( _shipped_perl_doc_paths() ) {
+for my $path (@shipped_doc_paths) {
     my $content = _slurp($path);
     for my $pattern (@forbidden_full_pod_boilerplate) {
         unlike( $content, $pattern, "$path no longer uses the generic FULL-POD-DOC boilerplate" );
@@ -1213,7 +1440,7 @@ sub _perl_doc_paths {
         _repo_path('updates'),
         _repo_path('integration'),
     );
-    push @paths, grep { -f $_ } (
+    push @paths, grep { -f $_ && $tracked_repo_paths{ _tracked_key($_) } } (
         _repo_path('app.psgi'),
         _repo_path('bin', 'd2'),
     );
@@ -1239,6 +1466,108 @@ sub _perl_doc_paths {
 
     my %seen;
     return sort grep { !$seen{$_}++ } @paths;
+}
+
+# Purpose: list the Guide pods that make up the decomposed product manual
+# under lib/Developer/Dashboard/Guide/ (item 36 Phase 1).
+# Input: none. Output: sorted list of absolute, tracked .pod paths.
+sub _guide_pod_paths {
+    my @paths;
+    my $root = _repo_path( 'lib', 'Developer', 'Dashboard', 'Guide' );
+    return @paths if !-d $root;
+    find(
+        {
+            no_chdir => 1,
+            wanted   => sub {
+                return if !-f $_;
+                return if !$tracked_repo_paths{ _tracked_key($File::Find::name) };
+                return if $_ !~ /\.pod\z/;
+                push @paths, $File::Find::name;
+            },
+        },
+        $root,
+    );
+    return sort @paths;
+}
+
+# Purpose: extract the NAME abstract (the text after "Module::Name - ") from
+# extracted POD, joining a wrapped abstract onto one line.
+# Input: POD text. Output: the abstract, or undef when the NAME section does
+# not carry one in the standard form.
+sub _name_abstract {
+    my ($pod) = @_;
+    my $body = _section_body( $pod, 'NAME' );
+    return undef if !defined $body || $body eq '';
+    $body =~ s/\A\s+//;
+    my ($paragraph) = split /\n\s*\n/, $body;
+    return undef if !defined $paragraph;
+    $paragraph =~ s/\A\s+//;
+    $paragraph =~ s/\s*\n\s*/ /g;
+    $paragraph =~ s/\s+\z//;
+    return $1 if $paragraph =~ /^.+?\s+-\s+(.+)$/;
+    return undef;
+}
+
+# _name_abstract_problem($pod)
+# Names why _name_abstract found no abstract, for the failure diagnostic
+# (R536): the undef modes - no NAME paragraph at all, and a paragraph with
+# no separator - must be distinguishable in the test output.
+# Input: POD text.
+# Output: a short problem string.
+sub _name_abstract_problem {
+    my ($pod) = @_;
+    return undef if defined _name_abstract($pod);
+    my $body = _section_body( $pod, 'NAME' );
+    return 'no NAME paragraph' if !defined $body || $body eq '';
+    $body =~ s/\A\s+//;
+    my ($paragraph) = split /\n\s*\n/, $body;
+    return 'no NAME paragraph' if !defined $paragraph || $paragraph eq '';
+    return 'NAME paragraph carries no " - " separator';
+}
+
+# Purpose: find image references in POD text - img tags and docs/images/
+# paths named in prose or links.
+# Input: POD text. Output: list of hashrefs with file (the docs/images/
+# basename), alt and title (from the img tag when the reference is one).
+sub _pod_image_references {
+    my ($pod) = @_;
+    my @refs;
+    my @img_spans;
+    while ( $pod =~ /<img\s+((?:[^>"']|"[^"]*"|'[^']*')+)>/gi ) {
+        push @img_spans, [ $-[0], $+[0] ];
+        my $attrs = $1;
+        next if $attrs !~ /docs\/images\/([A-Za-z0-9._-]+\.(?:png|jpe?g|svg|gif))/i;
+        my $file = $1;
+        my ($alt)   = $attrs =~ /alt="([^"]*)"/;
+        my ($title) = $attrs =~ /title="([^"]*)"/;
+        push @refs, { file => $file, alt => $alt, title => $title };
+    }
+    while ( $pod =~ /docs\/images\/([A-Za-z0-9._-]+\.(?:png|jpe?g|svg|gif))/gi ) {
+        my $file  = $1;
+        my $start = $-[0];
+        # A bare-path hit inside an img tag's own span is that tag's src,
+        # already returned by the img loop above - not a second reference.
+        # Every other hit is a reference of its own (R536): references are
+        # kept per occurrence, never deduplicated by filename, so a second
+        # reference to an image is checked like the first.
+        next if grep { $start >= $_->[0] && $start < $_->[1] } @img_spans;
+        push @refs, { file => $file, alt => undef, title => undef };
+    }
+    return @refs;
+}
+
+# Purpose: decide whether the manual set documents a built-in command path -
+# in its "d2 <path>" form, or, for an action path, as the bare phrase.
+# Input: manual corpus text, command path. Output: true or false.
+sub _manual_documents_path {
+    my ( $manual, $path ) = @_;
+    return 1 if $manual =~ /\bd2\s+\Q$path\E\b/;
+    return 1 if $path =~ / / && $manual =~ /\b\Q$path\E\b/;
+    # A single-token path counts only in its "d2 <cmd>" form (R522
+    # assessment): the bare words are ordinary prose in the manual - "ask"
+    # is a verb, "decode" and "encode" appear for the page subcommands -
+    # so a bare-word match would pass commands the manual never documents.
+    return 0;
 }
 
 # Purpose: list every document whose test citations must resolve - markdown
@@ -1267,6 +1596,11 @@ sub _test_citation_population {
         );
     }
     push @paths, _perl_doc_paths();
+
+    # Item 36 Phase 1 (R489): the Guide pods joined the manual in the POD
+    # decomposition, and the citations in the moved content stay guarded -
+    # they do not leave the checked set just because the content moved.
+    push @paths, _guide_pod_paths();
 
     my %seen;
     return sort grep { !$seen{$_}++ } @paths;
@@ -1301,7 +1635,7 @@ sub _unresolved_test_citations {
 
 sub _shipped_perl_doc_paths {
     my @paths;
-    push @paths, grep { -f $_ } (
+    push @paths, grep { -f $_ && $tracked_repo_paths{ _tracked_key($_) } } (
         _repo_path('app.psgi'),
         _repo_path('bin', 'd2'),
     );
@@ -1313,6 +1647,12 @@ sub _shipped_perl_doc_paths {
                 no_chdir => 1,
                 wanted   => sub {
                     return if !-f $_;
+                    # Same tracked filter as _perl_doc_paths (R523): an
+                    # untracked on-disk file is not shipped documentation,
+                    # and sweeping it in would fail rule 1 on files the
+                    # distribution does not carry - or silently satisfy
+                    # the register with a file that is not really there.
+                    return if !$tracked_repo_paths{ _tracked_key($File::Find::name) };
                     return if $_ =~ m{/OLD_CODE/};
                     return if $_ !~ /\.(?:pm|pl)\z/ && $_ !~ m{/share/private-cli/[^/]+\z};
                     push @paths, $File::Find::name;

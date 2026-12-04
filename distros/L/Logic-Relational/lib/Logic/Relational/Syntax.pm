@@ -8,7 +8,7 @@ use Keyword::Simple;
 use Carp                   qw(croak);
 use Logic::Relational::DSL ();
 
-our $VERSION = '0.04';
+our $VERSION = '0.10';
 
 # Export logic syntax keywords when imported
 sub import ($class) {

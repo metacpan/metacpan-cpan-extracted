@@ -1,0 +1,127 @@
+=head1 NAME
+
+Developer::Dashboard::Guide::Pages - creating and working with saved pages
+
+=encoding UTF-8
+
+=head1 DESCRIPTION
+
+Creating, saving and working with saved pages and the actions that attach to them.
+
+This guide is part of the L<Developer::Dashboard> manual. The main page is the front door for the whole set.
+
+=begin html
+
+<p><img src="https://raw.githubusercontent.com/manif3station/developer-dashboard/master/docs/images/page.png" alt="A terminal session: a new page is written with d2 page new and stored with d2 page save, which prints the saved path, and d2 page list then shows reading-list alongside the two starter pages." /></p>
+
+=end html
+
+A new page is written with C<page new>, stored with C<page save>, and then shows in C<page list>.
+
+=head1 Working With Pages
+
+Create a starter page document:
+
+  d2 page new sample "Sample Page"
+
+Save a page:
+
+  d2 page new sample "Sample Page" | d2 page save sample
+
+List saved pages:
+
+  d2 page list
+
+Render a saved page:
+
+  d2 page render sample
+
+C<d2 page render> now uses the same page-runtime preparation path as
+the browser route, so saved bookmark TT such as C<[% title %]> and
+C<[% stash.foo %]> is rendered there too instead of only working under
+C</app/E<lt>idE<gt>>.
+
+Encode and decode transient pages:
+
+  d2 page show sample | d2 page encode
+  d2 page show sample | d2 page encode | d2 page decode
+
+Run a page action:
+
+  d2 action run system-status paths
+
+Bookmark documents use the original separator-line format with directive
+headers such as C<TITLE:>, C<STASH:>, C<HEAD:>, C<HTML:>, and C<CODE1:>.
+C<HEAD:> accepts trusted raw HTML and inserts it inside the rendered document's
+C<E<lt>headE<gt>> element; do not place untrusted or user-supplied text there.
+
+Posting a bookmark document with C<BOOKMARK: some-id> back through the root
+editor now saves it to the bookmark store so C</app/some-id> resolves it
+immediately.
+
+The browser editor now loads one visible block per bookmark section while it
+keeps the canonical separator-based bookmark source in a hidden form field for
+saves and play requests. Each visible block still uses the syntax-highlighted
+overlay viewport that follows the real textarea scroll position by transform
+instead of a second scrollbox, so long lines, full-text selection, and caret
+placement stay aligned with the real editor.
+
+Pressing C<Tab> inside one block
+starts the next section block, and the browser recomposes those blocks back
+into the original separator-line bookmark document before it posts or plays
+the page. The directive assist still understands C<:---> when you paste older
+single-textarea workflows into one block, expanding it to the full separator
+line and seeding the next sensible directive.
+
+Edit and source views preserve raw Template Toolkit placeholders inside
+C<HTML:> sections, so values such as C<[% title %]> are kept in the bookmark
+source instead of being rewritten to rendered HTML after a browser save. Template Toolkit rendering exposes the page title as C<title>, so a bookmark
+with C<TITLE: Sample Dashboard> can reference it directly inside C<HTML:>
+with C<[% title %]>.
+
+Transient play and view-source links are also encoded
+from the raw bookmark instruction text when it is available, so
+C<[% stash.foo %]> stays in source views instead of being baked into the
+rendered scalar value after a render pass.
+
+Earlier C<CODE*> blocks now run before Template Toolkit rendering during
+C<prepare_page>, so a block such as C<CODE1: { a => 1 }> can feed
+C<[% stash.a %]> in the page body. Returned hash and array values are also
+dumped into the runtime output area, so C<CODE1: { a => 1 }> both populates
+stash and shows the bookmark-style dumped value below the rendered page body.
+
+The C<hide> helper no longer discards already-printed STDOUT, so
+C<CODE2: hide print $a> keeps the printed value while suppressing the Perl
+return value from affecting later merge logic.
+
+Page C<TITLE:> values only populate the HTML C<E<lt>titleE<gt>> element. If a
+bookmark should show its title in the page body, add it explicitly inside
+C<HTML:>, for example with C<[% title %]>.
+
+C</apps> redirects to C</app/index>, and C</app/E<lt>nameE<gt>> can load
+either a saved bookmark document, a saved ajax/url bookmark file, or an
+installed skill index page when the smart route resolves to a skill.
+
+Saved URL bookmark compatibility is preserved. A saved bookmark whose raw
+content is an HTTP(S) URL returns a C<302> redirect to that URL and appends the
+current query string. A local route is forwarded inside the dashboard instead;
+bookmark parameters are merged with request parameters, and array
+parameters are reduced using C<E<lt>nameE<gt>.selected.pos> before forwarding.
+
+Template Toolkit includes are skill-aware. A skill bookmark can use
+C<[% INCLUDE "fragment.tt" %]> for a file beside its dashboard, or
+C<[% INCLUDE "skills/foobar/dashboards/fragment.tt" %]> for an explicit
+runtime skill path. Normal dashboard bookmarks continue to resolve includes
+from their layered dashboards roots.
+
+The C<Ajax> helper renders supplied C<code> as a Template Toolkit template
+before either transient URL encoding or saved-file storage when C<data
+=E<gt> \{ ... \}> is provided. For example,
+C<Ajax( code =E<gt> 'print [% args %];', data =E<gt> \{ args =E<gt> 123 \}, ... )>
+encodes or stores C<print 123;> for the Ajax worker to execute.
+
+=head1 SEE ALSO
+
+L<Developer::Dashboard>
+
+=cut

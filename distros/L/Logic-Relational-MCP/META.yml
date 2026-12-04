@@ -22,8 +22,8 @@ no_index:
 requires:
   Getopt::Long: '0'
   JSON::PP: '0'
-  Logic::Relational: '0.04'
+  Logic::Relational: '0.10'
   MCP: '0.15'
   perl: '5.038000'
-version: '0.10'
+version: '0.11'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

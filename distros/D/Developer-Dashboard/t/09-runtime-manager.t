@@ -779,6 +779,77 @@ ok( !-f $files->web_state, 'stop_web removes the web state file' );
 $manager->_cleanup_web_files;
 ok( !-f $files->web_pid, 'cleanup is idempotent for pid files' );
 
+# R531 (item 44, Option B): when a web file cannot be removed - a
+# directory at the web.pid path makes the unlink fail - the cleanup
+# reports the failure loudly and carries on: it completes, and the
+# remaining web file is still removed, so the stop or start proceeds.
+{
+    my $pid_path = $files->web_pid;
+    mkdir $pid_path or die "Unable to create $pid_path: $!";
+    $files->write( 'web_state', '{"status":"running"}' );
+    my @warnings;
+    my $completed = eval {
+        local $SIG{__WARN__} = sub { push @warnings, @_ };
+        $manager->_cleanup_web_files;
+        1;
+    };
+    ok( $completed, '_cleanup_web_files completes when a web file cannot be removed' );
+    ok( ( grep { /web\.pid|web_pid/ } @warnings ), '_cleanup_web_files reports the failed web file removal loudly' );
+    ok( !-e $files->web_state, '_cleanup_web_files still removes the remaining web file after a failure' );
+    rmdir $pid_path or die "Unable to remove $pid_path: $!";
+}
+
+# stop_web's bookkeeping can complete while the server itself survives:
+# when listener discovery misses the starman master, the stop takes a
+# worker and the master lives on with a replacement worker (this file
+# leaked a live master + worker on 7898 after passing before, and on
+# the Windows ARM64 sandbox the survivor holds dashboard.log open,
+# which silently falsifies the missing-file web_log assertion further
+# down). Verify the death here, and kill lingering server processes so
+# the state stop_web promised is the state later assertions see. The
+# server set is the recorded pid plus whatever still holds the port:
+# a pid holding this test's listen socket is this test's server by
+# construction, while the bare recorded pid is only signalled when it
+# still identifies as the managed web process, so a recycled pid
+# belonging to a stranger is never signalled. process_running alone is
+# existence only - a killed child can linger as a zombie - so gone
+# means not running or reported exited.
+my $web_server_pids = sub {
+    my %pids;
+    $pids{$pid} = 1 if $pid;
+    $pids{$_} = 1 for $manager->_listener_pids_for_port(7898);
+    return keys %pids;
+};
+my $process_gone = sub {
+    my ($candidate) = @_;
+    return !Developer::Dashboard::GoRoutine::process_running($candidate)
+      || Developer::Dashboard::GoRoutine::process_exited($candidate);
+};
+my $server_gone = sub {
+    for my $candidate ( $web_server_pids->() ) {
+        return 0 if !$process_gone->($candidate);
+    }
+    return 1;
+};
+for ( 1 .. 50 ) {
+    last if $server_gone->();
+    sleep 0.1;
+}
+for my $signal (qw(TERM KILL)) {
+    last if $server_gone->();
+    my %listeners = map { $_ => 1 } $manager->_listener_pids_for_port(7898);
+    for my $candidate ( $web_server_pids->() ) {
+        next if $process_gone->($candidate);
+        next if !$listeners{$candidate} && !$manager->_is_managed_web($candidate);
+        Developer::Dashboard::GoRoutine::terminate_process( $candidate, $signal );
+    }
+    for ( 1 .. 50 ) {
+        last if $server_gone->();
+        sleep 0.1;
+    }
+}
+ok( $server_gone->(), 'the started web server is gone after stop_web' );
+
 ok( $manager->start_web( foreground => 1, host => '0.0.0.0', port => 7900 ), 'foreground start returns successfully' );
 ok( -f $foreground_file, 'foreground start delegates to server run' );
 
@@ -1244,6 +1315,7 @@ is( $manager->_tail_text( "one\ntwo\nthree\n", 2 ), "two\nthree\n", '_tail_text 
 is( $manager->_tail_text( "one\ntwo\nthree", 2 ), "two\nthree", '_tail_text preserves non-terminated trailing log lines' );
 is( $manager->web_log( lines => 1 ), "Dancer2 line\n", 'web_log can return only the last requested number of lines' );
 $files->remove('dashboard_log');
+ok( !-f $files->dashboard_log, 'the d2 log file is actually gone after remove' );
 is( $manager->web_log, '', 'web_log returns an empty string when the d2 log file is missing' );
 {
     no warnings 'redefine';
@@ -1948,6 +2020,52 @@ END {
     else {
         ok( $collector_exited, 'stop_collectors escalates to KILL when TERM is ignored' );
     }
+}
+
+{
+    # R467 (item 33): the proof 312 flake. On the Windows x64 leg a
+    # collector loop that had already exited still read as running
+    # through the whole stop confirmation, so the confirmation died
+    # ("did not stop after TERM and KILL") and d2 stop exited 1 after
+    # its web stop had already completed. The exact Windows condition
+    # cannot be forced with real processes: on the ARM64 sandbox a
+    # dead foreign pid with a handle held open still reads as not
+    # running through the Win32 exit-code check, and the bare kill(0)
+    # fallback behind a failed API load cannot be forced because the
+    # API cache is lexical to ProcessSupervision. So this pin models
+    # the one suspect answer - the existence probe reporting a
+    # provably dead pid as still present - and pins the contract at
+    # the confirmation: a collector pid that has actually exited
+    # counts as stopped, even when the existence probe still answers
+    # yes. The signals, the polling and the die are the real code;
+    # only the probe's answer for the dead pid is modelled.
+    my $ghost_collector = _spawn_perl_fixture(
+        q{$0 = 'd2 collector: ghost.collector'; while (1) { sleep 0.1 }},
+    );
+    sleep 0.2;
+    Developer::Dashboard::GoRoutine::terminate_process( $ghost_collector, 'KILL' );
+    for ( 1 .. 50 ) {
+        last if Developer::Dashboard::GoRoutine::process_exited($ghost_collector);
+        sleep 0.1;
+    }
+    ok( Developer::Dashboard::GoRoutine::process_exited($ghost_collector),
+        'R467: the ghost collector is provably dead before the confirmation runs' );
+    Developer::Dashboard::GoRoutine::wait_process($ghost_collector);
+    $runner->{loops} = [ { name => 'ghost.collector', pid => $ghost_collector } ];
+    my $real_process_exists = \&Developer::Dashboard::RuntimeManager::_process_exists;
+    my ( $ghost_died, $ghost_error );
+    {
+        no warnings 'redefine';
+        local *Developer::Dashboard::RuntimeManager::_process_exists = sub {
+            my ( $self, $pid ) = @_;
+            return 1 if $pid == $ghost_collector;
+            return $self->$real_process_exists($pid);
+        };
+        $ghost_died  = !eval { $manager->stop_collectors; 1 };
+        $ghost_error = $@;
+    }
+    ok( !$ghost_died, 'R467: stop_collectors does not die for a collector pid that has already exited' )
+      or diag "stop_collectors died with: $ghost_error";
 }
 
 {

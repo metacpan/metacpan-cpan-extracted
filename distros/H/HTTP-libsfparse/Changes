@@ -1,5 +1,29 @@
 Revision history for HTTP-libsfparse:
 
+v0.0.7    2026-12-03 20:57:38+00:00 Europe/London
+  [Bug Fixes]
+  - Fixed MANIFEST, which may have excluded some tests and LICENSE files.
+
+  - Declared missing prereqs.
+
+  [Documentation]
+  - Fixed license metadata.
+
+  - Mentioned license of Math::Int64 code.
+
+  - Updated README.
+
+  - Removed incorrect VERSION from POD.
+
+v0.0.6    2026-12-03 13:18:59+00:00 Europe/London
+  [Tests]
+  - Added test that Math::Int64 is used on 32-bit systems.
+
+  - Fixed httpwg-suite tests on 32-bit systems.
+
+  [Toolchain]
+  - Updated the metadata to refer to the correct issue tracker.
+
 v0.0.5    2026-11-27 15:01:35+00:00 Europe/London
   [Bug Fixes]
   - Reverted broken workaround for 32-bit system. Use Math::Int64 instead.

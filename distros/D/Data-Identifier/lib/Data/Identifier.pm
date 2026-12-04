@@ -19,7 +19,7 @@ use Carp;
 use Math::BigInt lib => 'GMP';
 use URI;
 
-our $VERSION = v0.39.02;
+our $VERSION = v0.39.03;
 
 use constant {
     RE_UUID         => qr/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/,
@@ -1244,7 +1244,7 @@ Data::Identifier - format independent identifier object
 
 =head1 VERSION
 
-version v0.39.02
+version v0.39.03
 
 =head1 SYNOPSIS
 

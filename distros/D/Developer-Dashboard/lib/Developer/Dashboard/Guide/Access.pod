@@ -1,0 +1,199 @@
+=head1 NAME
+
+Developer::Dashboard::Guide::Access - browser access model and API keys
+
+=encoding UTF-8
+
+=head1 DESCRIPTION
+
+The browser access model, and the API keys that guard saved Ajax routes.
+
+This guide is part of the L<Developer::Dashboard> manual. The main page is the front door for the whole set.
+
+=begin html
+
+<p><img src="https://raw.githubusercontent.com/manif3station/developer-dashboard/master/docs/images/api.png" alt="A terminal session: d2 api add creates a group called demo-bot for the /ajax/health route, and d2 api ls lists it with its secret shown as a long hash, never the raw secret." /></p>
+
+=end html
+
+An API group is created with a raw secret, stored hashed, and listed with the routes it may call.
+
+=head1 Managing API Keys For Saved Ajax Routes
+
+List the effective machine-auth API registry:
+
+  d2 api
+  d2 api ls
+  d2 api ls --key helper-bot
+  d2 api ls --key helper-bot -o json
+
+Create or update one API group from a raw secret:
+
+  d2 api add --key helper-bot --secret raw-secret
+  d2 api add --key helper-bot --secret rotated-secret
+  d2 api add --key helper-bot --secret raw-secret --route /ajax/health --route /ajax/healthz
+  d2 api add --key helper-bot --maybe-secret raw-secret --route /ajax/health --route /ajax/healthz
+
+Add one exact saved Ajax route to an existing API group:
+
+  d2 api add --key helper-bot --route /ajax/health
+  d2 api add --key helper-bot --route /ajax/healthz
+
+Remove one route or remove the whole API group:
+
+  d2 api rm --key helper-bot --route /ajax/healthz
+  d2 api rm --key helper-bot
+
+The C<d2 api> command manages the deepest writable runtime
+C<config/api.json> layer under C<DD-OOP-LAYERS>. Listing shows the effective
+merged registry from home through the active child layer together with any
+installed-skill API fragments that contribute saved Ajax machine auth.
+
+Updates
+never rewrite installed skill files; they only change the writable runtime
+layer for the current working context. List, add, and remove actions print
+human-readable tables by default; use C<-o json> when you need the full raw
+machine payload.
+
+When you pass C<--secret>, the raw secret is hashed to a SHA-256 hex digest
+before it is stored. C<--maybe-secret> is the route-friendly alias for the
+same raw secret input: if the key is missing it creates the group, and if the
+key already exists it overwrites the stored secret while the command updates
+the requested routes.
+
+The saved JSON keeps the digest under C<secret> plus the
+exact allowed saved Ajax routes under C<ajax>.
+
+C<d2 api add> accepts
+one or more repeated C<--route> flags, so one command can create the key,
+hash the secret, and register multiple exact routes at once. Adding the same
+route twice is a no-op. Removing an inherited API group from a deeper child
+layer writes a child-layer tombstone so the parent definition is hidden
+without editing the parent file.
+
+=head1 Browser Access Model
+
+The browser security model follows the original local-first trust concept:
+
+=over 4
+
+=item *
+
+requests from loopback with a loopback host, such as C<127.0.0.1>, C<::1>, or C<localhost>, are treated as local admin
+
+=item *
+
+requests from loopback with a hostname listed under C<web.ssl_subject_alt_names> are also treated as local admin
+
+=item *
+
+requests from non-loopback IPs are treated as helper access
+
+=item *
+
+outsider requests return C<401> without a login page until at least one helper user exists
+
+=item *
+
+after a helper user exists, outsider requests receive the helper login page
+
+=item *
+
+helper access requires a login backed by local file-based user and session records
+
+=item *
+
+helper sessions are file-backed, bound to the originating remote address, and expire automatically
+
+=item *
+
+helper passwords must be at least 8 characters long
+
+=item *
+
+state-changing requests are refused with an empty-bodied C<403> when C<Origin>
+or C<Referer> names anything other than this dashboard or a trusted local
+alias, on every tier
+
+=item *
+
+requests the browser labelled C<Sec-Fetch-Site: cross-site> or C<same-site> are
+refused on B<every> method, including C<GET>, unless the accompanying
+C<Origin>/C<Referer> names this dashboard or a trusted local alias
+
+=back
+
+This keeps the fast path for loopback-local access while making non-loopback or shared access explicit.
+
+The two cross-site checks above sit at one choke point that runs before trust
+tier classification, because the loopback-admin tier authorises on the remote
+address alone: there is no cookie in that decision, so C<SameSite=Strict>
+protects nothing there and any page the operator visits would otherwise reach
+an already-authorised dashboard.
+
+The fetch-metadata half covers C<GET> because
+C<GET> is not a safe method on this product — C</ajax/E<lt>fileE<gt>> runs an
+operator-written saved handler as a child process from a plain C<GET> — while
+C<Origin> is frequently absent on a C<GET> and C<Referer> can be suppressed by
+the attacking page.
+
+C<Sec-Fetch-Site> is set by the browser and is a forbidden
+header name, so page script can neither forge nor suppress it. Opening the
+dashboard by typed URL or bookmark reports C<Sec-Fetch-Site: none> and is
+unaffected, as are C<curl> and registered C<x-dd-api-key> machine consumers,
+which send no fetch metadata at all; following a link in from another site is
+refused, which is deliberate on a route that executes saved handlers.
+
+The editor and rendered pages also include a shared top chrome with share and
+source links on the left and the original status-plus-alias indicator strip on
+the right, refreshed from C</system/status>. That top-right area also includes the local username, the current host or IP
+link, and the current date/time in the same spirit as the old local dashboard chrome.
+
+The displayed address is discovered from the machine interfaces, preferring a VPN-style address when one is active, and the date/time is refreshed in the browser with JavaScript.
+
+C<d2 serve --no-indicators> and C<d2 serve --no-indicator> clear that whole top-right browser-only area without changing the terminal prompt or C</system/status>. The bookmark editor also follows the old auto-submit flow, but now it waits
+until focus leaves the whole editor form instead of firing every time you move
+between section blocks.
+
+For saved bookmark files, that browser save posts back
+to the named C</app/E<lt>idE<gt>/edit> route, while the Play button
+recomposes the visible blocks, saves the hidden source payload, and submits the
+same form in render mode against C</app/E<lt>idE<gt>> instead of a transient
+C<token=> URL, so updates still work while transient URLs are disabled.
+
+Smart-routed skill pages now follow that same browser contract on their
+canonical aliases: C</app/E<lt>skillE<gt>/edit> and nested forms such as
+C</app/E<lt>skillE<gt>/E<lt>sub-skillE<gt>/edit> load the underlying skill
+bookmark source, C</app/E<lt>skillE<gt>/source> returns the raw skill
+bookmark text, and Play keeps the browser on the smart route alias instead of
+collapsing to the underlying C<BOOKMARK: index> id from the skill file.
+
+Bookmark parsing also treats a standalone C<---> line as a section
+break, preventing pasted prose after a code block from being compiled into the
+saved C<CODE*> body.
+
+Saved bookmark loads now also normalise malformed bookmark icon bytes from older files before the
+browser sees them. Broken section glyphs fall back to C<◈>, broken item-icon
+glyphs fall back to C<🏷️>, and common damaged joined emoji sequences such as
+C<🧑‍💻> are repaired so edit and play routes stop showing Unicode replacement
+boxes from older bookmark files.
+
+The default web bind is C<0.0.0.0:7890>. Trust is still decided from the request origin and host header, not from the listen address.
+
+C<DD-OOP-LAYERS> comparisons normalise canonical path identities, so symlinked
+aliases such as macOS C</var/...> versus C</private/var/...> do not break
+layer discovery, deepest-layer writes, or layered bookmark/nav lookup.
+The CLI path helpers follow the same portability rule: commands such as
+C<d2 path project-root> may surface the canonical filesystem path, and
+the supported contract treats macOS aliases such as C</var/...> and
+C</private/var/...> as the same project root instead of different repos.
+
+The same portability rule now also applies to the shell-helper and
+C<locate_dirs_under> regression suites, so equivalent temp roots are compared
+by real path identity instead of raw string spelling.
+
+=head1 SEE ALSO
+
+L<Developer::Dashboard>
+
+=cut

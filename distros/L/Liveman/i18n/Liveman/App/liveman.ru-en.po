@@ -82,11 +82,14 @@ msgstr "Adds version to `requires` by outputting `-D`/`--cpanfile` and `-d`/`--d
 msgid "Запрещает версию в `requires` выводимым `-D`/`--cpanfile` и `-d`/`--diff-cpanfile`"
 msgstr "Denies the version in `requires` to the output of `-D`/`--cpanfile` and `-d`/`--diff-cpanfile`"
 
-msgid "Генерировать тесты с хелперами `String::Diff`/`Data::Dumper`/`Term::ANSIColor` (диффы в диагностике)."
-msgstr "Generate tests with `String::Diff`/`Data::Dumper`/`Term::ANSIColor` helpers (diffs in diagnostics)."
+msgid "Генерировать тесты с хелперами `String::Diff`/`Data::Dumper`/`Term::ANSIColor` (дифы в диагностике)."
+msgstr "Generate tests with `String::Diff`/`Data::Dumper`/`Term::ANSIColor` helpers (diagnostic differences)."
 
 msgid "Генерировать тесты без хелперов `String::Diff`/`Data::Dumper`/`Term::ANSIColor`. Утверждения – обычные `Test::More` (`is`, `like`, `ok`) без diff-диагностики."
 msgstr "Generate tests without `String::Diff`/`Data::Dumper`/`Term::ANSIColor` helpers. The assertions are regular `Test::More` (`is`, `like`, `ok`) without diff diagnostics."
+
+msgid "Используйте с `-f`/`--force`, чтобы перекомпилировать мануал."
+msgstr "Use with `-f`/`--force` to recompile the manual."
 
 msgid "Распечатать примерный cpanfile."
 msgstr "Print a sample cpanfile."

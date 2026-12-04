@@ -437,7 +437,7 @@ qw
 (
     NAME            FindBin::libs
     LICENSE         perl
-    VERSION         v5.5.3
+    VERSION         v5.5.4
 ),
 
 # note that the VERSION_FROM path is handled *after* the

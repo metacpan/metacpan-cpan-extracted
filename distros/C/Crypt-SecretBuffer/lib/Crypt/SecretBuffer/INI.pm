@@ -1,7 +1,7 @@
 package Crypt::SecretBuffer::INI;
 # VERSION
 # ABSTRACT: Parse INI format from a SecretBuffer
-$Crypt::SecretBuffer::INI::VERSION = '0.024';
+$Crypt::SecretBuffer::INI::VERSION = '0.025';
 use strict;
 use warnings;
 use Carp;
@@ -410,7 +410,7 @@ This function dies on any parse errors.
 
 =head1 VERSION
 
-version 0.024
+version 0.025
 
 =head1 AUTHOR
 

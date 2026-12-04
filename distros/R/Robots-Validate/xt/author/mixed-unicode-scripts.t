@@ -14,6 +14,7 @@ my @files = (
     't/00-report-prereqs.dd',
     't/00-report-prereqs.t',
     't/01-config.t',
+    't/02-clear-config.t',
     't/10-basic.t',
     't/11-cache.t',
     't/12-shared-hostname.t',

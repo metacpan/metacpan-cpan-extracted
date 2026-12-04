@@ -1,5 +1,149 @@
 Revision history for GO-TermFinder group of modules.
 
+0.90  2026-12-03
+
+    - Allow the native build to use c++ or clang++ when g++ is absent,
+      and honor an explicit CXX compiler selection.
+    - Render alternative GO annotations under their primary terms in
+      enrichment graphs, preserving gene links without duplicates.
+    - Test Graphviz layout variants and repeated queries that switch
+      correction modes or recover after rejected input.
+    - Fix aspect-specific annotation lookups for aliases shared by
+      multiple database IDs.
+    - Show genes annotated directly to the top term of an enrichment graph.
+    - Leave unavailable FDR values blank in TSV and omit them from text
+      reports instead of displaying zero.
+    - Refresh cached node ancestors after a new path is added.
+    - Render enrichment p-values of zero in the most significant color band.
+    - Apply graph depth limits consistently across branches and count
+      shared descendants only once when choosing which levels to display.
+    - Use a single GO: prefix in ontology-only graph labels.
+    - Apply the configured term label width without changing the graph
+      node limit.
+    - Draw and fill horizontal arrowheads correctly in GD bar images.
+    - Correct the annotation lookup example to print the returned GO IDs.
+
+0.89  2026-12-02
+
+    - Reject OBO inputs without a root in the selected aspect.
+    - Align HTML result rows when some displayed terms lack FDR values.
+    - Count simulated FDR discoveries in one pass per sorted draw.
+    - Speed up OBO loading by reusing computed ancestor paths.
+    - Add integration tests for saved providers, HTML and text reports,
+      and branching ontology paths.
+    - Document the serialization limit for full-size OBO graphs.
+
+0.88  2026-12-02
+
+    - Preserve unannotated background members in simulated draws.
+    - Count and report only direct annotations for the aspect root,
+      including when the declared population is larger than the GAF.
+    - Stop oversized queries before calculating p-values and report
+      dangling OBO parents as catchable errors.
+    - Accept 17-column GAF 2.2 records in annotation validation and
+      support database identifiers equal to 0.
+    - Use raw p-values for cutoffs when correction is disabled, honor
+      zero graph cutoffs, and report the effective sizes in the examples.
+    - Return zero for a root node's shortest path length.
+
+0.87  2026-12-02
+
+    BUG FIXES
+
+    - Warn with the filename and line number and skip truncated annotation
+      rows or rows with invalid IDs, missing symbols, or invalid aspects.
+
+    - Validate native distribution arguments and report invalid inputs as
+      catchable Perl errors. Return the mathematical boundary values for
+      counts outside the hypergeometric support (GTF-016 through GTF-018).
+
+    - Reject invalid explicit population sizes before building the
+      background population (GTF-020).
+
+    - Preserve the identifier 0 when reading gene lists from files.
+
+    - Honor zero p-value cutoffs in HTML and text reports, and display
+      simulation limits in human-readable text reports.
+
+    - Restore ontology-only graph rendering and render image maps and
+      custom image names with modern Graphviz output.
+
+    - Correct handling of compound annotation qualifiers containing NOT
+      (GTF-001).
+
+    - Correct false discovery rate calculations when multiple GO terms
+      have identical p-values (GTF-004).
+
+    - Correct construction of the background population used for
+      simulation-based multiple testing correction (GTF-005).
+
+    - Recognize obsolete OBO terms independently of tag ordering
+      (GTF-007).
+
+    - Correct handling of interleaved term and non-term OBO stanzas
+      (GTF-009).
+
+    - Detect and reject cyclic ontology paths (GTF-010).
+
+    Thanks to Ricardo Pinho for reporting the six issues tracked as
+    GTF-001, GTF-004, GTF-005, GTF-007, GTF-009, and GTF-010.
+
+    - Correct restoration of internal variables following simulations
+      (GTF-011).
+
+    - Correct Bonferroni-adjusted p-values when only one hypothesis
+      is tested (GTF-012).
+
+    - Correct database identifier lookup for mapped standard gene
+      names (GTF-013).
+
+    - Prevent ambiguous gene aliases from affecting the resolution
+      of other genes in the input list (GTF-014).
+
+    - Correct initialization of the native factorial cache for
+      zero-sized populations (GTF-015).
+
+    - Fixed annotation propagation for alternative GO identifiers
+      (GTF-021). Annotations to primary and alternative identifiers
+      are now combined under the primary identifier, preventing
+      incorrect annotation counts and duplicate enrichment results.
+
+    TESTING
+
+    - Add regression tests for each of the above bug fixes.
+    - Add integration tests for gene identifier resolution.
+    - Add numerical accuracy tests for hypergeometric probabilities,
+      using independently calculated reference values for populations
+      of up to 100,000 genes.
+    - Improve numerical comparisons in existing native-code tests.
+    - Added regression tests for alternative identifier
+      canonicalization, unresolved annotations, background
+      annotation counts, and analytical enrichment probabilities.
+    - Validate OBO 1.2 and SGD GAF 2.2 enrichment across all three GO
+      aspects against independent reference calculations, using both
+      same-release and mismatched inputs. Verify simulation-based FDR
+      with controlled draws.
+
+    BUILD AND DISTRIBUTION
+
+    - Regenerate native Perl bindings using SWIG 4.5.1.
+    - Support explicit regeneration of SWIG bindings without requiring
+      SWIG for ordinary installation.
+    - Replace recursive compiler discovery with direct PATH lookup.
+    - Remove redundant C++ standard library linkage.
+    - Resolve compilation warnings on Apple Silicon macOS.
+    - Modernize CPAN distribution metadata.
+    - Add GitHub repository and issue tracker information.
+    - Synchronize Perl module versions with the distribution version.
+    - Update distribution manifest and installation documentation.
+
+    OTHER
+
+    - Annotations to obsolete or unrecognized GO identifiers are
+      now silently ignored rather than generating warnings.
+      Documented this expected behavior when ontology and
+      annotation releases are not synchronized.
+
 0.86 Thu Nov 19 09:25:53 2009
 
         Constrain the p-value to not be more than 1, which sometimes
@@ -21,7 +165,7 @@ Revision history for GO-TermFinder group of modules.
 
 0.83 Thu Jan 22 12:51:03 2009
 
-     	Changed the way in which genes are rendomly chosen from the
+	Changed the way in which genes are randomly chosen from the
      	background distribution, when calculating FDR, due to a bias
      	that existed in the algorithm.  Thanks to Peter Wentzell for
      	pointing this out; also see:
@@ -182,7 +326,7 @@ Revision history for GO-TermFinder group of modules.
 	but then the list of genes for which enriched terms are to be
 	found has genes not in that background population, then those
 	genes are discarded from the calculation, and a new method,
-	discardedGenes, allows the identify of those genes to be
+	discardedGenes, allows the identity of those genes to be
 	determined.
 
 	- tests
@@ -233,7 +377,7 @@ Revision history for GO-TermFinder group of modules.
 	Added the ability to create postscript output from
 	GO::View - simply change the makePs attribute in the
 	GoView.conf file to a '1', and if you run batchGoView.pl, you
-	should get a postcript file as well as png or gif images.  The
+	should get a PostScript file as well as png or gif images.  The
 	Postscript is not perfect, because the GraphViz interface
 	doesn't seem to allow me to modify the page size (even though
 	it says I should be able to), so I have restricted the size of the
@@ -241,8 +385,8 @@ Revision history for GO-TermFinder group of modules.
 	make the postscript feature more robust would be appreciated.
 
 	Added in copious comments to GO::View, so that most of it can
-	actually be understood my regular programmers - performed some
-	cleanups or unnecessary or obfuscated code in the process.
+	actually be understood by regular programmers - performed some
+	cleanups of unnecessary or obfuscated code in the process.
 	Significant refactoring of this module is next on the agenda.
 
 0.63 Wed Aug 11 11:16:23 2004
@@ -291,7 +435,7 @@ Revision history for GO-TermFinder group of modules.
 
 	Modified batchGOView.pl to use the genesDatabaseIds method.
 	Removed its use of the CategorizeGenes function in
-	GO::Utils::General, as I don't think was was any reasonable
+	GO::Utils::General, as I don't think there was any reasonable
 	logic for using it (that I can remember).
 
 	- GO::TermFinder
@@ -303,7 +447,7 @@ Revision history for GO-TermFinder group of modules.
 
 	- GO::TermFinder
 
-	If a gene is padded in multiple times in either the list of
+	If a gene is passed in multiple times in either the list of
 	genes of interest, or the background population, you should
 	only be warned about that gene once for each list, rather than
 	every time the gene is encountered.
@@ -351,7 +495,7 @@ Revision history for GO-TermFinder group of modules.
 	representation of the results of GO::TermFinder.  This gives a
 	much better way to intuitively look at the results.  A bunch
 	of other stuff was added in to support this, including a batch
-	processor that will generate an html pages with a graphic for
+	processor that will generate HTML pages with a graphic for
 	any number of input lists of genes.  See batchGOView.pl and
 	examples.html in the examples directory.
 
@@ -370,7 +514,7 @@ Revision history for GO-TermFinder group of modules.
 
 	Added in the ability to define a subpopulation of genes as the
 	background from which the interesting genes were drawn.  See
-	pod for constuctor of GO::TermFinder for more details.
+	pod for the constructor of GO::TermFinder for more details.
 
 0.30 Wed Nov 26 11:48:57 2003
 
@@ -400,7 +544,7 @@ Revision history for GO-TermFinder group of modules.
 	- GO::OntologyProvider::OntologyParser;
 
 	Added in check that a given non-comment line can actually have
-	a GOID extracted, which makes the error a more informative
+	a GOID extracted, which makes the error more informative
 	when such a line is encountered, due to an error in an
 	ontology file.
 
@@ -418,7 +562,7 @@ Revision history for GO-TermFinder group of modules.
 	- GO::TermFinder
 
 	Fix for situation when a gene identifier wasn't recognized,
-	but wasn't handled properly - thanks to Shuai Weng for bring
+	but wasn't handled properly - thanks to Shuai Weng for bringing
 	it to my attention.
 
 	Cleaned up the code that calculates the p-values to make it
@@ -437,7 +581,7 @@ Revision history for GO-TermFinder group of modules.
 	Added a new example, that makes it easier to analyze multiple
 	files of gene names.
 
-	- suppressed some warnings that occured due to some undefs
+	- suppressed some warnings that occurred due to some undefs
 	  being used.
 	
 	- fixed some documentation typos

@@ -1,5 +1,9 @@
 Revision history for Perl extension Tcl.
 
+1.54	2026-11-27
+	Minor code change - merge PR from ko-ichi-h/fix-whitespace-empty-list
+	Better README.md.
+
 1.53	2025-03-16
 	- no actual code change, only removed unused sub _code_clear in Tcl.pm
 	- repository changed to https://github.com/vadrerko/tcl.pm

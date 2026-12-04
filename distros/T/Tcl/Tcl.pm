@@ -1,6 +1,6 @@
 package Tcl;
 
-$Tcl::VERSION = '1.53';
+$Tcl::VERSION = '1.54';
 
 =head1 NAME
 

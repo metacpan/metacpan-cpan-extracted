@@ -3,7 +3,7 @@ package Developer::Dashboard::Collector;
 use strict;
 use warnings;
 
-our $VERSION = '6.33';
+our $VERSION = '6.35';
 
 use Exporter qw(import);
 our @EXPORT_OK = qw(readfile);
@@ -129,12 +129,23 @@ sub write_result {
         sub {
             my ($previous) = @_;
             my %extra = defined $status_callback ? %{ $status_callback->($previous) || {} } : ();
+            my $active_runs = exists $result{active_runs} ? $result{active_runs} : ( exists $extra{active_runs} ? $extra{active_runs} : ( $previous->{active_runs} || 0 ) );
             return {
                 %{$previous},
                 %extra,
                 enabled          => exists $result{enabled} ? $result{enabled} : 1,
-                running          => exists $result{running} ? $result{running} : ( exists $extra{running} ? $extra{running} : 0 ),
-                active_runs      => exists $result{active_runs} ? $result{active_runs} : ( exists $extra{active_runs} ? $extra{active_runs} : ( $previous->{active_runs} || 0 ) ),
+                # R419: when the caller supplies no status callback (the
+                # write-result action passes only an exit code and output),
+                # the running flag derives from the merged active-run
+                # counter, so the flag and the counter can no longer
+                # contradict each other - a mid-run write_result through
+                # that action used to zero the flag for the rest of the run
+                # while the counter stayed at 1. A supplied callback owns
+                # the flag: mark_run_finished returns the decremented pair,
+                # and a callback that returns nothing clears the flag
+                # (pinned by t/89-collector-coverage.t).
+                running          => exists $result{running} ? $result{running} : ( exists $extra{running} ? $extra{running} : ( defined $status_callback ? 0 : ( $active_runs > 0 ? 1 : 0 ) ) ),
+                active_runs      => $active_runs,
                 last_run         => $timestamp,
                 last_completed_at=> $timestamp,
                 last_exit_code   => $result{exit_code},

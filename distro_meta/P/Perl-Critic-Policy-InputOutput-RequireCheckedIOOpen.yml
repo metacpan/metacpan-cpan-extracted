@@ -1,0 +1,4 @@
+---
+distro: Perl-Critic-Policy-InputOutput-RequireCheckedIOOpen
+version: 0.001
+author_path: T/TE/TEODESIAN/Perl-Critic-Policy-InputOutput-RequireCheckedIOOpen-0.001.tar.gz

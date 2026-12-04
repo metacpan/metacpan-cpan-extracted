@@ -18,7 +18,7 @@ __END__
 
 =head1 NAME
 
-stop - private built-in command wrapper for Developer Dashboard
+stop - stop the web listener and collectors (d2 stop)
 
 =head1 SYNOPSIS
 

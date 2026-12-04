@@ -3,7 +3,7 @@ package Developer::Dashboard::CLI::RuntimeControl;
 use strict;
 use warnings;
 
-our $VERSION = '6.33';
+our $VERSION = '6.35';
 
 use Getopt::Long qw(GetOptionsFromArray);
 use Time::HiRes qw(sleep);
@@ -514,11 +514,17 @@ sub _csv_field {
 # Output: formatted CSV string. Every field passes through _csv_field, so a
 # value holding a comma, a double-quote or a newline (for example a cron
 # schedule such as "0,30 * * * *") is quoted and a standard CSV parser reads
-# it as one field.
+# it as one field. A blank final field is written quoted (""): left bare,
+# the trailing comma reads back as a missing field rather than a blank one,
+# so the blank would be lost (R424).
 sub _render_csv {
     my ( $header, $rows ) = @_;
     my @lines = ( join( ',', map { _csv_field($_) } @{$header} ) );
-    push @lines, map { join( ',', map { _csv_field($_) } @{$_} ) } @{$rows};
+    for my $row ( @{$rows} ) {
+        my @fields = map { _csv_field($_) } @{$row};
+        $fields[-1] = '""' if @fields && $fields[-1] eq '';
+        push @lines, join( ',', @fields );
+    }
     return join( "\n", @lines ) . "\n";
 }
 

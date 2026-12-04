@@ -8,15 +8,16 @@
  */
 
 typedef struct {
+   /* One refcount is held by each Perl object referencing this, and one by the worker thread */
    int refcount;
 #ifdef WIN32
    CRITICAL_SECTION cs;
-   HANDLE startEvent, readyEvent, threadHandle, fd;
+   HANDLE readyEvent, threadHandle, fd;
    #define ASYNC_RESULT_MUTEX_LOCK(x)      EnterCriticalSection(&((x)->cs))
    #define ASYNC_RESULT_MUTEX_UNLOCK(x)    LeaveCriticalSection(&((x)->cs))
-   #define ASYNC_RESULT_IS_THREAD_ALIVE(x) ((x)->threadHandle != INVALID_HANDLE_VALUE && WaitForSingleObject((x)->threadHandle, 0) == WAIT_TIMEOUT)
-   #define ASYNC_RESULT_NOTIFY_STARTED(x)  SetEvent((x)->readyEvent)
-   #define ASYNC_RESULT_NOTIFY_COMPLETE(x) SetEvent((x)->startEvent)
+   #define ASYNC_RESULT_IS_THREAD_ALIVE(x) (WaitForSingleObject((x)->threadHandle, 0) == WAIT_TIMEOUT)
+   #define ASYNC_RESULT_DETACH_THREAD(x)   CloseHandle((x)->threadHandle)
+   #define ASYNC_RESULT_NOTIFY_READY(x)    SetEvent((x)->readyEvent)
 #else
    pthread_mutex_t mutex;
    pthread_cond_t cond;
@@ -24,11 +25,16 @@ typedef struct {
    int fd;
    #define ASYNC_RESULT_MUTEX_LOCK(x)      pthread_mutex_lock(&((x)->mutex))
    #define ASYNC_RESULT_MUTEX_UNLOCK(x)    pthread_mutex_unlock(&((x)->mutex))
-   #define ASYNC_RESULT_IS_THREAD_ALIVE(x) ((x)->threadHandle > 0 && pthread_kill((x)->threadHandle, 0) == 0)
-   #define ASYNC_RESULT_NOTIFY_STARTED(x)  pthread_cond_signal(&((x)->cond))
-   #define ASYNC_RESULT_NOTIFY_COMPLETE(x) pthread_cond_signal(&((x)->cond))
+   #define ASYNC_RESULT_IS_THREAD_ALIVE(x) (pthread_kill((x)->threadHandle, 0) == 0)
+   #define ASYNC_RESULT_DETACH_THREAD(x)   pthread_detach((x)->threadHandle)
+   #define ASYNC_RESULT_NOTIFY_READY(x)    pthread_cond_broadcast(&((x)->cond))
 #endif
-   bool started, ready;
+   /* thread_created: threadHandle is valid
+    * thread_detached: threadHandle was detached (POSIX) or closed (Win32) and must not be used
+    * thread_done: the worker released its half (secret wiped, fd closed)
+    * ready: os_err and total_written are final
+    */
+   bool thread_created, thread_detached, thread_done, ready;
    IV os_err;
    IV total_written;
    IV secret_len;
@@ -63,10 +69,9 @@ static secret_buffer_async_result *secret_buffer_async_result_new(int fd, secret
    if (!result)
       croak_with_syserror("malloc(sizeof(secret_buffer_async_result) + count)", GetLastError());
    Zero(((char*)result), sizeof(secret_buffer_async_result) + count, char);
-   InitializeCriticalSection(&result->cs);
    /* Duplicate the file handle for the thread */
    if (fd >= 0) {
-      if (!DuplicateHandle(GetCurrentProcess(), (HANDLE)_get_osfhandle(fd), GetCurrentProcess(), &result->fd, 
+      if (!DuplicateHandle(GetCurrentProcess(), (HANDLE)_get_osfhandle(fd), GetCurrentProcess(), &result->fd,
             0, FALSE, DUPLICATE_SAME_ACCESS)
       ) {
          GlobalFree(result);
@@ -75,80 +80,88 @@ static secret_buffer_async_result *secret_buffer_async_result_new(int fd, secret
    } else {
       result->fd= INVALID_HANDLE_VALUE;
    }
-   result->readyEvent= CreateEvent(NULL, TRUE, FALSE, NULL);
-   result->startEvent= CreateEvent(NULL, TRUE, FALSE, NULL);
-   if (result->readyEvent == NULL || result->startEvent == NULL) {
-      if (result->readyEvent) CloseHandle(result->readyEvent);
-      CloseHandle(result->fd);
+   result->readyEvent= CreateEvent(NULL, TRUE, FALSE, NULL); /* manual-reset, initially unsignaled */
+   if (result->readyEvent == NULL) {
+      DWORD err= GetLastError();
+      if (result->fd != INVALID_HANDLE_VALUE)
+         CloseHandle(result->fd);
       GlobalFree(result);
-      croak_with_syserror("CreateEvent", GetLastError());
+      croak_with_syserror("CreateEvent", err);
    }
+   InitializeCriticalSection(&result->cs);
 #else /* POSIX */
    secret_buffer_async_result *result= (secret_buffer_async_result *)
       malloc(sizeof(secret_buffer_async_result) + count);
+   if (!result)
+      croak("malloc(sizeof(secret_buffer_async_result) + count) failed");
    Zero(((char*)result), sizeof(secret_buffer_async_result) + count, char);
    result->fd= fd >= 0? dup(fd) : -1;
    if (result->fd < 0) {
+      int err= errno;
       free(result);
-      croak_with_syserror("dup", errno);
+      croak_with_syserror("dup", err);
    }
    pthread_mutex_init(&result->mutex, NULL);
    pthread_cond_init(&result->cond, NULL);
 #endif
-   result->ready= result->started= false;
    if (count)
-      memcpy(buf->data + ofs, result->secret, count);
+      memcpy(result->secret, buf->data + ofs, count);
    result->secret_len= count;
    result->refcount= 1;
    return result;
 }
 
-/* One refcount is held by the main thread, and one by the worker thread */
-static void secret_buffer_async_result_release(secret_buffer_async_result *result, bool from_thread) {
-   bool destroy= false, cleanup_thread_half= false, cleanup_perl_half= false;
+/* Release the worker thread's half of the state: record the outcome, wipe the copy of the
+ * secret, close the file handle, and wake anyone waiting.  Mutex must be held.
+ */
+static void secret_buffer_async_result_finish_thread_half(secret_buffer_async_result *result, IV os_err) {
+   result->thread_done= true;
+   result->os_err= os_err;
+   result->ready= true;
+   secret_buffer_wipe(result->secret, result->secret_len);
+#ifdef WIN32
+   if (result->fd != INVALID_HANDLE_VALUE)
+      CloseHandle(result->fd);
+   result->fd= INVALID_HANDLE_VALUE;
+#else
+   if (result->fd >= 0)
+      close(result->fd);
+   result->fd= -1;
+#endif
+   ASYNC_RESULT_NOTIFY_READY(result);
+}
+
+/* Drop one reference.  The worker thread calls this once when it finishes (passing its
+ * error code), and each Perl object calls it once when freed.
+ */
+static void secret_buffer_async_result_release(secret_buffer_async_result *result, bool from_thread, IV os_err) {
+   bool destroy, thread_died= false;
    ASYNC_RESULT_MUTEX_LOCK(result);
-   if (from_thread) {
-      cleanup_thread_half= true;
-      destroy= --result->refcount == 0;
-   } else {
-      /* check whether thread exited without cleaning up, and dec refcount if so */
-      if (!result->ready && !ASYNC_RESULT_IS_THREAD_ALIVE(result)) {
-         dTHX;
-         warn("writer thread died without cleaning up");
-         cleanup_thread_half= true;
-         result->ready= true;
+   if (from_thread)
+      secret_buffer_async_result_finish_thread_half(result, os_err);
+   else {
+      /* Check whether the thread exited without cleaning up, and release its half if so.
+       * The handle can only be checked if it hasn't been detached yet. */
+      if (result->thread_created && !result->thread_detached && !result->thread_done
+         && !ASYNC_RESULT_IS_THREAD_ALIVE(result)
+      ) {
+         thread_died= true;
+         secret_buffer_async_result_finish_thread_half(result, 0);
          --result->refcount;
       }
-      destroy= --result->refcount == 0;
-      cleanup_perl_half= destroy || (!result->ready && result->refcount == 1);
+      /* Perl will no longer check on the thread, so detach it (only once) so that its
+       * resources are freed when it exits. */
+      if (result->thread_created && !result->thread_detached) {
+         ASYNC_RESULT_DETACH_THREAD(result);
+         result->thread_detached= true;
+      }
    }
-   if (cleanup_thread_half) {
-      result->ready= true;
-      secret_buffer_wipe(result->secret, result->secret_len);
-      #ifdef WIN32
-      if (result->fd != INVALID_HANDLE_VALUE)
-         CloseHandle(result->fd);
-      result->fd= INVALID_HANDLE_VALUE;
-      #else
-      if (result->fd >= 0)
-         close(result->fd);
-      result->fd= -1;
-      #endif
-   }
-   if (cleanup_perl_half) {
-      /* Detach so resources are freed on exit */
-      #ifdef WIN32
-      CloseHandle(result->threadHandle);
-      #else /* POSIX */
-      pthread_detach(result->threadHandle); /* Parent continues without waiting for child */
-      #endif
-   }
+   destroy= --result->refcount == 0;
    ASYNC_RESULT_MUTEX_UNLOCK(result);
    /* can't destroy mutexes while locked */
    if (destroy) {
 #ifdef WIN32
       DeleteCriticalSection(&result->cs);
-      CloseHandle(result->startEvent);
       CloseHandle(result->readyEvent);
       if (result->fd != INVALID_HANDLE_VALUE)
          CloseHandle(result->fd);
@@ -156,8 +169,15 @@ static void secret_buffer_async_result_release(secret_buffer_async_result *resul
 #else
       pthread_mutex_destroy(&result->mutex);
       pthread_cond_destroy(&result->cond);
+      if (result->fd >= 0)
+         close(result->fd);
       free(result);
 #endif
+   }
+   /* warn after unlocking, since warn could die */
+   if (thread_died) {
+      dTHX;
+      warn("writer thread died without cleaning up");
    }
 }
 
@@ -168,7 +188,9 @@ static void secret_buffer_async_result_acquire(secret_buffer_async_result *resul
 }
 
 static int secret_buffer_async_result_magic_free(pTHX_ SV *sv, MAGIC *mg) {
-   secret_buffer_async_result_release((secret_buffer_async_result *) mg->mg_ptr, false);
+   if (mg->mg_ptr)
+      secret_buffer_async_result_release((secret_buffer_async_result *) mg->mg_ptr, false, 0);
+   mg->mg_ptr= NULL;
    return 0;
 }
 #ifdef USE_ITHREADS
@@ -178,27 +200,14 @@ int secret_buffer_async_result_magic_dup(pTHX_ MAGIC *mg, CLONE_PARAMS *p) {
 }
 #endif
 
-void secret_buffer_async_result_send(secret_buffer_async_result *result, IV os_err) {
-   ASYNC_RESULT_MUTEX_LOCK(result);
-   result->os_err= os_err;
-   result->ready= true;
-#ifdef WIN32
-   SetEvent(result->readyEvent);
-#else
-   pthread_cond_signal(&result->cond);
-#endif
-   ASYNC_RESULT_MUTEX_UNLOCK(result);
-}
-
 bool secret_buffer_async_result_recv(secret_buffer_async_result *result, IV timeout_msec, IV *total_written, IV *os_err) {
-   bool ready= false;
+   bool ready;
 #ifdef WIN32
    DWORD ret = WaitForSingleObject(result->readyEvent, timeout_msec < 0? INFINITE : timeout_msec);
    if (ret == WAIT_TIMEOUT)
       return false;
    if (ret != WAIT_OBJECT_0)
       croak_with_syserror("WaitForSingleObject", GetLastError());
-   ready= true;
    ASYNC_RESULT_MUTEX_LOCK(result);
 #else
    struct timespec ts;
@@ -222,10 +231,10 @@ bool secret_buffer_async_result_recv(secret_buffer_async_result *result, IV time
          : pthread_cond_timedwait(&result->cond, &result->mutex, &ts);
       if (rc == ETIMEDOUT)
          break;
-      ready= result->ready;
    }
 #endif
-   /* If we got the data successfully, read it and reset the ready flag */
+   /* If the result is ready (possibly from before this call), report it */
+   ready= result->ready;
    if (ready) {
       if (total_written) *total_written= result->total_written;
       if (os_err) *os_err= result->os_err;
@@ -244,10 +253,10 @@ bool secret_buffer_result_check(SV *promise_ref, int timeout_msec, IV *wrote, IV
 /* Worker thread for background writing.
  * This thread receives a copy of the secret in the secret_buffer_async_result
  * (along with a duplicated file handle) and it uses blocking writes to push the
- * data through the handle,  It updates the async_result fields as it goes,
- * then uses a condvar/event to flag the main thread when it is done.
- * The thread is responsible for erasing the secret, but the main thread can
- * also erase the secret if it sees that the worker thread died.
+ * data through the handle.  It updates total_written as it goes, then releases its
+ * reference, which records the error code, wipes the secret, closes the handle, and
+ * wakes the main thread.  The main thread counted this thread's reference before
+ * creating it.
  */
 #ifdef WIN32
 DWORD WINAPI secret_buffer_async_writer(LPVOID arg) {
@@ -255,27 +264,21 @@ DWORD WINAPI secret_buffer_async_writer(LPVOID arg) {
 void *secret_buffer_async_writer(void *arg) {
 #endif
    secret_buffer_async_result *result = (secret_buffer_async_result *) arg;
-   ASYNC_RESULT_MUTEX_LOCK(result);
-   ++result->refcount;
-   result->started= true;
-   ASYNC_RESULT_MUTEX_UNLOCK(result);
+   IV os_err= 0;
    /* no need to lock mutex for the written/secret/fd fields since the receiver isn't
     * allowed to use them until this thread sets 'ready' or thread dies */
 #ifdef WIN32
    while (result->total_written < result->secret_len) {
       DWORD wrote;
-      if (WriteFile((HANDLE) result->fd, result->secret + result->total_written,
+      if (!WriteFile((HANDLE) result->fd, result->secret + result->total_written,
          (DWORD)(result->secret_len - result->total_written), &wrote, NULL)
       ) {
-         if (wrote == 0) {
-            secret_buffer_async_result_send(result, 0);
-            break;
-         }
-         result->total_written += wrote;
+         os_err= GetLastError();
+         break;
       }
-      else {
-         secret_buffer_async_result_send(result, GetLastError());
-      }
+      if (wrote == 0)
+         break;
+      result->total_written += wrote;
    }
 #else /* POSIX */
    /* Blocking mode assumed */
@@ -295,13 +298,13 @@ void *secret_buffer_async_writer(void *arg) {
                continue;
             /* something went wrong, bail out */
          }
-         secret_buffer_async_result_send(result, wrote == 0? 0 : errno);
+         os_err= wrote == 0? 0 : errno;
          break;
       }
       result->total_written += wrote;
    }
 #endif /* POSIX */
-   secret_buffer_async_result_release(result, true);
+   secret_buffer_async_result_release(result, true, os_err);
    return 0;
 }
 
@@ -329,8 +332,7 @@ IV secret_buffer_write_async(secret_buffer *buf, PerlIO *fh, IV offset, IV count
       thread won't be created anyway.
     */
    {
-      HANDLE hFile = (HANDLE)_get_osfhandle(fd);
-      DWORD ret;
+      HANDLE hFile = (HANDLE)_get_osfhandle(fd), thread;
       if (GetFileType(hFile) == FILE_TYPE_PIPE) {
          DWORD origPipeMode = 0;
          DWORD bytesWritten, lastError;
@@ -354,7 +356,7 @@ IV secret_buffer_write_async(secret_buffer *buf, PerlIO *fh, IV offset, IV count
             SetNamedPipeHandleState(hFile, &origPipeMode, NULL, NULL);
             SetLastError(lastError);
          }
-        
+
          if (success && bytesWritten == count)
             return count; /* Write completed immediately */
          else if (!success && lastError != ERROR_NO_DATA)
@@ -362,26 +364,32 @@ IV secret_buffer_write_async(secret_buffer *buf, PerlIO *fh, IV offset, IV count
             return -1;
          total_written= (IV) bytesWritten;
       }
-      /* Launch thread */
+      /* Launch thread.  Count the thread's reference before it starts. */
       result= secret_buffer_async_result_new(fd, buf, offset, count);
       result->total_written= total_written;
-      result->threadHandle= CreateThread(
+      result->refcount= 2;
+      thread= CreateThread(
          NULL,                   /* default security attributes */
          0,                      /* default stack size */
          (LPTHREAD_START_ROUTINE)secret_buffer_async_writer,
          result,                 /* thread parameter */
          0,                      /* default creation flags */
          NULL);                  /* receive thread identifier */
-      if (result->threadHandle == NULL) {
-         secret_buffer_async_result_release(result, false);
-         croak_with_syserror("Failed to create thread", GetLastError());
+      if (thread == NULL) {
+         DWORD err= GetLastError();
+         result->refcount= 1;
+         secret_buffer_async_result_release(result, false, 0);
+         croak_with_syserror("Failed to create thread", err);
       }
-      /* make sure thread starts and takes ownership of its refcount */
-      WaitForSingleObject(result->startEvent, INFINITE);
+      ASYNC_RESULT_MUTEX_LOCK(result);
+      result->threadHandle= thread;
+      result->thread_created= true;
+      ASYNC_RESULT_MUTEX_UNLOCK(result);
    }
 #else /* POSIX */
    {
       pthread_t thread;
+      int err;
       /* Set non-blocking mode if needed */
       int old_flags = fcntl(fd, F_GETFL);
       if (!(old_flags & O_NONBLOCK))
@@ -404,17 +412,19 @@ IV secret_buffer_write_async(secret_buffer *buf, PerlIO *fh, IV offset, IV count
          return -1; /* actual error */
       if (total_written < 0)
          total_written= 0;
-      /* launch thread */
+      /* launch thread.  Count the thread's reference before it starts. */
       result= secret_buffer_async_result_new(fd, buf, offset, count);
       result->total_written= total_written;
-      if (pthread_create(&thread, NULL, secret_buffer_async_writer, result) != 0) {
-         secret_buffer_async_result_release(result, false);
-         croak_with_syserror("Failed to create thread", errno);
+      result->refcount= 2;
+      err= pthread_create(&thread, NULL, secret_buffer_async_writer, result);
+      if (err != 0) {
+         result->refcount= 1;
+         secret_buffer_async_result_release(result, false, 0);
+         croak_with_syserror("Failed to create thread", err);
       }
-      /* make sure thread starts and takes ownership of its refcount */
       ASYNC_RESULT_MUTEX_LOCK(result);
-      if (!result->started)
-         pthread_cond_wait(&result->cond, &result->mutex);
+      result->threadHandle= thread;
+      result->thread_created= true;
       ASYNC_RESULT_MUTEX_UNLOCK(result);
    } /* POSIX */
 #endif
@@ -423,7 +433,6 @@ IV secret_buffer_write_async(secret_buffer *buf, PerlIO *fh, IV offset, IV count
       *ref_out= secret_buffer_async_result_wrap_with_object(aTHX_ result);
    else
       /* nobody cares, so release our reference to the result.  The thread will carry on silently */
-      secret_buffer_async_result_release(result, false);
+      secret_buffer_async_result_release(result, false, 0);
    return 0;
 }
-

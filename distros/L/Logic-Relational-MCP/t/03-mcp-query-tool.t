@@ -166,4 +166,60 @@ subtest 'Diagnostic hint when zero matches occur with double-quoted literal argu
     );
 };
 
+subtest 'Built-in comparison and string-matching op goals over MCP' => sub {
+    my $mcp = Logic::Relational::MCP->new(program => 'QueryToolKB');
+
+    my $r_neq = _call_query(
+        $mcp,
+        {
+            goals => [
+                { pred => 'department', args => ['$a', 'ICU'] },
+                { pred => 'department', args => ['$b', 'ICU'] },
+                { op   => '<',          args => ['$a', '$b'] },
+            ],
+            select => ['$a', '$b'],
+        }
+    );
+    ok(!$r_neq->{result}{isError}, 'Self-join with < op succeeded over MCP');
+    is(
+        $r_neq->{result}{structuredContent}{results},
+        [
+            { a => 'Alice',   b => 'Charlie' },
+            { a => 'Alice',   b => 'Diana' },
+            { a => 'Charlie', b => 'Diana' },
+        ],
+        'Returned canonical ICU colleague pairs'
+    );
+
+    my $r_contains = _call_query(
+        $mcp,
+        {
+            goals => [
+                { pred => 'department', args => ['$who',  '$dept'] },
+                { op   => 'contains',   args => ['$dept', 'ped'] },
+            ],
+            select => ['$who'],
+        }
+    );
+    ok(!$r_contains->{result}{isError}, 'contains op succeeded over MCP');
+    is(
+        $r_contains->{result}{structuredContent}{results},
+        [{ who => 'Bob' }],
+        'Matched Pediatrics case-insensitively'
+    );
+
+    my $r_ilike = _call_query(
+        $mcp,
+        {
+            goals => [
+                { pred => 'role',  args => ['$who',   '$title'] },
+                { op   => 'ilike', args => ['$title', 'doc%'] },
+            ],
+            select => ['$who'],
+        }
+    );
+    ok(!$r_ilike->{result}{isError}, 'ilike op succeeded over MCP');
+    is($r_ilike->{result}{structuredContent}{count}, 3, 'Matched 3 doctors via ilike');
+};
+
 done_testing;

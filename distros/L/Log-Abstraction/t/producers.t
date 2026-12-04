@@ -152,4 +152,19 @@ subtest 'new() validates the destinations' => sub {
 	}
 };
 
+subtest 'log_dispatch: a message coming back is not forwarded again' => sub {
+	Test::Needs::test_needs('Log::Dispatch');
+	require Log::Dispatch;
+	my ($log, @seen);
+	my $dispatch = Log::Dispatch->new(outputs => [[ 'Code', min_level => 'debug', code => sub {
+		my %args = @_;
+		push @seen, $args{message};
+		$log->error("again: $args{message}");
+	} ]]);
+	$log = Log::Abstraction->new(logger => { log_dispatch => $dispatch });
+	$log->error('once');
+	is_deeply(\@seen, ['once'], 'forwarded once');
+	is($log->messages()->[-1]{message}, 'again: once', 'but still logged');
+};
+
 done_testing();

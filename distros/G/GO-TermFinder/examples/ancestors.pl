@@ -1,10 +1,9 @@
 #!/usr/bin/perl
 
-# $Id: ancestors.pl,v 1.7 2007/11/15 18:30:47 sherlock Exp $
 
 # License information (the MIT license)
 
-# Copyright (c) 2003, 2007 Gavin Sherlock; Stanford University
+# Copyright (c) 2003, 2007, 2026 Gavin Sherlock; Stanford University
 
 # Permission is hereby granted, free of charge, to any person
 # obtaining a copy of this software and associated documentation files
@@ -108,6 +107,6 @@ GO node to the root of the ontology, e.g:
 
 =head1 AUTHORS
 
-Gavin Sherlock, sherlock@genome.stanford.edu
+Gavin Sherlock, gsherloc@stanford.edu
 
 =cut

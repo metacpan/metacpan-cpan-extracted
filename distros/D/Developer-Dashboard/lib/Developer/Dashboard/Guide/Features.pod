@@ -1,0 +1,581 @@
+=head1 NAME
+
+Developer::Dashboard::Guide::Features - feature reference
+
+=encoding UTF-8
+
+=head1 DESCRIPTION
+
+The feature reference: the web interface, the access model, collectors, indicators and prompt status in detail.
+
+This guide is part of the L<Developer::Dashboard> manual. The main page is the front door for the whole set.
+
+
+=head1 Shared Nav Fragments
+
+If C<nav/*.tt> files exist under the saved bookmark root, every non-nav page
+render includes them between the top chrome and the main page body.
+
+For the default runtime that means files such as:
+
+=over 4
+
+=item *
+
+F<~/.developer-dashboard/dashboards/nav/foo.tt>
+
+=item *
+
+F<~/.developer-dashboard/dashboards/nav/bar.tt>
+
+=back
+
+And with route access such as:
+
+=over 4
+
+=item *
+
+C</app/nav/foo.tt>
+
+=item *
+
+C</app/nav/foo.tt/edit>
+
+=item *
+
+C</app/nav/foo.tt/source>
+
+=back
+
+The bookmark editor can save those nested ids directly, for example
+C<BOOKMARK: nav/foo.tt>. Raw TT/HTML fragment files under C<nav/> also work
+without bookmark wrappers, for example:
+
+  [% index = '/app/index' %]
+  <a href=[% index %]>[% index %]</a>
+
+On a page like C</app/index>, the direct C<nav/*.tt> files are loaded in
+sorted filename order, rendered through the normal page runtime, and inserted
+above the page body. Non-C<.tt> files, subdirectories under C<nav/>, and junk
+files that do not look like TT or HTML fragments are ignored by that shared
+nav renderer.
+
+Under C<DD-OOP-LAYERS>, the shared nav renderer now scans every inherited
+F<dashboards/nav/> layer from F<~/.developer-dashboard> down to the current
+directory, keeps parent-only fragments visible, and lets a deeper layer
+replace the same C<nav/E<lt>nameE<gt>.tt> id without losing the rest of the
+shared nav set. Template includes used by those bookmarks follow the same
+layered bookmark lookup path.
+
+Installed skill nav also follows nested
+C<skills/E<lt>repoE<gt>/skills/E<lt>childE<gt>/...> trees now, so a nested
+skill can contribute C<dashboards/nav/index.tt> or other shared fragments
+without being flattened back into only the first installed-skill level.
+
+The web application keeps a per-instance inventory of the discovered nav
+fragment ids so unchanged directories are not enumerated on every request.
+The inventory is reused only while each ordered C<nav/> directory retains the
+same high-resolution filesystem identity and metadata signature.
+
+Adding or
+removing a fragment changes that signature and refreshes the next request.
+Only the filename inventory is reused: every fragment's contents are loaded
+and rendered for each request, so edits remain visible without an ID rescan.
+
+Merged runtime configuration is also cached between web requests when the
+native filesystem watcher is active. Before reusing a cached configuration,
+the worker checks high-resolution metadata for watched roots and exact config
+files as well as the watcher and environment signatures. This catches atomic
+config-file replacement immediately, even if a macOS filesystem event has not
+yet been delivered. If native watching is unavailable, the portable validator
+also hashes config contents so same-size edits remain visible. A fresh merge
+is cached only when the before-and-after signatures still match; filesystem
+inspection and read failures remain explicit.
+
+Missing nav directories continue to contribute no items; an incomplete
+directory scan is not cached, and filesystem stat, read, or close failures
+remain explicit.
+
+Saved-page lookup selects the first existing layered candidate, then the
+secure-read path performs the containment check immediately before its
+no-follow open. Candidate lookup does not repeat that same resolved-path check
+earlier; both normal page reads and raw-entry reads still use the guarded open.
+
+For one web request, ordered candidate roots are discovered lazily once and
+shared by its saved-page loads; a later request receives a fresh root list.
+Direct PageStore calls outside a web request do not retain a root snapshot.
+
+Shared nav fragments and normal bookmark pages both render through Template
+Toolkit with C<env.current_page> set to the active request path, such as
+C</app/index>. The same path is also available as
+C<env.runtime_context.current_page>, alongside the rest of the request-time
+runtime context.
+
+Token play renders for named bookmarks also reuse that saved
+C</app/E<lt>idE<gt>> path for nav context, so shared C<nav/*.tt> fragments do
+not disappear just because the browser reached the page through a transient
+C</?mode=render&token=...> URL.
+
+Shared nav markup now wraps horizontally by default and inherits the page
+theme through CSS variables such as C<--panel>, C<--line>, C<--text>, and
+C<--accent>, so dark bookmark themes no longer force a pale nav box or hide
+nav link text against the background.
+
+=head1 What You Get
+
+=over 4
+
+=item *
+
+a browser interface on port C<7890> for pages, status, editing, and helper
+access
+
+=item *
+
+a shell entrypoint for file navigation, page operations, collectors,
+indicators, auth, and Docker Compose
+
+=item *
+
+saved runtime state that lets the browser, prompt, and CLI all see the same
+prepared information
+
+=item *
+
+a place to collect project-specific shortcuts without rebuilding your daily
+workflow for every repo
+
+=back
+
+=head1 Web Interface And Access Model
+
+Run the web interface with:
+
+  d2 serve
+
+By default it listens on C<0.0.0.0:7890>, so you can open it in a browser at:
+
+  http://127.0.0.1:7890/
+
+Run C<d2 serve --ssl> to enable HTTPS with a generated self-signed
+certificate under F<~/.developer-dashboard/certs/>, then open:
+
+  https://127.0.0.1:7890/
+
+When SSL mode is on, plain HTTP requests on that same host and port are
+redirected to the equivalent C<https://...> URL before the dashboard route
+runs.
+
+The generated certificate covers C<localhost>, C<127.0.0.1>, and C<::1>. It
+also includes a concrete non-wildcard C<--host HOST> value and any additional
+names or IPs in F<config/config.json> under
+C<web.ssl_subject_alt_names>.
+
+Older dashboard certs are
+rotated forward automatically when they no longer match that expected profile.
+Browsers still show the normal self-signed certificate warning until you trust
+the generated certificate locally.
+
+Run C<d2 serve --no-editor> or C<d2 serve --no-endit> to keep
+the browser in read-only mode. That hides the Share, Play, and View Source
+links, blocks bookmark editor and source routes with C<403>, blocks
+bookmark-save POST requests even if someone tries to hit them directly, and
+persists the mode so later C<d2 restart> runs stay read-only until you
+switch it back with C<d2 serve --editor>.
+
+Run C<d2 serve --no-indicators> or C<d2 serve --no-indicator> to
+clear the whole top-right browser chrome area. That hides the browser-only
+indicator strip, username, host or IP link, and live date-time line without
+changing C</system/status> or terminal prompt output such as C<d2 ps1>,
+and persists the mode until C<d2 serve --indicators> turns it back on.
+
+For example, if you want the same dashboard cert to work for one local
+C</etc/hosts> alias and one LAN IP, keep the runtime config like this:
+
+  {
+    "web": {
+      "ssl_subject_alt_names": [
+        "dashboard.local",
+        "192.168.1.20",
+        "fd00::20"
+      ]
+    }
+  }
+
+The access model is deliberate:
+
+=over 4
+
+=item *
+
+numeric loopback and loopback-only hostnames such as C<localhost> do not
+require a password when the request still originates from loopback
+
+=item *
+
+configured loopback aliases listed under C<web.ssl_subject_alt_names> are also
+treated as local-admin when they still arrive from loopback
+
+=item *
+
+helper access is for everyone else, including non-loopback IPs and other
+machines on the network
+
+=item *
+
+the loopback-admin shortcut applies only to direct (plain HTTP) connections;
+under C<d2 serve --ssl> the public front-proxy relays TLS to an internal
+loopback backend, so every backend connection looks like loopback and cannot
+prove the real client is local -- in that mode the shortcut is disabled and
+even loopback HTTPS requests require a helper login
+
+=item *
+
+helper logins let you share the dashboard safely without turning every browser
+request into full local-admin access
+
+=back
+
+In practice that means the developer at the machine gets friction-free local
+admin access, while shared or forwarded access is forced through explicit
+helper accounts. Helper passwords use PBKDF2-HMAC-SHA256 with 210,000 iterations.
+
+When the compiled Dashboard XS extension and a compatible system OpenSSL
+C<libcrypto> are available, the same derivation runs through OpenSSL's native
+PBKDF2 function; this preserves the existing salts, stored hashes, and
+verification format. If the native library is unavailable or the password
+cannot safely use the byte-oriented XS path, authentication uses the existing
+C<Digest::SHA> implementation.
+
+
+
+MakeMaker compiles the extension as
+part of the normal distribution build; a source checkout without the compiled
+object uses the equivalent Perl implementation. Overloaded references retain
+Perl stringification behaviour, and native-load errors other than a genuinely
+missing object remain visible.
+
+The XS result retains the Perl UTF-8 and taint
+flags. Quoted attribute values use a separate single-pass XS loop that escapes
+the body metacharacters and both quote characters together; source-only builds
+and overloaded references retain the Perl path.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+For path ancestry checks, byte-identical nonempty path strings are recognised
+before calling C<abs_path>; different spellings still use canonical resolution
+to preserve symlink-aware behaviour. Component-boundary checks use the active
+C<File::Spec> separator and case-tolerance rules, including Windows drive roots
+and backslash paths, so a textual prefix cannot be mistaken for a descendant.
+
+
+
+
+
+
+
+
+
+
+
+
+
+Cold ratios against serial were 0.21, 0.90, 0.97, and 0.89; warmed
+ratios were 0.92, 1.18, 1.13, and 1.18. MCE module import is excluded, so
+these cold figures understate its one-shot cost. Cold MCE was slower at every
+size, and warmed gains remained below 1.2 times; it is not added to the
+one-shot path command. Collector startup remains sequential so readiness failures retain their
+existing fail-fast behaviour.
+
+If no helper user exists yet in the active dashboard runtime, outsider requests return
+C<401> with an empty body and do not render the login form at all.
+
+When a saved C<index> bookmark exists, opening C</> now redirects straight to
+C</app/index> so the saved home page becomes the default browser entrypoint. When no saved C<index> bookmark exists yet, C</> still opens the free-form
+bookmark editor.
+
+If a user opens an unknown saved route such as C</app/foobar>, the browser now
+opens the bookmark editor with a prefilled blank bookmark for that requested
+path instead of showing a 404 error page.
+
+When helper access is sent to C</login>, the login form now keeps the original
+requested path and query string in a hidden redirect target.
+
+After a
+successful helper login, the browser is sent back to that saved route, such as
+C</app/index>, instead of being dropped at C</>.
+
+=head1 Collectors, Indicators, And PS1
+
+Collectors are background or on-demand jobs that prepare state for the rest of
+the dashboard. A collector can run a shell command or a Perl snippet, then
+store stdout, stderr, exit code, and timestamps as file-backed runtime data.
+
+That prepared state drives indicators. Indicators are the short status records
+used by:
+
+=over 4
+
+=item *
+
+the shell prompt rendered by C<d2 ps1>
+
+=item *
+
+the top-right status strip in the web interface
+
+=item *
+
+CLI inspection commands such as C<d2 indicator list>
+
+=back
+
+This matters because prompt and browser status should be cheap to render. Instead of re-running a Docker check, VPN probe, or project health command
+every time the prompt draws, a collector prepares the answer once and the rest
+of the system reads the cached result.
+
+When the status strip or indicator-list command reads indicators, the store
+resolves the applicable runtime roots once for that listing and searches those
+roots in precedence order. It still reads the indicator files on each request,
+so updates and inherited-versus-local overrides remain visible.
+
+
+
+
+
+During each collector
+sync, the store now resolves ordered indicator roots once and passes that
+snapshot through all collector comparisons and the final inventory. Decoded
+indicator files are cached only for that sync; writes and deletions invalidate
+the affected entry, and a later request rereads disk state. A Docker regression
+checks one root resolution and one physical file read per indicator, next-sync
+visibility of an external state change, and correct inventory after retirement.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Workspace sessions use a
+two-line bottom status block: the first row is the d2 indicator strip
+with the trailing date-time segment, and the second row keeps tmux's normal
+session and indexed window list. Ordinary tmux sessions keep the normal
+inline prompt.
+
+The
+workspace workflow seeds a dedicated
+C<DEVELOPER_DASHBOARD_TMUX_STATUS=1> session flag for that behaviour, and
+Developer Dashboard also treats the older C<TICKET_REF> session reference as a
+fallback signal so older workspace sessions do not keep duplicating indicators in the
+inline prompt.
+
+Developer Dashboard updates tmux through session-local runtime
+commands instead of editing any user tmux config file or changing unrelated
+tmux sessions on the same server. Configured collector indicators now prefer the configured icon in both places,
+and when a collector is renamed the old managed indicator is cleaned up
+automatically so the prompt and top-right browser strip do not show both the
+old and new names at the same time.
+
+Those managed indicator records now also
+preserve a newer live collector status during restart/config-sync windows, so
+a healthy collector does not flicker back to C<missing> after it has already
+reported C<ok>.
+
+If C<indicator.icon> contains Template Toolkit syntax such as C<[% a %]>, the
+collector runner now treats collector C<stdout> as JSON, decodes it through
+C<JSON::XS>, exposes hash keys as direct template variables plus C<data>, and
+persists the rendered icon as the live indicator value. Invalid JSON or TT
+render failures are explicit collector errors: the collector C<stderr> records
+the template problem and the indicator stays red instead of silently falling
+back.
+
+=head2 System menu indicator configuration
+
+C<Developer::Dashboard::SystemMenu-E<gt>items_for_platform> projects
+configured indicator names and their current icons for the C<macos>,
+C<windows>, or C<ubuntu> selector. Each platform selector is opt-in; a missing
+or false value disables that item. Invalid values for any supported selector
+are rejected even when the current host is another platform. The projection
+preserves configuration order and does not start a native menu by itself. The
+private C<web-foreground> runtime supplies merged configuration and the shared
+indicator store to C<Developer::Dashboard::SystemMenu::Runner>. The runner
+starts the menu only when an indicator is enabled for the current host and
+keeps the helper active for the foreground web-service lifetime. It stops and
+joins the GoRoutine worker when the service returns or fails; disabled or
+unsupported platform settings do not load the native adapter. The existing
+C<d2 ps1> output remains unchanged.
+
+The native System::Menu adapter starts the platform helper in a controlled
+GoRoutine worker. On Ubuntu, the helper uses Ayatana AppIndicator3 and a GTK
+menu; rendered status icons are kept in a private temporary icon-theme
+directory and removed when the helper shuts down. Building from source
+requires the Ayatana AppIndicator3 and GTK3 development packages; runtime
+requires a desktop session with AppIndicator support. The helper reports a
+clear error when no desktop session is available. Source and compile tests do
+not prove that a desktop shell visibly displayed the menu; hosted platform
+verification is required for each supported operating system. Linux CI and
+the published Docker image install those native development packages before
+building the helper. The macOS helper uses ARC and treats deprecated AppKit APIs
+as errors. The Windows full-suite job installs Test::Harness without
+Devel::Cover, which does not configure on its supported Windows runner; the
+four-metric coverage gate remains on Linux.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+If optional watcher setup fails and watcher shutdown also fails, the dispatcher
+reports the close failure even when that watcher has no C<last_error> method.
+
+
+
+
+
+=head1 Why It Works As A Developer Home
+
+The pieces are designed to reinforce each other:
+
+=over 4
+
+=item *
+
+pages give you a browser home for links, notes, forms, and actions
+
+=item *
+
+collectors prepare state for indicators and prompt rendering
+
+=item *
+
+indicators summarise that state in both the browser and the shell
+
+=item *
+
+path aliases, open-file helpers, and data query commands shorten the jump from
+I know what I need to I am at the file or value now
+
+=item *
+
+Docker Compose helpers keep recurring container workflows behind the same
+C<d2> entrypoint
+
+=back
+
+That combination makes the dashboard useful as a real daily base instead of
+just another utility script.
+
+=head1 Works Across Languages
+
+Developer Dashboard supports mixed-language teams and polyglot repositories.
+It provides common navigation, status, and repeatable workflows across a
+project, regardless of the language used for its application code.
+
+=over 4
+
+=item *
+
+a local browser home
+
+=item *
+
+repeatable health checks and status indicators
+
+=item *
+
+path shortcuts and file-opening helpers
+
+=item *
+
+JSON, YAML, TOML, or properties inspection from the CLI
+
+=item *
+
+a consistent Docker Compose wrapper
+
+=back
+
+File helpers can locate source files, structured data, and project-local
+container configuration alongside the browser and prompt tools.
+
+Project-specific behaviour is added through configuration, saved pages, and
+user CLI extensions.
+
+=head1 SEE ALSO
+
+L<Developer::Dashboard>
+
+=cut

@@ -8,8 +8,10 @@ requires 'ExtUtils::MakeMaker', '6.64';   # Minimum version for TEST_REQUIRES
 requires 'File::Basename';
 requires 'IO::Handle';   # autoflush on open log files
 requires 'IPC::System::Simple';
-requires 'JSON::PP';
+requires 'JSON::MaybeXS';
 requires 'Log::Log4perl';
+requires 'MIME::Base64';   # non-ASCII email
+requires 'MIME::QuotedPrint';
 requires 'POSIX';
 requires 'Params::Get', '0.15';
 requires 'Readonly';
@@ -32,10 +34,12 @@ recommends 'Log::Dispatch';   # log_dispatch backend
 on 'test' => sub {
 	requires 'Config';
 	requires 'Data::Dumper';
+	requires 'Encode';
 	requires 'File::Path';
 	requires 'File::Spec';
 	requires 'File::Temp';
 	requires 'IPC::Open3';
+	requires 'JSON::PP';
 	requires 'POSIX';
 	requires 'Test::DescribeMe';
 	requires 'Test::Memory::Cycle';

@@ -1,5 +1,8 @@
 Revision history for Linux-Epoll
 
+0.023     2026-12-04 01:37:06+01:00 Europe/Brussels
+          - Don't define _POSIX_C_SOURCE
+
 0.022     2026-12-01 13:54:28+01:00 Europe/Brussels
           - Avoid using alloca
           - Use more C99

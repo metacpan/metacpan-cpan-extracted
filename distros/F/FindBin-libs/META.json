@@ -66,6 +66,6 @@
       }
    },
    "release_status" : "stable",
-   "version" : "v5.5.3",
+   "version" : "v5.5.4",
    "x_serialization_backend" : "JSON::PP version 4.18"
 }

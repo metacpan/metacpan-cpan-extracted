@@ -20,7 +20,7 @@ use Data::Identifier::Generate;
 
 use parent 'Data::Identifier::Interface::Known';
 
-our $VERSION = v0.39.02;
+our $VERSION = v0.39.03;
 
 use constant {
     WK_UUID         => '8be115d2-dc2f-4a98-91e1-a6e3075cbc31', # uuid
@@ -257,7 +257,7 @@ Data::Identifier::Wellknown - format independent identifier object
 
 =head1 VERSION
 
-version v0.39.02
+version v0.39.03
 
 =head1 SYNOPSIS
 
@@ -793,7 +793,7 @@ $type uuid
 .   0ad7f760-8ee7-4367-97f2-ada06864325e    tag-owned-by
 
 .   4c426c3c-900e-4350-8443-e2149869fbc9    also-has-state
-.   55e0384d-842a-48e5-869f-eb0c196e0ab3    has-inital-state
+.   55e0384d-842a-48e5-869f-eb0c196e0ab3    has-initial-state
 .   54d30193-2000-4d8a-8c28-3fa5af4cad6b    has-final-state
 .   2b7e341c-2397-4903-95d4-991c04f7b6f3    other-state
 .   03d22b14-5094-46d3-9516-aecaa7ee565c    derived-from

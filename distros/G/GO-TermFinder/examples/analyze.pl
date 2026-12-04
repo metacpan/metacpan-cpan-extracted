@@ -1,13 +1,12 @@
 #!/usr/bin/perl
 
-# $Id: analyze.pl,v 1.9 2008/05/14 20:45:37 sherlock Exp $
 
 # Date   : 16th October 2003
 # Author : Gavin Sherlock
 
 # License information (the MIT license)
 
-# Copyright (c) 2003 Gavin Sherlock; Stanford University
+# Copyright (c) 2003, 2026 Gavin Sherlock; Stanford University
 
 # Permission is hereby granted, free of charge, to any person
 # obtaining a copy of this software and associated documentation files
@@ -213,7 +212,7 @@ foreach my $file (@ARGV){
 					     calculateFDR => 1);
 
 	my $numHypotheses = $report->print(pvalues  => \@pvalues,
-					   numGenes => scalar(@list),
+					   numGenes => scalar($termFinder->genesDatabaseIds),
 					   totalNum => $totalNumGenesUsedInBackground,
 					   cutoff   => $cutoff,
 					   fh       => $fh);
@@ -321,6 +320,6 @@ An example output file might look like this:
 
 =head1 AUTHORS
 
-Gavin Sherlock, sherlock@genome.stanford.edu
+Gavin Sherlock, gsherloc@stanford.edu
 
 =cut

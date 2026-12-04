@@ -2,6 +2,6 @@
    "automated_actions" : "code_request",
    "automated_contributions" : "code_request",
    "code_generation" : "machine_generated",
-   "distribution" : "Robots-Validate-v0.5.1",
+   "distribution" : "Robots-Validate-v0.5.2",
    "version" : 1
 }

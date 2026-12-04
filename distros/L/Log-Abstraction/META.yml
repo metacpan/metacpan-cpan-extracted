@@ -5,11 +5,13 @@ author:
 build_requires:
   Config: '0'
   Data::Dumper: '0'
+  Encode: '0'
   ExtUtils::MakeMaker: '0'
   File::Path: '0'
   File::Spec: '0'
   File::Temp: '0'
   IPC::Open3: '0'
+  JSON::PP: '0'
   POSIX: '0'
   Test::DescribeMe: '0'
   Test::Memory::Cycle: '0'
@@ -48,8 +50,10 @@ requires:
   File::Basename: '0'
   IO::Handle: '0'
   IPC::System::Simple: '0'
-  JSON::PP: '0'
+  JSON::MaybeXS: '0'
   Log::Log4perl: '0'
+  MIME::Base64: '0'
+  MIME::QuotedPrint: '0'
   POSIX: '0'
   Params::Get: '0.15'
   Readonly: '0'
@@ -67,6 +71,6 @@ requires:
 resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=Log-Abstraction
   homepage: https://metacpan.org/pod/Log::Abstraction
-  repository: git://github.com/nigelhorne/Log-Abstraction.git
-version: '0.41'
+  repository: https://github.com/nigelhorne/Log-Abstraction.git
+version: '0.42'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

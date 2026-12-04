@@ -11,7 +11,6 @@ BEGIN { plan tests => 19 };
 # Author     : Gavin Sherlock
 # Date Begun : March 9th 2002
 
-# $Id: GO-OntologyProvider-OboParser.t,v 1.1 2007/03/18 01:33:14 sherlock Exp $
 
 # This file forms a set of tests for the
 # GO::AnnotationProvider::AnnotationParser class
@@ -101,9 +100,6 @@ ok($ontology->numNodes, $validNodes);
 
  CVS information:
 
- # $Author: sherlock $
- # $Date: 2007/03/18 01:33:14 $
- # $Log: GO-OntologyProvider-OboParser.t,v $
  # Revision 1.1  2007/03/18 01:33:14  sherlock
  # Adding new test files
  #

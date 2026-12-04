@@ -1,5 +1,18 @@
 Revision history for Config::Abstraction - Merge and manage configuration data from different sources
 
+0.45	Thu Dec  3 09:15:09 PM EST 2026
+	[ Behaviour Changes ]
+	- The minimum Perl is now 5.26.0 (was 5.10.0).  Params::Validate::Strict 0.40
+	  onwards needs 5.26, so a normal installation already failed on older Perls.
+
+	[ Enhancements ]
+	- Added merge_arrays option: how two lists for the same key are combined when a
+	  later source overrides an earlier one.  The default, 'prepend', keeps the
+	  Hash::Merge order in which the overriding list comes first; 'append' keeps
+	  the base list in order and adds the overriding elements at the end, so a
+	  local file can extend a base list.  The policy applies to data, the
+	  data_handle text, file tiers and included files; any other value croaks.
+
 0.44	Tue Dec  1 09:12:03 PM EST 2026
 	[ Behaviour Changes ]
 	- When XML::Simple is absent and XML::PP cannot parse a config_file that

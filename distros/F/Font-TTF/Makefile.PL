@@ -70,19 +70,19 @@ debsrc: dist
 # make deb builds an interim deb from svn source for release
 deb: deb-base
 EOT
-    
+
         foreach my $d (split(' ', $opt_d))
         {
             $res .= <<"EOT";
 	mkdir -p dists/$d   
-	dch -D $d -v $pversion-$opt_v -m -b -c $fpackage/debian/changelog "Auto build from perl for $d"
-	cd $fpackage && pdebuild --buildresult ../dists/$d -- --basetgz /var/cache/pbuilder/base-$d.tgz $pbuilderopts{$d}
+	#dch -D $d -v $pversion-$opt_v -m -b -c $fpackage/debian/changelog "Auto build from perl for $d"
+	#cd $fpackage && pdebuild --buildresult ../dists/$d -- --basetgz /var/cache/pbuilder/base-$d.tgz \$pbuilderopts{$d}
 EOT
         }
     
         return $res;
     };
-    
+
 }
 
 my %makeinfo = (
@@ -108,6 +108,19 @@ my %makeinfo = (
         },
         @extras
     );
+
+$makeinfo{PREREQ_PM} = {
+    %{$makeinfo{PREREQ_PM}},
+    # CFF_.pm
+    'Carp' => 0,
+    'Class::Tiny' => 0,
+    'Clone' => 0,
+    'Data::Dumper' => 0,
+    'File::Temp' => 0,
+    'List::Util' => 0,
+    'POSIX' => 0,
+    'Scalar::Util' => 0,
+};
 
 WriteMakefile(%makeinfo);
 

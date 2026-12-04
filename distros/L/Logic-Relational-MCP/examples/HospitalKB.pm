@@ -8,7 +8,7 @@ logic HospitalKB {
     program_version '1.0.0';
 
     predicate employee => (
-        doc  => 'Active or inactive hospital staff member',
+        doc  => 'Hospital staff member (see on_leave/1 for staff currently unavailable)',
         args => ['name'],
     );
 
@@ -22,9 +22,20 @@ logic HospitalKB {
         args => ['name', 'dept'],
     );
 
+    predicate experience => (
+        doc  => 'Years of clinical experience for a staff member',
+        args => [{ name => 'name', type => 'string' }, { name => 'years', type => 'integer' },],
+    );
+
     predicate on_leave => (
         doc  => 'Staff members currently unavailable on approved leave',
         args => ['name'],
+    );
+
+    predicate salary_band => (
+        doc     => 'Internal HR payroll band (not exposed to MCP clients)',
+        args    => ['name', 'band'],
+        private => 1,
     );
 
     predicate colleague => (
@@ -54,16 +65,32 @@ logic HospitalKB {
         department('Edward',  'Surgery');
         department('Fiona',   'ICU');
 
+        experience('Alice',   12);
+        experience('Bob',     5);
+        experience('Charlie', 8);
+        experience('Diana',   15);
+        experience('Edward',  10);
+        experience('Fiona',   11);
+
         on_leave('Bob');
         on_leave('Diana');
+
+        salary_band('Alice',   'G8');
+        salary_band('Bob',     'G6');
+        salary_band('Charlie', 'G7');
+        salary_band('Diana',   'G8');
+        salary_band('Edward',  'G9');
+        salary_band('Fiona',   'G8');
     }
 
+    #<<<
     rule colleague($a, $b) {
         fresh my $dept;
         department($a, $dept);
         department($b, $dept);
-        $a !: = $b;
+        $a !:= $b;
     }
+    #>>>
 };
 
 1;

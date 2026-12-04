@@ -66,6 +66,10 @@ is \%Crypt::SecretBuffer::C_API,
          'void secret_buffer_append_uv_base128be(secret_buffer *buf, UV val)',
       secret_buffer_parse_uv_base128be =>
          'bool secret_buffer_parse_uv_base128be(secret_buffer_parse *parse, UV *out)',
+      secret_buffer_parse_packed =>
+         'bool secret_buffer_parse_packed(secret_buffer_parse *parse, const char *fmt, size_t fmt_len, AV *dst)',
+      secret_buffer_append_pack =>
+         'void secret_buffer_append_pack(secret_buffer *buf, const char *fmt, size_t fmt_len, SV **args, size_t n_args)',
       secret_buffer_append_random =>
          'IV secret_buffer_append_random(secret_buffer *buf, size_t n, unsigned flags)',
       secret_buffer_append_sysread =>

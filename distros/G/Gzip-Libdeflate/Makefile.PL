@@ -7,6 +7,20 @@ use Config;
 
 check_cc_version ();
 
+my $is_clang = ($Config{cc} =~ /clang/i) || 
+               ($Config{ccversion} && $Config{ccversion} =~ /clang/i);
+# On FreeBSD $Config{cc} returns "cc".
+if ($Config{cc} eq 'cc') {
+    my $ccversion = `$Config{cc} --version`;
+    if ($ccversion =~ /clang/) {
+        $is_clang = 1;
+    }
+}
+my $cc_flags = $Config{ccflags};
+if ($is_clang) {
+    $cc_flags = $cc_flags . ' -Wno-compound-token-split-by-macro -Wno-macro-redefined ';
+}
+
 my $pm = 'lib/Gzip/Libdeflate.pm';
 my $pod = 'lib/Gzip/Libdeflate.pod';
 my $github = 'github.com/benkasminbullock/gzip-libdeflate';
@@ -36,11 +50,9 @@ WriteMakefile (
             bugtracker => {
 		web => "$repo/issues",
 	    },
-#	    homepage => 'http://',
         },
     },
     MIN_PERL_VERSION => '5.006001',
     OBJECT => 'Libdeflate.o',
-    CCFLAGS      => $Config{ccflags} . ' -Wno-compound-token-split-by-macro -Wno-macro-redefined ',
-    #    OPTIMIZE => '-g -Wall',
+    CCFLAGS => $cc_flags,
 );

@@ -6,17 +6,20 @@ no warnings 'experimental::try';
 use builtin qw(blessed);
 no warnings 'experimental::builtin';
 
-use Carp        qw(croak);
-use JSON::PP    ();
-use Time::HiRes qw(time);
+use Carp         qw(croak);
+use JSON::PP     ();
+use Scalar::Util qw(looks_like_number);
+use Time::HiRes  qw(time);
 
 use Logic::Relational::DSL         qw(variable);
-use Logic::Relational::Goal::Call  ();
-use Logic::Relational::Goal::Not   ();
 use Logic::Relational::Goal::All   ();
+use Logic::Relational::Goal::Call  ();
+use Logic::Relational::Goal::Guard ();
+use Logic::Relational::Goal::Not   ();
+use Logic::Relational::Goal::Unify ();
 use Logic::Relational::Query::Plan ();
 
-our $VERSION = '0.04';
+our $VERSION = '0.10';
 
 =head1 NAME
 
@@ -56,7 +59,8 @@ sub run ($class, $program, $spec_or_plan, %opts)    ## no critic (Subroutines::P
     my $t0 = time;
 
     my $plan;
-    if (blessed($spec_or_plan) && $spec_or_plan->isa('Logic::Relational::Query::Plan')) {
+    if (blessed($spec_or_plan)
+        && $spec_or_plan->isa('Logic::Relational::Query::Plan')) {
         $plan = $spec_or_plan;
     } else {
         $plan = Logic::Relational::Query::Plan->plan($program, $spec_or_plan);
@@ -203,6 +207,11 @@ sub _compile_goals ($self, $planned_goals) {
             }
         }
 
+        if ($g->{is_op}) {
+            push @call_goals, _compile_op_goal($g->{op}, \@compiled_args);
+            next;
+        }
+
         my $call = Logic::Relational::Goal::Call->new($g->{pred}, \@compiled_args);
         if ($g->{negated}) {
             push @call_goals, Logic::Relational::Goal::Not->new($call);
@@ -217,6 +226,81 @@ sub _compile_goals ($self, $planned_goals) {
         : Logic::Relational::Goal::All->new(\@call_goals);
 
     return ($root_goal, \%vars);
+}
+
+sub _compile_op_goal ($op, $compiled_args) {
+    my ($lhs, $rhs) = @{$compiled_args};
+
+    if ($op eq '=') {
+        return Logic::Relational::Goal::Unify->new($lhs, $rhs);
+    }
+
+    my @guard_vars;
+    my $lhs_is_var = blessed($lhs) && $lhs->isa('Logic::Relational::Variable');
+    my $rhs_is_var = blessed($rhs) && $rhs->isa('Logic::Relational::Variable');
+    push @guard_vars, $lhs if $lhs_is_var;
+    push @guard_vars, $rhs if $rhs_is_var;
+
+    return Logic::Relational::Goal::Guard->new(
+        \@guard_vars,
+        sub (@vals) {
+            my $idx  = 0;
+            my $lval = $lhs_is_var ? $vals[$idx++] : $lhs;
+            my $rval = $rhs_is_var ? $vals[$idx++] : $rhs;
+            return _eval_op($op, $lval, $rval);
+        }
+    );
+}
+
+my %OP_EVALUATORS = (
+    '!=' => sub ($lhs, $rhs) {
+        return 0 if !defined $lhs && !defined $rhs;
+        return 1 if !defined $lhs || !defined $rhs;
+        return looks_like_number($lhs) && looks_like_number($rhs)
+            ? ($lhs != $rhs     ? 1 : 0)
+            : ("$lhs" ne "$rhs" ? 1 : 0);
+    },
+    '<' => sub ($lhs, $rhs) {
+        return _eval_order($lhs, $rhs, sub ($x, $y) {$x < $y}, sub ($x, $y) {$x lt $y});
+    },
+    '<=' => sub ($lhs, $rhs) {
+        return _eval_order($lhs, $rhs, sub ($x, $y) {$x <= $y}, sub ($x, $y) {$x le $y});
+    },
+    '>' => sub ($lhs, $rhs) {
+        return _eval_order($lhs, $rhs, sub ($x, $y) {$x > $y}, sub ($x, $y) {$x gt $y});
+    },
+    '>=' => sub ($lhs, $rhs) {
+        return _eval_order($lhs, $rhs, sub ($x, $y) {$x >= $y}, sub ($x, $y) {$x ge $y});
+    },
+    'contains' => sub ($lhs, $rhs) {
+        return 0 if !defined $lhs || !defined $rhs || ref($lhs) || ref($rhs);
+        return index(lc("$lhs"), lc("$rhs")) >= 0 ? 1 : 0;
+    },
+    'ilike' => sub ($lhs, $rhs) {
+        return 0 if !defined $lhs || !defined $rhs || ref($lhs) || ref($rhs);
+        return _ilike_match("$lhs", "$rhs");
+    },
+);
+
+sub _eval_order ($lhs, $rhs, $num_cmp, $str_cmp)    ## no critic (Subroutines::ProhibitManyArgs)
+{
+    return 0 if !defined $lhs || !defined $rhs || ref($lhs) || ref($rhs);
+    my $ok =
+        (looks_like_number($lhs) && looks_like_number($rhs))
+        ? $num_cmp->($lhs, $rhs)
+        : $str_cmp->("$lhs", "$rhs");
+    return $ok ? 1 : 0;
+}
+
+sub _eval_op ($op, $lhs, $rhs) {
+    my $fn = $OP_EVALUATORS{$op} // return 0;
+    return $fn->($lhs, $rhs);
+}
+
+sub _ilike_match ($text, $pattern) {
+    my @parts = split m{([%_])}x, $pattern;
+    my $regex = join '', map {$_ eq '%' ? '.*' : $_ eq '_' ? '.' : quotemeta($_)} @parts;
+    return $text =~ m{\A $regex \z}isx ? 1 : 0;
 }
 
 1;

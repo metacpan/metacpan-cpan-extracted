@@ -32,7 +32,7 @@ use constant {
 };
 
 
-our $VERSION = v0.39.02;
+our $VERSION = v0.39.03;
 
 my %_multiplicity_prefix = (
     total   => '4.1',
@@ -692,7 +692,7 @@ Data::Identifier::Generate - format independent identifier object
 
 =head1 VERSION
 
-version v0.39.02
+version v0.39.03
 
 =head1 SYNOPSIS
 

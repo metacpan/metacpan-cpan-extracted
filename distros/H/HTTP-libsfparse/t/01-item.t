@@ -5,7 +5,11 @@ use warnings;
 
 use Test2::V0;
 
-use HTTP::libsfparse qw( parse_item :types );
+use B;
+use Config;
+use Math::Int64 qw( uint64 );
+
+use HTTP::libsfparse qw( parse_item :types :index );
 
 is parse_item('foo'),
     [ SFPARSE_TYPE_TOKEN, 'foo', [] ],
@@ -64,6 +68,42 @@ is parse_item('(1;a=1 2);b=2'),
         [ [ 'b', [ SFPARSE_TYPE_INTEGER, 2, undef ] ] ],
     ],
     'parameters of an inner list and of its members are kept apart';
+
+subtest '15 digit integer' => sub {
+
+    my $text = '9' x 15;
+
+    ok my $item = parse_item($text), 'parsed item';
+
+    is $item->[SFP_TYPE], SFPARSE_TYPE_INTEGER, 'integer';
+
+    if ( $Config{ivsize} == 4 ) {
+        is $item->[SFP_VALUE], uint64($text), 'Math::Int64';
+    }
+    else {
+        my $value = $item->[SFP_VALUE];
+        my $flags = B::svref_2object( \$value )->FLAGS;
+        ok $flags & B::SVp_IOK(), 'SVp_IOK';
+        is $value, $text += 0, 'integer (internal)';
+    }
+
+};
+
+subtest '15 digit decimal' => sub {
+
+    my $text = ( '9' x 12 ) . '.999';
+
+    ok my $item = parse_item($text), 'parsed item';
+
+    is $item->[SFP_TYPE], SFPARSE_TYPE_DECIMAL, 'decimal';
+
+    my $value = $item->[SFP_VALUE];
+    my $flags = B::svref_2object( \$value )->FLAGS;
+    ok $flags & B::SVp_NOK(), 'SVp_NOK';
+    is $value, $text += 0, 'float (internal)';
+
+};
+
 
 # A field value that is an item holds exactly one item.
 

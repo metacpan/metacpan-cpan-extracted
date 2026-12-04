@@ -34,7 +34,7 @@
          "requires" : {
             "Getopt::Long" : "0",
             "JSON::PP" : "0",
-            "Logic::Relational" : "0.04",
+            "Logic::Relational" : "0.10",
             "MCP" : "0.15",
             "perl" : "5.038000"
          }
@@ -47,6 +47,6 @@
       }
    },
    "release_status" : "stable",
-   "version" : "0.10",
+   "version" : "0.11",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

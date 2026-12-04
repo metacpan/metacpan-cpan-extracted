@@ -6,7 +6,7 @@ use warnings;
 use Exporter   5.57 qw( import );
 use XSLoader   ();
 
-our $VERSION = 'v0.0.5';
+our $VERSION = 'v0.0.7';
 
 # ABSTRACT: parse RFC 9651 HTTP Structured Fields using libsfparse
 
@@ -208,11 +208,9 @@ Note that most web servers will default to much lower limits, usually 8KiB.
 
 HTTP::libsfparse - parse RFC 9651 HTTP Structured Fields using libsfparse
 
-=head1 VERSION
-
-version v0.0.1
-
 =head1 EXPORTS
+
+Nothing is exported by default
 
 =head2 parse_item
 
@@ -238,10 +236,6 @@ pairs in field order. An empty field value yields an empty array reference.
 As with parameters, keys are not deduplicated, so a field value that repeats
 one reports it twice; see L</Parameters> for why, and for the one-liner that
 collapses them the way RFC 9651 says to.
-
-=head1 before:EXPORTS
-
-Nothing is exported by default
 
 =head1 KNOWN ISSUES
 
@@ -314,5 +308,10 @@ The bundled copy of libsfparse in F<src/> is Copyright (c) 2023
 Tatsuhiro Tsujikawa and other sfparse contributors.
 It is distributed under the MIT license; see F<src/LICENSE.sfparse>.
 It is included unmodified.
+
+This includes code from L<Math::Int64>, Copyright (c) 2007-2024 by
+Salvador Fandiño and Dave Rolsky. It is distributed under the
+the same terms as the Perl 5 programming language system itself;
+see F<LICENSE.Math-Int64>.
 
 =cut

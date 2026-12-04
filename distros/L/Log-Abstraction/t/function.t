@@ -905,7 +905,7 @@ subtest '_to_json() - canonical, safe with objects, never dies' => sub {
 	is($json, '{"a":1,"b":2,"c":[1,"x"]}', 'compact with sorted keys');
 	returns_ok($json, { type => 'string' }, 'returns a string');
 
-	is(Log::Abstraction::_to_json({ o => bless({}, 'Obj') }), '{"o":null}', 'a blessed object becomes null instead of dying');
+	like(Log::Abstraction::_to_json({ o => bless({}, 'Obj') }), qr/^\{"o":"Obj=HASH\(0x[0-9a-f]+\)"\}$/, 'a blessed object is stringified');
 
 	# Characters, not UTF-8 bytes: _write_line does the encoding once
 	my $wide = Log::Abstraction::_to_json([ "caf\x{e9} \x{263A}" ]);

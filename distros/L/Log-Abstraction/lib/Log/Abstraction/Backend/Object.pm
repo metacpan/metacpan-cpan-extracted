@@ -8,7 +8,7 @@ use parent 'Log::Abstraction::Backend';
 
 use Carp ();
 
-our $VERSION = '0.40';
+our $VERSION = '0.42';
 
 =head1 NAME
 
@@ -16,7 +16,7 @@ Log::Abstraction::Backend::Object - call a logger object's method for each messa
 
 =head1 VERSION
 
-0.40
+0.42
 
 =head1 DESCRIPTION
 
@@ -58,10 +58,12 @@ sub emit {
 		}
 	}
 	my $fields_text = $event->{'fields_text'};
-	$object->$method(
-		@{$event->{'parts'}},
-		(defined($fields_text) ? ((length($event->{'message'}) ? ' ' : '') . $fields_text) : ()),
-	);
+	$self->_call_logger($logger, $event, ref($object), sub {
+		$object->$method(
+			@{$event->{'parts'}},
+			(defined($fields_text) ? ((length($event->{'message'}) ? ' ' : '') . $fields_text) : ()),
+		);
+	});
 }
 
 =head1 AUTHOR

@@ -1,0 +1,192 @@
+=head1 NAME
+
+Developer::Dashboard::Guide::Maintainer - maintainer guide
+
+=encoding UTF-8
+
+=head1 DESCRIPTION
+
+Notes for maintainers and contributors: local development, testing and coverage.
+
+This guide is part of the L<Developer::Dashboard> manual. The main page is the front door for the whole set.
+
+
+Build, change, and verify the project using these contributor notes.
+
+=begin html
+
+<p><img src="https://raw.githubusercontent.com/manif3station/developer-dashboard/master/docs/images/tests.png" alt="A terminal session: the POD syntax test file runs under prove and the tail of the output reports all tests successful, 476 tests, result PASS." /></p>
+
+=end html
+
+The POD syntax gate running over the whole library: every file passes.
+
+=head1 Local Development
+
+Follow C<CONTRIBUTING.pod> for the complete contributor workflow.
+
+Build a distribution archive:
+
+  dzil clean
+  dzil build
+
+Run the checkout's command line interface:
+
+  perl -Ilib bin/d2 help
+  perl -Ilib bin/d2 version
+
+When documentation changes, regenerate this README from the main POD:
+
+  script/sync-readme-from-pod
+
+=head1 Testing And Coverage
+
+=head2 Test suite
+
+Run the full Perl test suite from the repository root:
+
+  prove -lr t
+
+The maintained end-to-end scenario plan defines expected routes, inputs, and
+outputs. Hosted workflows provide additional platform checks and packaging
+verification.
+
+Tests that observe managed collector child output must wait for the asynchronous
+log event with a bounded wall-clock timeout, then keep an explicit assertion
+that the expected message arrived. In C<t/07-core-units.t>, the wait belongs in
+the C<broken-loop> test before its child is stopped and the log is asserted; do
+not put it in a neighboring collector test. This avoids assuming one fixed
+sleep is enough on every hosted runner.
+
+For local GitHub Actions runs executed through C<act>, use:
+
+  d2 github-workflow --container-options "--init"
+
+The init process reaps orphaned child processes so process-group cleanup tests
+observe the expected exit behavior. This option does not skip tests or change
+their assertions.
+
+Pull requests are checked by the shared Jenkins job C<D2/testing-v1>, which
+runs the full suite on macOS arm64, Linux amd64, Linux arm64, and Windows
+amd64. Linux and macOS install C<Devel::Cover> into the local
+dependency tree and export that tree through C<PERL5LIB> before running the
+complete suite. Coverage-gate regression tests launch child Perl processes, so
+those processes must resolve the same coverage serializer and project
+dependencies as the parent test process.
+
+When a MakeMaker build has created C<blib/arch>, dashboard-managed Perl
+environments put that directory ahead of installed Perl libraries. This keeps
+source modules paired with the checkout's freshly built XS extension instead
+of loading an older installed binary that may not provide the current XSUB
+API. The coverage gate also includes C<blib/arch> in its child-process
+C<PERL5LIB>, while the test suite continues loading its Perl modules from
+C<lib/>.
+
+C<Devel::Cover> is declared as a test prerequisite in the distribution
+metadata. This lets a clean release-tarball test environment run its coverage
+gate tests without an undeclared manual install. It is not an end-user runtime
+dependency.
+
+On macOS ARM64, the same workflow installs Homebrew C<openssl@3>, verifies that
+its headers and C<libssl.dylib> are present for ARM64, and exports the formula
+prefix as C<OPENSSL_PREFIX> before building C<Net::SSLeay>. This makes the
+OpenSSL selection explicit for the native TLS dependency used by
+C<IO::Socket::SSL> and C<LWP::Protocol::https>. The runner log now includes
+verbose diagnostics from this focused C<Net::SSLeay> build if it fails.
+
+Each platform stage builds the Dashboard XS extension before running the
+coverage suite. Unix build and coverage steps use Bash; Windows amd64 uses
+PowerShell, and Windows arm64 uses the native CLANGARM64 Perl and toolchain. The
+Windows jobs check their runner architectures and fail if the native target is
+not available; they do not report skipped native tests as a pass.
+
+Checkout dependencies are installed into C<local/lib/perl5>. The Linux
+workflow adds that directory to C<PERL5LIB> before invoking C<perl Makefile.PL>,
+because the configure-time C<File::ShareDir::Install> dependency is needed
+before MakeMaker can create C<blib>. Linux also installs
+C<libayatana-appindicator3-dev> and C<libgtk-3-dev> before building the native
+System Menu helper; these provide the pkg-config libraries and headers required
+by C<native/system_menu_helper_linux.c>. On Linux, C<Makefile.PL> checks for
+both pkg-config modules. If either is unavailable, it prints a notice and omits
+the optional helper target so CPAN testers without desktop headers can still
+build and test the distribution; invoking the System Menu without its helper
+still fails clearly. Set C<DD_REQUIRE_SYSTEM_MENU_HELPER=1> to require the
+native helper, as the Linux coverage workflow does. The Windows builds use
+Perl's configured path separator when assembling the same local library path.
+Workflow regression tests check these setup requirements.
+
+The Linux coverage gate passes C<blib/arch> and the local dependency library
+through C<PERL5LIB> after compiling the extension. It instruments C<lib/> rather
+than copied C<blib/lib> sources. This ensures child Perl processes load the
+native extension built by the current checkout and keeps coverage from counting
+duplicate source copies.
+
+=head2 Library coverage
+
+Install Devel::Cover into the local development library and run the repository
+gate:
+
+  cpanm --no-wget --notest --local-lib-contained ./.perl5 Devel::Cover
+  export PERL5LIB="$PWD/.perl5/lib/perl5${PERL5LIB:+:$PERL5LIB}"
+  export PATH="$PWD/.perl5/bin:$PATH"
+  perl script/coverage-gate
+
+The gate requires 100.0% statement, subroutine, branch, and condition coverage
+for C<lib/>. Its report disables optional C<gcov> output from compiled XS
+artefacts: this gate measures Perl modules, while native XS behavior is checked
+by functional tests, and extra C-file tables or diagnostics would invalidate
+the single-table report parser. The instrumented run also excludes the
+repository C<t/> tree: test files are not coverage targets, and their dynamic
+fixtures can cause Devel::Cover source-map warnings. This does not reduce
+coverage because the report is explicitly scoped to C<lib/>. The three
+GoRoutine ithread tests (C<t/231>, C<t/237> and C<t/238>) run in a separate,
+uninstrumented C<prove> process because Devel::Cover cannot safely instrument
+ithreads. They remain mandatory tests, and a failure in either suite prevents a
+coverage verdict. A passing run exits with status C<0>. Run one coverage job at
+a time on a host.
+
+=head2 Integration and release checks
+
+For an installed-package check in a blank environment, run:
+
+  integration/blank-env/run-host-integration.sh
+
+After building a distribution, check its release metadata and kwalitee with:
+
+  prove -lv t/36-release-kwalitee.t
+
+Security-sensitive changes require the OWASP ASVS 5.0 review and a cross-check
+against the OWASP Top 10, alongside repository security checks. The full
+contribution and release sequence is documented in the contributor guide.
+
+Push a C<vX.XX> tag so the tag-triggered GitHub release workflow runs. It
+publishes tarball, checksum, and detached signature assets. The release also
+publishes a C<.intoto.jsonl> provenance asset; build provenance, not merely a
+signature, is required for the Signed-Releases Scorecard check.
+
+Changing C<dist.ini> alone does not create a GitHub Release. The pushed tag must
+match the distribution version and point at the commit containing that version.
+The release workflow runs tests and all-metric coverage before building or
+publishing; if either gate fails, the previous successful GitHub Release remains
+the latest. Check the tag's workflow run and its first failed step before
+retrying.
+
+Some optional native integrations are unavailable on release runners. Their
+success and failure paths therefore need deterministic fake-backend tests so
+the coverage gate verifies the actual adapter logic without relying on a host
+library being installed.
+
+Do not treat Scorecard as a pre-commit local gate. Finish local tests,
+documentation, security, coverage, and packaging checks, then commit and push
+with the authenticated C<git-push-mf> helper before running live Scorecard.
+For repository-fixable findings, repeat the sequence fix -> test -> commit -> push -> rerun scorecard until the checks pass.
+
+Run numeric coverage QA after the normal C<prove -lr t> test gate. It applies
+to every change, not only releases; the target is 100.0 on all four metrics:
+statement, branch, condition, and subroutine coverage for C<lib/>.
+
+=head1 SEE ALSO
+
+L<Developer::Dashboard>
+
+=cut

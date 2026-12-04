@@ -1575,6 +1575,12 @@ subtest '_load_config() - empty config_file with logger emits no-config debug' =
 # warns the user, and undef's $data.  Then at line 744, `!$@` is FALSE
 # (because $@ is still set from the outer eval) -> A-false path taken.
 subtest '_load_config() - line 744 A-false when $@ set after outer eval' => sub {
+	# Config::General reads this content as a key with no value, so it is only
+	# unparsable without it.  It may already be loaded, hence the local %INC.
+	local %INC = %INC;
+	delete $INC{'Config/General.pm'};
+	Test::Without::Module->import('Config::General');
+
 	my $dir = tempdir(CLEANUP => 1);
 	# This content causes Config::Auto to throw "Unparsable file format!"
 	# which propagates through the outer eval (not caught by inner evals).
@@ -1592,13 +1598,16 @@ subtest '_load_config() - line 744 A-false when $@ set after outer eval' => sub 
 	});
 
 	# line 731 fires: logger->warn called with the $@ message
-	my @warns = grep { $_->[0] eq 'warn' } @{$log_ref};
+	# Match the parse error itself: a missing optional driver also warns
+	my @warns = grep { $_->[0] eq 'warn' && $_->[1] =~ /Unparsable file format/ } @{$log_ref};
 	ok(scalar(@warns) > 0, 'logger->warn called when $@ set after outer eval (line 731 true)')
 		or diag('log: ' . join('; ', map { "$_->[0]: $_->[1]" } @{$log_ref}));
 	# line 744 A-false: `not $@` is FALSE -> no "No configuration file loaded" message
 	my @no_cfg = grep { $_->[1] =~ /No configuration file loaded/ } @{$log_ref};
 	ok(scalar(@no_cfg) == 0, 'no "No configuration file loaded" debug emitted (line 744 A-false)')
 		or diag('log: ' . join('; ', map { "$_->[0]: $_->[1]" } @{$log_ref}));
+
+	Test::Without::Module->unimport('Config::General');
 };
 
 # Line 742 A-true-B-false: $data is truthy but ref($data) ne 'HASH'.

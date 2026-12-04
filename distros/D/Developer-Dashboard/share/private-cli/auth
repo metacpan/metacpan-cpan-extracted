@@ -18,7 +18,7 @@ __END__
 
 =head1 NAME
 
-auth - private built-in command wrapper for Developer Dashboard
+auth - administer the dashboard helper users (d2 auth)
 
 =head1 SYNOPSIS
 

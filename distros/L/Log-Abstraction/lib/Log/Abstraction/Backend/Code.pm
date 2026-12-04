@@ -6,7 +6,7 @@ use warnings;
 
 use parent 'Log::Abstraction::Backend';
 
-our $VERSION = '0.40';
+our $VERSION = '0.42';
 
 =head1 NAME
 
@@ -14,7 +14,7 @@ Log::Abstraction::Backend::Code - call a code reference with each message
 
 =head1 VERSION
 
-0.40
+0.42
 
 =head1 DESCRIPTION
 
@@ -45,7 +45,7 @@ sub emit {
 	};
 	$args->{'ctx'} = $event->{'ctx'} if($event->{'ctx'});
 	$args->{'fields'} = $event->{'fields'} if($event->{'fields'});
-	$self->{'code'}->($args);
+	$self->_call_logger($logger, $event, 'code', sub { $self->{'code'}->($args) });
 }
 
 =head1 AUTHOR

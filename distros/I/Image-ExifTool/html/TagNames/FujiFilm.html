@@ -354,7 +354,9 @@ the date of manufacture)</span></span></td></tr>
 <td>GrainEffectRoughness</td>
 <td class=c>int32s</td>
 <td><span class=s>0 = Off
+  <br>16 = Weak/Small
   <br>32 = Weak
+  <br>48 = Strong/Small
   <br>64 = Strong</span></td></tr>
 <tr class=b>
 <td title='0x1048 = 4168'>0x1048</td>
@@ -514,9 +516,18 @@ image or 1 for a cropped RAF)</span></span></td></tr>
   <br>0x70000 = Soft Focus
   <br>0x90000 = Low Key
   <br>0x100000 = Light Leak
+  <br>0x110000 = Halation
   <br>0x130000 = Expired Film Green
   <br>0x130001 = Expired Film Red
-  <br>0x130002 = Expired Film Neutral</td></tr></table>
+  <br>0x130002 = Expired Film Neutral
+  <br>0x140000 = Canvas
+  <br>0x150000 = Retro
+  <br>0x160000 = Vignette
+  <br>0x170000 = Blur
+  <br>0x180000 = Fisheye
+  <br>0x190000 = Color Shift
+  <br>0x1a0000 = Mirror
+  <br>0x1b0000 = Double Exposure</td></tr></table>
 </td></tr>
 <tr class=b>
 <td title='0x1210 = 4624'>0x1210</td>
@@ -573,7 +584,8 @@ image or 1 for a cropped RAF)</span></span></td></tr>
   <br>0x800 = Classic Negative
   <br>0x900 = Bleach Bypass
   <br>0xa00 = Nostalgic Neg
-  <br>0xb00 = Reala ACE</span></td></tr>
+  <br>0xb00 = Reala ACE
+  <br>0xc00 = Forte Chrome</span></td></tr>
 <tr>
 <td title='0x1402 = 5122'>0x1402</td>
 <td>DynamicRangeSetting</td>
@@ -1091,7 +1103,7 @@ element)</span></span></td></tr>
 <th>Writable</th><th>Values / <span class=n>Notes</span></th></tr>
 <tr>
 <td class=r title='60 = 0x3c'>60</td>
-<td>RAFVersion</td>
+<td>FirmwareVersion</td>
 <td class=c>no</td>
 <td>&nbsp;</td></tr>
 <tr class=b>
@@ -1210,21 +1222,26 @@ RAF-format information.</p>
 <td class=c>no</td>
 <td>&nbsp;</td></tr>
 <tr class=b>
+<td title='0x2410 = 9232'>0x2410</td>
+<td>WB_GRGBLevelsFlash</td>
+<td class=c>no</td>
+<td>&nbsp;</td></tr>
+<tr>
 <td title='0x2ff0 = 12272'>0x2ff0</td>
 <td>WB_GRGBLevels</td>
 <td class=c>no</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td title='0x9200 = 37376'>0x9200</td>
 <td>RelativeExposure</td>
 <td class=c>no</td>
 <td>&nbsp;</td></tr>
-<tr class=b>
+<tr>
 <td title='0x9650 = 38480'>0x9650</td>
 <td>RawExposureBias</td>
 <td class=c>no</td>
 <td>&nbsp;</td></tr>
-<tr>
+<tr class=b>
 <td title='0xc000 = 49152'>0xc000</td>
 <td>RAFData</td>
 <td class=c>-</td>
@@ -1416,7 +1433,7 @@ from the embedded RAW images with the ExtractEmbedded option.</p>
 
 <hr>
 (This document generated automatically by Image::ExifTool::BuildTagLookup)
-<br><i>Last revised Sep 20, 2025</i>
+<br><i>Last revised Dec 2, 2026</i>
 <p class=lf><a href='index.html'>&lt;-- ExifTool Tag Names</a></p>
 </body>
 </html>

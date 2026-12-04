@@ -12,7 +12,7 @@ WriteMakefile(
     VERSION_FROM     => 'lib/HTTP/libsfparse.pm',
     ABSTRACT_FROM    => 'lib/HTTP/libsfparse.pm',
     AUTHOR           => 'Robert Rothenberg <perl@rhizomnic.com>',
-    LICENSE          => 'perl_5',
+    LICENSE          => 'mit',
     MIN_PERL_VERSION => '5.020',
 
     CONFIGURE_REQUIRES => {
@@ -24,7 +24,11 @@ WriteMakefile(
         'Math::Int64'   => '0',
         'Ref::Util'     => '0.200',
         'Sub::Util'     => '1.40',
-        'XSLoader' => '0',
+        'XSLoader'      => '0',
+        'experimental'  => 0,
+        'perl'          => 'v5.20.0',
+        'strict'        => 0,
+        'warnings'      => 0,
     },
     TEST_REQUIRES => {
         'Test2::V0'    => '0',
@@ -32,6 +36,7 @@ WriteMakefile(
         'MIME::Base64' => 0,
         'JSON'         => '0',
         'B'            => 0,
+        'Config'       => 0,
     },
 
     XS     => { 'libsfparse.xs' => 'libsfparse.c' },
@@ -43,9 +48,13 @@ WriteMakefile(
     META_MERGE => {
         'meta-spec' => { version => 2 },
         dynamic_config => 0,
-        resources   => {
+          resources   => {
+            bugtracker => {
+                web  => 'https://github.com/robrwo/perl-HTTP-StructuredField/issues',
+            },
             repository => {
                 type => 'git',
+                url  => 'git@github.com:robrwo/perl-HTTP-StructuredField.git',
                 web  => 'https://github.com/robrwo/perl-HTTP-StructuredField',
             },
         },

@@ -780,6 +780,75 @@ write_file( File::Spec->catfile( $ab,  '.env' ),    "AK=abval\n" );
     );
 }
 
+{
+    # R483 (item 35): a PERL5LIB set in .env or .env.pl must take effect.
+    # Michael's report: he sets PERL5LIB for an additional path in .env or
+    # .env.pl and nothing effective happens - the additional path never
+    # takes effect. Reproduced against this loader in all four shapes:
+    # with a shell PERL5LIB present, the inherited-key restore silently
+    # discards the file value (PERL5LIB is a path list, not a scalar, so
+    # restore-without-merge is loss); without one, the file value reaches
+    # %ENV but @INC was fixed at interpreter startup and is never
+    # re-synced, so the running process still cannot load a module that
+    # only resolves through the additional path. The pins below sit at
+    # load_files, the layer every caller (bin/d2, skills, tickets)
+    # shares: after it loads a PERL5LIB from env files, the additional
+    # entries must be merged into the effective PERL5LIB and usable by
+    # this process.
+    my $extra_lib = tempdir( CLEANUP => 1 );
+    write_file(
+        File::Spec->catfile( $extra_lib, 'R483ExtraModule.pm' ),
+        "package R483ExtraModule;\nuse strict;\nuse warnings;\nour \$MARKER = 'extra';\n1;\n",
+    );
+    my $sentinel_lib = tempdir( CLEANUP => 1 );
+    my $path_sep     = $^O eq 'MSWin32' ? ';' : ':';
+    my $perl5lib_has = sub {
+        my ($value) = @_;
+        return map { $_ => 1 } grep { $_ ne '' } split /\Q$path_sep\E/, ( $value || '' );
+    };
+
+    {
+        local $ENV{PERL5LIB} = $sentinel_lib;
+        local $ENV{_DEVELOPER_DASHBOARD_INHERITED_ENV_KEYS} = json_encode( ['PERL5LIB'] );
+        my $env_file = write_file(
+            File::Spec->catfile( tempdir( CLEANUP => 1 ), '.env' ),
+            "PERL5LIB=$extra_lib\n",
+        );
+        $EL->load_files( files => [$env_file] );
+        my %has = $perl5lib_has->( $ENV{PERL5LIB} );
+        ok( $has{$sentinel_lib}, 'R483: an inherited PERL5LIB entry survives a .env load' );
+        ok( $has{$extra_lib},    'R483: a .env PERL5LIB entry is merged in, not discarded by the inherited restore' );
+    }
+
+    {
+        local $ENV{PERL5LIB} = $sentinel_lib;
+        local $ENV{_DEVELOPER_DASHBOARD_INHERITED_ENV_KEYS} = json_encode( ['PERL5LIB'] );
+        my $env_pl_file = write_file(
+            File::Spec->catfile( tempdir( CLEANUP => 1 ), '.env.pl' ),
+            '$ENV{PERL5LIB} = q{' . $extra_lib . '};' . "\n1;\n",
+        );
+        $EL->load_files( files => [$env_pl_file] );
+        my %has = $perl5lib_has->( $ENV{PERL5LIB} );
+        ok( $has{$sentinel_lib}, 'R483: an inherited PERL5LIB entry survives a .env.pl load' );
+        ok( $has{$extra_lib},    'R483: a .env.pl PERL5LIB entry is merged in, not discarded by the inherited restore' );
+    }
+
+    {
+        local $ENV{PERL5LIB};
+        delete $ENV{PERL5LIB};
+        local $ENV{_DEVELOPER_DASHBOARD_INHERITED_ENV_KEYS} = json_encode( [] );
+        local @INC = @INC;
+        my $env_file = write_file(
+            File::Spec->catfile( tempdir( CLEANUP => 1 ), '.env' ),
+            "PERL5LIB=$extra_lib\n",
+        );
+        $EL->load_files( files => [$env_file] );
+        ok( ( grep { $_ eq $extra_lib } @INC ), 'R483: a loaded PERL5LIB entry reaches @INC for the running process' );
+        ok( eval { require R483ExtraModule; 1 }, 'R483: a module that only resolves through the .env PERL5LIB path loads' )
+          or diag "require failed: $@";
+    }
+}
+
 is_deeply( \@warnings, [], 'no warnings were emitted during the EnvLoader coverage run' )
   or diag( "warnings:\n" . join( '', @warnings ) );
 

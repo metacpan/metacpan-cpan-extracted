@@ -1,3 +1,8 @@
+-   5.5.4 Thu Dec  3 15:13:23 EST 2026
+
+    Tests on perls before v5.40 no longer write into the build
+    directory and can run in parallel.
+
 -   5.5.3 Wed Nov 25 23:06:33 EST 2026
 
     Installs on every perl from v5.8.1 (v5.8.0 is no longer supported).

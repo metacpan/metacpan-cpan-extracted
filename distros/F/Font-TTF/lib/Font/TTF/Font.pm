@@ -231,6 +231,7 @@ $VERSION = 0.39;    # MJPH       2-FEB-2008     Add DSIG table
         'prop' => 'Font::TTF::Prop',
         'vhea' => 'Font::TTF::Vhea',
         'vmtx' => 'Font::TTF::Vmtx',
+        'CFF ' => 'Font::TTF::CFF_',
           );
 
 # This is special code because I am fed up of every time I x a table in the debugger
@@ -344,7 +345,7 @@ sub open
 
 =head2 $f->read
 
-Reads a Truetype font directory starting from location C<$self->{' OFFSET'}> in the file.
+Reads a Truetype font directory starting from location C<< $self->{' OFFSET'} >> in the file.
 This has been separated from the C<open> function to allow support for embedded
 TTFs for example in TTCs. Also reads the C<head> and C<maxp> tables immediately.
 
@@ -522,7 +523,8 @@ sub out
     else
     {
         ($numTables, $sRange, $eSel, $shift) = Font::TTF::Utils::TTF_bininfo($numTables, 16);
-        $dat = pack("Nnnnn", 1 << 16, $numTables, $sRange, $eSel, $shift);
+        $dat = defined $self->{'CFF '} ? pack("A4", "OTTO") : pack("N", 1 <<16);
+        $dat .= pack("nnnn", $numTables, $sRange, $eSel, $shift);
         $fh->print($dat);
         $msum = unpack("%32N*", $dat);
     }
@@ -916,7 +918,7 @@ Martin Hosken L<http://scripts.sil.org/FontUtils>.
 
 =head1 LICENSING
 
-Copyright (c) 1998-2016, SIL International (http://www.sil.org) 
+Copyright (c) 1998-2026, SIL Global (http://www.sil.org) 
 
 This module is released under the terms of the Artistic License 2.0. 
 For details, see the full text of the license in the file LICENSE.

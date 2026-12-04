@@ -1,0 +1,145 @@
+=head1 NAME
+
+Developer::Dashboard::Guide::Embedding - embedding in Perl code
+
+=encoding UTF-8
+
+=head1 DESCRIPTION
+
+Embedding Developer Dashboard in Perl code: using the runtime, env includes and native concurrent work from your own programs.
+
+This guide is part of the L<Developer::Dashboard> manual. The main page is the front door for the whole set.
+
+
+Perl code that wants the same runtime the C<d2>/C<d2> command line
+resolves - a configured path alias, or the output of any other subcommand -
+does not need to build a path registry, file registry, and config loader by
+hand. C<use Developer::Dashboard> exports C<d2()>, a memoised runtime handle
+scoped to the current working directory:
+
+    use Developer::Dashboard;
+
+    my $foo = d2->paths->{foo};                    # in-process, no subprocess
+    my $out = d2->doctor->();                       # shells to `d2 doctor`
+    my $lst = d2->collector->list->();               # `d2 collector.list`
+    my $res = d2->run( 'tira.ticket.show', '--ref', 'DD-726' );
+                                                      # run() takes words separately
+
+C<< d2->paths >> resolves in-process, the same table C<d2 paths>
+prints. Any other bareword method name starts a B<lazy chain> that mirrors
+the CLI's own dotted dispatch at arbitrary depth - C<< d2->foo->bar->() >>
+runs C<d2 foo.bar> - and B<nothing executes until the chain is
+terminated with a call>, the trailing C<< ->() >>.
+
+An un-terminated chain is
+inert in boolean, numeric and string context, and stringifies to something
+obviously non-executing such as C<d2 proxy: foo.bar>, so a stray debug print
+cannot run a command.
+
+C<< d2->run(...) >> remains available and takes its
+words as separate arguments. Output is decoded from
+JSON into a real Perl structure automatically when it looks like JSON,
+otherwise returned as plain text; a failing subcommand raises an exception
+with its error output attached rather than returning silently as if it had
+succeeded.
+
+C<use Developer::Dashboard> also makes C<env-E<gt>include(...)> available, the
+C<.env.pl> counterpart to the C<# include E<lt>skill.pathE<gt>> comment
+directive a plain C<.env> file can use. It pulls one named skill's own
+C<.env>/C<.env.pl> in by its dotted path, namespacing every resulting
+variable under the skill's path in UPPERCASE with double underscores - C<foo>'s
+nested C<bar> sub-skill's own C<BOB=1> arrives as C<$ENV{FOO_BAR__BOB}>, never
+a bare C<$ENV{BOB}>:
+
+    use Developer::Dashboard;
+
+    env->include('foo.bar');      # foo's nested bar sub-skill only
+    env->include('foo.bar.*');    # foo.bar, plus every sub-skill nested under it
+
+Unlike C<d2>, C<env> cannot be a plain exported sub: Perl resolves a bareword
+immediately before C<-E<gt>> as a literal package name at parse time
+regardless of any same-named sub, so C<env> is a real second package declared
+inside this file - loading C<Developer::Dashboard> is what makes it
+available, the same practical effect as C<d2>'s own export.
+
+See L<Developer::Dashboard::Guide::EnvFiles> for the C<.env>-file-native C<# include E<lt>skill.pathE<gt>>
+directive this method mirrors.
+
+=begin html
+
+<p><img src="https://raw.githubusercontent.com/manif3station/developer-dashboard/master/docs/images/embedding.png" alt="A terminal session: a short Perl program using Developer::Dashboard prints the runtime root resolved in-process, then the collector table returned by a d2 run call, showing demo.clock and demo.disk healthy." /></p>
+
+=end html
+
+The same runtime from Perl: paths resolve in-process, and a run call returns a command's output as data.
+
+=head1 Native concurrent work and shared Perl data
+
+C<Developer::Dashboard::GoRoutine> provides a distribution-owned XS API for
+native worker callbacks, shared Perl data, and explicit child-process
+supervision. It is part of the Developer Dashboard Perl namespace; callers do
+not need to install or load a separate GoRoutine distribution.
+
+For a single-import interface, C<use Developer::Dashboard> exports C<d2> and
+the GoRoutine functions C<go>, C<wait_all>, C<share>, C<channel>, C<spawn>,
+C<process_running>, C<process_exited>, C<wait_process>, and
+C<terminate_process>. The GoRoutine source syntax for C<go sub { ... }> and
+C<share my $value = ...> is installed by that import as well. The original
+C<use Developer::Dashboard::GoRoutine> import remains available.
+
+Use C<go> to run a Perl callback on a native worker and C<wait_all> when the
+parent needs a completion barrier. Workers execute in cloned Perl interpreters.
+On Windows, cloning also requests the host-clone flag when the active Perl
+headers provide it, while retaining the pointer table needed to map callbacks.
+The process-wide worker count is drained during normal interpreter shutdown,
+and callback exceptions are reported as Perl warnings rather than silently
+discarded.
+
+The GoRoutine 0.04 contract adds graph-based sharing through C<share>; it is
+distinct from the GoRoutine 0.05 routine-control API. GoRoutine 0.05 makes
+C<go> return a C<Developer::Dashboard::GoRoutine::Routine> handle with
+C<is_running>, C<age>, C<status>, C<kill>, C<timeout>, and C<is_killed>
+methods. Timeouts can be replaced or disabled with zero, and Perl C<exit>
+inside a worker ends that worker rather than the parent process. Cancellation
+is cooperative at Perl opcode boundaries. POSIX workers can also be woken from
+blocking waits, but an opaque native or system call is not forcibly terminated;
+use C<spawn> when an independently terminable process is required.
+
+C<share> makes an object graph visible across the parent and worker
+interpreters. Supported values are scalars, hashes, arrays, nested combinations,
+scalar references, and ordinary blessed objects whose data is held by those
+Perl reference types. The API preserves aliases, cycles, blessing, normal
+dereferencing, and methods that operate on shared Perl data. Perl Unicode string
+semantics are preserved across the XS boundary. Compiled regular expressions
+are shared as pattern text and reconstructed as native C<REGEXP> references,
+including inline modifiers. Named format references are shared as fully
+qualified symbol names and resolved as native C<FORMAT> references in each
+interpreter. Scalar updates and hash/array structural operations are protected
+by a native lock. References to
+opaque interpreter or library resources, including code references, file or
+socket handles, and objects backed by native pointers, are not supported as
+shared data.
+
+For example:
+
+    use Developer::Dashboard;
+
+    share my $state = { completed => 0, results => [] };
+    go sub {
+        $state->{completed}++;
+        push $state->{results}->@*, { ok => 1 };
+    } for 1 .. 4;
+    wait_all();
+
+C<spawn>, C<process_running>, C<process_exited>, C<wait_process>, and
+C<terminate_process> are a separate API for OS child processes. C<spawn> takes
+an executable argument vector and optional working-directory and standard-
+stream paths; it does not invoke a shell. Use it where a distinct process ID,
+process isolation, or child-process lifecycle is required. Worker threads are
+not substitutes for those process semantics.
+
+=head1 SEE ALSO
+
+L<Developer::Dashboard>
+
+=cut

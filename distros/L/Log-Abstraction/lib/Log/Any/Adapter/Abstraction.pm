@@ -10,7 +10,7 @@ use Carp ();
 use Log::Abstraction;
 use Scalar::Util ();
 
-our $VERSION = '0.40';
+our $VERSION = '0.42';
 
 =head1 NAME
 
@@ -18,7 +18,7 @@ Log::Any::Adapter::Abstraction - Log::Any adapter backed by Log::Abstraction
 
 =head1 VERSION
 
-0.40
+0.42
 
 =head1 SYNOPSIS
 
@@ -316,6 +316,24 @@ C<is_warn>).  As in Log::Abstraction, C<is_trace> equals C<is_debug>.
 =cut
 
 # ---------------------------------------------------------------------------
+# _carp -- carp about a failed log call without stopping the caller
+#
+# Purpose:  A __WARN__ handler can die, and so can stringifying an exception
+#           object, so the carp itself is trapped.
+# Entry:    $error -- a copy of $@.
+# Exit:     Returns nothing.
+# ---------------------------------------------------------------------------
+sub _carp {
+	my ($error) = @_;
+
+	eval {
+		local $SIG{__DIE__};
+		Carp::carp($error);
+	};
+	return;
+}
+
+# ---------------------------------------------------------------------------
 # Build logging methods for every Log::Any level name.
 # Each method delegates to the corresponding Log::Abstraction dispatch method.
 # Logging through Log::Any must never kill the module doing the logging, so
@@ -328,7 +346,7 @@ for my $la_level (keys %LA_TO_METHOD) {
 		my ($self, $msg) = @_;
 		# The eval would otherwise reset the calling module's $@
 		local ($@, $!);
-		eval { $self->{_logger}->$method($msg); 1 } or Carp::carp($@);
+		eval { local $SIG{__DIE__}; $self->{_logger}->$method($msg); 1 } or _carp($@);
 		return;
 	};
 }
@@ -356,7 +374,7 @@ sub structured {
 
 	# The eval would otherwise reset the calling module's $@
 	local ($@, $!);
-	eval { $self->{_logger}->$method($msg, ($fields ? $fields : ())); 1 } or Carp::carp($@);
+	eval { local $SIG{__DIE__}; $self->{_logger}->$method($msg, ($fields ? $fields : ())); 1 } or _carp($@);
 	return;
 }
 

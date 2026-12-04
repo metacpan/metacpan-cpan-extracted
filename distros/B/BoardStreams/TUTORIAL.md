@@ -279,6 +279,7 @@ Two details are worth knowing:
 | `heartbeat_interval` | `25` | Seconds between heartbeats to each browser |
 | `retry_delay` | `1` | Seconds between retries while PostgreSQL is unreachable |
 | `listener_check_interval` | `5` | Seconds between checks that the process still receives PostgreSQL notifications |
+| `max_connections` | `10` | PostgreSQL connections that the hub of one process uses at a time, not counting the one it listens on; further work waits its turn |
 | `lazy_migrate` | false | If true, do not create the tables at startup (see below) |
 | `identify` | none | Sub that says who a connection belongs to; needed for `kick` and `disconnect` by user |
 
@@ -484,7 +485,7 @@ Reasons you choose yourself come from `$ctx->reject`. The library uses these:
 | `unknown_channel` | No registered channel matches the name, or it has no `join` handler |
 | `forbidden` | The join handler returned false |
 | `unknown_request`, `unknown_action` | No handler with that name |
-| `internal_error` | A handler died; the real message is in the server log only |
+| `internal_error` | A handler died; the real message is in the server log only. A handler whose update failed because PostgreSQL was unreachable is not answered this way: see [What happens when things break](#3-what-happens-when-things-break) |
 | `left`, `rejected` | The channel was left, or its join refused, before the request was answered |
 | `protocol_mismatch` | The client and the server speak different protocol versions; `error.data` is `{ client, server }` |
 | `kicked`, `disconnected` | The server removed the browser from the channel, or closed its connection, without giving a reason of its own |
@@ -581,6 +582,9 @@ You do not write code for any of this; it is useful to know what to expect.
 - **Away for longer than `retention`.** The history is gone, so the browser gets the current state in one piece and `gaps$` emits. Events from the gap are lost; the state is correct.
 - **Actions and requests sent while offline.** They are queued and sent after rejoining. Anything sent but not confirmed before the drop is sent again, and the server recognises the repeat, so it takes effect once.
 - **A server process loses PostgreSQL.** A process that cannot receive PostgreSQL's notifications would miss updates, kicks and disconnects, so it serves nobody: it closes all its WebSocket connections and refuses new ones until it hears PostgreSQL again. Browsers see a disconnection, keep retrying, and catch up when they get back in. This covers a PostgreSQL restart, a broken connection, and a connection that died silently, which each process detects by sending itself a notification every `listener_check_interval` seconds and checking that it arrives.
+- **An action or request arrives just as PostgreSQL goes away.** If the server cannot look the message up, or the handler's update fails because the database is unreachable, the server does not answer: an acknowledgement would be untrue and an error would be final. It closes that browser's connection instead, so the client sends the message again after reconnecting, and it takes effect once. A handler that dies for a reason of its own is answered with `internal_error` as always. Outside a handler, the promise of `update` and `emit` rejects with a `BoardStreams::Hub::Unavailable` object in this situation (it reads as the error message in a string), which is the cue to try again.
+- **A request is sent again while its first copy is still being handled.** This happens when the browser loses its connection before the answer. The server does not run the handler a second time; it waits for the first copy's answer, up to about five seconds, and sends that. If the process handling the first copy died before recording its answer, there is none to give: the request then resolves as succeeded, with `null` as its payload. So a request whose answer you rely on should be one whose effect is also visible in the channel's state or events.
+- **A burst of messages.** After an outage every browser sends again what it had not got through, all at once. Each server process works on these with at most `max_connections` PostgreSQL connections at a time (10 by default) and lets the rest wait, so that the burst does not exhaust the connections PostgreSQL allows. Size it so that all processes together stay below PostgreSQL's own `max_connections`.
 - **What that costs.** A PostgreSQL restart is visible to every user as a short disconnection, and all browsers rejoin within the same half minute or so afterwards, each rejoin running a join handler and a query. The random part of the client's delay spreads that out.
 - **Several server processes.** Members of a channel can be connected to different worker processes or machines sharing the database; all of them receive every update.
 

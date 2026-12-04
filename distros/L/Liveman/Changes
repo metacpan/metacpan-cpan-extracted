@@ -1,5 +1,11 @@
 Revision history for Perl extension Liveman
 
+4.4 2026-12-04T10:33:43Z
+
+    - fix: beginnings/ends/inners tests (^=>, $=>, *=>, ^->, $->, *->) generated broken code
+    - fix: error tests (@->, @=>) used a string instead of a regex
+    - fix: flaky tests — isolated .liveman tmp root, never rmtree the current dir
+
 4.3 2026-12-01T20:21:06Z
 
     - append: sections FEATURES/ASPECTS/HAVES/HAVELOCKS/SUBTYPES (has/aspect/have/havelock/subtype)

@@ -1,0 +1,309 @@
+=head1 NAME
+
+Developer::Dashboard::Guide::Collectors - working with collectors
+
+=encoding UTF-8
+
+=head1 DESCRIPTION
+
+Collectors are the scheduled checks whose results feed the browser pages and the shell prompt. This guide covers how they are defined, run and managed.
+
+This guide is part of the L<Developer::Dashboard> manual. The main page is the front door for the whole set.
+
+=begin html
+
+<p><img src="https://raw.githubusercontent.com/manif3station/developer-dashboard/master/docs/images/collector-flow.png" alt="How a collector flows: you define it in config, the runner runs it on its interval, the store keeps the result, and the result shows on browser pages and in the shell prompt" /></p>
+
+=end html
+
+The picture shows the collector flow in five steps: you define a collector in config, the runner runs it on its interval, the store keeps the latest result, and the result shows in two places, the browser pages and the shell prompt.
+
+=begin html
+
+<p><img src="https://raw.githubusercontent.com/manif3station/developer-dashboard/master/docs/images/collector-list.png" alt="A terminal session: d2 collector list shows two collectors, demo.clock and demo.disk, both healthy, and d2 collector output demo.disk prints its latest result" /></p>
+
+=end html
+
+The picture is a real terminal session. Two collectors are defined, both report ok health, and the second command prints the latest stored output of the disk collector.
+
+=head1 Working With Collectors
+
+Ensure the home config file exists without seeding collectors:
+
+  d2 config init
+
+If F<config/config.json> is missing, that command creates it as:
+
+  {}
+
+It does not inject an example collector, and if the file already exists it is
+left untouched.
+
+List collector status:
+
+  d2 collector list
+  d2 collector status shell.example
+
+Inspect collector logs:
+
+  d2 collector log
+  d2 collector log shell.example
+
+C<d2 collector log> prints the known collector log streams.
+C<d2 collector log E<lt>nameE<gt>> prints one collector transcript.
+
+If a configured collector has not run yet, the command prints an explicit
+no-log message instead of blank output.
+C<d2 collector status E<lt>nameE<gt>> now also exposes watchdog
+metadata for managed loops, including C<watchdog_restart_count>,
+C<watchdog_last_unexpected_stop_at>, C<watchdog_last_restart_at>, and
+C<watchdog_attention_required>, so repeated collector crashes are visible
+instead of looking like silent disappearance.
+
+Collector status timestamps and collector log headers use the machine's local
+system time with an explicit numeric timezone offset such as C<+0100>, so the
+visible timestamps line up with cron scheduling on the same machine instead of
+looking one hour behind during daylight-saving transitions.
+
+Collector jobs support two execution fields:
+
+=over 4
+
+=item *
+
+C<command> runs a shell command string through the native platform shell:
+C<sh -lc> on Unix-like systems and PowerShell on Windows
+
+=item *
+
+C<code> runs Perl code directly inside the collector runtime
+
+=back
+
+A collector may use C<interval> polling or a standard five-field local-time
+C<cron> expression in F<config/config.json>. The fields are minute, hour,
+day-of-month, month, and day-of-week.
+
+Numeric values, comma-separated lists,
+ranges, range steps, C<*/step>, and case-insensitive month and weekday names
+are supported. When both day-of-month and day-of-week are restricted, either
+matching field makes the date due, following crontab semantics.
+
+To run once at the start of every hour, use C<0 */1 * * *>: the first field
+is the minute, so C<0> selects minute zero, and C<*/1> in the second field
+selects every hour. Do not use C<* */1 * * *> for an hourly run. Its first
+field is C<*>, which matches every minute, so it runs once per minute
+throughout each hour.
+
+An explicit
+C<schedule> value takes precedence over inferred scheduling; use
+C<"schedule": "cron"> with C<cron> when you want to state the mode explicitly.
+
+Missing or malformed cron expressions are rejected when the loop starts rather
+than running once per scheduler poll.
+
+For example, run a report at 09:00 on weekdays:
+
+  {
+    "collectors": [
+      {
+        "name": "weekday.report",
+        "command": "./report",
+        "cwd": "home",
+        "cron": "0 9 * * MON-FRI"
+      }
+    ]
+  }
+
+Cron loops poll once per second and deduplicate execution within each matching
+minute. They use the machine's local time and timezone.
+
+A collector's C<cwd> may be an absolute or relative directory, a built-in
+directory accessor such as C<home>, a configured C<path_aliases> name, or a
+skill-qualified C<Folder.pm> alias such as C<collectorpaths.workspace>. Config
+aliases take precedence over skill-provided aliases. The latter are resolved
+read-only from the installed skill's C<lib/Folder.pm> using the same method
+rules as C<d2 path resolve>.
+
+The built-in C<housekeeper> collector is always present even when
+F<config/config.json> is otherwise empty. It runs every C<900> seconds with
+Perl C<code> instead of a shell command, so it does not depend on C<PATH>
+resolution.
+
+That collector removes stale hashed runtime state roots from the
+shared temp tree under F</tmp/E<lt>userE<gt>/developer-dashboard/state/> and
+removes older C<developer-dashboard-ajax-*> temp files plus
+C<dashboard-result-*> runtime result temp files left behind in F</tmp/>. It
+also rotates collector log transcripts when a collector defines C<rotation>
+or C<rotations>.
+
+C<lines> keeps the trailing line count, while C<minute>,
+C<minutes>, C<hour>, C<hours>, C<day>, C<days>, C<week>, C<weeks>,
+C<month>, and C<months> keep only log entries newer than the requested
+retention window. Both rules cut on entry boundaries, so a rotated
+transcript always starts at a complete entry header: a line budget drops
+whole entries rather than slicing one in half, and a budget smaller than
+the newest entry empties the transcript instead of leaving a headerless
+fragment behind.
+
+Run it on demand with:
+
+  d2 housekeeper
+  d2 collector run housekeeper
+
+If you need different cadence or behaviour, define your own collector named
+C<housekeeper> in config. That override now inherits the built-in C<code> and
+C<cwd> defaults, so changing only C<interval> or adding C<indicator>
+metadata is enough:
+
+  {
+    "collectors": [
+      {
+        "name": "housekeeper",
+        "interval": 60,
+        "indicator": {
+          "icon": "🧹"
+        }
+      }
+    ]
+  }
+
+Example collector definitions:
+
+  {
+    "collectors": [
+      {
+        "name": "shell.example",
+        "command": "printf 'shell collector\n'",
+        "cwd": "home",
+        "interval": 60
+      },
+      {
+        "name": "perl.example",
+        "code": "print qq(perl collector\n); return 0;",
+        "cwd": "home",
+        "interval": 60,
+        "indicator": {
+          "icon": "P"
+        }
+      },
+      {
+        "name": "foobar",
+        "command": "./foobar",
+        "cwd": "home",
+        "interval": 10,
+        "mode": "multiple",
+        "multiple": 3,
+        "rotation": {
+          "lines": 100,
+          "days": 1
+        },
+        "indicator": {
+          "name": "foobar.indicator",
+          "label": "Foobar",
+          "icon": "[% a %]"
+        }
+      }
+    ]
+  }
+
+Collector concurrency defaults are explicit:
+
+=over 4
+
+=item *
+
+When C<mode> is omitted, the collector runs in C<singleton> mode.
+
+=item *
+
+In C<singleton> mode, the scheduler skips a due run while an older run of the
+same collector is still active.
+
+=item *
+
+In C<multiple> mode, the scheduler still starts due runs while older runs are
+active, but only until C<multiple> active runs are already in flight.
+
+=item *
+
+When C<mode> is C<multiple> and C<multiple> is omitted, the runtime uses
+C<2>.
+
+=item *
+
+Collectors whose C<command> re-enters C<d2> through a shell
+path now have a safety floor of C<30> seconds even if config asks for a
+smaller interval, because those recursive dashboard collectors are materially
+heavier than direct shell probes. Set C<allow_fast_poll> or
+C<allow_fast_dashboard_poll> on that collector, or set
+C<DEVELOPER_DASHBOARD_MIN_DASHBOARD_COMMAND_INTERVAL_SECONDS>, when the faster
+cadence is intentional and understood.
+
+=item *
+
+When a collector sets C<disable =E<gt> 1> or C<"disable": true>, dashboard
+will not start that collector, explicit named starts reject it, and any
+already-running managed loop for that collector is stopped during the next
+collector lifecycle action. Managed indicator state for that collector is
+also removed instead of lingering as if it were still active.
+
+The flag is read by its truth value, so a JSON literal C<false> (or C<0>,
+C<"false">, C<"no">, C<"off">) keeps the collector enabled while C<true> and
+any other non-empty value disable it; C<"disable": false> is not a disabled
+collector.
+
+=item *
+
+Stopping a singleton collector loop also terminates the long-running command
+currently owned by that loop, so C<d2 collector stop foo> does not leave
+the old worker command alive behind the stopped dispatcher.
+
+=back
+
+Collector indicators follow the collector exit code automatically: C<0>
+stores an C<ok> indicator state and any non-zero exit code stores C<error>. When C<indicator.name> is omitted, the collector name is reused
+automatically.
+
+When C<indicator.label> is omitted, it defaults to that same
+name. Configured collector indicators are seeded immediately, so prompt and
+page status strips show them before the first collector run.
+
+Before a
+collector has produced real output it appears as missing.
+
+Prompt output
+renders an explicit status glyph in front of the collector icon, so
+successful checks show fragments such as C<✅🔑> while failing or not-yet-run
+checks show fragments such as C<🚨🔑>. Under C<DD-OOP-LAYERS>, a deeper child layer no longer pins an inherited
+collector indicator at that default C<missing> placeholder just because the
+child runtime has its own F<.developer-dashboard/> folder.
+
+If the child layer
+does not override that collector config and only has the placeholder state,
+dashboard now falls back to the nearest inherited real collector state such
+as a parent-layer C<ok> result instead of turning the same indicator red.
+
+The top-right browser status strip now uses that same configured icon instead
+of falling back to the collector name, and stale managed indicators are
+removed automatically if the collector config is renamed. The browser chrome
+now uses an emoji-capable font stack there as well, so UTF-8 icons such as
+C<🐳> and C<💰> remain visible instead of collapsing into fallback boxes.
+
+For TT-backed collector icons, a collector such as C<./foobar> can print
+C<{"a":123}> on C<stdout>; the runner decodes that JSON into Perl data and
+renders C<[% a %]> into the live icon C<123>.
+
+Later config-sync passes keep
+the configured C<icon_template> metadata and the already-rendered live
+C<icon>, so commands such as C<d2 indicator list> and C<d2 ps1>
+do not revert the persisted icon back to raw C<[% ... %]> text between runs. The blank-environment integration flow also keeps a regression for mixed
+collector health: one intentionally broken Perl collector must stay red
+without stopping a second healthy collector from staying green in
+C<d2 indicator list>, C<d2 ps1>, and C</system/status>.
+
+=head1 SEE ALSO
+
+L<Developer::Dashboard>
+
+=cut

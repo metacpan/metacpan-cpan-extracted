@@ -48,6 +48,7 @@ LoggerProvider
 LogRecord
 logrotate
 macOS
+MaybeXS
 msg
 nERROR
 NL

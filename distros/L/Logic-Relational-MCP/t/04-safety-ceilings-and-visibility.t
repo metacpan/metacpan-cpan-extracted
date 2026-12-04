@@ -6,6 +6,12 @@ use Logic::Relational::Syntax;
 use Logic::Relational::MCP;
 
 logic GuardrailKB {
+    predicate private_note => (
+        doc     => 'Internal private predicate',
+        args    => ['note'],
+        private => 1,
+    );
+
     facts {
         item('i1');
         item('i2');
@@ -14,6 +20,7 @@ logic GuardrailKB {
         item('i5');
 
         secret_token('tok_abc');
+        private_note('internal_only');
     }
 
     generator nats(1), sub ($n) {
@@ -155,6 +162,24 @@ subtest 'hide and expose block direct and negated queries against hidden predica
         qr/expects\s+arity\s+1,\s+got\s+2/x,
         'Error specifies expected and actual arity'
     );
+};
+
+subtest 'Predicates marked private => 1 are automatically hidden and blocked' => sub {
+    my $mcp  = Logic::Relational::MCP->new(program => 'GuardrailKB');
+    my $desc = $mcp->filtered_describe;
+    my %seen = map {$_->{name} => 1} @{ $desc->{predicates} };
+    ok(!$seen{private_note}, 'private_note omitted from filtered_describe automatically');
+
+    my $r_priv = _call_query(
+        $mcp,
+        {
+            goals  => [{ pred => 'private_note', args => ['$x'] }],
+            select => ['$x'],
+        }
+    );
+    ok($r_priv->{result}{isError}, 'Query against private => 1 predicate rejected');
+    is($r_priv->{result}{structuredContent}{error_code},
+        'UNKNOWN_PREDICATE', 'Private predicate returns UNKNOWN_PREDICATE');
 };
 
 done_testing;

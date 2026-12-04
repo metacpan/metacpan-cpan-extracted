@@ -192,5 +192,36 @@ subtest scan_charset => sub {
    is( [$buf->scan(qr/[^a-z0-9]+/, UTF8|MATCH_REVERSE)], [6, 5], 'unicode spans 2+3 bytes' );
 };
 
-done_testing;
+# A pattern must be something which can usefully be seen as a string.  Searching for perl's
+# default stringification of a reference, like "HASH(0x1234)", is always a bug.
+subtest pattern_argument_types => sub {
+   { package Local::Plain; sub new { bless {}, shift } }
+   { package Local::Stringy; use overload '""' => sub { 'cd' }; }
+   my $buf= secret('abcdef');
+   for ([ arrayref => [ 1 ] ], [ hashref => {} ], [ coderef => sub { 1 } ], [ 'ref to ref' => \\'cd' ],
+        [ glob => *STDOUT ], [ globref => \*STDOUT ],
+        [ 'object without overloading' => Local::Plain->new ],
+   ) {
+      my ($name, $pattern)= @$_;
+      like( dies { $buf->index($pattern) },  qr/Expected a string/, "index: $name dies" );
+      like( dies { $buf->rindex($pattern) }, qr/Expected a string/, "rindex: $name dies" );
+      like( dies { $buf->scan($pattern) },   qr/Expected a string/, "scan: $name dies" );
+   }
+   like( dies { $buf->index(undef) }, qr/defined scalar/, 'undef dies' );
 
+   my $str= 'xxcd';
+   for ([ string => 'cd' ], [ 'scalar-ref' => \'cd' ], [ SecretBuffer => secret('cd') ],
+        [ 'ref to SecretBuffer' => \secret('cd') ], [ Span => secret('xcdx')->span(1, 2) ],
+        [ 'object with overloaded stringification' => bless([], 'Local::Stringy') ],
+        [ 'regexp' => qr/[cd]/ ],
+   ) {
+      my ($name, $pattern)= @$_;
+      is( $buf->index($pattern), 2, "index: $name" );
+      is( [ $buf->scan($pattern) ], [ 2, $name eq 'regexp'? 1 : 2 ], "scan: $name" );
+   }
+   is( $buf->index(substr($str, 2)), 2, 'index: substr() result' );
+   is( $buf->index(12), -1, 'index: number is stringified' );
+   is( secret('a12b')->index(12), 1, 'index: number found' );
+};
+
+done_testing;

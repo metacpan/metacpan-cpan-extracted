@@ -1902,6 +1902,10 @@ $manager->_cleanup_web_files;
         local *Developer::Dashboard::RuntimeManager::web_state   = sub { return { pid => $$, port => 7890, status => 'running' } };
         local *Developer::Dashboard::RuntimeManager::running_web = sub { return { pid => $$, port => 7890 } };
         local *Developer::Dashboard::RuntimeManager::_wait_for_port_release = sub { return 0 };
+        # R445's trust gate: the recorded pid here is this test process,
+        # which the real _is_managed_web cannot identify as a web process,
+        # so the gate must be stubbed like the running_web blocks above do.
+        local *Developer::Dashboard::RuntimeManager::_is_managed_web = sub { return 1 };
         is( $manager->stop_web, $$, 'stop_web Windows returns the numeric pid after escalation' );
         ok( ( grep { $_ eq 'KILL' } @sig ), 'stop_web Windows escalates a live pid to KILL' );
     }

@@ -1,4 +1,4 @@
-GO-TermFinder version 0.82
+GO-TermFinder version 0.90
 ==========================
 
 This set of modules can be have been developed under the auspices of
@@ -37,29 +37,27 @@ box, a Sun machine etc..  Note, that to install the GO-TermFinder
 distribution after version 0.70, you need a C++ compiler.  We have
 tested installation on MacOSX, Linux, Solaris and Windows (using
 Cygwin), all using GCC as the compiler, and everything seems to work.
-The Makefile.PL in the native directory is hardcoded to look for g++,
-so if you have a different C++ compiler, you will need to edit that
-file.  It should give you an error message indicating this, if unable
-to find g++.  Thus far, we have not been successful installing under
-ActiveState Perl with Microsoft Visual C++, though we have not tried
-too hard.  If you can provide a patch for the Makefile.PL that gets it
-to work in that environment, we'll happily accept it.
+The native build selects g++, c++, or clang++ from PATH, in that order.
+Set CXX to a compatible compiler executable to override that choice.
+For example, run `CXX=clang++ perl Makefile.PL`. A C compiler alone
+cannot build the native extension. ActiveState Perl with Microsoft
+Visual C++ has not been verified.
 
 To install the software do the following after downloading the
 distribution:
 
 First decompress the gzipped tarfile, e.g:
 
-   tar zxvf GO-TermFinder-0.82.tar.gz
+   tar zxvf GO-TermFinder-0.90.tar.gz
 
 or:
 
-   gunzip GO-TermFinder-0.82.tar.gz
-   tar xvf GO-TermFinder-0.82.tar
+   gunzip GO-TermFinder-0.90.tar.gz
+   tar xvf GO-TermFinder-0.90.tar
 
 Then change into the created directory:
 
-   cd GO-TermFinder-0.82
+   cd GO-TermFinder-0.90
 
 Then actually install it, using the following commands:
 
@@ -179,7 +177,7 @@ Makefile.PL, so that installation does not depend upon them.
 CONTACT INFO
 
 If you have any suggestions, bug fixes, etc., please send email to
-sherlock@genome.stanford.edu.
+gsherloc@stanford.edu.
 
 NOTES
 
@@ -194,6 +192,34 @@ the Gene Ontology site have not had their line endings converted - the
 software is expecting them to be \n, which is what the files have on
 the GO ftp site.  It is possible for ftp programs to sometimes mangle
 them into control-M's.
+
+TEST COVERAGE
+
+The goal is to exercise all reachable, maintained behavior, including
+error handling and optional visualization. Measure Perl statement,
+branch, and condition coverage, and track native C++ coverage separately.
+
+The Perl coverage target excludes generated SWIG bindings. The suite
+exercises the bindings through the public API, and compiler coverage
+measures the handwritten native implementation. The legacy .ontology
+loader is also excluded from the target because it is slated for
+deprecation. OBO loading remains in scope.
+
+For GO::View::GD, the raw condition count includes a false return from
+the required-argument error handler. That outcome is excluded because
+the handler always throws. Tests exercise both supplying and omitting
+each required argument.
+
+GO::View's optional gene-count label in _drawNode is excluded from
+reachable behavior. The local count is never assigned, so current
+callers cannot cause that label to be drawn.
+
+GO::TermFinder initializes totalNumGenes before any public query can
+start simulation or FDR sampling. The undefined-size fallback in
+__samplingPopulation is therefore outside the public coverage target.
+The annotation validator's undefined list-entry check is also excluded:
+splitting a defined field on pipes yields strings, including empty
+strings for empty fields, rather than undefined entries.
 
 COPYRIGHT AND LICENCE (the 'MIT license')
 
@@ -216,5 +242,5 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-Copyright (C) 2003-2008 Gavin Sherlock, Stanford University
+Copyright (C) 2003-2008, 2026 Gavin Sherlock, Stanford University
 

@@ -40,7 +40,7 @@ name, or GOID should be put.
                                  numGenes => scalar(@genes),
                                  totalNum => $totalNum,
                                  fh       => \*HTML,
-                                 cutoff   => 0.01,
+                                 pvalueCutOff => 0.01,
                                  geneUrl  => 'http://db.yeastgenome.org/cgi-bin/SGD/locus.pl?locus=<REPLACE_THIS>',
                                  goidUrl  => 'http://amigo.geneontology.org/cgi-bin/amigo/go.cgi?view=details&search_constraint=terms&depth=0&query=<REPLACE_THIS>');
 
@@ -56,7 +56,7 @@ use diagnostics;
 
 use vars qw ($VERSION);
 
-$VERSION = 0.12;
+$VERSION = '0.90';
 
 use CGI qw/:all :html3/;
 
@@ -131,6 +131,7 @@ Optional arguments:
 
     pvalueCutOff   : The p-value cutoff, above which p-values and associated
                      information will not be printed.  Default is no cutoff.
+                     Uses raw p-values when correction was disabled.
 
     geneUrl  : A url to which you want genes linked.  Must contain the
                text '<REPLACE_THIS>', which will be replaced with the
@@ -176,22 +177,25 @@ Optional arguments:
     my $numGenes = $args{'numGenes'};
     my $totalNum = $args{'totalNum'};
     my $fh       = $args{'fh'}           || \*STDOUT;
-    my $cutoff   = $args{'pvalueCutOff'} || 1;
+    my $cutoff   = defined $args{'pvalueCutOff'} ? $args{'pvalueCutOff'} : 1;
     my $geneUrl  = $args{'geneUrl'};
     my $goidUrl  = $args{'goidUrl'};
 
     my $replacementText = "<REPLACE_THIS>";
 
-    my $rows;
-    my $numRows = 0;
+    my @rows;
 
     my $hasFdr = 0;
+    my $hasUncorrected = 0;
 
     foreach my $pvalue (@{$pvalues}){
 
 	# skip if above cutoff
 
-	next if ($pvalue->{CORRECTED_PVALUE} > $cutoff);
+	my $isCorrected = defined $pvalue->{CORRECTED_PVALUE};
+	my $value = $isCorrected ? $pvalue->{CORRECTED_PVALUE} : $pvalue->{PVALUE};
+	next if $value > $cutoff;
+	$hasUncorrected = 1 unless $isCorrected;
 
 	# now generate a list of loci annotated to this node, with
 	# links if requested
@@ -231,8 +235,6 @@ Optional arguments:
 
 	# now format the p-value	
 
-	my $value = $pvalue->{CORRECTED_PVALUE};
-
 	# if it's in scientific notation, we want up to two of the decimal places
 
 	$value =~ s/^(.*\.[0-9]{2}).*(e.+)$/$1$2/;
@@ -241,7 +243,7 @@ Optional arguments:
 
 	$value =~ s/^(0\.[0-9]{5})[0-9]*$/$1/;
 
-	if (defined ($pvalue->{NUM_OBSERVATIONS}) && $pvalue->{NUM_OBSERVATIONS} == 0){
+	if ($isCorrected && defined ($pvalue->{NUM_OBSERVATIONS}) && $pvalue->{NUM_OBSERVATIONS} == 0){
 
 	    # simulations were used to generate the corrected p-value.
 	    # If we never saw anything better than this p-value in the
@@ -280,29 +282,31 @@ Optional arguments:
 
 	my ($fdr, $falsePositives);
 
-	if (exists ($pvalue->{FDR_RATE})){
+	if (defined $pvalue->{FDR_RATE}){
 
 	    $hasFdr = 1;
 
 	    $fdr = sprintf ("%.2f%%", $pvalue->{FDR_RATE} * 100);
 
-	    $falsePositives = sprintf ("%.2f", $pvalue->{EXPECTED_FALSE_POSITIVES});
+	    $falsePositives = sprintf ("%.2f", $pvalue->{EXPECTED_FALSE_POSITIVES})
+		if defined $pvalue->{EXPECTED_FALSE_POSITIVES};
 
 	}
 
-	$rows .= $self->_oneRow($goColumn, $frequency,
-				$genomeFrequency, $value, $loci, $fdr,
-				$falsePositives);
-
-	$numRows++;
+	$value .= ' (uncorrected)' unless $isCorrected;
+	push @rows, [$goColumn, $frequency, $genomeFrequency, $value,
+		     $loci, $fdr, $falsePositives];
 
     }
 
     # print the table out, if there were any rows
 
-    $self->_printTable($fh, $rows, $aspect, $cutoff, $hasFdr) if ($numRows > 0);
+    if (@rows){
+	my $rows = join '', map { $self->_oneRow(@{$_}, $hasFdr) } @rows;
+	$self->_printTable($fh, $rows, $aspect, $cutoff, $hasFdr, $hasUncorrected);
+    }
 
-    return $numRows;
+    return scalar @rows;
 
 }
 
@@ -313,20 +317,18 @@ sub _oneRow{
 # based on what was passed in.
 
     my ($self, $goColumn, $frequency, $genomeFrequency, $pvalue,
-	$loci, $fdr, $falsePositives) = @_;
+	$loci, $fdr, $falsePositives, $hasFdr) = @_;
 
     my $row = td($goColumn).
 	      td($frequency).
 	      td($genomeFrequency).
 	      td($pvalue);
 
-    if (defined($fdr)){
+    if ($hasFdr || defined $fdr){
 
-	$row .= td($fdr).td($falsePositives);
+	$row .= td(defined $fdr ? $fdr : '').td(defined $falsePositives ? $falsePositives : '');
 
     }
-	      td($loci);
-
     $row .= td($loci);
 
     return Tr($row);
@@ -338,7 +340,7 @@ sub _printTable{
 ###################################################################
 # This method prints out the actual html table
 
-    my ($self, $fh, $rows, $aspect, $cutoff, $hasFdr) = @_;
+    my ($self, $fh, $rows, $aspect, $cutoff, $hasFdr, $hasUncorrected) = @_;
 
     $aspect =~ s/^F/Function/i;
     $aspect =~ s/^P/Process/i;
@@ -360,7 +362,7 @@ sub _printTable{
     my $headings = th({-align => 'center'}, "Gene Ontology term").
 		   th({-align => 'center'}, "Cluster frequency").
 		   th({-align => 'center'}, "Genome frequency of use").
-		   th({-align => 'center'}, "Corrected P-value");
+		   th({-align => 'center'}, $hasUncorrected ? "P-value" : "Corrected P-value");
 
     if ($hasFdr){
 
@@ -387,6 +389,6 @@ sub _printTable{
 
 Gavin Sherlock
 
-sherlock@genome.stanford.edu
+gsherloc@stanford.edu
 
 =cut

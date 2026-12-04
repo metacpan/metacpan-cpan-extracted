@@ -18,6 +18,18 @@ installed on system. Still, tcl (or tcl/tk) must be installed during module
 build. `--nousestubs` also supported. Tcl versions 9.0, 8.6, 8.4 are actively
 used and supported, 8.0 also worked well in the past.
 
+Unlike many modern CPAN distributions, the Tcl module intentionally adheres to
+a strict zero-dependency and minimal-footprint design:
+
+* No external CPAN dependencies: The module relies solely on the core Perl
+distribution (XSLoader/DynaLoader) and avoids heavy toolchain wrappers such as
+`Alien::*`. This keeps builds predictable, eliminates dependency bloat.
+
+* Perl 5.6.0+ compatibility and fast startup: Support for Perl 5.6.0 (the
+earliest release with native UTF-8 support) is preserved deliberately. The
+module avoids heavy runtime pragmas like warnings.pm in favor of lightweight
+checks, ensuring minimal memory overhead and near-instant cold startup times.
+
 # Install
 
 Build in the usual way for a perl extension:

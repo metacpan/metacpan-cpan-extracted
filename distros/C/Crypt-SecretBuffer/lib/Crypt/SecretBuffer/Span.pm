@@ -1,7 +1,7 @@
 package Crypt::SecretBuffer::Span;
 # VERSION
 # ABSTRACT: Reference a span of bytes within a SecretBuffer
-$Crypt::SecretBuffer::Span::VERSION = '0.024';
+$Crypt::SecretBuffer::Span::VERSION = '0.025';
 use strict;
 use warnings;
 use Crypt::SecretBuffer; # loads XS methods into this package
@@ -142,6 +142,24 @@ See L<Crypt::SecretBuffer/Character Encodings>.
 Some parse functions return C<undef> on failure and set this attribute to something more
 informative.  Only check this attribute after one of those parse functions has failed.
 
+=head2 bytes_needed
+
+Read-only.  When L</parse_packed>, L</parse_lenprefixed>, or one of the integer parse methods
+fails because the span ended too soon, this is the minimum number of additional bytes that
+must be added to the end of the span before it could succeed.  It is a lower bound: the
+parser only knows what the item it stopped on requires, not what follows it.  It is C<0> if
+the failure was not caused by the end of the span (so more data will not help), and is reset
+to C<0> whenever L</last_error> is cleared.
+
+  # read a C<N/a*> message from a stream, reading no more than required
+  my $span= $buf->span;
+  my $msg;
+  until (($msg)= $span->parse_packed('N/a*')) {
+    my $n= $span->bytes_needed or die $span->last_error;
+    $buf->append_sysread($fh, $n) or die "EOF";
+    $span->lim($buf->length);
+  }
+
 =head1 METHODS
 
 =head2 parse
@@ -189,24 +207,6 @@ Only remove from the end of the Span
 
 =back
 
-=head2 parse_lenprefixed
-
-  $span= $span->parse_lenprefixed # count=1
-    or croak $span->last_error;
-  @spans= $span->parse_lenprefixed($count)
-    or croak $span->last_error;
-  @spans= $span->parse_lenprefixed(-1);
-
-Parse one or more length-prefixed spans from the start of this span, returning a list of Span
-objects and updating C<pos> if fully successful.  This first parses a variable-length
-Base128-BigEndian integer, then ensures that there are that many bytes remaining in the span,
-then creates a Span object describing those bytes and advances C<pos> and possibly repeats.
-If the variable-length intgeer is malformed, or not enough bytes remain for the span, the method
-returns an empty list and sets the L</last_error> attribute.
-If you request a count greater than one, all the attempts must succeed or the method returns an
-empty list and sets C<last_error>.  Requesting a count of C<-1> means to consume the remainder
-of the span, which must terminate cleanly at the end of a length-prefixed string.
-
 =head2 parse_base128be
 
   $len= $span->parse_base128be;
@@ -227,6 +227,119 @@ by Google Protocol Buffers.  On failure, returns C<undef> and sets L</last_error
 
 Parse the variable-length integer used by ASN.1 DER encoding for the length of an element.
 On failure, returns C<undef> and sets L</last_error>.
+
+=head2 unpack
+
+  my @values= $span->unpack('C/a* N');         # does not change pos
+  my $arrayref= $span->unpack_to_array($format);
+  my @values= $span->parse_packed($format)       # advances pos
+    or die $span->last_error;
+  my $arrayref= $span->parse_packed_to_array($format);
+
+This is like perl's own C<unpack>, for decoding the framing around the secret parts of a
+message.  Integers are returned as plain (non-secret) perl numbers.  Bytes (C<a>) are returned
+as Span objects referring to this span's buffer, so the secret is never copied into a perl
+scalar.
+
+=over
+
+=item Variants
+
+=over
+
+=item unpack
+
+Returns a list.  Does not modify C<pos>.
+
+=item unpack_to_array
+
+Returns an arrayref.  Does not modify C<pos>.
+
+=item parse_packed
+
+Returns a list.  Advances C</pos> on success.
+
+=item parse_packed_to_array
+
+Returns n arrayref.  Advances C</pos> on success.
+
+=back
+
+If the span does not hold the data the format describes, these return an empty list (or
+C<undef> for the C<_to_array> variants), set L</last_error> and L</bytes_needed>, and leave
+L</pos> unchanged.
+They die if the C<$format> is invalid or unsupported.
+
+=item Supported codes
+
+  c  C          signed / unsigned 8-bit
+  s  S          signed / unsigned 16-bit, host byte order
+  l  L          signed / unsigned 32-bit, host byte order
+  q  Q          signed / unsigned 64-bit, host byte order
+  n  N          unsigned 16 / 32-bit big-endian
+  v  V          unsigned 16 / 32-bit little-endian
+  w             variable-length base128, big-endian (perl's BER integer)
+  W             ASN.1 DER length         ** not perl's meaning of 'W' **
+  a             bytes, returned as a Span
+  x             skip a byte
+  ( ... )       group
+
+=item 'W' is the ASN.1 DER length
+
+B<In perl, C<W> means a character value which can be above 255.>  That has no use for a byte
+buffer, so here C<W> is instead the length encoding of ASN.1 DER, the same as
+L</parse_asn1_der_length> and L<Crypt::SecretBuffer/append_asn1_der_length>.  C<W/a*> reads
+the length and contents of a DER element.  It takes no C<< < >> or C<< > >> modifier.
+
+=item Modifiers
+
+C<< < >> and C<< > >> select little-endian or big-endian on C<s S l L q Q> and on groups, as in
+perl.  As an extension, they are also allowed on C<w>: C<< w< >> is the little-endian base128
+used by Google Protocol Buffers, and C<< w> >> is the same as C<w>.
+
+=item Repeat counts
+
+A count of C<N> or C<[N]> repeats the item, or for C<a> and C<x> it is the number of bytes.
+C<*> repeats until the end of the span, and the data must end on a whole item: C<N*> on
+5 bytes fails rather than ignoring the last byte.  On C<a>, C<*> takes the rest of the span.
+
+=item Length or count prefixes with '/'
+
+An integer followed by C</> supplies the count of the next item.  C<N/a*> reads a 32-bit
+length followed by that many bytes, and C<C/(n v)> reads an 8-bit count followed by that many
+groups.  Unlike perl, a length longer than the remaining data is an error instead of
+returning truncated bytes.
+
+=item Not supported
+
+Floating point, strings other than C<a>, C<U>, C<j J i I p P>, C<@ . X>, and C<!> are not
+supported.
+
+=back
+
+On perls with 32-bit integers, 64-bit values which don't fit are returned as L<Math::BigInt>
+objects.
+
+=head2 parse_lenprefixed
+
+  ($str)= $span->parse_lenprefixed         # count=1
+    or croak $span->last_error;
+  @spans= $span->parse_lenprefixed(5);     # count=5
+  @spans= $span->parse_lenprefixed(-1);    # count=as many as available
+
+Parse one or more length-prefixed spans from the start of this span, returning a list of Span
+objects and updating C<pos> if fully successful.  Each length is a variable-length
+Base128-BigEndian integer (C<w> in perl's C<pack>), as written by
+L<Crypt::SecretBuffer/append_lenprefixed>.
+
+This is shorthand for C<< parse_packed("(w/a*)$count") >>, with C<*> for a C<$count> of C<-1>.
+
+If I<all> repetitions succeed, it advances L</pos> of the span it was called on and returns the
+list of Spans.  If I<any> fail (due to early end of span or integer overflow) this returns an
+empty list and sets the L</last_error> attribute.  For C<$count == -1>, the final
+length-prefixed string must end at exactly the end of the span, or it is considered a failure.
+A C<$count> of C<-1> on an empty span succeeds with an empty list, so check L</last_error> to
+tell this apart from failure.
 
 =head2 consume_bom
 
@@ -305,6 +418,16 @@ and the source encoding was a type of unicode, in which case the default is to c
 "wide characters" (which is internally UTF-8).  If you specify UTF-8 here, you will receive
 bytes of UTF-8 rather than perl wide characters.
 
+=item wrap => $integer
+
+When encoding output as C<BASE64> or C<HEX>, insert separators after every
+C<wrap> encoded characters.  Set this to 0 (default) to disable wrapping.
+
+=item wrap_delim => $string
+
+When C<wrap> is enabled, this is the byte string inserted between wrapped
+chunks.  If omitted, wrapping does not insert anything.
+
 =back
 
 =head2 memcmp
@@ -328,7 +451,7 @@ This is B<not> a locale-aware comparison.
 
 =head1 VERSION
 
-version 0.024
+version 0.025
 
 =head1 AUTHOR
 

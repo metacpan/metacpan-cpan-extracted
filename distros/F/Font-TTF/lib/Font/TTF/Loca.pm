@@ -41,6 +41,8 @@ defaults to L<Font::TTF::Glyph>.
 
 use strict;
 use vars qw(@ISA);
+require Font::TTF::Table;
+
 @ISA = qw(Font::TTF::Table);
 
 require Font::TTF::Glyph;
@@ -185,7 +187,7 @@ Martin Hosken L<http://scripts.sil.org/FontUtils>.
 
 =head1 LICENSING
 
-Copyright (c) 1998-2016, SIL International (http://www.sil.org) 
+Copyright (c) 1998-2026, SIL Global (http://www.sil.org) 
 
 This module is released under the terms of the Artistic License 2.0. 
 For details, see the full text of the license in the file LICENSE.

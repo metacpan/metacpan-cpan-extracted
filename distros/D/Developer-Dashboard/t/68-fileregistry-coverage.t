@@ -188,6 +188,18 @@ my $files = Developer::Dashboard::FileRegistry->new( paths => $paths );
     is( $files->remove($target), $target, 'remove is a no-op when the file is already gone' );
 }
 
+# --- remove failure: a path that exists but cannot be unlinked ---------------
+# R531 (item 44, Option B): a directory at the file's path is the
+# deterministic unlink failure. remove must say so by returning undef,
+# while the absent-file case above stays a success returning the path.
+{
+    my $blocked = File::Spec->catfile( $home, 'blocked.txt' );
+    mkdir $blocked or die "Unable to create $blocked: $!";
+    is( $files->remove($blocked), undef, 'remove returns undef when the file exists and the unlink fails' );
+    ok( -d $blocked, 'remove leaves the unremovable path in place' );
+    rmdir $blocked or die "Unable to remove $blocked: $!";
+}
+
 # --- read failure: an existing but unreadable file dies (line 182) ------------
 # This host runs as a non-root user, so a mode-0000 owned file cannot be opened
 # for reading and the failure side of the open is genuinely reachable.

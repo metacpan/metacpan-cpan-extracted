@@ -353,13 +353,12 @@ sub read
                     { $t =~ s/^|::/:/oig; }
                 else
                     { $t =~ s|::|/|oig; }
-                    require "$t.pm";
-                $l->{$tag}{'PARMS'} = $FType->new( INFILE  => $fh,
-                                                                                     OFFSET => $oFeat+$oParms);
-            $l->{$tag}{'PARMS'}->read;
+                require "$t.pm";
+                $l->{$tag}{'PARMS'} = $FType->new( INFILE  => $fh, OFFSET => $oFeat+$oParms);
+                $l->{$tag}{'PARMS'}->read;
           }
-        }               
-        
+        }
+
     }
 
 # Now the script/lang hierarchy
@@ -583,7 +582,7 @@ sub out
     foreach $t (@script)
     {
         $tag = $self->{'SCRIPTS'}{$t};
-        $off = $tag->{' REFTAG'} ? $tag->{$tag->{' REFTAG'}}{' OFFSET'} : $tag->{' OFFSET'};
+        $off = $tag->{' REFTAG'} ? $self->{'SCRIPTS'}{$tag->{' REFTAG'}}{' OFFSET'} : $tag->{' OFFSET'};
         $fh->print(pack("a4n", $t, $off));
     }
 
@@ -1097,7 +1096,7 @@ sub read_context
         { push (@subst, $self->read_cover(TTF_Unpack('S', substr($dat, $i << 1, 2)),
                                 $loc, $lookup, $fh, 1)); }
         for ($i = 0; $i < $count; $i++)
-        { push (@srec, [TTF_Unpack('S2', substr($dat, ($count << 1) + ($i << 2), 4))]); }
+        { push (@srec, [TTF_Unpack('S2', substr($dat, ($cover << 1) + ($i << 2), 4))]); }
         $lookup->{'RULES'} = [[{'ACTION' => [@srec], 'MATCH' => [@subst]}]];
         $lookup->{'ACTION_TYPE'} = 'l';
         $lookup->{'MATCH_TYPE'} = 'o';
@@ -1334,7 +1333,7 @@ Martin Hosken L<http://scripts.sil.org/FontUtils>.
 
 =head1 LICENSING
 
-Copyright (c) 1998-2016, SIL International (http://www.sil.org) 
+Copyright (c) 1998-2026, SIL Global (http://www.sil.org) 
 
 This module is released under the terms of the Artistic License 2.0. 
 For details, see the full text of the license in the file LICENSE.

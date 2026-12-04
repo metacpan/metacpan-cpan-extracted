@@ -107,7 +107,8 @@ Retrieves metadata for a given predicate name and optional arity.
 
 Returns a JSON-serializable schema description of the program, including name,
 version, description, and an array of predicate specifications.
-Accepts optional C<include_stdlib => 0/1> (defaults to 1).
+Accepts optional C<include_stdlib =E<gt> 0/1> (defaults to 1) and
+C<include_private =E<gt> 0/1> (defaults to 0).
 
 =head2 query_data
 
@@ -180,7 +181,9 @@ sub set_predicate_metadata ($self, $name, $arity_or_meta = undef, $meta = undef)
     } elsif (ref($arity_or_meta) eq 'HASH') {
         $meta  = $arity_or_meta;
         $arity = $meta->{arity};
-        if (!defined $arity && $meta->{args} && ref($meta->{args}) eq 'ARRAY') {
+        if (   !defined $arity
+            && $meta->{args}
+            && ref($meta->{args}) eq 'ARRAY') {
             $arity = scalar(@{ $meta->{args} });
         }
         $arity //= '*';
@@ -205,11 +208,15 @@ sub set_predicate_metadata ($self, $name, $arity_or_meta = undef, $meta = undef)
     }
 
     # Normalize ground_required
-    if (exists $meta->{ground_required} && ref($meta->{ground_required}) eq 'ARRAY') {
+    if (exists $meta->{ground_required}
+        && ref($meta->{ground_required}) eq 'ARRAY') {
         $meta->{ground_required} = [@{ $meta->{ground_required} }];
     } else {
         $meta->{ground_required} = [];
     }
+
+    # Normalize private flag
+    $meta->{private} = $meta->{private} ? 1 : 0;
 
     my $key = "$name/$arity";
     $self->{predicate_metadata}{$key} = $meta;
@@ -261,8 +268,11 @@ sub _collect_known_predicate_keys ($self) {
             my $pname   = $1;
             my @matches = grep {m{\A\Q$pname\E/\d+\z}x} keys %known_keys;
             if (!@matches) {
-                my $m  = $self->{predicate_metadata}{$k};
-                my $ar = ($m->{args} && ref($m->{args}) eq 'ARRAY') ? scalar(@{ $m->{args} }) : 0;
+                my $m = $self->{predicate_metadata}{$k};
+                my $ar =
+                    ($m->{args} && ref($m->{args}) eq 'ARRAY')
+                    ? scalar(@{ $m->{args} })
+                    : 0;
                 $known_keys{"$pname/$ar"} = 1;
             }
         }
@@ -278,12 +288,15 @@ sub _detect_predicate_kind_and_mutability ($self, $key, $meta) {
     if (exists $self->{generators}{$key}) {
         $kind    = 'generator';
         $mutable = 0;
-    } elsif (exists $self->{active_predicates}{$key} && @{ $self->{active_predicates}{$key} }) {
+    } elsif (exists $self->{active_predicates}{$key}
+        && @{ $self->{active_predicates}{$key} }) {
         my $clauses   = $self->{active_predicates}{$key};
         my $all_facts = 1;
         for my $clause (@$clauses) {
             my $body = $clause->body;
-            if (defined $body && blessed($body) && !$body->isa('Logic::Relational::Goal::True')) {
+            if (   defined $body
+                && blessed($body)
+                && !$body->isa('Logic::Relational::Goal::True')) {
                 $all_facts = 0;
                 last;
             }
@@ -302,21 +315,28 @@ sub _detect_predicate_kind_and_mutability ($self, $key, $meta) {
     return ($kind, $mutable);
 }
 
-sub _build_predicate_descriptor ($self, $key, $include_stdlib) {
+sub _build_predicate_descriptor ($self, $key, $opts = {}) {
     my ($pname, $arity) = split('/', $key, 2);
     $arity = int($arity);
 
+    my $include_stdlib  = $opts->{include_stdlib}  // 1;
+    my $include_private = $opts->{include_private} // 0;
+
     my $meta       = $self->predicate_metadata($pname, $arity) // {};
     my $is_builtin = $meta->{builtin} ? 1 : 0;
+    my $is_private = $meta->{private} ? 1 : 0;
 
-    return undef if !$include_stdlib && $is_builtin;
+    return undef if !$include_stdlib  && $is_builtin;
+    return undef if !$include_private && $is_private;
 
     my ($kind, $mutable) = $self->_detect_predicate_kind_and_mutability($key, $meta);
 
     my $desc = $meta->{description} // $meta->{doc} // '';
 
     my @args_meta;
-    if (exists $meta->{args} && ref($meta->{args}) eq 'ARRAY' && @{ $meta->{args} }) {
+    if (   exists $meta->{args}
+        && ref($meta->{args}) eq 'ARRAY'
+        && @{ $meta->{args} }) {
         @args_meta = map {+{%$_}} @{ $meta->{args} };
     } else {
         @args_meta = map {+{ name => "arg$_" }} 0 .. ($arity - 1);
@@ -331,6 +351,7 @@ sub _build_predicate_descriptor ($self, $key, $include_stdlib) {
         kind            => $kind,
         mutable         => $mutable    ? JSON::PP::true() : JSON::PP::false(),
         builtin         => $is_builtin ? JSON::PP::true() : JSON::PP::false(),
+        private         => $is_private ? JSON::PP::true() : JSON::PP::false(),
         description     => $desc,
         args            => \@args_meta,
         ground_required => \@ground_required,
@@ -341,12 +362,15 @@ sub _build_predicate_descriptor ($self, $key, $include_stdlib) {
 sub describe ($self, %opts) {
     require JSON::PP;
 
-    my $include_stdlib = $opts{include_stdlib} // 1;
-    my %known_keys     = $self->_collect_known_predicate_keys;
+    my $desc_opts = {
+        include_stdlib  => $opts{include_stdlib}  // 1,
+        include_private => $opts{include_private} // 0,
+    };
+    my %known_keys = $self->_collect_known_predicate_keys;
 
     my @pred_descriptors;
     for my $key (keys %known_keys) {
-        my $desc = $self->_build_predicate_descriptor($key, $include_stdlib);
+        my $desc = $self->_build_predicate_descriptor($key, $desc_opts);
         push @pred_descriptors, $desc if defined $desc;
     }
 

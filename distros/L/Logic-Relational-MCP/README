@@ -1,4 +1,4 @@
-Logic-Relational-MCP (v0.10)
+Logic-Relational-MCP (v0.11)
 
 Model Context Protocol (MCP) server for Logic::Relational knowledge bases. 
 Expose any Logic::Relational (>= 0.04) program to LLMs (Claude Desktop,

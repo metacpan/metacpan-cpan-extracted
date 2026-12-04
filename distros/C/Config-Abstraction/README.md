@@ -4,7 +4,7 @@ Config::Abstraction - Merge and manage configuration data from different sources
 
 ## Version
 
-Version 0.44
+Version 0.45
 
 ## Synopsis
 
@@ -594,6 +594,32 @@ Options:
     a reference to an array,
     or a filename.
 
+- `merge_arrays`
+
+    How two lists for the same key are combined when a later source overrides an
+    earlier one.  With the default, `'prepend'`, the overriding list's elements
+    come first and the base list's follow, which is the order `Hash::Merge` has
+    always produced.  Set it to `'append'` to keep the base list in order and add
+    the overriding elements at the end:
+
+    ```perl
+    # base.yaml:  plugins: [auth, cache]
+    # local.yaml: plugins: [debug]
+    my $config = Config::Abstraction->new(
+        config_dirs  => ['config'],
+        merge_arrays => 'append',
+    );
+    # plugins is [auth, cache, debug] instead of [debug, auth, cache]
+    ```
+
+    The policy applies wherever two sources are merged by key: `data`, the
+    `data_handle` text, each configuration file tier (remote ones too) and
+    included files.  An included file is merged under the file that includes it,
+    so with `'append'` its elements come before the including file's.  A value
+    from an environment variable or a command-line argument is a single scalar, so
+    it replaces the list rather than extending it.  `merge_defaults()` is not
+    affected.  Any value other than `'prepend'` or `'append'` croaks.
+
 - `path`
 
     A synonym of `config_dirs`.
@@ -818,6 +844,7 @@ include_dirs        -- SCALAR | ARRAYREF -- extra directories includes may read
 include_max_depth   -- INTEGER  -- deepest include nesting (default 10)
 interpolate         -- BOOLEAN  -- expand ${...} references (default 0)
 interpolate_strict  -- BOOLEAN  -- croak on an unresolved reference (default 1)
+merge_arrays        -- SCALAR   -- array policy: 'prepend' (default) or 'append'
 required            -- BOOLEAN  -- croak when no configuration is found (default 0)
 ```
 
@@ -838,6 +865,7 @@ carps    data_handle text that is not a configuration hash
 croaks   no configuration found: the files and directories searched
          (when required is true)
 croaks   invalid environment name
+croaks   invalid merge_arrays value
 croaks   an include outside the permitted directories, a circular include,
          or includes nested more than include_max_depth deep
 croaks   an unresolved, circular or non-scalar ${...} reference (when

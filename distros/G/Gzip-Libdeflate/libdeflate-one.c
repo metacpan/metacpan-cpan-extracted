@@ -23,7 +23,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.26/lib/adler32.c */
+/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.27/lib/adler32.c */
 
 
 /* #include "lib_common.h" */
@@ -74,8 +74,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -279,6 +279,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -401,6 +402,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -412,6 +418,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -498,6 +533,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -526,7 +562,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -538,7 +574,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -553,7 +589,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -571,12 +607,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -602,6 +638,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -898,6 +937,20 @@ rbit32(u32 v)
 
 #endif 
 
+
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
 
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
@@ -1067,8 +1120,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -1272,6 +1325,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -1394,6 +1448,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -1405,6 +1464,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -1491,6 +1579,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -1519,7 +1608,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -1531,7 +1620,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -1546,7 +1635,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -1564,12 +1653,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -1595,6 +1684,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -1892,6 +1984,20 @@ rbit32(u32 v)
 #endif 
 
 
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
+
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
 
@@ -1952,22 +2058,48 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 #define ARM_CPU_FEATURE_SHA3		(1 << 4)
 #define ARM_CPU_FEATURE_DOTPROD		(1 << 5)
 
+
+
+#if defined(__APPLE__) && !defined(FREESTANDING)
+#  include <TargetConditionals.h>
+#endif
+#if defined(TEST_SUPPORT__DO_NOT_USE) || \
+	(defined(__linux__) && defined(ARCH_ARM64))
+#  define HAVE_PREFER_PMULL(features)	\
+	((features) & ARM_CPU_FEATURE_PREFER_PMULL)
+#  define HAVE_PREFER_PMULL_STATIC	0
+#elif defined(__APPLE__) && !defined(FREESTANDING) && TARGET_OS_OSX
+#  define HAVE_PREFER_PMULL(features)	1
+#  define HAVE_PREFER_PMULL_STATIC	1
+#else
+#  define HAVE_PREFER_PMULL(features)	0
+#  define HAVE_PREFER_PMULL_STATIC	1
+#endif
+
+
 #if !defined(FREESTANDING) && \
+    !(defined(__ARM_NEON) && defined(__ARM_FEATURE_CRYPTO) && \
+      defined(__ARM_FEATURE_CRC32) && defined(__ARM_FEATURE_SHA3) && \
+      defined(__ARM_FEATURE_DOTPROD) && HAVE_PREFER_PMULL_STATIC) && \
     (defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)) && \
     (defined(__linux__) || \
      (defined(__APPLE__) && defined(ARCH_ARM64)) || \
      (defined(_WIN32) && defined(ARCH_ARM64)))
 
 #  define ARM_CPU_FEATURES_KNOWN	(1U << 31)
-extern volatile u32 libdeflate_arm_cpu_features;
+extern LIBDEFLATE_ATOMIC(u32) libdeflate_arm_cpu_features;
 
 void libdeflate_init_arm_cpu_features(void);
 
 static inline u32 get_arm_cpu_features(void)
 {
-	if (libdeflate_arm_cpu_features == 0)
+	u32 features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_arm_cpu_features);
+
+	if (features == 0) {
 		libdeflate_init_arm_cpu_features();
-	return libdeflate_arm_cpu_features;
+		features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_arm_cpu_features);
+	}
+	return features;
 }
 #else
 static inline u32 get_arm_cpu_features(void) { return 0; }
@@ -1993,8 +2125,10 @@ static inline u32 get_arm_cpu_features(void) { return 0; }
 
 #ifdef __ARM_FEATURE_CRYPTO
 #  define HAVE_PMULL(features)	1
+#  define HAVE_PMULL_NATIVE	1
 #else
 #  define HAVE_PMULL(features)	((features) & ARM_CPU_FEATURE_PMULL)
+#  define HAVE_PMULL_NATIVE	0
 #endif
 #if defined(ARCH_ARM64) && HAVE_NEON_INTRIN && \
 	(GCC_PREREQ(7, 1) || defined(__clang__) || defined(_MSC_VER)) && \
@@ -2461,8 +2595,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -2666,6 +2800,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -2788,6 +2923,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -2799,6 +2939,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -2885,6 +3054,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -2913,7 +3083,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -2925,7 +3095,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -2940,7 +3110,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -2958,12 +3128,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -2989,6 +3159,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -3286,6 +3459,20 @@ rbit32(u32 v)
 #endif 
 
 
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
+
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
 
@@ -3342,6 +3529,7 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 #define X86_CPU_FEATURE_PCLMULQDQ	(1 << 1)
 #define X86_CPU_FEATURE_AVX		(1 << 2)
 #define X86_CPU_FEATURE_AVX2		(1 << 3)
+
 #define X86_CPU_FEATURE_BMI2		(1 << 4)
 
 #define X86_CPU_FEATURE_ZMM		(1 << 5)
@@ -3354,15 +3542,19 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 #if defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)
 
 #  define X86_CPU_FEATURES_KNOWN	(1U << 31)
-extern volatile u32 libdeflate_x86_cpu_features;
+extern LIBDEFLATE_ATOMIC(u32) libdeflate_x86_cpu_features;
 
 void libdeflate_init_x86_cpu_features(void);
 
 static inline u32 get_x86_cpu_features(void)
 {
-	if (libdeflate_x86_cpu_features == 0)
+	u32 features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_x86_cpu_features);
+
+	if (features == 0) {
 		libdeflate_init_x86_cpu_features();
-	return libdeflate_x86_cpu_features;
+		features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_x86_cpu_features);
+	}
+	return features;
 }
 
 #  include <immintrin.h>
@@ -3372,6 +3564,7 @@ static inline u32 get_x86_cpu_features(void)
 #    include <wmmintrin.h>
 #    include <avxintrin.h>
 #    include <avx2intrin.h>
+#    include <bmi2intrin.h>
 #    include <avx512fintrin.h>
 #    include <avx512bwintrin.h>
 #    include <avx512vlintrin.h>
@@ -3408,8 +3601,10 @@ static inline u32 get_x86_cpu_features(void) { return 0; }
 #if (defined(__PCLMUL__) && defined(__SSE4_1__)) || \
 	(defined(_MSC_VER) && defined(__AVX2__))
 #  define HAVE_PCLMULQDQ(features)	1
+#  define HAVE_PCLMULQDQ_NATIVE		1
 #else
 #  define HAVE_PCLMULQDQ(features)	((features) & X86_CPU_FEATURE_PCLMULQDQ)
+#  define HAVE_PCLMULQDQ_NATIVE		0
 #endif
 
 #ifdef __AVX__
@@ -3424,7 +3619,9 @@ static inline u32 get_x86_cpu_features(void) { return 0; }
 #  define HAVE_AVX2(features)		((features) & X86_CPU_FEATURE_AVX2)
 #endif
 
-#if defined(__BMI2__) || (defined(_MSC_VER) && defined(__AVX2__))
+
+#if (defined(__BMI2__) && defined(__BMI__) && defined(__LZCNT__) &&  \
+     defined(__SSSE3__)) || (defined(_MSC_VER) && defined(__AVX2__))
 #  define HAVE_BMI2(features)		1
 #  define HAVE_BMI2_NATIVE		1
 #else
@@ -3487,6 +3684,8 @@ static inline u32 get_x86_cpu_features(void) { return 0; }
 #  define VADD8(a, b)		_mm_add_epi8((a), (b))
 #  define VADD16(a, b)		_mm_add_epi16((a), (b))
 #  define VADD32(a, b)		_mm_add_epi32((a), (b))
+#  define VANDNOT(a, b)		_mm_andnot_si128((a), (b))
+#  define VCMPGT8(a, b)		_mm_cmpgt_epi8((a), (b))
 #  if USE_AVX512
 #    define VDPBUSD(a, b, c)	_mm_dpbusd_epi32((a), (b), (c))
 #  else
@@ -3511,6 +3710,8 @@ static inline u32 get_x86_cpu_features(void) { return 0; }
 #  define VADD8(a, b)		_mm256_add_epi8((a), (b))
 #  define VADD16(a, b)		_mm256_add_epi16((a), (b))
 #  define VADD32(a, b)		_mm256_add_epi32((a), (b))
+#  define VANDNOT(a, b)		_mm256_andnot_si256((a), (b))
+#  define VCMPGT8(a, b)		_mm256_cmpgt_epi8((a), (b))
 #  if USE_AVX512
 #    define VDPBUSD(a, b, c)	_mm256_dpbusd_epi32((a), (b), (c))
 #  else
@@ -3645,6 +3846,21 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 	u32 s1 = adler & 0xFFFF;
 	u32 s2 = adler >> 16;
 
+#if USE_VNNI && !USE_AVX512
+	
+	if (len < VL) {
+		if (len) {
+			do {
+				s1 += *p++;
+				s2 += s1;
+			} while (--len);
+			s1 %= DIVISOR;
+			s2 %= DIVISOR;
+		}
+		return (s2 << 16) | s1;
+	}
+#endif
+
 	
 	if (unlikely(len > 65536 && ((uintptr_t)p & (VL-1)))) {
 		do {
@@ -3768,8 +3984,9 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 		#if USE_AVX512
 			data = VMASKZ_LOADU((mask_t)-1 >> (VL - n), p);
 		#else
-			data = zeroes;
-			memcpy(&data, p, n);
+			mults = VLOAD(raw_mults);
+			data = VANDNOT(VCMPGT8(mults, VSET1_8(n)),
+				       VLOADU(p + n - VL));
 		#endif
 			v_s1 = VDPBUSD(v_s1, data, ones);
 			v_s2 = VDPBUSD(v_s2, data, mults);
@@ -3848,6 +4065,8 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 #undef VADD8
 #undef VADD16
 #undef VADD32
+#undef VANDNOT
+#undef VCMPGT8
 #undef VDPBUSD
 #undef VLOAD
 #undef VLOADU
@@ -3887,6 +4106,8 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 #  define VADD8(a, b)		_mm_add_epi8((a), (b))
 #  define VADD16(a, b)		_mm_add_epi16((a), (b))
 #  define VADD32(a, b)		_mm_add_epi32((a), (b))
+#  define VANDNOT(a, b)		_mm_andnot_si128((a), (b))
+#  define VCMPGT8(a, b)		_mm_cmpgt_epi8((a), (b))
 #  if USE_AVX512
 #    define VDPBUSD(a, b, c)	_mm_dpbusd_epi32((a), (b), (c))
 #  else
@@ -3911,6 +4132,8 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 #  define VADD8(a, b)		_mm256_add_epi8((a), (b))
 #  define VADD16(a, b)		_mm256_add_epi16((a), (b))
 #  define VADD32(a, b)		_mm256_add_epi32((a), (b))
+#  define VANDNOT(a, b)		_mm256_andnot_si256((a), (b))
+#  define VCMPGT8(a, b)		_mm256_cmpgt_epi8((a), (b))
 #  if USE_AVX512
 #    define VDPBUSD(a, b, c)	_mm256_dpbusd_epi32((a), (b), (c))
 #  else
@@ -4045,6 +4268,21 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 	u32 s1 = adler & 0xFFFF;
 	u32 s2 = adler >> 16;
 
+#if USE_VNNI && !USE_AVX512
+	
+	if (len < VL) {
+		if (len) {
+			do {
+				s1 += *p++;
+				s2 += s1;
+			} while (--len);
+			s1 %= DIVISOR;
+			s2 %= DIVISOR;
+		}
+		return (s2 << 16) | s1;
+	}
+#endif
+
 	
 	if (unlikely(len > 65536 && ((uintptr_t)p & (VL-1)))) {
 		do {
@@ -4168,8 +4406,9 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 		#if USE_AVX512
 			data = VMASKZ_LOADU((mask_t)-1 >> (VL - n), p);
 		#else
-			data = zeroes;
-			memcpy(&data, p, n);
+			mults = VLOAD(raw_mults);
+			data = VANDNOT(VCMPGT8(mults, VSET1_8(n)),
+				       VLOADU(p + n - VL));
 		#endif
 			v_s1 = VDPBUSD(v_s1, data, ones);
 			v_s2 = VDPBUSD(v_s2, data, mults);
@@ -4248,6 +4487,8 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 #undef VADD8
 #undef VADD16
 #undef VADD32
+#undef VANDNOT
+#undef VCMPGT8
 #undef VDPBUSD
 #undef VLOAD
 #undef VLOADU
@@ -4291,6 +4532,8 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 #  define VADD8(a, b)		_mm_add_epi8((a), (b))
 #  define VADD16(a, b)		_mm_add_epi16((a), (b))
 #  define VADD32(a, b)		_mm_add_epi32((a), (b))
+#  define VANDNOT(a, b)		_mm_andnot_si128((a), (b))
+#  define VCMPGT8(a, b)		_mm_cmpgt_epi8((a), (b))
 #  if USE_AVX512
 #    define VDPBUSD(a, b, c)	_mm_dpbusd_epi32((a), (b), (c))
 #  else
@@ -4315,6 +4558,8 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 #  define VADD8(a, b)		_mm256_add_epi8((a), (b))
 #  define VADD16(a, b)		_mm256_add_epi16((a), (b))
 #  define VADD32(a, b)		_mm256_add_epi32((a), (b))
+#  define VANDNOT(a, b)		_mm256_andnot_si256((a), (b))
+#  define VCMPGT8(a, b)		_mm256_cmpgt_epi8((a), (b))
 #  if USE_AVX512
 #    define VDPBUSD(a, b, c)	_mm256_dpbusd_epi32((a), (b), (c))
 #  else
@@ -4449,6 +4694,21 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 	u32 s1 = adler & 0xFFFF;
 	u32 s2 = adler >> 16;
 
+#if USE_VNNI && !USE_AVX512
+	
+	if (len < VL) {
+		if (len) {
+			do {
+				s1 += *p++;
+				s2 += s1;
+			} while (--len);
+			s1 %= DIVISOR;
+			s2 %= DIVISOR;
+		}
+		return (s2 << 16) | s1;
+	}
+#endif
+
 	
 	if (unlikely(len > 65536 && ((uintptr_t)p & (VL-1)))) {
 		do {
@@ -4572,8 +4832,9 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 		#if USE_AVX512
 			data = VMASKZ_LOADU((mask_t)-1 >> (VL - n), p);
 		#else
-			data = zeroes;
-			memcpy(&data, p, n);
+			mults = VLOAD(raw_mults);
+			data = VANDNOT(VCMPGT8(mults, VSET1_8(n)),
+				       VLOADU(p + n - VL));
 		#endif
 			v_s1 = VDPBUSD(v_s1, data, ones);
 			v_s2 = VDPBUSD(v_s2, data, mults);
@@ -4652,6 +4913,8 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 #undef VADD8
 #undef VADD16
 #undef VADD32
+#undef VANDNOT
+#undef VCMPGT8
 #undef VDPBUSD
 #undef VLOAD
 #undef VLOADU
@@ -4696,6 +4959,8 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 #  define VADD8(a, b)		_mm_add_epi8((a), (b))
 #  define VADD16(a, b)		_mm_add_epi16((a), (b))
 #  define VADD32(a, b)		_mm_add_epi32((a), (b))
+#  define VANDNOT(a, b)		_mm_andnot_si128((a), (b))
+#  define VCMPGT8(a, b)		_mm_cmpgt_epi8((a), (b))
 #  if USE_AVX512
 #    define VDPBUSD(a, b, c)	_mm_dpbusd_epi32((a), (b), (c))
 #  else
@@ -4720,6 +4985,8 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 #  define VADD8(a, b)		_mm256_add_epi8((a), (b))
 #  define VADD16(a, b)		_mm256_add_epi16((a), (b))
 #  define VADD32(a, b)		_mm256_add_epi32((a), (b))
+#  define VANDNOT(a, b)		_mm256_andnot_si256((a), (b))
+#  define VCMPGT8(a, b)		_mm256_cmpgt_epi8((a), (b))
 #  if USE_AVX512
 #    define VDPBUSD(a, b, c)	_mm256_dpbusd_epi32((a), (b), (c))
 #  else
@@ -4854,6 +5121,21 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 	u32 s1 = adler & 0xFFFF;
 	u32 s2 = adler >> 16;
 
+#if USE_VNNI && !USE_AVX512
+	
+	if (len < VL) {
+		if (len) {
+			do {
+				s1 += *p++;
+				s2 += s1;
+			} while (--len);
+			s1 %= DIVISOR;
+			s2 %= DIVISOR;
+		}
+		return (s2 << 16) | s1;
+	}
+#endif
+
 	
 	if (unlikely(len > 65536 && ((uintptr_t)p & (VL-1)))) {
 		do {
@@ -4977,8 +5259,9 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 		#if USE_AVX512
 			data = VMASKZ_LOADU((mask_t)-1 >> (VL - n), p);
 		#else
-			data = zeroes;
-			memcpy(&data, p, n);
+			mults = VLOAD(raw_mults);
+			data = VANDNOT(VCMPGT8(mults, VSET1_8(n)),
+				       VLOADU(p + n - VL));
 		#endif
 			v_s1 = VDPBUSD(v_s1, data, ones);
 			v_s2 = VDPBUSD(v_s2, data, mults);
@@ -5057,6 +5340,8 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 #undef VADD8
 #undef VADD16
 #undef VADD32
+#undef VANDNOT
+#undef VCMPGT8
 #undef VDPBUSD
 #undef VLOAD
 #undef VLOADU
@@ -5097,6 +5382,8 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 #  define VADD8(a, b)		_mm_add_epi8((a), (b))
 #  define VADD16(a, b)		_mm_add_epi16((a), (b))
 #  define VADD32(a, b)		_mm_add_epi32((a), (b))
+#  define VANDNOT(a, b)		_mm_andnot_si128((a), (b))
+#  define VCMPGT8(a, b)		_mm_cmpgt_epi8((a), (b))
 #  if USE_AVX512
 #    define VDPBUSD(a, b, c)	_mm_dpbusd_epi32((a), (b), (c))
 #  else
@@ -5121,6 +5408,8 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 #  define VADD8(a, b)		_mm256_add_epi8((a), (b))
 #  define VADD16(a, b)		_mm256_add_epi16((a), (b))
 #  define VADD32(a, b)		_mm256_add_epi32((a), (b))
+#  define VANDNOT(a, b)		_mm256_andnot_si256((a), (b))
+#  define VCMPGT8(a, b)		_mm256_cmpgt_epi8((a), (b))
 #  if USE_AVX512
 #    define VDPBUSD(a, b, c)	_mm256_dpbusd_epi32((a), (b), (c))
 #  else
@@ -5255,6 +5544,21 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 	u32 s1 = adler & 0xFFFF;
 	u32 s2 = adler >> 16;
 
+#if USE_VNNI && !USE_AVX512
+	
+	if (len < VL) {
+		if (len) {
+			do {
+				s1 += *p++;
+				s2 += s1;
+			} while (--len);
+			s1 %= DIVISOR;
+			s2 %= DIVISOR;
+		}
+		return (s2 << 16) | s1;
+	}
+#endif
+
 	
 	if (unlikely(len > 65536 && ((uintptr_t)p & (VL-1)))) {
 		do {
@@ -5378,8 +5682,9 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 		#if USE_AVX512
 			data = VMASKZ_LOADU((mask_t)-1 >> (VL - n), p);
 		#else
-			data = zeroes;
-			memcpy(&data, p, n);
+			mults = VLOAD(raw_mults);
+			data = VANDNOT(VCMPGT8(mults, VSET1_8(n)),
+				       VLOADU(p + n - VL));
 		#endif
 			v_s1 = VDPBUSD(v_s1, data, ones);
 			v_s2 = VDPBUSD(v_s2, data, mults);
@@ -5458,6 +5763,8 @@ ADD_SUFFIX(adler32_x86)(u32 adler, const u8 *p, size_t len)
 #undef VADD8
 #undef VADD16
 #undef VADD32
+#undef VANDNOT
+#undef VCMPGT8
 #undef VDPBUSD
 #undef VLOAD
 #undef VLOADU
@@ -5522,7 +5829,7 @@ arch_select_adler32_func(void)
 #ifdef arch_select_adler32_func
 static u32 adler32_dispatch_adler32(u32 adler, const u8 *p, size_t len);
 
-static volatile adler32_func_t adler32_impl = adler32_dispatch_adler32;
+static LIBDEFLATE_ATOMIC(adler32_func_t) adler32_func = adler32_dispatch_adler32;
 
 
 static u32 adler32_dispatch_adler32(u32 adler, const u8 *p, size_t len)
@@ -5532,12 +5839,13 @@ static u32 adler32_dispatch_adler32(u32 adler, const u8 *p, size_t len)
 	if (f == NULL)
 		f = DEFAULT_IMPL;
 
-	adler32_impl = f;
+	LIBDEFLATE_ATOMIC_STORE_RELAXED(&adler32_func, f);
 	return f(adler, p, len);
 }
+#  define adler32_impl LIBDEFLATE_ATOMIC_LOAD_RELAXED(&adler32_func)
 #else
 
-#define adler32_impl DEFAULT_IMPL
+#  define adler32_impl DEFAULT_IMPL
 #endif
 
 LIBDEFLATEAPI u32
@@ -5547,7 +5855,7 @@ libdeflate_adler32(u32 adler, const void *buffer, size_t len)
 		return 1;
 	return adler32_impl(adler, buffer, len);
 }
-/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.26/lib/crc32.c */
+/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.27/lib/crc32.c */
 
 
 
@@ -5600,8 +5908,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -5805,6 +6113,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -5927,6 +6236,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -5938,6 +6252,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -6024,6 +6367,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -6052,7 +6396,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -6064,7 +6408,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -6079,7 +6423,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -6097,12 +6441,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -6128,6 +6472,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -6424,6 +6771,20 @@ rbit32(u32 v)
 
 #endif 
 
+
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
 
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
@@ -7437,14 +7798,12 @@ static const u32 crc32_slice8_table[] MAYBE_UNUSED = {
 static u32 MAYBE_UNUSED
 crc32_slice8(u32 crc, const u8 *p, size_t len)
 {
-	const u8 * const end = p + len;
-	const u8 *end64;
+	while (len && ((uintptr_t)p & 7)) {
+		crc = (crc >> 8) ^ crc32_slice8_table[(u8)crc ^ *p++];
+		len--;
+	}
 
-	for (; ((uintptr_t)p & 7) && p != end; p++)
-		crc = (crc >> 8) ^ crc32_slice8_table[(u8)crc ^ *p];
-
-	end64 = p + ((end - p) & ~7);
-	for (; p != end64; p += 8) {
+	while (len >= 8) {
 		u32 v1 = le32_bswap(*(const u32 *)(p + 0));
 		u32 v2 = le32_bswap(*(const u32 *)(p + 4));
 
@@ -7456,24 +7815,21 @@ crc32_slice8(u32 crc, const u8 *p, size_t len)
 		      crc32_slice8_table[0x200 + (u8)(v2 >> 8)] ^
 		      crc32_slice8_table[0x100 + (u8)(v2 >> 16)] ^
 		      crc32_slice8_table[0x000 + (u8)(v2 >> 24)];
+		p += 8;
+		len -= 8;
 	}
 
-	for (; p != end; p++)
-		crc = (crc >> 8) ^ crc32_slice8_table[(u8)crc ^ *p];
+	while (len) {
+		crc = (crc >> 8) ^ crc32_slice8_table[(u8)crc ^ *p++];
+		len--;
+	}
 
 	return crc;
 }
 
 
 static forceinline u32 MAYBE_UNUSED
-crc32_slice1(u32 crc, const u8 *p, size_t len)
-{
-	size_t i;
-
-	for (i = 0; i < len; i++)
-		crc = (crc >> 8) ^ crc32_slice1_table[(u8)crc ^ p[i]];
-	return crc;
-}
+crc32_slice1(u32 crc, const u8 *p, size_t len);
 
 
 #undef DEFAULT_IMPL
@@ -7540,8 +7896,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -7745,6 +8101,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -7867,6 +8224,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -7878,6 +8240,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -7964,6 +8355,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -7992,7 +8384,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -8004,7 +8396,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -8019,7 +8411,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -8037,12 +8429,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -8068,6 +8460,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -8365,6 +8760,20 @@ rbit32(u32 v)
 #endif 
 
 
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
+
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
 
@@ -8425,22 +8834,48 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 #define ARM_CPU_FEATURE_SHA3		(1 << 4)
 #define ARM_CPU_FEATURE_DOTPROD		(1 << 5)
 
+
+
+#if defined(__APPLE__) && !defined(FREESTANDING)
+#  include <TargetConditionals.h>
+#endif
+#if defined(TEST_SUPPORT__DO_NOT_USE) || \
+	(defined(__linux__) && defined(ARCH_ARM64))
+#  define HAVE_PREFER_PMULL(features)	\
+	((features) & ARM_CPU_FEATURE_PREFER_PMULL)
+#  define HAVE_PREFER_PMULL_STATIC	0
+#elif defined(__APPLE__) && !defined(FREESTANDING) && TARGET_OS_OSX
+#  define HAVE_PREFER_PMULL(features)	1
+#  define HAVE_PREFER_PMULL_STATIC	1
+#else
+#  define HAVE_PREFER_PMULL(features)	0
+#  define HAVE_PREFER_PMULL_STATIC	1
+#endif
+
+
 #if !defined(FREESTANDING) && \
+    !(defined(__ARM_NEON) && defined(__ARM_FEATURE_CRYPTO) && \
+      defined(__ARM_FEATURE_CRC32) && defined(__ARM_FEATURE_SHA3) && \
+      defined(__ARM_FEATURE_DOTPROD) && HAVE_PREFER_PMULL_STATIC) && \
     (defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)) && \
     (defined(__linux__) || \
      (defined(__APPLE__) && defined(ARCH_ARM64)) || \
      (defined(_WIN32) && defined(ARCH_ARM64)))
 
 #  define ARM_CPU_FEATURES_KNOWN	(1U << 31)
-extern volatile u32 libdeflate_arm_cpu_features;
+extern LIBDEFLATE_ATOMIC(u32) libdeflate_arm_cpu_features;
 
 void libdeflate_init_arm_cpu_features(void);
 
 static inline u32 get_arm_cpu_features(void)
 {
-	if (libdeflate_arm_cpu_features == 0)
+	u32 features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_arm_cpu_features);
+
+	if (features == 0) {
 		libdeflate_init_arm_cpu_features();
-	return libdeflate_arm_cpu_features;
+		features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_arm_cpu_features);
+	}
+	return features;
 }
 #else
 static inline u32 get_arm_cpu_features(void) { return 0; }
@@ -8466,8 +8901,10 @@ static inline u32 get_arm_cpu_features(void) { return 0; }
 
 #ifdef __ARM_FEATURE_CRYPTO
 #  define HAVE_PMULL(features)	1
+#  define HAVE_PMULL_NATIVE	1
 #else
 #  define HAVE_PMULL(features)	((features) & ARM_CPU_FEATURE_PMULL)
+#  define HAVE_PMULL_NATIVE	0
 #endif
 #if defined(ARCH_ARM64) && HAVE_NEON_INTRIN && \
 	(GCC_PREREQ(7, 1) || defined(__clang__) || defined(_MSC_VER)) && \
@@ -9693,18 +10130,22 @@ tail:
 
 #endif
 
+#if defined(crc32_arm_pmullx4) && HAVE_PMULL_NATIVE
+#  define DEFAULT_IMPL	crc32_arm_pmullx4
+#endif
+
 static inline crc32_func_t
 arch_select_crc32_func(void)
 {
 	const u32 features MAYBE_UNUSED = get_arm_cpu_features();
 
 #ifdef crc32_arm_pmullx12_crc_eor3
-	if ((features & ARM_CPU_FEATURE_PREFER_PMULL) &&
+	if (HAVE_PREFER_PMULL(features) &&
 	    HAVE_PMULL(features) && HAVE_CRC32(features) && HAVE_SHA3(features))
 		return crc32_arm_pmullx12_crc_eor3;
 #endif
 #ifdef crc32_arm_pmullx12_crc
-	if ((features & ARM_CPU_FEATURE_PREFER_PMULL) &&
+	if (HAVE_PREFER_PMULL(features) &&
 	    HAVE_PMULL(features) && HAVE_CRC32(features))
 		return crc32_arm_pmullx12_crc;
 #endif
@@ -9787,8 +10228,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -9992,6 +10433,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -10114,6 +10556,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -10125,6 +10572,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -10211,6 +10687,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -10239,7 +10716,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -10251,7 +10728,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -10266,7 +10743,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -10284,12 +10761,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -10315,6 +10792,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -10612,6 +11092,20 @@ rbit32(u32 v)
 #endif 
 
 
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
+
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
 
@@ -10668,6 +11162,7 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 #define X86_CPU_FEATURE_PCLMULQDQ	(1 << 1)
 #define X86_CPU_FEATURE_AVX		(1 << 2)
 #define X86_CPU_FEATURE_AVX2		(1 << 3)
+
 #define X86_CPU_FEATURE_BMI2		(1 << 4)
 
 #define X86_CPU_FEATURE_ZMM		(1 << 5)
@@ -10680,15 +11175,19 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 #if defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)
 
 #  define X86_CPU_FEATURES_KNOWN	(1U << 31)
-extern volatile u32 libdeflate_x86_cpu_features;
+extern LIBDEFLATE_ATOMIC(u32) libdeflate_x86_cpu_features;
 
 void libdeflate_init_x86_cpu_features(void);
 
 static inline u32 get_x86_cpu_features(void)
 {
-	if (libdeflate_x86_cpu_features == 0)
+	u32 features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_x86_cpu_features);
+
+	if (features == 0) {
 		libdeflate_init_x86_cpu_features();
-	return libdeflate_x86_cpu_features;
+		features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_x86_cpu_features);
+	}
+	return features;
 }
 
 #  include <immintrin.h>
@@ -10698,6 +11197,7 @@ static inline u32 get_x86_cpu_features(void)
 #    include <wmmintrin.h>
 #    include <avxintrin.h>
 #    include <avx2intrin.h>
+#    include <bmi2intrin.h>
 #    include <avx512fintrin.h>
 #    include <avx512bwintrin.h>
 #    include <avx512vlintrin.h>
@@ -10734,8 +11234,10 @@ static inline u32 get_x86_cpu_features(void) { return 0; }
 #if (defined(__PCLMUL__) && defined(__SSE4_1__)) || \
 	(defined(_MSC_VER) && defined(__AVX2__))
 #  define HAVE_PCLMULQDQ(features)	1
+#  define HAVE_PCLMULQDQ_NATIVE		1
 #else
 #  define HAVE_PCLMULQDQ(features)	((features) & X86_CPU_FEATURE_PCLMULQDQ)
+#  define HAVE_PCLMULQDQ_NATIVE		0
 #endif
 
 #ifdef __AVX__
@@ -10750,7 +11252,9 @@ static inline u32 get_x86_cpu_features(void) { return 0; }
 #  define HAVE_AVX2(features)		((features) & X86_CPU_FEATURE_AVX2)
 #endif
 
-#if defined(__BMI2__) || (defined(_MSC_VER) && defined(__AVX2__))
+
+#if (defined(__BMI2__) && defined(__BMI__) && defined(__LZCNT__) &&  \
+     defined(__SSSE3__)) || (defined(_MSC_VER) && defined(__AVX2__))
 #  define HAVE_BMI2(features)		1
 #  define HAVE_BMI2_NATIVE		1
 #else
@@ -12417,6 +12921,10 @@ reduce_x0:
 
 #endif
 
+#if defined(crc32_x86_pclmulqdq) && HAVE_PCLMULQDQ_NATIVE
+#  define DEFAULT_IMPL	crc32_x86_pclmulqdq
+#endif
+
 static inline crc32_func_t
 arch_select_crc32_func(void)
 {
@@ -12456,12 +12964,23 @@ arch_select_crc32_func(void)
 
 #ifndef DEFAULT_IMPL
 #  define DEFAULT_IMPL crc32_slice8
+#  define crc32_slice1_table crc32_slice8_table 
 #endif
+
+static forceinline u32
+crc32_slice1(u32 crc, const u8 *p, size_t len)
+{
+	size_t i;
+
+	for (i = 0; i < len; i++)
+		crc = (crc >> 8) ^ crc32_slice1_table[(u8)crc ^ p[i]];
+	return crc;
+}
 
 #ifdef arch_select_crc32_func
 static u32 crc32_dispatch_crc32(u32 crc, const u8 *p, size_t len);
 
-static volatile crc32_func_t crc32_impl = crc32_dispatch_crc32;
+static LIBDEFLATE_ATOMIC(crc32_func_t) crc32_func = crc32_dispatch_crc32;
 
 
 static u32 crc32_dispatch_crc32(u32 crc, const u8 *p, size_t len)
@@ -12471,12 +12990,13 @@ static u32 crc32_dispatch_crc32(u32 crc, const u8 *p, size_t len)
 	if (f == NULL)
 		f = DEFAULT_IMPL;
 
-	crc32_impl = f;
+	LIBDEFLATE_ATOMIC_STORE_RELAXED(&crc32_func, f);
 	return f(crc, p, len);
 }
+#  define crc32_impl LIBDEFLATE_ATOMIC_LOAD_RELAXED(&crc32_func)
 #else
 
-#define crc32_impl DEFAULT_IMPL
+#  define crc32_impl DEFAULT_IMPL
 #endif
 
 LIBDEFLATEAPI u32
@@ -12486,7 +13006,7 @@ libdeflate_crc32(u32 crc, const void *p, size_t len)
 		return 0;
 	return ~crc32_impl(~crc, p, len);
 }
-/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.26/lib/deflate_compress.c */
+/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.27/lib/deflate_compress.c */
 
 
 /* #include "deflate_compress.h" */
@@ -12541,8 +13061,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -12746,6 +13266,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -12868,6 +13389,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -12879,6 +13405,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -12965,6 +13520,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -12993,7 +13549,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -13005,7 +13561,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -13020,7 +13576,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -13038,12 +13594,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -13069,6 +13625,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -13365,6 +13924,20 @@ rbit32(u32 v)
 
 #endif 
 
+
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
 
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
@@ -13518,6 +14091,34 @@ unsigned int libdeflate_get_compression_level(struct libdeflate_compressor *c);
 
 #define MATCH_CACHE_LENGTH	(SOFT_MAX_BLOCK_LENGTH * 5)
 
+
+#define OPTIMUM_LEN_SHIFT	23
+#define OPTIMUM_OFFSET_MASK	0xffff
+
+
+#define PACKED_COST_SHIFT	9
+#define PACKED_COST_LEN_MASK	(((u32)1 << PACKED_COST_SHIFT) - 1)
+
+
+#define MAX_LITERAL_COST \
+	(BIT_COST * (MAX3(MAX_LITLEN_CODEWORD_LEN, LITERAL_NOSTAT_BITS, 10)))
+
+
+#define MAX_LENGTH_COST	\
+	(BIT_COST * \
+	 (DEFLATE_MAX_EXTRA_LENGTH_BITS + \
+	  (MAX3(MAX_LITLEN_CODEWORD_LEN, LENGTH_NOSTAT_BITS, 8))))
+
+
+#define MAX_MATCH_SPAN_COST	(DEFLATE_MAX_MATCH_LEN * MAX_LITERAL_COST)
+
+
+#define REBASE_THRESHOLD	((u32)1 << (32 - PACKED_COST_SHIFT - 1))
+#define REBASE_MARGIN		((u32)1 << 17)
+
+
+#define COST_SIMD_PADDING	7
+
 #endif 
 
 
@@ -13584,8 +14185,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -13789,6 +14390,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -13911,6 +14513,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -13922,6 +14529,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -14008,6 +14644,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -14036,7 +14673,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -14048,7 +14685,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -14063,7 +14700,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -14081,12 +14718,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -14112,6 +14749,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -14408,6 +15048,20 @@ rbit32(u32 v)
 
 #endif 
 
+
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
 
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
@@ -14564,8 +15218,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -14769,6 +15423,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -14891,6 +15546,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -14902,6 +15562,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -14988,6 +15677,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -15016,7 +15706,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -15028,7 +15718,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -15043,7 +15733,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -15061,12 +15751,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -15092,6 +15782,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -15389,6 +16082,20 @@ rbit32(u32 v)
 #endif 
 
 
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
+
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
 
@@ -15449,22 +16156,48 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 #define ARM_CPU_FEATURE_SHA3		(1 << 4)
 #define ARM_CPU_FEATURE_DOTPROD		(1 << 5)
 
+
+
+#if defined(__APPLE__) && !defined(FREESTANDING)
+#  include <TargetConditionals.h>
+#endif
+#if defined(TEST_SUPPORT__DO_NOT_USE) || \
+	(defined(__linux__) && defined(ARCH_ARM64))
+#  define HAVE_PREFER_PMULL(features)	\
+	((features) & ARM_CPU_FEATURE_PREFER_PMULL)
+#  define HAVE_PREFER_PMULL_STATIC	0
+#elif defined(__APPLE__) && !defined(FREESTANDING) && TARGET_OS_OSX
+#  define HAVE_PREFER_PMULL(features)	1
+#  define HAVE_PREFER_PMULL_STATIC	1
+#else
+#  define HAVE_PREFER_PMULL(features)	0
+#  define HAVE_PREFER_PMULL_STATIC	1
+#endif
+
+
 #if !defined(FREESTANDING) && \
+    !(defined(__ARM_NEON) && defined(__ARM_FEATURE_CRYPTO) && \
+      defined(__ARM_FEATURE_CRC32) && defined(__ARM_FEATURE_SHA3) && \
+      defined(__ARM_FEATURE_DOTPROD) && HAVE_PREFER_PMULL_STATIC) && \
     (defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)) && \
     (defined(__linux__) || \
      (defined(__APPLE__) && defined(ARCH_ARM64)) || \
      (defined(_WIN32) && defined(ARCH_ARM64)))
 
 #  define ARM_CPU_FEATURES_KNOWN	(1U << 31)
-extern volatile u32 libdeflate_arm_cpu_features;
+extern LIBDEFLATE_ATOMIC(u32) libdeflate_arm_cpu_features;
 
 void libdeflate_init_arm_cpu_features(void);
 
 static inline u32 get_arm_cpu_features(void)
 {
-	if (libdeflate_arm_cpu_features == 0)
+	u32 features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_arm_cpu_features);
+
+	if (features == 0) {
 		libdeflate_init_arm_cpu_features();
-	return libdeflate_arm_cpu_features;
+		features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_arm_cpu_features);
+	}
+	return features;
 }
 #else
 static inline u32 get_arm_cpu_features(void) { return 0; }
@@ -15490,8 +16223,10 @@ static inline u32 get_arm_cpu_features(void) { return 0; }
 
 #ifdef __ARM_FEATURE_CRYPTO
 #  define HAVE_PMULL(features)	1
+#  define HAVE_PMULL_NATIVE	1
 #else
 #  define HAVE_PMULL(features)	((features) & ARM_CPU_FEATURE_PMULL)
+#  define HAVE_PMULL_NATIVE	0
 #endif
 #if defined(ARCH_ARM64) && HAVE_NEON_INTRIN && \
 	(GCC_PREREQ(7, 1) || defined(__clang__) || defined(_MSC_VER)) && \
@@ -15628,7 +16363,7 @@ matchfinder_init_neon(mf_pos_t *data, size_t size)
 }
 #define matchfinder_init matchfinder_init_neon
 
-static forceinline void
+static NOINLINE MAYBE_UNUSED void
 matchfinder_rebase_neon(mf_pos_t *data, size_t size)
 {
 	int16x8_t *p = (int16x8_t *)data;
@@ -15716,8 +16451,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -15921,6 +16656,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -16043,6 +16779,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -16054,6 +16795,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -16140,6 +16910,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -16168,7 +16939,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -16180,7 +16951,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -16195,7 +16966,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -16213,12 +16984,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -16244,6 +17015,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -16541,6 +17315,20 @@ rbit32(u32 v)
 #endif 
 
 
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
+
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
 
@@ -16597,6 +17385,7 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 #define X86_CPU_FEATURE_PCLMULQDQ	(1 << 1)
 #define X86_CPU_FEATURE_AVX		(1 << 2)
 #define X86_CPU_FEATURE_AVX2		(1 << 3)
+
 #define X86_CPU_FEATURE_BMI2		(1 << 4)
 
 #define X86_CPU_FEATURE_ZMM		(1 << 5)
@@ -16609,15 +17398,19 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 #if defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)
 
 #  define X86_CPU_FEATURES_KNOWN	(1U << 31)
-extern volatile u32 libdeflate_x86_cpu_features;
+extern LIBDEFLATE_ATOMIC(u32) libdeflate_x86_cpu_features;
 
 void libdeflate_init_x86_cpu_features(void);
 
 static inline u32 get_x86_cpu_features(void)
 {
-	if (libdeflate_x86_cpu_features == 0)
+	u32 features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_x86_cpu_features);
+
+	if (features == 0) {
 		libdeflate_init_x86_cpu_features();
-	return libdeflate_x86_cpu_features;
+		features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_x86_cpu_features);
+	}
+	return features;
 }
 
 #  include <immintrin.h>
@@ -16627,6 +17420,7 @@ static inline u32 get_x86_cpu_features(void)
 #    include <wmmintrin.h>
 #    include <avxintrin.h>
 #    include <avx2intrin.h>
+#    include <bmi2intrin.h>
 #    include <avx512fintrin.h>
 #    include <avx512bwintrin.h>
 #    include <avx512vlintrin.h>
@@ -16663,8 +17457,10 @@ static inline u32 get_x86_cpu_features(void) { return 0; }
 #if (defined(__PCLMUL__) && defined(__SSE4_1__)) || \
 	(defined(_MSC_VER) && defined(__AVX2__))
 #  define HAVE_PCLMULQDQ(features)	1
+#  define HAVE_PCLMULQDQ_NATIVE		1
 #else
 #  define HAVE_PCLMULQDQ(features)	((features) & X86_CPU_FEATURE_PCLMULQDQ)
+#  define HAVE_PCLMULQDQ_NATIVE		0
 #endif
 
 #ifdef __AVX__
@@ -16679,7 +17475,9 @@ static inline u32 get_x86_cpu_features(void) { return 0; }
 #  define HAVE_AVX2(features)		((features) & X86_CPU_FEATURE_AVX2)
 #endif
 
-#if defined(__BMI2__) || (defined(_MSC_VER) && defined(__AVX2__))
+
+#if (defined(__BMI2__) && defined(__BMI__) && defined(__LZCNT__) &&  \
+     defined(__SSSE3__)) || (defined(_MSC_VER) && defined(__AVX2__))
 #  define HAVE_BMI2(features)		1
 #  define HAVE_BMI2_NATIVE		1
 #else
@@ -16744,7 +17542,7 @@ matchfinder_init_avx2(mf_pos_t *data, size_t size)
 }
 #define matchfinder_init matchfinder_init_avx2
 
-static forceinline void
+static NOINLINE MAYBE_UNUSED void
 matchfinder_rebase_avx2(mf_pos_t *data, size_t size)
 {
 	__m256i *p = (__m256i *)data;
@@ -16788,7 +17586,7 @@ matchfinder_init_sse2(mf_pos_t *data, size_t size)
 }
 #define matchfinder_init matchfinder_init_sse2
 
-static forceinline void
+static NOINLINE MAYBE_UNUSED void
 matchfinder_rebase_sse2(mf_pos_t *data, size_t size)
 {
 	__m128i *p = (__m128i *)data;
@@ -16833,7 +17631,7 @@ matchfinder_init(mf_pos_t *data, size_t size)
 
 
 #ifndef matchfinder_rebase
-static forceinline void
+static NOINLINE MAYBE_UNUSED void
 matchfinder_rebase(mf_pos_t *data, size_t size)
 {
 	size_t num_entries = size / sizeof(*data);
@@ -16918,6 +17716,17 @@ word_differs:
 	(((1UL << HC_MATCHFINDER_HASH3_ORDER) +		\
 	  (1UL << HC_MATCHFINDER_HASH4_ORDER)) * sizeof(mf_pos_t))
 
+
+#if defined(__GNUC__) || __has_attribute(may_alias)
+typedef machine_word_t __attribute__((may_alias)) hc_link_t;
+#else
+typedef machine_word_t hc_link_t;
+#endif
+
+
+#define HC_MATCHFINDER_HOPS_PER_WORD	\
+	((int)(sizeof(hc_link_t) / sizeof(mf_pos_t)))
+
 struct MATCHFINDER_ALIGNED hc_matchfinder  {
 
 	
@@ -16927,25 +17736,76 @@ struct MATCHFINDER_ALIGNED hc_matchfinder  {
 	mf_pos_t hash4_tab[1UL << HC_MATCHFINDER_HASH4_ORDER];
 
 	
-	mf_pos_t next_tab[MATCHFINDER_WINDOW_SIZE];
+	union {
+		mf_pos_t single_hop[MATCHFINDER_WINDOW_SIZE];
+		hc_link_t multi_hop[MATCHFINDER_WINDOW_SIZE];
+	} next_tab;
 };
 
 
+static forceinline size_t
+hc_matchfinder_size(bool multi_hop)
+{
+	return offsetof(struct hc_matchfinder, next_tab) +
+	       MATCHFINDER_WINDOW_SIZE *
+	       (multi_hop ? sizeof(hc_link_t) : sizeof(mf_pos_t));
+}
+
+
+static forceinline hc_link_t
+hc_matchfinder_get_link(const struct hc_matchfinder *mf, mf_pos_t node)
+{
+	return mf->next_tab.multi_hop[node & (MATCHFINDER_WINDOW_SIZE - 1)];
+}
+
+
+static forceinline mf_pos_t
+hc_last_hop(hc_link_t link)
+{
+	return (mf_pos_t)(link >> (16 * (HC_MATCHFINDER_HOPS_PER_WORD - 1)));
+}
+
+
+static forceinline hc_link_t
+hc_matchfinder_prepend(struct hc_matchfinder *mf, u32 cur_pos,
+		       mf_pos_t old_first, bool multi_hop)
+{
+	hc_link_t old_first_link;
+
+	if (!multi_hop) {
+		mf->next_tab.single_hop[cur_pos] = old_first;
+		return 0;
+	}
+	old_first_link = hc_matchfinder_get_link(mf, old_first);
+	mf->next_tab.multi_hop[cur_pos] =
+		(old_first_link << 16) | (u16)old_first;
+	return old_first_link;
+}
+
+
 static forceinline void
-hc_matchfinder_init(struct hc_matchfinder *mf)
+hc_matchfinder_init(struct hc_matchfinder *mf, bool multi_hop)
 {
 	STATIC_ASSERT(HC_MATCHFINDER_TOTAL_HASH_SIZE %
 		      MATCHFINDER_SIZE_ALIGNMENT == 0);
 
 	matchfinder_init((mf_pos_t *)mf, HC_MATCHFINDER_TOTAL_HASH_SIZE);
+
+	
+	if (multi_hop)
+		mf->next_tab.multi_hop[0] = (hc_link_t)0x0001000100010001 *
+					    (u16)MATCHFINDER_INITVAL;
 }
 
 static forceinline void
-hc_matchfinder_slide_window(struct hc_matchfinder *mf)
+hc_matchfinder_slide_window(struct hc_matchfinder *mf, bool multi_hop)
 {
+	STATIC_ASSERT(sizeof(mf->next_tab.single_hop) %
+		      MATCHFINDER_SIZE_ALIGNMENT == 0);
 	STATIC_ASSERT(sizeof(*mf) % MATCHFINDER_SIZE_ALIGNMENT == 0);
 
-	matchfinder_rebase((mf_pos_t *)mf, sizeof(*mf));
+	
+	matchfinder_rebase((mf_pos_t *)mf, hc_matchfinder_size(multi_hop));
 }
 
 
@@ -16958,11 +17818,15 @@ hc_matchfinder_longest_match(struct hc_matchfinder * const mf,
 			     const u32 nice_len,
 			     const u32 max_search_depth,
 			     u32 * const next_hashes,
-			     u32 * const offset_ret)
+			     u32 * const offset_ret,
+			     const bool multi_hop)
 {
 	u32 depth_remaining = max_search_depth;
 	const u8 *best_matchptr = in_next;
 	mf_pos_t cur_node3, cur_node4;
+	hc_link_t cur_link = 0; 
+	hc_link_t next_link = 0; 
+	unsigned link_remaining = 0; 
 	u32 hash3, hash4;
 	u32 next_hashseq;
 	u32 seq4;
@@ -16972,8 +17836,8 @@ hc_matchfinder_longest_match(struct hc_matchfinder * const mf,
 	const u8 *in_base;
 	mf_pos_t cutoff;
 
-	if (cur_pos == MATCHFINDER_WINDOW_SIZE) {
-		hc_matchfinder_slide_window(mf);
+	if (unlikely(cur_pos == MATCHFINDER_WINDOW_SIZE)) {
+		hc_matchfinder_slide_window(mf, multi_hop);
 		*in_base_p += MATCHFINDER_WINDOW_SIZE;
 		cur_pos = 0;
 	}
@@ -16997,7 +17861,7 @@ hc_matchfinder_longest_match(struct hc_matchfinder * const mf,
 
 	
 	mf->hash4_tab[hash4] = cur_pos;
-	mf->next_tab[cur_pos] = cur_node4;
+	cur_link = hc_matchfinder_prepend(mf, cur_pos, cur_node4, multi_hop);
 
 	
 	next_hashseq = get_unaligned_le32(in_next + 1);
@@ -17005,6 +17869,37 @@ hc_matchfinder_longest_match(struct hc_matchfinder * const mf,
 	next_hashes[1] = lz_hash(next_hashseq, HC_MATCHFINDER_HASH4_ORDER);
 	prefetchw(&mf->hash3_tab[next_hashes[0]]);
 	prefetchw(&mf->hash4_tab[next_hashes[1]]);
+
+
+#define HC_BEGIN_WALK()							\
+	do {								\
+		if (multi_hop) {					\
+			link_remaining = HC_MATCHFINDER_HOPS_PER_WORD;	\
+			next_link = hc_matchfinder_get_link(mf,		\
+						hc_last_hop(cur_link));	\
+		}							\
+	} while (0)
+
+
+#define HC_ADVANCE()							\
+	do {								\
+		if (!multi_hop) {					\
+			cur_node4 = mf->next_tab.single_hop[cur_node4 &	\
+					(MATCHFINDER_WINDOW_SIZE - 1)];	\
+		} else {						\
+			cur_node4 = (mf_pos_t)cur_link;			\
+			if (--link_remaining != 0) {			\
+				cur_link >>= 16;			\
+			} else {					\
+					\
+				cur_link = next_link;			\
+				link_remaining =			\
+					HC_MATCHFINDER_HOPS_PER_WORD;	\
+				next_link = hc_matchfinder_get_link(mf,	\
+						hc_last_hop(cur_link));	\
+			}						\
+		}							\
+	} while (0)
 
 	if (best_len < 4) {  
 
@@ -17028,6 +17923,7 @@ hc_matchfinder_longest_match(struct hc_matchfinder * const mf,
 		if (cur_node4 <= cutoff)
 			goto out;
 
+		HC_BEGIN_WALK();
 		for (;;) {
 			
 			matchptr = &in_base[cur_node4];
@@ -17036,7 +17932,7 @@ hc_matchfinder_longest_match(struct hc_matchfinder * const mf,
 				break;
 
 			
-			cur_node4 = mf->next_tab[cur_node4 & (MATCHFINDER_WINDOW_SIZE - 1)];
+			HC_ADVANCE();
 			if (cur_node4 <= cutoff || !--depth_remaining)
 				goto out;
 		}
@@ -17046,12 +17942,13 @@ hc_matchfinder_longest_match(struct hc_matchfinder * const mf,
 		best_len = lz_extend(in_next, best_matchptr, 4, max_len);
 		if (best_len >= nice_len)
 			goto out;
-		cur_node4 = mf->next_tab[cur_node4 & (MATCHFINDER_WINDOW_SIZE - 1)];
+		HC_ADVANCE();
 		if (cur_node4 <= cutoff || !--depth_remaining)
 			goto out;
 	} else {
 		if (cur_node4 <= cutoff || best_len >= nice_len)
 			goto out;
+		HC_BEGIN_WALK();
 	}
 
 	
@@ -17072,7 +17969,7 @@ hc_matchfinder_longest_match(struct hc_matchfinder * const mf,
 				break;
 
 			
-			cur_node4 = mf->next_tab[cur_node4 & (MATCHFINDER_WINDOW_SIZE - 1)];
+			HC_ADVANCE();
 			if (cur_node4 <= cutoff || !--depth_remaining)
 				goto out;
 		}
@@ -17092,10 +17989,12 @@ hc_matchfinder_longest_match(struct hc_matchfinder * const mf,
 		}
 
 		
-		cur_node4 = mf->next_tab[cur_node4 & (MATCHFINDER_WINDOW_SIZE - 1)];
+		HC_ADVANCE();
 		if (cur_node4 <= cutoff || !--depth_remaining)
 			goto out;
 	}
+#undef HC_BEGIN_WALK
+#undef HC_ADVANCE
 out:
 	*offset_ret = in_next - best_matchptr;
 	return best_len;
@@ -17108,7 +18007,8 @@ hc_matchfinder_skip_bytes(struct hc_matchfinder * const mf,
 			  const u8 *in_next,
 			  const u8 * const in_end,
 			  const u32 count,
-			  u32 * const next_hashes)
+			  u32 * const next_hashes,
+			  const bool multi_hop)
 {
 	u32 cur_pos;
 	u32 hash3, hash4;
@@ -17122,13 +18022,14 @@ hc_matchfinder_skip_bytes(struct hc_matchfinder * const mf,
 	hash3 = next_hashes[0];
 	hash4 = next_hashes[1];
 	do {
-		if (cur_pos == MATCHFINDER_WINDOW_SIZE) {
-			hc_matchfinder_slide_window(mf);
+		if (unlikely(cur_pos == MATCHFINDER_WINDOW_SIZE)) {
+			hc_matchfinder_slide_window(mf, multi_hop);
 			*in_base_p += MATCHFINDER_WINDOW_SIZE;
 			cur_pos = 0;
 		}
 		mf->hash3_tab[hash3] = cur_pos;
-		mf->next_tab[cur_pos] = mf->hash4_tab[hash4];
+		hc_matchfinder_prepend(mf, cur_pos, mf->hash4_tab[hash4],
+				       multi_hop);
 		mf->hash4_tab[hash4] = cur_pos;
 
 		next_hashseq = get_unaligned_le32(++in_next);
@@ -17205,8 +18106,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -17410,6 +18311,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -17532,6 +18434,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -17543,6 +18450,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -17629,6 +18565,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -17657,7 +18594,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -17669,7 +18606,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -17684,7 +18621,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -17702,12 +18639,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -17733,6 +18670,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -18029,6 +18969,20 @@ rbit32(u32 v)
 
 #endif 
 
+
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
 
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
@@ -18185,8 +19139,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -18390,6 +19344,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -18512,6 +19467,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -18523,6 +19483,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -18609,6 +19598,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -18637,7 +19627,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -18649,7 +19639,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -18664,7 +19654,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -18682,12 +19672,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -18713,6 +19703,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -19010,6 +20003,20 @@ rbit32(u32 v)
 #endif 
 
 
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
+
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
 
@@ -19070,22 +20077,48 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 #define ARM_CPU_FEATURE_SHA3		(1 << 4)
 #define ARM_CPU_FEATURE_DOTPROD		(1 << 5)
 
+
+
+#if defined(__APPLE__) && !defined(FREESTANDING)
+#  include <TargetConditionals.h>
+#endif
+#if defined(TEST_SUPPORT__DO_NOT_USE) || \
+	(defined(__linux__) && defined(ARCH_ARM64))
+#  define HAVE_PREFER_PMULL(features)	\
+	((features) & ARM_CPU_FEATURE_PREFER_PMULL)
+#  define HAVE_PREFER_PMULL_STATIC	0
+#elif defined(__APPLE__) && !defined(FREESTANDING) && TARGET_OS_OSX
+#  define HAVE_PREFER_PMULL(features)	1
+#  define HAVE_PREFER_PMULL_STATIC	1
+#else
+#  define HAVE_PREFER_PMULL(features)	0
+#  define HAVE_PREFER_PMULL_STATIC	1
+#endif
+
+
 #if !defined(FREESTANDING) && \
+    !(defined(__ARM_NEON) && defined(__ARM_FEATURE_CRYPTO) && \
+      defined(__ARM_FEATURE_CRC32) && defined(__ARM_FEATURE_SHA3) && \
+      defined(__ARM_FEATURE_DOTPROD) && HAVE_PREFER_PMULL_STATIC) && \
     (defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)) && \
     (defined(__linux__) || \
      (defined(__APPLE__) && defined(ARCH_ARM64)) || \
      (defined(_WIN32) && defined(ARCH_ARM64)))
 
 #  define ARM_CPU_FEATURES_KNOWN	(1U << 31)
-extern volatile u32 libdeflate_arm_cpu_features;
+extern LIBDEFLATE_ATOMIC(u32) libdeflate_arm_cpu_features;
 
 void libdeflate_init_arm_cpu_features(void);
 
 static inline u32 get_arm_cpu_features(void)
 {
-	if (libdeflate_arm_cpu_features == 0)
+	u32 features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_arm_cpu_features);
+
+	if (features == 0) {
 		libdeflate_init_arm_cpu_features();
-	return libdeflate_arm_cpu_features;
+		features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_arm_cpu_features);
+	}
+	return features;
 }
 #else
 static inline u32 get_arm_cpu_features(void) { return 0; }
@@ -19111,8 +20144,10 @@ static inline u32 get_arm_cpu_features(void) { return 0; }
 
 #ifdef __ARM_FEATURE_CRYPTO
 #  define HAVE_PMULL(features)	1
+#  define HAVE_PMULL_NATIVE	1
 #else
 #  define HAVE_PMULL(features)	((features) & ARM_CPU_FEATURE_PMULL)
+#  define HAVE_PMULL_NATIVE	0
 #endif
 #if defined(ARCH_ARM64) && HAVE_NEON_INTRIN && \
 	(GCC_PREREQ(7, 1) || defined(__clang__) || defined(_MSC_VER)) && \
@@ -19249,7 +20284,7 @@ matchfinder_init_neon(mf_pos_t *data, size_t size)
 }
 #define matchfinder_init matchfinder_init_neon
 
-static forceinline void
+static NOINLINE MAYBE_UNUSED void
 matchfinder_rebase_neon(mf_pos_t *data, size_t size)
 {
 	int16x8_t *p = (int16x8_t *)data;
@@ -19337,8 +20372,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -19542,6 +20577,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -19664,6 +20700,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -19675,6 +20716,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -19761,6 +20831,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -19789,7 +20860,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -19801,7 +20872,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -19816,7 +20887,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -19834,12 +20905,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -19865,6 +20936,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -20162,6 +21236,20 @@ rbit32(u32 v)
 #endif 
 
 
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
+
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
 
@@ -20218,6 +21306,7 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 #define X86_CPU_FEATURE_PCLMULQDQ	(1 << 1)
 #define X86_CPU_FEATURE_AVX		(1 << 2)
 #define X86_CPU_FEATURE_AVX2		(1 << 3)
+
 #define X86_CPU_FEATURE_BMI2		(1 << 4)
 
 #define X86_CPU_FEATURE_ZMM		(1 << 5)
@@ -20230,15 +21319,19 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 #if defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)
 
 #  define X86_CPU_FEATURES_KNOWN	(1U << 31)
-extern volatile u32 libdeflate_x86_cpu_features;
+extern LIBDEFLATE_ATOMIC(u32) libdeflate_x86_cpu_features;
 
 void libdeflate_init_x86_cpu_features(void);
 
 static inline u32 get_x86_cpu_features(void)
 {
-	if (libdeflate_x86_cpu_features == 0)
+	u32 features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_x86_cpu_features);
+
+	if (features == 0) {
 		libdeflate_init_x86_cpu_features();
-	return libdeflate_x86_cpu_features;
+		features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_x86_cpu_features);
+	}
+	return features;
 }
 
 #  include <immintrin.h>
@@ -20248,6 +21341,7 @@ static inline u32 get_x86_cpu_features(void)
 #    include <wmmintrin.h>
 #    include <avxintrin.h>
 #    include <avx2intrin.h>
+#    include <bmi2intrin.h>
 #    include <avx512fintrin.h>
 #    include <avx512bwintrin.h>
 #    include <avx512vlintrin.h>
@@ -20284,8 +21378,10 @@ static inline u32 get_x86_cpu_features(void) { return 0; }
 #if (defined(__PCLMUL__) && defined(__SSE4_1__)) || \
 	(defined(_MSC_VER) && defined(__AVX2__))
 #  define HAVE_PCLMULQDQ(features)	1
+#  define HAVE_PCLMULQDQ_NATIVE		1
 #else
 #  define HAVE_PCLMULQDQ(features)	((features) & X86_CPU_FEATURE_PCLMULQDQ)
+#  define HAVE_PCLMULQDQ_NATIVE		0
 #endif
 
 #ifdef __AVX__
@@ -20300,7 +21396,9 @@ static inline u32 get_x86_cpu_features(void) { return 0; }
 #  define HAVE_AVX2(features)		((features) & X86_CPU_FEATURE_AVX2)
 #endif
 
-#if defined(__BMI2__) || (defined(_MSC_VER) && defined(__AVX2__))
+
+#if (defined(__BMI2__) && defined(__BMI__) && defined(__LZCNT__) &&  \
+     defined(__SSSE3__)) || (defined(_MSC_VER) && defined(__AVX2__))
 #  define HAVE_BMI2(features)		1
 #  define HAVE_BMI2_NATIVE		1
 #else
@@ -20365,7 +21463,7 @@ matchfinder_init_avx2(mf_pos_t *data, size_t size)
 }
 #define matchfinder_init matchfinder_init_avx2
 
-static forceinline void
+static NOINLINE MAYBE_UNUSED void
 matchfinder_rebase_avx2(mf_pos_t *data, size_t size)
 {
 	__m256i *p = (__m256i *)data;
@@ -20409,7 +21507,7 @@ matchfinder_init_sse2(mf_pos_t *data, size_t size)
 }
 #define matchfinder_init matchfinder_init_sse2
 
-static forceinline void
+static NOINLINE MAYBE_UNUSED void
 matchfinder_rebase_sse2(mf_pos_t *data, size_t size)
 {
 	__m128i *p = (__m128i *)data;
@@ -20454,7 +21552,7 @@ matchfinder_init(mf_pos_t *data, size_t size)
 
 
 #ifndef matchfinder_rebase
-static forceinline void
+static NOINLINE MAYBE_UNUSED void
 matchfinder_rebase(mf_pos_t *data, size_t size)
 {
 	size_t num_entries = size / sizeof(*data);
@@ -20588,7 +21686,7 @@ ht_matchfinder_longest_match(struct ht_matchfinder * const mf,
 	
 	STATIC_ASSERT(HT_MATCHFINDER_MIN_MATCH_LEN == 4);
 
-	if (cur_pos == MATCHFINDER_WINDOW_SIZE) {
+	if (unlikely(cur_pos == MATCHFINDER_WINDOW_SIZE)) {
 		ht_matchfinder_slide_window(mf);
 		*in_base_p += MATCHFINDER_WINDOW_SIZE;
 		cur_pos = 0;
@@ -20691,7 +21789,7 @@ ht_matchfinder_skip_bytes(struct ht_matchfinder * const mf,
 	if (unlikely(count + HT_MATCHFINDER_REQUIRED_NBYTES > in_end - in_next))
 		return;
 
-	if (cur_pos + count - 1 >= MATCHFINDER_WINDOW_SIZE) {
+	if (unlikely(cur_pos + count - 1 >= MATCHFINDER_WINDOW_SIZE)) {
 		ht_matchfinder_slide_window(mf);
 		*in_base_p += MATCHFINDER_WINDOW_SIZE;
 		cur_pos -= MATCHFINDER_WINDOW_SIZE;
@@ -20775,8 +21873,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -20980,6 +22078,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -21102,6 +22201,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -21113,6 +22217,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -21199,6 +22332,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -21227,7 +22361,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -21239,7 +22373,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -21254,7 +22388,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -21272,12 +22406,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -21303,6 +22437,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -21599,6 +22736,20 @@ rbit32(u32 v)
 
 #endif 
 
+
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
 
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
@@ -21755,8 +22906,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -21960,6 +23111,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -22082,6 +23234,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -22093,6 +23250,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -22179,6 +23365,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -22207,7 +23394,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -22219,7 +23406,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -22234,7 +23421,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -22252,12 +23439,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -22283,6 +23470,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -22580,6 +23770,20 @@ rbit32(u32 v)
 #endif 
 
 
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
+
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
 
@@ -22640,22 +23844,48 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 #define ARM_CPU_FEATURE_SHA3		(1 << 4)
 #define ARM_CPU_FEATURE_DOTPROD		(1 << 5)
 
+
+
+#if defined(__APPLE__) && !defined(FREESTANDING)
+#  include <TargetConditionals.h>
+#endif
+#if defined(TEST_SUPPORT__DO_NOT_USE) || \
+	(defined(__linux__) && defined(ARCH_ARM64))
+#  define HAVE_PREFER_PMULL(features)	\
+	((features) & ARM_CPU_FEATURE_PREFER_PMULL)
+#  define HAVE_PREFER_PMULL_STATIC	0
+#elif defined(__APPLE__) && !defined(FREESTANDING) && TARGET_OS_OSX
+#  define HAVE_PREFER_PMULL(features)	1
+#  define HAVE_PREFER_PMULL_STATIC	1
+#else
+#  define HAVE_PREFER_PMULL(features)	0
+#  define HAVE_PREFER_PMULL_STATIC	1
+#endif
+
+
 #if !defined(FREESTANDING) && \
+    !(defined(__ARM_NEON) && defined(__ARM_FEATURE_CRYPTO) && \
+      defined(__ARM_FEATURE_CRC32) && defined(__ARM_FEATURE_SHA3) && \
+      defined(__ARM_FEATURE_DOTPROD) && HAVE_PREFER_PMULL_STATIC) && \
     (defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)) && \
     (defined(__linux__) || \
      (defined(__APPLE__) && defined(ARCH_ARM64)) || \
      (defined(_WIN32) && defined(ARCH_ARM64)))
 
 #  define ARM_CPU_FEATURES_KNOWN	(1U << 31)
-extern volatile u32 libdeflate_arm_cpu_features;
+extern LIBDEFLATE_ATOMIC(u32) libdeflate_arm_cpu_features;
 
 void libdeflate_init_arm_cpu_features(void);
 
 static inline u32 get_arm_cpu_features(void)
 {
-	if (libdeflate_arm_cpu_features == 0)
+	u32 features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_arm_cpu_features);
+
+	if (features == 0) {
 		libdeflate_init_arm_cpu_features();
-	return libdeflate_arm_cpu_features;
+		features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_arm_cpu_features);
+	}
+	return features;
 }
 #else
 static inline u32 get_arm_cpu_features(void) { return 0; }
@@ -22681,8 +23911,10 @@ static inline u32 get_arm_cpu_features(void) { return 0; }
 
 #ifdef __ARM_FEATURE_CRYPTO
 #  define HAVE_PMULL(features)	1
+#  define HAVE_PMULL_NATIVE	1
 #else
 #  define HAVE_PMULL(features)	((features) & ARM_CPU_FEATURE_PMULL)
+#  define HAVE_PMULL_NATIVE	0
 #endif
 #if defined(ARCH_ARM64) && HAVE_NEON_INTRIN && \
 	(GCC_PREREQ(7, 1) || defined(__clang__) || defined(_MSC_VER)) && \
@@ -22819,7 +24051,7 @@ matchfinder_init_neon(mf_pos_t *data, size_t size)
 }
 #define matchfinder_init matchfinder_init_neon
 
-static forceinline void
+static NOINLINE MAYBE_UNUSED void
 matchfinder_rebase_neon(mf_pos_t *data, size_t size)
 {
 	int16x8_t *p = (int16x8_t *)data;
@@ -22907,8 +24139,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -23112,6 +24344,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -23234,6 +24467,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -23245,6 +24483,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -23331,6 +24598,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -23359,7 +24627,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -23371,7 +24639,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -23386,7 +24654,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -23404,12 +24672,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -23435,6 +24703,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -23732,6 +25003,20 @@ rbit32(u32 v)
 #endif 
 
 
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
+
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
 
@@ -23788,6 +25073,7 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 #define X86_CPU_FEATURE_PCLMULQDQ	(1 << 1)
 #define X86_CPU_FEATURE_AVX		(1 << 2)
 #define X86_CPU_FEATURE_AVX2		(1 << 3)
+
 #define X86_CPU_FEATURE_BMI2		(1 << 4)
 
 #define X86_CPU_FEATURE_ZMM		(1 << 5)
@@ -23800,15 +25086,19 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 #if defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)
 
 #  define X86_CPU_FEATURES_KNOWN	(1U << 31)
-extern volatile u32 libdeflate_x86_cpu_features;
+extern LIBDEFLATE_ATOMIC(u32) libdeflate_x86_cpu_features;
 
 void libdeflate_init_x86_cpu_features(void);
 
 static inline u32 get_x86_cpu_features(void)
 {
-	if (libdeflate_x86_cpu_features == 0)
+	u32 features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_x86_cpu_features);
+
+	if (features == 0) {
 		libdeflate_init_x86_cpu_features();
-	return libdeflate_x86_cpu_features;
+		features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_x86_cpu_features);
+	}
+	return features;
 }
 
 #  include <immintrin.h>
@@ -23818,6 +25108,7 @@ static inline u32 get_x86_cpu_features(void)
 #    include <wmmintrin.h>
 #    include <avxintrin.h>
 #    include <avx2intrin.h>
+#    include <bmi2intrin.h>
 #    include <avx512fintrin.h>
 #    include <avx512bwintrin.h>
 #    include <avx512vlintrin.h>
@@ -23854,8 +25145,10 @@ static inline u32 get_x86_cpu_features(void) { return 0; }
 #if (defined(__PCLMUL__) && defined(__SSE4_1__)) || \
 	(defined(_MSC_VER) && defined(__AVX2__))
 #  define HAVE_PCLMULQDQ(features)	1
+#  define HAVE_PCLMULQDQ_NATIVE		1
 #else
 #  define HAVE_PCLMULQDQ(features)	((features) & X86_CPU_FEATURE_PCLMULQDQ)
+#  define HAVE_PCLMULQDQ_NATIVE		0
 #endif
 
 #ifdef __AVX__
@@ -23870,7 +25163,9 @@ static inline u32 get_x86_cpu_features(void) { return 0; }
 #  define HAVE_AVX2(features)		((features) & X86_CPU_FEATURE_AVX2)
 #endif
 
-#if defined(__BMI2__) || (defined(_MSC_VER) && defined(__AVX2__))
+
+#if (defined(__BMI2__) && defined(__BMI__) && defined(__LZCNT__) &&  \
+     defined(__SSSE3__)) || (defined(_MSC_VER) && defined(__AVX2__))
 #  define HAVE_BMI2(features)		1
 #  define HAVE_BMI2_NATIVE		1
 #else
@@ -23935,7 +25230,7 @@ matchfinder_init_avx2(mf_pos_t *data, size_t size)
 }
 #define matchfinder_init matchfinder_init_avx2
 
-static forceinline void
+static NOINLINE MAYBE_UNUSED void
 matchfinder_rebase_avx2(mf_pos_t *data, size_t size)
 {
 	__m256i *p = (__m256i *)data;
@@ -23979,7 +25274,7 @@ matchfinder_init_sse2(mf_pos_t *data, size_t size)
 }
 #define matchfinder_init matchfinder_init_sse2
 
-static forceinline void
+static NOINLINE MAYBE_UNUSED void
 matchfinder_rebase_sse2(mf_pos_t *data, size_t size)
 {
 	__m128i *p = (__m128i *)data;
@@ -24024,7 +25319,7 @@ matchfinder_init(mf_pos_t *data, size_t size)
 
 
 #ifndef matchfinder_rebase
-static forceinline void
+static NOINLINE MAYBE_UNUSED void
 matchfinder_rebase(mf_pos_t *data, size_t size)
 {
 	size_t num_entries = size / sizeof(*data);
@@ -24357,6 +25652,24 @@ check_buildtime_parameters(void)
 #if SUPPORT_NEAR_OPTIMAL_PARSING
 	STATIC_ASSERT(MIN_BLOCK_LENGTH * MAX_MATCHES_PER_POS <=
 		      MATCH_CACHE_LENGTH);
+
+	
+	STATIC_ASSERT(DEFLATE_MAX_MATCH_LEN <= PACKED_COST_LEN_MASK);
+
+	
+	STATIC_ASSERT(DEFLATE_MAX_MATCH_LEN <= (u32)~0 >> OPTIMUM_LEN_SHIFT);
+	STATIC_ASSERT(OPTIMUM_OFFSET_MASK <= ((u32)1 << OPTIMUM_LEN_SHIFT) - 1);
+	STATIC_ASSERT(DEFLATE_MAX_MATCH_OFFSET <= OPTIMUM_OFFSET_MASK);
+	STATIC_ASSERT(DEFLATE_NUM_LITERALS <= (u32)1 << OPTIMUM_LEN_SHIFT);
+
+	
+	STATIC_ASSERT((u64)MAX_BLOCK_LENGTH * MAX_LITERAL_COST <= UINT32_MAX);
+
+	
+	STATIC_ASSERT(REBASE_MARGIN >= MAX_MATCH_SPAN_COST &&
+		      REBASE_MARGIN < REBASE_THRESHOLD);
+	STATIC_ASSERT(REBASE_THRESHOLD + MAX_LENGTH_COST <=
+		      (u32)~0 >> PACKED_COST_SHIFT);
 #endif
 
 	
@@ -24520,18 +25833,6 @@ struct deflate_costs {
 	u32 offset_slot[DEFLATE_NUM_OFFSET_SYMS];
 };
 
-
-struct deflate_optimum_node {
-
-	u32 cost_to_end;
-
-	
-#define OPTIMUM_OFFSET_SHIFT 9
-#define OPTIMUM_LEN_MASK (((u32)1 << OPTIMUM_OFFSET_SHIFT) - 1)
-	u32 item;
-
-};
-
 #endif 
 
 
@@ -24608,10 +25909,10 @@ struct libdeflate_compressor {
 		
 		struct {
 			
-			struct hc_matchfinder hc_mf;
+			struct deflate_sequence sequences[SEQ_STORE_LENGTH + 1];
 
 			
-			struct deflate_sequence sequences[SEQ_STORE_LENGTH + 1];
+			struct hc_matchfinder hc_mf;
 
 		} g; 
 
@@ -24639,8 +25940,10 @@ struct libdeflate_compressor {
 						    DEFLATE_MAX_MATCH_LEN - 1];
 
 			
-			struct deflate_optimum_node optimum_nodes[
-				MAX_BLOCK_LENGTH + 1];
+			u32 cost_to_end[MAX_BLOCK_LENGTH +
+					DEFLATE_MAX_MATCH_LEN +
+					COST_SIMD_PADDING];
+			u32 optimum_items[MAX_BLOCK_LENGTH];
 
 			
 			struct deflate_costs costs;
@@ -25130,10 +26433,42 @@ deflate_compute_precode_items(const u8 lens[], const unsigned num_lens,
 		len = lens[run_start];
 
 		
-		run_end = run_start;
-		do {
+		if (UNALIGNED_ACCESS_IS_FAST && CPU_IS_LITTLE_ENDIAN() &&
+		    num_lens - run_start >= 4) {
+			machine_word_t rep, diff;
+			u32 diff32;
+
+			rep = (machine_word_t)0x0101010101010101 * len;
+			
+			diff32 = load_u32_unaligned(&lens[run_start]) ^ (u32)rep;
+
+			
+			diff32 &= 0x00FFFFFFU | -(u32)len;
+
+			if (diff32 != 0) {
+				
+				precode_freqs[len]++;
+				*itemptr++ = len;
+				run_start++;
+				continue;
+			}
+			
+			run_end = run_start + 3;
+			while (num_lens - run_end >= WORDBYTES) {
+				diff = load_word_unaligned(&lens[run_end]) ^ rep;
+				if (diff != 0) {
+					run_end += bsfw(diff) >> 3;
+					goto run_extended;
+				}
+				run_end += WORDBYTES;
+			}
+		} else {
+			run_end = run_start + 1;
+		}
+		
+		while (run_end != num_lens && len == lens[run_end])
 			run_end++;
-		} while (run_end != num_lens && len == lens[run_end]);
+run_extended:
 
 		if (len == 0) {
 			
@@ -25175,6 +26510,7 @@ deflate_compute_precode_items(const u8 lens[], const unsigned num_lens,
 		}
 
 		
+		NO_UNROLL_LOOP
 		while (run_start != run_end) {
 			precode_freqs[len]++;
 			*itemptr++ = len;
@@ -25211,7 +26547,7 @@ deflate_precompute_huffman_header(struct libdeflate_compressor *c)
 	if (c->o.precode.num_litlen_syms != DEFLATE_NUM_LITLEN_SYMS) {
 		memmove((u8 *)&c->codes.lens + c->o.precode.num_litlen_syms,
 			(u8 *)&c->codes.lens + DEFLATE_NUM_LITLEN_SYMS,
-			c->o.precode.num_offset_syms);
+			DEFLATE_NUM_OFFSET_SYMS);
 	}
 
 	
@@ -25240,7 +26576,7 @@ deflate_precompute_huffman_header(struct libdeflate_compressor *c)
 	if (c->o.precode.num_litlen_syms != DEFLATE_NUM_LITLEN_SYMS) {
 		memmove((u8 *)&c->codes.lens + DEFLATE_NUM_LITLEN_SYMS,
 			(u8 *)&c->codes.lens + c->o.precode.num_litlen_syms,
-			c->o.precode.num_offset_syms);
+			DEFLATE_NUM_OFFSET_SYMS);
 	}
 }
 
@@ -25501,26 +26837,74 @@ deflate_flush_block(struct libdeflate_compressor *c,
 #if SUPPORT_NEAR_OPTIMAL_PARSING
 	if (sequences == NULL) {
 		
-		struct deflate_optimum_node *cur_node =
-			&c->p.n.optimum_nodes[0];
-		struct deflate_optimum_node * const end_node =
-			&c->p.n.optimum_nodes[block_length];
-		do {
-			u32 length = cur_node->item & OPTIMUM_LEN_MASK;
-			u32 offset = cur_node->item >> OPTIMUM_OFFSET_SHIFT;
+		size_t i = 0;
 
-			if (length == 1) {
+		while (CAN_BUFFER(4 * MAX_LITLEN_CODEWORD_LEN) &&
+		       i + 4 <= block_length) {
+			u32 item = c->p.n.optimum_items[i];
+			u32 length;
+			u32 offset;
+
+			if (item < DEFLATE_NUM_LITERALS) {
 				
-				ADD_BITS(codes->codewords.litlen[offset],
-					 codes->lens.litlen[offset]);
+				ADD_BITS(codes->codewords.litlen[item],
+					 codes->lens.litlen[item]);
+				item = c->p.n.optimum_items[i + 1];
+				if (item < DEFLATE_NUM_LITERALS) {
+					
+					ADD_BITS(codes->codewords.litlen[item],
+						 codes->lens.litlen[item]);
+					item = c->p.n.optimum_items[i + 2];
+					if (item < DEFLATE_NUM_LITERALS) {
+						
+						ADD_BITS(codes->codewords.litlen[item],
+							 codes->lens.litlen[item]);
+						item = c->p.n.optimum_items[i + 3];
+						if (item < DEFLATE_NUM_LITERALS) {
+							
+							ADD_BITS(codes->codewords.litlen[item],
+								 codes->lens.litlen[item]);
+							i += 4;
+							FLUSH_BITS();
+							continue;
+						}
+						i += 3;
+					} else {
+						i += 2;
+					}
+				} else {
+					i++;
+				}
 				FLUSH_BITS();
+			}
+			
+			length = item >> OPTIMUM_LEN_SHIFT;
+			offset = item & OPTIMUM_OFFSET_MASK;
+			WRITE_MATCH(c, codes, length, offset,
+				    c->p.n.offset_slot_full[offset]);
+			i += length;
+		}
+
+		while (i < block_length) {
+			u32 item = c->p.n.optimum_items[i];
+
+			if (item < DEFLATE_NUM_LITERALS) {
+				
+				ADD_BITS(codes->codewords.litlen[item],
+					 codes->lens.litlen[item]);
+				FLUSH_BITS();
+				i++;
 			} else {
 				
+				u32 length = item >> OPTIMUM_LEN_SHIFT;
+				u32 offset = item & OPTIMUM_OFFSET_MASK;
+
 				WRITE_MATCH(c, codes, length, offset,
 					    c->p.n.offset_slot_full[offset]);
+				i += length;
 			}
-			cur_node += length;
-		} while (cur_node != end_node);
+		}
+		ASSERT(i == block_length);
 	} else
 #endif 
 	{
@@ -25812,7 +27196,7 @@ choose_min_match_len(u32 num_used_literals, u32 max_search_depth)
 	return min_len;
 }
 
-static u32
+static NOINLINE u32
 calculate_min_match_len(const u8 *data, size_t data_len, u32 max_search_depth)
 {
 	u8 used[256] = { 0 };
@@ -25833,7 +27217,7 @@ calculate_min_match_len(const u8 *data, size_t data_len, u32 max_search_depth)
 }
 
 
-static u32
+static NOINLINE u32
 recalculate_min_match_len(const struct deflate_freqs *freqs,
 			  u32 max_search_depth)
 {
@@ -25869,9 +27253,9 @@ deflate_compress_none(const u8 *in, size_t in_nbytes,
 		      u8 *out, size_t out_nbytes_avail)
 {
 	const u8 *in_next = in;
-	const u8 * const in_end = in + in_nbytes;
+	const u8 *in_end;
 	u8 *out_next = out;
-	u8 * const out_end = out + out_nbytes_avail;
+	u8 *out_end;
 
 	
 	if (unlikely(in_nbytes == 0)) {
@@ -25883,7 +27267,8 @@ deflate_compress_none(const u8 *in, size_t in_nbytes,
 		put_unaligned_le32(0xFFFF0000, out_next);
 		return 5;
 	}
-
+	in_end = in + in_nbytes;
+	out_end = out + out_nbytes_avail;
 	do {
 		u8 bfinal = 0;
 		size_t len = UINT16_MAX;
@@ -25986,6 +27371,10 @@ deflate_compress_fastest(struct libdeflate_compressor * restrict c,
 }
 
 
+#define GREEDY_MULTI_HOP	false
+#define LAZY_MULTI_HOP		true
+
+
 static void
 deflate_compress_greedy(struct libdeflate_compressor * restrict c,
 			const u8 *in, size_t in_nbytes,
@@ -25998,7 +27387,7 @@ deflate_compress_greedy(struct libdeflate_compressor * restrict c,
 	u32 nice_len = MIN(c->nice_match_length, max_len);
 	u32 next_hashes[2] = {0, 0};
 
-	hc_matchfinder_init(&c->p.g.hc_mf);
+	hc_matchfinder_init(&c->p.g.hc_mf, GREEDY_MULTI_HOP);
 
 	do {
 		
@@ -26029,7 +27418,8 @@ deflate_compress_greedy(struct libdeflate_compressor * restrict c,
 						nice_len,
 						c->max_search_depth,
 						next_hashes,
-						&offset);
+						&offset,
+						GREEDY_MULTI_HOP);
 
 			if (length >= min_len &&
 			    (length > DEFLATE_MIN_MATCH_LEN ||
@@ -26042,7 +27432,8 @@ deflate_compress_greedy(struct libdeflate_compressor * restrict c,
 							  in_next + 1,
 							  in_end,
 							  length - 1,
-							  next_hashes);
+							  next_hashes,
+							  GREEDY_MULTI_HOP);
 				in_next += length;
 			} else {
 				
@@ -26074,7 +27465,7 @@ deflate_compress_lazy_generic(struct libdeflate_compressor * restrict c,
 	u32 nice_len = MIN(c->nice_match_length, max_len);
 	u32 next_hashes[2] = {0, 0};
 
-	hc_matchfinder_init(&c->p.g.hc_mf);
+	hc_matchfinder_init(&c->p.g.hc_mf, LAZY_MULTI_HOP);
 
 	do {
 		
@@ -26099,7 +27490,7 @@ deflate_compress_lazy_generic(struct libdeflate_compressor * restrict c,
 			u32 next_offset;
 
 			
-			if (in_next >= next_recalc_min_len) {
+			if (unlikely(in_next >= next_recalc_min_len)) {
 				min_len = recalculate_min_match_len(
 						&c->freqs,
 						c->max_search_depth);
@@ -26120,7 +27511,8 @@ deflate_compress_lazy_generic(struct libdeflate_compressor * restrict c,
 						nice_len,
 						c->max_search_depth,
 						next_hashes,
-						&cur_offset);
+						&cur_offset,
+						LAZY_MULTI_HOP);
 			if (cur_len < min_len ||
 			    (cur_len == DEFLATE_MIN_MATCH_LEN &&
 			     cur_offset > 8192)) {
@@ -26141,7 +27533,8 @@ have_cur_match:
 							  in_next,
 							  in_end,
 							  cur_len - 1,
-							  next_hashes);
+							  next_hashes,
+							  LAZY_MULTI_HOP);
 				in_next += cur_len - 1;
 				continue;
 			}
@@ -26158,7 +27551,8 @@ have_cur_match:
 						nice_len,
 						c->max_search_depth >> 1,
 						next_hashes,
-						&next_offset);
+						&next_offset,
+						LAZY_MULTI_HOP);
 			if (next_len >= cur_len &&
 			    4 * (int)(next_len - cur_len) +
 			    ((int)bsr32(cur_offset) -
@@ -26184,7 +27578,8 @@ have_cur_match:
 						nice_len,
 						c->max_search_depth >> 2,
 						next_hashes,
-						&next_offset);
+						&next_offset,
+						LAZY_MULTI_HOP);
 				if (next_len >= cur_len &&
 				    4 * (int)(next_len - cur_len) +
 				    ((int)bsr32(cur_offset) -
@@ -26207,7 +27602,8 @@ have_cur_match:
 								  in_next,
 								  in_end,
 								  cur_len - 3,
-								  next_hashes);
+								  next_hashes,
+								  LAZY_MULTI_HOP);
 					in_next += cur_len - 3;
 				}
 			} else { 
@@ -26219,7 +27615,8 @@ have_cur_match:
 							  in_next,
 							  in_end,
 							  cur_len - 2,
-							  next_hashes);
+							  next_hashes,
+							  LAZY_MULTI_HOP);
 				in_next += cur_len - 2;
 			}
 			
@@ -26258,25 +27655,27 @@ deflate_compress_lazy2(struct libdeflate_compressor * restrict c,
 static void
 deflate_tally_item_list(struct libdeflate_compressor *c, u32 block_length)
 {
-	struct deflate_optimum_node *cur_node = &c->p.n.optimum_nodes[0];
-	struct deflate_optimum_node *end_node =
-		&c->p.n.optimum_nodes[block_length];
+	size_t i = 0;
 
 	do {
-		u32 length = cur_node->item & OPTIMUM_LEN_MASK;
-		u32 offset = cur_node->item >> OPTIMUM_OFFSET_SHIFT;
+		u32 item = c->p.n.optimum_items[i];
 
-		if (length == 1) {
+		if (item < DEFLATE_NUM_LITERALS) {
 			
-			c->freqs.litlen[offset]++;
+			c->freqs.litlen[item]++;
+			i++;
 		} else {
 			
+			u32 length = item >> OPTIMUM_LEN_SHIFT;
+			u32 offset = item & OPTIMUM_OFFSET_MASK;
+
 			c->freqs.litlen[DEFLATE_FIRST_LEN_SYM +
 					deflate_length_slot[length]]++;
 			c->freqs.offset[c->p.n.offset_slot_full[offset]]++;
+			i += length;
 		}
-		cur_node += length;
-	} while (cur_node != end_node);
+	} while (i < block_length);
+	ASSERT(i == block_length);
 
 	
 	c->freqs.litlen[DEFLATE_END_OF_BLOCK]++;
@@ -26332,7 +27731,7 @@ deflate_compute_true_cost(struct libdeflate_compressor *c)
 }
 
 
-static void
+static NOINLINE void
 deflate_set_costs_from_codes(struct libdeflate_compressor *c,
 			     const struct deflate_lens *lens)
 {
@@ -26488,31 +27887,29 @@ static const struct {
 
 
 static void
-deflate_choose_default_litlen_costs(struct libdeflate_compressor *c,
-				    const u8 *block_begin, u32 block_length,
+deflate_choose_default_litlen_costs(const struct libdeflate_compressor *c,
+				    u32 block_length,
 				    u32 *lit_cost, u32 *len_sym_cost)
 {
 	u32 num_used_literals = 0;
 	u32 literal_freq = block_length;
 	u32 match_freq = 0;
+	u32 total_freq = 0;
 	u32 cutoff;
 	u32 i;
 
 	
-	memset(c->freqs.litlen, 0,
-	       DEFLATE_NUM_LITERALS * sizeof(c->freqs.litlen[0]));
 	cutoff = literal_freq >> 11; 
-	for (i = 0; i < block_length; i++)
-		c->freqs.litlen[block_begin[i]]++;
 	for (i = 0; i < DEFLATE_NUM_LITERALS; i++) {
 		if (c->freqs.litlen[i] > cutoff)
 			num_used_literals++;
+		total_freq += c->freqs.litlen[i];
 	}
+	ASSERT(total_freq == block_length);
 	if (num_used_literals == 0)
 		num_used_literals = 1;
 
 	
-	match_freq = 0;
 	i = choose_min_match_len(num_used_literals, c->max_search_depth);
 	for (; i < ARRAY_LEN(c->p.n.match_len_freqs); i++) {
 		match_freq += c->p.n.match_len_freqs[i];
@@ -26649,14 +28046,14 @@ deflate_adjust_costs(struct libdeflate_compressor *c,
 		deflate_adjust_costs_impl(c, lit_cost, len_sym_cost, 0);
 }
 
+
 static void
 deflate_set_initial_costs(struct libdeflate_compressor *c,
-			  const u8 *block_begin, u32 block_length,
-			  bool is_first_block)
+			  u32 block_length, bool is_first_block)
 {
 	u32 lit_cost, len_sym_cost;
 
-	deflate_choose_default_litlen_costs(c, block_begin, block_length,
+	deflate_choose_default_litlen_costs(c, block_length,
 					    &lit_cost, &len_sym_cost);
 	if (is_first_block)
 		deflate_set_default_costs(c, lit_cost, len_sym_cost);
@@ -26665,636 +28062,150 @@ deflate_set_initial_costs(struct libdeflate_compressor *c,
 }
 
 
-static void
-deflate_find_min_cost_path(struct libdeflate_compressor *c,
-			   const u32 block_length,
-			   const struct lz_match *cache_ptr)
+static forceinline u32
+deflate_min_packed_cost_default(const u32 *length_costs, const u32 *cost_to_end,
+			       const size_t start_len, const size_t max_len)
 {
-	struct deflate_optimum_node *end_node =
-		&c->p.n.optimum_nodes[block_length];
-	struct deflate_optimum_node *cur_node = end_node;
+	size_t len = start_len;
+	u32 best = length_costs[len] + cost_to_end[len];
 
-	cur_node->cost_to_end = 0;
+	while (++len <= max_len) {
+		u32 cost = length_costs[len] + cost_to_end[len];
+
+		best = MIN(best, cost);
+	}
+	return best;
+}
+
+
+#define FUNCNAME		deflate_find_min_cost_path_default
+#define ATTRIBUTES
+#define deflate_min_packed_cost	deflate_min_packed_cost_default
+/* #include "find_min_cost_path_template.h" */
+
+
+
+static ATTRIBUTES u32
+FUNCNAME(struct libdeflate_compressor *c, const u32 block_length,
+	 const struct lz_match *cache_ptr)
+{
+	u32 best_cost_to_end = 0; 
+	u32 base_cost = 0;
+	u32 length_costs[DEFLATE_MAX_MATCH_LEN + 1 + COST_SIMD_PADDING];
+	size_t i;
+
+	
+	NO_UNROLL_LOOP
+	for (i = DEFLATE_MIN_MATCH_LEN; i <= DEFLATE_MAX_MATCH_LEN; i++)
+		length_costs[i] = (u32)((c->p.n.costs.length[i] <<
+					 PACKED_COST_SHIFT) | i);
+
+	
+	for (; i < ARRAY_LEN(length_costs); i++)
+		length_costs[i] = 0;
+
+	
+	i = block_length;
 	do {
 		unsigned num_matches;
 		u32 literal;
-		u32 best_cost_to_end;
+		u32 best_item;
 
-		cur_node--;
 		cache_ptr--;
 
 		num_matches = cache_ptr->length;
 		literal = cache_ptr->offset;
+		ASSERT(literal < DEFLATE_NUM_LITERALS);
 
 		
-		best_cost_to_end = c->p.n.costs.literal[literal] +
-				   (cur_node + 1)->cost_to_end;
-		cur_node->item = (literal << OPTIMUM_OFFSET_SHIFT) | 1;
+		best_cost_to_end += c->p.n.costs.literal[literal];
+		best_item = literal;
+
+		i--;
 
 		
 		if (num_matches) {
-			const struct lz_match *match;
-			u32 len;
-			u32 offset;
-			u32 offset_slot;
-			u32 offset_cost;
-			u32 cost_to_end;
+			const struct lz_match *match = cache_ptr - num_matches;
+			size_t len = DEFLATE_MIN_MATCH_LEN;
 
-			
-			match = cache_ptr - num_matches;
-			len = DEFLATE_MIN_MATCH_LEN;
 			do {
-				offset = match->offset;
+				size_t match_len = match->length;
+				u32 offset = match->offset;
+				u8 offset_slot;
+				u32 packed_best;
+				u32 match_cost; 
+
+				
+				ASSERT(offset >= 1 &&
+				       offset <= DEFLATE_MAX_MATCH_OFFSET);
+				ASSERT(len >= DEFLATE_MIN_MATCH_LEN &&
+				       len <= match_len &&
+				       match_len <= DEFLATE_MAX_MATCH_LEN &&
+				       i + match_len + COST_SIMD_PADDING <
+					       ARRAY_LEN(c->p.n.cost_to_end));
 				offset_slot = c->p.n.offset_slot_full[offset];
-				offset_cost =
-					c->p.n.costs.offset_slot[offset_slot];
-				do {
-					cost_to_end = offset_cost +
-						c->p.n.costs.length[len] +
-						(cur_node + len)->cost_to_end;
-					if (cost_to_end < best_cost_to_end) {
-						best_cost_to_end = cost_to_end;
-						cur_node->item = len |
-							(offset <<
-							 OPTIMUM_OFFSET_SHIFT);
-					}
-				} while (++len <= match->length);
+				packed_best = deflate_min_packed_cost(
+						length_costs,
+						&c->p.n.cost_to_end[i],
+						len, match_len);
+				match_cost = c->p.n.costs.offset_slot[offset_slot] +
+					     (packed_best >> PACKED_COST_SHIFT);
+				if (match_cost < best_cost_to_end) {
+					best_cost_to_end = match_cost;
+
+					
+					STATIC_ASSERT(OPTIMUM_LEN_SHIFT >=
+						      (32 - PACKED_COST_SHIFT));
+					best_item = (packed_best <<
+						     OPTIMUM_LEN_SHIFT) | offset;
+				}
+				len = match_len + 1;
 			} while (++match != cache_ptr);
 			cache_ptr -= num_matches;
 		}
-		cur_node->cost_to_end = best_cost_to_end;
-	} while (cur_node != &c->p.n.optimum_nodes[0]);
-
-	deflate_reset_symbol_frequencies(c);
-	deflate_tally_item_list(c, block_length);
-	deflate_make_huffman_codes(&c->freqs, &c->codes);
-}
-
-
-static void
-deflate_optimize_and_flush_block(struct libdeflate_compressor *c,
-				 struct deflate_output_bitstream *os,
-				 const u8 *block_begin, u32 block_length,
-				 const struct lz_match *cache_ptr,
-				 bool is_first_block, bool is_final_block,
-				 bool *used_only_literals)
-{
-	unsigned num_passes_remaining = c->p.n.max_optim_passes;
-	u32 best_true_cost = UINT32_MAX;
-	u32 true_cost;
-	u32 only_lits_cost;
-	u32 static_cost = UINT32_MAX;
-	struct deflate_sequence seq_;
-	struct deflate_sequence *seq = NULL;
-	u32 i;
-
-	
-	deflate_choose_all_literals(c, block_begin, block_length);
-	only_lits_cost = deflate_compute_true_cost(c);
-
-	
-	for (i = block_length;
-	     i <= MIN(block_length - 1 + DEFLATE_MAX_MATCH_LEN,
-		      ARRAY_LEN(c->p.n.optimum_nodes) - 1); i++)
-		c->p.n.optimum_nodes[i].cost_to_end = 0x80000000;
-
-	
-	if (block_length <= c->p.n.max_len_to_optimize_static_block) {
 		
-		c->p.n.costs_saved = c->p.n.costs;
-
-		deflate_set_costs_from_codes(c, &c->static_codes.lens);
-		deflate_find_min_cost_path(c, block_length, cache_ptr);
-		static_cost = c->p.n.optimum_nodes[0].cost_to_end / BIT_COST;
-		static_cost += 7; 
+		c->p.n.cost_to_end[i] =
+			(best_cost_to_end + base_cost) << PACKED_COST_SHIFT;
+		c->p.n.optimum_items[i] = best_item;
 
 		
-		c->p.n.costs = c->p.n.costs_saved;
-	}
+		if (unlikely(best_cost_to_end >= REBASE_THRESHOLD)) {
+			u32 delta = best_cost_to_end - REBASE_MARGIN;
+			size_t len;
 
-	
-	deflate_set_initial_costs(c, block_begin, block_length, is_first_block);
-
-	do {
-		
-		deflate_find_min_cost_path(c, block_length, cache_ptr);
-
-		
-		true_cost = deflate_compute_true_cost(c);
-
-		
-		if (true_cost + c->p.n.min_improvement_to_continue >
-		    best_true_cost)
-			break;
-
-		best_true_cost = true_cost;
-
-		
-		c->p.n.costs_saved = c->p.n.costs;
-
-		
-		deflate_set_costs_from_codes(c, &c->codes.lens);
-
-	} while (--num_passes_remaining);
-
-	*used_only_literals = false;
-	if (MIN(only_lits_cost, static_cost) < best_true_cost) {
-		if (only_lits_cost < static_cost) {
+			best_cost_to_end = REBASE_MARGIN;
+			base_cost += delta;
+			delta <<= PACKED_COST_SHIFT;
 			
-			deflate_choose_all_literals(c, block_begin, block_length);
-			deflate_set_costs_from_codes(c, &c->codes.lens);
-			seq_.litrunlen_and_length = block_length;
-			seq = &seq_;
-			*used_only_literals = true;
-		} else {
-			
-			deflate_set_costs_from_codes(c, &c->static_codes.lens);
-			deflate_find_min_cost_path(c, block_length, cache_ptr);
+			NO_UNROLL_LOOP
+			for (len = DEFLATE_MIN_MATCH_LEN;
+			     len <= DEFLATE_MAX_MATCH_LEN; len++)
+				length_costs[len] -= delta;
 		}
-	} else if (true_cost >=
-		   best_true_cost + c->p.n.min_bits_to_use_nonfinal_path) {
-		
-		c->p.n.costs = c->p.n.costs_saved;
-		deflate_find_min_cost_path(c, block_length, cache_ptr);
-		deflate_set_costs_from_codes(c, &c->codes.lens);
-	}
-	deflate_flush_block(c, os, block_begin, block_length, seq,
-			    is_final_block);
-}
-
-static void
-deflate_near_optimal_init_stats(struct libdeflate_compressor *c)
-{
-	init_block_split_stats(&c->split_stats);
-	memset(c->p.n.new_match_len_freqs, 0,
-	       sizeof(c->p.n.new_match_len_freqs));
-	memset(c->p.n.match_len_freqs, 0, sizeof(c->p.n.match_len_freqs));
-}
-
-static void
-deflate_near_optimal_merge_stats(struct libdeflate_compressor *c)
-{
-	unsigned i;
-
-	merge_new_observations(&c->split_stats);
-	for (i = 0; i < ARRAY_LEN(c->p.n.match_len_freqs); i++) {
-		c->p.n.match_len_freqs[i] += c->p.n.new_match_len_freqs[i];
-		c->p.n.new_match_len_freqs[i] = 0;
-	}
-}
-
-
-static void
-deflate_near_optimal_save_stats(struct libdeflate_compressor *c)
-{
-	int i;
-
-	for (i = 0; i < NUM_OBSERVATION_TYPES; i++)
-		c->p.n.prev_observations[i] = c->split_stats.observations[i];
-	c->p.n.prev_num_observations = c->split_stats.num_observations;
-}
-
-static void
-deflate_near_optimal_clear_old_stats(struct libdeflate_compressor *c)
-{
-	int i;
-
-	for (i = 0; i < NUM_OBSERVATION_TYPES; i++)
-		c->split_stats.observations[i] = 0;
-	c->split_stats.num_observations = 0;
-	memset(c->p.n.match_len_freqs, 0, sizeof(c->p.n.match_len_freqs));
-}
-
-
-static void
-deflate_compress_near_optimal(struct libdeflate_compressor * restrict c,
-			      const u8 *in, size_t in_nbytes,
-			      struct deflate_output_bitstream *os)
-{
-	const u8 *in_next = in;
-	const u8 *in_block_begin = in_next;
-	const u8 *in_end = in_next + in_nbytes;
-	const u8 *in_cur_base = in_next;
-	const u8 *in_next_slide =
-		in_next + MIN(in_end - in_next, MATCHFINDER_WINDOW_SIZE);
-	u32 max_len = DEFLATE_MAX_MATCH_LEN;
-	u32 nice_len = MIN(c->nice_match_length, max_len);
-	struct lz_match *cache_ptr = c->p.n.match_cache;
-	u32 next_hashes[2] = {0, 0};
-	bool prev_block_used_only_literals = false;
-
-	bt_matchfinder_init(&c->p.n.bt_mf);
-	deflate_near_optimal_init_stats(c);
-
-	do {
-		
-		const u8 * const in_max_block_end = choose_max_block_end(
-				in_block_begin, in_end, SOFT_MAX_BLOCK_LENGTH);
-		const u8 *prev_end_block_check = NULL;
-		bool change_detected = false;
-		const u8 *next_observation = in_next;
-		u32 min_len;
-
-		
-		if (prev_block_used_only_literals)
-			min_len = DEFLATE_MAX_MATCH_LEN + 1;
-		else
-			min_len = calculate_min_match_len(
-					in_block_begin,
-					in_max_block_end - in_block_begin,
-					c->max_search_depth);
-
-		
-		for (;;) {
-			struct lz_match *matches;
-			u32 best_len;
-			size_t remaining = in_end - in_next;
-
-			
-			if (in_next == in_next_slide) {
-				bt_matchfinder_slide_window(&c->p.n.bt_mf);
-				in_cur_base = in_next;
-				in_next_slide = in_next +
-					MIN(remaining, MATCHFINDER_WINDOW_SIZE);
-			}
-
-			
-			matches = cache_ptr;
-			best_len = 0;
-			adjust_max_and_nice_len(&max_len, &nice_len, remaining);
-			if (likely(max_len >= BT_MATCHFINDER_REQUIRED_NBYTES)) {
-				cache_ptr = bt_matchfinder_get_matches(
-						&c->p.n.bt_mf,
-						in_cur_base,
-						in_next - in_cur_base,
-						max_len,
-						nice_len,
-						c->max_search_depth,
-						next_hashes,
-						matches);
-				if (cache_ptr > matches)
-					best_len = cache_ptr[-1].length;
-			}
-			if (in_next >= next_observation) {
-				if (best_len >= min_len) {
-					observe_match(&c->split_stats,
-						      best_len);
-					next_observation = in_next + best_len;
-					c->p.n.new_match_len_freqs[best_len]++;
-				} else {
-					observe_literal(&c->split_stats,
-							*in_next);
-					next_observation = in_next + 1;
-				}
-			}
-
-			cache_ptr->length = cache_ptr - matches;
-			cache_ptr->offset = *in_next;
-			in_next++;
-			cache_ptr++;
-
-			
-			if (best_len >= DEFLATE_MIN_MATCH_LEN &&
-			    best_len >= nice_len) {
-				--best_len;
-				do {
-					remaining = in_end - in_next;
-					if (in_next == in_next_slide) {
-						bt_matchfinder_slide_window(
-							&c->p.n.bt_mf);
-						in_cur_base = in_next;
-						in_next_slide = in_next +
-							MIN(remaining,
-							    MATCHFINDER_WINDOW_SIZE);
-					}
-					adjust_max_and_nice_len(&max_len,
-								&nice_len,
-								remaining);
-					if (max_len >=
-					    BT_MATCHFINDER_REQUIRED_NBYTES) {
-						bt_matchfinder_skip_byte(
-							&c->p.n.bt_mf,
-							in_cur_base,
-							in_next - in_cur_base,
-							nice_len,
-							c->max_search_depth,
-							next_hashes);
-					}
-					cache_ptr->length = 0;
-					cache_ptr->offset = *in_next;
-					in_next++;
-					cache_ptr++;
-				} while (--best_len);
-			}
-			
-			if (in_next >= in_max_block_end)
-				break;
-			
-			if (cache_ptr >=
-			    &c->p.n.match_cache[MATCH_CACHE_LENGTH])
-				break;
-			
-			if (!ready_to_check_block(&c->split_stats,
-						  in_block_begin, in_next,
-						  in_end))
-				continue;
-			
-			if (do_end_block_check(&c->split_stats,
-					       in_next - in_block_begin)) {
-				change_detected = true;
-				break;
-			}
-			
-			deflate_near_optimal_merge_stats(c);
-			prev_end_block_check = in_next;
-		}
-		
-		if (change_detected && prev_end_block_check != NULL) {
-			
-			struct lz_match *orig_cache_ptr = cache_ptr;
-			const u8 *in_block_end = prev_end_block_check;
-			u32 block_length = in_block_end - in_block_begin;
-			bool is_first = (in_block_begin == in);
-			bool is_final = false;
-			u32 num_bytes_to_rewind = in_next - in_block_end;
-			size_t cache_len_rewound;
-
-			
-			do {
-				cache_ptr--;
-				cache_ptr -= cache_ptr->length;
-			} while (--num_bytes_to_rewind);
-			cache_len_rewound = orig_cache_ptr - cache_ptr;
-
-			deflate_optimize_and_flush_block(
-						c, os, in_block_begin,
-						block_length, cache_ptr,
-						is_first, is_final,
-						&prev_block_used_only_literals);
-			memmove(c->p.n.match_cache, cache_ptr,
-				cache_len_rewound * sizeof(*cache_ptr));
-			cache_ptr = &c->p.n.match_cache[cache_len_rewound];
-			deflate_near_optimal_save_stats(c);
-			
-			deflate_near_optimal_clear_old_stats(c);
-			in_block_begin = in_block_end;
-		} else {
-			
-			u32 block_length = in_next - in_block_begin;
-			bool is_first = (in_block_begin == in);
-			bool is_final = (in_next == in_end);
-
-			deflate_near_optimal_merge_stats(c);
-			deflate_optimize_and_flush_block(
-						c, os, in_block_begin,
-						block_length, cache_ptr,
-						is_first, is_final,
-						&prev_block_used_only_literals);
-			cache_ptr = &c->p.n.match_cache[0];
-			deflate_near_optimal_save_stats(c);
-			deflate_near_optimal_init_stats(c);
-			in_block_begin = in_next;
-		}
-	} while (in_next != in_end && !os->overflow);
-}
-
-
-static void
-deflate_init_offset_slot_full(struct libdeflate_compressor *c)
-{
-	u32 offset_slot;
-	u32 offset;
-	u32 offset_end;
-
-	for (offset_slot = 0; offset_slot < ARRAY_LEN(deflate_offset_slot_base);
-	     offset_slot++) {
-		offset = deflate_offset_slot_base[offset_slot];
-		offset_end = offset +
-			     (1 << deflate_extra_offset_bits[offset_slot]);
-		do {
-			c->p.n.offset_slot_full[offset] = offset_slot;
-		} while (++offset != offset_end);
-	}
-}
-
-#endif 
-
-LIBDEFLATEAPI struct libdeflate_compressor *
-libdeflate_alloc_compressor_ex(int compression_level,
-			       const struct libdeflate_options *options)
-{
-	struct libdeflate_compressor *c;
-	size_t size = offsetof(struct libdeflate_compressor, p);
-
-	check_buildtime_parameters();
+	} while (i != 0);
 
 	
-	if (options->sizeof_options != sizeof(*options))
-		return NULL;
-
-	
-	if (compression_level == -1)
-		compression_level = 6;
-
-	if (compression_level < 0 || compression_level > 12)
-		return NULL;
-
-#if SUPPORT_NEAR_OPTIMAL_PARSING
-	if (compression_level >= 10)
-		size += sizeof(c->p.n);
-	else
-#endif
-	{
-		if (compression_level >= 2)
-			size += sizeof(c->p.g);
-		else if (compression_level == 1)
-			size += sizeof(c->p.f);
-	}
-
-	c = libdeflate_aligned_malloc(options->malloc_func ?
-				      options->malloc_func :
-				      libdeflate_default_malloc_func,
-				      MATCHFINDER_MEM_ALIGNMENT, size);
-	if (!c)
-		return NULL;
-	c->free_func = options->free_func ?
-		       options->free_func : libdeflate_default_free_func;
-
-	c->compression_level = compression_level;
-
-	
-	c->max_passthrough_size = 55 - (compression_level * 4);
-
-	switch (compression_level) {
-	case 0:
-		c->max_passthrough_size = SIZE_MAX;
-		c->impl = NULL; 
-		break;
-	case 1:
-		c->impl = deflate_compress_fastest;
-		
-		c->nice_match_length = 32;
-		break;
-	case 2:
-		c->impl = deflate_compress_greedy;
-		c->max_search_depth = 6;
-		c->nice_match_length = 10;
-		break;
-	case 3:
-		c->impl = deflate_compress_greedy;
-		c->max_search_depth = 12;
-		c->nice_match_length = 14;
-		break;
-	case 4:
-		c->impl = deflate_compress_greedy;
-		c->max_search_depth = 16;
-		c->nice_match_length = 30;
-		break;
-	case 5:
-		c->impl = deflate_compress_lazy;
-		c->max_search_depth = 16;
-		c->nice_match_length = 30;
-		break;
-	case 6:
-		c->impl = deflate_compress_lazy;
-		c->max_search_depth = 35;
-		c->nice_match_length = 65;
-		break;
-	case 7:
-		c->impl = deflate_compress_lazy;
-		c->max_search_depth = 100;
-		c->nice_match_length = 130;
-		break;
-	case 8:
-		c->impl = deflate_compress_lazy2;
-		c->max_search_depth = 300;
-		c->nice_match_length = DEFLATE_MAX_MATCH_LEN;
-		break;
-	case 9:
-#if !SUPPORT_NEAR_OPTIMAL_PARSING
-	default:
-#endif
-		c->impl = deflate_compress_lazy2;
-		c->max_search_depth = 600;
-		c->nice_match_length = DEFLATE_MAX_MATCH_LEN;
-		break;
-#if SUPPORT_NEAR_OPTIMAL_PARSING
-	case 10:
-		c->impl = deflate_compress_near_optimal;
-		c->max_search_depth = 35;
-		c->nice_match_length = 75;
-		c->p.n.max_optim_passes = 2;
-		c->p.n.min_improvement_to_continue = 32;
-		c->p.n.min_bits_to_use_nonfinal_path = 32;
-		c->p.n.max_len_to_optimize_static_block = 0;
-		deflate_init_offset_slot_full(c);
-		break;
-	case 11:
-		c->impl = deflate_compress_near_optimal;
-		c->max_search_depth = 100;
-		c->nice_match_length = 150;
-		c->p.n.max_optim_passes = 4;
-		c->p.n.min_improvement_to_continue = 16;
-		c->p.n.min_bits_to_use_nonfinal_path = 16;
-		c->p.n.max_len_to_optimize_static_block = 1000;
-		deflate_init_offset_slot_full(c);
-		break;
-	case 12:
-	default:
-		c->impl = deflate_compress_near_optimal;
-		c->max_search_depth = 300;
-		c->nice_match_length = DEFLATE_MAX_MATCH_LEN;
-		c->p.n.max_optim_passes = 10;
-		c->p.n.min_improvement_to_continue = 1;
-		c->p.n.min_bits_to_use_nonfinal_path = 1;
-		c->p.n.max_len_to_optimize_static_block = 10000;
-		deflate_init_offset_slot_full(c);
-		break;
-#endif 
-	}
-
-	deflate_init_static_codes(c);
-
-	return c;
+	return best_cost_to_end + base_cost;
 }
 
+#undef FUNCNAME
+#undef ATTRIBUTES
+#undef deflate_min_packed_cost
 
-LIBDEFLATEAPI struct libdeflate_compressor *
-libdeflate_alloc_compressor(int compression_level)
-{
-	static const struct libdeflate_options defaults = {
-		.sizeof_options = sizeof(defaults),
-	};
-	return libdeflate_alloc_compressor_ex(compression_level, &defaults);
-}
 
-LIBDEFLATEAPI size_t
-libdeflate_deflate_compress(struct libdeflate_compressor *c,
-			    const void *in, size_t in_nbytes,
-			    void *out, size_t out_nbytes_avail)
-{
-	struct deflate_output_bitstream os;
 
-	
-	if (unlikely(in_nbytes <= c->max_passthrough_size))
-		return deflate_compress_none(in, in_nbytes,
-					     out, out_nbytes_avail);
+#if defined(ARCH_ARM64)
+/* #  include "arm/find_min_cost_path.h" */
 
-	
-	os.bitbuf = 0;
-	os.bitcount = 0;
-	os.next = out;
-	os.end = os.next + out_nbytes_avail;
-	os.overflow = false;
 
-	
-	(*c->impl)(c, in, in_nbytes, &os);
+#ifndef LIB_ARM_FIND_MIN_COST_PATH_H
+#define LIB_ARM_FIND_MIN_COST_PATH_H
 
-	
-	if (os.overflow)
-		return 0;
+/* #include "arm-cpu_features.h" */
 
-	
-	ASSERT(os.bitcount <= 7);
-	if (os.bitcount) {
-		ASSERT(os.next < os.end);
-		*os.next++ = os.bitbuf;
-	}
 
-	
-	return os.next - (u8 *)out;
-}
-
-LIBDEFLATEAPI void
-libdeflate_free_compressor(struct libdeflate_compressor *c)
-{
-	if (c)
-		libdeflate_aligned_free(c->free_func, c);
-}
-
-unsigned int
-libdeflate_get_compression_level(struct libdeflate_compressor *c)
-{
-	return c->compression_level;
-}
-
-LIBDEFLATEAPI size_t
-libdeflate_deflate_compress_bound(struct libdeflate_compressor *c,
-				  size_t in_nbytes)
-{
-	size_t max_blocks;
-
-	
-
-	
-	STATIC_ASSERT(2 * MIN_BLOCK_LENGTH <= UINT16_MAX);
-	max_blocks = MAX(DIV_ROUND_UP(in_nbytes, MIN_BLOCK_LENGTH), 1);
-
-	
-	return (5 * max_blocks) + in_nbytes;
-}
-/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.26/lib/deflate_decompress.c */
-
+#ifndef LIB_ARM_CPU_FEATURES_H
+#define LIB_ARM_CPU_FEATURES_H
 
 /* #include "lib_common.h" */
 
@@ -27344,8 +28255,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -27549,6 +28460,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -27671,6 +28583,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -27682,6 +28599,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -27768,6 +28714,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -27796,7 +28743,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -27808,7 +28755,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -27823,7 +28770,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -27841,12 +28788,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -27872,6 +28819,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -28169,6 +29119,3196 @@ rbit32(u32 v)
 #endif 
 
 
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
+
+typedef void *(*malloc_func_t)(size_t);
+typedef void (*free_func_t)(void *);
+
+extern malloc_func_t libdeflate_default_malloc_func;
+extern free_func_t libdeflate_default_free_func;
+
+void *libdeflate_aligned_malloc(malloc_func_t malloc_func,
+				size_t alignment, size_t size);
+void libdeflate_aligned_free(free_func_t free_func, void *ptr);
+
+#ifdef FREESTANDING
+
+void *memset(void *s, int c, size_t n);
+#define memset(s, c, n)		__builtin_memset((s), (c), (n))
+
+void *memcpy(void *dest, const void *src, size_t n);
+#define memcpy(dest, src, n)	__builtin_memcpy((dest), (src), (n))
+
+void *memmove(void *dest, const void *src, size_t n);
+#define memmove(dest, src, n)	__builtin_memmove((dest), (src), (n))
+
+int memcmp(const void *s1, const void *s2, size_t n);
+#define memcmp(s1, s2, n)	__builtin_memcmp((s1), (s2), (n))
+
+#undef LIBDEFLATE_ENABLE_ASSERTIONS
+#else
+#  include <string.h>
+   
+#  ifdef __clang_analyzer__
+#    define LIBDEFLATE_ENABLE_ASSERTIONS
+#  endif
+#endif
+
+
+#ifdef LIBDEFLATE_ENABLE_ASSERTIONS
+NORETURN void
+libdeflate_assertion_failed(const char *expr, const char *file, int line);
+#define ASSERT(expr) { if (unlikely(!(expr))) \
+	libdeflate_assertion_failed(#expr, __FILE__, __LINE__); }
+#else
+#define ASSERT(expr) (void)(expr)
+#endif
+
+#define CONCAT_IMPL(a, b)	a##b
+#define CONCAT(a, b)		CONCAT_IMPL(a, b)
+#define ADD_SUFFIX(name)	CONCAT(name, SUFFIX)
+
+#endif 
+
+
+#if defined(ARCH_ARM32) || defined(ARCH_ARM64)
+
+#define ARM_CPU_FEATURE_NEON		(1 << 0)
+#define ARM_CPU_FEATURE_PMULL		(1 << 1)
+
+#define ARM_CPU_FEATURE_PREFER_PMULL	(1 << 2)
+#define ARM_CPU_FEATURE_CRC32		(1 << 3)
+#define ARM_CPU_FEATURE_SHA3		(1 << 4)
+#define ARM_CPU_FEATURE_DOTPROD		(1 << 5)
+
+
+
+#if defined(__APPLE__) && !defined(FREESTANDING)
+#  include <TargetConditionals.h>
+#endif
+#if defined(TEST_SUPPORT__DO_NOT_USE) || \
+	(defined(__linux__) && defined(ARCH_ARM64))
+#  define HAVE_PREFER_PMULL(features)	\
+	((features) & ARM_CPU_FEATURE_PREFER_PMULL)
+#  define HAVE_PREFER_PMULL_STATIC	0
+#elif defined(__APPLE__) && !defined(FREESTANDING) && TARGET_OS_OSX
+#  define HAVE_PREFER_PMULL(features)	1
+#  define HAVE_PREFER_PMULL_STATIC	1
+#else
+#  define HAVE_PREFER_PMULL(features)	0
+#  define HAVE_PREFER_PMULL_STATIC	1
+#endif
+
+
+#if !defined(FREESTANDING) && \
+    !(defined(__ARM_NEON) && defined(__ARM_FEATURE_CRYPTO) && \
+      defined(__ARM_FEATURE_CRC32) && defined(__ARM_FEATURE_SHA3) && \
+      defined(__ARM_FEATURE_DOTPROD) && HAVE_PREFER_PMULL_STATIC) && \
+    (defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)) && \
+    (defined(__linux__) || \
+     (defined(__APPLE__) && defined(ARCH_ARM64)) || \
+     (defined(_WIN32) && defined(ARCH_ARM64)))
+
+#  define ARM_CPU_FEATURES_KNOWN	(1U << 31)
+extern LIBDEFLATE_ATOMIC(u32) libdeflate_arm_cpu_features;
+
+void libdeflate_init_arm_cpu_features(void);
+
+static inline u32 get_arm_cpu_features(void)
+{
+	u32 features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_arm_cpu_features);
+
+	if (features == 0) {
+		libdeflate_init_arm_cpu_features();
+		features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_arm_cpu_features);
+	}
+	return features;
+}
+#else
+static inline u32 get_arm_cpu_features(void) { return 0; }
+#endif
+
+
+#if defined(__ARM_NEON) || (defined(_MSC_VER) && defined(ARCH_ARM64))
+#  define HAVE_NEON(features)	1
+#  define HAVE_NEON_NATIVE	1
+#else
+#  define HAVE_NEON(features)	((features) & ARM_CPU_FEATURE_NEON)
+#  define HAVE_NEON_NATIVE	0
+#endif
+
+#if (defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)) && \
+	(HAVE_NEON_NATIVE || (GCC_PREREQ(6, 1) && defined(__ARM_FP)))
+#  define HAVE_NEON_INTRIN	1
+#  include <arm_neon.h>
+#else
+#  define HAVE_NEON_INTRIN	0
+#endif
+
+
+#ifdef __ARM_FEATURE_CRYPTO
+#  define HAVE_PMULL(features)	1
+#  define HAVE_PMULL_NATIVE	1
+#else
+#  define HAVE_PMULL(features)	((features) & ARM_CPU_FEATURE_PMULL)
+#  define HAVE_PMULL_NATIVE	0
+#endif
+#if defined(ARCH_ARM64) && HAVE_NEON_INTRIN && \
+	(GCC_PREREQ(7, 1) || defined(__clang__) || defined(_MSC_VER)) && \
+	CPU_IS_LITTLE_ENDIAN() 
+#  define HAVE_PMULL_INTRIN	1
+   
+#  ifdef _MSC_VER
+#    define compat_vmull_p64(a, b)  vmull_p64(vcreate_p64(a), vcreate_p64(b))
+#  else
+#    define compat_vmull_p64(a, b)  vmull_p64((a), (b))
+#  endif
+#else
+#  define HAVE_PMULL_INTRIN	0
+#endif
+
+
+#ifdef __ARM_FEATURE_CRC32
+#  define HAVE_CRC32(features)	1
+#else
+#  define HAVE_CRC32(features)	((features) & ARM_CPU_FEATURE_CRC32)
+#endif
+#if defined(ARCH_ARM64) && \
+	(defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER))
+#  define HAVE_CRC32_INTRIN	1
+#  if defined(__GNUC__) || defined(__clang__)
+#    include <arm_acle.h>
+#  endif
+   
+#  if defined(__clang__) && !CLANG_PREREQ(16, 0, 16000000) && \
+	!defined(__ARM_FEATURE_CRC32)
+#    undef __crc32b
+#    define __crc32b(a, b)					\
+	({ uint32_t res;					\
+	   __asm__("crc32b %w0, %w1, %w2"			\
+		   : "=r" (res) : "r" (a), "r" (b));		\
+	   res; })
+#    undef __crc32h
+#    define __crc32h(a, b)					\
+	({ uint32_t res;					\
+	   __asm__("crc32h %w0, %w1, %w2"			\
+		   : "=r" (res) : "r" (a), "r" (b));		\
+	   res; })
+#    undef __crc32w
+#    define __crc32w(a, b)					\
+	({ uint32_t res;					\
+	   __asm__("crc32w %w0, %w1, %w2"			\
+		   : "=r" (res) : "r" (a), "r" (b));		\
+	   res; })
+#    undef __crc32d
+#    define __crc32d(a, b)					\
+	({ uint32_t res;					\
+	   __asm__("crc32x %w0, %w1, %2"			\
+		   : "=r" (res) : "r" (a), "r" (b));		\
+	   res; })
+#    pragma clang diagnostic ignored "-Wgnu-statement-expression"
+#  endif
+#else
+#  define HAVE_CRC32_INTRIN	0
+#endif
+
+
+#ifdef __ARM_FEATURE_SHA3
+#  define HAVE_SHA3(features)	1
+#else
+#  define HAVE_SHA3(features)	((features) & ARM_CPU_FEATURE_SHA3)
+#endif
+#if defined(ARCH_ARM64) && HAVE_NEON_INTRIN && \
+	(GCC_PREREQ(9, 1)  || \
+	 CLANG_PREREQ(7, 0, 10010463) )
+#  define HAVE_SHA3_INTRIN	1
+   
+#  if defined(__clang__) && !CLANG_PREREQ(16, 0, 16000000) && \
+	!defined(__ARM_FEATURE_SHA3)
+#    undef veor3q_u8
+#    define veor3q_u8(a, b, c)					\
+	({ uint8x16_t res;					\
+	   __asm__("eor3 %0.16b, %1.16b, %2.16b, %3.16b"	\
+		   : "=w" (res) : "w" (a), "w" (b), "w" (c));	\
+	   res; })
+#    pragma clang diagnostic ignored "-Wgnu-statement-expression"
+#  endif
+#else
+#  define HAVE_SHA3_INTRIN	0
+#endif
+
+
+#ifdef __ARM_FEATURE_DOTPROD
+#  define HAVE_DOTPROD(features)	1
+#else
+#  define HAVE_DOTPROD(features)	((features) & ARM_CPU_FEATURE_DOTPROD)
+#endif
+#if defined(ARCH_ARM64) && HAVE_NEON_INTRIN && \
+	(GCC_PREREQ(8, 1) || CLANG_PREREQ(7, 0, 10010000) || defined(_MSC_VER))
+#  define HAVE_DOTPROD_INTRIN	1
+   
+#  if defined(__clang__) && !CLANG_PREREQ(16, 0, 16000000) && \
+	!defined(__ARM_FEATURE_DOTPROD)
+#    undef vdotq_u32
+#    define vdotq_u32(a, b, c)					\
+	({ uint32x4_t res = (a);				\
+	   __asm__("udot %0.4s, %1.16b, %2.16b"			\
+		   : "+w" (res) : "w" (b), "w" (c));		\
+	   res; })
+#    pragma clang diagnostic ignored "-Wgnu-statement-expression"
+#  endif
+#else
+#  define HAVE_DOTPROD_INTRIN	0
+#endif
+
+#endif 
+
+#endif 
+
+
+
+#if defined(ARCH_ARM64) && HAVE_NEON_INTRIN && CPU_IS_LITTLE_ENDIAN()
+
+#if HAVE_NEON_NATIVE
+#  define ATTRIBUTES
+#elif defined(__clang__)
+#  define ATTRIBUTES	_target_attribute("simd")
+#else
+#  define ATTRIBUTES	_target_attribute("+simd")
+#endif
+
+
+static forceinline ATTRIBUTES u32
+deflate_min_packed_cost_neon(const u32 *length_costs, const u32 *cost_to_end,
+			     const size_t start_len, const size_t max_len)
+{
+	size_t len = start_len;
+	
+	static const u32 _aligned_attribute(32) tail_masks[7] = {
+		0, 0, 0, 0, ~0U, ~0U, ~0U,
+	};
+	uint32x4_t v_best, v_cost;
+
+	STATIC_ASSERT(COST_SIMD_PADDING >= 3);
+
+	
+	v_best = vaddq_u32(vld1q_u32(&length_costs[len]),
+			   vld1q_u32(&cost_to_end[len]));
+	if (likely(len + 3 >= max_len)) {
+		
+		v_best = vorrq_u32(v_best,
+				   vld1q_u32(&tail_masks[len + 3 - max_len]));
+	} else {
+		
+		len += 4;
+		while (len + 3 < max_len) {
+			v_cost = vaddq_u32(vld1q_u32(&length_costs[len]),
+					   vld1q_u32(&cost_to_end[len]));
+			v_best = vminq_u32(v_cost, v_best);
+			len += 4;
+		}
+		len = max_len - 3;
+		v_cost = vaddq_u32(vld1q_u32(&length_costs[len]),
+				   vld1q_u32(&cost_to_end[len]));
+		v_best = vminq_u32(v_cost, v_best);
+	}
+	
+	return vminvq_u32(v_best);
+}
+#define deflate_min_packed_cost_simd	deflate_min_packed_cost_neon
+#define have_min_packed_cost_simd()	HAVE_NEON(get_arm_cpu_features())
+
+#endif 
+
+#endif 
+
+#elif defined(ARCH_X86_32) || defined(ARCH_X86_64)
+/* #  include "x86/find_min_cost_path.h" */
+
+
+#ifndef LIB_X86_FIND_MIN_COST_PATH_H
+#define LIB_X86_FIND_MIN_COST_PATH_H
+
+/* #include "x86-cpu_features.h" */
+
+
+#ifndef LIB_X86_CPU_FEATURES_H
+#define LIB_X86_CPU_FEATURES_H
+
+/* #include "lib_common.h" */
+
+
+#ifndef LIB_LIB_COMMON_H
+#define LIB_LIB_COMMON_H
+
+#ifdef LIBDEFLATE_H
+ 
+#  error "lib_common.h must always be included before libdeflate.h"
+#endif
+
+#if defined(LIBDEFLATE_DLL) && (defined(_WIN32) || defined(__CYGWIN__))
+#  define LIBDEFLATE_EXPORT_SYM  __declspec(dllexport)
+#elif defined(__GNUC__)
+#  define LIBDEFLATE_EXPORT_SYM  __attribute__((visibility("default")))
+#else
+#  define LIBDEFLATE_EXPORT_SYM
+#endif
+
+
+#if defined(__GNUC__) && defined(__i386__)
+#  define LIBDEFLATE_ALIGN_STACK  __attribute__((force_align_arg_pointer))
+#else
+#  define LIBDEFLATE_ALIGN_STACK
+#endif
+
+#define LIBDEFLATEAPI	LIBDEFLATE_EXPORT_SYM LIBDEFLATE_ALIGN_STACK
+
+/* #include "../common_defs.h" */
+
+
+#ifndef COMMON_DEFS_H
+#define COMMON_DEFS_H
+
+/* #include "libdeflate.h" */
+
+
+#ifndef LIBDEFLATE_H
+#define LIBDEFLATE_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define LIBDEFLATE_VERSION_MAJOR	1
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
+
+
+#ifndef LIBDEFLATEAPI
+#  if defined(LIBDEFLATE_DLL) && (defined(_WIN32) || defined(__CYGWIN__))
+#    define LIBDEFLATEAPI	__declspec(dllimport)
+#  else
+#    define LIBDEFLATEAPI
+#  endif
+#endif
+
+
+
+
+
+struct libdeflate_compressor;
+struct libdeflate_options;
+
+
+LIBDEFLATEAPI struct libdeflate_compressor *
+libdeflate_alloc_compressor(int compression_level);
+
+
+LIBDEFLATEAPI struct libdeflate_compressor *
+libdeflate_alloc_compressor_ex(int compression_level,
+			       const struct libdeflate_options *options);
+
+
+LIBDEFLATEAPI size_t
+libdeflate_deflate_compress(struct libdeflate_compressor *compressor,
+			    const void *in, size_t in_nbytes,
+			    void *out, size_t out_nbytes_avail);
+
+
+LIBDEFLATEAPI size_t
+libdeflate_deflate_compress_bound(struct libdeflate_compressor *compressor,
+				  size_t in_nbytes);
+
+
+LIBDEFLATEAPI size_t
+libdeflate_zlib_compress(struct libdeflate_compressor *compressor,
+			 const void *in, size_t in_nbytes,
+			 void *out, size_t out_nbytes_avail);
+
+
+LIBDEFLATEAPI size_t
+libdeflate_zlib_compress_bound(struct libdeflate_compressor *compressor,
+			       size_t in_nbytes);
+
+
+LIBDEFLATEAPI size_t
+libdeflate_gzip_compress(struct libdeflate_compressor *compressor,
+			 const void *in, size_t in_nbytes,
+			 void *out, size_t out_nbytes_avail);
+
+
+LIBDEFLATEAPI size_t
+libdeflate_gzip_compress_bound(struct libdeflate_compressor *compressor,
+			       size_t in_nbytes);
+
+
+LIBDEFLATEAPI void
+libdeflate_free_compressor(struct libdeflate_compressor *compressor);
+
+
+
+
+
+struct libdeflate_decompressor;
+struct libdeflate_options;
+
+
+LIBDEFLATEAPI struct libdeflate_decompressor *
+libdeflate_alloc_decompressor(void);
+
+
+LIBDEFLATEAPI struct libdeflate_decompressor *
+libdeflate_alloc_decompressor_ex(const struct libdeflate_options *options);
+
+
+enum libdeflate_result {
+	
+	LIBDEFLATE_SUCCESS = 0,
+
+	
+	LIBDEFLATE_BAD_DATA = 1,
+
+	
+	LIBDEFLATE_SHORT_OUTPUT = 2,
+
+	
+	LIBDEFLATE_INSUFFICIENT_SPACE = 3,
+};
+
+
+LIBDEFLATEAPI enum libdeflate_result
+libdeflate_deflate_decompress(struct libdeflate_decompressor *decompressor,
+			      const void *in, size_t in_nbytes,
+			      void *out, size_t out_nbytes_avail,
+			      size_t *actual_out_nbytes_ret);
+
+
+LIBDEFLATEAPI enum libdeflate_result
+libdeflate_deflate_decompress_ex(struct libdeflate_decompressor *decompressor,
+				 const void *in, size_t in_nbytes,
+				 void *out, size_t out_nbytes_avail,
+				 size_t *actual_in_nbytes_ret,
+				 size_t *actual_out_nbytes_ret);
+
+
+LIBDEFLATEAPI enum libdeflate_result
+libdeflate_zlib_decompress(struct libdeflate_decompressor *decompressor,
+			   const void *in, size_t in_nbytes,
+			   void *out, size_t out_nbytes_avail,
+			   size_t *actual_out_nbytes_ret);
+
+
+LIBDEFLATEAPI enum libdeflate_result
+libdeflate_zlib_decompress_ex(struct libdeflate_decompressor *decompressor,
+			      const void *in, size_t in_nbytes,
+			      void *out, size_t out_nbytes_avail,
+			      size_t *actual_in_nbytes_ret,
+			      size_t *actual_out_nbytes_ret);
+
+
+LIBDEFLATEAPI enum libdeflate_result
+libdeflate_gzip_decompress(struct libdeflate_decompressor *decompressor,
+			   const void *in, size_t in_nbytes,
+			   void *out, size_t out_nbytes_avail,
+			   size_t *actual_out_nbytes_ret);
+
+
+LIBDEFLATEAPI enum libdeflate_result
+libdeflate_gzip_decompress_ex(struct libdeflate_decompressor *decompressor,
+			      const void *in, size_t in_nbytes,
+			      void *out, size_t out_nbytes_avail,
+			      size_t *actual_in_nbytes_ret,
+			      size_t *actual_out_nbytes_ret);
+
+
+LIBDEFLATEAPI void
+libdeflate_free_decompressor(struct libdeflate_decompressor *decompressor);
+
+
+
+
+
+
+LIBDEFLATEAPI uint32_t
+libdeflate_adler32(uint32_t adler, const void *buffer, size_t len);
+
+
+
+LIBDEFLATEAPI uint32_t
+libdeflate_crc32(uint32_t crc, const void *buffer, size_t len);
+
+
+
+
+
+
+LIBDEFLATEAPI void
+libdeflate_set_memory_allocator(void *(*malloc_func)(size_t),
+				void (*free_func)(void *));
+
+
+struct libdeflate_options {
+
+	
+	size_t sizeof_options;
+
+	
+	void *(*malloc_func)(size_t);
+	void (*free_func)(void *);
+};
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif 
+
+
+#include <stdbool.h>
+#include <stddef.h>	
+#include <stdint.h>
+#ifdef _MSC_VER
+#  include <intrin.h>	
+#  include <stdlib.h>	
+   
+   
+#  pragma warning(disable : 4146) 
+   
+#  pragma warning(disable : 4018) 
+#  pragma warning(disable : 4244) 
+#  pragma warning(disable : 4267) 
+#  pragma warning(disable : 4310) 
+   
+#  pragma warning(disable : 4100) 
+#  pragma warning(disable : 4127) 
+#  pragma warning(disable : 4189) 
+#  pragma warning(disable : 4232) 
+#  pragma warning(disable : 4245) 
+#  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
+#endif
+#ifndef FREESTANDING
+#  include <string.h>	
+#endif
+
+
+
+
+
+
+#undef ARCH_X86_64
+#undef ARCH_X86_32
+#undef ARCH_ARM64
+#undef ARCH_ARM32
+#undef ARCH_RISCV
+#ifdef _MSC_VER
+   
+#  if defined(_M_X64) && !defined(_M_ARM64EC)
+#    define ARCH_X86_64
+#  elif defined(_M_IX86)
+#    define ARCH_X86_32
+#  elif defined(_M_ARM64)
+#    define ARCH_ARM64
+#  elif defined(_M_ARM)
+#    define ARCH_ARM32
+#  endif
+#else
+#  if defined(__x86_64__)
+#    define ARCH_X86_64
+#  elif defined(__i386__)
+#    define ARCH_X86_32
+#  elif defined(__aarch64__)
+#    define ARCH_ARM64
+#  elif defined(__arm__)
+#    define ARCH_ARM32
+#  elif defined(__riscv)
+#    define ARCH_RISCV
+#  endif
+#endif
+
+
+
+
+
+
+typedef uint8_t u8;
+typedef uint16_t u16;
+typedef uint32_t u32;
+typedef uint64_t u64;
+typedef int8_t s8;
+typedef int16_t s16;
+typedef int32_t s32;
+typedef int64_t s64;
+
+
+#ifdef _MSC_VER
+#  ifdef _WIN64
+     typedef long long ssize_t;
+#  else
+     typedef long ssize_t;
+#  endif
+#endif
+
+
+typedef size_t machine_word_t;
+
+
+#define WORDBYTES	((int)sizeof(machine_word_t))
+
+
+#define WORDBITS	(8 * WORDBYTES)
+
+
+
+
+
+
+#if defined(__GNUC__) && !defined(__clang__) && !defined(__INTEL_COMPILER)
+#  define GCC_PREREQ(major, minor)		\
+	(__GNUC__ > (major) ||			\
+	 (__GNUC__ == (major) && __GNUC_MINOR__ >= (minor)))
+#  if !GCC_PREREQ(4, 9)
+#    error "gcc versions older than 4.9 are no longer supported"
+#  endif
+#else
+#  define GCC_PREREQ(major, minor)	0
+#endif
+#ifdef __clang__
+#  ifdef __apple_build_version__
+#    define CLANG_PREREQ(major, minor, apple_version)	\
+	(__apple_build_version__ >= (apple_version))
+#  else
+#    define CLANG_PREREQ(major, minor, apple_version)	\
+	(__clang_major__ > (major) ||			\
+	 (__clang_major__ == (major) && __clang_minor__ >= (minor)))
+#  endif
+#  if !CLANG_PREREQ(3, 9, 8000000)
+#    error "clang versions older than 3.9 are no longer supported"
+#  endif
+#else
+#  define CLANG_PREREQ(major, minor, apple_version)	0
+#endif
+#ifdef _MSC_VER
+#  define MSVC_PREREQ(version)	(_MSC_VER >= (version))
+#  if !MSVC_PREREQ(1928)
+#    error "MSVC versions older than Visual Studio 2019 v16.8 are no longer supported"
+#  endif
+#else
+#  define MSVC_PREREQ(version)	0
+#endif
+
+
+#ifndef __has_attribute
+#  define __has_attribute(attribute)	0
+#endif
+
+
+#ifndef __has_builtin
+#  define __has_builtin(builtin)	0
+#endif
+
+
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
+#ifdef _MSC_VER
+#  define inline		__inline
+#endif 
+
+
+#if defined(__GNUC__) || __has_attribute(always_inline)
+#  define forceinline		inline __attribute__((always_inline))
+#elif defined(_MSC_VER)
+#  define forceinline		__forceinline
+#else
+#  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(unused)
+#  define MAYBE_UNUSED		__attribute__((unused))
+#else
+#  define MAYBE_UNUSED
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noreturn)
+#  define NORETURN		__attribute__((noreturn))
+#else
+#  define NORETURN
+#endif
+
+
+#if defined(__GNUC__) || __has_builtin(__builtin_expect)
+#  define likely(expr)		__builtin_expect(!!(expr), 1)
+#else
+#  define likely(expr)		(expr)
+#endif
+
+
+#if defined(__GNUC__) || __has_builtin(__builtin_expect)
+#  define unlikely(expr)	__builtin_expect(!!(expr), 0)
+#else
+#  define unlikely(expr)	(expr)
+#endif
+
+
+#undef prefetchr
+#if defined(__GNUC__) || __has_builtin(__builtin_prefetch)
+#  define prefetchr(addr)	__builtin_prefetch((addr), 0)
+#elif defined(_MSC_VER)
+#  if defined(ARCH_X86_32) || defined(ARCH_X86_64)
+#    define prefetchr(addr)	_mm_prefetch((addr), _MM_HINT_T0)
+#  elif defined(ARCH_ARM64)
+#    define prefetchr(addr)	__prefetch2((addr), 0x00 )
+#  elif defined(ARCH_ARM32)
+#    define prefetchr(addr)	__prefetch(addr)
+#  endif
+#endif
+#ifndef prefetchr
+#  define prefetchr(addr)
+#endif
+
+
+#undef prefetchw
+#if defined(__GNUC__) || __has_builtin(__builtin_prefetch)
+#  define prefetchw(addr)	__builtin_prefetch((addr), 1)
+#elif defined(_MSC_VER)
+#  if defined(ARCH_X86_32) || defined(ARCH_X86_64)
+#    define prefetchw(addr)	_m_prefetchw(addr)
+#  elif defined(ARCH_ARM64)
+#    define prefetchw(addr)	__prefetch2((addr), 0x10 )
+#  elif defined(ARCH_ARM32)
+#    define prefetchw(addr)	__prefetchw(addr)
+#  endif
+#endif
+#ifndef prefetchw
+#  define prefetchw(addr)
+#endif
+
+
+#undef _aligned_attribute
+#if defined(__GNUC__) || __has_attribute(aligned)
+#  define _aligned_attribute(n)	__attribute__((aligned(n)))
+#elif defined(_MSC_VER)
+#  define _aligned_attribute(n)	__declspec(align(n))
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(target)
+#  define _target_attribute(attrs)	__attribute__((target(attrs)))
+#else
+#  define _target_attribute(attrs)
+#endif
+
+
+
+
+
+#define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
+#define MIN(a, b)		((a) <= (b) ? (a) : (b))
+#define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
+#define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
+#define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
+#define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
+#define ROUND_UP(n, d)		((d) * DIV_ROUND_UP((n), (d)))
+
+
+
+
+
+
+#if defined(__BYTE_ORDER__) 
+#  define CPU_IS_LITTLE_ENDIAN()  (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+#elif defined(_MSC_VER)
+#  define CPU_IS_LITTLE_ENDIAN()  true
+#else
+static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
+{
+	union {
+		u32 w;
+		u8 b;
+	} u;
+
+	u.w = 1;
+	return u.b;
+}
+#endif
+
+
+static forceinline u16 libdeflate_bswap16(u16 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
+	return __builtin_bswap16(v);
+#elif defined(_MSC_VER)
+	return _byteswap_ushort(v);
+#else
+	return (v << 8) | (v >> 8);
+#endif
+}
+
+
+static forceinline u32 libdeflate_bswap32(u32 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
+	return __builtin_bswap32(v);
+#elif defined(_MSC_VER)
+	return _byteswap_ulong(v);
+#else
+	return ((v & 0x000000FF) << 24) |
+	       ((v & 0x0000FF00) << 8) |
+	       ((v & 0x00FF0000) >> 8) |
+	       ((v & 0xFF000000) >> 24);
+#endif
+}
+
+
+static forceinline u64 libdeflate_bswap64(u64 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
+	return __builtin_bswap64(v);
+#elif defined(_MSC_VER)
+	return _byteswap_uint64(v);
+#else
+	return ((v & 0x00000000000000FF) << 56) |
+	       ((v & 0x000000000000FF00) << 40) |
+	       ((v & 0x0000000000FF0000) << 24) |
+	       ((v & 0x00000000FF000000) << 8) |
+	       ((v & 0x000000FF00000000) >> 8) |
+	       ((v & 0x0000FF0000000000) >> 24) |
+	       ((v & 0x00FF000000000000) >> 40) |
+	       ((v & 0xFF00000000000000) >> 56);
+#endif
+}
+
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
+
+
+
+
+
+
+#if (defined(__GNUC__) || defined(__clang__)) && \
+	(defined(ARCH_X86_64) || defined(ARCH_X86_32) || \
+	 defined(__ARM_FEATURE_UNALIGNED) || \
+	 defined(__powerpc64__) || defined(__powerpc__) || defined(__POWERPC__) || \
+	 defined(__riscv_misaligned_fast) || \
+	  defined(__wasm__))
+#  define UNALIGNED_ACCESS_IS_FAST	1
+#elif defined(_MSC_VER)
+#  define UNALIGNED_ACCESS_IS_FAST	1
+#else
+#  define UNALIGNED_ACCESS_IS_FAST	0
+#endif
+
+
+
+#ifdef FREESTANDING
+#  define MEMCOPY	__builtin_memcpy
+#else
+#  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
+#endif
+
+
+
+#define DEFINE_UNALIGNED_TYPE(type)				\
+static forceinline type						\
+load_##type##_unaligned(const void *p)				\
+{								\
+	type v;							\
+								\
+	MEMCOPY(&v, p, sizeof(v));				\
+	return v;						\
+}								\
+								\
+static forceinline void						\
+store_##type##_unaligned(type v, void *p)			\
+{								\
+	MEMCOPY(p, &v, sizeof(v));				\
+}
+
+DEFINE_UNALIGNED_TYPE(u16)
+DEFINE_UNALIGNED_TYPE(u32)
+DEFINE_UNALIGNED_TYPE(u64)
+DEFINE_UNALIGNED_TYPE(machine_word_t)
+
+#undef MEMCOPY
+
+#define load_word_unaligned	load_machine_word_t_unaligned
+#define store_word_unaligned	store_machine_word_t_unaligned
+
+
+
+static forceinline u16
+get_unaligned_le16(const u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST)
+		return le16_bswap(load_u16_unaligned(p));
+	else
+		return ((u16)p[1] << 8) | p[0];
+}
+
+static forceinline u16
+get_unaligned_be16(const u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST)
+		return be16_bswap(load_u16_unaligned(p));
+	else
+		return ((u16)p[0] << 8) | p[1];
+}
+
+static forceinline u32
+get_unaligned_le32(const u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST)
+		return le32_bswap(load_u32_unaligned(p));
+	else
+		return ((u32)p[3] << 24) | ((u32)p[2] << 16) |
+			((u32)p[1] << 8) | p[0];
+}
+
+static forceinline u32
+get_unaligned_be32(const u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST)
+		return be32_bswap(load_u32_unaligned(p));
+	else
+		return ((u32)p[0] << 24) | ((u32)p[1] << 16) |
+			((u32)p[2] << 8) | p[3];
+}
+
+static forceinline u64
+get_unaligned_le64(const u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST)
+		return le64_bswap(load_u64_unaligned(p));
+	else
+		return ((u64)p[7] << 56) | ((u64)p[6] << 48) |
+			((u64)p[5] << 40) | ((u64)p[4] << 32) |
+			((u64)p[3] << 24) | ((u64)p[2] << 16) |
+			((u64)p[1] << 8) | p[0];
+}
+
+static forceinline machine_word_t
+get_unaligned_leword(const u8 *p)
+{
+	STATIC_ASSERT(WORDBITS == 32 || WORDBITS == 64);
+	if (WORDBITS == 32)
+		return get_unaligned_le32(p);
+	else
+		return get_unaligned_le64(p);
+}
+
+
+
+static forceinline void
+put_unaligned_le16(u16 v, u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST) {
+		store_u16_unaligned(le16_bswap(v), p);
+	} else {
+		p[0] = (u8)(v >> 0);
+		p[1] = (u8)(v >> 8);
+	}
+}
+
+static forceinline void
+put_unaligned_be16(u16 v, u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST) {
+		store_u16_unaligned(be16_bswap(v), p);
+	} else {
+		p[0] = (u8)(v >> 8);
+		p[1] = (u8)(v >> 0);
+	}
+}
+
+static forceinline void
+put_unaligned_le32(u32 v, u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST) {
+		store_u32_unaligned(le32_bswap(v), p);
+	} else {
+		p[0] = (u8)(v >> 0);
+		p[1] = (u8)(v >> 8);
+		p[2] = (u8)(v >> 16);
+		p[3] = (u8)(v >> 24);
+	}
+}
+
+static forceinline void
+put_unaligned_be32(u32 v, u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST) {
+		store_u32_unaligned(be32_bswap(v), p);
+	} else {
+		p[0] = (u8)(v >> 24);
+		p[1] = (u8)(v >> 16);
+		p[2] = (u8)(v >> 8);
+		p[3] = (u8)(v >> 0);
+	}
+}
+
+static forceinline void
+put_unaligned_le64(u64 v, u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST) {
+		store_u64_unaligned(le64_bswap(v), p);
+	} else {
+		p[0] = (u8)(v >> 0);
+		p[1] = (u8)(v >> 8);
+		p[2] = (u8)(v >> 16);
+		p[3] = (u8)(v >> 24);
+		p[4] = (u8)(v >> 32);
+		p[5] = (u8)(v >> 40);
+		p[6] = (u8)(v >> 48);
+		p[7] = (u8)(v >> 56);
+	}
+}
+
+static forceinline void
+put_unaligned_leword(machine_word_t v, u8 *p)
+{
+	STATIC_ASSERT(WORDBITS == 32 || WORDBITS == 64);
+	if (WORDBITS == 32)
+		put_unaligned_le32(v, p);
+	else
+		put_unaligned_le64(v, p);
+}
+
+
+
+
+
+
+
+static forceinline unsigned
+bsr32(u32 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_clz)
+	return 31 - __builtin_clz(v);
+#elif defined(_MSC_VER)
+	unsigned long i;
+
+	_BitScanReverse(&i, v);
+	return i;
+#else
+	unsigned i = 0;
+
+	while ((v >>= 1) != 0)
+		i++;
+	return i;
+#endif
+}
+
+static forceinline unsigned
+bsr64(u64 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_clzll)
+	return 63 - __builtin_clzll(v);
+#elif defined(_MSC_VER) && defined(_WIN64)
+	unsigned long i;
+
+	_BitScanReverse64(&i, v);
+	return i;
+#else
+	unsigned i = 0;
+
+	while ((v >>= 1) != 0)
+		i++;
+	return i;
+#endif
+}
+
+static forceinline unsigned
+bsrw(machine_word_t v)
+{
+	STATIC_ASSERT(WORDBITS == 32 || WORDBITS == 64);
+	if (WORDBITS == 32)
+		return bsr32(v);
+	else
+		return bsr64(v);
+}
+
+
+
+static forceinline unsigned
+bsf32(u32 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_ctz)
+	return __builtin_ctz(v);
+#elif defined(_MSC_VER)
+	unsigned long i;
+
+	_BitScanForward(&i, v);
+	return i;
+#else
+	unsigned i = 0;
+
+	for (; (v & 1) == 0; v >>= 1)
+		i++;
+	return i;
+#endif
+}
+
+static forceinline unsigned
+bsf64(u64 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_ctzll)
+	return __builtin_ctzll(v);
+#elif defined(_MSC_VER) && defined(_WIN64)
+	unsigned long i;
+
+	_BitScanForward64(&i, v);
+	return i;
+#else
+	unsigned i = 0;
+
+	for (; (v & 1) == 0; v >>= 1)
+		i++;
+	return i;
+#endif
+}
+
+static forceinline unsigned
+bsfw(machine_word_t v)
+{
+	STATIC_ASSERT(WORDBITS == 32 || WORDBITS == 64);
+	if (WORDBITS == 32)
+		return bsf32(v);
+	else
+		return bsf64(v);
+}
+
+
+#undef rbit32
+#if (defined(__GNUC__) || defined(__clang__)) && defined(ARCH_ARM32) && \
+	(__ARM_ARCH >= 7 || (__ARM_ARCH == 6 && defined(__ARM_ARCH_6T2__)))
+static forceinline u32
+rbit32(u32 v)
+{
+	__asm__("rbit %0, %1" : "=r" (v) : "r" (v));
+	return v;
+}
+#define rbit32 rbit32
+#elif (defined(__GNUC__) || defined(__clang__)) && defined(ARCH_ARM64)
+static forceinline u32
+rbit32(u32 v)
+{
+	__asm__("rbit %w0, %w1" : "=r" (v) : "r" (v));
+	return v;
+}
+#define rbit32 rbit32
+#endif
+
+#endif 
+
+
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
+
+typedef void *(*malloc_func_t)(size_t);
+typedef void (*free_func_t)(void *);
+
+extern malloc_func_t libdeflate_default_malloc_func;
+extern free_func_t libdeflate_default_free_func;
+
+void *libdeflate_aligned_malloc(malloc_func_t malloc_func,
+				size_t alignment, size_t size);
+void libdeflate_aligned_free(free_func_t free_func, void *ptr);
+
+#ifdef FREESTANDING
+
+void *memset(void *s, int c, size_t n);
+#define memset(s, c, n)		__builtin_memset((s), (c), (n))
+
+void *memcpy(void *dest, const void *src, size_t n);
+#define memcpy(dest, src, n)	__builtin_memcpy((dest), (src), (n))
+
+void *memmove(void *dest, const void *src, size_t n);
+#define memmove(dest, src, n)	__builtin_memmove((dest), (src), (n))
+
+int memcmp(const void *s1, const void *s2, size_t n);
+#define memcmp(s1, s2, n)	__builtin_memcmp((s1), (s2), (n))
+
+#undef LIBDEFLATE_ENABLE_ASSERTIONS
+#else
+#  include <string.h>
+   
+#  ifdef __clang_analyzer__
+#    define LIBDEFLATE_ENABLE_ASSERTIONS
+#  endif
+#endif
+
+
+#ifdef LIBDEFLATE_ENABLE_ASSERTIONS
+NORETURN void
+libdeflate_assertion_failed(const char *expr, const char *file, int line);
+#define ASSERT(expr) { if (unlikely(!(expr))) \
+	libdeflate_assertion_failed(#expr, __FILE__, __LINE__); }
+#else
+#define ASSERT(expr) (void)(expr)
+#endif
+
+#define CONCAT_IMPL(a, b)	a##b
+#define CONCAT(a, b)		CONCAT_IMPL(a, b)
+#define ADD_SUFFIX(name)	CONCAT(name, SUFFIX)
+
+#endif 
+
+
+#if defined(ARCH_X86_32) || defined(ARCH_X86_64)
+
+#define X86_CPU_FEATURE_SSE2		(1 << 0)
+#define X86_CPU_FEATURE_PCLMULQDQ	(1 << 1)
+#define X86_CPU_FEATURE_AVX		(1 << 2)
+#define X86_CPU_FEATURE_AVX2		(1 << 3)
+
+#define X86_CPU_FEATURE_BMI2		(1 << 4)
+
+#define X86_CPU_FEATURE_ZMM		(1 << 5)
+#define X86_CPU_FEATURE_AVX512BW	(1 << 6)
+#define X86_CPU_FEATURE_AVX512VL	(1 << 7)
+#define X86_CPU_FEATURE_VPCLMULQDQ	(1 << 8)
+#define X86_CPU_FEATURE_AVX512VNNI	(1 << 9)
+#define X86_CPU_FEATURE_AVXVNNI		(1 << 10)
+
+#if defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)
+
+#  define X86_CPU_FEATURES_KNOWN	(1U << 31)
+extern LIBDEFLATE_ATOMIC(u32) libdeflate_x86_cpu_features;
+
+void libdeflate_init_x86_cpu_features(void);
+
+static inline u32 get_x86_cpu_features(void)
+{
+	u32 features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_x86_cpu_features);
+
+	if (features == 0) {
+		libdeflate_init_x86_cpu_features();
+		features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_x86_cpu_features);
+	}
+	return features;
+}
+
+#  include <immintrin.h>
+#  if defined(_MSC_VER) && defined(__clang__)
+#    include <tmmintrin.h>
+#    include <smmintrin.h>
+#    include <wmmintrin.h>
+#    include <avxintrin.h>
+#    include <avx2intrin.h>
+#    include <bmi2intrin.h>
+#    include <avx512fintrin.h>
+#    include <avx512bwintrin.h>
+#    include <avx512vlintrin.h>
+#    if __has_include(<avx512vlbwintrin.h>)
+#      include <avx512vlbwintrin.h>
+#    endif
+#    if __has_include(<vpclmulqdqintrin.h>)
+#      include <vpclmulqdqintrin.h>
+#    endif
+#    if __has_include(<avx512vnniintrin.h>)
+#      include <avx512vnniintrin.h>
+#    endif
+#    if __has_include(<avx512vlvnniintrin.h>)
+#      include <avx512vlvnniintrin.h>
+#    endif
+#    if __has_include(<avxvnniintrin.h>)
+#      include <avxvnniintrin.h>
+#    endif
+#  endif
+#else
+static inline u32 get_x86_cpu_features(void) { return 0; }
+#endif
+
+#if defined(__SSE2__) || \
+	(defined(_MSC_VER) && \
+	 (defined(ARCH_X86_64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)))
+#  define HAVE_SSE2(features)		1
+#  define HAVE_SSE2_NATIVE		1
+#else
+#  define HAVE_SSE2(features)		((features) & X86_CPU_FEATURE_SSE2)
+#  define HAVE_SSE2_NATIVE		0
+#endif
+
+#if (defined(__PCLMUL__) && defined(__SSE4_1__)) || \
+	(defined(_MSC_VER) && defined(__AVX2__))
+#  define HAVE_PCLMULQDQ(features)	1
+#  define HAVE_PCLMULQDQ_NATIVE		1
+#else
+#  define HAVE_PCLMULQDQ(features)	((features) & X86_CPU_FEATURE_PCLMULQDQ)
+#  define HAVE_PCLMULQDQ_NATIVE		0
+#endif
+
+#ifdef __AVX__
+#  define HAVE_AVX(features)		1
+#else
+#  define HAVE_AVX(features)		((features) & X86_CPU_FEATURE_AVX)
+#endif
+
+#ifdef __AVX2__
+#  define HAVE_AVX2(features)		1
+#else
+#  define HAVE_AVX2(features)		((features) & X86_CPU_FEATURE_AVX2)
+#endif
+
+
+#if (defined(__BMI2__) && defined(__BMI__) && defined(__LZCNT__) &&  \
+     defined(__SSSE3__)) || (defined(_MSC_VER) && defined(__AVX2__))
+#  define HAVE_BMI2(features)		1
+#  define HAVE_BMI2_NATIVE		1
+#else
+#  define HAVE_BMI2(features)		((features) & X86_CPU_FEATURE_BMI2)
+#  define HAVE_BMI2_NATIVE		0
+#endif
+
+#ifdef __AVX512BW__
+#  define HAVE_AVX512BW(features)	1
+#else
+#  define HAVE_AVX512BW(features)	((features) & X86_CPU_FEATURE_AVX512BW)
+#endif
+
+#ifdef __AVX512VL__
+#  define HAVE_AVX512VL(features)	1
+#else
+#  define HAVE_AVX512VL(features)	((features) & X86_CPU_FEATURE_AVX512VL)
+#endif
+
+#ifdef __VPCLMULQDQ__
+#  define HAVE_VPCLMULQDQ(features)	1
+#else
+#  define HAVE_VPCLMULQDQ(features)	((features) & X86_CPU_FEATURE_VPCLMULQDQ)
+#endif
+
+#ifdef __AVX512VNNI__
+#  define HAVE_AVX512VNNI(features)	1
+#else
+#  define HAVE_AVX512VNNI(features)	((features) & X86_CPU_FEATURE_AVX512VNNI)
+#endif
+
+#ifdef __AVXVNNI__
+#  define HAVE_AVXVNNI(features)	1
+#else
+#  define HAVE_AVXVNNI(features)	((features) & X86_CPU_FEATURE_AVXVNNI)
+#endif
+
+#endif 
+
+#endif 
+
+
+#if defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)
+
+#define ATTRIBUTES	_target_attribute("avx2")
+
+
+static forceinline ATTRIBUTES u32
+deflate_min_packed_cost_avx2(const u32 *length_costs, const u32 *cost_to_end,
+			     const size_t start_len, const size_t max_len)
+{
+	size_t len = start_len;
+	
+	static const u32 _aligned_attribute(64) tail_masks[15] = {
+		0, 0, 0, 0, 0, 0, 0, 0, ~0U, ~0U, ~0U, ~0U, ~0U, ~0U, ~0U,
+	};
+	__m256i v_best, v_cost;
+	__m128i best128;
+
+	STATIC_ASSERT(COST_SIMD_PADDING >= 7);
+
+	
+	v_best = _mm256_add_epi32(
+		_mm256_loadu_si256((const __m256i *)&length_costs[len]),
+		_mm256_loadu_si256((const __m256i *)&cost_to_end[len]));
+	if (likely(len + 7 >= max_len)) {
+		
+		v_best = _mm256_or_si256(
+			v_best,
+			_mm256_loadu_si256((const __m256i *)&tail_masks[len + 7 - max_len]));
+	} else {
+		
+		len += 8;
+		while (len + 7 < max_len) {
+			v_cost = _mm256_add_epi32(
+				_mm256_loadu_si256((const __m256i *)&length_costs[len]),
+				_mm256_loadu_si256((const __m256i *)&cost_to_end[len]));
+			v_best = _mm256_min_epu32(v_cost, v_best);
+			len += 8;
+		}
+		len = max_len - 7;
+		v_cost = _mm256_add_epi32(
+			_mm256_loadu_si256((const __m256i *)&length_costs[len]),
+			_mm256_loadu_si256((const __m256i *)&cost_to_end[len]));
+		v_best = _mm256_min_epu32(v_cost, v_best);
+	}
+	
+	best128 = _mm_min_epu32(_mm256_castsi256_si128(v_best),
+				_mm256_extracti128_si256(v_best, 1));
+	best128 = _mm_min_epu32(best128, _mm_shuffle_epi32(best128, 0x31));
+	best128 = _mm_min_epu32(best128, _mm_shuffle_epi32(best128, 0x02));
+	return _mm_cvtsi128_si32(best128);
+}
+#define deflate_min_packed_cost_simd	deflate_min_packed_cost_avx2
+#define have_min_packed_cost_simd()	HAVE_AVX2(get_x86_cpu_features())
+
+#endif 
+
+#endif 
+
+#endif
+#ifdef deflate_min_packed_cost_simd
+#define FUNCNAME		deflate_find_min_cost_path_simd
+
+#define deflate_min_packed_cost	deflate_min_packed_cost_simd
+/* #include "find_min_cost_path_template.h" */
+
+
+
+static ATTRIBUTES u32
+FUNCNAME(struct libdeflate_compressor *c, const u32 block_length,
+	 const struct lz_match *cache_ptr)
+{
+	u32 best_cost_to_end = 0; 
+	u32 base_cost = 0;
+	u32 length_costs[DEFLATE_MAX_MATCH_LEN + 1 + COST_SIMD_PADDING];
+	size_t i;
+
+	
+	NO_UNROLL_LOOP
+	for (i = DEFLATE_MIN_MATCH_LEN; i <= DEFLATE_MAX_MATCH_LEN; i++)
+		length_costs[i] = (u32)((c->p.n.costs.length[i] <<
+					 PACKED_COST_SHIFT) | i);
+
+	
+	for (; i < ARRAY_LEN(length_costs); i++)
+		length_costs[i] = 0;
+
+	
+	i = block_length;
+	do {
+		unsigned num_matches;
+		u32 literal;
+		u32 best_item;
+
+		cache_ptr--;
+
+		num_matches = cache_ptr->length;
+		literal = cache_ptr->offset;
+		ASSERT(literal < DEFLATE_NUM_LITERALS);
+
+		
+		best_cost_to_end += c->p.n.costs.literal[literal];
+		best_item = literal;
+
+		i--;
+
+		
+		if (num_matches) {
+			const struct lz_match *match = cache_ptr - num_matches;
+			size_t len = DEFLATE_MIN_MATCH_LEN;
+
+			do {
+				size_t match_len = match->length;
+				u32 offset = match->offset;
+				u8 offset_slot;
+				u32 packed_best;
+				u32 match_cost; 
+
+				
+				ASSERT(offset >= 1 &&
+				       offset <= DEFLATE_MAX_MATCH_OFFSET);
+				ASSERT(len >= DEFLATE_MIN_MATCH_LEN &&
+				       len <= match_len &&
+				       match_len <= DEFLATE_MAX_MATCH_LEN &&
+				       i + match_len + COST_SIMD_PADDING <
+					       ARRAY_LEN(c->p.n.cost_to_end));
+				offset_slot = c->p.n.offset_slot_full[offset];
+				packed_best = deflate_min_packed_cost(
+						length_costs,
+						&c->p.n.cost_to_end[i],
+						len, match_len);
+				match_cost = c->p.n.costs.offset_slot[offset_slot] +
+					     (packed_best >> PACKED_COST_SHIFT);
+				if (match_cost < best_cost_to_end) {
+					best_cost_to_end = match_cost;
+
+					
+					STATIC_ASSERT(OPTIMUM_LEN_SHIFT >=
+						      (32 - PACKED_COST_SHIFT));
+					best_item = (packed_best <<
+						     OPTIMUM_LEN_SHIFT) | offset;
+				}
+				len = match_len + 1;
+			} while (++match != cache_ptr);
+			cache_ptr -= num_matches;
+		}
+		
+		c->p.n.cost_to_end[i] =
+			(best_cost_to_end + base_cost) << PACKED_COST_SHIFT;
+		c->p.n.optimum_items[i] = best_item;
+
+		
+		if (unlikely(best_cost_to_end >= REBASE_THRESHOLD)) {
+			u32 delta = best_cost_to_end - REBASE_MARGIN;
+			size_t len;
+
+			best_cost_to_end = REBASE_MARGIN;
+			base_cost += delta;
+			delta <<= PACKED_COST_SHIFT;
+			
+			NO_UNROLL_LOOP
+			for (len = DEFLATE_MIN_MATCH_LEN;
+			     len <= DEFLATE_MAX_MATCH_LEN; len++)
+				length_costs[len] -= delta;
+		}
+	} while (i != 0);
+
+	
+	return best_cost_to_end + base_cost;
+}
+
+#undef FUNCNAME
+#undef ATTRIBUTES
+#undef deflate_min_packed_cost
+
+#endif
+
+
+static u32
+deflate_find_min_cost_path(struct libdeflate_compressor *c,
+			   const u32 block_length,
+			   const struct lz_match *cache_ptr)
+{
+	size_t i;
+	u32 cost;
+
+	
+	ASSERT(block_length >= 1 && block_length <= MAX_BLOCK_LENGTH);
+	for (i = 0; i < DEFLATE_NUM_LITERALS; i++)
+		ASSERT(c->p.n.costs.literal[i] <= MAX_LITERAL_COST);
+	for (i = DEFLATE_MIN_MATCH_LEN; i <= DEFLATE_MAX_MATCH_LEN; i++)
+		ASSERT(c->p.n.costs.length[i] <= MAX_LENGTH_COST);
+	ASSERT(c->p.n.cost_to_end[block_length] == 0);
+	for (i = 1; i < DEFLATE_MAX_MATCH_LEN; i++) {
+		u32 sentinel = c->p.n.cost_to_end[block_length + i];
+
+		ASSERT(sentinel >> PACKED_COST_SHIFT >= MAX_MATCH_SPAN_COST);
+		ASSERT(sentinel >> PACKED_COST_SHIFT < REBASE_THRESHOLD);
+		ASSERT((sentinel & PACKED_COST_LEN_MASK) == 0);
+	}
+
+	
+#ifdef deflate_min_packed_cost_simd
+	if (have_min_packed_cost_simd())
+		cost = deflate_find_min_cost_path_simd(c, block_length,
+						       cache_ptr);
+	else
+#endif
+		cost = deflate_find_min_cost_path_default(c, block_length,
+							  cache_ptr);
+	deflate_reset_symbol_frequencies(c);
+	deflate_tally_item_list(c, block_length);
+	deflate_make_huffman_codes(&c->freqs, &c->codes);
+	return cost;
+}
+
+
+static void
+deflate_optimize_and_flush_block(struct libdeflate_compressor *c,
+				 struct deflate_output_bitstream *os,
+				 const u8 *block_begin, u32 block_length,
+				 const struct lz_match *cache_ptr,
+				 bool is_first_block, bool is_final_block,
+				 bool *used_only_literals)
+{
+	unsigned num_passes_remaining = c->p.n.max_optim_passes;
+	u32 best_true_cost = UINT32_MAX;
+	u32 true_cost;
+	u32 only_lits_cost;
+	u32 static_cost = UINT32_MAX;
+	struct deflate_sequence seq_;
+	struct deflate_sequence *seq = NULL;
+	u32 i;
+
+	ASSERT(block_length >= 1 && block_length <= MAX_BLOCK_LENGTH);
+
+	
+	deflate_choose_all_literals(c, block_begin, block_length);
+	only_lits_cost = deflate_compute_true_cost(c);
+
+	
+	deflate_set_initial_costs(c, block_length, is_first_block);
+
+	
+	c->p.n.cost_to_end[block_length] = 0;
+
+	
+	for (i = block_length + 1;
+	     i < block_length + DEFLATE_MAX_MATCH_LEN + COST_SIMD_PADDING; i++)
+		c->p.n.cost_to_end[i] = (REBASE_THRESHOLD / 2) <<
+					PACKED_COST_SHIFT;
+	STATIC_ASSERT(REBASE_THRESHOLD / 2 >= MAX_MATCH_SPAN_COST);
+
+	
+	if (block_length <= c->p.n.max_len_to_optimize_static_block) {
+		
+		c->p.n.costs_saved = c->p.n.costs;
+
+		deflate_set_costs_from_codes(c, &c->static_codes.lens);
+		static_cost = deflate_find_min_cost_path(c, block_length,
+							 cache_ptr) / BIT_COST;
+		static_cost += 7; 
+
+		
+		c->p.n.costs = c->p.n.costs_saved;
+	}
+
+	do {
+		
+		deflate_find_min_cost_path(c, block_length, cache_ptr);
+
+		
+		true_cost = deflate_compute_true_cost(c);
+
+		
+		if (true_cost + c->p.n.min_improvement_to_continue >
+		    best_true_cost)
+			break;
+
+		best_true_cost = true_cost;
+
+		
+		c->p.n.costs_saved = c->p.n.costs;
+
+		
+		deflate_set_costs_from_codes(c, &c->codes.lens);
+
+	} while (--num_passes_remaining &&
+		 
+		 memcmp(&c->p.n.costs, &c->p.n.costs_saved,
+			sizeof(c->p.n.costs)) != 0);
+
+	*used_only_literals = false;
+	if (MIN(only_lits_cost, static_cost) < best_true_cost) {
+		if (only_lits_cost < static_cost) {
+			
+			deflate_choose_all_literals(c, block_begin, block_length);
+			deflate_set_costs_from_codes(c, &c->codes.lens);
+			seq_.litrunlen_and_length = block_length;
+			seq = &seq_;
+			*used_only_literals = true;
+		} else {
+			
+			deflate_set_costs_from_codes(c, &c->static_codes.lens);
+			deflate_find_min_cost_path(c, block_length, cache_ptr);
+		}
+	} else if (true_cost >=
+		   best_true_cost + c->p.n.min_bits_to_use_nonfinal_path) {
+		
+		c->p.n.costs = c->p.n.costs_saved;
+		deflate_find_min_cost_path(c, block_length, cache_ptr);
+		deflate_set_costs_from_codes(c, &c->codes.lens);
+	}
+	deflate_flush_block(c, os, block_begin, block_length, seq,
+			    is_final_block);
+}
+
+static void
+deflate_near_optimal_init_stats(struct libdeflate_compressor *c)
+{
+	init_block_split_stats(&c->split_stats);
+	memset(c->p.n.new_match_len_freqs, 0,
+	       sizeof(c->p.n.new_match_len_freqs));
+	memset(c->p.n.match_len_freqs, 0, sizeof(c->p.n.match_len_freqs));
+}
+
+static void
+deflate_near_optimal_merge_stats(struct libdeflate_compressor *c)
+{
+	unsigned i;
+
+	merge_new_observations(&c->split_stats);
+	for (i = 0; i < ARRAY_LEN(c->p.n.match_len_freqs); i++) {
+		c->p.n.match_len_freqs[i] += c->p.n.new_match_len_freqs[i];
+		c->p.n.new_match_len_freqs[i] = 0;
+	}
+}
+
+
+static void
+deflate_near_optimal_save_stats(struct libdeflate_compressor *c)
+{
+	int i;
+
+	for (i = 0; i < NUM_OBSERVATION_TYPES; i++)
+		c->p.n.prev_observations[i] = c->split_stats.observations[i];
+	c->p.n.prev_num_observations = c->split_stats.num_observations;
+}
+
+static void
+deflate_near_optimal_clear_old_stats(struct libdeflate_compressor *c)
+{
+	int i;
+
+	for (i = 0; i < NUM_OBSERVATION_TYPES; i++)
+		c->split_stats.observations[i] = 0;
+	c->split_stats.num_observations = 0;
+	memset(c->p.n.match_len_freqs, 0, sizeof(c->p.n.match_len_freqs));
+}
+
+
+static void
+deflate_compress_near_optimal(struct libdeflate_compressor * restrict c,
+			      const u8 *in, size_t in_nbytes,
+			      struct deflate_output_bitstream *os)
+{
+	const u8 *in_next = in;
+	const u8 *in_block_begin = in_next;
+	const u8 *in_end = in_next + in_nbytes;
+	const u8 *in_cur_base = in_next;
+	const u8 *in_next_slide =
+		in_next + MIN(in_end - in_next, MATCHFINDER_WINDOW_SIZE);
+	u32 max_len = DEFLATE_MAX_MATCH_LEN;
+	u32 nice_len = MIN(c->nice_match_length, max_len);
+	struct lz_match *cache_ptr = c->p.n.match_cache;
+	u32 next_hashes[2] = {0, 0};
+	bool prev_block_used_only_literals = false;
+
+	bt_matchfinder_init(&c->p.n.bt_mf);
+	deflate_near_optimal_init_stats(c);
+
+	do {
+		
+		const u8 * const in_max_block_end = choose_max_block_end(
+				in_block_begin, in_end, SOFT_MAX_BLOCK_LENGTH);
+		const u8 *prev_end_block_check = NULL;
+		bool change_detected = false;
+		const u8 *next_observation = in_next;
+		u32 min_len;
+
+		
+		if (prev_block_used_only_literals)
+			min_len = DEFLATE_MAX_MATCH_LEN + 1;
+		else
+			min_len = calculate_min_match_len(
+					in_block_begin,
+					in_max_block_end - in_block_begin,
+					c->max_search_depth);
+
+		
+		for (;;) {
+			struct lz_match *matches;
+			u32 best_len;
+			size_t remaining = in_end - in_next;
+
+			
+			if (unlikely(in_next == in_next_slide)) {
+				bt_matchfinder_slide_window(&c->p.n.bt_mf);
+				in_cur_base = in_next;
+				in_next_slide = in_next +
+					MIN(remaining, MATCHFINDER_WINDOW_SIZE);
+			}
+
+			
+			matches = cache_ptr;
+			best_len = 0;
+			adjust_max_and_nice_len(&max_len, &nice_len, remaining);
+			if (likely(max_len >= BT_MATCHFINDER_REQUIRED_NBYTES)) {
+				cache_ptr = bt_matchfinder_get_matches(
+						&c->p.n.bt_mf,
+						in_cur_base,
+						in_next - in_cur_base,
+						max_len,
+						nice_len,
+						c->max_search_depth,
+						next_hashes,
+						matches);
+				if (cache_ptr > matches)
+					best_len = cache_ptr[-1].length;
+			}
+			if (in_next >= next_observation) {
+				if (best_len >= min_len) {
+					observe_match(&c->split_stats,
+						      best_len);
+					next_observation = in_next + best_len;
+					c->p.n.new_match_len_freqs[best_len]++;
+				} else {
+					observe_literal(&c->split_stats,
+							*in_next);
+					next_observation = in_next + 1;
+				}
+			}
+
+			cache_ptr->length = cache_ptr - matches;
+			cache_ptr->offset = *in_next;
+			in_next++;
+			cache_ptr++;
+
+			
+			if (best_len >= DEFLATE_MIN_MATCH_LEN &&
+			    best_len >= nice_len) {
+				--best_len;
+				do {
+					remaining = in_end - in_next;
+					if (unlikely(in_next == in_next_slide)) {
+						bt_matchfinder_slide_window(
+							&c->p.n.bt_mf);
+						in_cur_base = in_next;
+						in_next_slide = in_next +
+							MIN(remaining,
+							    MATCHFINDER_WINDOW_SIZE);
+					}
+					adjust_max_and_nice_len(&max_len,
+								&nice_len,
+								remaining);
+					if (max_len >=
+					    BT_MATCHFINDER_REQUIRED_NBYTES) {
+						bt_matchfinder_skip_byte(
+							&c->p.n.bt_mf,
+							in_cur_base,
+							in_next - in_cur_base,
+							nice_len,
+							c->max_search_depth,
+							next_hashes);
+					}
+					cache_ptr->length = 0;
+					cache_ptr->offset = *in_next;
+					in_next++;
+					cache_ptr++;
+				} while (--best_len);
+			}
+			
+			if (in_next >= in_max_block_end)
+				break;
+			
+			if (cache_ptr >=
+			    &c->p.n.match_cache[MATCH_CACHE_LENGTH])
+				break;
+			
+			if (!ready_to_check_block(&c->split_stats,
+						  in_block_begin, in_next,
+						  in_end))
+				continue;
+			
+			if (do_end_block_check(&c->split_stats,
+					       in_next - in_block_begin)) {
+				change_detected = true;
+				break;
+			}
+			
+			deflate_near_optimal_merge_stats(c);
+			prev_end_block_check = in_next;
+		}
+		
+		if (change_detected && prev_end_block_check != NULL) {
+			
+			struct lz_match *orig_cache_ptr = cache_ptr;
+			const u8 *in_block_end = prev_end_block_check;
+			u32 block_length = in_block_end - in_block_begin;
+			bool is_first = (in_block_begin == in);
+			bool is_final = false;
+			u32 num_bytes_to_rewind = in_next - in_block_end;
+			size_t cache_len_rewound;
+
+			
+			do {
+				cache_ptr--;
+				cache_ptr -= cache_ptr->length;
+			} while (--num_bytes_to_rewind);
+			cache_len_rewound = orig_cache_ptr - cache_ptr;
+
+			deflate_optimize_and_flush_block(
+						c, os, in_block_begin,
+						block_length, cache_ptr,
+						is_first, is_final,
+						&prev_block_used_only_literals);
+			memmove(c->p.n.match_cache, cache_ptr,
+				cache_len_rewound * sizeof(*cache_ptr));
+			cache_ptr = &c->p.n.match_cache[cache_len_rewound];
+			deflate_near_optimal_save_stats(c);
+			
+			deflate_near_optimal_clear_old_stats(c);
+			in_block_begin = in_block_end;
+		} else {
+			
+			u32 block_length = in_next - in_block_begin;
+			bool is_first = (in_block_begin == in);
+			bool is_final = (in_next == in_end);
+
+			deflate_near_optimal_merge_stats(c);
+			deflate_optimize_and_flush_block(
+						c, os, in_block_begin,
+						block_length, cache_ptr,
+						is_first, is_final,
+						&prev_block_used_only_literals);
+			cache_ptr = &c->p.n.match_cache[0];
+			deflate_near_optimal_save_stats(c);
+			deflate_near_optimal_init_stats(c);
+			in_block_begin = in_next;
+		}
+	} while (in_next != in_end && !os->overflow);
+}
+
+
+static void
+deflate_init_offset_slot_full(struct libdeflate_compressor *c)
+{
+	u32 offset_slot;
+	u32 offset;
+	u32 offset_end;
+
+	for (offset_slot = 0; offset_slot < ARRAY_LEN(deflate_offset_slot_base);
+	     offset_slot++) {
+		offset = deflate_offset_slot_base[offset_slot];
+		offset_end = offset +
+			     (1 << deflate_extra_offset_bits[offset_slot]);
+		do {
+			c->p.n.offset_slot_full[offset] = offset_slot;
+		} while (++offset != offset_end);
+	}
+}
+
+
+static void
+deflate_init_near_optimal_compressor(struct libdeflate_compressor *c)
+{
+	c->impl = deflate_compress_near_optimal;
+	deflate_init_offset_slot_full(c);
+
+	
+	memset(&c->p.n.costs, 0, sizeof(c->p.n.costs));
+}
+
+#endif 
+
+LIBDEFLATEAPI struct libdeflate_compressor *
+libdeflate_alloc_compressor_ex(int compression_level,
+			       const struct libdeflate_options *options)
+{
+	struct libdeflate_compressor *c;
+	size_t size = offsetof(struct libdeflate_compressor, p);
+
+	check_buildtime_parameters();
+
+	
+	if (options->sizeof_options != sizeof(*options))
+		return NULL;
+
+	
+	if (compression_level == -1)
+		compression_level = 6;
+
+	if (compression_level < 0 || compression_level > 12)
+		return NULL;
+
+#if SUPPORT_NEAR_OPTIMAL_PARSING
+	if (compression_level >= 10)
+		size += sizeof(c->p.n);
+	else
+#endif
+	{
+		if (compression_level >= 2) {
+			
+			size = offsetof(struct libdeflate_compressor,
+					p.g.hc_mf) +
+			       hc_matchfinder_size(compression_level >= 5 ?
+						   LAZY_MULTI_HOP :
+						   GREEDY_MULTI_HOP);
+		} else if (compression_level == 1) {
+			size += sizeof(c->p.f);
+		}
+	}
+
+	c = libdeflate_aligned_malloc(options->malloc_func ?
+				      options->malloc_func :
+				      libdeflate_default_malloc_func,
+				      MATCHFINDER_MEM_ALIGNMENT, size);
+	if (!c)
+		return NULL;
+	c->free_func = options->free_func ?
+		       options->free_func : libdeflate_default_free_func;
+
+	c->compression_level = compression_level;
+
+	
+	c->max_passthrough_size = 55 - (compression_level * 4);
+
+	switch (compression_level) {
+	case 0:
+		c->max_passthrough_size = SIZE_MAX;
+		c->impl = NULL; 
+		break;
+	case 1:
+		c->impl = deflate_compress_fastest;
+		
+		c->nice_match_length = 32;
+		break;
+	case 2:
+		c->impl = deflate_compress_greedy;
+		c->max_search_depth = 6;
+		c->nice_match_length = 10;
+		break;
+	case 3:
+		c->impl = deflate_compress_greedy;
+		c->max_search_depth = 12;
+		c->nice_match_length = 14;
+		break;
+	case 4:
+		c->impl = deflate_compress_greedy;
+		c->max_search_depth = 16;
+		c->nice_match_length = 30;
+		break;
+	case 5:
+		c->impl = deflate_compress_lazy;
+		c->max_search_depth = 16;
+		c->nice_match_length = 30;
+		break;
+	case 6:
+		c->impl = deflate_compress_lazy;
+		c->max_search_depth = 35;
+		c->nice_match_length = 65;
+		break;
+	case 7:
+		c->impl = deflate_compress_lazy;
+		c->max_search_depth = 100;
+		c->nice_match_length = 130;
+		break;
+	case 8:
+		c->impl = deflate_compress_lazy2;
+		c->max_search_depth = 300;
+		c->nice_match_length = DEFLATE_MAX_MATCH_LEN;
+		break;
+	case 9:
+#if !SUPPORT_NEAR_OPTIMAL_PARSING
+	default:
+#endif
+		c->impl = deflate_compress_lazy2;
+		c->max_search_depth = 600;
+		c->nice_match_length = DEFLATE_MAX_MATCH_LEN;
+		break;
+#if SUPPORT_NEAR_OPTIMAL_PARSING
+	case 10:
+		c->max_search_depth = 35;
+		c->nice_match_length = 75;
+		c->p.n.max_optim_passes = 2;
+		c->p.n.min_improvement_to_continue = 32;
+		c->p.n.min_bits_to_use_nonfinal_path = 32;
+		c->p.n.max_len_to_optimize_static_block = 0;
+		break;
+	case 11:
+		c->max_search_depth = 100;
+		c->nice_match_length = 150;
+		c->p.n.max_optim_passes = 4;
+		c->p.n.min_improvement_to_continue = 16;
+		c->p.n.min_bits_to_use_nonfinal_path = 16;
+		c->p.n.max_len_to_optimize_static_block = 1000;
+		break;
+	case 12:
+	default:
+		c->max_search_depth = 300;
+		c->nice_match_length = DEFLATE_MAX_MATCH_LEN;
+		c->p.n.max_optim_passes = 10;
+		c->p.n.min_improvement_to_continue = 1;
+		c->p.n.min_bits_to_use_nonfinal_path = 1;
+		c->p.n.max_len_to_optimize_static_block = 10000;
+		break;
+#endif 
+	}
+
+#if SUPPORT_NEAR_OPTIMAL_PARSING
+	if (compression_level >= 10)
+		deflate_init_near_optimal_compressor(c);
+#endif
+	deflate_init_static_codes(c);
+
+	return c;
+}
+
+
+LIBDEFLATEAPI struct libdeflate_compressor *
+libdeflate_alloc_compressor(int compression_level)
+{
+	static const struct libdeflate_options defaults = {
+		.sizeof_options = sizeof(defaults),
+	};
+	return libdeflate_alloc_compressor_ex(compression_level, &defaults);
+}
+
+LIBDEFLATEAPI size_t
+libdeflate_deflate_compress(struct libdeflate_compressor *c,
+			    const void *in, size_t in_nbytes,
+			    void *out, size_t out_nbytes_avail)
+{
+	struct deflate_output_bitstream os;
+
+	
+	if (unlikely(in_nbytes > PTRDIFF_MAX))
+		return 0;
+	if (unlikely(out_nbytes_avail > PTRDIFF_MAX))
+		out_nbytes_avail = PTRDIFF_MAX;
+
+	
+	if (unlikely(out_nbytes_avail == 0))
+		return 0;
+
+	
+	if (unlikely(in_nbytes <= c->max_passthrough_size))
+		return deflate_compress_none(in, in_nbytes,
+					     out, out_nbytes_avail);
+
+	
+	os.bitbuf = 0;
+	os.bitcount = 0;
+	os.next = out;
+	os.end = os.next + out_nbytes_avail;
+	os.overflow = false;
+
+	
+	(*c->impl)(c, in, in_nbytes, &os);
+
+	
+	if (os.overflow)
+		return 0;
+
+	
+	ASSERT(os.bitcount <= 7);
+	if (os.bitcount) {
+		ASSERT(os.next < os.end);
+		*os.next++ = os.bitbuf;
+	}
+
+	
+	return os.next - (u8 *)out;
+}
+
+LIBDEFLATEAPI void
+libdeflate_free_compressor(struct libdeflate_compressor *c)
+{
+	if (c)
+		libdeflate_aligned_free(c->free_func, c);
+}
+
+unsigned int
+libdeflate_get_compression_level(struct libdeflate_compressor *c)
+{
+	return c->compression_level;
+}
+
+LIBDEFLATEAPI size_t
+libdeflate_deflate_compress_bound(struct libdeflate_compressor *c,
+				  size_t in_nbytes)
+{
+	size_t max_blocks;
+
+	
+
+	
+	STATIC_ASSERT(2 * MIN_BLOCK_LENGTH <= UINT16_MAX);
+	if (unlikely(in_nbytes > SIZE_MAX - (MIN_BLOCK_LENGTH - 1)))
+		return SIZE_MAX;
+	max_blocks = MAX(DIV_ROUND_UP(in_nbytes, MIN_BLOCK_LENGTH), 1);
+
+	
+	if (unlikely(in_nbytes > SIZE_MAX - (5 * max_blocks)))
+		return SIZE_MAX;
+	return (5 * max_blocks) + in_nbytes;
+}
+/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.27/lib/deflate_decompress.c */
+
+
+/* #include "lib_common.h" */
+
+
+#ifndef LIB_LIB_COMMON_H
+#define LIB_LIB_COMMON_H
+
+#ifdef LIBDEFLATE_H
+ 
+#  error "lib_common.h must always be included before libdeflate.h"
+#endif
+
+#if defined(LIBDEFLATE_DLL) && (defined(_WIN32) || defined(__CYGWIN__))
+#  define LIBDEFLATE_EXPORT_SYM  __declspec(dllexport)
+#elif defined(__GNUC__)
+#  define LIBDEFLATE_EXPORT_SYM  __attribute__((visibility("default")))
+#else
+#  define LIBDEFLATE_EXPORT_SYM
+#endif
+
+
+#if defined(__GNUC__) && defined(__i386__)
+#  define LIBDEFLATE_ALIGN_STACK  __attribute__((force_align_arg_pointer))
+#else
+#  define LIBDEFLATE_ALIGN_STACK
+#endif
+
+#define LIBDEFLATEAPI	LIBDEFLATE_EXPORT_SYM LIBDEFLATE_ALIGN_STACK
+
+/* #include "../common_defs.h" */
+
+
+#ifndef COMMON_DEFS_H
+#define COMMON_DEFS_H
+
+/* #include "libdeflate.h" */
+
+
+#ifndef LIBDEFLATE_H
+#define LIBDEFLATE_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define LIBDEFLATE_VERSION_MAJOR	1
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
+
+
+#ifndef LIBDEFLATEAPI
+#  if defined(LIBDEFLATE_DLL) && (defined(_WIN32) || defined(__CYGWIN__))
+#    define LIBDEFLATEAPI	__declspec(dllimport)
+#  else
+#    define LIBDEFLATEAPI
+#  endif
+#endif
+
+
+
+
+
+struct libdeflate_compressor;
+struct libdeflate_options;
+
+
+LIBDEFLATEAPI struct libdeflate_compressor *
+libdeflate_alloc_compressor(int compression_level);
+
+
+LIBDEFLATEAPI struct libdeflate_compressor *
+libdeflate_alloc_compressor_ex(int compression_level,
+			       const struct libdeflate_options *options);
+
+
+LIBDEFLATEAPI size_t
+libdeflate_deflate_compress(struct libdeflate_compressor *compressor,
+			    const void *in, size_t in_nbytes,
+			    void *out, size_t out_nbytes_avail);
+
+
+LIBDEFLATEAPI size_t
+libdeflate_deflate_compress_bound(struct libdeflate_compressor *compressor,
+				  size_t in_nbytes);
+
+
+LIBDEFLATEAPI size_t
+libdeflate_zlib_compress(struct libdeflate_compressor *compressor,
+			 const void *in, size_t in_nbytes,
+			 void *out, size_t out_nbytes_avail);
+
+
+LIBDEFLATEAPI size_t
+libdeflate_zlib_compress_bound(struct libdeflate_compressor *compressor,
+			       size_t in_nbytes);
+
+
+LIBDEFLATEAPI size_t
+libdeflate_gzip_compress(struct libdeflate_compressor *compressor,
+			 const void *in, size_t in_nbytes,
+			 void *out, size_t out_nbytes_avail);
+
+
+LIBDEFLATEAPI size_t
+libdeflate_gzip_compress_bound(struct libdeflate_compressor *compressor,
+			       size_t in_nbytes);
+
+
+LIBDEFLATEAPI void
+libdeflate_free_compressor(struct libdeflate_compressor *compressor);
+
+
+
+
+
+struct libdeflate_decompressor;
+struct libdeflate_options;
+
+
+LIBDEFLATEAPI struct libdeflate_decompressor *
+libdeflate_alloc_decompressor(void);
+
+
+LIBDEFLATEAPI struct libdeflate_decompressor *
+libdeflate_alloc_decompressor_ex(const struct libdeflate_options *options);
+
+
+enum libdeflate_result {
+	
+	LIBDEFLATE_SUCCESS = 0,
+
+	
+	LIBDEFLATE_BAD_DATA = 1,
+
+	
+	LIBDEFLATE_SHORT_OUTPUT = 2,
+
+	
+	LIBDEFLATE_INSUFFICIENT_SPACE = 3,
+};
+
+
+LIBDEFLATEAPI enum libdeflate_result
+libdeflate_deflate_decompress(struct libdeflate_decompressor *decompressor,
+			      const void *in, size_t in_nbytes,
+			      void *out, size_t out_nbytes_avail,
+			      size_t *actual_out_nbytes_ret);
+
+
+LIBDEFLATEAPI enum libdeflate_result
+libdeflate_deflate_decompress_ex(struct libdeflate_decompressor *decompressor,
+				 const void *in, size_t in_nbytes,
+				 void *out, size_t out_nbytes_avail,
+				 size_t *actual_in_nbytes_ret,
+				 size_t *actual_out_nbytes_ret);
+
+
+LIBDEFLATEAPI enum libdeflate_result
+libdeflate_zlib_decompress(struct libdeflate_decompressor *decompressor,
+			   const void *in, size_t in_nbytes,
+			   void *out, size_t out_nbytes_avail,
+			   size_t *actual_out_nbytes_ret);
+
+
+LIBDEFLATEAPI enum libdeflate_result
+libdeflate_zlib_decompress_ex(struct libdeflate_decompressor *decompressor,
+			      const void *in, size_t in_nbytes,
+			      void *out, size_t out_nbytes_avail,
+			      size_t *actual_in_nbytes_ret,
+			      size_t *actual_out_nbytes_ret);
+
+
+LIBDEFLATEAPI enum libdeflate_result
+libdeflate_gzip_decompress(struct libdeflate_decompressor *decompressor,
+			   const void *in, size_t in_nbytes,
+			   void *out, size_t out_nbytes_avail,
+			   size_t *actual_out_nbytes_ret);
+
+
+LIBDEFLATEAPI enum libdeflate_result
+libdeflate_gzip_decompress_ex(struct libdeflate_decompressor *decompressor,
+			      const void *in, size_t in_nbytes,
+			      void *out, size_t out_nbytes_avail,
+			      size_t *actual_in_nbytes_ret,
+			      size_t *actual_out_nbytes_ret);
+
+
+LIBDEFLATEAPI void
+libdeflate_free_decompressor(struct libdeflate_decompressor *decompressor);
+
+
+
+
+
+
+LIBDEFLATEAPI uint32_t
+libdeflate_adler32(uint32_t adler, const void *buffer, size_t len);
+
+
+
+LIBDEFLATEAPI uint32_t
+libdeflate_crc32(uint32_t crc, const void *buffer, size_t len);
+
+
+
+
+
+
+LIBDEFLATEAPI void
+libdeflate_set_memory_allocator(void *(*malloc_func)(size_t),
+				void (*free_func)(void *));
+
+
+struct libdeflate_options {
+
+	
+	size_t sizeof_options;
+
+	
+	void *(*malloc_func)(size_t);
+	void (*free_func)(void *);
+};
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif 
+
+
+#include <stdbool.h>
+#include <stddef.h>	
+#include <stdint.h>
+#ifdef _MSC_VER
+#  include <intrin.h>	
+#  include <stdlib.h>	
+   
+   
+#  pragma warning(disable : 4146) 
+   
+#  pragma warning(disable : 4018) 
+#  pragma warning(disable : 4244) 
+#  pragma warning(disable : 4267) 
+#  pragma warning(disable : 4310) 
+   
+#  pragma warning(disable : 4100) 
+#  pragma warning(disable : 4127) 
+#  pragma warning(disable : 4189) 
+#  pragma warning(disable : 4232) 
+#  pragma warning(disable : 4245) 
+#  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
+#endif
+#ifndef FREESTANDING
+#  include <string.h>	
+#endif
+
+
+
+
+
+
+#undef ARCH_X86_64
+#undef ARCH_X86_32
+#undef ARCH_ARM64
+#undef ARCH_ARM32
+#undef ARCH_RISCV
+#ifdef _MSC_VER
+   
+#  if defined(_M_X64) && !defined(_M_ARM64EC)
+#    define ARCH_X86_64
+#  elif defined(_M_IX86)
+#    define ARCH_X86_32
+#  elif defined(_M_ARM64)
+#    define ARCH_ARM64
+#  elif defined(_M_ARM)
+#    define ARCH_ARM32
+#  endif
+#else
+#  if defined(__x86_64__)
+#    define ARCH_X86_64
+#  elif defined(__i386__)
+#    define ARCH_X86_32
+#  elif defined(__aarch64__)
+#    define ARCH_ARM64
+#  elif defined(__arm__)
+#    define ARCH_ARM32
+#  elif defined(__riscv)
+#    define ARCH_RISCV
+#  endif
+#endif
+
+
+
+
+
+
+typedef uint8_t u8;
+typedef uint16_t u16;
+typedef uint32_t u32;
+typedef uint64_t u64;
+typedef int8_t s8;
+typedef int16_t s16;
+typedef int32_t s32;
+typedef int64_t s64;
+
+
+#ifdef _MSC_VER
+#  ifdef _WIN64
+     typedef long long ssize_t;
+#  else
+     typedef long ssize_t;
+#  endif
+#endif
+
+
+typedef size_t machine_word_t;
+
+
+#define WORDBYTES	((int)sizeof(machine_word_t))
+
+
+#define WORDBITS	(8 * WORDBYTES)
+
+
+
+
+
+
+#if defined(__GNUC__) && !defined(__clang__) && !defined(__INTEL_COMPILER)
+#  define GCC_PREREQ(major, minor)		\
+	(__GNUC__ > (major) ||			\
+	 (__GNUC__ == (major) && __GNUC_MINOR__ >= (minor)))
+#  if !GCC_PREREQ(4, 9)
+#    error "gcc versions older than 4.9 are no longer supported"
+#  endif
+#else
+#  define GCC_PREREQ(major, minor)	0
+#endif
+#ifdef __clang__
+#  ifdef __apple_build_version__
+#    define CLANG_PREREQ(major, minor, apple_version)	\
+	(__apple_build_version__ >= (apple_version))
+#  else
+#    define CLANG_PREREQ(major, minor, apple_version)	\
+	(__clang_major__ > (major) ||			\
+	 (__clang_major__ == (major) && __clang_minor__ >= (minor)))
+#  endif
+#  if !CLANG_PREREQ(3, 9, 8000000)
+#    error "clang versions older than 3.9 are no longer supported"
+#  endif
+#else
+#  define CLANG_PREREQ(major, minor, apple_version)	0
+#endif
+#ifdef _MSC_VER
+#  define MSVC_PREREQ(version)	(_MSC_VER >= (version))
+#  if !MSVC_PREREQ(1928)
+#    error "MSVC versions older than Visual Studio 2019 v16.8 are no longer supported"
+#  endif
+#else
+#  define MSVC_PREREQ(version)	0
+#endif
+
+
+#ifndef __has_attribute
+#  define __has_attribute(attribute)	0
+#endif
+
+
+#ifndef __has_builtin
+#  define __has_builtin(builtin)	0
+#endif
+
+
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
+#ifdef _MSC_VER
+#  define inline		__inline
+#endif 
+
+
+#if defined(__GNUC__) || __has_attribute(always_inline)
+#  define forceinline		inline __attribute__((always_inline))
+#elif defined(_MSC_VER)
+#  define forceinline		__forceinline
+#else
+#  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(unused)
+#  define MAYBE_UNUSED		__attribute__((unused))
+#else
+#  define MAYBE_UNUSED
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noreturn)
+#  define NORETURN		__attribute__((noreturn))
+#else
+#  define NORETURN
+#endif
+
+
+#if defined(__GNUC__) || __has_builtin(__builtin_expect)
+#  define likely(expr)		__builtin_expect(!!(expr), 1)
+#else
+#  define likely(expr)		(expr)
+#endif
+
+
+#if defined(__GNUC__) || __has_builtin(__builtin_expect)
+#  define unlikely(expr)	__builtin_expect(!!(expr), 0)
+#else
+#  define unlikely(expr)	(expr)
+#endif
+
+
+#undef prefetchr
+#if defined(__GNUC__) || __has_builtin(__builtin_prefetch)
+#  define prefetchr(addr)	__builtin_prefetch((addr), 0)
+#elif defined(_MSC_VER)
+#  if defined(ARCH_X86_32) || defined(ARCH_X86_64)
+#    define prefetchr(addr)	_mm_prefetch((addr), _MM_HINT_T0)
+#  elif defined(ARCH_ARM64)
+#    define prefetchr(addr)	__prefetch2((addr), 0x00 )
+#  elif defined(ARCH_ARM32)
+#    define prefetchr(addr)	__prefetch(addr)
+#  endif
+#endif
+#ifndef prefetchr
+#  define prefetchr(addr)
+#endif
+
+
+#undef prefetchw
+#if defined(__GNUC__) || __has_builtin(__builtin_prefetch)
+#  define prefetchw(addr)	__builtin_prefetch((addr), 1)
+#elif defined(_MSC_VER)
+#  if defined(ARCH_X86_32) || defined(ARCH_X86_64)
+#    define prefetchw(addr)	_m_prefetchw(addr)
+#  elif defined(ARCH_ARM64)
+#    define prefetchw(addr)	__prefetch2((addr), 0x10 )
+#  elif defined(ARCH_ARM32)
+#    define prefetchw(addr)	__prefetchw(addr)
+#  endif
+#endif
+#ifndef prefetchw
+#  define prefetchw(addr)
+#endif
+
+
+#undef _aligned_attribute
+#if defined(__GNUC__) || __has_attribute(aligned)
+#  define _aligned_attribute(n)	__attribute__((aligned(n)))
+#elif defined(_MSC_VER)
+#  define _aligned_attribute(n)	__declspec(align(n))
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(target)
+#  define _target_attribute(attrs)	__attribute__((target(attrs)))
+#else
+#  define _target_attribute(attrs)
+#endif
+
+
+
+
+
+#define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
+#define MIN(a, b)		((a) <= (b) ? (a) : (b))
+#define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
+#define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
+#define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
+#define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
+#define ROUND_UP(n, d)		((d) * DIV_ROUND_UP((n), (d)))
+
+
+
+
+
+
+#if defined(__BYTE_ORDER__) 
+#  define CPU_IS_LITTLE_ENDIAN()  (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+#elif defined(_MSC_VER)
+#  define CPU_IS_LITTLE_ENDIAN()  true
+#else
+static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
+{
+	union {
+		u32 w;
+		u8 b;
+	} u;
+
+	u.w = 1;
+	return u.b;
+}
+#endif
+
+
+static forceinline u16 libdeflate_bswap16(u16 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
+	return __builtin_bswap16(v);
+#elif defined(_MSC_VER)
+	return _byteswap_ushort(v);
+#else
+	return (v << 8) | (v >> 8);
+#endif
+}
+
+
+static forceinline u32 libdeflate_bswap32(u32 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
+	return __builtin_bswap32(v);
+#elif defined(_MSC_VER)
+	return _byteswap_ulong(v);
+#else
+	return ((v & 0x000000FF) << 24) |
+	       ((v & 0x0000FF00) << 8) |
+	       ((v & 0x00FF0000) >> 8) |
+	       ((v & 0xFF000000) >> 24);
+#endif
+}
+
+
+static forceinline u64 libdeflate_bswap64(u64 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
+	return __builtin_bswap64(v);
+#elif defined(_MSC_VER)
+	return _byteswap_uint64(v);
+#else
+	return ((v & 0x00000000000000FF) << 56) |
+	       ((v & 0x000000000000FF00) << 40) |
+	       ((v & 0x0000000000FF0000) << 24) |
+	       ((v & 0x00000000FF000000) << 8) |
+	       ((v & 0x000000FF00000000) >> 8) |
+	       ((v & 0x0000FF0000000000) >> 24) |
+	       ((v & 0x00FF000000000000) >> 40) |
+	       ((v & 0xFF00000000000000) >> 56);
+#endif
+}
+
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
+
+
+
+
+
+
+#if (defined(__GNUC__) || defined(__clang__)) && \
+	(defined(ARCH_X86_64) || defined(ARCH_X86_32) || \
+	 defined(__ARM_FEATURE_UNALIGNED) || \
+	 defined(__powerpc64__) || defined(__powerpc__) || defined(__POWERPC__) || \
+	 defined(__riscv_misaligned_fast) || \
+	  defined(__wasm__))
+#  define UNALIGNED_ACCESS_IS_FAST	1
+#elif defined(_MSC_VER)
+#  define UNALIGNED_ACCESS_IS_FAST	1
+#else
+#  define UNALIGNED_ACCESS_IS_FAST	0
+#endif
+
+
+
+#ifdef FREESTANDING
+#  define MEMCOPY	__builtin_memcpy
+#else
+#  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
+#endif
+
+
+
+#define DEFINE_UNALIGNED_TYPE(type)				\
+static forceinline type						\
+load_##type##_unaligned(const void *p)				\
+{								\
+	type v;							\
+								\
+	MEMCOPY(&v, p, sizeof(v));				\
+	return v;						\
+}								\
+								\
+static forceinline void						\
+store_##type##_unaligned(type v, void *p)			\
+{								\
+	MEMCOPY(p, &v, sizeof(v));				\
+}
+
+DEFINE_UNALIGNED_TYPE(u16)
+DEFINE_UNALIGNED_TYPE(u32)
+DEFINE_UNALIGNED_TYPE(u64)
+DEFINE_UNALIGNED_TYPE(machine_word_t)
+
+#undef MEMCOPY
+
+#define load_word_unaligned	load_machine_word_t_unaligned
+#define store_word_unaligned	store_machine_word_t_unaligned
+
+
+
+static forceinline u16
+get_unaligned_le16(const u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST)
+		return le16_bswap(load_u16_unaligned(p));
+	else
+		return ((u16)p[1] << 8) | p[0];
+}
+
+static forceinline u16
+get_unaligned_be16(const u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST)
+		return be16_bswap(load_u16_unaligned(p));
+	else
+		return ((u16)p[0] << 8) | p[1];
+}
+
+static forceinline u32
+get_unaligned_le32(const u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST)
+		return le32_bswap(load_u32_unaligned(p));
+	else
+		return ((u32)p[3] << 24) | ((u32)p[2] << 16) |
+			((u32)p[1] << 8) | p[0];
+}
+
+static forceinline u32
+get_unaligned_be32(const u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST)
+		return be32_bswap(load_u32_unaligned(p));
+	else
+		return ((u32)p[0] << 24) | ((u32)p[1] << 16) |
+			((u32)p[2] << 8) | p[3];
+}
+
+static forceinline u64
+get_unaligned_le64(const u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST)
+		return le64_bswap(load_u64_unaligned(p));
+	else
+		return ((u64)p[7] << 56) | ((u64)p[6] << 48) |
+			((u64)p[5] << 40) | ((u64)p[4] << 32) |
+			((u64)p[3] << 24) | ((u64)p[2] << 16) |
+			((u64)p[1] << 8) | p[0];
+}
+
+static forceinline machine_word_t
+get_unaligned_leword(const u8 *p)
+{
+	STATIC_ASSERT(WORDBITS == 32 || WORDBITS == 64);
+	if (WORDBITS == 32)
+		return get_unaligned_le32(p);
+	else
+		return get_unaligned_le64(p);
+}
+
+
+
+static forceinline void
+put_unaligned_le16(u16 v, u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST) {
+		store_u16_unaligned(le16_bswap(v), p);
+	} else {
+		p[0] = (u8)(v >> 0);
+		p[1] = (u8)(v >> 8);
+	}
+}
+
+static forceinline void
+put_unaligned_be16(u16 v, u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST) {
+		store_u16_unaligned(be16_bswap(v), p);
+	} else {
+		p[0] = (u8)(v >> 8);
+		p[1] = (u8)(v >> 0);
+	}
+}
+
+static forceinline void
+put_unaligned_le32(u32 v, u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST) {
+		store_u32_unaligned(le32_bswap(v), p);
+	} else {
+		p[0] = (u8)(v >> 0);
+		p[1] = (u8)(v >> 8);
+		p[2] = (u8)(v >> 16);
+		p[3] = (u8)(v >> 24);
+	}
+}
+
+static forceinline void
+put_unaligned_be32(u32 v, u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST) {
+		store_u32_unaligned(be32_bswap(v), p);
+	} else {
+		p[0] = (u8)(v >> 24);
+		p[1] = (u8)(v >> 16);
+		p[2] = (u8)(v >> 8);
+		p[3] = (u8)(v >> 0);
+	}
+}
+
+static forceinline void
+put_unaligned_le64(u64 v, u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST) {
+		store_u64_unaligned(le64_bswap(v), p);
+	} else {
+		p[0] = (u8)(v >> 0);
+		p[1] = (u8)(v >> 8);
+		p[2] = (u8)(v >> 16);
+		p[3] = (u8)(v >> 24);
+		p[4] = (u8)(v >> 32);
+		p[5] = (u8)(v >> 40);
+		p[6] = (u8)(v >> 48);
+		p[7] = (u8)(v >> 56);
+	}
+}
+
+static forceinline void
+put_unaligned_leword(machine_word_t v, u8 *p)
+{
+	STATIC_ASSERT(WORDBITS == 32 || WORDBITS == 64);
+	if (WORDBITS == 32)
+		put_unaligned_le32(v, p);
+	else
+		put_unaligned_le64(v, p);
+}
+
+
+
+
+
+
+
+static forceinline unsigned
+bsr32(u32 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_clz)
+	return 31 - __builtin_clz(v);
+#elif defined(_MSC_VER)
+	unsigned long i;
+
+	_BitScanReverse(&i, v);
+	return i;
+#else
+	unsigned i = 0;
+
+	while ((v >>= 1) != 0)
+		i++;
+	return i;
+#endif
+}
+
+static forceinline unsigned
+bsr64(u64 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_clzll)
+	return 63 - __builtin_clzll(v);
+#elif defined(_MSC_VER) && defined(_WIN64)
+	unsigned long i;
+
+	_BitScanReverse64(&i, v);
+	return i;
+#else
+	unsigned i = 0;
+
+	while ((v >>= 1) != 0)
+		i++;
+	return i;
+#endif
+}
+
+static forceinline unsigned
+bsrw(machine_word_t v)
+{
+	STATIC_ASSERT(WORDBITS == 32 || WORDBITS == 64);
+	if (WORDBITS == 32)
+		return bsr32(v);
+	else
+		return bsr64(v);
+}
+
+
+
+static forceinline unsigned
+bsf32(u32 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_ctz)
+	return __builtin_ctz(v);
+#elif defined(_MSC_VER)
+	unsigned long i;
+
+	_BitScanForward(&i, v);
+	return i;
+#else
+	unsigned i = 0;
+
+	for (; (v & 1) == 0; v >>= 1)
+		i++;
+	return i;
+#endif
+}
+
+static forceinline unsigned
+bsf64(u64 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_ctzll)
+	return __builtin_ctzll(v);
+#elif defined(_MSC_VER) && defined(_WIN64)
+	unsigned long i;
+
+	_BitScanForward64(&i, v);
+	return i;
+#else
+	unsigned i = 0;
+
+	for (; (v & 1) == 0; v >>= 1)
+		i++;
+	return i;
+#endif
+}
+
+static forceinline unsigned
+bsfw(machine_word_t v)
+{
+	STATIC_ASSERT(WORDBITS == 32 || WORDBITS == 64);
+	if (WORDBITS == 32)
+		return bsf32(v);
+	else
+		return bsf64(v);
+}
+
+
+#undef rbit32
+#if (defined(__GNUC__) || defined(__clang__)) && defined(ARCH_ARM32) && \
+	(__ARM_ARCH >= 7 || (__ARM_ARCH == 6 && defined(__ARM_ARCH_6T2__)))
+static forceinline u32
+rbit32(u32 v)
+{
+	__asm__("rbit %0, %1" : "=r" (v) : "r" (v));
+	return v;
+}
+#define rbit32 rbit32
+#elif (defined(__GNUC__) || defined(__clang__)) && defined(ARCH_ARM64)
+static forceinline u32
+rbit32(u32 v)
+{
+	__asm__("rbit %w0, %w1" : "=r" (v) : "r" (v));
+	return v;
+}
+#define rbit32 rbit32
+#endif
+
+#endif 
+
+
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
+
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
 
@@ -28273,9 +32413,11 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 
 #if 0
 #  pragma message("UNSAFE DECOMPRESSION IS ENABLED. THIS MUST ONLY BE USED IF THE DECOMPRESSOR INPUT WILL ALWAYS BE TRUSTED!")
-#  define SAFETY_CHECK(expr)	(void)(expr)
+#  define SAFETY_CHECK(expr)		(void)(expr)
+#  define FASTLOOP_SAFETY_CHECK(expr)	(void)(expr)
 #else
-#  define SAFETY_CHECK(expr)	if (unlikely(!(expr))) return LIBDEFLATE_BAD_DATA
+#  define SAFETY_CHECK(expr)		if (unlikely(!(expr))) return LIBDEFLATE_BAD_DATA
+#  define FASTLOOP_SAFETY_CHECK(expr)	if (unlikely(!(expr))) return FASTLOOP_BAD_DATA
 #endif
 
 
@@ -28314,19 +32456,25 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 
 #define REFILL_BITS_BRANCHLESS()					\
 do {									\
+	ASSERT((u8)bitsleft <= MAX_BITSLEFT);				\
 	bitbuf |= get_unaligned_leword(in_next) << (u8)bitsleft;	\
-	in_next += sizeof(bitbuf_t) - 1;				\
-	in_next -= (bitsleft >> 3) & 0x7;				\
+	in_next += ((u8)bitsleft ^ MAX_BITSLEFT) >> 3;			\
 	bitsleft |= MAX_BITSLEFT & ~7;					\
 } while (0)
 
 
+#if UNALIGNED_ACCESS_IS_FAST
+#  define REFILL_BITS_LOOP_HINT	NO_UNROLL_LOOP
+#else
+#  define REFILL_BITS_LOOP_HINT
+#endif
 #define REFILL_BITS()							\
 do {									\
 	if (UNALIGNED_ACCESS_IS_FAST &&					\
 	    likely(in_end - in_next >= sizeof(bitbuf_t))) {		\
 		REFILL_BITS_BRANCHLESS();				\
 	} else {							\
+		REFILL_BITS_LOOP_HINT					\
 		while ((u8)bitsleft < CONSUMABLE_NBITS) {		\
 			if (likely(in_next != in_end)) {		\
 				bitbuf |= (bitbuf_t)*in_next++ <<	\
@@ -28357,14 +32505,20 @@ do {									\
 } while (0)
 
 
+#define FASTLOOP_MAX_MATCH_OVERRUN	MAX(5 * WORDBYTES - 1, 47)
+
+
 #define FASTLOOP_MAX_BYTES_WRITTEN	\
-	(2 + DEFLATE_MAX_MATCH_LEN + (5 * WORDBYTES) - 1)
+	(4 + DEFLATE_MAX_MATCH_LEN + FASTLOOP_MAX_MATCH_OVERRUN)
 
 
 #define FASTLOOP_MAX_BYTES_READ					\
 	(DIV_ROUND_UP(MAX_BITSLEFT + (2 * LITLEN_TABLEBITS) +	\
 		      LENGTH_MAXBITS + OFFSET_MAXBITS, 8) +	\
 	 sizeof(bitbuf_t))
+
+
+#define COMPOUND_LITLEN_MIN_OUT_BYTES	8192
 
 
 
@@ -28374,8 +32528,9 @@ do {									\
 
 #define PRECODE_TABLEBITS	7
 #define PRECODE_ENOUGH		128	
-#define LITLEN_TABLEBITS	11
-#define LITLEN_ENOUGH		2342	
+#define LITLEN_SMALL_TABLEBITS	11	
+#define LITLEN_TABLEBITS	12
+#define LITLEN_ENOUGH		4382	
 #define OFFSET_TABLEBITS	8
 #define OFFSET_ENOUGH		402	
 
@@ -28410,6 +32565,51 @@ static const u32 precode_decode_results[] = {
 
 
 #define HUFFDEC_END_OF_BLOCK		0x00002000
+#define HUFFDEC_LIT_LENGTH_SHIFT	13
+#define HUFFDEC_LIT_LENGTH		(1U << HUFFDEC_LIT_LENGTH_SHIFT)
+
+
+#define HUFFDEC_DOUBLE_LITERAL_SHIFT	12
+#define HUFFDEC_DOUBLE_LITERAL		(1U << HUFFDEC_DOUBLE_LITERAL_SHIFT)
+
+
+#define HUFFDEC_LITERAL1_SHIFT		15
+#define HUFFDEC_LITERAL1_MASK		(0xFFU << HUFFDEC_LITERAL1_SHIFT)
+#define HUFFDEC_LITERAL2_SHIFT		23
+#define HUFFDEC_LITERAL2_MASK		(0xFFU << HUFFDEC_LITERAL2_SHIFT)
+
+
+#define FIRST_SHORT_LENSYM		257
+#define LAST_SHORT_LENSYM		280
+#define MAX_NUM_SHORT_LENSYMS		(LAST_SHORT_LENSYM - FIRST_SHORT_LENSYM + 1)
+#define SHORT_LENSYM_BASE_MASK		0x7FU
+#define SHORT_LENSYM_MAX_MATCH_LEN	(115 + ((1U << 4) - 1))
+
+
+struct litlen_compound_syms {
+	u16 lit_start[LITLEN_TABLEBITS];
+	u16 lit_end[LITLEN_TABLEBITS];
+	u8 lensym_start[LITLEN_TABLEBITS];
+	u8 lensym_end[LITLEN_TABLEBITS];
+	u32 short_lensym_res[MAX_NUM_SHORT_LENSYMS];
+	u16 short_lensym_cw[MAX_NUM_SHORT_LENSYMS];
+	unsigned min_lit_cw_len;
+	unsigned min_lensym_cw_len;
+};
+
+
+#define SHORT_LIT_MAX_CW_LEN		(LITLEN_TABLEBITS - 1)
+#define SHORT_LIT_CODEWORD_MASK		((1U << SHORT_LIT_MAX_CW_LEN) - 1)
+#define MAKE_SHORT_LIT(sym, codeword)	\
+	(((u32)(sym) << HUFFDEC_LITERAL1_SHIFT) | (codeword))
+
+
+#define WRITE_FASTLOOP_LITERALS(entry)					\
+do {									\
+	put_unaligned_le16((u16)((entry) >> HUFFDEC_LITERAL1_SHIFT),	\
+			   out_next);					\
+	out_next += 1 + (((entry) >> HUFFDEC_DOUBLE_LITERAL_SHIFT) & 1);\
+} while (0)
 
 
 #define LENGTH_MAXBITS		(DEFLATE_MAX_LITLEN_CODEWORD_LEN + \
@@ -28421,7 +32621,8 @@ static const u32 precode_decode_results[] = {
 static const u32 litlen_decode_results[] = {
 
 	
-#define ENTRY(literal)	(HUFFDEC_LITERAL | ((u32)literal << 16))
+#define ENTRY(literal)	(HUFFDEC_LITERAL | \
+			 ((u32)(literal) << HUFFDEC_LITERAL1_SHIFT))
 	ENTRY(0)   , ENTRY(1)   , ENTRY(2)   , ENTRY(3)   ,
 	ENTRY(4)   , ENTRY(5)   , ENTRY(6)   , ENTRY(7)   ,
 	ENTRY(8)   , ENTRY(9)   , ENTRY(10)  , ENTRY(11)  ,
@@ -28558,252 +32759,6 @@ struct libdeflate_decompressor {
 };
 
 
-static bool
-build_decode_table(u32 decode_table[],
-		   const u8 lens[],
-		   const unsigned num_syms,
-		   const u32 decode_results[],
-		   unsigned table_bits,
-		   unsigned max_codeword_len,
-		   u16 *sorted_syms,
-		   unsigned *table_bits_ret)
-{
-	unsigned len_counts[DEFLATE_MAX_CODEWORD_LEN + 1];
-	unsigned offsets[DEFLATE_MAX_CODEWORD_LEN + 1];
-	unsigned sym;		
-	unsigned codeword;	
-	unsigned len;		
-	unsigned count;		
-	u32 codespace_used;	
-	unsigned cur_table_end; 
-	unsigned subtable_prefix; 
-	unsigned subtable_start;  
-	unsigned subtable_bits;   
-
-	
-	for (len = 0; len <= max_codeword_len; len++)
-		len_counts[len] = 0;
-	for (sym = 0; sym < num_syms; sym++)
-		len_counts[lens[sym]]++;
-
-	
-	while (max_codeword_len > 1 && len_counts[max_codeword_len] == 0)
-		max_codeword_len--;
-	if (table_bits_ret != NULL) {
-		table_bits = MIN(table_bits, max_codeword_len);
-		*table_bits_ret = table_bits;
-	}
-
-	
-
-	
-	STATIC_ASSERT(sizeof(codespace_used) == 4);
-	STATIC_ASSERT(UINT32_MAX / (1U << (DEFLATE_MAX_CODEWORD_LEN - 1)) >=
-		      DEFLATE_MAX_NUM_SYMS);
-
-	offsets[0] = 0;
-	offsets[1] = len_counts[0];
-	codespace_used = 0;
-	for (len = 1; len < max_codeword_len; len++) {
-		offsets[len + 1] = offsets[len] + len_counts[len];
-		codespace_used = (codespace_used << 1) + len_counts[len];
-	}
-	codespace_used = (codespace_used << 1) + len_counts[len];
-
-	for (sym = 0; sym < num_syms; sym++)
-		sorted_syms[offsets[lens[sym]]++] = sym;
-
-	sorted_syms += offsets[0]; 
-
-	
-
-	
-
-	
-	if (unlikely(codespace_used > (1U << max_codeword_len)))
-		return false;
-
-	
-	if (unlikely(codespace_used < (1U << max_codeword_len))) {
-		u32 entry;
-		unsigned i;
-
-		
-		if (codespace_used == 0) {
-			sym = 0; 
-		} else {
-			if (codespace_used != (1U << (max_codeword_len - 1)) ||
-			    len_counts[1] != 1)
-				return false;
-			sym = sorted_syms[0];
-		}
-		entry = make_decode_table_entry(decode_results, sym, 1);
-		for (i = 0; i < (1U << table_bits); i++)
-			decode_table[i] = entry;
-		return true;
-	}
-
-	
-	codeword = 0;
-	len = 1;
-	while ((count = len_counts[len]) == 0)
-		len++;
-	cur_table_end = 1U << len;
-	while (len <= table_bits) {
-		
-		do {
-			unsigned bit;
-
-			
-			decode_table[codeword] =
-				make_decode_table_entry(decode_results,
-							*sorted_syms++, len);
-
-			if (codeword == cur_table_end - 1) {
-				
-				for (; len < table_bits; len++) {
-					memcpy(&decode_table[cur_table_end],
-					       decode_table,
-					       cur_table_end *
-						sizeof(decode_table[0]));
-					cur_table_end <<= 1;
-				}
-				return true;
-			}
-			
-			bit = 1U << bsr32(codeword ^ (cur_table_end - 1));
-			codeword &= bit - 1;
-			codeword |= bit;
-		} while (--count);
-
-		
-		do {
-			if (++len <= table_bits) {
-				memcpy(&decode_table[cur_table_end],
-				       decode_table,
-				       cur_table_end * sizeof(decode_table[0]));
-				cur_table_end <<= 1;
-			}
-		} while ((count = len_counts[len]) == 0);
-	}
-
-	
-	cur_table_end = 1U << table_bits;
-	subtable_prefix = -1;
-	subtable_start = 0;
-	for (;;) {
-		u32 entry;
-		unsigned i;
-		unsigned stride;
-		unsigned bit;
-
-		
-		if ((codeword & ((1U << table_bits) - 1)) != subtable_prefix) {
-			subtable_prefix = (codeword & ((1U << table_bits) - 1));
-			subtable_start = cur_table_end;
-			
-			subtable_bits = len - table_bits;
-			codespace_used = count;
-			while (codespace_used < (1U << subtable_bits)) {
-				subtable_bits++;
-				codespace_used = (codespace_used << 1) +
-					len_counts[table_bits + subtable_bits];
-			}
-			cur_table_end = subtable_start + (1U << subtable_bits);
-
-			
-			decode_table[subtable_prefix] =
-				((u32)subtable_start << 16) |
-				HUFFDEC_EXCEPTIONAL |
-				HUFFDEC_SUBTABLE_POINTER |
-				(subtable_bits << 8) | table_bits;
-		}
-
-		
-		entry = make_decode_table_entry(decode_results, *sorted_syms++,
-						len - table_bits);
-		i = subtable_start + (codeword >> table_bits);
-		stride = 1U << (len - table_bits);
-		do {
-			decode_table[i] = entry;
-			i += stride;
-		} while (i < cur_table_end);
-
-		
-		if (codeword == (1U << len) - 1) 
-			return true;
-		bit = 1U << bsr32(codeword ^ ((1U << len) - 1));
-		codeword &= bit - 1;
-		codeword |= bit;
-		count--;
-		while (count == 0)
-			count = len_counts[++len];
-	}
-}
-
-
-static bool
-build_precode_decode_table(struct libdeflate_decompressor *d)
-{
-	
-	STATIC_ASSERT(PRECODE_TABLEBITS == 7 && PRECODE_ENOUGH == 128);
-
-	STATIC_ASSERT(ARRAY_LEN(precode_decode_results) ==
-		      DEFLATE_NUM_PRECODE_SYMS);
-
-	return build_decode_table(d->u.l.precode_decode_table,
-				  d->u.precode_lens,
-				  DEFLATE_NUM_PRECODE_SYMS,
-				  precode_decode_results,
-				  PRECODE_TABLEBITS,
-				  DEFLATE_MAX_PRE_CODEWORD_LEN,
-				  d->sorted_syms,
-				  NULL);
-}
-
-
-static bool
-build_litlen_decode_table(struct libdeflate_decompressor *d,
-			  unsigned num_litlen_syms, unsigned num_offset_syms)
-{
-	
-	STATIC_ASSERT(LITLEN_TABLEBITS == 11 && LITLEN_ENOUGH == 2342);
-
-	STATIC_ASSERT(ARRAY_LEN(litlen_decode_results) ==
-		      DEFLATE_NUM_LITLEN_SYMS);
-
-	return build_decode_table(d->u.litlen_decode_table,
-				  d->u.l.lens,
-				  num_litlen_syms,
-				  litlen_decode_results,
-				  LITLEN_TABLEBITS,
-				  DEFLATE_MAX_LITLEN_CODEWORD_LEN,
-				  d->sorted_syms,
-				  &d->litlen_tablebits);
-}
-
-
-static bool
-build_offset_decode_table(struct libdeflate_decompressor *d,
-			  unsigned num_litlen_syms, unsigned num_offset_syms)
-{
-	
-	STATIC_ASSERT(OFFSET_TABLEBITS == 8 && OFFSET_ENOUGH == 402);
-
-	STATIC_ASSERT(ARRAY_LEN(offset_decode_results) ==
-		      DEFLATE_NUM_OFFSET_SYMS);
-
-	return build_decode_table(d->offset_decode_table,
-				  d->u.l.lens + num_litlen_syms,
-				  num_offset_syms,
-				  offset_decode_results,
-				  OFFSET_TABLEBITS,
-				  DEFLATE_MAX_OFFSET_CODEWORD_LEN,
-				  d->sorted_syms,
-				  NULL);
-}
-
-
 
 typedef enum libdeflate_result (*decompress_func_t)
 	(struct libdeflate_decompressor * restrict d,
@@ -28811,617 +32766,29 @@ typedef enum libdeflate_result (*decompress_func_t)
 	 void * restrict out, size_t out_nbytes_avail,
 	 size_t *actual_in_nbytes_ret, size_t *actual_out_nbytes_ret);
 
-#define FUNCNAME deflate_decompress_default
-#undef ATTRIBUTES
-#undef EXTRACT_VARBITS
-#undef EXTRACT_VARBITS8
-/* #include "decompress_template.h" */
-
-
-
-
-#ifndef ATTRIBUTES
-#  define ATTRIBUTES
-#endif
-#ifndef EXTRACT_VARBITS
-#  define EXTRACT_VARBITS(word, count)	((word) & BITMASK(count))
-#endif
-#ifndef EXTRACT_VARBITS8
-#  define EXTRACT_VARBITS8(word, count)	((word) & BITMASK((u8)(count)))
-#endif
-
-static ATTRIBUTES MAYBE_UNUSED enum libdeflate_result
-FUNCNAME(struct libdeflate_decompressor * restrict d,
-	 const void * restrict in, size_t in_nbytes,
-	 void * restrict out, size_t out_nbytes_avail,
-	 size_t *actual_in_nbytes_ret, size_t *actual_out_nbytes_ret)
-{
-	u8 *out_next = out;
-	u8 * const out_end = out_next + out_nbytes_avail;
-	u8 * const out_fastloop_end =
-		out_end - MIN(out_nbytes_avail, FASTLOOP_MAX_BYTES_WRITTEN);
-
+struct fastloop_ctx {
 	
-	const u8 *in_next = in;
-	const u8 * const in_end = in_next + in_nbytes;
-	const u8 * const in_fastloop_end =
-		in_end - MIN(in_nbytes, FASTLOOP_MAX_BYTES_READ);
-	bitbuf_t bitbuf = 0;
-	bitbuf_t saved_bitbuf;
-	u32 bitsleft = 0;
-	size_t overread_count = 0;
-
-	bool is_final_block;
-	unsigned block_type;
-	unsigned num_litlen_syms;
-	unsigned num_offset_syms;
-	bitbuf_t litlen_tablemask;
-	u32 entry;
-
-next_block:
+	const u8 *out;
 	
-	;
-
-	STATIC_ASSERT(CAN_CONSUME(1 + 2 + 5 + 5 + 4 + 3));
-	REFILL_BITS();
-
-	
-	is_final_block = bitbuf & BITMASK(1);
-
-	
-	block_type = (bitbuf >> 1) & BITMASK(2);
-
-	if (block_type == DEFLATE_BLOCKTYPE_DYNAMIC_HUFFMAN) {
-
-		
-
-		
-		static const u8 deflate_precode_lens_permutation[DEFLATE_NUM_PRECODE_SYMS] = {
-			16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15
-		};
-
-		unsigned num_explicit_precode_lens;
-		unsigned i;
-
-		
-
-		STATIC_ASSERT(DEFLATE_NUM_LITLEN_SYMS == 257 + BITMASK(5));
-		num_litlen_syms = 257 + ((bitbuf >> 3) & BITMASK(5));
-
-		STATIC_ASSERT(DEFLATE_NUM_OFFSET_SYMS == 1 + BITMASK(5));
-		num_offset_syms = 1 + ((bitbuf >> 8) & BITMASK(5));
-
-		STATIC_ASSERT(DEFLATE_NUM_PRECODE_SYMS == 4 + BITMASK(4));
-		num_explicit_precode_lens = 4 + ((bitbuf >> 13) & BITMASK(4));
-
-		d->static_codes_loaded = false;
-
-		
-		STATIC_ASSERT(DEFLATE_MAX_PRE_CODEWORD_LEN == (1 << 3) - 1);
-		if (CAN_CONSUME(3 * (DEFLATE_NUM_PRECODE_SYMS - 1))) {
-			d->u.precode_lens[deflate_precode_lens_permutation[0]] =
-				(bitbuf >> 17) & BITMASK(3);
-			bitbuf >>= 20;
-			bitsleft -= 20;
-			REFILL_BITS();
-			i = 1;
-			do {
-				d->u.precode_lens[deflate_precode_lens_permutation[i]] =
-					bitbuf & BITMASK(3);
-				bitbuf >>= 3;
-				bitsleft -= 3;
-			} while (++i < num_explicit_precode_lens);
-		} else {
-			bitbuf >>= 17;
-			bitsleft -= 17;
-			i = 0;
-			do {
-				if ((u8)bitsleft < 3)
-					REFILL_BITS();
-				d->u.precode_lens[deflate_precode_lens_permutation[i]] =
-					bitbuf & BITMASK(3);
-				bitbuf >>= 3;
-				bitsleft -= 3;
-			} while (++i < num_explicit_precode_lens);
-		}
-		for (; i < DEFLATE_NUM_PRECODE_SYMS; i++)
-			d->u.precode_lens[deflate_precode_lens_permutation[i]] = 0;
-
-		
-		SAFETY_CHECK(build_precode_decode_table(d));
-
-		
-		i = 0;
-		do {
-			unsigned presym;
-			u8 rep_val;
-			unsigned rep_count;
-
-			if ((u8)bitsleft < DEFLATE_MAX_PRE_CODEWORD_LEN + 7)
-				REFILL_BITS();
-
-			
-			STATIC_ASSERT(PRECODE_TABLEBITS == DEFLATE_MAX_PRE_CODEWORD_LEN);
-
-			
-			entry = d->u.l.precode_decode_table[
-				bitbuf & BITMASK(DEFLATE_MAX_PRE_CODEWORD_LEN)];
-			bitbuf >>= (u8)entry;
-			bitsleft -= entry; 
-			presym = entry >> 16;
-
-			if (presym < 16) {
-				
-				d->u.l.lens[i++] = presym;
-				continue;
-			}
-
-			
-
-			
-			STATIC_ASSERT(DEFLATE_MAX_LENS_OVERRUN == 138 - 1);
-
-			if (presym == 16) {
-				
-				SAFETY_CHECK(i != 0);
-				rep_val = d->u.l.lens[i - 1];
-				STATIC_ASSERT(3 + BITMASK(2) == 6);
-				rep_count = 3 + (bitbuf & BITMASK(2));
-				bitbuf >>= 2;
-				bitsleft -= 2;
-				d->u.l.lens[i + 0] = rep_val;
-				d->u.l.lens[i + 1] = rep_val;
-				d->u.l.lens[i + 2] = rep_val;
-				d->u.l.lens[i + 3] = rep_val;
-				d->u.l.lens[i + 4] = rep_val;
-				d->u.l.lens[i + 5] = rep_val;
-				i += rep_count;
-			} else if (presym == 17) {
-				
-				STATIC_ASSERT(3 + BITMASK(3) == 10);
-				rep_count = 3 + (bitbuf & BITMASK(3));
-				bitbuf >>= 3;
-				bitsleft -= 3;
-				d->u.l.lens[i + 0] = 0;
-				d->u.l.lens[i + 1] = 0;
-				d->u.l.lens[i + 2] = 0;
-				d->u.l.lens[i + 3] = 0;
-				d->u.l.lens[i + 4] = 0;
-				d->u.l.lens[i + 5] = 0;
-				d->u.l.lens[i + 6] = 0;
-				d->u.l.lens[i + 7] = 0;
-				d->u.l.lens[i + 8] = 0;
-				d->u.l.lens[i + 9] = 0;
-				i += rep_count;
-			} else {
-				
-				STATIC_ASSERT(11 + BITMASK(7) == 138);
-				rep_count = 11 + (bitbuf & BITMASK(7));
-				bitbuf >>= 7;
-				bitsleft -= 7;
-				memset(&d->u.l.lens[i], 0,
-				       rep_count * sizeof(d->u.l.lens[i]));
-				i += rep_count;
-			}
-		} while (i < num_litlen_syms + num_offset_syms);
-
-		
-		SAFETY_CHECK(i == num_litlen_syms + num_offset_syms);
-
-	} else if (block_type == DEFLATE_BLOCKTYPE_UNCOMPRESSED) {
-		u16 len, nlen;
-
-		
-
-		bitsleft -= 3; 
-
-		
-		bitsleft = (u8)bitsleft;
-		SAFETY_CHECK(overread_count <= (bitsleft >> 3));
-		in_next -= (bitsleft >> 3) - overread_count;
-		overread_count = 0;
-		bitbuf = 0;
-		bitsleft = 0;
-
-		SAFETY_CHECK(in_end - in_next >= 4);
-		len = get_unaligned_le16(in_next);
-		nlen = get_unaligned_le16(in_next + 2);
-		in_next += 4;
-
-		SAFETY_CHECK(len == (u16)~nlen);
-		if (unlikely(len > out_end - out_next))
-			return LIBDEFLATE_INSUFFICIENT_SPACE;
-		SAFETY_CHECK(len <= in_end - in_next);
-
-		memcpy(out_next, in_next, len);
-		in_next += len;
-		out_next += len;
-
-		goto block_done;
-
-	} else {
-		unsigned i;
-
-		SAFETY_CHECK(block_type == DEFLATE_BLOCKTYPE_STATIC_HUFFMAN);
-
-		
-
-		bitbuf >>= 3; 
-		bitsleft -= 3;
-
-		if (d->static_codes_loaded)
-			goto have_decode_tables;
-
-		d->static_codes_loaded = true;
-
-		STATIC_ASSERT(DEFLATE_NUM_LITLEN_SYMS == 288);
-		STATIC_ASSERT(DEFLATE_NUM_OFFSET_SYMS == 32);
-
-		for (i = 0; i < 144; i++)
-			d->u.l.lens[i] = 8;
-		for (; i < 256; i++)
-			d->u.l.lens[i] = 9;
-		for (; i < 280; i++)
-			d->u.l.lens[i] = 7;
-		for (; i < 288; i++)
-			d->u.l.lens[i] = 8;
-
-		for (; i < 288 + 32; i++)
-			d->u.l.lens[i] = 5;
-
-		num_litlen_syms = 288;
-		num_offset_syms = 32;
-	}
-
-	
-
-	SAFETY_CHECK(build_offset_decode_table(d, num_litlen_syms, num_offset_syms));
-	SAFETY_CHECK(build_litlen_decode_table(d, num_litlen_syms, num_offset_syms));
-have_decode_tables:
-	litlen_tablemask = BITMASK(d->litlen_tablebits);
-
-	
-	if (in_next >= in_fastloop_end || out_next >= out_fastloop_end)
-		goto generic_loop;
-	REFILL_BITS_IN_FASTLOOP();
-	entry = d->u.litlen_decode_table[bitbuf & litlen_tablemask];
-	do {
-		u32 length, offset, lit;
-		const u8 *src;
-		u8 *dst;
-
-		
-		saved_bitbuf = bitbuf;
-		bitbuf >>= (u8)entry;
-		bitsleft -= entry; 
-
-		
-		if (entry & HUFFDEC_LITERAL) {
-			
-			if (
-			    CAN_CONSUME_AND_THEN_PRELOAD(2 * LITLEN_TABLEBITS +
-							 LENGTH_MAXBITS,
-							 OFFSET_TABLEBITS) &&
-			    
-			    CAN_CONSUME_AND_THEN_PRELOAD(2 * LITLEN_TABLEBITS +
-							 DEFLATE_MAX_LITLEN_CODEWORD_LEN,
-							 LITLEN_TABLEBITS)) {
-				
-				lit = entry >> 16;
-				entry = d->u.litlen_decode_table[bitbuf & litlen_tablemask];
-				saved_bitbuf = bitbuf;
-				bitbuf >>= (u8)entry;
-				bitsleft -= entry;
-				*out_next++ = lit;
-				if (entry & HUFFDEC_LITERAL) {
-					
-					lit = entry >> 16;
-					entry = d->u.litlen_decode_table[bitbuf & litlen_tablemask];
-					saved_bitbuf = bitbuf;
-					bitbuf >>= (u8)entry;
-					bitsleft -= entry;
-					*out_next++ = lit;
-					if (entry & HUFFDEC_LITERAL) {
-						
-						lit = entry >> 16;
-						entry = d->u.litlen_decode_table[bitbuf & litlen_tablemask];
-						REFILL_BITS_IN_FASTLOOP();
-						*out_next++ = lit;
-						continue;
-					}
-				}
-			} else {
-				
-				STATIC_ASSERT(CAN_CONSUME_AND_THEN_PRELOAD(
-						LITLEN_TABLEBITS, LITLEN_TABLEBITS));
-				lit = entry >> 16;
-				entry = d->u.litlen_decode_table[bitbuf & litlen_tablemask];
-				REFILL_BITS_IN_FASTLOOP();
-				*out_next++ = lit;
-				continue;
-			}
-		}
-
-		
-		if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
-			
-
-			if (unlikely(entry & HUFFDEC_END_OF_BLOCK))
-				goto block_done;
-
-			
-			entry = d->u.litlen_decode_table[(entry >> 16) +
-				EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x3F)];
-			saved_bitbuf = bitbuf;
-			bitbuf >>= (u8)entry;
-			bitsleft -= entry;
-
-			
-			if (!CAN_CONSUME_AND_THEN_PRELOAD(DEFLATE_MAX_LITLEN_CODEWORD_LEN,
-							  LITLEN_TABLEBITS) ||
-			    !CAN_CONSUME_AND_THEN_PRELOAD(LENGTH_MAXBITS,
-							  OFFSET_TABLEBITS))
-				REFILL_BITS_IN_FASTLOOP();
-			if (entry & HUFFDEC_LITERAL) {
-				
-				lit = entry >> 16;
-				entry = d->u.litlen_decode_table[bitbuf & litlen_tablemask];
-				REFILL_BITS_IN_FASTLOOP();
-				*out_next++ = lit;
-				continue;
-			}
-			if (unlikely(entry & HUFFDEC_END_OF_BLOCK))
-				goto block_done;
-			
-		}
-
-		
-		length = entry >> 16;
-		length += EXTRACT_VARBITS8(saved_bitbuf, entry) >> (u8)(entry >> 8);
-
-		
-		STATIC_ASSERT(CAN_CONSUME_AND_THEN_PRELOAD(LENGTH_MAXFASTBITS,
-							   OFFSET_TABLEBITS));
-		entry = d->offset_decode_table[bitbuf & BITMASK(OFFSET_TABLEBITS)];
-		if (CAN_CONSUME_AND_THEN_PRELOAD(OFFSET_MAXBITS,
-						 LITLEN_TABLEBITS)) {
-			
-			if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
-				
-				if (unlikely((u8)bitsleft < OFFSET_MAXBITS +
-					     LITLEN_TABLEBITS - PRELOAD_SLACK))
-					REFILL_BITS_IN_FASTLOOP();
-				bitbuf >>= OFFSET_TABLEBITS;
-				bitsleft -= OFFSET_TABLEBITS;
-				entry = d->offset_decode_table[(entry >> 16) +
-					EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x3F)];
-			} else if (unlikely((u8)bitsleft < OFFSET_MAXFASTBITS +
-					    LITLEN_TABLEBITS - PRELOAD_SLACK))
-				REFILL_BITS_IN_FASTLOOP();
-		} else {
-			
-			REFILL_BITS_IN_FASTLOOP();
-			if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
-				
-				bitbuf >>= OFFSET_TABLEBITS;
-				bitsleft -= OFFSET_TABLEBITS;
-				entry = d->offset_decode_table[(entry >> 16) +
-					EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x3F)];
-				REFILL_BITS_IN_FASTLOOP();
-				
-				STATIC_ASSERT(CAN_CONSUME(
-					OFFSET_MAXBITS - OFFSET_TABLEBITS));
-			} else {
-				
-				STATIC_ASSERT(CAN_CONSUME(OFFSET_MAXFASTBITS));
-			}
-		}
-		saved_bitbuf = bitbuf;
-		bitbuf >>= (u8)entry;
-		bitsleft -= entry; 
-		offset = entry >> 16;
-		offset += EXTRACT_VARBITS8(saved_bitbuf, entry) >> (u8)(entry >> 8);
-
-		
-		SAFETY_CHECK(offset <= out_next - (const u8 *)out);
-		src = out_next - offset;
-		dst = out_next;
-		out_next += length;
-
-		
-		if (!CAN_CONSUME_AND_THEN_PRELOAD(
-			MAX(OFFSET_MAXBITS - OFFSET_TABLEBITS,
-			    OFFSET_MAXFASTBITS),
-			LITLEN_TABLEBITS) &&
-		    unlikely((u8)bitsleft < LITLEN_TABLEBITS - PRELOAD_SLACK))
-			REFILL_BITS_IN_FASTLOOP();
-		entry = d->u.litlen_decode_table[bitbuf & litlen_tablemask];
-		REFILL_BITS_IN_FASTLOOP();
-
-		
-		if (UNALIGNED_ACCESS_IS_FAST && offset >= WORDBYTES) {
-			store_word_unaligned(load_word_unaligned(src), dst);
-			src += WORDBYTES;
-			dst += WORDBYTES;
-			store_word_unaligned(load_word_unaligned(src), dst);
-			src += WORDBYTES;
-			dst += WORDBYTES;
-			store_word_unaligned(load_word_unaligned(src), dst);
-			src += WORDBYTES;
-			dst += WORDBYTES;
-			store_word_unaligned(load_word_unaligned(src), dst);
-			src += WORDBYTES;
-			dst += WORDBYTES;
-			store_word_unaligned(load_word_unaligned(src), dst);
-			src += WORDBYTES;
-			dst += WORDBYTES;
-			while (dst < out_next) {
-				store_word_unaligned(load_word_unaligned(src), dst);
-				src += WORDBYTES;
-				dst += WORDBYTES;
-				store_word_unaligned(load_word_unaligned(src), dst);
-				src += WORDBYTES;
-				dst += WORDBYTES;
-				store_word_unaligned(load_word_unaligned(src), dst);
-				src += WORDBYTES;
-				dst += WORDBYTES;
-				store_word_unaligned(load_word_unaligned(src), dst);
-				src += WORDBYTES;
-				dst += WORDBYTES;
-				store_word_unaligned(load_word_unaligned(src), dst);
-				src += WORDBYTES;
-				dst += WORDBYTES;
-			}
-		} else if (UNALIGNED_ACCESS_IS_FAST && offset == 1) {
-			machine_word_t v;
-
-			
-			v = (machine_word_t)0x0101010101010101 * src[0];
-			store_word_unaligned(v, dst);
-			dst += WORDBYTES;
-			store_word_unaligned(v, dst);
-			dst += WORDBYTES;
-			store_word_unaligned(v, dst);
-			dst += WORDBYTES;
-			store_word_unaligned(v, dst);
-			dst += WORDBYTES;
-			while (dst < out_next) {
-				store_word_unaligned(v, dst);
-				dst += WORDBYTES;
-				store_word_unaligned(v, dst);
-				dst += WORDBYTES;
-				store_word_unaligned(v, dst);
-				dst += WORDBYTES;
-				store_word_unaligned(v, dst);
-				dst += WORDBYTES;
-			}
-		} else if (UNALIGNED_ACCESS_IS_FAST) {
-			store_word_unaligned(load_word_unaligned(src), dst);
-			src += offset;
-			dst += offset;
-			store_word_unaligned(load_word_unaligned(src), dst);
-			src += offset;
-			dst += offset;
-			do {
-				store_word_unaligned(load_word_unaligned(src), dst);
-				src += offset;
-				dst += offset;
-				store_word_unaligned(load_word_unaligned(src), dst);
-				src += offset;
-				dst += offset;
-			} while (dst < out_next);
-		} else {
-			*dst++ = *src++;
-			*dst++ = *src++;
-			do {
-				*dst++ = *src++;
-			} while (dst < out_next);
-		}
-	} while (in_next < in_fastloop_end && out_next < out_fastloop_end);
-
-	
-generic_loop:
-	for (;;) {
-		u32 length, offset;
-		const u8 *src;
-		u8 *dst;
-
-		REFILL_BITS();
-		entry = d->u.litlen_decode_table[bitbuf & litlen_tablemask];
-		saved_bitbuf = bitbuf;
-		bitbuf >>= (u8)entry;
-		bitsleft -= entry;
-		if (unlikely(entry & HUFFDEC_SUBTABLE_POINTER)) {
-			entry = d->u.litlen_decode_table[(entry >> 16) +
-					EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x3F)];
-			saved_bitbuf = bitbuf;
-			bitbuf >>= (u8)entry;
-			bitsleft -= entry;
-		}
-		length = entry >> 16;
-		if (entry & HUFFDEC_LITERAL) {
-			if (unlikely(out_next == out_end))
-				return LIBDEFLATE_INSUFFICIENT_SPACE;
-			*out_next++ = length;
-			continue;
-		}
-		if (unlikely(entry & HUFFDEC_END_OF_BLOCK))
-			goto block_done;
-		length += EXTRACT_VARBITS8(saved_bitbuf, entry) >> (u8)(entry >> 8);
-		if (unlikely(length > out_end - out_next))
-			return LIBDEFLATE_INSUFFICIENT_SPACE;
-
-		if (!CAN_CONSUME(LENGTH_MAXBITS + OFFSET_MAXBITS))
-			REFILL_BITS();
-		entry = d->offset_decode_table[bitbuf & BITMASK(OFFSET_TABLEBITS)];
-		if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
-			bitbuf >>= OFFSET_TABLEBITS;
-			bitsleft -= OFFSET_TABLEBITS;
-			entry = d->offset_decode_table[(entry >> 16) +
-					EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x3F)];
-			if (!CAN_CONSUME(OFFSET_MAXBITS))
-				REFILL_BITS();
-		}
-		offset = entry >> 16;
-		offset += EXTRACT_VARBITS8(bitbuf, entry) >> (u8)(entry >> 8);
-		bitbuf >>= (u8)entry;
-		bitsleft -= entry;
-
-		SAFETY_CHECK(offset <= out_next - (const u8 *)out);
-		src = out_next - offset;
-		dst = out_next;
-		out_next += length;
-
-		STATIC_ASSERT(DEFLATE_MIN_MATCH_LEN == 3);
-		*dst++ = *src++;
-		*dst++ = *src++;
-		do {
-			*dst++ = *src++;
-		} while (dst < out_next);
-	}
-
-block_done:
-	
-
-	if (!is_final_block)
-		goto next_block;
-
-	
-
-	bitsleft = (u8)bitsleft;
-
-	
-	SAFETY_CHECK(overread_count <= (bitsleft >> 3));
-
-	
-	if (actual_in_nbytes_ret) {
-		
-		in_next -= (bitsleft >> 3) - overread_count;
-
-		*actual_in_nbytes_ret = in_next - (u8 *)in;
-	}
-
-	
-	if (actual_out_nbytes_ret) {
-		*actual_out_nbytes_ret = out_next - (u8 *)out;
-	} else {
-		if (out_next != out_end)
-			return LIBDEFLATE_SHORT_OUTPUT;
-	}
-	return LIBDEFLATE_SUCCESS;
-}
-
-#undef FUNCNAME
-#undef ATTRIBUTES
-#undef EXTRACT_VARBITS
-#undef EXTRACT_VARBITS8
-
+	const u8 *in_next;
+	u8 *out_next;
+	bitbuf_t bitbuf;
+	u32 bitsleft;
+};
+
+enum fastloop_result {
+	FASTLOOP_BLOCK_NOT_DONE,
+	FASTLOOP_BLOCK_DONE,
+	FASTLOOP_BAD_DATA,
+};
 
 
 #undef DEFAULT_IMPL
 #undef arch_select_decompress_func
 #if defined(ARCH_X86_32) || defined(ARCH_X86_64)
 /* #  include "x86/decompress_impl.h" */
+
+
 #ifndef LIB_X86_DECOMPRESS_IMPL_H
 #define LIB_X86_DECOMPRESS_IMPL_H
 
@@ -29479,8 +32846,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -29684,6 +33051,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -29806,6 +33174,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -29817,6 +33190,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -29903,6 +33305,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -29931,7 +33334,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -29943,7 +33346,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -29958,7 +33361,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -29976,12 +33379,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -30007,6 +33410,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -30304,6 +33710,20 @@ rbit32(u32 v)
 #endif 
 
 
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
+
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
 
@@ -30360,6 +33780,7 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 #define X86_CPU_FEATURE_PCLMULQDQ	(1 << 1)
 #define X86_CPU_FEATURE_AVX		(1 << 2)
 #define X86_CPU_FEATURE_AVX2		(1 << 3)
+
 #define X86_CPU_FEATURE_BMI2		(1 << 4)
 
 #define X86_CPU_FEATURE_ZMM		(1 << 5)
@@ -30372,15 +33793,19 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 #if defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)
 
 #  define X86_CPU_FEATURES_KNOWN	(1U << 31)
-extern volatile u32 libdeflate_x86_cpu_features;
+extern LIBDEFLATE_ATOMIC(u32) libdeflate_x86_cpu_features;
 
 void libdeflate_init_x86_cpu_features(void);
 
 static inline u32 get_x86_cpu_features(void)
 {
-	if (libdeflate_x86_cpu_features == 0)
+	u32 features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_x86_cpu_features);
+
+	if (features == 0) {
 		libdeflate_init_x86_cpu_features();
-	return libdeflate_x86_cpu_features;
+		features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_x86_cpu_features);
+	}
+	return features;
 }
 
 #  include <immintrin.h>
@@ -30390,6 +33815,7 @@ static inline u32 get_x86_cpu_features(void)
 #    include <wmmintrin.h>
 #    include <avxintrin.h>
 #    include <avx2intrin.h>
+#    include <bmi2intrin.h>
 #    include <avx512fintrin.h>
 #    include <avx512bwintrin.h>
 #    include <avx512vlintrin.h>
@@ -30426,8 +33852,10 @@ static inline u32 get_x86_cpu_features(void) { return 0; }
 #if (defined(__PCLMUL__) && defined(__SSE4_1__)) || \
 	(defined(_MSC_VER) && defined(__AVX2__))
 #  define HAVE_PCLMULQDQ(features)	1
+#  define HAVE_PCLMULQDQ_NATIVE		1
 #else
 #  define HAVE_PCLMULQDQ(features)	((features) & X86_CPU_FEATURE_PCLMULQDQ)
+#  define HAVE_PCLMULQDQ_NATIVE		0
 #endif
 
 #ifdef __AVX__
@@ -30442,7 +33870,9 @@ static inline u32 get_x86_cpu_features(void) { return 0; }
 #  define HAVE_AVX2(features)		((features) & X86_CPU_FEATURE_AVX2)
 #endif
 
-#if defined(__BMI2__) || (defined(_MSC_VER) && defined(__AVX2__))
+
+#if (defined(__BMI2__) && defined(__BMI__) && defined(__LZCNT__) &&  \
+     defined(__SSSE3__)) || (defined(_MSC_VER) && defined(__AVX2__))
 #  define HAVE_BMI2(features)		1
 #  define HAVE_BMI2_NATIVE		1
 #else
@@ -30488,18 +33918,90 @@ static inline u32 get_x86_cpu_features(void) { return 0; }
 
 #if defined(__GNUC__) || defined(__clang__) || MSVC_PREREQ(1930)
 #  define deflate_decompress_bmi2	deflate_decompress_bmi2
-#  define FUNCNAME			deflate_decompress_bmi2
-#  define ATTRIBUTES			_target_attribute("bmi2")
+#  define SUFFIX			_bmi2
+#  define ATTRIBUTES			_target_attribute("bmi2,bmi,lzcnt,ssse3")
    
-#  ifndef __clang__
-#    ifdef ARCH_X86_64
-#      define EXTRACT_VARBITS(word, count)  _bzhi_u64((word), (count))
-#      define EXTRACT_VARBITS8(word, count) _bzhi_u64((word), (count))
-#    else
-#      define EXTRACT_VARBITS(word, count)  _bzhi_u32((word), (count))
-#      define EXTRACT_VARBITS8(word, count) _bzhi_u32((word), (count))
-#    endif
-#  endif
+#  define EXTRACT_VARBITS(word, count)  _bzhi_u32((u32)(word), (count))
+#  define EXTRACT_VARBITS8(word, count) _bzhi_u32((u32)(word), (count))
+
+
+static forceinline ATTRIBUTES void
+copy_match_ssse3(u8 *dst, const u8 *src, u32 offset, const u8 *out_next)
+{
+	
+	STATIC_ASSERT(FASTLOOP_MAX_MATCH_OVERRUN >= 47);
+
+	
+	if (likely(offset >= 16)) {
+		_mm_storeu_si128((__m128i *)(dst + 0),
+				 _mm_loadu_si128((const __m128i *)(src + 0)));
+		_mm_storeu_si128((__m128i *)(dst + 16),
+				 _mm_loadu_si128((const __m128i *)(src + 16)));
+		_mm_storeu_si128((__m128i *)(dst + 32),
+				 _mm_loadu_si128((const __m128i *)(src + 32)));
+		dst += 48;
+		src += 48;
+		if (unlikely(dst < out_next)) {
+			NO_VECTORIZE_LOOP
+			do {
+				_mm_storeu_si128((__m128i *)(dst + 0),
+						 _mm_loadu_si128((const __m128i *)(src + 0)));
+				_mm_storeu_si128((__m128i *)(dst + 16),
+						 _mm_loadu_si128((const __m128i *)(src + 16)));
+				dst += 32;
+				src += 32;
+			} while (dst < out_next);
+		}
+	} else {
+		
+		static const u8 _aligned_attribute(16) repeat_table[16][16] = {
+			
+			{ 0, 16, 16, 15, 16, 15, 12, 14, 16, 9, 10, 11, 12, 13, 14, 15 },
+			
+			{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+			{ 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1 },
+			{ 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0 },
+			{ 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3 },
+			{ 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0 },
+			{ 0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 0, 1, 2, 3 },
+			{ 0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5, 6, 0, 1 },
+			{ 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7 },
+			{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 0, 1, 2, 3, 4, 5, 6 },
+			{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5 },
+			{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 1, 2, 3, 4 },
+			{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0, 1, 2, 3 },
+			{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0, 1, 2 },
+			{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 1 },
+			{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 0 },
+		};
+		__m128i mask;
+		__m128i v;
+		size_t step;
+
+		ASSERT(offset >= 1 && offset <= 15);
+#if __has_feature(memory_sanitizer)
+		
+		_mm_storeu_si128((__m128i *)dst, _mm_setzero_si128());
+#endif
+		mask = _mm_load_si128((const __m128i *)repeat_table[offset]);
+		v = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)src),
+				     mask);
+		step = repeat_table[0][offset];
+
+		_mm_storeu_si128((__m128i *)dst, v);
+		dst += step;
+		_mm_storeu_si128((__m128i *)dst, v);
+		dst += step;
+		if (unlikely(dst < out_next)) {
+			NO_VECTORIZE_LOOP
+			do {
+				_mm_storeu_si128((__m128i *)dst, v);
+				dst += step;
+			} while (dst < out_next);
+		}
+	}
+}
+#  define COPY_MATCH	copy_match_ssse3
 /* #include "decompress_template.h" */
 
 
@@ -30508,18 +34010,907 @@ static inline u32 get_x86_cpu_features(void) { return 0; }
 #ifndef ATTRIBUTES
 #  define ATTRIBUTES
 #endif
+
 #ifndef EXTRACT_VARBITS
-#  define EXTRACT_VARBITS(word, count)	((word) & BITMASK(count))
+#  define EXTRACT_VARBITS(word, count)	((u32)(word) & (((u32)1 << (count)) - 1))
 #endif
 #ifndef EXTRACT_VARBITS8
-#  define EXTRACT_VARBITS8(word, count)	((word) & BITMASK((u8)(count)))
+#  define EXTRACT_VARBITS8(word, count)	((u32)(word) & (((u32)1 << ((count) & 0x1F)) - 1))
 #endif
 
-static ATTRIBUTES MAYBE_UNUSED enum libdeflate_result
-FUNCNAME(struct libdeflate_decompressor * restrict d,
-	 const void * restrict in, size_t in_nbytes,
-	 void * restrict out, size_t out_nbytes_avail,
-	 size_t *actual_in_nbytes_ret, size_t *actual_out_nbytes_ret)
+
+static NOINLINE ATTRIBUTES void
+ADD_SUFFIX(fill_compound_litlen_entries)(u32 * restrict decode_table,
+					 const u32 * restrict short_lits,
+					 const struct litlen_compound_syms * restrict cs,
+					 unsigned total_cw_len)
+{
+	const unsigned min_lit_cw_len = cs->min_lit_cw_len;
+	const unsigned min_lensym_cw_len = cs->min_lensym_cw_len;
+	unsigned len1;
+
+	STATIC_ASSERT(FIRST_SHORT_LENSYM == DEFLATE_FIRST_LEN_SYM);
+	STATIC_ASSERT(ARRAY_LEN(cs->lit_start) == SHORT_LIT_MAX_CW_LEN + 1);
+	STATIC_ASSERT(ARRAY_LEN(cs->lit_end) == SHORT_LIT_MAX_CW_LEN + 1);
+	STATIC_ASSERT(ARRAY_LEN(cs->lensym_start) == SHORT_LIT_MAX_CW_LEN + 1);
+	STATIC_ASSERT(ARRAY_LEN(cs->lensym_end) == SHORT_LIT_MAX_CW_LEN + 1);
+	STATIC_ASSERT(HUFFDEC_LITERAL2_SHIFT == HUFFDEC_LITERAL1_SHIFT + 8);
+	STATIC_ASSERT(HUFFDEC_LIT_LENGTH == HUFFDEC_END_OF_BLOCK);
+	STATIC_ASSERT(((HUFFDEC_LIT_LENGTH >> 8) & 0x1F) == 0);
+	STATIC_ASSERT((SHORT_LIT_CODEWORD_MASK &
+		       (HUFFDEC_LITERAL1_MASK | HUFFDEC_LITERAL2_MASK)) == 0);
+	STATIC_ASSERT(((HUFFDEC_LITERAL1_MASK | HUFFDEC_LITERAL2_MASK) &
+		       (HUFFDEC_LITERAL | HUFFDEC_SUBTABLE_POINTER |
+			HUFFDEC_END_OF_BLOCK | HUFFDEC_DOUBLE_LITERAL |
+			0xFF)) == 0);
+	STATIC_ASSERT((HUFFDEC_LITERAL1_MASK & HUFFDEC_LITERAL2_MASK) == 0);
+	STATIC_ASSERT((HUFFDEC_LITERAL2_MASK &
+		       (SHORT_LENSYM_BASE_MASK << 16)) == 0);
+	STATIC_ASSERT(1 + SHORT_LENSYM_MAX_MATCH_LEN <= DEFLATE_MAX_MATCH_LEN);
+	ASSERT(min_lit_cw_len >= 1 && total_cw_len <= LITLEN_TABLEBITS);
+
+	
+	if (total_cw_len >= 2 * min_lit_cw_len) {
+		for (len1 = min_lit_cw_len;
+		     len1 <= total_cw_len - min_lit_cw_len; len1++) {
+			unsigned len2 = total_cw_len - len1;
+			unsigned s1 = cs->lit_start[len1];
+			unsigned e1 = cs->lit_end[len1];
+			unsigned i2, e2 = cs->lit_end[len2];
+
+			if (s1 >= e1)
+				continue;
+			for (i2 = cs->lit_start[len2]; i2 < e2; i2++) {
+				u32 lit2 = short_lits[i2];
+				u32 *dst = &decode_table[
+					(lit2 & SHORT_LIT_CODEWORD_MASK) << len1];
+				u32 base = HUFFDEC_LITERAL |
+					   HUFFDEC_DOUBLE_LITERAL |
+					   ((lit2 & ~SHORT_LIT_CODEWORD_MASK) <<
+					    (HUFFDEC_LITERAL2_SHIFT -
+					     HUFFDEC_LITERAL1_SHIFT)) |
+					   total_cw_len;
+				unsigned i1;
+
+				for (i1 = s1; i1 < e1; i1++) {
+					u32 lit1 = short_lits[i1];
+
+					dst[lit1 & SHORT_LIT_CODEWORD_MASK] =
+						base |
+						(lit1 & ~SHORT_LIT_CODEWORD_MASK);
+				}
+			}
+		}
+	}
+
+	
+	if (total_cw_len >= min_lit_cw_len + min_lensym_cw_len) {
+		for (len1 = min_lit_cw_len;
+		     len1 <= total_cw_len - min_lensym_cw_len; len1++) {
+			unsigned len2 = total_cw_len - len1;
+			unsigned s1 = cs->lit_start[len1];
+			unsigned e1 = cs->lit_end[len1];
+			unsigned i2, e2 = cs->lensym_end[len2];
+
+			if (s1 >= e1)
+				continue;
+			for (i2 = cs->lensym_start[len2]; i2 < e2; i2++) {
+				u32 *dst = &decode_table[
+					(unsigned)cs->short_lensym_cw[i2] << len1];
+				u32 base = HUFFDEC_LIT_LENGTH |
+					   (cs->short_lensym_res[i2] +
+					    (total_cw_len << 8) + total_cw_len);
+				unsigned i1;
+
+				for (i1 = s1; i1 < e1; i1++) {
+					u32 lit1 = short_lits[i1];
+
+					dst[lit1 & SHORT_LIT_CODEWORD_MASK] =
+						base |
+						((lit1 & ~SHORT_LIT_CODEWORD_MASK) <<
+						 (HUFFDEC_LITERAL2_SHIFT -
+						  HUFFDEC_LITERAL1_SHIFT));
+				}
+			}
+		}
+	}
+}
+
+
+static ATTRIBUTES bool
+ADD_SUFFIX(build_decode_table)(u32 decode_table[],
+			       const u8 lens[],
+			       const unsigned num_syms,
+			       const u32 decode_results[],
+			       unsigned table_bits,
+			       unsigned max_codeword_len,
+			       u16 *sorted_syms,
+			       unsigned *table_bits_ret,
+			       bool allow_compound)
+{
+	union {
+		u16 c[4];
+		u64 w;
+	} part_counts[DEFLATE_MAX_CODEWORD_LEN + 1];
+	
+	u16 len_counts[DEFLATE_MAX_CODEWORD_LEN + 1] = { 0 };
+	const unsigned part_len = num_syms / 4;
+	unsigned sym;		
+	unsigned codeword;	
+	unsigned len;		
+	unsigned count;		
+	u32 codespace_used;	
+	unsigned cur_table_end; 
+	unsigned subtable_prefix; 
+	unsigned subtable_start;  
+	unsigned subtable_bits;   
+	struct litlen_compound_syms cs;
+	u32 *short_lits = NULL;
+	unsigned num_short_lits = 0;
+	unsigned num_short_lensyms = 0;
+	unsigned min_compound_cw_len = LITLEN_TABLEBITS + 1;
+	unsigned max_short_lit_cw_len = 0;
+	unsigned max_short_lensym_cw_len = 0;
+
+	ASSERT(!allow_compound || table_bits_ret != NULL);
+
+	
+	memset(part_counts, 0, sizeof(part_counts));
+	for (sym = 0; sym < part_len; sym++) {
+		part_counts[lens[0 * part_len + sym]].c[0]++;
+		part_counts[lens[1 * part_len + sym]].c[1]++;
+		part_counts[lens[2 * part_len + sym]].c[2]++;
+		part_counts[lens[3 * part_len + sym]].c[3]++;
+	}
+	for (sym = 4 * part_len; sym < num_syms; sym++)
+		part_counts[lens[sym]].c[3]++;
+
+	
+	while (max_codeword_len > 1 && part_counts[max_codeword_len].w == 0)
+		max_codeword_len--;
+
+	
+	STATIC_ASSERT(sizeof(codespace_used) == 4);
+	STATIC_ASSERT(UINT32_MAX / (1U << (DEFLATE_MAX_CODEWORD_LEN - 1)) >=
+		      DEFLATE_MAX_NUM_SYMS);
+	codespace_used = 0;
+	{
+		unsigned a = part_counts[0].c[0];
+		unsigned b = part_counts[0].c[1];
+		unsigned c = part_counts[0].c[2];
+		unsigned d = part_counts[0].c[3];
+
+		part_counts[0].c[0] = 0;
+		part_counts[0].c[1] = a;
+		part_counts[0].c[2] = a + b;
+		part_counts[0].c[3] = a + b + c;
+		len_counts[0] = a + b + c + d;
+		count = len_counts[0];
+	}
+	for (len = 1; len <= max_codeword_len; len++) {
+		unsigned a = part_counts[len].c[0];
+		unsigned b = part_counts[len].c[1];
+		unsigned c = part_counts[len].c[2];
+		unsigned d = part_counts[len].c[3];
+
+		part_counts[len].c[0] = count;
+		part_counts[len].c[1] = count + a;
+		part_counts[len].c[2] = count + a + b;
+		part_counts[len].c[3] = count + a + b + c;
+		len_counts[len] = a + b + c + d;
+		count += len_counts[len];
+		codespace_used = (codespace_used << 1) + len_counts[len];
+	}
+
+	
+	for (sym = 0; sym < part_len; sym++) {
+		sorted_syms[part_counts[lens[0 * part_len + sym]].c[0]++] =
+			0 * part_len + sym;
+		sorted_syms[part_counts[lens[1 * part_len + sym]].c[1]++] =
+			1 * part_len + sym;
+		sorted_syms[part_counts[lens[2 * part_len + sym]].c[2]++] =
+			2 * part_len + sym;
+		sorted_syms[part_counts[lens[3 * part_len + sym]].c[3]++] =
+			3 * part_len + sym;
+	}
+	for (sym = 4 * part_len; sym < num_syms; sym++)
+		sorted_syms[part_counts[lens[sym]].c[3]++] = sym;
+	sorted_syms += len_counts[0]; 
+
+	
+
+	
+
+	
+	if (unlikely(codespace_used > (1U << max_codeword_len)))
+		return false;
+
+	
+	if (unlikely(codespace_used < (1U << max_codeword_len))) {
+		u32 entry;
+		unsigned i;
+
+		
+		if (codespace_used == 0) {
+			sym = 0; 
+		} else {
+			
+			if (max_codeword_len != 1)
+				return false;
+			sym = sorted_syms[0];
+		}
+		ASSERT(max_codeword_len == 1);
+		if (table_bits_ret != NULL) {
+			table_bits = 1;
+			*table_bits_ret = 1;
+		}
+		entry = make_decode_table_entry(decode_results, sym, 1);
+		for (i = 0; i < (1U << table_bits); i++)
+			decode_table[i] = entry;
+		return true;
+	}
+
+	
+	codeword = 0;
+	len = 1;
+	while ((count = len_counts[len]) == 0)
+		len++;
+	if (table_bits_ret != NULL) {
+		ASSERT(table_bits <= LITLEN_TABLEBITS);
+
+		if (allow_compound) {
+			
+			unsigned sym_idx = 0;
+			unsigned max_l = MIN(max_codeword_len, table_bits - 1);
+			u32 lit_cw_len_mask = 0;
+			u32 lensym_cw_len_mask = 0;
+			unsigned min_lit_cw_len = LITLEN_TABLEBITS + 1;
+			unsigned min_lensym_cw_len = LITLEN_TABLEBITS + 1;
+			unsigned min_second_cw_len;
+			unsigned l;
+
+			ASSERT(table_bits == LITLEN_TABLEBITS);
+			for (l = len; l <= max_l; l++) {
+				unsigned c = len_counts[l];
+
+				if (c != 0) {
+					unsigned e = sym_idx + c;
+
+					if (sorted_syms[sym_idx] <
+					    DEFLATE_NUM_LITERALS)
+						lit_cw_len_mask |= 1U << l;
+					while (e > sym_idx &&
+					       sorted_syms[e - 1] >
+					       LAST_SHORT_LENSYM)
+						e--;
+					if (e > sym_idx &&
+					    sorted_syms[e - 1] >=
+					    FIRST_SHORT_LENSYM)
+						lensym_cw_len_mask |= 1U << l;
+					sym_idx += c;
+				}
+			}
+			if (lit_cw_len_mask != 0)
+				min_lit_cw_len = bsf32(lit_cw_len_mask);
+			if (lensym_cw_len_mask != 0)
+				min_lensym_cw_len = bsf32(lensym_cw_len_mask);
+			min_second_cw_len = MIN(min_lit_cw_len,
+						min_lensym_cw_len);
+
+			
+			if (lit_cw_len_mask != 0 &&
+			    min_lit_cw_len + min_second_cw_len <= table_bits) {
+				if (max_codeword_len < table_bits) {
+					
+					u32 second_mask = lit_cw_len_mask |
+							  lensym_cw_len_mask;
+					unsigned min_table_bits =
+						max_codeword_len;
+					u32 m = lit_cw_len_mask;
+
+					do {
+						unsigned l1 = bsf32(m);
+						u32 partner_mask;
+
+						if (l1 + min_second_cw_len >
+						    table_bits)
+							break;
+						partner_mask =
+							second_mask &
+							((2U << (table_bits - l1)) - 1);
+						ASSERT(partner_mask != 0);
+						min_table_bits =
+							MAX(min_table_bits,
+							    l1 + bsr32(partner_mask));
+						m &= m - 1;
+					} while (m != 0);
+					table_bits = min_table_bits;
+				}
+				
+				min_compound_cw_len =
+					min_lit_cw_len + min_second_cw_len;
+				max_short_lit_cw_len =
+					table_bits - min_second_cw_len;
+				if (lensym_cw_len_mask != 0 &&
+				    min_lit_cw_len + min_lensym_cw_len <=
+				    table_bits)
+					max_short_lensym_cw_len =
+						table_bits - min_lit_cw_len;
+				ASSERT(max_short_lensym_cw_len <=
+				       max_short_lit_cw_len);
+				ASSERT(max_short_lit_cw_len <=
+				       SHORT_LIT_MAX_CW_LEN);
+				ASSERT(max_short_lensym_cw_len <=
+				       SHORT_LIT_MAX_CW_LEN);
+				short_lits =
+					&decode_table[1U << LITLEN_TABLEBITS];
+				cs.min_lit_cw_len = min_lit_cw_len;
+				cs.min_lensym_cw_len = min_lensym_cw_len;
+				memset(cs.lit_start, 0, sizeof(cs.lit_start));
+				memset(cs.lit_end, 0, sizeof(cs.lit_end));
+				memset(cs.lensym_start, 0,
+				       sizeof(cs.lensym_start));
+				memset(cs.lensym_end, 0, sizeof(cs.lensym_end));
+			} else {
+				
+				table_bits = MIN(LITLEN_SMALL_TABLEBITS,
+						 max_codeword_len);
+			}
+		} else {
+			ASSERT(table_bits <= LITLEN_SMALL_TABLEBITS);
+			table_bits = MIN(table_bits, max_codeword_len);
+		}
+		*table_bits_ret = table_bits;
+	}
+	cur_table_end = 1U << len;
+	while (len <= table_bits) {
+		if (len <= max_short_lit_cw_len)
+			cs.lit_start[len] = num_short_lits;
+		if (len <= max_short_lensym_cw_len)
+			cs.lensym_start[len] = num_short_lensyms;
+
+		
+		do {
+			unsigned bit;
+			u32 entry;
+
+			
+			sym = *sorted_syms++;
+			entry = make_decode_table_entry(decode_results, sym, len);
+			decode_table[codeword] = entry;
+			if (len <= max_short_lit_cw_len) {
+				if (sym < DEFLATE_NUM_LITERALS) {
+					ASSERT(codeword <= SHORT_LIT_CODEWORD_MASK);
+					ASSERT(num_short_lits < DEFLATE_NUM_LITERALS);
+					short_lits[num_short_lits++] =
+						MAKE_SHORT_LIT(sym, codeword);
+				} else if (len <= max_short_lensym_cw_len &&
+					   sym >= FIRST_SHORT_LENSYM &&
+					   sym <= LAST_SHORT_LENSYM) {
+					ASSERT(codeword <= SHORT_LIT_CODEWORD_MASK);
+					ASSERT(num_short_lensyms <
+					       MAX_NUM_SHORT_LENSYMS);
+					ASSERT((decode_results[sym] >> 16) <=
+					       SHORT_LENSYM_BASE_MASK);
+					ASSERT((decode_results[sym] & 0xFFFF) <= 4);
+					cs.short_lensym_res[num_short_lensyms] =
+						decode_results[sym];
+					cs.short_lensym_cw[num_short_lensyms] =
+						(u16)codeword;
+					num_short_lensyms++;
+				}
+			}
+
+			if (codeword == cur_table_end - 1) {
+				
+				if (len <= max_short_lit_cw_len)
+					cs.lit_end[len] = num_short_lits;
+				if (len <= max_short_lensym_cw_len)
+					cs.lensym_end[len] = num_short_lensyms;
+				if (len >= min_compound_cw_len)
+					ADD_SUFFIX(fill_compound_litlen_entries)(
+							decode_table,
+							short_lits, &cs, len);
+				for (; len < table_bits; len++) {
+					memcpy(&decode_table[cur_table_end],
+					       decode_table,
+					       cur_table_end *
+						sizeof(decode_table[0]));
+					cur_table_end <<= 1;
+					if (len + 1 >= min_compound_cw_len)
+						ADD_SUFFIX(fill_compound_litlen_entries)(
+							decode_table,
+							short_lits, &cs,
+							len + 1);
+				}
+				return true;
+			}
+			
+			bit = 1U << bsr32(codeword ^ (cur_table_end - 1));
+			codeword &= bit - 1;
+			codeword |= bit;
+		} while (--count);
+
+		
+		if (len <= max_short_lit_cw_len)
+			cs.lit_end[len] = num_short_lits;
+		if (len <= max_short_lensym_cw_len)
+			cs.lensym_end[len] = num_short_lensyms;
+		if (len >= min_compound_cw_len)
+			ADD_SUFFIX(fill_compound_litlen_entries)(decode_table,
+								 short_lits,
+								 &cs, len);
+
+		
+		for (;;) {
+			if (++len <= table_bits) {
+				memcpy(&decode_table[cur_table_end],
+				       decode_table,
+				       cur_table_end * sizeof(decode_table[0]));
+				cur_table_end <<= 1;
+			}
+			count = len_counts[len];
+			if (count != 0)
+				break;
+			if (len <= table_bits && len >= min_compound_cw_len)
+				ADD_SUFFIX(fill_compound_litlen_entries)(
+						decode_table, short_lits, &cs,
+						len);
+		}
+	}
+
+	
+	cur_table_end = 1U << table_bits;
+	subtable_prefix = -1;
+	subtable_start = 0;
+	for (;;) {
+		u32 entry;
+		unsigned i;
+		unsigned stride;
+		unsigned bit;
+
+		
+		if ((codeword & ((1U << table_bits) - 1)) != subtable_prefix) {
+			subtable_prefix = (codeword & ((1U << table_bits) - 1));
+			subtable_start = cur_table_end;
+			
+			subtable_bits = len - table_bits;
+			codespace_used = count;
+			while (codespace_used < (1U << subtable_bits)) {
+				subtable_bits++;
+				codespace_used = (codespace_used << 1) +
+					len_counts[table_bits + subtable_bits];
+			}
+			cur_table_end = subtable_start + (1U << subtable_bits);
+
+			
+			decode_table[subtable_prefix] =
+				((u32)subtable_start << 16) |
+				HUFFDEC_EXCEPTIONAL |
+				HUFFDEC_SUBTABLE_POINTER |
+				(subtable_bits << 8) | table_bits;
+		}
+
+		
+		entry = make_decode_table_entry(decode_results, *sorted_syms++,
+						len - table_bits);
+		i = subtable_start + (codeword >> table_bits);
+		stride = 1U << (len - table_bits);
+		do {
+			decode_table[i] = entry;
+			i += stride;
+		} while (i < cur_table_end);
+
+		
+		if (codeword == (1U << len) - 1) 
+			return true;
+		bit = 1U << bsr32(codeword ^ ((1U << len) - 1));
+		codeword &= bit - 1;
+		codeword |= bit;
+		count--;
+		while (count == 0)
+			count = len_counts[++len];
+	}
+}
+
+
+static ATTRIBUTES bool
+ADD_SUFFIX(build_precode_decode_table)(struct libdeflate_decompressor *d)
+{
+	
+	STATIC_ASSERT(PRECODE_TABLEBITS == 7 && PRECODE_ENOUGH == 128);
+
+	STATIC_ASSERT(ARRAY_LEN(precode_decode_results) ==
+		      DEFLATE_NUM_PRECODE_SYMS);
+	STATIC_ASSERT(DEFLATE_MAX_PRE_CODEWORD_LEN < DECOMPRESS_BITBUF_NBITS);
+
+	return ADD_SUFFIX(build_decode_table)(d->u.l.precode_decode_table,
+					      d->u.precode_lens,
+					      DEFLATE_NUM_PRECODE_SYMS,
+					      precode_decode_results,
+					      PRECODE_TABLEBITS,
+					      DEFLATE_MAX_PRE_CODEWORD_LEN,
+					      d->sorted_syms,
+					      NULL,
+					      false);
+}
+
+
+static ATTRIBUTES bool
+ADD_SUFFIX(build_litlen_decode_table)(struct libdeflate_decompressor *d,
+				      unsigned num_litlen_syms,
+				      bool allow_compound)
+{
+	
+	STATIC_ASSERT(LITLEN_TABLEBITS == 12 && LITLEN_ENOUGH == 4382);
+	STATIC_ASSERT(LITLEN_SMALL_TABLEBITS == 11 && 2342 <= LITLEN_ENOUGH);
+	
+	STATIC_ASSERT(LITLEN_ENOUGH - (1U << LITLEN_TABLEBITS) >=
+		      DEFLATE_NUM_LITERALS);
+
+	STATIC_ASSERT(ARRAY_LEN(litlen_decode_results) ==
+		      DEFLATE_NUM_LITLEN_SYMS);
+	STATIC_ASSERT(LENGTH_MAXBITS < DECOMPRESS_BITBUF_NBITS);
+
+	
+	STATIC_ASSERT((DEFLATE_MAX_LITLEN_CODEWORD_LEN << 8) <
+		      HUFFDEC_DOUBLE_LITERAL);
+
+	return ADD_SUFFIX(build_decode_table)(d->u.litlen_decode_table,
+					      d->u.l.lens,
+					      num_litlen_syms,
+					      litlen_decode_results,
+					      allow_compound ?
+						LITLEN_TABLEBITS :
+						LITLEN_SMALL_TABLEBITS,
+					      DEFLATE_MAX_LITLEN_CODEWORD_LEN,
+					      d->sorted_syms,
+					      &d->litlen_tablebits,
+					      allow_compound);
+}
+
+
+static ATTRIBUTES bool
+ADD_SUFFIX(build_offset_decode_table)(struct libdeflate_decompressor *d,
+				      unsigned num_litlen_syms,
+				      unsigned num_offset_syms)
+{
+	
+	STATIC_ASSERT(OFFSET_TABLEBITS == 8 && OFFSET_ENOUGH == 402);
+
+	STATIC_ASSERT(ARRAY_LEN(offset_decode_results) ==
+		      DEFLATE_NUM_OFFSET_SYMS);
+	STATIC_ASSERT(OFFSET_MAXBITS < DECOMPRESS_BITBUF_NBITS);
+
+	return ADD_SUFFIX(build_decode_table)(d->offset_decode_table,
+					      d->u.l.lens + num_litlen_syms,
+					      num_offset_syms,
+					      offset_decode_results,
+					      OFFSET_TABLEBITS,
+					      DEFLATE_MAX_OFFSET_CODEWORD_LEN,
+					      d->sorted_syms,
+					      NULL,
+					      false);
+}
+
+
+static forceinline ATTRIBUTES enum fastloop_result
+ADD_SUFFIX(decompress_fastloop_body)(struct libdeflate_decompressor * restrict d,
+				     struct fastloop_ctx * restrict ctx,
+				     const u8 * const in_fastloop_end,
+				     u8 * const out_fastloop_end,
+				     const u32 litlen_tablemask,
+				     const bool check_offset)
+{
+	const u8 * restrict in_next = ctx->in_next;
+	u8 * restrict out_next = ctx->out_next;
+	bitbuf_t bitbuf = ctx->bitbuf;
+	bitbuf_t saved_bitbuf;
+	u32 bitsleft = ctx->bitsleft;
+	u32 entry;
+
+	
+	REFILL_BITS_IN_FASTLOOP();
+	entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+	do {
+		u32 length, offset;
+		const u8 *src;
+		u8 *dst;
+
+		
+		saved_bitbuf = bitbuf;
+		bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+		bitsleft -= entry; 
+
+		
+		if (entry & HUFFDEC_LITERAL) {
+			
+			if (
+			    CAN_CONSUME_AND_THEN_PRELOAD(2 * LITLEN_TABLEBITS +
+							 LENGTH_MAXBITS,
+							 OFFSET_TABLEBITS) &&
+			    
+			    CAN_CONSUME_AND_THEN_PRELOAD(2 * LITLEN_TABLEBITS +
+							 DEFLATE_MAX_LITLEN_CODEWORD_LEN,
+							 LITLEN_TABLEBITS)) {
+				
+				WRITE_FASTLOOP_LITERALS(entry);
+				entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+				saved_bitbuf = bitbuf;
+				bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+				bitsleft -= entry;
+				if (entry & HUFFDEC_LITERAL) {
+					
+					WRITE_FASTLOOP_LITERALS(entry);
+					entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+					saved_bitbuf = bitbuf;
+					bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+					bitsleft -= entry;
+					if (entry & HUFFDEC_LITERAL) {
+						
+						WRITE_FASTLOOP_LITERALS(entry);
+						entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+						REFILL_BITS_IN_FASTLOOP();
+						continue;
+					}
+				}
+			} else {
+				
+				STATIC_ASSERT(CAN_CONSUME_AND_THEN_PRELOAD(
+						LITLEN_TABLEBITS, LITLEN_TABLEBITS));
+				WRITE_FASTLOOP_LITERALS(entry);
+				entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+				REFILL_BITS_IN_FASTLOOP();
+				continue;
+			}
+		}
+
+		
+		if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
+			
+
+			if (unlikely(entry & HUFFDEC_END_OF_BLOCK))
+				goto block_done;
+
+			
+			entry = d->u.litlen_decode_table[(entry >> 16) +
+				EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x1F)];
+			saved_bitbuf = bitbuf;
+			bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+			bitsleft -= entry;
+
+			
+			if (!CAN_CONSUME_AND_THEN_PRELOAD(DEFLATE_MAX_LITLEN_CODEWORD_LEN,
+							  LITLEN_TABLEBITS) ||
+			    !CAN_CONSUME_AND_THEN_PRELOAD(LENGTH_MAXBITS,
+							  OFFSET_TABLEBITS))
+				REFILL_BITS_IN_FASTLOOP();
+			if (entry & HUFFDEC_LITERAL) {
+				
+				u32 lit = entry >> HUFFDEC_LITERAL1_SHIFT;
+
+				entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+				REFILL_BITS_IN_FASTLOOP();
+				*out_next++ = lit;
+				continue;
+			}
+			if (unlikely(entry & HUFFDEC_END_OF_BLOCK))
+				goto block_done;
+			
+			ASSERT(!(entry & HUFFDEC_LIT_LENGTH));
+		}
+
+		
+		{
+			u32 has_lit = (entry >> HUFFDEC_LIT_LENGTH_SHIFT) & 1;
+
+			*out_next = (u8)(entry >> HUFFDEC_LITERAL2_SHIFT);
+			out_next += has_lit;
+			length = (entry >> 16) &
+				 ((has_lit - 1U) | SHORT_LENSYM_BASE_MASK);
+		}
+		STATIC_ASSERT(LENGTH_MAXBITS < 32);
+		STATIC_ASSERT(LITLEN_TABLEBITS + 4 <= LENGTH_MAXFASTBITS);
+		length += EXTRACT_VARBITS8(saved_bitbuf, entry) >>
+			  ((entry >> 8) & 0x1F);
+
+		
+		STATIC_ASSERT(CAN_CONSUME_AND_THEN_PRELOAD(LENGTH_MAXFASTBITS,
+							   OFFSET_TABLEBITS));
+		entry = d->offset_decode_table[bitbuf & BITMASK(OFFSET_TABLEBITS)];
+		if (CAN_CONSUME_AND_THEN_PRELOAD(OFFSET_MAXBITS,
+						 LITLEN_TABLEBITS)) {
+			
+			if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
+				
+				if (unlikely((u8)bitsleft < OFFSET_MAXBITS +
+					     LITLEN_TABLEBITS - PRELOAD_SLACK))
+					REFILL_BITS_IN_FASTLOOP();
+				bitbuf >>= OFFSET_TABLEBITS;
+				bitsleft -= OFFSET_TABLEBITS;
+				entry = d->offset_decode_table[(entry >> 16) +
+					EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x1F)];
+			} else if (unlikely((u8)bitsleft < OFFSET_MAXFASTBITS +
+					    LITLEN_TABLEBITS - PRELOAD_SLACK))
+				REFILL_BITS_IN_FASTLOOP();
+		} else {
+			
+			REFILL_BITS_IN_FASTLOOP();
+			if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
+				
+				bitbuf >>= OFFSET_TABLEBITS;
+				bitsleft -= OFFSET_TABLEBITS;
+				entry = d->offset_decode_table[(entry >> 16) +
+					EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x1F)];
+				REFILL_BITS_IN_FASTLOOP();
+				
+				STATIC_ASSERT(CAN_CONSUME(
+					OFFSET_MAXBITS - OFFSET_TABLEBITS));
+			} else {
+				
+				STATIC_ASSERT(CAN_CONSUME(OFFSET_MAXFASTBITS));
+			}
+		}
+		saved_bitbuf = bitbuf;
+		bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+		bitsleft -= entry; 
+		offset = entry >> 16;
+		STATIC_ASSERT(OFFSET_MAXBITS < 32);
+		offset += EXTRACT_VARBITS8(saved_bitbuf, entry) >>
+			  ((entry >> 8) & 0x1F);
+
+		
+		STATIC_ASSERT(24577 + BITMASK(DEFLATE_MAX_EXTRA_OFFSET_BITS) ==
+			      DEFLATE_MAX_MATCH_OFFSET);
+		if (check_offset) {
+			FASTLOOP_SAFETY_CHECK(offset <= out_next - ctx->out);
+		} else {
+			ASSERT(offset >= 1 &&
+			       offset <= DEFLATE_MAX_MATCH_OFFSET);
+			ASSERT(out_next - ctx->out >= DEFLATE_MAX_MATCH_OFFSET);
+		}
+		src = out_next - offset;
+		dst = out_next;
+		out_next += length;
+
+		
+		if (!CAN_CONSUME_AND_THEN_PRELOAD(
+			MAX(OFFSET_MAXBITS - OFFSET_TABLEBITS,
+			    OFFSET_MAXFASTBITS),
+			LITLEN_TABLEBITS) &&
+		    unlikely((u8)bitsleft < LITLEN_TABLEBITS - PRELOAD_SLACK))
+			REFILL_BITS_IN_FASTLOOP();
+		entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+		REFILL_BITS_IN_FASTLOOP();
+
+		
+#ifdef COPY_MATCH
+		COPY_MATCH(dst, src, offset, out_next);
+#else
+		STATIC_ASSERT(FASTLOOP_MAX_MATCH_OVERRUN >= 5 * WORDBYTES - 1);
+		if (UNALIGNED_ACCESS_IS_FAST && offset >= WORDBYTES) {
+			store_word_unaligned(load_word_unaligned(src), dst);
+			src += WORDBYTES;
+			dst += WORDBYTES;
+			store_word_unaligned(load_word_unaligned(src), dst);
+			src += WORDBYTES;
+			dst += WORDBYTES;
+			store_word_unaligned(load_word_unaligned(src), dst);
+			src += WORDBYTES;
+			dst += WORDBYTES;
+			store_word_unaligned(load_word_unaligned(src), dst);
+			src += WORDBYTES;
+			dst += WORDBYTES;
+			store_word_unaligned(load_word_unaligned(src), dst);
+			src += WORDBYTES;
+			dst += WORDBYTES;
+			while (dst < out_next) {
+				store_word_unaligned(load_word_unaligned(src), dst);
+				src += WORDBYTES;
+				dst += WORDBYTES;
+				store_word_unaligned(load_word_unaligned(src), dst);
+				src += WORDBYTES;
+				dst += WORDBYTES;
+				store_word_unaligned(load_word_unaligned(src), dst);
+				src += WORDBYTES;
+				dst += WORDBYTES;
+				store_word_unaligned(load_word_unaligned(src), dst);
+				src += WORDBYTES;
+				dst += WORDBYTES;
+				store_word_unaligned(load_word_unaligned(src), dst);
+				src += WORDBYTES;
+				dst += WORDBYTES;
+			}
+		} else if (UNALIGNED_ACCESS_IS_FAST && offset == 1) {
+			machine_word_t v;
+			
+			v = (machine_word_t)0x0101010101010101 * src[0];
+			store_word_unaligned(v, dst);
+			dst += WORDBYTES;
+			store_word_unaligned(v, dst);
+			dst += WORDBYTES;
+			store_word_unaligned(v, dst);
+			dst += WORDBYTES;
+			store_word_unaligned(v, dst);
+			dst += WORDBYTES;
+			while (dst < out_next) {
+				store_word_unaligned(v, dst);
+				dst += WORDBYTES;
+				store_word_unaligned(v, dst);
+				dst += WORDBYTES;
+				store_word_unaligned(v, dst);
+				dst += WORDBYTES;
+				store_word_unaligned(v, dst);
+				dst += WORDBYTES;
+			}
+		} else if (UNALIGNED_ACCESS_IS_FAST) {
+			
+			machine_word_t v = load_word_unaligned(src);
+
+			store_word_unaligned(v, dst);
+			dst += offset;
+			store_word_unaligned(v, dst);
+			dst += offset;
+			do {
+				store_word_unaligned(v, dst);
+				dst += offset;
+				store_word_unaligned(v, dst);
+				dst += offset;
+			} while (dst < out_next);
+		} else {
+			*dst++ = *src++;
+			*dst++ = *src++;
+			do {
+				*dst++ = *src++;
+			} while (dst < out_next);
+		}
+#endif 
+	} while (in_next < in_fastloop_end && out_next < out_fastloop_end);
+
+	ctx->in_next = in_next;
+	ctx->out_next = out_next;
+	ctx->bitbuf = bitbuf;
+	ctx->bitsleft = bitsleft;
+	return FASTLOOP_BLOCK_NOT_DONE;
+
+block_done:
+	ctx->in_next = in_next;
+	ctx->out_next = out_next;
+	ctx->bitbuf = bitbuf;
+	ctx->bitsleft = bitsleft;
+	return FASTLOOP_BLOCK_DONE;
+}
+
+static NOINLINE ATTRIBUTES enum fastloop_result
+ADD_SUFFIX(decompress_fastloop_checked)(struct libdeflate_decompressor * restrict d,
+					struct fastloop_ctx * restrict ctx,
+					const u8 * const in_fastloop_end,
+					u8 * const out_fastloop_end,
+					const u32 litlen_tablemask)
+{
+	return ADD_SUFFIX(decompress_fastloop_body)(d, ctx, in_fastloop_end,
+						    out_fastloop_end,
+						    litlen_tablemask, true);
+}
+
+static NOINLINE ATTRIBUTES enum fastloop_result
+ADD_SUFFIX(decompress_fastloop_unchecked)(struct libdeflate_decompressor * restrict d,
+					  struct fastloop_ctx * restrict ctx,
+					  const u8 * const in_fastloop_end,
+					  u8 * const out_fastloop_end,
+					  const u32 litlen_tablemask)
+{
+	return ADD_SUFFIX(decompress_fastloop_body)(d, ctx, in_fastloop_end,
+						    out_fastloop_end,
+						    litlen_tablemask, false);
+}
+
+static ATTRIBUTES enum libdeflate_result
+ADD_SUFFIX(deflate_decompress)(struct libdeflate_decompressor * restrict d,
+			       const void * restrict in, size_t in_nbytes,
+			       void * restrict out, size_t out_nbytes_avail,
+			       size_t *actual_in_nbytes_ret,
+			       size_t *actual_out_nbytes_ret)
 {
 	u8 *out_next = out;
 	u8 * const out_end = out_next + out_nbytes_avail;
@@ -30540,7 +34931,7 @@ FUNCNAME(struct libdeflate_decompressor * restrict d,
 	unsigned block_type;
 	unsigned num_litlen_syms;
 	unsigned num_offset_syms;
-	bitbuf_t litlen_tablemask;
+	u32 litlen_tablemask;
 	u32 entry;
 
 next_block:
@@ -30613,7 +35004,7 @@ next_block:
 			d->u.precode_lens[deflate_precode_lens_permutation[i]] = 0;
 
 		
-		SAFETY_CHECK(build_precode_decode_table(d));
+		SAFETY_CHECK(ADD_SUFFIX(build_precode_decode_table)(d));
 
 		
 		i = 0;
@@ -30631,7 +35022,7 @@ next_block:
 			
 			entry = d->u.l.precode_decode_table[
 				bitbuf & BITMASK(DEFLATE_MAX_PRE_CODEWORD_LEN)];
-			bitbuf >>= (u8)entry;
+			bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
 			bitsleft -= entry; 
 			presym = entry >> 16;
 
@@ -30684,8 +35075,8 @@ next_block:
 				rep_count = 11 + (bitbuf & BITMASK(7));
 				bitbuf >>= 7;
 				bitsleft -= 7;
-				memset(&d->u.l.lens[i], 0,
-				       rep_count * sizeof(d->u.l.lens[i]));
+				STATIC_ASSERT(sizeof(d->u.l.lens[0]) == 1);
+				memset(&d->u.l.lens[i], 0, 138);
 				i += rep_count;
 			}
 		} while (i < num_litlen_syms + num_offset_syms);
@@ -30760,279 +35151,105 @@ next_block:
 
 	
 
-	SAFETY_CHECK(build_offset_decode_table(d, num_litlen_syms, num_offset_syms));
-	SAFETY_CHECK(build_litlen_decode_table(d, num_litlen_syms, num_offset_syms));
+	SAFETY_CHECK(ADD_SUFFIX(build_offset_decode_table)(d, num_litlen_syms,
+							   num_offset_syms));
+	
+	STATIC_ASSERT(COMPOUND_LITLEN_MIN_OUT_BYTES >
+		      FASTLOOP_MAX_BYTES_WRITTEN);
+	STATIC_ASSERT(LITLEN_TABLEBITS < 2 * 8);
+	STATIC_ASSERT(LITLEN_TABLEBITS < 8 + 7);
+	SAFETY_CHECK(ADD_SUFFIX(build_litlen_decode_table)(
+			d, num_litlen_syms,
+			in_next < in_fastloop_end &&
+			out_end - out_next >= COMPOUND_LITLEN_MIN_OUT_BYTES));
 have_decode_tables:
-	litlen_tablemask = BITMASK(d->litlen_tablebits);
+	litlen_tablemask = ((u32)1 << d->litlen_tablebits) - 1;
+
+	if (in_next < in_fastloop_end && out_next < out_fastloop_end) {
+		struct fastloop_ctx ctx = {
+			.out = out,
+			.in_next = in_next,
+			.out_next = out_next,
+			.bitbuf = bitbuf,
+			.bitsleft = bitsleft,
+		};
+		enum fastloop_result res;
+
+		if (out_next - (const u8 *)out < DEFLATE_MAX_MATCH_OFFSET) {
+			u8 * const checked_end =
+				(out_fastloop_end - (u8 *)out >
+				 DEFLATE_MAX_MATCH_OFFSET) ?
+				(u8 *)out + DEFLATE_MAX_MATCH_OFFSET :
+				out_fastloop_end;
+
+			res = ADD_SUFFIX(decompress_fastloop_checked)(
+					d, &ctx, in_fastloop_end, checked_end,
+					litlen_tablemask);
+			SAFETY_CHECK(res != FASTLOOP_BAD_DATA);
+			if (res == FASTLOOP_BLOCK_DONE ||
+			    ctx.in_next >= in_fastloop_end ||
+			    ctx.out_next >= out_fastloop_end)
+				goto fastloop_done;
+		}
+		res = ADD_SUFFIX(decompress_fastloop_unchecked)(
+				d, &ctx, in_fastloop_end, out_fastloop_end,
+				litlen_tablemask);
+		ASSERT(res != FASTLOOP_BAD_DATA);
+fastloop_done:
+		in_next = ctx.in_next;
+		out_next = ctx.out_next;
+		bitbuf = ctx.bitbuf;
+		bitsleft = ctx.bitsleft;
+		if (res == FASTLOOP_BLOCK_DONE)
+			goto block_done;
+	}
 
 	
-	if (in_next >= in_fastloop_end || out_next >= out_fastloop_end)
-		goto generic_loop;
-	REFILL_BITS_IN_FASTLOOP();
-	entry = d->u.litlen_decode_table[bitbuf & litlen_tablemask];
-	do {
-		u32 length, offset, lit;
-		const u8 *src;
-		u8 *dst;
-
-		
-		saved_bitbuf = bitbuf;
-		bitbuf >>= (u8)entry;
-		bitsleft -= entry; 
-
-		
-		if (entry & HUFFDEC_LITERAL) {
-			
-			if (
-			    CAN_CONSUME_AND_THEN_PRELOAD(2 * LITLEN_TABLEBITS +
-							 LENGTH_MAXBITS,
-							 OFFSET_TABLEBITS) &&
-			    
-			    CAN_CONSUME_AND_THEN_PRELOAD(2 * LITLEN_TABLEBITS +
-							 DEFLATE_MAX_LITLEN_CODEWORD_LEN,
-							 LITLEN_TABLEBITS)) {
-				
-				lit = entry >> 16;
-				entry = d->u.litlen_decode_table[bitbuf & litlen_tablemask];
-				saved_bitbuf = bitbuf;
-				bitbuf >>= (u8)entry;
-				bitsleft -= entry;
-				*out_next++ = lit;
-				if (entry & HUFFDEC_LITERAL) {
-					
-					lit = entry >> 16;
-					entry = d->u.litlen_decode_table[bitbuf & litlen_tablemask];
-					saved_bitbuf = bitbuf;
-					bitbuf >>= (u8)entry;
-					bitsleft -= entry;
-					*out_next++ = lit;
-					if (entry & HUFFDEC_LITERAL) {
-						
-						lit = entry >> 16;
-						entry = d->u.litlen_decode_table[bitbuf & litlen_tablemask];
-						REFILL_BITS_IN_FASTLOOP();
-						*out_next++ = lit;
-						continue;
-					}
-				}
-			} else {
-				
-				STATIC_ASSERT(CAN_CONSUME_AND_THEN_PRELOAD(
-						LITLEN_TABLEBITS, LITLEN_TABLEBITS));
-				lit = entry >> 16;
-				entry = d->u.litlen_decode_table[bitbuf & litlen_tablemask];
-				REFILL_BITS_IN_FASTLOOP();
-				*out_next++ = lit;
-				continue;
-			}
-		}
-
-		
-		if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
-			
-
-			if (unlikely(entry & HUFFDEC_END_OF_BLOCK))
-				goto block_done;
-
-			
-			entry = d->u.litlen_decode_table[(entry >> 16) +
-				EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x3F)];
-			saved_bitbuf = bitbuf;
-			bitbuf >>= (u8)entry;
-			bitsleft -= entry;
-
-			
-			if (!CAN_CONSUME_AND_THEN_PRELOAD(DEFLATE_MAX_LITLEN_CODEWORD_LEN,
-							  LITLEN_TABLEBITS) ||
-			    !CAN_CONSUME_AND_THEN_PRELOAD(LENGTH_MAXBITS,
-							  OFFSET_TABLEBITS))
-				REFILL_BITS_IN_FASTLOOP();
-			if (entry & HUFFDEC_LITERAL) {
-				
-				lit = entry >> 16;
-				entry = d->u.litlen_decode_table[bitbuf & litlen_tablemask];
-				REFILL_BITS_IN_FASTLOOP();
-				*out_next++ = lit;
-				continue;
-			}
-			if (unlikely(entry & HUFFDEC_END_OF_BLOCK))
-				goto block_done;
-			
-		}
-
-		
-		length = entry >> 16;
-		length += EXTRACT_VARBITS8(saved_bitbuf, entry) >> (u8)(entry >> 8);
-
-		
-		STATIC_ASSERT(CAN_CONSUME_AND_THEN_PRELOAD(LENGTH_MAXFASTBITS,
-							   OFFSET_TABLEBITS));
-		entry = d->offset_decode_table[bitbuf & BITMASK(OFFSET_TABLEBITS)];
-		if (CAN_CONSUME_AND_THEN_PRELOAD(OFFSET_MAXBITS,
-						 LITLEN_TABLEBITS)) {
-			
-			if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
-				
-				if (unlikely((u8)bitsleft < OFFSET_MAXBITS +
-					     LITLEN_TABLEBITS - PRELOAD_SLACK))
-					REFILL_BITS_IN_FASTLOOP();
-				bitbuf >>= OFFSET_TABLEBITS;
-				bitsleft -= OFFSET_TABLEBITS;
-				entry = d->offset_decode_table[(entry >> 16) +
-					EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x3F)];
-			} else if (unlikely((u8)bitsleft < OFFSET_MAXFASTBITS +
-					    LITLEN_TABLEBITS - PRELOAD_SLACK))
-				REFILL_BITS_IN_FASTLOOP();
-		} else {
-			
-			REFILL_BITS_IN_FASTLOOP();
-			if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
-				
-				bitbuf >>= OFFSET_TABLEBITS;
-				bitsleft -= OFFSET_TABLEBITS;
-				entry = d->offset_decode_table[(entry >> 16) +
-					EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x3F)];
-				REFILL_BITS_IN_FASTLOOP();
-				
-				STATIC_ASSERT(CAN_CONSUME(
-					OFFSET_MAXBITS - OFFSET_TABLEBITS));
-			} else {
-				
-				STATIC_ASSERT(CAN_CONSUME(OFFSET_MAXFASTBITS));
-			}
-		}
-		saved_bitbuf = bitbuf;
-		bitbuf >>= (u8)entry;
-		bitsleft -= entry; 
-		offset = entry >> 16;
-		offset += EXTRACT_VARBITS8(saved_bitbuf, entry) >> (u8)(entry >> 8);
-
-		
-		SAFETY_CHECK(offset <= out_next - (const u8 *)out);
-		src = out_next - offset;
-		dst = out_next;
-		out_next += length;
-
-		
-		if (!CAN_CONSUME_AND_THEN_PRELOAD(
-			MAX(OFFSET_MAXBITS - OFFSET_TABLEBITS,
-			    OFFSET_MAXFASTBITS),
-			LITLEN_TABLEBITS) &&
-		    unlikely((u8)bitsleft < LITLEN_TABLEBITS - PRELOAD_SLACK))
-			REFILL_BITS_IN_FASTLOOP();
-		entry = d->u.litlen_decode_table[bitbuf & litlen_tablemask];
-		REFILL_BITS_IN_FASTLOOP();
-
-		
-		if (UNALIGNED_ACCESS_IS_FAST && offset >= WORDBYTES) {
-			store_word_unaligned(load_word_unaligned(src), dst);
-			src += WORDBYTES;
-			dst += WORDBYTES;
-			store_word_unaligned(load_word_unaligned(src), dst);
-			src += WORDBYTES;
-			dst += WORDBYTES;
-			store_word_unaligned(load_word_unaligned(src), dst);
-			src += WORDBYTES;
-			dst += WORDBYTES;
-			store_word_unaligned(load_word_unaligned(src), dst);
-			src += WORDBYTES;
-			dst += WORDBYTES;
-			store_word_unaligned(load_word_unaligned(src), dst);
-			src += WORDBYTES;
-			dst += WORDBYTES;
-			while (dst < out_next) {
-				store_word_unaligned(load_word_unaligned(src), dst);
-				src += WORDBYTES;
-				dst += WORDBYTES;
-				store_word_unaligned(load_word_unaligned(src), dst);
-				src += WORDBYTES;
-				dst += WORDBYTES;
-				store_word_unaligned(load_word_unaligned(src), dst);
-				src += WORDBYTES;
-				dst += WORDBYTES;
-				store_word_unaligned(load_word_unaligned(src), dst);
-				src += WORDBYTES;
-				dst += WORDBYTES;
-				store_word_unaligned(load_word_unaligned(src), dst);
-				src += WORDBYTES;
-				dst += WORDBYTES;
-			}
-		} else if (UNALIGNED_ACCESS_IS_FAST && offset == 1) {
-			machine_word_t v;
-
-			
-			v = (machine_word_t)0x0101010101010101 * src[0];
-			store_word_unaligned(v, dst);
-			dst += WORDBYTES;
-			store_word_unaligned(v, dst);
-			dst += WORDBYTES;
-			store_word_unaligned(v, dst);
-			dst += WORDBYTES;
-			store_word_unaligned(v, dst);
-			dst += WORDBYTES;
-			while (dst < out_next) {
-				store_word_unaligned(v, dst);
-				dst += WORDBYTES;
-				store_word_unaligned(v, dst);
-				dst += WORDBYTES;
-				store_word_unaligned(v, dst);
-				dst += WORDBYTES;
-				store_word_unaligned(v, dst);
-				dst += WORDBYTES;
-			}
-		} else if (UNALIGNED_ACCESS_IS_FAST) {
-			store_word_unaligned(load_word_unaligned(src), dst);
-			src += offset;
-			dst += offset;
-			store_word_unaligned(load_word_unaligned(src), dst);
-			src += offset;
-			dst += offset;
-			do {
-				store_word_unaligned(load_word_unaligned(src), dst);
-				src += offset;
-				dst += offset;
-				store_word_unaligned(load_word_unaligned(src), dst);
-				src += offset;
-				dst += offset;
-			} while (dst < out_next);
-		} else {
-			*dst++ = *src++;
-			*dst++ = *src++;
-			do {
-				*dst++ = *src++;
-			} while (dst < out_next);
-		}
-	} while (in_next < in_fastloop_end && out_next < out_fastloop_end);
-
-	
-generic_loop:
 	for (;;) {
 		u32 length, offset;
 		const u8 *src;
 		u8 *dst;
 
 		REFILL_BITS();
-		entry = d->u.litlen_decode_table[bitbuf & litlen_tablemask];
+		entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
 		saved_bitbuf = bitbuf;
-		bitbuf >>= (u8)entry;
+		bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
 		bitsleft -= entry;
+		
 		if (unlikely(entry & HUFFDEC_SUBTABLE_POINTER)) {
 			entry = d->u.litlen_decode_table[(entry >> 16) +
-					EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x3F)];
+					EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x1F)];
 			saved_bitbuf = bitbuf;
-			bitbuf >>= (u8)entry;
+			bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
 			bitsleft -= entry;
 		}
-		length = entry >> 16;
 		if (entry & HUFFDEC_LITERAL) {
 			if (unlikely(out_next == out_end))
 				return LIBDEFLATE_INSUFFICIENT_SPACE;
-			*out_next++ = length;
+			*out_next++ = entry >> HUFFDEC_LITERAL1_SHIFT;
+			if (entry & HUFFDEC_DOUBLE_LITERAL) {
+				if (unlikely(out_next == out_end))
+					return LIBDEFLATE_INSUFFICIENT_SPACE;
+				*out_next++ = entry >> HUFFDEC_LITERAL2_SHIFT;
+			}
 			continue;
 		}
-		if (unlikely(entry & HUFFDEC_END_OF_BLOCK))
+		
+		if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
+			ASSERT(entry & HUFFDEC_END_OF_BLOCK);
 			goto block_done;
-		length += EXTRACT_VARBITS8(saved_bitbuf, entry) >> (u8)(entry >> 8);
+		}
+		if (entry & HUFFDEC_LIT_LENGTH) {
+			if (unlikely(out_next == out_end))
+				return LIBDEFLATE_INSUFFICIENT_SPACE;
+			*out_next++ = entry >> HUFFDEC_LITERAL2_SHIFT;
+			length = (entry >> 16) & SHORT_LENSYM_BASE_MASK;
+		} else {
+			length = entry >> 16;
+		}
+		STATIC_ASSERT(LENGTH_MAXBITS < 32);
+		length += EXTRACT_VARBITS8(saved_bitbuf, entry) >>
+			  ((entry >> 8) & 0x1F);
 		if (unlikely(length > out_end - out_next))
 			return LIBDEFLATE_INSUFFICIENT_SPACE;
 
@@ -31043,13 +35260,15 @@ generic_loop:
 			bitbuf >>= OFFSET_TABLEBITS;
 			bitsleft -= OFFSET_TABLEBITS;
 			entry = d->offset_decode_table[(entry >> 16) +
-					EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x3F)];
+					EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x1F)];
 			if (!CAN_CONSUME(OFFSET_MAXBITS))
 				REFILL_BITS();
 		}
 		offset = entry >> 16;
-		offset += EXTRACT_VARBITS8(bitbuf, entry) >> (u8)(entry >> 8);
-		bitbuf >>= (u8)entry;
+		STATIC_ASSERT(OFFSET_MAXBITS < 32);
+		offset += EXTRACT_VARBITS8(bitbuf, entry) >>
+			  ((entry >> 8) & 0x1F);
+		bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
 		bitsleft -= entry;
 
 		SAFETY_CHECK(offset <= out_next - (const u8 *)out);
@@ -31096,10 +35315,11 @@ block_done:
 	return LIBDEFLATE_SUCCESS;
 }
 
-#undef FUNCNAME
+#undef SUFFIX
 #undef ATTRIBUTES
 #undef EXTRACT_VARBITS
 #undef EXTRACT_VARBITS8
+#undef COPY_MATCH
 
 #endif
 
@@ -31120,106 +35340,18 @@ arch_select_decompress_func(void)
 
 #endif 
 
-#endif
-
-#ifndef DEFAULT_IMPL
-#  define DEFAULT_IMPL deflate_decompress_default
-#endif
-
-#ifdef arch_select_decompress_func
-static enum libdeflate_result
-dispatch_decomp(struct libdeflate_decompressor * restrict d,
-		const void * restrict in, size_t in_nbytes,
-		void * restrict out, size_t out_nbytes_avail,
-		size_t *actual_in_nbytes_ret, size_t *actual_out_nbytes_ret);
-
-static volatile decompress_func_t decompress_impl = dispatch_decomp;
+#elif defined(ARCH_ARM64)
+/* #  include "arm/decompress_impl.h" */
 
 
-static enum libdeflate_result
-dispatch_decomp(struct libdeflate_decompressor * restrict d,
-		const void * restrict in, size_t in_nbytes,
-		void * restrict out, size_t out_nbytes_avail,
-		size_t *actual_in_nbytes_ret, size_t *actual_out_nbytes_ret)
-{
-	decompress_func_t f = arch_select_decompress_func();
+#ifndef LIB_ARM_DECOMPRESS_IMPL_H
+#define LIB_ARM_DECOMPRESS_IMPL_H
 
-	if (f == NULL)
-		f = DEFAULT_IMPL;
-
-	decompress_impl = f;
-	return f(d, in, in_nbytes, out, out_nbytes_avail,
-		 actual_in_nbytes_ret, actual_out_nbytes_ret);
-}
-#else
-
-#  define decompress_impl DEFAULT_IMPL
-#endif
+/* #include "arm-cpu_features.h" */
 
 
-LIBDEFLATEAPI enum libdeflate_result
-libdeflate_deflate_decompress_ex(struct libdeflate_decompressor *d,
-				 const void *in, size_t in_nbytes,
-				 void *out, size_t out_nbytes_avail,
-				 size_t *actual_in_nbytes_ret,
-				 size_t *actual_out_nbytes_ret)
-{
-	return decompress_impl(d, in, in_nbytes, out, out_nbytes_avail,
-			       actual_in_nbytes_ret, actual_out_nbytes_ret);
-}
-
-LIBDEFLATEAPI enum libdeflate_result
-libdeflate_deflate_decompress(struct libdeflate_decompressor *d,
-			      const void *in, size_t in_nbytes,
-			      void *out, size_t out_nbytes_avail,
-			      size_t *actual_out_nbytes_ret)
-{
-	return libdeflate_deflate_decompress_ex(d, in, in_nbytes,
-						out, out_nbytes_avail,
-						NULL, actual_out_nbytes_ret);
-}
-
-LIBDEFLATEAPI struct libdeflate_decompressor *
-libdeflate_alloc_decompressor_ex(const struct libdeflate_options *options)
-{
-	struct libdeflate_decompressor *d;
-
-	
-	if (options->sizeof_options != sizeof(*options))
-		return NULL;
-
-	d = (options->malloc_func ? options->malloc_func :
-	     libdeflate_default_malloc_func)(sizeof(*d));
-	if (d == NULL)
-		return NULL;
-	
-	memset(d, 0, sizeof(*d));
-	d->free_func = options->free_func ?
-		       options->free_func : libdeflate_default_free_func;
-	return d;
-}
-
-LIBDEFLATEAPI struct libdeflate_decompressor *
-libdeflate_alloc_decompressor(void)
-{
-	static const struct libdeflate_options defaults = {
-		.sizeof_options = sizeof(defaults),
-	};
-	return libdeflate_alloc_decompressor_ex(&defaults);
-}
-
-LIBDEFLATEAPI void
-libdeflate_free_decompressor(struct libdeflate_decompressor *d)
-{
-	if (d)
-		d->free_func(d);
-}
-/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.26/lib/gzip_compress.c */
-
-
-/* #include "deflate_compress.h" */
-#ifndef LIB_DEFLATE_COMPRESS_H
-#define LIB_DEFLATE_COMPRESS_H
+#ifndef LIB_ARM_CPU_FEATURES_H
+#define LIB_ARM_CPU_FEATURES_H
 
 /* #include "lib_common.h" */
 
@@ -31269,8 +35401,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -31474,6 +35606,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -31596,6 +35729,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -31607,6 +35745,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -31693,6 +35860,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -31721,7 +35889,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -31733,7 +35901,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -31748,7 +35916,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -31766,12 +35934,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -31797,6 +35965,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -32093,6 +36264,4046 @@ rbit32(u32 v)
 
 #endif 
 
+
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
+
+typedef void *(*malloc_func_t)(size_t);
+typedef void (*free_func_t)(void *);
+
+extern malloc_func_t libdeflate_default_malloc_func;
+extern free_func_t libdeflate_default_free_func;
+
+void *libdeflate_aligned_malloc(malloc_func_t malloc_func,
+				size_t alignment, size_t size);
+void libdeflate_aligned_free(free_func_t free_func, void *ptr);
+
+#ifdef FREESTANDING
+
+void *memset(void *s, int c, size_t n);
+#define memset(s, c, n)		__builtin_memset((s), (c), (n))
+
+void *memcpy(void *dest, const void *src, size_t n);
+#define memcpy(dest, src, n)	__builtin_memcpy((dest), (src), (n))
+
+void *memmove(void *dest, const void *src, size_t n);
+#define memmove(dest, src, n)	__builtin_memmove((dest), (src), (n))
+
+int memcmp(const void *s1, const void *s2, size_t n);
+#define memcmp(s1, s2, n)	__builtin_memcmp((s1), (s2), (n))
+
+#undef LIBDEFLATE_ENABLE_ASSERTIONS
+#else
+#  include <string.h>
+   
+#  ifdef __clang_analyzer__
+#    define LIBDEFLATE_ENABLE_ASSERTIONS
+#  endif
+#endif
+
+
+#ifdef LIBDEFLATE_ENABLE_ASSERTIONS
+NORETURN void
+libdeflate_assertion_failed(const char *expr, const char *file, int line);
+#define ASSERT(expr) { if (unlikely(!(expr))) \
+	libdeflate_assertion_failed(#expr, __FILE__, __LINE__); }
+#else
+#define ASSERT(expr) (void)(expr)
+#endif
+
+#define CONCAT_IMPL(a, b)	a##b
+#define CONCAT(a, b)		CONCAT_IMPL(a, b)
+#define ADD_SUFFIX(name)	CONCAT(name, SUFFIX)
+
+#endif 
+
+
+#if defined(ARCH_ARM32) || defined(ARCH_ARM64)
+
+#define ARM_CPU_FEATURE_NEON		(1 << 0)
+#define ARM_CPU_FEATURE_PMULL		(1 << 1)
+
+#define ARM_CPU_FEATURE_PREFER_PMULL	(1 << 2)
+#define ARM_CPU_FEATURE_CRC32		(1 << 3)
+#define ARM_CPU_FEATURE_SHA3		(1 << 4)
+#define ARM_CPU_FEATURE_DOTPROD		(1 << 5)
+
+
+
+#if defined(__APPLE__) && !defined(FREESTANDING)
+#  include <TargetConditionals.h>
+#endif
+#if defined(TEST_SUPPORT__DO_NOT_USE) || \
+	(defined(__linux__) && defined(ARCH_ARM64))
+#  define HAVE_PREFER_PMULL(features)	\
+	((features) & ARM_CPU_FEATURE_PREFER_PMULL)
+#  define HAVE_PREFER_PMULL_STATIC	0
+#elif defined(__APPLE__) && !defined(FREESTANDING) && TARGET_OS_OSX
+#  define HAVE_PREFER_PMULL(features)	1
+#  define HAVE_PREFER_PMULL_STATIC	1
+#else
+#  define HAVE_PREFER_PMULL(features)	0
+#  define HAVE_PREFER_PMULL_STATIC	1
+#endif
+
+
+#if !defined(FREESTANDING) && \
+    !(defined(__ARM_NEON) && defined(__ARM_FEATURE_CRYPTO) && \
+      defined(__ARM_FEATURE_CRC32) && defined(__ARM_FEATURE_SHA3) && \
+      defined(__ARM_FEATURE_DOTPROD) && HAVE_PREFER_PMULL_STATIC) && \
+    (defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)) && \
+    (defined(__linux__) || \
+     (defined(__APPLE__) && defined(ARCH_ARM64)) || \
+     (defined(_WIN32) && defined(ARCH_ARM64)))
+
+#  define ARM_CPU_FEATURES_KNOWN	(1U << 31)
+extern LIBDEFLATE_ATOMIC(u32) libdeflate_arm_cpu_features;
+
+void libdeflate_init_arm_cpu_features(void);
+
+static inline u32 get_arm_cpu_features(void)
+{
+	u32 features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_arm_cpu_features);
+
+	if (features == 0) {
+		libdeflate_init_arm_cpu_features();
+		features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_arm_cpu_features);
+	}
+	return features;
+}
+#else
+static inline u32 get_arm_cpu_features(void) { return 0; }
+#endif
+
+
+#if defined(__ARM_NEON) || (defined(_MSC_VER) && defined(ARCH_ARM64))
+#  define HAVE_NEON(features)	1
+#  define HAVE_NEON_NATIVE	1
+#else
+#  define HAVE_NEON(features)	((features) & ARM_CPU_FEATURE_NEON)
+#  define HAVE_NEON_NATIVE	0
+#endif
+
+#if (defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)) && \
+	(HAVE_NEON_NATIVE || (GCC_PREREQ(6, 1) && defined(__ARM_FP)))
+#  define HAVE_NEON_INTRIN	1
+#  include <arm_neon.h>
+#else
+#  define HAVE_NEON_INTRIN	0
+#endif
+
+
+#ifdef __ARM_FEATURE_CRYPTO
+#  define HAVE_PMULL(features)	1
+#  define HAVE_PMULL_NATIVE	1
+#else
+#  define HAVE_PMULL(features)	((features) & ARM_CPU_FEATURE_PMULL)
+#  define HAVE_PMULL_NATIVE	0
+#endif
+#if defined(ARCH_ARM64) && HAVE_NEON_INTRIN && \
+	(GCC_PREREQ(7, 1) || defined(__clang__) || defined(_MSC_VER)) && \
+	CPU_IS_LITTLE_ENDIAN() 
+#  define HAVE_PMULL_INTRIN	1
+   
+#  ifdef _MSC_VER
+#    define compat_vmull_p64(a, b)  vmull_p64(vcreate_p64(a), vcreate_p64(b))
+#  else
+#    define compat_vmull_p64(a, b)  vmull_p64((a), (b))
+#  endif
+#else
+#  define HAVE_PMULL_INTRIN	0
+#endif
+
+
+#ifdef __ARM_FEATURE_CRC32
+#  define HAVE_CRC32(features)	1
+#else
+#  define HAVE_CRC32(features)	((features) & ARM_CPU_FEATURE_CRC32)
+#endif
+#if defined(ARCH_ARM64) && \
+	(defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER))
+#  define HAVE_CRC32_INTRIN	1
+#  if defined(__GNUC__) || defined(__clang__)
+#    include <arm_acle.h>
+#  endif
+   
+#  if defined(__clang__) && !CLANG_PREREQ(16, 0, 16000000) && \
+	!defined(__ARM_FEATURE_CRC32)
+#    undef __crc32b
+#    define __crc32b(a, b)					\
+	({ uint32_t res;					\
+	   __asm__("crc32b %w0, %w1, %w2"			\
+		   : "=r" (res) : "r" (a), "r" (b));		\
+	   res; })
+#    undef __crc32h
+#    define __crc32h(a, b)					\
+	({ uint32_t res;					\
+	   __asm__("crc32h %w0, %w1, %w2"			\
+		   : "=r" (res) : "r" (a), "r" (b));		\
+	   res; })
+#    undef __crc32w
+#    define __crc32w(a, b)					\
+	({ uint32_t res;					\
+	   __asm__("crc32w %w0, %w1, %w2"			\
+		   : "=r" (res) : "r" (a), "r" (b));		\
+	   res; })
+#    undef __crc32d
+#    define __crc32d(a, b)					\
+	({ uint32_t res;					\
+	   __asm__("crc32x %w0, %w1, %2"			\
+		   : "=r" (res) : "r" (a), "r" (b));		\
+	   res; })
+#    pragma clang diagnostic ignored "-Wgnu-statement-expression"
+#  endif
+#else
+#  define HAVE_CRC32_INTRIN	0
+#endif
+
+
+#ifdef __ARM_FEATURE_SHA3
+#  define HAVE_SHA3(features)	1
+#else
+#  define HAVE_SHA3(features)	((features) & ARM_CPU_FEATURE_SHA3)
+#endif
+#if defined(ARCH_ARM64) && HAVE_NEON_INTRIN && \
+	(GCC_PREREQ(9, 1)  || \
+	 CLANG_PREREQ(7, 0, 10010463) )
+#  define HAVE_SHA3_INTRIN	1
+   
+#  if defined(__clang__) && !CLANG_PREREQ(16, 0, 16000000) && \
+	!defined(__ARM_FEATURE_SHA3)
+#    undef veor3q_u8
+#    define veor3q_u8(a, b, c)					\
+	({ uint8x16_t res;					\
+	   __asm__("eor3 %0.16b, %1.16b, %2.16b, %3.16b"	\
+		   : "=w" (res) : "w" (a), "w" (b), "w" (c));	\
+	   res; })
+#    pragma clang diagnostic ignored "-Wgnu-statement-expression"
+#  endif
+#else
+#  define HAVE_SHA3_INTRIN	0
+#endif
+
+
+#ifdef __ARM_FEATURE_DOTPROD
+#  define HAVE_DOTPROD(features)	1
+#else
+#  define HAVE_DOTPROD(features)	((features) & ARM_CPU_FEATURE_DOTPROD)
+#endif
+#if defined(ARCH_ARM64) && HAVE_NEON_INTRIN && \
+	(GCC_PREREQ(8, 1) || CLANG_PREREQ(7, 0, 10010000) || defined(_MSC_VER))
+#  define HAVE_DOTPROD_INTRIN	1
+   
+#  if defined(__clang__) && !CLANG_PREREQ(16, 0, 16000000) && \
+	!defined(__ARM_FEATURE_DOTPROD)
+#    undef vdotq_u32
+#    define vdotq_u32(a, b, c)					\
+	({ uint32x4_t res = (a);				\
+	   __asm__("udot %0.4s, %1.16b, %2.16b"			\
+		   : "+w" (res) : "w" (b), "w" (c));		\
+	   res; })
+#    pragma clang diagnostic ignored "-Wgnu-statement-expression"
+#  endif
+#else
+#  define HAVE_DOTPROD_INTRIN	0
+#endif
+
+#endif 
+
+#endif 
+
+
+#if defined(ARCH_ARM64) && HAVE_NEON_INTRIN && \
+	CPU_IS_LITTLE_ENDIAN() 
+#  define deflate_decompress_neon	deflate_decompress_neon
+#  define SUFFIX			_neon
+#  if HAVE_NEON_NATIVE
+#    define ATTRIBUTES
+#  elif defined(__clang__)
+#    define ATTRIBUTES			_target_attribute("simd")
+#  else
+#    define ATTRIBUTES			_target_attribute("+simd")
+#  endif
+
+static forceinline ATTRIBUTES void
+copy_match_neon(u8 *dst, const u8 *src, u32 offset, const u8 *out_next)
+{
+	
+	STATIC_ASSERT(FASTLOOP_MAX_MATCH_OVERRUN >= 47);
+
+	
+	if (likely(offset >= 16)) {
+		vst1q_u8(dst + 0, vld1q_u8(src + 0));
+		vst1q_u8(dst + 16, vld1q_u8(src + 16));
+		vst1q_u8(dst + 32, vld1q_u8(src + 32));
+		dst += 48;
+		src += 48;
+		if (unlikely(dst < out_next)) {
+			NO_VECTORIZE_LOOP
+			do {
+				vst1q_u8(dst + 0, vld1q_u8(src + 0));
+				vst1q_u8(dst + 16, vld1q_u8(src + 16));
+				dst += 32;
+				src += 32;
+			} while (dst < out_next);
+		}
+	} else {
+		
+		static const u8 _aligned_attribute(16) repeat_table[16][16] = {
+			
+			{ 0, 16, 16, 15, 16, 15, 12, 14, 16, 9, 10, 11, 12, 13, 14, 15 },
+			
+			{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+			{ 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1 },
+			{ 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0 },
+			{ 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3 },
+			{ 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0 },
+			{ 0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 0, 1, 2, 3 },
+			{ 0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5, 6, 0, 1 },
+			{ 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7 },
+			{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 0, 1, 2, 3, 4, 5, 6 },
+			{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5 },
+			{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 1, 2, 3, 4 },
+			{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0, 1, 2, 3 },
+			{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0, 1, 2 },
+			{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 1 },
+			{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 0 },
+		};
+		uint8x16_t mask;
+		uint8x16_t v;
+		size_t step;
+
+		ASSERT(offset >= 1 && offset <= 15);
+#if __has_feature(memory_sanitizer)
+		
+		vst1q_u8(dst, vdupq_n_u8(0));
+#endif
+		mask = vld1q_u8(repeat_table[offset]);
+		v = vqtbl1q_u8(vld1q_u8(src), mask);
+		step = repeat_table[0][offset];
+
+		vst1q_u8(dst, v);
+		dst += step;
+		vst1q_u8(dst, v);
+		dst += step;
+		if (unlikely(dst < out_next)) {
+			NO_VECTORIZE_LOOP
+			do {
+				vst1q_u8(dst, v);
+				dst += step;
+			} while (dst < out_next);
+		}
+	}
+}
+#  define COPY_MATCH	copy_match_neon
+/* #include "decompress_template.h" */
+
+
+
+
+#ifndef ATTRIBUTES
+#  define ATTRIBUTES
+#endif
+
+#ifndef EXTRACT_VARBITS
+#  define EXTRACT_VARBITS(word, count)	((u32)(word) & (((u32)1 << (count)) - 1))
+#endif
+#ifndef EXTRACT_VARBITS8
+#  define EXTRACT_VARBITS8(word, count)	((u32)(word) & (((u32)1 << ((count) & 0x1F)) - 1))
+#endif
+
+
+static NOINLINE ATTRIBUTES void
+ADD_SUFFIX(fill_compound_litlen_entries)(u32 * restrict decode_table,
+					 const u32 * restrict short_lits,
+					 const struct litlen_compound_syms * restrict cs,
+					 unsigned total_cw_len)
+{
+	const unsigned min_lit_cw_len = cs->min_lit_cw_len;
+	const unsigned min_lensym_cw_len = cs->min_lensym_cw_len;
+	unsigned len1;
+
+	STATIC_ASSERT(FIRST_SHORT_LENSYM == DEFLATE_FIRST_LEN_SYM);
+	STATIC_ASSERT(ARRAY_LEN(cs->lit_start) == SHORT_LIT_MAX_CW_LEN + 1);
+	STATIC_ASSERT(ARRAY_LEN(cs->lit_end) == SHORT_LIT_MAX_CW_LEN + 1);
+	STATIC_ASSERT(ARRAY_LEN(cs->lensym_start) == SHORT_LIT_MAX_CW_LEN + 1);
+	STATIC_ASSERT(ARRAY_LEN(cs->lensym_end) == SHORT_LIT_MAX_CW_LEN + 1);
+	STATIC_ASSERT(HUFFDEC_LITERAL2_SHIFT == HUFFDEC_LITERAL1_SHIFT + 8);
+	STATIC_ASSERT(HUFFDEC_LIT_LENGTH == HUFFDEC_END_OF_BLOCK);
+	STATIC_ASSERT(((HUFFDEC_LIT_LENGTH >> 8) & 0x1F) == 0);
+	STATIC_ASSERT((SHORT_LIT_CODEWORD_MASK &
+		       (HUFFDEC_LITERAL1_MASK | HUFFDEC_LITERAL2_MASK)) == 0);
+	STATIC_ASSERT(((HUFFDEC_LITERAL1_MASK | HUFFDEC_LITERAL2_MASK) &
+		       (HUFFDEC_LITERAL | HUFFDEC_SUBTABLE_POINTER |
+			HUFFDEC_END_OF_BLOCK | HUFFDEC_DOUBLE_LITERAL |
+			0xFF)) == 0);
+	STATIC_ASSERT((HUFFDEC_LITERAL1_MASK & HUFFDEC_LITERAL2_MASK) == 0);
+	STATIC_ASSERT((HUFFDEC_LITERAL2_MASK &
+		       (SHORT_LENSYM_BASE_MASK << 16)) == 0);
+	STATIC_ASSERT(1 + SHORT_LENSYM_MAX_MATCH_LEN <= DEFLATE_MAX_MATCH_LEN);
+	ASSERT(min_lit_cw_len >= 1 && total_cw_len <= LITLEN_TABLEBITS);
+
+	
+	if (total_cw_len >= 2 * min_lit_cw_len) {
+		for (len1 = min_lit_cw_len;
+		     len1 <= total_cw_len - min_lit_cw_len; len1++) {
+			unsigned len2 = total_cw_len - len1;
+			unsigned s1 = cs->lit_start[len1];
+			unsigned e1 = cs->lit_end[len1];
+			unsigned i2, e2 = cs->lit_end[len2];
+
+			if (s1 >= e1)
+				continue;
+			for (i2 = cs->lit_start[len2]; i2 < e2; i2++) {
+				u32 lit2 = short_lits[i2];
+				u32 *dst = &decode_table[
+					(lit2 & SHORT_LIT_CODEWORD_MASK) << len1];
+				u32 base = HUFFDEC_LITERAL |
+					   HUFFDEC_DOUBLE_LITERAL |
+					   ((lit2 & ~SHORT_LIT_CODEWORD_MASK) <<
+					    (HUFFDEC_LITERAL2_SHIFT -
+					     HUFFDEC_LITERAL1_SHIFT)) |
+					   total_cw_len;
+				unsigned i1;
+
+				for (i1 = s1; i1 < e1; i1++) {
+					u32 lit1 = short_lits[i1];
+
+					dst[lit1 & SHORT_LIT_CODEWORD_MASK] =
+						base |
+						(lit1 & ~SHORT_LIT_CODEWORD_MASK);
+				}
+			}
+		}
+	}
+
+	
+	if (total_cw_len >= min_lit_cw_len + min_lensym_cw_len) {
+		for (len1 = min_lit_cw_len;
+		     len1 <= total_cw_len - min_lensym_cw_len; len1++) {
+			unsigned len2 = total_cw_len - len1;
+			unsigned s1 = cs->lit_start[len1];
+			unsigned e1 = cs->lit_end[len1];
+			unsigned i2, e2 = cs->lensym_end[len2];
+
+			if (s1 >= e1)
+				continue;
+			for (i2 = cs->lensym_start[len2]; i2 < e2; i2++) {
+				u32 *dst = &decode_table[
+					(unsigned)cs->short_lensym_cw[i2] << len1];
+				u32 base = HUFFDEC_LIT_LENGTH |
+					   (cs->short_lensym_res[i2] +
+					    (total_cw_len << 8) + total_cw_len);
+				unsigned i1;
+
+				for (i1 = s1; i1 < e1; i1++) {
+					u32 lit1 = short_lits[i1];
+
+					dst[lit1 & SHORT_LIT_CODEWORD_MASK] =
+						base |
+						((lit1 & ~SHORT_LIT_CODEWORD_MASK) <<
+						 (HUFFDEC_LITERAL2_SHIFT -
+						  HUFFDEC_LITERAL1_SHIFT));
+				}
+			}
+		}
+	}
+}
+
+
+static ATTRIBUTES bool
+ADD_SUFFIX(build_decode_table)(u32 decode_table[],
+			       const u8 lens[],
+			       const unsigned num_syms,
+			       const u32 decode_results[],
+			       unsigned table_bits,
+			       unsigned max_codeword_len,
+			       u16 *sorted_syms,
+			       unsigned *table_bits_ret,
+			       bool allow_compound)
+{
+	union {
+		u16 c[4];
+		u64 w;
+	} part_counts[DEFLATE_MAX_CODEWORD_LEN + 1];
+	
+	u16 len_counts[DEFLATE_MAX_CODEWORD_LEN + 1] = { 0 };
+	const unsigned part_len = num_syms / 4;
+	unsigned sym;		
+	unsigned codeword;	
+	unsigned len;		
+	unsigned count;		
+	u32 codespace_used;	
+	unsigned cur_table_end; 
+	unsigned subtable_prefix; 
+	unsigned subtable_start;  
+	unsigned subtable_bits;   
+	struct litlen_compound_syms cs;
+	u32 *short_lits = NULL;
+	unsigned num_short_lits = 0;
+	unsigned num_short_lensyms = 0;
+	unsigned min_compound_cw_len = LITLEN_TABLEBITS + 1;
+	unsigned max_short_lit_cw_len = 0;
+	unsigned max_short_lensym_cw_len = 0;
+
+	ASSERT(!allow_compound || table_bits_ret != NULL);
+
+	
+	memset(part_counts, 0, sizeof(part_counts));
+	for (sym = 0; sym < part_len; sym++) {
+		part_counts[lens[0 * part_len + sym]].c[0]++;
+		part_counts[lens[1 * part_len + sym]].c[1]++;
+		part_counts[lens[2 * part_len + sym]].c[2]++;
+		part_counts[lens[3 * part_len + sym]].c[3]++;
+	}
+	for (sym = 4 * part_len; sym < num_syms; sym++)
+		part_counts[lens[sym]].c[3]++;
+
+	
+	while (max_codeword_len > 1 && part_counts[max_codeword_len].w == 0)
+		max_codeword_len--;
+
+	
+	STATIC_ASSERT(sizeof(codespace_used) == 4);
+	STATIC_ASSERT(UINT32_MAX / (1U << (DEFLATE_MAX_CODEWORD_LEN - 1)) >=
+		      DEFLATE_MAX_NUM_SYMS);
+	codespace_used = 0;
+	{
+		unsigned a = part_counts[0].c[0];
+		unsigned b = part_counts[0].c[1];
+		unsigned c = part_counts[0].c[2];
+		unsigned d = part_counts[0].c[3];
+
+		part_counts[0].c[0] = 0;
+		part_counts[0].c[1] = a;
+		part_counts[0].c[2] = a + b;
+		part_counts[0].c[3] = a + b + c;
+		len_counts[0] = a + b + c + d;
+		count = len_counts[0];
+	}
+	for (len = 1; len <= max_codeword_len; len++) {
+		unsigned a = part_counts[len].c[0];
+		unsigned b = part_counts[len].c[1];
+		unsigned c = part_counts[len].c[2];
+		unsigned d = part_counts[len].c[3];
+
+		part_counts[len].c[0] = count;
+		part_counts[len].c[1] = count + a;
+		part_counts[len].c[2] = count + a + b;
+		part_counts[len].c[3] = count + a + b + c;
+		len_counts[len] = a + b + c + d;
+		count += len_counts[len];
+		codespace_used = (codespace_used << 1) + len_counts[len];
+	}
+
+	
+	for (sym = 0; sym < part_len; sym++) {
+		sorted_syms[part_counts[lens[0 * part_len + sym]].c[0]++] =
+			0 * part_len + sym;
+		sorted_syms[part_counts[lens[1 * part_len + sym]].c[1]++] =
+			1 * part_len + sym;
+		sorted_syms[part_counts[lens[2 * part_len + sym]].c[2]++] =
+			2 * part_len + sym;
+		sorted_syms[part_counts[lens[3 * part_len + sym]].c[3]++] =
+			3 * part_len + sym;
+	}
+	for (sym = 4 * part_len; sym < num_syms; sym++)
+		sorted_syms[part_counts[lens[sym]].c[3]++] = sym;
+	sorted_syms += len_counts[0]; 
+
+	
+
+	
+
+	
+	if (unlikely(codespace_used > (1U << max_codeword_len)))
+		return false;
+
+	
+	if (unlikely(codespace_used < (1U << max_codeword_len))) {
+		u32 entry;
+		unsigned i;
+
+		
+		if (codespace_used == 0) {
+			sym = 0; 
+		} else {
+			
+			if (max_codeword_len != 1)
+				return false;
+			sym = sorted_syms[0];
+		}
+		ASSERT(max_codeword_len == 1);
+		if (table_bits_ret != NULL) {
+			table_bits = 1;
+			*table_bits_ret = 1;
+		}
+		entry = make_decode_table_entry(decode_results, sym, 1);
+		for (i = 0; i < (1U << table_bits); i++)
+			decode_table[i] = entry;
+		return true;
+	}
+
+	
+	codeword = 0;
+	len = 1;
+	while ((count = len_counts[len]) == 0)
+		len++;
+	if (table_bits_ret != NULL) {
+		ASSERT(table_bits <= LITLEN_TABLEBITS);
+
+		if (allow_compound) {
+			
+			unsigned sym_idx = 0;
+			unsigned max_l = MIN(max_codeword_len, table_bits - 1);
+			u32 lit_cw_len_mask = 0;
+			u32 lensym_cw_len_mask = 0;
+			unsigned min_lit_cw_len = LITLEN_TABLEBITS + 1;
+			unsigned min_lensym_cw_len = LITLEN_TABLEBITS + 1;
+			unsigned min_second_cw_len;
+			unsigned l;
+
+			ASSERT(table_bits == LITLEN_TABLEBITS);
+			for (l = len; l <= max_l; l++) {
+				unsigned c = len_counts[l];
+
+				if (c != 0) {
+					unsigned e = sym_idx + c;
+
+					if (sorted_syms[sym_idx] <
+					    DEFLATE_NUM_LITERALS)
+						lit_cw_len_mask |= 1U << l;
+					while (e > sym_idx &&
+					       sorted_syms[e - 1] >
+					       LAST_SHORT_LENSYM)
+						e--;
+					if (e > sym_idx &&
+					    sorted_syms[e - 1] >=
+					    FIRST_SHORT_LENSYM)
+						lensym_cw_len_mask |= 1U << l;
+					sym_idx += c;
+				}
+			}
+			if (lit_cw_len_mask != 0)
+				min_lit_cw_len = bsf32(lit_cw_len_mask);
+			if (lensym_cw_len_mask != 0)
+				min_lensym_cw_len = bsf32(lensym_cw_len_mask);
+			min_second_cw_len = MIN(min_lit_cw_len,
+						min_lensym_cw_len);
+
+			
+			if (lit_cw_len_mask != 0 &&
+			    min_lit_cw_len + min_second_cw_len <= table_bits) {
+				if (max_codeword_len < table_bits) {
+					
+					u32 second_mask = lit_cw_len_mask |
+							  lensym_cw_len_mask;
+					unsigned min_table_bits =
+						max_codeword_len;
+					u32 m = lit_cw_len_mask;
+
+					do {
+						unsigned l1 = bsf32(m);
+						u32 partner_mask;
+
+						if (l1 + min_second_cw_len >
+						    table_bits)
+							break;
+						partner_mask =
+							second_mask &
+							((2U << (table_bits - l1)) - 1);
+						ASSERT(partner_mask != 0);
+						min_table_bits =
+							MAX(min_table_bits,
+							    l1 + bsr32(partner_mask));
+						m &= m - 1;
+					} while (m != 0);
+					table_bits = min_table_bits;
+				}
+				
+				min_compound_cw_len =
+					min_lit_cw_len + min_second_cw_len;
+				max_short_lit_cw_len =
+					table_bits - min_second_cw_len;
+				if (lensym_cw_len_mask != 0 &&
+				    min_lit_cw_len + min_lensym_cw_len <=
+				    table_bits)
+					max_short_lensym_cw_len =
+						table_bits - min_lit_cw_len;
+				ASSERT(max_short_lensym_cw_len <=
+				       max_short_lit_cw_len);
+				ASSERT(max_short_lit_cw_len <=
+				       SHORT_LIT_MAX_CW_LEN);
+				ASSERT(max_short_lensym_cw_len <=
+				       SHORT_LIT_MAX_CW_LEN);
+				short_lits =
+					&decode_table[1U << LITLEN_TABLEBITS];
+				cs.min_lit_cw_len = min_lit_cw_len;
+				cs.min_lensym_cw_len = min_lensym_cw_len;
+				memset(cs.lit_start, 0, sizeof(cs.lit_start));
+				memset(cs.lit_end, 0, sizeof(cs.lit_end));
+				memset(cs.lensym_start, 0,
+				       sizeof(cs.lensym_start));
+				memset(cs.lensym_end, 0, sizeof(cs.lensym_end));
+			} else {
+				
+				table_bits = MIN(LITLEN_SMALL_TABLEBITS,
+						 max_codeword_len);
+			}
+		} else {
+			ASSERT(table_bits <= LITLEN_SMALL_TABLEBITS);
+			table_bits = MIN(table_bits, max_codeword_len);
+		}
+		*table_bits_ret = table_bits;
+	}
+	cur_table_end = 1U << len;
+	while (len <= table_bits) {
+		if (len <= max_short_lit_cw_len)
+			cs.lit_start[len] = num_short_lits;
+		if (len <= max_short_lensym_cw_len)
+			cs.lensym_start[len] = num_short_lensyms;
+
+		
+		do {
+			unsigned bit;
+			u32 entry;
+
+			
+			sym = *sorted_syms++;
+			entry = make_decode_table_entry(decode_results, sym, len);
+			decode_table[codeword] = entry;
+			if (len <= max_short_lit_cw_len) {
+				if (sym < DEFLATE_NUM_LITERALS) {
+					ASSERT(codeword <= SHORT_LIT_CODEWORD_MASK);
+					ASSERT(num_short_lits < DEFLATE_NUM_LITERALS);
+					short_lits[num_short_lits++] =
+						MAKE_SHORT_LIT(sym, codeword);
+				} else if (len <= max_short_lensym_cw_len &&
+					   sym >= FIRST_SHORT_LENSYM &&
+					   sym <= LAST_SHORT_LENSYM) {
+					ASSERT(codeword <= SHORT_LIT_CODEWORD_MASK);
+					ASSERT(num_short_lensyms <
+					       MAX_NUM_SHORT_LENSYMS);
+					ASSERT((decode_results[sym] >> 16) <=
+					       SHORT_LENSYM_BASE_MASK);
+					ASSERT((decode_results[sym] & 0xFFFF) <= 4);
+					cs.short_lensym_res[num_short_lensyms] =
+						decode_results[sym];
+					cs.short_lensym_cw[num_short_lensyms] =
+						(u16)codeword;
+					num_short_lensyms++;
+				}
+			}
+
+			if (codeword == cur_table_end - 1) {
+				
+				if (len <= max_short_lit_cw_len)
+					cs.lit_end[len] = num_short_lits;
+				if (len <= max_short_lensym_cw_len)
+					cs.lensym_end[len] = num_short_lensyms;
+				if (len >= min_compound_cw_len)
+					ADD_SUFFIX(fill_compound_litlen_entries)(
+							decode_table,
+							short_lits, &cs, len);
+				for (; len < table_bits; len++) {
+					memcpy(&decode_table[cur_table_end],
+					       decode_table,
+					       cur_table_end *
+						sizeof(decode_table[0]));
+					cur_table_end <<= 1;
+					if (len + 1 >= min_compound_cw_len)
+						ADD_SUFFIX(fill_compound_litlen_entries)(
+							decode_table,
+							short_lits, &cs,
+							len + 1);
+				}
+				return true;
+			}
+			
+			bit = 1U << bsr32(codeword ^ (cur_table_end - 1));
+			codeword &= bit - 1;
+			codeword |= bit;
+		} while (--count);
+
+		
+		if (len <= max_short_lit_cw_len)
+			cs.lit_end[len] = num_short_lits;
+		if (len <= max_short_lensym_cw_len)
+			cs.lensym_end[len] = num_short_lensyms;
+		if (len >= min_compound_cw_len)
+			ADD_SUFFIX(fill_compound_litlen_entries)(decode_table,
+								 short_lits,
+								 &cs, len);
+
+		
+		for (;;) {
+			if (++len <= table_bits) {
+				memcpy(&decode_table[cur_table_end],
+				       decode_table,
+				       cur_table_end * sizeof(decode_table[0]));
+				cur_table_end <<= 1;
+			}
+			count = len_counts[len];
+			if (count != 0)
+				break;
+			if (len <= table_bits && len >= min_compound_cw_len)
+				ADD_SUFFIX(fill_compound_litlen_entries)(
+						decode_table, short_lits, &cs,
+						len);
+		}
+	}
+
+	
+	cur_table_end = 1U << table_bits;
+	subtable_prefix = -1;
+	subtable_start = 0;
+	for (;;) {
+		u32 entry;
+		unsigned i;
+		unsigned stride;
+		unsigned bit;
+
+		
+		if ((codeword & ((1U << table_bits) - 1)) != subtable_prefix) {
+			subtable_prefix = (codeword & ((1U << table_bits) - 1));
+			subtable_start = cur_table_end;
+			
+			subtable_bits = len - table_bits;
+			codespace_used = count;
+			while (codespace_used < (1U << subtable_bits)) {
+				subtable_bits++;
+				codespace_used = (codespace_used << 1) +
+					len_counts[table_bits + subtable_bits];
+			}
+			cur_table_end = subtable_start + (1U << subtable_bits);
+
+			
+			decode_table[subtable_prefix] =
+				((u32)subtable_start << 16) |
+				HUFFDEC_EXCEPTIONAL |
+				HUFFDEC_SUBTABLE_POINTER |
+				(subtable_bits << 8) | table_bits;
+		}
+
+		
+		entry = make_decode_table_entry(decode_results, *sorted_syms++,
+						len - table_bits);
+		i = subtable_start + (codeword >> table_bits);
+		stride = 1U << (len - table_bits);
+		do {
+			decode_table[i] = entry;
+			i += stride;
+		} while (i < cur_table_end);
+
+		
+		if (codeword == (1U << len) - 1) 
+			return true;
+		bit = 1U << bsr32(codeword ^ ((1U << len) - 1));
+		codeword &= bit - 1;
+		codeword |= bit;
+		count--;
+		while (count == 0)
+			count = len_counts[++len];
+	}
+}
+
+
+static ATTRIBUTES bool
+ADD_SUFFIX(build_precode_decode_table)(struct libdeflate_decompressor *d)
+{
+	
+	STATIC_ASSERT(PRECODE_TABLEBITS == 7 && PRECODE_ENOUGH == 128);
+
+	STATIC_ASSERT(ARRAY_LEN(precode_decode_results) ==
+		      DEFLATE_NUM_PRECODE_SYMS);
+	STATIC_ASSERT(DEFLATE_MAX_PRE_CODEWORD_LEN < DECOMPRESS_BITBUF_NBITS);
+
+	return ADD_SUFFIX(build_decode_table)(d->u.l.precode_decode_table,
+					      d->u.precode_lens,
+					      DEFLATE_NUM_PRECODE_SYMS,
+					      precode_decode_results,
+					      PRECODE_TABLEBITS,
+					      DEFLATE_MAX_PRE_CODEWORD_LEN,
+					      d->sorted_syms,
+					      NULL,
+					      false);
+}
+
+
+static ATTRIBUTES bool
+ADD_SUFFIX(build_litlen_decode_table)(struct libdeflate_decompressor *d,
+				      unsigned num_litlen_syms,
+				      bool allow_compound)
+{
+	
+	STATIC_ASSERT(LITLEN_TABLEBITS == 12 && LITLEN_ENOUGH == 4382);
+	STATIC_ASSERT(LITLEN_SMALL_TABLEBITS == 11 && 2342 <= LITLEN_ENOUGH);
+	
+	STATIC_ASSERT(LITLEN_ENOUGH - (1U << LITLEN_TABLEBITS) >=
+		      DEFLATE_NUM_LITERALS);
+
+	STATIC_ASSERT(ARRAY_LEN(litlen_decode_results) ==
+		      DEFLATE_NUM_LITLEN_SYMS);
+	STATIC_ASSERT(LENGTH_MAXBITS < DECOMPRESS_BITBUF_NBITS);
+
+	
+	STATIC_ASSERT((DEFLATE_MAX_LITLEN_CODEWORD_LEN << 8) <
+		      HUFFDEC_DOUBLE_LITERAL);
+
+	return ADD_SUFFIX(build_decode_table)(d->u.litlen_decode_table,
+					      d->u.l.lens,
+					      num_litlen_syms,
+					      litlen_decode_results,
+					      allow_compound ?
+						LITLEN_TABLEBITS :
+						LITLEN_SMALL_TABLEBITS,
+					      DEFLATE_MAX_LITLEN_CODEWORD_LEN,
+					      d->sorted_syms,
+					      &d->litlen_tablebits,
+					      allow_compound);
+}
+
+
+static ATTRIBUTES bool
+ADD_SUFFIX(build_offset_decode_table)(struct libdeflate_decompressor *d,
+				      unsigned num_litlen_syms,
+				      unsigned num_offset_syms)
+{
+	
+	STATIC_ASSERT(OFFSET_TABLEBITS == 8 && OFFSET_ENOUGH == 402);
+
+	STATIC_ASSERT(ARRAY_LEN(offset_decode_results) ==
+		      DEFLATE_NUM_OFFSET_SYMS);
+	STATIC_ASSERT(OFFSET_MAXBITS < DECOMPRESS_BITBUF_NBITS);
+
+	return ADD_SUFFIX(build_decode_table)(d->offset_decode_table,
+					      d->u.l.lens + num_litlen_syms,
+					      num_offset_syms,
+					      offset_decode_results,
+					      OFFSET_TABLEBITS,
+					      DEFLATE_MAX_OFFSET_CODEWORD_LEN,
+					      d->sorted_syms,
+					      NULL,
+					      false);
+}
+
+
+static forceinline ATTRIBUTES enum fastloop_result
+ADD_SUFFIX(decompress_fastloop_body)(struct libdeflate_decompressor * restrict d,
+				     struct fastloop_ctx * restrict ctx,
+				     const u8 * const in_fastloop_end,
+				     u8 * const out_fastloop_end,
+				     const u32 litlen_tablemask,
+				     const bool check_offset)
+{
+	const u8 * restrict in_next = ctx->in_next;
+	u8 * restrict out_next = ctx->out_next;
+	bitbuf_t bitbuf = ctx->bitbuf;
+	bitbuf_t saved_bitbuf;
+	u32 bitsleft = ctx->bitsleft;
+	u32 entry;
+
+	
+	REFILL_BITS_IN_FASTLOOP();
+	entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+	do {
+		u32 length, offset;
+		const u8 *src;
+		u8 *dst;
+
+		
+		saved_bitbuf = bitbuf;
+		bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+		bitsleft -= entry; 
+
+		
+		if (entry & HUFFDEC_LITERAL) {
+			
+			if (
+			    CAN_CONSUME_AND_THEN_PRELOAD(2 * LITLEN_TABLEBITS +
+							 LENGTH_MAXBITS,
+							 OFFSET_TABLEBITS) &&
+			    
+			    CAN_CONSUME_AND_THEN_PRELOAD(2 * LITLEN_TABLEBITS +
+							 DEFLATE_MAX_LITLEN_CODEWORD_LEN,
+							 LITLEN_TABLEBITS)) {
+				
+				WRITE_FASTLOOP_LITERALS(entry);
+				entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+				saved_bitbuf = bitbuf;
+				bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+				bitsleft -= entry;
+				if (entry & HUFFDEC_LITERAL) {
+					
+					WRITE_FASTLOOP_LITERALS(entry);
+					entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+					saved_bitbuf = bitbuf;
+					bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+					bitsleft -= entry;
+					if (entry & HUFFDEC_LITERAL) {
+						
+						WRITE_FASTLOOP_LITERALS(entry);
+						entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+						REFILL_BITS_IN_FASTLOOP();
+						continue;
+					}
+				}
+			} else {
+				
+				STATIC_ASSERT(CAN_CONSUME_AND_THEN_PRELOAD(
+						LITLEN_TABLEBITS, LITLEN_TABLEBITS));
+				WRITE_FASTLOOP_LITERALS(entry);
+				entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+				REFILL_BITS_IN_FASTLOOP();
+				continue;
+			}
+		}
+
+		
+		if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
+			
+
+			if (unlikely(entry & HUFFDEC_END_OF_BLOCK))
+				goto block_done;
+
+			
+			entry = d->u.litlen_decode_table[(entry >> 16) +
+				EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x1F)];
+			saved_bitbuf = bitbuf;
+			bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+			bitsleft -= entry;
+
+			
+			if (!CAN_CONSUME_AND_THEN_PRELOAD(DEFLATE_MAX_LITLEN_CODEWORD_LEN,
+							  LITLEN_TABLEBITS) ||
+			    !CAN_CONSUME_AND_THEN_PRELOAD(LENGTH_MAXBITS,
+							  OFFSET_TABLEBITS))
+				REFILL_BITS_IN_FASTLOOP();
+			if (entry & HUFFDEC_LITERAL) {
+				
+				u32 lit = entry >> HUFFDEC_LITERAL1_SHIFT;
+
+				entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+				REFILL_BITS_IN_FASTLOOP();
+				*out_next++ = lit;
+				continue;
+			}
+			if (unlikely(entry & HUFFDEC_END_OF_BLOCK))
+				goto block_done;
+			
+			ASSERT(!(entry & HUFFDEC_LIT_LENGTH));
+		}
+
+		
+		{
+			u32 has_lit = (entry >> HUFFDEC_LIT_LENGTH_SHIFT) & 1;
+
+			*out_next = (u8)(entry >> HUFFDEC_LITERAL2_SHIFT);
+			out_next += has_lit;
+			length = (entry >> 16) &
+				 ((has_lit - 1U) | SHORT_LENSYM_BASE_MASK);
+		}
+		STATIC_ASSERT(LENGTH_MAXBITS < 32);
+		STATIC_ASSERT(LITLEN_TABLEBITS + 4 <= LENGTH_MAXFASTBITS);
+		length += EXTRACT_VARBITS8(saved_bitbuf, entry) >>
+			  ((entry >> 8) & 0x1F);
+
+		
+		STATIC_ASSERT(CAN_CONSUME_AND_THEN_PRELOAD(LENGTH_MAXFASTBITS,
+							   OFFSET_TABLEBITS));
+		entry = d->offset_decode_table[bitbuf & BITMASK(OFFSET_TABLEBITS)];
+		if (CAN_CONSUME_AND_THEN_PRELOAD(OFFSET_MAXBITS,
+						 LITLEN_TABLEBITS)) {
+			
+			if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
+				
+				if (unlikely((u8)bitsleft < OFFSET_MAXBITS +
+					     LITLEN_TABLEBITS - PRELOAD_SLACK))
+					REFILL_BITS_IN_FASTLOOP();
+				bitbuf >>= OFFSET_TABLEBITS;
+				bitsleft -= OFFSET_TABLEBITS;
+				entry = d->offset_decode_table[(entry >> 16) +
+					EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x1F)];
+			} else if (unlikely((u8)bitsleft < OFFSET_MAXFASTBITS +
+					    LITLEN_TABLEBITS - PRELOAD_SLACK))
+				REFILL_BITS_IN_FASTLOOP();
+		} else {
+			
+			REFILL_BITS_IN_FASTLOOP();
+			if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
+				
+				bitbuf >>= OFFSET_TABLEBITS;
+				bitsleft -= OFFSET_TABLEBITS;
+				entry = d->offset_decode_table[(entry >> 16) +
+					EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x1F)];
+				REFILL_BITS_IN_FASTLOOP();
+				
+				STATIC_ASSERT(CAN_CONSUME(
+					OFFSET_MAXBITS - OFFSET_TABLEBITS));
+			} else {
+				
+				STATIC_ASSERT(CAN_CONSUME(OFFSET_MAXFASTBITS));
+			}
+		}
+		saved_bitbuf = bitbuf;
+		bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+		bitsleft -= entry; 
+		offset = entry >> 16;
+		STATIC_ASSERT(OFFSET_MAXBITS < 32);
+		offset += EXTRACT_VARBITS8(saved_bitbuf, entry) >>
+			  ((entry >> 8) & 0x1F);
+
+		
+		STATIC_ASSERT(24577 + BITMASK(DEFLATE_MAX_EXTRA_OFFSET_BITS) ==
+			      DEFLATE_MAX_MATCH_OFFSET);
+		if (check_offset) {
+			FASTLOOP_SAFETY_CHECK(offset <= out_next - ctx->out);
+		} else {
+			ASSERT(offset >= 1 &&
+			       offset <= DEFLATE_MAX_MATCH_OFFSET);
+			ASSERT(out_next - ctx->out >= DEFLATE_MAX_MATCH_OFFSET);
+		}
+		src = out_next - offset;
+		dst = out_next;
+		out_next += length;
+
+		
+		if (!CAN_CONSUME_AND_THEN_PRELOAD(
+			MAX(OFFSET_MAXBITS - OFFSET_TABLEBITS,
+			    OFFSET_MAXFASTBITS),
+			LITLEN_TABLEBITS) &&
+		    unlikely((u8)bitsleft < LITLEN_TABLEBITS - PRELOAD_SLACK))
+			REFILL_BITS_IN_FASTLOOP();
+		entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+		REFILL_BITS_IN_FASTLOOP();
+
+		
+#ifdef COPY_MATCH
+		COPY_MATCH(dst, src, offset, out_next);
+#else
+		STATIC_ASSERT(FASTLOOP_MAX_MATCH_OVERRUN >= 5 * WORDBYTES - 1);
+		if (UNALIGNED_ACCESS_IS_FAST && offset >= WORDBYTES) {
+			store_word_unaligned(load_word_unaligned(src), dst);
+			src += WORDBYTES;
+			dst += WORDBYTES;
+			store_word_unaligned(load_word_unaligned(src), dst);
+			src += WORDBYTES;
+			dst += WORDBYTES;
+			store_word_unaligned(load_word_unaligned(src), dst);
+			src += WORDBYTES;
+			dst += WORDBYTES;
+			store_word_unaligned(load_word_unaligned(src), dst);
+			src += WORDBYTES;
+			dst += WORDBYTES;
+			store_word_unaligned(load_word_unaligned(src), dst);
+			src += WORDBYTES;
+			dst += WORDBYTES;
+			while (dst < out_next) {
+				store_word_unaligned(load_word_unaligned(src), dst);
+				src += WORDBYTES;
+				dst += WORDBYTES;
+				store_word_unaligned(load_word_unaligned(src), dst);
+				src += WORDBYTES;
+				dst += WORDBYTES;
+				store_word_unaligned(load_word_unaligned(src), dst);
+				src += WORDBYTES;
+				dst += WORDBYTES;
+				store_word_unaligned(load_word_unaligned(src), dst);
+				src += WORDBYTES;
+				dst += WORDBYTES;
+				store_word_unaligned(load_word_unaligned(src), dst);
+				src += WORDBYTES;
+				dst += WORDBYTES;
+			}
+		} else if (UNALIGNED_ACCESS_IS_FAST && offset == 1) {
+			machine_word_t v;
+			
+			v = (machine_word_t)0x0101010101010101 * src[0];
+			store_word_unaligned(v, dst);
+			dst += WORDBYTES;
+			store_word_unaligned(v, dst);
+			dst += WORDBYTES;
+			store_word_unaligned(v, dst);
+			dst += WORDBYTES;
+			store_word_unaligned(v, dst);
+			dst += WORDBYTES;
+			while (dst < out_next) {
+				store_word_unaligned(v, dst);
+				dst += WORDBYTES;
+				store_word_unaligned(v, dst);
+				dst += WORDBYTES;
+				store_word_unaligned(v, dst);
+				dst += WORDBYTES;
+				store_word_unaligned(v, dst);
+				dst += WORDBYTES;
+			}
+		} else if (UNALIGNED_ACCESS_IS_FAST) {
+			
+			machine_word_t v = load_word_unaligned(src);
+
+			store_word_unaligned(v, dst);
+			dst += offset;
+			store_word_unaligned(v, dst);
+			dst += offset;
+			do {
+				store_word_unaligned(v, dst);
+				dst += offset;
+				store_word_unaligned(v, dst);
+				dst += offset;
+			} while (dst < out_next);
+		} else {
+			*dst++ = *src++;
+			*dst++ = *src++;
+			do {
+				*dst++ = *src++;
+			} while (dst < out_next);
+		}
+#endif 
+	} while (in_next < in_fastloop_end && out_next < out_fastloop_end);
+
+	ctx->in_next = in_next;
+	ctx->out_next = out_next;
+	ctx->bitbuf = bitbuf;
+	ctx->bitsleft = bitsleft;
+	return FASTLOOP_BLOCK_NOT_DONE;
+
+block_done:
+	ctx->in_next = in_next;
+	ctx->out_next = out_next;
+	ctx->bitbuf = bitbuf;
+	ctx->bitsleft = bitsleft;
+	return FASTLOOP_BLOCK_DONE;
+}
+
+static NOINLINE ATTRIBUTES enum fastloop_result
+ADD_SUFFIX(decompress_fastloop_checked)(struct libdeflate_decompressor * restrict d,
+					struct fastloop_ctx * restrict ctx,
+					const u8 * const in_fastloop_end,
+					u8 * const out_fastloop_end,
+					const u32 litlen_tablemask)
+{
+	return ADD_SUFFIX(decompress_fastloop_body)(d, ctx, in_fastloop_end,
+						    out_fastloop_end,
+						    litlen_tablemask, true);
+}
+
+static NOINLINE ATTRIBUTES enum fastloop_result
+ADD_SUFFIX(decompress_fastloop_unchecked)(struct libdeflate_decompressor * restrict d,
+					  struct fastloop_ctx * restrict ctx,
+					  const u8 * const in_fastloop_end,
+					  u8 * const out_fastloop_end,
+					  const u32 litlen_tablemask)
+{
+	return ADD_SUFFIX(decompress_fastloop_body)(d, ctx, in_fastloop_end,
+						    out_fastloop_end,
+						    litlen_tablemask, false);
+}
+
+static ATTRIBUTES enum libdeflate_result
+ADD_SUFFIX(deflate_decompress)(struct libdeflate_decompressor * restrict d,
+			       const void * restrict in, size_t in_nbytes,
+			       void * restrict out, size_t out_nbytes_avail,
+			       size_t *actual_in_nbytes_ret,
+			       size_t *actual_out_nbytes_ret)
+{
+	u8 *out_next = out;
+	u8 * const out_end = out_next + out_nbytes_avail;
+	u8 * const out_fastloop_end =
+		out_end - MIN(out_nbytes_avail, FASTLOOP_MAX_BYTES_WRITTEN);
+
+	
+	const u8 *in_next = in;
+	const u8 * const in_end = in_next + in_nbytes;
+	const u8 * const in_fastloop_end =
+		in_end - MIN(in_nbytes, FASTLOOP_MAX_BYTES_READ);
+	bitbuf_t bitbuf = 0;
+	bitbuf_t saved_bitbuf;
+	u32 bitsleft = 0;
+	size_t overread_count = 0;
+
+	bool is_final_block;
+	unsigned block_type;
+	unsigned num_litlen_syms;
+	unsigned num_offset_syms;
+	u32 litlen_tablemask;
+	u32 entry;
+
+next_block:
+	
+	;
+
+	STATIC_ASSERT(CAN_CONSUME(1 + 2 + 5 + 5 + 4 + 3));
+	REFILL_BITS();
+
+	
+	is_final_block = bitbuf & BITMASK(1);
+
+	
+	block_type = (bitbuf >> 1) & BITMASK(2);
+
+	if (block_type == DEFLATE_BLOCKTYPE_DYNAMIC_HUFFMAN) {
+
+		
+
+		
+		static const u8 deflate_precode_lens_permutation[DEFLATE_NUM_PRECODE_SYMS] = {
+			16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15
+		};
+
+		unsigned num_explicit_precode_lens;
+		unsigned i;
+
+		
+
+		STATIC_ASSERT(DEFLATE_NUM_LITLEN_SYMS == 257 + BITMASK(5));
+		num_litlen_syms = 257 + ((bitbuf >> 3) & BITMASK(5));
+
+		STATIC_ASSERT(DEFLATE_NUM_OFFSET_SYMS == 1 + BITMASK(5));
+		num_offset_syms = 1 + ((bitbuf >> 8) & BITMASK(5));
+
+		STATIC_ASSERT(DEFLATE_NUM_PRECODE_SYMS == 4 + BITMASK(4));
+		num_explicit_precode_lens = 4 + ((bitbuf >> 13) & BITMASK(4));
+
+		d->static_codes_loaded = false;
+
+		
+		STATIC_ASSERT(DEFLATE_MAX_PRE_CODEWORD_LEN == (1 << 3) - 1);
+		if (CAN_CONSUME(3 * (DEFLATE_NUM_PRECODE_SYMS - 1))) {
+			d->u.precode_lens[deflate_precode_lens_permutation[0]] =
+				(bitbuf >> 17) & BITMASK(3);
+			bitbuf >>= 20;
+			bitsleft -= 20;
+			REFILL_BITS();
+			i = 1;
+			do {
+				d->u.precode_lens[deflate_precode_lens_permutation[i]] =
+					bitbuf & BITMASK(3);
+				bitbuf >>= 3;
+				bitsleft -= 3;
+			} while (++i < num_explicit_precode_lens);
+		} else {
+			bitbuf >>= 17;
+			bitsleft -= 17;
+			i = 0;
+			do {
+				if ((u8)bitsleft < 3)
+					REFILL_BITS();
+				d->u.precode_lens[deflate_precode_lens_permutation[i]] =
+					bitbuf & BITMASK(3);
+				bitbuf >>= 3;
+				bitsleft -= 3;
+			} while (++i < num_explicit_precode_lens);
+		}
+		for (; i < DEFLATE_NUM_PRECODE_SYMS; i++)
+			d->u.precode_lens[deflate_precode_lens_permutation[i]] = 0;
+
+		
+		SAFETY_CHECK(ADD_SUFFIX(build_precode_decode_table)(d));
+
+		
+		i = 0;
+		do {
+			unsigned presym;
+			u8 rep_val;
+			unsigned rep_count;
+
+			if ((u8)bitsleft < DEFLATE_MAX_PRE_CODEWORD_LEN + 7)
+				REFILL_BITS();
+
+			
+			STATIC_ASSERT(PRECODE_TABLEBITS == DEFLATE_MAX_PRE_CODEWORD_LEN);
+
+			
+			entry = d->u.l.precode_decode_table[
+				bitbuf & BITMASK(DEFLATE_MAX_PRE_CODEWORD_LEN)];
+			bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+			bitsleft -= entry; 
+			presym = entry >> 16;
+
+			if (presym < 16) {
+				
+				d->u.l.lens[i++] = presym;
+				continue;
+			}
+
+			
+
+			
+			STATIC_ASSERT(DEFLATE_MAX_LENS_OVERRUN == 138 - 1);
+
+			if (presym == 16) {
+				
+				SAFETY_CHECK(i != 0);
+				rep_val = d->u.l.lens[i - 1];
+				STATIC_ASSERT(3 + BITMASK(2) == 6);
+				rep_count = 3 + (bitbuf & BITMASK(2));
+				bitbuf >>= 2;
+				bitsleft -= 2;
+				d->u.l.lens[i + 0] = rep_val;
+				d->u.l.lens[i + 1] = rep_val;
+				d->u.l.lens[i + 2] = rep_val;
+				d->u.l.lens[i + 3] = rep_val;
+				d->u.l.lens[i + 4] = rep_val;
+				d->u.l.lens[i + 5] = rep_val;
+				i += rep_count;
+			} else if (presym == 17) {
+				
+				STATIC_ASSERT(3 + BITMASK(3) == 10);
+				rep_count = 3 + (bitbuf & BITMASK(3));
+				bitbuf >>= 3;
+				bitsleft -= 3;
+				d->u.l.lens[i + 0] = 0;
+				d->u.l.lens[i + 1] = 0;
+				d->u.l.lens[i + 2] = 0;
+				d->u.l.lens[i + 3] = 0;
+				d->u.l.lens[i + 4] = 0;
+				d->u.l.lens[i + 5] = 0;
+				d->u.l.lens[i + 6] = 0;
+				d->u.l.lens[i + 7] = 0;
+				d->u.l.lens[i + 8] = 0;
+				d->u.l.lens[i + 9] = 0;
+				i += rep_count;
+			} else {
+				
+				STATIC_ASSERT(11 + BITMASK(7) == 138);
+				rep_count = 11 + (bitbuf & BITMASK(7));
+				bitbuf >>= 7;
+				bitsleft -= 7;
+				STATIC_ASSERT(sizeof(d->u.l.lens[0]) == 1);
+				memset(&d->u.l.lens[i], 0, 138);
+				i += rep_count;
+			}
+		} while (i < num_litlen_syms + num_offset_syms);
+
+		
+		SAFETY_CHECK(i == num_litlen_syms + num_offset_syms);
+
+	} else if (block_type == DEFLATE_BLOCKTYPE_UNCOMPRESSED) {
+		u16 len, nlen;
+
+		
+
+		bitsleft -= 3; 
+
+		
+		bitsleft = (u8)bitsleft;
+		SAFETY_CHECK(overread_count <= (bitsleft >> 3));
+		in_next -= (bitsleft >> 3) - overread_count;
+		overread_count = 0;
+		bitbuf = 0;
+		bitsleft = 0;
+
+		SAFETY_CHECK(in_end - in_next >= 4);
+		len = get_unaligned_le16(in_next);
+		nlen = get_unaligned_le16(in_next + 2);
+		in_next += 4;
+
+		SAFETY_CHECK(len == (u16)~nlen);
+		if (unlikely(len > out_end - out_next))
+			return LIBDEFLATE_INSUFFICIENT_SPACE;
+		SAFETY_CHECK(len <= in_end - in_next);
+
+		memcpy(out_next, in_next, len);
+		in_next += len;
+		out_next += len;
+
+		goto block_done;
+
+	} else {
+		unsigned i;
+
+		SAFETY_CHECK(block_type == DEFLATE_BLOCKTYPE_STATIC_HUFFMAN);
+
+		
+
+		bitbuf >>= 3; 
+		bitsleft -= 3;
+
+		if (d->static_codes_loaded)
+			goto have_decode_tables;
+
+		d->static_codes_loaded = true;
+
+		STATIC_ASSERT(DEFLATE_NUM_LITLEN_SYMS == 288);
+		STATIC_ASSERT(DEFLATE_NUM_OFFSET_SYMS == 32);
+
+		for (i = 0; i < 144; i++)
+			d->u.l.lens[i] = 8;
+		for (; i < 256; i++)
+			d->u.l.lens[i] = 9;
+		for (; i < 280; i++)
+			d->u.l.lens[i] = 7;
+		for (; i < 288; i++)
+			d->u.l.lens[i] = 8;
+
+		for (; i < 288 + 32; i++)
+			d->u.l.lens[i] = 5;
+
+		num_litlen_syms = 288;
+		num_offset_syms = 32;
+	}
+
+	
+
+	SAFETY_CHECK(ADD_SUFFIX(build_offset_decode_table)(d, num_litlen_syms,
+							   num_offset_syms));
+	
+	STATIC_ASSERT(COMPOUND_LITLEN_MIN_OUT_BYTES >
+		      FASTLOOP_MAX_BYTES_WRITTEN);
+	STATIC_ASSERT(LITLEN_TABLEBITS < 2 * 8);
+	STATIC_ASSERT(LITLEN_TABLEBITS < 8 + 7);
+	SAFETY_CHECK(ADD_SUFFIX(build_litlen_decode_table)(
+			d, num_litlen_syms,
+			in_next < in_fastloop_end &&
+			out_end - out_next >= COMPOUND_LITLEN_MIN_OUT_BYTES));
+have_decode_tables:
+	litlen_tablemask = ((u32)1 << d->litlen_tablebits) - 1;
+
+	if (in_next < in_fastloop_end && out_next < out_fastloop_end) {
+		struct fastloop_ctx ctx = {
+			.out = out,
+			.in_next = in_next,
+			.out_next = out_next,
+			.bitbuf = bitbuf,
+			.bitsleft = bitsleft,
+		};
+		enum fastloop_result res;
+
+		if (out_next - (const u8 *)out < DEFLATE_MAX_MATCH_OFFSET) {
+			u8 * const checked_end =
+				(out_fastloop_end - (u8 *)out >
+				 DEFLATE_MAX_MATCH_OFFSET) ?
+				(u8 *)out + DEFLATE_MAX_MATCH_OFFSET :
+				out_fastloop_end;
+
+			res = ADD_SUFFIX(decompress_fastloop_checked)(
+					d, &ctx, in_fastloop_end, checked_end,
+					litlen_tablemask);
+			SAFETY_CHECK(res != FASTLOOP_BAD_DATA);
+			if (res == FASTLOOP_BLOCK_DONE ||
+			    ctx.in_next >= in_fastloop_end ||
+			    ctx.out_next >= out_fastloop_end)
+				goto fastloop_done;
+		}
+		res = ADD_SUFFIX(decompress_fastloop_unchecked)(
+				d, &ctx, in_fastloop_end, out_fastloop_end,
+				litlen_tablemask);
+		ASSERT(res != FASTLOOP_BAD_DATA);
+fastloop_done:
+		in_next = ctx.in_next;
+		out_next = ctx.out_next;
+		bitbuf = ctx.bitbuf;
+		bitsleft = ctx.bitsleft;
+		if (res == FASTLOOP_BLOCK_DONE)
+			goto block_done;
+	}
+
+	
+	for (;;) {
+		u32 length, offset;
+		const u8 *src;
+		u8 *dst;
+
+		REFILL_BITS();
+		entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+		saved_bitbuf = bitbuf;
+		bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+		bitsleft -= entry;
+		
+		if (unlikely(entry & HUFFDEC_SUBTABLE_POINTER)) {
+			entry = d->u.litlen_decode_table[(entry >> 16) +
+					EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x1F)];
+			saved_bitbuf = bitbuf;
+			bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+			bitsleft -= entry;
+		}
+		if (entry & HUFFDEC_LITERAL) {
+			if (unlikely(out_next == out_end))
+				return LIBDEFLATE_INSUFFICIENT_SPACE;
+			*out_next++ = entry >> HUFFDEC_LITERAL1_SHIFT;
+			if (entry & HUFFDEC_DOUBLE_LITERAL) {
+				if (unlikely(out_next == out_end))
+					return LIBDEFLATE_INSUFFICIENT_SPACE;
+				*out_next++ = entry >> HUFFDEC_LITERAL2_SHIFT;
+			}
+			continue;
+		}
+		
+		if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
+			ASSERT(entry & HUFFDEC_END_OF_BLOCK);
+			goto block_done;
+		}
+		if (entry & HUFFDEC_LIT_LENGTH) {
+			if (unlikely(out_next == out_end))
+				return LIBDEFLATE_INSUFFICIENT_SPACE;
+			*out_next++ = entry >> HUFFDEC_LITERAL2_SHIFT;
+			length = (entry >> 16) & SHORT_LENSYM_BASE_MASK;
+		} else {
+			length = entry >> 16;
+		}
+		STATIC_ASSERT(LENGTH_MAXBITS < 32);
+		length += EXTRACT_VARBITS8(saved_bitbuf, entry) >>
+			  ((entry >> 8) & 0x1F);
+		if (unlikely(length > out_end - out_next))
+			return LIBDEFLATE_INSUFFICIENT_SPACE;
+
+		if (!CAN_CONSUME(LENGTH_MAXBITS + OFFSET_MAXBITS))
+			REFILL_BITS();
+		entry = d->offset_decode_table[bitbuf & BITMASK(OFFSET_TABLEBITS)];
+		if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
+			bitbuf >>= OFFSET_TABLEBITS;
+			bitsleft -= OFFSET_TABLEBITS;
+			entry = d->offset_decode_table[(entry >> 16) +
+					EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x1F)];
+			if (!CAN_CONSUME(OFFSET_MAXBITS))
+				REFILL_BITS();
+		}
+		offset = entry >> 16;
+		STATIC_ASSERT(OFFSET_MAXBITS < 32);
+		offset += EXTRACT_VARBITS8(bitbuf, entry) >>
+			  ((entry >> 8) & 0x1F);
+		bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+		bitsleft -= entry;
+
+		SAFETY_CHECK(offset <= out_next - (const u8 *)out);
+		src = out_next - offset;
+		dst = out_next;
+		out_next += length;
+
+		STATIC_ASSERT(DEFLATE_MIN_MATCH_LEN == 3);
+		*dst++ = *src++;
+		*dst++ = *src++;
+		do {
+			*dst++ = *src++;
+		} while (dst < out_next);
+	}
+
+block_done:
+	
+
+	if (!is_final_block)
+		goto next_block;
+
+	
+
+	bitsleft = (u8)bitsleft;
+
+	
+	SAFETY_CHECK(overread_count <= (bitsleft >> 3));
+
+	
+	if (actual_in_nbytes_ret) {
+		
+		in_next -= (bitsleft >> 3) - overread_count;
+
+		*actual_in_nbytes_ret = in_next - (u8 *)in;
+	}
+
+	
+	if (actual_out_nbytes_ret) {
+		*actual_out_nbytes_ret = out_next - (u8 *)out;
+	} else {
+		if (out_next != out_end)
+			return LIBDEFLATE_SHORT_OUTPUT;
+	}
+	return LIBDEFLATE_SUCCESS;
+}
+
+#undef SUFFIX
+#undef ATTRIBUTES
+#undef EXTRACT_VARBITS
+#undef EXTRACT_VARBITS8
+#undef COPY_MATCH
+
+
+#  if HAVE_NEON_NATIVE
+#    define DEFAULT_IMPL	deflate_decompress_neon
+#  else
+static inline decompress_func_t
+arch_select_decompress_func(void)
+{
+	if (HAVE_NEON(get_arm_cpu_features()))
+		return deflate_decompress_neon;
+	return NULL;
+}
+#    define arch_select_decompress_func	arch_select_decompress_func
+#  endif
+#endif 
+
+#endif 
+
+#endif
+
+#ifndef DEFAULT_IMPL
+#  define SUFFIX _default
+#  undef ATTRIBUTES
+#  undef EXTRACT_VARBITS
+#  undef EXTRACT_VARBITS8
+#  undef COPY_MATCH
+/* #  include "decompress_template.h" */
+
+
+
+
+#ifndef ATTRIBUTES
+#  define ATTRIBUTES
+#endif
+
+#ifndef EXTRACT_VARBITS
+#  define EXTRACT_VARBITS(word, count)	((u32)(word) & (((u32)1 << (count)) - 1))
+#endif
+#ifndef EXTRACT_VARBITS8
+#  define EXTRACT_VARBITS8(word, count)	((u32)(word) & (((u32)1 << ((count) & 0x1F)) - 1))
+#endif
+
+
+static NOINLINE ATTRIBUTES void
+ADD_SUFFIX(fill_compound_litlen_entries)(u32 * restrict decode_table,
+					 const u32 * restrict short_lits,
+					 const struct litlen_compound_syms * restrict cs,
+					 unsigned total_cw_len)
+{
+	const unsigned min_lit_cw_len = cs->min_lit_cw_len;
+	const unsigned min_lensym_cw_len = cs->min_lensym_cw_len;
+	unsigned len1;
+
+	STATIC_ASSERT(FIRST_SHORT_LENSYM == DEFLATE_FIRST_LEN_SYM);
+	STATIC_ASSERT(ARRAY_LEN(cs->lit_start) == SHORT_LIT_MAX_CW_LEN + 1);
+	STATIC_ASSERT(ARRAY_LEN(cs->lit_end) == SHORT_LIT_MAX_CW_LEN + 1);
+	STATIC_ASSERT(ARRAY_LEN(cs->lensym_start) == SHORT_LIT_MAX_CW_LEN + 1);
+	STATIC_ASSERT(ARRAY_LEN(cs->lensym_end) == SHORT_LIT_MAX_CW_LEN + 1);
+	STATIC_ASSERT(HUFFDEC_LITERAL2_SHIFT == HUFFDEC_LITERAL1_SHIFT + 8);
+	STATIC_ASSERT(HUFFDEC_LIT_LENGTH == HUFFDEC_END_OF_BLOCK);
+	STATIC_ASSERT(((HUFFDEC_LIT_LENGTH >> 8) & 0x1F) == 0);
+	STATIC_ASSERT((SHORT_LIT_CODEWORD_MASK &
+		       (HUFFDEC_LITERAL1_MASK | HUFFDEC_LITERAL2_MASK)) == 0);
+	STATIC_ASSERT(((HUFFDEC_LITERAL1_MASK | HUFFDEC_LITERAL2_MASK) &
+		       (HUFFDEC_LITERAL | HUFFDEC_SUBTABLE_POINTER |
+			HUFFDEC_END_OF_BLOCK | HUFFDEC_DOUBLE_LITERAL |
+			0xFF)) == 0);
+	STATIC_ASSERT((HUFFDEC_LITERAL1_MASK & HUFFDEC_LITERAL2_MASK) == 0);
+	STATIC_ASSERT((HUFFDEC_LITERAL2_MASK &
+		       (SHORT_LENSYM_BASE_MASK << 16)) == 0);
+	STATIC_ASSERT(1 + SHORT_LENSYM_MAX_MATCH_LEN <= DEFLATE_MAX_MATCH_LEN);
+	ASSERT(min_lit_cw_len >= 1 && total_cw_len <= LITLEN_TABLEBITS);
+
+	
+	if (total_cw_len >= 2 * min_lit_cw_len) {
+		for (len1 = min_lit_cw_len;
+		     len1 <= total_cw_len - min_lit_cw_len; len1++) {
+			unsigned len2 = total_cw_len - len1;
+			unsigned s1 = cs->lit_start[len1];
+			unsigned e1 = cs->lit_end[len1];
+			unsigned i2, e2 = cs->lit_end[len2];
+
+			if (s1 >= e1)
+				continue;
+			for (i2 = cs->lit_start[len2]; i2 < e2; i2++) {
+				u32 lit2 = short_lits[i2];
+				u32 *dst = &decode_table[
+					(lit2 & SHORT_LIT_CODEWORD_MASK) << len1];
+				u32 base = HUFFDEC_LITERAL |
+					   HUFFDEC_DOUBLE_LITERAL |
+					   ((lit2 & ~SHORT_LIT_CODEWORD_MASK) <<
+					    (HUFFDEC_LITERAL2_SHIFT -
+					     HUFFDEC_LITERAL1_SHIFT)) |
+					   total_cw_len;
+				unsigned i1;
+
+				for (i1 = s1; i1 < e1; i1++) {
+					u32 lit1 = short_lits[i1];
+
+					dst[lit1 & SHORT_LIT_CODEWORD_MASK] =
+						base |
+						(lit1 & ~SHORT_LIT_CODEWORD_MASK);
+				}
+			}
+		}
+	}
+
+	
+	if (total_cw_len >= min_lit_cw_len + min_lensym_cw_len) {
+		for (len1 = min_lit_cw_len;
+		     len1 <= total_cw_len - min_lensym_cw_len; len1++) {
+			unsigned len2 = total_cw_len - len1;
+			unsigned s1 = cs->lit_start[len1];
+			unsigned e1 = cs->lit_end[len1];
+			unsigned i2, e2 = cs->lensym_end[len2];
+
+			if (s1 >= e1)
+				continue;
+			for (i2 = cs->lensym_start[len2]; i2 < e2; i2++) {
+				u32 *dst = &decode_table[
+					(unsigned)cs->short_lensym_cw[i2] << len1];
+				u32 base = HUFFDEC_LIT_LENGTH |
+					   (cs->short_lensym_res[i2] +
+					    (total_cw_len << 8) + total_cw_len);
+				unsigned i1;
+
+				for (i1 = s1; i1 < e1; i1++) {
+					u32 lit1 = short_lits[i1];
+
+					dst[lit1 & SHORT_LIT_CODEWORD_MASK] =
+						base |
+						((lit1 & ~SHORT_LIT_CODEWORD_MASK) <<
+						 (HUFFDEC_LITERAL2_SHIFT -
+						  HUFFDEC_LITERAL1_SHIFT));
+				}
+			}
+		}
+	}
+}
+
+
+static ATTRIBUTES bool
+ADD_SUFFIX(build_decode_table)(u32 decode_table[],
+			       const u8 lens[],
+			       const unsigned num_syms,
+			       const u32 decode_results[],
+			       unsigned table_bits,
+			       unsigned max_codeword_len,
+			       u16 *sorted_syms,
+			       unsigned *table_bits_ret,
+			       bool allow_compound)
+{
+	union {
+		u16 c[4];
+		u64 w;
+	} part_counts[DEFLATE_MAX_CODEWORD_LEN + 1];
+	
+	u16 len_counts[DEFLATE_MAX_CODEWORD_LEN + 1] = { 0 };
+	const unsigned part_len = num_syms / 4;
+	unsigned sym;		
+	unsigned codeword;	
+	unsigned len;		
+	unsigned count;		
+	u32 codespace_used;	
+	unsigned cur_table_end; 
+	unsigned subtable_prefix; 
+	unsigned subtable_start;  
+	unsigned subtable_bits;   
+	struct litlen_compound_syms cs;
+	u32 *short_lits = NULL;
+	unsigned num_short_lits = 0;
+	unsigned num_short_lensyms = 0;
+	unsigned min_compound_cw_len = LITLEN_TABLEBITS + 1;
+	unsigned max_short_lit_cw_len = 0;
+	unsigned max_short_lensym_cw_len = 0;
+
+	ASSERT(!allow_compound || table_bits_ret != NULL);
+
+	
+	memset(part_counts, 0, sizeof(part_counts));
+	for (sym = 0; sym < part_len; sym++) {
+		part_counts[lens[0 * part_len + sym]].c[0]++;
+		part_counts[lens[1 * part_len + sym]].c[1]++;
+		part_counts[lens[2 * part_len + sym]].c[2]++;
+		part_counts[lens[3 * part_len + sym]].c[3]++;
+	}
+	for (sym = 4 * part_len; sym < num_syms; sym++)
+		part_counts[lens[sym]].c[3]++;
+
+	
+	while (max_codeword_len > 1 && part_counts[max_codeword_len].w == 0)
+		max_codeword_len--;
+
+	
+	STATIC_ASSERT(sizeof(codespace_used) == 4);
+	STATIC_ASSERT(UINT32_MAX / (1U << (DEFLATE_MAX_CODEWORD_LEN - 1)) >=
+		      DEFLATE_MAX_NUM_SYMS);
+	codespace_used = 0;
+	{
+		unsigned a = part_counts[0].c[0];
+		unsigned b = part_counts[0].c[1];
+		unsigned c = part_counts[0].c[2];
+		unsigned d = part_counts[0].c[3];
+
+		part_counts[0].c[0] = 0;
+		part_counts[0].c[1] = a;
+		part_counts[0].c[2] = a + b;
+		part_counts[0].c[3] = a + b + c;
+		len_counts[0] = a + b + c + d;
+		count = len_counts[0];
+	}
+	for (len = 1; len <= max_codeword_len; len++) {
+		unsigned a = part_counts[len].c[0];
+		unsigned b = part_counts[len].c[1];
+		unsigned c = part_counts[len].c[2];
+		unsigned d = part_counts[len].c[3];
+
+		part_counts[len].c[0] = count;
+		part_counts[len].c[1] = count + a;
+		part_counts[len].c[2] = count + a + b;
+		part_counts[len].c[3] = count + a + b + c;
+		len_counts[len] = a + b + c + d;
+		count += len_counts[len];
+		codespace_used = (codespace_used << 1) + len_counts[len];
+	}
+
+	
+	for (sym = 0; sym < part_len; sym++) {
+		sorted_syms[part_counts[lens[0 * part_len + sym]].c[0]++] =
+			0 * part_len + sym;
+		sorted_syms[part_counts[lens[1 * part_len + sym]].c[1]++] =
+			1 * part_len + sym;
+		sorted_syms[part_counts[lens[2 * part_len + sym]].c[2]++] =
+			2 * part_len + sym;
+		sorted_syms[part_counts[lens[3 * part_len + sym]].c[3]++] =
+			3 * part_len + sym;
+	}
+	for (sym = 4 * part_len; sym < num_syms; sym++)
+		sorted_syms[part_counts[lens[sym]].c[3]++] = sym;
+	sorted_syms += len_counts[0]; 
+
+	
+
+	
+
+	
+	if (unlikely(codespace_used > (1U << max_codeword_len)))
+		return false;
+
+	
+	if (unlikely(codespace_used < (1U << max_codeword_len))) {
+		u32 entry;
+		unsigned i;
+
+		
+		if (codespace_used == 0) {
+			sym = 0; 
+		} else {
+			
+			if (max_codeword_len != 1)
+				return false;
+			sym = sorted_syms[0];
+		}
+		ASSERT(max_codeword_len == 1);
+		if (table_bits_ret != NULL) {
+			table_bits = 1;
+			*table_bits_ret = 1;
+		}
+		entry = make_decode_table_entry(decode_results, sym, 1);
+		for (i = 0; i < (1U << table_bits); i++)
+			decode_table[i] = entry;
+		return true;
+	}
+
+	
+	codeword = 0;
+	len = 1;
+	while ((count = len_counts[len]) == 0)
+		len++;
+	if (table_bits_ret != NULL) {
+		ASSERT(table_bits <= LITLEN_TABLEBITS);
+
+		if (allow_compound) {
+			
+			unsigned sym_idx = 0;
+			unsigned max_l = MIN(max_codeword_len, table_bits - 1);
+			u32 lit_cw_len_mask = 0;
+			u32 lensym_cw_len_mask = 0;
+			unsigned min_lit_cw_len = LITLEN_TABLEBITS + 1;
+			unsigned min_lensym_cw_len = LITLEN_TABLEBITS + 1;
+			unsigned min_second_cw_len;
+			unsigned l;
+
+			ASSERT(table_bits == LITLEN_TABLEBITS);
+			for (l = len; l <= max_l; l++) {
+				unsigned c = len_counts[l];
+
+				if (c != 0) {
+					unsigned e = sym_idx + c;
+
+					if (sorted_syms[sym_idx] <
+					    DEFLATE_NUM_LITERALS)
+						lit_cw_len_mask |= 1U << l;
+					while (e > sym_idx &&
+					       sorted_syms[e - 1] >
+					       LAST_SHORT_LENSYM)
+						e--;
+					if (e > sym_idx &&
+					    sorted_syms[e - 1] >=
+					    FIRST_SHORT_LENSYM)
+						lensym_cw_len_mask |= 1U << l;
+					sym_idx += c;
+				}
+			}
+			if (lit_cw_len_mask != 0)
+				min_lit_cw_len = bsf32(lit_cw_len_mask);
+			if (lensym_cw_len_mask != 0)
+				min_lensym_cw_len = bsf32(lensym_cw_len_mask);
+			min_second_cw_len = MIN(min_lit_cw_len,
+						min_lensym_cw_len);
+
+			
+			if (lit_cw_len_mask != 0 &&
+			    min_lit_cw_len + min_second_cw_len <= table_bits) {
+				if (max_codeword_len < table_bits) {
+					
+					u32 second_mask = lit_cw_len_mask |
+							  lensym_cw_len_mask;
+					unsigned min_table_bits =
+						max_codeword_len;
+					u32 m = lit_cw_len_mask;
+
+					do {
+						unsigned l1 = bsf32(m);
+						u32 partner_mask;
+
+						if (l1 + min_second_cw_len >
+						    table_bits)
+							break;
+						partner_mask =
+							second_mask &
+							((2U << (table_bits - l1)) - 1);
+						ASSERT(partner_mask != 0);
+						min_table_bits =
+							MAX(min_table_bits,
+							    l1 + bsr32(partner_mask));
+						m &= m - 1;
+					} while (m != 0);
+					table_bits = min_table_bits;
+				}
+				
+				min_compound_cw_len =
+					min_lit_cw_len + min_second_cw_len;
+				max_short_lit_cw_len =
+					table_bits - min_second_cw_len;
+				if (lensym_cw_len_mask != 0 &&
+				    min_lit_cw_len + min_lensym_cw_len <=
+				    table_bits)
+					max_short_lensym_cw_len =
+						table_bits - min_lit_cw_len;
+				ASSERT(max_short_lensym_cw_len <=
+				       max_short_lit_cw_len);
+				ASSERT(max_short_lit_cw_len <=
+				       SHORT_LIT_MAX_CW_LEN);
+				ASSERT(max_short_lensym_cw_len <=
+				       SHORT_LIT_MAX_CW_LEN);
+				short_lits =
+					&decode_table[1U << LITLEN_TABLEBITS];
+				cs.min_lit_cw_len = min_lit_cw_len;
+				cs.min_lensym_cw_len = min_lensym_cw_len;
+				memset(cs.lit_start, 0, sizeof(cs.lit_start));
+				memset(cs.lit_end, 0, sizeof(cs.lit_end));
+				memset(cs.lensym_start, 0,
+				       sizeof(cs.lensym_start));
+				memset(cs.lensym_end, 0, sizeof(cs.lensym_end));
+			} else {
+				
+				table_bits = MIN(LITLEN_SMALL_TABLEBITS,
+						 max_codeword_len);
+			}
+		} else {
+			ASSERT(table_bits <= LITLEN_SMALL_TABLEBITS);
+			table_bits = MIN(table_bits, max_codeword_len);
+		}
+		*table_bits_ret = table_bits;
+	}
+	cur_table_end = 1U << len;
+	while (len <= table_bits) {
+		if (len <= max_short_lit_cw_len)
+			cs.lit_start[len] = num_short_lits;
+		if (len <= max_short_lensym_cw_len)
+			cs.lensym_start[len] = num_short_lensyms;
+
+		
+		do {
+			unsigned bit;
+			u32 entry;
+
+			
+			sym = *sorted_syms++;
+			entry = make_decode_table_entry(decode_results, sym, len);
+			decode_table[codeword] = entry;
+			if (len <= max_short_lit_cw_len) {
+				if (sym < DEFLATE_NUM_LITERALS) {
+					ASSERT(codeword <= SHORT_LIT_CODEWORD_MASK);
+					ASSERT(num_short_lits < DEFLATE_NUM_LITERALS);
+					short_lits[num_short_lits++] =
+						MAKE_SHORT_LIT(sym, codeword);
+				} else if (len <= max_short_lensym_cw_len &&
+					   sym >= FIRST_SHORT_LENSYM &&
+					   sym <= LAST_SHORT_LENSYM) {
+					ASSERT(codeword <= SHORT_LIT_CODEWORD_MASK);
+					ASSERT(num_short_lensyms <
+					       MAX_NUM_SHORT_LENSYMS);
+					ASSERT((decode_results[sym] >> 16) <=
+					       SHORT_LENSYM_BASE_MASK);
+					ASSERT((decode_results[sym] & 0xFFFF) <= 4);
+					cs.short_lensym_res[num_short_lensyms] =
+						decode_results[sym];
+					cs.short_lensym_cw[num_short_lensyms] =
+						(u16)codeword;
+					num_short_lensyms++;
+				}
+			}
+
+			if (codeword == cur_table_end - 1) {
+				
+				if (len <= max_short_lit_cw_len)
+					cs.lit_end[len] = num_short_lits;
+				if (len <= max_short_lensym_cw_len)
+					cs.lensym_end[len] = num_short_lensyms;
+				if (len >= min_compound_cw_len)
+					ADD_SUFFIX(fill_compound_litlen_entries)(
+							decode_table,
+							short_lits, &cs, len);
+				for (; len < table_bits; len++) {
+					memcpy(&decode_table[cur_table_end],
+					       decode_table,
+					       cur_table_end *
+						sizeof(decode_table[0]));
+					cur_table_end <<= 1;
+					if (len + 1 >= min_compound_cw_len)
+						ADD_SUFFIX(fill_compound_litlen_entries)(
+							decode_table,
+							short_lits, &cs,
+							len + 1);
+				}
+				return true;
+			}
+			
+			bit = 1U << bsr32(codeword ^ (cur_table_end - 1));
+			codeword &= bit - 1;
+			codeword |= bit;
+		} while (--count);
+
+		
+		if (len <= max_short_lit_cw_len)
+			cs.lit_end[len] = num_short_lits;
+		if (len <= max_short_lensym_cw_len)
+			cs.lensym_end[len] = num_short_lensyms;
+		if (len >= min_compound_cw_len)
+			ADD_SUFFIX(fill_compound_litlen_entries)(decode_table,
+								 short_lits,
+								 &cs, len);
+
+		
+		for (;;) {
+			if (++len <= table_bits) {
+				memcpy(&decode_table[cur_table_end],
+				       decode_table,
+				       cur_table_end * sizeof(decode_table[0]));
+				cur_table_end <<= 1;
+			}
+			count = len_counts[len];
+			if (count != 0)
+				break;
+			if (len <= table_bits && len >= min_compound_cw_len)
+				ADD_SUFFIX(fill_compound_litlen_entries)(
+						decode_table, short_lits, &cs,
+						len);
+		}
+	}
+
+	
+	cur_table_end = 1U << table_bits;
+	subtable_prefix = -1;
+	subtable_start = 0;
+	for (;;) {
+		u32 entry;
+		unsigned i;
+		unsigned stride;
+		unsigned bit;
+
+		
+		if ((codeword & ((1U << table_bits) - 1)) != subtable_prefix) {
+			subtable_prefix = (codeword & ((1U << table_bits) - 1));
+			subtable_start = cur_table_end;
+			
+			subtable_bits = len - table_bits;
+			codespace_used = count;
+			while (codespace_used < (1U << subtable_bits)) {
+				subtable_bits++;
+				codespace_used = (codespace_used << 1) +
+					len_counts[table_bits + subtable_bits];
+			}
+			cur_table_end = subtable_start + (1U << subtable_bits);
+
+			
+			decode_table[subtable_prefix] =
+				((u32)subtable_start << 16) |
+				HUFFDEC_EXCEPTIONAL |
+				HUFFDEC_SUBTABLE_POINTER |
+				(subtable_bits << 8) | table_bits;
+		}
+
+		
+		entry = make_decode_table_entry(decode_results, *sorted_syms++,
+						len - table_bits);
+		i = subtable_start + (codeword >> table_bits);
+		stride = 1U << (len - table_bits);
+		do {
+			decode_table[i] = entry;
+			i += stride;
+		} while (i < cur_table_end);
+
+		
+		if (codeword == (1U << len) - 1) 
+			return true;
+		bit = 1U << bsr32(codeword ^ ((1U << len) - 1));
+		codeword &= bit - 1;
+		codeword |= bit;
+		count--;
+		while (count == 0)
+			count = len_counts[++len];
+	}
+}
+
+
+static ATTRIBUTES bool
+ADD_SUFFIX(build_precode_decode_table)(struct libdeflate_decompressor *d)
+{
+	
+	STATIC_ASSERT(PRECODE_TABLEBITS == 7 && PRECODE_ENOUGH == 128);
+
+	STATIC_ASSERT(ARRAY_LEN(precode_decode_results) ==
+		      DEFLATE_NUM_PRECODE_SYMS);
+	STATIC_ASSERT(DEFLATE_MAX_PRE_CODEWORD_LEN < DECOMPRESS_BITBUF_NBITS);
+
+	return ADD_SUFFIX(build_decode_table)(d->u.l.precode_decode_table,
+					      d->u.precode_lens,
+					      DEFLATE_NUM_PRECODE_SYMS,
+					      precode_decode_results,
+					      PRECODE_TABLEBITS,
+					      DEFLATE_MAX_PRE_CODEWORD_LEN,
+					      d->sorted_syms,
+					      NULL,
+					      false);
+}
+
+
+static ATTRIBUTES bool
+ADD_SUFFIX(build_litlen_decode_table)(struct libdeflate_decompressor *d,
+				      unsigned num_litlen_syms,
+				      bool allow_compound)
+{
+	
+	STATIC_ASSERT(LITLEN_TABLEBITS == 12 && LITLEN_ENOUGH == 4382);
+	STATIC_ASSERT(LITLEN_SMALL_TABLEBITS == 11 && 2342 <= LITLEN_ENOUGH);
+	
+	STATIC_ASSERT(LITLEN_ENOUGH - (1U << LITLEN_TABLEBITS) >=
+		      DEFLATE_NUM_LITERALS);
+
+	STATIC_ASSERT(ARRAY_LEN(litlen_decode_results) ==
+		      DEFLATE_NUM_LITLEN_SYMS);
+	STATIC_ASSERT(LENGTH_MAXBITS < DECOMPRESS_BITBUF_NBITS);
+
+	
+	STATIC_ASSERT((DEFLATE_MAX_LITLEN_CODEWORD_LEN << 8) <
+		      HUFFDEC_DOUBLE_LITERAL);
+
+	return ADD_SUFFIX(build_decode_table)(d->u.litlen_decode_table,
+					      d->u.l.lens,
+					      num_litlen_syms,
+					      litlen_decode_results,
+					      allow_compound ?
+						LITLEN_TABLEBITS :
+						LITLEN_SMALL_TABLEBITS,
+					      DEFLATE_MAX_LITLEN_CODEWORD_LEN,
+					      d->sorted_syms,
+					      &d->litlen_tablebits,
+					      allow_compound);
+}
+
+
+static ATTRIBUTES bool
+ADD_SUFFIX(build_offset_decode_table)(struct libdeflate_decompressor *d,
+				      unsigned num_litlen_syms,
+				      unsigned num_offset_syms)
+{
+	
+	STATIC_ASSERT(OFFSET_TABLEBITS == 8 && OFFSET_ENOUGH == 402);
+
+	STATIC_ASSERT(ARRAY_LEN(offset_decode_results) ==
+		      DEFLATE_NUM_OFFSET_SYMS);
+	STATIC_ASSERT(OFFSET_MAXBITS < DECOMPRESS_BITBUF_NBITS);
+
+	return ADD_SUFFIX(build_decode_table)(d->offset_decode_table,
+					      d->u.l.lens + num_litlen_syms,
+					      num_offset_syms,
+					      offset_decode_results,
+					      OFFSET_TABLEBITS,
+					      DEFLATE_MAX_OFFSET_CODEWORD_LEN,
+					      d->sorted_syms,
+					      NULL,
+					      false);
+}
+
+
+static forceinline ATTRIBUTES enum fastloop_result
+ADD_SUFFIX(decompress_fastloop_body)(struct libdeflate_decompressor * restrict d,
+				     struct fastloop_ctx * restrict ctx,
+				     const u8 * const in_fastloop_end,
+				     u8 * const out_fastloop_end,
+				     const u32 litlen_tablemask,
+				     const bool check_offset)
+{
+	const u8 * restrict in_next = ctx->in_next;
+	u8 * restrict out_next = ctx->out_next;
+	bitbuf_t bitbuf = ctx->bitbuf;
+	bitbuf_t saved_bitbuf;
+	u32 bitsleft = ctx->bitsleft;
+	u32 entry;
+
+	
+	REFILL_BITS_IN_FASTLOOP();
+	entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+	do {
+		u32 length, offset;
+		const u8 *src;
+		u8 *dst;
+
+		
+		saved_bitbuf = bitbuf;
+		bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+		bitsleft -= entry; 
+
+		
+		if (entry & HUFFDEC_LITERAL) {
+			
+			if (
+			    CAN_CONSUME_AND_THEN_PRELOAD(2 * LITLEN_TABLEBITS +
+							 LENGTH_MAXBITS,
+							 OFFSET_TABLEBITS) &&
+			    
+			    CAN_CONSUME_AND_THEN_PRELOAD(2 * LITLEN_TABLEBITS +
+							 DEFLATE_MAX_LITLEN_CODEWORD_LEN,
+							 LITLEN_TABLEBITS)) {
+				
+				WRITE_FASTLOOP_LITERALS(entry);
+				entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+				saved_bitbuf = bitbuf;
+				bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+				bitsleft -= entry;
+				if (entry & HUFFDEC_LITERAL) {
+					
+					WRITE_FASTLOOP_LITERALS(entry);
+					entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+					saved_bitbuf = bitbuf;
+					bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+					bitsleft -= entry;
+					if (entry & HUFFDEC_LITERAL) {
+						
+						WRITE_FASTLOOP_LITERALS(entry);
+						entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+						REFILL_BITS_IN_FASTLOOP();
+						continue;
+					}
+				}
+			} else {
+				
+				STATIC_ASSERT(CAN_CONSUME_AND_THEN_PRELOAD(
+						LITLEN_TABLEBITS, LITLEN_TABLEBITS));
+				WRITE_FASTLOOP_LITERALS(entry);
+				entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+				REFILL_BITS_IN_FASTLOOP();
+				continue;
+			}
+		}
+
+		
+		if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
+			
+
+			if (unlikely(entry & HUFFDEC_END_OF_BLOCK))
+				goto block_done;
+
+			
+			entry = d->u.litlen_decode_table[(entry >> 16) +
+				EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x1F)];
+			saved_bitbuf = bitbuf;
+			bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+			bitsleft -= entry;
+
+			
+			if (!CAN_CONSUME_AND_THEN_PRELOAD(DEFLATE_MAX_LITLEN_CODEWORD_LEN,
+							  LITLEN_TABLEBITS) ||
+			    !CAN_CONSUME_AND_THEN_PRELOAD(LENGTH_MAXBITS,
+							  OFFSET_TABLEBITS))
+				REFILL_BITS_IN_FASTLOOP();
+			if (entry & HUFFDEC_LITERAL) {
+				
+				u32 lit = entry >> HUFFDEC_LITERAL1_SHIFT;
+
+				entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+				REFILL_BITS_IN_FASTLOOP();
+				*out_next++ = lit;
+				continue;
+			}
+			if (unlikely(entry & HUFFDEC_END_OF_BLOCK))
+				goto block_done;
+			
+			ASSERT(!(entry & HUFFDEC_LIT_LENGTH));
+		}
+
+		
+		{
+			u32 has_lit = (entry >> HUFFDEC_LIT_LENGTH_SHIFT) & 1;
+
+			*out_next = (u8)(entry >> HUFFDEC_LITERAL2_SHIFT);
+			out_next += has_lit;
+			length = (entry >> 16) &
+				 ((has_lit - 1U) | SHORT_LENSYM_BASE_MASK);
+		}
+		STATIC_ASSERT(LENGTH_MAXBITS < 32);
+		STATIC_ASSERT(LITLEN_TABLEBITS + 4 <= LENGTH_MAXFASTBITS);
+		length += EXTRACT_VARBITS8(saved_bitbuf, entry) >>
+			  ((entry >> 8) & 0x1F);
+
+		
+		STATIC_ASSERT(CAN_CONSUME_AND_THEN_PRELOAD(LENGTH_MAXFASTBITS,
+							   OFFSET_TABLEBITS));
+		entry = d->offset_decode_table[bitbuf & BITMASK(OFFSET_TABLEBITS)];
+		if (CAN_CONSUME_AND_THEN_PRELOAD(OFFSET_MAXBITS,
+						 LITLEN_TABLEBITS)) {
+			
+			if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
+				
+				if (unlikely((u8)bitsleft < OFFSET_MAXBITS +
+					     LITLEN_TABLEBITS - PRELOAD_SLACK))
+					REFILL_BITS_IN_FASTLOOP();
+				bitbuf >>= OFFSET_TABLEBITS;
+				bitsleft -= OFFSET_TABLEBITS;
+				entry = d->offset_decode_table[(entry >> 16) +
+					EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x1F)];
+			} else if (unlikely((u8)bitsleft < OFFSET_MAXFASTBITS +
+					    LITLEN_TABLEBITS - PRELOAD_SLACK))
+				REFILL_BITS_IN_FASTLOOP();
+		} else {
+			
+			REFILL_BITS_IN_FASTLOOP();
+			if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
+				
+				bitbuf >>= OFFSET_TABLEBITS;
+				bitsleft -= OFFSET_TABLEBITS;
+				entry = d->offset_decode_table[(entry >> 16) +
+					EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x1F)];
+				REFILL_BITS_IN_FASTLOOP();
+				
+				STATIC_ASSERT(CAN_CONSUME(
+					OFFSET_MAXBITS - OFFSET_TABLEBITS));
+			} else {
+				
+				STATIC_ASSERT(CAN_CONSUME(OFFSET_MAXFASTBITS));
+			}
+		}
+		saved_bitbuf = bitbuf;
+		bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+		bitsleft -= entry; 
+		offset = entry >> 16;
+		STATIC_ASSERT(OFFSET_MAXBITS < 32);
+		offset += EXTRACT_VARBITS8(saved_bitbuf, entry) >>
+			  ((entry >> 8) & 0x1F);
+
+		
+		STATIC_ASSERT(24577 + BITMASK(DEFLATE_MAX_EXTRA_OFFSET_BITS) ==
+			      DEFLATE_MAX_MATCH_OFFSET);
+		if (check_offset) {
+			FASTLOOP_SAFETY_CHECK(offset <= out_next - ctx->out);
+		} else {
+			ASSERT(offset >= 1 &&
+			       offset <= DEFLATE_MAX_MATCH_OFFSET);
+			ASSERT(out_next - ctx->out >= DEFLATE_MAX_MATCH_OFFSET);
+		}
+		src = out_next - offset;
+		dst = out_next;
+		out_next += length;
+
+		
+		if (!CAN_CONSUME_AND_THEN_PRELOAD(
+			MAX(OFFSET_MAXBITS - OFFSET_TABLEBITS,
+			    OFFSET_MAXFASTBITS),
+			LITLEN_TABLEBITS) &&
+		    unlikely((u8)bitsleft < LITLEN_TABLEBITS - PRELOAD_SLACK))
+			REFILL_BITS_IN_FASTLOOP();
+		entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+		REFILL_BITS_IN_FASTLOOP();
+
+		
+#ifdef COPY_MATCH
+		COPY_MATCH(dst, src, offset, out_next);
+#else
+		STATIC_ASSERT(FASTLOOP_MAX_MATCH_OVERRUN >= 5 * WORDBYTES - 1);
+		if (UNALIGNED_ACCESS_IS_FAST && offset >= WORDBYTES) {
+			store_word_unaligned(load_word_unaligned(src), dst);
+			src += WORDBYTES;
+			dst += WORDBYTES;
+			store_word_unaligned(load_word_unaligned(src), dst);
+			src += WORDBYTES;
+			dst += WORDBYTES;
+			store_word_unaligned(load_word_unaligned(src), dst);
+			src += WORDBYTES;
+			dst += WORDBYTES;
+			store_word_unaligned(load_word_unaligned(src), dst);
+			src += WORDBYTES;
+			dst += WORDBYTES;
+			store_word_unaligned(load_word_unaligned(src), dst);
+			src += WORDBYTES;
+			dst += WORDBYTES;
+			while (dst < out_next) {
+				store_word_unaligned(load_word_unaligned(src), dst);
+				src += WORDBYTES;
+				dst += WORDBYTES;
+				store_word_unaligned(load_word_unaligned(src), dst);
+				src += WORDBYTES;
+				dst += WORDBYTES;
+				store_word_unaligned(load_word_unaligned(src), dst);
+				src += WORDBYTES;
+				dst += WORDBYTES;
+				store_word_unaligned(load_word_unaligned(src), dst);
+				src += WORDBYTES;
+				dst += WORDBYTES;
+				store_word_unaligned(load_word_unaligned(src), dst);
+				src += WORDBYTES;
+				dst += WORDBYTES;
+			}
+		} else if (UNALIGNED_ACCESS_IS_FAST && offset == 1) {
+			machine_word_t v;
+			
+			v = (machine_word_t)0x0101010101010101 * src[0];
+			store_word_unaligned(v, dst);
+			dst += WORDBYTES;
+			store_word_unaligned(v, dst);
+			dst += WORDBYTES;
+			store_word_unaligned(v, dst);
+			dst += WORDBYTES;
+			store_word_unaligned(v, dst);
+			dst += WORDBYTES;
+			while (dst < out_next) {
+				store_word_unaligned(v, dst);
+				dst += WORDBYTES;
+				store_word_unaligned(v, dst);
+				dst += WORDBYTES;
+				store_word_unaligned(v, dst);
+				dst += WORDBYTES;
+				store_word_unaligned(v, dst);
+				dst += WORDBYTES;
+			}
+		} else if (UNALIGNED_ACCESS_IS_FAST) {
+			
+			machine_word_t v = load_word_unaligned(src);
+
+			store_word_unaligned(v, dst);
+			dst += offset;
+			store_word_unaligned(v, dst);
+			dst += offset;
+			do {
+				store_word_unaligned(v, dst);
+				dst += offset;
+				store_word_unaligned(v, dst);
+				dst += offset;
+			} while (dst < out_next);
+		} else {
+			*dst++ = *src++;
+			*dst++ = *src++;
+			do {
+				*dst++ = *src++;
+			} while (dst < out_next);
+		}
+#endif 
+	} while (in_next < in_fastloop_end && out_next < out_fastloop_end);
+
+	ctx->in_next = in_next;
+	ctx->out_next = out_next;
+	ctx->bitbuf = bitbuf;
+	ctx->bitsleft = bitsleft;
+	return FASTLOOP_BLOCK_NOT_DONE;
+
+block_done:
+	ctx->in_next = in_next;
+	ctx->out_next = out_next;
+	ctx->bitbuf = bitbuf;
+	ctx->bitsleft = bitsleft;
+	return FASTLOOP_BLOCK_DONE;
+}
+
+static NOINLINE ATTRIBUTES enum fastloop_result
+ADD_SUFFIX(decompress_fastloop_checked)(struct libdeflate_decompressor * restrict d,
+					struct fastloop_ctx * restrict ctx,
+					const u8 * const in_fastloop_end,
+					u8 * const out_fastloop_end,
+					const u32 litlen_tablemask)
+{
+	return ADD_SUFFIX(decompress_fastloop_body)(d, ctx, in_fastloop_end,
+						    out_fastloop_end,
+						    litlen_tablemask, true);
+}
+
+static NOINLINE ATTRIBUTES enum fastloop_result
+ADD_SUFFIX(decompress_fastloop_unchecked)(struct libdeflate_decompressor * restrict d,
+					  struct fastloop_ctx * restrict ctx,
+					  const u8 * const in_fastloop_end,
+					  u8 * const out_fastloop_end,
+					  const u32 litlen_tablemask)
+{
+	return ADD_SUFFIX(decompress_fastloop_body)(d, ctx, in_fastloop_end,
+						    out_fastloop_end,
+						    litlen_tablemask, false);
+}
+
+static ATTRIBUTES enum libdeflate_result
+ADD_SUFFIX(deflate_decompress)(struct libdeflate_decompressor * restrict d,
+			       const void * restrict in, size_t in_nbytes,
+			       void * restrict out, size_t out_nbytes_avail,
+			       size_t *actual_in_nbytes_ret,
+			       size_t *actual_out_nbytes_ret)
+{
+	u8 *out_next = out;
+	u8 * const out_end = out_next + out_nbytes_avail;
+	u8 * const out_fastloop_end =
+		out_end - MIN(out_nbytes_avail, FASTLOOP_MAX_BYTES_WRITTEN);
+
+	
+	const u8 *in_next = in;
+	const u8 * const in_end = in_next + in_nbytes;
+	const u8 * const in_fastloop_end =
+		in_end - MIN(in_nbytes, FASTLOOP_MAX_BYTES_READ);
+	bitbuf_t bitbuf = 0;
+	bitbuf_t saved_bitbuf;
+	u32 bitsleft = 0;
+	size_t overread_count = 0;
+
+	bool is_final_block;
+	unsigned block_type;
+	unsigned num_litlen_syms;
+	unsigned num_offset_syms;
+	u32 litlen_tablemask;
+	u32 entry;
+
+next_block:
+	
+	;
+
+	STATIC_ASSERT(CAN_CONSUME(1 + 2 + 5 + 5 + 4 + 3));
+	REFILL_BITS();
+
+	
+	is_final_block = bitbuf & BITMASK(1);
+
+	
+	block_type = (bitbuf >> 1) & BITMASK(2);
+
+	if (block_type == DEFLATE_BLOCKTYPE_DYNAMIC_HUFFMAN) {
+
+		
+
+		
+		static const u8 deflate_precode_lens_permutation[DEFLATE_NUM_PRECODE_SYMS] = {
+			16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15
+		};
+
+		unsigned num_explicit_precode_lens;
+		unsigned i;
+
+		
+
+		STATIC_ASSERT(DEFLATE_NUM_LITLEN_SYMS == 257 + BITMASK(5));
+		num_litlen_syms = 257 + ((bitbuf >> 3) & BITMASK(5));
+
+		STATIC_ASSERT(DEFLATE_NUM_OFFSET_SYMS == 1 + BITMASK(5));
+		num_offset_syms = 1 + ((bitbuf >> 8) & BITMASK(5));
+
+		STATIC_ASSERT(DEFLATE_NUM_PRECODE_SYMS == 4 + BITMASK(4));
+		num_explicit_precode_lens = 4 + ((bitbuf >> 13) & BITMASK(4));
+
+		d->static_codes_loaded = false;
+
+		
+		STATIC_ASSERT(DEFLATE_MAX_PRE_CODEWORD_LEN == (1 << 3) - 1);
+		if (CAN_CONSUME(3 * (DEFLATE_NUM_PRECODE_SYMS - 1))) {
+			d->u.precode_lens[deflate_precode_lens_permutation[0]] =
+				(bitbuf >> 17) & BITMASK(3);
+			bitbuf >>= 20;
+			bitsleft -= 20;
+			REFILL_BITS();
+			i = 1;
+			do {
+				d->u.precode_lens[deflate_precode_lens_permutation[i]] =
+					bitbuf & BITMASK(3);
+				bitbuf >>= 3;
+				bitsleft -= 3;
+			} while (++i < num_explicit_precode_lens);
+		} else {
+			bitbuf >>= 17;
+			bitsleft -= 17;
+			i = 0;
+			do {
+				if ((u8)bitsleft < 3)
+					REFILL_BITS();
+				d->u.precode_lens[deflate_precode_lens_permutation[i]] =
+					bitbuf & BITMASK(3);
+				bitbuf >>= 3;
+				bitsleft -= 3;
+			} while (++i < num_explicit_precode_lens);
+		}
+		for (; i < DEFLATE_NUM_PRECODE_SYMS; i++)
+			d->u.precode_lens[deflate_precode_lens_permutation[i]] = 0;
+
+		
+		SAFETY_CHECK(ADD_SUFFIX(build_precode_decode_table)(d));
+
+		
+		i = 0;
+		do {
+			unsigned presym;
+			u8 rep_val;
+			unsigned rep_count;
+
+			if ((u8)bitsleft < DEFLATE_MAX_PRE_CODEWORD_LEN + 7)
+				REFILL_BITS();
+
+			
+			STATIC_ASSERT(PRECODE_TABLEBITS == DEFLATE_MAX_PRE_CODEWORD_LEN);
+
+			
+			entry = d->u.l.precode_decode_table[
+				bitbuf & BITMASK(DEFLATE_MAX_PRE_CODEWORD_LEN)];
+			bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+			bitsleft -= entry; 
+			presym = entry >> 16;
+
+			if (presym < 16) {
+				
+				d->u.l.lens[i++] = presym;
+				continue;
+			}
+
+			
+
+			
+			STATIC_ASSERT(DEFLATE_MAX_LENS_OVERRUN == 138 - 1);
+
+			if (presym == 16) {
+				
+				SAFETY_CHECK(i != 0);
+				rep_val = d->u.l.lens[i - 1];
+				STATIC_ASSERT(3 + BITMASK(2) == 6);
+				rep_count = 3 + (bitbuf & BITMASK(2));
+				bitbuf >>= 2;
+				bitsleft -= 2;
+				d->u.l.lens[i + 0] = rep_val;
+				d->u.l.lens[i + 1] = rep_val;
+				d->u.l.lens[i + 2] = rep_val;
+				d->u.l.lens[i + 3] = rep_val;
+				d->u.l.lens[i + 4] = rep_val;
+				d->u.l.lens[i + 5] = rep_val;
+				i += rep_count;
+			} else if (presym == 17) {
+				
+				STATIC_ASSERT(3 + BITMASK(3) == 10);
+				rep_count = 3 + (bitbuf & BITMASK(3));
+				bitbuf >>= 3;
+				bitsleft -= 3;
+				d->u.l.lens[i + 0] = 0;
+				d->u.l.lens[i + 1] = 0;
+				d->u.l.lens[i + 2] = 0;
+				d->u.l.lens[i + 3] = 0;
+				d->u.l.lens[i + 4] = 0;
+				d->u.l.lens[i + 5] = 0;
+				d->u.l.lens[i + 6] = 0;
+				d->u.l.lens[i + 7] = 0;
+				d->u.l.lens[i + 8] = 0;
+				d->u.l.lens[i + 9] = 0;
+				i += rep_count;
+			} else {
+				
+				STATIC_ASSERT(11 + BITMASK(7) == 138);
+				rep_count = 11 + (bitbuf & BITMASK(7));
+				bitbuf >>= 7;
+				bitsleft -= 7;
+				STATIC_ASSERT(sizeof(d->u.l.lens[0]) == 1);
+				memset(&d->u.l.lens[i], 0, 138);
+				i += rep_count;
+			}
+		} while (i < num_litlen_syms + num_offset_syms);
+
+		
+		SAFETY_CHECK(i == num_litlen_syms + num_offset_syms);
+
+	} else if (block_type == DEFLATE_BLOCKTYPE_UNCOMPRESSED) {
+		u16 len, nlen;
+
+		
+
+		bitsleft -= 3; 
+
+		
+		bitsleft = (u8)bitsleft;
+		SAFETY_CHECK(overread_count <= (bitsleft >> 3));
+		in_next -= (bitsleft >> 3) - overread_count;
+		overread_count = 0;
+		bitbuf = 0;
+		bitsleft = 0;
+
+		SAFETY_CHECK(in_end - in_next >= 4);
+		len = get_unaligned_le16(in_next);
+		nlen = get_unaligned_le16(in_next + 2);
+		in_next += 4;
+
+		SAFETY_CHECK(len == (u16)~nlen);
+		if (unlikely(len > out_end - out_next))
+			return LIBDEFLATE_INSUFFICIENT_SPACE;
+		SAFETY_CHECK(len <= in_end - in_next);
+
+		memcpy(out_next, in_next, len);
+		in_next += len;
+		out_next += len;
+
+		goto block_done;
+
+	} else {
+		unsigned i;
+
+		SAFETY_CHECK(block_type == DEFLATE_BLOCKTYPE_STATIC_HUFFMAN);
+
+		
+
+		bitbuf >>= 3; 
+		bitsleft -= 3;
+
+		if (d->static_codes_loaded)
+			goto have_decode_tables;
+
+		d->static_codes_loaded = true;
+
+		STATIC_ASSERT(DEFLATE_NUM_LITLEN_SYMS == 288);
+		STATIC_ASSERT(DEFLATE_NUM_OFFSET_SYMS == 32);
+
+		for (i = 0; i < 144; i++)
+			d->u.l.lens[i] = 8;
+		for (; i < 256; i++)
+			d->u.l.lens[i] = 9;
+		for (; i < 280; i++)
+			d->u.l.lens[i] = 7;
+		for (; i < 288; i++)
+			d->u.l.lens[i] = 8;
+
+		for (; i < 288 + 32; i++)
+			d->u.l.lens[i] = 5;
+
+		num_litlen_syms = 288;
+		num_offset_syms = 32;
+	}
+
+	
+
+	SAFETY_CHECK(ADD_SUFFIX(build_offset_decode_table)(d, num_litlen_syms,
+							   num_offset_syms));
+	
+	STATIC_ASSERT(COMPOUND_LITLEN_MIN_OUT_BYTES >
+		      FASTLOOP_MAX_BYTES_WRITTEN);
+	STATIC_ASSERT(LITLEN_TABLEBITS < 2 * 8);
+	STATIC_ASSERT(LITLEN_TABLEBITS < 8 + 7);
+	SAFETY_CHECK(ADD_SUFFIX(build_litlen_decode_table)(
+			d, num_litlen_syms,
+			in_next < in_fastloop_end &&
+			out_end - out_next >= COMPOUND_LITLEN_MIN_OUT_BYTES));
+have_decode_tables:
+	litlen_tablemask = ((u32)1 << d->litlen_tablebits) - 1;
+
+	if (in_next < in_fastloop_end && out_next < out_fastloop_end) {
+		struct fastloop_ctx ctx = {
+			.out = out,
+			.in_next = in_next,
+			.out_next = out_next,
+			.bitbuf = bitbuf,
+			.bitsleft = bitsleft,
+		};
+		enum fastloop_result res;
+
+		if (out_next - (const u8 *)out < DEFLATE_MAX_MATCH_OFFSET) {
+			u8 * const checked_end =
+				(out_fastloop_end - (u8 *)out >
+				 DEFLATE_MAX_MATCH_OFFSET) ?
+				(u8 *)out + DEFLATE_MAX_MATCH_OFFSET :
+				out_fastloop_end;
+
+			res = ADD_SUFFIX(decompress_fastloop_checked)(
+					d, &ctx, in_fastloop_end, checked_end,
+					litlen_tablemask);
+			SAFETY_CHECK(res != FASTLOOP_BAD_DATA);
+			if (res == FASTLOOP_BLOCK_DONE ||
+			    ctx.in_next >= in_fastloop_end ||
+			    ctx.out_next >= out_fastloop_end)
+				goto fastloop_done;
+		}
+		res = ADD_SUFFIX(decompress_fastloop_unchecked)(
+				d, &ctx, in_fastloop_end, out_fastloop_end,
+				litlen_tablemask);
+		ASSERT(res != FASTLOOP_BAD_DATA);
+fastloop_done:
+		in_next = ctx.in_next;
+		out_next = ctx.out_next;
+		bitbuf = ctx.bitbuf;
+		bitsleft = ctx.bitsleft;
+		if (res == FASTLOOP_BLOCK_DONE)
+			goto block_done;
+	}
+
+	
+	for (;;) {
+		u32 length, offset;
+		const u8 *src;
+		u8 *dst;
+
+		REFILL_BITS();
+		entry = d->u.litlen_decode_table[(u32)bitbuf & litlen_tablemask];
+		saved_bitbuf = bitbuf;
+		bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+		bitsleft -= entry;
+		
+		if (unlikely(entry & HUFFDEC_SUBTABLE_POINTER)) {
+			entry = d->u.litlen_decode_table[(entry >> 16) +
+					EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x1F)];
+			saved_bitbuf = bitbuf;
+			bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+			bitsleft -= entry;
+		}
+		if (entry & HUFFDEC_LITERAL) {
+			if (unlikely(out_next == out_end))
+				return LIBDEFLATE_INSUFFICIENT_SPACE;
+			*out_next++ = entry >> HUFFDEC_LITERAL1_SHIFT;
+			if (entry & HUFFDEC_DOUBLE_LITERAL) {
+				if (unlikely(out_next == out_end))
+					return LIBDEFLATE_INSUFFICIENT_SPACE;
+				*out_next++ = entry >> HUFFDEC_LITERAL2_SHIFT;
+			}
+			continue;
+		}
+		
+		if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
+			ASSERT(entry & HUFFDEC_END_OF_BLOCK);
+			goto block_done;
+		}
+		if (entry & HUFFDEC_LIT_LENGTH) {
+			if (unlikely(out_next == out_end))
+				return LIBDEFLATE_INSUFFICIENT_SPACE;
+			*out_next++ = entry >> HUFFDEC_LITERAL2_SHIFT;
+			length = (entry >> 16) & SHORT_LENSYM_BASE_MASK;
+		} else {
+			length = entry >> 16;
+		}
+		STATIC_ASSERT(LENGTH_MAXBITS < 32);
+		length += EXTRACT_VARBITS8(saved_bitbuf, entry) >>
+			  ((entry >> 8) & 0x1F);
+		if (unlikely(length > out_end - out_next))
+			return LIBDEFLATE_INSUFFICIENT_SPACE;
+
+		if (!CAN_CONSUME(LENGTH_MAXBITS + OFFSET_MAXBITS))
+			REFILL_BITS();
+		entry = d->offset_decode_table[bitbuf & BITMASK(OFFSET_TABLEBITS)];
+		if (unlikely(entry & HUFFDEC_EXCEPTIONAL)) {
+			bitbuf >>= OFFSET_TABLEBITS;
+			bitsleft -= OFFSET_TABLEBITS;
+			entry = d->offset_decode_table[(entry >> 16) +
+					EXTRACT_VARBITS(bitbuf, (entry >> 8) & 0x1F)];
+			if (!CAN_CONSUME(OFFSET_MAXBITS))
+				REFILL_BITS();
+		}
+		offset = entry >> 16;
+		STATIC_ASSERT(OFFSET_MAXBITS < 32);
+		offset += EXTRACT_VARBITS8(bitbuf, entry) >>
+			  ((entry >> 8) & 0x1F);
+		bitbuf >>= entry & (DECOMPRESS_BITBUF_NBITS - 1);
+		bitsleft -= entry;
+
+		SAFETY_CHECK(offset <= out_next - (const u8 *)out);
+		src = out_next - offset;
+		dst = out_next;
+		out_next += length;
+
+		STATIC_ASSERT(DEFLATE_MIN_MATCH_LEN == 3);
+		*dst++ = *src++;
+		*dst++ = *src++;
+		do {
+			*dst++ = *src++;
+		} while (dst < out_next);
+	}
+
+block_done:
+	
+
+	if (!is_final_block)
+		goto next_block;
+
+	
+
+	bitsleft = (u8)bitsleft;
+
+	
+	SAFETY_CHECK(overread_count <= (bitsleft >> 3));
+
+	
+	if (actual_in_nbytes_ret) {
+		
+		in_next -= (bitsleft >> 3) - overread_count;
+
+		*actual_in_nbytes_ret = in_next - (u8 *)in;
+	}
+
+	
+	if (actual_out_nbytes_ret) {
+		*actual_out_nbytes_ret = out_next - (u8 *)out;
+	} else {
+		if (out_next != out_end)
+			return LIBDEFLATE_SHORT_OUTPUT;
+	}
+	return LIBDEFLATE_SUCCESS;
+}
+
+#undef SUFFIX
+#undef ATTRIBUTES
+#undef EXTRACT_VARBITS
+#undef EXTRACT_VARBITS8
+#undef COPY_MATCH
+
+#  define DEFAULT_IMPL deflate_decompress_default
+#endif
+
+#ifdef arch_select_decompress_func
+static enum libdeflate_result
+dispatch_decomp(struct libdeflate_decompressor * restrict d,
+		const void * restrict in, size_t in_nbytes,
+		void * restrict out, size_t out_nbytes_avail,
+		size_t *actual_in_nbytes_ret, size_t *actual_out_nbytes_ret);
+
+static LIBDEFLATE_ATOMIC(decompress_func_t) decompress_func = dispatch_decomp;
+
+
+static enum libdeflate_result
+dispatch_decomp(struct libdeflate_decompressor * restrict d,
+		const void * restrict in, size_t in_nbytes,
+		void * restrict out, size_t out_nbytes_avail,
+		size_t *actual_in_nbytes_ret, size_t *actual_out_nbytes_ret)
+{
+	decompress_func_t f = arch_select_decompress_func();
+
+	if (f == NULL)
+		f = DEFAULT_IMPL;
+
+	LIBDEFLATE_ATOMIC_STORE_RELAXED(&decompress_func, f);
+	return f(d, in, in_nbytes, out, out_nbytes_avail,
+		 actual_in_nbytes_ret, actual_out_nbytes_ret);
+}
+#  define decompress_impl LIBDEFLATE_ATOMIC_LOAD_RELAXED(&decompress_func)
+#else
+
+#  define decompress_impl DEFAULT_IMPL
+#endif
+
+
+LIBDEFLATEAPI enum libdeflate_result
+libdeflate_deflate_decompress_ex(struct libdeflate_decompressor *d,
+				 const void *in, size_t in_nbytes,
+				 void *out, size_t out_nbytes_avail,
+				 size_t *actual_in_nbytes_ret,
+				 size_t *actual_out_nbytes_ret)
+{
+	static u8 dummy;
+
+	
+	if (unlikely(in_nbytes == 0 || in_nbytes > PTRDIFF_MAX))
+		return LIBDEFLATE_BAD_DATA;
+	if (unlikely(out_nbytes_avail == 0))
+		out = &dummy;
+	else if (unlikely(out_nbytes_avail > PTRDIFF_MAX))
+		return LIBDEFLATE_BAD_DATA;
+
+	return decompress_impl(d, in, in_nbytes, out, out_nbytes_avail,
+			       actual_in_nbytes_ret, actual_out_nbytes_ret);
+}
+
+LIBDEFLATEAPI enum libdeflate_result
+libdeflate_deflate_decompress(struct libdeflate_decompressor *d,
+			      const void *in, size_t in_nbytes,
+			      void *out, size_t out_nbytes_avail,
+			      size_t *actual_out_nbytes_ret)
+{
+	return libdeflate_deflate_decompress_ex(d, in, in_nbytes,
+						out, out_nbytes_avail,
+						NULL, actual_out_nbytes_ret);
+}
+
+LIBDEFLATEAPI struct libdeflate_decompressor *
+libdeflate_alloc_decompressor_ex(const struct libdeflate_options *options)
+{
+	struct libdeflate_decompressor *d;
+
+	
+	if (options->sizeof_options != sizeof(*options))
+		return NULL;
+
+	d = (options->malloc_func ? options->malloc_func :
+	     libdeflate_default_malloc_func)(sizeof(*d));
+	if (d == NULL)
+		return NULL;
+	
+	memset(d, 0, sizeof(*d));
+	d->free_func = options->free_func ?
+		       options->free_func : libdeflate_default_free_func;
+	return d;
+}
+
+LIBDEFLATEAPI struct libdeflate_decompressor *
+libdeflate_alloc_decompressor(void)
+{
+	static const struct libdeflate_options defaults = {
+		.sizeof_options = sizeof(defaults),
+	};
+	return libdeflate_alloc_decompressor_ex(&defaults);
+}
+
+LIBDEFLATEAPI void
+libdeflate_free_decompressor(struct libdeflate_decompressor *d)
+{
+	if (d)
+		d->free_func(d);
+}
+/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.27/lib/gzip_compress.c */
+
+
+/* #include "deflate_compress.h" */
+#ifndef LIB_DEFLATE_COMPRESS_H
+#define LIB_DEFLATE_COMPRESS_H
+
+/* #include "lib_common.h" */
+
+
+#ifndef LIB_LIB_COMMON_H
+#define LIB_LIB_COMMON_H
+
+#ifdef LIBDEFLATE_H
+ 
+#  error "lib_common.h must always be included before libdeflate.h"
+#endif
+
+#if defined(LIBDEFLATE_DLL) && (defined(_WIN32) || defined(__CYGWIN__))
+#  define LIBDEFLATE_EXPORT_SYM  __declspec(dllexport)
+#elif defined(__GNUC__)
+#  define LIBDEFLATE_EXPORT_SYM  __attribute__((visibility("default")))
+#else
+#  define LIBDEFLATE_EXPORT_SYM
+#endif
+
+
+#if defined(__GNUC__) && defined(__i386__)
+#  define LIBDEFLATE_ALIGN_STACK  __attribute__((force_align_arg_pointer))
+#else
+#  define LIBDEFLATE_ALIGN_STACK
+#endif
+
+#define LIBDEFLATEAPI	LIBDEFLATE_EXPORT_SYM LIBDEFLATE_ALIGN_STACK
+
+/* #include "../common_defs.h" */
+
+
+#ifndef COMMON_DEFS_H
+#define COMMON_DEFS_H
+
+/* #include "libdeflate.h" */
+
+
+#ifndef LIBDEFLATE_H
+#define LIBDEFLATE_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define LIBDEFLATE_VERSION_MAJOR	1
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
+
+
+#ifndef LIBDEFLATEAPI
+#  if defined(LIBDEFLATE_DLL) && (defined(_WIN32) || defined(__CYGWIN__))
+#    define LIBDEFLATEAPI	__declspec(dllimport)
+#  else
+#    define LIBDEFLATEAPI
+#  endif
+#endif
+
+
+
+
+
+struct libdeflate_compressor;
+struct libdeflate_options;
+
+
+LIBDEFLATEAPI struct libdeflate_compressor *
+libdeflate_alloc_compressor(int compression_level);
+
+
+LIBDEFLATEAPI struct libdeflate_compressor *
+libdeflate_alloc_compressor_ex(int compression_level,
+			       const struct libdeflate_options *options);
+
+
+LIBDEFLATEAPI size_t
+libdeflate_deflate_compress(struct libdeflate_compressor *compressor,
+			    const void *in, size_t in_nbytes,
+			    void *out, size_t out_nbytes_avail);
+
+
+LIBDEFLATEAPI size_t
+libdeflate_deflate_compress_bound(struct libdeflate_compressor *compressor,
+				  size_t in_nbytes);
+
+
+LIBDEFLATEAPI size_t
+libdeflate_zlib_compress(struct libdeflate_compressor *compressor,
+			 const void *in, size_t in_nbytes,
+			 void *out, size_t out_nbytes_avail);
+
+
+LIBDEFLATEAPI size_t
+libdeflate_zlib_compress_bound(struct libdeflate_compressor *compressor,
+			       size_t in_nbytes);
+
+
+LIBDEFLATEAPI size_t
+libdeflate_gzip_compress(struct libdeflate_compressor *compressor,
+			 const void *in, size_t in_nbytes,
+			 void *out, size_t out_nbytes_avail);
+
+
+LIBDEFLATEAPI size_t
+libdeflate_gzip_compress_bound(struct libdeflate_compressor *compressor,
+			       size_t in_nbytes);
+
+
+LIBDEFLATEAPI void
+libdeflate_free_compressor(struct libdeflate_compressor *compressor);
+
+
+
+
+
+struct libdeflate_decompressor;
+struct libdeflate_options;
+
+
+LIBDEFLATEAPI struct libdeflate_decompressor *
+libdeflate_alloc_decompressor(void);
+
+
+LIBDEFLATEAPI struct libdeflate_decompressor *
+libdeflate_alloc_decompressor_ex(const struct libdeflate_options *options);
+
+
+enum libdeflate_result {
+	
+	LIBDEFLATE_SUCCESS = 0,
+
+	
+	LIBDEFLATE_BAD_DATA = 1,
+
+	
+	LIBDEFLATE_SHORT_OUTPUT = 2,
+
+	
+	LIBDEFLATE_INSUFFICIENT_SPACE = 3,
+};
+
+
+LIBDEFLATEAPI enum libdeflate_result
+libdeflate_deflate_decompress(struct libdeflate_decompressor *decompressor,
+			      const void *in, size_t in_nbytes,
+			      void *out, size_t out_nbytes_avail,
+			      size_t *actual_out_nbytes_ret);
+
+
+LIBDEFLATEAPI enum libdeflate_result
+libdeflate_deflate_decompress_ex(struct libdeflate_decompressor *decompressor,
+				 const void *in, size_t in_nbytes,
+				 void *out, size_t out_nbytes_avail,
+				 size_t *actual_in_nbytes_ret,
+				 size_t *actual_out_nbytes_ret);
+
+
+LIBDEFLATEAPI enum libdeflate_result
+libdeflate_zlib_decompress(struct libdeflate_decompressor *decompressor,
+			   const void *in, size_t in_nbytes,
+			   void *out, size_t out_nbytes_avail,
+			   size_t *actual_out_nbytes_ret);
+
+
+LIBDEFLATEAPI enum libdeflate_result
+libdeflate_zlib_decompress_ex(struct libdeflate_decompressor *decompressor,
+			      const void *in, size_t in_nbytes,
+			      void *out, size_t out_nbytes_avail,
+			      size_t *actual_in_nbytes_ret,
+			      size_t *actual_out_nbytes_ret);
+
+
+LIBDEFLATEAPI enum libdeflate_result
+libdeflate_gzip_decompress(struct libdeflate_decompressor *decompressor,
+			   const void *in, size_t in_nbytes,
+			   void *out, size_t out_nbytes_avail,
+			   size_t *actual_out_nbytes_ret);
+
+
+LIBDEFLATEAPI enum libdeflate_result
+libdeflate_gzip_decompress_ex(struct libdeflate_decompressor *decompressor,
+			      const void *in, size_t in_nbytes,
+			      void *out, size_t out_nbytes_avail,
+			      size_t *actual_in_nbytes_ret,
+			      size_t *actual_out_nbytes_ret);
+
+
+LIBDEFLATEAPI void
+libdeflate_free_decompressor(struct libdeflate_decompressor *decompressor);
+
+
+
+
+
+
+LIBDEFLATEAPI uint32_t
+libdeflate_adler32(uint32_t adler, const void *buffer, size_t len);
+
+
+
+LIBDEFLATEAPI uint32_t
+libdeflate_crc32(uint32_t crc, const void *buffer, size_t len);
+
+
+
+
+
+
+LIBDEFLATEAPI void
+libdeflate_set_memory_allocator(void *(*malloc_func)(size_t),
+				void (*free_func)(void *));
+
+
+struct libdeflate_options {
+
+	
+	size_t sizeof_options;
+
+	
+	void *(*malloc_func)(size_t);
+	void (*free_func)(void *);
+};
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif 
+
+
+#include <stdbool.h>
+#include <stddef.h>	
+#include <stdint.h>
+#ifdef _MSC_VER
+#  include <intrin.h>	
+#  include <stdlib.h>	
+   
+   
+#  pragma warning(disable : 4146) 
+   
+#  pragma warning(disable : 4018) 
+#  pragma warning(disable : 4244) 
+#  pragma warning(disable : 4267) 
+#  pragma warning(disable : 4310) 
+   
+#  pragma warning(disable : 4100) 
+#  pragma warning(disable : 4127) 
+#  pragma warning(disable : 4189) 
+#  pragma warning(disable : 4232) 
+#  pragma warning(disable : 4245) 
+#  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
+#endif
+#ifndef FREESTANDING
+#  include <string.h>	
+#endif
+
+
+
+
+
+
+#undef ARCH_X86_64
+#undef ARCH_X86_32
+#undef ARCH_ARM64
+#undef ARCH_ARM32
+#undef ARCH_RISCV
+#ifdef _MSC_VER
+   
+#  if defined(_M_X64) && !defined(_M_ARM64EC)
+#    define ARCH_X86_64
+#  elif defined(_M_IX86)
+#    define ARCH_X86_32
+#  elif defined(_M_ARM64)
+#    define ARCH_ARM64
+#  elif defined(_M_ARM)
+#    define ARCH_ARM32
+#  endif
+#else
+#  if defined(__x86_64__)
+#    define ARCH_X86_64
+#  elif defined(__i386__)
+#    define ARCH_X86_32
+#  elif defined(__aarch64__)
+#    define ARCH_ARM64
+#  elif defined(__arm__)
+#    define ARCH_ARM32
+#  elif defined(__riscv)
+#    define ARCH_RISCV
+#  endif
+#endif
+
+
+
+
+
+
+typedef uint8_t u8;
+typedef uint16_t u16;
+typedef uint32_t u32;
+typedef uint64_t u64;
+typedef int8_t s8;
+typedef int16_t s16;
+typedef int32_t s32;
+typedef int64_t s64;
+
+
+#ifdef _MSC_VER
+#  ifdef _WIN64
+     typedef long long ssize_t;
+#  else
+     typedef long ssize_t;
+#  endif
+#endif
+
+
+typedef size_t machine_word_t;
+
+
+#define WORDBYTES	((int)sizeof(machine_word_t))
+
+
+#define WORDBITS	(8 * WORDBYTES)
+
+
+
+
+
+
+#if defined(__GNUC__) && !defined(__clang__) && !defined(__INTEL_COMPILER)
+#  define GCC_PREREQ(major, minor)		\
+	(__GNUC__ > (major) ||			\
+	 (__GNUC__ == (major) && __GNUC_MINOR__ >= (minor)))
+#  if !GCC_PREREQ(4, 9)
+#    error "gcc versions older than 4.9 are no longer supported"
+#  endif
+#else
+#  define GCC_PREREQ(major, minor)	0
+#endif
+#ifdef __clang__
+#  ifdef __apple_build_version__
+#    define CLANG_PREREQ(major, minor, apple_version)	\
+	(__apple_build_version__ >= (apple_version))
+#  else
+#    define CLANG_PREREQ(major, minor, apple_version)	\
+	(__clang_major__ > (major) ||			\
+	 (__clang_major__ == (major) && __clang_minor__ >= (minor)))
+#  endif
+#  if !CLANG_PREREQ(3, 9, 8000000)
+#    error "clang versions older than 3.9 are no longer supported"
+#  endif
+#else
+#  define CLANG_PREREQ(major, minor, apple_version)	0
+#endif
+#ifdef _MSC_VER
+#  define MSVC_PREREQ(version)	(_MSC_VER >= (version))
+#  if !MSVC_PREREQ(1928)
+#    error "MSVC versions older than Visual Studio 2019 v16.8 are no longer supported"
+#  endif
+#else
+#  define MSVC_PREREQ(version)	0
+#endif
+
+
+#ifndef __has_attribute
+#  define __has_attribute(attribute)	0
+#endif
+
+
+#ifndef __has_builtin
+#  define __has_builtin(builtin)	0
+#endif
+
+
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
+#ifdef _MSC_VER
+#  define inline		__inline
+#endif 
+
+
+#if defined(__GNUC__) || __has_attribute(always_inline)
+#  define forceinline		inline __attribute__((always_inline))
+#elif defined(_MSC_VER)
+#  define forceinline		__forceinline
+#else
+#  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(unused)
+#  define MAYBE_UNUSED		__attribute__((unused))
+#else
+#  define MAYBE_UNUSED
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noreturn)
+#  define NORETURN		__attribute__((noreturn))
+#else
+#  define NORETURN
+#endif
+
+
+#if defined(__GNUC__) || __has_builtin(__builtin_expect)
+#  define likely(expr)		__builtin_expect(!!(expr), 1)
+#else
+#  define likely(expr)		(expr)
+#endif
+
+
+#if defined(__GNUC__) || __has_builtin(__builtin_expect)
+#  define unlikely(expr)	__builtin_expect(!!(expr), 0)
+#else
+#  define unlikely(expr)	(expr)
+#endif
+
+
+#undef prefetchr
+#if defined(__GNUC__) || __has_builtin(__builtin_prefetch)
+#  define prefetchr(addr)	__builtin_prefetch((addr), 0)
+#elif defined(_MSC_VER)
+#  if defined(ARCH_X86_32) || defined(ARCH_X86_64)
+#    define prefetchr(addr)	_mm_prefetch((addr), _MM_HINT_T0)
+#  elif defined(ARCH_ARM64)
+#    define prefetchr(addr)	__prefetch2((addr), 0x00 )
+#  elif defined(ARCH_ARM32)
+#    define prefetchr(addr)	__prefetch(addr)
+#  endif
+#endif
+#ifndef prefetchr
+#  define prefetchr(addr)
+#endif
+
+
+#undef prefetchw
+#if defined(__GNUC__) || __has_builtin(__builtin_prefetch)
+#  define prefetchw(addr)	__builtin_prefetch((addr), 1)
+#elif defined(_MSC_VER)
+#  if defined(ARCH_X86_32) || defined(ARCH_X86_64)
+#    define prefetchw(addr)	_m_prefetchw(addr)
+#  elif defined(ARCH_ARM64)
+#    define prefetchw(addr)	__prefetch2((addr), 0x10 )
+#  elif defined(ARCH_ARM32)
+#    define prefetchw(addr)	__prefetchw(addr)
+#  endif
+#endif
+#ifndef prefetchw
+#  define prefetchw(addr)
+#endif
+
+
+#undef _aligned_attribute
+#if defined(__GNUC__) || __has_attribute(aligned)
+#  define _aligned_attribute(n)	__attribute__((aligned(n)))
+#elif defined(_MSC_VER)
+#  define _aligned_attribute(n)	__declspec(align(n))
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(target)
+#  define _target_attribute(attrs)	__attribute__((target(attrs)))
+#else
+#  define _target_attribute(attrs)
+#endif
+
+
+
+
+
+#define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
+#define MIN(a, b)		((a) <= (b) ? (a) : (b))
+#define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
+#define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
+#define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
+#define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
+#define ROUND_UP(n, d)		((d) * DIV_ROUND_UP((n), (d)))
+
+
+
+
+
+
+#if defined(__BYTE_ORDER__) 
+#  define CPU_IS_LITTLE_ENDIAN()  (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+#elif defined(_MSC_VER)
+#  define CPU_IS_LITTLE_ENDIAN()  true
+#else
+static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
+{
+	union {
+		u32 w;
+		u8 b;
+	} u;
+
+	u.w = 1;
+	return u.b;
+}
+#endif
+
+
+static forceinline u16 libdeflate_bswap16(u16 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
+	return __builtin_bswap16(v);
+#elif defined(_MSC_VER)
+	return _byteswap_ushort(v);
+#else
+	return (v << 8) | (v >> 8);
+#endif
+}
+
+
+static forceinline u32 libdeflate_bswap32(u32 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
+	return __builtin_bswap32(v);
+#elif defined(_MSC_VER)
+	return _byteswap_ulong(v);
+#else
+	return ((v & 0x000000FF) << 24) |
+	       ((v & 0x0000FF00) << 8) |
+	       ((v & 0x00FF0000) >> 8) |
+	       ((v & 0xFF000000) >> 24);
+#endif
+}
+
+
+static forceinline u64 libdeflate_bswap64(u64 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
+	return __builtin_bswap64(v);
+#elif defined(_MSC_VER)
+	return _byteswap_uint64(v);
+#else
+	return ((v & 0x00000000000000FF) << 56) |
+	       ((v & 0x000000000000FF00) << 40) |
+	       ((v & 0x0000000000FF0000) << 24) |
+	       ((v & 0x00000000FF000000) << 8) |
+	       ((v & 0x000000FF00000000) >> 8) |
+	       ((v & 0x0000FF0000000000) >> 24) |
+	       ((v & 0x00FF000000000000) >> 40) |
+	       ((v & 0xFF00000000000000) >> 56);
+#endif
+}
+
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
+
+
+
+
+
+
+#if (defined(__GNUC__) || defined(__clang__)) && \
+	(defined(ARCH_X86_64) || defined(ARCH_X86_32) || \
+	 defined(__ARM_FEATURE_UNALIGNED) || \
+	 defined(__powerpc64__) || defined(__powerpc__) || defined(__POWERPC__) || \
+	 defined(__riscv_misaligned_fast) || \
+	  defined(__wasm__))
+#  define UNALIGNED_ACCESS_IS_FAST	1
+#elif defined(_MSC_VER)
+#  define UNALIGNED_ACCESS_IS_FAST	1
+#else
+#  define UNALIGNED_ACCESS_IS_FAST	0
+#endif
+
+
+
+#ifdef FREESTANDING
+#  define MEMCOPY	__builtin_memcpy
+#else
+#  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
+#endif
+
+
+
+#define DEFINE_UNALIGNED_TYPE(type)				\
+static forceinline type						\
+load_##type##_unaligned(const void *p)				\
+{								\
+	type v;							\
+								\
+	MEMCOPY(&v, p, sizeof(v));				\
+	return v;						\
+}								\
+								\
+static forceinline void						\
+store_##type##_unaligned(type v, void *p)			\
+{								\
+	MEMCOPY(p, &v, sizeof(v));				\
+}
+
+DEFINE_UNALIGNED_TYPE(u16)
+DEFINE_UNALIGNED_TYPE(u32)
+DEFINE_UNALIGNED_TYPE(u64)
+DEFINE_UNALIGNED_TYPE(machine_word_t)
+
+#undef MEMCOPY
+
+#define load_word_unaligned	load_machine_word_t_unaligned
+#define store_word_unaligned	store_machine_word_t_unaligned
+
+
+
+static forceinline u16
+get_unaligned_le16(const u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST)
+		return le16_bswap(load_u16_unaligned(p));
+	else
+		return ((u16)p[1] << 8) | p[0];
+}
+
+static forceinline u16
+get_unaligned_be16(const u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST)
+		return be16_bswap(load_u16_unaligned(p));
+	else
+		return ((u16)p[0] << 8) | p[1];
+}
+
+static forceinline u32
+get_unaligned_le32(const u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST)
+		return le32_bswap(load_u32_unaligned(p));
+	else
+		return ((u32)p[3] << 24) | ((u32)p[2] << 16) |
+			((u32)p[1] << 8) | p[0];
+}
+
+static forceinline u32
+get_unaligned_be32(const u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST)
+		return be32_bswap(load_u32_unaligned(p));
+	else
+		return ((u32)p[0] << 24) | ((u32)p[1] << 16) |
+			((u32)p[2] << 8) | p[3];
+}
+
+static forceinline u64
+get_unaligned_le64(const u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST)
+		return le64_bswap(load_u64_unaligned(p));
+	else
+		return ((u64)p[7] << 56) | ((u64)p[6] << 48) |
+			((u64)p[5] << 40) | ((u64)p[4] << 32) |
+			((u64)p[3] << 24) | ((u64)p[2] << 16) |
+			((u64)p[1] << 8) | p[0];
+}
+
+static forceinline machine_word_t
+get_unaligned_leword(const u8 *p)
+{
+	STATIC_ASSERT(WORDBITS == 32 || WORDBITS == 64);
+	if (WORDBITS == 32)
+		return get_unaligned_le32(p);
+	else
+		return get_unaligned_le64(p);
+}
+
+
+
+static forceinline void
+put_unaligned_le16(u16 v, u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST) {
+		store_u16_unaligned(le16_bswap(v), p);
+	} else {
+		p[0] = (u8)(v >> 0);
+		p[1] = (u8)(v >> 8);
+	}
+}
+
+static forceinline void
+put_unaligned_be16(u16 v, u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST) {
+		store_u16_unaligned(be16_bswap(v), p);
+	} else {
+		p[0] = (u8)(v >> 8);
+		p[1] = (u8)(v >> 0);
+	}
+}
+
+static forceinline void
+put_unaligned_le32(u32 v, u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST) {
+		store_u32_unaligned(le32_bswap(v), p);
+	} else {
+		p[0] = (u8)(v >> 0);
+		p[1] = (u8)(v >> 8);
+		p[2] = (u8)(v >> 16);
+		p[3] = (u8)(v >> 24);
+	}
+}
+
+static forceinline void
+put_unaligned_be32(u32 v, u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST) {
+		store_u32_unaligned(be32_bswap(v), p);
+	} else {
+		p[0] = (u8)(v >> 24);
+		p[1] = (u8)(v >> 16);
+		p[2] = (u8)(v >> 8);
+		p[3] = (u8)(v >> 0);
+	}
+}
+
+static forceinline void
+put_unaligned_le64(u64 v, u8 *p)
+{
+	if (UNALIGNED_ACCESS_IS_FAST) {
+		store_u64_unaligned(le64_bswap(v), p);
+	} else {
+		p[0] = (u8)(v >> 0);
+		p[1] = (u8)(v >> 8);
+		p[2] = (u8)(v >> 16);
+		p[3] = (u8)(v >> 24);
+		p[4] = (u8)(v >> 32);
+		p[5] = (u8)(v >> 40);
+		p[6] = (u8)(v >> 48);
+		p[7] = (u8)(v >> 56);
+	}
+}
+
+static forceinline void
+put_unaligned_leword(machine_word_t v, u8 *p)
+{
+	STATIC_ASSERT(WORDBITS == 32 || WORDBITS == 64);
+	if (WORDBITS == 32)
+		put_unaligned_le32(v, p);
+	else
+		put_unaligned_le64(v, p);
+}
+
+
+
+
+
+
+
+static forceinline unsigned
+bsr32(u32 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_clz)
+	return 31 - __builtin_clz(v);
+#elif defined(_MSC_VER)
+	unsigned long i;
+
+	_BitScanReverse(&i, v);
+	return i;
+#else
+	unsigned i = 0;
+
+	while ((v >>= 1) != 0)
+		i++;
+	return i;
+#endif
+}
+
+static forceinline unsigned
+bsr64(u64 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_clzll)
+	return 63 - __builtin_clzll(v);
+#elif defined(_MSC_VER) && defined(_WIN64)
+	unsigned long i;
+
+	_BitScanReverse64(&i, v);
+	return i;
+#else
+	unsigned i = 0;
+
+	while ((v >>= 1) != 0)
+		i++;
+	return i;
+#endif
+}
+
+static forceinline unsigned
+bsrw(machine_word_t v)
+{
+	STATIC_ASSERT(WORDBITS == 32 || WORDBITS == 64);
+	if (WORDBITS == 32)
+		return bsr32(v);
+	else
+		return bsr64(v);
+}
+
+
+
+static forceinline unsigned
+bsf32(u32 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_ctz)
+	return __builtin_ctz(v);
+#elif defined(_MSC_VER)
+	unsigned long i;
+
+	_BitScanForward(&i, v);
+	return i;
+#else
+	unsigned i = 0;
+
+	for (; (v & 1) == 0; v >>= 1)
+		i++;
+	return i;
+#endif
+}
+
+static forceinline unsigned
+bsf64(u64 v)
+{
+#if defined(__GNUC__) || __has_builtin(__builtin_ctzll)
+	return __builtin_ctzll(v);
+#elif defined(_MSC_VER) && defined(_WIN64)
+	unsigned long i;
+
+	_BitScanForward64(&i, v);
+	return i;
+#else
+	unsigned i = 0;
+
+	for (; (v & 1) == 0; v >>= 1)
+		i++;
+	return i;
+#endif
+}
+
+static forceinline unsigned
+bsfw(machine_word_t v)
+{
+	STATIC_ASSERT(WORDBITS == 32 || WORDBITS == 64);
+	if (WORDBITS == 32)
+		return bsf32(v);
+	else
+		return bsf64(v);
+}
+
+
+#undef rbit32
+#if (defined(__GNUC__) || defined(__clang__)) && defined(ARCH_ARM32) && \
+	(__ARM_ARCH >= 7 || (__ARM_ARCH == 6 && defined(__ARM_ARCH_6T2__)))
+static forceinline u32
+rbit32(u32 v)
+{
+	__asm__("rbit %0, %1" : "=r" (v) : "r" (v));
+	return v;
+}
+#define rbit32 rbit32
+#elif (defined(__GNUC__) || defined(__clang__)) && defined(ARCH_ARM64)
+static forceinline u32
+rbit32(u32 v)
+{
+	__asm__("rbit %w0, %w1" : "=r" (v) : "r" (v));
+	return v;
+}
+#define rbit32 rbit32
+#endif
+
+#endif 
+
+
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
 
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
@@ -32208,8 +40419,11 @@ libdeflate_gzip_compress(struct libdeflate_compressor *c,
 	u8 xfl;
 	size_t deflate_size;
 
-	if (out_nbytes_avail <= GZIP_MIN_OVERHEAD)
+	if (unlikely(out_nbytes_avail <= GZIP_MIN_OVERHEAD))
 		return 0;
+	
+	if (unlikely(out_nbytes_avail > PTRDIFF_MAX))
+		out_nbytes_avail = PTRDIFF_MAX;
 
 	
 	*out_next++ = GZIP_ID1;
@@ -32255,10 +40469,13 @@ LIBDEFLATEAPI size_t
 libdeflate_gzip_compress_bound(struct libdeflate_compressor *c,
 			       size_t in_nbytes)
 {
-	return GZIP_MIN_OVERHEAD +
-	       libdeflate_deflate_compress_bound(c, in_nbytes);
+	size_t bound = libdeflate_deflate_compress_bound(c, in_nbytes);
+
+	if (unlikely(bound > SIZE_MAX - GZIP_MIN_OVERHEAD))
+		return SIZE_MAX;
+	return bound + GZIP_MIN_OVERHEAD;
 }
-/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.26/lib/gzip_decompress.c */
+/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.27/lib/gzip_decompress.c */
 
 
 /* #include "lib_common.h" */
@@ -32309,8 +40526,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -32514,6 +40731,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -32636,6 +40854,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -32647,6 +40870,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -32733,6 +40985,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -32761,7 +41014,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -32773,7 +41026,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -32788,7 +41041,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -32806,12 +41059,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -32837,6 +41090,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -33133,6 +41389,20 @@ rbit32(u32 v)
 
 #endif 
 
+
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
 
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
@@ -33237,14 +41507,16 @@ libdeflate_gzip_decompress_ex(struct libdeflate_decompressor *d,
 			      size_t *actual_out_nbytes_ret)
 {
 	const u8 *in_next = in;
-	const u8 * const in_end = in_next + in_nbytes;
+	const u8 *in_end;
 	u8 flg;
 	size_t actual_in_nbytes;
 	size_t actual_out_nbytes;
 	enum libdeflate_result result;
 
-	if (in_nbytes < GZIP_MIN_OVERHEAD)
+	
+	if (unlikely(in_nbytes < GZIP_MIN_OVERHEAD || in_nbytes > PTRDIFF_MAX))
 		return LIBDEFLATE_BAD_DATA;
+	in_end = in_next + in_nbytes;
 
 	
 	if (*in_next++ != GZIP_ID1)
@@ -33343,7 +41615,7 @@ libdeflate_gzip_decompress(struct libdeflate_decompressor *d,
 					     out, out_nbytes_avail,
 					     NULL, actual_out_nbytes_ret);
 }
-/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.26/lib/utils.c */
+/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.27/lib/utils.c */
 
 
 /* #include "lib_common.h" */
@@ -33394,8 +41666,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -33599,6 +41871,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -33721,6 +41994,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -33732,6 +42010,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -33818,6 +42125,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -33846,7 +42154,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -33858,7 +42166,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -33873,7 +42181,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -33891,12 +42199,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -33922,6 +42230,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -34219,6 +42530,20 @@ rbit32(u32 v)
 #endif 
 
 
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
+
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
 
@@ -34283,8 +42608,13 @@ void *
 libdeflate_aligned_malloc(malloc_func_t malloc_func,
 			  size_t alignment, size_t size)
 {
-	void *ptr = (*malloc_func)(sizeof(void *) + alignment - 1 + size);
+	void *ptr;
 
+	if (unlikely(alignment < sizeof(void *) ||
+		     (alignment & (alignment - 1)) != 0 ||
+		     sizeof(void *) + alignment - 1 > SIZE_MAX - size))
+		return NULL;
+	ptr = (*malloc_func)(sizeof(void *) + alignment - 1 + size);
 	if (ptr) {
 		void *orig_ptr = ptr;
 
@@ -34309,7 +42639,7 @@ libdeflate_set_memory_allocator(malloc_func_t malloc_func,
 }
 
 
-#ifdef FREESTANDING
+#if defined(FREESTANDING) && !defined(LIBDEFLATE_NO_LIBC_FALLBACKS)
 #undef memset
 void * __attribute__((weak))
 memset(void *s, int c, size_t n)
@@ -34377,7 +42707,7 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line)
 	abort();
 }
 #endif 
-/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.26/lib/zlib_compress.c */
+/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.27/lib/zlib_compress.c */
 
 
 /* #include "deflate_compress.h" */
@@ -34432,8 +42762,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -34637,6 +42967,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -34759,6 +43090,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -34770,6 +43106,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -34856,6 +43221,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -34884,7 +43250,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -34896,7 +43262,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -34911,7 +43277,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -34929,12 +43295,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -34960,6 +43326,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -35256,6 +43625,20 @@ rbit32(u32 v)
 
 #endif 
 
+
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
 
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
@@ -35337,6 +43720,16 @@ unsigned int libdeflate_get_compression_level(struct libdeflate_compressor *c);
 #endif 
 
 
+
+static forceinline u16
+zlib_header(unsigned level_hint)
+{
+	u16 hdr = (ZLIB_CM_DEFLATE << 8) | (ZLIB_CINFO_32K_WINDOW << 12) |
+		  (level_hint << 6);
+
+	return hdr | (31 - (hdr % 31));
+}
+
 LIBDEFLATEAPI size_t
 libdeflate_zlib_compress(struct libdeflate_compressor *c,
 			 const void *in, size_t in_nbytes,
@@ -35345,25 +43738,24 @@ libdeflate_zlib_compress(struct libdeflate_compressor *c,
 	u8 *out_next = out;
 	u16 hdr;
 	unsigned compression_level;
-	unsigned level_hint;
 	size_t deflate_size;
 
-	if (out_nbytes_avail <= ZLIB_MIN_OVERHEAD)
+	if (unlikely(out_nbytes_avail <= ZLIB_MIN_OVERHEAD))
 		return 0;
+	
+	if (unlikely(out_nbytes_avail > PTRDIFF_MAX))
+		out_nbytes_avail = PTRDIFF_MAX;
 
 	
-	hdr = (ZLIB_CM_DEFLATE << 8) | (ZLIB_CINFO_32K_WINDOW << 12);
 	compression_level = libdeflate_get_compression_level(c);
 	if (compression_level < 2)
-		level_hint = ZLIB_FASTEST_COMPRESSION;
+		hdr = zlib_header(ZLIB_FASTEST_COMPRESSION);
 	else if (compression_level < 6)
-		level_hint = ZLIB_FAST_COMPRESSION;
+		hdr = zlib_header(ZLIB_FAST_COMPRESSION);
 	else if (compression_level < 8)
-		level_hint = ZLIB_DEFAULT_COMPRESSION;
+		hdr = zlib_header(ZLIB_DEFAULT_COMPRESSION);
 	else
-		level_hint = ZLIB_SLOWEST_COMPRESSION;
-	hdr |= level_hint << 6;
-	hdr |= 31 - (hdr % 31);
+		hdr = zlib_header(ZLIB_SLOWEST_COMPRESSION);
 
 	put_unaligned_be16(hdr, out_next);
 	out_next += 2;
@@ -35386,10 +43778,13 @@ LIBDEFLATEAPI size_t
 libdeflate_zlib_compress_bound(struct libdeflate_compressor *c,
 			       size_t in_nbytes)
 {
-	return ZLIB_MIN_OVERHEAD +
-	       libdeflate_deflate_compress_bound(c, in_nbytes);
+	size_t bound = libdeflate_deflate_compress_bound(c, in_nbytes);
+
+	if (unlikely(bound > SIZE_MAX - ZLIB_MIN_OVERHEAD))
+		return SIZE_MAX;
+	return bound + ZLIB_MIN_OVERHEAD;
 }
-/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.26/lib/zlib_decompress.c */
+/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.27/lib/zlib_decompress.c */
 
 
 /* #include "lib_common.h" */
@@ -35440,8 +43835,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -35645,6 +44040,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -35767,6 +44163,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -35778,6 +44179,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -35864,6 +44294,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -35892,7 +44323,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -35904,7 +44335,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -35919,7 +44350,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -35937,12 +44368,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -35968,6 +44399,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -36264,6 +44698,20 @@ rbit32(u32 v)
 
 #endif 
 
+
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
 
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
@@ -36344,14 +44792,16 @@ libdeflate_zlib_decompress_ex(struct libdeflate_decompressor *d,
 			      size_t *actual_out_nbytes_ret)
 {
 	const u8 *in_next = in;
-	const u8 * const in_end = in_next + in_nbytes;
+	const u8 *in_end;
 	u16 hdr;
 	size_t actual_in_nbytes;
 	size_t actual_out_nbytes;
 	enum libdeflate_result result;
 
-	if (in_nbytes < ZLIB_MIN_OVERHEAD)
+	
+	if (unlikely(in_nbytes < ZLIB_MIN_OVERHEAD || in_nbytes > PTRDIFF_MAX))
 		return LIBDEFLATE_BAD_DATA;
+	in_end = in_next + in_nbytes;
 
 	
 	hdr = get_unaligned_be16(in_next);
@@ -36410,7 +44860,7 @@ libdeflate_zlib_decompress(struct libdeflate_decompressor *d,
 					     out, out_nbytes_avail,
 					     NULL, actual_out_nbytes_ret);
 }
-/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.26/lib/arm/cpu_features.c */
+/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.27/lib/arm/cpu_features.c */
 
 
 
@@ -36487,8 +44937,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -36692,6 +45142,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -36814,6 +45265,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -36825,6 +45281,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -36911,6 +45396,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -36939,7 +45425,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -36951,7 +45437,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -36966,7 +45452,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -36984,12 +45470,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -37015,6 +45501,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -37311,6 +45800,20 @@ rbit32(u32 v)
 
 #endif 
 
+
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
 
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
@@ -37466,8 +45969,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -37671,6 +46174,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -37793,6 +46297,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -37804,6 +46313,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -37890,6 +46428,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -37918,7 +46457,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -37930,7 +46469,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -37945,7 +46484,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -37963,12 +46502,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -37994,6 +46533,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -38291,6 +46833,20 @@ rbit32(u32 v)
 #endif 
 
 
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
+
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
 
@@ -38351,22 +46907,48 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 #define ARM_CPU_FEATURE_SHA3		(1 << 4)
 #define ARM_CPU_FEATURE_DOTPROD		(1 << 5)
 
+
+
+#if defined(__APPLE__) && !defined(FREESTANDING)
+#  include <TargetConditionals.h>
+#endif
+#if defined(TEST_SUPPORT__DO_NOT_USE) || \
+	(defined(__linux__) && defined(ARCH_ARM64))
+#  define HAVE_PREFER_PMULL(features)	\
+	((features) & ARM_CPU_FEATURE_PREFER_PMULL)
+#  define HAVE_PREFER_PMULL_STATIC	0
+#elif defined(__APPLE__) && !defined(FREESTANDING) && TARGET_OS_OSX
+#  define HAVE_PREFER_PMULL(features)	1
+#  define HAVE_PREFER_PMULL_STATIC	1
+#else
+#  define HAVE_PREFER_PMULL(features)	0
+#  define HAVE_PREFER_PMULL_STATIC	1
+#endif
+
+
 #if !defined(FREESTANDING) && \
+    !(defined(__ARM_NEON) && defined(__ARM_FEATURE_CRYPTO) && \
+      defined(__ARM_FEATURE_CRC32) && defined(__ARM_FEATURE_SHA3) && \
+      defined(__ARM_FEATURE_DOTPROD) && HAVE_PREFER_PMULL_STATIC) && \
     (defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)) && \
     (defined(__linux__) || \
      (defined(__APPLE__) && defined(ARCH_ARM64)) || \
      (defined(_WIN32) && defined(ARCH_ARM64)))
 
 #  define ARM_CPU_FEATURES_KNOWN	(1U << 31)
-extern volatile u32 libdeflate_arm_cpu_features;
+extern LIBDEFLATE_ATOMIC(u32) libdeflate_arm_cpu_features;
 
 void libdeflate_init_arm_cpu_features(void);
 
 static inline u32 get_arm_cpu_features(void)
 {
-	if (libdeflate_arm_cpu_features == 0)
+	u32 features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_arm_cpu_features);
+
+	if (features == 0) {
 		libdeflate_init_arm_cpu_features();
-	return libdeflate_arm_cpu_features;
+		features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_arm_cpu_features);
+	}
+	return features;
 }
 #else
 static inline u32 get_arm_cpu_features(void) { return 0; }
@@ -38392,8 +46974,10 @@ static inline u32 get_arm_cpu_features(void) { return 0; }
 
 #ifdef __ARM_FEATURE_CRYPTO
 #  define HAVE_PMULL(features)	1
+#  define HAVE_PMULL_NATIVE	1
 #else
 #  define HAVE_PMULL(features)	((features) & ARM_CPU_FEATURE_PMULL)
+#  define HAVE_PMULL_NATIVE	0
 #endif
 #if defined(ARCH_ARM64) && HAVE_NEON_INTRIN && \
 	(GCC_PREREQ(7, 1) || defined(__clang__) || defined(_MSC_VER)) && \
@@ -38521,9 +47105,8 @@ static inline u32 get_arm_cpu_features(void) { return 0; }
 #include <unistd.h>
 
 #define AT_HWCAP	16
-#define AT_HWCAP2	26
 
-static void scan_auxv(unsigned long *hwcap, unsigned long *hwcap2)
+static void scan_auxv(unsigned long *hwcap)
 {
 	int fd;
 	unsigned long auxbuf[32];
@@ -38551,10 +47134,10 @@ static void scan_auxv(unsigned long *hwcap, unsigned long *hwcap2)
 			unsigned long type = auxbuf[i];
 			unsigned long value = auxbuf[i + 1];
 
-			if (type == AT_HWCAP)
+			if (type == AT_HWCAP) {
 				*hwcap = value;
-			else if (type == AT_HWCAP2)
-				*hwcap2 = value;
+				goto out;
+			}
 			i += 2;
 			filled -= 2 * sizeof(long);
 		} while (filled >= 2 * sizeof(long));
@@ -38569,9 +47152,8 @@ static u32 query_arm_cpu_features(void)
 {
 	u32 features = 0;
 	unsigned long hwcap = 0;
-	unsigned long hwcap2 = 0;
 
-	scan_auxv(&hwcap, &hwcap2);
+	scan_auxv(&hwcap);
 
 #ifdef ARCH_ARM32
 	STATIC_ASSERT(sizeof(long) == 4);
@@ -38718,7 +47300,7 @@ static bool arm_cpu_prefers_pmull(void)
 	return false;
 }
 
-volatile u32 libdeflate_arm_cpu_features = 0;
+LIBDEFLATE_ATOMIC(u32) libdeflate_arm_cpu_features = 0;
 
 void libdeflate_init_arm_cpu_features(void)
 {
@@ -38730,11 +47312,12 @@ void libdeflate_init_arm_cpu_features(void)
 	disable_cpu_features_for_testing(&features, arm_cpu_feature_table,
 					 ARRAY_LEN(arm_cpu_feature_table));
 
-	libdeflate_arm_cpu_features = features | ARM_CPU_FEATURES_KNOWN;
+	LIBDEFLATE_ATOMIC_STORE_RELAXED(&libdeflate_arm_cpu_features,
+					features | ARM_CPU_FEATURES_KNOWN);
 }
 
 #endif 
-/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.26/lib/x86/cpu_features.c */
+/* /usr/home/ben/projects/gzip-libdeflate/../../software/libdeflate/libdeflate-1.27/lib/x86/cpu_features.c */
 
 
 /* #include "cpu_features_common.h" - no include guard */ 
@@ -38792,8 +47375,8 @@ extern "C" {
 #endif
 
 #define LIBDEFLATE_VERSION_MAJOR	1
-#define LIBDEFLATE_VERSION_MINOR	26
-#define LIBDEFLATE_VERSION_STRING	"1.26"
+#define LIBDEFLATE_VERSION_MINOR	27
+#define LIBDEFLATE_VERSION_STRING	"1.27"
 
 
 #ifndef LIBDEFLATEAPI
@@ -38997,6 +47580,7 @@ struct libdeflate_options {
 #  pragma warning(disable : 4232) 
 #  pragma warning(disable : 4245) 
 #  pragma warning(disable : 4295) 
+#  pragma warning(disable : 4324) 
 #endif
 #ifndef FREESTANDING
 #  include <string.h>	
@@ -39119,6 +47703,11 @@ typedef size_t machine_word_t;
 #endif
 
 
+#ifndef __has_feature
+#  define __has_feature(feature)	0
+#endif
+
+
 #ifdef _MSC_VER
 #  define inline		__inline
 #endif 
@@ -39130,6 +47719,35 @@ typedef size_t machine_word_t;
 #  define forceinline		__forceinline
 #else
 #  define forceinline		inline
+#endif
+
+
+#if defined(__GNUC__) || __has_attribute(noinline)
+#  define NOINLINE		__attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define NOINLINE		__declspec(noinline)
+#else
+#  define NOINLINE
+#endif
+
+
+#ifdef __clang__
+#  define NO_UNROLL_LOOP	_Pragma("clang loop unroll(disable)")
+#elif GCC_PREREQ(8, 1)
+#  define NO_UNROLL_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_UNROLL_LOOP
+#endif
+
+
+#ifdef __clang__
+#  define NO_VECTORIZE_LOOP	_Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elif GCC_PREREQ(14, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC novector") _Pragma("GCC unroll 0")
+#elif GCC_PREREQ(8, 1)
+#  define NO_VECTORIZE_LOOP	_Pragma("GCC unroll 0")
+#else
+#  define NO_VECTORIZE_LOOP
 #endif
 
 
@@ -39216,6 +47834,7 @@ typedef size_t machine_word_t;
 #define ARRAY_LEN(A)		(sizeof(A) / sizeof((A)[0]))
 #define MIN(a, b)		((a) <= (b) ? (a) : (b))
 #define MAX(a, b)		((a) >= (b) ? (a) : (b))
+#define MAX3(a, b, c)		MAX(MAX((a), (b)), (c))
 #define DIV_ROUND_UP(n, d)	(((n) + (d) - 1) / (d))
 #define STATIC_ASSERT(expr)	((void)sizeof(char[1 - 2 * !(expr)]))
 #define ALIGN(n, a)		(((n) + (a) - 1) & ~((a) - 1))
@@ -39244,7 +47863,7 @@ static forceinline bool CPU_IS_LITTLE_ENDIAN(void)
 #endif
 
 
-static forceinline u16 bswap16(u16 v)
+static forceinline u16 libdeflate_bswap16(u16 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap16)
 	return __builtin_bswap16(v);
@@ -39256,7 +47875,7 @@ static forceinline u16 bswap16(u16 v)
 }
 
 
-static forceinline u32 bswap32(u32 v)
+static forceinline u32 libdeflate_bswap32(u32 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap32)
 	return __builtin_bswap32(v);
@@ -39271,7 +47890,7 @@ static forceinline u32 bswap32(u32 v)
 }
 
 
-static forceinline u64 bswap64(u64 v)
+static forceinline u64 libdeflate_bswap64(u64 v)
 {
 #if defined(__GNUC__) || __has_builtin(__builtin_bswap64)
 	return __builtin_bswap64(v);
@@ -39289,12 +47908,12 @@ static forceinline u64 bswap64(u64 v)
 #endif
 }
 
-#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap16(v))
-#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap32(v))
-#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : bswap64(v))
-#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap16(v) : (v))
-#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap32(v) : (v))
-#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? bswap64(v) : (v))
+#define le16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap16(v))
+#define le32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap32(v))
+#define le64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? (v) : libdeflate_bswap64(v))
+#define be16_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap16(v) : (v))
+#define be32_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap32(v) : (v))
+#define be64_bswap(v) (CPU_IS_LITTLE_ENDIAN() ? libdeflate_bswap64(v) : (v))
 
 
 
@@ -39320,6 +47939,9 @@ static forceinline u64 bswap64(u64 v)
 #  define MEMCOPY	__builtin_memcpy
 #else
 #  define MEMCOPY	memcpy
+#  if defined(_MSC_VER) && !defined(__clang__)
+#    pragma intrinsic(memcpy)
+#  endif
 #endif
 
 
@@ -39617,6 +48239,20 @@ rbit32(u32 v)
 #endif 
 
 
+
+#ifdef __STDC_NO_ATOMICS__
+#  define LIBDEFLATE_ATOMIC(type)		volatile type
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	(*(ptr))
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) ((void)(*(ptr) = (val)))
+#else
+#  include <stdatomic.h>
+#  define LIBDEFLATE_ATOMIC(type)		_Atomic(type)
+#  define LIBDEFLATE_ATOMIC_LOAD_RELAXED(ptr)	\
+	atomic_load_explicit((ptr), memory_order_relaxed)
+#  define LIBDEFLATE_ATOMIC_STORE_RELAXED(ptr, val) \
+	atomic_store_explicit((ptr), (val), memory_order_relaxed)
+#endif
+
 typedef void *(*malloc_func_t)(size_t);
 typedef void (*free_func_t)(void *);
 
@@ -39673,6 +48309,7 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 #define X86_CPU_FEATURE_PCLMULQDQ	(1 << 1)
 #define X86_CPU_FEATURE_AVX		(1 << 2)
 #define X86_CPU_FEATURE_AVX2		(1 << 3)
+
 #define X86_CPU_FEATURE_BMI2		(1 << 4)
 
 #define X86_CPU_FEATURE_ZMM		(1 << 5)
@@ -39685,15 +48322,19 @@ libdeflate_assertion_failed(const char *expr, const char *file, int line);
 #if defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)
 
 #  define X86_CPU_FEATURES_KNOWN	(1U << 31)
-extern volatile u32 libdeflate_x86_cpu_features;
+extern LIBDEFLATE_ATOMIC(u32) libdeflate_x86_cpu_features;
 
 void libdeflate_init_x86_cpu_features(void);
 
 static inline u32 get_x86_cpu_features(void)
 {
-	if (libdeflate_x86_cpu_features == 0)
+	u32 features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_x86_cpu_features);
+
+	if (features == 0) {
 		libdeflate_init_x86_cpu_features();
-	return libdeflate_x86_cpu_features;
+		features = LIBDEFLATE_ATOMIC_LOAD_RELAXED(&libdeflate_x86_cpu_features);
+	}
+	return features;
 }
 
 #  include <immintrin.h>
@@ -39703,6 +48344,7 @@ static inline u32 get_x86_cpu_features(void)
 #    include <wmmintrin.h>
 #    include <avxintrin.h>
 #    include <avx2intrin.h>
+#    include <bmi2intrin.h>
 #    include <avx512fintrin.h>
 #    include <avx512bwintrin.h>
 #    include <avx512vlintrin.h>
@@ -39739,8 +48381,10 @@ static inline u32 get_x86_cpu_features(void) { return 0; }
 #if (defined(__PCLMUL__) && defined(__SSE4_1__)) || \
 	(defined(_MSC_VER) && defined(__AVX2__))
 #  define HAVE_PCLMULQDQ(features)	1
+#  define HAVE_PCLMULQDQ_NATIVE		1
 #else
 #  define HAVE_PCLMULQDQ(features)	((features) & X86_CPU_FEATURE_PCLMULQDQ)
+#  define HAVE_PCLMULQDQ_NATIVE		0
 #endif
 
 #ifdef __AVX__
@@ -39755,7 +48399,9 @@ static inline u32 get_x86_cpu_features(void) { return 0; }
 #  define HAVE_AVX2(features)		((features) & X86_CPU_FEATURE_AVX2)
 #endif
 
-#if defined(__BMI2__) || (defined(_MSC_VER) && defined(__AVX2__))
+
+#if (defined(__BMI2__) && defined(__BMI__) && defined(__LZCNT__) &&  \
+     defined(__SSSE3__)) || (defined(_MSC_VER) && defined(__AVX2__))
 #  define HAVE_BMI2(features)		1
 #  define HAVE_BMI2_NATIVE		1
 #else
@@ -39850,7 +48496,7 @@ static const struct cpu_feature x86_cpu_feature_table[] = {
 	{X86_CPU_FEATURE_AVXVNNI,	"avx_vnni"},
 };
 
-volatile u32 libdeflate_x86_cpu_features = 0;
+LIBDEFLATE_ATOMIC(u32) libdeflate_x86_cpu_features = 0;
 
 static inline bool
 os_supports_avx512(u64 xcr0)
@@ -39895,6 +48541,7 @@ void libdeflate_init_x86_cpu_features(void)
 	u32 a, b, c, d;
 	u64 xcr0 = 0;
 	u32 features = 0;
+	bool have_ssse3 = false;
 
 	
 	cpuid(0, 0, &max_leaf, &manufacturer[0], &manufacturer[2],
@@ -39915,18 +48562,34 @@ void libdeflate_init_x86_cpu_features(void)
 	
 	if ((c & (1 << 1)) && (c & (1 << 19)))
 		features |= X86_CPU_FEATURE_PCLMULQDQ;
+	
+	if ((c & (1 << 0)) && (c & (1 << 9)))
+		have_ssse3 = true;
 	if (c & (1 << 27))
 		xcr0 = read_xcr(0);
 	if ((c & (1 << 28)) && ((xcr0 & 0x6) == 0x6))
 		features |= X86_CPU_FEATURE_AVX;
 
+	
 	if (max_leaf < 7)
 		goto out;
+	cpuid(7, 0, &a, &b, &c, &d);
 
 	
-	cpuid(7, 0, &a, &b, &c, &d);
-	if (b & (1 << 8))
-		features |= X86_CPU_FEATURE_BMI2;
+	if ((b & (1 << 3))  && (b & (1 << 8))  &&
+	    (features & X86_CPU_FEATURE_SSE2) && have_ssse3) {
+		
+		u32 ext_max_leaf, ext_a, ext_b, ext_c, ext_d;
+
+		cpuid(0x80000000, 0, &ext_max_leaf, &ext_b, &ext_c, &ext_d);
+		if (ext_max_leaf >= 0x80000001) {
+			
+			cpuid(0x80000001, 0, &ext_a, &ext_b, &ext_c, &ext_d);
+			if (ext_c & (1 << 5)) 
+				features |= X86_CPU_FEATURE_BMI2;
+		}
+	}
+
 	if ((xcr0 & 0x6) == 0x6) {
 		if (b & (1 << 5))
 			features |= X86_CPU_FEATURE_AVX2;
@@ -39953,7 +48616,8 @@ out:
 	disable_cpu_features_for_testing(&features, x86_cpu_feature_table,
 					 ARRAY_LEN(x86_cpu_feature_table));
 
-	libdeflate_x86_cpu_features = features | X86_CPU_FEATURES_KNOWN;
+	LIBDEFLATE_ATOMIC_STORE_RELAXED(&libdeflate_x86_cpu_features,
+					features | X86_CPU_FEATURES_KNOWN);
 }
 
 #endif 

@@ -15,15 +15,14 @@
 # sides also have the RFC's rule for a repeated key applied before they are
 # compared; see resolve_duplicates() below.
 
-use strict;
+use v5.20;
 use warnings;
+
+use Test2::V0;
 
 use File::Basename qw( dirname );
 use File::Spec ();
-use Test2::V0;
-
 use JSON ();
-use B;
 
 use HTTP::libsfparse qw(
     parse_item parse_list parse_dictionary :types :index
@@ -52,15 +51,57 @@ plan skip_all => "no test suite found in $suite_dir" unless @files;
 # ---------------------------------------------------------------------------
 
 # A JSON number is an integer or a decimal depending on how it was written:
-# 1 and 1.0 are different Structured Fields types but the same Perl number.
-# JSON::PP leaves the distinction in the scalar's flags, so read it there,
-# before anything stringifies or numifies the value.
-sub json_scalar_kind {
-    my $flags = B::svref_2object( \$_[0] )->FLAGS;
+# 1 and 1.0 are different Structured Fields types but can be the same Perl
+# number. Nor can the decoded value be trusted to say which it was: on a perl
+# with 32-bit integers, a JSON decoder returns the suite's larger integers as
+# floating-point numbers or strings, losing the type and, past 2**53, the
+# value too.
+#
+# So before the JSON is decoded, every number in it is rewritten in the
+# suite's own form for values that JSON has no type for:
+#
+#   1      becomes  {"__type": "integer", "value": "1"}
+#   1.5    becomes  {"__type": "decimal", "value": "1.5"}
+#
+# The expected type is then stated by the data, and the value is the exact
+# text the suite wrote, whatever the size of this perl's integers. The vendored
+# files themselves stay as upstream publishes them.
+sub tag_json_numbers {
+    my ($text) = @_;
 
-    return 'integer' if $flags & B::SVp_IOK();
-    return 'decimal' if $flags & B::SVp_NOK();
-    return 'string';
+    # Strings are matched whole and left alone, so digits inside them are
+    # never mistaken for numbers. Outside strings, JSON has no other digits.
+    $text =~ s{
+        ( " (?: [^"\\] | \\. )* " )
+      | ( -? (?: 0 | [1-9][0-9]* ) )
+        ( (?: \. [0-9]+ )? (?: [eE] [-+]? [0-9]+ )? )
+    }{
+        defined $1
+            ? $1
+            : sprintf '{"__type":"%s","value":"%s"}',
+                ( length $3 ? 'decimal' : 'integer' ), "$2$3"
+    }gex;
+
+    return $text;
+}
+
+sub decode_suite_json {
+    my ( $json, $text ) = @_;
+
+    return $json->decode( tag_json_numbers($text) );
+}
+
+# An integer as the suite writes it, in the form "$integer" takes in Perl.
+sub normalise_integer {
+    my ($text) = @_;
+
+    my ( $sign, $digits ) = $text =~ /\A(-?)([0-9]+)\z/
+        or die "cannot read '$text' as an integer\n";
+
+    $digits =~ s/\A0+(?=[0-9])//;
+    $sign = '' if $digits eq '0';    # no negative zero
+
+    return "$sign$digits";
 }
 
 # The suite carries byte sequences as base32 (RFC 4648), not base64.
@@ -157,11 +198,26 @@ sub expected_bare {
     if ( ref $bare eq 'HASH' ) {
         my $type = $bare->{__type};
 
+        # The two types tag_json_numbers() gives every JSON number.
+        return [ 'integer', normalise_integer( $bare->{value} ) ]
+            if $type eq 'integer';
+        return [ 'decimal', normalise_decimal( $bare->{value} ) ]
+            if $type eq 'decimal';
+
         return [ 'token',      $bare->{value} ] if $type eq 'token';
         return [ 'dispstring', $bare->{value} ] if $type eq 'displaystring';
-        return [ 'date',   sprintf '%d', $bare->{value} ] if $type eq 'date';
         return [ 'binary', base32_decode( $bare->{value} ) ]
             if $type eq 'binary';
+
+        # A date's value is a JSON number, so it has been tagged too.
+        if ( $type eq 'date' ) {
+            my ( $kind, $seconds ) = @{ expected_bare( $bare->{value} ) };
+
+            die "a date should be an integer, not a $kind\n"
+                unless $kind eq 'integer';
+
+            return [ 'date', $seconds ];
+        }
 
         die "unexpected __type '$type'\n";
     }
@@ -169,11 +225,8 @@ sub expected_bare {
     # JSON::is_bool and anything else blessed, is a boolean.
     return [ 'boolean', $bare ? 1 : 0 ] if ref $bare;
 
-    my $kind = json_scalar_kind($bare);
-
-    return [ 'integer', "$bare" ]                      if $kind eq 'integer';
-    return [ 'decimal', normalise_decimal("$bare") ]    if $kind eq 'decimal';
-    return [ 'string',  $bare ];
+    # Every number has been tagged, so a plain scalar is a string.
+    return [ 'string', $bare ];
 }
 
 sub expected_params {
@@ -266,15 +319,36 @@ sub got_structure {
 # ---------------------------------------------------------------------------
 
 {
-    my $probe = JSON->new->decode('[1, 1.0, "42", true, false]');
+    my $probe = decode_suite_json( JSON->new,
+        '[1, 1.0, "42", true, false, -7, 1.25, "a \"3\" and 4.5",'
+            . ' 999999999999999, -999999999999999, 9007199254740993,'
+            . ' {"__type": "date", "value": 1659578233}]' );
 
-    is json_scalar_kind( $probe->[0] ), 'integer',
+    is expected_bare( $probe->[0] ), [ 'integer', '1' ],
         'a JSON integer is told apart from';
-    is json_scalar_kind( $probe->[1] ), 'decimal', '... a JSON decimal, and';
-    is json_scalar_kind( $probe->[2] ), 'string',  '... a JSON string';
+    is expected_bare( $probe->[1] ), [ 'decimal', '1.0' ],
+        '... a JSON decimal, and';
+    is expected_bare( $probe->[2] ), [ 'string', '42' ], '... a JSON string';
 
     is expected_bare( $probe->[3] ), [ 'boolean', 1 ], 'JSON true';
     is expected_bare( $probe->[4] ), [ 'boolean', 0 ], 'JSON false';
+
+    is expected_bare( $probe->[5] ), [ 'integer', '-7' ], 'a negative integer';
+    is expected_bare( $probe->[6] ), [ 'decimal', '1.25' ], 'a decimal';
+    is expected_bare( $probe->[7] ), [ 'string', 'a "3" and 4.5' ],
+        'numbers inside a string are left alone';
+
+    # The suite's largest integers do not fit in 32 bits, and 2**53 + 1 does
+    # not fit in a double: each must come through as the text written.
+    is expected_bare( $probe->[8] ), [ 'integer', '999999999999999' ],
+        'the largest Structured Fields integer';
+    is expected_bare( $probe->[9] ), [ 'integer', '-999999999999999' ],
+        '... and the smallest';
+    is expected_bare( $probe->[10] ), [ 'integer', '9007199254740993' ],
+        'an integer a double cannot hold';
+    is expected_bare( $probe->[11] ), [ 'date', '1659578233' ], 'a date';
+
+    is normalise_integer('-0'), '0', 'integers are normalised';
 
     is base32_decode('NBSWY3DP'), 'hello', 'base32, as the suite writes it';
     is base32_decode('MZXW6==='), 'foo',   'base32 with padding';
@@ -302,7 +376,7 @@ for my $name (@files) {
 
     subtest $name => sub {
         open my $fh, '<:raw', $file or die "cannot read $file: $!";
-        my $cases = $json->decode( do { local $/; <$fh> } );
+        my $cases = decode_suite_json( $json, do { local $/; <$fh> } );
         close $fh;
 
         plan tests => scalar @$cases;

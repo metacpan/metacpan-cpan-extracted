@@ -5,13 +5,12 @@ use warnings;
 use diagnostics;
 
 use Test;
-BEGIN { plan tests => 17 };
+BEGIN { plan tests => 19 };
 
 # File       : GO-AnnotatedGene.t
 # Author     : Gavin Sherlock
 # Date Begun : March 9th 2002
 
-# $Id: GO-AnnotatedGene.t,v 1.2 2007/03/18 01:37:14 sherlock Exp $
 
 # This file forms a set of tests for the GO::AnnotatedGene class
 
@@ -104,3 +103,8 @@ eval {
 
 ok($@ =~ /did not provide a value for the 'type' argument/);
 
+
+$annotatedGene = GO::AnnotatedGene->new(databaseId => $databaseId,
+    standardName => $standardName, type => $type, productName => undef, aliases => undef);
+ok($annotatedGene->productName, undef);
+ok(scalar($annotatedGene->aliases), 0);

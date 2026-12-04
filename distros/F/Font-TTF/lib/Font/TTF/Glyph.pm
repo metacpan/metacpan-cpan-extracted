@@ -210,6 +210,7 @@ use strict;
 use vars qw(%fields @field_info);
 use Font::TTF::Utils;
 use Font::TTF::Table;
+use POSIX qw(round);
 
 @field_info = (
     'numberOfContours' => 's', 
@@ -417,6 +418,7 @@ sub out
 
     $self->read unless $self->{' read'};
     $self->update if $self->{' isDirty'};
+    $self->{' DAT'} .= "\000" if length($self->{' DAT'}) % 2;
     $fh->print($self->{' DAT'});
     $self->{' OUTLEN'} = length($self->{' DAT'});
     $self;
@@ -606,7 +608,7 @@ sub update
         for ($i = 0; $i <= $#{$self->{'comps'}}; $i++)
         {
             $comp = $self->{'comps'}[$i];
-            $flag = $comp->{'flag'} & 7158;        # bits 2,10,11,12
+            $flag = $comp->{'flag'} & 0x1C06;   # bits 1,2,10,11,12
             $flag |= 1 unless ($comp->{'args'}[0] > -129 && $comp->{'args'}[0] < 128
                     && $comp->{'args'}[1] > -129 && $comp->{'args'}[1] < 128);
             if (defined $comp->{'scale'})
@@ -721,10 +723,10 @@ sub update_bbox
             $miny = $gny if $gny < $miny;
         }
     }
-    $self->{'xMax'} = $maxx;
-    $self->{'xMin'} = $minx;
-    $self->{'yMax'} = $maxy;
-    $self->{'yMin'} = $miny;
+    $self->{'xMax'} = round($maxx);
+    $self->{'xMin'} = round($minx);
+    $self->{'yMax'} = round($maxy);
+    $self->{'yMin'} = round($miny);
     $self;
 }
 
@@ -891,7 +893,7 @@ Martin Hosken L<http://scripts.sil.org/FontUtils>.
 
 =head1 LICENSING
 
-Copyright (c) 1998-2016, SIL International (http://www.sil.org) 
+Copyright (c) 1998-2026, SIL Global (http://www.sil.org) 
 
 This module is released under the terms of the Artistic License 2.0. 
 For details, see the full text of the license in the file LICENSE.

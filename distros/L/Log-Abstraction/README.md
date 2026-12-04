@@ -4,7 +4,7 @@ Log::Abstraction - Logging Abstraction Layer
 
 ## Version
 
-0.40
+0.42
 
 ## Synopsis
 
@@ -36,7 +36,34 @@ Messages may be character strings containing any Unicode text.  The file,
 fd and scalar-path backends write character strings as UTF-8 (unless an
 `fd` handle already has a `:utf8` or `:encoding` layer, in which case the
 handle does the encoding), and `format => 'json'` output is UTF-8 too.
-journald fields are sent as UTF-8.  Byte strings are written unchanged.
+journald fields and syslog messages are sent as UTF-8.  An email subject,
+body or recipient's name with non-ASCII characters is sent as UTF-8 with the
+MIME headers that say so.  Log::Any and Log::Dispatch are given character
+strings as they are.  Byte strings are written unchanged.
+
+### Failures
+
+Logging doesn't stop the program when a destination fails.
+
+If syslog can't be reached, or a CODE or object logger dies, the first
+failure is logged at `error` level, whatever the logger's own level, to the
+other backends (each backend's own `level` still applies).  Later failures
+are only counted.  When a message next gets through, a `warn` message says
+how many were not delivered.  `sendmail`'s `min_interval` doesn't hold back
+the failure report, though no more than one per interval gets past it; the
+recovery message is throttled like any other.  A report is carped only if no
+other backend takes it.  A report about syslog names the `host`, `path`,
+`port` and `type` it was configured with, so it can reach wherever the
+other backends send messages, including email.
+
+Journald, email, Log::Any and Log::Dispatch failures are carped.  Failures
+to write to a file or handle are silent.
+
+None of these carps or errors can end the program, even with a `__WARN__`
+handler that dies.  While a message is being delivered, the program's
+`$SIG{__DIE__}` handler is set aside, so it isn't called for errors that are
+trapped, including those inside a CODE or object logger.  The configuration
+errors listed in ["new"](#new)'s messages still croak.
 
 ### Structured Fields
 
@@ -57,8 +84,10 @@ logged.  They are kept out of the message and go to each backend as follows:
 - ["messages"](#messages), `array` and an ARRAY `logger` -- a `fields` key in
 the entry, alongside `level` and `message`.
 - a CODE `logger` -- a `fields` key in the hashref it is called with.
-- `format => 'json'` -- a nested `fields` object.  Objects are
-stringified; other references are kept as JSON data.
+- `format => 'json'` -- a nested `fields` object.  Objects, at any
+depth, are stringified, as are NaN and infinite numbers, and a reference
+from a structure back to itself.  JSON booleans stay booleans, and other
+references are kept as JSON data.
 - `journald` -- journal fields.  Each name is upper-cased, characters
 other than `A-Z`, `0-9` and `_` become `_`, leading underscores are
 removed and it is cut to 64 characters; a field left with no name is
@@ -287,7 +316,17 @@ called on an object.  It may also be called as a plain function,
 `Log::Abstraction::new(%args)`, which behaves like
 `Log::Abstraction->new(%args)`.
 
+A clone has the original's settings except for those given, which are
+checked as for a new instance and croak in the same way.  An undefined or
+empty `level` keeps the original's.
+
 #### Arguments
+
+- `array`
+
+    An array reference to push `{ level, message }` entries onto, used when
+    there is no `logger`.  Or a hash reference with the array under `array`,
+    and its own `level` and `format` (see ["Per-backend level and format"](#per-backend-level-and-format)).
 
 - `carp_on_warn`
 
@@ -313,6 +352,16 @@ called on an object.  It may also be called as a plain function,
 
     Arbitrary context value passed through to CODE-ref logger callbacks as
     `$args->{ctx}`.
+
+- `fd`
+
+    An open file handle to write to, as well as to any `logger`.  Or a hash
+    reference with the handle under `fd`, and its own `level` and `format`.
+
+- `file`
+
+    The path of a file to append to, as well as to any `logger`.  Or a hash
+    reference with the path under `file`, and its own `level` and `format`.
 
 - `format`
 
@@ -385,7 +434,11 @@ called on an object.  It may also be called as a plain function,
     `fields` key when the call has ["Structured fields"](#structured-fields)
     - A scalar string -- treated as a file path to append to
 
-    When not supplied, [Log::Log4perl](https://metacpan.org/pod/Log%3A%3ALog4perl) is initialised as the default backend.
+    A code reference or object that dies doesn't stop the program: see
+    ["Failures"](#failures).  An object with no method for a message's level still croaks.
+
+    When none of `logger`, `file`, `fd` or `array` is supplied,
+    [Log::Log4perl](https://metacpan.org/pod/Log%3A%3ALog4perl) is initialised as the default backend.
 
     The `sendmail` sub-hash supports:
     `host`, `port`, `to`, `from`, `subject`, `level`, `format`,
@@ -394,7 +447,9 @@ called on an object.  It may also be called as a plain function,
     without it, every message is emailed.
     At most one email is sent per `min_interval` seconds per instance; the
     messages in between are dropped, unless `digest` is set, which sends them
-    with the next email (see ["Email digests"](#email-digests)).  If delivery fails,
+    with the next email (see ["Email digests"](#email-digests)).  The one exception is a report
+    that another backend has failed (see ["Failures"](#failures)), which may be sent as
+    well, once per interval.  If delivery fails,
     `Carp::carp` is called and the other backends still receive the message.
 
     Sending an email waits for the SMTP server, which can take seconds.  With
@@ -559,10 +614,13 @@ my $clone = $logger->new(level => 'info');
 
 ```perl
 {
+    array          => { optional => 1 },    # arrayref, or { array => ... }
     carp_on_warn   => { type => 'boolean', optional => 1 },
     config_file    => { type => 'string',  optional => 1 },
     croak_on_error => { type => 'boolean', optional => 1 },
     ctx            => { optional => 1 },
+    fd             => { optional => 1 },    # handle, or { fd => ... }
+    file           => { optional => 1 },    # path, or { file => ... }
     format         => { type => 'string',  optional => 1 },
     level          => { type => 'string',  regex => qr/^(trace|debug|info(?:rmational)?|notice|warn(?:ing)?|err(?:or)?|crit(?:ical)?|fatal|alert|emerg(?:ency)?|panic)$/i, optional => 1 },
     logger         => { optional => 1 },
@@ -595,8 +653,6 @@ Error                                     Meaning / Action
                                           Check file permissions.
 "<class>: Can't load configuration       Config::Abstraction could not parse the
   from <path>"                            file.  Check syntax and format.
-"<class>: syslog needs to know the        syslog backend requested but script_name
-  script name"                            could not be determined.  Pass it explicitly.
 "<class>: attempt to encapsulate          logger => Log::Abstraction would create
   Log::Abstraction as a logging class,    a needless forwarding loop.  Use a
   that would add a needless indirection"  different backend.
@@ -662,8 +718,9 @@ The following are not raised by `new()` but later, by the logging methods
 (`trace`, `debug`, `info`, `notice`, `warn`, `error`, `fatal`,
 `critical`, `alert`, `emergency`), when
 a message that passes the level threshold reaches the backend concerned.
-Croaks are configuration errors; delivery failures only carp, because a
-logging failure must never crash the application.
+Croaks are configuration errors.  Delivery failures are reported to the
+other backends, carped or ignored (see Failures, under DESCRIPTION), because
+a logging failure must never crash the application.
 
 ```
 Croak                                     Meaning / Action
@@ -683,7 +740,16 @@ Carp                                      Meaning / Action
 ----------------------------------------  -----------------------------------------
 "Failed to send email: <error>"           SMTP delivery failed.  The other backends
                                           still receive the message.
-"<class>: syslog failed: <error>"         Sys::Syslog::syslog() died.
+"<class>: syslog failed: <error> ..."     syslog could not be reached.  Logged to
+                                          the other backends (see Failures, under
+                                          DESCRIPTION); carped if none takes it.
+"<class>: <what> logger failed: <error>"  The CODE or object logger died.  As
+                                          above.
+"<class>: <what> working again: <n>       syslog, or the CODE or object logger,
+  message(s) were not delivered"          has recovered.  A warn message to the
+                                          other backends.
+"<class>: couldn't report that failure:   A backend given one of those reports
+  <error>"                                failed too.
 "<class>: journald send failed: <error>"  The journald socket could not be reached.
                                           Given once, then not again until a send
                                           succeeds.
@@ -707,15 +773,13 @@ FUNCTION new(class_or_obj, args...)
     Restore caller-supplied array ref that config merge would have dropped
 
   IF called on a blessed instance (clone form):
-    CROAK on an invalid timestamp_format or timestamp_precision
-    CROAK on an invalid rotate_size, rotate_interval, rotate_keep or
-      reopen_interval, and normalise rotate_size to bytes
-    CROAK on an invalid redact pattern; compile redact to one regex
+    _check_args(overrides)  (as below)
     shallow-clone self merged with override args
-    validate and store new level integer if level given in args
+    level = the override's number, or the parent's
+    auto-detect script name if the clone has syslog and none
     copy message history list
-    start the clone with no held email digest, no open files, and not
-      counted as a user of the SIGHUP handler
+    start the clone with no held email digest, no open files, no
+      recorded failures, and not counted as a user of the SIGHUP handler
     count the clone as a user of an open syslog connection
     build the clone's own backends
     RETURN clone
@@ -723,46 +787,29 @@ FUNCTION new(class_or_obj, args...)
   IF syslog requested (top level or in a logger hash) and script_name
   not supplied:
     auto-detect script name via File::Basename
-    CROAK if still undefined
 
-  IF logger arg is a Log::Abstraction object:
-    CROAK (would create a needless forwarding loop)
+  _check_args(args), which CROAKs if:
+    logger is a Log::Abstraction object (a needless forwarding loop)
+    level (first element, if an arrayref; lower-cased) is not a level
+    max_messages is not a non-negative integer
+    timestamp_format is empty or not a string, or timestamp_precision is
+      not an integer 0-9
+    rotate_size is not a positive size, rotate_interval is not
+      hourly/daily/weekly/monthly, or rotate_keep or reopen_interval is
+      not a whole number (rotate_size is normalised to bytes)
+    a redact pattern is not a regex or non-empty string, doesn't
+      compile, or matches the empty string (they are compiled into one)
+    a log_any or log_dispatch destination is unusable
+    a backend in hash form lacks its destination key, or has a bad
+      'level' or 'format'
+    a logger hash has a sendmail sub-hash without 'to' or with a bad
+      digest_max, a bad journald field name, or no backend key
 
   IF no logger AND no file AND no fd AND no array:
     load Log::Log4perl, easy_init at DEBUG or ERROR per verbose flag
     store Log4perl logger as the backend
 
-  Normalise and validate level:
-    IF level is an arrayref, take first element
-    lc() the level string
-    CROAK if not in syslog_values lookup
-    default to $DEFAULT_LEVEL if not supplied
-
-  CROAK if max_messages is given and is not a non-negative integer
-  CROAK if timestamp_format is empty or not a string, or
-    timestamp_precision is not an integer 0-9
-  CROAK if rotate_size is not a positive size, rotate_interval is not
-    hourly/daily/weekly/monthly, or rotate_keep or reopen_interval is not
-    a non-negative integer; normalise rotate_size to bytes
-  CROAK if a redact pattern is not a regex or non-empty string, doesn't
-    compile, or matches the empty string; compile redact to one regex
-
-  FOR each backend (top-level file/fd/array, and the logger hash's
-  file/fd/array/syslog/sendmail/journald/log_any/log_dispatch):
-    IF log_any: CROAK unless a Log::Any::Proxy, or a category name with
-      Log::Any installed
-    IF log_dispatch: CROAK unless an object with a log() method
-    SKIP the rest unless given as a hash
-    CROAK if a file/fd/array/log_any/log_dispatch hash lacks its
-      destination key (its own name)
-    CROAK if its 'level' is not a level name or 0-7
-    CROAK if its 'format' is undef, empty or not a string
-
-  IF logger is a hash:
-    CROAK if a sendmail sub-hash has no 'to' address, or a digest_max
-      that isn't a positive integer
-    CROAK if an extra journald key is not a valid journald field name
-    CROAK if it has none of the backend keys
+  default level to $DEFAULT_LEVEL if not supplied
 
   self = bless { messages => [], merged args, level => numeric } as class
   self->{_backends} = _build_backends()  (CROAK on an unsupported logger)
@@ -1780,9 +1827,39 @@ Clone operation (called on an existing object):
 │ ΔLogState
 │ overrides? : Args
 ├─────────────────────────────────────────────────────────────
-│ result!.level    = syslog_values(overrides?.level ∨ level)
+│ overrides? passes the checks of New, else croak
+│ result!.level    = syslog_values(overrides?.level) if given, else level
 │ result!.messages = messages   {new sequence; entries shared}
 │ result!.logger   = overrides?.logger ∨ logger
+└─────────────────────────────────────────────────────────────
+```
+
+### Failure Reports
+
+```
+┌─ Failure ───────────────────────────────────────────────────
+│ ΔLogState
+│ b? : BACKEND                     syslog, or a CODE or object logger
+│ why? : STRING
+│ failed : ℙ BACKEND               reported and not yet recovered
+├─────────────────────────────────────────────────────────────
+│ b? ∉ failed ⟹
+│     messages' = messages ⌢ ⟨entry('error', why?, ∅)⟩ ∧
+│     (∀ o : backends ∖ {b?} • wants(o, 'error') ⟹ emit(o, why?)) ∧
+│     (¬∃ o : backends ∖ {b?} • emit(o, why?) succeeds) ⟹ carp(why?)
+│ b? ∈ failed ⟹ messages' = messages
+│ failed' = failed ∪ {b?}
+│ execution_continues = true
+└─────────────────────────────────────────────────────────────
+
+┌─ Recovery ──────────────────────────────────────────────────
+│ ΔLogState
+│ b? : BACKEND
+│ lost : BACKEND ⇸ ℕ               failures since b? last succeeded
+├─────────────────────────────────────────────────────────────
+│ b? ∈ dom lost ∧ b? succeeds ⟹
+│     messages' = messages ⌢ ⟨entry('warn', count(lost(b?)), ∅)⟩ ∧
+│     failed' = failed ∖ {b?} ∧ lost' = {b?} ⩤ lost
 └─────────────────────────────────────────────────────────────
 ```
 
@@ -1969,8 +2046,9 @@ messages is not touched.
 │ fields? : FIELDS
 ├─────────────────────────────────────────────────────────────
 │ msg? ≠ ∅ ∧ join(msg?) ≠ ''
-│ syslog_values('error') ≤ level
-│ messages' = messages ⌢ ⟨entry('error', join(msg?), fields?)⟩
+│ syslog_values('error') ≤ level ⟹
+│     messages' = messages ⌢ ⟨entry('error', join(msg?), fields?)⟩
+│ syslog_values('error') > level ⟹ messages' = messages
 │ (croak_on_error ∨ no_backend) ⟹ execution_continues = false
 └─────────────────────────────────────────────────────────────
 

@@ -6,10 +6,9 @@ use warnings;
 
 use parent 'Log::Abstraction::Backend';
 
-use Carp ();
 use Readonly ();
 
-our $VERSION = '0.40';
+our $VERSION = '0.42';
 
 # The Log::Dispatch level name for each internal level name
 Readonly::Hash my %LEVEL => (
@@ -30,7 +29,7 @@ Log::Abstraction::Backend::LogDispatch - send messages on to Log::Dispatch
 
 =head1 VERSION
 
-0.40
+0.42
 
 =head1 DESCRIPTION
 
@@ -61,13 +60,17 @@ sub emit {
 	local $Log::Abstraction::Backend::FORWARDING = 1;
 
 	my $ok = eval {
+		local $SIG{__DIE__};
 		$self->{'log_dispatch'}->log(
 			level   => $LEVEL{$event->{'level'}},
 			message => $self->text($event, $event->{'text'}),
 		);
 		1;
 	};
-	Carp::carp(ref($logger), ": Log::Dispatch failed: $@") if(!$ok);
+	if(!$ok) {
+		my $error = $@;
+		$self->_carp(ref($logger), ': Log::Dispatch failed: ', $error);
+	}
 }
 
 =head1 AUTHOR

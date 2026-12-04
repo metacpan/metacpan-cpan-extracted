@@ -1,5 +1,8 @@
 Revision history for File-StatX
 
+0.007     2026-12-03 20:26:38+01:00 Europe/Brussels
+          - Increment Time::Spec dependency to latest
+
 0.006     2026-11-29 21:30:40+01:00 Europe/Brussels
           - Return Time::Spec objects for time values
           - Avoid using newSVbool

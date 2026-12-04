@@ -322,6 +322,131 @@ sub _sync_configured_collector_indicators {
     return 1;
 }
 
+# _collector_health($status)
+# Derives the collector list Health value from the last completed run: ok
+# when it exited 0, error when it exited non-zero or timed out. A collector
+# that has never completed a run earns neither value and shows blank. A
+# completed run with no recorded exit code is an error: its outcome is
+# unknown, and unknown is never ok.
+# Input: collector status hash reference.
+# Output: 'ok', 'error', or an empty string.
+sub _collector_health {
+    my ($status) = @_;
+    return '' if !defined $status->{last_exit_code} && !defined $status->{last_completed_at};
+    return 'error' if defined $status->{last_completed_at} && !defined $status->{last_exit_code};
+    return 'error' if $status->{timed_out};
+    return ( $status->{last_exit_code} || 0 ) == 0 ? 'ok' : 'error';
+}
+
+# _humanise_interval($seconds)
+# Renders an interval in seconds as a readable frequency.
+# Input: interval length in seconds.
+# Output: frequency string such as 'each 30 seconds' or 'each hour'.
+sub _humanise_interval {
+    my ($seconds) = @_;
+    return 'each second' if $seconds == 1;
+    return "each $seconds seconds" if $seconds < 60;
+    if ( $seconds % 3600 == 0 ) {
+        my $hours = $seconds / 3600;
+        return 'each hour' if $hours == 1;
+        return "each $hours hours";
+    }
+    if ( $seconds % 60 == 0 ) {
+        my $minutes = $seconds / 60;
+        return 'each minute' if $minutes == 1;
+        return "each $minutes minutes";
+    }
+    return "each $seconds seconds";
+}
+
+# _humanise_cron($expr)
+# Renders the pinned common cron shapes as a readable frequency: a stepped
+# minute field (*/5) and an evenly spaced minute list (0,30) become the
+# matching 'each ...' form. Anything more complex falls back to the
+# expression itself.
+# Input: five-field cron expression string.
+# Output: frequency string or the expression unchanged.
+sub _humanise_cron {
+    my ($expr) = @_;
+    my @fields = split /\s+/, $expr;
+    return $expr if @fields != 5;
+    my ( $minute, $hour ) = @fields[ 0, 1 ];
+    return $expr if $hour ne '*';
+    if ( $minute =~ /\A\*\/(\d+)\z/ ) {
+        return _humanise_interval( $1 * 60 );
+    }
+    if ( $minute =~ /\A\d+(?:,\d+)*\z/ ) {
+        my @minutes = sort { $a <=> $b } split /,/, $minute;
+        return $expr if @minutes < 2;
+        my $gap = $minutes[1] - $minutes[0];
+        return $expr if $gap <= 0;
+        for my $index ( 1 .. $#minutes ) {
+            return $expr if $minutes[$index] - $minutes[ $index - 1 ] != $gap;
+        }
+        return $expr if 60 - $minutes[-1] + $minutes[0] != $gap;
+        return _humanise_interval( $gap * 60 );
+    }
+    return $expr;
+}
+
+# _collector_schedule_display($status)
+# Resolves the collector list Schedule value from the stored job: an
+# interval or cron frequency in readable form, 'manual' for a manual
+# collector, and blank when the status is orphaned with no job file (no
+# frequency exists to show, pinned by t/05 under R424).
+# Input: collector status hash reference.
+# Output: schedule display string.
+sub _collector_schedule_display {
+    my ($status) = @_;
+    my $job = $collectors->read_job( $status->{name} );
+    return '' if !$job;
+    if ( defined $job->{interval} && $job->{interval} ) {
+        return _humanise_interval( $job->{interval} );
+    }
+    if ( defined $job->{cron} && $job->{cron} ne '' ) {
+        return _humanise_cron( $job->{cron} );
+    }
+    if ( defined $job->{schedule} && $job->{schedule} =~ /\A\S+\s+\S+\s+\S+\s+\S+\s+\S+\z/ ) {
+        return _humanise_cron( $job->{schedule} );
+    }
+    return 'manual';
+}
+
+# _iso8601_local_epoch($text)
+# Parses one of this project's local ISO-8601 timestamps back to an epoch.
+# The timestamps are written in machine-local time with a numeric offset,
+# so reading the components as local time reconstructs the instant.
+# Input: ISO-8601 timestamp string.
+# Output: epoch seconds or undef when the text does not parse, including
+# when its components are out of range: a stored timestamp must never take
+# the caller down with it.
+sub _iso8601_local_epoch {
+    my ($text) = @_;
+    return if !defined $text;
+    return if $text !~ /\A(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)/;
+    require Time::Local;
+    my $epoch = eval { Time::Local::timelocal( $6, $5, $4, $3, $2 - 1, $1 ) };
+    return $epoch;
+}
+
+# _loop_uptime($state)
+# Renders how long a collector loop process has been up, from the loop
+# state's started_at timestamp.
+# Input: loop state hash reference or undef.
+# Output: uptime string such as '5m 12s', or '-' when unknown.
+sub _loop_uptime {
+    my ($state) = @_;
+    return '-' if !$state || !$state->{started_at};
+    my $epoch = _iso8601_local_epoch( $state->{started_at} );
+    return '-' if !defined $epoch;
+    my $seconds = time() - $epoch;
+    $seconds = 0 if $seconds < 0;
+    return sprintf '%dd %dh', int( $seconds / 86400 ), int( ( $seconds % 86400 ) / 3600 ) if $seconds >= 86400;
+    return sprintf '%dh %dm', int( $seconds / 3600 ), int( ( $seconds % 3600 ) / 60 ) if $seconds >= 3600;
+    return sprintf '%dm %ds', int( $seconds / 60 ), $seconds % 60 if $seconds >= 60;
+    return sprintf '%ds', $seconds;
+}
+
 # _runtime_cpanfile_path(%args)
 # Resolves the project-local cpanfile used by d2 cpan installs.
 # Input: hash containing an optional path registry under the "paths" key.
@@ -604,20 +729,36 @@ elsif ( $cmd eq 'collector' ) {
         die "Usage: d2 collector list [-o json|table|csv]\n"
           if @ARGV || ( $output ne 'json' && $output ne 'table' && $output ne 'csv' );
         my @records = $collectors->list_collectors;
+        # R419/R421: Working is loop liveness and Running is a worker on a
+        # run right now; the two are separate facts. When a loop is alive
+        # its own state is the live truth for Running, so the persisted
+        # flag is reconciled against it at read time (a run whose finish
+        # was never recorded otherwise leaves the flag set forever). With
+        # no loop, the persisted flag and counter stand as recorded.
+        my %loops = map { $_->{name} => $_ } $runner->running_loops;
+        for my $record (@records) {
+            my $loop = $loops{ $record->{name} };
+            next if !$loop;
+            my $state   = $loop->{state} || {};
+            my @workers = ref( $state->{active_worker_pids} ) eq 'ARRAY' ? @{ $state->{active_worker_pids} } : ();
+            $record->{running} = ( @workers || ( $state->{active_runs} || 0 ) > 0 ) ? 1 : 0;
+        }
         if ( $output eq 'json' ) {
             print json_encode( \@records );
             exit 0;
         }
         require Developer::Dashboard::CLI::RuntimeControl;
-        my @columns = ( 'Name', 'Schedule', 'Running', 'Last exit', 'Last run', 'Timed out' );
+        my @columns = ( 'Name', 'Working', 'Running', 'Health', 'Last run', 'Uptime', 'Schedule' );
         my @rows = map {
+            my $loop = $loops{ $_->{name} };
             [
                 $_->{name} || '-',
-                $_->{schedule} || '-',
+                $loop ? 'yes' : 'no',
                 $_->{running} ? 'yes' : 'no',
-                defined $_->{last_exit_code} ? $_->{last_exit_code} : '-',
+                _collector_health($_),
                 $_->{last_run} || '-',
-                $_->{timed_out} ? 'yes' : 'no',
+                $loop ? _loop_uptime( $loop->{state} ) : '-',
+                _collector_schedule_display($_),
             ]
         } @records;
         if ( $output eq 'csv' ) {

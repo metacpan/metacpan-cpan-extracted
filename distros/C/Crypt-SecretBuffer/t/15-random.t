@@ -33,6 +33,15 @@ $buf->length(11);
 is( $buf->index("\0", 10), 10, 'byte beyond random range is zero' )
    or diag escape_nonprintable $buf;
 
+# Regression: on hosts without getrandom(), each call leaked a file descriptor.
+# If no descriptors leak, the next one allocated will have the same number.
+subtest no_fd_leak => sub {
+   my $next_fd= sub { open my $fh, '<', $0 or die "open: $!"; fileno $fh };
+   my $before= $next_fd->();
+   secret()->append_random(4, NONBLOCK) for 1..5;
+   is( $next_fd->(), $before, 'no file descriptors leaked' );
+};
+
 # A more interesting test might be to collect statistics about each byte, and ensure they
 # approach an even distribution, but this would take a bunch of CPU and time and possibly
 # run people out of entropy on older headless hosts.

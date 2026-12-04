@@ -94,10 +94,12 @@ subtest 'decode note croaks on wrong prefix' => sub {
 # nprofile - profile with TLV metadata
 ###############################################################################
 
-subtest 'decode nprofile from spec example' => sub {
-    my $result = decode_nprofile('nprofile1qqsrhuxx8l9ex335q7he0f09aej04zpazpl0ne2cgukyawd24mayt8gpp4mhxue69uhhytnc9e3k7mgpz4mhxue69uhkg6nzv9ejuumpv34kytnrdaksjlyr9p');
+subtest 'nprofile matches spec example in both directions' => sub {
+    my $vector = 'nprofile1qqsrhuxx8l9ex335q7he0f09aej04zpazpl0ne2cgukyawd24mayt8gpp4mhxue69uhhytnc9e3k7mgpz4mhxue69uhkg6nzv9ejuumpv34kytnrdaksjlyr9p';
+    my $result = decode_nprofile($vector);
     is($result->{pubkey}, '3bf0c63fcb93463407af97a5e5ee64fa883d107ef9e558472c4eb9aaaefa459d', 'pubkey');
     is($result->{relays}, ['wss://r.x.com', 'wss://djbas.sadkb.com'], 'relays');
+    is(encode_nprofile(%$result), $vector, 'reproduces the NIP-19 example byte for byte');
 };
 
 subtest 'encode nprofile round-trip' => sub {
@@ -135,7 +137,9 @@ subtest 'nevent round-trip with all fields' => sub {
         kind   => 1,
     );
     my $encoded = encode_nevent(%input);
-    like($encoded, qr/^nevent1/, 'starts with nevent1');
+    # Wire encoding from Net::Nostr::Core 1.002002 with Bitcoin::Crypto 4.005.
+    is($encoded, 'nevent1qqsvenxvenxvenxvenxvenxvenxvenxvenxvenxvenxvenxvenxvenqppamhxue69uhhyetvv9ujucm0d5pzp242424242424242424242424242424242424242424242424242qvzqqqqqqy4slxhu',
+        'preserves the nevent wire encoding');
     my $decoded = decode_nevent($encoded);
     is($decoded->{id}, $input{id}, 'id round-trips');
     is($decoded->{relays}, $input{relays}, 'relays round-trip');
@@ -178,7 +182,9 @@ subtest 'naddr round-trip with all fields' => sub {
         relays     => ['wss://relay.com'],
     );
     my $encoded = encode_naddr(%input);
-    like($encoded, qr/^naddr1/, 'starts with naddr1');
+    # Wire encoding from Net::Nostr::Core 1.002002 with Bitcoin::Crypto 4.005.
+    is($encoded, 'naddr1qq9x67fdv9e8g6trd3jszrmhwden5te0wfjkccte9e3k7mgzyz424242424242424242424242424242424242424242424242425qcyqqq823c0d9399',
+        'preserves the naddr wire encoding');
     my $decoded = decode_naddr($encoded);
     is($decoded->{identifier}, 'my-article', 'identifier round-trips');
     is($decoded->{pubkey}, $input{pubkey}, 'pubkey round-trips');
@@ -303,27 +309,36 @@ subtest 'naddr encode requires identifier, pubkey, and kind' => sub {
 };
 
 ###############################################################################
-# Strings longer than 90 chars decode correctly (BIP-173 limit does not apply)
+# Bech32 size limits
 ###############################################################################
 
-subtest 'decode works for bech32 strings longer than 90 chars' => sub {
-    my @relays = ('wss://relay.example.com/', 'wss://relay2.example.com/nostr');
-    my $encoded = encode_nprofile(pubkey => 'a' x 64, relays => \@relays);
-    cmp_ok(length($encoded), '>', 90, 'encoded string exceeds 90 chars');
-    my $decoded = decode_nprofile($encoded);
-    is($decoded->{pubkey}, 'a' x 64, 'pubkey decoded correctly');
-    is($decoded->{relays}, \@relays, 'relays decoded correctly');
+subtest 'TLV encoding around the Bitcoin 90-character limit' => sub {
+    for my $case ([6, 89], [7, 91]) {
+        my ($id_length, $expected_length) = @$case;
+        my %addr = (identifier => 'x' x $id_length, pubkey => 'a' x 64, kind => 30023, relays => []);
+        my $encoded = encode_naddr(%addr);
+        is(length($encoded), $expected_length, "encodes a $expected_length-character naddr");
+        is(decode_naddr($encoded), \%addr, "round-trips the $expected_length-character naddr");
+    }
+
+    my %event = (id => 'a' x 64, relays => ['wss://r.test']);
+    my $encoded = encode_nevent(%event);
+    is(length($encoded), 90, 'encodes a 90-character nevent');
+    is(decode_nevent($encoded), \%event, 'round-trips the 90-character nevent');
 };
 
-###############################################################################
-# Bech32 size limit
-###############################################################################
+subtest 'NIP-19 limit includes the prefix, separator and checksum' => sub {
+    # 3117 TLV bytes give 4988 data characters plus 12 for "naddr1" and the checksum.
+    my $relay_prefix = 'wss://relay.example/';
+    my $relay = $relay_prefix . ('a' x (254 - length($relay_prefix)));
+    my %addr = (identifier => 'abc', pubkey => 'a' x 64, kind => 30023, relays => [($relay) x 12]);
+    my $encoded = encode_naddr(%addr);
+    is(length($encoded), 5000, 'encodes at the limit');
+    is(decode_naddr($encoded), \%addr, 'round-trips at the limit');
 
-subtest 'bech32 strings should be limited to 5000 characters' => sub {
-    # A huge number of relays could exceed the limit
-    my @relays = map { "wss://very-long-relay-url-$_.example.com/nostr" } 1..200;
-    ok(dies { encode_nprofile(pubkey => 'a' x 64, relays => \@relays) },
-        'croaks when encoded string exceeds 5000 chars');
+    $addr{identifier} .= 'd';  # 3118 TLV bytes would encode to 5001 characters.
+    like(dies { encode_naddr(%addr) }, qr/exceeds 5000 character limit/, 'rejects 5001 on encode');
+    like(dies { decode_naddr($encoded . 'q') }, qr/exceeds 5000 character limit/, 'rejects 5001 on decode');
 };
 
 ###############################################################################
@@ -455,13 +470,13 @@ subtest 'nevent rejects wrong-length event id' => sub {
 };
 
 subtest 'nevent rejects wrong-length author' => sub {
-    # valid event id (32 bytes), then author with 16 bytes
+    # valid event id (32 bytes), then author with one byte
     my $payload = pack('CC', 0, 32) . ("\x00" x 32);
-    $payload .= pack('CC', 2, 16) . ('x' x 16);
+    $payload .= pack('CC', 2, 1) . 'x';
     my $data5 = translate_8to5($payload);
     my $bech32 = encode_bech32('nevent', $data5, 'bech32');
     like(dies { decode_nevent($bech32) }, qr/exactly 32 bytes/,
-        'nevent rejects 16-byte author');
+        'nevent rejects one-byte author');
 };
 
 subtest 'nevent rejects wrong-length kind' => sub {

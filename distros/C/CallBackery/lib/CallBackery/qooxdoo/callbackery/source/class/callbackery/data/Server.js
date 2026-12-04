@@ -209,7 +209,6 @@ qx.Class.define("callbackery.data.Server", {
                 return;
             }
             var origThis = this;
-            var origArgs = args;
             var origMethod = methodName;
             var origHandler = handler;
             var localeMgr = qx.locale.Manager.getInstance();
@@ -228,8 +227,10 @@ qx.Class.define("callbackery.data.Server", {
                             login.addListenerOnce('login', (e) => {
                                 let r = e.getData();
                                 origThis.setSessionCookie(r.sessionCookie);
-                                // retry the original call (without re-wrapping)
-                                origThis._send(origHandler, origMethod, origArgs);
+                                // retry the original call (without re-wrapping),
+                                // with the same params as the first attempt:
+                                // the server expects the trailing qxLocale hash
+                                origThis._send(origHandler, origMethod, params);
                             });
                             login.open();
                             return;

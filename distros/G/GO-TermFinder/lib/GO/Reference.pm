@@ -5,11 +5,10 @@ package GO::Reference;
 # Author     : Gavin Sherlock
 # Date Begun : March 9th 2003
 
-# $Id: Reference.pm,v 1.1 2003/10/16 17:51:13 sherlock Exp $
 
 # License information (the MIT license)
 
-# Copyright (c) 2003 Gavin Sherlock; Stanford University
+# Copyright (c) 2003, 2026 Gavin Sherlock; Stanford University
 
 # Permission is hereby granted, free of charge, to any person
 # obtaining a copy of this software and associated documentation files
@@ -37,7 +36,7 @@ use diagnostics;
 
 use vars qw ($VERSION);
 
-$VERSION = 0.1;
+$VERSION = '0.90';
 
 =pod
 

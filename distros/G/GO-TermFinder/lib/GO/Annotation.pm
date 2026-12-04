@@ -4,11 +4,10 @@ package GO::Annotation;
 # Author     : Gavin Sherlock
 # Date Begun : March 9th 2003
 
-# $Id: Annotation.pm,v 1.2 2007/03/18 02:53:27 sherlock Exp $
 
 # License information (the MIT license)
 
-# Copyright (c) 2003 Gavin Sherlock; Stanford University
+# Copyright (c) 2003, 2026 Gavin Sherlock; Stanford University
 
 # Permission is hereby granted, free of charge, to any person
 # obtaining a copy of this software and associated documentation files
@@ -36,7 +35,7 @@ use diagnostics;
 
 use vars qw ($VERSION);
 
-$VERSION = 0.11;
+$VERSION = '0.90';
 
 1; # to make perl happy
 

@@ -116,7 +116,8 @@
       },
       "test" : {
          "recommends" : {
-            "CPAN::Meta" : "2.120900"
+            "CPAN::Meta" : "2.120900",
+            "Devel::Size" : "0"
          },
          "requires" : {
             "Devel::Hide" : "0",
@@ -143,7 +144,7 @@
    "provides" : {
       "Robots::Validate" : {
          "file" : "lib/Robots/Validate.pm",
-         "version" : "v0.5.1"
+         "version" : "v0.5.2"
       }
    },
    "release_status" : "stable",
@@ -157,7 +158,7 @@
          "web" : "https://github.com/robrwo/Robots-Validate"
       }
    },
-   "version" : "v0.5.1",
+   "version" : "v0.5.2",
    "x_authority" : "cpan:RRWO",
    "x_generated_by_perl" : "v5.42.1",
    "x_serialization_backend" : "Cpanel::JSON::XS version 4.83",

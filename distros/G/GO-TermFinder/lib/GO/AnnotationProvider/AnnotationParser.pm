@@ -5,9 +5,8 @@ package GO::AnnotationProvider::AnnotationParser;
 # Date Begun : Summer 2001
 # Rewritten  : September 25th 2002
 
-# $Id: AnnotationParser.pm,v 1.35 2008/05/13 23:06:16 sherlock Exp $
 
-# Copyright (c) 2003 Gavin Sherlock; Stanford University
+# Copyright (c) 2003, 2026 Gavin Sherlock; Stanford University
 
 # Permission is hereby granted, free of charge, to any person
 # obtaining a copy of this software and associated documentation files
@@ -46,8 +45,8 @@ insensitive, with some caveats - see documentation below.
 
     my $geneName = "AAT2";
 
-    print "GO associations for gene: ", join (" ", $annotationParser->goIdsByName(name   => $geneName,
-										  aspect => 'P')), "\n";
+    my $goIds = $annotationParser->goIdsByName(name => $geneName, aspect => 'P');
+    print "GO associations for gene: ", join(" ", @{ $goIds || [] }), "\n";
 
     print "Database ID for gene: ", $annotationParser->databaseIdByName($geneName), "\n";
 
@@ -168,7 +167,7 @@ use GO::AnnotationProvider;
 @ISA = qw (GO::AnnotationProvider);
 
 $PACKAGE = "GO::AnnotationProvider::AnnotationParser";
-$VERSION = "0.15";
+$VERSION = '0.90';
 
 # CLASS Attributes
 #
@@ -222,7 +221,7 @@ my $kAssignedByColumn   = 14;
 my %kColumnsToCardinality = ($kDatabaseNameColumn => [1     ],
 			     $kDatabaseIdColumn   => [1     ],
 			     $kStandardNameColumn => [1     ],
-			     $kNotColumn          => [0,   1],
+			     $kNotColumn          => [0,   2],
 			     $kGoidColumn         => [1     ],
 			     $kReferenceColumn    => [1, "n"],
 			     $kEvidenceColumn     => [1     ],
@@ -324,9 +323,9 @@ Usage:
 	
 	@line = split("\t", $_, -1);
 	
-	if (scalar @line != $kNumColumnsInFile){ # doesn't have the correct number of columns
+	if (@line != $kNumColumnsInFile && @line != $kNumColumnsInFile + 2){
 	    
-	    push (@errors, "Line $lineNo has ". scalar @line. "columns, instead of $kNumColumnsInFile.");
+	    push (@errors, "Line $lineNo has ". scalar(@line). " columns, instead of 15 or 17.");
 	    
 	}
 	
@@ -336,7 +335,7 @@ Usage:
 	
 	($databaseId, $standardName, $aliases) = @line[$kDatabaseIdColumn, $kStandardNameColumn, $kAliasesColumn];
 	
-	next if ($databaseId eq ""); # will have given incorrect cardinality, but nothing more we can do with it
+	next if !defined $databaseId || $databaseId eq '' || !defined $standardName || !defined $aliases;
 
 	if (!exists $idToName{$databaseId}){
 
@@ -580,14 +579,29 @@ sub __init{
 
 	@line = split("\t", $_, -1);
 
-	next if $line[$kNotColumn] eq 'NOT'; # skip annotations NOT to a GOID
+	if (@line < $kNumColumnsInFile){
+	    warn "$file line $.: expected at least $kNumColumnsInFile annotation columns; skipping record.\n";
+	    next;
+	}
+
+	next if $line[$kNotColumn] =~ /(?:^|\|)NOT(?:\||$)/; # skip annotations NOT to a GOID
 
 	($databaseId, $goid, $aspect) = @line[$kDatabaseIdColumn, $kGoidColumn, $kAspectColumn];
 	($standardName, $aliases)     = @line[$kStandardNameColumn, $kAliasesColumn];
 
-	if ($databaseId eq ""){
+	my $error;
+	if ($databaseId !~ /\S/){
+	    $error = 'missing database ID';
+	}elsif ($standardName !~ /\S/){
+	    $error = 'missing standard name';
+	}elsif ($goid !~ /\AGO:[0-9]+\z/){
+	    $error = 'missing or invalid GO ID';
+	}elsif ($aspect !~ /\A[PFC]\z/){
+	    $error = 'missing or invalid aspect';
+	}
 
-	    print "On line $. there is a missing databaseId, so it will be ignored.\n";
+	if (defined $error){
+	    warn "$file line $.: $error; skipping record.\n";
 	    next;
 
 	}
@@ -1034,7 +1048,8 @@ Usage:
     my ($self, %args) = @_;
 
     my $aspect     = $args{'aspect'}     || $self->_handleMissingArgument(argument => 'aspect');
-    my $databaseId = $args{'databaseId'} || $self->_handleMissingArgument(argument => 'databaseId');
+    my $databaseId = $args{'databaseId'};
+    $self->_handleMissingArgument(argument => 'databaseId') unless defined $databaseId && length $databaseId;
 
     my $mappedId; # will store the id as listed in the annotations file
 
@@ -1107,7 +1122,8 @@ sub _goIdsByMappedDatabaseId{
     my ($self, %args) = @_;
 
     my $aspect     = $args{'aspect'}     || $self->_handleMissingArgument(argument => 'aspect');
-    my $mappedId   = $args{'databaseId'} || $self->_handleMissingArgument(argument => 'databaseId');
+    my $mappedId   = $args{'databaseId'};
+    $self->_handleMissingArgument(argument => 'databaseId') unless defined $mappedId && length $mappedId;
 
     if (exists $self->{$kGoids}{$mappedId}{$aspect}){ # it has annotations
 
@@ -1151,7 +1167,8 @@ Usage:
     my ($self, %args) = @_;
 
     my $aspect       = $args{'aspect'}       || $self->_handleMissingArgument(argument => 'aspect');
-    my $standardName = $args{'standardName'} || $self->_handleMissingArgument(argument => 'standardName');
+    my $standardName = $args{'standardName'};
+    $self->_handleMissingArgument(argument => 'standardName') unless defined $standardName && length $standardName;
 
     # now we have to determine if the standardName is ambiguous or not
 
@@ -1244,7 +1261,8 @@ Usage:
     my ($self, %args) = @_;
 
     my $aspect = $args{'aspect'} || $self->_handleMissingArgument(argument => 'aspect');
-    my $name   = $args{'name'}   || $self->_handleMissingArgument(argument => 'name');
+    my $name   = $args{'name'};
+    $self->_handleMissingArgument(argument => 'name') unless defined $name && length $name;
 
     die "You have supplied an ambiguous name to goIdsByName" if ($self->nameIsAmbiguous($name));
 
@@ -1411,7 +1429,7 @@ Usage:
 
     }	
 
-    return ($self->{$kStandardNameToId}{$standardName});
+    return ($self->{$kStandardNameToId}{$mappedStandardName});
 
 }
 
@@ -1473,7 +1491,8 @@ Usage:
     # give them the case insensitive unique map, or if there is none,
     # then the case sensitive version
 
-    my $databaseId = $self->{$kNameToIdMapInsensitive}{uc($name)} || $self->{$kNameToIdMapSensitive}{$name};
+    my $databaseId = $self->{$kNameToIdMapInsensitive}{uc($name)};
+    $databaseId = $self->{$kNameToIdMapSensitive}{$name} unless defined $databaseId;
 
     return $databaseId;
 
@@ -1638,7 +1657,8 @@ or:
 
     my ($self, %args) = @_;
 
-    my $name = $args{'name'} || die "You must supply a name to nameIsAnnotated";
+    my $name = $args{'name'};
+    die "You must supply a name to nameIsAnnotated" unless defined $name && length $name;
     
     my $aspect = $args{'aspect'};
 
@@ -1677,7 +1697,7 @@ or:
 	
 	    foreach my $databaseId ($self->databaseIdsForAmbiguousName($name)){
 
-		if (@{$self->goIdsByDatabaseId(databaseId => $name,
+		if (@{$self->goIdsByDatabaseId(databaseId => $databaseId,
 					       aspect     => $aspect)}){
 
 		    $isAnnotated = 1;
@@ -1886,9 +1906,6 @@ Usage:
 
 CVS info is listed here:
 
- # $Author: sherlock $
- # $Date: 2008/05/13 23:06:16 $
- # $Log: AnnotationParser.pm,v $
  # Revision 1.35  2008/05/13 23:06:16  sherlock
  # updated to fix bug with querying with a name that was unambiguous when
  # taking its casing into account.
@@ -1929,6 +1946,6 @@ CVS info is listed here:
 
 Elizabeth Boyle, ell@mit.edu
 
-Gavin Sherlock,  sherlock@genome.stanford.edu
+Gavin Sherlock,  gsherloc@stanford.edu
 
 =cut

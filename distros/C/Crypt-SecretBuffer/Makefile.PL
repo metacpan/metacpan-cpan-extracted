@@ -50,6 +50,7 @@ if ($^O eq 'MSWin32') {
 }
 
 $ctest->header('stdint.h');
+$ctest->header('errno.h');
 
 $ctest->header('stdbool.h');
 unless ($ctest->feature(HAVE_BOOL => 'bool x= true; return x == false;')) {
@@ -59,6 +60,10 @@ unless ($ctest->feature(HAVE_BOOL => 'bool x= true; return x == false;')) {
       '#define false 0',
    );
 }
+
+$ctest->feature(HAVE_ENDIAN_H => 'uint32_t le= htole32(0x12345678); return le > 0? 0 : 1;',
+   { h => 'endian.h' }
+);
 
 $ctest->header('string.h');
 $ctest->feature(HAVE_EXPLICIT_BZERO => 'char buf[1]= { 1 }; explicit_bzero(buf, 1); return buf[0];');
@@ -78,12 +83,17 @@ $dep->add_typemaps('typemap');
 $dep->save_config('InstallFiles.pm');
 
 sub MY::postamble {
+   # SecretBuffer.xs #includes the other .c files, so MakeMaker doesn't know that the object
+   # needs rebuilt when one of them (or a header) changes.
+   my @included= sort grep $_ ne 'SecretBuffer.c', <*.c>, <*.h>;
    return <<LITERAL;
 
 SecretBufferManualLinkage.h: SecretBuffer.h
 \t\$(PERL) build-manual-linkage-header.pl < SecretBuffer.h > SecretBufferManualLinkage.h
 
 SecretBuffer.c: SecretBufferManualLinkage.h
+
+SecretBuffer\$(OBJ_EXT): SecretBufferManualLinkage.h @included
 
 LITERAL
 }
@@ -120,6 +130,7 @@ my %WriteMakefileArgs = (
     "FindBin" => 0,
     "List::Util" => 0,
     "MIME::Base64" => 0,
+    "Math::BigInt" => 0,
     "POSIX" => 0,
     "Socket" => 0,
     "Test2::Suite" => "0.000139",
@@ -127,7 +138,7 @@ my %WriteMakefileArgs = (
     "Test2::V0" => 0,
     "lib" => 0
   },
-  "VERSION" => "0.024",
+  "VERSION" => "0.025",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -152,6 +163,7 @@ my %FallbackPrereqs = (
   "IO::Handle" => 0,
   "List::Util" => 0,
   "MIME::Base64" => 0,
+  "Math::BigInt" => 0,
   "POSIX" => 0,
   "Scalar::Util" => 0,
   "Socket" => 0,

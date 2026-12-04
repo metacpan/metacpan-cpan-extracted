@@ -3,7 +3,7 @@ package Developer::Dashboard::RuntimeManager;
 use strict;
 use warnings;
 
-our $VERSION = '6.33';
+our $VERSION = '6.35';
 
 use Capture::Tiny qw(capture);
 use File::Spec;
@@ -470,6 +470,28 @@ sub running_web {
     return;
 }
 
+# _recorded_web_pid_trusted($pid)
+# Decides whether a pid recorded in the web state may be signalled as
+# the managed web server. A pid that is not running needs no proof:
+# signalling it is a no-op, and stop_web's established bookkeeping
+# (its return value, the reap list) keeps the recorded pid. A pid
+# that IS running must be identified as a web process first: pids
+# are recycled, and a live process that is not the web server is a
+# bystander the stop must never signal (R441, R445).
+# Input: candidate pid.
+# Output: boolean true when the recorded pid may be treated as ours.
+sub _recorded_web_pid_trusted {
+    my ( $self, $pid ) = @_;
+    return 0 if !defined $pid || $pid !~ /^\d+$/ || $pid < 1;
+    return 1 if !$self->_pid_is_running($pid);
+    return 1 if $self->_is_managed_web($pid);
+    my $title = $self->_read_process_title($pid);
+    return 1
+      if defined $title
+      && $self->_looks_like_web_process( { pid => $pid, args => $title } );
+    return 0;
+}
+
 # stop_web()
 # Stops the managed web service, including older compatible process shapes.
 # Input: none.
@@ -489,7 +511,19 @@ sub stop_web {
     my $running = $self->running_web;
     my $state = $running ? { %{$saved_state}, %{$running} } : $saved_state;
     my $pid = $saved_state->{pid};
+    my $pid_from_state = defined $pid;
     $pid = $running->{pid} if !defined $pid && $running;
+    # R445: a pid recorded in the web state is trusted only while the
+    # process holding it is still identified as the web server. Pids
+    # are recycled: once the real server is gone, the recorded pid can
+    # name an unrelated live process, and signalling it kills a
+    # bystander (R441 proved the stop phase did exactly that). A
+    # recorded pid that fails the trust check is stale state: proceed
+    # as if no pid were recorded, and signal nothing for it. A pid
+    # from running_web needs no check - it was observed live.
+    if ( $pid_from_state && !$self->_recorded_web_pid_trusted($pid) ) {
+        $pid = undef;
+    }
     my $port = $state->{port};
     my @listener_pids = $self->_listener_pids_from_state($state);
     if ( !$pid && @listener_pids == 1 ) {
@@ -3405,11 +3439,20 @@ sub _replace_path_via_powershell {
 # _cleanup_web_files()
 # Removes persisted web pid and state files.
 # Input: none.
-# Output: true value.
+# Output: true value. A file that cannot be removed is reported by a
+#         warning naming it and the OS error, and the cleanup carries on with the next
+#         file (item 44, Option B): a stale file left behind must never
+#         be silent, and a failed removal must never abort the stop or
+#         start that called the cleanup.
 sub _cleanup_web_files {
     my ($self) = @_;
-    $self->{files}->remove('web_pid');
-    $self->{files}->remove('web_state');
+    for my $name (qw(web_pid web_state)) {
+        next if defined $self->{files}->remove($name);
+        my $file   = $self->{files}->resolve_file($name);
+        my $reason = $self->{files}->last_remove_error;
+        $reason = 'unknown error' if !defined $reason || $reason eq '';
+        warn "Unable to remove $file: $reason\n";
+    }
     return 1;
 }
 

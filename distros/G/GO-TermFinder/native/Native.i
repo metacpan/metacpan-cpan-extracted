@@ -4,7 +4,6 @@
  * Author      : Ihab A.B. Awad
  * Date Begun  : October 08 2004
  *
- * $Id: Native.i,v 1.1 2004/10/11 21:22:40 ihab Exp $
  *
  * License information (the MIT license)
  *
@@ -45,8 +44,30 @@
  */
 
 %{
+#include <climits>
+#include <exception>
 #include "Distributions.hxx"
 %}
+
+%typemap(in) int {
+    if (!SvOK($input) || SvROK($input) || !looks_like_number($input)) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument");
+    }
+    NV value = SvNV($input);
+    if (!(value >= INT_MIN && value <= INT_MAX) ||
+        static_cast<int>(value) != value) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument within native int range");
+    }
+    $1 = static_cast<int>(value);
+}
+
+%exception {
+    try {
+        $action
+    } catch (const std::exception &error) {
+        SWIG_exception_fail(SWIG_RuntimeError, error.what());
+    }
+}
 
 /*
  * Pull in the entire header file, thereby auto-generating a SWIG

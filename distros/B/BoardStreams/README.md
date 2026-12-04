@@ -102,6 +102,17 @@ See `examples/counter.pl` for a complete application.
     Seconds between checks that this process still receives PostgreSQL
     notifications; see ["LOSING POSTGRESQL"](#losing-postgresql). Defaults to 5.
 
+- max\_connections
+
+    How many PostgreSQL connections the hub of one server process uses at a
+    time for its own work (joins, updates, actions and requests), not counting
+    the one it listens on; further work waits its turn. Defaults to 10. This
+    keeps a burst, such as every browser sending again what it could not get
+    through during an outage, from asking PostgreSQL for more connections than
+    it allows. Connections that your handlers open themselves are not counted.
+    A `Mojo::Pg` object keeps only one idle connection open by default; set its
+    `max_connections` to the same number to have them reused.
+
 - lazy\_migrate
 
     By default the plugin creates its tables (`bs_channel`, `bs_event`,
@@ -192,6 +203,16 @@ A process notices a closed PostgreSQL connection at once. To notice one
 that died silently, it sends itself a notification every
 `listener_check_interval` seconds and treats one that fails to arrive by
 the next check as a lost connection.
+
+An action or request that arrives just as PostgreSQL goes away cannot be
+answered truthfully: if the server cannot look the message up, or the
+handler's update fails because the database is unreachable, the server
+sends no answer and closes that connection (close code 1013). The client
+sends the message again once it is back, and it takes effect once. A
+handler that dies for a reason of its own is still answered with
+`internal_error`. Called from elsewhere, `update` and `emit` return a
+promise that rejects with a `BoardStreams::Hub::Unavailable` object in this
+situation; in a string it reads as the error message.
 
 # CHANNEL PATTERNS
 

@@ -42,7 +42,7 @@ ok my $rv = Robots::Validate->new(
 
 is $rv->cache_options, { expires_in => '8 hours' }, 'cache_options coercion';
 
-my $has_google = List::Util::any { $_->{name} eq "google" } $rv->config->@*;
+my $has_google = List::Util::any { $_->{name} eq "google" } $rv->_config->@*;
 ok $has_google, "google in config";
 
 ok $rv->_check_dns( 1, qr/\.googlebot\.com$/, '66.249.66.67' ), '_check_dns';

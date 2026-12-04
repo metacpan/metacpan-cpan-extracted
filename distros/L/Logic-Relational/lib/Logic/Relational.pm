@@ -9,11 +9,11 @@ Logic::Relational - A pure-Perl relational logic system.
 
 =head1 VERSION
 
-Version 0.04
+Version 0.10
 
 =cut
 
-our $VERSION = '0.04';
+our $VERSION = '0.10';
 
 =head1 SYNOPSIS
 
@@ -738,9 +738,11 @@ L<Logic::Relational::Syntax> - Declarative syntax layer
 
 L<Logic::Relational::Program> - Program container and snapshot persistence
 
-L<AI::Prolog>
+L<Logic::Relational::MCP>
 
 L<Logic::Probabilistic>
+
+L<AI::Prolog>
 
 =cut
 
@@ -760,7 +762,7 @@ Matt Johnson <mjohnson@affectivesilicon.com>
 
 =head1 AI
 
-This module was developed with assistance from various AI/LLM, specifically ChatGPT 5.5 and Gemini Flash 3.5/3.6/3.8.
+This module was developed with assistance from various AI/LLM: ChatGPT 5.5, Gemini Flash 3.5/3.6/3.8 and Gemini 4 Neon.
 
 =head1 BUGS
 

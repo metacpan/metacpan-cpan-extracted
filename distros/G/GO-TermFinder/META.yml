@@ -1,15 +1,30 @@
-#XXXXXXX This is a prototype!!!  It will change in the future!!! XXXXX#
-name:         GO-TermFinder
-version:      0.85
-version_from: VERSION
-installdirs:  site
-license:      open_source
+---
+abstract: 'Gene Ontology enrichment analysis and utilities'
+author:
+  - 'Gavin Sherlock <gsherloc@stanford.edu>'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  Test::More: '0.96'
+configure_requires:
+  ExtUtils::MakeMaker: '6.64'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013'
+license: mit
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: GO-TermFinder
+no_index:
+  directory:
+    - t
+    - inc
 requires:
-    GD:                            0
-    Test::More:                    0
-    CGI:                           0
-    Storable:                      1.0.1.12
-    GraphViz:                      0
-
-distribution_type: module
-generated_by: ExtUtils::MakeMaker version 6.12
+  CGI: '0'
+  GD: '0'
+  GraphViz: '0'
+  Storable: '0'
+resources:
+  bugtracker: https://github.com/gsherloc/GO-TermFinder/issues
+  repository: https://github.com/gsherloc/GO-TermFinder.git
+version: '0.90'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

@@ -70,8 +70,10 @@
             "File::Basename" : "0",
             "IO::Handle" : "0",
             "IPC::System::Simple" : "0",
-            "JSON::PP" : "0",
+            "JSON::MaybeXS" : "0",
             "Log::Log4perl" : "0",
+            "MIME::Base64" : "0",
+            "MIME::QuotedPrint" : "0",
             "POSIX" : "0",
             "Params::Get" : "0.15",
             "Readonly" : "0",
@@ -92,10 +94,12 @@
          "requires" : {
             "Config" : "0",
             "Data::Dumper" : "0",
+            "Encode" : "0",
             "File::Path" : "0",
             "File::Spec" : "0",
             "File::Temp" : "0",
             "IPC::Open3" : "0",
+            "JSON::PP" : "0",
             "POSIX" : "0",
             "Test::DescribeMe" : "0",
             "Test::Memory::Cycle" : "0",
@@ -111,17 +115,15 @@
    "resources" : {
       "bugtracker" : {
          "mailto" : "bug-Log-Abstraction@rt.cpan.org",
-         "web" : "https://rt.cpan.org/Public/Dist/Display.html?Name=Log-Abstraction",
-         "x_url" : "https://rt.cpan.org/Public/Dist/Display.html?Name=Log-Abstraction"
+         "web" : "https://rt.cpan.org/Public/Dist/Display.html?Name=Log-Abstraction"
       },
       "homepage" : "https://metacpan.org/pod/Log::Abstraction",
       "repository" : {
          "type" : "git",
-         "url" : "git://github.com/nigelhorne/Log-Abstraction.git",
-         "web" : "https://github.com/nigelhorne/Log-Abstraction",
-         "x_repository" : "https://github.com/nigelhorne/Log-Abstraction"
+         "url" : "https://github.com/nigelhorne/Log-Abstraction.git",
+         "web" : "https://github.com/nigelhorne/Log-Abstraction"
       }
    },
-   "version" : "0.41",
+   "version" : "0.42",
    "x_serialization_backend" : "JSON::PP version 4.18"
 }
