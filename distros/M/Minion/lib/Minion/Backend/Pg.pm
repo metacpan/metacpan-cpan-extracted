@@ -83,20 +83,16 @@ sub finish_job { shift->_update(0, @_) }
 sub history {
   my $self = shift;
 
+  # One index range scan per hour, instead of computing and grouping EXTRACT() for millions of rows
   my $daily = $self->pg->db->query(
-    "SELECT EXTRACT(EPOCH FROM ts) AS epoch, COALESCE(failed_jobs, 0) AS failed_jobs,
-       COALESCE(finished_jobs, 0) AS finished_jobs
-     FROM (
-       SELECT EXTRACT (DAY FROM finished) AS day, EXTRACT(HOUR FROM finished) AS hour,
-         COUNT(*) FILTER (WHERE state = 'failed') AS failed_jobs,
+    "SELECT EXTRACT(EPOCH FROM ts) AS epoch, j.failed_jobs, j.finished_jobs
+     FROM GENERATE_SERIES(NOW() - INTERVAL '23 hour', NOW(), '1 hour') AS ts, LATERAL (
+       SELECT COUNT(*) FILTER (WHERE state = 'failed') AS failed_jobs,
          COUNT(*) FILTER (WHERE state = 'finished') AS finished_jobs
        FROM minion_jobs
-       WHERE finished > NOW() - INTERVAL '23 hours'
-       GROUP BY day, hour
-     ) AS j RIGHT OUTER JOIN (
-       SELECT *
-       FROM GENERATE_SERIES(NOW() - INTERVAL '23 hour', NOW(), '1 hour') AS ts
-     ) AS s ON EXTRACT(HOUR FROM ts) = j.hour AND EXTRACT(DAY FROM ts) = j.day
+       WHERE finished > GREATEST(DATE_TRUNC('hour', ts), NOW() - INTERVAL '23 hours')
+         AND finished < DATE_TRUNC('hour', ts) + INTERVAL '1 hour'
+     ) AS j
      ORDER BY epoch ASC"
   )->hashes->to_array;
 
@@ -106,22 +102,26 @@ sub history {
 sub list_jobs {
   my ($self, $offset, $limit, $options) = @_;
 
-  my $jobs = $self->pg->db->query(
+  # Counting in a separate query, a window function over the whole table would have to materialize every matching row
+  # with all its columns before the limit applies
+  my $where = q{(id < $1 OR $1 IS NULL) AND (id = ANY ($2) OR $2 IS NULL) AND (notes \? ANY ($3) OR $3 IS NULL)
+    AND (queue = ANY ($4) OR $4 IS null) AND (state = ANY ($5) OR $5 IS NULL) AND (task = ANY ($6) OR $6 IS NULL)
+    AND (state != 'inactive' OR expires IS null OR expires > NOW())};
+  my @values = @$options{qw(before ids notes queues states tasks)};
+
+  my $db   = $self->pg->db;
+  my $jobs = $db->query(
     q{SELECT id, args, attempts,
         ARRAY(SELECT id FROM minion_jobs WHERE parents @> ARRAY[j.id]) AS children,
         EXTRACT(epoch FROM created) AS created, EXTRACT(EPOCH FROM delayed) AS delayed,
         EXTRACT(EPOCH FROM expires) AS expires, EXTRACT(EPOCH FROM finished) AS finished, lax, notes, parents, priority,
         queue, result, EXTRACT(EPOCH FROM retried) AS retried, retries, EXTRACT(EPOCH FROM started) AS started, state,
-        task, EXTRACT(EPOCH FROM now()) AS time, COUNT(*) OVER() AS total, worker
-      FROM minion_jobs AS j
-      WHERE (id < $1 OR $1 IS NULL) AND (id = ANY ($2) OR $2 IS NULL) AND (notes \? ANY ($3) OR $3 IS NULL)
-        AND (queue = ANY ($4) OR $4 IS null) AND (state = ANY ($5) OR $5 IS NULL) AND (task = ANY ($6) OR $6 IS NULL)
-        AND (state != 'inactive' OR expires IS null OR expires > NOW())
-      ORDER BY id DESC
-      LIMIT $7 OFFSET $8}, @$options{qw(before ids notes queues states tasks)}, $limit, $offset
+        task, EXTRACT(EPOCH FROM now()) AS time, worker
+      FROM minion_jobs AS j WHERE } . $where . q{ ORDER BY id DESC LIMIT $7 OFFSET $8}, @values, $limit, $offset
   )->expand->hashes->to_array;
+  my $total = $db->query("SELECT COUNT(*) FROM minion_jobs AS j WHERE $where", @values)->array->[0];
 
-  return _total('jobs', $jobs);
+  return {jobs => $jobs, total => $total};
 }
 
 sub list_locks {
@@ -153,14 +153,15 @@ sub list_schedules {
 sub list_workers {
   my ($self, $offset, $limit, $options) = @_;
 
+  # Active jobs are collected in one pass, a subquery per worker would scan all active jobs again for every worker
   my $workers = $self->pg->db->query(
-    "SELECT id, EXTRACT(EPOCH FROM notified) AS notified, ARRAY(
-        SELECT id FROM minion_jobs WHERE state = 'active' AND worker = minion_workers.id
-      ) AS jobs, host, pid, status, EXTRACT(EPOCH FROM started) AS started,
-      COUNT(*) OVER() AS total
-     FROM minion_workers
-     WHERE (id < \$1 OR \$1 IS NULL)  AND (id = ANY (\$2) OR \$2 IS NULL)
-     ORDER BY id DESC LIMIT \$3 OFFSET \$4", @$options{qw(before ids)}, $limit, $offset
+    "SELECT w.id, EXTRACT(EPOCH FROM w.notified) AS notified, COALESCE(j.jobs, '{}') AS jobs, w.host, w.pid, w.status,
+       EXTRACT(EPOCH FROM w.started) AS started, COUNT(*) OVER() AS total
+     FROM minion_workers w LEFT JOIN (
+       SELECT worker, ARRAY_AGG(id ORDER BY id) AS jobs FROM minion_jobs WHERE state = 'active' GROUP BY worker
+     ) j ON j.worker = w.id
+     WHERE (w.id < \$1 OR \$1 IS NULL) AND (w.id = ANY (\$2) OR \$2 IS NULL)
+     ORDER BY w.id DESC LIMIT \$3 OFFSET \$4", @$options{qw(before ids)}, $limit, $offset
   )->expand->hashes->to_array;
   return _total('workers', $workers);
 }
@@ -174,9 +175,12 @@ sub lock {
 sub new {
   my $self = shift->SUPER::new(pg => Mojo::Pg->new(@_));
 
-  my $db = Mojo::Pg->new(@_)->db;
-  croak 'PostgreSQL 12 or later is required' if $db->dbh->{pg_server_version} < 130000;
-  $db->disconnect;
+  $self->pg->on(
+    connection => sub {
+      my ($pg, $dbh) = @_;
+      croak 'PostgreSQL 13 or later is required' if $dbh->{pg_server_version} < 130000;
+    }
+  );
 
   my $schema = path(__FILE__)->dirname->child('resources', 'migrations', 'pg.sql');
   $self->pg->auto_migrate(1)->migrations->name('minion')->from_file($schema);
@@ -229,15 +233,18 @@ sub repair {
 
   # Old jobs with no unresolved dependencies
   $db->query(
-    "DELETE FROM minion_jobs
-     WHERE id IN (
-      SELECT id FROM minion_jobs WHERE state = 'finished' AND finished <= NOW() - INTERVAL '1 second' * ?
-      EXCEPT SELECT unnest(parents) AS id FROM minion_jobs WHERE state != 'finished'
-    )", $minion->remove_after
+    "DELETE FROM minion_jobs AS j
+     WHERE state = 'finished' AND finished <= NOW() - INTERVAL '1 second' * ? AND NOT EXISTS (
+       SELECT 1 FROM (SELECT unnest(parents) AS id FROM minion_jobs WHERE state != 'finished' AND parents <> '{}') AS p
+       WHERE p.id = j.id
+     )", $minion->remove_after
   );
 
   # Expired jobs
   $db->query("DELETE FROM minion_jobs WHERE state = 'inactive' AND expires <= NOW()");
+
+  # Expired locks (lock() only cleans up names that get locked again)
+  $db->query("DELETE FROM minion_locks WHERE expires <= NOW()");
 
   # Jobs with missing worker (can be retried)
   $db->query(
@@ -301,19 +308,23 @@ sub stats {
   my $self = shift;
 
   my $stats = $self->pg->db->query(
-    "SELECT
-       (SELECT COUNT(*) FROM minion_jobs WHERE state = 'inactive' AND (expires IS NULL OR expires > NOW())) AS inactive_jobs,
-       (SELECT COUNT(*) FROM minion_jobs WHERE state = 'active') AS active_jobs,
-       (SELECT COUNT(*) FROM minion_jobs WHERE state = 'failed') AS failed_jobs,
-       (SELECT COUNT(*) FROM minion_jobs WHERE state = 'finished') AS finished_jobs,
-       (SELECT COUNT(*) FROM minion_jobs WHERE state = 'inactive' AND delayed > NOW()) AS delayed_jobs,
+    "SELECT j.*,
        (SELECT COUNT(*) FROM minion_locks WHERE expires > NOW()) AS active_locks,
        (SELECT COUNT(*) FROM minion_schedules WHERE NOT paused) AS schedules,
        (SELECT COUNT(*) FROM minion_schedules WHERE paused) AS inactive_schedules,
-       (SELECT COUNT(DISTINCT worker) FROM minion_jobs mj WHERE state = 'active') AS active_workers,
+       (SELECT COUNT(DISTINCT worker) FROM minion_jobs WHERE state = 'active') AS active_workers,
        (SELECT CASE WHEN is_called THEN last_value ELSE 0 END FROM minion_jobs_id_seq) AS enqueued_jobs,
        (SELECT COUNT(*) FROM minion_workers) AS workers,
-       EXTRACT(EPOCH FROM NOW() - PG_POSTMASTER_START_TIME()) AS uptime"
+       EXTRACT(EPOCH FROM NOW() - PG_POSTMASTER_START_TIME()) AS uptime
+     FROM (
+       -- One pass over all jobs, COUNT(DISTINCT) stays outside because it would prevent a parallel scan
+       SELECT COUNT(*) FILTER (WHERE state = 'inactive' AND (expires IS NULL OR expires > NOW())) AS inactive_jobs,
+         COUNT(*) FILTER (WHERE state = 'active') AS active_jobs,
+         COUNT(*) FILTER (WHERE state = 'failed') AS failed_jobs,
+         COUNT(*) FILTER (WHERE state = 'finished') AS finished_jobs,
+         COUNT(*) FILTER (WHERE state = 'inactive' AND delayed > NOW()) AS delayed_jobs
+       FROM minion_jobs
+     ) AS j"
   )->hash;
   $stats->{inactive_workers} = $stats->{workers} - $stats->{active_workers};
 
@@ -392,10 +403,10 @@ sub _update {
   return undef unless my $row = $self->pg->db->query(
     "UPDATE minion_jobs SET finished = NOW(), result = ?, state = ?
      WHERE id = ? AND retries = ? AND state = 'active'
-     RETURNING attempts", {json => $result}, $fail ? 'failed' : 'finished', $id, $retries
+     RETURNING attempts, task", {json => $result}, $fail ? 'failed' : 'finished', $id, $retries
   )->array;
 
-  return $fail ? $self->auto_retry_job($id, $retries, $row->[0]) : 1;
+  return $fail ? $self->auto_retry_job($id, $retries, $row->[0], $row->[1]) : 1;
 }
 
 1;
@@ -1161,7 +1172,7 @@ Remove C<failed>, C<finished> or C<inactive> job from queue.
 
   $backend->repair;
 
-Repair worker registry and job queue if necessary.
+Repair worker registry, job queue and locks if necessary.
 
 =head2 reset
 

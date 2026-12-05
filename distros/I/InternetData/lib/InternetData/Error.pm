@@ -12,12 +12,12 @@ use overload
     'bool' => sub { 1 },
     fallback => 1;
 
-our $VERSION = '2.1.0';
+our $VERSION = '2.2.0';
 
 my %RETRYABLE = (rate_limited => 1, server_error => 1, network => 1);
 
-# What a capped answer raises: its organization's allowance is used and the answer
-# has the basics.
+# What a capped answer raises: an answer whose cap_reached is true, which none is
+# today.
 my $CAPPED = q{this organization's lookups with every field are used up; this answer has the basics};
 
 my %MONTH;
@@ -65,8 +65,8 @@ sub from_response {
     $message = "request failed with status $status" unless defined $message;
     my $retry_after = _retry_after($headers->header('Retry-After'));
 
-    # Present means a transient rate limit and retrying works; absent means an
-    # allowance is spent. Nothing else in the response separates the two.
+    # Present means a transient rate limit and retrying works; absent means the
+    # quota is spent. Nothing else in the response separates the two.
     if ($status == 429) {
         return $class->new(
             kind => defined $retry_after ? 'rate_limited' : 'quota_exceeded',
@@ -92,7 +92,7 @@ sub from_response {
 
 # A per-entry failure inside a successful batch: the status the single lookup
 # would have answered, and its message, with no headers at all - so a 429 here
-# is a spent allowance, which is the only kind the API puts in an entry.
+# is a spent quota, which is the only kind the API puts in an entry.
 sub from_entry {
     my ($class, $status, $message) = @_;
     return $class->from_response($status, Mojo::Headers->new, { error => $message });
@@ -196,7 +196,7 @@ InternetData::Error - why a request failed
     my $result = eval { $client->lookup('146.70.116.130') };
     if (my $err = $@) {
         die $err unless ref $err && $err->isa('InternetData::Error');
-        # Your organization's lookups with every field are used up: the answer has the basics.
+        # An answer whose cap_reached is true, raised with the answer attached.
         $result = $err->result if $err->kind eq 'quota_exceeded' && $err->result;
     }
 
@@ -216,12 +216,12 @@ C<quota_exceeded>, C<server_error> or C<network>.
 C<rate_limited> and C<quota_exceeded> both arrive as HTTP 429 and are not the
 same thing. A rate limit is the API protecting itself, carries C<Retry-After>,
 and retrying works. A spent quota carries no such header, and retrying will not
-help until the window rolls over or the limit is raised. The header is the only
-thing that separates them.
+help until the quota resets or a paid plan's overage cap is raised. The header is
+the only thing that separates them.
 
-A lookup, batch entry, AS or domain answer carrying C<cap_reached> raises a
-C<quota_exceeded> too, never retried: its status is C<200>, as the answer's was,
-and it carries L</result>.
+A lookup, batch entry, AS or domain answer carrying C<cap_reached> true (none
+does today) raises a C<quota_exceeded> too, never retried: its status is C<200>,
+as the answer's was, and it carries L</result>.
 
 =head2 message
 
@@ -246,9 +246,9 @@ Seconds to wait, when the API said so.
 =head2 result
 
 On a capped answer's C<quota_exceeded> only, the answer itself, so a catch still
-has the basics: an L<InternetData::Result>, L<InternetData::AsnResult> or
+has it: an L<InternetData::Result>, L<InternetData::AsnResult> or
 L<InternetData::DomainResult>, as the call returns. C<undef> on every other
-error. Its C<cap_reached> is C<1>.
+error, a C<429> that is a spent quota included. Its C<cap_reached> is C<1>.
 
 =head2 retryable
 

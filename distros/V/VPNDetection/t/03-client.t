@@ -771,6 +771,10 @@ subtest 'a member of the wrong type or a null is a retried server_error' => sub 
         ['lookup, an empty object', 'lookup', {}],
         ['lookup, a detail of "x"', 'lookup', { %$lookup, vpn => 'x' }],
         ['lookup, a numeric string in a detail', 'lookup', { %$lookup, dcproxy => { hits => '3' } }],
+        ['lookup, an ISP proxy flag of "yes"', 'lookup', { %$lookup, is_ispproxy => 'yes' }],
+        ['lookup, an ISP proxy detail of "x"', 'lookup', { %$lookup, ispproxy => 'x' }],
+        ['lookup, an ISP proxy confidence of 1', 'lookup', { %$lookup, ispproxy => { confidence => 1 } }],
+        ['lookup, an ISP proxy provider of 5', 'lookup', { %$lookup, ispproxy => { provider => 5 } }],
         ['lookup, a null protocol', 'lookup', { %$lookup, pubproxy => { entry => \1, protocols => [undef] } }],
         ['lookup, an AS number of "9009"', 'lookup', { %$lookup, asn => { %$as, asn => '9009' } }],
         (map {
@@ -1088,11 +1092,12 @@ subtest 'a date or date-time member that is not RFC 3339 is a retried server_err
     );
     my %class = (provider => 'p', confidence => 'high', last_seen => '2026-10-05');
     my %proxy = (provider => 'p', first_seen => '2026-10-05', last_seen => '2026-10-05');
+    my %isp = (%proxy, confidence => 'high');
     my $lookup = {
         ip => '9.9.9.9', is_vpn => \1,
         vpn => { provider => 'p', last_seen => '2026-10-05' },
         (map { ($_ => {%class}) } qw(hosting relay tor cdn)),
-        (map { ($_ => {%proxy}) } qw(resproxy dcproxy mobproxy)),
+        (map { ($_ => {%proxy}) } qw(resproxy dcproxy mobproxy)), ispproxy => {%isp},
         pubproxy => { entry => \1, last_seen => '2026-10-05' },
     };
     my %fixtures = (
@@ -1119,8 +1124,8 @@ subtest 'a date or date-time member that is not RFC 3339 is a retried server_err
         }] },
     );
     my @members = (
-        (map { [lookup => date => [$_, 'last_seen']] } qw(vpn hosting relay tor cdn resproxy dcproxy mobproxy pubproxy)),
-        (map { [lookup => date => [$_, 'first_seen']] } qw(resproxy dcproxy mobproxy)),
+        (map { [lookup => date => [$_, 'last_seen']] } qw(vpn hosting relay tor cdn resproxy dcproxy mobproxy ispproxy pubproxy)),
+        (map { [lookup => date => [$_, 'first_seen']] } qw(resproxy dcproxy mobproxy ispproxy)),
         [my_ip => date => ['vpn', 'last_seen']],
         [lookup_batch => date => ['results', '9.9.9.9', 'pubproxy', 'last_seen']],
         [my_entitlement => 'date-time' => ['apikey', 'expires']],

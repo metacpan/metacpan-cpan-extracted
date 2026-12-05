@@ -1,5 +1,5 @@
 package Mojo::OIDC::Metadata;
-$Mojo::OIDC::Metadata::VERSION = '0.001';
+$Mojo::OIDC::Metadata::VERSION = '0.002';
 use 5.020;
 use warnings;
 use experimental qw/signatures postderef lexical_subs/;
@@ -80,7 +80,7 @@ Mojo::OIDC::Metadata - Metadata about an OpenID Connect Identity Provider
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 

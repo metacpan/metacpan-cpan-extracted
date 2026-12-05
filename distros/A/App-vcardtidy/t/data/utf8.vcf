@@ -1,0 +1,7 @@
+BEGIN:VCARD
+VERSION:3.0
+FN:Renée Éclair
+N:Éclair;Renée;;;
+EMAIL;TYPE=HOME:renee@example.test
+UID:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee
+END:VCARD

@@ -44,6 +44,7 @@
       },
       "runtime" : {
          "recommends" : {
+            "Term::Graille" : "0.10",
             "Term::ReadKey" : "0"
          },
          "requires" : {
@@ -87,7 +88,7 @@
          "web" : "https://github.com/oodler577/p5-App-AnteREPL"
       }
    },
-   "version" : "0.01",
+   "version" : "0.03",
    "x_generated_by_perl" : "v5.40.0",
    "x_serialization_backend" : "Cpanel::JSON::XS version 4.38",
    "x_spdx_expression" : "Artistic-1.0-Perl OR GPL-1.0-or-later"

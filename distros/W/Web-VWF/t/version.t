@@ -51,6 +51,8 @@ foreach my $file (@modules) {
 
 	if($source =~ /^=head1 VERSION\s+Version (\S+)/m) {
 		is($1, $version, "${name}'s VERSION section agrees");
+	} else {
+		fail("$name has a VERSION section");
 	}
 }
 

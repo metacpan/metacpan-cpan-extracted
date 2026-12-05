@@ -1,0 +1,11 @@
+# The planets, in order from the Sun, read by Web::VWF::Display::table.
+# The fields are separated by "!", and one column must be called "key".
+key!name!kind
+1!Mercury!Terrestrial
+2!Venus!Terrestrial
+3!Earth!Terrestrial
+4!Mars!Terrestrial
+5!Jupiter!Gas giant
+6!Saturn!Gas giant
+7!Uranus!Ice giant
+8!Neptune!Ice giant

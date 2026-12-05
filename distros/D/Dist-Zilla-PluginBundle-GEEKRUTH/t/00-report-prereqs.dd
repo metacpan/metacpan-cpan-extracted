@@ -1,12 +1,13 @@
 do { my $x = {
        'configure' => {
                         'requires' => {
-                                        'ExtUtils::MakeMaker' => '0',
+                                        'ExtUtils::MakeMaker' => '7.22',
                                         'perl' => '5.010'
                                       }
                       },
        'develop' => {
                       'requires' => {
+                                      'Code::TidyAll' => '0',
                                       'Dist::Zilla' => '0',
                                       'Dist::Zilla::Plugin::Authority' => '0',
                                       'Dist::Zilla::Plugin::AutoPrereqs' => '0',
@@ -53,10 +54,40 @@ do { my $x = {
                                       'Dist::Zilla::Plugin::RunExtraTests' => '0',
                                       'Dist::Zilla::Plugin::SchwartzRatio' => '0',
                                       'Dist::Zilla::Plugin::SecurityPolicy' => '0',
+                                      'Dist::Zilla::Plugin::Test::CVE' => '0',
                                       'Dist::Zilla::Plugin::Test::Compile' => '0',
+                                      'Dist::Zilla::Plugin::Test::EOF' => '0',
+                                      'Dist::Zilla::Plugin::Test::EOL' => '0',
+                                      'Dist::Zilla::Plugin::Test::Fixme' => '0',
+                                      'Dist::Zilla::Plugin::Test::Kwalitee::Extra' => '0',
+                                      'Dist::Zilla::Plugin::Test::MixedScripts' => '0',
+                                      'Dist::Zilla::Plugin::Test::NoTabs' => '0',
+                                      'Dist::Zilla::Plugin::Test::Perl::Critic' => '0',
                                       'Dist::Zilla::Plugin::Test::ReportPrereqs' => '0',
+                                      'Dist::Zilla::Plugin::Test::TidyAll' => '0',
+                                      'Dist::Zilla::Plugin::Test::TrailingSpace' => '0',
+                                      'Dist::Zilla::Plugin::Test::UnusedVars' => '0',
                                       'Dist::Zilla::Plugin::TestRelease' => '0',
-                                      'Software::Security::Policy::Individual' => '0'
+                                      'Dist::Zilla::Plugin::TidyAll' => '0',
+                                      'Software::Security::Policy::Individual' => '0',
+                                      'Test2::Require::AuthorTesting' => '0',
+                                      'Test2::Tools::Basic' => '1.302200',
+                                      'Test2::V0' => '0',
+                                      'Test::CVE' => '0.10',
+                                      'Test::Code::TidyAll' => '0.50',
+                                      'Test::EOF' => '0',
+                                      'Test::EOL' => '0',
+                                      'Test::Fixme' => '0',
+                                      'Test::Kwalitee::Extra' => '0',
+                                      'Test::MixedScripts' => 'v0.3.0',
+                                      'Test::More' => '0.96',
+                                      'Test::NoTabs' => '0',
+                                      'Test::Perl::Critic' => '0',
+                                      'Test::TrailingSpace' => '0.0203',
+                                      'Test::Vars' => '0',
+                                      'perl' => 'v5.14.0',
+                                      'strict' => '0',
+                                      'warnings' => '0'
                                     }
                     },
        'runtime' => {

@@ -1,4 +1,4 @@
-#!/bin/env perl
+#!/usr/bin/env perl
 ########################################################################
 # Find etc/myconfig subdirs without including bare etc dirs (subonly).
 # Uses the nearest one found as the config directory.

@@ -1,0 +1,23 @@
+// The upstream Perl scripts generate the SBOM before shadowJar runs. Run
+// them with the project's compiled PerlOnJava classes on a Perl-less host.
+gradle.beforeProject { app ->
+    app.afterEvaluate {
+        if (app == app.rootProject && app.plugins.hasPlugin('application')) {
+            def classes = app.tasks.named('classes')
+            def classpath = app.sourceSets.main.runtimeClasspath
+            def mainClass = app.application.mainClass.get()
+            app.tasks.withType(Exec).configureEach { task ->
+                if (task.executable == 'perl') {
+                    def scriptArgs = task.args
+                    task.dependsOn(classes)
+                    task.executable = new File(System.getProperty('java.home'), 'bin/java')
+                    task.setArgs([])
+                    task.argumentProviders.add({
+                        ['-Xss16m', '--enable-native-access=ALL-UNNAMED',
+                         '-cp', classpath.asPath, mainClass] + scriptArgs
+                    } as CommandLineArgumentProvider)
+                }
+            }
+        }
+    }
+}

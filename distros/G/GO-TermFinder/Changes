@@ -1,5 +1,16 @@
 Revision history for GO-TermFinder group of modules.
 
+0.91  2026-12-04
+
+    - Require Perl 5.36 or later. Use stable signatures in private
+      enrichment helpers and postfix dereferencing for ontology paths.
+    - Compare numerical test references at C++ double precision on Perl
+      builds with wider floating-point scalars.
+    - Build CPAN source archives without PAX extension headers.
+    - Include security reporting and contribution guides.
+    - Add regression tests for provider compatibility and incomplete
+      Graphviz geometry.
+
 0.90  2026-12-03
 
     - Allow the native build to use c++ or clang++ when g++ is absent,

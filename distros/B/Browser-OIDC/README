@@ -4,15 +4,14 @@ NAME
 
 SYNOPSIS
 
-     my $oidc = Browser::OIDC->new_from_discovery($base_url);
-     my $token = $oidc->get_token(
-             client_id => 'me',
-             scope     => [ 'email' ],
-     );
+     my $oidc = Browser::OIDC->new_from_discovery($base_url, client_id => 'me');
+     my ($token, $ticket) = $oidc->get_authorization(scope => 'email');
+     my $tokens = $authorization->get_tokens;
+     $tokens->validate_id_token($ticket);
 
 DESCRIPTION
 
-    This module will open a browser for you to log into some OIDC provider,
+    This module will open a browser for you to log into some OIDC metadata,
     and will temporarily run a webserver on localhost to receive the
     redirect with the results from your browser.
 
@@ -23,24 +22,7 @@ METHODS
      my $oidc = Browser::OIDC->new($base_url);
 
     This creates a new Browser::OIDC object. This will fetch the
-    configuration for the given $base_url.
-
- new_from_config
-
-     my $oidc = Browser::OIDC->new($config);
-
-    This creates a new Browser::OIDC object. This use a OIDC discovery
-    configuration instead of fetching it.
-
- get_token
-
-     $oidc->get_token(%options);
-
-    This fetches OIDC tokens from the endpoint. Note though that this
-    module only fetches the tokens, it will not perform any decoding or
-    verification on them.
-
-    It takes the following options:
+    configuration for the given $base_url. It's named arguments include:
 
     client_id
 
@@ -50,24 +32,17 @@ METHODS
 
       The client secret, if any.
 
-    scope
+ new_from_config
 
-      This list will be the scopes of the request. 'openid' is
-      automatically added to this list so does not need to be given.
+     my $oidc = Browser::OIDC->new($config);
 
-    nonce
+    This creates a new Browser::OIDC object. This use a OIDC discovery
+    configuration instead of fetching it. It takes the same named arguments
+    as new_from_config.
 
-      The nonce used in the request. If none if given one will be generated
-      automatically.
+ get_authorization
 
-    message
-
-      The message that will be shown to the user in the browser on
-      completion.
-
-    message_type
-
-      The content type of the message e.g. text/plain or text/html.
+    This override takes the following additional arguments:
 
     display
 
@@ -92,39 +67,6 @@ METHODS
 
       Hint to the Authorization Server about the login identifier the
       End-User might use to log in (if necessary).
-
- issuer
-
-     $oidc->issuer;
-
-    This returns the issuer. This should match the iss values in the
-    tokens.
-
- claims_supported
-
-     $oidc->claims_supported;
-
-    This returns the list of supported claims.
-
- scopes_supported
-
-     $oidc->scopes_supported;
-
-    This returns the list of supported scopes.
-
- jwks
-
-     my $keyset = $oidc->jwks;
-
-    This fetches JSON Web Key Set for this OIDC provider, and returns it as
-    a hash, with keys as a arrayref of JWK entries. This value will be
-    cached.
-
-TODO
-
-    Open ID Connect and OAuth2 are large standards, so far only a tiny
-    fraction is implemented here. Feel free to request specific features if
-    you need them. Patches are welcome.
 
 AUTHOR
 

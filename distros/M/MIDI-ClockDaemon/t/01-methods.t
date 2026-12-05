@@ -18,7 +18,7 @@ sub error_of ($code) {
     }
 }
 
-subtest 'defaults' => sub {
+subtest defaults => sub {
     my $c = new_ok 'MIDI::ClockDaemon';
     is $c->bpm,        60,          'bpm';
     is $c->host,       '127.0.0.1', 'host';
@@ -31,7 +31,7 @@ subtest 'defaults' => sub {
     isa_ok $c->loop, 'IO::Async::Loop';
 };
 
-subtest 'constructor arguments are kept' => sub {
+subtest constructor => sub {
     my $loop = IO::Async::Loop->new;
     my $fake = Test::FakeMidiOut->new;
     my $c = new_ok 'MIDI::ClockDaemon' => [
@@ -56,12 +56,12 @@ subtest 'constructor arguments are kept' => sub {
     is $c->midi_out,   $fake,      'midi_out is the one we gave';
 };
 
-subtest 'port_num defaults to the first port of a custom range' => sub {
+subtest port_range => sub {
     my $c = MIDI::ClockDaemon->new(port_range => [ 9003, 9004 ]);
     is $c->port_num, 9003, 'port_num';
 };
 
-subtest 'tick_interval is 60 / (bpm * ppqn)' => sub {
+subtest tick_interval => sub {
     for my $case ([ 60, 1, 1 ], [ 120, 1, 0.5 ], [ 60, 24, 1 / 24 ], [ 120, 24, 1 / 48 ]) {
         my ($bpm, $ppqn, $want) = @$case;
         my $c = MIDI::ClockDaemon->new(bpm => $bpm, ppqn => $ppqn);
@@ -70,7 +70,7 @@ subtest 'tick_interval is 60 / (bpm * ppqn)' => sub {
     }
 };
 
-subtest 'valid values are accepted' => sub {
+subtest valid => sub {
     my @valid = (
         [ bpm        => 1 ],
         [ bpm        => 240 ],
@@ -93,7 +93,7 @@ subtest 'valid values are accepted' => sub {
     }
 };
 
-subtest 'invalid values are rejected' => sub {
+subtest invalid => sub {
     # Only "it dies" is asserted: the exact wording comes from
     # Moo and Type::Tiny and is not part of this module's contract.
     my @invalid = (
@@ -127,7 +127,7 @@ subtest 'invalid values are rejected' => sub {
     }
 };
 
-subtest 'port_num must be in port_range' => sub {
+subtest port_num => sub {
     for my $port (8999, 9016) {
         like error_of(sub { MIDI::ClockDaemon->new(port_num => $port) }),
             qr/not in port_range/, "port_num $port is out of range";
@@ -137,7 +137,7 @@ subtest 'port_num must be in port_range' => sub {
     }), qr/not in port_range/, 'port_num outside a custom range';
 };
 
-subtest 'a worker needs a port_name' => sub {
+subtest worker => sub {
     like error_of(sub { MIDI::ClockDaemon->new->invoke_worker(sub {}) }),
         qr/port_name is required/, 'invoke_worker croaks without port_name';
 };

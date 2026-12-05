@@ -3,7 +3,7 @@ package Web::VWF::Display::captcha;
 use strict;
 use warnings;
 
-use version; our $VERSION = version->declare('0.004.3');
+use version; our $VERSION = version->declare('0.005.0');
 use parent 'Web::VWF::Display';
 
 sub html {
@@ -57,7 +57,13 @@ Web::VWF::Display::captcha - The page that asks a client to prove it is a person
 
 =head1 VERSION
 
-Version 0.004.3
+Version 0.005.0
+
+=head1 SYNOPSIS
+
+	# Web::VWF does this for a client over the soft rate limit
+	my $page = Web::VWF::Display::captcha->new({ config => $config, info => $info, lingua => $lingua });
+	print $page->as_string({ hard_block => 0, request_count => 101 }) if($page);
 
 =head1 DESCRIPTION
 

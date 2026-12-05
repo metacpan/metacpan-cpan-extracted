@@ -98,7 +98,7 @@ subtest 'a bogon is answered locally in the widest shape' => sub {
 # Every member a lookup case's `expect` may compare whole. A key the runner reads
 # nowhere fails the case rather than passing it unread.
 my @COMPARED = qw(
-    vpn hosting dcproxy pubproxy bot carrier satellite ssh smtp web dns_resolver bittorrent
+    vpn hosting dcproxy ispproxy pubproxy bot carrier satellite ssh smtp web dns_resolver bittorrent
     location asn company hostname abuse
 );
 my %READ = map { $_ => 1 } qw(ip isBogon present absent emptyPresent raises heldAbsent), @COMPARED;

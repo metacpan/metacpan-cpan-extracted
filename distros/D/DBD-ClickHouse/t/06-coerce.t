@@ -11,7 +11,16 @@ my $rows = DBD::ClickHouse::Types::coerce_rows([['1', '18446744073709551615', '-
 ok($inf->[0]{_row_ran}, 'compiled row program ran with UInt64/Int64/Bool columns');
 ok(ref $inf->[0]{_rowcode} eq 'CODE', 'row program cached');
 is_deeply($rows->[0], [1, '18446744073709551615', -9000000000, 'x', '2026-11-28 06:00:00', 2.5, 'lc', 1], 'values');
-ok(is_num($rows->[0][2]), 'Int64 is a Perl number');
+# On a perl without 64-bit integers, -9000000000 does not fit a native IV,
+# so the driver keeps it as an exact decimal string.
+use Config ();
+my $IV64 = ($Config::Config{ivsize} || 4) >= 8;
+if ($IV64) {
+    ok(is_num($rows->[0][2]), 'Int64 is a Perl number');
+}
+else {
+    ok(!ref $rows->[0][2] && $rows->[0][2] eq '-9000000000', 'Int64 beyond the native IV is an exact string');
+}
 ok(is_num($rows->[0][0]), 'UInt32 is a Perl number');
 
 # JSON-style inputs: booleans as refs, wide ints as JSON strings

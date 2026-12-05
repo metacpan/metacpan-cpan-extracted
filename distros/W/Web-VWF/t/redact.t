@@ -30,6 +30,21 @@ is($copy->{'list'}[0]{'name'}, 'n', 'and the rest of that element is kept');
 is($config->{'security'}{'csrf'}{'secret'}, 'abc', 'the original is untouched');
 is(ref($config), 'Some::Class', 'and is still blessed');
 
+my $env = redact_config({ HTTP_COOKIE => 'session=1', HTTP_AUTHORIZATION => 'Basic x', PATH => '/bin' });
+is_deeply($env, { HTTP_COOKIE => '[REDACTED]', HTTP_AUTHORIZATION => '[REDACTED]', PATH => '/bin' }, 'cookies and authorisation are redacted');
+
+{
+	package Local::Logger;
+	sub new { return bless { lines => [] }, shift }
+	sub debug { my $self = shift; push @{$self->{'lines'}}, join('', @_); return }
+}
+{
+	local %ENV = (API_KEY => 'hush', PLAIN => 'seen', EMPTY => '');
+	my $logger = Local::Logger->new();
+	Web::VWF::Utils::log_environment($logger);
+	is_deeply($logger->{'lines'}, ['API_KEY=[REDACTED]', 'EMPTY=', 'PLAIN=seen'], 'the environment is logged without secrets');
+}
+
 is(redact_config(undef), undef, 'undef passes through');
 is(redact_config('text'), 'text', 'a string passes through');
 

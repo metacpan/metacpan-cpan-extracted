@@ -16,6 +16,29 @@ sub capture (&) {
 }
 my $r = App::AnteREPL->new;
 
+my $versioned = App::AnteREPL->new;
+my @program = ('#!/usr/bin/perl', '', 'use strict;', 'use warnings;',
+    'use v5.10;', '', 'sub func1 {', '  say "hi!";', '}');
+$versioned->set_line(10 * ($_ + 1), $program[$_], 1) for 0 .. $#program;
+my @warnings;
+{
+    local $SIG{__WARN__} = sub { push @warnings, @_ };
+    is capture { $versioned->dispatch('RUN') }, '', 'RUN compiles the stored v5.10 program';
+    is capture { $versioned->dispatch('func1()') }, "hi!\n", 'RUN installs the function in the shared workspace';
+    is capture { $versioned->dispatch('EVAL use v5.10; say "older bundle"') },
+        "older bundle\n", 'EVAL accepts its own version declaration';
+    SKIP: {
+        skip 'Perl v5.40 required', 1 if $] < 5.040;
+        is capture { $versioned->dispatch('EVAL use v5.40; say "modern bundle"') },
+            "modern bundle\n", 'EVAL accepts a modern version declaration';
+    }
+}
+is_deeply \@warnings, [], 'version declarations produced no warnings';
+$versioned->set_line(50, 'use v5.999.0;', 1);
+eval { $versioned->dispatch('RUN') };
+like $@, qr/Perl v5\.999\.0 required.*stored line 50 \(source line 5\)/,
+    'a version newer than the interpreter reports its stored line';
+
 # Completion must understand declaration prototypes before interpreting sigils
 # as variables. In particular, the closing ')' in ($) is not part of $).
 for my $prototype ('$', '@', '%', '$$', '&@', '\\$', '\\[$@]', '*;_', '+', '') {

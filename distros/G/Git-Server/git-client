@@ -87,9 +87,9 @@ use strict;
 use Cwd qw(abs_path);
 use IO::Handle; # For non-blocking
 
-our $VERSION = "0.048";
+our $VERSION = "0.049";
 
-my $full = abs_path $0 or die "$0: Not real?\n";
+our $full = abs_path $0 or die "$0: Not real?\n";
 
 # Locate the real "git" later in the $PATH (after myself)
 our $real_git = find_real_git();
@@ -98,17 +98,29 @@ our $real_git = find_real_git();
 our $HANDLE_STDERR = sub { open STDERR, ">", "/dev/null" };
 
 # Special $GIT_SSH shim to emulate $GIT_SSH_COMMAND behavior
-!$ENV{DEBUG} || git("--version") !~ /version\s+([\d.]+)\s*$/ || warn "DEBUG: [$full] Faking GIT_SSH_COMMAND behavior for incompetent git $1\n"
+!$ENV{DEBUG} || warn "DEBUG: [$full] Faking GIT_SSH_COMMAND behavior for incompetent git/".git_ver()."\n"
     and exec sh => -c => $ENV{GIT_SSH_COMMAND}.' "$@"' => ssh => @ARGV or die "exec: $!\n"
     if $0 eq ($ENV{GIT_SSH}||"") and $ENV{GIT_SSH_COMMAND}||="ssh";
 
+# Special Version Handling so -v works prior to 2.37.0+ (June 27, 2022) and to show git-client $VERSION
 if ("@ARGV" =~ /^(-v|(?:--|)version)$/ and $real_git =~ m{^(.*/)}) {
     my $nextpath = $1;
-    print "[git-client v$VERSION] $0 => ";
-    print "$full => " if $full ne $0;
+    print "[git-client v$VERSION] ";
+    my @tried = tried();
+    my @prev = split /\n/, $ENV{GIT_CLIENT_VERSION_RECURSE} || "";
+    if (@prev) {
+        my %skip = map { $_=>1 } @prev; # Skip any previous shims already printed
+        @tried = grep { $_ eq $0 or $_ eq $full or $_ eq $real_git or !$skip{$_} } @tried;
+        %skip = map { $_=>1 } @tried; # Avoid duplicate stashing back into ENV
+        @prev = grep { !$skip{$_} } @prev;
+    }
+    $ENV{GIT_CLIENT_VERSION_RECURSE} = join "\n", @prev, @tried;
+    # Show final target only if $real_git is a symlink elsewhere.
+    pop @tried if $tried[-1] eq $real_git;
+    print "$_ => " foreach @tried;
     my $g;
-    print $nextpath if open $g, "<", $real_git and $g = getc $g and $g ne "#";
-    print git("--version");
+    print $nextpath unless open $g, "<", $real_git and $g = getc $g and $g eq "#";
+    print git_ver_string();
     exit;
 }
 
@@ -133,6 +145,21 @@ handle_config(@ARGV);
 
 exec $real_git, @ARGV;
 
+sub git_ver_string { return $ENV{GIT_VERSION_STRING} ||= git("--version") || "unknown $real_git version 0.0.0\n"; }
+sub git_ver { return git_ver_string() =~ /version (\d+(?:\.\d+)+)/ ? $1 : "0.0.0" }
+sub packv { return join '', map { chr } (shift || git_ver) =~ /(\d+)/g; }
+
+# git_min($MINIMUM_VERSION)
+# Returns true only if current version is at least the version specified, i.e.,
+#   warn "TOO LOW!" if !git_min("2.26.0");
+#     # -or-
+#   $supports_GIT_CONFIG_NOGLOBAL = git_min(1.6.1.3) && !git_min(v1.7.4);
+sub git_min {
+    local $_ = shift or die 'git_min($VER)';
+    $_ = packv $_ if /^\d/;
+    return $_ le packv;
+}
+
 # Provide special options through "SendEnv XMODIFIERS" to make available in pre-hooks prior to running the real git command on the server
 sub pass_options {
     my ($op) = grep { /^(clone|fetch|pull|ls-remote|push)$/ } @ARGV;
@@ -155,15 +182,37 @@ sub pass_options {
     push @options, $xmod if $xmod;
     $ENV{XMODIFIERS} = join "\n", @options;
     $ENV{GIT_SSH_COMMAND} ||= git(qw[config core.sshCommand]) =~ /^(.+)/ ? $1 : "ssh";
-    $ENV{GIT_SSH_COMMAND} = "$ENV{GIT_SSH_COMMAND} -o SendEnv=XMODIFIERS";
+    $ENV{GIT_SSH_COMMAND} .= " -o SendEnv=XMODIFIERS" if $ENV{GIT_SSH_COMMAND} !~ /=XMODIFIERS/;
     $ENV{GIT_SSH} ||= $0; # Backward compatible in case $GIT_SSH_COMMAND is ignored (git < 2.3.x)
+}
+
+# tried( [ $prog ] )
+# Usage:
+#  1. Mark $prog as tried:
+#     tried( $prog ); # Void context
+#  2. Check if $prog has already been tried:
+#     if (tried($prog)) { ...} # Boolean context
+#  3. List everything that has been tried:
+#     my @already_tried = tried(); # No arguments in array context
+sub tried {
+    my $prog = shift;
+    my $context = wantarray;
+    die 'tried: Boolean or Void context requires $prog to check or set, and List context must not have an argument' if !$context eq !$prog;
+    my @tried = split /\n/, ($ENV{GIT_CLIENT_TRIED}||="");
+    return @tried if $context; # List context has no arg, so return entire list of everything tried.
+    return 1 if grep { $prog eq $_ } @tried; # If already tried $prog, then do nothing and Kick out and return true (regardless of context).
+    return 0 if defined $context; # If Boolean context, return false.
+    # Void context, so inject $prog to mark as tried.
+    push @tried, $prog;
+    $ENV{GIT_CLIENT_TRIED} = join "\n", @tried;
+    return; # Return value is ignored.
 }
 
 sub find_real_git {
     my $myself = (stat $0)[1] or die "$0: Can't find my inode?\n";
+    tried($0);
+    tried($full);
     my $found_git = "";
-    $ENV{GIT_CLIENT_TRIED} ||= $0;
-    $ENV{GIT_CLIENT_TRIED} .= "\n$full" if $0 ne $full;
     require File::Spec;
     foreach my $path (File::Spec->path) {
         my $try = "$path/git";
@@ -171,22 +220,26 @@ sub find_real_git {
             if ($stat[1] == $myself) {
                 # Ignore myself
             }
-            elsif ($ENV{GIT_CLIENT_TRIED} =~ /^\Q$try\E$/m) {
+            elsif (tried($try)) {
                 # Already tried
             }
             else {
                 # First executable one in the path that isn't me is the winner
-                $found_git = $try;
-                $ENV{GIT_CLIENT_TRIED} = join "\n", $found_git, split /\n/, $ENV{GIT_CLIENT_TRIED};
+                tried($found_git = $try);
+                tried(abs_path $try);
                 last;
             }
         }
     }
 
-    $found_git ||= "/usr/bin/git";
+    !$found_git and $found_git = "/usr/bin/git" and $ENV{GIT_CLIENT_TRIED} .= "\n$found_git";
     -x $found_git or die "$found_git: Unable to execute\n";
+    die "GIT_CLIENT_TRIED:\n$1\n\n$found_git: Recursion too deep\n" if $ENV{GIT_CLIENT_TRIED} =~ /^(?=.{9999})(.{555,}?[^\n]*)/s;
     return $found_git;
 }
+
+# Find effective GIT_DIR if not set
+sub git_dir { return $ENV{GIT_CLIENT_DIR} ||= $ENV{GIT_DIR} || (git(qw[rev-parse --git-dir]) =~ /^(.+)$/ ? $1 : ""); }
 
 # Capture "git" command output
 sub git {
@@ -208,13 +261,14 @@ sub scan_descent_override {
     $ENV{GIT_CLIENT_OVERRIDE} = "";
     my $descent_config_files = [];
     my $last = ".";
-    $ENV{HOME} ||= (getpwnam $<)[7];
+    $ENV{HOME} ||= (getpwuid $<)[7];
     while (1) {
         my $scan = abs_path( $last eq "." && !-d "$last/.git" ? $last : "$last/.." );
         last if $scan eq $last or $scan eq $ENV{HOME};
         $last = $scan;
         my $try = "$scan/.gitconfig";
         if (-r $try) {
+            return warn "WARNING: Please remove --descent file [$try] or upgrade git from ".git_ver()." to 1.7.2+\n" if !@$descent_config_files and !git_min(1.7.2);
             warn "DEBUG: $try: Override\n" if $ENV{DEBUG};
             unshift @$descent_config_files, $try;
         }
@@ -235,7 +289,8 @@ sub scan_descent_override {
                 $ENV{"GIT_CLIENT_OVERRIDE_$descent_counter"}++;
             }
         }
-        if (my $local_settings = git(qw[ config --list --local ])) {
+        my $l = git_dir;
+        if ($l and -d $l and my $local_settings = git(qw[ config --list --file ], "$l/config")) {
             while ($local_settings =~ s/^([^=\r\n]+)=(.*?)\r?\n?$//m) {
                 my $name = $1;
                 my $value = $2;
@@ -316,6 +371,11 @@ sub handle_config {
         map { ($_ eq "config" and ++$help) ? ($_,"--system","--global") : ($_) } @_ if 1 < !!$file + !!$descent + !!$global + !!$system + !!$local;
         # If it's not an implemented action or unrecognized args, then just let the regular git handle it:
         return @ARGV = @_ if !$help && !$list && !$get;
+        if ($local and !$origin and !$scope and !git_min(1.7.4)) { # Don't spew: error: unknown option `local'
+            my $gd = git_dir or die "fatal: --local can only be used inside a git repository\n";
+            # Swap "--local" for "--file <$GIT_DIR/config>" to act like the "--local" option in case of git < 1.7.4
+            @_ = map { $_ =~ /^--lo/ ? ("--file" => "$gd/config") : ($_) } @_;
+        }
         my $exit_status;
         # Keep STDERR in case the usage spewage needs to be tweaked to mention the --descent option.
         my $err;
@@ -371,33 +431,36 @@ sub handle_config {
             exit $exit_status;
         }
 
-        my $local_dir = git(qw[config --list --local --show-origin --null]) =~ /^([^\x00]*)\x00/ ? $1 : ".git/config";
-        $out = $top.$out;
-        my $descent_counter = 0;
-        my $descent_origins = [ map {"file:$_"} split /\n/, $ENV{GIT_CLIENT_OVERRIDE} ];
-        foreach my $this_origin (@$descent_origins, $local_dir) {
-            # Wrap around back to ZERO if hit the end
-            $descent_counter = 0 if ++$descent_counter > @$descent_origins;
-            my $s = "command";        # Old Scope
-            my $o = "command line:";  # Old Origin
-            my $this_scope = $descent_counter ? "descent" : "local";
-            for (1..$ENV{"GIT_CLIENT_OVERRIDE_$descent_counter"}) {
-                if ($scope && $origin) {
-                    $out =~ s/$top$s$end$o$end/$top$this_scope$end$this_origin$end/;
-                }
-                elsif ($scope) {
-                    $out =~ s/$top$s$end/$top$this_scope$end/;
-                }
-                elsif ($origin) {
-                    $out =~ s/$top$o$end/$top$this_origin$end/;
-                }
-                else {
-                    # Nothing "--show"ing in order to unmunge back to its true "descent" reference
+        if ($scope || $origin and $ENV{GIT_CLIENT_OVERRIDE}) {
+            # Fix up --show-scope and --show-origin output for any "descent" files.
+            my $local_dir = "file:".(git_dir || ".git")."/config";
+            $out = $top.$out;
+            my $descent_counter = 0;
+            my $descent_origins = [ map {"file:$_"} split /\n/, $ENV{GIT_CLIENT_OVERRIDE} ];
+            foreach my $this_origin (@$descent_origins, $local_dir) {
+                # Wrap around back to ZERO if hit the end
+                $descent_counter = 0 if ++$descent_counter > @$descent_origins;
+                my $s = "command";        # Old Scope
+                my $o = "command line:";  # Old Origin
+                my $this_scope = $descent_counter ? "descent" : "local";
+                for (1..$ENV{"GIT_CLIENT_OVERRIDE_$descent_counter"}) {
+                    if ($scope && $origin) {
+                        $out =~ s/$top$s$end$o$end/$top$this_scope$end$this_origin$end/;
+                    }
+                    elsif ($scope) {
+                        $out =~ s/$top$s$end/$top$this_scope$end/;
+                    }
+                    elsif ($origin) {
+                        $out =~ s/$top$o$end/$top$this_origin$end/;
+                    }
+                    else {
+                        # Nothing "--show"ing in order to unmunge back to its true "descent" reference
+                    }
                 }
             }
+            # Remove the first $top char
+            $out =~ s/^$top//;
         }
-        # Remove the first $top char
-        $out =~ s/^$top//;
         print $out;
         exit $exit_status;
     }

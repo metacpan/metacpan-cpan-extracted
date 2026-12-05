@@ -388,7 +388,9 @@ if ($operation eq "pull" and @$want and !@$have) {
 }
 
 # Example: agent=git/2.39.3.(Apple.Git-146)
-$info->{client_git_version} = $1 if $client_to_server =~ m{(?:^|\s|\b)agent=([\w/\.\-\(\)]+)};
+my $agent_re = qr{[-\w/.+|!@,=\$\[\](){}<>%:&~]+};
+
+$info->{client_git_version} = $1 if $client_to_server =~ /(?:^|\s|\b)agent=($agent_re)/;
 if (($ENV{XMODIFIERS}||"") =~ /^client=.*(git-?\w*)(?:@([\w\.]+))?/m) {
     my $client = $1;
     $client = "git-client" if $client eq "git";
@@ -396,7 +398,7 @@ if (($ENV{XMODIFIERS}||"") =~ /^client=.*(git-?\w*)(?:@([\w\.]+))?/m) {
     $info->{client_git_version} = $info->{client_git_version} ? "[$client $version] $info->{client_git_version}" : "[$client $version]";
 }
 
-$info->{server_git_version} = $1 if $server_to_client =~ m{(?:^|\s|\b)agent=([\w/\.\-\(\)]+)};
+$info->{server_git_version} = $1 if $server_to_client =~ /(?:^|\s|\b)agent=($agent_re)/;
 if (my $version = $ENV{GIT_SERVER_VERSION}) {
     $info->{server_git_version} = $info->{server_git_version} ? "[git-server $version] $info->{server_git_version}" : "[git-server $version]";
 }
@@ -580,9 +582,6 @@ if ($info->{SUCCESS}) {
         }
     }
 }
-
-# Include Deprecated OLD info for backwards compatibility:
-$info->{git_client_connected} = $info->{server_git_connected};
 
 print serialize($info);
 exit;

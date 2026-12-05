@@ -89,6 +89,7 @@
   <main id="cpan-index" data-json-url="<%= $json_url %>" data-authors-url="<%= $authors_url %>"
       data-filter="<%= $module_page->{filter} %>" data-tree="<%= $module_page->{tree} %>"
       data-source-versions="<%= $show_source_versions? 'true' : 'false' %>"
+      data-browse-dists="<%= $browse_dists? 'true' : 'false' %>"
       data-complete="<%= $module_page->{complete}? 'true' : 'false' %>"
       data-next-after="<%= $module_page->{next_after} // '' %>"
       data-previous-before="<%= $module_page->{previous_before} // '' %>">
@@ -180,7 +181,7 @@
             </td>
 % }
             <td class="cve-reports" hidden></td>
-            <td><a href="<%= $authors_url %><%= join '/', map Mojo::Util::url_escape($_), split '/', $row->{path} %>/"><%= $row->{path} %></a></td>
+            <td><a href="<%= $authors_url %><%= join '/', map Mojo::Util::url_escape($_), split '/', $row->{path} %><%= $browse_dists? '/' : '' %>"><%= $row->{path} %></a></td>
           </tr>
 % }
         </tbody>

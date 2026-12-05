@@ -19,7 +19,7 @@ use File::FStore::File;
 
 use parent 'File::FStore::Base';
 
-our $VERSION = v0.08;
+our $VERSION = v0.09;
 
 
 sub link_in {
@@ -35,6 +35,29 @@ sub move_in {
     my $tmpname = $self->_temp_filename;
 
     rename($if, $tmpname) or croak $!;
+}
+
+
+sub write_in {
+    my ($self, $type, $cb, @opts) = @_;
+    my $tmpname = $self->_temp_filename;
+
+    croak 'Stray options passed' if scalar @opts;
+    croak 'Invalid type' unless defined $type;
+
+    if ($type eq 'handle') {
+        open(my $handle, '>', $tmpname) or croak $!;
+        $handle->binmode;
+        $self->$cb($handle);
+    } elsif ($type eq 'filename') {
+        $self->$cb($tmpname);
+    } elsif ($type eq 'data') {
+        open(my $handle, '>', $tmpname) or croak $!;
+        $handle->binmode;
+        $handle->print($cb) or die $!;
+    } else {
+        ...
+    }
 }
 
 
@@ -95,7 +118,7 @@ sub done {
             croak 'Invalid contentise' if $data{properties}{contentise} ne $v;
         }
 
-        foreach my $digest (@{$self->_used_digests}) {
+        foreach my $digest (@{$self->_used_digests}, @{$self->_used_digests_ni}, @{$self->_extra_digests}) {
             if (defined(my $v = $inode->digest($digest, lifecycle => $lifecycle, default => undef))) {
                 $data{digests}{$digest} //= $v;
                 croak 'Digest mismatch for '.$digest if $data{digests}{$digest} ne $v;
@@ -232,11 +255,6 @@ sub _target_filename {
     croak 'BUG: Invalid store style';
 }
 
-sub _used_digests {
-    my ($self) = @_;
-    return $self->{used_digests} //= $self->store->_used_digests;
-}
-
 1;
 
 __END__
@@ -251,7 +269,7 @@ File::FStore::Adder - Module for interacting with file stores
 
 =head1 VERSION
 
-version v0.08
+version v0.09
 
 =head1 SYNOPSIS
 
@@ -307,6 +325,45 @@ This method C<die>s if there is any problem.
 
 See also:
 L</link_in>.
+
+=head2 write_in
+
+    $adder->write_in($type => $arg);
+
+(experimental since v0.09)
+
+Transfers data into a temporary file for adding.
+The meaning of C<$arg> depends on C<$type>.
+
+For those where the types where C<$arg> is a callback this method will die if the callback dies.
+
+Multiple calls to this method will overwrite each other with only the last one being kept for the </insert>.
+
+The following types are supported:
+
+=over
+
+=item C<handle>
+
+C<$arg> is a callback (subref) that gets a filehandle that is open (in binmode) for writing as first argument.
+The callback should write the content in question to the handle.
+
+The handle is no longer valid after the callback returned.
+
+=item C<filename>
+
+C<$arg> is a filename that can be opened for writing.
+This should only be used in cases where the C<handle> type cannot be used.
+
+The filename is no longer valid after the callback returned.
+
+=item C<data>
+
+C<$arg> is a raw byte string (not a Perl Unicode string) that is considered the content of the file.
+
+This should only be used with small data as the content is requires the content in memory.
+
+=back
 
 =head2 set
 

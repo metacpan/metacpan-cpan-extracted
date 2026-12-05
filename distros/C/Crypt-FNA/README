@@ -1,117 +1,80 @@
-Crypt-FNA
+Crypt::FNA 0.74
+===============
 
-The README is used to introduce the module and provide instructions on
-how to install the module, any machine dependencies it may have (for
-example C compilers and installed libraries) and any other information
-that should be provided before the module is installed.
+Crypt::FNA implements Mario Rossano's Fractal Numerical Algorithm. It
+maps byte strings to coordinates on a curve defined by an ordered list of
+angles. A post-quantum handshake establishes a session in which two peers
+derive the same angles and authenticate salted FNA records in both directions.
 
-A README file is required for CPAN modules since CPAN extracts the README
-file from a module distribution so that people browsing the archive
-can use it to get an idea of the module's uses. It is usually a good idea
-to provide version information here so that people can decide whether
-fixes for the module are worth downloading.
+The 0.74 examples authenticate both peers with trust on first use (TOFU).
+Each starts with a persistent local ML-DSA-65 private key and sends its
+public key during the handshake. An operator approves a new contact's
+SHA-256 fingerprint. After cryptographic key confirmation the program
+records it locally. Later connections check the recorded fingerprint and
+stop on a change. Comparing fingerprints over an independent trusted
+channel authenticates the first contact. WITHOUT that comparison, an
+active intermediary can be accepted on the first connection.
 
+ML-KEM-768 establishes a fresh secret per connection. ML-DSA-65 signs
+the exchange. HKDF derives session directions and distinct authentication
+keys. Each record carries a fresh 16-byte FNA salt. The confidentiality
+of the historical geometric cipher remains experimental.
 
-INSTALLATION
+Requirements and installation
+-----------------------------
 
-To install this module, run the following commands:
+For the 0.74 handshake use the OpenSSL 3.5.10 CLI or a later compatible
+release with ML-KEM-768 and ML-DSA-65 enabled. The module invokes openssl
+on PATH. The examples target POSIX systems with /dev/stdin, /dev/stdout,
+/dev/tty and IO::Socket::IP. The TOFU directory uses a local filesystem
+supporting hard links. The historical Perl coordinate API can be used
+independently. Historical salted mode also needs openssl rand. Drawing
+requires GD::Simple and the historical file digest uses Tie::File.
 
-	perl Makefile.PL
-	make
-	make test
-	make install
+    openssl version
+    openssl list -kem-algorithms
+    openssl list -signature-algorithms
+    perl Makefile.PL
+    make test
+    make install
 
-SUPPORT AND DOCUMENTATION
+The test harness reports skipped checks if its optional PQ backend is
+missing. To exercise real chat processes on Linux, run the optional
+Python 3 standard-library test after selecting OpenSSL on PATH:
 
-After installing, you can find documentation for this module with the
-perldoc command.
+    python3 xt/tofu_chat.py
 
-    perldoc Crypt::FNA
+Two computers
+-------------
 
-        http://search.cpan.org/dist/Crypt-FNA/
+You can run the examples straight from the unpacked distribution. See
+examples/README.md for the English key setup and Guida_FNA_0.74_TOFU.md
+for the Italian Ubuntu installation, migration and two-VM walkthrough.
+Generate one identity on each computer. Install a copy of this release on
+both. Alice listens first. Replace the example IP with Alice's actual LAN
+address in both commands. From examples/:
 
+    perl alice.pl --listen 192.168.1.20 --port 4072
 
-You can also look for information at:
+On Bob's machine:
 
-    RT, CPAN's request tracker
-        http://rt.cpan.org/NoAuth/Bugs.html?Dist=Crypt-FNA
+    perl bob.pl --host 192.168.1.20 --port 4072 --directions 16
 
-    AnnoCPAN, Annotated CPAN documentation
-        http://annocpan.org/dist/Crypt-FNA
+On first use Alice is prompted first and Bob second. Compare the displayed
+fingerprints as appropriate and type yes in each terminal to accept. Once
+connected, press Enter to send a line or type /quit to close. The recipient
+sees all the ciphertext coordinates on one logical line and the recovered
+text on the next. On one computer the default host is 127.0.0.1:4072.
 
-    CPAN Ratings
-        http://cpanratings.perl.org/d/Crypt-FNA
+Perl API and compatibility
+--------------------------
 
-    Search CPAN
-        http://search.cpan.org/dist/Crypt-FNA/
-        
-    Algorithm description
-    	http://www.perl.it/documenti/articoli/2010/04/anakryptfna.html
-  
+    perldoc lib/Crypt/FNA.pm
 
-ERROR CODE
-
-	0 "Order of the curve is not correct.Must necessarily be numeric. Ex. r=7"
-	1 "Order of the curve must be a number greater than 0"
-	2 "Length Square container is incorrect. Must necessarily be numeric"
-	3 "Side of a square container fractal must be a number greater than 0"
-	5"Value of is not correct. Must necessarily be numeric.Default loaded"
-	6 "The angle must be expressed in the system sessadecimal (ex. 126.35)Default loaded"
-	7 "Error reading sub encrypt, package anakrypt: FNA"
-	8 "error writing file, package anakrypt: FNA sub encrypt"
-	9 "read error on sub decrypt myInput package Anakrypt: FNA"
-	10 "write error on sub decrypt MYOUTPUT package Anakrypt: FNA"
-	11 "error writing PNG sub draw_fract package Anakrypt: FNA"
-	12 "error background: only numeric character (RGB)"
-	13 "error background: only three number (RGB) from 0 to 255"
-	14 "error foreground: only numeric character (RGB)"
-	15 "error foreground: only three number (RGB) from 0 to 255"
-	16 "error loading GD::Simple, drawing aborted"
-	18 "error zoom: the value must be a number greater than zero."
-	19 "errors during object instantiation."
-	20 "error magic setting."
-	21 "error 'salted' setting (is a boolean, only 'true' or 'false')."
-	22 "error loading Tie::File."
-	23 "Error reading sub mac, package anakrypt: FNA"	
-
-
-LICENSE AND COPYRIGHT
-
-Copyright (C) 2012 Mario Rossano
-
-This program is free software; you can redistribute it and/or modify it
-under the terms of the the Artistic License (2.0). You may obtain a
-copy of the full license at:
-
-L<http://www.perlfoundation.org/artistic_license_2_0>
-
-Any use, modification, and distribution of the Standard or Modified
-Versions is governed by this Artistic License. By using, modifying or
-distributing the Package, you accept this license. Do not use, modify,
-or distribute the Package, if you do not accept this license.
-
-If your Modified Version has been derived from a Modified Version made
-by someone other than you, you are nevertheless required to ensure that
-your Modified Version complies with the requirements of this license.
-
-This license does not grant you the right to use any trademark, service
-mark, tradename, or logo of the Copyright Holder.
-
-This license includes the non-exclusive, worldwide, free-of-charge
-patent license to make, have made, use, offer to sell, sell, import and
-otherwise transfer the Package with respect to any patent claims
-licensable by the Copyright Holder that are necessarily infringed by the
-Package. If you institute patent litigation (including a cross-claim or
-counterclaim) against any party alleging that the Package constitutes
-direct or contributory patent infringement, then this Artistic License
-to you shall terminate on the date that such litigation is filed.
-
-Disclaimer of Warranty: THE PACKAGE IS PROVIDED BY THE COPYRIGHT HOLDER
-AND CONTRIBUTORS "AS IS' AND WITHOUT ANY EXPRESS OR IMPLIED WARRANTIES.
-THE IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
-PURPOSE, OR NON-INFRINGEMENT ARE DISCLAIMED TO THE EXTENT PERMITTED BY
-YOUR LOCAL LAW. UNLESS REQUIRED BY LAW, NO COPYRIGHT HOLDER OR
-CONTRIBUTOR WILL BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, OR
-CONSEQUENTIAL DAMAGES ARISING IN ANY WAY OUT OF THE USE OF THE PACKAGE,
-EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
+The manual covers identity_hello, identity_fingerprint, the tofu option
+to the handshake, the session API and the original coordinate interface.
+Both peers select their trust policy locally. The explicit peer_public_key
+API and --peer-public-key FILE example mode still interoperate with the 0.72
+pre-provisioned protocol. The 0.72 wire specification remains available in
+Procedura_scambio_FNA_0.72.md. See Changes for revision history and LICENSE
+for copyright and licensing terms.

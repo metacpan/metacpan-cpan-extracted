@@ -28,7 +28,7 @@ sub batch_case {
 }
 
 # The flags a paid plan or a free key's full answers carry and the basics do not.
-our @PAID_FLAGS = qw(is_bot is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent);
+our @PAID_FLAGS = qw(is_bot is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent is_ispproxy);
 
 # The objects the basics do not carry either: the address's company and its abuse contact.
 our %PAID_OBJECTS = (company => { name => 'M247', domain => 'm247.ro' }, abuse => { email => 'abuse@m247.ro' });

@@ -2,7 +2,7 @@ package App::vcardtidy;
 use strict;
 use warnings;
 
-our $VERSION = '1.0.2';
+our $VERSION = 'v1.1.5';
 
 1;
 
@@ -18,11 +18,11 @@ See L<vcardtidy>(1)
 
 =head1 AUTHOR
 
-Mark Lawrence E<lt>nomad@null.netE<gt>
+Mark Lawrence E<lt>mark@rekudos.netE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright 2022 Mark Lawrence <nomad@null.net>
+Copyright 2022-2026 Mark Lawrence <mark@rekudos.net>
 
 This program is free software; you can redistribute it and/or modify it
 under the terms of the GNU General Public License as published by the

@@ -1,11 +1,11 @@
 package Mojo::OAuth2::Tokens;
-$Mojo::OAuth2::Tokens::VERSION = '0.001';
+$Mojo::OAuth2::Tokens::VERSION = '0.002';
 use 5.020;
 use warnings;
 use experimental qw/signatures postderef lexical_subs/;
 
 use Carp;
-use List::Util qw/any uniq/;
+use List::Util 1.45 qw/any uniq/;
 use Mojo::URL;
 use Mojo::UserAgent;
 use Mojo::Util 'term_escape';
@@ -42,6 +42,7 @@ sub ua($self, @hosts) {
 	if (lc $self->{value}{token_type} eq 'bearer') {
 		my $authorization = "Bearer $self->{value}{access_token}";
 		$ua->on(start => sub ($ua, $tx) {
+			return if $tx->req->method eq 'CONNECT';
 			my $origin = origin_of($tx->req->url);
 			$tx->req->headers->header(Authorization => $authorization) if any { $origin eq $_ } @origin_of_hosts;
 		});
@@ -83,7 +84,7 @@ Mojo::OAuth2::Tokens - An OAuth2 token response
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 
@@ -93,6 +94,24 @@ version 0.001
 =head1 DESCRIPTION
 
 This represents an OAuth2 token response, containing some subset of an access token, an ID token, and refresh token.
+
+=head1 METHODS
+
+=head2 ua
+
+ my $ua = $tokens->ua($origin);
+
+=head2 refresh
+
+ my $new_tokens = $tokens->refresh;
+
+This fetches a new set of tokens.
+
+=head2 refresh_p
+
+ my $new_tokens = await $tokens->refresh_p;
+
+Like C<refresh>, but returns a L<promise|Mojo::Promise> to the result instead of waiting for the result.
 
 =head1 ATTRIBUTES
 
@@ -119,24 +138,6 @@ The type of token, typically C<bearer>.
 =head2 scope
 
 The scope of the token. This will usually be empty
-
-=head1 METHODS
-
-=head2 ua
-
- my $ua = $tokens->ua($origin);
-
-=head2 refresh
-
- my $new_tokens = $tokens->refresh;
-
-This fetches a new set of tokens.
-
-=head2 refresh_p
-
- my $new_tokens = await $tokens->refresh_p;
-
-Like C<refresh>, but returns a L<promise|Mojo::Promise> to the result instead of waiting for the result.
 
 =for Pod::Coverage new
 

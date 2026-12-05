@@ -3,7 +3,7 @@ package Developer::Dashboard::PathRegistry;
 use strict;
 use warnings;
 
-our $VERSION = '6.35';
+our $VERSION = '6.36';
 
 use Digest::MD5 qw(md5_hex);
 use Errno qw(ENOENT);
@@ -1892,6 +1892,29 @@ sub _apply_file_mode {
     return $path;
 }
 
+# _apply_dir_mode_degrading($path)
+# The securing-path wrapper around _apply_dir_mode (R566, Michael's
+# ruling): on a real Windows machine whose ACL call itself fails - the
+# icacls 13312 shape seen on CPAN testers - one un-lockable folder must
+# not kill init, so the failure degrades to a loud warning naming the
+# folder and securing carries on. The setter's own fail-closed death
+# stands untouched for direct callers; only this securing path
+# degrades, and only on the Windows branch - a POSIX chmod failure
+# still dies, exactly as before.
+# Input: directory path string.
+# Output: directory path string.
+sub _apply_dir_mode_degrading {
+    my ( $self, $path ) = @_;
+    _load_platform_helpers();
+    my $ok = eval { $self->_apply_dir_mode($path); 1 };
+    return $path if $ok;
+    my $error = $@;
+    die $error if !is_real_windows();
+    chomp $error;
+    warn "Warning: folder could not be locked to owner-only: $path ($error)\n";
+    return $path;
+}
+
 # secure_dir_permissions($dir)
 # Tightens one runtime directory chain to owner-only mode, skipping chmod
 # syscalls when each directory already has the required mode.
@@ -1910,7 +1933,7 @@ sub secure_dir_permissions {
 
     my $path = $layer_root;
     if ( -d $path ) {
-        $self->_apply_dir_mode($path);
+        $self->_apply_dir_mode_degrading($path);
     }
     return $dir if $dir eq $layer_root;
 
@@ -1929,7 +1952,7 @@ sub secure_dir_permissions {
     for my $part (@parts) {
         $path = File::Spec->catdir( $path, $part );
         next if !-d $path;
-        $self->_apply_dir_mode($path);
+        $self->_apply_dir_mode_degrading($path);
     }
 
     return $dir;

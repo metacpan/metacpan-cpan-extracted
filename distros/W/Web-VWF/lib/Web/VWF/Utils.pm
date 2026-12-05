@@ -1,26 +1,33 @@
 package Web::VWF::Utils;
 
-# VWF is licensed under GPL2.0 for personal use only
+# Usage is subject to the GPL2 licence terms.
 # njh@nigelhorne.com
 
 =encoding utf-8
 
 =head1 NAME
 
-Web::VWF::Utils - Random subroutines for VWF
+Web::VWF::Utils - Assorted subroutines for VWF
 
 =head1 DESCRIPTION
 
 Utility module for cache management and geospatial calculations.
 Provides cross-driver cache initialization and Haversine formula implementation.
 
+=head1 SYNOPSIS
+
+	use Web::VWF::Utils;	# create_disc_cache, create_memory_cache, distance
+
+	my $cache = create_memory_cache(config => $config, logger => $logger, namespace => 'example');
+	my $miles = distance(51.5, -0.1, 48.9, 2.4, 'M');
+
 =head1 VERSION
 
-Version 0.004.3
+Version 0.005.0
 
 =cut
 
-use version; our $VERSION = version->declare('0.004.3');
+use version; our $VERSION = version->declare('0.005.0');
 
 use v5.20;
 use strict;
@@ -30,7 +37,7 @@ no warnings qw(experimental::signatures);
 
 use Exporter qw(import);
 our @EXPORT = qw(create_disc_cache create_memory_cache distance);
-our @EXPORT_OK = qw(redact_config env_cache_dir);
+our @EXPORT_OK = qw(redact_config env_cache_dir log_environment);
 
 use CHI;
 use DBI;
@@ -452,8 +459,8 @@ sub _parse_server_config($config, $logger) {
 =head2 redact_config
 
 A copy of a configuration, safe to write to a log: the value of any key whose
-name contains C<secret>, C<password>, C<passwd>, C<key>, C<token> or
-C<credential> is replaced by C<[REDACTED]>, at any depth.  The original is not
+name contains C<secret>, C<password>, C<passwd>, C<key>, C<token>,
+C<credential>, C<cookie> or C<authorization> is replaced by C<[REDACTED]>, at any depth.  The original is not
 changed.  Debug logs get pasted into bug reports, and the configuration holds
 the CSRF secret, the reCAPTCHA secret and the DKIM key path.
 
@@ -481,7 +488,7 @@ sub redact_config($config, $depth = 0) {
 	if((reftype($config) // '') eq 'HASH') {
 		my %copy;
 		foreach my $key (keys %{$config}) {
-			$copy{$key} = ($key =~ /secret|passw(?:or)?d|key|token|credential/i)
+			$copy{$key} = ($key =~ /secret|passw(?:or)?d|key|token|credential|cookie|authorization/i)
 				? $REDACTED
 				: redact_config($config->{$key}, $depth + 1);
 		}
@@ -489,6 +496,37 @@ sub redact_config($config, $depth = 0) {
 	}
 
 	return $config;
+}
+
+=head2 log_environment
+
+Writes the environment to a logger at debug level, one C<NAME=value> line for
+each variable in name order, with the values that L</redact_config> would hide
+replaced.  It is exported on request.  Only the name of a variable is looked at,
+so a secret held in a variable with an innocent name is still written.
+
+	use Web::VWF::Utils qw(log_environment);
+	log_environment($logger);
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	{ logger => { type => 'object' } }	# with a debug() method
+
+=head4 OUTPUT
+
+	{ type => 'undef' }
+
+=cut
+
+sub log_environment($logger) {
+	my $env = redact_config(\%ENV);
+
+	foreach my $name (sort keys %{$env}) {
+		$logger->debug("$name=", $env->{$name} // '');
+	}
+	return;
 }
 
 =head2 distance
@@ -567,8 +605,7 @@ You can find documentation for this module with the perldoc command.
 
 =head1 LICENSE AND COPYRIGHT
 
-VWF is licensed under GPL2.0 for personal use only.
-Commercial users must apply in writing for a licence.
+Usage is subject to the GPL2 licence terms.
 
 =head1 SEE ALSO
 

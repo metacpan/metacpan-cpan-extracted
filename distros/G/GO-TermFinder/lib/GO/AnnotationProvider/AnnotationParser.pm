@@ -167,7 +167,7 @@ use GO::AnnotationProvider;
 @ISA = qw (GO::AnnotationProvider);
 
 $PACKAGE = "GO::AnnotationProvider::AnnotationParser";
-$VERSION = '0.90';
+$VERSION = '0.91';
 
 # CLASS Attributes
 #

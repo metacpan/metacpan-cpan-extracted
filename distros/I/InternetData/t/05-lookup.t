@@ -256,7 +256,7 @@ subtest 'the paid flags, company and abuse are absent from an answer of the basi
 
     $body = lookup_body(is_bot => \1, bot => { provider => 'p' });
     my $some = eval { $client->lookup('9.9.9.9') };
-    is_deeply([map { $some->has($_) } @paid], [1, (0) x 7], 'one served flag leaves the other seven absent');
+    is_deeply([map { $some->has($_) } @paid], [1, (0) x (@paid - 1)], 'one served flag leaves the others absent');
 
     $body = lookup_body(%objects);
     my $full = eval { $client->lookup('9.9.9.9') };
@@ -279,6 +279,46 @@ subtest 'the paid flags, company and abuse are absent from an answer of the basi
     my $untyped = eval { $client->lookup('9.9.9.9') };
     ok($untyped, 'an ASN without its network type is read') or diag("$@");
     ok(!exists $untyped->asn->{type}, 'and has no type');
+};
+
+# An ISP proxy is a proxy server in a datacenter on an internet service provider's address space.
+# Its detail has no counts, a confidence the API may extend, and seen days checked as dates.
+subtest 'an ISP proxy reads as served, and its confidence is the API\'s to extend' => sub {
+    my %isp = (
+        provider => 'proxyco', provider_name => 'ProxyCo', first_seen => '2026-09-05', last_seen => '2026-11-20',
+        confidence => 'medium',
+    );
+    my $body;
+    my $origin = InternetDataTest::Origin->new(sub {
+        my ($c) = @_;
+        return $c->render(json => { results => { '9.9.9.1' => lookup_body(ip => '9.9.9.1', is_ispproxy => \1, ispproxy => { %isp }) },
+            errors => {} }) if $c->req->url->path->to_string eq '/batch';
+        $c->render(json => $body);
+    });
+    my $client = InternetData->new(base_url => $origin->url, retries => 0, cache_size => 0);
+
+    $body = lookup_body(is_ispproxy => \1, ispproxy => { %isp });
+    my $served = eval { $client->lookup('9.9.9.9') };
+    ok($served, 'an ISP proxy is read') or diag("$@");
+    is($served->is_ispproxy, 1, 'the flag reads 1');
+    is_deeply($served->ispproxy, \%isp, 'the detail reads as served');
+    ok(!exists $served->ispproxy->{hits}, 'and carries no hit counts');
+    is_deeply([$served->fields], [qw(is_bogon is_tor is_relay is_ispproxy is_anycast tor relay ispproxy location asn hostname)],
+        'fields lists both, in wire order');
+
+    $body = lookup_body(is_ispproxy => \0, ispproxy => {});
+    my $false = eval { $client->lookup('9.9.9.9') };
+    is($false->is_ispproxy, 0, 'a served false reads 0');
+    is_deeply([$false->ispproxy, $false->has('ispproxy')], [{}, 1], 'and its detail is the empty object, served');
+
+    for my $confidence (qw(high low), 'certain', '') {
+        $body = lookup_body(is_ispproxy => \1, ispproxy => { %isp, confidence => $confidence });
+        my $read = eval { $client->lookup('9.9.9.9') };
+        is($read && $read->ispproxy->{confidence}, $confidence, "a confidence of '$confidence' comes back as served");
+    }
+
+    my $answers = $client->lookup_batch(['9.9.9.1']);
+    is_deeply($answers->{'9.9.9.1'}->ispproxy, \%isp, 'a batch entry reads it too');
 };
 
 subtest 'an AS or a domain answer keeps absent apart from false too' => sub {
@@ -707,6 +747,11 @@ subtest 'a member of the wrong type or a null is a retried server_error' => sub 
         ['lookup, a bot of "x"', 'lookup', { %$lookup, bot => 'x' }],
         ['lookup, a bot whose agents is a string', 'lookup', { %$lookup, bot => { agents => 'Googlebot' } }],
         ['lookup, a bot verified of "true"', 'lookup', { %$lookup, bot => { verified => 'true' } }],
+        ['lookup, ispproxy of null', 'lookup', { %$lookup, ispproxy => undef }],
+        ['lookup, ispproxy of "x"', 'lookup', { %$lookup, ispproxy => 'x' }],
+        ['lookup, ispproxy of []', 'lookup', { %$lookup, ispproxy => [] }],
+        ['lookup, an ispproxy confidence of 1', 'lookup', { %$lookup, ispproxy => { confidence => 1 } }],
+        ['lookup, an ispproxy provider of 1', 'lookup', { %$lookup, ispproxy => { provider => 1 } }],
         ['lookup, an empty object', 'lookup', {}],
         ['lookup, a detail of "x"', 'lookup', { %$lookup, vpn => 'x' }],
         ['lookup, no tor', 'lookup', { %$lookup, tor => undef }],
@@ -881,6 +926,8 @@ subtest 'a seen day that is no full-date is a retried server_error' => sub {
         ['resproxy.first_seen', 'lookup', { %$lookup, resproxy => { first_seen => '2026-11-23T00:00:00Z' } }],
         ['pubproxy.last_seen', 'lookup', { %$lookup, pubproxy => { last_seen => ' 2026-11-12' } }],
         ['bot.last_seen', 'lookup', { %$lookup, bot => { last_seen => "2026-11-12\n" } }],
+        ['ispproxy.first_seen', 'lookup', { %$lookup, ispproxy => { first_seen => '2026-02-30' } }],
+        ['ispproxy.last_seen', 'lookup', { %$lookup, ispproxy => { last_seen => 'tomorrow' } }],
         ['ssh.first_seen', 'lookup', { %$lookup, ssh => { first_seen => '2026-13-01' } }],
         ['smtp.last_seen', 'lookup', { %$lookup, smtp => { last_seen => '20261112' } }],
         ['web.0.first_seen', 'lookup', { %$lookup, web => [$web] }],

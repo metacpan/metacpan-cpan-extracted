@@ -44,8 +44,22 @@ my %real_commands = map { $_ => 1 } Developer::Dashboard::InternalCLI::helper_na
 ok( !$real_commands{update}, "sanity: 'update' is genuinely not a built-in helper command" );
 ok( $real_commands{upgrade}, "sanity: 'upgrade' IS the real built-in command this project ships" );
 
-my $main_pod  = _slurp( File::Spec->catfile( $repo_root, 'lib', 'Developer', 'Dashboard.pm' ) );
-my $dashboard = _slurp( File::Spec->catfile( $repo_root, 'bin',        'd2' ) );
+# Item 36's POD decomposition moved the deep topics out of Dashboard.pm
+# into the Guide pods under lib/Developer/Dashboard/Guide/ - the EXAMPLES
+# demo guarded below now lives in Guide/Namespacing.pod. Read the manual
+# set as a whole (Dashboard.pm plus every Guide pod), the same
+# re-pointing t/15 took in R489, so the assertions read the text where
+# it now lives.
+my $guide_dir = File::Spec->catdir( $repo_root, 'lib', 'Developer', 'Dashboard', 'Guide' );
+my @guide_pods;
+if ( opendir( my $guide_dh, $guide_dir ) ) {
+    @guide_pods = sort grep { /\.pod\z/ } readdir($guide_dh);
+    closedir($guide_dh);
+}
+my $main_pod = join( "\n",
+    _slurp( File::Spec->catfile( $repo_root, 'lib', 'Developer', 'Dashboard.pm' ) ),
+    map { _slurp( File::Spec->catfile( $guide_dir, $_ ) ) } @guide_pods );
+my $dashboard = _slurp( File::Spec->catfile( $repo_root, 'bin', 'd2' ) );
 
 # The EXAMPLES block's staged-custom-command demo is CORRECT and must stay -
 # asserting its presence (not its absence) guards against someone "fixing"
@@ -98,8 +112,10 @@ command name) is correctly left alone.
 
 =head1 WHEN TO USE
 
-Run this file whenever lib/Developer/Dashboard.pm's EXAMPLES block,
-bin/d2's SYNOPSIS, or InternalCLI::helper_names() changes.
+Run this file whenever the product manual's EXAMPLES block (in
+Dashboard.pm or any of the Guide pods under
+lib/Developer/Dashboard/Guide/), bin/d2's SYNOPSIS, or
+InternalCLI::helper_names() changes.
 
 =head1 HOW TO USE
 

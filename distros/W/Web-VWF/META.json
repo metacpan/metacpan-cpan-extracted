@@ -75,7 +75,6 @@
             "FCGI::Buffer" : "0",
             "Fcntl" : "0",
             "File::Basename" : "0",
-            "File::HomeDir" : "0",
             "File::Path" : "0",
             "File::Slurp" : "0",
             "File::Spec" : "0",
@@ -86,6 +85,7 @@
             "HTTP::Status" : "0",
             "IPC::System::Simple" : "0",
             "JSON::MaybeXS" : "0",
+            "LWP::Protocol::https" : "0",
             "LWP::Simple::WithCache" : "0",
             "LWP::UserAgent" : "0",
             "List::Util" : "1.26",
@@ -93,16 +93,14 @@
             "Log::WarnDie" : "0.09",
             "Math::Trig" : "0",
             "Module::Runtime" : "0",
-            "Object::Configure" : "0",
+            "Object::Configure" : "0.27",
             "POSIX" : "0",
             "Params::Get" : "0.13",
             "Params::Validate::Strict" : "0",
             "Readonly" : "0",
             "Scalar::Util" : "0",
-            "String::Random" : "0",
             "Sys::MemInfo" : "0",
             "Sys::Syslog" : "0",
-            "Sys::Uptime" : "0",
             "System::Info" : "0",
             "Template" : "0",
             "Template::Filters" : "0",
@@ -122,7 +120,7 @@
             "base" : "0",
             "constant" : "0",
             "parent" : "0",
-            "perl" : "5.020000",
+            "perl" : "5.026000",
             "version" : "0.77"
          }
       },
@@ -132,14 +130,19 @@
             "Mail::DKIM" : "0"
          },
          "requires" : {
+            "Cwd" : "0",
+            "File::Copy" : "0",
             "File::Copy::Recursive" : "0",
+            "File::Temp" : "0",
+            "FindBin" : "0",
             "HTTP::Response" : "0",
             "Test::DescribeMe" : "0",
             "Test::Memory::Cycle" : "0",
             "Test::Mockingbird" : "0",
             "Test::Most" : "0",
             "Test::Needs" : "0",
-            "Test::Returns" : "0"
+            "Test::Returns" : "0",
+            "Time::Local" : "0"
          }
       }
    },
@@ -155,6 +158,6 @@
          "web" : "https://github.com/nigelhorne/Web-VWF"
       }
    },
-   "version" : "0.004.3",
+   "version" : "0.005.0",
    "x_serialization_backend" : "JSON::PP version 4.18"
 }

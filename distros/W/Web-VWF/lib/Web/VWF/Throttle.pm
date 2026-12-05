@@ -23,8 +23,15 @@ use strict;
 use warnings;
 
 use Data::Throttler ();	# For Data::Throttler::Backend::YAML, which this extends
+use File::Spec;
+use Params::Get;
+use Readonly;
 
-use version; our $VERSION = version->declare('0.004.3');
+use version; our $VERSION = version->declare('0.005.0');
+
+# What a site gets when its configuration has no throttle settings
+Readonly::Scalar our $DEFAULT_MAX_ITEMS => 30;
+Readonly::Scalar our $DEFAULT_INTERVAL => 90;	# seconds
 
 =encoding utf8
 
@@ -34,13 +41,18 @@ Web::VWF::Throttle - persistent request throttling that works on Windows too
 
 =head1 VERSION
 
-Version 0.004.3
+Version 0.005.0
 
 =head1 SYNOPSIS
 
 	use Data::Throttler;
 	use Web::VWF::Throttle;	# Defines the 'VWF' backend
 
+	if(Web::VWF::Throttle::over_limit(config => $config, info => $info, key => $ENV{'REMOTE_ADDR'})) {
+		# refuse the request
+	}
+
+	# or use the backend directly
 	my $throttler = Data::Throttler->new(
 		max_items => 30,
 		interval => 90,
@@ -115,10 +127,84 @@ A site that needs a hard limit even while the store is unusable needs a check
 that does not depend on the store: at the form or the page that has to be
 protected, rather than here.
 
+=head1 FUNCTIONS
+
+=head2 over_limit
+
+Purpose: count a request and say whether its client is over the limit.  This is
+what L<Web::VWF::Allow> and L<Web::VWF::Display> call, each with a key of its
+own so that one request is not counted twice against the same limit.
+
+Args: C<info> (a L<CGI::Info>, for the temporary directory) and C<key> (who is
+being counted), both required; C<config>, whose C<throttle> settings give
+C<max_items>, C<interval> and C<file>; and C<logger>.
+
+Returns: 1 if the client is over the limit, else 0.  It is also 0 when the store
+cannot be used, which is logged at error level.
+
+Side Effects: records the request in the store.
+
+=head3 EXAMPLE
+
+	my $refuse = Web::VWF::Throttle::over_limit(
+		config => { throttle => { max_items => 5, interval => 60 } },
+		info => CGI::Info->new(),
+		key => '192.0.2.1',
+	);
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	{
+		info => { type => 'object' },
+		key => { type => 'string', min => 1 },
+		config => { type => 'hashref', optional => 1 },
+		logger => { type => 'object', optional => 1 },
+	}
+
+=head4 OUTPUT
+
+	{ type => 'boolean' }
+
+=head3 MESSAGES
+
+	Message                              Meaning                    Resolution
+	Not throttling: can't use FILE: ...  The store failed, so the   Check the file's
+	                                     request is let through     owner and the disc
+
+=cut
+
+sub over_limit
+{
+	my $args = Params::Get::get_params(undef, @_);
+
+	my $settings = ($args->{'config'} && $args->{'config'}->{'throttle'}) || {};
+	my $db_file = $settings->{'file'} // File::Spec->catfile($args->{'info'}->tmpdir(), 'throttle');
+
+	# The eval only finds out whether the client is over the limit; a store that
+	# cannot be used lets the request through (see WHEN THE STORE CANNOT BE USED)
+	my $over = eval {
+		my $throttler = Data::Throttler->new(
+			max_items => $settings->{'max_items'} // $DEFAULT_MAX_ITEMS,
+			interval => $settings->{'interval'} // $DEFAULT_INTERVAL,
+			backend => 'VWF',
+			backend_options => { db_file => $db_file },
+		);
+		$throttler && !$throttler->try_push(key => $args->{'key'});
+	};
+	if(my $error = $@) {
+		$args->{'logger'}->error("Not throttling: can't use $db_file: $error") if($args->{'logger'});
+		return 0;
+	}
+
+	return $over ? 1 : 0;
+}
+
 =head1 METHODS
 
 These are the methods of C<Data::Throttler::Backend::VWF>, not of
-C<Web::VWF::Throttle> itself, which exists only to load them.
+C<Web::VWF::Throttle>.
 
 =head2 load
 

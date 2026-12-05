@@ -1,0 +1,11 @@
+{
+  "name": "developer-dashboard-scorecard",
+  "private": true,
+  "description": "Scorecard-oriented JavaScript property tests for Developer Dashboard",
+  "scripts": {
+    "fuzz:scorecard": "node fuzz/scorecard-fast-check.mjs"
+  },
+  "devDependencies": {
+    "fast-check": "^4.9.0"
+  }
+}

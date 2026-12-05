@@ -1,0 +1,102 @@
+Third-party notices for Alien::Tclsh, Tcl/Tk 9.0.4
+================================================
+
+These executables are based on BAWT Tclkit -dyn builds by Paul
+Obermeier. On Linux, Alien::Tclsh removes the build-host RPATH/RUNPATH
+from the embedded Tk shared library and repacks the Metakit filesystem
+before hashing (see patch-tclkit.tcl). Other platforms are unmodified.
+Alien::Tclsh renames and optionally compresses the executables;
+it is not their original author or an endorsed BAWT distribution.
+
+Binary provenance:
+  https://www.bawt.tcl3d.org/apps.html
+  https://www.bawt.tcl3d.org/download/Tclkits/tclkits-9.0.4.7z
+
+The six SHA-384 identifiers are recorded in binaries.pl and the payload
+filenames. All six were checked, and their embedded VFS contents examined
+with the read-only vfs::mkcl driver. The executable and embedded shared
+library dependencies were inspected without running the foreign binaries.
+
+Contents and notices
+--------------------
+
+All platforms:
+  Tcl 9.0.4, Tk 9.0.4, LibTomMath, TclVFS 1.4.1, Vlerq/vqtcl 4.1,
+  KBS/Kitgen Tclkit launcher, Tcl standard library and Tk scripts,
+  NanoSVG, the Henry Spencer regexp engine, generated Bison date parser
+  (with its parser exception), Unicode character data and tz data.
+  Tcl's and Tk's source-notices.txt files include these and other
+  original copyright/permission comments, including X11 headers,
+  compatible routines and David Koblas's GIF implementation.
+  The lists conservatively include notices from some platform-specific
+  or unused source files.
+
+Unix (Linux and macOS):
+  Additionally includes the tdbc::sqlite3 1.1.13 Tcl script/module.
+  Its UUID in all four kits matches the supplied source archive:
+  7a1930e8b921b9dd8f776cfcf5925a704f943cc76275d4212d734de16abdd4bf.
+  The SQLite C engine, TDBC core, Itcl and Thread are not separate
+  packaged extensions in these kits. The script alone requires tdbc
+  and sqlite3 at runtime.
+  zlib and the system libraries are dynamically linked, not bundled.
+  Linux Tk links X11, and ARM64/RISC-V Tk also links Xft/fontconfig.
+  macOS Tk links system Apple frameworks.
+
+Windows:
+  Additionally includes Tcl DDE 1.4 and registry 1.3, covered by Tcl
+  terms and win source notices. The Tk DLL and DDE/registry DLLs are
+  embedded in the kit. Their imports are Windows system DLLs.
+  Includes statically linked zlib and MinGW-w64 CRT code.
+  Compiler debug strings identify GCC 15.2.0 and WinLibs-style
+  D:/W/B/src/mingw-w64 paths, and CRT source symbols are present.
+  The upstream WinLibs GCC 15.2.0 MSVCRT builds use MinGW-w64 13.0.0.
+  Its complete runtime notice, project license, AUTHORS and GPL/LGPL
+  texts are included conservatively, along with GCC's runtime exception.
+  The exact BAWT toolchain archive was not independently unpacked.
+
+Sources and reproduction of notices
+-----------------------------------
+
+The source archives matching the Tcl/Tk release and BAWT's Tclkit build
+recipe were retrieved from:
+  https://www.bawt.tcl3d.org/download/InputLibs/Tcl-9.0.4.7z
+  https://www.bawt.tcl3d.org/download/InputLibs/Tk-9.0.4.7z
+  https://www.bawt.tcl3d.org/download/InputLibs/Tclkit.7z
+  https://www.bawt.tcl3d.org/download/InputLibs/Tclkit.bawt
+
+source-archive-sha384.txt records the exact downloaded source archives.
+license.terms and LICENSE files have been copied verbatim. Source
+copyright and license comments have also been collected with their
+original source filenames, including the NanoSVG and Bison notices.
+Tclkit/README.kitgen contains the original Kitgen-specific license grant.
+BAWT.txt reproduces the standard BSD-3-Clause text based on the author's
+explicit license declaration and copyright in the build recipe.
+
+Additional upstream license sources:
+  https://github.com/mingw-w64/mingw-w64/tree/v13.0.0
+  https://github.com/gcc-mirror/gcc/tree/releases/gcc-15.2.0
+  https://www.unicode.org/license.txt
+  https://data.iana.org/time-zones/tzdb/LICENSE
+
+GCC Runtime Library Exception 3.1 applies to qualifying compiled programs;
+inclusion of the GPL and LGPL texts as notices does not relicense the
+Tclkit executables or Alien::Tclsh as a whole. The Unicode and tzdb notices
+are the upstream notices retrieved at the time of this review, not a
+claim that the precise data release versions were identified.
+
+Review status (2026-12-05)
+-------------------------
+
+The identified software components have redistribution grants, with
+notices collected here. BAWT's original Windows builds have the poSoft
+logo; the BAWT framework provides that icon and identifies its license
+as BSD-3-Clause, but no separate trademark permission is asserted.
+BAWT also offers default-icon Windows builds if avoiding the logo is
+desired. Linux binaries are patched as described above.
+
+There is no upstream per-binary SBOM or signed correspondence between
+the source archives and builds. The MinGW runtime version is inferred
+from the actual compiler strings and matching WinLibs release family.
+These are the remaining limits of the review, not a finding of an
+incompatible license. Retain the notices alongside every distributed
+binary and review again when the inventory changes.

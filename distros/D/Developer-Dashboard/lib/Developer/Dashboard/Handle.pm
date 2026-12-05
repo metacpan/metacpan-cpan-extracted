@@ -10,7 +10,7 @@ use Developer::Dashboard::FileRegistry;
 use Developer::Dashboard::Config;
 use Developer::Dashboard::JSON qw(json_decode);
 
-our $VERSION = '6.35';
+our $VERSION = '6.36';
 
 our $AUTOLOAD;
 
@@ -283,7 +283,7 @@ __END__
 Developer::Dashboard::Handle - in-process proxy for the dashboard/d2 CLI
 
 =head1 VERSION
-6.35
+6.36
 
 =head1 PURPOSE
 

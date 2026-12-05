@@ -42,7 +42,7 @@ requires:
 resources:
   homepage: https://github.com/ology/MIDI-ClockDaemon
   repository: https://github.com/ology/MIDI-ClockDaemon.git
-version: '0.0202'
+version: '0.0203'
 x_Dist_Zilla:
   perl:
     version: '5.044000'

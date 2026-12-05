@@ -1858,8 +1858,16 @@ poll(self, timeout)
 		frame.demo = demo;
 		frame.handler = NULL;
 		frame.error = NULL;
-		EXTEND(SP, (SSize_t)count);
-		for (event = 0; event < count; ++event) mPUSHs(new_event(aTHX_ &frame, event));
+		/* Building an event can call Perl code (Games::TF2::Demo::Vector->new
+		 * for vectors), which pushes from PL_stack_sp and may move the stack:
+		 * SP is put back before and fetched again after every event. */
+		for (event = 0; event < count && !frame.error; ++event) {
+			SV *fields;
+			PUTBACK;
+			fields = new_event(aTHX_ &frame, event);
+			SPAGAIN;
+			mXPUSHs(fields);
+		}
 		if (frame.error) croak_sv(sv_2mortal(frame.error));
 
 SV *

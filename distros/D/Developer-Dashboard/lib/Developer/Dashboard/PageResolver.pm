@@ -3,7 +3,10 @@ package Developer::Dashboard::PageResolver;
 use strict;
 use warnings;
 
-our $VERSION = '6.35';
+our $VERSION = '6.36';
+
+use File::Basename qw(basename);
+use File::Spec;
 
 use Developer::Dashboard::PageDocument;
 
@@ -26,7 +29,13 @@ sub new {
 }
 
 # list_pages()
-# Lists all resolvable page ids from saved and provider sources.
+# Lists all resolvable page ids from saved and provider sources, plus
+# the dashboards pages of installed skills. A skill page is listed in
+# the namespaced form skill-name/page-id, the form SkillDispatcher
+# builds for skill page documents, so a skill page can never collide
+# with a saved page's bare id; a saved page and a skill page of the
+# same name both list, the saved one bare and the skill one
+# namespaced (item 46, R548).
 # Input: none.
 # Output: sorted list of page id strings.
 sub list_pages {
@@ -36,7 +45,39 @@ sub list_pages {
         next if ref($provider) ne 'HASH';
         $ids{ $provider->{id} } = 1 if $provider->{id};
     }
+    for my $skill_page_id ( $self->_skill_page_ids ) {
+        $ids{$skill_page_id} = 1;
+    }
     return sort keys %ids;
+}
+
+# _skill_page_ids()
+# Enumerates the dashboards pages of every installed skill, in the
+# namespaced form skill-name/page-id. Only page files count: the nav
+# directory holds fragments, not pages, and routes.json is routing
+# data, so both stay out, as do subdirectories such as ajax and
+# public - the same exclusions SkillDispatcher applies when it
+# enumerates a skill's bookmark entries.
+# Input: none.
+# Output: list of namespaced page id strings.
+sub _skill_page_ids {
+    my ($self) = @_;
+    my @ids;
+    return @ids if !$self->{paths}->can('installed_skill_roots');
+    for my $skill_root ( $self->{paths}->installed_skill_roots( include_disabled => 1 ) ) {
+        my $dashboards_root = File::Spec->catdir( $skill_root, 'dashboards' );
+        next if !-d $dashboards_root;
+        my $skill_name = basename($skill_root);
+        opendir( my $dh, $dashboards_root ) or die "Unable to read $dashboards_root: $!";
+        for my $entry ( readdir($dh) ) {
+            next if $entry eq '.' || $entry eq '..';
+            next if $entry eq 'nav' || $entry eq 'routes.json';
+            next if !-f File::Spec->catfile( $dashboards_root, $entry );
+            push @ids, "$skill_name/$entry";
+        }
+        closedir($dh);
+    }
+    return @ids;
 }
 
 # load_named_page($id)

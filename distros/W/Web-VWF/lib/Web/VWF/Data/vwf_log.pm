@@ -6,7 +6,7 @@ package Web::VWF::Data::vwf_log;
 use strict;
 use warnings;
 
-use version; our $VERSION = version->declare('0.004.3');
+use version; our $VERSION = version->declare('0.005.0');
 
 use Database::Abstraction;
 use DBD::CSV;
@@ -31,7 +31,12 @@ Web::VWF::Data::vwf_log - The access log, as a database
 
 =head1 VERSION
 
-Version 0.004.3
+Version 0.005.0
+
+=head1 SYNOPSIS
+
+	# In a page, which Web::VWF gives the handle to as vwf_log
+	my $rows = $args{'vwf_log'}->selectall_arrayref();
 
 =head1 DESCRIPTION
 

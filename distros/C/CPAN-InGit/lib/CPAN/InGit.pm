@@ -1,6 +1,6 @@
 package CPAN::InGit;
 
-our $VERSION = '0.010'; # VERSION
+our $VERSION = '0.011'; # VERSION
 # ABSTRACT: Manage custom CPAN trees to pin versions for your projects
 
 BEGIN {
@@ -16,6 +16,7 @@ use Archive::Tar::Constant; # for constants to be avilable at compile time
 use Scalar::Util 'blessed';
 use CPAN::InGit::MirrorTree;
 use Fcntl 'LOCK_EX';
+use JSON::PP;
 use File::Temp;
 use POSIX ();
 use Log::Any '$log';
@@ -40,6 +41,27 @@ has workdir_branch_name       => ( is => 'lazy' );
 sub _build_workdir_branch_name($self) {
    return undef if $self->git_repo->is_bare || $self->git_repo->is_head_detached;
    return $self->git_repo->head->shorthand;
+}
+
+BEGIN {
+   # permit defining it before the package is loaded
+   eval q{ our @allowed_upstreams= map "https://$_/",
+             qw( www.cpan.org cpan.org cpan.metacpan.org backpan.perl.org ) }
+      unless defined *allowed_upstreams{ARRAY};
+}
+our @allowed_upstreams;
+has allowed_upstreams         => ( is => 'rw', default => sub { [ @allowed_upstreams ] } );
+has download_limit            => ( is => 'rw' );
+has downloaded_bytes          => ( is => 'rw', default => 0 );
+
+# Called before and after each download from an upstream
+sub _check_download_limit($self, $path) {
+   my $limit= $self->download_limit or return;
+   CPAN::InGit::DownloadLimit->throw(limit => $limit, path => $path)
+      if $self->downloaded_bytes >= $limit;
+}
+sub _count_download($self, $bytes) {
+   $self->downloaded_bytes($self->downloaded_bytes + $bytes);
 }
 
 has useragent                 => ( is => 'lazy' );
@@ -174,7 +196,7 @@ sub _open_repo($thing) {
 }
 
 
-sub get_archive_tree($self, $branch_or_tag_or_id) {
+sub get_archive_tree($self, $branch_or_tag_or_id, %options) {
    my ($tree, $origin)= $self->lookup_tree($branch_or_tag_or_id);
    return undef unless $tree;
 
@@ -182,7 +204,8 @@ sub get_archive_tree($self, $branch_or_tag_or_id) {
 
    # If HEAD requested or using the branch pointed to by HEAD, and if it has a work directory,
    # then apply any changes to the workdir.
-   my $use_workdir= !$self->git_repo->is_bare && (($branch && $branch->is_head) || $branch_or_tag_or_id eq 'HEAD');
+   my $use_workdir= ($options{use_workdir} // 1) && !$self->git_repo->is_bare
+      && (($branch && $branch->is_head) || $branch_or_tag_or_id eq 'HEAD');
 
    # Does it look like an ArchiveTree?
    my $config_blob;
@@ -365,6 +388,9 @@ sub cached_dist_tree($self, $key, $builder=undef) {
    my $refname= "refs/dists/v1/$key";
    my $ref= Git::Raw::Reference->lookup($refname, $repo);
    return $ref->target if $ref;
+   # A ref to a blob describing the limit, if this archive was refused before
+   my $refused_name= "refs/dists/v1-refused/$key";
+   _check_refused_dist($repo, $refused_name);
    return undef unless $builder;
 
    # Publish only completed trees.  Recheck after locking in case another process built it.
@@ -372,9 +398,32 @@ sub cached_dist_tree($self, $key, $builder=undef) {
    flock $lock, LOCK_EX or croak "Lock dist cache: $!";
    $ref= Git::Raw::Reference->lookup($refname, $repo);
    return $ref->target if $ref;
-   my $tree= $builder->() // return undef;
+   # limit was raised or removed since, so try again
+   _check_refused_dist($repo, $refused_name)->delete
+      if Git::Raw::Reference->lookup($refused_name, $repo);
+   my $tree;
+   unless (eval { $tree= $builder->(); 1 }) {
+      my $err= $@;
+      if (blessed($err) && $err->isa('CPAN::InGit::ArchiveLimit')) {
+         my $json= JSON::PP->new->canonical->encode({ map +($_ => $err->$_), qw( archive limit value ) });
+         Git::Raw::Reference->create($refused_name, $repo, Git::Raw::Blob->create($repo, $json), 1);
+      }
+      die $err;
+   }
+   return undef unless defined $tree;
    Git::Raw::Reference->create($refname, $repo, $tree);
    return $tree;
+}
+
+# Die if the dist was refused for exceeding a limit which hasn't been raised since.
+# Returns the ref of the refusal, if any.
+sub _check_refused_dist($repo, $refused_name) {
+   my $refused= Git::Raw::Reference->lookup($refused_name, $repo) or return undef;
+   my $info= eval { JSON::PP->new->decode($refused->target->content) } // {};
+   my $current= $CPAN::InGit::MutableTree::archive_limits{$info->{limit} // ''};
+   die CPAN::InGit::ArchiveLimit->new(%$info)
+      if $current && defined $info->{value} && $current <= $info->{value};
+   return $refused;
 }
 
 #=method parse_cpanfile_snapshot
@@ -399,6 +448,51 @@ sub cached_dist_tree($self, $key, $builder=undef) {
 #  }
 #
 #=cut
+
+
+sub _upstream_list($self) { ref $self? $self->allowed_upstreams : \@allowed_upstreams }
+
+sub _url_port($url) { $url->port // ($url->protocol eq 'https'? 443 : 80) }
+
+sub is_allowed_upstream($self, $url) {
+   return 0 unless defined $url;
+   require Mojo::URL;
+   my $u= Mojo::URL->new($url);
+   return 0 unless $u->protocol =~ /\Ahttps?\z/
+      && !defined $u->userinfo && !defined $u->fragment && !length $u->query->to_string
+      && length($u->host // '');
+   for my $entry (map Mojo::URL->new($_), @{ $self->_upstream_list }) {
+      next unless $entry->protocol eq $u->protocol
+         && lc($entry->host // '') eq lc $u->host
+         && _url_port($entry) == _url_port($u);
+      my @prefix= grep length, @{ $entry->path->parts };
+      my @parts= @{ $u->path->parts };
+      return 1 if @parts >= @prefix && !grep $prefix[$_] ne $parts[$_], 0..$#prefix;
+   }
+   return 0;
+}
+
+sub update_allowed_upstreams($self, $spec) {
+   require Mojo::URL;
+   my $append= $spec =~ s/^\+//;
+   my @urls= grep length, split /\s*,\s*/, $spec;
+   for (@urls) {
+      my $u= Mojo::URL->new($_);
+      croak "Invalid upstream URL '$_'; expected an http or https URL"
+         unless $u->protocol =~ /\Ahttps?\z/ && length($u->host // '');
+   }
+   my $list= $self->_upstream_list;
+   @$list= ( ($append? @$list : ()), @urls );
+   return $list;
+}
+
+# Parse a byte count for a command-line option, like "4096", "64K", "256M" or "1G"
+sub _parse_size($text) {
+   my ($n, $unit)= $text =~ /\A\s*([0-9]+)\s*([KMG]?)(?:i?B)?\s*\z/i
+      or die "Invalid size '$text'; expected a number of bytes with optional K, M or G suffix\n";
+   return $n * (1 << (10 * index('KMG', uc $unit) + 10)) if length $unit;
+   return $n;
+}
 
 sub _context {
    my $context= substr($_, pos($_), $_[0]);
@@ -449,6 +543,22 @@ sub _parse_cpanfile_snapshot($self, $text) {
    \%distributions;
 }
 
+
+
+package CPAN::InGit::DownloadLimit {
+   use overload '""' => sub { $_[0]{message} }, fallback => 1;
+
+
+   sub new($class, %fields) {
+      my ($limit, $path)= @fields{qw( limit path )};
+      bless { limit => $limit, path => $path,
+         message => "Not downloading $path: this process has reached its download limit of $limit bytes\n" }, $class;
+   }
+   sub throw($class, %fields) { die $class->new(%fields) }
+   sub limit($self)   { $self->{limit} }
+   sub path($self)    { $self->{path} }
+   sub message($self) { $self->{message} }
+}
 
 1;
 
@@ -587,6 +697,33 @@ Email used for commits generated by this library.  Defaults to 'CPAN::InGit@loca
 
 The L<Mojo::UserAgent> object used when downloading files from the real CPAN.
 
+=head2 download_limit
+
+The total number of bytes that mirrors (L<CPAN::InGit::MirrorTree>) using this object may
+download from upstreams, or C<undef> or C<0> for no limit (the default).  When the total
+downloaded (L</downloaded_bytes>) has reached it, downloading another file dies with a
+L</CPAN::InGit::DownloadLimit> exception.  L<cpangit-server> sets this with
+C<--max-cache-size>, because what the server downloads is written to the repository without
+being committed, where it uses disk space until C<git gc> removes it.
+
+=head2 downloaded_bytes
+
+The total number of bytes downloaded from upstreams by mirrors using this object.
+
+=head2 allowed_upstreams
+
+An arrayref of the upstream URLs which mirrors (L<CPAN::InGit::MirrorTree>) may download from.
+The default is a copy of the global C<@CPAN::InGit::allowed_upstreams>, which lists the public
+CPAN by https: C<www.cpan.org>, C<cpan.org>, C<cpan.metacpan.org>, and C<backpan.perl.org>.
+(You may assign the global before loading this module.)  See L</is_allowed_upstream> for how
+URLs are matched, and L</update_allowed_upstreams> to change the list.
+
+The C<upstream_url> of a mirror is configured in its branch, which might have been fetched from
+someone else's repository, so this list lets the person running the program decide which hosts
+it may contact.  A mirror refuses to fetch from an C<upstream_url> which is not allowed, and
+skips an C<upstream_backup_url> which is not allowed.  L<CPAN::InGit::Server> serves such a
+mirror without fetching anything.
+
 =head2 dist_cache_path
 
 Path of the Git repository used for L</dist_cache_repo>.  The default is a directory named
@@ -656,13 +793,19 @@ defined) to never use the network, and die if there is no copy.
 
 =head2 get_archive_tree
 
-  $mirror= $cpan_repo->get_archive_tree($branch_or_tag_or_id);
+  $mirror= $cpan_repo->get_archive_tree($branch_or_tag_or_id, %options);
+  # %options:
+  #   use_workdir => 0,  # never use the working directory and index
 
 Return a L<ArchiveTree object|CPAN::InGit::ArchiveTree> for the given
 branch name, git tag, or commit hash. A Git::Raw::Reference, Git::Raw::Tag,
 or Git::Raw::Commit object can also select a tree without resolving a name.
 This tree must look like an archive
 (having C<< /cpan_ingit.json >>) or it will return C<undef>.
+
+If the repository has a working directory and the tree is C<HEAD> or the branch it points to,
+the ArchiveTree reads from the index and writes changes to the working directory and index
+(see L<CPAN::InGit::MutableTree/use_workdir>), unless option C<use_workdir> is false.
 
 =head2 create_archive_tree
 
@@ -750,6 +893,34 @@ L</dist_cache_repo> and the result is cached.  Builders are serialized by a lock
 that concurrent processes don't unpack the same archive twice.  The coderef may return
 C<undef> to cache nothing.
 
+If the coderef dies because the archive exceeds a limit (a L<CPAN::InGit::ArchiveLimit>), the
+refusal is cached too, and later calls (with or without a coderef) die with the same exception
+without unpacking the archive again.  A refusal is forgotten once that limit in
+C<%CPAN::InGit::MutableTree::archive_limits> is raised above the size that was refused, or
+disabled.
+
+=head2 is_allowed_upstream
+
+  $bool= $cpan_repo->is_allowed_upstream($url);
+  $bool= CPAN::InGit->is_allowed_upstream($url);  # using @CPAN::InGit::allowed_upstreams
+
+Returns true if C<$url> is C<http> or C<https> without a user name, query, or fragment, and has
+the same scheme, host, and port as an entry of L</allowed_upstreams> and a path beneath the
+path of that entry.  For example, C<https://darkpan.example.com/cpan/> allows
+C<https://darkpan.example.com/cpan/> and C<https://darkpan.example.com/cpan/mirror2/>, but not
+C<http://darkpan.example.com/cpan/> or C<https://darkpan.example.com/other/>.
+
+=head2 update_allowed_upstreams
+
+  $cpan_repo->update_allowed_upstreams('https://a.example/,https://b.example/');
+  CPAN::InGit->update_allowed_upstreams('+https://darkpan.example.com/');
+
+Apply the value of a command-line option like C<--allowed-upstreams>: a comma-separated list of
+URLs which replaces L</allowed_upstreams>, or if it begins with C<+>, is added to it.  An empty
+string allows no upstream at all.  Called on the class, this changes the global default
+C<@CPAN::InGit::allowed_upstreams>, which objects created later will copy.  Dies if an entry is
+not an C<http> or C<https> URL with a host.
+
 =head1 SEE ALSO
 
 =over
@@ -783,9 +954,15 @@ before installing them.
 
 =back
 
+=head1 CPAN::InGit::DownloadLimit
+
+The exception thrown when downloading a file would go beyond L</download_limit>.  It stringifies
+to the error message, and has methods C<limit> (the number of bytes), and C<path> (the file
+that was not downloaded).
+
 =head1 VERSION
 
-version 0.010
+version 0.011
 
 =head1 AUTHOR
 

@@ -8,6 +8,16 @@ binmode STDOUT, ':utf8';
 
 use String::FuzzyMatch;
 
+our %escape = (
+    '&' => '&amp;',
+    '<' => '&lt;',
+    '>' => '&gt;',
+    '"' => '&quot;',
+);
+sub xml_escape( $str ) {
+    $str =~ s/([&<>"'])/$escape{ $1 }/ger
+}
+
 my $default = String::FuzzyMatch->new();
 
 subtest "Basic mechanics" => sub {
@@ -94,6 +104,23 @@ subtest 'custom highlight callback' => sub{
         highlight_cb => sub( $match ) { return "<<$match>>" },
     );
     for my $t (@highlight) {
+        my $expected = $t->[2];
+        $expected =~ s/\[/<</g;
+        $expected =~ s/\]/>>/g;
+        is NFD($custom->highlight( $t->[0], $t->[1] )), NFD($expected), $t->[3];
+    };
+};
+
+subtest 'custom highlight callback with escaping' => sub{
+    my $custom = String::FuzzyMatch->new(
+        highlight_cb => sub( $match ) { return join '', "<highlight>", xml_escape($match),"</highlight>" },
+        lowlight_cb => sub( $match ) { xml_escape($match) },
+    );
+    for my $t (
+        ['a&', 'a&b', '<highlight>a&amp;</highlight>b', 'XML escaping works' ],
+        ['&', 'a&b', 'a<highlight>&amp;</highlight>b', 'XML escaping works' ],
+        ['ab', 'a&b', '<highlight>a</highlight>&amp;<highlight>b</highlight>', 'XML escaping works' ],
+    ) {
         my $expected = $t->[2];
         $expected =~ s/\[/<</g;
         $expected =~ s/\]/>>/g;

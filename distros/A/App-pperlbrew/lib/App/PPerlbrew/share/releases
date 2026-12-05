@@ -1,0 +1,6 @@
+# Installation name, Linux architecture (* for any), SHA-256, source URL, optional Git commit
+pperl-0.6.25 x86_64 fcae9b76a8b715bb3f452d3203744c0fd0edd529166d7fd53c72bd6467ab2480 https://perl.petamem.com/downloads/pperl-0.6.25-x86_64-static-max-jitp-shell
+pperl-0.6.25-dynamic-max-jitp-shell x86_64 01069c36dd9040cfebe7202c4bf212833e9d7cbc46acf9b2b7a527e93656bebb https://perl.petamem.com/downloads/pperl-0.6.25-x86_64-dynamic-max-jitp-shell
+pperl-0.6.25-dynamic-max-jitp-dbi-pdl-shell-webgpu x86_64 7417ad87af7ce0443bdc9c6b597a7498353aa300c88ba597abc23c2bc0ff7ebf https://perl.petamem.com/downloads/pperl-0.6.25-x86_64-dynamic-max-jitp-dbi-pdl-shell-webgpu
+jperl-5.44.1 * be63147f945f0a0943e69fcebb5d98eb989b9be8ea13d1fa0b17d4df53cbc89b https://codeload.github.com/fglock/PerlOnJava/tar.gz/refs/tags/v5.44.1 7bb930a1f880c4fb78984835446b887de003068f
+jperl-5.44.0 * 2ac6c6b26ede9fea8b4a83b569c14806b043e41e6704db0cba8e19d2e270563b https://codeload.github.com/fglock/PerlOnJava/tar.gz/refs/tags/v5.44.0 dae5d88cabfab4b214ce1cde5103041943e67f06

@@ -19,7 +19,7 @@ for (const [a, b, expected] of [
 assert.throws(() => cves.parseVersion('undef'));
 assert.throws(() => cves.parseVersion('1_01'));
 assert.throws(() => cves.parseVersion('v1_01'));
-assert.throws(() => cves.parseVersion('1.2;alert(1)'));
+assert.throws(() => cves.parseVersion('1.2;x()'));
 
 const row = (version, moduleVersion = '99', distribution = 'Example', extension = 'tar.gz') =>
   ({name: 'A::Bundled::Module', version: moduleVersion, path: `L/LO/LOCAL/${distribution}-${version}.${extension}`});

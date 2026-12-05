@@ -1,5 +1,5 @@
 package CPAN::InGit::Advisories;
-our $VERSION = '0.010'; # VERSION
+our $VERSION = '0.011'; # VERSION
 # ABSTRACT: Look up security advisories (CVEs) that affect a release of a distribution
 
 
@@ -113,7 +113,13 @@ sub _advisories_for($self, $dist_name) {
 
 sub affecting($self, $dist_name, $version) {
    my $v= ref $version? $version : ref($self)->parse_version($version);
-   return () unless defined $v;
+   unless (defined $v) {
+      my @all= map $_->[0], @{ $self->_advisories_for($dist_name) };
+      $log->warnf("Can't compare version '%s' of %s with its advisories, so counting all %d of them",
+         $version // 'undef', $dist_name, scalar @all)
+         if @all;
+      return @all;
+   }
    return map $_->[0], grep {
       my ($adv, $matchers, $unreadable)= @$_;
       $unreadable || !@{ $adv->{affected_versions} } || grep $_->($v), @$matchers;
@@ -151,8 +157,13 @@ sub stale_warning($self, $max_age= 30*86400) {
 
 
 sub affecting_path($self, $author_path) {
-   my ($dist_name, $version)= CPAN::InGit::DistTree->parse_release($author_path)
-      or return ();
+   my ($dist_name, $version)= CPAN::InGit::DistTree->parse_release($author_path);
+   unless (defined $dist_name) {
+      # Not a release that parse_release understands, but it may still be affected
+      my ($name)= CPAN::InGit::DistTree->parse_filename($author_path)
+         or return ();
+      ($dist_name, $version)= $name =~ /\A(.+?)-(v?\d.*)\z/? ($1, $2) : ($name, undef);
+   }
    return $self->affecting($dist_name, $version);
 }
 
@@ -247,7 +258,9 @@ C<< ->affecting('Example', '1.02') >>.  Each is a hashref of plain data:
     description       => '...',
   }
 
-Returns an empty list if the version can't be parsed.
+If the version can't be parsed (or is undef), every advisory of the distribution is returned,
+with a warning in the log, because none of them can be ruled out.  Likewise, an advisory with a
+range that can't be understood is returned for every version.
 
 =head2 data_date
 
@@ -271,10 +284,14 @@ stopped tracking them, and would silently report releases as unaffected.
   my @advisories= $advisories->affecting_path('A/AU/AUTHOR/Example-1.02.tar.gz');
 
 Same as L</affecting>, for the name and version in the file name of a distribution archive.
+If the version in the file name has an unusual form (like C<Example-1.02-RC1.tar.gz>), the
+distribution name is taken from before the first hyphen which is followed by a digit (or by
+C<v> and a digit), or is the whole name if there is no such hyphen, and its advisories are
+counted as described above.
 
 =head1 VERSION
 
-version 0.010
+version 0.011
 
 =head1 AUTHOR
 

@@ -1,6 +1,6 @@
 package CPAN::InGit::MutableTree;
 # ABSTRACT: Utility object that represents a Git Tree and pending changes
-our $VERSION = '0.010'; # VERSION
+our $VERSION = '0.011'; # VERSION
 
 
 use Carp;
@@ -13,8 +13,17 @@ BEGIN {
    # Once Git::Raw is fixed upstream, this can go away.
 }
 use Git::Raw::Index;
+use List::Util ();
 use Scalar::Util 'blessed';
 use v5.36;
+
+# Default limits of import_from_archive.  0 means no limit.
+our %archive_limits;
+# import_from_archive calls update_tree after adding this many bytes, to release the blobs
+our $update_tree_bytes= 32 << 20;
+$archive_limits{max_files}      //= 40_000;  # Paws has 30_166!
+$archive_limits{max_total_size} //= 200 << 20; # Excludes a few containing massive databases;
+$archive_limits{max_file_size}  //= 30 << 20;  # if you need them, just raise the limits.
 
 
 has parent            => ( is => 'ro', required => 1 );
@@ -42,6 +51,20 @@ sub BUILD($self, $args, @) {
 # Key of a node in the _changes tree marking a directory which replaces (rather than merges
 # with) the directory of the same name in ->tree.  Git forbids NUL in names so it can't collide.
 my $REPLACE= "\0replace";
+
+# True if a path has a component which is unsafe to write into a working directory or store in
+# Git: '.', '..', a name that the filesystem might treat as '.git' (any case, trailing dots or
+# spaces, or the 8.3 short name), or a backslash, colon or control character.  Empty components
+# (from repeated slashes) are left to the caller.  Names read from a Git tree don't need this
+# check, since Git already refused them when the tree was created.
+sub _is_unsafe_path($path) {
+   return $path =~ m{[\\:\x00-\x1f\x7f]}
+      || !!grep /\A(?:\.|\.\.|\.git[ .]*|git~1[ .]*)\z/i, split m{/+}, $path;
+}
+
+sub _check_path($path) {
+   croak "Unsafe path '$path'" if _is_unsafe_path($path);
+}
 
 sub get_path($self, $path) {
    $path =~ s{\A/+|/+\z}{}g;
@@ -119,24 +142,39 @@ sub set_path($self, $path, $data, %opts) {
    # (which may or may not be connected to a branch)
    my $repo= $self->git_repo;
    $path =~ s{\A/+|/+\z}{}g;
-   my @path= split m{/+}, $path;
+   $path =~ s{/+}{/}g;
+   my @path= split m{/}, $path;
    my $basename= pop @path;
    defined $basename or croak "Can't set the root of the tree";
+   # Must happen before anything is written to the working directory
+   _check_path($path);
    my $is_dir= ref $data eq 'HASH' || (blessed($data) && $data->isa('Git::Raw::Tree'));
    my $mode= $is_dir? 0040000 : $opts{mode} // 0100644;
    # A directory is given as (or converted to) a flat list of  path => [ $content, $mode ]
+   # This checks the names in a hashref.  Names from a Git::Raw::Tree were validated by Git.
    my $files= $is_dir? _flatten_dir($data) : undef;
    if ($self->use_workdir) {
       my $index= $repo->index;
       my $workdir= $repo->workdir =~ s{/\z}{}r;
+      # Check everything before changing anything: symlinks written must stay in the
+      # repository, and nothing may be written or removed through a symlink.
+      if ($is_dir) {
+         _check_symlink_target("$path/$_", $files->{$_}[0])
+            for grep $files->{$_}[1] == 0120000, keys %$files;
+      } elsif (defined $data && $mode == 0120000) {
+         _check_symlink_target($path, $data);
+      }
+      _workdir_check_parents($workdir, $path);
       if (!defined $data || $is_dir) {
          # Remove a file of this name, or everything beneath a directory of this name
-         for (grep $_ eq $path || index($_, "$path/") == 0, map $_->path, $index->entries) {
+         my @remove= grep $_ eq $path || index($_, "$path/") == 0, map $_->path, $index->entries;
+         _workdir_check_parents($workdir, $_) for @remove;
+         for (@remove) {
             unlink "$workdir/$_";
             $index->remove($_);
          }
          # git doesn't track directories, so clean up any that are now empty
-         _rmdir_empty("$workdir/$path") if -d "$workdir/$path";
+         _rmdir_empty("$workdir/$path") if -d "$workdir/$path" && !-l "$workdir/$path";
       }
       if ($is_dir) {
          _workdir_add($index, $workdir, "$path/$_", $files->{$_}->@*)
@@ -146,7 +184,8 @@ sub set_path($self, $path, $data, %opts) {
       }
       # Index mutations are in memory until written.  Persist them even when the
       # caller leaves committing to the user (as cpangit-add does on HEAD).
-      $index->write;
+      # (import_from_archive writes it once after all of its files)
+      $index->write unless $self->{_defer_index_write};
    }
    else {
       my $node= ($self->{_changes} //= {});
@@ -195,7 +234,7 @@ sub _flatten_dir($data, $prefix='', $out={}) {
       my $val= $data->{$name};
       (my $rel= $prefix.$name) =~ s{/+}{/}g;
       croak "Invalid path '$rel' in directory"
-         if $rel =~ m{\A/|/\z} || grep { $_ eq '.' || $_ eq '..' } split m{/}, $rel;
+         if $rel =~ m{\A/|/\z} || _is_unsafe_path($rel);
       if (ref $val eq 'HASH' || (blessed($val) && $val->isa('Git::Raw::Tree'))) {
          _flatten_dir($val, "$rel/", $out);
       } else {
@@ -221,14 +260,52 @@ sub _explode_tree($change) {
    return { $REPLACE => 1, map +($_->name => [ $_->object, $_->file_mode ]), $change->[0]->entries };
 }
 
+# Die unless each directory above $path in the working directory is a real directory or is
+# missing, so that nothing gets written or removed through a symlink.
+sub _workdir_check_parents($workdir, $path) {
+   my @path= split m{/}, $path;
+   pop @path;
+   my $dir= $workdir;
+   for (@path) {
+      $dir .= '/'.$_;
+      lstat $dir or return; # missing, so nothing beneath it exists either
+      croak "Can't write '$path'; '$dir' is not a directory in the working directory"
+         unless -d _;
+   }
+}
+
+# Die if a symlink to be written at $path is absolute, or its target climbs out of the
+# repository or names something unsafe like .git.  The target is checked as text; links it
+# passes through don't matter because nothing is written through a symlink.
+sub _check_symlink_target($path, $content) {
+   my $target= blessed($content)? $content->content : $$content;
+   my $depth= () = $path =~ m{/}g; # number of directories containing the link
+   croak "Unsafe symlink '$path' -> '$target'"
+      if !length $target || $target =~ m{\A/|[\\:\x00]};
+   for (split m{/}, $target) {
+      next if $_ eq '' || $_ eq '.';
+      if ($_ eq '..') {
+         croak "Unsafe symlink '$path' -> '$target'" if --$depth < 0;
+      } else {
+         croak "Unsafe symlink '$path' -> '$target'" if _is_unsafe_path($_);
+         $depth++;
+      }
+   }
+}
+
 sub _workdir_add($index, $workdir, $path, $data, $mode) {
    my $fullpath= $workdir;
    my @path= split m{/}, $path;
    my $basename= pop @path;
-   # create missing directories
+   # create missing directories, but never follow a symlink
    for (@path) {
       $fullpath .= '/'.$_;
-      -d $fullpath or mkdir $fullpath or die "mkdir($fullpath): $!";
+      if (lstat $fullpath) {
+         croak "Can't write '$path'; '$fullpath' is not a directory in the working directory"
+            unless -d _;
+      } else {
+         mkdir $fullpath or die "mkdir($fullpath): $!";
+      }
    }
    $fullpath .= '/'.$basename;
    # a shame there's no way to add the blob directly...
@@ -259,6 +336,224 @@ sub _mkfile($path, $scalarref, $mode) {
 }
 
 
+sub import_from_archive($self, $archive, %opts) {
+   my %limit= map +($_ => $opts{$_} // $archive_limits{$_}), keys %archive_limits;
+   my $overwrite= $opts{overwrite} // 'die';
+   croak "Invalid 'overwrite' option '$overwrite'" unless $overwrite =~ /\A(?:die|0|1)\z/;
+   my $label= $opts{name} // 'archive';
+   my $dest= $opts{path} // '';
+   $dest =~ s{\A/+|/+\z}{}g;
+   $dest =~ s{/+}{/}g;
+   _check_path($dest);
+   ref $archive eq 'SCALAR' or croak "Archive must be a scalar ref of bytes";
+   my $repo= $self->git_repo;
+
+   # Phase 1: stream the files into object storage, collecting { name => [ $blob_id, $mode ] | {...} }
+   # Only the IDs are kept, because a Git::Raw::Blob object holds the whole content in memory.
+   my (%files, $file_count);
+   my $add= sub ($path, $content, $mode) {
+      $path =~ s{\A(?:\./)+}{};
+      croak "Unsafe archive path '$path' in $label"
+         if _is_unsafe_path($path) || grep $_ eq '', split m{/}, $path, -1;
+      CPAN::InGit::ArchiveLimit->throw($label, max_files => $limit{max_files})
+         if $limit{max_files} && ++$file_count > $limit{max_files};
+      my @dirs= split m{/}, $path;
+      my $name= pop @dirs;
+      my ($node, $prefix)= (\%files, '');
+      for (@dirs) {
+         $prefix .= length $prefix? "/$_" : $_;
+         if (ref $node->{$_} eq 'ARRAY') {
+            return unless _archive_conflict($overwrite, "Conflicting archive paths '$prefix' and '$path' in $label");
+            $node->{$_}= {};
+         }
+         $node= ($node->{$_} //= {});
+      }
+      if (exists $node->{$name}) {
+         return unless _archive_conflict($overwrite, ref $node->{$name} eq 'HASH'
+            ? "Conflicting archive paths '$path' and '$path/...' in $label"
+            : "Duplicate archive path '$path' in $label");
+      }
+      $node->{$name}= [ Git::Raw::Blob->create($repo, $$content)->id, $mode ];
+   };
+   if ($$archive =~ /\APK[\x03\x05\x07]/) {
+      _stream_zip($archive, $label, \%limit, $add);
+   } else {
+      _stream_tar($archive, $label, \%limit, $add);
+   }
+   my %flat;
+   my $flatten; $flatten= sub ($node, $prefix) {
+      for (keys %$node) {
+         ref $node->{$_} eq 'HASH'? $flatten->($node->{$_}, "$prefix$_/") : ($flat{"$prefix$_"}= $node->{$_});
+      }
+   };
+   $flatten->(\%files, '');
+   undef $flatten;
+   croak "No files in $label" unless keys %flat;
+
+   # Phase 2: find collisions with what is already in the tree, before changing anything
+   my $workdir= $self->use_workdir? $repo->workdir =~ s{/\z}{}r : undef;
+   my %kind; # path => 'file' | 'dir' | ''
+   my $kind_of= sub ($p) {
+      $kind{$p} //= do {
+         my $ent= $self->get_path($p);
+         my $k= !$ent? '' : $ent->[1] == 0040000? 'dir' : 'file';
+         if (!length $k && defined $workdir && lstat "$workdir/$p") {
+            $k= -d _? 'dir' : 'file'; # untracked, but would be overwritten
+         }
+         $k
+      };
+   };
+   my (@write, %remove);
+   FILE: for my $rel (sort keys %flat) {
+      my $path= length $dest? "$dest/$rel" : $rel;
+      my @parts= split m{/}, $path;
+      for my $i (0 .. $#parts) {
+         my $p= join '/', @parts[0..$i];
+         my $k= $kind_of->($p) or last; # nothing beneath a missing path exists either
+         next if $k eq 'dir' && $i < $#parts;
+         next if $k eq 'file' && $i == $#parts && $overwrite eq '1'; # simply replaced
+         next FILE unless _archive_conflict($overwrite, "Can't unpack $label: '$p' already exists");
+         $remove{$p}= 1;
+         last;
+      }
+      push @write, [ $path, @{ $flat{$rel} } ];
+   }
+   # Symlinks written to a working directory must stay inside it
+   if (defined $workdir) {
+      _check_symlink_target($_->[0], Git::Raw::Blob->lookup($repo, $_->[1])) for grep $_->[2] == 0120000, @write;
+   }
+
+   # Phase 3: apply.  For a working directory, this reads each file back out of storage.
+   local $self->{_defer_index_write}= 1;
+   my $ok= eval {
+      $self->set_path($_, undef) for sort keys %remove;
+      my $pending= 0;
+      for (@write) {
+         my $blob= Git::Raw::Blob->lookup($repo, $_->[1]);
+         $self->set_path($_->[0], $blob, mode => $_->[2]);
+         # The pending changes of a tree hold their Blob objects, and so their contents, until
+         # update_tree.  Fold them into tree objects now and then to keep memory bounded.
+         if (!defined $workdir && ($pending += $blob->size) >= $update_tree_bytes) {
+            $self->update_tree;
+            $pending= 0;
+         }
+      }
+      1;
+   };
+   my $err= $@;
+   $repo->index->write if defined $workdir;
+   die $err unless $ok;
+   return $self;
+}
+
+# Returns true to replace the earlier path, false to keep it, or dies, according to 'overwrite'
+sub _archive_conflict($overwrite, $message) {
+   croak $message if $overwrite eq 'die';
+   return $overwrite;
+}
+
+sub _stream_tar($archive, $label, $limit, $add) {
+   require Archive::Tar;
+   require IO::Uncompress::AnyUncompress;
+   # Decompress here rather than letting Archive::Tar do it, so that every uncompressed byte
+   # gets counted, before it is held in memory.
+   my $z= IO::Uncompress::AnyUncompress->new($archive, Transparent => 1, MultiStream => 1)
+      or croak "Cannot read $label: $IO::Uncompress::AnyUncompress::AnyUncompressError";
+   my $reader= CPAN::InGit::MutableTree::_LimitedReader->new($z, $label, $limit->{max_total_size});
+   local $Archive::Tar::error= '';
+   local $Archive::Tar::RESOLVE_SYMLINK= 'none'; # else it keeps the handle to re-read the archive
+   my $next= Archive::Tar->iter($reader, 0, {
+      # Called with the header of each entry, before its data is read
+      filter_cb => sub ($entry) {
+         CPAN::InGit::ArchiveLimit->throw($label, max_file_size => $limit->{max_file_size})
+            if $limit->{max_file_size} && $entry->size > $limit->{max_file_size};
+         1;
+      },
+   }) or croak "Cannot read $label: ".Archive::Tar->error;
+   while (my $entry= $next->()) {
+      my $name= $entry->full_path;
+      if ($entry->is_dir) {
+         # Git doesn't store directories, only the files in them
+      } elsif ($entry->is_file) {
+         $add->($name, $entry->get_content_by_ref, $entry->mode & 0111? 0100755 : 0100644);
+      } elsif ($entry->is_symlink) {
+         $add->($name, \$entry->linkname, 0120000);
+      } else {
+         croak "Unsupported TAR entry '$name' in $label";
+      }
+   }
+   croak "Cannot read $label: $Archive::Tar::error" if length $Archive::Tar::error;
+}
+
+sub _stream_zip($archive, $label, $limit, $add) {
+   require IO::Uncompress::Unzip;
+   my $zip= IO::Uncompress::Unzip->new($archive, Transparent => 0, Strict => 1)
+      or croak "Cannot read $label: $IO::Uncompress::Unzip::UnzipError";
+   my ($stream, $total)= (1, 0);
+   for (; $stream > 0; $stream= $zip->nextStream) {
+      my $name= $zip->getHeaderInfo->{Name};
+      my ($chunk, $content, $read)= ('', '');
+      while (($read= $zip->read($chunk)) > 0) {
+         CPAN::InGit::ArchiveLimit->throw($label, max_total_size => $limit->{max_total_size})
+            if $limit->{max_total_size} && ($total += $read) > $limit->{max_total_size};
+         CPAN::InGit::ArchiveLimit->throw($label, max_file_size => $limit->{max_file_size})
+            if $limit->{max_file_size} && length($content) + $read > $limit->{max_file_size};
+         $content .= $chunk;
+      }
+      croak "Cannot read $label: $IO::Uncompress::Unzip::UnzipError" if $read < 0;
+      next if $name =~ m{/\z}; # directory
+      $add->($name, \$content, 0100644);
+   }
+   croak "Cannot read $label: $IO::Uncompress::Unzip::UnzipError" if $stream < 0;
+}
+
+# A read-only handle which Archive::Tar can read from, which counts the bytes read from the
+# decompressor and dies before holding more than the limit in memory.  (Archive::Tar reads
+# each file's data with a single read, so the reads have to be broken into chunks here)
+package CPAN::InGit::MutableTree::_LimitedReader {
+   use parent -norequire, 'IO::Handle';
+   sub new($class, $in, $label, $limit) {
+      bless { in => $in, label => $label, limit => $limit, total => 0 }, $class;
+   }
+   sub read {
+      my ($self, undef, $len, $offset)= @_;
+      my $buf= \$_[1];
+      $$buf= '' unless defined $$buf;
+      substr($$buf, $offset // 0)= '';
+      my $got= 0;
+      while ($got < $len) {
+         my $n= $self->{in}->read(my $chunk, List::Util::min($len - $got, 1 << 20));
+         Carp::croak("Cannot read $self->{label}: $IO::Uncompress::AnyUncompress::AnyUncompressError")
+            if $n < 0;
+         last if $n == 0;
+         CPAN::InGit::ArchiveLimit->throw($self->{label}, max_total_size => $self->{limit})
+            if $self->{limit} && ($self->{total} += $n) > $self->{limit};
+         $$buf .= $chunk;
+         $got += $n;
+      }
+      return $got;
+   }
+}
+
+package CPAN::InGit::ArchiveLimit {
+   use overload '""' => sub { $_[0]{message} }, fallback => 1;
+
+
+   sub new($class, %fields) {
+      my ($archive, $limit, $value)= @fields{qw( archive limit value )};
+      bless { archive => $archive, limit => $limit, value => $value,
+         message => "$archive exceeds the $limit limit of $value\n" }, $class;
+   }
+   sub throw($class, $archive, $limit, $value) {
+      die $class->new(archive => $archive, limit => $limit, value => $value);
+   }
+   sub archive($self) { $self->{archive} }
+   sub limit($self)   { $self->{limit} }
+   sub value($self)   { $self->{value} }
+   sub message($self) { $self->{message} }
+}
+
+
 sub check_new_paths($self, @paths) {
    my %existing;
    if ($self->use_workdir) {
@@ -268,6 +563,7 @@ sub check_new_paths($self, @paths) {
          $existing{$path} //= 0040000 while $path =~ s{/[^/]+\z}{};
       }
    }
+   _check_path($_) for @paths;
    for my $path (@paths) {
       my $prefix= '';
       my @parts= split '/', $path;
@@ -404,8 +700,8 @@ sub commit($self, $message, %opts) {
       $local->upstream($branch);
       $self->branch($branch= $local);
    } elsif ($branch) {
-      # Update the branch
-      $branch->target($commit);
+      # Update the branch.  This returns a new Reference, and the old one is stale.
+      $self->branch($branch= $branch->target($commit));
    }
    $repo->head($branch) if $branch && $update_head;
    # persist the index state to disk, which clears the staged changes and brings the index
@@ -506,7 +802,11 @@ L</get_path>, or C<undef> if C<$path> is not a directory.
   $tree->set_path('path/within/repo', \%directory);
   $tree->set_path('path/within/repo', $git_tree);
 
-Add, replace, or remove the file or directory at a path within the tree.
+Add, replace, or remove the file or directory at a path within the tree.  This dies before
+anything is changed if C<$path>, or a name in a hashref of directory contents, has an unsafe
+component such as C<.>, C<..> or C<.git>.  With L</use_workdir> it also dies before changing
+anything if a directory above C<$path> in the working directory is a symlink, or if a symlink
+to be written is absolute or points outside the repository.
 
 File content can be a scalar-ref of bytes or a L<Git::Raw::Blob>.  The only option is C<mode>,
 which defaults to C<0100644>.  Use C<0100755> for executables and C<0120000> for a symlink
@@ -516,6 +816,58 @@ A hashref or L<Git::Raw::Tree> creates a directory, B<replacing> any directory a
 that path.  Each key of the hashref is a relative name (which may contain C</> to reach into
 subdirectories) and each value is file content as above, C<< [ $content, $mode ] >>, or
 another hashref or Tree for a subdirectory.
+
+=head2 import_from_archive
+
+  $tree->import_from_archive(\$archive_bytes, %options);
+
+Unpack a tar (optionally compressed with gzip, bzip2, or xz if L<IO::Uncompress::UnXz> is
+installed) or zip archive into the tree.  The files are streamed into Git's object storage one
+at a time, so memory use is about the size of the largest file rather than the whole archive.
+(Without a working directory, the files are added to the tree as pending changes, which hold
+their contents, so it calls L</update_tree> after each 32MB to keep that bounded too.)
+
+Directory entries are ignored, and paths are added to the tree exactly as they appear in the
+archive (minus a leading C<./>).  This dies if a member is anything other than a file,
+directory or symlink, or has an unsafe path such as C<..> or C<.git>.
+
+With L</use_workdir>, the whole archive is first written to object storage and checked, and
+then the files are written to the working directory and index, reading each back from
+storage.  So, a failure while reading the archive changes nothing in the tree or working
+directory, though it leaves the objects stored so far for C<git gc> to remove.
+
+Options:
+
+=over
+
+=item path
+
+Directory within the tree to unpack into.  The default is the root of the tree.
+
+=item overwrite
+
+What to do when a file of the archive collides with another file of the archive (the same
+path, or a path which is a file in one place and a directory in another) or with something
+already in the tree.  C<'die'> (the default) dies before the tree is changed.  C<1> replaces
+the earlier file (or directory), and C<0> preserves it and ignores the new one.
+
+=item max_files
+
+=item max_total_size
+
+=item max_file_size
+
+Limits on the number of files (and symlinks), the total number of uncompressed bytes read from
+the archive (for tar this includes headers and padding), and the size of any one file.  When a
+limit is exceeded this dies with a L<CPAN::InGit::ArchiveLimit> exception.  The defaults come
+from C<%CPAN::InGit::MutableTree::archive_limits>, which initially allows 10000 files, 256 MiB
+total, and 32 MiB per file.  A limit of C<0> disables it.
+
+=item name
+
+The name of the archive, for error messages.
+
+=back
 
 =head2 check_new_paths
 
@@ -598,9 +950,16 @@ If L</branch> is a remote-tracking branch (see L<CPAN::InGit/lookup_branch>), th
 made on top of it and becomes a new local branch of the same name which tracks the remote
 one, and the L</branch> attribute is updated to refer to the local branch.
 
+=head1 CPAN::InGit::ArchiveLimit
+
+The exception thrown by L</import_from_archive> when an archive exceeds a limit.  It
+stringifies to the error message, and has methods C<limit> (the name of the option, such as
+C<max_file_size>), C<value> (the limit that was exceeded), and C<archive> (the name of the
+archive).
+
 =head1 VERSION
 
-version 0.010
+version 0.011
 
 =head1 AUTHOR
 

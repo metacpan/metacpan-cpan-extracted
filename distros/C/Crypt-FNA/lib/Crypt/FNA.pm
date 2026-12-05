@@ -1,16 +1,6 @@
-# package: Anak Cryptography with Fractal Numerical Algorithm FNA
-# author: Mario Rossano aka Anak, www.netlogicalab.com, www.netlogica.it; software@netlogicalab.com; software@netlogica.it
-# birthday 05/08/1970; birthplace: Italy
-# LIBRARY FILE
-
-# This program is free software; you can redistribute it and/or modify it
-# under the terms of either:
-# CC-NC-BY-SA 
-# license http://creativecommons.org/licenses/by-nc-sa/2.5/it/deed.en
-# Creative Commons License: http://i.creativecommons.org/l/by-nc-sa/2.5/it/88x31.png
-# FNA Fractal Numerical Algorithm for a new cryptography technology, author Mario Rossano
-# is licensed under a: http://creativecommons.org/B/by-nc-sa/2.5/it/deed.en - Creative Commons Attribution-Noncommercial-Share Alike 2.5 Italy License
-# Permissions beyond the scope of this license may be available at software@netlogicalab.com
+# Fractal Numerical Algorithm (FNA) by Mario Rossano (Anak).
+# Copyright (C) 2009 Mario Rossano. CC BY-NC-SA 2.5 Italy.
+# https://creativecommons.org/licenses/by-nc-sa/2.5/it/
 
 package Crypt::FNA;
 
@@ -20,8 +10,11 @@ package Crypt::FNA;
 	use Crypt::FNA::Validation;
 # fine caricamento lib
 
-our $VERSION =  '0.65';
-use constant pi => 3.141592;
+our $VERSION =  '0.74';
+#use constant PI => 3.141592;
+use constant PI => 3.14159;
+use constant doublePI => PI*2;
+use constant float => 5;
 
 # metodi ed attributi
 
@@ -228,7 +221,7 @@ use constant pi => 3.141592;
 		};
 
 			# qui devo valutare il $limit ma non posso essere preciso come sulla cifratura
-			# poich� non conosco a priori il valore dei bytes ma posso impostarne il limite
+			# poiché non conosco a priori il valore dei bytes ma posso impostarne il limite
 			# massimo, calcolando ogni byte a 256, dovrei comunque avere un risparmio
 			# di ram nell'ordine del 50%
 			# il numero di bytes da decodificare e' pari al numero di righe del file cifrato/2
@@ -284,7 +277,8 @@ use constant pi => 3.141592;
 		my ($self,$scalar)=@_;
 
 		# hack cripta stringa 
-			my ($fh_testo_chiaro,$file_chiaro);
+			my $fh_testo_chiaro;
+			my $file_chiaro = '';
 			open $fh_testo_chiaro, '>',\$file_chiaro or die "$_\n";
 				print $fh_testo_chiaro $scalar;
 			close $fh_testo_chiaro;
@@ -312,6 +306,21 @@ use constant pi => 3.141592;
 			$self->decrypt_file(\$file_criptato,\$stringa_decriptata);
 		# end
 		return ($stringa_decriptata)
+	}
+	
+	sub mac_scalar {
+		my ($self,$scalar)=@_;
+		
+		my $salted_status=$self->salted;
+		$self->{salted}='false'; # non posso fare mac con salatura, non ha senso!
+
+		my @encrypted=$self->encrypt_scalar($scalar);
+		my $mac=join('',splice(@encrypted,-2));
+		$mac =~ s/\.//g;
+		
+		$self->{salted}=$salted_status;
+
+		return $mac;
 	}
 	
 	sub mac {
@@ -348,16 +357,16 @@ use constant pi => 3.141592;
 			return($mac)
 		} else {
 			push(@{$self->{message}},22);
-			$self->salted=$salted_status;
+			$self->{salted}=$salted_status;
 			return
 		}
 	}
 
 	sub crypt_fract {
 		my ($self,$ro,$zoom,$di,$nx,$ny,$value_dec,$pos,$limit)=@_;
-		for my $k($pos..$pos+$value_dec-1) {
-			${$self->angle}[$k]=$self->evaluate_this_angle($k,$ro) if $pos<$limit; #$k>=$ro && 
-			($nx,$ny)=$self->evaluate_this_coords($k,$zoom,$nx,$ny,$di,$ro)
+		for ($pos..$pos+$value_dec-1) {
+			${$self->angle}[$_]=$self->evaluate_this_angle($_,$ro) if $pos<$limit; #$k>=$ro && 
+			($nx,$ny)=$self->evaluate_this_coords($_,$zoom,$nx,$ny,$di,$ro)
 		}
 		return($nx,$ny,$pos+$value_dec)
 	}
@@ -370,13 +379,11 @@ use constant pi => 3.141592;
 		my $self=shift;
 		my $ro=scalar(@{$self->angle});
 		
-		my @initial_angle;
+		push(my @initial_angle,@{$self->angle});
 		
 		#conversione in radianti
-		for my $k(0..$ro-1) {
-			push(@initial_angle,${$self->angle}[$k]);
-			${$self->angle}[$k]=${$self->angle}[$k]*pi/180
-		}
+		for (0..$ro-1) {${$self->angle}[$_]=${$self->angle}[$_]*PI/180}
+		
 		return ($ro,@initial_angle)
 	}
 
@@ -392,14 +399,15 @@ use constant pi => 3.141592;
 
 	sub make_salt {
 		my $self=shift;
-		my ($time,$rand,$salt);
-		do  {
-			$time=time();
-			$rand=rand()+10**-8;
-			$salt.=int($time/$rand);
-			$salt=substr($salt,0,$self->magic**2)
-		 } until (length($salt)==$self->magic**2);
-		 return $salt
+		my $digits = $self->magic ** 2;
+		my $salt = '';
+		while (length($salt) < $digits) {
+			my $bytes = Crypt::FNA::Exchange::_random_bytes($digits-length($salt));
+			for my $byte (unpack('C*',$bytes)) {
+				$salt .= $byte % 10 if $byte < 250;
+			}
+		}
+		return $salt;
 	}
 	
 	sub calc_limit {
@@ -421,7 +429,7 @@ use constant pi => 3.141592;
 	
 	sub evaluate_this_angle {
 		my ($self,$k,$ro)=@_;
-		return ${$self->angle}[g($k,$ro)]+${$self->angle}[p($k,$ro)]
+		return mod(${$self->angle}[g($k,$ro)]+${$self->angle}[p($k,$ro)]);
 	}
 
 	sub evaluate_this_coords {
@@ -430,8 +438,10 @@ use constant pi => 3.141592;
 		$nx=$nx-$di*cos(${$self->angle}[g($k,$ro)]+${$self->angle}[p($k,$ro)]);
 		$ny=$ny-$di*sin(${$self->angle}[g($k,$ro)]+${$self->angle}[p($k,$ro)]);
 
-		return (round($nx,6),round($ny,6))
+		return (round($nx,float),round($ny,float))
 	}
+
+	# fine function per identificazione direzioni genitore
 
  	# ramo di {F}
 	sub g {
@@ -450,487 +460,945 @@ use constant pi => 3.141592;
 		my ($number,$decimal)=@_;
 		return int(10**$decimal*$number)/10**$decimal
 	}
-	# fine function per identificazione direzioni genitore
+	
+	# calcolo modulo su 2pi greco con troncamento per ridurre quantità di ram
+	sub mod {
+		my $quot = $_[0] / doublePI;
+		return round(($quot - int($quot))*doublePI,float)
+	}
+
+
+
+# Authenticated ephemeral ML-KEM key establishment. The wire API takes octets.
+sub start_exchange   { shift; return Crypt::FNA::Exchange::_start(@_) }
+sub answer_exchange  { shift; return Crypt::FNA::Exchange::_answer(@_) }
+sub finish_exchange  { shift; return Crypt::FNA::Exchange::_finish(@_) }
+sub confirm_exchange { shift; return Crypt::FNA::Exchange::_confirm(@_) }
+sub identity_hello   { shift; return Crypt::FNA::Exchange::_hello(@_) }
+sub identity_fingerprint { shift; return Crypt::FNA::Exchange::_fingerprint_hello(@_) }
+
+package Crypt::FNA::Exchange;
+
+use strict;
+use warnings;
+use Carp qw(croak);
+use Digest::SHA qw(sha256 sha384 hmac_sha256);
+use File::Spec ();
+use File::Temp ();
+use IPC::Open3 ();
+use Scalar::Util qw(blessed);
+
+use constant DOMAIN => "Crypt::FNA/ML-KEM-768+ML-DSA-65/HKDF-SHA256/v2\0";
+use constant TOFU_DOMAIN => "Crypt::FNA/ML-KEM-768+ML-DSA-65/HKDF-SHA256/TOFU/v3\0";
+# Canonical DER SubjectPublicKeyInfo headers. Protocol messages carry raw keys.
+use constant KEM_SPKI => pack('H*','308204b2300b0609608648016503040402038204a100');
+use constant DSA_SPKI => pack('H*','308207b2300b0609608648016503040312038207a100');
+use constant KEM_PUBLIC_BYTES => 1184;
+use constant CAPSULE_BYTES    => 1088;
+use constant DSA_PUBLIC_BYTES => 1952;
+use constant SIGNATURE_BYTES  => 3309;
+use constant OFFER_BODY_BYTES => 5 + 1 + 32 + KEM_PUBLIC_BYTES;
+use constant REPLY_BODY_BYTES => 5 + 32 + CAPSULE_BYTES;
+
+# Command arguments never contain key bytes, passphrases or the KEM secret.
+# Input and output are bounded by supported key sizes. Diagnostics go to a
+# separate descriptor and the child cannot prompt on the terminal.
+sub _openssl {
+    my ($input, @args) = @_;
+    local $\;
+    open my $errors, '>', File::Spec->devnull or croak "OpenSSL error stream: $!";
+    my ($child_in, $child_out);
+    my $pid = IPC::Open3::open3($child_in, $child_out, '>&'.fileno($errors), 'openssl', @args);
+    binmode $child_in, ':raw';
+    binmode $child_out, ':raw';
+    local $SIG{PIPE} = 'IGNORE';
+    my $sent = print {$child_in} $input;
+    my $closed = close $child_in;
+    local $/;
+    my $result = <$child_out>;
+    close $child_out;
+    my $waited;
+    do { $waited = waitpid($pid, 0) } while $waited == -1 && $!{EINTR};
+    croak "OpenSSL $args[0] failed" unless $sent && $closed && $waited == $pid && $? == 0;
+    return defined($result) ? $result : '';
+}
+
+sub _random_bytes {
+    my ($count) = @_;
+    return '' if $count == 0;
+    my $bytes = _openssl('', 'rand', $count);
+    croak 'Incomplete random draw' unless length($bytes) == $count;
+    return $bytes;
+}
+
+# Only public keys, capsules, signatures or handshake data enter these files.
+sub _public_file {
+    my ($bytes) = @_;
+    local $\;
+    my $file = File::Temp->new(UNLINK => 1);
+    binmode $file, ':raw';
+    print {$file} $bytes or croak "Public temporary file: $!";
+    $file->flush or croak "Public temporary file: $!";
+    return $file;
+}
+
+sub _bytes {
+    my ($value, $name) = @_;
+    croak "Expected octets for $name" if !defined($value) || ref($value);
+    utf8::downgrade($value, 1) or croak "Encode $name as octets first";
+    return $value;
+}
+
+sub _path {
+    my ($value) = @_;
+    croak 'Expected a local identity key filename' unless defined($value) && !ref($value)
+        && length($value) && $value !~ /[\x00\r\n]/ && -f $value;
+    return File::Spec->rel2abs($value);
+}
+
+sub _local_identity {
+    my ($options) = @_;
+    my $local = _path($options->{private_key});
+    my $pass = exists($options->{passphrase}) ? _bytes($options->{passphrase}, 'passphrase') : '';
+    croak 'Invalid passphrase for OpenSSL stdin' if length($pass) > 1023 || $pass =~ /[\x00\r\n]/;
+    my $password_line = "$pass\n";
+    my $own_der = _openssl($password_line, 'pkey', '-in', $local, '-passin', 'stdin', '-pubout', '-outform', 'DER');
+    return ($local, $password_line, _raw_public($own_der, DSA_SPKI, DSA_PUBLIC_BYTES, 'ML-DSA-65'));
+}
+
+sub _public_pem {
+    my ($path) = @_;
+    my $der = _openssl('', 'pkey', '-in', _path($path), '-pubin', '-pubout', '-outform', 'DER');
+    return _raw_public($der, DSA_SPKI, DSA_PUBLIC_BYTES, 'ML-DSA-65');
+}
+
+sub _hello {
+    my ($role, $options) = @_;
+    croak 'identity_hello expects A or B and local identity options'
+        unless @_ == 2 && defined($role) && ($role eq 'A' || $role eq 'B') && ref($options) eq 'HASH';
+    for my $name (keys %$options) {
+        croak "Unknown local identity option: $name" unless $name eq 'private_key' || $name eq 'passphrase';
+    }
+    my (undef, undef, $own) = _local_identity($options);
+    return "FNI3$role" . $own;
+}
+
+sub _fingerprint {
+    return 'SHA256:' . Digest::SHA::sha256_hex(DSA_SPKI . $_[0]);
+}
+
+sub _fingerprint_hello {
+    croak 'identity_fingerprint expects one identity hello' unless @_ == 1;
+    my $hello = _bytes($_[0], 'identity hello');
+    croak 'Invalid identity hello' unless length($hello) == 5 + DSA_PUBLIC_BYTES && $hello =~ /\AFNI3[AB]/;
+    return _fingerprint(substr($hello, 5));
+}
+
+sub _identity {
+    my ($options, $initiator) = @_;
+    croak 'Expected an options hash' unless ref($options) eq 'HASH';
+    for my $name (keys %$options) {
+        croak "Unknown exchange option: $name" unless $name eq 'private_key' || $name eq 'peer_public_key'
+            || $name eq 'tofu' || $name eq 'passphrase' || ($initiator && $name eq 'directions');
+    }
+    croak 'Choose exactly one trust policy: peer_public_key or tofu'
+        if exists($options->{tofu}) == exists($options->{peer_public_key});
+    my ($local, $password_line, $own) = _local_identity($options);
+    my ($peer, $trust);
+    if (exists $options->{tofu}) {
+        my $cfg = $options->{tofu};
+        croak 'Expected a tofu options hash' unless ref($cfg) eq 'HASH';
+        my $kind = $initiator ? 'FNI3A' : 'FNI3B';
+        my $hello = _frame($cfg->{peer_hello}, $kind, 5 + DSA_PUBLIC_BYTES);
+        $peer = substr($hello, 5);
+        if (exists $cfg->{expected_public_key}) {
+            my $expected = _public_pem($cfg->{expected_public_key});
+            croak "Advertised identity differs from the configured public PEM: $cfg->{expected_public_key}\n"
+                . 'Expected: ' . _fingerprint($expected) . "\nReceived: " . _fingerprint($peer) . "\n"
+                unless $peer eq $expected;
+        }
+        require Crypt::FNA::Exchange::Trust;
+        $trust = Crypt::FNA::Exchange::Trust->new($cfg, _fingerprint($peer));
+    } else {
+        $peer = _public_pem($options->{peer_public_key});
+    }
+    croak 'The two identities must be distinct' if $own eq $peer;
+    return ($local, $password_line, $own, $peer, $trust);
+}
+
+sub _raw_public {
+    my ($der,$header,$key_size,$algorithm) = @_;
+    my $offset = length($header);
+    croak "Expected a $algorithm public key" unless length($der) == $offset+$key_size
+        && substr($der,0,$offset) eq $header;
+    return substr($der,$offset);
+}
+
+sub _sign {
+    my ($private_path, $password_line, $message) = @_;
+    my $input = _public_file($message);
+    my $sig = _openssl($password_line, 'pkeyutl', '-sign', '-rawin', '-inkey', $private_path,
+                       '-passin', 'stdin', '-in', $input->filename);
+    croak 'Unexpected ML-DSA-65 signature length' unless length($sig) == SIGNATURE_BYTES;
+    return $sig;
+}
+
+sub _verify {
+    my ($public, $message, $signature) = @_;
+    my $key = _public_file(DSA_SPKI . $public);
+    my $input = _public_file($message);
+    my $sig = _public_file($signature);
+    my $ok = eval {
+        _openssl('', 'pkeyutl', '-verify', '-rawin', '-pubin', '-inkey', $key->filename,
+                 '-keyform', 'DER', '-in', $input->filename, '-sigfile', $sig->filename);
+        1;
+    };
+    croak 'Handshake signature verification failed' unless $ok;
+}
+
+sub _kem_keypair {
+    my $private = _openssl('', 'genpkey', '-algorithm', 'ML-KEM-768', '-outform', 'DER');
+    my $der = _openssl($private, 'pkey', '-inform', 'DER', '-pubout', '-outform', 'DER');
+    return ($private, _raw_public($der,KEM_SPKI,KEM_PUBLIC_BYTES,'ML-KEM-768'));
+}
+
+sub _encapsulate {
+    my ($public) = @_;
+    my $der = KEM_SPKI . $public;
+    _openssl($der, 'pkey', '-pubin', '-inform', 'DER', '-pubcheck', '-noout');
+    my $peer = _public_file($der);
+    my $capsule_file = _public_file('');
+    my $secret = _openssl('', 'pkeyutl', '-encap', '-pubin', '-inkey', $peer->filename,
+        '-keyform', 'DER', '-out', $capsule_file->filename, '-secret', '/dev/stdout');
+    seek($capsule_file,0,0) or croak "Cannot read ML-KEM capsule: $!";
+    local $/;
+    my $capsule = <$capsule_file>;
+    croak 'Incomplete ML-KEM capsule' unless defined($capsule) && length($capsule) == CAPSULE_BYTES;
+    return ($secret,$capsule);
+}
+
+sub _decapsulate {
+    my ($private,$capsule) = @_;
+    my $input = _public_file($capsule);
+    return _openssl($private, 'pkeyutl', '-decap', '-inkey', '/dev/stdin', '-keyform', 'DER',
+        '-in', $input->filename, '-secret', '/dev/stdout');
+}
+
+# RFC 5869 Expand. Fixed protocol labels and the transcript separate key uses.
+sub _expand {
+    my ($prk, $transcript, $label, $length) = @_;
+    croak 'HKDF size out of range' if $length > 255 * 32;
+    my $info = DOMAIN . $label . "\0" . $transcript;
+    my ($block,$out) = ('','');
+    for my $index (1 .. int(($length+31)/32)) {
+        $block = hmac_sha256($block . $info . chr($index), $prk);
+        $out .= $block;
+    }
+    return substr($out,0,$length);
+}
+
+# Sample ordered, distinct whole-degree directions without modulo bias.
+sub _angles {
+    my ($seed, $transcript, $rho) = @_;
+    my (@angles, %used);
+    for my $page (0 .. 65535) {
+        my $bytes = _expand($seed, $transcript, "angles/" . pack('n',$page), 64);
+        for my $word (unpack('n*',$bytes)) {
+            next if $word >= 65520;  # 182 * 360
+            my $angle = $word % 360;
+            next if $used{$angle};
+            $used{$angle} = 1;
+            push @angles, $angle;
+            return \@angles if @angles == $rho;
+        }
+    }
+    croak 'Angle generation exhausted';
+}
+
+sub _count {
+    my ($value) = @_;
+    croak 'directions must be an integer from 4 through 32'
+        unless defined($value) && !ref($value) && $value =~ /\A(?:[4-9]|[12][0-9]|3[0-2])\z/;
+    return 0+$value;
+}
+
+sub _random_count {
+    while (1) {
+        my $byte = ord(_random_bytes(1));
+        return 4 + $byte % 29 if $byte < 232;
+    }
+}
+
+sub _auth_eq {
+    my ($left,$right) = @_;
+    return 0 unless length($left) == 32 && length($right) == 32;
+    my $difference = 0;
+    $difference |= $_ for unpack('C*', $left ^ $right);
+    return $difference == 0;
+}
+
+sub _frame {
+    my ($wire, $kind, $length) = @_;
+    $wire = _bytes($wire,'handshake message');
+    croak 'Invalid handshake message' unless length($wire) == $length && substr($wire,0,5) eq $kind;
+    return $wire;
+}
+
+sub _pending {
+    my ($state, $role) = @_;
+    croak 'Invalid or consumed handshake state' unless blessed($state) && $state->isa('Crypt::FNA::Exchange::Pending')
+        && defined($state->{role}) && $state->{role} eq $role;
+}
+
+sub _start {
+    croak 'start_exchange expects one options hash' unless @_ == 1;
+    my ($options) = @_;
+    my ($identity,$pass,$bob,$alice,$trust) = _identity($options,1);
+    my $rho = exists($options->{directions}) ? _count($options->{directions}) : _random_count();
+    my ($private,$public) = _kem_keypair();
+    my $prefix = ($trust ? TOFU_DOMAIN : DOMAIN) . $bob . $alice;
+    my $body = 'FNA2B' . chr($rho) . _random_bytes(32) . $public;
+    my $offer = $body . _sign($identity,$pass,$prefix . "offer\0" . $body);
+    my $state = bless {role=>'B', private=>$private, prefix=>$prefix, offer=>$offer, peer=>$alice, trust=>$trust},
+        'Crypt::FNA::Exchange::Pending';
+    return ($state,$offer);
+}
+
+sub _transcript {
+    my ($prefix,$offer,$answer_body) = @_;
+    return sha384($prefix . "transcript\0" . $offer . $answer_body);
+}
+
+sub _keys {
+    my ($secret,$offer,$answer_body,$transcript,$role) = @_;
+    croak 'Invalid ML-KEM shared secret length' unless length($secret) == 32;
+    my $salt = sha256(substr($offer,6,32) . substr($answer_body,5,32));
+    my $prk = hmac_sha256($secret, $salt);
+    my $rho = ord(substr($offer,5,1));
+    my $seed = _expand($prk,$transcript,'FNA-direzioni-v2',32);
+    my $session = bless {
+        angles => _angles($seed,$transcript,$rho),
+        send_key => _expand($prk,$transcript,"record/$role",32),
+        recv_key => _expand($prk,$transcript,$role eq 'B' ? 'record/A' : 'record/B',32)
+    }, 'Crypt::FNA::Session';
+    return ($session, _expand($prk,$transcript,'confirm/A',32), _expand($prk,$transcript,'confirm/B',32));
+}
+
+sub _answer {
+    croak 'answer_exchange expects an offer and an options hash' unless @_ == 2;
+    my ($offer,$options) = @_;
+    $offer = _frame($offer,'FNA2B',OFFER_BODY_BYTES + SIGNATURE_BYTES);
+    _count(ord(substr($offer,5,1)));
+    my ($identity,$pass,$alice,$bob,$trust) = _identity($options,0);
+    my $prefix = ($trust ? TOFU_DOMAIN : DOMAIN) . $bob . $alice;
+    my $offer_body = substr($offer,0,OFFER_BODY_BYTES);
+    _verify($bob, $prefix . "offer\0" . $offer_body, substr($offer,OFFER_BODY_BYTES));
+    my ($secret,$capsule) = _encapsulate(substr($offer_body,-KEM_PUBLIC_BYTES));
+    $trust->approve if $trust;
+    my $body = 'FNA2A' . _random_bytes(32) . $capsule;
+    my $transcript = _transcript($prefix,$offer,$body);
+    my ($session,$ka,$kb) = _keys($secret,$offer,$body,$transcript,'A');
+    my $tag = hmac_sha256($transcript,$ka);
+    my $sig = _sign($identity,$pass,DOMAIN . "answer\0" . $transcript . $tag);
+    my $reply = $body . $sig . $tag;
+    my $state = bless {role=>'A', expected=>hmac_sha256($transcript,$kb), session=>$session, trust=>$trust},
+        'Crypt::FNA::Exchange::Pending';
+    return ($state,$reply);
+}
+
+sub _finish {
+    croak 'finish_exchange expects a private state and an answer' unless @_ == 2;
+    my ($state,$reply) = @_;
+    _pending($state,'B');
+    $reply = _frame($reply,'FNA2A',REPLY_BODY_BYTES + SIGNATURE_BYTES + 32);
+    my $body = substr($reply,0,REPLY_BODY_BYTES);
+    my $offer = $state->{offer};
+    my $transcript = _transcript($state->{prefix},$offer,$body);
+    my $tag = substr($reply,-32);
+    _verify($state->{peer},DOMAIN . "answer\0" . $transcript . $tag,
+        substr($reply,REPLY_BODY_BYTES,SIGNATURE_BYTES));
+    # A valid peer signature authorizes exactly one use of this ephemeral key.
+    my $private = $state->{private};
+    my $trust = $state->{trust};
+    %$state = ();
+    my $secret = _decapsulate($private,substr($body,-CAPSULE_BYTES));
+    my ($session,$ka,$kb) = _keys($secret,$offer,$body,$transcript,'B');
+    croak 'Alice key confirmation failed' unless _auth_eq($tag,hmac_sha256($transcript,$ka));
+    if ($trust) {
+        $trust->approve;
+        $trust->commit;
+    }
+    return ($session,'FNA2F' . hmac_sha256($transcript,$kb));
+}
+
+sub _confirm {
+    croak 'confirm_exchange expects a private state and confirmation' unless @_ == 2;
+    my ($state,$wire) = @_;
+    _pending($state,'A');
+    $wire = _frame($wire,'FNA2F',37);
+    croak 'Bob key confirmation failed' unless _auth_eq(substr($wire,5),$state->{expected});
+    my $session = $state->{session};
+    my $trust = $state->{trust};
+    %$state = ();
+    $trust->commit if $trust;
+    return $session;
+}
+
+package Crypt::FNA::Session;
+
+use strict;
+use warnings;
+use Carp qw(croak);
+use Digest::SHA qw(hmac_sha256 sha256);
+
+sub direction_count { return scalar @{$_[0]->{angles}} }
+
+# The geometry instance is private to one operation. All session messages have
+# a 16-byte FNA salt (magic squared), even the empty message.
+sub _geometry {
+    my ($self) = @_;
+    return Crypt::FNA::Exchange::Geometry->new({
+        r=>7, square=>4096, magic=>4, salted=>'true', angle=>[ @{$self->{angles}} ]
+    });
+}
+
+sub seal_message {
+    my ($self,$plain) = @_;
+    local $/ = "\n";
+    local $\;
+    $plain = Crypt::FNA::Exchange::_bytes($plain,'plaintext');
+    # The historical cipher uses the first matching vertex. Only release a
+    # record when that rule recovered every byte locally, including the salt.
+    for (1 .. 8) {
+        my $encoder = $self->_geometry();
+        my @coordinates = $encoder->encrypt_scalar($plain);
+        croak 'FNA encryption failed' unless @coordinates == 2*(length($plain)+16);
+        my $body = 'FNAM1' . join("\n",@coordinates) . "\n";
+        my $decoded = $self->_geometry()->_recover(@coordinates);
+        next unless defined($decoded) && $decoded eq $encoder->{record_salt} . $plain;
+        my $check = hmac_sha256("plain\0" . sha256($body) . $plain,$self->{send_key});
+        return $body . $check . hmac_sha256("wire\0" . $body . $check,$self->{send_key});
+    }
+    croak 'FNA could not produce an unambiguous record after eight fresh salts';
+}
+
+sub open_message {
+    my ($self,$wire) = @_;
+    local $/ = "\n";
+    local $\;
+    $wire = Crypt::FNA::Exchange::_bytes($wire,'record');
+    croak 'Invalid FNA record' if length($wire) < 70 || substr($wire,0,5) ne 'FNAM1';
+    my $authenticated = substr($wire,0,-32);
+    my $tag = substr($wire,-32);
+    croak 'FNA record authentication failed'
+        unless Crypt::FNA::Exchange::_auth_eq($tag,hmac_sha256("wire\0" . $authenticated,$self->{recv_key}));
+    my $body = substr($authenticated,0,-32);
+    my $text = substr($body,5);
+    croak 'Invalid coordinates' unless substr($text,-1) eq "\n";
+    chop $text;
+    my @coordinates = split /\n/, $text, -1;
+    croak 'Invalid coordinates' if @coordinates < 32 || @coordinates % 2;
+    # Perl may stringify valid NV coordinates using scientific notation.
+    for (@coordinates) {
+        croak 'Invalid coordinate' unless /\A-?\d+(?:\.\d+)?(?:[Ee][+-]?\d+)?\z/;
+    }
+    my $decoded = $self->_geometry()->_recover(@coordinates);
+    croak 'Incompatible FNA geometry' unless defined($decoded) && length($decoded) == @coordinates/2;
+    my $plain = substr($decoded,16);
+    my $check = hmac_sha256("plain\0" . sha256($body) . $plain,$self->{recv_key});
+    croak 'Incompatible FNA plaintext' unless Crypt::FNA::Exchange::_auth_eq(substr($authenticated,-32),$check);
+    return $plain;
+}
+
+package Crypt::FNA::Exchange::Geometry;
+
+use strict;
+use warnings;
+our @ISA = ('Crypt::FNA');
+
+sub make_salt {
+    my ($self) = @_;
+    return $self->{record_salt} = Crypt::FNA::Exchange::_random_bytes(16);
+}
+
+# Caching is driven by the vertex index, independently of byte boundaries
+# and message length. This also admits an empty payload before salting.
+sub calc_limit { return 0 }
+
+sub crypt_fract {
+    my ($self,$rho,$zoom,$step,$x,$y,$count,$start) = @_;
+    my $angles = $self->angle;
+    for my $k ($start .. $start+$count-1) {
+        if ($k < $rho) {
+            $angles->[$k] = $self->evaluate_this_angle($k,$rho);
+        } else {
+            my $parent = int($k/$rho);
+            $angles->[$parent] = $self->evaluate_this_angle($parent,$rho) if $parent >= @$angles;
+        }
+        ($x,$y) = $self->evaluate_this_coords($k,$zoom,$x,$y,$step,$rho);
+    }
+    return ($x,$y,$start+$count);
+}
+
+# Decrypt the entire historical path first, so both the salt and length can
+# be checked. This changes only the local decoder's prefix-discard setting.
+sub _recover {
+    my ($self,@coordinates) = @_;
+    local $self->{salted} = 'false';
+    return $self->decrypt_scalar(@coordinates);
+}
+
+package Crypt::FNA;
 
 # end subroutine
 
 1;
 
-# POD SECTION
+=encoding utf8
 
 =head1 NAME
 
-Crypt::FNA
+Crypt::FNA - Fractal Numerical Algorithm with authenticated key exchange
 
 =head1 VERSION
 
-Version 0.65
+0.74
+
+=head1 SYNOPSIS
+
+    use strict;
+    use warnings;
+    use Crypt::FNA 0.74;
+
+    # Bob. Keep $pending_b locally and send $offer to Alice.
+    my ($pending_b, $offer) = Crypt::FNA->start_exchange({
+        private_key     => 'bob.pem',
+        peer_public_key => 'alice.pub.pem',
+        directions      => 16,
+    });
+
+    # Alice. Keep $pending_a locally and send $reply to Bob.
+    my ($pending_a, $reply) = Crypt::FNA->answer_exchange($offer, {
+        private_key     => 'alice.pem',
+        peer_public_key => 'bob.pub.pem',
+    });
+
+    # Bob sends $finish to Alice before sending application records.
+    my ($bob, $finish) = Crypt::FNA->finish_exchange($pending_b, $reply);
+    my $alice = Crypt::FNA->confirm_exchange($pending_a, $finish);
+
+    my $record = $bob->seal_message("Hello, Alice");
+    my $plain  = $alice->open_message($record);  # "Hello, Alice"
+    my $reply_record = $alice->seal_message("Hello, Bob");
+    my $reply_plain  = $bob->open_message($reply_record);
 
 =head1 DESCRIPTION
 
-FNA stands for Fractal Numerical Algorithm, the symmetrical encryption method
-based on two algorithms that I developed for: 1. the 
-construction of a family of fractal curves (F) 2. a 
-encryption based on these curves. 
+The Fractal Numerical Algorithm (FNA) maps a byte to a point on a curve.
+The byte value determines how many segments to follow from the preceding
+point. The order of the initial directions determines the shape of the
+curve. The historical C<new> interface lets callers set those directions
+and read or write the resulting coordinates.
 
-A precise description of this algorithm is covered by Article 
-on http://www.perl.it/documenti/articoli/2010/04/anakryptfna.html
-	
+Version 0.72 adds a way for two peers to agree on directions without
+sending the angles. Bob creates a fresh ML-KEM-768 key pair. Alice
+encapsulates a shared secret to Bob's public key and returns the capsule.
+Each side authenticates the exchange using a long-lived ML-DSA-65
+identity. Both derive the same ordered list of directions and separate
+keys for confirmation and for authenticating records in each direction.
+Each peer contributes 32 bytes of fresh public salt to the exchange.
+Every session message also uses its own 16-byte random salt.
 
-=head1 CONSTRUCTOR METHOD
-  
-  my $krypto=Crypt::FNA->new(
-    {
-       r=> '8',
-       angle =>  [56,-187,215,64],
-       square => 4096,
-       background => [255,255,255],
-       foreground => [0,0,0],
-       magic => 2,
-       salted => 'true'
-    }
-  );
-  
-  my $krypto2=Crypt::FNA->new();
+Version 0.73 adds mutual trust on first use (TOFU). Each peer transmits
+its public identity key, proves possession of the matching private key
+and checks a local record for the intended contact. A new identity needs
+explicit approval. Later connections compare the fingerprint with that
+record before accepting the peer.
 
+=head1 HANDSHAKE CLASS METHODS
 
-=head2 ATTRIBUTE r
+Pass each wire message as a complete byte string. The application
+supplies transport and framing. Configure exactly one trust policy on
+each side. C<peer_public_key> selects the pre-provisioned 0.72 protocol.
+C<tofu> selects the 0.73 protocol below. Both peers must select the same
+policy. A protocol or identity mismatch raises an exception.
 
-Shows the depth in the calculation of the curve. It 's a number greater than zero, not
-necessarily integer. Indicated by the number of corners Ro basis of self-similar structure, the number of
-segments forming the curve is given by Ro**r.
+=head2 identity_hello
 
-Default value: 7
+    my $hello = Crypt::FNA->identity_hello('B', { private_key => 'bob.pem' });
 
-=head2 ATTRIBUTE angle
+Takes a role (C<B> initiator or C<A> responder) and the local
+C<private_key> plus optional C<passphrase>. Exports a 1,957-byte public
+announcement. Bob sends his announcement, then Alice sends hers. The
+announcement is public input to the subsequent signed exchange.
 
-Are the angles covered by the recursion algorithm: these angles determines the basic structure
-self-similar curve (F). Angles are expressed in sessadecimal system, with values ranging from
--360 And 360 (ie from 0 to 360).
+=head2 identity_fingerprint
 
-Default value: (56, -187, 215, -64)
+    my $fingerprint = Crypt::FNA->identity_fingerprint($hello);
 
-=head2 ATTRIBUTE square
+Returns C<SHA256:> followed by 64 lowercase hex digits, computed over
+the canonical DER SubjectPublicKeyInfo for the ML-DSA-65 public key.
+Both roles use the same fingerprint convention. A displayed fingerprint
+can be checked with the owner over an independent authenticated channel.
 
-It 's the length of the side of a square container of the curve. Square has not only important for the
-(If any) graphical representation, but also for encryption, because it is used to calculate the
-length of the side of the curve (the square is proportional to ro r **)
+=head2 start_exchange
 
-Default: 4096
+    my ($pending_b, $offer) = Crypt::FNA->start_exchange(\%options);
 
-=head2 ATTRIBUTE background
+Called by Bob in list context. Generates a fresh ML-KEM-768 key pair,
+chooses the direction count and signs the offer with Bob's ML-DSA-65
+private key. Send the 4,531-byte offer to Alice. The pending object holds
+Bob's private exchange state.
 
-And 'the RGB color background PNG file containing the design curve. The notation is decimal, then with
-values ranging from 0 to 255.
+=over 4
 
-Default value: (255,255,255)
+=item C<private_key>
 
-=head2 ATTRIBUTE foreground
+Required. Local filename of the caller's ML-DSA-65 private key in PEM format.
 
-And 'the RGB color tract in the PNG file containing the design curve. The notation is decimal, then
-with values ranging from 0 to 255.
+=item C<peer_public_key>
 
-Default value: (0,0,0)
+For pre-provisioned v2 sessions, supply the local filename of the expected
+peer's verified ML-DSA-65 public key in PEM format. The two identities
+must be distinct.
 
-=head2 ATTRIBUTE magic
+=item C<tofu>
 
-Indicates the number of vertices of the curve to be skipped during encryption and decryption: Since the algorithm, a
-continuous function on the top, skipping some, this is still on top of all the isolated points
-(Hence "fair").
+For 0.73 TOFU sessions, supply a hash reference. For example, after both
+announcements have been exchanged Bob calls the following code. The
+application implements C<ask_user> and returns true only on approval.
 
-Default value: 3
+    my ($state, $offer) = Crypt::FNA->start_exchange({
+        private_key => 'bob.pem',
+        tofu => {
+            directory    => "$ENV{HOME}/.fna-known-peers",
+            peer_id      => 'out:alice-office',
+            peer_hello   => $hello_received_from_alice,
+            accept_first => \&ask_user,
+        },
+    });
 
-=head2 ATTRIBUTE salted
+Alice supplies her own contact ID, directory and the announcement from
+Bob to C<answer_exchange>. C<peer_id> is a stable local name of 1 to
+255 ASCII characters. It starts with a letter or digit and may also use
+dot, underscore, colon, at sign, percent, square brackets and hyphen.
+Use a distinct ID per expected contact and role. The local operator or
+application selects the name independently of the remote announcement.
 
-The "salted" attribute, a boolean, instructs the class
-to use a cryptographic salt, so that multiple encryption
-the same data will, in general, different cryptogram.
+C<directory> is a private directory on a local POSIX filesystem that
+supports hard links. Its parent must already exist and be controlled
+by the local user. An absent directory is created with mode 0700.
+C<accept_first> receives the contact ID and fingerprint after signature
+verification. Without a callback, unknown keys are refused. Known keys
+are compared on every handshake. A changed key raises an exception
+without calling the callback. An optional C<expected_public_key> PEM
+adds an exact-match constraint. Each new contact still requires explicit
+approval, even when the presented key also matches a provisioned PEM.
 
-Default value: false (for backward compatibility with previous versions of FNA)
+=item C<passphrase>
 
+Optional. Passphrase for the local private PEM, as a byte string of up to
+1,023 bytes without a NUL, carriage return or newline. An unencrypted PEM
+can be used without this option.
 
-=head1 METHODS
+=item C<directions>
 
+Optional for Bob. An integer from 4 through 32. Omitting it draws the
+count uniformly from that interval. The signed offer discloses the count.
+The peers derive the ordered, distinct whole-degree angles locally.
+
+=back
+
+=head2 answer_exchange
+
+    my ($pending_a, $reply) = Crypt::FNA->answer_exchange($offer, \%options);
+
+Called by Alice in list context. Accepts C<private_key>, either trust policy
+and, when needed, C<passphrase>. Verifies Bob's signature, validates his
+ephemeral public key, encapsulates a fresh shared secret and adds Alice's
+salt, signature and key confirmation. Send the 4,466-byte reply to Bob.
+Retain the pending object until Bob's final confirmation arrives.
+With TOFU, Alice may ask for approval here and stores a new pin only in
+C<confirm_exchange>.
+
+=head2 finish_exchange
+
+    my ($bob, $finish) = Crypt::FNA->finish_exchange($pending_b, $reply);
+
+Called by Bob in list context. Verifies Alice's signature, decapsulates
+the secret and checks her key confirmation. Returns Bob's session and a
+37-byte final confirmation to send to Alice. Verifying a valid signature
+consumes Bob's pending state even if the subsequent key confirmation
+fails. Start a new exchange after such a failure.
+With TOFU, Bob checks or enrolls Alice after verifying the signed reply
+and its confirmation tag, before returning a usable session.
+
+=head2 confirm_exchange
+
+    my $alice = Crypt::FNA->confirm_exchange($pending_a, $finish);
+
+Called by Alice. Verifies that Bob derived the expected confirmation key.
+On success, consumes Alice's pending state and returns her session.
+Only the handshake messages travel between the peers.
+
+=head1 SESSION METHODS
+
+C<finish_exchange> and C<confirm_exchange> return C<Crypt::FNA::Session>
+objects. For textual data, encode to octets before sealing and decode
+after opening, for example with L<Encode>.
+
+=head2 direction_count
+
+    my $n = $session->direction_count;
+
+Returns the negotiated number of FNA directions, an integer from 4 through 32.
+
+=head2 seal_message
+
+    my $wire_record = $session->seal_message($octets);
+
+Returns a binary record for the other peer. Accepts arbitrary bytes,
+including an empty string. Prepends a fresh 16-byte random salt, computes
+the FNA coordinates and verifies that the local decoder recovers the salt
+and every input byte. If rounded coordinates are ambiguous, retries with
+fresh salt. Throws an exception after eight unsuccessful attempts.
+Authenticates the record with the key for the sending direction.
+
+=head2 open_message
+
+    my $octets = $session->open_message($wire_record);
+
+Verifies the incoming record's HMAC before parsing its coordinates.
+Checks the recovered plaintext against a second tag, removes the salt
+and returns the original byte string. A peer's record must be opened
+with the receiving session for that exchange. Use an exception handler
+to distinguish failure from a valid empty message.
+
+    my $plain;
+    my $ok = eval { $plain = $session->open_message($record); 1 };
+    die "Record rejected: $@" unless $ok;
+
+=head1 HISTORICAL FNA INTERFACE
 
 =head2 new
 
-See CONSTRUCTOR METHOD
+    my $fna = Crypt::FNA->new({
+        angle  => [0, 60, -60, 0],
+        r      => 7,
+        square => 4096,
+        magic  => 3,
+        salted => 'true',
+    });
 
+C<new()> or C<new({})> uses the defaults below. An attribute accessor reads
+the current value without an argument and sets it when given an argument.
+Use identical geometry and salting settings for encryption and decryption.
+
+=over 4
+
+=item C<angle>
+
+Ordered array reference of initial directions in decimal degrees.
+The default is C<[0, 60, -60, 0]>.
+
+=item C<r> and C<square>
+
+Curve order and side length of the square drawing area. The default order
+is 7 and the default side is 4,096. Both affect the segment length.
+
+=item C<magic>
+
+Offset in the number of segments traversed for each byte. Use a digit
+from 1 through 9. The default is 3.
+
+=item C<salted>
+
+Use the lowercase strings C<'true'> and C<'false'>. The historical default
+is C<'false'>. Setting C<'true'> adds C<magic ** 2> random decimal digits
+before processing the payload. Session methods always apply their own salt.
+
+=item C<background> and C<foreground>
+
+Three-element RGB array references, with components from 0 through 255.
+The defaults are white C<[255, 255, 255]> and black C<[0, 0, 0]>.
+
+=item C<message>
+
+Returns an array reference containing the historical validation and file
+diagnostics. Some successful operations leave an empty-string entry.
+A numeric zero is a diagnostic code. Filter by length to retain it.
+
+    my @codes = grep { defined($_) && length($_) } @{ $fna->message };
+
+=back
 
 =head2 encrypt_file
 
-encrypt_file decrypt_file method and are the sum: make it useful by applying the mathematical
-curves (F). This method carries out a very precise: it encrypt the input file to output file.
-The syntax is:
+    $fna->encrypt_file($input_path, $coordinates_path);
 
-  
-  $krypto->encrypt_file($name_plain_file, $name_encrypted_file)
-  
-
-The input file of any format will be encrypt by the curve (F).
+Reads a non-empty input as bytes and writes two decimal coordinates per
+byte, one coordinate per line. Salting adds coordinate pairs for its prefix.
 
 =head2 decrypt_file
 
-The methods and decrypt_file encrypt_file, are summa: make it useful by applying the mathematical
-curves (F). This method carries out a very precise: it decrypt the input file (which is to
-encrypt_file output method) in the output file (which is the input method encrypt_file).
+    $fna->decrypt_file($coordinates_path, $output_path);
 
-The syntax is:
-
-  
-  $krypto->decrypt_file($name_encrypted_file, $name_decrypted_file)
-  
-
-The input file is read and decoded through the curve (F), the output file.
+Reconstructs bytes from a historical coordinate file using the same
+geometry and salting settings. Writes binary output. Use separate input
+and output paths for both file methods.
 
 =head2 encrypt_scalar
 
-The method encrypt_scalar digit strings: the result of encryption is a vector containing the cryptogram.
-The syntax is:
+    my @coordinates = $fna->encrypt_scalar($octets);
 
-  
-  my @encrypted_scalar=$krypto->encrypt_scalar($this_scalar)
-
-  
-See examples
+Returns the coordinate list for a non-empty byte string. Capture the
+return value in list context.
 
 =head2 decrypt_scalar
 
-The method decrypt_scalar make a plain string from the encrypted array returned from encrypt_scalar method: the result of decryption is a scalar containing plain value.
-The syntax is:
+    my $octets = $fna->decrypt_scalar(@coordinates);
 
-  
-  @decrypted_scalar=$krypto->decrypt_scalar(@encrypted_scalar)
-  
+Takes the flat coordinate list returned by C<encrypt_scalar> and returns
+the recovered byte string.
 
 =head2 mac
 
-The MAC method, computes the digital signature of a file (FNA work how a digest algoritm). The signature is represented by the coordinates of the last vertex of the curve {F} used.
-The syntax is:
+    my $fingerprint = $fna->mac($input_path);
 
-  
-  my $mac=$krypto->mac($name_plain_file)
-  
+Computes the historical file fingerprint with salting disabled. The method
+uses L<Tie::File> and writes a temporary coordinate file at the input path
+with the literal suffix C<fna> appended. It overwrites that path and
+removes it on success. Choose an input path whose sibling is free.
+The fingerprint concatenates the last Y and X coordinates and strips
+decimal points and minus signs.
 
-The input file of any format will be encrypt by the curve (F).
+=head2 mac_scalar
 
+    my $fingerprint = $fna->mac_scalar($octets);
+
+Computes the historical scalar fingerprint with salting disabled. It
+concatenates the last X and Y coordinates and removes decimal points.
+C<mac> and C<mac_scalar> use different serializations. Both are geometric
+fingerprints. Session integrity uses HMAC-SHA256.
 
 =head2 make_fract
 
-This method is undoubtedly the most impressive and allows you to "touch" the curves that will be applied in cryptographic algorithms.
-For the programmer can be useful in your application, show the curve, for example, a hypothetical control panel for managing passwords or
-encrypted files in an attachment to forms sent by email and stored on the server.
+    $fna->make_fract('koch', 1);     # writes koch.png
+
+Draws the curve in PNG format using L<GD::Simple>. Supply the filename
+without its extension and a positive zoom factor. Use 1 for the original
+scale. The image dimensions are C<square> by C<square> pixels.
+
+=head1 GEOMETRY AND NUMERICAL CONVENTIONS
+
+Let C<rho> be the number of initial directions. Refining each segment
+into C<rho> segments gives C<rho ** r> segments at integer order C<r>.
+For segment index C<k>, the implementation computes the parent index
+and the position within that parent as follows.
+
+    g(k, rho) = int(k / rho)
+    p(k, rho) = k - rho * g(k, rho)
+
+Each refinement adds the parent's heading and the heading at that
+position in the base. With the initial directions C<[0, 60, -60, 0]>,
+the four children of the 60-degree segment have headings C<[60, 120,
+0, 60]>. Curve drawing and byte encoding use this same indexing rule.
+
+C<set_starting_angle> saves the initial directions and converts the working
+angles to radians. C<init_geometry> computes the starting coordinates and
+segment length. C<evaluate_this_angle> combines the two headings.
+C<evaluate_this_coords> advances the point using cosine and sine.
+C<crypt_fract> walks a specified number of segments. C<calc_limit>
+controls the historical angle cache. C<make_salt> supplies the prefix
+when historical salting is enabled.
+
+C<PI> is 3.14159. C<doublePI> is twice this value. The historical
+C<float> constant is 5, the number of decimal places retained by
+C<round>. Despite its name, C<round> truncates toward zero. C<mod>
+takes the signed remainder in radians relative to C<doublePI> and
+truncates it to that precision. For example,
+C<Crypt::FNA::mod(-0.75)> returns C<-0.75>.
+
+For an input byte of value C<b>, the encoder walks C<b + magic + 1>
+segments from the preceding position and records the endpoint. The
+decoder follows the same path until the recorded coordinates match and
+recovers the byte from the number of steps. Distinct vertices can share
+rounded coordinates.
+
+=head1 DIAGNOSTICS
+
+The handshake and session methods throw exceptions for invalid arguments,
+unusable keys, failed signatures or confirmations, invalid records and
+OpenSSL errors. A pending object can be consumed only once.
+
+Historical methods report the following diagnostic codes through C<message>.
+
+    0          Invalid curve order
+    2          Invalid square side length
+    5          Invalid angle
+    7, 8       Cannot open encryption input or output
+    9, 10      Cannot open decryption input or output
+    11         Cannot write PNG output
+    12, 13     Invalid background RGB component or range
+    14, 15     Invalid foreground RGB component or range
+    16         GD::Simple could not be loaded
+    18         Invalid zoom
+    20, 21     Invalid magic or salted setting
+    22, 23     Tie::File unavailable or fingerprint input cannot be read
+
+Earlier documentation also listed codes 1, 3, 6 and 19 for order, side
+length, angle notation and construction errors respectively. The current
+validator does not emit those codes.
+
+=head1 REQUIREMENTS AND EXAMPLES
+
+For this release use the C<openssl> CLI, version 3.5.10 or a later compatible release, with
+ML-KEM-768 and ML-DSA-65 enabled on a POSIX system providing F</dev/stdin>
+and F</dev/stdout>. Historical salted encryption uses C<openssl rand>.
+The TCP examples also require L<IO::Socket::IP>.
+
+F<examples/alice.pl> listens and F<examples/bob.pl> connects. Their guide
+in F<examples/README.md> shows how to generate identities and run both
+terminals. F<Guida_FNA_0.74_TOFU.md> gives the installation instructions
+in Italian, the TCP message order and the trust-store format.
+F<esempio_scambio.pl> demonstrates pre-provisioned v2 in one process.
+F<Procedura_scambio_FNA_0.72.md> describes the original v2 byte layout.
+
+=head1 SECURITY CONSIDERATIONS
+
+ML-KEM-768 and ML-DSA-65 are standardized primitives. The FNA handshake
+and geometric cipher are experimental. The confidentiality of FNA's
+coordinate stream has no established security proof. Record size reveals
+the payload length through the number of coordinate pairs. Session records
+carry authentication tags but have no built-in sequence counter. If order
+or replay matters, authenticate and check sequence numbers at the
+application layer, as the bundled chat does.
+
+An active intermediary at first contact can substitute an identity
+if the operator trusts it without an independent fingerprint check.
+Protect private PEMs and the local trust directory. Use the same peer ID
+on reconnection. Verify intended key changes out of band. Protocol v2
+remains available with pre-provisioned ML-DSA-65 identities.
+
+=head1 SEE ALSO
+
+L<NIST FIPS 203 (ML-KEM)|https://csrc.nist.gov/pubs/fips/203/final>,
+L<NIST FIPS 204 (ML-DSA)|https://csrc.nist.gov/pubs/fips/204/final> and
+L<RFC 5869 (HKDF)|https://www.rfc-editor.org/rfc/rfc5869>.
 
-The graphic file output format is PNG (Portable Network Graphic), accessible from any browser by as many different graphics software.
-
-The syntax is:
-
-  
-  $krypto->make_fract($pngfile, $zoom)
-  
-
-1. $pngfile is the name of the png files - without extension "PNG" is inserted automatically
-2. $zoom the drawing scale - greater than zero. Default value: 1
-
-The image produced is contained in the square of side $square.
-
-
-=head1 EXAMPLES
-
-=head2 making FNA object
+Mario Rossano's original Italian article describes the construction of
+the FNA curve. L<http://www.perl.it/documenti/articoli/2010/04/anakryptfna.html>.
 
-  
-    my $krypto=Crypt::FNA->new(
-      {
-        r=> '8',
-        angle =>  [56,-187,215,64],
-        square => 4096,
-        background => [255,255,255],
-        foreground => [0,0,0],
-        magic => 2,
-        salted => 'true'
-      }
-   );
-   
-  my $krypto2=Crypt::FNA->new();
-  
+=head1 AUTHOR AND SUPPORT
 
-=head2 draw a fractal curve of {F}
+Mario Rossano (Anak), C<software@netlogica.it>. Send bug reports to this
+address with the module, Perl and OpenSSL versions and a minimal example.
 
-  
-  $krypto->make_fract('fractal1',1);
-  
+=head1 COPYRIGHT AND LICENSE
 
-=head2 file's encryption
+Copyright (C) 2009 Mario Rossano. Distributed under the Creative Commons
+Attribution-NonCommercial-ShareAlike 2.5 Italy license. For permissions
+beyond its scope, contact C<software@netlogicalab.com>.
+L<https://creativecommons.org/licenses/by-nc-sa/2.5/it/>.
 
-  
-  $krypto->encrypt_file('test.txt','test.fna');
-  
-
-=head2 file's decryption
-
-  
-  $krypto->decrypt_file('test.fna','test_rebuild.txt');
-  
-
-=head2 hyperencryption
-
-  
-  $krypto->encrypt_file('test.txt','test2.fna');
-    $krypto2->encrypt_file('test2.fna','test3.fna');
-    $krypto2->decrypt_file('test3.fna','test2_rebuild.fna');
-  $krypto->decrypt_file('test2_rebuild.fna','test3_rebuild.txt');
-  
-
-=head2 scalar encryption
-
-  
-  my @encrypted_scalar=$krypto->encrypt_scalar('test');
-  for(@encrypted_scalar) {print $_."\n"}
-
-=head2 scalar decryption
-
-  
-  my $decrypted_scalar=$krypto->decrypt_scalar(@encrypted_scalar);
-  print $decrypted_scalar;
-
-=head2 reading error code
-
-  
-  $krypto->make_fract("fractal3","3a"); # nome file png e zoom
-  my @errors=@{$krypto->message};
-  foreach my $errors(@errors) {
-    print "> 1-".$errors."\n"
-  }
-  @errors=@{$krypto2->message};
-  foreach my $errors(@errors) {
-    print "> 2-".$errors."\n"
-  }
-
-
-=head2 error code -> message
-
-  0 Order of the curve is not correct. Must necessarily be numeric. Ex. r=7
-  1 Order of the curve must be a number greater than 0
-  2 Length Square container is incorrect. Must necessarily be numeric
-  3 Side of a square container fractal must be a number greater than 0
-  5 Value of is not correct. Must necessarily be numeric.Default loaded
-  6 The angle must be expressed in the system sessadecimal (ex. 126.35) Default loaded
-  7 Error reading sub encrypt, package Crypt::FNA
-  8 error writing file, package Crypt::FNA sub encrypt
-  9 read error on sub decrypt myInput package Crypt::FNA
-  10 write error on sub decrypt MYOUTPUT package Crypt::FNA
-  11 error writing PNG sub draw_fract package Crypt::FNA
-  12 error background: only numeric character (RGB)
-  13 error background: only three number (RGB) from 0 to 255
-  14 error foreground: only numeric character (RGB)
-  15 error foreground: only three number (RGB) from 0 to 255
-  16 error loading GD::Simple, drawing aborted
-  18 error zoom: the value must be a number greater than zero
-  19 errors during object instantiation
-  20 error magic setting
-  21 error salted value (true or false only)
-  22 error loading Tie::File
-  23 Error reading sub mac, package Crypt::FNA"	
-
-
-
-=head1 INTERNAL METHODS AND FUNCTIONS
-
-
-=head2 set_starting_angle
-
-The first we meet is "set_starting_angle" which, as already briefly mentioned, the system converts radiant angles passed from parent script, initializing the object (new method). Besides this method returns the number of angles under the curve (F), $ ro, data necessary to calculate otherwise be lost during the population of $ self-> angle than the carrier that re-initializes initial_angle @ $ self-> angle at the end of processing
-
-
-=head2 init_geometry
-
-Calculates the length of the side of the curve (F). This distance is used both in the processes of encryption (encrypt_file and encrypt_scalar) that reconstruction of the data ("decrypt_file"), as well as the drawing method (make_fract). The side of the curve, also as the distance traveled by the turtle in the design phase is a fundamental and structural, since they directly affect the coordinates of the vertices used by the various class methods FNA.
-
-
-=head2 crypt_fract
-
-Is invoked by all methods (not "new") and calls the fundamental "evaluate_this_angle" as well as "evaluate_this_coords, calculating the angles and coordinates of the curve of its vertices. It 'a real ring junction in the recursive process.
-
-
-=head2 make_salt
-
-Invoked from all encryption methods, if the "salted" attribute is true: return a cryptographic salt, long as the square of the magic number.
-
-
-=head2 calc_limit
-
-This method optimizes memory usage by FNA, reducing minimum directions to be stored in memory. For properties of {F}, given 'n' vertices and a given order 'r' of the curve, the number of directions strictly necessary for the calculation is given by Ro = n ** r -> r = log (n) / log (Ro)
-
-
-=head2 round
-
-rounding decimals
-
-
-=head2 evaluate_this_angle
-
-calculates the angle of the segment k-th of the {F} curve
-
-
-=head2 evaluate_this_coords
-
-calculates the X and Y of the vertex k-th of the {F} curve
-
-
-=head2 g
-
-see Theory
-
-
-=head2 p
-
-see Theory
-
-
-=head1 THEORY
-
-
-=head2 Definition of the set of curves {F}
-
-Briefly, indicating therefore: 
-
-  Ro  -> number of parameters of the base (4 in the case of the Koch curve) 
-  r   -> the order of the curve 
-  ann -> number of direction of the segments of the curve of order n 
-
-We can establish that the number of directions (n) curve of order n is: 
-
-  ann = Ro**r 
-
-Here now the directions of various orders in a building in a triangle: 
-
-  r=0                               0 
-  r=1                         0, 60, -60, 0 
-  r=2  0, 60, -60, 0, 60, 120, 0, 60, -60, 0, -120, -60, 0, 60, -60, 0 
-
-
-Reminds you of something? Note the similarity with the construction of the triangle Tartaglia: 
-
-     1 
-    1 1 
-   1 2 1 
-  1 3 3 1 
- 1 4 6 4 1 
-
-This triangle shows the triangular arrangement of binomial coefficients, ie the development of the binomial coefficients (a + b) raised to any exponent n. 
-
-The thing that interests us is that any number of the triangle is obtained as the sum of the two corresponding to the top line: note that we can express the properties of self-similarity of the Koch curve through a similar construction, combining the values of the base and then with those derived from the combination and so on iterating the procedure. 
-
-In this case, an ex. Ro = 4, we have this situation: 
-
-  row for r = 0 -> 0 + 0 = 0 
-  row for r = 1 -> 0 + 0 = 0 0 + 60 = 60, 0 to 60 = -60, 0 + 0 = 0 
-  row for r = 2 -> 
-
-  I.     0+0=0     0+60=60    0-60=-60    0+0=0 
-  II.   60+0=60   60+60=120  60-60=0     60+0=60 
-  III. -60+0=-60 -60+60=0   -60-60=-120 -60+0=-60 
-  IV.    0+0=0     0+60=60    0-60=-60    0+0=0
-
-Repeating the procedure, we obtain precisely the angles of the curve of order n.
-
-However, appear to identify the corners of the curve of order n is still necessary to identify all those angles with order <n 
-We continue to see, writing a succession of directions as the elements of a vector: 
-
-  a(0) = a(0) + a(0) 
-  a(1) = a(0) + a(1)    GROUP I 
-  a(2) = a(0) + a(2) 
-  a(3) = a(0) + a(3) 
-  ------------------------------
-  a(4) = a(1) + a(0) 
-  a(5) = a(1) + a(1)    GROUP II 
-  a(6) = a(1) + a(2) 
-  a(7) = a(1) + a(3) 
-  ------------------------------
-  a(8) = a(2) + a(0) 
-  a(9) = a(2) + a(1)    GROUP III 
-  a(10)= a(2) + a(2) 
-  a(11)= a(2) + a(3) 
-  ------------------------------
-  a(12)= a(3) + a(0) 
-  a(13)= a(3) + a(1)    GROUP IV 
-  a(14)= a(3) + a(2) 
-  a(15)= a(3) + a(3) 
-
-
-Thus we have the summations to identify the different angles of segments approximating the curve ... written reports in this way, we can clearly see the properties of the two addends that provide the angle n-th: 
-
-The first addendum is the group or the branch on which we iterate the construction.
-The second term is the location of which we are calculating in that branch.
-
-The group that the k-th direction so we can indicate in the formalism of Perl: 
-
-  G(k) = int(k/ro) 
-
-The location of the k-th direction its group is: 
-
-  P(k) = k-int(k/Ro) = k*G(k) 
-
-Ultimately, the value of the k-th direction will be:
-
-  a(k) = a(G(k)) + a(P(k)) (1) 
-
-We note that this report is general, independent of the number of basic parameters of the curve. In one of Koch have a base of cardinality equal to 4 but is not necessarily so. 
-With this relationship becomes straightforward to derive the graph of the curve, being able to calculate the angles at a certain order and then implementing a system of turtle for use: 
-
-  while ($k<$Ro**$r) {
-      $a[$k] = $a[int($k/$Ro)] + $a[$k-int($k/$Ro)]; 
-      $K++ 
-  }
-
-Then we indicate with {F} the set of curves whose directions the segments are obtained by approximating the equation (1).
-{F} has a Hausdorff dimension between 1 and 2 (with small variations can be calculated even those with size less than 1, as Cantor dust) and infinite cardinality as easily detected by observing the number of parameters possible parent. 
- 
-In short:
-
-=head2 encrypt to {F}
-
-Each byte is encrypted using the coordinates of the top of fractal curve, obtained starting from the next than previously estimated, jumping a further number of vertices equal to the magic number plus the value of bytes to encrypt.
-
-=head2 decrypt from {F}
-
-Follow the curve occurring fractal, from vertex to vertex, that the coordinates match those of the cryptogram. The value of the original byte is reconstructed having counted how many vertices have succeeded to get two values of equality, equality last met. The number of vertices, reduced the magic number added to the unit, represents the value of the n-th byte.
-
-
-
-=head1 AUTHOR
-
-  Mario Rossano
-  software@netlogicalab.com
-  software@netlogica.it
-  http://www.netlogica.it
-
-=head1 BUGS
-
-Please, send me your alerts to software@netlogica.it
-
-=head1 SUPPORT
-
-Write me :) software@netlogica.it
-
-
-=head1 COPYRIGHT & LICENSE
-
-FNA by Mario Rossano, http://www.netlogica.it
-
-This pod text by Mario Rossano
-
-Copyright (C) 2009 Mario Rossano aka Anak
-birthday 05/08/1970; birthplace: Italy
-
-This program is free software; you can redistribute it and/or modify it
-under the terms of either:
-CC-NC-BY-SA
-license http://creativecommons.org/licenses/by-nc-sa/2.5/it/deed.en
-Creative Commons License: http://i.creativecommons.org/l/by-nc-sa/2.5/it/88x31.png
-
-FNA Fractal Numerical Algorithm for a new cryptography technology, author Mario Rossano
-is licensed under a: http://creativecommons.org/B/by-nc-sa/2.5/it/deed.en - Creative Commons Attribution-Noncommercial-Share Alike 2.5 Italy License
-
-Permissions beyond the scope of this license may be available at software@netlogicalab.com
+=cut

@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '2.1.0';
+our $VERSION = '2.2.0';
 
 our @FLAGS = qw(is_registered is_disposable has_a has_aaaa has_mx has_ns has_cname);
 # Copied as served, and paid: absent from an answer whose plan leaves them out.
@@ -77,8 +77,7 @@ FALSE> explains.
 
 =head2 domain, is_registered, has_a, has_aaaa, has_mx, has_ns, has_cname
 
-On every answer, with a key or without one: the domain, whether it is
-registered, and whether it has each type of DNS record, C<1> or C<0>.
+On every answer: the domain, whether it is registered, and whether it has each type of DNS record, C<1> or C<0>.
 
 =head2 is_disposable, disposable
 
@@ -125,7 +124,7 @@ registered domains whose home page redirects or links to it (C<total> and up to
 
 =head2 cap_reached
 
-On answers to a key only, as on L<InternetData::Result>: the client never returns
+As on L<InternetData::Result>: C<0> on every answer, and the client never returns
 a C<1>, it dies with a C<quota_exceeded> L<InternetData::Error> whose C<result> is
 this answer.
 

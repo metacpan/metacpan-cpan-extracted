@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 1.6.1 are described by their release commits.
 
+## 2.2.0 - 2026-12-05
+
+### Features
+
+- Read whether an address is an ISP proxy: is_ispproxy and ispproxy ([`e435647`](https://github.com/internetdata/sdk-perl/commit/e435647350e3d6d8f8bc0c79a1bb65fc948487cd))
+
+### Fixes
+
+- Docs: a free key answers the basics on its quota, and examples pass a key ([`057432e`](https://github.com/internetdata/sdk-perl/commit/057432e1f9a3d762e0c82c0910917a91ea865693))
+
 ## 2.1.0 - 2026-12-03
 
 ### Features

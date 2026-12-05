@@ -3,7 +3,7 @@ package Developer::Dashboard::CLI::OpenFileGrep;
 use strict;
 use warnings;
 
-our $VERSION = '6.35';
+our $VERSION = '6.36';
 
 use Capture::Tiny qw(capture);
 use Developer::Dashboard::Platform qw(command_in_path is_real_windows);

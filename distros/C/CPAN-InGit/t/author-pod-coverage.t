@@ -37,7 +37,10 @@ my %trustme = ();
 
 my @also_private = (
                   qr/^BUILDARGS$/u,
-                  qr/^BUILD$/u
+                  qr/^BUILD$/u,
+                  qr/^PUSHED$/u,
+                  qr/^WRITE$/u,
+                  qr/^FLUSH$/u
                 );
 
 for my $module ( sort @modules ) {

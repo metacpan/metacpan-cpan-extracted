@@ -1,5 +1,5 @@
 package CPAN::InGit::Server;
-our $VERSION = '0.010'; # VERSION
+our $VERSION = '0.011'; # VERSION
 # ABSTRACT: A Mojolicious::Controller that serves the ArchiveTrees from a git repo
 
 
@@ -11,9 +11,14 @@ use Log::Any '$log';
 use IO::Compress::Gzip qw( gzip $GzipError );
 use CPAN::InGit;
 use CPAN::InGit::DistTree;
+use CPAN::InGit::MutableTree;
+BEGIN { *_is_unsafe_path= *CPAN::InGit::MutableTree::_is_unsafe_path; }
+
 use File::ShareDir ();
 use Mojo::File 'path';
 use Mojo::Util 'url_escape';
+use Digest::SHA 'sha1_hex';
+use Mojo::URL;
 use Mojo::Date;
 use Mojolicious::Static;
 use Mojo::Base 'Mojolicious::Controller';
@@ -24,11 +29,11 @@ use v5.36;
 sub cpan_repo($c) { $c->stash('cpan_repo') }
 
 # Resolve each namespace directly, without falling back to another namespace.
-sub _tree_object($class, $repo, $tree_name, $branch_head_only=0) {
+sub _tree_object($class, $repo, $tree_name, $serve= { tag => 1, commit => 1 }) {
    return undef unless defined $tree_name
       && $tree_name =~ m{\A~(branch|tag|commit)/([^/]+)\z};
    my ($kind, $name)= ($1, $2);
-   return undef if $branch_head_only && $kind ne 'branch';
+   return undef unless $kind eq 'branch' || $serve->{$kind};
    $name =~ tr{~}{/};
    return eval {
       $kind eq 'branch'? $repo->lookup_branch($name)
@@ -42,27 +47,75 @@ sub archive_tree($c) {
    $c->stash->{archive_tree} //= $c->_archive_tree_for($c->tree_name);
 }
 
+# Counts uses of cached trees, to find the least recently used.
+our $cache_clock= 0;
+
+# The upstream_url of a mirror comes from its branch, which might have been fetched from someone
+# else, and the server would request it on behalf of anonymous clients and return the response.
+# Serve a mirror whose upstream the person running the server didn't allow (see
+# CPAN::InGit->allowed_upstreams) without fetching anything, rather than failing requests.
+sub _restrict_upstream($class, $atree) {
+   return $atree unless $atree->can('upstream_url') && defined $atree->upstream_url;
+   my $repo= $atree->parent;
+   if (defined $atree->upstream_backup_url
+      && !$repo->is_allowed_upstream($atree->upstream_backup_url)
+   ) {
+      $log->warnf("Ignoring upstream_backup_url '%s' of tree '%s', which is not an allowed upstream",
+         $atree->upstream_backup_url, $atree->name);
+      $atree->upstream_backup_url(undef);
+   }
+   if ($atree->autofetch && !$repo->is_allowed_upstream($atree->upstream_url)) {
+      $log->warnf("Disabling autofetch of tree '%s', because upstream_url '%s' is not an allowed upstream",
+         $atree->name, $atree->upstream_url);
+      $atree->autofetch(0);
+   }
+   return $atree;
+}
+
 sub _archive_tree_for($c, $tree_name) {
    return undef unless defined $tree_name;
    my $cache= $c->tree_cache;
-   my $object= $c->_tree_object($c->cpan_repo, $tree_name, $c->branch_head_only);
+   my $object= $c->_tree_object($c->cpan_repo, $tree_name, $c->_served_kinds);
    my $current_tree= $object && eval { $c->cpan_repo->lookup_tree($object) };
+   # One cache entry per commit, however the hex digits of its id are cased
+   $tree_name= lc $tree_name if $tree_name =~ m{\A~commit/};
    my $atree= $cache->{$tree_name};
-   if ($atree && (!$current_tree || $atree->tree->id ne $current_tree->id)) {
+   # Compare with the tree it was loaded from: a mirror's tree changes as it fetches files
+   if ($atree && (!$current_tree || ($atree->{_server_loaded_tree} // '') ne $current_tree->id)) {
       delete $cache->{$tree_name};
       $atree= undef;
    }
    if (!$atree && $current_tree) {
-      $atree= $c->cpan_repo->get_archive_tree($object);
+      # Anonymous clients must not see or change the working directory and index
+      $atree= $c->cpan_repo->get_archive_tree($object, use_workdir => 0);
       if ($atree) {
          # reconstruct actual name for ArchiveTree->name attribute
          (my $name= $tree_name) =~ s{^~[^/]+/}{};
          $name =~ tr{~}{/};
          $atree->name($name);
+         $c->_restrict_upstream($atree);
+         $atree->{_server_loaded_tree}= $current_tree->id;
          $cache->{$tree_name}= $atree;
+         $c->_trim_tree_cache($cache);
       }
    }
+   $atree->{_server_cache_used}= ++$cache_clock if $atree;
    return $atree;
+}
+
+# Remove the least recently used trees until the cache is within tree_cache_limit.  This only
+# runs when a tree is added, and the cache is small, so a linear scan is cheap compared to
+# loading the tree.  The tree just added has no use time yet, so it is never chosen.
+sub _trim_tree_cache($c, $cache) {
+   my $limit= $c->tree_cache_limit or return;
+   while (keys %$cache > $limit) {
+      my ($oldest, $oldest_used);
+      while (my ($k, $v)= each %$cache) {
+         my $used= $v->{_server_cache_used} // $cache_clock+1;
+         ($oldest, $oldest_used)= ($k, $used) if !defined $oldest || $used < $oldest_used;
+      }
+      delete $cache->{$oldest};
+   }
 }
 
 sub tree_name($c) {
@@ -78,12 +131,24 @@ sub tree_cache($c) {
    # back-compat: check "branch_cache"
    $c->stash->{tree_cache} //= $c->stash->{branch_cache} // do {
       warn "no tree_cache or branch_cache, creating temporary";
-      $c->_new_cache
+      $c->_new_cache($c->tree_cache_limit)
    }
 }
 
-sub branch_head_only($c) { $c->stash('branch_head_only') }
+# The default limit when serving tags or commits.  With only branches there is no limit.
+our $tree_cache_limit //= 20;
+sub _default_tree_cache_limit($class, $serve_tags, $serve_commits) {
+   $serve_tags || $serve_commits? $tree_cache_limit : 0
+}
+sub tree_cache_limit($c) {
+   $c->stash('tree_cache_limit') // $c->_default_tree_cache_limit($c->serve_tags, $c->serve_commits)
+}
+sub branch_head_only($c) { !$c->serve_tags && !$c->serve_commits }
+sub serve_tags($c) { $c->stash('serve_tags') }
+sub serve_commits($c) { $c->stash('serve_commits') }
+sub _served_kinds($c) { { tag => $c->serve_tags, commit => $c->serve_commits } }
 sub index_branches($c) { $c->stash('index_branches') }
+sub browse_dists($c) { $c->stash('browse_dists') }
 sub module_index_max_rows($c) { $c->stash('module_index_max_rows') // 5000 }
 
 sub _share_dir {
@@ -95,12 +160,16 @@ sub _share_dir {
    return $dir;
 }
 
-sub _new_cache {
-   # the 'recent_limit' feature was added in 0.20
-   state $have_tree_rb_xs= eval 'use Tree::RB::XS 0.20';
+# Called as a class method by mount, so the limit is passed rather than read from the stash
+sub _new_cache($class, $limit) {
+   # the 'recent_limit' feature was added in 0.20, but 0.25 has important bug fixes
+   state $have_tree_rb_xs= eval 'use Tree::RB::XS 0.25; 1';
    my %hash;
-   tie %hash, 'Tree::RB::XS', track_recent => 1, recent_limit => 20
-      if $have_tree_rb_xs;
+   tie %hash, 'Tree::RB::XS',
+         track_recent => 1,
+         lookup_updates_recent => 1,
+         recent_limit => $limit
+      if $have_tree_rb_xs && $limit > 0;
    \%hash;
 }
 
@@ -108,15 +177,21 @@ sub _new_cache {
 sub mount($class, $base_route, $cpan_repo, %options) {
    my $atree= $options{archive_tree};
    my $app= delete $options{app};
+   # branch_head_only (now the default) is kept for compatibility, and overrides the others
+   if (delete $options{branch_head_only}) {
+      $options{serve_tags}= $options{serve_commits}= 0;
+   }
+   my %serve= ( tag => !!$options{serve_tags}, commit => !!$options{serve_commits} );
    # Single-tree mounts also cache any configured import source branches.
-   $options{branch_cache} //= $class->_new_cache
+   $options{tree_cache_limit} //= $class->_default_tree_cache_limit(@serve{qw( tag commit )});
+   $options{branch_cache} //= $class->_new_cache($options{tree_cache_limit})
       unless defined $options{tree_cache};
    # This function could be called multiple times to mount various repos at different paths,
    # so each instance needs a different route namespace.
    # The route_ns is added as a stash attribute and used by actions when generating URLs.
    my $route_ns= 'cpan_ingit_'.++$base_route->root->{_cpan_ingit_mount_count};
    # Create or open the cache of unpacked distributions before workers fork
-   $cpan_repo->dist_cache_repo;
+   $cpan_repo->dist_cache_repo if $options{browse_dists};
    my $configured_route= $base_route->to(
       namespace => '',
       controller => $class,
@@ -137,12 +212,19 @@ sub mount($class, $base_route, $cpan_repo, %options) {
    if ($atree) {
       croak "Not an ArchiveTree"
          unless blessed($atree) && $atree->can('get_path');
+      # A mirror's autofetch would write files chosen by clients into the working directory
+      croak "Can't serve an ArchiveTree which uses the working directory; use get_archive_tree(\$name, use_workdir => 0)"
+         if $atree->use_workdir;
+      $class->_restrict_upstream($atree);
    } else {
       $configured_route->get('/')->to(action => 'serve_repo_index');
       $app or croak 'Multi-tree mounts require the app => $app option';
-      $class->_install_tree_rewrite($app, $base_route, $cpan_repo, $options{branch_head_only});
+      $class->_install_tree_rewrite($app, $base_route, $cpan_repo, \%serve);
       $tree_route= $configured_route->any('/*tree_name',
-         [tree_name => $options{branch_head_only}? qr{~branch/[^/]+} : qr{~(?:branch|tag|commit)/[^/]+} ]);
+         [tree_name => do {
+            my $kinds= join '|', 'branch', grep $serve{$_}, qw( tag commit );
+            qr{~(?:$kinds)/[^/]+}
+         } ]);
    }
    $tree_route->get('/modules/02packages.details', [ format => ['txt','txt.gz'] ])
       ->to(action => 'serve_package_details');
@@ -152,9 +234,12 @@ sub mount($class, $base_route, $cpan_repo, %options) {
       ->to(action => 'serve_index')->name("$route_ns.index");
 }
 
+# The most '/'-separated components of a friendly branch or tag name
+our $max_friendly_name_parts //= 16;
+
 # Resolve friendly paths before Mojo computes its routing-cache key. Stop at
 # this app's routes even when the app is embedded in another application.
-sub _install_tree_rewrite($class, $app, $base_route, $repo, $branch_head_only) {
+sub _install_tree_rewrite($class, $app, $base_route, $repo, $serve) {
    my @patterns;
    for (my $route= $base_route; ; $route= $route->parent) {
       croak 'Mount route does not belong to app' unless $route;
@@ -171,25 +256,31 @@ sub _install_tree_rewrite($class, $app, $base_route, $repo, $branch_head_only) {
       return if $remaining eq '' || $remaining eq '/' || $remaining =~ m{^/~};
       my $prefix= substr($original, 0, length($original)-length($remaining));
       my @parts;
-      while ($remaining =~ m{\G/([^/]+)}gc) {
+      # Each component tried costs Git lookups, so a URL with thousands of components would be
+      # expensive.  Names of branches and tags have far fewer.
+      while (@parts < $max_friendly_name_parts && $remaining =~ m{\G/([^/]+)}gc) {
          push @parts, $1;
          my $name= join '/', @parts;
          my $canonical;
          if (eval { Git::Raw::Branch->lookup($repo->git_repo, $name, 1) }) {
             $canonical= '~branch/'.join('~',@parts);
-         } elsif (!$branch_head_only) {
-            if (eval { Git::Raw::Reference->lookup("refs/tags/$name", $repo->git_repo) }) {
-               $canonical= '~tag/'.join('~',@parts);
-            }
-            elsif (@parts == 1 && $name =~ /\A[0-9a-fA-F]{6,40}\z/
-                  && (my $commit= eval { Git::Raw::Commit->lookup($repo->git_repo, $name) })
-            ) {
+         }
+         elsif ($serve->{tag} && eval { Git::Raw::Reference->lookup("refs/tags/$name", $repo->git_repo) }) {
+            $canonical= '~tag/'.join('~',@parts);
+         }
+         elsif ($serve->{commit} && @parts == 1 && $name =~ /\A[0-9a-fA-F]{6,40}\z/
+               && (my $commit= eval { Git::Raw::Commit->lookup($repo->git_repo, $name) })
+         ) {
+            $canonical= '~commit/'.$commit->id;
+         }
+         # HEAD is a friendly alias for the branch checked out, or for a detached commit
+         elsif ($name eq 'HEAD') {
+            my $git= $repo->git_repo;
+            my $head= eval { $git->is_head_detached? undef : $git->head };
+            if ($head && $head->is_branch) {
+               $canonical= '~branch/'.($head->shorthand =~ tr{/}{~}r);
+            } elsif ($serve->{commit} && (my $commit= eval { $git->head->peel('commit') })) {
                $canonical= '~commit/'.$commit->id;
-            }
-            # HEAD is a friendly alias, not an explicit branch name.
-            elsif ($name eq 'HEAD') {
-               my $commit= eval { $repo->git_repo->head->peel('commit') };
-               $canonical= '~commit/'.$commit->id if $commit;
             }
          }
          next unless $canonical;
@@ -274,7 +365,9 @@ sub _with_source_versions($c, $rows, $sources, $authors_url) {
    my $atree= $c->archive_tree;
    my @snapshots= map +{ name => $_->{name}, by_module => $_->{index}{by_module} }, grep $_->{index}, @$sources;
    my %seen;
-   my $upgrades= $atree->find_upgrades(sources => \@snapshots, dists => [ grep !$seen{$_}++, map $_->{path}, @$rows ]);
+   # Review links lead to the comparison, which only exists when browsing distributions
+   my $upgrades= !$c->browse_dists? []
+      : $atree->find_upgrades(sources => \@snapshots, dists => [ grep !$seen{$_}++, map $_->{path}, @$rows ]);
    my %review;  # { $author_path }{ $module } => upgrade
    for my $dist (@$upgrades) {
       for my $up (@{ $dist->{upgrades} }) {
@@ -325,32 +418,50 @@ sub _module_page($c, $index, $sources) {
    };
 }
 
-sub serve_module_list($c) {
+sub serve_module_list($c) { $c->_catch_download_limit(\&_serve_module_list) }
+sub _serve_module_list($c) {
    return undef unless $c->check_tree_exists;
    return $c->render(status => 400, json => { error => 'Supply only one of after and before' })
       if defined $c->param('after') && defined $c->param('before');
-   my $index= $c->_module_index($c->archive_tree)
+   my $atree= $c->archive_tree;
+   my $blob= $atree->package_details_blob;
+   return $c->render(status => 404, json => { error => 'No package index in this tree' })
+      unless $blob && $blob->is_blob;
+   my $sources= $c->_import_sources;
+   return if $c->_fresh($c->_page_etag(json => $blob->id,
+      map +($_->{name}, $_->{tree}->tree->id), @$sources));
+   my $index= $c->_module_index($atree)
       or return $c->render(status => 404, json => { error => 'No package index in this tree' });
-   $c->render(json => $c->_module_page($index, $c->_import_sources));
+   $c->render(json => $c->_module_page($index, $sources));
 }
 
-sub serve_index($c) {
+sub serve_index($c) { $c->_catch_download_limit(\&_serve_index) }
+sub _serve_index($c) {
    return undef unless $c->check_tree_exists;
-   my $index= $c->_module_index($c->archive_tree)
-      or return $c->render(status => 404, text => 'No package index in this tree');
    my $atree= $c->archive_tree;
+   my $blob= $atree->package_details_blob;
+   return $c->_render_text(404, 'No package index in this tree') unless $blob && $blob->is_blob;
    my ($commit, $is_branch)= $c->_tree_commit($atree, $c->tree_name? $c->_tree_object($c->cpan_repo, $c->tree_name) : undef);
+   my $sources= $c->_import_sources;
+   my @source_commits= map scalar $c->_tree_commit($_->{tree}), @$sources;
+   # Everything shown on the page is determined by these, so a client with the page can
+   # revalidate it without the work of building it
+   return if $c->_fresh($c->_page_etag(html => $blob->id, $atree->tree->id,
+      ($commit? ($commit->id, $is_branch? 1 : 0) : ()),
+      (map +($_->{name}, $_->{tree}->tree->id), @$sources), map $_ && $_->id, @source_commits));
+   my $index= $c->_module_index($atree)
+      or return $c->_render_text(404, 'No package index in this tree');
    # The page of a branch links to the branch, and anything else links to its commit
    my $web_url= !$commit? undef
       : $is_branch && length($atree->branch_web_url // '')? $atree->branch_web_url
       : $atree->commit_web_url($commit->id);
    my $route_ns= $c->stash('cpan_ingit_route_ns');
-   my $sources= $c->_import_sources;
    my $module_page= $c->_module_page($index, $sources);
-   for my $source (@$sources) {
+   for my $i (0..$#$sources) {
+      my $source= $sources->[$i];
       my $url= $c->tree_name? $c->_branch_index_url($source->{name}) : $source->{tree}->canonical_url;
       $source->{url}= $url if defined $url && "$url" =~ m{\A(?:/(?!/)|https?://)}i;
-      my $source_commit= $c->_tree_commit($source->{tree});
+      my $source_commit= $source_commits[$i];
       $source->{commit_date}= _date_view($source_commit->time) if $source_commit;
       $source->{index_updated}= _date_view(($source->{index} // {})->{updated});
    }
@@ -362,6 +473,7 @@ sub serve_index($c) {
       commit_id => $commit? substr($commit->id, 0, 8) : undef,
       commit_url => ($web_url // '') =~ m{\A(https?://.*)\z}is? $1 : undef,
       show_source_versions => !!@{ $atree->default_import_sources // [] },
+      browse_dists => !!$c->browse_dists,
       commit_date => $commit? _date_view($commit->time) : undef,
       tree_label => $atree->name,
       json_url => $c->url_for("$route_ns.modules")->path->trailing_slash(1),
@@ -419,10 +531,6 @@ sub _split_dist_member_path($path) {
    return;
 }
 
-sub _is_unsafe_path($path) {
-   return $path =~ m{[\\:\x00-\x1f\x7f]} || !!grep { $_ eq '.' || $_ eq '..' } split m{/}, $path;
-}
-
 # Returns (author, release_name) if the author path is a release which should exist on public CPAN
 sub _public_release($archive) {
    my ($author, $file)= $archive =~ m{\A[A-Z]/[A-Z]{2}/([A-Z][A-Z0-9]*)/([^/]+)\z}
@@ -455,6 +563,7 @@ sub _find_dist($c, $archive, $source_name=undef) {
          # A mirror may download the dist into the cache, but only if it is allowed to fetch
          $tree->get_dist($archive, fetch => ($tree->can('autofetch') && $tree->autofetch));
       };
+      die $@ if blessed($@) && $@->isa('CPAN::InGit::DownloadLimit');
       $c->log->warn("Could not read $archive in ".$tree->name.": $@") if $@;
       return $dist if $dist;
    }
@@ -504,7 +613,7 @@ sub serve_dist_member($c, $archive, $member) {
                                      : '/source'.(length($path)? "/$path" : ''));
       return $c->redirect_to($url) if $url;
    }
-   return $c->render(status => 404, text => 'No such path in distribution');
+   return $c->_render_text(404, 'No such path in distribution');
 }
 
 sub _render_dist_directory($c, $dist, $member, $source) {
@@ -536,7 +645,7 @@ sub _render_dist_directory($c, $dist, $member, $source) {
 
 sub serve_dist_diff($c, $archive) {
    my $to= $c->param('to');
-   return $c->render(status => 400, text => "Parameter 'to' must be the author path of a distribution")
+   return $c->_render_text(400, "Parameter 'to' must be the author path of a distribution")
       unless defined $to && !_is_unsafe_path($to) && CPAN::InGit::DistTree->parse_filename($to);
    my ($source, $to_source)= map $c->param($_), qw( source to_source );
    return $c->reply->not_found
@@ -547,7 +656,7 @@ sub serve_dist_diff($c, $archive) {
       my $as= $c->param('as') // 'html';
       my $url= $as eq 'html'? _metacpan_url($to, '/changes') : undef;
       return $c->redirect_to($url) if $url;
-      return $c->render(status => 404, text => 'Distribution not available: '.($from_dist? $to : $archive));
+      return $c->_render_text(404, 'Distribution not available: '.($from_dist? $to : $archive));
    }
    my $want_patch= ($c->param('patch') // 1)? 1 : 0;
    my $report= $from_dist->compare($to_dist,
@@ -581,32 +690,51 @@ sub serve_dist_diff($c, $archive) {
 
 sub check_tree_exists($c) {
    unless ($c->archive_tree) {
-      $c->render(text => 'Git tree does not exist', status => 404);
+      $c->_render_text(404, 'Git tree does not exist');
       return undef;
    }
    return 1;
 }
 
 
-sub serve_package_details($c) {
+sub serve_package_details($c) { $c->_catch_download_limit(\&_serve_package_details) }
+sub _serve_package_details($c) {
    return undef unless $c->check_tree_exists;
-   my $blob= $c->archive_tree->package_details_blob;
+   my $atree= $c->archive_tree;
+   my $blob= $atree->package_details_blob;
+   return $c->_render_text(404, 'No package index in this tree') unless $blob && $blob->is_blob;
    $c->respond_to(
-      txt      => sub { $c->render(text => $blob->content) },
-      'txt.gz' => sub { $c->render_gzipped($blob->content, '02packages.details.txt.gz') },
+      txt      => sub {
+         return if $c->_fresh($blob->id);
+         $c->render(text => $blob->content);
+      },
+      'txt.gz' => sub {
+         return if $c->_fresh(qq{W/"${\ $blob->id }.gz"});
+         # Every CPAN client downloads this, and doesn't revalidate, so keep the compressed
+         # copy of the current index of each cached tree
+         my $gz= $atree->{_server_packages_gz};
+         $gz= $atree->{_server_packages_gz}= [ $blob->id, _gzip($blob->content) ]
+            unless $gz && $gz->[0] eq $blob->id;
+         $c->_attachment('02packages.details.txt.gz');
+         $c->render(data => ${ $gz->[1] });
+      },
    );
 }
 
 
-sub serve_author_file($c) {
+sub serve_author_file($c) { $c->_catch_download_limit(\&_serve_author_file) }
+sub _serve_author_file($c) {
    return undef unless $c->check_tree_exists;
    my $author_path= $c->stash->{author_path};
    # cpanm adds extra '/' when the path name doesn't match the expected A/AU/AUTHOR format
    $author_path =~ s,//+,/,g;
+   # Paths are resolved within the Git tree, but a mirror can fetch a missing file from upstream
+   return $c->reply->not_found if _is_unsafe_path($author_path);
    my $dist_path= $author_path;
    $dist_path .= '/' if $c->req->url->path->trailing_slash && $dist_path !~ m{/\z};
    if (my @dist= _split_dist_member_path($dist_path)) {
-      return $c->serve_dist_member(@dist);
+      return $c->browse_dists? $c->serve_dist_member(@dist)
+         : $c->_render_text(404, 'Browsing distributions is not enabled');
    }
    my $path= "authors/id/$author_path";
    my ($basename)= ($path =~ m,([^/]+)\z,);
@@ -615,37 +743,104 @@ sub serve_author_file($c) {
    $c->log->debug("Path $path is ".($ent? ($ent->[0]->is_blob? 'blob ':'tree ').$ent->[0]->id : '<undef>'));
    if ($ent) {
       if ($ent->[0]->is_blob) {
-         $c->res->headers->content_disposition(qq{attachment; filename="$basename"});
+         return if $c->_fresh($ent->[0]->id, 1);
+         $c->_attachment($basename);
          $c->render(data => $ent->[0]->content);
       } else {
-         $c->render(status => 403, text => 'not a file');
+         $c->_render_text(403, 'not a file');
       }
    }
-   elsif (($c->archive_tree->dist_storage($author_path) // '') eq 'unpacked') {
+   elsif (my $dir= $c->archive_tree->_unpacked_dist_dir($author_path)) {
+      # The archive is generated reproducibly from the tree of the unpacked distribution
+      return if $c->_fresh($c->_page_etag(distfile => $dir->id, $Archive::Tar::VERSION), 1);
       my $archive= $c->archive_tree->get_distfile($author_path);
-      $c->res->headers->content_type('application/gzip');
-      $c->res->headers->content_disposition(qq{attachment; filename="$basename"});
+      $c->_attachment($basename);
       $c->render(data => $$archive);
    }
    elsif ($path =~ /(.*?)\.gz\z/
       && ($ent= $c->archive_tree->get_path($1)) && $ent->[0]->is_blob
    ) {
       $c->log->debug("Path $1 is ".$ent->[0]->id.', will gzip it');
+      return if $c->_fresh(qq{W/"${\ $ent->[0]->id }.gz"}, 1);
       $c->render_gzipped($ent->[0]->content, $basename);
    }
    else {
-      $c->render(status => 404, text => 'No such path in branch');
+      $c->_render_text(404, 'No such path in branch');
    }
+}
+
+# Headers for downloading a file named $filename.  The name comes from the request, so it is
+# quoted safely: an ASCII fallback, plus the exact name in RFC 6266 form if it differs.  Nothing
+# is served with a type a browser would render.
+my %download_type= ( gz => 'application/gzip', tgz => 'application/gzip', zip => 'application/zip',
+   bz2 => 'application/x-bzip2', xz => 'application/x-xz' );
+sub _attachment($c, $filename) {
+   my $h= $c->res->headers;
+   my ($ext)= $filename =~ /\.([^.]+)\z/;
+   $h->content_type($download_type{lc($ext // '')} // 'application/octet-stream');
+   $h->header('X-Content-Type-Options' => 'nosniff');
+   (my $ascii= $filename) =~ s/[^\w.+~@,=-]/_/ag;
+   my $disposition= qq{attachment; filename="$ascii"};
+   if ($ascii ne $filename) {
+      utf8::encode(my $bytes= $filename);
+      $disposition .= "; filename*=UTF-8''".url_escape($bytes);
+   }
+   $h->content_disposition($disposition);
+}
+
+# Set the ETag and Cache-Control of the response, and if the client already has this version,
+# respond with 304 and return true.  ETags come from the Git objects a response is built from,
+# so revalidating costs only the lookups needed to find them.  Content which can't change is
+# marked immutable when it is part of a specific commit.
+sub _fresh($c, $etag, $immutable= 0) {
+   $c->res->headers->cache_control(
+      $immutable && ($c->tree_name // '') =~ m{\A~commit/}? 'max-age=31536000, immutable' : 'no-cache');
+   return 0 unless $c->is_fresh(etag => $etag);
+   $c->rendered(304);
+   return 1;
+}
+
+# A weak ETag for a generated response: a hash of its inputs, the settings of the mount which
+# affect it, the request's query, and the code and templates which generate it
+sub _page_etag($c, @parts) {
+   state $templates= sha1_hex(map $c->_share_dir->child($_)->slurp, qw( archive_tree_index.html.ep ));
+   return 'W/"'.sha1_hex(join "\0", map $_ // '', @parts, $templates, $CPAN::InGit::VERSION,
+      $c->tree_name, $c->browse_dists? 1 : 0, $c->module_index_max_rows,
+      $c->req->url->query->to_string).'"';
+}
+
+# Run an action, and if it needed to download beyond the download_limit of the CPAN::InGit
+# object (cpangit-server --max-cache-size), respond 503 instead of failing
+sub _catch_download_limit($c, $action) {
+   my $ok= eval { $action->($c); 1 };
+   return 1 if $ok;
+   my $err= $@;
+   die $err unless blessed($err) && $err->isa('CPAN::InGit::DownloadLimit');
+   $c->log->warn("$err");
+   return $c->_render_text(503, "$err");
+}
+
+# Messages may contain parts of the request, so they must not be interpreted as HTML
+sub _render_text($c, $status, $text) {
+   $c->res->headers->header('X-Content-Type-Options' => 'nosniff');
+   $c->render(status => $status, text => $text, format => 'txt');
+}
+
+# Compress reproducibly (no timestamp), so the same input gives the same bytes and ETag
+sub _gzip($data) {
+   gzip \$data => \my $gzipped, Time => 0, Minimal => 1
+     or croak "gzip failed: $GzipError";
+   return \$gzipped;
 }
 
 
 sub render_gzipped($c, $data, $filename='') {
-   my $gzipped;
-   gzip \$data => \$gzipped
-     or return $c->reply->exception("gzip failed: $GzipError");
-   $c->res->headers->content_type('application/gzip');
-   $c->res->headers->content_disposition(qq{attachment; filename="$filename"})
-      if length $filename;
+   my $gzipped= ${ _gzip($data) };
+   if (length $filename) {
+      $c->_attachment($filename);
+   } else {
+      $c->res->headers->content_type('application/gzip');
+   }
    return $c->render(data => $gzipped);
 }
 
@@ -696,27 +891,73 @@ C<~tag/v1.0>, or C<~commit/OBJECT_ID>. Slashes in ref names are encoded as C<~>.
 
 =head2 tree_cache
 
-A hashref storing a cache of ArchiveTree objects.  This needs to be supplied in the stash if
-you are loading branches by name at runtime, or else it will be
-creating an ArchiveTree object on every request.
+A hashref storing a cache of ArchiveTree objects, keyed by L</tree_name>.  This needs to be
+supplied in the stash if you are loading branches by name at runtime, or else it will be
+creating an ArchiveTree object on every request.  L</mount> creates one if you don't supply it.
+Any hashref works; the time each tree was last used is recorded on the ArchiveTree itself.
+
+=head2 tree_cache_limit
+
+The maximum number of trees to keep in L</tree_cache>.  When adding a tree would exceed it,
+the least recently used trees are removed.  C<0> means no limit.  Each tree holds its parsed
+package index, which for a full CPAN mirror is around 15MB.
+
+When only branches are served (the default), there is no limit by default: the cache holds at
+most one tree per branch (a branch's new tree replaces its old one), and a smaller limit would
+only let clients make the server reload trees by requesting more branches than fit.  Set a
+limit if you have many branches which are large mirrors.
+
+When L</serve_tags> or L</serve_commits> is enabled, the default is
+C<$CPAN::InGit::Server::tree_cache_limit>, which is 20, because otherwise any client could fill
+the server's memory by requesting many different trees.
+
+=head2 serve_tags
+
+If true, serve the trees of tags as well as branches (C</~tag/NAME/> and friendly names that
+match a tag).  Disabled by default.
+
+Each distinct tree served is loaded into L</tree_cache>, along with its parsed package index
+(around 15MB for a mirror of all of CPAN), and any client can request any of them.  When clients
+request more distinct trees than L</tree_cache_limit>, they evict each other, so that every
+request loads and parses a package index again, and a mirror whose package index is older than
+its C<package_details_max_age> may download a new one from upstream each time.
+Tags are usually few, but every tag of the repository can be requested.
+
+=head2 serve_commits
+
+If true, serve the tree of any commit by its ID (C</~commit/SHA1/>, and friendly names that are
+an abbreviated commit ID).  Disabled by default.
+
+Each distinct tree served is loaded into L</tree_cache>, along with its parsed package index
+(around 15MB for a mirror of all of CPAN), and any client can request any of them.  When clients
+request more distinct trees than L</tree_cache_limit>, they evict each other, so that every
+request loads and parses a package index again, and a mirror whose package index is older than
+its C<package_details_max_age> may download a new one from upstream each time.
+Every commit in the history of the repository can be requested, so this makes it easy for a
+client to keep the cache full of trees nobody else uses.  Prefer C<serve_tags> to publish fixed
+versions of a branch.
 
 =head2 branch_head_only
 
-If true, this prevents serving files from a Git::Raw tree which is not the HEAD of a branch.
-By default, any Git sha-1, tag, or branch name may be used so long as it references a tree that
-meets the requirements for an ArchiveTree.  Restricting these to branches-only can help ensure
-that a malicious user can't pollute the cache and create excessive server load by touching every
-tree that ever existed.
+Deprecated; this is now the default.  If true, it overrides L</serve_tags> and
+L</serve_commits>, serving only the current heads of branches.
 
 =head2 index_branches
 
 If true, list the available local CPAN archive branches on the repository index.
 Disabled by default; only applies when serving multiple trees.
 
+=head2 browse_dists
+
+If true, serve the L</Distribution Contents> routes, which browse the files of a distribution
+and compare two distributions, and link to them from the index.  Disabled by default, because
+the first request for each distribution unpacks it into L<CPAN::InGit/dist_cache_repo>, which
+lets any client spend the server's disk space and CPU time.
+
 =head2 module_index_max_rows
 
 Set this to the maximum number of rows to return from the JSON endpoint that searches modules,
-used by the per-tree index page.
+used by the per-tree index page.  The default is 5000.
 
 =head1 METHODS
 
@@ -732,7 +973,8 @@ and the first 5000 matching modules.  When import sources are configured, show
 the newest version of each module in their committed package indexes, and where a
 source has a newer distribution for the module (as decided by
 L<CPAN::InGit::ArchiveTree/find_upgrades>, the same rule C<cpangit-audit> uses) link
-the version to a L<comparison|/serve_dist_diff> of the two distributions.
+the version to a L<comparison|/serve_dist_diff> of the two distributions (when
+C<browse_dists> is enabled).
 In single-tree mounts, source branches
 with a canonical web URL link to that URL.
 
@@ -741,10 +983,11 @@ with a canonical web URL link to that URL.
 Serve C<modules/> as JSON.  C<filter> is a case-insensitive literal substring matched
 against the entire original 02packages row (module, version, and distribution path).
 C<after> and C<before> are exclusive module-name boundaries; supply at most one.
-Rows are sorted by module name, with at most 500 returned per request.
+Rows are sorted by module name, with at most L</module_index_max_rows> (default 5000) returned
+per request.
 
 The response contains C<modules> (objects with C<name>, C<version>, C<path>, and
-C<text>, plus C<source_version> and C<review_url> where applicable),
+C<text>, plus C<source_version>, and C<review_url> when C<browse_dists> is enabled),
 the applied C<filter>, the Git C<tree> ID, and C<next_after> and
 C<previous_before> cursors (null at either end).  C<complete> is true only when
 this response includes every row matching the filter, including rows outside
@@ -814,12 +1057,14 @@ Serve C<< modules/02packages.details.txt[.gz] >>.
 Serve all files under C<< authors/id/... >>.  (All files in that path of the git branch are considered public)
 This performs automatic creation of .tar.gz files if a directory and matching .meta file exist,
 allowing distributions to be unpacked within the git repo, but served as .tar.gz files.
-A trailing slash after an archive filename browses its contents, and a path after the slash
-is handled by L</serve_dist_member>.
+When C<browse_dists> is enabled, a trailing slash after an archive filename browses its
+contents, and a path after the slash is handled by L</serve_dist_member>.  Otherwise those
+paths are not found.
 
 =head2 render_gzipped
 
 Serve content after gzipping it and setting the content type to C<< application/gzip >>.
+The output has no timestamp, so the same content always gives the same bytes.
 
 =head1 ROUTES
 
@@ -846,6 +1091,7 @@ Summary:
 
 =head2 Distribution Contents
 
+These routes exist only when the C<browse_dists> option of L</mount> is enabled.
 A path that continues beyond the file name of a distribution archive refers to the contents
 of that distribution.  The files of the distribution are found directly beneath the archive
 name (the customary wrapper directory of the archive is not part of the path) and names
@@ -870,8 +1116,11 @@ L</serve_dist_diff> for the parameters of C<~diff>.
   # %options:
   #   archive_tree => $ArchiveTree_obj,
   #   tree_cache => $branch_cache,
+  #   tree_cache_limit => 20, # maximum number of trees to cache (default depends on serve_*)
   #   index_branches => 1, # optionally list local CPAN archive branches
-  #   branch_head_only => 1, # only serve actual branch HEADs
+  #   serve_tags => 1,       # also serve the trees of tags
+  #   serve_commits => 1,    # also serve the tree of any commit
+  #   browse_dists => 1,     # browse and compare the contents of distributions
 
 This class method sets up the routes for serving the mirror under a provided route.
 C<$route> is the route under which you want to serve the 'PAN.
@@ -879,29 +1128,47 @@ The C<app> option supplies the owning Mojolicious application and is required fo
 multi-tree mounts, to install the C<before_routes> path-rewriting hook.
 
 If you specify 'archive_tree', that `PAN will be directly mounted at the route.
-Otherwise, all trees (or just branches if you use option C<branch_head_only>) will be mounted
-as:
+Otherwise, the current head of every branch (and the trees of tags and commits, if you enable
+L</serve_tags> or L</serve_commits>) will be mounted as:
 
   /                                                 # repository index
   /~static/...                                      # static files served publicly
   /~branch/:branch_name/*tree                       # branch, with '/' replaced by '~'
-  /~tag/:tag_name/*tree                             # tag, with '/' replaced by '~'
-  /~commit/:sha1/*tree                              # SHA-1 Hex commit ID
+  /~tag/:tag_name/*tree                             # tag, with '/' replaced by '~' (serve_tags)
+  /~commit/:sha1/*tree                              # SHA-1 Hex commit ID (serve_commits)
   /*name/*tree                                      # branch, else tag, else commit
+  /HEAD/*tree                                       # the branch checked out, if any
 
 The route's root serves a repository index; C<index_branches> enables
 branch links on that page and defaults to false.
 
-Browsing and comparing the contents of distributions unpacks each archive once
-into L<CPAN::InGit/dist_cache_repo>.
+A mirror whose C<upstream_url> is not allowed by L<CPAN::InGit/allowed_upstreams> is served
+without fetching anything from upstream.
+
+C<browse_dists> enables the L</Distribution Contents> routes, and defaults to false.
+Without it, a path beyond the file name of a distribution archive is not found, and the
+index links each distribution to its archive file.  Browsing and comparing the contents of
+distributions unpacks each archive once into L<CPAN::InGit/dist_cache_repo>, which uses disk
+space and CPU time at the request of any client (within the limits of
+L<CPAN::InGit::MutableTree/import_from_archive>).
 
 Files in C<share/public> are served verbatim under C<~static/> within the mount,
 using Mojo's static file handler.
 
+Responses have an C<ETag> derived from the Git objects they are built from (the blob of a
+file, or the trees and package indexes behind a generated page), and C<Cache-Control: no-cache>,
+so a client or proxy that has a response can revalidate it, and the server answers C<304 Not
+Modified> without generating anything.  Files of a specific commit (C</~commit/SHA1/authors/...>)
+are marked C<immutable>.  Generated output is reproducible, so the same ETag always means the
+same bytes.  CPAN clients generally don't revalidate, so a busy server benefits from a caching
+reverse proxy in front of it.  The gzipped C<02packages.details.txt.gz> of each cached tree is
+kept in memory, because every client downloads it.
+
 The C<~branch>, C<~tag>, and C<~commit> prefixes are followed by a single path component that
 unambiguously represents a tree; branch and tag names containing '/' have that character
 replaced by '~'.  In the last form, path components are consumed from the URL in sequence until
-it matches a branch or tag or SHA1, which is convenient but can be ambiguous.  For example,
+it matches a branch or tag or SHA1 (trying at most 16 components), which is convenient but can
+be ambiguous.  For example,
 if a tag named C<issue> exists and a branch named C<issue/123> exists, a url for
 C<< issue/123/modules >> resolves to the path C<< 123/modules >> within tag "issue", and does
 not find the branch.  Most users won't have overlapping branches and tags, though, so these
@@ -909,7 +1176,7 @@ URLs are more convenient.
 
 =head1 VERSION
 
-version 0.010
+version 0.011
 
 =head1 AUTHOR
 

@@ -20,6 +20,7 @@ lib/CPAN/InGit/DistTree.pm
 lib/CPAN/InGit/MirrorTree.pm
 lib/CPAN/InGit/MutableTree.pm
 lib/CPAN/InGit/Server.pm
+lib/CPAN/InGit/TerminalEscape.pm
 screenshot.png
 share/Dockerfile
 share/archive_tree_index.html.ep
@@ -38,6 +39,8 @@ t/15-audit.t
 t/16-remote-branches.t
 t/20-server.t
 t/21-server-index-js.t
+t/22-server-cache-tie.t
+t/23-terminal-escape.t
 t/author-pod-coverage.t
 t/author-pod-syntax.t
 t/js/cpan-cves.cjs

@@ -1,5 +1,5 @@
 package Mojo::OAuth2::Error;
-$Mojo::OAuth2::Error::VERSION = '0.001';
+$Mojo::OAuth2::Error::VERSION = '0.002';
 use 5.020;
 use warnings;
 use experimental qw/signatures postderef lexical_subs/;
@@ -47,7 +47,7 @@ Mojo::OAuth2::Error - A OAuth2 authorization error
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 
@@ -57,20 +57,6 @@ version 0.001
 =head1 DESCRIPTION
 
 A OAuth2 Error represents an error response from an authorization request.
-
-=head1 ATTRIBUTES
-
-=head2 error
-
-This returns the error value.
-
-=head2 description
-
-This returns the error description, or undef if none is defined.
-
-=head2 uri
-
-This returns the error url, or undef if none is defined.
 
 =head1 METHODS
 
@@ -85,6 +71,20 @@ This returns the description, or the error code if no description is present.
 =head2 throw
 
 This will throw the stringified object.
+
+=head1 ATTRIBUTES
+
+=head2 error
+
+This returns the error value.
+
+=head2 description
+
+This returns the error description, or undef if none is defined.
+
+=head2 uri
+
+This returns the error url, or undef if none is defined.
 
 =for Pod::Coverage new
 

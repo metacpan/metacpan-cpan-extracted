@@ -2,7 +2,7 @@ package Mozilla::CA;
 use strict;
 use warnings;
 
-our $VERSION = '20261105';
+our $VERSION = '20261204';
 
 use File::Spec ();
 use File::Basename qw(dirname);

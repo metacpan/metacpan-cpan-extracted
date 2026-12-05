@@ -93,15 +93,25 @@ for my $name
 (
     qw
     (
+        dangling_conf
         dual_etc_paths
         dual_lib_paths
+        find_app_conf
         find_ld_dirs
         find_myconfig
+        find_prog_conf
+        find_project_root
+        ignore_dirs
         layered_etc
         list_etc_dirs
+        merge_app_conf
         multi_config_dir
         p5run
+        project_roots
         single_config_dir
+        symlink_paths
+        test_fixture
+        test_lib_dirs
     )
 )
 {

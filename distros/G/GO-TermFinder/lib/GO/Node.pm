@@ -67,13 +67,13 @@ class more flexible, and for it to better model the data.
 
 =cut
 
-use strict;
+use v5.36;
 use warnings;
 use diagnostics;
 
 use vars qw ($PACKAGE $VERSION);
 
-$VERSION = '0.90';
+$VERSION = '0.91';
 $PACKAGE = "GO::Node";
 
 # CLASS CONSTANTS
@@ -318,7 +318,7 @@ sub pathsToAncestor{
 
 		# we want the array from this point to the end
 		
-		push (@paths, [@{$path}[$j..@{$path}-1]]); # array slice
+		push (@paths, [$path->@[$j .. $#$path]]); # array slice
 		      
 		last; # no need to look further
 
@@ -345,11 +345,11 @@ sub pathsToAncestor{
 
 	    # can't be the same if different sizes
 
-	    next INNER if scalar @{$paths[$i]} != scalar @{$paths[$j]};
+	    next INNER if scalar $paths[$i]->@* != scalar $paths[$j]->@*;
 
 	    # now compare each member of the arrays
 
-	    for (my $k = 0; $k < @{$paths[$i]}; $k++){
+	    for (my $k = 0; $k < $paths[$i]->@*; $k++){
 
 		# can't be the same if any two members are different
 

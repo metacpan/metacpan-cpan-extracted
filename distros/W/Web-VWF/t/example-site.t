@@ -56,6 +56,12 @@ like(render(), qr/^Status: 300 Multiple Choices/m, 'no page is 300');
 like(render(), qr{page=states - Displays information about the U\.S\. states}, 'the 300 describes each page');
 like(render('page=nosuch'), qr/^Status: 404 Not Found/m, 'an unknown page is 404');
 
+# A page that reads a flat file with Web::VWF::Display::table
+my $planets = render('page=planets');
+like($planets, qr{<td>3</td><td>Earth</td><td>Terrestrial</td>}, 'page=planets lists Earth');
+is(scalar(() = $planets =~ /<tr><td>/g), 8, 'page=planets lists all 8 planets');
+like(render('page=table'), qr/^Status: 404 Not Found/m, 'the table helper is not a page');
+
 # A <directory> in the configuration is where a page's module is loaded from:
 # move the states page out of example/lib and name where it went
 {
@@ -173,6 +179,75 @@ like(render('page=nosuch'), qr/^Status: 404 Not Found/m, 'an unknown page is 404
 	like($index, qr{<title>VWF example site</title>}, 'and renders its page');
 }
 
+# config_directory set at run time is where a request's configuration is found:
+# move the site's configuration somewhere that nothing else would look
+{
+	my $dir = tempdir(CLEANUP => 1);
+	$site = File::Spec->catdir($dir, 'example');
+	File::Copy::Recursive::dircopy(File::Spec->catdir($root, 'example'), $site) or die "Cannot copy the example: $!";
+	File::Path::remove_tree(File::Spec->catdir($site, 'conf'));
+	my $elsewhere = File::Spec->catdir($dir, 'elsewhere');
+	mkdir($elsewhere) or die "mkdir: $!";
+
+	my $conf = File::Spec->catfile($elsewhere, 'default');
+	open(my $out, '>', $conf) or die "$conf: $!";
+	print $out '<?xml version="1.0"?><config>',
+		'<vwflog>', File::Spec->catfile($dir, 'vwf.log'), '</vwflog>',
+		'<display><page><name>index</name><description>Found elsewhere</description></page></display>',
+		'<memory_cache><driver>Null</driver></memory_cache>',
+		'<disc_cache><driver>Null</driver></disc_cache>',
+		'</config>';
+	close($out);
+
+	local $ENV{'Web__VWF__config_directory'} = $elsewhere;
+	local $ENV{'HOME'} = $dir;	# no ~/lib/conf to mix in
+	local $ENV{'root_dir'} = $site;
+	local $ENV{'CACHEDIR'} = File::Spec->catdir($dir, 'cache');
+	local $ENV{'LANG'} = 'en_GB.UTF-8';
+	delete local @ENV{qw(CONFIG_DIR DOCUMENT_ROOT REMOTE_ADDR REQUEST_METHOD QUERY_STRING)};
+
+	my $run = sub {
+		open(my $fh, '-|', $^X, '-I' . File::Spec->catdir($root, 'lib'),
+			File::Spec->catfile($site, 'cgi-bin', 'page.fcgi'), @_) or die "page.fcgi: $!";
+		local $/;
+		return <$fh> // '';
+	};
+
+	like($run->(), qr/page=index - Found elsewhere/, 'the framework reads config_directory');
+	my $index = $run->('page=index');
+	like($index, qr{<title>VWF example site</title>}, 'and a page is rendered with it');
+	unlike($index, qr/Configuration error|Software error|Access Denied/, 'without errors');
+}
+
+# config_file and config, as a page script gives them to new(), are part of the
+# configuration a request is served with.  Without a page, the 300 response
+# shows the pages' descriptions, which is how to see what was read.
+{
+	my $dir = tempdir(CLEANUP => 1);
+	$site = File::Spec->catdir($dir, 'example');
+	File::Copy::Recursive::dircopy(File::Spec->catdir($root, 'example'), $site) or die "Cannot copy the example: $!";
+
+	my $extra = File::Spec->catfile($site, 'conf', 'extra');
+	open(my $out, '>', $extra) or die "$extra: $!";
+	print $out '<?xml version="1.0"?><config><display><page><name>index</name>',
+		'<description>From config_file</description></page></display></config>';
+	close($out);
+
+	my $script = File::Spec->catfile($site, 'cgi-bin', 'page.fcgi');
+	my $with = sub {
+		my $arguments = shift;
+
+		open(my $fh, '>', $script) or die "$script: $!";
+		print $fh "use strict;\nuse warnings;\nuse Web::VWF;\nWeb::VWF->new($arguments)->run();\n";
+		close($fh);
+		return render();
+	};
+
+	like($with->("{ config_file => 'extra' }"), qr/page=index - From config_file/, 'config_file is read');
+	like($with->("{ config_file => 'extra', config => { display => { page => { name => 'index', description => 'From config' } } } }"),
+		qr/page=index - From config\r?$/m, 'config beats the files');
+}
+
 # A client over the rate limit, when the CAPTCHA page refuses to be built (here
 # because of its Referer), is still answered.  The count is put into a cache that
 # the script shares, so that no request has to go as far as the network checks.
@@ -225,6 +300,97 @@ SKIP: {
 		# or a client that keeps on never gets from the soft limit to the hard one
 		is($cache->get("page:rate_limit:$ip")->{'count'}, $count + 1, 'and the request is counted');
 	}
+}
+
+# The CAPTCHA page itself, for a client over each limit, and the contact form
+# through the real CGI handling.  GEOIP_COUNTRY_CODE saves a network lookup.
+{
+	my $dir = tempdir(CLEANUP => 1);
+	$site = File::Spec->catdir($dir, 'example');
+	File::Copy::Recursive::dircopy(File::Spec->catdir($root, 'example'), $site) or die "Cannot copy the example: $!";
+	my $cachedir = File::Spec->catdir($dir, 'cache');
+	my $script = File::Spec->catfile($site, 'cgi-bin', 'page.fcgi');
+
+	my $conf = File::Spec->catfile($site, 'conf', 'default');
+	open(my $out, '>', $conf) or die "$conf: $!";
+	print $out '<?xml version="1.0"?><config>',
+		'<vwflog>', File::Spec->catfile($dir, 'vwf.log'), '</vwflog>',
+		'<display><page><name>index</name></page></display>',
+		"<memory_cache><driver>File</driver><root_dir>$cachedir</root_dir></memory_cache>",
+		'<disc_cache><driver>Null</driver></disc_cache>',
+		'<throttle><file>', File::Spec->catfile($dir, 'throttle'), '</file><max_items>3</max_items></throttle>',
+		'<recaptcha><enabled>1</enabled><site_key>site</site_key><secret_key>secret</secret_key></recaptcha>',
+		'<security><csrf><secret>example-site-test</secret></csrf>',
+		'<rate_limiting><max_requests>10</max_requests><max_requests_hard>20</max_requests_hard></rate_limiting></security>',
+		'</config>';
+	close($out);
+
+	local $ENV{'CONFIG_DIR'} = File::Spec->catdir($site, 'conf');
+	local $ENV{'root_dir'} = $site;
+	local $ENV{'CACHEDIR'} = $cachedir;
+	local $ENV{'GATEWAY_INTERFACE'} = 'CGI/1.1';
+	local $ENV{'SERVER_PROTOCOL'} = 'HTTP/1.1';
+	local $ENV{'SCRIPT_NAME'} = '/cgi-bin/page.fcgi';
+	local $ENV{'GEOIP_COUNTRY_CODE'} = 'GB';
+	local $ENV{'SCRIPT_FILENAME'} = $script;	# or the databases are not found
+	delete local @ENV{qw(HTTP_REFERER HTTP_USER_AGENT)};
+
+	my $request = sub {
+		my (%env) = @_;
+		my $body = delete $env{'body'};
+		local @ENV{keys %env} = values %env;
+		my $in = File::Spec->catfile($dir, 'body');
+		open(my $post, '>', $in) or die "$in: $!";
+		print $post $body // '';
+		close($post);
+		open(my $stdin, '<&', \*STDIN) or die "dup: $!";
+		open(STDIN, '<', $in) or die "$in: $!";
+		open(my $fh, '-|', $^X, '-I' . File::Spec->catdir($root, 'lib'), $script) or die "$script: $!";
+		my $output = do { local $/; <$fh> } // '';
+		close($fh);
+		open(STDIN, '<&', $stdin) or die "dup: $!";
+		return $output;
+	};
+
+	require CHI;
+	my $cache = CHI->new(driver => 'File', root_dir => $cachedir, namespace => 'rate_limit');
+	foreach my $case ([10, '203.0.113.20', 'soft'], [20, '203.0.113.21', 'hard']) {
+		my ($count, $ip, $limit) = @{$case};
+		$cache->set("page:rate_limit:$ip", { count => $count, expires => time() + 30 });
+		my $output = $request->(REMOTE_ADDR => $ip, REQUEST_METHOD => 'GET', QUERY_STRING => 'page=index');
+		like($output, qr/captcha-form/, "over the $limit limit: the CAPTCHA");
+		if($limit eq 'hard') {
+			like($output, qr/^Status: 429/m, 'with a 429');
+		}
+	}
+
+	# The page's throttle and Web::VWF::Allow's count separately, so a client
+	# has all of max_items
+	my $ip = '203.0.113.30';
+	my $home = $request->(REMOTE_ADDR => $ip, REQUEST_METHOD => 'GET', QUERY_STRING => 'page=index');
+	like($home, qr/^Status: 200 OK/m, 'the first request is not throttled');
+	my ($token) = $home =~ /name="csrf_token" value="([^"]+)"/;
+	ok($token, 'the contact form has a token');
+	like($home, qr/^Set-Cookie: csrf_token=\Q$token\E;/m, 'which matches the cookie');
+
+	my $post = sub {
+		my ($address, $field, $cookie) = @_;
+		my $body = "page=index&person=nobody&csrf_token=$field";
+		return $request->(REMOTE_ADDR => $address, REQUEST_METHOD => 'POST', QUERY_STRING => '',
+			CONTENT_TYPE => 'application/x-www-form-urlencoded', CONTENT_LENGTH => length($body),
+			HTTP_COOKIE => "csrf_token=$cookie", body => $body);
+	};
+
+	like($post->('203.0.113.31', $token, 'other'), qr/Please use the contact form/, 'a token without its cookie is refused');
+	# Accepted: the next thing is to look the name up, and there is no such person
+	my $accepted = $post->('203.0.113.32', $token, $token);
+	unlike($accepted, qr/Please use the contact form/, 'the form with its cookie is accepted');
+	like($accepted, qr/I don&#39;t know who that is/, 'and the visitor is told the name is unknown');
+
+	open(my $in, '<', File::Spec->catfile($dir, 'vwf.log')) or die "vwf.log: $!";
+	my $log = do { local $/; <$in> };
+	close($in);
+	unlike($log, qr/\Q$token\E/, 'the token is not in the access log');
 }
 
 done_testing();

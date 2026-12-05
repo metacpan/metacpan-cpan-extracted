@@ -116,7 +116,7 @@ use Storable qw (nstore);
 
 use IO::File;
 
-our $VERSION = '0.90';
+our $VERSION = '0.91';
 our $PACKAGE = "GO::OntologyProvider::OntologyOboParser";
 
 ##################################################################

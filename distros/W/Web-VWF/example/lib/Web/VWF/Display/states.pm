@@ -7,7 +7,7 @@ package Web::VWF::Display::states;
 use strict;
 use warnings;
 
-use version; our $VERSION = version->declare('0.004.3');
+use version; our $VERSION = version->declare('0.005.0');
 
 use Carp;
 use Web::VWF::Display;
@@ -39,7 +39,7 @@ Web::VWF::Display::states - The example site's page of U.S. states
 
 =head1 VERSION
 
-Version 0.004.3
+Version 0.005.0
 
 =head1 DESCRIPTION
 

@@ -5,23 +5,23 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '4.0.0';
+our $VERSION = '4.1.0';
 
 our @FLAGS = qw(
     is_vpn is_hosting is_relay is_tor is_cdn is_bot is_resproxy is_dcproxy is_mobproxy
-    is_pubproxy is_anycast is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver
+    is_ispproxy is_pubproxy is_anycast is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver
     is_bittorrent
 );
 # Each flag's detail: an object, or for `web` a list of the ports that answered.
 # `is_anycast` has none.
 our @DETAILS = qw(
-    vpn hosting relay tor cdn bot resproxy dcproxy mobproxy pubproxy carrier satellite ssh
-    smtp web dns_resolver bittorrent
+    vpn hosting relay tor cdn bot resproxy dcproxy mobproxy ispproxy pubproxy carrier satellite
+    ssh smtp web dns_resolver bittorrent
 );
-# Where the address is and the AS announcing it, on every answer, with or without
-# a key, each with every member present bar the ones a plan leaves out: an empty
-# string, or AS 0, where nothing is known. The reverse DNS hostname is on every
-# answer too, and company and abuse on a paid plan's.
+# Where the address is and the AS announcing it, on every answer, each with every
+# member present bar the ones a plan leaves out: an empty string, or AS 0, where
+# nothing is known. The reverse DNS hostname is on every answer too, and company
+# and abuse on a paid plan's.
 our @OBJECTS = qw(location asn company hostname abuse);
 # The members of each object. Those after flag_unicode in location, and an asn's
 # type, are absent from an answer whose plan leaves them out.
@@ -33,11 +33,9 @@ our @LOCATION = qw(
 our @ASN = qw(asn name domain type prefix country rpki_status);
 our @COMPANY = qw(name domain type country);
 our @ABUSE = qw(email name phone address country network validated unvalidated_since);
-# On every answer to a key, and so never on a bogon's or a keyless one: false while
-# the answer has every field, true once your organization's allowance is used (a
-# free key's full answers for the UTC day, a paid key's quota or overage cap) and
-# the answer has the basics, without is_vpn. A true one raises quota_exceeded, so
-# it is read from the error's result.
+# On every answer to a key, and so never on a bogon's: false on every answer the
+# API serves now. A true one raises quota_exceeded, so it is read from the
+# error's result.
 our @MARKERS = qw(cap_reached);
 # What the user agent sent with the lookup names, and whether the address bears
 # it out: on an answer with every field to a lookup that sent one, and on no
@@ -55,8 +53,8 @@ sub from_wire {
     my ($class, $body) = @_;
     my %answer = (ip => $body->{ip}, is_bogon => $body->{is_bogon} ? 1 : 0);
     # A served null stays undef, as a detail's does: read as 0 it would say the
-    # address is no hosting server, or that the day's full answers last, when
-    # nothing was said.
+    # address is no hosting server, or that cap_reached was false, when nothing
+    # was said.
     for my $flag (@FLAGS, @MARKERS) {
         next unless exists $body->{$flag};
         $answer{$flag} = defined $body->{$flag} ? ($body->{$flag} ? 1 : 0) : undef;
@@ -158,26 +156,26 @@ a served answer carries the API's own C<is_bogon>, which this reads.
 
 =head2 is_vpn
 
-C<1> when the address is VPN infrastructure, C<0> when it is not. Absent from the
-basics a capped answer carries, when C<cap_reached> is C<1>: it reads C<undef>
-then, and C<has('is_vpn')> is C<0>. An C<undef> means "not in this answer", never
-"not a VPN".
+C<1> when the address is VPN infrastructure, C<0> when it is not. Absent from an
+answer whose C<cap_reached> is C<1>: it reads C<undef> then, and C<has('is_vpn')>
+is C<0>. An C<undef> means "not in this answer", never "not a VPN".
 
-=head2 is_hosting, is_relay, is_tor, is_cdn, is_resproxy, is_dcproxy, is_mobproxy, is_pubproxy
+=head2 is_hosting, is_relay, is_tor, is_cdn, is_resproxy, is_dcproxy, is_mobproxy, is_ispproxy, is_pubproxy
 
 The tier-gated flags: C<1>, C<0>, or C<undef> when your plan omits the field.
-On the free plan, with a key or without one, C<is_tor> and C<is_relay> come
-back beside C<is_vpn>; the Data plan answers every flag. C<is_pubproxy> is whether a
+On the free plan, C<is_tor> and C<is_relay> come back beside C<is_vpn>; the Data
+plan answers every flag. C<is_ispproxy> is whether the address is one an ISP
+proxy service sells or runs on: a proxy server in a datacenter, on address space
+an internet service provider registers or announces. C<is_pubproxy> is whether a
 public proxy, one anyone can connect through, listens on the address or sends
 its traffic out from it.
 
 =head2 is_bot
 
-On a paid plan or a free key's full answers: C<1> when an automated client uses
-the address, such as a search engine's or an AI company's crawler, an uptime
-monitor, an internet scanner or a webhook sender, C<0> when none does, and
-C<undef> on the free plan's answer past the day's full answers, which does not
-carry it.
+On the Data plan: C<1> when an automated client uses the address, such as a
+search engine's or an AI company's crawler, an uptime monitor, an internet
+scanner or a webhook sender, C<0> when none does, and C<undef> on the free plan's
+answer, which does not carry it.
 
 =head2 bot
 
@@ -191,18 +189,20 @@ C<identity>, C<verified_by>, C<confidence>, C<first_seen> and C<last_seen>.
 
 =head2 is_anycast, is_carrier, is_satellite, is_ssh, is_smtp, is_web, is_dns_resolver, is_bittorrent
 
-C<is_anycast> is on every answer, with or without a key: whether the address is
-announced from many places at once, as a public DNS resolver's or a CDN's edge
-is. The rest are on a paid plan's answers: whether the address is a mobile
+C<is_anycast> is on every answer: whether the address is announced from many
+places at once, as a public DNS resolver's or a CDN's edge is. The rest are on a paid plan's answers: whether the address is a mobile
 carrier's or a satellite operator's, and whether an SSH server, a mail server, a
 web server, an open DNS resolver or a BitTorrent client answered on it. Each is
 C<1>, C<0>, or C<undef> when your plan omits it.
 
-=head2 vpn, hosting, relay, tor, cdn, resproxy, dcproxy, mobproxy, pubproxy
+=head2 vpn, hosting, relay, tor, cdn, resproxy, dcproxy, mobproxy, ispproxy, pubproxy
 
 The detail objects, as plain hash references, or C<undef> when your plan omits
 them. C<vpn> carries C<provider>, C<provider_name>, C<last_seen> and C<confidence>.
-C<pubproxy> carries C<entry>, C<exit>, C<protocols> (an array
+C<ispproxy> carries C<provider> (an empty string where unattributed), C<provider_name>,
+C<first_seen>, C<last_seen> and C<confidence> (C<high>, C<medium> or C<low>; a value
+the API adds later is handed back as served). It has no C<hits>, C<hits_days_pct> or
+C<providers_num>. C<pubproxy> carries C<entry>, C<exit>, C<protocols> (an array
 reference), C<num_ports>, C<num_proxies>, C<last_seen> and C<last_usable>.
 C<num_ports> is 0 when the address is only an exit and C<num_proxies> 0 when it
 is only an entry; C<last_usable> is an empty string when no request through a
@@ -229,11 +229,11 @@ C<peak_num_ports>, C<indexer> and C<clients> (an array reference).
 =head2 location, asn
 
 Where the address is and the AS announcing it, as plain hash references, on every
-answer, with or without a key. C<location> carries C<continent>,
-C<continent_name>, C<country>, C<country_name>, C<timezone>, C<currency_code>,
-C<currency_name>, C<currency_symbol>, C<flag_emoji> and C<flag_unicode>; C<asn>
+answer. C<location> carries C<continent>, C<continent_name>, C<country>,
+C<country_name>, C<timezone>, C<currency_code>, C<currency_name>,
+C<currency_symbol>, C<flag_emoji> and C<flag_unicode>; C<asn>
 carries C<asn>, C<name>, C<domain>, C<prefix>, C<country> and C<rpki_status>,
-and on a paid plan or a free key's full answers C<type>, the kind of network the AS runs
+and on the Data plan C<type>, the kind of network the AS runs
 (C<isp>, C<hosting>, C<education>, C<government> or C<business>). Every key but
 C<type> is present whenever the object is: an empty string, and C<asn> 0, where
 nothing is known, and C<type> is absent from the free plan's answer, so
@@ -244,8 +244,8 @@ absent on a plan without them.
 
 =head2 hostname
 
-The name the address's reverse DNS record points to, on every answer, with or
-without a key: an empty string where it has none.
+The name the address's reverse DNS record points to, on every answer: an empty
+string where it has none.
 
 =head2 company, abuse
 
@@ -275,14 +275,11 @@ confirm, and C<not_bot> for a browser, an app or a script.
 
 =head2 cap_reached
 
-On every answer to a key, and on no other: C<0> while the answer has every field,
-C<1> once your organization's allowance is used and the answer has the basics,
-without C<is_vpn> or the AS's C<type>: a free key's full answers for the UTC day,
-or a paid key's quota or overage cap. C<undef> on any other answer, a bogon's and
-a keyless one included. An answer with C<cap_reached> C<1> is never returned: the
-call raises C<quota_exceeded> with it as the error's C<result>
-(L<VPNDetection::Error/result>), and a batch entry is that error. Lookups a paid
-key has answered past its allowance are not billed.
+On every answer to a key, and on no other: C<0> on every answer the API serves
+now. An answer with C<cap_reached> C<1> would leave out C<is_vpn> and the AS's
+C<type>; it is never returned: the call raises C<quota_exceeded> with it as the
+error's C<result> (L<VPNDetection::Error/result>), and a batch entry is that
+error. C<undef> on any other answer, a bogon's included.
 
 =head2 has($field)
 

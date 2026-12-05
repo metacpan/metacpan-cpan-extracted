@@ -6,7 +6,7 @@ use 5.016;
 use warnings;
 use utf8;
 
-our $VERSION = 1.007;
+our $VERSION = 1.008;
 
 use Exporter qw(import);
 use IO::Uncompress::Unzip;
@@ -224,6 +224,7 @@ our %ARCHIVES = (
     xz       => 'XZ File',
     z        => 'gzip File',
     zip      => 'Zip Archive',
+    zst      => 'ZSTD File',
 );
 
 our %BLOCKLIST = (%MACRO_ENABLED, %BLOCKED_BY_OUTLOOK, %ARCHIVES);
@@ -300,7 +301,7 @@ Mail::Exim::ACL::Attachments - Reject email attachments
 
 =head1 VERSION
 
-version 1.007
+version 1.008
 
 =head1 SYNOPSIS
 
@@ -313,7 +314,8 @@ version 1.007
       set acl_m_blocked = yes
 
     warn
-      condition = ${if match{${lc:$mime_filename}}{\N\. *(jar|zip)$\N}}
+      condition = ${if and{{def:mime_filename} \
+        {match{${lc:$mime_filename}}{\N\. *(jar|zip)$\N}}}}
       decode = default
       condition = ${if eq{${perl{check_zip}{$mime_decoded_filename}}} \
                          {blocked}}
@@ -328,7 +330,7 @@ filenames.  Common executable, macro-enabled and archive file formats are
 identified.
 
 The list of blocked filename extensions is built from information published by
-Microsoft and Wikipedia.
+Microsoft, Wikipedia and 7-Zip.
 
 =head1 SUBROUTINES/METHODS
 

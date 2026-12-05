@@ -16,7 +16,7 @@
 
 name:      perl-Git-Server
 summary:   Git-Server - Secure Git Server with more granular hooks capabilities than default git.
-version:   0.048
+version:   0.049
 release:   1
 vendor:    Rob Brown <bbb@cpan.org>
 packager:  Arix International <cpan2rpm@arix.com>
@@ -132,13 +132,31 @@ find %{buildroot}%{_prefix}             \
 %defattr(-,root,root)
 
 %changelog
-* Wed Nov 18 2026 hookbot@almalinux9
-: Changes for v0.048  2026-11-17 12:00:00
- - git-deploy enhancements:
- * Optimize to avoid double slapping server.
- * Fix ProcTitle for initial pre-flight check.
- * Preserve local commits if not conflicting.
- * Allow pre-deployed changes gracefully.
- * Handle pre-deployed changes gracefully.
+* Fri Dec 04 2026 hookbot@almalinux9
+: Changes for v0.049  2026-12-04 05:00:00
  - git-server enhancements:
- * Support: git-server {-v|--version}
+   * Permit most special chars for git {agent} string
+   for {client_git_version} and {server_git_version}.
+   * Remove old {git_client_connected} from webhook.
+   * Just use {server_git_*} vars from now on.
+   * Stringify {server_git_completed}
+   * Make DEBUG mode show JSON instead of Dumper format.
+   * Include brance in push --force Hint message.
+ - git-deploy enchancements:
+   * Show path for "git-deploy --version"
+   * Avoid SendEnv dups
+   * Allow attached "git-deploy -C<dir>" syntax.
+   * Allow "git deploy --notify" without a repo.
+   * Better support for NON-deploy repos, like GitHub.
+   * Auto populate $HOME correctly for CGI.
+ - git-client enhancements:
+   * Optimzations
+   * git_min function to test version components.
+   * git_dir function to conjure GIT_DIR.
+   * Emulate "git config --local" for git < 1.7.4.
+   * Avoid "git -c <name>=<value>" on git < 1.7.2.
+     i.e., CRASH! Unknown option: -c
+   * Make "git --version" show any git path tried.
+   * Detect $real_git Deep Recursion on $PATH scan.
+   * Auto populate $HOME correctly, if unset.
+ - Backward compatible with Git 1.7.1

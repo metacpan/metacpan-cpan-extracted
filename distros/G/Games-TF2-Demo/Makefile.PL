@@ -161,11 +161,18 @@ WriteMakefile(
 		'Test2::V0' => '0',
 	},
 	PREREQ_PM => {
-		'Exception::Class' => '0',
-		'Object::Pad'      => '0.800',
-		'Readonly'         => '0',
-		'Scalar::Util'     => '0',
-		'XSLoader'         => '0',
+		'Encode'               => '0',
+		'Exception::Class'     => '0',
+		'Feature::Compat::Try' => '0',
+		'IO::Select'           => '0',
+		'IO::Socket::IP'       => '0',
+		'Math::BigInt'         => '0',
+		'Object::Pad'          => '0.800',
+		'Readonly'             => '0',
+		'Scalar::Util'         => '0',
+		'Socket'               => '0',
+		'Time::HiRes'          => '0',
+		'XSLoader'             => '0',
 	},
 	META_MERGE => {
 		'meta-spec' => { version => 2 },
@@ -213,11 +220,12 @@ $rules
 lib/Games/TF2/Demo\$(OBJ_EXT) : $headers
 MAKE_FRAG
 
-# --- docs/api.md and docs/server-api.md -------------------------------
+# --- docs/api.md, docs/server-api.md and docs/rcon-api.md ------------
 # Usage: make readme
 #
 # docs/api.md is the pod of lib/Games/TF2/Demo.pm, docs/server-api.md
-# that of lib/Games/TF2/Server.pm, converted with tools/pod2markdown
+# that of lib/Games/TF2/Server.pm, docs/rcon-api.md that of
+# lib/Games/TF2/Server/Rcon.pm, converted with tools/pod2markdown
 # (Pod::Markdown). Regenerate them after any change of that pod; never
 # edit them by hand.
 

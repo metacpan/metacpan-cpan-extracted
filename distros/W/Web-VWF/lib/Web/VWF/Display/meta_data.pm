@@ -8,7 +8,7 @@ package Web::VWF::Display::meta_data;
 use strict;
 use warnings;
 
-use version; our $VERSION = version->declare('0.004.3');
+use version; our $VERSION = version->declare('0.005.0');
 
 use parent 'Web::VWF::Display';
 
@@ -32,7 +32,6 @@ use Scalar::Util qw(looks_like_number);
 use POSIX qw(strftime);
 use Readonly;
 use System::Info;
-use Sys::Uptime;
 use Sys::MemInfo;
 use Time::Piece;
 use Time::Seconds;
@@ -46,6 +45,13 @@ Readonly my @BROWSER_TYPES => ('web', 'mobile', 'search', 'robot', 'ai');
 # old timer bug (about 1.8e12 ms).  One such row would otherwise dominate the
 # average, the 95th percentile and the slow-endpoint list for a whole day.
 Readonly my $MAX_DURATION_MS => ONE_DAY * 1000;
+
+# How the framework writes the time of a request in the log
+Readonly my $LOG_TIME_FORMAT => '%Y-%m-%d %H:%M:%S';
+# A template needs this many requests before its latency means anything, and only
+# the slowest few are charted
+Readonly my $MIN_SAMPLES => 5;
+Readonly my $SLOWEST_SHOWN => 10;
 
 # What each panel says when it has nothing to draw.  An empty frame looks like
 # a broken chart, so every chart area explains itself instead - and the page
@@ -203,72 +209,27 @@ sub get_server_metrics {
 
 sub get_traffic_metrics {
 	my (undef, $vwf_log, $domain_name) = @_;
-	my $metrics = {};
 
-	# Current time and one hour ago (local time)
-	my $now = time();
-	my $hour_ago = $now - ONE_HOUR + _utc_offset();
+	my @recent = map { $_->[1] } @{_rows_since($vwf_log, $domain_name, ONE_HOUR)};
 
-	# Get all entries as array of hashrefs
-	my @entries = $vwf_log->selectall_array({ domain_name => $domain_name });
-
-	# Filter entries from last hour
-	my @recent;
-	foreach my $entry (@entries) {
-		next unless ref $entry eq 'HASH' && $entry->{time};
-
-		my $tp;
-		eval { $tp = Time::Piece->strptime($entry->{time}, '%Y-%m-%d %H:%M:%S') };
-		next unless $tp;
-
-		my $epoch = $tp->epoch;
-		push @recent, $entry if $epoch > $hour_ago;
-	}
-
-	# Requests per hour
-	$metrics->{requests_per_hour} = scalar @recent;
-
-	# Active users (unique IPs)
-	my %ips;
-	foreach my $entry (@recent) {
-		my $ip = $entry->{ip} // 'unknown';
-		$ips{$ip} = 1;
-	}
-	$metrics->{active_users} = scalar keys %ips;
-
-	# Top 5 endpoints
-	# my %urls;
-	# foreach my $entry (@recent) {
-		# my $url = $entry->{url} // '/';
-		# $urls{$url}++;
-	# }
-	# my @top_urls = sort { $urls{$b} <=> $urls{$a} } keys %urls;
-	# $metrics->{top_urls} = [ @top_urls[0..(4 > $#top_urls ? $#top_urls : 4)] ];
-
-	# Error count (HTTP code >= 400)
+	# Active users are counted by address
+	my %ips = map { ($_->{ip} // 'unknown') => 1 } @recent;
 	my $errors = grep { ($_->{http_code} // 0) >= 400 } @recent;
-	$metrics->{errors_last_hour} = $errors;
 
-	return $metrics;
+	return {
+		requests_per_hour => scalar(@recent),
+		active_users => scalar(keys %ips),
+		errors_last_hour => $errors,
+	};
 }
 
 sub get_request_rate_24h {
 	my (undef, $vwf_log, $domain_name) = @_;
 
-	my $now = time();
-	my $start = $now - ONE_DAY + _utc_offset();
-
 	my %buckets;
 
-	foreach my $entry ($vwf_log->selectall_array({ domain_name => $domain_name })) {
-		next unless ref $entry eq 'HASH' && $entry->{time};
-
-		my $tp;
-		eval { $tp = Time::Piece->strptime($entry->{time}, '%Y-%m-%d %H:%M:%S') };
-		next unless $tp;
-
-		my $epoch = $tp->epoch;
-		next if $epoch < $start;
+	foreach my $found (@{_rows_since($vwf_log, $domain_name, ONE_DAY)}) {
+		my ($tp, $entry) = @{$found};
 
 		my $bucket = _hour_key($tp);
 		$buckets{$bucket}{label} = _hour_label($tp);
@@ -302,23 +263,11 @@ sub get_request_rate_24h {
 sub get_latency_24h {
 	my (undef, $vwf_log, $domain_name) = @_;
 
-	my $start = time() - ONE_DAY + _utc_offset();
-
 	my (%buckets, %labels);
 
-	foreach my $entry ($vwf_log->selectall_array({ domain_name => $domain_name })) {
-		next unless ref $entry eq 'HASH';
-		next unless $entry->{time};
-		# The log is data, not code: only numbers are durations
-		next unless defined($entry->{duration_ms}) && looks_like_number($entry->{duration_ms});
-		next if $entry->{duration_ms} > $MAX_DURATION_MS;
-
-		my $tp;
-		eval { $tp = Time::Piece->strptime($entry->{time}, '%Y-%m-%d %H:%M:%S') };
-		next unless $tp;
-
-		my $epoch = $tp->epoch;
-		next if $epoch < $start;
+	foreach my $found (@{_rows_since($vwf_log, $domain_name, ONE_DAY)}) {
+		my ($tp, $entry) = @{$found};
+		next unless(_is_duration($entry->{duration_ms}));
 
 		my $bucket = _hour_key($tp);
 		$labels{$bucket} = _hour_label($tp);
@@ -330,18 +279,11 @@ sub get_latency_24h {
 
 	foreach my $key (sort keys %buckets) {
 		my $hour = $labels{$key};
-		my @vals = sort { $a <=> $b } @{ $buckets{$key} };
-		next unless @vals;
+		my @vals = @{ $buckets{$key} };
 
-		my $count = @vals;
 		# Never eval() log contents: a crafted duration_ms would run as Perl
-		my $avg = int(sum0(@vals) / $count);
-
-		my $p95_index = int(0.95 * ($count - 1));
-		my $p95 = $vals[$p95_index];
-
-		push @avg, [$hour, $avg];
-		push @p95, [$hour, $p95];
+		push @avg, [$hour, int(sum0(@vals) / scalar(@vals))];
+		push @p95, [$hour, _percentile_95(\@vals)];
 	}
 
 	return {
@@ -353,66 +295,85 @@ sub get_latency_24h {
 sub get_slow_endpoints_24h {
 	my (undef, $vwf_log, $domain_name) = @_;
 
-	my $start = time() - ONE_DAY + _utc_offset();
-
-	# Step 1: fetch rows filtered only by equality
-	my @rows = $vwf_log->selectall_array({ domain_name => $domain_name });
-
-	# Step 2: collect durations per template
+	# Collect the durations of each template
 	my %durations;
 
-	foreach my $row (@rows) {
-		next unless ref($row) eq 'HASH';
-		next unless defined $row->{time};
-		next unless defined($row->{duration_ms}) && looks_like_number($row->{duration_ms});
-		next if $row->{duration_ms} <= 0;
-		next if $row->{duration_ms} > $MAX_DURATION_MS;
+	foreach my $found (@{_rows_since($vwf_log, $domain_name, ONE_DAY)}) {
+		my $row = $found->[1];
+		next unless(_is_duration($row->{duration_ms}) && ($row->{duration_ms} > 0));
 
-		my $tp;
-		eval { $tp = Time::Piece->strptime($row->{time}, '%Y-%m-%d %H:%M:%S') };
-		next unless $tp;
-		next if $tp->epoch < $start;
-
-		my $tpl = $row->{template} // '';
-		push @{ $durations{$tpl} }, $row->{duration_ms};
+		push @{ $durations{$row->{template} // ''} }, $row->{duration_ms};
 	}
 
-	# Step 3: compute p95
-	my @ranked;
+	# Rank by the 95th percentile, leaving out those with too few to judge
+	my @ranked = sort { $b->[1] <=> $a->[1] }
+		map { [$_, _percentile_95($durations{$_})] }
+		grep { scalar(@{ $durations{$_} }) >= $MIN_SAMPLES }
+		keys %durations;
+	splice(@ranked, $SLOWEST_SHOWN) if(scalar(@ranked) > $SLOWEST_SHOWN);
 
-	foreach my $tpl (keys %durations) {
-		my @vals = sort { $a <=> $b } @{ $durations{$tpl} };
-		my $count = @vals;
-		next if $count < 5;
-
-		my $p95_index = int(0.95 * ($count - 1));
-		my $p95 = $vals[$p95_index];
-
-		push @ranked, {
-			template => $tpl,
-			p95_ms => $p95,
-		};
-	}
-
-	# Step 4: sort + top 10
-	@ranked = sort { $b->{p95_ms} <=> $a->{p95_ms} } @ranked;
-	splice(@ranked, 10) if @ranked > 10;
-
-	# Step 5: [label, value] pairs.  The labels stay as the log wrote them;
-	# HTML::D3 escapes them when it writes the chart.
+	# [label, value] pairs.  The labels stay as the log wrote them; HTML::D3
+	# escapes them when it writes the chart.
 	my @dp;
 	foreach my $row (@ranked) {
-		my $label = $row->{template};
+		my ($label, $p95) = @{$row};
 		$label =~ s/^.+\/templates\///;
 		# The chart has little room for a label and cuts off the start of a long
 		# one, which is the part that tells them apart.  Keep the page, and the
 		# language and client type, so that two templates never share a label.
 		$label =~ s{\A(.+?)/Web/VWF/Display/(.+)\.tmpl\z}{$2 ($1)};
 
-		push @dp, [$label, $row->{p95_ms}];
+		push @dp, [$label, $p95];
 	}
 
 	return \@dp;
+}
+
+# Purpose: the requests of one site in the last so many seconds.
+# Entry: the log handle, the domain name and the length of the period.
+# Exit: a reference to a list of [ Time::Piece, row ]; rows without a readable
+# time are left out.
+# Side effects: reads the log.
+sub _rows_since
+{
+	my ($vwf_log, $domain_name, $seconds) = @_;
+
+	# strptime() reads the local times in the log as UTC, so shift to match
+	my $start = time() - $seconds + _utc_offset();
+
+	my @rows;
+	foreach my $row ($vwf_log->selectall_array({ domain_name => $domain_name })) {
+		next unless((ref($row) eq 'HASH') && $row->{time});
+
+		my $tp = eval { Time::Piece->strptime($row->{time}, $LOG_TIME_FORMAT) };
+		next unless($tp && ($tp->epoch() >= $start));
+
+		push @rows, [$tp, $row];
+	}
+	return \@rows;
+}
+
+# Purpose: is a value from the log a believable duration?  The log is data, not
+# code: only numbers are durations.
+# Entry: any value.
+# Exit: true or false.
+# Side effects: none.
+sub _is_duration
+{
+	my $value = shift;
+
+	return defined($value) && looks_like_number($value) && ($value <= $MAX_DURATION_MS);
+}
+
+# Purpose: the 95th percentile.
+# Entry: a reference to a list of at least one number, in any order.
+# Exit: the value 95% of the way through them.
+# Side effects: none.
+sub _percentile_95
+{
+	my @sorted = sort { $a <=> $b } @{ $_[0] };
+
+	return $sorted[int(0.95 * $#sorted)];
 }
 
 # The 24 hours behind us cross midnight, so the hour of the day alone neither
@@ -462,13 +423,19 @@ Web::VWF::Display::meta_data - The status page: the server and its traffic
 
 =head1 VERSION
 
-Version 0.004.3
+Version 0.005.0
+
+=head1 SYNOPSIS
+
+	# Reached as ?page=meta_data, when the site lists it in <display>
+	my $page = Web::VWF::Display::meta_data->new({ config => $config, info => $info, lingua => $lingua });
+	print $page->as_string({ vwf_log => $vwf_log }) if($page);
 
 =head1 DESCRIPTION
 
 A dashboard for the site's owner.  It reads the access log through the
-C<vwf_log> handle (see L<Web::VWF::Data::vwf_log>) and shows the server's load,
-memory, disk and uptime, the counts of requests, and five L<HTML::D3> charts: the
+C<vwf_log> handle (see L<Web::VWF::Data::vwf_log>) and shows the server's CPUs,
+memory and disk, the counts of requests, and five L<HTML::D3> charts: the
 browser types, the HTTP status codes, requests and errors per hour, latency per
 hour, and the slowest endpoints.  A chart with nothing to draw is replaced by a
 sentence saying so.  It needs L<HTML::D3> 0.30 or later.

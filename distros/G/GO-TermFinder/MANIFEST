@@ -1,4 +1,5 @@
 Changes
+CONTRIBUTING.md
 docs/GO-TermFinder.doc
 examples/analyze.pl
 examples/ancestors.pl
@@ -36,6 +37,7 @@ native/Makefile.PL
 native/Native.i
 native/Native_wrap.cxx
 README
+SECURITY.md
 t/data/probability_references.tsv
 t/gene_association.sgd
 t/gene_association.test

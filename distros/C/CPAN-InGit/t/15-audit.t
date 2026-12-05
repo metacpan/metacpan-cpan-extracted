@@ -41,7 +41,20 @@ subtest advisories => sub {
    is( $ids->('Always', '99'), ['CVE-2021-0001'], 'no ranges means every version' );
    is( $ids->('Odd', '5'), ['CVE-2022-0001'], 'unreadable range is reported rather than hidden' );
    is( $ids->('Unknown', '1'), [], 'unknown dist' );
-   is( $ids->('Example', 'banana'), [], 'unparseable version' );
+   {
+      my @warnings;
+      Log::Any::Adapter->set({ lexically => \my $guard }, 'Capture', text => \@warnings, log_level => 'warning');
+      my $all= [ 'CVE-2025-0001', 'CPANSA-Example-2025-01', 'CVE-2019-0009', 'CPANSA-Example-2019-01' ];
+      is( $ids->('Example', 'banana'), $all, 'unparseable version counts every advisory' );
+      like( \@warnings, [ qr/Can't compare version 'banana' of Example with its advisories, so counting all 2/ ], 'with a warning' );
+      is( $ids->('Example', undef), $all, 'undef version' );
+      is( [ map @{ $_->{ids} }, $adv->affecting_path("A/AU/AUTHOR/$_") ], $all, "affecting_path $_" )
+         for qw( Example-1.00-RC1.tar.gz Example-1.0a.tar.gz Example-v2.0-beta.zip Example.tar.gz );
+      @warnings= ();
+      is( $ids->('Unknown', 'banana'), [], 'unparseable version of a dist without advisories' );
+      is( [ $adv->affecting_path('A/AU/AUTHOR/Unknown-1.0-RC1.tar.gz') ], [], 'or its file' );
+      is( \@warnings, [], 'no warning' );
+   }
    is( [ map @{ $_->{ids} }, $adv->affecting_path('A/AU/AUTHOR/Example-1.00.tar.gz') ],
       [ 'CVE-2025-0001', 'CPANSA-Example-2025-01' ], 'affecting_path' );
    is( [ $adv->affecting_path('A/AU/AUTHOR/Example-1.02-TRIAL.tar.gz') ], [], 'affecting_path, TRIAL release' );
@@ -214,6 +227,10 @@ my %app= (
    $app->index_distribution($_, $app{$_}) for sort keys %app;
    $app->commit('index');
    $cpan_repo->create_archive_tree('lonely');
+   # A release whose version can't be compared with the advisories of its distribution
+   my $odd= $cpan_repo->create_archive_tree('odd', default_import_sources => ['source']);
+   $odd->index_distribution('A/AU/AUTHOR/Example-1.02-RC1.tar.gz', { Example => '1.02' });
+   $odd->commit('index');
 }
 
 my $expected_upgrades= [
@@ -354,6 +371,13 @@ subtest cpangit_audit => sub {
    is( $exit, 2, 'error status' );
    is( $out, '', 'no output on error' );
    like( $err, qr/No copy of the CVE list/, 'error message' );
+   ($out, $exit, $err)= $run->('--branch=odd', "--cve-file=$feed_file", '--no-fetch', '-q', '--assert-no-cve');
+   is( $exit, 1, '--assert-no-cve fails for a version which can\'t be compared' );
+   like( $err, qr{^Assertion failed \(--assert-no-cve\): A/AU/AUTHOR/Example-1\.02-RC1\.tar\.gz is affected by CVE-2025-0001 CVE-2019-0009$}m,
+      'counting every advisory of the distribution' );
+   ($out, $exit, $err)= $run->('--branch=odd', "--cve-file=$feed_file", '--no-fetch', '--assert-no-cve');
+   like( $err, qr/Can't compare version '1\.02-RC1' of Example/, 'and warns why' );
+
    ($out, $exit, $err)= $run->('--branch=lonely', '--no-cve');
    is( $exit, 2, 'no sources' );
    like( $err, qr/has no import sources/, 'message for no sources' );

@@ -136,6 +136,34 @@ subtest 'an unreadable key sends unsigned' => sub {
 	unlike(slurp($output), qr/^DKIM-Signature:/m, 'nothing claimed to be signed');
 };
 
+subtest 'a corrupt key sends unsigned' => sub {
+	plan skip_all => 'Mail::DKIM is needed' unless($have_dkim);
+
+	# Readable, so it gets as far as Mail::DKIM, which only parses it on use
+	my $keyfile = File::Spec->catfile($dir, 'corrupt.private');
+	open(my $fh, '>', $keyfile) or die "Cannot write $keyfile: $!";
+	print $fh "not a key\n";
+	close($fh) or die "Cannot close $keyfile: $!";
+
+	my ($program, $output) = capture('corrupt');
+	my $mail = Web::VWF::Mail->new(
+		from => 'no-reply@example.com',
+		domain => 'example.com',
+		selector => '202611',
+		keyfile => $keyfile,
+		sendmail => $program,
+	);
+	$mail->print("To: someone\@example.com\nSubject: hello\n\nBody\n");
+
+	my @warnings;
+	{
+		local $SIG{'__WARN__'} = sub { push @warnings, @_ };
+		lives_and { ok($mail->close()) } 'the message is still sent';
+	}
+	ok(scalar(grep { /sending unsigned/ } @warnings), 'the failure is reported');
+	unlike(slurp($output), qr/^DKIM-Signature:/m, 'nothing claimed to be signed');
+};
+
 subtest 'sendmail that cannot be run' => sub {
 	my $mail = Web::VWF::Mail->new(
 		from => 'no-reply@example.com',

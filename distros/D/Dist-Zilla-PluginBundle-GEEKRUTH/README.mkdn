@@ -1,18 +1,15 @@
 # NAME
 
-Dist::Zilla::PluginBundle::GEEKRUTH - Be like GeekRuthie when you build your dists
+Dist::Zilla::PluginBundle::GEEKRUTH - Be like GeekRuthie when you build your distributions
 
 # VERSION
 
-version 4.0101
+version 5.0100
 
 # DESCRIPTION
 
 This is the plugin bundle that Ruthie uses to release
 her distributions. It's roughly equivalent to
-
-This is the plugin bundle that Ruthie uses to release
-her distributions. It's roughly equivalent to:
 
     ; Source gathering and file selection
 
@@ -68,6 +65,9 @@ her distributions. It's roughly equivalent to:
     authority = cpan:GEEKRUTH
     locate_comment = 1
 
+    [TidyAll]
+    conf_file = tidyall.ini
+
     [CopyrightYearFromGit]
     [CoalescePod]
     [PodWeaver]
@@ -98,11 +98,28 @@ her distributions. It's roughly equivalent to:
     ; Generated tests
 
     [Test::Compile]
+    [Test::CVE]
+    [Test::EOF]
+    [Test::EOL]
+    [Test::Fixme]
+    [Test::Kwalitee::Extra]
+    [Test::MixedScripts]
+    [Test::NoTabs]
     [Test::ReportPrereqs]
+    [Test::TrailingSpace]
+    [Test::UnusedVars]
+
+    [Test::Perl::Critic]
+    critic_config = perlcritic.rc
+
+    [Test::TidyAll]
+    conf_file = tidyall.ini
 
     ; Build artifacts
 
     [MakeMaker]
+    eumm_version = 7.22
+
     [CPANFile]
     [MetaYAML]
     [MetaJSON]
@@ -124,6 +141,7 @@ her distributions. It's roughly equivalent to:
     [Git::Commit]
 
     [Git::CommitBuild]
+    branch =
     release_branch = releases
     multiple_inheritance = 1
 
@@ -155,7 +173,35 @@ her distributions. It's roughly equivalent to:
 
 - `mb_class`
 
-    Passed to `ModuleBuild` plugin.
+    Specifies the Module::Build subclass to use when generating
+    `Build.PL`. This value is passed to the
+    [Dist::Zilla::Plugin::ModuleBuild](https://metacpan.org/pod/Dist%3A%3AZilla%3A%3APlugin%3A%3AModuleBuild) plugin.
+
+    This option is only applicable when `builder` is set to
+    `ModuleBuild`. It is ignored when using `MakeMaker`.
+
+    If not specified, the ModuleBuild plugin's default behavior
+    is used.
+
+        [@GEEKRUTH]
+        builder = ModuleBuild
+        mb_class = My::Builder
+
+- `eumm_version`
+
+    Specifies the minimum version of [ExtUtils::MakeMaker](https://metacpan.org/pod/ExtUtils%3A%3AMakeMaker)
+    required to configure the distribution. This value is passed
+    to the [Dist::Zilla::Plugin::MakeMaker](https://metacpan.org/pod/Dist%3A%3AZilla%3A%3APlugin%3A%3AMakeMaker) plugin.
+
+    This option is only applicable when `builder` is set to
+    `MakeMaker`, which is the default builder for this bundle.
+    It is ignored when using `ModuleBuild`.
+
+    If not specified, the MakeMaker plugin's default behavior
+    is used.
+
+        [@GEEKRUTH]
+        eumm_version = 7.22    ; the default
 
 - `dev_branch`
 
@@ -165,7 +211,7 @@ her distributions. It's roughly equivalent to:
 
 - `release_branch`
 
-    Branch on which the CPAN images are commited.
+    Branch on which the CPAN images are committed.
 
     Defaults to `releases`.
 
@@ -175,17 +221,17 @@ her distributions. It's roughly equivalent to:
 
 - `upstream`
 
-    The name of the upstream repo. 
+    The name of the upstream repo.
 
     Defaults to `origin`.
 
 # ACKNOWLEDGEMENT
 
-There is much shameless plagarism here from the work of Yanick Champoux. He never seems to complain.
+There is much shameless plagiarism here from the work of Yanick Champoux (CPAN: [YANICK](https://metacpan.org/author/YANICK)). He never seems to complain.
 
 # AUTHOR
 
-D Ruth Holloway <ruth@hiruthie.me>
+D Ruth Holloway <cpan@hiruthie.me>
 
 # COPYRIGHT AND LICENSE
 

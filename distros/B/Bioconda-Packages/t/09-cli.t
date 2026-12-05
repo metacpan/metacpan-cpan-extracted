@@ -4,6 +4,7 @@ use Test::More;
 use File::Temp qw(tempdir);
 use File::Spec;
 use FindBin qw($Bin);
+use IPC::Open3;
 use JSON::PP;
 use Bioconda::Packages::DB;
 
@@ -46,11 +47,18 @@ Bioconda::Packages::DB->save($dbf, {
 });
 
 # Run the CLI; returns (stdout+stderr, exit_code). The bin adds ../lib itself
-# via FindBin, so we only need to pass --db.
+# via FindBin, so we only need to pass --db. We spawn the child directly with a
+# list (no shell), so argument quoting is irrelevant and this works the same on
+# Windows (cmd.exe) as on Unix shells. stderr is merged into stdout by handing
+# open3 the same pre-declared handle for CHLD_OUT and CHLD_ERR (the 2>&1 above).
 sub run_cli {
     my @args = @_;
-    my $cmd = join ' ', map { "'$_'" } ($^X, $bin, '--db', $dbf, @args);
-    my $out = qx($cmd 2>&1);
+    my $rdr;  # must be pre-declared to share it as the merged out+err handle
+    my $pid = open3(my $wtr, $rdr, $rdr, $^X, $bin, '--db', $dbf, @args);
+    close $wtr;
+    my $out = do { local $/; <$rdr> };
+    $out = '' unless defined $out;
+    waitpid($pid, 0);
     return ($out, $? >> 8);
 }
 

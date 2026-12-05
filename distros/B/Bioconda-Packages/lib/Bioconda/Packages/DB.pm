@@ -64,6 +64,23 @@ could be slotted in later without touching callers.
 our $DB_BASENAME    = 'bioconda-packages.json.gz';
 our @DB_CANDIDATES  = ('bioconda-packages.json.gz', 'bioconda-packages.json');
 
+# Decoding the ~17MB database dominates every CLI invocation: pure-Perl JSON::PP
+# takes ~6s, whereas an XS decoder (Cpanel::JSON::XS / JSON::XS) does it in a
+# fraction of that. Prefer an XS decoder when one is installed, but fall back to
+# the core JSON::PP so the distribution keeps working with zero non-core
+# dependencies. Only the read path is accelerated; save() stays on JSON::PP to
+# keep the shipped database byte-for-byte reproducible. The chosen decoder is
+# cached (it is reused when a long-lived process loads more than one database).
+my $JSON_DECODER;
+sub _decoder {
+    return $JSON_DECODER if $JSON_DECODER;
+    $JSON_DECODER =
+         eval { require Cpanel::JSON::XS; Cpanel::JSON::XS->new->utf8 }
+      || eval { require JSON::XS;         JSON::XS->new->utf8         }
+      || JSON::PP->new->utf8;
+    return $JSON_DECODER;
+}
+
 =head2 locate_db
 
     my $path = Bioconda::Packages::DB->locate_db;
@@ -147,7 +164,7 @@ sub load {
         close $fh;
     }
 
-    my $data = eval { JSON::PP->new->utf8->decode($json) };
+    my $data = eval { _decoder()->decode($json) };
     croak "Database '$path' is not valid JSON: $@" if $@;
     croak "Database '$path' has no 'packages' section"
         unless ref $data eq 'HASH' && ref $data->{packages} eq 'HASH';

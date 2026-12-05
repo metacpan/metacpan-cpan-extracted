@@ -20,7 +20,7 @@ use warnings;
 use Carp;
 use Readonly;
 
-use version; our $VERSION = version->declare('0.004.3');
+use version; our $VERSION = version->declare('0.005.0');
 
 Readonly::Scalar my $DEFAULT_SENDMAIL => '/usr/sbin/sendmail';
 
@@ -33,6 +33,10 @@ Readonly::Scalar my $CRLF => "\r\n";
 =head1 NAME
 
 Web::VWF::Mail - send mail through sendmail(1), DKIM signed when configured
+
+=head1 VERSION
+
+Version 0.005.0
 
 =head1 SYNOPSIS
 
@@ -192,7 +196,9 @@ sub close {
 	my $message = $self->_sign($self->{'buffer'});
 
 	open(my $fh, '|-', $self->{'sendmail'}, '-t', '-f', $self->{'from'}) or do {
-		Carp::carp('Cannot run ', $self->{'sendmail'}, ': ', $!);
+		# "$!" copies the reason now: passed bare, it is an alias that carp's own
+		# work clears before the message is put together
+		Carp::carp('Cannot run ', $self->{'sendmail'}, ': ', "$!");
 		return $self->{'status'} = 0;
 	};
 
@@ -245,12 +251,15 @@ sub _sign {
 		return $signed;
 	}
 
-	$signer->PRINT($signed);
-	$signer->CLOSE;
-
-	my @signatures = $signer->signatures();
+	# The key is only parsed when it is first used, so a corrupt one dies here
+	# rather than in new()
+	my @signatures = eval {
+		$signer->PRINT($signed);
+		$signer->CLOSE;
+		$signer->signatures();
+	};
 	if(!@signatures) {
-		warn "DKIM signing produced no signature; sending unsigned\n";
+		warn 'DKIM signing produced no signature', ($@ ? ": $@" : ''), "; sending unsigned\n";
 		return $signed;
 	}
 

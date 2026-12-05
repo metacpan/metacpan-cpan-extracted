@@ -41,14 +41,14 @@ WriteMakefile(
             },
         },
         provides       => {
-            q{DBD::ClickHouse}         => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.11} },
-            q{DBD::ClickHouse::dr}     => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.11} },
-            q{DBD::ClickHouse::db}     => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.11} },
-            q{DBD::ClickHouse::st}     => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.11} },
-            q{DBD::ClickHouse::Format} => { file => q{lib/DBD/ClickHouse/Format.pm},  version => q{0.11} },
-            q{DBD::ClickHouse::HTTP}   => { file => q{lib/DBD/ClickHouse/HTTP.pm},    version => q{0.11} },
-            q{DBD::ClickHouse::Parser} => { file => q{lib/DBD/ClickHouse/Parser.pm},  version => q{0.11} },
-            q{DBD::ClickHouse::Types}  => { file => q{lib/DBD/ClickHouse/Types.pm},   version => q{0.11} },
+            q{DBD::ClickHouse}         => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.12} },
+            q{DBD::ClickHouse::dr}     => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.12} },
+            q{DBD::ClickHouse::db}     => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.12} },
+            q{DBD::ClickHouse::st}     => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.12} },
+            q{DBD::ClickHouse::Format} => { file => q{lib/DBD/ClickHouse/Format.pm},  version => q{0.12} },
+            q{DBD::ClickHouse::HTTP}   => { file => q{lib/DBD/ClickHouse/HTTP.pm},    version => q{0.12} },
+            q{DBD::ClickHouse::Parser} => { file => q{lib/DBD/ClickHouse/Parser.pm},  version => q{0.12} },
+            q{DBD::ClickHouse::Types}  => { file => q{lib/DBD/ClickHouse/Types.pm},   version => q{0.12} },
         },
         # Internal helper classes inside HTTP.pm (no $VERSION of their own).
         no_index       => {

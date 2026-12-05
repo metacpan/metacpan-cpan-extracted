@@ -1,12 +1,13 @@
 #! /usr/bin/env perl
 # PODNAME: cpangit-add
-our $VERSION = '0.010'; # VERSION
+our $VERSION = '0.011'; # VERSION
 # ABSTRACT: import CPAN packages to local CPAN trees
 
 use v5.36;
 use FindBin;
 BEGIN { push @INC, "$FindBin::RealBin/../lib" if -f "$FindBin::RealBin/../dist.ini" }
 use CPAN::InGit;
+use CPAN::InGit::TerminalEscape;
 use Getopt::Long;
 use Pod::Usage;
 use Log::Any::Adapter 'Stdout', log_level => 'info';
@@ -18,10 +19,16 @@ GetOptions(
    'git-dir=s'  => \(my $git_dir= $ENV{GIT_DIR} // '.'),
    'branch=s'   => \my $branch_name,
    'local'      => \my $local,
+   'allowed-upstreams:s' => sub { CPAN::InGit->update_allowed_upstreams($_[1]) },
+   'max-files=i'      => \$CPAN::InGit::MutableTree::archive_limits{max_files},
+   'max-total-size=s' => sub { $CPAN::InGit::MutableTree::archive_limits{max_total_size}= CPAN::InGit::_parse_size($_[1]) },
+   'max-file-size=s'  => sub { $CPAN::InGit::MutableTree::archive_limits{max_file_size}= CPAN::InGit::_parse_size($_[1]) },
    'verbose|v'  => sub { ++$log_level },
    'quiet|q'    => sub { --$log_level if $log_level },
    'help'       => sub { pod2usage(1) },
 ) && @ARGV or pod2usage(2);
+# Names and contents from distributions could contain terminal control sequences
+CPAN::InGit::TerminalEscape->apply(\*STDOUT, \*STDERR);
 pod2usage(2) if $local && @ARGV != 1;
 
 Log::Any::Adapter->set('Stdout', log_level => $log_level);
@@ -101,12 +108,14 @@ while (!$local && @ARGV) {
 
    if ($local) {
       my ($name)= @ARGV;
+      my $is_module= $name =~ /\A\w+(?:::\w+)*\z/ && !-f $name;
+      my $bytes= $is_module? undef : slurp($name);
       my $path;
-      if ($name =~ /\A\w+(?:::\w+)*\z/ && !-f $name) {
-         $path= $atree->localize_module($name);
-      } else {
-         $path= $atree->add_local_dist($name, \slurp($name));
-      }
+      eval {
+         $path= $is_module? $atree->localize_module($name) : $atree->add_local_dist($name, \$bytes);
+         1;
+      } or die "$@"
+         ."Unreferenced intermediate data can be purged with 'git gc --prune=now'\n";
       $atree->commit("Import $path for local changes") unless $atree->use_workdir;
    } else {
       my %imported_dists;
@@ -175,11 +184,38 @@ will be resolved by the usual means, possibly using a distribution that was
 already indexed in this branch under a different author.  The action fails
 if the local-author distribution directory already exists.
 
+The archive is streamed into the repository's object storage before anything is added to the
+branch, so if it fails (for instance by exceeding one of the limits below) the objects already
+stored are unreferenced.  C<git gc> eventually removes them, or C<git gc --prune=now> right
+away.
+
+=item --allowed-upstreams=URL1,URL2,...
+
+=item --allowed-upstreams=+URL1,URL2,...
+
+The upstream URLs which mirror branches may download from.  The default is the public CPAN by
+https (www.cpan.org, cpan.org, cpan.metacpan.org and backpan.perl.org).  The list replaces the
+default, unless it begins with C<+>, in which case the URLs are added to it.  An empty list
+prevents downloading from any upstream.  The C<upstream_url> of a mirror is configured in its
+branch, which might have come from someone else's repository, so this lets you decide which
+hosts may be contacted.  (see L<CPAN::InGit/allowed_upstreams>)
+
+=item --max-files=COUNT
+
+=item --max-total-size=SIZE
+
+=item --max-file-size=SIZE
+
+Limits for unpacking a distribution archive: the number of files, the total uncompressed size,
+and the size of the largest file.  SIZE is a number of bytes with an optional suffix of C<K>,
+C<M> or C<G>.  C<0> means no limit.  The defaults are 40000 files, 200M total, and 30M per
+file.  (see L<CPAN::InGit::MutableTree/import_from_archive>)
+
 =back
 
 =head1 VERSION
 
-version 0.010
+version 0.011
 
 =head1 AUTHOR
 

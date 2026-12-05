@@ -5,15 +5,15 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '2.1.0';
+our $VERSION = '2.2.0';
 
 our @FLAGS = qw(
-    is_vpn is_tor is_relay is_resproxy is_dcproxy is_mobproxy is_pubproxy is_hosting is_cdn
+    is_vpn is_tor is_relay is_resproxy is_dcproxy is_mobproxy is_ispproxy is_pubproxy is_hosting is_cdn
     is_bot is_anycast is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent
 );
 # Each flag's detail: an object, or for Web IP a list of the web servers found.
 our @DETAILS = qw(
-    vpn tor relay resproxy dcproxy mobproxy pubproxy hosting cdn bot carrier satellite ssh smtp
+    vpn tor relay resproxy dcproxy mobproxy ispproxy pubproxy hosting cdn bot carrier satellite ssh smtp
     web dns_resolver bittorrent
 );
 # Where the address is and who holds it, copied as served: objects, and the
@@ -33,13 +33,13 @@ our %MEMBERS = (
     whois => [qw(id name org country status source domain abuse_email asn)],
     rwhois => [qw(id name country source domain abuse_email)],
 );
-# On answers to a key, and so never on a bogon's or a keyless answer: false while
-# the answer has every field, true once the organization's allowance is used (a free
-# key's full answers for the UTC day, a paid key's quota or overage cap) and the
-# answer has the basics. A true one raises quota_exceeded from the client.
+# False on every answer the API serves, and never on a bogon's. A key past its
+# organization's quota, or a paid key's overage cap, is refused with a 429 rather
+# than answered; the member stays for the clients that read it. A true one raises
+# quota_exceeded from the client.
 our @MARKERS = qw(cap_reached);
 # What the user agent sent with the lookup names, and whether the address bears
-# it out: on an answer with every field to a lookup that sent one, and on no
+# it out: on an answer on the Data plan to a lookup that sent one, and on no
 # other, so never on a bogon's.
 our @VERDICTS = qw(user_agent);
 
@@ -116,7 +116,7 @@ InternetData::Result - what an address lookup answers
     $result->is_anycast;            # 0
     $result->location->{country};   # the ISO 3166 country code
     $result->asn->{name};           # who runs the announcing network
-    ($result->company // {})->{name};   # who holds the address, on a paid plan or a free key's full answers
+    ($result->company // {})->{name};   # who holds the address, on the Data plan
 
     $result->is_hosting;            # 1, 0, or undef when your plan omits it
     $result->is_hosting // 0;       # read an absent field as false
@@ -155,18 +155,25 @@ itself without a request.
 
 =head2 is_tor, is_relay, is_anycast
 
-On every answer, with a key or without one: C<1> or C<0>.
+On every answer: C<1> or C<0>.
 
 =head2 is_vpn, is_resproxy, is_dcproxy, is_mobproxy, is_pubproxy, is_hosting, is_cdn
 
 The paid flags: C<1>, C<0>, or C<undef> when your plan omits the field.
 
+=head2 is_ispproxy
+
+On the Data plan: C<1>, C<0>, or C<undef> on an answer of the basics, which does
+not carry it. An ISP proxy is a proxy server in a datacenter, on address space an
+internet service provider registers or announces, so you can treat it apart from
+a datacenter proxy (C<is_dcproxy>).
+
 =head2 is_bot, is_carrier, is_satellite, is_ssh, is_smtp, is_web, is_dns_resolver, is_bittorrent
 
-On a paid plan or a free key's full answers: C<1>, C<0>, or C<undef> on an answer
-of the basics, which does not carry them.
+On the Data plan: C<1>, C<0>, or C<undef> on an answer of the basics, which does
+not carry them.
 
-=head2 vpn, tor, relay, resproxy, dcproxy, mobproxy, pubproxy, hosting, cdn, bot, carrier, satellite, ssh, smtp, web, dns_resolver, bittorrent
+=head2 vpn, tor, relay, resproxy, dcproxy, mobproxy, ispproxy, pubproxy, hosting, cdn, bot, carrier, satellite, ssh, smtp, web, dns_resolver, bittorrent
 
 The detail behind each flag, as plain hash references (C<web> an array reference
 of the web servers found), or C<undef> when your plan omits them. The basics
@@ -174,20 +181,24 @@ answer C<tor> and C<relay>; a paid plan answers them all. C<bot> names whose
 bot uses the address (C<provider>, C<provider_name>), its bots as their user
 agents name them (C<agents>), what they do (C<categories>) and whether the
 operator vouches for the address (C<verified>, C<identity>, C<verified_by>).
+C<ispproxy> names the proxy network where one is known (C<provider>,
+C<provider_name>), the first and last day it was listed (C<first_seen>,
+C<last_seen>) and how sure we are (C<confidence>: C<high>, C<medium> or C<low>,
+and a value the API adds later as served); it carries no hit counts, and is
+empty when C<is_ispproxy> is false.
 
 =head2 location, asn, hostname
 
-On every answer, with a key or without one. C<location> and C<asn> are plain hash
-references whose paid members are absent on the basics: C<location> carries the
-country there and the city, coordinates and the rest on a paid plan or a free
-key's full answers, and C<asn> its C<type> likewise. C<hostname> is the reverse-DNS
-name, an empty string where there is none.
+On every answer. C<location> and C<asn> are plain hash references whose paid
+members are absent on the basics: C<location> carries the country there and the
+city, coordinates and the rest on the Data plan, and C<asn> its C<type> likewise.
+C<hostname> is the reverse-DNS name, an empty string where there is none.
 
 =head2 company, abuse
 
-The company that uses the address and where to report abuse from it, on a paid
-plan or a free key's full answers, as plain hash references, or C<undef> on an
-answer of the basics, which does not carry them: C<has('company')> says which.
+The company that uses the address and where to report abuse from it, on the Data
+plan, as plain hash references, or C<undef> on an answer of the basics, which
+does not carry them: C<has('company')> says which.
 A served one always carries C<name> and C<domain>, or C<email>, and the rest of
 each is a paid member as inside C<location>. A bogon's carries every member
 empty.
@@ -209,8 +220,8 @@ beside it, until the next major release.
 
 What the user agent sent with the lookup names, and whether the address bears it
 out, as a plain hash reference, or C<undef> on an answer that does not carry it:
-one to a lookup that sent no C<user_agent>, one without every field, and a
-bogon's, which is answered locally. It carries C<agent> (the agent the user agent
+one to a lookup that sent no C<user_agent>, one on a free key, and a bogon's,
+which is answered locally. It carries C<agent> (the agent the user agent
 names, such as C<Googlebot> or C<Chrome>, C<Unknown> where it names none),
 C<kind> (C<browser>, C<inapp>, C<automation>, C<bot>, C<ai-bot>, C<http-client>
 or C<unknown>) and C<verdict>: C<verified> when the agent's operator vouches for
@@ -224,10 +235,10 @@ confirm, and C<not_bot> for a browser, an app or a script.
 
 =head2 cap_reached
 
-On answers to a key only: C<0> while the answer has every field, C<1> once its
-organization's allowance is used (a free key's full answers for the UTC day, a
-paid key's quota or overage cap) and the answer has the basics, and C<undef> on
-any other answer. The client never returns a C<1>: the call dies with a
+On every answer, C<0>: a key past its organization's quota, or a paid key's
+overage cap, is refused with a C<429> rather than answered, and the member stays
+for the clients that read it. C<undef> on an answer that does not carry it, a
+bogon's included. The client never returns a C<1>: the call dies with a
 C<quota_exceeded> L<InternetData::Error> whose C<result> is this answer.
 
 =head2 has($field)

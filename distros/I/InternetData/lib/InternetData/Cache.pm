@@ -6,7 +6,7 @@ use warnings;
 use Scalar::Util ();
 use Time::HiRes ();
 
-our $VERSION = '2.1.0';
+our $VERSION = '2.2.0';
 
 # A node is [key, value, expires_at, older, newer]. The hash finds a node, the
 # links order them by recency, so a get, a set and an eviction are each O(1). A
@@ -14,7 +14,7 @@ our $VERSION = '2.1.0';
 # single insert.
 use constant { KEY => 0, VALUE => 1, EXPIRES => 2, OLDER => 3, NEWER => 4 };
 
-# The longest an answer with `cap_reached` (a key past its allowance: the basics) is held, in seconds.
+# The longest an answer with `cap_reached` true is held, in seconds.
 use constant REDUCED_TTL => 60;
 
 sub new {
@@ -69,8 +69,8 @@ sub expiry {
     return $node ? $node->[EXPIRES] : undef;
 }
 
-# A capped answer, the basics for a key past its allowance, ends with an upgrade, a
-# raised cap or a new window, so it stays a minute at most rather than the TTL. It
+# A capped answer ends with an upgrade, a raised overage cap or a new window, so it
+# stays a minute at most rather than the TTL. It
 # is still cached, or a busy process would send every repeat of an address to the
 # API, and each hit raises again.
 sub _life_of {

@@ -92,5 +92,5 @@ $r->dispatch('q{one,two}');
 like $r->source, qr/future "one", "two";\ns triple return 3 \* shift;\nq\{one,two\};\n/, 'AUTO stores unmarked syntax verbatim apart from the usual semicolon';
 $r->dispatch('100 E a words one, two');
 like $r->source, qr/\nE a words one, two;\n/, 'numbered source is never rewritten even when it resembles shorthand';
-capture { $r->dispatch('A0') };
+capture { $r->dispatch('AAAA') };
 done_testing;

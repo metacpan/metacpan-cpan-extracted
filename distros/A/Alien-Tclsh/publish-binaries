@@ -1,0 +1,50 @@
+#!/opt/bin/perl
+
+use strict;
+use warnings;
+use Digest::SHA ();
+use ExtUtils::Manifest ();
+use File::Copy ();
+use File::Temp ();
+
+my $check = @ARGV == 1 && $ARGV[0] eq "--check";
+!@ARGV || $check or die "Usage: perl publish-binaries [--check]\n";
+
+my $destination = "kaos:/var/www/alien-tclsh.schmorp.de/alien-tclsh/";
+
+my $inventory = require "./binaries.pl";
+my ($major) = split /\./, $inventory->{version};
+my $manifest = ExtUtils::Manifest::maniread ();
+my $tmp = File::Temp::tempdir (CLEANUP => 1);
+
+# Only the nonbundled binaries are published; no mutable version index.
+for my $platform (sort keys %{ $inventory->{binaries} }) {
+   my $digest = $inventory->{binaries}{$platform};
+   my $name = "alien-tclsh$major-$platform-$digest";
+
+   next if exists $manifest->{"prebuilt/$name"} || exists $manifest->{"prebuilt/$name.gz"};
+
+   open my $fh, "<:raw", "wwwdist/$name" or die "wwwdist/$name: $!\n";
+   Digest::SHA->new (384)->addfile ($fh)->hexdigest eq $digest
+      or die "wwwdist/$name: SHA-384 mismatch\n";
+   close $fh;
+
+   File::Copy::copy ("wwwdist/$name", "$tmp/$name") or die "copy $name: $!\n";
+   system "pigz", "-11", "-n", "--", "$tmp/$name"
+      and die "pigz $name failed\n";
+
+   print "$name.gz\n";
+}
+
+# Redistribution notices are still subject to the author's review.
+if ($check) {
+   print "Compression check only; no files uploaded.\n";
+} else {
+   -f "licenses/VERIFIED" or die "Review redistribution notices and create licenses/VERIFIED before publishing\n";
+
+   # remove CVS metadata, but retain historical binaries and notices
+   system "rsync", "-rcpv", "--chmod=F644,D755",
+      "--exclude=CVS/", "--delete-excluded", "--filter=R CVS/***", "--filter=P *",
+      "$tmp/", "licenses", $destination
+      and die "rsync failed\n";
+}

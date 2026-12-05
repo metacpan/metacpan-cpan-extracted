@@ -82,7 +82,7 @@ Developer Dashboard - a home for day-to-day development
 
 =head1 VERSION
 
-6.35
+6.36
 
 =head1 INTRODUCTION
 
@@ -664,6 +664,10 @@ Helper sessions show a Logout link in the page chrome. Logging out removes both
 the helper session and that helper account. Helper page views also show the
 helper username in the top-right chrome instead of the local system account.
 Exact-loopback admin requests do not show a Logout link.
+
+=head1 SECURITY
+
+Security-sensitive changes require the OWASP ASVS 5.0 review and a cross-check against the OWASP Top 10, alongside repository security checks.
 
 =head1 SEE ALSO
 

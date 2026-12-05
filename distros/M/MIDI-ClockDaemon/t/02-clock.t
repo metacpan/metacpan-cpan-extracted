@@ -61,7 +61,7 @@ sub run_worker ($port, $ticks, $stop, %args) {
     return ($c, $fake, \@log);
 }
 
-subtest 'daemon broadcasts consecutive ticks' => sub {
+subtest broadcast => sub {
     my $listener = IO::Socket::INET->new(
         LocalAddr => '127.0.0.1',
         LocalPort => $port{daemon},
@@ -87,7 +87,7 @@ subtest 'daemon broadcasts consecutive ticks' => sub {
     is_deeply \@ticks, [ 0 .. $#ticks ], 'ticks are 0, 1, 2, ... with none missing';
 };
 
-subtest 'worker runs the callback and sends MIDI clock' => sub {
+subtest callback => sub {
     my ($c, $fake, $log) = run_worker($port{worker}, [ 0 .. 4 ], sub ($loop) { $loop->stop });
 
     is_deeply [ map { $_->[1] } @$log ], [ 0 .. 4 ], 'callback saw every tick in order';
@@ -95,7 +95,7 @@ subtest 'worker runs the callback and sends MIDI clock' => sub {
     is $fake->count('clock'), 5, 'one MIDI clock per tick';
 };
 
-subtest 'send_clock => 0 sends no MIDI clock' => sub {
+subtest send_clock => sub {
     my ($c, $fake, $log) = run_worker(
         $port{quiet}, [ 0 .. 2 ], sub ($loop) { $loop->stop }, send_clock => 0,
     );
@@ -104,7 +104,7 @@ subtest 'send_clock => 0 sends no MIDI clock' => sub {
     is $fake->count('clock'), 0, 'no MIDI clock';
 };
 
-subtest 'SIGINT panics the MIDI port and stops the worker' => sub {
+subtest SIGINT => sub {
     plan skip_all => 'no POSIX signals on this platform' if $^O eq 'MSWin32';
 
     my ($c, $fake, $log) = run_worker(

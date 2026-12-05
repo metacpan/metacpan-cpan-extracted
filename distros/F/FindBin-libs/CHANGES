@@ -1,3 +1,24 @@
+-   5.5.5 Fri Dec  4 09:58:14 EST 2026
+
+    Examples only, no change to the modules.
+
+    New examples:
+        symlink_paths       $Bin_l and $Bin_p through directory and
+                            file symlinks
+        find_app_conf       nearest etc/app.conf (FindBin::Files)
+        find_prog_conf      nearest etc/<program>.conf
+        merge_app_conf      every app.conf, nearer files override
+        find_project_root   project root from the nearest .git/config
+        project_roots       sub-project or main project (FindBin::libs)
+        test_lib_dirs       lib dirs a test in t/NN-group/ gets
+        test_fixture        t/etc/tests.yaml from outside of t/ (dir=t)
+        dangling_conf       config symlinks to missing files (nostrict)
+        ignore_dirs         ignore= and noignore
+
+    p5run passes its arguments to the program it runs.
+
+    The examples start perl with /usr/bin/env (was /bin/env).
+
 -   5.5.4 Thu Dec  3 15:13:23 EST 2026
 
     Tests on perls before v5.40 no longer write into the build

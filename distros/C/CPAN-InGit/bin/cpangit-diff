@@ -1,12 +1,13 @@
 #! /usr/bin/env perl
 # PODNAME: cpangit-diff
-our $VERSION = '0.010'; # VERSION
+our $VERSION = '0.011'; # VERSION
 # ABSTRACT: compare two CPAN distributions, for reviewing an upgrade
 
 use v5.36;
 use FindBin;
 BEGIN { push @INC, "$FindBin::RealBin/../lib" if -f "$FindBin::RealBin/../dist.ini" }
 use CPAN::InGit;
+use CPAN::InGit::TerminalEscape;
 use CPAN::InGit::DistTree;
 use Getopt::Long;
 use Pod::Usage;
@@ -30,12 +31,15 @@ GetOptions(
    'context=i'         => \my $context,
    'max-patch-size=i'  => \my $max_patch_size,
    'fetch!'            => \(my $fetch= 1),
+   'allowed-upstreams:s' => sub { CPAN::InGit->update_allowed_upstreams($_[1]) },
    'verbose|v'         => sub { ++$log_level },
    'quiet|q'           => sub { --$log_level if $log_level },
    'help'              => sub { pod2usage(1) },
 ) && (@ARGV == 1 || @ARGV == 2) or pod2usage(2);
 $format eq 'text' || $format eq 'json' or pod2usage("Unknown format '$format'");
 
+# Names and contents from distributions could contain terminal control sequences
+CPAN::InGit::TerminalEscape->apply(\*STDOUT, \*STDERR);
 Log::Any::Adapter->set('Stderr', log_level => $log_level);
 
 my $module_name= qr/\A\w+(?:::\w+)*\z/;
@@ -110,7 +114,6 @@ my $module_name= qr/\A\w+(?:::\w+)*\z/;
       (defined $context? ( context_lines => $context ) : ()),
       (defined $max_patch_size? ( max_patch_size => $max_patch_size ) : $full? ( max_patch_size => 0 ) : ()),
    );
-   binmode STDOUT, ':raw';
    my $out= $format eq 'json'? JSON::PP->new->utf8->canonical->pretty->encode($report)
           : CPAN::InGit::DistTree->format_comparison($report, patch => !$stat);
    utf8::encode($out) if $format ne 'json';
@@ -212,6 +215,17 @@ Number of unchanged lines to show around each change.  Default 3.
 
 Omit the diff of any file whose diff is larger than this.  Default 200000; 0 for no limit.
 
+=item --allowed-upstreams=URL1,URL2,...
+
+=item --allowed-upstreams=+URL1,URL2,...
+
+The upstream URLs which mirror branches may download from.  The default is the public CPAN by
+https (www.cpan.org, cpan.org, cpan.metacpan.org and backpan.perl.org).  The list replaces the
+default, unless it begins with C<+>, in which case the URLs are added to it.  An empty list
+prevents downloading from any upstream.  The C<upstream_url> of a mirror is configured in its
+branch, which might have come from someone else's repository, so this lets you decide which
+hosts may be contacted.  (see L<CPAN::InGit/allowed_upstreams>)
+
 =item --no-fetch
 
 Never download a distribution.  By default, a distribution listed by a mirror branch but not
@@ -233,7 +247,7 @@ distribution could not be found or read.
 
 =head1 VERSION
 
-version 0.010
+version 0.011
 
 =head1 AUTHOR
 

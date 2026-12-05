@@ -1,6 +1,30 @@
 Revision history for Dist-Zilla-PluginBundle-GEEKRUTH
 
-4.0101    2026-11-30 12:31:31-05:00 America/New_York
+5.0100    2026-12-05 00:28:18-05:00 America/New_York
+ [MINOR]
+ - Grumble, Grumble.   undef != ''
+
+ [STATISTICS]
+ - code churn: 2 files changed, 3 insertions(+), 1 deletion(-)
+
+5.0001 2026-12-05T00:23:35-05:00 America/New_York
+ [BUG FIXES]
+ - Fix improperly-nested items
+
+ [DOCUMENTATION]
+ - Change email address
+
+ [STATISTICS]
+ - code churn: 3 files changed, 11 insertions(+), 1 deletion(-)
+
+5.0000 2026-12-04T23:22:12-05:00 America/New_York
+ [MAJOR]
+ - Bunch of new test modules, new Critic and Perltidy configs.
+
+ [STATISTICS]
+ - code churn: 11 files changed, 490 insertions(+), 296 deletions(-)
+
+4.0101 2026-11-30T12:31:31-05:00 America/New_York
  [BUG FIXES]
  - "releases", not "release"!
 

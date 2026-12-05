@@ -18,12 +18,12 @@ Requires Perl 5.22 or newer. [Mojolicious](https://metacpan.org/dist/Mojolicious
 
 ## Usage
 
-**No API key needed to try it.** Without one a lookup answers the basics: `ip`, `is_bogon`, the Tor, relay and anycast flags, `location` to the country, `asn` and `hostname`. A free key answers more: every field on its organization's first lookups each UTC day, then the basics, which a lookup raises as `quota_exceeded` ([When your lookups run out](#when-your-lookups-run-out)). `company` and `abuse`, the address's company and its abuse contact, are a free key's full answers' or a paid plan's, and absent without them.
+**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup raises `quota_exceeded` until the quota resets ([When your quota is spent](#when-your-quota-is-spent)). The Data plan answers every field, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
 
 ```perl
 use InternetData;
 
-my $client = InternetData->new;
+my $client = InternetData->new(api_key => $ENV{INTERNETDATA_API_KEY});
 
 my $result = $client->lookup('146.70.116.130');
 print $result->asn->{name};          # who runs the announcing network
@@ -31,24 +31,24 @@ print $result->location->{country};  # the ISO 3166 country code
 print $result->is_anycast;           # 0
 ```
 
-### With an API key
+### Every field
 
-A paid plan answers every field: the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags as well, the detail behind each flag, the city and coordinates, WHOIS and RWHOIS, the domains hosted on the address (`reverse_ip`), `company` and `abuse`, and `user_agent`, the verdict on a user agent you send with a lookup. Its quotas differ only in how many lookups they include. A free key answers every field on its organization's first lookups each UTC day, then the basics, which a lookup raises as `quota_exceeded`. Create a key in the [console](https://app.internetdata.io), then pass it in:
+The Data plan answers every field: the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags as well, the detail behind each flag, the city and coordinates, WHOIS and RWHOIS, the domains hosted on the address (`reverse_ip`), `company` and `abuse`, and `user_agent`, the verdict on a user agent you send with a lookup. A free key's answer leaves each of them out:
 
 ```perl
-my $client = InternetData->new(api_key => $ENV{INTERNETDATA_API_KEY});
-
 my $result = $client->lookup('146.70.116.130');
-print $result->is_vpn;                # 1, on a paid plan
-print $result->vpn->{provider_name};  # Mullvad, on a paid plan
-print $result->location->{city};      # Vienna, on a paid plan
-print $result->company->{name};       # M247 LTD Vienna Infrastructure, on a paid plan
-print $result->abuse->{email};        # where to report abuse from the address, on a paid plan
+print $result->is_vpn;                # 1, on the Data plan
+print $result->vpn->{provider_name};  # Mullvad, on the Data plan
+print $result->location->{city};      # Vienna, on the Data plan
+print $result->company->{name};       # M247 LTD Vienna Infrastructure, on the Data plan
+print $result->abuse->{email};        # where to report abuse from the address, on the Data plan
 ```
+
+`is_ispproxy` and `ispproxy` are on the Data plan too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy (`is_dcproxy`). `ispproxy` names the proxy network where one is known and how sure we are (`confidence`: `high`, `medium` or `low`), and is `{}` when `is_ispproxy` is false.
 
 ### Is that crawler who it says it is?
 
-Pass the `User-Agent` of the request you are deciding on, and with every field (a paid plan, or a free key's full answers) the answer says whose agent it names and whether this address bears that out:
+Pass the `User-Agent` of the request you are deciding on, and on the Data plan the answer says whose agent it names and whether this address bears that out:
 
 ```perl
 my $result = $client->lookup('66.249.66.1', user_agent => $request_user_agent);
@@ -58,7 +58,7 @@ print $result->user_agent->{agent};     # Googlebot
 my $answers = $client->lookup_batch(\@ips, user_agents => { '66.249.66.1' => $request_user_agent });
 ```
 
-`user_agent` is a hashref of `agent`, `kind` and `verdict`. `verdict` is `verified` where the agent's operator vouches for the address, `spoofed` where it does not, `unverifiable` for a bot nothing published can confirm, and `not_bot` for a browser, an app or a script. `my_ip` takes `user_agent` too. A batch's `user_agents` is keyed by each address as you list it, and an address with no agent, or an empty one, is looked up plainly. An answer with an agent is cached apart from the address's plain answer and from another agent's. The basics, a private address's answer and a lookup that sent none carry no `user_agent` (`undef`, and `has('user_agent')` is 0).
+`user_agent` is a hashref of `agent`, `kind` and `verdict`. `verdict` is `verified` where the agent's operator vouches for the address, `spoofed` where it does not, `unverifiable` for a bot nothing published can confirm, and `not_bot` for a browser, an app or a script. `my_ip` takes `user_agent` too. A batch's `user_agents` is keyed by each address as you list it, and an address with no agent, or an empty one, is looked up plainly. An answer with an agent is cached apart from the address's plain answer and from another agent's. A free key's answer, a private address's answer and a lookup that sent none carry no `user_agent` (`undef`, and `has('user_agent')` is 0).
 
 ### An AS or a domain
 
@@ -66,7 +66,7 @@ my $answers = $client->lookup_batch(\@ips, user_agents => { '66.249.66.1' => $re
 my $as = $client->lookup_asn(9009);
 print $as->name;        # M247 Europe SRL
 print $as->registry;    # ripe
-print $as->type;        # hosting, on a paid plan
+print $as->type;        # hosting, on the Data plan
 
 my $domain = $client->lookup_domain('example.com');
 print $domain->is_registered;   # 1
@@ -75,7 +75,7 @@ print $domain->has_mx;          # 1 or 0
 
 The AS number is sent as given, so `9009` and `'AS9009'` both work. Neither call is cached or batched, and `lookup_asn_p` and `lookup_domain_p` are the non-blocking forms. They return an `InternetData::AsnResult` and an `InternetData::DomainResult`, which read like a lookup's result. `lookup` takes an address alone, and refuses anything else as a `bad_request` before sending it.
 
-On a paid plan an AS's answer carries `reverse_asn` and a domain's carries `reverse_ip`, `reverse_ns`, `reverse_mx` and `company`, each a plain hash reference. `hosted_domains` is deprecated for `reverse_ip` on an address and `reverse_asn` on an AS, and `cohosted_domains` for `reverse_ip` on a domain: each is served as the same object and stays until the next major release.
+On the Data plan an AS's answer carries `reverse_asn` and a domain's carries `reverse_ip`, `reverse_ns`, `reverse_mx` and `company`, each a plain hash reference. `hosted_domains` is deprecated for `reverse_ip` on an address and `reverse_asn` on an AS, and `cohosted_domains` for `reverse_ip` on a domain: each is served as the same object and stays until the next major release.
 
 ### Your own address
 
@@ -84,7 +84,7 @@ my $result = $client->my_ip;
 print $result->ip;   # the address we saw this call come from
 ```
 
-Same answer `lookup` would give for that address, and the same cost against your allowance. It is deliberately not cached: which address you are is the whole question, and a machine that moves between networks would otherwise be told where it used to be.
+Same answer `lookup` would give for that address, and it counts against your organization's quota the same way. It is deliberately not cached: which address you are is the whole question, and a machine that moves between networks would otherwise be told where it used to be.
 
 ### Your plan and usage
 
@@ -93,10 +93,10 @@ my $acct = $client->my_entitlement;
 print $acct->{plan}{key};          # free
 print $acct->{plan}{name};         # Free, the name to show
 print $acct->{usage}{requests};    # 4
-print $acct->{usage}{window_end};  # when the allowance resets
+print $acct->{usage}{window_end};  # when the quota resets
 ```
 
-Usage counts against the anniversary of your subscription on a paid plan, not the calendar month and not the billing period; it is the same number a lookup is gated on. `hard_limit` is `undef` on an uncapped plan, which is not the same as zero.
+Usage counts against your organization's quota, from `window_start` to `window_end`: the same number a lookup is gated on. `hard_limit` is where answers stop (on the free plan, the quota); `undef` means never, the normal state of a paid plan with no overage cap, which is not the same as zero.
 
 `my_ip` returns an `InternetData::Result` like `lookup` does; `my_entitlement` returns the decoded hashref. `my_ip_p` and `my_entitlement_p` are the non-blocking forms.
 
@@ -119,9 +119,9 @@ for my $ip (keys %$answers) {
 
 Results are keyed by address, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own. Perl hashes carry no insertion order, so iterate your own list when order matters.
 
-An answer with the basics only, because your organization's lookups with every field are used up, is that address's value as a `quota_exceeded` error carrying the answer as `result`, and the batch still returns ([below](#when-your-lookups-run-out)).
+An address the API refused with a `429`, or whose chunk it refused, carries `quota_exceeded` as its value, and so does an address answered with `cap_reached` true (none does today), with the answer as `result`: the batch still returns ([below](#when-your-quota-is-spent)).
 
-There's no limit on how many addresses you pass. How many chunks are in flight at once, how many times a failed chunk is retried, and how long each attempt may take are configurable per call:
+You can pass any number of addresses. How many chunks are in flight at once, how many times a failed chunk is retried, and how long each attempt may take are configurable per call:
 
 ```perl
 my $answers = $client->lookup_batch(\@many_ips, concurrency => 4, retries => 4, timeout => 10);
@@ -132,7 +132,7 @@ my $answers = $client->lookup_batch(\@many_ips, concurrency => 4, retries => 4, 
 Address answers are cached by default, so repeat lookups of the same address are free:
 
 ```perl
-my $client = InternetData->new;
+my $client = InternetData->new(api_key => $ENV{INTERNETDATA_API_KEY});
 
 my $result = $client->lookup('146.70.116.130');   # API request
 my $again = $client->lookup('146.70.116.130');    # no API request, result was cached
@@ -141,11 +141,11 @@ my $again = $client->lookup('146.70.116.130');    # no API request, result was c
 You can change the default cache variables (max size, TTL in seconds) on initialization, or even disable it:
 
 ```perl
-my $client = InternetData->new(cache_size => 50_000, cache_ttl => 6 * 60 * 60);
-my $uncached = InternetData->new(cache_size => 0);
+my $client = InternetData->new(api_key => $key, cache_size => 50_000, cache_ttl => 6 * 60 * 60);
+my $uncached = InternetData->new(api_key => $key, cache_size => 0);
 ```
 
-A capped answer, the basics for a key past its allowance, is cached for 60 seconds at most, and each call it answers raises again: a busy capped address costs one request a minute, never one per call. The cache belongs to the client, never to the process. Two clients holding different keys are on different plans and entitled to different fields, so a shared cache would serve one of them the other's shape. Nothing else is cached: an AS or a domain answer, `my_ip`, `my_entitlement` and every database call go to the API each time.
+An answer with `cap_reached` true (none does today) is cached for 60 seconds at most, and each call it answers raises again: a busy address costs one request a minute, never one per call. The cache belongs to the client, never to the process. Two clients holding different keys are on different plans and entitled to different fields, so a shared cache would serve one of them the other's shape. Nothing else is cached: an AS or a domain answer, `my_ip`, `my_entitlement` and every database call go to the API each time.
 
 ### Private and reserved addresses
 
@@ -186,30 +186,30 @@ if (my $err = $@) {
 
 `kind` is one of `bad_request`, `unauthorized`, `forbidden`, `rate_limited`, `quota_exceeded`, `server_error` or `network`. `message` is a lookup refusal's explanation, or a database call's own result code, so a 403 from a download tells you whether it was `NOT_LICENSED`, `LICENSE_EXPIRED` or `IP_NOT_ALLOWED`, a call from an address the key or its organization does not allow.
 
-Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a 429 without `Retry-After` is `quota_exceeded`, which the library never retries: it is a lookup without a key past its address's allowance for the day, whose message says where a free key answers, or something in between, such as a proxy; a key past its organization's allowance gets the basics with `cap_reached` instead, which raises a `quota_exceeded` with status 200 and a `result` ([above](#when-your-lookups-run-out)). The database API has no quota, so you won't see `quota_exceeded` from it. Nothing else in the 4xx range is retried at all: a misspelled database ID is a 404, and asking for it three times gets the same answer three times.
+Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; a 429 without `Retry-After` is a spent quota, `quota_exceeded`, which the library never retries. An answer with `cap_reached` true (none does today) raises a `quota_exceeded` too, with status 200 and a `result` ([above](#when-your-quota-is-spent)). The database API has no quota, so you won't see `quota_exceeded` from it. Nothing else in the 4xx range is retried at all: a misspelled database ID is a 404, and asking for it three times gets the same answer three times.
 
-### When your lookups run out
+### When your quota is spent
 
-A key past its organization's allowance, a free key's lookups with every field for the UTC day or a paid key's quota or overage cap, still gets an answer: the basics, with `cap_reached` true, and not billed. The library never lets that run on unnoticed: `lookup`, `my_ip` with a key, `lookup_asn` and `lookup_domain` die with a `quota_exceeded` `InternetData::Error` whose `result` is that answer, so a catch still has the basics:
+The API answers a spent quota with a `429` without `Retry-After`: your organization's quota is spent (or a paid key's overage cap is reached), and it lasts until the quota resets, so the call dies with a `quota_exceeded` `InternetData::Error` and is never retried. An answer that carries `cap_reached` true (none does today) dies with the same kind and a `result`, so a lookup never runs on without the fields it was built on unnoticed: `lookup`, `my_ip`, `lookup_asn` and `lookup_domain` raise it, and a catch still has the answer:
 
 ```perl
 my $result = eval { $client->lookup('146.70.116.130') };
 if (my $err = $@) {
     die $err unless ref $err && $err->isa('InternetData::Error');
     die $err unless $err->kind eq 'quota_exceeded' && $err->result;
-    # This organization's lookups with every field are used up; this answer has the basics.
+    # An answer whose cap_reached is true, raised with the answer attached.
     $result = $err->result;
 }
 ```
 
-The error's `status` is 200, its `retryable` is 0 and the call is never retried. No option turns it off: catching it is the one way to carry on. A private address and a lookup without a key never raise it. In a batch the capped address's value is that error, and the `_p` twins of the single lookups reject with it.
+That error's `status` is 200, its `retryable` is 0 and the call is never retried; a `429` has status 429 and no `result`. No option turns it off: catching it is the one way to carry on. A private address never raises it. In a batch the address's value is that error, and the `_p` twins of the single lookups reject with it.
 
 ### Timeouts and retries
 
 Each attempt gives up after 30 seconds, and a transient failure is retried twice. Both can be changed for the client, and for a single call:
 
 ```perl
-my $client = InternetData->new(timeout => 10, retries => 4);
+my $client = InternetData->new(api_key => $key, timeout => 10, retries => 4);
 
 my $result = $client->lookup('146.70.116.130', timeout => 2.5, retries => 0);
 ```
@@ -364,14 +364,14 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-The basics leave out `is_vpn`, `is_hosting`, `is_cdn`, the four proxy flags and `is_bot`, `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, the detail behind them (`bot` says whose bot uses the address), `company` and `abuse`, and the paid members inside `location` and `asn`, such as `location->{city}`. A key's answer carries `cap_reached`, false while the answer has every field and true on one with the basics, which the call raises as `quota_exceeded`, so you read it only from that error's `result`. `user_agent` is there only when the lookup sent one, with every field. A field your plan does not include is absent, which never means "we checked and found nothing". Perl makes that easy to miss, since `undef` and `0` are both false.
+A free key's answers are the basics, which leave out `is_vpn`, `is_hosting`, `is_cdn`, the five proxy flags (`is_ispproxy` among them) and `is_bot`, `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, the detail behind them (`bot` says whose bot uses the address), `company` and `abuse`, and the paid members inside `location` and `asn`, such as `location->{city}`. Every answer carries `cap_reached`, which is always false and stays for the clients that read it; a true one is raised as `quota_exceeded`, so you read it only from that error's `result`. `user_agent` is there only when the lookup sent one, on the Data plan. A field your plan does not include is absent, which never means "we checked and found nothing". Perl makes that easy to miss, since `undef` and `0` are both false.
 
 ```perl
 if ($result->is_hosting // 0) { ... }          # absent counts as false
-if ($result->has('is_hosting')) { ... }        # is this field in my plan? Not without a key
-if ($result->has('company')) { ... }           # company and abuse are absent without a free key's full answers
+if ($result->has('is_hosting')) { ... }        # is this field in my plan? Not on a free key
+if ($result->has('company')) { ... }           # company and abuse are absent on a free key
 if (exists $result->location->{city}) { ... }  # and a member inside an object
-if ($result->has('cap_reached')) { ... }       # an answer to a key carries it, 0 here: a 1 raised
+if ($result->has('cap_reached')) { ... }       # every answer carries it, 0 here: a 1 raised
 ```
 
 ## Other Libraries

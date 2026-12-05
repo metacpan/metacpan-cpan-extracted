@@ -7,15 +7,17 @@ package Web::VWF::Display::index;
 use strict;
 use warnings;
 
-use version; our $VERSION = version->declare('0.004.3');
+use version; our $VERSION = version->declare('0.005.0');
 
 use Carp;
 use Web::VWF::Display;
-use Web::VWF::Utils qw(create_disc_cache);
 use Web::VWF::Mail;
-use String::Random;
 
 our @ISA = ('Web::VWF::Display');
+
+# How many messages each client address has sent.  A new page object is made for
+# every request, so the count must outlive the object or it never limits anyone.
+my %mailfrom;
 
 sub html {
 	my $self = shift;
@@ -28,16 +30,12 @@ sub html {
 	# state $allowed = {
 	my $allow = {
 		'person' => undef,
-		'action' => 'login',
-		'name' => undef,
 		'page' => 'index',
-		'password' => undef,
 		'lang' => qr/^[A-Z]{2}$/i,
 		'lint_content' => qr/^\d$/,
+		'csrf_token' => qr/\A[0-9a-f:]+\z/,
 	};
 
-	my $config = $args{'config'};
-	my $logger = $args{'logger'};
 	my $params = $info->params({ allow => $allow });
 
 	if(!defined($params)) {
@@ -53,6 +51,8 @@ sub html {
 	delete local $params->{'lang'};
 	delete local $params->{'fbclid'};
 	delete local $params->{'gclid'};
+	my $csrf_token = $params->{'csrf_token'};
+	delete local $params->{'csrf_token'};
 
 	# Database handle.  A site without data files has none, and only the contact
 	# form needs it.
@@ -71,45 +71,15 @@ sub html {
 		return $self->SUPER::html(defined($updated) ? (updated => $updated) : ());
 	}
 
-	my $cache;
-	if(defined($params->{'action'})) {
-		$self->{'logindata'} ||= create_disc_cache(config => $config, logger => $logger, namespace => 'logindata', root_dir => $args{'cachedir'});
-		$cache = $self->{'logindata'};
-		if($params->{'action'} eq 'login') {
-			if((!defined($params->{'name'})) || !defined($params->{'password'})) {
-				return $self->SUPER::html({ error => 'Fill in name and password' });
-			}
-			# FIXME - read from configuration file
-			if(($params->{'name'} ne 'VWF') || ($params->{'password'} ne 'Password')) {
-				return $self->SUPER::html({ error => 'Incorrect name or password' });
-			}
-			my $rand = String::Random->new();
-			my $key;
-			do {
-				$key = $rand->randregex('\w\w\w\w\w\w\w\w');
-			} while($cache->get($key));     # FIXME: race condition
-			$self->set_cookie('session' => $key);
-			$self->{'logindata'}->set('VWF', $key, '1 day');
-			my $script_name = $info->script_name();
-			return "Location: $script_name?page=admin";
-		}
-	}
-	if(my $cookie = $info->get_cookie(cookie_name => 'session')) {
-		# No action was given, so the session store may not be open yet
-		$self->{'logindata'} ||= create_disc_cache(config => $config, logger => $logger, namespace => 'logindata', root_dir => $args{'cachedir'});
-		if(my $key = $self->{'logindata'}->get('VWF')) {
-			if($cookie eq $key) {
-				my $script_name = $info->script_name();
-				return "Location: $script_name?page=admin";
-			}
-			# A wrong cookie must not end the real session: anyone could
-			# send one, and so log the administrator out at will
-		}
-		return $self->SUPER::html({ error => 'You need to login to access the admin screen' });
-	}
-
 	if(!defined($info->person())) {
 		return $self->SUPER::html({ error => 'Who do you want to contact?' });
+	}
+
+	# Mail is only sent for a form that this site gave this visitor, or any web
+	# page could make its readers' browsers send it.  Checked before the name is
+	# looked up, so that nothing is learnt about who exists.
+	if((($ENV{'REQUEST_METHOD'} // '') ne 'POST') || !$self->csrf_valid($csrf_token)) {
+		return $self->SUPER::html({ error => 'Please use the contact form to send your message' });
 	}
 
 	croak("Missing 'index' handle") unless($index);
@@ -118,18 +88,20 @@ sub html {
 	# find their e-mail address
 	my $to = ($index->email({ entry => $info->person() }))[0];
 
-	# Insert code here to error if $to isn't defined
+	# A mistyped name is the visitor's mistake, to be told to them: a page that
+	# dies is sent as an empty one
 	if(!defined($to)) {
-		croak('No email entry assigned to ', $info->person());
+		$self->{_logger}->notice('No email entry assigned to ', $info->person()) if($self->{_logger});
+		return $self->SUPER::html({ error => "I don't know who that is" });
 	}
 
 	# Rate limit for sending e-mails
 	if(my $remote_addr = $ENV{'REMOTE_ADDR'}) {
-		if(($self->{'mailfrom'}->{$remote_addr} // 0) >= 2) {
+		if(($mailfrom{$remote_addr} // 0) >= 2) {
 			$self->{_logger}->info("E-mail blocked to $to") if($self->{_logger});
 			return $self->SUPER::html({ error => 'You have reached your limit for sendmail e-mails' });
 		}
-		$self->{'mailfrom'}->{$remote_addr}++;
+		$mailfrom{$remote_addr}++;
 	}
 
 	# Send the email.  The sender is in the site's own domain because that is
@@ -168,30 +140,36 @@ Web::VWF::Display::index - The home page, with its contact form
 
 =head1 VERSION
 
-Version 0.004.3
+Version 0.005.0
+
+=head1 SYNOPSIS
+
+	# Reached as ?page=index
+	my $page = Web::VWF::Display::index->new({ config => $config, info => $info, lingua => $lingua });
+	print $page->as_string({ config => $config, index => $index }) if($page);
 
 =head1 DESCRIPTION
 
-With no parameters it shows the F<index.tmpl> template.  With C<?person=NAME>
-it looks the address of C<NAME> up in the C<index> database (see
-L<Web::VWF::Data::index>) and sends a message there with L<Web::VWF::Mail>,
-signed with DKIM if the site has a key.  Each client address may send two
-messages in the life of the worker.
+With no parameters it shows the F<index.tmpl> template.  When a form is
+C<POST>ed with a C<person> field it looks the address of that person up in the
+C<index> database (see L<Web::VWF::Data::index>) and sends a message there with
+L<Web::VWF::Mail>, signed with DKIM if the site has a key.  Each client address
+may send two messages in the life of the worker.
 
-C<action=login> with C<name> and C<password> starts an administrator session
-(a cookie, kept in the C<logindata> cache for a day) and redirects to
-C<?page=admin>.  B<That login is a placeholder>: the credentials are fixed in
-the code and it must be replaced before a site relies on it.
+The form must also send C<page=index> and the CSRF token, see
+L<Web::VWF::Display/csrf_valid>.  A C<GET>, such as a link to C<?person=NAME>,
+sends nothing and shows an error.  F<example/templates/web/Web/VWF/Display/index.tmpl>
+has such a form.  Set C<security.csrf.secret>, or a form made by one worker is
+refused by another.
 
 =head1 METHODS
 
 =head2 html
 
-Takes C<config>, C<logger>, C<cachedir> and the C<index> data handle, which
-L<Web::VWF> passes to every page.  Croaks without C<_info>, when asked to
-contact someone without the C<index> handle, or when the person named has no
-address.  The page itself needs no data.  Returns the HTML, or a string
-starting C<Location:> for a redirect.
+Takes the C<index> data handle, which L<Web::VWF> passes to every page.  Croaks without C<_info>, or when asked to
+contact someone without the C<index> handle.  The page itself needs no data.
+Returns the HTML, which has an C<error> when the person named has no address, the
+message was not sent from the form, or the limit has been reached.
 
 =head3 API SPECIFICATION
 
@@ -199,17 +177,22 @@ starting C<Location:> for a redirect.
 
 	{
 		index => { type => 'object', optional => 1 },
-		config => { type => 'object', optional => 1 },
-		logger => { type => 'object', optional => 1 },
-		cachedir => { type => 'string', optional => 1 },
 	}
 
-and the CGI parameters C<person>, C<action>, C<name>, C<password>, C<page>,
-C<lang> and C<lint_content>.
+and the CGI parameters C<person>, C<csrf_token>, C<page>, C<lang> and C<lint_content>.
 
 =head4 OUTPUT
 
 	{ type => 'string' }
+
+=head1 LIMITATIONS
+
+=over 4
+
+=item * The message limit is per FastCGI worker and is forgotten when the worker
+restarts.
+
+=back
 
 =head1 AUTHOR
 

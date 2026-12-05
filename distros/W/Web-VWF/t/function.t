@@ -223,6 +223,7 @@ package Local::Info {
 package Local::Lingua {
 	sub new { my ($class, %args) = @_; return bless { %args }, $class }
 	sub country { return $_[0]->{'country'} }
+	sub language { return $_[0]->{'language'} }
 	sub language_code_alpha2 { return $_[0]->{'language'} }
 	sub sublanguage_code_alpha2 { return $_[0]->{'dialect'} }
 	sub requested_language { return $_[0]->{'requested'} // 'English' }
@@ -330,6 +331,14 @@ sub make_display
 subtest 'Web::VWF::Blacklist' => sub {
 	fresh();
 
+	subtest 'new - the hash that XML child elements give' => sub {
+		is_deeply(Web::VWF::Blacklist->new(countries => { country => ['ru', 'cn'] })->countries(), ['CN', 'RU'], 'several children');
+		is_deeply(Web::VWF::Blacklist->new(countries => { country => 'cn' })->countries(), ['CN'], 'one child');
+		is_deeply(Web::VWF::Blacklist->new(countries => {})->countries(), [], 'an empty element blocks nobody');
+		croaks_with(sub { Web::VWF::Blacklist->new(countries => { country => 'china' }) },
+			"Invalid country code 'china' in the blacklist", 'children are still validated');
+	};
+
 	subtest 'new - default list' => sub {
 		# Without configuration the built-in list applies, and every entry
 		# must come back normalised to upper case and sorted
@@ -362,7 +371,9 @@ subtest 'Web::VWF::Blacklist' => sub {
 		}
 		croaks_with(sub { Web::VWF::Blacklist->new(countries => 'CN, RUS') },
 			"Invalid country code 'RUS' in the blacklist", 'one bad entry in a string spoils it');
-		throws_ok { Web::VWF::Blacklist->new(countries => { CN => 1 }) } qr/countries/, 'hashref refused by the schema';
+		# In a hashref the values are the codes, as from XML: the keys are not
+		croaks_with(sub { Web::VWF::Blacklist->new(countries => { CN => 1 }) },
+			"Invalid country code '1' in the blacklist", 'codes used as hash keys are refused');
 		throws_ok { Web::VWF::Blacklist->new(countries => \'CN') } qr/countries/, 'scalar ref refused by the schema';
 		throws_ok { Web::VWF::Blacklist->new(bogus => 1) } qr/bogus/, 'unknown parameter refused';
 	};
@@ -1096,23 +1107,92 @@ subtest 'Web::VWF' => sub {
 		is(Web::VWF->new(directory => undef)->_directory(), $CONFIG{'default_vwf_directory'}, 'undef means the default');
 	};
 
-	subtest 'config' => sub {
-		# Read once, with the server directory and the caller's own arguments
-		my @calls;
-		mock 'Web::VWF::Config::new' => sub { push @calls, $_[1]; return bless({}, 'Web::VWF::Config') };
-		my $vwf = Web::VWF->new(config_file => 'site.xml');
-		my $config = $vwf->_config();
-		isa_ok($config, 'Web::VWF::Config');
-		is($vwf->_config(), $config, 'kept, not re-read');
-		is(scalar(@calls), 1, 'configuration read once');
-		is_deeply($calls[0], { config_file => 'site.xml', directory => $CONFIG{'default_vwf_directory'} }, 'arguments passed on');
-		restore_all();
+	subtest 'runtime configuration' => sub {
+		local $ENV{'Web__VWF__directory'} = '/srv/configured';
 
-		# A failed read must not be remembered as a configuration
-		mock 'Web::VWF::Config::new' => sub { die "unreadable\n" };
-		throws_ok { $vwf->new()->_config() } qr/\Aunreadable/, 'error propagates';
-		restore_all();
+		is(Web::VWF->new()->_directory(), '/srv/configured', 'directory set at run time');
+		is(Web::VWF->new(directory => '/etc/vwf')->_directory(), '/srv/configured', 'it beats the argument');
+
+		ok(!exists(Web::VWF->new()->{'params'}{'config_directory'}), 'no config_directory unless one is set');
+		{
+			local $ENV{'Web__VWF__config_directory'} = '/etc/configured';
+			my %args = (config_directory => '/etc/argument');
+			is(Web::VWF->new(\%args)->{'params'}{'config_directory'}, '/etc/configured', 'config_directory set at run time');
+			is($args{'config_directory'}, '/etc/argument', "the caller's hash is not changed");
+		}
+
+		# config_file is a name for Web::VWF::Config to look for, not a file for
+		# Object::Configure to read, and nothing is added to the caller's arguments
+		my $vwf;
+		lives_ok { $vwf = Web::VWF->new(config_file => 'no-such-file.xml', logger => 'l') } 'a config_file that is not here';
+		is_deeply($vwf->{'params'}, { config_file => 'no-such-file.xml', logger => 'l' }, 'arguments left as they were');
 	};
+
+};
+
+subtest 'Web::VWF::Throttle::over_limit' => sub {
+	fresh();
+	my $dir = tempdir(CLEANUP => 1);
+	my $info = Local::Info->new(tmpdir => $dir);
+	# The real backend and store: nothing is mocked
+	my $over = sub {
+		return Web::VWF::Throttle::over_limit(config => { throttle => { max_items => 2, interval => 60 } }, info => $info, key => $_[0]);
+	};
+	is_deeply([map { $over->('a') } 1 .. 3], [0, 0, 1], 'the limit is max_items');
+	is($over->('b'), 0, 'each key counts alone');
+	ok(-s File::Spec->catfile($dir, 'throttle'), 'kept in the temporary directory');
+};
+
+subtest 'Web::VWF - the CSRF token is not logged' => sub {
+	my $log = File::Spec->catfile(tempdir(CLEANUP => 1), 'vwf.log');
+	{
+		# The stand-in has no status, which would warn
+		local $SIG{__WARN__} = sub { };
+		Web::VWF::_vwflog(bless({}, 'Web::VWF'), $log,
+			Local::Info->new(as_string => 'csrf_token=1:ab:cd; page=index', browser_type => 'web'),
+			Local::Lingua->new(country => 'gb', language => 'en'));
+	}
+	open(my $fh, '<', $log) or die "$log: $!";
+	my $text = do { local $/; <$fh> };
+	close($fh);
+	like($text, qr/"csrf_token=\[REDACTED\]; page=index"/, 'masked, and the rest kept');
+};
+
+subtest 'Web::VWF - dropping a failed response' => sub {
+	my $cache = Local::Cache->new(bad => 1, good => 2);
+	Web::VWF::_forget_response($cache, 'bad');
+	is_deeply($cache->{'data'}, { good => 2 }, 'only that entry');
+	lives_ok { Web::VWF::_forget_response(undef, 'bad'); Web::VWF::_forget_response($cache, undef) } 'nothing to drop';
+};
+
+# In a process of its own: _init() takes over the signal handlers
+subtest 'Web::VWF - a .stderr file that cannot be written' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	# A directory in the file's place cannot be opened, whoever runs the test
+	mkdir(File::Spec->catdir($dir, 'page.stderr')) or die "mkdir: $!";
+	my $script = File::Spec->catfile($dir, 'warns.pl');
+	open(my $out, '>', $script) or die "$script: $!";
+	print $out <<'EOF';
+use strict;
+use warnings;
+use Web::VWF;
+no warnings 'redefine';
+*CGI::Info::tmpdir = sub { return $ARGV[0] };
+*CGI::Info::script_name = sub { return 'page.fcgi' };
+# With a user agent STDERR is redirected to that file too
+$ENV{'HTTP_USER_AGENT'} = 'test';
+Web::VWF->new()->_init();
+warn "only a warning\n";
+print "survived\n";
+EOF
+	close($out);
+
+	my $lib = File::Spec->catdir($Bin, File::Spec->updir(), 'lib');
+	open(my $fh, '-|', $^X, "-I$lib", $script, $dir) or die "$script: $!";
+	my $output = do { local $/; <$fh> } // '';
+	close($fh);
+
+	like($output, qr/^survived$/m, 'a warning does not become a fatal error');
 };
 
 subtest 'Web::VWF - the access log' => sub {
@@ -1141,6 +1221,114 @@ subtest 'Web::VWF - the access log' => sub {
 		Web::VWF::_vwflog(bless({}, 'Web::VWF'), File::Spec->catfile($dir, 'missing', 'vwf.log'),
 			Local::Info->new(), Local::Lingua->new(country => 'gb', language => 'en'))
 	} 'a log that cannot be written does not stop the request';
+
+	# The syslog mirror, with Sys::Syslog replaced so that nothing is sent
+	require Sys::Syslog;
+	my (@sent, $down);
+	mock 'Sys::Syslog::openlog' => sub { 1 };
+	mock 'Sys::Syslog::closelog' => sub { 1 };
+	mock 'Sys::Syslog::syslog' => sub { die "no connection to syslog available\n" if($down); @sent = @_ };
+	my @warnings;
+	my $mirror = sub {
+		# Captured, as the program's warning handler would fail the test at
+		# exit: the stubs have no status, for one
+		local $SIG{__WARN__} = sub { push @warnings, @_ };
+		Web::VWF::_vwflog(bless({ script_name => 'test' }, 'Web::VWF'), $log,
+			Local::Info->new(), Local::Lingua->new(country => 'gb', language => 'en'), 1, shift)
+	};
+
+	$mirror->("caf\x{2713}");
+	is($sent[-1], "caf\xe2\x9c\x93", 'wide characters reach syslog as UTF-8');
+	is(scalar(grep { utf8::is_utf8($_) && /[^\x00-\xff]/ } @sent), 0, 'in every value');
+	is(scalar(grep { /Wide character/ } @warnings), 0, 'without a "Wide character" warning');
+	like($slurp->($log), qr/"caf\xe2\x9c\x93",/, 'and vwf.log has them as UTF-8');
+
+	# Bytes that are already UTF-8 must not be encoded again
+	$mirror->("\xe2\x9c\x93 bytes");
+	like($slurp->($log), qr/"\xe2\x9c\x93 bytes",/, 'byte strings are written unchanged');
+
+	# A character string and a UTF-8 byte string in the same warnings
+	my $info = Local::Info->new(messages => [
+		{ level => 'warn', message => "\x{2713}" },
+		{ level => 'warn', message => "\xe2\x9c\x93" },
+	]);
+	{
+		local $SIG{__WARN__} = sub { };
+		Web::VWF::_vwflog(bless({}, 'Web::VWF'), $log, $info, Local::Lingua->new(country => 'gb', language => 'en'));
+	}
+	like($slurp->($log), qr/"\xe2\x9c\x93; \xe2\x9c\x93",/, 'neither is encoded twice');
+
+	is(Web::VWF::_utf8_bytes("caf\xe9"), "caf\xc3\xa9", 'a Latin-1 string is written as UTF-8');
+
+	# What setlogsock() is given: it dies without a type
+	my @sockets;
+	mock 'Sys::Syslog::setlogsock' => sub { push @sockets, $_[0] };
+	foreach my $case (
+		[ { host => 'log.example.com' }, 'udp', 'a host alone' ],
+		[ { path => '/dev/log' }, 'unix', 'a path alone' ],
+		[ { type => 'tcp', host => 'log.example.com' }, 'tcp', 'a type of its own' ],
+		[ { facility => 'user' }, undef, 'nothing to say where' ],
+		[ 1, undef, 'a plain true value' ],
+	) {
+		my($setting, $type, $name) = @{$case};
+
+		@sockets = @sent = ();
+		{
+			local $SIG{__WARN__} = sub { };
+			Web::VWF::_vwflog(bless({ script_name => 'test' }, 'Web::VWF'), $log,
+				Local::Info->new(), Local::Lingua->new(country => 'gb', language => 'en'), $setting);
+		}
+		is(@sockets ? $sockets[0]{'type'} : undef, $type, "$name: socket type");
+		ok(scalar(@sent), "$name: the record is sent");
+	}
+
+	# A failure is reported once, and again after a write that worked
+	my $logger = Local::Logger->new();
+	my $web = bless({ script_name => 'test', logger => $logger }, 'Web::VWF');
+	my $write = sub {
+		my($file, $syslog) = @_;
+
+		local $SIG{__WARN__} = sub { };
+		Web::VWF::_vwflog($web, $file, Local::Info->new(), Local::Lingua->new(country => 'gb', language => 'en'), $syslog);
+	};
+	my $reports = sub {
+		my $what = shift;
+
+		return scalar(grep { $_->[0] eq 'warn' && $_->[1] =~ /\ACan't write to \Q$what\E/ } @{$logger->{'messages'}});
+	};
+
+	$write->($log, 1);
+	$down = 1;
+	lives_ok { $write->($log, 1) } 'an unreachable syslog does not stop the request';
+	$write->($log, 1);
+	is($reports->('syslog'), 1, 'two syslog failures are reported once');
+	$down = 0;
+	$write->($log, 1);
+	$down = 1;
+	$write->($log, 1);
+	is($reports->('syslog'), 2, 'and again after a success');
+
+	my $bad = File::Spec->catfile($dir, 'missing', 'vwf.log');
+	$write->($bad);
+	$write->($bad);
+	is($reports->($bad), 1, 'two vwf.log failures are reported once');
+	$write->($log);
+	$write->($bad);
+	is($reports->($bad), 2, 'and again after a success');
+	restore_all();
+};
+
+subtest 'Web::VWF::Config - environment overrides' => sub {
+	fresh();
+	mock_config_abstraction({ twitter => 'handle', secret_thing => 'old-hush', kept => 'file' });
+	local $ENV{'CONFIG_DIR'} = tempdir(CLEANUP => 1);
+	local @ENV{qw(twitter secret_thing kept)} = ('0', 'new-hush', '');
+	my $logger = Local::Logger->new();
+	my $config = Web::VWF::Config->new(info => Local::Info->new(), logger => $logger);
+	is($config->{'twitter'}, '0', '"0" overrides');
+	is($config->{'kept'}, 'file', 'an empty variable does not');
+	is(scalar(grep { /hush/ } @{$logger->messages('debug')}), 0, 'secrets are not logged');
+	restore_all();
 };
 
 subtest 'Web::VWF::CAPTCHA' => sub {
@@ -1311,10 +1499,15 @@ subtest 'Web::VWF::Allow' => sub {
 			"$ip: Masscan is blacklisted", 'masscan refused');
 		is(Web::VWF::Allow::allow(info => Local::Info->new(tmpdir => $dir)), 0, 'refusal remembered');
 
-		# Only an exact match counts: a substring must not block a browser
+		# Real robots put a version and a URL around their name
+		local $ENV{'REMOTE_ADDR'} = $ip = $next_ip->();
+		local $ENV{'HTTP_USER_AGENT'} = 'Mozilla/5.0 (compatible; MJ12bot/v1.4.8; http://mj12bot.com/)';
+		error_text_is(sub { Web::VWF::Allow::allow(info => Local::Info->new(tmpdir => $dir), cache => $quiet_cache->()) },
+			"$ip: Majestic is blacklisted", 'a name inside a longer user agent');
+
 		local $ENV{'REMOTE_ADDR'} = $next_ip->();
-		local $ENV{'HTTP_USER_AGENT'} = 'Mozilla/5.0 (masscan-lookalike)';
-		is(Web::VWF::Allow::allow(info => Local::Info->new(tmpdir => $dir), cache => $quiet_cache->()), 1, 'lookalike allowed');
+		local $ENV{'HTTP_USER_AGENT'} = 'Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0';
+		is(Web::VWF::Allow::allow(info => Local::Info->new(tmpdir => $dir), cache => $quiet_cache->()), 1, 'a browser is allowed');
 		restore_all();
 	};
 
@@ -1362,8 +1555,16 @@ subtest 'Web::VWF::Allow' => sub {
 		local $ENV{'REMOTE_ADDR'} = $next_ip->();
 		my $logger = Local::Logger->new();
 		is(Web::VWF::Allow::allow(info => Local::Info->new(tmpdir => $dir), cache => $quiet_cache->(), logger => $logger), 1, 'served');
-		ok(!-e $store, 'corrupt store removed');
-		like($logger->messages('info')->[0], qr/\Aremoving corrupt throttle DB /, 'removal logged');
+		ok(-e $store, 'the store, which holds every client, is not removed');
+		like($logger->messages('error')->[0], qr/\ANot throttling: can't use \Q$store\E: YAML Error/, 'reported as an error');
+		restore_all();
+	};
+
+	subtest 'DShield and a padded client address' => sub {
+		$setup->();
+		local $ENV{'REMOTE_ADDR'} = '203.000.113.099';
+		error_text_is(sub { Web::VWF::Allow::allow(info => Local::Info->new(tmpdir => $dir), cache => Local::Cache->new($today => '203.0.113.99')) },
+			'Dshield blocked connexion from 203.000.113.099', 'the same address, written with zeros');
 		restore_all();
 	};
 
@@ -1647,15 +1848,15 @@ subtest 'Web::VWF::Display' => sub {
 		like($logger->messages('info')->[-1], qr/connexion throttled\z/, 'logged');
 		restore_all();
 
-		# An unparsable store is removed and the request served
+		# A store that cannot be used lets the request through
 		$mock_new_collaborators->();
 		mock 'Data::Throttler::new' => sub { die "YAML Error\n" };
 		my $store = File::Spec->catfile($dir, 'throttle');
 		open(my $fh, '>', $store) or die;
 		close($fh);
 		isa_ok(Web::VWF::Display->new(info => $info, logger => $logger), 'Web::VWF::Display', 'served');
-		ok(!-e $store, 'store removed');
-		like($logger->messages('notice')->[-1], qr/\ARemoving unparsable YAML file /, 'logged');
+		ok(-e $store, 'store left alone');
+		like($logger->messages('error')->[-1], qr/\ANot throttling: can't use /, 'logged');
 		restore_all();
 	};
 
@@ -1735,6 +1936,47 @@ subtest 'Web::VWF::Display' => sub {
 		error_text_like(sub { $display->get_template_path(modulepath => 'No::Such::Page') },
 			qr/\ACan't find suitable No\/Such\/Page html or tmpl\/tt file in .* \(check \)\z/, 'missing template, no config_path');
 		restore_all();
+	};
+
+	subtest 'get_template_path - what new() was given survives the re-read' => sub {
+		mock_config_abstraction({ root_dir => '/nowhere', greeting => 'file', kept => 'file' });
+		my $display = make_display(config_dir => $dir, _given_config => { root_dir => $root, greeting => 'caller' });
+		is($display->get_template_path(), $web_template, "the caller's root_dir is used");
+		is($display->{'_config'}{'greeting'}, 'caller', 'the caller beats the files');
+		is($display->{'config'}{'kept'}, 'file', 'other file settings remain');
+		restore_all();
+
+		$mock_new_collaborators->();
+		$display = Web::VWF::Display->new(info => Local::Info->new(script_dir => $dir), config => { greeting => 'caller' });
+		is_deeply($display->{'_given_config'}, { greeting => 'caller' }, 'new() remembers it');
+		restore_all();
+	};
+
+	subtest 'as_string - one request is not served the page of another' => sub {
+		my $cache = Local::Cache->new();
+		my $renders = 0;
+		mock 'Web::VWF::Display::http' => sub { return "Content-Type: text/html\n\n" };
+		mock 'Web::VWF::Display::html' => sub { return 'page ' . ++$renders };
+		mock 'Web::VWF::Display::create_memory_cache' => sub { return $cache };
+
+		my $get = sub {
+			my (%request) = @_;
+			my $requested = delete $request{'requested'} // 'en-gb';
+			return make_display(info => Local::Info->new(%request), _lingua => Local::Lingua->new(requested => $requested))->as_string({});
+		};
+		my $first = $get->();
+		is($get->(), $first, 'the same request is served from the cache');
+		isnt($get->(requested => 'fr'), $first, 'another language');
+		isnt($get->(browser_type => 'mobile'), $first, 'another kind of client');
+		isnt($get->(domain_name => 'example.org'), $first, 'another site');
+		isnt($get->(as_string => 'page=index; person=bob'), $first, 'other parameters');
+		restore_all();
+	};
+
+	subtest 'set_cookie - a name ending in a newline' => sub {
+		my $display = make_display();
+		$display->set_cookie("name\n" => 'value');
+		is($display->{'_cookies'}, undef, 'dropped');
 	};
 
 	subtest 'set_cookie' => sub {
@@ -1943,7 +2185,7 @@ subtest 'Web::VWF::Display' => sub {
 		my $token = $display->_generate_csrf_token();
 		like($token, qr/\A(\d+):([0-9a-f]{$CONFIG{hex_sha256_length}}):([0-9a-f]{$CONFIG{hex_sha256_length}})\z/, 'time:random:signature');
 		my ($time, $random, $signature) = split(/:/, $token);
-		is($signature, Digest::SHA::sha256_hex("$time:$random:$CONFIG{csrf_secret}"), 'signed with the configured secret');
+		is($signature, Digest::SHA::hmac_sha256_hex("$time:$random", $CONFIG{'csrf_secret'}), 'signed with the configured secret');
 		isnt($display->_generate_csrf_token(), $token, 'never the same twice');
 
 		# A forged signature with another secret must not match
@@ -1955,6 +2197,57 @@ subtest 'Web::VWF::Display' => sub {
 		warning_like { $first = $unconfigured->_generate_csrf_token() } qr/\AVWF: security\.csrf\.secret is not configured/, 'warns once';
 		warnings_are { $unconfigured->_generate_csrf_token() } [], 'only once';
 		like($first, qr/\A\d+:[0-9a-f]+:[0-9a-f]+\z/, 'still a valid token');
+	};
+
+	subtest 'csrf_token and csrf_valid' => sub {
+		my $token = make_display()->csrf_token();
+		my $with_cookie = sub { return make_display(info => Local::Info->new(cookies => { csrf_token => $_[0] })) };
+
+		is($with_cookie->($token)->csrf_token(), $token, 'a genuine cookie is kept');
+		isnt($with_cookie->('forged')->csrf_token(), 'forged', 'a forged one is replaced');
+
+		is($with_cookie->($token)->csrf_valid($token), 1, 'the form matches the cookie');
+		is($with_cookie->($token)->csrf_valid(undef), 0, 'nothing sent');
+		is($with_cookie->($token)->csrf_valid(), 0, 'no argument');
+		is(make_display()->csrf_valid($token), 0, 'no cookie');
+		is($with_cookie->($token)->csrf_valid(make_display()->csrf_token()), 0, 'another genuine token');
+
+		# A matching pair that this site did not make
+		my $forged = time() . ':ab:' . ('0' x $CONFIG{'hex_sha256_length'});
+		is($with_cookie->($forged)->csrf_valid($forged), 0, 'bad signature');
+
+		$FAKE_TIME = CORE::time() + 25 * 3600;
+		is($with_cookie->($token)->csrf_valid($token), 0, 'too old');
+		$FAKE_TIME = undef;
+
+		my $off = make_display(config => { security => { csrf => { enable => 0 } } });
+		is($off->csrf_token(), '', 'no token when turned off');
+		is($off->csrf_valid(undef), 1, 'and nothing to check');
+	};
+
+	subtest 'as_string - what must not be cached' => sub {
+		my $cache = Local::Cache->new();
+		my $display;
+		mock 'Web::VWF::Display::http' => sub { return "Content-Type: text/html\n\n" };
+		mock 'Web::VWF::Display::html' => sub { return '<form>' . $_[0]->csrf_token() . '</form>' };
+		mock 'Web::VWF::Display::create_memory_cache' => sub { return $cache };
+		capture_stdout(sub { make_display()->as_string({}) });
+		is_deeply($cache->{'sets'}, [], "a page with the visitor's token");
+
+		mock 'Web::VWF::Display::html' => sub { return 'sent' };
+		local $ENV{'REQUEST_METHOD'} = 'POST';
+		$cache = Local::Cache->new();
+		make_display()->as_string({});
+		is_deeply($cache->{'sets'}, [], 'the answer to a POST');
+		restore_all();
+	};
+
+	subtest 'html - the template sees the cleaned cart and a token' => sub {
+		mock_config_abstraction({ root_dir => $root });
+		my $template = $write->([qw(web Local Vals.tmpl)], '[% cart.keys.join(",") %]|[% csrf_token %]');
+		my $display = make_display(_filename => $template, info => Local::Info->new(cookies => { cart => 'ok:2:<b>:1:word:many' }));
+		like($display->html(), qr/\Aok\|\d+:[0-9a-f]{64}:[0-9a-f]{64}\z/, 'only entries with a numeric quantity');
+		restore_all();
 	};
 
 	subtest 'cache_key_from_hashref' => sub {
@@ -2120,12 +2413,10 @@ subtest 'Web::VWF::Display::index' => sub {
 	fresh();
 	local $ENV{'REMOTE_ADDR'};
 
-	my (@rendered, $cache);
+	my @rendered;
 	my $setup = sub {
 		@rendered = ();
-		$cache = Local::Cache->new();
 		mock 'Web::VWF::Display::html' => sub { my $self = shift; push @rendered, [@_]; return 'page' };
-		mock 'Web::VWF::Display::index::create_disc_cache' => sub { return $cache };
 		return;
 	};
 	my $index_db = bless({ updated => 'today', emails => { alice => 'alice@example.com' } }, 'Local::IndexDB');
@@ -2154,66 +2445,78 @@ subtest 'Web::VWF::Display::index' => sub {
 
 	subtest 'refusals' => sub {
 		$setup->();
+		local $ENV{'REQUEST_METHOD'} = 'POST';
+		mock 'Web::VWF::Display::csrf_valid' => sub { return 1 };
 		my $display = $page->();
 		delete $display->{'_info'};
 		croaks_with(sub { $display->html() }, 'Missing _info in object', 'no info');
-		croaks_with(sub { $page->(params => { name => 'x' }, person => 'alice')->html() }, "Missing 'index' handle", 'no database to find a person in');
-		croaks_with(sub { $page->(params => { name => 'x' }, person => 'mallory')->html(index => $index_db) },
-			'No email entry assigned to mallory', 'unknown person');
-		restore_all();
-	};
-
-	subtest 'login' => sub {
-		$setup->();
-		$page->(params => { action => 'login', name => 'VWF' })->html(index => $index_db);
-		is_deeply(\@rendered, [[{ error => 'Fill in name and password' }]], 'password required');
-
-		# Every wrong combination is refused, and none starts a session
-		foreach my $creds (['VWF', 'wrong'], ['wrong', 'Password'], ['vwf', 'password'], ['Password', 'VWF']) {
-			@rendered = ();
-			my $display = $page->(params => { action => 'login', name => $creds->[0], password => $creds->[1] });
-			$display->html(index => $index_db);
-			is_deeply(\@rendered, [[{ error => 'Incorrect name or password' }]], "refused: @{$creds}");
-			ok(!$display->{'_cookies'}, 'no session cookie');
-		}
-		is_deeply($cache->{'sets'}, [], 'no session stored');
-
-		my $display = $page->(params => { action => 'login', name => 'VWF', password => 'Password' });
-		is($display->html(index => $index_db), 'Location: /cgi-bin/page.fcgi?page=admin', 'right credentials redirect');
-		my $session = $display->{'_cookies'}{'session'};
-		like($session, qr/\A\w{8}\z/, 'session cookie set');
-		is($cache->get('VWF'), $session, 'session stored');
-		restore_all();
-	};
-
-	subtest 'session cookie' => sub {
-		$setup->();
-		$cache->set('VWF', 'goodkey1');
-		is($page->(params => { name => 'x' }, cookies => { session => 'goodkey1' })->html(index => $index_db),
-			'Location: /cgi-bin/page.fcgi?page=admin', 'valid session goes to admin');
-
-		# A forged cookie gets nowhere, and must not end the real session
+		croaks_with(sub { $page->(params => { person => 'alice' }, person => 'alice')->html() }, "Missing 'index' handle", 'no database to find a person in');
 		@rendered = ();
-		$page->(params => { name => 'x' }, cookies => { session => 'forged!!' })->html(index => $index_db);
-		is_deeply(\@rendered, [[{ error => 'You need to login to access the admin screen' }]], 'forged cookie refused');
-		is($cache->get('VWF'), 'goodkey1', 'real session survives');
+		$page->(params => { person => 'alice' }, person => 'mallory')->html(index => $index_db);
+		is_deeply(\@rendered, [[{ error => "I don't know who that is" }]], 'unknown person is told');
+		restore_all();
+	};
+
+	subtest 'there is no login' => sub {
+		$setup->();
+		# What used to be the placeholder's credentials and its session cookie
+		# now count for nothing: no redirect, no cookie
+		my $display = $page->(params => { action => 'login', name => 'VWF', password => 'Password' },
+			cookies => { session => 'goodkey1' });
+		is($display->html(index => $index_db), 'page', 'no redirect to an admin page');
+		ok(!$display->{'_cookies'}, 'no session cookie');
+		is_deeply(\@rendered, [[{ error => 'Who do you want to contact?' }]], 'treated as any other request');
 		restore_all();
 	};
 
 	subtest 'mail rate limit' => sub {
 		$setup->();
-		local $ENV{'REMOTE_ADDR'} = $CONFIG{'client_ip'};
-		my $display = $page->(params => { name => 'x' }, person => 'alice');
-		$display->{'mailfrom'}{$CONFIG{'client_ip'}} = $CONFIG{'mail_limit'};
-		warnings_are { $display->html(index => $index_db) } [], 'no logger, no crash';
-		is_deeply(\@rendered, [[{ error => 'You have reached your limit for sendmail e-mails' }]], 'limit enforced');
-		is($display->{'mailfrom'}{$CONFIG{'client_ip'}}, $CONFIG{'mail_limit'}, 'count not increased by a refusal');
+		# An address of its own: the count lasts as long as the process
+		local $ENV{'REMOTE_ADDR'} = $CONFIG{'other_ip'};
+		local $ENV{'REQUEST_METHOD'} = 'POST';
+		mock 'Web::VWF::Display::csrf_valid' => sub { return 1 };
+		my $sent = 0;
+		mock 'Web::VWF::Mail::close' => sub { $sent++; return 1 };
+
+		# A new object each time, as there is for each request
+		for(0 .. $CONFIG{'mail_limit'}) {
+			my $display = $page->(params => { person => 'alice' }, person => 'alice');
+			warnings_are { $display->html(index => $index_db) } [], 'no logger, no crash';
+		}
+		is($sent, $CONFIG{'mail_limit'}, 'no more than the limit are sent');
+		is_deeply($rendered[-1], [{ error => 'You have reached your limit for sendmail e-mails' }], 'and the client is told');
+		restore_all();
+	};
+
+	subtest 'only the contact form sends mail' => sub {
+		$setup->();
+		local $ENV{'REMOTE_ADDR'} = '198.51.100.77';
+		my $sent = 0;
+		mock 'Web::VWF::Mail::close' => sub { $sent++; return 1 };
+		my $token = make_display()->csrf_token();
+		my $try = sub {
+			my ($method, $field, $cookie) = @_;
+			local $ENV{'REQUEST_METHOD'} = $method;
+			@rendered = ();
+			my $display = $page->(params => { person => 'alice', (defined($field) ? (csrf_token => $field) : ()) },
+				person => 'alice', cookies => { csrf_token => $cookie });
+			$display->html(index => $index_db);
+			return $rendered[-1][0]{'error'};
+		};
+		my $refused = 'Please use the contact form to send your message';
+
+		is($try->('GET', $token, $token), $refused, 'a link');
+		is($try->('POST', undef, $token), $refused, 'no token in the form');
+		is($try->('POST', $token, undef), $refused, 'no cookie');
+		is($sent, 0, 'nothing sent');
+		$try->('POST', $token, $token);
+		is($sent, 1, 'the form sends');
 		restore_all();
 	};
 
 	subtest 'who to contact' => sub {
 		$setup->();
-		$page->(params => { name => 'x' })->html(index => $index_db);
+		$page->(params => { person => 'alice' })->html(index => $index_db);
 		is_deeply(\@rendered, [[{ error => 'Who do you want to contact?' }]], 'person required');
 		restore_all();
 	};
@@ -2426,6 +2729,10 @@ subtest 'Web::VWF::Display::table' => sub {
 
 		mock 'Config::Auto::parse' => sub { die "unparsable\n" };
 		throws_ok { Web::VWF::Display::table->new(info => Local::Info->new()) } qr/\AConfiguration error: unparsable\n/, 'parse failure';
+
+		# Config::Auto::parse is still mocked to die: it must not be called
+		my $given = Web::VWF::Display::table->new(config => { root_dir => $dir }, info => Local::Info->new(), table => 'people');
+		is($given->get_file_path(), $file, 'a configuration that is passed in is used');
 		restore_all();
 	};
 
@@ -2438,6 +2745,12 @@ subtest 'Web::VWF::Display::table' => sub {
 		foreach my $bad ('../../../etc/passwd', '..', 'My/../../people', '/etc/passwd', '..::..::etc::passwd') {
 			throws_ok { $table->(_table => $bad)->get_file_path() } qr/\AInvalid table name /, "'$bad' refused";
 		}
+	};
+
+	subtest 'fetch - a key of "0"' => sub {
+		my $t = bless({ _data_as_array => [{ key => '0' }], _data_as_hash => { 0 => { key => '0' } } }, 'Web::VWF::Display::table');
+		is_deeply($t->fetch(key => 0), { key => '0' }, 'one row, not all of them');
+		is_deeply($t->fetch(key => ''), [{ key => '0' }], 'an empty key still means every row');
 	};
 
 	subtest 'load_data / fetch / columns / fetch_as_hash' => sub {

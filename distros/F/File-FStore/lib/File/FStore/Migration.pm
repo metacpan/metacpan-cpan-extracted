@@ -17,7 +17,7 @@ use Fcntl qw(SEEK_CUR);
 
 use parent 'File::FStore::Base';
 
-our $VERSION = v0.08;
+our $VERSION = v0.09;
 
 
 sub upgrade {
@@ -166,7 +166,7 @@ sub import_data {
                     } else {
                         # we need to add the file
                         my $adder = $self->new_adder;
-                        my $filename = $adder->_temp_filename; # TODO: FIXME: Not part of public API!
+                        my $filename = $adder->_temp_filename; # TODO: FIXME: Not part of public API!, Use $adder->write_in()
 
                         $adder->set($ent->{info});
 
@@ -437,7 +437,7 @@ File::FStore::Migration - Module for interacting with file stores
 
 =head1 VERSION
 
-version v0.08
+version v0.09
 
 =head1 SYNOPSIS
 

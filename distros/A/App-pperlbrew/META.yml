@@ -1,0 +1,40 @@
+---
+abstract: 'Manage parallel installations of Perl 5, PetaPerl and PerlOnJava'
+author:
+  - 'PetaMem s.r.o. <info@petamem.com>'
+build_requires:
+  Capture::Tiny: '0.50'
+  Digest::SHA: '0'
+  ExtUtils::MakeMaker: '0'
+  File::Temp: '0.2312'
+  Test2::Plugin::IOEvents: '0.001001'
+  Test2::Plugin::NoWarnings: '0.10'
+  Test2::Tools::Spec: '0'
+  Test2::V0: '0.000163'
+configure_requires:
+  ExtUtils::MakeMaker: '6.66'
+  ExtUtils::Manifest: '0'
+conflicts:
+  App::perlbrew: '0'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013'
+license: mit
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: App-pperlbrew
+no_index:
+  directory:
+    - t
+    - inc
+    - bin
+recommends:
+  Devel::PatchPerl: '2.14'
+requires:
+  CPAN::Perl::Releases: '5.20261119'
+  Pod::Text: '0'
+  local::lib: '2.000014'
+  perl: '5.010001'
+resources: {}
+version: '0.2612040'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

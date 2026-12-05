@@ -152,7 +152,7 @@ while (my $push_info = <STDIN>) {
                 if (!keys %$matching) {
                     my (undef,undef,undef,$mday,$mon,$year) = gmtime;
                     my $suggest = sprintf "%04d-%02d-%02d-%s-BAK-%s", $year+1900, $mon+1, $mday, $branch, substr($old,0,6);
-                    die localtime().": [$who] git-server: Refusing to lose $type $branch history upto $old without a backup ref to hold it.\n\n  Hint: Create a tag on the old $type tip:\n    export ANCHOR=$suggest ; git tag \$ANCHOR $old ; git push origin \$ANCHOR ;\n    git push --force\n\n  Hint: And then if you really wish to purge these changes forever, run this:\n    git tag -d \$ANCHOR ; git push --delete origin \$ANCHOR\n";
+                    die localtime().": [$who] git-server: Refusing to lose $type $branch history upto $old without a backup ref to hold it.\n\n  Hint: Create a tag on the old $type tip:\n    export ANCHOR=$suggest ; git tag \$ANCHOR $old ; git push origin \$ANCHOR ;\n    git push --force origin $branch\n\n  Hint: And then if you really wish to purge these changes forever, run this:\n    git tag -d \$ANCHOR ; git push --delete origin \$ANCHOR\n";
                 }
             }
             else {

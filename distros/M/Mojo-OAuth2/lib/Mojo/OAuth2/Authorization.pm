@@ -1,5 +1,5 @@
 package Mojo::OAuth2::Authorization;
-$Mojo::OAuth2::Authorization::VERSION = '0.001';
+$Mojo::OAuth2::Authorization::VERSION = '0.002';
 use 5.020;
 use warnings;
 use experimental qw/signatures postderef lexical_subs/;
@@ -42,7 +42,7 @@ Mojo::OAuth2::Authorization - An OAuth2 authorization
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 
@@ -53,12 +53,6 @@ version 0.001
 =head1 DESCRIPTION
 
 An instance represents a succesfull authorization response. It is currently only used to retrieve the actual tokens.
-
-=head1 ATTRIBUTES
-
-=head2 payload
-
-The payload that's sent to the token endpoint.
 
 =head1 METHODS
 
@@ -77,6 +71,12 @@ This will fetch the tokens from the token endpoint.
 =head2 get_tokens_p
 
 This will do the same thing as C<get_tokens>, but return a promise instead of waiting for the result.
+
+=head1 ATTRIBUTES
+
+=head2 payload
+
+The payload that's sent to the token endpoint.
 
 =for Pod::Coverage new
 

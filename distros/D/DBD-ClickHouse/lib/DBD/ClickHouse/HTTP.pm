@@ -13,7 +13,7 @@ use Socket ();
 
 use DBD::ClickHouse::Parser ();
 
-our $VERSION = '0.11';
+our $VERSION = '0.12';
 
 # Large streaming responses are megabytes. A bigger read keeps the
 # per-row path from spending its time in syscalls.

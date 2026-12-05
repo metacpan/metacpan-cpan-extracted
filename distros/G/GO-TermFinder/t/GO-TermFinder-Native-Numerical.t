@@ -82,10 +82,9 @@ sub checkProbability {
         "$description: valid probability"
     );
 
-    my $expected = 0 + $reference;
-
-    # Some positive mathematical probabilities are
-    # too small to represent as a C++ double.
+    # The C++ API returns double even when Perl uses wider numeric scalars.
+    # Round the reference to that same representation before checking underflow.
+    my $expected = unpack('d', pack('d', 0 + $reference));
 
     if ($expected == 0) {
 

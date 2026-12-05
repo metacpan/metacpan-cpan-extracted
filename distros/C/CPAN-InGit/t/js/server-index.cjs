@@ -28,7 +28,7 @@ const row = (name, version = '1.00', path = 'A/AU/AUTHOR/Example-1.00.tar.gz') =
   ({name, version, path, text: `${name}  ${version}  ${path}`});
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function setup({modules, complete = false, filter = '', next_after = null, tree = 'tree1', sourceVersions = false}) {
+function setup({modules, complete = false, filter = '', next_after = null, tree = 'tree1', sourceVersions = false, browseDists = false}) {
   const elements = Object.fromEntries(['cpan-index', 'module-filter', 'module-rows',
     'module-status', 'load-more', 'load-all', 'module-filter-form', 'check-cves', 'only-cves',
     'only-cves-label', 'cve-state', 'cve-spinner', 'cve-message', 'cve-column', 'group-modules', 'group-modules-label'].map(id => [id, new Element()]));
@@ -36,7 +36,8 @@ function setup({modules, complete = false, filter = '', next_after = null, tree 
   elements['only-cves'].checked = true;
   const root = elements['cpan-index'];
   root.dataset = {filter, tree, complete: String(complete), nextAfter: next_after || '', previousBefore: '',
-    jsonUrl: '/pan/test/modules/', authorsUrl: '/pan/test/authors/id/', sourceVersions: String(sourceVersions)};
+    jsonUrl: '/pan/test/modules/', authorsUrl: '/pan/test/authors/id/', sourceVersions: String(sourceVersions),
+    browseDists: String(browseDists)};
   elements['module-filter'].value = filter;
   elements['module-rows'].children = modules.map(data => {
     const tr = new Element();
@@ -140,6 +141,18 @@ async function run() {
   const changelog = sourced.elements['module-rows'].children[0].children[2].children[0];
   assert.deepEqual([changelog.textContent, changelog.href, changelog.target, changelog.rel],
     ['2.00', changelogUrl, '_blank', 'noopener']);
+
+  for (const browseDists of [false, true]) {
+    const links = setup({modules: [], next_after: 'A', browseDists});
+    links.more();
+    links.requests[0].respond({modules: [row('Spaced', '1.00', 'A/AU/AUTHOR/With Space-1.00.tar.gz')],
+      filter: '', tree: 'tree1', complete: true, next_after: null, previous_before: null});
+    await tick();
+    const cells = links.elements['module-rows'].children[0].children;
+    assert.equal(cells[cells.length - 1].children[0].href,
+      '/pan/test/authors/id/A/AU/AUTHOR/With%20Space-1.00.tar.gz' + (browseDists ? '/' : ''),
+      browseDists ? 'distribution links browse its contents' : 'distribution links download the archive');
+  }
 
   const races = setup({modules: [], complete: false});
   races.type('old');

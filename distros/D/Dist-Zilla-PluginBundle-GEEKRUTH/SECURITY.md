@@ -1,6 +1,6 @@
 # Security Policy for the Dist-Zilla-PluginBundle-GEEKRUTH distribution.
 
-Report security issues by email to D Ruth Holloway <ruth@hiruthie.me>.
+Report security issues by email to D Ruth Holloway <cpan@hiruthie.me>.
 
 This is the Security Policy for Dist-Zilla-PluginBundle-GEEKRUTH.
 
@@ -11,7 +11,7 @@ https://security.metacpan.org/docs/guides/security-policy-for-authors.html
 # How to Report a Security Vulnerability
 
 Security vulnerabilities can be reported to the current Dist-Zilla-PluginBundle-GEEKRUTH
-maintainers by email to D Ruth Holloway <ruth@hiruthie.me>.
+maintainers by email to D Ruth Holloway <cpan@hiruthie.me>.
 
 Please include as many details as possible, including code samples
 or test cases, so that we can reproduce the issue.  Check that your

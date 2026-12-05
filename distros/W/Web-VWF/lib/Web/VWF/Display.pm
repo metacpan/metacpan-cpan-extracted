@@ -11,13 +11,25 @@ Web::VWF::Display - The base class of the pages
 
 =head1 VERSION
 
-Version 0.004.3
+Version 0.005.0
+
+=head1 SYNOPSIS
+
+	package Web::VWF::Display::hello;
+
+	use parent 'Web::VWF::Display';
+
+	sub html {
+		my $self = shift;
+
+		return $self->SUPER::html(greeting => 'Hello');
+	}
 
 =head1 DESCRIPTION
 
 Every page, such as C<Web::VWF::Display::index>, inherits from this.  Its
-constructor checks the request, as C<Referer>, L<CGI::IDS>, the throttle and the
-country blacklist, and returns undef to refuse or croaks on an attack;
+constructor checks the request (the C<Referer>, L<CGI::IDS>, the throttle and the
+country blacklist), and returns undef to refuse or croaks on an attack;
 C<as_string> gives the headers and then the page, which a subclass makes by
 calling C<html>.  The template is chosen from the class name, the kind of client
 and the language: see L<Web::VWF/DESCRIPTION>.  The settings are in
@@ -31,9 +43,14 @@ L<Web::VWF/CONFIGURATION>.
 
 =head2 CSRF Protection
 
-VWF automatically issues a CSRF token as a cookie on every page with a form so
-that forms can protect against cross-site request forgery.  The token is
-signed with an HMAC secret.  B<You must supply that secret in your site's
+VWF issues a CSRF token as a cookie on every page with a form.  A form sends it
+back in a hidden field, and a page that changes anything checks it with
+L</csrf_valid>:
+
+    <input type="hidden" name="csrf_token" value="[% csrf_token %]">
+
+The framework's own contact page does this.  Other page classes must call
+C<csrf_valid> themselves.  The token is signed with an HMAC secret.  B<You must supply that secret in your site's
 XML configuration file.>
 
 =head3 Recommended setup - configure a persistent secret
@@ -56,8 +73,9 @@ or
 
     openssl rand -hex 32
 
-Tokens signed with this secret survive across FastCGI process restarts,
-so users will not lose form state when the server is reloaded.
+Tokens signed with this secret survive across FastCGI process restarts, and are
+accepted by every worker, so users will not lose form state when the server is
+reloaded.  A token is good for a day.
 
 =head3 What happens if you do not configure a secret
 
@@ -85,11 +103,9 @@ Uses that random secret for every token issued in this process lifetime.
 
 =back
 
-This means CSRF protection is still B<cryptographically strong> - there is
-no hardcoded or guessable key - but if the FastCGI process restarts (e.g.
-on deploy or crash) any tokens issued before the restart become invalid.
-Users who had a form open will see a CSRF validation failure on submit and
-will need to reload the page.
+There is no hardcoded or guessable key, but each process has a different secret.
+A form is refused when it is sent to another worker than the one that made it, or
+after a restart.  A site with a form and more than one worker needs the secret.
 
 To silence the warning and avoid that edge case, set the secret in config
 as shown above.
@@ -109,7 +125,7 @@ server-side form handling and do not need CSRF tokens at all:
 
 # -----------------------------------------------------------------------
 
-use version; our $VERSION = version->declare('0.004.3');
+use version; our $VERSION = version->declare('0.005.0');
 
 use v5.20;
 use strict;
@@ -127,21 +143,24 @@ use Carp qw(croak carp);			# croak for fatal errors, carp for warnings
 # Per-process fallback CSRF secret, generated once if no secret is configured.
 # Tokens are valid within a process lifetime but not across restarts.
 my $_csrf_fallback_secret;
-use Digest::SHA qw(sha256_hex);
+use Digest::SHA qw(hmac_sha256_hex);
 use File::Spec;
 use Object::Configure;
 use Params::Get;
+use Readonly;
 use Template::Filters;
-use Template::Plugin::EnvHash;
-use Template::Plugin::Math;
 use Template::Plugin::JSON;
 use HTML::SocialMedia;
 use Web::VWF::Blacklist;
+use Web::VWF::Throttle ();
 use Web::VWF::Utils qw(create_memory_cache);
 use Error;
 use File::pfopen;
-use Params::Get;
 use Scalar::Util;
+
+# How long a form may be left open before its CSRF token is too old
+Readonly::Scalar my $CSRF_LIFETIME => 24 * 60 * 60;
+Readonly::Scalar my $CSRF_RANDOM_BYTES => 32;
 
 our $sm;
 
@@ -227,33 +246,9 @@ sub new
 		}
 
 		if($ENV{'REMOTE_ADDR'}) {
-			# Connection throttling system
-			require Data::Throttler;
-
-			my $db_file = $config->{'throttle'}->{'file'} // File::Spec->catdir($info->tmpdir(), 'throttle');
-
-			# The eval only finds out whether the client is over the limit,
-			# so that it catches errors from a broken YAML file and nothing
-			# else.  A "return" in here would leave only the eval, not new().
-			my $throttled = eval {
-				my %options = (
-					max_items => $config->{'throttle'}->{'max_items'} // 30,	# Allow 30 requests
-					interval => $config->{'throttle'}->{'interval'} // 90,	# Per 90 second window
-					backend => 'YAML',
-					backend_options => {
-						db_file => $db_file
-					}
-				);
-
-				my $throttler = Data::Throttler->new(%options);
-				$throttler && !$throttler->try_push(key => $ENV{'REMOTE_ADDR'});
-			};
-			if($@) {
-				if($params->{'logger'}) {
-					$params->{'logger'}->notice("Removing unparsable YAML file $db_file: $@");
-				}
-				unlink($db_file);
-			} elsif($throttled) {
+			# Counted under a key of its own: Web::VWF::Allow counts the same
+			# request, and with one key between them each client had half the limit
+			if(Web::VWF::Throttle::over_limit(config => $config, info => $info, logger => $params->{'logger'}, key => "page:$ENV{REMOTE_ADDR}")) {
 				$info->status(429);	# Too many requests
 				sleep(1);	# Slow down attackers
 				if($params->{'logger'}) {
@@ -288,6 +283,8 @@ sub new
 		%{$params},
 		config => $config,
 		_config => $config,
+		# get_template_path() reads the files again, and must not lose these
+		_given_config => $params->{'config'},
 	};
 
 	if(my $lingua = $params->{'lingua'}) {
@@ -376,11 +373,7 @@ sub _find_config_dir
 		if($args->{config_directory}) {
 			return $args->{config_directory};
 		}
-		if($args->{logger}) {
-			while(my ($k, $v) = each %ENV) {
-				$args->{logger}->debug("$k=$v");
-			}
-		}
+		Web::VWF::Utils::log_environment($args->{logger}) if($args->{logger});
 	}
 
 	return $config_dir;
@@ -394,24 +387,8 @@ sub as_string {
 	# TODO: Get all cookies and send them to the template.
 	# 'cart' is an example
 	unless($args && $args->{cart}) {
-		if(my $purchases = $self->{_info}->get_cookie(cookie_name => 'cart')) {
-			# SECURITY - malformed cookie defence:
-			#   The cart cookie is colon-delimited key:qty pairs (e.g. "sku1:2:sku2:1").
-			#   An attacker-controlled cookie with an odd number of colons would cause
-			#   "Odd number of elements in hash assignment" and corrupt the cart hash.
-			#   Only convert the list to a hash when the element count is even.
-			my @parts = split(/:/, $purchases);
-			if(@parts % 2 == 0) {
-				my %cart = @parts;
-				# Strip any key or value containing non-alphanumeric characters to
-				# prevent template injection through attacker-controlled cookie data.
-				$args->{cart} = {
-					map {
-						(/\A[A-Za-z0-9_]+\z/ && defined($cart{$_}) && ($cart{$_} =~ /\A[A-Za-z0-9_]+\z/))
-							? ($_ => $cart{$_}) : ()
-					} keys %cart
-				};
-			}
+		if(my $cart = $self->_cart_from_cookie()) {
+			$args->{cart} = $cart;
 		}
 	}
 
@@ -432,9 +409,22 @@ sub as_string {
 
 	my($cache, $key);
 
-	if(!$args->{itemsincart}) {
+	# A POST does something, so it is never answered from the cache
+	if(!$args->{itemsincart} && (($ENV{'REQUEST_METHOD'} // '') ne 'POST')) {
 		$cache = create_memory_cache(config => $self->{config}, logger => $self->{'logger'}, namespace => ref($self));
-		$key = cache_key_from_hashref($args);
+
+		# The arguments alone do not identify a page: the site, the kind of
+		# client, the language and the CGI parameters all change what is
+		# rendered, and a cache such as File is shared between requests
+		my $info = $self->{_info};
+		my $lingua = $self->{_lingua};
+		$key = cache_key_from_hashref({
+			args => $args,
+			domain => scalar($info->domain_name()),
+			client => scalar($info->browser_type()),
+			language => $lingua ? scalar($lingua->requested_language()) : undef,
+			query => scalar($info->as_string()),
+		});
 		if(my $rc = $cache->get($key)) {
 			$self->_send_csrf_token($rc);
 			return $rc;
@@ -454,7 +444,9 @@ sub as_string {
 	}
 	$rc .= $self->html($args);
 	$self->_send_csrf_token($rc);
-	if($cache) {
+	# A page with this visitor's token in it must not be given to anyone else
+	my $token = $self->{_csrf_token};
+	if($cache && !($token && (index($rc, $token) >= 0))) {
 		$self->{cache_duration} ||= '5 minutes';
 		$cache->set($key, $rc, $self->{cache_duration});
 	}
@@ -480,7 +472,8 @@ sub get_template_path
 
 	# FIXME: reread the config file since something is cloberring it
 	if(my $config = Config::Abstraction->new(config_dirs => [$self->{config_dir}], config_files => ['default', $self->{info}->domain_name()], logger => $self->{logger})) {
-		$config = $config->all();
+		# What new() was given still wins over the files, as it did in new()
+		$config = { %{$config->all()}, %{$self->{_given_config} // {}} };
 		$self->{config} = $self->{_config} = $config;
 	}
 	my $dir = $ENV{'root_dir'} || $self->{_config}->{root_dir} || $self->{_info}->root_dir();
@@ -562,7 +555,8 @@ sub set_cookie
 	# Validate cookie parameters
 	for my $key (keys %params) {
 		# Sanitize cookie names and values
-		next unless $key =~ /^[a-zA-Z0-9_-]+$/;
+		# \z, not $: a name ending in a newline would split the header
+		next unless $key =~ /\A[a-zA-Z0-9_-]+\z/;
 
 		my $value = $params{$key};
 		next unless defined $value;
@@ -944,7 +938,10 @@ sub html {
 		};
 		$vals->{script_name} = $info->script_name();
 
-		$vals->{cart} = $info->get_cookie(cookie_name => 'cart');
+		# Never the raw cookie, which holds whatever the client likes
+		$vals->{cart} = $params{'cart'} // $self->_cart_from_cookie();
+		# A code reference, so that a token is only made if the template asks
+		$vals->{csrf_token} = sub { return $self->csrf_token() };
 		$vals->{lingua} = $self->{_lingua};
 		$vals->{social_media} = $self->{_social_media};
 		$vals->{info} = $info;
@@ -1034,55 +1031,118 @@ sub _types
 	return @rc;
 }
 
-# Issue a fresh CSRF token to a page that has a form, so that the form can embed it.
-# The token is validated server-side when the form is submitted.
-# CSRF protection is enabled by default and can be turned off in config.
-# Other pages aren't sent one: FCGI::Buffer won't cache or save a page that has a
-# Set-Cookie header, since it would give that cookie to everyone.
-sub _send_csrf_token($self, $page) {
-	return unless($page =~ /<form\b/i);
-	return unless($self->{config}->{security}->{csrf}->{enable} // 1);
+# Purpose: the client's cart, from the cookie "key:quantity:key:quantity...".
+# Entry: nothing.
+# Exit: a hash reference of the entries whose key is a word and whose quantity is
+# a number, or undef when there is no cookie or it is not in pairs.
+# Side effects: none.
+sub _cart_from_cookie($self)
+{
+	my $purchases = $self->{_info}->get_cookie(cookie_name => 'cart');
+	return unless($purchases);
 
-	my $csrf_token = $self->_generate_csrf_token();
-	print "Set-Cookie: csrf_token=$csrf_token; path=/; HttpOnly; SameSite=Strict\n";
+	# An odd number of fields would not make a hash
+	my @parts = split(/:/, $purchases);
+	return if(@parts % 2);
+
+	# The cookie is the client's to write: nothing else may reach a template, and
+	# a quantity that is not a number would warn when the items are counted
+	my %cart = @parts;
+	return { map { (/\A\w+\z/a && ($cart{$_} =~ /\A\d+\z/a)) ? ($_ => $cart{$_}) : () } keys %cart };
 }
 
-sub _generate_csrf_token($self) {
-	# Prefer an explicitly configured HMAC secret from security.csrf.secret.
-	# If absent, fall back to a per-process random secret generated at first use
-	# and warn once so the operator knows to configure a persistent one.
-	# A per-process secret is still cryptographically strong (no hardcoded value),
-	# but tokens will be invalidated whenever the FastCGI process restarts.
-	my $secret = $self->{config}->{security}->{csrf}->{secret};
-	unless(defined $secret) {
-		unless(defined $_csrf_fallback_secret) {
-			$_csrf_fallback_secret = unpack('H*', urandom(32));
-			my $config_path = $self->{config}->{config_path}
-				? join(', ', @{$self->{config}->{config_path}})
-				: 'conf/' . ($self->{info} ? ($self->{info}->domain_name() // 'unknown') : 'unknown');
-			carp "VWF: security.csrf.secret is not configured; "
-			   . 'using a per-process random secret. '
-			   . 'CSRF tokens will not survive process restarts. '
-			   . "Add <security><csrf><secret>...</secret></csrf></security> "
-			   . "to $config_path to suppress this warning.";
-		}
-		$secret = $_csrf_fallback_secret;
+# Purpose: is CSRF protection on?  It is unless the site turns it off.
+# Entry: nothing.
+# Exit: true or false.
+# Side effects: none.
+sub _csrf_enabled($self)
+{
+	return $self->{config}->{security}->{csrf}->{enable} // 1;
+}
+
+sub csrf_token($self)
+{
+	return '' unless($self->_csrf_enabled());
+
+	# One token for the request, so that the form and the cookie agree.  A good
+	# token that the client already has is kept, or opening a second page would
+	# spoil the form in the first.
+	unless($self->{_csrf_token}) {
+		my $cookie = $self->{_info}->get_cookie(cookie_name => 'csrf_token');
+		$self->{_csrf_token} = $self->_csrf_token_is_genuine($cookie) ? $cookie : $self->_generate_csrf_token();
 	}
+	return $self->{_csrf_token};
+}
 
-	# SECURITY - use a cryptographically secure RNG, not rand().
-	#   Perl's built-in rand() is a predictable PRNG; if an attacker knows the
-	#   approximate server time they can enumerate the 32-bit output space in
-	#   seconds.  Crypt::URandom reads from /dev/urandom (or the OS equivalent),
-	#   giving 256 bits of unpredictable entropy as a 64-character hex string.
-	my $random     = unpack('H*', urandom(32));
-	my $timestamp  = time();
-	my $token_data = "$timestamp:$random";
+sub csrf_valid($self, $submitted = undef)
+{
+	return 1 unless($self->_csrf_enabled());
 
-	# Build an HMAC-style signature: sha256( token_data || ':' || secret ).
-	# The server must re-derive and compare this signature on form submission.
-	my $signature  = sha256_hex("$token_data:$secret");
+	# Another site can make a browser send our cookie, but cannot read it to put
+	# the same value in the form
+	my $cookie = $self->{_info}->get_cookie(cookie_name => 'csrf_token');
+	return (defined($submitted) && defined($cookie) && ($submitted eq $cookie) && $self->_csrf_token_is_genuine($cookie)) ? 1 : 0;
+}
 
-	return "$token_data:$signature";
+# Purpose: was this token made by this site, and recently?
+# Entry: a token, which may be undef or anything a client sends.
+# Exit: true or false.
+# Side effects: may make the per-process secret.
+sub _csrf_token_is_genuine($self, $token)
+{
+	my ($time, $random, $signature) = ($token // '') =~ /\A(\d+):([0-9a-f]+):([0-9a-f]{64})\z/a;
+
+	return 0 unless(defined($signature) && ((time() - $time) <= $CSRF_LIFETIME));
+	return $signature eq hmac_sha256_hex("$time:$random", $self->_csrf_secret());
+}
+
+# Purpose: give a page that has a form the cookie that goes with its token.
+# Entry: the page.
+# Exit: nothing useful.
+# Side effects: prints a Set-Cookie header.  Other pages are not sent one:
+# FCGI::Buffer won't cache or save a page that has a Set-Cookie header, since it
+# would give that cookie to everyone.
+sub _send_csrf_token($self, $page)
+{
+	return unless(($page =~ /<form\b/i) && $self->_csrf_enabled());
+
+	print 'Set-Cookie: csrf_token=', $self->csrf_token(), "; path=/; HttpOnly; SameSite=Strict\n";
+}
+
+# Purpose: the secret that tokens are signed with.
+# Entry: nothing.
+# Exit: security.csrf.secret, or else a random secret kept for this process.
+# Side effects: warns once when the secret has to be made up, because tokens made
+# by one worker are then refused by another.
+sub _csrf_secret($self)
+{
+	my $secret = $self->{config}->{security}->{csrf}->{secret};
+	return $secret if(defined($secret));
+
+	unless(defined($_csrf_fallback_secret)) {
+		$_csrf_fallback_secret = unpack('H*', urandom($CSRF_RANDOM_BYTES));
+		my $config_path = $self->{config}->{config_path}
+			? join(', ', @{$self->{config}->{config_path}})
+			: 'conf/' . ($self->{info} ? ($self->{info}->domain_name() // 'unknown') : 'unknown');
+		carp 'VWF: security.csrf.secret is not configured; '
+			. 'using a per-process random secret. '
+			. 'CSRF tokens will not survive process restarts. '
+			. 'Add <security><csrf><secret>...</secret></csrf></security> '
+			. "to $config_path to suppress this warning.";
+	}
+	return $_csrf_fallback_secret;
+}
+
+# Purpose: a new token, "time:random:signature".
+# Entry: nothing.
+# Exit: the token.
+# Side effects: those of _csrf_secret().
+sub _generate_csrf_token($self)
+{
+	# SECURITY - Crypt::URandom, not rand(), whose output can be predicted
+	my $token_data = time() . ':' . unpack('H*', urandom($CSRF_RANDOM_BYTES));
+
+	return "$token_data:" . hmac_sha256_hex($token_data, $self->_csrf_secret());
 }
 
 sub cache_key_from_hashref {
@@ -1131,16 +1191,78 @@ when the request is to be refused and croaks on an attack.
 =head2 as_string
 
 Takes a hash reference of the variables for the template and returns the
-headers, from C<http>, and the page, from C<html>.  The result is kept in memory
-for five minutes unless the client has a cart.  A page that returns a string
-starting C<Location:> from C<html> is sent as a redirect.
+headers, from C<http>, and the page, from C<html>.  The result is kept in the
+C<memory_cache> for five minutes unless the client has a cart.  It is found
+again only for the same arguments, domain, kind of client, requested language
+and CGI parameters.  A C<POST>, and a page with the client's CSRF token in it,
+are never cached.  With the default C<Memory> driver nothing is kept between
+calls.  When C<http> returns a C<Location:> header, that is returned as it is, as
+a redirect, and C<html> is not called.
 
 =head2 html
 
 Renders the template found by C<get_template_path>.  A subclass overrides it,
 validates its input, and calls C<SUPER::html> with the variables for the
 template.  The template sees the configuration, then the CGI parameters, then
-those variables, each overriding the one before.
+those variables, each overriding the one before.  C<cart> is the entries of the
+C<cart> cookie that have a word for a name and a number for a quantity, not the
+cookie's text.  C<csrf_token> is the result of L</csrf_token>.
+
+=head2 csrf_token
+
+Purpose: the CSRF token for this request, to put in a form.  Templates have it as
+C<csrf_token>.
+
+Args: none.
+
+Returns: the token the client's cookie already holds, if it is genuine and less
+than a day old, else a new one; the same one each time it is asked during a
+request.  An empty string when C<security.csrf.enable> is off.
+
+Side Effects: warns once if there is no C<security.csrf.secret>.
+
+=head3 EXAMPLE
+
+	return $self->SUPER::html(token => $self->csrf_token());
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	{}
+
+=head4 OUTPUT
+
+	{ type => 'string' }
+
+=head2 csrf_valid
+
+Purpose: was this form given to this client by this site?  Call it before doing
+anything that a C<POST> asks for.
+
+Args: the C<csrf_token> field that the form sent.
+
+Returns: 1 if it equals the C<csrf_token> cookie and is a genuine token less than
+a day old, or if C<security.csrf.enable> is off; else 0.
+
+Side Effects: none.
+
+=head3 EXAMPLE
+
+	my $params = $info->params({ allow => { page => 'order', csrf_token => undef } });
+	unless($self->csrf_valid($params->{'csrf_token'})) {
+		return $self->SUPER::html(error => 'Please send the form again');
+	}
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	{ submitted => { type => 'string', optional => 1, position => 0 } }
+
+=head4 OUTPUT
+
+	{ type => 'boolean' }
 
 =head2 get_template_path
 
@@ -1158,6 +1280,23 @@ equal contents, to name the cached page.
 
 A function and not a method: a string written as HTML numeric entities, which
 a template uses to make an e-mail address harder for a robot to read.
+
+=head1 LIMITATIONS
+
+=over 4
+
+=item * CSRF is only checked where a page calls L</csrf_valid>.
+
+=item * C<set_cookie> and C<add_preload> headers are not part of the cached page,
+so a page served from the cache is sent without them.
+
+=item * The social media buttons are made once per worker, in the language of the
+first visitor.
+
+=item * Template paths are joined with C<:>, so a Windows drive letter in
+C<root_dir> is not supported.
+
+=back
 
 =head1 AUTHOR
 

@@ -47,6 +47,14 @@ WriteMakefile(
         # The maintainer-only enrichment and build steps are documented but not
         # required to use the module.
         prereqs => {
+            runtime => {
+                # Optional speed-up: an XS JSON decoder cuts the ~6s pure-Perl
+                # load of the ~17MB database to a fraction. Never required --
+                # Bioconda::Packages::DB falls back to the core JSON::PP.
+                recommends => {
+                    'Cpanel::JSON::XS' => 0,
+                },
+            },
             develop => {
                 recommends => {
                     'File::ShareDir'          => 0,

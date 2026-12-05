@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use sort 'stable';
 
-our $VERSION = '6.35';
+our $VERSION = '6.36';
 
 use Developer::Dashboard::PathIdentity qw(current_working_directory);
 use Exporter 'import';
@@ -12,6 +12,7 @@ use File::Find ();
 use File::Spec;
 use Getopt::Long qw(GetOptionsFromArray);
 use Developer::Dashboard::CLI::OpenFileGrep qw(grep_matching_files native_grep_usage);
+use Developer::Dashboard::CLI::OpenFileRg qw(rg_matching_files rg_not_installed_message);
 
 use Developer::Dashboard::CLI::OpenFileChooser qw(_default_editor _editor_supports_tabs _select_open_file_matches _stdin_has_pending_input _selection_matches);
 use Developer::Dashboard::CLI::OpenFileJavaSource qw(
@@ -49,7 +50,8 @@ sub build_path_registry {
 # Resolves and opens or prints matching files from a direct path, file:line reference, or search scope.
 # Input: optional path registry object and mutable argv array reference.
 # Output: prints matches, execs grep for native --help, prints the built-in
-# grep usage when grep does not resolve, or execs the configured editor.
+# grep usage when grep does not resolve, execs rg for its --help and dies
+# naming ripgrep when no rg binary exists, or execs the configured editor.
 sub run_open_file_command {
     my (%args) = @_;
     my $paths = $args{paths};
@@ -81,6 +83,35 @@ sub run_open_file_command {
         my @matches = grep_matching_files( args => \@argv );
         die "No files found\n" if !@matches;
         if ($grep_print) {
+            print join( "\n", @matches ), "\n";
+            _command_exit(0);
+        }
+        @matches = _select_open_file_matches( matches => \@matches );
+        my $editor_cmd = _default_editor('');
+        my @command = split /\s+/, $editor_cmd;
+        push @command, '-p' if _editor_supports_tabs( command => \@command );
+        push @command, @matches;
+        _command_exec(@command);
+    }
+
+    # The `of rg ...` shape mirrors `of grep ...` exactly: the rg
+    # adapter receives the arguments as an argv list, --help execs rg
+    # untouched, and a missing rg binary is an explicit error - rg has
+    # no native fallback (item 47, R549).
+    my $rg_print = 0;
+    if ( @argv && $argv[0] eq '--print' && @argv > 1 && $argv[1] eq 'rg' ) {
+        $rg_print = 1;
+        shift @argv;
+    }
+    if ( @argv && $argv[0] eq 'rg' ) {
+        shift @argv;
+        if ( grep { defined $_ && $_ eq '--help' } @argv ) {
+            die rg_not_installed_message() if !command_in_path('rg');
+            _command_exec( 'rg', @argv );
+        }
+        my @matches = rg_matching_files( args => \@argv );
+        die "No files found\n" if !@matches;
+        if ($rg_print) {
             print join( "\n", @matches ), "\n";
             _command_exit(0);
         }
@@ -623,6 +654,11 @@ parsed as search results. When no system grep is installed, the helper
 prints the built-in search's usage instead rather than dying on the missing
 binary (see C<native_grep_usage> in
 C<Developer::Dashboard::CLI::OpenFileGrep>).
+C<d2 of rg PATTERN DIR> mirrors the grep shapes through
+C<Developer::Dashboard::CLI::OpenFileRg>: the same C<--print> and
+chooser flow, C<--help> execing rg unchanged, and - because rg has no
+native fallback - an explicit error naming ripgrep when no rg binary
+is installed.
 Perl module lookup maps C<Foo::Bar> to C<Foo/Bar.pm> under every existing
 directory in the running process's C<@INC>; Java lookup maps dotted class
 names to C<.java> source files or

@@ -8,5 +8,20 @@
 	<h1>VWF example site</h1>
 	<p>This page is rendered by the index page class from
 	<code>example/templates/web/Web/VWF/Display/index.tmpl</code>.</p>
+
+	<h2>Contact</h2>
+[% IF error %]
+	<p><strong>[% error | html %]</strong></p>
+[% END %]
+[% IF action == 'sent' %]
+	<p>Your message has been sent.</p>
+[% END %]
+	<!-- csrf_token is what stops other sites sending this form -->
+	<form method="POST" action="[% script_name | html %]">
+		<input type="hidden" name="page" value="index">
+		<input type="hidden" name="csrf_token" value="[% csrf_token | html %]">
+		<label>Send a message to <input type="text" name="person" required></label>
+		<button type="submit">Send</button>
+	</form>
 </body>
 </html>

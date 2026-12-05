@@ -1,0 +1,200 @@
+# PERL ANTE REPL V0.1
+10 # MIT License
+20 #
+30 # Copyright (c) 2026 Brett Estrade, Andrew Gillham
+40 #
+50 # Permission is hereby granted, free of charge, to any person obtaining a copy
+60 # of this software and associated documentation files (the "Software"), to deal
+70 # in the Software without restriction, including without limitation the rights
+80 # to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+90 # copies of the Software, and to permit persons to whom the Software is
+100 # furnished to do so, subject to the following conditions:
+110 #
+120 # The above copyright notice and this permission notice shall be included in all
+130 # copies or substantial portions of the Software.
+140 #
+150 # THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+160 # IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+170 # FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+180 # AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+190 # LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+200 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+210 # SOFTWARE.
+220 # Rail Gunner AnteREPL edition, based on the original at https://github.com/p8ug/rail-gunner
+230 # Arrows move, Space toggles full auto, M cycles modes on the title, P pauses.
+240 our ($ship, $pods, $drones, $rounds, $rail, $wave, $lives, $score, $mode);
+250 my ($width, $height) = (40, 30);
+260 my @modes = ('Classic', 'Conway Life', 'HighLife', 'Rule 30', 'Rule 110');
+270 my ($tick, $fire, $paused, $title, $growth_row, $growth, $wave_start, $ready, $hits, $target);
+280 ($mode, $title, $tick) = (0, 1, 0);
+290 my $begin_wave = sub {
+300     $ship = { x => 20, y => 27 };
+310     ($pods, $drones, $rounds, $rail) = ({}, {}, [], []);
+320     ($fire, $growth_row, $hits, $ready) = (0, 1, 0, $tick + 20);
+330     $wave_start = $tick;
+340     $growth = { map { $_ => 1 } 18 .. 22 };
+350     if (!$mode) {
+360         for my $row (2, 4, ($wave > 2 ? 6 : ())) {
+370             $drones->{"$_,$row"} = 1 for $row == 4 ? 29 .. 38 : 1 .. 10;
+380         }
+390     } elsif ($mode < 3) {
+400         my @seed = ([4,3], [5,3], [6,3], [20,5], [21,6], [19,7], [20,7], [21,7]);
+410         for my $group (0 .. ($wave < 5 ? $wave - 1 : 4)) {
+420             for my $cell (@seed) {
+430                 my ($x, $y) = @$cell;
+440                 $drones->{join ',', 1 + ($x + 7 * $group) % 38, $y + 3 * $group} = 1;
+450             }
+460         }
+470     } else {
+480         $drones->{"$_,1"} = 1 for keys %$growth;
+490     }
+500     $target = scalar keys %$drones;
+510 };
+520 my $hit_ship = sub {
+530     return if $tick < $ready;
+540     --$lives;
+550     $begin_wave->() if $lives;
+560 };
+570 my $evolve = sub {
+580     if ($mode < 3) {
+590         my %neighbors;
+600         for my $cell (keys %$drones) {
+610             my ($x, $y) = split /,/, $cell;
+620             for my $dx (-1 .. 1) {
+630                 for my $dy (-1 .. 1) {
+640                     next unless $dx || $dy;
+650                     next if $x + $dx < 1 || $x + $dx > 38 || $y + $dy < 1 || $y + $dy > 24;
+660                     ++$neighbors{join ',', $x + $dx, $y + $dy};
+670                 }
+680             }
+690         }
+700         $drones = { map { $_ => 1 } grep {
+710             my $n = $neighbors{$_};
+720             $n == 3 || ($drones->{$_} ? $n == 2 : $mode == 2 && $n == 6);
+730         } keys %neighbors };
+740     } elsif ($growth_row < 24) {
+750         my %next;
+760         for my $x (12 .. 27) {
+770             my $bits = 4 * ($growth->{$x - 1} // 0) + 2 * ($growth->{$x} // 0) + ($growth->{$x + 1} // 0);
+780             $next{$x} = 1 if ($mode == 3 ? 30 : 110) & (1 << $bits);
+790         }
+800         $growth = \%next;
+810         ++$growth_row;
+820         $drones->{"$_,$growth_row"} = 1 for keys %next;
+830     }
+840 };
+850 App::AnteREPL::Game->start(
+860     width => $width, height => $height,
+870     legend => 'Arrows Move  Space Auto Fire  P Pause  Ctrl-C RUN/STOP  Esc End',
+880     tick => sub {
+890         my ($keys) = @_;
+900         for my $key (@$keys) {
+910             if ($title) {
+920                 $mode = ($mode + 1) % @modes if lc($key) eq 'm';
+930                 if ($key eq 'ENTER') {
+940                     ($title, $lives, $wave, $score) = (0, 3, 1, 0);
+950                     $begin_wave->();
+960                 }
+970                 next;
+980             }
+990             if (!$lives) { $title = 1 if $key eq 'ENTER'; next }
+1000             $paused = !$paused if lc($key) eq 'p';
+1010             next if $paused;
+1020             $fire = !$fire if $key eq ' ';
+1030             --$ship->{x} if $key eq 'LEFT' && $ship->{x} > 1;
+1040             ++$ship->{x} if $key eq 'RIGHT' && $ship->{x} < 38;
+1050             --$ship->{y} if $key eq 'UP' && $ship->{y} > 1;
+1060             ++$ship->{y} if $key eq 'DOWN' && $ship->{y} < 28;
+1070         }
+1080         return 1 if $title || !$lives || $paused;
+1090         ++$tick;
+1100         my $age = $tick - $wave_start;
+1110         if ($fire && $tick % 3 == 0) {
+1120             my @lanes = $wave < 6 ? (0) : $wave < 12 ? (-1, 1) : (-1, 0, 1);
+1130             for my $offset (@lanes) {
+1140                 my $x = $ship->{x} + $offset;
+1150                 push @$rounds, [$x, $ship->{y}] if $x >= 1 && $x <= 38;
+1160             }
+1170         }
+1180         my @survivors;
+1190         for my $shot (@$rounds) {
+1200             my ($x, $y) = ($shot->[0], --$shot->[1]);
+1210             next if $y < 1;
+1220             if (delete $drones->{"$x,$y"}) {
+1230                 delete $growth->{$x} if $mode >= 3 && $y == $growth_row;
+1240                 $pods->{"$x,$y"} = { born => $tick, planted => 0 };
+1250                 ++$hits;
+1260                 $score += 10;
+1270                 next;
+1280             }
+1290             next if $pods->{"$x,$y"} && $pods->{"$x,$y"}{planted};
+1300             push @survivors, $shot;
+1310         }
+1320         $rounds = \@survivors;
+1330         if (!$mode && $tick % ($wave < 6 ? 4 : $wave < 13 ? 3 : 2) == 0) {
+1340             my %next;
+1350             for my $cell (keys %$drones) {
+1360                 my ($x, $y) = split /,/, $cell;
+1370                 $x += $y % 4 == 0 ? -1 : 1;
+1380                 if ($x < 1 || $x > 38) { $x = $x < 1 ? 38 : 1; ++$y }
+1390                 $next{"$x,$y"} = 1 if $y < 29;
+1400             }
+1410             $drones = \%next;
+1420         } elsif ($mode && $tick % ($wave < 10 ? 14 : 8) == 0) {
+1430             $evolve->();
+1440         }
+1450         my $left_y = 1 + int($age / 2) % 28;
+1460         my $bottom_x = 1 + int($age / 2) % 38;
+1470         if ($age % 36 == 0) {
+1480             push @$rail, $age % 72 ? [0, $left_y, 1, 0] : [$bottom_x, 29, 0, -1];
+1490         }
+1500         my $ship_cell = "$ship->{x},$ship->{y}";
+1510         my $danger = $drones->{$ship_cell};
+1520         for my $shot (@$rail) {
+1530             $shot->[0] += $shot->[2];
+1540             $shot->[1] += $shot->[3];
+1550             $danger = 1 if $shot->[0] == $ship->{x} && $shot->[1] == $ship->{y};
+1560         }
+1570         @$rail = grep { $_->[0] >= 1 && $_->[0] <= 38 && $_->[1] >= 1 && $_->[1] <= 28 } @$rail;
+1580         for my $cell (keys %$pods) {
+1590             my $pod = $pods->{$cell};
+1600             my $pod_age = $tick - $pod->{born};
+1610             if (!$pod->{planted} && $cell eq $ship_cell) {
+1620                 delete $pods->{$cell};
+1630                 $score += 25;
+1640                 next;
+1650             }
+1660             $pod->{planted} = 1 if $pod_age >= 80;
+1670             if ($pod->{planted} && $cell eq $ship_cell && $pod_age >= 140) {
+1680                 $danger = 1 if ++$pod->{contact} >= 8;
+1690             } else { $pod->{contact} = 0 }
+1700             if ($pod_age >= 600) {
+1710                 my ($x, $y) = split /,/, $cell;
+1720                 push @$rail, [$x, $y, 0, 1];
+1730                 delete $pods->{$cell};
+1740             }
+1750         }
+1760         if ($danger && $tick >= $ready) { $hit_ship->(); return 1 }
+1770         if ((!keys(%$drones) && ($mode < 3 || $growth_row >= 24 || !keys %$growth))
+1780             || (($mode == 1 || $mode == 2) && $hits >= $target)) {
+1790             ++$wave;
+1800             $begin_wave->();
+1810         }
+1820         return 1;
+1830     },
+1840     draw => sub {
+1850         my ($frame) = @_;
+1860         if ($title) { $frame->hud("Rail Gunner | $modes[$mode] | M Mode / Enter Start"); return }
+1870         if (!$lives) { $frame->hud("Game over | $score | Enter Title"); return }
+1880         my $status = $paused ? ' PAUSED' : $fire ? ' AUTO' : '';
+1890         $frame->hud("$modes[$mode] W$wave L$lives $score$status");
+1900         for my $cell (keys %$drones) { $frame->tile(split(/,/, $cell), 15) }
+1910         for my $cell (keys %$pods) { $frame->tile(split(/,/, $cell), $pods->{$cell}{planted} ? 12 : 6) }
+1920         $frame->tile($_->[0], $_->[1], 5) for @$rounds;
+1930         $frame->tile($_->[0], $_->[1], 3) for @$rail;
+1940         my $age = $tick - $wave_start;
+1950         $frame->tile(0, 1 + int($age / 2) % 28, 15);
+1960         $frame->tile(1 + int($age / 2) % 38, 29, 15);
+1970         $frame->tile($ship->{x}, $ship->{y}, 9);
+1980     },
+1990 );

@@ -8,13 +8,17 @@ Makefile.PL
 README.md
 dist.ini
 lib/App/AnteREPL.pm
+lib/App/AnteREPL/Game.pm
 lib/App/AnteREPL/Shorthand.pm
+lib/App/AnteREPL/games/breakout.bperl
+lib/App/AnteREPL/games/rail-gunner.bperl
 script/anterepl
 t/basic.t
 t/commands-case.t
 t/confirmations.t
 t/directories.t
 t/features.t
+t/games.t
 t/list.t
 t/perl-calls.t
 t/screen-bounds.t

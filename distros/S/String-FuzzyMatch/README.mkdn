@@ -18,18 +18,18 @@ String::FuzzyMatch - match strings fuzzily
     # ['aab','abc','acb','abab' ]
 
     # By default ignores diacritics and case in haystack
-    $filter->( 'ab', ['Aäb','abc','Äbc','äcb','cba','aaa'] );
+    $filter->filter( 'ab', ['Aäb','abc','Äbc','äcb','cba','aaa'] );
     # ['Aäb','abc','Äbc','äcb' ]
 
     # By default respects diacritics in needle
-    $filter->( 'äb', ['aäb','abc','Äbc','äcb','cba','aaa'] );
+    $filter->filter( 'äb', ['aäb','abc','Äbc','äcb','cba','aaa'] );
     # ['aäb','Äbc','äcb' ]
 
     # Ignore diacritics in needle as well
     my $ignore_diacritics = String::FuzzyFind->new(
         ignore_diacritics_lhs => 1,
     );
-    $ignore_diacritics->( 'äb', ['aäb','abc','äbc','Äcb','cba','aaa'] );
+    $ignore_diacritics->filter( 'äb', ['aäb','abc','äbc','Äcb','cba','aaa'] );
     # ['aäb','abc','äbc','Äcb']
 
 
@@ -39,13 +39,21 @@ String::FuzzyMatch - match strings fuzzily
     $filter->highlight( 'ab', 'äb/c' );
     # '[äb]/c'
 
-    # HTML highlighting
+    # naive HTML highlighting
     my $html = String::FuzzyFind->new(
         highlight_start => '<highlight>',
         highlight_end => '</highlight>',
     );
     $html->highlight( 'ab', 'äcb' );
     # '<highlight>ä</highlight>c<highlight>b</highlight>'
+
+    # better HTML highlighting
+    my $html = String::FuzzyFind->new(
+        highlight_cb => sub( $str ) { join '', qq{<highlight>},xml_escape($str),qq{</highlight>} },
+        lowlight_cb => sub( $str ) { xml_escape($str) },
+    );
+    $html->highlight( 'a&', 'äb&' );
+    # '<highlight>ä</highlight>b<highlight>&amp;</highlight>'
 
 # DESCRIPTION
 
@@ -63,7 +71,7 @@ This search approach is heavily inspired by the
 filtering in [fzf](https://junegunn.github.io/fzf/) but does not
 implement any of the advanced query language.
 
-## `new`
+## `->new`
 
 Creates a new filter
 
@@ -80,6 +88,15 @@ Creates a new filter
         highlight_cb =>  sub( $match ) { return "->$match<-" }
 
     Callback to return a highlighted match.
+    Default: `undef`.
+
+- **lowlight\_cb**
+
+        lowlight_cb =>  sub( $str ) { return "->$str<-" }
+
+    Callback to return a non-highlighted string. This is used for escaping
+    `$str` for output.
+
     Default: `undef`.
 
 - **match**

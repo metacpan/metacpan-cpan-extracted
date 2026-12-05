@@ -29,6 +29,7 @@ t/11-asn-type.t
 t/12-free-key-basics.t
 t/13-capped-answer.t
 t/14-dropped-members.t
+t/15-ispproxy.t
 t/lib/VPNDetectionTest.pm
 t/lib/VPNDetectionTest/Origin.pm
 testdata/testdata.json

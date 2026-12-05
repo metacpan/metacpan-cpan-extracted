@@ -1,4 +1,11 @@
-Revision history for Perl extension Map::Tube::KoelnBonn.
+Revision history for Perl module Map::Tube::KoelnBonn
+
+0.92.7 2026-12-04
+  - Updated lines S12, S19.
+  - Augmented documentation.
+  - Switched README to markdown.
+  - Added guidelines on contributing and security.
+  - Reorganised tests.
 
 0.92.6 2026-06-26
   - Fixed Makefile.PL issue preventing data file from being installed.

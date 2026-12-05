@@ -118,6 +118,15 @@ subtest 'unpack distributions for local editing' => sub {
    is($other->get_path($module_path)->[0]->content, $pm, 'source file committed on other branch');
    is($reopened->head->target->id, $head, 'checked-out branch still has no new commit');
 
+   $pan->create_archive_tree('limited');
+   my $limited_before= $pan->get_archive_tree('limited')->branch->target->id;
+   my $cmd= join ' ', map quotemeta, @add, '--branch=limited', '--max-file-size=10', $file;
+   my $out= `$cmd 2>&1`;
+   isnt($?, 0, '--max-file-size refuses a larger file');
+   like($out, qr/exceeds the max_file_size limit of 10\n.*git gc --prune=now/s, 'reports the limit and how to clean up');
+   is($pan->get_archive_tree('limited')->branch->target->id, $limited_before, 'branch unchanged');
+   like(`$cmd 2>&1 --max-file-size=1x`, qr/Invalid size '1x'/, 'invalid size');
+
    my $target= $pan->create_archive_tree('target');
    my $other_author= 'O/OT/OTHER/Regression-Private-9.00.tar.gz';
    $target->index_distribution($other_author, { 'Regression::Private' => '9.00' });

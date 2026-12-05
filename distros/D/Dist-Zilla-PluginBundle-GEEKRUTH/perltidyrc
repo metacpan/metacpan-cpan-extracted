@@ -1,20 +1,32 @@
--l=78
--i=3
--ci=3
--se
--b
--bar
--boc
--vt=0
--vtc=0
--cti=0
--pt=1
--bt=1
--sbt=1
--bbt=1
--nolq
--npro
--nsfs
---opening-hash-brace-right
---no-outdent-long-comments
--wbb="% + - * / x != == >= <= =~ !~ < > | & >= < = **= += *= &= <<= &&= -= /= |= >>= ||= .= %= ^= x="
+# Perl Best Practices (plus errata) .perltidyrc file
+-l=98    # Max line width is 98 cols
+-i=4     # Indent level is 4 cols
+-ci=4    # Continuation indent is 4 cols
+#-st     # Output to STDOUT
+-se      # Errors to STDERR
+-vt=2    # Maximal vertical tightness
+-cti=0   # No extra indentation for closing brackets
+-pt=1    # Medium parenthesis tightness
+-bt=1    # Medium brace tightness
+-sbt=1   # Medium square bracket tightness
+-bbt=1   # Medium block brace tightness
+-nsfs    # No space before semicolons
+-nolq    # Don't outdent long quoted strings
+-wbb="% + - * / x != == >= <= =~ < > | & **= += *= &= <<= &&= -= /= |= >>= ||= .= %= ^= x="
+         # Break before all operators
+
+# Extras/overrides/deviations from Perl Best Practices
+--maximum-line-length=78              # Be less generous
+--warning-output                      # Show warnings
+--maximum-consecutive-blank-lines=2   # Default is 1
+--nohanging-side-comments             # Troublesome for commented out code
+
+-isbc   # Block comments may only be indented if they have some space characters before the #
+-ci=2   # Continuation indent is 2 cols
+-otr    # Opening token right
+-bar    # Opening brace always on the right
+-boc    # Don't screw with lists, please.
+-vtc=0  # Break before closing tokens, always
+-b      # We use version control, so just rewrite
+-npro   # Use this file, and no other.
+

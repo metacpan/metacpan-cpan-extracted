@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Planets - VWF example site</title>
+</head>
+<body>
+	<h1>Planets</h1>
+	<p>This page is rendered by the planets page class from
+	<code>example/templates/web/Web/VWF/Display/planets.tmpl</code>.  The rows
+	are read from <code>example/databases/planets.txt</code> through
+	<code>Web::VWF::Display::table</code>.</p>
+	<table>
+		<thead>
+			<tr><th>Order</th><th>Name</th><th>Kind</th></tr>
+		</thead>
+		<tbody>
+[% FOREACH row IN planets %]
+			<tr><td>[% row.key | html %]</td><td>[% row.name | html %]</td><td>[% row.kind | html %]</td></tr>
+[% END %]
+		</tbody>
+	</table>
+</body>
+</html>

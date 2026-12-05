@@ -55,11 +55,12 @@ use lib "$Bin/../lib";
 
 use Capture::Tiny qw(capture);
 use Developer::Dashboard::Platform ();
+use File::Path qw(make_path);
 use File::Spec;
 use File::Temp qw(tempdir);
 use Test::More;
 
-plan tests => 13;
+plan tests => 21;
 
 # The simulated ACL-incapable environment is in force for the whole
 # file, the way a test file on such a machine would set the switch
@@ -175,6 +176,82 @@ sub _run_init {
         'test-mode: d2 init creates the config without DD_TEST_MODE' );
 }
 
+# R566 (Michael's ruling, 4 Dec 2026): the degrade. Outside test mode,
+# when the lock call itself fails - the icacls 13312 shape from the
+# CPAN machines - securing a runtime directory (the PathRegistry call
+# init makes for every directory it creates) no longer dies: init
+# carries on, and a loud warning names the folder that could not be
+# locked. The setter itself still dies when called directly (half (b)
+# above stands unchanged); the degrade sits in the securing path.
+# The Windows branch is driven by replacing the Platform helpers
+# PathRegistry imported, the same simulation limit the rest of this
+# file works under: is_real_windows is true, the DACL never reads
+# owner-only, and the setter dies with the CPAN death, verbatim shape.
+{
+    require Developer::Dashboard::PathRegistry;
+    my $home = tempdir( CLEANUP => 1 );
+    my $reg  = Developer::Dashboard::PathRegistry->new( home => $home );
+    my $root = File::Spec->catdir( $home, '.developer-dashboard' );
+    my $leaf = File::Spec->catdir( $root, 'state' );
+    make_path($leaf);
+
+    # Warm the lazy helper load so the imported helpers exist to
+    # replace, and prove the chain secures unstubbed first.
+    $reg->secure_dir_permissions($leaf);
+
+    my @warnings;
+    my ( $lived, $returned );
+    {
+        local $SIG{__WARN__} = sub { push @warnings, $_[0] };
+        local *Developer::Dashboard::PathRegistry::is_real_windows = sub { return 1 };
+        local *Developer::Dashboard::PathRegistry::windows_acl_is_owner_only = sub { return 0 };
+        local *Developer::Dashboard::PathRegistry::windows_acl_set_owner_only = sub {
+            my ($path) = @_;
+            die "Unable to set owner-only ACL on $path: icacls exited 13312: Access is denied\n";
+        };
+        $lived = eval { $returned = $reg->secure_dir_permissions($leaf); 1 };
+    }
+    ok( $lived, 'degrade: securing a runtime dir lives when the lock call fails (icacls 13312 shape)' );
+    is( $returned, $leaf, 'degrade: securing returns the directory, so the rest of init completes' );
+    my $warning_text = join( "\n", @warnings );
+    like( $warning_text, qr/could not be locked/i, 'degrade: the warning names that the folder could not be locked' );
+    like( $warning_text, qr/\Q$root\E/, 'degrade: the warning names the folder that could not be locked' );
+}
+
+# The degrade control: where the lock CAN be set, it is applied as
+# today and no warning sounds. The stub setter succeeds and flips the
+# owner-only read, the way a real icacls success would.
+{
+    my $home = tempdir( CLEANUP => 1 );
+    my $reg  = Developer::Dashboard::PathRegistry->new( home => $home );
+    my $root = File::Spec->catdir( $home, '.developer-dashboard' );
+    my $leaf = File::Spec->catdir( $root, 'state' );
+    make_path($leaf);
+    $reg->secure_dir_permissions($leaf);
+
+    my @warnings;
+    my $setter_calls = 0;
+    my $locked       = 0;
+    my ( $lived, $returned );
+    {
+        local $SIG{__WARN__} = sub { push @warnings, $_[0] };
+        local *Developer::Dashboard::PathRegistry::is_real_windows = sub { return 1 };
+        local *Developer::Dashboard::PathRegistry::windows_acl_is_owner_only = sub { return $locked };
+        local *Developer::Dashboard::PathRegistry::windows_acl_set_owner_only = sub {
+            my ($path) = @_;
+            $setter_calls++;
+            $locked = 1;
+            return $path;
+        };
+        $lived = eval { $returned = $reg->secure_dir_permissions($leaf); 1 };
+    }
+    ok( $lived, 'degrade control: securing lives when the lock can be set' );
+    is( $returned, $leaf, 'degrade control: securing returns the directory when the lock can be set' );
+    ok( $setter_calls >= 1, 'degrade control: the lock is actually applied when it can be set' );
+    my $warning_text = join( "\n", @warnings );
+    unlike( $warning_text, qr/could not be locked/i, 'degrade control: no could-not-be-locked warning when the lock is applied' );
+}
+
 # The probe half of the gate (R403): in the same incapable
 # environment, with the switch set the probe reports that the ACL
 # step will not block, so probe-guarded tests run instead of
@@ -224,6 +301,12 @@ directory succeeds in the same incapable environment.
 =item * Switch set: the probe reports that the ACL step will not
 block (ok true, with a reason that names test mode), so
 probe-guarded tests run instead of skipping (R403).
+
+=item * R566 degrade: outside test mode, when the lock call fails
+(the icacls 13312 shape), securing a runtime directory carries on
+and warns loudly that the folder could not be locked, instead of
+dying; when the lock can be set it is applied as today, with no
+warning.
 
 =back
 

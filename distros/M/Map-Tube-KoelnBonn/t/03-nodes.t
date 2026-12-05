@@ -28,17 +28,17 @@ like( $@, qr/\QMap::Tube::get_node_by_name(): ERROR: Invalid Station Name [XYZ]\
 {
   my $ret = $map->get_node_by_name('Neumarkt');
   isa_ok( $ret,      'Map::Tube::Node' );
-  is( $ret->id( ),   'vrs_s017', 'Node id not correct for Neumarkt' );
+  is( $ret->id( ),   'vrs_121', 'Node id not correct for Neumarkt' );
   is( $ret->name( ), 'Neumarkt', 'Node name not correct for Neumarkt' );
-  is( $ret->link( ), 'vrs_s016,vrs_s018,vrs_s050,vrs_s051,vrs_s125', 'Links not correct for Neumarkt' );
+  is( $ret->link( ), 'vrs_120,vrs_122,vrs_1640,vrs_1642,vrs_916', 'Links not correct for Neumarkt' );
   is( join( ',', sort map { $_->name( ) } @{ $ret->line( ) } ),  '1,16,18,3,4,7,9', 'Lines not correct for Neumarkt' );
 }
 
 {
-  my $ret = $map->get_node_by_id('vrs_s017');
+  my $ret = $map->get_node_by_id('vrs_121');
   isa_ok( $ret,      'Map::Tube::Node' );
-  is( $ret->id( ),   'vrs_s017', 'Node id not correct for id vrs_s017' );
-  is( $ret->name( ), 'Neumarkt', 'Node name not correct for id vrs_s017' );
+  is( $ret->id( ),   'vrs_121', 'Node id not correct for id vrs_121' );
+  is( $ret->name( ), 'Neumarkt', 'Node name not correct for id vrs_121' );
 }
 
 {
@@ -46,7 +46,7 @@ like( $@, qr/\QMap::Tube::get_node_by_name(): ERROR: Invalid Station Name [XYZ]\
   isa_ok( $stationref, 'ARRAY' );
   my @stations = @{ $stationref };
   isa_ok( ref($stations[0]), 'Map::Tube::Node' );
-  is( scalar(@stations), 375, 'Number of stations incorrect for map' );
+  is( scalar(@stations), 377, 'Number of stations incorrect for map' );
   like( join( ',', sort map { $_->name( ) } @stations ),  qr(^Aachener.*Kanalstr\.$), 'Stations not correct for map' );
 }
 

@@ -2,407 +2,439 @@
 
 <tube name="Köln-Bonn U- and S-Bahn and Tramways">
   <lines>
-    <line id="vrs_1"   name="1"   color="#EE1C24"/>
-    <line id="vrs_3"   name="3"   color="#F49AC2"/>
-    <line id="vrs_4"   name="4"   color="#F172AC"/>
-    <line id="vrs_5"   name="5"   color="#9B95C9"/>
-    <line id="vrs_7"   name="7"   color="#F68C59"/>
-    <line id="vrs_9"   name="9"   color="#F68E84"/>
-    <line id="vrs_12"  name="12"  color="#8DC73F"/>
-    <line id="vrs_13"  name="13"  color="#A4846F"/>
-    <line id="vrs_15"  name="15"  color="#4FB848"/>
-    <line id="vrs_16"  name="16"  color="#00B6AD"/>
-    <line id="vrs_17"  name="17"  color="#A1A1FF"/>
-    <line id="vrs_18"  name="18"  color="#00A1E4"/>
-    <line id="vrs_61"  name="61"  color="#8DC73F"/>
-    <line id="vrs_62"  name="62"  color="#4FB848"/>
-    <line id="vrs_63"  name="63"  color="#5ACCF6"/>
-    <line id="vrs_65"  name="65"  color="#BFD72F"/>
-    <line id="vrs_66"  name="66"  color="#ED008C"/>
-    <line id="vrs_67"  name="67"  color="#F49AC2"/>
-    <line id="vrs_68"  name="68"  color="#C8A0CB"/>
-    <line id="vrs_S6"  name="S6"  color="#F8941D"/>
-    <line id="vrs_S11" name="S11" color="#F8941D"/>
-    <line id="vrs_S12" name="S12" color="#F8941D"/>
-    <line id="vrs_S13" name="S13" color="#F8941D"/>
-    <line id="vrs_S19" name="S19" color="#F8941D"/>
-    <line id="vrs_S23" name="S23" color="#F8941D"/>
+    <line id="VRS_1" name="1" color="#EE1C24"/>
+    <line id="VRS_12" name="12" color="#8DC73F"/>
+    <line id="VRS_13" name="13" color="#A4846F"/>
+    <line id="VRS_15" name="15" color="#4FB848"/>
+    <line id="VRS_16" name="16" color="#00B6AD"/>
+    <line id="VRS_17" name="17" color="#A1A1FF"/>
+    <line id="VRS_18" name="18" color="#00A1E4"/>
+    <line id="VRS_3" name="3" color="#F49AC2"/>
+    <line id="VRS_4" name="4" color="#F172AC"/>
+    <line id="VRS_5" name="5" color="#9B95C9"/>
+    <line id="VRS_61" name="61" color="#8DC73F"/>
+    <line id="VRS_62" name="62" color="#4FB848"/>
+    <line id="VRS_63" name="63" color="#5ACCF6"/>
+    <line id="VRS_65" name="65" color="#BFD72F"/>
+    <line id="VRS_66" name="66" color="#ED008C"/>
+    <line id="VRS_67" name="67" color="#F49AC2"/>
+    <line id="VRS_68" name="68" color="#C8A0CB"/>
+    <line id="VRS_7" name="7" color="#F68C59"/>
+    <line id="VRS_9" name="9" color="#F68E84"/>
+    <line id="VRS_S11" name="S11" color="#F8941D"/>
+    <line id="VRS_S12" name="S12" color="#F8941D"/>
+    <line id="VRS_S13" name="S13" color="#F8941D"/>
+    <line id="VRS_S19" name="S19" color="#F8941D"/>
+    <line id="VRS_S23" name="S23" color="#F8941D"/>
+    <line id="VRS_S6" name="S6" color="#F8941D"/>
   </lines>
   <stations>
-    <station id="vrs_s012" name="Aachener Str. / Gürtel" line="vrs_1:26,vrs_13:16,vrs_7:12" link="vrs_s011,vrs_s013,vrs_s102,vrs_s164" />
-    <station id="vrs_s290" name="Adelheidisstr." line="vrs_66:27,vrs_67:18" link="vrs_s268,vrs_s289" />
-    <station id="vrs_s334" name="Airport-Businesspark" line="vrs_S12:17" link="vrs_s333,vrs_s335" />
-    <station id="vrs_s042" name="Akazienweg" line="vrs_3:7,vrs_4:4" link="vrs_s041,vrs_s043" />
-    <station id="vrs_s241" name="Alfter / Alanushochschule" line="vrs_18:6,vrs_68:4" link="vrs_s240,vrs_s242" />
-    <station id="vrs_s079" name="Alter Flughafen Butzweilerhof" line="vrs_5:15" link="vrs_s078,vrs_s080" />
-    <station id="vrs_s008" name="Alter Militärring" line="vrs_1:30" link="vrs_s007,vrs_s009" />
-    <station id="vrs_s174" name="Altonaer Platz" line="vrs_15:6" link="vrs_s141,vrs_s173" />
-    <station id="vrs_s073" name="Am Emberg" line="vrs_4:26" link="vrs_s072,vrs_s074" />
-    <station id="vrs_s300" name="Am Spitzenbach" line="vrs_66:2" link="vrs_s299,vrs_s301" />
-    <station id="vrs_s160" name="Amsterdamer Str. / Gürtel" line="vrs_13:7,vrs_16:48" link="vrs_s144,vrs_s159,vrs_s179,vrs_s180" />
-    <station id="vrs_s264" name="An der Josefshöhe" line="vrs_61:3,vrs_65:3" link="vrs_s263,vrs_s265" />
-    <station id="vrs_s050" name="Appellhofplatz / Breite Str." line="vrs_16:42,vrs_18:33,vrs_3:15,vrs_4:12" link="vrs_s017,vrs_s049,vrs_s090" />
-    <station id="vrs_s089" name="Appellhofplatz / Zeughaus" line="vrs_5:4" link="vrs_s049,vrs_s090" />
-    <station id="vrs_s221" name="Arnulfstr." line="vrs_18:27" link="vrs_s220,vrs_s222" />
-    <station id="vrs_s349" name="Au (Sieg)" line="vrs_S12:1,vrs_S19:1" link="vrs_s348" />
-    <station id="vrs_s266" name="Auerberg Kopenhagener Str." line="vrs_61:1,vrs_65:1" link="vrs_s265" />
-    <station id="vrs_s128" name="Autobahn" line="vrs_9:6" link="vrs_s127,vrs_s129" />
-    <station id="vrs_s215" name="Bad Godesberg Bf" line="vrs_16:2,vrs_63:2,vrs_67:2" link="vrs_s214,vrs_s216" />
-    <station id="vrs_s216" name="Bad Godesberg Stadthalle" line="vrs_16:1,vrs_63:1,vrs_67:1" link="vrs_s215" />
-    <station id="vrs_s004" name="Bahnstr." line="vrs_1:34" link="vrs_s003,vrs_s005" />
-    <station id="vrs_s150" name="Barbarossaplatz" line="vrs_12:20,vrs_15:19,vrs_16:39,vrs_18:30" link="vrs_s051,vrs_s124,vrs_s151,vrs_s219" />
-    <station id="vrs_s108" name="Baumschulenweg" line="vrs_7:25" link="vrs_s107,vrs_s109" />
-    <station id="vrs_s184" name="Bayenthalgürtel" line="vrs_16:33,vrs_17:6" link="vrs_s183,vrs_s185" />
-    <station id="vrs_s036" name="Bensberg" line="vrs_1:1" link="vrs_s035" />
-    <station id="vrr_s623" name="Berghausen" line="vrs_S6:1" link="vrr_s624" />  <!-- overlap with RheinRuhr -->
-    <station id="vrs_s324" name="Bergisch Gladbach" line="vrs_S11:1" link="vrs_s323" />
-    <station id="vrs_s247" name="Bergstr." line="vrs_61:21,vrs_62:3" link="vrs_s246,vrs_s248" />
-    <station id="vrs_s167" name="Berrenrather Str. / Gürtel" line="vrs_13:22" link="vrs_s166,vrs_s168" />
-    <station id="vrs_s267" name="Bertha-von-Suttner-Platz / Beethovenhaus" line="vrs_62:14,vrs_65:11,vrs_66:25,vrs_67:16" link="vrs_s256,vrs_s257,vrs_s268" />
-    <station id="vrs_s271" name="Beuel Bf" line="vrs_62:18,vrs_65:15" link="vrs_s270,vrs_s272" />
-    <station id="vrs_s269" name="Beuel Rathaus" line="vrs_62:16,vrs_65:13" link="vrs_s268,vrs_s270" />
-    <station id="vrs_s054" name="Bf Deutz / LANXESS Arena" line="vrs_3:20,vrs_4:17" link="vrs_s053,vrs_s055" other_link="bfdeutz:vrs_s020" />
-    <station id="vrs_s158" name="Bf Mülheim" line="vrs_13:4,vrs_18:42,vrs_S11:5,vrs_S6:8" link="vrs_s059,vrs_s068,vrs_s309,vrs_s311,vrs_s321" />
-    <station id="vrs_s342" name="Blankenberg" line="vrs_S12:8,vrs_S19:8" link="vrs_s341,vrs_s343" />
-    <station id="vrs_s303" name="Blumenberg" line="vrs_S11:16,vrs_S6:19" link="vrs_s302,vrs_s304" />
-    <station id="vrs_s039" name="Bocklemünd" line="vrs_3:4,vrs_4:1" link="vrs_s038,vrs_s040" />
-    <station id="vrs_s217" name="Boltensternstr." line="vrs_18:39" link="vrs_s159,vrs_s218" />
-    <station id="vrs_s259" name="Bonn Chlodwigplatz" line="vrs_61:8,vrs_65:8" link="vrs_s258,vrs_s260" />
-    <station id="vrs_s203" name="Bonn Hbf" line="vrs_16:14,vrs_18:1,vrs_61:13,vrs_62:11,vrs_63:14,vrs_66:23,vrs_67:14,vrs_68:9,vrs_S23:1" link="vrs_s202,vrs_s204,vrs_s254,vrs_s255,vrs_s256,vrs_s352" />
-    <station id="vrs_s202" name="Bonn West" line="vrs_16:15,vrs_18:2,vrs_63:15,vrs_68:8" link="vrs_s201,vrs_s203,vrs_s244" />
-    <station id="vrs_s238" name="Bornheim" line="vrs_18:9,vrs_68:1" link="vrs_s237,vrs_s239" />
-    <station id="vrs_s239" name="Bornheim Rathaus" line="vrs_18:8,vrs_68:2" link="vrs_s238,vrs_s240" />
-    <station id="vrs_s100" name="Brahmsstr." line="vrs_7:9" link="vrs_s099,vrs_s101" />
-    <station id="vrs_s182" name="Breslauer Platz / Hbf" line="vrs_16:44,vrs_18:35" link="vrs_s090,vrs_s147" other_link="hbfkoeln:vrs_s400" />
-    <station id="vrs_s028" name="Brück Mauspfad" line="vrs_1:9" link="vrs_s027,vrs_s029" />
-    <station id="vrs_s230" name="Brühl Mitte" line="vrs_18:17" link="vrs_s229,vrs_s231" />
-    <station id="vrs_s229" name="Brühl Nord" line="vrs_18:18" link="vrs_s228,vrs_s230" />
-    <station id="vrs_s231" name="Brühl Süd" line="vrs_18:16" link="vrs_s230,vrs_s232" />
-    <station id="vrs_s232" name="Brühl-Badorf" line="vrs_18:15" link="vrs_s231,vrs_s233" />
-    <station id="vrs_s233" name="Brühl-Schwadorf" line="vrs_18:14" link="vrs_s232,vrs_s234" />
-    <station id="vrs_s228" name="Brühl-Vochem" line="vrs_18:19" link="vrs_s227,vrs_s229" />
-    <station id="vrs_s244" name="Brühler Str." line="vrs_18:3,vrs_68:7" link="vrs_s202,vrs_s243" />
-    <station id="vrs_s309" name="Buchforst" line="vrs_S11:6,vrs_S6:9" link="vrs_s401,vrs_s158" />
-    <station id="vrs_s057" name="Buchforst Waldecker Str." line="vrs_3:23" link="vrs_s056,vrs_s058" />
-    <station id="vrs_s058" name="Buchheim Frankfurter Str." line="vrs_3:24" link="vrs_s057,vrs_s059" />
-    <station id="vrs_s059" name="Buchheim Herler Str." line="vrs_13:3,vrs_18:43,vrs_3:25" link="vrs_s058,vrs_s060,vrs_s158" />
-    <station id="vrs_s327" name="Buir" line="vrs_S13:3,vrs_S19:28" link="vrs_s326,vrs_s328" />
-    <station id="vrs_s206" name="Bundesrechnungshof / Auswärtiges Amt" line="vrs_16:11,vrs_63:11,vrs_66:20,vrs_67:11,vrs_68:12" link="vrs_s205,vrs_s207" />
-    <station id="vrs_s198" name="Buschdorf" line="vrs_16:19" link="vrs_s197,vrs_s199" />
-    <station id="vrs_s169" name="Chorweiler" line="vrs_15:1,vrs_S11:14,vrs_S6:17" link="vrs_s170,vrs_s304,vrs_s305" />
-    <station id="vrs_s304" name="Chorweiler Nord" line="vrs_S11:15,vrs_S6:18" link="vrs_s169,vrs_s303" />
-    <station id="vrs_s149" name="Christophstr. / Mediapark" line="vrs_12:16,vrs_15:15" link="vrs_s049,vrs_s148" />
-    <station id="vrs_s010" name="Clarenbachstift" line="vrs_1:28" link="vrs_s009,vrs_s011" />
-    <station id="vrs_s123" name="Dasselstr. / Bf Süd" line="vrs_9:18" link="vrs_s122,vrs_s124" />
-    <station id="vrs_s346" name="Dattenfeld" line="vrs_S12:4,vrs_S19:4" link="vrs_s345,vrs_s347" />
-    <station id="vrs_s322" name="Dellbrück" line="vrs_S11:3" link="vrs_s321,vrs_s323" />
-    <station id="vrs_s065" name="Dellbrück Hauptstr." line="vrs_18:49,vrs_3:31" link="vrs_s064,vrs_s066" />
-    <station id="vrs_s064" name="Dellbrück Mauspfad" line="vrs_18:48,vrs_3:30" link="vrs_s063,vrs_s065" />
-    <station id="vrs_s237" name="Dersdorf" line="vrs_18:10" link="vrs_s236,vrs_s238" />
-    <station id="vrs_s401" name="Köln Messe / Deutz" line="vrs_S11:7,vrs_S12:19,vrs_S13:13,vrs_S19:18,vrs_S6:10" link="vrs_s400,vrs_s309,vrs_s333" other_link="bfdeutz:vrs_s020" />
-    <station id="vrs_s020" name="Bf Deutz / Messe" line="vrs_1:18,vrs_9:12" link="vrs_s019,vrs_s021" other_link="bfdeutz:vrs_s401,bfdeutz:vrs_s054" />
-    <station id="vrs_s021" name="Deutz Technische Hochschule" line="vrs_1:17,vrs_9:11" link="vrs_s020,vrs_s022" />
-    <station id="vrs_s019" name="Deutzer Freiheit" line="vrs_1:19,vrs_7:19,vrs_9:13" link="vrs_s018,vrs_s020,vrs_s103" />
-    <station id="vrr_s1118" name="Dormagen" line="vrs_S11:19" link="vrr_s1117,vrr_s1119" />           <!-- overlap with RheinRuhr map -->
-    <station id="vrr_s1119" name="Dormagen Chempark" line="vrs_S11:18" link="vrs_s302,vrr_s1118" />  <!-- overlap with RheinRuhr map -->
-    <station id="vrs_s245" name="Dottendorf Quirinusplatz" line="vrs_61:23,vrs_62:1" link="vrs_s246" />
-    <station id="vrs_s242" name="Dransdorf" line="vrs_18:5,vrs_68:5" link="vrs_s241,vrs_s243" />
-    <station id="vrs_s104" name="Drehbrücke" line="vrs_7:21" link="vrs_s103,vrs_s105" />
-    <station id="vrs_s105" name="Poller Kirchweg" line="vrs_7:22" link="vrs_s104,vrs_s106" />
-    <station id="vrs_s323" name="Duckterath" line="vrs_S11:2" link="vrs_s322,vrs_s324" />
-    <station id="vrs_s354" name="Duisdorf" line="vrs_S23:4" link="vrs_s353,vrs_s355" />
-    <station id="vrs_s325" name="Düren" line="vrs_S13:1,vrs_S19:30" link="vrs_s326" />
-    <station id="vrs_s101" name="Dürener Str. / Gürtel" line="vrs_13:18,vrs_7:10" link="vrs_s100,vrs_s102,vrs_s165" />
-    <station id="vrs_s147" name="Ebertplatz" line="vrs_12:14,vrs_15:13,vrs_16:45,vrs_18:36" link="vrs_s146,vrs_s148,vrs_s181,vrs_s182" />
-    <station id="vrs_s249" name="Eduard-Otto-Str." line="vrs_61:19,vrs_62:5" link="vrs_s248,vrs_s250" />
-    <station id="vrs_s224" name="Efferen" line="vrs_18:23" link="vrs_s223,vrs_s225" />
-    <station id="vrs_s045" name="Ehrenfeld / Venloer Str. / Gürtel" line="vrs_3:10,vrs_4:7,vrs_13:13,vrs_S12:22,vrs_S13:10,vrs_S19:21" link="vrs_s044,vrs_s046,vrs_s085,vrs_s148,vrs_s163,vrs_s332" />
-    <station id="vrs_s152" name="Eifelplatz" line="vrs_12:22" link="vrs_s151,vrs_s153" />
-    <station id="vrs_s151" name="Eifelstr." line="vrs_12:21,vrs_15:20,vrs_16:38" link="vrs_s150,vrs_s152,vrs_s175" />
-    <station id="vrs_s219" name="Eifelwall" line="vrs_18:29" link="vrs_s150,vrs_s220" />
-    <station id="vrs_s344" name="Eitorf" line="vrs_S12:6,vrs_S19:6" link="vrs_s343,vrs_s345" />
-    <station id="vrs_s352" name="Endenich Nord" line="vrs_S23:2" link="vrs_s203,vrs_s353" />
-    <station id="vrs_s112" name="Ensen Kloster" line="vrs_7:29" link="vrs_s111,vrs_s113" />
-    <station id="vrs_s162" name="Escherstr." line="vrs_13:10" link="vrs_s084,vrs_s161" />
-    <station id="vrs_s009" name="Eupener Str." line="vrs_1:29" link="vrs_s008,vrs_s010" />
-    <station id="vrs_s364" name="Euskirchen" line="vrs_S23:14" link="vrs_s363,vrs_s365" />
-    <station id="vrs_s365" name="Euskirchen Zuckerfabrik" line="vrs_S23:15" link="vrs_s364,vrs_s366" />
-    <station id="vrs_s366" name="Euskirchen-Stotzheim" line="vrs_S23:16" link="vrs_s365,vrs_s367" />
-    <station id="vrs_s367" name="Euskirchen-Kreuzweingarten" line="vrs_S23:17" link="vrs_s366,vrs_s368" />
-    <station id="vrs_s368" name="Bad Münstereifel-Arloff" line="vrs_S23:18" link="vrs_s367,vrs_s369" />
-    <station id="vrs_s369" name="Bad Münstereifel-Iversheim" line="vrs_S23:19" link="vrs_s368,vrs_s370" />
-    <station id="vrs_s370" name="Bad Münstereifel" line="vrs_S23:20" link="vrs_s369" />
-    <station id="vrs_s166" name="Euskirchener Str." line="vrs_13:21" link="vrs_s119,vrs_s167" />
-    <station id="vrs_s227" name="Fischenich" line="vrs_18:20" link="vrs_s226,vrs_s228" />
-    <station id="vrs_s027" name="Flehbachstr." line="vrs_1:10" link="vrs_s026,vrs_s028" />
-    <station id="vrs_s145" name="Florastr." line="vrs_12:12,vrs_15:11" link="vrs_s144,vrs_s146" />
-    <station id="vrs_s137" name="Fordwerke Mitte" line="vrs_12:4" link="vrs_s136,vrs_s138" />
-    <station id="vrs_s136" name="Fordwerke Nord" line="vrs_12:3" link="vrs_s135,vrs_s137" />
-    <station id="vrs_s138" name="Fordwerke Süd" line="vrs_12:5" link="vrs_s137,vrs_s139" />
-    <station id="vrs_s032" name="Frankenforst" line="vrs_1:5" link="vrs_s031,vrs_s033" />
-    <station id="vrs_s350" name="Frankfurter Str." line="vrs_S13:15,vrs_S19:16" link="vrs_s333,vrs_s351" />
-    <station id="vrs_s096" name="Frechen Bahnhof" line="vrs_7:5" link="vrs_s095,vrs_s097" />
-    <station id="vrs_s095" name="Frechen Kirche" line="vrs_7:4" link="vrs_s094,vrs_s096" />
-    <station id="vrs_s094" name="Frechen Rathaus" line="vrs_7:3" link="vrs_s093,vrs_s095" />
-    <station id="vrs_s092" name="Frechen-Benzelrath" line="vrs_7:1" link="vrs_s093" />
-    <station id="vrs_s049" name="Friesenplatz" line="vrs_12:17,vrs_15:16,vrs_3:14,vrs_4:11,vrs_5:5" link="vrs_s016,vrs_s048,vrs_s050,vrs_s088,vrs_s089,vrs_s149" />
-    <station id="vrs_s024" name="Fuldaer Str." line="vrs_1:14" link="vrs_s023,vrs_s025" />
-    <station id="vrs_s139" name="Geestemünder Str." line="vrs_12:6" link="vrs_s138,vrs_s140" />
-    <station id="vrs_s161" name="Geldernstr. / Parkgürtel" line="vrs_13:9,vrs_S11:11,vrs_S6:14" link="vrs_s144,vrs_s162,vrs_s306,vrs_s308" />
-    <station id="vrs_s111" name="Gilgaustr." line="vrs_7:28" link="vrs_s110,vrs_s112" />
-    <station id="vrs_s165" name="Gleueler Str. / Gürtel" line="vrs_13:19" link="vrs_s101,vrs_s119" />
-    <station id="vrs_s190" name="Godorf" line="vrs_16:27" link="vrs_s189,vrs_s191" />
-    <station id="vrs_s155" name="Gottesweg" line="vrs_12:25" link="vrs_s154,vrs_s156" />
-    <station id="vrs_s067" name="Grünstr." line="vrs_4:20" link="vrs_s056,vrs_s068" />
-    <station id="vrs_s087" name="Gutenbergstr." line="vrs_5:7" link="vrs_s086,vrs_s088" />
-    <station id="vrs_s286" name="Hangelar Mitte" line="vrs_66:31,vrs_67:22" link="vrs_s285,vrs_s287" />
-    <station id="vrs_s285" name="Hangelar Ost" line="vrs_66:32,vrs_67:23" link="vrs_s284,vrs_s286" />
-    <station id="vrs_s287" name="Hangelar West" line="vrs_66:30,vrs_67:21" link="vrs_s286,vrs_s288" />
-    <station id="vrs_s048" name="Hans-Böckler-Platz / Bf West" line="vrs_3:13,vrs_4:10" link="vrs_s047,vrs_s049" />
-    <station id="vrs_s148" name="Hansaring" line="vrs_12:15,vrs_15:14,vrs_S11:9,vrs_S12:21,vrs_S13:11,vrs_S19:20,vrs_S6:12" link="vrs_s045,vrs_s400,vrs_s147,vrs_s149,vrs_s308" />
-    <station id="vrs_s250" name="Haus der Jugend" line="vrs_61:18,vrs_62:6" link="vrs_s249,vrs_s251" />
-    <station id="vrs_s097" name="Haus Vorst" line="vrs_7:6" link="vrs_s096,vrs_s098" />
-    <station id="vrs_s170" name="Heimersdorf" line="vrs_15:2" link="vrs_s169,vrs_s171" />
-    <station id="vrs_s185" name="Heinrich-Lübke-Ufer" line="vrs_16:32,vrs_17:7" link="vrs_s184,vrs_s186" />
-    <station id="vrs_s353" name="Helmholtzstr." line="vrs_S23:3" link="vrs_s352,vrs_s354" />
-    <station id="vrs_s340" name="Hennef" line="vrs_S12:10,vrs_S19:10" link="vrs_s280,vrs_s341" />
-    <station id="vrs_s341" name="Hennef Im Siegbogen" line="vrs_S12:9,vrs_S19:9" link="vrs_s340,vrs_s342" />
-    <station id="vrs_s263" name="Heinrich-Hertz-Europakolleg" line="vrs_61:4,vrs_65:4" link="vrs_s262,vrs_s264" />
-    <station id="vrs_s345" name="Herchen" line="vrs_S12:5,vrs_S19:5" link="vrs_s344,vrs_s346" />
-    <station id="vrs_s173" name="Herforder Str." line="vrs_15:5" link="vrs_s172,vrs_s174" />
-    <station id="vrs_s197" name="Hersel" line="vrs_16:20" link="vrs_s196,vrs_s198" />
-    <station id="vrs_s154" name="Hertastr." line="vrs_12:24" link="vrs_s153,vrs_s155" />
-    <station id="vrs_s018" name="Heumarkt" line="vrs_1:20,vrs_5:1,vrs_7:18,vrs_9:14" link="vrs_s017,vrs_s019,vrs_s091" />
-    <station id="vrs_s208" name="Heussallee / Museumsmeile" line="vrs_16:9,vrs_63:9,vrs_66:18,vrs_67:9,vrs_68:14" link="vrs_s207,vrs_s209" />
-    <station id="vrs_s246" name="Hindenburgplatz" line="vrs_61:22,vrs_62:2" link="vrs_s245,vrs_s247" />
-    <station id="vrs_s212" name="Hochkreuz / Deutsches Museum Bonn" line="vrs_16:5,vrs_63:5,vrs_67:5" link="vrs_s211,vrs_s213" />
-    <station id="vrs_s321" name="Holweide" line="vrs_S11:4" link="vrs_s158,vrs_s322" />
-    <station id="vrs_s061" name="Holweide Vischeringstr." line="vrs_13:1,vrs_18:45,vrs_3:27" link="vrs_s060,vrs_s062" />
-    <station id="vrs_s301" name="Honnef" line="vrs_66:1" link="vrs_s300" />
-    <station id="vrs_s329" name="Horrem" line="vrs_S12:27,vrs_S13:5,vrs_S19:26" link="vrs_s328,vrs_s330" />
-    <station id="vrs_s261" name="Husarenstr." line="vrs_61:6,vrs_65:6" link="vrs_s260,vrs_s262" />
-    <station id="vrs_s025" name="Höhenberg Frankfurter Str." line="vrs_1:13" link="vrs_s024,vrs_s402" />
-    <station id="vrs_s402" name="Kalker Friedhof." line="vrs_1:12" link="vrs_s025,vrs_s026" />
-    <station id="vrs_s226" name="Hürth-Hermülheim" line="vrs_18:21" link="vrs_s225,vrs_s227" />
-    <station id="vrs_s078" name="IKEA Am Butzweilerhof" line="vrs_5:16" link="vrs_s077,vrs_s079" />
-    <station id="vrs_s082" name="Iltisstr." line="vrs_5:12" link="vrs_s081,vrs_s083" />
-    <station id="vrs_s035" name="Im Hoppenkamp" line="vrs_1:2" link="vrs_s034,vrs_s036" />
-    <station id="vrs_s072" name="Im Weidenbruch" line="vrs_4:25" link="vrs_s071,vrs_s073" />
-    <station id="vrs_s355" name="Impekoven" line="vrs_S23:5" link="vrs_s354,vrs_s356" />
-    <station id="vrs_s262" name="Innenministerium" line="vrs_61:5,vrs_65:5" link="vrs_s261,vrs_s263" />
-    <station id="vrs_s006" name="Junkersdorf" line="vrs_1:32" link="vrs_s005,vrs_s007" />
-    <station id="vrs_s205" name="Juridicum" line="vrs_16:12,vrs_63:12,vrs_66:21,vrs_67:12,vrs_68:11" link="vrs_s204,vrs_s206" />
-    <station id="vrs_s023" name="Kalk Kapelle" line="vrs_1:15,vrs_9:9" link="vrs_s022,vrs_s024,vrs_s126" />
-    <station id="vrs_s022" name="Kalk Post" line="vrs_1:16,vrs_9:10" link="vrs_s021,vrs_s023" />
-    <station id="vrs_s069" name="Keupstr." line="vrs_4:22" link="vrs_s068,vrs_s070" />
-    <station id="vrs_s225" name="Kiebitzweg" line="vrs_18:22" link="vrs_s224,vrs_s226" />
-    <station id="vrs_s180" name="Kinderkrankenhaus" line="vrs_16:47" link="vrs_s160,vrs_s181" />
-    <station id="vrs_s031" name="Kippekausen" line="vrs_1:6" link="vrs_s030,vrs_s032" />
-    <station id="vrs_s223" name="Klettenbergpark" line="vrs_18:24" link="vrs_s168,vrs_s224" />
-    <station id="vrs_s055" name="Koelnmesse" line="vrs_3:21,vrs_4:18" link="vrs_s054,vrs_s056" />
-    <station id="vrs_s268" name="Konrad-Adenauer-Platz" line="vrs_62:15,vrs_65:12,vrs_66:26,vrs_67:17" link="vrs_s267,vrs_s269,vrs_s290" />
-    <station id="vrs_s357" name="Kottenforst" line="vrs_S23:7" link="vrs_s356,vrs_s358" />
-    <station id="vrs_s363" name="Kuchenheim" line="vrs_S23:13" link="vrs_s362,vrs_s364" />
-    <station id="vrs_s351" name="Köln / Bonn Flughafen" line="vrs_S13:16,vrs_S19:15" link="vrs_s337,vrs_s350" />
-    <station id="vrs_s176" name="Köln Chlodwigplatz" line="vrs_15:22,vrs_16:36,vrs_17:3" link="vrs_s175,vrs_s177,vrs_s404,vrs_s405" />
-    <station id="vrs_s404" name="Bonner Wall" line="vrs_17:4" link="vrs_s183,vrs_s176" />
-    <station id="vrs_s405" name="Kartäuserhof" line="vrs_17:2" link="vrs_s176,vrs_s052" />
-    <station id="vrs_s400" name="Köln Hbf" line="vrs_S11:8,vrs_S12:20,vrs_S13:12,vrs_S19:19,vrs_S6:11" link="vrs_s401,vrs_s148" other_link="hbfkoeln:vrs_s182,hbfkoeln:vrs_s090" />
-    <station id="vrs_s090" name="Dom / Hbf" line="vrs_16:43,vrs_18:34,vrs_5:3" link="vrs_s050,vrs_s089,vrs_s091,vrs_s182" other_link="hbfkoeln:vrs_s400" />
-    <station id="vrs_s088" name="Köln West" line="vrs_5:6" link="vrs_s049,vrs_s087" />
-    <station id="vrs_s034" name="Kölner Str." line="vrs_1:3" link="vrs_s033,vrs_s035" />
-    <station id="vrs_s330" name="Frechen-Königsdorf" line="vrs_S12:26,vrs_S13:6,vrs_S19:25" link="vrs_s001,vrs_s329" />
-    <station id="vrs_s133" name="Königsforst" line="vrs_9:1" link="vrs_s132" />
-    <station id="vrs_s253" name="Königstr." line="vrs_61:15,vrs_62:9" link="vrs_s252,vrs_s254" />
-    <station id="vrs_s296" name="Königswinter Clemens-August-Str." line="vrs_66:6" link="vrs_s295,vrs_s297" />
-    <station id="vrs_s298" name="Königswinter Denkmal" line="vrs_66:4" link="vrs_s297,vrs_s299" />
-    <station id="vrs_s297" name="Königswinter Fähre" line="vrs_66:5" link="vrs_s296,vrs_s298" />
-    <station id="vrs_s046" name="Körnerstr." line="vrs_3:11,vrs_4:8" link="vrs_s045,vrs_s047" />
-    <station id="vrs_s274" name="Küdinghoven" line="vrs_62:21,vrs_65:18" link="vrs_s273,vrs_s275" />
-    <station id="vrs_s314" name="Leverkusen-Küppersteg" line="vrs_S6:4" link="vrs_s313,vrs_s315" />
-    <station id="vrr_s624" name="Langenfeld" line="vrs_S6:2" link="vrs_s315,vrr_s623" />  <!-- overlap with RheinRuhr -->
-    <station id="vrs_s083" name="Lenauplatz" line="vrs_5:11" link="vrs_s082,vrs_s084" />
-    <station id="vrs_s074" name="Leuchterstr." line="vrs_4:27" link="vrs_s073,vrs_s075" />
-    <station id="vrs_s312" name="Leverkusen Chempark" line="vrs_S6:6" link="vrs_s311,vrs_s313" />
-    <station id="vrs_s313" name="Leverkusen Mitte" line="vrs_S6:5" link="vrs_s312,vrs_s314" />
-    <station id="vrs_s044" name="Leyendeckerstr." line="vrs_3:9,vrs_4:6" link="vrs_s043,vrs_s045" />
-    <station id="vrs_s086" name="Liebigstr." line="vrs_5:8" link="vrs_s085,vrs_s087" />
-    <station id="vrs_s273" name="Limperich" line="vrs_62:20,vrs_65:17" link="vrs_s272,vrs_s274" />
-    <station id="vrs_s272" name="Limperich Nord" line="vrs_62:19,vrs_65:16" link="vrs_s271,vrs_s273" />
-    <station id="vrs_s120" name="Lindenburg" line="vrs_9:21" link="vrs_s119,vrs_s121" />
-    <station id="vrs_s146" name="Lohsestr." line="vrs_12:13,vrs_15:12" link="vrs_s145,vrs_s147" />
-    <station id="vrs_s295" name="Longenburg" line="vrs_66:7" link="vrs_s294,vrs_s296" />
-    <station id="vrs_s306" name="Longerich" line="vrs_S11:12,vrs_S6:15" link="vrs_s305,vrs_s161" />
-    <station id="vrs_s307" name="Longerich Friedhof" line="vrs_15:24" link="vrs_s171" />
-    <station id="vrs_s171" name="Longericher Str." line="vrs_15:3" link="vrs_s170,vrs_s172,vrs_s307" />
-    <station id="vrs_s029" name="Lustheide" line="vrs_1:8" link="vrs_s028,vrs_s030" />
-    <station id="vrs_s260" name="LVR-Klinik" line="vrs_61:7,vrs_65:7" link="vrs_s259,vrs_s261" />
-    <station id="vrs_s331" name="Lövenich" line="vrs_S12:24,vrs_S13:8,vrs_S19:23" link="vrs_s001,vrs_s332" />
-    <station id="vrs_s011" name="Maarweg" line="vrs_1:27" link="vrs_s010,vrs_s012" />
-    <station id="vrs_s081" name="Margaretastr." line="vrs_5:13" link="vrs_s080,vrs_s082" />
-    <station id="vrs_s062" name="Maria-Himmelfahrt-Str." line="vrs_18:46,vrs_3:28" link="vrs_s061,vrs_s063" />
-    <station id="vrs_s098" name="Marsdorf" line="vrs_7:7" link="vrs_s097,vrs_s099" />
-    <station id="vrs_s125" name="Mauritiuskirche" line="vrs_9:16" link="vrs_s017,vrs_s124" />
-    <station id="vrs_s211" name="Max-Löbner-Str. / Friesdorf" line="vrs_16:6,vrs_63:6,vrs_67:6" link="vrs_s210,vrs_s212" />
-    <station id="vrs_s359" name="Meckenheim" line="vrs_S23:9" link="vrs_s358,vrs_s360" />
-    <station id="vrs_s358" name="Meckenheim Industriepark" line="vrs_S23:8" link="vrs_s357,vrs_s359" />
-    <station id="vrs_s172" name="Meerfeldstr." line="vrs_15:4" link="vrs_s171,vrs_s173" />
-    <station id="vrs_s013" name="Melaten" line="vrs_1:25,vrs_7:13" link="vrs_s012,vrs_s014" />
-    <station id="vrs_s403" name="Görlinger-Zentrum" line="vrs_3:1" link="vrs_s037" />
-    <station id="vrs_s037" name="Mengenich Ollenhauerring" line="vrs_3:2" link="vrs_s038,vrs_s403" />
-    <station id="vrs_s026" name="Merheim" line="vrs_1:11" link="vrs_s402,vrs_s027" />
-    <station id="vrs_s134" name="Merkenich" line="vrs_12:1" link="vrs_s135" />
-    <station id="vrs_s135" name="Merkenich Mitte" line="vrs_12:2" link="vrs_s134,vrs_s136" />
-    <station id="vrs_s235" name="Merten" line="vrs_18:12" link="vrs_s234,vrs_s236" />
-    <station id="vrs_s343" name="Merten (Sieg)" line="vrs_S12:7,vrs_S19:7" link="vrs_s342,vrs_s344" />
-    <station id="vrs_s326" name="Merzenich" line="vrs_S13:2,vrs_S19:29" link="vrs_s325,vrs_s327" />
-    <station id="vrs_s188" name="Michaelshoven" line="vrs_16:29,vrs_17:10" link="vrs_s187,vrs_s189" />
-    <station id="vrs_s005" name="Mohnweg" line="vrs_1:33" link="vrs_s004,vrs_s006" />
-    <station id="vrs_s143" name="Mollwitzstr." line="vrs_12:10,vrs_15:9" link="vrs_s142,vrs_s144" />
-    <station id="vrs_s015" name="Moltkestr." line="vrs_1:23,vrs_7:15" link="vrs_s014,vrs_s016" />
-    <station id="vrs_s118" name="Mommsenstr." line="vrs_9:23" link="vrs_s117,vrs_s119" />
-    <station id="vrs_s207" name="Museum Koenig" line="vrs_16:10,vrs_63:10,vrs_66:19,vrs_67:10,vrs_68:13" link="vrs_s206,vrs_s208" />
-    <station id="vrs_s093" name="Mühlengasse" line="vrs_7:2" link="vrs_s092,vrs_s094" />
-    <station id="vrs_s071" name="Mülheim Berliner Str." line="vrs_4:24" link="vrs_s070,vrs_s072" />
-    <station id="vrs_s068" name="Mülheim Wiener Platz" line="vrs_13:5,vrs_18:41,vrs_4:21" link="vrs_s067,vrs_s069,vrs_s158,vrs_s159" />
-    <station id="vrs_s332" name="Müngersdorf / Technologiepark" line="vrs_S12:23,vrs_S13:9,vrs_S19:22" link="vrs_s045,vrs_s331" />
-    <station id="vrs_s179" name="Nesselrodestr." line="vrs_16:49" link="vrs_s160,vrs_s178" />
-    <station id="vrs_s033" name="Neuenweg" line="vrs_1:4" link="vrs_s032,vrs_s034" />
-    <station id="vrs_s063" name="Neufelder Str." line="vrs_18:47,vrs_3:29" link="vrs_s062,vrs_s064" />
-    <station id="vrs_s017" name="Neumarkt" line="vrs_1:21,vrs_16:41,vrs_18:32,vrs_3:16,vrs_4:13,vrs_7:17,vrs_9:15" link="vrs_s016,vrs_s018,vrs_s050,vrs_s051,vrs_s125" />
-    <station id="vrs_s144" name="Neusser Str. / Gürtel" line="vrs_12:11,vrs_13:8,vrs_15:10" link="vrs_s143,vrs_s145,vrs_s160,vrs_s161" />
-    <station id="vrs_s140" name="Niehl" line="vrs_12:7" link="vrs_s139,vrs_s141" />
-    <station id="vrr_s1117" name="Nievenheim" line="vrs_S11:20" link="vrr_s1118" />                   <!-- overlap with RheinRuhr map -->
-    <station id="vrs_s308" name="Nippes" line="vrs_S11:10,vrs_S6:13" link="vrs_s148,vrs_s161" />
-    <station id="vrs_s084" name="Nußbaumerstr." line="vrs_13:11,vrs_5:10" link="vrs_s083,vrs_s085,vrs_s162" />
-    <station id="vrs_s294" name="Oberdollendorf" line="vrs_66:8" link="vrs_s293,vrs_s295" />
-    <station id="vrs_s293" name="Oberdollendorf Nord" line="vrs_66:9" link="vrs_s279,vrs_s294" />
-    <station id="vrs_s270" name="Obere Wilhelmstr." line="vrs_62:17,vrs_65:14" link="vrs_s269,vrs_s271" />
-    <station id="vrs_s278" name="Oberkassel Mitte" line="vrs_62:25,vrs_66:11" link="vrs_s277,vrs_s279" />
-    <station id="vrs_s277" name="Oberkassel Nord" line="vrs_62:24,vrs_66:12" link="vrs_s276,vrs_s278" />
-    <station id="vrs_s279" name="Oberkassel Süd / Römlinghoven" line="vrs_62:26,vrs_66:10" link="vrs_s278,vrs_s293" />
-    <station id="vrs_s362" name="Odendorf" line="vrs_S23:12" link="vrs_s361,vrs_s363" />
-    <station id="vrs_s075" name="Odenthaler Str." line="vrs_4:28" link="vrs_s074,vrs_s076" />
-    <station id="vrs_s209" name="Ollenhauerstr." line="vrs_16:8,vrs_63:8,vrs_66:17,vrs_67:8,vrs_68:15" link="vrs_s208,vrs_s210" />
-    <station id="vrs_s210" name="Olof-Palme-Allee" line="vrs_16:7,vrs_63:7,vrs_66:16,vrs_67:7,vrs_68:16" link="vrs_s209,vrs_s211,vrs_s291" />
-    <station id="vrs_s164" name="Melatengürtel" line="vrs_13:15" link="vrs_s012,vrs_s163" />
-    <station id="vrs_s127" name="Ostheim" line="vrs_9:7" link="vrs_s126,vrs_s128" />
-    <station id="vrs_s265" name="Auerberger Mitte" line="vrs_61:2,vrs_65:2" link="vrs_s264,vrs_s266" />
-    <station id="vrs_s047" name="Piusstr." line="vrs_3:12,vrs_4:9" link="vrs_s046,vrs_s048" />
-    <station id="vrs_s214" name="Plittersdorfer Str." line="vrs_16:3,vrs_63:3,vrs_67:3" link="vrs_s213,vrs_s215" />
-    <station id="vrs_s153" name="Pohligstr." line="vrs_12:23" link="vrs_s152,vrs_s154" />
-    <station id="vrs_s107" name="Poll Salmstr." line="vrs_7:24" link="vrs_s106,vrs_s108" />
-    <station id="vrs_s254" name="Poppelsdorfer Allee" line="vrs_61:14,vrs_62:10" link="vrs_s203,vrs_s253" />
-    <station id="vrs_s336" name="Porz" line="vrs_S12:15" link="vrs_s335,vrs_s337" />
-    <station id="vrs_s114" name="Porz Markt" line="vrs_7:31" link="vrs_s113,vrs_s115" />
-    <station id="vrs_s113" name="Porz Steinstr." line="vrs_7:30" link="vrs_s112,vrs_s114" />
-    <station id="vrs_s337" name="Porz-Wahn" line="vrs_S12:14,vrs_S13:17,vrs_S19:14" link="vrs_s336,vrs_s338,vrs_s351" />
-    <station id="vrs_s130" name="Porzer Str." line="vrs_9:4" link="vrs_s129,vrs_s131" />
-    <station id="vrs_s051" name="Poststr." line="vrs_16:40,vrs_18:31,vrs_3:17,vrs_4:14" link="vrs_s017,vrs_s052,vrs_s150" />
-    <station id="vrs_s201" name="Propsthof Nord" line="vrs_16:16,vrs_63:16" link="vrs_s200,vrs_s202" />
-    <station id="vrs_s248" name="Pützstr." line="vrs_61:20,vrs_62:4" link="vrs_s247,vrs_s249" />
-    <station id="vrs_s106" name="Raiffeisenstr." line="vrs_7:23" link="vrs_s105,vrs_s107" />
-    <station id="vrs_s276" name="Ramersdorf" line="vrs_62:23,vrs_65:20,vrs_66:13,vrs_68:19" link="vrs_s275,vrs_s277,vrs_s292" />
-    <station id="vrs_s131" name="Rath-Heumar" line="vrs_9:3" link="vrs_s130,vrs_s132" />
-    <station id="vrs_s091" name="Rathaus" line="vrs_5:2" link="vrs_s018,vrs_s090" />
-    <station id="vrs_s030" name="Refrath" line="vrs_1:7" link="vrs_s029,vrs_s031" />
-    <station id="vrs_s181" name="Reichenspergerplatz" line="vrs_16:46,vrs_18:37" link="vrs_s147,vrs_s180,vrs_s218" />
-    <station id="vrs_s080" name="Rektor-Klein-Str." line="vrs_5:14" link="vrs_s079,vrs_s081" />
-    <station id="vrs_s292" name="Rheinaue" line="vrs_66:14,vrs_68:18" link="vrs_s276,vrs_s291" />
-    <station id="vrs_s361" name="Rheinbach" line="vrs_S23:11" link="vrs_s360,vrs_s362" />
-    <station id="vrs_s360" name="Rheinbach Römerkanal" line="vrs_S23:10" link="vrs_s359,vrs_s361" />
-    <station id="vrs_s315" name="Leverkusen-Rheindorf" line="vrs_S6:3" link="vrs_s314,vrr_s624" />
-    <station id="vrs_s007" name="Rheinenergiestadion" line="vrs_1:31" link="vrs_s006,vrs_s008" />
-    <station id="vrs_s299" name="Rhöndorf" line="vrs_66:3" link="vrs_s298,vrs_s300" />
-    <station id="vrs_s251" name="Rittershausstr." line="vrs_61:17,vrs_62:7" link="vrs_s250,vrs_s252" />
-    <station id="vrs_s243" name="Robert-Kirchhoff-Str." line="vrs_18:4,vrs_68:6" link="vrs_s242,vrs_s244" />
-    <station id="vrs_s291" name="Robert-Schuman-Platz" line="vrs_66:15,vrs_68:17" link="vrs_s210,vrs_s292" />
-    <station id="vrs_s186" name="Rodenkirchen Bf" line="vrs_16:31,vrs_17:8" link="vrs_s185,vrs_s187" />
-    <station id="vrs_s240" name="Roisdorf West" line="vrs_18:7,vrs_68:3" link="vrs_s239,vrs_s241" />
-    <station id="vrs_s348" name="Rosbach" line="vrs_S12:2,vrs_S19:2" link="vrs_s347,vrs_s349" />
-    <station id="vrs_s115" name="Rosenhügel" line="vrs_7:32" link="vrs_s114,vrs_s116" />
-    <station id="vrs_s258" name="Rosental" line="vrs_61:9,vrs_65:9" link="vrs_s257,vrs_s259" />
-    <station id="vrs_s016" name="Rudolfplatz" line="vrs_1:22,vrs_12:18,vrs_15:17,vrs_7:16" link="vrs_s015,vrs_s017,vrs_s049,vrs_s124" />
-    <station id="vrs_s132" name="Röttgensweg" line="vrs_9:2" link="vrs_s131,vrs_s133" />
-    <station id="vrs_s283" name="Sankt Augustin Kloster" line="vrs_66:34,vrs_67:25" link="vrs_s282,vrs_s284" />
-    <station id="vrs_s284" name="Sankt Augustin Ort" line="vrs_66:33,vrs_67:24" link="vrs_s283,vrs_s285" />
-    <station id="vrs_s282" name="Sankt Augustin Zentrum / Hochschule Bonn-Rhein-Sieg" line="vrs_66:35,vrs_67:26" link="vrs_s281,vrs_s283" />
-    <station id="vrs_s281" name="Sankt-Augustin-Mülldorf" line="vrs_66:36,vrs_67:27" link="vrs_s280,vrs_s282" />
-    <station id="vrs_s038" name="Schaffrathsgasse" line="vrs_3:3" link="vrs_s037,vrs_s039" />
-    <station id="vrs_s142" name="Scheibenstr." line="vrs_12:9,vrs_15:8" link="vrs_s141,vrs_s143" />
-    <station id="vrs_s275" name="Schießbergweg" line="vrs_62:22,vrs_65:19" link="vrs_s274,vrs_s276" />
-    <station id="vrs_s347" name="Schladern" line="vrs_S12:3,vrs_S19:3" link="vrs_s346,vrs_s348" />
-    <station id="vrs_s076" name="Schlebusch" line="vrs_4:29" link="vrs_s075" />
-    <station id="vrs_s183" name="Schönhauser Str." line="vrs_16:34,vrs_17:5" link="vrs_s177,vrs_s184,vrs_s404" />
-    <station id="vrs_s178" name="Niehl Sebastianstr." line="vrs_16:50" link="vrs_s179" />
-    <station id="vrs_s103" name="Severinsbrücke" line="vrs_7:20" link="vrs_s019,vrs_s104" />
-    <station id="vrs_s052" name="Severinstr." line="vrs_3:18,vrs_4:15,vrs_17:1" link="vrs_s051,vrs_s053,vrs_s405" />
-    <station id="vrs_s280" name="Siegburg / Bonn" line="vrs_66:37,vrs_67:28,vrs_S12:11,vrs_S19:11" link="vrs_s281,vrs_s339,vrs_s340" />
-    <station id="vrs_s187" name="Siegstr." line="vrs_16:30,vrs_17:9" link="vrs_s186,vrs_s188" />
-    <station id="vrs_s328" name="Sindorf" line="vrs_S13:4,vrs_S19:27" link="vrs_s327,vrs_s329" />
-    <station id="vrs_s159" name="Slabystr." line="vrs_13:6,vrs_18:40" link="vrs_s068,vrs_s160,vrs_s217" />
-    <station id="vrs_s077" name="Sparkasse Am Butzweilerhof" line="vrs_5:17" link="vrs_s078" />
-    <station id="vrs_s338" name="Spich" line="vrs_S12:13,vrs_S13:18,vrs_S19:13" link="vrs_s337,vrs_s339" />
-    <station id="vrs_s256" name="Stadthaus" line="vrs_61:11,vrs_62:13,vrs_66:24,vrs_67:15" link="vrs_s203,vrs_s255,vrs_s257,vrs_s267" />
-    <station id="vrs_s311" name="Stammheim" line="vrs_S6:7" link="vrs_s158,vrs_s312" />
-    <station id="vrs_s056" name="Stegerwaldsiedlung" line="vrs_3:22,vrs_4:19" link="vrs_s055,vrs_s057,vrs_s067" />
-    <station id="vrs_s335" name="Steinstr." line="vrs_S12:16" link="vrs_s334,vrs_s336" />
-    <station id="vrs_s129" name="Steinweg" line="vrs_9:5" link="vrs_s128,vrs_s130" />
-    <station id="vrs_s099" name="Stüttgenhof" line="vrs_7:8" link="vrs_s098,vrs_s100" />
-    <station id="vrs_s085" name="Subbelrather Str. / Gürtel" line="vrs_13:12,vrs_5:9" link="vrs_s045,vrs_s084,vrs_s086" />
-    <station id="vrs_s053" name="Suevenstr." line="vrs_3:19,vrs_4:16" link="vrs_s052,vrs_s054" />
-    <station id="vrs_s117" name="Sülz Hermeskeiler Platz" line="vrs_9:24" link="vrs_s118" />
-    <station id="vrs_s222" name="Sülzburgstr." line="vrs_18:26" link="vrs_s221,vrs_s168" />
-    <station id="vrs_s168" name="Sülzgürtel" line="vrs_13:23,vrs_18:25" link="vrs_s167,vrs_s222,vrs_s223" />
-    <station id="vrs_s189" name="Sürth" line="vrs_16:28,vrs_17:11" link="vrs_s188,vrs_s190" />
-    <station id="vrs_s199" name="Tannenbusch Mitte" line="vrs_16:18,vrs_63:18" link="vrs_s198,vrs_s200" />
-    <station id="vrs_s200" name="Tannenbusch Süd" line="vrs_16:17,vrs_63:17" link="vrs_s199,vrs_s201" />
-    <station id="vrs_s066" name="Thielenbruch" line="vrs_18:50,vrs_3:32" link="vrs_s065" />
-    <station id="vrs_s255" name="Thomas-Mann-Str." line="vrs_61:12,vrs_62:12" link="vrs_s203,vrs_s256" />
-    <station id="vrs_s333" name="Trimbornstr." line="vrs_S12:18,vrs_S13:14,vrs_S19:17" link="vrs_s401,vrs_s334,vrs_s350" />
-    <station id="vrs_s339" name="Troisdorf" line="vrs_S12:12,vrs_S13:19,vrs_S19:12" link="vrs_s280,vrs_s338" />
-    <station id="vrs_s177" name="Ubierring" line="vrs_15:23,vrs_16:35" link="vrs_s176,vrs_s183" />
-    <station id="vrs_s196" name="Uedorf" line="vrs_16:21" link="vrs_s195,vrs_s197" />
-    <station id="vrs_s175" name="Ulrepforte" line="vrs_15:21,vrs_16:37" link="vrs_s151,vrs_s176" />
-    <station id="vrs_s122" name="Universität" line="vrs_9:19" link="vrs_s121,vrs_s123" />
-    <station id="vrs_s204" name="Universität / Markt" line="vrs_16:13,vrs_63:13,vrs_66:22,vrs_67:13,vrs_68:10" link="vrs_s203,vrs_s205" />
-    <station id="vrs_s014" name="Universitätsstr." line="vrs_1:24,vrs_7:14" link="vrs_s013,vrs_s015" />
-    <station id="vrs_s194" name="Urfeld" line="vrs_16:23" link="vrs_s193,vrs_s195" />
-    <station id="vrs_s289" name="Vilich" line="vrs_66:28,vrs_67:19" link="vrs_s288,vrs_s290" />
-    <station id="vrs_s288" name="Vilich-Müldorf" line="vrs_66:29,vrs_67:20" link="vrs_s287,vrs_s289" />
-    <station id="vrs_s126" name="Vingst" line="vrs_9:8" link="vrs_s023,vrs_s127" />
-    <station id="vrs_s305" name="Volkhovener Weg" line="vrs_S11:13,vrs_S6:16" link="vrs_s169,vrs_s306" />
-    <station id="vrs_s070" name="Von-Sparr-Str." line="vrs_4:23" link="vrs_s069,vrs_s071" />
-    <station id="vrs_s234" name="Walberberg" line="vrs_18:13" link="vrs_s233,vrs_s235" />
-    <station id="vrs_s236" name="Waldorf" line="vrs_18:11" link="vrs_s235,vrs_s237" />
-    <station id="vrs_s252" name="Weberstr." line="vrs_61:16,vrs_62:8" link="vrs_s251,vrs_s253" />
-    <station id="vrs_s002" name="Weiden Römergrab" line="vrs_1:36" link="vrs_s001,vrs_s003" />
-    <station id="vrs_s001" name="Weiden West" line="vrs_1:37,vrs_S12:25,vrs_S13:7,vrs_S19:24" link="vrs_s002,vrs_s330,vrs_s331" />
-    <station id="vrs_s003" name="Weiden Zentrum" line="vrs_1:35" link="vrs_s002,vrs_s004" />
-    <station id="vrs_s163" name="Weinsbergstr. / Gürtel" line="vrs_13:14" link="vrs_s045,vrs_s164" />
-    <station id="vrs_s220" name="Weißhausstr." line="vrs_18:28" link="vrs_s219,vrs_s221" />
-    <station id="vrs_s192" name="Wesseling" line="vrs_16:25" link="vrs_s191,vrs_s193" />
-    <station id="vrs_s191" name="Wesseling Nord" line="vrs_16:26" link="vrs_s190,vrs_s192" />
-    <station id="vrs_s193" name="Wesseling Süd" line="vrs_16:24" link="vrs_s192,vrs_s194" />
-    <station id="vrs_s040" name="Westfriedhof" line="vrs_3:5,vrs_4:2" link="vrs_s039,vrs_s041" />
-    <station id="vrs_s110" name="Westhoven Berliner Str." line="vrs_7:27" link="vrs_s109,vrs_s111" />
-    <station id="vrs_s109" name="Westhoven Kölner Str." line="vrs_7:26" link="vrs_s108,vrs_s110" />
-    <station id="vrs_s121" name="Weyertal" line="vrs_9:20" link="vrs_s120,vrs_s122" />
-    <station id="vrs_s060" name="Wichheimer Str." line="vrs_13:2,vrs_18:44,vrs_3:26" link="vrs_s059,vrs_s061" />
-    <station id="vrs_s195" name="Widdig" line="vrs_16:22" link="vrs_s194,vrs_s196" />
-    <station id="vrs_s141" name="Wilhelm-Sollmann-Str." line="vrs_12:8,vrs_15:7" link="vrs_s140,vrs_s142,vrs_s174" />
-    <station id="vrs_s257" name="Wilhelmsplatz" line="vrs_61:10,vrs_65:10" link="vrs_s256,vrs_s258,vrs_s267" />
-    <station id="vrs_s356" name="Witterschlick" line="vrs_S23:6" link="vrs_s355,vrs_s357" />
-    <station id="vrs_s041" name="Wolffsohnstr." line="vrs_3:6,vrs_4:3" link="vrs_s040,vrs_s042" />
-    <station id="vrs_s302" name="Worringen" line="vrs_S11:17,vrs_S6:20" link="vrs_s303,vrr_s1119" />
-    <station id="vrs_s213" name="Wurzerstr." line="vrs_16:4,vrs_63:4,vrs_67:4" link="vrs_s212,vrs_s214" />
-    <station id="vrs_s102" name="Wüllnerstr." line="vrs_13:17,vrs_7:11" link="vrs_s012,vrs_s101" />
-    <station id="vrs_s157" name="Zollstock Südfriedhof" line="vrs_12:27" link="vrs_s156" />
-    <station id="vrs_s156" name="Zollstockgürtel" line="vrs_12:26" link="vrs_s155,vrs_s157" />
-    <station id="vrs_s218" name="Zoo / Flora" line="vrs_18:38" link="vrs_s181,vrs_s217" />
-    <station id="vrs_s124" name="Zülpicher Platz" line="vrs_12:19,vrs_15:18,vrs_9:17" link="vrs_s016,vrs_s123,vrs_s125,vrs_s150" />
-    <station id="vrs_s119" name="Zülpicher Str. / Gürtel" line="vrs_13:20,vrs_9:22" link="vrs_s118,vrs_s120,vrs_s165,vrs_s166" />
-    <station id="vrs_s116" name="Zündorf" line="vrs_7:33" link="vrs_s115" />
-    <station id="vrs_s043" name="Äußere Kanalstr." line="vrs_3:8,vrs_4:5" link="vrs_s042,vrs_s044" />
+    <!-- 1 -->
+    <station id="vrs_101" name="Bensberg" line="VRS_1:1" link="vrs_102"/>
+    <station id="vrs_102" name="Im Hoppenkamp" line="VRS_1:2" link="vrs_101,vrs_103"/>
+    <station id="vrs_103" name="Kölner Str." line="VRS_1:3" link="vrs_102,vrs_104"/>
+    <station id="vrs_104" name="Neuenweg" line="VRS_1:4" link="vrs_103,vrs_105"/>
+    <station id="vrs_105" name="Frankenforst" line="VRS_1:5" link="vrs_104,vrs_106"/>
+    <station id="vrs_106" name="Kippekausen" line="VRS_1:6" link="vrs_105,vrs_107"/>
+    <station id="vrs_107" name="Refrath" line="VRS_1:7" link="vrs_106,vrs_108"/>
+    <station id="vrs_108" name="Lustheide" line="VRS_1:8" link="vrs_107,vrs_109"/>
+    <station id="vrs_109" name="Brück Mauspfad" line="VRS_1:9" link="vrs_108,vrs_110"/>
+    <station id="vrs_110" name="Flehbachstr." line="VRS_1:10" link="vrs_109,vrs_111"/>
+    <station id="vrs_111" name="Merheim" line="VRS_1:11" link="vrs_110,vrs_112"/>
+    <station id="vrs_112" name="Kalker Friedhof." line="VRS_1:12" link="vrs_111,vrs_113"/>
+    <station id="vrs_113" name="Höhenberg Frankfurter Str." line="VRS_1:13" link="vrs_112,vrs_114"/>
+    <station id="vrs_114" name="Fuldaer Str." line="VRS_1:14" link="vrs_113,vrs_115"/>
+    <station id="vrs_115" name="Kalk Kapelle" line="VRS_1:15,VRS_9:9" link="vrs_114,vrs_116,vrs_908"/>
+    <station id="vrs_116" name="Kalk Post" line="VRS_1:16,VRS_9:10" link="vrs_115,vrs_117"/>
+    <station id="vrs_117" name="Deutz Technische Hochschule" line="VRS_1:17,VRS_9:11" link="vrs_116,vrs_118"/>
+    <station id="vrs_118" name="Bf Deutz / Messe" line="VRS_1:18,VRS_9:12" link="vrs_117,vrs_119" other_link="bfdeutz:vrs_320,bfdeutz:vrs_s1107"/>
+    <station id="vrs_119" name="Deutzer Freiheit" line="VRS_1:19,VRS_7:19,VRS_9:13" link="vrs_118,vrs_120,vrs_720"/>
+    <station id="vrs_120" name="Heumarkt" line="VRS_1:20,VRS_5:1,VRS_7:18,VRS_9:14" link="vrs_119,vrs_121,vrs_502"/>
+    <station id="vrs_121" name="Neumarkt" line="VRS_1:21,VRS_16:41,VRS_18:32,VRS_3:16,VRS_4:13,VRS_7:17,VRS_9:15" link="vrs_120,vrs_122,vrs_1640,vrs_1642,vrs_916"/>
+    <station id="vrs_122" name="Rudolfplatz" line="VRS_1:22,VRS_12:18,VRS_15:17,VRS_7:16" link="vrs_121,vrs_1217,vrs_1219,vrs_123"/>
+    <station id="vrs_123" name="Moltkestr." line="VRS_1:23,VRS_7:15" link="vrs_122,vrs_124"/>
+    <station id="vrs_124" name="Universitätsstr." line="VRS_1:24,VRS_7:14" link="vrs_123,vrs_125"/>
+    <station id="vrs_125" name="Melaten" line="VRS_1:25,VRS_7:13" link="vrs_124,vrs_126"/>
+    <station id="vrs_126" name="Aachener Str. / Gürtel" line="VRS_1:26,VRS_13:16,VRS_7:12" link="vrs_125,vrs_127,vrs_1315,vrs_1317"/>
+    <station id="vrs_127" name="Maarweg" line="VRS_1:27" link="vrs_126,vrs_128"/>
+    <station id="vrs_128" name="Clarenbachstift" line="VRS_1:28" link="vrs_127,vrs_129"/>
+    <station id="vrs_129" name="Eupener Str." line="VRS_1:29" link="vrs_128,vrs_130"/>
+    <station id="vrs_130" name="Alter Militärring" line="VRS_1:30" link="vrs_129,vrs_131"/>
+    <station id="vrs_131" name="Rheinenergiestadion" line="VRS_1:31" link="vrs_130,vrs_132"/>
+    <station id="vrs_132" name="Junkersdorf" line="VRS_1:32" link="vrs_131,vrs_133"/>
+    <station id="vrs_133" name="Mohnweg" line="VRS_1:33" link="vrs_132,vrs_134"/>
+    <station id="vrs_134" name="Bahnstr." line="VRS_1:34" link="vrs_133,vrs_135"/>
+    <station id="vrs_135" name="Weiden Zentrum" line="VRS_1:35" link="vrs_134,vrs_136"/>
+    <station id="vrs_136" name="Weiden Römergrab" line="VRS_1:36" link="vrs_135,vrs_137"/>
+    <station id="vrs_137" name="Weiden West" line="VRS_1:37,VRS_S12:29,VRS_S13:7,VRS_S19:28" link="vrs_136,vrs_s1228,vrs_s1230"/>
+    <!-- 12 -->
+    <station id="vrs_1201" name="Merkenich" line="VRS_12:1" link="vrs_1202"/>
+    <station id="vrs_1202" name="Merkenich Mitte" line="VRS_12:2" link="vrs_1201,vrs_1203"/>
+    <station id="vrs_1203" name="Fordwerke Nord" line="VRS_12:3" link="vrs_1202,vrs_1204"/>
+    <station id="vrs_1204" name="Fordwerke Mitte" line="VRS_12:4" link="vrs_1203,vrs_1205"/>
+    <station id="vrs_1205" name="Fordwerke Süd" line="VRS_12:5" link="vrs_1204,vrs_1206"/>
+    <station id="vrs_1206" name="Geestemünder Str." line="VRS_12:6" link="vrs_1205,vrs_1207"/>
+    <station id="vrs_1207" name="Niehl" line="VRS_12:7" link="vrs_1206,vrs_1208"/>
+    <station id="vrs_1208" name="Wilhelm-Sollmann-Str." line="VRS_12:8,VRS_15:7" link="vrs_1207,vrs_1209,vrs_1506"/>
+    <station id="vrs_1209" name="Scheibenstr." line="VRS_12:9,VRS_15:8" link="vrs_1208,vrs_1210"/>
+    <station id="vrs_1210" name="Mollwitzstr." line="VRS_12:10,VRS_15:9" link="vrs_1209,vrs_1211"/>
+    <station id="vrs_1211" name="Neusser Str. / Gürtel" line="VRS_12:11,VRS_13:8,VRS_15:10" link="vrs_1210,vrs_1212,vrs_1307,vrs_1309"/>
+    <station id="vrs_1212" name="Florastr." line="VRS_12:12,VRS_15:11" link="vrs_1211,vrs_1213"/>
+    <station id="vrs_1213" name="Lohsestr." line="VRS_12:13,VRS_15:12" link="vrs_1212,vrs_1214"/>
+    <station id="vrs_1214" name="Ebertplatz" line="VRS_12:14,VRS_15:13,VRS_16:45,VRS_18:36" link="vrs_1213,vrs_1215,vrs_1644,vrs_1646"/>
+    <station id="vrs_1215" name="Hansaring" line="VRS_12:15,VRS_15:14,VRS_S11:9,VRS_S12:25,VRS_S13:11,VRS_S19:24,VRS_S6:12" link="vrs_1214,vrs_1216,vrs_1313,vrs_s1108,vrs_s1110"/>
+    <station id="vrs_1216" name="Christophstr. / Mediapark" line="VRS_12:16,VRS_15:15" link="vrs_1215,vrs_1217"/>
+    <station id="vrs_1217" name="Friesenplatz" line="VRS_12:17,VRS_15:16,VRS_3:14,VRS_4:11,VRS_5:5" link="vrs_1216,vrs_122,vrs_1642,vrs_313,vrs_504,vrs_506"/>
+    <station id="vrs_1219" name="Zülpicher Platz" line="VRS_12:19,VRS_15:18,VRS_9:17" link="vrs_122,vrs_1220,vrs_916,vrs_918"/>
+    <station id="vrs_1220" name="Barbarossaplatz" line="VRS_12:20,VRS_15:19,VRS_16:39,VRS_18:30" link="vrs_1219,vrs_1221,vrs_1640,vrs_1829"/>
+    <station id="vrs_1221" name="Eifelstr." line="VRS_12:21,VRS_15:20,VRS_16:38" link="vrs_1220,vrs_1222,vrs_1521"/>
+    <station id="vrs_1222" name="Eifelplatz" line="VRS_12:22" link="vrs_1221,vrs_1223"/>
+    <station id="vrs_1223" name="Pohligstr." line="VRS_12:23" link="vrs_1222,vrs_1224"/>
+    <station id="vrs_1224" name="Hertastr." line="VRS_12:24" link="vrs_1223,vrs_1225"/>
+    <station id="vrs_1225" name="Gottesweg" line="VRS_12:25" link="vrs_1224,vrs_1226"/>
+    <station id="vrs_1226" name="Zollstockgürtel" line="VRS_12:26" link="vrs_1225,vrs_1227"/>
+    <station id="vrs_1227" name="Zollstock Südfriedhof" line="VRS_12:27" link="vrs_1226"/>
+    <!-- 13 -->
+    <station id="vrs_1301" name="Holweide Vischeringstr." line="VRS_13:1,VRS_18:45,VRS_3:27" link="vrs_1302,vrs_1846"/>
+    <station id="vrs_1302" name="Wichheimer Str." line="VRS_13:2,VRS_18:44,VRS_3:26" link="vrs_1301,vrs_1303"/>
+    <station id="vrs_1303" name="Buchheim Herler Str." line="VRS_13:3,VRS_18:43,VRS_3:25" link="vrs_1302,vrs_1304,vrs_324"/>
+    <station id="vrs_1304" name="Bf Mülheim" line="VRS_13:4,VRS_18:42,VRS_S11:5,VRS_S6:8" link="vrs_1303,vrs_1305,vrs_s1104,vrs_s1106,vrs_s607"/>
+    <station id="vrs_1305" name="Mülheim Wiener Platz" line="VRS_13:5,VRS_18:41,VRS_4:21" link="vrs_1304,vrs_1306,vrs_420,vrs_422"/>
+    <station id="vrs_1306" name="Slabystr." line="VRS_13:6,VRS_18:40" link="vrs_1305,vrs_1307,vrs_1839"/>
+    <station id="vrs_1307" name="Amsterdamer Str. / Gürtel" line="VRS_13:7,VRS_16:48" link="vrs_1211,vrs_1306,vrs_1647,vrs_1649"/>
+    <station id="vrs_1309" name="Geldernstr. / Parkgürtel" line="VRS_13:9,VRS_S11:11,VRS_S6:14" link="vrs_1211,vrs_1310,vrs_s1110,vrs_s1112"/>
+    <station id="vrs_1310" name="Escherstr." line="VRS_13:10" link="vrs_1309,vrs_1311"/>
+    <station id="vrs_1311" name="Nußbaumerstr." line="VRS_13:11,VRS_5:10" link="vrs_1310,vrs_1312,vrs_511"/>
+    <station id="vrs_1312" name="Subbelrather Str. / Gürtel" line="VRS_13:12,VRS_5:9" link="vrs_1311,vrs_1313,vrs_508"/>
+    <station id="vrs_1313" name="Ehrenfeld / Venloer Str. / Gürtel" line="VRS_13:13,VRS_3:10,VRS_4:7,VRS_S12:26,VRS_S13:10,VRS_S19:25" link="vrs_1215,vrs_1312,vrs_1314,vrs_309,vrs_311,vrs_s1227"/>
+    <station id="vrs_1314" name="Weinsbergstr. / Gürtel" line="VRS_13:14" link="vrs_1313,vrs_1315"/>
+    <station id="vrs_1315" name="Melatengürtel" line="VRS_13:15" link="vrs_126,vrs_1314"/>
+    <station id="vrs_1317" name="Wüllnerstr." line="VRS_13:17,VRS_7:11" link="vrs_126,vrs_1318"/>
+    <station id="vrs_1318" name="Dürener Str. / Gürtel" line="VRS_13:18,VRS_7:10" link="vrs_1317,vrs_1319,vrs_709"/>
+    <station id="vrs_1319" name="Gleueler Str. / Gürtel" line="VRS_13:19" link="vrs_1318,vrs_1320"/>
+    <station id="vrs_1320" name="Zülpicher Str. / Gürtel" line="VRS_13:20,VRS_9:22" link="vrs_1319,vrs_1321,vrs_921,vrs_923"/>
+    <station id="vrs_1321" name="Euskirchener Str." line="VRS_13:21" link="vrs_1320,vrs_1322"/>
+    <station id="vrs_1322" name="Berrenrather Str. / Gürtel" line="VRS_13:22" link="vrs_1321,vrs_1323"/>
+    <station id="vrs_1323" name="Sülzgürtel" line="VRS_13:23,VRS_18:25" link="vrs_1322,vrs_1824,vrs_1826"/>
+    <!-- 15 -->
+    <station id="vrs_1501" name="Chorweiler" line="VRS_15:1,VRS_S11:14,VRS_S6:17" link="vrs_1502,vrs_s1113,vrs_s1115"/>
+    <station id="vrs_1502" name="Heimersdorf" line="VRS_15:2" link="vrs_1501,vrs_1503"/>
+    <station id="vrs_1503" name="Longericher Str." line="VRS_15:3" link="vrs_1502,vrs_1504,vrs_1524"/>
+    <station id="vrs_1504" name="Meerfeldstr." line="VRS_15:4" link="vrs_1503,vrs_1505"/>
+    <station id="vrs_1505" name="Herforder Str." line="VRS_15:5" link="vrs_1504,vrs_1506"/>
+    <station id="vrs_1506" name="Altonaer Platz" line="VRS_15:6" link="vrs_1208,vrs_1505"/>
+    <station id="vrs_1521" name="Ulrepforte" line="VRS_15:21,VRS_16:37" link="vrs_1221,vrs_1522"/>
+    <station id="vrs_1522" name="Köln Chlodwigplatz" line="VRS_15:22,VRS_16:36,VRS_17:3" link="vrs_1521,vrs_1523,vrs_1702,vrs_1704"/>
+    <station id="vrs_1523" name="Ubierring" line="VRS_15:23,VRS_16:35" link="vrs_1522,vrs_1634"/>
+    <station id="vrs_1524" name="Longerich Friedhof" line="VRS_15:24" link="vrs_1503"/>
+    <!-- 16 -->
+    <station id="vrs_1601" name="Bad Godesberg Stadthalle" line="VRS_16:1,VRS_63:1,VRS_67:1" link="vrs_1602"/>
+    <station id="vrs_1602" name="Bad Godesberg Bf" line="VRS_16:2,VRS_63:2,VRS_67:2" link="vrs_1601,vrs_1603"/>
+    <station id="vrs_1603" name="Plittersdorfer Str." line="VRS_16:3,VRS_63:3,VRS_67:3" link="vrs_1602,vrs_1604"/>
+    <station id="vrs_1604" name="Wurzerstr." line="VRS_16:4,VRS_63:4,VRS_67:4" link="vrs_1603,vrs_1605"/>
+    <station id="vrs_1605" name="Hochkreuz / Deutsches Museum Bonn" line="VRS_16:5,VRS_63:5,VRS_67:5" link="vrs_1604,vrs_1606"/>
+    <station id="vrs_1606" name="Max-Löbner-Str. / Friesdorf" line="VRS_16:6,VRS_63:6,VRS_67:6" link="vrs_1605,vrs_1607"/>
+    <station id="vrs_1607" name="Olof-Palme-Allee" line="VRS_16:7,VRS_63:7,VRS_66:16,VRS_67:7,VRS_68:16" link="vrs_1606,vrs_1608,vrs_6615"/>
+    <station id="vrs_1608" name="Ollenhauerstr." line="VRS_16:8,VRS_63:8,VRS_66:17,VRS_67:8,VRS_68:15" link="vrs_1607,vrs_1609"/>
+    <station id="vrs_1609" name="Heussallee / Museumsmeile" line="VRS_16:9,VRS_63:9,VRS_66:18,VRS_67:9,VRS_68:14" link="vrs_1608,vrs_1610"/>
+    <station id="vrs_1610" name="Museum Koenig" line="VRS_16:10,VRS_63:10,VRS_66:19,VRS_67:10,VRS_68:13" link="vrs_1609,vrs_1611"/>
+    <station id="vrs_1611" name="Bundesrechnungshof / Auswärtiges Amt" line="VRS_16:11,VRS_63:11,VRS_66:20,VRS_67:11,VRS_68:12" link="vrs_1610,vrs_1612"/>
+    <station id="vrs_1612" name="Juridicum" line="VRS_16:12,VRS_63:12,VRS_66:21,VRS_67:12,VRS_68:11" link="vrs_1611,vrs_1613"/>
+    <station id="vrs_1613" name="Universität / Markt" line="VRS_16:13,VRS_63:13,VRS_66:22,VRS_67:13,VRS_68:10" link="vrs_1612,vrs_1614"/>
+    <station id="vrs_1614" name="Bonn Hbf" line="VRS_16:14,VRS_18:1,VRS_61:13,VRS_62:11,VRS_63:14,VRS_66:23,VRS_67:14,VRS_68:9,VRS_S23:1" link="vrs_1613,vrs_1615,vrs_6111,vrs_6112,vrs_6114,vrs_s2302"/>
+    <station id="vrs_1615" name="Bonn West" line="VRS_16:15,VRS_18:2,VRS_63:15,VRS_68:8" link="vrs_1614,vrs_1616,vrs_1803"/>
+    <station id="vrs_1616" name="Propsthof Nord" line="VRS_16:16,VRS_63:16" link="vrs_1615,vrs_1617"/>
+    <station id="vrs_1617" name="Tannenbusch Süd" line="VRS_16:17,VRS_63:17" link="vrs_1616,vrs_1618"/>
+    <station id="vrs_1618" name="Tannenbusch Mitte" line="VRS_16:18,VRS_63:18" link="vrs_1617,vrs_1619"/>
+    <station id="vrs_1619" name="Buschdorf" line="VRS_16:19" link="vrs_1618,vrs_1620"/>
+    <station id="vrs_1620" name="Hersel" line="VRS_16:20" link="vrs_1619,vrs_1621"/>
+    <station id="vrs_1621" name="Uedorf" line="VRS_16:21" link="vrs_1620,vrs_1622"/>
+    <station id="vrs_1622" name="Widdig" line="VRS_16:22" link="vrs_1621,vrs_1623"/>
+    <station id="vrs_1623" name="Urfeld" line="VRS_16:23" link="vrs_1622,vrs_1624"/>
+    <station id="vrs_1624" name="Wesseling Süd" line="VRS_16:24" link="vrs_1623,vrs_1625"/>
+    <station id="vrs_1625" name="Wesseling" line="VRS_16:25" link="vrs_1624,vrs_1626"/>
+    <station id="vrs_1626" name="Wesseling Nord" line="VRS_16:26" link="vrs_1625,vrs_1627"/>
+    <station id="vrs_1627" name="Godorf" line="VRS_16:27" link="vrs_1626,vrs_1628"/>
+    <station id="vrs_1628" name="Sürth" line="VRS_16:28,VRS_17:11" link="vrs_1627,vrs_1629"/>
+    <station id="vrs_1629" name="Michaelshoven" line="VRS_16:29,VRS_17:10" link="vrs_1628,vrs_1630"/>
+    <station id="vrs_1630" name="Siegstr." line="VRS_16:30,VRS_17:9" link="vrs_1629,vrs_1631"/>
+    <station id="vrs_1631" name="Rodenkirchen Bf" line="VRS_16:31,VRS_17:8" link="vrs_1630,vrs_1632"/>
+    <station id="vrs_1632" name="Heinrich-Lübke-Ufer" line="VRS_16:32,VRS_17:7" link="vrs_1631,vrs_1633"/>
+    <station id="vrs_1633" name="Bayenthalgürtel" line="VRS_16:33,VRS_17:6" link="vrs_1632,vrs_1634"/>
+    <station id="vrs_1634" name="Schönhauser Str." line="VRS_16:34,VRS_17:5" link="vrs_1523,vrs_1633,vrs_1704"/>
+    <station id="vrs_1640" name="Poststr." line="VRS_16:40,VRS_18:31,VRS_3:17,VRS_4:14" link="vrs_121,vrs_1220,vrs_1701"/>
+    <station id="vrs_1642" name="Appellhofplatz / Breite Str." line="VRS_16:42,VRS_18:33,VRS_3:15,VRS_4:12" link="vrs_121,vrs_1217,vrs_1643"/>
+    <station id="vrs_1643" name="Dom / Hbf" line="VRS_16:43,VRS_18:34,VRS_5:3" link="vrs_1642,vrs_1644,vrs_502,vrs_504" other_link="hbfkoeln:vrs_s1108"/>
+    <station id="vrs_1644" name="Breslauer Platz / Hbf" line="VRS_16:44,VRS_18:35" link="vrs_1214,vrs_1643" other_link="hbfkoeln:vrs_s1108"/>
+    <station id="vrs_1646" name="Reichenspergerplatz" line="VRS_16:46,VRS_18:37" link="vrs_1214,vrs_1647,vrs_1838"/>
+    <station id="vrs_1647" name="Kinderkrankenhaus" line="VRS_16:47" link="vrs_1307,vrs_1646"/>
+    <station id="vrs_1649" name="Nesselrodestr." line="VRS_16:49" link="vrs_1307,vrs_1650"/>
+    <station id="vrs_1650" name="Niehl Sebastianstr." line="VRS_16:50" link="vrs_1649"/>
+    <!-- 17 -->
+    <station id="vrs_1701" name="Severinstr." line="VRS_17:1,VRS_3:18,VRS_4:15" link="vrs_1640,vrs_1702,vrs_319"/>
+    <station id="vrs_1702" name="Kartäuserhof" line="VRS_17:2" link="vrs_1522,vrs_1701"/>
+    <station id="vrs_1704" name="Bonner Wall" line="VRS_17:4" link="vrs_1522,vrs_1634"/>
+    <!-- 18 -->
+    <station id="vrs_1803" name="Brühler Str." line="VRS_18:3,VRS_68:7" link="vrs_1615,vrs_1804"/>
+    <station id="vrs_1804" name="Robert-Kirchhoff-Str." line="VRS_18:4,VRS_68:6" link="vrs_1803,vrs_1805"/>
+    <station id="vrs_1805" name="Dransdorf" line="VRS_18:5,VRS_68:5" link="vrs_1804,vrs_1806"/>
+    <station id="vrs_1806" name="Alfter / Alanushochschule" line="VRS_18:6,VRS_68:4" link="vrs_1805,vrs_1807"/>
+    <station id="vrs_1807" name="Roisdorf West" line="VRS_18:7,VRS_68:3" link="vrs_1806,vrs_1808"/>
+    <station id="vrs_1808" name="Bornheim Rathaus" line="VRS_18:8,VRS_68:2" link="vrs_1807,vrs_1809"/>
+    <station id="vrs_1809" name="Bornheim" line="VRS_18:9,VRS_68:1" link="vrs_1808,vrs_1810"/>
+    <station id="vrs_1810" name="Dersdorf" line="VRS_18:10" link="vrs_1809,vrs_1811"/>
+    <station id="vrs_1811" name="Waldorf" line="VRS_18:11" link="vrs_1810,vrs_1812"/>
+    <station id="vrs_1812" name="Merten" line="VRS_18:12" link="vrs_1811,vrs_1813"/>
+    <station id="vrs_1813" name="Walberberg" line="VRS_18:13" link="vrs_1812,vrs_1814"/>
+    <station id="vrs_1814" name="Brühl-Schwadorf" line="VRS_18:14" link="vrs_1813,vrs_1815"/>
+    <station id="vrs_1815" name="Brühl-Badorf" line="VRS_18:15" link="vrs_1814,vrs_1816"/>
+    <station id="vrs_1816" name="Brühl Süd" line="VRS_18:16" link="vrs_1815,vrs_1817"/>
+    <station id="vrs_1817" name="Brühl Mitte" line="VRS_18:17" link="vrs_1816,vrs_1818"/>
+    <station id="vrs_1818" name="Brühl Nord" line="VRS_18:18" link="vrs_1817,vrs_1819"/>
+    <station id="vrs_1819" name="Brühl-Vochem" line="VRS_18:19" link="vrs_1818,vrs_1820"/>
+    <station id="vrs_1820" name="Fischenich" line="VRS_18:20" link="vrs_1819,vrs_1821"/>
+    <station id="vrs_1821" name="Hürth-Hermülheim" line="VRS_18:21" link="vrs_1820,vrs_1822"/>
+    <station id="vrs_1822" name="Kiebitzweg" line="VRS_18:22" link="vrs_1821,vrs_1823"/>
+    <station id="vrs_1823" name="Efferen" line="VRS_18:23" link="vrs_1822,vrs_1824"/>
+    <station id="vrs_1824" name="Klettenbergpark" line="VRS_18:24" link="vrs_1323,vrs_1823"/>
+    <station id="vrs_1826" name="Sülzburgstr." line="VRS_18:26" link="vrs_1323,vrs_1827"/>
+    <station id="vrs_1827" name="Arnulfstr." line="VRS_18:27" link="vrs_1826,vrs_1828"/>
+    <station id="vrs_1828" name="Weißhausstr." line="VRS_18:28" link="vrs_1827,vrs_1829"/>
+    <station id="vrs_1829" name="Eifelwall" line="VRS_18:29" link="vrs_1220,vrs_1828"/>
+    <station id="vrs_1838" name="Zoo / Flora" line="VRS_18:38" link="vrs_1646,vrs_1839"/>
+    <station id="vrs_1839" name="Boltensternstr." line="VRS_18:39" link="vrs_1306,vrs_1838"/>
+    <station id="vrs_1846" name="Maria-Himmelfahrt-Str." line="VRS_18:46,VRS_3:28" link="vrs_1301,vrs_1847"/>
+    <station id="vrs_1847" name="Neufelder Str." line="VRS_18:47,VRS_3:29" link="vrs_1846,vrs_1848"/>
+    <station id="vrs_1848" name="Dellbrück Mauspfad" line="VRS_18:48,VRS_3:30" link="vrs_1847,vrs_1849"/>
+    <station id="vrs_1849" name="Dellbrück Hauptstr." line="VRS_18:49,VRS_3:31" link="vrs_1848,vrs_1850"/>
+    <station id="vrs_1850" name="Thielenbruch" line="VRS_18:50,VRS_3:32" link="vrs_1849"/>
+    <!-- 3 -->
+    <station id="vrs_301" name="Görlinger-Zentrum" line="VRS_3:1" link="vrs_302"/>
+    <station id="vrs_302" name="Mengenich Ollenhauerring" line="VRS_3:2" link="vrs_301,vrs_303"/>
+    <station id="vrs_303" name="Schaffrathsgasse" line="VRS_3:3" link="vrs_302,vrs_304"/>
+    <station id="vrs_304" name="Bocklemünd" line="VRS_3:4,VRS_4:1" link="vrs_303,vrs_305"/>
+    <station id="vrs_305" name="Westfriedhof" line="VRS_3:5,VRS_4:2" link="vrs_304,vrs_306"/>
+    <station id="vrs_306" name="Wolffsohnstr." line="VRS_3:6,VRS_4:3" link="vrs_305,vrs_307"/>
+    <station id="vrs_307" name="Akazienweg" line="VRS_3:7,VRS_4:4" link="vrs_306,vrs_308"/>
+    <station id="vrs_308" name="Äußere Kanalstr." line="VRS_3:8,VRS_4:5" link="vrs_307,vrs_309"/>
+    <station id="vrs_309" name="Leyendeckerstr." line="VRS_3:9,VRS_4:6" link="vrs_1313,vrs_308"/>
+    <station id="vrs_311" name="Körnerstr." line="VRS_3:11,VRS_4:8" link="vrs_1313,vrs_312"/>
+    <station id="vrs_312" name="Piusstr." line="VRS_3:12,VRS_4:9" link="vrs_311,vrs_313"/>
+    <station id="vrs_313" name="Hans-Böckler-Platz / Bf West" line="VRS_3:13,VRS_4:10" link="vrs_1217,vrs_312"/>
+    <station id="vrs_319" name="Suevenstr." line="VRS_3:19,VRS_4:16" link="vrs_1701,vrs_320"/>
+    <station id="vrs_320" name="Bf Deutz / LANXESS Arena" line="VRS_3:20,VRS_4:17" link="vrs_319,vrs_321" other_link="bfdeutz:vrs_118"/>
+    <station id="vrs_321" name="Koelnmesse" line="VRS_3:21,VRS_4:18" link="vrs_320,vrs_322"/>
+    <station id="vrs_322" name="Stegerwaldsiedlung" line="VRS_3:22,VRS_4:19" link="vrs_321,vrs_323,vrs_420"/>
+    <station id="vrs_323" name="Buchforst Waldecker Str." line="VRS_3:23" link="vrs_322,vrs_324"/>
+    <station id="vrs_324" name="Buchheim Frankfurter Str." line="VRS_3:24" link="vrs_1303,vrs_323"/>
+    <!-- 4 -->
+    <station id="vrs_420" name="Grünstr." line="VRS_4:20" link="vrs_1305,vrs_322"/>
+    <station id="vrs_422" name="Keupstr." line="VRS_4:22" link="vrs_1305,vrs_423"/>
+    <station id="vrs_423" name="Von-Sparr-Str." line="VRS_4:23" link="vrs_422,vrs_424"/>
+    <station id="vrs_424" name="Mülheim Berliner Str." line="VRS_4:24" link="vrs_423,vrs_425"/>
+    <station id="vrs_425" name="Im Weidenbruch" line="VRS_4:25" link="vrs_424,vrs_426"/>
+    <station id="vrs_426" name="Am Emberg" line="VRS_4:26" link="vrs_425,vrs_427"/>
+    <station id="vrs_427" name="Leuchterstr." line="VRS_4:27" link="vrs_426,vrs_428"/>
+    <station id="vrs_428" name="Odenthaler Str." line="VRS_4:28" link="vrs_427,vrs_429"/>
+    <station id="vrs_429" name="Schlebusch" line="VRS_4:29" link="vrs_428"/>
+    <!-- 5 -->
+    <station id="vrs_502" name="Rathaus" line="VRS_5:2" link="vrs_120,vrs_1643"/>
+    <station id="vrs_504" name="Appellhofplatz / Zeughaus" line="VRS_5:4" link="vrs_1217,vrs_1643"/>
+    <station id="vrs_506" name="Köln West" line="VRS_5:6" link="vrs_1217,vrs_507"/>
+    <station id="vrs_507" name="Gutenbergstr." line="VRS_5:7" link="vrs_506,vrs_508"/>
+    <station id="vrs_508" name="Liebigstr." line="VRS_5:8" link="vrs_1312,vrs_507"/>
+    <station id="vrs_511" name="Lenauplatz" line="VRS_5:11" link="vrs_1311,vrs_512"/>
+    <station id="vrs_512" name="Iltisstr." line="VRS_5:12" link="vrs_511,vrs_513"/>
+    <station id="vrs_513" name="Margaretastr." line="VRS_5:13" link="vrs_512,vrs_514"/>
+    <station id="vrs_514" name="Rektor-Klein-Str." line="VRS_5:14" link="vrs_513,vrs_515"/>
+    <station id="vrs_515" name="Alter Flughafen Butzweilerhof" line="VRS_5:15" link="vrs_514,vrs_516"/>
+    <station id="vrs_516" name="IKEA Am Butzweilerhof" line="VRS_5:16" link="vrs_515,vrs_517"/>
+    <station id="vrs_517" name="Sparkasse Am Butzweilerhof" line="VRS_5:17" link="vrs_516"/>
+    <!-- 61 -->
+    <station id="vrs_6101" name="Auerberg Kopenhagener Str." line="VRS_61:1,VRS_65:1" link="vrs_6102"/>
+    <station id="vrs_6102" name="Auerberger Mitte" line="VRS_61:2,VRS_65:2" link="vrs_6101,vrs_6103"/>
+    <station id="vrs_6103" name="An der Josefshöhe" line="VRS_61:3,VRS_65:3" link="vrs_6102,vrs_6104"/>
+    <station id="vrs_6104" name="Heinrich-Hertz-Europakolleg" line="VRS_61:4,VRS_65:4" link="vrs_6103,vrs_6105"/>
+    <station id="vrs_6105" name="Innenministerium" line="VRS_61:5,VRS_65:5" link="vrs_6104,vrs_6106"/>
+    <station id="vrs_6106" name="Husarenstr." line="VRS_61:6,VRS_65:6" link="vrs_6105,vrs_6107"/>
+    <station id="vrs_6107" name="LVR-Klinik" line="VRS_61:7,VRS_65:7" link="vrs_6106,vrs_6108"/>
+    <station id="vrs_6108" name="Bonn Chlodwigplatz" line="VRS_61:8,VRS_65:8" link="vrs_6107,vrs_6109"/>
+    <station id="vrs_6109" name="Rosental" line="VRS_61:9,VRS_65:9" link="vrs_6108,vrs_6110"/>
+    <station id="vrs_6110" name="Wilhelmsplatz" line="VRS_61:10,VRS_65:10" link="vrs_6109,vrs_6111,vrs_6214"/>
+    <station id="vrs_6111" name="Stadthaus" line="VRS_61:11,VRS_62:13,VRS_66:24,VRS_67:15" link="vrs_1614,vrs_6110,vrs_6112,vrs_6214"/>
+    <station id="vrs_6112" name="Thomas-Mann-Str." line="VRS_61:12,VRS_62:12" link="vrs_1614,vrs_6111"/>
+    <station id="vrs_6114" name="Poppelsdorfer Allee" line="VRS_61:14,VRS_62:10" link="vrs_1614,vrs_6115"/>
+    <station id="vrs_6115" name="Königstr." line="VRS_61:15,VRS_62:9" link="vrs_6114,vrs_6116"/>
+    <station id="vrs_6116" name="Weberstr." line="VRS_61:16,VRS_62:8" link="vrs_6115,vrs_6117"/>
+    <station id="vrs_6117" name="Rittershausstr." line="VRS_61:17,VRS_62:7" link="vrs_6116,vrs_6118"/>
+    <station id="vrs_6118" name="Haus der Jugend" line="VRS_61:18,VRS_62:6" link="vrs_6117,vrs_6119"/>
+    <station id="vrs_6119" name="Eduard-Otto-Str." line="VRS_61:19,VRS_62:5" link="vrs_6118,vrs_6120"/>
+    <station id="vrs_6120" name="Pützstr." line="VRS_61:20,VRS_62:4" link="vrs_6119,vrs_6121"/>
+    <station id="vrs_6121" name="Bergstr." line="VRS_61:21,VRS_62:3" link="vrs_6120,vrs_6122"/>
+    <station id="vrs_6122" name="Hindenburgplatz" line="VRS_61:22,VRS_62:2" link="vrs_6121,vrs_6123"/>
+    <station id="vrs_6123" name="Dottendorf Quirinusplatz" line="VRS_61:23,VRS_62:1" link="vrs_6122"/>
+    <!-- 62 -->
+    <station id="vrs_6214" name="Bertha-von-Suttner-Platz / Beethovenhaus" line="VRS_62:14,VRS_65:11,VRS_66:25,VRS_67:16" link="vrs_6110,vrs_6111,vrs_6215"/>
+    <station id="vrs_6215" name="Konrad-Adenauer-Platz" line="VRS_62:15,VRS_65:12,VRS_66:26,VRS_67:17" link="vrs_6214,vrs_6216,vrs_6627"/>
+    <station id="vrs_6216" name="Beuel Rathaus" line="VRS_62:16,VRS_65:13" link="vrs_6215,vrs_6217"/>
+    <station id="vrs_6217" name="Obere Wilhelmstr." line="VRS_62:17,VRS_65:14" link="vrs_6216,vrs_6218"/>
+    <station id="vrs_6218" name="Beuel Bf" line="VRS_62:18,VRS_65:15,VRS_S12:12,VRS_S13:23,VRS_S19:12" link="vrs_6217,vrs_6219,vrs_6628"/>
+    <station id="vrs_6219" name="Limperich Nord" line="VRS_62:19,VRS_65:16" link="vrs_6218,vrs_6220"/>
+    <station id="vrs_6220" name="Limperich" line="VRS_62:20,VRS_65:17" link="vrs_6219,vrs_6221"/>
+    <station id="vrs_6221" name="Küdinghoven" line="VRS_62:21,VRS_65:18" link="vrs_6220,vrs_6222"/>
+    <station id="vrs_6222" name="Schießbergweg" line="VRS_62:22,VRS_65:19" link="vrs_6221,vrs_6223"/>
+    <station id="vrs_6223" name="Ramersdorf" line="VRS_62:23,VRS_65:20,VRS_66:13,VRS_68:19" link="vrs_6222,vrs_6224,vrs_6614"/>
+    <station id="vrs_6224" name="Oberkassel Nord" line="VRS_62:24,VRS_66:12" link="vrs_6223,vrs_6225"/>
+    <station id="vrs_6225" name="Oberkassel Mitte" line="VRS_62:25,VRS_66:11" link="vrs_6224,vrs_6226"/>
+    <station id="vrs_6226" name="Oberkassel Süd / Römlinghoven" line="VRS_62:26,VRS_66:10" link="vrs_6225,vrs_6609"/>
+    <!-- 63 -->
+    <!-- 65 -->
+    <!-- 66 -->
+    <station id="vrs_6601" name="Honnef" line="VRS_66:1" link="vrs_6602"/>
+    <station id="vrs_6602" name="Am Spitzenbach" line="VRS_66:2" link="vrs_6601,vrs_6603"/>
+    <station id="vrs_6603" name="Rhöndorf" line="VRS_66:3" link="vrs_6602,vrs_6604"/>
+    <station id="vrs_6604" name="Königswinter Denkmal" line="VRS_66:4" link="vrs_6603,vrs_6605"/>
+    <station id="vrs_6605" name="Königswinter Fähre" line="VRS_66:5" link="vrs_6604,vrs_6606"/>
+    <station id="vrs_6606" name="Königswinter Clemens-August-Str." line="VRS_66:6" link="vrs_6605,vrs_6607"/>
+    <station id="vrs_6607" name="Longenburg" line="VRS_66:7" link="vrs_6606,vrs_6608"/>
+    <station id="vrs_6608" name="Oberdollendorf" line="VRS_66:8" link="vrs_6607,vrs_6609"/>
+    <station id="vrs_6609" name="Oberdollendorf Nord" line="VRS_66:9" link="vrs_6226,vrs_6608"/>
+    <station id="vrs_6614" name="Rheinaue" line="VRS_66:14,VRS_68:18" link="vrs_6223,vrs_6615"/>
+    <station id="vrs_6615" name="Robert-Schuman-Platz" line="VRS_66:15,VRS_68:17" link="vrs_1607,vrs_6614"/>
+    <station id="vrs_6627" name="Adelheidisstr." line="VRS_66:27,VRS_67:18" link="vrs_6215,vrs_6628"/>
+    <station id="vrs_6628" name="Vilich" line="VRS_66:28,VRS_67:19,VRS_S12:13,VRS_S13:22,VRS_S19:13" link="vrs_6218,vrs_6627,vrs_6629,vrs_s1214"/>
+    <station id="vrs_6629" name="Vilich-Müldorf" line="VRS_66:29,VRS_67:20" link="vrs_6628,vrs_6630"/>
+    <station id="vrs_6630" name="Hangelar West" line="VRS_66:30,VRS_67:21" link="vrs_6629,vrs_6631"/>
+    <station id="vrs_6631" name="Hangelar Mitte" line="VRS_66:31,VRS_67:22" link="vrs_6630,vrs_6632"/>
+    <station id="vrs_6632" name="Hangelar Ost" line="VRS_66:32,VRS_67:23" link="vrs_6631,vrs_6633"/>
+    <station id="vrs_6633" name="Sankt Augustin Ort" line="VRS_66:33,VRS_67:24" link="vrs_6632,vrs_6634"/>
+    <station id="vrs_6634" name="Sankt Augustin Kloster" line="VRS_66:34,VRS_67:25" link="vrs_6633,vrs_6635"/>
+    <station id="vrs_6635" name="Sankt Augustin Zentrum / Hochschule Bonn-Rhein-Sieg" line="VRS_66:35,VRS_67:26" link="vrs_6634,vrs_6636"/>
+    <station id="vrs_6636" name="Sankt-Augustin-Mülldorf" line="VRS_66:36,VRS_67:27" link="vrs_6635,vrs_6637"/>
+    <station id="vrs_6637" name="Siegburg / Bonn" line="VRS_66:37,VRS_67:28,VRS_S12:11,VRS_S19:11" link="vrs_6636,vrs_s1210,vrs_s1216"/>
+    <!-- 67 -->
+    <!-- 68 -->
+    <!-- 7 -->
+    <station id="vrs_701" name="Frechen-Benzelrath" line="VRS_7:1" link="vrs_702"/>
+    <station id="vrs_702" name="Mühlengasse" line="VRS_7:2" link="vrs_701,vrs_703"/>
+    <station id="vrs_703" name="Frechen Rathaus" line="VRS_7:3" link="vrs_702,vrs_704"/>
+    <station id="vrs_704" name="Frechen Kirche" line="VRS_7:4" link="vrs_703,vrs_705"/>
+    <station id="vrs_705" name="Frechen Bahnhof" line="VRS_7:5" link="vrs_704,vrs_706"/>
+    <station id="vrs_706" name="Haus Vorst" line="VRS_7:6" link="vrs_705,vrs_707"/>
+    <station id="vrs_707" name="Marsdorf" line="VRS_7:7" link="vrs_706,vrs_708"/>
+    <station id="vrs_708" name="Stüttgenhof" line="VRS_7:8" link="vrs_707,vrs_709"/>
+    <station id="vrs_709" name="Brahmsstr." line="VRS_7:9" link="vrs_1318,vrs_708"/>
+    <station id="vrs_720" name="Severinsbrücke" line="VRS_7:20" link="vrs_119,vrs_721"/>
+    <station id="vrs_721" name="Drehbrücke" line="VRS_7:21" link="vrs_720,vrs_722"/>
+    <station id="vrs_722" name="Poller Kirchweg" line="VRS_7:22" link="vrs_721,vrs_723"/>
+    <station id="vrs_723" name="Raiffeisenstr." line="VRS_7:23" link="vrs_722,vrs_724"/>
+    <station id="vrs_724" name="Poll Salmstr." line="VRS_7:24" link="vrs_723,vrs_725"/>
+    <station id="vrs_725" name="Baumschulenweg" line="VRS_7:25" link="vrs_724,vrs_726"/>
+    <station id="vrs_726" name="Westhoven Kölner Str." line="VRS_7:26" link="vrs_725,vrs_727"/>
+    <station id="vrs_727" name="Westhoven Berliner Str." line="VRS_7:27" link="vrs_726,vrs_728"/>
+    <station id="vrs_728" name="Gilgaustr." line="VRS_7:28" link="vrs_727,vrs_729"/>
+    <station id="vrs_729" name="Ensen Kloster" line="VRS_7:29" link="vrs_728,vrs_730"/>
+    <station id="vrs_730" name="Porz Steinstr." line="VRS_7:30" link="vrs_729,vrs_731"/>
+    <station id="vrs_731" name="Porz Markt" line="VRS_7:31" link="vrs_730,vrs_732"/>
+    <station id="vrs_732" name="Rosenhügel" line="VRS_7:32" link="vrs_731,vrs_733"/>
+    <station id="vrs_733" name="Zündorf" line="VRS_7:33" link="vrs_732"/>
+    <!-- 9 -->
+    <station id="vrs_901" name="Königsforst" line="VRS_9:1" link="vrs_902"/>
+    <station id="vrs_902" name="Röttgensweg" line="VRS_9:2" link="vrs_901,vrs_903"/>
+    <station id="vrs_903" name="Rath-Heumar" line="VRS_9:3" link="vrs_902,vrs_904"/>
+    <station id="vrs_904" name="Porzer Str." line="VRS_9:4" link="vrs_903,vrs_905"/>
+    <station id="vrs_905" name="Steinweg" line="VRS_9:5" link="vrs_904,vrs_906"/>
+    <station id="vrs_906" name="Autobahn" line="VRS_9:6" link="vrs_905,vrs_907"/>
+    <station id="vrs_907" name="Ostheim" line="VRS_9:7" link="vrs_906,vrs_908"/>
+    <station id="vrs_908" name="Vingst" line="VRS_9:8" link="vrs_115,vrs_907"/>
+    <station id="vrs_916" name="Mauritiuskirche" line="VRS_9:16" link="vrs_121,vrs_1219"/>
+    <station id="vrs_918" name="Dasselstr. / Bf Süd" line="VRS_9:18" link="vrs_1219,vrs_919"/>
+    <station id="vrs_919" name="Universität" line="VRS_9:19" link="vrs_918,vrs_920"/>
+    <station id="vrs_920" name="Weyertal" line="VRS_9:20" link="vrs_919,vrs_921"/>
+    <station id="vrs_921" name="Lindenburg" line="VRS_9:21" link="vrs_1320,vrs_920"/>
+    <station id="vrs_923" name="Mommsenstr." line="VRS_9:23" link="vrs_1320,vrs_924"/>
+    <station id="vrs_924" name="Sülz Hermeskeiler Platz" line="VRS_9:24" link="vrs_923"/>
+    <!-- S11 -->
+    <station id="vrs_s1101" name="Bergisch Gladbach" line="VRS_S11:1" link="vrs_s1102"/>
+    <station id="vrs_s1102" name="Duckterath" line="VRS_S11:2" link="vrs_s1101,vrs_s1103"/>
+    <station id="vrs_s1103" name="Dellbrück" line="VRS_S11:3" link="vrs_s1102,vrs_s1104"/>
+    <station id="vrs_s1104" name="Holweide" line="VRS_S11:4" link="vrs_1304,vrs_s1103"/>
+    <station id="vrs_s1106" name="Buchforst" line="VRS_S11:6,VRS_S6:9" link="vrs_1304,vrs_s1107"/>
+    <station id="vrs_s1107" name="Köln Messe / Deutz" line="VRS_S11:7,VRS_S12:23,VRS_S13:13,VRS_S19:22,VRS_S6:10" link="vrs_s1106,vrs_s1108,vrs_s1222" other_link="bfdeutz:vrs_118"/>
+    <station id="vrs_s1108" name="Köln Hbf" line="VRS_S11:8,VRS_S12:24,VRS_S13:12,VRS_S19:23,VRS_S6:11" link="vrs_1215,vrs_s1107" other_link="hbfkoeln:vrs_1643,hbfkoeln:vrs_1644"/>
+    <station id="vrs_s1110" name="Nippes" line="VRS_S11:10,VRS_S6:13" link="vrs_1215,vrs_1309"/>
+    <station id="vrs_s1112" name="Longerich" line="VRS_S11:12,VRS_S6:15" link="vrs_1309,vrs_s1113"/>
+    <station id="vrs_s1113" name="Volkhovener Weg" line="VRS_S11:13,VRS_S6:16" link="vrs_1501,vrs_s1112"/>
+    <station id="vrs_s1115" name="Chorweiler Nord" line="VRS_S11:15,VRS_S6:18" link="vrs_1501,vrs_s1116"/>
+    <station id="vrs_s1116" name="Blumenberg" line="VRS_S11:16,VRS_S6:19" link="vrs_s1115,vrs_s1117"/>
+    <station id="vrs_s1117" name="Worringen" line="VRS_S11:17,VRS_S6:20" link="vrs_s1116,vrs_s1118"/>
+    <station id="vrs_s1118" name="Dormagen Chempark" line="VRS_S11:18" link="vrs_s1117,vrs_s1119"/>
+    <station id="vrs_s1119" name="Dormagen" line="VRS_S11:19" link="vrs_s1118,vrs_s1120"/>
+    <station id="vrs_s1120" name="Nievenheim" line="VRS_S11:20" link="vrs_s1119"/>
+    <!-- S12 -->
+    <!-- S12/S13/S19 are subject to change! -->
+    <station id="vrs_s1201" name="Au (Sieg)" line="VRS_S12:1,VRS_S19:1" link="vrs_s1202"/>
+    <station id="vrs_s1202" name="Rosbach" line="VRS_S12:2,VRS_S19:2" link="vrs_s1201,vrs_s1203"/>
+    <station id="vrs_s1203" name="Schladern" line="VRS_S12:3,VRS_S19:3" link="vrs_s1202,vrs_s1204"/>
+    <station id="vrs_s1204" name="Dattenfeld" line="VRS_S12:4,VRS_S19:4" link="vrs_s1203,vrs_s1205"/>
+    <station id="vrs_s1205" name="Herchen" line="VRS_S12:5,VRS_S19:5" link="vrs_s1204,vrs_s1206"/>
+    <station id="vrs_s1206" name="Eitorf" line="VRS_S12:6,VRS_S19:6" link="vrs_s1205,vrs_s1207"/>
+    <station id="vrs_s1207" name="Merten (Sieg)" line="VRS_S12:7,VRS_S19:7" link="vrs_s1206,vrs_s1208"/>
+    <station id="vrs_s1208" name="Blankenberg" line="VRS_S12:8,VRS_S19:8" link="vrs_s1207,vrs_s1209"/>
+    <station id="vrs_s1209" name="Hennef Im Siegbogen" line="VRS_S12:9,VRS_S19:9" link="vrs_s1208,vrs_s1210"/>
+    <station id="vrs_s1210" name="Hennef" line="VRS_S12:10,VRS_S19:10" link="vrs_6637,vrs_s1209"/>
+    <station id="vrs_s1214" name="Menden" line="VRS_S12:14,VRS_S13:21,VRS_S19:14" link="vrs_6628,vrs_s1215"/>
+    <station id="vrs_s1215" name="Friedrich-Wilhelms-Hütte" line="VRS_S12:15,VRS_S13:20,VRS_S19:15" link="vrs_s1214,vrs_s1216"/>
+    <station id="vrs_s1216" name="Troisdorf" line="VRS_S12:16,VRS_S13:19,VRS_S19:16" link="vrs_6637,vrs_s1215,vrs_s1217"/>
+    <station id="vrs_s1217" name="Spich" line="VRS_S12:17,VRS_S13:18,VRS_S19:17" link="vrs_s1216,vrs_s1218"/>
+    <station id="vrs_s1218" name="Porz-Wahn" line="VRS_S12:18,VRS_S13:17,VRS_S19:18" link="vrs_s1217,vrs_s1219,vrs_s1316"/>
+    <station id="vrs_s1219" name="Porz" line="VRS_S12:19" link="vrs_s1218,vrs_s1220"/>
+    <station id="vrs_s1220" name="Steinstr." line="VRS_S12:20" link="vrs_s1219,vrs_s1221"/>
+    <station id="vrs_s1221" name="Airport-Businesspark" line="VRS_S12:21" link="vrs_s1220,vrs_s1222"/>
+    <station id="vrs_s1222" name="Trimbornstr." line="VRS_S12:22,VRS_S13:14,VRS_S19:21" link="vrs_s1107,vrs_s1221,vrs_s1315"/>
+    <station id="vrs_s1227" name="Müngersdorf / Technologiepark" line="VRS_S12:27,VRS_S13:9,VRS_S19:26" link="vrs_1313,vrs_s1228"/>
+    <station id="vrs_s1228" name="Lövenich" line="VRS_S12:28,VRS_S13:8,VRS_S19:27" link="vrs_137,vrs_s1227"/>
+    <station id="vrs_s1230" name="Frechen-Königsdorf" line="VRS_S12:30,VRS_S13:6,VRS_S19:29" link="vrs_137,vrs_s1231"/>
+    <station id="vrs_s1231" name="Horrem" line="VRS_S12:31,VRS_S13:5,VRS_S19:30" link="vrs_s1230,vrs_s1304"/>
+    <!-- S13 -->
+    <!-- S12/S13/S19 are subject to change! -->
+    <!-- Ramersdorf (to be opened ~2030) -->
+    <!-- Oberkassel (to be opened ~2030) -->
+    <station id="vrs_s1301" name="Düren" line="VRS_S13:1,VRS_S19:34" link="vrs_s1302"/>
+    <station id="vrs_s1302" name="Merzenich" line="VRS_S13:2,VRS_S19:33" link="vrs_s1301,vrs_s1303"/>
+    <station id="vrs_s1303" name="Buir" line="VRS_S13:3,VRS_S19:32" link="vrs_s1302,vrs_s1304"/>
+    <station id="vrs_s1304" name="Sindorf" line="VRS_S13:4,VRS_S19:31" link="vrs_s1231,vrs_s1303"/>
+    <station id="vrs_s1315" name="Frankfurter Str." line="VRS_S13:15,VRS_S19:20" link="vrs_s1222,vrs_s1316"/>
+    <station id="vrs_s1316" name="Köln / Bonn Flughafen" line="VRS_S13:16,VRS_S19:19" link="vrs_s1218,vrs_s1315"/>
+    <!-- S19 -->
+    <!-- S12/S13/S19 are subject to change! -->
+    <!-- S23 -->
+    <station id="vrs_s2302" name="Endenich Nord" line="VRS_S23:2" link="vrs_1614,vrs_s2303"/>
+    <station id="vrs_s2303" name="Helmholtzstr." line="VRS_S23:3" link="vrs_s2302,vrs_s2304"/>
+    <station id="vrs_s2304" name="Duisdorf" line="VRS_S23:4" link="vrs_s2303,vrs_s2305"/>
+    <station id="vrs_s2305" name="Impekoven" line="VRS_S23:5" link="vrs_s2304,vrs_s2306"/>
+    <station id="vrs_s2306" name="Witterschlick" line="VRS_S23:6" link="vrs_s2305,vrs_s2307"/>
+    <station id="vrs_s2307" name="Kottenforst" line="VRS_S23:7" link="vrs_s2306,vrs_s2308"/>
+    <station id="vrs_s2308" name="Meckenheim Industriepark" line="VRS_S23:8" link="vrs_s2307,vrs_s2309"/>
+    <station id="vrs_s2309" name="Meckenheim" line="VRS_S23:9" link="vrs_s2308,vrs_s2310"/>
+    <station id="vrs_s2310" name="Rheinbach Römerkanal" line="VRS_S23:10" link="vrs_s2309,vrs_s2311"/>
+    <station id="vrs_s2311" name="Rheinbach" line="VRS_S23:11" link="vrs_s2310,vrs_s2312"/>
+    <station id="vrs_s2312" name="Odendorf" line="VRS_S23:12" link="vrs_s2311,vrs_s2313"/>
+    <station id="vrs_s2313" name="Kuchenheim" line="VRS_S23:13" link="vrs_s2312,vrs_s2314"/>
+    <station id="vrs_s2314" name="Euskirchen" line="VRS_S23:14" link="vrs_s2313,vrs_s2315"/>
+    <station id="vrs_s2315" name="Euskirchen Zuckerfabrik" line="VRS_S23:15" link="vrs_s2314,vrs_s2316"/>
+    <station id="vrs_s2316" name="Euskirchen-Stotzheim" line="VRS_S23:16" link="vrs_s2315,vrs_s2317"/>
+    <station id="vrs_s2317" name="Euskirchen-Kreuzweingarten" line="VRS_S23:17" link="vrs_s2316,vrs_s2318"/>
+    <station id="vrs_s2318" name="Bad Münstereifel-Arloff" line="VRS_S23:18" link="vrs_s2317,vrs_s2319"/>
+    <station id="vrs_s2319" name="Bad Münstereifel-Iversheim" line="VRS_S23:19" link="vrs_s2318,vrs_s2320"/>
+    <station id="vrs_s2320" name="Bad Münstereifel" line="VRS_S23:20" link="vrs_s2319"/>
+    <!-- S6 -->
+    <station id="vrs_s601" name="Berghausen" line="VRS_S6:1" link="vrs_s602"/>
+    <station id="vrs_s602" name="Langenfeld" line="VRS_S6:2" link="vrs_s601,vrs_s603"/>
+    <station id="vrs_s603" name="Leverkusen-Rheindorf" line="VRS_S6:3" link="vrs_s602,vrs_s604"/>
+    <station id="vrs_s604" name="Leverkusen-Küppersteg" line="VRS_S6:4" link="vrs_s603,vrs_s605"/>
+    <station id="vrs_s605" name="Leverkusen Mitte" line="VRS_S6:5" link="vrs_s604,vrs_s606"/>
+    <station id="vrs_s606" name="Leverkusen Chempark" line="VRS_S6:6" link="vrs_s605,vrs_s607"/>
+    <station id="vrs_s607" name="Stammheim" line="VRS_S6:7" link="vrs_1304,vrs_s606"/>
   </stations>
 </tube>

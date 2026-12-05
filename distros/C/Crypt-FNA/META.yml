@@ -1,0 +1,55 @@
+---
+abstract: 'Fractal Numerical Algorithm with authenticated key exchange'
+author:
+  - 'Mario Rossano <software@netlogica.it>'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  IPC::Cmd: '0'
+  Test::More: '0.88'
+configure_requires:
+  ExtUtils::MakeMaker: '6.64'
+dynamic_config: 0
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+license: restrictive
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Crypt-FNA
+no_index:
+  directory:
+    - t
+    - inc
+    - examples
+    - t
+    - xt
+  file:
+    - esempio_scambio.pl
+  namespace:
+    - Crypt::FNA::Exchange
+  package:
+    - Crypt::FNA::Session
+    - Crypt::FNA::Exchange
+    - Crypt::FNA::ExampleChat
+provides:
+  Crypt::FNA:
+    file: lib/Crypt/FNA.pm
+    version: '0.74'
+  Crypt::FNA::Validation:
+    file: lib/Crypt/FNA/Validation.pm
+    version: '0.02'
+requires:
+  Carp: '0'
+  Digest::SHA: '0'
+  Fcntl: '0'
+  File::Spec: '0'
+  File::Temp: '0.14'
+  IPC::Open3: '0'
+  Scalar::Util: '0'
+  perl: '5.008'
+resources:
+  license: https://creativecommons.org/licenses/by-nc-sa/2.5/it/
+version: '0.74'
+x_external_prereqs:
+  exchange: 'OpenSSL CLI 3.5.10 or a later compatible release with ML-KEM-768 and ML-DSA-65, /dev/stdin and /dev/stdout'
+  legacy_salt: 'openssl rand'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

@@ -1,0 +1,42 @@
+Alien::Tclsh - install a self-contained Tcl 9 shell with Tk
+
+Installs alien-tclsh9 (alien-tclsh9.exe on Windows) into Perl's normal
+executable installation directory. The system tclsh is not replaced.
+No system Tcl installation is searched for or reused.
+
+Build and install in the usual way:
+
+   perl Makefile.PL
+   make
+   make test
+   make install
+
+Use the make program appropriate for your Perl installation. The installed
+runtime supports Tcl scripts and "package require Tk". Tk needs a graphical
+display and the platform's window-system libraries.
+
+The distribution includes binaries for Linux x86-64 (glibc), macOS
+universal and Windows x86-64. Other supported binaries (Linux aarch64
+and riscv64, Windows x86) are downloaded from the versioned download
+directory. Every executable is checked against its pinned SHA-384 digest.
+
+To build offline, set ALIEN_TCLSH_NO_DOWNLOAD=1 and put the matching
+raw executable or gzip archive in prebuilt/. See binaries.pl for the
+version and hashes. The names are alien-tclsh9-PLATFORM-SHA384, with
+.gz appended for compressed files, including on Windows.
+
+The source checkout contains raw prebuilt binaries. The distribution
+archive contains individually compressed binaries. Maintainers run
+"perl fetch-binaries [version]" to update the inventory and local raw
+prebuilt/ and wwwdist/ directories. This requires a Linux x86-64 host,
+curl, 7z, readelf and chrpath. Before hashing, the Linux kits' embedded
+Tk libraries have their build-host RPATH/RUNPATH removed and their
+Metakit filesystem is repacked using the native Tclkit.
+"perl publish-binaries" checks,
+compresses and publishes the nonbundled binaries after license review.
+Use "perl publish-binaries --check" to check compression without uploading.
+Rsync uses checksums without preserving source timestamps.
+
+Third-party licenses, original copyright notices and their provenance
+are collected in licenses/. See licenses/README for the component
+inventory and review limitations.

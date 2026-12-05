@@ -1,14 +1,7 @@
 package Web::VWF::Config;
 
-# VWF is licensed under GPL2.0 for personal use only
+# Usage is subject to the GPL2 licence terms.
 # njh@bandsman.co.uk
-
-# Usage is subject to licence terms.
-# The licence terms of this software are as follows:
-# Personal single user, single computer use: GPL2
-# All other users (including Commercial, Charity, Educational, Government)
-#	must apply in writing for a licence for use from Nigel Horne at the
-#	above e-mail.
 
 use warnings;
 use strict;
@@ -30,11 +23,24 @@ Web::VWF::Config - Site-independent configuration file for the Versatile Web Fra
 
 =head1 VERSION
 
-Version 0.004.3
+Version 0.005.0
+
+=head1 SYNOPSIS
+
+	use Web::VWF::Config;
+
+	my $config = Web::VWF::Config->new({ logger => $logger, info => $info });
+	my $root_dir = $config->root_dir();
+
+=head1 DESCRIPTION
+
+Reads a site's configuration files and environment into one hash, blessed so
+that each top-level key can also be read as a method.  L</new> says where the
+files are looked for.
 
 =cut
 
-use version; our $VERSION = version->declare('0.004.3');
+use version; our $VERSION = version->declare('0.005.0');
 
 # Where the server keeps one configuration directory per site, named after the
 # site - see Web::VWF::directory()
@@ -145,7 +151,7 @@ sub new
 
 	if (exists $params->{logger} && defined $params->{logger}) {
 		throw Error::Simple('logger must be an object with debug method')
-		    unless ref($params->{logger}) && $params->{logger}->can('debug');
+			unless ref($params->{logger}) && $params->{logger}->can('debug');
 	}
 
 	if($params->{'logger'}) {
@@ -237,13 +243,7 @@ sub new
 		# Not sure this really does anything
 		# $Config::Auto::Debug = 1;
 
-		if($params->{logger}) {
-			while(my ($key,$value) = each %ENV) {
-				if($value) {
-					$params->{logger}->debug("$key=$value");
-				}
-			}
-		}
+		Web::VWF::Utils::log_environment($params->{logger}) if($params->{logger});
 	}
 
 	my $config;
@@ -269,16 +269,15 @@ sub new
 
 	# Allow variables to be overridden by the environment
 	foreach my $key(keys %{$config}) {
-		if(my $value = $ENV{$key}) {
-			# Validate environment variable names
-			# throw Error::Simple("Invalid environment variable name: $key")
-				# unless $key =~ /^[A-Z_][A-Z0-9_]*$/;
+		my $value = $ENV{$key};
 
-			# Sanitize values
-			# $value =~ s/[^\w\s=\.\-]//g;	# Remove potentially dangerous characters
-
+		# "0" is a value like any other; only an unset or empty variable is not
+		if(defined($value) && length($value)) {
 			if($params->{'logger'}) {
-				$params->{'logger'}->debug(__PACKAGE__, ': ', __LINE__, " overwriting $key, ", $config->{$key}, " with $value");
+				# These lines end up in bug reports, so hide the secrets
+				$params->{'logger'}->debug(__PACKAGE__, ': ', __LINE__, " overwriting $key, ",
+					Web::VWF::Utils::redact_config({ $key => $config->{$key} })->{$key},
+					' with ', Web::VWF::Utils::redact_config({ $key => $value })->{$key});
 			}
 			# If the value contains an equals make it into a hash value
 			if($value =~ /(.+)=(.+)/) {

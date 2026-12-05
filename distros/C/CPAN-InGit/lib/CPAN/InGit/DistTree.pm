@@ -1,14 +1,11 @@
 package CPAN::InGit::DistTree;
-our $VERSION = '0.010'; # VERSION
+our $VERSION = '0.011'; # VERSION
 # ABSTRACT: A MutableTree holding the files of one CPAN distribution
 
 
 use Carp;
 use Scalar::Util 'blessed';
-use Archive::Tar;
 use CPAN::Meta 2.150010;
-use File::Temp;
-use IO::Uncompress::Unzip qw( $UnzipError );
 use Log::Any '$log';
 use Moo;
 use version ();
@@ -47,98 +44,30 @@ sub parse_release($class, $path) {
 sub new_from_archive($class, %attrs) {
    my $filename= delete $attrs{filename} // croak "Missing 'filename'";
    my $bytes= delete $attrs{data} // croak "Missing 'data'";
+   my %import_opts= map +( exists $attrs{$_}? ($_ => delete $attrs{$_}) : () ),
+      qw( max_files max_total_size max_file_size overwrite );
    my ($name)= $class->parse_filename($filename)
       or croak "Unsupported distribution filename '$filename'";
-   my $files= _read_archive($filename, $bytes);
    my $self= $class->new(name => $name, %attrs);
-   $self->set_path($_, $files->{$_}[0], mode => $files->{$_}[1])
-      for keys %$files;
+   $self->import_from_archive($bytes, name => $filename, %import_opts);
    $self->update_tree;
+   $self->tree($class->unwrap_tree($self->tree));
    $self->has_changes(0);
    return $self;
 }
 
-sub _read_archive($filename, $bytes) {
-   my $files= $filename =~ /\.zip\z/? _read_zip($filename, $bytes) : _read_tar($filename, $bytes);
-   croak "No files in $filename" unless keys %$files;
 
-   # CPAN releases usually wrap the distribution in a single top-level directory.
-   my $prefix= _dist_wrapper(keys %$files);
-   $files= { map +( substr($_, 1 + length($prefix)) => $files->{$_} ), keys %$files }
-      if defined $prefix;
-
-   for my $path (keys %$files) {
-      my $parent= $path;
-      while ($parent =~ s{/[^/]+\z}{}) {
-         croak "Conflicting archive paths '$parent' and '$path' in $filename"
-            if exists $files->{$parent};
-      }
-   }
-   return $files;
-}
-
-# Return the name of the top-level directory if it contains every file of the archive and
-# isn't one of the directory names that are normal for the root of a distribution.
-sub _dist_wrapper(@paths) {
-   my ($prefix)= ($paths[0] // '') =~ m{^([^/]+)/};
-   return undef unless defined $prefix && $prefix !~ /\A(?:lib|t|xt|inc|script|bin|share)\z/;
-   return undef if grep index($_, "$prefix/") != 0, @paths;
-   return $prefix;
+sub unwrap_tree($class, $tree) {
+   my @entries= $tree->entries;
+   return $tree unless @entries == 1 && $entries[0]->file_mode == 0040000
+      && $entries[0]->name !~ /\A(?:lib|t|xt|inc|script|bin|share)\z/;
+   return $entries[0]->object;
 }
 
 sub _check_archive_path($path, $filename) {
    croak "Unsafe archive path '$path' in $filename"
-      if $path =~ m{[\\:\x00-\x1f\x7f]}
-      || grep { $_ eq '' || /\A(?:\.|\.\.|\.git[ .]*|git~1[ .]*)\z/i } split m{/}, $path, -1;
-}
-
-sub _add_archive_entry($files, $path, $content, $mode, $filename) {
-   $path =~ s{\A(?:\./)+}{};
-   _check_archive_path($path, $filename);
-   croak "Duplicate archive path '$path' in $filename" if exists $files->{$path};
-   $files->{$path}= [ $content, $mode ];
-}
-
-sub _read_tar($filename, $bytes) {
-   # Archive::Tar's auto-detection of the compression only works when reading from a file
-   my $tmp= File::Temp->new;
-   binmode $tmp, ':raw' or croak "binmode($tmp): $!";
-   $tmp->print($$bytes) && $tmp->flush or croak "write($tmp): $!";
-   my $tar= Archive::Tar->new;
-   $tar->read("$tmp") && !$tar->error or croak "Cannot read $filename: ".$tar->error;
-   my %files;
-   for my $entry ($tar->get_files) {
-      my $name= $entry->full_path;
-      if ($entry->is_dir) {
-         # Git doesn't store directories, only the files in them
-      } elsif ($entry->is_file) {
-         _add_archive_entry(\%files, $name, $entry->get_content_by_ref,
-            $entry->mode & 0111? 0100755 : 0100644, $filename);
-      } elsif ($entry->is_symlink) {
-         my $target= $entry->linkname;
-         _add_archive_entry(\%files, $name, \$target, 0120000, $filename);
-      } else {
-         croak "Unsupported TAR entry '$name' in $filename";
-      }
-   }
-   return \%files;
-}
-
-sub _read_zip($filename, $bytes) {
-   my $zip= IO::Uncompress::Unzip->new($bytes, Transparent => 0, Strict => 1)
-      or croak "Cannot read $filename: $UnzipError";
-   my %files;
-   my $stream;
-   for ($stream= 1; $stream > 0; $stream= $zip->nextStream) {
-      my $name= $zip->getHeaderInfo->{Name};
-      my ($chunk, $content, $read)= ('', '');
-      $content .= $chunk while ($read= $zip->read($chunk)) > 0;
-      croak "Cannot read $filename: $UnzipError" if $read < 0;
-      next if $name =~ m{/\z}; # directory
-      _add_archive_entry(\%files, $name, \$content, 0100644, $filename);
-   }
-   croak "Cannot read $filename: $UnzipError" if $stream < 0;
-   return \%files;
+      if CPAN::InGit::MutableTree::_is_unsafe_path($path)
+      || grep $_ eq '', split m{/}, $path, -1;
 }
 
 
@@ -244,7 +173,9 @@ sub _scan_provides($self) {
    for (sort { $a->[0] cmp $b->[0] } @pm_files) {
       my ($path, $ent)= @$_;
       my $source= $ent->object->content;
-      $source =~ s/^=(?!cut\b)\w.*?^=cut[^\n]*//msg;
+      # POD without =cut extends to the end of the file.  Matching that alternative keeps this
+      # linear; otherwise each line beginning with '=' would scan to the end of the file.
+      $source =~ s/^=(?!cut\b)\w.*?(?:^=cut[^\n]*|\z)//msg;
       $source =~ s/^__(?:END|DATA)__\b.*//ms;
       my $pkg;
       # Inspect declarations and literal VERSION values without loading the module.
@@ -558,11 +489,24 @@ version of the release.  Returns an empty list if the name doesn't have that for
     %other_attributes
   );
 
-Unpack a tar or zip archive into Git objects of the L<CPAN::InGit/dist_cache_repo>.  This
-dies if the archive can't be read, or contains anything other than files, directories, and
-symlinks, or has paths that are unsafe to store in Git (like C<..> or C<.git>).
+Unpack a tar or zip archive into Git objects of the L<CPAN::InGit/dist_cache_repo>, using
+L<CPAN::InGit::MutableTree/import_from_archive>.  Its options C<max_files>, C<max_total_size>,
+C<max_file_size> and C<overwrite> may be given here too.  This dies if the archive can't be
+read, exceeds a limit, contains anything other than files, directories, and symlinks, has
+paths that are unsafe to store in Git (like C<..> or C<.git>), or has conflicting paths.
+
+The customary wrapper directory is removed; see L</unwrap_tree>.
 
 This does not consult or update the cache; see L<CPAN::InGit::ArchiveTree/get_dist>.
+
+=head2 unwrap_tree
+
+  my $tree= CPAN::InGit::DistTree->unwrap_tree($git_tree);
+
+CPAN releases usually wrap the distribution in a single top-level directory.  If the tree
+holds nothing but one directory, and it isn't one of the directory names normal for the root
+of a distribution (like C<lib> or C<t>), return that directory's tree.  Otherwise return the
+tree unchanged.
 
 =head2 files
 
@@ -745,7 +689,7 @@ Set to false to omit the patches
 
 =head1 VERSION
 
-version 0.010
+version 0.011
 
 =head1 AUTHOR
 

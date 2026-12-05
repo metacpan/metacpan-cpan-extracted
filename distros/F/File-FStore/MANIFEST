@@ -22,4 +22,5 @@ t/01_load.t
 t/05_known.t
 t/10_create.t
 t/20_add_and_query.t
+t/30_migration.t
 xt/author/pod-syntax.t

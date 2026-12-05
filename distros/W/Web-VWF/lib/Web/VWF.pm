@@ -6,14 +6,16 @@ use strict;
 use warnings;
 # use diagnostics;
 
-use version; our $VERSION = version->declare('0.004.3');
+use version; our $VERSION = version->declare('0.005.0');
 
 # TODO: Try Log::Any::Adapter::Abstraction instead of Log::Any
 
 BEGIN {
 	# Sanitize environment variables
 	delete @ENV{qw(IFS CDPATH ENV BASH_ENV)};
-	$ENV{'PATH'} = '/usr/local/bin:/bin:/usr/bin';	# For insecurity
+	# For insecurity.  Not on Windows, which finds the DLLs that XS modules need
+	# through PATH, and has no such directories
+	$ENV{'PATH'} = '/usr/local/bin:/bin:/usr/bin' if($^O ne 'MSWin32');
 }
 
 no lib '.';
@@ -37,11 +39,11 @@ use File::Basename;
 use CGI::Alert $ENV{'SERVER_ADMIN'} || 'webmaster@localhost';
 use FCGI;
 use FCGI::Buffer;
-use File::HomeDir;
 use HTTP::Status;
 use Log::Abstraction;
 use Error qw(:try);
 use File::Spec;
+use Object::Configure;
 use Params::Get;
 use POSIX qw(strftime);
 use Readonly;
@@ -55,24 +57,15 @@ use Time::HiRes;
 use autodie qw(:all);
 
 # Where to find the site's own page modules and configuration.  The framework
-# modules themselves are installed by HTTP-VWF, so this only needs to point at
+# modules themselves are installed by Web-VWF, so this only needs to point at
 # the site's own lib directory when the site has page subclasses of its own.
-# use lib '/usr/lib/example.com/lib';
-# use lib '../lib';
 use lib CGI::Info::script_dir() . '/../lib';
-# use lib File::HomeDir->my_home() . '/lib/perl5';
 
 use Web::VWF::Allow;
 use Web::VWF::Blacklist;
 use Web::VWF::Config;
+use Web::VWF::Throttle ();
 use Web::VWF::Utils;
-
-# Where the server keeps the configuration of the sites it serves: one directory
-# per site, named after the site, read when the site has no conf/ of its own
-# beside cgi-bin/.  A site whose host keeps them elsewhere changes this line and
-# nothing else - it is passed to Web::VWF->new() below, and to the page modules,
-# so that both read the site's configuration from the same place.
-Readonly my $SERVER_CONF_DIR => '/usr/lib/vwf';
 
 # $TAINT = 1;
 # taint_env();
@@ -104,18 +97,10 @@ my $script_dir;
 my $env_prefix;
 my $config_abstraction;
 my $logger;
+my %failing;	# which writes (vwf.log, syslog) have been reported as failing
 
 # True while run() is executing, so that a nested call can be refused
 our $RUNNING;
-
-# my $pagename = "Web::VWF::Display::$script_name";
-# eval "require $pagename";
-
-# Loaded later, only when needed
-# use Web::VWF::Display::index;
-# use Web::VWF::Display::upload;
-# use Web::VWF::Display::editor;
-# use Web::VWF::Display::meta_data;
 
 # -- What a site declares, and what it gets if it declares nothing -----------
 # The directory its databases are in, the data modules it loads, the languages
@@ -128,14 +113,13 @@ our $RUNNING;
 Readonly my $DEFAULT_DATABASE_DIR => 'databases';		# beside cgi-bin/
 Readonly my @DEFAULT_DATA_MODULES => qw(Web::VWF::Data::index);
 Readonly my @DEFAULT_SUPPORTED_LANGUAGES => qw(en-gb);
-# One site's own address, kept so that a site that came from this script and says
-# nothing keeps working; a site that wants a different list sets allow_ips.
+# Only the machine itself is trusted until a site says who else is.
 #
 # It is not called allowed_ips because that is a CGI::ACL constructor argument,
 # and CGI::ACL's new() runs the site's configuration through
 # Object::Configure::configure(), which hands a key of that name straight to it
 # as a string where a hash is expected, breaking the ACL outright.
-Readonly my @DEFAULT_ALLOW_IPS => qw(108.44.193.70 127.0.0.1);
+Readonly my @DEFAULT_ALLOW_IPS => qw(127.0.0.1);
 # Loopback and private addresses are exempt from rate limiting.
 Readonly my @DEFAULT_RATE_LIMIT_TRUSTED_IPS => qw(127.0.0.1 192.168.1.1);
 
@@ -194,7 +178,7 @@ Web::VWF - Versatile Web Framework - easily build a website to support different
 
 =head1 VERSION
 
-Version 0.004.3
+Version 0.005.0
 
 =head1 SYNOPSIS
 
@@ -215,8 +199,8 @@ database back end the site uses.
 
 This module is the distribution's front door: it holds the version number, this
 overview, and the one thing a site builds by hand - L</new>, the site's
-configuration and the directory the server keeps it in.  Working the framework
-does these modules:
+configuration and the directory the server keeps it in.  The work of the
+framework is done by these modules:
 
 =over 4
 
@@ -317,7 +301,7 @@ Then write F<$SITE/conf/default>.  This is enough to start with:
 The web server must be able to write the C<vwflog> file.  To show a CAPTCHA to
 a client that makes too many requests, add L</C<recaptcha>>.  F<example/conf/default>
 shows more settings, but do not use it unchanged: it names the example's own
-C<states> page and data, and its keys and secrets are placeholders.
+C<states> and C<planets> pages and their data, and its keys and secrets are placeholders.
 
 Test the site from the command line before pointing the web server at it:
 
@@ -354,7 +338,8 @@ Copy to whichever the site already uses.
 
 The contact form on the home page needs F<databases/index.csv>, which lists
 who it can send to.  Replace the example's entries with your own.  The rest of
-the site works without it.
+the site works without it.  The form also needs C<security.csrf.secret>, as
+above; delete the form from F<index.tmpl> if the site has nobody to contact.
 
 =item *
 
@@ -511,8 +496,8 @@ The languages the site has templates for.  Default: C<en-gb>.
 
 =item C<allow_ips>
 
-Addresses always allowed through the access control.  Default: C<108.44.193.70>
-and C<127.0.0.1>; a site should set its own.  It is not called C<allowed_ips>,
+Addresses always allowed through the access control.  Default: C<127.0.0.1>;
+a site should add its own.  It is not called C<allowed_ips>,
 which would be taken as a constructor argument by L<CGI::ACL>.
 
 =item C<rate_limit_trusted_ips>
@@ -547,7 +532,16 @@ that.
 
 =item C<syslog>
 
-Passed to L<CGI::Info> to log to syslog.  C<server> is accepted for C<host>.
+Either a true value or a set of options.  It is passed to L<CGI::Info>, to log
+to syslog, and each access record is also sent to syslog, with the facility
+C<local0> and the level C<info>.  The options C<type>, C<host>, C<port>,
+C<path> and C<timeout> say how to reach the daemon, as for C<setlogsock> in
+L<Sys::Syslog>; C<server> is accepted for C<host>.  C<type> defaults to C<udp>
+when a C<host> is given and to C<unix> when a C<path> is.  With none of the
+three, or with a plain true value, the system's usual syslog is used.
+
+If a record cannot be sent the request is still served, and only the first
+failure is logged until a record is sent again.
 
 =item C<DKIMSelector>, C<DKIMKey>
 
@@ -602,14 +596,15 @@ Default: 50.
 
 =item C<security.csrf.enable>
 
-Set to C<0> to turn off the CSRF cookie that pages with a form are given.
-Default: 1.
+Set to C<0> to turn off CSRF protection: pages with a form are then given no
+cookie, and the contact form is not checked.  Default: 1.
 
 =item C<security.csrf.secret>
 
 The secret the CSRF tokens are signed with.  Without one a random secret is
-made for each process and the tokens do not outlive it.  See
-L<Web::VWF::Display>.
+made for each process, so a form made by one worker is refused by another: set
+it on any site with a form, including the contact form.  Use a secret of your
+own, never the example's.  See L<Web::VWF::Display>.
 
 =item C<security.content_security_policy>
 
@@ -622,7 +617,8 @@ L<Web::VWF::Display/Content-Security-Policy>.
 =head2 C<throttle>
 
 The per-address throttle used by L<Web::VWF::Allow> and by
-L<Web::VWF::Display>, which share one file.
+L<Web::VWF::Display>.  They share one file but count separately, so each allows
+C<max_items>.  See L<Web::VWF::Throttle>.
 
 =over 4
 
@@ -701,10 +697,24 @@ reached as F<example.com> is configured from F</usr/lib/vwf/example.com>.  Any
 other root can be named here - F</etc/vwf>, F</usr/local/etc/vwf> - and the
 default is F</usr/lib/vwf>.  Optional.
 
-=item * C<info>, C<logger>, C<config_directory>, C<config_file>, C<config> -
-handed to L<Web::VWF::Config>, which describes them.
+=item * C<config_directory> - Another directory to look for the configuration
+in, ahead of the usual ones.  It must exist.  Optional.
+
+=item * C<config_file> - The name of another configuration file, looked for in
+the configuration directories and read after the others.  Optional.
+
+=item * C<config> - A hash of settings that replace those of the same top-level
+name in the files.  An environment variable still beats them.  Optional.
+
+=item * C<info>, C<logger> - Accepted but not used: C<run> makes its own.
 
 =back
+
+C<directory> and C<config_directory> can also be set at run time with
+L<Object::Configure>, for example with the environment variables
+C<Web__VWF__directory> and C<Web__VWF__config_directory>.  What is set that way
+wins over the argument.  No other argument is affected.  C<config_directory>
+must exist, and is not searched when C<CONFIG_DIR> is set.
 
 =head3 API SPECIFICATION
 
@@ -730,16 +740,29 @@ C<new> croaks with C<directory must be a string> when C<directory> is a referenc
 sub new
 {
 	my $proto = shift;
-	my $params = Params::Get::get_params(undef, @_) // {};
+	my $params = Params::Get::get_params(undef, \@_) // {};
 
 	my $class = ref($proto) || $proto;
 
-	if(defined($params->{'directory'}) && ref($params->{'directory'})) {
+	# directory and config_directory can also be set at run time.  Object::Configure
+	# is given nothing else: to it, config_file is a file to read at once, but here
+	# it is a name that Web::VWF::Config looks for later.  What it returns has extra
+	# entries, such as a logger of its own, so only those two are taken from it.
+	my %own = map { exists($params->{$_}) ? ($_ => $params->{$_}) : () } qw(directory config_directory);
+	my $configured = Object::Configure::configure($class, \%own);
+	my $directory = $configured->{'directory'};
+
+	if(defined($directory) && ref($directory)) {
 		Carp::croak('directory must be a string');
 	}
 
+	# A copy, so that the caller's hash is not changed
+	if(defined($configured->{'config_directory'})) {
+		$params = { %{$params}, config_directory => $configured->{'config_directory'} };
+	}
+
 	return bless {
-		directory => $params->{'directory'},
+		directory => $directory,
 		params => $params,
 	}, $class;
 }
@@ -763,9 +786,36 @@ C<run> refuses to run again from inside itself, and to run while the script is
 still being compiled, which happens when something reads the page script as if
 it were a configuration file.  It prints a message on STDERR and returns.
 
+The value of a C<csrf_token> parameter is not written to the access log or to
+syslog.
+
 If the access log (the C<vwflog> setting) does not exist or is empty, it is
 created with its header row before the page is rendered.  A log that cannot be
-written is reported to the logger; the request is still served.
+written does not stop the request.  The first failure is reported to the logger,
+and no more until a record is written again.  Text in the access log and in
+syslog is written as UTF-8.
+
+Apart from C<200> for a rendered page, and C<304> from L<FCGI::Buffer> when the
+client's copy is current, the responses are:
+
+=over 4
+
+=item C<300> - no C<page> was given; the pages are listed
+
+=item C<302> - a reCAPTCHA was solved; the client is sent back to the page
+
+=item C<400> - the page said that it does not know what to display
+
+=item C<403> - access was refused (including by the throttle in
+L<Web::VWF::Allow>), or the page failed
+
+=item C<404> - the page is unknown or could not be constructed
+
+=item C<429> - the client is over a rate limit, or the throttle of the page
+
+=item C<500> - a module that the page needs is not installed
+
+=back
 
 =head3 API SPECIFICATION
 
@@ -801,34 +851,6 @@ sub _directory
 	my $self = shift;
 
 	return $self->{'directory'} // $ENV{root_dir} // $Web::VWF::Config::DEFAULT_DIRECTORY;
-}
-
-=head2 _config
-
-Internal: not part of the public interface.  The site's configuration, read once and kept: a site that has no F<conf/> of its
-own beside F<cgi-bin/> is configured from the server's directory for it, and
-L<Web::VWF::Config> describes the rest of the search.
-
-=head3 API SPECIFICATION
-
-=head4 INPUT
-
-	{}
-
-=head4 OUTPUT
-
-	{ type => 'object', isa => 'Web::VWF::Config' }
-
-=cut
-
-sub _config
-{
-	my $self = shift;
-
-	return $self->{'config'} ||= Web::VWF::Config->new({
-		%{$self->{'params'}},
-		directory => $self->_directory(),
-	});
 }
 
 =head2 sig_handler
@@ -986,6 +1008,55 @@ sub sig_handler {
 }
 
 
+# Purpose: copy a warning or fatal error to the script's .stderr file.
+# Entry: the message.  Nothing is written before _init() has found $tmpdir.
+# Exit: nothing useful; it never dies.
+# Side effects: appends to the file, which every site with a script of this name
+# shares, so it may well belong to another user.  autodie makes a failed open
+# fatal, even inside an if, and a warning must not become a fatal error.
+sub _append_stderr
+{
+	my $msg = shift;
+
+	return unless($tmpdir);
+
+	local $@;	# the caller may be in the middle of reporting an error
+	eval {
+		open(my $fout, '>>', File::Spec->catfile($tmpdir, "$script_name.stderr"));
+		print {$fout} (($info ? $info->domain_name() : undef) // '(unknown host)'), ": $msg";
+		close $fout;
+	};
+}
+
+# Purpose: send STDERR to a file.
+# Entry: the file's path.
+# Exit: nothing useful; it never dies, because a worker that cannot write the
+# file should still serve requests.  STDERR is then left as it was.
+# Side effects: reopens STDERR for appending.
+sub _redirect_stderr
+{
+	my $path = shift;
+
+	eval {
+		# Opened first, so that STDERR is not lost if this fails
+		open(my $fh, '>>', $path);
+		open(STDERR, '>&', $fh);
+	};
+}
+
+# Purpose: drop the cached copy of a request that failed, so that it is never
+# served to anyone else.  Only that one: emptying the whole cache let any client
+# who could provoke an error do so at will.
+# Entry: the response cache and the request's key, either of which may be undef.
+# Exit: nothing useful.
+# Side effects: removes the entry.
+sub _forget_response
+{
+	my ($cache, $key) = @_;
+
+	$cache->remove($key) if($cache && defined($key));
+}
+
 # Everything the framework needs before the first request: the bootstrap
 # CGI::Info, the script's name and temporary directory, the configuration and the
 # logger.  Called once, from run().  The handlers for warnings and fatal errors
@@ -1008,10 +1079,7 @@ sub _init
 	# as well as to the structured logger.
 	$SIG{__WARN__} = sub {
 		my $msg = join '', @_;
-		if($tmpdir && open(my $fout, '>>', File::Spec->catfile($tmpdir, "$script_name.stderr"))) {
-			print {$fout} (($info ? $info->domain_name() : undef) // '(unknown host)'), ": $msg";
-			close $fout;
-		}
+		_append_stderr($msg);
 		$logger->warn($msg) if($logger);
 	};
 
@@ -1022,10 +1090,7 @@ sub _init
 		my $msg = join '', @_;
 		# Detach Log::WarnDie first so a logger error cannot cause infinite recursion.
 		Log::WarnDie->dispatcher(undef);
-		if($tmpdir && open(my $fout, '>>', File::Spec->catfile($tmpdir, "$script_name.stderr"))) {
-			print {$fout} (($info ? $info->domain_name() : undef) // '(unknown host)'), ": $msg";
-			close $fout;
-		}
+		_append_stderr($msg);
 		$logger->fatal($msg) if($logger);
 		CORE::die @_;	# re-throw so the original die location is preserved
 	};
@@ -1039,8 +1104,7 @@ sub _init
 	# When running under a real HTTP server, redirect STDERR to a per-script log
 	# file in the temp directory so that die/warn messages are captured.
 	if($ENV{'HTTP_USER_AGENT'}) {
-		close STDERR;
-		open(STDERR, '>>', File::Spec->catfile($tmpdir, "$self->{script_name}.stderr"));
+		_redirect_stderr(File::Spec->catfile($tmpdir, "$self->{script_name}.stderr"));
 	}
 
 	# Register the log filter that suppresses known-harmless warnings.
@@ -1152,12 +1216,7 @@ sub run
 		} catch Error with {
 			my $msg = shift;
 			$logger->error("$msg: ", $msg->stacktrace());
-			# Invalidate the response cache on error so a stale error page is
-			# never served to subsequent clients.
-			if($buffercache) {
-				$buffercache->clear();
-				$buffercache = undef;
-			}
+			_forget_response($buffercache, $self->{cache_key});
 		};
 
 		$request->Finish();
@@ -1188,12 +1247,21 @@ sub _doit
 	# fresh view of the environment rather than stale values from the last one.
 	CGI::Info->reset();
 
+	# The key of this request's entry in the response cache, once there is one
+	delete $self->{cache_key};
+
 	my %params = (ref($_[0]) eq 'HASH') ? %{$_[0]} : @_;
 
 	# $config is built once per process and reused.  We cannot build it before
 	# the first Accept() because the domain name is not known until then.
 	# So don't pass $info in since it was created before the connection
+	# What new() was given that says where else to look for the configuration, or
+	# what to put into it
+	my %given = map { defined($self->{'params'}{$_}) ? ($_ => $self->{'params'}{$_}) : () }
+		qw(config_directory config_file config);
+
 	$config ||= Web::VWF::Config->new({
+		%given,
 		directory => $self->_directory(),
 		logger => $logger,
 		debug => $params{'debug'},
@@ -1242,7 +1310,8 @@ sub _doit
 	# Sys::Syslog convention) and pass the stanza to CGI::Info.
 	my $syslog;
 	if($syslog = $config->syslog()) {
-		if($syslog->{'server'}) {
+		# It can also be a plain true value, which has no server to rename
+		if((ref($syslog) eq 'HASH') && $syslog->{'server'}) {
 			$syslog->{'host'} = delete $syslog->{'server'};
 		}
 		$options->{'syslog'} = $syslog;
@@ -1365,87 +1434,19 @@ sub _doit
 
 	# Rate limit by IP (unless bypassed)
 	unless($has_captcha_bypass || grep { $_ eq $client_ip } @rate_limit_trusted_ips) {
-		if ($request_count >= $max_requests_hard) {
-			# Hard limit exceeded - show CAPTCHA with warning
-			my $recaptcha_config = $config->recaptcha();
-
-			if ($recaptcha_config && $recaptcha_config->{enabled}) {
-				$logger->warn("Hard rate limit exceeded for $client_ip ($request_count requests)");
-				$info->status(429);
-
-				unless(Web::VWF::Display::captcha->can('new')) {
-					require Web::VWF::Display::captcha;
-					Web::VWF::Display::captcha->import();
-				}
-				my $display = Web::VWF::Display::captcha->new({
-					cachedir => $cachedir,
-					info => $info,
-					logger => $logger,
-					lingua => $lingua,
-					config => $config,
-				});
-
-				# new() returns undef when it refuses the client, for example
-				# when its own throttle has tripped
-				if($display) {
-					print 'Status: 429 ', HTTP::Status::status_message(429), "\n";
-					print $display->as_string({
-						'Retry-After' => $retry_after,
-						Retry_After => $retry_after,
-						hard_block => 1,
-						request_count => $request_count,
-					});
-
-					$self->_vwflog($vwflog, $info, $lingua, $syslog, 'Hard rate limit - CAPTCHA shown', $log, $request_start);
-					return;
-				}
-				$logger->info("Unable to show captcha page - request count = $request_count");
-			}
-
-			# No CAPTCHA to offer, so block until the window expires
-			$logger->warn("Hard rate limit exceeded for $client_ip ($request_count requests)") unless($recaptcha_config && $recaptcha_config->{enabled});
-			send_error(status => 429, body => "Too many requests - try again later\n", headers => "Retry-After: $retry_after\n");
-			$self->_vwflog($vwflog, $info, $lingua, $syslog, 'Hard rate limit', $log, $request_start);
-			return;
-		} elsif ($request_count >= $max_requests) {
-			# Soft limit exceeded - show CAPTCHA
-			my $recaptcha_config = $config->recaptcha();
-
-			if ($recaptcha_config && $recaptcha_config->{enabled}) {
-				$logger->info("Soft rate limit exceeded for $client_ip ($request_count requests) - CAPTCHA challenge issued");
-				$info->status(429);
-
-				unless(Web::VWF::Display::captcha->can('new')) {
-					require Web::VWF::Display::captcha;
-					Web::VWF::Display::captcha->import();
-				}
-				my $display = Web::VWF::Display::captcha->new({
-					cachedir => $cachedir,
-					info => $info,
-					logger => $logger,
-					lingua => $lingua,
-					config => $config,
-				});
-
-				if($display) {
-					print $display->as_string({
-						'Retry-After' => $retry_after,
-						Retry_After => $retry_after,
-						hard_block => 0,
-						request_count => $request_count,
-					});
-
-					$self->_vwflog($vwflog, $info, $lingua, $syslog, 'Soft rate limit - CAPTCHA shown', $log, $request_start);
-				} else {
-					# Not an error: new() refuses clients on purpose.  Something
-					# must still be sent, or the web server reports a 500.
-					$logger->info("Unable to show captcha page - request count = $request_count");
-					send_error(status => 429, body => "Too many requests - try again later\n", headers => "Retry-After: $retry_after\n");
-					$self->_vwflog($vwflog, $info, $lingua, $syslog, 'Soft rate limit - CAPTCHA not shown', $log, $request_start);
-				}
-				return;
-			}
-		}
+		return if($self->_enforce_rate_limit(
+			client_ip => $client_ip,
+			request_count => $request_count,
+			max_requests => $max_requests,
+			max_requests_hard => $max_requests_hard,
+			retry_after => $retry_after,
+			cachedir => $cachedir,
+			lingua => $lingua,
+			vwflog => $vwflog,
+			syslog => $syslog,
+			log => $log,
+			request_start => $request_start,
+		));
 	}
 
 	# A request with no page parameter cannot be dispatched; send a 300
@@ -1541,6 +1542,7 @@ sub _doit
 		$logger->debug("enabling cache key $cache_key");
 
 		$buffercache ||= create_disc_cache(config => $config, logger => $logger, namespace => $self->{script_name}, root_dir => $cachedir);
+		$self->{cache_key} = $cache_key;
 		$fb->init(
 			cache_key => $cache_key,
 			cache => $buffercache,
@@ -1557,16 +1559,16 @@ sub _doit
 	my $display;
 	my $invalidpage;
 
-	# Arguments forwarded to every Web::VWF::Display subclass constructor.  The
-	# server's directory is among them because a page reads its configuration for
-	# itself, and has to look where this script did.
+	# Arguments forwarded to every Web::VWF::Display subclass constructor
 	$args = {
 		cachedir => $cachedir,
 		info => $info,
 		logger => $logger,
 		lingua => $lingua,
 		config => $config,
-		server_directory => $SERVER_CONF_DIR,
+		# A page looks for a configuration directory of its own.  config_file and
+		# config reach it as part of $config
+		(exists($given{'config_directory'}) ? (config_directory => $given{'config_directory'}) : ()),
 		log => $log
 	};
 
@@ -1679,7 +1681,7 @@ sub _doit
 		# the log has been rotated away, there is no file for meta_data to read.
 		# Failing to make one must not stop pages that never look at it.
 		eval { _create_vwflog($vwflog) };
-		$logger->warn("Can't create $vwflog: $@") if($@);
+		$self->_report_failure('vwf.log', "Can't create $vwflog: $@") if($@);
 
 		# Pass in handles to the databases: the site's own data handles, under
 		# the name each was declared with, and the access log, which the
@@ -1696,7 +1698,7 @@ sub _doit
 	} elsif($invalidpage) {
 		if($info->status() == 429) {
 			# Throttled by Web::VWF::Display
-			my $interval = $config->{'throttle'}->{'interval'} // 90;
+			my $interval = $config->{'throttle'}->{'interval'} // $Web::VWF::Throttle::DEFAULT_INTERVAL;
 			send_error(status => 429, body => "Too many requests - try again later\n", headers => "Retry-After: $interval\n", buffered => 1);
 			$self->_vwflog($vwflog, $info, $lingua, $syslog, 'Throttled', $log, $request_start);
 		} else {
@@ -1728,6 +1730,73 @@ sub _doit
 		$self->_vwflog($vwflog, $info, $lingua, $syslog, $error ? $error : 'Access denied', $log, $request_start);
 		throw Error::Simple($error ? $error : $info->as_string());
 	}
+}
+
+# Purpose: answer a client that is over a rate limit.  Over the soft limit it is
+# shown the CAPTCHA, if reCAPTCHA is enabled.  Over the hard limit it is sent a
+# 429, with the CAPTCHA if that can be shown.
+# Entry: what _doit() knows of the request: client_ip, request_count (requests
+# before this one), max_requests, max_requests_hard, retry_after, cachedir,
+# lingua, vwflog, syslog, log and request_start.
+# Exit: 1 if a response has been sent, 0 if the request is to be served.
+# Side effects: prints the response and writes the access log.
+sub _enforce_rate_limit
+{
+	my ($self, %request) = @_;
+
+	my ($client_ip, $count) = @request{qw(client_ip request_count)};
+	my $hard = ($count >= $request{'max_requests_hard'}) ? 1 : 0;
+	return 0 unless($hard || ($count >= $request{'max_requests'}));
+
+	my $recaptcha_config = $config->recaptcha();
+	my $captcha_enabled = $recaptcha_config && $recaptcha_config->{enabled};
+	# Under the hard limit there is nothing to do but offer the CAPTCHA
+	return 0 unless($hard || $captcha_enabled);
+
+	if($hard) {
+		$logger->warn("Hard rate limit exceeded for $client_ip ($count requests)");
+	} else {
+		$logger->info("Soft rate limit exceeded for $client_ip ($count requests) - CAPTCHA challenge issued");
+	}
+
+	my $display;
+	if($captcha_enabled) {
+		$info->status(429);
+
+		unless(Web::VWF::Display::captcha->can('new')) {
+			require Web::VWF::Display::captcha;
+			Web::VWF::Display::captcha->import();
+		}
+		$display = Web::VWF::Display::captcha->new({
+			cachedir => $request{'cachedir'},
+			info => $info,
+			logger => $logger,
+			lingua => $request{'lingua'},
+			config => $config,
+		});
+		# Not an error: new() refuses clients on purpose, for example when its
+		# own throttle has tripped
+		$logger->info("Unable to show captcha page - request count = $count") unless($display);
+	}
+
+	my $reason;
+	if($display) {
+		print 'Status: 429 ', HTTP::Status::status_message(429), "\n" if($hard);
+		print $display->as_string({
+			'Retry-After' => $request{'retry_after'},
+			Retry_After => $request{'retry_after'},
+			hard_block => $hard,
+			request_count => $count,
+		});
+		$reason = ($hard ? 'Hard' : 'Soft') . ' rate limit - CAPTCHA shown';
+	} else {
+		# Something must still be sent, or the web server reports a 500
+		send_error(status => 429, body => "Too many requests - try again later\n", headers => "Retry-After: $request{retry_after}\n");
+		$reason = $hard ? 'Hard rate limit' : 'Soft rate limit - CAPTCHA not shown';
+	}
+
+	$self->_vwflog($request{'vwflog'}, $info, $request{'lingua'}, $request{'syslog'}, $reason, $request{'log'}, $request{'request_start'});
+	return 1;
 }
 
 # Send a 300 Multiple Choices response listing the pages this site serves.
@@ -1968,10 +2037,8 @@ sub _page_descriptions
 	return map { $_->{'name'} => $_->{'description'} } grep { length($_->{'description'}) } $self->_config_pages($config);
 }
 
-# The directory the site's data files (CSV, XML, SQLite) are in:
-#	<databases><directory>/path/to/files</directory></databases>
-# else the old <database_dir>, else ../databases beside the script.  Data drivers are
-# looked for here unless <data> says otherwise.
+# Whether the site named a database directory itself, rather than taking the
+# default, which decides how serious it is for the directory to be missing
 sub _database_directory_is_set
 {
 	my (undef, $config) = @_;
@@ -1981,6 +2048,10 @@ sub _database_directory_is_set
 	return $config->{'database_dir'} ? 1 : 0;
 }
 
+# The directory the site's data files (CSV, XML, SQLite) are in:
+#	<databases><directory>/path/to/files</directory></databases>
+# else the old <database_dir>, else ../databases beside the script.  Data drivers are
+# looked for here unless <data> says otherwise.
 sub _database_directory
 {
 	my (undef, $config) = @_;
@@ -2299,6 +2370,38 @@ sub _csv_escape
 	return $v;
 }
 
+# vwf.log and syslog take bytes: given a character string, print warns "Wide
+# character" and Sys::Syslog dies.  The query string, the warnings and the
+# message can all hold such characters, so encode character strings as UTF-8.
+# Byte strings that are already UTF-8 are left alone, which is why the file is
+# not simply opened with an encoding layer: that would encode them twice.  A byte
+# string that is not valid UTF-8 can only be Latin-1 (or noise), and is encoded.
+sub _utf8_bytes
+{
+	my $value = shift;
+
+	return $value unless(defined($value));
+	$value = "$value" if(ref($value));	# e.g. an Error object
+
+	my $copy = $value;
+	utf8::encode($value) if(utf8::is_utf8($value) || !utf8::decode($copy));
+	return $value;
+}
+
+# A log that cannot be written fails on every request, and each warning can send
+# an email, so only the first is reported until the write works again, which the
+# caller says by deleting the entry from %failing.  The object's own logger is
+# used if it has one.
+sub _report_failure
+{
+	my($self, $what, $message) = @_;
+
+	return if($failing{$what}++);
+
+	my $report_to = $self->{'logger'} // $logger;
+	$report_to->warn($message) if($report_to);
+}
+
 # Write one access record to vwf.log (CSV format) and optionally to syslog.
 # All user-influenced fields are escaped through _csv_escape before output.
 # Create the log file, with its header row, if there isn't one yet.  Several
@@ -2350,13 +2453,21 @@ sub _vwflog
 	# Collect any warn/notice-level messages emitted during this request.
 	my $warnings;
 	if(my $messages = $info->messages()) {
+		# Encoded before joining: joining a character string to a UTF-8 byte
+		# string would encode the bytes a second time
 		$warnings = join('; ',
+			map { _utf8_bytes($_) }
 			grep defined, map { (($_->{'level'} eq 'warn') || ($_->{'level'} eq 'notice')) ? $_->{'message'} : undef } @{$messages}
 			)
 	}
 	$warnings ||= '';
 
 	my $country = $lingua->country() || 'unknown';
+
+	# The parameters, without the CSRF token: logs are read by more people than
+	# the client who was given it
+	my $args = $info->as_string(raw => 1) // '';
+	$args =~ s/\b(csrf_token=)[^;]*/$1\[REDACTED]/g;
 
 	# Append the record.  autodie makes a failed open fatal, even inside an if,
 	# so catch it: a full disc or wrong permissions must not crash a live request,
@@ -2369,7 +2480,9 @@ sub _vwflog
 		#   embedded double-quotes cannot break the CSV column structure, and
 		#   leading formula characters cannot trigger code execution when the
 		#   file is opened in a spreadsheet application.
-		print $fout
+		# Each value is encoded on its own: joining them first would mix
+		# character and byte strings
+		print $fout map { _utf8_bytes($_) }
 			'"', _csv_escape($info->domain_name()), '",',
 			'"', strftime('%F %T', localtime), '",',
 			'"', _csv_escape($ENV{REMOTE_ADDR} // ''), '",',
@@ -2378,43 +2491,59 @@ sub _vwflog
 			'"', _csv_escape($lingua->language() // ''), '",',
 			$info->status(), ',',
 			'"', _csv_escape($template), '",',
-			'"', _csv_escape($info->as_string(raw => 1)), '",',
+			'"', _csv_escape($args), '",',
 			'"', _csv_escape($warnings), '",',
 			'"', _csv_escape($message), '",',
 			$duration_ms,
 			"\n";
 		close($fout);
-	};
-	$logger->warn("Can't write to $vwflog: $@") if($@ && $logger);
+		delete $failing{'vwf.log'};
+		1;
+	} or $self->_report_failure('vwf.log', "Can't write to $vwflog: $@");
 
 	# Optionally mirror the record to syslog (configured via the syslog stanza).
 	if($syslog) {
-		unless(Sys::Syslog->can('openlog')) {
-			require Sys::Syslog;
-			Sys::Syslog->import();
-		}
+		# An unreachable syslog daemon makes syslog() die: that must not
+		# crash a live request either
+		eval {
+			local $SIG{__DIE__};
 
-		# Configure the socket transport if a hash of options was provided.
-		if(ref($syslog) eq 'HASH') {
-			Sys::Syslog::setlogsock($syslog);
-		}
-		Sys::Syslog::openlog($self->{script_name}, 'cons,pid', 'user');
-		# Use positional %s/%d format args so that special characters in the
-		# values cannot be interpreted as syslog format directives.
-		Sys::Syslog::syslog('info|local0', '%s %s %s %s %s %d %s %s %d %s %s',
-			$info->domain_name() || '',
-			$ENV{REMOTE_ADDR} || '',
-			$country,
-			$info->browser_type() || '',
-			$lingua->language() || '',
-			$info->status() || '',
-			$template || '',
-			$info->as_string(raw => 1) || '',
-			$duration_ms,
-			$warnings,
-			$message
-		);
-		Sys::Syslog::closelog();
+			unless(Sys::Syslog->can('openlog')) {
+				require Sys::Syslog;
+				Sys::Syslog->import();
+			}
+
+			# Configure the socket transport if the options say how.
+			# setlogsock() dies without a type, so work one out, and leave
+			# the system's default alone when there is nothing to go on
+			if(ref($syslog) eq 'HASH') {
+				my %socket = %{$syslog};
+				$socket{'type'} //= $socket{'host'} ? 'udp' : $socket{'path'} ? 'unix' : undef;
+				Sys::Syslog::setlogsock(\%socket) if($socket{'type'});
+			}
+			Sys::Syslog::openlog($self->{script_name}, 'cons,pid', 'user');
+			my @values = (
+				$info->domain_name() || '',
+				$ENV{REMOTE_ADDR} || '',
+				$country,
+				$info->browser_type() || '',
+				$lingua->language() || '',
+				$info->status() || '',
+				$template || '',
+				$args,
+				$duration_ms,
+				$warnings,
+				$message
+			);
+
+			# Use positional %s/%d format args so that special characters in the
+			# values cannot be interpreted as syslog format directives.
+			Sys::Syslog::syslog('info|local0', '%s %s %s %s %s %d %s %s %d %s %s',
+				map { _utf8_bytes($_) } @values);
+			Sys::Syslog::closelog();
+			delete $failing{'syslog'};
+			1;
+		} or $self->_report_failure('syslog', "Can't write to syslog: $@");
 	}
 }
 
@@ -2444,6 +2573,41 @@ sub DESTROY
 	CHI->stats->flush();
 	Log::WarnDie->dispatcher(undef);
 }
+
+=head1 LIMITATIONS
+
+=over 4
+
+=item * An error thrown while a page is being rendered gives the client an empty
+C<200> response, and no line in the access log.
+
+=item * The rate-limit and throttle counts are not updated atomically, and with
+the default C<Memory> cache each worker counts on its own.
+
+=item * The SQL-injection filter can match ordinary text such as "order by", and
+then refuses that address for the life of the worker.
+
+=item * A response served from the L<FCGI::Buffer> cache is not written to the
+access log, so the C<meta_data> counts are too low.
+
+=item * Loading this module sets C<PATH> to Unix directories (except on
+Windows), and turns on
+L<Carp::Always> and L<CGI::Carp>'s C<fatalsToBrowser>, which can show internal
+details to a client.
+
+=item * The C<lint_content> CGI parameter lets any client turn on HTML checking.
+
+=back
+
+=head1 SEE ALSO
+
+=over 4
+
+=item * L<Configure an Object at Runtime|Object::Configure>
+
+=item * L<Test Dashboard|https://nigelhorne.github.io/Web-VWF/coverage/>
+
+=back
 
 =head1 AUTHOR
 

@@ -15,8 +15,8 @@ like($@, qr/\QMap::Tube::get_line_by_name(): ERROR: Invalid Line Name [XYZ]\E/, 
 {
   my $ret = $map->get_line_by_name('16');
   isa_ok( $ret,       'Map::Tube::Line' );
-  is( $ret->id( ),    'vrs_16', 'Line id not correct for line named 16' );
-  is( $ret->name( ),  '16',     'Node name not correct for line named 16' );
+  is( $ret->id( ),    'VRS_16',  'Line id not correct for line named 16' );
+  is( $ret->name( ),  '16',      'Node name not correct for line named 16' );
   is( $ret->color( ), '#00B6AD', 'Color not correct for line named 16' );
   my $stationref = $ret->get_stations( );
   isa_ok( $stationref, 'ARRAY' );
@@ -29,8 +29,8 @@ like($@, qr/\QMap::Tube::get_line_by_name(): ERROR: Invalid Line Name [XYZ]\E/, 
 {
   my $ret = $map->get_line_by_id('vrs_16');
   isa_ok( $ret,      'Map::Tube::Line' );
-  is( $ret->id( ),   'vrs_16', 'Line id not correct for line id vrs_16' );
-  is( $ret->name( ), '16', 'Line name not correct for line id vrs_16' );
+  is( $ret->id( ),   'VRS_16', 'Line id not correct for line id VRS_16' );
+  is( $ret->name( ), '16',     'Line name not correct for line id VRS_16' );
 }
 
 {

@@ -1,0 +1,79 @@
+---
+abstract: 'CUDA bindings for Perl using CUDA Driver API'
+author:
+  - 'papix <mail@papix.net>'
+build_requires:
+  Test2::V0: '0'
+configure_requires:
+  Module::Build: '0.4234'
+  Module::Build::XSUtil: '0.19'
+dynamic_config: 0
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150013'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: CUDA-DriverAPI
+no_index:
+  directory:
+    - t
+    - xt
+    - inc
+    - share
+    - eg
+    - examples
+    - author
+    - builder
+provides:
+  CUDA::DriverAPI:
+    file: lib/CUDA/DriverAPI.pm
+    version: v0.0.1
+  CUDA::DriverAPI::Buffer:
+    file: lib/CUDA/DriverAPI/Buffer.pm
+    version: v0.0.1
+  CUDA::DriverAPI::Constants:
+    file: lib/CUDA/DriverAPI/Constants.pm
+    version: v0.0.1
+  CUDA::DriverAPI::Device:
+    file: lib/CUDA/DriverAPI/Device.pm
+    version: v0.0.1
+  CUDA::DriverAPI::Error:
+    file: lib/CUDA/DriverAPI/Error.pm
+    version: v0.0.1
+  CUDA::DriverAPI::Event:
+    file: lib/CUDA/DriverAPI/Event.pm
+    version: v0.0.1
+  CUDA::DriverAPI::Graph:
+    file: lib/CUDA/DriverAPI/Graph.pm
+    version: v0.0.1
+  CUDA::DriverAPI::HostBuffer:
+    file: lib/CUDA/DriverAPI/HostBuffer.pm
+    version: v0.0.1
+  CUDA::DriverAPI::Kernel:
+    file: lib/CUDA/DriverAPI/Kernel.pm
+    version: v0.0.1
+  CUDA::DriverAPI::Memory:
+    file: lib/CUDA/DriverAPI/Memory.pm
+    version: v0.0.1
+  CUDA::DriverAPI::Program:
+    file: lib/CUDA/DriverAPI/Program.pm
+    version: v0.0.1
+  CUDA::DriverAPI::Stream:
+    file: lib/CUDA/DriverAPI/Stream.pm
+    version: v0.0.1
+recommends:
+  PDL: '2.106'
+requires:
+  Carp: '0'
+  Scalar::Util: '0'
+  XSLoader: '0'
+  perl: v5.40.0
+resources:
+  bugtracker: https://github.com/papix/CUDA-DriverAPI/issues
+  homepage: https://github.com/papix/CUDA-DriverAPI
+  repository: https://github.com/papix/CUDA-DriverAPI.git
+version: v0.0.1
+x_contributors:
+  - 'boolfool <boolfool0130@gmail.com>'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_static_install: 0

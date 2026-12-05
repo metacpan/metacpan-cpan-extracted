@@ -255,13 +255,19 @@ subtest 'Configured term label width' => sub {
 
 subtest 'Recorded DOT layout variants from the old compatibility fixes' => sub {
     my $layout = GO::View->new(%view_args, -goid => 'GO:0008150', -imageName => 'recorded-layout');
-    my @edge_positions;
+    my (@edge_positions, @drawn_labels);
     my $draw_edge = \&GO::View::_drawEdge;
+    my $draw_name = \&GO::View::GD::drawName;
     {
         no warnings qw(redefine once);
         local *GO::View::_drawEdge = sub {
             push @edge_positions, $_[-1];
             return $draw_edge->(@_);
+        };
+        local *GO::View::GD::drawName = sub {
+            my ($gd, %args) = @_;
+            push @drawn_labels, $args{name};
+            return $draw_name->($gd, %args);
         };
         local *GraphViz::as_text = sub { return <<'DOT' };
 digraph test {
@@ -279,6 +285,10 @@ coordinates\nGO:9000001",
     node3 [label="Incomplete node\nGO:9000002", width=1.75, height=0.5];
     node4 [pos="20,20", width=1.75, height=0.5];
     node5 [label="Missing y coordinate\nGO:1234567", pos="20", width=1.75, height=0.5];
+    node6 [label="Missing width\nGO:9999996", pos="30,30", height=0.5];
+    node7 [label="Missing height\nGO:9999997", pos="30,30", width=1.75];
+    node8 [label="Unknown term\nGO:9999998", pos="120,100", width=1.75, height=0.5];
+    node9 [label="\n\nGENE_WITH_BLANK_LINES", pos="80,30", width=1.75, height=0.5];
     node2 -> node3 [weight=1];
     node1 -> node2 [pos="e,82.125,75.5 82.125,132.25 82.125,110.5
         82.125,90.75 82.125,75.5"];
@@ -298,6 +308,12 @@ DOT
         'A labeled node without a position creates no link rectangle');
     unlike($map, qr{https://example[.]invalid/GO:1234567},
         'A node position missing its y coordinate creates no link');
+    unlike($map, qr{https://example[.]invalid/GO:999999[678]},
+        'Incomplete dimensions and unknown terms do not produce ontology links');
+    ok(!grep(/^Missing (?:width|height)$/, @drawn_labels),
+        'Nodes without dimensions do not draw text');
+    ok(grep(/^GENE_WITH_BLANK_LINES$/, @drawn_labels), 'A label with blank lines still draws its text');
+    ok(grep(/^Unknown term$/, @drawn_labels), 'The unknown term is drawn without a link');
     is(scalar @edge_positions, 1, 'Only the edge with routing coordinates is drawn');
     like($edge_positions[0] // '', qr/82[.]125,110[.]5\s+82[.]125,90[.]75/,
         'The renderer receives the coordinates on both lines of the wrapped edge');

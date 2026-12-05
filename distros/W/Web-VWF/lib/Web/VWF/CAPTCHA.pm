@@ -3,7 +3,7 @@ package Web::VWF::CAPTCHA;
 use strict;
 use warnings;
 
-use version; our $VERSION = version->declare('0.004.3');
+use version; our $VERSION = version->declare('0.005.0');
 use Carp qw(croak);
 use LWP::UserAgent;
 use JSON::MaybeXS;
@@ -77,7 +77,7 @@ Web::VWF::CAPTCHA - Check a Google reCAPTCHA answer
 
 =head1 VERSION
 
-Version 0.004.3
+Version 0.005.0
 
 =head1 SYNOPSIS
 

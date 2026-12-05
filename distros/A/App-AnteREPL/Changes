@@ -1,3 +1,19 @@
+0.03
+     - add a game frame loop, Ctrl-C RUN/STOP, and CONT
+     - send changed game cells only and keep input polling on the tick deadline
+     - bundle breakout.bperl, an original brick-breaker inspired by Saif Ahmed,
+       and rail-gunner.bperl, the five-mode terminal edition of Rail Gunner
+     - document controls, resize, RUN/STOP, and editing the demo listings
+     - use repeated-letter shortcuts outside the V environment family
+     - document session module loading in POD
+
+0.02 2026-12-05
+     - allow Perl version declarations in RUN, EVAL, and exported scripts
+     - add L, as a LIST shortcut, including ranges
+     - use AA and AAA for AUTO ECHO ON and OFF, and EE for EDIT
+     - add the AnteREPL tagline to the README
+     - update the interactive exit message
+
 0.01 2026-11-16
      - initial App::AnteREPL release, with the anterepl executable
      - added scrolling screen editing, numbered source, RUN, LIST ranges,

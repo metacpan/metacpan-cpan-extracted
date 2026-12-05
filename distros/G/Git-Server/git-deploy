@@ -165,7 +165,7 @@ To view fingerprints, run "ssh-add -l" or "ssh-add -l -E md5".
 
 If no --identity option is used, then the default behavior is
 to only use those public keys available in the agent and
-and any efault ~/.ssh/id_* files that ssh normally tries.
+and any default ~/.ssh/id_* files that ssh normally tries.
 
 =head2 --notify [ <repo> [ <branch> ... ] ]
 
@@ -181,8 +181,7 @@ is all handled on the git server side.)
 If no <branch> is provided, then git-deploy will be notified
 regardless of which branch it is waiting on.
 
-  Example:
-  git deploy https://github.com/user/projectx.git beta
+  Example: git deploy --notify https://github.com/user/repox.git beta
 
 If no <repo> is provided, then all git-deploy waiters will be
 notified to "git pull" immediately.
@@ -225,10 +224,10 @@ This library is free software; you can redistribute it and/or modify it under th
 use strict;
 use Cwd qw(getcwd abs_path);
 use FindBin qw($Script $Bin);
-use Getopt::Long qw(GetOptions);
+use Getopt::Long qw(GetOptions Configure);
 use Fcntl qw(LOCK_EX LOCK_NB);
 
-our $VERSION = "0.048";
+our $VERSION = "0.049";
 
 my @invoked = ($0, @ARGV);
 my %initial_ENV = %ENV;
@@ -247,7 +246,7 @@ my $notify = undef;
 my $ver = undef;
 # If $GIT_SSH is used, then $GIT_SSH_COMMAND was ignored (git < 2.3.x) so emulate it for backward compatibility.
 exec sh => -c => $ENV{GIT_SSH_COMMAND}.' "$@"' => ssh => @ARGV or die "exec: $!\n" if $0 eq($ENV{GIT_SSH}||"") and $ENV{GIT_SSH_COMMAND}||="ssh";
-Getopt::Long::Configure("no_ignore_case");
+Configure(qw[bundling no_ignore_case]);
 GetOptions
     "O|o=s@" => $opts,
     "build=s" => \$build,
@@ -266,7 +265,7 @@ my $deploying_version = undef;
 my $quick_pull = 0;
 my $maxdelayrecommended = 0;
 
-$ENV{HOME} ||= [getpwnuid $<]->[7];
+$ENV{HOME} ||= [getpwuid $<]->[7];
 if (my $sep = eval { require Config; $Config::Config{path_sep} }) {
     my @paths = split $sep, ($ENV{PATH}||="/usr/bin");
     my @gits = grep { -x "$_/git" } @paths;
@@ -283,7 +282,7 @@ if (my $sep = eval { require Config; $Config::Config{path_sep} }) {
                 if (@shims) { # Great! Move it to the front.
                 }
                 # Otherwise, if no shim in $PATH, look for original git-client shim:
-                elsif (@shims = grep { -x "$_/git-client" } @paths, ($0=~m{^(.*)/+[^/]+$}?($1):())) {
+                elsif (@shims = grep { -x "$_/git-client" } @paths, ($Bin)) {
                     my $target = undef; # Try to create symlink shim in first $target with permission:
                     foreach (@paths) {
                         last if -d && -w _ and !-x "$_/git" and $target = $_;
@@ -337,11 +336,15 @@ if (my $full = abs_path $0) {
             }
         }
     }
-}
 
-if ($ver) {
-    print "[$Script v$VERSION] ";
-    exec "git --version" or die "Unable to view git --version";
+    if ($ver) {
+        print "[$Script v$VERSION] $0 => ";
+        print "$full => " if $full ne $0;
+        exec "git --version" or die "Unable to view git --version";
+    }
+}
+else {
+    die "$0: Unable to locate path\n";
 }
 
 my $runner = $$;
@@ -434,10 +437,9 @@ sub push_notify {
     my $pushed_repo = shift || "";
     my $pushed_refs = [@_];
     $0 = "$Script - $cwd: Processing Push Notification ...";
-    background();
+    background(); # Detach to avoid the Apache Touch of Death
     $pushed_repo =~ s{.*/}{};
     $pushed_repo =~ s{\.git$}{};
-    $pushed_repo or return 0;
     my $deployer_folder = {};
     my $sleeper_child = {};
     my $running = getps; # USER PID PPID TTY TIME COMMAND
@@ -449,8 +451,8 @@ sub push_notify {
         if ($pushed_repo) {
             chdir $deployer_folder->{$deployer_pid} or next;
             if (run_output_ignore_err(qw[git config --list]) =~ /^remote.*url=.*\Q$pushed_repo\E(|\.git)$/m) { # Smells like the right repo so verify the branch.
-                $need_to_notify = !@$pushed_refs; # If no refs found, just wake up the deployer to be safe.
-                if (@$pushed_refs and eval { checkout_branch() } =~ m{([^/]+)$} and my $this_branch = $1) {
+                $need_to_notify = !join "", @$pushed_refs; # If no refs found, just wake up this deployer to be safe.
+                if (!$need_to_notify and @$pushed_refs and eval { checkout_branch() } =~ m{([^/]+)$} and my $this_branch = $1) {
                     # If a specific branch has been pushed, then only wake up the deployer if it matches
                     $need_to_notify = 1 if grep { /\Q$this_branch\E$/ } @$pushed_refs;
                 }
@@ -474,7 +476,8 @@ sub pull_push_notification {
         ($initial_ENV{XMODIFIERS} ? ($initial_ENV{XMODIFIERS}) : ()),
         ;
     # Generate GIT_SSH_COMMAND to ensure XMODIFIERS is provided to the git server:
-    $ENV{GIT_SSH_COMMAND} = ($initial_ENV{GIT_SSH_COMMAND} || (run_output_ignore_err(qw[git config core.sshCommand]) =~ /^(.+)/ ? $1 : "ssh"))." -o SendEnv=XMODIFIERS";
+    $ENV{GIT_SSH_COMMAND} = $initial_ENV{GIT_SSH_COMMAND} || (run_output_ignore_err(qw[git config core.sshCommand]) =~ /^(.+)/ ? $1 : "ssh");
+    $ENV{GIT_SSH_COMMAND} .= " -o SendEnv=XMODIFIERS" if $ENV{GIT_SSH_COMMAND} !~ /=XMODIFIERS/;
     if (@$identities) {
         # Inject --identity files into GIT_SSH_COMMAND:
         $ENV{GIT_SSH_COMMAND} .= " -o IdentitiesOnly=yes";

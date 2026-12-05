@@ -15,7 +15,14 @@ use POSIX ();
 use Time::Local ();
 use DBD::ClickHouse::Types ();
 
-our $VERSION = '0.11';
+# Platform capabilities (0.12). Both are probed once at load time.
+#   $HAS_QUAD  : pack/unpack template q/Q (64-bit integers). Missing on
+#                32-bit perls built without 64-bit integers.
+#   $HAS_TZSET : POSIX::tzset(). Not implemented on Windows.
+our $HAS_QUAD  = do { my $ok = eval { my $a = pack(q{q<}, 0); my $b = unpack(q{Q<}, pack(q{Q<}, 0)); 1 }; $ok ? 1 : 0 };
+our $HAS_TZSET = ($^O ne 'MSWin32') && eval { POSIX::tzset(); 1 } ? 1 : 0;
+
+our $VERSION = '0.12';
 
 # -------------------------------------------------------------------------
 # TSV
@@ -377,6 +384,8 @@ sub rowbinary_column {
         $c{scale} = $args->[0] + 0;
     }
     my $f = $FIXED{$base} or return undef;
+    # 64-bit wire types need the q/Q unpack templates.
+    return undef if !$HAS_QUAD && $f->[0] =~ /\A[qQ]</;
     @c{qw(kind tmpl width)} = ('fixed', @$f);
     $c{wire} = $base;
     if ($base =~ /\AEnum/) {
@@ -403,9 +412,67 @@ sub rowbinary_column {
 # --- date and time formatting (same strings as ClickHouse text output) ---
 
 my %OFFSET;   # "$tz\0$bucket" => seconds east of UTC
+my %TZ_OK;    # zone name => 1 usable / 0 not usable on this host
+our $NO_ZONEINFO_FILES = 0;   # test hook: pretend no zoneinfo file can be found
+
+# Zone names that mean UTC and need no zone data.
+sub _tz_is_utc {
+    my ($tz) = @_;
+    return 1 if !defined $tz || $tz eq '';
+    return $tz =~ /\A(?:UTC|Etc\/UTC|GMT|Etc\/GMT|UTC0|GMT0)\z/ ? 1 : 0;
+}
+
+# POSIX TZ rule strings (for example "CST6CDT,M3.2.0,M11.1.0") carry their
+# own rules, so they need no zoneinfo file. They start with a 3+ letter
+# abbreviation (or <...>) followed by a signed hour offset.
+sub _tz_is_posix_rule {
+    my ($tz) = @_;
+    return 0 if !defined $tz;
+    return $tz =~ /\A(?:<[^>]+>|[A-Za-z]{3,})[+-]?\d/ ? 1 : 0;
+}
+
+sub _zoneinfo_file_exists {
+    my ($tz) = @_;
+    return 0 if $tz =~ /\A\// || $tz =~ /(?:\A|\/)\.\.(?:\/|\z)/;
+    return 0 if $NO_ZONEINFO_FILES;
+    my @dirs = grep { defined $_ && length $_ }
+        ($ENV{TZDIR}, '/usr/share/zoneinfo', '/usr/share/lib/zoneinfo',
+         '/usr/lib/zoneinfo', '/etc/zoneinfo', '/var/db/timezone/zoneinfo');
+    for my $d (@dirs) {
+        return 1 if -f "$d/$tz" || -f "$d/posix/$tz" || -f "$d/right/$tz";
+    }
+    return 0;
+}
+
+# 1 when this host can turn $tz into the right UTC offset, 0 when it cannot
+# (no tzset, or a named zone whose zoneinfo data is missing, in which case
+# the C library silently treats the zone as UTC).
+sub tz_usable {
+    my ($tz) = @_;
+    return 1 if _tz_is_utc($tz);
+    return 0 if !$HAS_TZSET;
+    my $c = $TZ_OK{$tz};
+    return $c if defined $c;
+    my $ok;
+    if (_tz_is_posix_rule($tz)) {
+        $ok = 1;
+    }
+    else {
+        # Probe a winter and a summer instant. A zone that is UTC+0 all year
+        # looks the same as a missing zone, so look for the zone file too.
+        my $nonzero = 0;
+        for my $e (1768478400, 1782885600) {    # 2026-01-15, 2026-07-01
+            $nonzero = 1 if _tz_offset($tz, $e) != 0;
+        }
+        $ok = ($nonzero || _zoneinfo_file_exists($tz)) ? 1 : 0;
+    }
+    return $TZ_OK{$tz} = $ok;
+}
+
 sub _tz_offset {
     my ($tz, $epoch) = @_;
-    return 0 if !defined $tz || $tz eq '' || $tz eq 'UTC' || $tz eq 'Etc/UTC' || $tz eq 'GMT' || $tz eq 'Etc/GMT';
+    return 0 if _tz_is_utc($tz);
+    return 0 if !$HAS_TZSET;
     # Zones change offset on quarter-hour boundaries, so one lookup per
     # 15-minute bucket is exact and keeps tzset() off the per-row path.
     my $key = $tz . "\0" . int($epoch / 900);
@@ -502,6 +569,17 @@ sub rowbinary_decoder {
     }
     my $server_tz = $opt->{server_tz};
     my $epoch = $opt->{epoch_dates} ? 1 : 0;
+    # DateTime values are stored as UTC seconds; turning them into the
+    # wall-clock string of a zone needs tzset and zone data. When this host
+    # cannot do that, decline RowBinary so the statement is re-run as TSV,
+    # where the server formats the time. Epoch mode needs no zone.
+    if (!$epoch) {
+        for my $c (@cols) {
+            next unless ($c->{wire} // '') =~ /\ADateTime(?:64)?\z/;
+            my $tz = defined $c->{tz} ? $c->{tz} : $server_tz;
+            return undef if !tz_usable($tz);
+        }
+    }
     my $keep = $opt->{keep_fixed_padding} ? 1 : 0;
     my $any_null = grep { $_->{nullable} } @cols;
 

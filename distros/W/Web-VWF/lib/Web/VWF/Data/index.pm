@@ -7,7 +7,7 @@ use warnings;
 
 use Database::Abstraction;
 
-use version; our $VERSION = version->declare('0.004.3');
+use version; our $VERSION = version->declare('0.005.0');
 
 our @ISA = ('Database::Abstraction');
 
@@ -21,7 +21,12 @@ Web::VWF::Data::index - The database behind the index page
 
 =head1 VERSION
 
-Version 0.004.3
+Version 0.005.0
+
+=head1 SYNOPSIS
+
+	my $index = Web::VWF::Data::index->new({ directory => '/path/to/databases' });
+	my $email = $index->email({ entry => 'bob' });
 
 =head1 DESCRIPTION
 
@@ -34,8 +39,8 @@ is F<example/databases/index.csv>:
 	entry!email
 	bob!bob@example.com
 
-L<Web::VWF::Display::index> reads the address of the person named by C<?person=>
-with C<$index-E<gt>email({ entry =E<gt> $person })>.  A page is given this handle
+L<Web::VWF::Display::index> reads the address of the person named in its contact
+form with C<$index-E<gt>email({ entry =E<gt> $person })>.  A page is given this handle
 as C<index>, see L<Web::VWF/CONFIGURATION>.
 
 =head1 METHODS

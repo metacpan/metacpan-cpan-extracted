@@ -1,6 +1,7 @@
 #!/usr/bin/env perl
-# Converts the documentation of lib/Games/TF2/Demo.pm into docs/api.md and
-# that of lib/Games/TF2/Server.pm into docs/server-api.md.
+# Converts the documentation of lib/Games/TF2/Demo.pm into docs/api.md,
+# that of lib/Games/TF2/Server.pm into docs/server-api.md and that of
+# lib/Games/TF2/Server/Rcon.pm into docs/rcon-api.md.
 #
 #     perl tools/pod2markdown        (or: make readme)
 #
@@ -20,8 +21,9 @@ no warnings qw(experimental::signatures);
 
 # Each pod file with the Markdown file it becomes.
 use constant MARKDOWN_OF_POD => (
-	[ 'lib/Games/TF2/Demo.pm'   => 'docs/api.md' ],
-	[ 'lib/Games/TF2/Server.pm' => 'docs/server-api.md' ],
+	[ 'lib/Games/TF2/Demo.pm'        => 'docs/api.md' ],
+	[ 'lib/Games/TF2/Server.pm'      => 'docs/server-api.md' ],
+	[ 'lib/Games/TF2/Server/Rcon.pm' => 'docs/rcon-api.md' ],
 );
 
 package My::Pod::Markdown {

@@ -111,7 +111,7 @@ if ($config) {
         system "$ENV{GIT_HOOKS_PATH}/push-notify", @$branches if @$branches;
     }
 
-    my $ended = $ref->{server_git_completed} = eval { require Time::HiRes; Time::HiRes::time() } || time();
+    my $ended = $ref->{server_git_completed} .= eval { require Time::HiRes; Time::HiRes::time() } || time();
     if (my $started = $ref->{server_git_connected}) {
         $ref->{server_git_duration} = sprintf "%.6f", $ended-$started;
     }
@@ -345,15 +345,49 @@ while ($sent) { # If any webhooks were sent, then keep trying until it's clean a
             unlink $p;
         }
         warn localtime().": [$who] git-server: DEBUG: webhook details:\n";
-        require Data::Dumper;
-        $Data::Dumper::Sortkeys=1;
-        warn Data::Dumper::Dumper({
+        my $details = {
             WEBHOOK_ERROR_CODE => $curl_exit_status,
             WEBHOOK_CFG => $event,
             WEBHOOK_OUT => $webhook_output,
             WEBHOOK_ERR => $webhook_error,
             WEBHOOK_HTTP_STATUS => $status_code,
-        });
+        };
+        eval {
+            my $json = eval { require JSON::PP; JSON::PP->new } || do { require JSON; JSON->new };
+            if ($json->canonical->pretty->space_before(0)) { # Match jq formatting
+                local $SIG{__WARN__} = sub {}; # Shush this: indent_length is not supported in JSON::XS.
+                $json->indent_length(2);
+            }
+            my $dump = $json->encode($details);
+            die "JSON encode failed?" if $dump !~ /\S/;
+            eval {
+                require Term::ANSIColor;
+                import Term::ANSIColor "colored";
+                # Colorize tokens to match jq default palette
+                $dump =~ s{
+                    (" (?:\\.|[^"\\])* ") \s* :   | # Object keys (bold blue)
+                    (" (?:\\.|[^"\\])* ")         | # String values (green)
+                    \b(true|false)\b              | # Booleans (default/bold)
+                    \b(null)\b                    | # Null (bold black/dark gray)
+                    (-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?) # Numbers (default)
+                }{
+                    defined $1 ? colored($1, "bold blue") . ":" :
+                    defined $2 ? colored($2, "green") :
+                    defined $3 ? colored($3, "bold") :
+                    defined $4 ? colored($4, "bold black") :
+                                 $5;
+                }gex;
+            };
+            $dump =~ s/\s*$/\n/;
+            warn $dump;
+        } or
+        !warn("DEBUG: [JSON] Preferred transport failed: $@\n") or
+        eval {
+            require Data::Dumper;
+            $Data::Dumper::Sortkeys=1;
+            warn Data::Dumper::Dumper($details);
+        } or
+        warn "DEBUG: [Dumper] Backup transport failed: $@\n";
         sleep 1;
     }
     $0 = "$Script - Completed $sent of $total WebHooks".($send_failures ? " and $send_failures failed" : "");

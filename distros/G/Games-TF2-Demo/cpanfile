@@ -1,9 +1,16 @@
 requires 'perl', '5.026';
 
+requires 'Encode';
 requires 'Exception::Class';
+requires 'Feature::Compat::Try';
+requires 'IO::Select';
+requires 'IO::Socket::IP';
+requires 'Math::BigInt';
 requires 'Object::Pad', '0.800';
 requires 'Readonly';
 requires 'Scalar::Util';
+requires 'Socket';
+requires 'Time::HiRes';
 requires 'XSLoader';
 
 on configure => sub {

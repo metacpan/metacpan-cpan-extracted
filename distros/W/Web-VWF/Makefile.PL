@@ -54,7 +54,6 @@ WriteMakefile(
 		'FCGI' => 0,
 		'FCGI::Buffer' => 0,
 		'File::Basename' => 0,
-		'File::HomeDir' => 0,
 		'File::Path' => 0,
 		'File::pfopen' => 0,
 		'File::Slurp' => 0,		# Display/table.pm
@@ -69,25 +68,24 @@ WriteMakefile(
 		'List::Util' => '1.26',		# For sum0()
 		'Log::Abstraction' => 0,
 		'Log::WarnDie' => 0.09,
+		'LWP::Protocol::https' => 0,	# For the https URLs of reCAPTCHA and DShield
 		'LWP::Simple::WithCache' => 0,	# Allow.pm, the DShield feed
 		'LWP::UserAgent' => 0,
 		'Math::Trig' => 0,
 		'Module::Runtime' => 0,		# Safe dynamic loading; avoids string eval
-		'Object::Configure' => 0,
+		'Object::Configure' => 0.27,
 		'Params::Get' => 0.13,
 		'Params::Validate::Strict' => 0,
 		'parent' => 0,
 		'POSIX' => 0,
 		'Readonly' => 0,
 		'Scalar::Util' => 0,
-		'String::Random' => 0,
 		'Sys::MemInfo' => 0,
 		'Sys::Syslog' => 0,
-		'Sys::Uptime' => 0,
 		'System::Info' => 0,
 		'Template' => 0,		# The rendering engine behind the .tmpl files
 		'Template::Filters' => 0,
-		'Template::Plugin::EnvHash' => 0,
+		'Template::Plugin::EnvHash' => 0,	# For templates that USE it
 		'Template::Plugin::JSON' => 0,
 		'Template::Plugin::Math' => 0,
 		'Text::xSV::Slurp' => 0,
@@ -101,7 +99,11 @@ WriteMakefile(
 		'XML::LibXML' => 0,		# Allow.pm, parses the DShield feed
 		'YAML' => 0,			# Throttle.pm, Allow.pm and Display.pm
 	}, TEST_REQUIRES => {
+		'Cwd' => 0,
+		'File::Copy' => 0,
 		'File::Copy::Recursive' => 0,	# t/example-site.t, to run the example from a copy
+		'File::Temp' => 0,
+		'FindBin' => 0,
 		'HTTP::Response' => 0,
 		'Test::DescribeMe' => 0,
 		'Test::Memory::Cycle' => 0,
@@ -109,6 +111,7 @@ WriteMakefile(
 		'Test::Most' => 0,
 		'Test::Needs' => 0,		# t/pod.t, t/pod-coverage.t
 		'Test::Returns' => 0,
+		'Time::Local' => 0,
 	}, dist => $dist,
 	clean => { FILES => 'Web-VWF-*' },
 	META_MERGE => {
@@ -165,5 +168,5 @@ WriteMakefile(
 			}
 		},
 	},
-	MIN_PERL_VERSION => '5.20.0',	# For `use feature qw(signatures)`
+	MIN_PERL_VERSION => '5.26.0',	# Dependencies such as Params::Validate::Strict need it
 );

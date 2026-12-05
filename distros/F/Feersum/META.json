@@ -78,7 +78,7 @@
    "provides" : {
       "Feersum" : {
          "file" : "lib/Feersum.pm",
-         "version" : "1.509"
+         "version" : "1.511"
       },
       "Feersum::Connection" : {
          "file" : "lib/Feersum/Connection.pm"
@@ -113,6 +113,6 @@
          "web" : "https://github.com/vividsnow/Feersum"
       }
    },
-   "version" : "1.509",
+   "version" : "1.511",
    "x_serialization_backend" : "JSON::PP version 4.18"
 }

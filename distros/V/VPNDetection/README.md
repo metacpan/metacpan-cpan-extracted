@@ -17,41 +17,33 @@ Requires Perl 5.22 or newer. [Mojolicious](https://metacpan.org/dist/Mojolicious
 
 ## Usage
 
-**No API key needed to start.** Lookups need no API key to try: the free plan answers each address's first lookups of the day without one. A free API key answers your organization's first lookups each day with every field, and the basics with no cap: past them the call raises `quota_exceeded`, with the basics as the error's `result` (see [Errors](#errors)). The Data plan answers every field on every lookup. The free plan's answer holds `ip`, `is_vpn`, Tor and relay detection, `is_anycast`, `hostname` (the reverse DNS name), country-level `location` and `asn` with the AS's country and RPKI status.
+**Start with a free API key**, no card needed: create one in the [console](https://app.vpndetection.io) and pass it in. A free key answers the core answer on its organization's quota: `ip`, `is_vpn`, Tor and relay detection, `is_anycast`, `hostname` (the reverse DNS name), country-level `location` and `asn` with the AS's country and RPKI status. Past the quota, each lookup raises `quota_exceeded` until the quota resets (see [Errors](#errors)). The Data plan answers every field ([pricing](https://vpndetection.io/pricing)).
 
 ```perl
 use VPNDetection;
 
-my $client = VPNDetection->new;
+my $client = VPNDetection->new(api_key => $ENV{VPNDETECTION_API_KEY});
 
-my $result = eval { $client->lookup('45.83.91.1') };
-if (my $error = $@) {
-    die $error unless ref $error && $error->isa('VPNDetection::Error') && $error->kind eq 'quota_exceeded';
-    # The allowance is used up. A capped answer carries the basics with the error;
-    # a lookup with no key past its address's day has none.
-    $result = $error->result or die $error;
-}
-print $result->is_vpn // 'absent';   # 1, or absent from the basics
+my $result = $client->lookup('45.83.91.1');
+print $result->is_vpn;               # 1 for VPN infrastructure, 0 for none
 print $result->location->{country};  # the ISO 3166 country code
 print $result->asn->{name};          # who runs the announcing network
 ```
 
-### With an API key
+### On the Data plan
 
-A paid plan answers every field: `is_hosting`, `is_cdn`, `is_bot` (whether an automated client such as a crawler or a monitor uses the address) and the four proxy flags as well, the AS's `type` (the kind of network it runs), the carrier and satellite flags, the five service flags (SSH, SMTP, web, DNS resolver and BitTorrent), the `bot` detail (whose bot uses the address, the agents it serves, what they do and whether its operator vouches for it), city-level `location`, the `company` and the `abuse` contact, the provider (its ID and its name), confidence and last-seen detail behind each flag, and `user_agent`, the verdict on a user agent you send with a lookup. Its quotas differ only in how many lookups they include, and a free account tries every field. Create a key in the [console](https://app.vpndetection.io), then pass it in:
+The Data plan answers every field: `is_hosting`, `is_cdn`, `is_bot` (whether an automated client such as a crawler or a monitor uses the address) and the five proxy flags as well (`is_ispproxy` is ISP proxies, proxy servers in datacenters on address space an internet service provider registers or announces, and its `ispproxy` detail carries the provider, `first_seen`, `last_seen` and `confidence`), the AS's `type` (the kind of network it runs), the carrier and satellite flags, the five service flags (SSH, SMTP, web, DNS resolver and BitTorrent), the `bot` detail (whose bot uses the address, the agents it serves, what they do and whether its operator vouches for it), city-level `location`, the `company` and the `abuse` contact, the provider (its ID and its name), confidence and last-seen detail behind each flag, and `user_agent`, the verdict on a user agent you send with a lookup. Paid plans differ by quota alone. A lookup raises `quota_exceeded` once a paid key's organization has spent its quota with overage off, or reached its overage cap ([Errors](#errors)).
 
 ```perl
-my $client = VPNDetection->new(api_key => $ENV{VPNDETECTION_API_KEY});
-
 my $result = $client->lookup('45.83.91.1');
 print $result->is_vpn;               # 1
-print $result->is_hosting;           # 1, on a paid plan
-print $result->vpn->{provider};      # nordvpn, on a paid plan
+print $result->is_hosting;           # 1, on the Data plan
+print $result->vpn->{provider};      # nordvpn, on the Data plan
 ```
 
 ### Is that crawler who it says it is?
 
-Pass the `User-Agent` of the request you are deciding on, and with every field (a paid plan, or a free key's full answers) the answer says whose agent it names and whether this address bears that out:
+Pass the `User-Agent` of the request you are deciding on, and on the Data plan the answer says whose agent it names and whether this address bears that out:
 
 ```perl
 my $result = $client->lookup('66.249.66.1', user_agent => $request_user_agent);
@@ -61,7 +53,7 @@ print $result->user_agent->{agent};     # Googlebot
 my $answers = $client->lookup_batch(\@ips, user_agents => { '66.249.66.1' => $request_user_agent });
 ```
 
-`user_agent` is a hashref of `agent`, `kind` and `verdict`. `verdict` is `verified` where the agent's operator vouches for the address, `spoofed` where it does not, `unverifiable` for a bot nothing published can confirm, and `not_bot` for a browser, an app or a script. `my_ip` takes `user_agent` too. A batch's `user_agents` is keyed by each address as you list it, and an address with no agent, or an empty one, is looked up plainly. An answer with an agent is cached apart from the address's plain answer and from another agent's. A free key's answers past the day's full answers, a private address's and a lookup that sent none carry no `user_agent` (`undef`, and `has('user_agent')` is 0).
+`user_agent` is a hashref of `agent`, `kind` and `verdict`. `verdict` is `verified` where the agent's operator vouches for the address, `spoofed` where it does not, `unverifiable` for a bot nothing published can confirm, and `not_bot` for a browser, an app or a script. `my_ip` takes `user_agent` too. A batch's `user_agents` is keyed by each address as you list it, and an address with no agent, or an empty one, is looked up plainly. An answer with an agent is cached apart from the address's plain answer and from another agent's. A free key's answer, a private address's and a lookup that sent none carry no `user_agent` (`undef`, and `has('user_agent')` is 0).
 
 ### Your own address
 
@@ -70,7 +62,7 @@ my $result = $client->my_ip;
 print $result->ip;   # the address we saw this call come from
 ```
 
-Same answer `lookup` would give for that address, and the same cost against your allowance, so with a key it raises `quota_exceeded` past your allowance as `lookup` does. It is deliberately not cached: which address you are is the whole question, and a machine that moves between networks would otherwise be told where it used to be.
+Same answer `lookup` would give for that address, and the same cost against your organization's quota, so it raises `quota_exceeded` past the quota as `lookup` does. It is deliberately not cached: which address you are is the whole question, and a machine that moves between networks would otherwise be told where it used to be.
 
 ### Your plan and usage
 
@@ -79,10 +71,10 @@ my $acct = $client->my_entitlement;
 print $acct->{plan}{name};         # Data, what to show
 print $acct->{plan}{key};          # data_4, what to compare against
 print $acct->{usage}{requests};    # 580
-print $acct->{usage}{window_end};  # when the allowance resets
+print $acct->{usage}{window_end};  # when the quota resets
 ```
 
-Usage counts against the anniversary of your subscription on a paid plan, not the calendar month and not the billing period, and against the UTC day's lookups answered with every field on the free plan; it is the same number a lookup is gated on. `hard_limit` is `undef` on an uncapped plan, which is not the same as zero.
+Usage counts against your organization's quota, from `window_start` to `window_end`: the same number a lookup is gated on. `hard_limit` is where answers stop (on the free plan, the quota); `undef` means never, the normal state of a paid plan with no overage cap, which is not the same as zero.
 
 Show `plan.name` and compare against `plan.key`: a plan's name can change, and its key never does. A value the API adds later to a plan's `tier`, a database's `standing` or `license_type`, a format or a download's `outcome` comes back as the string it served, so check for the values you know rather than assuming the list is complete.
 
@@ -105,9 +97,9 @@ for my $ip (keys %$answers) {
 }
 ```
 
-Results are keyed by address, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own. An entry past your allowance is the same: its value is the `quota_exceeded` error, and `$answer->result` is the basics the API gave that address. Perl hashes carry no insertion order, so iterate your own list when order matters.
+Results are keyed by address, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own. An address the API refuses with a `429` carries its own `quota_exceeded` the same way, and a `429` for a whole request marks every address in it. An entry whose answer carries `cap_reached` true is that error too, with `$answer->result` the answer. Perl hashes carry no insertion order, so iterate your own list when order matters.
 
-There's no limit on how many addresses you pass. How many chunks are in flight at once, how many times a failed chunk is retried, and how long each attempt may take are configurable per call:
+Pass as many addresses as you have. How many chunks are in flight at once, how many times a failed chunk is retried, and how long each attempt may take are configurable per call:
 
 ```perl
 my $answers = $client->lookup_batch(\@many_ips, concurrency => 4, retries => 4, timeout => 10);
@@ -118,7 +110,7 @@ my $answers = $client->lookup_batch(\@many_ips, concurrency => 4, retries => 4, 
 Answers are cached by default, so repeat lookups of the same address are free:
 
 ```perl
-my $client = VPNDetection->new;
+my $client = VPNDetection->new(api_key => $ENV{VPNDETECTION_API_KEY});
 
 my $result = $client->lookup('45.83.91.1');
 print $result->is_vpn;    # 1, API request
@@ -127,13 +119,15 @@ my $again = $client->lookup('45.83.91.1');
 print $again->is_vpn;     # 1, no API request, result was cached
 ```
 
-An answer past your allowance is held for a minute at most, and every lookup of it from the cache raises `quota_exceeded` again, so a busy address costs one request a minute rather than one per call.
+An answer that carries `cap_reached` true is held for a minute at most, and every lookup of it from the cache raises `quota_exceeded` again, so a busy address costs one request a minute rather than one per call.
 
 You can change the default cache variables (max size, TTL in seconds) on initialization, or even disable it:
 
 ```perl
-my $client = VPNDetection->new(cache_size => 50_000, cache_ttl => 6 * 60 * 60);
-my $uncached = VPNDetection->new(cache_size => 0);
+my $client = VPNDetection->new(
+    api_key => $ENV{VPNDETECTION_API_KEY}, cache_size => 50_000, cache_ttl => 6 * 60 * 60,
+);
+my $uncached = VPNDetection->new(api_key => $ENV{VPNDETECTION_API_KEY}, cache_size => 0);
 ```
 
 The cache belongs to the client, never to the process. Two clients holding different keys are on different plans and entitled to different fields, so a shared cache would serve one of them the other's shape.
@@ -177,27 +171,27 @@ if (my $err = $@) {
 
 `kind` is one of `bad_request`, `unauthorized`, `forbidden`, `rate_limited`, `quota_exceeded`, `server_error` or `network`.
 
-From 4.0.0 an answer past your organization's allowance raises `quota_exceeded` too: a free key's full answers for the UTC day, or a paid key's quota with overage off or its overage cap. The API keeps answering such a lookup, with the basics and `cap_reached` true, and an integration reading it would run on without the fields it was built on, so the library does not let it pass. The error has `status` 200, is never retried, says "the organization's lookups with every field are used; this answer has the basics", and carries that answer as `result`, a `VPNDetection::Result`, so catching it is the way to carry on: no option turns it off. Its `is_vpn` and the AS's `type` are absent, not false. A private address, answered locally, never raises it, nor does a lookup with no key: past its address's day that one is a 429 `quota_exceeded` with no `result`.
+A key whose organization has spent its quota, or a paid key past its overage cap, is refused with a `429` and no `Retry-After`, which raises `quota_exceeded` and is never retried: it lasts until the quota resets. An answer that carries `cap_reached` true raises `quota_exceeded` too, so an integration never runs on without the fields it was built on. That error has `status` 200, is never retried, says "the organization's lookups with every field are used; this answer has the basics", and carries the answer as `result`, a `VPNDetection::Result`, so catching it is the way to carry on: no option turns it off. Its `is_vpn` and the AS's `type` are absent, not false. A private address, answered locally, never raises either, and a `429` carries no `result`.
 
 ```perl
 my $result = eval { $client->lookup('1.1.1.1') };
 if (my $error = $@) {
     die $error unless ref $error && $error->isa('VPNDetection::Error');
-    if ($error->kind eq 'quota_exceeded' && $error->result) {
-        $result = $error->result;     # the basics, with no is_vpn
-        warn 'allowance used: ' . $error->message;
+    if ($error->kind eq 'quota_exceeded') {
+        warn 'quota spent: ' . $error->message;
+        $result = $error->result;     # undef for a 429, the answer for a capped one
     }
 }
 ```
 
-Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a spent quota needs your allowance raised or the window to roll over. A lookup with no API key past its address's lookups for the day is a spent quota too, and a free API key answers past it. The library retries rate limits for you, but not if your quota is exceeded.
+Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a spent quota needs the quota to reset, or on a paid plan overage turned on or its cap raised. The library retries rate limits for you, but not if your quota is exceeded.
 
 ### Timeouts and retries
 
 Each attempt gives up after 30 seconds, and a transient failure is retried twice. Both can be changed for the client, and for a single call:
 
 ```perl
-my $client = VPNDetection->new(timeout => 10, retries => 4);
+my $client = VPNDetection->new(api_key => $ENV{VPNDETECTION_API_KEY}, timeout => 10, retries => 4);
 
 my $result = $client->lookup('45.83.91.1', timeout => 2.5, retries => 0);
 ```
@@ -275,7 +269,7 @@ A format is `csvgz` or `mmdb`, and `VPNDetection::Database::FORMATS` lists them.
 A program running on the person's own machine can let them sign in with a browser and pick one of their API keys, instead of asking them to paste it:
 
 ```perl
-my $client = VPNDetection->new;
+my $client = VPNDetection->new(api_key => $ENV{VPNDETECTION_API_KEY});
 
 my $device = $client->oauth->device_authorization('your-client-id',
     scope => 'account.read apikeys.read apikeys.reveal');
@@ -294,7 +288,7 @@ A denied sign-in dies with `VPNDetection::OauthAccessDeniedError` and a code tha
 An app that can take a browser redirect signs the person in there instead, with a PKCE pair made for that one sign-in:
 
 ```perl
-my $client = VPNDetection->new;
+my $client = VPNDetection->new(api_key => $ENV{VPNDETECTION_API_KEY});
 my $redirect_uri = 'http://127.0.0.1:8765/callback';
 my $pkce = $client->oauth->create_pkce;
 
@@ -312,7 +306,7 @@ Check that `state` came back as you sent it before you exchange `code`, which wo
 An app with no client ID, and no client metadata document to use as one, registers itself, then signs in with the `client_id` it gets back as the client ID for `authorization_url` and `exchange_authorization_code`:
 
 ```perl
-my $client = VPNDetection->new;
+my $client = VPNDetection->new(api_key => $ENV{VPNDETECTION_API_KEY});
 my $registration = $client->oauth->register(
     ['http://127.0.0.1:8765/callback'], client_name => 'Your App');
 ```
@@ -321,14 +315,14 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-The free plan leaves out `is_hosting`, `is_cdn`, `is_bot`, the four proxy flags, the carrier, satellite and service flags, the AS's `type`, `company` and `abuse`, and of the detail behind each flag it answers only Tor's and relay's; every answer to a key carries `cap_reached`, false while the answer has every field and true once your organization's allowance is used and the answer has the basics, which raises `quota_exceeded` and so reaches you as the error's `result`. A field your plan does not include is absent, which never means "we checked and found nothing". Perl makes that easy to miss, since `undef` and `0` are both false.
+The free plan leaves out `is_hosting`, `is_cdn`, `is_bot`, the five proxy flags (`is_ispproxy` among them), the carrier, satellite and service flags, the AS's `type`, `company` and `abuse`, and of the detail behind each flag it answers only Tor's and relay's. A field your plan does not include is absent, which never means "we checked and found nothing". Perl makes that easy to miss, since `undef` and `0` are both false.
 
-`is_vpn` and the AS's `type` are absent from the basics a capped answer carries, when `cap_reached` is true: `is_vpn` reads `undef` then, and `has('is_vpn')` is `0`, and `$result->asn->{type}` is `undef`. An `undef` means "not in this answer", never "not a VPN".
+An answer that carries `cap_reached` true reaches you as the error's `result`, and leaves out `is_vpn` and the AS's `type`: `is_vpn` reads `undef` then, and `has('is_vpn')` is `0`, and `$result->asn->{type}` is `undef`. An `undef` means "not in this answer", never "not a VPN".
 
 ```perl
 if ($result->is_hosting // 0) { ... }     # absent counts as false
-if ($result->has('is_hosting')) { ... }   # is this field in my plan? Not without a key
-if ($result->cap_reached) { ... }        # the basics of a capped answer, read from the error's result
+if ($result->has('is_hosting')) { ... }   # is this field in my plan? Not on the free plan
+if ($result->cap_reached) { ... }         # true only on the answer a capped error carries as its result
 ```
 
 ## Other Libraries

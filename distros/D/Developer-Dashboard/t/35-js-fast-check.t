@@ -16,13 +16,23 @@ my $npm_bin  = _find_command('npm');
 plan skip_all => 'JS fast-check fuzz test requires node and npm on PATH'
   if !$node_bin || !$npm_bin;
 
-my $package_json = File::Spec->catfile( $ROOT, 'package.json' );
-my $package_lock = File::Spec->catfile( $ROOT, 'package-lock.json' );
+# The npm manifests live under t/ with the fuzz harness they drive, so npm
+# runs from here (the t/ directory, $RealBin), not from the repository root.
+my $package_json = File::Spec->catfile( $RealBin, 'package.json' );
+my $package_lock = File::Spec->catfile( $RealBin, 'package-lock.json' );
 
-plan skip_all => 'JS fast-check fuzz test requires source-tree package.json and package-lock.json'
+# The manifests ship in release tarballs now that they sit under t/, so
+# their presence no longer marks a source tree. The checkout marker does:
+# a tarball carries no .git, and the fuzz harness only runs in a checkout.
+my @missing;
+push @missing, 'a source checkout (no .git at the repository root)'
+  if !-e File::Spec->catdir( $ROOT, '.git' );
+push @missing, 'package.json and package-lock.json under t/'
   if !-f $package_json || !-f $package_lock;
+plan skip_all => 'JS fast-check fuzz test requires ' . join( ' and ', @missing )
+  if @missing;
 
-my $node_modules = File::Spec->catdir( $ROOT, 'node_modules' );
+my $node_modules = File::Spec->catdir( $RealBin, 'node_modules' );
 # DD-732. The INSTALL stays conditional - running npm ci when the tree is already
 # there is pure waste - but the ASSERTION must not be. Inside the branch it ran only
 # on the first invocation in a tree, so this file planned 1..4 once and 1..3 for ever
@@ -38,7 +48,12 @@ if ( !-d $node_modules ) {
     my ( $install_out, $install_err, $install_exit ) = capture {
         local %ENV = %ENV;
         _configure_npm_test_env();
+        my $origin = abs_path('.');
+        chdir $RealBin
+          or die "Unable to enter $RealBin to install the fast-check dependencies: $!";
         system( $npm_bin, 'ci', '--ignore-scripts' );
+        chdir $origin
+          or die "Unable to return to $origin after the fast-check install: $!";
     };
     diag($install_out), diag($install_err) if $install_exit != 0;
 }
@@ -76,10 +91,25 @@ sub _run_fuzz_with_progress {
     close $err_fh or die "Unable to close $err_path: $!";
     open my $saved_stderr, '>&', \*STDERR or die "Unable to save STDERR: $!";
     open STDERR, '>', $err_path or die "Unable to redirect STDERR to $err_path: $!";
+    # npm finds its manifest in the working directory, and the manifest
+    # lives under t/ - so the child starts there. The parent restores its
+    # own working directory as soon as the child exists.
+    my $origin = abs_path('.');
+    chdir $RealBin
+      or die "Unable to enter $RealBin to run the fast-check suite: $!";
     my $started = open my $out_fh, '-|', $npm_bin, 'run', 'fuzz:scorecard';
     my $start_error = $!;
+    # STDERR is restored FIRST, before anything else that can die: the
+    # chdir back and the start guard both die, and a die taken while
+    # STDERR still points at the temp file would take the test's whole
+    # diagnostic stream with it. (Q review 6189593600 asked for the
+    # restoration above the die guard; it already was, but the chdir
+    # die sat above it - now every die after the redirect leaves
+    # STDERR restored.)
     open STDERR, '>&', $saved_stderr or die "Unable to restore STDERR: $!";
     close $saved_stderr or die "Unable to close the saved STDERR handle: $!";
+    chdir $origin
+      or die "Unable to return to $origin after starting the fast-check suite: $!";
     die "Unable to start $npm_bin run fuzz:scorecard: $start_error" if !$started;
 
     note('fast-check fuzz run started; one progress line follows per property run');
@@ -158,9 +188,10 @@ harness, or the d2 encode and decode path covered by C<fast-check>.
 Run it directly with C<prove -lv t/35-js-fast-check.t> while iterating, then
 keep it green under C<prove -lr t> and the covered test path before release.
 This wrapper can bootstrap C<node_modules> with C<npm ci> when needed. It skips
-when C<node> or C<npm> are missing, and it also skips from packaged install
-trees that do not ship the checkout-only C<package.json> and
-C<package-lock.json> manifests needed by the JavaScript fuzz harness.
+when C<node> or C<npm> are missing, and outside a source checkout: the
+C<package.json> and C<package-lock.json> manifests live under C<t/> and ship
+in release tarballs, so the harness keys on the checkout marker (a C<.git>
+at the repository root) that a tarball never carries.
 
 =head1 WHAT USES IT
 

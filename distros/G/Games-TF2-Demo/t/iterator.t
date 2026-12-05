@@ -1,9 +1,11 @@
 use v5.26;
 use warnings;
 use feature 'signatures';
-no warnings 'experimental::signatures';
 
 use Test2::V0;
+
+# Test2::V0 turns every warning on again.
+no warnings 'experimental::signatures';
 
 use lib 't/lib';
 use Games::TF2::Demo;

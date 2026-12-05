@@ -180,7 +180,7 @@ use GO::View::GD;
 use vars qw ($PACKAGE $VERSION);
 
 $PACKAGE = 'GO::View';
-$VERSION = '0.90';
+$VERSION = '0.91';
 
 my $kReplacementText = "<REPLACE_THIS>";
 

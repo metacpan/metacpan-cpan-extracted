@@ -109,5 +109,5 @@ like fails { $r->dispatch('other one, two') }, qr/List shorthand is immediate in
 is_deeply [$r->numbers], [], 'shorthand never adds source rows during AUTO';
 $r->dispatch('10 a one, two');
 is $r->source, "a one, two;\n", 'numbered source stays literal Perl';
-capture { $r->dispatch('A0') };
+capture { $r->dispatch('AAAA') };
 done_testing;

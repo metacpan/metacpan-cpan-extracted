@@ -16,7 +16,7 @@ This search approach is heavily inspired by the
 filtering in L<fzf|https://junegunn.github.io/fzf/> but does not
 implement any of the advanced query language.
 
-This document describes version 0.01.
+This document describes version 0.02.
 
 
 INSTALLATION

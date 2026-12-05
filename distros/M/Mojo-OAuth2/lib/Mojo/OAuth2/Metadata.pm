@@ -1,5 +1,5 @@
 package Mojo::OAuth2::Metadata;
-$Mojo::OAuth2::Metadata::VERSION = '0.001';
+$Mojo::OAuth2::Metadata::VERSION = '0.002';
 use 5.020;
 use warnings;
 use experimental qw/signatures postderef lexical_subs/;
@@ -78,25 +78,27 @@ sub _schedule_jwks_fetch($self, $timeout) {
 	weaken($this);
 	$self->{jwks_fetcher} = Mojo::Promise->timer($timeout)->then(sub () {
 		if (my $self = $this) {
+			$self->_schedule_jwks_fetch($timeout);
 			$self->{ua}->get_p($self->{config}{jwks_uri})->then(sub ($request) {
 				if (my $self = $this) {
 					my $response = $request->result;
 					my $keys = $response->is_success && $response->json;
 					$self->{jwks} = $keys if $keys;
-					$self->_schedule_jwks_fetch($timeout);
 				}
-			})->catch(sub () {
+			})->catch(sub ($err) {
 				if (my $self = $this) {
-					$self->_schedule_jwks_fetch($timeout);
+					$self->{log}->warn("Could not fetch JWKS $self->{config}{jwks_uri}: $err");
 				}
 			});
 		}
 	});
+	return
 }
 
 sub new($class, $config, %options) {
 	$class->_validate_values($config);
 	$options{ua} //= Mojo::UserAgent->new;
+	$options{log} //= sub ($message) { warn "$message\n" };
 	return bless {
 		config => $config,
 		%options{ qw/ua jwks/ },
@@ -166,7 +168,7 @@ Mojo::OAuth2::Metadata - Metadata about an OAuth2 resource server
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 
@@ -176,6 +178,114 @@ version 0.001
 =head1 DESCRIPTION
 
 An object of this class contains metadata about an OAuth2 service.
+
+=head1 METHODS
+
+=head2 new_from_discovery
+
+ my $metadata = Mojo::OAuth2::Metadata->new_from_discovery($url, %options);
+
+Create a new metadata object for the issuer C<$url>. This will also fetch the jwks keys if a C<jwks_uri> is defined. Note that this means the issuer should be trusted, as this could be abused for SSRF attacks otherwise.
+
+=over 4
+
+=item * well_known_url
+
+This overrides the URL used to fetch the data for this issues.
+
+=item * jwks_refresh
+
+This will override the jwks refresh time, it currently defaults to 6 hours.
+
+=item * log
+
+The L<Mojo::Log> to log errors to.
+
+=back
+
+=head2 new_from_config
+
+ my $metadata = Mojo::OAuth2::Metadata->new_from_config($config, %options);
+
+This will create a new metadata object from the given configuration. It will fetch the keyset from the C<jwks_uri> if defined.
+
+=over 4
+
+=item * jwks_refresh
+
+This will override the jwks refresh time, it currently defaults to 6 hours.
+
+=item * log
+
+The L<Mojo::Log> to log errors to.
+
+=back
+
+=head2 new
+
+ my $metadata = Mojo::OAuth2::Metadata->new($config, %options);
+
+This will create a new metadata object. It takes the following named arguments:
+
+=over 4
+
+=item * jwks
+
+The keyset used to verify tokens from this issuer.
+
+=item * log
+
+The L<Mojo::Log> to log errors to.
+
+=back
+
+=head2 create_client
+
+ $metadata->create_client(client_id => 'me', client_secret => 'secret');
+
+=over 4
+
+=item * C<client_id>
+
+The client identifier as registered at the resource server. This is mandatory.
+
+=item * C<client_secret>
+
+The client seceret as registered at the resource server, if any.
+
+=item * C<client_auth_method>
+
+The client authentication method.
+
+=back
+
+=head2 validate_token
+
+ my $claims = $metadata->validate_token($token, %options);
+
+This will validate tokens signed by this issuer. It takes the following arguments:
+
+=over 4
+
+=item * accepted_alg
+
+The list of accepted algorithms. Mandatory.
+
+=item * audience
+
+The expected audience.
+
+=item * subject
+
+The expected subject.
+
+=back
+
+=head2 jwks
+
+ my $jwks = $metadata->jwks;
+
+This returns the JSON Web Keys associated with this issuer.
 
 =head1 ATTRIBUTES
 
@@ -232,102 +342,6 @@ An object of this class contains metadata about an OAuth2 service.
 =head2 revocation_endpoint_auth_methods_supported
 
 =head2 revocation_endpoint_auth_signing_alg_values_supported
-
-=head1 METHODS
-
-=head2 new_from_discovery
-
- my $metadata = Mojo::OAuth2::Metadata->new_from_discovery($url, %options);
-
-Create a new metadata object for the issuer C<$url>. This will also fetch the jwks keys if a C<jwks_uri> is defined. Note that this means the issuer should be trusted, as this could be abused for SSRF attacks otherwise.
-
-=over 4
-
-=item * well_known_url
-
-This overrides the URL used to fetch the data for this issues.
-
-=item * jwks_refresh
-
-This will override the jwks refresh time, it currently defaults to 6 hours.
-
-=back
-
-=head2 new_from_config
-
- my $metadata = Mojo::OAuth2::Metadata->new_from_config($config, %options);
-
-This will create a new metadata object from the given configuration. It will fetch the keyset from the C<jwks_uri> if defined.
-
-=over 4
-
-=item * jwks_refresh
-
-This will override the jwks refresh time, it currently defaults to 6 hours.
-
-=back
-
-=head2 new
-
- my $metadata = Mojo::OAuth2::Metadata->new($config, %options);
-
-This will create a new metadata object. It takes the following named arguments:
-
-=over 4
-
-=item * jwks
-
-The keyset used to verify tokens from this issuer.
-
-=back
-
-=head2 create_client
-
- $metadata->create_client(client_id => 'me', client_secret => 'secret');
-
-=over 4
-
-=item * C<client_id>
-
-The client identifier as registered at the resource server. This is mandatory.
-
-=item * C<client_secret>
-
-The client seceret as registered at the resource server, if any.
-
-=item * C<client_auth_method>
-
-The client authentication method.
-
-=back
-
-=head2 validate_token
-
- my $claims = $metadata->validate_token($token, %options);
-
-This will validate tokens signed by this issuer. It takes the following arguments:
-
-=over 4
-
-=item * accepted_alg
-
-The list of accepted algorithms. Mandatory.
-
-=item * audience
-
-The expected audience.
-
-=item * subject
-
-The expected subject.
-
-=back
-
-=head2 jwks
-
- my $jwks = $metadata->jwks;
-
-This returns the JSON Web Keys associated with this issuer.
 
 =head1 AUTHOR
 

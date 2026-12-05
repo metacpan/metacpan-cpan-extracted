@@ -3,7 +3,7 @@ our $AUTHORITY = 'cpan:GENE';
 
 # ABSTRACT: Real-time MIDI clock client/server
 
-our $VERSION = '0.0202';
+our $VERSION = '0.0203';
 
 use v5.40;
 use strictures 2;
@@ -200,7 +200,7 @@ MIDI::ClockDaemon - Real-time MIDI clock client/server
 
 =head1 VERSION
 
-version 0.0202
+version 0.0203
 
 =head1 SYNOPSIS
 
@@ -297,8 +297,7 @@ Default: C<9000 .. 9015>
   $send_clock = $c->send_clock;
 
 Send MIDI clock messages to the output port. When several workers share
-one MIDI port, only one of them should do this. Otherwise the clock runs
-too fast.
+one MIDI port, only one of them should do this.
 
 Default: C<1>
 
@@ -314,7 +313,7 @@ Default: C<24>
 
   $tick_interval = $c->tick_interval;
 
-Computation: C<60 / ($bpm * $ppqn)>
+Computation: C<60 / (bpm * ppqn)>
 
 Which is approximately 0.020833s at 120 BPM.
 

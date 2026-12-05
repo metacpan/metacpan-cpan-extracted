@@ -1,5 +1,7 @@
 # App::AnteREPL
 
+**AnteREPL Is Not A Shell. It’s Perl with line numbers.**
+
 `anterepl` combines immediate Perl execution with an in-memory, numbered
 program and an editable scrolling screen inspired by the C64 BASIC prompt.
 The startup banner is `*** PERL ANTE REPL V0.1 ***`.
@@ -49,12 +51,12 @@ Shorthand redefinitions ask first, as described below.
 Call it as `say triple 14`. Bare calls use Perl's normal precedence and
 prototype rules; parentheses remain available when needed for grouping.
 
-Command shortcuts need one shifted letter: `E` evaluates, `L` lists, `R` runs,
-`C` clears the screen, `H` shows HELP, and `Q` quits. Digits resolve collisions:
-`E1` edits, `L1` loads, `R1` renumbers. Every command and option has a shortcut;
+Common shortcuts include `E` for EVAL, `L` for LIST, and `R` for RUN.
+`EE` opens EDIT. `AA` turns AUTO echo on and `AAA` turns it off.
+`LL` loads and `RR` renumbers. Every command and option has a shortcut;
 `H` lists the complete table. Existing long commands still work.
 Destructive shortcuts ask `Continue? [y/N]`; append `!` to skip the question,
-for example `D1! 10-30`, `R2!`, `S! demo.pl`, or `Q!`. New files and values do
+for example `DD! 10-30`, `RRR!`, `S! demo.pl`, or `Q!`. New files and values do
 not prompt. Piped input requires `!` for a destructive shortcut.
 
 Immediate definitions include:
@@ -86,7 +88,7 @@ The legend shows commands to type and submit with Enter, such as H for HELP.
 The input loop blinks the cursor every half second; insert requests a bar
 and overwrite a block, subject to terminal shape support. CLS clears the interior and retains the frame.
 `--plain` uses normal terminal input without the frame, legend, or cursor styling.
-Interactive exits print: `Thank, we hope something good happens to you today!`
+Interactive sessions close with `Thank you, i hope something good happens to you today!`
 PageUp cannot reach an invisible history.
 
 Making the window smaller cuts off rows and columns. AnteREPL warns and keeps
@@ -100,12 +102,44 @@ Your numbered program and live Perl values are separate from this sheet.
 for code too large to fit on the screen. An entry clipped by the boundary
 cannot run as partial Perl. `HELP` pauses by screenful in screen mode.
 
+### Play and edit the bundled games
+
+```text
+LOAD breakout.bperl
+RUN
+```
+
+Use the arrow keys and Space. Ctrl-C is **RUN/STOP**. It returns to the
+editor with the game state in the Perl workspace. Try `DUMP $ball`, then
+`CONT` (or `RRRRR`) to resume. Esc ends the game. `RUN` starts it again
+from the listing. Use `LIST`, `EDIT`, and `SAVE my-breakout.bperl` to
+make your own version.
+
+`LOAD rail-gunner.bperl` loads the terminal edition of Rail Gunner. At
+the title press M to choose a mode and Enter to start. Space toggles
+continuous fire. During play, try `DUMP $ship` after RUN/STOP.
+
+The games use the visible VRAM. At an 80 × 24 terminal size, both
+courts fit. On a smaller window the game freezes and shows the required
+size. Enlarge the window and press Enter to resume. The game's logical
+court and objects stay the same during a resize.
+
+The games are installed with AnteREPL and load by name from any directory.
+A same-named local file takes precedence. Use an explicit filename on your
+first SAVE of a bundled listing.
+
+The brick-breaker uses original code and shapes, inspired by Saif Ahmed
+(SAIFTYNET)'s [PerlayStation Breakout](https://blogs.perl.org/users/saif/2023/01/my-family-and-other-fish.html).
+Saif's Term::Graille 0.10 or newer is an optional canvas backend. Rail
+Gunner is by Brett Estrade and Andrew Gillham and carries its original
+[MIT license](https://github.com/p8ug/rail-gunner/blob/main/LICENSE).
+
 ## Install and run
 
 Requires Perl 5.16 or newer. Install a release archive:
 
 ```sh
-cpanm ./App-AnteREPL-0.01.tar.gz
+cpanm ./App-AnteREPL-0.03.tar.gz
 anterepl
 ```
 

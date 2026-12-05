@@ -43,7 +43,7 @@ my %WriteMakefileArgs = (
     "strict" => 0,
     "warnings" => 0
   },
-  "VERSION" => "0.0202",
+  "VERSION" => "0.0203",
   "test" => {
     "TESTS" => "t/*.t"
   }

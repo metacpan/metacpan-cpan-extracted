@@ -1,5 +1,6 @@
 use strict;
 use warnings;
+use File::Copy qw(copy);
 use File::Spec;
 use File::Temp qw(tempdir);
 use Test::More;
@@ -164,6 +165,27 @@ Gene_Ontology ; GO:0003673
  biological_process ; GO:0008150
   test process ; GO:9000001
 TREE
+};
+
+subtest 'Default serialization preserves an existing object suffix' => sub {
+    for my $fixture (
+        [$obo_class, 'ontologyFile', $obo_file, aspect => 'P'],
+        [$gaf_class, 'annotationFile', $gaf_file],
+    ) {
+        my ($class, $source_arg, $source, @options) = @{$fixture};
+        my $input = "$source.obj-source.obj";
+        copy($source, $input) or die "Cannot copy $source to $input: $!";
+        my $loaded = $class->new($source_arg => $input, @options);
+        my @targets;
+        {
+            no strict 'refs';
+            no warnings 'redefine';
+            local *{"${class}::nstore"} = sub { push @targets, $_[1]; return 1 };
+            is($loaded->serializeToDisk, $input, 'The default uses the existing .obj suffix');
+        }
+        is_deeply(\@targets, [$input], 'The chosen path is passed to Storable');
+        is(-s $input, -s $source, 'The temporary source was preserved by the test double');
+    }
 };
 
 subtest 'Provider serialization cannot write to a missing directory' => sub {

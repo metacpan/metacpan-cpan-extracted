@@ -1,3 +1,112 @@
+v1.1.5 (2026-12-04)
+
+    Improvements:
+        - Deal with Number::Phone >= 4.0012 erroring on invalid
+          inputs
+        - Properly check for Number::Phone version >= v3.9002 in code
+          and tests and the previous changelog entry.
+
+    Packaging/Dependencies:
+        - Require Number::Phone (rather than Number::Phone::Lib) in
+          develop dependencies, so version checks are against the
+          distribution's real version.
+
+v1.1.4 (2026-12-01) TRIAL RELEASE
+
+    Packaging/Dependencies:
+        - Set minimum Number::Phone version to 3.9002 as it is
+          currently the earliest version on CPAN that we pass tests
+          with.
+        - Set minimum Sys::Cmd (test dependency) version to v0.986.1.
+
+v1.1.3 (2026-11-30) TRIAL RELEASE
+
+    Bug Fixes:
+        - Generate REV timestamps in UTC instead of localtime
+
+    Packaging/Dependencies:
+        - Fix broken meta repo/issue URLs
+
+v1.1.2 (2026-11-26) TRIAL RELEASE
+
+    Bug Fixes:
+        - Skip empty and invalid TEL entries instead of merely warning.
+
+    Improvements:
+        - Sort CATEGORIES
+        - Restructure the test suite into focused files with a shared
+          process-capture harness
+
+    Packaging/Dependencies:
+        - Add missing debian/changelog file
+        - Add Sys::Cmd test dependency and Devel::Cover develop dependency
+
+v1.1.1 (2026-11-13) TRIAL RELEASE
+
+    API / Behaviour Changes:
+        - Do not overwrite PRODID fields from another provider.
+
+    Improvements:
+        - Put the options in the right order.
+        - Update tidy/no-tidy decision logic and description.
+        - Sort vcards within the addressbook
+        - Format phone numbers using Number::Phone::Lib
+
+    Packaging/Dependencies:
+        - Update copyright email and year.
+        - Add missing MANIFEST.SKIP
+
+v1.1.0 (2026-01-20) TRIAL RELEASE
+
+    API / Behaviour Changes:
+        - Rename --filter option to --regex.
+
+    Bug Fixes:
+        - Ensure write/no-write decision is against *original* format,
+          not the filtered format.
+
+    New Features:
+        - Can now use a --debug flag to output unified diff statements
+          to STDERR during processing.
+
+    Improvements:
+        - Try to call test script (t/vcardtidy) correctly on Windows.
+        - Documentation.
+        - Try to call test script (t/vcardtidy) correctly on Windows.
+
+    Packaging/Dependencies:
+        - Minimum Perl version of v5.28 required for state variables in
+          list context.
+        - New dependency on Text::Diff.
+
+v1.0.5 (2026-01-15) TRIAL RELEASE
+
+    Bug Fixes:
+        - Only overwrite VERSION when --force is used.
+
+    Packaging/Dependencies:
+        - Releasing today mostly because PAUSE seems to have hicupped
+          yesterday and not indexed v1.0.4.
+
+v1.0.4 (2026-01-14) TRIAL RELEASE
+
+    API / Behaviour Changes:
+        - Non-zero exit value if any file fails to tidy
+        - Alias for --filter changed from '-f' to '-F'
+        - Rename --do-nothing to just --nothing
+
+    Enhancements:
+        - Add missing VERSION field
+        - Check for missing FN and N types and optionally auto-generate
+          placedholders
+        - Remove duplicate lines
+
+    Bug Fixes:
+        - UTF-8 Decode/Encode the STDIN/STDOUT streams
+
+    Packaging:
+        - Migration to full vX.Y.Z versioning.
+
 1.0.2 (2022-10-10)
 
     Enhancements:

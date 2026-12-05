@@ -23,15 +23,21 @@ $pg->db->query('CREATE SCHEMA minion_test');
 my $minion = Minion->new(Pg => $ENV{TEST_ONLINE});
 $minion->backend->pg->search_path(['minion_test']);
 
+subtest 'Lazy server version check' => sub {
+  my $pg = Minion->new(Pg => 'postgresql://127.0.0.1:1/minion')->backend->pg;
+  eval { $pg->emit(connection => {pg_server_version => 120000}) };
+  like $@, qr/PostgreSQL 13 or later is required/, 'right error';
+};
+
 subtest 'Nothing to repair' => sub {
   my $worker = $minion->repair->worker;
   isa_ok $worker->minion->app, 'Mojolicious', 'has default application';
 };
 
 subtest 'Migrate up and down' => sub {
-  is $minion->backend->pg->migrations->active,             25, 'active version is 25';
+  is $minion->backend->pg->migrations->active,             26, 'active version is 26';
   is $minion->backend->pg->migrations->migrate(0)->active, 0,  'active version is 0';
-  is $minion->backend->pg->migrations->migrate->active,    25, 'active version is 25';
+  is $minion->backend->pg->migrations->migrate->active,    26, 'active version is 26';
 };
 
 subtest 'Register and unregister' => sub {
@@ -287,6 +293,7 @@ subtest 'Exclusive lock' => sub {
   ok !$minion->unlock('foo'),                    'not unlocked again';
   ok $minion->lock('yada', 3600, {limit => 1}),  'locked';
   ok !$minion->lock('yada', 3600, {limit => 1}), 'not locked again';
+  ok !$minion->lock('neg', 3600, {limit => -1}), 'not locked with negative limit';
 };
 
 subtest 'Shared lock' => sub {
@@ -337,6 +344,20 @@ subtest 'List locks' => sub {
   is $minion->backend->list_locks(0, 10, {names => ['yada']})->{total}, 0, 'no results';
   $minion->unlock('test');
   is $minion->backend->list_locks(0, 10)->{total}, 0, 'no results';
+};
+
+subtest 'Expired locks are cleaned up' => sub {
+  my $db    = $minion->backend->pg->db;
+  my $count = sub { $db->query('SELECT COUNT(*) FROM minion_locks WHERE name = ?', shift)->array->[0] };
+  $db->query(q{INSERT INTO minion_locks (name, expires) VALUES ('clean1', NOW() - INTERVAL '1 second')});
+  $db->query(q{INSERT INTO minion_locks (name, expires) VALUES ('clean2', NOW() - INTERVAL '1 second')});
+  ok $minion->lock('clean1', 3600), 'locked';
+  is $count->('clean1'), 1, 'expired lock removed';
+  is $count->('clean2'), 1, 'expired lock with other name untouched';
+  $minion->repair;
+  is $count->('clean2'), 0, 'expired lock removed by repair';
+  is $count->('clean1'), 1, 'active lock kept by repair';
+  ok $minion->unlock('clean1'), 'unlocked';
 };
 
 subtest 'Lock with guard' => sub {
@@ -1128,6 +1149,29 @@ subtest 'Multiple attempts while processing' => sub {
   $job->perform;
   is $job->info->{state}, 'failed', 'right state';
   $worker->unregister;
+};
+
+subtest 'Backoff callback receives the task name' => sub {
+  $minion->reset({all => 1});
+  my @seen;
+  local $minion->{backoff} = sub {
+    my ($retries, $task) = @_;
+    push @seen, [$retries, $task];
+    return $task eq 'slow' ? 100 : 0;
+  };
+  $minion->add_task(slow => sub { die 'Intentional failure!' });
+  $minion->add_task(fast => sub { die 'Intentional failure!' });
+  my $slow = $minion->enqueue('slow', [], {attempts => 2});
+  my $fast = $minion->enqueue('fast', [], {attempts => 2});
+  $minion->perform_jobs_in_foreground;
+  is_deeply [sort map { $_->[1] } @seen], [qw(fast slow)], 'task names passed to callback';
+  is_deeply [map { $_->[0] } @seen],      [0, 0],          'retries passed to callback';
+  my $slow_info = $minion->job($slow)->info;
+  is $slow_info->{state}, 'inactive', 'slow job is waiting for its retry';
+  cmp_ok $slow_info->{delayed} - $slow_info->{retried}, '>=', 99, 'delay comes from the callback';
+  is $minion->job($fast)->info->{state}, 'failed', 'fast job was retried right away and failed again';
+  ok $minion->job($slow)->remove, 'slow job removed';
+  ok $minion->job($fast)->remove, 'fast job removed';
 };
 
 subtest 'Multiple attempts during maintenance' => sub {

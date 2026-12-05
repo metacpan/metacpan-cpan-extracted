@@ -1,5 +1,9 @@
 Revision history for Mail::Exim::ACL::Attachments
 
+1.008  2026-12-05 09:38:06 CET
+
+  - Add the file extension .zst
+
 1.007  2026-11-27 21:10:11 CET
 
   - Add the file extensions .apk, .appcontent-ms, .appx, .cdxml, .img,

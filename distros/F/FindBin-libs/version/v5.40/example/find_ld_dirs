@@ -1,4 +1,4 @@
-#!/bin/env perl
+#!/usr/bin/env perl
 ########################################################################
 # Prepend blib/arch/auto dirs to LD_LIBRARY_PATH for in-place XS testing.
 # See POD for abspath vs. noabspath walk behavior.

@@ -1,4 +1,4 @@
-GO-TermFinder version 0.90
+GO-TermFinder version 0.91
 ==========================
 
 This set of modules can be have been developed under the auspices of
@@ -27,7 +27,7 @@ directory.
 
 INSTALLATION
 
-Firstly, read all the installation instructions before you begin!
+GO-TermFinder requires Perl 5.36.0 or later and a C++ compiler.
 
 To install this software, you will need some limited Unix experience,
 and some limited Perl experience.  If in doubt, consult your local
@@ -48,16 +48,16 @@ distribution:
 
 First decompress the gzipped tarfile, e.g:
 
-   tar zxvf GO-TermFinder-0.90.tar.gz
+   tar zxvf GO-TermFinder-0.91.tar.gz
 
 or:
 
-   gunzip GO-TermFinder-0.90.tar.gz
-   tar xvf GO-TermFinder-0.90.tar
+   gunzip GO-TermFinder-0.91.tar.gz
+   tar xvf GO-TermFinder-0.91.tar
 
 Then change into the created directory:
 
-   cd GO-TermFinder-0.90
+   cd GO-TermFinder-0.91
 
 Then actually install it, using the following commands:
 
@@ -105,8 +105,8 @@ This module requires these other modules and libraries:
 	CGI        - used by the GO::TermFinderReport::Html object
 	Test::More - use for some of the tests
 
-Typically, Storable and CGI will be installed with Perl 5.6 and above.
-If you need to find it and install them yourself, you can grab them from:
+Storable is included with Perl. CGI is installed separately if it is
+missing from your environment. Both are available from CPAN:
 
 http://search.cpan.org/dist/Storable/
 

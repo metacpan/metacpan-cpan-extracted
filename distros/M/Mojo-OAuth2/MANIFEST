@@ -18,5 +18,6 @@ lib/Mojo/OIDC/Metadata.pm
 lib/Mojo/OIDC/Tokens.pm
 t/00-compile.t
 t/basic.t
+weaver.ini
 xt/author/pod-coverage.t
 xt/author/pod-syntax.t

@@ -1,5 +1,5 @@
 package CPAN::InGit::MirrorTree;
-our $VERSION = '0.010'; # VERSION
+our $VERSION = '0.011'; # VERSION
 # ABSTRACT: Subclass of ArchiveTree which automatically mirrors files from upstream
 
 
@@ -52,6 +52,7 @@ sub _unpack_config($self, $config) {
 
 sub get_path($self, $path) {
    my $ent= $self->next::method($path);
+   my $stale;
    if ($self->autofetch) {
       # Special case for 02packages.details.txt, load it if missing or if cache is stale
       if ($path eq 'modules/02packages.details.txt') {
@@ -68,12 +69,21 @@ sub get_path($self, $path) {
                $log->trace(' 02package.details.txt cache is current');
             } else {
                $log->trace(' 02package.details.txt cache expired');
+               $stale= $ent;
                $ent= undef;
             }
          }
          unless ($ent) {
             $log->debug(" mirror autofetch $path");
-            my $blob= $self->add_upstream_package_details;
+            my $blob= eval { $self->add_upstream_package_details };
+            unless ($blob) {
+               my $err= $@;
+               # An old index is more useful than none, if this process may not download more
+               die $err unless $stale && blessed($err) && $err->isa('CPAN::InGit::DownloadLimit');
+               $log->warn("Keeping the old package index of ".$self->name.": $err")
+                  unless $self->{_warned_download_limit}++;
+               return $stale;
+            }
             $ent= [ $blob, 0100644 ];
          }
       }
@@ -102,7 +112,10 @@ sub get_dist($self, $author_path, %options) {
       or return undef;
    # Files on CPAN never change, so this can be cached by name
    my $repo= $self->parent;
-   my $key= 'path/'.sha1_hex($self->upstream_url."\0".$author_path);
+   # The bytes may come from the backup URL, so it is part of the key; otherwise a branch with
+   # the same upstream_url but a different upstream_backup_url could cache a different file for
+   # another branch to find.
+   my $key= 'path/'.sha1_hex(join "\0", $self->upstream_url, $self->upstream_backup_url // '', $author_path);
    my $tree= $repo->cached_dist_tree($key);
    unless ($tree) {
       # download before taking the cache lock
@@ -125,23 +138,55 @@ sub get_dist($self, $author_path, %options) {
 sub fetch_upstream_file($self, $path, %options) {
    croak "No upstream URL for this tree"
       unless defined $self->upstream_url;
+   # Every autofetch comes through here, and the result may be written to the tree at $path
+   CPAN::InGit::MutableTree::_check_path($path);
+   # The path is appended to the upstream URL, so characters like '%', '?', '#' or ';' would
+   # let the requester choose a different URL than the file at $path.
+   unless ($path =~ m{\A[\w.+~@,=-]+(?:/[\w.+~@,=-]+)*\z}a) {
+      return undef if $options{undef_if_404};
+      croak "Can't fetch '$path' from upstream: unsupported characters in path";
+   }
+   # The upstream URL comes from the branch, but the person running the program decides
+   # which hosts may be contacted.
+   my $repo= $self->parent;
+   croak sprintf("The upstream_url '%s' of tree '%s' is not an allowed upstream;"
+         ." add it with --allowed-upstreams=+URL (see CPAN::InGit allowed_upstreams)",
+         $self->upstream_url, $self->name)
+      unless $repo->is_allowed_upstream($self->upstream_url);
+   $repo->_check_download_limit($path);
    my $url= $self->upstream_url . $path;
    my $tx= $self->parent->useragent->get($url);
    $log->debugf(" GET %s -> %s %s", $url, $tx->result->code, $tx->result->message);
    unless ($tx->result->is_success) {
-      if ($self->upstream_backup_url && $path =~ m{^authors/id/}) {
-         my $url2= $self->upstream_backup_url . $path;
+      my $backup= $self->upstream_backup_url;
+      if ($backup && $path =~ m{^authors/id/} && !$repo->is_allowed_upstream($backup)) {
+         $log->warnf("Not trying upstream_backup_url '%s' of tree '%s', which is not an allowed upstream",
+            $backup, $self->name);
+      }
+      elsif ($backup && $path =~ m{^authors/id/}) {
+         my $url2= $backup . $path;
          my $tx2= $self->parent->useragent->get($url2);
          $log->debugf(" GET %s -> %s %s", $url2, $tx2->result->code, $tx2->result->message);
-         return \$tx2->result->body
-            if $tx2->result->is_success;
+         if ($tx2->result->is_success) {
+            $repo->_count_download(length $tx2->result->body);
+            return \$tx2->result->body;
+         }
       }
       return undef if $options{undef_if_404} && $tx->result->code == 404;
       croak "Failed to find file upstream: ".$tx->result->message;
    }
+   $repo->_count_download(length $tx->result->body);
    return \$tx->result->body;
 }
 
+
+# A pending change of a MutableTree holds its Git::Raw::Blob object, which holds the whole
+# content in memory until update_tree (normally at commit).  A long-running server never commits
+# what it fetches, so fold each change into tree objects as it is made, which keep only IDs.
+# The caller still holds the returned blob, but only until it's done with it.
+sub _release_pending_blobs($self) {
+   $self->update_tree unless $self->use_workdir;
+}
 
 sub add_upstream_package_details($self, %options) {
    my $content_ref= $self->fetch_upstream_file('modules/02packages.details.txt.gz', %options)
@@ -165,6 +210,7 @@ sub add_upstream_package_details($self, %options) {
    }
    my $blob= Git::Raw::Blob->create($self->git_repo, $txt);
    $self->set_path('modules/02packages.details.txt', $blob);
+   $self->_release_pending_blobs;
    $self->clear_package_details;
    $self->{_blob_last_update}{$blob->id}= time;
    return $blob;
@@ -177,6 +223,7 @@ sub add_upstream_author_file($self, $author_path, %options) {
       or return undef;
    my $blob= Git::Raw::Blob->create($self->git_repo, $$content_ref);
    $self->set_path($path, $blob);
+   $self->_release_pending_blobs;
    return $blob;
 }
 
@@ -233,6 +280,15 @@ Defaults to one day (86400).  This only has an effect when C<autofetch> is enabl
   # %options:
   #   undef_if_404 - boolean, return undef instead of croaking on a 404 error
 
+Dies without making a request if C<$path> has an unsafe component such as C<..> or C<.git>,
+or a character other than ASCII letters, digits, and C<< _ . + ~ @ , = - >> (which never need
+escaping in a URL, and are enough for every file name on CPAN).  With C<undef_if_404>, such a
+path returns C<undef> instead, as if it didn't exist upstream.
+
+Dies if L</upstream_url> is not allowed by L<CPAN::InGit/allowed_upstreams>, and skips
+L</upstream_backup_url> if it is not allowed.  Dies with a L<CPAN::InGit/CPAN::InGit::DownloadLimit>
+exception if the L<CPAN::InGit/download_limit> has been reached.
+
 =head2 add_upstream_package_details
 
   $blob= $mirror->add_upstream_package_details;
@@ -249,7 +305,7 @@ Also return the C<Git::Raw::BLOB>.
 
 =head1 VERSION
 
-version 0.010
+version 0.011
 
 =head1 AUTHOR
 

@@ -6,7 +6,7 @@ use warnings;
 use Scalar::Util ();
 use Time::HiRes ();
 
-our $VERSION = '4.0.0';
+our $VERSION = '4.1.0';
 
 # A node is [key, value, expires_at, older, newer]. The hash finds a node, the
 # links order them by recency, so a get, a set and an eviction are each O(1). A
@@ -14,7 +14,7 @@ our $VERSION = '4.0.0';
 # single insert.
 use constant { KEY => 0, VALUE => 1, EXPIRES => 2, OLDER => 3, NEWER => 4 };
 
-# The longest a capped answer, the basics with cap_reached true, is held, in seconds.
+# The longest an answer whose cap_reached is true is held, in seconds.
 use constant REDUCED_TTL => 60;
 
 sub new {
@@ -69,8 +69,8 @@ sub expiry {
     return $node ? $node->[EXPIRES] : undef;
 }
 
-# A capped answer can change as soon as the organization's plan or cap does, or the
-# UTC day turns, so it stays a minute at most rather than the TTL. It is still
+# A capped answer can change as soon as the organization's plan or cap does, or its
+# quota resets, so it stays a minute at most rather than the TTL. It is still
 # cached, or a busy process would send every repeat of an address to the API, and
 # every hit raises again. Only cap_reached shortens it.
 sub _life_of {

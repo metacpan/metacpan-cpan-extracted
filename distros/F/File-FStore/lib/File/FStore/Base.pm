@@ -15,7 +15,7 @@ use Carp;
 
 use parent qw(Data::Identifier::Interface::Userdata Data::Identifier::Interface::Subobjects);
 
-our $VERSION = v0.08;
+our $VERSION = v0.09;
 
 
 sub contentise {
@@ -84,6 +84,22 @@ sub _new {
     return $self;
 }
 
+sub _used_digests {
+    my ($self) = @_;
+    return $self->{used_digests} //= $self->store->_used_digests;
+}
+
+sub _used_digests_ni {
+    my ($self) = @_;
+    return $self->{used_digests_ni} //= $self->store->_used_digests_ni;
+}
+
+sub _extra_digests {
+    my ($self) = @_;
+    return $self->{extra_digests} //= $self->store->_extra_digests;
+}
+
+
 1;
 
 __END__
@@ -98,7 +114,7 @@ File::FStore::Base - Module for interacting with file stores
 
 =head1 VERSION
 
-version v0.08
+version v0.09
 
 =head1 SYNOPSIS
 

@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '2.1.0';
+our $VERSION = '2.2.0';
 
 # Copied as served. Those the spec does not require are paid, and absent from an
 # answer whose plan leaves them out.
@@ -79,8 +79,7 @@ FALSE> explains.
 
 =head2 asn, name, country, registry, allocated, domain
 
-On every answer, with a key or without one: the AS number, its operator, the
-country and registry that allocated it, when, and the operator's domain.
+On every answer: the AS number, its operator, the country and registry that allocated it, when, and the operator's domain.
 
 =head2 type, num_ips, num_prefixes4, num_prefixes6, rpki_valid, rpki_invalid, rpki_not_found
 
@@ -119,7 +118,7 @@ beside it, until the next major release.
 
 =head2 cap_reached
 
-On answers to a key only, as on L<InternetData::Result>: the client never returns
+As on L<InternetData::Result>: C<0> on every answer, and the client never returns
 a C<1>, it dies with a C<quota_exceeded> L<InternetData::Error> whose C<result> is
 this answer.
 

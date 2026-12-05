@@ -65,6 +65,62 @@ REQUIREMENTS
   modules above are optional and, on a Mac, "cpanm Cpanel::JSON::XS" is the
   one to install if large selects matter.
 
+LIMITATIONS
+  *   No transactions, no savepoints, no "last_insert_id", no
+      multi-statement text, no server-side cursor beyond streaming the HTTP
+      body.
+
+  *   "prepare" does not round-trip to the server, so a bad table name is
+      reported at "execute".
+
+  *   Streaming "rows" is -1 until the last row has been fetched. The
+      summary on a streaming response can be incomplete because the driver
+      does not set "wait_end_of_query" for that mode.
+
+  *   A streamed "clickhouse_insert" larger than the server's
+      "max_insert_block_size" (about 1M rows by default) may commit earlier
+      blocks before a later row fails to parse. Use
+      "clickhouse_insert_rows_per_request" or "insert_format=legacy" if you
+      need smaller units of failure, and "insert_deduplication_token" or a
+      staging table if you need all-or-nothing.
+
+  *   "rowbinary" does not decode Int128/Int256/UInt128/UInt256, Decimal
+      wider than 18 digits, IPv6, or composite types; those results are
+      re-run as "tsv" or "json" (one extra round trip per statement handle).
+
+  *   A streaming statement holds the connection.
+
+  *   RowBinary decoding of 64-bit integers (Int64, UInt64, DateTime64,
+      Decimal64) needs a perl with 64-bit integers, and RowBinary decoding
+      of "DateTime"/"DateTime64" in a non-UTC zone needs "POSIX::tzset" (not
+      available on Windows) and, for named zones such as "America/Chicago",
+      the system zoneinfo database. When one of these is missing, the
+      statement is re-run as "tsv" (or "json"), where the server formats the
+      values, so results stay correct at the cost of one extra round trip.
+      POSIX TZ rule strings (for example "CST6CDT,M3.2.0,M11.1.0") are
+      accepted as zone names and need no zoneinfo database.
+
+  *   "execute_array" chunks are durable as soon as each request succeeds.
+
+  *   Binary "String" values that are not UTF-8 are not preserved by "json";
+      ClickHouse's JSON output replaces them. "tsv" and "rowbinary" return
+      them as byte strings.
+
+  *   "Float32" is recovered by snapping the decimal JSON number, not by
+      reading the original bits. Values that survive "toFloat32" match; a
+      number that was not a binary32 to begin with is the nearest binary32.
+
+  *   Decimals and integers wider than the native Perl integer are strings.
+
+  *   Server-side parameters are limited to about 32KiB in the URL, then the
+      driver switches to client substitution for that call.
+
+  *   One HTTP session runs one statement at a time. Do not share a
+      connected handle across ithreads. After "fork", call
+      "clickhouse_reset_connection" in the child before the next query.
+
+  *   "primary_key_info" is the MergeTree key, not a uniqueness constraint.
+
 INSTALLATION
   On a Mac, Homebrew Perl is the practical interpreter. The system Perl is
   often missing or older than 5.16.

@@ -1,18 +1,6 @@
-# package: Anak Cryptography with Fractal Numerical Algorithm FNA
-# author: Mario Rossano aka Anak, www.netlogicalab.com, www.netlogica.it; software@netlogicalab.com; software@netlogica.it
-# birthday 05/08/1970; birthplace: Italy
-# Validation FILE
-
-# Copyright (C) 2009 Mario Rossano aka Anak
-#
-# This program is free software; you can redistribute it and/or modify it
-# under the terms of either:
-# CC-NC-BY-SA 
-# license http://creativecommons.org/licenses/by-nc-sa/2.5/it/deed.en
-# Creative Commons License: http://i.creativecommons.org/l/by-nc-sa/2.5/it/88x31.png
-# FNA Fractal Numerical Algorithm for a new cryptography technology, author Mario Rossano
-# is licensed under a: http://creativecommons.org/B/by-nc-sa/2.5/it/deed.en - Creative Commons Attribution-Noncommercial-Share Alike 2.5 Italy License
-# Permissions beyond the scope of this license may be available at software@netlogicalab.com
+# Geometry validation for the Fractal Numerical Algorithm (FNA) by Mario Rossano (Anak).
+# Copyright (C) 2009 Mario Rossano. CC BY-NC-SA 2.5 Italy.
+# https://creativecommons.org/licenses/by-nc-sa/2.5/it/
 
 package Crypt::FNA::Validation;
 
@@ -176,85 +164,59 @@ package Crypt::FNA::Validation;
 	}
 1;
 
-# POD SECTION
+=encoding utf8
 
 =head1 NAME
 
-Crypt::FNA::Validation
-
+Crypt::FNA::Validation - Validate historical Crypt::FNA geometry settings
 
 =head1 VERSION
 
-Version 0.02
-
+0.02
 
 =head1 DESCRIPTION
 
-Crypt::FNA::Validation is a service package for FNA object validation in FNA.pm
-
+L<Crypt::FNA> uses this helper to check constructor settings and drawing
+parameters. Validation can substitute a default value and append a numeric
+diagnostic to the FNA object's C<message> array. Applications normally
+access the results through the FNA object.
 
 =head1 METHODS
 
-
 =head2 new
 
-Make a 'validation' object (used in fna.pm)
+    my $validator = Crypt::FNA::Validation->new({ intercept => $target });
 
+Creates a validator holding the object or argument list to inspect.
 
 =head2 intercept
 
-Intercept and validate Crypt::FNA attribute or method
-
+Reads or replaces the validation target.
 
 =head2 method_new_fna
 
-Validate Crypt::FNA 'new' method
-
-
-=head2 open_file
-
-Validate Crypt::FNA 'open' instruction
-
+Checks the historical FNA constructor settings, applies defaults and stores
+the diagnostics in the target object's C<message> array.
 
 =head2 param_zoom_fna
 
-Validate Crypt::FNA param 'zoom' for drawing fractal curve
+Checks the zoom argument supplied for drawing. Returns the zoom value
+followed by the target object's diagnostics.
 
+=head2 open_file
 
-=head1 AUTHOR
+Appends the supplied file-operation diagnostic to the target object's
+C<message> array and returns its contents.
 
-  Mario Rossano
-  software@netlogicalab.com
-  software@netlogica.it
-  http://www.netlogicalab.com
+=head1 AUTHOR AND SUPPORT
 
+Mario Rossano (Anak), C<software@netlogica.it>.
 
-=head1 BUGS
+=head1 COPYRIGHT AND LICENSE
 
-Please, send me your alerts to software@netlogica.it
+Copyright (C) 2009 Mario Rossano. Distributed under the Creative Commons
+Attribution-NonCommercial-ShareAlike 2.5 Italy license. For permissions
+beyond its scope, contact C<software@netlogicalab.com>.
+L<https://creativecommons.org/licenses/by-nc-sa/2.5/it/>.
 
-
-=head1 SUPPORT
-
-Write me :) software@netlogica.it
-
-
-=head1 COPYRIGHT & LICENSE
-
-FNA by Mario Rossano, http://www.netlogicalab.com
-
-This pod text by Mario Rossano
-
-Copyright (C) 2009 Mario Rossano aka Anak
-birthday 05/08/1970; birthplace: Italy
-
-This program is free software; you can redistribute it and/or modify it
-under the terms of either:
-CC-NC-BY-SA
-license http://creativecommons.org/licenses/by-nc-sa/2.5/it/deed.en
-Creative Commons License: http://i.creativecommons.org/l/by-nc-sa/2.5/it/88x31.png
-
-FNA Fractal Numerical Algorithm for a new cryptography technology, author Mario Rossano
-is licensed under a: http://creativecommons.org/B/by-nc-sa/2.5/it/deed.en - Creative Commons Attribution-Noncommercial-Share Alike 2.5 Italy License
-
-Permissions beyond the scope of this license may be available at software@netlogicalab.com
+=cut

@@ -1,15 +1,17 @@
 package Dist::Zilla::MintingProfile::GEEKRUTH;
 use Modern::Perl;
-our $VERSION = '4.0101'; # VERSION
-our $AUTHORITY = 'cpan:GEEKRUTH'; # AUTHORITY
+
+our $VERSION   = '5.0100';           # VERSION
+our $AUTHORITY = 'cpan:GEEKRUTH';    # AUTHORITY
+
 # ABSTRACT: GEEKRUTH's Dist::Zilla minting profiles
- 
+
 use Moose;
 with q(Dist::Zilla::Role::MintingProfile::ShareDir);
- 
+
 no Moose;
 __PACKAGE__->meta->make_immutable;
- 
+
 1;
 
 __END__
@@ -24,11 +26,11 @@ Dist::Zilla::MintingProfile::GEEKRUTH - GEEKRUTH's Dist::Zilla minting profiles
 
 =head1 VERSION
 
-version 4.0101
+version 5.0100
 
 =head1 AUTHOR
 
-D Ruth Holloway <ruth@hiruthie.me>
+D Ruth Holloway <cpan@hiruthie.me>
 
 =head1 COPYRIGHT AND LICENSE
 

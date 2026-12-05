@@ -40,6 +40,7 @@ lib/Developer/Dashboard/CLI/OpenFile.pm
 lib/Developer/Dashboard/CLI/OpenFileChooser.pm
 lib/Developer/Dashboard/CLI/OpenFileGrep.pm
 lib/Developer/Dashboard/CLI/OpenFileJavaSource.pm
+lib/Developer/Dashboard/CLI/OpenFileRg.pm
 lib/Developer/Dashboard/CLI/OpenFileUtil.pm
 lib/Developer/Dashboard/CLI/Paths.pm
 lib/Developer/Dashboard/CLI/Progress.pm
@@ -201,6 +202,8 @@ t/1010-commandrunner-openfile-m6.t
 t/1011-m7-tail.t
 t/1012-test-mode-acl-gate.t
 t/1013-collector-indicator-status.t
+t/1014-page-list-skill-dashboards.t
+t/1015-openfile-rg.t
 t/102-skillmanager-coverage.t
 t/103-collectorrunner-coverage.t
 t/104-skilldispatcher-coverage.t
@@ -524,4 +527,6 @@ t/lib/Local/DevelCoverSwitch.pm
 t/lib/Local/DockerGuard.pm
 t/lib/Local/NativeCommand.pm
 t/lib/Local/PSGITest.pm
+t/package-lock.json
+t/package.json
 t/web_app_static_files.t

@@ -9,6 +9,16 @@ use experimental qw( signatures );
 use parent 'Test2::V0';
 use File::Temp;
 use IO::Handle;
+
+# A site may configure @CPAN::InGit::allowed_upstreams before the module loads (such as from
+# sitecustomize.pl), but the tests expect the defaults.  Removing the variable from the stash
+# lets CPAN::InGit initialize it.  This must happen before the module is compiled.
+BEGIN {
+   die "CPAN::InGit was already loaded (by site configuration, or a test loading it before"
+      ." Test2AndUtils), so the tests can't use the default \@CPAN::InGit::allowed_upstreams\n"
+      if $INC{'CPAN/InGit.pm'};
+   delete $CPAN::InGit::{allowed_upstreams};
+}
 eval q{use Log::Any::Adapter 'TAP'; 1}
 or eval q{use Log::Any::Adapter 'Stderr', log_level => 'info'; 1}
 or note "Failed to setup Log::Any::Adapter: $@";

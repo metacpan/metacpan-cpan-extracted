@@ -1,3 +1,14 @@
+v0.09   2026-12-05Z
+    - Improved documentation
+    - Improved automatic tests
+    - Added $adder->write_in()
+    - Allow link_style, and store_style in create
+    - Added support for extra_digests
+    - Deprecated db, and extractor in constructor
+    - Added warning and workaround when the store has no active digists
+    - Added warning when only unsafe digests are used
+    - Updated dependencies
+
 v0.08   2026-11-20Z
     - Added experimental use_contentise option to $migration->import_data
     - Added experimental support for bundle import/export

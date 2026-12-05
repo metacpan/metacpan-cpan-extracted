@@ -1,0 +1,8 @@
+Revision history for App-pperlbrew
+
+0.2612040  2026-12-04
+
+    First CPAN distribution. Manage Perl 5, PetaPerl and PerlOnJava
+    side by side. Install using an existing Perl through CPAN or bootstrap
+    on Linux with the architecture-specific static-min PetaPerl binary.
+    The installer carries the manager's portable modules and rendered help.

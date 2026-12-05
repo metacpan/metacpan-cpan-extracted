@@ -13,7 +13,7 @@ use DBD::ClickHouse::HTTP ();
 use DBD::ClickHouse::Parser ();
 use DBD::ClickHouse::Types ();
 
-our $VERSION = '0.11';
+our $VERSION = '0.12';
 
 my $drh;
 my %PASSWORD;
@@ -829,7 +829,7 @@ sub _stream_exception {
 
 package DBD::ClickHouse::dr;
 
-our $VERSION = '0.11';
+our $VERSION = '0.12';
 our $imp_data_size = 0;
 
 use strict;
@@ -952,7 +952,7 @@ sub disconnect_all {
 
 package DBD::ClickHouse::db;
 
-our $VERSION = '0.11';
+our $VERSION = '0.12';
 our $imp_data_size = 0;
 
 use strict;
@@ -1851,7 +1851,7 @@ sub _unquote_ident {
 
 package DBD::ClickHouse::st;
 
-our $VERSION = '0.11';
+our $VERSION = '0.12';
 our $imp_data_size = 0;
 
 use strict;
@@ -3669,6 +3669,8 @@ The differences that matter:
 =item * C<rowbinary> does not decode Int128/Int256/UInt128/UInt256, Decimal wider than 18 digits, IPv6, or composite types; those results are re-run as C<tsv> or C<json> (one extra round trip per statement handle).
 
 =item * A streaming statement holds the connection.
+
+=item * RowBinary decoding of 64-bit integers (Int64, UInt64, DateTime64, Decimal64) needs a perl with 64-bit integers, and RowBinary decoding of C<DateTime>/C<DateTime64> in a non-UTC zone needs C<POSIX::tzset> (not available on Windows) and, for named zones such as C<America/Chicago>, the system zoneinfo database. When one of these is missing, the statement is re-run as C<tsv> (or C<json>), where the server formats the values, so results stay correct at the cost of one extra round trip. POSIX TZ rule strings (for example C<CST6CDT,M3.2.0,M11.1.0>) are accepted as zone names and need no zoneinfo database.
 
 =item * C<execute_array> chunks are durable as soon as each request succeeds.
 

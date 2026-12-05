@@ -1442,6 +1442,7 @@
       "is_resproxy",
       "is_dcproxy",
       "is_mobproxy",
+      "is_ispproxy",
       "is_pubproxy",
       "is_anycast",
       "is_carrier",
@@ -1462,6 +1463,7 @@
       "resproxy",
       "dcproxy",
       "mobproxy",
+      "ispproxy",
       "pubproxy",
       "carrier",
       "satellite",
@@ -1543,6 +1545,7 @@
           "is_resproxy",
           "is_dcproxy",
           "is_mobproxy",
+          "is_ispproxy",
           "vpn",
           "hosting",
           "relay",
@@ -1551,6 +1554,7 @@
           "resproxy",
           "dcproxy",
           "mobproxy",
+          "ispproxy",
           "is_pubproxy",
           "pubproxy"
         ]
@@ -1584,6 +1588,7 @@
           "is_resproxy",
           "is_dcproxy",
           "is_mobproxy",
+          "is_ispproxy",
           "hosting",
           "relay",
           "tor",
@@ -1591,6 +1596,7 @@
           "resproxy",
           "dcproxy",
           "mobproxy",
+          "ispproxy",
           "is_pubproxy",
           "pubproxy"
         ],
@@ -1633,9 +1639,11 @@
           "is_resproxy",
           "is_dcproxy",
           "is_mobproxy",
+          "is_ispproxy",
           "resproxy",
           "dcproxy",
           "mobproxy",
+          "ispproxy",
           "is_pubproxy",
           "pubproxy"
         ],
@@ -1667,6 +1675,7 @@
         "is_resproxy": false,
         "is_dcproxy": true,
         "is_mobproxy": false,
+        "is_ispproxy": true,
         "is_pubproxy": true,
         "vpn": {
           "provider": "mullvad",
@@ -1694,6 +1703,13 @@
           "providers_num": 2
         },
         "mobproxy": {},
+        "ispproxy": {
+          "provider": "brightdata",
+          "provider_name": "Bright Data",
+          "first_seen": "2026-08-11",
+          "last_seen": "2026-09-02",
+          "confidence": "medium"
+        },
         "pubproxy": {
           "entry": true,
           "exit": true,
@@ -1714,6 +1730,7 @@
         "present": {
           "is_vpn": true,
           "is_dcproxy": true,
+          "is_ispproxy": true,
           "is_resproxy": false,
           "is_pubproxy": true,
           "cap_reached": false
@@ -1739,6 +1756,13 @@
           "hits": 42,
           "hits_days_pct": 63,
           "providers_num": 2
+        },
+        "ispproxy": {
+          "provider": "brightdata",
+          "provider_name": "Bright Data",
+          "first_seen": "2026-08-11",
+          "last_seen": "2026-09-02",
+          "confidence": "medium"
         },
         "pubproxy": {
           "entry": true,
@@ -1794,6 +1818,7 @@
         "is_resproxy": false,
         "is_dcproxy": false,
         "is_mobproxy": false,
+        "is_ispproxy": false,
         "is_pubproxy": false,
         "vpn": {},
         "hosting": {},
@@ -1803,6 +1828,7 @@
         "resproxy": {},
         "dcproxy": {},
         "mobproxy": {},
+        "ispproxy": {},
         "pubproxy": {}
       },
       "expect": {
@@ -1817,6 +1843,7 @@
           "is_resproxy": false,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "is_pubproxy": false
         },
         "absent": [],
@@ -1829,6 +1856,7 @@
           "resproxy",
           "dcproxy",
           "mobproxy",
+          "ispproxy",
           "pubproxy"
         ]
       }
@@ -1879,6 +1907,7 @@
           "is_resproxy",
           "is_dcproxy",
           "is_mobproxy",
+          "is_ispproxy",
           "is_pubproxy",
           "vpn",
           "hosting",
@@ -1886,6 +1915,7 @@
           "resproxy",
           "dcproxy",
           "mobproxy",
+          "ispproxy",
           "pubproxy"
         ],
         "emptyPresent": [
@@ -1928,6 +1958,7 @@
         "is_resproxy": false,
         "is_dcproxy": false,
         "is_mobproxy": false,
+        "is_ispproxy": false,
         "is_pubproxy": false,
         "relay": {},
         "tor": {},
@@ -1965,6 +1996,7 @@
           "is_resproxy": false,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "is_pubproxy": false
         },
         "absent": [
@@ -1974,6 +2006,7 @@
           "resproxy",
           "dcproxy",
           "mobproxy",
+          "ispproxy",
           "pubproxy"
         ],
         "emptyPresent": [
@@ -2017,6 +2050,7 @@
         "is_resproxy": false,
         "is_dcproxy": false,
         "is_mobproxy": false,
+        "is_ispproxy": false,
         "is_pubproxy": false,
         "vpn": {
           "provider": "mullvad",
@@ -2034,6 +2068,7 @@
         "resproxy": {},
         "dcproxy": {},
         "mobproxy": {},
+        "ispproxy": {},
         "pubproxy": {},
         "location": {
           "continent": "EU",
@@ -2070,6 +2105,7 @@
           "is_resproxy": false,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "is_pubproxy": false,
           "cap_reached": false
         },
@@ -2080,6 +2116,7 @@
           "resproxy",
           "dcproxy",
           "mobproxy",
+          "ispproxy",
           "pubproxy"
         ],
         "vpn": {
@@ -2157,6 +2194,7 @@
           "is_resproxy",
           "is_dcproxy",
           "is_mobproxy",
+          "is_ispproxy",
           "is_pubproxy",
           "vpn",
           "hosting",
@@ -2164,6 +2202,7 @@
           "resproxy",
           "dcproxy",
           "mobproxy",
+          "ispproxy",
           "pubproxy"
         ],
         "emptyPresent": [
@@ -2249,6 +2288,7 @@
           "is_resproxy",
           "is_dcproxy",
           "is_mobproxy",
+          "is_ispproxy",
           "is_pubproxy",
           "vpn",
           "hosting",
@@ -2256,6 +2296,7 @@
           "resproxy",
           "dcproxy",
           "mobproxy",
+          "ispproxy",
           "pubproxy"
         ],
         "emptyPresent": [
@@ -2344,6 +2385,7 @@
           "is_resproxy",
           "is_dcproxy",
           "is_mobproxy",
+          "is_ispproxy",
           "is_pubproxy",
           "is_carrier",
           "is_satellite",
@@ -2358,6 +2400,7 @@
           "resproxy",
           "dcproxy",
           "mobproxy",
+          "ispproxy",
           "pubproxy",
           "carrier",
           "satellite",
@@ -2413,6 +2456,7 @@
         "is_resproxy": false,
         "is_dcproxy": false,
         "is_mobproxy": false,
+        "is_ispproxy": false,
         "is_pubproxy": false,
         "is_anycast": true,
         "is_carrier": false,
@@ -2431,6 +2475,7 @@
         "resproxy": {},
         "dcproxy": {},
         "mobproxy": {},
+        "ispproxy": {},
         "pubproxy": {},
         "carrier": {},
         "satellite": {},
@@ -2661,6 +2706,7 @@
         "is_resproxy": false,
         "is_dcproxy": false,
         "is_mobproxy": false,
+        "is_ispproxy": false,
         "is_pubproxy": false,
         "is_anycast": false,
         "is_carrier": true,
@@ -2679,6 +2725,7 @@
         "resproxy": {},
         "dcproxy": {},
         "mobproxy": {},
+        "ispproxy": {},
         "pubproxy": {},
         "carrier": {
           "name": "T-Mobile US",
@@ -2894,6 +2941,7 @@
         "is_resproxy": false,
         "is_dcproxy": false,
         "is_mobproxy": false,
+        "is_ispproxy": false,
         "is_pubproxy": false,
         "is_anycast": false,
         "is_carrier": false,
@@ -2912,6 +2960,7 @@
         "resproxy": {},
         "dcproxy": {},
         "mobproxy": {},
+        "ispproxy": {},
         "pubproxy": {},
         "carrier": {},
         "satellite": {
@@ -3107,6 +3156,7 @@
           "is_resproxy",
           "is_dcproxy",
           "is_mobproxy",
+          "is_ispproxy",
           "is_pubproxy",
           "is_carrier",
           "is_satellite",
@@ -3121,6 +3171,7 @@
           "resproxy",
           "dcproxy",
           "mobproxy",
+          "ispproxy",
           "pubproxy",
           "carrier",
           "satellite",
@@ -3176,6 +3227,7 @@
         "is_resproxy": false,
         "is_dcproxy": false,
         "is_mobproxy": false,
+        "is_ispproxy": false,
         "is_pubproxy": false,
         "is_anycast": false,
         "is_carrier": false,
@@ -3213,6 +3265,7 @@
         "resproxy": {},
         "dcproxy": {},
         "mobproxy": {},
+        "ispproxy": {},
         "pubproxy": {},
         "carrier": {},
         "satellite": {},
@@ -7111,6 +7164,7 @@
           "is_resproxy": false,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "is_pubproxy": false,
           "vpn": {
             "provider": "mullvad",
@@ -7128,6 +7182,7 @@
           "resproxy": {},
           "dcproxy": {},
           "mobproxy": {},
+          "ispproxy": {},
           "pubproxy": {},
           "location": {
             "continent": "EU",
@@ -7245,6 +7300,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -7267,7 +7323,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": {
           "is_vpn": true
@@ -7290,6 +7347,7 @@
           "is_resproxy": false,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {},
           "hosting": {},
           "relay": {},
@@ -7297,7 +7355,8 @@
           "cdn": {},
           "resproxy": {},
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": {
           "is_vpn": true
@@ -7337,6 +7396,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -7359,7 +7419,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": {
           "is_vpn": true,
@@ -7385,6 +7446,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -7407,7 +7469,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": {
           "vpn": {
@@ -7432,6 +7495,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -7454,7 +7518,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": {
           "vpn": {
@@ -7479,6 +7544,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -7501,7 +7567,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": {
           "is_vpn": true,
@@ -7525,6 +7592,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -7547,7 +7615,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": {
           "is_vpn": true,
@@ -7571,6 +7640,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -7593,7 +7663,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": [
           {
@@ -7623,6 +7694,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -7645,7 +7717,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": [
           {
@@ -7675,6 +7748,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -7697,7 +7771,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": {
           "vpn": {
@@ -7725,6 +7800,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -7747,7 +7823,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": {
           "vpn": {
@@ -7774,6 +7851,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -7796,7 +7874,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": {
           "resproxy": {
@@ -7823,6 +7902,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -7845,7 +7925,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": {
           "resproxy": {
@@ -7872,6 +7953,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -7894,7 +7976,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": {
           "resproxy": {
@@ -7922,6 +8005,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -7944,7 +8028,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": {
           "resproxy": {
@@ -7971,6 +8056,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -7993,7 +8079,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": {
           "resproxy": {
@@ -8020,6 +8107,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -8042,7 +8130,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": {
           "resproxy": {
@@ -8069,6 +8158,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -8091,7 +8181,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": {
           "resproxy": {
@@ -8118,6 +8209,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -8140,7 +8232,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": {
           "resproxy": {
@@ -8230,6 +8323,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -8252,7 +8346,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": {
           "is_vpn": true,
@@ -8276,6 +8371,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -8298,7 +8394,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": {
           "is_vpn": true,
@@ -8322,6 +8419,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -8344,7 +8442,8 @@
             "providers_num": 2
           },
           "dcproxy": {},
-          "mobproxy": {}
+          "mobproxy": {},
+          "ispproxy": {}
         },
         "condition": {
           "tor": {
@@ -8381,6 +8480,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -8404,6 +8504,7 @@
           },
           "dcproxy": {},
           "mobproxy": {},
+          "ispproxy": {},
           "is_pubproxy": true,
           "pubproxy": {
             "entry": true,
@@ -8441,6 +8542,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -8464,6 +8566,7 @@
           },
           "dcproxy": {},
           "mobproxy": {},
+          "ispproxy": {},
           "is_pubproxy": true,
           "pubproxy": {
             "entry": true,
@@ -8791,6 +8894,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -8814,6 +8918,7 @@
           },
           "dcproxy": {},
           "mobproxy": {},
+          "ispproxy": {},
           "is_pubproxy": true,
           "pubproxy": {
             "entry": true,
@@ -8853,6 +8958,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -8876,6 +8982,7 @@
           },
           "dcproxy": {},
           "mobproxy": {},
+          "ispproxy": {},
           "is_pubproxy": true,
           "pubproxy": {
             "entry": true,
@@ -8915,6 +9022,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -8938,6 +9046,7 @@
           },
           "dcproxy": {},
           "mobproxy": {},
+          "ispproxy": {},
           "is_pubproxy": true,
           "pubproxy": {
             "entry": true,
@@ -8980,6 +9089,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -9003,6 +9113,7 @@
           },
           "dcproxy": {},
           "mobproxy": {},
+          "ispproxy": {},
           "is_pubproxy": true,
           "pubproxy": {
             "entry": true,
@@ -9042,6 +9153,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -9065,6 +9177,7 @@
           },
           "dcproxy": {},
           "mobproxy": {},
+          "ispproxy": {},
           "is_pubproxy": true,
           "pubproxy": {
             "entry": true,
@@ -9136,6 +9249,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -9159,6 +9273,7 @@
           },
           "dcproxy": {},
           "mobproxy": {},
+          "ispproxy": {},
           "is_pubproxy": true,
           "pubproxy": {
             "entry": true,
@@ -9231,6 +9346,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -9254,6 +9370,7 @@
           },
           "dcproxy": {},
           "mobproxy": {},
+          "ispproxy": {},
           "is_pubproxy": true,
           "pubproxy": {
             "entry": true,
@@ -9328,6 +9445,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -9351,6 +9469,7 @@
           },
           "dcproxy": {},
           "mobproxy": {},
+          "ispproxy": {},
           "is_pubproxy": true,
           "pubproxy": {
             "entry": true,
@@ -9424,6 +9543,7 @@
           "is_resproxy": true,
           "is_dcproxy": false,
           "is_mobproxy": false,
+          "is_ispproxy": false,
           "vpn": {
             "provider": "nordvpn",
             "confidence": "high",
@@ -9447,6 +9567,7 @@
           },
           "dcproxy": {},
           "mobproxy": {},
+          "ispproxy": {},
           "is_pubproxy": true,
           "pubproxy": {
             "entry": true,
@@ -9523,6 +9644,31 @@
           "rpki_status": "valid"
         },
         "cap_reached": true
+      },
+      "condition": {
+        "is_vpn": true
+      },
+      "expect": {
+        "failOpen": {
+          "passes": true,
+          "attached": false
+        },
+        "failClosed": {
+          "passes": false
+        },
+        "log": {
+          "level": "error",
+          "names": "quota_exceeded",
+          "atMostPerSeconds": 60
+        }
+      }
+    },
+    "quotaSpent": {
+      "why": "A key past its organization's quota is refused with a 429 quota_exceeded, without Retry-After and with no answer to carry (every lookup since 2026-12-04, when no API sends cap_reached: true). The middleware treats it as the capped lookup above: the base SDK raised quota_exceeded, so nothing is attached and no condition is evaluated; it fails open unless failClosed refuses; and it is logged at error level, the message naming quota_exceeded, at most once a minute per middleware instance however many requests it refuses. A site whose lookups stopped answering learns of it from this line. A failed lookup that is not quota_exceeded (a 500, a timeout) never writes it.",
+      "status": 429,
+      "headers": {},
+      "body": {
+        "error": "this organization's quota is used until it resets; the Data plan answers on, with every field: https://app.vpndetection.io/billing/plan"
       },
       "condition": {
         "is_vpn": true

@@ -16,7 +16,7 @@ if ( Test::Map::Tube->can('ok_links_bidirectional') ) {
 
   ok_map( Map::Tube::KoelnBonn->new( ), {
               ok_links_bidirectional     => 1,
-              ok_station_names_different => { max_allowed => 10 },
+              ok_station_names_different => { max_allowed => 11 },
               ok_station_names_complete  => { max_allowed => 35 },
           } );
 } else {

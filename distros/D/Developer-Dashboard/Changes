@@ -1,3 +1,12 @@
+6.36  2026-12-04
+
+  - Add d2 of rg support, like d2 of grep (PR #140).
+  - d2 init now degrades with a loud warning when the folder
+    cannot be locked on Windows (PR #143).
+  - Repo tidy-up: the blogs folder, the unreferenced doc files
+    and the four root notes leave the tree, and the blogs
+    exclusions leave dist.ini (PRs #145, #146, #148, #150).
+
 6.35  2026-12-04
 
   - Surface an unlink failure from FileRegistry::remove instead of

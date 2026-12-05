@@ -1,4 +1,12 @@
 Revision history for Mojo-OAuth2
 
+0.002     2026-12-05 00:05:35+01:00 Europe/Brussels
+          - Add explicit dependency on Mojolicious 9.46 and List::Util 1.45
+          - Pick client authentication method automatically
+          - Improve JWKS fetch error handling
+          - Skip authorization header in CONNECT request
+          - Check authentication time when max_age is set
+          - Add issuer to ticket
+
 0.001     2026-12-03 16:19:20+01:00 Europe/Brussels
           - Initial release

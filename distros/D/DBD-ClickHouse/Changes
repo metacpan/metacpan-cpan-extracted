@@ -1,5 +1,24 @@
 Revision history for DBD::ClickHouse
 
+0.12  2026-12-04
+    - Portability fixes from CPAN Testers reports on 0.11.
+    - Windows: POSIX::tzset is not implemented there, so t/05-rowbinary.t
+      died. The RowBinary decoder now declines DateTime/DateTime64 columns
+      in a non-UTC zone when tzset is unavailable, and the statement is
+      re-run as TSV, where the server formats the time.
+    - 32-bit perl without 64-bit integers: the q/Q pack templates do not
+      exist, so t/05-rowbinary.t died, and t/06-coerce.t expected a 64-bit
+      Int64 to be a Perl number. The RowBinary decoder now declines Int64,
+      UInt64, DateTime64 and Decimal64 on such perls (TSV fallback), and
+      t/06 accepts the exact decimal string. t/05 builds its 64-bit sample
+      rows only when the templates exist.
+    - Hosts without zoneinfo data: a named zone such as America/Chicago was
+      silently treated as UTC, so the Chicago checks in t/05 failed. The
+      tests now use the POSIX TZ rule CST6CDT,M3.2.0,M11.1.0, which needs no
+      zoneinfo, and check America/Chicago only when it is usable. The
+      RowBinary decoder checks that a zone can be resolved and otherwise
+      declines, so the statement is re-run as TSV.
+
 0.11  2026-12-01
     - First release to CPAN (0.02 and 0.10 were never published).
     - Added AI_POLICY.md and an AI disclosure in the POD: written with AI

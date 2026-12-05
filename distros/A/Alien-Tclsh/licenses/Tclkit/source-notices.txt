@@ -1,0 +1,138 @@
+Copyright and license comments extracted verbatim from the BAWT source archive.
+Includes platform-specific source and some files not used in the distributed builds.
+
+=== Tclkit/TclVfs/generic/vfs.c ===
+/* 
+ * vfs.c --
+ *
+ *	This file contains the implementation of the Vfs extension
+ *	to Tcl.  It provides a script level interface to Tcl's 
+ *	virtual file system support, and therefore allows 
+ *	vfs's to be implemented in Tcl.
+ *	
+ *	Some of this file could be used as a basis for a hard-coded
+ *	vfs implemented in C (e.g. a zipvfs).
+ *	
+ *	The code is thread-safe.  Although under normal use only
+ *	one interpreter will be used to add/remove mounts and volumes,
+ *	it does cope with multiple interpreters in multiple threads.
+ *	
+ * Copyright (c) 2001-2004 Vince Darley.
+ * Copyright (c) 2006 ActiveState Software Inc.
+ * 
+ * See the file "license.terms" for information on usage and redistribution
+ * of this file, and for a DISCLAIMER OF ALL WARRANTIES.
+ */
+
+=== Tclkit/TclVfs/http2.6/http.tcl ===
+# http.tcl --
+#
+#	Client-side HTTP for GET, POST, and HEAD commands. These routines can
+#	be used in untrusted code that uses the Safesock security policy. These
+#	procedures use a callback interface to avoid using vwait, which is not
+#	defined in the safe base.
+#
+# See the file "license.terms" for information on usage and redistribution of
+# this file, and for a DISCLAIMER OF ALL WARRANTIES.
+#
+# RCS: @(#) $Id: source-notices.txt,v 1.1 2026/12/05 10:05:27 root Exp $
+
+
+=== Tclkit/TclVfs/library/mk4vfs.tcl ===
+# mk4vfs.tcl -- Mk4tcl Virtual File System driver
+# Copyright (C) 1997-2003 Sensus Consulting Ltd. All Rights Reserved.
+# Matt Newman <matt@sensus.org> and Jean-Claude Wippler <jcw@equi4.com>
+#
+# $Id: source-notices.txt,v 1.1 2026/12/05 10:05:27 root Exp $
+#
+# 05apr02 jcw	1.3	fixed append mode & close,
+#			privatized memchan_handler
+#			added zip, crc back in
+# 28apr02 jcw	1.4	reorged memchan and pkg dependencies
+# 22jun02 jcw	1.5	fixed recursive dir deletion
+# 16oct02 jcw	1.6	fixed periodic commit once a change is made
+# 20jan03 jcw	1.7	streamed zlib decompress mode, reduces memory usage
+# 01feb03 jcw	1.8	fix mounting a symlink, cleanup mount/unmount procs
+# 04feb03 jcw	1.8	whoops, restored vfs::mk4::Unmount logic
+# 17mar03 jcw	1.9	start with mode translucent or readwrite
+# 18oct05 jcw	1.10	add fallback to MK Compatible Lite driver (vfs::mkcl)
+
+
+=== Tclkit/TclVfs/win/nmakehlp.c ===
+/*
+ * ----------------------------------------------------------------------------
+ * nmakehlp.c --
+ *
+ *	This is used to fix limitations within nmake and the environment.
+ *
+ * Copyright (c) 2002 by David Gravereaux.
+ * Copyright (c) 2006 by Pat Thoyts
+ *
+ * See the file "license.terms" for information on usage and redistribution of
+ * this file, and for a DISCLAIMER OF ALL WARRANTIES.
+ *
+ * ----------------------------------------------------------------------------
+ * RCS: @(#) $Id: source-notices.txt,v 1.1 2026/12/05 10:05:27 root Exp $
+ * ----------------------------------------------------------------------------
+ */
+
+=== Tclkit/TclVfs/win/tclvfs.rc ===
+// tclvfs.rc - Copyright (C) 2008 Pat Thoyts <patthoyts@users.sf.net>
+//
+// Note: the version numbers in here are all provided from the makefile.
+//       No editing required.
+//
+// $Id: source-notices.txt,v 1.1 2026/12/05 10:05:27 root Exp $
+
+
+=== Tclkit/kbskit/generic/kitInit.c ===
+/* 
+ * tclAppInit.c --
+ *
+ *  Provides a default version of the main program and Tcl_AppInit
+ *  procedure for Tcl applications (without Tk).  Note that this
+ *  program must be built in Win32 console mode to work properly.
+ *
+ * Copyright (c) 1996-1997 by Sun Microsystems, Inc.
+ * Copyright (c) 1998-1999 by Scriptics Corporation.
+ * Copyright (c) 2000-2006 Jean-Claude Wippler <jcw@equi4.com>
+ * Copyright (c) 2003-2006 ActiveState Software Inc.
+ * Copyright (c) 2007-2008 Pat Thoyts <patthoyts@users.sourceforge.net>
+ *
+ * See the file "license.terms" for information on usage and redistribution
+ * of this file, and for a DISCLAIMER OF ALL WARRANTIES.
+ *
+ * RCS: @(#) $Id: source-notices.txt,v 1.1 2026/12/05 10:05:27 root Exp $
+ */
+
+=== Tclkit/kbskit/generic/rechan.c ===
+/* Written by Matt Newman and Jean-Claude Wippler, as part of Tclkit.
+ * March 2003 - placed in the public domain by the authors.
+ *
+ * Reflecting channel interface
+ */
+
+=== Tclkit/kbskit/generic/zlib.c ===
+/* Written by Jean-Claude Wippler, as part of Tclkit.
+ * March 2003 - placed in the public domain by the author.
+ *
+ * Interface to the "zlib" compression library
+ */
+
+=== Tclkit/vqtcl/win/nmakehlp.c ===
+/*
+ * ----------------------------------------------------------------------------
+ * nmakehlp.c --
+ *
+ *	This is used to fix limitations within nmake and the environment.
+ *
+ * Copyright (c) 2002 by David Gravereaux.
+ * Copyright (c) 2006 by Pat Thoyts
+ *
+ * See the file "license.terms" for information on usage and redistribution of
+ * this file, and for a DISCLAIMER OF ALL WARRANTIES.
+ *
+ * ----------------------------------------------------------------------------
+ * RCS: @(#) $Id: source-notices.txt,v 1.1 2026/12/05 10:05:27 root Exp $
+ * ----------------------------------------------------------------------------
+ */

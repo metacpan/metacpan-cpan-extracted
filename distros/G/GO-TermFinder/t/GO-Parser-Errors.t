@@ -47,6 +47,7 @@ name: Broken term
 namespace: biological_process
 OBO
 
+is(scalar $obo_class->new(), undef, 'OBO construction without a source returns undef');
 rejects('Missing ontology', sub { $obo_class->new(ontologyFile => $missing, aspect => 'P') }, qr/does not exist/);
 rejects('Directory as ontology', sub { $obo_class->new(ontologyFile => $directory, aspect => 'P') }, qr/is a directory/);
 SKIP: {

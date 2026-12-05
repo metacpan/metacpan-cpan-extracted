@@ -1,2 +1,5 @@
-0.01 2018-12-31
+0.02 2026-12-04
+    * Add ->lowlight_cb to allow for escaping not-highlighted parts of the
+      string.
+0.01 2026-11-06
     * Released on an unsuspecting world

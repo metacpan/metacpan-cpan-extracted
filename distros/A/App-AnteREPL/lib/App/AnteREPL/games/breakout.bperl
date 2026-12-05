@@ -1,0 +1,74 @@
+# PERL ANTE REPL V0.1
+10 # An original brick-breaker for AnteREPL.
+20 # Inspired by Saif Ahmed (SAIFTYNET)'s PerlayStation Breakout and Term::Graille.
+30 # https://blogs.perl.org/users/saif/2023/01/my-family-and-other-fish.html
+40 # Arrow keys move. Space launches. P pauses. Ctrl-C stops. Esc ends.
+50 our ($ball, $paddle, $bricks, $score, $lives, $paused, $launched, $round);
+60 my ($width, $height) = (34, 22);
+70 ($paddle, $score, $lives, $paused, $launched, $round) = (14, 0, 3, 0, 0, 0);
+80 my $reset_ball = sub {
+90     $launched = 0;
+100     $ball = { x => $paddle + 2, y => 19, vx => 1, vy => -1 };
+110 };
+120 my $build_wall = sub {
+130     ++$round;
+140     $bricks = {};
+150     for my $y (2 .. 6) {
+160         for my $x (2 .. 31) {
+170             next if ($x + $y * $round) % 6 == 0;
+180             $bricks->{"$x,$y"} = 1 + (($x + $y + $round) % 5 == 0);
+190         }
+200     }
+210 };
+220 $reset_ball->();
+230 $build_wall->();
+240 App::AnteREPL::Game->start(
+250     width => $width, height => $height,
+260     legend => 'Arrows Move  Space Launch  P Pause  Ctrl-C RUN/STOP  Esc End',
+270     tick => sub {
+280         my ($keys) = @_;
+290         for my $key (@$keys) {
+300             $paused = !$paused if lc($key) eq 'p';
+310             next if $paused || !$lives;
+320             --$paddle if $key eq 'LEFT' && $paddle > 1;
+330             ++$paddle if $key eq 'RIGHT' && $paddle < 28;
+340             $launched = 1 if $key eq ' ';
+350         }
+360         return 1 if $paused || !$lives;
+370         if (!$launched) { $ball->{x} = $paddle + 2; return 1 }
+380         my ($x, $y, $vx, $vy) = @{$ball}{qw(x y vx vy)};
+390         $vx = -$vx if $x + $vx <= 0 || $x + $vx >= $width - 1;
+400         $vy = -$vy if $y + $vy <= 0;
+410         my $next_x = $x + $vx;
+420         my $next_y = $y + $vy;
+430         if ($vy > 0 && $next_y == 20 && $next_x >= $paddle && $next_x < $paddle + 5) {
+440             $vy = -1;
+450         }
+460         if ($bricks->{"$next_x,$next_y"}) {
+470             if (--$bricks->{"$next_x,$next_y"} == 0) {
+480                 delete $bricks->{"$next_x,$next_y"};
+490                 $score += 10;
+500             }
+510             $vy = -$vy;
+520         }
+530         @{$ball}{qw(x y vx vy)} = ($x + $vx, $y + $vy, $vx, $vy);
+540         if ($ball->{y} >= $height) { --$lives; $reset_ball->() }
+550         if (!keys %$bricks) { $build_wall->(); $reset_ball->() }
+560         return 1;
+570     },
+580     draw => sub {
+590         my ($frame) = @_;
+600         my $status = !$lives ? '  GAME OVER' : $paused ? '  PAUSED' : '';
+610         $frame->hud("Breakout $score  Lives $lives  Wall $round$status");
+620         for my $cell (keys %$bricks) {
+630             my ($x, $y) = split /,/, $cell;
+640             $frame->tile($x, $y, $bricks->{$cell} == 2 ? 15 : 3);
+650         }
+660         for my $y (0 .. $height - 1) {
+670             $frame->tile(0, $y, 5);
+680             $frame->tile($width - 1, $y, 10);
+690         }
+700         $frame->tile($_, 20, 3) for $paddle .. $paddle + 4;
+710         $frame->tile($ball->{x}, $ball->{y}, 9) if $lives;
+720     },
+730 );

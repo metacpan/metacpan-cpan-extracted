@@ -62,6 +62,20 @@ my $repodir= File::Temp->newdir(CLEANUP => $ENV{TEST_CPAN_MIRROR_INGIT_CLEANUP} 
 my $git_repo= Git::Raw::Repository->init($repodir, 1);
 my $cpan_repo= CPAN::InGit->new(repo => $git_repo);
 
+subtest scan_skips_pod => sub {
+   my $archive= make_archive(
+      'Scan-1.0/lib/Scan.pm'   => "package Scan;\n=head1 X\n\npackage Scan::InPod;\n=cut\npackage Scan::After;\n1;\n",
+      'Scan-1.0/lib/Open.pm'   => "package Scan::Open;\n=head1 X\n\npackage Scan::Unterminated;\n",
+      # Formerly quadratic: each line beginning with '=' searched to the end for a '=cut' line
+      'Scan-1.0/lib/Slow.pm'   => "package Scan::Slow;\n".("=a\n" x 50_000)."x=cut\npackage Scan::InSlowPod;\n",
+   );
+   my $start= time;
+   my $dist= CPAN::InGit::DistTree->new_from_archive(parent => $cpan_repo, filename => 'A/AU/AUTHOR/Scan-1.0.tar.gz', data => \$archive);
+   is( [ sort keys %{ $dist->provides } ], [qw( Scan Scan::After Scan::Open Scan::Slow )],
+      'packages in POD are ignored, and POD without =cut extends to the end of the file' );
+   ok( time - $start < 10, 'scanning many lines that look like POD is fast' );
+};
+
 subtest new_from_archive => sub {
    my $dist= CPAN::InGit::DistTree->new_from_archive(parent => $cpan_repo, filename => $new_path, data => \$new_archive);
    is( $dist->name, 'Example-1.02', 'name' );
@@ -92,10 +106,10 @@ subtest new_from_archive => sub {
    is( ($bare->changes_file)[0], 'NEWS.md', 'changes_file by another name' );
 
    my $unsafe= CPAN::InGit::DistTree->new_from_archive(parent => $cpan_repo, filename => 'Link-1.tar.gz',
-      data => \make_archive('Link-1/a' => 'a', 'Link-1/out' => { link => '../../etc/passwd' }));
+      data => \make_archive('Link-1/a' => 'a', 'Link-1/out' => { link => '../../outside' }));
    like( dies { $unsafe->check_symlinks }, qr/Unsafe symlink 'out'/, 'symlink escaping the distribution' );
    for (
-      [ 'Unsafe archive path'       => 'X-1/../../evil' => 'x' ],
+      [ 'Unsafe archive path'       => 'X-1/../../escaped' => 'x' ],
       [ 'Unsafe archive path'       => 'X-1/.git/config' => 'x' ],
    ) {
       my ($err, @files)= @$_;
@@ -127,7 +141,7 @@ subtest archive_tree => sub {
       }, 'get_dist' );
    {
       no warnings 'redefine';
-      local *CPAN::InGit::DistTree::_read_tar= sub { die 'unpacked again' };
+      local *CPAN::InGit::MutableTree::import_from_archive= sub { die 'unpacked again' };
       is( $source->get_dist($new_path)->tree->id, $dist->tree->id, 'second get_dist uses the cache' );
       # a different object, as another process would have
       my $again= CPAN::InGit->new(repo => "$repodir")->get_archive_tree('source')->get_dist($new_path);
@@ -153,6 +167,28 @@ subtest archive_tree => sub {
       [ { path => 'lib/Example.pm', status => 'modified', additions => 1, deletions => 1, binary => 0,
           old_id => T, new_id => T, old_mode => 0100644, new_mode => 0100644 } ],
       'diff between an archive and an unpacked dist of the main repo' );
+};
+
+subtest refused_archive_cache => sub {
+   my $path= 'A/AU/AUTHOR/Big-1.0.tar.gz';
+   my $source= $cpan_repo->create_archive_tree('big');
+   $source->set_path("authors/id/$path", \make_archive('Big-1.0/README' => 'x' x 1000));
+   $source->commit('Add Big');
+   my $refused= object { prop blessed => 'CPAN::InGit::ArchiveLimit'; call limit => 'max_file_size'; call value => 999; };
+   local $CPAN::InGit::MutableTree::archive_limits{max_file_size}= 999;
+   is( dies { $source->get_dist($path) }, $refused, 'refused by the limit' );
+   {
+      no warnings 'redefine';
+      local *CPAN::InGit::MutableTree::import_from_archive= sub { die 'unpacked again' };
+      is( dies { $source->get_dist($path) }, $refused, 'refusal is cached' );
+      my $blob_id= $source->get_path("authors/id/$path")->[0]->id;
+      is( dies { CPAN::InGit->new(repo => "$repodir")->cached_dist_tree("blob/$blob_id") }, $refused,
+         'refusal is shared, and reported by a lookup without a builder' );
+      $CPAN::InGit::MutableTree::archive_limits{max_file_size}= 500;
+      is( dies { $source->get_dist($path) }, $refused, 'still refused under a lower limit' );
+   }
+   $CPAN::InGit::MutableTree::archive_limits{max_file_size}= 1000;
+   is( $source->get_dist($path), object { call [ get_path => 'README' ] => T }, 'unpacked once the limit is raised' );
 };
 
 subtest compare => sub {
@@ -305,6 +341,27 @@ subtest mirror_fetch => sub {
    is( \@fetched, [ "authors/id/$new_path", 'authors/id/A/AU/AUTHOR/Example-9.tar.gz' ], 'downloaded once' );
    is( $mirror->has_changes, F, 'nothing added to the mirror' );
    is( $mirror->dist_storage($new_path), undef, 'archive not stored in the mirror' );
+
+   # A branch with the same upstream_url but another upstream_backup_url (from which this stub
+   # serves different content) must not supply the cached tree of the first branch
+   my $other_archive= make_archive('Example-1.00/lib/Example.pm' => "package Example; # other\n1;\n");
+   local *CPAN::InGit::MirrorTree::fetch_upstream_file= sub ($tree, $path, %options) {
+      push @fetched, $tree->name;
+      return ($tree->upstream_backup_url // '') =~ /other/? \$other_archive : \$old_archive;
+   };
+   for (['other', 'http://other.invalid/'], ['same', undef]) {
+      my $t= $cpan_repo->create_archive_tree($_->[0], upstream_url => 'http://upstream.invalid');
+      $t->upstream_backup_url($_->[1]);
+      $t->write_config;
+      $t->commit('Set backup') if $t->has_changes;
+   }
+   @fetched= ();
+   like( $cpan_repo->get_archive_tree('other')->get_dist($old_path, fetch => 1)->get_path('lib/Example.pm')->[0]->content,
+      qr/# other/, 'other backup' );
+   unlike( $mirror->get_dist($old_path, fetch => 1)->get_path('lib/Example.pm')->[0]->content,
+      qr/# other/, 'is not used for the first mirror' );
+   ok( $cpan_repo->get_archive_tree('same')->get_dist($old_path, fetch => 1), 'same upstreams' );
+   is( \@fetched, [ 'other', 'mirror' ], 'share the cache' );
 };
 
 subtest cpangit_diff => sub {

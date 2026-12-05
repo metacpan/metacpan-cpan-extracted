@@ -1,3 +1,4 @@
+use v5.36;
 use ExtUtils::MakeMaker 6.64;
 use strict;
 use warnings;
@@ -8,6 +9,10 @@ WriteMakefile(
     ABSTRACT     => 'Gene Ontology enrichment analysis and utilities',
     AUTHOR       => 'Gavin Sherlock <gsherloc@stanford.edu>',
     LICENSE      => 'mit',
+    MIN_PERL_VERSION => '5.036',
+
+    # Keep macOS PAX extension records out of CPAN source archives.
+    dist => { TARFLAGS => '--format=ustar -cvf' },
 
     PREREQ_PM => {
         'Storable' => 0,

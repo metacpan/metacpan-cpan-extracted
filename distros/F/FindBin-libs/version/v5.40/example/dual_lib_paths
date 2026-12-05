@@ -1,4 +1,4 @@
-#!/bin/env perl
+#!/usr/bin/env perl
 ########################################################################
 # Call FindBin::libs twice -- once with abspath, once with noabspath --
 # to collect lib dirs from both the physical and logical trees.

@@ -6,11 +6,15 @@ use Archive::Tar;
 use File::Temp;
 use IO::Compress::Gzip qw(gzip $GzipError);
 use IO::Compress::Zip qw(zip $ZipError);
+use IO::Uncompress::Gunzip qw(gunzip $GunzipError);
 use Test::Mojo;
 use Mojo::Server::PSGI;
 use Time::Piece;
 use CPAN::InGit;
 use CPAN::InGit::Server;
+
+# Several tests use mirrors whose upstream refuses connections, so a fetch is an error (500)
+CPAN::InGit->update_allowed_upstreams('+http://127.0.0.1:1/');
 use Git::Raw;
 use v5.36;
 
@@ -148,7 +152,13 @@ subtest all_branches => sub {
       ->text_is('#index-updated', '2025 Nov 19')
       ->attr_is('#index-updated', title => '2025-11-19 23:29:01')
       ->element_count_is('#module-rows tr', 9)
-      ->element_exists('a[href="/~branch/test/authors/id/M/MS/MSCHWERN/AAAAAAAAA-1.01.tar.gz/"]');
+      ->attr_is('main', 'data-browse-dists', 'false')
+      ->element_exists('a[href="/~branch/test/authors/id/M/MS/MSCHWERN/AAAAAAAAA-1.01.tar.gz"]');
+   # Browsing distributions is not enabled by default
+   for my $view ('', 'META.yml', '~changes', '~meta', '~diff?to=M/MS/MSCHWERN/AAAAAAAAA-1.01.tar.gz') {
+      $t->get_ok("/test/authors/id/M/MS/MSCHWERN/AAAAAAAAA-1.01.tar.gz/$view")->status_is(404)
+         ->content_is('Browsing distributions is not enabled');
+   }
    $t->get_ok('/test/modules/')->status_is(200)->json_is('/complete', JSON::PP::true)
       ->json_is('/next_after', undef)->json_is('/previous_before', undef);
    for my $filter ('a1Z', 'cEeJaY', '0.04', '[.*', 'not-present') {
@@ -257,8 +267,17 @@ END
    $pinned->commit('Pinned branch', create_branch => 'pinned');
 
    my $t= Test::Mojo->new('Mojolicious');
-   CPAN::InGit::Server->mount($t->app->routes->any('/pan'), $cpan_repo, app => $t->app, module_index_max_rows => 3);
-   $t->get_ok('/pan/pinned/')->status_is(200)->text_is('thead th:nth-child(3)', 'Src. Ver.')
+   my $plain= Test::Mojo->new('Mojolicious');
+   CPAN::InGit::Server->mount($plain->app->routes->any('/pan'), $cpan_repo, app => $plain->app);
+   $plain->get_ok('/pan/pinned/')->status_is(200)
+      ->text_like('tbody tr:nth-child(1) .source-version', qr/\A\s*2\.00\s*\z/)
+      ->element_count_is('.source-version a', 0);
+   $plain->get_ok('/pan/pinned/modules/')->status_is(200)->json_is('/modules/0/source_version', '2.00');
+   ok( !grep(exists $_->{review_url}, $plain->tx->res->json->{modules}->@*), 'no review links without browse_dists' );
+
+   CPAN::InGit::Server->mount($t->app->routes->any('/pan'), $cpan_repo, app => $t->app,
+      module_index_max_rows => 3, browse_dists => 1);
+   $t->get_ok('/pan/pinned/')->attr_is('main', 'data-browse-dists', 'true')->status_is(200)->text_is('thead th:nth-child(3)', 'Src. Ver.')
       ->text_is('a.source-branch[href="/pan/~branch/source~newer/"] .source-name b', 'source/newer')
       ->element_exists('a.source-branch[href="/pan/~branch/source~older/"]')
       ->attr_is('a.source-branch[href="/pan/~branch/source~newer/"] .source-index-updated', title => '2025-11-20 11:00:00')
@@ -329,7 +348,7 @@ END
    # Browsing the files of a distribution, which are found without the wrapper directory
    {
       no warnings 'redefine';
-      local *CPAN::InGit::DistTree::_read_tar= sub { die 'Unexpected archive re-extraction' };
+      local *CPAN::InGit::MutableTree::import_from_archive= sub { die 'Unexpected archive re-extraction' };
       $t->get_ok("$source_archive/lib/Example.pm")->status_is(200)->content_is("package Example;\n");
       $t->get_ok("$source_archive/")->status_is(200);
    }
@@ -389,7 +408,7 @@ END
 
    my $fixed= Test::Mojo->new('Mojolicious');
    CPAN::InGit::Server->mount($fixed->app->routes->any('/mirror'), $cpan_repo,
-      archive_tree => $cpan_repo->get_archive_tree('pinned'));
+      archive_tree => $cpan_repo->get_archive_tree('pinned'), browse_dists => 1);
    $fixed->get_ok('/mirror/')->status_is(200)
       ->element_exists('a.source-branch[href="https://example.test/source/"]');
    $fixed->get_ok($fixed->tx->res->dom->at('.source-version a')->attr('href'))->status_is(200)
@@ -457,7 +476,8 @@ subtest index_variants => sub {
    $mtree->set_path('cpan_ingit.json', \'{}');
    my $commit= $mtree->commit('Exactly 500 modules', create_branch => 'exact');
    my $t= Test::Mojo->new('Mojolicious');
-   CPAN::InGit::Server->mount($t->app->routes->any('/'), $cpan_repo, app => $t->app);
+   CPAN::InGit::Server->mount($t->app->routes->any('/'), $cpan_repo, app => $t->app,
+      serve_tags => 1, serve_commits => 1);
    $t->get_ok('/exact/modules/')->status_is(200)->json_is('/complete', JSON::PP::true)
       ->json_is('/next_after', undef)->json_is('/modules/499/name', 'Exact::M0500');
    $t->get_ok('/exact/')->status_is(200)->element_exists('#load-more[hidden]');
@@ -486,7 +506,7 @@ subtest index_variants => sub {
    # repo_web_url links the commit ID to the web interface of the repository
    for (['https://git.example/me/pan/', 'https://git.example/me/pan/commit/%s'],
         ['https://git.example/cgit/pan/commit/?id={commit}', 'https://git.example/cgit/pan/commit/?id=%s'],
-        ['javascript:alert(1)', undef],
+        ['javascript:void(0)', undef],
         ['https://git.example/me/pan', 'https://git.example/me/pan/commit/%s', 'https://git.example/me/pan/tree/web'],
    ) {
       my ($config, $expect, $branch_url)= @$_;
@@ -530,6 +550,133 @@ subtest endpoint_names => sub {
       ->element_exists('script[src="/~static/archive_tree_index.js"]');
    $root->get_ok('/public/modules/')->status_is(200)->json_is('/modules', []);
    $root->get_ok('/~static/archive_tree_index.js')->status_is(200);
+};
+
+subtest unsafe_author_paths => sub {
+   my $dir= File::Temp->newdir;
+   my $repo= CPAN::InGit->new(repo => Git::Raw::Repository->init($dir, 1));
+   # A mirror whose upstream refuses connections, so a fetch would be a 500 instead of a 404
+   my $mtree= CPAN::InGit::MutableTree->new(parent => $repo);
+   $mtree->set_path('cpan_ingit.json', \'{"upstream_url":"http://127.0.0.1:1/","autofetch":1,"package_details_max_age":1e9}');
+   $mtree->set_path('modules/02packages.details.txt', \$package_details_txt);
+   $mtree->commit('Unreachable mirror', create_branch => 'mirror');
+   my $t= Test::Mojo->new('Mojolicious');
+   CPAN::InGit::Server->mount($t->app->routes->any('/'), $repo, app => $t->app);
+   $t->get_ok('/mirror/authors/id/A/%2e%2e/%2e%2e/%2e%2e/x')->status_is(404);
+   $t->get_ok('/mirror/authors/id/A/AB/.git/config')->status_is(404);
+   # Only plain file names are appended to the upstream URL
+   $t->get_ok('/mirror/authors/id/A/AB/ABC/Foo-1.0.tar.gz')->status_is(500, 'a plain name is fetched');
+   for my $path ('A/%252e%252e/%252e%252e/x', 'A/AB/ABC/x%3Fq=1', 'A/AB/ABC/x%23y', 'A/AB/ABC/x;y', 'A/AB/ABC/x%25', 'A/AB/ABC/x%20y') {
+      $t->get_ok("/mirror/authors/id/$path")->status_is(404)
+         ->content_type_like(qr{^text/plain})->header_is('X-Content-Type-Options', 'nosniff');
+   }
+   my $mirror= $repo->get_archive_tree('mirror');
+   like( dies { $mirror->fetch_upstream_file('authors/id/A/AB/ABC/x?y') }, qr/unsupported characters/,
+      'fetch_upstream_file refuses the path' );
+   is( $mirror->fetch_upstream_file('authors/id/A/AB/ABC/x?y', undef_if_404 => 1), undef,
+      'or reports it missing' );
+
+   # Error messages which repeat the request are not HTML
+   my $plain= CPAN::InGit::MutableTree->new(parent => $repo);
+   $plain->set_path('cpan_ingit.json', \'{}');
+   $plain->set_path('modules/02packages.details.txt', \$package_details_txt);
+   $plain->set_path('authors/id/A/AB/ABC/a"b; filename=x.html', \'<b>quoted</b>');
+   $plain->set_path("authors/id/A/AB/ABC/Caf\x{e9}-1.0.tar.gz", \'archive');
+   $plain->set_path('authors/id/A/AB/ABC/Plain-1.0.meta', \'{}');
+   $plain->commit('Plain archive', create_branch => 'plain');
+   my $browse= Test::Mojo->new('Mojolicious');
+   CPAN::InGit::Server->mount($browse->app->routes->any('/'), $repo, app => $browse->app, browse_dists => 1);
+
+   # Downloads are attachments with safely quoted names, and never a type a browser renders
+   $browse->get_ok('/plain/authors/id/A/AB/ABC/a%22b%3B%20filename=x.html')->status_is(200)
+      ->header_is('Content-Disposition', q{attachment; filename="a_b__filename=x.html"; filename*=UTF-8''a%22b%3B%20filename%3Dx.html})
+      ->content_type_is('application/octet-stream')->header_is('X-Content-Type-Options', 'nosniff')
+      ->content_is('<b>quoted</b>');
+   $browse->get_ok('/plain/authors/id/A/AB/ABC/a%22b%3B%20filename=x.html.gz')->status_is(200)
+      ->header_is('Content-Disposition', q{attachment; filename="a_b__filename=x.html.gz"; filename*=UTF-8''a%22b%3B%20filename%3Dx.html.gz})
+      ->content_type_is('application/gzip');
+   $browse->get_ok('/plain/authors/id/A/AB/ABC/Caf%C3%A9-1.0.tar.gz')->status_is(200)
+      ->header_is('Content-Disposition', q{attachment; filename="Caf_-1.0.tar.gz"; filename*=UTF-8''Caf%C3%A9-1.0.tar.gz})
+      ->content_type_is('application/gzip');
+   $browse->get_ok('/plain/authors/id/A/AB/ABC/Plain-1.0.meta')->status_is(200)
+      ->header_is('Content-Disposition', 'attachment; filename="Plain-1.0.meta"')
+      ->content_type_is('application/octet-stream');
+   $browse->get_ok('/plain/authors/id/%3Cb%3Emarkup%3C/b%3E/Foo-1.tar.gz/~diff?to=A/AB/ABC/Foo-2.tar.gz&as=x')
+      ->status_is(404)->content_like(qr{<b>markup</b>})
+      ->content_type_like(qr{^text/plain})->header_is('X-Content-Type-Options', 'nosniff');
+};
+
+subtest unlisted_upstream => sub {
+   is( [ grep /127\.0\.0\.1/, @CPAN::InGit::allowed_upstreams ], [ 'http://127.0.0.1:1/' ],
+      'this test file allows only its unreachable upstream besides the defaults' );
+   my $dir= File::Temp->newdir;
+   my $repo= CPAN::InGit->new(repo => Git::Raw::Repository->init($dir, 1));
+   my $mtree= CPAN::InGit::MutableTree->new(parent => $repo);
+   $mtree->set_path('cpan_ingit.json', \'{"upstream_url":"http://upstream.invalid/cpan/","upstream_backup_url":"http://backup.invalid/cpan/","autofetch":1,"package_details_max_age":1e9}');
+   $mtree->set_path('modules/02packages.details.txt', \$package_details_txt);
+   $mtree->set_path('authors/id/A/AB/ABC/Committed-1.0.tar.gz', \'Committed');
+   $mtree->commit('Mirror of an unlisted upstream', create_branch => 'unlisted');
+   my @fetched;
+   no warnings 'redefine';
+   local *CPAN::InGit::MirrorTree::fetch_upstream_file= sub ($tree, $path, %opts) { push @fetched, $path; \'Fetched' };
+   my @warnings;
+   Log::Any::Adapter->set({ lexically => \my $guard }, 'Capture', text => \@warnings, log_level => 'warning');
+   for my $single (0, 1) {
+      my $t= Test::Mojo->new('Mojolicious');
+      CPAN::InGit::Server->mount($t->app->routes->any('/'), $repo, app => $t->app,
+         $single? (archive_tree => $repo->get_archive_tree('unlisted')) : ());
+      my $base= $single? '' : '/unlisted';
+      $t->get_ok("$base/authors/id/A/AB/ABC/Committed-1.0.tar.gz")->status_is(200)->content_is('Committed');
+      $t->get_ok("$base/authors/id/A/AB/ABC/Missing-1.0.tar.gz")->status_is(404);
+      $t->get_ok("$base/modules/02packages.details.txt")->status_is(200);
+   }
+   is( \@fetched, [], 'nothing fetched from an upstream which is not allowed' );
+   like( join("\n", @warnings), qr/Disabling autofetch of tree 'unlisted'.*upstream\.invalid/, 'warns about the upstream' );
+   like( join("\n", @warnings), qr/Ignoring upstream_backup_url/, 'and the backup upstream' );
+
+   # The person running the server can allow it
+   $repo->update_allowed_upstreams('+http://upstream.invalid/cpan/');
+   my $t= Test::Mojo->new('Mojolicious');
+   CPAN::InGit::Server->mount($t->app->routes->any('/'), $repo, app => $t->app);
+   $t->get_ok('/unlisted/authors/id/A/AB/ABC/Missing-1.0.tar.gz')->status_is(200)->content_is('Fetched');
+   is( \@fetched, [ 'authors/id/A/AB/ABC/Missing-1.0.tar.gz' ], 'fetched from the allowed upstream' );
+};
+
+subtest checked_out_branch => sub {
+   # The server never reads the index or writes the working directory of the checked-out branch
+   my $dir= File::Temp->newdir;
+   my $git_repo= Git::Raw::Repository->init($dir, 0);
+   my $repo= CPAN::InGit->new(repo => $git_repo);
+   my $mtree= CPAN::InGit::MutableTree->new(parent => $repo);
+   $mtree->set_path('cpan_ingit.json', \'{"upstream_url":"http://127.0.0.1:1/","autofetch":1,"package_details_max_age":1e9}');
+   $mtree->set_path('modules/02packages.details.txt', \$package_details_txt);
+   my $commit= $mtree->commit('Mirror', create_branch => 'main');
+   $git_repo->head($mtree->branch);
+   my $index= $git_repo->index;
+   $index->read_tree($commit->tree);
+   $index->write;
+   $git_repo->checkout($commit->tree, { checkout_strategy => { force => 1 } });
+   # Uncommitted work staged in the index
+   mkfile("$dir/modules/02packages.details.txt", "Staged change\n");
+   $index->add('modules/02packages.details.txt');
+   $index->write;
+   ok( $repo->get_archive_tree('main')->use_workdir, 'the checked-out branch normally uses the workdir' );
+   ok( !$repo->get_archive_tree('main', use_workdir => 0)->use_workdir, 'unless use_workdir => 0' );
+
+   no warnings 'redefine';
+   local *CPAN::InGit::MirrorTree::fetch_upstream_file= sub { \'Fetched content' };
+   my $t= Test::Mojo->new('Mojolicious');
+   CPAN::InGit::Server->mount($t->app->routes->any('/'), $repo, app => $t->app);
+   $t->get_ok('/main/modules/02packages.details.txt')->status_is(200)->content_is($package_details_txt);
+   $t->get_ok('/main/authors/id/A/AB/ABC/Fetched-1.0.tar.gz')->status_is(200)->content_is('Fetched content');
+   ok( !-e "$dir/authors", 'nothing written to the working directory' );
+   my $reopened= Git::Raw::Repository->open("$dir");
+   ok( !$reopened->index->find('authors/id/A/AB/ABC/Fetched-1.0.tar.gz'), 'nothing staged in the index' );
+   is( $reopened->index->find('modules/02packages.details.txt')->blob->content, "Staged change\n", 'staged work untouched' );
+
+   like( dies { CPAN::InGit::Server->mount(Mojolicious->new->routes->any('/'), $repo,
+         archive_tree => $repo->get_archive_tree('main')) },
+      qr/working directory/, 'a single-tree mount refuses a tree using the working directory' );
 };
 
 subtest branch_path_prefixes => sub {
@@ -576,6 +723,23 @@ subtest branch_path_prefixes => sub {
    $t->get_ok('/pan/HEAD/modules/')->status_is(200)->json_is('/complete', JSON::PP::true);
    $t->get_ok('/pan/~branch/HEAD~modules/')->status_is(200)->text_is('h1', 'HEAD/modules');
    $t->get_ok('/pan/HEAD/not-a-resource/')->status_is(404);
+
+   # Friendly names are tried up to 16 components deep
+   my $deep16= join '/', map "p$_", 1..16;
+   my $deep17= join '/', map "q$_", 1..17;
+   $repo->git_repo->branch($_, $commit) for $deep16, $deep17;
+   $t->get_ok("/pan/$deep16/")->status_is(200)->text_is('h1', $deep16);
+   $t->get_ok("/pan/$deep17/")->status_is(404);
+   $t->get_ok("/pan/~branch/".($deep17 =~ tr{/}{~}r)."/")->status_is(200)->text_is('h1', $deep17,
+      'explicit name has no limit');
+   my $lookups= 0;
+   {
+      no warnings 'redefine';
+      my $orig= \&Git::Raw::Branch::lookup;
+      local *Git::Raw::Branch::lookup= sub { ++$lookups; goto $orig };
+      $t->get_ok('/pan/'.join('/', ('x') x 3000).'/')->status_is(404);
+   }
+   ok( $lookups <= 16, "a long path costs at most 16 lookups ($lookups)" );
 };
 
 subtest explicit_tree_names => sub {
@@ -594,7 +758,8 @@ subtest explicit_tree_names => sub {
    my $cache= {};
    my $t= Test::Mojo->new('Mojolicious');
    $t->app->routes->get('/other')->to(cb => sub($c) { $c->render(text => 'Other route') });
-   CPAN::InGit::Server->mount($t->app->routes->any('/pan'), $repo, app => $t->app, branch_cache => $cache);
+   CPAN::InGit::Server->mount($t->app->routes->any('/pan'), $repo, app => $t->app, branch_cache => $cache,
+      serve_tags => 1, serve_commits => 1);
    $t->get_ok('/other')->status_is(200);
    my $routing_cache= $t->app->routes->cache;
    my $other_match= $routing_cache->get('GET:/other:0');
@@ -642,14 +807,212 @@ subtest explicit_tree_names => sub {
    $repo->git_repo->branch('new/branch', $first);
    $t->get_ok('/pan/new/branch/')->status_is(200);
 
-   my $restricted= Test::Mojo->new('Mojolicious');
-   CPAN::InGit::Server->mount($restricted->app->routes->any('/pan'), $repo,
-      app => $restricted->app, branch_head_only => 1);
-   $restricted->get_ok('/pan/release/v1.0/modules/')->status_is(200)->json_is('/modules/0/version', '1.00');
-   $restricted->get_ok('/pan/~branch/release~v1.0/modules/')->status_is(200);
-   $restricted->get_ok('/pan/annotated/v1.0/')->status_is(404);
-   $restricted->get_ok('/pan/~tag/release~v1.0/')->status_is(404);
-   $restricted->get_ok('/pan/~commit/'.$second->id.'/')->status_is(404);
+   # Only branch heads are served by default, and with the deprecated branch_head_only, which
+   # overrides the others
+   for my $opts ([], [ branch_head_only => 1, serve_tags => 1, serve_commits => 1 ]) {
+      my $restricted= Test::Mojo->new('Mojolicious');
+      CPAN::InGit::Server->mount($restricted->app->routes->any('/pan'), $repo, app => $restricted->app, @$opts);
+      $restricted->get_ok('/pan/release/v1.0/modules/')->status_is(200)->json_is('/modules/0/version', '1.00');
+      $restricted->get_ok('/pan/~branch/release~v1.0/modules/')->status_is(200);
+      $restricted->get_ok('/pan/annotated/v1.0/')->status_is(404);
+      $restricted->get_ok('/pan/~tag/release~v1.0/')->status_is(404);
+      $restricted->get_ok('/pan/~commit/'.$second->id.'/')->status_is(404);
+      $restricted->get_ok('/pan/'.substr($second->id, 0, 12).'/')->status_is(404);
+   }
+
+   # Each can be enabled separately
+   my $tags= Test::Mojo->new('Mojolicious');
+   CPAN::InGit::Server->mount($tags->app->routes->any('/pan'), $repo, app => $tags->app, serve_tags => 1);
+   $tags->get_ok('/pan/annotated/v1.0/modules/')->status_is(200)->json_is('/modules/0/version', '2.00');
+   $tags->get_ok('/pan/~tag/release~v1.0/modules/')->status_is(200);
+   $tags->get_ok('/pan/~commit/'.$second->id.'/')->status_is(404);
+   my $commits= Test::Mojo->new('Mojolicious');
+   CPAN::InGit::Server->mount($commits->app->routes->any('/pan'), $repo, app => $commits->app, serve_commits => 1);
+   $commits->get_ok('/pan/~commit/'.$second->id.'/modules/')->status_is(200)->json_is('/modules/0/version', '2.00');
+   $commits->get_ok('/pan/'.substr($second->id, 0, 12).'/modules/')->status_is(200);
+   $commits->get_ok('/pan/~tag/release~v1.0/')->status_is(404);
+   $commits->get_ok('/pan/annotated/v1.0/')->status_is(404);
+};
+
+subtest head_alias => sub {
+   my $dir= File::Temp->newdir;
+   my $repo= CPAN::InGit->new(repo => Git::Raw::Repository->init($dir, 1));
+   my $tree= CPAN::InGit::MutableTree->new(parent => $repo);
+   $tree->set_path('cpan_ingit.json', \'{}');
+   $tree->set_path('modules/02packages.details.txt', \"Last-Updated: unknown\n\nExample 1.00 L/LO/LOCAL/Example-1.00.tar.gz\n");
+   my $commit= $tree->commit('Release branch', create_branch => 'release/v1');
+   $repo->git_repo->head($tree->branch);
+   my $t= Test::Mojo->new('Mojolicious');
+   CPAN::InGit::Server->mount($t->app->routes->any('/pan'), $repo, app => $t->app);
+   $t->get_ok('/pan/HEAD/')->status_is(200)->text_is('h1', 'release/v1')
+      ->attr_is('main', 'data-json-url', '/pan/~branch/release~v1/modules/');
+   # A detached HEAD is a commit
+   $repo->git_repo->detach_head($commit);
+   $t->get_ok('/pan/HEAD/')->status_is(404);
+   my $commits= Test::Mojo->new('Mojolicious');
+   CPAN::InGit::Server->mount($commits->app->routes->any('/pan'), $repo, app => $commits->app, serve_commits => 1);
+   $commits->get_ok('/pan/HEAD/')->status_is(200)
+      ->attr_is('main', 'data-json-url', '/pan/~commit/'.$commit->id.'/modules/');
+};
+
+subtest tree_cache => sub {
+   my $dir= File::Temp->newdir;
+   my $repo= CPAN::InGit->new(repo => Git::Raw::Repository->init($dir, 1));
+   my $tree= CPAN::InGit::MutableTree->new(parent => $repo);
+   $tree->set_path('cpan_ingit.json', \'{}');
+   my @ids;
+   for my $v (1..4) {
+      $tree->set_path('modules/02packages.details.txt', \"Last-Updated: unknown\n\nExample $v.00 L/LO/LOCAL/Example-$v.00.tar.gz\n");
+      push @ids, $tree->commit("Version $v", $v == 1? (create_branch => 'main') : ())->id;
+   }
+   my $cache= {};
+   my $t= Test::Mojo->new('Mojolicious');
+   CPAN::InGit::Server->mount($t->app->routes->any('/'), $repo, app => $t->app,
+      tree_cache => $cache, tree_cache_limit => 2, serve_commits => 1);
+   my $get= sub($id, $version) {
+      $t->get_ok("/~commit/$id/modules/")->status_is(200)->json_is('/modules/0/version', $version);
+   };
+   $get->($ids[0], '1.00');
+   $get->(uc $ids[0], '1.00');
+   is( [ keys %$cache ], [ "~commit/$ids[0]" ], 'one entry for a commit, however its id is cased' );
+   $get->($ids[1], '2.00');
+   $get->($ids[0], '1.00');
+   $get->($ids[2], '3.00');
+   is( [ sort keys %$cache ], [ sort map "~commit/$_", @ids[0,2] ], 'least recently used tree removed' );
+   my $kept= $cache->{"~commit/$ids[0]"};
+   $get->(uc $ids[0], '1.00');
+   $get->($ids[3], '4.00');
+   is( [ sort keys %$cache ], [ sort map "~commit/$_", @ids[0,3] ], 'a lookup counts as a use' );
+   is( $cache->{"~commit/$ids[0]"}, $kept, 'cached tree was reused' );
+   $get->($_, '1.00') for (lc $ids[0]) x 3;
+   $t->get_ok('/~commit/'.('0' x 40).'/modules/')->status_is(404);
+   is( scalar keys %$cache, 2, 'missing trees are not cached' );
+
+   my $unlimited= {};
+   my $u= Test::Mojo->new('Mojolicious');
+   CPAN::InGit::Server->mount($u->app->routes->any('/'), $repo, app => $u->app,
+      tree_cache => $unlimited, tree_cache_limit => 0, serve_commits => 1);
+   $u->get_ok("/~commit/$_/modules/")->status_is(200) for @ids;
+   is( scalar keys %$unlimited, 4, 'tree_cache_limit 0 means no limit' );
+
+   # Serving only branches, the cache holds one tree per branch, so there's no limit by default
+   for my $n (1..21) {
+      $tree->set_path('modules/02packages.details.txt', \"Last-Updated: unknown\n\nExample $n.00 L/LO/LOCAL/Example-$n.00.tar.gz\n");
+      $tree->commit("Branch $n", create_branch => "b$n");
+   }
+   my $branches= {};
+   my $b= Test::Mojo->new('Mojolicious');
+   CPAN::InGit::Server->mount($b->app->routes->any('/'), $repo, app => $b->app, tree_cache => $branches);
+   $b->get_ok("/b$_/modules/")->status_is(200)->json_is('/modules/0/version', "$_.00") for 1..21;
+   is( scalar keys %$branches, 21, 'every branch stays cached' );
+};
+
+subtest download_limit => sub {
+   # A fake upstream with a newer package index than the mirror's, and any author file
+   my $new_index= $package_details_txt =~ s/^Last-Updated:.*$/'Last-Updated: '.gmtime->strftime('%a, %d %b %Y %H:%M:%S GMT')/mer;
+   $new_index =~ s/1\.01/9.99/;
+   gzip \$new_index => \my $new_index_gz or die;
+   no warnings 'once';
+   local *MockUA::get= sub ($self, $url) { bless { url => $url }, 'MockTx' };
+   local *MockTx::result= sub ($self) { $self };
+   local *MockTx::is_success= sub ($self) { 1 };
+   local *MockTx::code= sub ($self) { 200 };
+   local *MockTx::message= sub ($self) { 'OK' };
+   local *MockTx::body= sub ($self) { $self->{url} =~ /02packages/? $new_index_gz : "content of $self->{url}" };
+   my $dir= File::Temp->newdir;
+   my $repo= CPAN::InGit->new(repo => Git::Raw::Repository->init($dir, 1), useragent => bless({}, 'MockUA'));
+   $repo->update_allowed_upstreams('+https://upstream.invalid/cpan/');
+   my $mtree= CPAN::InGit::MutableTree->new(parent => $repo);
+   $mtree->set_path('cpan_ingit.json', \'{"upstream_url":"https://upstream.invalid/cpan/","autofetch":1,"package_details_max_age":60}');
+   $mtree->set_path('modules/02packages.details.txt', \$package_details_txt);
+   $mtree->commit('Mirror with an old index', create_branch => 'mirror');
+   $repo->download_limit(1);
+   my @warnings;
+   Log::Any::Adapter->set({ lexically => \my $guard }, 'Capture', text => \@warnings, log_level => 'warning');
+   my $t= Test::Mojo->new('Mojolicious');
+   CPAN::InGit::Server->mount($t->app->routes->any('/'), $repo, app => $t->app);
+   $t->get_ok('/mirror/authors/id/A/AB/ABC/One-1.0.tar.gz')->status_is(200)->content_like(qr/content of/,
+      'the first download reaches the limit');
+   $t->get_ok('/mirror/authors/id/A/AB/ABC/Two-1.0.tar.gz')->status_is(503)
+      ->content_like(qr{^Not downloading authors/id/A/AB/ABC/Two-1\.0\.tar\.gz: this process has reached its download limit of 1 bytes})
+      ->content_type_like(qr{^text/plain});
+   $t->get_ok('/mirror/authors/id/A/AB/ABC/One-1.0.tar.gz')->status_is(200, 'downloaded file is still served');
+   $t->get_ok('/mirror/modules/02packages.details.txt')->status_is(200)->content_is($package_details_txt,
+      'the old package index is kept');
+   $t->get_ok('/mirror/modules/?filter=1.01')->status_is(200)->json_is('/modules/0/version', '1.01');
+   $t->get_ok('/mirror/')->status_is(200);
+   is( scalar(grep /Keeping the old package index of mirror/, @warnings), 1, 'warned once' );
+   $repo->download_limit(0);
+   $t->get_ok('/mirror/modules/02packages.details.txt')->status_is(200)->content_is($new_index,
+      'without the limit, the index is refreshed');
+};
+
+subtest etags => sub {
+   my $dir= File::Temp->newdir;
+   my $repo= CPAN::InGit->new(repo => Git::Raw::Repository->init($dir, 1));
+   my $tree= CPAN::InGit::MutableTree->new(parent => $repo);
+   $tree->set_path('cpan_ingit.json', \'{}');
+   $tree->set_path('modules/02packages.details.txt', \$package_details_txt);
+   $tree->set_path('authors/id/A/AB/ABC/Foo-1.0.tar.gz', \'archive bytes');
+   $tree->set_path('authors/id/A/AB/ABC/notes.txt', \("notes\n" x 100));
+   $tree->set_path('authors/id/L/LO/LOCAL/Bar-1.0.meta', \'{"name":"Bar","version":"1.0"}');
+   $tree->set_path('authors/id/L/LO/LOCAL/Bar-1.0/lib/Bar.pm', \"package Bar;\n1;\n");
+   my $commit= $tree->commit('ETags', create_branch => 'main');
+   my $t= Test::Mojo->new('Mojolicious');
+   CPAN::InGit::Server->mount($t->app->routes->any('/'), $repo, app => $t->app, serve_commits => 1);
+   my $revalidate= sub ($url, $label) {
+      $t->get_ok($url)->status_is(200);
+      my ($etag, $body)= ($t->tx->res->headers->etag, $t->tx->res->body);
+      ok( length $etag, "$label has an ETag" );
+      $t->get_ok($url => { 'If-None-Match' => $etag })->status_is(304)->content_is('')
+         ->header_is(ETag => $etag);
+      $t->get_ok($url => { 'If-None-Match' => '"other", '.$etag })->status_is(304);
+      $t->get_ok($url => { 'If-None-Match' => '"other"' })->status_is(200)->header_is(ETag => $etag);
+      is( $t->tx->res->body, $body, "$label: same content for the same ETag" );
+      return $etag;
+   };
+
+   my $file_id= $tree->get_path('authors/id/A/AB/ABC/Foo-1.0.tar.gz')->[0]->id;
+   is( $revalidate->('/main/authors/id/A/AB/ABC/Foo-1.0.tar.gz', 'file'), qq{"$file_id"}, 'blob ID' );
+   $t->header_is('Cache-Control', 'no-cache');
+   $t->get_ok('/~commit/'.$commit->id.'/authors/id/A/AB/ABC/Foo-1.0.tar.gz')->status_is(200)
+      ->header_is(ETag => qq{"$file_id"})->header_is('Cache-Control', 'max-age=31536000, immutable');
+
+   like( $revalidate->('/main/authors/id/A/AB/ABC/notes.txt.gz', 'gzipped file'), qr{^W/"[0-9a-f]{40}\.gz"\z} );
+   my $gz= $t->tx->res->body;
+   $t->get_ok('/main/authors/id/A/AB/ABC/notes.txt.gz');
+   is( $t->tx->res->body, $gz, 'gzip output is reproducible' );
+   like( $revalidate->('/main/authors/id/L/LO/LOCAL/Bar-1.0.tar.gz', 'generated archive'), qr{^W/"} );
+   is( $revalidate->('/main/modules/02packages.details.txt', 'package index'),
+      '"'.$tree->get_path('modules/02packages.details.txt')->[0]->id.'"', 'package index ETag' );
+
+   # The compressed package index is kept for each tree
+   my $gzipped= 0;
+   {
+      no warnings 'redefine';
+      my $orig= \&CPAN::InGit::Server::gzip;
+      local *CPAN::InGit::Server::gzip= sub { ++$gzipped; goto $orig };
+      my $packages_gz= $revalidate->('/main/modules/02packages.details.txt.gz', 'compressed package index');
+      $t->get_ok('/main/modules/02packages.details.txt.gz')->status_is(200);
+      is( $gzipped, 1, 'compressed once' );
+      gunzip \$t->tx->res->body => \my $text or die;
+      is( $text, $package_details_txt, 'content' );
+
+      # Pages, which are generated from the index and sources
+      my $html= $revalidate->('/main/', 'index page');
+      my $json= $revalidate->('/main/modules/', 'module list');
+      $t->get_ok('/main/modules/?filter=a')->status_is(200);
+      isnt( $t->tx->res->headers->etag, $json, 'the query is part of the ETag' );
+
+      # A new commit changes what is generated, and is compressed again
+      $tree->set_path('modules/02packages.details.txt', \($package_details_txt =~ s/1\.01/1.02/r));
+      $tree->commit('Update index');
+      for (['/main/modules/02packages.details.txt.gz', $packages_gz], ['/main/', $html], ['/main/modules/', $json]) {
+         $t->get_ok($_->[0] => { 'If-None-Match' => $_->[1] })->status_is(200);
+         isnt( $t->tx->res->headers->etag, $_->[1], "new ETag for $_->[0]" );
+      }
+      is( $gzipped, 2, 'compressed again for the new index' );
+   }
 };
 
 subtest mounted_urls => sub {
@@ -699,7 +1062,7 @@ subtest mounted_urls => sub {
                   is( \@scripts, ["$root/~static/cpan_cves.js", "$root/~static/archive_tree_index.js"],
                      'asset URLs include application and CPAN route prefixes exactly once' );
                   my $json= $t->tx->res->dom->at('main')->attr('data-json-url');
-                  my $download= $t->tx->res->dom->at('#module-rows a[href$="A1z-Html-0.04.tar.gz/"]')->attr('href') =~ s,/\z,,r;
+                  my $download= $t->tx->res->dom->at('#module-rows a[href$="A1z-Html-0.04.tar.gz"]')->attr('href');
                   for my $script (@scripts) {
                      $t->get_ok($script)->status_is(200)->content_type_like(qr/javascript/);
                   }
@@ -756,7 +1119,7 @@ subtest mounted_urls => sub {
          is( $dom->at('main')->attr('data-json-url'), "$tree_url/modules/", 'JSON URL retains SCRIPT_NAME' );
          my $json= JSON::PP::decode_json($get->($dom->at('main')->attr('data-json-url').'?filter=A1z-Html-0.04.tar.gz'));
          is( $json->{modules}[0]{name}, 'A1z::Html', 'generated JSON URL serves filtered modules' );
-         my $download= $dom->at('#module-rows a[href$="A1z-Html-0.04.tar.gz/"]')->attr('href') =~ s,/\z,,r;
+         my $download= $dom->at('#module-rows a[href$="A1z-Html-0.04.tar.gz"]')->attr('href');
          is( $get->($download), 'Mock distribution', 'generated download URL works through PSGI' );
       };
    }
@@ -772,6 +1135,7 @@ subtest mounted_urls => sub {
       $t->get_ok("$base/~static/archive_tree_index.js")->status_is(200);
    }
    $t->get_ok('/~static/archive_tree_index.js')->status_is(404);
+   ok( !-e $repo->dist_cache_path, 'no dist cache is created without browse_dists' );
 
    # Multiple dynamic mounts install independent rewrite hooks and named routes.
    my $dynamic= Test::Mojo->new('Mojolicious');

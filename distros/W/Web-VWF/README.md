@@ -4,7 +4,7 @@ Web::VWF - Versatile Web Framework - easily build a website to support different
 
 ## Version
 
-Version 0.004.3
+Version 0.005.0
 
 ## Synopsis
 
@@ -129,7 +129,7 @@ Then write `$SITE/conf/default`.  This is enough to start with:
 The web server must be able to write the `vwflog` file.  To show a CAPTCHA to
 a client that makes too many requests, add ["`recaptcha`"](#recaptcha).  `example/conf/default`
 shows more settings, but do not use it unchanged: it names the example's own
-`states` page and data, and its keys and secrets are placeholders.
+`states` and `planets` pages and their data, and its keys and secrets are placeholders.
 
 Test the site from the command line before pointing the web server at it:
 
@@ -158,7 +158,8 @@ copy `meta_data.tmpl` too, or the charts will be missing.
 Copy to whichever the site already uses.
 - The contact form on the home page needs `databases/index.csv`, which lists
 who it can send to.  Replace the example's entries with your own.  The rest of
-the site works without it.
+the site works without it.  The form also needs `security.csrf.secret`, as
+above; delete the form from `index.tmpl` if the site has nobody to contact.
 - The configuration above leaves out the `meta_data` dashboard, because it shows
 details of the server and its traffic to anyone who asks for it.  If you want it
 to be public, add it inside `<display>`:
@@ -303,8 +304,8 @@ rows, but a driver of your own that is constructed elsewhere must do the same.
 
 - `allow_ips`
 
-    Addresses always allowed through the access control.  Default: `108.44.193.70`
-    and `127.0.0.1`; a site should set its own.  It is not called `allowed_ips`,
+    Addresses always allowed through the access control.  Default: `127.0.0.1`;
+    a site should add its own.  It is not called `allowed_ips`,
     which would be taken as a constructor argument by [CGI::ACL](https://metacpan.org/pod/CGI%3A%3AACL).
 
 - `rate_limit_trusted_ips`
@@ -339,7 +340,16 @@ rows, but a driver of your own that is constructed elsewhere must do the same.
 
 - `syslog`
 
-    Passed to [CGI::Info](https://metacpan.org/pod/CGI%3A%3AInfo) to log to syslog.  `server` is accepted for `host`.
+    Either a true value or a set of options.  It is passed to [CGI::Info](https://metacpan.org/pod/CGI%3A%3AInfo), to log
+    to syslog, and each access record is also sent to syslog, with the facility
+    `local0` and the level `info`.  The options `type`, `host`, `port`,
+    `path` and `timeout` say how to reach the daemon, as for `setlogsock` in
+    [Sys::Syslog](https://metacpan.org/pod/Sys%3A%3ASyslog); `server` is accepted for `host`.  `type` defaults to `udp`
+    when a `host` is given and to `unix` when a `path` is.  With none of the
+    three, or with a plain true value, the system's usual syslog is used.
+
+    If a record cannot be sent the request is still served, and only the first
+    failure is logged until a record is sent again.
 
 - `DKIMSelector`, `DKIMKey`
 
@@ -392,14 +402,15 @@ being refused.  When it is not, the hard limit refuses with a plain-text `429`.
 
 - `security.csrf.enable`
 
-    Set to `0` to turn off the CSRF cookie that pages with a form are given.
-    Default: 1.
+    Set to `0` to turn off CSRF protection: pages with a form are then given no
+    cookie, and the contact form is not checked.  Default: 1.
 
 - `security.csrf.secret`
 
     The secret the CSRF tokens are signed with.  Without one a random secret is
-    made for each process and the tokens do not outlive it.  See
-    [Web::VWF::Display](https://metacpan.org/pod/Web%3A%3AVWF%3A%3ADisplay).
+    made for each process, so a form made by one worker is refused by another: set
+    it on any site with a form, including the contact form.  Use a secret of your
+    own, never the example's.  See [Web::VWF::Display](https://metacpan.org/pod/Web%3A%3AVWF%3A%3ADisplay).
 
 - `security.content_security_policy`
 
@@ -410,7 +421,8 @@ being refused.  When it is not, the hard limit refuses with a plain-text `429`.
 ### `Throttle`
 
 The per-address throttle used by [Web::VWF::Allow](https://metacpan.org/pod/Web%3A%3AVWF%3A%3AAllow) and by
-[Web::VWF::Display](https://metacpan.org/pod/Web%3A%3AVWF%3A%3ADisplay), which share one file.
+[Web::VWF::Display](https://metacpan.org/pod/Web%3A%3AVWF%3A%3ADisplay).  They share one file but count separately, so each allows
+`max_items`.  See [Web::VWF::Throttle](https://metacpan.org/pod/Web%3A%3AVWF%3A%3AThrottle).
 
 - `throttle.max_items`
 
@@ -480,8 +492,19 @@ sites it serves in: one directory per site, named after the site, so that a site
 reached as `example.com` is configured from `/usr/lib/vwf/example.com`.  Any
 other root can be named here - `/etc/vwf`, `/usr/local/etc/vwf` - and the
 default is `/usr/lib/vwf`.  Optional.
-- `info`, `logger`, `config_directory`, `config_file`, `config` -
-handed to [Web::VWF::Config](https://metacpan.org/pod/Web%3A%3AVWF%3A%3AConfig), which describes them.
+- `config_directory` - Another directory to look for the configuration
+in, ahead of the usual ones.  It must exist.  Optional.
+- `config_file` - The name of another configuration file, looked for in
+the configuration directories and read after the others.  Optional.
+- `config` - A hash of settings that replace those of the same top-level
+name in the files.  An environment variable still beats them.  Optional.
+- `info`, `logger` - Accepted but not used: `run` makes its own.
+
+`directory` and `config_directory` can also be set at run time with
+[Object::Configure](https://metacpan.org/pod/Object%3A%3AConfigure), for example with the environment variables
+`Web__VWF__directory` and `Web__VWF__config_directory`.  What is set that way
+wins over the argument.  No other argument is affected.  `config_directory`
+must exist, and is not searched when `CONFIG_DIR` is set.
 
 #### Api Specification
 
@@ -527,7 +550,22 @@ it were a configuration file.  It prints a message on STDERR and returns.
 
 If the access log (the `vwflog` setting) does not exist or is empty, it is
 created with its header row before the page is rendered.  A log that cannot be
-written is reported to the logger; the request is still served.
+written does not stop the request.  The first failure is reported to the logger,
+and no more until a record is written again.  Text in the access log and in
+syslog is written as UTF-8.  The value of a `csrf_token` parameter is not written
+to either.
+
+Apart from `200` for a rendered page, and `304` from [FCGI::Buffer](https://metacpan.org/pod/FCGI%3A%3ABuffer) when the
+client's copy is current, the responses are:
+
+- `300` - no `page` was given; the pages are listed
+- `302` - a reCAPTCHA was solved; the client is sent back to the page
+- `400` - the page said that it does not know what to display
+- `403` - access was refused (including by the throttle in
+[Web::VWF::Allow](https://metacpan.org/pod/Web%3A%3AVWF%3A%3AAllow)), or the page failed
+- `404` - the page is unknown or could not be constructed
+- `429` - the client is over a rate limit, or the throttle of the page
+- `500` - a module that the page needs is not installed
 
 #### Api Specification
 
@@ -560,26 +598,6 @@ given, or `/usr/lib/vwf`.  [Web::VWF::Config](https://metacpan.org/pod/Web%3A%3A
 
 ```perl
     { type => 'string' }
-```
-
-### \_Config
-
-Internal: not part of the public interface.  The site's configuration, read once and kept: a site that has no `conf/` of its
-own beside `cgi-bin/` is configured from the server's directory for it, and
-[Web::VWF::Config](https://metacpan.org/pod/Web%3A%3AVWF%3A%3AConfig) describes the rest of the search.
-
-#### Api Specification
-
-##### Input
-
-```
-    {}
-```
-
-##### Output
-
-```perl
-    { type => 'object', isa => 'Web::VWF::Config' }
 ```
 
 ### Sig\_Handler
@@ -732,6 +750,11 @@ warning, returns false for the few harmless ones that are not worth logging
 ```perl
     { type => 'boolean' }
 ```
+
+## See Also
+
+- [Configure an Object at Runtime](https://metacpan.org/pod/Object%3A%3AConfigure)
+- [Test Dashboard](https://nigelhorne.github.io/Web-VWF/coverage/)
 
 ## Author
 

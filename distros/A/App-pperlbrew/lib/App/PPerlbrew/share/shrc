@@ -1,0 +1,91 @@
+# POSIX shell integration shared by sh, bash and zsh.
+: "${PPERLBREW_HOME:=$HOME/.pperlbrew}"
+export PPERLBREW_HOME
+
+# Remove entries added by previous selections, preserving the user's PATH.
+_pperlbrew_clean_path() (
+    rest=$1:
+    separator=
+    while [ -n "$rest" ]; do
+        entry=${rest%%:*}
+        rest=${rest#*:}
+        case $entry in
+            "$PPERLBREW_ROOT/bin"|"$PPERLBREW_ROOT"/perls/*/bin|"$PPERLBREW_ROOT"/perls/*/man|"$PPERLBREW_HOME"/libs/*/bin|"$PPERLBREW_HOME"/libs/*/man) continue ;;
+        esac
+        printf '%s%s' "$separator" "$entry"
+        separator=:
+    done
+)
+
+_pperlbrew_paths() {
+    PATH="${PPERLBREW_PATH:-$PPERLBREW_ROOT/bin}:$(_pperlbrew_clean_path "$PATH")"
+    MANPATH="${PPERLBREW_MANPATH:+$PPERLBREW_MANPATH:}$(_pperlbrew_clean_path "${MANPATH:-}")"
+    export PATH MANPATH
+    hash -r 2>/dev/null || :
+}
+
+_pperlbrew_use() {
+    # Only the calling shell can change its PATH. Ask the pinned manager
+    # for assignments and apply them only after a successful selection.
+    _pperlbrew_code=$("$_pperlbrew_executable" --shell-helper env "$@") || return $?
+    eval "$_pperlbrew_code" && _pperlbrew_paths
+}
+
+pperlbrew() {
+    # Upstream accepts display flags before shell commands too.
+    case ${1:-}:${2:-} in
+        -[qv]:use|-[qv]:switch|-[qv]:off|-[qv]:on|-[qv]:switch-off) shift ;;
+    esac
+    case ${1:-} in
+        use|switch)
+            if [ "$#" -eq 2 ]; then
+                if [ "$1" = switch ]; then
+                    "$_pperlbrew_executable" switch "$2" || return $?
+                else
+                    "$_pperlbrew_executable" --shell-helper check || return $?
+                fi
+                _pperlbrew_use "$2"
+            else
+                "$_pperlbrew_executable" "$@"
+            fi ;;
+        off)
+            "$_pperlbrew_executable" --shell-helper check || return $?
+            shift
+            case "$*" in
+                -s|-sf|-fs|'-s -f'|'-f -s')
+                    if [ "$*" = -s ] && [ -n "${PPERLBREW_PERL_LAST:-}" ]; then
+                        echo 'Previous selection already saved. Use off -sf to overwrite.' >&2
+                        return 1
+                    fi
+                    export PPERLBREW_PERL_LAST="${PPERLBREW_PERL:-}${PPERLBREW_LIB:+@$PPERLBREW_LIB}" ;;
+                ''|-f) ;;
+                *) echo 'Usage: pperlbrew off [-s] [-f]' >&2; return 1 ;;
+            esac
+            _pperlbrew_use ;;
+        on)
+            "$_pperlbrew_executable" --shell-helper check || return $?
+            [ -n "${PPERLBREW_PERL_LAST:-}" ] || { echo 'No saved selection.' >&2; return 1; }
+            _pperlbrew_use "$PPERLBREW_PERL_LAST" && unset PPERLBREW_PERL_LAST ;;
+        switch-off)
+            "$_pperlbrew_executable" switch-off && _pperlbrew_use ;;
+        install)
+            "$_pperlbrew_executable" "$@" || return $?
+            for _pperlbrew_arg do
+                if [ "$_pperlbrew_arg" = --switch ]; then
+                    . "$PPERLBREW_HOME/init" && _pperlbrew_use "$PPERLBREW_PERL"
+                    return $?
+                fi
+            done ;;
+        *)
+            "$_pperlbrew_executable" "$@" ;;
+    esac
+}
+
+if [ -z "${PPERLBREW_SKIP_INIT:-}" ] && [ -r "$PPERLBREW_HOME/init" ]; then
+    . "$PPERLBREW_HOME/init"
+fi
+if [ -n "${PPERLBREW_PERL:-}" ]; then
+    _pperlbrew_use "$PPERLBREW_PERL${PPERLBREW_LIB:+@$PPERLBREW_LIB}" || _pperlbrew_use
+else
+    _pperlbrew_paths
+fi

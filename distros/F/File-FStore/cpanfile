@@ -4,15 +4,16 @@
 requires "Carp" => "1.35";
 requires "DBD::SQLite" => "1.72";
 requires "DBI" => "1.643";
-requires "Data::Identifier" => "v0.31.0";
+requires "Data::Identifier" => "v0.39.0";
 requires "Digest::SHA3" => "1.05";
 requires "Fcntl" => "1.15";
-requires "File::Information" => "v0.8.0";
+requires "File::Information" => "v0.17.0";
 requires "File::Spec" => "3.84";
 requires "perl" => "v5.16.0";
 
 on 'test' => sub {
   requires "File::Temp" => "0.2311";
+  requires "File::ValueFile::Simple::Writer" => "v0.11.0";
   requires "Test::Exception" => "0.30";
   requires "Test::More" => "1.3";
   requires "Test::Warn" => "0.30";

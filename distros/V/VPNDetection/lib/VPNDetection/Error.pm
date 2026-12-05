@@ -12,11 +12,11 @@ use overload
     'bool' => sub { 1 },
     fallback => 1;
 
-our $VERSION = '4.0.0';
+our $VERSION = '4.1.0';
 
 my %RETRYABLE = (rate_limited => 1, server_error => 1, network => 1);
 
-# What an answer past the organization's allowance raises: no figure, no plan.
+# What an answer whose cap_reached is true raises: no figure, no plan.
 use constant CAPPED_MESSAGE =>
     "the organization's lookups with every field are used; this answer has the basics";
 
@@ -38,9 +38,8 @@ sub new {
     }, $class;
 }
 
-# The error for an answer that carries cap_reached true: quota_exceeded, never
-# retried, status 200, and the answer itself as its result so a catch still has the
-# basics.
+# The error for an answer whose cap_reached is true: quota_exceeded, never
+# retried, status 200, and the answer itself as its result so a catch still has it.
 sub capped {
     my ($class, $result) = @_;
     return $class->new(kind => 'quota_exceeded', status => 200, message => CAPPED_MESSAGE, result => $result);
@@ -60,8 +59,8 @@ sub from_response {
     $message = "request failed with status $status" unless defined $message;
     my $retry_after = _retry_after($headers->header('Retry-After'));
 
-    # Present means a transient rate limit and retrying works; absent means an
-    # allowance is spent. Nothing else in the response separates the two.
+    # Present means a transient rate limit and retrying works; absent means the
+    # quota is spent. Nothing else in the response separates the two.
     if ($status == 429) {
         return $class->new(
             kind => defined $retry_after ? 'rate_limited' : 'quota_exceeded',
@@ -84,7 +83,7 @@ sub from_response {
 
 # A per-entry failure inside a successful batch: the status the single lookup
 # would have answered, and its message, with no headers at all - so a 429 here
-# is a spent allowance, which is the only kind the API puts in an entry.
+# is a spent quota, which is the only kind the API puts in an entry.
 sub from_entry {
     my ($class, $status, $message) = @_;
     return $class->from_response($status, Mojo::Headers->new, { error => $message });
@@ -185,8 +184,9 @@ VPNDetection::Error - why a request failed
         die $err unless ref $err && $err->isa('VPNDetection::Error');
         warn $err->kind, ': ', $err->message;
         warn 'worth retrying' if $err->retryable;
-        # An answer past your organization's allowance raises quota_exceeded and
-        # still carries the basics:
+        # A key past its organization's quota raises quota_exceeded until the
+        # quota resets; an answer whose cap_reached is true raises it too, and
+        # still carries that answer:
         $result = $err->result if $err->kind eq 'quota_exceeded' && $err->result;
     }
 
@@ -203,21 +203,24 @@ string exception.
 One of C<bad_request>, C<unauthorized>, C<forbidden>, C<rate_limited>,
 C<quota_exceeded>, C<server_error> or C<network>.
 
-C<quota_exceeded> is also what an answer past your organization's allowance raises:
-a free key's full lookups for the UTC day, or a paid key's quota with overage off
-or its overage cap. That one has status 200, is never retried and carries the
-answer as L</result>; no option turns it off.
+C<quota_exceeded> is a 429 without C<Retry-After>: the key's organization has
+spent its quota, or a paid key has reached its overage cap, and it lasts until
+the quota resets.
+
+C<quota_exceeded> is also what an answer carrying C<cap_reached> true raises.
+That one has status 200, is never retried and carries the answer as L</result>;
+no option turns it off.
 
 C<rate_limited> and C<quota_exceeded> both arrive as HTTP 429 and are not the
 same thing. A rate limit is the API protecting itself, carries C<Retry-After>,
 and retrying works. A spent quota carries no such header, and retrying will not
-help until the window rolls over or the limit is raised. The header is the only
-thing that separates them.
+help until the quota resets, or on a paid plan overage is turned on or its cap
+raised. The header is the only thing that separates them.
 
 =head2 message
 
-The API's explanation, or a fallback naming the status. For an answer past your
-organization's allowance, always "the organization's lookups with every field are
+The API's explanation, or a fallback naming the status. For an answer carrying
+C<cap_reached> true, always "the organization's lookups with every field are
 used; this answer has the basics".
 
 =head2 status
@@ -231,7 +234,7 @@ Seconds to wait, when the API said so.
 =head2 result
 
 The answer, as a L<VPNDetection::Result>, for a C<quota_exceeded> raised because
-the answer carried C<cap_reached> true: the basics, which a catch can still read.
+the answer carried C<cap_reached> true, which a catch can still read.
 C<undef> for every other error, a C<quota_exceeded> from a 429 included. A batch
 entry that was capped is this error as its value, and C<result> is its own answer.
 

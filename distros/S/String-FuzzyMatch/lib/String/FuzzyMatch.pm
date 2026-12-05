@@ -1,4 +1,4 @@
-package String::FuzzyMatch 0.01;
+package String::FuzzyMatch 0.02;
 use 5.022;
 use experimental 'signatures';
 use feature 'postderef';
@@ -22,18 +22,18 @@ String::FuzzyMatch - match strings fuzzily
   # ['aab','abc','acb','abab' ]
 
   # By default ignores diacritics and case in haystack
-  $filter->( 'ab', ['Aäb','abc','Äbc','äcb','cba','aaa'] );
+  $filter->filter( 'ab', ['Aäb','abc','Äbc','äcb','cba','aaa'] );
   # ['Aäb','abc','Äbc','äcb' ]
 
   # By default respects diacritics in needle
-  $filter->( 'äb', ['aäb','abc','Äbc','äcb','cba','aaa'] );
+  $filter->filter( 'äb', ['aäb','abc','Äbc','äcb','cba','aaa'] );
   # ['aäb','Äbc','äcb' ]
 
   # Ignore diacritics in needle as well
   my $ignore_diacritics = String::FuzzyFind->new(
       ignore_diacritics_lhs => 1,
   );
-  $ignore_diacritics->( 'äb', ['aäb','abc','äbc','Äcb','cba','aaa'] );
+  $ignore_diacritics->filter( 'äb', ['aäb','abc','äbc','Äcb','cba','aaa'] );
   # ['aäb','abc','äbc','Äcb']
 
 
@@ -43,7 +43,7 @@ String::FuzzyMatch - match strings fuzzily
   $filter->highlight( 'ab', 'äb/c' );
   # '[äb]/c'
 
-  # HTML highlighting
+  # naive HTML highlighting
   my $html = String::FuzzyFind->new(
       highlight_start => '<highlight>',
       highlight_end => '</highlight>',
@@ -51,6 +51,13 @@ String::FuzzyMatch - match strings fuzzily
   $html->highlight( 'ab', 'äcb' );
   # '<highlight>ä</highlight>c<highlight>b</highlight>'
 
+  # better HTML highlighting
+  my $html = String::FuzzyFind->new(
+      highlight_cb => sub( $str ) { join '', qq{<highlight>},xml_escape($str),qq{</highlight>} },
+      lowlight_cb => sub( $str ) { xml_escape($str) },
+  );
+  $html->highlight( 'a&', 'äb&' );
+  # '<highlight>ä</highlight>b<highlight>&amp;</highlight>'
 
 =head1 DESCRIPTION
 
@@ -70,7 +77,7 @@ implement any of the advanced query language.
 
 =cut
 
-=head2 C<< new >>
+=head2 C<< ->new >>
 
 Creates a new filter
 
@@ -110,6 +117,21 @@ Default: C<undef>.
 =cut
 
 has 'highlight_cb' => (
+    is => 'rw',
+);
+
+=item B<lowlight_cb>
+
+  lowlight_cb =>  sub( $str ) { return "->$str<-" }
+
+Callback to return a non-highlighted string. This is used for escaping
+C<$str> for output.
+
+Default: C<undef>.
+
+=cut
+
+has 'lowlight_cb' => (
     is => 'rw',
 );
 
@@ -275,7 +297,8 @@ sub highlight( $self, $needle, $o_str, %args ) {
 
     $args{ highlight_start } //= $self->highlight_start // $args{ highlight };
     $args{ highlight_end }   //= $self->highlight_end // $args{ highlight };
-    my $cb = $args{ highlight_cb } // $self->highlight_cb;
+    my $hcb = $args{ highlight_cb } // $self->highlight_cb;
+    my $lcb = $args{ lowlight_cb }  // $self->lowlight_cb;
 
     # Should match the other query-to-regex part
     my $q = $self->_build_filter_re( $needle );
@@ -299,27 +322,29 @@ sub highlight( $self, $needle, $o_str, %args ) {
 
         if( $matched and ($-[$i]==0 or $-[$i-1] != $+[$i-1])) {
             # A match just started
-            if( ! $cb ) {
+            if( ! $hcb ) {
                 $res .= $args{ highlight_start };
             };
             $match_start //= $-[$i];
         };
         if( !$matched and $-[$i] < $+[$i] and $i > 1) {
             # A match just ended
-            if( $cb ) {
-                $res .= $cb->(substr( $str, $match_start, $+[$i-1]-$match_start ));
+            if( $hcb ) {
+                $res .= $hcb->(substr( $str, $match_start, $+[$i-1]-$match_start ));
                 undef $match_start;
             } else {
                 $res .= $args{ highlight_end };
             };
         };
 
-        $res .= substr( $str, $-[$i], $+[$i]-$-[$i] )
-            if( !$matched or !$cb);
+        $res .= $lcb ? $lcb->( substr( $str, $-[$i], $+[$i]-$-[$i] ))
+                     : substr( $str, $-[$i], $+[$i]-$-[$i] )
+            if( !$matched or !$hcb);
     }
 
     # Append the end, which is always unmatched
-    $res .= ($cb ? $cb->(substr( $str, $match_start, $+[scalar @+ -1]-$match_start )) : $args{ highlight_end }) . substr( $str, $+[-1] );
+    $res .= ($hcb ? $hcb->(substr( $str, $match_start, $+[scalar @+ -1]-$match_start )) : $args{ highlight_end })
+            . ($lcb ? $lcb->( substr( $str, $+[-1] ) ) : substr( $str, $+[-1] ));
 
     return $res;
 }

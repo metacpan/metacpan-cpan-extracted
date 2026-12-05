@@ -1,5 +1,5 @@
 package Mojo::OAuth2;
-$Mojo::OAuth2::VERSION = '0.001';
+$Mojo::OAuth2::VERSION = '0.002';
 use 5.020;
 use warnings;
 use experimental qw/signatures postderef lexical_subs/;
@@ -16,12 +16,22 @@ use Mojo::OAuth2::Authorization;
 use Mojo::OAuth2::Error;
 use Mojo::OAuth2::Tokens;
 
+my sub pick_auth_method(%options) {
+	my %available = map { $_ => 1 } $options{metadata}->token_endpoint_auth_methods_supported;
+	my @candidates = qw/client_secret_post client_secret_basic/;
+	unshift @candidates, 'plain' if not length $options{client_secret};
+	for my $candidate (@candidates) {
+		return $candidate if $available{$candidate};
+	}
+	croak "Can't find supported authentication method";
+}
+
 sub new($class, %options) {
 	croak "No $_ given" for grep { not defined $options{$_} } qw/metadata client_id/;
     return bless {
         %options{qw/metadata client_id client_secret/},
 		ua                 => $options{ua}                 // Mojo::UserAgent->new,
-        client_auth_method => $options{client_auth_method} // 'client_secret_basic',
+        client_auth_method => $options{client_auth_method} // pick_auth_method(%options),
     }, $class;
 }
 
@@ -32,7 +42,7 @@ sub create_authorization_request($self, %options) {
 	my $url = Mojo::URL->new($endpoint);
 
 	my $state = encode_base64url(random_bytes(32));
-	my $saved = Mojo::Parameters->new(state => $state);
+	my $saved = Mojo::Parameters->new(issuer => $metadata->issuer, state => $state);
 	my $query = $url->query;
 	$query->append(client_id     => $self->{client_id});
 	$query->append(response_type => 'code');
@@ -57,13 +67,14 @@ sub create_authorization_request($self, %options) {
 sub accept_authorization_response($self, $params, $ticket) {
 	my $saved = Mojo::Parameters->new($ticket);
 	croak 'Invalid ticket' if not defined $saved->param('state');
+	croak 'Mismatching issuer in ticket' if $saved->param('issuer') ne $self->{metadata}->issuer;
 
 	if (not length $params->param('state')) {
 		croak 'Missing state';
 	} elsif (not secure_compare($params->param('state'), $saved->param('state'))) {
 		croak 'Invalid state';
 	} elsif (defined(my $iss = $params->param('iss'))) {
-		croak 'Invalid issuer' if $iss ne $self->{metadata}->issuer;
+		croak 'Invalid issuer' if $iss ne $saved->param('issuer');
 	} elsif ($self->{metadata}->authorization_response_iss_parameter_supported) {
 		croak 'Missing issuer';
 	}
@@ -160,7 +171,7 @@ Mojo::OAuth2 - A safe and simple OAuth2 implementation.
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 
@@ -181,16 +192,6 @@ version 0.001
 =head1 DESCRIPTION
 
 This is a module implements an OAuth2 client. It allows for both synchronous and asynchronous usage.
-
-=head1 ATTRIBUTES
-
-=head2 client_id
-
-This returns the client identifier.
-
-=head2 metadata
-
-This returns the metadata.
 
 =head1 METHODS
 
@@ -285,11 +286,21 @@ Fetch a token from the token endpoint. This is usually used via C<$authorization
 
 This is like C<get_token>, but it returns a promise instead.
 
-=head2 SECURITY
+=head1 ATTRIBUTES
+
+=head2 client_id
+
+The client identifier.
+
+=head2 metadata
+
+The metadata object.
+
+=head1 SECURITY
 
 The authorization flow logic's security is depends on the ticket being secret and unmalleable. One must take care to store it carefully.
 
-=head2 SEE ALSO
+=head1 SEE ALSO
 
 L<Mojo::OIDC>.
 

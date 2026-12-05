@@ -88,7 +88,7 @@ extremely improbable if the genes had simply been picked at random.
 
 =cut
 
-use strict;
+use v5.36;
 use warnings;
 use diagnostics;
 use Scalar::Util qw(looks_like_number);
@@ -98,7 +98,7 @@ use vars qw ($PACKAGE $VERSION $WARNINGS);
 use GO::Node;
 use GO::TermFinder::Native;
 
-$VERSION = '0.90';
+$VERSION = '0.91';
 $PACKAGE = 'GO::TermFinder';
 
 $WARNINGS = 1; # toggle this to zero if you don't want warnings
@@ -1319,7 +1319,7 @@ sub __buildHashRefOfAnnotations{
 }
 
 ############################################################################
-sub __allGOIDsForDatabaseId{
+sub __allGOIDsForDatabaseId ($self, $databaseId) {
 ############################################################################
 # This method returns a reference to an array of all GOIDs to which a
 # databaseId is annotated, whether explicitly, or implicitly, by
@@ -1335,8 +1335,6 @@ sub __allGOIDsForDatabaseId{
 # record which databaseIds are directly annotated to the aspect node, which
 # will be used elsewhere.
 
-    my ($self, $databaseId) = @_;
-    
     # cache aspect's ID, so we don't have to repeatedly retrieve it
 
     my $aspectId = ($self->__ontologyProvider->rootNode->childNodes())[0]->goid; # 
@@ -1447,7 +1445,7 @@ sub __calculatePValues{
 }
 
 ############################################################################
-sub __processOneGOID{
+sub __processOneGOID ($self, $goid, $n) {
 ############################################################################
 # This processes one GOID.  It determines the number of annotations to
 # the current GOID, and the P-value of that number of annotations.
@@ -1457,8 +1455,6 @@ sub __processOneGOID{
 # distribution.
 #
 # It returns a hash reference encoding that information.
-
-    my ($self, $goid, $n) = @_;
 
     my $M = $self->__totalNumAnnotationsToGoId($goid);
     my $x = $self->__numAnnotationsToGoId($goid);
@@ -1509,25 +1505,21 @@ sub __processOneGOID{
 }
 
 ############################################################################
-sub __numAnnotationsToGoId{
+sub __numAnnotationsToGoId ($self, $goid) {
 ############################################################################
 # This private method returns the number of annotations to a
 # particular GOID for the list of genes supplied to the findTerms
 # method.
-
-    my ($self, $goid) = @_;
 
     return $self->{$kGoCounts}->{$goid};
 
 }
 
 ############################################################################
-sub __totalNumAnnotationsToGoId{
+sub __totalNumAnnotationsToGoId ($self, $goid) {
 ############################################################################
 # This returns the total number of genes that have been annotated to a
 # particular GOID based on all annotations.
-
-    my ($self, $goid) = @_;
 
     return $self->{$kTotalGoNodeCounts}->{$goid};
 }

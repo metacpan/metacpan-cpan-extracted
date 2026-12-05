@@ -1,0 +1,134 @@
+{
+   "abstract" : "CUDA bindings for Perl using CUDA Driver API",
+   "author" : [
+      "papix <mail@papix.net>"
+   ],
+   "dynamic_config" : 0,
+   "generated_by" : "Minilla/v3.3.2",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : "2"
+   },
+   "name" : "CUDA-DriverAPI",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "xt",
+         "inc",
+         "share",
+         "eg",
+         "examples",
+         "author",
+         "builder"
+      ]
+   },
+   "prereqs" : {
+      "configure" : {
+         "requires" : {
+            "Module::Build" : "0.4234",
+            "Module::Build::XSUtil" : "0.19"
+         }
+      },
+      "develop" : {
+         "requires" : {
+            "Minilla" : "v3.3.2",
+            "PDL" : "2.106",
+            "Perl::Critic" : "1.156",
+            "Perl::Tidy" : "20260826",
+            "Test::CPAN::Meta" : "0.25",
+            "Test::MinimumVersion::Fast" : "0.04",
+            "Test::PAUSE::Permissions" : "0.07",
+            "Test::Perl::Critic" : "1.04",
+            "Test::Pod" : "1.52",
+            "Test::Spellunker" : "v0.4.0"
+         }
+      },
+      "runtime" : {
+         "recommends" : {
+            "PDL" : "2.106"
+         },
+         "requires" : {
+            "Carp" : "0",
+            "Scalar::Util" : "0",
+            "XSLoader" : "0",
+            "perl" : "v5.40.0"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test2::V0" : "0"
+         }
+      }
+   },
+   "provides" : {
+      "CUDA::DriverAPI" : {
+         "file" : "lib/CUDA/DriverAPI.pm",
+         "version" : "v0.0.1"
+      },
+      "CUDA::DriverAPI::Buffer" : {
+         "file" : "lib/CUDA/DriverAPI/Buffer.pm",
+         "version" : "v0.0.1"
+      },
+      "CUDA::DriverAPI::Constants" : {
+         "file" : "lib/CUDA/DriverAPI/Constants.pm",
+         "version" : "v0.0.1"
+      },
+      "CUDA::DriverAPI::Device" : {
+         "file" : "lib/CUDA/DriverAPI/Device.pm",
+         "version" : "v0.0.1"
+      },
+      "CUDA::DriverAPI::Error" : {
+         "file" : "lib/CUDA/DriverAPI/Error.pm",
+         "version" : "v0.0.1"
+      },
+      "CUDA::DriverAPI::Event" : {
+         "file" : "lib/CUDA/DriverAPI/Event.pm",
+         "version" : "v0.0.1"
+      },
+      "CUDA::DriverAPI::Graph" : {
+         "file" : "lib/CUDA/DriverAPI/Graph.pm",
+         "version" : "v0.0.1"
+      },
+      "CUDA::DriverAPI::HostBuffer" : {
+         "file" : "lib/CUDA/DriverAPI/HostBuffer.pm",
+         "version" : "v0.0.1"
+      },
+      "CUDA::DriverAPI::Kernel" : {
+         "file" : "lib/CUDA/DriverAPI/Kernel.pm",
+         "version" : "v0.0.1"
+      },
+      "CUDA::DriverAPI::Memory" : {
+         "file" : "lib/CUDA/DriverAPI/Memory.pm",
+         "version" : "v0.0.1"
+      },
+      "CUDA::DriverAPI::Program" : {
+         "file" : "lib/CUDA/DriverAPI/Program.pm",
+         "version" : "v0.0.1"
+      },
+      "CUDA::DriverAPI::Stream" : {
+         "file" : "lib/CUDA/DriverAPI/Stream.pm",
+         "version" : "v0.0.1"
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/papix/CUDA-DriverAPI/issues"
+      },
+      "homepage" : "https://github.com/papix/CUDA-DriverAPI",
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/papix/CUDA-DriverAPI.git",
+         "web" : "https://github.com/papix/CUDA-DriverAPI"
+      }
+   },
+   "version" : "v0.0.1",
+   "x_contributors" : [
+      "boolfool <boolfool0130@gmail.com>"
+   ],
+   "x_serialization_backend" : "JSON::PP version 4.16",
+   "x_static_install" : 0
+}

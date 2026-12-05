@@ -1,5 +1,36 @@
 Revision history for Crypt-FNA
 
+0.74    2026-12-05
+        - Run both minimal chat examples through Crypt::FNA::ExampleChat.
+          Use English commands and prompts with the original Italian aliases.
+
+0.73    2026-12-04
+        - Exchange public ML-DSA-65 identities on the wire. Add identity_hello,
+          identity_fingerprint and mutual trust on first use for the four
+          exchange methods. The explicit peer_public_key API still speaks v2.
+        - Bind both announced identities to the signed handshake under a
+          separate transcript domain. Save an approved contact fingerprint
+          after key confirmation and reject changes on later connections.
+        - Update both TCP examples, the English manual and the Italian guide
+          for two remote peers using OpenSSL 3.5.10.
+
+0.72    2026-12-03
+        - Establish a session with ephemeral ML-KEM-768, pinned ML-DSA-65
+          identities and explicit confirmation in both directions.
+        - Derive FNA directions and per-direction authentication keys with
+          HKDF-SHA256. Use fresh randomness from both peers for each exchange
+          and a 16-byte salt for every session record, including empty records.
+        - Ship Alice and Bob as runnable TCP chat examples, with a key setup
+          guide and a single-process example of both roles.
+        - Document the exchange and session API, the signed angular remainder,
+          coordinate truncation and the historical mac_scalar method.
+        - Include compatibility, session and optional interoperability tests.
+
+Development history before 0.72
+        The 0.70 geometry work introduced mod, doublePI, float and mac_scalar.
+        The 0.71 exchange prototype used P-256 and Ed25519. Version 0.72
+        uses a new wire format and requires ML-DSA-65 identity keys.
+
 0.65    19/06/2013 04:20
 	new test
 

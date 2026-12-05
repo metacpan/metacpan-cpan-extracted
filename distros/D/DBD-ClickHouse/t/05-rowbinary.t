@@ -14,17 +14,28 @@ ok(!DBD::ClickHouse::Format::rowbinary_header(\$h, 0, length($h) - 1), 'partial 
 my @rv = DBD::ClickHouse::Format::read_varint(\"\xac\x02", 0, 2);
 is_deeply(\@rv, [300, 2], 'read_varint 300');
 
+our $QUAD = $DBD::ClickHouse::Format::HAS_QUAD;
+# POSIX TZ rule for US Central time: gives Chicago's offsets (CST -6, CDT -5)
+# without needing a zoneinfo file, so these checks also run on hosts that
+# have no tzdata. America/Chicago itself is tested separately below.
+my $CHTZ = 'CST6CDT,M3.2.0,M11.1.0';
+sub pack_q { my ($t, $v) = @_; return $QUAD ? pack($t, $v) : "\0" x 8 }
+
+my $WHY = !$QUAD ? 'perl has no 64-bit pack/unpack (q/Q)'
+    : !DBD::ClickHouse::Format::tz_usable($CHTZ) ? 'no tzset (Windows)' : '';
+SKIP: {
+    skip "$WHY; RowBinary falls back to TSV for these types", 8 if $WHY;
 # All scalar types, non-null fast path
 my @types = ('Int8', 'UInt8', 'Int16', 'UInt16', 'Int32', 'UInt32', 'Int64', 'UInt64', 'Float32', 'Float64',
     'Bool', 'String', 'FixedString(4)', 'Date', 'Date32', "DateTime('UTC')", "DateTime64(3, 'UTC')",
     'UUID', 'IPv4', "Enum8('a' = 1, 'b' = 2)", 'Decimal(9, 2)', 'Decimal64(4)', 'LowCardinality(String)',
-    "DateTime('America/Chicago')");
+    qq{DateTime('$CHTZ')});
 my $row = pack('c', -5) . pack('C', 250) . pack('s<', -300) . pack('S<', 60000) . pack('l<', -70000)
-    . pack('L<', 4000000000) . pack('q<', -9000000000) . pack('Q<', 18446744073709551615)
+    . pack('L<', 4000000000) . pack_q('q<', -9000000000) . pack_q('Q<', '18446744073709551615')
     . pack('f<', 1.5) . pack('d<', 2.25) . pack('C', 1) . vs("h\xc3\xa9") . "ab\0\0"
-    . pack('S<', 20785) . pack('l<', -1) . pack('L<', 1795867200) . pack('q<', 1795867200123)
+    . pack('S<', 20785) . pack('l<', -1) . pack('L<', 1795867200) . pack_q('q<', 1795867200123)
     . reverse(pack('H*', '61f0c4045cb311e7')) . reverse(pack('H*', '907ba6006ad3dba0'))
-    . pack('L<', 0x0A010203) . pack('c', 2) . pack('l<', -1250) . pack('q<', 123456789) . vs('lc')
+    . pack('L<', 0x0A010203) . pack('c', 2) . pack('l<', -1250) . pack_q('q<', 123456789) . vs('lc')
     . pack('L<', 1782885600);
 my $body = header([map { "c$_" } 0 .. $#types], \@types) . $row x 3;
 my ($hd, $p0) = DBD::ClickHouse::Format::rowbinary_header(\$body, 0, length $body);
@@ -45,6 +56,7 @@ is($r2->[0][16], '1795867200.123', 'epoch_dates DateTime64');
 is($r2->[0][12], "ab\0\0", 'keep_fixed_padding');
 is($r2->[0][13], '2026-11-28', 'Date stays a string with epoch_dates');
 is(scalar @{ ($dec2->(\$body, $p0, length $body, 2, 1))[0] }, 2, 'row limit honoured');
+}
 
 # Every split point: rows only come back when complete
 my $small = header(['s', 'n'], ['String', 'UInt32']) . join '', map { vs("row$_") . pack('L<', $_) } 1 .. 5;
@@ -85,8 +97,51 @@ for my $t ('Array(UInt8)', 'Map(String, UInt8)', 'Tuple(UInt8)', 'Int128', 'UInt
 is(DBD::ClickHouse::Format::format_decimal_int(5, 3), '0.005', 'decimal pad');
 is(DBD::ClickHouse::Format::format_decimal_int(-5, 3), '-0.005', 'negative decimal');
 is(DBD::ClickHouse::Format::format_decimal_int(12, 0), '12', 'scale 0');
-is(DBD::ClickHouse::Format::format_datetime(1795867200, 'America/Chicago'), '2026-11-28 06:00:00', 'Chicago winter');
-is(DBD::ClickHouse::Format::format_datetime(1782885600, 'America/Chicago'), '2026-07-01 01:00:00', 'Chicago summer (CDT)');
+is(DBD::ClickHouse::Format::format_datetime(1795867200, $CHTZ), '2026-11-28 06:00:00', 'Central winter (POSIX TZ rule)');
+is(DBD::ClickHouse::Format::format_datetime(1782885600, $CHTZ), '2026-07-01 01:00:00', 'Central summer, CDT (POSIX TZ rule)');
+SKIP: {
+    skip 'America/Chicago zoneinfo is not available on this host', 2
+        unless DBD::ClickHouse::Format::tz_usable('America/Chicago');
+    is(DBD::ClickHouse::Format::format_datetime(1795867200, 'America/Chicago'), '2026-11-28 06:00:00', 'Chicago winter');
+    is(DBD::ClickHouse::Format::format_datetime(1782885600, 'America/Chicago'), '2026-07-01 01:00:00', 'Chicago summer (CDT)');
+}
+
+# Zones and 64-bit types this host cannot decode make the RowBinary decoder
+# decline, so the statement is re-run as TSV.
+{
+    # Simulated host without zoneinfo: named zones act as UTC, no zone file.
+    no warnings 'once';
+    local $DBD::ClickHouse::Format::NO_ZONEINFO_FILES = 1;
+    local %DBD::ClickHouse::Format::TZ_OK;
+    ok(!DBD::ClickHouse::Format::tz_usable('No/Such_Zone'), 'no zoneinfo: unknown named zone is not usable');
+    ok(DBD::ClickHouse::Format::tz_usable($CHTZ), 'no zoneinfo: POSIX TZ rule is usable');
+    ok(DBD::ClickHouse::Format::tz_usable('UTC'), 'no zoneinfo: UTC is usable');
+    ok(!DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('No/Such_Zone')"], {}),
+        'no zoneinfo: named zone declines RowBinary');
+    ok(DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('$CHTZ')"], {}),
+        'no zoneinfo: POSIX TZ rule keeps RowBinary');
+}
+ok(!DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('No/Such_Zone')"], {}),
+    'unknown zone: RowBinary decoder declines');
+ok(DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('No/Such_Zone')"], { epoch_dates => 1 }),
+    'unknown zone with epoch_dates: RowBinary decoder is fine');
+ok(DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('UTC')"], {}), 'UTC zone: decoder built');
+ok(DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('$CHTZ')"], {}), 'POSIX TZ rule: decoder built');
+{
+    local $DBD::ClickHouse::Format::HAS_TZSET = 0;
+    no warnings 'once';
+    local %DBD::ClickHouse::Format::TZ_OK;
+    ok(!DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('America/Chicago')"], {}),
+        'no tzset (Windows): non-UTC DateTime declines RowBinary');
+    ok(DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('UTC')"], {}),
+        'no tzset (Windows): UTC DateTime still uses RowBinary');
+}
+{
+    local $DBD::ClickHouse::Format::HAS_QUAD = 0;
+    ok(!DBD::ClickHouse::Format::rowbinary_decoder(['Int64'], {}), 'no 64-bit pack: Int64 declines RowBinary');
+    ok(!DBD::ClickHouse::Format::rowbinary_decoder(['UInt64'], {}), 'no 64-bit pack: UInt64 declines RowBinary');
+    ok(DBD::ClickHouse::Format::rowbinary_decoder(['Int32'], {}), 'no 64-bit pack: Int32 still uses RowBinary');
+}
 is(DBD::ClickHouse::Format::format_datetime(0, undef), '1970-01-01 00:00:00', 'no zone is UTC');
 is(DBD::ClickHouse::Format::format_datetime64(-1, 3, 'UTC', 0), '1969-12-31 23:59:59.999', 'negative DateTime64');
 is(DBD::ClickHouse::Format::format_date(0), '1970-01-01', 'format_date');

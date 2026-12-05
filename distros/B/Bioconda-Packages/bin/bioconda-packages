@@ -133,6 +133,12 @@ Show this manual page and exit.
 
 Override the database path without using C<--db>.
 
+=item C<BIOCONDA_PACKAGES_NO_SPINNER>
+
+Suppress the "Loading database..." spinner.  The spinner is shown only when
+standard error is an interactive terminal (so scripts, pipes and batch jobs such
+as C<sbatch> never see it); set this variable to disable it on a terminal too.
+
 =back
 
 =head1 SEE ALSO
@@ -161,7 +167,7 @@ my $cmd = $opt{version} ? 'version' : (shift @ARGV or die usage());
 # 'version' must work even if the database cannot be located.
 if ($cmd eq 'version') { cmd_version(); exit 0 }
 
-my $bp = Bioconda::Packages->new($opt{db} ? (db => $opt{db}) : ());
+my $bp = load_db_with_spinner($opt{db} ? (db => $opt{db}) : ());
 
 my %dispatch = (
     info     => \&cmd_info,
@@ -179,6 +185,45 @@ $handler->();
 
 sub usage {
     return "Usage: bioconda-packages <info|deps|versions|search|rdeps|removed|list|stats|version> [args]\n";
+}
+
+# Load the database, showing a spinner on STDERR while it loads -- but only in
+# an interactive terminal.  When STDERR is redirected (scripts, pipes, sbatch,
+# cron) it is not a TTY, so nothing is printed.  Set BIOCONDA_PACKAGES_NO_SPINNER
+# to disable it even on a terminal.  The load itself blocks, so the animation
+# runs in a short-lived child process that is killed once the load returns.
+sub load_db_with_spinner {
+    my @args = @_;
+
+    my $interactive = (-t STDERR) && !$ENV{BIOCONDA_PACKAGES_NO_SPINNER};
+    return Bioconda::Packages->new(@args) unless $interactive;
+
+    my @frames = qw( | / - \\ );
+    my $pid = fork();
+
+    if (defined $pid && $pid == 0) {
+        # Child: animate until the parent kills us (or disappears).
+        $SIG{TERM} = sub { exit 0 };
+        local $| = 1;
+        my $i = 0;
+        while (1) {
+            exit 0 if getppid() == 1;   # parent gone: don't orphan-spin
+            print STDERR "\r$frames[$i++ % @frames] Loading database...";
+            select undef, undef, undef, 0.1;
+        }
+    }
+
+    my $bp  = eval { Bioconda::Packages->new(@args) };
+    my $err = $@;
+
+    if (defined $pid && $pid) {
+        kill 'TERM', $pid;
+        waitpid $pid, 0;
+        print STDERR "\r\e[K";          # clear the spinner line
+    }
+
+    die $err if $err;
+    return $bp;
 }
 
 sub cmd_version {

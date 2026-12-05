@@ -30,7 +30,7 @@ use constant {
     MEDIA_SUBTYPE_NAMESPACE     => Data::Identifier->new(uuid => '50d7c533-2d9b-4208-b560-bcbbf75ce3f9')->register,
 };
 
-our $VERSION = v0.08;
+our $VERSION = v0.09;
 
 my @_xattr_hashes = qw(sha-1-160 sha-2-256 sha-3-512);
 
@@ -189,7 +189,7 @@ sub update {
                 }
 
                 # First load all known final ones.
-                foreach my $digest (@{$self->_used_digests}, @{$self->_used_digests_ni}) {
+                foreach my $digest (@{$self->_used_digests}, @{$self->_used_digests_ni}, @{$self->_extra_digests}) {
                     if (defined(my $v = $inode->digest($digest, lifecycle => 'final', default => undef))) {
                         $digests->{$digest} //= $v;
                         croak 'Digest mismatch for '.$digest if $digests->{$digest} ne $v;
@@ -598,16 +598,6 @@ sub _detach_fh {
     $self->{fh} = undef;
 }
 
-sub _used_digests {
-    my ($self) = @_;
-    return $self->{used_digests} //= $self->store->_used_digests;
-}
-
-sub _used_digests_ni {
-    my ($self) = @_;
-    return $self->{used_digests_ni} //= $self->store->_used_digests_ni;
-}
-
 sub _calculate_contentise {
     my ($self, $data) = @_;
     my $sha_1_160 = eval { $self->get(digests => 'sha-1-160') };
@@ -731,7 +721,7 @@ File::FStore::File - Module for interacting with file stores
 
 =head1 VERSION
 
-version v0.08
+version v0.09
 
 =head1 SYNOPSIS
 

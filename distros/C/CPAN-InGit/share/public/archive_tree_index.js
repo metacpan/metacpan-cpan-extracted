@@ -163,7 +163,9 @@
       const td = document.createElement('td');
       const link = document.createElement('a');
       link.textContent = row.path;
-      link.href = root.dataset.authorsUrl + row.path.split('/').map(encodeURIComponent).join('/') + '/';
+      // Without browsing, the distribution links to its archive file
+      link.href = root.dataset.authorsUrl + row.path.split('/').map(encodeURIComponent).join('/')
+        + (root.dataset.browseDists === 'true' ? '/' : '');
       td.append(link);
       tr.append(td);
       fragment.append(tr);

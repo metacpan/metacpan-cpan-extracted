@@ -24,28 +24,28 @@ no_index:
 provides:
   DBD::ClickHouse:
     file: lib/DBD/ClickHouse.pm
-    version: '0.11'
+    version: '0.12'
   DBD::ClickHouse::Format:
     file: lib/DBD/ClickHouse/Format.pm
-    version: '0.11'
+    version: '0.12'
   DBD::ClickHouse::HTTP:
     file: lib/DBD/ClickHouse/HTTP.pm
-    version: '0.11'
+    version: '0.12'
   DBD::ClickHouse::Parser:
     file: lib/DBD/ClickHouse/Parser.pm
-    version: '0.11'
+    version: '0.12'
   DBD::ClickHouse::Types:
     file: lib/DBD/ClickHouse/Types.pm
-    version: '0.11'
+    version: '0.12'
   DBD::ClickHouse::db:
     file: lib/DBD/ClickHouse.pm
-    version: '0.11'
+    version: '0.12'
   DBD::ClickHouse::dr:
     file: lib/DBD/ClickHouse.pm
-    version: '0.11'
+    version: '0.12'
   DBD::ClickHouse::st:
     file: lib/DBD/ClickHouse.pm
-    version: '0.11'
+    version: '0.12'
 recommends:
   Cpanel::JSON::XS: '4.0'
   IO::Socket::SSL: '2.0'
@@ -67,5 +67,5 @@ resources:
   bugtracker: https://github.com/CustomVisuals/DBD-ClickHouse/issues
   license: http://dev.perl.org/licenses/
   repository: https://github.com/CustomVisuals/DBD-ClickHouse.git
-version: '0.11'
+version: '0.12'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

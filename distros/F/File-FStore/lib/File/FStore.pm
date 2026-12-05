@@ -22,7 +22,7 @@ use File::FStore::File;
 
 use parent qw(Data::Identifier::Interface::Known Data::Identifier::Interface::Userdata Data::Identifier::Interface::Subobjects);
 
-our $VERSION = v0.08;
+our $VERSION = v0.09;
 
 use constant {
     DEFAULT_LINK_STYLE  => '1-level',
@@ -64,7 +64,7 @@ sub create {
     my %extra;
     my $dbh;
 
-    foreach my $key (keys(%_types), qw(weak)) {
+    foreach my $key (keys(%_types), qw(weak link_style store_style extra_digests)) {
         my $v = delete $opts{$key};
         $extra{$key} = $v if defined $v;
     }
@@ -119,10 +119,12 @@ sub new {
     my $weak = delete $opts{weak};
     my @used_digests;
     my @used_digests_ni;
+    my @extra_digests;
     my $self = bless {
         path => $path,
         used_digests => \@used_digests,
         used_digests_ni => \@used_digests_ni,
+        extra_digests => \@extra_digests,
         transaction_count => 0,
         link_style => DEFAULT_LINK_STYLE,
         store_style => DEFAULT_STORE_STYLE,
@@ -146,6 +148,10 @@ sub new {
         $self->{store_style} = $store_style;
     }
 
+    if (defined(my $extra_digests = delete $opts{extra_digests})) {
+        $self->_add_extra_digests($extra_digests);
+    }
+
     croak 'Stray options passed' if scalar keys %opts;
 
     {
@@ -164,6 +170,23 @@ sub new {
             push(@used_digests_ni, $_ni_hashes_reverse{$ent} // next);
         }
         closedir($dir);
+    }
+
+    {
+        my %digests = map {$_ => undef} @used_digests, @used_digests_ni, @extra_digests;
+
+        if (scalar(keys %digests) == 0) {
+            carp 'Store opened with no digests at all. This is bad. Adding some default extra digests';
+            $self->_add_extra_digests(qw(sha-1-160 sha-2-256 sha-3-512));
+        }
+
+        delete $digests{$_->{name}} foreach grep {$_->{unsafe}} $self->fii->digest_info;
+
+        if (scalar(keys %digests) == 0) {
+            carp 'Store opened with no safe digests at all. This is bad. Adding some default extra digests. Consider adding sha-3-512 as extra digest';
+            $self->_add_extra_digests(qw(sha-1-160 sha-3-512));
+        }
+
     }
 
     $self->{dbh} = DBI->connect('dbi:SQLite:dbname='.$self->_file(v2 => store => 'db.sqlite'), undef, undef, { RaiseError => 1, PrintError => undef });
@@ -601,6 +624,30 @@ sub _used_digests_ni {
     return $self->{used_digests_ni};
 }
 
+sub _extra_digests {
+    my ($self) = @_;
+    return $self->{extra_digests};
+}
+
+sub _add_extra_digests {
+    my ($self, @digests) = @_;
+    my %extra_digests = map {$_ => undef} @{$self->{extra_digests}};
+
+    foreach my $digests (@digests) {
+        $digests = [split(/\s*,\s*|\s+/, $digests)] unless ref $digests;
+
+        foreach my $d (@{$digests}) {
+            next if exists $extra_digests{$d};
+
+            croak 'Invalid digest: '.$d unless defined $_valid_digests{$d};
+
+            $extra_digests{$d} = undef;
+        }
+    }
+
+    @{$self->{extra_digests}} = keys %extra_digests;
+}
+
 sub _init_link_style {
     my ($self) = @_;
 
@@ -754,7 +801,7 @@ File::FStore - Module for interacting with file stores
 
 =head1 VERSION
 
-version v0.08
+version v0.09
 
 =head1 SYNOPSIS
 
@@ -792,7 +839,7 @@ Takes the same options as L</new> plus the following:
 =item C<digests>
 
 List of digests to be used in the store. Each digest is given in the universal tag format (or utag)
-(e.g. C<sha-3-224>.
+(e.g. C<sha-3-224>).
 The list can be passed as a arrayref or as a comma separated list.
 
 The list can contain digests that are not supported by the system this runs on.
@@ -814,11 +861,20 @@ The following options are supported:
 
 =item C<db>
 
+(since v0.01, deprecated since v0.09 (v0.07), will be removed in v0.10, may warn).
+
 A L<Data::TagDB> object. See L</db>.
 
 =item C<extractor>
 
+(since v0.01, deprecated since v0.09 (v0.07), will be removed in v0.10, may warn).
+
 A L<Data::URIID> object. See L</extractor>.
+
+=item C<extra_digests>
+
+A list of extra digests that should be calculated and kept in the database but not used on the filesystem.
+The format is the same as for C<digests> of L</create>.
 
 =item C<fii>
 
