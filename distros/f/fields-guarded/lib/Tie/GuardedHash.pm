@@ -5,7 +5,7 @@ use warnings;
 
 use Tie::Hash ();
 
-our $VERSION = '1.000002';
+our $VERSION = '1.000003';
 
 =head1 NAME
 
@@ -13,7 +13,7 @@ Tie::GuardedHash - Tied hash that allows access control on the hash operations
 
 =head1 VERSION
 
-version 1.000002
+version 1.000003
 
 =head1 SYNOPSIS
 
@@ -66,9 +66,9 @@ L<perltie>
 sub TIEHASH {
 	my ($class, $access_validator, $base_hash) = @_;
 
-  if(!defined($base_hash)) {
-    $base_hash = {};
-  }
+	if(!defined($base_hash)) {
+		$base_hash = {};
+	}
 
 	return bless({ 'access_validator' => $access_validator, 'underlying_hash' => { %{ $base_hash } } }, $class);
 }

@@ -29,7 +29,6 @@ on test => sub {
   requires 'Exporter::Tiny'                 => '0';
   requires 'Importer'                       => '0';
   requires 'Test::API'                      => '0';
-  requires 'Test::Fatal'                    => '<= 0.017';
   requires 'Test::Warn'                     => '0';
   requires 'Test2::Require::ReleaseTesting' => '0';
   requires 'Test2::V1'                      => '0';

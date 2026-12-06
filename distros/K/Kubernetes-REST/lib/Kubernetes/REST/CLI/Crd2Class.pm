@@ -1,5 +1,5 @@
 package Kubernetes::REST::CLI::Crd2Class;
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 # ABSTRACT: Generate IO::K8s classes from a CustomResourceDefinition
 use Moo;
 with 'Kubernetes::REST::CLI::Role::Connection';
@@ -176,7 +176,7 @@ Kubernetes::REST::CLI::Crd2Class - Generate IO::K8s classes from a CustomResourc
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
@@ -202,7 +202,7 @@ the CLI hull: file in, emitter, source out.
 
 The C<-f> path never talks to a cluster: it builds the L<api|Kubernetes::REST::CLI::Role::Connection/api> lazily
 through L<Kubernetes::REST::CLI::Role::Connection>, so reading a file reads no
-kubeconfig. The C</from_cluster> path uses that same C<api> to list the
+kubeconfig. The C<--from_cluster> path uses that same C<api> to list the
 cluster's C<CustomResourceDefinition>s, picks the one whose C<spec.names.kind>
 matches the given Kind, and feeds its manifest through the very same emitter
 pipeline as C<-f> - so the two inputs produce identical source for the same
@@ -244,6 +244,8 @@ serves through a C<CustomResourceDefinition>. The cluster's CRDs are listed
 through L<api|Kubernetes::REST::CLI::Role::Connection/api> and the one whose C<spec.names.kind> matches is turned into
 class source for every served version, exactly as L</file> would from that
 CRD's manifest. Dies clearly when no CRD - or more than one - serves the Kind.
+When both this option and L</file> are given, this one wins and the file is
+not read.
 
 Reaching the cluster needs a kubeconfig, so this path honours C<--kubeconfig>
 and C<--context> from L<Kubernetes::REST::CLI::Role::Connection>; the L</file>
@@ -274,6 +276,8 @@ through exactly one C<CustomResourceDefinition>.
 =item * L<IO::K8s::CRD::Emitter> - Renders those classes as house-style source
 
 =item * L<Kubernetes::REST> - The client whose CRD support this generates classes for
+
+=item * L<Kubernetes::REST::CLI::Role::Connection> - Provides the kubeconfig and context options and the C<api> used by C<--from_cluster>
 
 =back
 

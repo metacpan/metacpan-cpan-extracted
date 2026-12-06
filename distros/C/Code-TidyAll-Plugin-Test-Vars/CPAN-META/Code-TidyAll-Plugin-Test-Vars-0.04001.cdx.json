@@ -1,0 +1,131 @@
+{
+   "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
+   "bomFormat": "CycloneDX",
+   "metadata": {
+      "authors": [
+         {
+            "email": "drolsky@maxmind.com",
+            "name": "Dave Rolsky"
+         },
+         {
+            "email": "goschwald@maxmind.com",
+            "name": "Greg Oschwald"
+         }
+      ],
+      "component": {
+         "bom-ref": "Code-TidyAll-Plugin-Test-Vars@0.04001",
+         "description": "Provides Test::Vars plugin for Code::TidyAll",
+         "externalReferences": [
+            {
+               "type": "documentation",
+               "url": "https://metacpan.org/pod/Code::TidyAll::Plugin::Test::Vars"
+            },
+            {
+               "type": "issue-tracker",
+               "url": "https://codeberg.org/GeekRuthie/Code-TidyAll-Plugin-Test-Vars/issues"
+            },
+            {
+               "type": "vcs",
+               "url": "https://codeberg.org/GeekRuthie/Code-TidyAll-Plugin-Test-Vars"
+            },
+            {
+               "type": "website",
+               "url": "https://p3rl.org/Code::TidyAll::Plugin::Test::Vars"
+            }
+         ],
+         "group": "CPAN",
+         "name": "Code-TidyAll-Plugin-Test-Vars",
+         "purl": "pkg:cpan/Code-TidyAll-Plugin-Test-Vars@0.04001",
+         "type": "library",
+         "version": "0.04001"
+      },
+      "licenses": [
+         {
+            "expression": "Artistic-1.0-Perl OR GPL-1.0-or-later"
+         }
+      ],
+      "lifecycles": [
+         {
+            "phase": "pre-build"
+         }
+      ],
+      "timestamp": "2026-12-06T03:55:14Z",
+      "tools": {
+         "components": [
+            {
+               "externalReferences": [
+                  {
+                     "type": "chat",
+                     "url": "irc://irc.perl.org/#distzilla"
+                  },
+                  {
+                     "type": "documentation",
+                     "url": "https://metacpan.org/pod/Dist::Zilla::Plugin::CycloneDX"
+                  },
+                  {
+                     "type": "issue-tracker",
+                     "url": "https://github.com/Leont/dist-zilla-plugin-cyclonedx/issues"
+                  },
+                  {
+                     "type": "vcs",
+                     "url": "https://github.com/Leont/dist-zilla-plugin-cyclonedx"
+                  }
+               ],
+               "group": "CPAN",
+               "name": "Dist-Zilla-Plugin-CycloneDX",
+               "purl": "pkg:cpan/Dist-Zilla-Plugin-CycloneDX@0.001",
+               "type": "library",
+               "version": "0.001"
+            },
+            {
+               "bom-ref": "SBOM-CycloneDX@1.09",
+               "description": "Perl distribution for CycloneDX",
+               "externalReferences": [
+                  {
+                     "type": "website",
+                     "url": "https://metacpan.org/pod/SBOM::CycloneDX"
+                  },
+                  {
+                     "type": "documentation",
+                     "url": "https://metacpan.org/dist/SBOM-CycloneDX"
+                  },
+                  {
+                     "type": "vcs",
+                     "url": "https://github.com/giterlizzi/perl-SBOM-CycloneDX"
+                  },
+                  {
+                     "type": "issue-tracker",
+                     "url": "https://github.com/giterlizzi/perl-SBOM-CycloneDX/issues"
+                  },
+                  {
+                     "type": "license",
+                     "url": "https://github.com/giterlizzi/perl-SBOM-CycloneDX/blob/main/LICENSE"
+                  },
+                  {
+                     "type": "release-notes",
+                     "url": "https://github.com/giterlizzi/perl-SBOM-CycloneDX/blob/main/Changes"
+                  },
+                  {
+                     "type": "distribution",
+                     "url": "https://metacpan.org/dist/SBOM-CycloneDX"
+                  }
+               ],
+               "group": "CPAN",
+               "licenses": [
+                  {
+                     "license": {
+                        "id": "Artistic-2.0"
+                     }
+                  }
+               ],
+               "name": "SBOM-CycloneDX",
+               "type": "library",
+               "version": "1.09"
+            }
+         ]
+      }
+   },
+   "serialNumber": "urn:uuid:7bfdef1c-7259-4f6c-b138-6d85a6eca74c",
+   "specVersion": "1.7",
+   "version": 1
+}

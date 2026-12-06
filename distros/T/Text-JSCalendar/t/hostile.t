@@ -8,13 +8,33 @@ use Text::JSCalendar;
 my $jscal = Text::JSCalendar->new;
 
 # Text::VCardFast recurses in C once per BEGIN: deep nesting would overflow
-# the stack and kill the process.  It is refused first.
+# the stack and kill the process.  It is refused instead, past
+# $MAX_NESTING, however the BEGIN lines are written.
 {
   my $n = 60000;
   my $v = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:u\r\nDTSTART:20260101T100000Z\r\n"
         . ("BEGIN:VALARM\r\n" x $n) . ("END:VALARM\r\n" x $n) . "END:VEVENT\r\nEND:VCALENDAR\r\n";
   my @e = eval { $jscal->vcalendarToEvents($v) };
-  like($@, qr/nested more than/, 'components nested 60000 deep: refused, not a crash');
+  like($@, qr/nested too deep/, 'components nested 60000 deep: refused, not a crash');
+
+  # forms a line-based check missed (a TAB or spaces before BEGIN, after
+  # a blank line; a folded BEGIN; CR-only line ends)
+  my %forms = (
+    tab_indented => "BEGIN:VCALENDAR\n" . ("\n\tBEGIN:X\n" x 100_000),
+    space_lines  => "BEGIN:VCALENDAR\n" . ("\n  BEGIN:X\n" x 100_000),
+    folded       => "BEGIN:VCALENDAR\n" . ("BEG\n IN:X\n" x 100_000),
+    cr_only      => "BEGIN:VCALENDAR\r" . ("BEGIN:X\r" x 100_000) . ("END:X\r" x 100_000) . "END:VCALENDAR\r",
+  );
+  for my $form (sort keys %forms) {
+    eval { $jscal->vcalendarToEvents($forms{$form}) };
+    like($@, qr/nested too deep/, "$form nesting: refused, not a crash");
+  }
+
+  # the limit is ours, not Text::VCardFast's default
+  my $deep = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:u\r\nDTSTART:20260101T100000Z\r\n"
+           . ("BEGIN:X\r\n" x 15) . ("END:X\r\n" x 15) . "END:VEVENT\r\nEND:VCALENDAR\r\n";
+  eval { $jscal->vcalendarToEvents($deep) };
+  like($@, qr/nested too deep/, 'nested 17 deep: refused');
   ok(eval { $jscal->vcalendarToEvents("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:u\r\nDTSTART:20260101T100000Z\r\n"
      . "BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT5M\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"); 1 },
      'ordinary nesting still parses') or diag $@;

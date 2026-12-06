@@ -1,5 +1,5 @@
 package Kubernetes::REST::RemoteError;
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 # ABSTRACT: Compatibility helper for deprecated v0 remote errors
   use Moo;
   use Types::Standard qw/Int/;
@@ -31,7 +31,7 @@ Kubernetes::REST::RemoteError - Compatibility helper for deprecated v0 remote er
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 

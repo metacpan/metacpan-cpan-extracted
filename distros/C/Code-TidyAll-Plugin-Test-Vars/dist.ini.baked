@@ -1,0 +1,164 @@
+; This file is generated from dist.ini.baked ( in the source repository ) by Dist::Zilla::Plugin::INI::Baked.
+; It exists for your convenience for development if you need it.
+; You should edit dist.ini.baked in the source repository for any long term changes
+name = Code-TidyAll-Plugin-Test-Vars
+author = Dave Rolsky <drolsky@maxmind.com>
+author = Greg Oschwald <goschwald@maxmind.com>
+license = Perl_5
+copyright_holder = MaxMind, Inc.
+copyright_year = 2015
+
+[Git::GatherDir / Dist::Zilla::PluginBundle::Filter/Git::GatherDir]
+exclude_filename = Makefile.PL
+exclude_filename = Build.PL
+exclude_filename = META.json
+exclude_filename = META.yml
+exclude_filename = MANIFEST
+exclude_filename = cpanfile
+
+[PruneCruft / Dist::Zilla::PluginBundle::Filter/PruneCruft]
+
+[ManifestSkip / Dist::Zilla::PluginBundle::Filter/ManifestSkip]
+
+[ExecDir / Dist::Zilla::PluginBundle::Filter/ExecDir]
+
+[PreviousVersion::Changelog / Dist::Zilla::PluginBundle::Filter/PreviousVersion::Changelog]
+
+[NextVersion::Semantic / Dist::Zilla::PluginBundle::Filter/NextVersion::Semantic]
+format = %d.%02d%02d
+major = MAJOR, API CHANGES
+minor = MINOR, NEW FEATURES, ENHANCEMENTS
+revision = REVISION, BUG FIXES, DOCUMENTATION, STATISTICS
+
+[Codeberg::Update / Dist::Zilla::PluginBundle::Filter/Codeberg::Update]
+
+[Codeberg::Meta / Dist::Zilla::PluginBundle::Filter/Codeberg::Meta]
+metacpan = 0
+p3rl = 1
+remote = origin
+
+[Git::Contributors / Dist::Zilla::PluginBundle::Filter/Git::Contributors]
+
+[ContributorsFile / Dist::Zilla::PluginBundle::Filter/ContributorsFile]
+
+[License / Dist::Zilla::PluginBundle::Filter/License]
+
+[ContributorCovenant / Dist::Zilla::PluginBundle::Filter/ContributorCovenant]
+
+[InstallGuide / Dist::Zilla::PluginBundle::Filter/InstallGuide]
+
+[SecurityPolicy / Dist::Zilla::PluginBundle::Filter/SecurityPolicy]
+-policy = Individual
+
+[OurPkgVersion / Dist::Zilla::PluginBundle::Filter/OurPkgVersion]
+
+[Authority / Dist::Zilla::PluginBundle::Filter/Authority]
+authority = cpan:GEEKRUTH
+locate_comment = 1
+
+[TidyAll / Dist::Zilla::PluginBundle::Filter/TidyAll]
+conf_file = tidyall.ini
+
+[CopyrightYearFromGit / Dist::Zilla::PluginBundle::Filter/CopyrightYearFromGit]
+
+[CoalescePod / Dist::Zilla::PluginBundle::Filter/CoalescePod]
+
+[PodWeaver / Dist::Zilla::PluginBundle::Filter/PodWeaver]
+
+[ReadmeMarkdownFromPod / Dist::Zilla::PluginBundle::Filter/ReadmeMarkdownFromPod]
+
+[ChangeStats::Git / Dist::Zilla::PluginBundle::Filter/ChangeStats::Git]
+develop_branch = main
+group = STATISTICS
+release_branch = releases
+
+[NextRelease / Dist::Zilla::PluginBundle::Filter/NextRelease]
+time_zone = America/New_York
+
+[AutoPrereqs / Dist::Zilla::PluginBundle::Filter/AutoPrereqs]
+skip = parent
+
+[Prereqs::Plugins / Dist::Zilla::PluginBundle::Filter/Prereqs::Plugins]
+
+[MetaProvides::Package / Dist::Zilla::PluginBundle::Filter/MetaProvides::Package]
+
+[MetaData::BuiltWith / Dist::Zilla::PluginBundle::Filter/MetaData::BuiltWith]
+
+[Test::Compile / Dist::Zilla::PluginBundle::Filter/Test::Compile]
+
+[Test::CVE / Dist::Zilla::PluginBundle::Filter/Test::CVE]
+
+[Test::EOF / Dist::Zilla::PluginBundle::Filter/Test::EOF]
+
+[Test::EOL / Dist::Zilla::PluginBundle::Filter/Test::EOL]
+
+[Test::Fixme / Dist::Zilla::PluginBundle::Filter/Test::Fixme]
+
+[Test::Kwalitee::Extra / Dist::Zilla::PluginBundle::Filter/Test::Kwalitee::Extra]
+
+[Test::MixedScripts / Dist::Zilla::PluginBundle::Filter/Test::MixedScripts]
+
+[Test::NoTabs / Dist::Zilla::PluginBundle::Filter/Test::NoTabs]
+
+[Test::ReportPrereqs / Dist::Zilla::PluginBundle::Filter/Test::ReportPrereqs]
+
+[Test::TrailingSpace / Dist::Zilla::PluginBundle::Filter/Test::TrailingSpace]
+
+[Test::UnusedVars / Dist::Zilla::PluginBundle::Filter/Test::UnusedVars]
+
+[Test::Perl::Critic / Dist::Zilla::PluginBundle::Filter/Test::Perl::Critic]
+critic_config = perlcritic.rc
+
+[Test::TidyAll / Dist::Zilla::PluginBundle::Filter/Test::TidyAll]
+conf_file = tidyall.ini
+
+[MakeMaker / Dist::Zilla::PluginBundle::Filter/MakeMaker]
+eumm_version = 7.22
+
+[CPANFile / Dist::Zilla::PluginBundle::Filter/CPANFile]
+
+[MetaYAML / Dist::Zilla::PluginBundle::Filter/MetaYAML]
+
+[MetaJSON / Dist::Zilla::PluginBundle::Filter/MetaJSON]
+
+[CycloneDX / Dist::Zilla::PluginBundle::Filter/CycloneDX]
+
+[INI::Baked / Dist::Zilla::PluginBundle::Filter/INI::Baked]
+
+[Manifest / Dist::Zilla::PluginBundle::Filter/Manifest]
+
+[CheckChangesHasContent / Dist::Zilla::PluginBundle::Filter/CheckChangesHasContent]
+
+[Git::Check / Dist::Zilla::PluginBundle::Filter/Git::Check]
+
+[SchwartzRatio / Dist::Zilla::PluginBundle::Filter/SchwartzRatio]
+
+[RunExtraTests / Dist::Zilla::PluginBundle::Filter/RunExtraTests]
+
+[TestRelease / Dist::Zilla::PluginBundle::Filter/TestRelease]
+
+[ConfirmRelease / Dist::Zilla::PluginBundle::Filter/ConfirmRelease]
+
+[Git::Commit / Dist::Zilla::PluginBundle::Filter/Git::Commit]
+
+[Git::CommitBuild / Dist::Zilla::PluginBundle::Filter/Git::CommitBuild]
+branch = 
+multiple_inheritance = 1
+release_branch = releases
+
+[Git::Tag / Dist::Zilla::PluginBundle::Filter/Git::Tag]
+branch = releases
+tag_format = v%v
+
+[Git::Push / Dist::Zilla::PluginBundle::Filter/Git::Push]
+push_to = origin main releases
+
+[FakeRelease / Dist::Zilla::PluginBundle::Filter/FakeRelease]
+
+[MinimumPerl]
+
+[Meta::Contributors]
+contributor = D Ruth Holloway <cpan@hiruthie.me>
+
+[MaintainerPledge]
+maintainer = D Ruth Holloway <cpan@hiruthie.me>

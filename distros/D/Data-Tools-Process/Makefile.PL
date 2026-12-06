@@ -4,7 +4,10 @@ WriteMakefile(
 
   NAME            => 'Data::Tools::Process',
   VERSION_FROM    => 'lib/Data/Tools/Process.pm',
+  ABSTRACT_FROM   => 'lib/Data/Tools/Process.pm',
+  AUTHOR          => 'Vladi Belperchinov-Shabanski "Cade" <cade@cpan.org>',
   LICENSE         => 'gpl_2',
+  MIN_PERL_VERSION => '5.010', # the modules use // (defined-or)
 
   # the test suite uses .pl instead of the default .t
   test            => { TESTS => 't/*.pl' },

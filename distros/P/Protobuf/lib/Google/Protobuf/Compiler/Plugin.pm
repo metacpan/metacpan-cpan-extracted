@@ -3,7 +3,7 @@ package Google::Protobuf::Compiler::Plugin;
 use strict;
 use warnings;
 
-our $VERSION = '0.141';
+our $VERSION = '0.142';
 
 use Protobuf::Message;
 use Protobuf::DescriptorPool;

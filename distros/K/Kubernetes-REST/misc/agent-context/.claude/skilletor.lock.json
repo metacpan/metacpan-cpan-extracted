@@ -3,7 +3,7 @@
     "source": "getty",
     "version": "local",
     "files": {
-      "rules/.local.agent-delegation.md": "sha256:c92a7b689379a4c34f4488457a04a7882d18b0a251f5b162a86666a721a90a42"
+      "rules/.local.agent-delegation.md": "sha256:8bf456d1ba6af3b52280a249691b23147056e5dbf78c239341c933d1aa8b7859"
     },
     "via": [
       "bundle:getty-cpan-dist@getty"
@@ -54,16 +54,22 @@
     "version": "local",
     "files": {
       "skills/getty-git-commit-style/.gitignore": "sha256:fc8e72cc019d4536c45df00567078e36003f1d7183747e03283549741c3424c9",
-      "skills/getty-git-commit-style/SKILL.md": "sha256:d69e6b556e277975e08cdea82471ac0689dd3418791e9cccc9bbe54f04b73c4d"
-    }
+      "skills/getty-git-commit-style/SKILL.md": "sha256:1d1461c31b5986e21c440e27c3c2ea8492cfb60ce19ff4ca4f9295ebe05def29"
+    },
+    "via": [
+      "bundle:getty-cpan-dist@getty"
+    ]
   },
   "skills/getty-git-usage": {
     "source": "getty",
     "version": "local",
     "files": {
       "skills/getty-git-usage/.gitignore": "sha256:fc8e72cc019d4536c45df00567078e36003f1d7183747e03283549741c3424c9",
-      "skills/getty-git-usage/SKILL.md": "sha256:d822ec8cba6bd63bd9fd7c0e3bb0c73268f101f931d8fae82b3a553b64756989"
-    }
+      "skills/getty-git-usage/SKILL.md": "sha256:5223f6a93e947b5a7b554141235fc663da3f093c6d1e7c57501a0f9de7c4688a"
+    },
+    "via": [
+      "bundle:getty-cpan-dist@getty"
+    ]
   },
   "skills/getty-perl-core": {
     "source": "getty",

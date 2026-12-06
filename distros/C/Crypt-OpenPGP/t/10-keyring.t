@@ -1,5 +1,5 @@
 use strict;
-use Test::More tests => 21;
+use Test::More tests => 23;
 use Test::Exception;
 
 use_ok 'Crypt::OpenPGP::KeyRing';
@@ -44,10 +44,20 @@ $kb = $ring->find_keyblock_by_keyid( $packed_key_id );
 isa_ok $kb, 'Crypt::OpenPGP::KeyBlock';
 is $kb->key->key_id, $packed_key_id, 'found the right key by key id';
 
-# Lookup last 4 bytes of key ID (8 hex digits)
+# Short KeyID (< 8 bytes) is rejected to prevent collision attacks
 $kb = $ring->find_keyblock_by_keyid( substr $packed_key_id, -4, 4 );
-isa_ok $kb, 'Crypt::OpenPGP::KeyBlock';
-is $kb->key->key_id, $packed_key_id, 'found the right key by last-4 bytes';
+ok !$kb, 'short KeyID (< 8 bytes) is rejected';
+
+# Only exactly 8 bytes is a key ID: longer and undefined values are rejected
+$kb = $ring->find_keyblock_by_keyid( "\0" . $packed_key_id );
+ok !$kb, 'over-long KeyID (> 8 bytes) is rejected';
+{
+    my @warnings;
+    local $SIG{__WARN__} = sub { push @warnings, @_ };
+    $kb = $ring->find_keyblock_by_keyid( undef );
+    ok !$kb, 'undefined KeyID is rejected';
+    is scalar(@warnings), 0, 'undefined KeyID does not warn';
+}
 
 # Do lookups by user ID
 $kb = $ring->find_keyblock_by_uid( $uid );

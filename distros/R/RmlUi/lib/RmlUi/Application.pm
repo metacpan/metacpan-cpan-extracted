@@ -3,7 +3,7 @@ package RmlUi::Application;
 use strict;
 use warnings;
 
-our $VERSION = '0.03';
+our $VERSION = '0.05';
 use Carp qw(croak);
 
 sub new {
@@ -33,6 +33,11 @@ sub context {
     croak "RmlUi application is closed" unless $self->_owns_window &&
         $self->{context} && $self->{context}->is_valid;
     return $self->{context};
+}
+
+sub window {
+    my ($self) = @_;
+    return $self->context->window;
 }
 
 sub load_document {
@@ -148,8 +153,9 @@ Use on the main application thread.
 
 =head2 new(%options)
 
-Opens the window. Accepts the same options as L<RmlUi/open_window>,
-including title, width, height, resizable and default_font.
+Opens a native window. Accepts the same options as C<RmlUi::open_window>,
+including title, width, height, resizable, default_font, borderless,
+hidden, x and y. See L<RmlUi/NATIVE WINDOW CONTROL> for defaults and examples.
 Throws on initialization failure or if another runtime is active.
 
 =head2 context
@@ -157,6 +163,12 @@ Throws on initialization failure or if another runtime is active.
 Returns the underlying RmlUi::Context for lower-level operations.
 Do not close the context or call RmlUi::shutdown directly while using
 the application; use quit or close instead.
+
+=head2 window
+
+Returns the native window object. Use it to show, hide, move or resize
+the desktop window, or get its native ID. It becomes invalid when the
+application closes. See L<RmlUi/NATIVE WINDOW CONTROL>.
 
 =head2 load_document($path)
 

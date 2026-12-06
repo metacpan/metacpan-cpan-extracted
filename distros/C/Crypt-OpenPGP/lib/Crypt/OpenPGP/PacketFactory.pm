@@ -2,7 +2,7 @@ package Crypt::OpenPGP::PacketFactory;
 use strict;
 use warnings;
 
-our $VERSION = '1.21'; # VERSION
+our $VERSION = '1.22'; # VERSION
 
 use Crypt::OpenPGP::Constants qw( :packet );
 use parent qw( Crypt::OpenPGP::ErrorHandler );
@@ -36,7 +36,7 @@ our %PACKET_TYPES_BY_CLASS = map { $PACKET_TYPES{$_}{class} => $_ } keys %PACKET
 
 sub parse {
     my $class = shift;
-    my($buf, $find, $parse) = @_;
+    my($buf, $find, $parse, $count) = @_;
     return unless $buf && $buf->offset < $buf->length;
     my(%find, %parse);
     if ($find) {
@@ -56,6 +56,9 @@ sub parse {
 
     my($type, $len, $partial, $hdrlen, $b);
     do {
+        ## The caller may limit how many packets are read, counting the
+        ## ones that are skipped here too.
+        return if $count && ++$count->{seen} > $count->{max};
         ($type, $len, $partial, $hdrlen) = $class->_parse_header($buf);
         $b = $buf->extract($len ? $len : $buf->length - $buf->offset);
         return unless $type;
@@ -241,6 +244,12 @@ by importing the C<:packet> tag.
 Returns the next packet in the buffer until the end of the buffer
 is reached (or until there are no more of the packets which you wish
 to find), at which point returns a false value.
+
+I<parse> takes two further optional arguments, after I<$find>: a list of
+the packet types to parse fully, and a reference to a hash with the keys
+I<seen> and I<max>. With the latter, I<parse> adds to I<seen> for every
+packet it reads, including those it skips, and returns a false value once
+I<seen> is greater than I<max>.
 
 =head2 Crypt::OpenPGP::PacketFactory->save(@packets)
 

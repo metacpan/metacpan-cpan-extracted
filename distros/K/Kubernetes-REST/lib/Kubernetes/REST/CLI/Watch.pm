@@ -1,5 +1,5 @@
 package Kubernetes::REST::CLI::Watch;
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 # ABSTRACT: CLI for watching Kubernetes resources
 use Moo;
 # protect_argv => 0 so parsed options are removed from @ARGV, leaving the
@@ -8,7 +8,9 @@ use Moo;
 # the options stay in @ARGV and `kube_watch -n default Pod` would shift off '-n'
 # instead of 'Pod'.
 use MooX::Options protect_argv => 0;
+use Encode ();
 use JSON::MaybeXS;
+use YAML::PP;
 use POSIX qw(strftime);
 
 with 'Kubernetes::REST::CLI::Role::Connection';
@@ -86,6 +88,15 @@ has _json => (
     default => sub { JSON::MaybeXS->new->canonical->utf8 },
 );
 
+# The configuration IO::K8s's to_yaml uses: JSON booleans print as true and
+# false, and a string YAML 1.1 would read as something else is quoted.
+has _yaml => (
+    is => 'lazy',
+    init_arg => undef,
+);
+
+sub _build__yaml { YAML::PP->new(schema => [qw( JSON Core YAML1_1 )], boolean => 'JSON::PP') }
+
 has _type_filter => (
     is => 'lazy',
     default => sub {
@@ -134,7 +145,9 @@ sub run {
     while (1) {
         $rv = eval {
             $self->api->watch($kind,
-                ($self->namespace ? (namespace       => $self->namespace) : ()),
+                # Defined and non-empty, not true: '0' is a namespace (k88).
+                (defined $self->namespace && length $self->namespace
+                                  ? (namespace       => $self->namespace) : ()),
                 ($rv              ? (resourceVersion => $rv)              : ()),
                 ($self->label     ? (labelSelector   => $self->label)    : ()),
                 ($self->field     ? (fieldSelector   => $self->field)    : ()),
@@ -179,11 +192,10 @@ sub _handle_event {
             object => $event->raw,
         }), "\n";
     } elsif ($self->output eq 'yaml') {
-        require YAML::XS;
-        print YAML::XS::Dump({
+        print Encode::encode('UTF-8', $self->_yaml->dump_string({
             type   => $type,
             object => $event->raw,
-        });
+        }));
         print "---\n";
     } else {
         $self->_print_text($event);
@@ -205,7 +217,7 @@ sub _print_text {
 
     my $name = eval { $obj->metadata->name }      // '?';
     my $ns   = eval { $obj->metadata->namespace }  // '';
-    my $qualified = $ns ? "$ns/$name" : $name;
+    my $qualified = length $ns ? "$ns/$name" : $name;
 
     # Try to get a useful status hint
     my $hint = '';
@@ -238,7 +250,7 @@ Kubernetes::REST::CLI::Watch - CLI for watching Kubernetes resources
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
@@ -249,7 +261,7 @@ version 1.113
 
 =head1 DESCRIPTION
 
-L<MooX::Options>-based class that powers the L<kube_watch> CLI tool. Uses L<Kubernetes::REST::CLI::Role::Connection> for shared kubeconfig/auth handling.
+L<MooX::Options>-based class that powers the C<kube_watch> CLI tool. Uses L<Kubernetes::REST::CLI::Role::Connection> for shared kubeconfig/auth handling.
 
 =head2 namespace
 
@@ -273,8 +285,9 @@ Short option: C<-t>
 
 Comma-separated list of watch event types to show, e.g. C<ADDED,DELETED>.
 Matched case-insensitively (values are uppercased before comparing) against
-C<ADDED>, C<MODIFIED>, C<DELETED>, C<ERROR>, and C<BOOKMARK>. Omit to show all
-event types.
+C<ADDED>, C<MODIFIED>, C<DELETED>, and C<ERROR>. Omit to show all event types.
+C<BOOKMARK> events are consumed by L<Kubernetes::REST/watch> to advance the
+resume point and never reach this filter, so listing them shows nothing.
 
 Short option: C<-T>
 

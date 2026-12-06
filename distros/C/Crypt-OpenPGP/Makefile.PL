@@ -22,6 +22,7 @@ my %WriteMakefileArgs = (
   "PREREQ_PM" => {
     "Alt::Crypt::RSA::BigInt" => 0,
     "Bytes::Random::Secure" => 0,
+    "Compress::Raw::Zlib" => "2.018",
     "Compress::Zlib" => 0,
     "Crypt::Blowfish" => 0,
     "Crypt::CAST5_PP" => 0,
@@ -46,7 +47,7 @@ my %WriteMakefileArgs = (
     "Test::Exception" => 0,
     "Test::More" => 0
   },
-  "VERSION" => "1.21",
+  "VERSION" => "1.22",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -56,6 +57,7 @@ my %WriteMakefileArgs = (
 my %FallbackPrereqs = (
   "Alt::Crypt::RSA::BigInt" => 0,
   "Bytes::Random::Secure" => 0,
+  "Compress::Raw::Zlib" => "2.018",
   "Compress::Zlib" => 0,
   "Crypt::Blowfish" => 0,
   "Crypt::CAST5_PP" => 0,

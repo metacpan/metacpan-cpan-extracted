@@ -4,9 +4,9 @@ use strict;
 use warnings;
 
 use Moo;
-use JSON::MaybeXS;
-use MIME::Base64 qw(decode_base64);
-use Scalar::Util qw(looks_like_number);
+use Google::Api::Common::JSON qw(encode_json decode_json new_json);
+use MIME::Base64              qw(decode_base64);
+use Scalar::Util              qw(looks_like_number);
 
 my %ALLOWED_JWT_ALGS = (
   RS256 => 1,
@@ -75,7 +75,7 @@ sub verify {
   }
   my ($header_b64, $payload_b64, $signature_b64) = @parts;
 
-  my $coder  = JSON::MaybeXS->new->utf8->allow_nonref;
+  my $coder  = Google::Api::Common::JSON::new_json()->utf8->allow_nonref;
   my $header = eval { $coder->decode(_decode_base64url($header_b64)) };
   if ($@) {
     die 'VerificationError: Failed to parse JWT header: ' . $@;

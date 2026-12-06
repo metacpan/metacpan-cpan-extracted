@@ -428,11 +428,11 @@ Text::JSCalendar - convert between iCalendar and JSCalendar
 
 =head1 VERSION
 
-Version 0.11
+Version 0.12
 
 =cut
 
-our $VERSION = '0.11';
+our $VERSION = '0.12';
 
 =head1 SYNOPSIS
 
@@ -1127,27 +1127,16 @@ sub CompareEvents {
   return _safeeq($E1, $E2);
 }
 
-# Text::VCardFast recurses once per BEGIN, in C: nesting tens of thousands
-# deep overflows the stack and kills the process (no eval can catch that).
-# Real iCalendar nests four or so (VCALENDAR, VEVENT, VALARM); refuse
-# anything deeper than this before it gets there.
+# Real iCalendar nests four or so (VCALENDAR, VEVENT, VALARM): anything
+# deeper than this is refused.  Text::VCardFast counts the depth as it
+# parses (it recurses once per BEGIN, so it must) and fails with
+# "Components nested too deep".
 our $MAX_NESTING = 16;
-sub _nesting_ok {
-  my ($text) = @_;
-  my ($depth, $max) = (0, 0);
-  while ($text =~ /^(BEGIN|END)[ \t]*:/mgi) {
-    if (uc $1 eq 'BEGIN') { $depth++; return 0 if $depth > $MAX_NESTING }
-    else { $depth-- if $depth > 0 }
-  }
-  return 1;
-}
 
 sub _getEventsFromVCalendar {
   my ($Self, $VCalendar) = @_;
 
-  confess "Error parsing VCalendar data: components nested more than $MAX_NESTING deep\n"
-    unless _nesting_ok($VCalendar);
-  my $CalendarData = eval { vcard2hash($VCalendar, multival => ['rrule'], only_one => 1) }
+  my $CalendarData = eval { vcard2hash($VCalendar, multival => ['rrule'], only_one => 1, max_depth => $MAX_NESTING) }
     or confess "Error parsing VCalendar data: $@\n\n$VCalendar";
 
   my @Events;

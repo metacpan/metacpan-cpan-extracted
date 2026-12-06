@@ -678,4 +678,291 @@ subtest 'k43: a qualified kinds entry of an unserved group/version prunes nothin
         'bare Widget: the stale example.com Widget goes');
 };
 
+# ---------------------------------------------------------------------------
+# karr k86: undef inside namespaces is cluster scope - it handles only the
+# cluster-scoped Kinds; a named namespace handles only the namespaced Kinds.
+# The undef pass used to list a namespaced Kind without a namespace, which is
+# every namespace, and pruned a labelled Role in 'other' that the caller never
+# named. A named namespace used to list a cluster-scoped Kind once more
+# (_build_path drops the namespace for it), so it was listed and pruned twice.
+# ---------------------------------------------------------------------------
+my $RBAC = '/apis/rbac.authorization.k8s.io/v1';
+
+sub rbac_item {
+    my ($name, $ns) = @_;
+    return { metadata => {
+        name   => $name,
+        (defined $ns ? (namespace => $ns) : ()),
+        labels => { app => 'demo' },
+    } };
+}
+
+# A RoleBinding or ClusterRoleBinding: IO::K8s requires roleRef.
+sub binding_item {
+    my ($name, $ns) = @_;
+    return {
+        %{ rbac_item($name, $ns) },
+        roleRef => { apiGroup => 'rbac.authorization.k8s.io', kind => 'ClusterRole', name => 'r' },
+    };
+}
+
+# keep-me Role in default and keep-me ClusterRoleBinding are applied. Every
+# collection a list could reach answers, so a list or delete that should not
+# happen shows up in the requests instead of hiding behind a mock 404.
+sub mock_rbac_cluster {
+    my ($io) = @_;
+    $io->add_response('POST', "$RBAC/namespaces/default/roles", {
+        apiVersion => 'rbac.authorization.k8s.io/v1', kind => 'Role',
+        %{ rbac_item('keep-me', 'default') },
+    });
+    $io->add_response('POST', "$RBAC/clusterrolebindings", {
+        apiVersion => 'rbac.authorization.k8s.io/v1', kind => 'ClusterRoleBinding',
+        %{ binding_item('keep-me') },
+    });
+    my %lists = (
+        "$RBAC/namespaces/default/roles" => [ 'RoleList',
+            [ rbac_item('keep-me', 'default'), rbac_item('stale', 'default') ] ],
+        "$RBAC/roles" => [ 'RoleList',
+            [ rbac_item('keep-me', 'default'), rbac_item('stale', 'default'),
+              rbac_item('foreign', 'other') ] ],
+        "$RBAC/namespaces/default/rolebindings" => [ 'RoleBindingList', [] ],
+        "$RBAC/rolebindings" => [ 'RoleBindingList',
+            [ binding_item('foreign', 'other') ] ],
+        "$RBAC/clusterrolebindings" => [ 'ClusterRoleBindingList',
+            [ binding_item('keep-me'), binding_item('stale') ] ],
+    );
+    for my $path (sort keys %lists) {
+        my ($kind, $items) = @{ $lists{$path} };
+        $io->add_response('GET', $path . $SEL, {
+            apiVersion => 'rbac.authorization.k8s.io/v1', kind => $kind, items => $items,
+        });
+    }
+    $io->add_response('DELETE', "$_$BG", $DELETED) for
+        "$RBAC/namespaces/default/roles/stale",
+        "$RBAC/namespaces/other/roles/foreign",
+        "$RBAC/namespaces/other/rolebindings/foreign",
+        "$RBAC/clusterrolebindings/stale";
+}
+
+sub rbac_objects {
+    my ($api) = @_;
+    return [
+        $api->k8s->new_object('Role', rbac_item('keep-me', 'default')),
+        $api->k8s->new_object('ClusterRoleBinding', binding_item('keep-me')),
+    ];
+}
+
+# The label-selected list requests, in order - ensure's own GETs by name
+# carry no selector and are left out by their path.
+sub rbac_lists {
+    my ($io) = @_;
+    return [ grep { !m{/keep-me\z} } @{ requests_for($io, 'GET') } ];
+}
+
+subtest 'k86: [default, undef] - undef is cluster scope, a namespace is a namespace' => sub {
+    my $api = mock_api();
+    my $io  = $api->io;
+    mock_rbac_cluster($io);
+
+    my ($warnings, $applied) = ensure_only_warnings($api,
+        objects    => rbac_objects($api),
+        kinds      => [qw( Role RoleBinding ClusterRoleBinding )],
+        namespaces => [ 'default', undef ],
+    );
+    is_deeply($warnings, [], 'no warning') or diag explain $warnings;
+    is(scalar @$applied, 2, 'both objects are applied');
+
+    is_deeply(rbac_lists($io), [
+        "$RBAC/namespaces/default/roles",
+        "$RBAC/namespaces/default/rolebindings",
+        "$RBAC/clusterrolebindings",
+    ], 'namespaced Kinds listed in default only, the cluster-scoped one once, at cluster scope');
+
+    my $deleted = requests_for($io, 'DELETE');
+    is_deeply($deleted, [
+        "$RBAC/namespaces/default/roles/stale",
+        "$RBAC/clusterrolebindings/stale",
+    ], 'the stale Role in default and the stale ClusterRoleBinding go, each once');
+    is_deeply([ grep { m{/namespaces/other/} } @$deleted ], [],
+        'the labelled Role and RoleBinding in namespace other survive');
+};
+
+subtest 'k86: a namespaced Kind without a named namespace warns and prunes nothing' => sub {
+    my $api = mock_api();
+    my $io  = $api->io;
+    mock_rbac_cluster($io);
+
+    # namespaces defaults to [undef]: cluster scope only.
+    my ($warnings) = ensure_only_warnings($api,
+        objects => rbac_objects($api),
+        kinds   => [qw( Role ClusterRoleBinding )],
+    );
+    is(scalar @$warnings, 1, 'one warning') or diag explain $warnings;
+    like($warnings->[0] // '',
+        qr/\Aensure_only: Role is namespaced, but namespaces names no namespace - nothing pruned for it at \Q${\ __FILE__}\E line \d+\.\n\z/,
+        'it names the Kind and why nothing was pruned, at the caller');
+    is_deeply(rbac_lists($io), [ "$RBAC/clusterrolebindings" ],
+        'only the cluster-scoped Kind is listed');
+    is_deeply(requests_for($io, 'DELETE'), [ "$RBAC/clusterrolebindings/stale" ],
+        'no Role is deleted anywhere');
+};
+
+subtest 'k86: a cluster-scoped Kind without undef in namespaces warns and prunes nothing' => sub {
+    my $api = mock_api();
+    my $io  = $api->io;
+    mock_rbac_cluster($io);
+
+    my ($warnings) = ensure_only_warnings($api,
+        objects    => rbac_objects($api),
+        kinds      => [qw( Role ClusterRoleBinding )],
+        namespaces => ['default'],
+    );
+    is(scalar @$warnings, 1, 'one warning') or diag explain $warnings;
+    like($warnings->[0] // '',
+        qr/\Aensure_only: ClusterRoleBinding is cluster-scoped, but namespaces has no undef entry - nothing pruned for it at /,
+        'it names the Kind and the missing undef entry');
+    is_deeply(rbac_lists($io), [ "$RBAC/namespaces/default/roles" ],
+        'the ClusterRoleBindings are not listed through the default entry');
+    is_deeply(requests_for($io, 'DELETE'), [ "$RBAC/namespaces/default/roles/stale" ],
+        'no ClusterRoleBinding is deleted');
+};
+
+subtest 'k86: an Unstructured Kind takes its scope from discovery' => sub {
+    my $io = Test::Kubernetes::Mock::IO->new;
+    $io->add_response('GET', '/api',  \%CORE_DISCOVERY);
+    $io->add_response('GET', '/apis', {
+        kind  => 'APIGroupDiscoveryList',
+        items => [ {
+            metadata => { name => 'example.com' },
+            versions => [ {
+                version   => 'v1',
+                resources => [
+                    {
+                        resource     => 'widgets',
+                        responseKind => { group => 'example.com', version => 'v1', kind => 'Widget' },
+                        scope        => 'Namespaced',
+                    },
+                    {
+                        resource     => 'realms',
+                        responseKind => { group => 'example.com', version => 'v1', kind => 'Realm' },
+                        scope        => 'Cluster',
+                    },
+                ],
+            } ],
+        } ],
+    });
+    my $api = Kubernetes::REST->new(
+        server      => Kubernetes::REST::Server->new(endpoint => 'http://mock.local'),
+        credentials => Kubernetes::REST::AuthToken->new(token => 'MockToken'),
+        io          => $io,
+    );
+
+    my $item = sub {
+        my ($kind, $name, $ns) = @_;
+        return {
+            apiVersion => 'example.com/v1', kind => $kind,
+            metadata   => { name => $name, (defined $ns ? (namespace => $ns) : ()),
+                            labels => { app => 'demo' } },
+        };
+    };
+    my $GROUP = '/apis/example.com/v1';
+    $io->add_response('GET', "$GROUP/namespaces/default/widgets$SEL", {
+        apiVersion => 'example.com/v1', kind => 'WidgetList',
+        items      => [ $item->('Widget', 'stale', 'default') ],
+    });
+    $io->add_response('GET', "$GROUP/widgets$SEL", {
+        apiVersion => 'example.com/v1', kind => 'WidgetList',
+        items      => [ $item->('Widget', 'stale', 'default'), $item->('Widget', 'foreign', 'other') ],
+    });
+    $io->add_response('GET', "$GROUP/realms$SEL", {
+        apiVersion => 'example.com/v1', kind => 'RealmList',
+        items      => [ $item->('Realm', 'stale') ],
+    });
+    $io->add_response('DELETE', "$_$BG", $DELETED) for
+        "$GROUP/namespaces/default/widgets/stale",
+        "$GROUP/namespaces/other/widgets/foreign",
+        "$GROUP/realms/stale";
+
+    my ($warnings) = ensure_only_warnings($api,
+        objects    => [],
+        kinds      => [qw( Widget Realm )],
+        namespaces => [ 'default', undef ],
+    );
+    is_deeply($warnings, [], 'no warning') or diag explain $warnings;
+    is_deeply([ grep { m{\A\Q$GROUP\E/} } @{ requests_for($io, 'GET') } ], [
+        "$GROUP/namespaces/default/widgets",
+        "$GROUP/realms",
+    ], 'the namespaced Widget is listed in default, the cluster-scoped Realm once');
+    is_deeply(requests_for($io, 'DELETE'), [
+        "$GROUP/namespaces/default/widgets/stale",
+        "$GROUP/realms/stale",
+    ], 'the Widget in other survives');
+};
+
+subtest "k86: an empty namespaces entry croaks before anything is applied" => sub {
+    # '' is not cluster scope (that is undef) and names no namespace either:
+    # _build_path leaves an empty namespace out, so the list would read every
+    # namespace and prune there.
+    for my $namespaces ([''], [ 'default', '' ], [ undef, '' ]) {
+        my $api = mock_api();
+        my $io  = $api->io;
+        mock_rbac_cluster($io);
+        my $shown = join ', ', map { defined ? "'$_'" : 'undef' } @$namespaces;
+
+        my @applied = eval {
+            $api->ensure_only(
+                label      => 'app=demo',
+                objects    => rbac_objects($api),
+                kinds      => [qw( Role ClusterRoleBinding )],
+                namespaces => $namespaces,
+            );
+        };
+        like($@, qr/\Aensure_only: empty namespace in 'namespaces' - name one, or use undef for cluster scope at \Q${\ __FILE__}\E line \d+\.\n\z/,
+            "[$shown]: croaks at the caller, saying what to pass instead");
+        is_deeply($io->requests, [], "[$shown]: nothing was sent - not even the apply");
+    }
+};
+
+subtest "k86: namespace '0' is a namespace, not cluster scope" => sub {
+    my $api = mock_api();
+    my $io  = $api->io;
+    my $ROLES_0 = "$RBAC/namespaces/0/roles";
+    $io->add_response('GET', $ROLES_0 . $SEL, {
+        apiVersion => 'rbac.authorization.k8s.io/v1', kind => 'RoleList',
+        items      => [ rbac_item('stale', '0') ],
+    });
+    $io->add_response('GET', "$RBAC/roles$SEL", {
+        apiVersion => 'rbac.authorization.k8s.io/v1', kind => 'RoleList',
+        items      => [ rbac_item('stale', '0'), rbac_item('foreign', 'other') ],
+    });
+    $io->add_response('DELETE', "$_$BG", $DELETED) for
+        "$ROLES_0/stale", "$RBAC/namespaces/other/roles/foreign";
+
+    my ($warnings) = ensure_only_warnings($api,
+        objects    => [],
+        kinds      => ['Role'],
+        namespaces => ['0'],
+    );
+    is_deeply($warnings, [], 'no warning') or diag explain $warnings;
+    is_deeply(requests_for($io, 'GET'), [ $ROLES_0 ], 'listed in namespace 0 only');
+    is_deeply(requests_for($io, 'DELETE'), [ "$ROLES_0/stale" ],
+        'the Role in other survives');
+};
+
+subtest 'k86: a kinds entry whose scope cannot be told prunes nothing, in any pass' => sub {
+    my $api = failing_api();
+
+    my ($warnings) = ensure_only_warnings($api,
+        objects    => [],
+        kinds      => ['NoSuchKind'],
+        namespaces => [ 'default', undef ],
+    );
+    is(scalar @$warnings, 2, 'one warning per namespaces entry') or diag explain $warnings;
+    like($warnings->[0] // '', qr/\Aensure_only: cannot list NoSuchKind in namespace 'default', nothing pruned there/,
+        'the named namespace');
+    like($warnings->[1] // '', qr/\Aensure_only: cannot list NoSuchKind at cluster scope, nothing pruned there/,
+        'cluster scope');
+    is_deeply($api->io->requests, [], 'nothing was sent');
+};
+
 done_testing;

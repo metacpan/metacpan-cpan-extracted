@@ -59,6 +59,7 @@ lib/Kubernetes/REST/HTTPRequest.pm
 lib/Kubernetes/REST/HTTPResponse.pm
 lib/Kubernetes/REST/HTTPTinyIO.pm
 lib/Kubernetes/REST/Kubeconfig.pm
+lib/Kubernetes/REST/Kubeconfig/YAML.pm
 lib/Kubernetes/REST/LWPIO.pm
 lib/Kubernetes/REST/LogEvent.pm
 lib/Kubernetes/REST/Networking.pm
@@ -189,6 +190,12 @@ t/79_field_validation.t
 t/80_warning_headers.t
 t/81_core_global_override.t
 t/82_auth_exec_spawn.t
+t/83_inline_ca_trust.t
+t/84_kubeconfig_yaml.t
+t/85_auth_exec_output.t
+t/86_cli_yaml_output.t
+t/87_zero_and_empty_names.t
+t/88_cli_zero_names.t
 t/author-pod-syntax.t
 t/fixtures/staticwebsite-crd.yaml
 t/lib/Gizmo.pm

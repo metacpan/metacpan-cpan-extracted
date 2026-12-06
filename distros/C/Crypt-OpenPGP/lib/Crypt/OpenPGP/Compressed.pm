@@ -2,15 +2,18 @@ package Crypt::OpenPGP::Compressed;
 use strict;
 use warnings;
 
-our $VERSION = '1.21'; # VERSION
-
+our $VERSION = '1.22'; # VERSION
 use Compress::Zlib;
+use Compress::Raw::Zlib qw( Z_OK Z_STREAM_END Z_BUF_ERROR );
 use Crypt::OpenPGP::Buffer;
 use Crypt::OpenPGP::Constants qw( DEFAULT_COMPRESS );
 use parent qw( Crypt::OpenPGP::ErrorHandler );
 
 our %ALG = ( 1 => 'ZIP', 2 => 'Zlib' );
 our %ALG_BY_NAME = map { $ALG{$_} => $_ } keys %ALG;
+
+## Upper bound on the size of decompressed data, in bytes; 0 disables it.
+our $MAX_SIZE = 64 * 1024 * 1024;
 
 sub alg {
     return $_[0]->{__alg} if ref($_[0]);
@@ -78,17 +81,35 @@ sub save {
 
 sub decompress {
     my $comp = shift;
-    my %args;
+    my %param = @_;
+    my $max = exists $param{MaxSize} ? $param{MaxSize} : $MAX_SIZE;
+    my %args = (-LimitOutput => 1, -ConsumeInput => 1, -Bufsize => 65536);
     if ($comp->{__alg_id} == 1) {
-        %args = (-WindowBits => -13);
+        $args{-WindowBits} = -13;
     }
-    my($i, $status, $out);
-    ($i, $status) = inflateInit(\%args);
+    my($i, $status) = Compress::Raw::Zlib::Inflate->new(%args);
     return $comp->error("Zlib inflateInit error: $status")
-        unless $status == Compress::Zlib::Z_OK();
-    ($out, $status) = $i->inflate($comp->{data});
-    return $comp->error("Zlib inflate error: $status")
-        unless defined $out;
+        unless $status == Z_OK;
+    my $in = $comp->{data};
+    my $out = '';
+    while (1) {
+        my $len = length $in;
+        my $chunk;
+        $status = $i->inflate($in, $chunk);
+        return $comp->error("Zlib inflate error: $status (" . ($i->msg // '') . ")")
+            unless $status == Z_OK || $status == Z_STREAM_END ||
+                   $status == Z_BUF_ERROR;
+        $chunk = '' unless defined $chunk;
+        return $comp->error("Decompressed data exceeds $max bytes")
+            if $max && length($out) + length($chunk) > $max;
+        $out .= $chunk;
+        last if $status == Z_STREAM_END;
+        ## progress guard: exit if no bytes produced and no input consumed,
+        ## which would otherwise loop forever on a stalled stream.
+        last unless length($chunk) || length($in) < $len;
+    }
+    return $comp->error("Compressed stream truncated")
+        unless $status == Z_STREAM_END;
     $out;
 }
 
@@ -112,9 +133,9 @@ Crypt::OpenPGP::Compressed - Compressed data packets
 I<Crypt::OpenPGP::Compressed> implements compressed data packets,
 providing both compression and decompression functionality, for all
 supported compression algorithms (C<Zlib> and C<ZIP>). This class
-uses I<Compress::Zlib> for all compression/decompression needs for
-both algorithms: C<ZIP> is simply C<Zlib> with a different setting
-for the I<WindowBits> parameter.
+uses I<Compress::Zlib> for compression and  I<Compress::Raw::Zlib>
+for decompression needs for both algorithms: C<ZIP> is simply C<Zlib>
+with a different setting for the I<WindowBits> parameter.
 
 Decompressing a compressed data packet should always yield a stream
 of valid PGP packets (which you can then parse using
@@ -166,10 +187,19 @@ offset pointing to) a compressed data packet, returns a new
 I<Crypt::OpenPGP::Compressed> object, initialized with the data from
 the buffer.
 
-=head2 $cdata->decompress
+=head2 $cdata->decompress( [ MaxSize => $bytes ] )
 
 Decompresses the compressed data in the I<Crypt::OpenPGP::Compressed>
 object I<$cdata> and returns the decompressed data.
+
+Decompression stops with an error once the output grows beyond
+I<MaxSize> bytes, which protects against "decompression bomb" packets.
+I<MaxSize> defaults to I<$Crypt::OpenPGP::Compressed::MAX_SIZE>
+(64 MiB); a value of C<0> disables the limit. The higher-level
+I<Crypt::OpenPGP> methods (I<decrypt>, I<verify> and I<handle>) use
+the default, so to change the limit for them set the package variable:
+
+    local $Crypt::OpenPGP::Compressed::MAX_SIZE = 256 * 1024 * 1024;
 
 =head1 AUTHOR & COPYRIGHTS
 

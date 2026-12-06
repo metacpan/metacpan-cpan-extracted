@@ -1,5 +1,8 @@
 Revision history for Protobuf
 
+0.142  2026-12-05
+        - Drop JSON::MaybeXS in favor of core JSON::PP; recommend Cpanel::JSON::XS and suggest PDL::IO::Protobuf.
+
 0.141  2026-12-01
         - Pin and SHA-256 verify vendored upb/libcoro sources; set MIN_PERL_VERSION to 5.012.
 

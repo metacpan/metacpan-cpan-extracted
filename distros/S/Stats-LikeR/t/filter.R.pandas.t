@@ -17,10 +17,13 @@
 # Re-run:  Rscript t/filter.R.pandas.R ; python3 -I t/filter.R.pandas.py
 # This test never runs R or Python.
 #
-# Every case is run on an AoH, a HoA and a HoH of the same rows (a "rid"
-# column holds the 0-based row number, so the kept rows are identified
+# Every case is run on an AoA, an AoH, a HoA and a HoH of the same rows (a
+# "rid" column holds the 0-based row number, so the kept rows are identified
 # whatever the shape), and the airquality cases on both a col() predicate and
-# the equivalent code reference.
+# the equivalent code reference.  The AoA's columns are the frame's in sorted
+# name order, and its col() predicates name them by position (C() below); a
+# code reference is handed the AoA's row as an array, which a wrapper turns
+# back into the named row the case is written against.
 #
 # Deliberate differences:
 #   - pandas compares a column with a column ("a == b", "c < d") and tests
@@ -95,7 +98,7 @@ my %PDNAN = (
 	q{x != 1 (pandas keeps NaN)} => [1, 2, 3, 4, 5],
 );
 
-# frame builders: HoA -> AoH, HoH (rows keyed by rid)
+# frame builders: HoA -> AoH, HoH (rows keyed by rid), AoA (columns in @$names order)
 sub n_rows { my ($h) = @_; my ($c) = sort keys %$h; scalar @{ $h->{$c} } }
 sub with_rid { my %h = %{ $_[0] }; $h{rid} = [0 .. n_rows(\%h) - 1]; \%h }
 sub to_aoh { my ($h) = @_; [ map { my $i = $_; +{ map { ($_ => $h->{$_}[$i]) } keys %$h } } 0 .. n_rows($h) - 1 ] }
@@ -103,16 +106,38 @@ sub to_hoh { my ($h) = @_; +{ map { my $i = $_; ("r$i" => +{ map { ($_ => $h->{$
 sub rids_hoa { [ @{ $_[0]{rid} } ] }
 sub rids_aoh { [ map { $_->{rid} } @{ $_[0] } ] }
 sub rids_hoh { [ sort { $a <=> $b } map { $_->{rid} } values %{ $_[0] } ] }
+sub to_aoa { my ($h, $names) = @_; [ map { my $i = $_; [ map { $h->{$_}[$i] } @$names ] } 0 .. n_rows($h) - 1 ] }
 
-# run one case on all three shapes; $pred is a col() object or a code ref
+# The column a case's col() predicate names: by name, or, while %POS maps the
+# names to positions (building an AoA's predicate), by position.
+our %POS;
+sub C { my ($n) = @_; return col($n) unless %POS; die "no column '$n'\n" unless exists $POS{$n}; col($POS{$n}) }
+
+# run one case on all four shapes; $mk returns its predicate, a col() object
+# or a code ref
 sub check {
-	my ($frame, $pred, $want, $tag) = @_;
-	my $hoa = with_rid($frame);
-	my $aoh = to_aoh($hoa);
-	my $hoh = to_hoh($hoa);
+	my ($frame, $mk, $want, $tag) = @_;
+	my $hoa  = with_rid($frame);
+	my $aoh  = to_aoh($hoa);
+	my $hoh  = to_hoh($hoa);
+	my $pred = $mk->();
 	lives_and { is_deeply(rids_hoa(filter($hoa, $pred)), $want, "$tag [HoA]") } "$tag [HoA] lives";
 	lives_and { is_deeply(rids_aoh(filter($aoh, $pred)), $want, "$tag [AoH]") } "$tag [AoH] lives";
 	lives_and { is_deeply(rids_hoh(filter($hoh, $pred)), $want, "$tag [HoH]") } "$tag [HoH] lives";
+	my @names = sort keys %$hoa;
+	my %pos   = map { ($names[$_] => $_) } 0 .. $#names;
+	my $aoa   = to_aoa($hoa, \@names);
+	my $apred = do { local %POS = %pos; $mk->() };
+	if (ref $apred eq 'CODE') {
+		my $named = $apred;
+		$apred = sub {
+			my $r = $_;
+			die "an AoA row is not an array\n" unless ref $r eq 'ARRAY';
+			local $_ = { map { ($names[$_] => $r->[$_]) } 0 .. $#names };
+			$named->($_, $_[1]);
+		};
+	}
+	lives_and { is_deeply([ map { $_->[ $pos{rid} ] } @{ filter($aoa, $apred) } ], $want, "$tag [AoA]") } "$tag [AoA] lives";
 }
 
 # R subset() on airquality; the frame and the kept rows are in %AQ (cases are
@@ -120,17 +145,17 @@ sub check {
 my @AQ_COLS = qw(Ozone Solar.R Wind Temp Month Day);
 my %AQFRAME = map { $_ => delete $AQ{$_} } @AQ_COLS;
 my %AQ_COL = (
-	'Temp > 80'                   => sub { col('Temp') > 80 },
-	'Day == 1'                    => sub { col('Day') == 1 },
-	'Temp > 80 & Month > 7'       => sub { (col('Temp') > 80) & (col('Month') > 7) },
-	'Temp >= 90 | Day == 31'      => sub { (col('Temp') >= 90) | (col('Day') == 31) },
-	'!(Temp > 80)'                => sub { !(col('Temp') > 80) },
-	'Ozone > 100'                 => sub { col('Ozone') > 100 },
-	'Ozone <= 10'                 => sub { col('Ozone') <= 10 },
-	'Ozone != 18'                 => sub { col('Ozone') != 18 },
-	'Ozone == 18'                 => sub { col('Ozone') == 18 },
-	'Ozone < 20 & Wind > 12'      => sub { (col('Ozone') < 20) & (col('Wind') > 12) },
-	'Solar.R > 300 | Ozone > 100' => sub { (col('Solar.R') > 300) | (col('Ozone') > 100) },
+	'Temp > 80'                   => sub { C('Temp') > 80 },
+	'Day == 1'                    => sub { C('Day') == 1 },
+	'Temp > 80 & Month > 7'       => sub { (C('Temp') > 80) & (C('Month') > 7) },
+	'Temp >= 90 | Day == 31'      => sub { (C('Temp') >= 90) | (C('Day') == 31) },
+	'!(Temp > 80)'                => sub { !(C('Temp') > 80) },
+	'Ozone > 100'                 => sub { C('Ozone') > 100 },
+	'Ozone <= 10'                 => sub { C('Ozone') <= 10 },
+	'Ozone != 18'                 => sub { C('Ozone') != 18 },
+	'Ozone == 18'                 => sub { C('Ozone') == 18 },
+	'Ozone < 20 & Wind > 12'      => sub { (C('Ozone') < 20) & (C('Wind') > 12) },
+	'Solar.R > 300 | Ozone > 100' => sub { (C('Solar.R') > 300) | (C('Ozone') > 100) },
 );
 my %AQ_SUB = (
 	'Temp > 80'                   => sub { $_->{Temp} > 80 },
@@ -146,8 +171,8 @@ my %AQ_SUB = (
 	'Solar.R > 300 | Ozone > 100' => sub { (defined $_->{'Solar.R'} && $_->{'Solar.R'} > 300) || (defined $_->{Ozone} && $_->{Ozone} > 100) },
 );
 for my $name (sort keys %AQ_COL) {
-	check(\%AQFRAME, $AQ_COL{$name}->(), $AQ{$name}, "R subset(airquality, $name), col()");
-	check(\%AQFRAME, $AQ_SUB{$name}, $AQ{$name}, "R subset(airquality, $name), code ref");
+	check(\%AQFRAME, $AQ_COL{$name}, $AQ{$name}, "R subset(airquality, $name), col()");
+	check(\%AQFRAME, sub { $AQ_SUB{$name} }, $AQ{$name}, "R subset(airquality, $name), code ref");
 }
 # the Rd's with(airquality, subset(Ozone, Temp > 80)) is the Ozone column of the kept rows
 {
@@ -158,19 +183,19 @@ for my $name (sort keys %AQ_COL) {
 
 # pandas test_query_eval.py string/integer frame
 my %PD1_COL = (
-	'c > 2'              => sub { col('c') > 2 },
-	'c >= 2'             => sub { col('c') >= 2 },
-	'c == 2'             => sub { col('c') == 2 },
-	'c != 2'             => sub { col('c') != 2 },
-	'c < 2'              => sub { col('c') < 2 },
-	'c <= 2'             => sub { col('c') <= 2 },
-	'c > 2 & d < 5'      => sub { (col('c') > 2) & (col('d') < 5) },
-	'c > 2 | d < 5'      => sub { (col('c') > 2) | (col('d') < 5) },
-	'~(c > 2)'           => sub { !(col('c') > 2) },
-	"a == 'b' & c > 1"   => sub { (col('a') eq 'b') & (col('c') > 1) },
-	"a != 'a' | d == 0"  => sub { (col('a') ne 'a') | (col('d') == 0) },
-	"a > 'a'"            => sub { col('a') gt 'a' },
-	"a <= 'b'"           => sub { col('a') le 'b' },
+	'c > 2'              => sub { C('c') > 2 },
+	'c >= 2'             => sub { C('c') >= 2 },
+	'c == 2'             => sub { C('c') == 2 },
+	'c != 2'             => sub { C('c') != 2 },
+	'c < 2'              => sub { C('c') < 2 },
+	'c <= 2'             => sub { C('c') <= 2 },
+	'c > 2 & d < 5'      => sub { (C('c') > 2) & (C('d') < 5) },
+	'c > 2 | d < 5'      => sub { (C('c') > 2) | (C('d') < 5) },
+	'~(c > 2)'           => sub { !(C('c') > 2) },
+	"a == 'b' & c > 1"   => sub { (C('a') eq 'b') & (C('c') > 1) },
+	"a != 'a' | d == 0"  => sub { (C('a') ne 'a') | (C('d') == 0) },
+	"a > 'a'"            => sub { C('a') gt 'a' },
+	"a <= 'b'"           => sub { C('a') le 'b' },
 );
 my %b_set = map { $_ => 1 } @{ $F1{b} };
 my %PD1_SUB = (
@@ -180,38 +205,38 @@ my %PD1_SUB = (
 	'a in b and c < d' => sub { $b_set{ $_->{a} } && $_->{c} < $_->{d} },
 );
 for my $name (sort keys %PD1_COL) {
-	check(\%F1, $PD1_COL{$name}->(), $PD1{$name}, "pandas $name, col()");
+	check(\%F1, $PD1_COL{$name}, $PD1{$name}, "pandas $name, col()");
 }
 for my $name (sort keys %PD1_SUB) {
-	check(\%F1, $PD1_SUB{$name}, $PD1{$name}, "pandas $name, code ref");
+	check(\%F1, sub { $PD1_SUB{$name} }, $PD1{$name}, "pandas $name, code ref");
 }
 throws_ok { filter(with_rid(\%F1), col('c') < col('d')) } qr/./,
 	'pandas "c < d": col() vs col() dies (README), use a code ref';
 
 # pandas test_inf
 my %INF_COL = (
-	'a == inf' => sub { col('a') == $INF },
-	'a != inf' => sub { col('a') != $INF },
-	'a > 1'    => sub { col('a') > 1 },
-	'a < 1'    => sub { col('a') < 1 },
+	'a == inf' => sub { C('a') == $INF },
+	'a != inf' => sub { C('a') != $INF },
+	'a > 1'    => sub { C('a') > 1 },
+	'a < 1'    => sub { C('a') < 1 },
 );
 for my $name (sort keys %INF_COL) {
-	check(\%INF, $INF_COL{$name}->(), $PDINF{$name}, "pandas inf: $name");
+	check(\%INF, $INF_COL{$name}, $PDINF{$name}, "pandas inf: $name");
 }
 
 # missing cells (NaN in pandas, undef here): ordered comparisons drop the row in
 # pandas, R and here; pandas keeps a NaN row for != where R's subset() does not
 my %NAN_COL = (
-	'x > 1'  => sub { col('x') > 1 },
-	'x >= 1' => sub { col('x') >= 1 },
-	'x < 2'  => sub { col('x') < 2 },
-	'x == 1' => sub { col('x') == 1 },
+	'x > 1'  => sub { C('x') > 1 },
+	'x >= 1' => sub { C('x') >= 1 },
+	'x < 2'  => sub { C('x') < 2 },
+	'x == 1' => sub { C('x') == 1 },
 );
 for my $name (sort keys %NAN_COL) {
-	check(\%NAN, $NAN_COL{$name}->(), $PDNAN{$name}, "pandas NaN frame: $name, undef cell");
+	check(\%NAN, $NAN_COL{$name}, $PDNAN{$name}, "pandas NaN frame: $name, undef cell");
 }
 # R subset(): x != 1 drops the NA rows, so rows 2 3 5 only
-check(\%NAN, col('x') != 1, [2, 3, 5], 'R subset semantics: x != 1 with undef cells drops them');
+check(\%NAN, sub { C('x') != 1 }, [2, 3, 5], 'R subset semantics: x != 1 with undef cells drops them');
 
 my $leak_frame = to_aoh(with_rid(\%F1)); my $leak_pred = col('c') > 2;
 no_leaks_ok { filter($leak_frame, $leak_pred) } 'filter does not leak' unless $INC{'Devel/Cover.pm'};

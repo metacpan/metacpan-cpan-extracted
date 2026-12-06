@@ -6,7 +6,7 @@ use 5.026;
 use warnings;
 use utf8;
 
-our $VERSION = "1.35";
+our $VERSION = "1.36";
 
 =encoding utf-8
 
@@ -294,7 +294,11 @@ Available parameters:
                     joined by GS; keep.table, with intact=table:
                     none, row (the lines of a row), head (also the
                     header, its rule and the first row) or all
-                    (default: head)
+                    (default: head).
+                    keep.heading-with: the number of lines of text kept
+                    with a heading before them (default: 0, none); it
+                    is told to ansicolumn by an OSC sequence at the
+                    start of the heading
     image_types     types of images to show, separated by colons:
                     png, jpeg and gif; the rows of an image are put
                     below a line which is an image, and its data is
@@ -654,7 +658,7 @@ it under the same terms as Perl itself.
 
 use URI::Escape;
 use List::Util qw(min);
-use Text::ANSI::Fold qw($csi_re $osc_re);
+use Text::ANSI::Fold qw($csi_re $osc_re ansi_unfold);
 use Text::ANSI::Fold::Util qw(ansi_width);
 use Getopt::EX::Config;
 use Getopt::EX::Colormap;
@@ -701,7 +705,7 @@ my $config = Getopt::EX::Config->new(
     table_boundary  => 'word',   # fold boundary in wrapped cells
     table_linebreak => 'all',    # line break (kinsoku) mode in wrapped cells
     intact          => '',       # parts kept intact by ansicolumn --intact (table, image)
-    keep            => { table => 'head' },  # what is kept in one pane, per type of block
+    keep            => { table => 'head', "heading-with" => 0 },  # what is kept in one pane, per type of block
     image_types     => '',       # types of images shown, colon separated (png:jpeg:gif)
     image_rows      => 0,        # rows that an image may take (0: those of the terminal but four)
     image_term      => '',       # size of the terminal, COLSxROWS:WxH (default: of /dev/tty)
@@ -954,6 +958,7 @@ my @protected;
 my($PS, $PE) = ("\e[256m", "\e[m");     # protect start/end markers
 my $PR = qr/\e\[256m(\d+)\e\[m/;       # protect restore pattern
 my($OS, $OE) = ("\e]8;;", "\e\\");      # OSC 8 start/end markers
+my $HEADING_MARK = "\e]2674;need\e\\";  # replaced by heading_needs()
 
 sub protect {
     my $text = shift;
@@ -1073,6 +1078,29 @@ sub image_object {
         osc    => $config->{image_osc},
         $config->{image_resend} ? (resend => $config->{image_resend}) : (),
     );
+}
+
+# The number of lines from the headings right above an image to it, for
+# the end of the text before the image: the headings, the empty lines
+# and a line of an HTML tag around the image.  0 when the headings are
+# not kept with it.
+sub heading_lines {
+    my $text = shift;
+    $config->{keep}{"heading-with"} and intact('image') or return 0;
+    $text =~ /^((?: {0,3}\#{1,6}(?:\h[^\n]*)?\n(?:\h*\n)*)++(?:\h*<[^>\n]*>\h*\n)?)\z/m
+        or return 0;
+    $1 =~ tr/\n//;
+}
+
+# The most rows of an image, with the lines above it which are kept in
+# the same pane.  Without them it is left to Text::ANSI::Image, or given
+# by image_rows.
+sub image_rows {
+    my($img, $above) = @_;
+    my $rows = $config->{image_rows};
+    $above and my $height = ($img->terminal)[1] or return $rows;
+    my $room = $height - $Text::ANSI::Image::MARGIN - $above;
+    $room < 1 ? $rows : min($room, $rows || $room);
 }
 
 # The rows of an image, put in the middle of the width (the fold width,
@@ -1362,6 +1390,7 @@ my %colorize = (
             # text before protect(), which made a code block one line
             my $at = @App::Greple::md::refill_lines
                 ? 1 + (restore(substr($_, 0, $-[0])) =~ tr/\n//) : 0;
+            my $above = heading_lines(substr($_, 0, $-[0]));
             my($line, $url, $attr) = @+{qw(line url attr)};
             # the width and height of an <img> are its size in pixels of
             # CSS, as a browser shows it; a percentage is not taken
@@ -1375,7 +1404,7 @@ my %colorize = (
             my $file = defined $url ? local_path($url, $dir) : undef;
             my @rows = $file ? $img->rows($file,
                 width => $width,
-                rows  => $config->{image_rows},
+                rows  => image_rows($img, $above),
                 (grep { defined } @size) ? (size => \@size) : (),
             ) : ();
             @rows = align_rows($img, $width, @rows);
@@ -1431,7 +1460,8 @@ my %colorize = (
                 my $line = $1;
                 $line .= " $hdr"
                     if $hashed->{"h$n"} && $line !~ /\#$/;
-                protect(md_color("h$n", restore($line)));
+                protect(($config->{keep}{"heading-with"} ? $HEADING_MARK : '')
+                        . md_color("h$n", restore($line)));
             }mge;
         }
     }),
@@ -1600,10 +1630,7 @@ sub table_regions {
 #
 
 # Join the lines of one paragraph (or list item, quote, definition)
-# into a single line.  The rules are those of ansifold's fill_up: the
-# line break after a fullwidth punctuation character and between two
-# characters of a script written without spaces (CJK) is simply
-# removed, any other becomes one space.  A line is left as it is, as
+# into a single line by ansi_unfold.  A line is left as it is, as
 # the start of a new line, when the line before it ends in a hard
 # break (two or more spaces, or a backslash), or when it starts with
 # a list marker, is a horizontal rule, which pandoc may report as
@@ -1613,21 +1640,8 @@ sub table_regions {
 # From the second line on, up to $depth quote markers and the
 # indentation are removed before joining.  A CR before the line
 # break (CRLF file) goes with the line break.
-#
-# The character properties are defined as subroutines in App::ansifold
-# and looked up when the pattern is compiled, so the patterns are
-# built here, after the module is loaded, not at compile time.
 sub refill_block {
     my($lines, $depth) = @_;
-    state $punct  = do {
-        require App::ansifold;
-        my $p = "App::ansifold::InFullwidthPunctuation";
-        qr/\p{$p}/;
-    };
-    state $concat = do {
-        my $p = "App::ansifold::InConcatScript";
-        qr/\p{$p}/;
-    };
     my $prefix = qr/^\h*(?:>\h?){0,$depth}\h*/;
     my $marker = qr/^\h*(?:[*+-]|(?:\d+|#)[.)])\h+/;
     my $hr     = qr/^ {0,3}(?:[-*_][ ]*){3,}\r?$/;
@@ -1643,19 +1657,9 @@ sub refill_block {
             push @out, $line;
             next;
         }
-        my $text = $line =~ s/$prefix//r;
-        $out[-1] =~ s/\r\z//;
-        if ($out[-1] =~ /$punct$/) {
-            $out[-1] .= $text;
-        } elsif ($out[-1] =~ /$concat$/ and $text =~ /^$concat/) {
-            $out[-1] .= $text;
-        } else {
-            $out[-1] =~ s/ +$//;
-            $text =~ s/^ +//;
-            $out[-1] .= " $text";
-        }
+        $out[-1] .= "\n" . $line =~ s/$prefix//r;
     }
-    @out;
+    map { ansi_unfold($_, newline => qr/\r?\n/) } @out;
 }
 
 # The line ranges that refill() joined, as [first, last] in the text
@@ -1842,6 +1846,51 @@ sub begin {
     mark_line_breaks() if $config->{table};
     colorize()     if $config->{colorize};
     format_table() if $config->{table};
+    heading_needs() if $config->{keep}{"heading-with"};
+}
+
+# A heading is kept with what follows it: the lines it needs in the pane
+# are told to ansicolumn by an OSC sequence, as by .ne of roff.  The
+# headings have $HEADING_MARK, which is replaced by the sequence here,
+# after the images and the tables got their lines.
+#
+# They are the heading, the empty lines after it, and the first lines
+# of the text (keep.heading-with), or all of them when the text is
+# shorter.  A line joined by GS is as many as are in it, and the last:
+# it is an image, or the head of a table.  The line of an
+# HTML tag alone, as <p> around an image, is not counted.  A line may be
+# folded by ansicolumn, which takes care of it: the heading goes with
+# the first line of a paragraph which is not left at the bottom of a
+# pane.  A heading after a heading needs the lines of that, too.
+sub heading_needs {
+    my $keep = $config->{keep}{"heading-with"};
+    $keep =~ /^[0-9]+$/
+        or die "keep.heading-with: number of lines expected, not '$keep'\n";
+    my @lines = split /\n/, $_, -1;
+    my @need;
+    for my $i (reverse 0 .. $#lines) {
+        $lines[$i] =~ /^\Q$HEADING_MARK/ or next;
+        my $next = $i + 1;
+        $next++ while $next < @lines and $lines[$next] !~ /\S/;
+        my $need = 0;
+        if ($next < @lines) {
+            my $text = $need[$next] // do {
+                my($n, $count) = (0, 0);
+                for my $line (@lines[$next .. $#lines]) {
+                    last if $count >= $keep or $line !~ /\S/;
+                    my $group = $line =~ s/$INTACT_SEP.*//sr =~ tr/\x1D//;
+                    $n += 1 + $group;
+                    last if $group;
+                    $count++ unless $line =~ /^\h*<[^>]*>\h*$/;
+                }
+                $n;
+            };
+            $need = $need[$i] = $next - $i + $text;
+        }
+        my $osc = $need ? "\e]2674;need=$need\e\\" : '';
+        $lines[$i] =~ s/^\Q$HEADING_MARK/$osc/;
+    }
+    $_ = join "\n", @lines;
 }
 
 # A <br> in a table row breaks the cell: a LINE SEPARATOR (U+2028)

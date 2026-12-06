@@ -1,5 +1,8 @@
 Revision history for Hyperman
 
+0.72	2026-12-06
+        - TEST: t/65 asks has_compression before it expects a gzip ETag, as t/31 and t/56 do.
+
 0.71	2026-11-18
         - Fix memory leaks relating to a request with a body not being freed from the workers event loop.
 

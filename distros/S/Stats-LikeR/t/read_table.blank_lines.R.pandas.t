@@ -9,7 +9,7 @@
 # no word said and the row count no longer matched R's or pandas'.
 #
 # Provenance, pandas 3.0.4
-# (/home/con/.pyenv/versions/3.14.2/lib/python3.14/site-packages/pandas),
+# (/home/con/.local/lib/python3.14/site-packages/pandas),
 # tests/io/parser/common/test_common_basic.py:
 #
 #   test_empty_lines, the skip_blank_lines=True parameters for sep="," and

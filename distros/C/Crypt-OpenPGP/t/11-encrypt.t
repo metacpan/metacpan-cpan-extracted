@@ -120,14 +120,14 @@ isa_ok $pgp, 'Crypt::OpenPGP';
 }
 
 {
-    # Test short key ID.
+    # Short key ID (8 hex chars = 4 bytes) must be rejected to prevent collision attacks.
     my $ct = $pgp->encrypt(
         Recipients => substr( $key_id, -8, 8 ),
         Data       => $text,
     );
-    ok $ct, 'ciphertext is defined';
-    my $pt = $pgp->decrypt( Data => $ct, Passphrase => $pass );
-    is $pt, $text, 'decrypting yields original text';
+    ok !$ct, 'short KeyID (8 hex chars) is rejected';
+    like $pgp->errstr, qr/Short KeyID .* is not accepted/,
+        'error says short KeyID is not accepted';
 }
 
 {

@@ -1,7 +1,7 @@
 # ABSTRACT: The Type::Tiny constraints that the evidence of an analysis amounts to
 # PODNAME: Pod::Coverage::More::Types
 
-package Pod::Coverage::More::Types 0.007;
+package Pod::Coverage::More::Types 0.008;
 
 use 5.036;
 use warnings FATAL => q{all};
@@ -140,7 +140,7 @@ Pod::Coverage::More::Types - The Type::Tiny constraints that the evidence of an 
 
 =head1 VERSION
 
-version 0.007
+version 0.008
 
 =head1 SYNOPSIS
 

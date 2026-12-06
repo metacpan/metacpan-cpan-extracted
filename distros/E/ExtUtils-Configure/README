@@ -1,0 +1,29 @@
+ExtUtils-Configure
+
+One call for a Makefile.PL. It writes a Makefile through ExtUtils::MakeMaker,
+asks the machine what it has with probes, gives C headers to other
+distributions and finds the headers they give.
+
+INSTALLATION
+
+To install this module, run the following commands:
+
+	perl Makefile.PL
+	make
+	make test
+	make install
+
+SUPPORT AND DOCUMENTATION
+
+After installing, you can find documentation for this module with the
+perldoc command.
+
+    perldoc ExtUtils::Configure
+
+LICENSE AND COPYRIGHT
+
+This software is Copyright (c) 2026 by LNATION <email@lnation.org>.
+
+This is free software, licensed under:
+
+  The Artistic License 2.0 (GPL Compatible)

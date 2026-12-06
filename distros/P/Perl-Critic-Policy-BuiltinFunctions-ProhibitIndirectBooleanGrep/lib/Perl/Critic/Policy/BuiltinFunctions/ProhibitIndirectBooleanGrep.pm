@@ -1,4 +1,4 @@
-package Perl::Critic::Policy::BuiltinFunctions::ProhibitIndirectBooleanGrep 0.001;
+package Perl::Critic::Policy::BuiltinFunctions::ProhibitIndirectBooleanGrep 0.002;
 
 # ABSTRACT: Use any or first, not a sub that returns a grep, for truth or the first match.
 
@@ -7,9 +7,9 @@ use warnings FATAL => 'all';
 use 5.014;
 use re '/aa';
 use Readonly;
-use List::Util                 qw{any first};
-use Perl::Critic::Distribution ();
-use Perl::Critic::Utils        qw{ :severities };
+use Perl::Critic::Distribution      ();
+use Perl::Critic::Distribution::PPI qw{ packages_in package_at };
+use Perl::Critic::Utils             qw{ :severities };
 
 use parent qw{Perl::Critic::Policy};
 
@@ -35,9 +35,15 @@ my $bare_name = sub {
 
 
 sub supported_parameters { return () }
-sub default_severity     { return $SEVERITY_LOW }
-sub default_themes       { return qw{ performance } }
-sub applies_to           { return 'PPI::Document' }
+
+
+sub default_severity { return $SEVERITY_LOW }
+
+
+sub default_themes { return qw{ performance } }
+
+
+sub applies_to { return 'PPI::Document' }
 
 
 sub initialize_if_enabled {
@@ -48,7 +54,11 @@ sub initialize_if_enabled {
         version => join( q{/}, $DATA_FORMAT, Perl::Critic::Distribution->stamp(__FILE__) // q{} ),
         collect => sub {
             my ($ppi) = @_;
-            return { grep_subs => [ map { $_->[1] } grep { !$_->[0]->type } grep_subs_in( $ppi, packages_in($ppi) ) ] };
+            my @names;
+            foreach my $sub ( grep_subs_in( $ppi, packages_in($ppi) ) ) {
+                push @names, $sub->[1] if !$sub->[0]->type;
+            }
+            return { grep_subs => \@names };
         },
     );
     return $self->SUPER::initialize_if_enabled($config);
@@ -61,7 +71,10 @@ sub violates {
     # The subs of this file by the name that a call here uses, and those of
     # the rest of the distribution by their full name.
     my $packages = packages_in($doc);
-    my %local    = map { ( $_->[0]->name => 1 ) } grep_subs_in( $doc, $packages );
+    my %local;
+    foreach my $sub ( grep_subs_in( $doc, $packages ) ) {
+        $local{ $sub->[0]->name } = 1;
+    }
     my %remote;
     my $filename = $doc->filename;
     if ( my $dist = defined $filename && Perl::Critic::Distribution->for_file($filename) ) {
@@ -74,7 +87,10 @@ sub violates {
 
     # The last part of each full name, so that a word that cannot be one is
     # passed over before its package is looked for.
-    my %bare = map { ( $bare_name->($_) => 1 ) } keys %remote;
+    my %bare;
+    foreach my $full_name ( keys %remote ) {
+        $bare{ $bare_name->($full_name) } = 1;
+    }
 
     my @violations;
     foreach my $word ( @{ $doc->find('PPI::Token::Word') || [] } ) {
@@ -136,32 +152,6 @@ sub returns_grep {
 }
 
 
-sub packages_in {
-    my ($ppi) = @_;
-    return $ppi->find('PPI::Statement::Package') || [];
-}
-
-
-sub package_at {
-    my ( $elem, $packages ) = @_;
-
-    my $package = 'main';
-    foreach my $statement (@$packages) {
-        my $block = first { $_->isa('PPI::Structure::Block') } $statement->schildren;
-        if ($block) {
-            for ( my $up = $elem->parent; $up; $up = $up->parent ) {
-                return $statement->namespace if $up == $block;
-            }
-            next;
-        }
-        my ( $line,    $col )    = @{ $statement->location }[ 0, 1 ];
-        my ( $at_line, $at_col ) = @{ $elem->location }[ 0, 1 ];
-        $package = $statement->namespace if $line < $at_line || ( $line == $at_line && $col < $at_col );
-    }
-    return $package;
-}
-
-
 sub is_call {
     my ($word) = @_;
 
@@ -172,6 +162,25 @@ sub is_call {
     my $after = $word->snext_sibling;
     return 0 if $after          && $after->isa('PPI::Token::Operator')               && $after->content eq '=>';
     return 0 if $parent->parent && $parent->parent->isa('PPI::Structure::Subscript') && $parent->schildren == 1;
+    return 1;
+}
+
+
+sub tested_by_modifier {
+    my ( $parts, $at, $before ) = @_;
+
+    my $modifier;
+    foreach my $index ( 1 .. $at - 1 ) {
+        next if !$parts->[$index]->isa('PPI::Token::Word') || !$CONDITIONAL{ $parts->[$index]->content };
+        $modifier = $index;
+        last;
+    }
+    return 0 if !defined $modifier;
+    return 1 if $before == $parts->[$modifier];
+    return 0 if !$LOGICAL{ $before->content };
+    foreach my $part ( @{$parts}[ $modifier + 1 .. $at - 1 ] ) {
+        return 0 if $part->isa('PPI::Token::Operator') && !$LOGICAL{ $part->content } && !$NEGATION{ $part->content };
+    }
     return 1;
 }
 
@@ -207,15 +216,9 @@ sub use_of {
 
     # After a postfix modifier, by place among the parts of the statement,
     # because a statement can wrap.
-    my @parts    = $statement->schildren;
-    my ($at)     = grep { $parts[$_] == $word } 0 .. $#parts;
-    my $modifier = first { $_ > 0 && $parts[$_]->isa('PPI::Token::Word') && $CONDITIONAL{ $parts[$_]->content } } 0 .. $at - 1;
-    if ( defined $modifier ) {
-        return 'truth' if $before == $parts[$modifier];
-        return 'truth'
-          if $LOGICAL{ $before->content }
-          && !any { $_->isa('PPI::Token::Operator') && !$LOGICAL{ $_->content } && !$NEGATION{ $_->content } } @parts[ $modifier + 1 .. $at - 1 ];
-    }
+    my @parts = $statement->schildren;
+    my ($at) = grep { $parts[$_] == $word } 0 .. $#parts;
+    return 'truth' if tested_by_modifier( \@parts, $at, $before );
 
     # The left of a logical operator that starts the statement, as in a check
     # followed by or die.
@@ -246,7 +249,7 @@ Perl::Critic::Policy::BuiltinFunctions::ProhibitIndirectBooleanGrep - Use any or
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 DESCRIPTION
 
@@ -303,13 +306,35 @@ This Policy is not configurable except for the standard options.
 
 =head3 supported_parameters
 
+None but the standard options.
+
+Returns an empty list of HashRefs.
+
+    my @parameters = $policy->supported_parameters;
+
 =head3 default_severity
 
+Low: the C<grep> reads more of the list than it must, but its answer is right.
+
+Returns Int, the C<$SEVERITY_LOW> of L<Perl::Critic::Utils>.
+
+    my $severity = $policy->default_severity;
+
 =head3 default_themes
+
+C<performance>.
+
+Returns a list of strings, the names of the themes.
+
+    my @themes = $policy->default_themes;
 
 =head3 applies_to
 
 The whole document, because a call can come before the sub that it calls.
+
+Returns Str, the class C<PPI::Document>.
+
+    my $class = $policy->applies_to;
 
 =head3 initialize_if_enabled
 
@@ -317,7 +342,20 @@ Registers what this policy needs from each file of a distribution with
 L<Perl::Critic::Distribution>: the package subs whose value is a C<grep>.  A
 lexical sub is left out, because no other file can call it.
 
+Returns 1, from C<initialize_if_enabled> of L<Perl::Critic::Policy>, so that
+the policy runs.
+
+    my $enabled = $policy->initialize_if_enabled($config);
+
 =head3 violates
+
+One violation for each call of a sub whose value is a C<grep>, where the caller
+uses only its truth or its first element.
+
+Returns a list of Perl::Critic::Violation objects, one for each such call in
+the document.
+
+    my @violations = $policy->violates( $doc, $doc );
 
 =head2 FUNCTIONS
 
@@ -330,38 +368,52 @@ The steps of C<violates>, for its tests.
 Each sub of a document whose value is a C<grep>, as a pair of its statement
 and its full name.  A sub that asks C<wantarray> is not one.
 
+Returns a list of ArrayRefs, each of the PPI::Statement::Sub object and the
+full name of the sub as a string.
+
 =head3 returns_grep
 
 Whether the value of a block is a C<grep>: the value of a C<return> anywhere in
 it, or its last statement.  Not a C<return> inside an inner sub, which returns
 from that sub.
 
-=head3 packages_in
+Returns a true value when it is, and a false one otherwise.
 
-The C<package> statements of a document, in order, for C<package_at>.  A
-document is searched once, and not once for each element.
-
-=head3 package_at
-
-    my $package = package_at( $elem, packages_in($ppi) );
-
-The package that an element is in: that of the block of a C<package NAME { }>
-around it, or else that of the last C<package NAME;> before it, or C<main>.
+    my $returns = returns_grep( $sub->block );
 
 =head3 is_call
 
 Whether a word is a call of a sub by that name, and not a method, a hash key,
 the left of a fat comma, or the name in a sub statement.
 
+Returns 1 when the word is a call, and 0 otherwise.
+
+    my $call = is_call($word);
+
+=head3 tested_by_modifier
+
+Whether the call, at index C<$at> of the parts of its statement, is the
+condition of a postfix modifier, or on the left of logical operators that make
+up the condition.  C<$before> is the part just before the call.
+
+Returns 1 when it is, and 0 otherwise.
+
+    my $tested = tested_by_modifier( \@parts, $at, $before );
+
 =head3 use_of
 
 How the caller uses the result of a call: C<truth>, C<first>, or nothing.
 L</Truth> says when a call is tested for truth.
 
+Returns Str, C<truth> or C<first>, or an empty list when the caller uses the
+whole result.
+
+    my $use = use_of($word);
+
 =head1 BUGS
 
 Please report any bugs or feature requests on the bugtracker website
-L<https://github.com/teodesian/perl-critic-policy-prohibitindirectbooleangrep/issues>
+L<https://github.com/Troglodyne-Internet-Widgets/perl-critic-policy-prohibitindirectbooleangrep/issues>
 
 When submitting a bug or request, please include a test-file or a
 patch to an existing test-file that illustrates the bug or desired
@@ -376,6 +428,22 @@ Current Maintainers:
 =item *
 
 George S. Baugh <george@troglodyne.net>
+
+=back
+
+=head1 CONTRIBUTORS
+
+=for stopwords troglodyne-bot troglodyne-robot
+
+=over 4
+
+=item *
+
+troglodyne-bot <troglodyne-bot@users.noreply.github.com>
+
+=item *
+
+troglodyne-robot <trogbot@troglodyne.net>
 
 =back
 

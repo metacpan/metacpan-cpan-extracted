@@ -1,5 +1,5 @@
-package Perl::Critic::Policy::ValuesAndExpressions::ProhibitDefinedBeforeLength;
-$Perl::Critic::Policy::ValuesAndExpressions::ProhibitDefinedBeforeLength::VERSION = '0.002';
+package Perl::Critic::Policy::ValuesAndExpressions::ProhibitDefinedBeforeLength 0.003;
+
 # ABSTRACT: Test the value, not its length, and shape it before measuring it.
 
 use strict;
@@ -41,10 +41,24 @@ Readonly::Hash my %MODIFIER => map { $_ => 1 } qw{if unless while until};
 # The list functions whose block is a test of each element.
 Readonly::Hash my %TESTS_EACH => map { $_ => 1 } qw{grep first any all none notall};
 
+# What ends the right-hand side of a term when looking for a `?`.
+Readonly::Hash my %CLAUSE_END => ( q{,} => 1, q{=>} => 1, q{:} => 1 );
+
+# Words that follow a term without being part of it.
+Readonly::Hash my %NOT_A_TERM_WORD => map { $_ => 1 } qw{for foreach x};
+
+
 sub supported_parameters { return () }
-sub default_severity     { return $SEVERITY_LOW }
-sub default_themes       { return qw{troglodyne performance maintenance} }
-sub applies_to           { return 'PPI::Token::Word' }
+
+
+sub default_severity { return $SEVERITY_LOW }
+
+
+sub default_themes { return qw{troglodyne performance maintenance} }
+
+
+sub applies_to { return 'PPI::Token::Word' }
+
 
 sub violates {
     my ( $self, $elem, undef ) = @_;
@@ -130,7 +144,7 @@ sub _is_boolean {
     my $right = $after;
     while ($right) {
         return 1 if $right->isa('PPI::Token::Operator') && $right->content eq q{?};
-        last     if $right->isa('PPI::Token::Operator') && $right->content =~ m/\A(?:,|=>|:)\z/;
+        last     if $right->isa('PPI::Token::Operator') && $CLAUSE_END{ $right->content };
         last     if $right->isa('PPI::Token::Word')     && $MODIFIER{ $right->content };
         $right = $right->snext_sibling;
     }
@@ -177,8 +191,8 @@ sub _operand {
     my $next = $op->snext_sibling;
 
     if ( $next && $next->isa('PPI::Structure::List') ) {
-        my $inside = join( q{}, map { $_->content } $next->schildren );
-        return ( _squash( length $inside ? $inside : '$_' ), $next->snext_sibling );
+        my $inside = _text_of( $next->schildren );
+        return ( _squash( $inside eq q{} ? '$_' : $inside ), $next->snext_sibling );
     }
 
     my @term;
@@ -187,8 +201,8 @@ sub _operand {
         $next = $next->snext_sibling;
     }
 
-    my $text = join( q{}, map { $_->content } @term );
-    return ( _squash( length $text ? $text : '$_' ), $next );
+    my $text = _text_of(@term);
+    return ( _squash( $text eq q{} ? '$_' : $text ), $next );
 }
 
 # A term is a variable, a quoted string or a call, then any run of subscripts,
@@ -216,7 +230,7 @@ sub _starts_term {
 
     return 1 if $elem->isa('PPI::Token::Symbol') || $elem->isa('PPI::Token::Magic') || $elem->isa('PPI::Token::Cast');
     return 1 if $elem->isa('PPI::Token::Quote');
-    return 1 if $elem->isa('PPI::Token::Word') && !$MODIFIER{ $elem->content } && $elem->content !~ m/\A(?:for|foreach|x)\z/;
+    return 1 if $elem->isa('PPI::Token::Word') && !$MODIFIER{ $elem->content } && !$NOT_A_TERM_WORD{ $elem->content };
     return 0;
 }
 
@@ -227,7 +241,19 @@ sub _is_not {
 
 sub _squash {
     my ($text) = @_;
-    $text =~ s/\s+//g;
+    $text =~ s/\s+//gsx;
+    return $text;
+}
+
+# The source text of a run of elements, with nothing between them.  A loop
+# rather than a map, so no call is made while $_ is the caller's element.
+sub _text_of {
+    my (@elems) = @_;
+
+    my $text = q{};
+    for my $elem (@elems) {
+        $text .= $elem->content;
+    }
     return $text;
 }
 
@@ -245,7 +271,7 @@ Perl::Critic::Policy::ValuesAndExpressions::ProhibitDefinedBeforeLength - Test t
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 Perl::Critic::Policy::ValuesAndExpressions::ProhibitDefinedBeforeLength
 
@@ -340,10 +366,49 @@ from anywhere.
 
 None.
 
+Returns an empty list of HashRefs.
+
+    my @parameters = $policy->supported_parameters;
+
+=head3 default_severity
+
+Low: the code that it reports does the right thing, with a call more than it
+needs.
+
+Returns Int, the C<$SEVERITY_LOW> of L<Perl::Critic::Utils>.
+
+    my $severity = $policy->default_severity;
+
+=head3 default_themes
+
+C<troglodyne>, C<performance> and C<maintenance>.
+
+Returns a list of strings, the names of the themes.
+
+    my @themes = $policy->default_themes;
+
+=head3 applies_to
+
+Each word, because the policy starts from each C<defined> and each C<length>.
+
+Returns Str, the class C<PPI::Token::Word>.
+
+    my $class = $policy->applies_to;
+
+=head3 violates
+
+One violation for a C<defined> paired with a C<length> of the same value, and
+one for a C<length> alone whose value is used only for its truth.
+
+Returns a list of Perl::Critic::Violation objects: one, or none when the word
+is neither.
+
+    my @violations = $policy->violates( $word, $doc );
+
 =head1 BUGS
 
 Please report any bugs or feature requests on the bugtracker website
-L<https://github.com/teodesian/perl-critic-policy-prohibitdefinedbeforelength/issues>
+L<https://github.com/Troglodyne-Internet-Widgets/perl-critic-policy-prohibitdefinedbeforelength/issues>
 
 When submitting a bug or request, please include a test-file or a
 patch to an existing test-file that illustrates the bug or desired
@@ -358,6 +423,22 @@ Current Maintainers:
 =item *
 
 George S. Baugh <george@troglodyne.net>
+
+=back
+
+=head1 CONTRIBUTORS
+
+=for stopwords troglodyne-bot troglodyne-robot
+
+=over 4
+
+=item *
+
+troglodyne-bot <troglodyne-bot@users.noreply.github.com>
+
+=item *
+
+troglodyne-robot <trogbot@troglodyne.net>
 
 =back
 

@@ -11,6 +11,20 @@ is(vcard_to_jscontact(("BEGIN:VCARD\r\n" x $n) . ("END:VCARD\r\n" x $n)), undef,
    'vCards nested 60000 deep: refused, not a crash in Text::VCardFast');
 ok(vcard_to_jscontact("BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Ann\r\nEND:VCARD\r\n"), 'an ordinary vCard still converts');
 
+# forms a line-based check missed: a TAB or spaces before BEGIN after a
+# blank line, a folded BEGIN, CR-only line ends
+my %forms = (
+  tab_indented => "BEGIN:VCARD\n" . ("\n\tBEGIN:X\n" x 100_000),
+  space_lines  => "BEGIN:VCARD\n" . ("\n  BEGIN:X\n" x 100_000),
+  folded       => "BEGIN:VCARD\n" . ("BEG\n IN:X\n" x 100_000),
+  cr_only      => ("BEGIN:VCARD\r" x 100_000) . ("END:VCARD\r" x 100_000),
+);
+is(vcard_to_jscontact($forms{$_}), undef, "$_ nesting: refused, not a crash") for sort keys %forms;
+
+# the limit is ours (16), not Text::VCardFast's default
+is(vcard_to_jscontact("BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Ann\r\n" . ("BEGIN:X\r\n" x 16) . ("END:X\r\n" x 16) . "END:VCARD\r\n"),
+   undef, 'nested 17 deep: refused');
+
 # a trailing backslash in a parameter value no longer breaks the card
 {
   use Text::JSContact qw(jscontact_to_vcard);

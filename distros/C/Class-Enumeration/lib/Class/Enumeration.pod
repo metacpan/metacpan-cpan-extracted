@@ -54,15 +54,25 @@ module.
 Each enum class has a C<value_of( $name )> factory method (a class method),
 that returns the enum object with the specified name.
 
-Each enum class inherits stringification C<'""'> from its C<Class::Enumeration>
+Each enum class has a C<is( $other )> object method, which checks whether the
+specified other value is the same as or different from the calling enum object.
+
+Each enum class inherits stringification C<""> from its C<Class::Enumeration>
 parent class. By default the string representation of an enum object returns
-its C<name>. If you want to override this behaviour, you have to provide an
+its C<name>. If you want to override this behaviour, you have to provide a
 C<to_string()> implementation in your enum class.
 
-The parent class C<Class::Enumeration> overloads the operators C<'=='>,
-and C<'!='> too. Magic auto-generation of overload implementations for
-other operators is turned off. An enum class can add its own overload
-implementations.
+Each enum class inherits numification C<0+> from its C<Class::Enumeration>
+parent class. By default the numeric representation of an enum object returns
+its C<ordinal>. If you want to override this behaviour, you have to provide
+a C<to_number()> implementation in your enum class.
+
+Each enum class inherits number comparison C<E<lt>=E<gt>> from its
+C<Class::Enumeration> parent class.  By default, comparing an enum object
+with another value uses their numeric representations.
+
+Magic auto-generation of overload implementations for other operators is
+turned on. An enum class can add its own overload implementations.
 
 =head1 SEE ALSO
 
@@ -79,6 +89,10 @@ L<Class::Type::Enum>
 =item *
 
 L<Data::Enum>
+
+=item *
+
+L<Enum::Declare>
 
 =item *
 

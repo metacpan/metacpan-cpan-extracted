@@ -26,6 +26,7 @@ write_file('broken.png', substr($png, 0, 40));
 my $document = write_file('images.rml', <<'RML');
 <rml><head><title>Native images</title></head><body>
 <img id="png" src="alpha.png"/>
+<img id="dynamic" src="?rmlui-image:dynamic"/>
 <img id="jpg" src="photo.jpg"/>
 <img id="broken" src="broken.png"/>
 <img id="missing" src="missing.png"/>
@@ -33,6 +34,10 @@ my $document = write_file('images.rml', <<'RML');
 RML
 
 my $ctx = RmlUi::open_window(title => 'Image smoke test', width => 320, height => 240);
+ok(RmlUi::set_image_rgba('dynamic', 13, 7, pack('C4', 255, 0, 0, 128) x (13 * 7)), 'register straight RGBA');
+ok(!RmlUi::set_image_rgba('bad/name', 1, 1, "\0" x 4), 'reject invalid image name');
+ok(!RmlUi::set_image_rgba('dynamic', 13, 7, "\0" x 4), 'reject short image without replacing old');
+ok(!RmlUi::set_image_rgba('huge', 8192, 8192, "\0" x 4), 'reject excessive image dimensions');
 my $doc = $ctx->load_document($document);
 ok($doc, 'document and relative asset paths');
 $ctx->process_events;
@@ -49,6 +54,24 @@ $broken->set_attribute('src', 'alpha.png');
 ok($ctx->update, 'replace malformed asset with valid image');
 is_deeply([$broken->client_size], [13, 7], 'replacement image loads');
 ok($ctx->render, 'render replacement');
+my $dynamic = $doc->get_element_by_id('dynamic');
+is_deeply([$dynamic->client_size], [13, 7], 'registered image intrinsic size');
+ok(RmlUi::set_image_rgba('dynamic', 9, 5, pack('C4', 0, 255, 0, 255) x (9 * 5)), 'replace same named image');
+$dynamic->set_attribute('src', 'alpha.png');
+$ctx->update;
+$dynamic->set_attribute('src', '?rmlui-image:dynamic');
+$ctx->update;
+is_deeply([$dynamic->client_size], [9, 5], 'replacement dimensions loaded');
+ok($ctx->render, 'render updated in-memory texture');
+$dynamic->set_attribute('src', 'alpha.png');
+$ctx->update;
+ok(RmlUi::remove_image('dynamic'), 'remove unused registered image');
+ok(!RmlUi::remove_image('dynamic'), 'remove is harmless when absent');
+ok(RmlUi::set_image_rgba('dynamic', 2, 3, "\0" x 24), 'reuse released image slot');
+$dynamic->set_attribute('src', '?rmlui-image:dynamic');
+$ctx->update;
+is_deeply([$dynamic->client_size], [2, 3], 'slot reloaded after removal');
+ok($ctx->render, 'render reused slot');
 RmlUi::shutdown();
 ok(!$ctx->is_valid, 'release image resources on shutdown');
 done_testing;

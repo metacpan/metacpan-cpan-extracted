@@ -1,7 +1,7 @@
 # ABSTRACT: What the POD of a module says about each of its subs
 # PODNAME: Pod::Coverage::More::Documentation
 
-package Pod::Coverage::More::Documentation 0.007;
+package Pod::Coverage::More::Documentation 0.008;
 
 use 5.036;
 use warnings FATAL => q{all};
@@ -353,7 +353,7 @@ Pod::Coverage::More::Documentation - What the POD of a module says about each of
 
 =head1 VERSION
 
-version 0.007
+version 0.008
 
 =head1 SYNOPSIS
 

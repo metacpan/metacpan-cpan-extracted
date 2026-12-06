@@ -2,7 +2,7 @@ package Crypt::OpenPGP::S2k;
 use strict;
 use warnings;
 
-our $VERSION = '1.21'; # VERSION
+our $VERSION = '1.22'; # VERSION
 
 use Crypt::OpenPGP::Buffer;
 use Crypt::OpenPGP::Digest;
@@ -18,8 +18,10 @@ our %TYPES = (
 sub new {
     my $class = shift;
     my $type = shift;
-    $type = $TYPES{ $type } || $type;
-    return $class->error("Invalid type of S2k") unless $type;
+    ## The type may come from a packet, and need not be one that exists.
+    $type = $TYPES{ $type } if defined $type && exists $TYPES{ $type };
+    return $class->error("Invalid type of S2k")
+        unless defined $type && grep { $_ eq $type } values %TYPES;
     my $pkg = join '::', __PACKAGE__, $type;
     my $s2k = bless { }, $pkg;
     $s2k->init(@_);
@@ -28,9 +30,7 @@ sub new {
 sub parse {
     my $class = shift;
     my($buf) = @_;
-    my $id = $buf->get_int8;
-    my $type = $TYPES{$id};
-    $class->new($type, $buf);
+    $class->new($buf->get_int8, $buf);
 }
 
 sub init { $_[0] }
@@ -38,7 +38,8 @@ sub generate {
     my $s2k = shift;
     my($passphrase, $keysize) = @_;
     my($material, $pass) = ('', 0);
-    my $hash = $s2k->{hash};
+    my $hash = $s2k->{hash} or
+        return $s2k->error("Unsupported S2k hash algorithm");
     while (length($material) < $keysize) {
         my $pad = '' . chr(0) x $pass;
         $material .= $s2k->s2k($passphrase, $pad);

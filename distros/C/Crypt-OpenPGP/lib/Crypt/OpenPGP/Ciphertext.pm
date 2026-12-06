@@ -2,7 +2,7 @@ package Crypt::OpenPGP::Ciphertext;
 use strict;
 use warnings;
 
-our $VERSION = '1.21'; # VERSION
+our $VERSION = '1.22'; # VERSION
 
 use Crypt::OpenPGP::Util;
 use Crypt::OpenPGP::Cipher;
@@ -82,8 +82,13 @@ sub display {
 sub decrypt {
     my $enc = shift;
     my($key, $sym_alg) = @_;
-    my $cipher = Crypt::OpenPGP::Cipher->new($sym_alg, $key) or
+    my $cipher = Crypt::OpenPGP::Cipher->new($sym_alg) or
         return $enc->error( Crypt::OpenPGP::Cipher->errstr );
+    ## The session key may come out of an attacker-supplied packet, and
+    ## a cipher cannot be set up with one that is too short.
+    return $enc->error("Session key is too short for the cipher")
+        unless defined $key && length($key) >= $cipher->keysize;
+    $cipher->init($key);
     my $padlen = $cipher->blocksize + 2;
     my $pt = $enc->{prefix} =
         $cipher->decrypt(substr $enc->{ciphertext}, 0, $padlen);

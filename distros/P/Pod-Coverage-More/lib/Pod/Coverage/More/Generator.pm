@@ -1,7 +1,7 @@
 # ABSTRACT: Write the POD of each sub from its blurb and the analysis of its code
 # PODNAME: Pod::Coverage::More::Generator
 
-package Pod::Coverage::More::Generator 0.007;
+package Pod::Coverage::More::Generator 0.008;
 
 use 5.036;
 use warnings FATAL => q{all};
@@ -219,7 +219,7 @@ Pod::Coverage::More::Generator - Write the POD of each sub from its blurb and th
 
 =head1 VERSION
 
-version 0.007
+version 0.008
 
 =head1 SYNOPSIS
 

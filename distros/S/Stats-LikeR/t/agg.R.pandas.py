@@ -2,7 +2,7 @@
 #
 # Regenerates the frozen pandas side of t/agg.R.pandas.t.  Re-run it with
 #
-#     /home/con/.pyenv/versions/3.14.2/bin/python t/agg.R.pandas.py > /tmp/agg.pandas.pl
+#     /usr/bin/python3 t/agg.R.pandas.py > /tmp/agg.pandas.pl
 #
 # and paste the output over the "BEGIN GENERATED (pandas)" .. "END GENERATED
 # (pandas)" block of t/agg.R.pandas.t.  The test itself never runs python:

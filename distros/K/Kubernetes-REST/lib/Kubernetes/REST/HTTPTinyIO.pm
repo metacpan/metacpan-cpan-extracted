@@ -1,10 +1,13 @@
 package Kubernetes::REST::HTTPTinyIO;
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 # ABSTRACT: HTTP client using HTTP::Tiny
 use Moo;
 use HTTP::Tiny;
 use IO::Socket::SSL;
+use Carp qw( croak );
 use Kubernetes::REST::HTTPResponse;
+use IO::Socket::SSL::Utils ();
+use Path::Tiny ();
 use Types::Standard qw/Bool/;
 
 with 'Kubernetes::REST::Role::IO';
@@ -31,12 +34,30 @@ has ssl_ca_file   => (is => 'ro');
 has ssl_ca_pem    => (is => 'ro');
 
 
+# The inline CA written to a file of its own (mode 0600) for SSL_ca_file. It
+# lives as long as this object - File::Temp removes it then, and only in the
+# process that created it, so a forked child leaves it alone.
+has _ssl_ca_pem_file => (is => 'lazy', init_arg => undef);
+
+sub _build__ssl_ca_pem_file {
+    my ($self) = @_;
+    my $pem = $self->ssl_ca_pem;
+    # A PEM without a certificate croaks here, not as a TLS error per request.
+    IO::Socket::SSL::Utils::CERT_free(IO::Socket::SSL::Utils::PEM_string2cert($pem));
+    my $file = Path::Tiny->tempfile(TEMPLATE => 'kubernetes-rest-ca-XXXXXXXX', SUFFIX => '.pem');
+    # Written in place: spew would rename a new file over it, with the umask's
+    # mode instead of File::Temp's 0600.
+    my $fh = $file->openw_raw;
+    print {$fh} $pem or croak __PACKAGE__.': cannot write the CA to '.$file.': '.$!;
+    close $fh        or croak __PACKAGE__.': cannot write the CA to '.$file.': '.$!;
+    return $file;
+}
+
 has timeout => (is => 'ro', default => sub { 310 });
 
 
 has ua => (is => 'ro', lazy => 1, default => sub {
     my $self = shift;
-    require IO::Socket::SSL::Utils;
 
     my %options;
     $options{ SSL_verify_mode } = $self->ssl_verify_server ? SSL_VERIFY_PEER : SSL_VERIFY_NONE;
@@ -53,8 +74,11 @@ has ua => (is => 'ro', lazy => 1, default => sub {
         $options{ SSL_key_file } = $self->ssl_key_file;
     }
 
+    # The inline CA goes in as a file: HTTP::Tiny adds the system bundle or
+    # Mozilla::CA as SSL_ca_file unless SSL_options carry one, and given both
+    # SSL_ca and SSL_ca_file IO::Socket::SSL trusts both (k87).
     if (defined $self->ssl_ca_pem) {
-        $options{ SSL_ca } = [ IO::Socket::SSL::Utils::PEM_string2cert($self->ssl_ca_pem) ];
+        $options{ SSL_ca_file } = $self->_ssl_ca_pem_file->stringify;
     } elsif (defined $self->ssl_ca_file) {
         $options{ SSL_ca_file } = $self->ssl_ca_file;
     }
@@ -147,7 +171,7 @@ Kubernetes::REST::HTTPTinyIO - HTTP client using HTTP::Tiny
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
@@ -172,7 +196,7 @@ it by design. Use L<Net::Async::Kubernetes> for those.
 
 Boolean. Whether to verify the server's SSL certificate. Defaults to true.
 
-The value drives both C<verify_SSL> of L<HTTP::Tiny> and the C<SSL_verify_mode> handed to L<IO::Socket::SSL> (C<SSL_VERIFY_PEER> or C<SSL_VERIFY_NONE>), so it covers the certificate chain and the hostname check together. Both are set explicitly; the backend does not rely on the L<HTTP::Tiny> default (on since 0.083). Use L<HTTP::Tiny> 0.054 or newer: from that version C<verify_SSL> controls the hostname check, and older releases do not honour the option reliably.
+The value drives both C<verify_SSL> of L<HTTP::Tiny> and the C<SSL_verify_mode> handed to L<IO::Socket::SSL> (C<SSL_VERIFY_PEER> or C<SSL_VERIFY_NONE>), so it covers the certificate chain and the hostname check together. Both are set explicitly; the backend does not rely on the L<HTTP::Tiny> default (on since 0.083). L<HTTP::Tiny> 0.056 or newer is recommended: older releases fall back silently to the system CA bundle when C<ssl_ca_file> is missing or unreadable, instead of dying.
 
 =head2 ssl_cert_file
 
@@ -197,6 +221,10 @@ Path to a CA certificate file (PEM) used to verify the server's certificate. Ign
 =head2 ssl_ca_pem
 
 CA certificate as a PEM string, used to verify the server's certificate. Takes precedence over C<ssl_ca_file>.
+
+The PEM is written to a private temporary file (mode 0600, in C<TMPDIR>) the first time C<ua> is built, and that file is handed to L<HTTP::Tiny> as C<SSL_ca_file>. This CA is then the B<only> one trusted: neither the system CA bundle nor L<Mozilla::CA> is added next to it. A bundle holding several certificates is trusted as a whole. A PEM without a certificate croaks when the file is written, not as a TLS error on every request.
+
+The file belongs to this object: it is deleted when the object goes away, and only in the process that created it, so a forked child leaves it alone. A C<ua> taken out of the object does not outlive it - once the object is gone so is the file, and new connections of that C<ua> fail.
 
 =head2 timeout
 

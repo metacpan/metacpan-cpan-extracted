@@ -388,6 +388,50 @@ std::string PerlCodeGenerator::GenerateModule(
         "Base64::decode_base64($descriptor_b64));\n";
   ss << "}\n\n";
 
+  // Top-level enum definitions
+  std::stringstream pod_enums;
+  size_t top_enum_count;
+  const proto2_EnumDescriptorProto* const* top_enums =
+      proto2_FileDescriptorProto_enum_type(file_proto, &top_enum_count);
+  for (size_t i = 0; i < top_enum_count; i++) {
+    const proto2_EnumDescriptorProto* e = top_enums[i];
+    upb_StringView e_name_sv = proto2_EnumDescriptorProto_name(e);
+    absl::string_view e_name(e_name_sv.data, e_name_sv.size);
+    std::string enum_pkg = absl::StrCat(package_name_, "::", e_name);
+
+    ss << "# === Enum: " << enum_pkg << " ===\n";
+    ss << "{\n    package " << enum_pkg << ";\n    use constant {\n";
+    size_t val_count;
+    const proto2_EnumValueDescriptorProto* const* values =
+        proto2_EnumDescriptorProto_value(e, &val_count);
+    for (size_t k = 0; k < val_count; k++) {
+      const proto2_EnumValueDescriptorProto* ev = values[k];
+      upb_StringView ev_name_sv = proto2_EnumValueDescriptorProto_name(ev);
+      int ev_num = proto2_EnumValueDescriptorProto_number(ev);
+      ss << "        " << absl::string_view(ev_name_sv.data, ev_name_sv.size)
+         << " => " << ev_num << ",\n";
+    }
+    ss << "    };\n}\n\n";
+
+    pod_enums << "=head2 " << enum_pkg << "\n\n";
+    pod_enums << "Enum values are exposed as constants in C<" << enum_pkg
+              << "> (e.g. C<" << enum_pkg << "::";
+    if (val_count > 0) {
+      upb_StringView first_sv = proto2_EnumValueDescriptorProto_name(values[0]);
+      pod_enums << absl::string_view(first_sv.data, first_sv.size);
+    }
+    pod_enums << ">).\n\n=over 4\n\n";
+    for (size_t k = 0; k < val_count; k++) {
+      const proto2_EnumValueDescriptorProto* ev = values[k];
+      upb_StringView ev_name_sv = proto2_EnumValueDescriptorProto_name(ev);
+      absl::string_view ev_name(ev_name_sv.data, ev_name_sv.size);
+      int ev_num = proto2_EnumValueDescriptorProto_number(ev);
+      pod_enums << "=item * C<" << enum_pkg << "::" << ev_name << "> => C<"
+                << ev_num << ">\n\n";
+    }
+    pod_enums << "=back\n\n";
+  }
+
   ss << "# Message definitions\n\n";
 
   std::stringstream pod_messages;
@@ -473,10 +517,21 @@ std::string PerlCodeGenerator::GenerateModule(
       upb_StringView e_name_sv = proto2_EnumDescriptorProto_name(e);
       absl::string_view e_name(e_name_sv.data, e_name_sv.size);
 
-      ss << "# Enum: " << msg_name << "::" << e_name << "\n";
+      std::string enum_pkg =
+          absl::StrCat(package_name_, "::", msg_name, "::", e_name);
+      ss << "# Enum: " << enum_pkg << "\n";
+      ss << "{\n    package " << enum_pkg << ";\n    use constant {\n";
       size_t val_count;
       const proto2_EnumValueDescriptorProto* const* values =
           proto2_EnumDescriptorProto_value(e, &val_count);
+      for (size_t k = 0; k < val_count; k++) {
+        const proto2_EnumValueDescriptorProto* ev = values[k];
+        upb_StringView ev_name_sv = proto2_EnumValueDescriptorProto_name(ev);
+        int ev_num = proto2_EnumValueDescriptorProto_number(ev);
+        ss << "        " << absl::string_view(ev_name_sv.data, ev_name_sv.size)
+           << " => " << ev_num << ",\n";
+      }
+      ss << "    };\n}\n";
       for (size_t k = 0; k < val_count; k++) {
         const proto2_EnumValueDescriptorProto* ev = values[k];
         upb_StringView ev_name_sv = proto2_EnumValueDescriptorProto_name(ev);
@@ -487,15 +542,22 @@ std::string PerlCodeGenerator::GenerateModule(
       }
       ss << "\n";
 
-      pod_messages << "=head3 Enum: " << msg_name << "::" << e_name << "\n\n";
-      pod_messages << "=over 4\n\n";
+      pod_messages << "=head3 Enum: " << enum_pkg << "\n\n";
+      pod_messages << "Enum values are exposed as constants in C<" << enum_pkg
+                   << "> (e.g. C<" << enum_pkg << "::";
+      if (val_count > 0) {
+        upb_StringView first_sv =
+            proto2_EnumValueDescriptorProto_name(values[0]);
+        pod_messages << absl::string_view(first_sv.data, first_sv.size);
+      }
+      pod_messages << ">).\n\n=over 4\n\n";
       for (size_t k = 0; k < val_count; k++) {
         const proto2_EnumValueDescriptorProto* ev = values[k];
         upb_StringView ev_name_sv = proto2_EnumValueDescriptorProto_name(ev);
         absl::string_view ev_name(ev_name_sv.data, ev_name_sv.size);
         int ev_num = proto2_EnumValueDescriptorProto_number(ev);
-        pod_messages << "=item * C<" << ev_name << "> => C<" << ev_num
-                     << ">\n\n";
+        pod_messages << "=item * C<" << enum_pkg << "::" << ev_name
+                     << "> => C<" << ev_num << ">\n\n";
       }
       pod_messages << "=back\n\n";
     }
@@ -510,27 +572,32 @@ std::string PerlCodeGenerator::GenerateModule(
   absl::string_view proto_pkg(pkg_sv.data, pkg_sv.size);
   std::string default_host = GetDefaultHost(proto_pkg);
 
+  std::ostringstream pod_services;
+  std::string first_client_pkg;
+  std::string first_rpc_method;
+
   for (size_t i = 0; i < service_count; i++) {
     const proto2_ServiceDescriptorProto* srv = services[i];
     upb_StringView srv_name_sv = proto2_ServiceDescriptorProto_name(srv);
     absl::string_view srv_name(srv_name_sv.data, srv_name_sv.size);
 
-    ss << "# === Service Client: " << package_name_ << "::" << srv_name
-       << "Client ===\n";
-    ss << "package " << package_name_ << "::" << srv_name << "Client;\n\n";
+    std::string client_pkg = absl::StrCat(package_name_, "::", srv_name, "Client");
+    std::string full_service = proto_pkg.empty()
+                                   ? std::string(srv_name)
+                                   : absl::StrCat(proto_pkg, ".", srv_name);
 
-    ss << "=pod\n\n";
-    ss << "=head2 Service Client: " << package_name_ << "::" << srv_name
-       << "Client\n\n";
-    ss << "Client stub representing the remote C<" << srv_name << "> gRPC "
-          "service. Delegates call dispatching to L<Google::gRPC::Client>.\n\n";
-    ss << "=head3 target\n\n";
-    ss << "The endpoint target address. Defaults to C<" << default_host
-       << ">.\n\n";
-    ss << "=head3 credentials\n\n";
-    ss << "The authentication credentials provider. Defaults to application "
-          "default credentials via L<Google::Auth>.\n\n";
-    ss << "=cut\n\n";
+    ss << "# === Service Client: " << client_pkg << " ===\n";
+    ss << "package " << client_pkg << ";\n\n";
+
+    pod_services << "=head2 " << client_pkg << "\n\n"
+                 << "gRPC client stub for C<" << full_service
+                 << "> (delegates to L<Google::gRPC::Client>).\n\n"
+                 << "    my $client = " << client_pkg << "->new(\n"
+                 << "        target      => '" << default_host << "',\n"
+                 << "        credentials => Google::Auth->default(),\n"
+                 << "    );\n\n"
+                 << "=head3 RPC Methods\n\n"
+                 << "=over 4\n\n";
 
     ss << "use Moo;\n";
     ss << "use Google::Auth;\n";
@@ -584,7 +651,19 @@ std::string PerlCodeGenerator::GenerateModule(
       ss << "        response_class => '" << res_class << "',\n";
       ss << "    });\n";
       ss << "}\n\n";
+
+      pod_services << "=item * B<" << snake_method << ">( $request | \\%args )\n\n"
+                   << "Invokes gRPC RPC C<" << full_service << "." << m_name << ">.\n"
+                   << "Accepts a C<" << req_class << "> object (or hashref) and returns a C<"
+                   << res_class << "> object.\n\n";
+
+      if (first_client_pkg.empty()) {
+        first_client_pkg = client_pkg;
+        first_rpc_method = snake_method;
+      }
     }
+
+    pod_services << "=back\n\n";
   }
 
   upb_StringView proto_file_sv = proto2_FileDescriptorProto_name(file_proto);
@@ -612,6 +691,11 @@ std::string PerlCodeGenerator::GenerateModule(
     ss << "    my $decoded = " << full_first << "->parse($bytes);\n\n";
     ss << "    # Canonical ProtoJSON\n";
     ss << "    my $json = $msg->to_json();\n\n";
+    if (!first_client_pkg.empty() && !first_rpc_method.empty()) {
+      ss << "    # Invoke a gRPC RPC\n";
+      ss << "    my $client = " << first_client_pkg << "->new();\n";
+      ss << "    my $resp   = $client->" << first_rpc_method << "($msg);\n\n";
+    }
   }
 
   ss << "=head1 DESCRIPTION\n\n"
@@ -619,6 +703,16 @@ std::string PerlCodeGenerator::GenerateModule(
      << proto_file_name << ">. All message classes inherit from\n"
      << "L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,\n"
      << "C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.\n\n";
+
+  std::string srvs_pod = pod_services.str();
+  if (!srvs_pod.empty()) {
+    ss << "=head1 SERVICES\n\n" << srvs_pod;
+  }
+
+  std::string enums_pod = pod_enums.str();
+  if (!enums_pod.empty()) {
+    ss << "=head1 ENUMS\n\n" << enums_pod;
+  }
 
   std::string msgs_pod = pod_messages.str();
   if (!msgs_pod.empty()) {

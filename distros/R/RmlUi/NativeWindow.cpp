@@ -6,6 +6,7 @@
 #include <RmlUi/Core/FileInterface.h>
 #include <memory>
 #include <vector>
+#include <unordered_map>
 
 // Private, memory-only decoder. No extra native library is required.
 #define STB_IMAGE_STATIC
@@ -37,10 +38,61 @@ bool ValidImageSize(int width, int height) {
         size_t(width) * size_t(height) <= max_image_pixels;
 }
 
+constexpr char image_prefix[] = "?rmlui-image:";
+bool ValidImageName(const Rml::String& name) {
+    if (name.empty() || name.size() > 64) return false;
+    for (unsigned char c : name) {
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+              (c >= '0' && c <= '9') || c == '-' || c == '_')) return false;
+    }
+    return true;
+}
+
 class WindowRenderer final : public RenderInterface_GL3 {
+    struct Image {
+        Rml::Vector2i size;
+        std::vector<stbi_uc> pixels;
+    };
+    std::unordered_map<Rml::String, Image> images;
 public:
+    bool SetImage(const Rml::String& name, int width, int height,
+        const unsigned char* data, size_t length) {
+        if (!ValidImageName(name) || !ValidImageSize(width, height) ||
+            length != size_t(width) * size_t(height) * 4) return false;
+        Rml::String source = Rml::String(image_prefix) + name;
+        Image image{{width, height}, std::vector<stbi_uc>(data, data + length)};
+        // GL3 expects premultiplied alpha; callers supply straight RGBA.
+        for (size_t i = 0; i < length; i += 4) {
+            auto* p = image.pixels.data() + i;
+            for (int channel = 0; channel < 3; ++channel)
+                p[channel] = static_cast<stbi_uc>((unsigned(p[channel]) * p[3] + 127) / 255);
+        }
+        images.insert_or_assign(source, std::move(image));
+        Rml::ReleaseTexture(source);
+        return true;
+    }
+
+    bool RemoveImage(const Rml::String& name) {
+        if (!ValidImageName(name)) return false;
+        Rml::String source = Rml::String(image_prefix) + name;
+        auto it = images.find(source);
+        if (it == images.end()) return false;
+        Rml::ReleaseTexture(source);
+        images.erase(it);
+        return true;
+    }
+
     Rml::TextureHandle LoadTexture(Rml::Vector2i& size, const Rml::String& source) override {
         size = {0, 0};
+        if (source.compare(0, sizeof(image_prefix) - 1, image_prefix) == 0) {
+            auto it = images.find(source);
+            if (it == images.end()) return {};
+            const auto& image = it->second;
+            const auto texture = GenerateTexture(
+                {image.pixels.data(), image.pixels.size()}, image.size);
+            if (texture) size = image.size;
+            return texture;
+        }
         std::vector<stbi_uc> bytes;
         {
             // Respect RmlUi's file interface and its resolved asset paths.
@@ -90,6 +142,15 @@ std::unique_ptr<TextInputMethodEditor_SDL> ime;
 namespace NativeWindow {
 bool Active() { return window && renderer; }
 
+bool SetImage(const Rml::String& name, int width, int height,
+    const unsigned char* data, size_t length) {
+    return Active() && renderer->SetImage(name, width, height, data, length);
+}
+
+bool RemoveImage(const Rml::String& name) {
+    return Active() && renderer->RemoveImage(name);
+}
+
 void Close() {
     // RmlUi must have released all geometry and textures first.
     renderer.reset();
@@ -106,7 +167,8 @@ void Close() {
     running = false;
 }
 
-bool Open(const char* title, int width, int height, bool resizable, Rml::String& error) {
+bool Open(const char* title, int width, int height, bool resizable, bool borderless, bool hidden,
+    bool positioned, int x, int y, Rml::String& error) {
     auto fail = [&](const char* what) {
         error = Rml::String(what) + ": " + SDL_GetError();
         Close();
@@ -127,8 +189,22 @@ bool Open(const char* title, int width, int height, bool resizable, Rml::String&
 #endif
     SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI, "composition");
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
-    window = SDL_CreateWindow(title, width, height, SDL_WINDOW_OPENGL |
-        SDL_WINDOW_HIGH_PIXEL_DENSITY | (resizable ? SDL_WINDOW_RESIZABLE : 0));
+    const SDL_PropertiesID props = SDL_CreateProperties();
+    if (!props) return fail("SDL window properties creation failed");
+    const bool configured =
+        SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, title) &&
+        SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, width) &&
+        SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, height) &&
+        SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_OPENGL_BOOLEAN, true) &&
+        SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true) &&
+        SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, resizable) &&
+        SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_BORDERLESS_BOOLEAN, borderless) &&
+        SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, hidden) &&
+        (!positioned ||
+            (SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER, x) &&
+             SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_Y_NUMBER, y)));
+    if (configured) window = SDL_CreateWindowWithProperties(props);
+    SDL_DestroyProperties(props);
     if (!window) return fail("SDL window creation failed");
     gl = SDL_GL_CreateContext(window);
     if (!gl || !SDL_GL_MakeCurrent(window, gl))
@@ -165,6 +241,25 @@ float DisplayScale() {
     const float scale = SDL_GetWindowDisplayScale(window);
     return scale > 0 ? scale : 1.f;
 }
+
+bool Show() { return SDL_ShowWindow(window); }
+bool Hide() { return SDL_HideWindow(window); }
+bool Visible() { return !(SDL_GetWindowFlags(window) & SDL_WINDOW_HIDDEN); }
+bool Borderless() { return (SDL_GetWindowFlags(window) & SDL_WINDOW_BORDERLESS) != 0; }
+bool Position(int& x, int& y) { return SDL_GetWindowPosition(window, &x, &y); }
+bool Size(int& width, int& height) { return SDL_GetWindowSize(window, &width, &height); }
+bool SetPosition(int x, int y) { return SDL_SetWindowPosition(window, x, y); }
+bool SetSize(int width, int height) { return SDL_SetWindowSize(window, width, height); }
+const char* Platform() { return SDL_GetCurrentVideoDriver(); }
+unsigned long long X11Window() {
+    return static_cast<unsigned long long>(SDL_GetNumberProperty(
+        SDL_GetWindowProperties(window), SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0));
+}
+int X11Screen() {
+    return static_cast<int>(SDL_GetNumberProperty(
+        SDL_GetWindowProperties(window), SDL_PROP_WINDOW_X11_SCREEN_NUMBER, -1));
+}
+const char* Error() { return SDL_GetError(); }
 
 int Poll(Rml::Context* context, int wait_ms) {
     if (!running) return -1;

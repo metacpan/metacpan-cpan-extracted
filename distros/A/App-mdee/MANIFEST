@@ -59,6 +59,7 @@ t/21_box.t
 t/22_mermaid_mmdc.t
 t/23_mermaid_mermaidx.t
 t/24_definition.t
+t/25_keep_heading.t
 t/Util.pm
 t/demo.md
 t/table_br.md

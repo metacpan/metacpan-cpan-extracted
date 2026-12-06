@@ -1,5 +1,8 @@
 Revision history for Perl-Critic-Policy-ValuesAndExpressions-ProhibitDefinedBeforeLength
 
+0.003 2026-12-05 TEODESIAN
+    - Document what each method of the policy returns, with an example
+
 0.002 2026-09-18 TEODESIAN
     - Report length in a boolean context inside return ( ... ), which was
       taken for the argument list of a call.

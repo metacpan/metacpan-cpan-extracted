@@ -168,7 +168,7 @@ package Crypt::FNA::Validation;
 
 =head1 NAME
 
-Crypt::FNA::Validation - Validate historical Crypt::FNA geometry settings
+Crypt::FNA::Validation - Validate Crypt::FNA geometry settings
 
 =head1 VERSION
 
@@ -195,7 +195,7 @@ Reads or replaces the validation target.
 
 =head2 method_new_fna
 
-Checks the historical FNA constructor settings, applies defaults and stores
+Checks the FNA constructor settings, applies defaults and stores
 the diagnostics in the target object's C<message> array.
 
 =head2 param_zoom_fna

@@ -461,7 +461,11 @@ sv_to_yyjson_v(pTHX_ SV *sv, yyjson_mut_doc *doc,
 {
     PERL_UNUSED_ARG(opts);
 
-    if (!sv || !SvOK(sv)) return yyjson_mut_null(doc);
+    if (!sv) return yyjson_mut_null(doc);
+    /* A substr lvalue, a tied scalar or a tied element holds no value
+     * until its get-magic has run.  The mortal copy runs it once. */
+    if (SvGMAGICAL(sv)) sv = sv_mortalcopy(sv);
+    if (!SvOK(sv)) return yyjson_mut_null(doc);
 
     if (SvROK(sv)) {
         SV *target = SvRV(sv);
@@ -483,10 +487,18 @@ sv_to_yyjson_v(pTHX_ SV *sv, yyjson_mut_doc *doc,
             n = av_len(av) + 1;
             /* Direct AvARRAY access skips av_fetch's bounds + magic
              * check per element.  Holes (sparse arrays) come back as
-             * NULL pointers; we substitute &PL_sv_undef. */
-            arr_ptr = AvARRAY(av);
+             * NULL pointers; we substitute &PL_sv_undef.  A tied
+             * array keeps nothing in AvARRAY, so it goes through
+             * av_fetch. */
+            arr_ptr = SvRMAGICAL((SV *)av) ? NULL : AvARRAY(av);
             for (i = 0; i < n; i++) {
-                SV *ep = arr_ptr[i];
+                SV *ep;
+                if (arr_ptr) {
+                    ep = arr_ptr[i];
+                } else {
+                    SV **fetched = av_fetch(av, i, 0);
+                    ep = fetched ? *fetched : NULL;
+                }
                 yyjson_mut_val *child =
                     sv_to_yyjson_v(aTHX_ ep ? ep : &PL_sv_undef,
                                    doc, opts, visited);

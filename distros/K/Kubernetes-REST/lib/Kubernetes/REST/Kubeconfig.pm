@@ -1,10 +1,9 @@
 package Kubernetes::REST::Kubeconfig;
 # ABSTRACT: Parse kubeconfig files and create Kubernetes::REST instances
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 use Moo;
 use Carp qw(croak);
 use Config ();
-use YAML::XS ();
 use Path::Tiny qw(path);
 use MIME::Base64 qw(decode_base64);
 use Kubernetes::REST;
@@ -12,6 +11,7 @@ use Kubernetes::REST::Server;
 use Kubernetes::REST::AuthToken;
 use Kubernetes::REST::AuthTokenFile;
 use Kubernetes::REST::AuthExec;
+use Kubernetes::REST::Kubeconfig::YAML;
 use namespace::clean;
 
 
@@ -100,7 +100,7 @@ has _config => (
             # A file the list names but that is not there is not an error, the
             # same way it is not one for kubectl.
             next unless -f $path;
-            my $config = YAML::XS::LoadFile($path);
+            my $config = $self->_load_file($path);
             next unless ref $config eq 'HASH';
             # While the file is being read is the only place where its own
             # directory is still known: the merge below keeps whole entries but
@@ -112,6 +112,76 @@ has _config => (
         return $self->_merge_configs(@configs);
     },
 );
+
+# Reads a kubeconfig file's YAML (k88); the same reader takes an exec
+# plugin's YAML output in Kubernetes::REST::AuthExec.
+sub _yaml_class { 'Kubernetes::REST::Kubeconfig::YAML' }
+
+# One kubeconfig file as its data: read as UTF-8, a byte order mark dropped,
+# the first document of several, as client-go reads it, and the boolean
+# fields read as kubectl reads them. A file that is not UTF-8, not YAML or
+# holds something else than a boolean in a boolean field dies naming the
+# file and, for YAML, the line and column - never the text there, which can
+# be a token or a key.
+sub _load_file {
+    my ($self, $path) = @_;
+    # Reached through the lazy _config: trusting Moo's generated accessors
+    # names the caller's line, not one in this file.
+    local our @CARP_NOT = ('Method::Generate::Accessor::_Generated');
+
+    my ($error, $config) = $self->_yaml_class->first_document(path($path)->slurp_raw);
+    croak 'kubeconfig '.$error.': '.$path if defined $error;
+    return $config unless ref $config eq 'HASH';
+    return $self->_normalize_booleans($config, $path);
+}
+
+# What a boolean field of the kubeconfig may hold, and what it means. client-go
+# turns the file into JSON with sigs.k8s.io/yaml, which parses with go-yaml v2,
+# a YAML 1.1 reader: these are the forms its resolve.go makes a boolean. The
+# reader here keeps them as text, so "insecure-skip-tls-verify: no" was the
+# string "no", true in Perl, and switched TLS verification off (k88). 1 and 0
+# go beyond go-yaml - kubectl refuses a number in a boolean field - and stay
+# accepted because the reader before k88 took them and Perl writes booleans
+# that way. '' is a plain false as the reader returns it.
+my %BOOLEAN = (
+    (map { $_ => 1 } qw(y Y yes Yes YES true True TRUE on On ON 1)),
+    (map { $_ => 0 } qw(n N no No NO false False FALSE off Off OFF 0), ''),
+);
+
+# The boolean fields of the kubeconfig schema, as client-go's
+# tools/clientcmd/api/v1/types.go declares them, set to a Perl true or false.
+# Only these: made schema-wide, every string "no" or "on" (an exec arg, a
+# name) would turn into a boolean. null leaves a field unset. Anything else -
+# "maybe", 2, a list - fails the load, as it fails kubectl's decode into a
+# Go bool, rather than counting as true.
+sub _normalize_booleans {
+    my ($self, $config, $path) = @_;
+
+    my @fields;
+    push @fields, [ $config->{preferences}, 'colors', 'preferences colors' ]
+        if ref $config->{preferences} eq 'HASH';
+    for my $entry (ref $config->{clusters} eq 'ARRAY' ? @{ $config->{clusters} } : ()) {
+        next unless ref $entry eq 'HASH' and ref $entry->{cluster} eq 'HASH';
+        my $name = $entry->{name} // '';
+        push @fields, map { [ $entry->{cluster}, $_, $_." of cluster '".$name."'" ] }
+            qw(insecure-skip-tls-verify disable-compression);
+    }
+    for my $entry (ref $config->{users} eq 'ARRAY' ? @{ $config->{users} } : ()) {
+        next unless ref $entry eq 'HASH' and ref $entry->{user} eq 'HASH'
+            and ref $entry->{user}{exec} eq 'HASH';
+        my $name = $entry->{name} // '';
+        push @fields, [ $entry->{user}{exec}, 'provideClusterInfo', "provideClusterInfo of user '".$name."'" ];
+    }
+
+    for my $field (@fields) {
+        my ($hash, $key, $what) = @$field;
+        next unless defined $hash->{$key};
+        my $bool = ref $hash->{$key} ? undef : $BOOLEAN{ $hash->{$key} };
+        croak 'kubeconfig field '.$what.' is not a boolean: '.$path unless defined $bool;
+        $hash->{$key} = $bool ? !!1 : !!0;
+    }
+    return $config;
+}
 
 # The file references a kubeconfig entry can hold, per section: the key of the
 # entry body, and the fields in it that name a file. The *-data twins hold
@@ -416,7 +486,7 @@ Kubernetes::REST::Kubeconfig - Parse kubeconfig files and create Kubernetes::RES
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
@@ -563,7 +633,7 @@ Look up a context entry by name and return its C<context> hashref (with C<cluste
 
     my $cluster = $kc->cluster('prod-cluster');
 
-Look up a cluster entry by name and return its C<cluster> hashref (with keys such as C<server>, C<certificate-authority>/C<certificate-authority-data>, and C<insecure-skip-tls-verify>). Croaks if the cluster is not found, and, before it gets that far, with a message naming the kubeconfig if the kubeconfig defines no clusters at all or no name was given.
+Look up a cluster entry by name and return its C<cluster> hashref (with keys such as C<server>, C<certificate-authority>/C<certificate-authority-data>, and C<insecure-skip-tls-verify>). The two boolean fields C<insecure-skip-tls-verify> and C<disable-compression> come back as Perl booleans, read the way C<kubectl> reads them, see L</HOW THE FILE IS READ>. Croaks if the cluster is not found, and, before it gets that far, with a message naming the kubeconfig if the kubeconfig defines no clusters at all or no name was given.
 
 =head2 user
 
@@ -584,9 +654,9 @@ Anything after the context name is a list of options and is passed on, as given,
 
 The usual use is C<< resource_map_from_cluster => 0 >>: the client then never reads C</api> and C</apis>, so a discovery that fails adds nothing to STDERR, and the built-in L<IO::K8s> resource map is used. See L<Kubernetes::REST/resource_map_from_cluster>.
 
-Certificate and key material can come from either an inline base64 C<*-data> field or a plain file-path field in the kubeconfig. Inline data is decoded and passed to L<Kubernetes::REST::Server> as an in-memory PEM string (C<ssl_ca_pem>/C<ssl_cert_pem>/C<ssl_key_pem>) rather than written to a temporary file, so the returned L<Kubernetes::REST> instance keeps working after this C<Kubernetes::REST::Kubeconfig> object is garbage-collected. A file path is passed on as C<ssl_ca_file>/C<ssl_cert_file>/C<ssl_key_file>, absolute: a relative one is resolved against the directory of the kubeconfig that defined the entry, see L</MERGING>.
+Certificate and key material can come from either an inline base64 C<*-data> field or a plain file-path field in the kubeconfig. Inline data is decoded and passed to L<Kubernetes::REST::Server> as an in-memory PEM string (C<ssl_ca_pem>/C<ssl_cert_pem>/C<ssl_key_pem>). This module writes no temporary file for it, so the returned L<Kubernetes::REST> instance keeps working after this C<Kubernetes::REST::Kubeconfig> object is garbage-collected. (What the IO backend does with an inline CA is its own business: L<Kubernetes::REST::LWPIO/ssl_ca_pem> and L<Kubernetes::REST::HTTPTinyIO/ssl_ca_pem> keep a private temporary file for it, owned by the backend object and not by this one.) A file path is passed on as C<ssl_ca_file>/C<ssl_cert_file>/C<ssl_key_file>, absolute: a relative one is resolved against the directory of the kubeconfig that defined the entry, see L</MERGING>.
 
-User authentication is resolved in this order: a plain C<token> field; a C<tokenFile>, whose content is the bearer token; an C<exec> block (kubectl's exec-credential-plugin mechanism, used for e.g. cloud IAM auth), which runs the configured C<command> (with C<args> and any C<env> entries applied to the child process) and reads C<status.token> from its output (parsed as YAML, which also accepts the JSON that real exec plugins emit); otherwise an empty token, for setups that authenticate via client certificate alone.
+User authentication is resolved in this order: a plain C<token> field; a C<tokenFile>, whose content is the bearer token; an C<exec> block (kubectl's exec-credential-plugin mechanism, used for e.g. cloud IAM auth), which runs the configured C<command> (with C<args> and any C<env> entries applied to the child process) and reads C<status.token> from its output (read as JSON first and, when that is not JSON, as YAML, the order C<client-go> takes; see L<Kubernetes::REST::AuthExec>); otherwise an empty token, for setups that authenticate via client certificate alone.
 
 An C<exec> block is handed to L<Kubernetes::REST> as a L<Kubernetes::REST::AuthExec>. The plugin runs when C<api()> builds the client, and again when the C<status.expirationTimestamp> it reported is within 60 seconds; a plugin that reports none is never run a second time. The first run is fatal. A later run that fails only warns and keeps the last good token, and a C<401> does not trigger a new run. Only token plugins are supported: one that answers with C<clientCertificateData>/C<clientKeyData> instead of a token makes C<api()> die with C<only token plugins are supported, not client certificate credentials>. L</refresh_token_files> does not apply to an C<exec> block.
 
@@ -658,6 +728,52 @@ it is an ordinary directory name, exactly as it is for C<kubectl>, and resolves
 like any other relative path. An C<exec> plugin's C<command> is not a file
 reference in this sense either: it is looked up in C<PATH> and is left alone.
 
+=head1 HOW THE FILE IS READ
+
+Each kubeconfig file is read as UTF-8 (a byte order mark is dropped) and parsed
+as YAML by L<Kubernetes::REST::Kubeconfig::YAML>. A plain scalar stays the text
+that was written - C<1.0> and C<0644> are not rewritten - and only C<true> and
+C<false> become booleans and C<~>, C<null> and an empty value C<undef>.
+
+=over 4
+
+=item * With more than one YAML document in a file, only the first one is used,
+as C<client-go> does. The others are not read for content, but the file must
+still parse as YAML throughout.
+
+=item * Four fields are booleans: C<preferences.colors>, a cluster's
+C<insecure-skip-tls-verify> and C<disable-compression>, and an C<exec> block's
+C<provideClusterInfo>. They are read the way C<kubectl> reads them, in the
+YAML 1.1 spellings C<y Y yes Yes YES true True TRUE on On ON> for true and
+C<n N no No NO false False FALSE off Off OFF> for false, plus C<1> and C<0>,
+and come out as Perl booleans. C<insecure-skip-tls-verify: no> therefore
+leaves certificate verification on. A field that is C<null> or absent stays
+unset. Any other value - C<maybe>, C<2>, a list - is an error, not a C<true>.
+No other field is read this way; a string C<no> or C<on> elsewhere, in an
+C<exec> argument say, stays that string.
+
+=back
+
+A file that cannot be read fails with a C<croak> naming the file, and the
+message never quotes the file's content, which holds tokens and keys:
+
+=over 4
+
+=item * C<kubeconfig is not UTF-8: FILE>
+
+=item * C<kubeconfig is not valid YAML at line N, column M: FILE> (without the
+position when the parser gave none)
+
+=item * C<kubeconfig field FIELD is not a boolean: FILE>, where C<FIELD> is
+C<preferences colors>, C<insecure-skip-tls-verify of cluster 'NAME'>,
+C<disable-compression of cluster 'NAME'> or C<provideClusterInfo of user
+'NAME'>
+
+=back
+
+An empty file, or one whose first document is not a mapping, is skipped like a
+file that is not there.
+
 =head1 TOKEN FILES AND ROTATION
 
 Kubernetes rotates the files a token can come from. The kubelet replaces a
@@ -705,6 +821,8 @@ C<expirationTimestamp> it reported comes near.
 =item * L<Kubernetes::REST::AuthTokenFile> - Token read from a file, re-read on change
 
 =item * L<Kubernetes::REST::AuthExec> - Token from an exec plugin, renewed before it expires
+
+=item * L<Kubernetes::REST::Kubeconfig::YAML> - The YAML reader behind this module
 
 =back
 

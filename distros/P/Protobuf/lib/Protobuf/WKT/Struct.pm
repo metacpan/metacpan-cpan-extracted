@@ -146,8 +146,16 @@ package Protobuf::WKT::Struct;
 
 use strict;
 use warnings;
-use JSON::MaybeXS;
 use Scalar::Util qw(reftype);
+
+my $JSON_CLASS = eval { require Cpanel::JSON::XS; 'Cpanel::JSON::XS' }
+              || eval { require JSON::XS; 'JSON::XS' }
+              || do  { require JSON::PP; 'JSON::PP' };
+
+sub _is_json_bool {
+    my ($val) = @_;
+    return $JSON_CLASS->can('is_bool') ? $JSON_CLASS->is_bool($val) : JSON::PP::is_bool($val);
+}
 
 sub to_perl {
     my ($self) = @_;
@@ -180,7 +188,7 @@ sub memory_profile {
 
 sub to_json {
     my ($self) = @_;
-    return JSON::MaybeXS->new(utf8 => 1)->encode($self->to_perl);
+    return $JSON_CLASS->new->utf8(1)->encode($self->to_perl);
 }
 
 sub get_injected_methods {
@@ -240,7 +248,7 @@ sub get_injected_methods {
             $self->list_value($l);
         }
         elsif ($rt eq '') {
-            if (JSON::MaybeXS::is_bool($val)) {
+            if (Protobuf::WKT::Struct::_is_json_bool($val)) {
                 $self->bool_value($val ? 1 : 0);
             }
             elsif ($val =~ /^-?\d+(\.\d+)?$/) { $self->number_value($val); }

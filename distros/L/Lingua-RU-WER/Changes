@@ -1,0 +1,6 @@
+Revision history for Lingua-RU-WER
+
+0.01  2026-12-05
+    - First release: a pure-Perl port of the wer-cer-ru JavaScript package.
+      score(), report(), normalize(), strip_markup(), align(), char_distance(), percent();
+      the wer-cer-ru command-line tool with the same switches as the npm version.

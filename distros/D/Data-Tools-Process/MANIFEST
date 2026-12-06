@@ -8,5 +8,12 @@ lib/Data/Tools/Process.pm
 lib/Data/Tools/Process/Forks.pm
 lib/Data/Tools/Process/ForkPool.pm
 t/t1-data-tools-process.pl
+t/t2-data-tools-process-load.pl
+tt/t1-data-tools-process-fork.pl
+tt/t6-data-tools-process-forks.pl
+tt/t10-data-tools-process-forkpool.pl
+xt/t9-lock.pl
+xt/t10-test-fork-pool.pl
+xt/t14-forks.pl
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

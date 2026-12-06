@@ -4,15 +4,18 @@ use strict;
 use warnings;
 use autodie;
 
-our $VERSION = '0.04';
+our $VERSION   = '0.04001';          # VERSION
+our $AUTHORITY = 'cpan:GEEKRUTH';    # AUTHORITY
 
 # To ensure that $self->tidyall->_tempdir is a Path::Tiny object.
 use Code::TidyAll 0.50 ();
 use Test::Vars 0.008;
 use Path::Tiny qw( path );
 use PPI::Document;
+use Carp qw(croak);
 
 use Moo;
+use namespace::autoclean;
 
 extends 'Code::TidyAll::Plugin';
 
@@ -31,9 +34,9 @@ has _ignore_for_package => (
 sub BUILD {
     my $self = shift;
 
-    # We need to read the file before we start checking anything so we can die
-    # if it contains bad lines and not have it look like a failure in a
-    # particular file we're tidying.
+  # We need to read the file before we start checking anything so we can croak
+  # if it contains bad lines and not have it look like a failure in a
+  # particular file we're tidying.
     $self->_ignore_for_package;
 
     return;
@@ -47,9 +50,9 @@ sub validate_source {
 
     # Test::Vars only works with Perl code in a package anyway.
     my $package_stmt = $doc->find_first('PPI::Statement::Package')
-        or return;
+      or return;
     my $package = $package_stmt->namespace
-        or return;
+      or return;
 
     my @path = split /::/, $package;
     $path[-1] .= '.pm';
@@ -58,7 +61,7 @@ sub validate_source {
     my $file = $self->tidyall->_tempdir->child( 'lib', @path );
     ## use critic
     ## no critic (ValuesAndExpressions::ProhibitLeadingZeros)
-    $file->parent->mkpath( 0, 0755 );
+    $file->parent->mkdir( { mode => 0755 } );
     ## use critic
     $file->spew($source);
 
@@ -78,28 +81,12 @@ sub _build_ignore_for_package {
     my %regexes;
 
     open my $fh, '<', $self->ignore_file;
-    while (<$fh>) {
-        next unless /\S/;
-
+    while ( my $line = <$fh> ) {
+        next unless $line =~ /\S/;
         chomp;
-        my ( $package, $ignore ) = split /\s*=\s*/;
-        unless ( defined $package && defined $ignore ) {
-            die 'Invalid line in ' . $self->ignore_file . ": $_\n";
-        }
-
-        if ( $ignore =~ m{^qr} ) {
-            local $@ = undef;
-            ## no critic (BuiltinFunctions::ProhibitStringyEval)
-            $ignore = eval $ignore;
-            ## use critic
-            die $@ if $@;
-
-            push @{ $regexes{$package} }, $ignore;
-        }
-        else {
-            push @{ $vars{$package} }, $ignore;
-        }
+        _process_line( $line, \%regexes, \%vars );
     }
+    close $fh;
 
     my %ignore;
     for my $package ( keys %regexes ) {
@@ -119,6 +106,29 @@ sub _build_ignore_for_package {
     return \%ignore;
 }
 
+sub _process_line {
+    my ( $self, $line, $regexes, $vars ) = @_;
+
+    my ( $package, $ignore ) = split /\s*=\s*/, $line;
+    unless ( defined $package && defined $ignore ) {
+        croak 'Invalid line in ' . $self->ignore_file . ": $_\n";
+    }
+
+    if ( $ignore =~ m{^qr} ) {
+        local $@ = undef;
+        ## no critic (BuiltinFunctions::ProhibitStringyEval)
+        $ignore = eval $ignore;
+        ## use critic
+        croak $@ if $@;
+
+        push @{ $regexes->{$package} }, $ignore;
+    }
+    else {
+        push @{ $vars->{$package} }, $ignore;
+    }
+    return undef;
+}
+
 sub _result_handler {
     shift;
     my $exit_code = shift;
@@ -127,7 +137,7 @@ sub _result_handler {
     return unless $exit_code;
 
     my @errors = map { $_->[1] } grep { $_->[0] eq 'diag' } @{$results};
-    die join q{}, map { "    $_\n" } @errors if @errors;
+    croak join q{}, map {"    $_\n"} @errors if @errors;
 
     return;
 }
@@ -140,13 +150,15 @@ __END__
 
 =pod
 
+=encoding UTF-8
+
 =head1 NAME
 
 Code::TidyAll::Plugin::Test::Vars - Provides Test::Vars plugin for Code::TidyAll
 
 =head1 VERSION
 
-version 0.04
+version 0.04001
 
 =head1 SYNOPSIS
 
@@ -196,7 +208,7 @@ Greg Oschwald <goschwald@maxmind.com>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2015 - 2016 by MaxMind, Inc.
+This software is copyright (c) 2026 by MaxMind, Inc.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

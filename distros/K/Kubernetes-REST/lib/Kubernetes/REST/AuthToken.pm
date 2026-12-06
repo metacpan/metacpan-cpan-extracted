@@ -1,5 +1,5 @@
 package Kubernetes::REST::AuthToken;
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 # ABSTRACT: Kubernetes API authentication token
 use Moo;
 use Types::Standard qw/Str/;
@@ -22,7 +22,7 @@ Kubernetes::REST::AuthToken - Kubernetes API authentication token
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
@@ -49,6 +49,10 @@ Required. The bearer token for API authentication.
 =item * L<Kubernetes::REST> - Main API client
 
 =item * L<Kubernetes::REST::Kubeconfig> - Load token from kubeconfig
+
+=item * L<Kubernetes::REST::AuthTokenFile> - Token read from a file, re-read on change
+
+=item * L<Kubernetes::REST::AuthExec> - Token from an exec plugin, renewed before it expires
 
 =back
 

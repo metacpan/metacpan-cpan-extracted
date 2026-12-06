@@ -1,5 +1,8 @@
 Revision history for Perl module DateTime::Locale::FromCLDR
 
+v0.8.8 2026-12-06T08:53:20+0900
+    - Corrected unit tests in line with updated CLDR 49 data
+
 v0.8.7 2026-06-07T07:55:45+0900
     - Updated dependency for Locale::Unicode::Data
 

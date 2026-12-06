@@ -17,11 +17,11 @@ package Google::Auth::WebUserAuthorizer;
 use Moo;
 extends 'Google::Auth::UserAuthorizer';
 
-use JSON::MaybeXS;
+use Google::Api::Common::JSON qw(encode_json decode_json new_json);
 use Google::Auth::Exceptions;
 use URI;
 
-my $coder = JSON::MaybeXS->new->ascii->pretty->allow_nonref;
+my $coder = Google::Api::Common::JSON::new_json()->ascii->pretty->allow_nonref;
 
 use constant {
   STATE_PARAM        => 'state',

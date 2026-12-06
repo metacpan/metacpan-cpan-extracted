@@ -88,6 +88,13 @@ tag that is part of the variable C<%EXPORT_TAGS>. Any separately loaded
 exporter module like for example L<Exporter> enables the feature to export
 enum constants.
 
+=item * C<import> (a boolean value; available as of version 1.4.0)
+
+If the C<import> option is set to true, the builder prepares enum constants
+that are stored in the variable L<Importer/%EXPORT_ANON> and it creates an
+C<:all> tag that is part of the variable C<%EXPORT_TAGS>. The L<Importer>
+module enables the feature to export enum constants.
+
 =item * C<predicate> (a boolean value; available as of version 1.2.0)
 
 If the C<predicate> option is set to true, the builder creates C<is_*()>

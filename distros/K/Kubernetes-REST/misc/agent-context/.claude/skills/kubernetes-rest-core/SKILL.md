@@ -158,8 +158,14 @@ decoded and passed to `Server` as an in-memory PEM string (`ssl_ca_pem`/`ssl_cer
 after the `Kubeconfig` object is dropped. (Earlier versions wrote inline certs to temp
 files tied to the object's lifetime; that was removed because `IO::Socket::SSL` doesn't
 accept scalar-ref cert files — `t/14_kubeconfig.t` pins the in-memory-PEM behavior
-surviving kubeconfig destruction. Don't reintroduce temp files.) It also handles `exec`
-credential plugins and in-cluster service-account config.
+surviving kubeconfig destruction. Don't reintroduce temp files in `Kubeconfig`.) It also
+handles `exec` credential plugins and in-cluster service-account config.
+
+The IO backends are the deliberate exception: `LWPIO` and `HTTPTinyIO` write `ssl_ca_pem`
+to a private 0600 temp file, owned by the IO object and removed with it, and pass it as
+`SSL_ca_file` (k87) — only then do HTTP::Tiny and LWP::Protocol::https add no default CAs
+(system bundle, Mozilla::CA) next to it. Never hand the inline CA over as `SSL_ca`;
+`t/83_inline_ca_trust.t` pins that only that CA is trusted.
 
 The CLI layer is `MooX::Cmd` + `MooX::Options`: `Kubernetes::REST::CLI` with
 `CLI::Cmd::{Get,Create,Delete,Raw}`, plus the standalone `CLI::Watch`. Shared

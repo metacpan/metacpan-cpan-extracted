@@ -1,0 +1,69 @@
+{
+   "abstract" : "word and character error rate (WER, CER) for Russian speech transcripts",
+   "author" : [
+      "Andrey Petrov <APETROV@cpan.org>"
+   ],
+   "dynamic_config" : 0,
+   "generated_by" : "hand-written to CPAN::Meta::Spec version 2",
+   "license" : [
+      "mit"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Lingua-RU-WER",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "6.64"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Carp" : "0",
+            "Encode" : "0",
+            "Exporter" : "5.57",
+            "JSON::PP" : "0",
+            "POSIX" : "0",
+            "perl" : "5.010"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Encode" : "0",
+            "File::Spec" : "0",
+            "File::Temp" : "0",
+            "JSON::PP" : "0",
+            "Test::More" : "0.88"
+         }
+      }
+   },
+   "provides" : {
+      "Lingua::RU::WER" : {
+         "file" : "lib/Lingua/RU/WER.pm",
+         "version" : "0.01"
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://codeberg.org/apetrov/wer-cer-ru/issues"
+      },
+      "license" : [
+         "https://opensource.org/licenses/MIT"
+      ],
+      "repository" : {
+         "type" : "git",
+         "url" : "https://codeberg.org/apetrov/wer-cer-ru.git",
+         "web" : "https://codeberg.org/apetrov/wer-cer-ru"
+      }
+   },
+   "version" : "0.01"
+}

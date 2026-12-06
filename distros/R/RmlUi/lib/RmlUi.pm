@@ -3,11 +3,11 @@ package RmlUi;
 use strict;
 use warnings;
 use XSLoader;
-use Scalar::Util qw(blessed looks_like_number);
+use Scalar::Util qw(blessed looks_like_number refaddr);
 use File::Basename qw(dirname);
 use File::Spec;
 
-our $VERSION = '0.03';
+our $VERSION = '0.05';
 XSLoader::load(__PACKAGE__, $VERSION);
 
 my $font_dir = File::Spec->catdir(dirname(File::Spec->rel2abs(__FILE__)), 'RmlUi', 'fonts');
@@ -188,6 +188,8 @@ sub _dispatch {
     for my $name (qw(
         RmlUi::create_context
         RmlUi::load_font_face
+        RmlUi::set_image_rgba
+        RmlUi::remove_image
         RmlUi::elapsed_time
         RmlUi::set_clipboard_text
         RmlUi::get_clipboard_text
@@ -323,7 +325,9 @@ sub open_window {
     die "RmlUi cannot be entered from a host callback" if $_host_callback;
     die "RmlUi is already initialized" if is_initialized();
     die "Expected named window options" if @_ % 2;
-    my %options = (title => 'RmlUi', width => 800, height => 600, resizable => 1, default_font => 1);
+    my %options = (title => 'RmlUi', width => 800, height => 600,
+        resizable => 1, default_font => 1, borderless => 0, hidden => 0,
+        x => undef, y => undef);
     my %seen;
     while (@_) {
         my ($key, $value) = splice @_, 0, 2;
@@ -336,7 +340,14 @@ sub open_window {
             $options{$key} =~ /\A[0-9]+\z/ && $options{$key} > 0 && $options{$key} <= 2147483647;
     }
     die "Invalid window title" unless defined $options{title} && !ref($options{title});
-    _initialize_window($options{title}, $options{width}, $options{height}, $options{resizable} ? 1 : 0);
+    my $positioned = exists $seen{x} || exists $seen{y};
+    if ($positioned) {
+        _validate_window_pair('position', $options{x}, $options{y});
+    }
+    _initialize_window($options{title}, $options{width}, $options{height},
+        $options{resizable} ? 1 : 0, $options{borderless} ? 1 : 0,
+        $options{hidden} ? 1 : 0, $positioned ? 1 : 0,
+        $positioned ? $options{x} : 0, $positioned ? $options{y} : 0);
     my $context;
     my $ok = eval {
         $context = create_context('main', $options{width}, $options{height})
@@ -357,6 +368,18 @@ sub open_window {
     }
     $window_token = [];
     return $context;
+}
+
+# SDL accepts signed C int coordinates and positive C int dimensions.
+sub _validate_window_pair {
+    my ($kind, @values) = @_;
+    die "Expected two window $kind values" unless @values == 2;
+    for my $value (@values) {
+        die "Invalid window $kind" unless defined $value && !ref($value) &&
+            $value =~ /\A-?[0-9]+\z/ && $value >= -2147483648 &&
+            $value <= 2147483647 && ($kind ne 'size' || $value > 0);
+    }
+    return;
 }
 
 sub CLONE {
@@ -385,6 +408,58 @@ sub CLONE_SKIP { 1 }
 
 package RmlUi::Context;
 our @ISA = ('RmlUi::_Handle');
+
+sub window {
+    my ($self) = @_;
+    die "Invalid RmlUi context" unless $self->is_valid;
+    my $token = RmlUi::_window_token();
+    return undef unless defined $token;
+    return bless { token => $token }, 'RmlUi::Window';
+}
+
+package RmlUi::Window;
+
+# The token identifies the native runtime, not the context. Destroying
+# a Perl window wrapper never destroys the native window.
+sub CLONE_SKIP { 1 }
+
+sub is_valid {
+    my ($self) = @_;
+    my $token = RmlUi::_window_token();
+    return defined($token) && defined($self->{token}) &&
+        Scalar::Util::refaddr($token) == Scalar::Util::refaddr($self->{token}) &&
+        RmlUi::is_initialized() ? 1 : 0;
+}
+
+sub _check {
+    die "Invalid RmlUi window" unless $_[0]->is_valid;
+    die "RmlUi cannot be entered from a host callback" if $RmlUi::_host_callback;
+    return;
+}
+
+sub show { $_[0]->_check; RmlUi::_window_set_visible(1); return }
+sub hide { $_[0]->_check; RmlUi::_window_set_visible(0); return }
+sub is_visible { $_[0]->_check; return RmlUi::_window_visible() }
+sub is_borderless { $_[0]->_check; return RmlUi::_window_borderless() }
+sub position { $_[0]->_check; return RmlUi::_window_position() }
+sub size { $_[0]->_check; return RmlUi::_window_size() }
+sub native_handle { $_[0]->_check; return RmlUi::_window_native_handle() }
+
+sub set_position {
+    my ($self, @values) = @_;
+    $self->_check;
+    RmlUi::_validate_window_pair('position', @values);
+    RmlUi::_window_set_position(@values);
+    return;
+}
+
+sub set_size {
+    my ($self, @values) = @_;
+    $self->_check;
+    RmlUi::_validate_window_pair('size', @values);
+    RmlUi::_window_set_size(@values);
+    return;
+}
 
 package RmlUi::Element;
 our @ISA = ('RmlUi::_Handle');
@@ -437,6 +512,124 @@ For lower-level control or a custom backend:
     $context->close;
     RmlUi::shutdown();
 
+=head1 NATIVE WINDOW CONTROL
+
+A native window is the window on your desktop. A context holds the
+user interface inside that window. A document holds the RML markup
+and styles that describe the interface.
+
+Use C<open_window> when you want to control the event loop yourself.
+For a normal desktop application, L<RmlUi::Application> is easier.
+
+=head2 Creating a window
+
+    my $ctx = RmlUi::open_window(
+        title      => 'Panel',
+        width      => 640,
+        height     => 36,
+        x          => 0,
+        y          => 0,
+        resizable  => 0,
+        borderless => 1,
+        hidden     => 1,
+    );
+    my $window = $ctx->window;
+
+All options are optional:
+
+=over 4
+
+=item title
+
+Window title. Default: RmlUi.
+
+=item width, height
+
+Initial window size in SDL logical units. Default: 800 by 600.
+Both must be positive integers.
+
+=item x, y
+
+Initial position. Supply both coordinates as signed integers,
+or omit both to let SDL and the window manager choose the position.
+Not all platforms allow applications to choose their position.
+
+=item resizable
+
+Allow the user to resize the window. Default: 1 (yes).
+
+=item borderless
+
+Create a window without normal title bar and borders.
+Default: 0 (normal decorations).
+
+=item hidden
+
+Start with the window hidden. Default: 0 (visible).
+This is useful when you need to configure the window before showing it.
+
+=item default_font
+
+Load the bundled LatoLatin fonts. Default: 1 (yes).
+
+=back
+
+=head2 Showing and hiding a window
+
+    $window->show;
+    $window->hide;
+    $window->show;
+
+C<is_visible> returns true if SDL does not mark the window as hidden.
+It does not tell you whether another window covers it.
+
+C<is_borderless> returns true if SDL marks the window as borderless.
+
+=head2 Moving and resizing a window
+
+    $window->set_position(100, 200);
+    $window->set_size(640, 400);
+
+    my ($x, $y) = $window->position;
+    my ($w, $h) = $window->size;
+
+The window manager may adjust or reject requests. Process native events
+to receive changes; a successful request does not guarantee an immediate
+change. The getters return two values in list context.
+Window size uses logical units; C<< $ctx->dimensions >> reports
+the RmlUi context size in pixels, which can differ on high-DPI displays.
+
+=head2 Getting a native window ID
+
+    my $info = $window->native_handle;
+
+    if ($info->{platform} eq 'x11') {
+        my $xid = $info->{window};
+        # Use an X11 library to set window properties here.
+    }
+
+C<native_handle> returns a new hash reference. C<platform> is the SDL
+video driver name. On X11, C<window> contains the numeric X11 window ID
+(XID) and C<screen> contains the screen number, when available.
+Other platforms currently return only the driver name.
+The ID belongs to SDL. Do not destroy the window through another library.
+
+=head2 Window lifetime and errors
+
+C<< $ctx->window >> returns a RmlUi::Window object for the built-in
+native backend. A valid headless context returns undef.
+You can also use C<< $app->window >> with RmlUi::Application.
+
+The object is a reference to the existing native window. It does not
+create or own another window. It remains valid until the runtime shuts
+down, even if the context is closed. C<is_valid> checks its lifetime.
+An old window object cannot control a new runtime.
+
+Call window methods on the main application thread, outside native
+callbacks. Use C<defer> if an event listener needs to change the window.
+Failed native operations and operations on invalid objects throw
+exceptions. The bundled backend currently supports one native window.
+
 =head1 DESCRIPTION
 
 Low-level, renderer-neutral and event-loop-neutral bindings for RmlUi.
@@ -460,7 +653,7 @@ available inside event listeners, not renderer or system callbacks.
 C<open_window(title =E<gt> 'Example', width =E<gt> 800, height =E<gt> 600)>
 initializes the bundled backend and returns its context. It must be called
 on the main application thread before any other initialization. Only one
-window and context are supported by the bundled backend in version 0.01. By default, the
+window and context are supported by the bundled backend. By default, the
 bundled LatoLatin regular, bold, italic and bold-italic faces are loaded
 and the context root supplies LatoLatin as its inherited font family.
 Documents can override the font-family in RCSS, and additional fonts
@@ -507,7 +700,8 @@ attributes and unknown properties return undef.
 
 C<name>, C<dimensions> (two-element list), C<set_dimensions($w, $h)>,
 C<load_document($path)>, C<load_document_from_string($rml, $source_url = '')>,
-C<update>, C<render>, C<close>.
+C<update>, C<render>, C<close>. C<window> returns the native window object
+or undef for a headless context; see L</NATIVE WINDOW CONTROL>.
 
 C<process_events($max_wait_ms = 0)> processes up to 256 native window
 events. It returns false when the window requests closure. A positive
@@ -620,12 +814,36 @@ lifecycle operations, recursive event dispatch, and listener addition
 are rejected during callbacks in this checkpoint. Perform these after
 the enclosing native call returns. Runtime shutdown suppresses callbacks.
 
+=head1 IN-MEMORY IMAGES
+
+The bundled SDL3/OpenGL backend supports named RGBA images without files.
+Call C<set_image_rgba($name, $width, $height, $bytes)> before using
+C<< <img src="?rmlui-image:example"/> >>, with C<example> as the name.
+Names contain 1 to 64 ASCII letters, digits, underscores or hyphens.
+Pixels are tightly packed, row-major, straight-alpha RGBA bytes. Dimensions
+must be positive, at most 8192 in either direction and at most 32 million
+pixels in total. The byte length must match width times height times four.
+Returns true on registration, false on invalid name, size or length.
+The renderer copies the data and converts it to premultiplied alpha.
+
+C<remove_image($name)> releases the pixels and loaded GPU texture and
+returns true if the name existed. Register images before adding their
+elements and remove them only after removing the elements that refer to
+them. Replacing a name releases the old GPU texture, which reloads lazily;
+if its dimensions change, rebuild the referencing image elements. Reuse
+a bounded set of names for frequently changing images: RmlUi retains
+texture-source metadata until shutdown. Do not call these functions from
+event or renderer callbacks. All image data and textures are released
+during native window shutdown. These functions require the native backend.
+
 =head1 LIMITATIONS
 
 One interpreter and thread may own the native runtime at a time.
 Handles are not transferable to Perl ithreads. A competing interpreter
 cannot initialize the runtime until the owner shuts it down. Forking an initialized
-runtime is unsupported. Real rendering is deferred to later checkpoints. Explicit shutdown is recommended; an END block
+runtime is unsupported. The default headless renderer does not draw to a
+screen. The SDL3/OpenGL backend and application-supplied renderers support
+real rendering. Explicit shutdown is recommended; an END block
 also shuts down the runtime when its owning interpreter exits.
 
 =head1 LICENSE

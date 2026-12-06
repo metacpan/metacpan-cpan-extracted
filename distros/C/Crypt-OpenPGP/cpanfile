@@ -3,6 +3,7 @@
 
 requires "Alt::Crypt::RSA::BigInt" => "0";
 requires "Bytes::Random::Secure" => "0";
+requires "Compress::Raw::Zlib" => "2.018";
 requires "Compress::Zlib" => "0";
 requires "Crypt::Blowfish" => "0";
 requires "Crypt::CAST5_PP" => "0";

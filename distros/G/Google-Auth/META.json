@@ -35,8 +35,8 @@
             "Capture::Tiny" : "0.48",
             "Future" : "0",
             "Google::Api::Common" : "0.05",
-            "Google::Cloud::Transport::Adapter::LWP" : "0",
-            "JSON::MaybeXS" : "0",
+            "Google::Cloud::Transport::Adapter::HTTPTiny" : "0",
+            "JSON::PP" : "0",
             "Log::Any" : "0",
             "Moo" : "0",
             "URI" : "0",
@@ -64,6 +64,6 @@
          "web" : "https://github.com/GoogleCloudPlatform/google-auth-library-perl"
       }
    },
-   "version" : "0.151",
+   "version" : "0.152",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

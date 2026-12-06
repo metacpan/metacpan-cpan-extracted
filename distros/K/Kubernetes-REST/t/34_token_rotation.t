@@ -8,7 +8,7 @@
 # itself rather than a timer. The measurement is a stat: device and inode, size
 # and modification time. Inode is the one that matters here, because the
 # kubelet does not overwrite the file - it writes a new timestamped directory
-# and swaps the "..data" symlink onto it, which the last subtest reproduces
+# and swaps the "..data" symlink onto it, which two subtests below reproduce
 # with the mtimes forced equal so that nothing but the inode can give it away.
 #
 # Nothing here depends on mtime granularity: every case either changes the
@@ -23,7 +23,7 @@ use File::Temp qw(tempdir);
 use File::Path qw(make_path);
 use Config ();
 use Path::Tiny qw(path);
-use YAML::XS ();
+use YAML::PP ();
 
 use_ok('Kubernetes::REST::AuthTokenFile');
 use_ok('Kubernetes::REST::Kubeconfig');
@@ -35,7 +35,7 @@ delete local $ENV{KUBECONFIG};
 # One kubeconfig, one user, reading whatever token file a case points it at.
 sub write_kubeconfig {
     my ($path, $token_file) = @_;
-    YAML::XS::DumpFile($path, {
+    YAML::PP::DumpFile($path, {
         apiVersion => 'v1',
         kind => 'Config',
         'current-context' => 'ctx',
@@ -223,49 +223,89 @@ subtest 'both token files go through the same credentials' => sub {
     isa_ok $kc->api->credentials, 'Kubernetes::REST::AuthTokenFile';
 };
 
-subtest 'the kubelet swaps a symlink, and that counts as a change' => sub {
-    # d_symlink is defined on Windows too, where creating one needs a privilege
-    # the account may not have: try one, instead of guessing from $^O.
-    my $probe_dir = case_dir();
-    plan skip_all => 'cannot create symlinks here'
-        unless $Config::Config{d_symlink} and eval { symlink('target', "$probe_dir/probe"); 1 }
-            and -l "$probe_dir/probe";
+# The kubelet swaps ..data one of two ways (pkg/volume/util/atomic_writer.go):
+# it renames a new link over the old one, which is atomic, and on Windows it
+# removes the old link and creates the new one, because rename cannot replace
+# it there - a link to a directory is a directory to MoveFileEx, which refuses
+# to replace one, and perl reports that as "Permission denied". Either way the
+# path resolves to a different file afterwards, so both are reproduced.
+my %swap_data_link = (
+    'renamed over the old link' => sub {
+        my ($dir, $target) = @_;
+        symlink $target, "$dir/..data_tmp" or die "symlink: $!";
+        rename "$dir/..data_tmp", "$dir/..data" or die "rename: $!";
+    },
+    'removed and created anew' => sub {
+        my ($dir, $target) = @_;
+        unlink "$dir/..data" or die "unlink: $!";
+        symlink $target, "$dir/..data" or die "symlink: $!";
+    },
+);
 
-    # What a mounted service account token really looks like:
-    #   token   -> ..data/token
-    #   ..data  -> ..2026_01_01_00_00_00.111111111
-    # A rotation writes a new timestamped directory and renames a new ..data
-    # symlink over the old one. The path then resolves to a different file -
-    # the old inode is never touched.
-    my $dir = case_dir();
-    make_path("$dir/..2026_01_01_00_00_00.111111111");
-    make_path("$dir/..2026_01_01_01_00_00.222222222");
+# Why rename cannot put a link to a directory in place of another one here, or
+# nothing when it can.
+sub rename_cannot_replace_a_directory_link {
+    my $dir = shift;
+    make_path("$dir/one", "$dir/two");
+    symlink 'one', "$dir/link" or return "symlink: $!";
+    symlink 'two', "$dir/link_tmp" or return "symlink: $!";
+    return rename("$dir/link_tmp", "$dir/link") ? undef : "rename: $!";
+}
 
-    # Same length, and the same modification time forced onto both, so the only
-    # thing that can tell them apart is the inode.
-    path("$dir/..2026_01_01_00_00_00.111111111/token")->spew_raw("token-aaaaaaaa\n");
-    path("$dir/..2026_01_01_01_00_00.222222222/token")->spew_raw("token-bbbbbbbb\n");
-    utime 1_000_000_000, 1_000_000_000,
-        "$dir/..2026_01_01_00_00_00.111111111/token",
-        "$dir/..2026_01_01_01_00_00.222222222/token";
+for my $how ('renamed over the old link', 'removed and created anew') {
+    subtest "the kubelet swaps a symlink ($how), and that counts as a change" => sub {
+        # d_symlink is defined on Windows too, where creating one needs a
+        # privilege the account may not have: try one, instead of guessing
+        # from $^O.
+        my $probe_dir = case_dir();
+        plan skip_all => 'cannot create symlinks here'
+            unless $Config::Config{d_symlink}
+                and eval { symlink('target', "$probe_dir/probe"); 1 }
+                and -l "$probe_dir/probe";
 
-    symlink '..2026_01_01_00_00_00.111111111', "$dir/..data" or die "symlink: $!";
-    symlink '..data/token', "$dir/token" or die "symlink: $!";
+        # The same for the rename: tried, not guessed.
+        if ($how eq 'renamed over the old link') {
+            my $why = rename_cannot_replace_a_directory_link($probe_dir);
+            plan skip_all => "rename cannot replace a link to a directory here ($why);"
+                . ' the kubelet removes and recreates it instead, which the next case covers'
+                if defined $why;
+        }
 
-    my $auth = Kubernetes::REST::AuthTokenFile->new(file => "$dir/token");
-    is $auth->token, 'token-aaaaaaaa', 'the mounted token, through two symlinks';
+        # What a mounted service account token really looks like:
+        #   token   -> ..data/token
+        #   ..data  -> ..2026_01_01_00_00_00.111111111
+        # A rotation writes a new timestamped directory and points ..data at it.
+        # The path then resolves to a different file - the old inode is never
+        # touched.
+        my $dir = case_dir();
+        make_path("$dir/..2026_01_01_00_00_00.111111111");
+        make_path("$dir/..2026_01_01_01_00_00.222222222");
 
-    my @before = stat "$dir/token";
-    symlink '..2026_01_01_01_00_00.222222222', "$dir/..data_tmp" or die "symlink: $!";
-    rename "$dir/..data_tmp", "$dir/..data" or die "rename: $!";
-    my @after = stat "$dir/token";
+        # Same length, and the same modification time forced onto both, so the
+        # only thing that can tell them apart is the inode.
+        path("$dir/..2026_01_01_00_00_00.111111111/token")->spew_raw("token-aaaaaaaa\n");
+        path("$dir/..2026_01_01_01_00_00.222222222/token")->spew_raw("token-bbbbbbbb\n");
+        utime 1_000_000_000, 1_000_000_000,
+            "$dir/..2026_01_01_00_00_00.111111111/token",
+            "$dir/..2026_01_01_01_00_00.222222222/token";
 
-    is $after[7], $before[7], 'the swap left the size identical';
-    is $after[9], $before[9], 'and the modification time identical';
-    isnt $after[1], $before[1], 'only the inode is different';
+        symlink '..2026_01_01_00_00_00.111111111', "$dir/..data" or die "symlink: $!";
+        symlink '..data/token', "$dir/token" or die "symlink: $!";
 
-    is $auth->token, 'token-bbbbbbbb', 'and the swap is seen for what it is';
-};
+        my $auth = Kubernetes::REST::AuthTokenFile->new(file => "$dir/token");
+        is $auth->token, 'token-aaaaaaaa', 'the mounted token, through two symlinks';
+
+        my @before = stat "$dir/token";
+        $swap_data_link{$how}->($dir, '..2026_01_01_01_00_00.222222222');
+        my @after = stat "$dir/token";
+
+        is $after[7], $before[7], 'the swap left the size identical';
+        is $after[9], $before[9], 'and the modification time identical';
+        isnt $after[1], $before[1], 'only the inode is different';
+
+        is $auth->token, 'token-bbbbbbbb', 'and the swap is seen for what it is';
+    };
+}
 
 subtest 'what the fingerprint cannot see' => sub {
     # Documented in Kubernetes::REST::AuthTokenFile: an in-place rewrite that

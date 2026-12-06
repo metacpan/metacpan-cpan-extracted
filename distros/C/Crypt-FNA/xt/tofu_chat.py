@@ -51,6 +51,11 @@ class Peer:
     def __init__(self, home, role, args, tty):
         self.master = None
         self.buffer = {}
+        profile = "fixed" if {"--fixed-directions", "--direzioni-fisse"}.intersection(args) else "path"
+        for flag in ("--record-profile", "--profilo"):
+            if flag in args:
+                profile = args[args.index(flag) + 1]
+        self.path_profile = profile == "path"
         slave = None
         if tty:
             self.master, slave = pty.openpty()
@@ -95,7 +100,11 @@ class Peer:
         prefix = b"FNA ciphertext from " + sender + b"> "
         assert line.startswith(prefix), line
         values = line[len(prefix):-1].split(b" ")
-        assert len(values) == 2 * (16 + 5 + len(message))
+        base = 16 + 5 + len(message)
+        if self.path_profile:
+            assert len(values) % 2 == 0 and 16 <= len(values) // 2 - base - 4 <= 64
+        else:
+            assert len(values) == 2 * base
         assert all(re.fullmatch(NUMBER, value) for value in values)
         assert self.read_to(fd, b"\n") == sender + b"> " + message + b"\n"
         return values
@@ -134,10 +143,17 @@ def chat(a, b):
     a.send(b"ciao")
     first = b.receive(b"Alice", b"ciao")
     a.send(b"ciao")
-    assert b.receive(b"Alice", b"ciao") != first
+    second = b.receive(b"Alice", b"ciao")
+    assert second != first
+    if b.path_profile:
+        assert len(second) != len(first)
     text = "Caffè per due?".encode()
     b.send(text)
+    a.send(b"in volo")
+    b.send(b"secondo")
     a.receive(b"Bob", text)
+    b.receive(b"Alice", b"in volo")
+    a.receive(b"Bob", b"secondo")
     a.send(b"/fine")
     assert b"Chat closed." in b.finished(True)
     assert b"Chat closed." in a.finished(True)
@@ -202,7 +218,10 @@ def main():
         print("OK: locally selected aliases and existing trusted PEMs")
         with connection(alice, bob, alice_opts=("--pubblica-peer", str(pb)), bob_opts=("--pubblica-peer", str(pa))) as (a, b, _):
             chat(a, b)
-        print("OK: explicit pinned v2 conversation")
+        print("OK: per-message directions with verified public PEMs")
+        with connection(alice, bob, port=port, alice_opts=("--fixed-directions",), bob_opts=("--direzioni-fisse",)) as (a, b, _):
+            chat(a, b)
+        print("OK: explicit fixed-direction TOFU conversation")
 
 
 if __name__ == "__main__":

@@ -11,6 +11,14 @@ struct buf {
 
 #define BUF_INITIALIZER { NULL, 0, 0 }
 
+/* The parser recurses once per BEGIN, on the C stack: without a cap,
+ * input nested tens of thousands deep overflows it and kills the
+ * process.  Real data nests three or four deep. */
+#define VPARSE_DEFAULT_MAX_DEPTH 64
+/* a caller asking for more than this gets this: past it, a deep enough
+ * input could overflow the stack again */
+#define VPARSE_HARD_MAX_DEPTH 1000
+
 enum parse_error {
 PE_OK = 0,
 PE_BACKQUOTE_EOF,
@@ -27,6 +35,9 @@ PE_PARAMVALUE_EOL,
 PE_QSTRING_EOF,
 PE_QSTRING_EOL,
 PE_QSTRING_COMMA,
+PE_NESTING_TOO_DEEP,
+PE_BEGIN_GROUP,
+PE_NOMEM,
 PE_NUMERR /* last */
 };
 
@@ -43,6 +54,7 @@ struct vparse_state {
     struct vparse_list *multival;
     struct vparse_list *multiparam;
     int barekeys;
+    int max_depth; /* deepest BEGIN nesting allowed; 0 means the default */
 
     /* current items */
     struct vparse_card *card;

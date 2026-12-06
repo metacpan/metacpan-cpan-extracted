@@ -108,7 +108,7 @@ rec("bladder2_offset", coxph(Surv(start, stop, event) ~ size + number + offset(0
 ## duration/tests/test_phreg.py: its survival_data_<n>_<p>.csv corpora
 ## (columns time, status, entry, exog...), strata = kron(0:4, rep(1, n/5)),
 ## fitted plain, with entry times, with strata, and with both.
-smdir <- "/home/con/.pyenv/versions/3.14.2/lib/python3.14/site-packages/statsmodels/duration/tests/results"
+smdir <- "/home/con/.local/lib/python3.14/site-packages/statsmodels/duration/tests/results"
 for (f in c("survival_data_20_1", "survival_data_50_2", "survival_data_100_5", "survival_data_1000_10")) {
   D <- read.table(file.path(smdir, paste0(f, ".csv")))
   file.copy(file.path(smdir, paste0(f, ".csv")), file.path("t", paste0("phreg_", sub("survival_data_", "", f), ".csv")),

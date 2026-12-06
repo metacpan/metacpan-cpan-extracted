@@ -5,6 +5,7 @@ use Stats::LikeR qw(:all);
 use Test::Exception; # die_ok
 use Test::More;
 use Test::LeakTrace 'no_leaks_ok';
+use Tie::Array; # Tie::StdArray, for the tied AoA cases
 # Custom helper for floating-point comparisons
 sub is_approx {
 	my ($got, $expected, $test_name, $epsilon) = @_;
@@ -197,6 +198,63 @@ no_leaks_ok { eval { filter($LA, sub { die "x\n" }) } }					 'no leak: dying pre
 	my $err = eval { filter([]); 1 } ? '' : $@;
 	like($err, qr/\Ausage: filter\(.*\n\nfilter: error: \Qexpected a data frame and a predicate\E\n\z/s,
 		'filter: a call-form error prints the help screen, the error on its last line');
+}
+
+# Array of arrays: columns are positions, col(0) and col('0') alike, as
+# agg(), csort() and colnames() name them; every row is data.  R's and
+# pandas' cases run on an AoA in t/filter.R.pandas.t; these cover the perl
+# surface.
+{
+	my $aoa = [ [ 1, 'a' ], [ -1, 'b' ], [ 2, 'c', 9 ], [ undef, 'd' ] ];
+	is_deeply(filter($aoa, col(0) > 0), [ [ 1, 'a' ], [ 2, 'c', 9 ] ], 'AoA: col(0) > 0');
+	is_deeply(filter($aoa, col('1') eq 'b'), [ [ -1, 'b' ] ], "AoA: col('1') names the second column");
+	is_deeply(filter($aoa, col(2) == 9), [ [ 2, 'c', 9 ] ], 'AoA: a column only the widest row has');
+	is_deeply(filter($aoa, !(col(0) > 0)), [ [ -1, 'b' ], [ undef, 'd' ] ], 'AoA: an undef cell fails > 0, and ! keeps it');
+	my $out = filter($aoa, col(0) > 0);
+	ok($out->[0] == $aoa->[0], 'AoA: kept rows are shared with the input, as an AoH\'s are');
+	$out->[1] = undef;
+	is_deeply($aoa->[2], [ 2, 'c', 9 ], 'AoA: but not the slots that hold them');
+	is_deeply(filter($aoa, sub { $_->[1] gt 'b' }), [ [ 2, 'c', 9 ], [ undef, 'd' ] ], 'AoA: a sub gets the row as an array ref');
+	is_deeply(filter($aoa, sub { ref $_[0] eq 'ARRAY' && $_[1] % 2 }), [ [ -1, 'b' ], [ undef, 'd' ] ],
+		'AoA: $_[0] is the row and $_[1] its 0-based index');
+	is_deeply(filter($aoa, col(0) > 0, 'aoh'), [ { 0 => 1, 1 => 'a' }, { 0 => 2, 1 => 'c', 2 => 9 } ],
+		'AoA -> AoH: keyed by position, each row with the cells it has');
+	is_deeply(filter($aoa, col(0) > 0, 'output_type' => 'hoa'), { 0 => [ 1, 2 ], 1 => [ 'a', 'c' ], 2 => [ undef, 9 ] },
+		'AoA -> HoA: every column a row has, short rows padded with undef');
+	is_deeply(filter($aoa, col(0) > 99, 'output_type' => 'hoa'), { 0 => [], 1 => [], 2 => [] },
+		'AoA -> HoA: no row kept still names the columns');
+	my $h = filter($aoa, col(0) > 0, 'hoa');
+	$h->{1}[0] = 'z';
+	is($aoa->[0][1], 'a', 'AoA -> HoA: the cells are copies');
+	throws_ok { filter($aoa, col('x') > 0) } qr/column 'x' not found in data; an AoA's columns are the positions/,
+		'AoA: a column named by a name dies';
+	throws_ok { filter($aoa, col('01') > 0) } qr/column '01' not found/, 'AoA: only the canonical position is a name';
+	throws_ok { filter($aoa, col(-1) > 0) } qr/column '-1' not found/, 'AoA: a negative position dies';
+	throws_ok { filter($aoa, col(3) > 0) } qr/column '3' not found in data; the widest row has 3 columns/,
+		'AoA: a position past the widest row dies';
+	throws_ok { filter([ [ 1 ], { x => 1 } ], col(0) > 0) } qr/AoA element 1 is not an ARRAY reference/,
+		'AoA: a hash ref row dies';
+	throws_ok { filter([ undef, [ 1 ] ], col(0) > 0) } qr/AoA element 0 is not an ARRAY reference/,
+		'AoA: the first defined element decides, and an undef row dies';
+	my @holey; $holey[0] = [ 1 ]; $holey[2] = [ 2 ];
+	throws_ok { filter(\@holey, col(0) > 0) } qr/AoA element 1 is not an ARRAY reference/, 'AoA: a hole in the rows dies';
+	my @row; $row[1] = 5;
+	is_deeply(filter([ \@row ], sub { !defined $_->[0] }), [ \@row ], 'AoA: a hole inside a row reads as undef');
+	is_deeply(filter([ \@row ], col(1) == 5, 'hoa'), { 0 => [ undef ], 1 => [ 5 ] }, 'AoA -> HoA: a hole is copied as undef');
+	tie my @trow, 'Tie::StdArray';
+	@trow = (7, 'q');
+	is_deeply(filter([ \@trow, [ 1, 'r' ] ], col(0) > 5), [ \@trow ], 'AoA: a tied row');
+	is_deeply(filter([ \@trow ], col(0) > 5, 'aoh'), [ { 0 => 7, 1 => 'q' } ], 'AoA -> AoH: a tied row');
+	tie my @tf, 'Tie::StdArray';
+	@tf = ([ 1 ], [ -1 ]);
+	is_deeply(filter(\@tf, col(0) > 0), [ [ 1 ] ], 'AoA: a tied frame');
+}
+{
+	my $LAA = [ [ 1, 'p' ], [ 2, 'q' ], [ 3, 'r', 4 ] ];
+	no_leaks_ok { filter($LAA, col(0) > 1) } 'no leak: AoA' unless $INC{'Devel/Cover.pm'};
+	no_leaks_ok { filter($LAA, sub { $_->[0] > 1 }, 'aoh') } 'no leak: AoA -> aoh' unless $INC{'Devel/Cover.pm'};
+	no_leaks_ok { filter($LAA, col(0) > 1, 'output_type' => 'hoa') } 'no leak: AoA -> hoa' unless $INC{'Devel/Cover.pm'};
+	no_leaks_ok { eval { filter($LAA, col(7) > 1) }; $@ = '' } 'no leak: AoA, a missing column' unless $INC{'Devel/Cover.pm'};
 }
 
 done_testing;

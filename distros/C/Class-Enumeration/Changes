@@ -1,5 +1,16 @@
 Release history for Class-Enumeration
 
+v2.0.0    2026-12-06T08:11:46Z
+          - BREAKING CHANGES:
+            - Remove "==" and "!=" overload implementations
+            - Add "0+" and "<=>" overload implementations
+            - "fallback" overload option isn't false anymore; use default
+              behaviour ("fallback" is unassigned which means magic
+              autogeneration is enabled)
+          - Improve api test script
+          - Introduce new "import" builder option
+          - Add t/lib to include path if it exists
+
 v1.3.2    2026-11-21T13:09:01Z
           - Add example that uses the "Importer" module (from the outside)
             instead of any exporter module (from the inside)
@@ -17,17 +28,17 @@ v1.3.1    2026-02-27T14:22:04Z
 v1.3.0    2025-10-30T13:21:14Z
           - Add version information to options in documentation
           - Carp and interrupt build if enum class was already built
-          - Introduce new 'to_json' builder option
+          - Introduce new "to_json" builder option
 
 v1.2.0    2025-10-27T06:27:26Z
           - Improve documentation
-          - Introduce new 'prefix' builder option
-          - Introduce new 'predicate' builder option
+          - Introduce new "prefix" builder option
+          - Introduce new "predicate" builder option
 
 v1.1.0    2025-10-21T05:19:58Z
           - Improve documentation
           - Reduce redundant source code
-          - Introduce new 'counter' builder option
+          - Introduce new "counter" builder option
 
 v1.0.3    2025-10-17T14:33:12Z
           - Fix MIN_PERL_VERSION format

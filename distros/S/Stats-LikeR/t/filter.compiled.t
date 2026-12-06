@@ -189,6 +189,57 @@ for my $pred (col('nope') > 0, noplan(col('nope') > 0), !(col('nope') ne 'x')) {
 	is_deeply(filter($f, sub { $_[1] == 1 }), [ { x => 2 } ], 'AoH: $_[1] is the row index');
 }
 
+# Row lookups on the compiled AoH and HoH paths, and the AoH -> HoA column
+# registry, which find a key by its HEK pointer first (flt_he_hek() and
+# flt_reg_row() in LikeR.xs), over the rows that cannot be found that way and
+# must fall back to perl's own lookup: a key that is
+# absent, a key deleted from a restricted hash (a placeholder), a tied row, and
+# keys perl stores downgraded from UTF-8 ("\x{e9}") or as UTF-8 ("\x{436}").
+# The expected rows come from perl's own hash lookups, through grep.
+{
+	require Hash::Util;
+	require Tie::Hash;
+	my $e = "\x{e9}"; my $zh = "\x{436}";
+	my @rows = (
+		{ x => 1, $e => 'a', $zh => 'p' },
+		{ x => -1, $e => 'b', $zh => 'q' },
+		{ $e => 'c', $zh => 'r' }, # no x
+		{ x => 2, $zh => 's' }, # no "\x{e9}"
+	);
+	my %r = (x => 3, $e => 'd', $zh => 't');
+	Hash::Util::lock_ref_keys(\%r);
+	push @rows, \%r;
+	my %d = (x => 4, $e => 'e', $zh => 'u');
+	Hash::Util::lock_ref_keys(\%d);
+	delete $d{x}; # a placeholder now
+	push @rows, \%d;
+	tie my %t, 'Tie::StdHash';
+	%t = (x => 5, $e => 'f', $zh => 'v');
+	push @rows, \%t;
+	my @want = grep { defined $_->{x} && $_->{x} > 0 } @rows;
+	is_deeply(filter(\@rows, col('x') > 0), \@want, 'AoH: absent, placeholder, tied and UTF-8 keys');
+	is_deeply([ map { $_->{$zh} } @want ], [ qw(p s t v) ], 'and they are the rows perl finds');
+	my $h = filter(\@rows, col('x') > 0, 'output_type' => 'hoa');
+	is_deeply([ sort keys %$h ], [ sort ('x', $e, $zh) ], 'AoH -> HoA: UTF-8 names come out as themselves');
+	is_deeply($h->{$e}, [ map { $_->{$e} } @want ], 'AoH -> HoA: a downgraded UTF-8 column');
+	is_deeply($h->{$zh}, [ map { $_->{$zh} } @want ], 'AoH -> HoA: a UTF-8 column');
+	is_deeply($h->{x}, [ 1, 2, 3, 5 ], 'AoH -> HoA: the predicate column');
+	both_ways({ map { ("r$_" => $rows[$_]) } 0 .. $#rows }, col($zh) eq 'q', 'HoH with a UTF-8 column');
+	both_ways(\@rows, col($e) eq 'b', 'AoH with a downgraded UTF-8 column', 'output_type' => 'hoa');
+}
+
+# A copied string cell shares the input's buffer (copy-on-write), but is its
+# own scalar: a write to either side leaves the other alone.
+{
+	my $s = 'abc'; $s .= 'def'; # a buffer of its own, not a literal's
+	my $f = { s => [ $s, "x$s" ], n => [ 1, 2 ] };
+	my $o = filter($f, col('n') > 0);
+	$o->{s}[0] .= '!';
+	$f->{s}[1] =~ s/x/y/;
+	is_deeply($f->{s}, [ 'abcdef', 'yabcdef' ], 'input: only its own write');
+	is_deeply($o->{s}, [ 'abcdef!', 'xabcdef' ], 'output: only its own write');
+}
+
 # memory
 unless ($INC{'Devel/Cover.pm'}) {
 	my $LHA = { x => [ 1, 2, 3 ], y => [ qw(p q r) ] };

@@ -30,9 +30,12 @@ withasplitatalogicalplace",
 };
 
 my $card = Text::VCardFast::hash2vcard($hash);
+# with the escaped newline the first line would be 76 octets, one over
+# the limit, so the escape starts the next line
 is($card, <<EOF);
 BEGIN:TEST
-NAME:averyveryveryveryveryveryveryveryveryveryveryveryveryverylongisstring\\n
+NAME:averyveryveryveryveryveryveryveryveryveryveryveryveryverylongisstring
+ \\n
  withasplitatalogicalplace
 END:TEST
 EOF

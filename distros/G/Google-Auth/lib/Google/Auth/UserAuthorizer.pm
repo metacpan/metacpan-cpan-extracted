@@ -21,9 +21,9 @@ use Moo;
 
 use Google::Auth::Exceptions;
 use URI;
-use JSON::MaybeXS;
-use Digest::SHA  qw(sha256);
-use MIME::Base64 qw(encode_base64url);
+use Google::Api::Common::JSON qw(encode_json decode_json);
+use Digest::SHA               qw(sha256);
+use MIME::Base64              qw(encode_base64url);
 
 has client_id => (
   is       => 'ro',

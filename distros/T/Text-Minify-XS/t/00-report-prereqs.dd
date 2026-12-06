@@ -13,6 +13,7 @@ do { my $x = {
        'develop' => {
                       'requires' => {
                                       'Devel::PPPort' => '3.68',
+                                      'Dist::AutomationPolicy' => 'v0.2.0',
                                       'Dist::Zilla::Plugin::UsefulReadme' => 'v0.4.3',
                                       'Pod::Coverage::TrustPod' => '0',
                                       'Pod::Markdown::Github' => '0',
@@ -68,6 +69,7 @@ do { my $x = {
                                    'Test2::Tools::Warnings' => '0',
                                    'Test2::V0' => '0',
                                    'Test::More' => '0',
+                                   'Tie::Scalar' => '0',
                                    'utf8' => '0'
                                  }
                  }

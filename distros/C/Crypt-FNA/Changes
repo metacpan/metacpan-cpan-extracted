@@ -1,5 +1,26 @@
 Revision history for Crypt-FNA
 
+0.80    2026-12-05
+        - Continue each sender's path from its previous endpoint and
+          absolute segment index. Sample per-record base directions on
+          a 0.01-degree grid. Preserve the 16-byte salt and PQ handshake.
+        - Encrypt a random 16-64 byte magic field before the payload and
+          a |NN request for the peer's next magic width after the payload.
+          Treat literal pipes, trailing digits and binary payloads as data.
+        - Enable the authenticated path profile by default. The 0.75
+          ratchet and fixed-direction profiles remain selectable.
+
+0.75    2026-12-05
+        - Derive FNA directions and authentication keys per message from
+          independent send and receive chains. Keep the 16-byte FNA salt
+          and the negotiated direction count. Commit each step only after
+          successful sealing or verification of the complete record.
+        - Use the new signed profile by default with TOFU or verified PEMs.
+          Existing identities and pins carry over. To reach an older peer,
+          explicitly select record_profile => 'fixed' or --fixed-directions.
+        - Document the asymmetric post-quantum exchange and the symmetric
+          FNA methods for communication, binary files and digests.
+
 0.74    2026-12-05
         - Run both minimal chat examples through Crypt::FNA::ExampleChat.
           Use English commands and prompts with the original Italian aliases.
@@ -23,7 +44,7 @@ Revision history for Crypt-FNA
         - Ship Alice and Bob as runnable TCP chat examples, with a key setup
           guide and a single-process example of both roles.
         - Document the exchange and session API, the signed angular remainder,
-          coordinate truncation and the historical mac_scalar method.
+          coordinate truncation and the mac_scalar method.
         - Include compatibility, session and optional interoperability tests.
 
 Development history before 0.72

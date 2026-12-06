@@ -1,12 +1,12 @@
-Crypt::FNA 0.74
+Crypt::FNA 0.80
 ===============
 
-Crypt::FNA implements Mario Rossano's Fractal Numerical Algorithm. It
-maps byte strings to coordinates on a curve defined by an ordered list of
-angles. A post-quantum handshake establishes a session in which two peers
-derive the same angles and authenticate salted FNA records in both directions.
+Crypt::FNA implements Mario Rossano's Fractal Numerical Algorithm. The
+symmetric FNA cipher maps messages and binary files to coordinates on a
+curve defined by an ordered list of angles. The same geometry provides
+file and scalar digests through mac and mac_scalar.
 
-The 0.74 examples authenticate both peers with trust on first use (TOFU).
+The chat examples authenticate both peers with trust on first use (TOFU).
 Each starts with a persistent local ML-DSA-65 private key and sends its
 public key during the handshake. An operator approves a new contact's
 SHA-256 fingerprint. After cryptographic key confirmation the program
@@ -15,21 +15,27 @@ stop on a change. Comparing fingerprints over an independent trusted
 channel authenticates the first contact. WITHOUT that comparison, an
 active intermediary can be accepted on the first connection.
 
-ML-KEM-768 establishes a fresh secret per connection. ML-DSA-65 signs
-the exchange. HKDF derives session directions and distinct authentication
-keys. Each record carries a fresh 16-byte FNA salt. The confidentiality
-of the historical geometric cipher remains experimental.
+The asymmetric component uses ML-KEM-768 to establish a fresh secret and
+ML-DSA-65 to sign the exchange. HKDF-SHA256 initializes a separate chain
+for each sender. In 0.80 each message uses a new FNA base with directions
+in hundredths of a degree. The walk resumes at the last segment index
+and coordinates for that sender. The negotiated direction count stays
+constant. Each record has a fresh 16-byte FNA salt and a random magic
+field of 16 to 64 bytes. Its encrypted trailer (for example, |32) tells
+the other peer how many magic bytes to use in its next reply. A repeated
+message can therefore occupy a different number of vertices. The security
+of the symmetric geometric cipher remains experimental.
 
 Requirements and installation
 -----------------------------
 
-For the 0.74 handshake use the OpenSSL 3.5.10 CLI or a later compatible
+For the handshake use the OpenSSL 3.5.10 CLI or a later compatible
 release with ML-KEM-768 and ML-DSA-65 enabled. The module invokes openssl
 on PATH. The examples target POSIX systems with /dev/stdin, /dev/stdout,
 /dev/tty and IO::Socket::IP. The TOFU directory uses a local filesystem
-supporting hard links. The historical Perl coordinate API can be used
-independently. Historical salted mode also needs openssl rand. Drawing
-requires GD::Simple and the historical file digest uses Tie::File.
+supporting hard links. The standalone FNA interface works independently
+of the handshake. Its salted mode uses openssl rand. Drawing requires
+GD::Simple and the file digest uses Tie::File.
 
     openssl version
     openssl list -kem-algorithms
@@ -48,7 +54,7 @@ Two computers
 -------------
 
 You can run the examples straight from the unpacked distribution. See
-examples/README.md for the English key setup and Guida_FNA_0.74_TOFU.md
+examples/README.md for the English key setup and Guida_FNA_0.80_TOFU.md
 for the Italian Ubuntu installation, migration and two-VM walkthrough.
 Generate one identity on each computer. Install a copy of this release on
 both. Alice listens first. Replace the example IP with Alice's actual LAN
@@ -71,10 +77,14 @@ Perl API and compatibility
 
     perldoc lib/Crypt/FNA.pm
 
-The manual covers identity_hello, identity_fingerprint, the tofu option
-to the handshake, the session API and the original coordinate interface.
-Both peers select their trust policy locally. The explicit peer_public_key
-API and --peer-public-key FILE example mode still interoperate with the 0.72
-pre-provisioned protocol. The 0.72 wire specification remains available in
-Procedura_scambio_FNA_0.72.md. See Changes for revision history and LICENSE
-for copyright and licensing terms.
+The manual covers the asymmetric key exchange, per-message direction
+derivation, the symmetric file and scalar methods, and FNA digests.
+Upgrade both endpoints to use the continuous path with either TOFU
+or verified public PEMs. Reuse your existing identities and TOFU pins.
+For a 0.75 peer select record_profile => 'ratchet' on the 0.80 endpoint
+(chat option --record-profile ratchet).
+To communicate with a 0.74 peer, explicitly set record_profile => 'fixed'
+on the 0.80 endpoint (chat option --fixed-directions). For a 0.72 peer,
+also select the pre-provisioned public PEM policy. The 0.72 wire
+specification is in Procedura_scambio_FNA_0.72.md. See Changes for
+revision history and LICENSE for copyright and licensing terms.

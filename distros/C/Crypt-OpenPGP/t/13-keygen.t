@@ -1,5 +1,5 @@
 use strict;
-use Test::More tests => 29;
+use Test::More tests => 31;
 
 use Crypt::OpenPGP;
 use Crypt::OpenPGP::Message;
@@ -38,6 +38,9 @@ for my $type ( qw( RSA DSA ) ) {
     my $sig = $pub->get( 'Crypt::OpenPGP::Signature' )->[0];
     my $dgst = $sig->hash_data( $pub->key, $uid );
     ok $pub->key->key->verify( $sig, $dgst ), 'self-signature verifies';
+    ## Verifying must not alter the signature: it is checked once by
+    ## the key block and again by anyone who asks.
+    ok $pub->key->key->verify( $sig, $dgst ), 'self-signature verifies again';
 
     my $saved = $pub->save;
     my $msg = Crypt::OpenPGP::Message->new( Data => $saved );

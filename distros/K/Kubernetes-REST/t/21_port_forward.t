@@ -93,6 +93,13 @@ subtest 'port_forward validates ports' => sub {
     throws_ok {
         $api->port_forward('Pod', 'nginx', namespace => 'default', ports => [70000]);
     } qr/invalid port/, 'out-of-range port rejected';
+
+    # karr k86: /^\d+$/ let a trailing newline through ($ matches before it),
+    # and "80\n" went on into the request's port parameter.
+    throws_ok {
+        $api->port_forward('Pod', 'nginx', namespace => 'default', ports => ["80\n"]);
+    } qr/invalid port/, 'a port with a trailing newline rejected';
+    ok(!defined $api->io->last_req, 'no duplex request was made');
 };
 
 subtest 'port_forward fails when backend has no duplex transport' => sub {

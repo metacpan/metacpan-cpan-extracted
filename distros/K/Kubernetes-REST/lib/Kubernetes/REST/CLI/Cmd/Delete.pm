@@ -1,5 +1,5 @@
 package Kubernetes::REST::CLI::Cmd::Delete;
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 # ABSTRACT: The delete command of kube_client
 use Moo;
 use MooX::Cmd;
@@ -11,7 +11,8 @@ sub execute {
 
     my ($kind, $name) = @$args;
 
-    unless ($kind && $name) {
+    # A name is there when it is non-empty, not when it is true: '0' is one (k88).
+    unless ($kind && defined $name && length $name) {
         print STDERR "Usage: kube_client delete <Kind> <name>\n";
         return 1;
     }
@@ -36,7 +37,7 @@ Kubernetes::REST::CLI::Cmd::Delete - The delete command of kube_client
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 

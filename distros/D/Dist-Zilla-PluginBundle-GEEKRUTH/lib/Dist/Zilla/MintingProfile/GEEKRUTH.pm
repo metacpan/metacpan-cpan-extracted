@@ -1,7 +1,7 @@
 package Dist::Zilla::MintingProfile::GEEKRUTH;
 use Modern::Perl;
 
-our $VERSION   = '5.0100';           # VERSION
+our $VERSION   = '6.0002';           # VERSION
 our $AUTHORITY = 'cpan:GEEKRUTH';    # AUTHORITY
 
 # ABSTRACT: GEEKRUTH's Dist::Zilla minting profiles
@@ -26,7 +26,7 @@ Dist::Zilla::MintingProfile::GEEKRUTH - GEEKRUTH's Dist::Zilla minting profiles
 
 =head1 VERSION
 
-version 5.0100
+version 6.0002
 
 =head1 AUTHOR
 

@@ -24,7 +24,7 @@ WriteMakefile(
         'DateTime::Format::ISO8601' => '0.08',
         'DateTime::Format::ICal' => '0.09',
         'Text::LevenshteinXS' => '0.03',
-        'Text::VCardFast' => '0.06',
+        'Text::VCardFast' => '0.13',
         'JSON' => 0,
         'JSON::XS' => 0,
         'MIME::Types' => 0,

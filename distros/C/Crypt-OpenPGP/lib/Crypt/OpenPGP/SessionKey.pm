@@ -2,7 +2,7 @@ package Crypt::OpenPGP::SessionKey;
 use strict;
 use warnings;
 
-our $VERSION = '1.21'; # VERSION
+our $VERSION = '1.22'; # VERSION
 
 use Crypt::OpenPGP::Constants qw( DEFAULT_CIPHER );
 use Crypt::OpenPGP::Key::Public;
@@ -48,10 +48,15 @@ sub parse {
         unless $key->{version} == 2 || $key->{version} == 3;
     $key->{key_id} = $buf->get_bytes(8);
     $key->{pk_alg} = $buf->get_int8;
+    ## The algorithm comes from the message: it may be one that is not
+    ## supported, or one that cannot encrypt. Keep such a packet, without
+    ## its contents, so that a message which also holds a session key
+    ## packet for a key that can be used is still decrypted.
     my $pk = Crypt::OpenPGP::Key::Public->new($key->{pk_alg});
-    my @props = $pk->crypt_props;
-    for my $e (@props) {
-        $key->{C}{$e} = $buf->get_mp_int;
+    if ($pk && $pk->can_encrypt) {
+        for my $e ($pk->crypt_props) {
+            $key->{C}{$e} = $buf->get_mp_int;
+        }
     }
     $key;
 }
@@ -85,7 +90,23 @@ sub decrypt {
     my($sk) = @_;
     return $key->error("Invalid secret key ID")
         unless $key->key_id eq $sk->key_id;
-    my($sym_key, $alg) = __PACKAGE__->_decode($sk->key->decrypt($key->{C}))
+    ## The packet is attacker-supplied: it has to be for the algorithm of
+    ## this key, and hold every value that algorithm needs. A value of
+    ## zero is never the result of encrypting a session key.
+    return $key->error("Session key is not encrypted with the algorithm " .
+                       "of the secret key")
+        unless $sk->key->can_encrypt && $sk->key->can('crypt_props') &&
+               defined $key->{pk_alg} && $key->{pk_alg} == $sk->key->alg_id;
+    for my $e ($sk->key->crypt_props) {
+        return $key->error("Invalid encrypted session key")
+            unless $key->{C} && $key->{C}{$e};
+    }
+    ## Decryption has no result for some values, such as a multiple of
+    ## the ElGamal prime.
+    my $n = eval { $sk->key->decrypt($key->{C}) };
+    return $key->error("Invalid encrypted session key")
+        unless defined $n && !( ref($n) && $n->can('is_nan') && $n->is_nan );
+    my($sym_key, $alg) = __PACKAGE__->_decode($n)
         or return $key->error("Session key decryption failed: " .
             __PACKAGE__->errstr);
     ($sym_key, $alg);

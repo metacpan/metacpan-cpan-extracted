@@ -32,8 +32,8 @@
       },
       "runtime" : {
          "requires" : {
-            "Locale::Unicode" : "v0.4.0",
-            "Locale::Unicode::Data" : "v1.8.4",
+            "Locale::Unicode" : "v0.4.3",
+            "Locale::Unicode::Data" : "v1.10.0",
             "Scalar::Util" : "0",
             "Wanted" : "v0.1.0",
             "overload" : "1.06",
@@ -66,6 +66,6 @@
          "web" : "https://gitlab.com/deguest/DateTime-Locale-FromCLDR"
       }
    },
-   "version" : "v0.8.7",
+   "version" : "v0.8.8",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

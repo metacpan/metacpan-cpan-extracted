@@ -22,7 +22,7 @@ use Moo;
 extends 'Google::Auth::Credentials';
 
 use LWP::UserAgent;
-use JSON::MaybeXS;
+use Google::Api::Common::JSON qw(encode_json decode_json);
 use Google::Auth::Exceptions;
 use Google::Auth::RetryHelper;
 use Log::Any qw($log);

@@ -6,7 +6,7 @@
 # XS pushes it in write_table and pops it to finish the stream).
 #
 # Provenance. The frames and what is asked of them are pandas 3.0.4's
-# (/home/con/.pyenv/versions/3.14.2/lib/python3.14/site-packages/pandas):
+# (/home/con/.local/lib/python3.14/site-packages/pandas):
 #
 #   tests/io/test_compression.py
 #     test_compression_size: 100 copies of the rows [0.123456, 0.234567,

@@ -29,6 +29,7 @@ on 'test' => sub {
 
 on 'configure' => sub {
   requires "ExtUtils::MakeMaker" => "7.22";
+  requires "File::ShareDir::Install" => "0.06";
   requires "perl" => "5.010";
 };
 
@@ -69,6 +70,7 @@ on 'develop' => sub {
   requires "Dist::Zilla::Plugin::MetaProvides::Package" => "0";
   requires "Dist::Zilla::Plugin::MetaYAML" => "0";
   requires "Dist::Zilla::Plugin::MinimumPerl" => "0";
+  requires "Dist::Zilla::Plugin::ModuleShareDirs" => "0";
   requires "Dist::Zilla::Plugin::NextRelease" => "0";
   requires "Dist::Zilla::Plugin::NextVersion::Semantic" => "0";
   requires "Dist::Zilla::Plugin::OurPkgVersion" => "0";

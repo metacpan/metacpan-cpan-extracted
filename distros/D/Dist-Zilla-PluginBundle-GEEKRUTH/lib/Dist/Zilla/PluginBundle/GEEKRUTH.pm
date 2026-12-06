@@ -1,7 +1,7 @@
 package Dist::Zilla::PluginBundle::GEEKRUTH;
 use Modern::Perl;
 
-our $VERSION   = '5.0100';           # VERSION
+our $VERSION   = '6.0002';           # VERSION
 our $AUTHORITY = 'cpan:GEEKRUTH';    # AUTHORITY
 
 # ABSTRACT: Be like GeekRuthie when you build your distributions
@@ -300,7 +300,7 @@ Dist::Zilla::PluginBundle::GEEKRUTH - Be like GeekRuthie when you build your dis
 
 =head1 VERSION
 
-version 5.0100
+version 6.0002
 
 =head1 DESCRIPTION
 

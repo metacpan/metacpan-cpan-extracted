@@ -68,6 +68,17 @@ t/14-sha2-verify.t
 t/17-issue-19482.t
 t/18-issue-20931.t
 t/19-issue-79798.t
+t/20-compress-limit.t
+t/21-sig-type-confusion.t
+t/22-keyserver.t
+t/24-malformed-input.t
+t/25-require-mdc.t
+t/26-subkey-binding.t
+t/27-text-signature-whitespace.t
+t/28-signed-data-substitution.t
+t/29-pgplet-decrypt.t
+t/30-uid-certification.t
+t/31-cfb-boundary.t
 t/51-roundtrip.t
 t/samples/cfg.gnupg
 t/samples/cfg.pgp2

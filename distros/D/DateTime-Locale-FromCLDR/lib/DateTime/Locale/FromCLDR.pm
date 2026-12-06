@@ -1,12 +1,11 @@
 ##----------------------------------------------------------------------------
-## Unicode Locale Identifier - ~/lib/m
-## Version v0.8.7
+## Unicode Locale Identifier - ~/lib/DateTime/Locale/FromCLDR.pm
+## Version v0.8.8
 ## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2024/07/07
-## Modified 2026/06/07
+## Modified 2026/12/06
 ## All rights reserved
-## 
 ## 
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
@@ -34,7 +33,7 @@ BEGIN
     # "If a given short metazone form is known NOT to be understood in a given locale and the parent locale has this value such that it would normally be inherited, the inheritance of this value can be explicitly disabled by use of the 'no inheritance marker' as the value, which is 3 simultaneous empty set characters (U+2205)."
     # <https://unicode.org/reports/tr35/tr35-dates.html#Metazone_Names>
     our $EMPTY_SET = "∅∅∅";
-    our $VERSION = 'v0.8.7';
+    our $VERSION = 'v0.8.8';
 };
 
 use strict;
@@ -468,7 +467,7 @@ sub error
     my $self = shift( @_ );
     if( @_ )
     {
-        my $msg = join( '', map( ( ref( $_ ) eq 'CODE' ) ? $_->() : $_, @_ ) );
+        my $msg = join( '', map( ( ref( $_ ) eq 'CODE' ) ? $_->() : ( defined( $_ ) ? $_ : '' ), @_ ) );
         $self->{error} = $ERROR = DateTime::Locale::FromCLDR::Exception->new({
             skip_frames => 1,
             message => $msg,
@@ -944,7 +943,8 @@ sub format_timezone_non_location
             my @territories = ( $cc ? $cc : () );
             push( @territories, '001' ) unless( $cc && $cc eq '001' );
             my $ref = $cldr->metazone( metazone => $tz_info->{metazone} );
-            return( $self->pass_error( $cldr->error ) ) if( !defined( $ref ) );
+            return( $self->pass_error( $cldr->error ) ) if( !defined( $ref ) && $cldr->error );
+            return if( !defined( $ref ) );
             my $preferred_timezone;
             foreach my $territory ( @territories )
             {
@@ -1040,7 +1040,8 @@ sub format_timezone_non_location
                 # The 'standard' format is more often available than the 'generic' one.
                 # return( $self->error( "Unable to get the localised metazone name for metazone '$tz_info->{metazone}' for locale '${locale}' or any of its ancestors in its inheritance tree. This should not happen. Maybe something is wrong with the Locale::Unicode::Data database?" ) ) if( !defined( $metazone_name ) );
                 # $fmt =~ s/\{1\}/$metazone_name/;
-                $fmt =~ s/\{1\}/$tz_info->{metazone}/;
+                my $metazone = $tz_info->{metazone} // '';
+                $fmt =~ s/\{1\}/$metazone/;
                 $fmt =~ s/\{0\}/$city/;
                 $str = $fmt;
             }
@@ -4282,7 +4283,7 @@ Or, you could set the global variable C<$FATAL_EXCEPTIONS> instead:
 
 =head1 VERSION
 
-    v0.8.7
+    v0.8.8
 
 =head1 DESCRIPTION
 

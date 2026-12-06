@@ -1,7 +1,7 @@
 package Crypt::OpenPGP::Key::Public::RSA;
 use strict;
 
-our $VERSION = '1.21'; # VERSION
+our $VERSION = '1.22'; # VERSION
 
 use Crypt::RSA::Key::Public;
 use Crypt::OpenPGP::Digest;
@@ -53,7 +53,9 @@ sub verify {
     my $k = $key->bytesize;
     require Crypt::RSA::Primitives;
     my $prim = Crypt::RSA::Primitives->new;
-    my $c = $sig->{c};
+    ## Crypt::RSA raises a Math::BigInt to a power in place: give it a
+    ## copy, or the signature could not be checked, or saved, again.
+    my $c = ref($sig->{c}) ? $sig->{c}->copy : $sig->{c};
     my $m = $prim->core_verify( Key => $key->{key_data}, Signature => $c) or
         return;
     $m = mp2bin($m, $k - 1);

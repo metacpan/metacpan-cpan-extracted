@@ -1,3 +1,9 @@
+- v0.1.1 Sat Dec  5 12:44:44 EST 2026
+
+  Makefile.PL passes VERSION as a quoted string, not a bare v-string:
+  the generated Makefile had NUL bytes, which BSD make rejects
+  ("Zero byte read from file").
+
 - v0.1.0 Sun Nov  8 20:10:29 EST 2026
 
   Initial release. 

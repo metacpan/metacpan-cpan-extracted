@@ -11,10 +11,10 @@ warn_level = 25
 max_mccabe = 25
 
 [TestingAndDebugging::RequireUseStrict]
-equivalent_modules = Modern::Perl Test2::V0
+equivalent_modules = Modern::Perl Test2::V0 Test2::V1
 
 [TestingAndDebugging::RequireUseWarnings]
-equivalent_modules = Modern::Perl Test2::V0
+equivalent_modules = Modern::Perl Test2::V0 Test2::V1
 
 [BuiltinFunctions::ProhibitStringySplit]
 severity = 3

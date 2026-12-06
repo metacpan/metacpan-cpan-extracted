@@ -19,7 +19,7 @@ use lib "$FindBin::Bin/../lib";
 use File::Temp qw(tempdir);
 use File::Path qw(make_path);
 use Cwd qw(getcwd);
-use YAML::XS ();
+use YAML::PP ();
 
 use_ok('Kubernetes::REST::Kubeconfig');
 
@@ -62,7 +62,7 @@ sub write_kubeconfig {
                 sort keys %{$spec{users} // {}}
         ],
     );
-    YAML::XS::DumpFile($path, \%config);
+    YAML::PP::DumpFile($path, \%config);
     return $path;
 }
 
@@ -173,9 +173,9 @@ subtest 'the loser is discarded, not merged field by field' => sub {
         users    => { 'plain-user' => 'plain-token' },
     );
     # Strip the flag from the winner so it can only come from the loser.
-    my $config = YAML::XS::LoadFile($first);
+    my $config = YAML::PP::LoadFile($first);
     delete $config->{clusters}[0]{cluster}{'insecure-skip-tls-verify'};
-    YAML::XS::DumpFile($first, $config);
+    YAML::PP::DumpFile($first, $config);
 
     my $kc = kubeconfig_for($first, $extra);
     my $cluster = $kc->cluster('plain-cluster');

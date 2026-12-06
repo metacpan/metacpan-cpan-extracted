@@ -15,7 +15,7 @@ use FindBin;
 use lib "$FindBin::Bin/../lib", "$FindBin::Bin/lib";
 use File::Temp qw(tempdir);
 use File::Path qw(make_path);
-use YAML::XS ();
+use YAML::PP ();
 
 use Kubernetes::REST::CLI;
 use Kubernetes::REST::CLI::Watch;
@@ -26,7 +26,7 @@ my $tmpdir = tempdir(CLEANUP => 1);
 # endpoint of the built client says which file was read.
 sub write_kubeconfig {
     my ($path, $endpoint) = @_;
-    YAML::XS::DumpFile($path, {
+    YAML::PP::DumpFile($path, {
         apiVersion => 'v1',
         kind => 'Config',
         'current-context' => 'test',

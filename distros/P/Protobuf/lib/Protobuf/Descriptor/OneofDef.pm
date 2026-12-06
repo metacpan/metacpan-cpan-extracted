@@ -79,7 +79,7 @@ use strict;
 require Protobuf;
 use warnings;
 
-our $VERSION = '0.141';
+our $VERSION = '0.142';
 
 
 sub full_name {

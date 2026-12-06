@@ -1,6 +1,6 @@
 ##############################################################################
 #
-#  Data::Tools::Process::ForkPool fork process control pool
+#  Data::Tools::Process::ForkPool fork process pool control
 #  Copyright (c) 2026 Vladi Belperchinov-Shabanski "Cade"
 #        <cade@noxrun.com>
 #  http://cade.noxrun.com/
@@ -79,7 +79,7 @@ use Net::Tools::Socket::Err;
 use Data::Dumper;
 use Exception::Sink;
 
-our $VERSION = '1.61';
+our $VERSION = '1.63';
 
 our @ISA    = qw( Exporter );
 our @EXPORT = qw(
@@ -87,10 +87,12 @@ our @EXPORT = qw(
                   fpool_wait_all
                   fpool_wait_one
                   fpool_fork_one
+                  fpool_discard
 
                   fpool_stats
 
                   fpool_update_state
+                  fpool_pids
                   fpool_count
                   fpool_busy_count
 
@@ -187,6 +189,7 @@ sub fpool_fork_one
     # supervisor here
     close( $super_sock );
     $phr->{ 'PGRP' } = $pid if $phr->{ 'FORKS_COUNT' } == 0; # this is first fork, create new pgrp
+    # setpgrp() should not fail as of all cases described by man, still possible but not expected
     setpgrp( $pid, $phr->{ 'PGRP' } );
 
     $phr->{ 'PIDS' }{ $pid } = { 'SOCK' => $forked_sock };
@@ -201,6 +204,7 @@ sub fpool_fork_one
   # print "           [$$] here\n";
   # pool's pgrp, must not be changed by the forked process, see NOTE at the top
   $phr->{ 'PGRP' } ||= $$;
+  # setpgrp() should not fail as of all cases described by man, still possible but not expected
   setpgrp( $$, $phr->{ 'PGRP' } );
   __fpool_reset(); # allow forked minion's own fork pools
 
@@ -218,7 +222,22 @@ sub fpool_fork_one
   exit $ex;
 }
 
-# reaps all already exited processes of specified pool, does not block
+# remove pool immediately, releasing Poll or whatever resource is attached
+# it will stop all processes unless given non-zero first arg
+sub fpool_discard
+{
+  my $pool = uc shift; # pool name
+  my $now  =    shift;
+
+  return undef unless exists $POOLS{ $pool };
+
+  fpool_wait_all( $pool, 1 ) while ! $now and fpool_count( $pool ) > 0;
+
+  delete $POOLS{ $pool };
+  return 1;
+}
+
+# reaps all already exited processes of specified pool
 # returns count of reaped processes
 sub fpool_wait_all
 {
@@ -273,9 +292,6 @@ sub fpool_wait_one
   $phr->{ 'BUSY_COUNT'  }-- if $pr->{ 'BUSY' };
   delete $phr->{ 'PGRP' } if $phr->{ 'FORKS_COUNT' } == 0;
 
-  # print "    <-- exit ( $pid, $exit, $xsig, $name )\n";
-  # TODO: callback with ( $pid, $exit, $xsig, $name )
-
   return wantarray ? ( $pid, $exit, $xsig, $status ) : $pid;
 }
 
@@ -313,7 +329,7 @@ sub fpool_recv_from
   my $pid = shift;
   my $data = shift;
 
-  boom "expected scalar reference" unless ref( $data ) eq 'SCALAR';
+  boom "fpool_recv_from: expected scalar reference as arg 3" unless ref( $data ) eq 'SCALAR';
   $$data = undef;
 
   my $phr  = $POOLS{ $pool } or return undef;
@@ -398,7 +414,7 @@ sub fpool_update_state
         while( $MSG_QUEUE_MAX > 0 and $pr->{ 'MSG_QUEUE' } and @{ $pr->{ 'MSG_QUEUE' } } >= $MSG_QUEUE_MAX )
           {
           shift @{ $pr->{ 'MSG_QUEUE' } };
-          $pr->{ 'MSG_DROPPED' }++;
+          $pr->{ 'MSG_DROPPED' }++; # TODO: add sub to read MSG_DROPPED of a forked process
           }
         push @{ $pr->{ 'MSG_QUEUE' } }, $msg;
         }
@@ -432,12 +448,20 @@ sub fpool_kill_all
   return fpool_signal_all( shift(), 'KILL' );
 }
 
+sub fpool_pids
+{
+  my $pool = uc shift; # pool name
+
+  my $phr  = $POOLS{ $pool }        or return wantarray ? () : undef;
+  return keys %{ $phr->{ 'PIDS' } };
+}
+
 sub fpool_count
 {
   my $pool = uc shift; # pool name
 
   my $phr  = $POOLS{ $pool }        or return undef;
-  return $phr->{ 'FORKS_COUNT' };
+  return $phr->{ 'FORKS_COUNT' } || 0;
 }
 
 sub fpool_busy_count
@@ -445,7 +469,7 @@ sub fpool_busy_count
   my $pool = uc shift; # pool name
 
   my $phr  = $POOLS{ $pool }        or return undef;
-  return $phr->{ 'BUSY_COUNT' };
+  return $phr->{ 'BUSY_COUNT' } || 0;
 }
 
 ### forked sub API ###########################################################
@@ -606,6 +630,16 @@ pid, or in list context ( $pid, $exit_code, $signal, $status ), where
 $status is the raw wait status ($?, with the core dump flag). Returns undef
 (empty list) if none exited or there is no such pool.
 
+=head2 fpool_discard( $pool, $immediate )
+
+Removes the pool and releases its resources (sockets, poll set). It does
+not stop the pool's processes, stop them first (fpool_stop_all()). Without
+$immediate (or with 0) it first waits for all pool processes to exit and
+reaps them, checking once per second, it blocks until the pool is empty.
+With non-zero $immediate the pool is removed at once: processes still in
+it are never reaped by the pool (they stay zombies after they exit) and
+their sockets are closed. Returns 1, or undef if there is no such pool.
+
 =head2 fpool_update_state( $pool )
 
 Reads pending messages from the forked processes without waiting, up to 8
@@ -616,8 +650,21 @@ forked yet), or undef if there is no such pool.
 
 =head2 fpool_count( $pool ) / fpool_busy_count( $pool )
 
-Return the count of processes in the pool and how many of them are busy,
-as of the last fpool_update_state(). undef if there is no such pool.
+fpool_count() returns the count of processes in the pool, as of the last
+fork or reap. fpool_busy_count() returns how many of them are busy, as of
+the last fpool_update_state() (a reaped busy process is subtracted at
+once). Both return 0 for a pool without processes, undef if there is no
+such pool.
+
+=head2 fpool_pids( $pool )
+
+Returns the list of pids of the processes in the pool, in no particular
+order (it may differ between calls). In scalar context returns their count.
+Returns an empty list (undef in scalar context) if there is no such pool.
+
+The list is as of the last reap (fpool_wait_one(), fpool_wait_all() or
+fpool_manage()): it also holds processes which have already exited (or
+closed their socket) but are not reaped yet.
 
 =head2 fpool_stats( $pool )
 
@@ -666,6 +713,11 @@ waiting, undef if the supervisor is gone.
 
 Report the busy or idle state to the supervisor, as seen by
 fpool_busy_count() and used by fpool_manage() to grow the pool.
+
+Return the fpool_send_super() result: 1 sent, 0 not sent, undef if the
+supervisor is gone. On 0 (the socket queue to the supervisor is full) the
+state change is lost and the supervisor keeps the last state it read, so
+the call should be repeated later, until it returns 1.
 
 =head1 NOTES
 

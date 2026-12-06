@@ -33,8 +33,8 @@ sub postamble {
 sub test_via_harness {
   my ( $self, $perl, $tests ) = @_;
 
-  my $tdata = rel2abs( catdir( qw( t data ) ) );
-  $perl .= " -I$tdata" if -d $tdata;
+  $perl .= " -I$_"
+    for grep { -d } map { rel2abs( catdir( @$_ ) ) } ( [ qw( t lib ) ], [ qw( t data ) ] );
 
   my $inherited = $self->SUPER::test_via_harness( $perl, $tests );
 
@@ -46,8 +46,8 @@ sub test_via_harness {
 sub test_via_script {
   my ( $self, $perl, $test ) = @_;
 
-  my $tdata = rel2abs( catdir( qw( t data ) ) );
-  $perl .= " -I$tdata" if -d $tdata;
+  $perl .= " -I$_"
+    for grep { -d } map { rel2abs( catdir( @$_ ) ) } ( [ qw( t lib ) ], [ qw( t data ) ] );
 
   my $inherited = $self->SUPER::test_via_script( $perl, $test );
 

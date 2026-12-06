@@ -29,8 +29,8 @@ my %WriteMakefileArgs = (
         'vars'                  => 0,
         'warnings'              => 0,
         'warnings::register'    => 0,
-        'Locale::Unicode'       => 'v0.4.0',
-        'Locale::Unicode::Data' => 'v1.8.4',
+        'Locale::Unicode'       => 'v0.4.3',
+        'Locale::Unicode::Data' => 'v1.10.0',
         'Scalar::Util'          => 0,
         # Version compatible with perl v5.10
         'Wanted'                => 'v0.1.0',

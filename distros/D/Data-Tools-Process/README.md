@@ -1,7 +1,6 @@
 # NAME
 
-    Data::Tools::Process provides set of functions for process control,
-    forking, daemonizing and pid files handling.
+Data::Tools::Process - process control, forking, daemonizing and pid files
 
 # SYNOPSIS
 
@@ -127,8 +126,15 @@ options are accepted, an explicit CHDIR overrides the default.
 ## pidfile\_create( $pid\_file\_name, %options )
 
 Creates $pid\_file\_name and writes the pid of the current process in it. The
-file is created with O\_EXCL, so two processes racing for the same pid file
+file is created with O\_EXCL, and the check of an existing pid file, the
+removal of a stale one and the creation are done under an exclusive flock()
+on "$pid\_file\_name.lock", so two processes racing for the same pid file
 cannot both succeed. Missing directories on the way are created.
+
+The "$pid\_file\_name.lock" file is left in place, it must not be removed
+while other processes may use the same pid file. The lock works only
+among pidfile\_create() callers and only where flock() works (it may not
+on some network file systems).
 
 Options are:
 
@@ -138,10 +144,13 @@ Returns:
 
     * undef on success, the pid file now holds our pid
     * a positive pid if the pid file exists and holds a running process
-    * -1 if the pid file cannot be created
+    * -1 if the pid file cannot be created, or it exists but cannot be read
 
 A pid file which does not hold a valid (positive) pid is always considered
-stale and is replaced, regardless of STALE\_CHECK.
+stale and is replaced, regardless of STALE\_CHECK. A pid file which cannot be
+read is never replaced, since its process cannot be checked. With
+STALE\_CHECK a process which is running but owned by another user (kill()
+fails with EPERM) is considered running, its pid file is not taken over.
 
 ## pidfile\_kill\_and\_remove( $pid\_file\_name, @signal\_list )
 
@@ -211,47 +220,71 @@ Data::Tools::Process::Forks - Fork process creation and control
     # set up signal handlers for graceful shutdown (optional)
     forks_setup_signals();
 
-    # configure maximum concurrent forks (default is 8)
-    forks_set_max( 18 );
-
-    # case A: start simple worker processes
+    # case A: start simple worker processes, at most 18 at a time
     for my $task ( @tasks )
       {
       # this is the parent process, fork and continue
-      forks_start_one( 'THINKER' ) and next; 
-      
+      forks_start_one( 'THINKER', 18 ) and next;
+
       # here is the forked child process, do some work and exit:
       # ...
       exit 111;
-      # exit here is mandatory and omitting it would be a problem, 
+      # exit here is mandatory and omitting it would be a problem,
       # since it will start forking more processes from the child one!
       # however it is the most simple use case.
       }
 
-    # wait for all children to finish
+    # parent here, wait for all children to finish
     forks_wait_all();
 
 
 
-    # case B: start worker processes with sub reference or closure
+    # case B: start worker processes with sub reference or closure,
+    # at most one per machine core (-1)
     for my $task ( @tasks )
       {
-      forks_start_one( 'GOPHER', \&fetch_things ); 
-      forks_start_one( 'PARSER', sub { call_parser(); cleanup(); } ); 
-      forks_start_one( undef, sub { print "Testing :)\n; return 222 " } ); 
+      forks_start_one( 'GOPHER', -1, \&fetch_things, $task );
+      forks_start_one( 'PARSER', -1, sub { call_parser(); cleanup(); } );
+      forks_start_one( undef,    -1, sub { print "Testing :)\n"; return 222 } );
       }
 
-    # wait for all children to finish
+    # parent here, wait for all children to finish
     forks_wait_all();
+
+    # see which forks exited and how, then clear the list
+    my $exits = forks_exits();
+    while( @$exits )
+      {
+      my ( $pid, $exit, $signal, $name ) = @{ shift @$exits };
+      print "$name [$pid] exited with $exit\n";
+      }
+
+    # $exits is an array reference, which will be populated by forks API
+    # the only meaning is for the caller to inspect and clear if needed
 
 # DESCRIPTION
 
 Data::Tools::Process::Forks provides a simple interface for managing multiple
 forked child processes. It handles the common patterns of limiting concurrent
-processes, tracking active children by name, and graceful shutdown via signals.
+processes, telling which child exited and how (by the name given when it was
+started) and graceful shutdown via signals.
 
-The module keeps track of running and completed children when the maximum fork 
-count is reached, allowing new processes to start or wait for new open slot.
+The module keeps track of the running children. Each forks\_start\_one() call
+gives the maximum count of running forks. When it is reached, starting a new
+process waits for a free slot. If a timeout is set with
+forks\_set\_start\_wait\_to(), forks\_start\_one() returns `'0E0'` when it is
+reached, to give control back to the caller for a while: the job was not
+started and must be retried.
+
+Every child reaped by the module (while starting new forks, waiting or in
+the signal handler) is recorded in a list of exits, which the caller reads
+with forks\_exits().
+
+The module installs no signal handlers by itself. It waits for its children
+with waitpid(), so `$SIG{ 'CHLD' }` is expected to be `'DEFAULT'`. `INT`,
+`TERM` and `QUIT` are not handled: the caller sets them up and stops the
+children if needed, or calls forks\_setup\_signals() for a quick and simple
+setup (see Signal Handling).
 
 # FUNCTIONS
 
@@ -259,36 +292,102 @@ All functions are exported by default.
 
 ## Signal Handling
 
-### forks\_setup\_signals()
+### forks\_setup\_signals( $timeout )
 
-Installs signal handlers for `INT` and `TERM` signals. When either signal is
-received, the handler will send `TERM` to all child processes, wait for them
-to exit, then terminate the parent process with exit code 111.
+Installs signal handlers for `INT` and `TERM` signals and sets `CHLD` to
+`'DEFAULT'`. When `INT` or `TERM` is received, the handler will send
+`TERM` to all child processes, wait up to $timeout seconds (default 5) for
+them to exit, send `KILL` to the ones still running and wait up to $timeout
+seconds again, then terminate the parent process with exit code 111. While
+the handler runs, further `INT` and `TERM` signals are ignored (e.g.
+Ctrl-C pressed again). An undef, zero or negative $timeout keeps the current
+value.
+
+`QUIT` is not handled on purpose: it stays an emergency stop. Ctrl-C
+(`INT`) stops the forks gracefully through the handler, while Ctrl-\\
+(`QUIT`, sent to the whole foreground process group) stops the parent and
+the children at once with the default action.
 
     forks_setup_signals();
+    forks_setup_signals( 10 ); # wait up to 10 seconds for children to exit
 
-This is optional and should typically be called early in the parent process 
+This is optional and should typically be called early in the parent process
 before forking any children.
+
+The module itself does not install any signal handlers:
+
+- `CHLD` is expected to be `'DEFAULT'`, since the module reaps its children
+itself with waitpid(). With `'IGNORE'` the system reaps them, they are never
+removed from the forks count and their exits are not recorded (see NOTES). A
+`CHLD` handler which calls wait() or waitpid() steals the exits the same
+way.
+- `INT`, `TERM` and `QUIT` are not handled at all. The caller is
+responsible for setting them up and, if needed, for stopping the children
+with forks\_stop\_all() or forks\_kill\_all() and waiting for them with
+forks\_wait\_all(). Otherwise the children keep running after the parent
+dies (unless they get the signal too, e.g. Ctrl-C sends `INT` to the whole
+foreground process group).
+
+forks\_setup\_signals() is a quick and simple way to handle `INT` and
+`TERM`, propagate the stop to all forks and set `CHLD` to `'DEFAULT'`,
+leaving `QUIT` (Ctrl-\\) as an emergency stop. For other needs set up own
+handlers, for example:
+
+    $SIG{ 'CHLD' } = 'DEFAULT';
+    $SIG{ 'INT' } = $SIG{ 'TERM' } = sub
+      {
+      forks_stop_all();
+      forks_wait_all( 5 );
+      forks_kill_all();
+      forks_wait_all( 5 );
+      exit 1;
+      };
+
+The handlers are inherited by the forked children and are not reset there.
+A child which gets `INT` or `TERM` also runs the handler: it exits with
+111 (running END blocks) instead of being terminated by the signal, so the
+parent sees exit code 111 and no signal. Children which need other
+behaviour should set their own handlers (or reset them to `'DEFAULT'`).
 
 ## Process Creation and Waiting
 
-### forks\_start\_one( $name, $coderef, @args )
+### forks\_start\_one( $name, $max, $coderef, @args )
 
-Forks a new child process to execute the given subroutine.
+Forks a new child process, optionally to execute the given subroutine.
 
-    my $pid = forks_start_one( 'worker', \&do_work, @work_args );
+    my $pid = forks_start_one( 'worker', 4, \&do_work, @work_args );
 
 **Parameters:**
 
 - `$name`
 
-    Optional name for the forked process, used for identification. Defaults to
-    `'*'` if not provided or undefined.
+    Optional name for the forked process. It is recorded with the child's exit
+    (see forks\_exits()), so the caller can tell which one exited, and counted by
+    forks\_names() while the child runs. Defaults to `'*'` if not provided,
+    undefined or false (`''` or `'0'`).
+
+- `$max`
+
+    Maximum count of running forks (slots). If the count of active forks equals
+    or exceeds it, the function waits for a child to exit before forking, up to
+    the timeout set by forks\_set\_start\_wait\_to(). Special values:
+
+        undef  -- default, 8
+        -1     -- machine core count
+        < 1    -- (any other value below 1) do not fork, return '0E0' at once
+
+    The core count works only on machines with the /proc file system (i.e.
+    Linux). If not Linux, /proc not mounted or on any other error, 8 is used.
+    It is read once and cached.
 
 - `$coderef`
 
     Optional code reference to execute in the child. If provided, the child will
     execute this subroutine and exit with its return value as the exit code.
+    Only the low 8 bits are kept (0..255): a return value of 256 exits with 0,
+    257 with 1 and so on. A non-numeric or undef return value exits with 0.
+    If the subroutine dies, the child exits with 255 (the error is not
+    printed), it never returns into the parent's code.
     If not provided, the function returns 0 in the child, allowing inline child
     code (see SYNOPSIS).
 
@@ -298,108 +397,138 @@ Forks a new child process to execute the given subroutine.
 
 **Returns:**
 
-- In the parent: the child's PID on success, or `'0E0'` (true but zero) on
-fork failure. On fork failure and inline child prcesses, the parent will simply
-skip the child code and try to fork again. To avoid high load, save the result
-code and do something like:
+- In the parent: the child's PID on success, or `'0E0'` (true but zero)
+when no child was started:
 
-        my $fr = forks_start_one();
-        if( $fr eq '0E0' )
+    - the wait for a free slot reached the timeout set by
+    forks\_set\_start\_wait\_to() (only when a timeout is set, the default is to
+    wait without timeout),
+    - the wait for a free slot returned because the process has no children
+    left while the slots are still taken by children which were reaped by other
+    code (see NOTES),
+    - fork failure,
+    - $max is below 1.
+
+    `'0E0'` means the job was **not** started and **must be retried** by the
+    caller. The timeout exists to return control to the caller for a while (to
+    do other work, check for messages, report progress, etc.) instead of
+    blocking until a slot is free. Since `'0E0'` is true, the inline pattern
+    `forks_start_one( ... ) and next;` takes it as the parent and moves to the
+    next job, so the current job would be lost. Check for it and retry:
+
+        for my $task ( @tasks )
           {
-          print "fork error [$!] sleeping\n";
-          sleep 3;
+          my $fr = forks_start_one( 'worker', 4 );
+          if( $fr eq '0E0' )
+            {
+            # timeout reached (or fork error [$!]): not started, retry later
+            do_other_work();
+            redo; # try the same task again
+            }
+          next if $fr; # parent, child started
+
+          # forked child here
+          exit 1;
           }
-        next if $fr;  
-        
-        # forked child here
-        exit 1;
 
 - In the child (when no `$coderef` provided): 0
 
     To be sure code runs in the forked child process, return value must be checked
     like this:
 
-        if( ! forks_start_one() )
+        if( ! forks_start_one( 'worker', 4 ) )
           {
           # child here
           # must finish with exit!
           exit 2;
           }
 
-    WARNING: return value should never be compared to 0, otherwise on fork errors, 
+    WARNING: return value should never be compared to 0, otherwise on fork errors,
     child code will be executed in the parent process!
 
-        if( forks_start_one() == 0 )
+        if( forks_start_one( 'worker', 4 ) == 0 )
           {
           # WRONG! this will execute in the parent
           # must finish with exit!
           exit 2;
           }
-        
 
-**Note:** If the current number of active forks equals or exceeds the maximum
-(see `forks_set_max()`), this function blocks until a child exits before
-forking the new process.
+**Note:** If the current number of active forks equals or exceeds $max, this
+function first waits for children to exit, as forks\_wait\_count( $max - 1,
+$timeout ) does, with the timeout set by forks\_set\_start\_wait\_to(). The
+children reaped while waiting are recorded in forks\_exits().
 
-### forks\_wait\_one( $non\_blocking )
+### forks\_wait\_few( $non\_blocking )
 
-Waits for one child process to exit.
+Reaps the child processes which have already exited, records them in
+forks\_exits() and returns their count.
 
-    # blocking, return all child attributes (list context)
-    my ( $pid, $exit_code, $signal, $name ) = forks_wait_one();
-    
-    # Non-blocking check, got pid only (scalar context)
-    my $pid = forks_wait_one( 1 );
+    # collect the ones already exited, do not wait (default)
+    my $c = forks_wait_few();
+
+    # block until at least one child exits, then collect the others
+    # which already exited too
+    my $c = forks_wait_few( 0 );
 
 **Parameters:**
 
 - `$non_blocking`
 
-    If true, returns immediately if no child has exited (uses `WNOHANG`).
-    If false or omitted, blocks until a child exits.
+    If true or omitted (default), returns immediately when no child has exited
+    (uses `WNOHANG`). If false (but defined), blocks until one child exits.
 
-**Returns:**
+Returns 0 when nothing was reaped: no child has exited yet (non-blocking
+mode) or the process has no child processes at all.
 
-In list context: `( $pid, $exit_code, $signal, $name )`
+It uses `waitpid( -1, ... )`, so it reaps any child process of the caller,
+not only the ones started by forks\_start\_one(). Such children are recorded
+in forks\_exits() with undef name. In blocking mode with no forks of this
+module running, it still waits for any other child. See NOTES.
 
-- `$pid`
+### forks\_wait\_count( $count, $timeout )
 
-    The process ID of the exited child.
+Waits until the count of active forks is $count or less, and returns the
+count of reaped processes. Values of $count below 1 are taken as 0.
 
-- `$exit_code`
+    # wait until at most 2 forks are running
+    forks_wait_count( 2 );
 
-    The exit code returned by the child (high 8 bits of `$?`).
+    # same, but give up after 10 seconds
+    forks_wait_count( 2, 10 );
 
-- `$signal`
+**Parameters:**
 
-    The signal that terminated the child, if any (low 7 bits of `$?`).
+- `$count`
 
-- `$name`
+    The count of active forks to wait for (or less).
 
-    The name assigned to the child when it was forked.
+- `$timeout`
 
-In scalar context: returns only `$pid`.
+    Optional timeout in seconds. Undef, 0 or negative (default) blocks until
+    enough children have exited (waits in `waitpid()`, no polling). A positive
+    timeout checks once per second and returns when it expires, so it may wait
+    up to 1 second longer than the actual exit.
 
-Returns an empty list if no children have exited (non-blocking mode) or if
-there are no active children.
+All reaped children are recorded in forks\_exits(). It also returns when the
+process has no child processes left, even if the count of active forks is
+still above $count (see NOTES).
 
 ### forks\_wait\_all( $timeout )
 
-Blocks until all active child processes have exited. Optional timeout in
-seconds can be specified to avoid blocking. Avoiding blocking may give control
-to the parent process when forked one has blocked for some reason.
+Waits until all active child processes have exited and returns the count of
+reaped processes. Same as forks\_wait\_count( 0, $timeout ).
 
     # block until all forks finished
-    forks_wait_all(); 
-    
-    # or
-    
-    # wait 4 seconds for finished forks and return finished count
-    my $c = forks_wait_all( 4 ); 
-    
+    forks_wait_all();
 
-internally it calls forks\_wait\_one() until internal forked processes
-count reached 0 or timeout reached.
+    # or
+
+    # wait up to 4 seconds for forks to finish and return the reaped count
+    my $c = forks_wait_all( 4 );
+
+The returned count includes any other reaped child, see forks\_wait\_few().
+The names and exit codes of the reaped children are recorded in
+forks\_exits().
 
 ## Process Signalling
 
@@ -410,7 +539,7 @@ Sends the specified signal to all active child processes.
     forks_signal_all( 'HUP' );
     forks_signal_all( 15 );      # SIGTERM by number
 
-if signal is undef or empty parameter list, will do nothing and exit.
+If the signal is undef or not given, it does nothing and returns undef.
 
 **Parameters:**
 
@@ -439,33 +568,51 @@ when children do not respond to `TERM`.
 
 ## Configuration
 
-### forks\_set\_max( $max )
+### forks\_set\_start\_wait\_to( $timeout )
 
-Sets the maximum number of concurrent child processes (slots).
+Sets the timeout (seconds) for waiting for a free slot when starting a new
+fork while the maximum count ($max of forks\_start\_one()) is reached. 0 or
+undef (the default) means blocking: forks\_start\_one() waits until a slot is
+free. Negative values are taken as 0.
 
-    forks_set_max( 16 );
-    
+When the timeout is reached, forks\_start\_one() returns `'0E0'` (zero but
+true) without starting the job. The meaning of the timeout is to return
+control to the caller for a while, the job must be retried (see
+forks\_start\_one()).
+
+    forks_set_start_wait_to( 0 );  # wait for a free slot without timeout (default)
+    forks_set_start_wait_to( 30 ); # return '0E0' after 30 seconds without a free slot
+
+A positive timeout checks for exited children once per second, so a freed
+slot may be used up to 1 second late. With 0 the wait returns as soon as a
+child exits.
+
+### forks\_set\_exits\_max( $max )
+
+Limits the list of exits (see forks\_exits()) to the last $max entries,
+older entries are dropped. Returns the new limit.
+
+    forks_set_exits_max( 100 );   # keep the last 100 exits
+    forks_set_exits_max( 0 );     # do not record exits (clears the list)
+    forks_set_exits_max( undef ); # unlimited (default)
+    my $max = forks_set_exits_max(); # no argument: return the current limit
 
 **Parameters:**
 
 - `$max`
 
-    Maximum number of concurrent forks. Values less than 1 are clamped to 4.
+    Count of entries to keep. 0 disables recording and clears the list. Undef or
+    negative means unlimited (the default). Fractions are truncated.
 
-When `forks_start_one()` is called and the current fork count (slots) equals 
-or exceeds this maximum, it will wait until a child exits before forking.
+### forks\_reset\_state()
 
-Default value is 4.
+Resets the module state: forgets all tracked forks (does not signal or wait
+for them) and clears the list of exits. The settings (start wait timeout,
+exits limit, signal handler timeout) are kept. forks\_start\_one() calls it
+in each forked child, so the child starts with no forks of its own and can
+use this module for its own children, with the settings of its parent.
 
-If called without parameters, will try to figure machine core count and set
-it the same. Note that this works only on machines with /proc file system 
-(i.e. Linux). if not Linux, /proc not mounted or other error will set to 8.
-
-### forks\_get\_max()
-
-Returns the current maximum fork limit.
-
-    my $max = forks_get_max();
+    forks_reset_state();
 
 ## Inspection
 
@@ -484,20 +631,47 @@ Returns a list of PIDs for all active child processes.
 
 ### forks\_names()
 
-Returns a list of unique names assigned to active child processes.
+Returns a hash reference with the names of the active child processes as
+keys and the count of running children with each name as values.
 
-    my @names = forks_names();
+    my $names = forks_names();
+    print "$_: $names->{ $_ } running\n" for sort keys %$names;
 
-Note that multiple processes may share the same name; this returns only
-unique names in use.
+### forks\_exits()
 
-### forks\_set\_start\_wait\_to( $timeout )
+Returns a reference to the list of exited children, oldest first. Each entry
+is an array reference:
 
-This sets timeout for waiting for free slot when trying to start new fork but
-maximum count has been reached. Setting $timeout to 0 will enable blocking,
-i.e. forks\_start\_one() will wait until slot freed. If timeout reached
-forks\_start\_one() will return '0E0' (zero but true) which is same as fork 
-error.
+    [ $pid, $exit_code, $signal, $name ]
+
+- `$pid`
+
+    The process ID of the exited child.
+
+- `$exit_code`
+
+    The exit code returned by the child (high 8 bits of `$?`).
+
+- `$signal`
+
+    The signal that terminated the child, if any (low 7 bits of `$?`).
+
+- `$name`
+
+    The name given to forks\_start\_one() when the child was forked, undef for a
+    child which was not started by forks\_start\_one().
+
+The list belongs to the caller: the module only appends to it, drops the
+oldest entries above the limit set by forks\_set\_exits\_max() and clears it
+in forks\_reset\_state() (also called in each forked child). The caller reads,
+clears or changes it as needed, it grows until then:
+
+    my $exits = forks_exits();
+    while( my $x = shift @$exits )
+      {
+      my ( $pid, $exit, $signal, $name ) = @$x;
+      ...
+      }
 
 # EXAMPLES
 
@@ -506,15 +680,15 @@ error.
     use Data::Tools::Process::Forks;
 
     forks_setup_signals();
-    forks_set_max( 6 );
 
     my @files = glob( '*.dat' );
 
     for my $file ( @files )
       {
-      forks_start_one( 
-                       'processor', 
-                       sub 
+      forks_start_one(
+                       'processor',
+                       6,
+                       sub
                           {
                           process_file( $file );
                           return 0;
@@ -530,25 +704,32 @@ error.
     use Data::Tools::Process::Forks;
 
     forks_setup_signals();
-    forks_set_max( 11 );
 
-    # Start workers
+    # Start workers, at most 11 at a time
     for my $id ( 1 .. 20 )
       {
-      forks_start_one( "worker-$id", \&worker_task, $id );
+      forks_start_one( "worker-$id", 11, \&worker_task, $id );
+      report();
       }
 
-    # Monitor progress
-    while( forks_count() > 0 )
+    forks_wait_all();
+    report();
+
+    # report exited workers
+    sub report
       {
-      my ( $pid, $exit, $sig, $name ) = forks_wait_one();
-      if( $exit == 0 )
+      my $exits = forks_exits();
+      while( my $x = shift @$exits )
         {
-        print "$name completed successfully\n";
-        }
-      else
-        {
-        print "$name failed with exit code $exit\n";
+        my ( $pid, $exit, $sig, $name ) = @$x;
+        if( $exit == 0 )
+          {
+          print "$name completed successfully\n";
+          }
+        else
+          {
+          print "$name failed with exit code $exit\n";
+          }
         }
       }
 
@@ -565,6 +746,8 @@ error.
         {
         print "Shutting down workers...\n";
         forks_stop_all();
+        forks_wait_all( 5 );
+        forks_kill_all();
         forks_wait_all();
         }
       }
@@ -572,28 +755,47 @@ error.
 # NOTES
 
 - The module uses package-level variables to track state. Only one fork pool
-can be managed per process but fork names can represent separate fork pools.
+can be managed per process. Fork names are only labels which tell which
+fork exited (see forks\_exits()): the maximum, counting, waiting and
+signalling are for all forks together.
 
     This is really a design choice. This module was meant to be simple with
-    minimum dependencies (only Perl core Exporter and POSIX). 
+    minimum dependencies (only Perl core Exporter and POSIX).
 
-    For, possibly, more complex things you may check **Parralel::ForkManager** 
+    For, possibly, more complex things you may check **Parallel::ForkManager**
     on **CPAN**.
 
+- `$SIG{ 'CHLD' }` must stay `'DEFAULT'` (no `'IGNORE'`, no handler which
+waits for children), since the module waits for its children itself. `INT`,
+`TERM` and `QUIT` are left to the caller, forks\_setup\_signals() handles
+`INT` and `TERM` and leaves `QUIT` (Ctrl-\\) as an emergency stop (see
+Signal Handling).
 - Child processes reset the parent fork pool state so they can have own
-fork process pool and use this module themselves.
-- The `forks_start_one()` function may block indefinitely if child processes
-do not exit and the maximum fork count is reached. To avoid this situation
-`forks_set_start_wait_to()` can be used to set timeout for waiting for a free
-slot to be available while trying to start new one:
+fork process pool and use this module themselves. The settings are
+inherited from the parent.
+- forks\_wait\_few() (and so forks\_wait\_count(), forks\_wait\_all() and
+forks\_start\_one()) reaps any child process with `waitpid( -1, ... )`, so
+this module should not be mixed with other code which forks and waits for
+its own children (bare fork(), [Data::Tools::Process::ForkPool](https://metacpan.org/pod/Data%3A%3ATools%3A%3AProcess%3A%3AForkPool)): it may
+reap their children. If a child started by this module is reaped by other
+code (or `$SIG{ 'CHLD' }` is 'IGNORE'), it is never removed from the forks
+count: waiting returns only on timeout or when the process has no children
+left, and forks\_start\_one() keeps returning '0E0' once such entries fill
+$max. forks\_reset\_state() forgets them. system(), qx// and piped open() are
+safe, they wait only for their own child.
+- By default forks\_start\_one() waits for a free slot without timeout, so it
+may block for long if the child processes do not exit. To get control back
+for a while, set a timeout with forks\_set\_start\_wait\_to(). Then
+forks\_start\_one() returns `'0E0'` when the timeout is reached and the job
+must be retried:
 
         forks_set_start_wait_to( 4 );
-        my $fr = forks_start_one();
-        if( $fr eq '0E0' )
+        while( 1 )
           {
-          # either fork error occured
-          # or timeout waiting for free slot reached
-          ...
+          my $fr = forks_start_one( 'worker', 4, \&do_work );
+          last if $fr ne '0E0'; # started
+          # timeout reached (or fork error occurred), job not started
+          do_other_work();
           }
 
 # SEE ALSO
@@ -604,7 +806,7 @@ slot to be available while trying to start new one:
 
     Vladi Belperchinov-Shabanski "Cade"
           <cade@noxrun.com> <cade@bis.bg> <cade@cpan.org>
-    http://cade.noxrun.com/  
+    http://cade.noxrun.com/
 
 # COPYRIGHT AND LICENSE
 
@@ -742,6 +944,16 @@ pid, or in list context ( $pid, $exit\_code, $signal, $status ), where
 $status is the raw wait status ($?, with the core dump flag). Returns undef
 (empty list) if none exited or there is no such pool.
 
+## fpool\_discard( $pool, $immediate )
+
+Removes the pool and releases its resources (sockets, poll set). It does
+not stop the pool's processes, stop them first (fpool\_stop\_all()). Without
+$immediate (or with 0) it first waits for all pool processes to exit and
+reaps them, checking once per second, it blocks until the pool is empty.
+With non-zero $immediate the pool is removed at once: processes still in
+it are never reaped by the pool (they stay zombies after they exit) and
+their sockets are closed. Returns 1, or undef if there is no such pool.
+
 ## fpool\_update\_state( $pool )
 
 Reads pending messages from the forked processes without waiting, up to 8
@@ -752,8 +964,21 @@ forked yet), or undef if there is no such pool.
 
 ## fpool\_count( $pool ) / fpool\_busy\_count( $pool )
 
-Return the count of processes in the pool and how many of them are busy,
-as of the last fpool\_update\_state(). undef if there is no such pool.
+fpool\_count() returns the count of processes in the pool, as of the last
+fork or reap. fpool\_busy\_count() returns how many of them are busy, as of
+the last fpool\_update\_state() (a reaped busy process is subtracted at
+once). Both return 0 for a pool without processes, undef if there is no
+such pool.
+
+## fpool\_pids( $pool )
+
+Returns the list of pids of the processes in the pool, in no particular
+order (it may differ between calls). In scalar context returns their count.
+Returns an empty list (undef in scalar context) if there is no such pool.
+
+The list is as of the last reap (fpool\_wait\_one(), fpool\_wait\_all() or
+fpool\_manage()): it also holds processes which have already exited (or
+closed their socket) but are not reaped yet.
 
 ## fpool\_stats( $pool )
 
@@ -802,6 +1027,11 @@ waiting, undef if the supervisor is gone.
 
 Report the busy or idle state to the supervisor, as seen by
 fpool\_busy\_count() and used by fpool\_manage() to grow the pool.
+
+Return the fpool\_send\_super() result: 1 sent, 0 not sent, undef if the
+supervisor is gone. On 0 (the socket queue to the supervisor is full) the
+state change is lost and the supervisor keeps the last state it read, so
+the call should be repeated later, until it returns 1.
 
 # NOTES
 

@@ -1,7 +1,7 @@
 # ABSTRACT: Make sure your POD covers more ground than just subroutines
 # PODNAME: Pod::Coverage::More
 
-package Pod::Coverage::More 0.007;
+package Pod::Coverage::More 0.008;
 
 use 5.036;
 use warnings FATAL => q{all};
@@ -569,7 +569,7 @@ Pod::Coverage::More - Make sure your POD covers more ground than just subroutine
 
 =head1 VERSION
 
-version 0.007
+version 0.008
 
 =head1 SYNOPSIS
 

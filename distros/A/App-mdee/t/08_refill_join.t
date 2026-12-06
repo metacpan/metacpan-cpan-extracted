@@ -5,7 +5,7 @@ use Test::More;
 use open qw(:std :encoding(utf-8));
 
 # Unit tests for refill_block: joins the lines of one paragraph the way
-# ansifold's fill_up does, keeping the break after a hard break and
+# ansi_unfold of Text::ANSI::Fold does, keeping the break after a hard break and
 # before a list marker, horizontal rule or footnote definition line.
 use_ok('App::Greple::md');
 
@@ -32,6 +32,18 @@ my @cases = (
                               [ '日本語の段落。続き' ] ],
     [ 'english and japanese', [ 'English and', '日本語' ], 0,
                               [ 'English and 日本語' ] ],
+    [ 'before punctuation',   [ 'English', '（日本語）', '「続き」' ], 0,
+                              [ 'English（日本語）「続き」' ] ],
+    [ 'ellipsis',             [ '日本語…', '続き' ], 0,
+                              [ '日本語…続き' ] ],
+    [ 'korean',               [ '한국어', '한국어' ], 0,
+                              [ '한국어 한국어' ] ],
+    [ 'japanese in a quote',  [ '> 日本語の', '> 段落', 'です' ], 1,
+                              [ '> 日本語の段落です' ] ],
+    [ 'japanese crlf lines',  [ "日本語の\r", "段落\r" ], 0,
+                              [ "日本語の段落\r" ] ],
+    [ 'line separator inside the line', [ "a\x{2028}b", 'c' ], 0,
+                              [ "a\x{2028}b c" ] ],
     [ 'list item with lazy line', [ '- item one', '  continued', 'lazy' ], 0,
                               [ '- item one continued lazy' ] ],
     [ 'blockquote depth 1',   [ '> quote a', '> quote b', 'lazy' ], 1,

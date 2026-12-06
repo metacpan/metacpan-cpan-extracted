@@ -4,7 +4,7 @@ package Crypt::FNA::ExampleChat;
 
 use strict;
 use warnings;
-use Crypt::FNA 0.74;
+use Crypt::FNA 0.80;
 use Encode qw(decode FB_CROAK LEAVE_SRC);
 use Getopt::Long qw(GetOptions :config no_auto_abbrev no_ignore_case);
 use IO::Handle;
@@ -72,21 +72,26 @@ sub prepara_peer {
     my $indirizzo = '127.0.0.1';
     my $porta = 4072;
     my $privata = "$base/chiavi/" . lc($io) . '.pem';
-    my ($contatto, $archivio, $fissa, $fd, $direzioni, $aiuto);
+    my ($contatto, $archivio, $fissa, $fd, $direzioni, $direzioni_fisse, $profilo, $aiuto);
     my $listener = $ruolo eq 'A';
     # I nomi italiani restano alias per i comandi già in uso con la 0.73.
     GetOptions(
         ($listener ? 'listen|ascolta=s' : 'host=s') => \$indirizzo,
         'port|porta=i' => \$porta, 'private-key|privata=s' => \$privata, 'peer-public-key|pubblica-peer=s' => \$fissa,
         'contact|contatto=s' => \$contatto, 'trust-dir|archivio=s' => \$archivio,
+        'fixed-directions|direzioni-fisse' => \$direzioni_fisse,
+        'record-profile|profilo=s' => \$profilo,
         'passphrase-fd=i' => \$fd, 'help|h' => \$aiuto,
         ($listener ? () : ('directions|direzioni=i' => \$direzioni)),
     ) or die uso($ruolo);
     if ($aiuto) { print uso($ruolo); exit 0 }
     die uso($ruolo) if @ARGV || $porta < ($listener ? 0 : 1) || $porta > 65535;
+    die uso($ruolo) if defined($profilo) && ($profilo !~ /\A(?:path|ratchet|fixed)\z/
+        || ($direzioni_fisse && $profilo ne 'fixed'));
+    $profilo = 'fixed' if $direzioni_fisse;
     die "Directions must be between 4 and 32.\n"
         if defined($direzioni) && ($direzioni < 4 || $direzioni > 32);
-    die "--peer-public-key selects 0.72 mode. --contact and --trust-dir select TOFU.\n"
+    die "--peer-public-key selects a verified PEM. --contact and --trust-dir select TOFU.\n"
         if defined($fissa) && (defined($contatto) || defined($archivio));
     die "Invalid contact name.\n" if defined($contatto)
         && $contatto !~ /\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}\z/;
@@ -108,7 +113,7 @@ sub prepara_peer {
         $locale{passphrase} = $riga;
     }
     my $cfg = { ruolo => $ruolo, io => $io, peer => $peer, indirizzo => $indirizzo,
-                porta => $porta, locale => \%locale, direzioni => $direzioni };
+                porta => $porta, locale => \%locale, direzioni => $direzioni, profilo => $profilo };
     if (defined $fissa) {
         die "Cannot read the verified public key for $peer: $fissa\n" unless -f $fissa && -r _;
         $cfg->{fissa} = $fissa;
@@ -145,6 +150,7 @@ sub opzioni_scambio {
     my ($cfg, $sock) = @_;
     my %opzioni = %{$cfg->{locale}};
     delete $cfg->{locale};
+    $opzioni{record_profile} = $cfg->{profilo} if defined $cfg->{profilo};
     $opzioni{directions} = $cfg->{direzioni} if defined $cfg->{direzioni};
     if (exists $cfg->{fissa}) {
         $opzioni{peer_public_key} = $cfg->{fissa};
@@ -181,7 +187,9 @@ The default address is 127.0.0.1 and the port is 4072. The private key is in chi
 On first contact, confirm the peer's fingerprint at the terminal. Later connections check the saved key.
 --trust-dir DIR uses a private fingerprint directory (default ~/.fna-known-peers).
 --contact NAME sets a stable local name for the peer.
---peer-public-key FILE selects the 0.72 protocol with a previously verified public PEM.
+--peer-public-key FILE uses a previously verified public PEM.
+--record-profile path|ratchet|fixed selects 0.80 (default), 0.75 or fixed directions.
+--fixed-directions selects the 0.74 record format when connecting to an older peer.
 --passphrase-fd N reads the passphrase from a separate file descriptor (3 or higher).
 Send one UTF-8 line per message (up to 4096 bytes). /quit closes the chat. Press Ctrl-D to stop sending and continue receiving.
 Each received message displays space-separated coordinates on one line, then the decrypted text.
@@ -252,8 +260,8 @@ sub ricevi_record {
     my $testo = substr($chiaro, 5);
     if ($tipo eq 'T') {
         controlla_testo($testo);
-        # open_message ha verificato il record FNAM1: prefisso, coordinate con LF, due tag da 32 byte.
-        my $coordinate = substr($record, length('FNAM1'), -2 * 32);
+        # Entrambi i formati hanno 5 byte di intestazione e due tag da 32 byte.
+        my $coordinate = substr($record, 5, -2 * 32);
         chop $coordinate;   # LF finale delle coordinate
         $coordinate =~ tr/\n/ /;
         print STDOUT "FNA ciphertext from $nome> ", $coordinate, "\n",

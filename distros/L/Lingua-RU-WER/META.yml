@@ -1,0 +1,39 @@
+---
+abstract: 'word and character error rate (WER, CER) for Russian speech transcripts'
+author:
+  - 'Andrey Petrov <APETROV@cpan.org>'
+build_requires:
+  Encode: '0'
+  File::Spec: '0'
+  File::Temp: '0'
+  JSON::PP: '0'
+  Test::More: '0.88'
+configure_requires:
+  ExtUtils::MakeMaker: '6.64'
+dynamic_config: 0
+generated_by: 'hand-written to CPAN::Meta::Spec version 1.4'
+license: mit
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Lingua-RU-WER
+no_index:
+  directory:
+    - t
+    - inc
+provides:
+  Lingua::RU::WER:
+    file: lib/Lingua/RU/WER.pm
+    version: '0.01'
+requires:
+  Carp: '0'
+  Encode: '0'
+  Exporter: '5.57'
+  JSON::PP: '0'
+  POSIX: '0'
+  perl: '5.010'
+resources:
+  bugtracker: https://codeberg.org/apetrov/wer-cer-ru/issues
+  license: https://opensource.org/licenses/MIT
+  repository: https://codeberg.org/apetrov/wer-cer-ru.git
+version: '0.01'

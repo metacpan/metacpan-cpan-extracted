@@ -38,7 +38,7 @@ CS <- data.frame(state = as.character(CS$state), year = paste0("y", CS$year), pa
                  rprice = CS$price / CS$cpi, rincome = CS$income / CS$population / CS$cpi,
                  tdiff = (CS$taxs - CS$tax) / CS$cpi, rtax = CS$tax / CS$cpi)
 write.csv(CS, "t/CigarettesSW.csv", row.names = FALSE)
-G <- foreign::read.dta(file.path("/home/con/.pyenv/versions/3.14.2/lib/python3.14/site-packages",
+G <- foreign::read.dta(file.path("/home/con/.local/lib/python3.14/site-packages",
                                  "statsmodels/sandbox/regression/tests/griliches76.dta"))
 ## the year as a factor, with a letter so that it reads back as one
 G$year <- paste0("y", G$year)

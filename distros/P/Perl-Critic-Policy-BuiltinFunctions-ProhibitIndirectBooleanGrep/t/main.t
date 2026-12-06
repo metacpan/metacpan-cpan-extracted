@@ -1,4 +1,4 @@
-#!/usr/bin/env perl
+#!perl
 use strict;
 use warnings FATAL => 'all';
 
@@ -25,13 +25,13 @@ the calls that look the same and are not.
 use Test::More;
 use File::Path ();
 use File::Temp ();
-use PPI        ();
 use Perl::Critic;
 use Perl::Critic::Distribution ();
 
 # Loaded so that a syntax error in it is a compile failure here rather than
-# Perl::Critic reporting no such policy.
-use Perl::Critic::Policy::BuiltinFunctions::ProhibitIndirectBooleanGrep ();
+# Perl::Critic reporting no such policy.  Named as a string below, which is
+# what ProhibitUnusedImports cannot see.
+use Perl::Critic::Policy::BuiltinFunctions::ProhibitIndirectBooleanGrep ();    ## no critic (ProhibitUnusedImports)
 
 # -profile => q{} because Perl::Critic otherwise walks up from cwd looking for a
 # .perlcriticrc, finds this dist's own, and runs every policy in it against
@@ -116,19 +116,6 @@ $check_table->(
     'the name of the sub'     => [ 0, $SUB ],
 );
 
-# The package of a call is how a bare name from another file is matched.
-{
-    my $ppi      = PPI::Document->new( \"package A;\nfoo();\npackage B { bar() }\nbaz();\npackage C;\nqux();\n" );
-    my %word     = map { ( $_->content => $_ ) } @{ $ppi->find('PPI::Token::Word') };
-    my $packages = Perl::Critic::Policy::BuiltinFunctions::ProhibitIndirectBooleanGrep::packages_in($ppi);
-    my $at       = sub { return Perl::Critic::Policy::BuiltinFunctions::ProhibitIndirectBooleanGrep::package_at( $word{ $_[0] }, $packages ) };
-
-    is( $at->('foo'), 'A', 'package_at: after a package statement' );
-    is( $at->('bar'), 'B', 'package_at: inside the block of a package' );
-    is( $at->('baz'), 'A', 'package_at: after that block, the statement before it again' );
-    is( $at->('qux'), 'C', 'package_at: after a later statement' );
-}
-
 # A sub in one file of a distribution, and calls of it in another.  Through
 # Perl::Critic::Distribution, which needs files on disk under lib/.
 {
@@ -152,7 +139,11 @@ $check_table->(
 
     my $found = sub {
         my ($file) = @_;
-        return [ map { $_->line_number . q{ } . $_->description } $critic->critique("$root/$file") ];
+        my @reports;
+        foreach my $violation ( $critic->critique("$root/$file") ) {
+            push @reports, $violation->line_number . q{ } . $violation->description;
+        }
+        return \@reports;
     };
 
     is_deeply( $found->('lib/Some/Same.pm'), ['2 A sub that returns a grep, tested for truth'], 'another file: a bare call in the package of the sub' );

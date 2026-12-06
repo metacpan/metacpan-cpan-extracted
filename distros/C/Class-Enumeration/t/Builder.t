@@ -4,13 +4,16 @@ use Test2::V1
   qw( dies is isa_ok isnt lives ok plan subtest );
 use Test::Warn qw( warning_like );
 
-plan 5;
+plan 6;
 
 isnt dies { CLASS->import( A => {}, B => { foo => 2 } ) }, undef, 'Different number of custom attributes';
 
 isnt dies { CLASS->import( A => { foo => 1 }, B => { bar => 2 } ) }, undef, 'Different names of custom attributes';
 
 isnt dies { CLASS->import( { class => 'PowerState', foo => 1, bar => 2 }, qw( OFF ON ) ) }, undef, 'Unknown options';
+
+isnt dies { CLASS->import( { class => 'VitalStatus', export => 1, import => 1 }, qw( dead alive ) ) }, undef,
+  'Mutually exclusive options';
 
 ok lives { CLASS->import( A => { foo => 1 }, B => { foo => 2 } ) }, 'Same names of custom attributes';
 

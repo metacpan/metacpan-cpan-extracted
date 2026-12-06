@@ -1,11 +1,11 @@
 use strict;
 use warnings;
-use Crypt::FNA 0.72;
+use Crypt::FNA 0.80;
 use Digest::SHA qw(sha256_hex);
 $| = 1;
 
-my ($role,$own,$peer) = @ARGV;
-my %options = (private_key => $own, peer_public_key => $peer);
+my ($role,$own,$peer,$profile) = @ARGV;
+my %options = (private_key => $own, peer_public_key => $peer, record_profile => $profile);
 sub send_hex { print unpack('H*',$_[0]), "\n" }
 sub read_hex {
     my $line = <STDIN>;
@@ -30,8 +30,16 @@ if ($role eq 'B') {
     die 'unknown test role';
 }
 
-# This comparison value is available only in the local interoperability test.
-print sha256_hex(pack('n*',@{$session->{angles}})), "\n";
 my $plain = "round trip\x00\xff";
-send_hex($session->seal_message($plain));
-die 'return record mismatch' unless $session->open_message(read_hex()) eq $plain;
+for (1 .. ($profile eq 'fixed' ? 1 : 2)) {
+    my (undef,$seed) = $session->_record_keys('send');
+    my $wire = $session->seal_message($plain);
+    send_hex($wire);
+    # This digest is exchanged only between local test processes.
+    my $angles = $session->_record_angles($seed,substr($wire,0,5));
+    my @ticks = $profile eq 'path' ? map {int($_*100 + 0.5)} @$angles : @$angles;
+    print sha256_hex(pack('n*',@ticks)), "\n";
+}
+if ($profile ne 'ratchet') {
+    die 'return record mismatch' unless $session->open_message(read_hex()) eq $plain;
+}

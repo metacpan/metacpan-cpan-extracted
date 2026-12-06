@@ -1,6 +1,29 @@
 Revision history for Dist-Zilla-PluginBundle-GEEKRUTH
 
-5.0100    2026-12-05 00:28:18-05:00 America/New_York
+6.0002    2026-12-05 15:32:15-05:00 America/New_York
+
+6.0001 2026-12-05T15:30:50-05:00 America/New_York
+ [MAJOR]
+ [API CHANGES]
+ [MINOR]
+ [NEW FEATURES]
+ [ENHANCEMENTS]
+ [REVISION]
+ [BUG FIXES]
+ - Missing profile share, and RC issues
+
+ [DOCUMENTATION]
+ [STATISTICS]
+ - code churn: 10 files changed, 30 insertions(+), 208 deletions(-)
+
+6.0000 2026-12-05T08:23:21-05:00 America/New_York
+ [MAJOR]
+ - Shiny new profiles!
+
+ [STATISTICS]
+ - code churn: 18 files changed, 483 insertions(+), 1 deletion(-)
+
+5.0100 2026-12-05T00:28:18-05:00 America/New_York
  [MINOR]
  - Grumble, Grumble.   undef != ''
 

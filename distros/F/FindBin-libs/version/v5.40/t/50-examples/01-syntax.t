@@ -123,7 +123,7 @@ for my $name
         next
     }
 
-    chomp( my @out = qx{ perl -wc "$script" 2>&1 } );
+    chomp( my @out = qx{ "$^X" -wc "$script" 2>&1 } );
 
     if( @out && $out[-1] =~ m{ syntax \s OK $}x )
     {

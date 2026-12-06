@@ -2,7 +2,7 @@ package Crypt::OpenPGP::Key::Secret::RSA;
 use strict;
 use warnings;
 
-our $VERSION = '1.21'; # VERSION
+our $VERSION = '1.22'; # VERSION
 
 use Crypt::RSA::Key::Private;
 use Crypt::OpenPGP::Key::Public::RSA;
@@ -33,7 +33,9 @@ sub decrypt {
     my($C) = @_;
     require Crypt::RSA::Primitives;
     my $prim = Crypt::RSA::Primitives->new;
-    $prim->core_decrypt( Key => $key->{key_data}, Cyphertext => $C->{c} );
+    ## Crypt::RSA raises a Math::BigInt to a power in place: give it a copy.
+    my $c = ref($C->{c}) ? $C->{c}->copy : $C->{c};
+    $prim->core_decrypt( Key => $key->{key_data}, Cyphertext => $c );
 }
 
 sub sign {

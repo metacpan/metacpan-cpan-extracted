@@ -1,7 +1,7 @@
 # ABSTRACT: Op tree analysis for perl 5.36
 # PODNAME: Pod::Coverage::More::Analyzer::Perl5_36
 
-package Pod::Coverage::More::Analyzer::Perl5_36 0.007;
+package Pod::Coverage::More::Analyzer::Perl5_36 0.008;
 
 use 5.036;
 use warnings FATAL => q{all};
@@ -95,7 +95,7 @@ Pod::Coverage::More::Analyzer::Perl5_36 - Op tree analysis for perl 5.36
 
 =head1 VERSION
 
-version 0.007
+version 0.008
 
 =head1 DESCRIPTION
 

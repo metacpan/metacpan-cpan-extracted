@@ -638,8 +638,11 @@ CODE:
     boolean_class = decode_opts(aTHX_ opts_hv, &o);
     bool_stash = resolve_boolean_stash(aTHX_ boolean_class);
 
-    if (!bytes || !SvOK(bytes)) XSRETURN_UNDEF;
-    pv = SvPV(bytes, len);
+    /* A substr lvalue, a tied scalar or a capture holds no value
+     * until its get-magic has run. */
+    SvGETMAGIC(bytes);
+    if (!SvOK(bytes)) XSRETURN_UNDEF;
+    pv = SvPV_nomg(bytes, len);
 
     if (o.mode == JSON_MODE_LINES) {
         AV *av = json_decode_lines(aTHX_ pv, len, &o, bool_stash);

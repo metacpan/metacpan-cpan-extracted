@@ -1,6 +1,6 @@
 # Alice and Bob over TCP
 
-Use the same 0.74 distribution on both computers. The scripts load `../lib/` from the distribution, or the installed 0.74 modules when copied elsewhere. Change into `examples/` before running the commands below. Use a different terminal on each machine. For the walkthrough in Italian, including a source installation on Ubuntu 24.04, see [Guida_FNA_0.74_TOFU.md](../Guida_FNA_0.74_TOFU.md).
+Use the same 0.80 distribution on both computers. The scripts load `../lib/` from the distribution, or the installed 0.80 modules when copied elsewhere. Change into `examples/` before running the commands below. Use a different terminal on each machine. For the walkthrough in Italian, including a source installation on Ubuntu 24.04, see [Guida_FNA_0.80_TOFU.md](../Guida_FNA_0.80_TOFU.md).
 
 ## Select OpenSSL
 
@@ -64,7 +64,7 @@ Replace the example IP with the address actually reachable from Bob. For two ter
 2. Each peer remembers an approved identity after verifying its peer's key confirmation. A known key is checked automatically, even with redirected input. A changed key terminates the handshake with the saved and received fingerprints. The original pin is retained. First use without independent verification is vulnerable to an active intermediary.
 3. Either peer can type first or send consecutive UTF-8 lines (up to 4,096 bytes each). The receiver sees a single logical line of authenticated FNA coordinates, separated by spaces, then the decrypted message. Terminals can wrap long lines visually. Type `/quit` to close both ends. Ctrl-D stops local sending while still allowing replies.
 
-The Italian aliases are `--ascolta` (Alice's `--listen`), `--direzioni` (Bob's `--directions`), `--porta` (`--port`), `--privata` (`--private-key`), `--pubblica-peer` (`--peer-public-key`), `--contatto` (`--contact`) and `--archivio` (`--trust-dir`). The first-contact prompt also accepts `si`, and `/fine` also closes the chat.
+The Italian aliases are `--ascolta` (Alice's `--listen`), `--direzioni` (Bob's `--directions`), `--porta` (`--port`), `--privata` (`--private-key`), `--pubblica-peer` (`--peer-public-key`), `--contatto` (`--contact`), `--archivio` (`--trust-dir`) and `--direzioni-fisse` (`--fixed-directions`). The first-contact prompt also accepts `si`, and `/fine` also closes the chat.
 
 ## Pins and migration
 
@@ -72,4 +72,8 @@ The Italian aliases are `--ascolta` (Alice's `--listen`), `--direzioni` (Bob's `
 
 For an intentional rotation, verify the new fingerprint out of band, stop active sessions and move the one affected pin shown in the error to a backup location before re-enrolling. Update any separately provisioned peer PEM too. A new alias or empty trust directory is a new first contact.
 
-In TOFU mode an existing, previously verified `chiavi/bob.pub.pem` at Alice or `chiavi/alice.pub.pem` at Bob must also match. Confirm enrollment for each new contact ID even when the advertised key matches this PEM. To speak the 0.72 protocol instead, supply `--peer-public-key FILE` explicitly on each 0.74 endpoint and provision the peer public PEMs as in 0.72. Profiles do not fall back on a network error.
+In TOFU mode an existing, previously verified `chiavi/bob.pub.pem` at Alice or `chiavi/alice.pub.pem` at Bob must also match. Confirm enrollment for each new contact ID even when the advertised key matches this PEM.
+
+With 0.80 at both ends, reuse your existing identities, pins and chat commands. Each sender continues from its own last vertex with a new base in hundredths of a degree. Every message retains its 16-byte salt. A protected trailer such as `|32` asks the peer to use 32 random magic bytes before its next outgoing message. The receiver displays the application text, including any literal pipes that the sender typed. This applies with TOFU and with `--peer-public-key FILE`.
+
+To reach a 0.75 peer, use `--record-profile ratchet` (Italian alias `--profilo ratchet`) on the 0.80 side. To reach a 0.74 peer, add `--fixed-directions` on the 0.80 side and select the same trust policy on both sides. To reach a 0.72 peer, use `--fixed-directions --peer-public-key FILE` on the 0.80 side and provision the public PEMs as in 0.72. A profile mismatch stops the handshake.

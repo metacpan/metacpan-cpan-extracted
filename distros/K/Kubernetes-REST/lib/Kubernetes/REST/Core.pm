@@ -1,5 +1,5 @@
 package Kubernetes::REST::Core;
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 # ABSTRACT: Compatibility helper for deprecated v0 Core calls
 use Moo;
 extends 'Kubernetes::REST::V0Group';
@@ -20,7 +20,7 @@ Kubernetes::REST::Core - Compatibility helper for deprecated v0 Core calls
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 

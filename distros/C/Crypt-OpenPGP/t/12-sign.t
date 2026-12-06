@@ -1,5 +1,5 @@
 use strict;
-use Test::More tests => 12;
+use Test::More tests => 16;
 
 use Crypt::OpenPGP;
 
@@ -106,4 +106,27 @@ isa_ok $pgp, 'Crypt::OpenPGP';
     );
     my $is_valid = $pgp->verify( Signature => $sig, Key => $cert->public_cert );
     ok $is_valid, 'signature signed by Key is valid';
+}
+
+{
+    # Short key IDs (8 hex chars) must be rejected with a clear error.
+    my $short = substr $key_id, -8, 8;
+    my $sig = $pgp->sign(
+        KeyID      => $short,
+        Data       => $text,
+        Passphrase => $pass,
+    );
+    ok !$sig, 'sign rejects short KeyID';
+    like $pgp->errstr, qr/Invalid KeyID '\Q$short\E'.*not accepted/,
+        'error says short KeyID is not accepted';
+
+    my $ct = $pgp->encrypt(
+        Recipients     => $key_id,
+        SignKeyID      => $short,
+        SignPassphrase => $pass,
+        Data           => $text,
+    );
+    ok !$ct, 'encrypt rejects short SignKeyID';
+    like $pgp->errstr, qr/Invalid KeyID '\Q$short\E'.*not accepted/,
+        'error says short SignKeyID is not accepted';
 }

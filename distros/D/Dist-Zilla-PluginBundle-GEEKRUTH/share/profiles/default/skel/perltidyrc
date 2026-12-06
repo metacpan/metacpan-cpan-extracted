@@ -26,8 +26,6 @@
 -otr    # Opening token right
 -bar    # Opening brace always on the right
 -boc    # Don't screw with lists, please.
--vtc    # Break before closing tokens
+-vtc=0  # Break before closing tokens, always
+-b      # We use version control, so just rewrite
 -npro   # Use this file, and no other.
-
-# We use version control, so just rewrite the file
--b 

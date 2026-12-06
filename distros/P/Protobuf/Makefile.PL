@@ -1,6 +1,6 @@
 use strict;
 use warnings;
-our $VERSION = '0.141';
+our $VERSION = '0.142';
 BEGIN {
     $ENV{PACKAGE_STASH_IMPLEMENTATION} ||= 'PP';
     $ENV{MOO_XS_DISABLE} ||= '1';
@@ -772,12 +772,22 @@ WriteMakefile(
       'Type::Tiny'      => 0,
       'Types::Standard' => 0,
       'Log::Any'        => 0,
-      'JSON::MaybeXS'   => 0,
+      'JSON::PP'        => 0,
       'Math::BigInt'    => 0,
       'MIME::Base64'    => 0,
     },
     META_MERGE => {
         'meta-spec' => { version => 2 },
+        prereqs     => {
+            runtime => {
+                recommends => {
+                    'Cpanel::JSON::XS' => 0,
+                },
+                suggests => {
+                    'PDL::IO::Protobuf' => 0,
+                },
+            },
+        },
         resources => {
             repository => {
                 type => 'git',
@@ -816,7 +826,6 @@ WriteMakefile(
         'File::Spec'          => 0,
         'File::Find'          => 0,
         'ExtUtils::Embed'     => 0,
-        'JSON::MaybeXS'       => 0,
         'Template'            => 0,
         'Path::Tiny'          => 0,
         'Cwd'                 => 0,

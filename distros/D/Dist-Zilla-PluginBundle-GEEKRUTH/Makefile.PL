@@ -6,11 +6,18 @@ use 5.010;
 
 use ExtUtils::MakeMaker 7.22;
 
+use File::ShareDir::Install;
+$File::ShareDir::Install::INCLUDE_DOTFILES = 1;
+$File::ShareDir::Install::INCLUDE_DOTDIRS = 1;
+install_share module => "Dist::Zilla::MintingProfile::GEEKRUTH", "share\/profiles";
+
+
 my %WriteMakefileArgs = (
   "ABSTRACT" => "Be like GeekRuthie when you build your distributions",
   "AUTHOR" => "D Ruth Holloway <cpan\@hiruthie.me>",
   "CONFIGURE_REQUIRES" => {
-    "ExtUtils::MakeMaker" => "7.22"
+    "ExtUtils::MakeMaker" => "7.22",
+    "File::ShareDir::Install" => "0.06"
   },
   "DISTNAME" => "Dist-Zilla-PluginBundle-GEEKRUTH",
   "LICENSE" => "perl",
@@ -36,7 +43,7 @@ my %WriteMakefileArgs = (
     "strict" => 0,
     "warnings" => 0
   },
-  "VERSION" => "5.0100",
+  "VERSION" => "6.0002",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -73,3 +80,9 @@ delete $WriteMakefileArgs{CONFIGURE_REQUIRES}
   unless eval { ExtUtils::MakeMaker->VERSION(6.52) };
 
 WriteMakefile(%WriteMakefileArgs);
+
+{
+package
+MY;
+use File::ShareDir::Install qw(postamble);
+}

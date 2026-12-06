@@ -117,7 +117,7 @@ SKIP:
 
     $ENV{ PERL5LIB } = './lib:./t/lib';
 
-    chomp( my @output = qx{ perl -wc $path 2>&1 } );
+    chomp( my @output = qx{ "$^X" -wc "$path" 2>&1 } );
 
     if( $output[-1] =~ m{syntax \s OK $}x )
     {

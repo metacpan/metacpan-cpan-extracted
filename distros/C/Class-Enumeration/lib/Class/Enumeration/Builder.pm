@@ -7,7 +7,7 @@ use feature 'state';
 #<<<
 package Class::Enumeration::Builder;
 BEGIN {
-our $VERSION = 'v1.3.2';
+our $VERSION = 'v2.0.0';
 }
 #>>>
 
@@ -48,7 +48,7 @@ sub import {
     while ( my ( $name, $attributes ) = splice @_, 0, 2 ) {
       croak "'$reference_name' enum and '$name' enum have different custom attributes, stopped"
         unless _is_equal $reference_attributes, $attributes;
-      push @values, _create_enum_object $class, $counter, $prefix, $name, $attributes
+      push @values, _create_enum_object $class, $counter, $prefix . $name, $attributes
     }
     # Build getters for custom attributes
     for my $getter ( keys %$reference_attributes ) {
@@ -58,7 +58,7 @@ sub import {
   } else {
     # Build list (@values) of enum objects
     foreach my $name ( @_ ) {
-      push @values, _create_enum_object $class, $counter, $prefix, $name;
+      push @values, _create_enum_object $class, $counter, $prefix . $name;
     }
   }
 
@@ -72,6 +72,8 @@ sub import {
     }
     # Optionally build enum constants and set @EXPORT_OK and %EXPORT_TAGS
     if ( delete $options->{ export } ) {
+      croak "The 'export' and 'import' options are mutually exclusive, stopped"
+        if delete $options->{ import };
       my @names;
       no strict 'refs'; ## no critic ( ProhibitNoStrict )
       for my $self ( @values ) {
@@ -83,12 +85,25 @@ sub import {
       *{ "$class\::EXPORT_OK" }   = \@names;
       *{ "$class\::EXPORT_TAGS" } = { all => \@names };
     }
+    # Optionally build enum constants and set %EXPORT_ANON
+    # https://metacpan.org/pod/Importer#%25EXPORT_ANON
+    if ( delete $options->{ import } ) {
+      my @names;
+      my %anon;
+      for my $self ( @values ) {
+        push @names, my $name = '&' . $self->name;
+        $anon{ $name } = sub () { $self }
+      }
+      no strict 'refs'; ## no critic ( ProhibitNoStrict )
+      *{ "$class\::EXPORT_ANON" } = \%anon;
+      *{ "$class\::EXPORT_TAGS" } = { all => \@names };
+    }
     # Optionally build enum object predicate methods
     if ( delete $options->{ predicate } ) {
       no strict 'refs'; ## no critic ( ProhibitNoStrict )
       for my $self ( @values ) {
         my $name = $self->name;
-        *{ "$class\::is_$name" } = sub { $_[ 0 ] == $self }
+        *{ "$class\::is_$name" } = sub { $_[ 0 ]->name eq $name }
       }
     }
     if ( delete $options->{ to_json } ) {
@@ -103,18 +118,18 @@ sub import {
   $class
 }
 
-sub _create_enum_object ( $$$$;$ ) {
-  my ( $class, $counter, $prefix, $name, $attributes ) = @_;
+sub _create_enum_object ( $$$;$ ) {
+  my ( $class, $counter, $name, $attributes ) = @_;
 
   # Put each enum object in its own (dedicated) child class of the parent
   # enum class
-  my $child_class = "$class\::" . $prefix . $name;
+  my $child_class = "$class\::$name";
   {
     no strict 'refs'; ## no critic ( ProhibitNoStrict )
     push @{ "$child_class\::ISA" }, $class
   }
 
-  $child_class->_new( $counter->(), $prefix . $name, $attributes )
+  $child_class->_new( $counter->(), $name, $attributes )
 }
 
 # Compare 2 sets of hash keys

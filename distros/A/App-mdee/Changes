@@ -1,5 +1,21 @@
 Revision history for Perl extension App-mdee
 
+1.36 2026-12-05T14:00:53Z
+
+    - A heading is not left alone at the bottom of a pane: it is kept with
+      the text after it, with the head of a table, or with an image, which
+      is made lower when it would fill the pane by itself.
+      --keep heading-with=N changes the number of lines, and 0 turns it off
+
+    - --refill joins lines by ansi_unfold of Text::ANSI::Fold: no space is
+      put before a fullwidth bracket such as （ at the beginning of a line
+
+    - -o FILE writes the pages as without --lateral, whether it is given
+      on the command line or by default[lateral]
+
+    - Require Text::ANSI::Fold 2.44 for --refill and App::ansicolumn 1.74
+      for the heading
+
 1.35 2026-11-30T18:11:12Z
 
     - An image takes as much of the width of the text as in a web

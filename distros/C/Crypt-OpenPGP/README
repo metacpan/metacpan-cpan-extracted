@@ -104,6 +104,8 @@ COMPATIBILITY
         Encryption: symmetric cipher = "IDEA", compression = "ZIP",
         modification detection code (MDC) = 0
 
+        Decryption: MDC required (RequireMDC) = 0
+
         Signing: digest = "MD5", packet format = version 3
 
     *   PGP5
@@ -111,12 +113,16 @@ COMPATIBILITY
         Encryption: symmetric cipher = "3DES", compression = "ZIP",
         modification detection code (MDC) = 0
 
+        Decryption: MDC required (RequireMDC) = 0
+
         Signing: digest = "SHA-1", packet format = version 3
 
     *   GnuPG
 
         Encryption: symmetric cipher = "Rijndael", compression = "Zlib",
         modification detection code (MDC) = 1
+
+        Decryption: MDC required (RequireMDC) = 1
 
         Signing: digest = "RIPE-MD/160", packet format = version 4
 
@@ -288,6 +294,11 @@ USAGE
 
         See the *PassphraseCallback* parameter for *decrypt*, below.
 
+    *   RequireMDC
+
+        Passed on to *decrypt* if the data is encrypted. See the
+        *RequireMDC* parameter for *decrypt*, below.
+
   $pgp->encrypt( %args )
     Encrypts a block of data. The encryption is actually done with a
     symmetric cipher; the key for the symmetric cipher is then encrypted
@@ -333,16 +344,17 @@ USAGE
         The intended recipients of the encrypted message. In other words,
         either the key IDs or user IDs of the public keys that should be
         used to encrypt the message. Each recipient specified should be
-        either a key ID--an 8-digit or 16-digit hexadecimal number--or part
-        of a user ID that can be used to look up the user's public key in
-        your keyring. Examples:
+        either a key ID--a 16-digit hexadecimal number--or part of a user ID
+        that can be used to look up the user's public key in your keyring.
+        Examples:
 
-            8-digit hex key ID: 123ABC45
             16-digit hex key ID: 678DEF90123ABC45
             (Part of) User ID: foo@bar
 
-        Note that the 8-digit hex key ID is the last 8 digits of the (long)
-        16-digit hex key ID.
+        Short 8-digit hex key IDs (the last 8 digits of the 16-digit key ID)
+        are no longer accepted, because they are trivial to collide: a
+        recipient that is exactly 8 hexadecimal digits causes *encrypt* to
+        return an error. Use the full 16-digit key ID instead.
 
         If you wish to encrypt the message for multiple recipients, the
         value of *Recipients* should be a reference to a list of recipients
@@ -437,7 +449,9 @@ USAGE
         If you wish to sign the plaintext message before encrypting it,
         provide *encrypt* with the *SignKeyID* parameter and give it a key
         ID with which the message can be signed. This allows recipients of
-        your message to verify its validity.
+        your message to verify its validity. As with the *KeyID* parameter
+        to *sign*, the key ID must be a 16-digit hexadecimal number; short
+        8-digit key IDs are not accepted.
 
         By default messages not signed.
 
@@ -469,10 +483,13 @@ USAGE
         attacks that modify the encrypted text by using a message digest to
         detect changes.
 
-        By default *MDC* is set to 0, and *encrypt* generates standard
-        encrypted data packets. Set it to a true value to turn on MDC
-        packets. Note that *MDC* will automatically be turned on if you are
-        using a *Compat* mode that is known to support it.
+        By default *MDC* is set to 1, and *encrypt* generates encrypted MDC
+        packets. Standard encrypted data packets are not integrity
+        protected: changes made to the encrypted text go undetected, and
+        *decrypt* refuses them unless its *RequireMDC* parameter is set to
+        0. Set *MDC* to 0 only to produce messages for software too old to
+        read MDC packets. *MDC* is turned off automatically if you are using
+        a *Compat* mode that does not support it ("PGP2" and "PGP5").
 
   $pgp->decrypt( %args )
     Decrypts a block of ciphertext. The ciphertext should be of the sort
@@ -583,6 +600,25 @@ USAGE
         This argument is optional if your secret key is protected; if not
         provided you should supply the *Passphrase* parameter (above).
 
+    *   RequireMDC
+
+        By default *decrypt* refuses to decrypt a message that is not
+        integrity protected, that is, one whose encrypted data is not
+        followed by a modification detection code (MDC). Without an MDC
+        nothing detects changes made to the encrypted text in transit, so
+        the plaintext that comes back may have been altered by an attacker.
+        In that case *decrypt* returns "undef" and the error says that the
+        message is not integrity protected.
+
+        Set *RequireMDC* to 0 to decrypt such a message anyway--for example
+        an old message, or one from software that does not produce MDC
+        packets (including *Crypt::OpenPGP* itself before version 1.22, by
+        default). Treat the result as unauthenticated unless it also carries
+        a signature that you verify.
+
+        *RequireMDC* defaults to 1, or to 0 if you are using a *Compat* mode
+        that does not support MDC packets ("PGP2" and "PGP5").
+
   $pgp->sign( %args )
     Creates and returns a digital signature on a block of data.
 
@@ -647,7 +683,8 @@ USAGE
 
         The ID of the secret key that should be used to sign the message.
         The value of the key ID should be specified as a 16-digit
-        hexadecimal number.
+        hexadecimal number. Short 8-digit key IDs are not accepted, because
+        they are trivial to collide; *sign* returns an error if given one.
 
         This argument is mandatory.
 
@@ -708,6 +745,23 @@ USAGE
     list will be the *Crypt::OpenPGP::Signature* object representing the
     actual signature.
 
+    *verify* returns an error, not a result, for a message in which it is
+    unclear what data is signed: one with more than one data packet or
+    with packets after the signed data, or a
+    clear-signed message whose signature block holds anything besides a
+    single signature, that has header lines other than "Hash", or in which
+    a line of the text starts with a dash that is not escaped. Note that *verify* tells you whether the data in the
+    message, or the data you supplied, is signed; it does not return that
+    data. If you take the data from somewhere else, make sure it is the same
+    data.
+
+    Whitespace at the end of a line is covered by a signature like any other
+    data, so adding or removing it makes the signature invalid. The one
+    exception is a clear-signed message (see *Clearsign* in *sign*, above),
+    where by definition whitespace at the end of a line is not part of the
+    signed text. For a text signature, line endings are compared in their
+    canonical form, so the same text with different line endings verifies.
+
     *%args* can contain:
 
     *   Signature
@@ -734,6 +788,12 @@ USAGE
 
         If the signature (in either *Signature* or *SigFile*) is a detached
         signature, either *Data* or *Files* is a mandatory argument.
+
+        Give *Data* or *Files* only with a detached signature. A signature
+        that is not detached brings its own copy of the signed data, and it
+        is that copy which would be verified, not the data you supplied; so
+        that a signed message cannot be passed off as a signature over some
+        other data, *verify* returns an error if it is given both.
 
     *   Files
 

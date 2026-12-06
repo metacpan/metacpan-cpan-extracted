@@ -107,7 +107,7 @@ STATIC U8* _minify_utf8(pTHX_ U8* src, STRLEN len, STRLEN* packed) {
       STRLEN skip;
       c = utf8_to_uvchr_buf(src, end, &skip);
 
-      if (skip == (STRLEN) -1) {
+      if (skip == (STRLEN) -1 || ! isUTF8_CHAR(src, end)) {
         croak_nocontext("Malformed UTF-8 %s", src);
       }
       else {
@@ -179,9 +179,9 @@ minify(inStr)
     STRLEN len;
     STRLEN packed = 0;
     U32 is_utf8;
+    SvGETMAGIC(inStr);
     if (SvOK(inStr)) {
-      src = SvPVX(inStr);
-      len = SvCUR(inStr);
+      src = SvPV_nomg(inStr, len);
       outStr = _minify_utf8(aTHX_ src, len, &packed);
       if (outStr != NULL) {
         SV* result = newSVpvn(outStr, packed);
@@ -208,9 +208,9 @@ minify_ascii(inStr)
     char*  src;
     STRLEN len;
     STRLEN packed = 0;
+    SvGETMAGIC(inStr);
     if (SvOK(inStr)) {
-      src = SvPVX(inStr);
-      len = SvCUR(inStr);
+      src = SvPV_nomg(inStr, len);
       outStr = _minify_ascii(aTHX_ src, len, &packed);
       if (outStr != NULL) {
         SV* result = newSVpvn(outStr, packed);

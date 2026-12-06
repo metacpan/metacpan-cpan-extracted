@@ -16,6 +16,7 @@ WriteMakefile(
         $main       => '$(INST_LIB)/Crypt/FNA.pm',
         $validation => '$(INST_LIB)/Crypt/FNA/Validation.pm',
         'lib/Crypt/FNA/Exchange/Trust.pm' => '$(INST_LIB)/Crypt/FNA/Exchange/Trust.pm',
+        'lib/Crypt/FNA/Exchange/Path.pm'  => '$(INST_LIB)/Crypt/FNA/Exchange/Path.pm',
         'lib/Crypt/FNA/ExampleChat.pm'    => '$(INST_LIB)/Crypt/FNA/ExampleChat.pm',
     },
     CONFIGURE_REQUIRES => { 'ExtUtils::MakeMaker' => '6.64' },

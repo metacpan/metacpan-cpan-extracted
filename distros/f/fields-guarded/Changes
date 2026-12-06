@@ -1,5 +1,9 @@
 Revision history for fields-guarded
 
+1.000003    2026-12-05
+  - Fix call to new in fields::guarded synopsis
+  - Fix indentation issue in Tie::GuardedHash
+
 1.000002    2026-12-02
   - Update unit tests to be compatible with Perl versions lower than 5.14.0
   - Update the minimum required Perl version to 5.9.0

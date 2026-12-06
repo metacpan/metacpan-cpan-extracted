@@ -803,11 +803,16 @@ initialize(use_renderer = false, use_system = false)
         RETVAL
 
 void
-_initialize_window(title, width, height, resizable)
+_initialize_window(title, width, height, resizable, borderless, hidden, positioned, x, y)
     SV* title
     int width
     int height
     bool resizable
+    bool borderless
+    bool hidden
+    bool positioned
+    int x
+    int y
     CODE:
         validate_dimensions(aTHX_ width, height);
         if (initialized)
@@ -824,7 +829,8 @@ _initialize_window(title, width, height, resizable)
                         failure = newSVpv("RmlUi is already owned by another interpreter", 0);
                     } else {
                         Rml::String error;
-                        if (!NativeWindow::Open(name.c_str(), width, height, resizable, error)) {
+                        if (!NativeWindow::Open(name.c_str(), width, height, resizable,
+                                borderless, hidden, positioned, x, y, error)) {
                             initialized.store(false);
                             failure = text_sv(aTHX_ error);
                         } else {
@@ -849,6 +855,118 @@ _initialize_window(title, width, height, resizable)
             if (failure)
                 croak_sv(sv_2mortal(failure));
         }
+
+void
+_window_set_visible(visible)
+    bool visible
+    CODE:
+        require_runtime(aTHX);
+        require_outside_callback(aTHX);
+        if (!NativeWindow::Active())
+            croak("No native window");
+        if (!(visible ? NativeWindow::Show() : NativeWindow::Hide()))
+            croak("SDL window visibility request failed: %s", NativeWindow::Error());
+
+bool
+_window_visible()
+    CODE:
+        require_runtime(aTHX);
+        require_outside_callback(aTHX);
+        if (!NativeWindow::Active())
+            croak("No native window");
+        RETVAL = NativeWindow::Visible();
+    OUTPUT:
+        RETVAL
+
+bool
+_window_borderless()
+    CODE:
+        require_runtime(aTHX);
+        require_outside_callback(aTHX);
+        if (!NativeWindow::Active())
+            croak("No native window");
+        RETVAL = NativeWindow::Borderless();
+    OUTPUT:
+        RETVAL
+
+void
+_window_position()
+    PPCODE:
+        require_runtime(aTHX);
+        require_outside_callback(aTHX);
+        if (!NativeWindow::Active())
+            croak("No native window");
+        {
+            int x = 0, y = 0;
+            if (!NativeWindow::Position(x, y))
+                croak("SDL window position query failed: %s", NativeWindow::Error());
+            EXTEND(SP, 2);
+            PUSHs(sv_2mortal(newSViv(x)));
+            PUSHs(sv_2mortal(newSViv(y)));
+        }
+
+void
+_window_size()
+    PPCODE:
+        require_runtime(aTHX);
+        require_outside_callback(aTHX);
+        if (!NativeWindow::Active())
+            croak("No native window");
+        {
+            int w = 0, h = 0;
+            if (!NativeWindow::Size(w, h))
+                croak("SDL window size query failed: %s", NativeWindow::Error());
+            EXTEND(SP, 2);
+            PUSHs(sv_2mortal(newSViv(w)));
+            PUSHs(sv_2mortal(newSViv(h)));
+        }
+
+void
+_window_set_position(x, y)
+    int x
+    int y
+    CODE:
+        require_runtime(aTHX);
+        require_outside_callback(aTHX);
+        if (!NativeWindow::Active())
+            croak("No native window");
+        if (!NativeWindow::SetPosition(x, y))
+            croak("SDL window position request failed: %s", NativeWindow::Error());
+
+void
+_window_set_size(width, height)
+    int width
+    int height
+    CODE:
+        require_runtime(aTHX);
+        require_outside_callback(aTHX);
+        if (!NativeWindow::Active())
+            croak("No native window");
+        validate_dimensions(aTHX_ width, height);
+        if (!NativeWindow::SetSize(width, height))
+            croak("SDL window size request failed: %s", NativeWindow::Error());
+
+SV *
+_window_native_handle()
+    CODE:
+        require_runtime(aTHX);
+        require_outside_callback(aTHX);
+        if (!NativeWindow::Active())
+            croak("No native window");
+        {
+            const char* platform = NativeWindow::Platform();
+            HV* info = newHV();
+            hv_stores(info, "platform", newSVpv(platform ? platform : "", 0));
+            if (platform && strcmp(platform, "x11") == 0) {
+                const auto xid = NativeWindow::X11Window();
+                const int screen = NativeWindow::X11Screen();
+                if (xid) hv_stores(info, "window", newSVuv(static_cast<UV>(xid)));
+                if (screen >= 0) hv_stores(info, "screen", newSViv(screen));
+            }
+            RETVAL = newRV_noinc(reinterpret_cast<SV*>(info));
+        }
+    OUTPUT:
+        RETVAL
 
 bool
 is_initialized()
@@ -945,6 +1063,40 @@ load_font_face(path, fallback = false, face_index = 0)
             croak("Font face index must be nonnegative");
         RETVAL = Rml::LoadFontFace(path_string(aTHX_ path), fallback,
             Rml::Style::FontWeight::Auto, face_index);
+    OUTPUT:
+        RETVAL
+
+bool
+set_image_rgba(name, width, height, rgba)
+    SV* name
+    int width
+    int height
+    SV* rgba
+    CODE:
+        require_runtime(aTHX);
+        require_outside_callback(aTHX);
+        if (!NativeWindow::Active())
+            croak("RGBA images require the native window backend");
+        if (!SvOK(name) || SvROK(name) || !SvOK(rgba) || SvROK(rgba))
+            croak("Expected image name and RGBA byte string");
+        {
+            STRLEN length;
+            const auto* pixels = reinterpret_cast<const unsigned char*>(SvPVbyte(rgba, length));
+            auto image_name = text_string(aTHX_ name);
+            RETVAL = NativeWindow::SetImage(image_name, width, height, pixels, length);
+        }
+    OUTPUT:
+        RETVAL
+
+bool
+remove_image(name)
+    SV* name
+    CODE:
+        require_runtime(aTHX);
+        require_outside_callback(aTHX);
+        if (!NativeWindow::Active())
+            croak("RGBA images require the native window backend");
+        RETVAL = NativeWindow::RemoveImage(text_string(aTHX_ name));
     OUTPUT:
         RETVAL
 

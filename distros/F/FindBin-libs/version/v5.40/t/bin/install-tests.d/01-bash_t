@@ -8,6 +8,12 @@ use File::Basename  qw( basename dirname );
 use Test::More;
 
 ########################################################################
+# author test: the module installs where bash is not available.
+
+$ENV{ AUTHOR_TESTING }
+or plan skip_all => 'Author test: bash syntax check, set AUTHOR_TESTING=1';
+
+########################################################################
 
 my $base0  = basename $0;
 my $dir0   = dirname  $0;

@@ -664,6 +664,16 @@ subtest q(keep option) => sub {
     my $commas = `COLUMNS=200 $mdee -ddn --keep table=row,table=all $test_md 2>&1`;
     like($commas, qr/keep\.table=all/, q(--keep takes settings joined by commas, the last one wins));
 
+    my $greple = sub { (`COLUMNS=200 $mdee -ddn @_ $test_md 2>&1` =~ /^(debug: greple .*)/m)[0] };
+    like($greple->(), qr/keep\.heading-with=1\b/, q(a heading is kept with a line by default));
+    like($greple->('--keep heading-with=5'), qr/keep\.heading-with=5\b/, q(--keep heading-with=5));
+    like($greple->('--no-table --no-fold'), qr/keep\.heading-with=1\b/, q(keep.heading-with without tables and folding));
+    unlike($greple->('--keep heading-with=0'), qr/keep\.heading-with/, q(--keep heading-with=0: not passed));
+    unlike($greple->('--no-nup'), qr/keep\.heading-with/, q(keep.heading-with is not passed without nup));
+    unlike($greple->('--cat-v'), qr/keep\.heading-with/, q(keep.heading-with is not passed with --cat-v));
+    like(scalar `$mdee -n --keep heading-with=x $test_md 2>&1`, qr/--keep: heading-with=N, a number of lines, expected/,
+	 q(--keep heading-with=x is rejected));
+
     for my $keep (qw(header unknown)) {
 	my $bad = `$mdee -n --keep table=$keep $test_md 2>&1`;
 	like($bad, qr/--keep: table=none, row, head or all expected/, qq(--keep table=$keep is rejected));

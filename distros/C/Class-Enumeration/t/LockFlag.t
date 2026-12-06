@@ -1,58 +1,56 @@
 ## no critic (ProhibitMagicNumbers)
-
-use strict;
-use warnings;
-
-use Test::More import => [ qw( BAIL_OUT cmp_ok is_deeply isa_ok note plan subtest use_ok ) ], tests => 4;
+use Test2::V1
+  -pragmas,
+  -target => { CLASS => 'LockFlag' },
+  qw( dies imported_ok is isa_ok note ok plan subtest );
+BEGIN { CLASS->import( ':all' ) }
 use Test::API import => [ qw( class_api_ok ) ];
-use Test::Fatal qw( dies_ok );
 
-my $class;
+plan 5;
 
-BEGIN {
-  $class = 'LockFlag';
-  use_ok $class, ':all' or BAIL_OUT "Cannot load class '$class'!";
-}
+# Class::Enumeration methods + values() method + enum constants
+my @enum_constants = qw( LOCK_SH LOCK_EX LOCK_NB LOCK_UN );
+isa_ok CLASS, 'Class::Enumeration';
+class_api_ok CLASS, 'values', @enum_constants;
 
-# Class::Enumeration methods + enum constants
-class_api_ok $class, qw( name ordinal value_of values names to_string LOCK_SH LOCK_EX LOCK_NB LOCK_UN );
+imported_ok @enum_constants;
 
 subtest 'Class method invocations' => sub {
-  plan tests => 18;
+  plan 18;
 
-  for my $self ( $class->values ) {
+  for my $self ( CLASS->values ) {
     note my $name = $self->name;
-    cmp_ok "$self", 'eq', $name, 'Check default stringification';
-    isa_ok $self, $class;
+    is "$self", $name, 'Check default stringification';
+    isa_ok $self, CLASS;
     isa_ok $self, 'Class::Enumeration';
-    cmp_ok $self, '==', $class->value_of( $self->name ), 'Get enum object reference by name'
+    ok $self->is( CLASS->value_of( $self->name ) ), 'Get enum object reference by name'
   }
 
-  is_deeply [ $class->names ], [ qw( LOCK_SH LOCK_EX LOCK_NB LOCK_UN ) ], 'Get names of enum objects';
+  is [ CLASS->names ], [ @enum_constants ], 'Get names of enum objects';
 
-  dies_ok { $class->value_of( 'INITIAL' ) } 'No such enum object for the given name'
+  ok defined( dies { CLASS->value_of( 'LOCK_WRITE' ) } ), 'No such enum object for the given name'
 };
 
 subtest 'Access enum attributes and enum constants' => sub {
-  plan tests => 12;
+  plan 12;
 
-  my $self = $class->value_of( 'LOCK_SH' );
-  cmp_ok $self,          '==', LOCK_SH,   'Access enum constant';
-  cmp_ok $self->name,    'eq', 'LOCK_SH', 'Get name';
-  cmp_ok $self->ordinal, '==', 1,         'Get ordinal';
+  my $self = CLASS->value_of( 'LOCK_SH' );
+  ok $self->is( LOCK_SH ), 'Access enum constant';
+  is $self->name,    'LOCK_SH', 'Get name';
+  is $self->ordinal, 1,         'Get ordinal';
 
-  $self = $class->value_of( 'LOCK_EX' );
-  cmp_ok $self,          '==', LOCK_EX,   'Access enum constant';
-  cmp_ok $self->name,    'eq', 'LOCK_EX', 'Get name';
-  cmp_ok $self->ordinal, '==', 2,         'Get ordinal';
+  $self = CLASS->value_of( 'LOCK_EX' );
+  ok $self->is( LOCK_EX ), 'Access enum constant';
+  is $self->name,    'LOCK_EX', 'Get name';
+  is $self->ordinal, 2,         'Get ordinal';
 
-  $self = $class->value_of( 'LOCK_NB' );
-  cmp_ok $self,          '==', LOCK_NB,   'Access enum constant';
-  cmp_ok $self->name,    'eq', 'LOCK_NB', 'Get name';
-  cmp_ok $self->ordinal, '==', 4,         'Get ordinal';
+  $self = CLASS->value_of( 'LOCK_NB' );
+  ok $self->is( LOCK_NB ), 'Access enum constant';
+  is $self->name,    'LOCK_NB', 'Get name';
+  is $self->ordinal, 4,         'Get ordinal';
 
-  $self = $class->value_of( 'LOCK_UN' );
-  cmp_ok $self,          '==', LOCK_UN,   'Access enum constant';
-  cmp_ok $self->name,    'eq', 'LOCK_UN', 'Get name';
-  cmp_ok $self->ordinal, '==', 8,         'Get ordinal'
+  $self = CLASS->value_of( 'LOCK_UN' );
+  ok $self->is( LOCK_UN ), 'Access enum constant';
+  is $self->name,    'LOCK_UN', 'Get name';
+  is $self->ordinal, 8,         'Get ordinal'
 }

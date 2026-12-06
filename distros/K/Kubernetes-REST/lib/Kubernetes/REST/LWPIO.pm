@@ -1,9 +1,12 @@
 package Kubernetes::REST::LWPIO;
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 # ABSTRACT: HTTP client using LWP::UserAgent
 use Moo;
 use LWP::UserAgent;
+use Carp qw( croak );
 use Kubernetes::REST::HTTPResponse;
+use IO::Socket::SSL::Utils ();
+use Path::Tiny ();
 use Types::Standard qw/Bool/;
 
 with 'Kubernetes::REST::Role::IO';
@@ -30,12 +33,30 @@ has ssl_ca_file   => (is => 'ro');
 has ssl_ca_pem    => (is => 'ro');
 
 
+# The inline CA written to a file of its own (mode 0600) for SSL_ca_file. It
+# lives as long as this object - File::Temp removes it then, and only in the
+# process that created it, so a forked child leaves it alone.
+has _ssl_ca_pem_file => (is => 'lazy', init_arg => undef);
+
+sub _build__ssl_ca_pem_file {
+    my ($self) = @_;
+    my $pem = $self->ssl_ca_pem;
+    # A PEM without a certificate croaks here, not as a TLS error per request.
+    IO::Socket::SSL::Utils::CERT_free(IO::Socket::SSL::Utils::PEM_string2cert($pem));
+    my $file = Path::Tiny->tempfile(TEMPLATE => 'kubernetes-rest-ca-XXXXXXXX', SUFFIX => '.pem');
+    # Written in place: spew would rename a new file over it, with the umask's
+    # mode instead of File::Temp's 0600.
+    my $fh = $file->openw_raw;
+    print {$fh} $pem or croak __PACKAGE__.': cannot write the CA to '.$file.': '.$!;
+    close $fh        or croak __PACKAGE__.': cannot write the CA to '.$file.': '.$!;
+    return $file;
+}
+
 has timeout => (is => 'ro', default => sub { 310 });
 
 
 has ua => (is => 'ro', lazy => 1, default => sub {
     my $self = shift;
-    require IO::Socket::SSL::Utils;
 
     my %ssl_opts;
     $ssl_opts{ verify_hostname } = $self->ssl_verify_server;
@@ -55,8 +76,11 @@ has ua => (is => 'ro', lazy => 1, default => sub {
         $ssl_opts{ SSL_key_file } = $self->ssl_key_file;
     }
 
+    # The inline CA goes in as a file: LWP::Protocol::https adds Mozilla::CA as
+    # SSL_ca_file, or dies, unless ssl_opts carry SSL_ca_file or SSL_ca_path -
+    # SSL_ca alone does not count, and IO::Socket::SSL then trusts both (k87).
     if (defined $self->ssl_ca_pem) {
-        $ssl_opts{ SSL_ca } = [ IO::Socket::SSL::Utils::PEM_string2cert($self->ssl_ca_pem) ];
+        $ssl_opts{ SSL_ca_file } = $self->_ssl_ca_pem_file->stringify;
     } elsif (defined $self->ssl_ca_file) {
         $ssl_opts{ SSL_ca_file } = $self->ssl_ca_file;
     }
@@ -196,7 +220,7 @@ Kubernetes::REST::LWPIO - HTTP client using LWP::UserAgent
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
@@ -227,6 +251,8 @@ it by design. Use L<Net::Async::Kubernetes> for those.
 
 Boolean. Whether to verify the server's SSL certificate. Defaults to true.
 
+The value drives both C<verify_hostname> and C<SSL_verify_mode> in the C<ssl_opts> of the L<LWP::UserAgent>, so it covers the certificate chain and the hostname check together.
+
 =head2 ssl_cert_file
 
 Path to a client certificate file (PEM) for TLS client-certificate authentication. Ignored when C<ssl_cert_pem> is set.
@@ -250,6 +276,10 @@ Path to a CA certificate file (PEM) used to verify the server's certificate. Ign
 =head2 ssl_ca_pem
 
 CA certificate as a PEM string, used to verify the server's certificate. Takes precedence over C<ssl_ca_file>.
+
+The PEM is written to a private temporary file (mode 0600, in C<TMPDIR>) the first time C<ua> is built, and that file is handed to L<LWP::UserAgent> as C<SSL_ca_file>. This CA is then the B<only> one trusted: neither the system CA bundle nor L<Mozilla::CA> is added next to it. A bundle holding several certificates is trusted as a whole. A PEM without a certificate croaks when the file is written, not as a TLS error on every request.
+
+The file belongs to this object: it is deleted when the object goes away, and only in the process that created it, so a forked child leaves it alone. A C<ua> taken out of the object does not outlive it - once the object is gone so is the file, and new connections of that C<ua> fail.
 
 =head2 timeout
 

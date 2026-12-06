@@ -2,7 +2,7 @@ package Crypt::OpenPGP;
 use strict;
 use warnings;
 
-our $VERSION = '1.21'; # VERSION
+our $VERSION = '1.22'; # VERSION
 
 use Crypt::OpenPGP::Constants qw( DEFAULT_CIPHER );
 use Crypt::OpenPGP::KeyRing;
@@ -41,7 +41,9 @@ $Crypt::OpenPGP::Globals::Trim_trailing_ws = 1;
     %COMPAT = (
         PGP2 => {
               'sign'    => { Digest => 'MD5', Version => 3 },
-              'encrypt' => { Cipher => 'IDEA', Compress => 'ZIP' },
+              'encrypt' => { Cipher => 'IDEA', Compress => 'ZIP',
+                             MDC => 0 },
+              'decrypt' => { RequireMDC => 0 },
               'keygen'  => { Type => 'RSA', Cipher => 'IDEA',
                              Version => 3, Digest => 'MD5' },
               'PubRing' => [
@@ -60,7 +62,9 @@ $Crypt::OpenPGP::Globals::Trim_trailing_ws = 1;
 
         PGP5 => {
               'sign'    => { Digest => 'SHA1', Version => 3 },
-              'encrypt' => { Cipher => 'DES3', Compress => 'ZIP' },
+              'encrypt' => { Cipher => 'DES3', Compress => 'ZIP',
+                             MDC => 0 },
+              'decrypt' => { RequireMDC => 0 },
               'keygen'  => { Type => 'DSA', Cipher => 'DES3',
                              Version => 4, Digest => 'SHA1' },
               'PubRing' => [
@@ -81,6 +85,7 @@ $Crypt::OpenPGP::Globals::Trim_trailing_ws = 1;
               'sign'    => { Digest => 'SHA256', Version => 4 },
               'encrypt' => { Cipher => 'Rijndael', Compress => 'Zlib',
                              MDC => 1 },
+              'decrypt' => { RequireMDC => 1 },
               'keygen'  => { Type => 'RSA', Cipher => 'Rijndael',
                              Version => 4, Digest => 'SHA256' },
               'Config'  => [
@@ -186,10 +191,21 @@ sub handle {
     while (ref($pieces[0]) eq 'Crypt::OpenPGP::Marker') {
         shift @pieces;
     }
+    my @stream;
     if (ref($pieces[0]) eq 'Crypt::OpenPGP::Compressed') {
+        ## Only the compressed packet would be read: a packet after it, a
+        ## data packet for instance, would be left out of every check in
+        ## verify(), which refuses such a message when it reads it itself.
+        return $pgp->error("Signed message is ambiguous: it has packets " .
+                           "after the compressed data")
+            if @pieces > 1;
+        ## Decompressed data is always packets, never armoured text, and
+        ## verify() has to read it the same way as it was read here.
+        @stream = ( IsPacketStream => 1 );
         $data = $pieces[0]->decompress or
             return $pgp->error("Decompression error: " . $pieces[0]->errstr);
-        $msg = Crypt::OpenPGP::Message->new( Data => $data ) or
+        $msg = Crypt::OpenPGP::Message->new( Data => $data,
+                                             IsPacketStream => 1 ) or
             return $pgp->error("Reading decompressed data failed: " .
                 Crypt::OpenPGP::Message->errstr);
         @pieces = $msg->pieces;
@@ -198,7 +214,7 @@ sub handle {
     my(%res);
     if ($class eq 'Crypt::OpenPGP::OnePassSig' ||
         $class eq 'Crypt::OpenPGP::Signature') {
-        my($valid, $sig) = $pgp->verify( Signature => $data );
+        my($valid, $sig) = $pgp->verify( Signature => $data, @stream );
         return $pgp->error("Error verifying signature: " . $pgp->errstr)
             if !defined $valid;
         $res{Validity} = $valid;
@@ -208,6 +224,8 @@ sub handle {
         my($pt, $valid, $sig) = $pgp->decrypt(
                       Data => $data,
                       PassphraseCallback => $cb,
+                      ( map { exists $param{$_} ? ($_ => $param{$_}) : () }
+                        qw( RequireMDC Compat ) ),
                  );
         return $pgp->error("Decryption failed: " . $pgp->errstr)
             unless defined $pt;
@@ -267,6 +285,12 @@ sub sign {
     }
     unless ($cert = $param{Key}) {
         my $kid = $param{KeyID} or return $pgp->error("No KeyID specified");
+        ## Short (32-bit) key IDs are trivially collidable; say so rather
+        ## than reporting that the key could not be found.
+        return $pgp->error("Invalid KeyID '$kid': need the 16-digit " .
+                           "hexadecimal key ID (short 8-digit key IDs " .
+                           "are not accepted)")
+            unless $kid =~ /\A[\da-fA-F]{16}\z/;
         my $ring = $pgp->secrings->[0]
             or return $pgp->error("No secret keyrings");
         my $kb = $ring->find_keyblock_by_keyid(pack 'H*', $kid) or
@@ -303,6 +327,10 @@ sub sign {
         @sigarg = ( Digest => $dgst->alg_id );
     }
     push @sigarg, (Type => 0x01) if $param{Clearsign};
+    ## Trailing whitespace is left out of the hash only in the cleartext
+    ## signature framework.
+    local $Crypt::OpenPGP::Globals::Trim_trailing_ws =
+        $param{Clearsign} ? 1 : 0;
     my $sig = Crypt::OpenPGP::Signature->new(
                           Data => $pt,
                           Key  => $cert,
@@ -350,10 +378,28 @@ sub verify {
         return $pgp->error("Reading signature failed: " .
             Crypt::OpenPGP::Message->errstr);
     my @pieces = $msg->pieces;
+    ## In a clear-signed message the signed data is the text that is
+    ## shown, so the armoured block under it may hold a signature packet
+    ## and nothing else. Were it allowed to carry a signed message of its
+    ## own, that message would be verified and the text shown would not.
+    if (grep { ref($_) eq 'Crypt::OpenPGP::Plaintext' &&
+               $_->{is_cleartext} } @pieces) {
+        return $pgp->error("Clear-signed message is ambiguous: its " .
+                           "signature block must hold one signature " .
+                           "packet and nothing else")
+            unless @pieces == 2 &&
+                   ref($pieces[0]) eq 'Crypt::OpenPGP::Signature';
+    }
     if (ref($pieces[0]) eq 'Crypt::OpenPGP::Compressed') {
+        ## The packets after a compressed signed message would be left
+        ## out of every check below.
+        return $pgp->error("Signed message is ambiguous: it has packets " .
+                           "after the signed data")
+            if @pieces > 1;
         $data = $pieces[0]->decompress or
             return $pgp->error("Decompression error: " . $pieces[0]->errstr);
-        $msg = Crypt::OpenPGP::Message->new( Data => $data ) or
+        $msg = Crypt::OpenPGP::Message->new( Data => $data,
+                                             IsPacketStream => 1 ) or
             return $pgp->error("Reading decompressed data failed: " .
                 Crypt::OpenPGP::Message->errstr);
         @pieces = $msg->pieces;
@@ -365,7 +411,34 @@ sub verify {
     } else {
         return $pgp->error("SigFile contents are strange");
     }
-    my @pte = ($sig->{type} == 1 ? (Mode => "t") : () );
+    ## A one-pass signature packet need not be followed by a signature.
+    return $pgp->error("No signature packet found")
+        unless ref($sig) eq 'Crypt::OpenPGP::Signature';
+    unless ($sig->{type} == 0x00 || $sig->{type} == 0x01 || $sig->{type} == 0x02) {
+        return $pgp->error(sprintf("Invalid signature type 0x%02X: not a document signature", $sig->{type}));
+    }
+    ## What is signed has to be one literal data packet: with more than
+    ## one, which of them the signature covers would be anyone's guess.
+    return $pgp->error("Signed message is ambiguous: it has more than " .
+                       "one data packet")
+        if ( grep { ref($_) eq 'Crypt::OpenPGP::Plaintext' } @pieces ) > 1;
+    return $pgp->error("No data packet found in signed message")
+        if defined $data && ref($data) ne 'Crypt::OpenPGP::Plaintext';
+    ## Nothing may follow: a packet after the signed message, a
+    ## compressed one for instance, could hold data that another reader
+    ## would take for the signed data.
+    return $pgp->error("Signed message is ambiguous: it has packets " .
+                       "after the signed data")
+        if @pieces > ( ref($pieces[0]) eq 'Crypt::OpenPGP::OnePassSig' ? 3 : 2 );
+    ## The caller asks about its own data, so the signature has to be a
+    ## detached one. If the message brings data of its own, verifying
+    ## that would say nothing about the data that was asked about.
+    return $pgp->error("Signature is not detached: it contains its own " .
+                       "data, so it cannot be verified against other data")
+        if $data && ( defined $param{Data} ||
+                      grep { defined } ref($param{Files}) eq 'ARRAY' ?
+                                       @{ $param{Files} } : $param{Files} );
+    my @pte = ($sig->{type} == 0x01 ? (Mode => "t") : () );
     unless ($data) {
         if ($param{Data}) {
             $data = Crypt::OpenPGP::Plaintext->new( Data => $param{Data}, @pte );
@@ -383,6 +456,8 @@ sub verify {
     my($cert, $kb);
     unless ($cert = $param{Key}) {
         my $key_id = $sig->key_id;
+        return $pgp->error("Signature does not identify its issuer")
+            unless defined $key_id;
         my $ring = $pgp->pubrings->[0];
         unless ($ring && ($kb = $ring->find_keyblock_by_keyid($key_id))) {
             my $cfg = $pgp->{cfg};
@@ -400,22 +475,30 @@ sub verify {
         $cert = $kb->key_by_id($sig->key_id);
     }
 
-## pgp2 and pgp5 do not trim trailing whitespace from "canonical text"
-## signatures, only from cleartext signatures. So we first try to verify
-## the signature using proper RFC4880 canonical text, then if that fails,
-## retry without trimming trailing whitespace.
-## See:
-##   http://cert.uni-stuttgart.de/archive/ietf-openpgp/2000/01/msg00033.html
-    my($dgst, $found);
-    for (1, 0) {
-        local $Crypt::OpenPGP::Globals::Trim_trailing_ws = $_;
+    ## A text signature (type 0x01) is made over the text with its line
+    ## endings converted to CR LF. Trailing whitespace on a line is left
+    ## out of the hash only for a message in the cleartext signature
+    ## framework (RFC 4880, section 7.1); everywhere else it is signed
+    ## like any other data. Trying both, as was done before, let anyone
+    ## add trailing whitespace to a signed text without invalidating it.
+    my $dgst;
+    {
+        local $Crypt::OpenPGP::Globals::Trim_trailing_ws =
+            $data->{is_cleartext} ? 1 : 0;
         $dgst = $sig->hash_data($data) or
             return $pgp->error( $sig->errstr );
-        $found++, last if substr($dgst, 0, 2) eq $sig->{chk};
     }
     return $pgp->error("Message hash does not match signature checkbytes")
-        unless $found;
-    my $valid = $cert->key->public_key->verify($sig, $dgst) ?
+        unless substr($dgst, 0, 2) eq $sig->{chk};
+    ## Which key is used is decided by the issuer named in the signature,
+    ## which is attacker-supplied: it may name a key that cannot sign, or
+    ## one of another algorithm than the signature says it was made with.
+    my $pk = $cert->key->public_key;
+    return $pgp->error("Signature was not made with the algorithm of " .
+                       "the key it names")
+        unless $pk->can_sign && defined $sig->{pk_alg} &&
+               $sig->{pk_alg} == $pk->alg_id;
+    my $valid = $pk->verify($sig, $dgst) ?
       ($kb && $kb->primary_uid ? $kb->primary_uid : 1) : 0;
 
     $wants_object ? ($valid, $sig) : $valid;
@@ -426,6 +509,8 @@ sub encrypt {
     my %param = @_;
     $pgp->_merge_compat(\%param, 'encrypt') or
         return $pgp->error( $pgp->errstr );
+    ## Integrity-protect the encrypted data unless told otherwise.
+    $param{MDC} = 1 unless exists $param{MDC};
     my($data);
     require Crypt::OpenPGP::Cipher;
     require Crypt::OpenPGP::Ciphertext;
@@ -486,7 +571,12 @@ sub encrypt {
             }
             for my $r (@recips) {
                 my($lr, @kb) = (length($r));
-                if (($lr == 8 || $lr == 16) && $r !~ /[^\da-fA-F]/) {
+                ## Short (32-bit) key IDs are trivially collidable; refuse
+                ## them rather than letting them fall through to a UID search.
+                return $pgp->error("Short KeyID '$r' is not accepted; " .
+                                   "use the 16-digit key ID")
+                    if $lr == 8 && $r !~ /[^\da-fA-F]/;
+                if ($lr == 16 && $r !~ /[^\da-fA-F]/) {
                     my $id = pack 'H*', $r;
                     @kb = $ring->find_keyblock_by_keyid($id) if $ring;
                     @kb = $server->find_keyblock_by_keyid($id)
@@ -570,6 +660,12 @@ sub decrypt {
     my $pgp = shift;
     my %param = @_;
     my $wants_verify = wantarray;
+    $pgp->_merge_compat(\%param, 'decrypt') or
+        return $pgp->error( $pgp->errstr );
+    ## Refuse data that is not integrity protected unless told otherwise.
+    ## Only a defined false value turns the check off: an undefined one,
+    ## as from a missing configuration setting, leaves it on.
+    my $require_mdc = defined $param{RequireMDC} ? $param{RequireMDC} : 1;
     my($data);
     unless ($data = $param{Data}) {
         my $file = $param{Filename} or
@@ -608,10 +704,13 @@ sub decrypt {
             }
             $sym_key = shift @pieces;
         }
+        ## Without a match the loop has run past the session key packets.
         return $pgp->error("Can't find a secret key to decrypt message")
-            unless $kb || $cert;
+            unless ($kb || $cert) &&
+                   ref($sym_key) eq 'Crypt::OpenPGP::SessionKey';
         if ($kb) {
-            $cert = $kb->key_by_id($sym_key->key_id);
+            $cert = $kb->key_by_id($sym_key->key_id) or
+                return $pgp->error("Can't find a secret key to decrypt message");
             $cert->uid($kb->primary_uid);
         }
         if ($cert->is_protected) {
@@ -640,6 +739,19 @@ sub decrypt {
     }
     my $enc = $pieces[0];
 
+    ## The message is attacker-supplied: it need not contain an encrypted
+    ## data packet where one is expected.
+    return $pgp->error("No encrypted data packet found in message")
+        unless ref($enc) eq 'Crypt::OpenPGP::Ciphertext';
+
+    ## A Symmetrically Encrypted Data packet (tag 9) carries no MDC, so
+    ## nothing detects changes made to the ciphertext. Which kind of packet
+    ## this is comes from the message itself, so it has to be checked here.
+    return $pgp->error("Message is not integrity protected (it has no " .
+                       "MDC); pass RequireMDC => 0 to decrypt it anyway")
+        if $require_mdc && ref($enc) eq 'Crypt::OpenPGP::Ciphertext' &&
+           !$enc->{is_mdc};
+
     ## If there is still no symkey and symmetric algorithm, *and* the
     ## first packet is a Crypt::OpenPGP::Ciphertext packet, assume that
     ## the packet is encrypted using a symmetric key, using a 'Simple' s2k.
@@ -648,7 +760,8 @@ sub decrypt {
             return $pgp->error("Need passphrase to decrypt session key");
         require Crypt::OpenPGP::Cipher;
         require Crypt::OpenPGP::S2k;
-        my $ciph = Crypt::OpenPGP::Cipher->new('IDEA');
+        my $ciph = Crypt::OpenPGP::Cipher->new('IDEA') or
+            return $pgp->error( Crypt::OpenPGP::Cipher->errstr );
         my $s2k = Crypt::OpenPGP::S2k->new('Simple');
         $s2k->{hash} = Crypt::OpenPGP::Digest->new('MD5');
         $key = $s2k->generate($pass, $ciph->keysize);
@@ -673,7 +786,9 @@ sub decrypt {
 
     my($valid, $sig);
     $msg = Crypt::OpenPGP::Message->new( Data => $data,
-                                         IsPacketStream => 1 );
+                                         IsPacketStream => 1 ) or
+        return $pgp->error("Reading decrypted data failed: " .
+            Crypt::OpenPGP::Message->errstr);
     @pieces = $msg->pieces;
 
     ## If the first packet in the decrypted data is compressed,
@@ -682,7 +797,9 @@ sub decrypt {
         $data = $pieces[0]->decompress or
             return $pgp->error("Decompression error: " . $pieces[0]->errstr);
         $msg = Crypt::OpenPGP::Message->new( Data => $data,
-                                             IsPacketStream => 1 );
+                                             IsPacketStream => 1 ) or
+            return $pgp->error("Reading decompressed data failed: " .
+                Crypt::OpenPGP::Message->errstr);
         @pieces = $msg->pieces;
     }
 
@@ -697,6 +814,10 @@ sub decrypt {
     } else {
         $pt = $pieces[0];
     }
+    ## The decrypted content is attacker-supplied: it need not contain a
+    ## literal data packet where one is expected.
+    return $pgp->error("No data packet found in decrypted message")
+        unless ref($pt) eq 'Crypt::OpenPGP::Plaintext';
 
     $wants_verify ? ($pt->data, $valid, $sig) : $pt->data;
 }
@@ -837,6 +958,15 @@ Crypt::OpenPGP - Pure-Perl OpenPGP implementation
         Passphrase => $pass,
     );
 
+=head1 STATUS
+
+I<Crypt::OpenPGP> has not had any real attention in years and is not
+being actively maintained. There are well known security concerns around
+pgp/gpg and recent LLM/AI research has potentially found concerns in some
+of the underlying cryptography. For now the current maintainer will address
+security vulnerabilities in the current implementation but it is time to
+look for alternate cryptographic utilities.
+
 =head1 DESCRIPTION
 
 I<Crypt::OpenPGP> is a pure-Perl implementation of the OpenPGP
@@ -900,6 +1030,8 @@ formats they support.
 Encryption: symmetric cipher = C<IDEA>, compression = C<ZIP>,
 modification detection code (MDC) = C<0>
 
+Decryption: MDC required (RequireMDC) = C<0>
+
 Signing: digest = C<MD5>, packet format = version 3
 
 =item * PGP5
@@ -907,12 +1039,16 @@ Signing: digest = C<MD5>, packet format = version 3
 Encryption: symmetric cipher = C<3DES>, compression = C<ZIP>,
 modification detection code (MDC) = C<0>
 
+Decryption: MDC required (RequireMDC) = C<0>
+
 Signing: digest = C<SHA-1>, packet format = version 3
 
 =item * GnuPG
 
 Encryption: symmetric cipher = C<Rijndael>, compression = C<Zlib>,
 modification detection code (MDC) = C<1>
+
+Decryption: MDC required (RequireMDC) = C<1>
 
 Signing: digest = C<RIPE-MD/160>, packet format = version 4
 
@@ -1101,6 +1237,11 @@ handle both asymmetric and symmetric encryption.
 
 See the I<PassphraseCallback> parameter for I<decrypt>, below.
 
+=item * RequireMDC
+
+Passed on to I<decrypt> if the data is encrypted. See the I<RequireMDC>
+parameter for I<decrypt>, below.
+
 =back
 
 =head2 $pgp->encrypt( %args )
@@ -1151,16 +1292,16 @@ data in I<Data> overrides that in I<Filename>.
 The intended recipients of the encrypted message. In other words,
 either the key IDs or user IDs of the public keys that should be used
 to encrypt the message. Each recipient specified should be either a
-key ID--an 8-digit or 16-digit hexadecimal number--or part of a user
-ID that can be used to look up the user's public key in your keyring.
-Examples:
+key ID--a 16-digit hexadecimal number--or part of a user ID that can
+be used to look up the user's public key in your keyring. Examples:
 
-    8-digit hex key ID: 123ABC45
     16-digit hex key ID: 678DEF90123ABC45
     (Part of) User ID: foo@bar
 
-Note that the 8-digit hex key ID is the last 8 digits of the (long)
-16-digit hex key ID.
+Short 8-digit hex key IDs (the last 8 digits of the 16-digit key ID)
+are no longer accepted, because they are trivial to collide: a
+recipient that is exactly 8 hexadecimal digits causes I<encrypt> to
+return an error. Use the full 16-digit key ID instead.
 
 If you wish to encrypt the message for multiple recipients, the value
 of I<Recipients> should be a reference to a list of recipients (as
@@ -1253,7 +1394,9 @@ By default the returned data is not armoured.
 If you wish to sign the plaintext message before encrypting it, provide
 I<encrypt> with the I<SignKeyID> parameter and give it a key ID with
 which the message can be signed. This allows recipients of your message
-to verify its validity.
+to verify its validity. As with the I<KeyID> parameter to I<sign>, the
+key ID must be a 16-digit hexadecimal number; short 8-digit key IDs are
+not accepted.
 
 By default messages not signed.
 
@@ -1285,10 +1428,13 @@ are followed by a C<SHA-1> hash of the plaintext data. This prevents
 attacks that modify the encrypted text by using a message digest to
 detect changes.
 
-By default I<MDC> is set to C<0>, and I<encrypt> generates standard
-encrypted data packets. Set it to a true value to turn on MDC packets.
-Note that I<MDC> will automatically be turned on if you are using a
-I<Compat> mode that is known to support it.
+By default I<MDC> is set to C<1>, and I<encrypt> generates encrypted MDC
+packets. Standard encrypted data packets are not integrity protected:
+changes made to the encrypted text go undetected, and I<decrypt> refuses
+them unless its I<RequireMDC> parameter is set to C<0>. Set I<MDC> to
+C<0> only to produce messages for software too old to read MDC packets.
+I<MDC> is turned off automatically if you are using a I<Compat> mode
+that does not support it (C<PGP2> and C<PGP5>).
 
 =back
 
@@ -1403,6 +1549,26 @@ prompt the user for a passphrase; for example:
 This argument is optional if your secret key is protected; if not
 provided you should supply the I<Passphrase> parameter (above).
 
+
+=item * RequireMDC
+
+By default I<decrypt> refuses to decrypt a message that is not integrity
+protected, that is, one whose encrypted data is not followed by a
+modification detection code (MDC). Without an MDC nothing detects
+changes made to the encrypted text in transit, so the plaintext that
+comes back may have been altered by an attacker. In that case I<decrypt>
+returns C<undef> and the error says that the message is not integrity
+protected.
+
+Set I<RequireMDC> to C<0> to decrypt such a message anyway--for example
+an old message, or one from software that does not produce MDC packets
+(including I<Crypt::OpenPGP> itself before version 1.22, by default).
+Treat the result as unauthenticated unless it also carries a signature
+that you verify.
+
+I<RequireMDC> defaults to C<1>, or to C<0> if you are using a I<Compat>
+mode that does not support MDC packets (C<PGP2> and C<PGP5>).
+
 =back
 
 =head2 $pgp->sign( %args )
@@ -1471,6 +1637,8 @@ By default I<Clearsign> is false.
 
 The ID of the secret key that should be used to sign the message. The
 value of the key ID should be specified as a 16-digit hexadecimal number.
+Short 8-digit key IDs are not accepted, because they are trivial to
+collide; I<sign> returns an error if given one.
 
 This argument is mandatory.
 
@@ -1525,11 +1693,32 @@ for an invalid signature, and C<undef> if an error occurs (in which
 case you should call I<errstr> to determine the source of the error).
 The 'true' value returned for a successful signature will be, if available,
 the PGP User ID of the person who created the signature. If that
-value is unavailable, the return value will be C<1>.
+value is unavailable, the return value will be C<1>. The user ID
+is the first one in the signer's key block that the key has certified
+as its own; see I<valid_uids> in I<Crypt::OpenPGP::KeyBlock>. A user ID
+that anyone could have added to the key block is not reported.
 
 If called in list context, the second element returned in the return list
 will be the I<Crypt::OpenPGP::Signature> object representing the actual
 signature.
+
+I<verify> returns an error, not a result, for a message in which it is
+unclear what data is signed: one with more than one data packet or with
+packets after the signed data, or a
+clear-signed message whose signature block holds anything besides a
+single signature, that has header lines other than C<Hash>, or in which
+a line of the text starts with a dash that is not escaped. Note that I<verify> tells you whether the data in the
+message, or the data you supplied, is signed; it does not return that
+data. If you take the data from somewhere else, make sure it is the
+same data.
+
+Whitespace at the end of a line is covered by a signature like any
+other data, so adding or removing it makes the signature invalid. The
+one exception is a clear-signed message (see I<Clearsign> in I<sign>,
+above), where by definition whitespace at the end of a line is not part
+of the signed text. For a text signature, line endings are compared in
+their canonical form, so the same text with different line endings
+verifies.
 
 I<%args> can contain:
 
@@ -1559,6 +1748,12 @@ Specifies the original signed data.
 
 If the signature (in either I<Signature> or I<SigFile>) is a detached
 signature, either I<Data> or I<Files> is a mandatory argument.
+
+Give I<Data> or I<Files> only with a detached signature. A signature
+that is not detached brings its own copy of the signed data, and it is
+that copy which would be verified, not the data you supplied; so that a
+signed message cannot be passed off as a signature over some other
+data, I<verify> returns an error if it is given both.
 
 =item * Files
 

@@ -1,4 +1,8 @@
 Revision history for Perl-Critic-Policy-BuiltinFunctions-ProhibitIndirectBooleanGrep
 
+0.002 2026-12-05 TEODESIAN
+    - Require Perl::Critic::Distribution 0.004, which places blib/lib and blib/script in the distribution, so a build judges its copies as it judges lib/ and bin/
+    - Take packages_in and package_at from Perl::Critic::Distribution::PPI 0.005
+
 0.001 2026-10-08 TEODESIAN
     - Initial Release

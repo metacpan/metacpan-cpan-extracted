@@ -83,7 +83,7 @@ for (cs in cases) {
 # uncentred, which is what summary.lm() reports for a model without an
 # intercept.  The data are statsmodels' own statecrime.csv.
 cat("== statecrime\n")
-sc <- read.csv(file.path("/home/con/.pyenv/versions/3.14.2/lib/python3.14/site-packages",
+sc <- read.csv(file.path("/home/con/.local/lib/python3.14/site-packages",
                          "statsmodels/datasets/statecrime/statecrime.csv"))
 fit <- lm(urban ~ violent + murder + hs_grad + poverty + single + white - 1, data = sc)
 cat(sprintf("# urban: %.17g (Stata, as pinned: 16.4394)\n", 1 / (1 - summary(fit)$r.squared)))

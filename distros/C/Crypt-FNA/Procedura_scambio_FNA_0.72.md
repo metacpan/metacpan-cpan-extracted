@@ -1,6 +1,6 @@
 # FNA 0.72 · Scambio di chiave post-quantistico
 
-> Questa è la specifica del profilo 0.72 con chiavi pubbliche precondivise. Per il primo contatto su due VM con la 0.74, vedi la [guida TOFU](Guida_FNA_0.74_TOFU.md).
+> Questa è la specifica del profilo 0.72 con chiavi pubbliche precondivise e direzioni fisse. Nella 0.80 il dimostratore Perl incluso usa il nuovo profilo per impostazione predefinita. Per riprodurre il v2 con la 0.80, imposta `record_profile => 'fixed'` nelle opzioni delle due parti. Per il percorso continuo e il numero di lunghezza variabile, vedi la [guida TOFU](Guida_FNA_0.80_TOFU.md).
 
 Procedura tecnica per Mario Rossano · Profilo FNA v2 · 3 dicembre 2026
 

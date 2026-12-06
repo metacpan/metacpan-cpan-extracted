@@ -2,7 +2,7 @@ package Crypt::OpenPGP::Util;
 use strict;
 use warnings;
 
-our $VERSION = '1.21'; # VERSION
+our $VERSION = '1.22'; # VERSION
 
 # For some reason, FastCalc causes problems. Restrict to one of these 3 backends
 use Math::BigInt only => 'Pari,GMP,Calc';
@@ -68,7 +68,8 @@ sub dash_escape {
 
 sub dash_unescape {
     my($data) = @_;
-    $data =~ s/^-\s//mg;
+    ## The escape is a dash and a space, and nothing else.
+    $data =~ s/^- //mg;
     $data;
 }
 
@@ -76,8 +77,8 @@ sub canonical_text {
     my($text) = @_;
     my @lines = split /\n/, $text, -1;
     for my $l (@lines) {
-## pgp2 and pgp5 do not trim trailing whitespace from "canonical text"
-## signatures, only from cleartext signatures.
+## Trailing whitespace is trimmed only for cleartext signatures, not
+## for other "canonical text" signatures; the caller says which.
 ## See:
 ##   http://cert.uni-stuttgart.de/archive/ietf-openpgp/2000/01/msg00033.html
         if ($Crypt::OpenPGP::Globals::Trim_trailing_ws) {
@@ -185,6 +186,13 @@ Takes a piece of text content I<$text> and formats it into PGP canonical
 text, where: 1) all whitespace at the end of lines is stripped, and
 2) all line endings are made up of a carriage return followed by a line
 feed. Returns the canonical form of the text.
+
+Whitespace at the end of lines is stripped only while
+I<$Crypt::OpenPGP::Globals::Trim_trailing_ws> is true, which it is by
+default. That is the form used by the cleartext signature framework;
+any other text signature is made over the text with only its line
+endings converted. I<Crypt::OpenPGP> sets the variable as needed when
+it signs and verifies.
 
 =head2 dash_escape($text)
 

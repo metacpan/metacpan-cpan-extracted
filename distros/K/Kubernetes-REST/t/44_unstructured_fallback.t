@@ -429,7 +429,7 @@ subtest 'list() inflates a list of Unstructured objects' => sub {
     });
 
     my $list = $api->list('Widget', namespace => 'ns');
-    is scalar($list->items->@*), 2, 'two items inflated';
+    is scalar(@{ $list->items }), 2, 'two items inflated';
     isa_ok $list->items->[0], 'IO::K8s::Unstructured', 'first item';
     is $list->items->[1]->metadata->name, 'b', 'second item name';
     is count_calls($io, 'GET /apis/example.com/v1/namespaces/ns/widgets'), 1,

@@ -1,5 +1,5 @@
 package Kubernetes::REST::Authentication;
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 # ABSTRACT: Compatibility helper for deprecated v0 Authentication calls
 use Moo;
 extends 'Kubernetes::REST::V0Group';
@@ -20,7 +20,7 @@ Kubernetes::REST::Authentication - Compatibility helper for deprecated v0 Authen
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 

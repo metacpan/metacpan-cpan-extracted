@@ -4,7 +4,7 @@
 # Provenance (scipy/stats/tests/test_stats.py, SciPy 1.18.1, NumPy 2.4.6;
 # t/skew_kurtosis.scipy.py, committed beside this file, printed every number
 # below on 2026-11-26.  Re-run it with
-#     /home/con/.pyenv/versions/3.14.2/bin/python3 -I t/skew_kurtosis.scipy.py
+#     /usr/bin/python3 -E -P t/skew_kurtosis.scipy.py
 # This test never runs Python.):
 #   SkewKurtosisTest   testmathworks = [1.165, 0.6268, 0.0751, 0.3516, -0.6965],
 #                      testcase = [1, 2, 3, 4]

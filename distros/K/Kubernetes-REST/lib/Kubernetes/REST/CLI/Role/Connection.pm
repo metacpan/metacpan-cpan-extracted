@@ -1,5 +1,5 @@
 package Kubernetes::REST::CLI::Role::Connection;
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 # ABSTRACT: Shared kubeconfig/auth options for CLI tools
 use Moo::Role;
 use MooX::Options;
@@ -34,7 +34,8 @@ has api => (
         # default rather than being overridden by a home-directory guess.
         my $kc = Kubernetes::REST::Kubeconfig->new(
             (defined $self->kubeconfig ? (kubeconfig_path => $self->kubeconfig) : ()),
-            ($self->context ? (context_name => $self->context) : ()),
+            # Defined and non-empty, not true: a context can be named '0' (k88).
+            (defined $self->context && length $self->context ? (context_name => $self->context) : ()),
         );
         return $kc->api;
     },
@@ -55,13 +56,13 @@ Kubernetes::REST::CLI::Role::Connection - Shared kubeconfig/auth options for CLI
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 DESCRIPTION
 
 Moo role providing C<--kubeconfig> and C<--context> options and a lazy C<api> attribute that builds a L<Kubernetes::REST> instance from the kubeconfig.
 
-Consumed by L<Kubernetes::REST::CLI> and L<Kubernetes::REST::CLI::Watch>.
+Consumed by L<Kubernetes::REST::CLI>, L<Kubernetes::REST::CLI::Watch> and L<Kubernetes::REST::CLI::Crd2Class>.
 
 =head2 kubeconfig
 
@@ -98,6 +99,8 @@ be a C<:>-separated list of files, which is merged as C<kubectl> merges it.
 =item * L<Kubernetes::REST::CLI> - CLI base class
 
 =item * L<Kubernetes::REST::CLI::Watch> - Watch CLI tool
+
+=item * L<Kubernetes::REST::CLI::Crd2Class> - CRD class generator CLI tool
 
 =back
 

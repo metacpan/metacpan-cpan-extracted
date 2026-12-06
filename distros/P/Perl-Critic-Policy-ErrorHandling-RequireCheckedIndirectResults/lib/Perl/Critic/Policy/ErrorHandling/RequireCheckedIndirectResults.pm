@@ -1,4 +1,4 @@
-package Perl::Critic::Policy::ErrorHandling::RequireCheckedIndirectResults 0.001;
+package Perl::Critic::Policy::ErrorHandling::RequireCheckedIndirectResults 0.002;
 
 # ABSTRACT: Check the result of a syscall or an eval that a sub returns to you.
 
@@ -7,9 +7,9 @@ use warnings FATAL => 'all';
 use 5.014;
 use re '/aa';
 use Readonly;
-use List::Util                 qw{any first};
-use Perl::Critic::Distribution ();
-use Perl::Critic::Utils        qw{ :severities };
+use Perl::Critic::Distribution      ();
+use Perl::Critic::Distribution::PPI qw{ packages_in package_at passes_value_on };
+use Perl::Critic::Utils             qw{ :severities };
 
 use parent qw{Perl::Critic::Policy};
 
@@ -65,12 +65,17 @@ sub supported_parameters {
 
 
 sub default_severity { return $SEVERITY_MEDIUM }
-sub default_themes   { return qw{ bugs maintenance } }
-sub applies_to       { return 'PPI::Document' }
+
+
+sub default_themes { return qw{ bugs maintenance } }
+
+
+sub applies_to { return 'PPI::Document' }
 
 
 sub initialize_if_enabled {
     my ( $self, $config ) = @_;
+    no autovivification;
 
     my @functions = map { $_ eq ':builtins' ? @BUILTIN_FUNCTIONS : $_ } keys %{ $self->{_functions} };
     my %counted   = map { ( $_ => 1 ) } @functions, 'eval';
@@ -82,7 +87,12 @@ sub initialize_if_enabled {
         version => join( q{/}, $DATA_FORMAT, Perl::Critic::Distribution->stamp(__FILE__) // q{} ),
         collect => sub {
             my ($ppi) = @_;
-            return { result_subs => { map { ( $_->[1] => $_->[2] ) } grep { !$_->[0]->type } result_subs_in( $ppi, packages_in($ppi) ) } };
+            my %result_subs;
+            foreach my $found ( result_subs_in( $ppi, packages_in($ppi) ) ) {
+                my ( $sub, $full, $builtin ) = @{$found};
+                $result_subs{$full} = $builtin if !$sub->type;
+            }
+            return { result_subs => \%result_subs };
         },
     );
     return $self->SUPER::initialize_if_enabled($config);
@@ -96,7 +106,11 @@ sub violates {
     # the rest of the distribution by their full name, each with the builtin
     # whose result it returns.
     my $packages = packages_in($doc);
-    my %local    = map { ( $_->[0]->name => $_->[2] ) } result_subs_in( $doc, $packages );
+    my %local;
+    foreach my $found ( result_subs_in( $doc, $packages ) ) {
+        my ( $sub, undef, $builtin ) = @{$found};
+        $local{ $sub->name } = $builtin;
+    }
     my %remote;
     my $filename = $doc->filename;
     if ( my $dist = defined $filename && Perl::Critic::Distribution->for_file($filename) ) {
@@ -109,7 +123,10 @@ sub violates {
 
     # The last part of each full name, so that a word that cannot be one is
     # passed over before its package is looked for.
-    my %bare = map { ( $bare_name->($_) => 1 ) } keys %remote;
+    my %bare;
+    foreach my $full_name ( keys %remote ) {
+        $bare{ $bare_name->($full_name) } = 1;
+    }
 
     my @violations;
     foreach my $word ( @{ $doc->find('PPI::Token::Word') || [] } ) {
@@ -128,7 +145,10 @@ sub violates {
 sub result_subs_in {
     my ( $ppi, $packages ) = @_;
 
-    my $dies = any { $DIES_ITSELF{ $_->module // q{} } } @{ $ppi->find('PPI::Statement::Include') || [] };
+    my $dies;
+    foreach my $include ( @{ $ppi->find('PPI::Statement::Include') || [] } ) {
+        $dies = 1 if $DIES_ITSELF{ $include->module // q{} };
+    }
 
     my @found;
     foreach my $sub ( @{ $ppi->find('PPI::Statement::Sub') || [] } ) {
@@ -176,32 +196,6 @@ sub result_of {
 }
 
 
-sub packages_in {
-    my ($ppi) = @_;
-    return $ppi->find('PPI::Statement::Package') || [];
-}
-
-
-sub package_at {
-    my ( $elem, $packages ) = @_;
-
-    my $package = 'main';
-    foreach my $statement (@$packages) {
-        my $block = first { $_->isa('PPI::Structure::Block') } $statement->schildren;
-        if ($block) {
-            for ( my $up = $elem->parent; $up; $up = $up->parent ) {
-                return $statement->namespace if $up == $block;
-            }
-            next;
-        }
-        my ( $line,    $col )    = @{ $statement->location }[ 0, 1 ];
-        my ( $at_line, $at_col ) = @{ $elem->location }[ 0, 1 ];
-        $package = $statement->namespace if $line < $at_line || ( $line == $at_line && $col < $at_col );
-    }
-    return $package;
-}
-
-
 sub is_dropped {
     my ($word) = @_;
 
@@ -218,11 +212,7 @@ sub is_dropped {
         return 0 if $part->isa('PPI::Token::Operator') && !$SEPARATOR{ $part->content };
     }
 
-    # The last statement of a block passes its value on, unless the block is
-    # that of an if, a loop or the like.
-    my $holder = $statement->parent;
-    return 1 if $statement->snext_sibling || !$holder->isa('PPI::Structure::Block');
-    return $holder->parent && $holder->parent->isa('PPI::Statement::Compound') ? 1 : 0;
+    return passes_value_on($statement) ? 0 : 1;
 }
 
 1;
@@ -239,7 +229,7 @@ Perl::Critic::Policy::ErrorHandling::RequireCheckedIndirectResults - Check the r
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 DESCRIPTION
 
@@ -308,13 +298,34 @@ one reports the results that the other was told to leave alone.
 C<functions> and C<exclude_functions>, as in
 C<InputOutput::RequireCheckedSyscalls>.
 
+Returns a list of two HashRefs, the description of each parameter that
+Perl::Critic reads.
+
+    my @parameters = $policy->supported_parameters;
+
 =head3 default_severity
 
+Medium.
+
+Returns Int, the C<$SEVERITY_MEDIUM> of L<Perl::Critic::Utils>.
+
+    my $severity = $policy->default_severity;
+
 =head3 default_themes
+
+C<bugs> and C<maintenance>.
+
+Returns a list of strings, the names of the themes.
+
+    my @themes = $policy->default_themes;
 
 =head3 applies_to
 
 The whole document, because a call can come before the sub that it calls.
+
+Returns Str, the class C<PPI::Document>.
+
+    my $class = $policy->applies_to;
 
 =head3 initialize_if_enabled
 
@@ -324,7 +335,20 @@ L<Perl::Critic::Distribution>: the package subs whose value is a result, and
 which builtin it comes from, whatever the configuration.  A lexical sub is left
 out, because no other file can call it.
 
+Returns 1, from C<initialize_if_enabled> of L<Perl::Critic::Policy>, so that
+the policy runs.
+
+    my $enabled = $policy->initialize_if_enabled($config);
+
 =head3 violates
+
+One violation for each dropped call of a sub whose value is a result, as
+L</Dropped> says.
+
+Returns a list of Perl::Critic::Violation objects, one for each such call in
+the document.
+
+    my @violations = $policy->violates( $doc, $doc );
 
 =head2 FUNCTIONS
 
@@ -340,23 +364,19 @@ statement, its full name and the builtin, C<eval> for an C<eval> block.  A sub
 that asks C<wantarray> is not one, and a file under C<autodie> or C<Fatal> has
 none but its C<eval> blocks.
 
+Returns a list of ArrayRefs, each of the PPI::Statement::Sub object, the full
+name of the sub as a string, and the name of the builtin.
+
 =head3 result_of
 
 The builtin whose result is the value of a block, or undef: that of a
 C<return> anywhere in it, or of its last statement.  Not a C<return> inside an
 inner sub, which returns from that sub.
 
-=head3 packages_in
+Returns Str, the name of the builtin, or C<eval>.  Returns undef when the value
+of the block is no such result.
 
-The C<package> statements of a document, in order, for C<package_at>.  A
-document is searched once, and not once for each element.
-
-=head3 package_at
-
-    my $package = package_at( $elem, packages_in($ppi) );
-
-The package that an element is in: that of the block of a C<package NAME { }>
-around it, or else that of the last C<package NAME;> before it, or C<main>.
+    my $builtin = result_of( $sub->block );
 
 =head3 is_dropped
 
@@ -364,10 +384,14 @@ Whether a call is a statement of its own, whose result goes nowhere.
 L</Dropped> says when.  A method, a hash key and the name in a sub statement
 never start a plain statement, so they are never dropped calls.
 
+Returns 1 when the call is dropped, and 0 otherwise.
+
+    my $dropped = is_dropped($word);
+
 =head1 BUGS
 
 Please report any bugs or feature requests on the bugtracker website
-L<https://github.com/teodesian/perl-critic-policy-requirecheckedindirectresults/issues>
+L<https://github.com/Troglodyne-Internet-Widgets/perl-critic-policy-requirecheckedindirectresults/issues>
 
 When submitting a bug or request, please include a test-file or a
 patch to an existing test-file that illustrates the bug or desired
@@ -382,6 +406,22 @@ Current Maintainers:
 =item *
 
 George S. Baugh <george@troglodyne.net>
+
+=back
+
+=head1 CONTRIBUTORS
+
+=for stopwords troglodyne-bot troglodyne-robot
+
+=over 4
+
+=item *
+
+troglodyne-bot <troglodyne-bot@users.noreply.github.com>
+
+=item *
+
+troglodyne-robot <trogbot@troglodyne.net>
 
 =back
 

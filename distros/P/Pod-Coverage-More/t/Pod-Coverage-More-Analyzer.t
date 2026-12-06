@@ -14,7 +14,8 @@ use lib "$FindBin::Bin/lib";
 require Analyzed;
 require Signed;
 
-use B ();
+use B               ();
+use Module::Runtime ();
 
 use Pod::Coverage::More::Analyzer;
 
@@ -74,6 +75,12 @@ subtest backend_for => sub {
     is( Pod::Coverage::More::Analyzer::backend_for(5.042004), 'Pod::Coverage::More::Analyzer::Perl5_38', "5.42 is the last of the padsv_store set" );
     is( Pod::Coverage::More::Analyzer::backend_for(5.044),    'Pod::Coverage::More::Analyzer::Perl5_44', "5.44 starts the multiparam set" );
     is( Pod::Coverage::More::Analyzer::backend_for(5.046),    'Pod::Coverage::More::Analyzer::Perl5_44', "later perls fall into the newest set" );
+};
+
+subtest 'every backend compiles on the running perl' => sub {
+    foreach my $backend ( map { $_->[1] } @Pod::Coverage::More::Analyzer::BACKENDS ) {
+        ok( lives { Module::Runtime::require_module($backend) }, "$backend compiles on perl $]" ) or note($@);
+    }
 };
 
 subtest new => sub {

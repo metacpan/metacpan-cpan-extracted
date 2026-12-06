@@ -9,7 +9,7 @@
 #
 # Provenance. The whitespace and multi-character cases are pandas' own, from
 # pandas 3.0.4
-# (/home/con/.pyenv/versions/3.14.2/lib/python3.14/site-packages/pandas),
+# (/home/con/.local/lib/python3.14/site-packages/pandas),
 # tests/io/parser/, each read there with sep=r"\s+" unless noted:
 #
 #   common/test_common_basic.py

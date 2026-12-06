@@ -10,7 +10,7 @@ package Crypt::FNA;
 	use Crypt::FNA::Validation;
 # fine caricamento lib
 
-our $VERSION =  '0.74';
+our $VERSION =  '0.80';
 #use constant PI => 3.141592;
 use constant PI => 3.14159;
 use constant doublePI => PI*2;
@@ -598,7 +598,7 @@ sub _identity {
     my ($options, $initiator) = @_;
     croak 'Expected an options hash' unless ref($options) eq 'HASH';
     for my $name (keys %$options) {
-        croak "Unknown exchange option: $name" unless $name eq 'private_key' || $name eq 'peer_public_key'
+        croak "Unknown exchange option: $name" unless $name eq 'private_key' || $name eq 'peer_public_key' || $name eq 'record_profile'
             || $name eq 'tofu' || $name eq 'passphrase' || ($initiator && $name eq 'directions');
     }
     croak 'Choose exactly one trust policy: peer_public_key or tofu'
@@ -697,18 +697,19 @@ sub _expand {
     return substr($out,0,$length);
 }
 
-# Sample ordered, distinct whole-degree directions without modulo bias.
+# Sample distinct directions on the grid selected by the signed profile.
 sub _angles {
-    my ($seed, $transcript, $rho) = @_;
+    my ($seed, $transcript, $rho, $hundredths) = @_;
+    my $limit = $hundredths ? 36000 : 65520;
     my (@angles, %used);
     for my $page (0 .. 65535) {
         my $bytes = _expand($seed, $transcript, "angles/" . pack('n',$page), 64);
         for my $word (unpack('n*',$bytes)) {
-            next if $word >= 65520;  # 182 * 360
-            my $angle = $word % 360;
+            next if $word >= $limit;
+            my $angle = $hundredths ? $word : $word % 360;
             next if $used{$angle};
             $used{$angle} = 1;
-            push @angles, $angle;
+            push @angles, $hundredths ? $angle / 100 : $angle;
             return \@angles if @angles == $rho;
         }
     }
@@ -750,14 +751,29 @@ sub _pending {
         && defined($state->{role}) && $state->{role} eq $role;
 }
 
+# Both peers choose locally. The signed offer and the transcript cover the
+# profile marker; a network message cannot switch to fixed directions.
+sub _handshake_marker {
+    my ($options) = @_;
+    croak 'Expected an options hash' unless ref($options) eq 'HASH';
+    my $profile = exists $options->{record_profile} ? $options->{record_profile} : 'path';
+    if (defined($profile) && !ref($profile)) {
+        return 'FNA5' if $profile eq 'path';
+        return 'FNA4' if $profile eq 'ratchet';
+        return 'FNA2' if $profile eq 'fixed';
+    }
+    croak 'record_profile must be path, ratchet or fixed';
+}
+
 sub _start {
     croak 'start_exchange expects one options hash' unless @_ == 1;
     my ($options) = @_;
+    my $marker = _handshake_marker($options);
     my ($identity,$pass,$bob,$alice,$trust) = _identity($options,1);
     my $rho = exists($options->{directions}) ? _count($options->{directions}) : _random_count();
     my ($private,$public) = _kem_keypair();
     my $prefix = ($trust ? TOFU_DOMAIN : DOMAIN) . $bob . $alice;
-    my $body = 'FNA2B' . chr($rho) . _random_bytes(32) . $public;
+    my $body = $marker . 'B' . chr($rho) . _random_bytes(32) . $public;
     my $offer = $body . _sign($identity,$pass,$prefix . "offer\0" . $body);
     my $state = bless {role=>'B', private=>$private, prefix=>$prefix, offer=>$offer, peer=>$alice, trust=>$trust},
         'Crypt::FNA::Exchange::Pending';
@@ -775,19 +791,30 @@ sub _keys {
     my $salt = sha256(substr($offer,6,32) . substr($answer_body,5,32));
     my $prk = hmac_sha256($secret, $salt);
     my $rho = ord(substr($offer,5,1));
-    my $seed = _expand($prk,$transcript,'FNA-direzioni-v2',32);
-    my $session = bless {
-        angles => _angles($seed,$transcript,$rho),
-        send_key => _expand($prk,$transcript,"record/$role",32),
-        recv_key => _expand($prk,$transcript,$role eq 'B' ? 'record/A' : 'record/B',32)
-    }, 'Crypt::FNA::Session';
+    my $peer = $role eq 'B' ? 'A' : 'B';
+    my $session = bless { count => $rho }, 'Crypt::FNA::Session';
+    if (substr($offer,0,5) ne 'FNA2B') {
+        my $v = substr($offer,3,1);
+        $session->{send_chain} = _expand($prk,$transcript,"chain/v$v/$role",32);
+        $session->{recv_chain} = _expand($prk,$transcript,"chain/v$v/$peer",32);
+        if ($v eq '5') {
+            require Crypt::FNA::Exchange::Path;
+            $session->{path} = Crypt::FNA::Exchange::Path->new;
+        }
+    } else {
+        my $seed = _expand($prk,$transcript,'FNA-direzioni-v2',32);
+        $session->{angles} = _angles($seed,$transcript,$rho);
+        $session->{send_key} = _expand($prk,$transcript,"record/$role",32);
+        $session->{recv_key} = _expand($prk,$transcript,"record/$peer",32);
+    }
     return ($session, _expand($prk,$transcript,'confirm/A',32), _expand($prk,$transcript,'confirm/B',32));
 }
 
 sub _answer {
     croak 'answer_exchange expects an offer and an options hash' unless @_ == 2;
     my ($offer,$options) = @_;
-    $offer = _frame($offer,'FNA2B',OFFER_BODY_BYTES + SIGNATURE_BYTES);
+    my $marker = _handshake_marker($options);
+    $offer = _frame($offer,$marker . 'B',OFFER_BODY_BYTES + SIGNATURE_BYTES);
     _count(ord(substr($offer,5,1)));
     my ($identity,$pass,$alice,$bob,$trust) = _identity($options,0);
     my $prefix = ($trust ? TOFU_DOMAIN : DOMAIN) . $bob . $alice;
@@ -795,13 +822,13 @@ sub _answer {
     _verify($bob, $prefix . "offer\0" . $offer_body, substr($offer,OFFER_BODY_BYTES));
     my ($secret,$capsule) = _encapsulate(substr($offer_body,-KEM_PUBLIC_BYTES));
     $trust->approve if $trust;
-    my $body = 'FNA2A' . _random_bytes(32) . $capsule;
+    my $body = $marker . 'A' . _random_bytes(32) . $capsule;
     my $transcript = _transcript($prefix,$offer,$body);
     my ($session,$ka,$kb) = _keys($secret,$offer,$body,$transcript,'A');
     my $tag = hmac_sha256($transcript,$ka);
     my $sig = _sign($identity,$pass,DOMAIN . "answer\0" . $transcript . $tag);
     my $reply = $body . $sig . $tag;
-    my $state = bless {role=>'A', expected=>hmac_sha256($transcript,$kb), session=>$session, trust=>$trust},
+    my $state = bless {role=>'A', marker=>$marker, expected=>hmac_sha256($transcript,$kb), session=>$session, trust=>$trust},
         'Crypt::FNA::Exchange::Pending';
     return ($state,$reply);
 }
@@ -810,7 +837,8 @@ sub _finish {
     croak 'finish_exchange expects a private state and an answer' unless @_ == 2;
     my ($state,$reply) = @_;
     _pending($state,'B');
-    $reply = _frame($reply,'FNA2A',REPLY_BODY_BYTES + SIGNATURE_BYTES + 32);
+    my $marker = substr($state->{offer},0,4);
+    $reply = _frame($reply,$marker . 'A',REPLY_BODY_BYTES + SIGNATURE_BYTES + 32);
     my $body = substr($reply,0,REPLY_BODY_BYTES);
     my $offer = $state->{offer};
     my $transcript = _transcript($state->{prefix},$offer,$body);
@@ -828,14 +856,14 @@ sub _finish {
         $trust->approve;
         $trust->commit;
     }
-    return ($session,'FNA2F' . hmac_sha256($transcript,$kb));
+    return ($session,$marker . 'F' . hmac_sha256($transcript,$kb));
 }
 
 sub _confirm {
     croak 'confirm_exchange expects a private state and confirmation' unless @_ == 2;
     my ($state,$wire) = @_;
     _pending($state,'A');
-    $wire = _frame($wire,'FNA2F',37);
+    $wire = _frame($wire,$state->{marker} . 'F',37);
     croak 'Bob key confirmation failed' unless _auth_eq(substr($wire,5),$state->{expected});
     my $session = $state->{session};
     my $trust = $state->{trust};
@@ -851,15 +879,36 @@ use warnings;
 use Carp qw(croak);
 use Digest::SHA qw(hmac_sha256 sha256);
 
-sub direction_count { return scalar @{$_[0]->{angles}} }
+sub direction_count { return $_[0]->{count} }
+
+# Each output has a distinct HMAC label. The session retains only the next
+# chain key for this direction after a record has been sealed or verified.
+sub _record_keys {
+    my ($self,$side) = @_;
+    return ($self->{$side . '_key'}, undef, undef) if exists $self->{angles};
+    my $chain = $self->{$side . '_chain'};
+    my $domain = $self->{path} ? 'FNA5' : 'FNA4';
+    return (hmac_sha256("$domain/auth\0", $chain),
+            hmac_sha256("$domain/angles\0", $chain),
+            hmac_sha256("$domain/next\0", $chain));
+}
+
+sub _record_angles {
+    my ($self,$seed,$header) = @_;
+    return $self->{angles} if exists $self->{angles};
+    return Crypt::FNA::Exchange::_angles($seed,$header,$self->{count},defined $self->{path});
+}
 
 # The geometry instance is private to one operation. All session messages have
 # a 16-byte FNA salt (magic squared), even the empty message.
 sub _geometry {
-    my ($self) = @_;
-    return Crypt::FNA::Exchange::Geometry->new({
-        r=>7, square=>4096, magic=>4, salted=>'true', angle=>[ @{$self->{angles}} ]
+    my ($angles,$origin) = @_;
+    my $class = $origin ? 'Crypt::FNA::Exchange::Path::Geometry' : 'Crypt::FNA::Exchange::Geometry';
+    my $geometry = $class->new({
+        r=>7, square=>4096, magic=>4, salted=>'true', angle=>[ @$angles ]
     });
+    $geometry->{origin} = $origin if $origin;
+    return $geometry;
 }
 
 sub seal_message {
@@ -867,17 +916,27 @@ sub seal_message {
     local $/ = "\n";
     local $\;
     $plain = Crypt::FNA::Exchange::_bytes($plain,'plaintext');
-    # The historical cipher uses the first matching vertex. Only release a
+    my ($key,$seed,$next_chain) = $self->_record_keys('send');
+    my $path = $self->{path};
+    my $origin = $path && $path->{send};
+    my $payload = $path ? $path->wrap($plain) : $plain;
+    my $marker = $path ? 'FNM3' : 'FNM2';
+    # The cipher uses the first matching vertex. Only release a
     # record when that rule recovered every byte locally, including the salt.
-    for (1 .. 8) {
-        my $encoder = $self->_geometry();
-        my @coordinates = $encoder->encrypt_scalar($plain);
-        croak 'FNA encryption failed' unless @coordinates == 2*(length($plain)+16);
-        my $body = 'FNAM1' . join("\n",@coordinates) . "\n";
-        my $decoded = $self->_geometry()->_recover(@coordinates);
-        next unless defined($decoded) && $decoded eq $encoder->{record_salt} . $plain;
-        my $check = hmac_sha256("plain\0" . sha256($body) . $plain,$self->{send_key});
-        return $body . $check . hmac_sha256("wire\0" . $body . $check,$self->{send_key});
+    for my $attempt (0 .. 7) {
+        my $header = defined($seed) ? $marker . chr($attempt) : 'FNAM1';
+        my $angles = $self->_record_angles($seed,$header);
+        my $encoder = _geometry($angles,$origin);
+        my @coordinates = $encoder->encrypt_scalar($payload);
+        croak 'FNA encryption failed' unless @coordinates == 2*(length($payload)+16);
+        my $body = $header . join("\n",@coordinates) . "\n";
+        my $decoded = _geometry($angles,$origin)->_recover(@coordinates);
+        next unless defined($decoded) && $decoded eq $encoder->{record_salt} . $payload;
+        my $check = hmac_sha256("plain\0" . sha256($body) . ($path ? $decoded : $plain),$key);
+        my $wire = $body . $check . hmac_sha256("wire\0" . $body . $check,$key);
+        $path->sent($decoded,@coordinates[-2,-1]) if $path;
+        $self->{send_chain} = $next_chain if defined $next_chain;
+        return $wire;
     }
     croak 'FNA could not produce an unambiguous record after eight fresh salts';
 }
@@ -887,11 +946,16 @@ sub open_message {
     local $/ = "\n";
     local $\;
     $wire = Crypt::FNA::Exchange::_bytes($wire,'record');
-    croak 'Invalid FNA record' if length($wire) < 70 || substr($wire,0,5) ne 'FNAM1';
+    my $header = substr($wire,0,5);
+    my $path = $self->{path};
+    my $marker = $path ? 'FNM3' : 'FNM2';
+    croak 'Invalid FNA record' unless length($wire) >= 70 &&
+        (exists($self->{angles}) ? $header eq 'FNAM1' : $header =~ /\A\Q$marker\E[\x00-\x07]\z/);
+    my ($key,$seed,$next_chain) = $self->_record_keys('recv');
     my $authenticated = substr($wire,0,-32);
     my $tag = substr($wire,-32);
     croak 'FNA record authentication failed'
-        unless Crypt::FNA::Exchange::_auth_eq($tag,hmac_sha256("wire\0" . $authenticated,$self->{recv_key}));
+        unless Crypt::FNA::Exchange::_auth_eq($tag,hmac_sha256("wire\0" . $authenticated,$key));
     my $body = substr($authenticated,0,-32);
     my $text = substr($body,5);
     croak 'Invalid coordinates' unless substr($text,-1) eq "\n";
@@ -902,11 +966,14 @@ sub open_message {
     for (@coordinates) {
         croak 'Invalid coordinate' unless /\A-?\d+(?:\.\d+)?(?:[Ee][+-]?\d+)?\z/;
     }
-    my $decoded = $self->_geometry()->_recover(@coordinates);
+    my $angles = $self->_record_angles($seed,$header);
+    my $decoded = _geometry($angles,$path && $path->{recv})->_recover(@coordinates);
     croak 'Incompatible FNA geometry' unless defined($decoded) && length($decoded) == @coordinates/2;
     my $plain = substr($decoded,16);
-    my $check = hmac_sha256("plain\0" . sha256($body) . $plain,$self->{recv_key});
+    my $check = hmac_sha256("plain\0" . sha256($body) . ($path ? $decoded : $plain),$key);
     croak 'Incompatible FNA plaintext' unless Crypt::FNA::Exchange::_auth_eq(substr($authenticated,-32),$check);
+    $plain = $path->received($decoded,@coordinates[-2,-1]) if $path;
+    $self->{recv_chain} = $next_chain if defined $next_chain;
     return $plain;
 }
 
@@ -940,7 +1007,7 @@ sub crypt_fract {
     return ($x,$y,$start+$count);
 }
 
-# Decrypt the entire historical path first, so both the salt and length can
+# Decrypt the entire FNA path first, so both the salt and length can
 # be checked. This changes only the local decoder's prefix-discard setting.
 sub _recover {
     my ($self,@coordinates) = @_;
@@ -958,17 +1025,17 @@ package Crypt::FNA;
 
 =head1 NAME
 
-Crypt::FNA - Fractal Numerical Algorithm with authenticated key exchange
+Crypt::FNA - Fractal Numerical Algorithm with authenticated post-quantum key exchange
 
 =head1 VERSION
 
-0.74
+0.80
 
 =head1 SYNOPSIS
 
     use strict;
     use warnings;
-    use Crypt::FNA 0.74;
+    use Crypt::FNA 0.80;
 
     # Bob. Keep $pending_b locally and send $offer to Alice.
     my ($pending_b, $offer) = Crypt::FNA->start_exchange({
@@ -994,34 +1061,33 @@ Crypt::FNA - Fractal Numerical Algorithm with authenticated key exchange
 
 =head1 DESCRIPTION
 
-The Fractal Numerical Algorithm (FNA) maps a byte to a point on a curve.
-The byte value determines how many segments to follow from the preceding
-point. The order of the initial directions determines the shape of the
-curve. The historical C<new> interface lets callers set those directions
-and read or write the resulting coordinates.
+The symmetric Fractal Numerical Algorithm (FNA) encrypts messages and
+binary files as coordinates. Each byte determines how many segments to
+follow from the previous point. The ordered list of initial directions
+determines the shape of the curve. The same geometry also provides file
+and scalar digests through C<mac> and C<mac_scalar>. Applications using
+the standalone C<new> interface supply their own directions.
 
-Version 0.72 adds a way for two peers to agree on directions without
-sending the angles. Bob creates a fresh ML-KEM-768 key pair. Alice
-encapsulates a shared secret to Bob's public key and returns the capsule.
-Each side authenticates the exchange using a long-lived ML-DSA-65
-identity. Both derive the same ordered list of directions and separate
-keys for confirmation and for authenticating records in each direction.
-Each peer contributes 32 bytes of fresh public salt to the exchange.
-Every session message also uses its own 16-byte random salt.
+The asymmetric, post-quantum part establishes a shared session secret.
+Bob generates an ephemeral ML-KEM-768 key pair. Alice encapsulates a
+secret to Bob's public key and sends him the capsule. Both peers sign
+their handshake messages with persistent ML-DSA-65 identities and
+contribute 32 bytes of fresh public salt each. They authenticate the peer
+using a verified public PEM or trust on first use (TOFU).
 
-Version 0.73 adds mutual trust on first use (TOFU). Each peer transmits
-its public identity key, proves possession of the matching private key
-and checks a local record for the intended contact. A new identity needs
-explicit approval. Later connections compare the fingerprint with that
-record before accepting the peer.
+Version 0.80 derives a fresh base on a 0.01-degree grid and continues
+from the preceding vertex for each sender. Each message carries a fresh
+16-byte salt, a variable-width random magic number, and an encrypted
+request for the width to use in the peer's next reply. Alice and Bob
+keep separate paths and key chains for the two sending directions.
 
 =head1 HANDSHAKE CLASS METHODS
 
 Pass each wire message as a complete byte string. The application
 supplies transport and framing. Configure exactly one trust policy on
-each side. C<peer_public_key> selects the pre-provisioned 0.72 protocol.
-C<tofu> selects the 0.73 protocol below. Both peers must select the same
-policy. A protocol or identity mismatch raises an exception.
+each side. C<peer_public_key> selects a verified public PEM and C<tofu>
+selects trust on first use. Both peers must select the same trust policy
+and record profile. A mismatch raises an exception during the handshake.
 
 =head2 identity_hello
 
@@ -1058,13 +1124,13 @@ Required. Local filename of the caller's ML-DSA-65 private key in PEM format.
 
 =item C<peer_public_key>
 
-For pre-provisioned v2 sessions, supply the local filename of the expected
+For pre-provisioned sessions, supply the local filename of the expected
 peer's verified ML-DSA-65 public key in PEM format. The two identities
 must be distinct.
 
 =item C<tofu>
 
-For 0.73 TOFU sessions, supply a hash reference. For example, after both
+For TOFU sessions, supply a hash reference. For example, after both
 announcements have been exchanged Bob calls the following code. The
 application implements C<ask_user> and returns true only on approval.
 
@@ -1105,7 +1171,18 @@ can be used without this option.
 
 Optional for Bob. An integer from 4 through 32. Omitting it draws the
 count uniformly from that interval. The signed offer discloses the count.
-The peers derive the ordered, distinct whole-degree angles locally.
+The peers derive the ordered, distinct angles locally. The default
+profile samples hundredths of a degree.
+
+=item C<record_profile>
+
+Optional on both peers. C<path> is the 0.80 default. Select C<ratchet>
+on a 0.80 endpoint to use the 0.75 record protocol with whole-degree
+angles and an origin reset at each record. Select C<fixed> to reach a 0.74 peer,
+or with a 0.72 peer using verified public PEMs. This uses the earlier
+session-wide direction list and authentication keys. Both endpoints
+choose the profile locally. An incompatible offer terminates the
+handshake. Existing identity PEMs and TOFU pins work with all three profiles.
 
 =back
 
@@ -1114,7 +1191,7 @@ The peers derive the ordered, distinct whole-degree angles locally.
     my ($pending_a, $reply) = Crypt::FNA->answer_exchange($offer, \%options);
 
 Called by Alice in list context. Accepts C<private_key>, either trust policy
-and, when needed, C<passphrase>. Verifies Bob's signature, validates his
+and the optional C<record_profile> and C<passphrase>. Verifies Bob's signature, validates his
 ephemeral public key, encapsulates a fresh shared secret and adds Alice's
 salt, signature and key confirmation. Send the 4,466-byte reply to Bob.
 Retain the pending object until Bob's final confirmation arrives.
@@ -1147,11 +1224,89 @@ C<finish_exchange> and C<confirm_exchange> return C<Crypt::FNA::Session>
 objects. For textual data, encode to octets before sealing and decode
 after opening, for example with L<Encode>.
 
+=head2 Per-message directions and continuous paths
+
+For the default profile, the signed offer, reply and final confirmation
+start with C<FNA5B>, C<FNA5A> and C<FNA5F>. The trust-policy prefixes,
+TOFU identity announcements, field sizes and key-confirmation rules are
+the same as in 0.74. The offer marker is covered by Bob's signature.
+Both the offer and the reply body are bound into the confirmed transcript.
+
+The existing transcript-bound HKDF-SHA256 schedule derives two 32-byte
+chain keys with the labels C<chain/v5/A> and C<chain/v5/B>, selected by
+sender. For a chain key C<K>, each peer computes the following outputs.
+C<\0> denotes one NUL byte and the first argument below is the HMAC key.
+
+    auth_key   = HMAC-SHA256(K, "FNA5/auth\0")
+    angle_seed = HMAC-SHA256(K, "FNA5/angles\0")
+    next_chain = HMAC-SHA256(K, "FNA5/next\0")
+
+The five-byte record header contains ASCII C<FNM3> and a one-byte
+attempt number (0 through 7). To derive the angles, use the existing
+HKDF-Expand routine with C<angle_seed> as the key. Its info is the v2
+domain (including its trailing NUL), ASCII C<angles/>, the two-byte
+big-endian page number starting at zero, one NUL byte and the five-byte
+header. From each 64-byte page, read unsigned big-endian 16-bit words.
+Keep words below 36000 and discard duplicates. Divide each accepted
+integer by 100 to obtain degrees from 0.00 through 359.99, stopping at
+the negotiated count. A base may contain both integer and fractional angles.
+
+The set of possible lists for a given count is finite. Deriving a list
+for every message does not guarantee global uniqueness.
+
+Each direction starts at segment index 0 and coordinates (512, 512).
+Record i+1 starts at the final index and coordinates of record i for
+that sender. Its new base determines subsequent headings at those absolute
+indices. Each protected octet b advances b+5 segments. After a successful
+record, both peers add the sum of those steps to the index and retain the
+last coordinate pair. Start a new session before exceeding index 2^48-1.
+The index and coordinates continue across records, while the per-record
+heading cache is discarded. Each direction can progress independently.
+
+=head2 Encrypted magic length
+
+The complete protected byte string has the following layout.
+
+    P = salt[16] || uint8(L) || magic[L] || payload || 0x7c || ASCII(NN)
+
+Here C<||> denotes concatenation and C<0x7c> is a literal pipe byte. L is the unsigned
+current-width byte, from 16 through 64. The magic number is a fresh
+fixed-width binary string of L bytes and may contain leading zeroes. It
+contributes to the FNA walk before the application bytes. The geometric
+C<magic> parameter retains its value of 4. The last three bytes, for
+example C<|32>, ask the receiver to use 32 magic bytes in its next send.
+Their position is counted from the end. Binary payloads may contain NULs,
+pipes, and any apparent trailer. C<open_message> returns only the
+application bytes.
+
+A verified request applies to the next successfully sealed outgoing
+record. If several arrive first, the latest replaces the previous one.
+In the absence of a pending request, the sender chooses a width uniformly
+from 16 to 64, excluding its own last sent width if present. A new
+advertised width excludes the current send width and the last received
+width when known. The encrypted current-width byte also allows the peers
+to parse messages that crossed in transit. Equal payloads can yield
+different vertex counts. The finite range allows counts to recur.
+
+The sender checks the entire salted envelope by local decoding. An
+ambiguous path retries at the same starting cursor with the same envelope,
+fresh salt and a new base, up to eight attempts. Let B be the header
+followed by the LF-terminated decimal coordinates, P the full protected
+byte string including its salt, and A the record's authentication key.
+
+    inner = HMAC-SHA256(A, "plain\0" || SHA256(B) || P)
+    outer = HMAC-SHA256(A, "wire\0"  || B || inner)
+    wire  = B || inner || outer
+
+The receiver verifies the outer tag before walking the curve. Only a
+fully authenticated, well-formed envelope updates the receiving cursor,
+chain and pending length. Delivery must be ordered within each direction.
+
 =head2 direction_count
 
     my $n = $session->direction_count;
 
-Returns the negotiated number of FNA directions, an integer from 4 through 32.
+Returns the negotiated number of FNA directions per record, from 4 through 32.
 
 =head2 seal_message
 
@@ -1162,7 +1317,10 @@ including an empty string. Prepends a fresh 16-byte random salt, computes
 the FNA coordinates and verifies that the local decoder recovers the salt
 and every input byte. If rounded coordinates are ambiguous, retries with
 fresh salt. Throws an exception after eight unsuccessful attempts.
-Authenticates the record with the key for the sending direction.
+The default profile authenticates the record with its per-message key.
+Serialize calls for each sending stream and send the resulting bytes
+once, in order. If a transport write is partial, continue writing the
+same record.
 
 =head2 open_message
 
@@ -1171,14 +1329,17 @@ Authenticates the record with the key for the sending direction.
 Verifies the incoming record's HMAC before parsing its coordinates.
 Checks the recovered plaintext against a second tag, removes the salt
 and returns the original byte string. A peer's record must be opened
-with the receiving session for that exchange. Use an exception handler
-to distinguish failure from a valid empty message.
+with the receiving session for that exchange. The default profile
+requires in-order delivery. A duplicate, a future record or a failed
+authentication leaves the receiving chain at the same step. Resume with
+the expected record or establish a new session if it was lost. Use an
+exception handler to distinguish failure from a valid empty message.
 
     my $plain;
     my $ok = eval { $plain = $session->open_message($record); 1 };
     die "Record rejected: $@" unless $ok;
 
-=head1 HISTORICAL FNA INTERFACE
+=head1 SYMMETRIC FNA AND DIGEST METHODS
 
 =head2 new
 
@@ -1213,7 +1374,7 @@ from 1 through 9. The default is 3.
 
 =item C<salted>
 
-Use the lowercase strings C<'true'> and C<'false'>. The historical default
+Use the lowercase strings C<'true'> and C<'false'>. The default
 is C<'false'>. Setting C<'true'> adds C<magic ** 2> random decimal digits
 before processing the payload. Session methods always apply their own salt.
 
@@ -1224,7 +1385,7 @@ The defaults are white C<[255, 255, 255]> and black C<[0, 0, 0]>.
 
 =item C<message>
 
-Returns an array reference containing the historical validation and file
+Returns an array reference containing validation and file
 diagnostics. Some successful operations leave an empty-string entry.
 A numeric zero is a diagnostic code. Filter by length to retain it.
 
@@ -1243,7 +1404,7 @@ byte, one coordinate per line. Salting adds coordinate pairs for its prefix.
 
     $fna->decrypt_file($coordinates_path, $output_path);
 
-Reconstructs bytes from a historical coordinate file using the same
+Reconstructs bytes from an FNA coordinate file using the same
 geometry and salting settings. Writes binary output. Use separate input
 and output paths for both file methods.
 
@@ -1265,7 +1426,7 @@ the recovered byte string.
 
     my $fingerprint = $fna->mac($input_path);
 
-Computes the historical file fingerprint with salting disabled. The method
+Computes the FNA file digest with salting disabled. The method
 uses L<Tie::File> and writes a temporary coordinate file at the input path
 with the literal suffix C<fna> appended. It overwrites that path and
 removes it on success. Choose an input path whose sibling is free.
@@ -1276,7 +1437,7 @@ decimal points and minus signs.
 
     my $fingerprint = $fna->mac_scalar($octets);
 
-Computes the historical scalar fingerprint with salting disabled. It
+Computes the FNA scalar digest with salting disabled. It
 concatenates the last X and Y coordinates and removes decimal points.
 C<mac> and C<mac_scalar> use different serializations. Both are geometric
 fingerprints. Session integrity uses HMAC-SHA256.
@@ -1309,10 +1470,10 @@ angles to radians. C<init_geometry> computes the starting coordinates and
 segment length. C<evaluate_this_angle> combines the two headings.
 C<evaluate_this_coords> advances the point using cosine and sine.
 C<crypt_fract> walks a specified number of segments. C<calc_limit>
-controls the historical angle cache. C<make_salt> supplies the prefix
-when historical salting is enabled.
+controls the angle cache. C<make_salt> supplies the prefix
+when salting is enabled.
 
-C<PI> is 3.14159. C<doublePI> is twice this value. The historical
+C<PI> is 3.14159. C<doublePI> is twice this value. The
 C<float> constant is 5, the number of decimal places retained by
 C<round>. Despite its name, C<round> truncates toward zero. C<mod>
 takes the signed remainder in radians relative to C<doublePI> and
@@ -1331,7 +1492,7 @@ The handshake and session methods throw exceptions for invalid arguments,
 unusable keys, failed signatures or confirmations, invalid records and
 OpenSSL errors. A pending object can be consumed only once.
 
-Historical methods report the following diagnostic codes through C<message>.
+The symmetric FNA methods report the following diagnostic codes through C<message>.
 
     0          Invalid curve order
     2          Invalid square side length
@@ -1354,31 +1515,39 @@ validator does not emit those codes.
 
 For this release use the C<openssl> CLI, version 3.5.10 or a later compatible release, with
 ML-KEM-768 and ML-DSA-65 enabled on a POSIX system providing F</dev/stdin>
-and F</dev/stdout>. Historical salted encryption uses C<openssl rand>.
+and F</dev/stdout>. Standalone salted encryption uses C<openssl rand>.
 The TCP examples also require L<IO::Socket::IP>.
 
 F<examples/alice.pl> listens and F<examples/bob.pl> connects. Their guide
 in F<examples/README.md> shows how to generate identities and run both
-terminals. F<Guida_FNA_0.74_TOFU.md> gives the installation instructions
+terminals. F<Guida_FNA_0.80_TOFU.md> gives the installation instructions
 in Italian, the TCP message order and the trust-store format.
-F<esempio_scambio.pl> demonstrates pre-provisioned v2 in one process.
+F<esempio_scambio.pl> demonstrates the default profile with verified PEMs in one process.
 F<Procedura_scambio_FNA_0.72.md> describes the original v2 byte layout.
 
 =head1 SECURITY CONSIDERATIONS
 
 ML-KEM-768 and ML-DSA-65 are standardized primitives. The FNA handshake
 and geometric cipher are experimental. The confidentiality of FNA's
-coordinate stream has no established security proof. Record size reveals
-the payload length through the number of coordinate pairs. Session records
-carry authentication tags but have no built-in sequence counter. If order
-or replay matters, authenticate and check sequence numbers at the
-application layer, as the bundled chat does.
+coordinate stream has no established security proof. A path record for n
+application bytes contains n+20+L coordinate pairs. The observed count
+therefore bounds the application length within a window of 49 possibilities
+or fewer. Earlier profiles use n+16 pairs. The FNA digests
+are geometric fingerprints with no established collision-resistance bound.
+
+The ratchet consumes each message key once per direction. A path session
+retains the current chain keys, direction count, cursors and magic-width
+state between records. Perl does not guarantee secure erasure of discarded scalars.
+Disclosure of the current chain key permits derivation of future keys
+in that direction. A fresh authenticated exchange is required to recover
+after a compromise of session state, once the endpoints are trustworthy.
+The fixed profile relies on application sequence checks to reject replays,
+as implemented in the bundled chat.
 
 An active intermediary at first contact can substitute an identity
 if the operator trusts it without an independent fingerprint check.
 Protect private PEMs and the local trust directory. Use the same peer ID
-on reconnection. Verify intended key changes out of band. Protocol v2
-remains available with pre-provisioned ML-DSA-65 identities.
+on reconnection. Verify intended key changes out of band.
 
 =head1 SEE ALSO
 

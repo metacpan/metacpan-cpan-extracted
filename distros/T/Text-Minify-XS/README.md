@@ -17,14 +17,16 @@ whitespace from multi-line text.
 
 # RECENT CHANGES
 
-Changes for version v0.7.9 (2026-04-27)
+Changes for version v0.7.10 (2026-12-06)
 
-- Enhancements
-    - Improved XS.xs by using appropriate isSPACE variants.
+- Security
+    - Fixed out-of-memory error when minifying an number, reference or blessed object. (CVE-2026-145760)
+    - Fixed incomplete handling of malformed UTF-8 when caller has utf8 warnings disabled. (CVE-2026-136756)
 - Documentation
-    - Updated contact email address.
-- Tests
-    - Moved more author tests into xt.
+    - Removed CONTRIBUTING.md due to changes in AI policies.
+    - Added AI\_POLICY.md.
+- Toolchain
+    - Releases signed with sigstore.
 
 See the `Changes` file for more details.
 

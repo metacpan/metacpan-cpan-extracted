@@ -9,10 +9,10 @@
 #  GPL
 #
 ##############################################################################
+# install test, no forking: the forking tests are in tt/t1-data-tools-process-fork.pl
 use strict;
 use lib 'lib', '../lib';
 use Test::More;
-use POSIX qw( WNOHANG );
 use File::Temp qw( tempdir );
 use Cwd;
 use Data::Tools;
@@ -22,19 +22,7 @@ ok( defined $Data::Tools::Process::VERSION, 'Data::Tools::Process loaded' );
 
 my $TMP = tempdir( 'data-tools-t5-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
 
-##############################################################################
-# fork_exec_cmd()
-##############################################################################
-
-my $marker = "$TMP/forked.txt";
-my $pid = fork_exec_cmd( "echo forked > '$marker'" );
-
-ok( defined $pid, 'fork_exec_cmd() returns a pid' );
-cmp_ok( $pid, '>', 0, 'fork_exec_cmd() returns the child pid to the parent' );
-
-is( waitpid( $pid, 0 ), $pid, 'fork_exec_cmd() child is reapable' );
-is( $?, 0, 'fork_exec_cmd() child exited cleanly' );
-is( file_load( $marker ), "forked\n", 'fork_exec_cmd() actually ran the command' );
+ok( defined &Data::Tools::Process::fork_exec_cmd, 'fork_exec_cmd() is available (forking test in tt/)' );
 
 ##############################################################################
 # pidfile_create() / pidfile_remove()
@@ -61,10 +49,8 @@ pidfile_remove( $DEEP );
 # stale pidfile handling
 ##############################################################################
 
-# find a pid that is (almost certainly) not running: fork, reap, reuse its pid
-my $dead = fork();
-if( $dead == 0 ) { exit 0 }
-waitpid( $dead, 0 );
+# a pid above any system pid limit is never running (no fork needed)
+my $dead = 99_999_999;
 
 file_save( $PIDFILE, $dead );
 is( pidfile_create( $PIDFILE ), $dead,
@@ -81,6 +67,23 @@ file_save( $PIDFILE, 'not a pid' );
 is( pidfile_create( $PIDFILE ), undef, 'pidfile_create() replaces a pidfile without a valid pid' );
 pidfile_remove( $PIDFILE );
 
+# a running process of another user (kill() fails with EPERM) is not stale,
+# pid 1 always runs, as root kill() succeeds and it is running too
+file_save( $PIDFILE, 1 );
+is( pidfile_create( $PIDFILE, STALE_CHECK => 1 ), 1, 'pidfile_create() with STALE_CHECK does not take over a pidfile of a running process of another user' );
+unlink( $PIDFILE );
+
+# an unreadable pidfile is never taken over
+SKIP:
+  {
+  file_save( $PIDFILE, $$ );
+  chmod( 0000, $PIDFILE );
+  skip( 'pidfile is still readable (running as root?)', 1 ) if open( my $fh, '<', $PIDFILE );
+  is( pidfile_create( $PIDFILE, STALE_CHECK => 1 ), -1, 'pidfile_create() returns -1 for an unreadable pidfile' );
+  }
+chmod( 0600, $PIDFILE );
+unlink( $PIDFILE );
+
 ##############################################################################
 # pidfile_kill_and_remove()
 ##############################################################################
@@ -88,33 +91,21 @@ pidfile_remove( $PIDFILE );
 is( pidfile_kill_and_remove( "$TMP/no-such.pid" ), undef,
     'pidfile_kill_and_remove() returns undef for a missing pidfile' );
 
-my $child = fork();
-if( $child == 0 )
-  {
-  $SIG{ 'TERM' } = sub { exit 0 };
-  sleep 30;
-  exit 0;
-  }
-
-file_save( $PIDFILE, $child );
-is( pidfile_kill_and_remove( $PIDFILE, 15 ), 1, 'pidfile_kill_and_remove() returns 1' );
+# signal 0 to a pid which never runs: no process is touched, no fork
+file_save( $PIDFILE, $dead );
+is( pidfile_kill_and_remove( $PIDFILE, 0 ), 1, 'pidfile_kill_and_remove() returns 1' );
 ok( ! -e $PIDFILE, 'pidfile_kill_and_remove() removed the pidfile' );
 
-# give the child a moment to act on the signal
-my $reaped;
-for ( 1 .. 50 )
-  {
-  $reaped = waitpid( $child, WNOHANG );
-  last if $reaped == $child;
-  select( undef, undef, undef, 0.1 );
-  }
-is( $reaped, $child, 'pidfile_kill_and_remove() signalled the process in the pidfile' );
+file_save( $PIDFILE, 'not a pid' );
+is( pidfile_kill_and_remove( $PIDFILE ), undef, 'pidfile_kill_and_remove() returns undef for a pidfile without a valid pid' );
+unlink( $PIDFILE );
 
 ##############################################################################
 # path_gone() / cwd_gone()
 ##############################################################################
 
 ok( ! path_gone( $TMP ),            'path_gone() is false for existing directory' );
+my $marker = "$TMP/file.txt"; file_save( $marker, 1 );
 ok( ! path_gone( $marker ),         'path_gone() is false for existing file' );
 ok(   path_gone( "$TMP/no-such" ),  'path_gone() is true for missing path' );
 ok( ! cwd_gone(),                   'cwd_gone() is false for existing current directory' );

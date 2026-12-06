@@ -1,0 +1,25 @@
+Lingua-RU-WER
+=============
+
+Word and character error rate (WER, CER) for Russian speech transcripts: a reference text checked
+by a person is aligned word by word with the output of a speech recognition system. Pure Perl, core
+modules only. The documentation (in Russian) is in the module itself: perldoc Lingua::RU::WER
+
+INSTALLATION
+
+    cpanm Lingua::RU::WER
+
+or by hand:
+
+    perl Makefile.PL
+    make
+    make test
+    make install
+
+The distribution also installs the wer-cer-ru command:
+
+    wer-cer-ru etalon.txt raspoznano.txt --json
+
+LICENSE
+
+MIT, see the LICENSE file.

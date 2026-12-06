@@ -38,7 +38,7 @@
 # distribution root and copy what it prints into the tables below.
 #
 # Provenance, pandas 3.0.4
-# (/home/con/.pyenv/versions/3.14.2/lib/python3.14/site-packages/pandas),
+# (/home/con/.local/lib/python3.14/site-packages/pandas),
 # tests/io/parser/:
 #
 #   test_header.py: test_no_header (both parameters),

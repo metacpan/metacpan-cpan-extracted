@@ -1,0 +1,5 @@
+#!include_default
+# build products (see .gitignore)
+^VCardFast\.(bs|c|o)$
+^vparse\.o$
+^Text-VCardFast-[\d.]+(\.tar\.gz)?$

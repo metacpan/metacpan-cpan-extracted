@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 
-use Capture::Tiny qw( capture_merged );
+use Capture::Tiny 0.50 qw( capture_merged );
 use Code::TidyAll;
 use Path::Class qw( dir );
 use Test::More;
@@ -40,8 +40,8 @@ sub test {
 1;
 EOF
 
-    my $result
-        = _test_file( $module, qr/\$unused is used once in &Bad::test/ );
+    my $result =
+      _test_file( $module, qr/\$unused is used once in &Bad::test/ );
     ok( $result->error, 'result is an error' );
 };
 

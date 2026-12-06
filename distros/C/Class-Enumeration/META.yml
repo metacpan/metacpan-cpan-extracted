@@ -11,7 +11,6 @@ build_requires:
   Test2::Require::ReleaseTesting: '0'
   Test2::V1: '0'
   Test::API: '0'
-  Test::Fatal: '<= 0.017'
   Test::Warn: '0'
   constant: '0'
   parent: '0'
@@ -39,10 +38,10 @@ no_index:
 provides:
   Class::Enumeration:
     file: lib/Class/Enumeration.pm
-    version: v1.3.2
+    version: v2.0.0
   Class::Enumeration::Builder:
     file: lib/Class/Enumeration/Builder.pm
-    version: v1.3.2
+    version: v2.0.0
 requires:
   Scalar::Util: '0'
   Sub::Util: '1.40'
@@ -54,5 +53,5 @@ requires:
 resources:
   bugtracker: https://codeberg.org/XSven/Class-Enumeration/issues
   repository: https://codeberg.org/XSven/Class-Enumeration.git
-version: v1.3.2
+version: v2.0.0
 x_serialization_backend: 'CPAN::Meta::YAML version 0.011'

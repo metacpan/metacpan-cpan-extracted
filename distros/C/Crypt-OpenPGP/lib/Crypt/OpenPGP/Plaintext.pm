@@ -2,7 +2,7 @@ package Crypt::OpenPGP::Plaintext;
 use strict;
 use warnings;
 
-our $VERSION = '1.21'; # VERSION
+our $VERSION = '1.22'; # VERSION
 
 use Crypt::OpenPGP::Buffer;
 use parent qw( Crypt::OpenPGP::ErrorHandler );

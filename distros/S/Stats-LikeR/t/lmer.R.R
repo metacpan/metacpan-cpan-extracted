@@ -37,7 +37,7 @@ write.csv(P, "t/Penicillin.csv", row.names = FALSE)
 Pa <- Pastes; Pa$batch <- as.character(Pa$batch); Pa$cask <- as.character(Pa$cask)
 Pa <- Pa[, c("strength", "batch", "cask")]
 write.csv(Pa, "t/Pastes.csv", row.names = FALSE)
-smdir <- "/home/con/.pyenv/versions/3.14.2/lib/python3.14/site-packages/statsmodels/regression/tests/results"
+smdir <- "/home/con/.local/lib/python3.14/site-packages/statsmodels/regression/tests/results"
 for (i in 0:11) file.copy(file.path(smdir, sprintf("lme%02d.csv", i)), sprintf("t/lme%02d.csv", i), overwrite = TRUE)
 S <- read.csv("t/sleepstudy.csv"); P <- read.csv("t/Penicillin.csv"); Pa <- read.csv("t/Pastes.csv")
 

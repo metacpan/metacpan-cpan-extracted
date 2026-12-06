@@ -17,7 +17,7 @@ use lib "$FindBin::Bin/../lib";
 use File::Temp qw(tempdir);
 use Path::Tiny qw(path);
 use JSON::MaybeXS ();
-use YAML::XS ();
+use YAML::PP ();
 
 use_ok('Kubernetes::REST::Kubeconfig');
 
@@ -69,7 +69,7 @@ PERL
 sub api_for {
     my (%exec) = @_;
     my $config = "$tmpdir/kubeconfig";
-    YAML::XS::DumpFile($config, {
+    YAML::PP::DumpFile($config, {
         apiVersion => 'v1',
         kind => 'Config',
         'current-context' => 'ctx',

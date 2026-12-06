@@ -36,7 +36,7 @@
 #
 # The two tables are generated, and the generators are committed next to this
 # file: `Rscript t/agg.R.pandas.R` and
-# `/home/con/.pyenv/versions/3.14.2/bin/python t/agg.R.pandas.py` print the Perl
+# `/usr/bin/python3 t/agg.R.pandas.py` print the Perl
 # literals to paste back over the BEGIN/END GENERATED blocks below.  The test
 # itself never runs R or python and never needs either installed.  What each
 # generator normalises -- NA keys kept as groups, pandas' and R's reducer names

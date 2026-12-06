@@ -1,12 +1,13 @@
 package Kubernetes::REST::AuthExec;
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 # ABSTRACT: Bearer token from an exec credential plugin, run again before it expires
 use Moo;
 use Carp qw(carp croak);
 use File::Temp ();
 use POSIX ();
 use Time::Local qw(timegm);
-use YAML::XS ();
+use JSON::MaybeXS ();
+use Kubernetes::REST::Kubeconfig::YAML;
 use namespace::clean;
 
 
@@ -50,6 +51,21 @@ has _expires => (
     init_arg => undef,
 );
 
+# The plugin's output: an ExecCredential. Real plugins print it as JSON, but
+# client-go decodes it with codecs.UniversalDecoder (plugin/pkg/client/auth/
+# exec/exec.go), which tries the JSON serializer on JSON and falls back to
+# the YAML one for anything else - so does this (k88). JSON is decoded from
+# the bytes the plugin wrote, as UTF-8; YAML goes through the kubeconfig's
+# reader, which keeps plain scalars as their text.
+has _json => (
+    is => 'lazy',
+    init_arg => undef,
+);
+
+sub _build__json { JSON::MaybeXS->new(utf8 => 1) }
+
+sub _yaml_class { 'Kubernetes::REST::Kubeconfig::YAML' }
+
 sub BUILD {
     my ($self) = @_;
     # The first run is fatal: nothing to fall back on yet.
@@ -71,7 +87,7 @@ sub token {
 
 sub _refresh {
     my ($self) = @_;
-    my $cred = YAML::XS::Load($self->_run_plugin);
+    my $cred = $self->_decode_credential($self->_run_plugin);
     my $status = ref $cred eq 'HASH' ? ($cred->{status} // {}) : {};
 
     my $token = $status->{token};
@@ -84,6 +100,18 @@ sub _refresh {
     $self->_token($token);
     $self->_expires($self->_parse_timestamp($status->{expirationTimestamp}));
     return $token;
+}
+
+# JSON first, then YAML, the order client-go's recognizing decoder takes.
+# The JSON decoder's own message is not passed on: it quotes the output, and
+# output that is not JSON may well be a bare token.
+sub _decode_credential {
+    my ($self, $output) = @_;
+    my $cred;
+    return $cred if eval { $cred = $self->_json->decode($output); 1 };
+    my ($error, $doc) = $self->_yaml_class->first_document($output);
+    croak 'exec credential output is neither JSON nor YAML: it '.$error if defined $error;
+    return $doc;
 }
 
 # RFC3339: Z or +-hh:mm, optional fraction. Unparseable counts as no expiry.
@@ -236,7 +264,7 @@ Kubernetes::REST::AuthExec - Bearer token from an exec credential plugin, run ag
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
@@ -257,8 +285,11 @@ version 1.113
 Authentication credentials from a kubeconfig C<exec> block (kubectl's
 exec-credential-plugin mechanism, used for cloud IAM logins such as
 C<aws eks get-token>). The plugin is run when the object is built, and its
-output - YAML, which also accepts the JSON real plugins emit - supplies
-C<status.token> and optionally C<status.expirationTimestamp>.
+output supplies C<status.token> and optionally C<status.expirationTimestamp>.
+The output is read as JSON first, which is what real plugins emit, and only
+when it is not JSON as YAML - the order C<client-go> takes. YAML is read by
+L<Kubernetes::REST::Kubeconfig::YAML>, so a plain scalar in it stays the text
+that was written.
 
 The plugin is run again when the C<expirationTimestamp> lies within
 L</expiry_margin> seconds of now (or already behind it). A plugin that reports
@@ -266,8 +297,11 @@ no C<expirationTimestamp> is never run a second time: the token is taken to be
 valid for as long as the object lives.
 
 The first run is fatal: the constructor dies if the plugin cannot be started,
-is killed, exits non-zero, or returns no token, because there is nothing to fall
-back on yet. A later run that fails only warns and the last good token stays in
+is killed, exits non-zero, returns output that is neither JSON nor YAML, or
+returns no token, because there is nothing to fall back on yet. The
+neither-JSON-nor-YAML failure dies with C<exec credential output is neither
+JSON nor YAML: it is not UTF-8> or C<... it is not valid YAML at line N, column
+M>, and never quotes the output, which may be a bare token. A later run that fails only warns and the last good token stays in
 use. Nothing runs the plugin again in reaction to a C<401> from the cluster; a
 token the server rejects before its announced expiry stays in use until the
 margin is reached.
@@ -320,6 +354,8 @@ renewed. A failed re-run warns and keeps the last good token.
 =item * L<Kubernetes::REST::Kubeconfig> - Builds these from an C<exec> block
 
 =item * L<Kubernetes::REST::AuthTokenFile> - The file-based counterpart
+
+=item * L<Kubernetes::REST::Kubeconfig::YAML> - Reads the plugin's output when it is YAML
 
 =back
 

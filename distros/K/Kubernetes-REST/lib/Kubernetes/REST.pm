@@ -1,5 +1,5 @@
 package Kubernetes::REST;
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 # ABSTRACT: A Perl REST Client for the Kubernetes API
 use Moo;
 use Carp qw(croak carp);
@@ -1064,6 +1064,57 @@ sub Admissionregistration { _v0_group('Admissionregistration', @_) }
 sub Apiextensions { _v0_group('Apiextensions', @_) }
 sub Apiregistration { _v0_group('Apiregistration', @_) }
 
+# Path metadata for an IO::K8s::Unstructured resolution, from discovery, or a
+# croak saying why there is none. Shared by _build_path and _kind_is_namespaced
+# so that ensure_only cannot tell a Kind's scope any other way than the path
+# that lists it does (karr k86).
+sub _unstructured_path_meta {
+    my ($self, $kind, $api_version) = @_;
+    defined $kind
+        or croak "IO::K8s::Unstructured needs a Kind to build a path"
+            . " (pass kind => 'Kind')";
+    my $meta = $self->_discovery_path_meta($kind, $api_version);
+    return $meta if $meta;
+    # A failed fetch and a catalog without the Kind both come back undef
+    # (fail-closed, see _discovery_path_meta); only the recorded reason tells
+    # them apart, and a catalog that was never read must not be reported as
+    # one lacking an entry. A pinned apiVersion is named: the Kind may well be
+    # served in another group or version, just not in this one (karr k43).
+    my $reason = $self->_discovery_error;
+    $reason = $self->_error_reason($reason) if defined $reason;
+    my $gvk = "Kind '$kind'"
+        . (defined $api_version && length $api_version
+            ? " in apiVersion '$api_version'" : '');
+    croak defined $reason
+        ? "discovery failed, so $gvk is unconfirmed"
+            . " - cannot build a path for IO::K8s::Unstructured:"
+            . " $reason"
+        : "no discovery entry for $gvk - cannot"
+            . " build a path for IO::K8s::Unstructured";
+}
+
+# Whether a list()-style Kind name addresses a namespaced resource: 1 or 0,
+# from the same source _build_path uses - the class's Namespaced role, or
+# discovery for an Unstructured resolution. Croaks, like a list of it would,
+# when the name resolves to no class or discovery cannot confirm the Kind.
+sub _kind_is_namespaced {
+    my ($self, $short_class) = @_;
+    my $class = $self->_expand_class_or_croak($short_class);
+    require_module($class);
+    return $class->does('IO::K8s::Role::Namespaced') ? 1 : 0
+        unless $class eq 'IO::K8s::Unstructured';
+    my %hint = $self->_unstructured_hint($class, $short_class);
+    return $self->_unstructured_path_meta(@hint{qw( kind api_version )})->{namespaced}
+        ? 1 : 0;
+}
+
+# Whether a namespace or name is given: defined and non-empty, never true -
+# '0' is a valid namespace and a valid resource name (karr k86).
+sub _nonempty {
+    my ($self, $value) = @_;
+    return defined $value && length $value;
+}
+
 # Build URL path from class metadata
 sub _build_path {
     my ($self, $class, %args) = @_;
@@ -1087,29 +1138,7 @@ sub _build_path {
             ($api_version, $resource, $is_namespaced) =
                 ($av_hint, $override_resource, $override_namespaced);
         } else {
-            defined $kind_hint
-                or croak "IO::K8s::Unstructured needs a Kind to build a path"
-                    . " (pass kind => 'Kind')";
-            my $meta = $self->_discovery_path_meta($kind_hint, $av_hint);
-            unless ($meta) {
-                # A failed fetch and a catalog without the Kind both come back
-                # undef (fail-closed, see _discovery_path_meta); only the
-                # recorded reason tells them apart, and a catalog that was
-                # never read must not be reported as one lacking an entry. A
-                # pinned apiVersion is named: the Kind may well be served in
-                # another group or version, just not in this one (karr k43).
-                my $reason = $self->_discovery_error;
-                $reason = $self->_error_reason($reason) if defined $reason;
-                my $gvk = "Kind '$kind_hint'"
-                    . (defined $av_hint && length $av_hint
-                        ? " in apiVersion '$av_hint'" : '');
-                croak defined $reason
-                    ? "discovery failed, so $gvk is unconfirmed"
-                        . " - cannot build a path for IO::K8s::Unstructured:"
-                        . " $reason"
-                    : "no discovery entry for $gvk - cannot"
-                        . " build a path for IO::K8s::Unstructured";
-            }
+            my $meta = $self->_unstructured_path_meta($kind_hint, $av_hint);
             ($api_version, $resource, $is_namespaced) =
                 @{$meta}{qw(api_version resource namespaced)};
         }
@@ -1146,22 +1175,28 @@ sub _build_path {
         $path = "/api/$api_version";
     }
 
-    if ($is_namespaced && $args{namespace}) {
+    # Defined and non-empty, not true: '0' is a valid namespace name (karr
+    # k86). An empty one is left out, as no namespace is.
+    if ($is_namespaced && $self->_nonempty($args{namespace})) {
         $path .= "/namespaces/$args{namespace}";
     }
 
     $path .= "/$resource";
 
-    if ($args{name}) {
-        $path .= "/$args{name}";
-    }
+    # A name is there when it is non-empty - '0' is one (karr k86). An empty
+    # one croaks: without it the path is the collection, and a DELETE there
+    # removes everything in it.
+    croak "empty name for $class - a path without it is the collection"
+        if defined $args{name} && !length $args{name};
+    my $has_name = $self->_nonempty($args{name});
+    $path .= "/$args{name}" if $has_name;
 
     # Subresource suffix: /status, /log, /exec, /attach, /portforward.
     # Every subresource addresses one named resource - without a name the
     # suffix would silently land on the collection endpoint instead.
     if (defined $args{subresource} && length $args{subresource}) {
         croak "subresource '$args{subresource}' requires a name for $class"
-            unless $args{name};
+            unless $has_name;
         $path .= "/$args{subresource}";
     }
 
@@ -1566,7 +1601,7 @@ sub get {
     $self->_croak_unknown_args('get', \%args, qw(name namespace subresource));
 
     my $class = $self->_expand_class_or_croak($short_class);
-    croak "name required for get" unless $args{name};
+    croak "name required for get" unless $self->_nonempty($args{name});
 
     my $path = $self->_build_path($class, %args,
         $self->_unstructured_hint($class, $short_class));
@@ -1624,7 +1659,8 @@ sub _update_request {
 
     my $class = ref($object);
     my $metadata = $object->metadata or croak "object must have metadata";
-    my $name = $metadata->name or croak "object must have metadata.name";
+    my $name = $metadata->name;
+    croak "object must have metadata.name" unless $self->_nonempty($name);
     my $namespace = $metadata->namespace;
 
     my $path = $self->_build_path($class, name => $name, namespace => $namespace,
@@ -1664,7 +1700,8 @@ sub _unpack_patch_args {
         $field_validation = $self->_field_validation_or_croak($label, $args{fieldValidation});
         $class = ref($object);
         my $metadata = $object->metadata or croak "object must have metadata";
-        $name = $metadata->name or croak "object must have metadata.name";
+        $name = $metadata->name;
+        croak "object must have metadata.name" unless $self->_nonempty($name);
         $namespace = $metadata->namespace;
         $patch = $args{patch} // croak "$label requires 'patch' parameter";
         $patch_type = $args{type} // $default_type;
@@ -1683,7 +1720,8 @@ sub _unpack_patch_args {
         $field_validation = $self->_field_validation_or_croak($label, $args{fieldValidation});
 
         $class = $self->_expand_class_or_croak($class_or_object);
-        $name = $args{name} or croak "name required for $label";
+        $name = $args{name};
+        croak "name required for $label" unless $self->_nonempty($name);
         $namespace = $args{namespace};
         $patch = $args{patch} // croak "$label requires 'patch' parameter";
         $patch_type = $args{type} // $default_type;
@@ -1742,7 +1780,8 @@ sub update_status {
     my $field_validation = $self->_write_opts_or_croak('update_status', @opts);
     my $class = ref($object);
     my $metadata = $object->metadata or croak "object must have metadata";
-    my $name = $metadata->name or croak "object must have metadata.name";
+    my $name = $metadata->name;
+    croak "object must have metadata.name" unless $self->_nonempty($name);
     my $namespace = $metadata->namespace;
 
     my $path = $self->_build_path($class,
@@ -1790,7 +1829,8 @@ sub _delete_request {
         $self->_propagation_policy_or_croak('delete', $args{propagationPolicy});
         $class = ref($object);
         my $metadata = $object->metadata or croak "object must have metadata";
-        $name = $metadata->name or croak "object must have metadata.name";
+        $name = $metadata->name;
+        croak "object must have metadata.name" unless $self->_nonempty($name);
         $namespace = $metadata->namespace;
     } else {
         # Support: delete('Kind', 'name'), delete('Kind', 'name', namespace => 'ns'),
@@ -1812,7 +1852,8 @@ sub _delete_request {
         $self->_propagation_policy_or_croak('delete', $args{propagationPolicy});
 
         $class = $self->_expand_class_or_croak($class_or_object);
-        $name = $args{name} or croak "name required for delete";
+        $name = $args{name};
+        croak "name required for delete" unless $self->_nonempty($name);
         $namespace = $args{namespace};
     }
 
@@ -1937,7 +1978,8 @@ sub ensure {
     my $is_pvc = $api_version eq 'v1'       && $kind eq 'PersistentVolumeClaim';
     my $is_job = $api_version eq 'batch/v1' && $kind eq 'Job';
     my $metadata = $object->metadata or croak "object must have metadata";
-    my $name = $metadata->name or croak "object must have metadata.name";
+    my $name = $metadata->name;
+    croak "object must have metadata.name" unless $self->_nonempty($name);
     my $namespace = $metadata->namespace;
 
     my @unstructured_hint = $self->_unstructured_hint($class, $object);
@@ -2015,6 +2057,12 @@ sub ensure_only {
     my @objects    = @{$args{objects} || []};
     my @kinds      = @{$args{kinds} || []};
     my @namespaces = @{$args{namespaces} || [undef]};
+    # '' is neither a namespace nor cluster scope (that is undef): the path
+    # leaves an empty namespace out, so it would list - and prune - every
+    # namespace (karr k86).
+    croak "ensure_only: empty namespace in 'namespaces' - name one, or use"
+        . ' undef for cluster scope'
+        if grep { defined && !length } @namespaces;
     # Background by default, as kubectl delete does: a pruned Job would
     # otherwise orphan its Pods (karr k49). Checked before anything is applied.
     my $propagation = $self->_propagation_policy_or_croak('ensure_only',
@@ -2060,8 +2108,40 @@ sub ensure_only {
         return $error;
     };
 
+    # undef in namespaces is cluster scope: that pass handles the
+    # cluster-scoped Kinds, a named namespace the namespaced ones. Listing a
+    # namespaced Kind without a namespace lists every namespace, and pruned
+    # labelled objects in namespaces the caller never named; listing a
+    # cluster-scoped Kind per named namespace listed and pruned it once more
+    # each time (karr k86). A Kind no entry applies to is not pruned at all,
+    # and says so. A Kind whose scope cannot be told is not listed in any
+    # pass - guessing either way could prune in the wrong scope - and warns
+    # per entry as a failed list does.
+    my $has_cluster_pass   = grep { !defined } @namespaces;
+    my $has_namespace_pass = grep {  defined } @namespaces;
+
     for my $kind (@kinds) {
+        my $namespaced = eval { $self->_kind_is_namespaced($kind) };
+        my $scope_error = $@;
+        if (defined $namespaced) {
+            if ($namespaced && !$has_namespace_pass) {
+                carp "ensure_only: $kind is namespaced, but namespaces names"
+                    . ' no namespace - nothing pruned for it';
+                next;
+            }
+            if (!$namespaced && !$has_cluster_pass) {
+                carp "ensure_only: $kind is cluster-scoped, but namespaces has"
+                    . ' no undef entry - nothing pruned for it';
+                next;
+            }
+        }
         for my $ns (@namespaces) {
+            unless (defined $namespaced) {
+                carp "ensure_only: cannot list $kind " . $where->($ns)
+                    . ', nothing pruned there: ' . $reason_of->($scope_error);
+                next;
+            }
+            next if $namespaced xor defined $ns;
             my %list_args = (labelSelector => $label);
             $list_args{namespace} = $ns if defined $ns;
             my $list = eval {
@@ -2287,7 +2367,7 @@ sub log {
         follow tailLines sinceSeconds sinceTime timestamps previous limitBytes
         on_line));
 
-    croak "name required for log" unless $args{name};
+    croak "name required for log" unless $self->_nonempty($args{name});
 
     my $on_line      = delete $args{on_line};
     my $container    = delete $args{container};
@@ -2363,7 +2443,7 @@ sub port_forward {
     $self->_croak_unknown_args('port_forward', \%args, qw(name namespace ports
         subprotocol on_open on_frame on_close on_error));
 
-    croak "name required for port_forward" unless $args{name};
+    croak "name required for port_forward" unless $self->_nonempty($args{name});
 
     my $ports = delete $args{ports};
     croak "ports required for port_forward" unless defined $ports;
@@ -2371,7 +2451,7 @@ sub port_forward {
     croak "ports required for port_forward" unless @$ports;
     for my $p (@$ports) {
         croak "invalid port '$p' for port_forward"
-            unless defined($p) && $p =~ /^\d+$/ && $p > 0 && $p <= 65535;
+            unless defined($p) && $p =~ /\A\d+\z/ && $p > 0 && $p <= 65535;
     }
 
     my $subprotocol = delete $args{subprotocol} // 'v4.channel.k8s.io';
@@ -2426,7 +2506,7 @@ sub exec {
         container stdin stdout stderr tty subprotocol on_open on_frame on_close
         on_error));
 
-    croak "name required for exec" unless $args{name};
+    croak "name required for exec" unless $self->_nonempty($args{name});
 
     my $command = delete $args{command};
     croak "command required for exec" unless defined $command;
@@ -2503,7 +2583,7 @@ sub attach {
     $self->_croak_unknown_args('attach', \%args, qw(name namespace container
         stdin stdout stderr tty subprotocol on_open on_frame on_close on_error));
 
-    croak "name required for attach" unless $args{name};
+    croak "name required for attach" unless $self->_nonempty($args{name});
 
     my $container = delete $args{container};
     my $stdin  = delete($args{stdin})  ? 1 : 0;
@@ -2566,10 +2646,11 @@ Kubernetes::REST - A Perl REST Client for the Kubernetes API
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
+    use feature 'say';
     use Kubernetes::REST;
 
     my $api = Kubernetes::REST->new(
@@ -2646,6 +2727,11 @@ version 1.113
 This module provides a simple REST client for the Kubernetes API using IO::K8s
 resource classes. The IO::K8s classes know their own metadata (API version,
 kind, whether they're namespaced), so URL building is automatic.
+
+A resource name or a namespace counts as given when it is defined and not
+empty, so C<0> is a valid name and a valid namespace. A method that needs a
+name croaks when it is missing or empty, and an empty namespace is the same as
+none (L</ensure_only> refuses one instead).
 
 =head2 server
 
@@ -2779,7 +2865,7 @@ Not delegated: C<add>, which registers extra classes in the L<IO::K8s> resource 
 
 =head2 resource_map_from_cluster
 
-Boolean. If true, dynamically loads the resource map from the cluster's OpenAPI spec. Defaults to C<1>.
+Boolean. If true, builds the resource map from the cluster's aggregated discovery documents (see L</fetch_resource_map>). Defaults to C<1>.
 
 Set to C<0> to use L<IO::K8s> built-in resource map instead (faster startup, but may not match your cluster version).
 
@@ -2839,7 +2925,7 @@ C<on_warning must be a code reference>.
 
 =head2 cluster_version
 
-Read-only. The Kubernetes cluster version string (e.g., C<v1.31.0>). Fetched automatically from the C</version> endpoint when first accessed.
+Read-only. The Kubernetes cluster version string (e.g., C<v1.31.0>). Fetched automatically from the C</version> endpoint when first accessed. It is C<unknown> when that endpoint answers with an error status or no C<gitVersion>.
 
 =head2 resource_map
 
@@ -3079,7 +3165,8 @@ A name that resolves to L<IO::K8s::Unstructured> (see L</expand_class>)
 croaks, before the spec is fetched: that class declares only C<apiVersion>,
 C<kind> and C<metadata> and keeps every other field untyped, so it has no
 local schema to compare. L</schema_for> still answers the cluster's
-definition for such a name.
+definition for such a name. It also croaks C<Schema not found for NAME> when
+the cluster has no definition for the class.
 
 =head2 build_path
 
@@ -3096,7 +3183,11 @@ definition for such a name.
 
 Build the REST API URL path for a resource class. Takes a fully-qualified class name (from C<expand_class>) and optional C<name>/C<namespace> arguments.
 
+The path comes from the class: its C<api_version> (a slash means a grouped API, C</apis/...>, none means core, C</api/...>), whether it consumes C<IO::K8s::Role::Namespaced>, and the resource segment from its C<resource_plural> when it defines one, otherwise from a pluralisation heuristic (C<...ss/sh/ch/x/z> gets C<es>, consonant plus C<y> becomes C<ies>, anything else C<s>). A CRD class whose plural does not follow those rules must define C<resource_plural>. A class without C<api_version> croaks.
+
 The optional C<subresource> argument appends a subresource segment (C<status>, C<log>, C<exec>, C<attach>, C<portforward>) to the resource path. A subresource always addresses one named resource, so C<subresource> without C<name> croaks rather than returning a path pointing at the collection endpoint.
+
+A C<name> or C<namespace> is there when it is defined and not empty, never by truth: C<0> is a valid name and a valid namespace. An C<undef> name means no name, and the path is the collection's, which is what a list needs. A C<name> that is defined but empty croaks (C<empty name for CLASS - a path without it is the collection>) rather than returning that collection path, where a DELETE would remove everything in it. An empty or C<undef> C<namespace> is left out of the path, as is any C<namespace> for a cluster-scoped class.
 
 C<build_path> also accepts C<kind>, C<api_version>, C<resource> and C<namespaced> arguments, but they matter only for L<IO::K8s::Unstructured>. For any other class they are ignored: C<api_version>, pluralisation and namespaced-ness always come from the class itself. Unstructured has no such class identity - its Kind is data on the instance - so the path metadata has to come from somewhere else:
 
@@ -3126,7 +3217,9 @@ headers, and optional query parameters or JSON body.
 
 Query parameter values may be scalars or arrayrefs (arrayrefs are emitted as
 repeated C<key=value> pairs). Extra request headers can be provided via
-C<headers =E<gt> \%headers>.
+C<headers =E<gt> \%headers>, and the C<Content-Type> (default
+C<application/json>) via C<content_type>. The C<Authorization: Bearer> header
+is set only when the credentials carry a token.
 
 Keys and values are percent-encoded where they would otherwise split or
 change the query on its way to the API server: C<%>, C<&>, C<+>, C<#>, C<;>,
@@ -3190,6 +3283,8 @@ are unacceptable to you.
 
 Process a chunk of NDJSON watch data. Appends the chunk to the buffer, extracts complete lines, and returns a list of hashrefs with C<event> (L<Kubernetes::REST::WatchEvent>), C<resourceVersion>, C<is_error>, and C<error_code>.
 
+An incomplete last line stays in the buffer for the next chunk, and a line that is not JSON is skipped. C<BOOKMARK> events are returned like any other; the caller decides not to hand them on (L</watch> does not). An C<ERROR> event keeps its object as a plain hashref, and so does an object the object model cannot inflate.
+
 This is a public API for async wrappers that handle streaming watch responses through their own event loop.
 
 =head2 process_log_chunk
@@ -3197,6 +3292,8 @@ This is a public API for async wrappers that handle streaming watch responses th
     my @events = $api->process_log_chunk(\$buffer, $chunk);
 
 Process a chunk of plain-text log data. Appends the chunk to the buffer, extracts complete lines, and returns a list of L<Kubernetes::REST::LogEvent> objects.
+
+A last line without a trailing newline stays in the buffer: at the end of the stream the caller emits what is left in it itself, as L</log> does.
 
 This is a public API for async wrappers that handle streaming log responses through their own event loop.
 
@@ -3207,7 +3304,7 @@ This is a public API for async wrappers that handle streaming log responses thro
 
 List resources. Returns an L<IO::K8s::List> object.
 
-Accepts short class names (C<Pod>) or full class paths. For namespaced resources, pass C<namespace> parameter. Omit C<namespace> to list cluster-scoped resources.
+Accepts short class names (C<Pod>) or full class paths. For namespaced resources, pass C<namespace> parameter. Omit C<namespace> to list a cluster-scoped kind, or a namespaced kind across all namespaces.
 
 Supports C<labelSelector> and C<fieldSelector> query parameters for server-side filtering.
 
@@ -3549,8 +3646,30 @@ Like L</ensure_all>, but also B<deletes> any resources matching the label
 selector in the given kinds and namespaces that are not present in C<objects>.
 Use this for resources where stale objects must not survive (e.g. RBAC).
 
-Pass C<undef> inside C<namespaces> to scan cluster-scoped resources. If
-C<namespaces> is omitted, only cluster-scoped resources are scanned.
+Each entry of C<namespaces> is a scope to prune in. A name is that namespace:
+it prunes the namespaced Kinds, and only in that namespace. C<undef> is the
+cluster scope: it prunes the cluster-scoped Kinds, and only those. A
+namespaced Kind is never listed without a namespace, so an C<undef> entry does
+not reach into every namespace, and a cluster-scoped Kind is listed once, not
+once per named namespace. To prune both kinds of Kind, give both kinds of
+entry, as in the example above: C<['default', 'kube-system', undef]>.
+
+C<namespaces> defaults to C<[undef]>, so omitting it prunes the cluster-scoped
+Kinds only. To prune a namespaced Kind, name its namespaces.
+
+A C<kinds> entry that no entry of C<namespaces> fits is skipped, and a warning
+names it: a namespaced Kind when C<namespaces> names no namespace, a
+cluster-scoped Kind when it has no C<undef> entry. Nothing is pruned for it.
+The scope is read from the Kind itself: whether its class consumes
+C<IO::K8s::Role::Namespaced>, and for L<IO::K8s::Unstructured>, whose class
+says nothing, the scope the cluster's discovery reports. When the scope cannot
+be told - the entry resolves to no class, or discovery cannot confirm it - the
+Kind is pruned in no scope, whatever C<namespaces> holds, and a warning per
+entry of C<namespaces> says so, as for a list that failed (see below).
+
+An empty string in C<namespaces> is neither a namespace nor the cluster scope,
+and croaks before anything is applied: for the cluster scope put C<undef> in,
+not C<''>. A namespace named C<0> is a namespace like any other.
 
 C<objects> takes typed objects or hashrefs, resolved as in L</ensure>. A
 C<kinds> entry may be a bare Kind or a qualified C<group/version/Kind> (see
@@ -3610,7 +3729,7 @@ L</invalidate_discovery> so the new Kinds resolve on this client instance.
 
 Each class's CRD manifest comes from C<< $class->to_crd >> (L<IO::K8s::CRD>).
 The assembled CRD is applied with L</ensure>, so re-running is idempotent.
-After every CRD is applied, each is polled with L</get> by name until its
+After every CRD is applied, each is polled by name until its
 C<status.conditions> carries C<< type => 'Established', status => 'True' >>,
 subject to a timeout. Only then is the discovery cache invalidated, so the
 next C<create>/C<list> of a custom resource does not race the apiserver
@@ -3726,21 +3845,35 @@ get a fresh one and resume from there:
 
     my $rv;
     while (1) {
-        $rv = eval {
-            $api->watch('Pod',
+        # $rv is assigned only when watch() returns. If it dies, $rv keeps
+        # the resume point of the last round instead of becoming undef.
+        my $ok = eval {
+            $rv = $api->watch('Pod',
                 namespace       => 'default',
                 resourceVersion => $rv,
                 on_event        => \&handle_event,
             );
+            1;
         };
-        if ($@ && $@ =~ /410 Gone/) {
-            # resourceVersion expired: re-list, process the items, and
-            # resume from the version the fresh list was read at
-            my $list = $api->list('Pod', namespace => 'default');
-            handle_pod($_) for $list->items->@*;
-            $rv = $list->metadata->resourceVersion;
-        }
+        next if $ok;    # normal timeout, just restart the watch
+
+        my $error = $@;
+        # the 410 is a plain string; anything else is not ours to swallow
+        die $error unless !ref $error && $error =~ /410 Gone/;
+
+        # resourceVersion expired: re-list, process the items, and
+        # resume from the version the fresh list was read at
+        my $list = $api->list('Pod', namespace => 'default');
+        handle_pod($_) for $list->items->@*;
+        $rv = $list->metadata->resourceVersion;
     }
+
+Every error other than the expired C<resourceVersion> leaves the loop through
+C<die>: an L<Kubernetes::REST::APIError> such as C<403>, a transport failure,
+or a mistake in your own C<on_event>. Because C<$rv> is only assigned on a
+normal return, a loop that rides such an error out instead keeps its last
+resume point. L<Kubernetes::REST::Example/Resumable watch loop> shows the
+same loop with a handler.
 
 That croak is a plain string, not a L<Kubernetes::REST::APIError>. It is raised
 when the stream carries a C<410> as an C<ERROR> event (the request itself was
@@ -3779,10 +3912,11 @@ Log output is returned as raw bytes in both modes - container output is not
 guaranteed to be UTF-8, or even text. Decode it yourself when you know it is:
 C<< Encode::decode('UTF-8', $text) >>. See L</ENCODING>.
 
-The streaming mode is designed for event-based systems like L<IO::Async> — see L<Net::Async::Kubernetes> for async integration.
+Both modes block: C<log> sends the request through the synchronous L</io> backend and returns only when the response is complete, so it must not be called from inside an event loop. An async client does not call it. It builds on the pipeline methods, L</prepare_request>, L</process_log_chunk>, L</check_response> and the others, and runs the transport itself; see L</BUILDING BLOCKS FOR ASYNC WRAPPERS> and L<Net::Async::Kubernetes>.
 
 Also accepts, for namespaced resources, C<namespace>; and as further optional
-arguments: C<container> (name, for multi-container pods), C<sinceSeconds> /
+arguments: C<follow> (stream new output as it is written), C<tailLines> (only
+the last N lines), C<container> (name, for multi-container pods), C<sinceSeconds> /
 C<sinceTime> (show only recent output), C<timestamps> (prepend a timestamp to
 each line), C<previous> (logs from the container's previous run, after a
 restart), and C<limitBytes> (byte cap on the response). Any other argument
@@ -3801,6 +3935,14 @@ Start a full-duplex pod port-forward session.
 
 Required: C<name> and C<ports> - one port number or an arrayref of them (e.g.
 C<[8080, 8443]>).
+
+Every port must be a whole number from 1 to 65535. C<ports> that is missing,
+or an empty arrayref, croaks C<ports required for port_forward>; a port that
+is anything else - zero, above 65535, negative, fractional, not a number -
+croaks C<invalid port 'VALUE' for port_forward>, with the offending value in
+place of C<VALUE>. A missing or empty C<name> croaks C<name required for
+port_forward>. All of this is checked before the request is built, so it
+croaks the same on a backend without C<call_duplex>.
 
 Optional: C<namespace> (for namespaced resources), C<subprotocol> (WebSocket
 subprotocol, default C<v4.channel.k8s.io>), and the duplex transport callbacks
@@ -3902,7 +4044,7 @@ failure (unreachable, TLS, timeout, a body that broke off, a missing
 L<LWP::Protocol::https>), and its C<body> holds the error message - see the
 "Error contract" in L<Kubernetes::REST::Role::IO>.
 
-That includes the C</openapi/v2> fetch behind C<schema_for> and
+The same holds for the C</openapi/v2> fetch behind C<schema_for> and
 C<compare_schema>, and the discovery documents (C<GET /api>, C<GET /apis>,
 context C<discovery GET /api>), which L</absorb_discovery> dies with
 directly. Where the client reads discovery for itself, a failure shows
@@ -3919,9 +4061,9 @@ status (see L</watch>).
 
 =head1 UPGRADING FROM 0.02
 
-B<WARNING: Version 1.00 contains breaking changes!>
-
-This version has been completely rewritten. Key changes that may affect your code:
+Version 1.000 was a complete rewrite and broke the interface of 0.02. This
+section lists what changed then, and what has become of the old interface
+since. Key changes that may affect your code:
 
 =over 4
 
@@ -3933,10 +4075,22 @@ C<patch>, C<patch_status>, C<update_status>, C<delete>, C<ensure>,
 C<ensure_all>, C<ensure_only>, C<watch>, C<log>, C<port_forward>, C<exec>,
 C<attach>.
 
-=item * B<Old API still works but deprecated>
+=item * B<Old API: the group accessors still work, the rest is gone>
 
-The old API is still available for backwards compatibility but will emit deprecation
-warnings. Set C<$ENV{HIDE_KUBERNETES_REST_V0_API_WARNING}> to suppress warnings.
+The group accessors (C<< $api->Core >>, C<< $api->Apps >> and the others) still
+work: L<Kubernetes::REST::V0Group> translates a call such as
+C<< $api->Core->ListNamespacedPod(...) >> into the new API. They are
+deprecated and warn on every call. Set C<$ENV{HIDE_KUBERNETES_REST_V0_API_WARNING}>
+to suppress the warning.
+
+Nothing else of the old API works. The 1002 C<Kubernetes::REST::Call::*>
+classes, one per API operation, and ten v0-only helper modules were removed in
+1.105 (through 1.104 they were stubs that only warned). Their names live on as
+tombstones in the separate distribution L<Kubernetes::REST::Deprecated>
+(C<Kubernetes-REST-Deprecated>): loading one with C<use> or C<require> dies at
+once with a message that names the new API. Where that distribution is not
+installed, the class is not found at all. Either way the code has to move to
+the methods above.
 
 =item * B<Uses IO::K8s classes>
 
@@ -3954,8 +4108,9 @@ C<resource_map> attribute controls this mapping.
 
 =item * B<Dynamic resource map>
 
-Use C<resource_map_from_cluster =E<gt> 1> to load the resource map from the
-cluster's OpenAPI spec, ensuring compatibility with any Kubernetes version.
+With C<resource_map_from_cluster> (on by default) the resource map is built
+from the cluster's discovery documents, ensuring compatibility with any
+Kubernetes version.
 
 =back
 
@@ -4154,7 +4309,7 @@ backends must honour that; see L<Kubernetes::REST::Role::IO/Encoding contract>.
 
 =item * L<Kubernetes::REST::Example> - Comprehensive examples with Minikube/K3s
 
-=item * L<https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.36/> - Kubernetes API reference
+=item * L<https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/> - Kubernetes API reference
 
 =back
 

@@ -4,7 +4,7 @@ package App::mdee;
 # POD documentation is appended from script/mdee at release time.
 # See minil.toml for details.
 
-our $VERSION = "1.35";
+our $VERSION = "1.36";
 
 1;
 =encoding utf-8
@@ -35,7 +35,9 @@ mdee - em·dee, Markdown Easy on the Eyes
      -L  --[no-]lateral     all pages in one row, scrolled sideways
          --[no-]rule        use Unicode rules for tables (default: on)
     --ts --table-style=#    table style: lattice, 3line or simple (default: lattice)
-         --keep TYPE=WHAT   kept in one pane: table=none|row|head|all (default: table=head)
+         --keep TYPE=WHAT   kept in one pane: table=none|row|head|all,
+                            heading-with=N (lines after a heading)
+                            (default: table=head,heading-with=1)
          --cat-v            visualize whitespace via cat-v
          --[no-]image[=#]   image types to show (default: png,jpeg,gif,mermaid)
      -w  --width=#          output width (default: terminal width)
@@ -67,7 +69,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 =head1 VERSION
 
-Version 1.35
+Version 1.36
 
 =cut
 =head1 DESCRIPTION
@@ -373,9 +375,9 @@ blocks, front matter and everything else stay as written.  A hard
 line break (two or more spaces or a backslash at the end of a line)
 is kept.
 
-Lines are joined with one space, or with nothing after a fullwidth
-punctuation character and between two characters of a script that is
-written without spaces, as L<ansifold(1)|App::ansifold> does.  When
+Lines are joined with one space, or with nothing before and after a
+fullwidth punctuation character and between two characters of a script
+that is written without spaces, as L<ansifold(1)|App::ansifold> does.  When
 fold is enabled, the joined paragraphs are folded to the fold width
 like list items; otherwise each is one long line.
 
@@ -495,8 +497,9 @@ Tell what of a block of the I<TYPE> is kept in one pane of nup, so
 that a pane does not end inside it.  The block goes to the next pane
 when that part does not fit in the rest of the pane.  The option can
 be repeated, and the settings can be joined by commas:
-C<--keep table=all>.  C<table> is the only I<TYPE> for now, with
-these values of I<WHAT> (default: C<head>):
+C<--keep table=all,heading-with=3>.
+
+C<table> takes these values of I<WHAT> (default: C<head>):
 
 =over 4
 
@@ -523,6 +526,17 @@ and may be divided anywhere.
 
 This has an effect only when tables are kept intact: with nup, when
 folding and table formatting are on, and without C<--cat-v>.
+
+C<heading-with> takes the number of lines of text after a heading that
+are kept in one pane with it (default: 1), or all of them when they
+are fewer, so that a heading is not left alone at the bottom of a pane.
+The first line of a paragraph which goes on in the next pane is not
+left there either, and the heading goes with it.  When a table or an
+image follows the heading, it is what is kept in one pane of it, and
+headings in a row are kept together.  An image which would fill a pane
+is made lower, for the headings before it.  C<heading-with=0> keeps
+nothing.  This has an effect with nup, and without C<--cat-v>.
+
 C<default[keep]> in the configuration file gives the settings of the
 types not given on the command line: C<default[keep]=table=all>.
 
@@ -850,8 +864,9 @@ space and C<b> of C<less> move by the screen as usual, while C<h> and
 C<l> move by one page; see L<nup(1)|App::nup> for the keys and the
 build of C<less> that keeps the pages at the edge of the screen.  A
 single pane goes to nup as well, so that the pages can be shifted one
-by one.  It cannot be used with C<--width>,
-and nup refuses it with rows (C<-C2,2>, C<-R>, C<-G>) and PDF output.
+by one.  It is ignored with C<-o>, which writes the pages as without
+it.  It cannot be used with C<--width>, and nup refuses it with rows
+(C<-C2,2>, C<-R>, C<-G>) and PDF output (C<-T>).
 With C<--parallel>, the files go on to the right in the same way,
 each file a column scrolled up and down as usual; see C<--parallel>.
 C<default[lateral]=1> in the configuration file makes it the default;

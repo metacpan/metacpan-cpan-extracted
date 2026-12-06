@@ -1,5 +1,9 @@
 Revision history for File-Raw-JSON
 
+0.09    2026-12-06
+        - Fix decode and encode of a substr, tied or captured scalar
+        - Fix a crash encoding a tied array
+
 0.08    2026-08-24
         - Update deps File::Raw 0.15 and Tie::OrderedHash 0.05
 

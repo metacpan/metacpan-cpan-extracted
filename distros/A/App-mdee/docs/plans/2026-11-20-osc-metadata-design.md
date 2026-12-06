@@ -3,8 +3,8 @@
 Date: 2026-11-20
 
 Status: Tables Kept Intact is implemented (ansicolumn `--intact`, md
-module `intact=table`, mdee), except keeping a table in one pane and
-repeating its header row.  The OSC part is a draft, not implemented.
+module `intact=table`, mdee), except repeating its header row.  Of the
+OSC part, only `need` is implemented (2026-12-04); the rest is a draft.
 
 ## Motivation
 
@@ -163,7 +163,7 @@ Two kinds of key:
 - **State** (`file`, `heading`, ...): holds from the point where it
   appears until it is given again.  Put at the start of a line.
 - **Line**: is about the line it is on.  Put at the start of the
-  line.  None in phase 1 (see Later).
+  line.  `need` is the only one implemented (see Later).
 
 ## Keys
 
@@ -190,7 +190,7 @@ These need new layout work in ansicolumn or nup, not only a label:
 | Key | Kind | Use |
 |---|---|---|
 | `block=begin` / `block=end` | line | Keep a code block in one pane where possible (tables are kept intact already, see Tables Kept Intact). |
-| `keep` | line | Keep a heading with the next line; no heading alone at the bottom of a pane. |
+| `need=N` | line | Implemented.  The line needs N lines in the pane, itself included, as `.ne` of roff; else it goes to the next pane.  For headings, so that none is alone at the bottom of a pane.  It was `keep` (with the next line) in the first draft: with a number ansicolumn only compares it with the lines left, and mdee, which knows what follows the heading (text, a table, an image, another heading), decides how many. |
 | `indent=N` | line | Indent of the continuation lines when the pane folds the line (list items). |
 | `prefix=TEXT` | line | Put the text (`> ` of a block quote) at the start of continuation lines. |
 | `truncate` | line | Cut the line at the pane width instead of folding it (code blocks). |

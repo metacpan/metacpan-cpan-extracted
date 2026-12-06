@@ -1,5 +1,5 @@
 package Kubernetes::REST::WatchEvent;
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 # ABSTRACT: A single event from the Kubernetes Watch API
 use Moo;
 use Types::Standard qw(Str);
@@ -28,7 +28,7 @@ Kubernetes::REST::WatchEvent - A single event from the Kubernetes Watch API
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
@@ -36,7 +36,7 @@ version 1.113
         namespace => 'default',
         on_event  => sub {
             my ($event) = @_;
-            say $event->type;             # ADDED, MODIFIED, DELETED, ERROR, BOOKMARK
+            say $event->type;             # ADDED, MODIFIED, DELETED, ERROR
             say $event->object->metadata->name;  # inflated IO::K8s object
             say $event->raw->{metadata}{name};    # original hashref
         },
@@ -49,6 +49,8 @@ Represents a single watch event from the Kubernetes API. Watch events are stream
 =head2 type
 
 Required. The event type string. One of: C<ADDED>, C<MODIFIED>, C<DELETED>, C<ERROR>, or C<BOOKMARK>.
+
+L<Kubernetes::REST/watch> never hands a C<BOOKMARK> event to its C<on_event> callback - it only uses its C<resourceVersion> as the resume point - so a handler sees the other four. C<BOOKMARK> events do appear in the results of L<Kubernetes::REST/process_watch_chunk>, for an async client that drives the stream itself.
 
 =head2 object
 

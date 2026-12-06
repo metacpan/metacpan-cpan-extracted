@@ -4,7 +4,7 @@
 # by 0-based index, as a count of leading rows, a list of indices or a sub.
 #
 # Provenance: pandas 3.0.4, installed at
-# /home/con/.pyenv/versions/3.14.2/lib/python3.14/site-packages/pandas.
+# /home/con/.local/lib/python3.14/site-packages/pandas.
 #
 #   tests/io/excel/test_readers.py
 #     test_read_excel_skiprows (GH 4903, GH 36435): testskiprows, sheet

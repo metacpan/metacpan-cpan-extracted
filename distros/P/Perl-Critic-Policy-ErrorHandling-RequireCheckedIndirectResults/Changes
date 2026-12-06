@@ -1,4 +1,9 @@
 Revision history for Perl-Critic-Policy-ErrorHandling-RequireCheckedIndirectResults
 
+0.002 2026-12-05 TEODESIAN
+    - Require Perl::Critic::Distribution 0.004, which places blib/lib and blib/script in the distribution, so a build judges its copies as it judges lib/ and bin/
+    - Take packages_in, package_at and passes_value_on from Perl::Critic::Distribution::PPI 0.005
+    - Require Perl::Critic::Distribution 0.004, so a build judges blib/ as the checkout
+
 0.001 2026-10-09 TEODESIAN
     - Initial Release

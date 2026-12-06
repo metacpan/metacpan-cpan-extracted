@@ -2,6 +2,7 @@ do { my $x = {
        'configure' => {
                         'requires' => {
                                         'ExtUtils::MakeMaker' => '7.22',
+                                        'File::ShareDir::Install' => '0.06',
                                         'perl' => '5.010'
                                       }
                       },
@@ -43,6 +44,7 @@ do { my $x = {
                                       'Dist::Zilla::Plugin::MetaProvides::Package' => '0',
                                       'Dist::Zilla::Plugin::MetaYAML' => '0',
                                       'Dist::Zilla::Plugin::MinimumPerl' => '0',
+                                      'Dist::Zilla::Plugin::ModuleShareDirs' => '0',
                                       'Dist::Zilla::Plugin::NextRelease' => '0',
                                       'Dist::Zilla::Plugin::NextVersion::Semantic' => '0',
                                       'Dist::Zilla::Plugin::OurPkgVersion' => '0',

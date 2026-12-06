@@ -21,7 +21,6 @@ use List::Util          qw( first       );
 use File::Spec::Functions
 qw
 (
-    catdir
     catfile
     curdir
 );
@@ -109,6 +108,11 @@ my $perl_v
 
 my $src_v   = '';
 
+# version directory whose t/bin scripts "make author" runs, '' if
+# none: they use v5.40.
+
+my $author_d    = '';
+
 if( -d 'version' || $ENV{ FORCE_VERSION } )
 {
     # $perl_v is set above from PERL_VERSION or $^V.
@@ -168,6 +172,10 @@ if( -d 'version' || $ENV{ FORCE_VERSION } )
     print "\n# Version directory: $src_d <= $perl_v.\n";
 
     $src_v  = version->parse( basename $src_d );
+
+    -f catfile( $src_d, 't', 'bin', 'install-syntax' )
+    and $] >= 5.040
+    and $author_d = $src_d;
 
     require File::Copy::Recursive::Reduced;
 
@@ -244,34 +252,21 @@ else
     print "\n# Dist install: lib/ and t/ already in place; skipping dircopy.\n";
 }
 
-# install-tests generates the t/01-bash/, t/02-syntax/, t/03-version/
-# symlinks and the t/20-*/ t/21-*/ etc. groups from tests.yaml; none
-# of them are distributed.  Called from the test target after
-# dependencies are installed.
-
-my $install_tests   = catfile curdir, 't', 'bin', 'install-tests';
-
--f $install_tests
-and chmod 0755, $install_tests;
-
-# only version/v5.40 has t/bin/install-tests and tests in t/*/: the
-# Makefile runs install-tests only when t/bin is a directory and
-# install-tests is an executable file, and globs t/*/*.t only when
-# there are tests to match (an unmatched glob is passed to the
-# harness as a literal name).
-
-my $test_bin_d  = catdir curdir, 't', 'bin';
-
-my $has_install
-= -d $test_bin_d
-&& -f $install_tests
-&& -x _
-;
+# the generated tests -- t/01-bash/, t/02-syntax/, t/03-version/ and
+# the groups in t/etc/tests.yaml (t/20-use/, ...) -- are made in
+# version/v5.40 by the author and distributed: "make author" (see
+# postamble) remakes t/0*, t/bin/install-tests remakes them all.  The
+# build runs neither: install-tests needs bash, which not every system
+# that installs the module has.
+#
+# only version/v5.40 has tests in t/*/; glob t/*/*.t only when there
+# are tests to match (an unmatched glob is passed to the harness as a
+# literal name).
 
 my @sub_tests   = glob catfile( 't', '*', '*.t' );
 
 my $test_files
-= ( $has_install || @sub_tests )
+= @sub_tests
 ? 't/*.t t/*/*.t'
 : 't/*.t'
 ;
@@ -342,7 +337,7 @@ unless( -f 'Makefile' )
 # MYMETA, generated here for the running perl.
 #
 # done_testing in the tests of every release needs Test::More 0.88.
-# v5.40 uses List::Util uniq (1.45).  t/bin/install-tests reads
+# v5.40 uses List::Util uniq (1.45).  The tests read
 # tests.yaml with YAML::Tiny.
 
 my %dir_prereqz =
@@ -437,7 +432,7 @@ qw
 (
     NAME            FindBin::libs
     LICENSE         perl
-    VERSION         v5.5.5
+    VERSION         v5.5.6
 ),
 
 # note that the VERSION_FROM path is handled *after* the
@@ -461,26 +456,35 @@ qw
 {
     package MY;
 
+    # "make author" regenerates t/01-bash/, t/02-syntax/ and
+    # t/03-version/ in the version directory, where they are tracked
+    # and distributed, then replaces the working copies in t/ with
+    # them so that "make test" runs them.  The scripts are perl; they
+    # run "find" and "file", not bash.  The lists are in the sub:
+    # WriteMakefile calls it before this block runs.
+
     sub postamble
     {
-        my $text    = "TEST_FILES = $test_files\n";
+        my $text    = "TEST_FILES = $test_files\n\n.PHONY : author\n\n";
 
-        $has_install
-        or return $text;
+        $author_d
+        or return $text
+        . "author :\n"
+        . "\t\$(NOECHO) echo 'make author: needs perl v5.40 and"
+        . " t/bin/install-syntax in the version directory'\n"
+        . "\t\$(NOECHO) exit 1\n";
 
-        $text . <<END
+        my @unitz   = qw( install-bash install-syntax install-version );
+        my @genz    = qw( 01-bash 02-syntax 03-version );
 
-# pure_all runs during the build phase; test depends on it.
-# Hooking here ensures install-tests runs before the harness
-# discovers which test files exist, not after.
+        my @rulez
+        = (
+            ( map { "\$(FULLPERL) $author_d/t/bin/$_" } @unitz )
+          , join( ' ' => '$(RM_RF)', map { "t/$_" } @genz )
+          , join( ' ' => 'cp -RP', ( map { "$author_d/t/$_" } @genz ), 't/' )
+        );
 
-pure_all :: prepare_tests
-
-prepare_tests :
-\tt/bin/install-tests
-
-.PHONY : prepare_tests
-END
+        $text . "author :\n" . join '' => map { "\t$_\n" } @rulez
     }
 }
 

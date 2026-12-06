@@ -3,7 +3,7 @@
 require 5.010001;
 use strict;
 package Stats::LikeR;
-our $VERSION = '0.3502';	# quoted: a bare version ending in 0, such as 0.320, is the number 0.32, which the dist would be named
+our $VERSION = '0.3503';	# quoted: a bare version ending in 0, such as 0.320, is the number 0.32, which the dist would be named
 require XSLoader;
 use warnings FATAL => 'all';
 use Exporter 'import';
@@ -6836,7 +6836,7 @@ Stats::LikeR - Get basic statistical functions, like in R, but with Perl using X
 
 =head1 VERSION
 
-version 0.3502
+version 0.3503
 
 =head1 Synopsis
 
@@ -11447,7 +11447,7 @@ Import both: C<use Stats::LikeR qw(filter col);>.
 <tr>
   <td>1</td>
   <td><code>$df</code></td>
-  <td>The data frame: an <b>array of hashes</b> (AoH, the default <code>read_table</code> output), a <b>hash of arrays</b> (HoA), or a <b>hash of hashes</b> (HoH, e.g. <code>read_table</code> with <code>'output_type' =&gt; 'hoh'</code>).</td>
+  <td>The data frame: an <b>array of arrays</b> (AoA, whose columns are positions; see below), an <b>array of hashes</b> (AoH, the default <code>read_table</code> output), a <b>hash of arrays</b> (HoA), or a <b>hash of hashes</b> (HoH, e.g. <code>read_table</code> with <code>'output_type' =&gt; 'hoh'</code>).</td>
 </tr>
 <tr>
   <td>2</td>
@@ -11520,7 +11520,7 @@ For logic the operators can't express, pass a C<sub>. It is called once per row 
 
 =item * the B<row> as a hash reference, available both as C<$_> and as the first argument C<$_[0]>, and
 
-=item * the B<row identifier> as the second argument, C<$_[1]> — the B<outer key (the row name)> for a HoH, or the B<0-based row index> for an AoH or HoA.
+=item * the B<row identifier> as the second argument, C<$_[1]> — the B<outer key (the row name)> for a HoH, or the B<0-based row index> for an AoA, AoH or HoA.
 
 =back
 
@@ -11546,10 +11546,44 @@ In a HoH the row name is the B<outer key>, not a field inside each row hash — 
  # combine the row name with an ordinary column test
  filter($score, sub { $_[1] =~ /^1/ && $_->{anomaly_rank} < 100 });
 
-For an AoH or HoA, C<$_[1]> is the 0-based row index:
+For an AoA, AoH or HoA, C<$_[1]> is the 0-based row index:
 
  filter($aoh, sub { $_[1] % 2 == 0 });   # keep even-indexed rows
  filter($hoa, sub { $_[1] < 10 });        # keep the first ten rows
+
+=head3 An array of arrays
+
+An AoA's columns are B<positions>, as C<agg>, C<csort> and C<colnames> name
+them: C<col(0)> (or C<col('0')>) is the first column, and every row is data,
+with no header row. An array is an AoA when its first defined element is an
+array reference, as C<dftype> decides.
+
+ my $aoa = [ [ 1, 'a' ], [ -1, 'b' ], [ 2, 'c' ] ];
+ filter($aoa, col(0) > 0);              # [ [1, 'a'], [2, 'c'] ]
+ filter($aoa, sub { $_->[1] ne 'b' });  # the same rows
+
+=over
+
+=item * A code reference gets the row as an B<array reference>, C<< $_-E<gt>[1] >>, not a
+hash.
+
+=item * Only the plain decimal form names a position: C<col('01')>, C<col(-1)> and
+C<col('x')> die with C<column '...' not found in data>, as does a position
+past the end of the widest row.
+
+=item * Kept as an AoA, the rows are the input's own, shared as an AoH's are.
+
+=item * With C<< 'output_type' =E<gt> 'aoh' >> or C<'hoa'> the columns are keyed C<'0'>,
+C<'1'>, ..., as C<csort> keys them, and the cells are copies. An AoH row has
+a key for each cell its row has; a HoA has a column for every position any
+row has, the input's rows that were dropped included, and pads a short row
+with C<undef>.
+
+=back
+
+A C<read_table> AoA (C<< 'output_type' =E<gt> 'aoa' >>) starts with a header row of
+column names. C<filter> reads that row as data, so filter a table you mean to
+address by name as an AoH or HoA.
 
 =head3 Choosing the output shape
 
@@ -18152,8 +18186,10 @@ figure needs to change.
 
 =head2 transpose
 
-Transposes a two-dimensional data structure, swapping rows and columns. Accepts either an array of arrays or a hash of hashes.
-Returns a new reference of the same type; the input is never modified. Every
+Transposes a two-dimensional data structure, swapping rows and columns. Accepts all four data frame shapes.
+An array of arrays comes back as an array of arrays and a hash of hashes as a
+hash of hashes; an array of hashes and a hash of arrays come back as a hash of
+hashes (see below). The input is never modified. Every
 cell of the result is a copy, so writing to the result leaves the input alone;
 a cell that holds a reference is copied as a reference, as assignment copies
 it, so the thing it points at is shared.
@@ -18198,6 +18234,30 @@ Inner keys do not need to be uniform across rows. If a given column key appears 
 An empty outer hash or an outer hash whose inner hashes are all empty both return C<{}>.
 
 Dies if any inner element is not a hash reference
+
+=head3 Array of hash and hash of array input
+
+An AoH and a HoA have named columns and positional rows, so their transpose
+has named rows and positional columns. Only a hash of hashes holds both, so
+that is what comes back: C<output{col}{i} = input[i]{col}> for an AoH, and
+C<output{col}{i} = input{col}[i]> for a HoA, with the row positions as the
+inner keys C<'0'>, C<'1'>, ..., as pandas' C<DataFrame.T> makes a frame's row
+numbers its columns.
+
+ transpose([ { x => 1, y => 2 }, { x => 3, y => 4 } ]);   # AoH
+ transpose({ x => [1, 3], y => [2, 4] });                 # HoA
+ # both give
+ # { x => { 0 => 1, 1 => 3 },
+ #   y => { 0 => 2, 1 => 4 } }
+
+Nothing is padded, as with a hash of hashes: a key an AoH row lacks is absent
+from that column's hash, and a short HoA column has fewer keys. A hole inside
+a HoA column is C<undef>, and an empty column is an empty hash. Transposing
+the result again gives a hash of hashes whose row names are the positions,
+not the original shape.
+
+Dies if an AoH row is not a hash reference, or a HoA column is not an array
+reference; a hash's first value decides whether it is a HoA or a HoH.
 
 =head2 uniq
 

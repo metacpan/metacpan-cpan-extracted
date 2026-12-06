@@ -1,6 +1,8 @@
 # Python half of the generator for t/uniq.R.numpy.t (the R half is
 # t/uniq.R.numpy.R).  Re-run with
-#     /home/con/.pyenv/versions/3.14.2/bin/python3 -I t/uniq.R.numpy.py
+#     /usr/bin/python3 -E -P t/uniq.R.numpy.py
+# (-E -P, not -I: -I also hides ~/.local/lib/python3.14, where NumPy 2.4.6 and
+# pandas 3.0.4 are installed.)
 # (NumPy 2.4.6, pandas 3.0.4 printed the values committed in the test on
 # 2026-11-26.)  The NumPy results are sorted, the pandas ones are in
 # first-seen order, which is what uniq() promises.

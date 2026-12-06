@@ -1,6 +1,8 @@
 # Generator for t/skew_kurtosis.scipy.t: prints the frozen SciPy values.
 # Re-run with
-#     /home/con/.pyenv/versions/3.14.2/bin/python3 -I t/skew_kurtosis.scipy.py
+#     /usr/bin/python3 -E -P t/skew_kurtosis.scipy.py
+# (-E -P, not -I: -I also hides ~/.local/lib/python3.14, where SciPy 1.18.1 and
+# NumPy 2.4.6 are installed.)
 # (SciPy 1.18.1, NumPy 2.4.6 printed the values committed in the test on
 # 2026-11-26.)  Type 3 (e1071's b1 and b2) is not in SciPy; it is computed here
 # from its definition, m3 / s**3 and m4 / s**4 - 3 with s the n - 1 standard

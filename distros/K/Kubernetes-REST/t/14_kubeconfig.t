@@ -6,7 +6,7 @@ use Test::Exception;
 use FindBin;
 use lib "$FindBin::Bin/../lib";
 use File::Temp qw(tempfile tempdir);
-use YAML::XS ();
+use YAML::PP ();
 use MIME::Base64 qw(encode_base64 decode_base64);
 
 use_ok('Kubernetes::REST::Kubeconfig');
@@ -119,7 +119,7 @@ my $kubeconfig = {
 };
 
 my $config_file = "$tmpdir/kubeconfig";
-YAML::XS::DumpFile($config_file, $kubeconfig);
+YAML::PP::DumpFile($config_file, $kubeconfig);
 
 # ============================================================================
 # Tests
@@ -287,7 +287,7 @@ subtest 'inline cert-data uses PEM attributes, file refs use file attributes' =>
         ],
     };
     my $inline_file = "$tmpdir/kubeconfig-inline";
-    YAML::XS::DumpFile($inline_file, $inline_config);
+    YAML::PP::DumpFile($inline_file, $inline_config);
 
     my $kc = Kubernetes::REST::Kubeconfig->new(kubeconfig_path => $inline_file);
     my $api = $kc->api('inline-certs');

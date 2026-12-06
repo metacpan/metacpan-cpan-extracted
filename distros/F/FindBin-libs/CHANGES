@@ -1,3 +1,16 @@
+-   5.5.6 Fri Dec  4 16:04:18 EST 2026
+
+    Installing no longer needs bash: the build no longer runs a bash
+    script to generate tests, they are included in the distribution.
+    This also fixes "make" failing with '"/path/perl": No such file
+    or directory' when PERL is set in the environment (v5.40 and
+    later).
+
+    The bash syntax tests run only with AUTHOR_TESTING set.
+
+    Tests run the perl that ran Makefile.PL, not the first perl on
+    PATH.
+
 -   5.5.5 Fri Dec  4 09:58:14 EST 2026
 
     Examples only, no change to the modules.

@@ -3,7 +3,7 @@ use strict;
 use warnings;
 use FindBin;
 use lib "$FindBin::Bin/lib";
-use Crypt::FNA 0.72;
+use Crypt::FNA 0.80;
 
 die "Uso: perl esempio_scambio.pl bob.pem alice.pub.pem alice.pem bob.pub.pem [direzioni]\n"
     unless @ARGV == 4 || @ARGV == 5;

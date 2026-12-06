@@ -1,3 +1,21 @@
+0.09
+	- Released at 2026-12-06T17:39:44+0900
+	- add Perl::Critic::Distribution
+	- add Perl::Critic::Policy::ProhibitMisplacedMethods
+	- add Perl::Critic::Policy::InputOutput::RequireBriefIOOpen
+	- add Perl::Critic::Policy::InputOutput::RequireCheckedIOOpen
+	- add Perl::Critic::Policy::Variables::RequireNoAutovivification
+	- add Perl::Critic::Policy::Variables::ProhibitCallsWithAliasedTopic
+	- add Perl::Critic::Policy::RegularExpressions::ProhibitRegexInStrings
+	- add Perl::Critic::Policy::ErrorHandling::RequireCheckedIndirectResults
+	- add Perl::Critic::Policy::BuiltinFunctions::ProhibitIndirectBooleanGrep
+	- add Perl::Critic::Policy::ValuesAndExpressions::ProhibitDescendingRanges
+	- add Perl::Critic::Policy::ValuesAndExpressions::ProhibitLiteralArithmetic
+	- add Perl::Critic::Policy::RegularExpressions::ProhibitIneffectiveModifiers
+	- add Perl::Critic::Policy::ControlStructures::ProhibitEmptyConditionalBlocks
+	- add Perl::Critic::Policy::RegularExpressions::ProhibitRegexToSplitAtDelimiter
+	- add Perl::Critic::Policy::ControlStructures::ProhibitMutatingListFunctionsStricter
+
 0.08
 	- Released at 2026-10-01T22:28:15+0900
 	- add Perl::Critic::PJCJ
@@ -35,7 +53,7 @@
 	- add Perl::Critic::Policy::RegularExpressions::ProhibitRegexForStringEquality
 	- add Perl::Critic::Policy::RegularExpressions::PreventUselessMetacharacterEscapes
 
-add 0.07
+0.07
 	- Released at 2023-01-09T12:15:43+0900
 	- add Perl::Critic::Utils::DataConversion
 	- add Perl::Critic::Utils::POD::ParseInteriorSequence

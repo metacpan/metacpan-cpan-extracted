@@ -1,5 +1,16 @@
 Revision history for Perl extension Text::JSCalendar
 
+0.12  2026-12-06
+	- security: the nesting limit is enforced by Text::VCardFast's parser
+	  itself (0.13 is now required), as max_depth => $MAX_NESTING.  The
+	  line-based pre-scan added in 0.11 missed BEGIN lines the parser
+	  reads (indented by a TAB or spaces, folded, or in CR-only input),
+	  so deeply nested input could still crash the process.  It is gone.
+	- input is read with Text::VCardFast 0.13's parser fixes: a NUL no
+	  longer cuts the text short, and a group on BEGIN or END (g.BEGIN:X)
+	  is refused
+	- t/hostile.t tries each form that got past the pre-scan
+
 0.11  2026-11-10
 	- security: input nested more than 16 components deep is refused
 	  before Text::VCardFast sees it (its parser recurses in C once per

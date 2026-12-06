@@ -4,7 +4,7 @@
 # of its odf reader.
 #
 # Provenance: pandas 3.0.4, installed at
-# /home/con/.pyenv/versions/3.14.2/lib/python3.14/site-packages/pandas; the
+# /home/con/.local/lib/python3.14/site-packages/pandas; the
 # reader is pandas/io/excel/_odfreader.py, the tests:
 #   tests/io/excel/test_odf.py
 #     test_read_invalid_types_raises       invalid_value_type.ods

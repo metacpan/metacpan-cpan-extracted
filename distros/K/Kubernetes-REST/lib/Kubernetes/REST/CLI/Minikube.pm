@@ -1,5 +1,5 @@
 package Kubernetes::REST::CLI::Minikube;
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 # ABSTRACT: Bring up a minikube test cluster and run a command against it
 use Moo;
 use MooX::Options;
@@ -500,7 +500,7 @@ Kubernetes::REST::CLI::Minikube - Bring up a minikube test cluster and run a com
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 

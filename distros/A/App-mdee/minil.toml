@@ -19,3 +19,6 @@ hooks = [
 
 [unsupported]
 os = [ "MSWin32" ]
+
+[FileGatherer]
+exclude_match = [ '^sample/' ]

@@ -1,7 +1,7 @@
 {
-   "abstract" : "unknown",
+   "abstract" : "process control, forking, daemonizing and pid files",
    "author" : [
-      "unknown"
+      "Vladi Belperchinov-Shabanski \"Cade\" <cade@cpan.org>"
    ],
    "dynamic_config" : 1,
    "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
@@ -34,7 +34,8 @@
          "requires" : {
             "Data::Tools" : "1.60",
             "Exception::Sink" : "0",
-            "Net::Tools" : "1.60"
+            "Net::Tools" : "1.60",
+            "perl" : "5.010"
          }
       },
       "test" : {
@@ -52,6 +53,6 @@
          "web" : "https://github.com/cade-vs/perl-data-tools-process"
       }
    },
-   "version" : "1.61",
+   "version" : "1.63",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

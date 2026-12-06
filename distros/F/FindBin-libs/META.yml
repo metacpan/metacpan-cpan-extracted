@@ -44,5 +44,5 @@ requires:
   List::Util: '1.45'
   Symbol: '0'
   parent: '0'
-version: v5.5.5
+version: v5.5.6
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

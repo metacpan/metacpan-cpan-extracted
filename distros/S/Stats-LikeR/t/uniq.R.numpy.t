@@ -20,7 +20,7 @@
 #   t/uniq.R.numpy.R and t/uniq.R.numpy.py (committed beside this file)
 #   printed every expected value; re-run them with
 #       Rscript t/uniq.R.numpy.R
-#       /home/con/.pyenv/versions/3.14.2/bin/python3 -I t/uniq.R.numpy.py
+#       /usr/bin/python3 -E -P t/uniq.R.numpy.py
 #   This test never runs R or Python.
 #
 # Deliberate differences, kept so that changing one is a decision:

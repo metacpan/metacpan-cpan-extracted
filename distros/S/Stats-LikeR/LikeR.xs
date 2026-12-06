@@ -71,6 +71,10 @@ below every #include above, so that it cannot rewrite a parameter named
 #    endif
 #  endif
 #endif
+// perl.h defines it from 5.19.4 on, ppport.h not at all; this is its definition.
+#ifndef SSize_t_MAX
+#  define SSize_t_MAX (SSize_t)(~(Size_t)0 >> 1)
+#endif
 /*Width-correct libm for NV.
 
 C has no type-generic <math.h>: sqrt(), log(), lgamma() and the rest are
@@ -14521,10 +14525,12 @@ typedef struct {
 #define FLT_AOH 1
 #define FLT_HOA 2
 #define FLT_HOH 3
+#define FLT_AOA 4
 
 /*Call the predicate coderef with the row as $_ and $_[0], and the row
 identifier as $_[1]: the outer key for HoH (key_he is its entry), the 0-based
-row index i for AoH/HoA. true => keep.
+row index i for AoH/HoA/AoA. true => keep.  The row is a hash, or an AoA's
+array.
 
 $_ and $_[0] are a reference to the row made for this call, not the frame's
 own. Up to 0.3216 they were the frame's (or the HoA row buffer's), so
@@ -14539,16 +14545,16 @@ With `hold`, the row itself is held for the call, and when it is kept *hold
 is a new reference to it for the result.  Up to 0.3216 a HoH predicate that
 deleted its own row from the frame freed it before filter() stored it, and
 filter() crashed.*/
-static bool filt_call(pTHX_ SV *code, HV *row, HE *key_he, SSize_t i, SV **hold) {
+static bool filt_call(pTHX_ SV *code, SV *row, HE *key_he, SSize_t i, SV **hold) {
 	dSP;
 	bool keep;
 	ENTER; SAVETMPS;
 	if (hold) { //row_rv holds it too, but only until a `$_ = ...`
-		SvREFCNT_inc_simple_void_NN((SV *)row);
-		SAVEFREESV((SV *)row);
+		SvREFCNT_inc_simple_void_NN(row);
+		SAVEFREESV(row);
 	}
 	SAVE_DEFSV;
-	SV *row_rv = newRV_inc((SV *)row);
+	SV *row_rv = newRV_inc(row);
 	SAVEFREESV(row_rv);
 	DEFSV_set(row_rv);
 	PUSHMARK(SP);
@@ -14563,7 +14569,7 @@ static bool filt_call(pTHX_ SV *code, HV *row, HE *key_he, SSize_t i, SV **hold)
 		keep = SvTRUE(res) ? 1 : 0;
 	}
 	PUTBACK;
-	if (keep && hold) *hold = newRV_inc((SV *)row);
+	if (keep && hold) *hold = newRV_inc(row);
 	FREETMPS; LEAVE;
 	return keep;
 }
@@ -14792,6 +14798,7 @@ typedef struct {
 	size_t used;
 	SV **names; // one shared-hash-key SV per distinct column
 	AV **cav; // HoA only: that column's array, or NULL when absent
+	SSize_t *pos; // AoA only: that column's 0-based position, or -1 when its name is not one
 	SV **cells; // scratch: the current row's cell for each column
 	size_t nslots;
 	bool declined; // the current row met a cell only perl can compare: see flt_declines()
@@ -14900,6 +14907,8 @@ static bool flt_compile(pTHX_ flt_prog *pg, SV *plan) {
 	SAVEFREEPV(pg->names);
 	pg->cav	  = (AV **)safemalloc(n * sizeof(AV *));
 	SAVEFREEPV(pg->cav);
+	pg->pos	  = (SSize_t *)safemalloc(n * sizeof(SSize_t));
+	SAVEFREEPV(pg->pos);
 	pg->cells = (SV **)safemalloc(n * sizeof(SV *));
 	SAVEFREEPV(pg->cells);
 	(void)flt_build(aTHX_ pg, plan);
@@ -15046,10 +15055,46 @@ PERL_STATIC_INLINE void flt_hold_cells(pTHX_ flt_prog *pg) {
 		if (pg->cells[s]) sv_2mortal(SvREFCNT_inc_simple_NN(pg->cells[s]));
 }
 
+/*The shared HEK behind a shared-hash-key SV (newSVpvn_share(), newSVhek() of a
+shared key, a key from hv_iterkeysv()), or NULL for any other SV.*/
+PERL_STATIC_INLINE const HEK *flt_sv_hek(const SV *restrict sv) {
+	return SvIsCOW_shared_hash(sv) ? SvSHARED_HEK_FROM_PV(SvPVX_const(sv)) : NULL;
+}
+
+/*hv_fetch_ent(hv, keysv, 0, 0), found first by comparing HEK pointers.
+
+Every hash that shares its keys, which is every hash perl makes unless told
+otherwise, stores the one HEK in PL_strtab for a given key, so a plain row
+holds the very HEK that `hek` (keysv's own) points at, and the entry is found
+by walking one bucket for that pointer.  hv_common() gets there through its
+checks for magic, UTF-8, placeholders and the action flags, and costs about
+250 instructions a lookup; that was half of filter() on an AoH or HoH frame
+(callgrind, 100,000 rows x 5 columns, perl 5.44.0).  The walk, in this and in
+flt_reg_row() and flt_fill_hoa(), took the medians on 300,000 rows x 5 columns
+from 17 to 13 ms for an AoH, 110 to 89 ms for an AoH -> HoA and 131 to 115 ms
+for a HoH, and an AoH -> HoA of 50,000 rows x 40 columns from 84 to 59 ms (one
+process per variant, built side by side from the same tree).
+
+Only a matching pointer is taken as a hit, and it cannot match any other key,
+so the walk is never wrong, only sometimes unable to answer: a magical hash
+(tied, or with uvar magic that rewrites keys), a hash that does not share its
+keys, one rehashed before 5.18 (its stored hashes are not HEK_HASH()), a key
+not in the row, or a keysv that is not a shared key (hek == NULL).  Each of
+those goes on to hv_fetch_ent() as before.  A placeholder (a key deleted from a
+restricted hash) is the absent key, as hv_fetch_ent() has it.  No restrict on
+hv: it is perl data a predicate or tied FETCH can reach.*/
+PERL_STATIC_INLINE HE *flt_he_hek(pTHX_ HV *hv, SV *keysv, const HEK *restrict hek) {
+	if (hek && !SvMAGICAL((SV *)hv) && HvARRAY(hv)) {
+		for (HE *he = HvARRAY(hv)[HEK_HASH(hek) & HvMAX(hv)]; he; he = HeNEXT(he))
+			if (HeKEY_hek(he) == hek) return HeVAL(he) == &PL_sv_placeholder ? NULL : he;
+	}
+	return hv_fetch_ent(hv, keysv, 0, 0);
+}
+
 //Test one row given as a hash (AoH, HoH): 1 keep, 0 drop, -1 ask the closure.
 static short int flt_row_hv(pTHX_ flt_prog *pg, HV *row) {
 	for (size_t s = 0; s < pg->nslots; s++) {
-		HE *e = hv_fetch_ent(row, pg->names[s], 0, 0);
+		HE *e = flt_he_hek(aTHX_ row, pg->names[s], flt_sv_hek(pg->names[s]));
 		pg->cells[s] = e ? HeVAL(e) : NULL;
 	}
 	flt_hold_cells(aTHX_ pg);
@@ -15088,6 +15133,66 @@ static void flt_bind_hoa(pTHX_ flt_prog *pg, HV *data) {
 	}
 }
 
+/*The 0-based position an AoA column name stands for, or -1 when it stands for
+none.  An AoA's columns are named by position, as agg(), csort() and colnames()
+name them, so col(2) and col('2') are the third column.  Only the canonical
+decimal form is a position -- "02", "2.0", "+2", "-1" and " 2" are not -- so
+each column has exactly one name, the one colnames() gives it.*/
+static SSize_t flt_aoa_pos(pTHX_ SV *name) { // no restrict: name is a perl SV
+	if (!name || !SvOK(name) || SvROK(name)) return -1;
+	STRLEN l;
+	const char *s = SvPV_const(name, l);
+	if (l == 0 || (l > 1 && s[0] == '0')) return -1;
+	UV v = 0;
+	for (STRLEN k = 0; k < l; k++) {
+		if (s[k] < '0' || s[k] > '9') return -1;
+		const UV d = (UV)(s[k] - '0');
+		if (v > ((UV)SSize_t_MAX - d) / 10) return -1; // past any array's last index
+		v = v * 10 + d;
+	}
+	return (SSize_t)v;
+}
+
+/*The key for position i -- "0", "1", ... -- as a shared-key SV, which carries
+its hash, so a key is hashed once per call however many hashes it goes into.
+`cache` is a mortal array the caller makes for the call; the keys are made as
+they are first asked for and kept there.*/
+static SV *pos_key(pTHX_ AV *cache, size_t i) { // no restrict: cache is a perl array
+	while ((size_t)(AvFILLp(cache) + 1) <= i) {
+		char buf[TYPE_DIGITS(UV) + 1];
+		const UV k = (UV)(AvFILLp(cache) + 1);
+		const int len = my_snprintf(buf, sizeof buf, "%" UVuf, k);
+		av_push(cache, newSVpvn_share(buf, (I32)len, 0));
+	}
+	return AvARRAY(cache)[i];
+}
+
+// Resolve every column the predicate names to a position in an AoA's rows, once.
+static void flt_bind_aoa(pTHX_ flt_prog *restrict pg) {
+	for (size_t s = 0; s < pg->nslots; s++)
+		pg->pos[s] = flt_aoa_pos(aTHX_ pg->names[s]);
+}
+
+/*Test one row of an AoA, whose columns were bound by flt_bind_aoa: 1 keep, 0
+drop, -1 ask the closure.  A tied row goes through av_fetch(), for the reason
+flt_row_hoa() gives; a cell past the end of a short row is absent, as a key a
+hash row lacks is.  No restrict on row: perl data a tied FETCH can reach.*/
+static short int flt_row_av(pTHX_ flt_prog *restrict pg, AV *row) {
+	for (size_t s = 0; s < pg->nslots; s++) {
+		const SSize_t j = pg->pos[s];
+		if (j < 0) {
+			pg->cells[s] = NULL;
+		} else if (SvRMAGICAL(row)) {
+			SV **p = av_fetch(row, j, 0);
+			pg->cells[s] = (p && *p) ? *p : NULL;
+		} else {
+			pg->cells[s] = (j <= AvFILLp(row)) ? AvARRAY(row)[j] : NULL;
+		}
+	}
+	flt_hold_cells(aTHX_ pg);
+	return flt_answer(aTHX_ pg);
+}
+
 /*Hand back an exactly-sized array: filter() knows how many rows it kept
 before it fills anything, so no output array is ever grown, over-allocated
 or copied.  Fill AvARRAY[0 .. n-1] and call this.*/
@@ -15102,21 +15207,21 @@ the frame) becomes undef, as it did when this was newSVsv(&PL_sv_undef).
 Anything else -- strings, refs, objects, magic, undef -- falls through to
 newSVsv unchanged, so nothing about the copy's semantics moves.
 
-A string cell is where most of a mixed frame's copying time goes -- a malloc
-and a memcpy for the buffer -- and copy-on-write is the obvious way out, but
-it is not available and would not pay if it were.  newSVsv is
-newSVsv_flags(sv, SV_GMAGIC|SV_NOSTEAL), which does not pass
-SV_COW_SHARED_HASH_KEYS, so its string copies are never copy-on-write; and
-SV_DO_COW_SVSETSV, the flag pair a plain `my $b = $a` gets, is defined as 0
-unless PERL_CORE is set -- perl's own sv.h says "the core is safe for this COW
-optimisation, XS code on CPAN may not be".  Reaching past that with
-SV_COW_SHARED_HASH_KEYS by hand, or copying through sv_setsv_nomg, was
-measured on the 300,000-row frame in scale.pl (two one-character string
-columns) and is slower either way: filter() 23.0 ms -> 28.3 ms, merge()
-103 ms -> 126 ms.  For a string this short -- and a data frame's string cells
-usually are this short -- the malloc costs less than the bookkeeping COW puts
-in its place: an out-of-line sv_setsv, the CowREFCNT increment, and the
-read-only flip on the source.*/
+A string cell is copied copy-on-write: SV_COW_SHARED_HASH_KEYS, which newSVsv
+does not pass, has sv_setsv_flags() share the source's buffer when it has the
+spare byte for COW's count (perl 5.20 and later; earlier perls share only
+hash-key strings, and copy the rest as before).  The copy is a separate SV, and
+the first write to either side unshares it, so nothing a caller can see moves.
+A buffer per string cell is a malloc and a memcpy, and at least 32 bytes of
+heap for a one-letter string.  Measured after 0.3502 on perl 5.44.0, 300,000 rows
+of a CSV read by read_table (id, x, y and two one-letter categories, all
+strings), one process per variant, median of 9 calls and the VmRSS the result
+holds: filter(col('x') > 0) 45.0 -> 40.2 ms and 60.3 -> 50.7 MB, merge() of
+the frame with itself on id 143.8 -> 129.4 ms and 209.9 -> 161.9 MB,
+vals($df, 'cat1') 11.4 -> 7.0 ms and 24.1 -> 14.5 MB.  On plot.scaling.pl's
+synthetic frame, whose strings are copies of literals, all three are unchanged.
+Up to 0.3502 the copy was not COW, after a measurement on an older perl had
+filter() slower with it (23.0 -> 28.3 ms).*/
 
 /*The kept row positions, from the flags the predicate pass set.  A materialise
 loop that walks these is `kept` trips of straight-line copying; one that walks
@@ -15133,18 +15238,30 @@ PERL_STATIC_INLINE SSize_t *flt_kept_index(pTHX_ const char *keep,
 	return idx;
 }
 
-PERL_STATIC_INLINE SV *flt_cell_copy(pTHX_ SV *s) {
-	/*SVt_PVNV is the last body type that can hold a bare number; PVMG and
-	above bring a stash, magic or an lvalue behind them and are left to
-	newSVsv along with anything flagged below.*/
-	if (s && SvTYPE(s) <= SVt_PVNV) {
+/*Whether s is a bare number, which a copy can rebuild from its value alone:
+0 = it is not, 1 = an NV (SvNVX), 2 = an IV (SvIVX).
+
+SVt_PVNV is the last body type that can hold a bare number; PVMG and above
+bring a stash, magic or an lvalue behind them and are left to newSVsv along
+with anything flagged below.  A UV above IV_MAX is not a bare IV.*/
+PERL_STATIC_INLINE unsigned short int flt_bare_num(const SV *restrict s) {
+	if (SvTYPE(s) <= SVt_PVNV) {
 		const U32 f = SvFLAGS(s);
 		if (!(f & (SVs_GMG|SVs_SMG|SVs_RMG|SVs_OBJECT|SVf_ROK|SVf_POK|SVf_UTF8))) {
-			if ((f & (SVf_NOK|SVf_IOK)) == SVf_NOK) return newSVnv(SvNVX(s));
-			if ((f & (SVf_NOK|SVf_IOK|SVf_IVisUV)) == SVf_IOK) return newSViv(SvIVX(s));
+			if ((f & (SVf_NOK|SVf_IOK)) == SVf_NOK) return 1;
+			if ((f & (SVf_NOK|SVf_IOK|SVf_IVisUV)) == SVf_IOK) return 2;
 		}
 	}
+	return 0;
+}
+
+PERL_STATIC_INLINE SV *flt_cell_copy(pTHX_ SV *s) {
 	if (!s) return newSV(0);
+	switch (flt_bare_num(s)) {
+	case 1: return newSVnv(SvNVX(s));
+	case 2: return newSViv(SvIVX(s));
+	default: break;
+	}
 	/*The get magic first, then a copy that does not run it again: what
 	newSVsv() does, in the other order.  newSVsv() allocates the copy before
 	it runs a tied FETCH, so one that dies left that copy owned by nothing on
@@ -15153,8 +15270,160 @@ PERL_STATIC_INLINE SV *flt_cell_copy(pTHX_ SV *s) {
 	SvGETMAGIC(s);
 	{
 		SV *c = newSV(0);
-		sv_setsv_flags(c, s, SV_NOSTEAL);
+		sv_setsv_flags(c, s, SV_NOSTEAL|SV_COW_SHARED_HASH_KEYS);
 		return c;
+	}
+}
+
+static SV *cf_dup(pTHX_ SV *cell); // defined with cfilter()'s helpers, further down
+static void fr_store_he(pTHX_ HV *out, HE *he, SV *val); // defined further down
+
+/*transpose()'s output row for the column he_col names (an entry of an input
+row), made when the first cell of that column arrives.
+
+presize is the number of input rows when he_col is in the first row, and 0
+otherwise.  A column of a dense frame ends up holding one key per input row,
+and letting its hash split its way there rehashes everything already in it
+once per doubling.  On a 3000x100 frame that one call is most of the hash
+branch's time -- 33.8 ms without it against 20.2 ms with.
+
+Only the columns the first row opens, though.  Pre-sizing every column made
+sparse input quadratic: a diagonal HoH took 57.7 MB at n = 2000 and 242 MB at
+n = 5000, against 0.5 and 1.3 MB for a pure-Perl loop.  A dense frame's
+columns all appear in its first row; a sparse one's mostly do not, and those
+grow as they fill.  No restrict: both hashes are perl data.*/
+static HV *tp_out_col(pTHX_ HV *out_hv, HE *he_col, IV presize) {
+	STRLEN      ckl;
+	const char *ckey  = HePV(he_col, ckl);
+	const I32   cklen = HeUTF8(he_col) ? -(I32)ckl : (I32)ckl;
+	SV        **slot  = hv_fetch(out_hv, ckey, cklen, 0); // a WASUTF8 key's bytes find the entry fr_store_he() made
+	if (slot && *slot) {
+		if (!SvROK(*slot) || SvTYPE(SvRV(*slot)) != SVt_PVHV)
+			croak("Stats::LikeR::transpose: Internal error – output structure corrupted");
+		return (HV *)SvRV(*slot);
+	}
+	HV *o = newHV();
+	if (presize > 0) hv_ksplit(o, presize);
+	fr_store_he(aTHX_ out_hv, he_col, newRV_noinc((SV *)o));
+	return o;
+}
+
+/*transpose() of one HoA column: out{col}{i} = in{col}[i], each cell a copy,
+for i up to the column's own length, so a short column has fewer keys, as a
+sparse HoH row does.  A hole inside the column is a fresh undef, as the AoA
+branch reads one.  The column is held for the walk, because a cell's FETCH
+can delete or replace it in the frame.  ik is the call's position-key cache
+(pos_key()).  No restrict: every pointer here is perl data.*/
+static void tp_hoa_col(pTHX_ HV *out_hv, HE *he_col, AV *col, AV *ik) {
+	ENTER;
+	(void)sv_hold(aTHX_ (SV *)col);
+	const SSize_t len = av_len(col) + 1;
+	HV *o = newHV();
+	fr_store_he(aTHX_ out_hv, he_col, newRV_noinc((SV *)o)); // stored first, so a croak below frees it
+	if (len > 0) hv_ksplit(o, (IV)len);
+	for (SSize_t i = 0; i < len; i++) {
+		SV *val = av_at(aTHX_ col, i);
+		SV *cp;
+		if (!val) {
+			cp = newSV(0);
+		} else {
+			SvGETMAGIC(val);
+			cp = SvGMAGICAL(val) ? cf_dup(aTHX_ val) : flt_cell_copy(aTHX_ val); // as the HoH branch copies
+		}
+		(void)hv_store_ent(o, pos_key(aTHX_ ik, (size_t)i), cp, 0);
+	}
+	LEAVE;
+}
+
+/*transpose() of an AoH: out{col}{i} = in[i]{col}, each cell a copy.  An AoH's
+rows are positions and its columns names, so its transpose has named rows and
+positional columns, which only a HoH can hold: the result is a HoH whose inner
+keys are the row positions '0', '1', ..., as pandas' DataFrame.T makes the
+index of the columns.  A key a row lacks is absent from that column's hash, as
+in a sparse HoH.  row0 is row 0, already fetched and its magic run by the
+caller, which looked at it to choose this branch.  No restrict: perl data.*/
+static void tp_aoh(pTHX_ AV *in_av, size_t nrows, SV *row0, HV *out_hv) {
+	AV *ik = (AV *)sv_2mortal((SV *)newAV()); // the position keys
+	for (size_t i = 0; i < nrows; i++) {
+		SV *row = i ? av_at(aTHX_ in_av, (SSize_t)i) : row0;
+		if (!row)
+			croak("Stats::LikeR::transpose: AoH mode – row %" UVuf " is missing", (UV)i);
+		if (i) SvGETMAGIC(row);
+		if (!SvROK(row) || SvTYPE(SvRV(row)) != SVt_PVHV)
+			croak("Stats::LikeR::transpose: AoH mode – row %" UVuf " is not a hash ref", (UV)i);
+		HV *rh = (HV *)SvRV(row);
+		SV *rk = pos_key(aTHX_ ik, i);
+		ITER_KEEP_BEGIN(rh);
+		hv_iterinit(rh);
+		for (HE *he; (he = hv_iternext(rh)) != NULL; ) {
+			SV *val = hv_iterval(rh, he);
+			SvGETMAGIC(val);
+			HV *o = tp_out_col(aTHX_ out_hv, he, i == 0 ? (IV)nrows : 0);
+			SV *cp = SvGMAGICAL(val) ? cf_dup(aTHX_ val) : flt_cell_copy(aTHX_ val);
+			(void)hv_store_ent(o, rk, cp, 0);
+		}
+		ITER_KEEP_END;
+	}
+}
+
+/*How many cells transpose()'s AoA branch reads before it copies them: a block
+of TP_PEND_CELLS / ncols rows, at least one.  The buffer it needs is 9 bytes a
+cell on a double build (17 on long double and quadmath), 0.6 MB here.  Measured
+on perl 5.44.0, medians of 10 fresh processes: 4,096, 16,384, 65,536 and
+262,144 cells all gave 300,000 x 3 its full gain, but 950 x 950 needs a block
+of tens of rows for its columns to come out in runs, and was 25 ms at 4,096
+cells and 11 ms at 65,536 against 28 ms before.  Not measured past 262,144.*/
+#define TP_PEND_CELLS 65536
+
+/*A value read but not yet copied.*/
+typedef union { NV nv; IV iv; } tp_num;
+
+/*The block of cells transpose()'s AoA branch has read and not yet copied.
+
+body[j] is column j's slot block.  No restrict on it: the blocks are the AvARRAY()s
+of AVs the result owns.*/
+typedef struct {
+	SV ***body; // each output column's slot block
+	tp_num *restrict num; // the bare numbers of the block, column-major: [j * tb + (i - blk0)]
+	unsigned char *restrict kind; // per cell, as num: 0 = body holds the source, its refcount taken; 1 = an NV in num; 2 = an IV in num; 3 = nothing pending
+	size_t ncols;
+	size_t tb; // rows per block
+	size_t blk0; // the block's first row
+} tp_pend;
+
+/*Copy every pending cell of rows blk0 .. last into the result, one column at a
+time, and mark it done.
+
+This is the point of the two passes.  A column's cells are allocated one after
+another, so each column's SVs sit together in memory, and freeing the result
+column by column puts them back on perl's free list in address order for the
+next caller.  Copying in the row walk instead interleaved the columns, and each
+free scrambled the free list further: on 300,000 x 3 a call took 14 ms in a
+fresh process and 55 to 70 ms once transposes had been made and freed a few
+times, because each SV taken from a scrambled list is a cache miss the next
+one has to wait for.
+
+No perl code runs between a cell's read and its copy here (transpose() calls
+this before anything that could run some), so a source cannot have changed or
+gained get magic, and the copy is the one the row walk would have made.*/
+static void tp_flush(pTHX_ tp_pend *restrict p, size_t last) {
+	for (size_t j = 0; j < p->ncols; j++) {
+		SV **b = p->body[j]; // an AvARRAY() the result owns; see tp_pend
+		for (size_t k = p->blk0; k <= last; k++) {
+			const size_t q = j * p->tb + (k - p->blk0);
+			switch (p->kind[q]) {
+			case 0: {
+				SV *src = b[k];
+				b[k] = flt_cell_copy(aTHX_ src);
+				SvREFCNT_dec_NN(src);
+				break;
+			}
+			case 1: b[k] = newSVnv(p->num[q].nv); break;
+			case 2: b[k] = newSViv(p->num[q].iv); break;
+			default: continue; // 3: nothing pending
+			}
+			p->kind[q] = 3;
+		}
 	}
 }
 
@@ -15487,7 +15756,7 @@ static bool flt_hoa_call(pTHX_ flt_rowbuf *rb, AV **cols, SV *code, SSize_t i) {
 		SV *vp = av_at(aTHX_ cols[c], i);
 		sv_setsv(rb->slot[c], vp ? vp : &PL_sv_undef);
 	}
-	const bool k = filt_call(aTHX_ code, rb->hv, NULL, i, NULL);
+	const bool k = filt_call(aTHX_ code, (SV *)rb->hv, NULL, i, NULL);
 	if (!flt_rb_reusable(aTHX_ rb)) { flt_rb_release(aTHX_ rb); flt_rb_new(aTHX_ rb); }
 	return k;
 }
@@ -15547,6 +15816,14 @@ static void flt_reg_row(pTHX_ HV *row, HV *out, AV *order) {
 		for (HE *he = arr[b]; he; he = HeNEXT(he)) {
 			if (HeVAL(he) == &PL_sv_placeholder) continue;
 			HEK *k = HeKEY_hek(he);
+			/*Already a column when `out` holds this very HEK: it shares its keys, so
+			a registered name of a shared-key row is stored under the same HEK (see
+			flt_he_hek()).  Only a miss pays for hv_common().*/
+			if (keep_hash && HvARRAY(out)) {
+				const HE *oe = HvARRAY(out)[HEK_HASH(k) & HvMAX(out)];
+				while (oe && HeKEY_hek(oe) != k) oe = HeNEXT(oe);
+				if (oe) continue;
+			}
 			const I32 sk = HEK_UTF8(k) ? -(I32)HEK_LEN(k) : (I32)HEK_LEN(k);
 			if (!hv_common_key_len(out, HEK_KEY(k), sk, HV_FETCH_ISEXISTS, NULL, keep_hash ? HEK_HASH(k) : 0))
 				flt_new_col(aTHX_ out, order, newSVhek(k));
@@ -15574,10 +15851,14 @@ static void flt_fill_hoa(pTHX_ HV *out, AV *order, AV *rows, AV *inav,
 	Newx(col, (size_t)ncn, AV *);
 	SAVEFREEPV(col);
 	SV **nm = AvARRAY(order); //our own AV: dense, no magic, and not grown below
+	const HEK **hek; //each name's shared HEK, for flt_he_hek(); NULL for a name that is not a shared key
+	Newx(hek, (size_t)ncn, const HEK *);
+	SAVEFREEPV(hek);
 	for (SSize_t j = 0; j < ncn; j++) {
 		HE *he = hv_fetch_ent(out, nm[j], 0, 0); //never NULL: flt_reg_row() stored it with the name
 		col[j] = (AV *)SvRV(HeVAL(he));
 		av_extend(col[j], kept - 1);
+		hek[j] = flt_sv_hek(nm[j]);
 	}
 	for (SSize_t t = 0; t < kept; t++) {
 		HV *rh;
@@ -15589,7 +15870,7 @@ static void flt_fill_hoa(pTHX_ HV *out, AV *order, AV *rows, AV *inav,
 			rh = rv ? (HV *)SvRV(rv) : NULL;
 		}
 		for (SSize_t j = 0; j < ncn; j++) {
-			HE *ce = rh ? hv_fetch_ent(rh, nm[j], 0, 0) : NULL;
+			HE *ce = rh ? flt_he_hek(aTHX_ rh, nm[j], hek[j]) : NULL;
 			AvARRAY(col[j])[t] = flt_cell_copy(aTHX_ ce ? HeVAL(ce) : NULL);
 			AvFILLp(col[j]) = t;
 		}
@@ -15602,17 +15883,54 @@ static void flt_fill_hoa(pTHX_ HV *out, AV *order, AV *rows, AV *inav,
 has none and is not checked, and neither is a plain sub, whose columns
 nothing can know.  A HoA has a column when it has the key, rows or not.  An
 AoH or HoH has it when any row has it, as vals() decides, so the walk stops
-at the row that completes the set -- the first, for a rectangular frame.  A
-frame with no rows names no columns, and is not checked.
+at the row that completes the set -- the first, for a rectangular frame.  An
+AoA's columns are positions (flt_aoa_pos()), and it has one when any row is
+long enough to.  A frame with no rows names no columns, and is not checked.
+
+`shape` is the frame's FLT_* shape; FLT_HOA and FLT_AOA are checked as above,
+and anything else is read as rows of hashes.
 
 Up to 0.3216 a misspelt column read undef in every row, so col('agee') > 18
 kept nothing and !(col('agee') > 18) kept everything, without a word.*/
-static void flt_check_cols(pTHX_ SV *cols, HV *inhv, AV *inav, bool hoa) {
+static void flt_check_cols(pTHX_ SV *cols, HV *inhv, AV *inav, short int shape) {
 	if (!cols || !SvROK(cols) || SvTYPE(SvRV(cols)) != SVt_PVAV) return;
 	AV *want = (AV *)SvRV(cols);
 	const SSize_t nw = av_len(want) + 1;
 	if (nw < 1) return;
-	if (hoa) {
+	if (shape == FLT_AOA) {
+		const SSize_t n = av_len(inav) + 1;
+		if (n < 1) return;
+		SSize_t need = -1; // the widest position named, read after the loop
+		for (SSize_t j = 0; j < nw; j++) {
+			SV *nm = av_at(aTHX_ want, j);
+			if (!nm || !SvOK(nm) || SvROK(nm)) continue; // not a name: nothing to look for
+			const SSize_t p = flt_aoa_pos(aTHX_ nm);
+			if (p < 0)
+				croak("filter: column '%" SVf "' not found in data; an AoA's columns are "
+					"the positions 0, 1, 2, ..., as in col(0)", SVfARG(nm));
+			if (p > need) need = p;
+		}
+		if (need < 0) return;
+		/*No any_row here: filter() takes a frame for an AoA only when one of
+		its elements is an array ref, so there is always a row to look in.*/
+		SSize_t widest = 0; // the longest row seen, read after the loop
+		for (SSize_t i = 0; i < n && widest <= need; i++) {
+			SV *rv = av_ref_at(aTHX_ inav, i, SVt_PVAV);
+			if (!rv) continue; // not a row: the filter pass says so
+			const SSize_t len = av_len((AV *)SvRV(rv)) + 1;
+			if (len > widest) widest = len;
+		}
+		if (widest <= need) {
+			for (SSize_t j = 0; j < nw; j++) {
+				SV *nm = av_at(aTHX_ want, j);
+				if (nm && SvOK(nm) && !SvROK(nm) && flt_aoa_pos(aTHX_ nm) >= widest)
+					croak("filter: column '%" SVf "' not found in data; the widest row "
+						"has %" IVdf " columns", SVfARG(nm), (IV)widest);
+			}
+		}
+		return;
+	}
+	if (shape == FLT_HOA) {
 		for (SSize_t j = 0; j < nw; j++) {
 			SV *nm = av_at(aTHX_ want, j);
 			if (nm && SvOK(nm) && !SvROK(nm) && !hv_exists_ent(inhv, nm, 0))
@@ -23059,10 +23377,6 @@ static bool glmm_fit(pTHX_ GlmmModel *g, NV *restrict theta, NV *restrict beta, 
 	return conv;
 }
 
-// perl.h defines it from 5.19.4 on, ppport.h not at all; this is its definition.
-#ifndef SSize_t_MAX
-#  define SSize_t_MAX (SSize_t)(~(Size_t)0 >> 1)
-#endif
 typedef int (*cs_cmp_fn)(pTHX_ void *ctx, size_t i, size_t j);
 
 //Sort by a named string column: pre-fetched cell SVs (numeric columns go through cs_numeric_sort()).
@@ -35163,7 +35477,7 @@ PPCODE:
 		else usage_croak(aTHX_ "filter", "output_type must be 'aoh' or 'hoa' (got '%s')", otype);
 	}
 	if (!df || !SvROK(df))
-		usage_croak(aTHX_ "filter", "first argument must be a data frame (AoH, HoA, or HoH reference)");
+		usage_croak(aTHX_ "filter", "first argument must be a data frame (AoA, AoH, HoA or HoH reference)");
 	/*a tied frame's values were FETCHed once per pass, and a tied column's cells
 	once by the predicate and again for the result, which copies them anyway*/
 	df = frame_untied(aTHX_ df, UNTIE_COLS);
@@ -35191,11 +35505,23 @@ PPCODE:
 	}
 
 	SV *ref = SvRV(df);
-	short int in_shape; // FLT_AOH, FLT_HOA or FLT_HOH
+	short int in_shape; // FLT_AOA, FLT_AOH, FLT_HOA or FLT_HOH
 	HV *inhv = NULL;
 	AV *inav = NULL;
 	if (SvTYPE(ref) == SVt_PVAV) {
+		/*An AoA when its first defined element is an array ref, as dftype()
+		decides; an AoH otherwise, including an empty array, which either
+		shape filters to an empty array.*/
 		in_shape = FLT_AOH; inav = (AV*)ref;
+		const SSize_t n = av_len(inav) + 1;
+		for (SSize_t i = 0; i < n; i++) {
+			SV *e = av_at(aTHX_ inav, i);
+			if (!e) continue;
+			SvGETMAGIC(e);
+			if (!SvOK(e)) continue;
+			if (SvROK(e) && SvTYPE(SvRV(e)) == SVt_PVAV) in_shape = FLT_AOA;
+			break;
+		}
 	} else if (SvTYPE(ref) == SVt_PVHV) {
 		inhv = (HV*)ref;
 		ITER_KEEP_BEGIN(inhv);
@@ -35222,19 +35548,97 @@ PPCODE:
 		else if (v0 && SvROK(v0) && SvTYPE(SvRV(v0)) == SVt_PVHV) in_shape = FLT_HOH;
 		else croak("filter: hash data frame must be a hash of arrays (HoA) or a hash of hashes (HoH)");
 	} else {
-		croak("filter: unsupported data frame; expected AoH, HoA, or HoH");
+		croak("filter: unsupported data frame; expected AoA, AoH, HoA or HoH");
 	}
-	const short int out_shape = want ? want : in_shape; // FLT_AOH, FLT_HOA or FLT_HOH
+	const short int out_shape = want ? want : in_shape; // FLT_AOA, FLT_AOH, FLT_HOA or FLT_HOH
 
 	SV *result = NULL;
 	ENTER; SAVETMPS;
-	flt_check_cols(aTHX_ cols, inhv, inav, in_shape == FLT_HOA);
+	flt_check_cols(aTHX_ cols, inhv, inav, in_shape);
 	/*A col() expression that describes itself is run in C; anything else
 	(a plain sub, a ->match regex) goes through filt_call as before, and so
 	does any row the C test declines (flt_declines()).*/
 	flt_prog prog_buf;
 	flt_prog *prog = (plan && flt_compile(aTHX_ &prog_buf, plan)) ? &prog_buf : NULL;
-	if (in_shape == FLT_AOH) {
+	if (in_shape == FLT_AOA) {
+		/*As the AoH branch below, with an array for each row: the predicate
+		pass first, so every output is allocated at its final size, then the
+		kept rows.  Kept as an AoA, the rows are shared with the input, as an
+		AoH's are; turned into an AoH or HoA, the cells are copied, and the
+		columns are keyed by position ('0', '1', ...) as csort() keys them.*/
+		const SSize_t n = av_len(inav) + 1;
+		char *keep = (char*)safemalloc(n ? (size_t)n : 1);
+		SAVEFREEPV(keep);
+		SSize_t kept = 0;
+		SSize_t width = 0; // the widest row, kept or not: a HoA has every column any row has
+		if (prog) flt_bind_aoa(aTHX_ prog);
+		for (SSize_t i = 0; i < n; i++) {
+			SV *rv = av_ref_at(aTHX_ inav, i, SVt_PVAV);
+			if (!rv)
+				croak("filter: AoA element %" IVdf " is not an ARRAY reference", (IV)i);
+			AV *ra = (AV*)SvRV(rv);
+			if (out_shape == FLT_HOA) {
+				const SSize_t len = av_len(ra) + 1;
+				if (len > width) width = len;
+			}
+			short int k = prog ? flt_row_av(aTHX_ prog, ra) : -1; // 1 keep, 0 drop, -1 ask the closure
+			if (k < 0) k = filt_call(aTHX_ code, (SV *)ra, NULL, i, NULL);
+			keep[i] = k ? 1 : 0; kept += k ? 1 : 0;
+		}
+		if (out_shape == FLT_AOA) {
+			AV *outa = (AV*)sv_2mortal((SV*)newAV());
+			if (kept) {
+				av_extend(outa, kept - 1);
+				SV **d = AvARRAY(outa); SSize_t t = 0;
+				for (SSize_t i = 0; i < n; i++) {
+					if (!keep[i]) continue;
+					SV *rv = av_ref_at(aTHX_ inav, i, SVt_PVAV); // NULL if a predicate emptied the frame: see the AoH branch
+					d[t++] = rv ? av_row_keep(aTHX_ rv) : newSV(0); // share row
+				}
+				FLT_AV_FILLED(outa, kept);
+			}
+			result = newRV_inc((SV*)outa);
+		} else if (out_shape == FLT_AOH) {
+			/*Each row's hash has a key for each cell the row has, as an AoH
+			row has only the keys it was given; a hole is undef.*/
+			AV *outa = (AV*)sv_2mortal((SV*)newAV());
+			AV *ik   = (AV*)sv_2mortal((SV*)newAV()); // position keys, made as the rows need them
+			if (kept) {
+				av_extend(outa, kept - 1);
+				SV **d = AvARRAY(outa); SSize_t t = 0;
+				for (SSize_t i = 0; i < n; i++) {
+					if (!keep[i]) continue;
+					SV *rv = av_ref_at(aTHX_ inav, i, SVt_PVAV);
+					AV *ra = rv ? (AV*)SvRV(rv) : NULL;
+					const SSize_t len = ra ? av_len(ra) + 1 : 0;
+					HV *rowh = newHV();
+					d[t] = newRV_noinc((SV*)rowh);
+					AvFILLp(outa) = t++; // filled as it goes: a croaking FETCH below must not leak the rows
+					if (len) hv_ksplit(rowh, (IV)len);
+					for (SSize_t j = 0; j < len; j++)
+						(void)hv_store_ent(rowh, pos_key(aTHX_ ik, (size_t)j),
+							flt_cell_copy(aTHX_ av_at(aTHX_ ra, j)), 0);
+				}
+			}
+			result = newRV_inc((SV*)outa);
+		} else { // AoA -> HoA
+			SSize_t *idx = flt_kept_index(aTHX_ keep, n, kept);
+			HV *out = (HV*)sv_2mortal((SV*)newHV());
+			AV *ik  = (AV*)sv_2mortal((SV*)newAV()); // position keys
+			for (SSize_t j = 0; j < width; j++) {
+				AV *o = newAV();
+				(void)hv_store_ent(out, pos_key(aTHX_ ik, (size_t)j), newRV_noinc((SV*)o), 0);
+				if (!kept) continue;
+				av_extend(o, kept - 1);
+				for (SSize_t t = 0; t < kept; t++) {
+					SV *rv = av_ref_at(aTHX_ inav, idx[t], SVt_PVAV);
+					AvARRAY(o)[t] = flt_cell_copy(aTHX_ rv ? av_at(aTHX_ (AV*)SvRV(rv), j) : NULL);
+					AvFILLp(o) = t; // filled as it goes, as above
+				}
+			}
+			result = newRV_inc((SV*)out);
+		}
+	} else if (in_shape == FLT_AOH) {
 		const SSize_t n = av_len(inav) + 1;
 	/*pass 1: which rows are kept.  Knowing the count before anything is
 	built lets every output array be allocated at its final size.*/
@@ -35257,7 +35661,7 @@ PPCODE:
 			HV *rh = (HV*)SvRV(rv);
 			if (order) flt_reg_row(aTHX_ rh, out, order);
 			short int k = prog ? flt_row_hv(aTHX_ prog, rh) : -1; // 1 keep, 0 drop, -1 ask the closure
-			if (k < 0) k = filt_call(aTHX_ code, rh, NULL, i, NULL);
+			if (k < 0) k = filt_call(aTHX_ code, (SV *)rh, NULL, i, NULL);
 			keep[i] = k ? 1 : 0; kept += k ? 1 : 0;
 		}
 		if (out_shape == FLT_AOH) {
@@ -35402,7 +35806,7 @@ ITER_KEEP_END, so the count is read in one scope and the walk runs in a second.*
 						SV *vp = av_at(aTHX_ cols_av[cc], i);
 						sv_setsv(rb->slot[cc], vp ? vp : &PL_sv_undef);
 					}
-					if (filt_call(aTHX_ code, rb->hv, NULL, i, NULL)) {
+					if (filt_call(aTHX_ code, (SV *)rb->hv, NULL, i, NULL)) {
 						av_push(out, newRV_noinc((SV*)rb->hv)); //the kept row IS the buffer
 						for (U32 cc = 0; cc < c; cc++) SvREFCNT_dec(rb->slot[cc]);
 						rb->hv = NULL;
@@ -35433,7 +35837,7 @@ ITER_KEEP_END, so the count is read in one scope and the walk runs in a second.*
 				if (k > 0) av_push(rows, newRV_inc((SV*)rh));
 				else if (k < 0) {
 					SV *kr = NULL;
-					if (filt_call(aTHX_ code, rh, e, 0, &kr)) av_push(rows, kr);
+					if (filt_call(aTHX_ code, (SV *)rh, e, 0, &kr)) av_push(rows, kr);
 				}
 			}
 			ITER_KEEP_END;
@@ -35462,7 +35866,7 @@ ITER_KEEP_END, so the count is read in one scope and the walk runs in a second.*
 					  overwrite; the scope frees it a row at a time.*/
 					ENTER; SAVETMPS;
 					SV *ksv = outh ? sv_mortalcopy(hv_iterkeysv(e)) : NULL;
-					(void)filt_call(aTHX_ code, rh, e, 0, &kr);
+					(void)filt_call(aTHX_ code, (SV *)rh, e, 0, &kr);
 					if (kr && outh) (void)hv_store_ent(outh, ksv, kr, 0);
 					FREETMPS; LEAVE;
 					if (kr && outh) continue;
@@ -50023,14 +50427,25 @@ CODE:
 	if (!SvROK(input_ref))
 		usage_croak(aTHX_ "transpose", "input must be a hash ref or array ref");
 	ref_type = SvTYPE(SvRV(input_ref));
-	if (ref_type == SVt_PVHV) {// ── Hash-of-Hashes
+	/*An array's row 0, fetched once, here: it decides whether the array is an
+	AoH or an AoA, and the AoA branch takes its width from it.*/
+	SV *row0 = NULL;
+	if (ref_type == SVt_PVAV && AvFILL((AV *)SvRV(input_ref)) >= 0) {
+		row0 = av_at(aTHX_ (AV *)SvRV(input_ref), 0);
+		if (!row0)
+			croak("Stats::LikeR::transpose: Array mode – row 0 is missing");
+		SvGETMAGIC(row0);
+	}
+	if (ref_type == SVt_PVHV) {// ── Hash-of-Hashes, or Hash-of-Arrays
 		HV      *in_hv  = (HV *)SvRV(input_ref);
 		HV      *out_hv = newHV();
  //how many keys each output row ends up with; 0 for a tied hash, which
  //keeps its keys behind FIRSTKEY/NEXTKEY and so just skips the pre-size
 		const IV nrows  = (IV)HvUSEDKEYS(in_hv);
 		HE      *he_row;
-		bool     first_row = 1; //the columns this row opens are the ones pre-sized; see below
+		bool     first_row = 1; // the columns this row opens are the ones pre-sized; see tp_out_col()
+		short int hoa = -1; // -1 = not yet known, 0 = HoH, 1 = HoA; the first value decides
+		AV      *ik = (AV *)sv_2mortal((SV *)newAV()); // HoA: the position keys, made as the columns need them
 		retval_sv = sv_2mortal(newRV_noinc((SV *)out_hv));
 		ITER_KEEP_BEGIN(in_hv);
 		hv_iterinit(in_hv);
@@ -50039,6 +50454,15 @@ CODE:
 			HV         *in_inner_hv;
 			HE         *he_col;
 			SvGETMAGIC(row_val);
+			if (hoa < 0)
+				hoa = (SvROK(row_val) && SvTYPE(SvRV(row_val)) == SVt_PVAV) ? 1 : 0;
+			if (hoa) {
+				if (!SvROK(row_val) || SvTYPE(SvRV(row_val)) != SVt_PVAV)
+					croak("Stats::LikeR::transpose: Hash mode – column '%" SVf
+						"' of a hash of arrays is not an array ref", SVfARG(hv_iterkeysv(he_row)));
+				tp_hoa_col(aTHX_ out_hv, he_row, (AV *)SvRV(row_val), ik);
+				continue;
+			}
 			if (!SvROK(row_val) || SvTYPE(SvRV(row_val)) != SVt_PVHV)
 				croak("Stats::LikeR::transpose: Hash mode – inner element is not a hash ref");
 			in_inner_hv = (HV *)SvRV(row_val);
@@ -50055,40 +50479,9 @@ CODE:
 			ITER_KEEP_BEGIN(in_inner_hv);
 			hv_iterinit(in_inner_hv);
 			while ((he_col = hv_iternext(in_inner_hv))) {
-				SV         *val = hv_iterval(in_inner_hv, he_col);
-				const char *ckey;
-				STRLEN      ckl;
-				I32         cklen;
-				HV         *out_inner_hv;
-				SV        **slot;
+				SV *val = hv_iterval(in_inner_hv, he_col);
 				SvGETMAGIC(val);
-				ckey  = HePV(he_col, ckl);
-				cklen = HeUTF8(he_col) ? -(I32)ckl : (I32)ckl;
-				slot  = hv_fetch(out_hv, ckey, cklen, 0); //a WASUTF8 key's bytes find the entry fr_store_he() made
-				if (slot && *slot) {
-					if (!SvROK(*slot) || SvTYPE(SvRV(*slot)) != SVt_PVHV)
-						croak("Stats::LikeR::transpose: Internal error – output structure corrupted");
-					out_inner_hv = (HV *)SvRV(*slot);
-				} else {
-					SV *inner_ref;
-					out_inner_hv = newHV();
-					/*Sized for the whole input up front: a column of a dense
-					frame ends up holding one key per input row, and letting it
-					split its way there rehashes everything already in it once
-					per doubling.  On a 3000x100 frame that one call is most of
-					the hash branch's time -- 33.8 ms without it against 20.2 ms
-					with.
-
-					Only the columns the first row opens, though.  Pre-sizing
-					every column made sparse input quadratic: a diagonal HoH
-					took 57.7 MB at n = 2000 and 242 MB at n = 5000, against
-					0.5 and 1.3 MB for a pure-Perl loop.  A dense frame's
-					columns all appear in its first row; a sparse one's mostly
-					do not, and those grow as they fill.*/
-					if (first_row && nrows > 0) hv_ksplit(out_inner_hv, nrows);
-					inner_ref = newRV_noinc((SV *)out_inner_hv);
-					fr_store_he(aTHX_ out_hv, he_col, inner_ref);
-				}
+				HV *out_inner_hv = tp_out_col(aTHX_ out_hv, he_col, first_row ? nrows : 0);
 				/*A copy, as README promises ("the input is never
 				modified"): storing the caller's own SV made
 				transpose($m)->{x}{a} = 99 write through to $m, and on a
@@ -50101,6 +50494,10 @@ CODE:
 			first_row = 0;
 		}
 		ITER_KEEP_END;
+	} else if (ref_type == SVt_PVAV && row0 && SvROK(row0) && SvTYPE(SvRV(row0)) == SVt_PVHV) { // Array-of-Hashes
+		HV *out_hv = newHV();
+		retval_sv = sv_2mortal(newRV_noinc((SV *)out_hv));
+		tp_aoh(aTHX_ (AV *)SvRV(input_ref), (size_t)(AvFILL((AV *)SvRV(input_ref)) + 1), row0, out_hv);
 	} else if (ref_type == SVt_PVAV) { // Array-of-Arrays
 		AV     *in_av  = (AV *)SvRV(input_ref);
 		AV     *out_av = newAV();
@@ -50109,12 +50506,8 @@ CODE:
 		if (nrows > 0) {
 			AV   **cols; // the output columns; out_av owns them, this is a borrowed index
 			SV  ***body; // each column's block
-			size_t i, j;
-			{ // row 0 fixes the width every other row has to match
-				SV *row0 = av_at(aTHX_ in_av, 0);
-				if (!row0)
-					croak("Stats::LikeR::transpose: Array mode – row 0 is missing");
-				SvGETMAGIC(row0);
+			tp_pend pend;
+			{ // row 0 (fetched above) fixes the width every other row has to match
 				if (!SvROK(row0) || SvTYPE(SvRV(row0)) != SVt_PVAV)
 					croak("Stats::LikeR::transpose: Array mode – row 0 is not an array ref");
 				ncols = (size_t)(AvFILL((AV *)SvRV(row0)) + 1);
@@ -50143,15 +50536,37 @@ CODE:
 	than on some -- av_extend() does initialise the slots it adds, but
 	to NULL only since 5.20; on 5.10 it fills them with &PL_sv_undef.
 
-	ENTER/LEAVE is what makes SAVEFREEPV reclaim the two indexes here
-	rather than at the caller's next scope exit.*/
+	The cells are copied in a second pass, a block of rows at a time and
+	a column at a time within it, so that each column's SVs are allocated
+	together; tp_flush() says why that matters.  The row walk keeps a
+	bare number's value in pend.num and takes a reference on any other
+	source, so a croak part-way through still frees exactly what the
+	result holds.  On 300,000 x 3 (the plot.scaling.pl frame, perl 5.44.0,
+	medians of 10 fresh processes) a first call and its free went 20.0 ->
+	17.8 ms, and a repeated call 60 -> 10 ms with its free 9.8 -> 3.7 ms;
+	with two one-letter string columns added, 71 -> 69 ms, 159 -> 40 ms
+	and 42 -> 13 ms.  It cannot help a free list something else scrambled:
+	after a 1,000,000-key hash was built and freed, one call went 73.1 ->
+	77.8 ms, which is the second pass's cost.
+
+	ENTER/LEAVE is what makes SAVEFREEPV reclaim the indexes and the
+	pending block here rather than at the caller's next scope exit.*/
 			ENTER;
 			Newx(cols, ncols ? ncols : 1, AV *);
 			SAVEFREEPV(cols);
 			Newx(body, ncols ? ncols : 1, SV **);
 			SAVEFREEPV(body);
+			pend.body  = body;
+			pend.ncols = ncols;
+			pend.tb    = (ncols == 0 || ncols >= TP_PEND_CELLS) ? 1 : TP_PEND_CELLS / ncols;
+			pend.blk0  = 0;
+			Newx(pend.num, pend.tb * (ncols ? ncols : 1), tp_num);
+			SAVEFREEPV(pend.num);
+			Newx(pend.kind, pend.tb * (ncols ? ncols : 1), unsigned char);
+			SAVEFREEPV(pend.kind);
+			memset(pend.kind, 3, pend.tb * (ncols ? ncols : 1)); // 3: nothing pending
 			if (ncols > 0) av_extend(out_av, (SSize_t)ncols - 1);
-			for (j = 0; j < ncols; j++) {
+			for (size_t j = 0; j < ncols; j++) {
 				SV *col_ref;
 				cols[j] = newAV();
 				av_extend(cols[j], (SSize_t)nrows - 1);
@@ -50165,43 +50580,70 @@ CODE:
 							"failed to allocate output column %" UVuf, (UV)j);
 				}
 			}
-			for (i = 0; i < nrows; i++) {
-				SV    *row = av_at(aTHX_ in_av, (SSize_t)i);
+			/*Each tp_flush() call before a read is there because the read
+			can run perl (a tied FETCH or FETCHSIZE, get magic), which could
+			change or free a source still pending.*/
+			for (size_t i = 0; i < nrows; i++) {
+				SV    *row;
 				AV    *in_row_av;
 				SV   **rb; // the row's block, or NULL when it has to be read through magic
 				size_t row_ncols; //as ncols is; AvFILL() + 1 is never negative
+				if (i - pend.blk0 == pend.tb) { // the block is full
+					tp_flush(aTHX_ &pend, i - 1);
+					pend.blk0 = i;
+				}
+				if (SvRMAGICAL(in_av)) tp_flush(aTHX_ &pend, i);
+				row = av_at(aTHX_ in_av, (SSize_t)i);
 				if (!row)
 					croak("Stats::LikeR::transpose: Array mode – row %" UVuf " is missing",
 						(UV)i);
-				SvGETMAGIC(row);
+				if (SvGMAGICAL(row)) {
+					tp_flush(aTHX_ &pend, i);
+					mg_get(row);
+				}
 				if (!SvROK(row) || SvTYPE(SvRV(row)) != SVt_PVAV)
 					croak("Stats::LikeR::transpose: Array mode – row %" UVuf
 						" is not an array ref", (UV)i);
 				in_row_av = (AV *)SvRV(row);
+				if (SvRMAGICAL(in_row_av)) tp_flush(aTHX_ &pend, i);
 				row_ncols = (size_t)(AvFILL(in_row_av) + 1);
 				if (row_ncols != ncols)
 					croak("Stats::LikeR::transpose: Array mode – ragged array: "
 						"row 0 has %" UVuf " cols, row %" UVuf " has %" UVuf,
 						(UV)ncols, (UV)i, (UV)row_ncols);
 				rb = SvRMAGICAL(in_row_av) ? NULL : AvARRAY(in_row_av);
-				for (j = 0; j < ncols; j++) {
-					SV *val = rb ? rb[j] : av_at(aTHX_ in_row_av, (SSize_t)j);
+				for (size_t j = 0; j < ncols; j++) {
+					const size_t q = j * pend.tb + (i - pend.blk0);
+					SV *val;
+					if (!rb) tp_flush(aTHX_ &pend, i);
+					val = rb ? rb[j] : av_at(aTHX_ in_row_av, (SSize_t)j);
 					if (!val) { body[j][i] = newSV(0); continue; } //a hole: a fresh undef, not the read-only &PL_sv_undef
 					if (SvGMAGICAL(val)) {
+						tp_flush(aTHX_ &pend, i);
 						mg_get(val);
-						/*The one thing in this loop that runs perl, and perl
-						can push to the very row being read, which reallocs
-						it.  Re-deriving the block is what keeps the walk off
+						/*Perl run here can push to the very row being read,
+						which reallocs it.  Re-deriving the block is what keeps the walk off
 						a freed one; if the row was undef'd outright the block
 						is now NULL and the rest of the row falls back to the
 						guarded reader, which reads it as holes.*/
 						if (rb) rb = AvARRAY(in_row_av);
 					}
 					/*A copy; see the hash branch.  The cell's get magic has
-					run above, so cf_dup() copies what it fetched.*/
-					body[j][i] = SvGMAGICAL(val) ? cf_dup(aTHX_ val) : flt_cell_copy(aTHX_ val);
+					run above, so cf_dup() copies what it fetched, now; any
+					other cell is copied by tp_flush().*/
+					if (SvGMAGICAL(val)) { body[j][i] = cf_dup(aTHX_ val); continue; }
+					{
+						const unsigned short int bare = flt_bare_num(val); // as pend.kind: 0 = any other value, 1 = NV, 2 = IV
+						switch (bare) {
+						case 1: pend.num[q].nv = SvNVX(val); break;
+						case 2: pend.num[q].iv = SvIVX(val); break;
+						default: body[j][i] = SvREFCNT_inc_simple_NN(val); break;
+						}
+						pend.kind[q] = (unsigned char)bare;
+					}
 				}
 			}
+			tp_flush(aTHX_ &pend, nrows - 1);
 			LEAVE;
 		}
 	} else { // Unsupported

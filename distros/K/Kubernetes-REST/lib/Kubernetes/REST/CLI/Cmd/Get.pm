@@ -1,5 +1,5 @@
 package Kubernetes::REST::CLI::Cmd::Get;
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 # ABSTRACT: The get command of kube_client
 use Moo;
 use MooX::Cmd;
@@ -17,7 +17,8 @@ sub execute {
     }
 
     my $result;
-    if ($name) {
+    # Defined and non-empty, not true: a resource can be named '0' (k88).
+    if (defined $name && length $name) {
         $result = $root->api->get($kind, $name, namespace => $root->namespace);
     } else {
         $result = $root->api->list($kind, namespace => $root->namespace);
@@ -42,7 +43,7 @@ Kubernetes::REST::CLI::Cmd::Get - The get command of kube_client
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 

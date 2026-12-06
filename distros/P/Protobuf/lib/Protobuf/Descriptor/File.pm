@@ -73,7 +73,7 @@ use strict;
 require Protobuf;
 use warnings;
 
-our $VERSION = '0.141';
+our $VERSION = '0.142';
 
 
 # The object is a blessed IV (the pointer itself) from the C layer,

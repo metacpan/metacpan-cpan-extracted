@@ -1,7 +1,7 @@
 ---
-abstract: unknown
+abstract: 'process control, forking, daemonizing and pid files'
 author:
-  - unknown
+  - 'Vladi Belperchinov-Shabanski "Cade" <cade@cpan.org>'
 build_requires:
   ExtUtils::MakeMaker: '0'
   File::Temp: '0'
@@ -23,7 +23,8 @@ requires:
   Data::Tools: '1.60'
   Exception::Sink: '0'
   Net::Tools: '1.60'
+  perl: '5.010'
 resources:
   repository: https://github.com/cade-vs/perl-data-tools-process.git
-version: '1.61'
+version: '1.63'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

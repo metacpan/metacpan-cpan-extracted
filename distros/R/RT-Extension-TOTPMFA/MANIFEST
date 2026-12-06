@@ -2,7 +2,7 @@ Changes
 .gitignore
 html/Callbacks/TOTPMFA/Admin/Users/Modify.html/BeforeUpdate
 html/Callbacks/TOTPMFA/Admin/Users/Modify.html/LeftColumnBottom
-html/Callbacks/TOTPMFA/autohandler/Auth
+html/Callbacks/TOTPMFA/autohandler/Default
 html/Callbacks/TOTPMFA/Prefs/AboutMe.html/UpdateLogic
 html/Callbacks/TOTPMFA/Prefs/Elements/EditAboutMe/FormRightColumn
 html/Elements/TOTPMFATypeSelector

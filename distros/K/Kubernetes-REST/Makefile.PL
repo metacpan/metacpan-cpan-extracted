@@ -2,7 +2,7 @@
 use strict;
 use warnings;
 
-
+use 5.010;
 
 use ExtUtils::MakeMaker;
 
@@ -20,6 +20,7 @@ my %WriteMakefileArgs = (
     "bin/kube_watch"
   ],
   "LICENSE" => "apache",
+  "MIN_PERL_VERSION" => "5.010",
   "NAME" => "Kubernetes::REST",
   "PREREQ_PM" => {
     "IO::K8s" => "1.113",
@@ -30,18 +31,18 @@ my %WriteMakefileArgs = (
     "Module::Runtime" => 0,
     "Moo" => 0,
     "MooX::Cmd" => 0,
-    "MooX::Options" => 0,
+    "MooX::Options" => "4.000",
     "Path::Tiny" => 0,
     "Throwable" => 0,
     "Types::Standard" => 0,
-    "YAML::XS" => 0,
+    "YAML::PP" => "0.026",
     "namespace::clean" => 0
   },
   "TEST_REQUIRES" => {
     "Test::Exception" => 0,
-    "Test::Warn" => 0
+    "Test::More" => "0.98"
   },
-  "VERSION" => "1.113",
+  "VERSION" => "1.114",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -57,13 +58,13 @@ my %FallbackPrereqs = (
   "Module::Runtime" => 0,
   "Moo" => 0,
   "MooX::Cmd" => 0,
-  "MooX::Options" => 0,
+  "MooX::Options" => "4.000",
   "Path::Tiny" => 0,
   "Test::Exception" => 0,
-  "Test::Warn" => 0,
+  "Test::More" => "0.98",
   "Throwable" => 0,
   "Types::Standard" => 0,
-  "YAML::XS" => 0,
+  "YAML::PP" => "0.026",
   "namespace::clean" => 0
 );
 

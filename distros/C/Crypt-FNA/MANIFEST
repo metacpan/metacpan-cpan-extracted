@@ -1,5 +1,5 @@
 Changes
-Guida_FNA_0.74_TOFU.md
+Guida_FNA_0.80_TOFU.md
 LICENSE
 MANIFEST
 Makefile.PL
@@ -12,11 +12,14 @@ examples/bob.pl
 lib/Crypt/FNA.pm
 lib/Crypt/FNA/ExampleChat.pm
 lib/Crypt/FNA/Exchange/Trust.pm
+lib/Crypt/FNA/Exchange/Path.pm
 lib/Crypt/FNA/Validation.pm
 t/exchange.t
 t/lib/FNATest.pm
 t/tofu.t
 t/legacy.t
+t/ratchet.t
+t/path.t
 xt/interoperabilita.py
 xt/peer.pl
 xt/tofu_chat.py

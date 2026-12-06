@@ -292,11 +292,12 @@ my $tests = [
                 expects => 'GMT{0}',
             },
             # Does not exist in 'en', but does in its parent 'und'
-            {
-                method => 'timezone_format_gmt_zero',
-                args => [],
-                expects => 'GMT',
-            },
+            # Has been removed in CLDR 49
+            # {
+            #     method => 'timezone_format_gmt_zero',
+            #     args => [],
+            #     expects => 'GMT',
+            # },
             {
                 method => 'timezone_format_hour',
                 args => [],
@@ -335,11 +336,12 @@ my $tests = [
                 args => [],
                 expects => 'UTC{0}',
             },
-            {
-                method => 'timezone_format_gmt_zero',
-                args => [],
-                expects => 'UTC',
-            },
+            # Has been removed in CLDR 49
+            # {
+            #     method => 'timezone_format_gmt_zero',
+            #     args => [],
+            #     expects => 'UTC',
+            # },
             {
                 method => 'timezone_format_hour',
                 args => [],
@@ -378,11 +380,12 @@ my $tests = [
                 args => [],
                 expects => 'GMT{0}',
             },
-            {
-                method => 'timezone_format_gmt_zero',
-                args => [],
-                expects => 'GMT',
-            },
+            # Has been removed in CLDR 49
+            # {
+            #     method => 'timezone_format_gmt_zero',
+            #     args => [],
+            #     expects => 'GMT',
+            # },
             {
                 method => 'timezone_format_hour',
                 args => [],
@@ -411,11 +414,12 @@ my $tests = [
         locale => 'en',
         tests =>
         [
-            {
-                method => 'timezone_daylight_long',
-                args => [qw( timezone Europe/London )],
-                expects => 'British Summer Time',
-            },
+            # Has been removed in CLDR 49
+            # {
+            #     method => 'timezone_daylight_long',
+            #     args => [qw( timezone Europe/London )],
+            #     expects => 'British Summer Time',
+            # },
             {
                 method => 'timezone_daylight_short',
                 args => [qw( timezone Europe/London )],

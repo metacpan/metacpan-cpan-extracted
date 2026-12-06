@@ -58,6 +58,6 @@
          "web" : "https://github.com/antoinemarechal/perl-fields-guarded"
       }
    },
-   "version" : "1.000002",
+   "version" : "1.000003",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

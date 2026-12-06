@@ -42,6 +42,7 @@ t/26-ordered-encode-dynamic.t
 t/27-nested-data.t
 t/28-ordered-nested-data.t
 t/29-abi.t
+t/30-magic.t
 t/manifest.t
 t/pod-coverage.t
 t/pod.t

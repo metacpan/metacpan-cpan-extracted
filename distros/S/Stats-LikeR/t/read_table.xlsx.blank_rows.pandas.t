@@ -9,7 +9,7 @@
 # keeps every row up to the last one with data, and _base.py's TextParser
 # call with skip_blank_lines=False, GH 39808).  Provenance of the cases, all
 # in pandas 3.0.4's tests/io/excel/ under
-# /home/con/.pyenv/versions/3.14.2/lib/python3.14/site-packages/pandas:
+# /home/con/.local/lib/python3.14/site-packages/pandas:
 #   test_readers.py, test_one_col_noskip_blank_line (GH 39808):
 #     one_col_blank_line.xlsx reads as numbers = [0.5, NaN, 1, 2]
 #   test_openpyxl.py, test_read_with_empty_trailing_rows (GH 39181):

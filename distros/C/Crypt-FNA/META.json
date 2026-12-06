@@ -1,5 +1,5 @@
 {
-   "abstract" : "Fractal Numerical Algorithm with authenticated key exchange",
+   "abstract" : "Fractal Numerical Algorithm with authenticated post-quantum key exchange",
    "author" : [
       "Mario Rossano <software@netlogica.it>"
    ],
@@ -71,7 +71,7 @@
    "provides" : {
       "Crypt::FNA" : {
          "file" : "lib/Crypt/FNA.pm",
-         "version" : "0.74"
+         "version" : "0.80"
       },
       "Crypt::FNA::Validation" : {
          "file" : "lib/Crypt/FNA/Validation.pm",
@@ -87,7 +87,7 @@
          "https://creativecommons.org/licenses/by-nc-sa/2.5/it/"
       ]
    },
-   "version" : "0.74",
+   "version" : "0.80",
    "x_external_prereqs" : {
       "exchange" : "OpenSSL CLI 3.5.10 or a later compatible release with ML-KEM-768 and ML-DSA-65, /dev/stdin and /dev/stdout",
       "legacy_salt" : "openssl rand"

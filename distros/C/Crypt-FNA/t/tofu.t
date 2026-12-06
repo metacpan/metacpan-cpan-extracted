@@ -71,11 +71,11 @@ rejects('bad signed offer never prompts', qr/signature/, sub { Crypt::FNA->answe
 rejects('public announcements are bound to the signed exchange', qr/signature/, sub {
     Crypt::FNA->answer_exchange($offer,{%alice, tofu=>{%{$alice{tofu}}, peer_hello=>$other}});
 });
-rejects('TOFU offer cannot be used in the 0.72 pinned protocol', qr/signature/, sub {
+rejects('TOFU offer cannot be used with a different trust policy', qr/signature/, sub {
     Crypt::FNA->answer_exchange($offer,{%a, peer_public_key=>"$root/bob.pub"});
 });
-my (undef, $v2_offer) = Crypt::FNA->start_exchange({%b, peer_public_key=>"$root/alice.pub"});
-rejects('no downgrade from TOFU to v2', qr/signature/, sub { Crypt::FNA->answer_exchange($v2_offer,\%alice) });
+my (undef, $v2_offer) = Crypt::FNA->start_exchange({%b, record_profile=>'fixed', peer_public_key=>"$root/alice.pub"});
+rejects('no downgrade from TOFU to v2', qr/Invalid handshake/, sub { Crypt::FNA->answer_exchange($v2_offer,\%alice) });
 is($calls_a, 0, 'unverified offers never reach the trust callback');
 rejects('missing first-contact approval fails closed', qr/First contact not accepted/, sub {
     Crypt::FNA->answer_exchange($offer,{%alice, tofu=>{%{$alice{tofu}}, accept_first=>undef}});

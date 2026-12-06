@@ -9,7 +9,7 @@
 # CR and no LF at all is split on CR.
 #
 # Provenance, pandas 3.0.4
-# (/home/con/.pyenv/versions/3.14.2/lib/python3.14/site-packages/pandas):
+# (/home/con/.local/lib/python3.14/site-packages/pandas):
 #
 #   tests/io/parser/test_textreader.py, TestTextReader.test_cr_delimited: its
 #     six texts, delim_whitespace=True being sep => qr/\s+/ here. pandas checks

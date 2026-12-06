@@ -48,9 +48,11 @@
 #   - assign() changes its frame in place and returns it; pandas' assign()
 #     returns a new frame (README "assign").  A column a coderef reads that
 #     does not exist is undef; pandas raises AttributeError.
-#   - transpose() takes an AoA or a HoH only (README "transpose"); R's t() and
-#     pandas' .T also take a column-major frame.  A HoH with different inner
-#     keys is not padded, where pandas pads with NaN.  R's t() on a data frame
+#   - transpose() of an AoH or a HoA is a HoH whose inner keys are the row
+#     positions (README "transpose"), as pandas' .T makes the old RangeIndex
+#     its columns; transposing that again gives a HoH, not the frame's own
+#     shape back.  A HoH with different inner keys is not padded, where pandas
+#     pads with NaN.  R's t() on a data frame
 #     coerces to one type (character if any column is); transpose() keeps each
 #     cell as it was.
 #   - pivot_table() requires columns (README "pivot_table"); pandas lets it be
@@ -490,6 +492,14 @@ my @TRANSPOSE = (
 	{ name => 'DataFrame([[1,2,3],[4,5,6]]).T (AoA)', src => 'DataFrame.T', in => [[1, 2, 3], [4, 5, 6]], exp => [[1, 4], [2, 5], [3, 6]] },
 	{ name => '3x2 AoA with a missing cell', src => 'DataFrame.T', in => [[1, undef], [3, 4], [5, 6]], exp => [[1, 3, 5], [undef, 4, 6]] },
 );
+my @TRANSPOSE_COLS = (
+	{ name => 'test_transpose_mixed (HoA)', src => 'frame/methods/test_transpose.py::test_transpose_mixed', in => {'A' => [0, 1, 2, 3, 4], 'B' => [0, 1, 0, 1, 0], 'C' => ['foo1', 'foo2', 'foo3', 'foo4', 'foo5']}, exp => {'A' => {'0' => 0, '1' => 1, '2' => 2, '3' => 3, '4' => 4}, 'B' => {'0' => 0, '1' => 1, '2' => 0, '3' => 1, '4' => 0}, 'C' => {'0' => 'foo1', '1' => 'foo2', '2' => 'foo3', '3' => 'foo4', '4' => 'foo5'}}, twice => {'0' => {'A' => 0, 'B' => 0, 'C' => 'foo1'}, '1' => {'A' => 1, 'B' => 1, 'C' => 'foo2'}, '2' => {'A' => 2, 'B' => 0, 'C' => 'foo3'}, '3' => {'A' => 3, 'B' => 1, 'C' => 'foo4'}, '4' => {'A' => 4, 'B' => 0, 'C' => 'foo5'}} },
+	{ name => 'test_transpose_mixed (AoH)', src => 'frame/methods/test_transpose.py::test_transpose_mixed', in => [{'A' => 0, 'B' => 0, 'C' => 'foo1'}, {'A' => 1, 'B' => 1, 'C' => 'foo2'}, {'A' => 2, 'B' => 0, 'C' => 'foo3'}, {'A' => 3, 'B' => 1, 'C' => 'foo4'}, {'A' => 4, 'B' => 0, 'C' => 'foo5'}], exp => {'A' => {'0' => 0, '1' => 1, '2' => 2, '3' => 3, '4' => 4}, 'B' => {'0' => 0, '1' => 1, '2' => 0, '3' => 1, '4' => 0}, 'C' => {'0' => 'foo1', '1' => 'foo2', '2' => 'foo3', '3' => 'foo4', '4' => 'foo5'}}, twice => {'0' => {'A' => 0, 'B' => 0, 'C' => 'foo1'}, '1' => {'A' => 1, 'B' => 1, 'C' => 'foo2'}, '2' => {'A' => 2, 'B' => 0, 'C' => 'foo3'}, '3' => {'A' => 3, 'B' => 1, 'C' => 'foo4'}, '4' => {'A' => 4, 'B' => 0, 'C' => 'foo5'}} },
+	{ name => 'test_transpose_float (NaN as undef) (HoA)', src => 'frame/methods/test_transpose.py::test_transpose_float', in => {'A' => [0.5, undef, 2.25], 'B' => [undef, 1.5, 3.125]}, exp => {'A' => {'0' => 0.5, '1' => undef, '2' => 2.25}, 'B' => {'0' => undef, '1' => 1.5, '2' => 3.125}}, twice => {'0' => {'A' => 0.5, 'B' => undef}, '1' => {'A' => undef, 'B' => 1.5}, '2' => {'A' => 2.25, 'B' => 3.125}} },
+	{ name => 'test_transpose_float (NaN as undef) (AoH)', src => 'frame/methods/test_transpose.py::test_transpose_float', in => [{'A' => 0.5, 'B' => undef}, {'A' => undef, 'B' => 1.5}, {'A' => 2.25, 'B' => 3.125}], exp => {'A' => {'0' => 0.5, '1' => undef, '2' => 2.25}, 'B' => {'0' => undef, '1' => 1.5, '2' => 3.125}}, twice => {'0' => {'A' => 0.5, 'B' => undef}, '1' => {'A' => undef, 'B' => 1.5}, '2' => {'A' => 2.25, 'B' => 3.125}} },
+	{ name => 'test_transpose (GH#57315) (HoA)', src => 'frame/methods/test_transpose.py::test_transpose', in => {'a' => [1, 1, 2], 'b' => [3, 4, 5]}, exp => {'a' => {'0' => 1, '1' => 1, '2' => 2}, 'b' => {'0' => 3, '1' => 4, '2' => 5}}, twice => {'0' => {'a' => 1, 'b' => 3}, '1' => {'a' => 1, 'b' => 4}, '2' => {'a' => 2, 'b' => 5}} },
+	{ name => 'test_transpose (GH#57315) (AoH)', src => 'frame/methods/test_transpose.py::test_transpose', in => [{'a' => 1, 'b' => 3}, {'a' => 1, 'b' => 4}, {'a' => 2, 'b' => 5}], exp => {'a' => {'0' => 1, '1' => 1, '2' => 2}, 'b' => {'0' => 3, '1' => 4, '2' => 5}}, twice => {'0' => {'a' => 1, 'b' => 3}, '1' => {'a' => 1, 'b' => 4}, '2' => {'a' => 2, 'b' => 5}} },
+);
 my @ASSIGN = (
 	{ name => 'test_assign: C = B / A', src => 'frame/methods/test_assign.py::test_assign', expr => 'B/A', col => 'C', in => {'A' => [1, 2, 3], 'B' => [4, 5, 6]}, exp => {'A' => [1, 2, 3], 'B' => [4, 5, 6], 'C' => [4, 2.5, 2]} },
 	{ name => 'test_assign: B = B / A (overwrite)', src => 'frame/methods/test_assign.py::test_assign', expr => 'B/A', col => 'B', in => {'A' => [1, 2, 3], 'B' => [4, 5, 6]}, exp => {'A' => [1, 2, 3], 'B' => [4, 2.5, 2]} },
@@ -711,6 +721,12 @@ for my $c (@TRANSPOSE, @RT) {
 	my $back = eval { transpose(transpose(clone($c->{in}))) };
 	is($@ ? "died: $@" : frame_diff($back, $c->{in}, $shape, 1), '', "transpose twice returns the frame, $c->{name}");
 }
+for my $c (@TRANSPOSE_COLS) {
+	my $r = eval { transpose(clone($c->{in})) };
+	is($@ ? "died: $@" : frame_diff($r, $c->{exp}, 'hoh', 1), '', "transpose, $c->{src}: $c->{name}");
+	my $back = eval { transpose(transpose(clone($c->{in}))) };
+	is($@ ? "died: $@" : frame_diff($back, $c->{twice}, 'hoh', 1), '', "transpose twice is pandas' .T.T, $c->{name}");
+}
 is_deeply(transpose([ [1, undef], [3, 4] ]), [ [1, 3], [undef, 4] ], 'README: undef is preserved');
 is_deeply(transpose([]), [], 'README: an empty outer array gives []');
 is_deeply(transpose([ [], [] ]), [], 'README: an array of empty rows gives []');
@@ -722,7 +738,10 @@ is_deeply(transpose({ a => { x => 1, y => 2 }, b => { x => 3, z => 4 } }),
 	{ x => { a => 1, b => 3 }, y => { a => 2 }, z => { b => 4 } }, 'README: a sparse HoH is not padded (pandas pads with NaN)');
 throws_ok { transpose([ [1, 2], [3] ]) } qr/ragged/, 'README: a ragged AoA dies';
 throws_ok { transpose([ 1, 2 ]) } qr/not an array ref/, 'README: a non-array row dies';
-throws_ok { transpose({ a => [1, 2], b => [3, 4] }) } qr/not a hash ref/, 'README: a HoA is refused (R and pandas transpose it)';
+is_deeply(transpose({ x => [1, 2, 3], y => [4] }), { x => { 0 => 1, 1 => 2, 2 => 3 }, y => { 0 => 4 } },
+	'README: a short HoA column has fewer keys, not undef padding');
+is_deeply(transpose([ { a => 1 }, { b => 2 } ]), { a => { 0 => 1 }, b => { 1 => 2 } },
+	'README: a key an AoH row lacks is absent from that column');
 {
 	my $in = [ [1, 2], [3, 4] ];
 	my $t = transpose($in);

@@ -414,6 +414,32 @@ print('\t{ name => %s, src => %s, in => %s, exp => %s },' % (
     pl(ar.T.values.tolist() if False else [[1, 3, 5], [None, 4, 6]])))
 print(');')
 
+# A frame whose rows are positions -- a HoA (dict of lists) or an AoH (list of
+# dicts), each with pandas' default RangeIndex -- transposes to a HoH: the
+# columns become the row names, and the row positions the inner keys ('0',
+# '1', ...), which is what pandas' .T gives as its columns.  'twice' is
+# df.T.T, also a HoH, since the first transpose already left the column-major
+# shapes.  Each case runs once from a HoA and once from an AoH.
+print('my @TRANSPOSE_COLS = (')
+col_cases = [
+    # pandas/tests/frame/methods/test_transpose.py::test_transpose_mixed, without
+    # its index (and without its bdate_range column, as the HoH case above)
+    ('test_transpose_mixed', 'frame/methods/test_transpose.py::test_transpose_mixed',
+     pd.DataFrame({'A': [0.0, 1.0, 2.0, 3.0, 4.0], 'B': [0.0, 1.0, 0.0, 1.0, 0.0],
+                   'C': ['foo1', 'foo2', 'foo3', 'foo4', 'foo5']})),
+    # test_transpose_float: NaN survives
+    ('test_transpose_float (NaN as undef)', 'frame/methods/test_transpose.py::test_transpose_float',
+     pd.DataFrame({'A': [0.5, np.nan, 2.25], 'B': [np.nan, 1.5, 3.125]})),
+    # test_transpose (GH#57315), dtype1 = dtype2 = "Int64"
+    ('test_transpose (GH#57315)', 'frame/methods/test_transpose.py::test_transpose',
+     pd.DataFrame({'a': pd.array([1, 1, 2], dtype='Int64'), 'b': pd.array([3, 4, 5], dtype='Int64')})),
+]
+for name, src, df in col_cases:
+    for shape, frame in (('HoA', hoa(df)), ('AoH', aoh(df))):
+        print('\t{ name => %s, src => %s, in => %s, exp => %s, twice => %s },' % (
+            pl('%s (%s)' % (name, shape)), pl(src), pl(frame), pl(hoh(df.T)), pl(hoh(df.T.T))))
+print(');')
+
 # ---------------------------------------------------------------- assign
 print('my @ASSIGN = (')
 # pandas/tests/frame/methods/test_assign.py; each case: frame, list of

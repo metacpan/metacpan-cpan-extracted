@@ -2,7 +2,7 @@ package Crypt::OpenPGP::KeyServer;
 use strict;
 use warnings;
 
-our $VERSION = '1.21'; # VERSION
+our $VERSION = '1.22'; # VERSION
 
 use Crypt::OpenPGP;
 use Crypt::OpenPGP::KeyRing;
@@ -30,7 +30,6 @@ sub init {
     $server;
 }
 
-
 sub find_keyblock_by_uid {
     my $server = shift;
     my($address) = @_;
@@ -48,9 +47,17 @@ sub find_keyblock_by_uid {
         my $line = $1;
         next if index($line, "*** KEY REVOKED ***") != -1 &&
                 !$server->{include_revoked};
-        my($key_id) = $line =~ m!<a.*?>(.{8})</a>!g;
-        my $kb = $server->find_keyblock_by_keyid(pack 'H*', $key_id) or next;
-        push @kb, $kb;
+        ## An index entry names its key in the link to it, both as the
+        ## search term in the href and as the link text. SKS puts the
+        ## 64-bit key ID in the href and the 32-bit one in the text;
+        ## Hockeypuck puts the fingerprint in the href and the 64-bit key
+        ## ID in the text. Use the 64-bit key ID. A 32-bit key ID alone is
+        ## trivially collidable: skip it.
+        my @ids = ( $line =~ m!search=(?:0x)?([0-9A-Fa-f]+)!g,
+                    $line =~ m!<a[^>]*>(?:0x)?([0-9A-Fa-f]+)</a>!g );
+        my($long) = grep { length($_) == 16 } @ids or next;
+        my $kb = $server->find_keyblock_by_keyid(pack 'H*', $long);
+        push @kb, $kb if $kb;
     }
     @kb;
 }
@@ -58,11 +65,12 @@ sub find_keyblock_by_uid {
 sub find_keyblock_by_keyid {
     my $server = shift;
     my($key_id) = @_;
-    $key_id = unpack 'H*', $key_id;
+    return $server->error("KeyID must be 8 bytes")
+        unless defined $key_id && length($key_id) == 8;
+    my $hex_id = unpack 'H*', $key_id;
     my $ua = LWP::UserAgent->new;
     $ua->agent('Crypt::OpenPGP/' . Crypt::OpenPGP->VERSION);
-    $key_id = substr($key_id, -8, 8);
-    my $url = $server->{keyserver} . '?op=get&search=0x' . $key_id;
+    my $url = $server->{keyserver} . '?op=get&search=0x' . $hex_id;
     my $req = HTTP::Request->new(GET => $url);
     my $res = $ua->request($req);
     return $server->error("HTTP error: " . $res->status_line)
@@ -71,8 +79,13 @@ sub find_keyblock_by_keyid {
     my($key) = $page =~ /(-----BEGIN PGP PUBLIC KEY BLOCK-----.*?-----END PGP PUBLIC KEY BLOCK-----)/s;
     return $server->error("No matching keys") unless $key;
     my $ring = Crypt::OpenPGP::KeyRing->new( Data => $key )
-        or return Crypt::OpenPGP::KeyRing->errstr;
-    $ring->find_keyblock_by_index(0);
+        or return $server->error(Crypt::OpenPGP::KeyRing->errstr);
+    ## Do not trust the server to return the key that was asked for:
+    ## only accept a keyblock that contains the requested key ID.
+    my $kb = $ring->find_keyblock_by_keyid($key_id)
+        or return $server->error(
+            "Keyserver returned no key matching KeyID $hex_id");
+    $kb;
 }
 
 1;
@@ -134,19 +147,30 @@ any revoked keys in the list of keys returned.
 
 Looks up the key ID I<$key_id> in the keyring I<$ring>. For consistency
 with the I<Crypt::OpenPGP::KeyRing::find_keyblock_by_keyid> interface,
-I<$key_id> should be either a 4-octet or 8-octet string--it should
-B<not> be a string of hexadecimal digits. If you have the hex key ID, use
-I<pack> to convert it to an octet string:
+I<$key_id> should be an 8-octet string--it should B<not> be a string of
+hexadecimal digits. If you have the (16-digit) hex key ID, use I<pack>
+to convert it to an octet string:
 
     pack 'H*', $hex_key_id
 
-Returns false on failure.
+Short 4-octet key IDs are not accepted, because they are trivial to
+collide. The full key ID is sent to the keyserver, and the response is
+only accepted if it contains a key (master key or subkey) with exactly
+the requested key ID; anything else the server returns is discarded.
+
+Returns false on failure; the reason is available from
+I<< $server->errstr >>.
 
 =head2 $ring->find_keyblock_by_uid($uid)
 
 Given a string I<$uid>, searches the keyserver for all keyblocks matching
 the user ID I<$uid>, including partial matches. Returns all of the matching
 keyblocks, the empty list on failure.
+
+Each key in the index is fetched by the 64-bit key ID given in its
+entry, and the key that comes back is checked against it as in
+I<find_keyblock_by_keyid>. An entry that gives only a short (8 hex
+digit) key ID is skipped.
 
 =head1 AUTHOR & COPYRIGHTS
 

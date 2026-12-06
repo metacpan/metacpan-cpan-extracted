@@ -20,7 +20,10 @@ exclude_filename = cpanfile
 [ManifestSkip]
 
 [ExecDir]
+
+[ModuleShareDirs]
 ; Version management
+Dist::Zilla::MintingProfile::GEEKRUTH = share/profiles
 
 [PreviousVersion::Changelog]
 
@@ -119,6 +122,7 @@ default_version = 5.028
 
 [Test::Perl::Critic]
 critic_config = perlcritic.rc
+finder = :InstallModules
 
 [Test::TidyAll]
 ; Build artifacts

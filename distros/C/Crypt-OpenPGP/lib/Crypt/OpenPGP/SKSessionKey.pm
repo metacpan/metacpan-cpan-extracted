@@ -2,10 +2,11 @@ package Crypt::OpenPGP::SKSessionKey;
 use strict;
 use warnings;
 
-our $VERSION = '1.21'; # VERSION
+our $VERSION = '1.22'; # VERSION
 
 use Crypt::OpenPGP::Constants qw( DEFAULT_CIPHER );
 use Crypt::OpenPGP::Buffer;
+use Crypt::OpenPGP::Cipher;
 use Crypt::OpenPGP::S2k;
 use parent qw( Crypt::OpenPGP::ErrorHandler );
 
@@ -59,9 +60,16 @@ sub save {
 sub decrypt {
     my $key = shift;
     my($passphrase) = @_;
-    my $cipher = Crypt::OpenPGP::Cipher->new($key->{s2k_ciph});
+    ## The cipher, the S2k specifier and its hash algorithm all come from
+    ## the message, and need not be ones that are supported.
+    my $cipher = Crypt::OpenPGP::Cipher->new($key->{s2k_ciph}) or
+        return $key->error( Crypt::OpenPGP::Cipher->errstr );
     my $keysize = $cipher->keysize;
-    my $s2k_key = $key->{s2k}->generate($passphrase, $keysize);
+    my $s2k = $key->{s2k} or
+        return $key->error("Unsupported S2k specifier");
+    my $s2k_key = $s2k->generate($passphrase, $keysize);
+    return $key->error("Unsupported S2k hash algorithm")
+        unless defined $s2k_key;
     my($sym_key, $alg);
     if ($key->{encrypted}) {
         $cipher->init($s2k_key);

@@ -1,13 +1,18 @@
 package Kubernetes::REST::V0Group;
-our $VERSION = '1.113';
+our $VERSION = '1.114';
 # ABSTRACT: Base class for backwards-compatible v0 API group wrappers
 use Moo;
 use Carp qw(croak carp);
 use IO::K8s ();
 
 has api => (is => 'ro', required => 1);
+
+
 has group => (is => 'ro', required => 1);
+
+
 has version => (is => 'ro', default => sub { 'v1' });
+
 
 # Kinds whose own name ends in Status - ComponentStatus is the only built-in
 # one. _parse_method's non-greedy resource capture would otherwise read
@@ -244,11 +249,10 @@ Kubernetes::REST::V0Group - Base class for backwards-compatible v0 API group wra
 
 =head1 VERSION
 
-version 1.113
+version 1.114
 
 =head1 SYNOPSIS
 
-    # This API is deprecated - use the new API instead
     my $api = Kubernetes::REST->new(...);
 
     # Old way (deprecated):
@@ -267,6 +271,23 @@ Every call through this layer emits a deprecation warning unless you set
 C<$ENV{HIDE_KUBERNETES_REST_V0_API_WARNING}>.
 
 See L<Kubernetes::REST/"UPGRADING FROM 0.02"> for migration guide.
+
+=head2 api
+
+Required. The L<Kubernetes::REST> client every translated call is dispatched
+to. Set by the group accessors of L<Kubernetes::REST> (C<< $api->Core >> and
+the like).
+
+=head2 group
+
+Required. The v0 group name, such as C<Core>, C<Apps> or C<RbacAuthorization>,
+which selects where the resource classes are looked up. Every group subclass
+(L<Kubernetes::REST::Core>, L<Kubernetes::REST::Apps>, ...) sets its own
+default.
+
+=head2 version
+
+The API version segment of the resource classes. Defaults to C<v1>.
 
 =head1 METHODS
 
@@ -312,7 +333,15 @@ C<Status> subresource of a C<Component>.
 
 =head1 SEE ALSO
 
-L<Kubernetes::REST>
+=over
+
+=item * L<Kubernetes::REST> - Main module with v1 API
+
+=item * L<Kubernetes::REST/"UPGRADING FROM 0.02"> - Migration guide
+
+=item * L<Kubernetes::REST::Core> - One of the 17 group classes built on this one
+
+=back
 
 =head1 SUPPORT
 

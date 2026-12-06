@@ -1,5 +1,8 @@
 Revision history for Pod-Coverage-More
 
+0.008 2026-12-05 TEODESIAN
+    - Install on perl 5.36 to 5.42 again: the analyzer of a newer perl compiles there, as the compile test of the dist expects (GH #45)
+
 0.007 2026-12-02 TEODESIAN
     - Read "Returns a list of strings" as a list of Str, so that a sub that returns an array reference, or items of another type, fails the returns check
     - Fail a Returns paragraph that names no type, such as "Returns the count of things"

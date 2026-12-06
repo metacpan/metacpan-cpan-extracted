@@ -30,5 +30,5 @@ requires:
   List::Util: '0'
   Test::More: '0'
   perl: '5.036'
-version: v0.1.0
+version: v0.1.1
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

@@ -4,7 +4,7 @@ use 5.010;
 use strict;
 use warnings;
 
-our $VERSION = '0.71';
+our $VERSION = '0.72';
 
 require XSLoader;
 XSLoader::load('Hyperman', $VERSION);

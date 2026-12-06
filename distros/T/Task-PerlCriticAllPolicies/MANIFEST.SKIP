@@ -1,4 +1,5 @@
-metamerge.json
 .git
 .github
 dev-bin
+dist.json
+metamerge.json

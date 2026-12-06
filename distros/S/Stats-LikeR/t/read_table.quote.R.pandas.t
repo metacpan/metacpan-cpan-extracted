@@ -26,7 +26,7 @@
 # of it (the mid-field cases below).
 #
 # Provenance, pandas 3.0.4
-# (/home/con/.pyenv/versions/3.14.2/lib/python3.14/site-packages/pandas),
+# (/home/con/.local/lib/python3.14/site-packages/pandas),
 # tests/io/parser/:
 #
 #   test_quoting.py: test_unbalanced_quoting (gh-22789), both parameters. pandas'

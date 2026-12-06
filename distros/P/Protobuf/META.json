@@ -53,14 +53,16 @@
             "ExtUtils::MakeMaker" : "0",
             "File::Find" : "0",
             "File::Spec" : "0",
-            "JSON::MaybeXS" : "0",
             "Path::Tiny" : "0",
             "Template" : "0"
          }
       },
       "runtime" : {
+         "recommends" : {
+            "Cpanel::JSON::XS" : "0"
+         },
          "requires" : {
-            "JSON::MaybeXS" : "0",
+            "JSON::PP" : "0",
             "Log::Any" : "0",
             "MIME::Base64" : "0",
             "Math::BigInt" : "0",
@@ -68,6 +70,9 @@
             "Type::Tiny" : "0",
             "Types::Standard" : "0",
             "perl" : "5.012"
+         },
+         "suggests" : {
+            "PDL::IO::Protobuf" : "0"
          }
       },
       "test" : {
@@ -90,6 +95,6 @@
          "web" : "https://github.com/GoogleCloudPlatform/google-auth-library-perl"
       }
    },
-   "version" : "0.141",
+   "version" : "0.142",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

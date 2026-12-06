@@ -1,11 +1,12 @@
 # ABSTRACT: Op tree analysis for perl 5.38 to 5.42
 # PODNAME: Pod::Coverage::More::Analyzer::Perl5_38
 
-package Pod::Coverage::More::Analyzer::Perl5_38 0.007;
+package Pod::Coverage::More::Analyzer::Perl5_38 0.008;
 
 use 5.036;
 use warnings FATAL => q{all};
 
+# The B constants that a newer perl added take (), so that an older perl can still compile this module.
 use B ();
 
 use parent 'Pod::Coverage::More::Analyzer::Perl5_36';
@@ -30,8 +31,8 @@ sub op_classifiers {
 
 sub default_mode {
     my ( $self, $argdefelem ) = @_;
-    return '//=' if $argdefelem->private & B::OPpARG_IF_UNDEF;
-    return '||=' if $argdefelem->private & B::OPpARG_IF_FALSE;
+    return '//=' if $argdefelem->private & B::OPpARG_IF_UNDEF();
+    return '||=' if $argdefelem->private & B::OPpARG_IF_FALSE();
     return '=';
 }
 
@@ -39,7 +40,7 @@ sub default_mode {
 sub finish_sub {
     my ( $self, $record ) = @_;
     $self->SUPER::finish_sub($record);
-    return if !( $self->{cv}->CvFLAGS & B::CVf_IsMETHOD );
+    return if !( $self->{cv}->CvFLAGS & B::CVf_IsMETHOD() );
     $record->{method} = 1;
     foreach my $param ( @{ $record->{params} } ) {
         $param->{index}++ if $param->{source} eq q{signature};
@@ -79,7 +80,7 @@ sub _classify_padsv_store {
 
 sub _classify_emptyavhv {
     my ( $self, $op ) = @_;
-    return { type => ( $op->private & B::OPpEMPTYAVHV_IS_HV ) ? 'hashref' : 'arrayref' };
+    return { type => ( $op->private & B::OPpEMPTYAVHV_IS_HV() ) ? 'hashref' : 'arrayref' };
 }
 
 1;
@@ -96,7 +97,7 @@ Pod::Coverage::More::Analyzer::Perl5_38 - Op tree analysis for perl 5.38 to 5.42
 
 =head1 VERSION
 
-version 0.007
+version 0.008
 
 =head1 DESCRIPTION
 

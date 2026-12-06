@@ -1,0 +1,67 @@
+# NAME
+
+Dist::Zilla::Plugin::MaintainerPledge - add the maintainer's pledge to the distribution
+
+# VERSION
+
+version 0.0002
+
+# SYNOPSIS
+
+In dist.ini:
+
+    [MaintainerPledge]
+    version = 1
+    pledge_file = MAINTAINER_PLEDGE
+    maintainer = D Ruth Holloway <cpan@hiruthie.me>
+
+# DESCRIPTION
+
+`Dist::Zilla::Plugin::MaintainerPledge` adds the file
+'_MAINTAINER\_PLEDGE_' to the distribution. The pledgee is defined by
+the `maintainer` in the `dist.ini` stanza.
+
+The _META_ file of the distribution is also modified to
+include a _x\_maintainer\_pledge_ stanza.
+
+This Pledge is intended for those who have taken over a module after the
+death or unavailability of the original author(s).
+
+# CONFIGURATION OPTIONS
+
+## version
+
+Version of the pledge to use.
+
+Defaults to '1' (the only version currently existing).
+
+## pledge\_file
+
+Name of the file holding the pledge.
+
+Defaults to 'MAINTAINER\_PLEDGE'.
+
+## maintainer
+
+This parameter is **required**, and specifies the identity of the person taking
+the pledge.
+
+# ACKNOWLEDGEMENTS
+
+With out [YANICK](https://metacpan.org/author/YANICK), this module wouldn't exist. He forged a path for others to follow,
+by creating [Dist::Zilla::Plugin::Covenant](https://metacpan.org/pod/Dist%3A%3AZilla%3A%3APlugin%3A%3ACovenant).
+
+# SEE ALSO
+
+- [Dist::Zilla::Plugin::Covenant](https://metacpan.org/pod/Dist%3A%3AZilla%3A%3APlugin%3A%3ACovenant)
+
+# AUTHOR
+
+D Ruth Holloway <cpan@hiruthie.me>
+
+# COPYRIGHT AND LICENSE
+
+This software is copyright (c) 2026 by D Ruth Holloway.
+
+This is free software; you can redistribute it and/or modify it under
+the same terms as the Perl 5 programming language system itself.

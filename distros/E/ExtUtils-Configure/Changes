@@ -1,0 +1,15 @@
+Revision history for ExtUtils-Configure
+
+0.03    2026-12-06
+        - Accept the source name in either case in the build test, as gmake on Windows prints dist.c
+
+0.02    2026-12-06
+        - Write the Makefile's check with no character the Windows command prompt escapes, so a distribution builds under gmake there
+        - Accept make's own sentence for a source that is gone, which OpenBSD make gives before the check runs
+        - Skip the shared depth tests on MSWin32 and cygwin, where that depth is not run
+        - Ask for a nested member through a header of the test's own
+        - Compare library paths with either slash
+        - Keep file modes when a test copies a built distribution
+
+0.01    2026-12-06
+        First version.

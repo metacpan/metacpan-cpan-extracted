@@ -61,7 +61,7 @@ for (cd in c("poisson", "negbin", "geometric")) for (zd in c("binomial", "poisso
 ## statsmodels' sandbox/regression/tests/racd10data_with_transformed.csv, as
 ## its test_gmm_poisson.get_data() filters it (neither both private and
 ## medicaid, docvis <= 70) -- the corpus of discrete/tests/test_truncated_model.py.
-dt <- read.csv(file.path("/home/con/.pyenv/versions/3.14.2/lib/python3.14/site-packages",
+dt <- read.csv(file.path("/home/con/.local/lib/python3.14/site-packages",
                          "statsmodels/sandbox/regression/tests/racd10data_with_transformed.csv"))
 dt <- dt[!(dt$private == 1 & dt$medicaid == 1) & dt$docvis <= 70, c("docvis", "aget", "totchr")]
 write.csv(dt, "t/docvis.csv", row.names = FALSE)

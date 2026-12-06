@@ -15,7 +15,7 @@
 package Google::Auth::ClientId;
 
 use Moo;
-use JSON::MaybeXS;
+use Google::Api::Common::JSON qw(encode_json decode_json);
 use Google::Auth::Exceptions;
 
 has id => (

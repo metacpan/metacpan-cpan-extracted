@@ -1,18 +1,20 @@
-0.04     2016-09-18
+0.04001   2026-12-05 22:55:13-05:00 America/New_York
+ [MINOR]
+ - Switch Dist::Zilla to new tooling.
+ - Fix outstanding ->mkpath deprecation bug
+ - Refactor a loop to get Perl::Critic happy
 
-- Use Path::Tiny internally and expect Code::TidyAll to be using it too.
+ [STATISTICS]
+ - code churn: 12 files changed, 167 insertions(+), 694 deletions(-)
 
+0.04 2016-09-18
+ - Use Path::Tiny internally and expect Code::TidyAll to be using it too.
 
-0.03     2016-05-28
+0.03 2016-05-28
+ - Remove // so this module works on 5.8.
 
-- Remove // so this module works on 5.8.
+0.02 2015-11-05
+ - Depend on latest Test::Vars.
 
-
-0.02     2015-11-05
-
-- Depend on latest Test::Vars.
-
-
-0.01     2015-11-04
-
-- Initial release.
+0.01 2015-11-04
+ - Initial release.

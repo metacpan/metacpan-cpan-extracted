@@ -21,7 +21,7 @@ use File::Temp qw(tempdir);
 use File::Path qw(make_path);
 use Cwd qw(getcwd);
 use Path::Tiny qw(path);
-use YAML::XS ();
+use YAML::PP ();
 
 use_ok('Kubernetes::REST::Kubeconfig');
 
@@ -50,6 +50,19 @@ sub content_of {
     return path($path)->slurp;
 }
 
+# Which file a path names, written as the path with every symlink resolved. A
+# kubeconfig named relatively is made absolute through the working directory,
+# and the working directory the system reports is the resolved one: with the
+# temporary directory behind a symlink - /var/folders is /private/var/folders
+# on macOS, /tmp is /boot/system/cache/tmp on Haiku - the reference comes back
+# as another string than the one this test wrote, naming the same file. That
+# file is what the documentation promises, so it is what gets compared there.
+sub file_named {
+    my $path = shift;
+    return "(nothing at " . ($path // 'undef') . ")" unless defined $path and -e $path;
+    return path($path)->realpath->stringify;
+}
+
 # Cert material, one set per directory. The contents differ so a wrongly
 # resolved path cannot accidentally pass for the right one.
 write_file("$tmpdir/a/ca.crt",            "-----BEGIN CERTIFICATE-----\nA-CA\n");
@@ -62,7 +75,7 @@ write_file("$tmpdir/shared/ca.crt",       "-----BEGIN CERTIFICATE-----\nSHARED-C
 
 # Both files say "ca.crt" and "client.crt" and mean their own directory.
 my $config_a = "$tmpdir/a/config";
-YAML::XS::DumpFile($config_a, {
+YAML::PP::DumpFile($config_a, {
     apiVersion => 'v1',
     kind => 'Config',
     'current-context' => 'a-ctx',
@@ -128,7 +141,7 @@ YAML::XS::DumpFile($config_a, {
 });
 
 my $config_b = "$tmpdir/b/config";
-YAML::XS::DumpFile($config_b, {
+YAML::PP::DumpFile($config_b, {
     apiVersion => 'v1',
     kind => 'Config',
     'current-context' => 'b-ctx',
@@ -267,10 +280,37 @@ subtest 'a relatively named kubeconfig still yields absolute references' => sub 
 
     chdir "$tmpdir/elsewhere" or die "Cannot chdir back: $!";
 
-    is $ca, "$tmpdir/a/ca.crt", 'the reference was made absolute while reading';
+    ok path($ca)->is_absolute, 'the reference was made absolute while reading';
+    is file_named($ca), file_named("$tmpdir/a/ca.crt"),
+        'and names the CA beside the kubeconfig, from anywhere';
     ok -f $api->server->ssl_ca_file,
         'so the built client can still find its CA after a chdir';
     ok -f $api->server->ssl_key_file, 'and its key';
+};
+
+subtest 'a relatively named kubeconfig in a directory reached through a symlink' => sub {
+    # The previous case on a system whose temporary directory sits behind a
+    # symlink, set up here so that it runs wherever symlinks can be made rather
+    # than only where the temporary directory happens to be one. The working
+    # directory is the link; what it reports is the directory behind it.
+    plan skip_all => 'cannot create symlinks here'
+        unless eval { symlink("$tmpdir/a", "$tmpdir/linked-a") } and -l "$tmpdir/linked-a";
+
+    chdir "$tmpdir/linked-a" or die "Cannot chdir to $tmpdir/linked-a: $!";
+    my $kc = Kubernetes::REST::Kubeconfig->new(kubeconfig_path => 'config');
+    my $ca = $kc->cluster('a-cluster')->{'certificate-authority'};
+    my $key = $kc->user('a-user')->{'client-key'};
+    my $api = $kc->api;
+
+    chdir "$tmpdir/elsewhere" or die "Cannot chdir back: $!";
+
+    ok path($ca)->is_absolute, 'the reference was made absolute while reading';
+    is file_named($ca), file_named("$tmpdir/linked-a/ca.crt"),
+        'and names the CA beside the kubeconfig, whichever way the directory is written';
+    is content_of($ca), "-----BEGIN CERTIFICATE-----\nA-CA\n", 'which is the CA of that directory';
+    is file_named($key), file_named("$tmpdir/linked-a/certs/client.key"),
+        'the client key, in a subdirectory, the same way';
+    ok -f $api->server->ssl_ca_file, 'and the built client finds its CA after a chdir';
 };
 
 done_testing;

@@ -1,5 +1,8 @@
 Revision history for RT-Extension-TOTPMFA
 
+0.21 Sat Dec 5 2026
+ - Fix MFA bypass on direct authentication (kta1kri - #12).
+
 0.20 Sun Nov 15 2026
  - Fix MFA bypass on helpers (kta1kri - #10).
  - Prevent the use of empty TOTP secrets (kta1kri - #11).

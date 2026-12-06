@@ -1,6 +1,7 @@
 Changes
 LICENSE
 Makefile.PL
+MANIFEST.SKIP
 MANIFEST
 ppport.h
 README
@@ -10,10 +11,17 @@ vparse.h
 benchmark/bench.pl
 lib/Text/VCardFast.pm
 t/Text-VCardFast.t
+t/Consistency.t
+t/Depth.t
+t/Options.t
+t/Input.t
 t/Errors.t
 t/Cases.t
 t/Create.t
+t/Write.t
 t/Trailing.t
+t/cases/cr.json
+t/cases/cr.vcf
 t/cases/wp-v3.vcf
 t/cases/trailingslash.vcf
 t/cases/fm.json

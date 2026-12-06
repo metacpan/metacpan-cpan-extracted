@@ -1,0 +1,37 @@
+package {{$name}};
+use Modern::Perl '2019';  # v5.28
+use Carp;
+
+# ABSTRACT:
+# VERSION
+# AUTHORITY
+
+1;
+
+__END__
+
+=pod
+
+=head1 SYNOPSIS
+
+=head1 DESCRIPTION
+
+=head1 SUBROUTINES/METHODS
+
+=head1 ATTRIBUTES
+
+=head1 DIAGNOSTICS
+
+=head1 CONFIGURATION AND ENVIRONMENT
+
+=head1 DEPENDENCIES
+
+=head1 INCOMPATIBILITIES
+
+=head1 BUGS AND LIMITATIONS
+
+=head1 ACKNOWLEDGEMENTS
+
+=head1 SEE ALSO
+
+=cut

@@ -26,7 +26,7 @@
 #                                   is stripped from the input (if enabled)".
 #
 # pandas 2.2.3
-# (/home/con/.pyenv/versions/3.14.2/lib/python3.14/site-packages/pandas),
+# (/home/con/.local/lib/python3.14/site-packages/pandas),
 # tests/io/parser/test_na_values.py:
 #
 #   test_string_nas:28              empty fields are missing

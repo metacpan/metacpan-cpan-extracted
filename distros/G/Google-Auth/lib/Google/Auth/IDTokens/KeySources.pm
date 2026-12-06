@@ -19,7 +19,7 @@ use strict;
 use warnings;
 
 use URI;
-use JSON::MaybeXS;
+use Google::Api::Common::JSON qw(encode_json decode_json new_json);
 use HTTP::Tiny;
 use Google::Auth;
 use MIME::Base64 qw(decode_base64);
@@ -38,7 +38,7 @@ package Google::Auth::IDTokens::KeyInfo;
 
 use Carp;
 
-my $coder = JSON::MaybeXS->new->ascii->pretty->allow_nonref;
+my $coder = Google::Api::Common::JSON::new_json()->ascii->pretty->allow_nonref;
 
 ##
 # Create a public key info structure.

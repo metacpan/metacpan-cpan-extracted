@@ -15,7 +15,7 @@ sub openssl_listing {
 }
 
 sub require_backend {
-    # The historical API can be installed without the external PQ backend.
+    # The standalone FNA API can be installed without the external PQ backend.
     plan skip_all => 'FNA exchange requires /dev/stdin and /dev/stdout'
         unless -e '/dev/stdin' && -e '/dev/stdout';
     plan skip_all => 'FNA exchange requires the OpenSSL 3.5+ CLI'

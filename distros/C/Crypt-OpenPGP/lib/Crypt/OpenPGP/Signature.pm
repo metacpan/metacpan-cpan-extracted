@@ -2,7 +2,7 @@ package Crypt::OpenPGP::Signature;
 use strict;
 use warnings;
 
-our $VERSION = '1.21'; # VERSION
+our $VERSION = '1.22'; # VERSION
 
 use Crypt::OpenPGP::Digest;
 use Crypt::OpenPGP::Signature::SubPacket;
@@ -21,8 +21,9 @@ our %KEY_ALG = (
 sub key_id {
     my $sig = shift;
     unless ($sig->{key_id}) {
+        ## A v4 signature need not carry an issuer key ID subpacket.
         my $sp = $sig->find_subpacket(16);
-        $sig->{key_id} = $sp->{data};
+        $sig->{key_id} = $sp->{data} if $sp;
     }
     $sig->{key_id};
 }
@@ -258,7 +259,10 @@ sub hash_data {
     elsif ($type eq 'Crypt::OpenPGP::Plaintext') {
         my $pt = shift;
         my $data = $pt->data;
-        if ($pt->mode eq 't') {
+        ## Whether the data is hashed as text is a property of the
+        ## signature: its type is covered by the signature, while the
+        ## mode of a literal data packet is not, and can be changed.
+        if ($sig->{type} == 0x01) {
             require Crypt::OpenPGP::Util;
             $buf->put_bytes(Crypt::OpenPGP::Util::canonical_text($data));
         }

@@ -6,15 +6,14 @@ use warnings;
 #<<<
 package Class::Enumeration;
 BEGIN {
-our $VERSION = 'v1.3.2';
+  our $VERSION = 'v2.0.0';
 }
 #>>>
 
 use overload
-  '""'     => 'to_string',
-  '=='     => '_is_identical_to',
-  '!='     => sub { !&_is_identical_to }, ## no critic ( ProhibitAmpersandSigils )
-  fallback => 0;
+  '""'  => 'to_string',
+  '0+'  => 'to_number',
+  '<=>' => '_cmp_number';
 
 use Carp         ();
 use Scalar::Util ();
@@ -51,10 +50,25 @@ sub names {
   map { $_->name } $class->values
 }
 
-sub to_string {
-  my ( $self ) = @_;
+sub is {
+  my ( $self, $object ) = @_;
 
-  $self->name
+  Scalar::Util::refaddr $self == ( Scalar::Util::refaddr( $object ) // 0 );
+}
+
+{
+  no warnings 'once';
+
+  *to_string = \&name;
+
+  *to_number = \&ordinal
+}
+
+sub _cmp_number {
+  my ( $self, $other, $swap ) = @_;
+
+  my $sign = $self->to_number <=> $other;
+  $swap ? -$sign : $sign
 }
 
 sub _new { ## no critic ( ProhibitUnusedPrivateSubroutines )
@@ -71,12 +85,6 @@ sub _new { ## no critic ( ProhibitUnusedPrivateSubroutines )
   }
 
   bless { ordinal => $ordinal, name => $name, %$attributes }, $class
-}
-
-sub _is_identical_to {
-  my ( $self, $object, $swapFlag ) = @_;
-
-  Scalar::Util::refaddr $self == Scalar::Util::refaddr $object;
 }
 
 1

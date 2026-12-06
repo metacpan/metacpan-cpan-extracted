@@ -139,7 +139,7 @@ use warnings;
 use Carp qw(croak);
 use Log::Any qw($log);
 
-our $VERSION = '0.141';
+our $VERSION = '0.142';
 
 use Protobuf::Descriptor::File;
 use Protobuf::Descriptor::MessageDef;

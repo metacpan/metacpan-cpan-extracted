@@ -1,0 +1,11 @@
+Changes
+LICENSE
+MANIFEST
+META.json
+META.yml
+Makefile.PL
+README
+bin/wer-cer-ru
+lib/Lingua/RU/WER.pm
+t/01-score.t
+t/02-cli.t

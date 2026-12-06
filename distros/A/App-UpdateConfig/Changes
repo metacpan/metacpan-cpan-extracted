@@ -1,5 +1,10 @@
 Revision history for Perl distribution App-UpdateConfig
 
+1.09 - 2026-11-24
+ - Rename the --diff option to --verbose (-v), as it also updates the files,
+   and the --test option to --dry-run.
+ - Add a --diff-only option, equivalent to --verbose --dry-run.
+
 1.08 - 2026-11-14
  - Add a SKIP directive to skip a fragment.
  - With --no-root, never use sudo to install the missing modules.

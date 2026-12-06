@@ -25,7 +25,7 @@ use File::Temp qw(tempdir);
 use File::Path qw(make_path);
 use Cwd qw(getcwd);
 use Path::Tiny qw(path);
-use YAML::XS ();
+use YAML::PP ();
 
 use_ok('Kubernetes::REST::Kubeconfig');
 
@@ -70,7 +70,7 @@ write_token("$tmpdir/conf/token", "token-from-file\n");
 # entries differ, so a test says which credential branch was taken and nothing
 # else.
 my $config = "$tmpdir/conf/kubeconfig";
-YAML::XS::DumpFile($config, {
+YAML::PP::DumpFile($config, {
     apiVersion => 'v1',
     kind => 'Config',
     'current-context' => 'file-ctx',

@@ -14,11 +14,15 @@ use Exporter;
 
 use Cwd;
 use POSIX;
+use Fcntl qw( :flock );
+use Errno qw( EPERM ); # kill( 0 ) on a process of another user fails with EPERM
 use Data::Tools;
 
-our $VERSION = '1.61';
+our $VERSION = '1.63';
 
 our @ISA    = qw( Exporter );
+# :all and :none import tags, used in the SYNOPSIS
+our %EXPORT_TAGS = ( 'all' => \our @EXPORT, 'none' => [] );
 our @EXPORT = qw(
                   fork_exec_cmd
                   daemonize
@@ -42,7 +46,7 @@ sub fork_exec_cmd
   return undef if ! defined $pid; # fork failed
   return $pid if $pid;            # master process here
   exec $cmd;                      # sub process here
-  exit;                           # if sub exec fails...
+  _exit(255);                     # if sub exec fails...
 }
 
 ##############################################################################
@@ -139,6 +143,7 @@ sub pidfile_kill_and_remove
   @siglist = ( 15 ) unless @siglist;
 
   my $opid = int( file_load( $fname ) );
+  return undef unless $opid > 0;
 
   for( @siglist )
     {
@@ -169,12 +174,27 @@ sub pidfile_create
 
   hash_uc_ipl( \%opt );
 
-  my $opid = int( file_load( $fname ) );
-  unlink( $fname ) if ( $opid < 1 ) or ( $opt{ 'STALE_CHECK' } and ! kill( 0, $opid ) );
+  dir_path_ensure( file_path( $fname ) );
+
+  # serialize check/unlink/create among processes using the same pid file,
+  # otherwise two of them can both take over the same stale pid file.
+  # the lock is released when $lock_fh goes out of scope (any return below)
+  return -1 unless sysopen my $lock_fh, "$fname.lock", O_CREAT | O_RDWR, 0600;
+  return -1 unless flock( $lock_fh, LOCK_EX );
+
+  my $opid = 0;
+  if( -e $fname )
+    {
+    my $data = file_load( $fname );
+    return -1 unless defined $data; # exists but cannot be read: cannot tell if stale, do not take it over
+    $opid = int( $data );
+    }
+  # EPERM: the process is running but owned by another user, it is not stale
+  my $alive = $opid > 0 && ( kill( 0, $opid ) || $! == EPERM );
+  unlink( $fname ) if ( $opid < 1 ) or ( $opt{ 'STALE_CHECK' } and ! $alive );
 
   return $opid if -e $fname;
 
-  dir_path_ensure( file_path( $fname ) );
   return -1 unless sysopen my $fh, $fname, O_CREAT | O_EXCL | O_RDWR, 0600;
 
   print $fh $$;
@@ -222,8 +242,7 @@ sub cwd_gone
 
 =head1 NAME
 
-  Data::Tools::Process provides set of functions for process control,
-  forking, daemonizing and pid files handling.
+Data::Tools::Process - process control, forking, daemonizing and pid files
 
 =head1 SYNOPSIS
 
@@ -349,8 +368,15 @@ options are accepted, an explicit CHDIR overrides the default.
 =head2 pidfile_create( $pid_file_name, %options )
 
 Creates $pid_file_name and writes the pid of the current process in it. The
-file is created with O_EXCL, so two processes racing for the same pid file
+file is created with O_EXCL, and the check of an existing pid file, the
+removal of a stale one and the creation are done under an exclusive flock()
+on "$pid_file_name.lock", so two processes racing for the same pid file
 cannot both succeed. Missing directories on the way are created.
+
+The "$pid_file_name.lock" file is left in place, it must not be removed
+while other processes may use the same pid file. The lock works only
+among pidfile_create() callers and only where flock() works (it may not
+on some network file systems).
 
 Options are:
 
@@ -360,10 +386,13 @@ Returns:
 
   * undef on success, the pid file now holds our pid
   * a positive pid if the pid file exists and holds a running process
-  * -1 if the pid file cannot be created
+  * -1 if the pid file cannot be created, or it exists but cannot be read
 
 A pid file which does not hold a valid (positive) pid is always considered
-stale and is replaced, regardless of STALE_CHECK.
+stale and is replaced, regardless of STALE_CHECK. A pid file which cannot be
+read is never replaced, since its process cannot be checked. With
+STALE_CHECK a process which is running but owned by another user (kill()
+fails with EPERM) is considered running, its pid file is not taken over.
 
 =head2 pidfile_kill_and_remove( $pid_file_name, @signal_list )
 

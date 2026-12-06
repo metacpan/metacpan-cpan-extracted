@@ -172,11 +172,19 @@ like(get('/stream/short'), qr{^HTTP/1\.1 500}, 'and so is a one-element list');
 
 # --- the ETag rewrite under compression ---
 my $gz = get('/etag', 'Accept-Encoding: gzip');
-like($gz, qr/Content-Encoding: gzip/, 'the long body is compressed');
-like($gz, qr/ETag: "abc-gzip"/, 'the quoted ETag gains a -gzip suffix inside the quotes');
-unlike($gz, qr/Content-Length: 3000/, 'and the app\'s length is dropped');
 my $gz3 = get('/etag3', 'Accept-Encoding: gzip');
-like($gz3, qr/ETag: plain-gzip\r/, 'an unquoted ETag gains the suffix bare');
+if (Hyperman->has_compression) {
+    like($gz, qr/Content-Encoding: gzip/, 'the long body is compressed');
+    like($gz, qr/ETag: "abc-gzip"/, 'the quoted ETag gains a -gzip suffix inside the quotes');
+    unlike($gz, qr/Content-Length: 3000/, 'and the app\'s length is dropped');
+    like($gz3, qr/ETag: plain-gzip\r/, 'an unquoted ETag gains the suffix bare');
+}
+else {
+    unlike($gz, qr/Content-Encoding/, 'a build without zlib sends the long body as it is');
+    like($gz, qr/ETag: "abc"\r/, 'the quoted ETag is kept');
+    like($gz, qr/Content-Length: 3000/, 'and so is the app\'s length');
+    like($gz3, qr/ETag: plain\r/, 'an unquoted ETag is kept too');
+}
 my $gz2 = get('/etag2', 'Accept-Encoding: gzip');
 like($gz2, qr/ETag: abc\r/, 'an identity response keeps its ETag, compression declined');
 unlike($gz2, qr/identity|gzip/, 'and Content-Encoding: identity is not sent on');

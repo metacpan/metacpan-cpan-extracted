@@ -18,7 +18,7 @@ WriteMakefile(
         'Test::More' => 0,
     },
     PREREQ_PM => {
-        'Text::VCardFast'   => '0.06',
+        'Text::VCardFast'   => '0.13',
         'Encode'            => 0,
         'MIME::Base64'      => 0,
         'JSON'              => 0,

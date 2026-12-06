@@ -15,12 +15,11 @@ use strict;
 use warnings;
 use Test::More;
 use Test::Exception;
-use Test::Warn;
 use FindBin;
 use lib "$FindBin::Bin/../lib";
 use File::Temp qw(tempdir);
 use Path::Tiny qw(path);
-use YAML::XS ();
+use YAML::PP ();
 
 use Kubernetes::REST::Kubeconfig;
 
@@ -71,7 +70,7 @@ sub auth_for {
 sub api_for {
     my ($script) = @_;
     my $config = "$tmpdir/kubeconfig";
-    YAML::XS::DumpFile($config, {
+    YAML::PP::DumpFile($config, {
         apiVersion => 'v1',
         kind => 'Config',
         'current-context' => 'ctx',
@@ -129,7 +128,13 @@ subtest 'a failing re-run keeps the last good token and warns' => sub {
     my ($cmd, $runs) = counting_plugin(expiry => -3600, fail_from => 2);
     my $auth = auth_for($cmd) or return fail('no credential object');
     my $token;
-    warning_like { $token = $auth->token } qr/\S/, 'the failed re-run is reported as a warning';
+    my @warnings;
+    {
+        local $SIG{__WARN__} = sub { push @warnings, @_ };
+        $token = $auth->token;
+    }
+    is scalar(@warnings), 1, 'the failed re-run is reported as exactly one warning';
+    like $warnings[0], qr/\S/, 'the warning carries a message';
     is $token, 'tok-1', 'the last good token is returned';
     is $runs->(), 2, 'the plugin was run again';
 };

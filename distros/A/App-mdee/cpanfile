@@ -1,14 +1,14 @@
 requires 'perl', '5.026';
 
 requires 'File::Share';
-requires 'Text::ANSI::Fold', '2.38';
+requires 'Text::ANSI::Fold', '2.44';
 requires 'Text::ANSI::Fold::Util';
 requires 'Text::VisualWidth::PP', '0.09';
 requires 'URI::Escape';
 
 requires 'App::ansiecho';
 requires 'App::ansifold', '1.38';
-requires 'App::ansicolumn', '1.72';
+requires 'App::ansicolumn', '1.74';
 requires 'Term::ANSIColor::Concise', '3.03';
 
 requires 'App::nup', '1.26';

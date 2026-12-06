@@ -400,12 +400,12 @@ subtest '_type_filter - uppercases types' => sub {
 
 subtest 'CLI::Role::Connection - api attribute with kubeconfig' => sub {
     use File::Temp qw(tempdir);
-    use YAML::XS ();
+    use YAML::PP ();
 
     my $tmpdir = tempdir(CLEANUP => 1);
     my $kc_file = "$tmpdir/kubeconfig";
 
-    YAML::XS::DumpFile($kc_file, {
+    YAML::PP::DumpFile($kc_file, {
         apiVersion => 'v1',
         kind => 'Config',
         'current-context' => 'test',
@@ -435,12 +435,12 @@ subtest 'CLI::Role::Connection - api attribute with kubeconfig' => sub {
 
 subtest 'CLI::Role::Connection - api with context override' => sub {
     use File::Temp qw(tempdir);
-    use YAML::XS ();
+    use YAML::PP ();
 
     my $tmpdir = tempdir(CLEANUP => 1);
     my $kc_file = "$tmpdir/kubeconfig";
 
-    YAML::XS::DumpFile($kc_file, {
+    YAML::PP::DumpFile($kc_file, {
         apiVersion => 'v1',
         kind => 'Config',
         'current-context' => 'default',

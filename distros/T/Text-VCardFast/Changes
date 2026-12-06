@@ -1,5 +1,49 @@
 Revision history for Perl extension Text::VCardFast.
 
+0.13  2026-12-06
+	- security: cap BEGIN nesting in the parser (max_depth, default 64,
+	  at most 1000).  The C parser recurses once per BEGIN, so deeply
+	  nested input overflowed the stack and killed the process.
+	- security: hash2vcard output can no longer be broken out of by the
+	  data: backslashes in parameter values are escaped, control
+	  characters are dropped from values, names that can't be read back
+	  as themselves make it croak, and folding never indents a property
+	  line (it also counts octets now: at most 75 per line, the leading
+	  space included).  It also escapes the card type, and writes a
+	  group named "0".
+	- return an "Out of memory" error instead of crashing when an
+	  allocation fails
+	- double the parse buffer as it grows (it grew 1 KB at a time, so
+	  long values were copied quadratically)
+	- free the multival and multiparam lists after every parse (leaked)
+	- don't leak the top-level property hash, or properties outside any
+	  component (still dropped from the result, as before)
+	- don't crash on a multival/multiparam option that is not an array
+	  ref, or is a sparse array
+	- barekeys now works in the C parser as documented: {home => [undef]},
+	  and hash2vcard writes such bare parameters instead of dropping them
+	- with character input, the C parser files a non-ASCII property or
+	  parameter name under a character key, matching its name (it used
+	  the raw bytes)
+	- drop NUL bytes before parsing; the C parser used to stop at one
+	- refuse a group on BEGIN or END (g.BEGIN:X)
+	- drop CRs before parsing; skip every folded line before an escaped
+	  character; don't let a group prefix run a name onto the next line
+	- pure-Perl parser rewritten to read the same grammar as the C one
+	  (it also stopped at the first empty line); t/Consistency.t checks
+	  that the two agree, including on random input.  So vcard2hash_pp
+	  now dies on what the C parser refuses (a line with no colon,
+	  a.b.NAME, a lone trailing backslash), returns {} rather than undef
+	  for input with no components, and lowercases ASCII letters only.
+	  It does more work than the old one, and is up to about 2x slower
+	  (about the same on ordinary cards); vcard2hash uses the C parser.
+	- max_depth: 0, negative or non-numeric values mean the default in
+	  both parsers, and huge values no longer wrap in the C parser
+	- the POD describes the output, errors, input cleaning and what
+	  hash2vcard refuses, drops and folds
+	- regenerate ppport.h (3.19 to 3.73), so clang builds without warnings
+	- ship the cr test case, missing from MANIFEST
+
 0.12  2026-08-31
 	- clarify licensing: same terms as Perl itself (Artistic License 1.0
 	  or GPL version 1 or later)

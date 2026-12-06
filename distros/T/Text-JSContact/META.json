@@ -36,12 +36,12 @@
             "JSON" : "0",
             "MIME::Base64" : "0",
             "Scalar::Util" : "0",
-            "Text::VCardFast" : "0.06",
+            "Text::VCardFast" : "0.13",
             "perl" : "5.014"
          }
       }
    },
    "release_status" : "stable",
-   "version" : "0.07",
+   "version" : "0.08",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

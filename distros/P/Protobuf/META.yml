@@ -16,7 +16,6 @@ configure_requires:
   ExtUtils::MakeMaker: '0'
   File::Find: '0'
   File::Spec: '0'
-  JSON::MaybeXS: '0'
   Path::Tiny: '0'
   Template: '0'
 dynamic_config: 1
@@ -48,8 +47,10 @@ no_index:
     - Google::Protobuf::Wrappers
     - Google::Protobuf::Empty
     - Conformance
+recommends:
+  Cpanel::JSON::XS: '0'
 requires:
-  JSON::MaybeXS: '0'
+  JSON::PP: '0'
   Log::Any: '0'
   MIME::Base64: '0'
   Math::BigInt: '0'
@@ -60,5 +61,5 @@ requires:
 resources:
   bugtracker: https://github.com/GoogleCloudPlatform/google-auth-library-perl/issues
   repository: https://github.com/GoogleCloudPlatform/google-auth-library-perl.git
-version: '0.141'
+version: '0.142'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

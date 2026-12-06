@@ -3,7 +3,7 @@ package RmlUi::Input;
 use strict;
 use warnings;
 
-our $VERSION = '0.03';
+our $VERSION = '0.05';
 use Exporter 'import';
 
 # Values from the RmlUi 6.3 Core/Input.h public enum definitions.

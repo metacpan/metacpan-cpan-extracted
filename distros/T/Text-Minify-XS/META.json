@@ -4,7 +4,7 @@
       "Robert Rothenberg <perl@rhizomnic.com>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150014",
    "keywords" : [
       "compression",
       "minify",
@@ -37,6 +37,7 @@
       "develop" : {
          "requires" : {
             "Devel::PPPort" : "3.68",
+            "Dist::AutomationPolicy" : "v0.2.0",
             "Dist::Zilla::Plugin::UsefulReadme" : "v0.4.3",
             "Pod::Coverage::TrustPod" : "0",
             "Pod::Markdown::Github" : "0",
@@ -92,6 +93,7 @@
             "Test2::Tools::Warnings" : "0",
             "Test2::V0" : "0",
             "Test::More" : "0",
+            "Tie::Scalar" : "0",
             "utf8" : "0"
          }
       }
@@ -99,7 +101,7 @@
    "provides" : {
       "Text::Minify::XS" : {
          "file" : "lib/Text/Minify/XS.pm",
-         "version" : "v0.7.9"
+         "version" : "v0.7.10"
       }
    },
    "release_status" : "stable",
@@ -114,13 +116,13 @@
          "web" : "https://github.com/robrwo/Text-Minify-XS"
       }
    },
-   "version" : "v0.7.9",
+   "version" : "v0.7.10",
    "x_authority" : "cpan:RRWO",
    "x_contributors" : [
       "Karl Williamson <kwh@cpan.org>"
    ],
    "x_generated_by_perl" : "v5.42.1",
-   "x_serialization_backend" : "Cpanel::JSON::XS version 4.40",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.83",
    "x_spdx_expression" : "Artistic-2.0"
 }
 
