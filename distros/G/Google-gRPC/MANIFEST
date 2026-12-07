@@ -32,5 +32,6 @@ t/10-server.t
 t/11-server-protocol.t
 t/99-pod-coverage.t
 typemap
+LICENSE
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

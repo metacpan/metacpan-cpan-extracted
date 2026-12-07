@@ -2,7 +2,7 @@
 
 # licensed under Artistic License 2.0 (see LICENSE file)
 
-# ABSTRACT: module for working with SIRTX font files
+# ABSTRACT: module for rendering with SIRTX font files
 
 package SIRTX::Font::Renderer;
 
@@ -16,7 +16,7 @@ use Image::Magick ();
 
 use SIRTX::Font;
 
-our $VERSION = v0.08;
+our $VERSION = v0.09;
 
 
 
@@ -173,11 +173,11 @@ __END__
 
 =head1 NAME
 
-SIRTX::Font::Renderer - module for working with SIRTX font files
+SIRTX::Font::Renderer - module for rendering with SIRTX font files
 
 =head1 VERSION
 
-version v0.08
+version v0.09
 
 =head1 SYNOPSIS
 

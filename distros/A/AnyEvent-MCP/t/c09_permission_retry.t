@@ -1,8 +1,8 @@
 use common::sense;
+use AnyEvent::MCP ();
 use AnyEvent ();
 use AnyEvent::MCP::Server ();
 use AnyEvent::MCP::Server::Permissions ();
-use JSON::XS ();
 
 print "1..45\n";
 my $test;
@@ -40,7 +40,7 @@ my $server = AnyEvent::MCP::Server->new (
 my $id;
 sub call {
    my ($params, $modern, $caps) = @_;
-   $params = JSON::XS::decode_json (JSON::XS::encode_json $params);
+   $params = AnyEvent::MCP::decode_json (AnyEvent::MCP::encode_json $params);
    $params->{_meta} = {
       "io.modelcontextprotocol/protocolVersion" => "2026-07-28",
       "io.modelcontextprotocol/clientCapabilities" => $caps // { elicitation => { form => {} } },

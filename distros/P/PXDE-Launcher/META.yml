@@ -1,0 +1,31 @@
+---
+abstract: 'Find, search, and start desktop apps'
+author:
+  - 'Joshua S. Day'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  Test::More: '0'
+configure_requires:
+  ExtUtils::MakeMaker: '0'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015'
+license: mit
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: PXDE-Launcher
+no_index:
+  directory:
+    - t
+    - inc
+requires:
+  Linux::Event: '0.120'
+  PXDE::DesktopEntry: '0.001'
+  PXDE::IconTheme: '0.001'
+  RmlUi: '0.06'
+  perl: '5.036'
+resources:
+  bugtracker: https://github.com/haxmeister/perl-PXDE-Launcher/issues
+  repository: https://github.com/haxmeister/perl-PXDE-Launcher.git
+version: '0.001'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

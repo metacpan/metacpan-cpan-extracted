@@ -6,6 +6,7 @@ Makefile.PL
 NativeWindow.cpp
 NativeWindow.h
 README.md
+SECURITY.md
 RmlUi.xs
 RmlUi_Include_GL3.h
 RmlUi_Platform_SDL.cpp
@@ -14,6 +15,9 @@ RmlUi_Renderer_GL3.cpp
 RmlUi_Renderer_GL3.h
 examples/application.pl
 examples/window.pl
+examples/svg.pl
+examples/multi-window.pl
+examples/linux-event.pl
 lib/RmlUi.pm
 lib/RmlUi/Application.pm
 lib/RmlUi/Input.pm
@@ -40,6 +44,8 @@ t/12-defer.t
 t/13-native-images.t
 t/14-application.t
 t/15-window-control.t
+t/16-svg.t
+t/17-multi-window.t
 third_party/README.md
 third_party/stb_image.h
 META.yml                                 Module YAML meta-data (added by MakeMaker)

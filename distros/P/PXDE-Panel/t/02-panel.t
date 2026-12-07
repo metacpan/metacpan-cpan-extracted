@@ -1,0 +1,12 @@
+use v5.36;
+use Test::More;
+use PXDE::Panel;
+use PXDE::Panel::View;
+isa_ok PXDE::Panel->new, 'PXDE::Panel';
+ok !eval { PXDE::Panel->new(edge => 'left'); 1 }, 'invalid edge';
+ok !eval { PXDE::Panel->new(height => 0); 1 }, 'invalid height';
+ok !eval { PXDE::Panel->new(typo => 1); 1 }, 'unknown option';
+like PXDE::Panel::View->document, qr/id="clock"/, 'clock slot';
+like PXDE::Panel::View->clock_text(0), qr/\A\d\d:\d\d\z/, 'clock format';
+isa_ok PXDE::Panel->new(service=>1), 'PXDE::Panel';
+done_testing;

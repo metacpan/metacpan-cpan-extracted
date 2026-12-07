@@ -1,10 +1,8 @@
 # Copyright 2026 Google LLC
 #
-# Licensed under the the same terms as Perl itself (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
+# This is free software; you can redistribute it and/or modify it under
+# the same terms as the Perl 5 programming language system itself
+# (https://dev.perl.org/licenses/).
 
 use strict;
 use warnings;

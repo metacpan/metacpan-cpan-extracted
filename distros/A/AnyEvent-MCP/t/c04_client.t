@@ -1,4 +1,5 @@
 use common::sense;
+use AnyEvent::MCP ();
 # These tests and their subprocesses connect to private loopback listeners.
 BEGIN { delete $ENV{http_proxy} }
 use AnyEvent ();
@@ -10,7 +11,6 @@ use AnyEvent::MCP::Server::HTTP ();
 use AnyEvent::MCP::Server::JSONL ();
 use AnyEvent::MCP::Server::Toolset ();
 use AnyEvent::MCP::Config ();
-use JSON::XS ();
 use File::Temp ();
 use Socket;
 use Scalar::Util qw(weaken);
@@ -174,7 +174,7 @@ $server = AnyEvent::MCP::Server::HTTP->new (
    auth => "none",
    on_http_request => sub {
       my ($server, $request, $reply) = @_;
-      my $message = JSON::XS::decode_json $request->{body};
+      my $message = AnyEvent::MCP::decode_json $request->{body};
       ++$seen{$message->{method}};
 
       my ($status, $body) = ("200 OK", undef);
@@ -186,13 +186,13 @@ $server = AnyEvent::MCP::Server::HTTP->new (
          if ($probe eq "text") {
             $body = "Bad protocol version";
          } elsif ($probe eq "unknown") {
-            $body = JSON::XS::encode_json ({
+            $body = AnyEvent::MCP::encode_json ({
                jsonrpc => "2.0", id => $message->{id},
                error => { code => -32603, message => "Unknown request" },
             });
          } elsif ($probe =~ /\A(-3202[012])(?:-only)?\z/) {
             my $code = $1;
-            $body = JSON::XS::encode_json ({
+            $body = AnyEvent::MCP::encode_json ({
                jsonrpc => "2.0", id => $message->{id},
                error => {
                   code => 0 + $code, message => "Modern protocol error",
@@ -201,19 +201,19 @@ $server = AnyEvent::MCP::Server::HTTP->new (
                },
             });
          } elsif ($probe =~ /\Amethod(?:200|404)\z/) {
-            $body = JSON::XS::encode_json ({
+            $body = AnyEvent::MCP::encode_json ({
                jsonrpc => "2.0", id => $message->{id},
                error => { code => -32601, message => "Method not found" },
             });
          } elsif ($probe eq "auth") {
-            $body = JSON::XS::encode_json ({
+            $body = AnyEvent::MCP::encode_json ({
                jsonrpc => "2.0", id => $message->{id},
                error => { code => -32603, message => "Unauthorized" },
             });
          }
       } elsif ($message->{method} eq "initialize") {
          $init_version = $message->{params}{protocolVersion};
-         $body = JSON::XS::encode_json ({
+         $body = AnyEvent::MCP::encode_json ({
             jsonrpc => "2.0", id => $message->{id},
             result => {
                protocolVersion => $legacy_reply,
@@ -223,14 +223,14 @@ $server = AnyEvent::MCP::Server::HTTP->new (
       } elsif ($message->{method} eq "notifications/initialized") {
          $status = "202 Accepted";
       } elsif ($message->{method} eq "tools/list") {
-         $body = JSON::XS::encode_json ({
+         $body = AnyEvent::MCP::encode_json ({
             jsonrpc => "2.0", id => $message->{id},
             result => { tools => [{ name => "echo", inputSchema => { type => "object" } }] },
          });
       } elsif ($message->{method} eq "tools/call") {
          $tool_version = $request->{"mcp-protocol-version"};
          $tool_meta = $message->{params}{_meta};
-         $body = JSON::XS::encode_json ({
+         $body = AnyEvent::MCP::encode_json ({
             jsonrpc => "2.0", id => $message->{id},
             result => { content => [], structuredContent => $message->{params}{arguments} },
          });
@@ -513,11 +513,11 @@ $listener = AnyEvent::Socket::tcp_server "127.0.0.1", 0, sub {
       my ($handle, $header) = @_;
       my ($length) = $header =~ /Content-Length: ([0-9]+)/i;
       $handle->push_read (chunk => $length, sub {
-         my $msg = JSON::XS::decode_json $_[1];
-         my $first = "data: " . JSON::XS::encode_json ({
+         my $msg = AnyEvent::MCP::decode_json $_[1];
+         my $first = "data: " . AnyEvent::MCP::encode_json ({
             jsonrpc => "2.0", method => "notifications/progress", params => { progress => 1 },
          }) . "\r\n\r\n";
-         my $last = "data: " . JSON::XS::encode_json ({
+         my $last = "data: " . AnyEvent::MCP::encode_json ({
             jsonrpc => "2.0", id => $msg->{id}, result => { resultType => "complete", streamed => 1 },
          }) . "\r\n\r\n";
          $handle->push_write (
@@ -546,7 +546,7 @@ $client->{protocol_version} = "2026-07-28";
    $client->rpc ("ping", {}, sub { $finished = 1; $done->(@_) });
 });
 ok $progress, "fragmented SSE progress delivered while streaming";
-print STDERR "SSE progress missing; RPC success=$success, result=", JSON::XS::encode_json ($result), "\n"
+print STDERR "SSE progress missing; RPC success=$success, result=", AnyEvent::MCP::encode_json ($result), "\n"
    unless $progress;
 ok $success && $result->{streamed}, "SSE matching final response";
 $client->close;
@@ -741,13 +741,13 @@ $listener = AnyEvent::Socket::tcp_server "127.0.0.1", 0, sub {
       my ($handle, $header) = @_;
       my ($length) = $header =~ /Content-Length: ([0-9]+)/i;
       $handle->push_read (chunk => $length, sub {
-         my $msg = JSON::XS::decode_json $_[1];
+         my $msg = AnyEvent::MCP::decode_json $_[1];
          my ($status, $extra, $body) = ("202 Accepted", "", "");
          if ($msg->{method} eq "initialize") {
             ++$initializations;
             $status = "200 OK";
             $extra = "Mcp-Session-Id: test-session\r\n";
-            $body = JSON::XS::encode_json ({
+            $body = AnyEvent::MCP::encode_json ({
                jsonrpc => "2.0", id => $msg->{id}, result => {
                   protocolVersion => "2025-06-18", capabilities => {},
                   serverInfo => { name => "legacy", version => "0" },

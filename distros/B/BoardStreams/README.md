@@ -29,6 +29,11 @@ BoardStreams - WebSocket channels for Mojolicious whose events and state survive
 
     app->start;
 
+# WEBSITE
+
+BoardStreams has a website with demos and tutorials:
+[https://boardstreams.dev](https://boardstreams.dev).
+
 # TUTORIAL
 
 This distribution comes with a step-by-step tutorial, `TUTORIAL.md`, in its
@@ -237,6 +242,18 @@ controller, for sessions and the like.
 
 `$ctx->update(sub ($u) { ... })` and `$hub->update($channel, sub ($u) { ... })`
 change `$u->state` and queue events with `$u->emit($name, $payload)`.
+
+The callback given to `update` may be async, or return a promise: the
+update is committed when that promise resolves, with the state and the
+events as they are then. If it is rejected, or the callback dies, nothing is
+committed and the promise that `update` returned is rejected with the same
+error.
+
+Keep such a callback quick. Until it is done the channel is locked, so every
+other update of that channel waits, in all processes, and the update
+occupies one of this process's `max_connections` database connections.
+Whatever takes long, a call to another service for instance, is better
+awaited before `update` is called.
 
 # AUTHOR
 

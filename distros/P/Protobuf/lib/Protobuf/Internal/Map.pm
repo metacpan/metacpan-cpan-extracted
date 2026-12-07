@@ -6,7 +6,7 @@ Protobuf::Internal::Map - Internal XS implementation for map fields
 
 =head1 VERSION
 
-version 0.14
+version 0.145
 
 =head1 SYNOPSIS
 
@@ -45,7 +45,7 @@ use strict;
 require Protobuf;
 use warnings;
 
-our $VERSION = '0.142';
+our $VERSION = '0.145';
 
 
 use Protobuf::Internal::MapIterator;

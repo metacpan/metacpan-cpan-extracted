@@ -13,7 +13,7 @@ BEGIN {
     }
 }
 
-our $VERSION = '0.16';
+our $VERSION = '0.17';
 
 # =========================================================================
 # CONSTRUCTOR (optional — subclasses may use, extend via SUPER::new, or

@@ -1,6 +1,7 @@
 use common::sense;
+use AnyEvent::MCP ();
+use Types::Serialiser ();
 use Test::More;
-use JSON::XS ();
 use IO::Socket::INET ();
 use IO::Select ();
 use IPC::Open3 ();
@@ -73,25 +74,25 @@ ok $ready, "mcp-vim listens on TCP with two static tokens";
 
 sub rpc {
    my ($id, $method, $params) = @_;
-   print {$in} JSON::XS::encode_json ({
+   print {$in} AnyEvent::MCP::encode_json ({
       jsonrpc => "2.0", id => $id, method => $method, params => $params,
    }), "\n" or die "send JSONL request: $!";
    IO::Select->new ($out)->can_read (30) or die "MCP stdio response timed out";
    my $line = <$out> // die "unexpected MCP stdio EOF";
-   JSON::XS::decode_json $line
+   AnyEvent::MCP::decode_json $line
 }
 
 sub target_names {
    my $r = rpc (++$main::request_id, "tools/call",
       { name => "targets", arguments => {} });
    return [] unless $r->{result}{content}[0]{text};
-   JSON::XS::decode_json $r->{result}{content}[0]{text}
+   AnyEvent::MCP::decode_json $r->{result}{content}[0]{text}
 }
 
 sub vim_connect {
    my ($token, $target) = @_;
    my $sock = tcp () or die "connect private Vim TCP: $!";
-   my $hello = JSON::XS::encode_json ([
+   my $hello = AnyEvent::MCP::encode_json ([
       "mcp-vim", $token, 1, 0, $target, "test-$target",
    ]) . "\n";
    print {$sock} $hello or die "send private Vim hello: $!";
@@ -114,7 +115,7 @@ sub upgrade {
    my $bytes = "";
    my $deadline = Time::HiRes::time () + 2;
    while ($bytes !~ /\r\n\r\n/ && Time::HiRes::time () < $deadline) {
-      last unless IO::Select->new ($sock)->can_read (0.2);
+      next unless IO::Select->new ($sock)->can_read (0.2);
       my $n = sysread $sock, my $chunk, 4096;
       last unless $n;
       $bytes .= $chunk;
@@ -150,7 +151,7 @@ ok !$init->{error} && $init->{result}{serverInfo},
 is $init->{result}{serverInfo}{name}, "mcp-vim", "stdio reports mcp-vim as its identity";
 like $init->{result}{instructions}, qr/Live Vim buffers/,
    "stdio gives MCP clients live-buffer guidance";
-unlike JSON::XS::encode_json ($init->{result}), qr/xpcse/i,
+unlike AnyEvent::MCP::encode_json ($init->{result}), qr/xpcse/i,
    "stdio initialization does not expose the legacy browser name";
 
 my $discover = rpc (2, "server/discover", {});
@@ -159,7 +160,7 @@ is $discover->{result}{instructions}, $init->{result}{instructions},
 
 {
    my $http = tcp () or die "connect MCP HTTP: $!";
-   my $body = JSON::XS::encode_json ({
+   my $body = AnyEvent::MCP::encode_json ({
       jsonrpc => "2.0", id => 3, method => "initialize",
       params => {
          protocolVersion => "2025-11-25", capabilities => {},
@@ -177,14 +178,14 @@ is $discover->{result}{instructions}, $init->{result}{instructions},
    close $http;
    my ($headers, $json) = split /\r\n\r\n/, $response, 2;
    like $headers, qr{\AHTTP/1\.1 200\b}, "HTTP initialization succeeds";
-   my $result = eval { JSON::XS::decode_json $json };
+   my $result = eval { AnyEvent::MCP::decode_json $json };
    is $result->{result}{serverInfo}{name}, "mcp-vim", "HTTP reports mcp-vim as its identity";
    is $result->{result}{instructions}, $init->{result}{instructions},
       "HTTP gives the same Vim instructions as stdio";
 }
 
 my $empty_state = rpc (4, "tools/call", { name => "state", arguments => {} });
-is_deeply JSON::XS::decode_json ($empty_state->{result}{content}[0]{text}), {},
+is_deeply AnyEvent::MCP::decode_json ($empty_state->{result}{content}[0]{text}), {},
    "state with no connected editors completes immediately with an empty object";
 
 my $bad = vim_connect ("unknown", "bad-vim");
@@ -204,7 +205,7 @@ ok $visible, "secondary token authenticates private Vim handshake";
 
 # A private Vim RPC supplying disjoint ranges must yield a separate
 # [range=...] metadata text entry and an unchanged lines text entry for each.
-print {$in} JSON::XS::encode_json ({
+print {$in} AnyEvent::MCP::encode_json ({
    jsonrpc => "2.0", id => 180, method => "tools/call",
    params => { name => "read-lines", arguments => {
       target => "secondary-vim", buffer => 1, ranges => ["727,728", "985,986"],
@@ -219,7 +220,7 @@ for (1 .. 100) {
    my $n = sysread $valid, my $fragment, 8192;
    last unless $n;
    $wire .= $fragment;
-   $vim_call = eval { JSON::XS::decode_json $wire };
+   $vim_call = eval { AnyEvent::MCP::decode_json $wire };
    last if $vim_call;
 }
 ok $vim_call && $vim_call->[1][0] eq "call"
@@ -227,7 +228,7 @@ ok $vim_call && $vim_call->[1][0] eq "call"
    "read-lines delegates disjoint ranges to the private Vim RPC";
 if ($vim_call) {
    $valid->autoflush (1);
-   print {$valid} JSON::XS::encode_json ([0, [
+   print {$valid} AnyEvent::MCP::encode_json ([0, [
       reply => $vim_call->[1][1], 1, {
          changedtick => 7,
          ranges => [
@@ -238,12 +239,12 @@ if ($vim_call) {
    ]]) or die "send mock Vim RPC reply: $!";
 }
 IO::Select->new ($out)->can_read (30) or die "read-lines MCP reply timeout";
-my $lines_reply = JSON::XS::decode_json (scalar <$out>);
+my $lines_reply = AnyEvent::MCP::decode_json (scalar <$out>);
 my $blocks = $lines_reply->{result}{content} || [];
 is @{$blocks}, 5, "Vim returns initial metadata plus two text entries per requested range";
 is_deeply [map $_->{type}, @$blocks], [("text") x 5],
    "all Vim metadata and source blocks remain MCP text entries";
-is_deeply JSON::XS::decode_json ($blocks->[0]{text}), {
+is_deeply AnyEvent::MCP::decode_json ($blocks->[0]{text}), {
    changedtick => 7,
    ranges => [
       { range => "727,728", start => 727, end => 728 },
@@ -260,7 +261,7 @@ is_deeply [map $_->{text}, @{$blocks}[1..4]], [
 
 sub send_tool {
    my ($id, $name, $args) = @_;
-   print {$in} JSON::XS::encode_json ({
+   print {$in} AnyEvent::MCP::encode_json ({
       jsonrpc => "2.0", id => $id, method => "tools/call",
       params => { name => $name, arguments => $args },
    }), "\n" or die "send tool request: $!";
@@ -270,7 +271,7 @@ my %vim_parser;
 
 sub vim_call {
    my $socket = $_[0] || $valid;
-   my $parser = $vim_parser{fileno $socket} ||= JSON::XS->new->utf8;
+   my $parser = $vim_parser{fileno $socket} ||= AnyEvent::MCP::json->utf8;
    for (1 .. 120) {
       my $packet = $parser->incr_parse;
       return $packet if $packet;
@@ -285,18 +286,18 @@ sub vim_call {
 sub vim_reply {
    my ($call, $success, $result, $socket) = @_;
    $socket ||= $valid;
-   print {$socket} JSON::XS::encode_json ([0, [
+   print {$socket} AnyEvent::MCP::encode_json ([0, [
       reply => $call->[1][1], $success, $result,
    ]]) or die "send Vim RPC reply: $!";
 }
 
 sub mcp_reply {
    IO::Select->new ($out)->can_read (30) or die "MCP reply timeout\n";
-   JSON::XS::decode_json (scalar <$out>)
+   AnyEvent::MCP::decode_json (scalar <$out>)
 }
 
 send_tool 184, "read-lines", {
-   target => "secondary-vim", buffer => 1, ranges => ["40,41", "8"], linenums => JSON::XS::true,
+   target => "secondary-vim", buffer => 1, ranges => ["40,41", "8"], linenums => Types::Serialiser::true,
 };
 my $numbered_call = vim_call;
 vim_reply $numbered_call, 1, {
@@ -348,7 +349,7 @@ ok $declined->{result}{isError}, "declining an editor permission fails the state
 ok !IO::Select->new ($valid, $other)->can_read (0.1), "declined state sends no editor RPC";
 
 $challenge = rpc (802, "tools/call", permission_params ("state", {}));
-print {$in} JSON::XS::encode_json ({
+print {$in} AnyEvent::MCP::encode_json ({
    jsonrpc => "2.0", id => 803, method => "tools/call",
    params => permission_params ("state", {}, $challenge->{result}{requestState}, {
       action => "accept", content => { decision => "allow-once" },
@@ -415,7 +416,7 @@ for my $case (
 {
    my $http = tcp () or die "connect permission HTTP test: $!";
    $http->autoflush (1);
-   my $body = JSON::XS::encode_json ({
+   my $body = AnyEvent::MCP::encode_json ({
       jsonrpc => "2.0", id => 840, method => "tools/call",
       params => { name => "targets", arguments => {} },
    });
@@ -427,7 +428,7 @@ for my $case (
    my $wire = <$http>;
    close $http;
    my (undef, $json) = split /\r\n\r\n/, $wire, 2;
-   my $reply = JSON::XS::decode_json $json;
+   my $reply = AnyEvent::MCP::decode_json $json;
    ok $reply->{result}{isError}, "HTTP tool calls enforce the same read denial as stdio";
 }
 permission_rules (["allow", "read"], ["allow", "write"]);
@@ -457,7 +458,7 @@ ok $changed_ex->{result}{isError}, "exec continuation cannot substitute another 
 ok !IO::Select->new ($valid)->can_read (0.1), "changed exec continuation sends no Vim RPC";
 
 $ex_challenge = rpc (854, "tools/call", permission_params ("ex", $ex_args));
-print {$in} JSON::XS::encode_json ({
+print {$in} AnyEvent::MCP::encode_json ({
    jsonrpc => "2.0", id => 855, method => "tools/call",
    params => permission_params ("ex", $ex_args, $ex_challenge->{result}{requestState}, {
       action => "accept", content => { decision => "allow-once" },
@@ -467,7 +468,7 @@ my $ex_call = vim_call;
 is_deeply [@{$ex_call->[1]}[2, 3]], ["ex", $ex_args->{command}], "approved Ex text reaches Vim without filtering";
 vim_reply $ex_call, 1, { output => "\nhello\nworld" };
 my $ex_result = mcp_reply;
-is_deeply JSON::XS::decode_json ($ex_result->{result}{content}[0]{text}), { output => "\nhello\nworld" },
+is_deeply AnyEvent::MCP::decode_json ($ex_result->{result}{content}[0]{text}), { output => "\nhello\nworld" },
    "exec returns the captured Vim messages";
 $ex_challenge = rpc (856, "tools/call", permission_params ("ex", $ex_args));
 is $ex_challenge->{result}{resultType}, "input_required", "one-time exec permission does not authorize a later call";
@@ -483,7 +484,7 @@ my $ex_rule = rpc (862, "tools/call", permission_params (
 my $ex_scopes = [map $_->{const}, @{$ex_rule->{result}{inputRequests}{permission}{params}{requestedSchema}{properties}{dim_subject}{oneOf}}];
 is scalar @$ex_scopes, 3, "Ex offers exact command, editor-wide and global persistent scopes";
 is $ex_scopes->[0], "command", "exact command scope has a stable semantic ID";
-print {$in} JSON::XS::encode_json ({
+print {$in} AnyEvent::MCP::encode_json ({
    jsonrpc => "2.0", id => 863, method => "tools/call",
    params => permission_params ("ex", $ex_args, $ex_rule->{result}{requestState}, {
       action => "accept", content => {
@@ -557,7 +558,7 @@ vim_reply $second_state_call, 1, $second_state, $other;
 vim_reply $first_state_call, 1, $first_state;
 my $states = mcp_reply;
 is $states->{id}, 181, "parallel state completes the original request";
-is_deeply JSON::XS::decode_json ($states->{result}{content}[0]{text}), {
+is_deeply AnyEvent::MCP::decode_json ($states->{result}{content}[0]{text}), {
    "secondary-vim" => $first_state,
    "parallel-vim" => $second_state,
 }, "state collects both editor replies under their target names";
@@ -577,7 +578,7 @@ my $selected_state_call = vim_call;
 vim_reply $selected_state_call, 1, $first_state;
 my $selected_state = mcp_reply;
 is $selected_state->{id}, 183, "late state reply does not complete a failed request again";
-is_deeply JSON::XS::decode_json ($selected_state->{result}{content}[0]{text}),
+is_deeply AnyEvent::MCP::decode_json ($selected_state->{result}{content}[0]{text}),
    { "secondary-vim" => $first_state }, "state can select one editor";
 close $other;
 
@@ -619,13 +620,13 @@ for my $case (
    my $call = vim_call;
    is_deeply [@{$call->[1]}[2 .. $#{$call->[1]}]], [$command, @$rpc_args],
       "$name forwards its arguments and guards through callback RPC";
-   is JSON::XS::encode_json ([$call->[1][3]]), "[1]", "apply-diff keeps buffer ID numeric"
+   is AnyEvent::MCP::encode_json ([$call->[1][3]]), "[1]", "apply-diff keeps buffer ID numeric"
       if $name eq "apply-diff";
    my $result = { changedtick => 8, tool => $name };
    vim_reply $call, 1, $result;
    my $reply = mcp_reply;
    is $reply->{id}, $tool_id, "$name completes the original MCP request";
-   is_deeply JSON::XS::decode_json ($reply->{result}{content}[0]{text}), $result,
+   is_deeply AnyEvent::MCP::decode_json ($reply->{result}{content}[0]{text}), $result,
       "$name preserves the JSON tool result";
 }
 
@@ -669,7 +670,7 @@ is_deeply [@{$open_call->[1]}[2 .. $#{$open_call->[1]}]], ["open", $open_args->{
 my $opened_buffer = { buffer => 4, filename => $open_args->{path}, changedtick => 2, line_count => 3, modified => 0 };
 vim_reply $open_call, 1, $opened_buffer;
 my $open_reply = mcp_reply;
-is_deeply JSON::XS::decode_json ($open_reply->{result}{content}[0]{text}), $opened_buffer,
+is_deeply AnyEvent::MCP::decode_json ($open_reply->{result}{content}[0]{text}), $opened_buffer,
    "open returns the loaded buffer identity and state";
 for my $path ("", [], "bad\0path") {
    my $reply = rpc (++$main::open_test_id + 1110, "tools/call",
@@ -706,7 +707,7 @@ ok $failed_reply->{id} == 196 && $failed_reply->{result}{isError}
 
 send_tool 197, "grep", $grep_args;
 my $cancelled_call = vim_call;
-print {$in} JSON::XS::encode_json ({
+print {$in} AnyEvent::MCP::encode_json ({
    jsonrpc => "2.0", method => "notifications/cancelled",
    params => { requestId => 197 },
 }), "\n" or die "cancel tool request: $!";
@@ -717,7 +718,7 @@ vim_reply $cancelled_call, 1, { cancelled => 1 };
 vim_reply $next_call, 1, { after_cancel => 1 };
 my $after_cancel = mcp_reply;
 ok $after_cancel->{id} == 199 && !$after_cancel->{result}{isError}
-   && JSON::XS::decode_json ($after_cancel->{result}{content}[0]{text})->{after_cancel},
+   && AnyEvent::MCP::decode_json ($after_cancel->{result}{content}[0]{text})->{after_cancel},
    "late cancelled reply is ignored and the next tool call completes";
 
 SKIP: {
@@ -737,7 +738,7 @@ close $malformed_ws;
    like $headers, qr{\AHTTP/1\.1 101\b},
       "secondary token authenticates xpcse WebSocket handshake";
    if ($headers =~ /\AHTTP\/1\.1 101\b/) {
-      my $payload = JSON::XS::encode_json (["xpcse-client", 99]);
+      my $payload = AnyEvent::MCP::encode_json (["xpcse-client", 99]);
       my $frame = Protocol::WebSocket::Frame->new (
          type => "text", masked => 1, buffer => $payload,
       );
@@ -787,18 +788,18 @@ subtest "browser transfers" => sub {
    sub browser_send {
       my ($browser, $message) = @_;
       print {$browser->[0]} Protocol::WebSocket::Frame->new (
-         type => "text", masked => 1, buffer => JSON::XS::encode_json ($message),
+         type => "text", masked => 1, buffer => AnyEvent::MCP::encode_json ($message),
       )->to_bytes or die "send browser message: $!";
    }
 
    sub vim_send {
-      print {$valid} JSON::XS::encode_json ([0, $_[0]]) or die "send Vim message: $!";
+      print {$valid} AnyEvent::MCP::encode_json ([0, $_[0]]) or die "send Vim message: $!";
    }
 
    sub browser_json {
       my $message = ws_message $_[0];
       $message && $message->[0] == 1 or die "expected browser JSON\n";
-      JSON::XS::decode_json $message->[1]
+      AnyEvent::MCP::decode_json $message->[1]
    }
 
    vim_send [session => "save-test", {
@@ -898,9 +899,9 @@ subtest "browser transfers" => sub {
       Time::HiRes::sleep (0.03);
    }
    $browser = browser ();
-   print {$leaving} JSON::XS::encode_json ([0, [session => "leaving", {
+   print {$leaving} AnyEvent::MCP::encode_json ([0, [session => "leaving", {
       origin => "http://page.example:818", filename => "leaving.txt",
-   }]]), JSON::XS::encode_json ([0, [save => "leaving"]]);
+   }]]), AnyEvent::MCP::encode_json ([0, [save => "leaving"]]);
    vim_call $leaving;
    is browser_json ($browser)->[0], "upload", "disconnect test starts an unfinished upload";
    close $leaving;

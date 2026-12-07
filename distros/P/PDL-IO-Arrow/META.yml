@@ -11,7 +11,7 @@ configure_requires:
   PDL: '2.080'
 dynamic_config: 1
 generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
-license: apache
+license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
   version: '1.4'
@@ -25,7 +25,7 @@ requires:
   PDL: '2.080'
   perl: '5.010'
 resources:
-  bugtracker: https://github.com/GoogleCloudPlatform/google-auth-library-perl/issues
-  repository: https://github.com/GoogleCloudPlatform/google-auth-library-perl.git
-version: '0.01'
+  bugtracker: https://github.com/PDLPorters/PDL-IO-Arrow/issues
+  repository: https://github.com/PDLPorters/PDL-IO-Arrow.git
+version: '0.013'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

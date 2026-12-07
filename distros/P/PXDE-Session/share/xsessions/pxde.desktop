@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=PXDE
+Comment=Perl-based X11 desktop environment
+Exec=pxde-session --session
+TryExec=pxde-session
+DesktopNames=PXDE

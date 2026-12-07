@@ -18,14 +18,16 @@ my %WriteMakefileArgs = (
   "NAME" => "SIRTX::Datecode",
   "PREREQ_PM" => {
     "Carp" => "1.35",
-    "Data::Identifier" => "0.19.0"
+    "Data::Identifier" => "0.39.0",
+    "Time::HiRes" => "1.9733"
   },
   "TEST_REQUIRES" => {
+    "DateTime" => "1.59",
     "Test::Exception" => "0.30",
     "Test::More" => "1.3",
     "Test::Warn" => "0.30"
   },
-  "VERSION" => "v0.07",
+  "VERSION" => "v0.08",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -34,10 +36,12 @@ my %WriteMakefileArgs = (
 
 my %FallbackPrereqs = (
   "Carp" => "1.35",
-  "Data::Identifier" => "0.19.0",
+  "Data::Identifier" => "0.39.0",
+  "DateTime" => "1.59",
   "Test::Exception" => "0.30",
   "Test::More" => "1.3",
-  "Test::Warn" => "0.30"
+  "Test::Warn" => "0.30",
+  "Time::HiRes" => "1.9733"
 );
 
 

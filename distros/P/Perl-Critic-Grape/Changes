@@ -1,5 +1,8 @@
 Revision history for Perl::Critic::Grape
 
+0.1.5 - 2026-12-06
+	- viv RegularExpressions::ProhibitMultilineSpace
+
 0.1.4 - 2026-11-02
 	- viv Generic::External
 

@@ -284,6 +284,9 @@ static void hmf_cancel(pTHX_ SV *self) {
     }
 }
 
+/* ft_hm.h: pump a Hyperman loop with run_until. 0 if lp is not one. */
+static int ft_hm_await_pinned(pTHX_ SV *lp, SV *self);
+
 /* Await on the loop the future was pinned to. Returns 1 if that loop was
  * driven (whatever the outcome), 0 if it is a kind we cannot drive, in which
  * case the caller falls back to hm_cur_loop / $AWAIT as before. */
@@ -296,8 +299,12 @@ static int hmf_await_pinned(pTHX_ SV *lp, SV *self) {
         hm_loop_run(aTHX_ INT2PTR(struct hm_loop *, SvIV(SvRV(lp))), self);
         return 1;
     }
-    /* Foreign adapters (Hyperman, IO::Async, AnyEvent, third parties) expose
-     * the same body their install_await installs globally. */
+    /* A Hyperman loop is usually already running when ->get is called: the
+     * caller is a request handler. Its adapter's _ft_await waits with ->stop,
+     * which ends every run on the stack, the server's own included. */
+    if (ft_hm_await_pinned(aTHX_ lp, self)) return 1;
+    /* Foreign adapters (IO::Async, AnyEvent, third parties, a Hyperman with
+     * no C ABI) expose the same body their install_await installs globally. */
     if (gv_fetchmethod_autoload(SvSTASH(SvRV(lp)), "_ft_await", 0)) {
         dSP;
         ENTER; SAVETMPS; PUSHMARK(SP);

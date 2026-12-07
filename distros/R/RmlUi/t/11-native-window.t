@@ -15,7 +15,7 @@ ok(!eval { $headless->process_events; 1 }, 'headless has no window event queue')
 RmlUi::shutdown();
 
 SKIP: {
-    skip 'set RMLUI_TEST_WINDOW=1 to exercise an actual desktop window', 19
+    skip 'set RMLUI_TEST_WINDOW=1 to exercise an actual desktop window', 24
         unless $ENV{RMLUI_TEST_WINDOW};
     my $ctx = RmlUi::open_window(title => 'RmlUi native smoke', width => 320, height => 240);
     ok($ctx && $ctx->is_valid, 'native context');
@@ -50,6 +50,14 @@ SKIP: {
     ok(!eval { $ctx->process_events(0.5); 1 }, 'fractional timeout rejected');
     ok(!eval { $ctx->process_events(2147483648); 1 }, 'oversized timeout rejected');
     ok($ctx->process_events(10), 'bounded wait returns while window is open');
+    my $native_window = $ctx->window;
+    $ctx->close;
+    ok(!$ctx->is_valid, 'closed context is stale');
+    ok($native_window->is_valid, 'native runtime outlives its context');
+    my $replacement = RmlUi::create_context('main', 320, 240);
+    ok($replacement && $replacement->is_valid, 'replacement context on the native window');
+    ok(!$ctx->is_valid, 'same name does not revive old context');
+    ok($replacement->render, 'replacement context renders');
     RmlUi::shutdown();
     ok(!$ctx->is_valid, 'shutdown invalidates context');
     ok(RmlUi::initialize(), 'headless after native shutdown');

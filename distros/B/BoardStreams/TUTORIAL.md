@@ -150,6 +150,25 @@ A name that no pattern covers cannot be joined; the browser gets the reason `unk
 
 Inside the `update` callback, `$u->state` is the channel's current state. Change it in place, or replace it with `$u->state($new)`. Queue events with `$u->emit($name, $payload)`. The state change and its events are committed together and reach every member as one step.
 
+The callback may be `async`, or return a promise. The update is then committed when the promise resolves, with the state and the events as they are at that moment:
+
+```perl
+await $ctx->update(async sub ($u) {
+    my $stock = await stock_of($u->state->{item});    # a promise
+    $u->state->{stock} = $stock;
+    $u->emit(restocked => $stock);
+});
+```
+
+If the promise is rejected, or the callback dies, nothing is committed and `update` fails with the same error.
+
+Keep such a callback quick. Until it is done:
+
+- the channel is locked, so every other update of that channel waits, in all processes, and
+- the update occupies one of the process's `max_connections` database connections.
+
+Whatever takes long, a call to another service for instance, is better awaited before `update` is called. If what you do there depends on the channel's state, check inside the callback that the state is still what you assumed.
+
 ### Authorisation
 
 The join handler has the controller, so it can check the session:

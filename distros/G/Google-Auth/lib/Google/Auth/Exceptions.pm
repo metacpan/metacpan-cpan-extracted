@@ -24,7 +24,7 @@ Google::Auth::Exceptions - Exception classes used by Google::Auth
 
 =head1 VERSION
 
-Version 0.152
+Version 0.153
 
 =head1 SYNOPSIS
 

@@ -3,7 +3,7 @@ use v5.36;
 use strict;
 use warnings;
 
-our $VERSION = '0.120';
+our $VERSION = '0.121';
 
 use Carp qw(croak);
 use Hash::Util::FieldHash qw(fieldhash);
@@ -649,6 +649,11 @@ the Signal object, Linux::Event does not later decide that it should become
 unblocked.
 
 This preserves application-owned signal-mask policy.
+
+A spawned child normally inherits the calling thread's signal mask. If you
+use L<Linux::Event::Kernel::Process> to start a child, use its
+C<unblock_signals> option to unblock selected signals in the child without
+changing this thread's mask.
 
 =head1 DO NOT ALSO EXPECT %SIG TO HANDLE THE SAME SIGNAL
 

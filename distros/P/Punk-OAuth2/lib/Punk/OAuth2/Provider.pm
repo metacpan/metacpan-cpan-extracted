@@ -6,7 +6,7 @@ use warnings;
 
 use Punk::OAuth2;   # the XS core installs this package's methods
 
-our $VERSION = '0.09';
+our $VERSION = '0.10';
 
 
 1;
@@ -217,6 +217,11 @@ running discovery if they are not. Returns nothing, croaks on failure,
 and does nothing at all when both are already set - so it is cheap to
 call before every use, which is what the login routes do.
 
+What is discovered is kept on the provider, and each worker process has
+a provider of its own, so each worker discovers once for itself.
+L</exchange>, L</refresh> and L</verify_id_token> call this themselves,
+which is what lets a login begun on one worker finish on another.
+
 =head2 jwks
 
 	my $jwks = $p->jwks;
@@ -245,6 +250,10 @@ Any C<authorize_params> are merged in, and can override the parameters
 above. Parameters are sorted by name and percent-encoded, and the
 separator is chosen by looking for an existing query string, so an
 endpoint that already carries one still produces a valid URL.
+
+It takes no request context, so it runs no discovery. With
+C<< discovery => 1 >> call L</ensure_endpoints> first. Before that it
+croaks, naming C<ensure_endpoints>.
 
 =head2 exchange
 
@@ -315,7 +324,8 @@ user response - so nothing normalization drops is actually lost.
 
 With C<< discovery => 1 >>, the endpoints come from
 C<$issuer/.well-known/openid-configuration>, fetched once on the first
-L</ensure_endpoints> and then kept on the provider.
+L</ensure_endpoints> and then kept on the provider. That is once in each
+worker process, on the first request there that needs an endpoint.
 
 The document is not taken at its word:
 

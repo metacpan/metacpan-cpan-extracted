@@ -1,0 +1,12 @@
+Copyright (C) 2026 Joshua S. Day.
+
+This library is free software; you can redistribute it and/or modify
+it under the same terms as Perl itself.
+
+Perl 5 is distributed under either the GNU General Public License or
+the Artistic License. The complete license texts are available with
+the Perl 5 source distribution and at https://dev.perl.org/licenses/.
+
+The vendored bq_websocket code is distributed under the MIT license
+as described in vendor/bq_websocket/LICENSE. Its original copyright
+and license notices remain in place.

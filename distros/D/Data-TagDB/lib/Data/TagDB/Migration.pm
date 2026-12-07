@@ -27,7 +27,7 @@ use constant {
     FEATURE_HYBRID               => '5a1895b8-61f1-4ce1-a44f-1a239b7d9de7',
 };
 
-our $VERSION = v0.17;
+our $VERSION = v0.18.03;
 
 my %table_defs = (
     SQLite => {
@@ -152,7 +152,7 @@ sub create {
 
 sub create_memory_database {
     my ($pkg, %opts) = @_;
-    my Data::TagDB $db = $pkg->create('dbi:SQLite:dbname=:memory:');
+    my Data::TagDB $db = $pkg->create('dbi:SQLite:dbname=:memory:', undef, undef);
     my $include = delete $opts{include};
 
     croak 'Stray options passed' if scalar keys %opts;
@@ -240,34 +240,41 @@ sub include {
             }
         } elsif (($source =~ /::/ || $source =~ /^[A-Z]/) && $source !~ /=/) {
             if ($source->isa('Data::Identifier::Interface::Known')) {
-                my Data::TagDB::Tag $asi = $wk->also_shares_identifier(1);
-                my Data::TagDB::Tag $tagname = $wk->tagname(1);
-                my Data::TagDB::Tag $uuid = $wk->uuid(1);
-                my %types;
-
-                foreach my Data::Identifier $identifier ($source->known(':all', as => 'Data::Identifier')) {
-                    my $as_uuid = $identifier->uuid(default => undef);
-                    my $type = $identifier->type;
-                    my Data::TagDB::Tag $tag;
-
-                    $types{$type->uuid} //= do { $db->create_tag($type) };
-
-                    if (defined $as_uuid) {
-                        $tag = $db->create_tag([$uuid => $as_uuid], $identifier);
-                    } else {
-                        $tag = $db->create_tag($identifier);
-                    }
-
-                    foreach my $data ($identifier->tagname(default => [], no_defaults => 1, list => 1)) {
-                        $db->create_metadata(tag => $tag, relation => $asi, type => $tagname, data_raw => $data);
-                    }
-                }
+                $self->include({source => 'object', object => [$source->known(':all', as => 'Data::Identifier', skip_invalid => 1)]});
             } elsif ($source->isa('Data::TagDB::Interface::Includeable')) {
                 $source->include($self);
             } elsif ($source->isa('Data::TagDB::Interface::Plugin')) {
                 # no-op
             } else {
                 croak 'Package ('.$source.') does not support loading tags from';
+            }
+        } elsif ($source eq 'object') {
+            require Data::Identifier;
+            my $objects = $entry->{object};
+            my Data::TagDB::Tag $asi = $wk->also_shares_identifier(1);
+            my Data::TagDB::Tag $tagname = $wk->tagname(1);
+            my Data::TagDB::Tag $uuid = $wk->uuid(1);
+            my %types;
+
+            $objects = [$objects] unless ref($objects) eq 'ARRAY';
+
+            foreach my $object (grep {defined} @{$objects}) {
+                my $identifier = Data::Identifier->new(from => $object);
+                my $as_uuid = $identifier->uuid(default => undef);
+                my $type = $identifier->type;
+                my Data::TagDB::Tag $tag;
+
+                $types{$type->uuid} //= do { $db->create_tag($type) };
+
+                if (defined $as_uuid) {
+                    $tag = $db->create_tag([$uuid => $as_uuid], $identifier);
+                } else {
+                    $tag = $db->create_tag($identifier);
+                }
+
+                foreach my $data ($identifier->tagname(default => [], no_defaults => 1, list => 1)) {
+                    $db->create_metadata(tag => $tag, relation => $asi, type => $tagname, data_raw => $data);
+                }
             }
         } elsif ($source eq 'file') {
             $self->_ingest_file($entry->{handle} // $entry->{filename}, %{$entry});
@@ -419,6 +426,8 @@ sub _ingest_file {
         $self->_ingest_file_valuefile($from, %opts);
     } elsif ($filetype eq 'translations-tsv') {
         $self->_ingest_file_translations_tsv($from, %opts);
+    } elsif ($filetype eq 'rgb.txt') {
+        $self->_ingest_file_rgb_txt($from, %opts);
     } else {
         croak 'Invalid format';
     }
@@ -437,12 +446,23 @@ sub _ingest_file_valuefile {
         supported_formats => [FORMAT_TAGPOOL_SOURCE_FORMAT, FORMAT_TAGPOOL_TAGLIST_V1],
         supported_features => [FEATURE_MODERN_LIMITED, FEATURE_HYBRID],
     );
-    my $format = FORMAT_TAGPOOL_SOURCE_FORMAT;
+    my $format;
     my %tagcache;
+    my $taglist;
+
+    if (defined($format = $opts{subformat})) {
+        $format = $format->ise if ref $format;
+    }
+
+    # XXX: Super experimental. NOT part of public API!
+    if (defined $opts{taglist}) {
+        $taglist = Data::Identifier->new(from => $opts{taglist});
+        $taglist = $db->create_tag($taglist);
+    }
 
     $reader->read_to_cb(sub {
             my ($reader, @line) = @_;
-            $format //= eval{$reader->format->ise};
+            $format //= eval{$reader->format->ise} // FORMAT_TAGPOOL_SOURCE_FORMAT;
             unless (defined($format)) {
                 croak 'Undefined format';
             }
@@ -515,6 +535,27 @@ sub _ingest_file_valuefile {
                 } else {
                     croak 'Unknown command: '.$command unless $opts{skip_unknown};
                 }
+            } elsif ($format eq FORMAT_TAGPOOL_TAGLIST_V1) {
+                my ($command, $ise, @args) = @line;
+
+                return unless scalar(@line); # ignore blank lines
+
+                croak 'Bad input: no command or tag' unless defined($command) && defined($ise);
+                croak 'Bad input: extra arguments' if scalar(@args);
+
+                if ($command eq 'tag') {
+                    my @ids = map {$db->tag_by_id($_->type) => $_->id} map {Data::Identifier->new(ise => $_)} $ise;
+                    my $tag = $db->create_tag(\@ids);
+                    if (defined $taglist) {
+                        $db->create_relation(tag => $taglist, relation => $wk->also_list_contains_also(1), related => $tag);
+                    }
+                } elsif ($command eq 'taglist') {
+                    my @ids = map {$db->tag_by_id($_->type) => $_->id} map {Data::Identifier->new(ise => $_)} $ise;
+                    $taglist = $db->create_tag(\@ids);
+                    $db->create_relation(tag => $taglist, relation => $wk->also_has_role(1), related => $wk->specific_taglist(1));
+                } else {
+                    croak 'Unknown command: '.$command unless $opts{skip_unknown};
+                }
             } else {
                 croak 'Unsupported format: '.$format;
             }
@@ -565,6 +606,31 @@ sub _ingest_file_translations_tsv {
     }
 }
 
+sub _ingest_file_rgb_txt {
+    my ($self, $from, %opts) = @_;
+    my Data::TagDB $db = $self->db;
+    my Data::TagDB::WellKnown $wk = $db->wk;
+    my Data::TagDB::Factory $factory = $db->factory;
+    my Data::TagDB::Tag $asi = $wk->also_shares_identifier(1);
+    my Data::TagDB::Tag $x11_colour_name = $wk->x11_colour_name(1);
+
+    if (!ref $from) {
+        open(my $fh, '<:utf8', $from) or die $!;
+        $from = $fh;
+    }
+
+    if (defined(my $line = $from->getline)) {
+        croak 'Invalid file' unless $line =~ /^! \$Xorg: rgb\.txt,v /;
+    }
+
+    while (defined(my $line = $from->getline)) {
+        my ($r, $g, $b, $name) = $line =~ /^\s*([0-9]+)\s+([0-9]+)\s+([0-9]+)\s+(\S.*\S)$/ or next;
+        my $rgb = sprintf('#%02x%02x%02x', $r, $g, $b);
+        my $tag = $factory->create_colour($rgb);
+        $db->create_metadata(tag => $tag, relation => $asi, type => $x11_colour_name, data_raw => $name);
+    }
+}
+
 sub _ingest_directory {
     my ($self, $from, %opts) = @_;
 
@@ -600,7 +666,7 @@ Data::TagDB::Migration - Work with Tag databases
 
 =head1 VERSION
 
-version v0.17
+version v0.18.03
 
 =head1 SYNOPSIS
 
@@ -683,7 +749,7 @@ L<Data::URIID>,
 L<Data::Identifier>,
 any package implementing L<Data::Identifier::Interface::Known>,
 any package implementing L<Data::TagDB::Interface::Plugin>,
-C<file>, and C<directory>.
+C<file>, C<directory>, and C<object> (since v0.18.01).
 
 B<Note:>
 This function should be called inside a transaction (see L<Data::TagDB/begin_work>).
@@ -705,9 +771,17 @@ Required if C<handle> is not given.
 
 =item C<filetype>
 
-One of C<valuefile>, or C<translations-tsv>.
+One of C<valuefile>, C<rgb.txt> (since v0.18.01), or C<translations-tsv>.
 
 As of v0.14 the default is C<valuefile>. Future versions may try to guess the type if it is not given.
+
+=item C<subformat>
+
+(since v0.18.01)
+
+A subformat specific to C<filetype>.
+
+For C<valuefile> this is the ISE of the format given in the C<!!ValueFile>-line.
 
 =item C<handle>
 
@@ -725,6 +799,9 @@ It will recursivly search the directory for usable files.
 Files not matching the standard format will be skipped.
 
 For the I<tagpool-source-format> the following directives are supported:
+
+If the source is C<object> any object can be passed via the option C<object> that can be used as input to C<from> of L<Data::Identifier/new>.
+Multiple objects can be passed by passing them in an arrayref.
 
 =over
 

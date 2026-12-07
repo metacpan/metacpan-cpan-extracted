@@ -4,7 +4,7 @@ use Test::More;
 use Protobuf;
 use Protobuf::DescriptorPool;
 use Protobuf::ClassGenerator;
-use JSON::MaybeXS;
+use JSON::PP;
 
 # 1. Load descriptors
 my $pool = Protobuf::DescriptorPool->generated_pool;

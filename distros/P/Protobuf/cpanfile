@@ -1,35 +1,35 @@
 # cpanfile for Protobuf Perl extension
 
-# Build requirements
 on 'configure' => sub {
   requires 'ExtUtils::MakeMaker';
   requires 'Config';
   requires 'File::Spec';
   requires 'File::Find';
   requires 'ExtUtils::Embed';
-  requires 'JSON::MaybeXS';
   requires 'Template';
   requires 'Path::Tiny';
   requires 'Cwd';
-  requires 'Sideload::Build::FileLists'; # Assuming this is on CPAN or in local/lib
-  requires 'Devel::PPPort'; # Optional, for generating ppport.h
+  requires 'Devel::PPPort';
 };
 
 # Runtime requirements
 requires 'Moo', '0';
 requires 'Type::Tiny', '0';
 requires 'Types::Standard', '0';
+requires 'JSON::PP', '0';
+requires 'Math::BigInt', '0';
 requires 'MIME::Base64', '0';
-requires 'Const::Fast', '0';
 requires 'Log::Any', '0';
+
+recommends 'Cpanel::JSON::XS', '0';
+suggests   'PDL::IO::Protobuf', '0';
 
 # Test requirements
 on 'test' => sub {
   requires 'Test::More', '0';
-  requires 'Test::MockModule', '0';
-  if ($^O ne 'MSWin32') {
-      requires 'Test::Valgrind', '0'; # Optional
-      requires 'Coro',           '0'; # Optional
-  }
-  requires 'Capture::Tiny',  '0';
+  requires 'File::Spec', '0';
+  requires 'Path::Tiny', '0';
+  requires 'Capture::Tiny', '0';
+  suggests 'Test::Valgrind', '0';
+  suggests 'Coro', '0';
 };

@@ -1,0 +1,88 @@
+use v5.36;
+use Test::More;
+use File::Temp qw(tempdir);
+use lib 't/lib';
+use Fixture;
+use PXDE::IconTheme;
+my $tmp = tempdir(CLEANUP => 1);
+my ($user, $system, $pix) = map { "$tmp/$_" } qw(user system pixmaps);
+my @fixed = (['32/apps', "Size=32\nType=Fixed"], ['64/apps', "Size=64\nType=Fixed"]);
+index_file($system, 'Current', [@fixed,
+    ['32@2/apps', "Scale=2\nSize=32\nType=Fixed"],
+    ['vector/apps', "Size=48\nType=Scalable\nMinSize=16\nMaxSize=128"],
+    ['24/status', "Size=24\nThreshold=3"],
+], 'ParentA,ParentB,hicolor', '32@2/apps');
+index_file($system, 'ParentA', \@fixed, 'Current');
+index_file($system, 'ParentB', \@fixed);
+index_file($system, 'hicolor', \@fixed);
+my $theme = PXDE::IconTheme->new(theme => 'Current', paths => [$user, $system, $pix]);
+my $sys = icon($system, 'Current', '32/apps', 'app');
+my $usr = icon($user, 'Current', '32/apps', 'app');
+my $big = icon($system, 'Current', '64/apps', 'app');
+my $hd = icon($system, 'Current', '32@2/apps', 'app');
+is($theme->lookup('app', size => 32), $usr, 'user override with system metadata');
+is($theme->lookup('app', size => 64), $big, 'fixed exact size');
+is($theme->lookup('app', size => 32, scale => 2), $hd, 'scale match beats same physical pixels');
+is($theme->lookup('app', size => 53), $big, 'closest physical size');
+is($theme->lookup('app', size => 48), $usr, 'equal distance uses metadata order');
+my $svg = icon($system, 'Current', 'vector/apps', 'vector', 'svg');
+my $png = icon($system, 'Current', '32/apps', 'vector');
+is($theme->lookup('vector', size => 80), $svg, 'scalable range');
+is($theme->lookup('vector', size => 80, formats => ['png']), $png, 'format restriction');
+my $threshold = icon($system, 'Current', '24/status', 'status');
+icon($system, 'Current', '32/apps', 'status');
+is($theme->lookup('status', size => 27), $threshold, 'threshold exact range');
+my $scale_dist = icon($system, 'Current', '32@2/apps', 'physical');
+icon($system, 'Current', '32/apps', 'physical');
+is($theme->lookup('physical', size => 60), $scale_dist, 'distance measured in physical pixels');
+my $current = icon($system, 'Current', '64/apps', 'priority');
+icon($system, 'ParentA', '32/apps', 'priority');
+is($theme->lookup('priority', size => 32), $current, 'current theme wins even with wrong size');
+my $a = icon($system, 'ParentA', '64/apps', 'parents');
+icon($system, 'ParentB', '32/apps', 'parents');
+is($theme->lookup('parents', size => 32), $a, 'first parent wins');
+my $b = icon($system, 'ParentB', '32/apps', 'last-parent');
+icon($system, 'hicolor', '32/apps', 'last-parent');
+is($theme->lookup('last-parent', size => 32), $b, 'cycle skipped and hicolor last');
+my $h = icon($system, 'hicolor', '32/apps', 'fallback');
+is($theme->lookup('fallback', size => 32), $h, 'hicolor fallback');
+my $loose = write_file("$pix/loose.xpm");
+is($theme->lookup('loose'), $loose, 'unthemed fallback');
+is($theme->lookup($loose), $loose, 'absolute path');
+ok(!defined($theme->lookup($loose, formats => ['png'])), 'absolute path format restriction');
+ok(!defined($theme->lookup("$tmp/no.png")), 'missing absolute path');
+ok(!defined($theme->lookup('../app')), 'reject traversal');
+my $generic = icon($system, 'Current', '32/apps', 'input-mouse');
+my $specific = icon($system, 'ParentA', '32/apps', 'input-mouse-usb');
+is($theme->lookup('input-mouse-usb', size => 32), $specific, 'exact name default');
+is($theme->lookup('input-mouse-usb', size => 32, generic => 1), $generic, 'opt-in generic prefers current theme');
+my $upper = icon($system, 'Current', '32/apps', 'org.Example.App');
+is($theme->lookup('org.Example.App', size => 32), $upper, 'real application ID accepted');
+my $fmt = icon($system, 'Current', '32/apps', 'formats');
+icon($system, 'Current', '32/apps', 'formats', 'svg');
+is($theme->lookup('formats', size => 32, formats => ['svg','png']), $fmt, 'fixed format order');
+ok(!defined($theme->lookup('missing')), 'missing icon returns undef');
+is_deeply([$theme->themes], [qw(Current ParentA ParentB hicolor)], 'theme discovery deduplicates');
+my $meta = $theme->theme_info;
+is($meta->{index}, "$system/Current/index.theme", 'metadata source');
+$meta->{name} = 'Changed';
+is($theme->theme_info->{name}, 'Current', 'metadata copy');
+my @names = qw(app vector status physical priority parents last-parent fallback loose missing org.Example.App formats input-mouse-usb);
+push @names, $loose, "$tmp/no.png", '../app';
+my $batch = PXDE::IconTheme->new(theme => 'Current', paths => [$user, $system, $pix]);
+my $single = PXDE::IconTheme->new(theme => 'Current', paths => [$user, $system, $pix]);
+for my $opts ({size => 32}, {size => 53, formats => ['png']}, {size => 32, scale => 2}, {size => 32, generic => 1}) {
+    $batch->invalidate;
+    $single->invalidate;
+    my %expected = map { $_ => scalar $single->lookup($_, %$opts) } @names;
+    is_deeply($batch->lookup_many(\@names, %$opts), \%expected, 'batch matches individual lookup precedence');
+}
+my $late = icon($system, 'Current', '32/apps', 'missing');
+$batch->invalidate;
+is($batch->lookup_many(['missing'], size => 32)->{missing}, $late, 'batch directory listing is not retained');
+# The first index controls all roots, including roots with a different index.
+index_file($user, 'Current', [['64/apps', "Size=64\nType=Fixed"]], 'ParentA');
+$theme->invalidate;
+is($theme->lookup('app', size => 32), $big, 'first index controls directory list');
+is($theme->theme_info->{index}, "$user/Current/index.theme", 'user index wins');
+done_testing;

@@ -70,6 +70,7 @@ When spawned as a multibroker stdio child, the server can exit after one
 hour without MCP requests, discarding any SORT snapshot. The caller must
 create a new snapshot if needed. Directly connected clients and HTTP
 listeners are unaffected.
+Enabling native events disables this inactivity exit.
 
 Message references consist of mailbox, UIDVALIDITY and UID. Read operations
 use BODY.PEEK, never mark messages Seen. Deleted flags do not automatically
@@ -82,6 +83,48 @@ Additional character encodings are supported when optional Encode extensions
 (C<Encode::HanExtra>, C<Encode::JIS2K>, C<Encode::EUCJPASCII>) are installed;
 the IMAP worker loads available extensions without requiring them. An
 unsupported charset yields a decoding error, not a silent empty message.
+
+=head1 EVENTS
+
+The native MCP event C<idle> reports live changes to
+a selected mailbox. IMAP servers must advertise the IDLE extension
+(IMAP4rev1) or IMAP4rev2. There is deliberately no polling fallback.
+Use C<--event-mailbox MAILBOX> to restrict the permitted mailbox names;
+it can be repeated. Without a restriction, any selectable mailbox is
+available to this trusted MCP client.
+
+The required event argument is C<mailbox> (for example C<INBOX>).
+Optional C<refresh> is the IMAP IDLE renewal interval in seconds
+(default 180, range 30..1740). It controls the upstream connection, not
+notification delivery. Optional C<policy> (immediate, throttle, debounce),
+C<interval> in seconds, and C<durable> select the webhook batching behavior
+used by C<mcp-events>. The C<interval> applies to throttle/debounce only.
+Multiple subscriptions to the same mailbox share a single worker and
+IMAP connection, with the shortest requested C<refresh>.
+
+   mcp-imap --name personal --event-mailbox INBOX --stdio
+
+Each mailbox watcher uses a separate read-only IMAP connection (EXAMINE)
+and a persistent worker process. Events report EXISTS, RECENT, EXPUNGE
+and FETCH notifications as C<kind> and C<number>, together with the
+mailbox's UIDVALIDITY and C<source_epoch>. IMAP message sequence numbers
+are not persistent UIDs. The event is a hint to query the mailbox with the
+ordinary tools, not a message-content feed.
+
+IDLE is periodically renewed on the same connection. The blocking
+C<Mail::IMAPTalk> reader does not honor its own idle timeout, so the
+dedicated watcher uses an alarm to trigger its existing timeout/DONE
+handling. On disconnect it reconnects with backoff; events missed during
+disconnections or restarts are not replayed. A changed C<source_epoch>
+identifies such a gap. Persistent webhook delivery only persists already
+observed notifications.
+
+Start a multibroker child eagerly when using events. C<--allow-http>
+permits local loopback webhook testing; otherwise callbacks require HTTPS.
+Events open no extra connections until subscribed. The normal stdio
+inactivity exit applies without active event leases; a live lease
+prevents shutdown. Ordinary mailbox tool permissions do not authorize
+native event subscriptions; use trusted clients for event access.
 
 =head1 LOGIN KEYS
 
@@ -497,7 +540,7 @@ the other switches below are specific to C<mcp-imap>.
 =item --ask MODE
 
 Choose where permission prompts appear: C<helper> (default when run
-independently) uses a local helper; C<tty> and C<yad> force those
+independently) uses a local helper; C<tty>, C<tk>, C<ansi> and C<xterm-ansi> force those
 local interfaces without fallback. C<mcp> delegates prompts to the
 MCP client; C<auto> uses client elicitation when advertised and
 otherwise falls back to the helper. C<none> denies unmatched requests
@@ -517,6 +560,22 @@ Allow APPEND messages with unescaped mbox From_ separator-like lines.
 Unsafe with mboxo servers which fail to escape these lines. Off by default;
 can only be enabled by the server operator, not through an MCP tool.
 
+=item --event-mailbox MAILBOX
+
+Authorize this exact mailbox name for IDLE subscriptions.
+Repeat for additional mailboxes. If omitted, any mailbox may be monitored.
+Event authorization is separate from tool permissions.
+
+=item --allow-http
+
+Allow signed callback URLs on loopback HTTP for local testing.
+Normally webhook callbacks must use HTTPS.
+
+=item --event-profile PROFILE
+
+Webhook subscription compatibility profile: C<auto> (default),
+C<openai> or C<beta>.
+
 =item --provider-file FILE
 
 Use FILE as a local Thunderbird OAuth JavaScript source with the
@@ -532,20 +591,26 @@ C<providers> command. Invalid for normal server startup or C<login>.
 =cut
 
 use common::sense;
+use Types::Serialiser ();
 
+use Digest::SHA ();
 use MIME::Base64 ();
 use AnyEvent ();
 
 use AnyEvent::Fork::Early;
 
 use Term::ReadKey ();
-use JSON::XS ();
 
 use AnyEvent::Fork ();
 use AnyEvent::Fork::RPC ();
 use AnyEvent::MCP ();
 use AnyEvent::MCP::Config ();
 use AnyEvent::MCP::Server::Permissions ();
+use AnyEvent::MCP::Server::Events qw(
+   $json $channels $subscriptions %verification
+   events_init random_id timestamp save_state load_state live_subscriptions
+   drop_subscription kick event_subscription accept_event
+);
 
 use AnyEvent::MCP::Server::Simple;
 
@@ -556,6 +621,9 @@ my $options = mcp_getoptions
       options     => [
          ["--allow-mbox-from", "Allow potentially unsafe unescaped mbox From_ lines in APPEND"],
          ["--keepalive SECONDS", "Idle IMAP NOOP interval (default 250; 0 disables)"],
+         ["--event-mailbox MAILBOX", "Authorize this exact event mailbox (repeatable)"],
+         ["--allow-http", "Allow loopback HTTP event callbacks"],
+         ["--event-profile PROFILE", "auto, openai or beta"],
          ["--provider-file FILE", "Use local Thunderbird OAuth source with providers"],
          ["--ispdb-file FILE", "Use local autoconfig XML with providers"],
 
@@ -585,16 +653,25 @@ my $options = mcp_getoptions
       examples    => "  mcp-imap --name personal providers alice\@example.net\n"
          . "  mcp-imap --name personal login server imap.example.net user alice\@example.net tls connect\n"
          . "  mcp-imap --name local login server localhost user alice tls none\n"
+         . "  mcp-imap --name personal --event-mailbox INBOX --stdio\n"
          . "  mcp-imap --name personal --stdio",
    },
    "allow-mbox-from!" => \my $allow_mbox_from,
    "keepalive=i"       => \my $keepalive,
+   "event-mailbox=s@"  => \my @event_mailboxes,
+   "allow-http"        => \my $allow_http,
+   "event-profile=s"   => \my $event_profile,
    "provider-file=s"   => \my $provider_file,
    "ispdb-file=s"      => \my $ispdb_file,
 ;
 
 $keepalive //= 250;
 $keepalive >= 0 or die "--keepalive must be nonnegative\n";
+$event_profile //= "auto";
+$event_profile =~ /\A(?:auto|openai|beta)\z/ or die "Invalid event profile\n";
+for (@event_mailboxes) {
+   defined $_ && length $_ && length $_ <= 1024 or die "Invalid --event-mailbox\n";
+}
 
 my $name = $options->{name};
 if (@ARGV && $ARGV[0] eq "providers") {
@@ -772,7 +849,7 @@ sub imap_log_request {
 
    return unless $req->{method} eq "tools/call";
    my $args = $req->{args};
-   my $json = JSON::XS->new->ascii->canonical;
+   my $json = AnyEvent::MCP::json->ascii->canonical;
    my %details;
 
    for my $key (qw(mailbox destination operation limit offset max_bytes uid_range part)) {
@@ -798,6 +875,7 @@ sub imap_log_request {
 
 mcp_config
    idle_exit          => 3600,
+   on_idle_shutdown   => sub { !grep $_->{expires} > time, values %$subscriptions },
    on_request         => \&imap_log_request,
    server_name        => "mcp-imap",
    server_version     => $AnyEvent::MCP::VERSION,
@@ -805,7 +883,10 @@ mcp_config
    instructions       => "One account per named mcp-imap instance. Read mailboxes and pages of messages; fetch MIME parts. "
                       . "Message operations require current UIDVALIDITY. Reads never set Seen. "
                       . "Deleting flags and expunging are separate; expunge permanently removes mail. "
-                      . "An IMAP write interrupted by a disconnect has unknown outcome: never blindly repeat.";
+                      . "An IMAP write interrupted by a disconnect has unknown outcome: never blindly repeat. "
+                      . "Optional idle events report live mailbox changes, not a durable change history.",
+   event_profile      => $event_profile,
+   capabilities       => { tools => {}, extensions => { "io.modelcontextprotocol/events" => {} } };
 
 my ($rpc, $rpc_dead, $connected);
 my $idle_timer;
@@ -852,7 +933,7 @@ sub start_worker {
 
    $connected = 0;
    my $account = settings (load_account ());
-   $account->{allow_mbox_from} = $allow_mbox_from ? JSON::XS::true : JSON::XS::false;
+   $account->{allow_mbox_from} = $allow_mbox_from ? Types::Serialiser::true : Types::Serialiser::false;
    $rpc->("connect", $account, sub {
       my ($ok, $result) = @_;
       $connected = $ok ? 1 : undef;
@@ -919,7 +1000,7 @@ sub expose {
       {
          type                 => "object",
          required             => $required,
-         additionalProperties => JSON::XS::false,
+         additionalProperties => Types::Serialiser::false,
          properties           => $properties,
       },
       readonly => 0 + ($action eq "read" && $cmd !~ /\Asort_(?:create|discard)\z/), nondestructive => 0 + ($cmd =~ /\A(?:copy|append)\z/), closedworld => 1,
@@ -1075,5 +1156,256 @@ expose mailbox => "Create, rename, delete, subscribe or unsubscribe a mailbox; d
       destination => property ("string", "New mailbox name for rename"),
       force => property ("boolean", "Delete mailbox even if it contains messages (delete only)"),
    }, "manage";
+
+my %idle_monitors;
+my %allowed_event_mailboxes = map { $_ => 1 } @event_mailboxes;
+sub allowed_event_mailbox {
+   !%allowed_event_mailboxes || $allowed_event_mailboxes{$_[0]}
+}
+
+sub idle_stop {
+   my ($mon) = @_;
+
+   undef $mon->{retry};
+   kill "TERM", (delete $mon->{pid}) if $mon->{pid};
+   delete $mon->{rpc};
+}
+
+sub idle_start;
+sub idle_start {
+   my ($mailbox, $mon) = @_;
+
+   idle_stop $mon;
+   $mon->{status} = "connecting";
+   my $epoch = $mon->{epoch} = random_id "";
+   my $current = sub {
+      $idle_monitors{$mailbox} && $idle_monitors{$mailbox} == $mon
+         && $mon->{epoch} eq $epoch
+   };
+   my $failed = sub {
+      return unless $current->() && $mon->{status} ne "offline";
+      $mon->{status} = "offline";
+      $mon->{error} = "$_[0]";
+      AE::log trace => "IMAP IDLE $mailbox failed: $mon->{error}";
+      idle_stop $mon;
+      my $delay = $mon->{delay} ||= 1;
+      $mon->{delay} = $delay < 128 ? $delay * 2 : 300;
+      $mon->{retry} = AE::timer $delay, 0, sub {
+         undef $mon->{retry};
+         idle_start $mailbox, $mon if $current->();
+      };
+   };
+
+   $mon->{rpc} = AnyEvent::Fork
+      ->new
+      ->require ("AnyEvent::MCP::Worker::IMAP")
+      ->AnyEvent::Fork::RPC::run ("AnyEvent::MCP::Worker::IMAP::idle_watch",
+         serialiser => $AnyEvent::Fork::RPC::JSON_SERIALISER,
+         on_error => sub { $failed->($_[0]) },
+         on_event => sub {
+            my ($kind, @data) = @_;
+            if ($kind eq "pid") {
+               return $mon->{pid} = $data[0] if $current->();
+               kill "TERM", $data[0];
+               return;
+            }
+            return unless $current->();
+            if ($kind eq "ready") {
+               $mon->{status} = "online";
+               $mon->{uidvalidity} = $data[0];
+               delete @$mon{qw(error delay)};
+            } elsif ($kind eq "change") {
+               my $record = {
+                  mailbox => $mailbox, kind => $data[0], number => $data[1],
+                  uidvalidity => $mon->{uidvalidity}, source_epoch => $epoch,
+               };
+               for my $name (keys %$channels) {
+                  accept_event $name, $record
+                     if $channels->{$name}{mailbox} eq $mailbox;
+               }
+            } elsif ($kind eq "failed") {
+               $failed->($data[0]);
+            }
+         },
+      );
+   $mon->{rpc}->({
+      account => settings (load_account ()), mailbox => $mailbox, refresh => $mon->{refresh},
+   }, sub {
+      my ($ok, $result) = @_;
+      $failed->($ok ? "IDLE watcher ended" : $result);
+   });
+}
+
+my $idle_sync_timer;
+sub sync_idle_monitors {
+   undef $idle_sync_timer;
+   my %wanted;
+   for my $name (keys %$channels) {
+      my $ch = $channels->{$name};
+      next unless $ch->{automatic} && allowed_event_mailbox ($ch->{mailbox})
+                && live_subscriptions $name;
+      my $mailbox = $ch->{mailbox};
+      $wanted{$mailbox} = $ch->{refresh}
+         if !defined $wanted{$mailbox} || $ch->{refresh} < $wanted{$mailbox};
+   }
+   for my $mailbox (keys %idle_monitors) {
+      next if defined $wanted{$mailbox} && $idle_monitors{$mailbox}{refresh} == $wanted{$mailbox};
+      idle_stop (delete $idle_monitors{$mailbox});
+   }
+   for my $mailbox (keys %wanted) {
+      next if $idle_monitors{$mailbox};
+      my $mon = $idle_monitors{$mailbox} = { refresh => $wanted{$mailbox} };
+      idle_start $mailbox, $mon;
+   }
+}
+
+sub idle_monitors_changed {
+   $idle_sync_timer = AE::timer 0, 0, \&sync_idle_monitors;
+}
+
+sub idle_arguments {
+   my ($args) = @_;
+   ref $args eq "HASH" or die "Expected event arguments\n";
+   my %known = map { $_ => 1 } qw(mailbox policy interval refresh durable);
+   $known{$_} or die "Unknown idle event argument $_\n" for keys %$args;
+   my $mailbox = $args->{mailbox};
+   defined $mailbox && !ref $mailbox && length $mailbox && length $mailbox <= 1024
+      or die "Invalid mailbox\n";
+   my $policy = $args->{policy} // "immediate";
+   $policy =~ /\A(?:immediate|throttle|debounce)\z/ or die "Invalid policy\n";
+   my $refresh = $args->{refresh} // 180;
+   !ref $refresh && $refresh =~ /\A[1-9][0-9]*\z/ && $refresh >= 30 && $refresh <= 1740
+      or die "refresh must be 30..1740 seconds\n";
+   my %result = (
+      mailbox => $mailbox, policy => $policy, refresh => 0 + $refresh,
+      durable => $args->{durable} ? \1 : \0,
+   );
+   if ($policy eq "immediate") {
+      !exists $args->{interval} or die "Immediate policy takes no interval\n";
+   } else {
+      my $interval = $args->{interval};
+      defined $interval && !ref $interval && $interval =~ /\A(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)\z/
+         && $interval >= .05 && $interval <= 2592000 or die "Invalid interval\n";
+      $result{interval} = 0 + $interval;
+   }
+   \%result
+}
+
+sub idle_event {
+   my ($req, $raw) = @_;
+
+   my $args = eval { idle_arguments $raw };
+   return $req->rpc_error (-32602, "$@") if $@;
+   my $mailbox = $args->{mailbox};
+   my $channel = Digest::SHA::sha256_hex ($json->encode ($args));
+   my $ch = {
+      automatic => 1, mailbox => $mailbox, refresh => $args->{refresh},
+      event_fields => { mailbox => $mailbox },
+      policy => $args->{policy}, interval => $args->{interval},
+      durable => $args->{durable} ? 1 : 0,
+      description => "", producers => {},
+      pending => [], batches => [], epoch => (random_id ""), next_seq => 0, dropped => 0,
+   };
+
+   return event_subscription $req, $args, $channel, $ch
+      if $req->{method} eq "events/unsubscribe";
+   allowed_event_mailbox $mailbox
+      or return $req->rpc_error (-32602, "Event mailbox not authorized");
+   return event_subscription $req, $args, $channel, $ch
+      if $idle_monitors{$mailbox} && $idle_monitors{$mailbox}{status} eq "online";
+
+   start_worker ();
+   $rpc->("idle_probe", { mailbox => $mailbox }, sub {
+      my ($ok, $result, $alive) = @_;
+      $connected = $ok || $alive ? 1 : undef;
+      arm_keepalive ();
+      return if $req->{finished};
+      return $req->rpc_error (-32603, "$result") unless $ok;
+      event_subscription $req, $args, $channel, $ch;
+   });
+}
+
+mcp_event
+   {
+      name => "idle",
+      description => "Live changes to one IMAP mailbox; not historical or lossless. Requires server IDLE. Optional refresh (seconds, default 180), delivery policy and interval.",
+      delivery => ["webhook"],
+      inputSchema => {
+         type => "object", required => ["mailbox"],
+         additionalProperties => Types::Serialiser::false,
+         properties => {
+            mailbox => { type => "string", minLength => 1, maxLength => 1024 },
+            policy => { enum => [qw(immediate throttle debounce)] },
+            interval => { type => "number", minimum => .05, maximum => 2592000 },
+            refresh => { type => "integer", minimum => 30, maximum => 1740 },
+            durable => { type => "boolean" },
+         },
+      },
+      payloadSchema => {
+         type => "object", required => [qw(mailbox epoch seq events)],
+         properties => {
+            mailbox => { type => "string" }, epoch => { type => "string" },
+            seq => { type => "integer" }, events => { type => "array", items => { type => "object" } },
+         },
+      },
+   },
+   subscribe => \&idle_event,
+   unsubscribe => \&idle_event,
+;
+mcp_tool idle_status => "Show active IMAP IDLE mailbox watchers, their refresh intervals and connection state.",
+   { type => "object", additionalProperties => Types::Serialiser::false, properties => {} },
+   readonly => 1,
+   sub {
+      my ($req) = @_;
+      $req->result ({ watchers => [map {
+         my $m = $idle_monitors{$_};
+         { mailbox => $_, status => $m->{status}, refresh => $m->{refresh},
+           (exists $m->{error} ? (error => $m->{error}) : ()) }
+      } sort keys %idle_monitors] });
+   },
+;
+mcp_tool subscription_list => "List active IMAP idle event subscriptions.",
+   { type => "object", additionalProperties => Types::Serialiser::false, properties => {} },
+   readonly => 1,
+   sub {
+      my ($req) = @_;
+      $req->result ({ subscriptions => [map {
+         my $id = $_;
+         my $sub = $subscriptions->{$id};
+         my $ch = $channels->{$sub->{channel}};
+         { id => $id, mailbox => $ch->{mailbox}, refresh => $ch->{refresh},
+           policy => $ch->{policy}, expires => (timestamp $sub->{expires}) }
+      } grep $subscriptions->{$_}{expires} > time, sort keys %$subscriptions] });
+   },
+;
+mcp_tool subscription_revoke => "Revoke a persistent idle event subscription by ID.",
+   { type => "object", required => ["id"], additionalProperties => Types::Serialiser::false,
+     properties => { id => { type => "string" } } },
+   sub {
+      my ($req, $args) = @_;
+      my $id = $args->{id};
+      defined $id && !ref $id or die "Invalid subscription ID\n";
+      my $deleted = exists $subscriptions->{$id} || exists $verification{$id};
+      save_state if drop_subscription $id;
+      idle_monitors_changed ();
+      kick;
+      $req->result ({ deleted => $deleted ? \1 : \0 });
+   },
+;
+
+mcp_start %$options if $options->{tool_help};
+my $account = load_account ();
+my $identity = $json->encode ([@$account{qw(server port tls user)}]);
+my $state_file = "$directory/imap-events-$name-" . Digest::SHA::sha256_hex ($identity) . ".json";
+events_init $state_file, $allow_http, "idle", \&idle_monitors_changed;
+load_state;
+for my $id (keys %$subscriptions) {
+   my $ch = $channels->{$subscriptions->{$id}{channel}};
+   drop_subscription $id
+      unless $ch && allowed_event_mailbox ($ch->{mailbox}) && $subscriptions->{$id}{expires} > time;
+}
+save_state;
+sync_idle_monitors ();
+kick;
 
 mcp_start %$options;

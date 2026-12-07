@@ -4,12 +4,14 @@ use warnings;
 
 use File::Temp qw(tempdir tempfile);
 use Fcntl qw(F_SETFD);
-use POSIX qw(SIGTERM);
+use POSIX qw(SIGTERM SIGINT SIGUSR1 SIG_SETMASK);
 use Scalar::Util qw(blessed);
 use Test::More;
 
 use Linux::Event::Loop;
 use Linux::Event::Kernel::Process;
+use Linux::Event::Kernel::Signal;
+use Linux::Event::Kernel::Timer;
 
 our ($OUTPUT, @ERRORS);
 $OUTPUT = '';
@@ -169,5 +171,93 @@ is($overflow_signal->operation, 'signal',
     'oversized signal validation remains a structured signal failure');
 $running->signal(SIGTERM);
 $signal_loop->run;
+
+# A signalfd watch blocks its signals in the parent. A child should
+# inherit that mask by default, but can explicitly unblock selected signals.
+my $mask_loop = Linux::Event::Loop->new;
+my $watch = Linux::Event::Kernel::Signal->new(loop => $mask_loop,
+    signals => [SIGTERM, SIGINT, SIGUSR1], on_signal => sub ($w, $n, $count) {
+        fail('child signal must not reach parent');
+    });
+my $mask_code = q{
+    use POSIX qw(SIGTERM SIGINT SIGUSR1 SIG_SETMASK);
+    my $mask = POSIX::SigSet->new;
+    POSIX::sigprocmask(SIG_SETMASK, undef, $mask) or die $!;
+    print join(',', map { 0 + $mask->ismember($_) } (SIGTERM, SIGINT, SIGUSR1));
+};
+for my $unblock (undef, [], [SIGTERM, SIGINT, SIGTERM]) {
+    my $text = '';
+    my $child = Linux::Event::Kernel::Process->spawn(
+        command => [$^X, '-e', $mask_code], stdout => 'pipe',
+        (defined($unblock) ? (unblock_signals => $unblock) : ()),
+        on_stdout => sub ($p, $bytes) { $text .= $bytes },
+        on_exit => sub ($p) { $mask_loop->stop },
+    );
+    $mask_loop->add($child);
+    $mask_loop->run;
+    is($child->exit_code, 0, 'mask probe exited normally');
+    is($text, defined($unblock) && @$unblock ? '0,0,1' : '1,1,1',
+        'only selected child signals are unblocked');
+}
+my @selected = (SIGTERM);
+my $deferred_text = '';
+my $deferred = Linux::Event::Kernel::Process->spawn(
+    command => [$^X, '-e', $mask_code], stdout => 'pipe',
+    unblock_signals => \@selected,
+    on_stdout => sub ($p, $bytes) { $deferred_text .= $bytes },
+    on_exit => sub ($p) { $mask_loop->stop },
+);
+@selected = (SIGINT);
+$mask_loop->add($deferred);
+$mask_loop->run;
+is($deferred->exit_code, 0, 'deferred mask probe exits normally');
+is($deferred_text, '0,1,1', 'deferred spawn copies the supplied signal list');
+
+my $parent_mask = POSIX::SigSet->new;
+POSIX::sigprocmask(SIG_SETMASK, undef, $parent_mask) or die $!;
+ok($parent_mask->ismember(SIGTERM) && $parent_mask->ismember(SIGINT)
+    && $parent_mask->ismember(SIGUSR1), 'parent mask stays blocked');
+
+my $guard;
+my $ready = '';
+my $child = Linux::Event::Kernel::Process->spawn(loop => $mask_loop,
+    command => [$^X, '-e', '$SIG{TERM}=sub { exit 23 }; $|=1; print "ready\n"; sleep 30'],
+    unblock_signals => [SIGTERM], stdout => 'pipe',
+    on_stdout => sub ($p, $bytes) {
+        $ready .= $bytes;
+        $p->signal(SIGTERM) if $ready eq "ready\n";
+    },
+    on_exit => sub ($p) { $mask_loop->stop },
+);
+$guard = Linux::Event::Kernel::Timer->new(loop => $mask_loop, after => 3,
+    on_timer => sub ($timer) { $child->signal(9) });
+$mask_loop->run;
+$guard->cancel;
+is($child->exit_code, 23, 'TERM handler runs despite parent signalfd watch');
+my $fd_count = sub {
+    opendir(my $dir, '/proc/self/fd') or die $!;
+    my @fds = grep { /\A\d+\z/ } readdir($dir);
+    closedir($dir);
+    return scalar @fds;
+};
+my $before_failure = $fd_count->();
+my $failed_spawn = eval {
+    Linux::Event::Kernel::Process->spawn(loop => $mask_loop,
+        command => ["$directory/no-such-executable"],
+        unblock_signals => [SIGTERM], stdin => 'pipe', stdout => 'pipe',
+        stderr => 'pipe', on_exit => sub {});
+    '';
+} // $@;
+ok(blessed($failed_spawn) && $failed_spawn->isa('Linux::Event::Error'),
+    'spawn failure with signal mask throws structured Error');
+is($fd_count->(), $before_failure, 'failed spawn releases all pipe descriptors');
+POSIX::sigprocmask(SIG_SETMASK, undef, $parent_mask) or die $!;
+ok($parent_mask->ismember(SIGTERM) && $parent_mask->ismember(SIGINT)
+    && $parent_mask->ismember(SIGUSR1), 'failed spawn preserves parent mask');
+$watch->cancel;
+for my $bad ({}, [0], [999999], ['TERM'], [undef]) {
+    ok(!eval { Linux::Event::Kernel::Process->spawn(command => [$^X, '-e', 'exit 0'],
+        unblock_signals => $bad, on_exit => sub {}); 1 }, 'bad unblock_signals rejected');
+}
 
 done_testing;

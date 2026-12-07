@@ -24,12 +24,14 @@ INSTALLATION
     For mcp-fs, install Linux bubblewrap and the filesystem utilities. On
     Debian or Ubuntu, for example:
 
-       sudo apt install bubblewrap findutils grep patch sed perl yad
+       sudo apt install bubblewrap findutils grep patch sed perl
 
-    "yad" is optional: it supplies graphical permission dialogs. Without a
-    usable YAD dialog, the helper tries "/dev/tty"; if neither is available,
-    it denies the request. Bubblewrap's executable is "bwrap". The machine
-    must allow the unprivileged user namespaces it needs.
+    For graphical dialogs, install Tcl/Tk (e.g. "apt install tk") or
+    Alien::Tclsh. Term::ReadKey enables full-screen terminal dialogs.
+    Neither is required for the plain terminal fallback. Without any usable
+    interface, permission requests are denied. Bubblewrap's executable is
+    "bwrap". The machine must allow the unprivileged user namespaces it
+    needs.
 
     mcp-fs detects its utilities at startup and omits tools whose utilities
     are unavailable or unsuitable. It requires bubblewrap by default. See
@@ -48,7 +50,7 @@ INSTALLATION
     your usual package manager or CPAN client before continuing. For
     example, the main non-core dependencies can be installed with:
 
-       cpan AnyEvent AnyEvent::HTTP common::sense JSON::XS
+       cpan AnyEvent AnyEvent::HTTP common::sense JSON::PP Types::Serialiser
 
     "mcp-webbrowser" requires "AnyEvent::WebSocket::Server" and
     "AnyEvent::WebSocket::Message". "mcp-vim" needs them only for browser
@@ -62,6 +64,16 @@ INSTALLATION
     client before using that server. "mcp-http" needs no additional modules
     beyond the distribution's required dependencies.
 
+    "mcp-mqtt" needs "AnyEvent::MQTT"; password login uses "Term::ReadKey".
+    Configure the MQTT account with "mcp-mqtt --name home login".
+
+    "mcp-fritz" needs "XML::LibXML" and "URI"; interactive password login
+    uses "Term::ReadKey". Configure it with "mcp-fritz --name home login".
+    It also supports generic SOAP-based TR-064 devices with "--tr064-only".
+
+    "mcp-atspi" uses "Net::DBus" and, for X11 discovery and control,
+    "X11::Protocol" and "xdotool". Run it in the desktop user's session.
+
     Use the same Perl installation for dependency installation, building and
     running the servers. A module installed for the system Perl might not be
     available to a Perl installed under "/opt". "make install" needs write
@@ -70,12 +82,12 @@ INSTALLATION
     required privileges.
 
     Installation puts "mcp-fs", "mcp-multibroker", "mcp-vim",
-    "mcp-webbrowser", "mcp-imap", "mcp-http", "mcp-ask-user",
-    "anyevent-mcp", "anyevent-mcp-askpermission" and
-    "anyevent-mcp-form-elicitation" in the selected executable directory.
-    Make that directory available in the environment of your MCP client, or
-    configure absolute executable paths. A desktop application need not have
-    the same "PATH" as your shell.
+    "mcp-webbrowser", "mcp-imap", "mcp-http", "mcp-events", "mcp-mqtt",
+    "mcp-fritz", "mcp-atspi", "mcp-sctl", "mcp-ask-user", "anyevent-mcp",
+    "anyevent-mcp-askpermission" and "anyevent-mcp-form-elicitation" in the
+    selected executable directory. Make that directory available in the
+    environment of your MCP client, or configure absolute executable paths.
+    A desktop application need not have the same "PATH" as your shell.
 
     To try an uninstalled source tree after installing its dependencies, you
     can run a program with the source library path:
@@ -94,9 +106,14 @@ PICK A SERVER
        mcp-fs --stdio /home/alice/src/project
        mcp-vim --stdio
        mcp-webbrowser --stdio
+       mcp-sctl --stdio
+       mcp-atspi --stdio
        mcp-ask-user --stdio
        mcp-http --stdio
+       mcp-events --stdio
        mcp-imap --stdio --name personal
+       mcp-mqtt --stdio --name home
+       mcp-fritz --stdio --name home
 
     "--stdio" means the MCP client launches the process. Do not start a
     separate copy in a terminal. For HTTP clients, use a running server and
@@ -116,20 +133,50 @@ PICK A SERVER
         userscript and connect each tab you want to expose; see "CONNECTED
         BROWSER PAGES".
 
+    "mcp-sctl"
+        Connects ScriptCat and sctl Browser to MCP. Supports native
+        extension methods and userscript updates via ScriptCat's VSCode
+        protocol, including on Firefox. See mcp-sctl.
+
+    "mcp-atspi"
+        Inspect and operate accessible desktop applications through AT-SPI.
+        List applications, explore semantic trees and invoke advertised
+        actions or send X11 input. See mcp-atspi for supported interfaces
+        and limitations.
+
     "mcp-ask-user"
-        Lets the assistant ask you questions through a local YAD or terminal
-        dialog, or through the client's native form UI; see "Ask the
-        client's human a question".
+        Lets the assistant ask you questions through a local graphical or
+        terminal dialog, or through the client's native form UI; see "Ask
+        the client's human a question".
 
     "mcp-http"
-        Makes HTTP(S) requests with method- and URL-scoped permissions. It
-        does not follow redirects automatically; see "Use an HTTP request
-        tool".
+        Makes HTTP(S) requests with method- and URL-scoped permissions.
+        Follows redirects by default; see "Use an HTTP request tool".
+
+    "mcp-events"
+        Lets external programs wake an agent through authenticated HTTP
+        event channels and webhook subscriptions. Supports immediate,
+        throttled and debounced delivery. See mcp-events; use "--eager" in a
+        multibroker.
+
+    "mcp-mqtt"
+        Inspect retained MQTT state, collect traffic, publish messages and
+        perform subscribe/publish/response exchanges. Native message events
+        monitor subscribed topics. Configure the account first with "login";
+        see mcp-mqtt.
+
+    "mcp-fritz"
+        Discover and invoke TR-064 router actions. FRITZ-specific extensions
+        offer authenticated web interface requests, local support data
+        downloads and optional real-time telephone call events. Configure an
+        account first with "login"; see mcp-fritz.
 
     "mcp-imap"
         Reads, searches and manages mailboxes. Configure the account
         interactively before starting the server; see "Read and organize
-        mail" and mcp-imap for OAuth2 and account management.
+        mail" and mcp-imap for OAuth2 and account management. Native "idle"
+        events notify on live mailbox changes; "--event-mailbox INBOX"
+        optionally restricts monitoring.
 
     "mcp-multibroker"
         Offers several servers over one MCP connection. It combines these
@@ -349,9 +396,9 @@ CONFIGURING YOUR SETUP
         dialogs. This file is separate from the global configuration.
 
     Location of permission prompts
-        Use "--ask helper", "--ask tty", "--ask yad", "--ask auto", "--ask
-        mcp" or "--ask none", or set "PERL_ANYEVENT_MCP_PERMISSION_ASK" in
-        the server's environment.
+        Use "--ask helper", "--ask tty", "--ask tk", "--ask ansi", "--ask
+        xterm-ansi", "--ask auto", "--ask mcp" or "--ask none", or set
+        "PERL_ANYEVENT_MCP_PERMISSION_ASK" in the server's environment.
 
     Combined server connections
         Put prefix/server pairs on the multibroker startup command. HTTP
@@ -446,8 +493,8 @@ PERMISSIONS IN PRACTICE
 
   Your first permission dialog
     Try the read-only request in "Make a useful request". When "mcp-fs" asks
-    to list the project directory, the YAD window shows the server, tool,
-    action, paths and "Required grants". Read these before choosing
+    to list the project directory, the dialog shows the server, tool,
+    action, paths and requested authority. Read these before choosing
     anything. For a "list" request, expect action "inspect" and normally the
     "workdir-read" grant. "inspect" permits inspection operations;
     "workdir-read" gives the worker read access to the selected workdir, not
@@ -494,8 +541,12 @@ PERMISSIONS IN PRACTICE
 
     Rule lifetime
         "Indefinite" is the initial default. "15 minutes", "1 hour" and "16
-        hours" limit how long the rule will apply to future requests. The
-        rule editor remembers the selected lifetime.
+        hours" limit how long the rule will apply to future requests.
+        "Custom" lets you enter a positive whole number of seconds, minutes,
+        hours, days or weeks, up to 365 days. In Tk and ANSI, editing the
+        amount or changing the unit automatically selects the custom radio
+        option. The rule editor remembers the selected lifetime, including
+        custom durations, and offers it again next time.
 
     "Save rule" makes the decision persistent; "Back" returns to the
     original prompt without saving. For a command execution request, inspect
@@ -546,21 +597,21 @@ PERMISSIONS IN PRACTICE
     Choose allow/deny once, or always. Closing the dialog denies once. An
     optional denial reason is returned with the error; it is not added to
     successful tool results. An always choice opens a rule editor. Choose an
-    indefinite lifetime, 15 minutes, 1 hour or 16 hours. Finite lifetimes
-    are stored as "expires" Unix timestamps. Expired rules disappear on
-    every read; the next ordinary save removes them from disk. Expiry
-    affects future permission checks, not operations already authorized.
-    Filesystem allow rules can select grants, the host and the selected
-    workdir when the authority depends on it. Workdir scopes contain plain
-    paths, independent of host. Deny rules can also select an exact affected
-    path. Exec offers persistent command/argv subjects.
+    indefinite lifetime, 15 minutes, 1 hour, 16 hours or a custom duration.
+    Finite lifetimes are stored as "expires" Unix timestamps. Expired rules
+    disappear on every read; the next ordinary save removes them from disk.
+    Expiry affects future permission checks, not operations already
+    authorized. Filesystem allow rules can select grants, the host and the
+    selected workdir when the authority depends on it. Workdir scopes
+    contain plain paths, independent of host. Deny rules can also select an
+    exact affected path. Exec offers persistent command/argv subjects.
 
     For exec, "View stdin..." lets you inspect supplied input without
     closing the approval dialog. Filesystem and Vim patch tools similarly
     offer "View patch...", including the target file or editor and buffer.
-    Longer text is shown as an explicitly incomplete preview. These are YAD
-    button labels; other interfaces can show the details inline. That input
-    is display-only: an exec allow rule does not constrain future stdin.
+    Longer text is shown as an explicitly incomplete preview. The plain
+    terminal interface displays the details inline. That input is
+    display-only: an exec allow rule does not constrain future stdin.
     Allowing an interpreter command can therefore allow a different script
     on its next invocation.
 
@@ -619,10 +670,10 @@ PERMISSIONS IN PRACTICE
        anyevent-mcp manage-rules fs-code
        anyevent-mcp edit-rules fs-code
 
-    The first command lets you delete and reorder rules in YAD. The second
-    uses $VISUAL, $EDITOR, "sensible-editor" or "vi". An earlier deny or ask
-    rule can explain why adding a later allow rule does not change the
-    result.
+    The first command lets you delete and reorder rules using the local UI.
+    The second uses $VISUAL, $EDITOR, "sensible-editor" or "vi". An earlier
+    deny or ask rule can explain why adding a later allow rule does not
+    change the result.
 
     For a custom application with another rule pathname, use:
 
@@ -635,26 +686,45 @@ PERMISSIONS IN PRACTICE
     AnyEvent::MCP::Server::Permissions.
 
   Choose where to ask
-    The default "helper" mode runs "anyevent-mcp-askpermission" on the
-    server machine. It tries YAD, then "/dev/tty", then denies if neither
-    can be used. The helper inherits the server's display environment.
-    "--ask tty" and "--ask yad" instead force the built-in terminal or YAD
-    interface. They ignore custom helper settings and never try another
-    interface. These modes work for permission prompts and ordinary forms,
-    including forms handled by a multibroker.
-    "PERL_ANYEVENT_MCP_PERMISSION_HELPER" selects a different executable.
+    The default "helper" mode keeps permission decisions local to the
+    server. It runs "PERL_ANYEVENT_MCP_PERMISSION_HELPER", if configured, or
+    "anyevent-mcp-askpermission". The bundled helper automatically tries Tk,
+    ANSI on "/dev/tty", ANSI in a separate terminal, then plain terminal
+    prompts. It inherits the server's display environment. If no interface
+    is usable, the request is denied, not delegated to the MCP client.
+
+    "--ask tk", "--ask ansi", "--ask xterm-ansi" and "--ask tty" force a
+    particular built-in interface for permissions and ordinary forms,
+    ignoring custom helper settings and without interface fallback.
+
+    To try the interfaces without a real request, run:
+
+       anyevent-mcp ui-demo
+       anyevent-mcp ui-demo tk exec
+       anyevent-mcp ui-demo ansi script
+
+    The default case simulates a multi-file patch. Try Allow rule or Deny
+    rule to exercise persistent rule creation. Other cases include "read",
+    "critical" and "widgets". Interfaces also include "xterm-ansi" and
+    "tty". The demo prints its result without executing commands or saving
+    rules.
+
     See AnyEvent::MCP::Permissions::Helper for a tutorial and the helper
     protocol, including automatic policies and generic form renderers.
 
-    For a modern client supporting MCP form elicitation, you can instead
+    For a trusted client supporting MCP form elicitation, you can instead
     use:
 
        mcp-fs --stdio --name code --ask auto /home/alice/src/project
 
     "auto" uses the client's form support when advertised for that request,
     otherwise the local helper. "mcp" requires that support and fails when
-    unavailable. It does not silently fall back. Use client-side permission
-    approval only when that client is a trusted authority to grant access.
+    unavailable. Neither mode retries a declined prompt locally. These modes
+    delegate permission authority to the client. Advertising form support
+    does not establish trust or prove that a human has approved a request; a
+    client could supply its own approval. Use them only when you trust the
+    client to make permission decisions. For untrusted clients, keep the
+    default "helper" or select a local interface explicitly.
 
     "--ask none" automatically declines anything that would otherwise need
     human input, without launching a helper or eliciting through MCP. Saved
@@ -883,8 +953,8 @@ COMBINING SERVERS
     presentation mode. Decline and cancel are distinct results; neither
     supplies an answer.
 
-    By default the multibroker displays questions locally, using YAD or a
-    terminal. Add "--ask mcp" before the broker entries to use the client's
+    By default the multibroker displays questions locally, using the form
+    helper. Add "--ask mcp" before the broker entries to use the client's
     native forms, or "--ask auto" to select by advertised capability. This
     also works with "mcp-ask-user" started separately: give that server
     "--ask mcp" so it delegates presentation to its connecting multibroker.
@@ -979,9 +1049,10 @@ MAIL AND HTTP TOOLS
 
     Permissions distinguish HTTP methods and URL scopes; allowing a GET does
     not authorize a POST. "grep" and "regex" can filter response text, while
-    "cookie_jar" must be passed between calls by the caller. Redirects and
-    automatic retries are disabled. See mcp-http for response limits and
-    network trust boundaries.
+    "cookie_jar" must be passed between calls by the caller. Redirects are
+    followed by default; set "recurse" to 0 to return the redirect response
+    instead. Automatic retries are disabled. See mcp-http for response
+    limits and network trust boundaries.
 
 CONNECTED BROWSER PAGES
     "mcp-webbrowser" is the browser-page counterpart to "mcp-vim". It
@@ -1258,9 +1329,11 @@ TROUBLESHOOTING
 
     The default helper runs on the server machine. A background service may
     have neither a usable display nor "/dev/tty", even though your
-    interactive shell has both. Supply the appropriate display environment,
-    a usable helper, or "--ask auto" with a modern client supporting form
-    elicitation. "--ask mcp" reports an error if that support is absent.
+    interactive shell has both. Supply the appropriate display environment
+    or a usable helper. If you explicitly trust the client to make
+    permission decisions, you can instead use "--ask auto" with a client
+    supporting form elicitation. "--ask mcp" reports an error if that
+    support is absent.
 
     Setting an asking mode cannot make an unsupported client display a form.
     Check stderr and the tool error instead of assuming a missing dialog is
@@ -1350,11 +1423,11 @@ TESTING
     same tests as level 1.
 
     Missing GNU utilities or required Vim functions cause explicit skips
-    even at level 1. The permission and form UI tests use a YAD stand-in:
-    neither level requires YAD, X11 or an interactive display. The
-    filesystem tests use a bubblewrap stand-in and check arguments and
-    worker behaviour; they do not test kernel isolation. The browser tests
-    use simulated peers.
+    even at level 1. The permission and form UI tests use a dialog stand-in:
+    neither level requires X11 or an interactive display. The filesystem
+    tests use a bubblewrap stand-in and check arguments and worker
+    behaviour; they do not test kernel isolation. The browser tests use
+    simulated peers.
 
 WHERE TO GO NEXT
     For available tools and server-specific options:

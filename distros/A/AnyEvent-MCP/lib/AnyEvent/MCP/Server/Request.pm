@@ -57,11 +57,15 @@ protocol parameters, rather than just the tool arguments.
 
 The tool name from C<< $req->{params}{name} >>. Present for tool calls.
 
+=item $req->{event}
+
+The event name from C<< $req->{params}{name} >>. Present for event subscriptions and unsubscriptions.
+
 =item $req->{args}
 
-The tool argument hash reference from C<< $req->{params}{arguments} >>.
-Present for tool calls. The tool callback also receives this same reference
-as its second parameter, for convenience.
+The argument hash reference from C<< $req->{params}{arguments} >>.
+Present for tool calls and named event requests. The callback also receives
+this same reference as its second parameter, for convenience.
 
 =item $req->{toolset}
 
@@ -108,6 +112,12 @@ Dies if the request has already finished.
 
 Use this method for arbitrary MCP results, including structured errors,
 large results and results requiring a particular content representation.
+
+=item $req->rpc_error ($code, $message[, $data])
+
+Completes a request with a JSON-RPC error instead of a result. Use for protocol
+errors and non-tool RPC failures. Optional C<$data> is the JSON-RPC error data.
+Dies if the request has already finished.
 
 =item $req->error ($message)
 
@@ -183,7 +193,6 @@ package AnyEvent::MCP::Server::Request;
 
 use common::sense;
 use AnyEvent::MCP ();
-use JSON::XS ();
 
 our @ISA = qw(AnyEvent::MCP::Base);
 
@@ -211,11 +220,40 @@ sub reply {
    $reply->($self, $result) if $reply
 }
 
+# the Events extension is independent of the core MCP protocol version.
+# the destination hostname is a compatibility hint, never an authority check.
+sub event_profile {
+   my ($self) = @_;
+
+   my $profile = $self->{server}{event_profile};
+   return $profile if defined $profile && $profile ne "auto";
+   return "openai" if $self->{protocol_version} lt "2026-07-28";
+
+   my $caps = $self->{params}{_meta}{"io.modelcontextprotocol/clientCapabilities"};
+   return "beta" if ref $caps eq "HASH" && ref $caps->{extensions} eq "HASH"
+                   && exists $caps->{extensions}{"io.modelcontextprotocol/events"};
+
+   my $delivery = $self->{params}{delivery};
+   return "openai" if ref $delivery eq "HASH" && !ref $delivery->{url}
+      && $delivery->{url} =~ m{\Ahttps://connectors[.]api[.]openai[.]com(?::443)?(?:/|\z)}i;
+
+   my $info = $self->{params}{_meta}{"io.modelcontextprotocol/clientInfo"};
+   return "openai" if ref $info eq "HASH" && $info->{name} eq "openai-mcp";
+   "beta"
+}
+
+sub rpc_error {
+   my ($self, $code, $message, $data) = @_;
+
+   die "MCP request already finished\n" if $self->{finished};
+   $self->{server}->_reject ($self, $self->{_reply}, $code, $message, $data)
+}
+
 sub error {
    my ($self, $message) = @_;
 
    $self->reply ({
-      isError => JSON::XS::true,
+      isError => \1,
       content => [{ type => "text", text => $message }],
    })
 }
@@ -228,7 +266,7 @@ sub result {
 
    $self->reply ({
       structuredContent => $data,
-      content           => [{ type => "text", text => JSON::XS->new->encode ($data) }],
+      content           => [{ type => "text", text => AnyEvent::MCP::json->encode ($data) }],
    })
 }
 

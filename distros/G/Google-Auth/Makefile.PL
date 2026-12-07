@@ -46,7 +46,7 @@ WriteMakefile(
   AUTHOR             => q{C.J. Collier <cjac@google.com>},
   VERSION_FROM       => 'lib/Google/Auth.pm',
   ABSTRACT_FROM      => 'lib/Google/Auth.pm',
-  LICENSE            => 'apache_2_0',
+  LICENSE            => 'perl_5',
   PL_FILES           => \%pl_files,
   LIBS               => [$libs_flags],
   INC                => $inc_flags,
@@ -56,11 +56,9 @@ WriteMakefile(
     'ExtUtils::MakeMaker' => '0',
   },
   TEST_REQUIRES => {
-    'Test::Exception'      => '0',
-    'Test::LWP::UserAgent' => '0',
-    'Test::MockModule'     => '0',
-    'Test::More'           => '0',
-    'Test::Perl::Critic'   => '0',
+    'Test::Exception'  => '0',
+    'Test::MockModule' => '0',
+    'Test::More'       => '0',
   },
   PREREQ_PM => {
     'Capture::Tiny'                               => '0.48',

@@ -7,7 +7,7 @@ use strict;
 use warnings;
 
 use Test::More tests => 3;
-use Test::LWP::UserAgent;
+require './t/lib/MockUA.pm';
 use JSON::PP;
 use Google::Auth;
 use Google::Auth::DefaultCredentials;
@@ -30,7 +30,7 @@ if ($keypair && $keypair->{key}) {
 subtest 'ServiceAccountCredentials token_uri SSRF Validation' => sub {
   plan tests => 2;
 
-  my $mock_ua = Test::LWP::UserAgent->new();
+  my $mock_ua = MockUA->new();
 
   my $sa = Google::Auth::DefaultCredentials->make_creds(
     json_key => {
@@ -61,12 +61,12 @@ subtest 'ServiceAccountCredentials token_uri SSRF Validation' => sub {
 subtest 'ServiceAccountCredentials token_uri Valid Domain' => sub {
   plan tests => 2;
 
-  my $mock_ua = Test::LWP::UserAgent->new();
+  my $mock_ua = MockUA->new();
 
   # Mock valid response
   $mock_ua->map_response(
     qr/oauth2.googleapis.com\/token/,
-    HTTP::Response->new(
+    MockResponse->new(
       200, 'OK',
       ['Content-Type' => 'application/json'],
       encode_json({
@@ -96,7 +96,7 @@ subtest 'ServiceAccountCredentials token_uri Valid Domain' => sub {
 subtest 'ServiceAccountCredentials token_uri Non-HTTPS Scheme Rejected' => sub {
   plan tests => 2;
 
-  my $mock_ua = Test::LWP::UserAgent->new();
+  my $mock_ua = MockUA->new();
 
   my $sa = Google::Auth::DefaultCredentials->make_creds(
     json_key => {

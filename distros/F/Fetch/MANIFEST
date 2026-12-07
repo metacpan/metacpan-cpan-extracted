@@ -79,6 +79,7 @@ t/31-exit-in-callback.t
 t/32-h1-trailers.t
 t/33-h2-request-headers.t
 t/34-h2-reset.t
+t/35-get-inside-hyperman-run.t
 t/manifest.t
 t/pod-coverage.t
 t/pod.t

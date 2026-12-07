@@ -281,7 +281,7 @@ my %_ttf_encodings = (
     },
 );
 
-our $VERSION = v0.08;
+our $VERSION = v0.09;
 
 
 
@@ -1975,7 +1975,7 @@ SIRTX::Font - module for working with SIRTX font files
 
 =head1 VERSION
 
-version v0.08
+version v0.09
 
 =head1 SYNOPSIS
 
@@ -2652,7 +2652,7 @@ However the result should be manually checked as the values might not reflect re
 
 (since v0.08)
 
-Returns a new renderer object which can be used to render text using this font.
+Returns a new L<SIRTX::Font::Renderer> object which can be used to render text using this font.
 
 =head2 render
 

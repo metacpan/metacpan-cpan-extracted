@@ -14,7 +14,7 @@ use warnings;
 use Carp;
 use Data::Identifier;
 
-our $VERSION = v0.08;
+our $VERSION = v0.09;
 
 use parent qw(Data::Identifier::Interface::Simple Data::Identifier::Interface::Subobjects Data::Identifier::Interface::Known);
 
@@ -203,7 +203,7 @@ Lingua::famibeib::Prefix - module to interact with famibeib word prefixes
 
 =head1 VERSION
 
-version v0.08
+version v0.09
 
 =head1 SYNOPSIS
 

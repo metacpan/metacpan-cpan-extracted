@@ -5,8 +5,9 @@ use strict;
 use warnings;
 use Stream::Buffered;
 use Module::Load;
+use Carp qw/croak/;
 
-our $VERSION = "0.25";
+our $VERSION = "0.26";
 
 our $BUFFER_LENGTH = 65536;
 
@@ -26,9 +27,15 @@ sub new {
     my $class = shift;
     my %args = (
         buffer_length => $BUFFER_LENGTH,
+        max_body_size => 256 * 1024 * 1024,
         @_,
     );
-    bless [ [], $args{buffer_length} ], $class;
+    for my $name (qw(buffer_length max_body_size)) {
+        croak "$name must be a non-negative integer"
+            unless defined $args{$name} && $args{$name} =~ /\A[0-9]+\z/;
+    }
+    croak "buffer_length must be greater than zero" unless $args{buffer_length};
+    bless [ [], $args{buffer_length}, $args{max_body_size} ], $class;
 }
 
 sub register {
@@ -44,6 +51,7 @@ sub parse {
     my ($self, $env) = @_;
 
     my $buffer_length = $self->[1];
+    my $max_body_size = $self->[2];
     my $ct = $env->{CONTENT_TYPE} || '';
 
     my $parser;
@@ -63,6 +71,13 @@ sub parse {
     if (!$input) {
         # no input
         return ([], []);
+    }
+
+    if (defined $env->{CONTENT_LENGTH} && length $env->{CONTENT_LENGTH}) {
+        croak "Invalid Content-Length"
+            unless $env->{CONTENT_LENGTH} =~ /\A[0-9]+\z/;
+        croak "Request body exceeds max_body_size"
+            if $env->{CONTENT_LENGTH} > $max_body_size;
     }
 
     my $buffer;
@@ -89,7 +104,7 @@ sub parse {
     }
     elsif ($chunked) {
         my $chunk_buffer = '';
-        my $length;
+        my $length = 0;
         my $spin = 0;
         DECHUNK: while(1) {
             $input->read(my $chunk, $buffer_length);
@@ -102,17 +117,24 @@ sub parse {
             while ( $chunk_buffer =~ s/^(([0-9a-fA-F]+).*\015\012)// ) {
                 my $trailer   = $1;
                 my $chunk_len = hex $2;
+                croak "Chunk header exceeds maximum size" if length($trailer) > 8192;
                 if ($chunk_len == 0) {
                     last DECHUNK;
+                } elsif ($chunk_len > $max_body_size - $length) {
+                    croak "Request body exceeds max_body_size";
                 } elsif (length $chunk_buffer < $chunk_len + 2) {
                     $chunk_buffer = $trailer . $chunk_buffer;
                     last;
                 }
                 my $loaded = substr $chunk_buffer, 0, $chunk_len, '';
                 $parser->add($loaded);
-                $buffer->print($loaded);
+                $buffer->print($loaded) if $buffer;
                 $chunk_buffer =~ s/^\015\012//;
                 $length += $chunk_len;
+            }
+            if ($chunk_buffer !~ /\A[0-9a-fA-F]+[^\r\n]*\r\n/
+                && length($chunk_buffer) > 8192) {
+                croak "Chunk header exceeds maximum size";
             }
         }
         $env->{CONTENT_LENGTH} = $length;
@@ -162,7 +184,7 @@ This module supports application/x-www-form-urlencoded, multipart/form-data and 
 
 =over 4
 
-=item new( buffer_length => $length:Intger)
+=item new( buffer_length => $length, max_body_size => $bytes )
 
 Create the instance.
 
@@ -170,7 +192,15 @@ Create the instance.
 
 =item buffer_length
 
-The buffer length that HTTP::Entity::Parser reads from psgi.input. 16384 by default.
+The buffer length that HTTP::Entity::Parser reads from psgi.input. 65536 by default.
+
+=item max_body_size
+
+Maximum request body size in bytes, 256 MiB (268435456 bytes) by default.
+The limit applies to all content types and to decoded chunked bodies. An
+oversized C<CONTENT_LENGTH> is rejected before the body is read; chunked
+bodies are checked as chunks arrive. Set this option to a non-negative
+integer to change the limit; zero permits only an empty body.
 
 =back
 
@@ -185,9 +215,24 @@ Register parser class.
 If the request content_type matches the registered type, HTTP::Entity::Parser uses the registered
 parser class. If content_type does not match any registered type, HTTP::Entity::Parser::OctetStream is used.
 
+C<$opts> configures the registered parser. For example:
+
+  $parser->register('multipart/form-data', 'HTTP::Entity::Parser::MultiPart', {
+      max_parts => 1000, max_files => 100, max_field_size => 5 * 1024 * 1024,
+  });
+  $parser->register('application/x-www-form-urlencoded', 'HTTP::Entity::Parser::UrlEncoded', {
+      max_body_size => 256 * 1024 * 1024, max_pairs => 1000,
+  });
+
+See the individual parser documentation for defaults. If increasing the
+top-level body limit for URL-encoded requests, also increase that parser's
+own body limit as appropriate.
+
 =item parse($env:HashRef)
 
 parse HTTP entities from PSGI's env.
+Invalid input and exceeded limits throw exceptions; applications should handle
+these errors and return an appropriate HTTP response.
 
   my ( $params:ArrayRef, $uploads:ArrayRef) = $parser->parse($env);
 

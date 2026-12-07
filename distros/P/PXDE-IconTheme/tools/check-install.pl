@@ -1,0 +1,22 @@
+use v5.36;
+use File::Find;
+use File::Temp qw(tempdir);
+use Test::More;
+my $stage = shift // die "Usage: perl tools/check-install.pl staging-directory\n";
+my @libraries;
+find({ no_chdir => 1, wanted => sub {
+    push @libraries, substr($_, 0, -length('/PXDE/IconTheme.pm')) if m{/PXDE/IconTheme\.pm\z};
+}}, $stage);
+is(scalar @libraries, 1, 'one installed library');
+unshift @INC, @libraries;
+require PXDE::IconTheme;
+require PXDE::IconTheme::Monitor;
+is($PXDE::IconTheme::VERSION, '0.002', 'installed version');
+like($INC{'PXDE/IconTheme.pm'}, qr/\A\Q$stage\E\//, 'loaded from staging directory');
+like($INC{'PXDE/IconTheme/Monitor.pm'}, qr/\A\Q$stage\E\//, 'monitor loaded from staging directory');
+my $tmp = tempdir(CLEANUP => 1);
+open my $fh, '>', "$tmp/sample.png" or die $!;
+close $fh;
+my $icons = PXDE::IconTheme->new(paths => [$tmp]);
+is($icons->lookup('sample'), "$tmp/sample.png", 'installed resolver works');
+done_testing;

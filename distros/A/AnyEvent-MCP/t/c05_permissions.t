@@ -1,4 +1,5 @@
 use common::sense;
+use AnyEvent::MCP ();
 use Test::More;
 # These tests and their subprocesses connect to private loopback listeners.
 BEGIN { delete $ENV{http_proxy} }
@@ -10,7 +11,6 @@ use AnyEvent::MCP::Server ();
 use AnyEvent::MCP::Server::Toolset ();
 use AnyEvent::MCP::Client::HTTP ();
 use File::Temp ();
-use JSON::XS ();
 
 sub wait_for {
    my ($start) = @_;
@@ -418,10 +418,10 @@ for my $case (
 ) {
    my ($code, $expected) = @$case;
    $helper = AnyEvent::MCP::Permissions::Ask->new (helper => [
-      $^X, "-MJSON::XS", "-e", q{
+      $^X, "-MJSON::PP", "-e", q{
          my $line = <STDIN>;
          defined $line && $line =~ /\n\z/ && !defined <STDIN> or exit 3;
-         JSON::XS::decode_json ($line)->{reason} eq "line one\nline two" or exit 4;
+         JSON::PP::decode_json ($line)->{reason} eq "line one\nline two" or exit 4;
       } . $code,
    ]);
    ($success, $result) = wait_for (sub { $helper->ask ($local_offer, $_[0]) });
@@ -590,8 +590,10 @@ eval { $p->resolve ($request, { request => $prepared,
 }) };
 ok $@ =~ /Unknown permission answer field/ && !@{$p->rules},
    "unexpected persistent rule fields cannot introduce additional authority";
-$p->{sandbox_grants}{read} = ["write"];
-ok keys (%{$p->closure (["read"])}) == 2, "cyclic implications terminate";
+{
+   local $p->{sandbox_grants}{read} = ["write"];
+   ok keys (%{$p->closure (["read"])}) == 2, "cyclic implications terminate";
+}
 
 # Route a modern permission request to a client-side external prompt.
 my $prompt_runs = 0;
@@ -768,13 +770,13 @@ $client = AnyEvent::MCP::Client::HTTP->new (
    on_request => sub {
       ++$relay_forms;
       AnyEvent::MCP::Permissions::Ask->elicitation ($_[1], helper => [
-         $^X, "-Ilib", "-MJSON::XS", "-MAnyEvent::MCP::Permissions::Ask", "-e", '
-            my $request = JSON::XS::decode_json (do { local $/; <STDIN> });
+         $^X, "-Ilib", "-MJSON::PP", "-MAnyEvent::MCP::Permissions::Ask", "-e", '
+            my $request = JSON::PP::decode_json (do { local $/; <STDIN> });
             my $result = {
                decision => "allow-always", sandbox_grants => [],
                scopes => { origin => $request->{dimensions}{origin}{choices}[0]{id} },
             };
-            print JSON::XS::encode_json $result;
+            print JSON::PP::encode_json $result;
          ',
       ]);
    },
@@ -905,13 +907,13 @@ ok $allowed_with_reason->{decision} eq "allow-once"
    open my $fh, ">", "$dir/modes/anyevent-mcp-askpermission" or die $!;
    print {$fh} "#!$^X\n", q{
 use common::sense;
-use JSON::XS ();
+use JSON::PP ();
 local $/;
-my $request = JSON::XS::decode_json <STDIN>;
+my $request = JSON::PP::decode_json <STDIN>;
 open my $log, ">", "$ENV{MCP_TEST_PERMISSION_MODE_LOG}" or die $!;
-print {$log} JSON::XS::encode_json (\@ARGV);
+print {$log} JSON::PP::encode_json (\@ARGV);
 close $log or die $!;
-print JSON::XS::encode_json { decision => "allow-once", sandbox_grants => $request->{sandbox_grants} };
+print JSON::PP::encode_json { decision => "allow-once", sandbox_grants => $request->{sandbox_grants} };
 };
    close $fh or die $!;
    chmod 0700, "$dir/modes/anyevent-mcp-askpermission" or die $!;
@@ -919,7 +921,7 @@ print JSON::XS::encode_json { decision => "allow-once", sandbox_grants => $reque
    local $ENV{MCP_TEST_PERMISSION_MODE_LOG} = "$dir/mode-log";
    local $ENV{PERL_ANYEVENT_MCP_PERMISSION_HELPER} = "$dir/not-a-custom-helper";
 
-   for my $mode (qw(tty yad)) {
+   for my $mode (qw(tty tk ansi xterm-ansi)) {
       my $permissions = AnyEvent::MCP::Server::Permissions->new (ask => $mode, sandbox_grants => { read => [] });
       my $server = AnyEvent::MCP::Server::HTTP->new (auth => "none", on_tools_call => sub {
          my ($server, $req) = @_;
@@ -932,7 +934,7 @@ print JSON::XS::encode_json { decision => "allow-once", sandbox_grants => $reque
       my ($success, $result) = wait_for (sub { $client->call (read => {}, $_[0]) });
       ok $success && $result->{structuredContent}{allowed}, "$mode permission mode uses the built-in helper";
       open my $log, "<", "$dir/mode-log" or die $!;
-      my $argv = JSON::XS::decode_json do { local $/; <$log> };
+      my $argv = AnyEvent::MCP::decode_json do { local $/; <$log> };
       close $log;
       is_deeply $argv, ["--$mode"], "$mode permission mode forces its interface and bypasses the custom helper";
       $client->close;
@@ -986,13 +988,16 @@ print JSON::XS::encode_json { decision => "allow-once", sandbox_grants => $reque
    is_deeply $schema->{properties}{lifetime}{oneOf}, [
       { const => "indefinite", title => "Indefinite" }, { const => "900", title => "15 minutes" },
       { const => "3600", title => "1 hour" }, { const => "57600", title => "16 hours" },
-   ], "native rule form offers four labelled lifetimes";
+      { const => "custom", title => "Custom duration" },
+   ], "native rule form offers presets and custom duration";
+   is $schema->{properties}{lifetime_seconds}{maximum}, 365 * 86400, "custom duration has an explicit upper bound";
+   is $schema->{properties}{lifetime_seconds}{minimum}, 1, "custom duration must be positive";
    is $schema->{properties}{lifetime}{default}, "indefinite", "native lifetime defaults to indefinite";
    ok !exists AnyEvent::MCP::Permissions::Ask::schema (offer ($prepared))->{properties}{lifetime},
       "initial decision form does not offer rule lifetime";
 
    for my $choice (qw(allow-always deny-always)) {
-      for my $lifetime ("indefinite", "900", "3600", "57600") {
+      for my $lifetime ("indefinite", "900", "3600", "57600", "1800", "31536000") {
          $permissions->save ([]);
          my $prepared = $permissions->check ($request)->{request};
          my $before = time;
@@ -1011,13 +1016,19 @@ print JSON::XS::encode_json { decision => "allow-once", sandbox_grants => $reque
          }
       }
    }
-   for my $bad ("", "1800", "forever", []) {
+   $permissions->save ([]);
+   my $remembered = offer ($permissions->check ($request)->{request});
+   is $remembered->{lifetime_default}, "31536000", "custom duration is remembered";
+   ok scalar (grep $_->{value} eq "31536000", @{$remembered->{lifetimes}}), "remembered custom duration is selectable";
+
+   for my $bad (undef, "", "0", "-1", "1.5", "31536001", "99999999999999999999", "forever", []) {
       $permissions->save ([]);
       my $prepared = $permissions->check ($request)->{request};
       eval { $permissions->resolve ($request, { request => $prepared, decision => {
          decision => "deny-always", scopes => { subject => "#0" }, lifetime => $bad,
       } }) };
-      like $@, qr/Invalid permission rule lifetime/, "unoffered lifetime is rejected";
+      like $@, qr/Invalid permission rule lifetime/, "invalid lifetime is rejected";
+      is_deeply $permissions->rules, [], "invalid lifetime does not save a rule";
    }
 }
 
@@ -1035,12 +1046,12 @@ print JSON::XS::encode_json { decision => "allow-once", sandbox_grants => $reque
       url => $server->url, client_capabilities => { elicitation => { form => {} } , extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
       on_request => sub {
          AnyEvent::MCP::Permissions::Ask->elicitation ($_[1], helper => [$^X, "-Ilib", "-e", '
-            use JSON::XS ();
+            use JSON::PP ();
             use AnyEvent::MCP::Permissions::Ask ();
             local $/;
-            my $request = JSON::XS::decode_json <STDIN>;
-            print JSON::XS::encode_json {
-               decision => "allow-always", sandbox_grants => ["read"], lifetime => "57600",
+            my $request = JSON::PP::decode_json <STDIN>;
+            print JSON::PP::encode_json {
+               decision => "allow-always", sandbox_grants => ["read"], lifetime => "10800",
             };
          ']);
       },
@@ -1048,9 +1059,9 @@ print JSON::XS::encode_json { decision => "allow-once", sandbox_grants => $reque
    my $before = time;
    my ($success, $result) = wait_for (sub { $client->call (read => {}, $_[0]) });
    ok $success && $result->{structuredContent}{allowed}, "native staged permission succeeds through local helper";
-   ok $permissions->rules->[0]{expires} >= $before + 57600
-      && $permissions->rules->[0]{expires} <= time + 57600,
-      "native helper forwarding retains the selected 16-hour lifetime";
+   ok $permissions->rules->[0]{expires} >= $before + 10800
+      && $permissions->rules->[0]{expires} <= time + 10800,
+      "native helper forwarding retains the custom three-hour lifetime";
    $client->close;
    $server->close;
 }
@@ -1061,19 +1072,19 @@ print JSON::XS::encode_json { decision => "allow-once", sandbox_grants => $reque
    my $perm = AnyEvent::MCP::Server::Permissions->new (
       sandbox_grants => $graph,
       auto_rules => [
-         ["deny", "read-lines,write,read"],
-         ["allow", "read_lines,read,write"],
-         ["deny", "unchecked"],
-         ["allow", "*,inspect,*"],
+         ["deny", "tool=read-lines,action=write,grants=read"],
+         ["allow", "tool=read-lines,action=read,grants=write"],
+         ["deny", "tool=unchecked"],
+         ["allow", "inspect"],
       ],
       rules => [{ decision => "deny", action => "^" }],
    );
    my $call = { action => "read", tool => "unchecked", sandbox_grants => ["write"], reason => "test" };
    is_deeply $perm->check ($call, "read-lines"),
       { decision => "allow", sandbox_grants => ["write"] },
-      "auto allow uses the dispatched tool, normalizes underscores, and overrides saved deny";
-   is $perm->check ($call, "read_lines")->{decision}, "allow",
-      "underscored dispatched names match too";
+      "auto allow uses the dispatched tool and overrides saved deny";
+   is $perm->check ($call, "read_lines")->{decision}, "deny",
+      "underscored and hyphenated tool names are distinct";
    is $perm->check ({ %$call, action => "write" }, "read-lines")->{decision}, "deny",
       "earlier matching deny wins for an action and implied read grant";
    is $perm->check ($call, "unchecked")->{decision}, "deny",
@@ -1091,31 +1102,31 @@ print JSON::XS::encode_json { decision => "allow-once", sandbox_grants => $reque
    eval { $perm->check ({ %$call, action => "" }, "read-lines") };
    like $@, qr/Permission action/, "automatic approval still validates action";
 
-   for my $bad ("", "a,,b", "read*,read", "read lines", "a,b,c,d", "a,*,nonexistent",
-                "a,read,read+", "a,read,+write", "a,read,read++write",
-                "a,read,read+*", "a,read,*+read", "a,read,read+nonexistent") {
+   for my $bad ("", "a,,b", "read*,read", "read lines", "read,", "action=*,read",
+                "foo=read", "action=", "tool=", "action!=*", "grants!=read",
+                "grants=read+write", "grants=nonexistent", "grants=*,read", "grants=,") {
       eval { $perm->auto_rules ([["allow", $bad]]) };
       like $@, qr/(?:Invalid automatic permission rule|Unknown sandbox grant)/,
          "invalid automatic rule '$bad' rejected";
    }
    $perm->auto_rules ([
-      ["deny", "*,*,read"], ["allow", "*"],
+      ["deny", "grants=read"], ["allow", "*"],
    ]);
    is $perm->check ({ %$call, sandbox_grants => ["write"] }, "arbitrary")->{decision}, "deny",
       "deny capability fires when requested authority implies it";
    is $perm->check ({ %$call, sandbox_grants => [] }, "arbitrary")->{decision}, "allow",
       "deny named capability does not match an empty grant set";
-   $perm->auto_rules ([["deny", "*,*,*"], ["allow", "*"]]);
+   $perm->auto_rules ([["deny", "*"], ["allow", "*"]]);
    is $perm->check ({ %$call, sandbox_grants => [] }, "arbitrary")->{decision}, "deny",
       "deny wildcard matches even zero capabilities";
-   $perm->auto_rules ([["allow", "*"], ["deny", "*,*,*"]]);
+   $perm->auto_rules ([["allow", "*"], ["deny", "*"]]);
    is $perm->check ({ %$call, sandbox_grants => ["all"] }, "arbitrary")->{decision}, "allow",
       "allow wildcard matches any capability and earlier allow wins";
    $perm->auto_rules ([]);
    is $perm->check ($call, "read-lines")->{decision}, "deny",
       "empty command-line rule list falls through to saved rules";
 
-   $perm->auto_rules ([["allow", "read_lines,read,write"], ["deny", "unchecked"]]);
+   $perm->auto_rules ([["allow", "tool=read-lines,action=read,grants=write"], ["deny", "tool=unchecked"]]);
    my $toolset = AnyEvent::MCP::Server::Toolset->new;
    my $runs = 0;
    $toolset->tool (read_lines => "read", {}, sub {
@@ -1148,22 +1159,23 @@ print JSON::XS::encode_json { decision => "allow-once", sandbox_grants => $reque
    ok $reply->{result}{structuredContent}{ok},
       "tool without permission checks runs despite auto-deny";
    is $runs, 2, "unchecked callback executed";
-   $perm->auto_rules ([["deny", "read-lines"]]);
+   $perm->auto_rules ([["deny", "tool=read-lines"]]);
    $reply = $rpc->("read-lines");
    like $reply->{result}{content}[0]{text}, qr/Permission denied/,
       "auto-deny is enforced when a tool reaches its permission check";
    is $runs, 2, "denied checked callback not executed";
 }
 
-# Capability sets use the implication graph, with opposite subset tests for
-# allowance and denial. An explicitly empty third field is not a wildcard.
+# Grant lists compile to a ceiling for allow and individual denies for deny.
+# An explicitly empty grant selector is not a wildcard.
 {
    my $perm = AnyEvent::MCP::Server::Permissions->new (
       sandbox_grants => { %$graph, extra => [] },
+      auto_axis => "grants",
       rules => [{ decision => "deny", action => "^" }],
    );
    my $call = { action => "read", sandbox_grants => [], reason => "test" };
-   $perm->auto_rules ([["allow", "*,*,write+extra"]]);
+   $perm->auto_rules ([["allow", "write,extra"]]);
    for my $grants ([], ["read"], ["write"], ["extra"], ["read", "extra"], ["write", "extra"]) {
       is $perm->check ({ %$call, sandbox_grants => $grants }, "x")->{decision}, "allow",
          "combined allowance covers " . join ("+", @$grants);
@@ -1173,26 +1185,113 @@ print JSON::XS::encode_json { decision => "allow-once", sandbox_grants => $reque
          "combined allowance rejects broader " . join ("+", @$grants);
    }
 
-   $perm->auto_rules ([["deny", "*,*,read+extra"], ["allow", "*"]]);
-   for my $grants (["write", "extra"], ["all", "extra"], ["read", "extra"]) {
+   $perm->auto_rules ([["deny", "write,extra"], ["allow", "*"]]);
+   for my $grants (["write"], ["extra"], ["all"], ["write", "extra"], ["all", "extra"], ["read", "extra"]) {
       is $perm->check ({ %$call, sandbox_grants => $grants }, "x")->{decision}, "deny",
-         "combined denial requires both implied capabilities: " . join ("+", @$grants);
+         "combined denial matches either implied grant: " . join ("+", @$grants);
    }
-   for my $grants ([], ["write"], ["extra"]) {
+   for my $grants ([], ["read"]) {
       is $perm->check ({ %$call, sandbox_grants => $grants }, "x")->{decision}, "allow",
          "combined denial leaves narrower request untouched: " . join ("+", @$grants);
    }
 
-   $perm->auto_rules ([["allow", "*,*,"]]);
+   $perm->auto_rules ([["allow", "grants="]]);
    is $perm->check ($call, "x")->{decision}, "allow",
       "empty capability field allows a grant-free request";
    is $perm->check ({ %$call, sandbox_grants => ["read"] }, "x")->{decision}, "deny",
       "empty capability field does not allow a request with grants";
-   $perm->auto_rules ([["deny", "*,*,"]]);
-   is $perm->check ($call, "x")->{decision}, "deny",
-      "empty capability field denies a grant-free request";
-   is $perm->check ({ %$call, sandbox_grants => ["read"] }, "x")->{decision}, "deny",
-      "empty denial set is implied by every request";
+   $perm->auto_rules ([["deny", "grants="], ["allow", "*"]]);
+   is $perm->check ($call, "x")->{decision}, "allow",
+      "empty automatic denial matches no grant-free request";
+   is $perm->check ({ %$call, sandbox_grants => ["read"] }, "x")->{decision}, "allow",
+      "empty automatic denial matches no grant-bearing request";
+}
+
+# Selector continuation, exclusions and exact names use ordinary rule matching.
+{
+   my $perm = AnyEvent::MCP::Server::Permissions->new (
+      actions => { map { $_ => $_ } qw(read write inspect admin publish) },
+      sandbox_grants => $graph,
+      auto_axis => "grants",
+      auto_rules => [["allow", "all,action!=admin,publish"]],
+   );
+   my $call = { action => "read", sandbox_grants => ["write"], reason => "test" };
+   is_deeply $perm->check ($call, "x"), { decision => "allow", sandbox_grants => ["write"] },
+      "grant shorthand excludes selected actions and returns only requested grants";
+   for my $action (qw(admin publish)) {
+      is $perm->check ({ %$call, action => $action }, "x")->{decision}, "ask",
+         "excluded $action falls through to normal prompting";
+   }
+
+   $perm->save ([{ decision => "allow", action => "admin", "sandbox-grants" => "all" }]);
+   is $perm->check ({ %$call, action => "admin" }, "x")->{decision}, "allow",
+      "excluded admin may still match a saved allowance";
+
+   $perm->auto_rules ([["allow", "action=read,inspect,write,action!=write,grants=write,tool=a.b,tool=x"]]);
+   for my $action (qw(read inspect)) {
+      for my $tool ("a.b", "x") {
+         is $perm->check ({ %$call, action => $action }, $tool)->{decision}, "allow",
+            "positive action and tool sets are intersected";
+      }
+   }
+   is $perm->check ({ %$call, action => "write" }, "x")->{decision}, "ask",
+      "negative action selector narrows positive list";
+   is $perm->check ($call, "axb")->{decision}, "ask",
+      "automatic tool names are quoted, not regexes";
+   is $perm->check ($call)->{decision}, "ask",
+      "missing dispatched tool does not match a tool selector";
+   $perm->auto_rules ([["allow", "action=*,action!=admin,publish,tool!=x"]]);
+   is $perm->check ($call, "axb")->{decision}, "allow",
+      "wildcard with exclusions permits unrestricted requested grants";
+   is $perm->check ($call, "x")->{decision}, "ask",
+      "negative tool selector excludes named tool";
+   is $perm->check ($call)->{decision}, "ask",
+      "negative tool selector also requires a dispatched tool name";
+   is $perm->check ({ action => "read", reason => "test" }, "axb")->{decision}, "allow",
+      "omitted request grants are empty";
+
+   for my $spec ("action=typo", "action!=typo") {
+      eval { $perm->auto_rules ([["allow", $spec]]) };
+      like $@, qr/Unknown action/, "closed action namespace validates $spec";
+   }
+
+   $perm->auto_rules ([["allow", "*"]]);
+   $perm->{rules} = [{ decision => "allow", action => "^", "sandbox-grants" => "invalid" }];
+   is $perm->check ($call, "x")->{decision}, "allow", "automatic match avoids reading invalid saved rules";
+   $perm->auto_rules ([]);
+   eval { $perm->check ($call, "x") };
+   like $@, qr/Unknown sandbox grant/, "saved rules still validated when needed";
+}
+
+# Saved tool matchers are independent of application dimensions and labels.
+{
+   my $perm = AnyEvent::MCP::Server::Permissions->new (
+      rules => [
+         { decision => "allow", action => "read", tool => "a_b", "sandbox-grants" => "" },
+         { decision => "allow", action => "^", tool => '^broker\.', "match.tool" => "echo", "sandbox-grants" => "" },
+      ],
+   );
+   my $call = { action => "read", tool => "a_b", reason => "test" };
+   is $perm->check ($call, "a_b")->{decision}, "allow", "saved exact tool matches dispatched name";
+   is $perm->check ($call, "a-b")->{decision}, "ask", "saved tool names are exact";
+   is $perm->check ($call)->{decision}, "ask", "display tool is not trusted by saved rule";
+   my $downstream = { %$call, dimensions => { tool => { value => "echo", label => "Tool", choices => [] } } };
+   is $perm->check ($downstream, "broker.echo")->{decision}, "allow", "saved tool regex and dimension both match";
+   is $perm->check ($call, "broker.echo")->{decision}, "ask", "missing application dimension cannot match";
+   is $perm->check ($downstream, "brokerXecho")->{decision}, "ask", "saved tool regex matches actual name";
+}
+
+# Saved multi-grant denials deliberately retain their all-of semantics.
+{
+   my $perm = AnyEvent::MCP::Server::Permissions->new (
+      sandbox_grants => { %$graph, extra => [] },
+      rules => [{ decision => "deny", action => "^", "sandbox-grants" => "write,extra" }],
+   );
+   my $call = { action => "read", reason => "test" };
+   is $perm->check ({ %$call, sandbox_grants => ["write"] })->{decision}, "ask",
+      "saved denial still requires all specified grants";
+   is $perm->check ({ %$call, sandbox_grants => ["all", "extra"] })->{decision}, "deny",
+      "saved denial matches all implied grants";
 }
 
 done_testing;

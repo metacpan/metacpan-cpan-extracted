@@ -6,7 +6,17 @@ Home page:    <https://metacpan.org/release/Attean/>
 Bug tracker:  <https://github.com/kasei/attean/issues>
 Maintainer:   Gregory Todd Williams <mailto:gwilliams@cpan.org>
 
-0.041  2026-11-XX
+0.042  2026-12-06
+
+ - (Addition) Add attean_explain tool.
+ - (Update) Add Memory2 store implementation files to MANIFEST.
+ - (Update) Add trace_results attribute to Attean::SimpleQueryEvaluator.
+ - (Update) Remove dependency on Devel::STDERR::Indent.
+ - (Update) Start tracking SPARQL tokens that produce each algebra
+   expression.
+ - (Update) Update GitHub workflow configuration.
+
+0.041  2026-11-21
 
  - (Addition) Add Attean->get_functions, Attean->get_functional_forms, and
    Attean->get_aggregates class methods.

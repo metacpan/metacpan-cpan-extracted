@@ -1,0 +1,11 @@
+use v5.36;
+use PXDE::IconTheme;
+use Linux::Event::Loop;
+my ($name, $theme) = @ARGV;
+die "Usage: perl examples/watch.pl ICON [THEME]\n" unless defined $name;
+my $icons = PXDE::IconTheme->new(theme => $theme // 'hicolor');
+my $loop = Linux::Event::Loop->new;
+my $show = sub ($icons) { say $icons->lookup($name, size => 32) // 'No icon found' };
+$icons->watch(loop => $loop, on_change => $show);
+$show->($icons);
+$loop->run;

@@ -1,0 +1,31 @@
+---
+abstract: 'Shared desktop services for PXDE'
+author:
+  - 'Joshua S. Day'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  Test::More: '0'
+configure_requires:
+  ExtUtils::MakeMaker: '0'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015'
+license: mit
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: PXDE-Service
+no_index:
+  directory:
+    - t
+    - inc
+requires:
+  JSON::PP: '0'
+  Linux::Event: '0.120'
+  PXDE::DesktopEntry: '0.001'
+  PXDE::IconTheme: '0.002'
+  perl: '5.036000'
+resources:
+  bugtracker: https://github.com/haxmeister/perl-PXDE-Service/issues
+  repository: https://github.com/haxmeister/perl-PXDE-Service.git
+version: '0.001'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

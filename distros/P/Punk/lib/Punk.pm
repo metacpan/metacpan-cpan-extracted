@@ -7,7 +7,7 @@ use warnings;
 our $VERSION;
 
 BEGIN {
-    $VERSION = '0.70';
+    $VERSION = '0.71';
     require XSLoader;
     XSLoader::load('Punk', $VERSION);
 }

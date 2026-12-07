@@ -1,0 +1,27 @@
+0.004  2026-12-06
+    - Include the MIT license in both public modules' POD.
+    - Advertise public modules in distribution metadata.
+    - Include security and contribution documentation in the release archive.
+    - Verify release metadata and documentation in the archive test.
+    - No runtime or dependency changes.
+
+0.003  2026-12-06
+    - Run icon decoder tests separately from Xvfb integration tests.
+    - Fix invalid TAP plans on systems without Xvfb (CPAN Testers report
+      67c4bb4e-f199-11f1-a2d5-f582a480a880).
+    - Exercise the missing-Xvfb path in CI.
+
+0.002  2026-12-05
+    - Track EWMH _NET_WM_ICON properties and publish selected RGBA icons.
+    - Bound property reads, decoded image dimensions and cached windows.
+    - Invalidate cached icons on property changes and window removal.
+    - Reject malformed icons without disrupting desktop monitoring.
+    - Test image selection, channel conversion, updates and worker IPC.
+
+0.001  2026-12-05
+    - Initial Linux X11 desktop monitor and controller.
+    - Track application windows, focus, titles and workspaces via EWMH.
+    - Request activation, minimization, closing and workspace changes.
+    - Isolate X11 in a private worker with asynchronous framed IPC.
+    - Handle request timeouts, worker loss and process cleanup.
+    - Include automatic Xvfb integration tests and worker stress tests.

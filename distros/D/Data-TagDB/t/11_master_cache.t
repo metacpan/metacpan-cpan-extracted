@@ -1,10 +1,10 @@
-#!/usr/bin/perl -w 
+#!/usr/bin/perl -w
 
 use strict;
 use warnings;
 use v5.10;
 use lib 'lib', '../lib'; # able to run prove in project dir and .t locally
-    
+
 use Test::More tests => 10;
 
 use_ok('Data::TagDB::Migration');
@@ -33,6 +33,6 @@ $cache = undef;
 is($db->master_cache, undef, 'Get master cache (undef)');
 
 $db->disconnect;
-ok('Still alive');
+pass('Still alive');
 
 exit 0;

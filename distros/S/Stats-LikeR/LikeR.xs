@@ -3678,27 +3678,45 @@ static bool formula_hv_exists(pTHX_ HV *restrict hv, const char *restrict name) 
 	return 0;
 }
 
-// Internal extractor resolving single data values. Returns NaN on missing or non-numeric.
-static NV get_data_value(pTHX_ HV *data_hoa, HV **row_hashes, unsigned i, const char *var) {
-	SV **val = NULL;
+/*The cell var of row i, its get magic run once, or NULL when there is none.
+
+Each container's slot is read into an SV pointer before its magic runs, and
+the slot is not read again: a tied cell's FETCH is perl code, which can grow
+or clear the column it sits in, and up to 0.3503 the cell was read back
+through the slot afterwards, from a freed block when the column had grown and
+as a NULL when it had been cleared.  The cell itself outlives that, as perl's
+mg_get() makes a mortal of an SV that its own magic left unreferenced.
+
+A row's value that is an array reference stands for its first element.*/
+static SV *formula_cell(pTHX_ HV *data_hoa, HV **row_hashes, size_t i, const char *var) {
+	SV *v = NULL;
 	if (row_hashes) {
-		val = formula_hv_fetch(aTHX_ row_hashes[i], var);
-		if (val) SvGETMAGIC(*val); //a tied hash's fetch is a placeholder until this runs
-		if (val && SvROK(*val) && SvTYPE(SvRV(*val)) == SVt_PVAV) {
-			AV*av = (AV*)SvRV(*val);
-			val = av_fetch(av, 0, 0);
+		SV **e = formula_hv_fetch(aTHX_ row_hashes[i], var);
+		v = e ? *e : NULL;
+		if (v) SvGETMAGIC(v); //a tied hash's fetch is a placeholder until this runs
+		if (v && SvROK(v) && SvTYPE(SvRV(v)) == SVt_PVAV) {
+			SV **e0 = av_fetch((AV *)SvRV(v), 0, 0);
+			v = e0 ? *e0 : NULL;
+			if (v) SvGETMAGIC(v);
 		}
 	} else if (data_hoa) {
-		SV**col = formula_hv_fetch(aTHX_ data_hoa, var);
-		if (col) SvGETMAGIC(*col);
-		if (col && SvROK(*col) && SvTYPE(SvRV(*col)) == SVt_PVAV) {
-			AV*av = (AV*)SvRV(*col);
-			val = av_fetch(av, i, 0);
+		SV **col = formula_hv_fetch(aTHX_ data_hoa, var);
+		SV *c = col ? *col : NULL;
+		if (c) SvGETMAGIC(c);
+		if (c && SvROK(c) && SvTYPE(SvRV(c)) == SVt_PVAV) {
+			SV **e = av_fetch((AV *)SvRV(c), (SSize_t)i, 0);
+			v = e ? *e : NULL;
+			if (v) SvGETMAGIC(v); //a tied element is undef until its FETCH has run; the _nomg readers use that one fetch
 		}
 	}
-	if (val) SvGETMAGIC(*val); //a tied element is undef until its FETCH has run; the _nomg readers below use that one fetch
-	if (val && SvOK(*val)) {
-		if (sv_lln_nomg(aTHX_ *val)) return SvNV_nomg(*val);
+	return v;
+}
+
+// Internal extractor resolving single data values. Returns NaN on missing or non-numeric.
+static NV get_data_value(pTHX_ HV *data_hoa, HV **row_hashes, unsigned i, const char *var) {
+	SV *v = formula_cell(aTHX_ data_hoa, row_hashes, i, var);
+	if (v && SvOK(v)) {
+		if (sv_lln_nomg(aTHX_ v)) return SvNV_nomg(v);
 		return NV_NAN; // Catch strings like "blue"
 	}
 	return NV_NAN; // Catch undef/missing keys
@@ -3829,6 +3847,23 @@ static SV *sv_hold(pTHX_ SV *sv) {
 		SAVEFREESV(sv);
 	}
 	return sv;
+}
+
+/*A holder for the rows of a frame that are read after perl code has run, and
+the same row taken into it.  A tied cell's FETCH, or a later row's, can empty
+the frame, and up to 0.3503 lm(), glm() and predict() then read the rows they
+had taken from freed memory; the 5.44.0-debug perl aborts in hv_common().  One
+AV on the caller's save stack, made before any ITER_KEEP_BEGIN (whose scope
+would release it at once), holds them all for as long as the caller's
+SAVEFREEPV of the row buffer lives.*/
+static AV *rows_holder(pTHX) {
+	AV *held = newAV();
+	SAVEFREESV((SV *)held);
+	return held;
+}
+static SV *rows_hold(pTHX_ AV *held, SV *row) { // no restrict: held is perl's, and row perl data
+	av_push(held, SvREFCNT_inc_simple_NN(row));
+	return row;
 }
 static SV *he_val(pTHX_ HV *hv, HE *he) {
 	if (!SvRMAGICAL(hv)) return HeVAL(he);
@@ -4286,25 +4321,9 @@ static bool lm_term_readable(pTHX_ const char *restrict term) {
 // Helper to infer column type from its first valid element
 static bool is_column_categorical(pTHX_ HV *data_hoa, HV **row_hashes, size_t n, const char *var) {
 	for (size_t i = 0; i < n; i++) {
-		SV **val = NULL;
-		if (row_hashes) {
-			val = formula_hv_fetch(aTHX_ row_hashes[i], var);
-			if (val) SvGETMAGIC(*val);
-			if (val && SvROK(*val) && SvTYPE(SvRV(*val)) == SVt_PVAV) {
-				AV*av = (AV*)SvRV(*val);
-				val = av_fetch(av, 0, 0);
-			}
-		} else if (data_hoa) {
-			SV **col = formula_hv_fetch(aTHX_ data_hoa, var);
-			if (col) SvGETMAGIC(*col);
-			if (col && SvROK(*col) && SvTYPE(SvRV(*col)) == SVt_PVAV) {
-				AV*av = (AV*)SvRV(*col);
-				val = av_fetch(av, i, 0);
-			}
-		}
-		if (val) SvGETMAGIC(*val); //see get_data_value()
-		if (val && SvOK(*val)) {
-			if (sv_lln_nomg(aTHX_ *val)) return 0; // First valid is number -> Numeric Column
+		SV *v = formula_cell(aTHX_ data_hoa, row_hashes, i, var);
+		if (v && SvOK(v)) {
+			if (sv_lln_nomg(aTHX_ v)) return 0; // First valid is number -> Numeric Column
 			return 1; // First valid is string -> Categorical Column
 		}
 	}
@@ -4313,26 +4332,10 @@ static bool is_column_categorical(pTHX_ HV *data_hoa, HV **row_hashes, size_t n,
 
 //Internal extractor resolving single data string values using dynamic allocation.
 static char* get_data_string_flag(pTHX_ HV *data_hoa, HV **row_hashes, size_t i, const char *var, bool *restrict u8) {
-	SV **val = NULL;
-	if (row_hashes) {
-		val = formula_hv_fetch(aTHX_ row_hashes[i], var);
-		if (val) SvGETMAGIC(*val);
-		if (val && SvROK(*val) && SvTYPE(SvRV(*val)) == SVt_PVAV) {
-			AV*av = (AV*)SvRV(*val);
-			val = av_fetch(av, 0, 0);
-		}
-	} else if (data_hoa) {
-		SV **col = formula_hv_fetch(aTHX_ data_hoa, var);
-		if (col) SvGETMAGIC(*col);
-		if (col && SvROK(*col) && SvTYPE(SvRV(*col)) == SVt_PVAV) {
-			AV*av = (AV*)SvRV(*col);
-			val = av_fetch(av, i, 0);
-		}
-	}
-	if (val) SvGETMAGIC(*val); //see get_data_value()
-	if (val && SvOK(*val)) {
-		if (u8) *u8 = cBOOL(SvUTF8(*val)); //the bytes below are UTF-8 characters, not bytes
-		return savepv(SvPV_nomg_nolen(*val)); //Allocates and returns string
+	SV *v = formula_cell(aTHX_ data_hoa, row_hashes, i, var);
+	if (v && SvOK(v)) {
+		if (u8) *u8 = cBOOL(SvUTF8(v)); //the bytes below are UTF-8 characters, not bytes
+		return savepv(SvPV_nomg_nolen(v)); //Allocates and returns string
 	}
 	return NULL;
 }
@@ -8229,6 +8232,22 @@ static void wt_field(WtRow *restrict R, const char *s, STRLEN len) {
 	R->n++;
 }
 
+/*Make the fields of the record so far its own, before a cell's get magic
+runs: a string field points into its cell's buffer (see wt_cell()), and a
+FETCH is perl code that can free that cell (by emptying the row or the frame)
+or rewrite it.  Up to 0.3503 such a record was written from freed memory.
+Each borrowed field is copied into its own scratch SV, which a number's field
+already is; only a row with a magical cell pays for it.*/
+static void wt_row_own(pTHX_ WtRow *restrict R) {
+	for (size_t k = 0; k < R->n; k++) {
+		SV *const sc = R->scr[k];
+		if (!R->f[k] || R->num[k]) continue; // none, or a number's, made in sc already
+		if (SvTYPE(sc) >= SVt_PV && SvPVX_const(sc) == R->f[k]) continue; // copied by an earlier call
+		sv_setpvn(sc, R->f[k], R->len[k]);
+		R->f[k] = SvPVX_const(sc);
+	}
+}
+
 /*A field from a cell of the caller's data.
 
 Get magic runs first, and once.  A tied hash or array hands back a proxy that
@@ -8249,7 +8268,10 @@ only the private POK flag, so a number stays a number however often it has
 been printed; before that it gains SvPOK the first time, and is then taken
 for the string it was printed as.*/
 static void wt_cell(pTHX_ WtRow *restrict R, SV *cell, const char *undef_val, STRLEN undef_len) {
-	if (cell) SvGETMAGIC(cell); // no restrict on cell: it is the caller's, or a proxy perl made
+	if (cell && SvGMAGICAL(cell)) {
+		wt_row_own(aTHX_ R); // the FETCH below can free or rewrite the cells read before it
+		mg_get(cell); // no restrict on cell: it is the caller's, or a proxy perl made
+	}
 	if (!cell || !SvOK(cell)) { wt_field(R, undef_val, undef_len); return; }
 	if (SvROK(cell)) {
 		if (R->who) croak("%" SVf ": Cannot write nested reference types to table\n", SVfARG(R->who));
@@ -14471,12 +14493,15 @@ static void pc_svd(const NV *restrict X, size_t n, size_t p,
 		for (size_t k = 0; k < p; k++) V[r * p + k] = Vc[k * p + r];
 	Safefree(A); Safefree(Vc);
 }
-// pull a numeric value out of an SV* slot
+/*Pull a numeric value out of an SV* slot.  The slot is read once, before the
+get magic: a cell's FETCH can grow or clear its own column, and up to 0.3503
+the slot was read again afterwards, from a freed block or as a NULL.*/
 static int c2c_num(pTHX_ SV **ep, NV *out) {
-	if (!ep || !*ep) return 0;
-	SvGETMAGIC(*ep); // a tied row's value, or a tied column's cell, has none until this
-	if (SvOK(*ep) && sv_lln_nomg(aTHX_ *ep)) {
-		*out = SvNV_nomg(*ep);
+	SV *const e = ep ? *ep : NULL;
+	if (!e) return 0;
+	SvGETMAGIC(e); // a tied row's value, or a tied column's cell, has none until this
+	if (SvOK(e) && sv_lln_nomg(aTHX_ e)) {
+		*out = SvNV_nomg(e);
 		return 1;
 	}
 	return 0;
@@ -15040,19 +15065,22 @@ PERL_STATIC_INLINE short int flt_answer(pTHX_ flt_prog *pg) {
 }
 
 /*Keep every cell of the row alive for the evaluation, when any of them has get
-magic.  pg->cells[] holds borrowed pointers for all the columns before the
-first leaf runs, and a tied cell's FETCH is perl code: if it deletes or clears
-the row (or column) the other cells live in, the next leaf read a freed SV.
-Only a row with a magical cell pays for it -- a plain frame never enters the
-loop's second half -- and the hold is a mortal reference, dropped with the
-caller's temporaries.*/
-PERL_STATIC_INLINE void flt_hold_cells(pTHX_ flt_prog *pg) {
+magic, and the row too when it is given.  pg->cells[] holds borrowed pointers
+for all the columns before the first leaf runs, and a tied cell's FETCH is perl
+code: if it deletes or clears the row (or column) the other cells live in, the
+next leaf read a freed SV; and if it empties the frame, the row a declined
+test hands the closure (flt_declines()) was freed.  Only a row with a magical
+cell pays for it -- a plain frame never enters the loop's second half -- and
+the hold is a mortal reference, dropped with the caller's temporaries.  row is
+NULL for a HoA, whose columns filter() holds for the call.*/
+PERL_STATIC_INLINE void flt_hold_cells(pTHX_ flt_prog *pg, SV *row) { // no restrict: row is perl data
 	bool magical = 0;
 	for (size_t s = 0; s < pg->nslots; s++)
 		if (pg->cells[s] && (SvFLAGS(pg->cells[s]) & SVs_GMG)) { magical = 1; break; }
 	if (!magical) return;
 	for (size_t s = 0; s < pg->nslots; s++)
 		if (pg->cells[s]) sv_2mortal(SvREFCNT_inc_simple_NN(pg->cells[s]));
+	if (row) sv_2mortal(SvREFCNT_inc_simple_NN(row));
 }
 
 /*The shared HEK behind a shared-hash-key SV (newSVpvn_share(), newSVhek() of a
@@ -15097,7 +15125,7 @@ static short int flt_row_hv(pTHX_ flt_prog *pg, HV *row) {
 		HE *e = flt_he_hek(aTHX_ row, pg->names[s], flt_sv_hek(pg->names[s]));
 		pg->cells[s] = e ? HeVAL(e) : NULL;
 	}
-	flt_hold_cells(aTHX_ pg);
+	flt_hold_cells(aTHX_ pg, (SV *)row);
 	return flt_answer(aTHX_ pg);
 }
 
@@ -15119,7 +15147,7 @@ static short int flt_row_hoa(pTHX_ flt_prog *pg, SSize_t i) {
 			pg->cells[s] = (av && i <= AvFILLp(av)) ? AvARRAY(av)[i] : NULL;
 		}
 	}
-	flt_hold_cells(aTHX_ pg);
+	flt_hold_cells(aTHX_ pg, NULL);
 	return flt_answer(aTHX_ pg);
 }
 
@@ -15189,14 +15217,10 @@ static short int flt_row_av(pTHX_ flt_prog *restrict pg, AV *row) {
 			pg->cells[s] = (j <= AvFILLp(row)) ? AvARRAY(row)[j] : NULL;
 		}
 	}
-	flt_hold_cells(aTHX_ pg);
+	flt_hold_cells(aTHX_ pg, (SV *)row);
 	return flt_answer(aTHX_ pg);
 }
 
-/*Hand back an exactly-sized array: filter() knows how many rows it kept
-before it fills anything, so no output array is ever grown, over-allocated
-or copied.  Fill AvARRAY[0 .. n-1] and call this.*/
-#define FLT_AV_FILLED(av, n) (AvFILLp(av) = (SSize_t)(n) - 1)
 
 /*One output cell: newSVsv, with the two shapes a numeric data frame is almost
 entirely made of taken directly.  sv_setsv has to look for get-magic, decide
@@ -15840,7 +15864,14 @@ Row by row, not column by column: up to 0.3216 each column was a pass over
 every kept row, so a 5-column frame visited each row hash five times, and
 those visits are where an AoH -> HoA conversion spends its time.  Each
 column's fill index moves with the row, so a croak from a tied cell's FETCH
-leaves arrays that free what they hold.*/
+leaves arrays that free what they hold.
+
+An AoH row is borrowed from the frame, and a FETCH that empties the frame or
+replaces the row frees it while its later columns are still to be read: up to
+0.3503 they were looked up in a freed hash, which a DEBUGGING perl aborts on.
+So a row that can run perl -- a tied row, or one whose cell has get magic -- is
+held in a scope of its own until its last column is read.  A plain row never
+enters one.*/
 static void flt_fill_hoa(pTHX_ HV *out, AV *order, AV *rows, AV *inav,
 		const SSize_t *restrict idx, SSize_t kept) {
 	/*no restrict on out/order/rows/inav: perl containers, which a tied cell's
@@ -15869,11 +15900,24 @@ static void flt_fill_hoa(pTHX_ HV *out, AV *order, AV *rows, AV *inav,
 			SV *rv = av_row_at(aTHX_ inav, idx[t]);
 			rh = rv ? (HV *)SvRV(rv) : NULL;
 		}
+		bool held = FALSE; //rh is held, by a scope left after its last column
+		if (rh && SvRMAGICAL((SV *)rh)) {
+			ENTER;
+			(void)sv_hold(aTHX_ (SV *)rh);
+			held = TRUE;
+		}
 		for (SSize_t j = 0; j < ncn; j++) {
 			HE *ce = rh ? flt_he_hek(aTHX_ rh, nm[j], hek[j]) : NULL;
-			AvARRAY(col[j])[t] = flt_cell_copy(aTHX_ ce ? HeVAL(ce) : NULL);
+			SV *cv = ce ? HeVAL(ce) : NULL;
+			if (!held && cv && SvGMAGICAL(cv)) {
+				ENTER;
+				(void)sv_hold(aTHX_ (SV *)rh);
+				held = TRUE;
+			}
+			AvARRAY(col[j])[t] = flt_cell_copy(aTHX_ cv);
 			AvFILLp(col[j]) = t;
 		}
+		if (held) LEAVE;
 	}
 }
 
@@ -20387,6 +20431,7 @@ static size_t lm_read_rows(pTHX_ SV *data_sv, const char *fname, char *fbuf, HV 
 			n = hv_nkeys(aTHX_ hv);
 			if (want_names) Newx(row_names, n ? n : 1, char*);
 			Newx(row_hashes, n ? n : 1, HV*);
+			AV *held = rows_holder(aTHX); //before ITER_KEEP_BEGIN, whose LEAVE would free it
 			ITER_KEEP_BEGIN(hv);
 			hv_iterinit(hv);
 			i = 0;
@@ -20401,7 +20446,7 @@ static size_t lm_read_rows(pTHX_ SV *data_sv, const char *fname, char *fbuf, HV 
 					croak("%s: Hash values must all be HashRefs (HoH)", fname);
 				}
 				if (want_names) row_names[i] = rowname_dup(aTHX_ hv_iterkeysv(entry));
-				row_hashes[i] = (HV*)SvRV(rval);
+				row_hashes[i] = (HV*)rows_hold(aTHX_ held, SvRV(rval));
 				i++;
 			}
 			ITER_KEEP_END;
@@ -20412,6 +20457,7 @@ static size_t lm_read_rows(pTHX_ SV *data_sv, const char *fname, char *fbuf, HV 
 		n = (size_t)(av_len(av) + 1);
 		if (want_names) Newx(row_names, n ? n : 1, char*);
 		Newx(row_hashes, n ? n : 1, HV*);
+		AV *held = rows_holder(aTHX);
 		for (i = 0; i < n; i++) {
 			SV **val = av_fetch(av, (SSize_t)i, 0);
 			HV  *rh;
@@ -20421,7 +20467,7 @@ static size_t lm_read_rows(pTHX_ SV *data_sv, const char *fname, char *fbuf, HV 
 				Safefree(row_names); Safefree(row_hashes); Safefree(fbuf);
 				croak("%s: Array values must be HashRefs (AoH)", fname);
 			}
-			rh = (HV*)SvRV(*val);
+			rh = (HV*)rows_hold(aTHX_ held, SvRV(*val));
 			row_hashes[i] = rh;
 			if (!want_names) continue;
 			for (k = 0; k < LM_N_ROW_NAME_KEYS; k++) {
@@ -23417,6 +23463,24 @@ alike with its default na.last = TRUE: order(c(3, NA, NaN, 1, NaN, NA)) is
 4 1 2 3 5 6 in R 4.6.1.  A NaN used to compare equal to everything, so the
 merge sort took a column holding one as already in order and left it
 unsorted.  This comparator is the string columns' only.*/
+/*Hold the cells a column sort has gathered, vals[0..i), and say whether every
+cell from here on is to be held, once cell, the next, can run perl: a tied
+cell's FETCH, which runs as it is gathered, or an object's overloaded
+comparison or stringification, which runs in the sort.  That perl can empty
+the frame or clear the column, and up to 0.3503 the sort then compared cells
+it had freed (an overloaded cell's comparison read freed strings).  A cell
+already held is held again, which costs one more mortal; a plain column never
+holds any.  No restrict: vals holds perl's SVs, and cell is one of them.*/
+static bool cs_hold_cells(pTHX_ SV **vals, size_t i, SV *cell, bool held) {
+	if (!held) {
+		if (!cell || !(SvGMAGICAL(cell) || SvAMAGIC(cell))) return FALSE;
+		for (size_t k = 0; k < i; k++)
+			if (vals[k]) sv_2mortal(SvREFCNT_inc_simple_NN(vals[k]));
+	}
+	if (cell) sv_2mortal(SvREFCNT_inc_simple_NN(cell));
+	return TRUE;
+}
+
 static int cs_col_cmp(pTHX_ void *vctx, size_t i, size_t j) {
 	cs_col_ctx *c = (cs_col_ctx *)vctx;
 	SV *av = c->vals[i];
@@ -25768,6 +25832,20 @@ dd_cell(pTHX_ dd_ctx *T, SV *c) {
 		T->buf[T->len++] = '~';
 		T->buf[T->len++] = MG_KEYSEP[0];
 	}
+}
+
+/*Hold row, the row of an AoH or AoA being read, the first time it can run
+perl, and say whether it is held: a tied row (asked with cell NULL, before its
+first fetch), or a cell with get magic, which dd_cell() runs.  That perl can
+empty the frame, which up to 0.3503 freed the row while its later cells were
+still to be read.  The hold is in a scope of its own, which the caller leaves
+after the row when this answered TRUE; a plain row never enters one.  row is
+perl data: no restrict.*/
+PERL_STATIC_INLINE bool dd_hold_row(pTHX_ SV *row, SV *cell, bool held) {
+	if (held || !row || !(SvRMAGICAL(row) || (cell && SvGMAGICAL(cell)))) return held;
+	ENTER;
+	(void)sv_hold(aTHX_ row);
+	return TRUE;
 }
 
 /*Size the group tables from the row count, which is known before the pass
@@ -32397,8 +32475,13 @@ _drop_dups_core(df, shape, subset, keep)
 			SV *rv = av_ref_at(aTHX_ src, i, SVt_PVAV);
 			AV *inner = rv ? (AV *)SvRV(rv) : NULL;
 			const size_t start = T->len;
-			for (j = 0; j < ns; j++)
-				dd_cell(aTHX_ T, av_at(aTHX_ inner, (SSize_t)T->pos[j]));
+			bool held = dd_hold_row(aTHX_ (SV *)inner, NULL, FALSE); //inner is held, by a scope left after the row: see dd_hold_row()
+			for (j = 0; j < ns; j++) {
+				SV *cell = av_at(aTHX_ inner, (SSize_t)T->pos[j]);
+				held = dd_hold_row(aTHX_ (SV *)inner, cell, held);
+				dd_cell(aTHX_ T, cell);
+			}
+			if (held) LEAVE;
 			const SSize_t g = dd_intern(aTHX_ T, start, i);
 			if (T->use_cnt) T->cnt[g]++;
 		}
@@ -32412,10 +32495,14 @@ _drop_dups_core(df, shape, subset, keep)
 			SV *rv = av_row_at(aTHX_ src, i);
 			HV *inner = rv ? (HV *)SvRV(rv) : NULL;
 			const size_t start = T->len;
+			bool held = dd_hold_row(aTHX_ (SV *)inner, NULL, FALSE); //inner is held, by a scope left after the row: see dd_hold_row()
 			for (j = 0; j < ns; j++) {
 				HE *he = inner ? hv_fetch_ent(inner, names[j], 0, 0) : NULL;
-				dd_cell(aTHX_ T, he ? HeVAL(he) : NULL);
+				SV *cell = he ? HeVAL(he) : NULL;
+				held = dd_hold_row(aTHX_ (SV *)inner, cell, held);
+				dd_cell(aTHX_ T, cell);
 			}
+			if (held) LEAVE;
 			const SSize_t g = dd_intern(aTHX_ T, start, i);
 			if (T->use_cnt) T->cnt[g]++;
 		}
@@ -32438,7 +32525,7 @@ _drop_dups_core(df, shape, subset, keep)
 			SV *cv = ce ? HeVAL(ce) : NULL;
 			if (cv) SvGETMAGIC(cv); // a tied frame's value is only fetched here
 			T->cols[j] = (cv && SvROK(cv) && SvTYPE(SvRV(cv)) == SVt_PVAV)
-			        ? (AV *)SvRV(cv) : NULL;
+			        ? (AV *)sv_hold(aTHX_ SvRV(cv)) : NULL; //held to the LEAVE below: a cell's FETCH can empty the frame
 		}
 		for (SSize_t r = 0; r < R; r++) {
 			i = keep == -1 ? R - 1 - r : r;
@@ -33683,7 +33770,10 @@ _format_nv(style, prec, x)
  # to 0.3424 summary() copied every variable whole before it filtered any, and
  # held them all at once.  Returns (\@numbers, $n_nan): a NaN is R's NA, so it
  # is counted and left out of the numbers, as summary.default() drops it from
- # its quantiles and mean and reports it as "NA's".
+ # its quantiles and mean and reports it as "NA's".  A src that is not the
+ # array or hash reference its kind names has no numbers: up to 0.3503 it was
+ # dereferenced unchecked, which a tied series whose FETCH emptied the frame
+ # reached through summary() (an undef, and a segfault).
 void
 _numeric_cells(src, kind, key)
 	SV *src
@@ -33699,6 +33789,10 @@ _numeric_cells(src, kind, key)
 	AV *out = newAV();
 	retval = sv_2mortal(newRV_noinc((SV *)out));
 	fr_key k;
+	const svtype want = (kind == 1 || kind == 3) ? SVt_PVAV : SVt_PVHV;
+	if (kind < 1 || kind > 4) croak("_numeric_cells: kind must be 1 to 4, not %" IVdf, kind);
+	if (!SvROK(src) || SvTYPE(SvRV(src)) != want) //no series, which summary() reports as all NA
+		goto done;
 	if (kind == 1 || kind == 2) fr_key_init(aTHX_ &k, key);
 	if (kind == 1 || kind == 3) {
 		AV *a = (AV *)SvRV(src);
@@ -33732,9 +33826,11 @@ _numeric_cells(src, kind, key)
 		}
 		ITER_KEEP_END;
 	}
+	done:;
 	SV *const rv = SvREFCNT_inc(retval), *const nn = newSVuv(n_nan);
 	FREETMPS;
 	LEAVE;
+	XSprePUSH; //fr_lln() calls into perl, which can move the stack: see _hoa_assign
 	EXTEND(SP, 2);
 	PUSHs(sv_2mortal(rv));
 	PUSHs(sv_2mortal(nn));
@@ -34878,6 +34974,11 @@ PPCODE:
 			}
 			ncols = c; //a tied hash may also have shrunk
 			ITER_KEEP_END;
+			/*Every column is held for the call, here, after the walk, whose
+			own scope would release it at once: a cell's FETCH while the keys
+			are read can empty the frame, and up to 0.3503 that freed the
+			columns the sort and the copy go on to read.*/
+			for (size_t k = 0; k < ncols; k++) (void)sv_hold(aTHX_ (SV *)colavs[k]);
 		}
 	}
 	if (in_shape == CS_AOA) {// AoA: validate the integer column index + measure width
@@ -34965,6 +35066,7 @@ PPCODE:
 			Newx(vals, (size_t)n, SV *);  SAVEFREEPV(vals);
 			bool found = 0;
 			unsigned short numeric = 1;
+			bool held = FALSE; //every cell from vals[0] on is held: see cs_hold_cells()
 			if (in_shape == CS_AOH) {
 				for (size_t i = 0; i < (size_t)n; i++) {
 					SV *cell = NULL;
@@ -34975,6 +35077,7 @@ PPCODE:
 						                   colname, colklen, 0);
 						if (cp && *cp) { cell = *cp; found = 1; }
 					}
+					held = cs_hold_cells(aTHX_ vals, i, cell, held);
 					/*A tied row hands back a placeholder: fetch it once into a plain
 					mortal, rather than test it unfetched or FETCH per comparison.*/
 					if (cell && SvGMAGICAL(cell)) cell = sv_mortalcopy(cell);
@@ -34995,6 +35098,7 @@ PPCODE:
 						        ? av_fetch(ra, (SSize_t)aoa_col, 0) : NULL;
 						if (cp && *cp) { cell = *cp; found = 1; }
 					}
+					held = cs_hold_cells(aTHX_ vals, i, cell, held);
 					/*fetched once, as for an AoH: a tied row's cell was tested unfetched
 					and every one read as undef, so nothing moved.  Into a copy made
 					mortal first, which sv_mortalcopy() on 5.10 and 5.12 does not do
@@ -35019,6 +35123,7 @@ PPCODE:
 				for (size_t i = 0; i < (size_t)n; i++) {
 					SV **cp = av_fetch(col, (SSize_t)i, 0);
 					SV *cell = (cp && *cp) ? *cp : NULL;
+					held = cs_hold_cells(aTHX_ vals, i, cell, held);
 					if (cell && SvGMAGICAL(cell)) { //a tied cell: see the AoA branch
 						SV *copy = sv_newmortal();
 						sv_setsv(copy, cell);
@@ -35047,7 +35152,10 @@ PPCODE:
 	FREETMPS;
 	LEAVE;
 
-	XPUSHs(sv_2mortal(result));
+	/*ST(0), not a push from SP: a comparator is perl code that can grow the
+	stack, which moves it, and up to 0.3503 this wrote the result through the
+	SP that pointed into the old one.*/
+	ST(0) = sv_2mortal(result);
 	XSRETURN(1);
 }
 
@@ -35593,9 +35701,9 @@ PPCODE:
 				for (SSize_t i = 0; i < n; i++) {
 					if (!keep[i]) continue;
 					SV *rv = av_ref_at(aTHX_ inav, i, SVt_PVAV); // NULL if a predicate emptied the frame: see the AoH branch
-					d[t++] = rv ? av_row_keep(aTHX_ rv) : newSV(0); // share row
+					d[t] = rv ? av_row_keep(aTHX_ rv) : newSV(0); // share row
+					AvFILLp(outa) = t++; // filled as it goes: the next row's get magic can die
 				}
-				FLT_AV_FILLED(outa, kept);
 			}
 			result = newRV_inc((SV*)outa);
 		} else if (out_shape == FLT_AOH) {
@@ -35615,9 +35723,27 @@ PPCODE:
 					d[t] = newRV_noinc((SV*)rowh);
 					AvFILLp(outa) = t++; // filled as it goes: a croaking FETCH below must not leak the rows
 					if (len) hv_ksplit(rowh, (IV)len);
-					for (SSize_t j = 0; j < len; j++)
-						(void)hv_store_ent(rowh, pos_key(aTHX_ ik, (size_t)j),
-							flt_cell_copy(aTHX_ av_at(aTHX_ ra, j)), 0);
+					/*A cell's get magic is perl code, which can free the row by
+					emptying the frame (up to 0.3503 the rest of the row was
+					then read from a freed array), so a row that can run perl is
+					held until its last cell is read; av_at() bounds each read
+					by the row's length as it is then.*/
+					bool held = FALSE; //ra is held, by a scope left after the row
+					if (len && SvRMAGICAL((SV *)ra)) { //a tied row's FETCH runs in av_at() itself
+						ENTER;
+						(void)sv_hold(aTHX_ (SV *)ra);
+						held = TRUE;
+					}
+					for (SSize_t j = 0; j < len; j++) {
+						SV *cv = av_at(aTHX_ ra, j);
+						if (!held && cv && SvGMAGICAL(cv)) {
+							ENTER;
+							(void)sv_hold(aTHX_ (SV *)ra);
+							held = TRUE;
+						}
+						(void)hv_store_ent(rowh, pos_key(aTHX_ ik, (size_t)j), flt_cell_copy(aTHX_ cv), 0);
+					}
+					if (held) LEAVE;
 				}
 			}
 			result = newRV_inc((SV*)outa);
@@ -35675,9 +35801,9 @@ PPCODE:
 					that went and emptied the frame behind us must not turn
 					that into a crash*/
 					SV *rv = av_row_at(aTHX_ inav, i);
-					d[t++] = rv ? av_row_keep(aTHX_ rv) : newSV(0); //share row
+					d[t] = rv ? av_row_keep(aTHX_ rv) : newSV(0); //share row
+					AvFILLp(outa) = t++; // filled as it goes: the next row's get magic can die
 				}
-				FLT_AV_FILLED(outa, kept);
 			}
 			result = newRV_inc((SV*)outa);
 		} else { // AoH -> HoA
@@ -35712,16 +35838,17 @@ ITER_KEEP_END, so the count is read in one scope and the walk runs in a second.*
 			AV *a = (AV*)SvRV(v);
 			SSize_t len = av_len(a) + 1;
 			if (len > maxrows) maxrows = len;
-			names[c] = ks; cols_av[c] = a; c++;
+			/*Each column is held for the call as it is taken, by a mortal
+			reference, which outlives the walk's scope as a hold on the save
+			stack would not: a predicate that deletes or replaces $df->{col}
+			cannot free an array this is still reading, and neither can the get
+			magic of a later column's value.  Up to 0.3503 the columns were held
+			only after the walk, and a tied value whose FETCH emptied the frame
+			freed the columns taken before it, which were then held, read and
+			released a second time.*/
+			names[c] = ks; cols_av[c] = (AV*)sv_2mortal(SvREFCNT_inc_simple_NN((SV*)a)); c++;
 		}
 		ITER_KEEP_END;
-		/*Each column is held for the call (here, after the walk, whose own scope
-		would free it at once), so a predicate that deletes or replaces
-		$df->{col} cannot free an array this is still reading.*/
-		for (U32 cc = 0; cc < c; cc++) {
-			SvREFCNT_inc_simple_void_NN((SV*)cols_av[cc]);
-			SAVEFREESV((SV*)cols_av[cc]);
-		}
 		if (prog) flt_bind_hoa(aTHX_ prog, inhv);
 		/*The closure path needs a row hash; the compiled path reads the
 		columns straight out of the frame, and builds one only for a row it
@@ -35746,33 +35873,19 @@ ITER_KEEP_END, so the count is read in one scope and the walk runs in a second.*
 				(void)hv_store_ent(out, names[cc], newRV_noinc((SV*)o), 0);
 				if (!kept) continue;
 				av_extend(o, kept - 1);
-				SV **d = AvARRAY(o);
+				SV **d = AvARRAY(o); //ours alone, and sized: nothing moves it
 				AV *sa = cols_av[cc];
-				if (SvRMAGICAL(sa)) {
-					/*Tied: the cells do not exist until FETCH has run, so
-					AvARRAY() would copy the wrong block.  av_fetch() also
-					re-derives the block each time, which is what makes it
-					safe for a FETCH that writes to the array it is reading.*/
-					for (SSize_t t = 0; t < kept; t++) {
-						SV **p = av_fetch(sa, idx[t], 0);
-						d[t] = flt_cell_copy(aTHX_ (p && *p) ? *p : NULL);
-						AvFILLp(o) = t;
-					}
-				} else {
-					SV **src = AvARRAY(sa);
-					const SSize_t srcn = AvFILLp(sa) + 1;
-					if (srcn >= maxrows) { //the usual case: no ragged tail
-						for (SSize_t t = 0; t < kept; t++) {
-							SV *v = src[idx[t]];
-							d[t] = flt_cell_copy(aTHX_ v);
-						}
-					} else {
-						for (SSize_t t = 0; t < kept; t++) {
-							const SSize_t r = idx[t];
-							d[t] = flt_cell_copy(aTHX_ (r < srcn) ? src[r] : NULL);
-						}
-					}
-					FLT_AV_FILLED(o, kept);
+				/*Each cell is found afresh, through av_at(): a tied column's
+				cells do not exist until FETCH has run, and on any column a
+				cell's get magic (run by flt_cell_copy()) is perl code that can
+				push to, shift or empty the column being read.  Up to 0.3503 a
+				plain column's block and length were read once, before the
+				loop, and a FETCH that grew the column left the rest of it
+				read from the freed block.  The fill index moves with each
+				store, so a FETCH that dies leaves o owning what it holds.*/
+				for (SSize_t t = 0; t < kept; t++) {
+					d[t] = flt_cell_copy(aTHX_ av_at(aTHX_ sa, idx[t]));
+					AvFILLp(o) = t;
 				}
 			}
 			result = newRV_inc((SV*)out);
@@ -36065,8 +36178,10 @@ one.*/
 					SAVEFREEPV(row_hv);
 					for (size_t r = 0; r < nrows; r++) {
 						SV **ep = av_fetch(a, (SSize_t)r, 0);
-						if (ep && *ep) SvGETMAGIC(*ep); // a tied frame's row is a placeholder until fetched
-						if (ep && *ep && SvROK(*ep) && SvTYPE(SvRV(*ep)) == SVt_PVHV) row_hv[r] = (HV*)SvRV(*ep);
+						SV *const rsv = ep ? *ep : NULL; //read before its get magic, which can empty the frame and the slot
+						if (rsv) SvGETMAGIC(rsv); // a tied frame's row is a placeholder until fetched
+						if (rsv && SvROK(rsv) && SvTYPE(SvRV(rsv)) == SVt_PVHV)
+							row_hv[r] = (HV*)sv_2mortal(SvREFCNT_inc_simple_NN(SvRV(rsv))); //held: see below
 					}
 				} else {
 					HV *h = (HV*)rv;
@@ -36080,11 +36195,17 @@ one.*/
 					while ((e = hv_iternext(h)) && r < nrows) {
 						SV *val = hv_iterval(h, e);
 						SvGETMAGIC(val); // a tied frame's value is only fetched here
-						if (SvROK(val) && SvTYPE(SvRV(val)) == SVt_PVHV) row_hv[r] = (HV*)SvRV(val);
+						if (SvROK(val) && SvTYPE(SvRV(val)) == SVt_PVHV)
+							row_hv[r] = (HV*)sv_2mortal(SvREFCNT_inc_simple_NN(SvRV(val))); //held: see below
 						r++;
 					}
 					ITER_KEEP_END;
 				}
+				/*Each row is held for the call as it is taken, by a mortal
+				reference (a hold on the save stack would end with the walk's
+				scope): the get magic of a later row, or of a cell, is perl code
+				that can empty the frame, and up to 0.3503 that freed the rows
+				already taken, which were then walked for their keys.*/
 				{
 					HV *seen = (HV*)sv_2mortal((SV*)newHV()); //mortal, as a tied row's NEXTKEY may croak
 					for (size_t r = 0; r < nrows; r++) {
@@ -39157,6 +39278,7 @@ SV *predict(...)
 					n = hv_nkeys(aTHX_ hv);
 					Newx(row_names,  n ? n : 1, char*); SAVEFREEPV(row_names);
 					Newx(row_hashes, n ? n : 1, HV*);   SAVEFREEPV(row_hashes);
+					AV *held = rows_holder(aTHX); //before ITER_KEEP_BEGIN, whose LEAVE would free it
 					ITER_KEEP_BEGIN(hv);
 					hv_iterinit(hv);
 					i = 0;
@@ -39176,7 +39298,7 @@ SV *predict(...)
 							croak("predict: newdata HoH value for row '%s' is not a hash-ref", SvPV_nolen(ks));
 						}
 						row_names[i]  = rowname_dup(aTHX_ hv_iterkeysv(e));
-						row_hashes[i] = (HV*)SvRV(rv);
+						row_hashes[i] = (HV*)rows_hold(aTHX_ held, SvRV(rv));
 						i++;
 					}
 					ITER_KEEP_END;
@@ -39196,13 +39318,14 @@ SV *predict(...)
 				n = (size_t)(av_len(av) + 1);
 				Newx(row_names,  n ? n : 1, char*); SAVEFREEPV(row_names);
 				Newx(row_hashes, n ? n : 1, HV*);   SAVEFREEPV(row_hashes);
+				AV *held = rows_holder(aTHX);
 				for (i = 0; i < n; i++) {
 					SV **vp = av_fetch(av, (SSize_t)i, 0);
 					HV  *rh;
 					SV **nm = NULL;
 					if (!vp || !SvROK(*vp) || SvTYPE(SvRV(*vp)) != SVt_PVHV)
 						croak("predict: AoH values must be hashrefs");
-					rh = (HV*)SvRV(*vp);
+					rh = (HV*)rows_hold(aTHX_ held, SvRV(*vp));
 					row_hashes[i] = rh;
 					for (kk = 0; kk < sizeof rn_keys / sizeof rn_keys[0]; kk++) {
 						nm = hv_fetch(rh, rn_keys[kk], (I32)strlen(rn_keys[kk]), 0);
@@ -50612,6 +50735,16 @@ CODE:
 						"row 0 has %" UVuf " cols, row %" UVuf " has %" UVuf,
 						(UV)ncols, (UV)i, (UV)row_ncols);
 				rb = SvRMAGICAL(in_row_av) ? NULL : AvARRAY(in_row_av);
+				/*A row that can run perl -- a tied row, or one with a cell
+				whose get magic runs below -- is held until its last cell is
+				read: that perl can empty the frame, which up to 0.3503 freed
+				the row while the rest of it was still being read.*/
+				bool held = FALSE; //in_row_av is held, by a scope left after the row
+				if (!rb) {
+					ENTER;
+					(void)sv_hold(aTHX_ (SV *)in_row_av);
+					held = TRUE;
+				}
 				for (size_t j = 0; j < ncols; j++) {
 					const size_t q = j * pend.tb + (i - pend.blk0);
 					SV *val;
@@ -50620,13 +50753,20 @@ CODE:
 					if (!val) { body[j][i] = newSV(0); continue; } //a hole: a fresh undef, not the read-only &PL_sv_undef
 					if (SvGMAGICAL(val)) {
 						tp_flush(aTHX_ &pend, i);
+						if (!held) {
+							ENTER;
+							(void)sv_hold(aTHX_ (SV *)in_row_av);
+							held = TRUE;
+						}
 						mg_get(val);
-						/*Perl run here can push to the very row being read,
-						which reallocs it.  Re-deriving the block is what keeps the walk off
-						a freed one; if the row was undef'd outright the block
-						is now NULL and the rest of the row falls back to the
-						guarded reader, which reads it as holes.*/
-						if (rb) rb = AvARRAY(in_row_av);
+						/*Perl run here can push to, shift, splice or undef the
+						very row being read, so the block and its length read
+						before it are stale: the rest of the row goes through
+						av_at(), which takes both afresh at every cell and reads
+						a cell past the row's end as a hole.  Up to 0.3503 the
+						block alone was re-read, and after a shift() the last
+						cell was read from one slot past its end.*/
+						rb = NULL;
 					}
 					/*A copy; see the hash branch.  The cell's get magic has
 					run above, so cf_dup() copies what it fetched, now; any
@@ -50642,6 +50782,7 @@ CODE:
 						pend.kind[q] = (unsigned char)bare;
 					}
 				}
+				if (held) LEAVE;
 			}
 			tp_flush(aTHX_ &pend, nrows - 1);
 			LEAVE;
@@ -50766,6 +50907,10 @@ _hoa_assign(df, name, code, n, cell_sv)
 		}
 		AV *out = (AV *)sv_2mortal((SV *)newAV()); //mortal until handed back, so a die in the block frees it
 		const bool whole = hoa_assign_loop(aTHX_ in, code, name, (size_t)n, NULL, out);
+		/*The block is perl code that can grow the stack, which moves it: SP is
+		found afresh from the stack's base.  Up to 0.3503 the results were
+		pushed through the SP taken on entry, into the freed old stack.*/
+		XSprePUSH;
 		EXTEND(SP, 2);
 		mPUSHi(whole ? 1 : 0);
 		PUSHs(sv_2mortal(newRV_inc((SV *)out)));

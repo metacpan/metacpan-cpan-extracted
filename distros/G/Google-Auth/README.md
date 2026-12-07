@@ -1,53 +1,87 @@
-# Google Auth Library for Perl
+# Google::Auth
 
-This is a Perl implementation of the Google Auth Library, based in part on the Ruby implementation. This library is not directly supported by Google.
+Perl implementation of the Google Auth Library for Application Default
+Credentials (ADC), Service Accounts, Compute Engine metadata, OAuth2 user
+credentials, Impersonated Credentials, Workload Identity Federation (External
+Account Credentials), and OIDC/IAP ID token verification.
 
-https://github.com/googleapis/google-auth-library-ruby/
+## Prerequisites
+
+- **Perl 5.6+**
+- **C compiler** (`gcc` or `clang`), `make`, and **OpenSSL development headers** (`libcrypto` / `openssl/evp.h`) for the XS RSA-SHA256 signing extension.
+
+### OS Package Quick-Start
+
+#### Debian / Ubuntu (`apt`)
+```bash
+sudo apt-get update
+sudo apt-get install -y perl perl-modules cpanminus gcc make libssl-dev
+```
+
+#### RHEL / Rocky Linux / Fedora (`dnf`)
+```bash
+sudo dnf install -y perl perl-core perl-App-cpanminus \
+                    perl-LWP-Protocol-https gcc make openssl-devel
+```
+
+#### macOS (`brew`)
+Install Xcode Command Line Tools (`xcode-select --install`), then:
+```bash
+brew install perl cpanm openssl@3
+```
+
+#### Windows (`choco`)
+Strawberry Perl bundles MinGW `gcc`, `gmake`, `cpanm`, and OpenSSL:
+```cmd
+choco install strawberryperl
+```
 
 ## Installation
 
-Tests depend on OpenSSL. On Debian, install with `apt-get install libssl-dev`.
-
-To build this module, run the following commands:
-
+### From CPAN
 ```bash
-apt-get install liblocal-lib-perl libdatetime-perl libssl-dev \
-        libnet-ssleay-perl gcc cpanminus libdist-zilla-perl
-dzil authordeps --missing | cpanm
-cpanm --local-lib=~/perl5 local::lib && eval $(perl -I ~/perl5/lib/perl5/ -Mlocal::lib)
-cpanm CryptX \
-      Crypt::X509 \
-      Crypt::OpenSSL::CA \
-      Throwable::Error \
-      Test::Exception \
-      Test::LWP::UserAgent \
-      Test::More \
-      JSON::XS
+cpanm Google::Auth
+```
+
+### From Source
+From the `Google-Auth/` directory:
+```bash
+cpanm --installdeps .
 perl Makefile.PL
 make
 make test
-make install
+sudo make install
+```
+*(On Windows with Strawberry Perl use `gmake`.)*
+
+## Usage
+
+```perl
+use Google::Auth::DefaultCredentials;
+
+my $creds = Google::Auth::DefaultCredentials->get_application_default(
+  scope => 'https://www.googleapis.com/auth/cloud-platform',
+);
+my $token = $creds->fetch_access_token();
 ```
 
-## Support and Documentation
+`Google::Auth` also installs the `gcloud-auth` CLI helper onto `PATH`.
 
-After installing, you can find documentation for this module with the `perldoc` command:
+## Documentation & Support
 
-```bash
-perldoc Google::Auth
-```
+- **Perldoc:** `perldoc Google::Auth`
+- **MetaCPAN:** <https://metacpan.org/release/Google-Auth>
+- **Issues:** <https://github.com/GoogleCloudPlatform/google-auth-library-perl/issues>
 
-You can also look for information at:
+## Contributing & Security
 
-- **GitHub Issue Tracker:**  
-  https://github.com/GoogleCloudPlatform/google-auth-library-perl/issues
-- **RT, CPAN's request tracker:**  
-  https://rt.cpan.org/Dist/Display.html?Name=Google-Auth
-- **MetaCPAN:**  
-  https://metacpan.org/release/Google-Auth
+- **Contributing:** See [CONTRIBUTING.md](https://github.com/GoogleCloudPlatform/google-auth-library-perl/blob/main/CONTRIBUTING.md).
+- **Security:** See [SECURITY.md](https://github.com/GoogleCloudPlatform/google-auth-library-perl/blob/main/Google-Auth/SECURITY.md) or report vulnerabilities via the [Google Vulnerability Reward Program](https://bughunters.google.com/).
 
-## License and Copyright
+## License
 
-Copyright 2020 Google LLC and contributors
+Copyright 2020-2026 Google LLC and contributors.
 
-This program is released under the Apache 2.0 license.
+This library is free software; you can redistribute it and/or modify it under
+the same terms as Perl itself (the Artistic License 1.0 or the GNU General
+Public License version 1 or later). See [LICENSE](https://github.com/GoogleCloudPlatform/google-auth-library-perl/blob/main/Google-Auth/LICENSE).

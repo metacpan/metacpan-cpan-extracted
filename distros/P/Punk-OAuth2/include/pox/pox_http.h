@@ -84,18 +84,20 @@ static SV *pox_resolve_ua(pTHX_ SV *ua, SV *c, SV **own_ua_slot) {
  * object (driven through fetch_abi->request + res_parts) or any object
  * with get/post/request returning a future (the test seam) - detected
  * once. Body/headers are built in C. Returns NULL (status still set) on
- * a transport error or a non-JSON body.
+ * a transport error or a non-JSON body, and when there is no UA or no URL
+ * to ask: Fetch reads the URL as a C string and does not expect NULL.
  *
  * headers is a hashref of scalar values; body may be NULL (GET). */
 
 static SV *pox_http_json(pTHX_ SV *ua, const char *method,
                          const char *url, HV *headers, SV *body,
                          int *status_out) {
-  int is_fetch = SvROK(ua) && sv_isobject(ua)
-              && sv_derived_from(ua, "Fetch");
+  int is_fetch;
   SV *future = NULL, *res = NULL, *bodysv = NULL;
   int status = 0;
   *status_out = 0;
+  if (!ua || !url) return NULL;
+  is_fetch = SvROK(ua) && sv_isobject(ua) && sv_derived_from(ua, "Fetch");
 
   if (is_fetch) {
     const fetch_abi *F = pox_fetch(aTHX);

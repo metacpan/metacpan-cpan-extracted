@@ -3,9 +3,17 @@ LICENSE
 MANIFEST
 Makefile.PL
 README.md
+SECURITY.md
 alienfile
+inc/NativeProbe.pm
+inc/apply-patches.pl
+inc/svg-probe.cpp
 lib/Alien/RmlUi.pm
+patches/0001-svg-render-manager.patch
+patches/0002-svg-threads.patch
+patches/README.md
 t/00-load.t
 t/01-native.t
+t/02-svg.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

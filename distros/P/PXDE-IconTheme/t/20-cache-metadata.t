@@ -1,0 +1,56 @@
+use v5.36;
+use Test::More;
+use File::Temp qw(tempdir);
+use File::Path qw(make_path);
+use lib 't/lib';
+use Fixture;
+use PXDE::IconTheme;
+my $tmp = tempdir(CLEANUP => 1);
+my ($u,$s) = ("$tmp/u","$tmp/s");
+local $ENV{HOME} = "$tmp/home";
+local $ENV{XDG_DATA_HOME} = "$tmp/data";
+local $ENV{XDG_DATA_DIRS} = "relative:$tmp/sys:/usr/share";
+is_deeply([PXDE::IconTheme->default_paths],
+    ["$tmp/home/.icons","$tmp/data/icons","$tmp/sys/icons","/usr/share/icons","/usr/share/pixmaps"], 'XDG paths and invalid relative entry');
+local $ENV{XDG_DATA_HOME} = '';
+local $ENV{XDG_DATA_DIRS} = '';
+is_deeply([PXDE::IconTheme->default_paths],
+    ["$tmp/home/.icons","$tmp/home/.local/share/icons","/usr/local/share/icons","/usr/share/icons","/usr/share/pixmaps"], 'XDG defaults');
+my @dirs = (['32/apps', "Size=32\nType=Fixed"], ['bad', "Size=0"], ['wrong', "Size=32\nType=Unknown"],
+    ['../escape', "Size=32"], ['badscale', "Size=32\nScale=0"], ['range', "Size=32\nType=Scalable\nMinSize=64"]);
+index_file($s, 'Theme', \@dirs);
+my $theme = PXDE::IconTheme->new(theme => 'Theme', paths => [$u,$s]);
+is(scalar $theme->theme_info->{directories}->@*, 1, 'invalid directories skipped');
+my $sys = icon($s, 'Theme', '32/apps', 'cached');
+is($theme->lookup('cached', size => 32), $sys, 'initial hit');
+my $user = icon($u, 'Theme', '32/apps', 'cached');
+is($theme->lookup('cached', size => 32), $sys, 'positive cache');
+ok(!defined($theme->lookup('new', size => 32)), 'initial miss');
+my $new = icon($u, 'Theme', '32/apps', 'new');
+ok(!defined($theme->lookup('new', size => 32)), 'negative cache');
+$theme->invalidate;
+is($theme->lookup('new', size => 32), $new, 'invalidate clears misses');
+is($theme->lookup('cached', size => 32), $user, 'invalidate clears hits');
+unlink $user;
+$theme->invalidate;
+is($theme->lookup('cached', size => 32), $sys, 'removed user override');
+# Exercise the real freshness check without sleeping five seconds.
+my $auto = icon($s, 'Theme', '32/apps', 'auto');
+ok(!defined($theme->lookup('late', size => 32)), 'miss before top-level touch');
+my $late = icon($s, 'Theme', '32/apps', 'late');
+utime 1, 1, "$s/Theme" or die $!;
+$theme->{last_check} -= 6;
+is($theme->lookup('late', size => 32), $late, 'on-demand mtime check invalidates cache');
+write_file("$u/Theme/index.theme", "[Other]\nName=wrong\n");
+$theme->invalidate;
+ok(!defined($theme->theme_info), 'malformed first index not silently replaced');
+ok(!defined($theme->lookup('cached', size => 32)), 'broken theme not used');
+write_file("$u/Broken/index.theme", "[Icon Theme]\nName=broken\nDirectories=32\n");
+ok(!defined($theme->theme_info('Broken')), 'missing required comment');
+write_file("$u/Bytes/index.theme", "[Icon Theme]\nName=\xff\nComment=x\nDirectories=32\n");
+ok(!defined($theme->theme_info('Bytes')), 'invalid UTF-8');
+eval { PXDE::IconTheme->new(paths => ['relative']) };
+like($@, qr/absolute/, 'invalid paths rejected');
+eval { $theme->lookup('app', scale => 0) };
+like($@, qr/positive/, 'invalid scale rejected');
+done_testing;

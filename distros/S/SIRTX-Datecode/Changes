@@ -1,3 +1,9 @@
+v0.08  2026-12-06Z
+    - Added initial time part support
+    - Updated dependencies
+    - Added more tests
+    - Fixed parsing of epoch values
+
 v0.07  2026-01-29Z
     - Added round-trip tests
     - Fixed ISO iso8601 parsing when month is not given

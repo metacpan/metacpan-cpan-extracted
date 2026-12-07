@@ -6,7 +6,7 @@ use warnings;
 use Carp qw(croak);
 use Exporter 'import';
 
-our $VERSION = '0.012';
+our $VERSION = '0.013';
 
 our @EXPORT = qw(
     rprotobuf

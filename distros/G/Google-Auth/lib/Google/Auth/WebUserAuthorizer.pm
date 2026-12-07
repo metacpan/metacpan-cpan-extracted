@@ -256,6 +256,6 @@ C.J. Collier E<lt>cjac@google.comE<gt>
 
 Copyright (c) 2026 Google LLC and contributors.
 
-Licensed under the Apache License, Version 2.0.
+This library is free software; you can redistribute it and/or modify it under the same terms as Perl itself.
 
 =cut

@@ -27,11 +27,12 @@ my %WriteMakefileArgs = (
     "URI" => "1.5"
   },
   "TEST_REQUIRES" => {
+    "DBD::SQLite" => "1.72",
     "Test::Exception" => "0.30",
     "Test::More" => "1.3",
     "Test::Warn" => "0.30"
   },
-  "VERSION" => "v0.17",
+  "VERSION" => "v0.18.03",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -40,6 +41,7 @@ my %WriteMakefileArgs = (
 
 my %FallbackPrereqs = (
   "Carp" => "1.35",
+  "DBD::SQLite" => "1.72",
   "DBI" => "1.643",
   "Data::Identifier" => "0.36.0",
   "Data::URIID" => "0.20.0",

@@ -7,7 +7,6 @@ use Moo;
 extends 'Google::Auth::Credentials';
 
 use JSON::PP;
-use LWP::UserAgent;
 use Google::Auth;
 use Google::Auth::Exceptions;
 use Google::Auth::RetryHelper;
@@ -62,12 +61,8 @@ has scope => (
 );
 
 has ua => (
-  is      => 'ro',
-  default => sub {
-    my $ua = LWP::UserAgent->new(timeout => 10);
-    $ua->env_proxy;
-    return $ua;
-  },
+  is       => 'ro',
+  required => 0,
 );
 
 around BUILDARGS => sub {
@@ -246,6 +241,6 @@ C.J. Collier E<lt>cjac@google.comE<gt>
 
 Copyright (c) 2026 Google LLC and contributors.
 
-Licensed under the Apache License, Version 2.0.
+This library is free software; you can redistribute it and/or modify it under the same terms as Perl itself.
 
 =cut

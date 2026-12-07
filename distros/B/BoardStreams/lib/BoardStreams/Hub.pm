@@ -29,7 +29,7 @@ END {
 # browsers over WebSockets, and keeps channel state and events in
 # PostgreSQL so that they survive disconnections and restarts.
 class BoardStreams::Hub {
-    our $VERSION = "v0.0.61";
+    our $VERSION = "v0.0.62";
 
     use Future::AsyncAwait future_class => "Mojo::Promise";
     use Mojo::IOLoop;

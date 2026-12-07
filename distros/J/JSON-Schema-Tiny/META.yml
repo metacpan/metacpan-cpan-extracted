@@ -4,6 +4,7 @@ author:
   - 'Karen Etheridge <ether@cpan.org>'
 build_requires:
   List::Util: '1.50'
+  Math::BigInt: '1.999701'
   Test2::V0: '0'
   Test2::Warnings: '0'
   Test::Deep: '0'
@@ -35,9 +36,11 @@ no_index:
 provides:
   JSON::Schema::Tiny:
     file: lib/JSON/Schema/Tiny.pm
-    version: '0.036'
+    version: '0.037'
 requires:
   Feature::Compat::Try: '0'
+  Math::BigFloat: '0'
+  Math::BigInt: '1.999701'
   Mojolicious: '7.23'
   builtin::compat: '0.003003'
   experimental: '0.026'
@@ -48,7 +51,7 @@ resources:
   bugtracker: https://github.com/karenetheridge/JSON-Schema-Tiny/issues
   homepage: https://github.com/karenetheridge/JSON-Schema-Tiny
   repository: https://github.com/karenetheridge/JSON-Schema-Tiny.git
-version: '0.036'
+version: '0.037'
 x_Dist_Zilla:
   perl:
     version: '5.045005'
@@ -721,7 +724,7 @@ x_Dist_Zilla:
           branch: ~
           changelog: Changes
           signed: 0
-          tag: v0.036
+          tag: v0.037
           tag_format: v%V
           tag_message: v%v%t%n%n%c
         Dist::Zilla::Role::Git::Repo:
@@ -860,7 +863,6 @@ x_Dist_Zilla:
           copy_to:
             - develop.requires
           modules:
-            - autovivification
             - strictures
           modules_from_features: ~
           to_relationship: none
@@ -880,8 +882,6 @@ x_Dist_Zilla:
             - IO::Handle
             - IPC::Open3
             - JSON::PP
-            - Math::BigFloat
-            - Math::BigInt
             - Module::Metadata
             - Mojo::File
             - Mojo::JSON

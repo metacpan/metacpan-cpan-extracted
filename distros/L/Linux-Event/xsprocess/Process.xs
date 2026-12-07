@@ -166,7 +166,7 @@ MODULE = Linux::Event::Kernel::Process    PACKAGE = Linux::Event::Kernel::Proces
 PROTOTYPES: DISABLE
 
 SV *
-_spawn(command, environment, cwd, stdin_fd, stdout_fd, stderr_fd, close_fds)
+_spawn(command, environment, cwd, stdin_fd, stdout_fd, stderr_fd, close_fds, unblock_signals)
     SV *command
     SV *environment
     SV *cwd
@@ -174,12 +174,16 @@ _spawn(command, environment, cwd, stdin_fd, stdout_fd, stderr_fd, close_fds)
     int stdout_fd
     int stderr_fd
     SV *close_fds
+    SV *unblock_signals
   PREINIT:
     char **argv = NULL;
     char **envp = NULL;
     const char *cwd_bytes = NULL;
     STRLEN cwd_length = 0;
     posix_spawn_file_actions_t actions;
+    posix_spawnattr_t attrs;
+    sigset_t child_mask;
+    int attrs_ready = 0;
     int actions_ready = 0;
     int error = 0;
     pid_t pid = -1;
@@ -262,9 +266,34 @@ _spawn(command, environment, cwd, stdin_fd, stdout_fd, stderr_fd, close_fds)
         if (fd > STDERR_FILENO && previous == index)
             error = posix_spawn_file_actions_addclose(&actions, fd);
     }
+    if (!error) {
+        AV *signals;
+        if (!SvROK(unblock_signals) || SvTYPE(SvRV(unblock_signals)) != SVt_PVAV) {
+            error = EINVAL;
+        } else if (av_len(signals = (AV *)SvRV(unblock_signals)) >= 0) {
+            /* Read the calling thread's mask without changing it. Only
+             * the child receives the adjusted mask through spawn attrs. */
+            error = pthread_sigmask(SIG_SETMASK, NULL, &child_mask);
+            for (index = 0; !error && index <= av_len(signals); index++) {
+                SV **item = av_fetch(signals, index, 0);
+                if (!item || !SvOK(*item) || SvROK(*item)) {
+                    error = EINVAL;
+                    break;
+                }
+                if (sigdelset(&child_mask, (int)SvIV(*item)) < 0)
+                    error = errno;
+            }
+            if (!error) error = posix_spawnattr_init(&attrs);
+            if (!error) attrs_ready = 1;
+            if (!error) error = posix_spawnattr_setsigmask(&attrs, &child_mask);
+            if (!error) error = posix_spawnattr_setflags(&attrs, POSIX_SPAWN_SETSIGMASK);
+        }
+    }
     if (!error)
-        error = posix_spawnp(&pid, argv[0], &actions, NULL, argv,
-            envp ? envp : environ);
+        error = posix_spawnp(&pid, argv[0], &actions,
+            attrs_ready ? &attrs : NULL, argv, envp ? envp : environ);
+    if (attrs_ready)
+        posix_spawnattr_destroy(&attrs);
     if (actions_ready)
         posix_spawn_file_actions_destroy(&actions);
     if (safe_stdin >= 0) close(safe_stdin);

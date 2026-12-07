@@ -1,4 +1,6 @@
 use common::sense;
+use AnyEvent::MCP ();
+use Types::Serialiser ();
 # the HTTP child uses a private loopback listener.
 BEGIN { delete $ENV{http_proxy} }
 use Test::More;
@@ -13,7 +15,6 @@ use AnyEvent::MCP::Client::JSONL ();
 use File::Temp ();
 use File::Path ();
 use IO::Socket::INET ();
-use JSON::XS ();
 use Time::HiRes ();
 
 my $dir = File::Temp::tempdir (CLEANUP => 1);
@@ -27,11 +28,11 @@ sub write_file {
 }
 write_file $helper, "#!$^X\n" . q{
 use common::sense;
-use JSON::XS ();
+use JSON::PP ();
 local $/;
-my $request = JSON::XS::decode_json <STDIN>;
+my $request = JSON::PP::decode_json <STDIN>;
 open my $log, ">>", "$ENV{MCP_TEST_FORM_DIR}/requests" or die $!;
-print {$log} JSON::XS::encode_json ($request), "\n";
+print {$log} JSON::PP::encode_json ($request), "\n";
 close $log;
 if ($request->{message} =~ /Wait for cancellation/) {
    open my $pid, ">", "$ENV{MCP_TEST_FORM_DIR}/waiting-pid" or die $!;
@@ -45,9 +46,9 @@ print scalar <$reply>;
 chmod 0700, $helper or die $!;
 write_file "$dir/anyevent-mcp-form-elicitation", "#!$^X\n" . q{
 use common::sense;
-use JSON::XS ();
+use JSON::PP ();
 open my $log, ">>", "$ENV{MCP_TEST_FORM_DIR}/modes" or die $!;
-print {$log} JSON::XS::encode_json (\@ARGV), "\n";
+print {$log} JSON::PP::encode_json (\@ARGV), "\n";
 close $log or die $!;
 exec $^X, "$ENV{MCP_TEST_FORM_DIR}/form-helper";
 die "exec: $!";
@@ -76,7 +77,7 @@ sub question {
 }
 sub requests {
    open my $fh, "<", "$dir/requests" or die $!;
-   my @requests = map JSON::XS::decode_json ($_), <$fh>;
+   my @requests = map AnyEvent::MCP::decode_json ($_), <$fh>;
    close $fh;
    @requests
 }
@@ -119,13 +120,13 @@ my ($form_ok, $form_result) = wait_for (sub {
 });
 ok $form_ok, "generic local form works for a legacy client";
 is_deeply $form_result->{structuredContent},
-   { action => "accept", content => { enabled => JSON::XS::true, count => 2 } },
+   { action => "accept", content => { enabled => Types::Serialiser::true, count => 2 } },
    "local form returns standard typed response";
 my @form_requests = requests;
 is_deeply $form_requests[-1], { mode => "form", %$form_args },
    "generic parameters reach the helper unchanged";
 for my $action (qw(decline cancel)) {
-   write_file "$dir/reply", JSON::XS::encode_json { action => $action };
+   write_file "$dir/reply", AnyEvent::MCP::encode_json { action => $action };
    ($form_ok, $form_result) = wait_for (sub {
       $client->call ("ask-form", $form_args, $_[0])
    });
@@ -182,14 +183,14 @@ for my $case (
    $client->close;
 }
 
-for my $mode (qw(tty yad)) {
+for my $mode (qw(tty tk ansi xterm-ansi)) {
    local $env{PERL_ANYEVENT_MCP_ELICITATION_HELPER} = "$dir/not-a-custom-helper";
    for my $through_broker (0, 1) {
       $client = $through_broker ? broker ($mode, {}) : standalone ($mode, {});
       $result = question $client, $through_broker ? "questions.ask-user" : "ask-user";
       is $result->{structuredContent}{answer}, "Keep", "$mode works through the selected built-in form helper";
       open my $log, "<", "$dir/modes" or die $!;
-      my @modes = map JSON::XS::decode_json ($_), <$log>;
+      my @modes = map AnyEvent::MCP::decode_json ($_), <$log>;
       close $log;
       is_deeply $modes[-1], ["--$mode"], "$mode is forced without consulting the custom helper";
       $client->close;

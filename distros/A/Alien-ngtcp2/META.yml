@@ -34,7 +34,7 @@ no_index:
 provides:
   Alien::ngtcp2:
     file: lib/Alien/ngtcp2.pm
-    version: '0.03'
+    version: '0.04'
 requires:
   Alien::Base: '2.84'
   Alien::Build: '0.25'
@@ -43,7 +43,7 @@ resources:
   bugtracker: https://github.com/haxmeister/perl-Alien-ngtcp2/issues
   homepage: https://github.com/haxmeister/perl-Alien-ngtcp2
   repository: https://github.com/haxmeister/perl-Alien-ngtcp2.git
-version: '0.03'
+version: '0.04'
 x_alienfile:
   generated_by: 'Alien::Build::MM version 2.84'
   requires:

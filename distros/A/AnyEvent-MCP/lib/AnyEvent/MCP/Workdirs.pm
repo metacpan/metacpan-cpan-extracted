@@ -59,11 +59,10 @@ package AnyEvent::MCP::Workdirs;
 
 use common::sense;
 use AnyEvent::MCP ();
-use JSON::XS ();
 
 our @ISA = qw(AnyEvent::MCP::Base);
 
-my $json = JSON::XS->new->utf8->canonical->pretty;
+my $json = AnyEvent::MCP::json->utf8->canonical->pretty;
 
 sub _read {
    my ($self, $lock) = @_;

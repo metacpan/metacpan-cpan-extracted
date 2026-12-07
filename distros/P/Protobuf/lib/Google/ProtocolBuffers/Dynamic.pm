@@ -7,7 +7,7 @@ use Protobuf::DescriptorPool;
 use File::Basename qw(dirname basename);
 use File::Temp qw(tempfile);
 
-our $VERSION = '0.142';
+our $VERSION = '0.145';
 
 sub new {
     my ($class, %opts) = @_;
@@ -254,6 +254,6 @@ C.J. Collier E<lt>cjac@colliertech.orgE<gt>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright 2026 Google LLC. Apache License, Version 2.0.
+Copyright 2026 Google LLC. This library is free software; you can redistribute it and/or modify it under the same terms as Perl itself.
 
 =cut

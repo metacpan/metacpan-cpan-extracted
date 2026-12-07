@@ -160,7 +160,6 @@ L<AnyEvent::MCP::Server::Simple/COMMON COMMAND-LINE OPTIONS>.
 
 use common::sense;
 
-use JSON::XS ();
 use Time::HiRes qw(time);
 use Digest::SHA qw(hmac_sha256 hmac_sha256_hex sha256_hex);
 use MIME::Base64 ();
@@ -219,8 +218,8 @@ if ($options->{tokens}) {
 
 my %connect_token = map { $_ => 1 } @{$http{connect_tokens}};
 
-my $json = JSON::XS->new->utf8->max_depth (64);
-my $log_json = JSON::XS->new->allow_nonref;
+my $json = AnyEvent::MCP::json->utf8->max_depth (64);
+my $log_json = AnyEvent::MCP::json->allow_nonref;
 my $keys_file = ($ENV{XDG_CONFIG_HOME} || "$ENV{HOME}/.config") . "/anyevent-mcp/sctl-$name-keys.json";
 my $cache_file = ($ENV{XDG_CACHE_HOME} || "$ENV{HOME}/.cache") . "/anyevent-mcp/sctl-protocol.json";
 my $keys = -f $keys_file ? $json->decode (AnyEvent::MCP::utf8enc (AnyEvent::MCP::file_load ($keys_file))) : {};
@@ -609,7 +608,7 @@ sub choose_peer {
 sub permission {
    my ($req, $peer, $method, $input) = @_;
    my $id = key_id ($peer);
-   my $payload = JSON::XS->new->canonical->encode ($input);
+   my $payload = AnyEvent::MCP::json->canonical->encode ($input);
    my $digest = sha256_hex (AnyEvent::MCP::utf8enc ($payload));
    $req->require_permission ({
       tool => $req->{tool}, action => "call",
@@ -715,7 +714,7 @@ my $permissions = AnyEvent::MCP::Server::Permissions->new (
 my $tools = AnyEvent::MCP::Server::Toolset->new;
 
 $tools->tool (list => "List connected ScriptCat/sctl Browser instances (sctl or VSCode protocol). Set methods=true for native sctl methods.",
-   { type => "object", properties => { methods => { type => "boolean" } }, additionalProperties => JSON::XS::false },
+   { type => "object", properties => { methods => { type => "boolean" } }, additionalProperties => \0 },
    readonly => 1, closedworld => 1,
    sub {
       my ($req, $args) = @_;
@@ -738,8 +737,8 @@ $tools->tool (list => "List connected ScriptCat/sctl Browser instances (sctl or 
 $tools->tool (search => "Search live native sctl methods by substring; show schemas with details=true. VSCode connections support only push.",
    { type => "object", properties => {
       query => { type => "string", default => "" },
-      details => { type => "boolean", default => JSON::XS::false },
-   }, additionalProperties => JSON::XS::false },
+      details => { type => "boolean", default => \0 },
+   }, additionalProperties => \0 },
    readonly => 1, closedworld => 1,
    sub {
       my ($req, $args) = @_;
@@ -769,7 +768,7 @@ $tools->tool (call => "Call one advertised sctl method on a connected extension.
       instance => { type => "string", description => "Extension name or instance ID prefix; optional when unambiguous" },
       input => { type => "object", default => {} },
       timeout => { type => "number", minimum => 1, maximum => 300, default => 60 },
-   }, required => ["method"], additionalProperties => JSON::XS::false },
+   }, required => ["method"], additionalProperties => \0 },
    sub {
       my ($req, $args) = @_;
       my $method = $args->{method};
@@ -802,7 +801,7 @@ $tools->tool (push => "Install or update full userscript source on a VSCode-conn
       instance => { type => "string", description => "VSCode instance name; optional when only one is connected" },
       uri      => { type => "string", minLength => 1, description => "Stable script URI (need not exist)" },
       script   => { type => "string", minLength => 1, description => "Complete userscript source" },
-   }, required => [qw(uri script)], additionalProperties => JSON::XS::false },
+   }, required => [qw(uri script)], additionalProperties => \0 },
    sub {
       my ($req, $args) = @_;
       my @peers = grep $_->{kind} eq "vscode" && (!defined $args->{instance} || $_->{name} eq $args->{instance}), values %online;
@@ -846,12 +845,12 @@ $tools->tool (push => "Install or update full userscript source on a VSCode-conn
 
       send_message $peer, { action => "onchange", data => { uri => $uri, script => $script } };
       mcp_log peer_label ($peer) . ": pushed " . log_preview ($uri) . " (" . length ($script) . " chars)";
-      $req->result ({ sent => JSON::XS::true });
+      $req->result ({ sent => \1 });
    },
 );
 
 $tools->tool (pair => "Pair native sctl (two-minute code). VSCode uses the existing connect URL instead.",
-   { type => "object", properties => {}, additionalProperties => JSON::XS::false },
+   { type => "object", properties => {}, additionalProperties => \0 },
    sub {
       my ($req, $args) = @_;
       $req->require_permission ({

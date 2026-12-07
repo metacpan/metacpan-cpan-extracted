@@ -1,4 +1,5 @@
 use common::sense;
+use Types::Serialiser ();
 use Test::More;
 use AnyEvent ();
 use AnyEvent::MCP::Client::JSONL ();
@@ -58,7 +59,7 @@ is $first->{resultType}, "input_required", "initial call requests human input";
 like $first->{requestState}, qr/\Aae-mcp-question:[0-9a-f]{64}\z/,
    "continuation uses unpredictable token";
 my $prompt = $first->{inputRequests}{question};
-is $prompt->{method}, "elicitation/create", "native MCP elicitation, not YAD";
+is $prompt->{method}, "elicitation/create", "native MCP elicitation, not a local dialog";
 is $prompt->{params}{mode}, "form", "uses form elicitation";
 is_deeply $prompt->{params}{requestedSchema}{properties}{choice}{enum},
    ["Keep existing", "Create new"], "choice values come from the supplied labels";
@@ -144,7 +145,7 @@ is $work_resumed->{structuredContent}{answer}, "Keep existing",
    "ask-user continuation ignores mutable request metadata, preserving original choice";
 
 my $old = call ($args, {}, {}, 1);
-ok $old->{isError}, "legacy clients receive a clear error rather than YAD";
+ok $old->{isError}, "legacy clients receive a clear error rather than a local dialog";
 my $duplicate = call ({ question => "Pick one", options => [
    { label => "Same" }, { label => "Same" },
 ] });
@@ -155,13 +156,13 @@ my $form_args = {
    requestedSchema => {
       type => "object", required => ["enabled", "count", "note"],
       properties => {
-         enabled => { type => "boolean", default => JSON::XS::false },
+         enabled => { type => "boolean", default => Types::Serialiser::false },
          count   => { type => "integer", minimum => 1, maximum => 10 },
          note    => { type => "string", title => "Notes" },
       },
    },
 };
-my $form_content = { enabled => JSON::XS::true, count => 3, note => "\x{03c0}\nsecond line" };
+my $form_content = { enabled => Types::Serialiser::true, count => 3, note => "\x{03c0}\nsecond line" };
 sub form_call {
    my ($args, $extra, $caps, $legacy) = @_;
 

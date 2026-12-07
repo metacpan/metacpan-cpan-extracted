@@ -15,7 +15,7 @@ use Carp;
 
 use Lingua::famibeib::Word;
 
-our $VERSION = v0.08;
+our $VERSION = v0.09;
 
 use parent 'Data::Identifier::Interface::Subobjects';
 
@@ -74,7 +74,7 @@ Lingua::famibeib::Fragment - module to interact with the famibeib fragments
 
 =head1 VERSION
 
-version v0.08
+version v0.09
 
 =head1 SYNOPSIS
 

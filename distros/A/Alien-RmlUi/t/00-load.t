@@ -15,11 +15,14 @@ if ((Alien::RmlUi->runtime_prop->{discovery} // '') eq 'cmake') {
     unlike($libs, qr/--dependency-file|CMakeFiles\//,
         'no temporary CMake probe paths in linker flags');
 }
-if (Alien::RmlUi->runtime_prop->{freetype_prefix}) {
-    require Alien::FreeType;
-    my $prefix = Alien::FreeType->dist_dir;
-    ok(index($cflags, "$prefix/") >= 0, 'bundled FreeType headers follow dependency prefix');
-    ok(index($libs, "$prefix/") >= 0, 'bundled FreeType libraries follow dependency prefix');
+for my $dep (['Alien::FreeType', 'freetype_prefix'], ['Alien::LunaSVG', 'lunasvg_prefix']) {
+    my ($module, $key) = @$dep;
+    next unless Alien::RmlUi->runtime_prop->{$key};
+    (my $file = "$module.pm") =~ s{::}{/}g;
+    require $file;
+    my $prefix = $module->dist_dir;
+    ok(index($cflags, "$prefix/") >= 0, "$module headers follow dependency prefix");
+    ok(index($libs, "$prefix/") >= 0, "$module libraries follow dependency prefix");
 }
 diag 'cflags: ' . $cflags;
 diag 'libs: ' . $libs;

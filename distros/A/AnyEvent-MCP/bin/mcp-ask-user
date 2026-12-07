@@ -14,7 +14,7 @@ mcp-ask-user - ask the human questions through MCP
 C<mcp-ask-user> lets an assistant ask you a question when it needs
 clarification or a choice before continuing. C<ask-user> asks one question;
 C<ask-form> accepts a generic MCP form schema. By default, a local helper
-displays the form using YAD or a terminal and returns your answer to the
+displays the form using the local form helper and returns your answer to the
 caller. C<--ask mcp> uses your MCP
 client's form interface instead.
 
@@ -43,7 +43,7 @@ the assistant to call C<ask-user> with these arguments:
 
 The helper displays a question and returns the chosen or typed answer.
 By default its dialog appears B<on the server machine>, not necessarily
-where you are using the MCP client. It needs YAD or a usable C</dev/tty>.
+where you are using the MCP client. It needs a usable display or terminal.
 For a remote or headless server, C<--ask mcp> works only if the MCP
 client supports form elicitation; otherwise configure a local helper.
 
@@ -159,10 +159,11 @@ HTTP is the default transport. The following shared switch controls form prompti
 =item --ask MODE
 
 Choose human prompting mode: C<helper> (default standalone), C<tty>,
-C<yad>, C<mcp>, C<auto> or C<none>. C<helper> launches
+C<tk>, C<ansi>, C<xterm-ansi>, C<mcp>, C<auto> or C<none>. C<helper> launches
 C<anyevent-mcp-form-elicitation> or
-C<PERL_ANYEVENT_MCP_ELICITATION_HELPER>; C<tty>/C<yad> force that local
-interface without fallback. C<mcp> asks client; C<auto> uses client
+C<PERL_ANYEVENT_MCP_ELICITATION_HELPER>. C<tty>, C<tk>, C<ansi> and
+C<xterm-ansi> force the corresponding built-in interface without fallback.
+C<mcp> asks client; C<auto> uses client
 forms when advertised, otherwise local helper; C<none> automatically
 declines. Declines never retry
 via another interface. Explicit C<--ask> overrides inherited
@@ -176,7 +177,6 @@ native forms require C<--ask helper>.
 
 use common::sense;
 
-use JSON::XS ();
 
 use AnyEvent ();
 use AnyEvent::MCP ();
@@ -197,7 +197,7 @@ my $options = mcp_getoptions
 my $ask_mode = delete $options->{ask};
 $ask_mode //= $ENV{PERL_ANYEVENT_MCP_MULTIBROKER_PROTOCOL} eq "stdio"
    ? "mcp" : $ENV{PERL_ANYEVENT_MCP_PERMISSION_ASK} || "helper";
-$ask_mode =~ /\A(?:helper|tty|yad|auto|mcp|none)\z/ or die "--ask must be helper, tty, yad, auto, mcp, or none\n";
+$ask_mode =~ /\A(?:helper|tty|tk|ansi|xterm-ansi|auto|mcp|none)\z/ or die "--ask must be helper, tty, tk, ansi, xterm-ansi, auto, mcp, or none\n";
 
 my %pending;
 
@@ -209,7 +209,7 @@ sub _call {
    # _meta is per-request context, not stable operation identity: retries can
    # carry different client capabilities, progress tokens and clientInfo.
    # bind the one-use token to the protocol version and semantic parameters.
-   JSON::XS->new->canonical->encode ([$req->{protocol_version}, $req->{method}, \%params])
+   AnyEvent::MCP::json->canonical->encode ([$req->{protocol_version}, $req->{method}, \%params])
 }
 
 sub answer_question {
@@ -264,9 +264,9 @@ sub elicit_form {
       && ref $caps eq "HASH" && ref $caps->{elicitation} eq "HASH"
       && (!keys %{$caps->{elicitation}} || ref $caps->{elicitation}{form} eq "HASH");
 
-   if ($ask_mode =~ /\A(?:helper|tty|yad)\z/ || $ask_mode eq "auto" && !$native) {
+   if ($ask_mode =~ /\A(?:helper|tty|tk|ansi|xterm-ansi)\z/ || $ask_mode eq "auto" && !$native) {
       my $job = AnyEvent::MCP::Helper->new (
-         helper => $ask_mode eq "tty" || $ask_mode eq "yad"
+         helper => $ask_mode =~ /\A(?:tty|tk|ansi|xterm-ansi)\z/
             ? ["anyevent-mcp-form-elicitation", "--$ask_mode"]
             : $ENV{PERL_ANYEVENT_MCP_ELICITATION_HELPER} || "anyevent-mcp-form-elicitation",
          timeout => 1800,
@@ -423,7 +423,7 @@ mcp_tool ask_form =>
    {
       type                 => "object",
       required             => ["message", "requestedSchema"],
-      additionalProperties => JSON::XS::false,
+      additionalProperties => \0,
       properties           => {
          message => {
             type        => "string",

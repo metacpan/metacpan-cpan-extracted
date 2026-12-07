@@ -297,6 +297,7 @@ t/merge.R.pandas.R
 t/merge.R.pandas.py
 t/merge.R.pandas.t
 t/merge.t
+t/mid_read.overload_callback.t
 t/min.max.signed_zero.t
 t/min.max.sum.ListUtil.t
 t/minmax.nan.R.t
@@ -477,6 +478,7 @@ t/tied_cell.filter_clears_row.t
 t/tied_cell.free_mid_read.t
 t/tied_cell.magic_order.t
 t/tied_cell.mutation.t
+t/tied_cell.reshape_mid_copy.t
 t/transpose.t
 t/tukey.t
 t/tukey_aov_prcomp.R.R

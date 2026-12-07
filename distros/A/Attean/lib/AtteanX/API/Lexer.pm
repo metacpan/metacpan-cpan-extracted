@@ -7,7 +7,7 @@ AtteanX::API::Lexer - Role defining common functionality for lexers.
 
 =head1 VERSION
 
-This document describes AtteanX::API::Lexer version 0.041
+This document describes AtteanX::API::Lexer version 0.042
 
 =head1 DESCRIPTION
 
@@ -41,7 +41,7 @@ of characters, constant strings, and fixed-length buffers.
 
 =cut
 
-package AtteanX::API::Lexer 0.041 {
+package AtteanX::API::Lexer 0.042 {
 	use strict;
 	use Types::Standard qw(FileHandle Ref Str Int ArrayRef HashRef ConsumerOf InstanceOf);
 
@@ -158,7 +158,8 @@ Throw an error if C<< $word >> is not at the start of the buffer.
 		my $cols	= length($word) - $lastnl - 1;
 		$self->{line}	+= $lines;
 		if ($lines) {
-			$self->{column}	= $cols;
+			# columns are 1-based, so the first character after the last newline is col 1
+			$self->{column}	= 1 + $cols;
 		} else {
 			$self->{column}	+= $cols;
 		}
@@ -186,7 +187,8 @@ Consume and return C<< $length >> characters  from the start of the buffer.
 		my $cols	= length($word) - $lastnl - 1;
 		$self->{line}	+= $lines;
 		if ($lines) {
-			$self->{column}	= $cols;
+			# columns are 1-based, so the first character after the last newline is col 1
+			$self->{column}	= 1 + $cols;
 		} else {
 			$self->{column}	+= $cols;
 		}

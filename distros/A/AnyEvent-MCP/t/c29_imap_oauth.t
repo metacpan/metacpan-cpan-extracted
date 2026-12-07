@@ -1,4 +1,5 @@
 use common::sense;
+use AnyEvent::MCP ();
 use Test::More;
 use File::Temp qw(tempdir);
 use MIME::Base64 ();
@@ -178,7 +179,7 @@ my @requests;
          my $cb = pop @args;
          my %args = @args;
          $body = $args{body};
-         $args{on_body}->(JSON::XS::encode_json ({
+         $args{on_body}->(AnyEvent::MCP::encode_json ({
             access_token => "unicode-access", refresh_token => $rotated, token_type => "Bearer",
          }), { Status => 200 });
          $cb->(undef, { Status => 200 });

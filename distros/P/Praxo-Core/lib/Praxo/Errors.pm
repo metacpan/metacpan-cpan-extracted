@@ -3,6 +3,7 @@ package Praxo::Errors;
 use strict;
 use warnings;
 use Exporter 'import';
+use Scalar::Util qw(blessed);
 
 our @EXPORT_OK = qw(praxo_error error_code);
 
@@ -13,7 +14,8 @@ sub praxo_error {
 
 sub error_code {
     my ($error) = @_;
-    return ref($error) eq 'Praxo::Errors::Error' ? $error->{code} : '';
+    return '' unless blessed($error) && $error->isa('Praxo::Errors::Error');
+    return $error->{code} // '';
 }
 
 package Praxo::Errors::Error;

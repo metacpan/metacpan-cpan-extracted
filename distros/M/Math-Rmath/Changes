@@ -1,0 +1,121 @@
+Unreleased
+
+0.80  2026-06-12
+    Included Perl headers before Rmath/system headers so Perl's configuration
+    exposes required libc types under strict C11 on non-threaded Perl builds.
+    Added an actual XS compile regression without incidental feature flags.
+    Restored working directories on archive/install-check failure so temporary
+    extraction cleanup succeeds without obscuring the original error.
+    Bound tanpi explicitly to upstream Rtanpi, preserving R's NaN-at-pole
+    contract when a system libm exports an incompatible tanpi symbol.
+    Added pole/quarter/integer/NA, direct-R and Linux interposition regressions.
+    Preserved checkout/template line endings during release-doc generation,
+    including historical CRLF text and matching monorepo workflow mirrors.
+    Replaced quoted child Perl -e programs with temporary scripts for native
+    boundary tests and isolated-install smoke checks.
+    Preserved hostile archive fixture names through both entry creation and
+    serialization with a scoped DO_NOT_USE_PREFIX switch. Added an all-host
+    Win32 writer regression, raw tar roundtrips and isolated destinations.
+    Added full-CRLF regressions and cross-platform CI diagnostic guidance.
+    Removed 30 unused R_ext headers while preserving Boolean.h, Print.h,
+    Random.h and RS.h, upstream provenance and standalone test.c/sunif.c.
+    Narrowed vendoring to the required header set with missing-header and
+    exclusion regressions; retained upstream file bytes remain unchanged.
+    Retained upstream standalone test.c and sunif.c as requested; neither is
+    compiled into the binding. Audited active R_ext header dependencies and
+    documented required build inputs versus broader upstream reference files.
+    Added conservative Dist::Zilla packaging with the existing custom XS build,
+    module-owned decimal versions and maintainer-only tool prerequisites.
+    Added exact supplied-archive verification, metadata parity/gather-policy
+    regressions, a Linux packaging CI job and a detailed development/release guide.
+    Fixed tied-array/scalar-element imports being silently treated as NA;
+    fetch magic once before conversion and preserve exceptions/type checks.
+    Hardened XS array reference/entry handling with owning shallow snapshots.
+    Added generated operation-arity/random-mode guards and empty-input
+    preflights; malformed internal calls now fail safely before native access.
+    Rejected unsafe portable selected vendoring paths before output creation.
+    Added XS-boundary and hostile-path regressions plus remediation guidance.
+    Fixed multinomial weight-total overflow with automatic max scaling while
+    retaining the ordinary normalization order and seeded R behavior.
+    Added production-helper probes using native and double-only accumulators.
+    Expanded modulo/log-space-sum boundary regressions and bounded R references;
+    added actual native floating-point format reporting to cross-platform CI.
+    Added contributor worked examples, a self-checking numerical walkthrough,
+    automated execution of that walkthrough and implementation/test guidance.
+    Clarified the unchanged double API versus binding-side integer/scaled
+    reductions, historical long-double fixes, remaining extended-precision
+    paths and narrow-probe limits in docs/NUMERICAL_PRECISION.md.
+    Added huge/tiny SD examples and cross-links; no numerical algorithm change.
+    Added template-driven README/current-doc generation with stale-output checks.
+    Added guarded decimal release preparation, no-write previews and dated
+    checklist/changelog updates; tags and CPAN uploads remain explicit.
+    Included a generated GitHub Actions workflow in the source distribution,
+    supporting standalone and monorepo layouts on Linux, macOS and Windows.
+
+0.70  2026-12-05
+    Standardized the unpublished release as two-place decimal version 0.80.
+    Added CONTRIBUTION.md with architecture, extension points, contribution
+    checks and exact files to update for incremental/major CPAN releases.
+    Prepared the initial CPAN release archive; no automatic upload is performed.
+    Author: Dr Suman Khanal. Requires Perl 5.36+ and an ABI-matched C11 toolchain.
+    Upstream remains R 4.6.2; native borrowing ABI remains version 1.
+    This version bump does not alter the previously tested RNG algorithms,
+    seeded streams, checkpoint format or normal-kind defaults.
+    Added release metadata/POD checks and explicit core build/test prerequisites.
+    Actual macOS/Windows runs remain a release gate, not a verified claim.
+    Removed long-double range dependence from sum/mean, sample variance/SD and
+    even medians using integer superaccumulation and power-of-two scaling.
+    Mean/midpoint division precedes rounding; cancellation retains subnormals.
+    Added portable-reduction regressions and a standalone narrow-range probe.
+    Fixed tiny seq steps bypassing direction checks through floating underflow.
+    Fixed vector string interpolation/concatenation with surrounding text.
+    Snapshot all composite noncentral random parameters before user callbacks.
+    Validate nonempty parameter combinations even when output count is zero.
+    Added a separately compiled XS consumer test for the public borrowing ABI.
+    Fixed the public native header for PERL_NO_GET_CONTEXT consumers.
+    Corrected finite uniform intervals whose width overflows double arithmetic;
+    retained unmodified vendor sources and ordinary-interval seeded behavior.
+    Added selectable R normal algorithms: Box-Muller, Ahrens-Dieter,
+    Kinderman-Ramage and legacy Buggy Kinderman-Ramage; Inversion stays default.
+    Added normal_kind and explicit normal callbacks to RNG objects; RNGkind
+    accepts an optional second normal-kind argument. Rejection remains fixed.
+    Isolated Box-Muller caches per object; copy and checkpoint preserve them.
+    R integer state now records the selected normal kind; integer-only restore
+    clears the unrepresentable Box-Muller cache. Default streams are unchanged.
+    Added R 4.6.2 comparisons across all seven uniform/five normal combinations.
+    Added per-function/variant regression tests and a full public API inventory.
+    Execute USAGE Perl blocks and tutorial table calls during normal tests.
+    Corrected log1mexp documentation: upstream uses log(1-exp(-x)), x >= 0.
+    Documented edge cases, intentional R differences, CPAN prerequisites/upload,
+    versioning, changelog practice, and reproducible vendored-source upgrades.
+    Added checksum-pinned source staging/verification without modifying the pin.
+    Source archive checks now test an isolated installation and installed XS.
+    Require the supplied reference runtime to identify itself as R 4.6.2.
+    Expanded regression coverage for mixed-size Wilcoxon caches, extreme SD,
+    derivative integer bounds, and unsafe archive links. R comparisons use
+    scalar Wilcoxon calls and scaled SD references to avoid known R edge bugs.
+    Changed order() to zero-based indices like argsort() and native Perl.
+    Migration: remove any previous subtraction of 1 from order() results.
+    sort() still returns values; missing placement and stable ties are unchanged.
+    Added GitHub Actions tests on Linux, macOS, and Windows with Perl 5.36 and
+    the latest available Perl 5, including examples and metadata validation.
+    Select the compiler and make tool from the active Perl configuration.
+    Added release/versioning instructions and source-archive testing.
+    Set the Perl distribution author to Dr Suman Khanal; retained upstream credits.
+    Added a comprehensive end-user guide and self-checking examples.
+    Removed the duplicate RNG class and scoped fallback; use Math::Rmath::RNG.
+    Hardened native errors, callbacks, indexing, rank limits, and numerical edges.
+
+0.01
+    Unpublished development baseline; retained for development history.
+    Updated vendored Mathlib, headers, and RNG source to R 4.6.2.
+    Pinned the official release archive checksum and retained upstream VERSION.
+    Kept sorting explicit as vector methods or Math::Rmath::sort, without exports.
+    Initial XS distribution.
+    Vendored standalone Mathlib and original RNG/stream source.
+    Owned double vectors with separate NA validity bitmap and ordinary NaN.
+    Native vectorized distributions, special functions, and numeric utilities.
+    Shared contiguous slices, explicit mutation, native filtering and summaries.
+    R-compatible built-in RNG states, Inversion normals and CMRG stream jumps.
+    Compatibility namespaces and corrected runnable examples.
+    Optional direct R conformance tests and native interoperability header.

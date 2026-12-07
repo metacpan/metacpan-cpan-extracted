@@ -53,9 +53,9 @@ t/17-logging-verification.t
 t/18-sa-token-uri-ssrf.t
 t/19-gcloud-auth-cli-execution.t
 t/90-manifest.t
-t/91-perl-critic.t
 t/92-pod.t
 t/93-pod-coverage.t
+t/lib/MockUA.pm
 tests.yml
 THANKS.md
 TODO.txt
@@ -65,4 +65,5 @@ xt/00_kwalitee.t
 xt/00_perl-critic.t
 xt/00_perltidy.t
 xt/05_live_e2e.t
+LICENSE
 META.json                                Module JSON meta-data (added by MakeMaker)

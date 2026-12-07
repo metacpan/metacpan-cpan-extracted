@@ -1,0 +1,26 @@
+# What is not shipped. REGEXES, not globs.
+^Makefile$
+^Makefile\.old$
+^blib/
+^pm_to_blib$
+^MYMETA\.
+^Install/
+^configure\.log$
+\.o$
+\.obj$
+\.bs$
+^Frames\.c$
+^include/vidfrm/config\.h$
+^ctest/vidfrm_ctest
+^t/abi-build-
+^Video-Frames-
+\.tar\.gz$
+^ignore\.txt$
+^cover_db/
+^cover_db\.gcov/
+\.gcda$
+\.gcno$
+^\.git
+~$
+^tools/
+^plan_video_kaleidoscope/

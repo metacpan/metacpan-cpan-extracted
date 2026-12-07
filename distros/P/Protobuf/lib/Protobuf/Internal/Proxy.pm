@@ -6,7 +6,7 @@ Protobuf::Internal::Proxy - Base class for tied XS objects
 
 =head1 VERSION
 
-version 0.14
+version 0.145
 
 =head1 SYNOPSIS
 

@@ -11,7 +11,7 @@ use Unblock::HTTP::_EngineFactory;
 use Unblock::HTTP::_ClientOperation;
 use Unblock::HTTP::_AltSvc;
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 sub new {
     my ($class, @args) = @_;
@@ -241,6 +241,7 @@ sub connect_websocket {
         if %option;
 
     require Unblock::WebSocket::Handshake;
+    Unblock::WebSocket::Handshake->VERSION('0.02');
     my ($handshake, $request) =
         Unblock::WebSocket::Handshake->client_request(
             $url, http_version => $http_version, %handshake_option,

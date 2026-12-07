@@ -57,6 +57,7 @@ my @cases = (
   [two_cards      => $W->("FN:a") . $W->("FN:b")],
   [mismatched_end => "BEGIN:VCARD\nFN:x\nEND:VOTHER\n"],
   [end_case       => "BEGIN:VCARD\nFN:x\nend:vcard\n"],
+  [end_case_i     => "BEGIN:VCARD\nBEGIN:vtimezone\nEND:VTIMEZONE\nEND:VCARD\n"],
   [unclosed       => "BEGIN:VCARD\nFN:x\n"],
   [stray_end      => "END:VCARD\n"],
   [begin_params   => "BEGIN;X=1:VCARD\nEND:VCARD\n"],

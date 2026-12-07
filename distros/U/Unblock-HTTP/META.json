@@ -47,6 +47,16 @@
                }
             }
          }
+      },
+      "websocket" : {
+         "description" : "WebSocket protocol support",
+         "prereqs" : {
+            "runtime" : {
+               "requires" : {
+                  "Unblock::WebSocket" : "0.02"
+               }
+            }
+         }
       }
    },
    "prereqs" : {
@@ -89,6 +99,6 @@
          "web" : "https://github.com/haxmeister/perl-Unblock-HTTP"
       }
    },
-   "version" : "0.03",
+   "version" : "0.04",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

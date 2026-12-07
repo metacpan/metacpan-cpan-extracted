@@ -1,7 +1,7 @@
 package BoardStreams;
 use v5.44;
 
-our $VERSION = "v0.0.61";
+our $VERSION = "v0.0.62";
 
 # The version of the protocol spoken between server and client: the
 # messages that travel over the WebSocket and what they mean. A server and
@@ -49,6 +49,11 @@ BoardStreams - WebSocket channels for Mojolicious whose events and state survive
     $c->boardstreams->emit('counter:lobby', 'announcement', { text => 'hi' });
 
     app->start;
+
+=head1 WEBSITE
+
+BoardStreams has a website with demos and tutorials:
+L<https://boardstreams.dev>.
 
 =head1 TUTORIAL
 
@@ -262,6 +267,18 @@ controller, for sessions and the like.
 
 C<< $ctx->update(sub ($u) { ... }) >> and C<< $hub->update($channel, sub ($u) { ... }) >>
 change C<< $u->state >> and queue events with C<< $u->emit($name, $payload) >>.
+
+The callback given to C<update> may be async, or return a promise: the
+update is committed when that promise resolves, with the state and the
+events as they are then. If it is rejected, or the callback dies, nothing is
+committed and the promise that C<update> returned is rejected with the same
+error.
+
+Keep such a callback quick. Until it is done the channel is locked, so every
+other update of that channel waits, in all processes, and the update
+occupies one of this process's C<max_connections> database connections.
+Whatever takes long, a call to another service for instance, is better
+awaited before C<update> is called.
 
 =head1 AUTHOR
 

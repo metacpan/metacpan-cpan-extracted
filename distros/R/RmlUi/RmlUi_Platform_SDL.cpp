@@ -61,6 +61,10 @@ double SystemInterface_SDL::GetElapsedTime()
 
 void SystemInterface_SDL::SetMouseCursor(const Rml::String& cursor_name)
 {
+#if SDL_MAJOR_VERSION >= 3
+	// SDL's cursor is global; only the window under the pointer may change it.
+	if (SDL_GetMouseFocus() != window) return;
+#endif
 	SDL_Cursor* cursor = nullptr;
 
 	if (cursor_name.empty() || cursor_name == "arrow")
@@ -99,6 +103,7 @@ void SystemInterface_SDL::GetClipboardText(Rml::String& text)
 void SystemInterface_SDL::ActivateKeyboard(Rml::Vector2f caret_position, float line_height)
 {
 #if SDL_MAJOR_VERSION >= 3
+	if (!window) return;
 	const SDL_Rect rect = {int(caret_position.x), int(caret_position.y), 1, int(line_height)};
 	SDL_SetTextInputArea(window, &rect, 0);
 	SDL_StartTextInput(window);
@@ -112,7 +117,7 @@ void SystemInterface_SDL::ActivateKeyboard(Rml::Vector2f caret_position, float l
 void SystemInterface_SDL::DeactivateKeyboard()
 {
 #if SDL_MAJOR_VERSION >= 3
-	SDL_StopTextInput(window);
+	if (window) SDL_StopTextInput(window);
 #else
 	SDL_StopTextInput();
 #endif
@@ -523,19 +528,24 @@ int RmlSDL::GetKeyModifierState()
 
 void TextInputMethodEditor_SDL::OnActivate(Rml::TextInputContext* input_context)
 {
+	if (context != input_context) start = end = 0;
 	context = input_context;
 }
 
 void TextInputMethodEditor_SDL::OnDeactivate(Rml::TextInputContext* input_context)
 {
-	if (context == input_context)
+	if (context == input_context) {
 		context = nullptr;
+		start = end = 0;
+	}
 }
 
 void TextInputMethodEditor_SDL::OnDestroy(Rml::TextInputContext* input_context)
 {
-	if (context == input_context)
+	if (context == input_context) {
 		context = nullptr;
+		start = end = 0;
+	}
 }
 
 void TextInputMethodEditor_SDL::HandleEdit(const SDL_TextEditingEvent& ev)

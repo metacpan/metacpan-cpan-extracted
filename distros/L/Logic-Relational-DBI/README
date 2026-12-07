@@ -1,0 +1,27 @@
+Logic::Relational::DBI
+
+Read-only, backend-agnostic DBI table-mapped predicate adapter for
+Logic::Relational.
+
+Bind existing SQL tables or views (SQLite, PostgreSQL, MariaDB, MySQL, or any
+ANSI-SQL DBI driver) as relational predicates in a Logic::Relational::Program
+while keeping rules (IDB), documentation, privacy controls, and MCP exposure
+in Perl.
+
+INSTALLATION
+
+To install this module, run the following commands:
+
+    perl Makefile.PL
+    make
+    make test
+    make install
+
+LICENSE AND COPYRIGHT
+
+This software is Copyright (c) 2026 by Matt Johnson.
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.

@@ -62,7 +62,7 @@ C<workdirs> shows the available paths without a worker. Listing requests
 C<inspect> permission, and reading a file requests C<read>. Allow each once
 to try them. Approval is specific to the requested action and sandbox grants.
 If no dialog appears, inspect the tool error and server stderr: the helper
-needs a YAD display or usable terminal. See L</PERMISSIONS>.
+needs a usable display or terminal. See L</PERMISSIONS>.
 
 For a separate sandbox check without MCP, change to your project directory
 and run:
@@ -214,6 +214,77 @@ makes the tool result an error and adds C<filter_error>, while retaining that
 command status. The command may already have completed; do not rerun it
 merely because its output filter failed.
 
+=head2 Host process diagnostics
+
+C<--process> enables experimental Linux host diagnostics, independent of
+workdirs. These are fixed operations running on the selected host as the
+configured worker user, outside bubblewrap. They do not provide a shell.
+The host's own procfs, ptrace, perf and tracefs permissions still apply.
+Perf, strace and GDB are optional host executables (overridable with the
+trusted C<executable.perf>, C<executable.strace> and C<executable.gdb>
+configuration settings).
+
+=over 4
+
+=item C<host-process-list>, C<host-process-sample>
+
+Filter processes by PID, user, name, executable or parent; optionally
+include descendants and threads. Sample reports CPU, faults, I/O and
+context-switch deltas. TID 0 denotes the aggregate process row.
+
+=item C<host-process-inspect>
+
+Inspect selected procfs metadata, including maps, threads, FD metadata,
+command line and environment. Environment access needs a separate grant.
+
+=item C<host-process-profile>, C<host-process-trace>, C<host-process-probe>
+
+Run bounded perf stat/record, perf trace or strace, or count selected
+tracepoints and literal native functions with perf. Exact native options
+are individually whitelisted. Trace summaries default to aggregate-only.
+Temporary probe definitions have unique names and are removed after use.
+Profiling and tracing target one PID or a selected TID.
+
+=item C<host-process-backtrace>
+
+Briefly attach GDB, inspect and detach. Optional locals, registers,
+literal symbol/type queries and bounded numeric-address memory reads.
+Memory reads require a separate grant. There are no arbitrary GDB commands.
+
+=item C<host-process-report>
+
+Retrieve or poll a collection handle. Short collections (duration below
+30 seconds) wait up to 30 seconds after approval, otherwise return a
+running handle immediately. This is a client-independent heuristic, not
+a negotiated request deadline. Successful short calls also return handles.
+Reports can be ready or failed. Re-query perf recordings with whitelisted
+report options. C<--symfs=/absolute/directory> searches an alternative
+symbol tree on the selected host, without installing debug packages.
+Mirror the matching original ELF files as well as separate debug files
+in this tree; build IDs must match. The option requires filesystem read
+permission for the tree. With bubblewrap, only the requested recording
+is additionally mounted read-only. C<workdir> selects the filesystem
+permission scope; by default the most specific containing workdir is
+selected, if any. C<--no-inline> can help keep reports compact.
+By default output is capped at 64 KiB; report queries can request up to
+1 MiB. Captured text beyond the capture limit is not retained.
+
+=back
+
+Handles are private to the initiating authenticated user and live only as
+long as this broker instance. There are at most two active collectors and
+eight entries. Completed entries expire after 30 minutes of inactivity.
+When the cache fills, the least recently used completed entry without
+active report readers is discarded, including any retained recording.
+Managed broker idle exit may discard them sooner. Retained recordings use
+a private per-broker directory under C</var/tmp>; normal expiry/shutdown
+cleans it up, but a crash or disconnected host may leave scratch files or
+named probe definitions. Workers impose independent host-side deadlines.
+
+Supply the optional C<start> identity from a process listing when selecting
+a PID. Identity is also rechecked after approval and before attachment,
+but a native tool attaching by numeric PID cannot eliminate the last race.
+
 =head2 Version control
 
 These tools run fixed VCS operations, not arbitrary client commands:
@@ -277,22 +348,23 @@ partially completed changes; inspect status before retrying.
 
 Both tools take a required C<backend> (C<git>, C<svn>, C<cvs> or C<hg>),
 an C<operation>, a workdir and an optional C<cwd> (default C<.>).
-C<cwd> selects a directory within the workdir; it does not change the
-granted mount boundary. The worker checks its resolved directory after
-chdir and before starting the client, rejecting symlink escapes.
-Where accepted, files are relative to C<cwd>, must stay within the selected
-workdir and are passed as literal filenames, not options, revisions or shell
-code. Use output limits to bound potentially long histories.
+C<cwd> is relative to the selected workdir or an absolute path. Where
+accepted, files are relative to C<cwd> or absolute and are passed as literal
+filenames, not options, revisions or shell code. The sandbox grants determine
+which paths are accessible; the VCS client applies its own repository
+constraints. Use output limits to bound potentially long histories.
 
 There are three permission actions: C<vcs-read> for inspection,
 C<vcs-write> for local changes (including Git/Hg commits, fetch, pull,
 update and switching branches), and C<vcs-publish> for push, CVS/SVN commit,
 and CVS/SVN branch creation. CVS add counts as a write even though it
 creates directories in the repository immediately. Saved approvals can
-cover an action for that workdir and backend, or all supported backends.
+cover an action for a workdir (where the grants depend on it) and backend,
+or all supported backends.
 
-Read operations request C<workdir-read>; write and publish operations
-request C<workdir-write>. CVS operations, SVN log/update/switch/commit/branch
+Read operations request read grants for C<cwd> and the file operands;
+write and publish operations request write grants for those paths.
+CVS operations, SVN log/update/switch/commit/branch
 and Git/Hg fetch/pull/push where supported additionally request
 C<ssh-agent>, which includes network access. Other operations run without
 network or general home access.
@@ -354,6 +426,12 @@ Temporary workdirs have random IDs from -1 to -99999, unique among currently
 configured workdirs, and disappear on restart. No initial workdirs are
 required with this option.
 
+=item --process
+
+Enable experimental Linux host process diagnostics. Off by default. No
+initial workdirs are required. The diagnostic grants are independent of
+ordinary filesystem and exec authority.
+
 =item --exec-cmd SANDBOX-GRANT,...
 
 Run command with specified sandbox grants, using current directory as
@@ -365,9 +443,9 @@ C<--exec-cmd> is local-only; it cannot be combined with C<--host>.
 
 =item --ask MODE
 
-Permission prompts: C<helper> (default), C<tty>, C<yad>, C<mcp>, C<auto>,
+Permission prompts: C<helper> (default), C<tty>, C<tk>, C<ansi>, C<xterm-ansi>, C<mcp>, C<auto>,
 or C<none>.
-Local helper keeps decisions local; tty/yad force interface without fallback.
+Local helper keeps decisions local; tty/tk/ansi/xterm-ansi force interface without fallback.
 C<mcp> asks client; C<auto> prefers client elicitation when advertised,
 otherwise local helper. C<none> denies unmatched permission requests without
 prompting. Overrides C<PERL_ANYEVENT_MCP_PERMISSION_ASK>.
@@ -395,6 +473,9 @@ this line is consumed before the worker's ordinary stdout.
 Worker sandbox mode: C<bwrap> (default), C<auto>, C<none>.
 C<bwrap> requires working bubblewrap. C<auto> uses bubblewrap if installed,
 otherwise runs unsandboxed; failing bubblewrap does not silently fall back.
+Older bubblewrap versions without C<--disable-userns> are supported, but
+startup warns that nested user namespaces are not disabled (unless using
+C<--host-dac>, which does not use a private user namespace).
 C<none> runs with full host-user privileges. Unsandboxed workers require
 approval for maximum authority (world-write, host-network, shared-tmp, host-proc)
 even for reads; narrower grants cannot authorize them. Startup warns.
@@ -450,15 +531,21 @@ Does not require a WORKDIR argument.
 Requires normal WORKDIR arguments, since available tools depend on the
 selected workdirs and installed utilities.
 
-=item --auto-allow TOOL[,ACTION[,CAPABILITY]]
+=item --auto-allow SPEC
 
-For example, combining C<--auto-allow '*,inspect,workdir-read'> with
-C<--auto-allow '*,read,workdir-read'> approves only those two actions
-within read-only workdir authority. C<--auto-allow '*,*,workdir-write'>
-approves any action requiring at most workdir-write authority,
-including reads. C<--auto-allow '*,*,workdir-write+shared-tmp'>
-additionally covers requests combining workdir access and host temporary
-directory access, but not unrelated grants such as host-network.
+=item --auto-deny SPEC
+
+The default selector is C<grants>. For example, C<--auto-allow workdir-write>
+approves any permission request needing at most workdir-write authority,
+including reads. C<--auto-allow workdir-write,shared-tmp> also covers
+requests needing host temporary directory access, but not unrelated grants
+such as host-network. C<--auto-allow action=inspect,read,grants=workdir-read>
+restricts the allowance to those two actions.
+
+C<--auto-allow 'world-write,action!=admin'> allows world-write authority
+without automatically allowing administrative requests such as workdir-add.
+Excluded requests still go through the other automatic and saved rules
+and prompting. See L<AnyEvent::MCP::Server::Permissions/auto_rules>.
 
 =back
 
@@ -509,9 +596,9 @@ repeated keys use their last value. See L<AnyEvent::MCP::Server::Simple/COMMON C
 Automatic permission rules can also be configured:
 
    [program mcp-fs]
-   auto-rule.10 = allow *,read,workdir-read
-   auto-rule.20 = allow *,write,workdir-write
-   auto-rule.30 = deny *,exec,*
+   auto-rule.10 = allow action=inspect,read,grants=workdir-read
+   auto-rule.20 = allow action=write,grants=workdir-write
+   auto-rule.30 = deny action=exec
 
 The supported configuration entries are:
 
@@ -662,6 +749,14 @@ Unix socket. Mounts the selected C</tmp/.X11-unix/XN> socket and, where
 needed, the Xauthority file read-only. Passes C<DISPLAY> and C<XAUTHORITY>
 to the worker. An X11 connection may allow broad same-user control.
 
+=item C<host-gpu>
+
+Expose host DRM, NVIDIA, AMD compute and Mali GPU devices, if present,
+for GPU rendering and computation. Includes primary DRM nodes.
+Exposes host C</sys> read-only for hardware discovery.
+Does not imply desktop or network access.
+GPU driver interfaces and host GPU workloads become accessible.
+
 =item C<host-wayland>
 
 Use the host's Wayland compositor through its pathname Unix socket.
@@ -680,6 +775,11 @@ Uses C<DBUS_SESSION_BUS_ADDRESS> when it specifies a pathname; when unset,
 defaults to C<$XDG_RUNTIME_DIR/bus> or C</run/user/UID/bus>. Explicit
 non-pathname addresses are not redirected to another bus. Can permit
 arbitrary same-user control, including starting user services.
+
+Also try to create C<at-spi> in the host runtime directory (mode 0700)
+and mount it read-only, so clients can access the accessibility bus even
+if its socket is created after the sandbox starts. A missing runtime
+directory does not prevent execution. This does not start the bus.
 
 =item C<host-dbus>
 
@@ -731,6 +831,37 @@ read-only except the selected one, which is writable. C<all-workdirs-write>
 makes all writable. Configured workdirs are mounted using resolved absolute
 paths, but their permission-rule identities are verbatim command-line
 arguments.
+
+=head2 Host process grants
+
+These grants apply only to the fixed diagnostic tools enabled by
+C<--process>, not to C<exec> or C<--exec-cmd>.
+
+=over 4
+
+=item C<host-process-read>
+
+Process listings, samples, ordinary metadata, perf stat and aggregate
+perf syscall summaries.
+
+=item C<host-process-debug>
+
+Profiling, detailed tracing, strace attachment, GDB backtraces and
+temporary perf probes. Implies C<host-process-read>.
+
+=item C<host-process-environment>
+
+Explicit process environment inspection. Implies C<host-process-read>.
+
+=item C<host-process-memory>
+
+Explicit bounded memory reads. Implies C<host-process-debug>.
+
+=back
+
+Neither C<world-read>, C<world-write> nor C<host-proc> implies these
+grants. A debug grant can expose sensitive target data; the underlying
+host-user privileges remain the upper limit on all operations.
 
 =head2 Workdir selection
 
@@ -820,7 +951,7 @@ Requested paths are shown in the approval dialog for information only.
 Exec additionally offers persistent
 command/argv scopes as C<match.subject>. When stdin is provided, exec attaches display-only
 details to the permission request: Unicode text for UTF-8 input, or a
-bounded escaped-byte preview for Latin-1/Base64 input. The YAD helper offers
+bounded escaped-byte preview for Latin-1/Base64 input. The graphical helper offers
 a separate C<View stdin...> window; the preview shows input size and
 truncation. This does not change authorization: persistent exec rules match
 argv, not stdin, and later runs may supply different scripts or bytes.
@@ -831,8 +962,8 @@ Base64 patches are decoded for display: valid UTF-8 is shown as Unicode,
 otherwise non-printable bytes and backslashes are escaped in a byte view.
 The UI chooses whether to show a separate viewer or an inline preview.
 Each tool checks permissions before starting its worker. Approval
-defaults to a local helper; the bundled helper tries YAD, then a terminal,
-then denies once. Set C<PERL_ANYEVENT_MCP_PERMISSION_HELPER> to use a
+defaults to a local helper; see L<anyevent-mcp-askpermission> for its
+interface selection. Set C<PERL_ANYEVENT_MCP_PERMISSION_HELPER> to use a
 replacement executable. See L<AnyEvent::MCP::Permissions::Helper> for
 the protocol and examples of custom helpers.
 Client elicitation is selected with C<--ask mcp>, C<--ask auto>, or
@@ -847,15 +978,15 @@ Permission retries retain earlier one-time approvals within the same call.
 For one worker accessing several paths, the required sandbox-grant set combines
 the authority needed for all paths and is approved once. An insufficient reduction fails before
 the worker starts.
-Multi-path C<stat> requires all paths inside its selected workdir.
+The selected workdir is a base for relative paths and workdir-specific
+grants, not an additional restriction on paths.
 C<path-op> can attempt cross-workdir renames after approving the sandbox
 grants required for both paths. The sandboxed C<rename(2)> may fail with
 C<EXDEV> across mounts; no copy/delete fallback is attempted.
-C<mkpath> requires a path inside the selected workdir.
 C<path-op> performs requested operations in this fixed order:
 C<unlink>, C<rmdir>, C<mkpath>, C<mkdir>, C<symlink>, C<truncate>,
-C<chmod>, C<rename>. C<mkpath> includes each missing component in the
-combined permission check before starting the worker.
+C<chmod>, C<rename>. C<mkpath> requests authority for its target and
+creates missing components inside the sandbox.
 The first failure stops subsequent operations; successful earlier mutations
 remain in place. There is no rollback or all-or-nothing transaction.
 
@@ -880,6 +1011,7 @@ do not detect every concurrent edit; they are not a filesystem transaction.
 =cut
 
 use common::sense;
+use Types::Serialiser ();
 
 use MIME::Base64 ();
 use Getopt::Long ();
@@ -892,7 +1024,6 @@ use POSIX ();
 use Fcntl qw(F_SETFD);
 use Scalar::Util qw(weaken);
 
-use JSON::XS ();
 use AnyEvent ();
 use AnyEvent::MCP ();
 use AnyEvent::MCP::Config ();
@@ -945,13 +1076,14 @@ my $server_options = mcp_getoptions
          ["--sudo[=USER]", "Run workers through sudo -n, optionally as USER; overrides --exec-prefix"],
          ["--bwrap PATH", "Path to the bubblewrap executable"],
          ["--dynamic", "Allow adding and removing temporary workdirs"],
+         ["--process", "Enable experimental host process diagnostics"],
          ["--exec-cmd GRANT,...", "Run a command directly with the named grants"],
       ],
       examples       => "  $0 --stdio /home/alice/src/project\n"
          . "  $0 --name project --print-url\n"
          . "  $0 --sandbox bwrap /home/alice/src/project\n"
-         . "  $0 --auto-allow '*,inspect,workdir-read' --auto-allow '*,read,workdir-read' /project\n"
-         . "  $0 --auto-allow '*,*,workdir-write' /project",
+         . "  $0 --auto-allow action=inspect,read,grants=workdir-read /project\n"
+         . "  $0 --auto-allow workdir-write /project",
    },
    "sandbox=s"  => \$sandbox_mode,
    "host|h=s"   => \my $host,
@@ -959,6 +1091,7 @@ my $server_options = mcp_getoptions
    "exec-cmd=s" => \my $exec_cmd,
    "bwrap=s"    => \my $bwrap,
    "dynamic"    => \my $dynamic,
+   "process"    => \my $process,
    "host-dac!"  => \my $host_dac,
    "exec-prefix=s" => \my $exec_prefix,
    "sudo:s"     => \my $sudo,
@@ -967,7 +1100,7 @@ my $server_options = mcp_getoptions
 my $name = $server_options->{name};
 my $stdio = delete $server_options->{stdio};
 
-(defined $exec_cmd or $dynamic or @ARGV)
+(defined $exec_cmd or $dynamic or $process or @ARGV)
    or die $usage;
 
 $sandbox_mode =~ /\A(?:bwrap|auto|none)\z/
@@ -1053,11 +1186,15 @@ my $remote_launcher = q{#perl
    if (length $home) {
       for my $i (1 .. $#command - 1) {
          last if $command[$i] eq "--";
+         if ($command[$i - 1] eq "--ro-bind-try"
+             && $command[$i] eq "__MCP_REMOTE_ATSPI__") {
+            mkdir $command[$i + 1], 0700;
+            $command[$i] = $command[$i + 1];
+         }
          if ($command[$i - 1] eq "--ro-bind"
              && $command[$i] eq "__MCP_REMOTE_AGENT__"
              && $command[$i + 1] eq "/run/anyevent-mcp/ssh-agent") {
             $agent_index = $i;
-            last;
          }
       }
    }
@@ -1127,6 +1264,7 @@ my ($find, $grep, $patch, $perl, $sed);
 my %vcs_program;
 
 $bwrap //= $executable{bwrap} || "bwrap";
+my $disable_userns;
 
 if ($sandbox_mode ne "none" && !$remote) {
    my $name = $bwrap;
@@ -1145,6 +1283,14 @@ if ($host_dac && $bwrap && !$remote) {
    } else {
       $> == 0 or die "--host-dac requires a root worker\n";
    }
+}
+
+if ($bwrap && !$remote && !$host_dac) {
+   open my $fh, "-|", @exec_prefix, $bwrap, "--help"
+      or die "bubblewrap --help: $!\n";
+   my $output = do { local $/; <$fh> };
+   close $fh or die "bubblewrap --help failed\n";
+   $disable_userns = $output =~ /^\s*--disable-userns\b/m;
 }
 
 my @runtime_path = qw(
@@ -1227,7 +1373,7 @@ if ($remote) {
       use Cwd ();
       binmode STDOUT;
 
-      my ($path, $mode, $bwrap_name, $nwork) = splice @ARGV, 0, 4;
+      my ($path, $mode, $bwrap_name, $host_dac, $nwork) = splice @ARGV, 0, 5;
       my @work = splice @ARGV, 0, $nwork;
       my $nmount = shift @ARGV;
       my @mount = splice @ARGV, 0, $nmount;
@@ -1260,6 +1406,15 @@ if ($remote) {
       $bwrap or die "remote bubblewrap executable not found: $bwrap_name\n"
          if $mode eq "bwrap";
 
+      my $disable_userns = 0;
+      if ($bwrap && !$host_dac) {
+         open my $fh, "-|", $bwrap, "--help"
+            or die "remote bubblewrap --help: $!\n";
+         my $output = do { local $/; <$fh> };
+         close $fh or die "remote bubblewrap --help failed\n";
+         $disable_userns = $output =~ /^\s*--disable-userns\b/m ? 1 : 0;
+      }
+
       my %marker = (cvs => "CVS", git => ".git", hg => ".hg", svn => ".svn");
       my @markers = map {
          my $dir = $_;
@@ -1291,7 +1446,7 @@ if ($remote) {
       }
 
       print pack "N/a*", pack "(w/a*)*",
-         $home, $bwrap, scalar umask, $>, @resolved, @markers,
+         $home, $bwrap, $disable_userns, scalar umask, $>, @resolved, @markers,
          (map { -e $_ ? $_ : "" } @runtime), @program,
          (map { Cwd::abs_path $_ || $_ } qw(/tmp /var/tmp)),
          (map { $ENV{$_} } qw(DISPLAY XAUTHORITY XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS DBUS_SYSTEM_BUS_ADDRESS)),
@@ -1300,7 +1455,7 @@ if ($remote) {
 
    my @names = qw(perl find grep patch sed git svn cvs hg);
    my @args = (
-      $sandbox_path, $sandbox_mode, $bwrap, scalar @workdir,
+      $sandbox_path, $sandbox_mode, $bwrap, ($host_dac ? 1 : 0), scalar @workdir,
       (map { AnyEvent::MCP::utf8enc $_ } @workdir),
       scalar (grep $_->[0] =~ /\Amount\./, @mount), (map { AnyEvent::MCP::utf8enc $_->[2] } grep $_->[0] =~ /\Amount\./, @mount),
       scalar @runtime_path, @runtime_path,
@@ -1324,10 +1479,11 @@ if ($remote) {
       or die "invalid remote probe frame (received " . length ($output)
          . " bytes, declared $declared, first bytes " . unpack ("H*", substr ($output, 0, 16)) . ")\n";
    my @values = unpack "(w/a*)*", substr $output, 4;
-   my $expected = 6 + 2 * @workdir + @runtime_path + @names + @host_env_names;
+   my $expected = 7 + 2 * @workdir + @runtime_path + @names + @host_env_names;
    @values == $expected or die "invalid remote probe result\n";
    $home = shift @values;
    $bwrap = shift @values;
+   $disable_userns = shift @values;
    $remote_umask = shift @values;
    $host_uid = shift @values;
    $host_dac && $bwrap && $host_uid != 0
@@ -1343,6 +1499,9 @@ if ($remote) {
    }
    # remote executable names and the bwrap path are OS bytes, like local discovery.
 }
+
+warn "bubblewrap does not support --disable-userns; nested user namespaces are not disabled\n"
+   if $bwrap && !$host_dac && !$disable_userns;
 
 my ($workdir_ids, $workdir_refresh);
 my %workdirs;
@@ -1380,12 +1539,21 @@ my %sandbox_grant = (
    "ssh-agent"     => ["host-network"],
    "host-x11"      => [],
    "host-wayland"  => [],
+   "host-gpu"      => [],
    "user-dbus"     => [],
    "host-dbus"     => [],
    "long-running"  => [],
    "shared-tmp"    => [],
    "host-proc"     => [],
 );
+
+my %process_grant = (
+   "host-process-read"        => [],
+   "host-process-debug"       => ["host-process-read"],
+   "host-process-environment" => ["host-process-read"],
+   "host-process-memory"      => ["host-process-debug"],
+);
+@sandbox_grant{keys %process_grant} = values %process_grant;
 
 my %sandbox_grant_description = (
    "workdir-read"  => "Read files in the selected workdir",
@@ -1400,10 +1568,15 @@ my %sandbox_grant_description = (
    "ssh-agent"     => "Use your SSH agent to authenticate, read known_hosts and use network connections",
    "host-x11"      => "Access the host X11 display (may allow arbitrary same-user control)",
    "host-wayland"  => "Access the host Wayland compositor (subject to compositor authorization)",
-   "user-dbus"     => "Access the host user's D-Bus session bus (may allow arbitrary same-user control)",
+   "host-gpu"      => "Access host GPU devices for rendering and computation, and read host sysfs",
+   "user-dbus"     => "Access the host user's D-Bus session and accessibility buses (may allow arbitrary same-user control)",
    "host-dbus"     => "Access the host system D-Bus (subject to service authorization)",
    "long-running"  => "Run commands longer than five minutes",
    "shared-tmp"    => "Access host temporary directories",
+   "host-process-read"        => "Inspect host processes and measure aggregate counters",
+   "host-process-debug"       => "Profile, trace, temporarily stop and instrument host processes",
+   "host-process-environment" => "Read host process environment variables",
+   "host-process-memory"      => "Read arbitrary bounded host process memory",
    "host-proc"     => $bwrap ? "Host process access (unavailable with bubblewrap)"
                              : "Full access to host processes",
 );
@@ -1415,20 +1588,26 @@ my $umask = $remote ? $remote_umask : umask;
 my $permissions;
 $permissions = AnyEvent::MCP::Server::Permissions->new (
    program => "mcp-fs",
+   auto_axis => "grants",
    sandbox_grants             => \%sandbox_grant,
    sandbox_grant_descriptions => sub {
       my ($request) = @_;
 
       my %description = %sandbox_grant_description;
       if (defined $request->{selected_workdir}) {
-         my $name = JSON::XS->new->utf8 (0)->allow_nonref
+         my $name = AnyEvent::MCP::json->utf8 (0)->allow_nonref
             ->encode ($request->{selected_workdir});
          $description{"workdir-read"} = "Read files in selected workdir $name";
          $description{"workdir-write"} = "Change files in selected workdir $name";
       }
       \%description
    },
-   sandbox_implementation => $bwrap ? "bubblewrap" : "NONE - UNSANDBOXED (full host-user privileges)",
+   sandbox_implementation => sub {
+      my ($request) = @_;
+      return "Fixed host-side diagnostic operation (not bubblewrap)"
+         if grep exists $process_grant{$_}, @{$request->{sandbox_grants} || []};
+      $bwrap ? "bubblewrap" : "NONE - UNSANDBOXED (full host-user privileges)"
+   },
    actions => {
       inspect => "Inspect resource metadata and enumerate names",
       read    => "Read resource contents",
@@ -1439,6 +1618,7 @@ $permissions = AnyEvent::MCP::Server::Permissions->new (
       "vcs-read"    => "Inspect working copies and revision history",
       "vcs-write"   => "Modify local VCS state (including fetch and update)",
       "vcs-publish" => "Publish changes to repositories",
+      "process-debug" => "Attach to or instrument host processes",
    },
    name         => $name,
    file         => "$config_home/anyevent-mcp/rules/fs-$name.ini",
@@ -1452,6 +1632,7 @@ my %tool_action = (
    "file-read" => "read", "read-lines" => "read", grep => "read",
    "file-write" => "write", "file-patch" => "write",
    "path-op" => "manage", exec => "exec",
+   "host-process-report" => "read",
 );
 
 # normalize an API pathname lexically against its selected workdir.
@@ -1488,7 +1669,7 @@ sub fs_path_capability {
    my ($workdir, $path, $mode) = @_;
 
    return "workdir-$mode"
-      if fs_inside $path, $workdir;
+      if defined $workdir && fs_inside $path, $workdir;
    return "all-workdirs-$mode"
       if grep { fs_inside $path, $_->[0] } values %workdirs;
    return "homedir-$mode" if fs_inside $path, $home;
@@ -1521,6 +1702,7 @@ sub fs_require_permission {
 # every grant the process effectively receives, regardless of client wishes.
 my @unsandboxed_grants = qw(world-write host-network shared-tmp host-proc);
 sub fs_effective_grants {
+   die "host-process grants apply only to diagnostic tools\n" if grep exists $process_grant{$_}, @_;
    return @_ if $bwrap;
    (@unsandboxed_grants, grep $_ eq "long-running", @_)
 }
@@ -1600,6 +1782,7 @@ sub fs_sandbox {
    while (@todo) {
       my $capability = pop @todo;
       exists $sandbox_grant{$capability} or die "Unknown permission capability '$capability'\n";
+      die "host-process grants apply only to diagnostic tools\n" if exists $process_grant{$capability};
       next if $have->{$capability}++;
       push @todo, @{$sandbox_grant{$capability}};
    }
@@ -1632,7 +1815,8 @@ sub fs_sandbox {
       --die-with-parent
       --unshare-pid --unshare-ipc --unshare-uts --unshare-cgroup-try
    ));
-   push @command, "--unshare-user", "--disable-userns" unless $host_dac;
+   push @command, "--unshare-user" unless $host_dac;
+   push @command, "--disable-userns" if $disable_userns;
    push @command, "--cap-drop", "ALL";
    push @command, "--cap-add", "CAP_DAC_OVERRIDE" if $host_dac;
    push @command, "--new-session" unless defined $exec_cmd;
@@ -1721,6 +1905,14 @@ sub fs_sandbox {
    push @command, qw(--tmpfs /sys --tmpfs /run --dev /dev);
    push @command, "--proc", "/proc";
 
+   if ($have->{"host-gpu"}) {
+      push @command, "--ro-bind", "/sys", "/sys";
+      push @command, "--dev-bind-try", $_, $_ for
+         qw(/dev/dri /dev/nvidiactl /dev/nvidia-modeset /dev/nvidia-uvm /dev/nvidia-uvm-tools
+            /dev/kfd /dev/udmabuf /dev/mali /dev/mali0 /dev/umplock),
+         map "/dev/nvidia$_", 0 .. 63;
+   }
+
    my @tmp = qw(/tmp /var/tmp);
    for my $i (0 .. $#tmp) {
       my $tmp = $tmp[$i];
@@ -1772,12 +1964,19 @@ sub fs_sandbox {
          unless $have->{"homedir-read"} || $have->{"world-read"};
    }
 
-   # Expose only the selected local IPC sockets, not their host directories.
+   # Expose selected IPC interfaces, not the entire host runtime directory.
    my %ipc_env;
+   my $runtime = $host_env{XDG_RUNTIME_DIR} =~ m{\A/}
+      ? $host_env{XDG_RUNTIME_DIR} : "/run/user/$host_uid";
+
+   if ($have->{"user-dbus"}) {
+      my $dir = "$runtime/at-spi";
+      mkdir $dir, 0700 unless $remote;
+      push @command, "--ro-bind-try", ($remote ? "__MCP_REMOTE_ATSPI__" : $dir), $dir;
+   }
+
    for my $bus (
-      ["user-dbus", "DBUS_SESSION_BUS_ADDRESS",
-         ($host_env{XDG_RUNTIME_DIR} =~ m{\A/}
-            ? $host_env{XDG_RUNTIME_DIR} : "/run/user/$host_uid") . "/bus"],
+      ["user-dbus", "DBUS_SESSION_BUS_ADDRESS", "$runtime/bus"],
       ["host-dbus", "DBUS_SYSTEM_BUS_ADDRESS", "/run/dbus/system_bus_socket"],
    ) {
       my ($grant, $name, $default) = @$bus;
@@ -1956,11 +2155,13 @@ sub proc_run;
 # the independent child watcher remains alive until the child is reaped.
 sub proc_spawn {
    my ($command, $raw) = @_;
+   my $host_worker = $raw eq "host";
+   undef $raw if $host_worker;
    my ($program, @argv) = @$command;
 
    my $remote_input;
    if ($remote && !$raw) {
-      $remote_input = $remote_launcher . fs_remote_frame ($bwrap ? AnyEvent::MCP::utf8enc $home : "", $program, @argv);
+      $remote_input = $remote_launcher . fs_remote_frame ($bwrap && !$host_worker ? AnyEvent::MCP::utf8enc $home : "", $program, @argv);
       ($program, @argv) = (@rsh, $host, $remote_command);
    } elsif (!$raw && @exec_prefix) {
       ($program, @argv) = (@exec_prefix, $program, @argv);
@@ -1984,8 +2185,8 @@ sub proc_spawn {
       close $child;
       close $child_error;
 
-      my $passwd_fd = fs_passwd_fd () if $bwrap && !$remote && !@exec_prefix;
-      AnyEvent::Util::close_all_fds_except (0, 1, 2, ($bwrap && !$remote && !@exec_prefix ? 3 : ()));
+      my $passwd_fd = fs_passwd_fd () if $bwrap && !$host_worker && !$remote && !@exec_prefix;
+      AnyEvent::Util::close_all_fds_except (0, 1, 2, ($bwrap && !$host_worker && !$remote && !@exec_prefix ? 3 : ()));
 
       exec {$program} $program, @argv;
       print STDERR "exec $program: $!\n";
@@ -1997,7 +2198,7 @@ sub proc_spawn {
 
    my $io  = AnyEvent::Handle->new (fh => $parent);
    my $err = AnyEvent::Handle->new (fh => $error);
-   my $proc = { pid => $pid };
+   my $proc = { pid => $pid, host_worker => $host_worker };
 
    # keep the watcher alive independently so a fatal I/O error still reaps.
    $proc->{child} = AE::child $pid, sub {
@@ -2016,7 +2217,7 @@ sub proc_spawn {
             $proc->{remote_pid} = $1;
          } else {
             $proc->{startup_error} = "remote startup: unexpected first stdout line "
-               . JSON::XS->new->encode (substr $line, 0, 200) . "\n";
+               . AnyEvent::MCP::json->encode (substr $line, 0, 200) . "\n";
             if (my $cb = $proc->{on_startup_error}) {
                $cb->();
             } else {
@@ -2035,6 +2236,10 @@ sub proc_kill {
    my ($proc, $signal) = @_;
 
    my $pid = $proc->{pid} or return;
+
+   # host workers own tracers and have their own deadline/cleanup. Do not
+   # kill a remote numeric PID or KILL the cleanup owner.
+   return kill TERM => $pid if $proc->{host_worker};
 
    $signal //= "KILL";
    if (my $remote_pid = delete $proc->{remote_pid}) {
@@ -2163,7 +2368,7 @@ sub proc_run {
 
 # run a subprocess and collect bounded output.
 sub fs_run {
-   my ($req, $command, $input, $timeout, $byte_limit, $line_limit, $done) = @_;
+   my ($req, $command, $input, $timeout, $byte_limit, $line_limit, $done, $raw) = @_;
 
    my ($truncated, $line_truncated);
    my ($stdout, $stderr) = ("", "");
@@ -2211,10 +2416,10 @@ sub fs_run {
             stderr    => $stderr,
             exit      => $status >> 8,
             signal    => $status & 127,
-            timed_out => $timed_out ? JSON::XS::true : JSON::XS::false,
-            truncated => $truncated || $timed_out ? JSON::XS::true : JSON::XS::false,
+            timed_out => $timed_out ? Types::Serialiser::true : Types::Serialiser::false,
+            truncated => $truncated || $timed_out ? Types::Serialiser::true : Types::Serialiser::false,
          });
-      };
+      }, $raw;
 }
 
 my $perl_slave = q{#perl
@@ -2467,16 +2672,12 @@ sub fs_command {
    # argv and input are octets; workdir and cwd are Unicode paths.
    my $workdir_bytes = AnyEvent::MCP::utf8enc $workdir;
 
-   # check the actual directory inside the worker, after resolving symlinks.
-   $argv = [$perl, "-MCwd", "-e", q{
-      my $workdir = shift;
+   # change directory inside the granted sandbox.
+   $argv = [$perl, "-e", q{
       chdir shift or die "VCS chdir: $!\n";
-      my $cwd = Cwd::getcwd ();
-      defined $cwd && ($workdir eq "/" || $cwd eq $workdir || (index $cwd, "$workdir/") == 0)
-         or die "VCS cwd must resolve within the selected workdir\n";
       exec {$ARGV[0]} @ARGV;
       die "VCS exec: $!\n";
-   }, $workdir_bytes, (AnyEvent::MCP::utf8enc $cwd), @$argv] if defined $cwd;
+   }, (AnyEvent::MCP::utf8enc $cwd), @$argv] if defined $cwd;
 
    my @command = ((fs_sandbox $workdir, $grants, @home_files),
       $bwrap ? @$argv
@@ -2502,8 +2703,8 @@ sub fs_command {
 
          my $result = {
             exit => $status >> 8, signal => $status & 127,
-            timed_out => $timed_out ? JSON::XS::true : JSON::XS::false,
-            capture_truncated => $stdout_cut || $stderr_cut || $timed_out ? JSON::XS::true : JSON::XS::false,
+            timed_out => $timed_out ? Types::Serialiser::true : Types::Serialiser::false,
+            capture_truncated => $stdout_cut || $stderr_cut || $timed_out ? Types::Serialiser::true : Types::Serialiser::false,
          };
 
          my $finish = sub {
@@ -2519,9 +2720,9 @@ sub fs_command {
                   $stdout_cut = 1;
                }
                @$result{qw(stdout stderr)} = ($out, $err);
-               $result->{stdout_truncated} = $stdout_cut || $timed_out ? JSON::XS::true : JSON::XS::false;
-               $result->{stderr_truncated} = $stderr_cut || $timed_out ? JSON::XS::true : JSON::XS::false;
-               $result->{truncated} = $stdout_cut || $stderr_cut || $timed_out ? JSON::XS::true : JSON::XS::false;
+               $result->{stdout_truncated} = $stdout_cut || $timed_out ? Types::Serialiser::true : Types::Serialiser::false;
+               $result->{stderr_truncated} = $stderr_cut || $timed_out ? Types::Serialiser::true : Types::Serialiser::false;
+               $result->{truncated} = $stdout_cut || $stderr_cut || $timed_out ? Types::Serialiser::true : Types::Serialiser::false;
                1
             };
             return $req->error ($@) unless $ok;
@@ -2565,7 +2766,7 @@ sub fs_text_result {
       }],
    };
 
-   $response->{isError} = JSON::XS::true if $failed;
+   $response->{isError} = Types::Serialiser::true if $failed;
 
    $response
 }
@@ -2574,10 +2775,969 @@ sub fs_text_result {
 sub fs_result {
    my ($result, $failed) = @_;
 
-   my $response = fs_text_result (JSON::XS->new->encode ($result), $failed);
+   my $response = fs_text_result (AnyEvent::MCP::json->encode ($result), $failed);
    $response->{structuredContent} = $result;
 
    $response
+}
+
+# fixed source for the core-Perl worker, including when the host is remote.
+my $process_worker = <<'PROCESS_WORKER';
+   use POSIX ();
+   use Time::HiRes ();
+   use Errno qw(EINTR);
+   binmode STDOUT;
+   binmode STDERR;
+   $| = 1;
+
+   my ($op, $dir, $perf, $strace, $gdb, $path, @arg) = @ARGV;
+   $ENV{PATH} = $path;
+   $ENV{LC_ALL} = "C";
+   $ENV{PERF_CONFIG} = "/dev/null";
+   $ENV{PERF_CONFIG_NOGLOBAL} = $ENV{PERF_CONFIG_NOSYSTEM} = 1;
+   $ENV{PERF_PAGER} = "cat";
+   $ENV{DEBUGINFOD_URLS} = "";
+   umask 077;
+   chdir "/" or die "chdir: $!\n";
+
+   our $cancelled;
+   $SIG{$_} = sub { $cancelled = 1 } for qw(INT TERM HUP);
+   $SIG{PIPE} = "IGNORE";
+
+   sub now { Time::HiRes::clock_gettime (Time::HiRes::CLOCK_MONOTONIC ()) }
+
+   sub read_file {
+      my ($path, $limit) = @_;
+      open my $fh, "<:raw", $path or return;
+      my $data = "";
+      while (length $data < $limit) {
+         my $n = read $fh, $data, $limit - length $data, length $data;
+         last unless $n;
+      }
+      $data
+   }
+
+   sub escaped {
+      my ($s) = @_;
+      $s =~ s/([\x00-\x1f\x7f\\])/sprintf "\\x%02x", ord $1/ge;
+      $s
+   }
+
+   sub row {
+      my ($pid, $tid) = @_;
+      my $p = $tid ? "/proc/$pid/task/$tid" : "/proc/$pid";
+      my $stat = read_file "$p/stat", 8192;
+      my ($comm, $tail) = $stat =~ /\A\d+ \((.*)\) (.*)\n?\z/s or return;
+      my @s = split " ", $tail;
+      @s >= 22 or return;
+      my $status = read_file "$p/status", 65536;
+      my ($uid) = $status =~ /^Uid:\s+\d+\s+(\d+)/m;
+      defined $uid or return;
+      my $io = read_file "$p/io", 8192;
+      my %io = $io =~ /^(read_bytes|write_bytes): (\d+)/mg;
+      my @exe = stat "/proc/$pid/exe";
+
+      +{
+         pid => $pid, tid => $tid || 0, comm => escaped ($comm),
+         uid => $uid, state => $s[0], ppid => $s[1], start => $s[19],
+         ticks => $s[11] + $s[12], faults => $s[7] + $s[9],
+         rss => $s[21], threads => $s[17],
+         exe => escaped (scalar readlink "/proc/$pid/exe"),
+         dev => $exe[0], ino => $exe[1],
+         read_bytes => $io{read_bytes}, write_bytes => $io{write_bytes},
+         cs => do {
+            my @n = $status =~ /^(?:non)?voluntary_ctxt_switches:\s+(\d+)/mg;
+            @n == 2 ? $n[0] + $n[1] : undef
+         },
+      }
+   }
+
+   sub identity {
+      my ($pid, $tid) = @_;
+      my $r = row $pid or die "Process $pid unavailable\n";
+      my $t = $tid ? row ($pid, $tid) : $r;
+      $t or die "Thread $tid not in process $pid\n";
+      join "\t", @$r{qw(pid start uid exe dev ino)}, $tid || 0, $t->{start}
+   }
+
+   # own the subprocess group, interrupt on collection deadline, and reap it
+   # before returning. The controller's connection is not the lifetime limit.
+   sub run {
+      my ($seconds, $collect, @cmd) = @_;
+      return (0, "Cancelled\n") if $cancelled;
+
+      pipe my $rd, my $wr or die "pipe: $!\n";
+      my $pid = fork;
+      defined $pid or die "fork: $!\n";
+      unless ($pid) {
+         $SIG{$_} = "DEFAULT" for qw(INT TERM HUP PIPE);
+         POSIX::setpgid (0, 0) == 0 or POSIX::_exit (126);
+         close $rd;
+         open STDIN, "<", "/dev/null" or POSIX::_exit (126);
+         open STDOUT, ">&", $wr or POSIX::_exit (126);
+         open STDERR, ">&", $wr or POSIX::_exit (126);
+         close $wr;
+         exec {$cmd[0]} @cmd;
+         print STDERR "exec $cmd[0]: $!\n";
+         POSIX::_exit (126);
+      }
+
+      close $wr;
+      POSIX::setpgid ($pid, $pid);
+      my $deadline = now () + $seconds;
+      my ($status, $eof, $stop, $escalate, $out);
+      $out = "";
+      while (!defined $status || !$eof) {
+         my $time = now ();
+         if (!defined $status) {
+            if (!$stop && ($cancelled || $time >= $deadline || length $out >= 1048576)) {
+               $stop = $cancelled ? "cancelled" : length $out >= 1048576 ? "output limit" : "deadline";
+               $escalate = $time + 2;
+               kill +($collect ? "INT" : "TERM"), -$pid;
+            } elsif ($stop && $time >= $escalate) {
+               kill "KILL", -$pid;
+               if ($time >= $escalate + 3) {
+                  return (0, "$out\n[child did not exit after KILL]\n");
+               }
+            }
+         }
+
+         unless ($eof) {
+            my $bits = "";
+            vec ($bits, fileno $rd, 1) = 1;
+            if (select ($bits, undef, undef, .1) > 0) {
+               my $n = sysread $rd, my $buf, 65536;
+               if (!defined $n) {
+                  next if $! == EINTR;
+                  $eof = 1;
+               } elsif ($n) {
+                  $out .= substr $buf, 0, 1048576 - length $out;
+               } else {
+                  $eof = 1;
+               }
+            }
+         } else {
+            Time::HiRes::sleep (.05);
+         }
+
+         if (!defined $status && waitpid ($pid, POSIX::WNOHANG ()) == $pid) {
+            $status = $?;
+            # the fixed backends should not leave children holding the pipe
+            $deadline = now () + 2;
+         }
+         last if defined $status && now () >= $deadline;
+      }
+
+      my $ok = !$status && !$stop
+         || $collect && $stop eq "deadline" && ($status == 0 || $status == 2 || $status == (130 << 8));
+      $out .= "\n[output limit]\n" if length $out == 1048576 && !$stop;
+      $out .= "\n[$stop]\n" if $stop && !$ok;
+      $out .= "\n[wait status $status]\n" if $status && !$ok;
+      ($ok, $out)
+   }
+
+   sub command {
+      my ($ok, $out) = run @_;
+      print $out;
+      $ok or die "Diagnostic command failed\n";
+   }
+
+   sub cache_dir {
+      my ($existing) = @_;
+      mkdir $dir, 0700 unless $existing;
+      my @s = lstat $dir;
+      return if $existing && !@s && $!{ENOENT};
+      @s && -d _ && $s[4] == $> && ($s[2] & 0777) == 0700
+         or die "Invalid diagnostic scratch directory\n";
+      1
+   }
+
+   sub snapshot {
+      my ($pids, $uid, $name, $exe, $parent, $threads, $desc, $cmdline) = @_;
+      if (length $uid && $uid !~ /\A[0-9]+\z/) {
+         my @pw = getpwnam $uid;
+         @pw or die "Unknown user $uid\n";
+         $uid = $pw[2];
+      }
+      my %rows;
+      my @pids = split /,/, $pids;
+      for my $pid ($pids && !$desc ? @pids : map { m{/(\d+)$} ? $1 : () } glob "/proc/[0-9]*") {
+         my $r = row $pid or next;
+         $rows{$pid} = $r;
+      }
+      my %wanted = map { $_ => 1 } @pids;
+      if ($desc) {
+         $wanted{$parent} = 1 if length $parent;
+         my $changed;
+         do {
+            $changed = 0;
+            for my $r (values %rows) {
+               if ($wanted{$r->{ppid}} && !$wanted{$r->{pid}}) {
+                  $wanted{$r->{pid}} = $changed = 1;
+               }
+            }
+         } while $changed;
+      }
+      my %out;
+      for my $r (values %rows) {
+         my $pid = $r->{pid};
+         next if ($pids || $desc && length $parent) && !$wanted{$pid};
+         next if length $uid && $r->{uid} != $uid;
+         next if length $parent && !$desc && $r->{ppid} != $parent;
+         next if length $name && index ($r->{comm}, escaped ($name)) < 0;
+         next if length $exe && $r->{exe} ne escaped ($exe);
+         $r->{cmdline} = escaped (read_file ("/proc/$pid/cmdline", 4096)) if $cmdline;
+         $out{"$pid:0"} = $r;
+         next unless $threads;
+         for my $path (glob "/proc/$pid/task/[0-9]*") {
+            my ($tid) = $path =~ m{/(\d+)$};
+            my $t = row ($pid, $tid) or next;
+            $out{"$pid:$tid"} = $t;
+         }
+      }
+      \%out
+   }
+
+   if ($op eq "identity") {
+      print identity (@arg);
+
+   } elsif ($op eq "list" || $op eq "sample") {
+      my ($sort, $limit, $interval, @filter) = @arg;
+      my $hz = POSIX::sysconf (POSIX::_SC_CLK_TCK ());
+      my $page = POSIX::sysconf (POSIX::_SC_PAGESIZE ());
+      $hz > 0 && $page > 0 or die "Cannot determine host clock/page size\n";
+      my $when = now ();
+      my $before = snapshot @filter;
+      my $rows = $before;
+      my $elapsed;
+      if ($op eq "sample") {
+         Time::HiRes::sleep ($interval);
+         $cancelled and die "Cancelled\n";
+         my $then = now ();
+         $rows = snapshot @filter;
+         $elapsed = $then - $when;
+         printf "# elapsed %.6f seconds\n", $elapsed;
+      }
+      my @fields = qw(pid tid ppid uid state start threads cpu_s rss_bytes);
+      push @fields, qw(cpu_pct faults_delta read_Bps write_Bps cs_delta) if $elapsed;
+      push @fields, qw(comm exe);
+      push @fields, "cmdline" if $filter[-1];
+      for my $key (keys %$rows) {
+         my $r = $rows->{$key};
+         $r->{cpu_s} = sprintf "%.3f", $r->{ticks} / $hz;
+         $r->{rss_bytes} = $r->{rss} * $page;
+         if ($elapsed) {
+            my $old = $before->{$key};
+            next unless $old && $old->{start} eq $r->{start};
+            $r->{cpu_pct} = sprintf "%.2f", 100 * ($r->{ticks} - $old->{ticks}) / $hz / $elapsed;
+            $r->{faults_delta} = $r->{faults} - $old->{faults};
+            $r->{cs_delta} = $r->{cs} - $old->{cs} if defined $r->{cs} && defined $old->{cs};
+            for my $io (qw(read write)) {
+               my $f = $io . "_bytes";
+               $r->{$io . "_Bps"} = sprintf "%.0f", ($r->{$f} - $old->{$f}) / $elapsed
+                  if defined $r->{$f} && defined $old->{$f};
+            }
+         }
+      }
+      print join ("\t", @fields), "\n";
+      my $field = $sort eq "cpu" ? ($elapsed ? "cpu_pct" : "cpu_s") : $sort eq "rss" ? "rss_bytes" : "pid";
+      for my $key (sort {
+         ($sort eq "pid" ? $rows->{$a}{$field} <=> $rows->{$b}{$field}
+                         : $rows->{$b}{$field} <=> $rows->{$a}{$field}) || $a cmp $b
+      } keys %$rows) {
+         my $r = $rows->{$key};
+         next if $elapsed && !defined $r->{cpu_pct};
+         last unless $limit--;
+         print join ("\t", map { defined $_ ? $_ : "-" } @$r{@fields}), "\n";
+      }
+
+   } elsif ($op eq "cleanup") {
+      if (cache_dir 1) {
+         for my $file (@arg ? (map "$dir/$_.data", @arg) : grep m{/[0-9a-f]{32}\.data\z}, glob "$dir/*.data") {
+            unlink $file or $!{ENOENT} or die "unlink $file: $!\n";
+         }
+         # only shutdown may remove the directory: a collector may be
+         # creating a new recording while individual entries are discarded.
+         rmdir $dir unless @arg;
+      }
+
+   } elsif ($op eq "report" || $op eq "report-file") {
+      my ($id, @options) = @arg;
+      cache_dir if $op eq "report";
+      my $file = $op eq "report" ? "$dir/$id.data" : $id;
+      -f $file or die "Recording unavailable\n";
+      command 20, 0, $perf, "report", "--stdio", "--input=$file", @options;
+
+   } else {
+      my ($pid, $tid, $expected, @args) = @arg;
+      identity ($pid, $tid) eq $expected or die "Process identity changed\n";
+      my $target = $tid ? "--tid=$tid" : "--pid=$pid";
+
+      if ($op eq "inspect") {
+         for my $section (@args) {
+            print "[$section]\n";
+            if ($section eq "identity") {
+               print identity ($pid, 0), "\n";
+            } elsif ($section =~ /\A(?:exe|cwd|root)\z/) {
+               print escaped (scalar readlink "/proc/$pid/$section"), "\n";
+            } elsif ($section eq "fds") {
+               my $n = 0;
+               for my $path (sort glob "/proc/$pid/fd/[0-9]*") {
+                  last if ++$n > 512;
+                  my ($fd) = $path =~ m{/(\d+)$};
+                  print "$fd\t", escaped (scalar readlink $path), "\n";
+               }
+               print "[fd limit]\n" if $n > 512;
+            } elsif ($section eq "threads") {
+               for my $path (glob "/proc/$pid/task/[0-9]*") {
+                  my ($t) = $path =~ m{/(\d+)$};
+                  my $r = row ($pid, $t) or next;
+                  print join ("\t", $t, @$r{qw(state comm start)}, escaped (read_file "$path/wchan", 4096)), "\n";
+               }
+            } else {
+               my $text = read_file "/proc/$pid/$section", 262144;
+               if (defined $text) {
+                  $text =~ s/\0/\n/g if $section eq "environ" || $section eq "cmdline";
+                  print $text, "\n";
+                  print "[section limit]\n" if length $text == 262144;
+               } else {
+                  print "[unavailable]\n";
+               }
+            }
+         }
+
+      } elsif ($op eq "profile") {
+         my ($duration, $id, $mode, @options) = @args;
+         if ($mode eq "stat") {
+            command $duration + 5, 0, $perf, "stat", $target, "--no-inherit", "--timeout=" . int (1000 * $duration), @options;
+         } else {
+            cache_dir;
+            command $duration, 1, $perf, "record", $target, "--no-inherit", "--no-buildid-cache",
+               "--max-size=64M", "--output=$dir/$id.data", @options;
+         }
+
+      } elsif ($op eq "trace") {
+         my ($duration, $id, $backend, $summary, @options) = @args;
+         if ($backend eq "perf") {
+            command $duration, 1, $perf, "trace", $target, "--no-inherit", ($summary ? "--summary" : ()), @options;
+         } else {
+            # attach to existing threads, not -f (which follows new processes)
+            my @threads = $tid ? ($tid) : map { m{/(\d+)$} ? $1 : () } glob "/proc/$pid/task/[0-9]*";
+            command $duration, 1, $strace, (map "--attach=$_", @threads), ($summary ? "--summary-only" : ()), @options;
+         }
+
+      } elsif ($op eq "backtrace") {
+         command 20, 0, $gdb, "--batch", "--nx", "--nh", "-iex", "set auto-load off",
+            "-iex", "set debuginfod enabled off", "--pid=$pid",
+            (map { ("-ex", $_) } @args), "-ex", "detach";
+
+      } elsif ($op eq "probe") {
+         my ($duration, $id, $object, $return, $npoints, @functions) = @args;
+         my @points = splice @functions, 0, $npoints;
+         for my $point (@points) {
+            (my $path = $point) =~ s/:/\//;
+            -r "/sys/kernel/tracing/events/$path/id" || -r "/sys/kernel/debug/tracing/events/$path/id"
+               or die "Tracepoint unavailable: $point\n";
+         }
+         my $file = "/proc/$pid/exe";
+         if (@functions && length $object) {
+            my $maps = read_file "/proc/$pid/maps", 1048576;
+            my ($major, $minor, $inode) = $maps =~ /^[0-9a-f]+-[0-9a-f]+\s+\S*x\S*\s+\S+\s+([0-9a-f]+):([0-9a-f]+)\s+(\d+)\s+\Q$object\E$/m;
+            $inode or die "Object is not an executable mapping\n";
+            $file = "/proc/$pid/root$object";
+            my ($ok, $stat) = run 5, 0, "stat", "-Lc", "%Hd:%Ld %i", "--", $file;
+            $ok && $stat eq (hex ($major) . ":" . hex ($minor) . " $inode\n")
+               or die "Cannot verify mapped object identity\n";
+         }
+
+         my $group = "mcp_" . $id;
+         my @events;
+         my $ok = eval {
+            for my $function (@functions) {
+               my $event = "f" . scalar @events;
+               $function =~ s/([:=@+;])/\\$1/g;
+               my $def = "$group:$event=$function" . ($return ? "%return" : "");
+               push @events, "$group:$event";
+               command 5, 0, $perf, "probe", "--exec=$file", "--max-probes=1", "--no-inlines", "--add=$def";
+            }
+            identity ($pid, $tid) eq $expected or die "Process identity changed\n";
+            print join ("\n", map { "$events[$_]\t$functions[$_]" } 0 .. $#events), "\n";
+            command $duration + 5, 0, $perf, "stat", $target, "--no-inherit",
+               "--timeout=" . int (1000 * $duration), (map "--event=$_", @points, @events);
+            1
+         };
+         my $error = $@;
+         if (@events) {
+            local $cancelled = 0;
+            my ($clean, $out) = run 10, 0, $perf, "probe", "--del=$group:*";
+            print $out;
+            $clean or die "Probe cleanup failed; inspect group $group\n";
+         }
+         die $error unless $ok;
+      } else {
+         die "Unknown diagnostic operation\n";
+      }
+   }
+PROCESS_WORKER
+
+my %process_cache;
+my $process_dir = $process && "/var/tmp/anyevent-mcp-" . unpack "H*", AnyEvent::MCP::random_bytes 16;
+my $process_closing;
+
+# worker arguments are octets, including identity tokens obtained from procfs.
+sub process_run {
+   my ($req, $op, $args, $timeout, $done, $sandbox) = @_;
+
+   fs_run $req, [($sandbox ? (@$sandbox, $perl) : $perl_name), "-e", $process_worker, $op, $process_dir,
+      (map { $executable{$_} || $_ } qw(perf strace gdb)), $sandbox_path, @$args],
+      "", $timeout, 1048576, 0, sub {
+         my ($ok, $r) = @_;
+         $done->($ok ? $r : { exit => 1, stderr => $r });
+      }, $sandbox ? undef : "host";
+}
+
+sub process_ok {
+   my ($r) = @_;
+   !$r->{exit} && !$r->{signal} && !$r->{timed_out}
+}
+
+sub process_text {
+   my ($r, $limit) = @_;
+   require Encode;
+   $limit //= 65536;
+   my $text = $r->{stdout} . $r->{stderr};
+   my $short = length $text > $limit;
+   Encode::decode ("UTF-8", substr ($text, 0, $limit))
+      . ($r->{truncated} ? "\n[capture truncated]\n" : "")
+      . ($short ? "\n[output truncated at $limit bytes]\n" : "")
+}
+
+sub process_int {
+   my ($args, $key, $default, $min, $max) = @_;
+   my $v = $args->{$key} // $default;
+   !ref $v && $v =~ /\A[0-9]+\z/ && $v >= $min && $v <= $max
+      or die "Invalid $key\n";
+   $v * 1
+}
+
+sub process_string {
+   my ($v) = @_;
+   defined $v && !ref $v && length $v <= 4096 && $v !~ /[\x00-\x1f\x7f]/
+      or die "Invalid diagnostic string\n";
+   $v
+}
+
+sub process_enum {
+   my ($v, @values) = @_;
+   grep $_ eq $v, @values or die "Invalid diagnostic mode: $v\n";
+   $v
+}
+
+sub process_strings {
+   my ($v, $max) = @_;
+   ref $v eq "ARRAY" && @$v <= $max or die "Invalid diagnostic option list\n";
+   map { process_string $_ } @$v
+}
+
+my $process_counter = qr/(?:cpu-clock|task-clock|context-switches|cpu-migrations|page-faults|minor-faults|major-faults|cycles|instructions|branches|branch-misses|cache-references|cache-misses|r[0-9a-fA-F]+)(?::[uk])?/;
+my %process_options = (
+   stat => {
+      event => qr/$process_counter(?:,$process_counter)*/,
+   },
+   record => {
+      event => $process_counter,
+      freq => qr/[1-9][0-9]{0,2}/,
+      "call-graph" => qr/(?:fp|dwarf(?:,(?:8192|16384|32768))?)/,
+   },
+   perf => {
+      event => qr/[a-zA-Z0-9_]+(?:,[a-zA-Z0-9_]+)*/,
+      duration => qr/[0-9]+(?:\.[0-9]+)?/,
+      "errno-summary" => undef,
+   },
+   strace => {
+      trace => qr/(?:%?[a-zA-Z0-9_]+)(?:,%?[a-zA-Z0-9_]+)*/,
+      "trace-fds" => qr/[0-9]+(?:,[0-9]+)*/,
+      status => qr/(?:successful|failed|unfinished|unavailable|detached)(?:,(?:successful|failed|unfinished|unavailable|detached))*/,
+      "syscall-times" => undef,
+      "decode-fds" => qr/(?:path|socket|dev|pidfd|signalfd|eventfd|all)(?:,(?:path|socket|dev|pidfd|signalfd|eventfd|all))*/,
+      "string-limit" => qr/[0-9]{1,3}/,
+   },
+   report => {
+      sort => qr/(?:comm|dso|symbol|pid|tid|cpu|overhead|overhead_children|sample|period)(?:,(?:comm|dso|symbol|pid|tid|cpu|overhead|overhead_children|sample|period))*/,
+      children => undef,
+      "no-children" => undef,
+      "call-graph" => qr/(?:graph|flat|fractal|folded|none)(?:,[a-zA-Z0-9_.%+-]+)*/,
+      "percent-limit" => qr/[0-9]+(?:\.[0-9]+)?/,
+      "symbol-filter" => qr/.+/,
+      symfs => qr{/.*},
+      "no-inline" => undef,
+      pid => qr/[1-9][0-9]*(?:,[1-9][0-9]*)*/,
+      tid => qr/[1-9][0-9]*(?:,[1-9][0-9]*)*/,
+   },
+);
+
+sub process_options {
+   my ($mode, $args) = @_;
+   my $allowed = $process_options{$mode};
+   my %opt;
+
+   for my $arg (process_strings ($args->{options} // [], 16)) {
+      my ($name, $value) = $arg =~ /\A--([a-z-]+)(?:=(.*))?\z/
+         or die "Use exact --name=value options: $arg\n";
+      exists $allowed->{$name} && !exists $opt{$name}
+         or die "Unsupported or repeated $mode option: $name\n";
+      my $pattern = $allowed->{$name};
+      (defined $pattern ? defined $value && $value =~ /\A$pattern\z/ : !defined $value)
+         or die "Invalid value for $mode option $name\n";
+      $opt{$name} = $value;
+   }
+
+   if ($mode eq "record") {
+      $opt{event} //= "cpu-clock:u";
+      $opt{event} !~ /:k\z/ or die "Only user-space sampling is supported\n";
+      $opt{event} .= ":u" unless $opt{event} =~ /:u\z/;
+      $opt{freq} //= 99;
+      $opt{"call-graph"} //= "fp";
+   } elsif ($mode eq "stat") {
+      $opt{event} //= "task-clock,context-switches,page-faults";
+   }
+
+   map {
+      AnyEvent::MCP::utf8enc ("--$_" . (defined $opt{$_} ? "=$opt{$_}" : ""))
+   } sort keys %opt
+}
+
+# grant only the narrow operation, never use fs_effective_grants here.
+sub process_permission {
+   my ($req, $args, $identity, $grants, $cb) = @_;
+   my $json = AnyEvent::MCP::json->canonical;
+   my $target = $identity
+      ? [split /\t/, process_text ({ stdout => $identity }), -1]
+      : { map { $_ => $args->{$_} } grep exists $args->{$_}, qw(pids uid user name exe parent descendants threads) };
+   my $subject = $json->encode ($target);
+   my @choices = (
+      { id => "process-target", label => "This process selection: $subject", match => $subject },
+   );
+   if ($identity && length $target->[3]) {
+      my $prefix = substr ($json->encode ([@$target[2, 3]]), 1, -1);
+      push @choices, {
+         id => "process-executable", label => "Executable $target->[3] (UID $target->[2])",
+         match => '^\\["[0-9]+","[0-9]+",' . quotemeta ($prefix) . ",",
+      };
+   }
+   push @choices, { id => "all-processes", label => "Any host process selection", match => "^" };
+
+   # A native elicitation continuation can also install a broad rule.
+   # It must not change the process for this particular invocation.
+   if ($identity) {
+      for my $key (keys %{$req->{_permission_grants} || {}}) {
+         my $prior = $json->decode ($key);
+         next unless $prior->{tool} eq $req->{tool};
+         return $req->error ("Process identity changed during permission prompt\n")
+            if $json->encode ($prior->{context}{target}) ne $subject;
+      }
+   }
+
+   $permissions->require ($req, {
+      tool => $req->{tool},
+      action => grep ($_ eq "host-process-debug" || $_ eq "host-process-memory", @$grants) ? "process-debug" : "inspect",
+      dimensions => fs_permission_dimensions (undef, $subject, \@choices),
+      sandbox_grants => $grants,
+      reason => "Host process diagnostics: $req->{tool}",
+      context => { target => $target, arguments => $args },
+   }, sub {
+      my ($ok, $granted) = @_;
+      return if $req->{finished};
+      return $req->error ($granted) unless $ok;
+      my $have = $permissions->closure ($granted);
+      return $req->error ("Permission reduced below required diagnostic grants\n") if grep !$have->{$_}, @$grants;
+      eval { $cb->(); 1 } or $req->error ("$@") unless $req->{finished};
+   });
+}
+
+sub process_target {
+   my ($req, $args, $grants, $cb) = @_;
+   my $pid = process_int $args, "pid", undef, 1, 2147483647;
+   my $tid = process_int $args, "tid", 0, 0, 2147483647;
+   my $start = process_int $args, "start", 0, 0, 9007199254740991;
+
+   process_run $req, "identity", [$pid, $tid], 10, sub {
+      my ($r) = @_;
+      return $req->error (process_text $r) unless process_ok $r;
+      my $identity = $r->{stdout};
+      my @id = split /\t/, $identity, -1;
+      return $req->error ("Invalid process identity\n") unless @id == 8 && $id[0] == $pid;
+      return $req->error ("Process start identity changed\n") if $start && $id[1] != $start;
+      eval {
+         process_permission $req, $args, $identity, $grants, sub {
+            $cb->($pid, $tid, $identity);
+         };
+         1
+      } or $req->error ("$@") unless $req->{finished};
+   };
+}
+
+sub process_reply {
+   my ($req, $id, $entry, $r, $limit) = @_;
+   my $meta = {
+      handle => $id,
+      status => $entry->{status},
+      elapsed => $entry->{elapsed} // int (AE::now - $entry->{started}),
+   };
+   my $text = "handle $id; $meta->{status}; elapsed $meta->{elapsed}s\n";
+   $text .= process_text ($r, $limit) if $r;
+   my $result = fs_text_result ($text, $entry->{status} eq "failed" || $r && !process_ok $r);
+   $result->{structuredContent} = $meta;
+   $req->reply ($result);
+}
+
+sub process_finish {
+   my ($id, $entry, $r) = @_;
+   $entry->{status} = process_ok ($r) ? "ready" : "failed";
+   $entry->{last} = AE::now;
+   $entry->{elapsed} = int ($entry->{last} - $entry->{started});
+   $entry->{result} = $r;
+   delete $entry->{job};
+   delete $entry->{timer};
+
+   if (my $req = delete $entry->{waiter}) {
+      process_reply $req, $id, $entry, $r unless $req->{finished};
+   }
+}
+
+sub process_discard {
+   my @files = grep $process_cache{$_}{record}, @_;
+   delete @process_cache{@_};
+   return unless @files;
+   process_run {}, "cleanup", \@files, 10, sub {
+      AE::log warn => "host process scratch cleanup: " . process_text $_[0] unless process_ok $_[0];
+   };
+}
+
+sub process_evictable {
+   my ($id) = @_;
+   my $entry = $process_cache{$id};
+   $entry->{status} ne "running" && !$entry->{readers}
+}
+
+sub process_start {
+   my ($req, $op, $target, $duration, $timeout, $record, @args) = @_;
+   (grep $_->{status} eq "running", values %process_cache) < 2
+      or die "Too many active collectors\n";
+
+   if (keys %process_cache >= 8) {
+      my ($oldest) = sort { $process_cache{$a}{last} <=> $process_cache{$b}{last} }
+                     grep { process_evictable $_ } keys %process_cache;
+      defined $oldest or die "Diagnostic cache full; wait for active report queries\n";
+      process_discard $oldest;
+   }
+
+   my $id = unpack "H*", AnyEvent::MCP::random_bytes 16;
+   my $entry = $process_cache{$id} = {
+      user => $req->{user}, started => AE::now, status => "running", record => $record,
+      job => {},
+   };
+
+   if ($duration < 30) {
+      $entry->{waiter} = $req;
+      $entry->{timer} = AE::timer 30, 0, sub {
+         delete $entry->{timer};
+         my $waiter = delete $entry->{waiter} or return;
+         process_reply $waiter, $id, $entry unless $waiter->{finished};
+      };
+      $req->{on_cancel} = sub {
+         delete $entry->{timer};
+         delete $entry->{waiter};
+         $entry->{job}{on_cancel}->() if $entry->{job}{on_cancel};
+      };
+   }
+
+   my $ok = eval {
+      process_run $entry->{job}, $op, [@$target, $duration, $id, @args], $timeout, sub {
+         my ($r) = @_;
+         if ($record && process_ok ($r) && !$process_closing) {
+            $entry->{job} = {};
+            eval {
+               process_run $entry->{job}, "report", [$id], 25, sub {
+                  my ($report) = @_;
+                  $report->{stderr} .= $r->{stdout} . $r->{stderr};
+                  process_finish $id, $entry, $report;
+               };
+               1
+            } or process_finish $id, $entry, { exit => 1, stderr => "$@" };
+         } else {
+            process_finish $id, $entry, $r;
+         }
+      };
+      1
+   };
+   unless ($ok) {
+      delete $process_cache{$id};
+      delete $entry->{timer};
+      delete $entry->{waiter};
+      die $@;
+   }
+   process_reply $req, $id, $entry unless $entry->{waiter};
+}
+
+my $process_expiry = $process && AE::timer 60, 60, sub {
+   process_discard grep { process_evictable ($_) && AE::now - $process_cache{$_}{last} > 1800 } keys %process_cache;
+};
+
+my $process_pid = { type => "integer", minimum => 1, maximum => 2147483647 };
+my %process_target_schema = (
+   pid => $process_pid,
+   start => { type => "integer", minimum => 1, description => "Optional start identity from host-process-list; reject reused PID." },
+   tid => { %$process_pid, description => "Optional thread ID in pid." },
+);
+my %process_population_schema = (
+   pids => { type => "array", items => $process_pid, maxItems => 128 },
+   uid => { type => "integer", minimum => 0 },
+   user => { type => "string", description => "User name on selected host; alternative to uid." },
+   name => { type => "string", description => "Literal comm substring." },
+   exe => { type => "string", description => "Exact executable pathname." },
+   parent => $process_pid,
+   descendants => { type => "boolean", description => "Include descendants of pids or parent." },
+   threads => { type => "boolean" },
+   cmdline => { type => "boolean" },
+   sort => { enum => [qw(pid cpu rss)], default => "cpu" },
+   limit => { type => "integer", minimum => 1, maximum => 1000, default => 50 },
+);
+my $process_duration = { type => "integer", minimum => 1, maximum => 120, default => 5, description => "Collection seconds; long calls return a handle." };
+my $process_opts = { type => "array", maxItems => 16, items => { type => "string" }, description => "Whitelisted exact native --name=value options, not arbitrary argv." };
+
+if ($process) {
+   for my $op (qw(list sample)) {
+      mcp_tool "host-process-$op" =>
+         ($op eq "list" ? "List host processes, CPU time, RSS, identity and optionally threads."
+                        : "Sample host process/thread CPU, faults, I/O and context-switch deltas."),
+         {
+            type => "object",
+            properties => {
+               %process_population_schema,
+               ($op eq "sample" ? (interval => { type => "integer", minimum => 1, maximum => 10, default => 1 }) : ()),
+            },
+            additionalProperties => \0,
+         },
+         readonly => 1, closedworld => 1,
+         sub {
+            my ($req, $args) = @_;
+            my @pids = process_strings ($args->{pids} // [], 128);
+            !grep !/\A[1-9][0-9]*\z/ || $_ > 2147483647, @pids or die "Invalid pids\n";
+            !(exists $args->{uid} && exists $args->{user}) or die "Use uid or user, not both\n";
+            my $uid = exists $args->{uid} ? process_int ($args, "uid", undef, 0, 4294967295)
+               : AnyEvent::MCP::utf8enc (process_string ($args->{user} // ""));
+            my $parent = exists $args->{parent} ? process_int ($args, "parent", undef, 1, 2147483647) : "";
+            my $sort = process_enum ($args->{sort} // "cpu", qw(pid cpu rss));
+            my $limit = process_int $args, "limit", 50, 1, 1000;
+            my $interval = $op eq "sample" ? process_int ($args, "interval", 1, 1, 10) : 0;
+            !$args->{descendants} || @pids || length $parent or die "descendants needs pids or parent\n";
+            my @filter = (join (",", @pids), $uid, (map { AnyEvent::MCP::utf8enc (process_string ($args->{$_} // "")) } qw(name exe)),
+               $parent, ($args->{threads} ? 1 : 0), ($args->{descendants} ? 1 : 0), ($args->{cmdline} ? 1 : 0));
+
+            process_permission $req, $args, undef, ["host-process-read"], sub {
+               process_run $req, $op, [$sort, $limit, $interval, @filter], $interval + 15, sub {
+                  $req->reply (fs_text_result (process_text ($_[0]), !process_ok $_[0]));
+               };
+            };
+         };
+   }
+
+   my @sections = qw(identity exe cwd root cmdline status threads maps fds cgroup limits environ);
+   mcp_tool "host-process-inspect" =>
+      "Inspect host process metadata. environ requires explicit additional permission; fds are metadata, not contents.",
+      {
+         type => "object", properties => {
+            pid => $process_pid, start => $process_target_schema{start},
+            sections => { type => "array", maxItems => 12, items => { enum => \@sections }, default => ["identity"] },
+         }, required => ["pid"], additionalProperties => \0,
+      },
+      readonly => 1, closedworld => 1,
+      sub {
+         my ($req, $args) = @_;
+         !exists $args->{tid} or die "inspect takes a process PID, not a thread ID\n";
+         my @section = process_strings ($args->{sections} // ["identity"], 12);
+         process_enum $_, @sections for @section;
+         my @grants = ("host-process-read", (grep $_ eq "environ", @section) ? "host-process-environment" : ());
+         process_target $req, $args, \@grants, sub {
+            process_run $req, "inspect", [@_, @section], 20, sub {
+               $req->reply (fs_text_result (process_text ($_[0]), !process_ok $_[0]));
+            };
+         };
+      };
+
+   mcp_tool "host-process-profile" =>
+      "Measure perf stat counters or record CPU callchains. Returns a report handle; short captures may include the report. stat: --event; record: --event, --freq, --call-graph.",
+      {
+         type => "object", properties => {
+            %process_target_schema, duration => $process_duration, mode => { enum => [qw(stat record)], default => "record" },
+            options => $process_opts,
+         }, required => ["pid"], additionalProperties => \0,
+      },
+      sub {
+         my ($req, $args) = @_;
+         my $mode = process_enum ($args->{mode} // "record", qw(stat record));
+         my $duration = process_int $args, "duration", 5, 1, 120;
+         my @options = process_options $mode, $args;
+         my $record = $mode eq "record";
+         process_target $req, $args, [$record ? "host-process-debug" : "host-process-read"], sub {
+            process_start $req, "profile", \@_, $duration, $duration + 15, $record, $mode, @options;
+         };
+      };
+
+   mcp_tool "host-process-trace" =>
+      "Trace syscalls on host with perf or strace. Summary default; detailed traces may expose buffers. perf options: --event, --duration, --errno-summary; strace: --trace, --trace-fds, --status, --syscall-times, --decode-fds, --string-limit.",
+      {
+         type => "object", properties => {
+            %process_target_schema, duration => $process_duration, options => $process_opts,
+            backend => { enum => [qw(perf strace)], default => "perf" },
+            summary => { type => "boolean", default => \1 },
+         }, required => ["pid"], additionalProperties => \0,
+      },
+      sub {
+         my ($req, $args) = @_;
+         my $backend = process_enum ($args->{backend} // "perf", qw(perf strace));
+         my $summary = exists $args->{summary} ? !!$args->{summary} : 1;
+         my $duration = process_int $args, "duration", 5, 1, 120;
+         my @options = process_options $backend, $args;
+         process_target $req, $args, [$summary && $backend eq "perf" ? "host-process-read" : "host-process-debug"], sub {
+            process_start $req, "trace", \@_, $duration, $duration + 15, 0, $backend, ($summary ? 1 : 0), @options;
+         };
+      };
+
+   mcp_tool "host-process-backtrace" =>
+      "Attach GDB briefly, inspect and detach. Default all-thread backtrace; full adds locals. Optional registers, symbol/type lookup or bounded numeric-address memory read.",
+      {
+         type => "object", properties => {
+            pid => $process_pid, start => $process_target_schema{start},
+            full => { type => "boolean" }, registers => { type => "boolean" },
+            thread => { type => "integer", minimum => 1, description => "GDB thread number (not Linux TID); default all." },
+            frames => { type => "integer", minimum => 1, maximum => 128, default => 32 },
+            address => { type => "string", description => "Hex address for memory read." },
+            bytes => { type => "integer", minimum => 1, maximum => 4096, default => 64 },
+            symbol => { type => "string", description => "Hex address for symbol lookup." },
+            type => { type => "string", description => "Literal C/C++ type name for ptype /o." },
+         }, required => ["pid"], additionalProperties => \0,
+      },
+      sub {
+         my ($req, $args) = @_;
+         !exists $args->{tid} or die "backtrace takes a process PID, not a thread ID\n";
+         my $frames = process_int $args, "frames", 32, 1, 128;
+         my $thread = exists $args->{thread} ? process_int ($args, "thread", undef, 1, 2147483647) : "all";
+         my @cmd = ("set pagination off", "set print elements 64", "thread apply $thread bt " . ($args->{full} ? "full " : "") . $frames);
+         push @cmd, "thread apply $thread info registers" if $args->{registers};
+         if (exists $args->{address}) {
+            my $address = process_string $args->{address};
+            $address =~ /\A0x[0-9a-fA-F]{1,16}\z/ or die "Invalid memory address\n";
+            my $bytes = process_int $args, "bytes", 64, 1, 4096;
+            push @cmd, "x/$bytes" . "bx $address";
+         }
+         if (exists $args->{symbol}) {
+            my $symbol = process_string $args->{symbol};
+            $symbol =~ /\A0x[0-9a-fA-F]{1,16}\z/ or die "Invalid symbol address\n";
+            push @cmd, "info symbol $symbol";
+         }
+         if (exists $args->{type}) {
+            my $type = process_string $args->{type};
+            $type =~ /\A(?:(?:struct|union|class|enum) )?[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*\z/
+               or die "Invalid literal type name\n";
+            push @cmd, "ptype /o $type";
+         }
+         process_target $req, $args, [exists $args->{address} ? "host-process-memory" : "host-process-debug"], sub {
+            process_run $req, "backtrace", [@_, @cmd], 27, sub {
+               $req->reply (fs_text_result (process_text ($_[0]), !process_ok $_[0]));
+            };
+         };
+      };
+
+   mcp_tool "host-process-probe" =>
+      "Count literal native functions or existing tracepoints. Temporary perf uprobes are cleaned up. Returns a host-process-report handle.",
+      {
+         type => "object", properties => {
+            %process_target_schema, duration => $process_duration,
+            functions => { type => "array", maxItems => 16, items => { type => "string" } },
+            tracepoints => { type => "array", maxItems => 16, items => { type => "string" }, description => "Existing group:event tracepoints." },
+            object => { type => "string", description => "Exact mapped executable/library path; default main executable." },
+            return => { type => "boolean", description => "Count returns instead of entries." },
+         }, required => ["pid"], additionalProperties => \0,
+      },
+      sub {
+         my ($req, $args) = @_;
+         my @functions = process_strings ($args->{functions} // [], 16);
+         my @points = process_strings ($args->{tracepoints} // [], 16);
+         @functions + @points >= 1 && @functions + @points <= 16 or die "Supply 1..16 functions or tracepoints\n";
+         !grep !/\A[A-Za-z0-9_]+:[A-Za-z0-9_]+\z/, @points or die "Invalid tracepoint name\n";
+         !grep !/\A[A-Za-z_][A-Za-z0-9_.\$\@]*(?:::[A-Za-z_][A-Za-z0-9_.\$\@]*)*\z/, @functions
+            or die "Supply literal function names, not probe expressions\n";
+         my $object = process_string ($args->{object} // "");
+         !length $object || $object =~ m{\A/} or die "Object must be a mapped absolute path\n";
+         my $duration = process_int $args, "duration", 5, 1, 120;
+         process_target $req, $args, ["host-process-debug"], sub {
+            process_start $req, "probe", \@_, $duration, $duration + 5 * @functions + 30, 0,
+               (AnyEvent::MCP::utf8enc $object), ($args->{return} ? 1 : 0), scalar @points, @points, @functions;
+         };
+      };
+
+   mcp_tool "host-process-report" =>
+      "Poll or retrieve retained diagnostics. Perf report options: --sort, --children/--no-children, --call-graph, --percent-limit, --symbol-filter, --pid, --tid, --no-inline, --symfs=/absolute/symbol/root (filesystem read permission).",
+      {
+         type => "object", properties => {
+            handle => { type => "string" }, options => $process_opts,
+            workdir => $workdir_schema,
+            max_bytes => { type => "integer", minimum => 1, maximum => 1048576, default => 65536 },
+         }, required => ["handle"], additionalProperties => \0,
+      },
+      readonly => 1, closedworld => 1,
+      sub {
+         my ($req, $args) = @_;
+         my $id = process_string $args->{handle};
+         my $entry = $process_cache{$id};
+         $entry && $entry->{user} eq $req->{user} or die "Unknown or expired report handle\n";
+         my $limit = process_int $args, "max_bytes", 65536, 1, 1048576;
+         my @options = process_options "report", $args;
+         !@options || $entry->{record} or die "Report options require a perf recording\n";
+
+         if ($entry->{status} eq "running" || !@options) {
+            $entry->{last} = AE::now if $entry->{status} ne "running";
+            process_reply $req, $id, $entry, $entry->{result}, $limit;
+         } else {
+            my ($op, $input, $sandbox) = ("report", $id);
+            if (my ($symfs) = map /\A--symfs=(.*)\z/ ? $1 : (), @{$args->{options} || []}) {
+               $symfs = fs_path "/", $symfs;
+               my ($workdir, $identity);
+               if (defined $args->{workdir}) {
+                  ($workdir, $identity) = fs_workdir $args->{workdir};
+               } elsif (my ($wd) = sort { length $b->[0] <=> length $a->[0] }
+                        grep { fs_inside $symfs, $_->[0] } values %workdirs) {
+                  ($workdir, $identity) = @$wd[0, 1];
+               }
+
+               my $grants = fs_require_paths $req, $workdir, $identity, [$symfs], "read",
+                  "Read debug symbols for retained perf recording", { handle => $id };
+               @options = map /\A--symfs=/ ? "--symfs=" . (AnyEvent::MCP::utf8enc $symfs) : $_, @options;
+
+               if ($bwrap) {
+                  # reports need no host procfs. Expose just this owned recording
+                  # in the private /run, not the cache directory or shared /tmp.
+                  $sandbox = [fs_sandbox ($workdir // "/tmp", $grants)];
+                  $op = "report-file";
+                  $input = "/run/anyevent-mcp-recording.data";
+                  splice @$sandbox, -3, 0, "--ro-bind", "$process_dir/$id.data", $input;
+               }
+            }
+
+            $entry->{readers} < 2 or die "Too many active report queries\n";
+            ++$entry->{readers};
+            eval {
+               process_run {}, $op, [$input, @options], 25, sub {
+                  --$entry->{readers};
+                  $entry->{last} = AE::now;
+                  process_reply $req, $id, $entry, $_[0], $limit unless $req->{finished};
+               }, $sandbox;
+               1
+            } or do { --$entry->{readers}; die $@ };
+         }
+      };
 }
 
 mcp_tool workdirs =>
@@ -2585,7 +3745,7 @@ mcp_tool workdirs =>
    {
       type                 => "object",
       properties           => {},
-      additionalProperties => JSON::XS::false,
+      additionalProperties => \0,
    },
    readonly => 1, closedworld => 1,
    sub {
@@ -2595,7 +3755,7 @@ mcp_tool workdirs =>
 
       # report metadata markers, not an inferred repository for the tree.
       my %marker = (cvs => "CVS", git => ".git", hg => ".hg", svn => ".svn");
-      my $json = JSON::XS->new->allow_nonref;
+      my $json = AnyEvent::MCP::json->allow_nonref;
       my @line = ($remote ? ("host\t" . $json->encode ($host)) : (), "id\tvcs\tpath");
 
       for my $id (sort { $a <=> $b } keys %workdirs) {
@@ -2623,7 +3783,7 @@ mcp_tool "workdir-add" =>
          path => { type => "string", minLength => 1, description => "Absolute directory path on the selected host." },
       },
       required => ["path"],
-      additionalProperties => JSON::XS::false,
+      additionalProperties => \0,
    },
    sub {
       my ($req, $args) = @_;
@@ -2635,6 +3795,7 @@ mcp_tool "workdir-add" =>
 
       my $granted = fs_require_permission ($req, undef, {
          tool => $req->{tool}, action => "admin",
+         critical => 1,
          dimensions => fs_permission_dimensions (undef, $identity, [
             { id => "exact", label => "Add this workdir: $identity", match => $identity },
             { id => "any", label => "Add any workdir", match => "^" },
@@ -2701,7 +3862,7 @@ mcp_tool "workdir-remove" =>
       type => "object",
       properties => { workdir => { type => "integer", maximum => -1 } },
       required => ["workdir"],
-      additionalProperties => JSON::XS::false,
+      additionalProperties => \0,
    },
    sub {
       my ($req, $args) = @_;
@@ -2718,7 +3879,7 @@ mcp_tool list_grants =>
    {
       type                 => "object",
       properties           => {},
-      additionalProperties => JSON::XS::false,
+      additionalProperties => \0,
    },
    readonly => 1, closedworld => 1,
    sub {
@@ -2924,7 +4085,7 @@ $find && mcp_tool list =>
             description => "Why access needed.",
          },
       },
-      additionalProperties => JSON::XS::false,
+      additionalProperties => \0,
    },
    readonly => 1, closedworld => 1,
    sub {
@@ -2959,7 +4120,7 @@ $find && mcp_tool find =>
          },
       },
       required             => ["name"],
-      additionalProperties => JSON::XS::false,
+      additionalProperties => \0,
    },
    readonly => 1, closedworld => 1,
    sub {
@@ -3004,7 +4165,7 @@ $perl && mcp_tool file_read =>
          },
       },
       required             => ["path"],
-      additionalProperties => JSON::XS::false,
+      additionalProperties => \0,
    },
    readonly => 1, closedworld => 1,
    sub {
@@ -3077,7 +4238,7 @@ $sed && mcp_tool read_lines =>
          linenums => {
             type        => "boolean",
             description => "Prefix all lines, including blanks, with absolute number and colon.",
-            default     => JSON::XS::false,
+            default     => \0,
          },
          workdir => $workdir_schema,
          reason => {
@@ -3086,7 +4247,7 @@ $sed && mcp_tool read_lines =>
          },
       },
       required             => ["path", "ranges"],
-      additionalProperties => JSON::XS::false,
+      additionalProperties => \0,
    },
    readonly => 1, closedworld => 1,
    sub {
@@ -3163,7 +4324,7 @@ $sed && mcp_tool read_lines =>
                }
                $body = $encoding eq "utf-8" ? AnyEvent::MCP::utf8dec $value->{stdout}
                      : $encoding eq "base64" ? MIME::Base64::encode_base64 ($value->{stdout}, "")
-                     : $value->{stdout}; # Unflagged byte strings are Latin-1 to Perl/JSON::XS.
+                     : $value->{stdout}; # Unflagged byte strings are Latin-1 to Perl/JSON.
                1
             };
             return $req->error ($@)
@@ -3220,7 +4381,7 @@ $perl && mcp_tool file_write =>
          },
       },
       required             => ["path", "data"],
-      additionalProperties => JSON::XS::false,
+      additionalProperties => \0,
    },
    closedworld => 1,
    sub {
@@ -3384,7 +4545,7 @@ $perl && mcp_tool path_op =>
          },
       },
       required             => ["path"],
-      additionalProperties => JSON::XS::false,
+      additionalProperties => \0,
    },
    closedworld => 1,
    sub {
@@ -3399,10 +4560,8 @@ $perl && mcp_tool path_op =>
       my $rename = exists $args->{rename}
          ? fs_path $workdir, $args->{rename}
          : undef;
-      die "mkpath requires a path in the selected workdir\n"
-         if exists $args->{mkpath} && !fs_inside ($path, $workdir);
 
-      my $json = JSON::XS->new;
+      my $json = AnyEvent::MCP::json;
       my @log = map {
          ($_ eq "unlink" or $_ eq "rmdir")
             ? ($args->{$_} ? $_ : ())
@@ -3635,7 +4794,7 @@ $perl && $patch && mcp_tool file_patch =>
          },
       },
       required             => ["path", "diff"],
-      additionalProperties => JSON::XS::false,
+      additionalProperties => \0,
    },
    closedworld => 1,
    sub {
@@ -3734,7 +4893,7 @@ $find && $grep && mcp_tool grep =>
          },
       },
       required             => ["pattern"],
-      additionalProperties => JSON::XS::false,
+      additionalProperties => \0,
    },
    readonly => 1, closedworld => 1,
    sub {
@@ -3833,7 +4992,7 @@ $perl && mcp_tool stat =>
          },
       },
       required             => ["paths"],
-      additionalProperties => JSON::XS::false,
+      additionalProperties => \0,
    },
    readonly => 1, closedworld => 1,
    sub {
@@ -3843,8 +5002,6 @@ $perl && mcp_tool stat =>
       ARRAY:: eq ref $args->{paths} and @{$args->{paths}} and @{$args->{paths}} <= 100
          or die "stat needs 1..100 paths\n";
       my @paths = map { fs_path $workdir, $_ } @{$args->{paths}};
-      die "stat paths must be inside the selected workdir\n"
-         if grep { !fs_inside ($_, $workdir) } @paths;
 
       my $granted = fs_require_paths $req, $workdir, $identity, \@paths, "read", $args->{reason};
 
@@ -3916,7 +5073,7 @@ mcp_tool exec =>
             description => "Providing sandbox_grants (even []) replaces this default entirely (workdir-read). host-network accesses host loopback/LAN/Internet; not needed for private loopback. Without bubblewrap: full host authority. host-proc unavailable under bubblewrap.",
             items       => {
                type => "string",
-               enum => [sort keys %sandbox_grant],
+               enum => [sort grep !exists $process_grant{$_}, keys %sandbox_grant],
             },
          },
          reason => {
@@ -3939,7 +5096,7 @@ mcp_tool exec =>
          },
       },
       required             => [qw(argv reason)],
-      additionalProperties => JSON::XS::false,
+      additionalProperties => \0,
    },
    sub {
       my ($req, $args) = @_;
@@ -3992,7 +5149,7 @@ mcp_tool exec =>
             if length $input > 4096;
       }
 
-      my $coder = JSON::XS->new->canonical;
+      my $coder = AnyEvent::MCP::json->canonical;
       my $subject = $coder->encode ($args->{argv});
       my $executable = $coder->encode ($args->{argv}[0]);
       my $command_label = length $subject > 100 ? substr ($subject, 0, 97) . "..." : $subject;
@@ -4106,7 +5263,7 @@ my %vcs_prefix = (
 
 my %vcs_operand = (
    files       => { type => "array", items => { type => "string" }, default => [],
-      description => "Paths relative to cwd, inside workdir. Required nonempty list for add/commit; use . explicitly for a directory." },
+      description => "Paths relative to cwd or absolute. Required nonempty list for add/commit; use . explicitly for a directory." },
    message     => { type => "string", description => "Commit message; required for commit and SVN branch." },
    revision    => { type => "string", description => "Revision, branch or tag for Git checkout/branch or SVN/CVS/Hg update (SVN switch also accepts revision)." },
    branch      => { type => "string", description => "Branch name for Git/CVS/Hg branch creation or Git/Hg push. Git push with branch requires remote." },
@@ -4131,11 +5288,11 @@ for my $group (qw(read write)) {
    }
 
    mcp_tool "vcs-$group" =>
-      ($group eq "read" ? "Inspect working copies and history. CVS and SVN log need ssh-agent; other reads use workdir-read."
+      ($group eq "read" ? "Inspect working copies and history. CVS and SVN log need ssh-agent."
                         : "Modify working copies or publish changes. Add/commit need explicit files; commit needs message. "
                           . "Git/Hg commit is local; push and CVS/SVN commit/branch publish. Network operations need ssh-agent.")
       . " Supported operations: " . join ("; ", @supported) . ". "
-      . "Fixed argv, no arbitrary options. cwd within workdir. "
+      . "Fixed argv, no arbitrary options. Grants inferred from cwd and files. "
       . "Returns exit/signal, bounded stdout/stderr, truncation flags. grep filters stdout after capture. "
       . "Implicit read-only home config: Git .gitconfig/.config/git/config; Hg .hgrc. "
       . "Trusts VCS client/config; sandbox enforces approved grants.",
@@ -4144,14 +5301,14 @@ for my $group (qw(read write)) {
          properties => {
             workdir   => $workdir_schema,
             cwd       => { type => "string", default => ".",
-               description => "cwd relative to workdir; empty = .; must stay inside. Mount boundary unchanged." },
+               description => "Directory relative to workdir or absolute; empty = ." },
             backend   => { type => "string", enum => [qw(git svn cvs hg)] },
             operation => { type => "string", enum => [sort keys %operations] },
             %operands,
             %output_schema,
          },
          required => [qw(backend operation)],
-         additionalProperties => JSON::XS::false,
+         additionalProperties => \0,
       },
       readonly => ($group eq "read" ? 1 : 0),
       closedworld => ($group eq "read" ? 1 : 0),
@@ -4201,12 +5358,10 @@ for my $group (qw(read write)) {
          my $output = fs_output_options $args;
          my ($workdir, $identity) = fs_workdir $args->{workdir};
          my $cwd = fs_path $workdir, length $args->{cwd} ? $args->{cwd} : ".";
-         fs_inside $cwd, $workdir or die "VCS cwd must stay within the selected workdir\n";
          my @files;
          my @paths = ($cwd);
          for my $file (@$files) {
             my $path = fs_path $cwd, $file;
-            fs_inside $path, $workdir or die "VCS files must stay within the selected workdir\n";
             push @paths, $path;
             my $relative = File::Spec::Unix->abs2rel ($path, $cwd);
             push @files, "./$relative" . ($backend eq "svn" ? "@" : "");
@@ -4217,8 +5372,9 @@ for my $group (qw(read write)) {
             ($backend eq "git" && $action eq "read" ? "--no-optional-locks" : ()),
             map AnyEvent::MCP::utf8enc ($_), @command, @files);
 
-         my @need = fs_effective_grants ($action eq "read" ? "workdir-read" : "workdir-write",
-            ($network ? "ssh-agent" : ()));
+         my %need = map { (fs_path_capability $workdir, $_, $action eq "read" ? "read" : "write") => 1 } @paths;
+         $need{"ssh-agent"} = 1 if $network;
+         my @need = fs_effective_grants sort keys %need;
          my $reason = "$backend $operation in $cwd (workdir $identity)"
             . (@files ? ": " . join (", ", @$files) : "");
          for my $key (qw(revision branch remote source destination message)) {
@@ -4245,6 +5401,39 @@ for my $group (qw(read write)) {
       };
 }
 
+sub process_shutdown {
+   return unless $process;
+   $process_closing = 1;
+   undef $process_expiry;
+
+   for my $entry (values %process_cache) {
+      delete $entry->{waiter};
+      delete $entry->{timer};
+      $entry->{job}{on_cancel}->() if $entry->{job}{on_cancel};
+   }
+
+   # allow local supervisors to finish cleanup before removing the scratch
+   # files. Remote workers still have their independent host deadlines.
+   if (grep $_->{status} eq "running", values %process_cache) {
+      my $cv = AE::cv;
+      my $deadline = AE::now + 5;
+      my $timer; $timer = AE::timer 0, .1, sub {
+         if (AE::now >= $deadline || !grep $_->{status} eq "running", values %process_cache) {
+            undef $timer;
+            $cv->send;
+         }
+      };
+      $cv->recv;
+   }
+
+   my $cv = AE::cv;
+   process_run {}, "cleanup", [], 10, sub {
+      AE::log warn => "host process scratch cleanup: " . process_text $_[0] unless process_ok $_[0];
+      $cv->send;
+   };
+   $cv->recv;
+}
+
 mcp_config
    name        => $name,
    idle_exit   => 300,
@@ -4264,13 +5453,15 @@ mcp_config
       . "workdir-read/write grant only selected workdir; all-workdirs-read/write grant every workdir. "
       . "all-workdirs-read + workdir-write: read all, write selected only. "
       . "Absolute paths in other workdirs need all-workdirs grants; other absolute paths need home/world grants or shared-tmp for host tmp. "
-      . "Multi-path stat stays in selected workdir; rename across paths needs combined grants and may fail EXDEV at mount boundary. "
+      . "Tools infer combined grants from all paths; cross-mount rename may fail EXDEV. "
       . "Symlinks resolve inside granted mounts; overlapping workdir access unspecified. "
       . "Trusted mounts add baseline authority; world-read keeps writable exceptions, world-write ignores them. "
       . "exec requires useful reason and explicit sandbox_grants when needed. "
       . "Prefer vcs-read/vcs-write for working copies: explicit backend and operation, fixed argv, automatic grants. "
       . "exec/VCS: grep filters stdout via PCRE after capture; max_lines/max_bytes bound output; stderr unfiltered. "
-      . "capture_truncated means possible unseen matches.\n";
+      . "capture_truncated means possible unseen matches.\n"
+      . ($process ? "Host diagnostics: use host-process-list/sample to find the process, inspect for metadata, profile/trace/backtrace/probe for diagnosis, and report to poll or retrieve a collection. No workdir needed.\n" : "");
 
 mcp_start %$server_options, (stdio => $stdio);
+process_shutdown;
 

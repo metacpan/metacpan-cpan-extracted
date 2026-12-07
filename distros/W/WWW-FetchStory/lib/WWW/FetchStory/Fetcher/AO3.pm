@@ -1,5 +1,5 @@
 package WWW::FetchStory::Fetcher::AO3;
-$WWW::FetchStory::Fetcher::AO3::VERSION = '0.2602';
+$WWW::FetchStory::Fetcher::AO3::VERSION = '0.2604';
 use strict;
 use warnings;
 =head1 NAME
@@ -8,7 +8,7 @@ WWW::FetchStory::Fetcher::AO3 - fetching module for WWW::FetchStory
 
 =head1 VERSION
 
-version 0.2602
+version 0.2604
 
 =head1 DESCRIPTION
 
@@ -263,10 +263,15 @@ sub parse_chapter_urls {
     {
 	@chapters = @{$args{urls}};
     }
+    # Use the download link for the (html) chapters
     if (@chapters == 1
-	    and $content =~ m!href="(/downloads/$sid/[^.]+\.html)!)
+            and (
+            ($content =~ m!href="(/downloads/$sid/[^.]+\.html\?updated_at=\d+)!)
+                or
+            ($content =~ m!href="(/downloads/$sid/[^.]+\.html)!)
+        ))
     {
-	@chapters = ("http://archiveofourown.org$1");
+        @chapters = ("http://archiveofourown.org$1");
     }
 
     return \@chapters;
@@ -547,9 +552,9 @@ sub parse_universe {
     {
         $universe = 'Blakes 7';
     }
-    elsif ($universe =~ m!(Marvel Cinematic Universe|Avengers|Iron Man|Captain America)!)
+    elsif ($universe =~ m!(Marvel Cinematic Universe|Avengers|Iron Man|Captain America|Loki|X-Men)!)
     {
-        $universe = 'MCU';
+        $universe = 'Marvel';
     }
     return $universe;
 } # parse_universe

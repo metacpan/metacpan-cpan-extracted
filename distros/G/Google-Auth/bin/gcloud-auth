@@ -18,8 +18,8 @@ use warnings;
 use Getopt::Long;
 use Pod::Usage;
 use File::Spec;
-use JSON::MaybeXS qw(encode_json decode_json);
-use Log::Any      qw($log);
+use JSON::PP qw(encode_json decode_json);
+use Log::Any qw($log);
 use IO::Socket::INET;
 use IO::Select;
 use URI;
@@ -486,8 +486,7 @@ sub do_print_access_token {
     die "Error: No credentials found. Please run 'login' first.\n";
   }
 
-  require JSON::MaybeXS;
-  my $creds_data = JSON::MaybeXS::decode_json($json);
+  my $creds_data = decode_json($json);
 
   require Google::Auth::UserRefreshCredentials;
   my $creds = Google::Auth::UserRefreshCredentials->new(
@@ -533,8 +532,7 @@ sub do_revoke {
     return;
   }
 
-  require JSON::MaybeXS;
-  my $creds_data = JSON::MaybeXS::decode_json($json);
+  my $creds_data = decode_json($json);
 
   my $refresh_token = $creds_data->{refresh_token};
 

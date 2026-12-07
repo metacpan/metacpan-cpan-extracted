@@ -210,12 +210,11 @@ prints just the chosen user's URLs, without listening.
 Named server settings also include C<path>, C<url_host>,
 C<url_scheme> and C<tokens>. C<tokens> is a comma-separated list of
 URL-safe strings. Repeated C<--token TOKEN> options override this list.
-Automatic permission defaults use C<auto-rule.SUFFIX = allow|deny
-TOOL[,ACTION[,CAPABILITY]]> in program/instance sections, sorted by suffix.
-Instance entries override matching keys or suppress them with empty values.
-Capabilities may be combined with C<+>; an explicitly empty capability
-field represents the empty grant set. Command-line automatic rules are
-evaluated before configured defaults.
+Automatic permission defaults use C<auto-rule.SUFFIX = allow|deny SPEC>
+in program/instance sections, sorted by suffix. Instance entries override
+matching keys or suppress them with empty values. Command-line automatic
+rules are evaluated before configured defaults. See
+L<AnyEvent::MCP::Server::Permissions/auto_rules> for the selector syntax.
 All accepted tokens work in the URL path or Authorization bearer header.
 Without configured tokens, enabled users in C<[global]>,
 C<[program PROGRAM]> and C<[instance NAME]> each have derived credentials,
@@ -271,7 +270,7 @@ L<AnyEvent::MCP::Permissions::Helper> for writing and configuring a helper.
 =item C<PERL_ANYEVENT_MCP_PERMISSION_ASK>
 
 Selects the permission engine's asking default: C<helper>, C<tty>,
-C<yad>, C<auto>, C<mcp> or C<none>. See
+C<tk>, C<ansi>, C<xterm-ansi>, C<auto>, C<mcp> or C<none>. See
 L<AnyEvent::MCP::Intro/Choose where to ask> for the behavior and client
 requirements.
 
@@ -285,8 +284,21 @@ Standard C<HOME> and C<XDG_CONFIG_HOME> keep their standard names.
 
 =item $class = AnyEvent::MCP::json_class
 
-Returns C<JSON::XS> if available, otherwise C<JSON::PP>. The caller
-configures a new coder instance as needed.
+Returns C<JSON::XS> version 4.0 or newer if available, otherwise C<JSON::PP>
+version 4.0 or newer. The caller configures a new coder instance as
+needed.
+
+=item $json = AnyEvent::MCP::json
+
+Returns a new JSON coder from the selected backend, with scalar JSON values
+enabled. Configure options such as C<utf8> or C<canonical> as needed.
+
+=item $bytes = AnyEvent::MCP::encode_json $value
+
+=item $value = AnyEvent::MCP::decode_json $bytes
+
+Encode or decode UTF-8 JSON using the selected backend. For booleans, use
+L<Types::Serialiser> or scalar references to C<1> and C<0> when encoding.
 
 =item $bytes = AnyEvent::MCP::utf8enc $text
 
@@ -522,11 +534,26 @@ package AnyEvent::MCP;
 
 use common::sense;
 
-our $VERSION = 0.92;
+our $VERSION = 0.93;
 
 sub json_class {
-   our $JSON_CLASS ||= eval { require JSON::XS; "JSON::XS" }
-                    || do { require JSON::PP; "JSON::PP" };
+   our $JSON_CLASS ||= eval 'use JSON::XS 4 (); "JSON::XS"'
+                    || eval 'use JSON::PP 4 (); "JSON::PP"'
+                    || die $@;
+}
+
+sub json () {
+   json_class ()->new
+}
+
+my $json_utf8;
+
+sub encode_json ($) {
+   ($json_utf8 ||= json->utf8)->encode ($_[0])
+}
+
+sub decode_json ($) {
+   ($json_utf8 ||= json->utf8)->decode ($_[0])
 }
 
 sub utf8enc($) {

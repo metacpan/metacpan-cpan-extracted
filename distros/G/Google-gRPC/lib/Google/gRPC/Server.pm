@@ -13,7 +13,7 @@ my $GRPC_CONTENT_TYPE = 'application/grpc';
 my $PERL_LOCATION_RE  = qr/ at \S+ line [0-9]+\.?\z/;
 my $TRAILER_NAMES     = 'grpc-status, grpc-message';
 
-our $VERSION = '0.111';
+our $VERSION = '0.112';
 
 has host => (
     is      => 'ro',
@@ -473,6 +473,6 @@ C.J. Collier <cjac@google.com>
 
 =head1 LICENSE
 
-Licensed under the Apache License, Version 2.0.
+This library is free software; you can redistribute it and/or modify it under the same terms as Perl itself.
 
 =cut

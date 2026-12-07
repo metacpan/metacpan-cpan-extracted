@@ -1,11 +1,11 @@
 use common::sense;
+use Types::Serialiser ();
 use Test::More;
 use AnyEvent ();
 use AnyEvent::Socket ();
 use AnyEvent::Handle ();
 use AnyEvent::MCP::Client::JSONL ();
 use AnyEvent::MCP ();
-use JSON::XS ( );
 use MIME::Base64 ( );
 use File::Temp ( );
 
@@ -62,7 +62,7 @@ my $listener = AnyEvent::Socket::tcp_server "127.0.0.1", 0, sub {
 }, sub { $port = $_[2] };
 
 my $client = AnyEvent::MCP::Client::JSONL->new (
-   command => [$^X, "-Ilib", "bin/mcp-http", "--stdio", "--auto-allow", "request,*"],
+   command => [$^X, "-Ilib", "bin/mcp-http", "--stdio", "--auto-allow", "GET,HEAD,POST", "--ask", "none"],
 );
 sub wait_for {
    my ($start) = @_;
@@ -107,9 +107,9 @@ is $r->{structuredContent}{cookie_jar}{version}, 2, "versioned cookie jar return
 ok $r->{structuredContent}{cookie_jar}{"127.0.0.1"}, "jar contains response cookie";
 my $jar = $r->{structuredContent}{cookie_jar};
 
-$r = call_http ({ url => "$base/page", verify_tls => JSON::XS::false });
+$r = call_http ({ url => "$base/page", verify_tls => Types::Serialiser::false });
 is $r->{structuredContent}{status}, 200, "verify_tls=false accepted";
-$r = call_http ({ url => "$base/page", verify_tls => JSON::XS::true });
+$r = call_http ({ url => "$base/page", verify_tls => Types::Serialiser::true });
 is $r->{structuredContent}{status}, 200, "verify_tls=true accepted";
 $r = call_http ({ url => "$base/page", verify_tls => "false" });
 ok $r->{isError}, "non-boolean verify_tls rejected";
@@ -202,15 +202,21 @@ for my $bad (
 }
 
 my $restricted = AnyEvent::MCP::Client::JSONL->new (
-   command => [$^X, "-Ilib", "bin/mcp-http", "--stdio", "--ask", "mcp"],
+   command => [$^X, "-Ilib", "bin/mcp-http", "--stdio", "--ask", "mcp", "--auto-allow", "GET,HEAD"],
    env => { XDG_CONFIG_HOME => File::Temp::tempdir (CLEANUP => 1) },
    client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
 );
+for my $method (qw(GET HEAD)) {
+   ($ok, $r) = wait_for (sub {
+      $restricted->rpc ("tools/call", { name => "request", arguments => { url => "$base/page", method => $method } }, $_[0]);
+   });
+   ok $ok && !$r->{isError} && $r->{structuredContent}{status} == 200, "$method auto-approved";
+}
 my $before = @seen;
 ($ok, $r) = wait_for (sub {
    $restricted->rpc ("tools/call", {
       name => "request",
-      arguments => { url => "$base/page?q=1", method => "PUT", verify_tls => JSON::XS::false },
+      arguments => { url => "$base/page?q=1", method => "PUT", verify_tls => Types::Serialiser::false },
    }, $_[0]);
 });
 ok $ok, "permission request transport success";

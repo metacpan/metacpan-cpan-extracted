@@ -8,14 +8,14 @@ use Readonly;
 use Perl::Critic::Utils qw/:severities/;
 use base 'Perl::Critic::Policy';
 
-our $VERSION = '0.1.4';
+our $VERSION = '0.1.5';
 
 Readonly::Scalar my $DESC  => q{Use concise names};
 Readonly::Scalar my $EXPL  => undef;
 
 sub applies_to           { return qw/PPI::Statement::Variable PPI::Statement::Sub/ }
 sub default_severity     { return $SEVERITY_LOW      }
-sub default_themes       { return qw/cosmetic/ }
+sub default_themes       { return qw/grape cosmetic/ }
 
 sub supported_parameters {
 	return (

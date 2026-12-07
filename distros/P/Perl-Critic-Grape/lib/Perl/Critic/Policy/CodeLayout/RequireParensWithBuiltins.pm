@@ -8,7 +8,7 @@ use Readonly;
 use Perl::Critic::Utils qw/ :severities :data_conversion :classification :language /;
 use base 'Perl::Critic::Policy';
 
-our $VERSION = '0.1.4';
+our $VERSION = '0.1.5';
 
 Readonly::Scalar my $DESC  => q{Builtin function called without parentheses};
 Readonly::Scalar my $EXPL  => [ 13 ];
@@ -82,7 +82,7 @@ sub supported_parameters {
 }
 
 sub default_severity     { return $SEVERITY_HIGH      }
-sub default_themes       { return qw( core cosmetic ) }
+sub default_themes       { return qw/grape bugs core readability/ }
 sub applies_to           { return 'PPI::Token::Word'  }
 
 #-----------------------------------------------------------------------------

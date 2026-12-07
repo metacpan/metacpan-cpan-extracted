@@ -7,12 +7,13 @@ use Scalar::Util qw(blessed looks_like_number refaddr);
 use File::Basename qw(dirname);
 use File::Spec;
 
-our $VERSION = '0.05';
+our $VERSION = '0.06';
 XSLoader::load(__PACKAGE__, $VERSION);
 
 my $font_dir = File::Spec->catdir(dirname(File::Spec->rel2abs(__FILE__)), 'RmlUi', 'fonts');
 my %callbacks;
 my $window_token;
+my $fonts_loaded = 0;
 sub _window_token { $window_token }
 my $render_backend;
 my $system_backend;
@@ -187,9 +188,12 @@ sub _dispatch {
     no warnings 'redefine';
     for my $name (qw(
         RmlUi::create_context
+        RmlUi::_create_window_context
+        RmlUi::_close_selected_window
         RmlUi::load_font_face
         RmlUi::set_image_rgba
         RmlUi::remove_image
+        RmlUi::pump_events
         RmlUi::elapsed_time
         RmlUi::set_clipboard_text
         RmlUi::get_clipboard_text
@@ -217,6 +221,7 @@ sub _dispatch {
         RmlUi::Context::update
         RmlUi::Context::process_events
         RmlUi::Context::render
+        RmlUi::Context::_test_render_pixel
         RmlUi::Context::close
         RmlUi::Document::show
         RmlUi::Document::hide
@@ -311,6 +316,7 @@ sub _dispatch {
         die "RmlUi cannot be entered from a host callback" if $_host_callback;
         my $error = $shutdown->();
         $window_token = undef;
+        $fonts_loaded = 0;
         %callbacks = ();
         $render_backend = undef;
         $system_backend = undef;
@@ -324,6 +330,57 @@ sub _dispatch {
 sub open_window {
     die "RmlUi cannot be entered from a host callback" if $_host_callback;
     die "RmlUi is already initialized" if is_initialized();
+    my ($options, $positioned) = _window_options(@_);
+    _initialize_window(_native_window_options($options, $positioned));
+    my $context;
+    my $ok = eval {
+        $context = create_context('main', $options->{width}, $options->{height})
+            or die "Native context creation failed";
+        _default_font($context) if $options->{default_font};
+        1;
+    };
+    unless ($ok) {
+        my $error = $@;
+        eval { RmlUi::shutdown() };
+        die $error;
+    }
+    $window_token = [];
+    return $context;
+}
+
+# Open a second or later native window on the existing runtime.
+sub create_window {
+    my ($name, @options) = @_;
+    die "RmlUi cannot be entered from a host callback" if $_host_callback;
+    die "create_window requires an open native runtime" unless defined $window_token && is_initialized();
+    die "Expected a unique context name" unless defined $name && !ref($name) && length($name);
+    my ($options, $positioned) = _window_options(@options);
+    my $context = _create_window_context($name, _native_window_options($options, $positioned));
+    my $ok = eval {
+        _default_font($context) if $options->{default_font};
+        1;
+    };
+    unless ($ok) {
+        my $error = $@;
+        eval { $context->window->close };
+        die $error;
+    }
+    return $context;
+}
+
+sub _default_font {
+    my ($context) = @_;
+    unless ($fonts_loaded) {
+        for my $style (qw(Regular Bold Italic BoldItalic)) {
+            my $path = File::Spec->catfile($font_dir, "LatoLatin-$style.ttf");
+            RmlUi::load_font_face($path) or die "Cannot load bundled font: $path";
+        }
+        $fonts_loaded = 1;
+    }
+    $context->_set_root_font("LatoLatin") or die "Cannot set default font";
+}
+
+sub _window_options {
     die "Expected named window options" if @_ % 2;
     my %options = (title => 'RmlUi', width => 800, height => 600,
         resizable => 1, default_font => 1, borderless => 0, hidden => 0,
@@ -344,30 +401,15 @@ sub open_window {
     if ($positioned) {
         _validate_window_pair('position', $options{x}, $options{y});
     }
-    _initialize_window($options{title}, $options{width}, $options{height},
-        $options{resizable} ? 1 : 0, $options{borderless} ? 1 : 0,
-        $options{hidden} ? 1 : 0, $positioned ? 1 : 0,
-        $positioned ? $options{x} : 0, $positioned ? $options{y} : 0);
-    my $context;
-    my $ok = eval {
-        $context = create_context('main', $options{width}, $options{height})
-            or die "Native context creation failed";
-        if ($options{default_font}) {
-            for my $style (qw(Regular Bold Italic BoldItalic)) {
-                my $path = File::Spec->catfile($font_dir, "LatoLatin-$style.ttf");
-                RmlUi::load_font_face($path) or die "Cannot load bundled font: $path";
-            }
-            $context->_set_root_font("LatoLatin") or die "Cannot set default font";
-        }
-        1;
-    };
-    unless ($ok) {
-        my $error = $@;
-        eval { RmlUi::shutdown() };
-        die $error;
-    }
-    $window_token = [];
-    return $context;
+    return (\%options, $positioned);
+}
+
+sub _native_window_options {
+    my ($options, $positioned) = @_;
+    return ($options->{title}, $options->{width}, $options->{height},
+        $options->{resizable} ? 1 : 0, $options->{borderless} ? 1 : 0,
+        $options->{hidden} ? 1 : 0, $positioned ? 1 : 0,
+        $positioned ? $options->{x} : 0, $positioned ? $options->{y} : 0);
 }
 
 # SDL accepts signed C int coordinates and positive C int dimensions.
@@ -384,6 +426,7 @@ sub _validate_window_pair {
 
 sub CLONE {
     $window_token = undef;
+    $fonts_loaded = 0;
     $render_backend = undef;
     $system_backend = undef;
     $_host_callback = 0;
@@ -414,13 +457,14 @@ sub window {
     die "Invalid RmlUi context" unless $self->is_valid;
     my $token = RmlUi::_window_token();
     return undef unless defined $token;
-    return bless { token => $token }, 'RmlUi::Window';
+    my $id = $self->_native_window_id;
+    return $id ? bless({ token => $token, id => $id }, 'RmlUi::Window') : undef;
 }
 
 package RmlUi::Window;
 
-# The token identifies the native runtime, not the context. Destroying
-# a Perl window wrapper never destroys the native window.
+# A runtime token and native ID identify the window, not its context.
+# Dropping a Perl wrapper never destroys the native window.
 sub CLONE_SKIP { 1 }
 
 sub is_valid {
@@ -428,12 +472,27 @@ sub is_valid {
     my $token = RmlUi::_window_token();
     return defined($token) && defined($self->{token}) &&
         Scalar::Util::refaddr($token) == Scalar::Util::refaddr($self->{token}) &&
-        RmlUi::is_initialized() ? 1 : 0;
+        RmlUi::_window_exists($self->{id}) ? 1 : 0;
 }
 
 sub _check {
     die "Invalid RmlUi window" unless $_[0]->is_valid;
     die "RmlUi cannot be entered from a host callback" if $RmlUi::_host_callback;
+    RmlUi::_select_window($_[0]->{id});
+    return;
+}
+
+sub close_requested { $_[0]->_check; return !RmlUi::_window_running() }
+
+sub close {
+    my ($self) = @_;
+    return unless $self->is_valid;
+    $self->_check;
+    if (RmlUi::_window_count() == 1) {
+        RmlUi::shutdown();
+    } else {
+        RmlUi::_close_selected_window();
+    }
     return;
 }
 
@@ -574,6 +633,77 @@ Load the bundled LatoLatin fonts. Default: 1 (yes).
 
 =back
 
+=head2 Multiple native windows
+
+Use C<RmlUi::open_window> to open the first native window. Then use
+C<RmlUi::create_window($name, %options)> to open extra windows on the
+same main thread. The name must be unique among live contexts.
+The options match C<open_window>. Both functions return a context.
+
+    my $main = RmlUi::open_window(title => 'Main');
+    my $tools = RmlUi::create_window('tools', title => 'Tools',
+        width => 300, height => 200);
+
+    $main->process_events(0); # routes events to every window
+    $main->update;
+    $main->render;
+    $tools->update;
+    $tools->render;
+
+    $tools->window->close;
+    RmlUi::shutdown();
+
+Each window has its own renderer, OpenGL context and text input handler.
+SDL has one event queue. Pump it once using any live context, then
+update and render each live context as needed. A false return from
+C<process_events> means the calling window received a close request or
+SDL received a quit request. Check C<$window-E<gt>close_requested> on
+each window to find other close requests.
+
+C<$window-E<gt>close> destroys only that native window and its context.
+The last window shuts down the runtime. C<RmlUi::shutdown> closes all
+windows. Use C<defer> to close a window from an event callback.
+C<$context-E<gt>close> still closes only the context, leaving the
+window alive. C<create_context> can replace the context of the first
+live window. Global RGBA image functions target the first live window.
+C<RmlUi::Application> remains a single-window wrapper. Do not mix its
+run or close methods with a multi-window application.
+
+
+=head2 Using an external event loop
+
+C<RmlUi::pump_events($max_events = 256)> handles pending SDL events for
+all native windows, without waiting. It returns the number of events
+consumed. The budget must be an integer from 1 to 4096. If the budget
+is reached, schedule another pump soon so other work can also run.
+This call is independent of any one window's close request. Check
+each window's C<close_requested> method separately.
+
+C<RmlUi::next_update_delay()> returns the smallest requested update
+delay, in seconds, across all native contexts that are still running.
+Zero means update now; infinity means no timed update was requested.
+This is a relative delay, not a timestamp. Recalculate it after updates
+and keep track of elapsed time when waiting in another event loop.
+
+C<RmlUi::event_fd()> returns a borrowed X11 connection file descriptor
+on supported Linux and FreeBSD X11 backends, or undef when unavailable.
+Watch it for ordinary, level-triggered read readiness and call
+C<pump_events> when it is ready. Do not read, write, or close this
+descriptor. SDL owns it. Remove the watch before closing the last
+window or shutting down, and register a fresh descriptor after opening
+a new runtime.
+
+The descriptor is only a wakeup hint. SDL can have queued events even
+when the X11 socket is not readable. SDL also handles other sources
+which are not covered by the X11 connection. Pump once before waiting
+and use a short fallback timer on all backends. Do not use this fd as
+the only source of events. On backends without an fd, use a timer to
+pump events. All SDL and RmlUi operations still run on the main thread.
+
+The external loop can wait for other I/O at the same time. RmlUi does
+not depend on Linux::Event or any other Perl event loop.
+See F<examples/linux-event.pl> for an optional Linux::Event example.
+
 =head2 Showing and hiding a window
 
     $window->show;
@@ -621,48 +751,63 @@ native backend. A valid headless context returns undef.
 You can also use C<< $app->window >> with RmlUi::Application.
 
 The object is a reference to the existing native window. It does not
-create or own another window. It remains valid until the runtime shuts
-down, even if the context is closed. C<is_valid> checks its lifetime.
-An old window object cannot control a new runtime.
+create or own another window. It stays valid when its context is closed,
+but becomes invalid when the native window closes or the runtime shuts
+down. C<is_valid> checks its lifetime. An old window object cannot
+control a new window or runtime.
 
 Call window methods on the main application thread, outside native
 callbacks. Use C<defer> if an event listener needs to change the window.
 Failed native operations and operations on invalid objects throw
-exceptions. The bundled backend currently supports one native window.
+exceptions. C<close> is safe to call again on an already closed window.
 
 =head1 DESCRIPTION
 
-Low-level, renderer-neutral and event-loop-neutral bindings for RmlUi.
-By default the binding installs a no-op renderer and uses RmlUi's
-default system and file interfaces. Supply a renderer object at initialization
-to receive native geometry, texture and scissor calls. C<open_window> installs the bundled SDL3/OpenGL 3.3 backend and opens a
-native desktop window. See L<RmlUi::Application> for the convenient native
-application lifecycle, and L<RmlUi::Renderer> for custom backends.
+RmlUi lets you build user interfaces in Perl with RML and RCSS.
+RML describes the parts of the interface, much like HTML. RCSS sets
+their appearance, much like CSS.
+
+Use C<open_window> to open a real desktop window with the built-in
+SDL3/OpenGL 3.3 backend. L<RmlUi::Application> is a simple way to run
+an application with one window. For more than one window, use the
+window and event loop methods described above.
+
+Use C<initialize> instead when you need to work without a window.
+By default, it uses a renderer that does not draw anything. You can
+also supply your own renderer and system services. See
+L<RmlUi::Renderer> and L<RmlUi::System>.
 
 =head1 FUNCTIONS
 
-C<defer($callback)> queues a CODE reference from an event listener to run
-once the outermost native call has finished successfully, before that call
-returns to Perl. This allows structural DOM changes without reentering
-native event dispatch. Deferred callbacks run in registration order and
-may invoke normal RmlUi methods. Nested event dispatches get their own
-batch. If native dispatch or a deferred callback throws, remaining queued
-callbacks are discarded and the exception propagates. C<defer> is only
-available inside event listeners, not renderer or system callbacks.
+C<defer($callback)> runs a piece of Perl code after RmlUi finishes
+handling the current event. This lets you safely close a window or
+change the document tree from an event listener.
+
+    $button->add_event_listener(click => sub {
+        RmlUi::defer(sub { $window->close });
+    });
+
+RmlUi runs the queued callbacks in order before the original native
+call returns to Perl. A new event dispatch has its own queue.
+If event dispatch or a queued callback throws an error, RmlUi skips
+the rest of that queue and passes the error back to Perl.
+Use C<defer> only in event listeners, not in renderer or system callbacks.
 
 C<open_window(title =E<gt> 'Example', width =E<gt> 800, height =E<gt> 600)>
 initializes the bundled backend and returns its context. It must be called
-on the main application thread before any other initialization. Only one
-window and context are supported by the bundled backend. By default, the
+on the main application thread before any other initialization. Use
+C<create_window> to open more windows in the same runtime. By default, the
 bundled LatoLatin regular, bold, italic and bold-italic faces are loaded
 and the context root supplies LatoLatin as its inherited font family.
 Documents can override the font-family in RCSS, and additional fonts
 can be loaded normally. Pass C<default_font =E<gt> 0> to skip the bundled
 fonts. The headless and application-supplied backends are unchanged.
 The fonts are distributed under the SIL Open Font License 1.1.
-Call the context's
-C<process_events> until it returns false, then C<shutdown>. The context's
-C<render> presents the frame automatically. The bundled backend loads PNG, JPEG, BMP, TGA and GIF (first frame)
+For a single window, call the context's C<process_events> until it
+returns false, then C<shutdown>. For multiple windows, use the shared
+pump and check each window for a close request. The context's C<render>
+presents the frame automatically. The bundled backend loads PNG, JPEG,
+BMP, TGA and GIF (first frame)
 textures from RmlUi's file interface. Include a C<head> element in RML
 documents using relative asset paths: RmlUi 6.3 records the document
 source URL when parsing the head. Use trusted application assets.
@@ -679,6 +824,9 @@ the calling interpreter owns the initialized runtime.
 
 C<create_context($name, $width, $height)> returns a context or undef
 if creation fails. Dimensions must be positive; names must not be empty.
+With the native backend, this method creates a context for the first
+live window only if it does not already have one. Use C<create_window>
+for extra native windows.
 
 C<load_font_face($path, $fallback = 0, $face_index = 0)> loads a font
 file through RmlUi's file interface. Returns true on success. Load
@@ -690,11 +838,13 @@ system clipboard interface (the native default is an in-process clipboard).
 
 =head1 OBJECTS
 
-All object handles are borrowed references. Releasing a Perl handle
-does not destroy a native context, document or element. Use C<close>
-explicitly for contexts and documents. C<is_valid> tests handle
-validity. Other methods throw on stale or fabricated handles. Missing elements,
-attributes and unknown properties return undef.
+A handle is a Perl object that refers to an existing native object.
+Dropping the Perl object does not close a context or document, or remove
+an element. Call C<close> to close a context or document.
+
+Use C<is_valid> to check whether the object still exists. Other methods
+throw an error if a handle has expired or is not genuine. Missing
+elements, attributes and unknown properties return undef.
 
 =head2 RmlUi::Context
 
@@ -704,7 +854,8 @@ C<update>, C<render>, C<close>. C<window> returns the native window object
 or undef for a headless context; see L</NATIVE WINDOW CONTROL>.
 
 C<process_events($max_wait_ms = 0)> processes up to 256 native window
-events. It returns false when the window requests closure. A positive
+events for all native windows. It returns false when the calling window requests
+closure or SDL receives a quit request. A positive
 integer timeout allows SDL to sleep until an event arrives or the timeout
 expires; RmlUi's next update deadline can shorten that wait. Only the
 first event may block. Zero preserves nonblocking polling. Call update
@@ -792,31 +943,54 @@ listener token. The element retains the callback until removal, native
 element destruction, or runtime shutdown. Removing a listener returns
 true if it was attached to that element. A listener can remove itself.
 
-Callbacks receive a blessed RmlUi::Event hash reference with C<type>, C<phase> (capture,
-target or bubble), C<target>, C<current_target> (checked element handles,
-or undef if no live document owns the element), and C<parameters> (a
-copied hash of supported scalar values; unsupported native types are
-undef). The snapshot may outlive the event. During its callback only, call
+Each callback receives a RmlUi::Event object, which is a hash reference.
+It contains the following fields:
+
+=over 4
+
+=item C<type>
+
+The event name, such as click.
+
+=item C<phase>
+
+The stage of event delivery: capture, target or bubble.
+
+=item C<target>, C<current_target>
+
+The element that received the event and the element whose listener is
+running. These are checked element handles, or undef if the element
+has no live document.
+
+=item C<parameters>
+
+A copy of the event values in a hash. Unsupported native types are undef.
+
+=back
+
+You can keep this copy after the event ends. During its callback only, call
 C<is_interruptible>, C<stop_propagation> or C<stop_immediate_propagation>
 on the event object. C<is_active> reports whether these methods are
 currently available; calling them on an expired snapshot throws. Synthetic event parameters
-are strings in this checkpoint. C<dispatch_event> returns the native
+are strings. C<dispatch_event> returns the native
 propagation result.
 
-Callback exceptions are rethrown after the outermost native operation
-finishes, including operations such as document close. Additional Perl
-listeners are skipped after the first exception. The native operation
-may already have completed and is not rolled back.
+If a callback throws an error, RmlUi finishes the native operation
+before passing that error back to Perl. It skips later Perl listeners
+for that operation. The operation may already have changed the
+interface. RmlUi does not undo those changes.
 
 Callbacks may read DOM state, change CSS properties, and remove
 listeners. Structural DOM changes, attribute changes, document/context
 lifecycle operations, recursive event dispatch, and listener addition
-are rejected during callbacks in this checkpoint. Perform these after
+are rejected during callbacks. Access to a different native window
+from an active event callback is also rejected. Perform these after
 the enclosing native call returns. Runtime shutdown suppresses callbacks.
 
 =head1 IN-MEMORY IMAGES
 
 The bundled SDL3/OpenGL backend supports named RGBA images without files.
+The following global functions target the first live native window.
 Call C<set_image_rgba($name, $width, $height, $bytes)> before using
 C<< <img src="?rmlui-image:example"/> >>, with C<example> as the name.
 Names contain 1 to 64 ASCII letters, digits, underscores or hyphens.
@@ -836,15 +1010,43 @@ texture-source metadata until shutdown. Do not call these functions from
 event or renderer callbacks. All image data and textures are released
 during native window shutdown. These functions require the native backend.
 
+=head1 SVG IMAGES
+
+RmlUi uses LunaSVG to draw SVG images. Alien::RmlUi 0.04 or newer
+provides this support. No separate Perl SVG library is needed.
+
+Use an SVG element for a file or inline markup:
+
+    <svg src="folder.svg" style="width: 32px; height: 32px;"/>
+    <svg width="32" height="32" viewBox="0 0 32 32">
+        <rect width="32" height="32" fill="red"/>
+    </svg>
+
+You can also draw an SVG as a decorator:
+
+    <div style="width: 32px; height: 32px;
+                decorator: svg(folder.svg);"/>
+
+Use C<svg> instead of C<img> for SVG files. Relative paths are
+resolved from the document or stylesheet. LunaSVG supports many SVG
+drawing features, but it is not a web browser. SVG scripts and
+interactive SVG DOM APIs are not provided. Use trusted local assets.
+
 =head1 LIMITATIONS
 
-One interpreter and thread may own the native runtime at a time.
-Handles are not transferable to Perl ithreads. A competing interpreter
-cannot initialize the runtime until the owner shuts it down. Forking an initialized
-runtime is unsupported. The default headless renderer does not draw to a
+Only one Perl interpreter and thread can own the native runtime at a
+time. Keep native window operations on the main thread. Do not pass
+handles to other Perl threads or fork while the runtime is active.
+Another interpreter cannot start RmlUi until the owner shuts it down. The default headless renderer does not draw to a
 screen. The SDL3/OpenGL backend and application-supplied renderers support
 real rendering. Explicit shutdown is recommended; an END block
 also shuts down the runtime when its owning interpreter exits.
+
+Native graphical tests run on Linux and FreeBSD. Windows CI builds the
+binding and runs headless tests. macOS graphics have not been verified.
+The IME tests use synthetic SDL events; they do not test every operating
+system's input method. X11 readiness is optional and does not replace
+regular SDL event pumping. See F<SECURITY.md> for asset safety.
 
 =head1 LICENSE
 

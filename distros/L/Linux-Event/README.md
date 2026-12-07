@@ -599,6 +599,11 @@ own queue or IPC mechanism.
 `Linux::Event::Kernel::Process` provides native process spawning, pidfd
 lifecycle notification, signals, and asynchronous standard I/O.
 
+When a parent uses `Kernel::Signal`, its children may inherit blocked
+signals. Use `unblock_signals => [SIGINT, SIGTERM]` with `spawn()` to unblock
+those signals in the child only. See the
+[`Process` POD](lib/Linux/Event/Kernel/Process.pm) for details.
+
 ## Sending files over plain sockets
 
 An established plain TCP or Unix-domain Stream can send an open regular

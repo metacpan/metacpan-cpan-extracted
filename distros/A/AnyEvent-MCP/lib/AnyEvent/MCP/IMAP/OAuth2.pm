@@ -7,7 +7,6 @@ use AnyEvent::MCP ();
 use AnyEvent::MCP::Config ();
 use Digest::SHA ();
 use MIME::Base64 ();
-use JSON::XS ();
 
 # OAuth form parameters are Unicode text; escape the UTF-8 bytes.
 sub encode {
@@ -172,7 +171,7 @@ sub token {
    $oversize and die "OAuth token response too large\n";
    my $status = $hdr->{Status} || 0;
    $status >= 200 && $status < 300 or die "OAuth token endpoint returned HTTP $status\n";
-   my $result = eval { JSON::XS::decode_json ($body) };
+   my $result = eval { AnyEvent::MCP::decode_json ($body) };
    ref $result eq "HASH" && defined $result->{access_token} && !ref $result->{access_token}
       && length $result->{access_token}
       or die "OAuth token endpoint returned no valid access token\n";

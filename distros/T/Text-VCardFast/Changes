@@ -1,5 +1,43 @@
 Revision history for Perl extension Text::VCardFast.
 
+0.15  2026-12-07
+	- fix: vcard2hash could read past the end of its input, and crash,
+	  given a string it doesn't own the buffer of (one mapped from a
+	  file with File::Map, say): the C parser reads up to a NUL, and
+	  since 0.14 the input is no longer always copied first.  Such input
+	  is copied again.
+	- hash2vcard croaks on a property named BEGIN or END, which read
+	  back as the start or end of a component
+	- hash2vcard writes parameters in a fixed order (TYPE, PREF, then
+	  alphabetical) instead of hash order; it read them with each(), so
+	  a croak part way through dropped parameters from the next call
+	- hash2vcard no longer adds encoding => ['b'] to the hash of a
+	  binary property, and no longer dies when its encoding is a string
+	- hash2vcard upper-cases names and the card type as ASCII only, as
+	  vcard2hash lower-cases them, so non-ASCII ones read back as
+	  themselves ("straße" was written STRASSE)
+	- the C parser matches END to BEGIN by ASCII case, as the pure-Perl
+	  one does, not with strcasecmp (which follows the locale)
+	- no invalid pointer arithmetic in the error report if the parser's
+	  first allocation fails
+	- vcard2hash_c ignores an is_utf8 option: whether values and keys are
+	  characters follows the input, as in vcard2hash_pp.  Passed with
+	  bytes, it flagged them as UTF-8 whatever they held, making
+	  malformed strings.
+	- hash2vcard puts proto_strip back on the value before escaping it
+	  and dropping control characters, not after: it reads back as the
+	  value it was cut from, and can't end the line
+
+0.14  2026-12-07
+	- vcard2hash is about a third faster (1.35-1.5x the throughput on
+	  calendars and cards).  The C parser takes everything it makes from
+	  a few large blocks, freed together, instead of a malloc per string
+	  and node, and copies runs of ordinary characters at once; the hash
+	  building looks each property name up once and keeps value lengths;
+	  CRs are taken out in C, copying the input only where there is one;
+	  and the XS no longer looks up the Perl interpreter on every call.
+	  Output, errors included, is unchanged.
+
 0.13  2026-12-06
 	- security: cap BEGIN nesting in the parser (max_depth, default 64,
 	  at most 1000).  The C parser recurses once per BEGIN, so deeply

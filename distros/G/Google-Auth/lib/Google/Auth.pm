@@ -24,7 +24,7 @@ use Google::Auth::ComputeEngine;
 use Google::Auth::Exceptions;
 use XSLoader;
 
-our $VERSION = '0.152';
+our $VERSION = '0.153';
 XSLoader::load('Google::Auth', $VERSION);
 
 =head1 NAME
@@ -33,7 +33,7 @@ Google::Auth - Google Cloud ADC and OAuth 2.0 authentication for Perl
 
 =head1 VERSION
 
-Version 0.152
+Version 0.153
 
 =head1 SYNOPSIS
 

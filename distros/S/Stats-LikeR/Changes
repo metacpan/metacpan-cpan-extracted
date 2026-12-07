@@ -1,5 +1,72 @@
 Revision history for Stats-LikeR
 
+0.3504 2026-12-06 CST
+
+ [Tied cells that change the frame they are read from]
+
+ - A tied cell, or a tied row or column, whose FETCH changed the frame
+   being read could make these functions read freed memory, read past
+   the end of a row, or release a value twice. A review of LikeR.xs ran
+   every frame function over frames whose FETCH empties, replaces,
+   clears, shifts or grows its container, or dies, under
+   AddressSanitizer and a -DDEBUGGING perl. Most of these crashed
+   (segfault, or a DEBUGGING perl's assertion); the rest read freed
+   memory that only AddressSanitizer reports. The functions affected:
+   - transpose() of an AoA: a FETCH that shift()ed its row read one slot
+     past the row, and one that replaced the row freed it mid-read.
+   - filter(): of a HoA into a HoA, a FETCH that grew its column read
+     the rest of the column from the freed block; a tied column whose
+     FETCH emptied the frame freed the columns already collected, which
+     were then released twice. An AoH into a HoA and an AoA into an AoH
+     read from a row the FETCH had freed.
+   - csort() and drop_duplicates() of a HoA: the columns were not held
+     while they were read; drop_duplicates() of an AoH or AoA did not
+     hold its rows either.
+   - write_table(): a record kept pointers into its string cells' buffers
+     until it was written, so a later cell's FETCH that emptied the row
+     wrote freed text.
+   - lm(), glm(), predict() and the other formula readers, and
+     col2col(): a cell was read back through its slot after its own
+     FETCH, which may have grown the column (a freed block) or cleared it
+     (a NULL). The rows of an AoH or HoH were not held either.
+   - summary() of an AoA or HoA read each series twice, so a tied series
+     whose first FETCH emptied the frame passed an undef to the XS
+     reader, which dereferenced it as an array.
+   Each is fixed by holding what is read (the row, the column, or the
+   rows taken so far) for as long as it is read, or by reading a slot
+   once, before its magic runs. A plain frame takes none of the new
+   paths. t/tied_cell.reshape_mid_copy.t has a case for each.
+
+ - filter() now sets the fill of each array it builds as it fills it, so
+   a FETCH that dies part way through a HoA column, or the second read of
+   an AoH's or AoA's row, frees every copy or row reference made so far;
+   before, each one leaked.
+
+ [Overloaded cells and callbacks that change the frame or the stack]
+
+ - csort() with a comparator, and assign() of a HoA with a sub, returned
+   their result through the stack pointer taken when they were called. A
+   callback that pushes enough onto perl's stack makes perl move it, so
+   the result was written into the freed old stack and the caller read
+   something else in its place; a plain build could abort ("corrupted
+   double-linked list"). They now place the result from the stack's
+   current base, as does summary()'s numeric reader, whose
+   looks_like_number() call is also into perl.
+
+ - csort() by a column compared the cells it had gathered without holding
+   them, so an object stored as a cell whose overloaded comparison or
+   stringification emptied the frame, or cleared the column, made the
+   sort compare freed strings. A tied cell's FETCH, which runs while the
+   cells are gathered, could free the cells gathered before it in the
+   same way. Once a cell can run perl code, every cell gathered is held
+   until the sort ends; a plain column holds none.
+
+ - The same search as above, extended to such objects and to callbacks
+   (filter(), cfilter(), csort(), assign() and map_cell, agg(),
+   pivot_table(), group_by() and col2col()) that empty, replace, clear,
+   shift or grow the frame or a row, or die, found nothing else.
+   t/mid_read.overload_callback.t has the cases.
+
 0.3503 2026-11-30 CST
 
  [filter(): speed]

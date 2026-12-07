@@ -9,7 +9,7 @@ use Linux::Event::IO::Sock::Listener;
 use Linux::Event::WebSocket::Server::Connection;
 use Linux::Event::WebSocket::Server::_HTTPConnection;
 
-our $VERSION = '0.003';
+our $VERSION = '0.004';
 
 my $DEFAULT_MAX_MESSAGE_SIZE = 16 * 1024 * 1024;
 

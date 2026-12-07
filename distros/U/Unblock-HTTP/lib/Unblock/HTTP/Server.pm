@@ -7,7 +7,7 @@ use Scalar::Util qw(blessed refaddr weaken);
 use Unblock::HTTP::_Policy;
 use Unblock::HTTP::_EngineFactory;
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 sub new {
     my ($class, @args) = @_;
@@ -151,6 +151,7 @@ sub _attach_websocket_stream {
             if exists $option{transport};
 
         require Unblock::WebSocket::Handshake;
+        Unblock::WebSocket::Handshake->VERSION('0.02');
         require Unblock::WebSocket::Server;
         my $handshake;
         my $valid = eval {
@@ -313,6 +314,7 @@ sub _attach_h2_websocket_stream {
             if exists $option{transport};
 
         require Unblock::WebSocket::Handshake;
+        Unblock::WebSocket::Handshake->VERSION('0.02');
         require Unblock::WebSocket::Server;
         my $handshake;
         my $valid = eval {
@@ -423,6 +425,7 @@ sub _attach_h3_websocket_connection {
             if exists $option{transport};
 
         require Unblock::WebSocket::Handshake;
+        Unblock::WebSocket::Handshake->VERSION('0.02');
         require Unblock::WebSocket::Server;
         my $handshake;
         my $valid = eval {

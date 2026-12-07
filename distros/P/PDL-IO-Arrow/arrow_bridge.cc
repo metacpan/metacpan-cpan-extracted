@@ -45,10 +45,18 @@ static bool extract_numeric_column(const std::shared_ptr<arrow::ChunkedArray>& c
         auto fsl_type = std::static_pointer_cast<arrow::FixedSizeListType>(col->type());
         auto val_id   = fsl_type->value_type()->id();
         if (fsl_type->list_size() == 2 && (val_id == arrow::Type::FLOAT || val_id == arrow::Type::DOUBLE)) {
+            if (col->null_count() > 0) {
+                *err = "NULL values are not supported in complex column '" + name + "'";
+                return false;
+            }
             pdl_type  = (val_id == arrow::Type::FLOAT) ? "cfloat" : "cdouble";
             elem_size = (val_id == arrow::Type::FLOAT) ? 8 : 16;
-            int64_t total_len   = col->length();
-            size_t  total_bytes = static_cast<size_t>(total_len) * elem_size;
+            int64_t total_len = col->length();
+            if (total_len < 0 || static_cast<uint64_t>(total_len) > SIZE_MAX / elem_size) {
+                *err = "Integer overflow computing buffer size for column '" + name + "'";
+                return false;
+            }
+            size_t total_bytes = static_cast<size_t>(total_len) * elem_size;
             uint8_t* buf = static_cast<uint8_t*>(std::malloc(total_bytes > 0 ? total_bytes : 1));
             if (!buf) {
                 *err = "Out of memory allocating complex buffer for column '" + name + "'";
@@ -60,10 +68,26 @@ static bool extract_numeric_column(const std::shared_ptr<arrow::ChunkedArray>& c
                 int64_t n = fsl_arr->length();
                 if (n == 0) continue;
                 auto values = fsl_arr->values();
+                if (!values || values->null_count() > 0) {
+                    std::free(buf);
+                    *err = "NULL values are not supported in complex child array for column '" + name + "'";
+                    return false;
+                }
                 const auto& vdata = values->data();
+                if (!vdata || vdata->buffers.size() <= 1 || vdata->buffers[1] == nullptr) {
+                    std::free(buf);
+                    *err = "Missing data buffer in complex column '" + name + "'";
+                    return false;
+                }
                 size_t child_elem = elem_size / 2;
-                const uint8_t* raw = vdata->buffers[1]->data() + ((vdata->offset + fsl_arr->offset() * 2) * child_elem);
+                int64_t start_idx = vdata->offset + fsl_arr->offset() * 2;
                 size_t nbytes = static_cast<size_t>(n) * elem_size;
+                if (start_idx < 0 || static_cast<size_t>(start_idx) * child_elem + nbytes > static_cast<size_t>(vdata->buffers[1]->size())) {
+                    std::free(buf);
+                    *err = "Buffer bounds exceeded in complex column '" + name + "'";
+                    return false;
+                }
+                const uint8_t* raw = vdata->buffers[1]->data() + (static_cast<size_t>(start_idx) * child_elem);
                 std::memcpy(buf + offset_bytes, raw, nbytes);
                 offset_bytes += nbytes;
             }
@@ -80,10 +104,18 @@ static bool extract_numeric_column(const std::shared_ptr<arrow::ChunkedArray>& c
         auto list_type = std::static_pointer_cast<arrow::ListType>(col->type());
         auto val_id    = list_type->value_type()->id();
         if (val_id == arrow::Type::FLOAT || val_id == arrow::Type::DOUBLE) {
+            if (col->null_count() > 0) {
+                *err = "NULL values are not supported in complex list column '" + name + "'";
+                return false;
+            }
             pdl_type  = (val_id == arrow::Type::FLOAT) ? "cfloat" : "cdouble";
             elem_size = (val_id == arrow::Type::FLOAT) ? 8 : 16;
-            int64_t total_len   = col->length();
-            size_t  total_bytes = static_cast<size_t>(total_len) * elem_size;
+            int64_t total_len = col->length();
+            if (total_len < 0 || static_cast<uint64_t>(total_len) > SIZE_MAX / elem_size) {
+                *err = "Integer overflow computing buffer size for column '" + name + "'";
+                return false;
+            }
+            size_t total_bytes = static_cast<size_t>(total_len) * elem_size;
             uint8_t* buf = static_cast<uint8_t*>(std::malloc(total_bytes > 0 ? total_bytes : 1));
             if (!buf) {
                 *err = "Out of memory allocating complex list buffer for column '" + name + "'";
@@ -95,13 +127,35 @@ static bool extract_numeric_column(const std::shared_ptr<arrow::ChunkedArray>& c
                 int64_t n = list_arr->length();
                 if (n == 0) continue;
                 auto values = list_arr->values();
+                if (!values || values->null_count() > 0) {
+                    std::free(buf);
+                    *err = "NULL values are not supported in complex list values for column '" + name + "'";
+                    return false;
+                }
                 const auto& vdata = values->data();
+                if (!vdata || vdata->buffers.size() <= 1 || vdata->buffers[1] == nullptr) {
+                    std::free(buf);
+                    *err = "Missing data buffer in complex list column '" + name + "'";
+                    return false;
+                }
                 size_t child_elem = elem_size / 2;
-                int32_t start_off = list_arr->value_offset(0);
-                const uint8_t* raw = vdata->buffers[1]->data() + ((vdata->offset + start_off) * child_elem);
-                size_t nbytes = static_cast<size_t>(n) * elem_size;
-                std::memcpy(buf + offset_bytes, raw, nbytes);
-                offset_bytes += nbytes;
+                size_t buf_size = static_cast<size_t>(vdata->buffers[1]->size());
+                const uint8_t* base = vdata->buffers[1]->data();
+                for (int64_t i = 0; i < n; ++i) {
+                    if (list_arr->value_length(i) != 2) {
+                        std::free(buf);
+                        *err = "Variable-length list element != 2 in complex column '" + name + "'";
+                        return false;
+                    }
+                    int64_t start_idx = vdata->offset + list_arr->value_offset(i);
+                    if (start_idx < 0 || static_cast<size_t>(start_idx) * child_elem + elem_size > buf_size) {
+                        std::free(buf);
+                        *err = "Buffer bounds exceeded in complex list column '" + name + "'";
+                        return false;
+                    }
+                    std::memcpy(buf + offset_bytes, base + static_cast<size_t>(start_idx) * child_elem, elem_size);
+                    offset_bytes += elem_size;
+                }
             }
             out->name         = dup_str(name);
             out->type_name    = dup_str(pdl_type);
@@ -110,6 +164,11 @@ static bool extract_numeric_column(const std::shared_ptr<arrow::ChunkedArray>& c
             out->num_elements = total_len;
             return true;
         }
+    }
+
+    if (col->null_count() > 0) {
+        *err = "NULL values are not supported in numeric column '" + name + "'";
+        return false;
     }
 
     switch (type_id) {
@@ -129,6 +188,10 @@ static bool extract_numeric_column(const std::shared_ptr<arrow::ChunkedArray>& c
     }
 
     int64_t total_len = col->length();
+    if (total_len < 0 || static_cast<uint64_t>(total_len) > SIZE_MAX / elem_size) {
+        *err = "Integer overflow computing buffer size for column '" + name + "'";
+        return false;
+    }
     size_t total_bytes = static_cast<size_t>(total_len) * elem_size;
     uint8_t* buf = static_cast<uint8_t*>(std::malloc(total_bytes > 0 ? total_bytes : 1));
     if (!buf) {
@@ -142,8 +205,18 @@ static bool extract_numeric_column(const std::shared_ptr<arrow::ChunkedArray>& c
         int64_t n = chunk->length();
         if (n == 0) continue;
         const auto& data = chunk->data();
-        const uint8_t* raw = data->buffers[1]->data() + (data->offset * elem_size);
+        if (!data || data->buffers.size() <= 1 || data->buffers[1] == nullptr) {
+            std::free(buf);
+            *err = "Missing data buffer in numeric column '" + name + "'";
+            return false;
+        }
         size_t nbytes = static_cast<size_t>(n) * elem_size;
+        if (data->offset < 0 || static_cast<size_t>(data->offset) * elem_size + nbytes > static_cast<size_t>(data->buffers[1]->size())) {
+            std::free(buf);
+            *err = "Buffer bounds exceeded in numeric column '" + name + "'";
+            return false;
+        }
+        const uint8_t* raw = data->buffers[1]->data() + (static_cast<size_t>(data->offset) * elem_size);
         std::memcpy(buf + offset_bytes, raw, nbytes);
         offset_bytes += nbytes;
     }

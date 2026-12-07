@@ -1,5 +1,123 @@
 Revision history for AnyEvent::MCP
 
+0.93  Sun 06 Dec 2026 11:47:42 CET
+	- remove the legacy graphical renderer; share Tk, ANSI, detached ANSI
+	  and plain TTY selection between permissions, rule management and forms.
+	- experimental MCP webhook events: register event declarations and
+	  subscription callbacks in Toolset, add mcp-events with authenticated
+	  HTTP/Unix-socket ingress and MCP-managed persistent channels,
+	  per-channel revocable producer credentials, immediate/throttle/debounce
+	  delivery policies, persistent subscriptions, optional durable queues,
+	  per-recipient retries, bounded lossy per-channel queues and sequence
+	  numbers to detect gaps. Automatic stateless event
+	  forwarding from unguarded servers in mcp-multibroker.
+	- replace the positional --auto-allow/--auto-deny and auto-rule.* syntax
+	  with comma-separated selectors, defaulting to grants in mcp-fs, tool
+	  in mcp-multibroker and action elsewhere. Support action/tool exclusions,
+	  any-of grant denial and explicit empty grant lists. Compile automatic
+	  rules into ordinary rules; support optional tool matchers in saved
+	  rules, using exact dispatched names. Convert old automatic rule specs;
+	  existing saved rule semantics are unchanged.
+	- experimental mcp-mqtt: fast retained lookup, bounded topic/traffic
+	  collection with optional request publication, raw or binary publish,
+	  and parameterized message events with persistent leases and rate
+	  control. Interactive login saves private per-instance credentials.
+	  Share the webhook delivery engine with mcp-events.
+	- experimental mcp-fritz: generic TR-064 service discovery and SOAP
+	  invocation, private account login, optional FRITZ SID-authenticated
+	  HTTP, local support data downloads, and native telephone call events.
+	  Use --tr064-only for other SOAP/SCPD-compatible routers.
+	  Support dumps use a pollable background job with byte counts and
+	  periodic progress logging, independent of the client's call timeout.
+	  Allow 300 seconds of inactivity and 600 seconds overall.
+	- experimental mcp-atspi: inspect and control accessible desktop
+	  applications across AT-SPI buses, with read/write permissions scoped
+	  to windows, instances, programs and desktops; simple X11 input.
+	  Avoid Properties.GetAll on accessible objects, which crashes older
+	  Qt 5/6 applications (QTBUG-137344, Debian #1153690).
+	- add native mcp-imap idle webhook events for selectable mailboxes,
+	  with shared per-mailbox watcher processes, configurable short IDLE
+	  renewal, live-only notifications and reconnect epochs. Reuse the
+	  mcp-events delivery engine and test plain/TLS IDLE with SIGALRM.
+	- advertise native IMAP IDLE and MQTT message events by default,
+	  without --events. Event monitors still start on subscription;
+	  active leases veto the usual stdio inactivity shutdown. Optional
+	  --event-mailbox / --event-filter restrictions remain available.
+	- experimental mcp-fs --process: eight fixed host-side diagnostics,
+	  with separate read/debug/environment/memory grants, bounded perf,
+	  strace and GDB workers, remote support, and short-wait/pollable
+	  collection handles. Ordinary sandboxed exec authority is unchanged.
+	  Permission enforcement descriptions can be request-dependent.
+	- add mcp-fs host-gpu grant for GPU rendering and computation, exposing
+	  DRM, NVIDIA, AMD compute and Mali devices when present, and host sysfs
+	  read-only, without requiring desktop or network access.
+	- add mcp-multibroker --no-readonly-hint to mask downstream read-only
+	  annotations for clients that use them to select background tools.
+	- use JSON::XS when installed, otherwise JSON::PP; JSON::XS is now
+	  optional. Use Types::Serialiser for shared boolean semantics.
+	- add optional per-request critical permission hint (workdir-add uses
+	  it), with distinct warnings and deliberate approval activation.
+	- restore the permission prompt's separate Return action: allow once
+	  for a blank denial reason, deny once otherwise. Disable Return in
+	  critical permission dialogs.
+	- add an inline radio group for rule lifetimes with custom number and unit,
+	  preserve custom durations as preferences, and support bounded custom
+	  lifetimes in the permission offer/answer and native form protocols.
+	- use a selectable table for rule management, independently of the
+	  application's sandbox grant registry.
+	- experimental Tk permission prompt (--tk) with shared Perl dialog
+	  descriptions, inspectable details, persistent rule scopes and lifetimes.
+	- add experimental ANSI permission prompt (--ansi), rendering the
+	  same shared Perl dialog tree directly on a terminal.
+	- accept --ask tk, ansi and xterm-ansi throughout permission-capable
+	  servers and the multibroker; ordinary forms retain their helper.
+	- add --ask xterm-ansi for a separate terminal; default local prompting
+	  prefers Tk, ANSI, detached ANSI, then plain TTY.
+	- add Tcl runtime discovery for the Tk permission UI:
+	  prefer optional Alien::Tclsh over system tclsh (8.6 or 9.x);
+	  PERL_ANYEVENT_MCP_TCLSH selects an explicit executable.
+	- provide light, dark and automatic Tk appearance selection
+	  (PERL_ANYEVENT_MCP_THEME).
+	- add the anyevent-mcp.scale X resource for local Tk interface scaling,
+	  independent of display DPI.
+	- prioritise tool, action and requested capabilities in permission prompts;
+	  align grant descriptions, identify incomplete path/argv previews, and
+	  retain the decision controls when windows or terminals are resized.
+	- show concrete scope values in rule selectors instead of duplicating
+	  them below each selector, with stronger contrast for field labels.
+	- make selected Tk checkboxes and radio buttons visually distinct with
+	  larger indicators and contrasting backgrounds behind their labels.
+	- add mouse navigation, wheel scrolling and focus visibility to ANSI
+	  dialogs; reveal focused controls in Tk scroll areas.
+	- add ANSI mouse hover and arrow navigation, initial denial field
+	  focus in Tk, X resources and window manager positioning.
+	- replace duplicate plain-terminal permission and form handling with
+	  a renderer of the shared widget tree.
+	- add anyevent-mcp ui-demo [MODE [CASE]] to exercise actual permission
+	  and rule dialogs without executing a request or saving a rule.
+	- return complete HTTP responses from mcp-fritz regardless of status,
+	  including SID-redacted redirect locations. Use HTTP methods as
+	  permission actions, like mcp-http (old action=http rules no longer match).
+	- expose mcp-fritz HTTP form fields, raw bodies, query parameters and
+	  request headers as display-only permission details.
+	- extend mcp-fs user-dbus to expose the user's AT-SPI accessibility
+	  bus directory, creating it if needed before starting the sandbox.
+	  Works for local and remote hosts, including on-demand bus startup.
+	- host-process-report: allow --symfs with filesystem read permission
+	  to reanalyze recordings using a temporary matching ELF/debug tree.
+	  Also allow --no-inline for smaller reports.
+	- evict least recently used completed host process reports when the
+	  cache fills, including failed captures and their recordings. Protect
+	  active collectors and report readers from eviction.
+	- remove redundant workdir containment checks from mcp-fs stat, mkpath
+	  and VCS operations. Infer VCS sandbox grants from cwd and file paths
+	  like other filesystem tools, retaining VCS actions and SSH grants.
+	- support older bubblewrap without --disable-userns, with a startup
+	  warning about nested user namespaces.
+	- allow the mcp-webbrowser userscript to match file:// URLs.
+	- report recoverable IMAP IDLE disconnects through watcher status and
+	  trace logging instead of duplicate IMAPTalk warnings.
+
 0.92  Sun 29 Nov 2026 07:01:06 CET
 	- add opt-in dynamic workdirs to mcp-fs (--dynamic), including remote
 	  hosts. workdir-add and workdir-remove manage random temporary negative IDs

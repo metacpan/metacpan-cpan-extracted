@@ -6,7 +6,7 @@
    "dynamic_config" : 1,
    "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
    "license" : [
-      "apache_2_0"
+      "perl_5"
    ],
    "meta-spec" : {
       "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
@@ -46,10 +46,8 @@
       "test" : {
          "requires" : {
             "Test::Exception" : "0",
-            "Test::LWP::UserAgent" : "0",
             "Test::MockModule" : "0",
-            "Test::More" : "0",
-            "Test::Perl::Critic" : "0"
+            "Test::More" : "0"
          }
       }
    },
@@ -64,6 +62,6 @@
          "web" : "https://github.com/GoogleCloudPlatform/google-auth-library-perl"
       }
    },
-   "version" : "0.152",
+   "version" : "0.153",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

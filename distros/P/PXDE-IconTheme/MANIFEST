@@ -1,0 +1,22 @@
+Changes
+LICENSE
+MANIFEST
+Makefile.PL
+README.md
+docs/release.md
+docs/specifications.md
+examples/lookup.pl
+examples/themes.pl
+examples/watch.pl
+lib/PXDE/IconTheme.pm
+lib/PXDE/IconTheme/Monitor.pm
+t/00-load.t
+t/10-resolution.t
+t/20-cache-metadata.t
+t/30-monitor.t
+t/lib/Fixture.pm
+tools/check-dist.pl
+tools/check-install.pl
+SECURITY.md
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

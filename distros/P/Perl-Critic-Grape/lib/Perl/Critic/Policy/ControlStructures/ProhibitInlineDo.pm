@@ -8,7 +8,7 @@ use Readonly;
 use Perl::Critic::Utils qw/:severities :classification/;
 use base 'Perl::Critic::Policy';
 
-our $VERSION = '0.1.4';
+our $VERSION = '0.1.5';
 
 Readonly::Scalar my $DESC  => q{Do not use inline do-blocks};
 Readonly::Scalar my $EXPL  => undef; # [ ];
@@ -17,7 +17,7 @@ Readonly::Scalar my $EXPL  => undef; # [ ];
 
 sub applies_to           { return 'PPI::Token::Word' }
 sub default_severity     { return $SEVERITY_LOW      }
-sub default_themes       { return qw/maintenance complexity/ }
+sub default_themes       { return qw/grape complexity maintenance/ }
 sub supported_parameters { return }
 
 #-----------------------------------------------------------------------------

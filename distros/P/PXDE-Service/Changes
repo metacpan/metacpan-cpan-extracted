@@ -1,0 +1,15 @@
+Revision history for PXDE-Service
+
+0.001  2026-12-06
+    - Add the first headless IPC checkpoint.
+    - Use a private Unix socket, peer checks and a single-instance lock.
+    - Add framed JSON requests, ping replies and bounded connections.
+    - Add an asynchronous client with bounded pending requests and timeouts.
+    - Add event subscriptions and server-side publishing.
+    - Keep a warm, searchable application catalog with change events.
+    - Warm and share icon paths, cache misses and watch icon theme changes.
+    - Require PXDE::IconTheme 0.002 for batch lookup.
+    - Launch desktop applications by ID and report direct child exits.
+    - Share X11 snapshots and asynchronous desktop controls through one isolated worker.
+    - Add isolated startup, RSS/PSS and idle CPU benchmark tool.
+    - Add an opt-in, flushed listener-ready notification for session supervisors.

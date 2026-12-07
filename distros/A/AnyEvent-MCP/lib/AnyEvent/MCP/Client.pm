@@ -149,6 +149,10 @@ permissions. C<rpc> returns input challenges intact for broker forwarding.
 Collects all pages of tool definitions into an array reference. Names and
 definitions are preserved. Repeated pagination cursors are rejected.
 
+=item $client->events ($done->($success, $events))
+
+Collects all pages of event definitions, like C<tools>.
+
 =item $client->notify ($method, $params, $done->($success, $result))
 
 Sends a notification after connecting. C<$done> is optional. Success means
@@ -550,33 +554,41 @@ sub cancel {
 }
 
 sub tools {
-   my ($self, $done) = @_;
+   $_[0]->_list ("tools", $_[1])
+}
 
-   my (@tools, %seen);
+sub events {
+   $_[0]->_list ("events", $_[1])
+}
+
+sub _list {
+   my ($self, $kind, $done) = @_;
+
+   my (@items, %seen);
    weaken $self;
    my $page;
    $page = sub {
       my ($cursor) = @_;
 
-      $self->rpc ("tools/list", defined $cursor ? { cursor => $cursor } : {}, sub {
+      $self->rpc ("$kind/list", defined $cursor ? { cursor => $cursor } : {}, sub {
          my ($success, $result) = @_;
 
-         unless ($success && ref $result->{tools} eq "ARRAY") {
+         unless ($success && ref $result->{$kind} eq "ARRAY") {
             undef $page;
-            return $done->(0, $success ? { transport => 1, message => "Invalid tools/list result" } : $result)
+            return $done->(0, $success ? { transport => 1, message => "Invalid $kind/list result" } : $result)
          }
 
-         push @tools, @{$result->{tools}};
+         push @items, @{$result->{$kind}};
          if (defined $result->{nextCursor} && length $result->{nextCursor}) {
             if ($seen{$result->{nextCursor}}++) {
                undef $page;
-               return $done->(0, { transport => 1, message => "Repeated tools/list cursor" })
+               return $done->(0, { transport => 1, message => "Repeated $kind/list cursor" })
             }
             return $page->($result->{nextCursor})
          }
 
          undef $page;
-         $done->(1, \@tools);
+         $done->(1, \@items);
       });
    };
    $page->();

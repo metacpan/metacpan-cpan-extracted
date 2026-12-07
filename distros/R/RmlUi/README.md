@@ -18,7 +18,7 @@ Install from CPAN:
 cpanm RmlUi
 ```
 
-To build from a Git checkout, you need a C++17 compiler, Alien::RmlUi 0.02
+To build from a Git checkout, you need a C++17 compiler, Alien::RmlUi 0.04
 or newer, and Alien::SDL3::Native 0.01 or newer.
 
 ```sh
@@ -31,8 +31,9 @@ make install
 
 Native windows need an SDL3 video driver and OpenGL 3.3 support. The
 headless API does not need a display. Linux desktop rendering has been
-tested; Windows CI covers compilation and headless tests, not a real
-desktop. macOS graphical operation has not been verified.
+tested under Linux and FreeBSD. Windows CI covers compilation and
+headless tests, not a real desktop. macOS graphical operation has not
+been verified.
 
 ## Your first application
 
@@ -140,12 +141,50 @@ $app->run;
 | set_size($w, $h) | Request a new window size |
 | native_handle | Return driver name and X11 ID when available |
 | is_valid | Check that the native window still exists |
+| close_requested | Check whether SDL asked this window to close |
+| close | Close this window and its context |
 
 Window sizes use SDL logical units; the context dimensions may use more
 pixels on high-DPI displays. The operating system or window manager can
 adjust or reject positioning and sizing requests. Window objects become
-invalid when the runtime shuts down. Do not destroy an SDL-owned window
-through another library.
+invalid when their window closes or the runtime shuts down. Do not
+destroy an SDL-owned window through another library.
+
+### Multiple native windows (new in 0.06)
+
+Open the first window as usual, then use `create_window($name, %options)`
+for each extra window. The name must be unique among live contexts.
+Both functions return a context.
+
+```perl
+my $first = RmlUi::open_window(title => 'Main', width => 400, height => 300);
+my $second = RmlUi::create_window('tools', title => 'Tools',
+    width => 240, height => 180);
+
+$first->process_events(0); # handles events for both windows
+$first->update;
+$first->render;
+$second->update;
+$second->render;
+
+$second->window->close;    # closes only this window
+RmlUi::shutdown();         # closes all remaining windows
+```
+
+Each window owns its own SDL window, OpenGL context, renderer and RmlUi
+context. Run all native window operations on the same main thread.
+Call process_events on one live context to pump the shared SDL queue.
+Check each window's close_requested method after pumping events.
+Closing the last window also shuts down the runtime.
+
+Use defer() to close a window from an event callback. Closing only
+a context leaves its native window alive; the old create_context()
+method can replace the context of the first live window. Global
+RGBA image functions target that first window. RmlUi::Application
+is still a single-window wrapper. Do not mix its run or close methods
+with a multi-window application. Use the lower-level API instead.
+
+Run `perl -Mblib examples/multi-window.pl` to try the example.
 
 ## Using your own event loop
 
@@ -155,8 +194,22 @@ returned context as needed. process_events() returns false when the
 window requests closure. Call RmlUi::shutdown() when finished. The native
 SDL event pump must run on the main application thread.
 
-There is currently no general pollable SDL event source exposed by this
-backend. See the POD for details about timed event processing.
+For an external event loop, use RmlUi::pump_events() to process events
+for every native window without waiting, and RmlUi::next_update_delay()
+to find the earliest requested timed update.
+
+On Linux and FreeBSD with SDL's X11 backend, RmlUi::event_fd() can return
+a file descriptor for SDL's X11 connection. Your event loop can watch
+it and wake up when X11 has data. Never read, write or close it yourself.
+SDL owns it. This is a wakeup hint, not a complete SDL event source. SDL can also have queued events or other input when the
+fd is not readable. Always pump before waiting and keep a fallback
+timer. The example uses a 50 ms fallback but only renders when events
+arrive or an update is due. Remove the watch before shutdown and
+register a new one after reinitializing. Other backends return undef
+and can use a timer alone.
+
+See `examples/linux-event.pl` for an optional Linux::Event integration.
+Linux::Event is not a dependency of RmlUi.
 
 ## Fonts and images
 
@@ -183,7 +236,32 @@ RmlUi::set_image_rgba('sample', 16, 16, $pixels)
 
 Reuse image names when updating dynamic content. Remove the referencing
 elements before calling RmlUi::remove_image('sample'). See perldoc RmlUi
-for limits and lifetime rules.
+for limits and lifetime rules. These global image functions apply to
+the first live native window, not to every window.
+
+### SVG images (new in 0.06)
+
+RmlUi uses LunaSVG to draw SVG images. No separate Perl SVG library is
+needed. Alien::RmlUi 0.04 or newer is required.
+
+Use the RML `svg` element for SVG files or inline markup, or use the
+RCSS `svg()` decorator to draw an SVG inside another element:
+
+```html
+<svg src="folder.svg" style="width: 32px; height: 32px;"/>
+<svg width="32" height="32" viewBox="0 0 32 32">
+    <rect width="32" height="32" fill="red"/>
+</svg>
+<div style="width: 32px; height: 32px; decorator: svg(folder.svg);"/>
+```
+
+Use `svg`, not `img`, for SVG files. Set the size in RCSS to control
+the drawn size. Relative paths are resolved from the RML document or
+stylesheet. SVG support is provided by LunaSVG, not a web browser;
+not every SVG feature is supported. SVG scripts and interactive SVG
+DOM APIs are not provided. Use trusted local assets.
+
+Run `perl -Mblib examples/svg.pl` for a simple native window example.
 
 ## Documentation and examples
 
@@ -196,11 +274,16 @@ After building, try:
 ```sh
 perl -Mblib examples/application.pl
 perl -Mblib examples/window.pl
+perl -Mblib examples/svg.pl
+perl -Mblib examples/multi-window.pl
+# Optional: requires Linux::Event on Linux.
+perl -Mblib examples/linux-event.pl
 RMLUI_TEST_WINDOW=1 make test
 ```
 
-The bundled backend currently supports one native window and context.
+The bundled backend supports independent native windows on one main thread.
 Headless and custom rendering backends remain available through initialize().
+See SECURITY.md for safe use and reporting security problems.
 The binding and bundled backend code use the MIT license (see LICENSE and
 LICENSE.RmlUi-backends); see third_party/README.md for the image decoder.
 
@@ -211,3 +294,5 @@ From a Git checkout (developer tools are not shipped to CPAN), run `RMLUI_TEST_W
 ## Continuous integration
 
 GitHub Actions tests threaded Perl 5.16, 5.18, 5.20, 5.22, 5.32, 5.40 and 5.44, plus non-threaded Perl 5.44, on Ubuntu 24.04. Each job installs CPAN prerequisites, builds and tests without a display, then tests the complete graphical suite and staged distribution installation under Xvfb and Mesa software rendering. A Windows job uses Strawberry Perl 5.42 and its MinGW compiler to build and link the XS extension and run the display-independent test suite with gmake. The workflow runs on pushes, pull requests and manual dispatches; failures are not ignored.
+
+The FreeBSD 15 CI job uses native Perl, bundled RmlUi and system SDL3. It builds and runs the headless tests, then tests the graphical suite and staged installation with Xvfb and Mesa software rendering.

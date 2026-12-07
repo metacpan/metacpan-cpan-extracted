@@ -17,6 +17,7 @@ class SystemInterface_SDL : public Rml::SystemInterface {
 public:
 	SystemInterface_SDL(SDL_Window* window);
 	~SystemInterface_SDL();
+	void SetWindow(SDL_Window* value) { window = value; }
 
 	// -- Inherited from Rml::SystemInterface  --
 

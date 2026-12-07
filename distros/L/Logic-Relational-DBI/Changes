@@ -1,0 +1,15 @@
+Revision history for Logic-Relational-DBI
+
+0.01    2026-12-06
+        - Initial read-only release of Logic::Relational::DBI.
+        - Declarative table-mapped predicates (bind_table / bind_tables)
+          binding SQL tables and views to Logic::Relational::Program instances.
+        - Backend-agnostic ANSI-SQL generation using DBI quote_identifier,
+          parameterized ? placeholders, bound-argument pushdown, and
+          repeated-variable equality pushdown.
+        - Fixed WHERE filters (where hashref & where_sql escape hatch),
+          SELECT DISTINCT, configurable null_policy ('skip' | 'allow'),
+          and declared numeric type coercion for consistent JSON-Datalog output.
+        - Startup schema verification (verify_schema), ground_required checks,
+          portable max_rows safety caps, private => 1 metadata forwarding,
+          and self-join-safe buffered fetching across DBI drivers.

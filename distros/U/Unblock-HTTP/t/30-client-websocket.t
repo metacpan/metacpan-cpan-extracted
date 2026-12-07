@@ -5,12 +5,21 @@ use Scalar::Util qw(refaddr);
 
 BEGIN {
     eval {
+        require Unblock::HTTP::_EngineFactory;
+        Unblock::HTTP::_EngineFactory->load_engine('Client', 'http/1.1');
+        Unblock::HTTP::_EngineFactory->load_engine('Server', 'http/1.1');
+        require Unblock::WebSocket::Handshake;
+        Unblock::WebSocket::Handshake->VERSION('0.02');
+        require Unblock::WebSocket::Client;
+        Unblock::WebSocket::Client->VERSION('0.02');
+        require Unblock::WebSocket::Server;
+        Unblock::WebSocket::Server->VERSION('0.02');
         require Unblock::HTTP1::Client;
         require Unblock::HTTP1::Server;
         require Unblock::WebSocket::Client;
         require Unblock::WebSocket::Handshake;
         1;
-    } or plan skip_all => 'HTTP1 and WebSocket are required';
+    } or plan skip_all => 'Compatible engine and Unblock::WebSocket 0.02 or newer required';
 }
 
 use Unblock::HTTP::Client;

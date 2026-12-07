@@ -57,15 +57,15 @@ vocabulary.json                              2          3     0
 optional/anchor.json                         2          2     0
 optional/bignum.json                        11          0     0
 optional/cross-draft.json                    0          1     0
-optional/dependencies-compatibility.json    22         14     0
+optional/dependencies-compatibility.json     0          0     0
 optional/dynamicRef.json                     1          1     0
-optional/ecmascript-regex.json              60         14     0
+optional/ecmascript-regex.json              66          8     0
 optional/float-overflow.json                 1          0     0
 optional/format-assertion.json               2          2     0
 optional/id.json                             1          2     0
 optional/no-schema.json                      3          0     0
 optional/non-bmp-regex.json                 12          0     0
-optional/refOfUnknownKeyword.json           10          0     0
+optional/refOfUnknownKeyword.json            0          0     0
 optional/unknownKeyword.json                 2          1     0
 ---------------------------------------------------------------
-TOTAL                                     1258        206     0
+TOTAL                                     1232        186     0

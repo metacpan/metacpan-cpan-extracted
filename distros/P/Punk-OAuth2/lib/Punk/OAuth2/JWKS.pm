@@ -6,7 +6,7 @@ use warnings;
 
 use Punk::OAuth2;
 
-our $VERSION = '0.09';
+our $VERSION = '0.10';
 
 
 

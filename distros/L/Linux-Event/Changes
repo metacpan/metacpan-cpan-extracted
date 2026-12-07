@@ -1,5 +1,13 @@
 Revision history for Linux-Event
 
+0.121  2026-12-06
+    - Add unblock_signals to Process spawn(). Use it to let a child
+      receive selected signals, such as SIGINT and SIGTERM, even when
+      the parent has blocked them for a Signal watch. The parent's
+      signal mask and default child mask behavior are unchanged.
+    - Test inherited masks, selected signals, deferred spawning,
+      signal delivery and failed spawn cleanup.
+
 0.120  2026-11-14
     - Fix unclean TLS EOF classification with OpenSSL 4.0. OpenSSL may
       report an abrupt peer close through SSL_ERROR_SYSCALL while keeping

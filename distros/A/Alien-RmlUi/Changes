@@ -1,5 +1,22 @@
 Revision history for Alien-RmlUi
 
+0.04  2026-12-06
+    - Add native SVG support using Alien::LunaSVG 0.02 or newer.
+      Keep the FreeType font engine.
+    - Fix a bug in RmlUi 6.3 that can share SVG drawing data between
+      separate renderers. Check the source and patch results with SHA-256.
+    - Test SVG drawing and renderer ownership during every installation.
+      Reject system libraries that fail these tests.
+    - Include all static linker flags, including PlutoVG thread libraries.
+      Support moving bundled FreeType and LunaSVG to new locations.
+    - Test SVG files, inline SVG, decorators, actual pixels, cache reuse,
+      separate renderers, context removal, and repeated startup and shutdown.
+    - Expand CI across Perl versions, Linux, Fedora, macOS, and Windows.
+      Add FreeBSD 15 as a test target.
+    - Check independent system builds, moved installations, package
+      contents, core Kwalitee, and make disttest.
+    - Add a security policy and explain the system-library requirements.
+
 0.03  2026-12-02
     - Exclude repository-only files and generated build artifacts from CPAN
       distributions; verify exact release archive membership in CI.

@@ -13,7 +13,7 @@ use warnings;
 
 use Carp;
 
-our $VERSION = v0.08;
+our $VERSION = v0.09;
 
 use parent qw(Lingua::famibeib::Word);
 
@@ -77,7 +77,7 @@ Lingua::famibeib::ForeignWord - module to interact with words foreign to famibei
 
 =head1 VERSION
 
-version v0.08
+version v0.09
 
 =head1 SYNOPSIS
 

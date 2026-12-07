@@ -1,5 +1,5 @@
 {
-	"version" : "0.1.4",
+	"version" : "0.1.5",
 	"name"    : "Perl-Critic-Grape",
 	"author"  : ["Brian Blackmore <BBLACKM@cpan.org>"],
 	"abstract": "Additional Perl::Critic policies",
@@ -18,6 +18,8 @@
 				"Perl::Critic::Utils": "1.156",
 				"PPI::Document": "1.277",
 				"PPIx::QuoteLike": "0",
+				"PPIx::Regexp::Lexer": "0",
+				"PPIx::Regexp::Tokenizer": "0",
 				"Readonly": "2.05",
 				"Scalar::Util": "1.09"
 			}

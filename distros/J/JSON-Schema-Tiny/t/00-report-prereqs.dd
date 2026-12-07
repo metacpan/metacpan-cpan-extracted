@@ -25,12 +25,15 @@ do { my $x = {
                                       'Test::Pod::Coverage::TrustMe' => '0.002001',
                                       'Test::Portability::Files' => '0',
                                       'Test::Spelling' => '0.17',
+                                      'autovivification' => '0',
                                       'strictures' => '2'
                                     }
                     },
        'runtime' => {
                       'requires' => {
                                       'Feature::Compat::Try' => '0',
+                                      'Math::BigFloat' => '0',
+                                      'Math::BigInt' => '1.999701',
                                       'Mojolicious' => '7.23',
                                       'builtin::compat' => '0.003003',
                                       'experimental' => '0.026',
@@ -48,6 +51,7 @@ do { my $x = {
                                    },
                    'requires' => {
                                    'List::Util' => '1.50',
+                                   'Math::BigInt' => '1.999701',
                                    'Test2::V0' => '0',
                                    'Test2::Warnings' => '0',
                                    'Test::Deep' => '0',

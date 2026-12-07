@@ -1,0 +1,117 @@
+use v5.36;
+use Test::More;
+BEGIN {
+    eval { require Linux::Event; Linux::Event->VERSION('0.120'); require Linux::Event::Loop; require Linux::Event::Kernel::Timer; 1 }
+        or do { die $@ if $ENV{PXDE_REQUIRE_ASYNC}; plan skip_all => 'Install Linux::Event 0.120 for inotify tests' };
+}
+use File::Temp qw(tempdir);
+use File::Path qw(make_path remove_tree);
+use Scalar::Util qw(weaken);
+use lib 't/lib';
+use Fixture;
+use PXDE::DesktopEntry::Catalog;
+my $tmp = tempdir(CLEANUP => 1);
+my ($user,$system) = ("$tmp/user", "$tmp/system");
+write_file("$system/applications/app.desktop", desktop('System'));
+write_file("$system/applications/untouched.desktop", desktop('Untouched'));
+my $cat = PXDE::DesktopEntry::Catalog->new(data_dirs => [$user,$system], desktop => 'XFCE');
+my $loop = Linux::Event::Loop->new;
+my @events;
+my $watch = $cat->watch(loop => $loop, coalesce => 0.01, on_change => sub ($c,$changes) { push @events, $changes });
+sub drain () {
+    my $timer = Linux::Event::Kernel::Timer->new(loop => $loop, after => 0.10, on_timer => sub { $loop->stop });
+    $loop->run;
+}
+my $untouched = $cat->entry('untouched.desktop');
+write_file("$user/applications/app.desktop", desktop('User'));
+drain();
+is($cat->entry('app.desktop')->name, 'User', 'initially absent data and application directory detected');
+is_deeply(\@events, [{ added => [], removed => [], updated => ['app.desktop'] }], 'burst coalesced into one meaningful update');
+@events = ();
+write_file("$user/applications/staging.tmp", desktop('Replacement'));
+rename "$user/applications/staging.tmp", "$user/applications/app.desktop" or die $!;
+drain();
+is($cat->entry('app.desktop')->name, 'Replacement', 'atomic file replacement detected');
+is(scalar @events, 1, 'one atomic replacement notification');
+is($cat->entry('untouched.desktop'), $untouched, 'unrelated file remains cached');
+@events = ();
+write_file("$user/applications/app.desktop", desktop('Replacement') . "# comment-only change\n");
+drain();
+is(scalar @events, 0, 'comment-only rewrite does not notify');
+write_file("$user/applications/new/deep/nested.desktop", desktop('Nested'));
+drain();
+is($cat->entry('new-deep-nested.desktop')->name, 'Nested', 'new nested directories scanned after burst');
+is_deeply($events[-1]{added}, ['new-deep-nested.desktop'], 'new nested application notification');
+@events = ();
+write_file("$user/applications/new/deep/nested.desktop", desktop('Nested edit'));
+drain();
+is($cat->entry('new-deep-nested.desktop')->name, 'Nested edit', 'new subdirectory is watched');
+rename "$user/applications/new", "$user/applications/moved" or die $!;
+drain();
+ok(!$cat->entry('new-deep-nested.desktop'), 'old subtree IDs removed after rename');
+is($cat->entry('moved-deep-nested.desktop')->name, 'Nested edit', 'new subtree IDs discovered');
+remove_tree("$user/applications/moved");
+drain();
+ok(!$cat->entry('moved-deep-nested.desktop'), 'subtree deletion removes metadata');
+write_file("$user/applications/app.desktop", "[Desktop Entry]\nHidden=true\n");
+drain();
+ok(!grep({ $_->id eq 'app.desktop' } $cat->applications), 'hidden override removes visible application');
+is_deeply($events[-1]{removed}, ['app.desktop'], 'visibility change notification');
+unlink "$user/applications/app.desktop";
+drain();
+is($cat->entry('app.desktop')->name, 'System', 'removal reveals cached lower priority entry');
+is_deeply($events[-1]{added}, ['app.desktop'], 'unmask notification');
+# A prepopulated subtree moved into a watched application root must be scanned.
+write_file("$tmp/incoming/vendor.desktop", desktop('Incoming'));
+rename "$tmp/incoming", "$user/applications/imported" or die $!;
+drain();
+is($cat->entry('imported-vendor.desktop')->name, 'Incoming', 'prepopulated moved subtree');
+# Replace the whole application directory and verify watches follow new inodes.
+rename "$user/applications", "$user/old-applications" or die $!;
+write_file("$user/applications/recreated.desktop", desktop('Recreated'));
+drain();
+ok(!$cat->entry('imported-vendor.desktop'), 'replaced directory drops old entries');
+is($cat->entry('recreated.desktop')->name, 'Recreated', 'replaced directory scanned');
+write_file("$user/applications/recreated.desktop", desktop('Changed again'));
+drain();
+is($cat->entry('recreated.desktop')->name, 'Changed again', 'replacement directory remains watched');
+# Adding a symlink back to an ancestor must not create duplicate catalog IDs.
+symlink "$user/applications", "$user/applications/loop" or die $!;
+drain();
+ok(!$cat->entry('loop-recreated.desktop'), 'incremental scan rejects directory symlink cycle');
+# Flatpak-style exported symlinks can point outside the application tree.
+write_file("$tmp/deployed/export.desktop", desktop('Exported'));
+symlink "$tmp/deployed/export.desktop", "$user/applications/export.desktop" or die $!;
+drain();
+is($cat->entry('export.desktop')->name, 'Exported', 'external symlink target discovered');
+write_file("$tmp/deployed/export.desktop", desktop('Target edited'));
+drain();
+is($cat->entry('export.desktop')->name, 'Target edited', 'external target modification detected');
+write_file("$tmp/deployed/replacement", desktop('Target replaced'));
+rename "$tmp/deployed/replacement", "$tmp/deployed/export.desktop" or die $!;
+drain();
+is($cat->entry('export.desktop')->name, 'Target replaced', 'external target atomic replacement detected');
+unlink "$tmp/deployed/export.desktop";
+drain();
+ok(!$cat->entry('export.desktop'), 'broken symlink no longer visible');
+write_file("$tmp/deployed/export.desktop", desktop('Target restored'));
+drain();
+is($cat->entry('export.desktop')->name, 'Target restored', 'broken symlink target recreation detected');
+# Overflow recovery is deliberately a full scan; exercise its real timer path.
+$watch->_overflow;
+drain();
+is($cat->entry('recreated.desktop')->name, 'Changed again', 'overflow recovery keeps correct state');
+@events = ();
+$cat->unwatch;
+ok(!$watch->active, 'unwatch cancels monitor');
+write_file("$user/applications/recreated.desktop", desktop('After cancel'));
+drain();
+is(scalar @events, 0, 'cancel stops callbacks');
+my $again = $cat->watch(loop => $loop, on_change => sub { });
+is($cat->entry('recreated.desktop')->name, 'After cancel', 'watch startup closes stale catalog gap');
+$again->cancel;
+my $last = $cat->watch(loop => $loop, on_change => sub { });
+my $weak = $cat; weaken($weak); undef $cat;
+ok(!defined $weak, 'monitor does not retain catalog');
+ok(!$last->active, 'catalog destruction cancels inotify and timer');
+done_testing;

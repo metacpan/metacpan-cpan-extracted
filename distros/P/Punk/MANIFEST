@@ -435,6 +435,7 @@ t/1222-route-ratelimit.t
 t/1230-log.t
 t/1231-log-edges.t
 t/1240-ua.t
+t/1241-ua-worker.t
 t/1300-generate.t
 t/1301-generate-into.t
 t/1310-command.t

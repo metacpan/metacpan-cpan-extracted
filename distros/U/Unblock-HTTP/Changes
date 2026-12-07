@@ -1,5 +1,13 @@
 Revision history for Unblock::HTTP
 
+0.04  2026-12-06
+    - Check engine versions before constructing protocol engines and give
+      actionable errors when an explicitly requested engine is outdated.
+    - Run HTTP1 receive tests even when optional HTTP2 is absent or too old.
+    - Gate optional HTTP2, HTTP3 and WebSocket integration tests on their
+      supported dependency versions; add outdated-engine regression coverage.
+    - Keep HTTP2, HTTP3 and WebSocket optional. No public API changes.
+
 0.03  2026-10-25
     - Add Client request on_transaction callback when a queued request
       is admitted to its real engine, supporting streaming uploads.

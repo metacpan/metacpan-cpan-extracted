@@ -3,7 +3,7 @@
 require 5.010001;
 use strict;
 package Stats::LikeR;
-our $VERSION = '0.3503';	# quoted: a bare version ending in 0, such as 0.320, is the number 0.32, which the dist would be named
+our $VERSION = '0.3504';	# quoted: a bare version ending in 0, such as 0.320, is the number 0.32, which the dist would be named
 require XSLoader;
 use warnings FATAL => 'all';
 use Exporter 'import';
@@ -2798,9 +2798,13 @@ sub summary {
 			}
 		} elsif ($ft eq 'ARRAY') {		# AoA: one series per inner array
 			$lab_header = 'Index';
+			# each series is read once: a tied element's second FETCH could
+			# differ from its first, which up to 0.3503 handed _numeric_cells
+			# an undef that it dereferenced as an array
 			for my $i (0 .. $#$data) {
 				push @labels, $i;
-				push @srcs, (ref $data->[$i] eq 'ARRAY' ? [ $data->[$i], 3, undef ] : undef);
+				my $v = $data->[$i];
+				push @srcs, (ref $v eq 'ARRAY' ? [ $v, 3, undef ] : undef);
 			}
 		} else {						# flat vector: a single series
 			$lab_header = '';
@@ -2816,7 +2820,8 @@ sub summary {
 			$lab_header = 'Key';
 			for my $k (sort { lc $a cmp lc $b } @keys) {
 				push @labels, $k;
-				push @srcs, (ref $data->{$k} eq 'ARRAY' ? [ $data->{$k}, 3, undef ] : undef);
+				my $v = $data->{$k}; # read once, as for an AoA above
+				push @srcs, (ref $v eq 'ARRAY' ? [ $v, 3, undef ] : undef);
 			}
 		} elsif ($vt eq 'HASH') {		# HoH: one series per column (inner key)
 			$lab_header = 'Column';
@@ -6836,7 +6841,7 @@ Stats::LikeR - Get basic statistical functions, like in R, but with Perl using X
 
 =head1 VERSION
 
-version 0.3503
+version 0.3504
 
 =head1 Synopsis
 

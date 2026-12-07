@@ -4,13 +4,13 @@ AtteanX::Serializer::SPARQL - SPARQL Serializer
 
 =head1 VERSION
 
-This document describes AtteanX::Serializer::SPARQL version 0.041
+This document describes AtteanX::Serializer::SPARQL version 0.042
 
 =head1 SYNOPSIS
 
  use Attean;
  my $serializer = Attean->get_serializer('SPARQL')->new();
- $serializer->serialize_iter_to_io( $io, $fh );
+ $serializer->serialize_iter_to_io( $io, $iter );
 
 =head1 DESCRIPTION
 
@@ -39,7 +39,7 @@ This document describes AtteanX::Serializer::SPARQL version 0.041
 use v5.14;
 use warnings;
 
-package AtteanX::Serializer::SPARQL 0.041 {
+package AtteanX::Serializer::SPARQL 0.042 {
 	use Moo;
 	use Data::Dumper;
 	use Encode qw(encode);

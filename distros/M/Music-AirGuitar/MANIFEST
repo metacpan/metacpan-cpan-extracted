@@ -12,4 +12,8 @@ dist.ini
 lib/Music/AirGuitar.pm
 lib/Music/AirGuitar/Performance.pm
 t/01_load.t
+t/02_basic.t
+t/03_di.t
+t/10_performance.t
+t/11_rating.t
 xt/author/pod-syntax.t

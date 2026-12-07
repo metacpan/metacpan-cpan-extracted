@@ -52,7 +52,7 @@
    "provides" : {
       "Alien::nghttp3" : {
          "file" : "lib/Alien/nghttp3.pm",
-         "version" : "0.01"
+         "version" : "0.02"
       }
    },
    "release_status" : "stable",
@@ -67,7 +67,7 @@
          "web" : "https://github.com/haxmeister/perl-Alien-nghttp3"
       }
    },
-   "version" : "0.01",
+   "version" : "0.02",
    "x_alienfile" : {
       "generated_by" : "Alien::Build::MM version 2.84",
       "requires" : {

@@ -6,7 +6,7 @@ Protobuf::Internal::Repeated - Internal XS implementation for repeated fields
 
 =head1 VERSION
 
-version 0.14
+version 0.145
 
 =head1 SYNOPSIS
 
@@ -42,7 +42,7 @@ use Tie::Array;
 use Protobuf::Internal::Proxy;
 our @ISA = qw(Tie::Array Protobuf::Internal::Proxy);
 
-our $VERSION = '0.142';
+our $VERSION = '0.145';
 
 
 sub TIEARRAY {

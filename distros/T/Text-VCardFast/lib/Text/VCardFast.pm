@@ -5,8 +5,7 @@ use warnings;
 
 use Carp qw(croak);
 use Scalar::Util qw(looks_like_number);
-use Encode qw(decode_utf8 encode_utf8);
-use MIME::Base64 qw(decode_base64 encode_base64);
+use MIME::Base64 qw(encode_base64);
 
 require Exporter;
 
@@ -31,7 +30,7 @@ our @EXPORT = qw(
 	hash2vcard
 );
 
-our $VERSION = '0.13';
+our $VERSION = '0.15';
 
 require XSLoader;
 XSLoader::load('Text::VCardFast', $VERSION);
@@ -58,8 +57,6 @@ our $HARD_MAX_DEPTH = 1000;
 # once, so the C parser never sees a value an int can't hold.
 sub _max_depth {
   my ($Depth) = @_;
-  # the usual case, quickly: no option, and the default left alone
-  return $MAX_DEPTH if !defined $Depth and $MAX_DEPTH eq '64';
   for my $D ($Depth, $MAX_DEPTH, 64) {
     next unless defined $D and looks_like_number($D) and int($D) > 0;
     return int($D) > $HARD_MAX_DEPTH ? $HARD_MAX_DEPTH : int($D);
@@ -67,16 +64,30 @@ sub _max_depth {
 }
 
 sub vcard2hash_c {
-    my $vcard = shift;
-    my %params = @_;
-    $params{max_depth} = _max_depth($params{max_depth});
-    if (utf8::is_utf8($vcard)) {
-        utf8::encode($vcard);
-        $params{is_utf8} = 1;
+    # the input by reference: it is only copied where something has to
+    # change in it (which _vcard2hash does for CRs, in C)
+    my $vcard = \$_[0];
+    my %params = @_[1 .. $#_];
+    # (the usual case, no option and the default left alone, without
+    # the call)
+    $params{max_depth} = !defined $params{max_depth} && $MAX_DEPTH eq '64'
+      ? 64 : _max_depth($params{max_depth});
+    # (always set, as cr_is_eol is below: characters out for characters
+    # in, as from vcard2hash_pp, never bytes flagged as UTF-8 on request)
+    $params{is_utf8} = utf8::is_utf8($$vcard) ? 1 : 0;
+    if ($params{is_utf8}) {
+        my $copy = $$vcard;
+        utf8::encode($copy);
+        $vcard = \$copy;
     }
-    $vcard = _prepare($vcard);
-    my $hash = Text::VCardFast::_vcard2hash($vcard, \%params);
-    return $hash;
+    # as _prepare does, but leaving the CRs to _vcard2hash
+    if (index($$vcard, "\0") >= 0) {
+        (my $copy = $$vcard) =~ tr/\0//d;
+        $vcard = \$copy;
+    }
+    # (always set: it is not an option for the caller)
+    $params{cr_is_eol} = $$vcard =~ m/\n\S/ ? 0 : 1;
+    return Text::VCardFast::_vcard2hash($$vcard, \%params);
 }
 
 # pureperl version
@@ -98,7 +109,9 @@ my @ParamOutputOrder = qw(type pref);
 my %ParamOutputOrder = map { $_ => $Pos++ } @ParamOutputOrder;
 
 # The C parser reads a C string, so a NUL would silently end the input
-# there: drop NULs instead (some feeds have them).  Both parsers do this.
+# there: drop NULs instead (some feeds have them).  Both parsers read the
+# input as this leaves it: vcard2hash_c does the same steps itself, with
+# the CRs left to _vcard2hash, in C.
 sub _prepare {
   my ($vcard) = @_;
   # (each tr only where it has something to drop: tr copies the input)
@@ -378,28 +391,41 @@ sub hash2vcardlines_pp {
     }
 
     # the type is a value, written like one
-    my $Type = uc _write_value($Card->{type});
+    my $Type = _uc(_write_value($Card->{type}));
     push @Lines, ("BEGIN:" . $Type);
 
     for (@OutputProps) {
       # Skip deleted or synthetic properties
       next if $_->{deleted} || $_->{name} eq 'online';
 
-      my $Binary = $_->{binary};
-      if ($Binary) {
-        my $Encoding = ($_->{params}->{encoding} //= []);
-        push @$Encoding, "b" if !@$Encoding;
+      # a binary value is written as base64, marked ENCODING=b unless
+      # it has an encoding already (in the output: the input is left be)
+      my $Params = $_->{params} // {};
+      if ($_->{binary}) {
+        my $E = $Params->{encoding};
+        $Params = { %$Params, encoding => ['b'] } unless ref $E ? @$E : defined $E;
       }
 
       my $LName = $_->{name};
       my $Group = $_->{group};
+
+      # a BEGIN or END line marks a component, so such a property would
+      # read back as one (or, in a group, not at all)
+      croak "hash2vcard: property name " . _show($LName) . " can't be written: BEGIN and END mark components"
+        if _lc($LName // '') =~ /\A(?:begin|end)\z/;
 
       # rfc6350 3.3 - it is RECOMMENDED that property and parameter names be upper-case on output.
       my $Line = _has_group($_)
         ? _write_name('group', $Group, $NameEnds, 1) . "." . _write_name('property name', $LName, $NameEnds)
         : _write_name('property name', $LName, $NameEnds, 1);
 
-      while (my ($Param, $ParamVals) = each %{$_->{params} // {}}) {
+      # in a fixed order (not each: a croak part way through would leave
+      # the hash's iterator there, losing parameters from the next call)
+      for my $Param (sort {
+        ($ParamOutputOrder{$a} // 1000) <=> ($ParamOutputOrder{$b} // 1000)
+          || $a cmp $b
+      } keys %$Params) {
+        my $ParamVals = $Params->{$Param};
         my $PName = _write_name('parameter name', $Param, $ParamEnds);
         for (ref($ParamVals) ? @$ParamVals : $ParamVals) {
           # a bare parameter (barekeys reads EMAIL;HOME as home => [undef])
@@ -429,9 +455,15 @@ sub hash2vcardlines_pp {
         $Value = encode_base64($Value, '');
 
       } else {
-        my @Values = map {
-          my $V = ref($_) ? $$_ : $_; # Modify copy
-          $V //= '';
+        my @Values = map { my $V = ref($_) ? $$_ : $_; $V // '' } ref $Value ? @$Value : $Value;
+
+        # a prefix the caller cut off the value (a URI scheme, say) goes
+        # back on before escaping, so it is written as part of the value
+        my $ProtoStrip = $_->{proto_strip};
+        $Values[0] = $ProtoStrip . ($Values[0] // '') if defined $ProtoStrip and length $ProtoStrip;
+
+        @Values = map {
+          my $V = $_; # Modify copy
           # rfc6350 3.4 (v4, assume clarifies many v3 semantics)
           # - a SEMICOLON in a field of such a "compound" property MUST be
           #   escaped with a BACKSLASH character
@@ -445,23 +477,13 @@ sub hash2vcardlines_pp {
           #   or an 'N' (U+004E).
           $V =~ s/\n/\\n/g;
           $V;
-        } ref $Value ? @$Value : $Value;
+        } @Values;
 
         $Value = join ";", @Values;
 
         # no control characters but TAB (LF is escaped above): other
         # parsers end a line at a bare CR, VT, FF...
         $Value =~ tr/\x00-\x08\x0b-\x1f\x7f//d;
-
-        # Stripped v4 proto prefix, add it back
-        if (my $ProtoStrip = $_->{proto_strip}) {
-          $Value = $ProtoStrip . $Value;
-        }
-
-        # If it's a perl unicode string, make it utf-8 bytes
-        #if (utf8::is_utf8($Value)) {
-          #$Value = encode_utf8($Value);
-        #}
       }
 
       $Line .= $Value;
@@ -493,8 +515,12 @@ sub _write_name {
   croak "hash2vcard: $What " . _show($Name) . " can't be written: it starts with whitespace"
     if $First and $Name =~ /^[ \t]/;
   (my $N = $Name) =~ tr/\x00-\x08\x0b-\x1f\x7f//d;
-  return uc $N;
+  return _uc($N);
 }
+
+# ASCII-only uppercasing, the inverse of _lc: uc would turn a name like
+# "straße" into "STRASSE", which reads back as "strasse"
+sub _uc { (my $s = shift) =~ tr/a-z/A-Z/; return $s }
 
 sub _show { (my $s = shift) =~ s/([^\x20-\x7e])/sprintf '\\x{%x}', ord $1/ge; return "'$s'" }
 
@@ -578,8 +604,6 @@ sub _foldpoint {
 }
 
 # }}}
-
-1;
 
 1;
 __END__
@@ -698,7 +722,8 @@ Wikipedia:
 
   The input is a scalar containing VFILE text, as per RFC 6350 or the various
   earlier RFCs it replaces.  If the perl unicode flag is set on the scalar,
-  then it will be propagated to the output values (and to the hash keys).
+  then it will be propagated to the output values (and to the hash keys);
+  if not, they are bytes, as the input is.
 
   NUL bytes and CR characters are removed from the input before parsing,
   so a bare CR is never kept in a value.  Input with no LF followed by a
@@ -756,14 +781,31 @@ Wikipedia:
   are generated in UPPERCASE in the card, for maximum compatibility with
   other implementations.
 
-  The output reads back as what was given, whatever the values hold.
+  The output reads back as what was given, whatever the values hold
+  (but a comma in a parameter value is written as it is, so reading back
+  with that parameter in multiparam splits the value there).
   hash2vcard croaks if a property name or group contains CR, LF, ':', ';'
   or '.', if a parameter name contains CR, LF, '=', ';' or ':', or if the
   name that starts a line begins with a space or tab: written out, such a
-  name would end early and inject what follows it.  Other control
+  name would end early and inject what follows it.  It also croaks on a
+  property named BEGIN or END (in any case), which would read back as
+  the start or end of a component.  Other control
   characters (and DEL) are dropped from names and values; TAB is kept,
   and LF in a value is written as \n.  A parameter value of undef is
   written as a bare parameter (;HOME), as barekeys reads it.
+  Parameters are written TYPE first, then PREF, then the rest in
+  alphabetical order.  Names and the card type are upper-cased as ASCII
+  only (as they are lower-cased on reading), so non-ASCII ones read back
+  as themselves.
+
+  A property with a true 'binary' key has its value written as base64,
+  with ENCODING=b added unless it has an encoding parameter already.
+  The hash given is not changed.
+
+  A property's 'proto_strip', if set, is put back on the front of its
+  value (of the first, for a multival property) before it is escaped:
+  for a caller that cut a URI scheme such as "tel:" off the value.
+  Properties with a true 'deleted' key, or named 'online', are skipped.
 
   Lines are folded to at most 75 octets (of UTF-8), the leading space of
   a continuation included: after every escaped newline, otherwise at a

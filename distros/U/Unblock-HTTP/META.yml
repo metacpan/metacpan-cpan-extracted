@@ -35,6 +35,10 @@ optional_features:
     description: 'HTTP/3 protocol support'
     requires:
       Unblock::HTTP3: '0.14'
+  websocket:
+    description: 'WebSocket protocol support'
+    requires:
+      Unblock::WebSocket: '0.02'
 requires:
   Carp: '0'
   URI: '0'
@@ -46,5 +50,5 @@ resources:
   bugtracker: https://github.com/haxmeister/perl-Unblock-HTTP/issues
   homepage: https://github.com/haxmeister/perl-Unblock-HTTP
   repository: https://github.com/haxmeister/perl-Unblock-HTTP.git
-version: '0.03'
+version: '0.04'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

@@ -33,33 +33,47 @@ my $client_ua = Fetch->new(timeout => 10, max_redirects => 0,
                            tls_verify => 0);
 
 my (@logins, $tokens);
+my %wire_provider = (
+    preset        => 'oidc',
+    issuer        => $idp->{issuer},
+    discovery     => 1,
+    client_id     => 'test-client',
+    client_secret => 'test-secret',
+    allow_local   => 1,
+    algs          => ['ES256'],
+    ua            => $client_ua,   # real Fetch, standalone loop
+);
+my %wire_login = (
+    on_login => sub {
+        my ($c, $identity, $t) = @_;
+        push @logins, $identity;
+        $tokens = $t;
+        return;
+    },
+    base_url => POTest::client_origin(),
+);
 {
     package WireApp;
     use Punk;
     use Punk::Plugin::OAuth2;
     session secret => 'wire-secret';
     plugin 'OAuth2';
-    oauth2 idp => {
-        preset        => 'oidc',
-        issuer        => $idp->{issuer},
-        discovery     => 1,
-        client_id     => 'test-client',
-        client_secret => 'test-secret',
-        allow_local   => 1,
-        algs          => ['ES256'],
-        ua            => $client_ua,   # real Fetch, standalone loop
-    };
-    oauth2_login '/auth' => {
-        on_login => sub {
-            my ($c, $identity, $t) = @_;
-            push @logins, $identity;
-            $tokens = $t;
-            return;
-        },
-        base_url => POTest::client_origin(),
-    };
+    oauth2 idp => { %wire_provider };
+    oauth2_login '/auth' => { %wire_login };
+}
+# The same application a second time is a second worker: it reads the
+# first one's session cookie, and its own provider has discovered nothing.
+{
+    package WireSecondWorker;
+    use Punk;
+    use Punk::Plugin::OAuth2;
+    session secret => 'wire-secret';
+    plugin 'OAuth2';
+    oauth2 idp => { %wire_provider };
+    oauth2_login '/auth' => { %wire_login };
 }
 my $app = WireApp->to_app;
+my $second_worker = WireSecondWorker->to_app;
 my $browser = $client_ua;   # same agent (see above)
 
 # No alarm/SIGALRM guard here: Fetch uses SIGALRM for its own request
@@ -91,6 +105,22 @@ my $ok = eval {
         ->{providers}{idp};
     my $fresh = $provider->refresh(undef, $tokens);
     ok $fresh && $fresh->access_token, 'refresh grant over the wire';
+
+    # A login begun on one worker and completed on another. The second
+    # has no token endpoint until it discovers one, and a real Fetch
+    # handed no URL takes the process down, where the in-process agent
+    # of t/56 only refuses.
+    my %second_jar;
+    ($s, $h) = POTest::hit($app, GET => '/auth/idp', cookies => \%second_jar);
+    $res = $browser->get($h->{location})->get;
+    (my $second_cb = $res->header('location'))
+        =~ s/\A\Q@{[POTest::client_origin()]}\E//;
+    my ($s3) = POTest::hit($second_worker, GET => $second_cb,
+                           cookies => \%second_jar);
+    is $s3, 302, 'a callback on a worker that began no login completes';
+    is scalar @logins, 2, 'on_login called for it';
+    is $logins[1]{sub}, 'user-1',
+        'its identity verified by keys that worker discovered over the wire';
 
     1;
 };

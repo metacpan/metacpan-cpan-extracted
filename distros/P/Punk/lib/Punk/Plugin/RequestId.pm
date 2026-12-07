@@ -7,7 +7,7 @@ use parent 'Punk::Plugin';
 use Carp ();
 use Punk ();
 
-our $VERSION = '0.70';
+our $VERSION = '0.71';
 
 # The id path itself is C - include/punk/punk_reqid.h and xs/reqid.xs.
 

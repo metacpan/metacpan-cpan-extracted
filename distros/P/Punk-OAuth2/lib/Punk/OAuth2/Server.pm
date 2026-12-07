@@ -8,7 +8,7 @@ use Carp ();
 use Punk::OAuth2;
 use Punk::OAuth2::Server::Store;
 
-our $VERSION = '0.09';
+our $VERSION = '0.10';
 
 # What an authenticate hook returns when it has more to say than the user id:
 # when the user logged in, and how. A blessed object rather than a hashref

@@ -14,7 +14,7 @@ use Carp;
 
 use Data::TagDB::Iterator;
 
-our $VERSION = v0.17;
+our $VERSION = v0.18.03;
 
 
 
@@ -104,7 +104,7 @@ Data::TagDB::Cloudlet - Work with Tag databases
 
 =head1 VERSION
 
-version v0.17
+version v0.18.03
 
 =head1 SYNOPSIS
 

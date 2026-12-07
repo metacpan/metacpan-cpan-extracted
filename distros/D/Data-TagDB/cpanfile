@@ -10,9 +10,11 @@ requires "File::ValueFile::Simple::Reader" => "v0.10.0";
 requires "File::ValueFile::Simple::Writer" => "v0.10.0";
 requires "URI" => "1.5";
 requires "perl" => "v5.16.0";
+recommends "DBD::SQLite" => "1.72";
 recommends "File::Spec" => "3.84";
 
 on 'test' => sub {
+  requires "DBD::SQLite" => "1.72";
   requires "Test::Exception" => "0.30";
   requires "Test::More" => "1.3";
   requires "Test::Warn" => "0.30";

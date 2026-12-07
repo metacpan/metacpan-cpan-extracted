@@ -1,0 +1,9 @@
+^\.git(?:/|$)
+^\.github(?:/|$)
+^\.gitignore$
+^Makefile(?:\.old)?$
+^MYMETA\.
+^blib/
+^pm_to_blib$
+^PXDE-Session-
+^dist-test/

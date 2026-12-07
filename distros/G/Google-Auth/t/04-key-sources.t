@@ -19,8 +19,8 @@ use warnings;
 use Test::More;
 use Test::Exception;
 
-use JSON::MaybeXS;
-use Test::LWP::UserAgent;
+use JSON::PP;
+require './t/lib/MockUA.pm';
 use Test::More;
 
 use FindBin;
@@ -36,7 +36,7 @@ BEGIN {
 {
 
   package KeySourcesTest;
-  our $useragent = Test::LWP::UserAgent->new();
+  our $useragent = MockUA->new();
 }
 
 use Google::Auth::IDTokens::KeySources;
@@ -73,7 +73,7 @@ my $response;
 #
 
 my $not_json_hr =
-  HTTP::Response->new('200', 'OK', ['Content-Type' => 'text/plain'], 'whoops');
+  MockResponse->new('200', 'OK', ['Content-Type' => 'text/plain'], 'whoops');
 $ua->unmap_all();
 $ua->map_response(qr/\Q$certs_uri\E/, $not_json_hr);
 $source = Google::Auth::IDTokens::HttpKeySource->new({uri => $certs_uri});
@@ -92,7 +92,7 @@ is($response->{_content}, 'whoops', 'content matches');
 #
 
 my $empty_json_hr =
-  HTTP::Response->new('200', 'OK', ['Content-Type' => 'text/plain'],
+  MockResponse->new('200', 'OK', ['Content-Type' => 'text/plain'],
   $certs_body_json);
 $ua->unmap_all();
 $ua->map_response(qr/\Q$certs_uri\E/, $empty_json_hr);
@@ -109,7 +109,7 @@ is_deeply($source->current_keys, [], 'gets no keys from JSON');
 #
 
 my $not_found_hr =
-  HTTP::Response->new('404', 'Not Found', ['Content-Type' => 'text/plain'],
+  MockResponse->new('404', 'Not Found', ['Content-Type' => 'text/plain'],
   'not a found');
 $ua->unmap_all();
 $ua->map_response(qr/\Q$certs_uri\E/, $not_found_hr);
@@ -174,7 +174,7 @@ my $cert2_pem = join("\n",
 
 my ($id1, $id2) = ('1234', '5678');
 
-my $coder = JSON::MaybeXS->new->ascii->pretty->allow_nonref;
+my $coder = JSON::PP->new->ascii->pretty->allow_nonref;
 
 $certs_body = {
   $id1 => $cert1_pem,
@@ -214,7 +214,7 @@ is($ua->last_http_request_sent->uri,
 # Negative x509 test
 #
 
-my $not_x509_hr = HTTP::Response->new(
+my $not_x509_hr = MockResponse->new(
   '200', 'OK',
   ['Content-Type' => 'text/plain'],
   '{"hi": "whoops"}'
@@ -232,7 +232,7 @@ qr/Failed to load X509 certificate for key hi/,
 # Positive x509 test
 #
 
-my $x509_hr = HTTP::Response->new('200', 'OK', ['Content-Type' => 'text/plain'],
+my $x509_hr = MockResponse->new('200', 'OK', ['Content-Type' => 'text/plain'],
   $certs_body_json);
 $source =
   Google::Auth::IDTokens::X509CertHttpKeySource->new({uri => $certs_uri});
@@ -319,7 +319,7 @@ is($ua->last_http_request_sent->uri, $jwk_uri, 'uri matches the one expected');
 #
 
 my $not_jwk_hr =
-  HTTP::Response->new('200', 'OK', ['Content-Type' => 'text/plain'], 'whoops');
+  MockResponse->new('200', 'OK', ['Content-Type' => 'text/plain'], 'whoops');
 $source = Google::Auth::IDTokens::JwkHttpKeySource->new($params);
 
 $ua->unmap_all();
@@ -329,7 +329,7 @@ throws_ok { $source->refresh_keys }
 qr/Unable to parse JSON: malformed JSON string/,
   'raises an error when failing to parse jwk from the site';
 
-my $malformed_jwk_hr = HTTP::Response->new(
+my $malformed_jwk_hr = MockResponse->new(
   '200', 'OK',
   ['Content-Type' => 'text/plain'],
   '{"hi": "whoops"}'
@@ -344,7 +344,7 @@ qr/No keys found in jwk set/,
   "raises an error when the json structure is malformed";
 
 my $unrecognized_kt_hr =
-  HTTP::Response->new('200', 'OK', ['Content-Type' => 'text/plain'],
+  MockResponse->new('200', 'OK', ['Content-Type' => 'text/plain'],
   $bad_type_body);
 $source = Google::Auth::IDTokens::JwkHttpKeySource->new($params);
 
@@ -360,7 +360,7 @@ qr/Cannot use key type blah/,
 #
 
 my $correct_hr =
-  HTTP::Response->new('200', 'OK', ['Content-Type' => 'text/plain'], $jwk_body);
+  MockResponse->new('200', 'OK', ['Content-Type' => 'text/plain'], $jwk_body);
 $source = Google::Auth::IDTokens::JwkHttpKeySource->new($params);
 
 $ua->unmap_all();
@@ -401,4 +401,4 @@ is($ua->last_http_request_sent->uri, $jwk_uri, 'uri matches the one expected');
 #qr/KeySourceError: Unable to retrieve data from $certs_uri/,
 #  'raises an error when failing to parse json from the site, class=' . ref $source;
 
-#my $not_found_hr = HTTP::Response->new('404', 'Not Found', ['Content-Type' => 'text/plain'], 'whoops');
+#my $not_found_hr = MockResponse->new('404', 'Not Found', ['Content-Type' => 'text/plain'], 'whoops');

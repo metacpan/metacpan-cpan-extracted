@@ -1,0 +1,9 @@
+0.001  2026-12-06
+    First release, prepared for publication.
+    Read UTF-8 desktop files, translated text, lists, and desktop actions.
+    Build Exec argument lists without passing commands through a shell.
+    Find, filter, and search apps using XDG paths and user overrides.
+    Start apps with Linux::Event and collect their exit status.
+    Watch app folders and symlink targets with inotify.
+    Add plain-language guides, POD, examples, and release checks.
+    D-Bus launching is not included; Exec fallback is an explicit choice.

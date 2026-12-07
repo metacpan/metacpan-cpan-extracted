@@ -3,7 +3,7 @@ use v5.36;
 use strict;
 use warnings;
 
-our $VERSION = '0.120';
+our $VERSION = '0.121';
 
 use Carp qw(croak);
 use Errno ();
@@ -180,6 +180,11 @@ sub spawn ($class, %option) {
         $env = \%copy;
     }
 
+    my $unblock = delete($option{unblock_signals}) // [];
+    croak 'spawn(): unblock_signals must be an array reference'
+        if ref($unblock) ne 'ARRAY';
+    my @unblock = map { _integer('spawn():', 'unblock_signals entry', $_, 1, SIGRTMAX) } @$unblock;
+
     my %stdio;
     for my $name (qw(stdin stdout stderr)) {
         $stdio{$name} = exists($option{$name})
@@ -225,7 +230,7 @@ sub spawn ($class, %option) {
     return $class->_new_object(
         descriptor => $descriptor, loop => $loop, data => $data,
         mode => 'spawn', command => \@command, cwd => $cwd, env => $env,
-        stdio => \%stdio, reap => 1,
+        stdio => \%stdio, reap => 1, unblock_signals => \@unblock,
     );
 }
 
@@ -373,6 +378,7 @@ sub _attach_to_loop ($self, $loop) {
             my $result = _spawn(
                 $self->{command}, $self->{env}, $self->{cwd},
                 $stdin_fd, $stdout_fd, $stderr_fd, \@close_fds,
+                $self->{unblock_signals},
             );
             ($self->{pid}, $self->{pidfd}) = @$result;
             1;
@@ -894,6 +900,41 @@ If shell syntax is actually desired, invoke a shell explicitly:
       '-c',
       'printf "%s\n" "$HOME"',
   ]
+
+=head1 CHILD SIGNAL MASK
+
+=head2 unblock_signals
+
+By default, a spawned program inherits the calling thread's signal mask.
+If the parent uses L<Linux::Event::Kernel::Signal>, watched signals may
+also be blocked in the child. Use this option to unblock selected signals
+in the new program:
+
+  use POSIX qw(SIGINT SIGTERM);
+
+  my $process = Linux::Event::Kernel::Process->spawn(
+      loop    => $loop,
+      command => ['my-program'],
+
+      unblock_signals => [SIGINT, SIGTERM],
+
+      on_exit => sub ($self) {
+          ...
+      },
+  );
+
+Pass an array reference of Linux signal numbers. An empty list, C<undef>,
+or leaving out the option keeps the usual inherited mask.
+
+When the child starts, Process copies the calling thread's current signal
+mask and removes the listed signals from the copy. If you create a detached
+Process, this happens when you add it to a Loop, not when you call C<spawn>.
+The list of signals is copied when you call C<spawn>.
+
+The parent's mask and all other blocked signals stay the same. This option
+does not change how the child handles a signal. For example, it does not
+make a program respond to a signal that it chooses to ignore. C<SIGKILL>
+and C<SIGSTOP> cannot be blocked, so listing them has no effect.
 
 =head1 WHEN THE CHILD IS ACTUALLY STARTED
 

@@ -4,9 +4,9 @@
       "Joshua S. Day <HAX@cpan.org>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015",
    "license" : [
-      "artistic_2"
+      "mit"
    ],
    "meta-spec" : {
       "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
@@ -44,6 +44,12 @@
          }
       }
    },
+   "provides" : {
+      "Uniform::HTMX::PSGI" : {
+         "file" : "lib/Uniform/HTMX/PSGI.pm",
+         "version" : "1.04"
+      }
+   },
    "release_status" : "stable",
    "resources" : {
       "bugtracker" : {
@@ -55,6 +61,6 @@
          "web" : "https://github.com/haxmeister/perl-Uniform-HTMX-PSGI"
       }
    },
-   "version" : "1.03",
+   "version" : "1.04",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

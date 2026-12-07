@@ -1,0 +1,30 @@
+# Math::Rmath {{MODULE_VERSION}} — release preparation
+
+**Author:** {{AUTHOR}}  
+**Prepared:** {{RELEASE_DATE}}  
+**Status:** prepared source only; not tested, tagged or uploaded by this tool.
+
+## Identity
+
+* Version/archive: {{MODULE_VERSION}} / Math-Rmath-{{MODULE_VERSION}}.tar.gz.
+* Minimum Perl: {{MIN_PERL}}, with ABI-matched C11 compiler and make.
+* Vendored R: {{R_VERSION}}. Preparation does not upgrade it.
+* Review Changes for additions, compatibility and migration requirements.
+* Review native ABI/RNG state contracts explicitly; the version number alone
+  does not change those contracts.
+
+## Required evidence — fill after actually running
+
+* [ ] Review the source diff, Changes and generated docs.
+* [ ] Cleanly rebuild and run `perl maint/ci.pl` with the matching R reference.
+* [ ] Run `perl maint/ci.pl --dist` on the exact archive, including isolated install.
+* [ ] Obtain actual Linux/macOS/Windows CI results.
+* [ ] Record commands, environment, results and remaining limitations here.
+* [ ] Inspect source-only contents and retain a SHA-256 checksum.
+* [ ] Confirm PAUSE permissions for every bundled package namespace.
+* [ ] Deliberately commit/tag/push only when ready, then upload through PAUSE.
+* [ ] Review indexing and test a fresh CPAN installation.
+
+No test counts or platform guarantees have been copied from an earlier release.
+Retain the tested bytes/checksum; use a greater version for published corrections.
+See CONTRIBUTION.md and RELEASING.md for the complete workflow.

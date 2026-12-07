@@ -14,4 +14,6 @@ dist.ini
 lib/SIRTX/Font.pm
 lib/SIRTX/Font/Renderer.pm
 t/01_load.t
+t/02_base.t
+t/10_renderer.t
 xt/author/pod-syntax.t

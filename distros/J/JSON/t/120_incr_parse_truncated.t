@@ -88,12 +88,19 @@ run_test('1', sub {
     my $coder = JSON->new->allow_nonref(1);
     my $res = eval { $coder->incr_parse($input) };
     my $e = $@; # test more clobbers $@, we need it twice
-    ok ($res, "truncated input='$input'");
+    SKIP: { skip "requires $JSON::BackendModule 4.19 or newer", 1 if $JSON::BackendModulePP and eval $JSON::BackendModulePP->VERSION < 4.19;
+    SKIP: { skip "requires JSON::XS 4.06 or newer", 1 if $JSON::BackendModule eq 'JSON::XS' and JSON::XS->VERSION < 4.06;
+    SKIP: { skip "not for $JSON::BackendModule", 1 if $JSON::BackendModule eq 'Cpanel::JSON::XS';
+    ok (!defined $res, "truncated input='$input' waits for a delimiter");
+    }
+    }
+    }
     ok (!$e, "no error for input='$input'");
     unlike ($e, qr/malformed JSON string/, "'malformed JSON string' json string error for input='$input'");
 });
 
-run_test('1', sub {
+# a delimiter completes the number, which then fails the allow_nonref check
+run_test('1 ', sub {
     my $input = shift;
     my $coder = JSON->new->allow_nonref(0);
     my $res = eval { $coder->incr_parse($input) };

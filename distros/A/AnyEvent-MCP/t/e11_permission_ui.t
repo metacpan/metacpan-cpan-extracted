@@ -1,4 +1,5 @@
 use common::sense;
+use AnyEvent::MCP ();
 use Test::More;
 BEGIN {
    plan skip_all => "extended permission_ui test (PERL_ANYEVENT_MCP_TESTS=1)"
@@ -11,10 +12,9 @@ use AnyEvent::MCP::Server::Permissions ();
 use AnyEvent::MCP::Server::Request ();
 use AnyEvent::MCP::Permissions::Ask ();
 use File::Temp ();
-use JSON::XS ();
 
 my $dir = File::Temp::tempdir (CLEANUP => 1);
-my $json = JSON::XS->new->canonical;
+my $json = AnyEvent::MCP::json->canonical;
 my $request = {
    version => 1, action => "write",
    decisions => [qw(allow-once deny-once allow-always deny-always)],
@@ -37,196 +37,69 @@ sub write_file {
    close $fh or die $!;
 }
 
-write_file "$dir/yad", "#!$^X\n" . q{
-use common::sense;
-use JSON::XS ();
-open my $fh, "<", $ENV{PERL_ANYEVENT_MCP_TEST_UI_QUEUE} or die $!;
-local $/;
-my $queue = JSON::XS::decode_json <$fh>;
-close $fh;
-my $response = shift @$queue or die "Unexpected YAD invocation";
-open $fh, ">", $ENV{PERL_ANYEVENT_MCP_TEST_UI_QUEUE} or die $!;
-print {$fh} JSON::XS::encode_json $queue;
-close $fh;
-open $fh, ">>", $ENV{PERL_ANYEVENT_MCP_TEST_UI_LOG} or die $!;
-print {$fh} JSON::XS::encode_json (\@ARGV), "\n";
-close $fh;
-if (grep $_ eq "--text-info", @ARGV) {
-   my ($filename) = map { /\A--filename=(.*)\z/ ? $1 : () } @ARGV;
-   die "Viewer needs existing file\n" unless defined $filename && -f $filename;
-   open my $viewer, "<", $filename or die $!;
-   binmode $viewer;
-   local $/;
-   my $contents = <$viewer>;
-   close $viewer;
-   open my $viewlog, ">>", $ENV{PERL_ANYEVENT_MCP_TEST_VIEW_LOG} or die $!;
-   print {$viewlog} JSON::XS::encode_json ({
-      contents_hex => unpack ("H*", $contents),
-      mode => ((stat $filename)[2] & 0777),
-   }), "\n";
-   close $viewlog;
-}
-if ($response->{click_view}) {
-   require Text::ParseWords;
-   my ($index) = grep $ARGV[$_] eq "--field=$response->{click_view}...:FBTN", 0 .. $#ARGV;
-   die "No View stdin form button\n" unless defined $index;
-   my $command = $ARGV[$index + 1];
-   die "No View stdin action\n" unless defined $command;
-   my @cmd = Text::ParseWords::shellwords ($command);
-   die "Invalid viewer command\n" unless @cmd && $cmd[0] eq "yad";
-   system { $cmd[0] } @cmd;
-   die "Viewer did not complete\n" if $?;
-}
-if (grep $_ eq "--form", @ARGV) {
-   for my $i (0 .. $#ARGV) {
-      print "\x1f" if $ARGV[$i] =~ /\A--field=.*:(?:LBL|FBTN)\z/;
-   }
-}
-print $response->{output};
-exit $response->{status};
-};
-chmod 0700, "$dir/yad" or die $!;
-
-local %ENV = (
-   %ENV, PATH => "$dir:$ENV{PATH}", DISPLAY => ":test", WAYLAND_DISPLAY => "",
-   PERL_ANYEVENT_MCP_TEST_UI_QUEUE => "$dir/queue",
-   PERL_ANYEVENT_MCP_TEST_UI_LOG => "$dir/log",
-   PERL_ANYEVENT_MCP_TEST_VIEW_LOG => "$dir/view_log",
-);
+local $ENV{PERL5LIB} = join ":", Cwd::abs_path ("t"), Cwd::abs_path ("lib"), grep length, $ENV{PERL5LIB};
+local $ENV{PERL5OPT} = join " ", grep length, $ENV{PERL5OPT}, "-MTestUI";
+local $ENV{MCP_TEST_UI_QUEUE} = "$dir/queue";
+local $ENV{MCP_TEST_UI_LOG} = "$dir/log";
+local $ENV{PERL_ANYEVENT_MCP_TCLSH} = "$dir/missing-tclsh";
+local $ENV{PERL_ANYEVENT_MCP_TERMINAL} = "$dir/missing-terminal";
 my @prompt_options;
+
 sub prompt {
-   my ($request, @responses) = @_;
-   write_file "$dir/queue", $json->encode (\@responses);
+   my ($request, @answers) = @_;
+   write_file "$dir/queue", AnyEvent::MCP::encode_json (\@answers);
    my ($output, $error);
-   my $input = AnyEvent::MCP::utf8enc ($json->encode ($request));
    my $status = AnyEvent::Util::run_cmd (
       [$^X, "-Ilib", "-MPOSIX", "-e",
          'defined POSIX::setsid () or die $!; do shift @ARGV; die $@ if $@;',
          "./bin/anyevent-mcp-askpermission", @prompt_options],
-      "<" => \$input, ">" => \$output, "2>" => \$error,
+      "<" => \(AnyEvent::MCP::encode_json $request), ">" => \$output, "2>" => \$error,
    )->recv;
-   is $status, 0, "helper returns a decision successfully";
-   my $decision = eval { JSON::XS::decode_json $output };
-   my $decode_error = $@;
-   diag "permission helper status=", (defined $status ? $status : "undef"),
-      " stderr=", $json->encode ($error), " stdout=", $json->encode ($output),
-      " decode error=", $decode_error
-      if !defined $status || $status != 0 || $decode_error;
-   die $decode_error if $decode_error;
-   $decision
+   is $status, 0, "permission helper returns a decision";
+   diag $error if $status;
+   AnyEvent::MCP::decode_json $output
 }
 
-is +(AnyEvent::MCP::Server::Permissions->new)->{ask}, "helper", "approval defaults to a local helper";
-my $decision = prompt $request, { status => 4, output => "Do it, wrong file\x1f\n" };
-is_deeply $decision, { decision => "allow-once", sandbox_grants => ["write"] },
-   "allow-once uses requested grants and discards denial reason";
-$decision = prompt $request, { status => 2, output => "Wrong target\x1f\n" };
-is_deeply $decision, { decision => "deny-once", message => "Wrong target" },
-   "Return with a denial reason denies once and preserves the reason";
-$decision = prompt $request, { status => 2, output => "\x1f\n" };
-is_deeply $decision, { decision => "allow-once", sandbox_grants => ["write"] },
-   "Return with no reason allows once";
-$decision = prompt $request, { status => 2, output => "   \x1f\n" };
-is_deeply $decision, { decision => "allow-once", sandbox_grants => ["write"] },
-   "whitespace-only reason is empty for Auto";
-$decision = prompt $request, { status => 0, output => "No thanks\x1f\n" };
-is_deeply $decision, { decision => "deny-once", message => "No thanks" },
-   "explicit Deny once stays a denial";
+sub dialogs {
+   open my $fh, "<:raw", "$dir/log" or die $!;
+   map AnyEvent::MCP::decode_json ($_), <$fh>
+}
+
+sub widgets {
+   my ($node) = @_;
+   ($node, map widgets ($_), @$node[2 .. $#$node])
+}
+
+is +(AnyEvent::MCP::Server::Permissions->new)->{ask}, "helper", "approval defaults to local helper";
+my $decision = prompt $request, {action => "allow-once", values => {message => "Not a denial"}};
+is_deeply $decision, {decision => "allow-once"}, "allow-once discards denial message";
+$decision = prompt $request, {action => "deny-once", values => {message => "Wrong target"}};
+is_deeply $decision, {decision => "deny-once", message => "Wrong target"}, "deny-once retains reason";
 {
-   open my $log, "<", "$dir/log" or die $!;
-   my $args = $json->decode (scalar <$log>);
-   close $log;
-   my @labels = grep /\A--field=.*:LBL\z/, @$args;
-   is_deeply \@labels, ["--field=Action: write:LBL", "--field=Reason: Change the file:LBL",
-      "--field=File: \"/one/file\":LBL"], "request context is read-only labels";
-   ok !(grep /\A--field=.*:CHK\z/, @$args) && !(grep /\A--field=.*:CB\z/, @$args),
-      "initial YAD dialog has no grant or rule-scope selectors";
-   ok +(grep $_ eq "--field=Denial reason (optional)", @$args),
-      "denial reason appears in form above decision buttons";
-   is_deeply [grep /\A--button=/, @$args], [
-      "--button=Deny once:0", "--button=Deny always...:6",
-      "--button=Allow always...:8", "--button=Allow once:4",
-   ], "one-time decisions are at the outside edges";
-   ok +(grep /\A--text=Required grants: write\z/, @$args),
-      "requested grants appear as a read-only compact line";
-   ok +(grep $_ eq "--focus-field=4", @$args),
-      "initial focus is in optional message field";
-   ok +(grep $_ eq "--response=2", @$args),
-      "Return has virtual Auto response distinct from explicit buttons";
+   my ($arg) = dialogs;
+   my @widgets = widgets $arg->{body};
+   is $arg->{default}, "default", "Return is a separate default action";
+   is $arg->{focus}, "message", "initial focus is denial message";
+   is_deeply [map $_->[1]{action}, grep $_->[0] eq "button", @widgets],
+      [qw(deny-once deny-always allow-always allow-once)], "initial decisions are ordered";
+   ok !(grep $_->[0] eq "choice" || $_->[0] eq "check", @widgets), "rule selectors only on second screen";
 }
 
 my $multiline = { %$request, reason => "Execute in Vim\n\necho 'hello'\x1b" };
 like AnyEvent::MCP::Permissions::Ask::message ($multiline),
    qr/Reason: Execute in Vim\n\necho 'hello'\\u\{1B\}/,
    "MCP and terminal reasons preserve newlines and escape terminal controls";
-prompt $multiline, { status => 0, output => "\x1f\n" };
+my $source = "\x{03c0}\nprint \"ok\";\0\x1b";
+my $preview = {%$request, details => {"View stdin" => $source}};
+$decision = prompt $preview, {action => "allow-once"};
+is $decision->{decision}, "allow-once", "detail preview does not alter decision";
 {
-   open my $log, "<", "$dir/log" or die $!;
-   my $line;
-   $line = $_ while <$log>;
-   close $log;
-   my $args = $json->decode ($line);
-   ok +(grep $_ eq "--field=Reason: Execute in Vim\n\necho 'hello'\\\\u{1B}:LBL", @$args),
-      "YAD reason preserves line breaks and protects escaped controls from YAD decoding";
+   my @dialogs = dialogs;
+   my ($detail) = grep $_->[0] eq "detail", widgets ($dialogs[-1]{body});
+   is $detail->[1]{text}, AnyEvent::MCP::Permissions::Ask::detail_text ("View stdin", $source),
+      "detail widget receives bounded literal data";
 }
 
-# Display-only input can be viewed without dismissing the approval form.
-# The fake YAD "clicks" View stdin, launches the separate text-info viewer,
-# then continues the original approval.
-my $source = "\x{03c0}\nprint \"ok\";\0\x1b"; # Unicode plus controls
-my $preview = {
-   %$request,
-   details => { "View stdin" => $source },
-};
-my $viewed = prompt $preview,
-   { status => 4, output => "Approved after viewing\x1f\n", click_view => "View stdin" },
-   { status => 0, output => "" };
-is_deeply $viewed, { decision => "allow-once", sandbox_grants => ["write"] },
-   "separate viewer leaves original approval decision unchanged";
-{
-   open my $log, "<", "$dir/log" or die $!;
-   my @entries = map $json->decode ($_), <$log>;
-   close $log;
-   my $form = $entries[-2];
-   my $popup = $entries[-1];
-   ok +(grep $_ eq "--field=View stdin...:FBTN", @$form),
-      "approval dialog has an inline View stdin button";
-   is_deeply [grep /\A--button=/, @$form], [
-      "--button=Deny once:0", "--button=Deny always...:6",
-      "--button=Allow always...:8", "--button=Allow once:4",
-   ], "viewer never shifts or replaces any approval decision buttons";
-   ok +(grep $_ eq "--text-info", @$popup),
-      "click opens a YAD text-info dialog";
-   ok +(grep $_ eq "--fontname=Monospace 11", @$popup),
-      "popup uses a monospace source viewer";
-   ok +(grep /--field=View stdin: .* characters, .* UTF-8 bytes:LBL/, @$form),
-      "approval dialog identifies stdin without embedding its source";
-   unlike $json->encode ($form), qr/print \\"ok\\"/,
-      "source is not interpolated into the main dialog command line";
-   open my $fh, "<", "$dir/view_log" or die $!;
-   my $details = $json->decode (scalar <$fh>);
-   close $fh;
-   is $details->{mode}, 0600, "popup reads a private mode-0600 file";
-   my $visible = pack "H*", $details->{contents_hex};
-   is AnyEvent::MCP::utf8dec ($visible),
-      AnyEvent::MCP::Permissions::Ask::detail_text ("View stdin", $source),
-      "popup shows Unicode source and visibly escapes control characters";
-}
-my $truncated = prompt {
-   %$preview, details => { "View stdin" => "first chunk" . ("x" x 65536) },
-}, { status => 0, output => "\x1f\n", click_view => "View stdin" },
-   { status => 0, output => "" };
-is $truncated->{decision}, "deny-once", "viewing incomplete input does not force approval";
-{
-   open my $fh, "<", "$dir/view_log" or die $!;
-   my $line;
-   $line = $_ while <$fh>;
-   close $fh;
-   my $info = $json->decode ($line);
-   like AnyEvent::MCP::utf8dec (pack "H*", $info->{contents_hex}),
-      qr/65547 characters.*WARNING: INCOMPLETE PREVIEW.*first chunk/s,
-      "UI bounds complete detail text and conspicuously warns about the incomplete preview";
-}
 
 my $patch_details = {
    %$request,
@@ -235,18 +108,12 @@ my $patch_details = {
       "More: context" => "second detail\n",
    },
 };
-my $patch_decision = prompt $patch_details,
-   { status => 0, output => "Wrong change\x1f\n", click_view => "View patch" },
-   { status => 0, output => "" };
-is_deeply $patch_decision, { decision => "deny-once", message => "Wrong change" },
-   "multiple generic details preserve denial reason and decision";
+$decision = prompt $patch_details, {action => "deny-once", values => {message => "Wrong change"}};
+is_deeply $decision, {decision => "deny-once", message => "Wrong change"}, "multiple details retain denial";
 {
-   open my $log, "<", "$dir/log" or die $!;
-   my @entries = map $json->decode ($_), <$log>;
-   close $log;
-   is_deeply [grep /:FBTN\z/, @{$entries[-2]}],
-      ["--field=More\\\\u{3A} context...:FBTN", "--field=View patch...:FBTN"],
-      "generic labels are sorted, protect YAD syntax and receive UI ellipses";
+   my @dialogs = dialogs;
+   is_deeply [map $_->[1]{label}, grep $_->[0] eq "detail", widgets ($dialogs[-1]{body})],
+      ["More: context", "View patch"], "detail labels remain sorted";
 }
 like AnyEvent::MCP::Permissions::Ask::message ($patch_details),
    qr/View patch: .*File: \/one\/file.*-old\n\+new\n/s,
@@ -266,9 +133,6 @@ ok !$invalid && $@ =~ /detail must be text/, "permission boundary rejects non-te
 my $path_request = {
    %$request, dimensions => {}, paths => ["/one/file", "/two/file"],
 };
-$decision = prompt $path_request, { status => 0, output => "Use a different file\x1f\n" };
-is_deeply $decision, { decision => "deny-once", message => "Use a different file" },
-   "denial immediately returns optional human message";
 my $configured_path = "/projects/../projects/code";
 my $scoped_description = {
    %$path_request, sandbox_grants => ["write"],
@@ -296,7 +160,7 @@ my $workdir_request = {
    dimensions => { %{$request->{dimensions}}, workdir => {
       label => "Workdir", value => "/projects/one",
       choices => [
-         { label => "This workdir", id => "exact" },
+         { label => "This workdir: /projects/one", id => "exact" },
          { label => "Any configured workdir, including future ones", id => "any" },
       ],
    } },
@@ -306,27 +170,20 @@ like AnyEvent::MCP::Permissions::Ask::message ($workdir_request),
    qr/Server: "default".*Multibroker alias: "cerebro-fs".*Workdir: "\/projects\/one"/s,
    "native and terminal permission prompts distinguish multibroker aliases";
 $decision = prompt $workdir_request,
-   { status => 8, output => "\x1f\n" },
-   { status => 8, output => "TRUE\x1fFALSE\x1f1\x1f2\x1f1\x1f\n" };
-ok $decision->{scopes}{workdir} eq "any",
-   "YAD can explicitly save a rule for all current and future workdirs";
+   {action => "allow-always"}, {action => "allow-always", values => {dim_workdir => "any"}};
+is $decision->{scopes}{workdir}, "any", "rule may cover all current and future workdirs";
 {
-   open my $log, "<", "$dir/log" or die $!;
-   my @entries = map $json->decode ($_), <$log>;
-   close $log;
-   ok +(grep $_ eq "--field=Multibroker alias: cerebro-fs:LBL", @{$entries[-2]}),
-      "YAD initial dialog displays the actual multibroker alias";
-   ok +(grep $_ eq "--text=Action: write\n\nConfigure which future requests this rule covers.", @{$entries[-1]}),
-      "rule editor repeats the action prominently above scope choices";
-   ok +(grep $_ eq "--field=Workdir scope:CB", @{$entries[-1]})
-      && +(grep /Any configured workdir, including future ones/, @{$entries[-1]}),
-      "YAD rule editor offers the broader workdir scope";
+   my @dialogs = dialogs;
+   my @widgets = widgets ($dialogs[-1]{body});
+   my ($choice) = grep $_->[0] eq "choice" && $_->[1]{name} eq "dim_workdir", @widgets;
+   is_deeply $choice->[1]{choices},
+      [["exact", "This workdir: /projects/one"], ["any", "Any configured workdir, including future ones"]],
+      "matching policy leads in the selector; concrete value follows";
+   is $choice->[1]{label_role}, "field", "scope field label has normal contrast";
+   ok !(grep $_->[0] eq "label" && $_->[1]{text} eq "Current value", @widgets), "no duplicate current-value label";
+   ok !(grep $_->[0] eq "detail" && $_->[1]{label} eq "View current Workdir", @widgets),
+      "short workdir needs no separate viewer";
 }
-$decision = prompt $workdir_request,
-   { status => 8, output => "\x1f\n" },
-   { status => 8, output => "TRUE\x1fTRUE\x1f1\x1f1\x1f1\x1f\n" };
-is $decision->{scopes}{workdir}, "exact",
-   "YAD workdir scope defaults to the selected workdir";
 
 my $ordered_request = {
    %$request,
@@ -354,27 +211,15 @@ is_deeply [AnyEvent::MCP::Permissions::Ask::dimension_names ($ordered_request)],
 my $ordered_message = AnyEvent::MCP::Permissions::Ask::message ($ordered_request);
 ok index ($ordered_message, 'Extension:') < index ($ordered_message, 'RPC method:')
    && index ($ordered_message, 'RPC method:') < index ($ordered_message, 'RPC arguments:'),
-   "terminal/native request text follows the same display order";
+   "terminal/native request text follows display order";
 $decision = prompt $ordered_request,
-   { status => 8, output => "\x1f\n" },
-   { status => 8, output => "TRUE\x1fTRUE\x1f1\x1f2\x1f1\x1f1\x1f\n" };
+   {action => "allow-always"}, {action => "allow-always", values => {dim_method => "scripts"}};
 is_deeply [@{$decision->{scopes}}{qw(instance method input)}],
-   ["exact", "scripts", "exact"],
-   "ordered scope selections still save rules under their original matcher names";
+   [qw(exact scripts exact)], "ordered scope selection retains matcher names";
 {
-   open my $log, "<", "$dir/log" or die $!;
-   my @entries = map $json->decode ($_), <$log>;
-   close $log;
-   is_deeply [grep /\A--field=(?:Extension|RPC method|RPC arguments): .*:LBL\z/, @{$entries[-2]}], [
-      '--field=Extension: "scriptcat:abcd":LBL',
-      '--field=RPC method: "scripts.list":LBL',
-      '--field=RPC arguments: "hash-123":LBL',
-   ], "first YAD prompt shows instance, method, arguments in that order";
-   is_deeply [grep /\A--field=(?:Extension|RPC method|RPC arguments) scope:CB\z/, @{$entries[-1]}], [
-      "--field=Extension scope:CB",
-      "--field=RPC method scope:CB",
-      "--field=RPC arguments scope:CB",
-   ], "persistent rule selectors retain instance, method, arguments order";
+   my @dialogs = dialogs;
+   is_deeply [map $_->[1]{name}, grep $_->[0] eq "choice" && $_->[1]{name} =~ /^dim_/, widgets ($dialogs[-1]{body})],
+      [qw(dim_instance dim_method dim_input)], "scope selectors follow explicit order";
 }
 is_deeply [AnyEvent::MCP::Permissions::Ask::dimension_names ($workdir_request)],
    [qw(subject workdir)], "requests without explicit ordering remain alphabetical";
@@ -386,23 +231,9 @@ my $remembered_workdir = {
       workdir => { %{$workdir_request->{dimensions}{workdir}}, default => "any" },
    },
 };
-is +(AnyEvent::MCP::Permissions::Ask::schema ($remembered_workdir, "rule",
-   { decision => "allow-always" }))->{properties}{dim_workdir}{default}, "any",
-   "native rule editor defaults to the remembered broad scope";
-$decision = prompt $remembered_workdir,
-   { status => 8, output => "\x1f\n" },
-   { status => 8, output => "TRUE\x1fTRUE\x1f1\x1f2\x1f1\x1f\n" };
-{
-   open my $log, "<", "$dir/log" or die $!;
-   my $last;
-   $last = $_ while <$log>;
-   close $log;
-   my $args = $json->decode ($last);
-   ok +(grep /\A1:.*\x1f\^2: "Any configured workdir/, @$args),
-      "YAD highlights the remembered broad scope rather than the first choice";
-   ok +(grep $_ eq "Indefinite\x1f15 minutes\x1f^1 hour\x1f16 hours", @$args),
-      "YAD highlights remembered one-hour lifetime";
-}
+$decision = prompt $remembered_workdir, {action => "allow-always"}, {action => "allow-always"};
+is $decision->{scopes}{workdir}, "any", "remembered scope is selected";
+is $decision->{lifetime}, "3600", "remembered lifetime is selected";
 
 my $fixed_host = {
    %$request,
@@ -415,19 +246,8 @@ my $host_schema = AnyEvent::MCP::Permissions::Ask::schema ($fixed_host, "rule",
    { decision => "allow-always" });
 ok !exists $host_schema->{properties}{dim_host},
    "native rule form omits a single-option host scope";
-$decision = prompt $fixed_host,
-   { status => 8, output => "\x1f\n" },
-   { status => 8, output => "TRUE\x1fFALSE\x1f1\x1f\n" };
-ok !exists $decision->{scopes}{host}, "YAD leaves the only host scope implicit";
-{
-   open my $log, "<", "$dir/log" or die $!;
-   my $line;
-   $line = $_ while <$log>;
-   close $log;
-   my $args = $json->decode ($line);
-   ok !(grep $_ eq "--field=Host scope:CB", @$args),
-      "YAD omits the one-option host selector";
-}
+$decision = prompt $fixed_host, {action => "allow-always"}, {action => "allow-always"};
+ok !exists $decision->{scopes}{host}, "single-option scope is implicit";
 $decision = AnyEvent::MCP::Permissions::Ask::decision ($fixed_host,
    { action => "accept", content => { decision => "allow-always", sandbox_grants => ["read"] } },
    "rule", { decision => "allow-always" });
@@ -437,169 +257,44 @@ eval { AnyEvent::MCP::Permissions::Ask::decision ($fixed_host,
    "rule", { decision => "allow-always" }) };
 like $@, qr/Unknown permission form field/, "implicit host scope cannot be overridden";
 
-my $unsafe = prompt {
-   %$request,
-   sandbox_implementation => "NONE - UNSANDBOXED (full host-user privileges)",
-   action_description => "Modify existing resources",
-}, { status => 0, output => "\x1f\n" };
-is $unsafe->{decision}, "deny-once", "unsandboxed prompt preserves refusal";
-{
-   open my $log, "<", "$dir/log" or die $!;
-   my $line;
-   $line = $_ while <$log>;
-   close $log;
-   my $args = $json->decode ($line);
-   ok +(grep /--title=UNSANDBOXED MCP permission required/, @$args)
-      && +(grep /WARNING: NO SANDBOX/, @$args),
-      "unsandboxed helper prominently warns about full host-user authority";
-   ok +(grep /^--field=Sandbox: NONE - UNSANDBOXED/, @$args),
-      "unsandboxed implementation is displayed as a read-only label";
+for my $seconds (900, 3600, 57600) {
+   my $answer = prompt $request, {action => "allow-always"},
+      {action => "allow-always", values => {lifetime => "$seconds", grant_read => 1, grant_write => 0}};
+   is $answer->{lifetime}, "$seconds", "rule retains selected lifetime";
+   is_deeply $answer->{sandbox_grants}, ["read"], "rule may reduce grants";
+   ok !exists $answer->{rule}, "helper does not construct saved rule";
 }
 
 $decision = prompt $request,
-   { status => 8, output => "Please review\x1f\n" },
-   { status => 8, output => "TRUE\x1fFALSE\x1f2\x1f1\x1f\n" };
-is $decision->{decision}, "allow-always", "Allow always enters separate rule dialog";
-is $decision->{scopes}{subject}, "directory", "rule editor chooses future scope";
-is_deeply $decision->{sandbox_grants}, ["read"], "rule editor can reduce grants";
-ok !exists $decision->{message}, "allow rule does not retain a denial reason";
-{
-   open my $log, "<", "$dir/log" or die $!;
-   my $last;
-   $last = $_ while <$log>;
-   close $log;
-   my $args = $json->decode ($last);
-   is_deeply [grep /\A--field=.*:CHK\z/, @$args], [
-      "--field=read - Read files:CHK", "--field=write - Modify files:CHK",
-   ], "grant checkboxes only appear in rule editor";
-   ok +(grep $_ eq "--field=File scope:CB", @$args),
-      "rule scope selector appears only in rule editor";
-   is_deeply [grep /\A--button=/, @$args], [
-      "--button=Back:10", "--button=Save rule:8",
-   ], "rule editor has Back and Save rule";
-}
-
-
-for my $case ([2, 900], [3, 3600], [4, 57600]) {
-   my ($index, $seconds) = @$case;
-   my $before = time;
-   my $answer = prompt $request,
-      { status => 8, output => "\x1f\n" },
-      { status => 8, output => "TRUE\x1fFALSE\x1f1\x1f$index\x1f\n" };
-   ok !exists $answer->{rule}, "YAD does not construct the timed rule";
-   is $answer->{lifetime}, "$seconds", "YAD retains lifetime for native elicitation forwarding";
-}
-
-$decision = prompt $request,
-   { status => 6, output => "Temporary denial\x1f\n" },
-   { status => 8, output => "1\x1f2\x1f\n" };
-is $decision->{lifetime}, "900", "YAD supports expiring deny rules";
-{
-   open my $log, "<", "$dir/log" or die $!;
-   my $last;
-   $last = $_ while <$log>;
-   close $log;
-   my $args = $json->decode ($last);
-   ok +(grep $_ eq "--field=Rule lifetime:CB", @$args),
-      "YAD rule form offers a lifetime selector";
-   ok +(grep $_ eq "^Indefinite\x1f15 minutes\x1f1 hour\x1f16 hours", @$args),
-      "YAD offers all four lifetimes";
-}
-
-# Both screens are handled by a single helper invocation.
-$decision = prompt $request,
-   { status => 8, output => "Not a denial\x1f\n" },
-   { status => 10, output => "" },
-   { status => 6, output => "Do not repeat\x1f\n" },
-   { status => 8, output => "1\x1f1\x1f\n" };
-is_deeply $decision, {
-   decision => "deny-always", scopes => { subject => "exact" },
-   message => "Do not repeat", lifetime => "indefinite",
-}, "Back permits changing the decision and retains the selected denial reason";
-
-my $expanded = prompt { %$request, sandbox_grant_choices => [qw(host-network read write)] },
-   { status => 8, output => "Broad rule\x1f\n" },
-   { status => 8, output => "TRUE\x1fFALSE\x1fTRUE\x1f2\x1f1\x1f\n" };
-is_deeply $expanded->{sandbox_grants}, [qw(host-network write)],
-   "rule editor can grant beyond current request";
-ok !exists $expanded->{rule}, "future authority is selected rather than persisted by the helper";
-
-$decision = prompt $request,
-   { status => 6, output => "Not there\x1f\n" },
-   { status => 8, output => "1\x1f1\x1f\n" };
-is_deeply $decision, {
-   decision => "deny-always", scopes => { subject => "exact" },
-   lifetime => "indefinite", message => "Not there",
-}, "Deny always returns scope and user message";
-{
-   open my $log, "<", "$dir/log" or die $!;
-   my $last;
-   $last = $_ while <$log>;
-   close $log;
-   my $args = $json->decode ($last);
-   ok +(grep $_ eq "--text=Action: write\n\nConfigure which future requests this rule covers.\nDenial reason: Not there", @$args),
-      "YAD rule editor displays inherited denial reason read-only";
-}
-
-my $exact = { %$path_request, paths => ["/root/SCHMORP-PERL.md"] };
-$decision = prompt $exact,
-   { status => 6, output => "Use the Vim buffer instead\x1f\n" },
-   { status => 8, output => "1\x1f1\x1f\n" };
-is $decision->{path}, "/root/SCHMORP-PERL.md",
-   "rule editor defaults to exact file for deny-always";
-
-$decision = prompt $exact,
-   { status => 8, output => "Noted\x1f\n" },
-   { status => 10, output => "" },
-   { status => 4, output => "Updated\x1f\n" };
-is_deeply $decision, { decision => "allow-once", sandbox_grants => ["write"] },
-   "Back returns to approval dialog and permits an allowance without a message";
-
-$decision = prompt $exact,
-   { status => 6, output => "All paths\x1f\n" },
-   { status => 8, output => "2\x1f1\x1f\n" };
-ok exists $decision->{path} && !defined $decision->{path},
-   "all-path denial is an explicit null selection";
-
-$decision = prompt $request, { status => 052, output => "" };
-is_deeply $decision, { decision => "deny-once" }, "closing YAD denies once";
-$decision = prompt $request, { status => 4, output => "stray\x1fgarbage" };
-is $decision->{decision}, "allow-once", "unused trailing output cannot alter initial grant";
-
-{
-   local $ENV{DISPLAY} = "";
-   local $ENV{WAYLAND_DISPLAY} = "wayland-test";
-   $decision = prompt $request, { status => 0, output => "\x1f\n" };
-   is $decision->{decision}, "deny-once", "Wayland enables the graphical helper";
-}
-{
-   local $ENV{DISPLAY} = "";
-   local $ENV{WAYLAND_DISPLAY} = "";
-   local $ENV{GDK_BACKEND} = "broadway";
-   $decision = prompt $request, { status => 4, output => "Ready\x1f\n" };
-   ok $decision->{decision} eq "allow-once" && !exists $decision->{message},
-      "YAD is tried without DISPLAY/WAYLAND_DISPLAY, and allow ignores reason";
-   $decision = prompt $request, { status => 1, output => "" };
-   is_deeply $decision, { decision => "deny-once" }, "failed YAD falls back to missing tty";
-}
-$decision = prompt $request, { status => 1, output => "" };
-is_deeply $decision, { decision => "deny-once" }, "unavailable YAD and terminal denies once";
-
-$decision = prompt { %$request, rules_file => "$dir/rules.ini" },
-   { status => 10, output => "" };
-is_deeply $decision, { decision => "deny-once" }, "approval dialog has no rule management button";
+   {action => "allow-always", values => {message => "Not a denial"}}, {action => "back"},
+   {action => "deny-always", values => {message => "Do not repeat"}},
+   {action => "deny-always", values => {lifetime => "900"}};
+is_deeply $decision, {decision => "deny-always", scopes => {subject => "exact"}, message => "Do not repeat", lifetime => "900"},
+   "Back permits a different decision and preserves denial reason";
+my $expanded = prompt {%$request, sandbox_grant_choices => [qw(host-network read write)]},
+   {action => "allow-always"}, {action => "allow-always", values => {"grant_host-network" => 1}};
+is_deeply $expanded->{sandbox_grants}, [qw(host-network write)], "future rule can select additional grants";
+my $exact = {%$path_request, paths => ["/root/SCHMORP-PERL.md"]};
+$decision = prompt $exact, {action => "deny-always"}, {action => "deny-always"};
+is $decision->{path}, "/root/SCHMORP-PERL.md", "deny rule defaults to exact path";
+$decision = prompt $exact, {action => "deny-always"}, {action => "deny-always", values => {path => ""}};
+ok exists $decision->{path} && !defined $decision->{path}, "all-path denial is explicit null";
+$decision = prompt $request, {action => undef};
+is_deeply $decision, {decision => "deny-once"}, "closing prompt denies";
+$decision = prompt $request, {error => "Renderer failed\n"};
+is_deeply $decision, {decision => "deny-once"}, "renderer failure denies";
 
 # A generic form renderer does not have to understand permission rules or IDs.
 {
    my $form_helper = "$dir/form-helper";
    write_file $form_helper, "#!$^X\n" . q{
 use common::sense;
-use JSON::XS ();
+use JSON::PP ();
 local $/;
-my $params = JSON::XS::decode_json <STDIN>;
+my $params = JSON::PP::decode_json <STDIN>;
 my $properties = $params->{requestedSchema}{properties};
 open my $log, ">>", $ENV{MCP_TEST_PERMISSION_FORM_LOG} or die $!;
-print {$log} JSON::XS::encode_json $params, "\n";
+print {$log} JSON::PP::encode_json $params, "\n";
 close $log or die $!;
 my $content = { decision => "allow-always" };
 if (exists $properties->{dim_subject}) {
@@ -607,7 +302,7 @@ if (exists $properties->{dim_subject}) {
    $content->{sandbox_grants} = ["read"];
    $content->{lifetime} = $properties->{lifetime}{oneOf}[2]{const};
 }
-print JSON::XS::encode_json { action => "accept", content => $content };
+print JSON::PP::encode_json { action => "accept", content => $content };
 };
    chmod 0700, $form_helper or die $!;
    local $ENV{PERL_ANYEVENT_MCP_ELICITATION_HELPER} = $form_helper;
@@ -619,7 +314,7 @@ print JSON::XS::encode_json { action => "accept", content => $content };
       scopes => { subject => "directory" }, lifetime => "3600",
    }, "generic form adapter returns a complete semantic answer";
    open my $log, "<", "$dir/permission-forms" or die $!;
-   my @forms = map JSON::XS::decode_json ($_), <$log>;
+   my @forms = map AnyEvent::MCP::decode_json ($_), <$log>;
    close $log;
    is scalar @forms, 2, "generic renderer receives the two ordinary forms";
    ok !(grep exists $_->{dimensions} || exists $_->{action_matcher}, @forms),
@@ -637,20 +332,20 @@ SKIP: {
    mkdir "$dir/config/anyevent-mcp" or die $!;
    mkdir "$dir/config/anyevent-mcp/rules" or die $!;
    my $file = "$dir/config/anyevent-mcp/rules/fs-default.ini";
-   write_file $file, "[rule]\ndecision=allow\naction=one\nsandbox-grants=\n\n[rule]\ndecision=deny\naction=two\n";
+   write_file $file, "[rule]\ndecision=allow\naction=one\nsandbox-grants=\n\n[rule]\ndecision=deny\naction=two\ntool=other\n";
    chmod 0600, $file or die $!;
    write_file "$dir/queue", $json->encode ([
-      { status => 2, output => "1\x1f\n" },
-      { status => 0, output => "" },
+      { action => "delete", values => {index => 1} },
+      { action => "close" },
    ]);
    my ($output, $error);
    my $status = AnyEvent::Util::run_cmd ([$^X, "-Ilib", "bin/anyevent-mcp", "manage-rules", "fs-default"],
       ">" => \$output, "2>" => \$error)->recv;
    is $status, 0, "anyevent-mcp manage-rules fs-default starts standalone rule manager";
    my $permissions = AnyEvent::MCP::Server::Permissions->new (file => $file);
-   is_deeply $permissions->rules, [{ decision => "deny", action => "two" }],
+   is_deeply $permissions->rules, [{ decision => "deny", action => "two", tool => "other" }],
       "short-name rule manager locates correct profile and deletes selected rule";
-   write_file "$dir/queue", $json->encode ([{ status => 0, output => "" }]);
+   write_file "$dir/queue", $json->encode ([{ action => "close" }]);
    $status = AnyEvent::Util::run_cmd ([$^X, "-Ilib", "bin/anyevent-mcp", "manage-rules-file", $file],
       ">" => \$output, "2>" => \$error)->recv;
    is $status, 0, "manage-rules-file accepts an explicit permission file path";
@@ -667,12 +362,12 @@ SKIP: {
          ">" => \$out, "2>" => \$err)->recv;
       ($rc, $err // "")
    };
-   write_file "$dir/queue", $json->encode ([{ status => 4, output => "2\x1f\n" }, { status => 0, output => "" }]);
+   write_file "$dir/queue", $json->encode ([{ action => "up", values => {index => 2} }, { action => "close" }]);
    ($status, $error) = $run->("manage-rules", "fs-default");
    is $status, 0, "Move up completes";
    is_deeply [map $_->{action}, @{$permissions->rules}], [qw(two one three)],
       "Move up changes saved rule precedence";
-   write_file "$dir/queue", $json->encode ([{ status => 6, output => "1\x1f\n" }, { status => 0, output => "" }]);
+   write_file "$dir/queue", $json->encode ([{ action => "down", values => {index => 1} }, { action => "close" }]);
    ($status, $error) = $run->("manage-rules", "fs-default");
    is $status, 0, "Move down completes";
    is_deeply [map $_->{action}, @{$permissions->rules}], [qw(one two three)],
@@ -759,9 +454,51 @@ if ($mode eq "conflict") {
 
 }
 
+# Standalone rule editing must not depend on the application's grant registry.
+{
+   my $file = "$dir/manage-grants.ini";
+   my $initial = "[preferences]\nlifetime=10800\nchoice.subject=exact\n"
+      . "\n[rule]\ndecision=allow\naction=read\nsandbox-grants=workdir-read\n"
+      . "\n[rule]\ndecision=allow\naction=write\nsandbox-grants=workdir-write,host-network\n"
+      . "\n[rule]\ndecision=deny\naction=exec\nexpires=1\n";
+   write_file $file, $initial;
+   write_file "$dir/queue", $json->encode ([
+      {action => "up", values => {index => 2}},
+      {action => "close"},
+   ]);
+   my ($out, $err);
+   my @cmd = ($^X, "-Ilib", "bin/anyevent-mcp-askpermission", "--manage-rules", $file);
+   my $status = AnyEvent::Util::run_cmd (\@cmd, ">" => \$out, "2>" => \$err)->recv;
+   is $status, 0, "rule manager works with application-specific grants";
+   my @dialogs = dialogs;
+   my ($list) = grep $_->[0] eq "list", @{$dialogs[-2]{body}}[2 .. $#{$dialogs[-2]{body}}];
+   is $list->[1]{lines}, 3, "list height is a scalar row count";
+   is scalar @{$list->[1]{rows}}, 3, "list contains the actual rules";
+   is scalar @{$list->[1]{rows}[0]}, 8, "list rows have one identity and seven columns";
+   like $json->encode ($dialogs[-2]{body}), qr/workdir-write,host-network/, "manager displays rules with unknown grants";
+   like $json->encode ($dialogs[-1]{body}), qr/\(expired\)/, "manager identifies expired saved rules";
+   my $p = AnyEvent::MCP::Server::Permissions->new (file => $file,
+      sandbox_grants => {"workdir-read" => [], "workdir-write" => ["workdir-read"], "host-network" => []});
+   is_deeply [map $_->{action}, @{$p->rules}], [qw(write read)], "manager reorders the actual active rules";
+   my ($rules, $prefs) = $p->_read_rules (1);
+   is_deeply [map $_->{action}, @$rules], [qw(write read exec)], "manager preserves expired rules";
+   is_deeply $prefs, {lifetime => "10800", "choice.subject" => "exact"}, "manager preserves preferences";
+   is $rules->[0]{"sandbox-grants"}, "workdir-write,host-network", "manager preserves capability names";
+   is_deeply +(AnyEvent::MCP::Server::Permissions->new (file => $file)->rules), [],
+      "authorization still rejects unknown capabilities";
+
+   my $broken = $initial . "\nnot an INI line\n";
+   write_file $file, $broken;
+   write_file "$dir/queue", $json->encode ([{action => "close"}]);
+   $status = AnyEvent::Util::run_cmd (\@cmd, ">" => \$out, "2>" => \$err)->recv;
+   isnt $status, 0, "manager reports malformed file instead of an empty rule list";
+   like $err, qr/invalid INI line/, "manager reports parse error";
+   is AnyEvent::MCP::file_load ($file), $broken, "manager does not rewrite a malformed file";
+}
+
 # A remote prepared request must not choose a local rules file.
 my ($success, $result);
-my $helper = AnyEvent::MCP::Permissions::Ask->new (helper => [$^X, "-MJSON::XS", "-e", q{
+my $helper = AnyEvent::MCP::Permissions::Ask->new (helper => [$^X, "-MJSON::PP", "-e", q{
    local $/; my $request = decode_json <STDIN>;
    print encode_json { decision => "deny-once", saw_file => exists $request->{rules_file} ? 1 : 0 };
 }]);
@@ -827,18 +564,11 @@ is +($broad->check ({ %$wanted, sandbox_grants => ["host-network"] })->{decision
    "future request uses broader persisted allowance";
 
 {
-   @prompt_options = ("--tty");
-   my $before = -s "$dir/log";
-   my $answer = prompt $request;
-   is_deeply $answer, { decision => "deny-once" }, "forced tty denies without a controlling terminal";
-   is -s "$dir/log", $before, "forced tty never invokes YAD";
-}
-{
-   @prompt_options = ("--yad");
-   my $answer = prompt $request, { status => 4, output => "forced\x1f\n" };
-   is $answer->{decision}, "allow-once", "forced YAD accepts a valid permission answer";
-   $answer = prompt $request, { status => 1 };
-   is_deeply $answer, { decision => "deny-once" }, "forced YAD denies when it cannot start";
+   local $ENV{MCP_TEST_UI_QUEUE};
+   for my $mode ("--tty", "--ansi", "--tk", "--xterm-ansi", "") {
+      @prompt_options = grep length, $mode;
+      is_deeply prompt ($request), {decision => "deny-once"}, "$mode unavailable denies without delegating";
+   }
 }
 
 done_testing;

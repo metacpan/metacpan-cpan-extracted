@@ -1,4 +1,5 @@
 use common::sense;
+use AnyEvent::MCP ();
 BEGIN { delete $ENV{http_proxy}; $ENV{PERL_ANYEVENT_LOG} = "filter=error log=error" }
 use Test::More;
 BEGIN {
@@ -18,7 +19,6 @@ use AnyEvent::MCP::Server::Connect ();
 use AnyEvent::MCP::Server::Toolset ();
 use File::Temp ();
 use File::Path ();
-use JSON::XS ();
 use Socket ();
 use Errno qw(ECONNREFUSED EHOSTUNREACH);
 
@@ -100,8 +100,8 @@ ok $@, "extension URL requires an alias";
          );
          $client->attach ($handle);
       });
-      my $bytes = JSON::XS::encode_json (["mcp-connect", "cookie", "pipe"]) . "\n"
-         . JSON::XS::encode_json ({ jsonrpc => "2.0", method => "notifications/tools/list_changed",
+      my $bytes = AnyEvent::MCP::encode_json (["mcp-connect", "cookie", "pipe"]) . "\n"
+         . AnyEvent::MCP::encode_json ({ jsonrpc => "2.0", method => "notifications/tools/list_changed",
               params => { padding => "x" x 8192 } }) . "\n";
       syswrite $right, $bytes;
    });
@@ -215,7 +215,7 @@ sub rejected {
             on_eof => sub { $handle->destroy; $done->(1) },
             on_error => sub { $handle->destroy; $done->(1) },
          );
-         $handle->push_write (JSON::XS::encode_json ($hello) . "\n");
+         $handle->push_write (AnyEvent::MCP::encode_json ($hello) . "\n");
       };
    });
    $closed

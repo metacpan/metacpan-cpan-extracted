@@ -1,0 +1,21 @@
+Revision history for PXDE::Session
+
+0.001  2026-12-06
+    - Add session configuration and lifecycle.
+    - Use Linux::Event for direct child supervision and shutdown.
+    - Add a safe configuration-check mode and mock process tests.
+    - Add opt-in X11 window manager preflight and event-driven readiness.
+    - Run XFWM4 tests with a private D-Bus session for Xfconf.
+    - Start the optional shared desktop service after window manager readiness.
+    - Verify IPC ping and X11 worker readiness; stop the service before the manager.
+    - Start and supervise an ordered list of foreground desktop components.
+    - Stop components before the shared service and window manager.
+    - Unblock shutdown signals in spawned children using Linux::Event's new
+      unblock_signals option; preserve the parent's signalfd signal mask.
+    - Require released Linux::Event 0.121 for child signal mask handling.
+    - Add opt-in XDG login autostart, including user overrides and desktop filters.
+    - Supervise autostart children without treating normal application exits as failures.
+    - Add per-component restart limits and delays, with cancellation on logout.
+    - Add opt-in private local logout endpoint and CLI logout request.
+    - Add X11 display manager login mode, desktop defaults and session entry.
+    - Add an isolated interactive Xephyr session test helper.

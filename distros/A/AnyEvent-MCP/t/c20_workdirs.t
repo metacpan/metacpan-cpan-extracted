@@ -1,13 +1,13 @@
 use common::sense;
+use AnyEvent::MCP ();
 use Test::More;
 use AnyEvent::MCP::Workdirs ();
 use File::Temp ();
-use JSON::XS ();
 use POSIX ();
 
 my $dir = File::Temp::tempdir (CLEANUP => 1);
 my $file = "$dir/config/fs-workdir-ids.json";
-my $json = JSON::XS->new->utf8;
+my $json = AnyEvent::MCP::json->utf8;
 my $start = time;
 
 sub entries {

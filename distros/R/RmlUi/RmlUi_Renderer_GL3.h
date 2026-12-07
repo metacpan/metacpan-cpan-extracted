@@ -30,6 +30,8 @@ public:
 
 	// Optional, can be used to clear the active framebuffer.
 	void Clear();
+	// Private test support: sample the completed backbuffer before swap.
+	bool ReadPixel(int x, int y, unsigned char* rgba);
 
 	// -- Inherited from Rml::RenderInterface --
 

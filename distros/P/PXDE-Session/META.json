@@ -1,0 +1,70 @@
+{
+   "abstract" : "Start and supervise a PXDE desktop session",
+   "author" : [
+      "Joshua S. Day"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015",
+   "license" : [
+      "mit"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "PXDE-Session",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ],
+      "package" : [
+         "PXDE::Session::WMReady",
+         "PXDE::Session::ServiceReady",
+         "PXDE::Session::Autostart",
+         "PXDE::Session::Control"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "runtime" : {
+         "recommends" : {
+            "PXDE::DesktopEntry" : "0.001",
+            "PXDE::Service" : "0.001",
+            "PXDE::XCB" : "0.001"
+         },
+         "requires" : {
+            "JSON::PP" : "0",
+            "Linux::Event" : "0.121",
+            "perl" : "5.036"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::More" : "0"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/haxmeister/perl-PXDE-Session/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/haxmeister/perl-PXDE-Session.git",
+         "web" : "https://github.com/haxmeister/perl-PXDE-Session"
+      }
+   },
+   "version" : "0.001",
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

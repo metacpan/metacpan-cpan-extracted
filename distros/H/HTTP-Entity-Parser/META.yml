@@ -10,7 +10,7 @@ build_requires:
 configure_requires:
   Module::Build::Tiny: '0.035'
 dynamic_config: 0
-generated_by: 'Minilla/v3.1.10, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150010'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -29,7 +29,7 @@ no_index:
 provides:
   HTTP::Entity::Parser:
     file: lib/HTTP/Entity/Parser.pm
-    version: '0.25'
+    version: '0.26'
   HTTP::Entity::Parser::JSON:
     file: lib/HTTP/Entity/Parser/JSON.pm
   HTTP::Entity::Parser::MultiPart:
@@ -51,8 +51,8 @@ requires:
 resources:
   bugtracker: https://github.com/kazeburo/HTTP-Entity-Parser/issues
   homepage: https://github.com/kazeburo/HTTP-Entity-Parser
-  repository: git://github.com/kazeburo/HTTP-Entity-Parser.git
-version: '0.25'
+  repository: https://github.com/kazeburo/HTTP-Entity-Parser.git
+version: '0.26'
 x_contributors:
   - 'José Joaquín Atria <jjatria@gmail.com>'
   - 'Karen Etheridge <ether@cpan.org>'
@@ -62,5 +62,5 @@ x_contributors:
   - 'commojun <junpooooow@gmail.com>'
   - 'jrubinator <jjrs.pam+github@gmail.com>'
   - 'moznion <moznion@gmail.com>'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 1

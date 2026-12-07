@@ -1,4 +1,5 @@
 use common::sense;
+use AnyEvent::MCP ();
 use Test::More;
 BEGIN {
    plan skip_all => "extended tls test (PERL_ANYEVENT_MCP_TESTS=1)"
@@ -14,7 +15,6 @@ use AnyEvent::MCP::Server::Connect ();
 use AnyEvent::MCP::Client::JSONL ();
 use AnyEvent::MCP::Server::Toolset ();
 use File::Temp ();
-use JSON::XS ();
 
 eval { require AnyEvent::TLS; require Net::SSLeay; 1 }
    or plan skip_all => "TLS support unavailable";
@@ -42,7 +42,7 @@ for my $path ($key, $cert) {
 }
 close $combined_out or die $!;
 
-my $body = JSON::XS::encode_json ({
+my $body = AnyEvent::MCP::encode_json ({
    jsonrpc => "2.0", id => 1, method => "ping",
    params => { _meta => {
       "io.modelcontextprotocol/protocolVersion" => "2026-07-28",
@@ -103,7 +103,7 @@ for my $case (
    for my $secure (0, 1) {
       my ($headers, $body) = http_request ($http->{port}, $secure);
       like $headers, qr{HTTP/1\.1 200 OK}, "$name " . ($secure ? "HTTPS" : "HTTP") . " response";
-      is JSON::XS::decode_json ($body)->{id}, 1,
+      is AnyEvent::MCP::decode_json ($body)->{id}, 1,
          "$name " . ($secure ? "HTTPS" : "HTTP") . " response ID";
    }
 
@@ -133,7 +133,7 @@ for my $secure (0, 1) {
    my ($headers, $body) = http_request ($listener->{port}, $secure, $authenticated);
    like $headers, qr{HTTP/1\.1 200 OK},
       "extension listener accepts " . ($secure ? "HTTPS" : "HTTP");
-   is JSON::XS::decode_json ($body)->{id}, 1,
+   is AnyEvent::MCP::decode_json ($body)->{id}, 1,
       "extension listener preserves " . ($secure ? "HTTPS" : "HTTP") . " response";
 }
 

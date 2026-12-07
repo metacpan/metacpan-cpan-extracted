@@ -61,10 +61,10 @@ my $have_websocket = eval {
    like $error, qr/custom usage/, "usage shown on invalid options";
 }
 
-{
-   local @ARGV = ("--ask", "none");
+for my $mode (qw(none tk ansi xterm-ansi)) {
+   local @ARGV = ("--ask", $mode);
    my $options = mcp_getoptions;
-   is $options->{ask}, "none", "shared --ask none is parsed";
+   is $options->{ask}, $mode, "shared --ask $mode is parsed";
 }
 {
    local @ARGV = ("--ask", "none");
@@ -276,27 +276,27 @@ my ($started, $mode);
    print {$fh} <<'INI';
 
 [program perl]
-auto-rule.30 = deny *,exec,*
-auto-rule.10 = allow *,read,workdir-read
-auto-rule.20 = allow *,write,workdir-write
+auto-rule.30 = deny exec
+auto-rule.10 = allow read,grants=workdir-read
+auto-rule.20 = allow write,grants=workdir-write
 
 [instance named]
-auto-rule.20 = deny *,write,workdir-write
+auto-rule.20 = deny write,grants=workdir-write
 auto-rule.30 =
-auto-rule.40 = allow tabs
+auto-rule.40 = allow tool=tabs,action!=exec
 INI
    close $fh or die $!;
    local $0 = "perl"; # match the -e program name used by the child probes.
    my $configured = AnyEvent::MCP::Config->new (file => "$dir/anyevent-mcp/global.ini")->load;
    is_deeply [$configured->auto_rules ("other")], [
-      ["allow", "*,read,workdir-read"],
-      ["allow", "*,write,workdir-write"],
-      ["deny", "*,exec,*"],
+      ["allow", "read,grants=workdir-read"],
+      ["allow", "write,grants=workdir-write"],
+      ["deny", "exec"],
    ], "program-level permission rules sorted by key";
    is_deeply [$configured->auto_rules ("named")], [
-      ["allow", "*,read,workdir-read"],
-      ["deny", "*,write,workdir-write"],
-      ["allow", "tabs"],
+      ["allow", "read,grants=workdir-read"],
+      ["deny", "write,grants=workdir-write"],
+      ["allow", "tool=tabs,action!=exec"],
    ], "instance overrides, removes, and adds inherited permission rules";
    $configured->{section}{"instance named"}{"auto-rule.40"} = "bad";
    eval { $configured->auto_rules ("named") };
@@ -311,7 +311,7 @@ my $auto_probe = q{
          "workdir-read" => [],
          "workdir-write" => ["workdir-read"],
       },
-      auto_rules => [["deny", "*,inspect"]],
+      auto_rules => [["deny", "inspect"]],
    );
    mcp_permissions $p;
    mcp_start %$options, auth => "none", port => 0, on_start => sub {
@@ -326,7 +326,7 @@ my ($autostatus, $autoout, $autoerr) = command ($auto_probe, "--name", "named");
 ok !$autostatus && !$autoerr && $autoout eq "ask deny ask allow\n",
    "mcp_start loads ordered instance defaults and leaves unmatched requests to prompting";
 ($autostatus, $autoout, $autoerr) = command ($auto_probe, "--name", "named",
-   "--auto-allow=*,write,*");
+   "--auto-allow=write,tool!=other");
 ok !$autostatus && !$autoerr && $autoout eq "ask allow ask allow\n",
    "CLI rule takes precedence over named program/instance defaults";
 
@@ -424,7 +424,7 @@ for my $program (sort keys %tool_name) {
 
 local $ENV{PERL_ANYEVENT_LOG} = ""; # test the default logger, not the harness filter.
 my $log_probe = q{
-   use JSON::XS ();
+   use JSON::PP ();
    my $options = mcp_getoptions;
    my $req = {
       method => "tools/call", tool => "file-patch",
@@ -438,8 +438,8 @@ my $log_probe = q{
    });
    mcp_log_request (undef, {
       method => "tools/call", tool => "path-op",
-      args => {workdir => 4, path => "foo", unlink => JSON::XS::true,
-         rmdir => JSON::XS::false, mkpath => "0700", symlink => "x" x 200, chmod => "0600", rename => "bar"},
+      args => {workdir => 4, path => "foo", unlink => JSON::PP::true,
+         rmdir => JSON::PP::false, mkpath => "0700", symlink => "x" x 200, chmod => "0600", rename => "bar"},
       on_reply => sub {},
    });
    mcp_log_request (undef, {

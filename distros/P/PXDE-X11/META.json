@@ -1,0 +1,73 @@
+{
+   "abstract" : "Event-driven X11 desktop integration for PXDE",
+   "author" : [
+      "Joshua S. Day"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015",
+   "license" : [
+      "mit"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "PXDE-X11",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ],
+      "package" : [
+         "PXDE::X11::IPC",
+         "PXDE::X11::Worker"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Linux::Event" : "0.120",
+            "PXDE::XCB" : "0.001",
+            "perl" : "5.036"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::More" : "0"
+         }
+      }
+   },
+   "provides" : {
+      "PXDE::X11" : {
+         "file" : "lib/PXDE/X11.pm",
+         "version" : "0.004"
+      },
+      "PXDE::X11::Client" : {
+         "file" : "lib/PXDE/X11/Client.pm",
+         "version" : "0.004"
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/haxmeister/perl-PXDE-X11/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/haxmeister/perl-PXDE-X11.git",
+         "web" : "https://github.com/haxmeister/perl-PXDE-X11"
+      }
+   },
+   "version" : "0.004",
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

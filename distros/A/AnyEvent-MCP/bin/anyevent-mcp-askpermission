@@ -6,98 +6,26 @@ anyevent-mcp-askpermission - graphical or terminal permission helper
 
 =head1 DESCRIPTION
 
-C<anyevent-mcp-askpermission> asks you whether an MCP tool may perform an
-operation, such as reading a file or running a command. It shows the
-requested operation and privileges, and lets you allow or deny it once,
-or choose a rule for future requests.
+Ask whether an MCP tool may perform an operation. Displays the operation,
+requested authority and reason, with choices to allow or deny once or save
+a rule for future requests.
 
-Servers using L<AnyEvent::MCP::Server::Permissions> normally start this
-helper automatically when a permission check needs your decision. The
-helper displays a local graphical dialog or asks in a terminal, then
-returns your choice to the server. You do not normally run it yourself.
-To change saved rules later, use C<anyevent-mcp manage-rules NAME> or
-C<anyevent-mcp edit-rules NAME>.
+The bundled helper is normally invoked by the server, not directly by
+the user. It reads one UTF-8 JSON offer on stdin and writes one semantic
+decision on stdout. See L<AnyEvent::MCP::Permissions::Helper>.
 
-=head1 PERMISSION PROMPTS
+Without an explicit interface, the helper tries Tk, ANSI on C</dev/tty>,
+ANSI in a separate terminal, then the plain terminal interface. Closing
+a prompt or encountering a failure after it starts denies the request.
+The helper never delegates permission authority to the MCP client.
 
-The helper tries YAD first, leaving display backend selection to GTK.
-If YAD cannot start, it asks on C</dev/tty>. Closing a working dialog,
-terminal EOF, or having neither interface available means deny once.
-
-Server, tool, action, current dimension values and reason are shown as read-only
-GTK labels when present, including the multibroker alias when available.
-The requested sandbox grants appear together on one line. The initial YAD
-form also has a C<Denial reason (optional)> field above four choices:
-
-=over
-
-=item C<Deny once>
-
-Decline this operation.
-
-=item C<Deny always...>
-
-Open a rule editor to save a persistent denial.
-
-=item C<Allow always...>
-
-Open a rule editor to save a persistent allowance.
-
-=item C<Allow once>
-
-Authorize only this operation.
-
-=back
-
-The persistent rule editor creates a selector for each named permission
-dimension with multiple offered scopes, using the server's labels.
-The action being authorized is repeated above the scope selectors.
-Single-choice scopes are applied automatically without a selector. For example,
-the workdir dimension may offer this workdir or any configured workdir.
-The rule editor remembers the last selected scope kind and lifetime.
-The user must still explicitly save every rule.
-Pressing Return in the initial YAD form allows once if the denial reason is
-empty, and denies once with that reason otherwise. Explicit button choices
-always take precedence, even if a denial reason was entered.
-The scopes affect saved rule matching, not the current call's sandbox grants.
-One-time decisions are on the outside. Closing the dialog denies once.
-The persistent choices open a separate rule editor for grant and scope
-settings, including exact requested-file scope on deny rules. Rules can last
-indefinitely, for 15 minutes, 1 hour or 16 hours. Expired rules disappear
-when the rules are read and are removed from disk on the next ordinary save.
-The reason
-is included in a denial result but is ignored on an allowance.
-
-Optional display-only request C<details> maps plain labels to Unicode text,
-for example C<< { "View patch" => $diff } >>. Each entry appears as a size
-summary and a button. YAD adds an ellipsis to the label and opens a separate,
-read-only, resizable, monospace text window without dismissing the approval dialog.
-Content is written to a private temporary UTF-8 file, never interpolated
-into a command; control characters are escaped. The helper limits each
-preview to 65536 Unicode characters and identifies incomplete previews.
-Terminal and native MCP prompts include the same bounded text inline.
-Display-only details never constrain or become part of persistent permission rules; an
-C<allow-always> rule for C<perl -> permits future, different stdin scripts.
-
-YAD uses GTK, so you can select a dark theme externally by setting
-C<GTK_THEME=Adwaita:dark> in the server's environment before starting it.
-The permission helper inherits that setting and passes it to YAD; the
-theme is not changed for unrelated applications.
-
-In a terminal, the four decisions are single-letter shortcuts and C<m>
-edits the optional denial reason. Closing the dialog, cancelling or an unavailable
-terminal denies once. Rule management remains separate:
-C<anyevent-mcp manage-rules NAME> or C<anyevent-mcp edit-rules NAME>.
-
-
-=head1 HELPER PROTOCOL
-
-The helper reads one permission request on stdin and writes one JSON
-decision on stdout. Servers invoke it through
-L<AnyEvent::MCP::Permissions::Ask>. See
-L<AnyEvent::MCP::Permissions::Helper> for the protocol and how to write or
-configure a replacement helper. YAD's stderr is suppressed;
-startup failure is detected from its exit status.
+The rule editor offers the server's named scopes, sandbox grants and
+lifetimes. Scope and grant settings affect future matching rules, not
+the authority requested by this operation. Details are display-only and
+never become rule constraints. Closing the prompt denies once.
+Return on an ordinary permission prompt allows once if the denial message
+is blank (only whitespace), otherwise denies once with the message.
+Critical permission dialogs have no Return action; select a decision explicitly.
 
 =head1 OPTIONS
 
@@ -105,171 +33,200 @@ startup failure is detected from its exit status.
 
 =item --manage-rules FILE
 
-Open YAD rule list for FILE in evaluation order. Delete or reorder selected
-rules. File lock protects updates; changes fail if list changed elsewhere.
-Cannot combine with C<--edit-rules> or prompt-mode flags.
+Display saved rules in evaluation order and allow deletion or reordering.
+Expired rules are marked. The editor does not require the application's
+sandbox grant registry. Invalid file syntax is reported as an error.
+Changes fail if the list changed elsewhere. Can select an interface.
 
 =item --edit-rules FILE
 
-Edit permission rules in FILE using C<$VISUAL>, C<$EDITOR>,
+Edit the original permission rule file using C<$VISUAL>, C<$EDITOR>,
 C<sensible-editor> or C<vi>. Does not validate or overwrite editor output.
-Cannot combine with C<--manage-rules> or prompt-mode flags.
+Cannot combine with other options selecting a UI or rule management.
+
+=item --tk
+
+Use Tcl/Tk only. An installed Alien::Tclsh is preferred to system Tcl.
+C<PERL_ANYEVENT_MCP_TCLSH> overrides executable discovery.
+C<PERL_ANYEVENT_MCP_THEME> selects C<auto>, C<light> or C<dark>.
+On X11 the automatic theme checks the C<anyevent-mcp.theme> resource,
+then the desktop portal.
+The C<anyevent-mcp.scale> resource adjusts the Tk interface size relative
+to its normal size, without changing Tk's display DPI. For example:
+
+   anyevent-mcp.scale: 0.85
+
+The scale defaults to 1.0 and must be positive and finite. On X11,
+the XENVIRONMENT file (or ~/.Xdefaults-HOSTNAME) is also read.
+Window placement belongs to the window manager.
+
+=item --ansi
+
+Use a full-screen ANSI dialog on C</dev/tty>. Requires Term::ReadKey.
+Tab and arrow keys navigate controls; Space or Return selects them.
+Page Up/Down scroll; Escape cancels. Mouse interaction is supported.
+
+=item --xterm-ansi
+
+Open ANSI in a separate terminal emulator (C<x-terminal-emulator>,
+then C<xterm>, or C<PERL_ANYEVENT_MCP_TERMINAL>). The emulator must
+support C<-T TITLE -e PROGRAM ARGUMENTS...> and wait for its child.
 
 =item --tty
 
-Prompt only on C</dev/tty>, without YAD fallback. Unavailable terminal
-denies access. Cannot combine with C<--yad> or rule-management flags.
-
-=item --yad
-
-Prompt only with YAD, without terminal fallback. Unavailable YAD
-denies access. Cannot combine with C<--tty> or rule-management flags.
+Use a plain terminal on C</dev/tty>. No full-screen sequences or optional
+terminal dependencies. Enter retains a field value; explicit numbered
+choices select actions.
 
 =item --form
 
-Adapt the semantic permission request to ordinary MCP elicitation forms.
-Uses C<PERL_ANYEVENT_MCP_ELICITATION_HELPER> or the bundled form renderer.
-Completes both stages locally and returns one semantic decision. Can combine
-with C<--tty> or C<--yad> to select the bundled renderer's interface.
+Adapt the permission request to standard MCP elicitation forms using
+C<PERL_ANYEVENT_MCP_ELICITATION_HELPER> or the bundled form helper.
+An explicit interface forces the corresponding built-in form renderer.
+Completes all stages locally and returns one semantic decision.
 
 =item --help
 
-Print short usage synopsis and exit.
+Print usage and exit.
 
 =back
-
-Without explicit C<--tty> or C<--yad>, prompts try YAD first, then
-C</dev/tty> only if YAD cannot start. Closing or declining a working
-dialog never triggers fallback.
 
 =cut
 
 use common::sense;
-
 use Getopt::Long ();
 use Text::ParseWords ();
-use File::Temp ();
-use JSON::XS ();
-
 use AnyEvent::MCP ();
 use AnyEvent::MCP::Permissions::Ask ();
+use AnyEvent::MCP::Permissions::Dialog ();
 use AnyEvent::MCP::Server::Permissions ();
+use AnyEvent::MCP::UI ();
 
+my %modes;
 Getopt::Long::GetOptions
    "manage-rules=s" => \my $rules_file,
    "edit-rules=s"   => \my $edit_file,
-   "tty"            => \my $tty_only,
-   "yad"            => \my $yad_only,
+   (map { $_ => \$modes{$_} } qw(tty tk ansi xterm-ansi)),
    "form"           => \my $form,
    "help"           => \my $help,
    or exit 2;
 
+my @modes = grep $modes{$_}, keys %modes;
 @ARGV || defined $rules_file && defined $edit_file
    and die "Unexpected arguments\n";
-$tty_only && $yad_only
-   and die "--tty and --yad are mutually exclusive\n";
-($tty_only || $yad_only || $form) && (defined $rules_file || defined $edit_file)
-   and die "--tty/--yad/--form select permission prompts, not rule management\n";
+@modes > 1 and die "Prompt modes are mutually exclusive\n";
+(defined $edit_file && (@modes || $form)) || defined $rules_file && $form
+   and die "Incompatible options\n";
 
 if ($help) {
-   print "usage: $0 [--form] [--tty | --yad | --manage-rules FILE | --edit-rules FILE]\n";
+   print "usage: $0 [--tk | --ansi | --xterm-ansi | --tty] [--form | --manage-rules FILE | --edit-rules FILE]\n";
    exit;
 }
 
-binmode STDIN;
-binmode STDOUT;
+binmode STDIN, ":raw";
+binmode STDOUT, ":raw";
 
-my $json = JSON::XS->new->canonical;
-my $yad_pid;
+my $json = AnyEvent::MCP::json->canonical;
+my $ui = AnyEvent::MCP::UI->new (mode => $modes[0]);
 my $form_job;
 $SIG{TERM} = $SIG{INT} = sub {
    $form_job->cancel if $form_job;
-   if ($yad_pid) {
-      kill TERM => $yad_pid;
-      waitpid $yad_pid, 0;
-   }
    exit 1;
 };
-
-sub yad {
-   my $pid = open my $fh, "-|";
-   return unless defined $pid;
-   if (!$pid) {
-      open STDERR, ">", "/dev/null" or exit 127;
-      exec "yad", "--no-markup", map AnyEvent::MCP::utf8enc $_, @_;
-      exit 127;
-   }
-   $yad_pid = $pid;
-   local $/;
-   my $output = <$fh>;
-   close $fh;
-   my $status = $?;
-   undef $yad_pid;
-
-   # our buttons never use 1: GTK display failure is not user cancellation.
-   return if $status == 1 << 8 || $status == 127 << 8 || $status & 127;
-   ($status >> 8, AnyEvent::MCP::utf8dec $output)
-}
 
 sub manage_rules {
    my ($file) = @_;
 
    my $permissions = AnyEvent::MCP::Server::Permissions->new;
    $permissions->{file} = $file;
+   my $error = "";
+   my $index = 1;
 
    while (1) {
-      my $rules = $permissions->rules;
-      my ($status, $output) = yad (
-         "--list", "--title=MCP permission rules", "--width=900", "--height=450",
-         "--text=$file\nRules are evaluated from top to bottom; the first match wins.",
-         "--column=Order:NUM", "--column=Decision", "--column=Action",
-         "--column=Dimensions", "--column=Sandbox grants", "--column=Expires",
-         "--no-click", "--print-column=1", "--separator=\x1f",
-         "--button=Close:0", "--button=Move up:4",
-         "--button=Move down:6", "--button=Delete selected:2",
-         map {
-            my $rule = $rules->[$_];
-            $_ + 1, $rule->{decision} || "ask",
-            (exists $rule->{action} ? $json->encode ($rule->{action}) : "(any)"),
-            (join ", ", map { "$_=" . $json->encode ($rule->{$_}) }
-               sort grep /^match\./, keys %$rule) || "(any)",
-            (exists $rule->{"sandbox-grants"} ? $json->encode ($rule->{"sandbox-grants"}) : "(any)"),
-            (exists $rule->{expires} ? scalar localtime $rule->{expires} : "Indefinite")
-         } 0 .. $#$rules,
+      my ($rules) = $permissions->_read_rules (1);
+      $index = @$rules if $index > @$rules;
+      $index ||= 1;
+      my @rows = map {
+         my $i = $_ + 1;
+         my $rule = $rules->[$_];
+         my $expiry = $rule->{expires};
+         my $when = !defined $expiry ? "Never"
+            : $expiry =~ /\A[0-9]{1,12}\z/ ? ($expiry <= time ? "(expired)" : do {
+               my @t = localtime $expiry;
+               sprintf "%04d-%02d-%02d %02d:%02d", $t[5]+1900, $t[4]+1, @t[3,2,1]
+            }) : "Invalid expiry";
+         my $scope = join "; ", map {
+            my $key = $_;
+            $key =~ s/^match\.//;
+            "$key=$rule->{$_}"
+         } sort grep !/\A(?:decision|action|tool|sandbox-grants|expires)\z/, keys %$rule;
+         ["$i", "$i", map AnyEvent::MCP::Permissions::Dialog::display ($_),
+            $rule->{decision} // "", $rule->{action} // "", $rule->{tool} // "*", $rule->{"sandbox-grants"} // "", $scope, $when]
+      } 0 .. $#$rules;
+      my ($action, $values) = $ui->dialog (
+         title => "MCP permission rules",
+         default => "close",
+         focus => "index",
+         width => 1260,
+         values => {index => $index},
+         body => [vbox => {},
+            [label => {text => "Saved rules (" . @$rules . ") - first matching unexpired rule wins", role => "heading"}],
+            [label => {text => $file, role => "mono"}],
+            (length $error ? [label => {text => $error, role => "danger"}] : ()),
+            (@rows ? [list => {name => "index", label => "Select rule", scroll => 1, expand => 1,
+               columns => [["#", 4], ["Decision", 8], ["Action", 9], ["Tool", 15],
+                  ["Capabilities", 28], ["Scope / conditions", 36], ["Expires", 17]],
+               rows => \@rows, lines => @$rules < 20 ? scalar @$rules : 20,
+            }] : [label => {text => "No saved rules."}]),
+            [hbox => {},
+               [button => {action => "close", label => "Close"}],
+               (@rows ? (
+                  [button => {action => "view", label => "View selected rule"}],
+                  [button => {action => "up", label => "Move up"}],
+                  [button => {action => "down", label => "Move down"}],
+                  [button => {action => "delete", label => "Delete selected", explicit => 1, role => "danger"}],
+               ) : ()),
+            ],
+         ],
       );
-      defined $status
-         or die "YAD rule editor unavailable\n";
-      return unless grep $_ == $status, 2, 4, 6;
-      my ($index) = $output =~ /\A([1-9][0-9]*)\x1f?\s*\z/;
-      next unless $index && $index <= @$rules;
-      next if $status == 4 && $index == 1;
-      next if $status == 6 && $index == @$rules;
+      return unless defined $action && $action ne "close";
+      $index = $values->{index};
+      next unless $index =~ /\A[1-9][0-9]*\z/ && $index <= @$rules;
+      if ($action eq "view") {
+         $ui->dialog (
+            title => "MCP permission rule $index", default => "back", width => 1000,
+            body => [vbox => {},
+               [label => {text => "Rule $index of " . @$rules, role => "heading"}],
+               [text => {text => AnyEvent::MCP::Config::serialize_ini ([["rule", $rules->[$index-1]]]),
+                  mono => 1, lines => 16, scroll => 1, expand => 1}],
+               [hbox => {}, [button => {action => "back", label => "Back"}]],
+            ],
+         );
+         next;
+      }
+      next if $action eq "up" && $index == 1;
+      next if $action eq "down" && $index == @$rules;
       my $expected = $json->encode ($rules);
 
-      my $ok = eval {
+      $error = "";
+      eval {
          my $lock = $permissions->_lock;
-         my $current = $permissions->rules;
+         my ($current, $preferences) = $permissions->_read_rules (1);
          die "Permission rules changed since selection\n"
             unless $json->encode ($current) eq $expected;
-         if ($status == 2) {
+         if ($action eq "delete") {
             splice @$current, $index - 1, 1;
-         } else {
-            my $other = $status == 4 ? $index - 2 : $index;
+         } elsif ($action eq "up" || $action eq "down") {
+            my $other = $action eq "up" ? $index - 2 : $index;
             @$current[$index - 1, $other] = @$current[$other, $index - 1];
+            $index = $other + 1;
+         } else {
+            die "Invalid rule management action\n";
          }
 
-         # deletion does not need the application's capability implications.
-         $permissions->{sandbox_grants} = {
-            map { map { $_ => [] } split /,/, $_->{"sandbox-grants"} } @$current
-         };
-         $permissions->_write ($current);
+         $permissions->_write ($current, $preferences);
          1
-      };
-      unless ($ok) {
-         my $error = $@;
-         print STDERR $error;
-         yad "--title=MCP permission rules", "--text=$error", "--button=Close:0";
-      }
+      } or $error = $@;
    }
 }
 
@@ -312,348 +269,17 @@ if (defined $edit_file) {
    exit;
 }
 
-my $request = do { local $/; JSON::XS::decode_json (scalar <STDIN>) };
+my $request = do { local $/; AnyEvent::MCP::decode_json (scalar <STDIN>) };
 $request->{version} == 1
    or die "Invalid permission request\n";
-
-my $dimensions = $request->{dimensions} || {};
-my @dimensions = AnyEvent::MCP::Permissions::Ask::dimension_names $request;
-my @selectable_dimensions = grep @{$dimensions->{$_}{choices}} > 1, @dimensions;
-my %decisions = (d => "deny-once", n => "deny-always", o => "allow-once", a => "allow-always");
-my $persistent = grep $_ eq "allow-always", @{$request->{decisions}};
-my @deny_paths = grep defined && !ref, @{$request->{paths} || []};
-my $unsandboxed = ($request->{sandbox_implementation} || "") =~ /\ANONE/;
-my @lifetimes = map [$_->{value}, $_->{label}], @{$request->{lifetimes}};
-my ($lifetime_default) = grep $lifetimes[$_][0] eq ($request->{lifetime_default} // "indefinite"), 0 .. $#lifetimes;
-$lifetime_default //= 0;
-
-sub rule_dialog {
-   my ($choice, $message) = @_;
-
-   # Repeat the action above the scopes; YAD runs with --no-markup.
-   my $action = display_text ($request->{action});
-   $action =~ s/[\r\n\t]/ /g;
-   my $allow = $choice eq "allow-always";
-   my %selected = map { $_ => 1 } @{$request->{sandbox_grants}};
-
-   my @fields;
-   if ($allow) {
-      push @fields, map {
-         my $grant = $_;
-         my $description = $request->{sandbox_grant_descriptions}{$grant};
-         my $label = $grant . (defined $description && length $description ? " - $description" : "");
-         $label =~ s/\\/\\\\/g;
-         ("--field=$label:CHK", $selected{$grant} ? "TRUE" : "FALSE")
-      } @{$request->{sandbox_grant_choices}};
-   }
-
-   push @fields, map {
-      my $dim = $dimensions->{$_};
-      my $default = $dim->{default} // $dim->{choices}[0]{id};
-      ("--field=$dim->{label} scope:CB", join "\x1f",
-         map { ($dim->{choices}[$_]{id} eq $default ? "^" : "")
-            . ($_ + 1) . ": " . $json->encode ($dim->{choices}[$_]{label}) }
-            0 .. $#{$dim->{choices}})
-   } @selectable_dimensions;
-
-   if (!$allow && @deny_paths) {
-      push @fields, "--field=Deny file scope:CB", join "\x1f",
-         (map { ($_ == 0 ? "^" : "") . ($_ + 1) . ": Exact file " . $json->encode ($deny_paths[$_]) }
-            0 .. $#deny_paths),
-         (@deny_paths + 1) . ": All paths";
-   }
-
-   my ($status, $output) = yad (
-      "--form", "--title=Create MCP permission rule",
-      "--width=650", "--separator=\x1f", "--item-separator=\x1f",
-      "--num-output", "--always-print-result", "--buttons-layout=edge",
-      "--text=Action: $action\n\nConfigure which future requests this rule covers."
-         . (!$allow ? "\nDenial reason: " . (length $message ? $message : "(none)") : ""),
-      "--button=Back:10", "--button=Save rule:8",
-      @fields,
-      "--field=Rule lifetime:CB", (join "\x1f", map {
-         ($_ == $lifetime_default ? "^" : "") . $lifetimes[$_][1]
-      } 0 .. $#lifetimes),
-   );
-   return { decision => "back" } if $status == 10;
-   return { decision => "deny-once" } unless $status == 8;
-
-   my @values = split /\x1f/, $output, -1;
-   my %answer = (decision => $choice, (!$allow && length $message ? (message => $message) : ()));
-
-   if ($allow) {
-      my @grants;
-      for (@{$request->{sandbox_grant_choices}}) {
-         my $value = shift @values;
-         defined $value && $value =~ /\A(?:TRUE|FALSE)\z/i
-            or die "Invalid YAD sandbox grant selection\n";
-         push @grants, $_ if lc $value eq "true";
-      }
-      $answer{sandbox_grants} = \@grants;
-   }
-
-   for my $name (@selectable_dimensions) {
-      my $index = shift @values;
-      defined $index && $index =~ /\A[1-9][0-9]*\z/
-         && $index <= @{$dimensions->{$name}{choices}}
-         or die "Invalid YAD dimension scope\n";
-      $answer{scopes}{$name} = $dimensions->{$name}{choices}[$index - 1]{id};
-   }
-
-   if (!$allow && @deny_paths) {
-      my $index = shift @values;
-      defined $index && $index =~ /\A[1-9][0-9]*\z/
-         && $index <= @deny_paths + 1
-         or die "Invalid YAD denial file scope\n";
-      $answer{path} = $index <= @deny_paths ? $deny_paths[$index - 1] : undef;
-   }
-
-   my $lifetime = shift @values;
-   defined $lifetime && $lifetime =~ /\A[1-9][0-9]*\z/ && $lifetime <= @lifetimes
-      or die "Invalid YAD rule lifetime\n";
-   $answer{lifetime} = $lifetimes[$lifetime - 1][0];
-
-   \%answer
-}
-
-# display-only details are passed by filename, never through shell source text.
-sub shell_quote {
-   my $arg = shift;
-
-   $arg =~ s/'/'\\''/g;
-   "'$arg'"
-}
-
-sub display_text {
-   my $text = shift;
-
-   # render control and bidi characters explicitly, preserving tabs and newlines.
-   $text =~ s/([\x00-\x08\x0b-\x1f\x7f-\x9f\x{202a}-\x{202e}\x{2066}-\x{2069}])/sprintf "\\u{%X}", ord $1/ge;
-   $text
-}
-
-sub detail_fields {
-   my @fields;
-
-   for my $label (sort keys %{$request->{details} || {}}) {
-      my $text = $request->{details}{$label};
-      defined $text && !ref $text
-         or die "Invalid permission detail\n";
-
-      my $preview = AnyEvent::MCP::Permissions::Ask::detail_text $label, $text;
-      my $chars = length $text;
-      my $bytes = length AnyEvent::MCP::utf8enc $text;
-
-      my ($fh, $filename) = File::Temp::tempfile (
-         "mcp-permission-XXXXXXXX", TMPDIR => 1, UNLINK => 1);
-      binmode $fh;
-      print {$fh} AnyEvent::MCP::utf8enc ($preview)
-         or die "Cannot write permission detail: $!\n";
-      close $fh or die "Cannot close permission detail: $!\n";
-
-      $label = display_text $label;
-      $label =~ s/[:\t\n]/sprintf "\\u{%X}", ord $&/ge;
-      my $info = "$label: $chars characters, $bytes UTF-8 bytes"
-         . ($chars > 65536 ? " (incomplete preview)" : "");
-      $info =~ s/\\/\\\\/g;
-      my $button = $label;
-      $button =~ s/\\/\\\\/g;
-
-      push @fields,
-         "--field=$info:LBL", "",
-         "--field=$button...:FBTN",
-         join " ", map shell_quote ($_),
-            ("yad", "--no-markup", "--text-info",
-             "--title=MCP permission: $label", "--width=900", "--height=650",
-             "--fontname=Monospace 11", "--filename=$filename",
-             "--button=Close:0");
-   }
-
-   @fields
-}
-
-sub graphical {
-   my @details = map {
-      my $value = $request->{$_};
-      $value = $_ eq "reason" ? display_text ($value)
-         : ref $value || $value =~ /[\x00-\x1f\x7f]/ ? $json->encode ($value) : $value;
-      $value =~ s/\\/\\\\/g;
-      ({
-         name                   => "Server",
-         program                => "Program",
-         selected_workdir       => "Selected workdir",
-         multibroker_alias      => "Multibroker alias",
-         tool                   => "Tool",
-         action                 => "Action",
-         action_description     => "Action description",
-         sandbox_implementation => "Sandbox",
-         paths                  => "Paths",
-         reason                 => "Reason",
-      }->{$_} || ucfirst $_) . ": $value"
-   } grep defined $request->{$_},
-      qw(name program multibroker_alias tool action action_description
-         sandbox_implementation selected_workdir paths reason);
-   push @details, map {
-      my $dim = $dimensions->{$_};
-      "$dim->{label}: " . $json->encode ($dim->{value})
-   } @dimensions;
-
-   my @view_fields = detail_fields;
-   my $message = "";
-   while (1) {
-      my ($status, $output) = yad (
-         "--form", ($unsandboxed ? "--title=UNSANDBOXED MCP permission required"
-                                  : "--title=MCP permission required"),
-         "--width=650", "--height=400", "--scroll",
-         "--text=" . ($unsandboxed
-            ? "WARNING: NO SANDBOX. Workers run with all privileges of the host user.\n"
-            : "")
-            . "Required grants: " . (join " ", @{$request->{sandbox_grants}}),
-         "--separator=\x1f", "--item-separator=\x1f", "--num-output", "--always-print-result",
-         "--focus-field=" . (@details + @view_fields / 2 + 1),
-         "--buttons-layout=edge", "--response=2",
-         "--button=Deny once:0",
-         ($persistent ? ("--button=Deny always...:6") : ()),
-         ($persistent ? ("--button=Allow always...:8") : ()),
-         "--button=Allow once:4",
-         (map { ("--field=$_:LBL", "") } @details),
-         @view_fields,
-         "--field=Denial reason (optional)", $message,
-      );
-      return unless defined $status;
-      return { decision => "deny-once" } unless grep $_ == $status, 0, 2, 4, 6, 8;
-      $message = (split /\x1f/, $output, -1)[@details + @view_fields / 2];
-      die "Missing permission message field\n" unless defined $message;
-      $message =~ s/\r?\n\z//;
-
-      my $choice = {
-         0 => "deny-once",
-         4 => "allow-once",
-         6 => "deny-always",
-         8 => "allow-always",
-         2 => $message =~ /\S/ ? "deny-once" : "allow-once",
-      }->{$status};
-      if ($choice =~ /-always\z/) {
-         my $answer = rule_dialog ($choice, $message);
-         next if $answer->{decision} eq "back";
-         return $answer;
-      }
-      return {
-         decision => $choice,
-         ($choice eq "deny-once" && length $message ? (message => $message) : ()),
-         ($choice eq "allow-once" ? (sandbox_grants => [@{$request->{sandbox_grants}}]) : ()),
-      };
-   }
-}
-
-sub terminal {
-   open my $tty, "+<", "/dev/tty" or return { decision => "deny-once" };
-   binmode $tty, ":encoding(UTF-8)";
-   select ((select ($tty), $| = 1)[0]);
-
-   my $ask = sub {
-      print {$tty} $_[0] or die "Permission terminal: $!\n";
-      my $answer = <$tty>;
-      $answer =~ s/\s+\z// if defined $answer;
-      $answer
-   };
-
-   my $message = "";
-   my $rule = sub {
-      my ($choice) = @_;
-
-      print {$tty} "Denial reason: ", (length $message ? $message : "(none)"), "\n"
-         if $choice eq "deny-always";
-      return { decision => "back" } if (($ask->("Configure future rule [Enter=continue, b=back]: ") // "b") eq "b");
-      my %answer = (decision => $choice,
-         ($choice eq "deny-always" && length $message ? (message => $message) : ()));
-      if ($choice eq "allow-always") {
-         print {$tty} "Available grants: ", join (", ", @{$request->{sandbox_grant_choices}}), "\n";
-         my $caps = $ask->("Allowed grants [" . (join ",", @{$request->{sandbox_grants}}) . "]: ");
-         return { decision => "deny-once" } unless defined $caps;
-         $answer{sandbox_grants} = [length $caps
-            ? ($caps eq "-" ? () : split /\s*,\s*/, $caps, -1)
-            : @{$request->{sandbox_grants}}];
-      }
-      for my $name (@selectable_dimensions) {
-         my $dim = $dimensions->{$name};
-         print {$tty} "$dim->{label} scope:\n",
-            map { ($_ + 1) . ": " . $json->encode ($dim->{choices}[$_]{label}) . "\n" }
-               0 .. $#{$dim->{choices}};
-         my ($default) = map $_ + 1, grep {
-            $dim->{choices}[$_]{id} eq ($dim->{default} // $dim->{choices}[0]{id})
-         } 0 .. $#{$dim->{choices}};
-         my $index = $ask->("$dim->{label} scope [$default]: ");
-         return { decision => "deny-once" } unless defined $index;
-         $index = $default unless length $index;
-         die "Invalid dimension scope\n" unless $index =~ /\A[1-9][0-9]*\z/ && $index <= @{$dim->{choices}};
-         $answer{scopes}{$name} = $dim->{choices}[$index - 1]{id};
-      }
-      if ($choice eq "deny-always" && @deny_paths) {
-         print {$tty} map { ($_ + 1) . ": " . $json->encode ($deny_paths[$_]) . "\n" }
-            0 .. $#deny_paths;
-         print {$tty} (@deny_paths + 1) . ": All paths\n";
-         my $index = $ask->("Deny file scope [1]: ");
-         return { decision => "deny-once" } unless defined $index;
-         $index = 1 unless length $index;
-         die "Invalid deny file scope\n" unless $index =~ /\A[1-9][0-9]*\z/
-            && $index <= @deny_paths + 1;
-         $answer{path} = $index <= @deny_paths ? $deny_paths[$index - 1] : undef;
-      }
-      my $lifetime = $ask->("Rule lifetime [" . (join ", ", map {
-         ($_ + 1) . "=" . $lifetimes[$_][1]
-      } 0 .. $#lifetimes) . "; default " . ($lifetime_default + 1) . "]: ");
-      return { decision => "deny-once" } unless defined $lifetime;
-      $lifetime = $lifetime_default + 1 unless length $lifetime;
-      $lifetime =~ /\A[1-9][0-9]*\z/ && $lifetime <= @lifetimes or die "Invalid rule lifetime\n";
-      $answer{lifetime} = $lifetimes[$lifetime - 1][0];
-
-      \%answer
-   };
-
-   print {$tty} "\n\n******** MCP PERMISSION REQUIRED ********\n\n",
-      AnyEvent::MCP::Permissions::Ask::message ($request),
-      "\n\nThis is an approval prompt. No decision has been made.\n";
-
-   while (1) {
-      print {$tty} "\nDenial reason: ", (length $message ? $message : "(none)"), "\n",
-         "  m  edit denial reason\n",
-         "  o  allow once       d  deny once (default)\n",
-         ($persistent ? "  a  allow always...  n  deny always...\n" : "");
-      my $choice = $ask->("Choice [d]: ");
-      return { decision => "deny-once" } unless defined $choice;
-      $choice = "d" unless length $choice;
-
-      if ($choice eq "m") {
-         my $text = $ask->("Denial reason (Enter clears): ");
-         return { decision => "deny-once" } unless defined $text;
-         $message = $text;
-         next;
-      }
-
-      next unless exists $decisions{$choice};
-      next if !$persistent && $choice =~ /[na]/;
-      my $decision = $decisions{$choice};
-      if ($decision =~ /-always\z/) {
-         my $answer = $rule->($decision);
-         next if $answer->{decision} eq "back";
-         return $answer;
-      }
-      return {
-         decision => $decision,
-         ($choice eq "d" && length $message ? (message => $message) : ()),
-         ($choice eq "o" ? (sandbox_grants => [@{$request->{sandbox_grants}}]) : ()),
-      };
-   }
-}
 
 sub form_dialog {
    my $stage = "choice";
    my $previous = {};
    while (1) {
       $form_job = AnyEvent::MCP::Helper->new (
-         helper => $tty_only || $yad_only
-            ? ["anyevent-mcp-form-elicitation", $tty_only ? "--tty" : "--yad"]
+         helper => @modes
+            ? ["anyevent-mcp-form-elicitation", "--$modes[0]"]
             : $ENV{PERL_ANYEVENT_MCP_ELICITATION_HELPER} || "anyevent-mcp-form-elicitation",
       );
       my $cv = AE::cv;
@@ -675,12 +301,10 @@ sub form_dialog {
 }
 
 my $decision = eval {
-   my $answer = $form ? form_dialog : $tty_only ? terminal : graphical;
-   $answer = $yad_only ? { decision => "deny-once" } : terminal unless $answer;
-   $answer
+   $form ? form_dialog : AnyEvent::MCP::Permissions::Dialog::prompt ($ui, $request)
 };
 if ($@) {
    print STDERR "Permission prompt failed; denied: $@";
    $decision = { decision => "deny-once" };
 }
-print JSON::XS::encode_json ($decision), "\n";
+print AnyEvent::MCP::encode_json ($decision), "\n";

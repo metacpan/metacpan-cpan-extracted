@@ -1,0 +1,76 @@
+{
+   "abstract" : "native vectorized Rmath bindings with R-compatible random streams",
+   "author" : [
+      "Dr Suman Khanal"
+   ],
+   "dynamic_config" : 0,
+   "generated_by" : "Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150013",
+   "license" : [
+      "gpl_2"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Math-Rmath",
+   "no_index" : {
+      "directory" : [
+         "docs",
+         "examples",
+         "inc",
+         "maint",
+         "t",
+         "vendor"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::ParseXS" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "6.64"
+         }
+      },
+      "develop" : {
+         "requires" : {
+            "Dist::Zilla" : "6",
+            "Dist::Zilla::Plugin::MakeMaker::Custom" : "0",
+            "Dist::Zilla::Plugin::VersionFromModule" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Exporter" : "0",
+            "Scalar::Util" : "0",
+            "perl" : "5.036"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Archive::Tar" : "0",
+            "CPAN::Meta" : "0",
+            "Digest::SHA" : "0",
+            "ExtUtils::CBuilder" : "0",
+            "ExtUtils::ParseXS" : "0",
+            "File::Copy" : "0",
+            "File::Temp" : "0",
+            "Getopt::Long" : "0",
+            "IO::Zlib" : "0",
+            "IPC::Open3" : "0",
+            "JSON::PP" : "0",
+            "Pod::Simple" : "0",
+            "Test::More" : "0",
+            "version" : "0"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "version" : "0.80",
+   "x_generated_by_perl" : "v5.42.3",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.43",
+   "x_spdx_expression" : "GPL-2.0-only"
+}
+

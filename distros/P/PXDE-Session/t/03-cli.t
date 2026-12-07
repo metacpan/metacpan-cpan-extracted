@@ -1,0 +1,54 @@
+use v5.36;
+use Test::More;
+use File::Temp qw(tempdir);
+use JSON::PP ();
+my $dir = tempdir(CLEANUP => 1);
+local $ENV{XDG_CONFIG_HOME} = $dir;
+local $ENV{DISPLAY};
+delete $ENV{DISPLAY};
+my $path = "$dir/config.json";
+my $marker = "$dir/ran";
+open my $fh, '>', $path or die $!;
+print {$fh} JSON::PP->new->encode({window_manager => [
+    $^X, '-e', 'open my $f, ">", $ARGV[0] or die $!; close $f; exit 3', $marker
+]});
+close $fh or die $!;
+sub cli (@args) {
+    open my $out, '-|', $^X, '-Ilib', 'bin/pxde-session', @args or die $!;
+    local $/;
+    my $text = <$out>;
+    close $out;
+    return ($? >> 8, $text // '');
+}
+my ($code, $text) = cli('--config', $path);
+is($code, 0, 'check by default');
+ok(JSON::PP->new->decode($text)->{window_manager}, 'prints JSON');
+ok(!-e $marker, 'check did not spawn');
+($code, $text) = cli('--run');
+is($code, 2, 'run needs explicit config');
+($code, $text) = cli('--config', $path, '--run');
+is($code, 3, 'returns mock exit status');
+ok(-e $marker, 'mock ran');
+($code, $text) = cli('--version');
+like($text, qr/0\.001/, 'version');
+($code, $text) = cli('--session', '--check');
+is($code, 0, 'preview desktop defaults without a display');
+my $desktop = JSON::PP->new->decode($text);
+is($desktop->{x11}, 1, 'login enables X11');
+is_deeply($desktop->{service_command}, ['pxde-service'], 'login enables service');
+is($desktop->{components}[0]{name}, 'panel', 'login enables panel');
+is($desktop->{components}[0]{restart_limit}, 3, 'login enables panel recovery');
+is($desktop->{autostart}, 1, 'login enables autostart');
+($code, $text) = cli('--session', '--config', $path, '--check');
+is($code, 0, 'preview custom login configuration');
+$desktop = JSON::PP->new->decode($text);
+is($desktop->{window_manager}[0], $^X, 'file overrides login default');
+is($desktop->{x11}, 1, 'unspecified setting inherits login default');
+($code, $text) = cli('--session');
+is($code, 2, 'login requires display');
+open my $disabled, '>', $path or die $!;
+print {$disabled} '{"x11":0}';
+close $disabled;
+($code, $text) = cli('--session', '--config', $path, '--check');
+is($code, 2, 'login cannot disable X11');
+done_testing;

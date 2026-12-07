@@ -1,5 +1,9 @@
 Revision history for Google::gRPC
 
+0.112  2026-12-07
+        - Switch license to the same terms as Perl itself (perl_5) and sync inline POD VERSION/LICENSE headers.
+        - Rewrite README.md with accurate HTTP/2 engine prerequisites and quick-start installation instructions, and add Debian/Ubuntu/Rocky verification Dockerfiles.
+
 0.111  2026-12-01
         - Harden Server initial frame loop against malformed-client exceptions; add protocol resilience tests.
 

@@ -1,0 +1,24 @@
+LICENSE
+MANIFEST
+Makefile.PL
+README.md
+lib/PXDE/X11.pm
+examples/watch-desktop.pl
+t/00-load.t
+t/05-icon.t
+t/10-monitor.t
+examples/desktop-control.pl
+t/20-control.t
+lib/PXDE/X11/Client.pm
+lib/PXDE/X11/IPC.pm
+lib/PXDE/X11/Worker.pm
+examples/watch-worker.pl
+t/30-worker.t
+Changes
+MANIFEST.SKIP
+t/PXDETestServer.pm
+xt/worker-stress.t
+SECURITY.md
+CONTRIBUTING.md
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

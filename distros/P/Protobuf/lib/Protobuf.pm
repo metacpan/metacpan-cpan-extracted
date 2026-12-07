@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use Log::Any qw($log);
 
-our $VERSION = '0.142';
+our $VERSION = '0.145';
 
 our $HAS_XS;
 {
@@ -86,7 +86,7 @@ Protobuf - High-performance Google Protocol Buffers for Perl backed by Google's 
 
 =head1 VERSION
 
-Version 0.142
+Version 0.145
 
 =head1 SYNOPSIS
 
@@ -297,7 +297,7 @@ C.J. Collier E<lt>cjac@google.comE<gt>
 
 Copyright (c) 2026 Google LLC and contributors.
 
-This distribution is licensed under the Apache License, Version 2.0 (vendored
+This distribution is free software; you can redistribute it and/or modify it under the same terms as Perl itself (vendored
 C<upb> components are licensed under the BSD 3-Clause License).
 
 =cut

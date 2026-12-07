@@ -27,14 +27,14 @@
       },
       "configure" : {
          "requires" : {
-            "Alien::RmlUi" : "0.02",
+            "Alien::RmlUi" : "0.04",
             "Alien::SDL3::Native" : "0.01",
             "ExtUtils::MakeMaker" : "7.12"
          }
       },
       "runtime" : {
          "requires" : {
-            "Alien::RmlUi" : "0.02",
+            "Alien::RmlUi" : "0.04",
             "Alien::SDL3::Native" : "0.01",
             "perl" : "5.016"
          }
@@ -58,6 +58,6 @@
          "web" : "https://github.com/haxmeister/perl-RmlUi"
       }
    },
-   "version" : "0.05",
+   "version" : "0.06",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

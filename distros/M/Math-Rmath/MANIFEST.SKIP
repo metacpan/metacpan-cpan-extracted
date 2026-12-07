@@ -1,0 +1,13 @@
+^blib/
+^build/
+^Makefile(?:\.old)?$
+^MYMETA\.
+^Rmath\.(?:c|o|bs|xsc)$
+^pm_to_blib$
+^Math-Rmath-[^/]+(?:\.tar\.gz|/)
+^\.git(?:/|$)
+\.bak$
+^core(?:\.\d+)?$
+^\.build/
+^_build/
+^\.dzil/

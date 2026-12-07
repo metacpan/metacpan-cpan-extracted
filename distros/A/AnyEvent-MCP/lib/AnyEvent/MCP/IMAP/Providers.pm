@@ -1,8 +1,8 @@
 package AnyEvent::MCP::IMAP::Providers;
 
 use common::sense;
+use AnyEvent::MCP ();
 use HTTP::Tiny ();
-use JSON::XS ();
 
 my $oauth_source = "https://raw.githubusercontent.com/mozilla/releases-comm-central/master/mailnews/base/src/OAuth2Providers.sys.mjs";
 my $ispdb = "https://autoconfig.thunderbird.net/";
@@ -24,7 +24,7 @@ sub download {
 
 sub parse_index {
    my ($json) = @_;
-   my $domains = JSON::XS::decode_json ($json);
+   my $domains = AnyEvent::MCP::decode_json ($json);
    ref $domains eq "ARRAY" or die "Invalid Thunderbird ISPDB index\n";
    [grep !ref && valid_domain ($_) && !/\.test\z/, @$domains]
 }

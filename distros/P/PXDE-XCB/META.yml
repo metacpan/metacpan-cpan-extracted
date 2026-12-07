@@ -1,0 +1,28 @@
+---
+abstract: 'Small native XCB binding for PXDE'
+author:
+  - 'Joshua S. Day'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  Test::More: '0.98'
+configure_requires:
+  ExtUtils::CBuilder: '0'
+  ExtUtils::MakeMaker: '6.64'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015'
+license: mit
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: PXDE-XCB
+no_index:
+  directory:
+    - t
+    - inc
+requires:
+  perl: '5.020'
+resources:
+  bugtracker: https://github.com/haxmeister/perl-PXDE-XCB/issues
+  repository: https://github.com/haxmeister/perl-PXDE-XCB.git
+version: '0.002'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

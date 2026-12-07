@@ -1,5 +1,13 @@
 Revision history for Linux::Event::WebSocket
 
+0.004  2026-12-06
+
+    - Add a root LICENSE file and main-module license POD matching the
+      existing Perl 5 license metadata; preserve the vendored MIT license.
+    - Add security reporting and contribution guidelines.
+    - Include the new documents in release archives and check them in CI.
+    - No runtime, public API, or dependency changes.
+
 0.003  2026-10-27
 
     - Restore compatibility with Linux::Event::HTTP 0.004 by removing

@@ -15,6 +15,8 @@ use Praxo::Plugin ();
 use Praxo::Runtime ();
 use Praxo::Middleware ();
 use Praxo::Agent ();
+use Praxo::Core ();
+use File::Copy qw(copy);
 
 my $ROOT = File::Spec->rel2abs(File::Spec->catdir($FindBin::Bin, '..', '..', '..'));
 
@@ -387,10 +389,47 @@ sub read_text {
     return $text;
 }
 
+sub contract_vectors {
+    my ($root) = @_;
+    my $spec = File::Spec->catdir($root, 'spec');
+    my $catalog = Praxo::Json::parse(read_text(File::Spec->catfile($spec, 'contract-versions.json')));
+    die "unsupported contract catalog schema\n" unless ($catalog->{schema} // 0) == 1;
+    my $versions = $catalog->{versions};
+    die "missing contract versions\n" unless ref($versions) eq 'HASH';
+    my $active_version = read_text(File::Spec->catfile($spec, 'SPEC_VERSION'));
+    $active_version =~ s/^\s+|\s+$//g;
+    my @active = grep { ($versions->{$_}{status} // '') eq 'active' } keys %$versions;
+    die "contract catalog does not match SPEC_VERSION\n"
+        unless @active == 1 && $active[0] eq $active_version;
+    my $version = Praxo::Core::spec_version();
+    my $entry = $versions->{$version};
+    die "SDK contract is not active or supported\n"
+        unless ref($entry) eq 'HASH' && ($entry->{status} // '') =~ /\A(?:active|supported)\z/;
+    my $directory = $entry->{vectors};
+    die "missing contract vector directory\n"
+        unless defined $directory && length $directory;
+    my $base = File::Spec->rel2abs($spec);
+    my $vectors = File::Spec->rel2abs(File::Spec->catdir($spec, $directory));
+    die "invalid contract vector directory\n"
+        unless $vectors eq $base || $vectors =~ /\A\Q$base\E[\/\\]/;
+    die "invalid contract vector directory\n" unless -d $vectors;
+    return $vectors;
+}
+
+sub write_text {
+    my ($path, $text) = @_;
+    open my $fh, '>:raw', $path or die "write $path: $!\n";
+    print $fh $text;
+    close $fh;
+}
+
 sub run_all {
-    my $version = read_text(File::Spec->catfile($ROOT, 'spec', 'SPEC_VERSION'));
-    $version =~ s/^\s+|\s+$//g;
-    my @files = sort glob(File::Spec->catfile($ROOT, 'spec', 'vectors', '*.json'));
+    my ($root) = @_;
+    $root //= $ROOT;
+    my $version = Praxo::Core::spec_version();
+    my $vectors_dir = eval { contract_vectors($root) };
+    return ("contract: $@") if $@;
+    my @files = sort glob(File::Spec->catfile($vectors_dir, '*.json'));
     my @required = qw(
         agent-loop checkpoint context event jsonschema memory middleware plugin
         policy stream toolcall
@@ -406,6 +445,10 @@ sub run_all {
             next;
         }
         my $group = Praxo::Json::string($file, 'group') // '';
+        if (!grep { $_ eq $group } @required) {
+            push @failures, "$name: unknown vector group";
+            next;
+        }
         $groups{$group} = 1;
         push @failures, "$name: specVersion mismatch"
             unless (Praxo::Json::string($file, 'specVersion') // '') eq $version;
@@ -428,6 +471,70 @@ sub run_all {
     return @failures;
 }
 
+sub test_contract_selection {
+    my $work = File::Temp::tempdir(CLEANUP => 1);
+    my $spec = File::Spec->catdir($work, 'spec');
+    make_path(File::Spec->catdir($spec, 'vectors'));
+    my @missing = run_all($work);
+    check(@missing, 'missing catalog accepted');
+    my $source = contract_vectors($ROOT);
+    for my $file (glob(File::Spec->catfile($source, '*.json'))) {
+        my ($name) = $file =~ m{([^/\\]+)$};
+        copy($file, File::Spec->catfile($spec, 'vectors', $name)) or die "copy $name: $!\n";
+    }
+    my $sdk = Praxo::Core::spec_version();
+    my $other = $sdk eq '0.2.0' ? '0.3.0' : '0.2.0';
+    write_text(File::Spec->catfile($spec, 'SPEC_VERSION'), $other);
+    my $catalog = {
+        schema => 1,
+        versions => {
+            $other => { status => 'active', vectors => 'new-vectors' },
+            $sdk => { status => 'supported', vectors => 'vectors' },
+        },
+    };
+    my $catalog_path = File::Spec->catfile($spec, 'contract-versions.json');
+    write_text($catalog_path, Praxo::Json::stringify($catalog));
+    my @accepted = run_all($work);
+    check(!@accepted, 'SDK followed bound version, not global active version');
+    my $fixture = File::Spec->catfile($spec, 'vectors', 'toolcall.json');
+    my $original = Praxo::Json::parse(read_text($fixture));
+    my %mutations = (
+        version => sub { $_[0]->{specVersion} = '9.0.0' },
+        unknown => sub { $_[0]->{group} = 'unknown' },
+        empty => sub { $_[0]->{vectors} = [] },
+        duplicate => sub { push @{ $_[0]->{vectors} }, $_[0]->{vectors}[0] },
+    );
+    for my $name (sort keys %mutations) {
+        my $data = Praxo::Json::parse(Praxo::Json::stringify($original));
+        $mutations{$name}->($data);
+        write_text($fixture, Praxo::Json::stringify($data));
+        my @failures = run_all($work);
+        check(@failures, "accepted mutation: $name");
+    }
+    unlink $fixture;
+    my @missing_group = run_all($work);
+    check(grep { /^missing required vector group:/ } @missing_group, 'missing group accepted');
+    for my $entry (undef, { status => 'proposed' },
+        { status => 'supported', vectors => '' },
+        { status => 'supported', vectors => '..' }) {
+        if (defined $entry) {
+            $catalog->{versions}{$sdk} = $entry;
+        } else {
+            delete $catalog->{versions}{$sdk};
+        }
+        write_text($catalog_path, Praxo::Json::stringify($catalog));
+        my @failures = run_all($work);
+        check(@failures && $failures[0] =~ /\Acontract:/, 'invalid contract accepted');
+    }
+    $catalog->{versions}{$sdk} = { status => 'supported', vectors => 'vectors' };
+    write_text($catalog_path, Praxo::Json::stringify($catalog));
+    write_text(File::Spec->catfile($spec, 'SPEC_VERSION'), '9.0.0');
+    my @mismatch = run_all($work);
+    check(@mismatch && $mismatch[0] =~ /\Acontract:/, 'catalog mismatch accepted');
+    print "contract selection self-tests passed\n";
+}
+
+test_contract_selection();
 my @failures = run_all();
 if (!@failures) {
     print "all spec vectors passed\n";

@@ -31,6 +31,12 @@ lib/Data/TagDB/WeakBaseObject.pm
 lib/Data/TagDB/WellKnown.pm
 t/01_load.t
 t/02_tempdb.t
+t/03_get_tag.t
+t/09_misc.t
 t/10_cache.t
 t/11_master_cache.t
+t/20_factory.t
+t/30_tag.t
+t/40_iterator.t
+t/50_exporter.t
 xt/author/pod-syntax.t

@@ -185,7 +185,7 @@ The following shared switch has HTTP-permission-specific behavior.
 =item --ask MODE
 
 Select permission prompt handling: C<helper> (default) uses the local
-permission helper; C<tty> or C<yad> selects only that interface;
+permission helper; C<tty>, C<tk>, C<ansi> or C<xterm-ansi> selects only that interface;
 C<mcp> forwards prompts to the MCP client; C<auto> uses client forms
 when advertised, otherwise the local helper; C<none> denies unmatched
 permission checks without prompting.
@@ -195,10 +195,10 @@ permission checks without prompting.
 =cut
 
 use common::sense;
+use Types::Serialiser ();
 
 use MIME::Base64 ();
 use Encode ();
-use JSON::XS ();
 
 use AnyEvent::HTTP ();
 use AnyEvent::MCP ();
@@ -331,7 +331,7 @@ mcp_tool request => "HTTP request. Method and URL permissions. Follows redirects
    {
       type => "object",
       required => ["url"],
-      additionalProperties => JSON::XS::false,
+      additionalProperties => \0,
       properties => {
          url         => { type => "string", minLength => 1 },
          method      => { type => "string", default => "GET" },
@@ -341,7 +341,7 @@ mcp_tool request => "HTTP request. Method and URL permissions. Follows redirects
          cookie_jar  => { type => "object", description => "AnyEvent::HTTP cookie jar returned by an earlier call" },
          timeout     => { type => "number", minimum => 1, maximum => 300, default => 30 },
          recurse     => { type => "integer", minimum => 0, default => 10, description => "Redirect recursion limit; 0 disables redirects" },
-         verify_tls  => { type => "boolean", default => JSON::XS::true },
+         verify_tls  => { type => "boolean", default => \1 },
          max_bytes   => { type => "integer", minimum => 1, maximum => 2097152, default => 65536 },
          response_headers => { type => "string", default => $default_response_headers,
             description => "Case-insensitive Perl regex selecting response header names; empty matches all." },
@@ -350,7 +350,7 @@ mcp_tool request => "HTTP request. Method and URL permissions. Follows redirects
          substitute  => {
             type => "object",
             required => ["pattern", "replacement"],
-            additionalProperties => JSON::XS::false,
+            additionalProperties => \0,
             properties => {
                pattern     => { type => "string", maxLength => 512 },
                replacement => { type => "string", maxLength => 512 },
@@ -366,7 +366,7 @@ mcp_tool request => "HTTP request. Method and URL permissions. Follows redirects
          or die "Invalid HTTP method\n";
       exists $args->{body} && exists $args->{body_base64}
          and die "Specify body or body_base64, not both\n";
-      !exists $args->{verify_tls} || JSON::XS::is_bool ($args->{verify_tls})
+      !exists $args->{verify_tls} || Types::Serialiser::is_bool ($args->{verify_tls})
          or die "Invalid verify_tls\n";
       my ($url, $scopes) = url_scopes ($args->{url});
 
@@ -454,7 +454,7 @@ mcp_tool request => "HTTP request. Method and URL permissions. Follows redirects
                headers        => { map +($_ => $hdr->{$_}), grep /^[a-z]/ && /$header_regex/, keys %$hdr },
                ($hdr->{URL} ne $url ? (url => $hdr->{URL}) : ()),
                captured_bytes => length $body,
-               truncated      => $truncated ? JSON::XS::true : JSON::XS::false,
+               truncated      => $truncated ? \1 : \0,
                (defined $jar ? (cookie_jar => $jar) : ()),
             );
 
@@ -465,7 +465,7 @@ mcp_tool request => "HTTP request. Method and URL permissions. Follows redirects
                   $text = filter_text ($text, $args);
                   if (length $text > $limit) {
                      $text = substr $text, 0, $limit;
-                     $result{truncated} = JSON::XS::true;
+                     $result{truncated} = \1;
                   }
                   $result{body} = $text;
                } elsif (defined $args->{grep} || defined $args->{regex} || defined $args->{substitute}) {

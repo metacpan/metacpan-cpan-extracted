@@ -3,7 +3,7 @@ package Google::gRPC;
 use strict;
 use warnings;
 
-our $VERSION = '0.111';
+our $VERSION = '0.112';
 
 1;
 
@@ -17,7 +17,7 @@ Google::gRPC - High-performance gRPC client library for Perl over HTTP/2
 
 =head1 VERSION
 
-Version 0.111
+Version 0.112
 
 =head1 SYNOPSIS
 

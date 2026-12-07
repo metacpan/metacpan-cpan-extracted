@@ -1,5 +1,17 @@
 Revision history for Alien-nghttp3
 
+0.02  2026-12-06
+    - Install bundled nghttp3 into explicit lib and include directories
+      so Alien::Build can gather its pkg-config metadata on lib64 systems.
+    - Check installed headers, pkg-config files and gathered metadata before
+      accepting an installation.
+    - Exercise bundled and system installations in Fedora CI.
+    - Address the missing native metadata and header failures reported by
+      CPAN Testers (625ee1c4-c585-11f1-9d8c-7ef06d8775ea,
+      aed9c050-c585-11f1-9d8c-7ef06d8775ea,
+      8abc0340-c585-11f1-9d8c-7ef06d8775ea).
+    - Keep nghttp3 1.18.0 and existing native API and dependencies.
+
 0.01  2026-10-02
     - Initial release.
     - Use a system libnghttp3 1.18.0 or newer when available.

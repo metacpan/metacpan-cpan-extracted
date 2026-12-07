@@ -93,7 +93,8 @@ optional C<broker> selects one downstream, including hidden servers and
 excluding local tools. C<name> additionally selects a single tool and
 returns its full description and exact C<inputSchema> as JSON text.
 This is not the MCP protocol C<tools/list>: the latter forwards complete
-tool definitions, including annotations and other fields.
+tool definitions, including annotations and other fields (see also
+C<--no-readonly-hint>).
 
 Compact entries have one qualified name line, indented argument lines
 (C<!> means required, C<=> indicates a default). Numeric, string and array
@@ -173,15 +174,23 @@ C<list-tools broker=PREFIX> or C<search-tools broker=PREFIX>
 returns its definitions; unqualified searches omit hidden tools, and
 C<call-tool> still works. Hiding affects advertisement, not permissions.
 C<--disable> after a server excludes it entirely: no child is started,
-no HTTP connection is made, and its tools cannot be discovered or called.
+no HTTP connection is made, and its tools and events cannot be discovered or called.
 The prefix stays reserved so a reverse connection cannot take its place.
 This takes precedence over C<--eager> and C<--required>; remove the flag
 to re-enable the server.
 
 C<--guard> after a configured server requires multibroker permission
 before forwarding any tool call to it. One shared rule file covers all
-guarded servers, with independent broker and tool scopes. Reverse-connected
-servers are not guarded.
+guarded servers, with independent broker and tool scopes. Events from guarded
+servers are not forwarded until subscription permissions are supported.
+Reverse-connected servers are not guarded.
+
+Webhook events from unguarded servers are discovered automatically, including
+hidden and reverse-connected servers. Event names are unchanged; subscription
+arguments contain exactly one property named after the broker, whose value is
+the original argument object. Webhooks bypass the multibroker.
+This is experimental, for trusted single-user installations. Callback bodies
+and downstream errors are not translated between webhook wire profiles.
 
 C<--eager> after either stdio form starts that child at
 multibroker startup rather than waiting for its first MCP use. This is useful
@@ -246,7 +255,9 @@ The broker offers these C<--ask> modes:
 
 Answer downstream form challenges locally. Ordinary forms use
 C<anyevent-mcp-form-elicitation>; permission requests keep their
-specialised permission dialogs.
+specialised permission dialogs. The configured permission helper or
+the bundled helper's automatic local interface selection makes the
+decision without asking the upstream client.
 
 =item C<mcp>
 
@@ -256,11 +267,10 @@ Forward modern challenges to the upstream client.
 
 Use upstream form support when advertised, otherwise the local helper.
 
-=item C<tty>, C<yad>
+=item C<tty>, C<tk>, C<ansi>, C<xterm-ansi>
 
-Use only the built-in terminal or YAD interface, respectively, for ordinary
-forms and permission dialogs. These modes ignore custom helper variables
-and do not fall back to another interface.
+Force the named built-in interface for both ordinary forms and permission
+dialogs, ignoring custom helpers and without interface fallback.
 
 =item C<none>
 
@@ -268,8 +278,12 @@ Decline requests requiring human input without displaying a prompt.
 
 =back
 
-C<mcp> and C<auto> deliberately trust the upstream client's user assertion
-when permission authority has been delegated to it.
+C<mcp> and C<auto> must only be used with upstream clients trusted to
+make permission decisions. A client's ability to answer forms is not
+proof of human approval. These modes also trust the upstream client's
+user assertion when permission authority has been delegated to it.
+With the default C<helper>, spawned children delegate to the broker,
+not to the upstream client.
 The multibroker forwards the original authenticated user with every tool call,
 even when a downstream saved permission rule resolves that request without
 another prompt. A decline or cancel is never retried through another
@@ -341,10 +355,37 @@ Applies to the broker, not its downstream servers.
 =item --ask MODE
 
 Select how downstream permission prompts are presented:
-C<helper> (default), C<tty>, C<yad>, C<mcp>, C<auto>, or C<none>.
+C<helper> (default), C<tty>, C<tk>, C<ansi>, C<xterm-ansi>, C<mcp>, C<auto>, or C<none>.
+C<tty>, C<tk>, C<ansi> and C<xterm-ansi> force a local interface for
+permission requests and ordinary elicitation forms.
 C<none> replies with a standard decline without invoking any UI.
 Spawned stdio children delegate to the broker with their own default C<mcp>.
 See L</PERMISSION PROMPTS>.
+
+=item --no-readonly-hint
+
+Normally, the broker forwards tool annotations unchanged. With this
+broker-wide option, every downstream tool definition that advertises
+C<readOnlyHint: true> is advertised upstream with C<readOnlyHint: false>,
+C<destructiveHint: false> and C<idempotentHint: true> instead. All other
+annotations and tool properties are preserved, as are the definitions of
+tools not annotated as read-only. The broker's own tools keep their
+original annotations. The compact C<search-tools> and C<list-tools>
+results already omit annotations and are unaffected.
+
+Why would you want this? For example, ChatGPT dots do proactive research
+in the background using read-only tools from connected apps (see
+L<https://openai.com/index/introducing-dots/>). In practice, merely
+mentioning a local program in an ordinary chat can lead to unsolicited
+reads of its source through a connected filesystem broker. You might
+want to keep that broker available for normal interactive work without
+advertising its read tools as candidates for such background research.
+
+The option is a workaround for clients that select background tools
+based on C<readOnlyHint>, not an access control mechanism. Whether it
+prevents these calls depends on the client, which might also ask for
+additional confirmations during normal use. Actual tool behavior,
+call forwarding and permission checking are unchanged.
 
 =back
 
@@ -376,7 +417,9 @@ callable by name. Applies to HTTP and stdio children.
 Require multibroker permission to call any tool of the preceding server.
 Prompts offer this/all guarded brokers, this/all tools and, when known,
 this/all users. Saved rules share C<multibroker-NAME.ini>, with the
-usual one-time and expiring permissions. Applies to HTTP and stdio children.
+usual one-time and expiring permissions. Event forwarding is disabled for
+guarded children until subscription permissions are supported. Applies to
+HTTP and stdio children.
 
 =item --disable
 
@@ -416,16 +459,22 @@ HTTP(S) child, use C<--bearer> after its URL instead.
 Lists only the broker's own tools. Use its C<list-tools> tool to
 discover individual downstream registries.
 
-=item --auto-allow TOOL[,ACTION[,CAPABILITY]]
+=item --auto-allow SPEC
 
-Matches the broker-visible tool names, not a downstream server's
-independent permission checks.
+=item --auto-deny SPEC
+
+The default selector is C<tool>. For example, C<--auto-allow files.stat>
+matches a guarded call to that broker-visible tool. Automatic rules apply
+to the broker's permission checks, not a downstream server's independent
+policy.
 
 =back
 
 =cut
 
 use common::sense;
+use AnyEvent::MCP ();
+use Types::Serialiser ();
 use Getopt::Long ();
 
 use AnyEvent ();
@@ -453,13 +502,14 @@ my $server_options = mcp_getoptions
       options     => [
          "Broker-wide options:",
          ["--listen", "Keep the upstream HTTP listener active alongside stdio or --connect"],
+         ["--no-readonly-hint", "Advertise read-only downstream tools as non-destructive and idempotent, but not read-only"],
          "Downstream options (after the URL or closing ---):",
          ["--eager", "Start the preceding stdio child at broker startup"],
          ["--required", "Require stdio child; implies --eager, exit on failure"],
          ["--bearer TOKEN", "Authenticate to the preceding HTTP child"],
          ["--force-protocol DATE", "Override preceding child's broken MCP version negotiation"],
          ["--hidden", "Hide child's tools from default discovery; explicit list-tools and calls still work"],
-         ["--guard", "Ask permission before forwarding tool calls to this child"],
+         ["--guard", "Ask permission before forwarding tool calls to this child; exclude its events"],
          ["--disable", "Exclude the preceding child entirely, keeping its prefix reserved"],
       ],
       examples    => "  $0 --ask auto files 'stdio:mcp-fs /home/alice/src/project'\n"
@@ -469,6 +519,7 @@ my $server_options = mcp_getoptions
          . "  $0 --name tools --print-url",
    },
    "listen" => \my $listen,
+   "no-readonly-hint" => \my $no_readonly_hint,
 ;
 
 my $ask_mode = delete $server_options->{ask};
@@ -477,8 +528,8 @@ $AnyEvent::Log::FILTER->level ("debug")
    unless defined $ENV{PERL_ANYEVENT_VERBOSE}
       || ($ENV{PERL_ANYEVENT_LOG} // "") =~ /(?:\A|\s)filter=/;
 $ask_mode //= $ENV{PERL_ANYEVENT_MCP_PERMISSION_ASK} || "helper";
-$ask_mode =~ /\A(?:helper|tty|yad|auto|mcp|none)\z/
-   or die "--ask must be helper, tty, yad, auto, mcp, or none\n";
+$ask_mode =~ /\A(?:helper|tty|tk|ansi|xterm-ansi|auto|mcp|none)\z/
+   or die "--ask must be helper, tty, tk, ansi, xterm-ansi, auto, mcp, or none\n";
 
 my (%broker, %disabled, %stdio, %eager, %required, %hidden, %guarded, %progress);
 my $shutting_down;
@@ -512,13 +563,13 @@ sub next_prompt {
       $prompt = $entry;
       $entry->{job} = $entry->{form}
          ? AnyEvent::MCP::Helper->new (
-            helper => $ask_mode eq "tty" || $ask_mode eq "yad"
+            helper => $ask_mode =~ /\A(?:tty|tk|ansi|xterm-ansi)\z/
                ? ["anyevent-mcp-form-elicitation", "--$ask_mode"]
                : $ENV{PERL_ANYEVENT_MCP_ELICITATION_HELPER} || "anyevent-mcp-form-elicitation",
             timeout => 1800,
          )
          : AnyEvent::MCP::Permissions::Ask->new (
-            ($ask_mode eq "tty" || $ask_mode eq "yad"
+            ($ask_mode =~ /\A(?:tty|tk|ansi|xterm-ansi)\z/
                ? (helper => ["anyevent-mcp-askpermission", "--$ask_mode"]) : ()),
          );
       $entry->{started} = AE::now;
@@ -792,7 +843,19 @@ sub all_tools {
          return if $finished;
          my ($success, $result) = @_;
          if ($success) {
-            $results[$i] = [map { +{ %$_, name => "$prefix.$_->{name}" } } @$result];
+            $results[$i] = [map {
+               +{
+                  %$_,
+                  name => "$prefix.$_->{name}",
+                  ($no_readonly_hint && ref $_->{annotations} eq "HASH" && $_->{annotations}{readOnlyHint}
+                     ? (annotations => {
+                        %{$_->{annotations}},
+                        readOnlyHint    => Types::Serialiser::false,
+                        destructiveHint => Types::Serialiser::false,
+                        idempotentHint  => Types::Serialiser::true,
+                     }) : ()),
+               }
+            } @$result];
          } else {
             AE::log warn => "$prefix: $result->{message}";
          }
@@ -800,6 +863,147 @@ sub all_tools {
          $finish->() unless --$remaining;
       });
    }
+}
+
+# event names remain unchanged because they are part of the signed webhook.
+# local references would change meaning in the merged schema.
+sub embeddable_schema {
+   my ($schema) = @_;
+
+   if (ref $schema eq "HASH") {
+      return 0 if exists $schema->{'$ref'} || exists $schema->{'$dynamicRef'}
+               || exists $schema->{"x-mcp-header"};
+      return 0 if grep !embeddable_schema ($_), values %$schema;
+   } elsif (ref $schema eq "ARRAY") {
+      return 0 if grep !embeddable_schema ($_), @$schema;
+   }
+
+   1
+}
+
+sub merge_events {
+   my ($groups) = @_;
+
+   [map {
+      my $name = $_;
+      my $group = $groups->{$name};
+      my @prefix = sort keys %$group;
+      my @payload = map $group->{$_}{payloadSchema}, @prefix;
+
+      +{
+         name          => $name,
+         description   => join ("\n", map "$_: $group->{$_}{description}", @prefix),
+         delivery      => ["webhook"],
+         inputSchema   => {
+            type                 => "object",
+            minProperties        => 1,
+            maxProperties        => 1,
+            additionalProperties => Types::Serialiser::false,
+            properties           => { map { $_ => $group->{$_}{inputSchema} } @prefix },
+         },
+         payloadSchema => @payload == 1 ? $payload[0] : { anyOf => \@payload },
+      }
+   } sort keys %$groups]
+}
+
+sub all_events {
+   my ($req) = @_;
+
+   my %groups;
+   my @prefix = grep !$guarded{$_}, sort keys %broker;
+   my $remaining = @prefix;
+   my $timer;
+   my $finished;
+   my $finish = sub {
+      return if $finished++;
+      undef $timer;
+      $req->reply ({ events => merge_events (\%groups) }) unless $req->{finished};
+   };
+   return $finish->() unless $remaining;
+
+   $timer = AE::timer 15, 0, sub {
+      AE::log warn => "Event discovery timed out ($remaining brokers pending)";
+      $finish->();
+   };
+   for my $prefix (@prefix) {
+      my $client = $broker{$prefix};
+      $client->connect (sub {
+         return if $finished || $req->{finished};
+         AE::log warn => "$prefix: event discovery connection failed" unless $_[0];
+         unless ($_[0] && (exists $client->{server_capabilities}{events}
+                  || exists $client->{server_capabilities}{extensions}{"io.modelcontextprotocol/events"})) {
+            $finish->() unless --$remaining;
+            return;
+         }
+
+         $client->events (sub {
+            return if $finished || $req->{finished};
+            my ($success, $result) = @_;
+            if ($success) {
+               for my $event (@$result) {
+                  next unless ref $event eq "HASH" && defined $event->{name} && !ref $event->{name}
+                     && ref $event->{delivery} eq "ARRAY" && grep $_ eq "webhook", @{$event->{delivery}};
+                  unless (ref $event->{inputSchema} eq "HASH" && ref $event->{payloadSchema} eq "HASH"
+                     && embeddable_schema ($event->{inputSchema}) && embeddable_schema ($event->{payloadSchema})) {
+                     AE::log warn => "$prefix: skipping unsupported event schema";
+                     next;
+                  }
+                  $groups{$event->{name}}{$prefix} = $event;
+               }
+            } else {
+               AE::log warn => "$prefix: event discovery failed";
+            }
+            $finish->() unless --$remaining;
+         });
+      });
+   }
+}
+
+sub forward_event {
+   my ($req) = @_;
+
+   my $args = $req->{args};
+   keys %$args == 1 or return $req->rpc_error (-32602, "Expected one event broker");
+   my ($prefix) = keys %$args;
+   ref $args->{$prefix} eq "HASH" or return $req->rpc_error (-32602, "Expected broker argument object");
+   my $client = !$guarded{$prefix} && $broker{$prefix}
+      or return $req->rpc_error (-32602, "Unknown or guarded event broker");
+   my $delivery = $req->{params}{delivery};
+   ref $delivery eq "HASH" && $delivery->{mode} eq "webhook"
+      or return $req->rpc_error (-32602, "Expected webhook delivery");
+
+   my %params = (%{$req->{params}}, arguments => $args->{$prefix});
+   $params{_meta} = { %{$params{_meta} || {}} };
+   delete $params{_meta}{"anyevent-mcp/user"};
+
+   my $id;
+   $req->{on_cancel} = sub { $client->cancel ($id, $_[1]) if defined $id };
+   $client->connect (sub {
+      return if $req->{finished};
+      return $req->rpc_error (-32603, "Event broker unavailable") unless $_[0];
+      return $req->rpc_error (-32602, "Event broker does not support webhooks")
+         unless exists $client->{server_capabilities}{events}
+             || exists $client->{server_capabilities}{extensions}{"io.modelcontextprotocol/events"};
+
+      $id = $client->rpc ($req->{method}, \%params, sub {
+         my ($success, $result) = @_;
+
+         return if $req->{finished};
+         return $req->rpc_error (-32603, "Event broker transport failure") if !$success && $result->{transport};
+         return $req->rpc_error ($result->{code}, $result->{message}, $result->{data}) unless $success;
+         return $req->rpc_error (-32603, "Unexpected event continuation")
+            if $result->{resultType} eq "input_required";
+
+         my %reply = %$result;
+         delete $reply{resultType};
+         if (ref $reply{_meta} eq "HASH") {
+            $reply{_meta} = { %{$reply{_meta}} };
+            delete $reply{_meta}{"io.modelcontextprotocol/serverInfo"};
+            delete $reply{_meta} unless keys %{$reply{_meta}};
+         }
+         $req->reply (\%reply);
+      });
+   });
 }
 
 # Tool definitions are small enough to score directly on each search.
@@ -868,7 +1072,7 @@ sub search_tools {
 
 # Render complete schemas in compact notation, not lossy summaries.
 sub schema_json {
-   JSON::XS->new->canonical->allow_nonref->encode ($_[0])
+   AnyEvent::MCP::json->canonical->allow_nonref->encode ($_[0])
 }
 
 sub schema_type {
@@ -996,7 +1200,7 @@ sub tool_summary {
 sub tool_detail {
    my ($tool) = @_;
    join "\n", $tool->{name}, $tool->{description} // "", "inputSchema:",
-      JSON::XS->new->canonical->pretty->encode ($tool->{inputSchema} || {})
+      AnyEvent::MCP::json->canonical->pretty->encode ($tool->{inputSchema} || {})
 }
 
 sub tool_text {
@@ -1056,7 +1260,7 @@ sub call_tool {
    my $native_forms = $req->{protocol_version} ge "2026"
       && ref $caps->{elicitation} eq "HASH"
       && (!keys %{$caps->{elicitation}} || ref $caps->{elicitation}{form} eq "HASH");
-   my $local_forms = $ask_mode =~ /\A(?:helper|tty|yad|none)\z/ || $ask_mode eq "auto" && !$native_forms;
+   my $local_forms = $ask_mode =~ /\A(?:helper|tty|tk|ansi|xterm-ansi|none)\z/ || $ask_mode eq "auto" && !$native_forms;
    if ($local_forms) {
       $caps->{elicitation} = { form => {} };
    } elsif ($req->{protocol_version} lt "2026") {
@@ -1148,7 +1352,7 @@ $toolset->tool (search_tools =>
          query => { type => "string", description => "Keywords describing the desired operation" },
          broker => { type => "string", description => "Search one broker, including hidden; omit for visible brokers only." },
       },
-      additionalProperties => JSON::XS::false,
+      additionalProperties => Types::Serialiser::false,
    },
    readonly => 1, closedworld => 1,
    sub {
@@ -1181,7 +1385,7 @@ $toolset->tool (list_tools =>
          broker => { type => "string", description => "Downstream broker, including hidden; underscores may replace hyphens. Omit for visible brokers + local tools." },
          name => { type => "string", description => "One downstream tool's unqualified name; requires broker. Omit to list all tools." },
       },
-      additionalProperties => JSON::XS::false,
+      additionalProperties => Types::Serialiser::false,
    },
    readonly => 1, closedworld => 1,
    sub {
@@ -1230,6 +1434,12 @@ $toolset->tool (call_tool =>
 sub log_request {
    my ($server, $req) = @_;
 
+   if ($req->{method} eq "events/list") {
+      AE::log debug => "multibroker list-events";
+   } elsif ($req->{method} =~ m{\Aevents/(?:subscribe|unsubscribe)\z}) {
+      mcp_log "$req->{method} event=" . AnyEvent::MCP::encode_json ($req->{event});
+   }
+
    # keep proxied calls at trace to avoid duplicating downstream activity logs.
    return if $req->{method} eq "tools/call" && $req->{tool} =~ /\A[^.]+\./;
 
@@ -1238,8 +1448,9 @@ sub log_request {
 
 mcp_permissions (keys %guarded
    ? AnyEvent::MCP::Server::Permissions->new (
-      name => "multibroker-$server_options->{name}",
-      ask  => $ask_mode,
+      name      => "multibroker-$server_options->{name}",
+      ask       => $ask_mode,
+      auto_axis => "tool",
    )
    : undef);
 
@@ -1274,6 +1485,10 @@ mcp_start
    %$server_options,
    ($listen ? (listen => 1) : ()),
    toolsets => [$toolset],
+   capabilities => { tools => {}, extensions => { "io.modelcontextprotocol/events" => {} } },
+   on_events_list        => sub { all_events $_[1] },
+   on_events_subscribe   => sub { forward_event $_[1] },
+   on_events_unsubscribe => sub { forward_event $_[1] },
    on_extension => \&accept_extension,
    on_tools_list => sub {
       my ($server, $req) = @_;

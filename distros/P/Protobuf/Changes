@@ -1,5 +1,16 @@
 Revision history for Protobuf
 
+0.145  2026-12-07
+        - Switch license to the same terms as Perl itself (perl_5) and sync inline POD VERSION/LICENSE headers.
+        - Rewrite README.md for accuracy and add Debian/Ubuntu/Rocky quick-start verification Dockerfiles.
+        - Fix cpanfile and switch t/510_serialization.t from JSON::MaybeXS to core JSON::PP.
+
+0.144  2026-12-06
+        - Vendor upstream protocolbuffers/protobuf v36.2 upb and utf8_range.
+
+0.143  2026-12-06
+        - Auto-detect system libupb-dev (>= 29.0) before falling back to vendored upb sources.
+
 0.142  2026-12-05
         - Drop JSON::MaybeXS in favor of core JSON::PP; recommend Cpanel::JSON::XS and suggest PDL::IO::Protobuf.
 

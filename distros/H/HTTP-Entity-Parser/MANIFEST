@@ -90,6 +90,7 @@ t/02_http_body/data/urlencoded/006-results.pml
 t/02_http_body/multipart.t
 t/02_http_body/octetstream.t
 t/02_http_body/urlencoded.t
+t/03_limits.t
 t/Util.pm
 META.yml
 MANIFEST

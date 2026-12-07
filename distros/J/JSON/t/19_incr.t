@@ -3,7 +3,7 @@
 use strict;
 no warnings;
 use Test::More;
-BEGIN { plan tests => 745 };
+BEGIN { plan tests => 748 };
 
 BEGIN { $ENV{PERL_JSON_BACKEND} ||= "JSON::backportPP"; }
 
@@ -38,7 +38,7 @@ splitter +JSON->new->allow_nonref (0), '  ["x\\"","\\u1000\\\\n\\nx",1,{"\\\\" :
 splitter +JSON->new->allow_nonref (0), '[ "x\\"","\\u1000\\\\n\\nx" , 1,{"\\\\ " :5 , "": " x"} ] ';
 splitter +JSON->new->allow_nonref (1), '"test"';
 splitter +JSON->new->allow_nonref (1), ' "5" ';
-splitter +JSON->new->allow_nonref (1), '-1e5';
+splitter +JSON->new->allow_nonref (1), '-1e5 ';
 SKIP: { skip "requires $JSON::BackendModule 3 or newer", 33 if $JSON::BackendModulePP and eval $JSON::BackendModulePP->VERSION < 3;
 splitter +JSON->new->allow_nonref (1), ' 0.00E+00 ';
 }

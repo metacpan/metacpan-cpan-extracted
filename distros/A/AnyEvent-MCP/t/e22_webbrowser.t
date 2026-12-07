@@ -1,4 +1,6 @@
 use common::sense;
+use AnyEvent::MCP ();
+use Types::Serialiser ();
 use Test::More;
 BEGIN {
    plan skip_all => "extended webbrowser test (PERL_ANYEVENT_MCP_TESTS=1)"
@@ -13,7 +15,6 @@ BEGIN {
       1
    } or plan skip_all => "WebSocket modules not installed";
 }
-use JSON::XS ();
 use IO::Socket::INET ();
 use IO::Select ();
 use IPC::Open3 ();
@@ -62,7 +63,7 @@ END {
 
 sub send_rpc {
    my ($id, $method, $params) = @_;
-   print {$in} JSON::XS::encode_json ({
+   print {$in} AnyEvent::MCP::encode_json ({
       jsonrpc => "2.0", (defined $id ? (id => $id) : ()), method => $method, params => $params,
    }), "\n" or die $!;
 }
@@ -72,7 +73,7 @@ sub read_rpc {
 
    while (Time::HiRes::time () < $deadline) {
       while ($buffer =~ s/\A([^\n]*)\n//) {
-         my $reply = JSON::XS::decode_json $1;
+         my $reply = AnyEvent::MCP::decode_json $1;
          return $reply if $reply->{id} == $id;
       }
 
@@ -161,7 +162,7 @@ sub upgrade {
 sub send_ws {
    my ($peer, $packet) = @_;
    print {$peer->{socket}} Protocol::WebSocket::Frame->new (
-      type => "text", masked => 1, buffer => JSON::XS::encode_json ($packet),
+      type => "text", masked => 1, buffer => AnyEvent::MCP::encode_json ($packet),
    )->to_bytes or die $!;
 }
 sub read_ws {
@@ -171,7 +172,7 @@ sub read_ws {
    while (Time::HiRes::time () < $deadline) {
       while (defined (my $bytes = $peer->{parser}->next_bytes)) {
          my $opcode = $peer->{parser}->opcode;
-         return [$opcode, $opcode == 1 ? JSON::XS::decode_json ($bytes) : $bytes] unless $opcode == 10;
+         return [$opcode, $opcode == 1 ? AnyEvent::MCP::decode_json ($bytes) : $bytes] unless $opcode == 10;
       }
 
       next unless IO::Select->new ($peer->{socket})->can_read (.1);
@@ -224,7 +225,7 @@ my $old_id = ++$serial;
 send_rpc $old_id, "tools/call", { name => "execute", arguments => { target => "old-client", code => "1+1" } };
 my $old_call = read_ws ($old_client)->[1];
 is $old_call->[3]{code}, "1+1", "old browser client retains JavaScript execution";
-send_ws $old_client, ["reply", $old_call->[1], JSON::XS::true, 2];
+send_ws $old_client, ["reply", $old_call->[1], Types::Serialiser::true, 2];
 is read_rpc ($old_id)->{result}{structuredContent}{value}, 2, "old client execution completes";
 is_deeply tool ("list-tab-operations", { target => "old-client" })->{result}{structuredContent}{operations},
    [], "unsupported tab operations discover as empty for old client";
@@ -247,13 +248,13 @@ close $newer_client->{socket};
 my ($one, $welcome) = connect_page "tab", "document-one";
 is_deeply $welcome, ["welcome", "tab", "document-one", 1], "authenticated page is registered";
 is $welcome->[3], 1, "first document starts at revision 1";
-like JSON::XS::encode_json ($welcome), qr/\A\["welcome","tab","document-one",1\]\z/,
+like AnyEvent::MCP::encode_json ($welcome), qr/\A\["welcome","tab","document-one",1\]\z/,
    "welcome revision is a JSON number";
 my ($two, $second) = connect_page "other", "document-two";
 is_deeply $second, ["welcome", "other", "document-two", 1], "different tabs have their own revisions";
 my ($again, $replacement) = connect_page "other", "document-two";
 is_deeply $replacement, ["welcome", "other", "document-two", 1], "same document reconnect retains revision";
-like JSON::XS::encode_json ($replacement), qr/\A\["welcome","other","document-two",1\]\z/,
+like AnyEvent::MCP::encode_json ($replacement), qr/\A\["welcome","other","document-two",1\]\z/,
    "reconnect welcome still uses numeric revision";
 is read_ws ($two)->[0], 8, "reconnect closes old connection";
 close $two->{socket};
@@ -292,7 +293,7 @@ like $scope->{tab}{choices}[1]{label}, qr/Any opted-in tab/,
    "all-tab choice remains available";
 ok !exists $scope->{subject}, "no overlapping combined subject dimension";
 {
-   my $coder = JSON::XS->new->allow_nonref;
+   my $coder = AnyEvent::MCP::json->allow_nonref;
    open my $fh, ">", $policy or die $!;
    print {$fh} "[rule]\ndecision=allow\naction=read\nsandbox-grants=\n\n",
       "[rule]\ndecision=allow\naction=exec\nsandbox-grants=\n",
@@ -306,7 +307,7 @@ ok !exists $scope->{subject}, "no overlapping combined subject dimension";
    send_rpc $id, "tools/call", { name => "execute", arguments => { target => "tab", code => "only_here()" } };
    my $call = read_ws ($one)->[1];
    is $call->[3]{code}, "only_here()", "specific tab, code and origin permission permits matching call";
-   send_ws $one, ["reply", $call->[1], JSON::XS::true, "ok"];
+   send_ws $one, ["reply", $call->[1], Types::Serialiser::true, "ok"];
    is read_rpc ($id)->{result}{structuredContent}{value}, "ok", "matched grant executes normally";
 
    ok tool ("execute", { target => "other", code => "only_here()" })->{result}{isError},
@@ -326,7 +327,7 @@ for (1 .. 100) {
 }
 is $registered->[1]{title}, "Updated", "state updates replace reported metadata";
 is $registered->[1]{revision}, 1, "tabs expose the document revision";
-like JSON::XS::encode_json ({revision => $registered->[1]{revision}}),
+like AnyEvent::MCP::encode_json ({revision => $registered->[1]{revision}}),
    qr/"revision":1/, "tabs serializes document revision as a JSON number";
 
 policy "allow", "https://page.example";
@@ -334,7 +335,7 @@ my $origin_id = ++$serial;
 send_rpc $origin_id, "tools/call", { name => "execute", arguments => { target => "tab", code => "allowed_origin()" } };
 my $origin_call = read_ws ($one)->[1];
 is $origin_call->[3]{code}, "allowed_origin()", "exact origin allows execution";
-send_ws $one, ["reply", $origin_call->[1], JSON::XS::true, "yes"];
+send_ws $one, ["reply", $origin_call->[1], Types::Serialiser::true, "yes"];
 is read_rpc ($origin_id)->{result}{structuredContent}{value}, "yes", "origin-scoped permission dispatch succeeded";
 send_ws $one, ["state", { url => "https://other.example/", origin => "https://other.example", title => "Cross-origin" }];
 for (1 .. 100) {
@@ -367,7 +368,7 @@ send_rpc $old_id, "tools/call", { name => "execute", arguments => {
 }};
 $old_call = read_ws ($one)->[1];
 is $old_call->[3]{code}, "legacy_origin()", "origin-scoped permission works for legacy state";
-send_ws $one, ["reply", $old_call->[1], JSON::XS::true, "old"];
+send_ws $one, ["reply", $old_call->[1], Types::Serialiser::true, "old"];
 is read_rpc ($old_id)->{result}{structuredContent}{value}, "old",
    "old state without origin does not prevent execution";
 send_ws $one, ["state", {
@@ -389,16 +390,16 @@ send_rpc $id, "tools/call", { name => "execute", arguments => {
 my $call = read_ws ($one)->[1];
 is_deeply [@$call[0, 2, 3]], ["call", "execute", { code => "Promise.resolve (42)", max_bytes => 65536 }],
    "execute RPC preserves code and custom result budget";
-like JSON::XS::encode_json ($call), qr/\A\["call",[1-9][0-9]*,"execute",/,
+like AnyEvent::MCP::encode_json ($call), qr/\A\["call",[1-9][0-9]*,"execute",/,
    "normal call ID remains a JSON number";
-send_ws $one, ["reply", $call->[1], JSON::XS::true, [42, undef, "\x{e4}"]];
+send_ws $one, ["reply", $call->[1], Types::Serialiser::true, [42, undef, "\x{e4}"]];
 is_deeply read_rpc ($id)->{result}{structuredContent}{value}, [42, undef, "\x{e4}"], "structured JSON results preserve arrays, null and Unicode";
 
 $id = ++$serial;
 send_rpc $id, "tools/call", { name => "execute", arguments => { target => "tab", code => "{ throw 1; }" } };
 $call = read_ws ($one)->[1];
 is $call->[3]{max_bytes}, 16384, "normal execute uses 16 KiB budget when omitted";
-send_ws $one, ["reply", $call->[1], JSON::XS::false, "page exception"];
+send_ws $one, ["reply", $call->[1], Types::Serialiser::false, "page exception"];
 like read_rpc ($id)->{result}{content}[0]{text}, qr/page exception/, "browser exception becomes tool error";
 
 $id = ++$serial;
@@ -414,7 +415,7 @@ is_deeply [@$call[0, 2, 3]], ["call", "add_element", {
    attributes => { id => "mcp-css", "data-owner" => "test" },
    properties => { textContent => "body{color:red}" },
 }], "add_element forwards attributes/properties and optional parent without inventing an id";
-send_ws $one, ["reply", $call->[1], JSON::XS::true, { tag => "style", id => "mcp-css" }];
+send_ws $one, ["reply", $call->[1], Types::Serialiser::true, { tag => "style", id => "mcp-css" }];
 is_deeply read_rpc ($id)->{result}{structuredContent}{value}, { tag => "style", id => "mcp-css" },
    "add_element returns the browser-created element identity";
 
@@ -422,7 +423,7 @@ $id = ++$serial;
 send_rpc $id, "tools/call", { name => "add-element", arguments => { target => "tab", tag => "div" } };
 $call = read_ws ($one)->[1];
 is_deeply $call->[3], { tag => "div" }, "add_element does not add automatic attributes or identifiers";
-send_ws $one, ["reply", $call->[1], JSON::XS::false, "Element parent not found"];
+send_ws $one, ["reply", $call->[1], Types::Serialiser::false, "Element parent not found"];
 like read_rpc ($id)->{result}{content}[0]{text}, qr/Element parent not found/, "DOM injection errors propagate";
 
 $id = ++$serial;
@@ -432,7 +433,7 @@ send_rpc $id, "tools/call", { name => "list-tab-operations", arguments => {
 $call = read_ws ($one)->[1];
 is_deeply [@$call[0, 2, 3]], ["call", "list_tab_operations", { max_bytes => 16384 }],
    "list-tab-operations asks the tab, without registering any commands";
-send_ws $one, ["reply", $call->[1], JSON::XS::true, []];
+send_ws $one, ["reply", $call->[1], Types::Serialiser::true, []];
 is_deeply read_rpc ($id)->{result}{structuredContent}, { operations => [] },
    "a tab with no extensions offers no additional operations";
 
@@ -442,7 +443,7 @@ send_rpc $id, "tools/call", { name => "list-tab-operations", arguments => {
 }};
 $call = read_ws ($one)->[1];
 is $call->[3]{max_bytes}, 32768, "custom discovery result budget reaches tab";
-send_ws $one, ["reply", $call->[1], JSON::XS::true, [
+send_ws $one, ["reply", $call->[1], Types::Serialiser::true, [
    { name => "debugger.trace", description => "Collect breakpoint hits",
      inputSchema => { type => "object" } },
 ]];
@@ -458,7 +459,7 @@ $call = read_ws ($one)->[1];
 is_deeply [@$call[0, 2, 3]], ["call", "call_tab_operation", {
    operation => "debugger.trace", arguments => { max_hits => 10 }, max_bytes => 32768,
 }], "generic tab-operation call forwards name, arguments and result budget";
-send_ws $one, ["reply", $call->[1], JSON::XS::true, { hits => [1, 2] }];
+send_ws $one, ["reply", $call->[1], Types::Serialiser::true, { hits => [1, 2] }];
 is_deeply read_rpc ($id)->{result}{structuredContent}{value}, { hits => [1, 2] },
    "tab-operation result passes through unchanged";
 
@@ -468,7 +469,7 @@ send_rpc $id, "tools/call", { name => "call-tab-operation", arguments => {
 }};
 $call = read_ws ($one)->[1];
 is_deeply $call->[3]{arguments}, {}, "omitted operation arguments default to empty object";
-send_ws $one, ["reply", $call->[1], JSON::XS::false, "No additional operations"];
+send_ws $one, ["reply", $call->[1], Types::Serialiser::false, "No additional operations"];
 like read_rpc ($id)->{result}{content}[0]{text}, qr/No additional operations/,
    "userscript can reject calls when no additional operations exist";
 
@@ -500,9 +501,9 @@ is $call->[3]{code}, "pending", "denied and stale calls never reached the browse
 send_rpc undef, "notifications/cancelled", { requestId => $id, reason => "test" };
 my $cancel = read_ws ($one)->[1];
 is_deeply $cancel, ["cancel", $call->[1]], "cancellation reaches browser client";
-like JSON::XS::encode_json ($cancel), qr/\A\["cancel",[1-9][0-9]*\]\z/,
+like AnyEvent::MCP::encode_json ($cancel), qr/\A\["cancel",[1-9][0-9]*\]\z/,
    "cancel ID remains a JSON number";
-send_ws $one, ["reply", $call->[1], JSON::XS::true, "late"];
+send_ws $one, ["reply", $call->[1], Types::Serialiser::true, "late"];
 is scalar @{tabs ()}, 2, "late cancelled reply is ignored";
 
 $id = ++$serial;
@@ -523,24 +524,24 @@ is $same_doc->[3], 1, "same document rejoining after disconnect keeps revision";
 $id = ++$serial;
 send_rpc $id, "tools/call", { name => "list-tab-operations", arguments => { target => "tab" }};
 $call = read_ws ($rejoined)->[1];
-send_ws $rejoined, ["reply", $call->[1], JSON::XS::true, []];
+send_ws $rejoined, ["reply", $call->[1], Types::Serialiser::true, []];
 is_deeply read_rpc ($id)->{result}{structuredContent}{operations}, [],
    "reconnect rediscovers operations rather than retaining a stale list";
 
 $id = ++$serial;
 send_rpc $id, "tools/call", { name => "execute", arguments => {
-   target => "tab", revision => 1, code => "history.pushState({}, '', '/spa')", navigate => JSON::XS::true,
+   target => "tab", revision => 1, code => "history.pushState({}, '', '/spa')", navigate => Types::Serialiser::true,
 }};
 $call = read_ws ($rejoined)->[1];
 is_deeply [@$call[0, 2, 3]], ["call", "navigate", { code => "history.pushState({}, '', '/spa')", max_bytes => 16384 }],
    "navigation call is distinguished from ordinary execution";
-like JSON::XS::encode_json ($call), qr/\A\["call",[1-9][0-9]*,"navigate",/,
+like AnyEvent::MCP::encode_json ($call), qr/\A\["call",[1-9][0-9]*,"navigate",/,
    "navigate call ID remains a JSON number";
 send_ws $rejoined, ["ready", $call->[1]];
 my $proceed = read_ws ($rejoined)->[1];
 is_deeply $proceed, ["proceed", $call->[1]],
    "broker confirms receipt before navigation is executed";
-like JSON::XS::encode_json ($proceed), qr/\A\["proceed",[1-9][0-9]*\]\z/,
+like AnyEvent::MCP::encode_json ($proceed), qr/\A\["proceed",[1-9][0-9]*\]\z/,
    "navigation proceed preserves numeric request ID for JavaScript Map lookup";
 send_ws $rejoined, ["navigated", $call->[1], {url => "https://page.example/spa", title => "SPA"}];
 my $nav_result = read_rpc ($id)->{result}{structuredContent};
@@ -550,7 +551,7 @@ is_deeply $nav_result, {navigation => "same-document", revision => 1,
 
 $id = ++$serial;
 send_rpc $id, "tools/call", {name => "execute", arguments => {
-   target => "tab", code => "location.href='/next'", navigate => JSON::XS::true,
+   target => "tab", code => "location.href='/next'", navigate => Types::Serialiser::true,
 }};
 $call = read_ws ($rejoined)->[1];
 send_ws $rejoined, ["ready", $call->[1]];
@@ -568,7 +569,7 @@ is scalar @{tabs ()}, 2, "new document takes old tab's target instead of allocat
 
 $id = ++$serial;
 send_rpc $id, "tools/call", {name => "execute", arguments => {
-   target => "tab", code => "nothing()", navigate => JSON::XS::true, timeout => 1,
+   target => "tab", code => "nothing()", navigate => Types::Serialiser::true, timeout => 1,
 }};
 $call = read_ws ($next)->[1];
 send_ws $next, ["ready", $call->[1]];
@@ -580,7 +581,7 @@ is $nav_result->{revision}, 2, "timed out navigation still reports known revisio
 
 $id = ++$serial;
 send_rpc $id, "tools/call", {name => "execute", arguments => {
-   target => "tab", code => "location.href='/nowhere'", navigate => JSON::XS::true, timeout => 1,
+   target => "tab", code => "location.href='/nowhere'", navigate => Types::Serialiser::true, timeout => 1,
 }};
 $call = read_ws ($next)->[1];
 send_ws $next, ["ready", $call->[1]];
@@ -595,21 +596,21 @@ close $rejoined->{socket};
 
 my $http = tcp or die $!;
 $http->autoflush (1);
-my $body = JSON::XS::encode_json ({ jsonrpc => "2.0", id => 1, method => "server/discover", params => {} });
+my $body = AnyEvent::MCP::encode_json ({ jsonrpc => "2.0", id => 1, method => "server/discover", params => {} });
 print {$http} "POST /primary/ HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Type: application/json\r\n",
    "Content-Length: ", length $body, "\r\n\r\n", $body;
 my $response = do { local $/; <$http> };
 like $response, qr/HTTP\/1\.1 200/, "same listener serves authenticated MCP HTTP";
 close $http;
 
-my $other_id = JSON::XS->new->allow_nonref->encode ("other");
+my $other_id = AnyEvent::MCP::json->allow_nonref->encode ("other");
 my @tab_only = (
-   "execute:$other_id:" . JSON::XS->new->allow_nonref->encode ("document.title"),
+   "execute:$other_id:" . AnyEvent::MCP::json->allow_nonref->encode ("document.title"),
    "^" . quotemeta ("execute:$other_id:"),
    "^" . quotemeta ("operation:$other_id:"),
 );
 my @keep_scopes = ("^execute:", "^" . quotemeta ('execute:"tab":'));
-my $tab_id = JSON::XS->new->allow_nonref->encode ("tab");
+my $tab_id = AnyEvent::MCP::json->allow_nonref->encode ("tab");
 open my $rules, ">>", $policy or die $!;
 print {$rules} map {
    "[rule]\ndecision=allow\naction=exec\nmatch.subject=$_\nsandbox-grants=\n\n"
@@ -648,11 +649,11 @@ like $saved_rules, qr/\Qmatch.tab\E\s*=\s*\^(?:\n|\z)/,
 close $again->{socket};
 my ($fresh, $new_session) = connect_page "other", "document-three";
 is $new_session->[3], 1, "explicit disable ends session; next opt-in starts revision 1";
-is_deeply [map { [$_->{last_allowed}, $_->{marked}] } @{tabs ()}], [[JSON::XS::false, JSON::XS::false]],
+is_deeply [map { [$_->{last_allowed}, $_->{marked}] } @{tabs ()}], [[Types::Serialiser::false, Types::Serialiser::false]],
    "connecting a tab alone neither selects nor marks it";
 send_ws $fresh, ["allowed"];
-send_ws $fresh, ["mark", JSON::XS::true];
-is_deeply read_ws ($fresh)->[1], ["marked", JSON::XS::true], "mark confirmation reaches the browser";
+send_ws $fresh, ["mark", Types::Serialiser::true];
+is_deeply read_ws ($fresh)->[1], ["marked", Types::Serialiser::true], "mark confirmation reaches the browser";
 ok +(tabs ())->[0]{last_allowed}, "explicit Allow event selects the most recently allowed tab";
 ok +(tabs ())->[0]{marked}, "explicit mark is exposed through tab discovery";
 
@@ -663,24 +664,24 @@ my %by_target = map { $_->{target} => $_ } @{tabs ()};
 ok $by_target{other}{last_allowed} && $by_target{other}{marked}
    && !$by_target{selector}{last_allowed} && !$by_target{selector}{marked},
    "connecting another tab does not change the last Allow or explicit mark";
-send_ws $selector, ["mark", JSON::XS::true];
-is_deeply read_ws ($fresh)->[1], ["marked", JSON::XS::false], "old marked tab is notified";
-is_deeply read_ws ($selector)->[1], ["marked", JSON::XS::true], "new marked tab is notified";
+send_ws $selector, ["mark", Types::Serialiser::true];
+is_deeply read_ws ($fresh)->[1], ["marked", Types::Serialiser::false], "old marked tab is notified";
+is_deeply read_ws ($selector)->[1], ["marked", Types::Serialiser::true], "new marked tab is notified";
 %by_target = map { $_->{target} => $_ } @{tabs ()};
 ok $by_target{other}{last_allowed} && !$by_target{other}{marked}
    && !$by_target{selector}{last_allowed} && $by_target{selector}{marked},
    "marking another tab does not change last allowed";
 send_ws $selector, ["allowed"];
-send_ws $selector, ["mark", JSON::XS::false];
-is_deeply read_ws ($selector)->[1], ["marked", JSON::XS::false], "unmark confirmation synchronizes allow event";
-is_deeply read_ws ($fresh)->[1], ["marked", JSON::XS::false], "other tab receives unmark notification";
+send_ws $selector, ["mark", Types::Serialiser::false];
+is_deeply read_ws ($selector)->[1], ["marked", Types::Serialiser::false], "unmark confirmation synchronizes allow event";
+is_deeply read_ws ($fresh)->[1], ["marked", Types::Serialiser::false], "other tab receives unmark notification";
 %by_target = map { $_->{target} => $_ } @{tabs ()};
 ok !$by_target{other}{last_allowed} && $by_target{selector}{last_allowed},
    "a later Allow event replaces the previously last allowed tab";
 send_ws $selector, ["quit"];
 is read_ws ($selector)->[0], 8, "marked and most recently allowed tab can retire";
 is_deeply [map { [$_->{last_allowed}, $_->{marked}] } @{tabs ()}],
-   [[JSON::XS::false, JSON::XS::false]], "retiring a tab clears its selection and mark";
+   [[Types::Serialiser::false, Types::Serialiser::false]], "retiring a tab clears its selection and mark";
 close $selector->{socket};
 send_ws $fresh, ["quit"];
 is read_ws ($fresh)->[0], 8, "newly enabled tab may be disabled again";

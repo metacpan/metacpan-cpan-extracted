@@ -38,7 +38,7 @@ recommends:
 requires:
   Apophis: '0.05'
   DBIx::Loop: '0.07'
-  Fetch: '0.12'
+  Fetch: '0.31'
   File::Raw: '0.18'
   File::Raw::JSON: '0.06'
   File::Raw::XML: '0.03'
@@ -51,5 +51,5 @@ requires:
   Template::Stencil: '0.10'
   YAML::XS: '0'
   perl: '5.010000'
-version: '0.70'
+version: '0.71'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

@@ -1,0 +1,32 @@
+LICENSE
+MANIFEST
+Changes
+MANIFEST.SKIP
+Makefile.PL
+README.md
+SECURITY.md
+bin/pxde-service
+lib/PXDE/Service.pm
+lib/PXDE/Service/Endpoint.pm
+lib/PXDE/Service/IPC.pm
+lib/PXDE/Service/Protocol.pm
+lib/PXDE/Service/Server.pm
+t/00-load.t
+t/10-protocol.t
+t/20-endpoint.t
+t/30-server.t
+lib/PXDE/Service/Client.pm
+t/40-client.t
+lib/PXDE/Service/Catalog.pm
+t/50-catalog.t
+lib/PXDE/Service/Icons.pm
+t/60-icons.t
+lib/PXDE/Service/Launcher.pm
+t/70-launch.t
+lib/PXDE/Service/Desktop.pm
+t/80-desktop.t
+t/PXDETestServer.pm
+tools/benchmark.pl
+t/90-benchmark.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

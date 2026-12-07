@@ -1,3 +1,6 @@
+/* every function here takes the interpreter as an argument (pTHX), so no
+ * Perl call has to look it up from thread-local storage */
+#define PERL_NO_GET_CONTEXT
 #include "EXTERN.h"
 #include "perl.h"
 #include "XSUB.h"
@@ -6,20 +9,47 @@
 
 #include "vparse.h"
 
-// hv_store to array, create if not exists - from XML::Fast 0.11
-#define hv_store_aa( hv, kv, kl, sv ) \
-        STMT_START { \
-                SV **exists; \
-                if( ( exists = hv_fetch(hv, kv, kl, 0) ) && SvROK(*exists) && (SvTYPE( SvRV(*exists) ) == SVt_PVAV) ) { \
-                        AV *av = (AV *) SvRV( *exists ); \
-                        av_push( av, sv ); \
-                } \
-                else { \
-                        AV *av   = newAV(); \
-                        av_push( av, sv ); \
-                        (void) hv_store( hv, kv, kl, newRV_noinc( (SV *) av ), 0 ); \
-                } \
-        } STMT_END
+/* the hash values of the constant keys, worked out once per parse
+ * instead of once per store */
+struct keyhashes {
+    U32 type, properties, objects, group, name, values, value, params;
+};
+
+static void _keyhashes(pTHX_ struct keyhashes *kh)
+{
+    PERL_HASH(kh->type, "type", 4);
+    PERL_HASH(kh->properties, "properties", 10);
+    PERL_HASH(kh->objects, "objects", 7);
+    PERL_HASH(kh->group, "group", 5);
+    PERL_HASH(kh->name, "name", 4);
+    PERL_HASH(kh->values, "values", 6);
+    PERL_HASH(kh->value, "value", 5);
+    PERL_HASH(kh->params, "params", 6);
+}
+
+/* push sv onto the array under key in hv, making the array if it is not
+ * there yet: one hash lookup either way */
+static void _push_aa(pTHX_ HV *hv, const char *key, I32 klen, U32 hash, SV *sv)
+{
+    SV **svp = (SV **) hv_common_key_len(hv, key, klen,
+                                         HV_FETCH_JUST_SV | HV_FETCH_LVALUE,
+                                         NULL, hash);
+    AV *av;
+
+    /* every slot in these hashes is made here, so it is either new
+     * (an empty SV) or a reference to an array */
+    if (SvROK(*svp)) {
+        av = (AV *) SvRV(*svp);
+    }
+    else {
+        /* the new slot: make it the reference in place */
+        av = newAV();
+        sv_upgrade(*svp, SVt_IV);
+        SvRV_set(*svp, (SV *) av);
+        SvROK_on(*svp);
+    }
+    av_push(av, sv);
+}
 
 /* the length to pass hv_fetch and hv_store for a name as a key: from
  * character input, negative, which marks the key as UTF-8 (as the name
@@ -28,9 +58,12 @@
 #define key_u(val) (is_utf8 ? -(I32)strlen(val) : (I32)strlen(val))
 
 #define str_u(val) (!val ? newSV(0) : is_utf8 ? newSVpvn_utf8((val), strlen(val), 1) : newSVpvn((val), strlen(val)))
+/* the same, for a string whose length the parser kept */
+#define strn_u(val, len) (is_utf8 ? newSVpvn_utf8((val), (len), 1) : newSVpvn((val), (len)))
 
 
-static HV *_card2perl(struct vparse_card *card, int is_utf8, int barekeys)
+static HV *_card2perl(pTHX_ struct vparse_card *card, int is_utf8, int barekeys,
+                      const struct keyhashes *kh)
 {
     struct vparse_card *sub;
     struct vparse_entry *entry;
@@ -39,15 +72,15 @@ static HV *_card2perl(struct vparse_card *card, int is_utf8, int barekeys)
 
     if (card->type) {
         prophash = newHV();
-        hv_store(res, "type", 4, str_u(card->type), 0);
-        hv_store(res, "properties", 10, newRV_noinc( (SV *) prophash), 0);
+        (void) hv_store(res, "type", 4, str_u(card->type), kh->type);
+        (void) hv_store(res, "properties", 10, newRV_noinc( (SV *) prophash), kh->properties);
     }
 
     if (card->objects) {
         AV *objarray = newAV();
-        hv_store(res, "objects", 7, newRV_noinc( (SV *) objarray), 0);
+        (void) hv_store(res, "objects", 7, newRV_noinc( (SV *) objarray), kh->objects);
         for (sub = card->objects; sub; sub = sub->next) {
-            HV *child = _card2perl(sub, is_utf8, barekeys);
+            HV *child = _card2perl(aTHX_ sub, is_utf8, barekeys, kh);
             av_push(objarray, newRV_noinc( (SV *) child));
         }
     }
@@ -57,18 +90,18 @@ static HV *_card2perl(struct vparse_card *card, int is_utf8, int barekeys)
         HV *item = newHV();
 
         if (entry->group)
-            hv_store(item, "group", 5, str_u(entry->group), 0);
+            (void) hv_store(item, "group", 5, str_u(entry->group), kh->group);
 
-        hv_store(item, "name", 4, str_u(entry->name), 0);
+        (void) hv_store(item, "name", 4, str_u(entry->name), kh->name);
         if (entry->multivalue) {
             AV *av = newAV();
             struct vparse_list *list;
             for (list = entry->v.values; list; list = list->next)
-                av_push(av, str_u(list->s));
-            hv_store(item, "values", 6, newRV_noinc( (SV *) av), 0);
+                av_push(av, strn_u(list->s, list->len));
+            (void) hv_store(item, "values", 6, newRV_noinc( (SV *) av), kh->values);
         }
         else {
-            hv_store(item, "value", 5, str_u(entry->v.value), 0);
+            (void) hv_store(item, "value", 5, strn_u(entry->v.value, entry->valuelen), kh->value);
         }
 
         if (entry->params) {
@@ -76,21 +109,21 @@ static HV *_card2perl(struct vparse_card *card, int is_utf8, int barekeys)
             HV *prop = newHV();
             for (param = entry->params; param; param = param->next) {
                 if (param->value)
-                    hv_store_aa(prop, param->name, key_u(param->name), str_u(param->value));
+                    _push_aa(aTHX_ prop, param->name, key_u(param->name), 0, strn_u(param->value, param->valuelen));
                 else if (barekeys)
-                    hv_store_aa(prop, param->name, key_u(param->name), newSV(0));
+                    _push_aa(aTHX_ prop, param->name, key_u(param->name), 0, newSV(0));
                 else
-                    hv_store_aa(prop, "type", 4, str_u(param->name));
+                    _push_aa(aTHX_ prop, "type", 4, kh->type, str_u(param->name));
             }
-            hv_store(item, "params", 6, newRV_noinc( (SV *) prop), 0);
+            (void) hv_store(item, "params", 6, newRV_noinc( (SV *) prop), kh->params);
         }
-        hv_store_aa(prophash, entry->name, key_u(entry->name), newRV_noinc( (SV *) item));
+        _push_aa(aTHX_ prophash, entry->name, key_u(entry->name), 0, newRV_noinc( (SV *) item));
     }
 
     return res;
 }
 
-static void _die_error(struct vparse_state *state, int err)
+static void _die_error(pTHX_ struct vparse_state *state, int err)
 {
     struct vparse_errorpos pos;
     const char *src = state->base;
@@ -119,20 +152,9 @@ static void _die_error(struct vparse_state *state, int err)
           pos.startline, pos.startchar);
 }
 
-static void _free_keys(struct vparse_list *list)
-{
-    struct vparse_list *next;
-
-    for (; list; list = next) {
-        next = list->next;
-        free(list->s);
-        free(list);
-    }
-}
-
 /* copies the strings in an array ref option into *out; returns non-zero
  * if out of memory, with what was copied so far in *out to be freed */
-static int _get_keys(SV **key, struct vparse_list **out)
+static int _get_keys(pTHX_ SV **key, struct vparse_list **out)
 {
     struct vparse_list **valp = out;
 
@@ -162,8 +184,8 @@ static int _get_keys(SV **key, struct vparse_list **out)
 MODULE = Text::VCardFast                PACKAGE = Text::VCardFast                
 
 SV*
-_vcard2hash(src, conf)
-        const char *src;
+_vcard2hash(srcsv, conf)
+        SV *srcsv;
         HV *conf;
     PROTOTYPE: $$
     CODE:
@@ -177,17 +199,20 @@ _vcard2hash(src, conf)
         int max_depth = 0;
         int r;
         SV **key;
+        STRLEN srclen;
+        const char *src = SvPV(srcsv, srclen);
+        const char *cr;
 
         r = 0;
         if ((key = hv_fetch(conf, "multival", 8, 0)) && SvTRUE(*key))
-            r = _get_keys(key, &multival);
+            r = _get_keys(aTHX_ key, &multival);
 
         if (!r && (key = hv_fetch(conf, "multiparam", 10, 0)) && SvTRUE(*key))
-            r = _get_keys(key, &multiparam);
+            r = _get_keys(aTHX_ key, &multiparam);
 
         if (r) {
-            _free_keys(multival);
-            _free_keys(multiparam);
+            vparse_free_list(multival);
+            vparse_free_list(multiparam);
             croak("error %s", vparse_errstr(PE_NOMEM));
         }
 
@@ -208,6 +233,50 @@ _vcard2hash(src, conf)
                       : iv < 0 ? 0 : (int)iv;
         }
 
+        /* A CR means nothing to the parser (vparse.c skips it nearly
+         * everywhere, but not between a newline and the space or tab that
+         * makes it a fold), so take every one out before it reads the
+         * input; or, for the cr_is_eol option (input whose lines end in
+         * CR alone), turn each into a newline.  Into a copy, freed with
+         * the scope however the parse ends.
+         *
+         * The parser reads up to a NUL, so the input is also copied
+         * unless it is known to have one after it: in srcsv's own buffer.
+         * A buffer srcsv doesn't own (SvLEN 0: a string mapped from a
+         * file, say) may end at an unmapped page. */
+        cr = memchr(src, '\r', srclen);
+        if (cr || !(SvPOKp(srcsv) && SvPVX_const(srcsv) == src
+                    && SvLEN(srcsv) > srclen && !src[srclen])) {
+            SV *copy = sv_2mortal(newSV(srclen + 1));
+            char *out = SvPVX(copy);
+            const char *end = src + srclen;
+            int cr_is_eol = cr && (key = hv_fetch(conf, "cr_is_eol", 9, 0)) && SvTRUE(*key);
+
+            if (!cr || cr_is_eol) {
+                memcpy(out, src, srclen);
+                if (cr_is_eol) {
+                    char *q;
+                    for (q = out + (cr - src); q < out + srclen; q++)
+                        if (*q == '\r')
+                            *q = '\n';
+                }
+                out += srclen;
+            }
+            else {
+                const char *p = src;
+                while (cr) {
+                    memcpy(out, p, cr - p);
+                    out += cr - p;
+                    p = cr + 1;
+                    cr = memchr(p, '\r', end - p);
+                }
+                memcpy(out, p, end - p);
+                out += end - p;
+            }
+            *out = '\0';
+            src = SvPVX(copy);
+        }
+
         memset(&parser, 0, sizeof(struct vparse_state));
         parser.base = src;
         parser.multival = multival;
@@ -216,9 +285,13 @@ _vcard2hash(src, conf)
         parser.max_depth = max_depth;
 
         r = vparse_parse(&parser, only_one);
-        if (r) _die_error(&parser, r);
+        if (r) _die_error(aTHX_ &parser, r);
 
-        hash = _card2perl(parser.card, is_utf8, barekeys);
+        {
+            struct keyhashes kh;
+            _keyhashes(aTHX_ &kh);
+            hash = _card2perl(aTHX_ parser.card, is_utf8, barekeys, &kh);
+        }
 
         vparse_free(&parser);
 

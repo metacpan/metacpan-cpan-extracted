@@ -1,5 +1,13 @@
 Revision history for Uniform::HTMX
 
+0.17  2026-12-06
+        - Added README.md with installation and usage examples.
+        - Included SECURITY.md with an explicit security contact link.
+        - Included CONTRIBUTING.md with development and testing instructions.
+        - Included all three documents in the CPAN distribution to address
+          the missing core and experimental CPANTS Kwalitee indicators.
+        - No runtime or public API changes.
+
 0.16  2026-08-23
         - Added driver() class method: build a per-request framework
           integration from two plain coderefs (extract/apply) without

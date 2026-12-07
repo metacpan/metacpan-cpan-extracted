@@ -1,4 +1,6 @@
 use common::sense;
+use AnyEvent::MCP ();
+use Types::Serialiser ();
 use Test::More;
 use AnyEvent ();
 use AnyEvent::Handle ();
@@ -7,7 +9,6 @@ use AnyEvent::MCP::Server::Toolset ();
 use AnyEvent::MCP::Server::JSONL ();
 use AnyEvent::MCP::Server::HTTP ();
 use Errno ();
-use JSON::XS ();
 use Socket;
 
 ok defined &MIME::Base64::decode_base64, "HTTP server loads its own base64 decoder";
@@ -45,14 +46,14 @@ $classified->tool (some_hints => "some", {},
 
 my $listed = $classified->list;
 my $annotations = $listed->[0]{annotations};
-is_deeply JSON::XS::decode_json (JSON::XS::encode_json ($annotations)), {
-   readOnlyHint    => JSON::XS::true,
-   destructiveHint => JSON::XS::false,
-   idempotentHint  => JSON::XS::true,
-   openWorldHint   => JSON::XS::false,
+is_deeply AnyEvent::MCP::decode_json (AnyEvent::MCP::encode_json ($annotations)), {
+   readOnlyHint    => Types::Serialiser::true,
+   destructiveHint => Types::Serialiser::false,
+   idempotentHint  => Types::Serialiser::true,
+   openWorldHint   => Types::Serialiser::false,
 }, "all positive tool options map to typed MCP annotations";
 ok !exists $listed->[1]{annotations}, "default option values emit no annotations";
-is_deeply $listed->[2]{annotations}, { destructiveHint => JSON::XS::false },
+is_deeply $listed->[2]{annotations}, { destructiveHint => Types::Serialiser::false },
    "only off-default options are emitted";
 is_deeply $schema, { type => "object" }, "tool options do not change input schema";
 eval { $classified->tool (wrong => "wrong", {}, read_only => 1, sub {}) };
@@ -72,12 +73,12 @@ ok $classified_result->{result}{structuredContent}{ok}, "option-bearing tool cal
 my $response;
 for my $id (1, 0, -1, 1.5, "1", "opaque") {
    for my $method ("ping", "unknown") {
-      my $json = JSON::XS::encode_json ({
+      my $json = AnyEvent::MCP::encode_json ({
          jsonrpc => "2.0", id => $id, method => $method, params => {},
       });
       $server->json_rpc ($json, sub { $response = shift }, protocol_version => "2025-11-25");
-      is JSON::XS::encode_json ([JSON::XS::decode_json ($response)->{id}]),
-         JSON::XS::encode_json ([$id]), "wire ID type preserved for $method";
+      is AnyEvent::MCP::encode_json ([AnyEvent::MCP::decode_json ($response)->{id}]),
+         AnyEvent::MCP::encode_json ([$id]), "wire ID type preserved for $method";
    }
 }
 $server->json_rpc (
@@ -90,12 +91,12 @@ $server->rpc (message (1, "server/discover"), sub { $response = shift });
 is $response->{result}{resultType}, "complete", "modern result type";
 is $response->{result}{ttlMs}, 0, "modern discovery has zero TTL";
 is $response->{result}{cacheScope}, "private", "modern discovery cache is private";
-is JSON::XS::encode_json ([$response->{result}{ttlMs}]), "[0]", "discovery TTL encoded as number";
+is AnyEvent::MCP::encode_json ([$response->{result}{ttlMs}]), "[0]", "discovery TTL encoded as number";
 $server->rpc (message (117, "tools/list"), sub { $response = shift });
 is $response->{result}{resultType}, "complete", "modern tools/list result type";
 is $response->{result}{ttlMs}, 0, "modern tools/list has zero TTL";
 is $response->{result}{cacheScope}, "private", "modern tools/list cache is private";
-is JSON::XS::encode_json ([$response->{result}{ttlMs}]), "[0]", "tools/list TTL encoded as number";
+is AnyEvent::MCP::encode_json ([$response->{result}{ttlMs}]), "[0]", "tools/list TTL encoded as number";
 $server->rpc (message (118, "tools/call", { name => "echo", arguments => {} }), sub { $response = shift });
 ok !exists $response->{result}{ttlMs} && !exists $response->{result}{cacheScope},
    "tool calls have no cache hints";
@@ -201,7 +202,7 @@ is $modern_peer->{client_info}{name}, "modern-client",
 my $request = $server->rpc (message (2, "tools/call", { name => "echo", arguments => { a => 42 } }),
    sub { $response = shift });
 is $response->{result}{structuredContent}{a}, 42, "structured result";
-is JSON::XS::decode_json ($response->{result}{content}[0]{text})->{a}, 42, "JSON text fallback";
+is AnyEvent::MCP::decode_json ($response->{result}{content}[0]{text})->{a}, 42, "JSON text fallback";
 ok !exists $request->{on_reply} && !exists $request->{_reply}, "release reply callbacks";
 eval { $request->reply ({}) };
 like $@, qr/already finished/, "duplicate reply dies";
@@ -214,7 +215,7 @@ $server->rpc (message (4, "tools/call", { name => "absent" }), sub { $response =
 is $response->{error}{code}, -32602, "unknown tool is a protocol error";
 $server->rpc (message (5, "unknown"), sub { $response = shift });
 is $response->{error}{code}, -32601, "unknown method";
-$server->json_rpc ("{", sub { $response = JSON::XS::decode_json shift });
+$server->json_rpc ("{", sub { $response = AnyEvent::MCP::decode_json shift });
 is $response->{error}{code}, -32700, "parse error";
 $server->rpc ([], sub { $response = shift });
 is $response->{error}{code}, -32600, "reject batches";
@@ -310,17 +311,17 @@ my $cv = AnyEvent->condvar;
 my $timer = AnyEvent->timer (after => 30, cb => sub { die "JSONL timeout" });
 
 $client->push_write (
-   JSON::XS::encode_json (message (20, "tools/call", { name => "slow" })) . "\n"
-   . JSON::XS::encode_json (message (21, "ping")) . "\n"
+   AnyEvent::MCP::encode_json (message (20, "tools/call", { name => "slow" })) . "\n"
+   . AnyEvent::MCP::encode_json (message (21, "ping")) . "\n"
 );
 $client->push_read (line => sub {
    like $_[1], qr/"id":21(?:,|})/, "JSONL preserves numeric ID";
-   is JSON::XS::decode_json ($_[1])->{id}, 21, "JSONL out-of-order reply";
+   is AnyEvent::MCP::decode_json ($_[1])->{id}, 21, "JSONL out-of-order reply";
    $pending->reply ({});
    $pending = undef;
 });
 $client->push_read (line => sub {
-   is JSON::XS::decode_json ($_[1])->{id}, 20, "delayed JSONL reply";
+   is AnyEvent::MCP::decode_json ($_[1])->{id}, 20, "delayed JSONL reply";
    $cv->send;
 });
 $cv->recv;
@@ -331,7 +332,7 @@ $client->destroy;
 sub post {
    my ($msg, $extra) = @_;
 
-   my $body = JSON::XS::encode_json $msg;
+   my $body = AnyEvent::MCP::encode_json $msg;
    "POST /mcp/ HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: " . length ($body)
       . "\r\nMCP-Protocol-Version: 2026-07-28\r\nMcp-Method: $msg->{method}\r\n"
       . ($msg->{method} eq "tools/call" ? "Mcp-Name: $msg->{params}{name}\r\n" : "")
@@ -415,9 +416,9 @@ $client->push_write (
 http_read ($client, sub {
    like $_[0], qr/HTTP\/1.1 200 OK/, "HTTP status";
    like $_[1], qr/"id":30(?:,|})/, "HTTP preserves numeric ID";
-   is JSON::XS::decode_json ($_[1])->{id}, 30, "HTTP first reply";
+   is AnyEvent::MCP::decode_json ($_[1])->{id}, 30, "HTTP first reply";
    http_read ($client, sub {
-      is JSON::XS::decode_json ($_[1])->{id}, 31, "HTTP pipelined reply order";
+      is AnyEvent::MCP::decode_json ($_[1])->{id}, 31, "HTTP pipelined reply order";
       $cv->send;
    });
 });
@@ -440,9 +441,9 @@ $future_requests =~ s{HTTP/1\.1}{HTTP/1.9}g;
 $client->push_write ($future_requests);
 http_read ($client, sub {
    like $_[0], qr{HTTP/1.1 200 OK}, "HTTP/1.9 request accepted";
-   is JSON::XS::decode_json ($_[1])->{id}, 32, "first future-version response";
+   is AnyEvent::MCP::decode_json ($_[1])->{id}, 32, "first future-version response";
    http_read ($client, sub {
-      is JSON::XS::decode_json ($_[1])->{id}, 33,
+      is AnyEvent::MCP::decode_json ($_[1])->{id}, 33,
          "future HTTP/1.x minor versions preserve persistent connections";
       $cv->send;
    });
@@ -470,7 +471,7 @@ for my $case (
    $client->push_write (post (message (40, "ping"), $case->[0]));
    http_read ($client, sub {
       like $_[0], qr/HTTP\/1.1 $case->[1]/, "HTTP rejection";
-      is JSON::XS::decode_json ($_[1])->{error}{code}, $case->[2], "HTTP protocol error"
+      is AnyEvent::MCP::decode_json ($_[1])->{error}{code}, $case->[2], "HTTP protocol error"
          if defined $case->[2];
       $cv->send;
    });
@@ -569,7 +570,7 @@ http_read ($client, sub {
    my ($header, $body) = @_;
 
    like $header, qr/^Connection: close\r?$/m, "connection_close header for HTTP/1.1";
-   my $response = JSON::XS::decode_json $body;
+   my $response = AnyEvent::MCP::decode_json $body;
    is $response->{id}, 60, "delayed response delivered";
    is length $response->{result}{content}[0]{text}, 131072, "complete response body before close";
    $received = 1;
@@ -678,7 +679,7 @@ $on_slow = sub {
 };
 $client->push_write (post (message (74, "tools/call", { name => "slow" })));
 http_read ($client, sub {
-   is JSON::XS::decode_json ($_[1])->{id}, 74,
+   is AnyEvent::MCP::decode_json ($_[1])->{id}, 74,
       "slow tool response survives the HTTP read inactivity deadline";
    $cv->send;
 });

@@ -18,8 +18,7 @@ use warnings;
 $ENV{GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES} = '1';
 
 use Test::More;
-use Test::LWP::UserAgent;
-use HTTP::Response;
+require './t/lib/MockUA.pm';
 use JSON::PP;
 
 # 1. Load Log::Any::Test FIRST
@@ -41,7 +40,7 @@ use Google::Auth::ExternalAccountCredentials;
 use Google::Auth::RetryHelper;
 
 subtest 'ServiceAccountCredentials Logging' => sub {
-  my $mock_ua = Test::LWP::UserAgent->new();
+  my $mock_ua = MockUA->new();
 
   my $keypair    = Google::Auth::generate_self_signed_cert();
   my $valid_pkey = $keypair->{key};
@@ -57,7 +56,7 @@ subtest 'ServiceAccountCredentials Logging' => sub {
 
   $mock_ua->map_response(
     qr/oauth2.googleapis.com\/token/,
-    HTTP::Response->new(
+    MockResponse->new(
       200, 'OK',
       ['Content-Type' => 'application/json'],
       encode_json({
@@ -87,7 +86,7 @@ qr/Successfully refreshed access token for Google::Auth::ServiceAccountCredentia
 };
 
 subtest 'RetryHelper and Error Logging' => sub {
-  my $mock_ua = Test::LWP::UserAgent->new();
+  my $mock_ua = MockUA->new();
 
   my $keypair    = Google::Auth::generate_self_signed_cert();
   my $valid_pkey = $keypair->{key};
@@ -102,7 +101,7 @@ subtest 'RetryHelper and Error Logging' => sub {
 
   $mock_ua->map_response(
     qr/oauth2.googleapis.com\/token/,
-    HTTP::Response->new(
+    MockResponse->new(
       503,
       'Service Unavailable',
       ['Content-Type' => 'text/plain'],

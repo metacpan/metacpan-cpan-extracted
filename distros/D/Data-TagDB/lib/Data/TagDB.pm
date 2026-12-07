@@ -26,7 +26,7 @@ use Data::URIID::Colour;
 
 use parent 'Data::TagDB::Base';
 
-our $VERSION = v0.17;
+our $VERSION = v0.18.03;
 
 my %_queries = (
     _default => {
@@ -86,7 +86,7 @@ sub dbh {
 
 sub disconnect {
     my ($self) = @_;
-    $self->assert_connected->disconnect;
+    $self->_assert_connected->disconnect;
     $self->{dbh} = undef;
     $self->clear_cache;
 }
@@ -554,7 +554,7 @@ sub DESTROY {
     eval { $self->disconnect };
 }
 
-sub assert_connected {
+sub _assert_connected {
     my ($self) = @_;
     my $dbh = $self->{dbh};
     confess 'Not connected to any database' unless defined $dbh;
@@ -719,7 +719,7 @@ sub _DBI_name {
 
 sub _query {
     my ($self, $name) = @_;
-    $self->assert_connected;
+    $self->_assert_connected;
     return $self->{query}{$name} // confess 'No such query: '.$name;
 }
 
@@ -962,7 +962,7 @@ Data::TagDB - Work with Tag databases
 
 =head1 VERSION
 
-version v0.17
+version v0.18.03
 
 =head1 SYNOPSIS
 

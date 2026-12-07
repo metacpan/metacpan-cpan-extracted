@@ -3,6 +3,7 @@ use alienfile 2.84;
 use Config;
 use File::Spec ();
 use IPC::Cmd qw(can_run);
+use version ();
 
 my $minimum_version = '1.18.0';
 
@@ -46,6 +47,8 @@ share {
     start_url 'vendor/nghttp3-1.18.0/';
     plugin 'Fetch::LocalDir';
     plugin 'Extract::Directory';
+    # CMake installs directly into Alien::Build's private staging prefix.
+    meta_prop->{destdir} = 0;
 
     build sub {
         my ($build) = @_;
@@ -74,6 +77,10 @@ share {
             '-B', $build_dir,
             @generator_args,
             "-DCMAKE_INSTALL_PREFIX=$prefix",
+            # Alien::Build gathers pkg-config metadata from lib/pkgconfig,
+            # not distribution-specific lib64 or multiarch directories.
+            '-DCMAKE_INSTALL_LIBDIR=lib',
+            '-DCMAKE_INSTALL_INCLUDEDIR=include',
             '-DCMAKE_BUILD_TYPE=Release',
             '-DCMAKE_POSITION_INDEPENDENT_CODE=ON',
             '-DENABLE_LIB_ONLY=ON',
@@ -95,11 +102,22 @@ share {
             '--config', 'Release',
         );
 
+        for my $relative (['lib', 'pkgconfig', 'libnghttp3.pc'],
+                          ['include', 'nghttp3', 'nghttp3.h']) {
+            my $path = File::Spec->catfile($prefix, @$relative);
+            die "Alien::nghttp3: missing bundled build file $path\n"
+                unless -f $path;
+        }
+
         return 1;
     };
 
     after 'gather' => sub {
         my ($build) = @_;
+
+        die "Alien::nghttp3: missing compiler flags for bundled library\n"
+            unless defined($build->runtime_prop->{cflags})
+                && $build->runtime_prop->{cflags} =~ /\S/;
 
         my $compiler_type
             = $build->meta_prop->{platform}->{compiler_type} || '';
@@ -113,4 +131,20 @@ share {
                 = join ' ', grep { length } $value, $define;
         }
     };
+};
+
+# System headers may be in the compiler's default include path, so empty
+# cflags are valid for a system installation. Version and linker flags
+# must always be present.
+after 'gather' => sub {
+    my ($build) = @_;
+    my $prop = $build->runtime_prop;
+    die "Alien::nghttp3: pkg-config did not report a usable version\n"
+        unless defined($prop->{version})
+            && $prop->{version} =~ /\S/
+            && eval { version->parse($prop->{version}) >= version->parse($minimum_version) };
+    die "Alien::nghttp3: pkg-config did not report linker flags\n"
+        unless defined($prop->{libs}) && $prop->{libs} =~ /\S/;
+    die "Alien::nghttp3: pkg-config did not report compiler metadata\n"
+        unless defined($prop->{cflags});
 };

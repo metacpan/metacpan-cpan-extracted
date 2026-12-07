@@ -33,7 +33,7 @@ Protobuf::Engine - Abstract base class for Protobuf execution engines
 
 =head1 VERSION
 
-version 0.14
+version 0.145
 
 =head1 SYNOPSIS
 

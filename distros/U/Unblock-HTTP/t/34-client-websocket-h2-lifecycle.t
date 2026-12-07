@@ -4,11 +4,20 @@ use Test::More;
 
 BEGIN {
     eval {
+        require Unblock::HTTP::_EngineFactory;
+        Unblock::HTTP::_EngineFactory->load_engine('Client', 'h2');
+        Unblock::HTTP::_EngineFactory->load_engine('Server', 'h2');
+        require Unblock::WebSocket::Handshake;
+        Unblock::WebSocket::Handshake->VERSION('0.02');
+        require Unblock::WebSocket::Client;
+        Unblock::WebSocket::Client->VERSION('0.02');
+        require Unblock::WebSocket::Server;
+        Unblock::WebSocket::Server->VERSION('0.02');
         require Unblock::HTTP2::Client;
         require Unblock::HTTP2::Server;
         require Unblock::WebSocket::Client;
         1;
-    } or plan skip_all => 'HTTP2 and WebSocket engines are required';
+    } or plan skip_all => 'Compatible engine and Unblock::WebSocket 0.02 or newer required';
 }
 use Unblock::HTTP::Client;
 use Unblock::HTTP::Server;

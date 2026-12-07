@@ -1,0 +1,10 @@
+0.002  2026-12-06
+    - Add lookup_many for faster bulk icon path resolution.
+    - Reuse temporary directory listings within one batch without changing lookup precedence.
+    - Add batch lookup regression tests.
+
+0.001  2026-12-06
+    - Initial Freedesktop icon theme discovery and filename resolution.
+    - Size, scale, format, inheritance and unthemed fallback support.
+    - Positive and negative caches with explicit and optional inotify invalidation.
+    - Isolated tests, examples, POD and distribution checks.

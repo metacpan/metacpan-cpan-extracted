@@ -21,19 +21,14 @@ use Moo;
 
 extends 'Google::Auth::Credentials';
 
-use LWP::UserAgent;
 use Google::Api::Common::JSON qw(encode_json decode_json);
 use Google::Auth::Exceptions;
 use Google::Auth::RetryHelper;
 use Log::Any qw($log);
 
 has ua => (
-  is      => 'ro',
-  default => sub {
-    my $ua = LWP::UserAgent->new(timeout => 2);
-    $ua->env_proxy;
-    return $ua;
-  },
+  is       => 'ro',
+  required => 0,
 );
 
 has '+project_id' => (
@@ -55,7 +50,8 @@ sub _build_project_id {
 
   my $host = $ENV{GCE_METADATA_HOST} // 'metadata.google.internal';
 
-  $self->ua->no_proxy($host, '169.254.169.254');
+  $self->ua->no_proxy($host, '169.254.169.254')
+    if $self->ua && $self->ua->can('no_proxy');
 
   my $url = "http://$host/computeMetadata/v1/project/project-id";
 
@@ -91,10 +87,8 @@ sub on_gce {
 
   my $transport = $options{transport};
   if (!$transport) {
-    require Google::Cloud::Transport::Adapter::LWP;
-    my $ua = LWP::UserAgent->new(timeout => 1);
-    $ua->no_proxy('metadata.google.internal', '169.254.169.254');
-    $transport = Google::Cloud::Transport::Adapter::LWP->new(user_agent => $ua);
+    require Google::Cloud::Transport::Adapter::HTTPTiny;
+    $transport = Google::Cloud::Transport::Adapter::HTTPTiny->new();
   }
 
   my $host   = 'metadata.google.internal';
@@ -128,7 +122,8 @@ sub fetch_access_token {
   my $host = $ENV{GCE_METADATA_HOST} // 'metadata.google.internal';
 
   # Ensure no proxy for metadata server
-  $self->ua->no_proxy($host, '169.254.169.254');
+  $self->ua->no_proxy($host, '169.254.169.254')
+    if $self->ua && $self->ua->can('no_proxy');
 
   my $url =
     "http://$host/computeMetadata/v1/instance/service-accounts/default/token";
@@ -224,6 +219,6 @@ C.J. Collier E<lt>cjac@google.comE<gt>
 
 Copyright (c) 2026 Google LLC and contributors.
 
-Licensed under the Apache License, Version 2.0.
+This library is free software; you can redistribute it and/or modify it under the same terms as Perl itself.
 
 =cut

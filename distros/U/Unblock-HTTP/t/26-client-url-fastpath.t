@@ -41,6 +41,13 @@ BEGIN {
     sub unblock_send { 1 }
     sub unblock_finish { 1 }
     sub unblock_abort { 1 }
+    for my $n (1 .. 3) {
+        my $package = "Unblock::HTTP${n}::Client";
+        (my $file = "$package.pm") =~ s{::}{/}g;
+        next unless ($INC{$file} || '') eq __FILE__;
+        no strict 'refs';
+        ${"${package}::VERSION"} = $n == 3 ? '0.14' : '0.13';
+    }
 }
 use Unblock::HTTP::Client;
 

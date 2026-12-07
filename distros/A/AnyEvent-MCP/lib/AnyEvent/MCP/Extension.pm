@@ -51,7 +51,7 @@ listener token syntax and aliases use ASCII letters, digits, underscores and hyp
 package AnyEvent::MCP::Extension;
 
 use common::sense;
-use JSON::XS ();
+use AnyEvent::MCP ();
 
 sub parse_url {
    my ($url) = @_;
@@ -75,7 +75,7 @@ sub accept {
       my (undef, $line) = @_;
 
       my $ok = eval {
-         my $hello = JSON::XS->new->utf8->max_depth (8)->decode ($line);
+         my $hello = AnyEvent::MCP::json->utf8->max_depth (8)->decode ($line);
          ref $hello eq "ARRAY" && @$hello >= 2
             && defined $hello->[0] && !ref $hello->[0]
             && defined $hello->[1] && !ref $hello->[1]

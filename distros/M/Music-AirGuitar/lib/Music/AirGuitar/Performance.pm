@@ -1,8 +1,8 @@
-# Copyright (c) 2025 Philipp Schafft
+# Copyright (c) 2025-2026 Philipp Schafft
 
 # licensed under Artistic License 2.0 (see LICENSE file)
 
-# ABSTRACT: Interface for air guitars performances
+# ABSTRACT: Interface for air guitar performances
 
 
 package Music::AirGuitar::Performance;
@@ -15,7 +15,7 @@ use Carp;
 
 use Music::AirGuitar;
 
-our $VERSION = v0.04;
+our $VERSION = v0.07;
 
 {
     no strict 'refs'; # This is an invalid access, but it is the only one working in perl v5.24.1, the correct one segfaults.
@@ -89,11 +89,11 @@ __END__
 
 =head1 NAME
 
-Music::AirGuitar::Performance - Interface for air guitars performances
+Music::AirGuitar::Performance - Interface for air guitar performances
 
 =head1 VERSION
 
-version v0.04
+version v0.07
 
 =head1 SYNOPSIS
 
@@ -170,7 +170,7 @@ Philipp Schafft <lion@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is Copyright (c) 2025 by Philipp Schafft <lion@cpan.org>.
+This software is Copyright (c) 2025-2026 by Philipp Schafft <lion@cpan.org>.
 
 This is free software, licensed under:
 

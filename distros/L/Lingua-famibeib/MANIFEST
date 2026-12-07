@@ -20,4 +20,7 @@ lib/Lingua/famibeib/Text.pm
 lib/Lingua/famibeib/Wellknown.pm
 lib/Lingua/famibeib/Word.pm
 t/01_load.t
+t/10_word.t
+t/20_modifier.t
+t/30_prefix.t
 xt/author/pod-syntax.t

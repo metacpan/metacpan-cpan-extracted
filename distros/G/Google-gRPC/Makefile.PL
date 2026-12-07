@@ -57,7 +57,7 @@ WriteMakefile(
     AUTHOR           => q{C.J. Collier <cjac@google.com>},
     VERSION_FROM     => 'lib/Google/gRPC.pm',
     ABSTRACT         => 'Generic, high-performance gRPC client transport over HTTP/2',
-    LICENSE          => 'apache_2_0',
+    LICENSE => 'perl_5',
     PL_FILES         => {},
     MIN_PERL_VERSION => '5.006',
     CONFIGURE_REQUIRES => {

@@ -57,11 +57,11 @@ Connecting remotely grants no managed child-shutdown authority.
 package AnyEvent::MCP::Server::Connect;
 
 use common::sense;
+use AnyEvent::MCP ();
 use parent "AnyEvent::MCP::Server::JSONL";
 use AnyEvent::MCP::Extension ();
 use AnyEvent::Socket ();
 use AnyEvent ();
-use JSON::XS ();
 use Errno qw(ECONNREFUSED);
 use Scalar::Util qw(weaken);
 
@@ -116,7 +116,7 @@ sub start {
 
          my $handle = $self->accept ($fh);
          $handle->keepalive (1);
-         my $hello = JSON::XS::encode_json (["mcp-connect", $token, $alias]) . "\n";
+         my $hello = AnyEvent::MCP::encode_json (["mcp-connect", $token, $alias]) . "\n";
          if ($scheme eq "https") {
             $self->{tls_connecting} = 1;
             $handle->on_starttls (sub {

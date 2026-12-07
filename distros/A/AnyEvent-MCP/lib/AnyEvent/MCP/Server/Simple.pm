@@ -396,7 +396,9 @@ To choose client-side form asking for this example:
 
 C<auto> uses modern form elicitation when the client advertises support,
 otherwise the local helper. C<mcp> requires that support; C<helper> keeps
-the prompt local. The tiny try-echo client advertises no form support,
+the prompt local. Use C<auto> or C<mcp> only with clients trusted to
+make permission decisions; advertising form support does not prove that
+a human approves requests. The tiny try-echo client advertises no form support,
 so auto uses the helper there. To handle forms in a Perl client, see
 L<AnyEvent::MCP::Client/on_request> and
 L<AnyEvent::MCP::Permissions::Ask/elicitation>.
@@ -614,6 +616,12 @@ Tools complete the request with C<< $req->reply ($result) >>, or use
 C<< $req->result ($data) >> and C<< $req->error ($message) >> for convenience.
 Request context is available directly in
 the hash, for example C<< $req->{tool} >> and C<< $req->{server} >>.
+
+=item mcp_event $definition, subscribe => $callback, unsubscribe => $callback
+
+Registers an MCP event and its callbacks in the default Toolset. See
+L<AnyEvent::MCP::Server::Toolset/METHODS>. These are event protocol requests,
+not tool calls; callbacks own subscription state and authorization.
 
 =item $server_options = mcp_getoptions ({ %settings }, @getopt_options)
 
@@ -878,34 +886,35 @@ Override configured instance-purpose guidance describing when MCP
 clients should use the server.
 Example: C<--custom-instructions 'Use for build logs'>.
 
-=item --auto-allow TOOL[,ACTION[,CAPABILITY]]
+=item --auto-allow SPEC
 
-Add a process-local permission allow rule, repeatable. TOOL identifies
-the permission-checked tool; ACTION and CAPABILITY narrow the match.
-Missing fields and C<*> match anything. Combine capabilities with C<+>
-to allow any subset of their combined authority, for example
-C<--auto-allow '*,*,workdir-write+shared-tmp'>. An explicitly empty third
-field (C<*,*,>) allows only requests needing no sandbox grants.
-Example: C<--auto-allow '*,read,workdir-read'>.
-Rules run in command-line order before saved rules; they cannot grant
-permissions to tools that do not check permissions.
-See L<AnyEvent::MCP::Server::Permissions/auto_rules>.
+Add a repeatable process-local permission allow rule. C<*> matches every
+permission request; other values are comma-separated selectors. Bare names
+use the server's default selector, normally C<action>, for example
+C<--auto-allow GET,HEAD> with mcp-http or C<--auto-allow workdir-write>
+with mcp-fs. Explicit C<action=>, C<tool=> and C<grants=> selectors can
+be combined, for example C<--auto-allow 'world-write,action!=admin'>
+with mcp-fs. First matching rule wins, before saved rules and prompting.
+Only permission-checked operations are affected. See
+L<AnyEvent::MCP::Server::Permissions/auto_rules> for the complete syntax.
 
-=item --auto-deny TOOL[,ACTION[,CAPABILITY]]
+=item --auto-deny SPEC
 
-Add a repeatable process-local deny rule with the same matching syntax
-and evaluation order as C<--auto-allow>. With C<+>, denial requires all
-named capabilities; an empty third field denies every request (the empty
-set is implied by every request).
-Example: C<--auto-deny '*,exec'>.
+Add a repeatable process-local deny rule with the same selector syntax
+and evaluation order. Denial of a grant list matches a request implying
+any of the listed grants, for example C<--auto-deny world-write,host-network>
+with mcp-fs. C<--auto-deny '*'> denies every permission request.
 
 =item --ask MODE
 
 Choose how permissions or other human input are requested: C<helper>,
-C<tty>, C<yad>, C<mcp>, or C<auto>. C<none> immediately declines requests
+C<tty>, C<tk>, C<ansi>, C<xterm-ansi>, C<mcp>, or C<auto>. C<none> immediately declines requests
 that would otherwise require prompting; existing allow and deny rules
 still apply. Multibroker replies to downstream forms with a standard decline.
 The default depends on the application and its multibroker environment.
+For permission checks, C<helper> keeps approval local, whereas C<auto>
+and C<mcp> can delegate permission authority to the client. Use these
+two modes only with a trusted client.
 
 =item --quiet
 
@@ -948,7 +957,6 @@ package AnyEvent::MCP::Server::Simple;
 use common::sense;
 
 use Exporter ();
-use JSON::XS ();
 use Scalar::Util qw(refaddr);
 
 use AnyEvent ();
@@ -958,7 +966,7 @@ use AnyEvent::MCP::Config ();
 use AnyEvent::MCP::Server::Toolset ();
 
 our @ISA = qw(Exporter);
-our @EXPORT = qw(mcp_config mcp_permissions mcp_tool mcp_getoptions mcp_tool_help mcp_log mcp_log_request mcp_start mcp_stdio mcp_http mcp_connect);
+our @EXPORT = qw(mcp_config mcp_permissions mcp_tool mcp_event mcp_getoptions mcp_tool_help mcp_log mcp_log_request mcp_start mcp_stdio mcp_http mcp_connect);
 
 my %config = (
    auto_instructions => 1,
@@ -970,7 +978,7 @@ my %config = (
       my @details = (
          "id=" . sprintf ("%x", refaddr $handle),
          defined $handle->{mcp_remote} ? "remote=$handle->{mcp_remote}" : (),
-         defined $name && !ref $name ? "client=" . JSON::XS::encode_json (substr $name, 0, 80) : (),
+         defined $name && !ref $name ? "client=" . AnyEvent::MCP::encode_json (substr $name, 0, 80) : (),
       );
       AE::log trace => "MCP connection " . join (" ", @details) . ": $error";
    },
@@ -1004,23 +1012,20 @@ sub mcp_log_request {
       if ref $args->{ranges} eq "ARRAY";
    for my $key ("argv", $vcs ? "files" : ()) {
       next unless ref $args->{$key} eq "ARRAY" && @{$args->{$key}};
-      require JSON::XS;
       my @values = @{$args->{$key}};
       push @details, "$key=" . join (" ", map {
-         JSON::XS::encode_json (substr $_, 0, 80) . (length $_ > 80 ? "..." : "")
+         AnyEvent::MCP::encode_json (substr $_, 0, 80) . (length $_ > 80 ? "..." : "")
       } @values[0 .. ($#values < 3 ? $#values : 3)])
          . (@values > 4 ? " ..." : "");
    }
    if ($req->{tool} eq "grep" && defined $args->{pattern} && !ref $args->{pattern}) {
-      require JSON::XS;
-      push @details, "pattern=" . JSON::XS::encode_json (substr $args->{pattern}, 0, 160)
+      push @details, "pattern=" . AnyEvent::MCP::encode_json (substr $args->{pattern}, 0, 160)
          . (length $args->{pattern} > 160 ? "..." : "");
    }
    push @details, "name=" . (substr $args->{name}, 0, 160)
       if $req->{tool} eq "call-tool" && defined $args->{name} && !ref $args->{name};
    if ($req->{tool} eq "ex" && defined $args->{command} && !ref $args->{command}) {
-      require JSON::XS;
-      push @details, "command=" . JSON::XS::encode_json (substr $args->{command}, 0, 200)
+      push @details, "command=" . AnyEvent::MCP::encode_json (substr $args->{command}, 0, 200)
          . (length $args->{command} > 200 ? "..." : "");
    }
    if ($req->{tool} eq "path-op") {
@@ -1087,6 +1092,10 @@ sub mcp_tool {
    $toolset->tool (@_)
 }
 
+sub mcp_event {
+   $toolset->register_event (@_)
+}
+
 # format a JSON Schema type for command-line tool help.
 sub _tool_type {
    my ($schema) = @_;
@@ -1105,7 +1114,7 @@ sub mcp_tool_help {
    my ($enabled, @toolsets) = @_;
    return unless $enabled;
 
-   my $json = AnyEvent::MCP::json_class ()->new->canonical;
+   my $json = AnyEvent::MCP::json->canonical;
    my @tools = map @{$_->list}, @toolsets;
    for my $tool (@tools) {
       print "$tool->{name}\n";
@@ -1175,9 +1184,9 @@ sub _mcp_help {
       ["--stdio", "Serve MCP on stdin/stdout; other listeners may remain"],
       ["--connect URL", "Connect to a multibroker at http[s]://host:port/token/alias"],
       ["--custom-instructions TEXT", "Describe when this server instance should be used"],
-      ["--auto-allow TOOL[,ACTION[,CAPABILITY]]", "Add an ordered automatic allow rule (repeatable)"],
-      ["--auto-deny TOOL[,ACTION[,CAPABILITY]]", "Add an ordered automatic deny rule (repeatable)"],
-      ["--ask MODE", "Prompt via helper, tty, yad, mcp, auto; none declines without prompting"],
+      ["--auto-allow SPEC", "Add an ordered automatic allow rule (repeatable)"],
+      ["--auto-deny SPEC", "Add an ordered automatic deny rule (repeatable)"],
+      ["--ask MODE", "Prompt via helper, tty, tk, ansi, xterm-ansi, mcp, auto; none declines without prompting"],
       ["--quiet", "Suppress routine tool activity and tool-failure logging"],
       ["--print-url[=USER] (--print-urls)", "Print enabled user URLs, or one exact user"],
       ["--tool-help", "Print registered tool descriptions and arguments, then exit"],
@@ -1260,8 +1269,8 @@ sub mcp_getoptions {
       @enabled,
       @_,
    ) or die $usage;
-   die "--ask must be helper, tty, yad, mcp, auto, or none\n"
-      if defined $ask && $ask !~ /\A(?:helper|tty|yad|mcp|auto|none)\z/;
+   die "--ask must be helper, tty, tk, ansi, xterm-ansi, mcp, auto, or none\n"
+      if defined $ask && $ask !~ /\A(?:helper|tty|tk|ansi|xterm-ansi|mcp|auto|none)\z/;
 
    if ($help) {
       print _mcp_help $usage, @help, \%without;

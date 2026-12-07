@@ -1,0 +1,76 @@
+#!/usr/bin/env perl
+use v5.36;
+use Getopt::Long qw(GetOptions);
+use JSON::PP ();
+use PXDE::Session;
+use PXDE::Session::Config;
+
+my ($path, $run, $help, $version, $check, $control, $logout, $desktop);
+GetOptions('config=s' => \$path, 'run' => \$run, 'check' => \$check,
+    'help' => \$help, 'version' => \$version, 'control' => \$control, 'logout' => \$logout, 'session' => \$desktop) or exit 2;
+if (@ARGV || ($run && $check) || ($control && !$run) || ($desktop && ($run || $control))
+    || ($logout && ($run || $check || $control || $desktop || defined($path) || $help || $version))) { die "Invalid arguments; use --help\n" }
+if ($help) {
+    print "Usage: pxde-session [--config FILE] [--check | --run [--control]]\n",
+          "       pxde-session --session [--config FILE] [--check]\n",
+          "       pxde-session --logout | --help | --version\n",
+          "--session starts a PXDE X11 login session with logout control.\n",
+          "--control enables logout in the private XDG runtime directory.\n",
+          "Default: check and print settings without starting programs.\n",
+          "--run is experimental; use only mock programs or a private X display.\n";
+    exit 0;
+}
+if ($version) { say "PXDE::Session $PXDE::Session::VERSION"; exit 0 }
+if ($logout) {
+    my $ok = eval { require PXDE::Session::Control; PXDE::Session::Control->logout; 1 };
+    if (!$ok) { warn $@; exit 1 }
+    say "Logout requested";
+    exit 0;
+}
+my %defaults = $desktop ? PXDE::Session::Config->desktop_defaults : ();
+my $config = eval {
+    if (defined $path) { PXDE::Session::Config->load($path, %defaults) }
+    else {
+        my $default = PXDE::Session::Config->default_path;
+        (-e $default || -l $default) ? PXDE::Session::Config->load($default, %defaults)
+            : PXDE::Session::Config->new(%defaults);
+    }
+};
+if (!$config) { warn $@; exit 2 }
+if ($desktop && !$config->x11) {
+    warn "--session requires x11 to be enabled\n";
+    exit 2;
+}
+if ($check || (!$run && !$desktop)) {
+    print JSON::PP->new->canonical->pretty->encode($config->as_hash);
+    exit 0;
+}
+if ($run && !defined $path) {
+    warn "--run requires an explicit --config FILE in this development version\n";
+    exit 2;
+}
+if ($desktop) {
+    if (!length($ENV{DISPLAY} // '')) {
+        warn "--session requires an X11 DISPLAY\n";
+        exit 2;
+    }
+    $ENV{XDG_CURRENT_DESKTOP} = 'PXDE';
+    $ENV{XDG_SESSION_DESKTOP} = 'pxde';
+    $ENV{DESKTOP_SESSION} = 'pxde';
+    $ENV{XDG_SESSION_TYPE} = 'x11';
+    $control = 1;
+}
+my $status = eval {
+    my $session = PXDE::Session->new(config => $config);
+    my $endpoint;
+    if ($control) {
+        require PXDE::Session::Control;
+        $endpoint = PXDE::Session::Control->new(loop => $session->loop,
+            on_logout => sub { $session->stop });
+    }
+    my $result = $session->run;
+    $endpoint->close if $endpoint;
+    $result;
+};
+if ($@) { warn $@; exit 1 }
+exit $status;

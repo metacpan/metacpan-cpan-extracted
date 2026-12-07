@@ -40,7 +40,6 @@ package AnyEvent::MCP::Helper;
 
 use common::sense;
 
-use JSON::XS ();
 use Scalar::Util qw(weaken);
 
 use AnyEvent ();
@@ -58,7 +57,7 @@ sub ask {
    $self->{on_done} = $done;
    delete @$self{qw(status eof)};
    my $helper = $self->{helper} or die "No helper configured\n";
-   my $input = JSON::XS::encode_json ($prepared) . "\n";
+   my $input = AnyEvent::MCP::encode_json ($prepared) . "\n";
    my $output = "";
    my $ok = eval {
       my ($parent, $child) = AnyEvent::Util::portable_socketpair;
@@ -114,7 +113,7 @@ sub _decode {
    my ($self, $status, $output) = @_;
 
    return (0, "Helper exited with status $status") if $status;
-   my $decision = eval { JSON::XS::decode_json $output };
+   my $decision = eval { AnyEvent::MCP::decode_json $output };
    return (0, "Invalid helper JSON: $@") if $@;
    (1, $decision)
 }

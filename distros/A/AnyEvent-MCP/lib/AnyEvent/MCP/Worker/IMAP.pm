@@ -1,6 +1,7 @@
 package AnyEvent::MCP::Worker::IMAP;
 
 use common::sense;
+use Types::Serialiser ();
 use Mail::IMAPTalk ();
 use IO::Socket::SSL ();
 use MIME::Base64 ();
@@ -12,7 +13,6 @@ use Encode::MIME::Header ();
 eval { require Encode::HanExtra };
 eval { require Encode::JIS2K };
 eval { require Encode::EUCJPASCII };
-use JSON::XS ();
 use AnyEvent::MCP ();
 
 # mboxo stores raw messages without reliably escaping From_ lines.
@@ -98,7 +98,7 @@ sub imap_connect {
    $imap->uid (1);
    $imap->parse_mode (DecodeUTF8 => 1);
 
-   +{ connected => JSON::XS::true, capabilities => [sort keys %{$imap->capability}] }
+   +{ connected => Types::Serialiser::true, capabilities => [sort keys %{$imap->capability}] }
 }
 
 sub checked ($$) {
@@ -118,6 +118,55 @@ sub mailbox {
    defined $validity or die "UIDVALIDITY not supplied for $name\n";
 
    $validity
+}
+
+sub idle_probe {
+   my ($args) = @_;
+
+   my $caps = $imap->capability;
+   $caps->{idle} || $caps->{imap4rev2}
+      or die "IMAP server does not advertise IDLE\n";
+
+   +{ uidvalidity => mailbox ($args->{mailbox}, 0) }
+}
+
+sub idle_watch {
+   my ($args) = @_;
+
+   AnyEvent::Fork::RPC::event ("pid", $$);
+   eval {
+      imap_connect $args->{account};
+      my $info = idle_probe $args;
+      AnyEvent::Fork::RPC::event ("ready", $info->{uidvalidity});
+
+      while (1) {
+         # IMAPTalk only honours its own read timeout with UseBlocking=0.
+         # The signal interrupts the blocking TLS read; idle catches this
+         # particular exception, sends DONE, and completes normally.
+         local $SIG{ALRM} = sub { die "IMAPTalk: Read timed out on socket\n" };
+         my $ok = eval {
+            # IMAPTalk warns before returning the same disconnect as an error.
+            # the monitor reports that error and reconnects.
+            local $SIG{__WARN__} = sub {
+               CORE::warn @_ unless $_[0] =~ /\AIMAPTalk: IMAP Connection closed by other end:/;
+            };
+            alarm $args->{refresh};
+            $imap->idle (sub {
+               my ($kind, $value, $seq) = @_;
+               AnyEvent::Fork::RPC::event ("change", $kind, $kind eq "fetch" ? $seq : $value);
+               0;
+            });
+         };
+         my $error = $@;
+         alarm 0;
+         die $error if $error;
+         checked ($ok, "IDLE");
+      }
+   };
+   my $error = $@ || "IMAP IDLE ended unexpectedly";
+   alarm 0;
+   AnyEvent::Fork::RPC::event ("failed", "$error");
+   (0, "$error")
 }
 
 sub same_validity {
@@ -317,7 +366,7 @@ sub messages {
       }
       if (@headers) {
          $row{headers} = $item->{headers} || {};
-         length (JSON::XS->new->utf8->encode ($row{headers})) <= 65536
+         length (AnyEvent::MCP::json->utf8->encode ($row{headers})) <= 65536
             or die "Selected headers exceed 64 KiB\n";
       }
       push @messages, \%row;
@@ -328,8 +377,8 @@ sub messages {
    +{
       uidvalidity => $validity,
       messages    => \@messages,
-      more        => $more || $incomplete ? JSON::XS::true : JSON::XS::false,
-      incomplete  => $incomplete ? JSON::XS::true : JSON::XS::false,
+      more        => $more || $incomplete ? Types::Serialiser::true : Types::Serialiser::false,
+      incomplete  => $incomplete ? Types::Serialiser::true : Types::Serialiser::false,
       ($explicit ? (missing_uids => [grep !$data->{$_}, @found]) : ()),
       next_cursor => ($more || $incomplete) && $before
          ? { uidvalidity => $validity, before_uid => $before } : undef,
@@ -428,7 +477,7 @@ sub sort_discard {
       && $args->{mailbox} eq $snap->{mailbox}
       or die "Unknown or stale SORT snapshot ID\n";
    undef $sort_snapshot;
-   +{ ok => JSON::XS::true }
+   +{ ok => Types::Serialiser::true }
 }
 
 sub preview_parts {
@@ -526,7 +575,7 @@ sub preview_decode {
       text => $text,
       content_type => "text/$type",
       part => $part->{"IMAP-Partnum"},
-      truncated => $truncated ? JSON::XS::true : JSON::XS::false,
+      truncated => $truncated ? Types::Serialiser::true : Types::Serialiser::false,
       (defined $error ? (error => $error) : ()),
    }
 }
@@ -617,7 +666,7 @@ sub part {
    my $result = {
       uid => 0 + $uid, uidvalidity => $validity, part => $part,
       data_base64 => MIME::Base64::encode_base64 ($bytes, ""),
-      truncated => $truncated ? JSON::XS::true : JSON::XS::false,
+      truncated => $truncated ? Types::Serialiser::true : Types::Serialiser::false,
    };
 
    if ($args->{decode_text} && !$truncated && !$raw_message) {
@@ -666,9 +715,13 @@ sub run {
          my $error = $@;
          alarm 0;
          die $error if $error;
-         return (1, { ok => JSON::XS::true });
+         return (1, { ok => Types::Serialiser::true });
       }
       $imap && $imap->is_open or imap_connect $config;
+
+      if ($cmd eq "idle_probe") {
+         return (1, idle_probe ($args));
+      }
 
       if ($cmd eq "mailboxes" || $cmd eq "lsub") {
          my $method = $cmd eq "lsub" ? "lsub" : "list";
@@ -701,14 +754,14 @@ sub run {
          }
          checked ($imap->store ($uidset, ($args->{operation} eq "add" ? "+" : "-") . "flags.silent",
             "(" . join (" ", @$flags) . ")"), "STORE");
-         return (1, { ok => JSON::XS::true, uidvalidity => $validity, uids => $args->{uids} });
+         return (1, { ok => Types::Serialiser::true, uidvalidity => $validity, uids => $args->{uids} });
       } elsif ($cmd eq "copy" || $cmd eq "move") {
          my $validity = same_validity ($args, 1);
          my $uidset = uids ($args);
          $cmd ne "move" || $imap->capability->{move}
             or die "Server does not advertise MOVE; refusing unsafe fallback\n";
          checked ($imap->$cmd ($uidset, $args->{destination}), uc $cmd);
-         return (1, { ok => JSON::XS::true, uidvalidity => $validity, uids => $args->{uids} });
+         return (1, { ok => Types::Serialiser::true, uidvalidity => $validity, uids => $args->{uids} });
       } elsif ($cmd eq "append") {
          defined $args->{data_base64} && !ref $args->{data_base64}
             && length $args->{data_base64} <= 1398112
@@ -736,7 +789,7 @@ sub run {
          my @extra = $args->{flags} && @{$args->{flags}}
             ? ("(" . (join " ", @{$args->{flags}}) . ")") : ();
          checked ($imap->append ($args->{mailbox}, @extra, { Literal => $bytes }), "APPEND");
-         return (1, { ok => JSON::XS::true });
+         return (1, { ok => Types::Serialiser::true });
       } elsif ($cmd eq "expunge") {
          my $validity = same_validity ($args, 1);
          if ($args->{uids}) {
@@ -746,7 +799,7 @@ sub run {
          } else {
             checked ($imap->expunge, "EXPUNGE");
          }
-         return (1, { ok => JSON::XS::true, uidvalidity => $validity });
+         return (1, { ok => Types::Serialiser::true, uidvalidity => $validity });
       } elsif ($cmd eq "mailbox") {
          my $op = $args->{operation};
          defined $op && $op =~ /\A(?:create|rename|delete|subscribe|unsubscribe)\z/
@@ -762,7 +815,7 @@ sub run {
 
          my @params = $op eq "rename" ? @{$args}{qw(mailbox destination)} : ($args->{mailbox});
          checked ($imap->$op (@params), uc $op);
-         return (1, { ok => JSON::XS::true });
+         return (1, { ok => Types::Serialiser::true });
       }
 
       die "Unknown IMAP operation\n";

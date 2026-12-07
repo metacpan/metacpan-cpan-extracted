@@ -1,0 +1,21 @@
+Revision history for Alien-LunaSVG
+
+0.02  2026-12-06
+    - Fix static linking on BSD systems by exporting PlutoVG's detected
+      stdthreads dependency in its generated pkg-config metadata.
+    - Apply the fix to the checksum-verified bundled source before CMake
+      configuration, without changing the native library versions.
+    - Add FreeBSD CI coverage for linker flags and XS rendering, including
+      after installation. Preserve system-library discovery.
+
+0.01  2026-12-06
+    - Initial distribution for LunaSVG 3.5.0.
+    - Discover matching system libraries through pkg-config.
+    - Build the pinned, checksum-verified release with CMake when needed.
+    - Bundle PlutoVG 1.3.1 and build static, position-independent libraries.
+    - Provide pkg-config and CMake metadata for downstream native builds.
+    - Test SVG rendering through a compiled C++ XS module.
+    - Verify bundled builds on Linux and Windows and independent static
+      and shared system installations on Linux.
+    - Add a security policy, Fedora 44 build coverage, and CPANTS
+      core Kwalitee checks and tests of the release archive.

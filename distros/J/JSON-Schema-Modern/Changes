@@ -1,5 +1,9 @@
 Revision history for JSON-Schema-Modern
 
+0.655     2026-12-06 21:38:56Z
+          - update test harness to support a data format change in
+            an upcoming Test::JSON::Schema::Acceptance release
+
 0.654     2026-11-15 21:58:49Z
           - add --version option to "json-schema-eval" script
           - bump (optional) dependency on Net::IDN::Encode for various fixes

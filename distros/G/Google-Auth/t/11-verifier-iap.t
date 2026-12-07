@@ -16,8 +16,7 @@ use strict;
 use warnings;
 use Test::More;
 use Test::Exception;
-use Test::LWP::UserAgent;
-use HTTP::Response;
+require './t/lib/MockUA.pm';
 
 BEGIN {
   $ENV{TESTING} = 1;
@@ -103,7 +102,7 @@ my $expired_iap_test_time   = $unexpired_iap_test_time + 86400;
 
 # Stub HTTP mock user agent
 package KeySourcesTest;
-our $useragent = Test::LWP::UserAgent->new();
+our $useragent = MockUA->new();
 
 package main;
 
@@ -111,7 +110,7 @@ my $ua = $KeySourcesTest::useragent;
 $ua->unmap_all();
 $ua->map_response(
   qr/iap\/verify\/public_key-jwk/,
-  HTTP::Response->new(
+  MockResponse->new(
     '200', 'OK', ['Content-Type' => 'application/json'],
     $iap_jwk_body
   ));

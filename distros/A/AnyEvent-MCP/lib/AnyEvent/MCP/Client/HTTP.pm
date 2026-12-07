@@ -105,9 +105,9 @@ streams and the old separate SSE endpoint transport are not implemented.
 package AnyEvent::MCP::Client::HTTP;
 
 use common::sense;
+use AnyEvent::MCP ();
 use parent "AnyEvent::MCP::Client";
 use AnyEvent::HTTP ();
-use JSON::XS ();
 use MIME::Base64 ();
 use Scalar::Util qw(weaken);
 use AnyEvent::MCP::Config ();
@@ -152,7 +152,7 @@ sub _send {
 
    if ($self->{protocol_version} ge "2026" && exists $message->{method} && exists $message->{id}) {
       $headers{"mcp-method"} = $message->{method};
-      if ($message->{method} =~ /\A(?:tools\/call|prompts\/get|resources\/read)\z/) {
+      if ($message->{method} =~ /\A(?:tools\/call|prompts\/get|resources\/read|events\/(?:subscribe|unsubscribe))\z/) {
          my $name = exists $message->{params}{name} ? $message->{params}{name} : $message->{params}{uri};
          $headers{"mcp-name"} = $name =~ /[^\x20-\x7e]/
             ? "=?base64?" . MIME::Base64::encode_base64 (AnyEvent::MCP::utf8enc ($name), "") . "?="
@@ -182,7 +182,7 @@ sub _send {
          (map { exists $self->{$_} ? ($_ => $self->{$_}) : () }
             qw(timeout proxy tls_ctx handle_params sessionid on_prepare on_connect tcp_connect)),
          headers    => \%headers,
-         body       => JSON::XS::encode_json ($message),
+         body       => AnyEvent::MCP::encode_json ($message),
          recurse    => 0,
          persistent => 0,
          on_header  => sub {
@@ -208,7 +208,7 @@ sub _send {
                      my $event = $1;
                      die "SSE event exceeds size limit\n" if length $event > $limit;
                      my @data = $event =~ /^data:[ \t]?(.*?)(?:\r?$)/mg;
-                     $deliver->(JSON::XS::decode_json join "\n", @data) if @data;
+                     $deliver->(AnyEvent::MCP::decode_json join "\n", @data) if @data;
                   }
                }
                die "HTTP response exceeds size limit\n" if length $buffer > $limit;
@@ -230,7 +230,7 @@ sub _send {
             my $ok = eval {
                die $failure if $failure;
                if (!$sse && length $buffer) {
-                  my $response = eval { JSON::XS::decode_json $buffer };
+                  my $response = eval { AnyEvent::MCP::decode_json $buffer };
                   $response->{error}{http_status} = $hdr->{Status}
                      if ref $response eq "HASH" && ref $response->{error} eq "HASH" && $hdr->{Status} >= 400;
                   if (ref $response eq "HASH" && ($hdr->{Status} >= 200 && $hdr->{Status} < 300

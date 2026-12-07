@@ -1,0 +1,13 @@
+Revision history for Video-Frames
+
+0.04    2026-12-06
+        - A test lets its reader go before it removes the file, which Windows asks for
+
+0.03    2026-12-06
+        - A variable named far renamed, a word the Windows headers take
+
+0.02    2026-12-06
+        - Tests draw the same numbers on a perl with a 4 byte IV
+
+0.01    Date/time
+        - First version: frames written as H.264 in an MP4, read back, and played in a terminal.

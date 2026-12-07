@@ -1,0 +1,14 @@
+use v5.36;
+use Test::More;
+use Math::Rmath;
+isa_ok(dnorm(0),'MathVector');
+cmp_ok(abs(dnorm(0)->to_scalar - 0.3989422804014327),'<',1e-15,'standard normal density');
+is(pnorm(q=>0)->to_scalar,.5,'named observation');
+is(dnorm(NA)->is_na->to_scalar,1,'scalar NA');
+my @result = dnorm([0,1]);
+is(scalar @result,1,'list context does not silently convert native vector');
+isa_ok($result[0],'MathVector');
+is_deeply(MathVector->from(1,2,3)->to_arrayref,[1,2,3],'from list');
+is_deeply(mv()->to_arrayref,[],'empty vector');
+is_deeply(mv(mv(1,2),3,[4,5])->to_arrayref,[1,2,3,4,5],'concatenation');
+done_testing;

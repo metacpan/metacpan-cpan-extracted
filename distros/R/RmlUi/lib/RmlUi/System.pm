@@ -3,7 +3,7 @@ package RmlUi::System;
 use strict;
 use warnings;
 
-our $VERSION = '0.05';
+our $VERSION = '0.06';
 
 1;
 
@@ -31,22 +31,23 @@ RmlUi::System - Optional host system services for RmlUi
 
 =head1 DESCRIPTION
 
-Any Perl object can implement any subset of the following methods.
-Inheritance is not required. Omitted methods use RmlUi's native
-defaults. Combine C<system> and C<renderer> options at initialization
-to supply both interfaces.
+A system object lets your application provide services such as a clock,
+a clipboard, or a mouse cursor. It can be any Perl object with one or
+more of the methods below. RmlUi uses its normal defaults for missing
+methods. Pass both C<system> and C<renderer> to C<initialize> if you
+want to supply both services.
 
-The object remains alive until shutdown. All callbacks run synchronously
-on the owning interpreter and thread. Do not call RmlUi operations
-from these callbacks.
+RmlUi keeps the object alive until shutdown. All callbacks run on the
+owning thread. Do not call RmlUi from these callbacks.
 
 =head1 OPTIONAL METHODS
 
 =head2 get_elapsed_time()
 
-Return finite, nonnegative elapsed seconds from an application clock.
-Use a monotonic clock. Backwards values are clamped to the previous
-value to protect RmlUi animations and timing.
+Return the number of seconds since your application clock started.
+The value must be finite and at least zero. Use a monotonic clock,
+which does not jump when the system time changes. RmlUi keeps the
+previous value if your clock moves backward.
 
 =head2 translate_string($input)
 

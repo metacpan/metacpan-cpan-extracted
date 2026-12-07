@@ -16,10 +16,14 @@ WriteMakefile($abmm->mm_args(
     CONFIGURE_REQUIRES => {
         'ExtUtils::MakeMaker' => '7.12',
         'Alien::Build::MM'   => '2.84',
+        'ExtUtils::CBuilder' => '0.280236',
+        'ExtUtils::CppGuess' => '0.26',
+        'Text::Patch'        => '1.8',
     },
     PREREQ_PM => {
         'Alien::Base'     => '2.84',
         'Alien::FreeType' => '0.01',
+        'Alien::LunaSVG'  => '0.02',
     },
     TEST_REQUIRES => {
         'Test::Alien::CPP' => '1.04',

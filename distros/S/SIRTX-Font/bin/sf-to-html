@@ -20,6 +20,14 @@ use URI;
 use Encode ();
 use charnames ();
 
+my @_samples = (
+    "The quick brown fox jumps over the lazy dog!\nFranz jagt im komplett verwahrlosten Taxi quer durch Bayern.",
+    join('', map {chr} ord('0') .. ord('9'), ord('A') .. ord('F'), ord('a') .. ord('f'), ord('x'), ord('X')),
+    join('', map {chr} ord('A') .. ord('Z')),
+    join('', map {chr} ord('a') .. ord('z')),
+    join('', map {chr} 0x169B, 0x1691, 0x168C, 0x1690, 0x168B, 0x1680 .. 0x169A, 0x169C),
+);
+
 my %_attribute_names = (
 );
 
@@ -88,27 +96,30 @@ if (defined $config{output}) {
     my %extra_attributes;
     my @examples;
 
-    foreach my $proportional (0, 1) {
-        eval {
-            my $renderer = $font->renderer;
-            $renderer->proportional($proportional);
-            my $img = $renderer->render("The quick brown fox jumps over the lazy dog!\nFranz jagt im komplett verwahrlosten Taxi quer durch Bayern.");
-            my $uri = URI->new('data:');
-            my @fontname;
+    for (my $sample = 0; $sample < scalar(@_samples); $sample++) {
+        foreach my $proportional (0, 1) {
+            eval {
+                my $renderer = $font->renderer;
+                $renderer->proportional($proportional);
+                my $img = $renderer->render($_samples[$sample]);
+                my $uri = URI->new('data:');
+                my @fontname;
 
-            $uri->media_type('image/png');
-            $uri->data($img->ImageToBlob(magick => 'png'));
+                $uri->media_type('image/png');
+                $uri->data($img->ImageToBlob(magick => 'png'));
 
-            push(@fontname, eval { $renderer->weight });
-            push(@fontname, eval { $renderer->reverse_slant ? 'reverse' : die });
-            push(@fontname, eval { $renderer->slant });
-            push(@fontname, eval { $renderer->proportional ? 'proportional' : 'monospace' });
+                push(@fontname, sprintf('Sample %u, ', $sample));
+                push(@fontname, eval { $renderer->weight });
+                push(@fontname, eval { $renderer->reverse_slant ? 'reverse' : die });
+                push(@fontname, eval { $renderer->slant });
+                push(@fontname, eval { $renderer->proportional ? 'proportional' : 'monospace' });
 
-            push(@examples, {
-                    name => join(' ', grep {defined} @fontname),
-                    uri => $uri,
-                });
-        };
+                push(@examples, {
+                        name => join(' ', grep {defined} @fontname),
+                        uri => $uri,
+                    });
+            };
+        }
     }
 
     if ($config{show_found}) {

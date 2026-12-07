@@ -1,4 +1,4 @@
-# Copyright (c) 2025 Philipp Schafft
+# Copyright (c) 2025-2026 Philipp Schafft
 
 # licensed under Artistic License 2.0 (see LICENSE file)
 
@@ -13,9 +13,9 @@ use warnings;
 
 use Carp;
 
-our $VERSION = v0.04;
+our $VERSION = v0.07;
 
-my @_standard_types = qw(string Data::Identifier Data::TagDB::Tag Data::URIID::Base);
+my @_standard_types = qw(string Data::Identifier::Interface::Simple Data::URIID::Base);
 
 my %_valid_attribute_types = (
     displayname => [qw(string)],
@@ -128,7 +128,7 @@ Music::AirGuitar - Interface for air guitars
 
 =head1 VERSION
 
-version v0.04
+version v0.07
 
 =head1 SYNOPSIS
 
@@ -199,7 +199,7 @@ Default: none. (Subject to change!)
 
 This is the player (or performer) of the guitar.
 
-Supported types: string, L<Data::Identifier>, L<Data::TagDB::Tag>, and L<Data::URIID::Base>.
+Supported types: string, L<Data::Identifier::Interface::Simple> (such as L<Data::Identifier>, and L<Data::TagDB::Tag>), and L<Data::URIID::Base>.
 
 Default: none. (Subject to change!)
 
@@ -233,7 +233,7 @@ Philipp Schafft <lion@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is Copyright (c) 2025 by Philipp Schafft <lion@cpan.org>.
+This software is Copyright (c) 2025-2026 by Philipp Schafft <lion@cpan.org>.
 
 This is free software, licensed under:
 

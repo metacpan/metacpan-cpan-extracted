@@ -10,7 +10,7 @@ use v5.10;
 use strict;
 use warnings;
 
-our $VERSION = v0.17;
+our $VERSION = v0.18.03;
 
 
 
@@ -33,7 +33,7 @@ Data::TagDB::Interface::Includeable - Work with Tag databases, includeable base 
 
 =head1 VERSION
 
-version v0.17
+version v0.18.03
 
 =head1 SYNOPSIS
 

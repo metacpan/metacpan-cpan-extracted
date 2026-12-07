@@ -1,3 +1,18 @@
+v0.18.03  2026-12-06Z
+    - Added tests
+    - Small code cleanups
+
+v0.18.02  2026-12-06Z
+    - Updated dependency on DBD::SQLite
+
+v0.18.01  2026-12-06Z
+    - Improved documentation
+    - Consider FactGrid relations in cloudlet calculation
+    - Implemented include support for tagpool-taglist-format-v1
+    - Implemented include support for rgb.txt
+    - Added support for simple object include
+    - Altered how memory databases are created
+
 v0.17  2026-11-22Z
     - Improved cloudlet calculations significantly
     - Allow Data::Identifier::Interface::Simple in $factory->create_colour()

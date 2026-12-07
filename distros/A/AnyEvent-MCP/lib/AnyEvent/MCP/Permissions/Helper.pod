@@ -19,7 +19,7 @@ Select a custom helper in the environment of the server or multibroker:
    export PERL_ANYEVENT_MCP_PERMISSION_HELPER=/absolute/path/to/my-helper
 
 The default helper is L<anyevent-mcp-askpermission>, which asks the user
-using YAD or a terminal. To use an existing general-purpose MCP form
+using Tk or a terminal. To use an existing general-purpose MCP form
 renderer instead, run C<anyevent-mcp-askpermission --form> as the helper.
 
 =head1 INTRODUCTION
@@ -411,8 +411,8 @@ or cancelling a permission form means deny once.
 Unlike the permission helper, a form renderer must write a JSON
 response even for cancellation or refusal. Empty successful output
 is an error. See L<anyevent-mcp-form-elicitation> for the supported
-form interface. The built-in renderer is available on Unix via YAD
-or a terminal. Your own renderer can use other UI facilities without
+form interface. The built-in renderer uses Tk or a terminal.
+Your own renderer can use other UI facilities without
 linking against AnyEvent.
 
 =head1 PROCESS PROTOCOL REFERENCE
@@ -558,9 +558,17 @@ See L</Dimension objects> below.
 
 Available persistent rule lifetimes, in presentation order. Each object
 has C<value> (a string identifying the lifetime) and C<label> (display
-text). Currently the values are C<indefinite>, C<900>, C<3600> and
-C<57600>. Numeric-looking values are strings representing seconds.
-Select an offered value, not an absolute timestamp or a new duration.
+text). Presets are C<indefinite>, C<900>, C<3600> and C<57600>.
+The remembered custom duration, if any, is also offered.
+Numeric-looking values are strings representing seconds.
+
+=item lifetime_max (optional integer)
+
+If present, a positive upper bound in seconds for custom finite rule
+lifetimes. The helper can return any positive whole number of seconds
+up to this bound, encoded as a decimal string without leading zeroes.
+Currently the bound is 365 days. If absent, select an offered lifetime.
+Never return an absolute timestamp.
 
 =item lifetime_default (string)
 
@@ -606,6 +614,18 @@ rule is not selected by changing this field.
 =item action_description (string or null)
 
 A server-provided human-readable description of the action.
+
+=item critical (boolean, optional)
+
+If true, the server has explicitly marked this request as requiring
+special attention. Distinguish it visually and require deliberate
+activation of approval controls rather than implicit approval on Return.
+This applies also to saving an allowance. The bundled Tk and ANSI
+renderers permit mouse activation or focused Space activation, but not
+Return on an approval button. Ordinary form renderers receive a warning
+in the prompt text; their keyboard behavior remains their responsibility.
+This is a presentation hint, not a rule dimension or a requirement to
+prompt again when an existing rule decides the request.
 
 =item sandbox_implementation (string or null)
 
@@ -704,7 +724,10 @@ as a string, as with an exec argv vector.
 
 Ordered list of available persistent scopes. Every entry has:
 
-   {"id": "exact", "label": "This workdir"}
+   {"id": "exact", "label": "This workdir: /srv/project"}
+
+Include the concrete scope value in the label where applicable, so the
+choice is understandable without a separate display of the current value.
 
 C<id> is the exact selection value to return. It is unique within this
 dimension. Application-defined stable IDs match C<[a-z][a-z0-9_-]*>.
@@ -871,9 +894,10 @@ bundled interactive helper/form adapter doesn't offer a regex editor.
 
 =item lifetime (string, persistent decisions only)
 
-One of the offered C<lifetimes> values. If omitted, the engine uses the
-C<lifetime_default> from the offer that was presented, not a later
-preference setting. Use the string C<"indefinite"> for no expiry.
+One of the offered C<lifetimes> values, or a custom duration string
+within C<lifetime_max> if that field is present. If omitted, the engine
+uses the C<lifetime_default> from the offer that was presented, not a
+later preference setting. Use the string C<"indefinite"> for no expiry.
 The engine converts a finite duration into an absolute expiry when
 it saves the rule. The helper does not calculate it.
 
@@ -930,7 +954,7 @@ Use a wrapper executable for arguments, pipelines or other shell logic.
 Path or name of an ordinary MCP form renderer, not a permission
 helper. Used by the generic form adapter and local ordinary form
 handling. Default C<anyevent-mcp-form-elicitation>. For forced
-C<--tty> or C<--yad> mode the adapter uses the corresponding bundled
+C<--tk>, C<--ansi>, C<--xterm-ansi> or C<--tty> mode the adapter uses the corresponding bundled
 renderer instead.
 
 =back
@@ -1039,12 +1063,20 @@ following mapping:
 
 =over
 
-=item decision, message, sandbox_grants, lifetime
+=item decision, message, sandbox_grants
 
 Use the corresponding semantic answer fields unchanged where relevant
 and offered by the schema. Grants are an array of strings, not a
 comma-separated string. If no grant choices exist, the schema omits
 that field; omit it from the form answer too.
+
+=item lifetime
+
+Use the semantic lifetime string unchanged if it is an offered value.
+For another finite duration, select C<"custom"> in the C<lifetime>
+field and supply the positive integer C<lifetime_seconds> within the
+advertised bound. Do not supply C<lifetime_seconds> for a preset.
+The server translates the form fields back into the semantic duration.
 
 =item scopes
 

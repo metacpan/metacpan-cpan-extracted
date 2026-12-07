@@ -1,5 +1,11 @@
 Revision history for Perl extension BoardStreams
 
+v0.0.62 2026-12-07T08:35:20Z
+
+    - The callback given to update may be async, or return a promise.
+      This already worked; it is now documented and tested.
+    - The documentation mentions the website, https://boardstreams.dev
+
 v0.0.61 2026-12-03T23:17:39Z
 
     - An action or request that could not be handled because PostgreSQL

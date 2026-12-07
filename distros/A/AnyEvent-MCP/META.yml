@@ -21,6 +21,7 @@ no_index:
     - inc
 recommends:
   AnyEvent::Fork::RPC: '2'
+  AnyEvent::MQTT: '1.21281'
   AnyEvent::WebSocket::Message: '0'
   AnyEvent::WebSocket::Server: '0'
   Authen::SASL: '2.18'
@@ -29,17 +30,21 @@ recommends:
   HTTP::Tiny: '0'
   IO::Socket::SSL: '0'
   Mail::IMAPTalk: '4.07'
+  Net::DBus: '0'
   Term::ReadKey: '0'
+  URI: '0'
+  X11::Protocol: '0'
   XML::LibXML: '0'
 requires:
   AnyEvent: '5.33'
   AnyEvent::HTTP: '0'
   Digest::SHA: '0'
   Encode: '0'
-  JSON::XS: '3'
+  JSON::PP: '4'
   MIME::Base64: '0'
   Scalar::Util: '0'
+  Types::Serialiser: '1'
   common::sense: '3.3'
   parent: '0'
-version: 0.92
+version: 0.93
 x_serialization_backend: 'CPAN::Meta::YAML version 0.012'

@@ -297,7 +297,7 @@ C.J. Collier E<lt>cjac@google.comE<gt>
 
 =head1 LICENSE
 
-Apache License 2.0
+This library is free software; you can redistribute it and/or modify it under the same terms as Perl itself.
 
 =cut
 

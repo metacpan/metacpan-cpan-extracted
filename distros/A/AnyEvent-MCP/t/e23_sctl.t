@@ -1,4 +1,6 @@
 use common::sense;
+use AnyEvent::MCP ();
+use Types::Serialiser ();
 use Test::More;
 BEGIN {
    plan skip_all => "extended sctl bridge test (PERL_ANYEVENT_MCP_TESTS=1)"
@@ -14,7 +16,6 @@ BEGIN {
    } or plan skip_all => "WebSocket/CryptX modules not installed";
 }
 
-use JSON::XS ();
 use Digest::SHA qw(hmac_sha256 hmac_sha256_hex);
 use MIME::Base64 ();
 use IO::Socket::INET ();
@@ -31,7 +32,7 @@ local $ENV{XDG_CONFIG_HOME} = "$dir/config";
 local $ENV{XDG_CACHE_HOME} = "$dir/cache";
 File::Path::mkpath ("$dir/cache/anyevent-mcp", 0, 0700);
 open my $schema, ">", "$dir/cache/anyevent-mcp/sctl-protocol.json" or die $!;
-print {$schema} JSON::XS::encode_json ({
+print {$schema} AnyEvent::MCP::encode_json ({
    methods => {
       "scripts.list" => { peer => "scriptcat", params => "Params", result => "Results", effect => "read", level => "L0" },
       "debugger.send" => { peer => "browser", params => "Params", result => "Results", effect => "read", level => "L0" },
@@ -94,7 +95,7 @@ start_broker "--token", "secret";
 
 sub send_rpc {
    my ($id, $method, $params) = @_;
-   print {$in} JSON::XS::encode_json ({
+   print {$in} AnyEvent::MCP::encode_json ({
       jsonrpc => "2.0", id => $id, method => $method, params => $params,
    }), "\n" or die $!;
 }
@@ -104,7 +105,7 @@ sub read_rpc {
    my $until = Time::HiRes::time () + 8;
    while (Time::HiRes::time () < $until) {
       while ($buffer =~ s/\A([^\n]*)\n//) {
-         my $reply = JSON::XS::decode_json $1;
+         my $reply = AnyEvent::MCP::decode_json $1;
          return $reply if $reply->{id} == $id;
       }
       next unless IO::Select->new ($out)->can_read (.1);
@@ -182,7 +183,7 @@ is_deeply $pair_tool->{inputSchema}{properties}, {}, "native pair accepts no VSC
 
 my $http_socket = tcp () or die $!;
 $http_socket->autoflush (1);
-my $http_body = JSON::XS::encode_json ({
+my $http_body = AnyEvent::MCP::encode_json ({
    jsonrpc => "2.0", id => 1, method => "initialize",
    params => {
       protocolVersion => "2025-11-25", capabilities => {},
@@ -230,7 +231,7 @@ sub upgrade {
 sub ws_send {
    my ($peer, $message) = @_;
    print {$peer->{sock}} Protocol::WebSocket::Frame->new (
-      type => "text", masked => 1, buffer => JSON::XS::encode_json ($message),
+      type => "text", masked => 1, buffer => AnyEvent::MCP::encode_json ($message),
    )->to_bytes or die $!;
 }
 
@@ -239,7 +240,7 @@ sub ws_recv {
    my $until = Time::HiRes::time () + 5;
    while (Time::HiRes::time () < $until) {
       while (defined (my $bytes = $peer->{parser}->next_bytes)) {
-         return JSON::XS::decode_json ($bytes) if $peer->{parser}->opcode == 1;
+         return AnyEvent::MCP::decode_json ($bytes) if $peer->{parser}->opcode == 1;
          die "Unexpected close frame\n" if $peer->{parser}->opcode == 8;
       }
       next unless IO::Select->new ($peer->{sock})->can_read (.1);
@@ -304,7 +305,7 @@ sub pair_peer {
    my $keyfile = "$dir/config/anyevent-mcp/sctl-default-keys.json";
    open my $keyfh, "<", $keyfile or die "$keyfile: $!";
    local $/;
-   my $stored = JSON::XS::decode_json (<$keyfh>);
+   my $stored = AnyEvent::MCP::decode_json (<$keyfh>);
    my $keyhex = $stored->{"$kind:$id"}{key};
    my ($expected_ct, $expected_tag) = Crypt::AuthEnc::GCM::gcm_encrypt_authenticate (
       "AES", $enc, $iv, "", pack ("H*", $keyhex));
@@ -318,7 +319,7 @@ my $list = tool ("list")-> {result}{structuredContent}{instances};
 is @$list, 1, "ScriptCat registered";
 is $list->[0]{name}, "scriptcat-test", "ScriptCat name";
 
-my $matches = tool ("search", { query => "scripts.list", details => JSON::XS::true })
+my $matches = tool ("search", { query => "scripts.list", details => Types::Serialiser::true })
    ->{result}{structuredContent}{matches};
 is @$matches, 1, "search uses actual advertised method list";
 is $matches->[0]{params}{type}, "object", "search augments with cached schema";
@@ -425,7 +426,7 @@ sub vscode_connect {
 }
 
 my $firefox = vscode_connect ($url);
-$list = tool ("list", { methods => JSON::XS::true })->{result}{structuredContent}{instances};
+$list = tool ("list", { methods => Types::Serialiser::true })->{result}{structuredContent}{instances};
 is @$list, 3, "VSCode and native peers share the listener";
 my ($entry) = grep $_->{name} eq "firefox", @$list;
 is $entry->{kind}, "scriptcat", "VSCode peer is ScriptCat";
@@ -456,7 +457,7 @@ ok tool ("push", { instance => "firefox", uri => $uri, script => $code })->{resu
 is_deeply ws_recv ($new_firefox), { action => "onchange", data => { uri => $uri, script => $code } },
    "update delivered to reconnected instance";
 open my $keyfh, "<", "$dir/config/anyevent-mcp/sctl-default-keys.json" or die $!;
-my $stored = do { local $/; JSON::XS::decode_json (<$keyfh>) };
+my $stored = do { local $/; AnyEvent::MCP::decode_json (<$keyfh>) };
 close $keyfh;
 ok !(grep /^vscode:/, keys %$stored), "VSCode creates no private registry entries";
 
@@ -495,7 +496,7 @@ rpc ("initialize", {
 });
 $list = tool ("list")-> {result}{structuredContent}{instances};
 is_deeply [map $_->{name}, @$list], ["0", "legacy", "managed"], "selected managed token admits distinct aliases";
-unlike JSON::XS::encode_json ($list), qr/\Q$managed{connector}\E/, "listing does not reveal connect credential";
+unlike AnyEvent::MCP::encode_json ($list), qr/\Q$managed{connector}\E/, "listing does not reveal connect credential";
 
 stop_broker;
 open $cf, ">>", $config_file or die $!;

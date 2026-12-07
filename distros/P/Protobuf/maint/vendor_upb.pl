@@ -21,8 +21,8 @@ my $vendor_dir = File::Spec->catdir($perl_dir, 'vendor');
 # Check if we are in a Google3 dev environment
 my $is_google3 = ($perl_dir =~ m{^/google/src/cloud/});
 
-my $DEFAULT_PROTOBUF_TAG    = 'v29.3';
-my $DEFAULT_PROTOBUF_SHA256 = '008a11cc56f9b96679b4c285fd05f46d317d685be3ab524b2a310be0fbad987e';
+my $DEFAULT_PROTOBUF_TAG    = 'v36.2';
+my $DEFAULT_PROTOBUF_SHA256 = '7e7eaf580ec77f1a392ff1ab1013c13d3b04a6716f002f697f67f3c1113f0530';
 
 my $latest_tag = $ENV{PROTOBUF_TAG} || $DEFAULT_PROTOBUF_TAG;
 die 'Invalid pinned PROTOBUF_TAG ' . $latest_tag

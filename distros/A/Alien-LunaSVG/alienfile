@@ -1,0 +1,99 @@
+use strict;
+use warnings;
+use alienfile;
+use File::Copy qw(copy);
+use File::Path qw(make_path);
+use File::Spec;
+
+# Match the pinned release for both system and bundled installations.
+plugin 'PkgConfig' => (pkg_name => 'lunasvg', exact_version => '3.5.0');
+
+share {
+    start_url 'https://github.com/sammycage/lunasvg/archive/refs/tags/v3.5.0.tar.gz';
+    # SHA256 also published by MacPorts and FreeBSD ports.
+    digest SHA256 => '1abf1472ee6c4d19797916e8cc3c2e4b628e0d81178ffac60bdb0d457e32c690';
+    plugin 'Download';
+    plugin 'Extract' => 'tar.gz';
+    plugin 'Build::CMake';
+    meta_prop->{out_of_source} = 1;
+    meta_prop->{destdir} = 0;
+
+    build [
+        sub {
+            my ($build) = @_;
+            my $path = File::Spec->catfile(
+                $build->install_prop->{extract}, 'plutovg', 'CMakeLists.txt',
+            );
+
+            # PlutoVG 1.3.1 links stdthreads when found, but omits it from
+            # Libs.private. Export the same dependency to static consumers.
+            open my $in, '<:raw', $path or die "Cannot read $path: $!";
+            my $cmake = do { local $/; <$in> };
+            close $in or die "Cannot close $path: $!";
+            my $anchor = <<'CMAKE';
+if(Threads_FOUND AND CMAKE_THREAD_LIBS_INIT)
+    string(APPEND plutovg_pc_libs_private " ${CMAKE_THREAD_LIBS_INIT}")
+endif()
+CMAKE
+            my $addition = <<'CMAKE';
+if(STDTHREADS_LIBRARY)
+    string(APPEND plutovg_pc_libs_private " -lstdthreads")
+endif()
+CMAKE
+            # Allow re-running the build in an already patched source tree.
+            return if index($cmake, $addition) >= 0;
+            die "Unexpected PlutoVG pkg-config generation in $path"
+                unless $cmake =~ s/\Q$anchor\E/$anchor\n$addition/;
+            open my $out, '>:raw', $path or die "Cannot write $path: $!";
+            print {$out} $cmake or die "Cannot write $path: $!";
+            close $out or die "Cannot close $path: $!";
+        },
+        [ '%{cmake}', @{ meta->prop->{plugin_build_cmake}{args} },
+          '-DCMAKE_BUILD_TYPE=Release',
+          '-DCMAKE_INSTALL_LIBDIR=lib',
+          '-DCMAKE_INSTALL_INCLUDEDIR=include',
+          '-DBUILD_SHARED_LIBS=OFF',
+          '-DCMAKE_POSITION_INDEPENDENT_CODE=ON',
+          '-DUSE_SYSTEM_PLUTOVG=OFF',
+          '-DLUNASVG_BUILD_EXAMPLES=OFF',
+          '-DPLUTOVG_BUILD_EXAMPLES=OFF',
+          '%{.install.extract}' ],
+        '%{make}',
+        '%{make} install',
+        sub {
+            my ($build) = @_;
+            my $prefix = $build->install_prop->{prefix};
+            my $source = $build->install_prop->{extract};
+            my $licenses = File::Spec->catdir($prefix, 'share', 'licenses', 'LunaSVG');
+            make_path($licenses);
+            for my $entry (
+                ['LICENSE', 'LICENSE.LunaSVG'],
+                ['plutovg/LICENSE', 'LICENSE.PlutoVG'],
+                ['plutovg/source/FTL.TXT', 'LICENSE.FreeType'],
+            ) {
+                copy(File::Spec->catfile($source, split m{/}, $entry->[0]),
+                     File::Spec->catfile($licenses, $entry->[1])) or die "Cannot copy $entry->[0]: $!";
+            }
+            for my $header ('lunasvg/lunasvg.h', 'plutovg/plutovg.h') {
+                my $path = File::Spec->catfile($prefix, 'include', split m{/}, $header);
+                die "Missing installed header: $path" unless -f $path;
+            }
+        },
+    ];
+};
+
+after gather => sub {
+    my ($build) = @_;
+    my $prop = $build->runtime_prop;
+    for my $key (qw(version libs cflags)) {
+        die "LunaSVG metadata missing $key\n"
+            unless defined $prop->{$key} && $prop->{$key} =~ /\S/;
+    }
+    die "Unexpected LunaSVG version: $prop->{version}" unless $prop->{version} eq '3.5.0';
+    # A static library must expose its private PlutoVG and platform dependencies.
+    if (!$build->is_system_install || $prop->{cflags} =~ /(?:^|\s)-DLUNASVG_BUILD_STATIC(?:\s|$)/) {
+        die "Missing static LunaSVG metadata" unless $prop->{libs_static};
+        $prop->{libs} = $prop->{libs_static};
+        $prop->{cflags} = $prop->{cflags_static} if defined $prop->{cflags_static};
+    }
+};

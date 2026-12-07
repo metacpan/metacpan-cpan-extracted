@@ -7,7 +7,7 @@ use DBI ();
 use Punk::DBI::db ();
 use Punk::DBI::st ();
 
-our $VERSION = '0.70';
+our $VERSION = '0.71';
 our @ISA = ('DBI');
 
 

@@ -1,5 +1,14 @@
 Revision history for Alien-ngtcp2
 
+0.04  2026-12-06
+    - Install the bundled ngtcp2 libraries and headers into explicit lib
+      and include directories, matching the existing Picotls build layout.
+    - Avoid missing pkg-config metadata on systems that default to lib64.
+    - Validate bundled headers and both native packages' gathered metadata.
+    - Add Fedora 43 bundled-build regression coverage and layout tests.
+    - Preserve ngtcp2 1.25.0, the pinned Picotls revision, OpenSSL selection,
+      and all public methods and dependency requirements.
+
 0.03  2026-09-27
     - Standardize on Picotls as the single QUIC TLS backend.
     - Always build the tested ngtcp2 1.25.0 and pinned Picotls pair instead

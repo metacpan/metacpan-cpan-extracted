@@ -275,11 +275,11 @@ Calling C<listen> or C<accept> again starts a new lifetime.
 package AnyEvent::MCP::Server::HTTP;
 
 use common::sense;
+use AnyEvent::MCP ();
 use parent "AnyEvent::MCP::Server";
 use AnyEvent::Log ();
 use AnyEvent::Handle ();
 use AnyEvent::Socket ();
-use JSON::XS ();
 use MIME::Base64 ();
 use Scalar::Util qw(weaken);
 use POSIX ();
@@ -468,7 +468,7 @@ sub _log_uri {
    }
 
    $uri = substr ($uri, 0, 160) . "..." if length $uri > 160;
-   JSON::XS::encode_json $uri
+   AnyEvent::MCP::encode_json $uri
 }
 
 sub _read {
@@ -595,11 +595,11 @@ sub _request {
    return $self->_respond ($handle, 415, "Unsupported Media Type", "")
       unless $hdr->{"content-type"} =~ m{\Aapplication/json(?:\s*;|\z)}i;
 
-   my $message = eval { JSON::XS::decode_json $body };
+   my $message = eval { AnyEvent::MCP::decode_json $body };
 
    if ($@) {
       return $self->_rpc_error (sub {
-         $self->_respond ($handle, 400, "Bad Request", JSON::XS::encode_json $_[0]);
+         $self->_respond ($handle, 400, "Bad Request", AnyEvent::MCP::encode_json $_[0]);
       }, undef, -32700, "Parse error");
    }
 
@@ -617,6 +617,14 @@ sub _request {
       $expected{"mcp-name"} = exists $params->{name} ? $params->{name} : $params->{uri}
          if $message->{method} =~ /\A(?:tools\/call|prompts\/get|resources\/read)\z/;
 
+      if ($message->{method} =~ m{\Aevents/(?:subscribe|unsubscribe)\z}) {
+         my $caps = $meta->{"io.modelcontextprotocol/clientCapabilities"};
+         $expected{"mcp-name"} = $params->{name}
+            if exists $hdr->{"mcp-name"}
+               || ref $caps eq "HASH" && ref $caps->{extensions} eq "HASH"
+                  && exists $caps->{extensions}{"io.modelcontextprotocol/events"};
+      }
+
       for my $name (keys %expected) {
          my $value = $hdr->{$name};
 
@@ -626,7 +634,7 @@ sub _request {
 
          unless (defined $value && defined $expected{$name} && $value eq $expected{$name}) {
             return $self->_rpc_error (sub {
-               $self->_respond ($handle, 400, "Bad Request", JSON::XS::encode_json $_[0]);
+               $self->_respond ($handle, 400, "Bad Request", AnyEvent::MCP::encode_json $_[0]);
             }, $message->{id}, -32020, "Header mismatch: $name");
          }
       }
@@ -653,7 +661,7 @@ sub _request {
             . "\r\n"
          );
       }
-      my $data = "data: " . JSON::XS::encode_json ($message) . "\r\n\r\n";
+      my $data = "data: " . AnyEvent::MCP::encode_json ($message) . "\r\n\r\n";
       $handle->push_write (sprintf "%x\r\n%s\r\n", length $data, $data);
    };
 
@@ -676,7 +684,7 @@ sub _request {
             ? (404, "Not Found") : (400, "Bad Request");
       }
 
-      $self->_respond ($handle, $status, $reason, defined $response ? JSON::XS::encode_json $response : "");
+      $self->_respond ($handle, $status, $reason, defined $response ? AnyEvent::MCP::encode_json $response : "");
    },
       peer             => $handle->{mcp_peer},
       user             => defined $authenticated ? $self->{token_users}{$authenticated} : undef,

@@ -33,6 +33,16 @@ BEGIN {
         no strict 'refs';
         @{"${package}::ISA"} = ('TestEngine');
     }
+    # Fake engines implement the supported release contract.
+    for my $n (1 .. 3) {
+        for my $role (qw(Client Server)) {
+            my $package = "Unblock::HTTP${n}::$role";
+            (my $file = "$package.pm") =~ s{::}{/}g;
+            next unless ($INC{$file} || '') eq __FILE__;
+            no strict 'refs';
+            ${"${package}::VERSION"} = $n == 3 ? '0.14' : '0.13';
+        }
+    }
 }
 
 {

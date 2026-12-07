@@ -100,10 +100,10 @@ allowing a later idle-exit request.
 package AnyEvent::MCP::Server::JSONL;
 
 use common::sense;
+use AnyEvent::MCP ();
 use parent "AnyEvent::MCP::Server";
 use AnyEvent::Handle ();
 use AnyEvent ();
-use JSON::XS ();
 use Scalar::Util qw(weaken);
 
 sub accept {
@@ -179,7 +179,7 @@ sub _read {
          on_notify => sub {
             return if $handle->{mcp_closed};
 
-            ($handle->{mcp_out} || $handle)->push_write (JSON::XS::encode_json ($_[1]) . "\n");
+            ($handle->{mcp_out} || $handle)->push_write (AnyEvent::MCP::encode_json ($_[1]) . "\n");
          },
       );
    });
@@ -194,7 +194,7 @@ sub request_idle_exit {
    for my $handle (values %{$self->{connections}}) {
       next if $handle->{mcp_closed} || !$handle->{mcp_peer}{aemcp_multibroker};
 
-      ($handle->{mcp_out} || $handle)->push_write (JSON::XS::encode_json ({
+      ($handle->{mcp_out} || $handle)->push_write (AnyEvent::MCP::encode_json ({
          jsonrpc => "2.0", method => "anyevent-mcp/idle-exit", params => {},
       }) . "\n");
       $self->{idle_exit_requested} = 1;
@@ -216,7 +216,7 @@ sub dispatch {
          && !$self->{_idle_shutting_down} && !$busy
          && (!$self->{on_idle_shutdown} || $self->{on_idle_shutdown}->($self));
 
-      $req->reply ({ accepted => $accepted ? JSON::XS::true : JSON::XS::false });
+      $req->reply ({ accepted => $accepted ? \1 : \0 });
       $self->{idle_exit_requested} = 0 unless $accepted;
       if ($accepted) {
          $self->{_idle_shutting_down} = 1;

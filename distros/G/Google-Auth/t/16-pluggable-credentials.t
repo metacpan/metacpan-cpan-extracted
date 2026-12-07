@@ -18,8 +18,7 @@ use warnings;
 $ENV{GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES} = '1';
 
 use Test::More;
-use Test::LWP::UserAgent;
-use HTTP::Response;
+require './t/lib/MockUA.pm';
 use JSON::PP;
 
 BEGIN {

@@ -1,5 +1,12 @@
 Revision history for Punk
 
+0.71    2026-12-06
+        - Requires Fetch 0.31: before it, $c->ua->get($url)->get in a
+          handler made the Hyperman worker exit once the request was
+          answered, and a second handler waiting at the same time died
+          when the first was answered.
+        - t/1241 waits on $c->ua in a handler on a real worker.
+
 0.70    2026-11-10
         - Coverage: 100% statement, branch, condition and subroutine under
           Devel::XSCover on clang and gcc 14, with uncoverable marks on the

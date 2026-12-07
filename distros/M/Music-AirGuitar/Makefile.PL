@@ -20,11 +20,14 @@ my %WriteMakefileArgs = (
     "Carp" => "1.35"
   },
   "TEST_REQUIRES" => {
+    "Data::Identifier" => "0.39.0",
+    "File::Spec" => "3.84",
+    "File::Temp" => "0.2311",
     "Test::Exception" => "0.30",
     "Test::More" => "1.3",
     "Test::Warn" => "0.30"
   },
-  "VERSION" => "v0.04",
+  "VERSION" => "v0.07",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -33,6 +36,9 @@ my %WriteMakefileArgs = (
 
 my %FallbackPrereqs = (
   "Carp" => "1.35",
+  "Data::Identifier" => "0.39.0",
+  "File::Spec" => "3.84",
+  "File::Temp" => "0.2311",
   "Test::Exception" => "0.30",
   "Test::More" => "1.3",
   "Test::Warn" => "0.30"

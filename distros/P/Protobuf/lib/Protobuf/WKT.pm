@@ -6,7 +6,7 @@ Protobuf::WKT - Well-Known Type Registry
 
 =head1 VERSION
 
-version 0.14
+version 0.145
 
 =head1 SYNOPSIS
 
@@ -44,7 +44,7 @@ C.J. Collier <cjac@google.com>
 This software is copyright (c) 2026 by Google LLC.
 
 This is free software; you can redistribute it and/or modify it under
-the terms of the BSD 3-Clause License.
+the same terms as Perl itself (vendored upb components are BSD 3-Clause).
 
 =cut
 

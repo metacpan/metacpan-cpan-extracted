@@ -1,0 +1,31 @@
+Changes
+LICENSE
+MANIFEST
+Makefile.PL
+README.md
+SECURITY.md
+bin/pxde-session
+lib/PXDE/Session.pm
+lib/PXDE/Session/Config.pm
+t/00-load.t
+t/01-config.t
+t/02-lifecycle.t
+t/03-cli.t
+MANIFEST.SKIP
+lib/PXDE/Session/WMReady.pm
+t/04-x11.t
+t/PXDESessionTestDisplay.pm
+t/PXDESessionTestBus.pm
+lib/PXDE/Session/ServiceReady.pm
+t/05-service.t
+t/06-components.t
+lib/PXDE/Session/Autostart.pm
+t/07-autostart.t
+t/08-recovery.t
+lib/PXDE/Session/Control.pm
+t/09-logout.t
+share/xsessions/pxde.desktop
+examples/session.json
+tools/nested-session.sh
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

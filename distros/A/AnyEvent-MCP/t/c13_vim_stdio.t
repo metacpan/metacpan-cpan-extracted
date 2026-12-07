@@ -1,6 +1,6 @@
 use common::sense;
+use AnyEvent::MCP ();
 use Test::More;
-use JSON::XS ();
 use IPC::Open3 ();
 use IO::Select ();
 use IO::Socket::INET ();
@@ -43,13 +43,13 @@ sub start_child {
 sub rpc {
    my ($in, $out, $id, $method, $params) = @_;
    local $SIG{PIPE} = "IGNORE";
-   print {$in} JSON::XS::encode_json ({
+   print {$in} AnyEvent::MCP::encode_json ({
       jsonrpc => "2.0", id => $id, method => $method, params => $params,
    }), "\n" or return;
    return unless IO::Select->new ($out)->can_read (30);
    my $line = <$out>;
    return unless defined $line;
-   eval { JSON::XS::decode_json $line }
+   eval { AnyEvent::MCP::decode_json $line }
 }
 
 sub wait_exit {

@@ -1,3 +1,6 @@
+v0.09  2026-12-06Z
+    - Improved tests
+
 v0.08  2026-10-19Z
     - Allow tailing dash in prefix string format
     - Added Data::Identifier::Interface::Known as parent to Lingua::famibeib::Modifier and Lingua::famibeib::Prefix

@@ -25,13 +25,21 @@ This module supports application/x-www-form-urlencoded, multipart/form-data and 
 
 # METHODS
 
-- new( buffer\_length => $length:Intger)
+- new( buffer\_length => $length, max\_body\_size => $bytes )
 
     Create the instance.
 
     - buffer\_length
 
-        The buffer length that HTTP::Entity::Parser reads from psgi.input. 16384 by default.
+        The buffer length that HTTP::Entity::Parser reads from psgi.input. 65536 by default.
+
+    - max\_body\_size
+
+        Maximum request body size in bytes, 256 MiB (268435456 bytes) by default.
+        The limit applies to all content types and to decoded chunked bodies. An
+        oversized `CONTENT_LENGTH` is rejected before the body is read; chunked
+        bodies are checked as chunks arrive. Set this option to a non-negative
+        integer to change the limit; zero permits only an empty body.
 
 - register($content\_type:String, $class:String, $opts:HashRef)
 
@@ -44,9 +52,24 @@ This module supports application/x-www-form-urlencoded, multipart/form-data and 
     If the request content\_type matches the registered type, HTTP::Entity::Parser uses the registered
     parser class. If content\_type does not match any registered type, HTTP::Entity::Parser::OctetStream is used.
 
+    `$opts` configures the registered parser. For example:
+
+        $parser->register('multipart/form-data', 'HTTP::Entity::Parser::MultiPart', {
+            max_parts => 1000, max_files => 100, max_field_size => 5 * 1024 * 1024,
+        });
+        $parser->register('application/x-www-form-urlencoded', 'HTTP::Entity::Parser::UrlEncoded', {
+            max_body_size => 256 * 1024 * 1024, max_pairs => 1000,
+        });
+
+    See the individual parser documentation for defaults. If increasing the
+    top-level body limit for URL-encoded requests, also increase that parser's
+    own body limit as appropriate.
+
 - parse($env:HashRef)
 
     parse HTTP entities from PSGI's env.
+    Invalid input and exceeded limits throw exceptions; applications should handle
+    these errors and return an appropriate HTTP response.
 
         my ( $params:ArrayRef, $uploads:ArrayRef) = $parser->parse($env);
 

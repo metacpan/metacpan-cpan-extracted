@@ -12,20 +12,51 @@ use strict;
 use warnings;
 
 use Carp;
+use List::Util qw(any none);
+use Time::HiRes qw(
+    clock_gettime
+    CLOCK_BOOTTIME
+    CLOCK_MONOTONIC
+    CLOCK_MONOTONIC_COARSE
+    CLOCK_MONOTONIC_PRECISE
+    CLOCK_MONOTONIC_RAW
+    CLOCK_PROCESS_CPUTIME_ID
+    CLOCK_REALTIME
+    CLOCK_REALTIME_COARSE
+    CLOCK_REALTIME_FAST
+    CLOCK_REALTIME_PRECISE
+    CLOCK_THREAD_CPUTIME_ID
+);
 
 use Data::Identifier;
 
 use parent qw(Data::Identifier::Interface::Userdata Data::Identifier::Interface::Simple Data::Identifier::Interface::Subobjects);
 
-our $VERSION = v0.07;
+our $VERSION = v0.08;
+
+my @_clock_blacklist = grep {defined} (
+    eval {CLOCK_BOOTTIME},
+    eval {CLOCK_MONOTONIC}, eval {CLOCK_MONOTONIC_COARSE}, eval {CLOCK_MONOTONIC_PRECISE}, eval {CLOCK_MONOTONIC_RAW},
+    eval {CLOCK_PROCESS_CPUTIME_ID},
+    eval {CLOCK_THREAD_CPUTIME_ID},
+);
+my @_clock_whitelist = grep {defined} (
+    eval {CLOCK_REALTIME},
+    eval {CLOCK_REALTIME_COARSE}, eval {CLOCK_REALTIME_FAST}, eval {CLOCK_REALTIME_PRECISE}, eval {CLOCK_REALTIME},
+);
+
+my $_minimum_good_epoch = $^T < 1772841600 ? 1772841600 : $^T - 86400;
 
 
 sub new {
     my ($pkg, $type, $data, %opts) = @_;
+    my $epoch_32ksec = delete $opts{epoch_32ksec};
     my $code;
     my $iso;
 
     croak 'Type or data not given' unless defined($type) && defined($data);
+
+    croak 'Bad epoch_32ksec value: '.$epoch_32ksec if defined($epoch_32ksec) && ($epoch_32ksec < 0 || $epoch_32ksec > 0x7FFF);
 
     if ($type eq 'from') {
         if (eval {$data->isa('SIRTX::Datecode')}) {
@@ -62,7 +93,11 @@ sub new {
         $code = int $data;
     } elsif ($type eq 'epoch' && $data =~ /^-?(0|[1-9][0-9]*)$/) {
         my ($sec,$min,$hour,$mday,$mon,$year,$wday,$yday,$isdst) = gmtime(int($data));
-        $iso = sprintf('%04u-%02u-%02uZ', $year + 1900, $mon, $mday);
+        if (defined $epoch_32ksec) {
+            $iso = sprintf('%04u-%02u-%02uT%02u:%02u:%02uZ', $year + 1900, $mon + 1, $mday, $hour, $min, $sec);
+        } else {
+            $iso = sprintf('%04u-%02u-%02uZ', $year + 1900, $mon + 1, $mday);
+        }
     } elsif ($type eq 'iso8601' && $data =~ /^[12][0-9]{3}(?:-[0-9]{2}(?:-[0-9]{2})?)?Z?$/) {
         $iso = $data;
     } else {
@@ -71,11 +106,11 @@ sub new {
 
     croak 'Stray options passed' if scalar keys %opts;
 
-    $code //= $pkg->_build_from_iso($iso);
+    $code //= $pkg->_build_from_iso($iso, \$epoch_32ksec);
 
     croak 'Invalid datecode value' if $code == 1;
 
-    return bless({datecode => $code}, $pkg);
+    return bless({datecode => $code, time => $epoch_32ksec}, $pkg);
 }
 
 
@@ -89,7 +124,27 @@ sub null {
 
 
 sub now {
-    my ($pkg, @opts) = @_;
+    my ($pkg, $clock, @opts) = @_;
+
+    if (defined $clock) {
+        my $now_sec;
+        my $now_32ksec;
+        if (any {$_ eq $clock} @_clock_blacklist) {
+            croak 'Bad clock';
+        } elsif (none {$_ eq $clock} @_clock_whitelist) {
+            carp 'Questionable clock';
+        }
+
+        $now_32ksec = clock_gettime($clock) or croak $!;
+        $now_sec    = int($now_32ksec);
+        $now_32ksec-= $now_sec;
+        $now_32ksec*= 32768;
+        $now_32ksec = int($now_32ksec);
+
+        croak 'Invalid return from clock' unless $now_sec > $_minimum_good_epoch;
+
+        return $pkg->new(epoch => $now_sec, epoch_32ksec => $now_32ksec, @opts);
+    }
 
     return $pkg->new(from => 'now', @opts);
 }
@@ -160,6 +215,52 @@ sub iso8601 {
     }
 
     return $self->{iso8601} = $iso;
+}
+
+sub time {
+    my ($self, @opts) = @_;
+    my $code = $self->{datecode};
+    my $utc = $code & 1;
+    my $v = $self->{time};
+    my ($hour, $minute, $second);
+
+    croak 'Stray options passed' if scalar @opts;
+    croak 'Value not available: time' unless defined $v;
+
+    $self->{hour}   = ($v >> 27) & 0x1F;
+    $self->{minute} = ($v >> 21) & 0x3F;
+    $self->{second} = ($v >> 15) & 0x3F;
+    $self->{ss32k}  =  $v        & 0x7FFF;
+
+    if ($self->{hour} > 23) {
+        $self->{hour}   = undef;
+        $self->{minute} = undef;
+        $self->{second} = undef;
+        $self->{ss32k}  = undef;
+    }
+
+    if (defined($self->{minute}) && $self->{minute} > 59) {
+        $self->{minute} = undef;
+        $self->{second} = undef;
+        $self->{ss32k}  = undef;
+    }
+
+    if (defined($self->{second}) && $self->{second} > 60) {
+        $self->{second} = undef;
+        $self->{ss32k}  = undef;
+    }
+
+    if (defined $self->{ss32k}) {
+        return sprintf('%02u:%2u:%02u.%05u%s', $self->{hour}, $self->{minute}, $self->{second}, (($v & 0x7FFF) * 100_000 / 0x8000), $utc ? 'Z' : '');
+    } elsif (defined $self->{second}) {
+        return sprintf('%02u:%2u:%02u%s', $self->{hour}, $self->{minute}, $self->{second}, $utc ? 'Z' : '');
+    } elsif (defined $self->{minute}) {
+        return sprintf('%02u:%2u%s', $self->{hour}, $self->{minute}, $utc ? 'Z' : '');
+    } elsif (defined $self->{hour}) {
+        return sprintf('%02u%s', $self->{hour}, $utc ? 'Z' : '');
+    } else {
+        croak 'Invalid data or BUG';
+    }
 }
 
 
@@ -318,9 +419,11 @@ sub displayname {
 # ---- Private helpers ----
 
 sub _build_from_iso {
-    my ($pkg, $iso) = @_;
-    my ($year, $month, $day, $utc) = $iso =~ /^([12][0-9]{3})(?:-([0-9]{2})(?:-([0-9]{2}))?)?(Z?)$/;
+    my ($pkg, $iso, $time) = @_;
+    my ($year, $month, $day, $hour, $minute, $second, $utc) = $iso =~ /^([12][0-9]{3})(?:-([01][0-9])(?:-([0-3][0-9]))?)?(?:T([012][0-9]):([0-5][0-9]):([0-6][0-9]))?(Z?)$/;
     my $code;
+
+    croak 'Invalid ISO 8601 date: '.$iso unless defined $year;
 
     $year   = int $year;
     $month  = defined($month) && length($month) ? int($month) : 0;
@@ -345,6 +448,20 @@ sub _build_from_iso {
     if (defined $code) {
         $code *= 2;
         $code |= $utc ? 1 : 0;
+    }
+
+    if (defined(${$time}) && defined($hour)) {
+        my $v = ${$time};
+
+        if ($hour < 0 || $hour > 23 || $minute < 0 || $minute > 59 || $second < 0 || $second > 60) {
+            croak 'Invalid ISO 8601 date: '.$iso;
+        }
+
+        $v |= int($second) << 15;
+        $v |= int($minute) << 21;
+        $v |= int($hour  ) << 27;
+
+        ${$time} = $v;
     }
 
     return $code;
@@ -382,7 +499,7 @@ SIRTX::Datecode - module for interacting with SIRTX Datecodes
 
 =head1 VERSION
 
-version v0.07
+version v0.08
 
 =head1 SYNOPSIS
 

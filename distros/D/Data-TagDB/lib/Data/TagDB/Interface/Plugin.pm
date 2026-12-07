@@ -12,7 +12,7 @@ use warnings;
 
 use parent ();
 
-our $VERSION = v0.17;
+our $VERSION = v0.18.03;
 
 our %_known_plugins;
 
@@ -48,7 +48,7 @@ Data::TagDB::Interface::Plugin - Work with Tag databases, plugin base package
 
 =head1 VERSION
 
-version v0.17
+version v0.18.03
 
 =head1 SYNOPSIS
 

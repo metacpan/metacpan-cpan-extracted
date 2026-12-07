@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use parent 'Alien::Base';
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 sub crypto_backend {
     my ($class) = @_;

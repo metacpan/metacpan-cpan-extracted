@@ -12,7 +12,7 @@ use Carp qw(croak);
 use Log::Any qw($log);
 use Time::HiRes qw(sleep);
 
-our $VERSION = '0.111';
+our $VERSION = '0.112';
 
 has channel_pool => ( is => 'ro', required => 0 );
 has target       => (
@@ -463,7 +463,7 @@ C.J. Collier E<lt>cjac@google.comE<gt>
 
 =head1 LICENSE
 
-Apache License 2.0
+This library is free software; you can redistribute it and/or modify it under the same terms as Perl itself.
 
 =cut
 

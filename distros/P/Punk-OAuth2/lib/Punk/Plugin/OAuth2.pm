@@ -7,7 +7,7 @@ use Carp ();
 use Punk::OAuth2 ();            # XS core: the whole flow (_flow_begin,
 use Punk::OAuth2::Provider ();  # _flow_complete, provider object, ...)
 
-our $VERSION = '0.09';
+our $VERSION = '0.10';
 
 my %STATE;
 
@@ -401,7 +401,7 @@ Punk::Plugin::OAuth2 - social login for Punk applications
 
 =head1 VERSION
 
-Version 0.09
+Version 0.10
 
 =head1 SYNOPSIS
 

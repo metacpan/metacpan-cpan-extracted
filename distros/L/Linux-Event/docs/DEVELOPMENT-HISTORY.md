@@ -2,6 +2,16 @@
 
 This file preserves historical engineering decisions and the benchmark/optimization phase notes that previously occupied the project README. It is not public API documentation; current contracts are in module POD and the design guides.
 
+## 0.121 child signal mask (2026-12-06)
+
+PXDE::Session showed that a child can inherit blocked shutdown signals from
+a parent that uses signalfd. [PR #45](https://github.com/haxmeister/perl-linux-event/pull/45)
+adds the optional `Process->spawn(unblock_signals => [...])` setting.
+It changes the child's mask only, using POSIX spawn attributes. The usual
+inheritance behavior remains the default. The original implementation
+passed standard CI, performance and sanitizer checks; the release commit
+requires its own verification before merge.
+
 ## 0.120 OpenSSL 4 TLS EOF compatibility (2026-11-14)
 
 Linux::Event 0.119 was released, after which CPAN Testers on ARM64 Linux

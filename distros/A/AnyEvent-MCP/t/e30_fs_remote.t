@@ -1,4 +1,5 @@
 use common::sense;
+use AnyEvent::MCP ();
 use Test::More;
 BEGIN {
    plan skip_all => "extended fs_remote test (PERL_ANYEVENT_MCP_TESTS=1)"
@@ -15,7 +16,6 @@ use AnyEvent::MCP::Client::JSONL ();
 use File::Temp ();
 use Cwd ();
 use MIME::Base64 ();
-use JSON::XS ();
 
 sub put {
    my ($path, $data) = @_;
@@ -34,14 +34,14 @@ sub call {
    my $timer = AE::timer 30, 0, sub { die "remote filesystem test timed out\n" };
    $client->call ($tool, $args, sub { $cv->send ([@_]) });
    my ($ok, $result) = @{$cv->recv};
-   $ok or die JSON::XS::encode_json ($result);
+   $ok or die AnyEvent::MCP::encode_json ($result);
    $result
 }
 
 sub workdirs_info {
    my ($result) = @_;
    my (%workdirs, %vcs, @mounts, $host);
-   my $json = JSON::XS->new->allow_nonref;
+   my $json = AnyEvent::MCP::json->allow_nonref;
 
    for (split /\n/, $result->{content}[0]{text}) {
       my ($key, $value, $path) = split /\t/, $_, 3;
@@ -72,6 +72,8 @@ mkdir "$dir/config" or die $!;
 mkdir "$dir/work/.git" or die $!;
 mkdir "$dir/required" or die $!;
 mkdir "$dir/optional" or die $!;
+mkdir "$dir/work/remote-runtime" or die $!;
+mkdir "$dir/home/local-runtime" or die $!;
 mkdir "$dir/config/anyevent-mcp" or die $!;
 put "$dir/config/anyevent-mcp/global.ini", <<EOF;
 [program mcp-fs]
@@ -116,12 +118,20 @@ chmod 0700, "$dir/rsh" or die $!;
 # A stand-in for bubblewrap that records its mounts and invokes the worker.
 # It tests argument transport and FD 3, not kernel namespace enforcement.
 put "$dir/bwrap", "#!$^X\n" . q{
+   if (@ARGV == 1 && $ARGV[0] eq "--help") {
+      print "  --disable-userns  Disable nested user namespaces\n" unless $ENV{MCP_TEST_OLD_BWRAP};
+      exit;
+   }
+   die "unsupported --disable-userns\n" if $ENV{MCP_TEST_OLD_BWRAP} && grep $_ eq "--disable-userns", @ARGV;
+   die "missing --disable-userns\n" if !$ENV{MCP_TEST_OLD_BWRAP} && !grep $_ eq "--disable-userns", @ARGV;
+   die "missing --unshare-user\n" unless grep $_ eq "--unshare-user", @ARGV;
    while (@ARGV) {
       my $option = shift @ARGV;
       last if $option eq "--";
       if ($option =~ /\A--(?:ro-bind(?:-try)?|bind(?:-try)?)\z/) {
          my ($source, $target) = splice @ARGV, 0, 2;
          $source ne "__MCP_REMOTE_AGENT__" or die "unsubstituted SSH agent placeholder\n";
+         $source ne "__MCP_REMOTE_ATSPI__" or die "unsubstituted AT-SPI placeholder\n";
          open my $log, ">>", $ENV{FS_REMOTE_MOUNT_LOG} or die $!;
          print {$log} "$option\t$source\t$target\n" or die $!;
          close $log or die $!;
@@ -174,7 +184,7 @@ my %env = (
    FS_REMOTE_NOISY => "$dir/noisy",
    FS_REMOTE_FORK => "$dir/fork",
 );
-my @base = ($^X, "-Ilib", "bin/mcp-fs", "--stdio", "--auto-allow", "*,*,*",
+my @base = ($^X, "-Ilib", "bin/mcp-fs", "--stdio", "--auto-allow", "*",
    "-h", "mock", "-e", "$dir/rsh", "--bwrap", "$dir/bwrap");
 
 my $client = AnyEvent::MCP::Client::JSONL->new (
@@ -253,12 +263,16 @@ SKIP: {
    my $worked = !$r->{isError} && defined $patched && $patched eq "patched bytes\n";
    ok $worked,
       "file-patch uses the existing sandboxed Perl worker remotely";
-   diag "remote file-patch result=", JSON::XS::encode_json ($r),
-      " file=", JSON::XS::encode_json ($patched) unless $worked;
+   diag "remote file-patch result=", AnyEvent::MCP::encode_json ($r),
+      " file=", AnyEvent::MCP::encode_json ($patched) unless $worked;
 }
 
 $r = call $client, exec => { argv => [$^X, "-e", 'print "remote exec\n"'], reason => "Test command" };
 ok !$r->{isError} && $r->{structuredContent}{stdout} eq "remote exec\n", "remote command output preserved";
+my $atspi = "$dir/work/remote-runtime/at-spi";
+ok !-e $atspi && !-e "$dir/home/local-runtime/at-spi"
+   && index (get ("$dir/mounts.log"), "/at-spi") < 0,
+   "remote startup and ordinary operations do not create or mount AT-SPI";
 $r = call $client, exec => {
    argv => [$^X, "-e", 'print join "|", @ENV{qw(DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS DBUS_SYSTEM_BUS_ADDRESS WAYLAND_DISPLAY)}'],
    sandbox_grants => [qw(host-x11 user-dbus host-dbus host-wayland)], reason => "Remote IPC must use remote host paths",
@@ -271,9 +285,19 @@ ok !$r->{isError}
    && index ($mounts, "--ro-bind-try\t$dir/work/remote-system-bus\t$dir/work/remote-system-bus\n") >= 0
    && index ($mounts, "--ro-bind-try\t$dir/work/remote-auth\t/run/anyevent-mcp/Xauthority\n") >= 0
    && index ($mounts, "--ro-bind-try\t$dir/work/remote-runtime/wayland-remote\t/run/anyevent-mcp/wayland\n") >= 0
+   && index ($mounts, "--ro-bind-try\t$atspi\t$atspi\n") >= 0
+   && -d $atspi && ((stat $atspi)[2] & 0777) == 0700
+   && !-e "$dir/home/local-runtime/at-spi"
    && index ($mounts, "$dir/home/local-auth") < 0
    && index ($mounts, "wayland-local") < 0,
    "remote IPC grants use only target host display, Wayland, bus and cookie paths";
+rmdir $atspi or die $!;
+$r = call $client, exec => {
+   argv => [$^X, "-e", "print 1"], reason => "Recreate remote accessibility directory",
+   sandbox_grants => [qw(user-dbus ssh-agent)],
+};
+ok !$r->{isError} && -d $atspi && !-e "$dir/home/local-runtime/at-spi",
+   "remote launcher recreates AT-SPI directory with a simultaneous SSH agent grant";
 for my $value ("a\x{e4}z", "a\x{e4}\x{1f431}z") {
    $r = call $client, exec => {
       argv => [$^X, "-e", 'binmode STDOUT; print $ARGV[0]', $value],
@@ -284,7 +308,7 @@ for my $value ("a\x{e4}z", "a\x{e4}\x{1f431}z") {
 }
 put "$dir/noisy", "1";
 $r = call $client, exec => { argv => [$^X, "-e", "print 1"], reason => "Noisy remote shell" };
-ok $r->{isError} && JSON::XS::encode_json ($r) =~ /unexpected first stdout line.*shell startup noise/,
+ok $r->{isError} && AnyEvent::MCP::encode_json ($r) =~ /unexpected first stdout line.*shell startup noise/,
    "unexpected remote shell stdout fails the PID handshake clearly";
 unlink "$dir/noisy" or die $!;
 
@@ -519,7 +543,20 @@ ok !$r->{isError} && MIME::Base64::decode_base64 ($r->{structuredContent}{data})
    "remote sandbox=auto falls back to full-authority mode when bwrap is absent";
 $auto->close;
 
-put "$dir/broken-bwrap", "#!$^X\nexit 19;\n";
+my $old = AnyEvent::MCP::Client::JSONL->new (
+   command => [$^X, "-e",
+      'open STDERR, ">", shift @ARGV or die $!; exec {$ARGV[0]} @ARGV; die $!;',
+      "$dir/old-bwrap.stderr", @base, "$dir/work"],
+   env => { %env, MCP_TEST_OLD_BWRAP => 1 },
+);
+$r = call $old, "file-read" => { path => "renamed" };
+ok !$r->{isError} && MIME::Base64::decode_base64 ($r->{structuredContent}{data}) eq "written\n",
+   "old remote bubblewrap still unshares the user namespace";
+is get ("$dir/old-bwrap.stderr"), "bubblewrap does not support --disable-userns; nested user namespaces are not disabled\n",
+   "old remote bubblewrap reports missing nested namespace protection";
+$old->close;
+
+put "$dir/broken-bwrap", "#!$^X\n" . q{if (@ARGV == 1 && $ARGV[0] eq "--help") { print "  --disable-userns\n"; exit } exit 19;};
 chmod 0700, "$dir/broken-bwrap" or die $!;
 my $broken = AnyEvent::MCP::Client::JSONL->new (
    command => [@base[0..5], "-h", "mock", "-e", "$dir/rsh",

@@ -1,0 +1,19 @@
+body { margin: 0; width: 100%; height: 100%; background-color: #20242b; color: #e8eaf0; font-size: 16px; display: flex; flex-direction: column; }
+#header { padding: 12px; flex-shrink: 0; }
+#search { display: block; width: 100%; box-sizing: border-box; height: 38px; padding: 8px; background-color: #303743; color: white; border-width: 1px; border-color: #77869a; }
+#main { display: flex; flex: 1; min-height: 0px; }
+#categories { width: 168px; flex-shrink: 0; padding: 4px; overflow-y: auto; background-color: #252b33; }
+#apps { flex: 1; min-width: 0px; padding: 4px; overflow-y: auto; }
+button { display: block; box-sizing: border-box; width: 100%; text-align: left; color: #e8eaf0; background-color: #2c333e; border-width: 1px; border-color: #2c333e; margin-bottom: 2px; white-space: nowrap; overflow: hidden; }
+.category { height: 30px; padding: 4px 8px; font-size: 14px; }
+.app { height: 42px; padding: 4px 8px; }
+button:hover, button:focus { background-color: #414c5d; }
+button.selected { background-color: #315b83; border-color: #77b8ef; }
+.icon { display: inline-block; width: 32px; height: 32px; margin-right: 10px; vertical-align: middle; }
+.fallback { background-color: #465368; }
+.name { vertical-align: middle; }
+.empty { padding: 12px; color: #a4adba; }
+#footer { padding: 8px 12px; flex-shrink: 0; font-size: 13px; color: #a4adba; }
+#status { display: block; color: #ffb3a8; }
+scrollbarvertical { width: 10px; }
+scrollbarvertical sliderbar { background-color: #66758a; min-height: 20px; }

@@ -5,7 +5,9 @@ callback-first API.
 
 ## Status
 
-Prepared version: `0.003`.
+Prepared version: `0.004`.
+
+Version 0.004 adds licensing and project documentation without changing the API.
 
 The distribution provides working `ws://` and `wss://` client/server paths,
 a native RFC 6455 data engine, and a production test suite. The 0.003 release
@@ -233,3 +235,10 @@ license. Linux::Event-specific fixes are documented in
 See `docs/ARCHITECTURE.md` for the detailed design, `docs/BENCHMARKS.md`
 for the measurement rationale, and `handoff.md` for the current development
 state.
+
+## License and contributing
+
+This distribution is licensed under the same terms as Perl itself. See
+[LICENSE](LICENSE), [SECURITY.md](SECURITY.md), and
+[CONTRIBUTING.md](CONTRIBUTING.md). The vendored bq_websocket license
+remains in [vendor/bq_websocket/LICENSE](vendor/bq_websocket/LICENSE).

@@ -3,7 +3,7 @@ package Perl::Critic::Grape;
 use strict;
 use warnings;
 
-our $VERSION='0.1.4';
+our $VERSION='0.1.5';
 
 1;
 
@@ -44,6 +44,10 @@ Use basic arrays and hashes.
 =item L<References::RequireSigils|Perl::Critic::Policy::References::RequireSigils>
 
 Use sigils to signal type.  Only use dereferencing arrows for method calls.
+
+=item L<RegularExpressions::ProhibitMultilineSpace|Perl::Critic::Policy::RegularExpressions::ProhibitMultilineSpace>
+
+In multiline mode, use C<\h> instead of C<\s> next to boundary anchors, where it may be misinterpreted as additional newlines.
 
 =item L<Subroutines::RequireConsistentReturn|Perl::Critic::Policy::Subroutines::RequireConsistentReturn>
 

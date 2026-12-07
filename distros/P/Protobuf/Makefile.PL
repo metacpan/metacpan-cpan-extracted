@@ -1,6 +1,6 @@
 use strict;
 use warnings;
-our $VERSION = '0.142';
+our $VERSION = '0.145';
 BEGIN {
     $ENV{PACKAGE_STASH_IMPLEMENTATION} ||= 'PP';
     $ENV{MOO_XS_DISABLE} ||= '1';
@@ -94,8 +94,8 @@ if ($is_dev) {
     print "Reassembling Protobuf.xs...\n";
     system($perl, 'maint/generate_xs.pl') == 0 or die "Failed to run generate_xs.pl: $!";
 
-    # 2. Update the local vendor directory with core components
-    unless (-f 'vendor/upb/mem/arena.h') {
+    # 2. Update the local vendor directory with core components (skipped when using system libupb-dev)
+    unless ($ENV{PROTOBUF_USE_SYSTEM_UPB} || -f 'vendor/upb/mem/arena.h') {
         print "vendor/upb headers missing. Rebuilding vendor/ directory...\n";
         if (-f 'maint/vendor_upb.pl') {
             system($perl, 'maint/vendor_upb.pl');
@@ -271,10 +271,57 @@ if (!$@) {
     warn main::_render_tt('devel_ppport_warning', {});
 }
 
+# Probe for system libupb-dev (and utf8_range) before falling back to vendored sources.
+# Set PROTOBUF_USE_SYSTEM_UPB=1 to require system upb, or PROTOBUF_USE_VENDORED_UPB=1 to force vendored.
+our $use_system_upb    = 0;
+our $system_upb_cflags = '';
+our $system_upb_libs   = '';
+
+sub _probe_system_upb {
+    return (0, '', '') if $ENV{PROTOBUF_USE_VENDORED_UPB};
+
+    my $force = $ENV{PROTOBUF_USE_SYSTEM_UPB} ? 1 : 0;
+    my ($cflags, $libs) = ('', '');
+
+    if (system('pkg-config --atleast-version=29.0 upb 2>/dev/null') == 0) {
+        $cflags = `pkg-config --cflags upb 2>/dev/null` // '';
+        $libs   = `pkg-config --libs upb 2>/dev/null`   // '';
+        chomp($cflags, $libs);
+        if (system('pkg-config --exists utf8_range 2>/dev/null') == 0) {
+            my $uc = `pkg-config --cflags utf8_range 2>/dev/null` // '';
+            my $ul = `pkg-config --libs utf8_range 2>/dev/null`   // '';
+            chomp($uc, $ul);
+            $cflags .= " $uc" if length $uc;
+            $libs   .= " $ul" if length $ul;
+        }
+        return (1, $cflags, $libs) if length $libs;
+    }
+
+    # Header + library fallback probe (e.g. Debian sid libupb-dev without upb.pc)
+    my $has_hdr = (-f '/usr/include/upb/mem/arena.h' || -f '/usr/local/include/upb/mem/arena.h');
+    my $has_lib = scalar(glob('/usr/lib/*/libupb.so* /usr/lib/*/libupb.a /usr/lib/libupb.so* /usr/local/lib/libupb.*'));
+    if ($has_hdr && $has_lib) {
+        $libs = '-lupb';
+        my $has_utf8 = scalar(glob('/usr/lib/*/libutf8_range.* /usr/lib/libutf8_range.* /usr/local/lib/libutf8_range.*'));
+        $libs .= ' -lutf8_range' if $has_utf8;
+        return (1, $cflags, $libs);
+    }
+
+    die "PROTOBUF_USE_SYSTEM_UPB=1 set, but system libupb-dev headers/libraries were not found\n" if $force;
+    return (0, '', '');
+}
+
+($use_system_upb, $system_upb_cflags, $system_upb_libs) = _probe_system_upb();
+if ($use_system_upb) {
+    print "Using system libupb-dev (cflags='$system_upb_cflags', libs='$system_upb_libs')\n";
+} else {
+    print "Using vendored upb and utf8_range sources\n";
+}
+
 # Define your common C source files relative to perl/
-my @UPB_C_FILES = get_upb_c_files($project_root, $is_google3_dev);
-my @UTF8_C_FILES = get_utf8_c_files($project_root);
-my @GENERATED_C_FILES = get_generated_c_files($project_root, $is_google3_dev);
+my @UPB_C_FILES       = $use_system_upb ? () : get_upb_c_files($project_root, $is_google3_dev);
+my @UTF8_C_FILES      = $use_system_upb ? () : get_utf8_c_files($project_root);
+my @GENERATED_C_FILES = $use_system_upb ? () : get_generated_c_files($project_root, $is_google3_dev);
 my @XS_HELPER_C_FILES = get_xs_helper_c_files($project_root);
 
 my @COMMON_C_FILES = (@UPB_C_FILES, @UTF8_C_FILES, @GENERATED_C_FILES, @XS_HELPER_C_FILES);
@@ -729,7 +776,8 @@ our $extra_ldflags = '';
 our $mac_inc = '';
 our $mac_libs = '';
 if ($is_linux) {
-    $common_lib_link_flags = '-Wl,-z,origin -Wl,-soname,libprotobufperl.so -Wl,--version-script=libprotobufperl.map';
+    $common_lib_link_flags = '-Wl,-z,origin -Wl,-soname,libprotobufperl.so -Wl,--version-script=libprotobufperl.map'
+        . ($use_system_upb && length($system_upb_libs) ? " $system_upb_libs" : '');
     $extra_ldflags = ' -Wl,-z,origin -Wl,-rpath,\$$ORIGIN:\$$ORIGIN/../../..';
 } elsif ($is_darwin) {
     $common_lib_link_flags = "-Wl,-install_name,\@rpath/libprotobufperl.$extlib_ext -Wl,-undefined,dynamic_lookup";
@@ -832,16 +880,18 @@ WriteMakefile(
         'Devel::PPPort'       => 0,
     },
     AUTHOR            => 'C.J. Collier <cjac@colliertech.org>',
-    LICENSE           => 'apache_2_0',
+    LICENSE           => 'perl_5',
     DEFINE            => '-DUPB_BOOTSTRAP_STAGE=0' . ($is_google3_dev ? ' -DGOOGLE3' : ''),
     INC               => do {
-        my $inc = "-I. -I$project_root -I$upb_dir -I$src_dir -I$third_party_dir -I$libcoro_dir -I" . File::Spec->catdir($third_party_dir, 'utf8_range') . " -I$bazel_gen_include -I$cmake_gen_include -I\$(PERL_INC)$mac_inc";
+        my $inc = $use_system_upb
+            ? "-I. -I$project_root -I$src_dir -I$libcoro_dir $system_upb_cflags -I\$(PERL_INC)$mac_inc"
+            : "-I. -I$project_root -I$upb_dir -I$src_dir -I$third_party_dir -I$libcoro_dir -I" . File::Spec->catdir($third_party_dir, 'utf8_range') . " -I$bazel_gen_include -I$cmake_gen_include -I\$(PERL_INC)$mac_inc";
         $inc =~ s{\\}{/}g if $is_win32;
         $inc;
     },
     MYEXTLIB          => "libprotobufperl.$extlib_ext",
     CCFLAGS           => "-g $Config{ccflags} -fPIC $sanitizer_flags",
-    LIBS              => ['-L$(CURDIR) -lprotobufperl' . $mac_libs],
+    LIBS              => ['-L$(CURDIR) -lprotobufperl' . ($use_system_upb && length($system_upb_libs) ? " $system_upb_libs" : '') . $mac_libs],
     LDDLFLAGS         => "$Config{lddlflags} $sanitizer_flags$extra_ldflags$mac_libs" . ($ENV{LDFLAGS} ? " $ENV{LDFLAGS}" : ''),
     LDFLAGS           => "$Config{ldflags} $sanitizer_flags$extra_ldflags$mac_libs" . ($ENV{LDFLAGS} ? " $ENV{LDFLAGS}" : ''),
     MAN1PODS          => {

@@ -1,0 +1,14 @@
+Revision history for PXDE-XCB
+
+0.002  2026-12-06
+    Add a security reporting policy and include it in the source archive.
+    Update release documentation and version checks. No XCB API changes.
+
+0.001  2026-12-06
+    Initial development distribution. Bundled public XCB headers and
+    direct linking to libxcb.so.1. Safe connection ownership, screen
+    information, explicit close, fork and interpreter-cloning guards.
+    Atoms, 8/16/32-bit properties, core events, protocol errors, window
+    queries, client messages, and owned asynchronous request objects.
+    Check all native symbols during configuration. Preserve the versioned
+    linker flag on older MakeMaker versions, including Perl 5.20.

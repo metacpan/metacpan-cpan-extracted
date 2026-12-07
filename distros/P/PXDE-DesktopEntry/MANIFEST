@@ -1,0 +1,26 @@
+Changes
+LICENSE
+MANIFEST
+Makefile.PL
+README.md
+docs/release.md
+docs/specifications.md
+examples/catalog.pl
+examples/launch.pl
+examples/watch.pl
+lib/PXDE/DesktopEntry.pm
+lib/PXDE/DesktopEntry/Catalog.pm
+lib/PXDE/DesktopEntry/Exec.pm
+lib/PXDE/DesktopEntry/Launch.pm
+lib/PXDE/DesktopEntry/Monitor.pm
+t/00-load.t
+t/10-parser.t
+t/20-exec.t
+t/30-catalog.t
+t/40-launch.t
+t/50-monitor.t
+t/lib/Fixture.pm
+tools/check-dist.pl
+tools/check-install.pl
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

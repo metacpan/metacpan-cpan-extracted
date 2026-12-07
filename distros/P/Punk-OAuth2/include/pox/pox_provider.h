@@ -39,7 +39,14 @@ static SV *pox_prov_ua(pTHX_ HV *h, SV *c) {
   return pox_resolve_ua(aTHX_ pox_prov_get(aTHX_ h, "ua"), c, slot);
 }
 
-/* RFC 8414 / OIDC discovery, once, with issuer-equality + SSRF checks. */
+/* RFC 8414 / OIDC discovery, once, with issuer-equality + SSRF checks.
+ *
+ * Once for each provider, and so once for each worker: what is discovered
+ * is kept on the provider, and a worker has its own. Every path that reads
+ * an endpoint therefore comes through here first, not only the one that
+ * begins a login. The callback of a login begun on another worker, and a
+ * refresh on a worker that has served no login, both arrive with nothing
+ * discovered. */
 static void pox_prov_ensure_endpoints(pTHX_ SV *self, SV *c) {
   HV *h = pox_prov_hv(aTHX_ self);
   const char *issuer;
@@ -141,12 +148,18 @@ static SV *pox_prov_authorize_url(pTHX_ SV *self, HV *p) {
   const char *scope = pox_prov_str(aTHX_ h, "scope");
   int oidc = pox_prov_flag(aTHX_ h, "oidc");
   SV *out;
-  HV *q = newHV();
-  AV *keys = newAV();
+  HV *q;
+  AV *keys;
   SSize_t i, n;
   SV **v;
   int first = 1;
 
+  /* No request context reaches here to discover with, so say what to do. */
+  if (!endpoint)
+    croak("oauth2 %s: no authorization endpoint yet, call ensure_endpoints "
+          "first", pox_prov_name(aTHX_ h));
+  q = newHV();
+  keys = newAV();
   sv_2mortal((SV *)q);
   sv_2mortal((SV *)keys);
   (void)hv_stores(q, "response_type", newSVpvs("code"));
@@ -210,11 +223,14 @@ static SV *pox_prov_authorize_url(pTHX_ SV *self, HV *p) {
  * or dies. */
 static SV *pox_prov_token_call(pTHX_ SV *self, SV *c, HV *fields) {
   HV *h = pox_prov_hv(aTHX_ self);
-  HV *headers = newHV();
-  SV *secret = pox_prov_get(aTHX_ h, "client_secret");
+  HV *headers;
+  SV *secret;
   SV *ua, *body, *data;
   int status = 0;
 
+  pox_prov_ensure_endpoints(aTHX_ self, c);
+
+  headers = newHV();
   sv_2mortal((SV *)headers);
   (void)hv_stores(headers, "Content-Type",
                   newSVpvs("application/x-www-form-urlencoded"));
@@ -319,11 +335,24 @@ static SV *pox_prov_token_call(pTHX_ SV *self, SV *c, HV *fields) {
 static SV *pox_prov_verify_id_token(pTHX_ SV *self, SV *c, SV *id_token,
                                     SV *nonce) {
   HV *h = pox_prov_hv(aTHX_ self);
-  SV *jwks = pox_prov_jwks(aTHX_ self);
+  SV *jwks;
   SV *key = NULL, *payload = NULL, *claims = NULL;
   SV *algs = pox_prov_get(aTHX_ h, "algs");
 
   if (!SvOK(id_token)) return NULL;
+
+  /* jwks_uri is one of the things discovery fills in. A discovery that
+   * fails is one more way for the token not to verify, and every such way
+   * has the same answer, so its croak is caught here. */
+  if (!pox_prov_str(aTHX_ h, "token_endpoint")) {
+    dSP;
+    ENTER; SAVETMPS;
+    PUSHMARK(SP); XPUSHs(self); XPUSHs(c); PUTBACK;
+    call_method("ensure_endpoints", G_DISCARD | G_EVAL);
+    FREETMPS; LEAVE;
+    if (SvTRUE(ERRSV)) return NULL;
+  }
+  jwks = pox_prov_jwks(aTHX_ self);
 
   if (jwks) {
     /* peek unverified header for kid, resolve key from the set */
@@ -506,6 +535,10 @@ static SV *pox_prov_identity(pTHX_ SV *self, SV *c, SV *tokens) {
     (void)hv_stores(headers, "Accept", newSVpvs("application/json"));
 
     ua = pox_prov_ua(aTHX_ h, c);
+    if (!ua) {
+      SvREFCNT_dec((SV *)out);
+      croak("oauth2 %s: no user agent", pox_prov_name(aTHX_ h));
+    }
     user = pox_http_json(aTHX_ ua, "GET", endpoint, headers, NULL, &status);
     if (status != 200 || !user || !SvROK(user)
         || SvTYPE(SvRV(user)) != SVt_PVHV) {

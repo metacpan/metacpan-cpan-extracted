@@ -2,7 +2,7 @@ use strict;
 use warnings;
 use Config;
 use ExtUtils::MakeMaker;
-use Alien::RmlUi 0.02;
+use Alien::RmlUi 0.04;
 use Alien::SDL3::Native 0.01;
 
 my $cxx = $ENV{CXX} || 'c++';
@@ -32,10 +32,10 @@ WriteMakefile(
     MIN_PERL_VERSION => '5.016',
     CONFIGURE_REQUIRES => {
         'ExtUtils::MakeMaker' => '7.12',
-        'Alien::RmlUi' => '0.02',
+        'Alien::RmlUi' => '0.04',
         'Alien::SDL3::Native' => '0.01',
     },
-    PREREQ_PM => { 'Alien::RmlUi' => '0.02', 'Alien::SDL3::Native' => '0.01' },
+    PREREQ_PM => { 'Alien::RmlUi' => '0.04', 'Alien::SDL3::Native' => '0.01' },
     TEST_REQUIRES => { 'Test::More' => '0.98', 'MIME::Base64' => 0, 'File::Temp' => 0 },
     depend => { 'NativeWindow$(OBJ_EXT)' => 'NativeWindow.h third_party/stb_image.h' },
     OBJECT => '$(BASEEXT)$(OBJ_EXT) NativeWindow$(OBJ_EXT) RmlUi_Renderer_GL3$(OBJ_EXT) RmlUi_Platform_SDL$(OBJ_EXT)',

@@ -5,7 +5,7 @@ BEGIN { $ENV{PERL_JSON_BACKEND} ||= "JSON::backportPP"; }
 BEGIN { $ENV{PERL_JSON_PP_USE_B} = 0 }
 use JSON;
 
-BEGIN { plan skip_all => "requires $JSON::BackendModule 2.90 or newer" if JSON->backend->is_pp and eval $JSON::BackendModule->VERSION < 2.90 }
+BEGIN { plan skip_all => "requires $JSON::BackendModulePP 2.90 or newer" if $JSON::BackendModulePP and eval $JSON::BackendModulePP->VERSION < 2.90 }
 BEGIN { plan skip_all => "not for $JSON::BackendModule" if $JSON::BackendModule eq 'JSON::XS' }
 
 BEGIN { plan tests => 3 }

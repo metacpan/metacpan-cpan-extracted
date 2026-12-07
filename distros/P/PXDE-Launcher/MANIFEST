@@ -1,0 +1,21 @@
+LICENSE
+Makefile.PL
+MANIFEST
+README.md
+lib/PXDE/Launcher.pm
+lib/PXDE/Launcher/Window.pm
+lib/PXDE/Launcher/View.pm
+lib/PXDE/Launcher/assets/launcher.rml
+lib/PXDE/Launcher/assets/launcher.rcss
+examples/launcher.pl
+t/10-catalog.t
+t/20-launch.t
+t/30-view.t
+t/40-window.t
+lib/PXDE/Launcher/Remote.pm
+t/50-remote.t
+Changes
+MANIFEST.SKIP
+SECURITY.md
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

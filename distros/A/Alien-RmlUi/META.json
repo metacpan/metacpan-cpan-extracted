@@ -24,6 +24,7 @@
          "requires" : {
             "Alien::Build::MM" : "0.25",
             "Alien::FreeType" : "0.01",
+            "Alien::LunaSVG" : "0.02",
             "Alien::cmake3" : "0.02",
             "Archive::Tar" : "0",
             "Config" : "0",
@@ -42,8 +43,11 @@
             "Alien::Build::Plugin::Build::CMake" : "0.99",
             "Alien::Build::Plugin::Digest::Negotiate" : "0",
             "Alien::Build::Plugin::PkgConfig::Negotiate" : "1.53",
+            "ExtUtils::CBuilder" : "0.280236",
+            "ExtUtils::CppGuess" : "0.26",
             "ExtUtils::MakeMaker" : "7.12",
-            "File::Which" : "0"
+            "File::Which" : "0",
+            "Text::Patch" : "1.8"
          }
       },
       "runtime" : {
@@ -51,6 +55,7 @@
             "Alien::Base" : "2.84",
             "Alien::Build" : "0.25",
             "Alien::FreeType" : "0.01",
+            "Alien::LunaSVG" : "0.02",
             "perl" : "5.016"
          }
       },
@@ -72,12 +77,13 @@
          "web" : "https://github.com/haxmeister/perl-Alien-RmlUi"
       }
    },
-   "version" : "0.03",
+   "version" : "0.04",
    "x_alienfile" : {
       "generated_by" : "Alien::Build::MM version 2.84",
       "requires" : {
          "share" : {
             "Alien::FreeType" : "0.01",
+            "Alien::LunaSVG" : "0.02",
             "Alien::cmake3" : "0.02",
             "Archive::Tar" : "0",
             "Config" : "0",

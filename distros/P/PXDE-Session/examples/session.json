@@ -1,0 +1,27 @@
+{
+  "x11": 1,
+  "window_manager": [
+    "xfwm4"
+  ],
+  "service_command": [
+    "pxde-service"
+  ],
+  "components": [
+    {
+      "name": "panel",
+      "command": [
+        "pxde-panel",
+        "--service"
+      ],
+      "restart_limit": 3,
+      "restart_delay": 1
+    }
+  ],
+  "autostart": 1,
+  "autostart_terminal": [
+    "xterm",
+    "-e"
+  ],
+  "startup_timeout": 20,
+  "shutdown_timeout": 5
+}

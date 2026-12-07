@@ -14,7 +14,7 @@ use Carp;
 use URI;
 use List::Util qw(any all);
 
-our $VERSION = v0.17;
+our $VERSION = v0.18.03;
 
 use parent qw(Data::Identifier::Interface::Simple Data::TagDB::Base);
 
@@ -353,6 +353,9 @@ sub cloudlet {
         if (defined(my $wd_P279 = eval {$self->db->tag_by_id(uuid => '15ffad2d-c2e2-5f8e-9bd3-ee4d09cd9a6b')})) {
             push(@{$opts{indirect}}, $wd_P279);
         }
+        if (defined(my $fc_P3 = eval {$self->db->tag_by_id(uuid => 'fff9dc5d-9dac-52e9-8b8e-ea4726b7c1e2')})) {
+            push(@{$opts{indirect}}, $fc_P3);
+        }
 
         if ($which eq 'roles') {
             $opts{direct} = [
@@ -362,6 +365,9 @@ sub cloudlet {
 
             if (defined(my $wd_P31 = eval {$self->db->tag_by_id(uuid => '582173cf-f340-5438-9abc-fbad5c43ccfc')})) {
                 push(@{$opts{direct}}, $wd_P31);
+            }
+            if (defined(my $fc_P2 = eval {$self->db->tag_by_id(uuid => 'ed3c8ae7-3542-5aa4-85ef-846d869aea4c')})) {
+                push(@{$opts{direct}}, $fc_P2);
             }
         } elsif ($which eq 'flags') {
             $opts{direct} = [
@@ -417,11 +423,6 @@ sub _new {
     my ($pkg, %opts) = @_;
 
     return bless \%opts, $pkg;
-}
-
-sub _query {
-    my ($self, $name) = @_;
-    return $self->db->_query($name);
 }
 
 sub _get_data {
@@ -563,7 +564,7 @@ Data::TagDB::Tag - Work with Tag databases
 
 =head1 VERSION
 
-version v0.17
+version v0.18.03
 
 =head1 SYNOPSIS
 

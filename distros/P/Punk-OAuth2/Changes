@@ -1,5 +1,15 @@
 Revision history for Punk-OAuth2
 
+0.10    2026-12-06
+        - FIX: with `discovery => 1`, the callback of a login begun on
+          another worker crashed the worker that served it. Each worker
+          now discovers for itself wherever an endpoint is read: the
+          callback, exchange, refresh and verify_id_token.
+        - FIX: authorize_url on a provider that has discovered nothing
+          croaks naming ensure_endpoints. It crashed.
+        - Requires Fetch 0.31: before it, a login made the Hyperman
+          worker serving it exit, as any wait on $c->ua in a handler did.
+
 0.09    2026-11-28
         - FIX: a form-encoded POST to /authorize was answered 400 "missing
           client_id"; only the query string was read. POST now reads the

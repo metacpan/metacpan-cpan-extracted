@@ -26,11 +26,12 @@ servers. Installing one does not install the other.
 For mcp-fs, install Linux bubblewrap and the filesystem utilities. On
 Debian or Ubuntu, for example:
 
-   sudo apt install bubblewrap findutils grep patch sed perl yad
+   sudo apt install bubblewrap findutils grep patch sed perl
 
-C<yad> is optional: it supplies graphical permission dialogs.
-Without a usable YAD dialog, the helper tries C</dev/tty>; if neither is
-available, it denies the request. Bubblewrap's executable is C<bwrap>.
+For graphical dialogs, install Tcl/Tk (e.g. C<apt install tk>) or
+Alien::Tclsh. Term::ReadKey enables full-screen terminal dialogs.
+Neither is required for the plain terminal fallback. Without any usable
+interface, permission requests are denied. Bubblewrap's executable is C<bwrap>.
 The machine must allow the unprivileged user namespaces it needs.
 
 mcp-fs detects its utilities at startup and omits tools whose utilities
@@ -50,7 +51,7 @@ C<perl Makefile.PL> reports missing Perl dependencies. Install those with
 your usual package manager or CPAN client before continuing. For example,
 the main non-core dependencies can be installed with:
 
-   cpan AnyEvent AnyEvent::HTTP common::sense JSON::XS
+   cpan AnyEvent AnyEvent::HTTP common::sense JSON::PP Types::Serialiser
 
 C<mcp-webbrowser> requires C<AnyEvent::WebSocket::Server> and
 C<AnyEvent::WebSocket::Message>. C<mcp-vim> needs them only for browser
@@ -64,6 +65,16 @@ Install these optional modules with your Perl's package manager or CPAN
 client before using that server. C<mcp-http> needs no additional modules
 beyond the distribution's required dependencies.
 
+C<mcp-mqtt> needs C<AnyEvent::MQTT>; password login uses C<Term::ReadKey>.
+Configure the MQTT account with C<mcp-mqtt --name home login>.
+
+C<mcp-fritz> needs C<XML::LibXML> and C<URI>; interactive password login
+uses C<Term::ReadKey>. Configure it with C<mcp-fritz --name home login>.
+It also supports generic SOAP-based TR-064 devices with C<--tr064-only>.
+
+C<mcp-atspi> uses C<Net::DBus> and, for X11 discovery and control,
+C<X11::Protocol> and C<xdotool>. Run it in the desktop user's session.
+
 Use the same Perl installation for dependency installation, building and
 running the servers. A module installed for the system Perl might not be
 available to a Perl installed under C</opt>. C<make install> needs write
@@ -71,7 +82,8 @@ access to the selected Perl's installation directories; use an appropriate
 local Perl installation or run that final step with the required privileges.
 
 Installation puts C<mcp-fs>, C<mcp-multibroker>, C<mcp-vim>, C<mcp-webbrowser>,
-C<mcp-imap>, C<mcp-http>, C<mcp-ask-user>, C<anyevent-mcp>,
+C<mcp-imap>, C<mcp-http>, C<mcp-events>, C<mcp-mqtt>, C<mcp-fritz>, C<mcp-atspi>,
+C<mcp-sctl>, C<mcp-ask-user>, C<anyevent-mcp>,
 C<anyevent-mcp-askpermission> and C<anyevent-mcp-form-elicitation> in the
 selected executable directory. Make that directory available in the
 environment of your MCP client, or configure absolute executable paths.
@@ -95,9 +107,14 @@ the tools you want:
    mcp-fs --stdio /home/alice/src/project
    mcp-vim --stdio
    mcp-webbrowser --stdio
+   mcp-sctl --stdio
+   mcp-atspi --stdio
    mcp-ask-user --stdio
    mcp-http --stdio
+   mcp-events --stdio
    mcp-imap --stdio --name personal
+   mcp-mqtt --stdio --name home
+   mcp-fritz --stdio --name home
 
 C<--stdio> means the MCP client launches the process. Do not start a
 separate copy in a terminal. For HTTP clients, use a running server and
@@ -122,22 +139,56 @@ Works with explicitly approved browser tabs. Install
 its companion userscript and connect each tab you want to expose; see
 L</CONNECTED BROWSER PAGES>.
 
+=item C<mcp-sctl>
+
+Connects ScriptCat and sctl Browser to MCP. Supports native extension
+methods and userscript updates via ScriptCat's VSCode protocol, including
+on Firefox. See L<mcp-sctl>.
+
+=item C<mcp-atspi>
+
+Inspect and operate accessible desktop applications through AT-SPI. List
+applications, explore semantic trees and invoke advertised actions or
+send X11 input. See L<mcp-atspi> for supported interfaces and limitations.
+
 =item C<mcp-ask-user>
 
 Lets the assistant ask you questions through a local
-YAD or terminal dialog, or through the client's native form UI; see
+graphical or terminal dialog, or through the client's native form UI; see
 L</Ask the client's human a question>.
 
 =item C<mcp-http>
 
 Makes HTTP(S) requests with method- and URL-scoped permissions.
-It does not follow redirects automatically; see L</Use an HTTP request tool>.
+Follows redirects by default; see L</Use an HTTP request tool>.
+
+=item C<mcp-events>
+
+Lets external programs wake an agent through authenticated HTTP event
+channels and webhook subscriptions. Supports immediate, throttled and
+debounced delivery. See L<mcp-events>; use C<--eager> in a multibroker.
+
+=item C<mcp-mqtt>
+
+Inspect retained MQTT state, collect traffic, publish messages and perform
+subscribe/publish/response exchanges. Native message events monitor
+subscribed topics.
+Configure the account first with C<login>; see L<mcp-mqtt>.
+
+=item C<mcp-fritz>
+
+Discover and invoke TR-064 router actions. FRITZ-specific extensions offer
+authenticated web interface requests, local support data downloads and
+optional real-time telephone call events. Configure an account first with
+C<login>; see L<mcp-fritz>.
 
 =item C<mcp-imap>
 
 Reads, searches and manages mailboxes. Configure the account
 interactively before starting the server; see L</Read and organize mail>
-and L<mcp-imap> for OAuth2 and account management.
+and L<mcp-imap> for OAuth2 and account management. Native C<idle>
+events notify on live mailbox changes; C<--event-mailbox INBOX> optionally
+restricts monitoring.
 
 =item C<mcp-multibroker>
 
@@ -367,7 +418,8 @@ This file is separate from the global configuration.
 
 =item Location of permission prompts
 
-Use C<--ask helper>, C<--ask tty>, C<--ask yad>, C<--ask auto>, C<--ask mcp> or C<--ask none>, or set
+Use C<--ask helper>, C<--ask tty>, C<--ask tk>, C<--ask ansi>, C<--ask xterm-ansi>,
+C<--ask auto>, C<--ask mcp> or C<--ask none>, or set
 C<PERL_ANYEVENT_MCP_PERMISSION_ASK> in the server's environment.
 
 =item Combined server connections
@@ -467,8 +519,8 @@ A correct token therefore does not prevent permission prompts.
 =head2 Your first permission dialog
 
 Try the read-only request in L</Make a useful request>. When C<mcp-fs>
-asks to list the project directory, the YAD window shows the server,
-tool, action, paths and C<Required grants>. Read these before choosing
+asks to list the project directory, the dialog shows the server,
+tool, action, paths and requested authority. Read these before choosing
 anything. For a C<list> request, expect action C<inspect> and normally
 the C<workdir-read> grant. C<inspect> permits inspection operations;
 C<workdir-read> gives the worker read access to the selected workdir,
@@ -521,7 +573,11 @@ generally do not bind to the particular displayed filename.
 
 C<Indefinite> is the initial default. C<15 minutes>, C<1 hour> and
 C<16 hours> limit how long the rule will apply to future requests.
-The rule editor remembers the selected lifetime.
+C<Custom> lets you enter a positive whole number of seconds, minutes,
+hours, days or weeks, up to 365 days. In Tk and ANSI, editing the amount
+or changing the unit automatically selects the custom radio option.
+The rule editor remembers the selected lifetime, including custom
+durations, and offers it again next time.
 
 =back
 
@@ -585,8 +641,9 @@ safe command prefixes.
 Choose allow/deny once, or always. Closing the dialog denies once.
 An optional denial reason is returned with the error; it is not added to
 successful tool results. An always choice opens a rule editor. Choose an
-indefinite lifetime, 15 minutes, 1 hour or 16 hours. Finite lifetimes
-are stored as C<expires> Unix timestamps. Expired rules disappear on every
+indefinite lifetime, 15 minutes, 1 hour, 16 hours or a custom duration.
+Finite lifetimes are stored as C<expires> Unix timestamps.
+Expired rules disappear on every
 read; the next ordinary save removes them from disk. Expiry affects future
 permission checks, not operations already authorized.
 Filesystem allow rules can select grants, the host and the selected workdir
@@ -597,8 +654,8 @@ Exec offers persistent command/argv subjects.
 For exec, C<View stdin...> lets you inspect supplied input without closing
 the approval dialog. Filesystem and Vim patch tools similarly offer
 C<View patch...>, including the target file or editor and buffer. Longer
-text is shown as an explicitly incomplete preview. These are YAD button
-labels; other interfaces can show the details inline.
+text is shown as an explicitly incomplete preview. The plain terminal
+interface displays the details inline.
 That input is display-only: an exec allow rule does
 not constrain future stdin. Allowing an interpreter command can therefore
 allow a different script on its next invocation.
@@ -657,7 +714,7 @@ Use:
    anyevent-mcp manage-rules fs-code
    anyevent-mcp edit-rules fs-code
 
-The first command lets you delete and reorder rules in YAD.
+The first command lets you delete and reorder rules using the local UI.
 The second uses C<$VISUAL>, C<$EDITOR>, C<sensible-editor> or C<vi>.
 An earlier deny or ask rule can explain why adding a later allow rule
 does not change the result.
@@ -674,25 +731,44 @@ L<AnyEvent::MCP::Server::Permissions>.
 
 =head2 Choose where to ask
 
-The default C<helper> mode runs C<anyevent-mcp-askpermission> on the server
-machine. It tries YAD, then C</dev/tty>, then denies if neither can be used.
-The helper inherits the server's display environment.
-C<--ask tty> and C<--ask yad> instead force the built-in terminal or YAD
-interface. They ignore custom helper settings and never try another
-interface. These modes work for permission prompts and ordinary forms,
-including forms handled by a multibroker.
-C<PERL_ANYEVENT_MCP_PERMISSION_HELPER> selects a different executable.
+The default C<helper> mode keeps permission decisions local to the
+server. It runs C<PERL_ANYEVENT_MCP_PERMISSION_HELPER>, if configured,
+or C<anyevent-mcp-askpermission>. The bundled helper automatically tries
+Tk, ANSI on C</dev/tty>, ANSI in a separate terminal, then plain
+terminal prompts. It inherits the server's display environment.
+If no interface is usable, the request is denied, not delegated to the
+MCP client.
+
+C<--ask tk>, C<--ask ansi>, C<--ask xterm-ansi> and C<--ask tty>
+force a particular built-in interface for permissions and ordinary forms,
+ignoring custom helper settings and without interface fallback.
+
+To try the interfaces without a real request, run:
+
+   anyevent-mcp ui-demo
+   anyevent-mcp ui-demo tk exec
+   anyevent-mcp ui-demo ansi script
+
+The default case simulates a multi-file patch. Try Allow rule or Deny rule
+to exercise persistent rule creation. Other cases include C<read>, C<critical>
+and C<widgets>. Interfaces also include C<xterm-ansi> and C<tty>.
+The demo prints its result without executing commands or saving rules.
+
 See L<AnyEvent::MCP::Permissions::Helper> for a tutorial and the helper
 protocol, including automatic policies and generic form renderers.
 
-For a modern client supporting MCP form elicitation, you can instead use:
+For a trusted client supporting MCP form elicitation, you can instead use:
 
    mcp-fs --stdio --name code --ask auto /home/alice/src/project
 
 C<auto> uses the client's form support when advertised for that request,
 otherwise the local helper. C<mcp> requires that support and fails when
-unavailable. It does not silently fall back. Use client-side permission
-approval only when that client is a trusted authority to grant access.
+unavailable. Neither mode retries a declined prompt locally.
+B<These modes delegate permission authority to the client.> Advertising
+form support does not establish trust or prove that a human has approved
+a request; a client could supply its own approval. Use them only when
+you trust the client to make permission decisions. For untrusted clients,
+keep the default C<helper> or select a local interface explicitly.
 
 C<--ask none> automatically declines anything that would otherwise need
 human input, without launching a helper or eliciting through MCP. Saved
@@ -918,7 +994,7 @@ C<message> and C<requestedSchema> directly and returns the standard
 elicitation response. Both tools use the same configured presentation mode.
 Decline and cancel are distinct results; neither supplies an answer.
 
-By default the multibroker displays questions locally, using YAD or a terminal.
+By default the multibroker displays questions locally, using the form helper.
 Add C<--ask mcp> before the broker entries to use the client's native forms,
 or C<--ask auto> to select by advertised capability. This also works with
 C<mcp-ask-user> started separately: give that server C<--ask mcp> so it
@@ -1016,8 +1092,9 @@ A C<request> call can use:
 
 Permissions distinguish HTTP methods and URL scopes; allowing a GET does
 not authorize a POST. C<grep> and C<regex> can filter response text, while
-C<cookie_jar> must be passed between calls by the caller. Redirects and
-automatic retries are disabled. See L<mcp-http> for response limits and
+C<cookie_jar> must be passed between calls by the caller. Redirects are
+followed by default; set C<recurse> to 0 to return the redirect response
+instead. Automatic retries are disabled. See L<mcp-http> for response limits and
 network trust boundaries.
 
 =head1 CONNECTED BROWSER PAGES
@@ -1301,8 +1378,9 @@ the client's own approval. An allowed operation needs no server prompt.
 
 The default helper runs on the server machine. A background service may
 have neither a usable display nor C</dev/tty>, even though your interactive
-shell has both. Supply the appropriate display environment, a usable helper,
-or C<--ask auto> with a modern client supporting form elicitation.
+shell has both. Supply the appropriate display environment or a usable helper.
+If you explicitly trust the client to make permission decisions, you can
+instead use C<--ask auto> with a client supporting form elicitation.
 C<--ask mcp> reports an error if that support is absent.
 
 Setting an asking mode cannot make an unsupported client display a form.
@@ -1395,8 +1473,8 @@ cancel a form helper across several processes. Run this level before releases.
 Values greater than 1 currently select the same tests as level 1.
 
 Missing GNU utilities or required Vim functions cause explicit skips even
-at level 1. The permission and form UI tests use a YAD stand-in: neither
-level requires YAD, X11 or an interactive display. The filesystem tests
+at level 1. The permission and form UI tests use a dialog stand-in: neither
+level requires X11 or an interactive display. The filesystem tests
 use a bubblewrap stand-in and check arguments and worker behaviour; they
 do not test kernel isolation. The browser tests use simulated peers.
 

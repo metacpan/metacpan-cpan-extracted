@@ -4,6 +4,7 @@ use Config;
 use Cwd qw(abs_path);
 use File::Spec ();
 use IPC::Cmd qw(can_run run);
+use version ();
 
 my $minimum_version = '1.25.0';
 my $crypto_backend  = 'picotls';
@@ -235,6 +236,8 @@ share {
     ];
     plugin 'Download';
     plugin 'Extract' => 'tar.gz';
+    # Both native projects install into Alien::Build's private staging prefix.
+    meta_prop->{destdir} = 0;
 
     build sub {
         my ($build) = @_;
@@ -340,6 +343,8 @@ share {
             }
         }
 
+        # The bundled Picotls CMake recipe already fixes its destinations
+        # to lib/ and include/, independently of the host's GNUInstallDirs.
         $build->system(
             $cmake,
             '-S', $picotls_source,
@@ -436,6 +441,9 @@ share {
             '-B', $ngtcp2_build,
             @generator_args,
             "-DCMAKE_INSTALL_PREFIX=$prefix",
+            # Match Picotls and Alien::Build\'s pkg-config search layout.
+            '-DCMAKE_INSTALL_LIBDIR=lib',
+            '-DCMAKE_INSTALL_INCLUDEDIR=include',
             '-DCMAKE_BUILD_TYPE=Release',
             '-DCMAKE_POSITION_INDEPENDENT_CODE=ON',
             '-DENABLE_LIB_ONLY=ON',
@@ -463,11 +471,44 @@ share {
             '--config', 'Release',
         );
 
+        for my $relative (
+            ['lib', 'pkgconfig', 'libngtcp2.pc'],
+            ['lib', 'pkgconfig', "$crypto_package.pc"],
+            ['include', 'ngtcp2', 'ngtcp2.h'],
+            ['include', 'ngtcp2', 'ngtcp2_crypto.h'],
+            ['include', 'ngtcp2', 'ngtcp2_crypto_picotls.h'],
+            ['include', 'picotls.h'],
+            ['include', 'picotls', 'openssl.h'],
+        ) {
+            my $path = File::Spec->catfile($prefix, @$relative);
+            die "Alien::ngtcp2: missing bundled build file $path\n"
+                unless -f $path;
+        }
+
         return 1;
     };
 
     after 'gather' => sub {
         my ($build) = @_;
+
+        my $prop = $build->runtime_prop;
+        # Validate the gathered metadata before adding the static define,
+        # which could otherwise conceal missing native compiler flags.
+        for my $entry (
+            ['libngtcp2', $prop],
+            [$crypto_package, $prop->{alt}->{$crypto_package}],
+        ) {
+            my ($name, $data) = @$entry;
+            die "Alien::ngtcp2: missing pkg-config metadata for $name\n"
+                unless ref($data) eq 'HASH';
+            die "Alien::ngtcp2: invalid native version for $name\n"
+                unless defined($data->{version})
+                    && eval { version->parse($data->{version}) >= version->parse($minimum_version) };
+            for my $key (qw(cflags libs cflags_static libs_static)) {
+                die "Alien::ngtcp2: missing $key for $name\n"
+                    unless defined($data->{$key}) && $data->{$key} =~ /\S/;
+            }
+        }
 
         my $compiler_type
             = $build->meta_prop->{platform}->{compiler_type} || '';

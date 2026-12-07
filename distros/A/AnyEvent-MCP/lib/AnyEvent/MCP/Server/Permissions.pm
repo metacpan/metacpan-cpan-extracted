@@ -88,8 +88,9 @@ A request names an C<action> (a server-defined class of authority such as
 C<inspect>, C<read>, C<write>, C<manage> or C<exec>), optional named
 C<dimensions>, and the C<sandbox_grants> required by its worker. These are independent:
 authorization to write does not imply authorization to read, although
-sandbox-level C<workdir-write> may imply C<workdir-read>. C<tool> is optional
-human-readable context identifying the actual MCP tool; rules do not match it.
+sandbox-level C<workdir-write> may imply C<workdir-read>. C<tool> in the
+request is optional human-readable context; rules match the separately
+supplied dispatched tool name, not this label.
 
 An action may have a short human-readable description declared in C<actions>.
 C<sandbox_grant_descriptions> similarly describes worker privileges, and
@@ -104,7 +105,7 @@ C<details> optionally maps plain display labels to Unicode text, for example
 C<< { "View patch" => $diff } >>. These details are display-only and never
 participate in rule matching or persistence. Supply complete text; the UI
 chooses presentation, escaping and preview limits. Labels carry no UI
-punctuation such as an ellipsis. The local YAD helper opens a text viewer;
+punctuation such as an ellipsis. The local graphical helper opens a text viewer;
 terminal and native MCP forms include bounded previews in the prompt.
 
 =head1 RULE FILES
@@ -144,7 +145,16 @@ An explicit ask rule takes precedence over later allow rules.
 
 =item C<action>
 
-Server-defined action class, not the allow/deny/ask decision.
+Server-defined action class, not the allow/deny/ask decision. As with
+C<match.NAME>, a leading C<^> selects a regular expression; otherwise
+the name matches exactly.
+
+=item C<tool>
+
+Optional restriction on the actual dispatched tool name. Uses the same
+exact-or-regex convention as C<action>. Does not match if the caller
+has not supplied a dispatched tool name. This is distinct from any
+application-defined C<match.tool> dimension.
 
 =item C<match.NAME>
 
@@ -217,7 +227,9 @@ are ignored.
 
 =item sandbox_implementation => $description
 
-Optional display label, such as C<bubblewrap>. It does not select or
+=item sandbox_implementation => $callback->($request)
+
+Optional display label, such as C<bubblewrap>, or a callback returning it. It does not select or
 construct an enforcement mechanism.
 
 =item rules => [$rule...]
@@ -245,21 +257,27 @@ independent of the permission profile name. It does not affect rule matching.
 
 =item ask => $method
 
-C<helper>, C<tty>, C<yad>, C<auto>, C<mcp> or C<none>. When omitted, uses
+C<helper>, C<tty>, C<tk>, C<ansi>, C<xterm-ansi>, C<auto>, C<mcp> or C<none>. When omitted, uses
 C<PERL_ANYEVENT_MCP_PERMISSION_ASK>, defaulting to C<helper>.
 C<none> denies only otherwise-unresolved checks without prompting.
-C<helper> prompts locally using the configured helper. C<tty> and C<yad>
-run the built-in permission helper with only that interface, ignoring custom
-helper settings and without interface fallback. C<auto> uses modern MCP form elicitation when
-advertised for the request, otherwise the helper. C<mcp> requires modern
+C<helper> prompts locally using the configured helper, or the bundled
+helper with automatic local interface selection. C<tty>, C<tk>,
+C<ansi> and C<xterm-ansi> run the built-in permission helper with only
+that interface, ignoring custom helper settings and without interface
+fallback. C<auto> uses modern MCP form elicitation when advertised for
+the request, otherwise the helper. C<mcp> requires modern
 form elicitation and fails when unavailable. A declined prompt never
 falls back to a different approval mechanism.
+
+Client-side elicitation delegates permission authority to the client.
+Form capability advertisement is not evidence of human approval.
 Choosing C<mcp> also trusts that MCP client to assert the original user
 whose saved permission rules are evaluated, even for calls whose rules
 already allow or deny without asking. C<auto> grants that identity trust
-only where its modern elicitation path was selected. C<helper>, C<tty>
-and C<yad> do not trust client-supplied user assertions. Avoid C<mcp>
-and C<auto> with clients not trusted to make permission decisions.
+only where its modern elicitation path was selected. C<helper>, C<tty>,
+C<tk>, C<ansi> and C<xterm-ansi> do not trust client-supplied
+user assertions. Use C<mcp> and C<auto> only with clients trusted to
+make permission decisions.
 
 =item ask => $callback->($prepared, $done->($success, $decision))
 
@@ -282,23 +300,18 @@ lifetime of each modern permission continuation. Use a positive value;
 zero makes continuations expire immediately, while the helper treats
 zero as its default timeout.
 
+=item auto_axis => $axis
+
+Default selector for bare names in automatic rules: C<action> (the default),
+C<tool> or C<grants>. For example, mcp-fs uses C<grants> and mcp-multibroker
+uses C<tool>.
+
 =item auto_rules => $rules
 
 Ordered process-local permission rules, each C<[DECISION, SPEC]> where
-C<DECISION> is C<allow> or C<deny> and C<SPEC> is
-C<TOOL[,ACTION[,CAPABILITY]]>. Tool and action are exact names or C<*> (any);
-omitted trailing fields mean C<*>. Tool names treat underscores and
-hyphens alike. The capability field can combine named grants with C<+>,
-e.g. C<workdir-write+shared-tmp>. An explicitly empty capability field
-(C<TOOL,ACTION,>) denotes the empty grant set, unlike an omitted field.
-Allow matches when all requested grants are implied by the specified
-capabilities; deny matches when the requested grants imply all specified
-capabilities. Thus denying the empty set matches every request, while
-allowing it matches only grant-free requests. C<*> matches any capability
-set in either direction. First match wins, before saved rules and prompting.
-Only tools which call the permission engine are affected. Automatic
-allowance grants exactly the requested sandbox grants; tool validation
-and sandbox enforcement still apply.
+C<DECISION> is C<allow> or C<deny>. See L</auto_rules> for the specification
+syntax. These rules are compiled to ordinary permission rules, evaluated
+before saved rules and prompting, and never saved in the rule file.
 
 =back
 
@@ -307,7 +320,7 @@ and sandbox enforcement still apply.
 C<$request> contains C<action>, C<reason>, and C<sandbox_grants> (an array
 reference; it may be empty). C<tool> in the request is optional display
 context. The separate optional C<$tool> argument is the trusted dispatched
-MCP tool name for automatic overrides; Server supplies it from the call.
+MCP tool name for rule matching; the server supplies it from the call.
 C<dimensions> is an optional hash of independent, named identities. Every
 dimension has a display C<label>, a nonempty C<value>, and an array of
 permitted persistent C<choices>, each with C<label>, C<match> and an
@@ -338,6 +351,10 @@ An empty choices array disables permanent approvals, not one-time approvals.
 An optional C<dimension_order> array lists dimension names in the preferred
 display order; unlisted dimensions follow alphabetically. This affects only
 the prompts, not rule matching or stored matcher names.
+C<critical> marks an individual request as requiring deliberate confirmation
+when prompted. Set it sparingly in server code, not from tool arguments.
+It is a presentation hint, not a rule dimension, and does not override
+automatic or saved decisions.
 Matchers are literal unless beginning with C<^>, which denotes a Perl regex.
 The caller must supply trustworthy dimension values, not untrusted tool arguments.
 The former C<subject>, C<subjects>, C<origin>, C<origins>, and C<workdir>
@@ -425,6 +442,49 @@ occur once, at installation. An empty list disables automatic rules.
 With an optional true second argument, prepend the new rules before existing
 process-local rules instead of replacing them.
 
+Each rule is a pair C<[DECISION, SPEC]>. A specification consists of
+comma-separated names, without whitespace. An explicit selector
+C<action=>, C<tool=> or C<grants=> changes the axis; subsequent bare
+names belong to that selector, starting with C<auto_axis> by default.
+
+For example, with mcp-fs:
+
+   --auto-allow workdir-write,shared-tmp
+   --auto-allow 'world-write,action!=admin,vcs-publish'
+   --auto-allow action=inspect,read,grants=workdir-read
+
+Tool and action names are exact, case-sensitive names, not patterns.
+Use the dispatched tool name, including any multibroker prefix.
+C<action!=> and C<tool!=> exclude the following names, up to the next
+explicit selector. Positive lists match any of their names, negative
+lists exclude all of theirs, and all specified axes must match.
+Repeated selectors accumulate names. Unspecified axes and C<*> match
+anything; C<*> cannot be combined with named values in the same positive
+selector. C<*> alone matches every permission request. Negated wildcards
+and C<grants!=> are not supported.
+
+An allow rule with a grant list matches requests whose required grants
+are contained in the closure of that list. A deny rule with a grant
+list matches requests implying B<any> explicitly listed grant (unlike
+a saved denial, which requires all of its grants). For example,
+C<--auto-deny world-write,host-network> with mcp-fs denies either grant,
+but does not deny a request merely because it needs world-read.
+C<grants=> explicitly denotes the empty set: it allows only grant-free
+requests and denies none. Omitting the grant selector puts no restriction
+on requested grants.
+
+First match wins. An exclusion is not a denial: nonmatching requests
+continue through the remaining automatic rules, saved rules and prompting.
+Only operations calling the permission engine are affected. Automatic
+allowance grants exactly the requested sandbox grants; tool validation
+and sandbox enforcement still apply.
+
+The former positional C<TOOL[,ACTION[,CAPABILITY]]> syntax is incompatible
+with this syntax. Convert old specifications rather than relying on
+automatic detection. For example, C<*,*,workdir-write+shared-tmp> becomes
+C<workdir-write,shared-tmp> in mcp-fs and C<*,read,*> becomes C<read> on
+an action-default server.
+
 =item $rules = $permissions->rules
 
 Returns the ordered, uncompiled in-memory or file-backed rule array reference.
@@ -446,7 +506,6 @@ use AnyEvent::MCP ();
 use AnyEvent::MCP::Config ();
 use AnyEvent ();
 use AnyEvent::MCP::Permissions::Ask ();
-use JSON::XS ();
 use Errno qw(ENOENT);
 use Scalar::Util qw(weaken);
 
@@ -458,11 +517,13 @@ sub new {
    my $auto_rules = delete $kv{auto_rules} || [];
    my $ask = exists $kv{ask} ? $kv{ask} : $ENV{PERL_ANYEVENT_MCP_PERMISSION_ASK};
    $ask = "helper" unless defined $ask && length $ask;
-   die "Invalid permission ask mode (expected helper, tty, yad, auto, mcp, or none)\n"
-      unless ref $ask eq "CODE" || !ref $ask && $ask =~ /\A(?:helper|tty|yad|auto|mcp|none)\z/;
+   die "Invalid permission ask mode (expected helper, tty, tk, ansi, xterm-ansi, auto, mcp, or none)\n"
+      unless ref $ask eq "CODE" || !ref $ask && $ask =~ /\A(?:helper|tty|tk|ansi|xterm-ansi|auto|mcp|none)\z/;
 
    my $self = $class->SUPER::new (sandbox_grants => {}, actions => {}, rules => [], preferences => {},
-      ask => $ask, timeout => 300, %kv);
+      ask => $ask, timeout => 300, auto_axis => "action", %kv);
+   $self->{auto_axis} =~ /\A(?:tool|action|grants)\z/
+      or die "Invalid automatic permission default axis\n";
 
    if (!exists $kv{file} && defined $kv{name}) {
       my $name = AnyEvent::MCP::utf8enc $kv{name};
@@ -487,24 +548,60 @@ sub auto_rules {
          && defined $entry->[0] && !ref $entry->[0] && $entry->[0] =~ /\A(?:allow|deny)\z/
          && defined $entry->[1] && !ref $entry->[1]
          or die "Invalid automatic permission rule\n";
-      my @parts = split /,/, $entry->[1], -1;
-      @parts && @parts <= 3
-         or die "Invalid automatic permission rule '$entry->[1]'\n";
-      my ($tool, $action, $capability) = (@parts, ("*") x (3 - @parts));
-      my @grants = $capability eq "*" || !length $capability ? () : split /\+/, $capability, -1;
-      !grep { !length || ($_ ne "*" && /[\s*]/) } ($tool, $action)
-         or die "Invalid automatic permission rule '$entry->[1]'\n";
-      $capability eq "*" || ($capability !~ /[\s*]/ && !grep { !length } @grants)
-         or die "Invalid automatic permission rule '$entry->[1]'\n";
-      $tool =~ y/_/-/;
-      push @compiled, {
-         decision   => $entry->[0],
-         tool       => $tool,
-         action     => $action,
-         capability => $capability,
-         closure    => $capability eq "*" ? undef : $self->closure (\@grants),
-      };
+      my ($decision, $spec) = @$entry;
+      my $error = "Invalid automatic permission rule '$spec'\n";
+      length $spec or die $error;
+
+      my %sets;
+      my $axis = $self->{auto_axis};
+      for my $value (split /,/, $spec, -1) {
+         my $explicit = $value =~ s/\A(tool|action|grants)(!?=)//;
+         if ($explicit) {
+            $axis = $1 . ($2 eq "!=" ? "!" : "");
+            $axis ne "grants!" or die $error;
+         }
+
+         my $set = $sets{$axis} ||= {};
+         next if $explicit && $axis eq "grants" && !length $value;
+         length $value && $value !~ /[\s=]/ && ($value eq "*" ? $axis !~ /!\z/ : $value !~ /\*/)
+            or die $error;
+         die "Unknown action '$value' in automatic permission rule '$spec'\n"
+            if $axis =~ /\Aaction!?\z/ && $value ne "*"
+               && keys %{$self->{actions}} && !exists $self->{actions}{$value};
+         $set->{$value} = 1;
+      }
+
+      for my $set (values %sets) {
+         die $error if $set->{"*"} && keys %$set > 1;
+      }
+
+      my %rule = (decision => $decision, action => "^");
+      for my $axis (qw(action tool)) {
+         my $pattern = "^";
+         if (my $not = $sets{"$axis!"}) {
+            $pattern .= "(?!(?:" . join ("|", map quotemeta $_, sort keys %$not) . ")\\z)";
+         }
+         if (my $yes = $sets{$axis}) {
+            $pattern .= "(?:" . join ("|", map quotemeta $_, sort keys %$yes) . ")\\z"
+               unless $yes->{"*"};
+         }
+         $rule{$axis} = $pattern if $pattern ne "^";
+      }
+
+      my $grants = $sets{grants};
+      undef $grants if $grants && $grants->{"*"};
+
+      if ($decision eq "allow") {
+         push @compiled, $self->_rule ({
+            %rule, "sandbox-grants" => join (",", sort keys %{$grants || $self->{sandbox_grants}}),
+         });
+      } elsif ($grants) {
+         push @compiled, map $self->_rule ({ %rule, "sandbox-grants" => $_ }), sort keys %$grants;
+      } else {
+         push @compiled, $self->_rule (\%rule);
+      }
    }
+
    push @compiled, @{$self->{auto_rules}} if $prepend;
    $self->{auto_rules} = \@compiled;
 }
@@ -547,7 +644,7 @@ sub _rule {
 
    ref $rule eq "HASH"
       or die "Invalid permission rule\n";
-   !grep !/\A(?:decision|action|path|message|sandbox-grants|expires|match\.[a-z][a-z0-9_-]*)\z/, keys %$rule
+   !grep !/\A(?:decision|action|tool|path|message|sandbox-grants|expires|match\.[a-z][a-z0-9_-]*)\z/, keys %$rule
       or die "Unknown permission rule field\n";
 
    die "Invalid permission rule expiry\n" if exists $rule->{expires}
@@ -564,6 +661,7 @@ sub _rule {
       or die "Permission rule needs action\n";
 
    my $compiled = { decision => $decision, action => _regex ($rule->{action}) };
+   $compiled->{tool} = _regex ($rule->{tool}) if exists $rule->{tool};
    if (exists $rule->{path}) {
       die "Invalid exact denial path\n" if !defined $rule->{path}
          || ref $rule->{path} || !length $rule->{path};
@@ -611,7 +709,7 @@ sub _read {
 }
 
 sub _read_rules {
-   my ($self) = @_;
+   my ($self, $edit) = @_;
 
    return ($self->{rules}, $self->{preferences}) unless defined $self->{file};
 
@@ -637,10 +735,13 @@ sub _read_rules {
       }
       1
    };
+   my $error = $@;
    close $fh or die "$self->{file}: $!\n";
 
+   die $error if $edit && !$valid;
    $valid or return ([], {});
-   eval { $self->_rule ($_) for @rules; 1 } or @rules = ();
+   # The standalone editor has no application-specific capability registry.
+   $edit or eval { $self->_rule ($_) for @rules; 1 } or @rules = ();
    (\@rules, \%preferences)
 }
 
@@ -674,7 +775,40 @@ sub save {
    $self->_write ($rules);
 }
 
+sub _match_rule {
+   my ($rules, $request, $tool, $need, $dimensions) = @_;
+
+   for my $rule (@$rules) {
+      next unless $request->{action} =~ $rule->{action};
+      next if exists $rule->{tool} && (!defined $tool || $tool !~ $rule->{tool});
+      next if grep {
+         !exists $dimensions->{$_} || $dimensions->{$_}{value} !~ $rule->{matches}{$_}
+      } keys %{$rule->{matches} || {}};
+
+      next if exists $rule->{path} && !(ref $request->{paths} eq "ARRAY"
+         && grep defined && !ref && $_ eq $rule->{path}, @{$request->{paths}});
+      # an exact-file denial applies even when a multi-path operation requests
+      # additional sandbox authority for its other paths.
+      next if !exists $rule->{path} && exists $rule->{sandbox_grants}
+         && ($rule->{decision} eq "deny"
+            ? (grep !$need->{$_}, keys %{$rule->{sandbox_grants}})
+            : (grep !$rule->{sandbox_grants}{$_}, keys %$need));
+
+      return $rule;
+   }
+
+   undef
+}
+
 sub lifetimes;
+
+my $lifetime_max = 365 * 86400;
+
+sub valid_lifetime {
+   my ($lifetime) = @_;
+   defined $lifetime && !ref $lifetime
+      && ($lifetime eq "indefinite" || AnyEvent::MCP::Permissions::Ask::valid_duration ($lifetime, $lifetime_max))
+}
 
 sub check {
    my ($self, $request, $tool) = @_;
@@ -731,48 +865,19 @@ sub check {
          for values %{$request->{details}};
    }
 
-   # use the dispatched tool name, never the request's display label.
-   my $tool_name = $tool // "";
-   $tool_name =~ y/_/-/;
-   for my $rule (@{$self->{auto_rules}}) {
-      next if $rule->{tool} ne "*" && $rule->{tool} ne $tool_name;
-      next if $rule->{action} ne "*" && $rule->{action} ne $request->{action};
-      if (my $cap = $rule->{closure}) {
-         next if $rule->{decision} eq "allow"
-            ? (grep !$cap->{$_}, keys %$need)
-            : (grep !$need->{$_}, keys %$cap);
-      }
-      return {
-         decision       => $rule->{decision},
-         sandbox_grants => $rule->{decision} eq "allow" ? [@{$request->{sandbox_grants} || []}] : [],
-      };
+   my $rule = _match_rule ($self->{auto_rules}, $request, $tool, $need, $dimensions);
+   my $preferences;
+   unless ($rule) {
+      my $rules;
+      ($rules, $preferences) = $self->_read;
+      $rule = _match_rule ([map $self->_rule ($_), @$rules], $request, $tool, $need, $dimensions);
    }
 
-   my ($rules, $preferences) = $self->_read;
-   my @rules = map { $self->_rule ($_) } @$rules;
-   for my $rule (@rules) {
-      next unless $request->{action} =~ $rule->{action};
-      next if grep {
-         !exists $dimensions->{$_} || $dimensions->{$_}{value} !~ $rule->{matches}{$_}
-      } keys %{$rule->{matches} || {}};
-
-      next if exists $rule->{path} && !(ref $request->{paths} eq "ARRAY"
-         && grep defined && !ref && $_ eq $rule->{path}, @{$request->{paths}});
-      # an exact-file denial applies even when a multi-path operation requests
-      # additional sandbox authority for its other paths.
-      next if !exists $rule->{path} && exists $rule->{sandbox_grants}
-         && ($rule->{decision} eq "deny"
-            ? (grep !$need->{$_}, keys %{$rule->{sandbox_grants}})
-            : (grep !$rule->{sandbox_grants}{$_}, keys %$need));
-
-      return {
-         decision       => $rule->{decision},
-         sandbox_grants => $rule->{decision} eq "allow" ? [@{$request->{sandbox_grants} || []}] : [],
-         ($rule->{decision} eq "deny" && defined $rule->{message} ? (message => $rule->{message}) : ()),
-      } unless $rule->{decision} eq "ask";
-
-      last
-   }
+   return {
+      decision       => $rule->{decision},
+      sandbox_grants => $rule->{decision} eq "allow" ? [@{$request->{sandbox_grants} || []}] : [],
+      ($rule->{decision} eq "deny" && defined $rule->{message} ? (message => $rule->{message}) : ()),
+   } if $rule && $rule->{decision} ne "ask";
 
    die "Permission request needs a reason\n" unless !ref $request->{reason} && $request->{reason} =~ /\S/;
 
@@ -781,6 +886,8 @@ sub check {
 
    my $descriptions = $self->{sandbox_grant_descriptions};
    $descriptions = $descriptions->($request) if ref $descriptions eq "CODE";
+   my $implementation = $self->{sandbox_implementation};
+   $implementation = $implementation->($request) if ref $implementation eq "CODE";
    die "Invalid sandbox grant descriptions\n"
       if defined $descriptions && ref $descriptions ne "HASH";
 
@@ -801,14 +908,14 @@ sub check {
             ? (default => $choices[$index]{match}) : ()),
       };
    }
-   my ($lifetime) = grep $_->[0] eq $preferences->{lifetime}, lifetimes;
+   my $lifetime = $preferences->{lifetime};
 
    {
       decision => "ask",
       request  => {
          %$request,
          dimensions                => \%prepared_dimensions,
-         lifetime_default          => $lifetime ? $lifetime->[0] : "indefinite",
+         lifetime_default          => valid_lifetime ($lifetime) ? "$lifetime" : "indefinite",
          sandbox_grants             => $request->{sandbox_grants} || [],
          version                    => 1,
          name                       => $self->{name},
@@ -821,7 +928,7 @@ sub check {
          sandbox_grant_choices      => [sort keys %{$self->{sandbox_grants}}],
          sandbox_grant_descriptions => $descriptions || {},
          action_description         => $self->{actions}{$request->{action}},
-         sandbox_implementation     => $self->{sandbox_implementation},
+         sandbox_implementation     => $implementation,
       }
    }
 }
@@ -857,13 +964,20 @@ sub _decisions {
 sub offer {
    my ($self, $prepared, $native) = @_;
 
+   my @lifetimes = lifetimes;
+   my $default = $prepared->{lifetime_default};
+   push @lifetimes, [$default, AnyEvent::MCP::Permissions::Ask::duration_label ($default)]
+      if AnyEvent::MCP::Permissions::Ask::valid_duration ($default, $lifetime_max)
+         && !grep $_->[0] eq $default, @lifetimes;
    +{
       (map { $_ => $prepared->{$_} } grep exists $prepared->{$_},
          qw(version name program multibroker_alias tool action action_description reason context
             selected_workdir paths details dimension_order sandbox_grants sandbox_grant_closure
             sandbox_grant_choices sandbox_grant_descriptions sandbox_implementation lifetime_default)),
+      ($prepared->{critical} ? (critical => \1) : ()),
       decisions => [_decisions $prepared],
-      lifetimes => [map { +{ value => $_->[0], label => $_->[1] } } lifetimes],
+      lifetimes => [map { +{ value => $_->[0], label => $_->[1] } } @lifetimes],
+      lifetime_max => $lifetime_max,
       dimensions => {
          map {
             my $dim = $prepared->{dimensions}{$_};
@@ -873,7 +987,7 @@ sub offer {
                value   => $dim->{value},
                choices => [map { +{ id => _choice_id ($choices, $_), label => $choices->[$_]{label} } } 0 .. $#$choices],
                (@$choices ? (default => _choice_id ($choices, $dim->{default_choice} // 0)) : ()),
-               (!$native && (grep $_->{match} eq "^", @$choices) ? (custom_regex => JSON::XS::true) : ()),
+               (!$native && (grep $_->{match} eq "^", @$choices) ? (custom_regex => \1) : ()),
             }
          } keys %{$prepared->{dimensions}}
       },
@@ -888,7 +1002,7 @@ sub resolve {
 
    return $grant unless $grant->{decision} eq "ask";
 
-   my $json = JSON::XS->new->canonical;
+   my $json = AnyEvent::MCP::json->canonical;
 
    # concurrent rule editors can update defaults without changing the request.
    die "Permission approval does not match request\n" unless ref $approval eq "HASH"
@@ -938,8 +1052,8 @@ sub resolve {
          "sandbox-grants" => join (",", @$selected),
       };
       my $lifetime = exists $decision->{lifetime} ? $decision->{lifetime} : $prepared->{lifetime_default};
-      defined $lifetime && !ref $lifetime && (grep $_->[0] eq $lifetime, lifetimes)
-         or die "Invalid permission rule lifetime\n";
+      valid_lifetime ($lifetime) or die "Invalid permission rule lifetime\n";
+      $lifetime = "$lifetime";
       $rule->{expires} = time + $lifetime unless $lifetime eq "indefinite";
 
       my ($rules, $preferences) = $self->_read;
@@ -1003,7 +1117,7 @@ sub _call {
    # _meta is per-request context, not stable operation identity: retries can
    # carry different client capabilities, progress tokens and clientInfo.
    # bind the continuation to its authenticated user as well as the call.
-   JSON::XS->new->canonical->encode ([$req->{user}, $req->{protocol_version}, $req->{method}, \%params])
+   AnyEvent::MCP::json->canonical->encode ([$req->{user}, $req->{protocol_version}, $req->{method}, \%params])
 }
 
 sub _user_request {
@@ -1032,7 +1146,7 @@ sub _user_request {
 sub _remember {
    my ($self, $req, $request, $grant) = @_;
 
-   my $key = JSON::XS->new->canonical->encode ($request);
+   my $key = AnyEvent::MCP::json->canonical->encode ($request);
    $req->{_permission_grants}{$key} = $grant;
 }
 
@@ -1146,7 +1260,7 @@ sub require_permission {
       die denial_message ($grant) . "\n";
    }
 
-   my $key = JSON::XS->new->canonical->encode ($request);
+   my $key = AnyEvent::MCP::json->canonical->encode ($request);
 
    return $req->{_permission_grants}{$key}
       if exists $req->{_permission_grants}{$key};
@@ -1163,7 +1277,7 @@ sub require {
    return $done->(0, "$@") if $@;
 
    if ($req->{_permission_resumed} && $grant->{decision} eq "ask") {
-      my $key = JSON::XS->new->canonical->encode ($request);
+      my $key = AnyEvent::MCP::json->canonical->encode ($request);
       return $done->(1, $req->{_permission_grants}{$key})
          if exists $req->{_permission_grants}{$key};
    }
@@ -1174,7 +1288,7 @@ sub require {
       my $pending = delete $self->{pending}{$state};
       return $done->(0, "Invalid or expired permission continuation")
          unless $pending && $pending->{call} eq _call ($req)
-            && JSON::XS->new->canonical->encode ($pending->{request}) eq JSON::XS->new->canonical->encode ($request);
+            && AnyEvent::MCP::json->canonical->encode ($pending->{request}) eq AnyEvent::MCP::json->canonical->encode ($request);
       my $response = $req->{params}{inputResponses}{permission};
       my $decision = eval {
          AnyEvent::MCP::Permissions::Ask::decision
@@ -1236,10 +1350,10 @@ sub require {
    if (ref $ask eq "CODE") {
       $ask->($self->offer ($prepared), $finish);
    } else {
-      die "Unknown permission asking method\n" unless $ask =~ /\A(?:auto|helper|tty|yad)\z/;
+      die "Unknown permission asking method\n" unless $ask =~ /\A(?:auto|helper|tty|tk|ansi|xterm-ansi)\z/;
 
       my $job = AnyEvent::MCP::Permissions::Ask->new (
-         helper => $ask eq "tty" || $ask eq "yad"
+         helper => $ask =~ /\A(?:tty|tk|ansi|xterm-ansi)\z/
             ? ["anyevent-mcp-askpermission", "--$ask"] : $self->{helper},
          timeout => $self->{timeout},
       );

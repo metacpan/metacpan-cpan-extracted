@@ -27,7 +27,7 @@ no_index:
 provides:
   Alien::nghttp3:
     file: lib/Alien/nghttp3.pm
-    version: '0.01'
+    version: '0.02'
 requires:
   Alien::Base: '2.84'
   Alien::Build: '0.25'
@@ -36,7 +36,7 @@ resources:
   bugtracker: https://github.com/haxmeister/perl-Alien-nghttp3/issues
   homepage: https://github.com/haxmeister/perl-Alien-nghttp3
   repository: https://github.com/haxmeister/perl-Alien-nghttp3.git
-version: '0.01'
+version: '0.02'
 x_alienfile:
   generated_by: 'Alien::Build::MM version 2.84'
   requires:

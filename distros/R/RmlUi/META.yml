@@ -8,7 +8,7 @@ build_requires:
   MIME::Base64: '0'
   Test::More: '0.98'
 configure_requires:
-  Alien::RmlUi: '0.02'
+  Alien::RmlUi: '0.04'
   Alien::SDL3::Native: '0.01'
   ExtUtils::MakeMaker: '7.12'
 dynamic_config: 1
@@ -23,11 +23,11 @@ no_index:
     - t
     - inc
 requires:
-  Alien::RmlUi: '0.02'
+  Alien::RmlUi: '0.04'
   Alien::SDL3::Native: '0.01'
   perl: '5.016'
 resources:
   bugtracker: https://github.com/haxmeister/perl-RmlUi/issues
   repository: https://github.com/haxmeister/perl-RmlUi.git
-version: '0.05'
+version: '0.06'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

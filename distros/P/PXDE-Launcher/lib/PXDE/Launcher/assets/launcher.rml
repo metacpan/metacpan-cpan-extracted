@@ -1,0 +1,8 @@
+<rml>
+<head><link type="text/rcss" href="launcher.rcss"/></head>
+<body>
+<div id="header"><input id="search" type="text" value="" placeholder="Search applications"/></div>
+<div id="main"><div id="categories"></div><div id="apps"></div></div>
+<div id="footer"><span id="status"></span><span id="help">Up / Down: select | Enter: launch | Esc: hide</span></div>
+</body>
+</rml>

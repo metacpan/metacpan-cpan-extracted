@@ -1,0 +1,7 @@
+Revision history for PXDE
+
+0.001  2026-12-06
+    - Initial project distribution.
+    - Add the PXDE version module and project documentation.
+    - Describe the component libraries and namespace policy.
+    - Add core-only tests and Linux CI.

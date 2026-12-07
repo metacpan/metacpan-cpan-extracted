@@ -1,10 +1,10 @@
 use common::sense;
+use AnyEvent::MCP ();
 
 use Test::More;
 use AnyEvent;
 use AnyEvent::Handle;
 use AnyEvent::MCP::Server::HTTP ();
-use JSON::XS ();
 use Socket qw(AF_UNIX SOCK_STREAM PF_UNSPEC);
 
 sub read_response {
@@ -53,7 +53,7 @@ my $cv = AE::cv;
 my $timeout = AE::timer 5, 0, sub { $cv->croak ("HTTP hook timeout") };
 
 my $request = post ("/review", "A\0B", "Content-Type: application/octet-stream\r\n")
-   . post ("/mcp/", JSON::XS::encode_json ({
+   . post ("/mcp/", AnyEvent::MCP::encode_json ({
       jsonrpc => "2.0", id => 41, method => "ping", params => {},
    }), "Content-Type: application/json\r\nAuthorization: Bearer test-token\r\n");
 
@@ -69,7 +69,7 @@ read_response ($client, sub {
    read_response ($client, sub {
       my ($header, $body) = @_;
       like $header, qr/^Content-Type: application\/json\r?$/m, "MCP retains JSON default";
-      is JSON::XS::decode_json ($body)->{id}, 41, "unhandled request falls through to MCP";
+      is AnyEvent::MCP::decode_json ($body)->{id}, 41, "unhandled request falls through to MCP";
       $cv->send;
    });
 });
@@ -80,7 +80,7 @@ is_deeply [map [$_->[0], $_->[1]], @requests],
    [["POST", "/review"], ["POST", "/mcp/"]],
    "hook sees both request methods and paths in order";
 is $requests[0][2], "A\0B", "hook receives the raw binary body";
-is_deeply JSON::XS::decode_json ($requests[1][2]),
+is_deeply AnyEvent::MCP::decode_json ($requests[1][2]),
    { jsonrpc => "2.0", id => 41, method => "ping", params => {} },
    "hook receives complete MCP JSON before normal dispatch";
 $server->close;

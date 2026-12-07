@@ -1,4 +1,5 @@
 use common::sense;
+use AnyEvent::MCP ();
 use Test::More;
 BEGIN {
    plan skip_all => "filesystem subprocess smoke tests require POSIX fork"
@@ -9,12 +10,11 @@ use AnyEvent::MCP::Client::JSONL ();
 use File::Temp ();
 use Cwd ();
 use MIME::Base64 ();
-use JSON::XS ();
 
 my $dir = Cwd::abs_path File::Temp::tempdir (CLEANUP => 1);
 my $client = AnyEvent::MCP::Client::JSONL->new (
    command => [$^X, "-Ilib", "bin/mcp-fs", "--stdio", "--sandbox=none",
-      "--auto-allow", "*,*,*", "-s", "executable.perl=$^X", $dir],
+      "--auto-allow", "*", "-s", "executable.perl=$^X", $dir],
    env => { %ENV, HOME => $dir, XDG_CONFIG_HOME => $dir },
 );
 
@@ -25,12 +25,12 @@ sub call {
    my $timer = AE::timer 15, 0, sub { die "core filesystem test timed out\n" };
    $client->call ($tool, $args, sub { $cv->send ([@_]) });
    my ($ok, $result) = @{$cv->recv};
-   $ok or die JSON::XS::encode_json $result;
+   $ok or die AnyEvent::MCP::encode_json $result;
    if ($error) {
       ok $result->{isError} && $result->{content}[0]{text} =~ $error, "$tool fails as expected";
       return;
    }
-   $result->{isError} and die JSON::XS::encode_json $result;
+   $result->{isError} and die AnyEvent::MCP::encode_json $result;
    $result->{structuredContent} // $result->{content}[0]{text}
 }
 
@@ -88,7 +88,7 @@ $client->close;
 }
 
 my @dynamic_command = ($^X, "-Ilib", "bin/mcp-fs", "--stdio", "--sandbox=none",
-   "--auto-allow", "*,*,*", "-s", "executable.perl=$^X", "--dynamic");
+   "--auto-allow", "*", "-s", "executable.perl=$^X", "--dynamic");
 my %dynamic_env = (%ENV, HOME => $dir, XDG_CONFIG_HOME => $dir);
 mkdir "$dir/temporary" or die $!;
 
@@ -100,12 +100,12 @@ call "workdir-add" => { path => "relative" }, qr/absolute path/;
 call "workdir-add" => { path => "$dir/." }, qr/already configured/;
 call "workdir-remove" => { workdir => 1 }, qr/./;
 my $added = call "workdir-add" => { path => "$dir/temporary" };
-like JSON::XS::encode_json ($added), qr/\A\{"id":-[1-9][0-9]{0,4}\}\z/, "temporary ID is numeric and in range";
+like AnyEvent::MCP::encode_json ($added), qr/\A\{"id":-[1-9][0-9]{0,4}\}\z/, "temporary ID is numeric and in range";
 my $id = $added->{id};
 like call (workdirs => {}), qr{^$id\t-\t\Q"$dir/temporary"\E$}m, "temporary ID listed";
 mkdir "$dir/another" or die $!;
 my $other = call "workdir-add" => { path => "$dir/another" };
-like JSON::XS::encode_json ($other), qr/\A\{"id":-[1-9][0-9]{0,4}\}\z/, "second temporary ID is in range";
+like AnyEvent::MCP::encode_json ($other), qr/\A\{"id":-[1-9][0-9]{0,4}\}\z/, "second temporary ID is in range";
 isnt $other->{id}, $id, "simultaneous workdirs have distinct IDs";
 call "workdir-add" => { path => "$dir/temporary" }, qr/already configured/;
 call "file-write" => { workdir => $id, path => "item", data => MIME::Base64::encode_base64 ($bytes, "") };
@@ -115,7 +115,7 @@ call "workdir-remove" => { workdir => $id };
 call "file-read" => { workdir => $id, path => "item" }, qr/Unknown workdir ID/;
 call "workdir-remove" => { workdir => $id }, qr/Unknown temporary workdir ID/;
 $added = call "workdir-add" => { path => "$dir/temporary" };
-like JSON::XS::encode_json ($added), qr/\A\{"id":-[1-9][0-9]{0,4}\}\z/, "removed workdir can be added again";
+like AnyEvent::MCP::encode_json ($added), qr/\A\{"id":-[1-9][0-9]{0,4}\}\z/, "removed workdir can be added again";
 isnt $added->{id}, $other->{id}, "re-added workdir cannot collide with active ID";
 $client->close;
 
@@ -124,7 +124,7 @@ $client = AnyEvent::MCP::Client::JSONL->new (
 );
 unlike call (workdirs => {}), qr/^-?\d+\t/m, "temporary workdirs disappear on restart; empty startup works";
 $added = call "workdir-add" => { path => "$dir/temporary" };
-like JSON::XS::encode_json ($added), qr/\A\{"id":-[1-9][0-9]{0,4}\}\z/, "new server allocates a temporary ID";
+like AnyEvent::MCP::encode_json ($added), qr/\A\{"id":-[1-9][0-9]{0,4}\}\z/, "new server allocates a temporary ID";
 $r = call "file-read" => { path => "item" };
 is MIME::Base64::decode_base64 ($r->{data}), $bytes, "sole temporary workdir is selected implicitly";
 call "workdir-remove" => { workdir => $added->{id} };
@@ -132,11 +132,29 @@ unlike call (workdirs => {}), qr/^-?\d+\t/m, "last temporary workdir can be remo
 $client->close;
 
 $client = AnyEvent::MCP::Client::JSONL->new (
-   command => [(map $_ eq "*,*,*" ? "*,*,workdir-write" : $_, @dynamic_command), "--ask", "none", $dir],
+   command => [(map $_ eq "*" ? "workdir-write" : $_, @dynamic_command), "--ask", "none", $dir],
    env => \%dynamic_env,
 );
 call "workdir-add" => { path => "$dir/temporary" }, qr/[Pp]ermission denied/;
 unlike call (workdirs => {}), qr/^-\d+\t/m, "workdir-write wildcard cannot expand workdir set";
+$client->close;
+
+$client = AnyEvent::MCP::Client::JSONL->new (
+   command => [(map $_ eq "*" ? "world-write,host-network,host-proc,action!=admin" : $_, @dynamic_command), "--ask", "none", $dir],
+   env => \%dynamic_env,
+);
+$r = call "file-read" => { path => "moved" };
+is MIME::Base64::decode_base64 ($r->{data}), $bytes, "unsandboxed grant ceiling permits ordinary filesystem requests";
+call "workdir-add" => { path => "$dir/temporary" }, qr/[Pp]ermission denied/;
+unlike call (workdirs => {}), qr/^-\d+\t/m, "admin exclusion leaves workdir set unchanged";
+$client->close;
+
+$client = AnyEvent::MCP::Client::JSONL->new (
+   command => [(map $_ eq "*" ? "world-write" : $_, @dynamic_command), "--ask", "none", $dir],
+   env => \%dynamic_env,
+);
+$added = call "workdir-add" => { path => "$dir/temporary" };
+ok $added->{id} < 0, "unqualified world-write includes admin requests";
 $client->close;
 
 done_testing;

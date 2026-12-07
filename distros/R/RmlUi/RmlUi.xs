@@ -164,6 +164,11 @@ static Handle* checked(pTHX_ SV* self, Kind kind) {
     if (!h || (h->kind != kind &&
         !(kind == Kind::Element && h->kind == Kind::Document)))
         croak("Invalid or expired RmlUi handle");
+    // Native DOM operations may allocate or release GL resources and
+    // invoke global system callbacks, even outside Render().
+    if (NativeWindow::Active() &&
+        !NativeWindow::SelectContext(Rml::GetContext(h->context), callback_depth == 0))
+        croak("Cannot select the RmlUi window (or enter another window during a callback)");
     return h;
 }
 
@@ -730,6 +735,7 @@ static SV* shutdown_runtime() {
     // Drop all observer references before RmlUi shuts down its pools.
     handles.clear();
     contexts.clear();
+    NativeWindow::RemoveAllContexts();
     Rml::Shutdown();
     NativeWindow::Close();
     detached_listeners.clear();
@@ -1009,25 +1015,130 @@ create_context(name, width, height)
         validate_dimensions(aTHX_ width, height);
         {
             auto n = text_string(aTHX_ name);
-            auto size = Rml::Vector2i(width, height);
-            if (NativeWindow::Active()) {
-                if (!contexts.empty())
-                    croak("The native window supports one context");
-                const auto pixels = NativeWindow::Dimensions();
-                if (pixels.x > 0 && pixels.y > 0) size = pixels;
+            const Rml::Vector2i size(width, height);
+            Rml::Context* context = nullptr;
+            if (!n.empty() && !contexts.count(n)) {
+                if (NativeWindow::Active()) {
+                    if (!NativeWindow::SelectPrimary())
+                        croak("Cannot select the primary native window");
+                    if (NativeWindow::SelectedContext())
+                        croak("The primary native window already has a context");
+                    context = NativeWindow::CreateContext(n, size);
+                } else {
+                    context = Rml::CreateContext(n, size);
+                }
             }
-            if (n.empty() || contexts.count(n) || !Rml::CreateContext(n, size)) {
-                RETVAL = newSV(0);
-            } else {
+            if (!context) RETVAL = newSV(0);
+            else {
                 const UV generation = ++serial;
                 contexts.emplace(n, generation);
-                if (NativeWindow::Active())
-                    Rml::GetContext(n)->SetDensityIndependentPixelRatio(NativeWindow::DisplayScale());
                 RETVAL = wrap(aTHX_ Handle{Kind::Context, n, generation, {}}, "RmlUi::Context");
             }
         }
     OUTPUT:
         RETVAL
+
+SV *
+_create_window_context(name, title, width, height, resizable, borderless, hidden, positioned, x, y)
+    SV* name
+    SV* title
+    int width
+    int height
+    bool resizable
+    bool borderless
+    bool hidden
+    bool positioned
+    int x
+    int y
+    CODE:
+        require_runtime(aTHX);
+        require_outside_callback(aTHX);
+        validate_dimensions(aTHX_ width, height);
+        if (!NativeWindow::Active())
+            croak("create_window requires an open native runtime");
+        {
+            SV* failure = nullptr;
+            {
+                const auto n = text_string(aTHX_ name);
+                const auto t = text_string(aTHX_ title);
+                if (n.empty() || n.find('\0') != Rml::String::npos || contexts.count(n)) {
+                    failure = newSVpv("Invalid or duplicate context name", 0);
+                } else if (t.find('\0') != Rml::String::npos) {
+                    failure = newSVpv("Window title contains a NUL byte", 0);
+                } else {
+                    Rml::String error;
+                    if (!NativeWindow::Add(t.c_str(), width, height, resizable, borderless,
+                            hidden, positioned, x, y, error)) {
+                        failure = text_sv(aTHX_ error);
+                    } else if (!NativeWindow::CreateContext(n, {width, height})) {
+                        Rml::ReleaseRenderManagers();
+                        NativeWindow::DestroySelected();
+                        failure = newSVpv("Native context creation failed", 0);
+                    } else {
+                        const UV generation = ++serial;
+                        contexts.emplace(n, generation);
+                        RETVAL = wrap(aTHX_ Handle{Kind::Context, n, generation, {}}, "RmlUi::Context");
+                    }
+                }
+            }
+            if (failure) croak_sv(sv_2mortal(failure));
+        }
+    OUTPUT:
+        RETVAL
+
+bool
+_window_exists(id)
+    UV id
+    CODE:
+        RETVAL = owns_runtime(aTHX) && NativeWindow::Exists(id);
+    OUTPUT:
+        RETVAL
+
+UV
+_window_count()
+    CODE:
+        require_runtime(aTHX);
+        RETVAL = static_cast<UV>(NativeWindow::Count());
+    OUTPUT:
+        RETVAL
+
+void
+_select_window(id)
+    UV id
+    CODE:
+        require_runtime(aTHX);
+        require_outside_callback(aTHX);
+        if (!NativeWindow::Select(id))
+            croak("Cannot select native window");
+
+bool
+_window_running()
+    CODE:
+        require_runtime(aTHX);
+        RETVAL = NativeWindow::Running();
+    OUTPUT:
+        RETVAL
+
+void
+_close_selected_window()
+    CODE:
+        require_runtime(aTHX);
+        require_outside_callback(aTHX);
+        if (NativeWindow::Count() <= 1)
+            croak("Use shutdown to close the last native window");
+        {
+            auto* context = NativeWindow::SelectedContext();
+            if (context) {
+                const auto name = context->GetName();
+                NativeWindow::DetachContext(context);
+                Rml::RemoveContext(name);
+                contexts.erase(name);
+            }
+            // This releases unused managers, including shared font resources.
+            // Every renderer switches to its own GL context for GPU releases.
+            Rml::ReleaseRenderManagers();
+            NativeWindow::DestroySelected();
+        }
 
 void
 _take_detached_listeners()
@@ -1075,7 +1186,7 @@ set_image_rgba(name, width, height, rgba)
     CODE:
         require_runtime(aTHX);
         require_outside_callback(aTHX);
-        if (!NativeWindow::Active())
+        if (!NativeWindow::SelectPrimary())
             croak("RGBA images require the native window backend");
         if (!SvOK(name) || SvROK(name) || !SvOK(rgba) || SvROK(rgba))
             croak("Expected image name and RGBA byte string");
@@ -1094,9 +1205,51 @@ remove_image(name)
     CODE:
         require_runtime(aTHX);
         require_outside_callback(aTHX);
-        if (!NativeWindow::Active())
+        if (!NativeWindow::SelectPrimary())
             croak("RGBA images require the native window backend");
         RETVAL = NativeWindow::RemoveImage(text_string(aTHX_ name));
+    OUTPUT:
+        RETVAL
+
+UV
+pump_events(max_events = 256)
+    double max_events
+    CODE:
+        require_runtime(aTHX);
+        require_outside_callback(aTHX);
+        if (!NativeWindow::Active())
+            croak("pump_events requires a native window");
+        if (!std::isfinite(max_events) || max_events < 1 || max_events > 4096 ||
+            std::floor(max_events) != max_events)
+            croak("Event budget must be an integer from 1 to 4096");
+        RETVAL = 0;
+        while (RETVAL < static_cast<UV>(max_events) && !pending_error && NativeWindow::PumpOne())
+            ++RETVAL;
+    OUTPUT:
+        RETVAL
+
+double
+next_update_delay()
+    CODE:
+        require_runtime(aTHX);
+        require_outside_callback(aTHX);
+        if (!NativeWindow::Active())
+            croak("next_update_delay requires a native window");
+        RETVAL = NativeWindow::NextUpdateDelay();
+    OUTPUT:
+        RETVAL
+
+SV *
+event_fd()
+    CODE:
+        require_runtime(aTHX);
+        require_outside_callback(aTHX);
+        if (!NativeWindow::Active())
+            croak("event_fd requires a native window");
+        {
+            const int fd = NativeWindow::EventFd();
+            RETVAL = fd >= 0 ? newSViv(fd) : newSV(0);
+        }
     OUTPUT:
         RETVAL
 
@@ -1148,6 +1301,14 @@ DESTROY(self)
         }
 
 MODULE = RmlUi PACKAGE = RmlUi::Context
+
+UV
+_native_window_id(self)
+    SV* self
+    CODE:
+        RETVAL = static_cast<UV>(NativeWindow::IdForContext(checked_context(aTHX_ self)));
+    OUTPUT:
+        RETVAL
 
 SV *
 name(self)
@@ -1228,6 +1389,36 @@ render(self)
     OUTPUT:
         RETVAL
 
+SV *
+_test_render_pixel(self, x, y)
+    SV* self
+    int x
+    int y
+    CODE:
+        require_outside_callback(aTHX);
+        {
+            auto* context = checked_context(aTHX_ self);
+            unsigned char rgba[4] = {};
+            if (!NativeWindow::Active() || !NativeWindow::Render(context, x, y, rgba))
+                croak("Cannot sample native window backbuffer");
+            RETVAL = newSVpvn(reinterpret_cast<const char*>(rgba), 4);
+        }
+    OUTPUT:
+        RETVAL
+
+bool
+_test_push_event(self, type)
+    SV* self
+    SV* type
+    CODE:
+        require_outside_callback(aTHX);
+        {
+            auto* context = checked_context(aTHX_ self);
+            RETVAL = NativeWindow::Active() && NativeWindow::PushTestEvent(context, text_string(aTHX_ type));
+        }
+    OUTPUT:
+        RETVAL
+
 bool
 _set_root_font(self, family)
     SV* self
@@ -1253,7 +1444,7 @@ process_events(self, wait_ms = 0)
                 croak("Event wait must be a nonnegative integer in milliseconds");
             // RmlUi reports the next animation, caret or layout deadline.
             // Limit only the first wait; remaining events are drained without blocking.
-            const double delay = context->GetNextUpdateDelay();
+            const double delay = NativeWindow::NextUpdateDelay();
             if (std::isfinite(delay) && delay <= wait_ms / 1000.0)
                 wait_ms = delay > 0 ? std::ceil(delay * 1000.0) : 0;
             RETVAL = true;
@@ -1278,6 +1469,7 @@ close(self)
             // Native destruction may invoke Perl callbacks, which may
             // release handles. Never retain a registry entry across it.
             const auto name = h->context;
+            NativeWindow::DetachContext(Rml::GetContext(name));
             Rml::RemoveContext(name);
             contexts.erase(name);
         }

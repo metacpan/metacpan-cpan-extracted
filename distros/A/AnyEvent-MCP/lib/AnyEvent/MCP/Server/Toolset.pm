@@ -232,6 +232,23 @@ C<< $req->{args} >>. Sets C<< $req->{toolset} >> to this Toolset.
 Unknown names and exceptions from the callback are left for the server to
 handle.
 
+=item $toolset->register_event ($definition, subscribe => $callback, unsubscribe => $callback)
+
+Registers an MCP event definition (name, description, delivery, inputSchema,
+payloadSchema) and its subscription callbacks. Event names are preserved
+verbatim. The callbacks receive C<($req, $args)> and complete the ordinary
+RPC request, using C<reply> or C<rpc_error>. The application owns subscription
+state, authorization and delivery; registering a definition does not create
+a subscription.
+
+=item $definitions = $toolset->event_list
+
+Returns the event definitions in registration order, without callbacks.
+
+=item $toolset->event_call ($req)
+
+Invokes the registered subscribe or unsubscribe callback for C<< $req->{event} >>.
+
 =back
 
 =cut
@@ -239,6 +256,7 @@ handle.
 package AnyEvent::MCP::Server::Toolset;
 
 use common::sense;
+use Types::Serialiser ();
 use AnyEvent::MCP ();
 
 our @ISA = qw(AnyEvent::MCP::Base);
@@ -246,7 +264,7 @@ our @ISA = qw(AnyEvent::MCP::Base);
 sub new {
    my $class = shift;
 
-   $class->SUPER::new (tool => {}, list => [], @_)
+   $class->SUPER::new (tool => {}, list => [], event_types => {}, event_list => [], @_)
 }
 
 sub tool {
@@ -261,12 +279,11 @@ sub tool {
    }
    %hints = (%hints, %options);
 
-   my $json = AnyEvent::MCP::json_class ();
    my %annotations = (
-      ($hints{readonly}       ? (readOnlyHint    => $json->true ) : ()),
-      ($hints{nondestructive} ? (destructiveHint => $json->false) : ()),
-      ($hints{idempotent}     ? (idempotentHint  => $json->true ) : ()),
-      ($hints{closedworld}    ? (openWorldHint   => $json->false) : ()),
+      ($hints{readonly}       ? (readOnlyHint    => Types::Serialiser::true ) : ()),
+      ($hints{nondestructive} ? (destructiveHint => Types::Serialiser::false) : ()),
+      ($hints{idempotent}     ? (idempotentHint  => Types::Serialiser::true ) : ()),
+      ($hints{closedworld}    ? (openWorldHint   => Types::Serialiser::false) : ()),
    );
 
    $name =~ y/_/-/;
@@ -303,6 +320,33 @@ sub call {
 
    $req->{toolset} = $self;
    $tool->{callback}->($req, $req->{args})
+}
+
+sub register_event {
+   my ($self, $definition, %cb) = @_;
+
+   my $name = $definition->{name};
+   defined $name && !ref $name && length $name
+      or die "Invalid event name\n";
+   !exists $self->{event_types}{$name}
+      or die "Duplicate event '$name'\n";
+   ref $cb{subscribe} eq "CODE" && ref $cb{unsubscribe} eq "CODE"
+      or die "Event requires subscribe and unsubscribe callbacks\n";
+
+   $self->{event_types}{$name} = \%cb;
+   push @{$self->{event_list}}, $definition;
+}
+
+sub event_list {
+   $_[0]{event_list}
+}
+
+sub event_call {
+   my ($self, $req) = @_;
+
+   my ($method) = $req->{method} =~ m{\Aevents/(subscribe|unsubscribe)\z};
+   $req->{toolset} = $self;
+   $self->{event_types}{$req->{event}}{$method}->($req, $req->{args})
 }
 
 1

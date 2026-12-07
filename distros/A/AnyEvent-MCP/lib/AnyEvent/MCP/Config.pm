@@ -182,12 +182,11 @@ C<url_host> and C<url_scheme>. This does not start a listener.
 =item @rules = $config->auto_rules ($name)
 
 Return ordered automatic permission rules from C<[program PROGRAM]> and
-C<[instance NAME]>. C<auto-rule.SUFFIX = allow|deny TOOL[,ACTION[,CAPABILITY]]>
-entries are sorted by key. The suffix is an arbitrary ordering label; instance
-entries override matching program entries, and an empty value disables an
-inherited entry. The capability field supports C<+>-separated grant sets
-and an explicitly empty third field. Command-line rules take precedence
-over these defaults.
+C<[instance NAME]>. C<auto-rule.SUFFIX = allow|deny SPEC> entries are sorted
+by key. The suffix is an arbitrary ordering label; instance entries override
+matching program entries, and an empty value disables an inherited entry.
+Command-line rules take precedence over these defaults. The selector syntax
+is documented in L<AnyEvent::MCP::Server::Permissions/auto_rules>.
 
 =item $url = $config->http_url ($name, $bind, %options)
 

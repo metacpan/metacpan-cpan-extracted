@@ -2,12 +2,12 @@
 use strict;
 use warnings;
 use if $ENV{AUTHOR_TESTING}, strictures => version => 2;
-package JSON::Schema::Tiny; # git description: v0.035-2-ge526649
+package JSON::Schema::Tiny; # git description: v0.036-8-gd048e65
 # vim: set ts=8 sts=2 sw=2 tw=100 et :
 # ABSTRACT: Validate data against a schema, minimally
 # KEYWORDS: JSON Schema data validation structure specification tiny
 
-our $VERSION = '0.036';
+our $VERSION = '0.037';
 
 use 5.020;  # for unicode_strings, signatures, postderef features
 use stable 0.031 'postderef';
@@ -544,7 +544,8 @@ sub _eval_keyword_pattern ($data, $schema, $state) {
   assert_pattern($state, $schema->{pattern});
 
   return 1 if not is_type('string', $data);
-  return 1 if $data =~ m/(?:$schema->{pattern})/;
+  # ECMA-262 restricts \d, \s, \w to ascii ranges
+  return 1 if $data =~ m/(?:$schema->{pattern})/a;
   return E($state, 'pattern does not match');
 }
 
@@ -952,7 +953,8 @@ sub _eval_keyword_patternProperties ($data, $schema, $state) {
 
   my $valid = 1;
   foreach my $property_pattern (sort keys $schema->{patternProperties}->%*) {
-    foreach my $property (sort grep m/(?:$property_pattern)/, keys %$data) {
+    # ECMA-262 restricts \d, \s, \w to ascii ranges
+    foreach my $property (sort grep m/(?:$property_pattern)/a, keys %$data) {
       if (is_type('boolean', $schema->{patternProperties}{$property_pattern})) {
         next if $schema->{patternProperties}{$property_pattern};
         $valid = E({ %$state, data_path => jsonp($state->{data_path}, $property),
@@ -981,7 +983,7 @@ sub _eval_keyword_additionalProperties ($data, $schema, $state) {
   foreach my $property (sort keys %$data) {
     next if exists $schema->{properties} and exists $schema->{properties}{$property};
     next if exists $schema->{patternProperties}
-      and any { $property =~ /(?:$_)/ } keys $schema->{patternProperties}->%*;
+      and any { $property =~ /(?:$_)/a } keys $schema->{patternProperties}->%*;
 
     if (is_type('boolean', $schema->{additionalProperties})) {
       next if $schema->{additionalProperties};
@@ -1379,7 +1381,7 @@ JSON::Schema::Tiny - Validate data against a schema, minimally
 
 =head1 VERSION
 
-version 0.036
+version 0.037
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.

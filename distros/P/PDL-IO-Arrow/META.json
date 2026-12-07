@@ -6,7 +6,7 @@
    "dynamic_config" : 1,
    "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
    "license" : [
-      "apache_2_0"
+      "perl_5"
    ],
    "meta-spec" : {
       "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
@@ -48,14 +48,14 @@
    "release_status" : "stable",
    "resources" : {
       "bugtracker" : {
-         "web" : "https://github.com/GoogleCloudPlatform/google-auth-library-perl/issues"
+         "web" : "https://github.com/PDLPorters/PDL-IO-Arrow/issues"
       },
       "repository" : {
          "type" : "git",
-         "url" : "https://github.com/GoogleCloudPlatform/google-auth-library-perl.git",
-         "web" : "https://github.com/GoogleCloudPlatform/google-auth-library-perl"
+         "url" : "https://github.com/PDLPorters/PDL-IO-Arrow.git",
+         "web" : "https://github.com/PDLPorters/PDL-IO-Arrow"
       }
    },
-   "version" : "0.01",
+   "version" : "0.013",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

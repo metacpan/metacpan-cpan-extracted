@@ -8,7 +8,7 @@ use Readonly;
 use Perl::Critic::Utils qw/:severities :classification precedence_of/;
 use base 'Perl::Critic::Policy';
 
-our $VERSION = '0.1.4';
+our $VERSION = '0.1.5';
 
 Readonly::Scalar my $DESC  => q{Do not perform manual ref checks};
 Readonly::Scalar my $EXPL  => undef; # [ ];
@@ -47,7 +47,7 @@ sub supported_parameters {
 
 sub applies_to           { return 'PPI::Token::Word' }
 sub default_severity     { return $SEVERITY_MEDIUM   }
-sub default_themes       { return qw/cosmetic maintenance performance/ }
+sub default_themes       { return qw/grape cosmetic performance/ }
 
 #-----------------------------------------------------------------------------
 

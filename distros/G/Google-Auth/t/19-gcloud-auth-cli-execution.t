@@ -396,8 +396,8 @@ subtest
   'WebUserAuthorizer handle_auth_callback_deferred validates XSRF state' =>
   sub {
   require Google::Auth::WebUserAuthorizer;
-  require JSON::MaybeXS;
-  my $forged_state = JSON::MaybeXS::encode_json({
+  require JSON::PP;
+  my $forged_state = JSON::PP::encode_json({
     session_id  => 'attacker_xsrf',
     current_uri => 'https://attacker.example.com/phish',
   });
@@ -417,7 +417,7 @@ subtest
     'Deferred callback rejects forged state before returning redirect_uri'
   );
 
-  my $valid_state = JSON::MaybeXS::encode_json({
+  my $valid_state = JSON::PP::encode_json({
     session_id  => 'legit_xsrf',
     current_uri => 'https://app.example.com/dashboard',
   });

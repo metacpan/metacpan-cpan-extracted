@@ -18,16 +18,17 @@ my %WriteMakefileArgs = (
   "NAME" => "SIRTX::Font",
   "PREREQ_PM" => {
     "Carp" => "1.35",
-    "Data::Identifier" => "0.29.0",
+    "Data::Identifier" => "0.39.3",
     "Encode" => "3.19",
     "SIRTX::Datecode" => "0.7.0"
   },
   "TEST_REQUIRES" => {
+    "Image::Magick" => 0,
     "Test::Exception" => "0.30",
     "Test::More" => "1.3",
     "Test::Warn" => "0.30"
   },
-  "VERSION" => "v0.08",
+  "VERSION" => "v0.09",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -36,8 +37,9 @@ my %WriteMakefileArgs = (
 
 my %FallbackPrereqs = (
   "Carp" => "1.35",
-  "Data::Identifier" => "0.29.0",
+  "Data::Identifier" => "0.39.3",
   "Encode" => "3.19",
+  "Image::Magick" => 0,
   "SIRTX::Datecode" => "0.7.0",
   "Test::Exception" => "0.30",
   "Test::More" => "1.3",

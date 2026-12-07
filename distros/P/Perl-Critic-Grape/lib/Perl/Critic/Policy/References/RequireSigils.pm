@@ -11,7 +11,7 @@ use base 'Perl::Critic::Policy';
 use PPI::Document;
 use PPIx::QuoteLike;
 
-our $VERSION = '0.1.4';
+our $VERSION = '0.1.5';
 
 Readonly::Scalar my $DESC  => q{Only use arrows for methods};
 Readonly::Scalar my $EXPL  => undef;
@@ -37,7 +37,7 @@ sub supported_parameters {
 
 sub applies_to           { return qw/PPI::Token::Cast PPI::Token::Operator PPI::Token::Quote::Double/ }
 sub default_severity     { return $SEVERITY_LOW }
-sub default_themes       { return qw/cosmetic/ }
+sub default_themes       { return qw/grape cosmetic/ }
 
 #-----------------------------------------------------------------------------
 

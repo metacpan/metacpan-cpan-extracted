@@ -154,4 +154,73 @@ for my $pv ("foo\\", "C:\\dir\\file", "a\\\"b", "\\", "\\\\", "x\;y", "^", "a^'b
   is_deeply($got->[0]{params}, { q => [undef] }, 'scalar undef: read back');
 }
 
+# BEGIN and END lines mark components: a property of either name would
+# be read back as one, so it is refused, grouped or not.
+for my $n (qw(begin end BEGIN End)) {
+  for my $g (undef, 'item1') {
+    my $prop = { name => $n, value => 'VCARD', (defined $g ? (group => $g) : ()) };
+    ok(!eval { hash2vcard(card($prop)); 1 }, "property '$n'" . (defined $g ? " in a group" : "") . ": refused");
+    like($@, qr/can't be written/, "property '$n': says why");
+  }
+}
+
+# Parameters are written in a fixed order, every time: a croak part way
+# through a hash's parameters must not lose any from the next call.
+{
+  my $params = { b => ['2'], pref => ['1'], a => ['3'], type => ['home'], "bad\n" => ['x'] };
+  my $h = card({ name => 'note', value => 'v', params => $params });
+  ok(!eval { hash2vcard($h); 1 }, 'bad parameter name: refused');
+  delete $params->{"bad\n"};
+  my $text = hash2vcard($h);
+  like($text, qr/^NOTE;TYPE=home;PREF=1;A=3;B=2:v$/m, 'after a croak: every parameter, type and pref first') or diag $text;
+  is(hash2vcard($h), $text, 'same output again');
+}
+
+# binary: ENCODING=b is added to the output only, and a string encoding
+# is taken as it is
+{
+  my $prop = { name => 'photo', value => 'abc', binary => 1 };
+  my $text = hash2vcard(card($prop));
+  like($text, qr/^PHOTO;ENCODING=b:YWJj$/m, 'binary: ENCODING=b written') or diag $text;
+  ok(!exists $prop->{params}, 'binary: input not changed');
+
+  $prop = { name => 'photo', value => 'abc', binary => 1, params => { encoding => 'B' } };
+  $text = eval { hash2vcard(card($prop)) } // "died: $@";
+  like($text, qr/^PHOTO;ENCODING=B:YWJj$/m, 'binary: string encoding kept') or diag $text;
+
+  $prop = { name => 'photo', value => 'abc', binary => 1, params => { encoding => [] } };
+  $text = hash2vcard(card($prop));
+  like($text, qr/^PHOTO;ENCODING=b:YWJj$/m, 'binary: empty encoding filled in') or diag $text;
+  is_deeply($prop->{params}{encoding}, [], 'binary: empty encoding not changed');
+}
+
+# names and types are upper-cased as ASCII, as they are lower-cased on
+# reading: anything else would not read back as itself
+{
+  use utf8;
+  my $h = { objects => [ { type => 'straße', properties => { 'grüße' => [ { name => 'grüße', group => 'ß', value => 'v' } ] } } ] };
+  my $back = vcard2hash(hash2vcard($h));
+  is($back->{objects}[0]{type}, 'straße', 'non-ASCII type kept');
+  my $p = $back->{objects}[0]{properties}{'grüße'};
+  ok($p, 'non-ASCII property name kept') or diag explain $back;
+  is($p && $p->[0]{group}, 'ß', 'non-ASCII group kept');
+}
+
+# proto_strip (a URI prefix a caller cut off the value, such as "tel:")
+# goes back on the value before it is escaped and cleaned, so it reads
+# back as the value it was cut from, and can't end the line
+{
+  my ($got, $text) = roundtrip({ name => 'tel', value => '+61 3 1234', proto_strip => 'tel:' });
+  like($text, qr/^TEL:tel:\+61 3 1234$/m, 'proto_strip: put back') or diag $text;
+  is($got->[0]{value}, 'tel:+61 3 1234', 'proto_strip: reads back');
+
+  ($got, $text) = roundtrip({ name => 'tel', value => 'x', proto_strip => "a;b\\c\nd\re\x00:" });
+  is(scalar @$got, 1, 'hostile proto_strip: one property') or diag $text;
+  is($got->[0]{value}, "a;b\\c\nde:x", 'hostile proto_strip: escaped and cleaned like the value') or diag $text;
+  unlike($text, qr/\r/, 'hostile proto_strip: no CR written');
+
+  ($got, $text) = roundtrip({ name => 'x-multi', values => ['a', 'b'], proto_strip => 'p;' }, multival => ['x-multi']);
+  is_deeply($got->[0]{values}, ['p;a', 'b'], 'proto_strip on values: on the first') or diag $text;
+}
+
 done_testing;

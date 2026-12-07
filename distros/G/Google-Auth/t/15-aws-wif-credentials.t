@@ -16,8 +16,7 @@ use strict;
 use warnings;
 
 use Test::More;
-use Test::LWP::UserAgent;
-use HTTP::Response;
+require './t/lib/MockUA.pm';
 use JSON::PP;
 use MIME::Base64 qw(decode_base64);
 use Digest::SHA  qw(hmac_sha256 hmac_sha256_hex sha256_hex);
@@ -163,10 +162,10 @@ subtest 'AWS WIF Container Task Credentials (ECS Relative URI)' => sub {
   $ENV{'AWS_CONTAINER_CREDENTIALS_RELATIVE_URI'} = '/v2/credentials/task-123';
   $ENV{'AWS_DEFAULT_REGION'}                     = 'us-west-2';
 
-  my $mock_ua = Test::LWP::UserAgent->new();
+  my $mock_ua = MockUA->new();
   $mock_ua->map_response(
     qr{http://169\.254\.170\.2/v2/credentials/task-123},
-    HTTP::Response->new(
+    MockResponse->new(
       200, 'OK',
       ['Content-Type' => 'application/json'],
       encode_json({
@@ -216,7 +215,7 @@ subtest
   $ENV{'AWS_CONTAINER_AUTHORIZATION_TOKEN'} = 'auth-bearer-token';
   $ENV{'AWS_DEFAULT_REGION'}                = 'eu-west-1';
 
-  my $mock_ua = Test::LWP::UserAgent->new();
+  my $mock_ua = MockUA->new();
   $mock_ua->map_response(
     sub {
       my ($request) = @_;
@@ -225,7 +224,7 @@ subtest
         unless ($request->header('Authorization') // '') eq 'auth-bearer-token';
       return 1;
     },
-    HTTP::Response->new(
+    MockResponse->new(
       200, 'OK',
       ['Content-Type' => 'application/json'],
       encode_json({
@@ -267,7 +266,7 @@ subtest 'AWS WIF EC2 IMDSv2 Metadata Resolution' => sub {
   delete $ENV{'AWS_CONTAINER_CREDENTIALS_FULL_URI'};
   $ENV{'AWS_REGION'} = 'ap-southeast-1';
 
-  my $mock_ua = Test::LWP::UserAgent->new();
+  my $mock_ua = MockUA->new();
   # 1. IMDSv2 Token PUT
   $mock_ua->map_response(
     sub {
@@ -275,7 +274,7 @@ subtest 'AWS WIF EC2 IMDSv2 Metadata Resolution' => sub {
       return $request->method eq 'PUT'
         && $request->uri eq 'http://169.254.169.254/latest/api/token';
     },
-    HTTP::Response->new(200, 'OK', [], 'mock-imdsv2-session-token'));
+    MockResponse->new(200, 'OK', [], 'mock-imdsv2-session-token'));
 
   # 2. Role name GET
   $mock_ua->map_response(
@@ -288,7 +287,7 @@ subtest 'AWS WIF EC2 IMDSv2 Metadata Resolution' => sub {
       return ($request->header('X-aws-ec2-metadata-token') // '') eq
         'mock-imdsv2-session-token';
     },
-    HTTP::Response->new(200, 'OK', [], "my-ec2-iam-role\n"));
+    MockResponse->new(200, 'OK', [], "my-ec2-iam-role\n"));
 
   # 3. Security Credentials GET
   $mock_ua->map_response(
@@ -301,7 +300,7 @@ subtest 'AWS WIF EC2 IMDSv2 Metadata Resolution' => sub {
       return ($request->header('X-aws-ec2-metadata-token') // '') eq
         'mock-imdsv2-session-token';
     },
-    HTTP::Response->new(
+    MockResponse->new(
       200, 'OK',
       ['Content-Type' => 'application/json'],
       encode_json({
@@ -346,10 +345,10 @@ subtest 'AWS WIF Dynamic Region Resolution from Availability Zone' => sub {
   delete $ENV{'AWS_REGION'};
   delete $ENV{'AWS_DEFAULT_REGION'};
 
-  my $mock_ua = Test::LWP::UserAgent->new();
+  my $mock_ua = MockUA->new();
   $mock_ua->map_response(
     qr{http://169\.254\.169\.254/latest/meta-data/placement/availability-zone},
-    HTTP::Response->new(200, 'OK', [], 'us-west-2b'));
+    MockResponse->new(200, 'OK', [], 'us-west-2b'));
 
   my $creds = Google::Auth::ExternalAccountCredentials->make_creds(
     audience =>
@@ -474,13 +473,13 @@ subtest 'AWS WIF Container Task Credentials (IPv6 and Case Insensitivity)' =>
   # Test IPv6
   $ENV{'AWS_CONTAINER_CREDENTIALS_FULL_URI'} = 'http://[::1]:8080/credentials';
 
-  my $mock_ua = Test::LWP::UserAgent->new();
+  my $mock_ua = MockUA->new();
   $mock_ua->map_response(
     sub {
       my ($request) = @_;
       return $request->uri eq 'http://[::1]:8080/credentials';
     },
-    HTTP::Response->new(
+    MockResponse->new(
       200, 'OK',
       ['Content-Type' => 'application/json'],
       encode_json({
@@ -505,7 +504,7 @@ subtest 'AWS WIF Container Task Credentials (IPv6 and Case Insensitivity)' =>
     'http://LocalHost:8080/credentials';
   $mock_ua->map_response(
     qr{http://LocalHost:8080/credentials}i,    # Case insensitive regex for mock
-    HTTP::Response->new(
+    MockResponse->new(
       200, 'OK',
       ['Content-Type' => 'application/json'],
       encode_json({
@@ -527,10 +526,10 @@ subtest
   delete $ENV{'AWS_REGION'};
   delete $ENV{'AWS_DEFAULT_REGION'};
 
-  my $mock_ua = Test::LWP::UserAgent->new();
+  my $mock_ua = MockUA->new();
   $mock_ua->map_response(
     qr{http://169\.254\.169\.254/latest/meta-data/placement/availability-zone},
-    HTTP::Response->new(200, 'OK', [], '<html>Error 500</html>'));
+    MockResponse->new(200, 'OK', [], '<html>Error 500</html>'));
 
   my $creds = Google::Auth::ExternalAccountCredentials->make_creds(
     audience =>
@@ -599,7 +598,7 @@ subtest 'AWS WIF SSRF and Role Name Traversal Rejections' => sub {
   delete $ENV{'AWS_REGION'};
   delete $ENV{'AWS_DEFAULT_REGION'};
 
-  my $mock_ua = Test::LWP::UserAgent->new();
+  my $mock_ua = MockUA->new();
 
   my $bad_url_creds = Google::Auth::ExternalAccountCredentials->make_creds(
     audience =>
@@ -641,10 +640,10 @@ subtest 'AWS WIF SSRF and Role Name Traversal Rejections' => sub {
 
   $mock_ua->map_response(
     qr{http://169\.254\.169\.254/latest/api/token},
-    HTTP::Response->new(200, 'OK', [], 'mock-imds-token'));
+    MockResponse->new(200, 'OK', [], 'mock-imds-token'));
   $mock_ua->map_response(
     qr{http://169\.254\.169\.254/latest/meta-data/iam/security-credentials\z},
-    HTTP::Response->new(200, 'OK', [], '../user-data'));
+    MockResponse->new(200, 'OK', [], '../user-data'));
   my $bad_role_creds = Google::Auth::ExternalAccountCredentials->make_creds(
     audience =>
 '//iam.googleapis.com/projects/123456/locations/global/workloadIdentityPools/my-pool/providers/my-provider',

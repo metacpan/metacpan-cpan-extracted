@@ -2,10 +2,11 @@
 // @name         mcp-webbrowser support
 // @namespace    https://dist.schmorp.de/mcp-webbrowser
 // @description  AnyEvent::MCP's mcp-webbrowser support script
-// @version      1.2.20261111.0
+// @version      1.2.20261205.0
 // @updateURL    https://dist.schmorp.de/mcp-webbrowser/1/mcp-webbrowser.user.js
 // @downloadURL  https://dist.schmorp.de/mcp-webbrowser/1/mcp-webbrowser.user.js
 // @match        *://*/*
+// @match        file:///*
 // @run-at       document-start
 // @inject-into  content
 // @sandbox      DOM

@@ -1,4 +1,5 @@
 use common::sense;
+use Types::Serialiser ();
 use Test::More;
 BEGIN {
    plan skip_all => "extended imap test (PERL_ANYEVENT_MCP_TESTS=1)"
@@ -6,7 +7,6 @@ BEGIN {
 }
 
 use MIME::Base64 ();
-use JSON::XS ();
 
 BEGIN {
    eval { require Mail::IMAPTalk; require IO::Socket::SSL; 1 }
@@ -146,6 +146,14 @@ require AnyEvent::MCP::Worker::IMAP;
    ok $ok, "connected with mock Mail::IMAPTalk";
    is $result->{connected}, 1, "authenticated";
 
+   ($ok, $result) = AnyEvent::MCP::Worker::IMAP::run ("idle_probe", { mailbox => "INBOX" });
+   ok !$ok && $result =~ /does not advertise IDLE/, "IDLE unavailable without server capability";
+   $IMAPMock::cap{idle} = 1;
+   ($ok, $result) = AnyEvent::MCP::Worker::IMAP::run ("idle_probe", { mailbox => "INBOX" });
+   ok $ok && $result->{uidvalidity} == 123, "IDLE capability probe selects mailbox";
+   ok $IMAPMock::seen{select}[2] eq "ReadOnly" && $IMAPMock::seen{select}[3],
+      "IDLE capability probe opens read-only mailbox";
+
    ($ok, $result) = AnyEvent::MCP::Worker::IMAP::run ("mailboxes", {});
    ok $ok, "list";
    is scalar @{$result->{mailboxes}}, 2, "two mailboxes";
@@ -166,7 +174,7 @@ require AnyEvent::MCP::Worker::IMAP;
 
       my $checks = $IMAPMock::seen{status};
       ($ok, $result) = AnyEvent::MCP::Worker::IMAP::run ("mailbox",
-         { operation => "delete", mailbox => "Archive", force => JSON::XS::true });
+         { operation => "delete", mailbox => "Archive", force => Types::Serialiser::true });
       ok $ok && $result->{ok}, "force allows deleting nonempty mailbox";
       is $IMAPMock::seen{delete}->[1], "Archive", "forced deletion sends DELETE";
       is $IMAPMock::seen{status}, $checks, "force bypasses STATUS";
@@ -198,7 +206,7 @@ require AnyEvent::MCP::Worker::IMAP;
          { subject => "invoice", body => "overdue" },
          { text => "last chance" },
       ],
-      not => { flagged => JSON::XS::true },
+      not => { flagged => Types::Serialiser::true },
       all => [
          { header => { "X-Test" => "(UNSEEN)" }, larger => 512 },
          { sent_before => "5-Nov-2026", cc => "jane\@example.org" },
@@ -238,7 +246,7 @@ require AnyEvent::MCP::Worker::IMAP;
    }
    {
       my $nodes = 0;
-      is_deeply [AnyEvent::MCP::Worker::IMAP::search_filter ({ unseen => JSON::XS::false }, 0, \$nodes)], [],
+      is_deeply [AnyEvent::MCP::Worker::IMAP::search_filter ({ unseen => Types::Serialiser::false }, 0, \$nodes)], [],
          "false flag preserves existing no-filter behavior";
    }
 

@@ -3,7 +3,7 @@ package RmlUi::Renderer;
 use strict;
 use warnings;
 
-our $VERSION = '0.05';
+our $VERSION = '0.06';
 
 1;
 
@@ -25,22 +25,25 @@ RmlUi::Renderer - Contract for application-provided RmlUi rendering backends
 
 =head1 DESCRIPTION
 
-A backend is any Perl object implementing the required methods below.
-It need not inherit from this package. It is retained until shutdown.
-All calls are synchronous on the owning interpreter and thread.
-The application is responsible for creating a graphics device, selecting
-the render target before render, and presenting frames afterwards.
+A renderer backend draws the interface using your own graphics code.
+It can be any Perl object that provides the required methods below.
+It does not need to inherit from this package. RmlUi keeps the object
+alive until shutdown and calls its methods on the owning thread.
 
-Resource IDs are positive opaque integers allocated by the binding.
-Zero means no resource. Store backend resources by their supplied ID,
-not by a native pointer. Data is copied into Perl-owned values.
+Your application must create the graphics device, choose where to draw,
+and show each finished frame.
+
+RmlUi gives each resource a positive integer ID. Zero means no resource.
+Use the supplied IDs to store your resources, rather than native memory
+addresses. RmlUi copies data into Perl values.
 
 =head1 REQUIRED METHODS
 
 =head2 compile_geometry($id, $vertices, $indices)
 
-Create geometry associated with the ID, returning true on success.
-Vertices are array references of eight numbers:
+Create and store the shapes to draw using the supplied ID. Return true
+on success. Each vertex (a point in a shape) is an array reference
+of eight numbers:
 C<[x, y, red, green, blue, alpha, u, v]>. RGBA components are 0..255,
 premultiplied alpha. Indices are zero-based triangle indices.
 
@@ -70,11 +73,12 @@ Release the corresponding texture.
 
 =head2 enable_scissor_region($enabled)
 
-Enable or disable clipping to the scissor rectangle.
+Turn rectangular clipping on or off. Clipping limits drawing to a
+chosen area.
 
 =head2 set_scissor_region($x, $y, $width, $height)
 
-Set the scissor rectangle in context coordinates.
+Set the clipping rectangle using context pixel coordinates.
 
 =head1 OPTIONAL METHODS
 
@@ -139,14 +143,15 @@ The backend must clean up any partial allocation before returning
 failure or throwing. Only successfully created resources receive
 release callbacks. Release methods should not throw.
 
-Callback exceptions are caught and rethrown after the enclosing native
-operation finishes. Other drawing/creation callbacks are skipped after
-the first error in that operation, but resource releases, successful
-layer pops and clipping/transform resets still run.
-A failed frame should not be presented. Explicit shutdown releases
-resources while the backend is still retained; destroy the graphics
-device afterwards. END-time shutdown also releases resources but
-cannot propagate renderer errors.
+If a callback throws an error, RmlUi finishes the native operation
+before passing the error to Perl. It skips later drawing and creation
+calls, but still releases resources, closes layers that opened
+successfully, and resets clipping and transforms.
+
+Do not display a failed frame. Call shutdown before destroying the
+graphics device, so the renderer can release its resources. RmlUi also
+releases resources when Perl exits, but it cannot report renderer
+errors from that final cleanup.
 
 Do not call into RmlUi from renderer callbacks. Perform any DOM or
 context changes before or after the enclosing native call.

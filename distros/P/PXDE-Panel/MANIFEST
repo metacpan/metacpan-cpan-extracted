@@ -1,0 +1,24 @@
+Changes
+LICENSE
+MANIFEST
+MANIFEST.SKIP
+Makefile.PL
+README.md
+SECURITY.md
+bin/pxde-panel
+docs/architecture.md
+lib/PXDE/Panel.pm
+lib/PXDE/Panel/Geometry.pm
+lib/PXDE/Panel/Remote.pm
+lib/PXDE/Panel/View.pm
+lib/PXDE/Panel/X11.pm
+t/01-geometry.t
+t/02-panel.t
+t/03-view.t
+t/10-native-view.t
+t/20-desktop.t
+t/30-panel-window.t
+t/40-service.t
+t/lib/PanelTestServer.pm
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

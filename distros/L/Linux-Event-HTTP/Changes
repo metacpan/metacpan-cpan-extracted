@@ -1,5 +1,11 @@
 Revision history for Linux-Event-HTTP
 
+0.006  2026-12-06
+
+    - Add the existing Perl 5 license text to the main module, Client,
+      and Server POD to address both reported CPANTS license indicators.
+    - No runtime, public API, dependency, or licensing changes.
+
 0.005  2026-11-01
 
     - Rewrite the README around complete, runnable HTTP Server and Client

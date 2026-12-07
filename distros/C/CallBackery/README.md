@@ -1,57 +1,65 @@
 CallBackery
 ===========
 
-![Unit Tests](https://github.com/oetiker/callbackery/workflows/Unit%20Tests/badge.svg?branch=master)
-[![Coverage Status](https://coveralls.io/repos/oetiker/callbackery/badge.svg?branch=master&service=github)](https://coveralls.io/github/oetiker/callbackery?branch=master)
+[![CI](https://github.com/oetiker/callbackery/actions/workflows/ci.yml/badge.svg)](https://github.com/oetiker/callbackery/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/oetiker/callbackery)](https://github.com/oetiker/callbackery/releases/latest)
 
-CallBackery is a perl library for writing CRUD style single page web
-applications with a desktopish look and feel.  For many applications, all
-you have todo is write a few lines of perl code and all the rest is taken
-care of by CallBackery.
+CallBackery is a Perl framework for CRUD style single page web applications
+with a desktop-like look. The backend runs on Mojolicious, the browser side
+is a qooxdoo application. An application describes its forms, tables, cards
+and actions as Perl plugins; CallBackery provides the login, the user and
+rights management, the configuration file, translations, configuration
+backups and the browser interface that renders the plugins.
 
-To get you started, have a look at the CallBackery sample application. It is contained
-in the Mojolicious::Command::Author::generate::automake_app package.
+![The user manager of a CallBackery application](docs/screenshot.png)
 
-Quickstart
-----------
+Install
+-------
 
-Follow the instructions in <https://github.com/oposs/mojolicious-automake>
+```sh
+cpanm CallBackery
+```
 
-Finally lets generate the CallBackery sample application.
+The tests that cpanm runs during the install need Text::QRCode, which builds
+against the libqrencode headers (`libqrencode-dev` on Debian and Ubuntu).
 
-```console
-mkdir -p ~/src
-cd ~/src
+Start an application
+--------------------
+
+The generator for a new application is part of
+[mojolicious-automake](https://github.com/oposs/mojolicious-automake):
+
+```sh
+cpanm Mojolicious::Command::Author::generate::automake_app
 mojo generate callbackery_app CbDemo
 cd cb-demo
 ```
 
-Et voilà, you are looking at your first CallBackery app. To get the
-sample application up and running, follow the instructions in the
-README you find in the `cb_demo` directory.
+The README in the new directory explains how to build and run it.
 
-Developing / Contributing
--------------------------
+Development
+-----------
 
-- Fork this repo (Using the github UI: https://github.com/oetiker/callbackery -> "Fork" in the top-right corner)
-- Clone your repo (In your fork, push "Clone or Download" and use the URL there for you `git clone` command)
-- Make a branch (You will PR that branch, later)
-
-Generate the demo app from your checkout
-```console
-cd ~/checkouts/callbackery
-perl Makefile.pl
-cd
-mkdir -p src
-cd src
-perl -I../thirdparty/lib/perl5 -Ilib ~/checkouts/callbackery/thirdparty/bin/mojo generate callbackery_app CbDemo
+```sh
+perl Makefile.PL
+make thirdparty
+make test
 ```
-Now, proceed with the README in `~/src/cb-demo`
 
-To create a PR, commit your changes, push them to your github repo, and use the github UI to create the PR to `https://github.com/oetiker/callbackery`.
-Chances for a merge are improved if you explain in some detail what your changes are and what they achieve.
+`make thirdparty` installs the dependencies, also Text::QRCode, into
+`thirdparty/`.
 
+The browser tests in `e2e/` compile a small test application, start it and log
+in with Playwright. They need Node.js and pnpm:
 
-Enjoy
+```sh
+make e2e
+```
 
-Tobi Oetiker <tobi@oetiker.ch>
+Pull requests go to https://github.com/oetiker/callbackery. Each one adds an
+entry under `## [Unreleased]` in CHANGES.md.
+
+License
+-------
+
+GNU General Public License v3 or later. See LICENSE.

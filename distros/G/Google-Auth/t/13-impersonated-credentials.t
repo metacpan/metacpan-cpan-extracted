@@ -16,8 +16,7 @@ use strict;
 use warnings;
 
 use Test::More;
-use Test::LWP::UserAgent;
-use HTTP::Response;
+require './t/lib/MockUA.pm';
 use JSON::PP;
 
 BEGIN {
@@ -26,7 +25,7 @@ BEGIN {
 }
 
 subtest 'Impersonated Credentials Loading and Token Exchange' => sub {
-  my $mock_ua = Test::LWP::UserAgent->new();
+  my $mock_ua = MockUA->new();
 
   package MockSource;
   use Moo;
@@ -59,7 +58,7 @@ subtest 'Impersonated Credentials Loading and Token Exchange' => sub {
         && $request->header('Authorization') eq 'Bearer mock-source-token'
         && $request->header('Content-Type') eq 'application/json';
     },
-    HTTP::Response->new(
+    MockResponse->new(
       200, 'OK',
       ['Content-Type' => 'application/json'],
       encode_json({
@@ -178,7 +177,7 @@ qr/carries security violation|Service account impersonation failed with status 4
 };
 
 subtest 'Impersonation HTTP Exchange Failure' => sub {
-  my $mock_ua      = Test::LWP::UserAgent->new();
+  my $mock_ua      = MockUA->new();
   my $source_creds = MockSource->new();
 
   my $creds = Google::Auth::ImpersonatedServiceAccountCredentials->new(
@@ -195,7 +194,7 @@ subtest 'Impersonation HTTP Exchange Failure' => sub {
       return $request->url eq
 'https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/test-sa@google.com:generateAccessToken';
     },
-    HTTP::Response->new(
+    MockResponse->new(
       403,
       'Forbidden',
       ['Content-Type' => 'application/json'],

@@ -1,0 +1,34 @@
+Changes
+LICENSE
+Makefile.PL
+MANIFEST
+MANIFEST.SKIP
+README.md
+TESTING.md
+XCB.xs
+examples/async.pl
+examples/screen.pl
+examples/watch-properties.pl
+lib/PXDE/XCB.pm
+maint/check-runtime-only.sh
+maint/ci-container.sh
+maint/test-dist.sh
+t/00-load.t
+t/01-vendor.t
+t/10-connection.t
+t/20-protocol.t
+t/30-events.t
+t/Server.pm
+t/event-fixture.c
+vendor/COPYING.libxcb
+vendor/COPYING.xcb-proto
+vendor/COPYING.xproto
+vendor/README.md
+vendor/xcb/xcb.h
+vendor/xcb/xcbext.h
+vendor/xcb/xproto.h
+xt/stress.pl
+xt/teardown-exceptions.t
+SECURITY.md
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

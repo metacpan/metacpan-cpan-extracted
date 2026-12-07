@@ -1,0 +1,39 @@
+---
+abstract: 'Event-driven X11 desktop integration for PXDE'
+author:
+  - 'Joshua S. Day'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  Test::More: '0'
+configure_requires:
+  ExtUtils::MakeMaker: '0'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015'
+license: mit
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: PXDE-X11
+no_index:
+  directory:
+    - t
+    - inc
+  package:
+    - PXDE::X11::IPC
+    - PXDE::X11::Worker
+provides:
+  PXDE::X11:
+    file: lib/PXDE/X11.pm
+    version: '0.004'
+  PXDE::X11::Client:
+    file: lib/PXDE/X11/Client.pm
+    version: '0.004'
+requires:
+  Linux::Event: '0.120'
+  PXDE::XCB: '0.001'
+  perl: '5.036'
+resources:
+  bugtracker: https://github.com/haxmeister/perl-PXDE-X11/issues
+  repository: https://github.com/haxmeister/perl-PXDE-X11.git
+version: '0.004'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

@@ -1,11 +1,11 @@
 use strict;
 use warnings;
-package JSON::Schema::Modern; # git description: v0.653-7-g79ba092a
+package JSON::Schema::Modern; # git description: v0.654-9-g16f9a8eb
 # vim: set ts=8 sts=2 sw=2 tw=100 et :
 # ABSTRACT: Validate data against a schema using a JSON Schema
 # KEYWORDS: JSON Schema validator data validation structure specification
 
-our $VERSION = '0.654';
+our $VERSION = '0.655';
 
 use 5.020;  # for fc, unicode_strings features
 use Moo;
@@ -78,11 +78,6 @@ has max_depth => (
   isa => Int,
   default => 50,
 );
-
-sub max_traversal_depth ($self) {
-  carp 'max_traversal_depth is deprecated and could be removed anytime after 2026-05-09; use max_depth instead';
-  $self->max_depth;
-}
 
 has validate_formats => (
   is => 'ro',
@@ -545,6 +540,19 @@ sub get_document ($self, $uri_reference) {
   return $schema_info->{document};
 }
 
+sub remove_resource ($self, $canonical_uri, $options = {}) {
+  my $resource = $self->_get_resource($canonical_uri);
+  return 0 if not $resource;
+
+  my @matching_uris =
+    $options->{entire_document}
+      ? grep $self->{_resource_index}{$_}{document} == $resource->{document}, keys $self->{_resource_index}->%*
+      : $canonical_uri;
+
+  delete $self->{_resource_index}->@{@matching_uris};
+  return scalar @matching_uris;
+}
+
 # defined lower down:
 # sub add_media_type ($self, $media_type, $sub) { ... }
 # sub get_media_type ($self, $media_type) { ... }
@@ -878,7 +886,7 @@ has _resource_index => (
 );
 
 sub _get_resource {
-  die 'bad resource: ', $_[1] if $_[1] =~ /#/;
+  croak 'bad resource: ', $_[1] if $_[1] =~ /#/;
   ($_[0]->{_resource_index}//{})->{$_[1]}
 }
 
@@ -1307,7 +1315,7 @@ JSON::Schema::Modern - Validate data against a schema using a JSON Schema
 
 =head1 VERSION
 
-version 0.654
+version 0.655
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.
@@ -1384,8 +1392,6 @@ C<unevaluatedItems> and C<unevaluatedProperties> keywords: the validation result
 only some errors will be omitted from the result.
 
 Defaults to true when C<output_format> is C<flag>, and false otherwise.
-
-=for Pod::Coverage max_traversal_depth
 
 =head2 max_depth
 
@@ -1943,6 +1949,15 @@ cached).
 
 Note: this _does not download a document from the network_. It only fetches the document from the
 internal cache in the C<JSON::Schema::Modern> object.
+
+=head2 remove_resource
+
+  my $removed_count = $js->remove_resource('https://example.com/my_schema', { entire_document => 1 });
+
+Removes a single entry from the resource index, or all resources from the containing document if
+C<entire_document => 1> is passed in the options hashref.
+
+Returns the number of resources removed.
 
 =head1 CACHING
 

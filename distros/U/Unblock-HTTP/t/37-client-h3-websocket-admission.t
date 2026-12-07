@@ -3,8 +3,8 @@ use warnings;
 use Test::More;
 
 BEGIN {
-    eval { require Unblock::WebSocket::Handshake; 1 }
-        or plan skip_all => 'Unblock::WebSocket handshake is required';
+    eval { require Unblock::WebSocket::Handshake; Unblock::WebSocket::Handshake->VERSION('0.02'); 1 }
+        or plan skip_all => 'Unblock::WebSocket 0.02 or newer handshake is required';
 }
 use Unblock::HTTP::Client;
 

@@ -20,6 +20,7 @@ t/Cases.t
 t/Create.t
 t/Write.t
 t/Trailing.t
+t/Unterminated.t
 t/cases/cr.json
 t/cases/cr.vcf
 t/cases/wp-v3.vcf

@@ -66,12 +66,15 @@ has transport => (
 
 sub _build_transport {
   my ($self) = @_;
-  if ( $self->can('ua')
-    && defined $self->ua
-    && eval { $self->ua->isa('LWP::UserAgent') })
-  {
-    require Google::Cloud::Transport::Adapter::LWP;
-    return Google::Cloud::Transport::Adapter::LWP->new(user_agent => $self->ua);
+  if ($self->can('ua') && defined $self->ua) {
+    if (eval { $self->ua->can('_is_google_transport') }) {
+      return $self->ua;
+    }
+    if (eval { $self->ua->isa('LWP::UserAgent') }) {
+      require Google::Cloud::Transport::Adapter::LWP;
+      return Google::Cloud::Transport::Adapter::LWP->new(
+        user_agent => $self->ua);
+    }
   }
   require Google::Cloud::Transport::Adapter::HTTPTiny;
   return Google::Cloud::Transport::Adapter::HTTPTiny->new();
@@ -316,6 +319,6 @@ C.J. Collier E<lt>cjac@google.comE<gt>
 
 Copyright (c) 2026 Google LLC and contributors.
 
-Licensed under the Apache License, Version 2.0.
+This library is free software; you can redistribute it and/or modify it under the same terms as Perl itself.
 
 =cut

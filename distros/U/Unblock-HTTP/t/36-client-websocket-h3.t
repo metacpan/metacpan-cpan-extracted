@@ -8,12 +8,23 @@ use Time::HiRes qw(time);
 
 BEGIN {
     eval {
+        require Net::QUIC;
+        Net::QUIC->VERSION('0.06');
+        require Unblock::HTTP::_EngineFactory;
+        Unblock::HTTP::_EngineFactory->load_engine('Client', 'h3');
+        Unblock::HTTP::_EngineFactory->load_engine('Server', 'h3');
+        require Unblock::WebSocket::Handshake;
+        Unblock::WebSocket::Handshake->VERSION('0.02');
+        require Unblock::WebSocket::Client;
+        Unblock::WebSocket::Client->VERSION('0.02');
+        require Unblock::WebSocket::Server;
+        Unblock::WebSocket::Server->VERSION('0.02');
         require Net::QUIC::Driver;
         require Unblock::HTTP3::Client;
         require Unblock::WebSocket::Client;
         require Unblock::WebSocket::Handshake;
         1;
-    } or plan skip_all => 'Net::QUIC, HTTP3 and WebSocket are required';
+    } or plan skip_all => 'Net::QUIC 0.06, HTTP3 0.14 and WebSocket 0.02 or newer required';
 }
 use Unblock::HTTP::Server;
 use Unblock::HTTP::Client;

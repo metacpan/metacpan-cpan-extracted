@@ -1,0 +1,28 @@
+---
+abstract: 'DBI table-mapped predicates for Logic::Relational'
+author:
+  - 'Matt Johnson <mjohnson@affectivesilicon.com>'
+build_requires:
+  DBD::SQLite: '1.50'
+  ExtUtils::MakeMaker: '0'
+  JSON::PP: '0'
+  Test2::V0: '0.000155'
+configure_requires:
+  ExtUtils::MakeMaker: '0'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+license: gpl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Logic-Relational-DBI
+no_index:
+  directory:
+    - t
+    - inc
+requires:
+  DBI: '1.600'
+  Logic::Relational: '0.10'
+  perl: '5.038000'
+version: '0.01'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

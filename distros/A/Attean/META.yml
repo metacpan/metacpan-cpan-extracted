@@ -31,7 +31,6 @@ no_index:
 requires:
   Algorithm::Combinatorics: 0
   DateTime::Format::W3CDTF: 0
-  Devel::STDERR::Indent: 0
   Exporter::Tiny: 1
   File::Slurp: 0
   HTTP::Negotiate: 0
@@ -68,4 +67,4 @@ resources:
   homepage: https://metacpan.org/release/Attean
   license: http://dev.perl.org/licenses/
   repository: https://github.com/kasei/attean/
-version: '0.041'
+version: 0.041_01

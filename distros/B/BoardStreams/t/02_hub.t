@@ -701,6 +701,51 @@ subtest 'the hub uses no more database connections at a time than max_connection
     }
 };
 
+subtest 'an update whose callback is async' => sub {
+    my ($hub, $hub2) = ($t->app->boardstreams, $t2->app->boardstreams);
+    my $channel = 'counter:async';
+    my (@order, $seq, $seq2);
+
+    my $first = $hub->update($channel, async sub ($u) {
+        push @order, 'first starts';
+        await Mojo::Promise->timer(0.3);
+        $u->state->{n} += 1;
+        $u->emit(added => { by => 1 });
+        push @order, 'first ends';
+    })->then(sub { $seq = shift });
+    my $second = Mojo::Promise->timer(0.1)->then(sub {
+        $hub2->update($channel, sub ($u) {
+            push @order, 'second sees ' . $u->state->{n};
+            $u->state->{n} += 10;
+        });
+    })->then(sub { $seq2 = shift });
+    Mojo::Promise->all($first, $second)->wait;
+
+    is_deeply \@order, ['first starts', 'first ends', 'second sees 1'],
+        'what the callback does after waiting is part of the update, and other updates of the channel wait for it';
+    is_deeply [$seq, $seq2], [1, 2], 'each update resolves with its sequence number';
+
+    my $row = $admin->db->query("select diff, events from $schema.bs_event where channel = ? and seq = 1", $channel)
+        ->expand->hash;
+    is_deeply $row, { diff => { o => { n => { v => 1 } } }, events => [{ name => 'added', payload => { by => 1 } }] },
+        'the state change and the event made after waiting are stored';
+
+    my $err;
+    $hub->update($channel, async sub ($u) {
+        $u->state->{n} += 100;
+        $u->emit(added => { by => 100 });
+        await Mojo::Promise->timer(0.05);
+        die "changed my mind\n";
+    })->catch(sub { $err = shift })->wait;
+    is $err, "changed my mind\n", 'the update fails as its callback does';
+
+    my $snap;
+    $hub2->update($channel, sub ($u) { $u->state->{n} += 1000 })
+        ->then(sub { $hub2->snapshot($channel) })->then(sub { $snap = shift })->wait;
+    is_deeply $snap, { seq => 3, state => { n => 1011, log => [] } },
+        '...leaving nothing behind, and the channel free for the next update';
+};
+
 subtest 'deleting a channel' => sub {
     my ($near, $far, $other) = (Test::Mojo->new($t->app), Test::Mojo->new($t2->app), Test::Mojo->new($t->app));
     my $hub = $t->app->boardstreams;

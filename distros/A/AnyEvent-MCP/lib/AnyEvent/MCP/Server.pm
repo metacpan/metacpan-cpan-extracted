@@ -80,6 +80,9 @@ a conflicting tool name is an error.
 =item capabilities => { %capabilities }
 
 Advertised server capabilities, defaulting to C<{ tools =E<gt> {} }>.
+The old C<events> capability is added for registered event definitions or an
+C<on_events_list> callback. The Beta Events extension can be advertised
+explicitly in C<extensions>; it is omitted from legacy initialization.
 Declaring a capability does not implement it.
 
 =item versions => [$version...]
@@ -168,7 +171,6 @@ use common::sense;
 use AnyEvent::MCP ();
 use AnyEvent::MCP::Server::Request ();
 use AnyEvent ();
-use JSON::XS ();
 use Scalar::Util qw(weaken);
 
 our @ISA = qw(AnyEvent::MCP::Base);
@@ -183,6 +185,10 @@ sub new {
       versions     => [qw(2026-07-28 2025-11-25 2025-06-18 2025-03-26)],
       @_,
    );
+
+   if ($self->{on_events_list} || grep @{$_->event_list}, @{$self->{toolsets}}) {
+      $self->{capabilities} = { %{$self->{capabilities}}, events => {} };
+   }
 
    $self->{instructions} = AnyEvent::MCP::_clean_text $self->{instructions}
       if exists $self->{instructions};
@@ -234,8 +240,8 @@ sub _rpc_error {
 sub json_rpc {
    my ($self, $json, $reply, @context) = @_;
 
-   my $send = sub { $reply->(defined $_[0] ? JSON::XS::encode_json $_[0] : undef) };
-   my $message = eval { JSON::XS::decode_json $json };
+   my $send = sub { $reply->(defined $_[0] ? AnyEvent::MCP::encode_json $_[0] : undef) };
+   my $message = eval { AnyEvent::MCP::decode_json $json };
 
    return $self->_rpc_error ($send, undef, -32700, "Parse error")
       if $@;
@@ -356,7 +362,7 @@ sub rpc {
 
          if ($req->{protocol_version} ge "2026") {
             $result = {
-               ($req->{method} =~ /\A(?:server\/discover|tools\/list|prompts\/list|resources\/(?:list|templates\/list|read))\z/
+               ($req->{method} =~ /\A(?:server\/discover|tools\/list|events\/list|prompts\/list|resources\/(?:list|templates\/list|read))\z/
                   ? (ttlMs => 0, cacheScope => "private") : ()),
                resultType => "complete",
                %$result,
@@ -405,6 +411,16 @@ sub rpc {
    }
 
    $req->{_reply} = $reply;
+
+   if ($method =~ m{\Aevents/(?:subscribe|unsubscribe)\z}) {
+      unless (defined $params->{name} && !ref $params->{name} && length $params->{name}
+         && (!exists $params->{arguments} || ref $params->{arguments} eq "HASH")) {
+         $req->rpc_error (-32602, "Invalid event arguments");
+         return $req
+      }
+      $req->{event} = $params->{name};
+      $req->{args} = exists $params->{arguments} ? $params->{arguments} : {};
+   }
 
    $self->_dispatch ($req);
 
@@ -455,7 +471,7 @@ sub _dispatch {
 }
 
 sub _reject {
-   my ($self, $req, $reply, $code, $message) = @_;
+   my ($self, $req, $reply, $code, $message, $data) = @_;
 
    $req->{finished} = 1;
    my $key = $req->{id};
@@ -463,7 +479,7 @@ sub _reject {
    delete $req->{progress_timer};
    delete @$req{qw(on_reply on_notify on_cancel _reply)};
 
-   $self->_rpc_error ($reply, $req->{id}, $code, $message)
+   $self->_rpc_error ($reply, $req->{id}, $code, $message, $data)
 }
 
 sub dispatch {
@@ -476,10 +492,17 @@ sub dispatch {
       $req->{peer}{client_info} = $req->{params}{clientInfo};
       $req->{peer}{client_capabilities} = $req->{params}{capabilities};
 
+      my %capabilities = %{$self->{capabilities}};
+      if (ref $capabilities{extensions} eq "HASH" && exists $capabilities{extensions}{"io.modelcontextprotocol/events"}) {
+         $capabilities{extensions} = { %{$capabilities{extensions}} };
+         delete $capabilities{extensions}{"io.modelcontextprotocol/events"};
+         delete $capabilities{extensions} unless keys %{$capabilities{extensions}};
+      }
+
       my $result = {
          protocolVersion => $req->{protocol_version},
          serverInfo      => $self->{server_info},
-         capabilities    => $self->{capabilities},
+         capabilities    => \%capabilities,
       };
       $result->{instructions} = $self->{instructions} if length $self->{instructions};
 
@@ -515,6 +538,24 @@ sub dispatch {
          } else {
             $self->_reject ($req, $req->{_reply}, -32602, "Unknown tool '$req->{tool}'");
          }
+      }
+
+   } elsif ($method eq "events/list" && exists $self->{capabilities}{events}) {
+      if ($self->{on_events_list}) {
+         $self->event (events_list => $req);
+      } else {
+         $req->reply ({ events => [map @{$_->event_list}, @{$self->{toolsets}}] });
+      }
+
+   } elsif ($method =~ m{\Aevents/(subscribe|unsubscribe)\z} && exists $self->{capabilities}{events}) {
+      my $hook = "events_$1";
+      if ($self->{"on_$hook"}) {
+         $self->event ($hook => $req);
+      } else {
+         my ($toolset) = grep exists $_->{event_types}{$req->{event}}, @{$self->{toolsets}};
+         return $req->rpc_error ($req->event_profile eq "beta" ? -32023 : -32011, "Unknown event", { kind => "event" })
+            unless $toolset;
+         $toolset->event_call ($req);
       }
 
    } else {

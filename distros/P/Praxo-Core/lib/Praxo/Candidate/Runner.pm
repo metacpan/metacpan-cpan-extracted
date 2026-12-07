@@ -1,0 +1,353 @@
+package Praxo::Candidate::Runner;
+
+use strict;
+use warnings;
+use Scalar::Util qw(blessed);
+use Praxo::Agent ();
+use Praxo::Models ();
+use Praxo::Errors ();
+use Praxo::Json ();
+use Praxo::Candidate::Options ();
+use Praxo::Candidate::Errors ();
+use Praxo::Candidate::Tools ();
+
+my $run_sequence = 0;
+
+sub new {
+    my ($class, $options) = @_;
+    return bless { options => $options }, $class;
+}
+
+sub run {
+    my ($self, $session, $prompt) = @_;
+    my $effective = Praxo::Candidate::Boundary::call('run.validate', sub {
+        return _snapshot($self->{options});
+    });
+    return _execute($effective, $session, $prompt);
+}
+
+sub _snapshot {
+    my ($source) = @_;
+    Praxo::Errors::praxo_error('AGENT_INVALID_OPTIONS', 'candidate options required')
+        unless blessed($source) && $source->isa('Praxo::Candidate::Options');
+    Praxo::Errors::praxo_error('AGENT_MODEL_REQUIRED', 'model required')
+        unless defined $source->{model};
+    for my $flag (qw(allow_no_policy allow_all_tools)) {
+        my $value = $source->{$flag};
+        Praxo::Errors::praxo_error('AGENT_INVALID_OPTIONS', 'opt-out must be boolean')
+            unless defined($value) && !ref($value) && ($value eq '0' || $value eq '1');
+    }
+    if (!defined($source->{policy})
+        && (!$source->{allow_no_policy} || $source->{require_policy})) {
+        Praxo::Errors::praxo_error('AGENT_POLICY_REQUIRED', 'policy required');
+    }
+    my $scope = $source->{allowed_tools};
+    if (!defined($scope)
+        && (!$source->{allow_all_tools} || $source->{require_tool_scope})) {
+        Praxo::Errors::praxo_error('AGENT_TOOL_SCOPE_REQUIRED', 'scope required');
+    }
+    if ($source->{allow_all_tools} && defined($scope)) {
+        Praxo::Errors::praxo_error('AGENT_INVALID_OPTIONS',
+            'scope conflicts with all-tools opt-out');
+    }
+    if (defined $scope) {
+        my $valid = ref($scope) eq 'ARRAY'
+            && !grep { !defined($_) || ref($_) || $_ eq '' } @$scope;
+        Praxo::Errors::praxo_error('AGENT_INVALID_OPTIONS',
+            'scope must contain tool names') unless $valid;
+    }
+    my $registry = $source->{tools};
+    my @names;
+    if (defined $scope) {
+        @names = @{ _copy($scope) };
+    } elsif ($registry) {
+        @names = sort keys %{ $registry->{tools} // {} };
+    }
+    my %effective = %$source;
+    $effective{system_prompt} = _copy($source->{system_prompt});
+    $effective{tool_choice} = _copy($source->{tool_choice});
+    $effective{interrupt_on} = _copy($source->{interrupt_on});
+    $effective{allowed_tools} = \@names;
+    $effective{allow_no_policy} = $source->{allow_no_policy} ? 1 : 0;
+    $effective{allow_all_tools} = $source->{allow_all_tools} ? 1 : 0;
+    $effective{middleware} = [
+        map { _wrap_middleware($_) } @{ $source->{middleware} // [] }
+    ];
+    $effective{model_middleware} = [ @{ $source->{model_middleware} // [] } ];
+    if ($source->{on_tool_result}) {
+        my $handler = $source->{on_tool_result};
+        $effective{on_tool_result} = sub {
+            my @arguments = @_;
+            return Praxo::Candidate::Boundary::call('hook.invoke', sub {
+                return $handler->(@arguments);
+            });
+        };
+    }
+    my $context = $source->{context};
+    if (blessed($context)
+        && $context->isa('Praxo::Runtime::ContextBudget')) {
+        $effective{context} = bless {
+            maxTokens => $context->{maxTokens},
+            keepRecent => $context->{keepRecent},
+        }, ref($context);
+    }
+    if ($registry) {
+        my $all = $registry->{tools} // {};
+        my %tools;
+        for my $name (@names) {
+            $tools{$name} = $all->{$name} if exists $all->{$name};
+        }
+        my %allowed = map { $_ => 1 } @names;
+        my @specs = grep { $allowed{ $_->{name} } } @{ $registry->specs };
+        $effective{tools} = Praxo::Candidate::RegistrySnapshot->new(\%tools, \@specs);
+    } else {
+        $effective{tools} = Praxo::Candidate::RegistrySnapshot->new({}, []);
+    }
+    return bless \%effective, 'Praxo::Candidate::Options';
+}
+
+sub _wrap_middleware {
+    my ($middleware) = @_;
+    my %handlers;
+    if (ref($middleware) eq 'HASH') {
+        for my $name (qw(before_run before_tool after_run)) {
+            $handlers{$name} = $middleware->{$name}
+                if ref($middleware->{$name}) eq 'CODE';
+        }
+        return \%handlers;
+    }
+    if (blessed($middleware)) {
+        for my $name (qw(before_run before_tool after_run)) {
+            if ($middleware->can($name)) {
+                $handlers{$name} = sub { return $middleware->$name(@_); };
+            }
+        }
+    }
+    return \%handlers;
+}
+
+sub _execute {
+    my ($options, $session, $prompt) = @_;
+    my $max_steps = ($options->{max_steps} // 0) > 0 ? $options->{max_steps} : 8;
+    my $run_id = 'run-' . time() . '-' . (++$run_sequence);
+    my @messages = @{ $session->{messages} // [] };
+    if (length($options->{system_prompt} // '')) {
+        unshift @messages, Praxo::Models::message_text(
+            Praxo::Models::SYSTEM, $options->{system_prompt},
+        );
+    }
+    push @messages, Praxo::Models::message_text(Praxo::Models::USER, $prompt // '');
+    my $usage = Praxo::Models::usage();
+    my $step = 0;
+    my $result;
+    my @entered;
+    my $after_run_invoked = 0;
+    my $committed = 0;
+    my $before_ok = eval {
+        _before_run($options, \@entered, $run_id, $prompt);
+        1;
+    };
+    if (!$before_ok) {
+        my $error = $@;
+        my $classified = Praxo::Candidate::Boundary::classify($error, 'run.execute');
+        eval {
+            _after_run($options, \@entered, undef, $error);
+            1;
+        };
+        die $classified;
+    }
+    my $ok = eval {
+        Praxo::Candidate::Tools::_emit(
+            $options, 'run.started', $session->{id}, $run_id,
+        );
+        for $step (1 .. $max_steps) {
+            Praxo::Candidate::Tools::_check_cancelled($options);
+            Praxo::Candidate::Tools::_authorize($options, Praxo::Models::action(
+                kind => 'model.generate', session_id => $session->{id},
+            ));
+            if ($options->{context}) {
+                my ($compacted, $context_ok) = $options->{context}->compact(\@messages);
+                Praxo::Errors::praxo_error('AGENT_CONTEXT_BUDGET', 'context budget')
+                    unless $context_ok;
+                @messages = @$compacted;
+            }
+            my $request = Praxo::Models::request(
+                messages => \@messages,
+                tools => $options->{tools} ? $options->{tools}->specs() : [],
+                tool_choice => $options->{tool_choice},
+            );
+            my $response = _generate($options, $request);
+            Praxo::Candidate::Tools::_check_cancelled($options);
+            $usage = Praxo::Models::usage_plus($usage, $response->{usage} // {});
+            my $total = ($usage->{inputTokens} // 0) + ($usage->{outputTokens} // 0);
+            Praxo::Errors::praxo_error('AGENT_MAX_TOKENS', 'token budget')
+                if ($options->{max_tokens} // 0) > 0 && $total > $options->{max_tokens};
+            my $message = $response->{message};
+            my $calls = $message->{toolCalls} // [];
+            if (!@$calls) {
+                $result = Praxo::Models::run_result(
+                    run_id => $run_id,
+                    output => $message->{content} // '',
+                    steps => $step,
+                    usage => $usage,
+                );
+                my $cleanup_error = _after_run($options, \@entered, $result, undef);
+                $after_run_invoked = 1;
+                die $cleanup_error if $cleanup_error;
+                Praxo::Candidate::Tools::_check_cancelled($options);
+                $committed = 1;
+                Praxo::Candidate::Tools::_emit(
+                    $options, 'run.completed', $session->{id}, $run_id,
+                );
+                return $result;
+            }
+            my ($effective_calls, $tool_messages) =
+                Praxo::Candidate::Tools::invoke(
+                    $options, $calls, $run_id, $session->{id},
+                );
+            push @messages, Praxo::Models::message(
+                role => $message->{role},
+                content => $message->{content},
+                content_blocks => $message->{contentBlocks},
+                tool_calls => $effective_calls,
+                tool_id => $message->{toolId},
+            );
+            push @messages, @$tool_messages;
+        }
+        Praxo::Errors::praxo_error('AGENT_MAX_STEPS', 'maximum steps');
+        1;
+    };
+    if (!$ok) {
+        my $error = $@;
+        my $classified = Praxo::Candidate::Boundary::classify($error, 'run.execute');
+        if (!$after_run_invoked) {
+            eval {
+                _after_run($options, \@entered, undef, $error);
+                1;
+            };
+            $after_run_invoked = 1;
+        }
+        if (!$committed) {
+            eval {
+                Praxo::Candidate::Tools::_emit(
+                    $options, 'run.failed', $session->{id}, $run_id,
+                    $classified->projection,
+                );
+                1;
+            };
+        }
+        die $classified;
+    }
+    return $result;
+}
+
+sub _before_run {
+    my ($options, $entered, $run_id, $prompt) = @_;
+    my $state = { run_id => $run_id, prompt => $prompt };
+    for my $middleware (@{ $options->{middleware} // [] }) {
+        push @$entered, $middleware;
+        next unless $middleware->{before_run};
+        Praxo::Candidate::Boundary::call('middleware.invoke', sub {
+            return $middleware->{before_run}->($state);
+        });
+    }
+}
+
+sub _after_run {
+    my ($options, $entered, $result, $error) = @_;
+    my $first_error;
+    for my $middleware (@$entered) {
+        next unless $middleware->{after_run};
+        my $ok = eval {
+            Praxo::Candidate::Boundary::call('middleware.invoke', sub {
+                return $middleware->{after_run}->($result, $error);
+            });
+            1;
+        };
+        $first_error //= $@ unless $ok;
+    }
+    return $first_error;
+}
+
+sub _generate {
+    my ($options, $request) = @_;
+    my $model = $options->{model};
+    my $base;
+    if (defined $options->{on_delta}) {
+        $base = sub {
+            my ($req) = @_;
+            return Praxo::Candidate::Boundary::call('model.stream', sub {
+                Praxo::Errors::praxo_error('MODEL_OPERATION_UNSUPPORTED',
+                    'streaming unsupported')
+                    unless $model->can('generate_stream');
+                my $handler = $options->{on_delta};
+                my $wrapped = sub {
+                    my ($delta) = @_;
+                    Praxo::Candidate::Boundary::call('stream.deliver', sub {
+                        $handler->($delta);
+                    });
+                };
+                return _validate_response($model->generate_stream($req, $wrapped));
+            });
+        };
+    } else {
+        $base = sub {
+            my ($req) = @_;
+            return Praxo::Candidate::Boundary::call('model.generate', sub {
+                return _validate_response($model->generate($req));
+            });
+        };
+    }
+    my $handler = $base;
+    my @middleware = @{ $options->{model_middleware} // [] };
+    for my $factory (reverse @middleware) {
+        $handler = Praxo::Candidate::Boundary::call('middleware.invoke', sub {
+            return $factory->($handler);
+        });
+    }
+    return Praxo::Candidate::Boundary::call('middleware.invoke', sub {
+        return $handler->($request);
+    });
+}
+
+sub _validate_response {
+    my ($response) = @_;
+    Praxo::Errors::praxo_error('MODEL_RESPONSE', 'invalid model response')
+        unless ref($response) eq 'HASH' && ref($response->{message}) eq 'HASH';
+    return $response;
+}
+
+sub _copy {
+    my ($value) = @_;
+    return undef unless defined $value;
+    return '' . $value if !ref($value);
+    if (ref($value) eq 'ARRAY') {
+        return [ map { _copy($_) } @$value ];
+    }
+    if (ref($value) eq 'HASH') {
+        return { map { $_ => _copy($value->{$_}) } keys %$value };
+    }
+    return $value;
+}
+
+package Praxo::Candidate::RegistrySnapshot;
+
+use strict;
+use warnings;
+use Praxo::Errors ();
+
+sub new {
+    my ($class, $tools, $specs) = @_;
+    return bless { tools => $tools, specs => $specs }, $class;
+}
+
+sub get {
+    my ($self, $name) = @_;
+    Praxo::Errors::praxo_error('TOOL_NOT_FOUND', 'tool is not registered')
+        unless exists $self->{tools}{$name};
+    return $self->{tools}{$name};
+}
+
+sub specs { $_[0]->{specs} }
+
+1;

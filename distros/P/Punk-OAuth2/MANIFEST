@@ -55,6 +55,8 @@ t/52-oidc-auth.t
 t/53-logout.t
 t/54-device.t
 t/55-device-wire.t
+t/56-cold-provider.t
+t/57-worker-login.t
 t/lib/MemStore.pm
 t/lib/MockIdP.pm
 t/lib/POSpawn.pm

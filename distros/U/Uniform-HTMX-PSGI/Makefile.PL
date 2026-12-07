@@ -2,12 +2,14 @@ use strict;
 use warnings;
 use ExtUtils::MakeMaker;
 
+my $VERSION = MM->parse_version('lib/Uniform/HTMX/PSGI.pm');
+
 WriteMakefile(
     NAME             => 'Uniform::HTMX::PSGI',
     AUTHOR           => 'Joshua S. Day <HAX@cpan.org>',
     VERSION_FROM     => 'lib/Uniform/HTMX/PSGI.pm',
     ABSTRACT_FROM    => 'lib/Uniform/HTMX/PSGI.pm',
-    LICENSE          => 'artistic_2',
+    LICENSE          => 'mit',
     MIN_PERL_VERSION => '5.010000',
 
     # Downstream dependencies enforce your version 1.01 baseline core first
@@ -23,6 +25,12 @@ WriteMakefile(
     # Meta documentation structural links for repository discovery
     META_MERGE => {
         'meta-spec' => { version => 2 },
+        provides => {
+            'Uniform::HTMX::PSGI' => {
+                file    => 'lib/Uniform/HTMX/PSGI.pm',
+                version => $VERSION,
+            },
+        },
         resources   => {
             repository => {
                 type => 'git',

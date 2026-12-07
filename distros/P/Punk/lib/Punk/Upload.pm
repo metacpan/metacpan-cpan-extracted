@@ -6,7 +6,7 @@ use warnings;
 use Carp ();
 use Punk ();
 
-our $VERSION = '0.70';
+our $VERSION = '0.71';
 
 sub fh {
     my ($self) = @_;

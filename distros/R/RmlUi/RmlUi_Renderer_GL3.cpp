@@ -894,6 +894,17 @@ void RenderInterface_GL3::BeginFrame()
 	Gfx::CheckGLError("BeginFrame");
 }
 
+bool RenderInterface_GL3::ReadPixel(int x, int y, unsigned char* rgba)
+{
+    // Drain earlier errors so the read itself can be checked.
+    // Limit the drain in case the driver reports a lost context.
+    for (int i = 0; i < 16 && glGetError() != GL_NO_ERROR; ++i) {}
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    glReadBuffer(GL_BACK);
+    glReadPixels(x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    return glGetError() == GL_NO_ERROR;
+}
+
 void RenderInterface_GL3::EndFrame()
 {
 	const Gfx::FramebufferData& fb_active = render_layers.GetTopLayer();

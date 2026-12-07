@@ -16,8 +16,7 @@ use strict;
 use warnings;
 
 use Test::More;
-use Test::LWP::UserAgent;
-use HTTP::Response;
+require './t/lib/MockUA.pm';
 use JSON::PP;
 use File::Temp qw(tempfile);
 
@@ -26,7 +25,7 @@ BEGIN {
 }
 
 subtest 'Subject Token from File and STS Exchange' => sub {
-  my $mock_ua = Test::LWP::UserAgent->new();
+  my $mock_ua = MockUA->new();
 
   my ($fh, $temp_filename) = tempfile(UNLINK => 1);
   print $fh 'my-file-subject-token';
@@ -53,7 +52,7 @@ subtest 'Subject Token from File and STS Exchange' => sub {
         && $request->content =~ /subject_token=my-file-subject-token/
         && $request->content =~ /audience=.*my-provider/;
     },
-    HTTP::Response->new(
+    MockResponse->new(
       200, 'OK',
       ['Content-Type' => 'application/json'],
       encode_json({
@@ -70,7 +69,7 @@ subtest 'Subject Token from File and STS Exchange' => sub {
 };
 
 subtest 'Subject Token from URL and Impersonated Exchange' => sub {
-  my $mock_ua = Test::LWP::UserAgent->new();
+  my $mock_ua = MockUA->new();
 
   my $creds = Google::Auth::ExternalAccountCredentials->new(
     audience =>
@@ -99,7 +98,7 @@ subtest 'Subject Token from URL and Impersonated Exchange' => sub {
         'https://mock.googleapis.com/metadata/identity/oauth2/token'
         && $request->header('Metadata') eq 'true';
     },
-    HTTP::Response->new(
+    MockResponse->new(
       200, 'OK',
       ['Content-Type' => 'application/json'],
       encode_json({
@@ -112,7 +111,7 @@ subtest 'Subject Token from URL and Impersonated Exchange' => sub {
       return $request->url eq 'https://sts.googleapis.com/v1/token'
         && $request->content =~ /subject_token=url-subject-token/;
     },
-    HTTP::Response->new(
+    MockResponse->new(
       200, 'OK',
       ['Content-Type' => 'application/json'],
       encode_json({
@@ -127,7 +126,7 @@ subtest 'Subject Token from URL and Impersonated Exchange' => sub {
 'https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/target-sa@google.com:generateAccessToken'
         && $request->header('Authorization') eq 'Bearer mock-sts-google-token';
     },
-    HTTP::Response->new(
+    MockResponse->new(
       200, 'OK',
       ['Content-Type' => 'application/json'],
       encode_json({
@@ -349,7 +348,7 @@ subtest 'Initialization and Validation Errors' => sub {
 };
 
 subtest 'STS Exchange Failure' => sub {
-  my $mock_ua = Test::LWP::UserAgent->new();
+  my $mock_ua = MockUA->new();
   my ($fh, $temp_filename) = tempfile(UNLINK => 1);
   print $fh 'my-file-subject-token';
   close($fh);
@@ -370,7 +369,7 @@ subtest 'STS Exchange Failure' => sub {
       my ($request) = @_;
       return $request->url eq 'https://sts.googleapis.com/v1/token';
     },
-    HTTP::Response->new(
+    MockResponse->new(
       400,
       'Bad Request',
       ['Content-Type' => 'application/json'],

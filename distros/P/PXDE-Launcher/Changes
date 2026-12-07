@@ -1,0 +1,8 @@
+Revision history for PXDE-Launcher
+
+0.001  2026-12-06
+    - Initial desktop-entry launcher with category filters and search.
+    - Render PNG and SVG icons with RmlUi; reuse a native window.
+    - Watch desktop entry and icon changes; support bulk icon lookup.
+    - Add optional shared-service catalog, icon and launch requests.
+    - Include graphical tests and a runnable launcher example.

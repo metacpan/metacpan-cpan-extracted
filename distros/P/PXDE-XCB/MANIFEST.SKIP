@@ -1,0 +1,10 @@
+^\.git(?:/|$)
+^\.github/
+^\.gitignore$
+^blib/
+^Makefile(?:\.old)?$
+^MYMETA\.
+^XCB\.(?:c|o|bs|xsc)$
+^pm_to_blib$
+^PXDE-XCB-
+\.gc(?:da|no)$

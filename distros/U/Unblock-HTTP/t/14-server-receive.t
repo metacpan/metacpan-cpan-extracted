@@ -4,10 +4,16 @@ use Test::More;
 use Scalar::Util qw(refaddr);
 use Unblock::HTTP::Server;
 
-BEGIN {
-    eval { require Unblock::HTTP1::Client; require Unblock::HTTP2::Client; 1 }
-        or plan skip_all => 'real HTTP1 and HTTP2 engines are required';
-}
+use Unblock::HTTP::_EngineFactory;
+
+# HTTP1 is mandatory; an absent or outdated HTTP2 must not skip HTTP1.
+Unblock::HTTP::_EngineFactory->load_engine('Client', 'http/1.1');
+Unblock::HTTP::_EngineFactory->load_engine('Server', 'http/1.1');
+my $h2_available = eval {
+    Unblock::HTTP::_EngineFactory->load_engine('Client', 'h2');
+    Unblock::HTTP::_EngineFactory->load_engine('Server', 'h2');
+    1;
+};
 
 {
     package ReceiveTestHost;
@@ -18,6 +24,9 @@ BEGIN {
 }
 
 for my $protocol ('http/1.1', 'h2') {
+    SKIP: {
+    skip 'Unblock::HTTP2 0.13 or newer is required', 5
+        if $protocol eq 'h2' && !$h2_available;
     for my $mode ('buffered', 'stream', 'empty', 'overflow', 'cancel') {
         subtest "$protocol $mode" => sub {
             my (@events, $tx, $request, $received);
@@ -83,6 +92,7 @@ for my $protocol ('http/1.1', 'h2') {
                 is($ct->response->body, 'ok', 'response completed');
             }
         };
+    }
     }
 }
 

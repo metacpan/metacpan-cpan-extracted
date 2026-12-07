@@ -1,5 +1,7 @@
 #!/usr/bin/perl -w
 
+use strict;
+use warnings;
 use v5.10;
 use lib 'lib', '../lib'; # able to run prove in project dir and .t locally
 
@@ -14,7 +16,7 @@ use constant {
     vectors_datecode => [0, 2..5, 1000..1005, 32768, 65535, 4294967295],
 };
 
-use Test::More tests => (1 + 4*scalar(@{vectors_iso8601()}) + 2*scalar(@{vectors_datecode()}));
+use Test::More tests => (1 + 9*scalar(@{vectors_iso8601()}) + 5*scalar(@{vectors_datecode()}) - 1);
 
 use_ok('SIRTX::Datecode');
 
@@ -25,6 +27,16 @@ foreach my $iso8601 (@{vectors_iso8601()}) {
     cmp_ok($dc->datecode, '<', 65536);
     cmp_ok($dc->datecode, '>', 0);
     is($dc->iso8601, $iso8601);
+    if ($iso8601 =~ /Z\z/) {
+        ok( $dc->is_utc, 'is_utc');
+        ok(!$dc->is_floating, '!is_floating');
+    } else {
+        ok(!$dc->is_utc, '!is_utc');
+        ok( $dc->is_floating, 'is_floating');
+    }
+    ok($dc->eq($dc), 'equal (eq()) itself');
+    is($dc->cmp($dc), 0, 'equal (cmp()) itself');
+    is($dc->displayname, $iso8601, 'displayname is ISO-8601');
 }
 
 foreach my $datecode (@{vectors_datecode()}) {
@@ -32,6 +44,9 @@ foreach my $datecode (@{vectors_datecode()}) {
     note('Testing for: ', $datecode);
     isa_ok($dc, 'SIRTX::Datecode');
     is($dc->datecode, $datecode);
+    ok($dc->eq($dc), 'equal (eq()) itself');
+    is($dc->cmp($dc), 0, 'equal (cmp()) itself');
+    ok(defined($dc->displayname), 'has displayname') if $datecode > 1;
 }
 
 exit 0;

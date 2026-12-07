@@ -3,7 +3,7 @@ use v5.36;
 use strict;
 use warnings;
 
-our $VERSION = '0.003';
+our $VERSION = '0.004';
 
 1;
 
@@ -42,5 +42,20 @@ evolve without changing the public Linux::Event API.
 Version 0.003 uses the standalone Unblock::HTTP1 opening handshake
 and works alongside Linux::Event::HTTP 0.004 without its removed classes.
 Applications use the same public WebSocket client/server API.
+
+=head1 LICENSE
+
+Copyright (C) 2026 Joshua S. Day.
+
+This library is free software; you can redistribute it and/or modify
+it under the same terms as Perl itself.
+
+Perl 5 is distributed under either the GNU General Public License or
+the Artistic License. The complete license texts are available with
+the Perl 5 source distribution and at https://dev.perl.org/licenses/.
+
+The vendored bq_websocket code is distributed under the MIT license
+as described in vendor/bq_websocket/LICENSE. Its original copyright
+and license notices remain in place.
 
 =cut

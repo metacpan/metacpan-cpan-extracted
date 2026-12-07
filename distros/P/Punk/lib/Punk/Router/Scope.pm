@@ -6,7 +6,7 @@ use warnings;
 
 use Punk ();
 
-our $VERSION = '0.70';
+our $VERSION = '0.71';
 
 1;
 

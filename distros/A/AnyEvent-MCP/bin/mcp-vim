@@ -317,7 +317,7 @@ IDs; a saved rule also applies to a later editor using that name.
 Buffer filenames do not restrict these grants.
 
 C<apply-diff> attaches display-only C<View patch> details containing the
-editor name, buffer number and supplied diff. YAD offers a separate viewer;
+editor name, buffer number and supplied diff. The graphical helper offers a separate viewer;
 terminal and native MCP prompts show a bounded preview inline. These details
 do not narrow a saved editor-wide write grant.
 
@@ -338,7 +338,7 @@ An allow rule needs an empty C<sandbox-grants> value:
    sandbox-grants=
 
 By default, questions go to the local permission helper. C<--ask tty> and
-C<--ask yad> force the built-in terminal or YAD interface without fallback.
+C<--ask tk>, C<--ask ansi> and C<--ask xterm-ansi> force the named interface without fallback.
 Use C<--ask mcp>
 to ask through a client with form elicitation, or C<--ask auto> to use
 elicitation when advertised and the helper otherwise. A declined elicitation
@@ -361,8 +361,8 @@ The following shared switch has editor-specific behavior.
 
 =item --ask MODE
 
-Permission prompts: C<helper> (default), C<tty>, C<yad>, C<mcp> or
-C<auto>, or C<none>. tty/yad force local interface; mcp delegates to
+Permission prompts: C<helper> (default), C<tty>, C<tk>, C<ansi>, C<xterm-ansi>, C<mcp> or
+C<auto>, or C<none>. tty/tk/ansi/xterm-ansi force local interface; mcp delegates to
 client, auto prefers native elicitation when offered, and none denies
 unmatched requests. See L</PERMISSIONS>.
 
@@ -394,9 +394,9 @@ outward to a multibroker.
 Prints the credential-bearing URL prefix for Vim clients. Append a
 Vim target as described in L</FIRST USE>.
 
-=item --auto-allow TOOL[,ACTION[,CAPABILITY]]
+=item --auto-allow SPEC
 
-For example, C<--auto-allow '*,write'> allows buffer edits, but not
+For example, C<--auto-allow write> allows buffer edits, but not
 C<save>, C<open> or unrestricted C<exec>.
 
 =back
@@ -416,7 +416,6 @@ use Getopt::Long ();
 use MIME::Base64 ();
 use Socket ();
 use POSIX ();
-use JSON::XS ();
 
 use AnyEvent ();
 use AnyEvent::Socket ();
@@ -441,7 +440,7 @@ my $server_options = mcp_getoptions
          . "With --stdio, the broker also serves MCP on stdin/stdout; TCP stays active.",
       examples    => "  mcp-vim --name editor --bind 127.0.0.1:20792\n"
          . "  mcp-vim --name editor --print-url\n"
-         . "  mcp-vim --auto-allow '*,write'",
+         . "  mcp-vim --auto-allow write",
    }
 ;
 @ARGV and die $usage;
@@ -473,7 +472,7 @@ my %connect_token = map { $_ => 1 } @connect_tokens;
 
 $NICK //= (POSIX::uname)[1] || die "cannot determine mcp-vim hostname\n";
 
-our $JSON_CODER = JSON::XS->new->utf8;
+our $JSON_CODER = AnyEvent::MCP::json->utf8;
 
 #############################################################################
 
@@ -539,7 +538,7 @@ sub vim::new {
    AE::log debug => "new vim connection\n";
 
    # the line-based hello reader leaves subsequent bytes in the handle.
-   $hdl->{json} = AnyEvent::MCP::json_class ()->new->utf8->max_depth (512);
+   $hdl->{json} = AnyEvent::MCP::json->utf8->allow_nonref (0)->max_depth (512);
    $hdl->rtimeout (0);
 
    {
@@ -994,7 +993,7 @@ sub vim_permission {
    );
 
    if (defined $command) {
-      my $json = JSON::XS->new->allow_nonref;
+      my $json = AnyEvent::MCP::json->allow_nonref;
       my $editor = "ex:" . $json->encode ($name) . ":";
       $subject = $editor . $json->encode ($command);
       (my $preview = $command) =~ s/\s+/ /g;
@@ -1018,7 +1017,7 @@ sub vim_permission {
 }
 
 my $toolset = AnyEvent::MCP::Server::Toolset->new;
-my $json = JSON::XS->new;
+my $json = AnyEvent::MCP::json;
 
 sub rpc_reply {
    my ($req, $format) = @_;
@@ -1096,7 +1095,7 @@ $toolset->tool (state =>
 
       my @log = length $args->{target} ? $args->{target} : ();
 
-      # keep log values copied: stringifying request scalars can change JSON::XS number/string encoding.
+      # keep log values copied: stringifying request scalars can change JSON number/string encoding.
       AE::log debug => join " ", "vim state", @log;
 
       my @targets = length $args->{target}
@@ -1151,7 +1150,7 @@ $toolset->tool (read_lines =>
          },
          linenums => {
             type        => "boolean",
-            default     => JSON::XS::false,
+            default     => \0,
             description => "Prefix each line with its absolute line number and a colon.",
          },
       },
@@ -1165,7 +1164,7 @@ $toolset->tool (read_lines =>
 
       my @log = ($args->{target}, $args->{buffer}, @{$args->{ranges}});
 
-      # keep log values copied: stringifying request scalars can change JSON::XS number/string encoding.
+      # keep log values copied: stringifying request scalars can change JSON number/string encoding.
       AE::log debug => join " ", "vim read-lines", @log;
 
       $target{$args->{target}}->rpc_ (
@@ -1255,7 +1254,7 @@ $toolset->tool (grep =>
          (substr $args->{pattern}, 0, 20),
       );
 
-      # keep log values copied: stringifying request scalars can change JSON::XS number/string encoding.
+      # keep log values copied: stringifying request scalars can change JSON number/string encoding.
       AE::log debug => join " ", "vim grep", @log;
 
       $target{$args->{target}}->rpc_ (
@@ -1356,7 +1355,7 @@ $toolset->tool (open =>
          path   => { type => "string", minLength => 1, description => "File pathname, without NUL." },
       },
       required             => ["target", "path"],
-      additionalProperties => JSON::XS::false,
+      additionalProperties => \0,
    },
    sub {
       my ($req, $args) = @_;
@@ -1367,7 +1366,7 @@ $toolset->tool (open =>
          or die "target does not exist: $args->{target}\n";
 
       vim_permission $req, open => $args->{target}, undef, undef,
-         "Open file in Vim editor '$args->{target}'\nPath: " . JSON::XS->new->allow_nonref->encode ($args->{path});
+         "Open file in Vim editor '$args->{target}'\nPath: " . AnyEvent::MCP::json->allow_nonref->encode ($args->{path});
 
       AE::log debug => "vim open $args->{target} " . $json->encode (substr $args->{path}, 0, 80);
 
@@ -1426,7 +1425,7 @@ $toolset->tool (apply_diff =>
 
       my @log = ($args->{target}, $args->{buffer}, $body);
 
-      # keep log values copied: stringifying request scalars can change JSON::XS number/string encoding.
+      # keep log values copied: stringifying request scalars can change JSON number/string encoding.
       AE::log debug => join " ", "vim apply-diff", @log;
 
       $target{$args->{target}}->rpc_ (
@@ -1494,7 +1493,7 @@ $toolset->tool (substitute =>
          $args->{flags},
       );
 
-      # keep log values copied: stringifying request scalars can change JSON::XS number/string encoding.
+      # keep log values copied: stringifying request scalars can change JSON number/string encoding.
       AE::log debug => join " ", "vim substitute", @log;
 
       $target{$args->{target}}->rpc_ (
@@ -1528,7 +1527,7 @@ for my $operation (qw(undo redo update)) {
             },
          },
          required             => ["target", "buffer", "expected_changedtick"],
-         additionalProperties => JSON::XS::false,
+         additionalProperties => \0,
       },
       closedworld => 1,
       sub {
@@ -1593,7 +1592,7 @@ $toolset->tool (set_cursor =>
 
       my @log = ($args->{target}, $args->{buffer}, $args->{line}, $args->{column});
 
-      # keep log values copied: stringifying request scalars can change JSON::XS number/string encoding.
+      # keep log values copied: stringifying request scalars can change JSON number/string encoding.
       AE::log debug => join " ", "vim set-cursor", @log;
 
       $target{$args->{target}}->rpc_ (

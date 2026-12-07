@@ -55,6 +55,18 @@ XS_INTERNAL(ft_hm_bridge_cb) {
     XSRETURN_EMPTY;
 }
 
+/* Pump one Hyperman loop until f is ready. The bridge is mortal so a die
+ * out of the pump (a signal handler under ->get) does not strand it. */
+static void ft_hm_await_on(pTHX_ const hm_abi *A, void *hm_loop, SV *f) {
+    SV *bridge, *cb;
+    if (hmf_state(aTHX_ f) != HMF_PENDING) return;
+    bridge = sv_2mortal(A->future_new(aTHX));
+    cb = hm_closure(aTHX_ ft_hm_bridge_cb, bridge, NULL, NULL, NULL, 0, 0);
+    hmf_on_ready(aTHX_ f, cb);
+    SvREFCNT_dec(cb);
+    A->run_until(aTHX_ hm_loop, bridge);
+}
+
 /* the AWAIT body: cl->b = the Fetch::Loop::Hyperman adapter (refcounted, so
  * the Hyperman loop outlives the global), cl->u = the opaque loop handle */
 XS_INTERNAL(ft_hm_await_cb);
@@ -62,17 +74,27 @@ XS_INTERNAL(ft_hm_await_cb) {
     dVAR; dXSARGS;
     hm_clos *cl = hm_clos_of(aTHX_ cv);
     const hm_abi *A = ft_hm(aTHX);
-    SV *f, *bridge, *cb;
     if (!cl || !A || items < 1) XSRETURN_EMPTY;
-    f = ST(0);
-    if (hmf_state(aTHX_ f) != HMF_PENDING) XSRETURN_EMPTY;
-    bridge = A->future_new(aTHX);
-    cb = hm_closure(aTHX_ ft_hm_bridge_cb, bridge, NULL, NULL, NULL, 0, 0);
-    hmf_on_ready(aTHX_ f, cb);
-    SvREFCNT_dec(cb);
-    A->run_until(aTHX_ INT2PTR(void *, cl->u), bridge);
-    SvREFCNT_dec(bridge);
+    ft_hm_await_on(aTHX_ A, INT2PTR(void *, cl->u), ST(0));
     XSRETURN_EMPTY;
+}
+
+/* The await of a future pinned to a Fetch::Loop::Hyperman adapter. The pin
+ * outranks $AWAIT, so without this a pinned future never reached the body
+ * above and fell to the adapter's Perl _ft_await. Returns 0, leaving that
+ * fallback to run, only when lp is another kind of loop or Hyperman has no
+ * C ABI. */
+static int ft_hm_await_pinned(pTHX_ SV *lp, SV *self) {
+    const hm_abi *A;
+    SV **e;
+    if (!sv_derived_from(lp, "Fetch::Loop::Hyperman")
+        || SvTYPE(SvRV(lp)) != SVt_PVHV) return 0;
+    e = hv_fetchs((HV *)SvRV(lp), "loop", 0);
+    if (!(e && *e && sv_isobject(*e)
+          && sv_derived_from(*e, "Hyperman::Loop"))) return 0;
+    if (!(A = ft_hm(aTHX))) return 0;
+    ft_hm_await_on(aTHX_ A, A->loop_of_sv(aTHX_ *e), self);
+    return 1;
 }
 
 /* overwrite whatever install_await put in $Fetch::Future::AWAIT */

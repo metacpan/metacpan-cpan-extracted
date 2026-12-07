@@ -1,53 +1,56 @@
-# Protobuf - High-performance Perl Protocol Buffers using upb
+# Protobuf - Perl Protocol Buffers using upb
 
-Protobuf is a high-performance Protocol Buffers implementation for Perl, built
-upon the efficient `upb` C library. It provides a memory-safe, thread-isolated
-environment with advanced features like thread-local arena caching,
-SIMD-accelerated conversions, and zero-copy IPC support.
+[Protocol Buffers](https://protobuf.dev/) is a language-neutral,
+platform-neutral binary serialization format for structured data. `Protobuf` is
+a Perl implementation backed by the `upb` C library, with a pure-Perl fallback
+(`Protobuf::Engine::PurePerl`).
 
 ## Features
 
--   **Extreme Performance:** Utilizes the `upb` C library and VPP-inspired
-    patterns.
--   **Memory Safety:** Implements 16-byte canary guards for all arena-allocated
-    blocks.
--   **Thread Isolation:** Interpreter-local state via a per-interpreter
-    registry.
--   **Advanced Containers:** Direct-to-hash projection for maps and descriptors.
--   **Well-Known Types:** Full support for Any, Duration, Timestamp, Struct,
-    etc.
--   **JSON & Text Format:** High-speed serialization and parsing.
+- **`upb` XS Backend:** Uses `upb` (system `libupb-dev` >= 29.0 when present,
+  or vendored `upb` otherwise) with a pure-Perl fallback.
+- **Arena Allocation:** Arena-backed message allocation with canary guards.
+- **Thread Isolation:** Interpreter-local state via a per-interpreter registry.
+- **Containers:** Repeated fields and map wrappers backed by `upb` descriptors.
+- **Well-Known Types:** Bundled under `Google::Protobuf::*` (including `Any`,
+  `Duration`, `Timestamp`, `Struct`, `FieldMask`, `Empty`, and wrapper types).
+- **Serialization:** Binary wire format and JSON serialization/parsing, plus
+  TextFormat serialization (`to_text`).
 
 ## Compatibility & Roadmap
 
-This library is designed to become the official, unified, and modern Protocol
-Buffers implementation for the Perl ecosystem.
+We are working toward API compatibility with two existing Perl Protocol Buffers
+distributions:
 
-Our long-term goal is to provide a **complete, drop-in replacement** for the two
-most widely used community distributions:
-
-*   **`Google::ProtocolBuffers::Dynamic`** (the high-performance C++ XS accessor
-    layer).
-*   **`Google::ProtocolBuffers`** (the pure-Perl runtime).
-
-By implementing the exact APIs and behaviors offered by these distributions, we
-aim to allow existing Perl codebases to seamlessly migrate to this officially
-supported, memory-safe, and thread-isolated `upb`-based engine with zero code
-modifications.
+- **`Google::ProtocolBuffers::Dynamic`** — partial compatibility layer in
+  `Google::ProtocolBuffers::Dynamic` (currently `no_index` on CPAN to avoid
+  conflicting with the existing distribution).
+- **`Google::ProtocolBuffers`** — planned.
 
 ## Prerequisites
 
-This Perl module requires a C/C++ compiler (`gcc`/`g++`), `make`, `pkg-config`, `protoc` (Protobuf compiler), and native header libraries (`libssl`, `libnghttp2`, `libpcre2`, `libabseil`).
+Minimum supported Perl version: **Perl 5.12** (`5.012`).
 
-### System Package Installation
+Dependencies depend on how you use `Protobuf`:
 
-Depending on your operating system and package manager, install the required build tools and libraries:
+- **Runtime only** (loading `Protobuf` and pre-generated `.pm` classes): **no**
+  compiler, `make`, `protoc`, or `-dev` headers required — only Perl and
+  `libc`/`libperl` (plus `libupb` if dynamically linked).
+- **Codegen time** (generating Perl classes from `.proto` files with
+  `protoc-gen-perl-pb`): `protoc` (`protobuf-compiler`). **No** C/C++ compiler,
+  `make`, or `-dev` headers required.
+- **Build time only** (compiling from source / CPAN): a C compiler (`gcc`), a
+  **C++20**-capable compiler (`g++` for `protoc-gen-perl-pb`), `make`, and
+  `libpcre2-dev` (Unix only, for `make test` C unit tests). `pkg-config` is
+  used if present to probe for system `libupb-dev` (>= 29.0).
+
+### System Package Installation (Build from Source)
 
 #### Debian / Ubuntu (`apt-get`)
 ```bash
 sudo apt-get update
-sudo apt-get install -y perl perl-modules cpanminus liblocal-lib-perl libtemplate-perl \
-                        gcc g++ make libssl-dev libnghttp2-dev libpcre2-dev libabsl-dev \
+sudo apt-get install -y perl perl-modules cpanminus liblocal-lib-perl \
+                        libtemplate-perl gcc g++ make libpcre2-dev \
                         pkg-config protobuf-compiler
 ```
 
@@ -55,139 +58,153 @@ sudo apt-get install -y perl perl-modules cpanminus liblocal-lib-perl libtemplat
 ```bash
 sudo dnf install -y dnf-plugins-core epel-release
 sudo dnf config-manager --set-enabled crb 2>/dev/null || true
-sudo dnf install --enablerepo=epel -y perl perl-core perl-App-cpanminus perl-local-lib perl-Template-Toolkit \
-                 gcc gcc-c++ make openssl-devel libnghttp2-devel pcre2-devel \
-                 abseil-cpp-devel pkgconfig protobuf-compiler protobuf-devel
+sudo dnf install --enablerepo=epel -y perl perl-core perl-App-cpanminus \
+                 perl-LWP-Protocol-https perl-local-lib perl-Template-Toolkit \
+                 gcc gcc-c++ make pcre2-devel pkgconfig protobuf-compiler
 ```
 
-#### macOS (`brew` - Homebrew)
+#### macOS (`brew`)
+Install Xcode Command Line Tools (`xcode-select --install`) for the C/C++20
+compiler and `make`, then:
 ```bash
-brew install perl cpanm gcc make openssl@3 nghttp2 pcre2 abseil pkg-config protobuf
+brew install perl cpanm pcre2 pkg-config protobuf
 ```
 
-#### Windows (`choco` - Chocolatey)
+#### Windows (`choco`)
+Strawberry Perl bundles MinGW `gcc`, `g++`, `gmake`, and `cpanm`:
 ```cmd
-choco install strawberryperl gcc make openssl nghttp2 pcre2 protoc
+choco install strawberryperl protoc
 ```
-
-### Perl Module Dependencies
-
-To install Perl module dependencies using `cpanm`:
-
-```bash
-# Install cpanminus and Carton
-cpanm App::cpanminus Carton
-
-# From the Protobuf/ directory
-cpanm --installdeps .
-```
-
-
-## Building the Plugin
-
-The `protoc-gen-perl-pb` plugin is built automatically via Bazel when you run
-`make` in the `perl/` directory, as configured in `Makefile.PL`.
 
 ## Installation
 
-To build and test the Perl module:
-
+### From CPAN
 ```bash
-# From the perl/ directory
+cpanm Protobuf
+```
+
+### From Source
+From the `Protobuf/` directory:
+```bash
+cpanm --installdeps .
 perl Makefile.PL
-make -j$(nproc)
+make
 make test
 sudo make install
 ```
+*(On Linux you can pass `-j"$(nproc)"` to `make`; on Windows with Strawberry Perl use `gmake`.)*
 
-To run a full clean test cycle, including rebuilding the plugin:
+Standard `make` builds both the `Protobuf` XS extension and the
+`bin/protoc-gen-perl-pb` C++ codegen plugin, and `make install` installs
+`protoc-gen-perl-pb` onto `PATH`.
 
-```bash
-# From the perl/ directory
-# Clean up previous Bazel run for the plugin
-bazel clean --expunge
-# Clean up MakeMaker build
-make clean
-# Regenerate Makefile and build everything including the plugin, then test
-perl Makefile.PL && make -j$(nproc) && make test
-```
+By default, `Makefile.PL` uses system `libupb-dev` (>= 29.0) via `pkg-config`
+if found, and otherwise builds the vendored `upb` sources. To override:
 
-**Note:** To override Bazel's output base, set `BAZEL_OUTPUT_BASE=/path/to/output_base` when invoking `make`.
+- `PROTOBUF_USE_SYSTEM_UPB=1` — require system `libupb-dev` (>= 29.0); aborts
+  configure if missing.
+- `PROTOBUF_USE_VENDORED_UPB=1` — force vendored `upb` sources.
 
 ## Code Generation
 
-To translate a `.proto` schema file into Perl classes, you use the standard
-Protocol Buffers compiler `protoc` in combination with the custom
-`protoc-gen-perl-pb` plugin.
+To compile a `.proto` schema into Perl classes, run `protoc` with
+`protoc-gen-perl-pb`.
 
-### 1. Build the Plugin
+### 1. Generate Perl Classes
 
-First, ensure that the plugin executable has been built in the `perl` directory
-by running:
-
+If `Protobuf` is installed (`protoc-gen-perl-pb` is on `PATH`):
 ```bash
-make protoc-gen-perl-pb
-```
-
-This generates the executable file `protoc-gen-perl-pb` in the root of the
-`perl` directory.
-
-> [!NOTE] The file `bin/protoc-gen-perl-pb` tracked in the repository is a
-> skeletal mock script. The actual compiled C++ plugin binary will be created in
-> the root of the `perl` directory.
-
-### 2. Generate Perl Classes
-
-Run `protoc` specifying the path to our plugin and the output directory:
-
-```bash
-protoc --plugin=protoc-gen-perl-pb=./protoc-gen-perl-pb \
-       --perl-pb_out=embed_descriptors=true:./lib \
+protoc --perl-pb_out=./lib \
        --proto_path=./proto \
        ./proto/my_service.proto
 ```
 
-Flag Details:
-
-*   `--plugin=protoc-gen-perl-pb=./protoc-gen-perl-pb` points the compiler to
-    the plugin executable
-*   `--perl-pb_out=embed_descriptors=true:./lib` specifies the target directory
-    for the generated `.pm` files. The `embed_descriptors=true` parameter is
-    required to embed the compiled schema metadata in the generated modules,
-    enabling runtime loading without `.proto` file dependencies
-*   `--proto_path=./proto` defines the search path for imported `.proto` schemas
-*   `./proto/my_service.proto` is the target schema file to compile
-
-### 3. Load the Generated Module
-
-The plugin generates Perl modules matching the package namespace. If
-`my_service.proto` defines `package google.cloud.test.v1;`, it generates
-`Google/Cloud/Test/V1/Service.pm` under the target directory.
-
-You can then load it in your Perl code by adding the target directory to `@INC`:
-
-```perl
-use lib 'lib';
-use Google::Cloud::Test::V1::Service;
-
-my $req = Google::Cloud::Test::V1::Service::HelloRequest->new(
-    name => 'World',
-);
+Or when running directly from a source build in `Protobuf/`:
+```bash
+make build_protoc_plugin
+protoc --plugin=protoc-gen-perl-pb=./bin/protoc-gen-perl-pb \
+       --perl-pb_out=./lib \
+       --proto_path=./proto \
+       ./proto/my_service.proto
 ```
+
+Descriptors are embedded automatically in each generated module's `BEGIN` block
+so generated `.pm` files load at runtime without `.proto` files on disk.
+
+### 2. Generated Module Layout
+
+The plugin maps the `.proto` package and CamelCased filename to a Perl module
+path. For example, `my_service.proto` with `package google.cloud.test.v1;`
+generates `Google/Cloud/Test/V1/MyService.pm` (and
+`Google/Cloud/Test/V1/MyService/Types.pm`) under `./lib`.
 
 ## Usage
 
+### Generated Message Classes
+```perl
+use lib 'lib';
+use Google::Cloud::Test::V1::MyService;
+
+my $req = Google::Cloud::Test::V1::MyService::HelloRequest->new(
+    name => 'World',
+);
+my $wire = $req->serialize();
+my $copy = Google::Cloud::Test::V1::MyService::HelloRequest->parse($wire);
+
+my $json = $copy->to_json();
+```
+
+### Well-Known Types
+Well-Known Types are bundled under `Google::Protobuf::*`:
+```perl
+use Google::Protobuf::Timestamp;
+
+my $ts = Google::Protobuf::Timestamp::Timestamp->new(
+    seconds => time,
+    nanos   => 0,
+);
+```
+
+### Pure-Perl Engine Fallback
+To inspect or force the pure-Perl engine (for example, in environments without
+XS):
+```bash
+PROTOBUF_NO_XS=1 perl -MProtobuf -e 'print ref(Protobuf->engine), "\n"'
+# or: PROTOBUF_ENGINE=pure_perl
+```
+
+### Dynamic Descriptor Loading
+For schemas loaded at runtime from a serialized `FileDescriptorSet` (`.pb`
+produced by `protoc --descriptor_set_out=schema.pb --include_imports ...`):
 ```perl
 use Protobuf::DescriptorPool;
 
-my $pool = Protobuf::DescriptorPool->generated_pool();
-$pool->add_serialized_file_descriptor_set($data);
+open my $fh, '<:raw', 'schema.pb' or die "Cannot open schema.pb: $!";
+local $/;
+my $descriptor_bytes = <$fh>;
+close $fh;
 
-my $msg = My::Generated::Message->new();
-$msg->set_value(42);
-my $wire = $msg->serialize();
+my $pool = Protobuf::DescriptorPool->generated_pool();
+$pool->add_serialized_file_descriptor_set($descriptor_bytes);
+
+# Message classes defined in schema.pb are now registered and usable:
+my $msg = My::Package::MyMessage->new(name => 'World');
 ```
+
+## Contributing & Support
+
+- **Issues:** [GitHub Issues](https://github.com/GoogleCloudPlatform/google-auth-library-perl/issues)
+  or [CPAN RT](https://rt.cpan.org/Dist/Display.html?Queue=Protobuf)
+- **Contributing:** [CONTRIBUTING.md](https://github.com/GoogleCloudPlatform/google-auth-library-perl/blob/main/CONTRIBUTING.md)
+- **Security:** [SECURITY.md](https://github.com/GoogleCloudPlatform/google-auth-library-perl/blob/main/SECURITY.md)
+
+Eligibility for the
+[Google Open Source Software Vulnerability Rewards Program](https://bughunters.google.com/open-source-security)
+is determined by the
+[Google Open Source Software Vulnerability Reward Program Rules](https://bughunters.google.com/about/rules/open-source/google-open-source-software-vulnerability-reward-program-rules).
 
 ## License
 
-This software is licensed under the Apache License 2.0.
+This software is free software; you can redistribute it and/or modify it under
+the same terms as Perl itself (Artistic License 1.0 or GNU General Public
+License v1 or later).

@@ -1,4 +1,5 @@
 use common::sense;
+use AnyEvent::MCP ();
 use AnyEvent ();
 use AnyEvent::Handle ();
 use AnyEvent::MCP::Server::Simple;
@@ -8,7 +9,6 @@ use AnyEvent::MCP::Config ();
 use File::Temp ();
 use IPC::Open3 ();
 use Symbol ();
-use JSON::XS ();
 use MIME::Base64 ();
 use Socket;
 
@@ -62,7 +62,7 @@ ok $server->url (0) eq "http://127.0.0.1:31740/", "clean URL";
 
 my ($header, $body) = post ($server, "/secret/");
 ok $header =~ m{HTTP/1.1 200}, "cookie authenticates";
-ok JSON::XS::decode_json ($body)->{id} == 1, "authenticated RPC reply";
+ok AnyEvent::MCP::decode_json ($body)->{id} == 1, "authenticated RPC reply";
 ($header, $body) = post ($server, "/", "Bearer secret");
 ok $header =~ m{HTTP/1.1 200}, "same token authenticates bearer";
 ($header, $body) = post ($server, "/", "bEaReR secret");
@@ -89,9 +89,9 @@ $server = AnyEvent::MCP::Server::HTTP->new (
    on_request => sub { $_[1]->reply ({ user => $_[1]{user} }) },
 );
 ($header, $body) = post ($server, "/first/");
-ok JSON::XS::decode_json ($body)->{result}{user} eq "global:alice", "path token identifies user";
+ok AnyEvent::MCP::decode_json ($body)->{result}{user} eq "global:alice", "path token identifies user";
 ($header, $body) = post ($server, "/", "Bearer second");
-ok JSON::XS::decode_json ($body)->{result}{user} eq "global:bob", "Bearer identifies distinct user";
+ok AnyEvent::MCP::decode_json ($body)->{result}{user} eq "global:bob", "Bearer identifies distinct user";
 ($header, $body) = post ($server, "/first/", "Bearer second");
 ok $header =~ m{HTTP/1.1 401}, "conflicting path and Bearer identities rejected";
 
@@ -138,7 +138,7 @@ my $config = AnyEvent::MCP::Config::global_config ();
 ok $server->{tokens}[0] eq $config->user_credentials ("example")->[0][2],
    "startup token matches derived utility";
 ok $server->{server_info}{name} eq "AnyEvent::MCP", "instance name is not the server implementation name";
-ok JSON::XS::encode_json ($server->{server_info}) =~ /"version":"0\.61"/,
+ok AnyEvent::MCP::encode_json ($server->{server_info}) =~ /"version":"0\.61"/,
    "Simple stringifies numeric module versions";
 $server->close;
 
@@ -157,7 +157,7 @@ my $output = <$out>;
 my $errors = <$err>;
 waitpid $pid, 0;
 ok !$? && !$errors, "multibroker startup succeeds";
-ok eval { JSON::XS::decode_json ($output)->{id} == 42 }, "stdio output contains only RPC";
+ok eval { AnyEvent::MCP::decode_json ($output)->{id} == 42 }, "stdio output contains only RPC";
 ok !-e "$dir/stdio", "stdio does not access global configuration";
 
 $err = Symbol::gensym;
@@ -176,12 +176,12 @@ $pid = do {
    print STDERR "stopped\\n";
    ');
 };
-print {$in} JSON::XS::encode_json ({
+print {$in} AnyEvent::MCP::encode_json ({
    jsonrpc => "2.0", id => 1, method => "initialize", params => {
       protocolVersion => "2025-11-25", clientInfo => {}, capabilities => {},
    },
 }), "\n";
-print {$in} JSON::XS::encode_json ({
+print {$in} AnyEvent::MCP::encode_json ({
    jsonrpc => "2.0", id => 2, method => "tools/call", params => { name => "delayed" },
 }), "\n";
 close $in;
@@ -190,7 +190,7 @@ $errors = <$err>;
 waitpid $pid, 0;
 ok !$? && $errors =~ /\bdelayed\b.*\nstopped\n\z/s,
    "mcp_stdio logs tool activity and returns after input EOF";
-my @messages = map JSON::XS::decode_json ($_), split /\n/, $output;
+my @messages = map AnyEvent::MCP::decode_json ($_), split /\n/, $output;
 ok @messages == 2 && $messages[1]{id} == 2
    && length $messages[1]{result}{content}[0]{text} == 200000,
    "EOF waits for an asynchronous reply and drains large output";
@@ -204,7 +204,7 @@ mcp_http auth => "none", port => 0, name => "local-instance",
    };
 ok $server->{server_info}{name} eq "advertised",
    "Simple server name is independent of instance name";
-ok JSON::XS::encode_json ($server->{server_info}) =~ /"version":"1\.2"/,
+ok AnyEvent::MCP::encode_json ($server->{server_info}) =~ /"version":"1\.2"/,
    "flat Simple version is sent as a JSON string";
 my $raw = { name => "raw", version => "7" };
 mcp_http auth => "none", port => 0, name => "local-instance",
@@ -227,7 +227,7 @@ mcp_http auth => "none", port => 0, name => "another-instance",
    };
 ok $server->{server_info}{name} eq "AnyEvent::MCP",
    "Simple defaults to the library implementation name";
-ok JSON::XS::encode_json ($server->{server_info}) =~ /"version":"\Q$AnyEvent::MCP::VERSION\E"/,
+ok AnyEvent::MCP::encode_json ($server->{server_info}) =~ /"version":"\Q$AnyEvent::MCP::VERSION\E"/,
    "Simple defaults to the library version as a JSON string";
 
 mcp_http auth => "none", port => 0, on_start => sub {
@@ -241,11 +241,11 @@ eval { mcp_http auth => "none", port => 0, on_start => sub { die "startup failed
 ok $@ =~ /startup failed/, "startup hook exception closes the server and propagates";
 
 {
-   local @ARGV = ("--auto-deny=*,write", "--auto-allow=read_lines,read",
-      "--auto-deny=*,*,*", "--auto-allow=*,*,");
+   local @ARGV = ("--auto-deny=write", "--auto-allow=tool=read-lines,action=read",
+      "--auto-deny=*", "--auto-allow=grants=");
    my $options = mcp_getoptions ({ name => "auto-test" });
-   ok JSON::XS::encode_json ($options->{auto_rules}) eq JSON::XS::encode_json ([
-      ["deny", "*,write"], ["allow", "read_lines,read"], ["deny", "*,*,*"], ["allow", "*,*,"],
+   ok AnyEvent::MCP::encode_json ($options->{auto_rules}) eq AnyEvent::MCP::encode_json ([
+      ["deny", "write"], ["allow", "tool=read-lines,action=read"], ["deny", "*"], ["allow", "grants="],
    ]), "CLI collects repeatable allow/deny rules in original order";
 
    my $perm = AnyEvent::MCP::Server::Permissions->new (
@@ -278,12 +278,12 @@ ok $@ =~ /startup failed/, "startup hook exception closes the server and propaga
 
 my $own = AnyEvent::MCP::Server::Permissions->new (
    name => "explicit-test",
-   auto_rules => [["deny", "*,write"], ["deny", "*,read"]],
+   auto_rules => [["deny", "write,read"]],
 );
 mcp_permissions $own;
 my $observed;
 mcp_http auth => "none", port => 0, ask => "none",
-   auto_rules => [["allow", "*,write"]],
+   auto_rules => [["allow", "write"]],
    on_start => sub {
       my ($instance) = @_;
       $observed = $instance->{permissions};

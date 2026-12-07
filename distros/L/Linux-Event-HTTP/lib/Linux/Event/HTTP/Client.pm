@@ -7,7 +7,7 @@ use Linux::Event::Kernel::Timer;
 use Carp qw(croak);
 use Scalar::Util qw(weaken refaddr);
 
-our $VERSION = '0.005';
+our $VERSION = '0.006';
 
 sub new ($class, %option) {
     my $loop = delete $option{loop};
@@ -387,5 +387,16 @@ L<Unblock::HTTP::Client>, L<Uniform::HTTP::Response>.
 
 The distribution's C<docs/GETTING-STARTED.md> contains more
 complete examples.
+
+=head1 LICENSE
+
+Copyright (C) 2026 Joshua S. Day.
+
+This library is free software; you may redistribute it and/or modify it under
+the same terms as Perl 5 itself.
+
+Perl 5 is distributed under either the GNU General Public License or the
+Artistic License. The complete license texts are available with the Perl 5
+source distribution and from https://dev.perl.org/licenses/.
 
 =cut

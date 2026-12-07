@@ -27,6 +27,10 @@ WriteMakefile(
                 description => 'HTTP/2 protocol support',
                 prereqs => { runtime => { requires => { 'Unblock::HTTP2' => '0.13' } } },
             },
+            websocket => {
+                description => 'WebSocket protocol support',
+                prereqs => { runtime => { requires => { 'Unblock::WebSocket' => '0.02' } } },
+            },
             http3 => {
                 description => 'HTTP/3 protocol support',
                 prereqs => { runtime => { requires => { 'Unblock::HTTP3' => '0.14' } } },

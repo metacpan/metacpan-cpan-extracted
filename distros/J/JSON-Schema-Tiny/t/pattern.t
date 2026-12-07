@@ -20,7 +20,7 @@ use Helper;
 
 my $tests = sub ($char, $test_substr) {
   cmp_result(
-    evaluate($char, { pattern => '[a-z]' }),
+    my $result = evaluate($char, { pattern => '[a-z]' }),
     {
       valid => false,
       errors => [
@@ -36,10 +36,24 @@ my $tests = sub ($char, $test_substr) {
 
   cmp_result(
     evaluate($char, { pattern => '\w' }),
+    $result,
+    $test_substr.' LATIN SMALL LETTER E WITH ACUTE does not match the "word" character class, because \w is ascii-only in ECMA-262',
+  );
+
+  cmp_result(
+    evaluate($char, { pattern => '(?u:\w)' }),
     {
       valid => true,
     },
-    $test_substr.' LATIN SMALL LETTER E WITH ACUTE does match the "word" character class, because unicode semantics are used for matching',
+    $test_substr.' LATIN SMALL LETTER E WITH ACUTE does match the "word" character class when explicitly enabling unicode semantics in the pattern',
+  );
+
+  cmp_result(
+    evaluate($char, { pattern => 'é' }),
+    {
+      valid => true,
+    },
+    $test_substr.' LATIN SMALL LETTER E WITH ACUTE matches itself, even though /a is applied to the pattern',
   );
 };
 

@@ -126,7 +126,6 @@ package AnyEvent::MCP::Permissions::Ask;
 use common::sense;
 use AnyEvent::MCP ();
 use AnyEvent ();
-use JSON::XS ();
 use parent "AnyEvent::MCP::Helper";
 
 sub dimension_names {
@@ -138,6 +137,22 @@ sub dimension_names {
 }
 
 our $extension = "de.schmorp.anyevent-mcp/permission";
+
+sub valid_duration {
+   my ($s, $max) = @_;
+   defined $s && !ref $s && $s =~ /\A[1-9][0-9]*\z/
+      && $max > 0 && length $s <= length $max && $s <= $max
+}
+
+sub duration_label {
+   my ($seconds) = @_;
+   for my $unit ([604800, "week"], [86400, "day"], [3600, "hour"], [60, "minute"], [1, "second"]) {
+      unless ($seconds % $unit->[0]) {
+         my $n = $seconds / $unit->[0];
+         return "$n $unit->[1]" . ($n == 1 ? "" : "s");
+      }
+   }
+}
 
 sub schema {
    my ($request, $stage, $previous) = @_;
@@ -185,6 +200,15 @@ sub schema {
          default => $request->{lifetime_default},
          title   => "Rule lifetime",
       };
+      if ($request->{lifetime_max}) {
+         push @{$properties->{lifetime}{oneOf}}, {const => "custom", title => "Custom duration"};
+         $properties->{lifetime_seconds} = {
+            type => "integer",
+            title => "Custom duration in seconds (only with Custom duration)",
+            minimum => 1,
+            maximum => 0 + $request->{lifetime_max},
+         };
+      }
 
       my @paths = grep defined && !ref, @{$request->{paths} || []};
       $properties->{path} = {
@@ -212,7 +236,7 @@ sub schema {
 sub message {
    my ($request, $stage) = @_;
 
-   my $json = JSON::XS->new;
+   my $json = AnyEvent::MCP::json;
    my %label = (
       name                   => "Server",
       program                => "Program",
@@ -231,6 +255,7 @@ sub message {
 
    join "\n",
       "Permission request",
+      ($request->{critical} ? "CRITICAL REQUEST: review the authority carefully before approving." : ()),
       "Requested sandbox grants: " . join (", ", @{$request->{sandbox_grants}}),
       (map { "$label{$_}: " . $json->encode ($request->{$_}) }
          grep defined $request->{$_},
@@ -317,7 +342,18 @@ sub decision {
 
    $answer->{sandbox_grants} = $content->{sandbox_grants} if $allow && exists $content->{sandbox_grants};
    if ($choice =~ /-always\z/) {
-      $answer->{lifetime} = $content->{lifetime} if exists $content->{lifetime};
+      die "Select Custom duration when supplying custom duration seconds\n"
+         if exists $content->{lifetime_seconds} && $content->{lifetime} ne "custom";
+
+      if (exists $content->{lifetime}) {
+         my $lifetime = $content->{lifetime};
+         if (defined $lifetime && !ref $lifetime && $lifetime eq "custom") {
+            valid_duration ($content->{lifetime_seconds}, $offer->{lifetime_max})
+               or die "Invalid custom permission rule duration\n";
+            $lifetime = "$content->{lifetime_seconds}";
+         }
+         $answer->{lifetime} = $lifetime;
+      }
       $answer->{scopes} = { map { substr ($_, 4) => $content->{$_} } grep /\Adim_/, keys %$content };
       if (!$allow && exists $content->{path}) {
          defined $content->{path} && !ref $content->{path}
@@ -348,6 +384,13 @@ sub response {
    delete $content{sandbox_grants} if !@{$offer->{sandbox_grant_choices}}
       && ref $content{sandbox_grants} eq "ARRAY" && !@{$content{sandbox_grants}};
 
+   if (exists $content{lifetime}
+       && !grep $_->{value} eq $content{lifetime}, @{$offer->{lifetimes}}) {
+      valid_duration ($content{lifetime}, $offer->{lifetime_max})
+         or die "Invalid custom permission rule duration\n";
+      $content{lifetime_seconds} = 0 + $content{lifetime};
+      $content{lifetime} = "custom";
+   }
    my $response = { action => "accept", content => \%content };
    decision ($offer, $response, "complete"); # check form shape, not authority
    $response

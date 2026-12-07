@@ -14,7 +14,7 @@ use parent 'Data::TagDB::Iterator';
 
 use Carp;
 
-our $VERSION = v0.17;
+our $VERSION = v0.18.03;
 
 
 sub new {
@@ -63,7 +63,7 @@ Data::TagDB::MultiIterator - Work with Tag databases
 
 =head1 VERSION
 
-version v0.17
+version v0.18.03
 
 =head1 SYNOPSIS
 

@@ -4,7 +4,7 @@
       "Masahiro Nagano <kazeburo@gmail.com>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Minilla/v3.1.10",
+   "generated_by" : "Minilla/v3.3.2",
    "license" : [
       "perl_5"
    ],
@@ -68,7 +68,7 @@
    "provides" : {
       "HTTP::Entity::Parser" : {
          "file" : "lib/HTTP/Entity/Parser.pm",
-         "version" : "0.25"
+         "version" : "0.26"
       },
       "HTTP::Entity::Parser::JSON" : {
          "file" : "lib/HTTP/Entity/Parser/JSON.pm"
@@ -90,11 +90,12 @@
       },
       "homepage" : "https://github.com/kazeburo/HTTP-Entity-Parser",
       "repository" : {
-         "url" : "git://github.com/kazeburo/HTTP-Entity-Parser.git",
+         "type" : "git",
+         "url" : "https://github.com/kazeburo/HTTP-Entity-Parser.git",
          "web" : "https://github.com/kazeburo/HTTP-Entity-Parser"
       }
    },
-   "version" : "0.25",
+   "version" : "0.26",
    "x_contributors" : [
       "José Joaquín Atria <jjatria@gmail.com>",
       "Karen Etheridge <ether@cpan.org>",
@@ -105,6 +106,6 @@
       "jrubinator <jjrs.pam+github@gmail.com>",
       "moznion <moznion@gmail.com>"
    ],
-   "x_serialization_backend" : "JSON::PP version 4.04",
+   "x_serialization_backend" : "JSON::PP version 4.16",
    "x_static_install" : 1
 }

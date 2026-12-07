@@ -1,0 +1,43 @@
+The authoritative module version is in lib/Math/Rmath.pm:
+
+```perl
+our $VERSION = '{{MODULE_VERSION}}';
+```
+
+VERSION_FROM and XSLoader use that same value. Generated Makefiles,
+MYMETA/META, Rmath.c and binaries must not be version-bumped by hand.
+Keep two-place decimal versions: the next incremental release can be
+{{NEXT_VERSION}}. An intentionally major release can use a higher integer part,
+such as 1.00 after the 0.xx series, with explicit migration notes.
+Decimal Perl versions are not an automatic semantic-versioning scheme;
+0.8 and 0.80 are equal, and 0.10 is lower than 0.80.
+
+Write real notes under Unreleased, then preview and apply:
+
+```sh
+perl maint/prepare-release.pl --version {{NEXT_VERSION}} --dry-run
+perl maint/prepare-release.pl --version {{NEXT_VERSION}}
+```
+
+Use --date YYYY-MM-DD if you need an explicit date; otherwise the local date
+is used. Preparation requires a greater version than both the current module
+and recorded release history, refuses an existing target checklist, promotes
+Unreleased notes, creates a blank new release checklist, refreshes managed
+documentation/workflows and adds the checklist to MANIFEST.
+It does not build, run tests, create tags, push or upload.
+
+For documentation without a version change:
+
+```sh
+perl maint/update-docs.pl
+perl maint/update-docs.pl --check
+```
+
+README's source is maint/templates/README.md.in. Other documents only have
+explicitly marked current-metadata blocks regenerated. Edit prose outside
+those blocks normally. Do not remove/duplicate the markers. Historical test
+results and earlier release checklists are never rewritten as new evidence.
+
+The decimal policy and current release tests intentionally describe normal
+public releases. Underscore developer releases require an explicit future
+policy/tooling change; do not bypass the checks by renaming an archive.

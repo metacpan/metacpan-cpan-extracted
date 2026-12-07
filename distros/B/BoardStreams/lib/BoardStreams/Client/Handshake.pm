@@ -4,7 +4,7 @@ use experimental 'class';
 # The answer to one WebSocket handshake, as BoardStreams::Client shows it
 # to the on_handshake callback. See the POD of BoardStreams::Client.
 class BoardStreams::Client::Handshake {
-    our $VERSION = "v0.0.61";
+    our $VERSION = "v0.0.62";
 
     field $code :param :reader;        # the HTTP status of the answer; 101 when the server accepted
     field $accepted :param :reader;    # true if the answer opened a WebSocket connection

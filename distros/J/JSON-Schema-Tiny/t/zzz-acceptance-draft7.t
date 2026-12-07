@@ -30,25 +30,42 @@ my $version = 'draft7';
 acceptance_tests(
   acceptance => {
     specification => $version,
-    skip_dir => 'optional/format',
+    HAS_UNIFY ? () : (skip_dir => 'optional/format'),
   },
   evaluator => {
     specification_version => $version,
   },
   output_file => $version.'-acceptance.txt',
   test => {
+    skip_tests => [
+      # non-spec-compliant behaviour that should not be supported
+      { file => [
+          'optional/dependencies-compatibility.json',
+          HAS_UNIFY ? (
+            'optional/non-schemas.json',
+            'optional/cross-draft.json',
+          ) : 'optional/refOfUnknownKeyword.json',
+        ]},
+    ],
     $ENV{NO_TODO} ? () : ( todo_tests => [
-      # unsupported keywords or subfeatures
-      { file => [ qw(
-          id.json
-          refRemote.json
-          vocabulary.json
-          optional/content.json
-        ) ] },
-      { file => 'definitions.json', group_description => [ 'valid definition', 'validate definition against metaschema' ] },
       # various edge cases that are difficult to accomodate
       $Config{ivsize} < 8 ? { file => 'multipleOf.json', group_description => 'small multiple of large integer', test_description => 'any integer is a multiple of 1e-8' } : (),
 
+      # unsupported keywords or subfeatures
+      { file => [ qw(
+          anchor.json
+          id.json
+          dynamicRef.json
+          refRemote.json
+          unevaluatedItems.json
+          unevaluatedProperties.json
+          vocabulary.json
+          optional/content.json
+          optional/dynamicRef.json
+          optional/format-assertion.json
+        ) ] },
+      { file => 'definitions.json', group_description => [ 'valid definition', 'validate definition against metaschema' ] },
+      { file => 'not.json', group_description => 'collect annotations inside a \'not\', even if collection is disabled' },
       # only same-document, same-base JSON pointers are supported in $ref
       { file => 'ref.json', group_description => [
           '$ref prevents a sibling $id from changing the base uri',
@@ -65,22 +82,55 @@ acceptance_tests(
           'ref to then',
           'ref to else',
           'ref with absolute-path-reference',
+          'remote ref',
         ] },
       { file => ['unknownKeyword.json', 'optional/unknownKeyword.json'], group_description => '$id inside an unknown keyword is not a real identifier', test_description => 'type matches second anyOf, which has a real schema in it' },
       { file => 'optional/id.json', '$id inside an enum is not a real identifier', 'exact match to enum, and type matches' },
       { file => 'optional/cross-draft.json', group_description => 'refs to future drafts are processed as future drafts' },
-      # various edge cases that are difficult to accomodate
-      { file => 'optional/ecmascript-regex.json', group_description => '\w in patterns matches [A-Za-z0-9_], not unicode letters', test_description => [ 'literal unicode character in json string', 'unicode character in hex format in string' ] },
-      { file => 'optional/ecmascript-regex.json', group_description => '\d in pattern matches [0-9], not unicode digits', test_description => 'non-ascii digits (BENGALI DIGIT FOUR, BENGALI DIGIT TWO)' },
-      { file => 'optional/ecmascript-regex.json', group_description => '\w in patternProperties matches [A-Za-z0-9_], not unicode letters', test_description => [ 'literal unicode character in json string', 'unicode character in hex format in string' ] },
-      { file => 'optional/ecmascript-regex.json', group_description => '\d in patternProperties matches [0-9], not unicode digits', test_description => 'non-ascii digits (BENGALI DIGIT FOUR, BENGALI DIGIT TWO)' },
-      { file => 'optional/ecmascript-regex.json', group_description => [ 'ECMA 262 \d matches ascii digits only', 'ECMA 262 \D matches everything but ascii digits', 'ECMA 262 \w matches ascii letters only', 'ECMA 262 \W matches everything but ascii letters' ] }, # TODO, see test suite PR#505
-      { file => 'optional/ecmascript-regex.json', group_description => 'ECMA 262 \s matches whitespace', test_description => 'zero-width whitespace matches' },
-      { file => 'optional/ecmascript-regex.json', group_description => 'ECMA 262 \S matches everything but whitespace', test_description => 'zero-width whitespace does not match' },
-      "$]" < 5.017001 ? ( # in Unicode 6.2, vertical tab was added to \s
-        { file => 'optional/ecmascript-regex.json', group_description => 'ECMA 262 \s matches whitespace', test_description => 'Line tabulation matches' },
-        { file => 'optional/ecmascript-regex.json', group_description => 'ECMA 262 \S matches everything but whitespace', test_description => 'Line tabulation does not match' },
-      ) : (),
+      # in Perl, ascii \s only matches [\f\n\r\t] and vertical tab
+      { file => 'optional/ecmascript-regex.json', group_description => 'ECMA 262 \s matches whitespace', test_description => [
+        'latin-1 non-breaking-space matches',
+        'zero-width whitespace matches',
+        'paragraph separator matches (line terminator)',
+        'EM SPACE matches (Space_Separator)',
+      ] },
+      { file => 'optional/ecmascript-regex.json', group_description => 'ECMA 262 \S matches everything but whitespace', test_description => [
+        'latin-1 non-breaking-space does not match',
+        'zero-width whitespace does not match',
+        'paragraph separator does not match (line terminator)',
+        'EM SPACE does not match (Space_Separator)',
+      ] },
+      HAS_UNIFY ? ((map +{ %$_, file => (
+          ref $_->{file} eq 'ARRAY' ? [ map +('format-'.$_.'.json'), $_->{file}->@* ]
+        : 'format-'.$_->{file}.'.json') },
+      { file => [ qw(
+          date
+          date-time
+          email
+          hostname
+          idn-email
+          idn-hostname
+          ipv4
+          ipv6
+          iri
+          iri-reference
+          json-pointer
+          regex
+          relative-json-pointer
+          time
+          uri
+          uri-reference
+          uri-template
+        )
+      ] }),
+      { file => [ qw(
+          anchor-legacy.json
+          id-legacy.json
+          ref-legacy.json
+          optional/format-regex.json
+          optional/format-time.json
+        ) ] },
+      ) : (), # end of unify-specific test exemptions
     ] ),
   },
 );

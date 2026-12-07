@@ -1,0 +1,7 @@
+Revision history for PXDE-Panel
+
+0.01  2026-12-06
+    - Initial X11 panel with taskbar, clock, workspace controls and dock reservation.
+    - Display and cache native window icons.
+    - Add optional shared-service mode without a private X11 worker.
+    - Verify the panel in XFCE4 and an independent PXDE session.

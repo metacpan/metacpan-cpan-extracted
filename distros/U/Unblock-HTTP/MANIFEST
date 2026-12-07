@@ -56,5 +56,6 @@ t/36-client-websocket-h3.t
 t/37-client-h3-websocket-admission.t
 t/38-client-on-transaction.t
 t/39-http1-only.t
+t/40-optional-engine-versions.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

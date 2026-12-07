@@ -56,6 +56,13 @@ BEGIN {
     sub ready { 1 }
     sub closed { $_[0]{closed} }
     sub close { $_[0]{closed}++ }
+    for my $n (1 .. 3) {
+        my $package = "Unblock::HTTP${n}::Client";
+        (my $file = "$package.pm") =~ s{::}{/}g;
+        next unless ($INC{$file} || '') eq __FILE__;
+        no strict 'refs';
+        ${"${package}::VERSION"} = $n == 3 ? '0.14' : '0.13';
+    }
 }
 use Unblock::HTTP::Client;
 my @deferred;

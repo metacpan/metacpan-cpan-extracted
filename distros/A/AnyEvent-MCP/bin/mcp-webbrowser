@@ -288,7 +288,7 @@ userscript on connect, state changes and navigation, including older clients.
 For HTTP(S), credentials and the path/query/fragment are excluded.
 Origin identity relies on the connected userscript's reported URL, not on
 independently authenticating the page's location.
-C<--ask> selects the same helper, tty, yad, mcp or auto modes as other servers.
+C<--ask> selects the same permission prompt modes as other servers.
 
 =head1 OPTIONS
 
@@ -300,8 +300,8 @@ The following shared switch has browser-specific behavior.
 
 =item --ask MODE
 
-Permission prompts: C<helper> (default), C<tty>, C<yad>, C<mcp> or
-C<auto>, or C<none>. tty/yad force local interface; mcp delegates to
+Permission prompts: C<helper> (default), C<tty>, C<tk>, C<ansi>, C<xterm-ansi>, C<mcp> or
+C<auto>, or C<none>. tty/tk/ansi/xterm-ansi force local interface; mcp delegates to
 client, auto prefers native elicitation when offered, and none denies
 unmatched requests. See L</PERMISSIONS>.
 
@@ -321,9 +321,9 @@ MCP uses stdio.
 The auxiliary browser HTTP/WebSocket listener stays active while
 MCP connects to an upstream multibroker.
 
-=item --auto-allow TOOL[,ACTION[,CAPABILITY]]
+=item --auto-allow SPEC
 
-For example, C<--auto-allow '*,*'> allows discovery and JavaScript
+For example, C<--auto-allow '*'> allows discovery and JavaScript
 execution in explicitly opted-in tabs. The executed page code then
 has full authority within that page; use this only when intended.
 
@@ -405,7 +405,6 @@ it has no event subscriptions or separate SPA revision counter.
 
 use common::sense;
 
-use JSON::XS ();
 use Socket ();
 use Scalar::Util qw(weaken);
 
@@ -428,7 +427,7 @@ my $options = mcp_getoptions
       usage       => "Usage: mcp-webbrowser [OPTION]...\n",
       path        => "/",
       description => "Expose connected browser tabs to MCP; HTTP/WebSocket stays active with stdio or --connect.",
-      examples    => "  mcp-webbrowser --auto-allow '*,*' # all actions in opted-in tabs",
+      examples    => "  mcp-webbrowser --auto-allow '*' # all actions in opted-in tabs",
    }
 ;
 @ARGV and die "Unexpected arguments\n";
@@ -445,7 +444,7 @@ my %http = $config->http_settings ($name, $options->{bind});
 $http{tokens} = $options->{tokens} if $options->{tokens};
 $http{connect_tokens} = $options->{tokens} if $options->{tokens};
 my %token = map { $_ => 1 } @{$http{connect_tokens}};
-my $json = JSON::XS->new->utf8->max_depth (64);
+my $json = AnyEvent::MCP::json->utf8->max_depth (64);
 my (%connections, %pages, %tabs);
 my ($last_allowed, $marked);
 my $done = AE::cv;
@@ -512,7 +511,7 @@ sub permission {
       my $page = $pages{$target} or die "Browser page is not connected\n";
       my $label = (page_label $page->{state}) . " (tab " . (substr $target, 0, 8) . ")";
 
-      my $coder = JSON::XS->new->allow_nonref;
+      my $coder = AnyEvent::MCP::json->allow_nonref;
       my $operation = defined $kind && $kind eq "operation";
       my $prefix = $operation ? "operation:" : "execute:";
       my $id = $coder->encode ($target);
@@ -657,7 +656,7 @@ sub tab_operation {
 sub prune_tab_rules {
    my ($target) = @_;
 
-   my $id = JSON::XS->new->allow_nonref->encode ($target);
+   my $id = AnyEvent::MCP::json->allow_nonref->encode ($target);
    my @prefixes = map {
       my $prefix = "$_:$id:";
       ($prefix, "^" . quotemeta $prefix)
@@ -781,7 +780,7 @@ sub receive_message {
       delete $page->{hello_timer};
       $pages{$page->{target}} = $page;
       send_message $page, ["welcome", $page->{target}, $page->{instance_id}, $tab->{revision}*1];
-      send_message $page, ["marked", JSON::XS::true]
+      send_message $page, ["marked", \1]
          if $page->{minor} >= 2 && defined $marked && $marked eq $page->{target};
 
       if ($different && $tab->{navigation} && $tab->{navigation}{phase} eq "proceed") {
@@ -852,7 +851,7 @@ sub receive_message {
       for my $other (values %pages) {
          next if $other->{minor} < 2;
          send_message $other, ["marked", defined $marked && $marked eq $other->{target}
-            ? JSON::XS::true : JSON::XS::false];
+            ? \1 : \0];
       }
    } elsif ($type eq "quit") {
       @$packet == 1 or die "Invalid browser quit\n";
@@ -925,7 +924,7 @@ sub accept_browser {
 my $toolset = AnyEvent::MCP::Server::Toolset->new;
 $toolset->tool (tabs => "List connected tabs; last_allowed identifies the last explicit Allow action, "
       . "marked identifies the tab selected with Mark. Neither changes execution permissions.",
-   { type => "object", properties => {}, additionalProperties => JSON::XS::false },
+   { type => "object", properties => {}, additionalProperties => \0 },
    readonly => 1, closedworld => 1,
    sub {
       my ($req) = @_;
@@ -935,8 +934,8 @@ $toolset->tool (tabs => "List connected tabs; last_allowed identifies the last e
          my $page = $pages{$_};
          +{ %{$page->{state}}, target => $_, instance_id => $page->{instance_id},
             revision => $page->{tab}{revision}*1,
-            last_allowed => defined $last_allowed && $last_allowed eq $_ ? JSON::XS::true : JSON::XS::false,
-            marked => defined $marked && $marked eq $_ ? JSON::XS::true : JSON::XS::false }
+            last_allowed => defined $last_allowed && $last_allowed eq $_ ? \1 : \0,
+            marked => defined $marked && $marked eq $_ ? \1 : \0 }
       } sort keys %pages] });
    },
 );
@@ -954,11 +953,11 @@ $toolset->tool (execute => "Page JS: CODE becomes body of async () => CODE; supp
          code => { type => "string", description => "Expression or { ... } body for async () => CODE. Do not include async () => wrapper." },
          instance_id => { type => "string", minLength => 1 },
          revision => { type => "integer", minimum => 1 },
-         navigate => { type => "boolean", default => JSON::XS::false },
+         navigate => { type => "boolean", default => \0 },
          max_bytes => { type => "integer", minimum => 1024, maximum => 2 * 1024 * 1024, default => 16 * 1024 },
          timeout => { type => "number", minimum => 1, maximum => 300, default => 30 },
       },
-      required => ["target", "code"], additionalProperties => JSON::XS::false,
+      required => ["target", "code"], additionalProperties => \0,
    },
    sub {
       my ($req, $args) = @_;
@@ -1040,11 +1039,11 @@ $toolset->tool (add_element => "Insert DOM element via userscript GM_addElement;
          tag => { type => "string", minLength => 1 },
          parent => { type => "string", minLength => 1 },
          attributes => { type => "object", additionalProperties => { type => "string" } },
-         properties => { type => "object", additionalProperties => JSON::XS::true },
+         properties => { type => "object", additionalProperties => \1 },
          instance_id => { type => "string", minLength => 1 },
          revision => { type => "integer", minimum => 1 },
       },
-      required => ["target", "tag"], additionalProperties => JSON::XS::false,
+      required => ["target", "tag"], additionalProperties => \0,
    },
    sub {
       my ($req, $args) = @_;
@@ -1089,7 +1088,7 @@ $toolset->tool (list_tab_operations =>
          timeout => { type => "number", minimum => 1, maximum => 300, default => 30 },
          max_bytes => { type => "integer", minimum => 1024, maximum => 2 * 1024 * 1024, default => 16 * 1024 },
       },
-      required => ["target"], additionalProperties => JSON::XS::false,
+      required => ["target"], additionalProperties => \0,
    },
    readonly => 1, closedworld => 1,
    sub { tab_operation $_[0], $_[1], "list_tab_operations" },
@@ -1107,7 +1106,7 @@ $toolset->tool (call_tab_operation =>
          timeout => { type => "number", minimum => 1, maximum => 300, default => 30 },
          max_bytes => { type => "integer", minimum => 1024, maximum => 2 * 1024 * 1024, default => 16 * 1024 },
       },
-      required => ["target", "operation"], additionalProperties => JSON::XS::false,
+      required => ["target", "operation"], additionalProperties => \0,
    },
    sub { tab_operation $_[0], $_[1], "call_tab_operation" },
 );

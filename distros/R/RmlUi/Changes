@@ -1,5 +1,25 @@
 Revision history for RmlUi
 
+0.06  2026-12-06
+    - Require Alien::RmlUi 0.04 for native SVG rendering through LunaSVG.
+    - Support SVG files, inline SVG and RCSS SVG decorators.
+    - Open multiple native windows on one main thread with create_window.
+      Each window has its own context, renderer, OpenGL resources and IME.
+    - Route SDL events through a shared queue to the matching window.
+    - Close individual windows without shutting down the other windows.
+      Closing the last window shuts down the runtime.
+    - Keep OpenGL resource creation and release in the owning context,
+      including shared font and SVG resource cleanup.
+    - Add pump_events, next_update_delay and the optional X11 event_fd
+      readiness hint for external event loops. No event loop dependency.
+    - Preserve the single-window Application API, headless mode and custom
+      renderers. Global RGBA image functions target the first live window.
+    - Add examples for SVG, multiple windows and Linux::Event integration.
+    - Test native SVG pixels, window lifecycle, event routing, text input,
+      IME composition and external-loop APIs.
+    - Add FreeBSD 15 CI with headless and graphical distribution tests.
+    - Document native window ownership, event loop integration and limits.
+
 0.05  2026-12-05
     - Add named in-memory RGBA images to the SDL3/OpenGL backend.
     - Accept straight-alpha pixel bytes, validate image dimensions and

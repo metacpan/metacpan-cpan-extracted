@@ -5,7 +5,7 @@ use strict;
 use warnings;
 use Punk ();
 
-our $VERSION = '0.70';
+our $VERSION = '0.71';
 
 1;
 
@@ -74,6 +74,10 @@ Inside a L<Hyperman> worker the agent is bound to the same event loop that
 serves inbound requests. Returning its future from a handler therefore parks
 the request and lets the worker answer others while the call is in flight; a
 handler waiting on an upstream costs no capacity.
+
+C<< ->get >> inside a handler waits on that same loop. The worker goes on
+answering other requests while it waits, and any number of handlers may be
+waiting at once, each for its own response. This needs Fetch 0.31.
 
 Outside a worker - a test, a script, C<punk console> - there is no loop to
 join. Fetch falls back to its own, and C<< ->get >> blocks. That is the same

@@ -18,7 +18,7 @@ use Lingua::famibeib::Word;
 use Lingua::famibeib::Fragment;
 use Lingua::famibeib::Sentence;
 
-our $VERSION = v0.08;
+our $VERSION = v0.09;
 
 use parent 'Data::Identifier::Interface::Subobjects';
 
@@ -132,7 +132,7 @@ Lingua::famibeib::Text - module to interact with the famibeib texts
 
 =head1 VERSION
 
-version v0.08
+version v0.09
 
 =head1 SYNOPSIS
 

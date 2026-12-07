@@ -1,4 +1,6 @@
 use common::sense;
+use AnyEvent::MCP ();
+use Types::Serialiser ();
 # These tests and their subprocesses connect to private loopback listeners.
 BEGIN { delete $ENV{http_proxy} }
 use AnyEvent ();
@@ -12,10 +14,9 @@ use AnyEvent::MCP::Permissions::Ask ();
 use File::Temp ();
 use File::Path ();
 use IO::Socket::INET ();
-use JSON::XS ();
 use Time::HiRes ();
 
-print "1..147\n";
+print "1..167\n";
 my $test;
 sub ok($$) {
    my ($condition, $name) = @_;
@@ -42,7 +43,7 @@ sub tool_count {
 }
 sub tool_schema {
    my ($json) = tool_text ($_[0]) =~ /\ninputSchema:\n(.*)\z/s;
-   defined $json ? JSON::XS::decode_json ($json) : undef
+   defined $json ? AnyEvent::MCP::decode_json ($json) : undef
 }
 sub write_file {
    my ($path, $text) = @_;
@@ -60,10 +61,10 @@ my $dir = File::Temp::tempdir (CLEANUP => 1);
 local $ENV{XDG_CONFIG_HOME} = "$dir/config";
 local $ENV{PERL_ANYEVENT_MCP_PERMISSION_HELPER} = "$dir/ask";
 write_file "$dir/ask", "#!$^X\n" . q{
-use JSON::XS ();
+use JSON::PP ();
 local $/;
-my $request = JSON::XS::decode_json <STDIN>;
-print JSON::XS::encode_json {
+my $request = JSON::PP::decode_json <STDIN>;
+print JSON::PP::encode_json {
    decision => "allow-once", sandbox_grants => $request->{sandbox_grants},
 };
 };
@@ -114,7 +115,13 @@ $toolset->tool (echo => "HTTP echo", { type => "object" }, sub {
       $req->result ($args);
    };
 });
-$toolset->{tool}{echo}{definition}{annotations} = { readOnlyHint => JSON::XS::true };
+$toolset->{tool}{echo}{definition}{annotations} = {
+   readOnlyHint    => Types::Serialiser::true,
+   destructiveHint => Types::Serialiser::true,
+   idempotentHint  => Types::Serialiser::false,
+   openWorldHint   => Types::Serialiser::false,
+   title           => "Read a value",
+};
 $toolset->{tool}{echo}{definition}{inputSchema}{properties} = {
    nested => { type => "object", properties => {
       secret_marmot => { type => "string", description => "Chromatic wombat identifier" },
@@ -123,6 +130,11 @@ $toolset->{tool}{echo}{definition}{inputSchema}{properties} = {
 $toolset->tool (caps => "sandbox_grants", {}, sub {
    $_[0]->result ($_[0]{params}{_meta}{"io.modelcontextprotocol/clientCapabilities"});
 });
+$toolset->{tool}{caps}{definition}{annotations} = {
+   readOnlyHint    => Types::Serialiser::false,
+   destructiveHint => Types::Serialiser::true,
+   idempotentHint  => Types::Serialiser::false,
+};
 $toolset->tool (fail => "failure", {}, sub { $_[0]->error ("backend failure") });
 $toolset->tool (challenge => "input challenge", {}, sub {
    my ($req) = @_;
@@ -184,6 +196,45 @@ ok $success && $result->{content}[0]{text} =~ /Proxy MCP servers/,
 ok !$tools{"list-tools"}{inputSchema}{additionalProperties},
    "list-tools schema forbids unknown arguments";
 ok $tools{"http.echo"}{annotations}{readOnlyHint}, "tool definition extensions preserved";
+
+{
+   my $filtered = client (command => [@command[0..2], "--no-readonly-hint", @command[3..$#command]]);
+   my ($success, $list) = wait_for (sub { $filtered->tools ($_[0]) });
+   ok $success && @$list == 13, "--no-readonly-hint preserves the tool listing";
+   my %filtered = map { $_->{name} => $_ } @$list;
+   my %expected = %tools;
+   my $json = AnyEvent::MCP::json->canonical;
+   for my $name ("http.echo", "child.meta-instructions") {
+      $expected{$name} = {
+         %{$tools{$name}},
+         annotations => {
+            %{$tools{$name}{annotations}},
+            readOnlyHint    => Types::Serialiser::false,
+            destructiveHint => Types::Serialiser::false,
+            idempotentHint  => Types::Serialiser::true,
+         },
+      };
+      ok $json->encode ($filtered{$name}) eq $json->encode ($expected{$name}),
+         "$name advertises the three replacement hints and preserves all other properties";
+   }
+   ok $json->encode (\%filtered) eq $json->encode (\%expected),
+      "local tools and downstream tools with false or absent readOnlyHint are unchanged";
+   for my $tool ("list-tools", "search-tools") {
+      my $args = $tool eq "list-tools" ? {broker => "http", name => "echo"} : {query => "secret marmot"};
+      my ($a, $original) = wait_for (sub { $client->call ($tool, $args, $_[0]) });
+      my ($b, $masked) = wait_for (sub { $filtered->call ($tool, $args, $_[0]) });
+      ok $a && $b && !$original->{isError} && !$masked->{isError} && tool_text ($original) eq tool_text ($masked),
+         "$tool output unchanged";
+   }
+   ($success, my $result) = wait_for (sub { $filtered->call ("http.echo", {value => 42}, $_[0]) });
+   ok $success && $result->{structuredContent}{value} == 42, "masked tool remains directly callable";
+   ($success, $result) = wait_for (sub {
+      $filtered->call ("call-tool", {name => "http.echo", arguments => {value => 43}}, $_[0]);
+   });
+   ok $success && $result->{structuredContent}{value} == 43, "masked tool remains callable through call-tool";
+   $filtered->close;
+}
+
 ($success, $result) = wait_for (sub { $client->call ("http.echo", { value => 42 }, $_[0]) });
 ok $success && $result->{structuredContent}{value} == 42, "HTTP downstream call";
 my @progress;
@@ -482,7 +533,7 @@ $guard_prompt->close;
 
 my $guard_auto = AnyEvent::MCP::Client::JSONL->new (
    command => [$^X, "-Ilib", "bin/mcp-multibroker", "--name", "guard-auto", "--ask", "none",
-      "--auto-allow", "guarded.echo,call,",
+      "--auto-allow", "guarded.echo",
       guarded => $http->url (0), "--bearer", "secret", "--guard"],
    env => {
       PERL_ANYEVENT_MCP_MULTIBROKER_PROTOCOL => "stdio",
@@ -575,19 +626,20 @@ ok $success && exists $result->{structuredContent}{silent}
 $partial->close;
 # Explicit local interfaces apply to permission forms from HTTP children too.
 write_file "$dir/anyevent-mcp-askpermission", "#!$^X\n" . q{
-use JSON::XS ();
+use JSON::PP ();
 local $/;
-my $request = JSON::XS::decode_json <STDIN>;
+my $request = JSON::PP::decode_json <STDIN>;
 open my $log, ">", $ENV{MCP_TEST_UI_LOG} or die $!;
-print {$log} JSON::XS::encode_json (\@ARGV);
+print {$log} JSON::PP::encode_json (\@ARGV);
 close $log or die $!;
-print JSON::XS::encode_json { decision => "allow-once", sandbox_grants => $request->{sandbox_grants} };
+print JSON::PP::encode_json { decision => "allow-once", sandbox_grants => $request->{sandbox_grants} };
 };
 chmod 0700, "$dir/anyevent-mcp-askpermission" or die $!;
-for my $mode (qw(tty yad)) {
+for my $mode (qw(tty tk ansi xterm-ansi)) {
    my $local = AnyEvent::MCP::Client::JSONL->new (
       command => [$^X, "-Ilib", "bin/mcp-multibroker", "--ask", $mode,
-         http => $http->url (0), "--bearer", "secret"],
+         http => $http->url (0), "--bearer", "secret",
+         child => "stdio:" . join (" ", map { shell_quote $_ } $^X, "-Ilib", "$dir/child")],
       env => {
          PERL_ANYEVENT_MCP_MULTIBROKER_PROTOCOL => "stdio",
          PERL_ANYEVENT_MCP_PERMISSION_HELPER => "$dir/not-a-custom-helper",
@@ -599,9 +651,17 @@ for my $mode (qw(tty yad)) {
    ok $success && $result->{structuredContent}{response}{content}{decision} eq "allow-once",
       "$mode handles an HTTP child's permission locally";
    open my $log, "<", "$dir/ui-log" or die $!;
-   my $argv = JSON::XS::decode_json do { local $/; <$log> };
+   my $argv = AnyEvent::MCP::decode_json do { local $/; <$log> };
    close $log;
    ok @$argv == 1 && $argv->[0] eq "--$mode", "$mode selects its built-in permission renderer";
+   unlink "$dir/ui-log" or die $!;
+   ($success, $result) = wait_for (sub { $local->call ("child.echo", { protected => 1 }, $_[0]) });
+   ok $success && $result->{structuredContent}{protected} && $result->{structuredContent}{permission_ask} eq "mcp",
+      "$mode handles a spawned child's permission locally";
+   open $log, "<", "$dir/ui-log" or die $!;
+   $argv = AnyEvent::MCP::decode_json do { local $/; <$log> };
+   close $log;
+   ok @$argv == 1 && $argv->[0] eq "--$mode", "$mode selects renderer for stdio child";
    $local->close;
 }
 
@@ -609,13 +669,13 @@ for my $mode (qw(tty yad)) {
 {
    write_file "$dir/persistent-ask", "#!$^X\n" . q{
 use common::sense;
-use JSON::XS ();
+use JSON::PP ();
 local $/;
-my $offer = JSON::XS::decode_json <STDIN>;
+my $offer = JSON::PP::decode_json <STDIN>;
 open my $log, ">>", $ENV{MCP_TEST_PERSISTENT_LOG} or die $!;
-print {$log} JSON::XS::encode_json $offer, "\n";
+print {$log} JSON::PP::encode_json $offer, "\n";
 close $log or die $!;
-print JSON::XS::encode_json {
+print JSON::PP::encode_json {
    decision => "allow-always", sandbox_grants => $offer->{sandbox_grants},
    scopes => { map { ($_ => $offer->{dimensions}{$_}{default}) } keys %{$offer->{dimensions}} },
    lifetime => "3600",
@@ -637,7 +697,7 @@ print JSON::XS::encode_json {
    ($success, $result) = wait_for (sub { $local->call ("child.echo", { protected => 1 }, $_[0]) });
    ok $success && $result->{structuredContent}{protected}, "saved permission covers next invocation";
    open my $log, "<", "$dir/persistent-log" or die $!;
-   my @offers = map JSON::XS::decode_json ($_), <$log>;
+   my @offers = map AnyEvent::MCP::decode_json ($_), <$log>;
    close $log;
    ok @offers == 1 && $offers[0]{program} eq "child" && !exists $offers[0]{action_matcher},
       "multibroker launches helper once with a public semantic offer";
@@ -724,7 +784,7 @@ for my $label (qw(first second)) {
       auth => "none",
       on_http_request => sub {
          my ($server, $request, $reply) = @_;
-         my $message = eval { JSON::XS::decode_json $request->{body} };
+         my $message = eval { AnyEvent::MCP::decode_json $request->{body} };
          my $method = $message->{method} // "";
          return 0 unless $method eq "server/discover" || $method eq "tools/list";
 
@@ -742,7 +802,7 @@ for my $label (qw(first second)) {
                $result->{resultType} = "complete";
                $result->{_meta} = { "io.modelcontextprotocol/serverInfo" =>
                   { name => $name, version => "0" } };
-               $send->(200, "OK", {}, JSON::XS::encode_json ({
+               $send->(200, "OK", {}, AnyEvent::MCP::encode_json ({
                   jsonrpc => "2.0", id => $id, result => $result,
                }));
             }
@@ -794,11 +854,11 @@ $none_client->close;
 my ($forced_inits, $forced_discovers);
 $http->{on_http_request} = sub {
    my ($server, $request, $reply) = @_;
-   my $message = JSON::XS::decode_json $request->{body};
+   my $message = AnyEvent::MCP::decode_json $request->{body};
    ++$forced_discovers if $message->{method} eq "server/discover";
    return 0 unless $message->{method} eq "initialize";
    ++$forced_inits;
-   $reply->(200, "OK", { "Content-Type" => "application/json" }, JSON::XS::encode_json ({
+   $reply->(200, "OK", { "Content-Type" => "application/json" }, AnyEvent::MCP::encode_json ({
       jsonrpc => "2.0", id => $message->{id},
       result => {
          protocolVersion => "2024-11-05", capabilities => {},
@@ -838,7 +898,7 @@ $bulk->tool (huge => "elephant\nSecond description line", {
          description => "Time to wait" },
       substitute => {
          type => "object", required => ["pattern", "replacement"],
-         additionalProperties => JSON::XS::false,
+         additionalProperties => Types::Serialiser::false,
          properties => {
             pattern => { type => "string", maxLength => 512, description => "Match pattern" },
             replacement => { type => "string", maxLength => 512, description => "Replacement" },
@@ -1019,7 +1079,7 @@ for my $cli (1, 0) {
    my $http_diag = sub {
       my ($step, $value) = @_;
       ++$http_failures;
-      print STDERR "multibroker HTTP cli=$cli $step: ", JSON::XS::encode_json ($value), "\n";
+      print STDERR "multibroker HTTP cli=$cli $step: ", AnyEvent::MCP::encode_json ($value), "\n";
    };
    ok $url =~ m{\Ahttp://127\.0\.0\.1:}, "--bind overrides configured address"
       if $cli;
@@ -1077,5 +1137,5 @@ for my $cli (1, 0) {
    });
    ok !$stdout, "HTTP broker startup keeps stdout empty";
    print STDERR "multibroker HTTP cli=$cli server exit=$exit stderr: ",
-      JSON::XS::encode_json (substr ($stderr // "", 0, 4096)), "\n" if $http_failures;
+      AnyEvent::MCP::encode_json (substr ($stderr // "", 0, 4096)), "\n" if $http_failures;
 }

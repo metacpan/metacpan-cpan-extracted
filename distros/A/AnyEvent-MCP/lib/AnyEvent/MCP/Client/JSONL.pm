@@ -106,10 +106,10 @@ and perform cleanup without receiving SIGTERM.
 package AnyEvent::MCP::Client::JSONL;
 
 use common::sense;
+use AnyEvent::MCP ();
 use parent "AnyEvent::MCP::Client";
 use AnyEvent::Handle ();
 use AnyEvent::Util ();
-use JSON::XS ();
 use Scalar::Util qw(weaken blessed);
 
 sub attach {
@@ -179,7 +179,7 @@ sub _read {
 
       return unless $self;
       my $ok = eval {
-         $self->_receive (JSON::XS::decode_json $line);
+         $self->_receive (AnyEvent::MCP::decode_json $line);
          1
       };
       return $self->close ("$@") unless $ok;
@@ -192,7 +192,7 @@ sub _send {
 
    my $ok = eval {
       my $handle = $self->{write_handle} or die "MCP stream is not connected\n";
-      $handle->push_write (JSON::XS::encode_json ($message) . "\n");
+      $handle->push_write (AnyEvent::MCP::encode_json ($message) . "\n");
       1
    };
    $done->($ok ? (1, undef) : (0, { transport => 1, message => "$@" }));

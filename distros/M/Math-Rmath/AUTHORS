@@ -1,0 +1,6 @@
+Math::Rmath Perl/XS binding, vector extensions, and documentation
+Author: Dr Suman Khanal
+
+Vendored R Mathlib and RNG source retains the authorship, copyright notices,
+and licenses of the R Core Team and the respective upstream contributors.
+See vendor/PROVENANCE.md, vendor/R/, and COPYING.

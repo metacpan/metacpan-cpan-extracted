@@ -13,4 +13,5 @@ lib/SIRTX/Datecode.pm
 t/01_load.t
 t/02_null.t
 t/03_vectors.t
+t/04_base.t
 xt/author/pod-syntax.t

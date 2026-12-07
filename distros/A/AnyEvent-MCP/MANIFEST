@@ -10,6 +10,10 @@ bin/mcp-fs
 bin/mcp-multibroker
 bin/mcp-imap
 bin/mcp-http
+bin/mcp-events
+bin/mcp-mqtt
+bin/mcp-fritz
+bin/mcp-atspi
 bin/mcp-vim
 bin/mcp-webbrowser
 bin/mcp-sctl
@@ -23,16 +27,25 @@ lib/AnyEvent/MCP/Client/HTTP.pm
 lib/AnyEvent/MCP/Client/JSONL.pm
 lib/AnyEvent/MCP/Client/Request.pm
 lib/AnyEvent/MCP/Config.pm
+lib/AnyEvent/MCP/MQTT.pm
+lib/AnyEvent/MCP/Fritz.pm
 lib/AnyEvent/MCP/IMAP/Providers.pm
 lib/AnyEvent/MCP/IMAP/OAuth2.pm
 lib/AnyEvent/MCP/Worker/IMAP.pm
 lib/AnyEvent/MCP/Extension.pm
 lib/AnyEvent/MCP/Workdirs.pm
 lib/AnyEvent/MCP/Permissions/Ask.pm
+lib/AnyEvent/MCP/Permissions/Dialog.pm
 lib/AnyEvent/MCP/Permissions/Helper.pod
 lib/AnyEvent/MCP/Helper.pm
+lib/AnyEvent/MCP/UI.pm
+lib/AnyEvent/MCP/UI/ANSI.pm
+lib/AnyEvent/MCP/UI/Tcl.pm
+lib/AnyEvent/MCP/UI/Tk.pm
+lib/AnyEvent/MCP/UI/TTY.pm
 lib/AnyEvent/MCP/Server.pm
 lib/AnyEvent/MCP/Server/HTTP.pm
+lib/AnyEvent/MCP/Server/Events.pm
 lib/AnyEvent/MCP/Server/Connect.pm
 lib/AnyEvent/MCP/Server/JSONL.pm
 lib/AnyEvent/MCP/Server/Permissions.pm
@@ -72,5 +85,16 @@ t/c27_users.t
 t/e28_imap_providers.t
 t/c29_imap_oauth.t
 t/e30_fs_remote.t
+t/c31_events.t
+t/c32_events_state.t
+t/c33_tcl_runtime.t
+t/c34_permission_dialog.t
+t/c35_ui_ansi.t
+t/TestUI.pm
+t/e33_atspi.t
+t/e34_process.t
+t/e35_mqtt.t
+t/e36_fritz.t
+t/e37_imap_idle.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

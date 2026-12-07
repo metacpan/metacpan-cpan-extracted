@@ -65,12 +65,27 @@ t/118_boolean_values.t
 t/119_incr_parse_utf8.t
 t/120_incr_parse_truncated.t
 t/121_reentrant.t
+t/122_incr_max_size.t
+t/123_decode_scaling.t
+t/124_tag_depth.t
+t/125_bignum_output.t
+t/126_incr_numbers.t
 t/core_bools.t
 t/gh_28_json_test_suite.t
 t/gh_29_trailing_false_value.t
+t/gh_54_context_sensitive_read_file.t
+t/gh_89_space_after_comma.t
+t/incr_nul.t
+t/incr_scalar_drain.t
+t/incr_wide_char.t
+t/large_input_error.t
+t/nonref_boolean.t
 t/rt_116998_wrong_character_offset.t
 t/rt_122270_old_xs_boolean.t
 t/rt_90071_incr_parse.t
+t/surrogate_pair.t
+t/tag_encode.t
+t/unicode_escape.t
 t/zero-mojibake.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

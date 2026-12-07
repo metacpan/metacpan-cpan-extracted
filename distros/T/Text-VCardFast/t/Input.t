@@ -38,4 +38,19 @@ for my $impl (qw(vcard2hash_c vcard2hash_pp)) {
   is_deeply([keys %{$item->{params}}], ["par\x{c9}"], "$impl: parameter name is characters");
 }
 
+# is_utf8 is not an option: whether the output is characters follows the
+# input, as in the pure-Perl parser.  Passed with bytes, it would have
+# flagged them as UTF-8, whatever they held.
+for my $impl (qw(vcard2hash_c vcard2hash_pp)) {
+  my $bytes = "BEGIN:VCARD\nFN:caf\xe9\nEND:VCARD\n";    # Latin-1, not UTF-8
+  my $fn = Text::VCardFast->can($impl)->($bytes, is_utf8 => 1)->{objects}[0]{properties}{fn}[0]{value};
+  ok(!utf8::is_utf8($fn), "$impl: bytes in, bytes out, whatever is_utf8 says");
+  is($fn, "caf\xe9", "$impl: value as given");
+
+  my $chars = "BEGIN:VCARD\nFN:caf\x{e9}\nEND:VCARD\n";
+  utf8::upgrade($chars);
+  $fn = Text::VCardFast->can($impl)->($chars, is_utf8 => 0)->{objects}[0]{properties}{fn}[0]{value};
+  is($fn, "caf\x{e9}", "$impl: characters in, characters out, whatever is_utf8 says");
+}
+
 done_testing;
