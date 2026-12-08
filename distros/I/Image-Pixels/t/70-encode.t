@@ -44,13 +44,19 @@ my %dot   = (width => 2, height => 1, rgba => "\x10\x20\x30\xFF\x40\x50\x60\x80"
 }
 
 {
-    # Nothing in the hash is read but the three: not its format, and not
-    # anything else that is there.
+    # Nothing in the hash is read but the three, and what it has under
+    # meta, which is what the picture says beside its pixels: not its
+    # format, and not anything else that is there.
     my $plain = encode(\%dot, format => 'png');
     is(encode({ %dot, format => 'jpeg' }, format => 'png'), $plain, 'a format in the picture is not read: the kind is the one that is named');
     is(said(\&encode, { %dot, format => 'png' }), 'died: encode needs format', 'and it does not stand in for one that is not named');
     is(encode({ %dot, turned => 6, note => [ 'anything' ], quality => 3 }, format => 'png'), $plain, 'nor is anything else in it');
     is(encode(bless({ %dot }, 'Image::Pixels::APicture'), format => 'png'), $plain, 'and a hash that is an object is a hash');
+    is(encode({ %dot, meta => {} }, format => 'png'), $plain, 'a picture that says nothing beside its pixels, as decode gives one, is written as the pixels alone');
+    is(encode({ %dot, meta => undef }, format => 'png'), $plain, 'and so is one whose meta is undef');
+    isnt(encode({ %dot, meta => { text => [ { text => 'said' } ] } }, format => 'png'), $plain, 'what a picture does say beside its pixels is written with them');
+    is(encode({ %dot, meta => { text => [ { text => 'said' } ] } }, format => 'png', meta => {}), $plain, 'unless nothing is named in its place');
+    is(encode(\%dot, format => 'png', meta => undef), $plain, 'and a meta of undef, named, is one not named');
 }
 
 # ---- what is no picture --------------------------------------------------------
@@ -152,8 +158,8 @@ is(said(\&encode, \%dot, most => 5, format => 'png'), "died: encode does not kno
 # ---- a hash and its values, fetched once ---------------------------------------
 
 {
-    # A hash that is tied: each of the three is fetched once, and nothing
-    # else is asked for.
+    # A hash that is tied: each of the three is fetched once, and what is
+    # under meta once, and nothing else is asked for.
     package Image::Pixels::Counted;
     sub TIEHASH { my ($class, %of) = @_; return bless { of => \%of, fetched => {} }, $class }
     sub FETCH   { my ($self, $key) = @_; $self->{fetched}{$key}++; return $self->{of}{$key} }
@@ -164,7 +170,7 @@ is(said(\&encode, \%dot, most => 5, format => 'png'), "died: encode does not kno
 {
     tie my %tied, 'Image::Pixels::Counted', %dot, format => 'jpeg', other => 1;
     is(encode(\%tied, format => 'png'), encode(\%dot, format => 'png'), 'a picture that is a tied hash is written as the picture it gives');
-    is_deeply(tied(%tied)->{fetched}, { width => 1, height => 1, rgba => 1 }, 'each of its three is fetched once, and nothing else of it is asked for');
+    is_deeply(tied(%tied)->{fetched}, { width => 1, height => 1, rgba => 1, meta => 1 }, 'each of its three is fetched once, and its meta once, and nothing else of it is asked for');
 }
 {
     # A plain hash whose values are tied: each is fetched once.

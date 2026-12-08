@@ -2,7 +2,7 @@
 
 # licensed under Artistic License 2.0 (see LICENSE file)
 
-# ABSTRACT: format independent identifier object
+# ABSTRACT: interface for objects with simple identifier interface
 
 
 package Data::Identifier::Interface::Simple;
@@ -15,7 +15,7 @@ use Carp;
 
 use Data::Identifier;
 
-our $VERSION = v0.39.03;
+our $VERSION = v0.39.04;
 
 
 sub as {
@@ -46,11 +46,11 @@ __END__
 
 =head1 NAME
 
-Data::Identifier::Interface::Simple - format independent identifier object
+Data::Identifier::Interface::Simple - interface for objects with simple identifier interface
 
 =head1 VERSION
 
-version v0.39.03
+version v0.39.04
 
 =head1 SYNOPSIS
 

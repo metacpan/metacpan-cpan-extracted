@@ -6,12 +6,12 @@ use warnings;
 
 use Ex::Op;
 
-our $VERSION = '0.02';
+our $VERSION = '0.03';
 
 our (@EXPORT_OK, %EXPORT_TAGS);
 
 BEGIN {
-    @EXPORT_OK   = qw(decode decode_file info encode encode_file);
+    @EXPORT_OK   = qw(decode decode_file info metadata metadata_file exif exif_turned encode encode_file);
     %EXPORT_TAGS = (all => [@EXPORT_OK]);
 }
 
@@ -28,7 +28,7 @@ Image::Pixels - the pixels of a PNG, JPEG, GIF, BMP or WebP file
 
 =head1 VERSION
 
-Version 0.02
+Version 0.03
 
 =head1 SYNOPSIS
 
@@ -49,6 +49,12 @@ Version 0.02
     encode_file('copy.png', $picture);
     encode_file('smaller.jpg', $picture, quality => 70);
 
+    use Image::Pixels qw(metadata_file exif);
+
+    my $said = metadata_file('photo.jpg');
+    my $tags = exif($said->{exif}) || {};
+    print "taken $tags->{date_original}\n" if $tags->{date_original};
+
 =head1 DESCRIPTION
 
 Image::Pixels turns the bytes of a picture's file into its pixels: four bytes
@@ -63,6 +69,14 @@ as it was, a JPEG, which keeps a picture that looks the same in far fewer
 bytes, or a GIF, which keeps a picture of 256 colours or fewer and cuts the
 colours of any other to 256. It currently makes no picture larger or smaller and turns
 none round.
+
+A file may say more than its pixels: when and where a photograph was taken
+and how it is to be turned, which colours its numbers stand for, a title, a
+comment. That is read as well, and is handed over beside the pixels as the
+bytes the file kept it in. It is written again with them, into whichever kind
+of file is written, so a picture that is read and then written says in its
+new file what it said in its old one. L</WHAT A FILE SAYS BESIDE ITS PIXELS>
+has what is read from each kind and what each kind can hold.
 
 Every byte is read as a stranger's. A file that was cut short, or that says
 one thing of itself and holds another, is refused and never guessed at, and
@@ -79,7 +93,7 @@ all of it with no Perl call in between: see L</CALLING FROM C>.
     my $picture = decode($bytes, most => 4_000_000);
 
 The pixels of a picture, from the bytes of its file. The answer is a hash
-with four things in it.
+with five things in it.
 
 =over 4
 
@@ -99,6 +113,13 @@ The size of the picture in pixels, as the file stores it.
 The pixels, as one string of C<width * height * 4> bytes: four bytes a
 pixel, a row at a time from the top. L</WHAT A PIXEL IS> says what the four
 are.
+
+=item meta
+
+What the file says beside its pixels, as L</metadata> gives it: a hash, with
+nothing in it for a file that says nothing. L</encode> writes it again with
+the pixels. Take something out of it, or put something in, and that is what
+is written.
 
 =back
 
@@ -179,15 +200,212 @@ by L</decode>, as the common JPEG library steps over them, and they stop
 C<info>. So undef from C<info> says that no size was read. It does not say
 that L</decode> would draw nothing.
 
+=head2 metadata
+
+    my $said = metadata($bytes);
+
+What a picture's file says beside its pixels, with none of the picture
+drawn. The answer is a hash with a name in it for each kind of thing the
+file has, and no name for a kind it has not. So a file that says nothing is
+answered with a hash that has nothing in it.
+
+=over 4
+
+=item exif
+
+The block a camera writes, as bytes. It begins at its byte order mark,
+C<II> or C<MM>, which is the header of a TIFF: the six bytes C<Exif>, nought
+and nought that a JPEG puts before one are taken off. L</exif> reads the
+commonest things out of it.
+
+=item icc
+
+A colour profile, as bytes. Nothing here reads it or changes a pixel by it.
+
+=item xmp
+
+A packet of XMP, as bytes. It is XML, and is UTF-8.
+
+=item text
+
+Text, as a list of the pieces of it in the order the file has them. Each
+piece is a hash of its C<keyword> and its C<text>. A piece from a PNG may
+have a C<language> and its keyword C<translated> as well, where the file
+gives them. A comment of a JPEG or of a GIF has no keyword of its own, and
+is given the keyword C<Comment>, which is the word a PNG has for one.
+
+=back
+
+Everything in the answer is bytes. C<text> is UTF-8 wherever the file says
+what its letters are. A PNG keeps its older kind of text as Latin-1, which
+is turned into UTF-8 as it is read, so all the text of a PNG is UTF-8. A
+JPEG and a GIF do not say what the letters of a comment are, and a comment
+of theirs is as it was stored.
+
+None of it is understood here beyond that. It is found, taken out of
+whatever the kind of file wraps it in, and handed over. L</encode> wraps the
+same bytes again for the kind it writes.
+
+The whole file is walked, so give C<metadata> all of it. A JPEG may keep a
+comment after its picture, and a WebP keeps its Exif block there.
+
+B<What is not sound is passed over, and is no mistake.> A chunk of a PNG
+whose check is wrong, text packed in a way that cannot be unpacked, a colour
+profile of a JPEG with a piece of it missing: each is left out, and
+everything sound in the file is still found. A picture is never refused for
+what is said beside it. undef is the answer only for bytes that do not begin
+as a PNG, a JPEG, a GIF, a BMP or a WebP begins. So C<metadata> answers for
+a file that L</decode> refuses, and a file that is cut short says what it
+said before the cut.
+
+At most 16 MiB is unpacked out of one file, over all the text and the
+profile it keeps packed, and at most 1024 pieces of text are kept. More than
+that is passed over as well. It is what stands between a small file that
+claims to say a great deal and the memory that would take.
+
+=head2 metadata_file
+
+    my $said = metadata_file($path);
+
+The same, for a file. It is read whole, as L</decode_file> reads one, and
+C<$path> is bytes in the same way.
+
+=head2 exif
+
+    my $tags = exif($said->{exif});
+
+What an Exif block says of the things most often asked of one. The answer
+is a hash with a name in it for each of these that the block has:
+
+=over 4
+
+=item orientation
+
+How the picture is to be shown, as a number from 1 to 8. It is what
+L</info> gives as C<turned>, and means what that means.
+
+=item date
+
+=item date_original
+
+=item date_digitized
+
+When the file was last changed, when the picture was taken, and when it was
+made into a file. Each is text as the block has it, which is a year, a month
+and a day with colons between, a space, and a time: C<2026:11:02 14:03:55>.
+
+=item make
+
+=item model
+
+=item lens
+
+=item software
+
+The camera, its lens, and the program that wrote the file, as text.
+
+=item artist
+
+=item copyright
+
+=item description
+
+Who made the picture, whose it is, and what it is of, as text.
+
+=item exposure_time
+
+=item f_number
+
+=item focal_length
+
+=item iso
+
+How long the shutter was open in seconds, how wide the lens, how long the
+lens in millimetres, and how fast the film. Each is a number.
+
+=item pixel_width
+
+=item pixel_height
+
+The size the block says the picture is. The size it is, is the one
+L</decode> and L</info> give.
+
+=item x_resolution
+
+=item y_resolution
+
+=item resolution_unit
+
+How many pixels there are to a unit each way, and the unit: C<inch>,
+C<centimetre>, or C<none> where the two numbers say only what shape a pixel
+is.
+
+=item latitude
+
+=item longitude
+
+=item altitude
+
+Where the picture was taken. The first two are degrees, with the minutes
+and the seconds as parts of a degree. North and east are above nought, and
+south and west are below it. The third is metres, and is below nought for a
+place under the sea.
+
+=back
+
+A thing the block does not have has no name in the answer, and nothing in
+it is ever undef. Text is bytes, up to the first zero byte.
+
+Give C<exif> the block as L</metadata> gives it. undef is the answer for
+bytes that are not an Exif block, and for undef, which is what a file with
+no block gives: so the two can be written in one line, as above.
+
+Every byte of a block is read as a stranger's too. An entry that is not of
+the kind its tag has, or whose value does not lie inside the block, is as if
+it were not there. Of two entries with one tag the first decides. Three
+directories of the block are read, each once, so the reading ends however
+the block is made.
+
+For a JPEG, C<orientation> is the C<turned> of L</info>, read by other
+lines of code that are held to the same answer. One difference is known.
+L</info> stops looking at the picture, and a block that lies after it is
+found by L</metadata> and not by L</info>. For a PNG and a WebP, which
+L</info> does not look into, C<exif> is the way to learn how one is turned.
+
+=head2 exif_turned
+
+    $picture->{meta}{exif} = exif_turned($picture->{meta}{exif}, 1);
+
+An Exif block that says the picture is to be shown another way: a copy of
+the block handed in, with the number from 1 to 8 that says so written into
+it. Nothing else in the block is changed, and the block handed in is not
+changed at all.
+
+B<It is for a caller who turns the pixels.> The pixels L</decode> gives are
+as the file stores them, and the block beside them says how they are to be
+turned. L</encode> writes that block again. So a picture that is turned
+upright and then written would say, in its new file, to turn it once more.
+Write 1 into the block first, which says that the pixels are as they are to
+be shown, and everything else the block says is kept: when the picture was
+taken, where, and with what.
+
+undef is the answer for bytes that are not an Exif block, and for undef.
+
+A block that says nothing of how the picture is turned says by that, that
+it is not turned. Asked to say 1, it is given back as it is. It cannot be
+made to say any other number, since that would take an entry it does not
+have, and the call croaks.
+
 =head2 encode
 
     my $bytes = encode($picture, format => 'png');
 
 The bytes of a file, from a picture. C<$picture> is a hash with C<width>,
-C<height> and C<rgba> in it, as L</decode> gives one. Nothing else in it is
-looked at, its C<format> among it: the kind of file to write is always said,
-with C<format>. All five kinds are written: C<png>, C<bmp>, C<jpeg>, C<gif>
-and C<webp>.
+C<height> and C<rgba> in it, as L</decode> gives one. What it has under
+C<meta> is written with the pixels. Nothing else in it is looked at, its
+C<format> among it: the kind of file to write is always said, with
+C<format>. All five kinds are written: C<png>, C<bmp>, C<jpeg>, C<gif> and
+C<webp>.
 
 A PNG keeps every pixel exactly as it was handed in, and the colour of a
 pixel that is wholly clear with it, so a picture read back from one is the
@@ -258,10 +476,42 @@ a WebP takes longer to write than a PNG. It takes no setting. The other
 form of a WebP, which keeps a picture that only looks the same, as a JPEG
 does, is read here and is not written.
 
-Nothing goes into the file but the pixels: no date, no name of a program and
-no comment. So the same picture is the same bytes every time and on every
-machine, for one version of this module. A later version may pack the same
-picture into other bytes, which read back as the same pixels.
+B<What a picture says beside its pixels is written with them.> That is the
+hash under C<meta>, as L</metadata> gives one and as L</decode> puts one in a
+picture. So a picture that is read and then written carries what it said
+into its new file. Not every kind of file can hold every thing, and what the
+kind cannot hold is left out and nothing is said: a picture can always be
+written as any kind. L</WHAT A FILE SAYS BESIDE ITS PIXELS> has what each
+kind holds.
+
+Every kind takes one setting for this:
+
+=over 4
+
+=item meta
+
+A hash to be written in the place of the one the picture has, which is then
+not looked at. It is not added to what the picture has. Give an empty hash
+to write the pixels alone.
+
+What is given this way was asked for by name, and is held to what the kind
+can hold: something in it that the kind has nowhere for is a mistake, and
+is said in words. So C<< encode($picture, format => 'bmp') >> writes any
+picture, and C<< encode($picture, format => 'bmp', meta => $said) >> croaks
+where C<$said> says anything at all.
+
+=back
+
+Whichever way it comes, a hash that is not of the shape L</metadata> gives
+is a mistake. A piece of text needs its C<text>, and is filed under
+C<Comment> where it has no C<keyword>. Everything in it is bytes, so text
+with characters in it is encoded first, as UTF-8.
+
+Nothing else goes into the file: no date and no name of a program. So the
+same picture, saying the same things, is the same bytes every time and on
+every machine, for one version of this module. A picture that says nothing
+is its pixels alone. A later version may pack the same picture into other
+bytes, which read back as the same pixels.
 
 A side of a PNG is no longer than 2,147,483,647 pixels. The file of a BMP is
 shorter than 4 GiB, which is as much as a BMP can say of its own length. A
@@ -299,8 +549,8 @@ Nothing is exported unless it is asked for.
     use Image::Pixels qw(decode_file encode_file);
     use Image::Pixels qw(:all);
 
-C<:all> is the five: C<decode>, C<decode_file>, C<info>, C<encode> and
-C<encode_file>.
+C<:all> is the nine: C<decode>, C<decode_file>, C<info>, C<metadata>,
+C<metadata_file>, C<exif>, C<exif_turned>, C<encode> and C<encode_file>.
 
 Each can also be called by its full name, as C<Image::Pixels::decode>, with
 nothing imported.
@@ -320,12 +570,19 @@ C<$y> down, both counted from 0, is
 
 The colour is the colour the file stores. It has not been multiplied by how
 solid the pixel is, and nothing is done with what a file says of gamma or of
-a colour profile: no colour is changed to suit a screen.
+a colour profile: no colour is changed to suit a screen. A colour profile is
+handed over as bytes, under C<meta>, for a caller that has a use for one.
 
 B<The pixels are the picture as the file stores it, and they are never
 turned.> A photograph that was taken with the camera on its side is stored
 on its side, with a note of how it is to be shown. L</info> gives that note
 as C<turned>, and turning the pixels is the caller's to do.
+
+B<A caller who turns them has one more thing to do before writing them.>
+The note is in the Exif block, which is written again with the pixels, and a
+picture that was turned and still carries it would be turned again by
+whatever shows the new file. L</exif_turned> writes into the block that the
+pixels are now as they are to be shown.
 
 A picture handed to L</encode> is the same thing: its C<width>, its
 C<height>, and in C<rgba> four bytes for each pixel in that order.
@@ -371,6 +628,89 @@ WebP that moves, the first frame, placed where it is shown.
 
 =back
 
+=head1 WHAT A FILE SAYS BESIDE ITS PIXELS
+
+Four kinds of thing are read, and written: the block a camera writes, a
+colour profile, a packet of XMP, and text. L</metadata> says how each is
+handed over. This is where each is found, in the four kinds of file that
+have anywhere to keep one.
+
+=over 4
+
+=item PNG
+
+An Exif block from an C<eXIf> chunk, a profile from an C<iCCP> chunk, and
+text from C<tEXt>, C<zTXt> and C<iTXt> chunks, wherever in the file they
+are. A packet of XMP is the C<iTXt> chunk whose keyword is
+C<XML:com.adobe.xmp>. A chunk is held to the check at its end before
+anything is taken from it.
+
+=item JPEG
+
+An Exif block and a packet from the C<APP1> segments that say they hold one,
+a profile from C<APP2> segments, put together from its pieces by their
+numbers, and a comment from each C<COM> segment, the ones after the picture
+among them. The first Exif segment is the one, as it is for L</info>. A
+packet that is carried on in further segments, as a very long one is, is
+read as far as its first.
+
+=item GIF
+
+A comment from each comment extension, a profile from the application
+extension named C<ICCRGBG1012>, and a packet from the one named C<XMP
+DataXMP>, before the picture or after it. A GIF has nowhere for an Exif
+block.
+
+=item WebP
+
+An Exif block, a profile and a packet from the C<EXIF>, C<ICCP> and C<XMP >
+chunks of a file of the long form. A WebP has nowhere for text.
+
+=back
+
+A BMP has nowhere for any of it. Of each kind of thing but text, a file has
+one: where there are two, the first is the one.
+
+Not everything a file can say is among the four. How many pixels there are
+to an inch, where a file says that outside its Exif block, what a file says
+of gamma, the date a PNG was last changed, and the captions a news agency
+keeps in a JPEG are not read, and are not written.
+
+What each kind of file is written with:
+
+              exif     icc      xmp      text
+    png       yes      yes      yes      yes
+    jpeg      yes      yes      yes      comments
+    gif       no       yes      yes      comments
+    webp      yes      yes      yes      no
+    bmp       no       no       no       no
+
+C<comments> is the text whose keyword is C<Comment>, as its words alone. A
+JPEG and a GIF have a place for a comment and for no other text, so a title
+or an author is not written into one, and a comment loses its language.
+
+There are limits beside those. No segment of a JPEG holds more than 65,535
+bytes, so an Exif block of over 65,527 bytes, a packet of over 65,504 and a
+comment of over 65,533 do not fit one. A profile is cut into pieces and may
+be 16,707,345 bytes. A packet in a PNG or a GIF, and text in a PNG, has no
+zero byte in it. A keyword in a PNG is 1 to 79 letters of Latin-1 that can
+be printed, with no space at either end and no two together.
+
+B<A colour profile is written where it is one of red, green and blue>, and
+is otherwise left out, into whichever kind. The pixels here are always red,
+green and blue, and a profile of four inks or of greys would say something
+of them that is not so. With a profile beside it, a picture that is grey in
+every pixel is written as a PNG or a JPEG with colour, where it would
+otherwise have none.
+
+Text goes into a PNG in one of its two kinds of chunk. The older kind holds
+Latin-1 and has no language. The newer holds UTF-8. Text that is ASCII goes
+into the older, and text that is UTF-8, or that has a language, into the
+newer. Text that is not UTF-8 at all is taken for Latin-1 and goes into the
+older as it is, which is how a comment from a JPEG that was written in
+Latin-1 comes out of a PNG as UTF-8. Nothing is packed but a profile, which
+a PNG has no other way to hold.
+
 =head1 HOW MUCH MEMORY
 
 A picture that has been read is a string of four bytes for each pixel, which
@@ -388,6 +728,10 @@ of pixels. C<most> is what stands between such a file and the memory it asks
 for. With C<most> left out a picture may have 67,108,864 pixels, and one of
 that many takes from 510 to 850 MiB while it is read. L</info> gives the size
 a file claims and makes no room at all.
+
+What a file says beside its pixels is held beside them, and C<most> has
+nothing to say of it. It is no more than the file itself is long, and 16 MiB
+more for what the file keeps packed.
 
 A picture that is written takes memory beside the pixels that were handed
 in. For a photograph that is about one byte for each pixel as a JPEG, seven
@@ -407,6 +751,10 @@ L</encode> and L</encode_file> overwrite their own copy of the file's bytes
 and everything they worked those out in. The bytes that L</encode> answers
 with belong to the caller, as the picture that was handed in does.
 
+L</metadata> and L</metadata_file> overwrite their own copy of everything
+they found, and so does L</decode> of what it found beside the pixels. What
+they answer with belongs to the caller.
+
 =head1 ERRORS
 
 Bytes that are not a picture drawn here are answered with undef and are
@@ -417,12 +765,14 @@ with C<croak>:
 
 =item C<more pixels than were allowed, or no memory for them>
 
-The picture has more pixels than C<most>, or there was no room to draw it.
+The picture has more pixels than C<most>, or there was no room to draw it,
+or none for what it says beside its pixels. They are the words for no
+memory wherever there is none.
 
 =item C<cannot read PATH: REASON>
 
-L</decode_file> could not open or read the file, or it is not a plain file.
-C<REASON> is the system's own.
+L</decode_file> or L</metadata_file> could not open or read the file, or it
+is not a plain file. C<REASON> is the system's own.
 
 =item C<cannot read a path with a zero byte in it>
 
@@ -459,8 +809,43 @@ ending of a path and is not the name of a kind.
 
 =item C<encode: a KIND has no use for NAME>
 
-C<quality>, C<colour> and C<over> are a JPEG's. A PNG takes no setting, and
-nor does a BMP, a GIF or a WebP.
+C<quality>, C<colour> and C<over> are a JPEG's. A PNG takes none of them,
+and nor does a BMP, a GIF or a WebP. Or C<NAME> is C<exif>, C<icc>, C<xmp>
+or C<text>, given with C<meta>, and the kind has nowhere to keep one.
+
+=item C<encode: a KIND has no use for text with the keyword 'KEYWORD'>
+
+A JPEG and a GIF keep text that is a comment, and no other.
+
+=item C<encode: 'KEYWORD' is not a keyword a png can hold>
+
+=item C<encode: a KIND has no use for NAME with a zero byte in it>
+
+=item C<encode: NAME of N bytes is too long for a jpeg>
+
+=item C<encode: icc is not a colour profile>
+
+=item C<encode: icc is a colour profile that is not of red, green and blue>
+
+Each is said of something given with C<meta> that the kind of file cannot
+hold. The same thing riding along in a picture is left out, and nothing is
+said.
+
+=item C<encode: meta is a hash of exif, icc, xmp and text>
+
+=item C<encode: text is a list of hashes, each with its text>
+
+=item C<encode: text is no more than 1024 pieces>
+
+What was given with C<meta>, or what the picture has under it, is not of
+the shape L</metadata> gives.
+
+=item C<exif_turned: turned is a whole number from 1 to 8>
+
+=item C<exif_turned: the Exif block has no entry that says how the picture is turned, and none is added>
+
+The block says nothing of it, which is to say 1, and was asked to say
+another number.
 
 =item C<encode: quality is a whole number from 1 to 100>
 
@@ -497,26 +882,20 @@ C<REASON> is the system's own.
 
 =head1 CALLING FROM C
 
-An extension written in C can ask for what L</decode>, L</decode_file>,
-L</info>, L</encode> and L</encode_file> give with no Perl call in between,
-and links nothing to do it. It is given the pixels where they are, with no
+An extension written in C can ask for what every function above gives with
+no Perl call in between, and links nothing to do it. It is given the pixels where they are, with no
 copy made of them, and a picture is written from its own pixels where they
 are. It compiles against one header, F<imgpix_abi.h>, which is installed
 with this module, and is handed a table of functions when it loads.
 
-Its F<Makefile.PL> finds the header through L<ExtUtils::Depends>:
+Its F<Makefile.PL> finds the header through L<ExtUtils::Configure>:
 
-    use ExtUtils::MakeMaker;
-    use ExtUtils::Depends;
-
-    my $pkg = ExtUtils::Depends->new('My::Module', 'Image::Pixels');
+    use ExtUtils::Configure;
 
     WriteMakefile(
-        NAME               => 'My::Module',
-        VERSION_FROM       => 'lib/My/Module.pm',
-        CONFIGURE_REQUIRES => { 'ExtUtils::Depends' => '0.404', 'Image::Pixels' => '0.01' },
-        PREREQ_PM          => { 'Image::Pixels' => '0.01' },
-        $pkg->get_makefile_vars,
+        NAME         => 'My::Module',
+        VERSION_FROM => 'lib/My/Module.pm',
+        uses         => { 'Image::Pixels' => '0.01' },
     );
 
 And this is the whole of its F<Module.xs>, with one function, which counts
@@ -599,6 +978,27 @@ Version 1 of the table has ten members:
     encode_file        the same, written to a file
     free_bytes         gives those bytes back
 
+Version 2 added seven, for what a file says beside its pixels:
+
+    meta               what the bytes of a file say beside their pixels
+    meta_file          the same for a file, read whole
+    free_meta          gives that back
+    encode_meta        the bytes of a file, from pixels and what is said
+    encode_file_meta   the same, written to a file
+    exif               what an Exif block says
+    exif_turn          writes into one how the picture is turned
+
+An extension that was built against version 1 goes on working, since the ten
+it knows are where they were. One that is built against version 2 and can
+do without the seven asks for version 1 and for the size the table had with
+ten members, and learns whether a member is there from C<IMGPIX_ABI_HAS>,
+which the header has.
+
+C<encode_meta> holds what it is handed to what the kind of file can hold,
+as L</encode> holds what is given with C<meta>, unless a flag of the header
+says that what does not fit is to be left out, as it is for what rides
+along in a picture.
+
 None takes anything of perl's and none calls Perl. None keeps a pointer after
 it returns. A NULL where bytes or a structure are needed is refused. One that
 makes something answers 0, or one of five numbers that the header names: the
@@ -610,7 +1010,8 @@ Pixels asked for that way are this module's own memory. They are given back
 through the table, which overwrites them first. So an extension that must
 not leave a picture lying in memory asks that way, and not through
 L</decode>. The bytes of a file made that way are this module's memory as
-well, and are overwritten and given back in the same way.
+well, and are overwritten and given back in the same way. So is what a file
+said beside its pixels.
 
 =head1 AUTHOR
 

@@ -33,6 +33,16 @@ sub slurp {
 
 my $too_many = qr/\Amore pixels than were allowed, or no memory for them at /;
 
+# A picture as one string, whatever is in it: a hash by its names in their
+# order, a list by its things in theirs, and bytes as they are spelt in hex.
+sub flat {
+    my ($thing) = @_;
+    return 'undef' unless defined $thing;
+    return '[' . join(',', map { flat($_) } @$thing) . ']' if ref $thing eq 'ARRAY';
+    return '{' . join(',', map { "$_=" . flat($thing->{$_}) } sort keys %$thing) . '}' if ref $thing eq 'HASH';
+    return unpack 'H*', $thing;
+}
+
 my @files;
 {
     my $dir = 't/data/pictures';
@@ -94,8 +104,7 @@ for my $file (@files) {
     # The file is read as its bytes are.
     if ($lived) {
         push @file, "$what: its file is not read as its bytes are"
-            unless $same && (defined $got ? ref $from_file eq 'HASH' && join("\0", map { $from_file->{$_} } sort keys %$from_file) eq join("\0", map { $got->{$_} } sort keys %$got)
-                                          : !defined $from_file);
+            unless $same && (defined $got ? ref $from_file eq 'HASH' && flat($from_file) eq flat($got) : !defined $from_file);
     } else {
         push @file, "$what: its file died otherwise: $file_why" unless !$same && $file_why =~ $too_many;
     }

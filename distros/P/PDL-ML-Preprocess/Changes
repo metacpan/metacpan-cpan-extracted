@@ -1,4 +1,7 @@
 Revision history for PDL-ML-Preprocess
 
+0.013  2026-12-07
+        - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
+
 0.011    2026-11-24
         - Initial release: train_test_split, standard_scale, minmax_scale, l2_normalize, one_hot_encode.

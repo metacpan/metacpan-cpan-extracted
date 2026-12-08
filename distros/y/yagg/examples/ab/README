@@ -6,8 +6,14 @@ Run it with:
 $ yagg -m ab.yg
 $ ./output/progs/generate 4
 
-$ yagg -m ab_1.yg
+$ yagg -m ab_grammar_constrained.yg
 $ ./output/progs/generate 4
 
-$ yagg -m ab_2.yg
+$ yagg -m ab_check_constrained.yg
 $ ./output/progs/generate 4
+
+ab_check_constrained_pointers.yg shows the changes that would make the grammar
+usable with bison; it needs a .lg file for its A and B tokens. To check that
+the strings yagg generates can be parsed by the bison parser in ab_parser/, run:
+
+$ perl ./test_generator_and_parser.pl

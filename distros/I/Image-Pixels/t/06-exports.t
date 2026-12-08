@@ -6,16 +6,16 @@ use Test::More;
 use Image::Pixels ();
 
 # Nothing is put in a caller's namespace unless it is asked for. Each of the
-# five functions can be asked for by name, and :all asks for the five.
+# nine functions can be asked for by name, and :all asks for the nine.
 
-my @public = qw(decode decode_file info encode encode_file);
+my @public = qw(decode decode_file info metadata metadata_file exif exif_turned encode encode_file);
 
 {
     no warnings 'once';
-    is_deeply([ sort @Image::Pixels::EXPORT_OK ], [ sort @public ], 'five names may be asked for');
+    is_deeply([ sort @Image::Pixels::EXPORT_OK ], [ sort @public ], 'nine names may be asked for');
     is_deeply([@Image::Pixels::EXPORT], [], 'and none comes unasked');
     is_deeply([ sort keys %Image::Pixels::EXPORT_TAGS ], ['all'], 'there is one tag');
-    is_deeply([ sort @{ $Image::Pixels::EXPORT_TAGS{all} } ], [ sort @public ], 'which is the five');
+    is_deeply([ sort @{ $Image::Pixels::EXPORT_TAGS{all} } ], [ sort @public ], 'which is the nine');
 }
 
 sub eval_said { my ($code) = @_; return eval { $code->(); 1 } ? '' : $@ }
@@ -40,11 +40,16 @@ my @cases = (
     [ 'qw(info decode_file decode)',   [qw(decode decode_file info)], 'the three that read, in any order' ],
     [ 'qw(encode)',                    ['encode'],                 'encode' ],
     [ 'qw(encode_file)',               ['encode_file'],            'encode_file' ],
-    [ 'qw(encode_file info encode decode_file decode)', \@public, 'the five by name, in any order' ],
+    [ 'qw(metadata)',                  ['metadata'],               'metadata' ],
+    [ 'qw(metadata_file)',             ['metadata_file'],          'metadata_file' ],
+    [ 'qw(exif)',                      ['exif'],                   'exif' ],
+    [ 'qw(exif_turned)',               ['exif_turned'],            'exif_turned' ],
+    [ 'qw(encode_file metadata exif_turned info encode exif metadata_file decode_file decode)', \@public, 'the nine by name, in any order' ],
     [ 'qw(:all)',                      \@public,                   ':all' ],
     [ 'qw(:all decode)',               \@public,                   ':all and one of them again' ],
-    [ 'qw(:all !info)',                [qw(decode decode_file encode encode_file)], ':all with one name left out' ],
+    [ 'qw(:all !info)',                [qw(decode decode_file metadata metadata_file exif exif_turned encode encode_file)], ':all with one name left out' ],
     [ 'qw(/^decode/)',                 [qw(decode decode_file)],   'a pattern' ],
+    [ 'qw(/^meta/)',                   [qw(metadata metadata_file)], 'and another' ],
     [ 'qw(0.01 info)',                 ['info'],                   'a version that this is, and a name' ],
 );
 for my $case (@cases) {
@@ -57,7 +62,7 @@ for my $case (@cases) {
     is_deeply(\@other, [], 'each of them the function itself and no copy of it');
 }
 
-for my $name (qw(_inflate _errors _allocator_hook _pixels pixels nothing_like_it)) {
+for my $name (qw(_inflate _errors _allocator_hook _pixels pixels meta nothing_like_it)) {
     my ($lived, $why, $package, $got) = asked("qw($name)");
     ok(!$lived, "$name cannot be asked for");
     like($why, qr/\A"\Q$name\E" is not exported by the Image::Pixels module/, 'and the refusal names it');
@@ -98,9 +103,16 @@ for my $name (qw(_inflate _errors _allocator_hook _pixels pixels nothing_like_it
     main::is_deeply(decode($png), $picture, 'encode, asked for, writes it as a PNG that is drawn as the same picture');
     main::is(main::eval_said(sub { encode_file('t/no-such-directory/a.png', $picture) }) =~ /\Acannot write t\/no-such-directory\/a\.png: / ? 'said so' : 'said nothing',
         'said so', 'and encode_file, asked for, is the function that writes a file');
+
+    main::is_deeply(metadata($bytes), {}, 'metadata, asked for, finds that the small picture says nothing beside its pixels');
+    main::is_deeply(metadata_file('t/data/meta/gif-comments.gif'), { text => [ { keyword => 'Comment', text => 'the first comment' }, { keyword => 'Comment', text => 'and a second' } ] },
+        'and metadata_file, asked for, reads what a file does say');
+    my $block = metadata_file('t/data/meta/jpeg-exif.jpg')->{exif};
+    main::is(exif($block)->{orientation}, 6, 'exif, asked for, reads how a picture is to be turned out of its Exif block');
+    main::is(exif(exif_turned($block, 1))->{orientation}, 1, 'and exif_turned, asked for, gives a block that says another way');
 }
 
-ok(!defined &main::decode && !defined &main::decode_file && !defined &main::info && !defined &main::encode && !defined &main::encode_file,
+ok(!(grep { defined &{"main::$_"} } @public),
     'and this file, which asked for nothing, was given nothing');
 
 done_testing;

@@ -30,6 +30,7 @@ t/500_ping_icmp.t
 t/501_ping_icmpv6.t
 t/510_ping_udp.t
 t/520_icmp_ttl.t
+t/530_icmp_async.t
 t/600_pod.t
 t/601_pod-coverage.t
 t/602_kwalitee.t

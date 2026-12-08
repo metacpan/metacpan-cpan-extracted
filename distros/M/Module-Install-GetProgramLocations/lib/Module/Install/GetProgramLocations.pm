@@ -19,7 +19,7 @@ use Module::Install::Base;
               &get_bzip2_version
             );
 
-$VERSION = sprintf "%d.%02d%02d", q/0.30.12/ =~ /(\d+)/g;
+$VERSION = '0.3014';
 
 # ---------------------------------------------------------------------------
 
@@ -117,11 +117,16 @@ sub _get_argv_program_locations
     $program_info{$program_name} = 
       { 'path' => undef, 'type' => undef, 'version' => undef };
 
+    # The user specified "PROGRAM=" to say that the program is not available
     next if exists $program_locations{$program_name} &&
-      $program_locations{$program_name} eq '';
+      !defined $program_locations{$program_name};
 
     $program_locations{$program_name} = $info{$program_name}{'default'}
       unless exists $program_locations{$program_name};
+
+    # No default, and the user didn't specify one
+    next unless defined $program_locations{$program_name} &&
+      $program_locations{$program_name} ne '';
 
     my $full_path = $self->_Make_Absolute($program_locations{$program_name});
     if (!defined $self->can_run($full_path))
@@ -158,8 +163,10 @@ sub _prompt_user_for_program_locations
   my $self = shift;
   my %info = %{ shift @_ };
 
-  # Force the include inc/Module/Install/Can.pm message to appear early
-  $self->can_run();
+  # Force the include inc/Module/Install/Can.pm message to appear early.
+  # Don't call can_run() with no command: some platforms die on that.
+  # https://rt.cpan.org/Ticket/Display.html?id=127386
+  $self->load('can_run');
 
   print "Enter the full path, or \"none\" for none.\n";
 
@@ -173,15 +180,17 @@ sub _prompt_user_for_program_locations
 
     # Convert any default to a full path, initially
     $name = $Config{$program_name};
-    $full_path = $self->can_run($name);
+    $full_path = $self->can_run($name)
+      if defined $name && $name ne '';
 
-    if ($name eq '' || !defined $full_path)
+    if (!defined $full_path)
     {
       $name = $info{$program_name}{'default'};
-      $full_path = $self->can_run($name);
+      $full_path = $self->can_run($name)
+        if defined $name && $name ne '';
     }
 
-    $full_path = 'none' if !defined $full_path || $name eq '';
+    $full_path = 'none' if !defined $full_path;
 
     my $allowed_types = '';
     if (exists $info{$program_name}{'types'})
@@ -219,6 +228,9 @@ sub _prompt_user_for_program_locations
       }
 
       warn "Using anyway\n";
+
+      $program_info{$program_name} =
+        { path => $choice, type => undef, version => undef };
     }
     else
     {

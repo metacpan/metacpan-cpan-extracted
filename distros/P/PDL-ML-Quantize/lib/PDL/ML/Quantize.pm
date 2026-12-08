@@ -7,7 +7,7 @@ use Carp qw(croak);
 use Exporter qw(import);
 use PDL::LiteF;
 
-our $VERSION = '0.012';
+our $VERSION = '0.013';
 our @EXPORT_OK = qw(
   to_bf16 from_bf16
   to_fp16 from_fp16

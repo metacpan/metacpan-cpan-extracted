@@ -25,7 +25,7 @@ $PERL $CT/large-subset-runreport.pl -x -q $CORPUS/q -known $KNOWN $CORPUS/run > 
 
 echo "== corpus-builtins (-reuse: the answers the run stored, the classes computed again)"
 test -f $CORPUS/builtins-run.jsonl || cp $CORPUS/builtins.jsonl $CORPUS/builtins-run.jsonl
-unshare -n $PERL $CT/large-subset-builtins.pl -l $CT/large-subset-builtins-differences.tsv -reuse $CORPUS/builtins-run.jsonl \
+unshare -n $PERL $CT/large-subset-builtins.pl -order $CORPUS/samples.jsonl -l $CT/large-subset-builtins-differences.tsv -reuse $CORPUS/builtins-run.jsonl \
   -db $CORPUS/builtins.jsonl $CORPUS/q > $CORPUS/builtins.txt
 
 echo "== corpus-env-variants (the comparisons only)"

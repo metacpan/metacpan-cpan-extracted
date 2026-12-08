@@ -14,21 +14,29 @@ use Acme::PrettyCure::Fairy;
 field $name :param :reader;
 field $data = Acme::PrettyCure::Data->series($name) // die "can't find $name at pretty cure\n";
 
-method title    { $data->{title} }
-method number   { $data->{number} }
+method title  { $data->{title} }
+method number { $data->{number} }
+
+# The number of episodes: undef while it is on air.
 method episodes { $data->{episodes} }
 
 # A day of YYYY-MM-DD, as Time::Piece. Lexical: only the methods here call it, with ->&.
 my method day ($ymd) { Time::Piece->strptime($ymd, '%Y-%m-%d') }
 
-# The days of the first and the last episodes, as Time::Piece.
+# The days of the first and the last episodes, as Time::Piece. The last is undef while it is on air.
 method first_aired { $self->&day($data->{on_air}[0]) }
-method last_aired  { $self->&day($data->{on_air}[1]) }
 
-# Whether it was on air on the day (a Time::Piece, or YYYY-MM-DD), from the first to the last episode.
+method last_aired {
+    my $last = $data->{on_air}[1];
+    return defined $last ? $self->&day($last) : undef;
+}
+
+# Whether it was on air on the day (a Time::Piece, or YYYY-MM-DD), from the first to the last episode;
+# while it is on air, from the first episode on.
 method is_on_air ($day) {
     my $ymd = ref $day ? $day->ymd : $day;
-    return $data->{on_air}[0] le $ymd && $ymd le $data->{on_air}[1];
+    my ($first, $last) = $data->{on_air}->@*;
+    return $first le $ymd && (!defined $last || $ymd le $last);
 }
 
 # The names of its girls (Acme::PrettyCure::Girl::<name>).
@@ -92,6 +100,8 @@ Acme::PrettyCure::Work - プリキュアの作品（テレビシリーズ）
 =head1 DESCRIPTION
 
 作品のタイトル、シリーズでの通算の番号、話数、放送期間（テレビ朝日での初回と最終回）、キャラクター、妖精。データは L<Acme::PrettyCure::Data>。
+
+放送中の作品は、最終回の日と話数がまだ無いので、C<last_aired> と C<episodes> が undef を返し、C<is_on_air> は初回から後のどの日にも真を返す。
 
 C<is_on_air($day)> はその日に放送中か、C<fairies> はキャラクターのパートナーの妖精と、チームの妖精（L<Acme::PrettyCure::Fairy>）。C<< Acme::PrettyCure::Work->all >> はすべての作品、C<on($day)> はその日に放送中の作品（作品の間の日は、その前の作品）。
 

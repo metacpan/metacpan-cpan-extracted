@@ -72,8 +72,8 @@ away afterwards, each thing in it only if it is byte for byte what the locked
 file holds.
 
 C<PATH> may be one file, and the command looks to see which it is. A file is
-locked with its bytes, its permission bits and its time. Its name is not
-kept, and C<--remove> is not for it.
+locked with its bytes, its name, its permission bits and its time, and comes
+back under that name. C<--remove> is not for it.
 
 =item lock -
 
@@ -89,6 +89,17 @@ Unlocks the file into what it holds: C<FILE> with its C<.plock> taken off, or
 the name C<--to> gives. A file that holds a directory makes a directory, one
 that holds a file makes a file, and bytes make a file that is its owner's
 alone. C<--to -> writes bytes to standard output and nothing else there.
+
+One file comes back under the name it was locked with, whatever the locked
+file is called: beside the locked file, or in the directory C<--to> names. A
+C<--to> that is not there is the path of the file itself.
+
+    piclock lock report.pdf --to vault.plock --image harbour.jpg
+    piclock unlock vault.plock --image harbour.jpg
+    piclock unlock vault.plock --to ~/Desktop --image harbour.jpg
+
+The first unlock makes C<report.pdf> beside C<vault.plock>, and the second
+makes C<~/Desktop/report.pdf>.
 
     piclock unlock accounts.plock --to - --image harbour.jpg | psql accounts
 
@@ -115,9 +126,9 @@ it was last modified, and the path. The directory itself is C<.> and a link
 has C< -E<gt> > and its target after it. A byte of a path that is a control
 character or a backslash is written C<\xHH>.
 
-A file that holds one file is one line, an C<f> with C<.> for its name. One
-that holds bytes is one line, a C<b>, with dashes where bytes have no
-permission bits and no time.
+A file that holds one file is one line, an C<f> with the name it kept, or
+with C<.> where it kept none. One that holds bytes is one line, a C<b>, with
+dashes where bytes have no permission bits and no time.
 
 =item rekey FILE
 
@@ -148,8 +159,8 @@ is taken it writes none of them.
 =item info FILE
 
 What the file says to anyone, with no picture and no clicks: what it holds,
-how many pictures it takes, how many clicks and what radius each has, and
-whether they are inside it.
+whether one file keeps its name, how many pictures it takes, how many clicks
+and what radius each has, and whether they are inside it.
 
 =item calibrate
 

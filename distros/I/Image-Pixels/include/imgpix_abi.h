@@ -10,10 +10,10 @@
  * One table of function pointers, imgpix_abi, that lives in Image::Pixels'
  * own shared object. Nothing is linked: a consumer names no symbol of
  * Image::Pixels and each of the two builds, installs and upgrades by itself.
- * A consumer finds this header through ExtUtils::Depends,
+ * A consumer finds this header through ExtUtils::Configure,
  *
- *     my $pkg = ExtUtils::Depends->new('My::Module', 'Image::Pixels');
- *     WriteMakefile(..., $pkg->get_makefile_vars);
+ *     use ExtUtils::Configure;
+ *     WriteMakefile(..., uses => { 'Image::Pixels' => '0.01' });
  *
  * and asks for the table once, when it loads.
  *
@@ -83,7 +83,7 @@ extern "C" {
 #endif
 
 /* One more for every release that adds a member. */
-#define IMGPIX_ABI_VERSION 1
+#define IMGPIX_ABI_VERSION 2
 
 /* The answers. The numbers are fixed. The last is encode_file's alone. */
 #define IMGPIX_ABI_OK          0
@@ -167,10 +167,74 @@ typedef struct {
  * of today. */
 #define IMGPIX_ABI_HOW_COLOUR_FULL 1   /* a JPEG stores its colour whole */
 #define IMGPIX_ABI_HOW_OVER        2   /* over is given. Without it, white */
+#define IMGPIX_ABI_HOW_FITTING     4   /* encode_meta: what the kind cannot hold is left out */
+
+/* ---- what a file says beside its pixels (version 2) -------------------- */
+
+/* A piece of text, and the word it is filed under. A PNG has all four. A
+ * comment of a JPEG or of a GIF has only its text, and is filed under
+ * "Comment", which is the word a PNG has for one. All four are bytes, and
+ * none ends with a zero byte that is not counted. text is UTF-8 wherever
+ * the file said what its letters were, and is as it was stored where it did
+ * not. language and translated are NULL where there is none. */
+typedef struct {
+    const uint8_t *keyword;    size_t keyword_len;
+    const uint8_t *text;       size_t text_len;
+    const uint8_t *language;   size_t language_len;
+    const uint8_t *translated; size_t translated_len;
+} imgpix_abi_text;
+
+/* All of it: the block a camera writes, a colour profile, a packet of XMP,
+ * and the pieces of text in the order the file had them. A thing that is
+ * not there is NULL and 0. exif begins at its byte order mark, the header
+ * of a TIFF, without the six bytes "Exif\0\0" that a JPEG puts before it.
+ * None of it is understood, but for what the member exif reads out of an
+ * Exif block: it is found, and handed on as bytes.
+ *
+ * What meta and meta_file fill is this module's memory, all of it, and is
+ * given back with free_meta and in no other way. What a caller makes to
+ * hand to encode_meta is the caller's, and is read and not kept. */
+typedef struct {
+    const uint8_t *exif; size_t exif_len;
+    const uint8_t *icc;  size_t icc_len;
+    const uint8_t *xmp;  size_t xmp_len;
+    const imgpix_abi_text *text; size_t texts;
+} imgpix_abi_meta;
+
+/* What is read out of an Exif block. Everything in it is a number of 32
+ * bits, 52 of them, and what was not there says so by what it holds:
+ *
+ *   a plain number that is 0 was not there
+ *   a pair is one number over another, and one with nothing under it was
+ *     not there
+ *   a text is where it begins in the bytes that were handed over and how
+ *     long it is, and one of no length was not there
+ *
+ * No text is copied: its two numbers point into the caller's own bytes. */
+typedef struct {
+    uint32_t orientation;         /* 1 to 8, as turned is in imgpix_abi_info */
+    uint32_t resolution_unit;     /* 1 for none, 2 for an inch, 3 for a centimetre */
+    uint32_t iso;
+    uint32_t pixel_width, pixel_height;
+    uint32_t x_resolution[2], y_resolution[2];
+    uint32_t exposure_time[2];    /* seconds */
+    uint32_t f_number[2];
+    uint32_t focal_length[2];     /* millimetres */
+    uint32_t altitude[2];         /* metres, and below says which side of the sea */
+    /* Degrees, minutes and seconds, each a pair. No degree is more than 90
+     * of latitude or 180 of longitude, and no minute or second more than
+     * 60. south and west say which way they are counted. */
+    uint32_t latitude[6], longitude[6];
+    uint32_t south, west, below;
+    uint32_t make[2], model[2], software[2];
+    uint32_t date[2], date_original[2], date_digitized[2];
+    uint32_t artist[2], copyright[2], description[2], lens[2];
+} imgpix_abi_exif;
 
 /* The table. It grows at its end and nowhere else: a member is never
  * removed, moved or given another meaning, and no structure above is ever
- * changed but imgpix_abi_how, which says above how it grows. */
+ * changed but imgpix_abi_how, which says above how it grows. A version
+ * that has more to say brings structures of its own, as version 2 did. */
 typedef struct imgpix_abi {
     uint32_t abi_version;   /* IMGPIX_ABI_VERSION as Image::Pixels was built */
     uint32_t size;          /* sizeof(imgpix_abi) as Image::Pixels was built */
@@ -282,6 +346,87 @@ typedef struct imgpix_abi {
      * wiped first. The structure is left with a NULL and no length, so a
      * second call does nothing, and nothing is done for a NULL. */
     void (*free_bytes)(imgpix_abi_bytes *bytes);
+
+    /* ---- version 2 ------------------------------------------------------ */
+
+    /* What the bytes of a file say beside their pixels, with no pixel
+     * drawn: an Exif block, a colour profile, a packet of XMP, and text.
+     * The whole file is walked, so this is handed all of it. What is not
+     * sound is passed over and is no mistake, and at most 16 MiB is
+     * unpacked out of one file and 1024 pieces of text kept.
+     *   IMGPIX_ABI_E_ARGUMENT  out is NULL, or bytes is, whatever len is
+     *   IMGPIX_ABI_E_IMAGE     the bytes begin as none of the five kinds
+     *   IMGPIX_ABI_E_MEMORY    no memory for it
+     * A file of one of the five kinds is IMGPIX_ABI_OK however little of
+     * it is sound, with whatever was found, which may be nothing: so this
+     * answers for a file that decode refuses. When it refuses, out is all
+     * noughts and nothing is owed back. */
+    int (*meta)(const uint8_t *bytes, size_t len, imgpix_abi_meta *out);
+
+    /* The same for a file, read whole, as decode_file reads one.
+     *   IMGPIX_ABI_E_ARGUMENT  out or path is NULL
+     *   IMGPIX_ABI_E_FILE      it cannot be opened or read, or is not a
+     *                          plain file
+     * Otherwise as meta. why is as it is for decode_file. */
+    int (*meta_file)(const char *path, imgpix_abi_meta *out, int *why);
+
+    /* Gives back what meta and meta_file gave, and is the only way to.
+     * Every part is wiped first. The structure is left all noughts, so a
+     * second call does nothing, and nothing is done for a NULL. It is not
+     * for a structure the caller made to hand to encode_meta. */
+    void (*free_meta)(imgpix_abi_meta *meta);
+
+    /* As encode, saying what meta holds beside the pixels. meta is read and
+     * is not kept, and a NULL is nothing to say: the file is then the one
+     * encode writes, byte for byte, and so it is where meta holds nothing.
+     *
+     * What each kind can hold: a PNG all four, its text under a keyword of
+     * 1 to 79 printable bytes of Latin-1 and with no zero byte in it, nor
+     * in the packet. A JPEG an Exif block to 65,527 bytes, a packet to
+     * 65,504, a profile to 16,707,345, and text filed under Comment to
+     * 65,533. A GIF a profile, a packet with no zero byte in it, and text
+     * filed under Comment. A WebP all but text. A BMP nothing. A profile
+     * is one of red, green and blue wherever it goes.
+     *
+     * What the kind cannot hold is the caller's mistake, unless how has
+     * the flag IMGPIX_ABI_HOW_FITTING: then it is left out and the rest
+     * is written.
+     *   IMGPIX_ABI_E_ARGUMENT  as encode, and for something in meta that
+     *                          the kind cannot hold where that flag is not
+     *                          set, a part of meta that is NULL and has a
+     *                          length, or more than 1024 pieces of text
+     * Otherwise as encode. */
+    int (*encode_meta)(const uint8_t *rgba, uint32_t width, uint32_t height, const imgpix_abi_how *how,
+                       const imgpix_abi_meta *meta, imgpix_abi_bytes *out);
+
+    /* The same, written to a file, as encode_file writes one. */
+    int (*encode_file_meta)(const char *path, const uint8_t *rgba, uint32_t width, uint32_t height,
+                            const imgpix_abi_how *how, const imgpix_abi_meta *meta, int *why);
+
+    /* What an Exif block says, of the things imgpix_abi_exif has. The block
+     * is as meta gives one, from its byte order mark, and one that still
+     * has the six bytes of a JPEG before it is read as well. Three of its
+     * directories are read, each once, and no memory is asked for.
+     *   IMGPIX_ABI_E_ARGUMENT  out is NULL, or bytes is, whatever len is
+     *   IMGPIX_ABI_E_IMAGE     the bytes do not begin as an Exif block does
+     * A block that begins as one is IMGPIX_ABI_OK however little of it is
+     * sound, with whatever was read. When it refuses, out is all noughts.
+     * For a JPEG, orientation is what info gives as turned, but that info
+     * looks no further than the frame header for the block. */
+    int (*exif)(const uint8_t *bytes, size_t len, imgpix_abi_exif *out);
+
+    /* Writes how the picture is to be turned, a number from 1 to 8, into
+     * the entry of an Exif block that says it: two bytes of the caller's
+     * own block, in place, and nothing else of it is changed. The pixels
+     * decode gives are never turned, and a caller that turns them writes 1
+     * here before the block is written again, or the new file says to turn
+     * them once more. found may be NULL. Where it is not, it is written at
+     * every call: 1 when there was such an entry, and 0 when there was
+     * none and nothing was written, since an entry cannot be added without
+     * making the block again.
+     *   IMGPIX_ABI_E_ARGUMENT  bytes is NULL, or turned is not 1 to 8
+     *   IMGPIX_ABI_E_IMAGE     the bytes do not begin as an Exif block does */
+    int (*exif_turn)(uint8_t *bytes, size_t len, uint32_t turned, int *found);
 } imgpix_abi;
 
 /* Whether a table has a member: for one added after the version a consumer

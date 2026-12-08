@@ -1,5 +1,5 @@
 # Test to make sure object can be instantiated for icmp protocol.
-# Root access is required to actually perform icmp testing.
+# Root access or a Linux ping socket is required to actually perform icmp testing.
 
 use strict;
 use Config;
@@ -19,8 +19,9 @@ use Test::More tests => 2;
 BEGIN {use_ok('Net::Ping')};
 
 SKIP: {
-  skip "icmp ping requires root privileges.", 1
-    unless &Net::Ping::_isroot;
-  my $p = new Net::Ping "icmp";
+  my $p = eval { new Net::Ping "icmp" };
+  # no root, or no CAP_NET_RAW and no ping_group_range in a container
+  skip "no icmp socket: $@", 1
+    if $@ =~ /icmp ping requires root privilege|icmp socket error/;
   isa_ok($p, 'Net::Ping', 'object can be instantiated for icmp protocol');
 }

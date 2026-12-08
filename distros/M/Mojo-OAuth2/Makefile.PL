@@ -27,7 +27,7 @@ my %WriteMakefileArgs = (
     "Mojo::URL" => 0,
     "Mojo::UserAgent" => 0,
     "Mojo::Util" => 0,
-    "Mojolicous" => "9.46",
+    "Mojolicious" => "9.46",
     "Scalar::Util" => 0,
     "Sub::Util" => 0,
     "experimental" => 0,
@@ -44,7 +44,7 @@ my %WriteMakefileArgs = (
     "Mojolicious::Lite" => 0,
     "Test::More" => 0
   },
-  "VERSION" => "0.002",
+  "VERSION" => "0.003",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -66,8 +66,8 @@ my %FallbackPrereqs = (
   "Mojo::URL" => 0,
   "Mojo::UserAgent" => 0,
   "Mojo::Util" => 0,
+  "Mojolicious" => "9.46",
   "Mojolicious::Lite" => 0,
-  "Mojolicous" => "9.46",
   "Scalar::Util" => 0,
   "Sub::Util" => 0,
   "Test::More" => 0,

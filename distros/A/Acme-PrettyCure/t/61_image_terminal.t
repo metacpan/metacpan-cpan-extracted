@@ -212,6 +212,28 @@ subtest 'a girl draws her image' => sub {
     my @colors = $out =~ /\e\[[34]8;2;(\d+;\d+;\d+)m/g;
     is(scalar @colors, 16, 'her pose alone, as tall as it is wide: 4×4 pixels');
     is([ grep { $_ ne '255;0;0' } @colors ], [], 'and all red: the first pose');
+
+    # CureSpicy and CureYumYum are on one image, one above the other (image_crop with top and
+    # height): here, red above and blue below. Each draws her own part.
+    my $red  = pack 'C*', (255, 0, 0) x 264;
+    my $blue = pack 'C*', (0, 0, 255) x 264;
+    $http->{png} = Acme::PrettyCure::Image::PNG->encode(264, 922, [ ($red) x 380, ($blue) x 542 ]);
+    my (undef, $kokone, $ran) = Acme::PrettyCure->girls('Delicious');
+    for ([ $kokone, '255;0;0', 'red: the upper' ], [ $ran, '0;0;255', 'blue: the lower' ]) {
+        my ($girl, $color, $part) = @$_;
+        open $fh, '>', \$out or die $!;
+        $girl->image(
+            protocol  => 'halfblock',
+            width     => 4,
+            fh        => $fh,
+            http      => $http,
+            cache_dir => tempdir(CLEANUP => 1)
+        );
+        close $fh;
+        @colors = $out =~ /\e\[[34]8;2;(\d+;\d+;\d+)m/g;
+        ok(scalar @colors, $girl->human_name . ' draws her image');
+        is([ grep { $_ ne $color } @colors ], [], $girl->human_name . " is all $part part");
+    }
 };
 
 done_testing;

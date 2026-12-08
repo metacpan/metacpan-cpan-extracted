@@ -11,6 +11,7 @@ lib/Module/Install/GetProgramLocations.pm
 # Tests
 t/basic.t
 t/dummy_program.pl
+t/undefined_program.t
 t/versions.t
 
 # Module::Install extensions

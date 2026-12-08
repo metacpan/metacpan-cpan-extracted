@@ -42,9 +42,14 @@
 #           timeout   a shell ran out of time (5 s); not compared
 use strict; use warnings; use JSON::PP; use Encode (); use Getopt::Long; binmode STDOUT, ':utf8';
 sub ss { my $s = shift; $s->{shellspawn} //= delete $s->{ours} if ref $s eq 'HASH' && exists $s->{ours}; $s }   # records made before post-0.13's rename: ShellSpawn's result under the key ours
-my ($LIST, $QD, $X, $BD, $CF, $OF, $OV, $BL, $TAG, $NOISE, $KNOWN); GetOptions('l=s' => \$LIST, 'q=s' => \$QD, 'x' => \$X, 'b=s' => \$BD, 'c=s' => \$CF,
-  'shellspawn-from|ours-from=s' => \$OF, 'shellspawn-vs|ours-vs=s' => \$OV, 'bl=s' => \$BL, 'tag=s' => \$TAG, 'noise=s' => \$NOISE, 'known=s' => \$KNOWN) && @ARGV == 1 && (!$BL || $BD && $TAG)
-  or die "usage: $0 [-l LIST.tsv] [-q QDIR] [-x] [-b BASEDIR [-bl LIST.tsv -tag VARIANT [-noise BASE2DIR]]] [-c CLASSES.tsv] [-shellspawn-from DIR] [-shellspawn-vs DIR] [-known MATCH-KNOWN.tsv] OUTDIR\n";
+my ($LIST, $QD, $X, $BD, $CF, $OF, $OV, $BL, $TAG, $NOISE, $KNOWN, $SAVE, @LOAD); GetOptions('l=s' => \$LIST, 'q=s' => \$QD, 'x' => \$X, 'b=s' => \$BD, 'c=s' => \$CF,
+  'shellspawn-from|ours-from=s' => \$OF, 'shellspawn-vs|ours-vs=s' => \$OV, 'bl=s' => \$BL, 'tag=s' => \$TAG, 'noise=s' => \$NOISE, 'known=s' => \$KNOWN,
+  'save=s' => \$SAVE, 'load=s' => \@LOAD) && (@LOAD ? !@ARGV && !$BD && !$OV && !$OF : @ARGV == 1) && (!$BL || $BD && $TAG)
+  or die "usage: $0 [-l LIST.tsv] [-q QDIR] [-x] [-b BASEDIR [-bl LIST.tsv -tag VARIANT [-noise BASE2DIR]]] [-c CLASSES.tsv] [-shellspawn-from DIR] [-shellspawn-vs DIR] [-known MATCH-KNOWN.tsv] [-save FILE] OUTDIR\n",
+    "       $0 [-l LIST.tsv] [-x] [-c CLASSES.tsv] [-q QDIR] -load FILE ...\n";
+# -save FILE (post-0.14): the counts and lists this run gives (with -x, its external calls' too), for -load.  -load FILE
+# (repeatable): those of several parts of the corpus (doc/large-subset/tools/parts), added up, in place of reading OUTDIR
+# and QDIR: the same tables and lists as from their runs joined (-q only says that the parts were made with it).
 my %CHANCE;   # -known: sample id => 1 if named chance for the base run
 if ($KNOWN) { open my $k, '<:utf8', $KNOWN or die "$KNOWN: $!\n";
   while (<$k>) { next if /^#/; chomp; my ($who, $env, $rule) = split /\t/; next unless defined $rule;
@@ -57,7 +62,7 @@ sub sample { my $s = eval { ss(decode_json($_[0])) } or return; $s->{shellspawn}
 my %TOOL = map +($_ => 1), qw(echo printf test [ kill pwd);
 my $CMD = qr/(?:^|[;&|({!`]\s*|\$\(\s*|\b(?:then|do|else|elif|command|exec|time|xargs|env)\s+|&&\s*|\|\|\s*)(?:echo|printf|test|\[|kill|pwd)(?=[\s;&|)`]|\z)/m;
 my %INV;   # sample id => 1 if a coreutils tool is involved
-if ($QD) { for my $f (glob "$QD/run-*.jsonl") { open my $in, '<', $f or die;
+if ($QD && !@LOAD) { for my $f (glob "$QD/run-*.jsonl") { open my $in, '<', $f or die;
   while (<$in>) { my $s = eval { ss(decode_json($_)) } or next;
     for (split /\n/, $s->{shellspawn}{rec} // '') { my $who = s/^([^\035\037]*)\035// ? $1 : 'perl';   # the caller (-q logs it)
       $INV{$s->{id}} = 1 if $who =~ /^perl/ && $TOOL{(split /[\036\037]/)[0] // ''} } } } }
@@ -66,7 +71,7 @@ my %PFX = (dash => qr/(?:\/\S*\/)?dash: \d+: /, bash => qr/(?:\/\S*\/)?bash: (?:
 sub norm { my ($r, $sh) = @_; my %n = %$r;
   $n{err} =~ s/$PFX{$sh}//g;                   # dash and bash: also inside a line, where pipeline elements' messages mixed
   $n{err} = join '', sort split //, $n{err} =~ s/\n//gr;   # so the messages compare as a multiset of characters
-  $n{rec} = join "\n", sort split /\n/, $n{rec};   # pipeline elements log in any order
+  $n{rec} = join "\n", sort split /\n/, ($n{rec} // '') =~ s/\n\z//r, -1;   # pipeline elements log in any order; empty lines kept (X117)
   \%n }
 sub classify { my $s = shift;   # the class of one sample, and the parts that differ
   my ($d, $b, $o) = map norm($s->{$_}, $_), qw(dash bash shellspawn);
@@ -80,7 +85,8 @@ sub classify { my $s = shift;   # the class of one sample, and the parts that di
   else { $cls = !$diff->($o, $d) ? '=dash' : !$diff->($o, $b) ? '=bash' : 'neither'; @dp = $diff->($d, $b) }
   ($cls, @dp) }
 my (%t, %parts, %srcs, @list, $total, %cls, %res);
-for my $f (glob "$ARGV[0]/run-*.jsonl") {
+my (%xn, %xcalls, @xodd);   # -x: the external calls, by sample, in the classes of the main table
+for my $f (@LOAD ? () : glob "$ARGV[0]/run-*.jsonl") {
   open my $in, '<', $f or die;
   while (<$in>) {
     my $s = sample($_) or next; $total++;
@@ -91,17 +97,8 @@ for my $f (glob "$ARGV[0]/run-*.jsonl") {
       $parts{$cls}{join '+', @dp}++;
       (my $x = $s->{text} // '') =~ s/\s+/ /g;
       push @list, join "\t", $s->{id}, $cls, join('+', @dp), $s->{verdict} // '', substr($x, 0, 120) } } }
-die "no results in $ARGV[0]\n" unless $total;
-my @C = (qw(same msg=dash msg=bash msg-own SHELLSPAWN), $KNOWN ? 'chance' : (), qw(=dash =bash neither timeout));
-for my $g ('', $QD ? ('coreutils involved:', 'no coreutils:') : ()) {
-  print "\n", $g =~ s/:$//r, ":\n" if $g;
-  printf "%-20s %7s %s\n", 'source', 'n', join ' ', map sprintf('%8s', $_), @C;
-  for my $src (sort(keys %srcs), 'ALL') { my $n = 0; $n += $_ for values %{$t{"$g$src"} // {}}; next unless $n;
-    printf "%-20s %7d %s\n", $src, $n, join ' ', map sprintf('%8d', $t{"$g$src"}{$_} // 0), @C } }
-for my $c ('SHELLSPAWN', $KNOWN ? 'chance' : (), 'neither') { print "\n$c, by the parts that differ", $c ne 'neither' ? " (ShellSpawn against both shells)" : " (dash against bash)", ":\n";
-  printf "  %6d  %s\n", $parts{$c}{$_}, $_ for sort { $parts{$c}{$b} <=> $parts{$c}{$a} } keys %{$parts{$c} // {}} }
-if ($X) {   # the external calls (not the coreutils ones), as the main table: by sample, in the same classes, with their calls
-  my %Q = map +($_ => 1), qw(echo printf test [ kill pwd true false); my (%n, %calls, @odd);
+if ($X && !@LOAD) {   # the external calls (not the coreutils ones), as the main table: by sample, in the same classes, with their calls
+  my %Q = map +($_ => 1), qw(echo printf test [ kill pwd true false);
   for my $f (glob "$ARGV[0]/run-*.jsonl") { open my $in, '<', $f or die;
     while (<$in>) { my $s = sample($_) or next;
       my %L = map { my $sh = $_; ($sh => [sort grep { length && !$Q{(split /[\036\037]/)[0]} } split /\n/, $s->{$sh}{rec} // '']) } qw(dash bash shellspawn);
@@ -110,10 +107,31 @@ if ($X) {   # the external calls (not the coreutils ones), as the main table: by
       my $cls = (grep { $s->{$_}{status} =~ /^(?:124|137)\z/ } qw(dash bash shellspawn)) ? 'timeout'
               : $d eq $b ? ($o eq $d ? 'same' : 'SHELLSPAWN') : $o eq $d ? '=dash' : $o eq $b ? '=bash' : 'neither';
       my $g = $QD ? ($INV{$s->{id}} || ($s->{text} // '') =~ $CMD ? 'coreutils involved' : 'no coreutils') : 'all';
-      $n{$g}{$cls}++; $n{'all '}{$cls}++ if $QD; $calls{$cls} += @{$L{dash}};
+      $xn{$g}{$cls}++; $xn{'all '}{$cls}++ if $QD; $xcalls{$cls} += @{$L{dash}};
       if ($cls eq 'SHELLSPAWN') { my (%c, %oo); $c{$_}++ for @{$L{dash}}; $oo{$_}++ for @{$L{shellspawn}};
-        for my $l (sort keys %c) { push @odd, "missing\t$s->{id}\t" . ($l =~ tr/\037\036/ </r) for 1 .. $c{$l} - ($oo{$l} // 0) }
-        for my $l (sort keys %oo) { push @odd, "extra\t$s->{id}\t" . ($l =~ tr/\037\036/ </r) for 1 .. $oo{$l} - ($c{$l} // 0) } } } }
+        for my $l (sort keys %c) { push @xodd, "missing\t$s->{id}\t" . ($l =~ tr/\037\036/ </r) for 1 .. $c{$l} - ($oo{$l} // 0) }
+        for my $l (sort keys %oo) { push @xodd, "extra\t$s->{id}\t" . ($l =~ tr/\037\036/ </r) for 1 .. $oo{$l} - ($c{$l} // 0) } } } } }
+for my $f (@LOAD) { open my $in, '<', $f or die "-load $f: $!\n"; local $/; my $r = JSON::PP->new->utf8->decode(<$in>);   # added up
+  for my $k (keys %{$r->{t}}) { $t{$k}{$_} += $r->{t}{$k}{$_} for keys %{$r->{t}{$k}} }
+  for my $k (keys %{$r->{parts}}) { $parts{$k}{$_} += $r->{parts}{$k}{$_} for keys %{$r->{parts}{$k}} }
+  $srcs{$_} = 1 for @{$r->{srcs}}; push @list, @{$r->{list}}; $total += $r->{total}; @cls{keys %{$r->{cls}}} = values %{$r->{cls}};
+  for my $g (keys %{$r->{xn} // {}}) { $xn{$g}{$_} += $r->{xn}{$g}{$_} for keys %{$r->{xn}{$g}} }
+  $xcalls{$_} += $r->{xcalls}{$_} for keys %{$r->{xcalls} // {}}; push @xodd, @{$r->{xodd} // []} }
+if ($SAVE) { open my $o, '>', $SAVE or die "-save $SAVE: $!\n";
+  print $o JSON::PP->new->utf8->canonical->encode({ t => \%t, parts => \%parts, srcs => [sort keys %srcs], list => \@list, total => $total // 0,
+    cls => \%cls, ($X ? (xn => \%xn, xcalls => \%xcalls, xodd => \@xodd) : ()) }), "\n"; close $o }
+die "no results in " . (@LOAD ? "@LOAD" : $ARGV[0]) . "\n" unless $total;
+my @C = (qw(same msg=dash msg=bash msg-own SHELLSPAWN), $KNOWN ? 'chance' : (), qw(=dash =bash neither timeout));
+for my $g ('', $QD ? ('coreutils involved:', 'no coreutils:') : ()) {
+  print "\n", $g =~ s/:$//r, ":\n" if $g;
+  printf "%-20s %7s %s\n", 'source', 'n', join ' ', map sprintf('%8s', $_), @C;
+  for my $src (sort(keys %srcs), 'ALL') { my $n = 0; $n += $_ for values %{$t{"$g$src"} // {}}; next unless $n;
+    printf "%-20s %7d %s\n", $src, $n, join ' ', map sprintf('%8d', $t{"$g$src"}{$_} // 0), @C } }
+for my $c ('SHELLSPAWN', $KNOWN ? 'chance' : (), 'neither') { print "\n$c, by the parts that differ", $c ne 'neither' ? " (ShellSpawn against both shells)" : " (dash against bash)", ":\n";
+  printf "  %6d  %s\n", $parts{$c}{$_}, $_ for sort { $parts{$c}{$b} <=> $parts{$c}{$a} || $a cmp $b } keys %{$parts{$c} // {}} }
+if ($X) {   # the external calls: the table (the counts: above)
+  my (%n, %calls, @odd) = ();
+  %n = %xn; %calls = %xcalls; @odd = sort @xodd;   # (sorted: the order of reading depends on how the runs were joined)
   my @X = qw(same SHELLSPAWN =dash =bash neither timeout);
   print "\nExternal calls (programs other than echo, printf, test, [, kill, pwd, true, false), by sample, compared as sorted\n",
     "lists of the calls with their arguments:\n"; printf "%-20s %7s %s\n", '', 'samples', join ' ', map sprintf('%8s', $_), @X;

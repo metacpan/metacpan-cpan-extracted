@@ -2,7 +2,7 @@
 
 # licensed under Artistic License 2.0 (see LICENSE file)
 
-# ABSTRACT: format independent identifier object
+# ABSTRACT: interface for objects that can hold subobjects
 
 
 package Data::Identifier::Interface::Subobjects;
@@ -16,7 +16,7 @@ use parent 'Data::Identifier::Interface::Userdata';
 use Carp;
 use Scalar::Util qw(weaken);
 
-our $VERSION = v0.39.03;
+our $VERSION = v0.39.04;
 
 my %_types = (
     db          => 'Data::TagDB',
@@ -40,7 +40,7 @@ sub so_attach {
         next unless defined $v;
         croak 'Invalid type for key: '.$key unless eval {$v->isa($_types{$key})};
         $storage->{$key} //= $v;
-        croak 'Missmatch for key: '.$key unless $storage->{$key} == $v;
+        croak 'Mismatch for key: '.$key unless $storage->{$key} == $v;
         weaken($storage->{$key}) if $weak;
     }
 
@@ -99,11 +99,11 @@ __END__
 
 =head1 NAME
 
-Data::Identifier::Interface::Subobjects - format independent identifier object
+Data::Identifier::Interface::Subobjects - interface for objects that can hold subobjects
 
 =head1 VERSION
 
-version v0.39.03
+version v0.39.04
 
 =head1 SYNOPSIS
 

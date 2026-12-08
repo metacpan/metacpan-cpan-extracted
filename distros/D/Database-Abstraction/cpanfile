@@ -76,6 +76,7 @@ on 'test' => sub {
 	requires 'Test::Permissions';
 	requires 'Test::Returns', '0.05';
 	requires 'Test::Warn';
+	requires 'Test::Warnings';
 	requires 'Test::Which';
 	requires 'Test::Without::Module';
 	requires 'Time::HiRes';

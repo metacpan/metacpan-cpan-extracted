@@ -3,12 +3,12 @@ abstract: 'lock a directory, a file or bytes with pictures and a handful of clic
 author:
   - 'LNATION <email@lnation.org>'
 build_requires:
-  ExtUtils::Depends: '0.404'
+  ExtUtils::Configure: '0.03'
   ExtUtils::MakeMaker: '0'
   Test::More: '0.88'
 configure_requires:
   Crypt::Symmetric::Primitives: '0.01'
-  ExtUtils::Depends: '0.404'
+  ExtUtils::Configure: '0.03'
   ExtUtils::MakeMaker: '0'
   Image::Pixels: '0.01'
 dynamic_config: 1
@@ -27,5 +27,5 @@ requires:
   Ex::Op: '0.03'
   Image::Pixels: '0.01'
   perl: '5.010'
-version: '0.02'
+version: '0.03'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

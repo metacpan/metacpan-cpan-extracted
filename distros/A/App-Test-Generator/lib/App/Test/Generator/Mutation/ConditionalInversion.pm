@@ -7,11 +7,11 @@ use parent 'App::Test::Generator::Mutation::Base';
 use App::Test::Generator::Mutant;
 use PPI;
 
-our $VERSION = '0.52';
+our $VERSION = '0.53';
 
 =head1 VERSION
 
-Version 0.52
+Version 0.53
 
 =head1 METHODS
 

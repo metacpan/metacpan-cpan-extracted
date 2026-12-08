@@ -1,5 +1,10 @@
 Revision history for Picture-Lock
 
+0.03    2026-12-06
+        - One file is locked with its name and is unlocked under it, beside the locked file or in the directory to names.
+        - lock takes name. info says named. unlock, verify, list and lock tell the name.
+        - Configure through ExtUtils::Configure in place of ExtUtils::Depends.
+
 0.02    2026-12-01
         - Fix: src/windows.c did not compile where the system headers expect a Windows before Vista, as with Strawberry Perl 5.24.
         - Fix: a file that may not be written was left open to writing when it was unlocked on Windows.

@@ -6,6 +6,10 @@
 
 using namespace std;
 
+// The scanner and error function, which modern bison no longer declares
+int logical_expression_parser_lex();
+void logical_expression_parser_error(string s);
+
 list<string> parsed_expressions;
 
 bool error_mode = false;

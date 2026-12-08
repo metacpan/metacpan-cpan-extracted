@@ -1,5 +1,6 @@
 # Tests of Proc::ShellSubset::Large (claude/large-subset-spec.md); IDs LS:n. Same line format as shell-subset-tests.pl.
-# With -s, each string the parser accepts is also given to dash -n and bash --posix -n, which must accept it too.
+# With -s, each string the parser accepts is also given to dash -n and bash --posix -n, which must accept it too (bash
+# alone for the option p24: POSIX.1-2024's $'...' and ';&', which dash 0.5.12 lacks).
 use strict; use warnings; use FindBin; use lib "$FindBin::Bin/../../lib"; use Proc::ShellSubset::Large; use Data::Dumper;
 $Data::Dumper::Indent = 0; $Data::Dumper::Terse = 1; $Data::Dumper::Sortkeys = 1; $Data::Dumper::Useqq = 1;
 $ENV{HOME} //= '/root'; delete $ENV{CDPATH};
@@ -9,6 +10,10 @@ sub syn { my ($t, @sh) = @_; my $pid = fork // die;
   waitpid $pid, 0; $? == 0 }
 my ($bad, $n) = (0, 0);
 my %tree = (   # the whole expected tree, where acceptance alone would not show a bug
+  q~LS:324~ => q~[[[{"argv" => ["printf","%s|","a\tb","AA","it's","\1\177","\$'x'"]}]]]~,
+  q~LS:328~ => q~[[[{"case" => "a","fall" => [0,2],"in" => [["a"],[[[{"argv" => ["echo",1]}]]],["b"],[[[{"argv" => ["echo",2]}]]],["c"],[[[{"argv" => ["echo",3]}]]]]}]]]~,
+  q~LS:330~ => q~[[[{"argv" => ["set","--",[["'",""],"",["\"\$","\@"]]]}]],[[{"argv" => ["set","--",[["'",""],"",["\"\$","\@"]]]}]],[[{"argv" => ["set","--",["",["\"\$","\@"],["'",""]]]}]],[[{"argv" => ["set","--",["",["\"\$","\@"]]]}]]]~,
+  q~LS:336~ => q~[[[{"cd" => "/","cd_p" => 1}]],[[{"cd" => "/"}]],[[{"cd" => "/","cd_dd" => 1}]]]~,
   q~LS:319~ => q~[[[{"argv" => ["grep",[["*","^["],"><",["*","]"]],"f"]}]],[[{"argv" => ["ls",[["*","[a"],"]",["*","]"]],[["*","[!"],"x",["*","]*"]],[["*","["],"",["\"\$","v"],["*","x]"]],[["*","["],["\$","v"],["*","]"]],[["*","c["],"^",["*","]"]]]}]]]~,
   q~LS:314~ => q~[[[{"set" => ["v","X"]}]],[[{"argv" => ["alias",["a=echo ",["\"\$","v"]]]}]],[[{"lineoff" => 1,"rest" => "a"}]]]~,
   q~LS:299~ => q~[[[{"body" => {"group" => [[[{"argv" => ["command","cd",["",["\"\$","\@"]]]}]]]},"func" => "cd"}]],[[{"argv" => ["cd","/tmp"],"fn" => 1}]],[[{"body" => {"group" => [[[{"argv" => [":"]}]]]},"func" => "read"}]],[[{"argv" => ["read","-z"],"fn" => 1}]],[[{"body" => {"group" => [[[{"argv" => [":"]}]]]},"func" => "jobs"}]],[[{"argv" => ["jobs","-x"],"fn" => 1}]],[[{"body" => {"group" => [[[{"argv" => [":"]}]]]},"func" => "kill"}]],[[{"argv" => ["kill","-SIGHUP",1],"fn" => 1}]]]~,
@@ -44,7 +49,7 @@ while (<DATA>) {
   my %o = map { /=/ ? split(/=/, $_, 2) : ($_ => 1) } grep length && $_ ne '-', split /,/, $opt;   # NAME or NAME=VALUE
   my $t = Proc::ShellSubset::Large::parse($s, %o); my $ok = ref $t eq 'ARRAY'; $n++;
   my $m = $ok eq ($exp eq 'ok') && (!$ok || !exists $tree{$id} || Dumper($t) eq $tree{$id})
-    && (!$ok || !$SYN || syn($s, 'dash') && syn($s, qw(bash --posix))) ? '  ' : '!!';
+    && (!$ok || !$SYN || ($o{p24} || syn($s, 'dash')) && syn($s, qw(bash --posix))) ? '  ' : '!!';   # p24: POSIX.1-2024's, not in dash 0.5.12
   $bad++ if $m eq '!!';
   (my $show = $s) =~ s/\n/\\n/g; $show =~ s/\t/\\t/g;
   printf "%s %-7s %-44s %s\n", $m, $id, $show, $ok ? Dumper($t) : "REJ $t->{error} \@$t->{pos}";
@@ -127,7 +132,7 @@ rej -  LS:91  set -o
 rej -  LS:92  set -v
 ok  -  LS:93  trap 'echo bye' EXIT; trap - INT; trap '' TERM HUP
 rej -  LS:94  trap
-rej -  LS:95  trap 'echo x'
+ok  -  LS:95  trap 'echo x'
 rej -  LS:96  trap -p
 rej -  LS:97  trap 'echo x' ERR
 rej -  LS:98  trap '[[ x ]]' EXIT
@@ -199,7 +204,7 @@ rej -  LS:177  getopts ab 1x
 rej -  LS:178  echo $((0 ? 1 : b = 2))
 rej -  LS:179  x=g; f() { local x=1; g; }; g() { unset x; }; f
 ok  -  LS:180  trap 'if true; then echo y; fi' EXIT
-rej -  LS:181  trap 1 2
+ok  -  LS:181  trap 1 2
 ok  -  LS:182  for x in "$@"; do echo $x; done; set -- ${1+"$@"}
 # for NAME without in (2026-11-01, evening)
 ok  -  LS:183  for i; do echo $i; done
@@ -256,7 +261,7 @@ ok  -  LS:231  exit 1000
 rej -  LS:232  exit 4294967296
 rej -  LS:233  f() { return 1000; }
 ok  -  LS:234  umask 022; umask -S
-rej -  LS:235  umask -S 077
+ok  -  LS:235  umask -S 077
 ok  -  LS:236  command -p ls /
 rej -  LS:237  command -p cd /
 rej -  LS:238  {a; }
@@ -328,7 +333,7 @@ ok  -  LS:295  echo $LINENO
 # post4-0.03: more forms both shells run alike
 ok  -  LS:296  echo $PPID; export "$foo" "${bar}"; umask a+r; umask g+w,o=rx; umask =rx; cd - >/dev/null; jobs -p; jobs -lp
 rej -  LS:297  PPID=3
-rej -  LS:298  umask -S a=
+ok  -  LS:298  umask -S a=
 # post-0.04: 3A (the user, 2026-11-03): a function comes before a regular builtin of that name (POSIX order)
 ok  -  LS:299  cd() { command cd "$@"; }; cd /tmp; read() { :; }; read -z; jobs() { :; }; jobs -x; kill() { :; }; kill -SIGHUP 1
 rej -  LS:300  alias() { :; }
@@ -361,3 +366,28 @@ ok  -  LS:320  find . | grep /path/to/something[^/]*$; echo a[/]*
 ok  -  LS:321  x=a.b; echo ${x%["."]*} "${x#*[.]}"; read -r -p "${1:-Are you sure? [y/N]} " r; echo ${1:-a?}
 rej -  LS:322  unset foo[$i]
 rej -  LS:323  echo [{a]
+# D7, the parser's pass against POSIX.1-2024: its additions dash 0.5.12 lacks (p24: not checked with dash -n), and the
+# literal forms of what the executor runs
+ok  p24  LS:324  printf '%s|' $'a\tb' $'\x41\101' $'it\'s' $'\cA\c?' "$'x'"
+rej -  LS:325  echo $'\q'
+rej -  LS:326  echo $'\x414'
+rej -  LS:327  echo $'a\0b'
+ok  p24  LS:328  case a in a) echo 1;& b) echo 2;; c) echo 3;& esac
+rej -  LS:329  echo a;& echo b
+ok  -  LS:330  set -- ''"$@"; set -- """$@"; set -- "$@"''; set -- "$@"
+rej -  LS:331  for a@N; do :; done
+ok  -  LS:332  for a@Ndo :; done
+ok  -  LS:333  read -d : v; read -rd '' v; read -- v; read -p 'x? ' -r v; read -d "$x" v
+rej -  LS:334  read -d ab v
+rej -  LS:335  read -n 1 v
+ok  -  LS:336  cd -P -e /; cd -e /; cd -L -e -- /
+ok  -  LS:337  . -- ./f; unalias -- a; unalias --; hash --; hash -- ls; type -- ls; jobs --; jobs -l -- %1; ulimit -n --; umask -- -w; umask -S --; umask g=u,o-x
+rej -  LS:338  umask -w
+rej -  LS:339  hash -- -r
+ok  -  LS:340  trap - INT; trap -- 'echo x' INT; trap 0 2; trap ''
+rej -  LS:341  trap --
+ok  -  LS:342  command shift; command . ./f; command eval 'echo x'; command exit 3
+rej -  LS:343  command export a=1
+ok  -  LS:344  for i in 1; do (for j in 2; do break 2; done); continue 9; done
+# -p's argument in the same word as other options (corpus snippet SC:Analytics.hs:prop_checkArrayWithoutIndex11; not POSIX, as both)
+ok  -  LS:345  read -rpfoobar r

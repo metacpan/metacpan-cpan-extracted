@@ -1,3 +1,4 @@
+#define PERL_NO_GET_CONTEXT
 #include "EXTERN.h"
 #include "perl.h"
 #include "XSUB.h"
@@ -9,6 +10,10 @@
 #include <stdlib.h>
 #include <pthread.h>
 #include <unistd.h>
+#include <fcntl.h>
+#include <time.h>
+#include <errno.h>
+#include <stdarg.h>
 #include <signal.h>
 #include <poll.h>
 #include <sys/types.h>
@@ -44,15 +49,16 @@ struct socketalarm;
 #endif
 
 struct socketalarm {
+   size_t alloc_size; // total size of this struct plus actions plus aux buffer
    int list_ofs;      // position within watch_list, initially -1 until activated
    int watch_fd;
    dev_t watch_fd_dev;
    ino_t watch_fd_ino;
    int event_mask;
    int action_count;
-   SV *owner;
-   AV *actions_av;    // lazy-built
-   bool unwaitable;         //
+   AV *actions_av;    // lazy-built, belongs to the interpreter which owns this struct
+   bool unwaitable;         // waiting for EOF, but data is queued so can't wait with POLLIN
+   bool unpollable;         // fd has a status that would make poll() return immediately
    int cur_action;          // used during execution
    struct timespec wake_ts; //
    struct action actions[];
@@ -65,20 +71,23 @@ static void socketalarm_exec_actions(struct socketalarm *sa);
 #include "SocketAlarm_watcher.c"
 
 struct socketalarm *
-socketalarm_new(int watch_fd, struct stat *statbuf, int event_mask, SV **action_spec, size_t spec_count) {
+socketalarm_new(pTHX_ int watch_fd, struct stat *statbuf, int event_mask, SV **action_spec, size_t spec_count) {
    size_t n_actions= 0, aux_len= 0, len_before_aux;
    struct socketalarm *self= NULL;
 
-   parse_actions(action_spec, spec_count, NULL, &n_actions, NULL, &aux_len);
+   parse_actions(aTHX_ action_spec, spec_count, NULL, &n_actions, NULL, &aux_len);
    // buffer needs aligned to pointer, which sizeof(struct action) is not guaranteed to be
    len_before_aux= sizeof(struct socketalarm) + n_actions * sizeof(struct action);
    len_before_aux += sizeof(void*)-1;
    len_before_aux &= ~(sizeof(void*)-1);
    self= (struct socketalarm *) safecalloc(1, len_before_aux + aux_len);
+   self->alloc_size= len_before_aux + aux_len;
    // second call should succeed, because we gave it back it's own requested buffer sizes.
    // could fail if user did something evil like a tied scalar that changes length...
-   if (!parse_actions(action_spec, spec_count, self->actions, &n_actions, ((char*)self) + len_before_aux, &aux_len))
+   if (!parse_actions(aTHX_ action_spec, spec_count, self->actions, &n_actions, ((char*)self) + len_before_aux, &aux_len)) {
+      Safefree(self);
       croak("BUG: buffers not large enough for parse_actions");
+   }
    // If user requests EVENT_SHUT and not available on the platform, warn and downgrade to EVENT_EOF
    if (!(EVENT_DEFAULTS & EVENT_SHUT) && (event_mask & EVENT_SHUT) && !(event_mask & EVENT_EOF)) {
       SV *warned= get_sv("IO::SocketAlarm::_warned_EVENT_SHUT_unavail", GV_ADD);
@@ -95,9 +104,52 @@ socketalarm_new(int watch_fd, struct stat *statbuf, int event_mask, SV **action_
    self->actions_av= NULL;
    self->action_count= n_actions;
    self->list_ofs= -1; // initially not in the watch list
-   self->owner= NULL;
+   self->cur_action= -1; // not triggered
+   self->wake_ts.tv_nsec= -1;
+   self->unwaitable= false;
+   self->unpollable= false;
    return self;
 }
+
+#ifdef USE_ITHREADS
+// Make an independent copy of a socketalarm, for a new interpreter thread.
+// The copy is not active, even if the original was.
+static struct socketalarm *
+socketalarm_clone(struct socketalarm *orig) {
+   int i, j;
+   struct socketalarm *self= (struct socketalarm *) safemalloc(orig->alloc_size);
+   // The watch thread can be modifying the status fields of orig during this copy,
+   // but those fields all get overwritten below.
+   memcpy(self, orig, orig->alloc_size);
+   // It was allocated as one chunk, so pointers into the aux buffer need relocated
+   #define RELOCATE(ptr, type) ptr= (type)((char*)self + ((char*)(ptr) - (char*)orig))
+   for (i= 0; i < self->action_count; i++) {
+      struct action *act= self->actions + i;
+      switch (act->op & ~0xF) {
+      case ACT_EXEC:
+         if (act->act.run.argv) {
+            RELOCATE(act->act.run.argv, char**);
+            for (j= 0; j < act->act.run.argc; j++)
+               RELOCATE(act->act.run.argv[j], char*);
+         }
+         break;
+      case ACT_PNAME_x:
+      case ACT_SNAME_x:
+         RELOCATE(act->act.nam.addr, struct sockaddr*);
+         break;
+      default: break;
+      }
+   }
+   #undef RELOCATE
+   self->actions_av= NULL; // belongs to other interpreter; rebuild on demand
+   self->list_ofs= -1;
+   self->cur_action= -1;
+   self->wake_ts.tv_nsec= -1;
+   self->unwaitable= false;
+   self->unpollable= false;
+   return self;
+}
+#endif
 
 void socketalarm_exec_actions(struct socketalarm *self) {
    bool resume= self->cur_action >= 0;
@@ -112,14 +164,14 @@ void socketalarm_exec_actions(struct socketalarm *self) {
    }
 }
 
-static void socketalarm__build_actions(struct socketalarm *self) {
+static void socketalarm__build_actions(pTHX_ struct socketalarm *self) {
    Size_t i;
    if (!self->actions_av) {
       self->actions_av= newAV();
       av_extend(self->actions_av, self->action_count-1);
       for (i= 0; i < self->action_count; i++) {
          AV *act_spec= newAV();
-         inflate_action(self->actions+i, act_spec);
+         inflate_action(aTHX_ self->actions+i, act_spec);
          SvREADONLY_on((SV*) act_spec);
          av_push(self->actions_av, newRV_noinc((SV*) act_spec));
       }
@@ -127,7 +179,7 @@ static void socketalarm__build_actions(struct socketalarm *self) {
    }
 }
 
-void socketalarm_free(struct socketalarm *sa) {
+void socketalarm_free(pTHX_ struct socketalarm *sa) {
    // Must remove the socketalarm from the active list, if present
    watch_list_remove(sa);
    // Release reference to lazy-built action AV
@@ -140,7 +192,7 @@ void socketalarm_free(struct socketalarm *sa) {
 /* Return an SV array of an AV.
  * Returns NULL if it wasn't an AV or arrayref.
  */
-static SV** unwrap_array(SV *array, SSize_t *len_out) {
+static SV** unwrap_array(pTHX_ SV *array, SSize_t *len_out) {
    AV *av;
    SV **vec;
    SSize_t n;
@@ -151,8 +203,8 @@ static SV** unwrap_array(SV *array, SSize_t *len_out) {
    else
       return NULL;
    n= av_count(av);
-   vec= AvARRAY(av);
-   /* tied arrays and non-allocated empty arrays return NULL */
+   /* tied/magical arrays can't be read via AvARRAY, and non-allocated empty arrays return NULL */
+   vec= SvRMAGICAL((SV*) av)? NULL : AvARRAY(av);
    if (!vec) {
       if (n == 0) /* don't return a NULL for an empty array, but doesn't need to be a real pointer */
          vec= (SV**) 8;
@@ -163,6 +215,7 @@ static SV** unwrap_array(SV *array, SSize_t *len_out) {
          SAVEFREEPV(vec);
          for (i= 0; i < n; i++) {
             SV **el= av_fetch(av, i, 0);
+            if (el) SvGETMAGIC(*el); /* load the value of a tied element */
             vec[i]= el? *el : NULL;
          }
       }
@@ -178,16 +231,20 @@ static SV** unwrap_array(SV *array, SSize_t *len_out) {
 // destructor for Watch objects
 static int socketalarm_magic_free(pTHX_ SV* sv, MAGIC* mg) {
    if (mg->mg_ptr) {
-      socketalarm_free((struct socketalarm*) mg->mg_ptr);
+      socketalarm_free(aTHX_ (struct socketalarm*) mg->mg_ptr);
       mg->mg_ptr= NULL;
    }
    return 0; // ignored anyway
 }
 #ifdef USE_ITHREADS
+// When a new interpreter thread is created, perl has copied the MAGIC including mg_ptr.
+// Give the new interpreter's object its own (inactive) copy of the struct.
 static int socketalarm_magic_dup(pTHX_ MAGIC *mg, CLONE_PARAMS *param) {
-   croak("This object cannot be shared between threads");
+   PERL_UNUSED_VAR(param);
+   if (mg->mg_ptr)
+      mg->mg_ptr= (char*) socketalarm_clone((struct socketalarm*) mg->mg_ptr);
    return 0;
-};
+}
 #else
 #define socketalarm_magic_dup 0
 #endif
@@ -209,7 +266,7 @@ static MGVTBL socketalarm_magic_vt= {
 // Return the socketalarm that was attached to a perl Watch object via MAGIC.
 // The 'obj' should be a reference to a blessed magical SV.
 static struct socketalarm*
-get_magic_socketalarm(SV *obj, int flags) {
+get_magic_socketalarm(pTHX_ SV *obj, int flags) {
    SV *sv;
    MAGIC* magic;
 
@@ -226,16 +283,13 @@ get_magic_socketalarm(SV *obj, int flags) {
          return (struct socketalarm*) magic->mg_ptr;
    }
    if (flags & OR_DIE)
-      croak("Object lacks 'struct TreeRBXS_item' magic");
+      croak("Object lacks 'struct socketalarm' magic (not initialized?)");
    return NULL;
 }
 
-static void attach_magic_socketalarm(SV *obj_inner_sv, struct socketalarm *sa) {
+static void attach_magic_socketalarm(pTHX_ SV *obj_inner_sv, struct socketalarm *sa) {
    MAGIC *magic;
-   if (sa->owner)
-      croak("BUG: already attached to perl object");
-   sa->owner= obj_inner_sv;
-   magic= sv_magicext((SV*) sa->owner, NULL, PERL_MAGIC_ext, &socketalarm_magic_vt, (const char*) sa, 0);
+   magic= sv_magicext(obj_inner_sv, NULL, PERL_MAGIC_ext, &socketalarm_magic_vt, (const char*) sa, 0);
 #ifdef USE_ITHREADS
    magic->mg_flags |= MGf_DUP;
 #else
@@ -243,23 +297,20 @@ static void attach_magic_socketalarm(SV *obj_inner_sv, struct socketalarm *sa) {
 #endif
 }
 
-// Return existing Watch object, or create a new one.
+// Create a new object which owns the socketalarm.  The struct must not already be
+// owned by another object.
 // Returned SV has a non-mortal refcount, which is what the typemap
 // wants for returning a "struct socketalarm*" to perl-land
-static SV* wrap_socketalarm(struct socketalarm *sa) {
+static SV* wrap_socketalarm(pTHX_ struct socketalarm *sa) {
    SV *obj;
    HV *hv;
    // Since this is used in typemap, handle NULL gracefully
    if (!sa)
       return &PL_sv_undef;
-   // If there is already a node object, return a new reference to it.
-   if (sa->owner)
-      return newRV_inc((SV*) sa->owner);
-   // else create a node object
    hv= newHV();
    obj= newRV_noinc((SV*) hv);
    sv_bless(obj, gv_stashpv("IO::SocketAlarm", GV_ADD));
-   attach_magic_socketalarm((SV*) hv, sa);
+   attach_magic_socketalarm(aTHX_ (SV*) hv, sa);
    return obj;
 }
 
@@ -285,7 +336,7 @@ _init_socketalarm(self, sock_sv, eventmask_sv, actions_sv)
    SV *eventmask_sv
    SV *actions_sv
    INIT:
-      int sock_fd= fileno_from_sv(sock_sv);
+      int sock_fd= fileno_from_sv(aTHX_ sock_sv);
       int eventmask= EVENT_DEFAULTS;
       struct stat statbuf;
       struct socketalarm *sa;
@@ -294,19 +345,19 @@ _init_socketalarm(self, sock_sv, eventmask_sv, actions_sv)
    PPCODE:
       if (!sv_isobject(self))
          croak("Not an object");
-      if ((sa= get_magic_socketalarm(self, 0)))
+      if ((sa= get_magic_socketalarm(aTHX_ self, 0)))
          croak("Already initialized");
       if (!(sock_fd >= 0 && fstat(sock_fd, &statbuf) == 0 && S_ISSOCK(statbuf.st_mode)))
          croak("Not an open socket");
       if (eventmask_sv && SvOK(eventmask_sv))
          eventmask= SvIV(eventmask_sv);
       if (actions_sv && SvOK(actions_sv)) {
-         action_list= unwrap_array(actions_sv, &n_actions);
+         action_list= unwrap_array(aTHX_ actions_sv, &n_actions);
          if (!action_list)
             croak("Actions must be an arrayref (or undefined)");
       }
-      sa= socketalarm_new(sock_fd, &statbuf, eventmask, action_list, n_actions);
-      attach_magic_socketalarm(SvRV(self), sa);
+      sa= socketalarm_new(aTHX_ sock_fd, &statbuf, eventmask, action_list, n_actions);
+      attach_magic_socketalarm(aTHX_ SvRV(self), sa);
       XSRETURN(1); // return $self
 
 int
@@ -329,8 +380,8 @@ void
 actions(alarm)
    struct socketalarm *alarm
    PPCODE:
-      if (!alarm->actions_av);
-         socketalarm__build_actions(alarm);
+      if (!alarm->actions_av)
+         socketalarm__build_actions(aTHX_ alarm);
       ST(0)= sv_2mortal(newRV_inc((SV*) alarm->actions_av));
       XSRETURN(1);
 
@@ -374,8 +425,11 @@ stringify(alarm)
       Size_t i;
    CODE:
       sv_catpvf(out, "watch fd: %d\n", alarm->watch_fd);
-      sv_catpvf(out, "event mask:%s%s\n",
+      sv_catpvf(out, "event mask:%s%s%s%s%s\n",
          alarm->event_mask & EVENT_SHUT? " SHUT":"",
+         alarm->event_mask & EVENT_EOF? " EOF":"",
+         alarm->event_mask & EVENT_IN? " IN":"",
+         alarm->event_mask & EVENT_PRI? " PRI":"",
          alarm->event_mask & EVENT_CLOSE? " CLOSE":""
       );
       sv_catpv(out, "actions:\n");
@@ -396,15 +450,17 @@ _terminate_all()
 
 MODULE = IO::SocketAlarm               PACKAGE = IO::SocketAlarm::Util
 
-struct socketalarm *
+void
 socketalarm(sock_sv, ...)
    SV *sock_sv
    INIT:
-      int sock_fd= fileno_from_sv(sock_sv);
+      int sock_fd= fileno_from_sv(aTHX_ sock_sv);
       int eventmask= EVENT_DEFAULTS;
-      int action_ofs= 1;
+      int action_ofs= 1, n_actions, i;
       struct stat statbuf;
-   CODE:
+      struct socketalarm *sa;
+      SV **action_list= NULL, *ret;
+   PPCODE:
       if (!(sock_fd >= 0 && fstat(sock_fd, &statbuf) == 0 && S_ISSOCK(statbuf.st_mode)))
          croak("Not an open socket");
       if (items > 1) {
@@ -414,16 +470,27 @@ socketalarm(sock_sv, ...)
             action_ofs++;
          }
       }
-      RETVAL= socketalarm_new(sock_fd, &statbuf, eventmask, &(ST(action_ofs)), items - action_ofs);
-      watch_list_add(RETVAL);
-   OUTPUT:
-      RETVAL
+      // Parsing the actions can run perl code (overloaded stringification, warn handlers)
+      // which can reallocate the perl stack, so don't hold a pointer into the stack.
+      n_actions= items - action_ofs;
+      if (n_actions > 0) {
+         Newx(action_list, n_actions, SV*);
+         SAVEFREEPV(action_list);
+         for (i= 0; i < n_actions; i++)
+            action_list[i]= ST(action_ofs + i);
+      }
+      sa= socketalarm_new(aTHX_ sock_fd, &statbuf, eventmask, action_list, n_actions);
+      // Attach to an object before anything else can croak, so that it gets cleaned up
+      ret= sv_2mortal(wrap_socketalarm(aTHX_ sa));
+      watch_list_add(sa);
+      ST(0)= ret;
+      XSRETURN(1);
 
 bool
 is_socket(fd_sv)
    SV *fd_sv
    INIT:
-      int fd= fileno_from_sv(fd_sv);
+      int fd= fileno_from_sv(aTHX_ fd_sv);
       struct stat statbuf;
    CODE:
       RETVAL= fd >= 0 && fstat(fd, &statbuf) == 0 && S_ISSOCK(statbuf.st_mode);
@@ -458,16 +525,17 @@ _poll(fd, events, timeout)
    SV *events;
    int timeout;
    INIT:
-      int ret;
+      int ret, err;
       struct pollfd pollbuf;
    PPCODE:
       pollbuf.fd= fd;
       pollbuf.events= SvIV(events);
       pollbuf.revents= 0;
       ret= poll(&pollbuf, 1, timeout);
+      err= errno;
       EXTEND(SP, 2);
       PUSHs(sv_2mortal(newSViv(ret)));
-      PUSHs(sv_2mortal(newSViv(ret < 0? errno : ret > 0? pollbuf.revents : 0)));
+      PUSHs(sv_2mortal(newSViv(ret < 0? err : ret > 0? pollbuf.revents : 0)));
 
 #-----------------------------------------------------------------------------
 #  Constants

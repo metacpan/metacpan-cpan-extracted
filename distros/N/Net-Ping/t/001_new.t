@@ -52,15 +52,15 @@ like($@, qr/Data for ping must be from/, "new() errors for invalid data size");
 # force failures for tcp
 SKIP: {
     # diag "Checking icmp";
+    skip "icmp ping requires root privileges.", 3 if $^O eq 'MSWin32';
     eval { $p = Net::Ping->new('icmp'); };
-    skip "icmp ping requires root privileges.", 3
-      if !Net::Ping::_isroot() or $^O eq 'MSWin32';
-    if($> and $^O ne 'VMS' and $^O ne 'cygwin') {
-        like($@, qr/icmp ping requires root privilege/, "Need root for icmp");
+    if ($@ =~ /icmp ping requires root privilege/) {
+        ok(!Net::Ping::_isroot(), "Need root for icmp");
         skip "icmp tests require root", 2;
-    } else {
-        isa_ok($p, "Net::Ping");
     }
+    # e.g. no CAP_NET_RAW and no ping_group_range in a container
+    skip "no icmp socket: $@", 3 if $@;
+    isa_ok($p, "Net::Ping");
 
     # set IP TOS to "Minimum Delay"
     $p = Net::Ping->new("icmp", undef, undef, undef, 8);

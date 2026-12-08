@@ -7,8 +7,6 @@ use File::Path;
 use Test::Utils;
 use CGI::Cache;
 
-use File::Slurper qw(read_text write_text);
-
 use vars qw( $VERSION );
 
 $VERSION = sprintf "%d.%02d%02d", q/0.10.0/ =~ /(\d+)/g;
@@ -26,8 +24,7 @@ my $script_number = 1;
 my $script = <<EOF;
 use lib '../blib/lib';
 use CGI::Cache;
-
-use File::Slurper qw(read_text);
+use Test::Utils qw( read_text );
 
 open FH, ">TEST.OUT";
 
@@ -42,7 +39,7 @@ CGI::Cache::stop();
 
 close FH;
 
-my \$results = read_text('TEST.OUT', undef, 1);
+my \$results = read_text('TEST.OUT');
 
 unlink "TEST.OUT";
 
@@ -75,8 +72,7 @@ $TEMPDIR = File::Temp::tempdir();
 my $script = <<EOF;
 use lib '../blib/lib';
 use CGI::Cache;
-use File::Slurper qw(read_text);
-
+use Test::Utils qw( read_text );
 open FH, ">TEST.OUT";
 
 CGI::Cache::setup( { cache_options => { cache_root => '$TEMPDIR' },
@@ -90,7 +86,7 @@ CGI::Cache::stop();
 
 close FH;
 
-my \$results = read_text('TEST.OUT', undef, 1);
+my \$results = read_text('TEST.OUT');
 
 unlink "TEST.OUT";
 

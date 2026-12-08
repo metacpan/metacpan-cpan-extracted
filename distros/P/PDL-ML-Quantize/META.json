@@ -53,6 +53,6 @@
          "web" : "https://github.com/PDLPorters/PDL-ML-Quantize"
       }
    },
-   "version" : "0.012",
+   "version" : "0.013",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

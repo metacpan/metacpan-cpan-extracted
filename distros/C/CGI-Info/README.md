@@ -6,7 +6,7 @@ CGI-Info
 [![Coveralls Status](https://coveralls.io/repos/github/nigelhorne/CGI-Info/badge.svg?branch=master)](https://coveralls.io/github/nigelhorne/CGI-Info?branch=master)
 [![CPAN](https://img.shields.io/cpan/v/CGI-Info.svg)](http://search.cpan.org/~nhorne/CGI-Info/)
 ![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/nigelhorne/cgi-info/test.yml?branch=master)
-![Perl Version](https://img.shields.io/badge/perl-5.10+-blue)
+![Perl Version](https://img.shields.io/badge/perl-5.26+-blue)
 [![Security Policy](https://img.shields.io/badge/security-policy-blue.svg)](SECURITY.md)
 <!-- [![Travis Status](https://travis-ci.org/nigelhorne/CGI-Info.svg?branch=master)](https://travis-ci.org/nigelhorne/CGI-Info) -->
 [![Tweet](https://img.shields.io/twitter/url/http/shields.io.svg?style=social)](https://x.com/intent/tweet?text=Information+about+the+CGI+Environment+#perl+#CGI&url=https://github.com/nigelhorne/cgi-info&via=nigelhorne)
@@ -17,7 +17,7 @@ CGI::Info - Information about the CGI environment
 
 ## Version
 
-Version 1.17
+Version 1.18
 
 ## Synopsis
 
@@ -160,6 +160,9 @@ It takes other optional parameters:
     The maximum file size in bytes you can upload.
     Use `-1` for no limit.
     The default is 512 KB (524288 bytes).
+    It also caps every POST body, whatever `max_body_size` says: a
+    `max_body_size` larger than `max_upload_size`, or `-1`, has no effect
+    unless `max_upload_size` is raised too.
 
 - `max_body_size`
 
@@ -318,6 +321,25 @@ Finds the full path name of the script.
     }
 ```
 
+#### Api Specification
+
+##### Input
+
+None.
+
+##### Output
+
+The absolute path of the script, taken from `SCRIPT_FILENAME`, else built
+from `DOCUMENT_ROOT` and `SCRIPT_NAME`, else from `$0`.
+The value is cached in the object.
+
+```perl
+{
+  type => 'string',
+  min => 1,
+}
+```
+
 ### Script\_Dir
 
 Returns the file system directory containing the script.
@@ -332,6 +354,25 @@ Returns the file system directory containing the script.
 
     # or
     use lib CGI::Info::script_dir() . '../lib';
+```
+
+#### Api Specification
+
+##### Input
+
+None.  Can be called as a class method, in which case a temporary
+object is created.
+
+##### Output
+
+The directory part of script\_path(), without a trailing separator.
+If script\_path() contains no directory separator it is returned unchanged.
+
+```perl
+{
+  type => 'string',
+  min => 1,
+}
 ```
 
 ### Host\_Name
@@ -355,6 +396,26 @@ There is a good chance that this will be domain\_name() prepended with either
     print "Thank you for visiting our <A HREF=\"$protocol://$host_name\">Website!</A>";
 ```
 
+#### Api Specification
+
+##### Input
+
+None.
+
+##### Output
+
+The host name, without any `http://` or `https://` prefix, taken from
+`HTTP_HOST`, `SERVER_NAME` or `SSL_TLS_SNI`, falling back to
+[Sys::Hostname](https://metacpan.org/pod/Sys%3A%3AHostname).  Trailing dots are removed.
+Logs a warning if no name can be determined.
+
+```perl
+{
+  type => 'string',
+  min => 1,
+}
+```
+
 ### Domain\_Name
 
 Domain\_name is the name of the controlling domain for this website.
@@ -362,9 +423,46 @@ Usually it will be similar to host\_name, but will lack the http:// or www prefi
 
 Can be called as a class method.
 
+#### Api Specification
+
+##### Input
+
+None.  Can be called as a class method.
+
+##### Output
+
+host\_name() with any leading `www.` removed, or undef if the host name
+can't be determined.  The value is cached in the object.
+
+```perl
+{
+  type => 'string',
+  min => 1,
+  optional => 1,
+}
+```
+
 ### Cgi\_Host\_Url
 
 Return the URL of the machine running the CGI script.
+
+#### Api Specification
+
+##### Input
+
+None.
+
+##### Output
+
+The URL of the host running the script, always starting with `http://`
+or `https://` (the scheme comes from protocol(), defaulting to `http`).
+
+```perl
+{
+  type => 'string',
+  matches => qr{^https?://},
+}
+```
 
 ### Params
 
@@ -387,6 +485,17 @@ Returns undef if the parameters can't be determined or if none were given.
 
 If an argument is given twice or more, then the values are put in a comma
 separated string.
+
+Character encoding: values are not decoded to Perl characters, except in a
+JSON body.  A URL-encoded or multipart value is returned as the octets that
+were sent, after `%XX` and `+` decoding, so `%C3%A9` (UTF-8 for
+e-acute) is a string of length 2, and invalid UTF-8 is passed through
+unchanged.  A JSON body is decoded by [JSON::MaybeXS](https://metacpan.org/pod/JSON%3A%3AMaybeXS), so the same text
+sent as JSON is a string of length 1 with the UTF-8 flag on.
+`allow` rules are matched against these values, so a rule such as
+`qr/^\w+$/` rejects UTF-8 octets that aren't ASCII.  Decode the values
+yourself, for example with `Encode::decode('UTF-8', $value)`, if you need
+characters.
 
 The returned hash value can be passed into [CGI::Untaint](https://metacpan.org/pod/CGI%3A%3AUntaint).
 
@@ -616,8 +725,9 @@ A hash reference of sanitised parameters, or undef.
 When undef is returned, ["status($status)"](#status-status) gives the reason:
 
 - 200 - no parameters were given
+- 400 - the POST body was shorter than `CONTENT_LENGTH`, or a JSON body couldn't be parsed or wasn't a JSON object
 - 403 - the WAF blocked the request, or an XML body contained a DOCTYPE/ENTITY declaration (unless `allow_dtd` is set)
-- 405 - the request method was OPTIONS
+- 405 - the request method was OPTIONS, DELETE or PATCH
 - 411 - a POST arrived without a valid CONTENT\_LENGTH
 - 413 - a request-complexity limit was exceeded
 - 422 - a parameter failed its `allow` rule (the parameter is dropped; the others are still returned)
@@ -688,11 +798,51 @@ Returns a boolean if the website is being viewed on a mobile
 device such as a smartphone.
 All tablets are mobile, but not all mobile devices are tablets.
 
-Can be overridden by the IS\_MOBILE environment setting
+Can be overridden by the IS\_MOBILE environment setting:
+a true value forces "mobile", and `0` or the empty string forces "not mobile".
+
+#### Api Specification
+
+##### Input
+
+None.
+
+##### Output
+
+1 if the client is a mobile device (including tablets), otherwise 0.
+If the `IS_MOBILE` environment variable is set, the result is 1 when it is
+true and 0 when it is `0` or the empty string, and nothing else is checked.
+Checked, in order: `HTTP_SEC_CH_UA_MOBILE` equal to `?1`,
+`HTTP_X_WAP_PROFILE`, the User-Agent, the cache (if one was given), and
+[HTTP::BrowserDetect](https://metacpan.org/pod/HTTP%3A%3ABrowserDetect) (if installed).
+Returns 0 when there is no User-Agent.
+
+```perl
+{
+  type => 'boolean',
+}
+```
 
 ### Is\_Tablet
 
 Returns a boolean if the website is being viewed on a tablet such as an iPad.
+
+#### Api Specification
+
+##### Input
+
+None.
+
+##### Output
+
+1 if the User-Agent contains `iPad` or `TabletPC` as a whole word,
+otherwise 0.  The value is cached in the object.
+
+```perl
+{
+  type => 'boolean',
+}
+```
 
 ### As\_String
 
@@ -730,6 +880,28 @@ my $raw_string = $info->as_string({ raw => 1 });
 
 Returns the connection protocol, presumably 'http' or 'https', or undef if
 it can't be determined.
+
+#### Api Specification
+
+##### Input
+
+None.  Can be called as a class method.
+
+##### Output
+
+The URI scheme from `SCRIPT_URI`; else `http` if `SERVER_PROTOCOL` starts
+with `HTTP/`; else the scheme for `SERVER_PORT` (`http` for port 80,
+`https` for port 443); else undef.
+When called on an object the result, including undef, is cached.
+Logs a warning if the protocol can't be determined while `REMOTE_ADDR` is set.
+
+```perl
+{
+  type => 'string',
+  matches => qr/^[a-zA-Z][a-zA-Z0-9+\-.]*$/,
+  optional => 1,
+}
+```
 
 ### Tmpdir
 
@@ -796,13 +968,64 @@ This can be run as a class or object method.
     print CGI::Info->rootdir();
 ```
 
+#### Api Specification
+
+##### Input
+
+None.  Can be called as a class or object method.
+
+##### Output
+
+`C_DOCUMENT_ROOT` if it is a directory, else `DOCUMENT_ROOT` if it is a
+directory, else a directory derived from `$0` (the part before any
+`cgi-bin` component, or the script's own directory).
+Returns the empty string if `$0` is empty.
+
+```perl
+{
+  type => 'string',
+}
+```
+
 ### Root\_Dir
 
 Synonym of rootdir(), for compatibility with [CHI](https://metacpan.org/pod/CHI).
 
+#### Api Specification
+
+##### Input
+
+As rootdir().
+
+##### Output
+
+As rootdir().
+
+```perl
+{
+  type => 'string',
+}
+```
+
 ### Documentroot
 
 Synonym of rootdir(), for compatibility with Apache.
+
+#### Api Specification
+
+##### Input
+
+As rootdir().
+
+##### Output
+
+As rootdir().
+
+```perl
+{
+  type => 'string',
+}
+```
 
 ### Logdir($Dir)
 
@@ -866,7 +1089,9 @@ None.
 
 A true value if the client is a robot (including AI crawlers and clients
 whose User-Agent contains SQL injection), otherwise 0.
-Returns 0 when `REMOTE_ADDR` or `HTTP_USER_AGENT` is not set.
+When `REMOTE_ADDR` or `HTTP_USER_AGENT` is not set, returns 1 if
+is\_ai() is true (for example because `IS_AI` is set), otherwise 0,
+so that is\_ai() always implies is\_robot().
 When a SQL injection attempt is detected the status is also set to 403.
 
 ```perl
@@ -887,7 +1112,18 @@ if(CGI::Info->new()->is_search_engine()) {
 }
 ```
 
-Can be overridden by the IS\_SEARCH\_ENGINE environment setting
+Can be overridden by the IS\_SEARCH\_ENGINE environment setting:
+a true value forces "search engine", and `0` or the empty string forces
+"not a search engine".
+
+When [HTTP::BrowserDetect](https://metacpan.org/pod/HTTP%3A%3ABrowserDetect) can't be loaded, the client's address is looked
+up instead.  It counts as a search engine only if its reverse DNS name is in
+`googlebot.com`, `google.com` (other than Google's user proxies),
+`search.msn.com` or `crawl.amazonbot.amazon`, and that name resolves back
+to the same address (forward-confirmed reverse DNS), or if it is in one of
+Alibaba's crawler networks.
+IPv4 and IPv6 addresses are both supported.
+These lookups can be slow; give a `cache` to avoid repeating them.
 
 #### Api Specification
 
@@ -897,8 +1133,9 @@ None.
 
 ##### Output
 
-A true value if the client is a search engine, otherwise 0.
-`$ENV{IS_SEARCH_ENGINE}` overrides detection.
+1 if the client is a search engine, otherwise 0.
+When `$ENV{IS_SEARCH_ENGINE}` is set, the result is 1 when it is true and 0
+when it is `0` or the empty string, and nothing else is checked.
 Returns 0 when `REMOTE_ADDR` or `HTTP_USER_AGENT` is not set.
 
 ```perl
@@ -1056,6 +1293,24 @@ my $address = $i->get_cookie('address');
 print "Your address is $address\n";
 ```
 
+#### Api Specification
+
+##### Input
+
+As cookie().
+
+##### Output
+
+As cookie(): the cookie's value, or undef if it isn't in the jar.
+Croaks if no cookie name is given.
+
+```perl
+{
+  type => 'string',
+  optional => 1,
+}
+```
+
 ### Cookie
 
 Returns a cookie's value, or undef if no name is given, or the requested
@@ -1130,8 +1385,8 @@ Croaks `status must be an integer` if a non-integer is given.
 
 ##### Output
 
-The status that was set or, if none has been set, 405 for OPTIONS and DELETE
-requests, 411 for a POST without CONTENT\_LENGTH, otherwise 200.
+The status that was set or, if none has been set, 405 for OPTIONS, DELETE and
+PATCH requests, 411 for a POST without CONTENT\_LENGTH, otherwise 200.
 
 ```perl
 {
@@ -1153,9 +1408,45 @@ if(my $w = $info->messages()) {
 print STDERR join(';', @messages), "\n";
 ```
 
+#### Api Specification
+
+##### Input
+
+None.
+
+##### Output
+
+A reference to the array of messages logged by the object, oldest first,
+each a hash with `level` and `message` keys; or undef if nothing has
+been logged.  Messages are recorded whether or not a logger is set.
+
+```perl
+{
+  type => 'arrayref',
+  optional => 1,
+}
+```
+
 ### Messages\_as\_String
 
 Returns the messages of that the object has generated as a string.
+
+#### Api Specification
+
+##### Input
+
+None.
+
+##### Output
+
+The text of every message joined with `'; '`, or the empty string if
+nothing has been logged.
+
+```perl
+{
+  type => 'string',
+}
+```
 
 ### Cache($Cache)
 
@@ -1270,9 +1561,8 @@ things to happen.
 
 This module is provided as-is without any warranty.
 
-Please report any bugs or feature requests to `bug-cgi-info at rt.cpan.org`,
-or through the web interface at
-[http://rt.cpan.org/NoAuth/ReportBug.html?Queue=CGI-Info](http://rt.cpan.org/NoAuth/ReportBug.html?Queue=CGI-Info).
+Please report any bugs or feature requests through the GitHub issue tracker at
+[https://github.com/nigelhorne/CGI-Info/issues](https://github.com/nigelhorne/CGI-Info/issues).
 I will be notified, and then you'll
 automatically be notified of progress on your bug as I make changes.
 
@@ -1288,17 +1578,13 @@ You can also look for information at:
 
     [https://metacpan.org/dist/CGI-Info](https://metacpan.org/dist/CGI-Info)
 
-- RT: CPAN's request tracker
+- GitHub issue tracker
 
-    [https://rt.cpan.org/NoAuth/Bugs.html?Dist=CGI-Info](https://rt.cpan.org/NoAuth/Bugs.html?Dist=CGI-Info)
+    [https://github.com/nigelhorne/CGI-Info/issues](https://github.com/nigelhorne/CGI-Info/issues)
 
 - CPAN Testers' Matrix
 
     [http://matrix.cpantesters.org/?dist=CGI-Info](http://matrix.cpantesters.org/?dist=CGI-Info)
-
-- CPAN Testers Dependencies
-
-    [http://deps.cpantesters.org/?module=CGI::Info](http://deps.cpantesters.org/?module=CGI::Info)
 
 ## Formal Specification
 
@@ -1315,11 +1601,21 @@ new : ClassName x Params --> CGIInfo
 new(class, params) ^=
   let configured == Object::Configure::configure(class, params)
   in  CGIInfo {
-        max_upload_size |-> configured.max_upload_size ?? MAX_UPLOAD_SIZE_DEFAULT,
-        allow           |-> configured.allow ?? null,
-        upload_dir      |-> configured.upload_dir ?? null,
+        max_upload_size      |-> configured.max_upload_size ?? MAX_UPLOAD_SIZE_DEFAULT,
+        allow_dtd            |-> configured.allow_dtd ?? false,
+        dtd_warning_interval |-> configured.dtd_warning_interval ?? DTD_WARNING_INTERVAL_DEFAULT,
+        max_body_size        |-> configured.max_body_size ?? null,
+        max_params           |-> configured.max_params ?? MAX_PARAMS_DEFAULT,
+        max_parts            |-> configured.max_parts ?? MAX_PARTS_DEFAULT,
+        max_part_headers     |-> configured.max_part_headers ?? MAX_PART_HEADERS_DEFAULT,
+        max_nesting_depth    |-> configured.max_nesting_depth ?? MAX_NESTING_DEPTH_DEFAULT,
+        allow                |-> configured.allow ?? null,
+        upload_dir           |-> configured.upload_dir ?? null,
         ...configured
       }
+
+-- A null max_body_size means the body limit is max_upload_size;
+-- a negative limit means no limit.
 
 -- Pre-conditions
 pre new(class, params) ^=
@@ -1340,8 +1636,12 @@ clone(self, params) ^=
 ### Specification of Param()
 
 Let F be the set of all possible CGI field names, V be the set of all
-possible (sanitised) scalar values, and allow : F -> Regex | undef be the
-current allow-list schema (undef means all fields are permitted).
+possible (sanitised) scalar values, and allow : F -> Rule | undef be the
+current allow-list schema (undef means all fields are permitted), where a
+Rule is a regular expression, a code reference called as
+rule(f, v, info), or a Params::Validate::Strict rule set.
+accepts(r, v) is true when v matches the regular expression r, the code
+reference r returns true, or v passes the rule set r.
 
 ```perl
 param : F? -> V | HashRef | undef
@@ -1349,12 +1649,18 @@ param : F? -> V | HashRef | undef
 param() =  params()
 
 param(f) =
-  f not in dom(allow) /\ allow /= undef =>  warn; undef
-  f in params()                          =>  params()(f)
-  otherwise                              =>  undef
+  f not in dom(allow) /\ allow /= undef            =>  warn; undef
+  f in raw() /\ ~accepts(allow(f), raw()(f))       =>  status' = 422; undef
+  f in params()                                    =>  params()(f)
+  otherwise                                        =>  undef
 ```
 
+where raw() is the request's parameters before the allow rules are applied.
+
 Safety invariant: for all f, param(f) /= undef => f in dom(allow) \\/ allow = undef.
+
+The invariant holds even after a rule raises an exception that the caller
+catches: the allow list and re-entrancy state are restored on the way out.
 
 ### Specification of Is\_Ai()
 

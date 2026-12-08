@@ -15,14 +15,14 @@ use POSIX ();
 use Time::Local ();
 use DBD::ClickHouse::Types ();
 
-# Platform capabilities (0.12). Both are probed once at load time.
+# Platform capabilities (0.12; 0.13 checks the clock). Both are probed once at load time.
 #   $HAS_QUAD  : pack/unpack template q/Q (64-bit integers). Missing on
 #                32-bit perls built without 64-bit integers.
 #   $HAS_TZSET : POSIX::tzset(). Not implemented on Windows.
 our $HAS_QUAD  = do { my $ok = eval { my $a = pack(q{q<}, 0); my $b = unpack(q{Q<}, pack(q{Q<}, 0)); 1 }; $ok ? 1 : 0 };
 our $HAS_TZSET = ($^O ne 'MSWin32') && eval { POSIX::tzset(); 1 } ? 1 : 0;
 
-our $VERSION = '0.12';
+our $VERSION = '0.13';
 
 # -------------------------------------------------------------------------
 # TSV
@@ -411,9 +411,9 @@ sub rowbinary_column {
 
 # --- date and time formatting (same strings as ClickHouse text output) ---
 
-my %OFFSET;   # "$tz\0$bucket" => seconds east of UTC
-my %TZ_OK;    # zone name => 1 usable / 0 not usable on this host
-our $NO_ZONEINFO_FILES = 0;   # test hook: pretend no zoneinfo file can be found
+our %OFFSET;  # "$tz\0$bucket" => seconds east of UTC
+our %TZ_OK;   # zone name => 1 usable / 0 not usable on this host
+our $IGNORE_ZONES = 0;        # test hook: pretend libc ignores TZ (every zone acts as UTC)
 
 # Zone names that mean UTC and need no zone data.
 sub _tz_is_utc {
@@ -423,50 +423,29 @@ sub _tz_is_utc {
 }
 
 # POSIX TZ rule strings (for example "CST6CDT,M3.2.0,M11.1.0") carry their
-# own rules, so they need no zoneinfo file. They start with a 3+ letter
-# abbreviation (or <...>) followed by a signed hour offset.
-sub _tz_is_posix_rule {
-    my ($tz) = @_;
-    return 0 if !defined $tz;
-    return $tz =~ /\A(?:<[^>]+>|[A-Za-z]{3,})[+-]?\d/ ? 1 : 0;
-}
+# own rules and need no zoneinfo file, but not every C library honours them
+# (Windows and Haiku do not), so tz_usable() checks the clock for every zone.
 
-sub _zoneinfo_file_exists {
-    my ($tz) = @_;
-    return 0 if $tz =~ /\A\// || $tz =~ /(?:\A|\/)\.\.(?:\/|\z)/;
-    return 0 if $NO_ZONEINFO_FILES;
-    my @dirs = grep { defined $_ && length $_ }
-        ($ENV{TZDIR}, '/usr/share/zoneinfo', '/usr/share/lib/zoneinfo',
-         '/usr/lib/zoneinfo', '/etc/zoneinfo', '/var/db/timezone/zoneinfo');
-    for my $d (@dirs) {
-        return 1 if -f "$d/$tz" || -f "$d/posix/$tz" || -f "$d/right/$tz";
-    }
-    return 0;
-}
-
-# 1 when this host can turn $tz into the right UTC offset, 0 when it cannot
-# (no tzset, or a named zone whose zoneinfo data is missing, in which case
-# the C library silently treats the zone as UTC).
+# 1 when this host can turn $tz into the right UTC offset, 0 when it cannot.
+# A zone is usable only when the clock really moves: a winter and a summer
+# instant are converted under the zone, and at least one of them must come
+# back with a non-zero offset. A host without tzset, a named zone whose
+# zoneinfo data is missing, and a libc that ignores a POSIX TZ rule string
+# all leave both offsets at zero (the C library silently falls back to UTC),
+# so they are not usable and RowBinary declines. A named zone that really is
+# UTC+0 all year (for example Africa/Abidjan) also reads as not usable; the
+# statement is then re-run as TSV, which is correct, just one more request.
 sub tz_usable {
     my ($tz) = @_;
     return 1 if _tz_is_utc($tz);
     return 0 if !$HAS_TZSET;
     my $c = $TZ_OK{$tz};
     return $c if defined $c;
-    my $ok;
-    if (_tz_is_posix_rule($tz)) {
-        $ok = 1;
+    my $moves = 0;
+    for my $e (1768478400, 1782885600) {    # 2026-01-15, 2026-07-01
+        $moves = 1 if _tz_offset($tz, $e) != 0;
     }
-    else {
-        # Probe a winter and a summer instant. A zone that is UTC+0 all year
-        # looks the same as a missing zone, so look for the zone file too.
-        my $nonzero = 0;
-        for my $e (1768478400, 1782885600) {    # 2026-01-15, 2026-07-01
-            $nonzero = 1 if _tz_offset($tz, $e) != 0;
-        }
-        $ok = ($nonzero || _zoneinfo_file_exists($tz)) ? 1 : 0;
-    }
-    return $TZ_OK{$tz} = $ok;
+    return $TZ_OK{$tz} = $moves;
 }
 
 sub _tz_offset {
@@ -483,7 +462,7 @@ sub _tz_offset {
     my $saved = $ENV{TZ};
     $ENV{TZ} = $tz;
     POSIX::tzset();
-    my @l = localtime($epoch);
+    my @l = $IGNORE_ZONES ? gmtime($epoch) : localtime($epoch);
     if ($had) { $ENV{TZ} = $saved } else { delete $ENV{TZ} }
     POSIX::tzset();
     $off = Time::Local::timegm($l[0], $l[1], $l[2], $l[3], $l[4], $l[5] + 1900) - $epoch;

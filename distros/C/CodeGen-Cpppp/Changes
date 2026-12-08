@@ -1,3 +1,56 @@
+0.006 - (unreleased)
+  - Templates can now be nested.  Calling "template(...)" from within a
+     template creates another template whose output flows into the one
+     that called it, so "${{ template(...) }}" or "${{ $tpl->method }}"
+     inserts that output at the current position and indent.
+  - New output section 'CALLER', the default section of every template.
+     Output written there goes to the calling template, or to 'private'
+     for a top-level template.  Nested templates can still write directly
+     to 'public' or any other section.
+  - "${{ }}" expressions may now span multiple lines of the template.
+  - New default output section 'private_decl' (constant PRIVATE_DECL)
+     which is written after 'protected' and before 'private', for
+     declarations that the private implementation depends on.
+  - New method 'section_meta' on ::Output, a hashref per section for
+     code generators to record what they have written there.
+  - Multi-line values interpolated into a template are indented to the
+     column where they are inserted.
+  - New exportable function 'create_template' in ::Template, to build a
+     template class from a string.
+  - ::Enum improvements:
+     - 'new' can be called as a function, and accepts an arrayref of values.
+     - 'prefix' defaults to the longest common prefix of the names.
+     - Name lookup compares with memcmp and no longer reads past the end
+        of the input string, which does not need to be NUL-terminated.
+     - New options 'caseless' and 'prefixless' for name lookup, also
+        available as attributes.  Case is compared by the ASCII rules,
+        regardless of locale.
+     - Names which become ambiguous when ignoring case or prefix are an
+        error, unless they are aliases for the same value.
+     - New options 'idx_var', 'value_var', 'str_ptr', 'len_var' and
+        'return' so that a lookup can be generated inline in your own
+        function.
+     - New algorithm 'bsearch', which generates the least code per enum by
+        calling one binary search function shared by all enums.
+     - New algorithm 'hashtable', which builds a perfect hash of the names
+        for constant-time lookup, intended for enums with hundreds or
+        thousands of names.
+     - The shared functions of those algorithms are written once to
+        'private_decl' when generated from a template.  New attribute
+        'helper_section' can direct them to another section as a single
+        external definition, or back inline with the tables.
+     - New attribute 'lookup_by_value' to omit the tables for looking up
+        a name from a value.
+     - Unknown attributes passed to the constructor are now an error.
+  - Fix off-by-one error in ::Template export 'format_timestamp'
+  - Template parsing and compilation moved out of the main CodeGen::Cpppp
+     class into the new ::TemplateBuilder.  The methods 'parse_cpppp' of
+     ::Cpppp and 'cpppp_version' and 'define_template_method' of ::Template
+     were removed.
+    (Breaks back-compat)
+  - C keyword and string-escape tables moved from ::CParser to the new
+     module ::CSyntax.
+
 0.005 - 2024-07-09
   - Fix back-compat, and Win32 support
 

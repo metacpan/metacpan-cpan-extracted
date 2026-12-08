@@ -26,14 +26,15 @@ my %WriteMakefileArgs = (
     "List::Util" => "1.47",
     "POSIX" => "1.65",
     "Scalar::Util" => "1.47",
-    "Sys::Hostname" => "1.20"
+    "Sys::Hostname" => "1.20",
+    "XML::XPath" => "1.40"
   },
   "TEST_REQUIRES" => {
     "Test::Exception" => "0.30",
     "Test::More" => "1.3",
     "Test::Warn" => "0.30"
   },
-  "VERSION" => "v0.05",
+  "VERSION" => "v0.06",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -53,7 +54,8 @@ my %FallbackPrereqs = (
   "Sys::Hostname" => "1.20",
   "Test::Exception" => "0.30",
   "Test::More" => "1.3",
-  "Test::Warn" => "0.30"
+  "Test::Warn" => "0.30",
+  "XML::XPath" => "1.40"
 );
 
 

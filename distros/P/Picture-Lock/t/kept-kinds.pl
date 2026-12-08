@@ -5,7 +5,10 @@ use Picture::Lock;
 
 # The locked files that ship as t/data/locked-*.piclock beside the one of
 # Phase 12, and how each is made: one of every kind there is besides a
-# directory locked with one picture. They are made with nothing drawn, so
+# directory locked with one picture. The two that hold one file and were
+# made before a file kept its name are made with no name, as they were, and
+# the last holds a file that keeps its name. They are made with nothing
+# drawn, so
 # that the same bytes come out at every run, on every machine. A test holds
 # what this version writes against the files that ship, and every later
 # version must still open them.
@@ -70,7 +73,7 @@ sub kept_kinds {
             name => 'one file, one picture', file => 't/data/locked-file.piclock', holds => 'file', inside => 0,
             opens => [ image_bytes => $harbour, clicks => $five ], bytes => $notes, mode => 0640, mtime => 1_700_000_005,
             pictures => [ [ 5, 13 ] ],
-            made => $file_made->(1, image_bytes => $harbour, clicks => $five),
+            made => $file_made->(1, image_bytes => $harbour, clicks => $five, name => ''),
         },
         {
             name => 'bytes, one picture and a passphrase', file => 't/data/locked-bytes.piclock', holds => 'bytes', inside => 0,
@@ -100,13 +103,20 @@ sub kept_kinds {
             name => 'one file, three pictures inside', file => 't/data/locked-inside.piclock', holds => 'file', inside => 1,
             opens => [ clicks => \@run ], bytes => $notes, mode => 0640, mtime => 1_700_000_005,
             pictures => [ [ 3, 13, length $harbour ], [ 2, 13, length $cat ], [ 4, 13, length $map ] ], inside_bytes => [ $harbour, $cat, $map ],
-            made => $file_made->(4, pictures => \@three, bake => 1),
+            made => $file_made->(4, pictures => \@three, bake => 1, name => ''),
         },
         {
             name => 'bytes, one picture inside and a passphrase', file => 't/data/locked-inside-phrase.piclock', holds => 'bytes', inside => 1,
             opens => [ clicks => [ @$five[ 0 .. 3 ] ], passphrase => 'a passphrase' ], bytes => $bytes,
             pictures => [ [ 4, 13, length $harbour ] ], inside_bytes => [ $harbour ],
             made => sub { kept_locked(5, data => $bytes, image_bytes => $harbour, clicks => [ @$five[ 0 .. 3 ] ], passphrase => 'a passphrase', bake => 1) },
+        },
+        {
+            name => 'one file that keeps its name, one picture', file => 't/data/locked-named.piclock', holds => 'file', inside => 0,
+            opens => [ image_bytes => $harbour, clicks => $five ], bytes => $notes, mode => 0640, mtime => 1_700_000_005,
+            kept_name => 'notes.txt',
+            pictures => [ [ 5, 13 ] ],
+            made => $file_made->(6, image_bytes => $harbour, clicks => $five),
         },
     );
 }

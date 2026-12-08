@@ -394,6 +394,7 @@ t/data/locked-bytes.piclock
 t/data/locked-file.piclock
 t/data/locked-inside-phrase.piclock
 t/data/locked-inside.piclock
+t/data/locked-named.piclock
 t/data/locked-set.piclock
 t/data/locked-v1.piclock
 t/data/lz4.txt

@@ -54,7 +54,7 @@ hash; echo st=$?	st=0|<0>
 hash -r; hash; echo st=$?	st=0|<0>
 f(){ :; }; type f	f is a shell function|<0>
 alias ll=ls@Ntype ll	ll is an alias for ls|<0>
-type ./x; echo st=$?	./x: not found|st=127|<0>
+type ./x; echo st=$?	sh: ./x: not found|st=127|<0>
 set -o vi; set -o emacs; echo st=$?	st=0|<0>
 command -v alias; command -v jobs	alias|jobs|<0>
 alias q="'a''b'"; alias q	q=''"'"'a'"''"'b'"'"|<0>

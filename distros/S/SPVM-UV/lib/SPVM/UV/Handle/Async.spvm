@@ -9,7 +9,7 @@ class UV::Handle::Async extends UV::Handle {
   use UV::Resource::UV;
   
   # Fields
-  has async_cb : rw UV::Callback::Async;
+  has async_cb : ro UV::Callback::Async;
   
   # Class Mehtods
   native static method new : UV::Handle::Async ();

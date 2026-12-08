@@ -28,7 +28,7 @@ L<UV::Handle|SPVM::UV::Handle>
 
 =head2 timer_cb
 
-C<has timer_cb : rw L<UV::Callback::Timer|SPVM::UV::Callback::Timer>;>
+C<has timer_cb : ro L<UV::Callback::Timer|SPVM::UV::Callback::Timer>;>
 
 The callback called when the timer timeout expires.
 

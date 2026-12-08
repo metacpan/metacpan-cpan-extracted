@@ -8,7 +8,7 @@ use B ();
 use Config ();
 use DBI ();
 
-our $VERSION = '0.12';
+our $VERSION = '0.13';
 
 # Digit strings this long always fit in a signed native integer, so the
 # hot path can numify them without the overflow checks in integer_perl.

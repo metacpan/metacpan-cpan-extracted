@@ -10,7 +10,7 @@ use PDL::Types;
 use PDL::Slices;
 use XSLoader;
 
-our $VERSION = '0.013';
+our $VERSION = '0.014';
 
 XSLoader::load('PDL::IO::Arrow', $VERSION);
 

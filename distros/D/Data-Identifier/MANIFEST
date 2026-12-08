@@ -20,6 +20,9 @@ lib/Data/Identifier/Util.pm
 lib/Data/Identifier/Wellknown.pm
 t/01_load.t
 t/02_uuid.t
+t/03_random.t
+t/04_compare.t
+t/05_misc.t
 t/08_bools.t
 t/09_numbers.t
 t/10_mixandmatch.t

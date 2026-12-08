@@ -7,7 +7,7 @@ use warnings;
 
 use Carp;
 
-our $VERSION = '0.184';
+our $VERSION = '0.185';
 
 sub new {
     my ( $class ) = @_;

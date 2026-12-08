@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Changes — App::Test::Generator</title>
-<meta name="description" content="Release history for App::Test::Generator 0.52: a sample_max key for expensive bounds, positional-plus-named call shapes, class-method invocants, much fuller POD reading and fewer guessed types, and from 0.51 mutants compiled against the project&#39;s own lib/ with compile failures reported.">
+<meta name="description" content="Release history for App::Test::Generator 0.53: bounds and patterns taken from a routine&#39;s body only when it enforces them, &quot;at least one&quot; read as a required non-empty list, and a Solaris-safe file descriptor check; and 0.52: a sample_max key for expensive bounds, positional-plus-named call shapes, class-method invocants and much fuller POD reading.">
 <link rel="canonical" href="changelog.html">
 <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12161b" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="App::Test::Generator">
 <meta property="og:title" content="Changes — App::Test::Generator">
-<meta property="og:description" content="What changed in 0.52 and 0.51, and where to find the rest.">
+<meta property="og:description" content="What changed in 0.53 and 0.52, and where to find the rest.">
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="../css/site.css">
 </head>
@@ -46,6 +46,50 @@
 		The two most recent releases in full, then the version history. The
 		distribution's <code>Changes</code> file is the authoritative record.
 	</p>
+
+	<h2 id="v0-53">0.53 — unreleased</h2>
+	<p>
+		A bug-fix release, again driven by fuzzing real distributions: bounds
+		and patterns are taken from a routine's body only when the routine
+		actually enforces them.
+	</p>
+
+	<h3>Bug fixes</h3>
+	<ul>
+		<li><strong>Bounds come only from enforced checks.</strong> A numeric
+		comparison that is one operand of a compound condition
+		(<code>$carry-- if $mon % 12 &amp;&amp; $mon &lt; 0</code>) is no
+		longer read as a limit, and a comparison becomes an error constraint
+		only when it is the whole condition of a
+		<code>die</code>/<code>croak</code>/<code>confess</code> guard.
+		Together these had given one argument both a minimum of 0 and a
+		maximum of -1.</li>
+		<li><strong>Patterns are a domain only when they validate.</strong> A
+		regex becomes a parameter's validator through a croak on "invalid" only
+		when the match is that croak's own <code>unless</code> condition, so a
+		<code>while (/.../g)</code> scan is no longer taken as the argument's
+		whole domain. A pattern whose matching branch still croaks is left out
+		of the accepted values, and an accepting pattern keeps its
+		<code>/i</code> modifier, so <code>'UTC'</code> is no longer an
+		expected failure.</li>
+		<li><strong>"At least one".</strong> An arrayref documented as "at
+		least one" is read like "one or more": a minimum length of one, and the
+		argument is required, because a list that must hold an element cannot
+		be left out.</li>
+		<li><strong>File descriptors on Solaris.</strong> The harness's leak
+		check identifies a descriptor that is not a symlink in
+		<code>/proc/self/fd</code> by its device and inode, so an object that
+		opens its logger once and keeps it is no longer reported as
+		leaking.</li>
+	</ul>
+
+	<h3>Tests</h3>
+	<ul>
+		<li><code>t/golden_schemas.t</code> downloads each module from GitHub
+		at the commit recorded in its golden, so it gives the same result on
+		every machine, and reports a golden whose module has since changed.
+		<code>UPDATE_GOLDEN=1</code> moves the goldens forward.</li>
+	</ul>
 
 	<h2 id="v0-52">0.52 — 22 November 2026</h2>
 	<p>
@@ -138,29 +182,6 @@
 		positional ones, instead of dropping it.</li>
 	</ul>
 
-	<h2 id="v0-51">0.51 — 18 November 2026</h2>
-
-	<h3>Enhancements</h3>
-	<ul>
-		<li><strong>Mutants that do not compile are reported.</strong> They are
-		still not run or scored, but <code>test-generator-mutate</code> prints
-		<code>Skipped (compile): N</code> and its <code>--json</code> report has
-		a <code>compile_skipped</code> count per file.
-		<code>test-generator-index</code> shows the count in the mutation
-		summary, as <code>(+N not compiled)</code> in each file's Skipped cell,
-		and on the file's mutation page. A file whose mutants all failed to
-		compile now gets a row instead of being left out.</li>
-	</ul>
-
-	<h3>Bug fixes</h3>
-	<ul>
-		<li><strong>Mutants compile against the project's own
-		<code>lib/</code>.</strong> They were checked against whatever copies of
-		the project's modules were installed, so a module that used a newer or
-		uninstalled sibling had every mutant silently skipped and scored a
-		vacuous 100% with Total: 0.</li>
-	</ul>
-
 	<h2 id="earlier">Earlier releases</h2>
 	<div class="table-wrap">
 		<table>
@@ -168,6 +189,7 @@
 				<tr><th>Version</th><th>Date</th><th>Highlights</th></tr>
 			</thead>
 			<tbody>
+				<tr><td>0.51</td><td>18 November 2026</td><td>Mutants are compile-checked against the project&#39;s own <code>lib/</code>, and mutants that do not compile are counted and shown on the dashboard instead of silently scoring 100%.</td></tr>
 				<tr><td>0.50</td><td>17 November 2026</td><td>Files with a helper package are extracted (schemas marked <code>skip</code>); constructors that need live objects are skipped; <code>required =&gt; 1</code> in a formal Input spec is honoured.</td></tr>
 				<tr><td>0.49</td><td>16 November 2026</td><td>Surviving mutants feed harness generation, documented constraints are checked against behaviour, element schemas, per-transform input fields, deterministic bounded regex generation, the <code>existing_file</code> semantic.</td></tr>
 				<tr><td>0.48</td><td>11 November 2026</td><td>Harnesses check what a call leaves behind (globals, files, file descriptors) and whether accessors damage their object; unbuildable classes are skipped; coverage-guided fuzzing reads real coverage counters.</td></tr>
@@ -195,7 +217,7 @@
 <pre><code>cpanm App::Test::Generator
 </code></pre>
 	<p>
-		Schemas are compatible across releases: a schema that works with 0.52 has
+		Schemas are compatible across releases: a schema that works with 0.53 has
 		worked since the transform syntax settled. Generated harnesses are
 		regenerated by tooling, so a stale one is replaced rather than migrated.
 		If you keep generated <code>.t</code> files in version control, regenerate
@@ -212,7 +234,7 @@
 
 <footer class="site-footer">
 	<div class="wrap">
-		<p>App::Test::Generator 0.52 — Copyright 2025&ndash;2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
+		<p>App::Test::Generator 0.53 — Copyright 2025&ndash;2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
 		<p>
 			<a href="https://metacpan.org/dist/App-Test-Generator">MetaCPAN</a> ·
 			<a href="https://github.com/nigelhorne/App-Test-Generator">Source</a> ·

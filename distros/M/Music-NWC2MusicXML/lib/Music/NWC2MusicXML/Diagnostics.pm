@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use autodie qw(:all);
 
-our $VERSION = '0.003.2';
+our $VERSION = '0.003.3';
 
 use Carp qw(croak carp);
 use Readonly;
@@ -64,7 +64,7 @@ the Music::NWC2MusicXML conversion pipeline.
 
 =head1 VERSION
 
-0.003.2
+0.003.3
 
 =head1 SYNOPSIS
 
@@ -202,7 +202,7 @@ C<$self> (for chaining).
  [DiagInfo]
    DiagInfo == message : String
 
- (placeholder -- populate with Z calculus as implementation matures)
+ Post: message? is written to STDERR when level >= normal
 
 =cut
 
@@ -246,7 +246,10 @@ C<$self>.
 
 =head3 FORMAL SPECIFICATION
 
- (placeholder)
+ [DiagVerbose]
+   message? : String
+   ----------
+   Post: message? is written to STDERR when level >= verbose
 
 =cut
 
@@ -289,7 +292,10 @@ C<$self>.
 
 =head3 FORMAL SPECIFICATION
 
- (placeholder)
+ [DiagDebug]
+   message? : String
+   ----------
+   Post: '[DEBUG] ' ^ message? is written to STDERR when level = debug
 
 =cut
 
@@ -368,7 +374,10 @@ Increments the internal warning counter.  Writes to C<warnings_fh> if set.
 
 =head3 FORMAL SPECIFICATION
 
- (placeholder)
+ [WarnUnsupported]
+   file?, staff?, object? : String
+   ----------
+   Post: warnings' = warnings ^ <msg>  /\  counts.warnings' = counts.warnings + 1
 
 =cut
 
@@ -425,7 +434,10 @@ C<$self>.
 
 =head3 FORMAL SPECIFICATION
 
- (placeholder)
+ [WarnApproximate]
+   file?, staff?, feature?, approximation? : String
+   ----------
+   Post: warnings' = warnings ^ <msg>  /\  counts.warnings' = counts.warnings + 1
 
 =cut
 
@@ -484,7 +496,10 @@ C<$self>.
 
 =head3 FORMAL SPECIFICATION
 
- (placeholder)
+ [Count]
+   outcome? : {processed, successful, warnings, failed}
+   ----------
+   Post: counts'(outcome?) = counts(outcome?) + 1
 
 =cut
 
@@ -528,7 +543,8 @@ C<$self>.
 
 =head3 FORMAL SPECIFICATION
 
- (placeholder)
+ [Summary]
+   Post: a summary line built from counts is written to STDERR; counts unchanged
 
 =cut
 

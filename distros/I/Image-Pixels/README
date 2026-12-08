@@ -27,12 +27,28 @@ colours or fewer and cuts the colours of any other to 256. A file is written
 whole beside its name and then renamed, so there is never half a picture under
 the name.
 
-It links no library: every decoder is in this distribution. It needs Ex::Op to
-run and ExtUtils::Depends to build.
+metadata and metadata_file give what a file says beside its pixels, with no
+pixel drawn: the Exif block a camera writes, a colour profile, a packet of
+XMP, and text or comments, each as the bytes the file kept it in. exif reads
+the commonest things out of an Exif block: when and where a picture was
+taken, with what, and how it is to be turned. decode gives the same things
+with the pixels, and encode writes them again with the pixels, so a picture
+that is read and then written says in its new file what it said in its old
+one, whatever of that the new kind of file can hold.
 
-Another extension can ask for pixels from C, and have a picture written,
-with no Perl call between and nothing linked, through one installed header,
-imgpix_abi.h. The header says how.
+    use Image::Pixels qw(decode_file encode_file metadata_file exif);
+
+    my $tags = exif(metadata_file('photo.jpg')->{exif}) || {};
+    print "taken $tags->{date_original}\n" if $tags->{date_original};
+
+    encode_file('photo.png', decode_file('photo.jpg'));
+
+It links no library: every decoder is in this distribution. It needs Ex::Op to
+run and ExtUtils::Configure to build.
+
+Another extension can ask for pixels from C, for what a file says beside
+them, and have a picture written, with no Perl call between and nothing
+linked, through one installed header, imgpix_abi.h. The header says how.
 
 
 INSTALLATION

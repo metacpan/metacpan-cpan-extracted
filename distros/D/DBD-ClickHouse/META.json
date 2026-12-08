@@ -64,35 +64,35 @@
    "provides" : {
       "DBD::ClickHouse" : {
          "file" : "lib/DBD/ClickHouse.pm",
-         "version" : "0.12"
+         "version" : "0.13"
       },
       "DBD::ClickHouse::Format" : {
          "file" : "lib/DBD/ClickHouse/Format.pm",
-         "version" : "0.12"
+         "version" : "0.13"
       },
       "DBD::ClickHouse::HTTP" : {
          "file" : "lib/DBD/ClickHouse/HTTP.pm",
-         "version" : "0.12"
+         "version" : "0.13"
       },
       "DBD::ClickHouse::Parser" : {
          "file" : "lib/DBD/ClickHouse/Parser.pm",
-         "version" : "0.12"
+         "version" : "0.13"
       },
       "DBD::ClickHouse::Types" : {
          "file" : "lib/DBD/ClickHouse/Types.pm",
-         "version" : "0.12"
+         "version" : "0.13"
       },
       "DBD::ClickHouse::db" : {
          "file" : "lib/DBD/ClickHouse.pm",
-         "version" : "0.12"
+         "version" : "0.13"
       },
       "DBD::ClickHouse::dr" : {
          "file" : "lib/DBD/ClickHouse.pm",
-         "version" : "0.12"
+         "version" : "0.13"
       },
       "DBD::ClickHouse::st" : {
          "file" : "lib/DBD/ClickHouse.pm",
-         "version" : "0.12"
+         "version" : "0.13"
       }
    },
    "release_status" : "stable",
@@ -109,6 +109,6 @@
          "web" : "https://github.com/CustomVisuals/DBD-ClickHouse"
       }
    },
-   "version" : "0.12",
+   "version" : "0.13",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

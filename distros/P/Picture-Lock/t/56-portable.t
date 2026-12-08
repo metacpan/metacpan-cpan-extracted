@@ -208,6 +208,18 @@ SKIP: {
     is_deeply($asked->{told}, [ [ 'device', 'aux.txt' ], [ 'link', 'way' ] ], 'and what another system would not take is told, each by its path');
     is_deeply(Picture::Lock->verify(from => "$dir/plain.plock", @secret, portable => 1)->{told}, [], 'of a file every system takes, nothing');
     ok(!exists Picture::Lock->verify(from => "$dir/tree.plock", @secret)->{told}, 'and nothing is looked for unless it is asked');
+
+    # One file is in no tree, and the name it kept is looked at as a name in
+    # one is.
+    Picture::Lock->lock(file => "$dir/tree/note", to => "$dir/note.plock", @secret, @cost);
+    is_deeply(Picture::Lock->verify(from => "$dir/note.plock", @secret, portable => 1)->{told}, [], 'of one file whose name every system takes, nothing is told');
+    Picture::Lock->lock(file => "$dir/tree/aux.txt", to => "$dir/aux.plock", @secret, @cost);
+    is_deeply(Picture::Lock->verify(from => "$dir/aux.plock", @secret, portable => 1)->{told}, [ [ 'device', 'aux.txt' ] ], 'one file whose name Windows keeps for a device is told of by that name');
+    Picture::Lock->lock(file => "$dir/tree/note", to => "$dir/odd.plock", name => "what?\xff ", @secret, @cost);
+    is_deeply(Picture::Lock->verify(from => "$dir/odd.plock", @secret, portable => 1)->{told},
+        [ [ 'bytes', "what?\xff " ], [ 'character', "what?\xff " ] ], 'and so is a name that is not UTF-8, or has a character Windows allows in none');
+    Picture::Lock->lock(file => "$dir/tree/note", to => "$dir/bare.plock", name => '', @secret, @cost);
+    is_deeply(Picture::Lock->verify(from => "$dir/bare.plock", @secret, portable => 1)->{told}, [], 'a file locked with no name has none to tell of');
     ok(!exists Picture::Lock->verify(from => "$dir/tree.plock", @secret, portable => 0)->{told}, 'nor when it is asked not to');
     like(eval { Picture::Lock->unlock(from => "$dir/tree.plock", to => "$dir/out", @secret, portable => 1); 1 } ? 'no croak' : $@, qr/\Aunlock takes no portable/,
         'it is verify that takes it, and no other');

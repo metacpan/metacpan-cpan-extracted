@@ -33,6 +33,10 @@ double cs_select(double* sample, I32 n, U32 k);
 /* O(n) quantile using Hyndman-Fan type 7 linear interpolation */
 double cs_quantile(double* sample, I32 n, double p);
 
+/* Two-endpoint O(n) quantiles with single NaN pass and partitioned subrange reuse */
+void cs_quantile_pair(double* sample, I32 n, double p_lo, double p_hi,
+                      double* q_lo_out, double* q_hi_out);
+
 /* fast median in O(n) using selection (median == second quartile; legacy even-n behavior) */
 double cs_median(double* sample, I32 n);
 
@@ -47,6 +51,12 @@ double cs_third_quartile(double* sample, I32 n);
 
 /* run-of-the-mill mean */
 double cs_mean(double* sample, I32 n);
+
+/* Return 1 if scaled resampling is needed to avoid sum overflow in cs_resample_mean */
+int cs_mean_needs_scale(const double* sample, I32 n);
+
+/* Fused single-pass bootstrap resample + Neumaier compensated mean without scratch copy */
+double cs_resample_mean(const double* original, I32 n, struct mt* rdgen, int use_scale);
 
 /* resample the sample into the provided destination array (doesn't malloc for you!) */
 void do_resample(double* original, I32 n, struct mt* rdgen, double* dest);

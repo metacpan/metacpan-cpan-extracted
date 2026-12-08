@@ -6,7 +6,7 @@
 
 package SIRTX::Font;
 
-use v5.20;
+use v5.22;
 use strict;
 use warnings;
 use feature 'bitwise';
@@ -281,7 +281,7 @@ my %_ttf_encodings = (
     },
 );
 
-our $VERSION = v0.09;
+our $VERSION = v0.10;
 
 
 
@@ -770,12 +770,12 @@ sub read {
 
             $self->set_attribute(last_modification => SIRTX::Datecode->new(datecode => $vx)) if $vx;
 
-            if (length($extra) >= 16) {
+            if (defined($extra) && length($extra) >= 16) {
                 my $uuid = substr($extra, 0, 16);
                 $self->set_attribute(font_tag => $self->{util}->unpack(uuid128 => $uuid)) if $uuid ne (chr(0) x 16);
             }
 
-            if (length($extra) > 16) {
+            if (defined($extra) && length($extra) > 16) {
                 my $name = substr($extra, 16);
                 $name =~ s/[\0\xff]+\z//;
                 $self->set_attribute(font_name => UTF_8->decode($name));
@@ -790,7 +790,7 @@ sub read {
             $self->set_attribute(icontext => $icontext) if $icontext != 0 && $icontext < 0xFFFD; # We exclude some extra characters here as well, as they might be an error.
             $self->set_attribute(displaycolour => $displaycolour) if defined $displaycolour;
 
-            if (length($extra) >= 8) {
+            if (defined($extra) && length($extra) >= 8) {
                 my ($eic, $ergb) = unpack('NN', $extra);
 
                 $self->set_attribute(icontext => $eic) if $eic <= 0x10FFFF;
@@ -1975,7 +1975,7 @@ SIRTX::Font - module for working with SIRTX font files
 
 =head1 VERSION
 
-version v0.09
+version v0.10
 
 =head1 SYNOPSIS
 

@@ -10,7 +10,7 @@ class UV::Handle::Poll extends UV::Handle {
   use UV::Resource::UV;
   
   # Fields
-  has poll_cb : rw UV::Callback::Poll;
+  has poll_cb : ro UV::Callback::Poll;
   
   # Class Mehtods
   native static method new : UV::Handle::Poll ();

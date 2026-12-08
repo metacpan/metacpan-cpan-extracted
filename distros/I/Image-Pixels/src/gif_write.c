@@ -1,5 +1,6 @@
 #include "imgpix/encode.h"
 
+#include "imgpix/image.h"
 #include "imgpix/imgpix.h"
 #include "imgpix/wipe.h"
 
@@ -7,8 +8,9 @@
 
 /* A GIF from pixels: the header, one table of colours, a block that names
  * the clear colour where a pixel is clear, one picture as large as the
- * screen, and the end. Nothing else is written, so nothing is in the file
- * but what the pixels decide.
+ * screen, and the end. Nothing else is written unless the caller hands over
+ * something to be said beside the pixels, so nothing is in the file but
+ * what the pixels decide and what the caller said.
  *
  * Which colours the table holds, and which entry each pixel is given, is
  * src/palette.c's to say. What is here is the format: the entries packed as
@@ -131,7 +133,79 @@ static int blocked(imgpix_bytes *out, size_t at)
     return IMGPIX_OK;
 }
 
+/* Bytes set out in blocks, as everything in a GIF is that has no length of
+ * its own: each block a count and that many bytes, and a count of nought
+ * after the last. */
+static int blocks_put(imgpix_bytes *out, const uint8_t *bytes, size_t len)
+{
+    uint8_t count;
+    size_t n;
+    int code = IMGPIX_OK;
+
+    for (; len && code == IMGPIX_OK; bytes += n, len -= n) {
+        n     = len < BLOCK ? len : BLOCK;
+        count = (uint8_t)n;
+        code  = imgpix_bytes_put(out, &count, 1);
+        if (code == IMGPIX_OK)
+            code = imgpix_bytes_put(out, bytes, n);
+    }
+    count = 0;
+    return code == IMGPIX_OK ? imgpix_bytes_put(out, &count, 1) : code;
+}
+
+/* What the file says beside its pixels, of the things a GIF can hold: a
+ * profile and a packet, each in an extension that a program has made its
+ * own and named in eleven bytes, and each piece of text that is a comment.
+ *
+ * A profile is in blocks. A packet is not: part 3 of the XMP specification
+ * puts it in whole, so that a program can find it without knowing what a
+ * GIF is, and puts 258 bytes after it. They are a 1, then every number from
+ * 255 down to 1, then two noughts, and wherever a reader that counts blocks
+ * through the packet lands among them, the number it lands on carries it to
+ * the second nought, which ends the run. */
+static int meta_put(imgpix_bytes *out, const imgpix_meta *m)
+{
+    static const uint8_t profile[14] = { 0x21, 0xFF, 11, 'I', 'C', 'C', 'R', 'G', 'B', 'G', '1', '0', '1', '2' };
+    static const uint8_t packet[14]  = { 0x21, 0xFF, 11, 'X', 'M', 'P', ' ', 'D', 'a', 't', 'a', 'X', 'M', 'P' };
+    static const uint8_t comment[2]  = { 0x21, 0xFE };
+    uint8_t trail[258];
+    size_t i;
+    int code = IMGPIX_OK;
+
+    if (!m)
+        return IMGPIX_OK;
+    if (imgpix_meta_coloured(IMGPIX_IMAGE_GIF, m)) {
+        code = imgpix_bytes_put(out, profile, sizeof profile);
+        if (code == IMGPIX_OK)
+            code = blocks_put(out, m->icc, m->icc_len);
+    }
+    if (code == IMGPIX_OK && m->xmp_len && imgpix_meta_fit(IMGPIX_IMAGE_GIF, m, IMGPIX_META_XMP, 0) == IMGPIX_FITS) {
+        trail[0] = 1;
+        for (i = 0; i < 255; i++)
+            trail[1 + i] = (uint8_t)(255 - i);
+        trail[256] = trail[257] = 0;
+        code = imgpix_bytes_put(out, packet, sizeof packet);
+        if (code == IMGPIX_OK)
+            code = imgpix_bytes_put(out, m->xmp, m->xmp_len);
+        if (code == IMGPIX_OK)
+            code = imgpix_bytes_put(out, trail, sizeof trail);
+    }
+    for (i = 0; i < m->texts && code == IMGPIX_OK; i++) {
+        if (imgpix_meta_fit(IMGPIX_IMAGE_GIF, m, IMGPIX_META_TEXT, i) != IMGPIX_FITS)
+            continue;
+        code = imgpix_bytes_put(out, comment, sizeof comment);
+        if (code == IMGPIX_OK)
+            code = blocks_put(out, m->text[i].text, m->text[i].text_len);
+    }
+    return code;
+}
+
 int imgpix_gif_write(const uint8_t *rgba, uint32_t width, uint32_t height, imgpix_bytes *out)
+{
+    return imgpix_gif_write_meta(rgba, width, height, NULL, out);
+}
+
+int imgpix_gif_write_meta(const uint8_t *rgba, uint32_t width, uint32_t height, const imgpix_meta *meta, imgpix_bytes *out)
 {
     static const uint8_t names_clear[8] = { 0x21, 0xF9, 4, 1, 0, 0, 0, 0 };
     imgpix_palette colours;
@@ -177,6 +251,10 @@ int imgpix_gif_write(const uint8_t *rgba, uint32_t width, uint32_t height, imgpi
      * colours came with, which is black. */
     if (code == IMGPIX_OK)
         code = imgpix_bytes_put(out, colours.table, (size_t)3 << bits);
+    /* What is said beside the pixels comes here, before anything is said
+     * of the picture. */
+    if (code == IMGPIX_OK)
+        code = meta_put(out, meta);
     /* The clear colour is entry 0. Its block asks for no wait and for
      * nothing to be done with the picture when it has been shown, and
      * comes straight before the picture, which is where a reader looks. */

@@ -27,7 +27,7 @@ L<UV::Handle|SPVM::UV::Handle>
 
 =head2 exit_cb
 
-C<has exit_cb : L<UV::Callback::Exit|SPVM::UV::Callback::Exit>;>
+C<has exit_cb : ro L<UV::Callback::Exit|SPVM::UV::Callback::Exit>;>
 
 The exit callback associated with this process handle.
 

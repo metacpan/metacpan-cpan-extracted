@@ -625,4 +625,211 @@ sub is_close {
   like($@, qr/Non-numeric value in sample/, 'bca_confidence_limits_from_samples rejects invalid jackknife cleanly');
 }
 
+# 14. Deterministic NaN propagation, BCa shift/overflow stability, and overflow-pass guards
+{
+  # Small runs must still deterministically yield (NaN, NaN, NaN)
+  my @nan_big = (1..100, $nan);
+  for my $pair (
+    ['median_simple_confidence_limits', \&median_simple_confidence_limits],
+    ['median_percentile_confidence_limits', \&median_percentile_confidence_limits],
+    ['mean_percentile_confidence_limits', \&mean_percentile_confidence_limits],
+  ) {
+    my ($name, $fn) = @$pair;
+    my $ok = 1;
+    for (1..5) {
+      my ($l, $c, $u) = $fn->(\@nan_big, 0.95, 2);
+      $ok = 0 unless is_nan($l) && is_nan($c) && is_nan($u);
+    }
+    ok($ok, "$name propagates NaN deterministically even with small runs");
+  }
+
+  # BCa jackknife shift invariance on high-offset skewed sample
+  my $skew = [1, 1, 1, 1, 2, 2, 3, 100];
+  my $offset = 1e12;
+  my $skew_shifted = [map { $offset + $_ } @$skew];
+  {
+    local $Statistics::CaseResampling::Rnd = Statistics::CaseResampling::RdGen::setup(31415);
+    my ($l0, $m0, $u0) = mean_bca_confidence_limits($skew, 0.95, 500);
+    $Statistics::CaseResampling::Rnd = Statistics::CaseResampling::RdGen::setup(31415);
+    my ($l1, $m1, $u1) = mean_bca_confidence_limits($skew_shifted, 0.95, 500);
+    is_close($l1 - $offset, $l0, 1e-6, 'mean_bca lower limit shift-invariant at 1e12 offset');
+    is_close($u1 - $offset, $u0, 1e-6, 'mean_bca upper limit shift-invariant at 1e12 offset');
+    is_close($m1 - $offset, $m0, 1e-6, 'mean_bca mean shift-invariant at 1e12 offset');
+  }
+
+  # BCa jackknife subtraction overflow guard on extreme opposite-signed finite values
+  {
+    local $Statistics::CaseResampling::Rnd = Statistics::CaseResampling::RdGen::setup(27182);
+    my ($lx, $mx, $ux) = mean_bca_confidence_limits([-1e308, 1e308, 1e308], 0.90, 50);
+    ok(!is_nan($lx) && !is_nan($mx) && !is_nan($ux),
+       'mean_bca_confidence_limits avoids NaN from jackknife subtraction overflow');
+  }
+
+  # Tied array changing to undef during cs_mean_av overflow second pass croaks cleanly
+  {
+    package CS::Test::FlipTiedArray;
+    sub TIEARRAY { my ($cls) = @_; bless { calls => 0 }, $cls }
+    sub FETCHSIZE { 2 }
+    sub FETCH {
+      my ($self, $idx) = @_;
+      $self->{calls}++;
+      return undef if $self->{calls} > 2;
+      return 1e308;
+    }
+    package main;
+    my @tied;
+    tie @tied, 'CS::Test::FlipTiedArray';
+    eval { mean(\@tied) };
+    like($@, qr/Undefined value in sample/, 'cs_mean_av overflow fallback croaks on undef from tied array');
+  }
+}
+
+# 15. Fused resample_means scaling & cs_quantile_pair small-sample parity
+{
+  my $rm_huge = resample_means([1e308, 1e308], 20);
+  is(scalar(@$rm_huge), 20, 'fused resample_means([1e308, 1e308]) returned 20 means');
+  ok(!grep({ $_ != 1e308 } @$rm_huge), 'fused resample_means([1e308, 1e308]) avoids Inf overflow');
+
+  my $rm_mix = resample_means([-1e308, 1e308], 30);
+  ok(!grep({ is_nan($_) || abs($_) > 1e308 } @$rm_mix), 'fused resample_means([-1e308, 1e308]) stays finite');
+
+  # Check cs_quantile_pair matches independent quantile() calls on small unsorted samples
+  for my $boot (
+    [42],
+    [20, 10],
+    [30, 10, 20],
+    [40, 10, 30, 20],
+    [50, 10, 40, 20, 30],
+    [5, 5, 5, 5],
+  ) {
+    for my $conf (0.10, 0.50, 0.90, 0.95) {
+      my $alpha = 1.0 - $conf;
+      my ($pl, $ps, $pu) = percentile_confidence_limits_from_samples(0, $boot, $conf);
+      is_close($pl, quantile($boot, 0.5 * $alpha), 1e-13,
+               "cs_quantile_pair percentile lower matches quantile n=" . scalar(@$boot) . " conf=$conf");
+      is_close($pu, quantile($boot, 1.0 - 0.5 * $alpha), 1e-13,
+               "cs_quantile_pair percentile upper matches quantile n=" . scalar(@$boot) . " conf=$conf");
+
+      my ($bl, $bs, $bu) = basic_confidence_limits_from_samples(25, $boot, $conf);
+      is_close($bl, 50.0 - quantile($boot, 1.0 - 0.5 * $alpha), 1e-13,
+               "cs_quantile_pair basic lower matches quantile n=" . scalar(@$boot) . " conf=$conf");
+      is_close($bu, 50.0 - quantile($boot, 0.5 * $alpha), 1e-13,
+               "cs_quantile_pair basic upper matches quantile n=" . scalar(@$boot) . " conf=$conf");
+    }
+  }
+
+  my ($pnl, undef, $pnu) = percentile_confidence_limits_from_samples(0, [3, 1, $nan, 2], 0.95);
+  ok(is_nan($pnl) && is_nan($pnu), 'cs_quantile_pair propagates NaN in sample');
+
+  # Stress cs_quantile_pair across adversarial distributions & boundary quantiles
+  {
+    my $m = 200;
+    my @adv_sets = (
+      ['sorted',    [1..$m]],
+      ['reversed',  [reverse 1..$m]],
+      ['equal',     [(42) x $m]],
+      ['organpipe', [1..100, reverse 1..100]],
+      ['sawtooth',  [map { ($_ % 2 == 0) ? $_ / 2 : $m - $_ } (0..$m-1)]],
+    );
+    my $pair_ok = 1;
+    for my $ds (@adv_sets) {
+      my ($label, $arr) = @$ds;
+      for my $conf (0.001, 0.50, 0.95, 0.999) {
+        my $alpha = 1.0 - $conf;
+        my ($l, undef, $u) = percentile_confidence_limits_from_samples(0, $arr, $conf);
+        my $ql = quantile($arr, 0.5 * $alpha);
+        my $qu = quantile($arr, 1.0 - 0.5 * $alpha);
+        if (abs($l - $ql) > 1e-12 || abs($u - $qu) > 1e-12) {
+          diag("cs_quantile_pair mismatch on $label conf=$conf: ($l,$u) vs ($ql,$qu)");
+          $pair_ok = 0;
+        }
+      }
+    }
+    ok($pair_ok, 'cs_quantile_pair matches quantile() on all adversarial patterns & boundary confs');
+
+    # BCa with strongly shifted bootstrap distribution hits nearly-equal upper-tail p_lo, p_hi
+    my ($bl, undef, $bu) = bca_confidence_limits_from_samples(1000, [reverse 1..200], [1..10], 0.95);
+    cmp_ok($bl, '<=', $bu, 'BCa extreme z0 stays ordered through cs_quantile_pair');
+    cmp_ok($bl, '>=', 199.9, 'BCa extreme z0 lower lands in upper tail near 200');
+    cmp_ok($bu, '<=', 200.0, 'BCa extreme z0 upper does not exceed max bootstrap');
+  }
+}
+
+# 16. set_seed() and with_seed() RNG helpers
+{
+  # Single-word set_seed matches RdGen::setup and produces reproducible streams
+  {
+    local $Statistics::CaseResampling::Rnd = $Statistics::CaseResampling::Rnd;
+    set_seed(98765);
+    my $a = resample([1..30]);
+    $Statistics::CaseResampling::Rnd = Statistics::CaseResampling::RdGen::setup(98765);
+    my $b = resample([1..30]);
+    is_deeply($a, $b, 'set_seed($seed) matches RdGen::setup($seed)');
+
+    # Multi-word set_seed matches RdGen::setup_array
+    set_seed(11, 22, 33, 44);
+    my $ma = resample([1..30]);
+    $Statistics::CaseResampling::Rnd = Statistics::CaseResampling::RdGen::setup_array(11, 22, 33, 44);
+    my $mb = resample([1..30]);
+    is_deeply($ma, $mb, 'set_seed(@words) matches RdGen::setup_array(@words)');
+
+    # 0-arg set_seed() reseeds from OS entropy cleanly
+    my $rng0 = set_seed();
+    ok(defined($rng0), 'set_seed() returns auto-seeded RdGen');
+    my $r0 = resample([1..30]);
+    set_seed();
+    my $r1 = resample([1..30]);
+    isnt(join(',', @$r0), join(',', @$r1), 'consecutive set_seed() calls yield distinct sequences');
+  }
+
+  # Invalid seed validation in set_seed
+  for my $bad (undef, 'abc', '', -1, 1.5, 4294967296, {}, $nan, $inf) {
+    eval { set_seed($bad) };
+    ok($@, 'set_seed rejects invalid seed ' . (defined($bad) ? (ref($bad) || "'$bad'") : 'undef'));
+  }
+
+  # with_seed: scalar & arrayref seeds, context preservation, exception safety
+  {
+    local $Statistics::CaseResampling::Rnd = Statistics::CaseResampling::RdGen::setup(555);
+    my $before = resample([1..20]);
+    # Re-create baseline and check expected post-block draw
+    $Statistics::CaseResampling::Rnd = Statistics::CaseResampling::RdGen::setup(555);
+    my $b1 = resample([1..20]);
+    my $expected_after = resample([1..20]);
+    is_deeply($b1, $before, 'baseline seed 555 matches');
+
+    $Statistics::CaseResampling::Rnd = Statistics::CaseResampling::RdGen::setup(555);
+    is_deeply(resample([1..20]), $before, 'reset to 555 and drew once');
+
+    my $inside1 = with_seed(42, sub { resample([1..20]) });
+    my $inside2 = with_seed(42, sub { resample([1..20]) });
+    is_deeply($inside1, $inside2, 'with_seed scalar seed is deterministic');
+
+    my $after = resample([1..20]);
+    is_deeply($after, $expected_after, 'with_seed restores previous $Rnd state unchanged');
+
+    # Arrayref seed and list context preservation
+    my @list_res = with_seed([7, 8, 9], sub { return (10, 20, resample([1..5])) });
+    is(scalar(@list_res), 3, 'with_seed preserves list context');
+    is($list_res[0], 10, 'with_seed preserves list elements');
+    $Statistics::CaseResampling::Rnd = Statistics::CaseResampling::RdGen::setup_array(7, 8, 9);
+    is_deeply($list_res[2], resample([1..5]), 'with_seed([\@words]) matches RdGen::setup_array');
+
+    # Exception safety restores $Rnd
+    $Statistics::CaseResampling::Rnd = Statistics::CaseResampling::RdGen::setup(555);
+    eval {
+      with_seed(999, sub { die "boom\n" });
+    };
+    like($@, qr/boom/, 'with_seed propagates exceptions');
+    is_deeply(resample([1..20]), $before, 'with_seed restores $Rnd after exception');
+  }
+
+  eval { with_seed(1) };
+  ok($@, 'with_seed rejects missing coderef');
+  eval { with_seed(1, 'not_code') };
+  ok($@, 'with_seed rejects non-coderef second arg');
+  eval { with_seed([], sub { 1 }) };
+  ok($@, 'with_seed rejects empty seed arrayref');
+}
+
 done_testing();

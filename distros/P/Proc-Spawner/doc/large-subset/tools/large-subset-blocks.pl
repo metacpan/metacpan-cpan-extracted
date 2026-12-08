@@ -124,6 +124,9 @@ sub word { my ($w, $cx, $mode) = @_; return unless defined $w;
     elsif ($k eq "'") { why('locale') if $mode eq 'pattern' && $a[0] =~ /[^\x00-\x7f]/ }
     elsif ($k eq '{' || $k eq '{..') { word($_, $cx, $mode) for grep ref, @a } } }
 sub arith { my ($e, $cx) = @_;
+  if (ref $e) {   # X106: a Word (the large parser, when $(( )) holds an expansion): its literal text is scanned, a
+    # number standing for each expansion, and the expansions are walked as in double quotes [XCU 2.6.4]
+    arith(join('', map { ref $_ ? ' 0 ' : $_ } @$e), $cx); word([grep ref, @$e], $cx, 'assign'); return }
   while ($e =~ /\$?\b([A-Za-z_]\w*)\b(?=\s*(?:<<|>>|[-+*\/%&^|])?=(?!=))|\$\{?([A-Za-z_]\w*|[0-9]+|[#?\$!@*-])\}?|\b([A-Za-z_]\w*)\b/g) {
     if (defined $1) { vassign($1, $cx, 1) } else { var($2 // $3, $cx, 1, 'arith') } } }   # an arithmetic result is digits
 sub var { my ($n, $cx, $quoted, $how, $mode) = @_; $how //= ''; $mode //= 'argv';
@@ -468,7 +471,7 @@ sub lit { my $s = shift; $s =~ /^[-\w.\/,:=+@%^]*\z/ && length $s ? $s : "'" . (
 sub ptext { my $p = shift; return $p =~ s/([\\\$`"' \t\n;&|<>(){}*?\[\]#~!])/\\$1/gr unless ref $p;
   my ($t, @a) = @$p; my $q = $t =~ s/^"// ? '"' : '';
   my $x = $t eq '$' ? "\$$a[0]" : $t eq '${' ? "\${$a[0]$a[1]" . wtext($a[2]) . '}' : $t eq '${#' ? "\${#$a[0]}"
-    : $t eq '$((' ? "\$(($a[0]))" : $t eq '$(' ? '$(' . ltext($a[0]) . ')' : $t eq '~' ? "~$a[0]" : $t eq '*' ? $a[0]
+    : $t eq '$((' ? '$((' . (ref $a[0] ? join('', map { ref $_ ? ptext($_) : $_ } @{$a[0]}) : $a[0]) . '))' : $t eq '$(' ? '$(' . ltext($a[0]) . ')' : $t eq '~' ? "~$a[0]" : $t eq '*' ? $a[0]
     : $t eq "'" ? "'$a[0]'" : $t eq '{' ? '{' . join(',', map wtext($_), @a) . '}' : $t eq '{..' ? "{$a[0]..$a[1]}" : "<$t?>";
   $q ? "\"$x\"" : $x }
 sub ltext { my $l = shift; join '; ', map { my $ao = $_; join ' ', map { ref $_ ? join(' | ', map ctext($_), @$_) : $_ } @$ao } @{$l // []} }
@@ -479,7 +482,7 @@ sub ctext { my $c = shift; return $c unless ref $c eq 'HASH';
     return join ' ', @s, map(wtext($_), @{$c->{argv} // []}), @r }
   if (exists $c->{cd}) { return join ' ', 'cd', ($c->{cd_p} ? '-P' : ()), (defined $c->{cd} ? wtext($c->{cd}) : ()), map(wtext($_), @{$c->{cd_more} // []}), @r }
   for my $k (qw(set export readonly local)) { next unless exists $c->{$k}; my @e = @{$c->{$k}}; my @s;
-    while (@e) { my ($n, $v) = splice @e, 0, 2; push @s, defined $v ? "$n=" . wtext($v) : $n } return join ' ', ($k eq 'set' ? () : $k), @s, @r }
+    while (@e) { my ($n, $v) = splice @e, 0, 2; push @s, defined $v ? "$n=" . wtext($v) : ref $n ? wtext($n) : $n } return join ' ', ($k eq 'set' ? () : $k), @s, @r }
   return "$c->{func}() {...}" if exists $c->{func};
   return '(' . ltext($c->{sub}) . ')' if $c->{sub}; return '{ ' . ltext($c->{group}) . '; }' if $c->{group};
   return 'for ...' if $c->{for}; return 'case ...' if $c->{case}; return 'if ...' if $c->{if}; 'while ...' }

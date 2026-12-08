@@ -133,7 +133,11 @@ int mt_os_entropy(uint32_t *out, int nwords)
         size_t need = (size_t)nwords * sizeof(uint32_t);
         size_t got = 0;
 
+#ifdef O_CLOEXEC
+        fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+#else
         fd = open("/dev/urandom", O_RDONLY);
+#endif
         if (fd < 0) {
             errno = saved_errno;
             return 0;
@@ -158,30 +162,37 @@ int mt_os_entropy(uint32_t *out, int nwords)
 #endif
 }
 
-/* Returns a uniformly distributed 32-bit pseudorandom integer */
-uint32_t mt_genrand_int32(struct mt *self)
+/* Twists the Mersenne Twister state buffer */
+void mt_twist(struct mt *self)
 {
     int kk;
     uint32_t y;
-    static uint32_t mag01[2] = {0x0, 0x9908b0df};
+    static const uint32_t mag01[2] = {0x0, 0x9908b0df};
     static const uint32_t UP_MASK = 0x80000000, LOW_MASK = 0x7fffffff;
 
-    if (self->mti >= N) {
-        for (kk = 0; kk < N-M; kk++) {
-            y = (self->mt[kk] & UP_MASK) | (self->mt[kk+1] & LOW_MASK);
-            self->mt[kk] = self->mt[kk+M] ^ (y >> 1) ^ mag01[y & 1];
-        }
-
-        for (; kk < N-1; kk++) {
-            y = (self->mt[kk] & UP_MASK) | (self->mt[kk+1] & LOW_MASK);
-            self->mt[kk] = self->mt[kk+(M-N)] ^ (y >> 1) ^ mag01[y & 1];
-        }
-
-        y = (self->mt[N-1] & UP_MASK) | (self->mt[0] & LOW_MASK);
-        self->mt[N-1] = self->mt[M-1] ^ (y >> 1) ^ mag01[y & 1];
-
-        self->mti = 0;
+    for (kk = 0; kk < N-M; kk++) {
+        y = (self->mt[kk] & UP_MASK) | (self->mt[kk+1] & LOW_MASK);
+        self->mt[kk] = self->mt[kk+M] ^ (y >> 1) ^ mag01[y & 1];
     }
+
+    for (; kk < N-1; kk++) {
+        y = (self->mt[kk] & UP_MASK) | (self->mt[kk+1] & LOW_MASK);
+        self->mt[kk] = self->mt[kk+(M-N)] ^ (y >> 1) ^ mag01[y & 1];
+    }
+
+    y = (self->mt[N-1] & UP_MASK) | (self->mt[0] & LOW_MASK);
+    self->mt[N-1] = self->mt[M-1] ^ (y >> 1) ^ mag01[y & 1];
+
+    self->mti = 0;
+}
+
+/* Returns a uniformly distributed 32-bit pseudorandom integer */
+uint32_t mt_genrand_int32(struct mt *self)
+{
+    uint32_t y;
+
+    if (self->mti >= N)
+        mt_twist(self);
 
     y  = self->mt[self->mti++];
     y ^= y >> 11;

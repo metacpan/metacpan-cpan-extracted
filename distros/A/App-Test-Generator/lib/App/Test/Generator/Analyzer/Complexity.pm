@@ -38,11 +38,11 @@ Readonly my @EXCEPTION_TOKENS => qw(
 	die croak confess try catch eval
 );
 
-our $VERSION = '0.52';
+our $VERSION = '0.53';
 
 =head1 VERSION
 
-Version 0.52
+Version 0.53
 
 =head1 DESCRIPTION
 

@@ -2,7 +2,7 @@
 use strict;
 use warnings;
 
-use 5.020000;
+use 5.022000;
 
 use ExtUtils::MakeMaker;
 
@@ -14,7 +14,7 @@ my %WriteMakefileArgs = (
   },
   "DISTNAME" => "SIRTX-Font",
   "LICENSE" => "artistic_2",
-  "MIN_PERL_VERSION" => "5.020000",
+  "MIN_PERL_VERSION" => "5.022000",
   "NAME" => "SIRTX::Font",
   "PREREQ_PM" => {
     "Carp" => "1.35",
@@ -28,7 +28,7 @@ my %WriteMakefileArgs = (
     "Test::More" => "1.3",
     "Test::Warn" => "0.30"
   },
-  "VERSION" => "v0.09",
+  "VERSION" => "v0.10",
   "test" => {
     "TESTS" => "t/*.t"
   }

@@ -12,9 +12,9 @@ class UV::Request::Write extends UV::Request {
   use UV::Resource::UV;
   
   # Fields
-  has write_cb : rw UV::Callback::Write;
+  has write_cb : ro UV::Callback::Write;
   
-  has write_buffer : rw string;
+  has write_buffer : ro string;
   
   # Class Mehtods
   native static method new : UV::Request::Write ();

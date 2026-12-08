@@ -27,7 +27,7 @@
       },
       "configure" : {
          "requires" : {
-            "ExtUtils::MakeMaker" : "0"
+            "ExtUtils::MakeMaker" : "6.64"
          }
       },
       "runtime" : {
@@ -51,7 +51,7 @@
       },
       "test" : {
          "recommends" : {
-            "Log::Abstraction" : "0.41"
+            "Log::Abstraction" : "0.42"
          },
          "requires" : {
             "B" : "0",
@@ -62,6 +62,7 @@
             "File::Spec" : "0",
             "File::Temp" : "0",
             "JSON::MaybeXS" : "0",
+            "POSIX" : "0",
             "Test::Builder::Tester" : "0",
             "Test::Memory::Cycle" : "0",
             "Test::Mockingbird" : "0.14",
@@ -79,17 +80,15 @@
    "resources" : {
       "bugtracker" : {
          "mailto" : "bug-Test-Log-Abstraction@rt.cpan.org",
-         "web" : "https://rt.cpan.org/Public/Dist/Display.html?Name=Test-Log-Abstraction",
-         "x_url" : "https://rt.cpan.org/Public/Dist/Display.html?Name=Test-Log-Abstraction"
+         "web" : "https://rt.cpan.org/Public/Dist/Display.html?Name=Test-Log-Abstraction"
       },
       "homepage" : "https://metacpan.org/pod/Test::Log::Abstraction",
       "repository" : {
          "type" : "git",
-         "url" : "git://github.com/nigelhorne/Test-Log-Abstraction.git",
-         "web" : "https://github.com/nigelhorne/Test-Log-Abstraction",
-         "x_repository" : "https://github.com/nigelhorne/Test-Log-Abstraction"
+         "url" : "https://github.com/nigelhorne/Test-Log-Abstraction.git",
+         "web" : "https://github.com/nigelhorne/Test-Log-Abstraction"
       }
    },
-   "version" : "0.002.2",
-   "x_serialization_backend" : "JSON::PP version 4.18"
+   "version" : "0.002.3",
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

@@ -90,6 +90,7 @@ WriteMakefile(
 		'Test::Permissions' => 0,
 		'Test::Returns' => 0.05,
 		'Test::Warn' => 0,
+		'Test::Warnings' => 0,
 		'Test::Which' => 0,
 		'Test::Without::Module' => 0,
 		'Time::HiRes' => 0,

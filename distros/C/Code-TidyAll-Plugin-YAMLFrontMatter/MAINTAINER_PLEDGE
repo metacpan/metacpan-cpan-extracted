@@ -1,0 +1,81 @@
+# CPAN Maintainer Pledge for Code-TidyAll-Plugin-YAMLFrontMatter
+
+I, D Ruth Holloway <cpan@hiruthie.me>, recognize that, as a maintainer of
+Code-TidyAll-Plugin-YAMLFrontMatter, I have undertaken a responsibility to its
+original authors, its contributors, its users, and the wider
+Perl community.
+
+## Stewardship
+
+In accepting this responsibility, I pledge to make reasonable
+efforts to:
+
+1. **Preserve attribution.** Respect the work of the original
+   authors and subsequent contributors, preserving appropriate
+   authorship, copyright notices, licensing terms, and
+   acknowledgments.
+
+2. **Maintain backward compatibility.** Preserve existing public
+   interfaces and documented behavior for as long as reasonably
+   possible. Where breaking changes become necessary, provide
+   appropriate notice, documentation, and migration guidance.
+
+3. **Support the Perl ecosystem.** Maintain compatibility with
+   existing Perl versions wherever practical, avoiding unnecessary
+   increases in minimum version requirements and unnecessary
+   dependencies.
+
+4. **Maintain quality.** Preserve and improve the distribution's
+   tests, documentation, reliability, and security, recognizing
+   that other software may depend upon it.
+
+5. **Practice transparency.** Document significant changes,
+   communicate maintenance decisions, and make reasonable efforts
+   to respond to bug reports, security disclosures, and
+   contributions.
+
+6. **Respect the project's identity.** Recognize that maintainership
+   is stewardship, not authorship. Avoid unnecessarily changing
+   the distribution's purpose, scope, or character.
+
+7. **Welcome collaboration.** Treat contributors and users with
+   respect, consider worthwhile contributions fairly, and encourage
+   shared responsibility for the distribution's continued health.
+
+8. **Provide for succession.** Should I become unable or unwilling
+   to continue maintaining the distribution, make reasonable
+   efforts to facilitate an orderly transfer of maintenance to a
+   willing and capable successor.
+
+## Continuity of Maintenance
+
+Recognizing that the continued availability and maintenance of
+this distribution benefit the Perl community, I hereby give
+modules@perl.org my consent to grant co-maintainership of the
+modules within Code-TidyAll-Plugin-YAMLFrontMatter, insofar as my own PAUSE
+permissions are concerned, if all the following conditions are met:
+
+1. I have not released the distribution for a year or more.
+2. There are outstanding issues in the distribution's public
+   bug tracker.
+3. Email to my CPAN email address has remained unanswered for
+   at least one month.
+4. The requester intends to make worthwhile changes that will
+   benefit CPAN and its users.
+
+In the event of my death, the time limits in conditions (1)
+and (3) do not apply.
+
+## Scope of This Pledge
+
+This pledge represents my personal commitment as a maintainer.
+It does not impose obligations upon, or imply consent on behalf
+of, any other author, contributor, or maintainer.
+
+It is a statement of intent and good faith, not a warranty,
+a guarantee of continued support, or a commitment to any
+particular level of service.
+
+I recognize that my time as a maintainer may be finite, but
+the usefulness of the software need not be.
+

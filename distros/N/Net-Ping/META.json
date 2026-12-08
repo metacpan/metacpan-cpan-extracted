@@ -8,10 +8,10 @@
       "Brian Fraser <fraserbn@gmail.com>",
       "Mark Gardner <mjgardner@cpan.org>"
    ],
-   "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "dynamic_config" : 0,
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015",
    "license" : [
-      "unknown"
+      "perl_5"
    ],
    "meta-spec" : {
       "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
@@ -51,6 +51,9 @@
    },
    "release_status" : "stable",
    "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/rurban/Net-Ping/issues"
+      },
       "license" : [
          "http://dev.perl.org/licenses/"
       ],
@@ -60,6 +63,6 @@
          "web" : "https://github.com/rurban/Net-Ping"
       }
    },
-   "version" : "2.77",
+   "version" : "2.78",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

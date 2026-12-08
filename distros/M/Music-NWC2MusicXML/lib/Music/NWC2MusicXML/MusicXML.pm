@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use autodie qw(:all);
 
-our $VERSION = '0.003.2';
+our $VERSION = '0.003.3';
 
 use Carp qw(croak carp);
 use POSIX qw(floor);
@@ -171,7 +171,7 @@ Music::NWC2MusicXML::MusicXML - Convert an internal Score object to a MusicXML 4
 
 =head1 VERSION
 
-0.003.2
+0.003.3
 
 =head1 SYNOPSIS
 
@@ -1277,7 +1277,7 @@ sub _emit_measure {
 	push @out, _emit_move('forward', $position - $cursor, $pad . $i, $i)
 		if @voices && $cursor < $position;
 
-	if ($bar_style eq 'MasterRepeatClose') {
+	if ($bar_style eq 'MasterRepeatClose' || $bar_style eq 'LocalRepeatClose') {
 		push @out, "${pad}${i}<barline location=\"right\">";
 		push @out, "${pad}${i}${i}<bar-style>light-heavy</bar-style>";
 		push @out, "${pad}${i}${i}<repeat direction=\"backward\"/>";
@@ -1286,7 +1286,7 @@ sub _emit_measure {
 		push @out, "${pad}${i}<barline location=\"right\">";
 		push @out, "${pad}${i}${i}<bar-style>light-light</bar-style>";
 		push @out, "${pad}${i}</barline>";
-	} elsif ($bar_style eq 'SectionClose' || $bar_style eq 'LocalRepeatClose') {
+	} elsif ($bar_style eq 'SectionClose') {
 		push @out, "${pad}${i}<barline location=\"right\">";
 		push @out, "${pad}${i}${i}<bar-style>light-heavy</bar-style>";
 		push @out, "${pad}${i}</barline>";

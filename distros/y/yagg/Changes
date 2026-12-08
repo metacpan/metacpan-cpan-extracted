@@ -1,0 +1,237 @@
+Revision history for yagg
+
+1.4100  2026-12-07
+  - Fix minimum perl version
+  - Switch the build from Module::Install to plain ExtUtils::MakeMaker. The
+    build no longer asks for program locations: yagg finds them in the PATH
+    when it starts and stops if one it needs is missing. Set YAGG_MAKE,
+    YAGG_CXX and so on to use other programs.
+  - On a BSD find, such as macOS's, adapt the generated makefile at run time
+  - Report bugs on GitHub Issues instead of RT
+  - The generated code's utilities no longer need File::Slurper, which was never
+    a prerequisite. Also fix a syntax error in compute_coverage.pl.
+    https://rt.cpan.org/Ticket/Display.html?id=130526
+  - t/compile.t builds a copy of its sample code in a temporary directory
+  - Add author tests (POD, Perl::Critic) in xt/author and GitHub Actions CI on
+    Linux and macOS
+  - Code tidy: require perl 5.8.1, use warnings everywhere, lexical file
+    handles and 3-argument open, no indirect object syntax
+  - Fix the debug output's check for Text::Template's version
+  - Tests no longer need File::Slurper, and compare empty output correctly
+  - Rename CHANGES to Changes in the standard format, with an author test to
+    keep it that way
+  - Release from CI: pushing a version tag tests, builds and, after approval,
+    uploads to CPAN
+  - Convert the README to Markdown (README.md) and refresh it
+  - Keep the variables of a make that runs yagg, such as a Perl module's
+    "make disttest", out of the generated code's build
+  - Update the copyright year
+  - The tests build freshly generated code instead of a copy of it in t/
+  - The example parsers use yagg's installed makefile framework and
+    util/ scripts instead of carrying copies
+  - Fix the example parsers' build with current bison, and update the
+    logical_expressions_constrained example's generate.cc to the current API
+  - The generated code's makefile uses the compiler's own dependency
+    output (-MM -MT -MP) instead of the makedependgcc script
+  - Drop grammar productions that use bison's error token, as intended.
+    yagg's grammar parser rejected them or turned them into empty
+    productions, which made the logical_expressions_constrained example
+    generate strings without atomic propositions.
+  - Fix the ab example's README and test_generator_and_parser.pl, which named
+    grammar files that don't exist
+  - CI builds the example parsers and checks that they parse the strings yagg
+    generates, with current bison on Linux and bison 2.3 on macOS
+  - The generated code's "make test" limits compiled tests with plain shell
+    (a timer and ulimit -f) instead of the ensure_progress script
+  - The generated code's makefile uses mkdir -p and printf instead of the
+    mkdirhier.pl and colors scripts
+  - On Windows, recommend WSL instead of Cygwin
+
+1.4012  2018-07-12
+  - Fix Makefile.PL warning
+  - Fix deleting of inc during release process
+  - Better fix for AutomatedTester warning
+
+1.4011  2018-07-09
+  - Updating META.yml
+
+1.4010  2018-07-08
+  - Switch to File::Slurper
+
+1.4009  2018-07-07
+  - Trying once again to fix the compile test on windows
+  - Reorder the Makefile to avoid a warning about missing parser files
+
+1.4008  Unknown Release Date
+  - Add standard tests
+  - Fix compatibility issue with newer versions of perl, which remove "." from
+    @INC.
+  - Check in standard tests, including one that skips the compile check on Windows
+  - Strengthen the programs check, forcing Makefile.PL to fail if they are missing.
+    Hopefully this will address false failures from CPAN testers.
+
+1.4007  2015-05-03
+  - Prevent CPAN from indexing private-lib
+
+1.4006  2015-04-20
+  - Fix perl 5.21.10 warning about unescaped {. Thanks to Slaven Rezic
+    <srezic@cpan.org> for the report.
+    https://rt.cpan.org/Ticket/Display.html?id=103514
+  - Allow for generic "c++" instead of requiring g++. Thanks to Slaven Rezic
+    <srezic@cpan.org> for the report.
+    https://rt.cpan.org/Ticket/Display.html?id=103515
+  - Default make binary to "gmake" for freebsd. Thanks to Slaven Rezic
+    <srezic@cpan.org> for the patch.
+    https://rt.cpan.org/Ticket/Display.html?id=103515
+  - Clarify licensing terms
+  - Move verbose testing to a private module, and implement it in a way that
+    doesn't require editing the Makefile after it is generated.
+  - Require File::Slurp instead of including it, to avoid potential problems 
+    like this: 
+    http://www.cpantesters.org/cpan/report/86a0145a-e52b-11e4-a1d1-8536eb4f9f07 
+  - Dump stdout and stderr in case of test failure, to help debug CPAN testers
+    failures such as this:
+    http://www.cpantesters.org/cpan/report/c8809414-e60f-11e4-8481-e1dcdfbfc7aa
+
+1.4005  2015-04-13
+  - Enable verbose testing for CPAN-testers
+  - Consolidate issue tracking at rt.cpan.org
+
+1.4004  2015-03-24
+  - Moved code to github
+  - Updated code avoid use of deprecated foreach $x qw() syntax
+    https://rt.cpan.org/Ticket/Display.html?id=99170
+    Thanks to srezic@cpan.org for the bug report.
+  - Fix code to avoid recursing into "old" subdir during makefile generation
+
+1.4003  2010-07-13
+  - Added some missing #include to allow code to be compiled by gcc 4.3. (Thanks
+    to Sebastien Fricker <sebastien.fricker@gmail.com> for the patch.)
+  - Updated t/logical_expressions_simple to match code that would be generated
+    with the latest version.
+
+1.4002  2009-08-16
+  - Updated to the latest version of Module::Install
+  - Fixed missing File::HomeDir files
+  - Cleaned up spurious spaces added to makefiles during installation
+  - Moved hosting to Google Code
+  - Implemented an optimization where the generator will skip over variables
+    that were not accessed during constraint checking
+
+1.4001  2007-04-01
+  - Added a section to the tutorial on controlling output formatting. (Thanks to
+    Casiano Rodriguez Leon <casiano@ull.es> for the question.)
+  - Fixed a misspelling in the hexadecimal example's README.
+  - Updated the makefile version
+  - Fixed an assert failure that would occur if (1) a rule list has more than
+    one nonterminal, (2) some nonterminal in the list except the last one had no
+    strings for a given allocation, and (3) the last nonterminal had strings for
+    the given allocation.
+  - Updated the Makefiles
+  - Updated the test cases for the pass-by-reference updates in 1.3000.
+  - Make it possible to call Print_Strings from anywhere in the program for
+    debugging. Maybe I'll add a flag for it later.
+  - Added RBD example
+
+1.4000  2006-08-23
+  - Added a program to generate random strings
+  - Fixed a bug where yagg would be unable to generate a double quote character.
+    (Thanks to Brad Hill <brad@isecpartners.com> for finding and fixing the bug.)
+  - Fixed a bug where use equivalence alternation would result in an assertion
+    failing. (Thanks to Brad Hill <brad@isecpartners.com> for finding the bug.)
+
+1.3001  2005-06-06
+  - Fixed a bug generating code for nonpointer rule types
+  - Fixed an rsync bug involving paths with spaces in them
+
+1.3000  2005-03-21
+  - Removed unnecessary copy constructors, operator= functions, Clone functions
+  - Optimization for 2X speedup
+    - $1 values are now only copied when needed
+    - Rule lists in nonterminals are now not deleted and recreated
+    - More values are passed by reference
+  - Added -M option to allow the user to provide additional make arguments
+  - Changed the syntax for alternation in the terminal file from "a|b" to
+    "(a|b)"
+  - Paths are removed from the makefile when compiling remotely
+  - Generator program can now generate any rule in the grammar
+  - Modified setup to automatically use g++ for LD, since the LD given by Perl
+    is the C compiler, not the C++ compiler
+
+1.2100  2005-02-06
+  - 2-3X faster. Figured out how to do equivalence classes without computing the
+    terminal rules. So I got rid of Get_Terminals().
+  - Added missing -DDISABLE_GENERATED_STRING_CACHING_OPTIMIZATION to generated
+    makefile
+  - Fixed build failure and runtime failure when using
+  -DDISABLE_ALLOCATION_CACHING_OPTIMIZATION
+  - Fixed an infinite loop for some grammars which was related to a string
+    caching optimization. (Thanks to Ted Turocy <arbiter@econmail.tamu.edu> for
+    the bug report.)
+  - Fixed a bug that would cause left recursion to reproduce some strings.
+    (Thanks to Ted Turocy <arbiter@econmail.tamu.edu> for the bug report.)
+  - Enhanced test cases
+  - Improved interactions with "find" that would cause running make on the
+    generated code to not build anything, on some systems.
+
+1.20  2004-12-10
+  - Over 30X faster. Added an allocations cache for rule lists
+  - Changed the name to "yagg" and moved development to SourceForge
+
+1.11  Unknown Release Date
+  - Added support for empty productions
+  - Fixed chmod to do the right thing on remote machines
+  - Fixed a bug where a remote command would be executed even if "cd" failed
+  - Fixed a missing unindent and a typo for SHORT_RULE_TRACE debug output
+  - Enhanced debugging information for length computations.
+
+1.10  Unknown Release Date
+  - Updated all the examples, tutorial, and documentation
+  - Polished off everything for public distribution
+
+1.02  Unknown Release Date
+  - Switch from File::Find to rsync, which is *much* faster
+  - This version works completely for the logical expressions and fault trees
+    examples.
+    - Added a tutorial
+    - Changed the terminals input file into a lex-like format
+    - Nonterminal input file is now basically yacc+undo actions.
+  - Added -c flag to rsync to avoid copying identical files, which prevents
+    recompilation unless it is needed. Also added --delete to remove previously
+    generated files.
+  - Fixed some bugs in generator_generator when input files don't have head or
+    tail blocks
+  - Moved example input files into separate directories in new examples/
+    directory
+  - Added support for constant strings like "x" 'x' 23 to the nonterminal .yg
+    file.
+  - Added #line directives in the generated code
+  - Added string length optimization for disabling infeasible productions
+  - Added test cases.
+  - Prepared everything for installation and distribution
+  - Wrote a tutorial and finished the documentation
+  - Added -L and -C flags
+  - Restructured the file layout
+
+1.01  Unknown Release Date
+  - Added TODO file
+  - Restructured parsing of the grammars. Grammar now returns info on the union,
+    and parses the union name declarations. (See the comments for the Post_Parse
+    function)
+  - Moved template files into the input_generator_code directory, renaming them
+    to foo.template.cc, foo.template.h, etc.
+  - Added code to remove any rule lists containing the special "error" token
+  - Changed syntax for 'atomic_#' to ['atomic_#']
+  - Updated the grammar to bless rules as 'SIMPLE' or 'ALTERNATION'. Renamed
+    'GENERATOR' to 'GENERATOR_EQUIVALENCE' and 'EQUIVALENCE' to
+    'ALTERNATION_EQUIVALENCE'.
+  - Implemented action code blocks, with a few rough parts. See TODO file
+  - Fixed terminal generation for alternation
+  - Updated the generator with the changes from generate-dfts-oo
+    (yacc_compatible branch). This makes it easier to generate the code blocks.
+    I can see that the terminal generation isn't quite right... Need to fix
+    that.
+  - Renamed template files.
+
+1.0  Unknown Release Date
+  - Initial version

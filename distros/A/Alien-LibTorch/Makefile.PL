@@ -19,7 +19,8 @@ WriteMakefile($abmm->mm_args(
         'Alien::Build::MM'    => '0.32',
     },
     BUILD_REQUIRES => {
-        'Alien::Build::MM' => '0.32',
+        'Alien::Build::MM'      => '0.32',
+        'File::Copy::Recursive' => '0',
     },
     TEST_REQUIRES => {
         'Test::More'  => '0.88',

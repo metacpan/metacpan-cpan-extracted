@@ -1,5 +1,7 @@
 # Known differences from dash, used by t/dash.t: FILE<TAB>REASON<TAB>STRING (as in the battery file).
 # A difference not listed here fails the test; a listed one that agrees is only reported.  FLAKY: may agree or not.
+# LOCALE: known only where the collation locale (the first of LC_ALL, LC_COLLATE, LANG that is set) is not C, POSIX or
+# C.UTF-8 (these sort by bytes, or by code point, the same order); in those the line must agree with dash.
 battery.txt	parser: empty quotes in a word (known since 2026-11-01, battery 42/43)	y=; echo [$y] ["$y"] ['']
 largebattery.txt	rejected by the parser: comma operator in arithmetic	echo $(( y = 2, 3 ))
 largebattery.txt	$0 is sh here, not dash	echo $0 $# "[$*]"
@@ -14,6 +16,7 @@ t1.txt	arithmetic overflow: dash and Perl differ	echo $((-9223372036854775807-1)
 t1.txt	X5: arithmetic error message worded differently	echo $((08))
 t1.txt	X5: arithmetic error message worded differently	echo $((1-$x))
 t1.txt	parser: [${x}x] field splitting at a brace (known)	x=' a '; echo "[$x]" [$x] [${x}x]
+t1.txt	LOCALE: D7, POSIX first: pathname expansion sorts the names by LC_COLLATE (XCU 2.14.3); dash by bytes (e.g. hosts~ before hosts.allow in en_US.UTF-8)	(cd /; cd etc; echo host*)
 t2.txt	rejected by the parser: here-strings are bash	while read l; do echo "<$l>"; cat; done <<<x
 t2.txt	FLAKY: order of stderr lines from parallel pipeline elements (varies in dash too)	{ read a <&5; echo "A=$a" | cut -c1-6 >&2; } 5</etc/passwd | { read b <&5; echo "B=$b"| cut -c1-6 >&2; } 5</etc/hostname; echo done
 t3.txt	rejected by the parser since U2: a pattern that may match . or ..	echo .* | wc -w
@@ -29,6 +32,10 @@ large-subset-e.txt	rule E (error): cd without HOME is an error, as bash	n=HOME; 
 largebattery.txt	rule E (posix): OPTARG is unset when no option, or an option without an argument, was found (POSIX getopts; as bash)	while getopts ab:c o -ac -b x -c y; do echo "$o ${OPTARG-u} $OPTIND"; done; echo "end $OPTIND"
 largebattery.txt	rule E (posix): OPTARG is unset when no option, or an option without an argument, was found (POSIX getopts; as bash)	getopts ab: o -b v; getopts ab: o -b v; echo "[$o] [$OPTARG] $OPTIND"
 largebattery.txt	rule E (posix): OPTARG is unset when no option, or an option without an argument, was found (POSIX getopts; as bash)	getopts :a o -x; echo "[$o] [$OPTARG]"; getopts a o -x; echo "[$o] [${OPTARG-unset}]"
+largebattery.txt	D7, POSIX first: command -v writes a utility found on PATH as an absolute pathname (XCU command -v; echo runs here as the program on PATH, IP1); dash: echo (its builtin)	command -v f; f() { :; }; command -v f; command -v echo; command -v ls
+largebattery.txt	D7, POSIX first: '. ./d0' of a directory is a special built-in utility error, the shell exits (XCU 2.8.1 note 4); dash reads nothing and goes on	: > e0.sh; . ./e0.sh; echo "after empty $?"; mkdir -p d0; . ./d0; echo "after dir $?"
+largebattery.txt	D7, POSIX first: cd "" is an error, status 1 (XCU cd OPERANDS: directory an empty string: a diagnostic, non-zero status); dash takes it as .	cd /usr; cd /; cd ""; echo "st=$? [$OLDPWD] [$PWD]"; HOME=; cd /usr; cd; echo "[$OLDPWD] [$PWD]"; x=; cd /; cd "$x"; cd - >/dev/null; pwd
+largebattery.txt	D7, POSIX first: (exec sub) with sub a directory found on PATH: the search is unsuccessful, 127 (XCU 2.9.1.6 1.b; XBD 8.3 PATH); dash: 126	mkdir -p d/sub; PATH=$PWD/d:$PATH; sub; echo "st=$?"; hash sub; echo "st=$?"; (exec sub); echo "st=$?"; sub 2>&1 | cat; rm -r d
 large-subset-post04.txt	rule E (same): ${@#p} and ${*%p} work on each parameter, as bash (G4)	set -- ab ac bc; echo ${@#a}; for x in "${@#a}"; do echo "[$x]"; done; echo "${*%c}"
 large-subset-post04.txt	rule E (info): $LINENO is the line number, as bash (G8)	echo $LINENO@Necho $LINENO; f() {@Necho $LINENO@N}@Nf; echo $((LINENO + 10)) ${LINENO}
 large-subset-post04.txt	rule E (info): ~ without HOME is the home in the password file, as bash (G16)	unset HOME; echo ~ ~/x; HOME=/usr; echo ~; cd; pwd

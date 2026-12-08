@@ -23,14 +23,15 @@ push @extras,
 push @extras, SIGN => 1
   if $EUMM_VER ge '6.18';
 push @extras, LICENSE => 'perl_5'
-  if $EUMM_VER ge '6.31' and $EUMM_VER le '6.46';
+  if $EUMM_VER ge '6.31';
 push @extras,
   META_MERGE => {
       'meta-spec' => { version => 2 },
+        dynamic_config => 0,
         resources   => {
             # TODO: 26 old issues still open at RT
             # https://rt.cpan.org/Public/Dist/Display.html?Name=Net-Ping
-            bugtracker  => 'https://github.com/rurban/Net-Ping/issues',
+            bugtracker  => { web => 'https://github.com/rurban/Net-Ping/issues' },
             repository  => {
                 type => 'git',
                 url => 'https://github.com/rurban/Net-Ping.git',
@@ -67,11 +68,10 @@ sub depend {
 README : lib/Net/Ping.pm
 	pod2text lib/Net/Ping.pm > README
 release : dist
-	if test \"\$(shell git rev-parse --abbrev-ref HEAD)\" != \"master\" || \\
-           test \"\$(shell git diff --raw)\" != \"\" || \\
-           test \"\$(shell git diff --cached --raw)\" != \"\" ; then \\
-          echo 'You are not on a clean master branch, aborting.'; \\
-          exit 1; \\
+	if test \"`git rev-parse --abbrev-ref HEAD`\" != master || \\
+	   ! git diff --quiet || ! git diff --cached --quiet; then \\
+	  echo 'You are not on a clean master branch, aborting.'; \\
+	  exit 1; \\
 	fi
 	-git tag -f \$(VERSION)
 	cpan-upload \$(DISTVNAME).tar\$(SUFFIX)

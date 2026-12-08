@@ -1,5 +1,8 @@
 Revision history for Alien-DuckDB
 
+0.042  2026-12-07
+        - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
+
 0.041   2026-12-02
         - Added Inline() method returning AUTO_INCLUDE (#include <duckdb.h>),
           INC, and LIBS for Inline::C / Inline::CPP / Inline::Pdlpp

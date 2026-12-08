@@ -1,0 +1,76 @@
+#!/usr/bin/env perl
+use v5.36;
+use Getopt::Long qw(GetOptions);
+use File::Spec;
+use File::Basename qw(dirname);
+use Cwd qw(abs_path);
+use FindBin ();
+use PXDE;
+use PXDE::Setup;
+
+Getopt::Long::Configure(qw(no_auto_abbrev no_ignore_case));
+my ($help, $version, $components, $doctor, $setup, $session, $logout, $check, $config);
+GetOptions('help'=>\$help, 'version'=>\$version, 'components'=>\$components,
+    'doctor'=>\$doctor, 'setup'=>\$setup, 'session'=>\$session, 'logout'=>\$logout,
+    'check'=>\$check, 'config=s'=>\$config) or exit 2;
+my $actions = grep { $_ } ($help, $version, $components, $doctor, $setup, $session, $logout);
+if (@ARGV || $actions > 1 || (($check || defined $config) && !$session)) {
+    warn "Invalid arguments; use pxde --help\n";
+    exit 2;
+}
+if ($help || !$actions) {
+    print <<'HELP';
+Usage: pxde COMMAND
+
+  --version                    Show the PXDE version
+  --components                 Show installed module versions
+  --doctor                     Check modules, programs and login environment
+  --setup                      Prepare user settings and a sample login entry
+  --session [--config FILE]    Start a PXDE X11 session
+  --session --check            Print session settings without starting
+  --logout                     Request logout from PXDE
+  --help                       Show this help
+
+Installing PXDE does not start a session or change your login manager.
+HELP
+    exit 0;
+}
+if ($version) { say "PXDE $PXDE::VERSION"; exit 0 }
+my @dirs = ($FindBin::RealBin, dirname(File::Spec->rel2abs($^X)));
+if ($components) {
+    my $rows = PXDE::Setup->components;
+    for my $row (@$rows) {
+        printf "%-22s %-12s minimum %s%s\n", $row->{module},
+            $row->{installed} // 'not loaded', $row->{minimum}, $row->{ok} ? '' : ' [ERROR]';
+    }
+    exit(scalar(grep { !$_->{ok} } @$rows) ? 1 : 0);
+}
+if ($doctor) {
+    my $rows = PXDE::Setup->doctor(bin_dirs => \@dirs);
+    for my $row (@$rows) {
+        printf "%-5s %-25s %s\n",
+            $row->{ok} ? 'OK' : $row->{required} ? 'ERROR' : 'WARN',
+            $row->{name}, $row->{detail};
+    }
+    say 'No X11 or OpenGL connection was tested.';
+    exit(scalar(grep { $_->{required} && !$_->{ok} } @$rows) ? 1 : 0);
+}
+if ($setup) {
+    my $result = eval { PXDE::Setup->setup(executable => abs_path($0), bin_dirs => \@dirs) };
+    if (!$result) { warn $@; exit 1 }
+    say "$_->{status}: $_->{path}" for @$result;
+    say 'Review the files. No system login settings were changed.';
+    say 'See perldoc PXDE and the README for login-screen installation.';
+    exit 0;
+}
+if (($session && !$check || $logout) && (!$< || $< != $>)) {
+    warn "Run PXDE as your desktop user, not root\n";
+    exit 1;
+}
+my $script = PXDE::Setup->find_program('pxde-session', @dirs);
+if (!$script) { warn "pxde-session not found; run pxde --doctor\n"; exit 1 }
+$ENV{PATH} = join(':', @dirs, grep { File::Spec->file_name_is_absolute($_) } File::Spec->path);
+my @args = $logout ? ('--logout') : ('--session');
+push @args, '--check' if $check;
+push @args, '--config', $config if defined $config;
+exec {$^X} $^X, $script, @args or die "Cannot start pxde-session: $!\n";

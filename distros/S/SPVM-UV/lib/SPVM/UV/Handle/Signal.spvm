@@ -10,7 +10,7 @@ class UV::Handle::Signal extends UV::Handle {
   use UV::Resource::UV;
   
   # Fields
-  has signal_cb : rw UV::Callback::Signal;
+  has signal_cb : ro UV::Callback::Signal;
   
   # Class Methods
   native static method new : UV::Handle::Signal ();

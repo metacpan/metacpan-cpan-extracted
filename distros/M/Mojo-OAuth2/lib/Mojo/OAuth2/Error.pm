@@ -1,5 +1,5 @@
 package Mojo::OAuth2::Error;
-$Mojo::OAuth2::Error::VERSION = '0.002';
+$Mojo::OAuth2::Error::VERSION = '0.003';
 use 5.020;
 use warnings;
 use experimental qw/signatures postderef lexical_subs/;
@@ -47,7 +47,7 @@ Mojo::OAuth2::Error - A OAuth2 authorization error
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 SYNOPSIS
 

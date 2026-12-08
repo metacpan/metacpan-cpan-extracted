@@ -63,7 +63,7 @@
          "web" : "https://github.com/PDLPorters/Alien-DuckDB"
       }
    },
-   "version" : "0.041",
+   "version" : "0.042",
    "x_alienfile" : {
       "generated_by" : "Alien::Build::MM version 2.88",
       "requires" : {

@@ -1,5 +1,6 @@
 #include "imgpix/encode.h"
 
+#include "imgpix/image.h"
 #include "imgpix/imgpix.h"
 #include "imgpix/wipe.h"
 
@@ -7,8 +8,9 @@
 
 /* A PNG from pixels: the eight bytes that begin one, its header, a palette
  * where it has one, its rows filtered and packed as one stream, and its end.
- * No other chunk is written, so nothing is in the file but what the pixels
- * decide.
+ * No other chunk is written unless the caller hands over something to be
+ * said beside the pixels, so nothing is in the file but what the pixels
+ * decide and what the caller said.
  *
  * The pixels are read twice. The first reading learns which forms hold them
  * exactly, and the form that takes the fewest bits a pixel is the one
@@ -117,14 +119,16 @@ static void taken(form *f, int kind, int depth, int bits)
  * same the earlier stands. Then the palette, where there is one: the
  * entries that are not wholly solid first, each set in the order its
  * colours were first met. */
-static void formed(form *f, uint32_t width)
+static void formed(form *f, uint32_t width, int coloured)
 {
     unsigned i, n = 0;
     int bits;
 
     taken(f, COLOUR_SOLID, 8, 32);
     f->bits = 33;
-    if (f->all_solid && f->all_grey) {
+    /* A picture that is to have a profile of red, green and blue beside it
+     * is not written in either of the two forms that have no colour. */
+    if (f->all_solid && f->all_grey && !coloured) {
         bits = f->by255 ? 1 : f->by85 ? 2 : f->by17 ? 4 : 8;
         taken(f, GREY, bits, bits);
     }
@@ -133,7 +137,7 @@ static void formed(form *f, uint32_t width)
         if (bits < f->bits)
             taken(f, PALETTE, bits, bits);
     }
-    if (f->all_grey && 16 < f->bits)
+    if (f->all_grey && !coloured && 16 < f->bits)
         taken(f, GREY_SOLID, 8, 16);
     if (f->all_solid && 24 < f->bits)
         taken(f, COLOUR, 8, 24);
@@ -271,7 +275,117 @@ static int chunk(imgpix_bytes *out, const char *name, const uint8_t *data, size_
     return code;
 }
 
+/* A chunk whose data is not all in one place, or is not yet made: its name
+ * now, after a length that is not yet known, and whatever is put between
+ * this and chunk_ended is its data. at is where it began. */
+static int chunk_begun(imgpix_bytes *out, const char *name, size_t *at)
+{
+    uint8_t ends[8];
+
+    *at = out->len;
+    four(ends, 0);
+    memcpy(ends + 4, name, 4);
+    return imgpix_bytes_put(out, ends, 8);
+}
+
+/* The length written in where it was left out, and the check of the name
+ * and the data where they lie. */
+static int chunk_ended(imgpix_bytes *out, size_t at)
+{
+    uint8_t check[4];
+    size_t len = out->len - at - 8;
+
+    /* What is said beside the pixels was handed over in memory, and a
+     * chunk holds two thousand million bytes of it. No test has that much
+     * to say.
+     # uncoverable branch true */
+    if (len > LONGEST)
+        return IMGPIX_E_ARGUMENT; /* # uncoverable statement */
+    four(out->at + at, (uint32_t)len);
+    four(check, imgpix_crc32(0, out->at + at + 4, len + 4));
+    return imgpix_bytes_put(out, check, 4);
+}
+
+/* What is said beside the pixels and comes before the palette: a profile,
+ * under a name that says no more than that it is one, packed. */
+static int profile_put(imgpix_bytes *out, const imgpix_meta *m)
+{
+    static const uint8_t named[13] = { 'I', 'C', 'C', ' ', 'P', 'r', 'o', 'f', 'i', 'l', 'e', 0, 0 };
+    size_t at;
+    int code;
+
+    if (!imgpix_meta_coloured(IMGPIX_IMAGE_PNG, m))
+        return IMGPIX_OK;
+    code = chunk_begun(out, "iCCP", &at);
+    if (code == IMGPIX_OK)
+        code = imgpix_bytes_put(out, named, sizeof named);
+    if (code == IMGPIX_OK)
+        code = imgpix_deflate(m->icc, m->icc_len, out, NULL);
+    return code == IMGPIX_OK ? chunk_ended(out, at) : code;
+}
+
+/* The rest of it, which comes before the pixels: an Exif block, a packet,
+ * and each piece of text. A piece goes into a chunk of the older kind,
+ * which is its keyword, a zero byte and its text, or into one of the newer,
+ * which has between the two that it is not packed, twice over, and a
+ * language and the keyword translated, each with a zero byte after it. A
+ * packet is text of the newer kind under a keyword of its own. */
+static int said_put(imgpix_bytes *out, const imgpix_meta *m)
+{
+    static const uint8_t packet[22] = { 'X', 'M', 'L', ':', 'c', 'o', 'm', '.', 'a', 'd', 'o', 'b', 'e', '.', 'x', 'm', 'p', 0, 0, 0, 0, 0 };
+    static const uint8_t noughts[2] = { 0, 0 };
+    const imgpix_text *t;
+    size_t at, i;
+    int code = IMGPIX_OK, latin;
+
+    if (!m)
+        return IMGPIX_OK;
+    if (m->exif_len && imgpix_meta_fit(IMGPIX_IMAGE_PNG, m, IMGPIX_META_EXIF, 0) == IMGPIX_FITS)
+        code = chunk(out, "eXIf", m->exif, m->exif_len);
+    if (code == IMGPIX_OK && m->xmp_len && imgpix_meta_fit(IMGPIX_IMAGE_PNG, m, IMGPIX_META_XMP, 0) == IMGPIX_FITS) {
+        code = chunk_begun(out, "iTXt", &at);
+        if (code == IMGPIX_OK)
+            code = imgpix_bytes_put(out, packet, sizeof packet);
+        if (code == IMGPIX_OK)
+            code = imgpix_bytes_put(out, m->xmp, m->xmp_len);
+        if (code == IMGPIX_OK)
+            code = chunk_ended(out, at);
+    }
+    for (i = 0; i < m->texts && code == IMGPIX_OK; i++) {
+        t = &m->text[i];
+        if (imgpix_meta_fit(IMGPIX_IMAGE_PNG, m, IMGPIX_META_TEXT, i) != IMGPIX_FITS)
+            continue;
+        latin = imgpix_text_latin(t);
+        code  = chunk_begun(out, latin ? "tEXt" : "iTXt", &at);
+        if (code == IMGPIX_OK)
+            code = imgpix_bytes_put(out, t->keyword, t->keyword_len);
+        if (code == IMGPIX_OK)
+            code = imgpix_bytes_put(out, noughts, 1);
+        if (code == IMGPIX_OK && !latin) {
+            code = imgpix_bytes_put(out, noughts, 2);
+            if (code == IMGPIX_OK)
+                code = imgpix_bytes_put(out, t->language, t->language_len);
+            if (code == IMGPIX_OK)
+                code = imgpix_bytes_put(out, noughts, 1);
+            if (code == IMGPIX_OK)
+                code = imgpix_bytes_put(out, t->translated, t->translated_len);
+            if (code == IMGPIX_OK)
+                code = imgpix_bytes_put(out, noughts, 1);
+        }
+        if (code == IMGPIX_OK)
+            code = imgpix_bytes_put(out, t->text, t->text_len);
+        if (code == IMGPIX_OK)
+            code = chunk_ended(out, at);
+    }
+    return code;
+}
+
 int imgpix_png_write(const uint8_t *rgba, uint32_t width, uint32_t height, imgpix_bytes *out)
+{
+    return imgpix_png_write_meta(rgba, width, height, NULL, out);
+}
+
+int imgpix_png_write_meta(const uint8_t *rgba, uint32_t width, uint32_t height, const imgpix_meta *meta, imgpix_bytes *out)
 {
     static const uint8_t begins[8] = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n' };
     form *f;
@@ -293,7 +407,7 @@ int imgpix_png_write(const uint8_t *rgba, uint32_t width, uint32_t height, imgpi
         return IMGPIX_E_MEMORY;
     memset(f, 0, sizeof *f);
     looked(f, rgba, (size_t)width * height);
-    formed(f, width);
+    formed(f, width, imgpix_meta_coloured(IMGPIX_IMAGE_PNG, meta));
 
     /* The rows as they are packed: each a byte that names its filter and
      * then the row. With a palette, and at fewer than 8 bits, the filter is
@@ -346,10 +460,14 @@ int imgpix_png_write(const uint8_t *rgba, uint32_t width, uint32_t height, imgpi
     head[10] = head[11] = head[12] = 0;
     if (code == IMGPIX_OK)
         code = chunk(out, "IHDR", head, sizeof head);
+    if (code == IMGPIX_OK)
+        code = profile_put(out, meta);
     if (code == IMGPIX_OK && f->kind == PALETTE)
         code = chunk(out, "PLTE", f->table, 3 * (size_t)f->colours);
     if (code == IMGPIX_OK && f->kind == PALETTE && f->clear)
         code = chunk(out, "tRNS", f->solid, f->clear);
+    if (code == IMGPIX_OK)
+        code = said_put(out, meta);
 
     /* The rows are packed straight into the bytes of the file, after a
      * length that is not yet known and the chunk's name. The length is

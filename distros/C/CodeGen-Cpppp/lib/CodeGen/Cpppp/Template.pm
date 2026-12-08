@@ -1,6 +1,6 @@
 package CodeGen::Cpppp::Template;
 
-our $VERSION = '0.005'; # VERSION
+our $VERSION= '0.006'; # VERSION
 # ABSTRACT: Base class for template classes created by compiling cpppp
 
 use v5.20;
@@ -9,61 +9,48 @@ use Carp;
 use experimental 'signatures', 'lexical_subs', 'postderef';
 use Scalar::Util 'looks_like_number';
 use Hash::Util;
+use CodeGen::Cpppp::TemplateBuilder;
 use CodeGen::Cpppp::Output;
-use CodeGen::Cpppp::AntiCharacter;
 use Exporter ();
 require version;
+
+# The template whose code is currently executing, if any.
+our $current_template;
+# Set by _new_nested_template for the duration of the nested constructor
+our $_nesting_caller;
+sub CALLER() { -1 }
 
 
 package CodeGen::Cpppp::Template::Exports {
    use constant {
       PUBLIC     => 'public',
       PROTECTED  => 'protected',
+      PRIVATE_DECL => 'private_decl',
       PRIVATE    => 'private',
+      CALLER     => -1,
    };
-   our @EXPORT_OK= qw( PUBLIC PROTECTED PRIVATE compile_cpppp format_commandline
-     format_timestamp
+   use Carp qw( carp croak );
+   use CodeGen::Cpppp::CSyntax qw( c_str c_str_escape );
+   sub enum { require CodeGen::Cpppp::Enum; goto \&CodeGen::Cpppp::Enum::new; }
+
+   our @EXPORT_OK= qw( PUBLIC PROTECTED PRIVATE_DECL PRIVATE CALLER compile_cpppp create_template
+     format_commandline format_timestamp enum c_str c_str_escape
    );
    our %EXPORT_TAGS= (
       'v0' => [qw( PUBLIC PROTECTED PRIVATE compile_cpppp )],
    );
-   #sub util {
-   #   return bless [ caller ], __PACKAGE__;
-   #}
-   #sub _caller { ref $_[0] eq __PACKAGE__? @{+shift} : caller(1) }
    sub compile_cpppp {
       my ($pkg, $filename, $line)= caller;
-      my $cpppp;
-      if (@_ == 1) {
-         # If the argument has any line terminator, assume it is cpppp code
-         if (index($_[0], "\n") >= 0) {
-            $cpppp= $_[0];
-         }
-         # if the argument is '__DATA__', read it from DATA
-         elsif ($_[0] eq '__DATA__') {
-            no strict 'refs';
-            my $fh= *{${pkg}.'::DATA'};
-            my $pos= $fh->tell;
-            local $/= undef;
-            $cpppp= <$fh>;
-            # now find out what line __DATA__ started on
-            eval {
-               $fh->seek(0,0);
-               $/= \$pos;
-               $line= 1 + scalar(()= <$fh> =~ /\n/g);
-            } or Carp::carp("Can't determine line number of __DATA__");
-            close $fh;
-         }
-      }
-      Carp::croak("compile_cppp argument should either be '__DATA__' or lines of cpppp code ending with '\\n'")
-         unless defined $cpppp;
-      Carp::croak("cpppp source cannot be empty")
-         unless length $cpppp;
-
-      my $parse= CodeGen::Cpppp->new->parse_cpppp(\$cpppp, $filename, $line);
-      $pkg->_init_parse_data($parse);
-      $pkg->_build_BUILD_method(
-         $pkg->cpppp_version, $parse->{code}, $filename, $line);
+      unshift @_, $pkg->template_builder;
+      goto $_[0]->can('compile');
+   }
+   sub create_template {
+      my %attrs= @_ == 3? ( source => $_[0], file => $_[1], line => $_[2] )
+         : @_ != 1? @_
+         : !ref $_[0]? ( source => $_[0] )
+         : ref $_[0] eq 'HASH'? %{$_[0]}
+         : croak "Expected attribute list, attribute hash, or string of cpppp source";
+      CodeGen::Cpppp::TemplateBuilder->new(%attrs)->compile;
    }
    sub format_commandline {
       require CodeGen::Cpppp::Platform;
@@ -71,12 +58,8 @@ package CodeGen::Cpppp::Template::Exports {
    }
    sub format_timestamp {
       my @t= gmtime;
-      sprintf "%04d-%02d-%02dT%02d:%02d:%02dZ", $t[5]+1900, @t[4,3,2,1,0]
+      sprintf "%04d-%02d-%02dT%02d:%02d:%02dZ", $t[5]+1900, $t[4]+1, @t[3,2,1,0]
    }
-}
-
-sub _tag_for_version($ver) {
-   return ':v0';
 }
 
 sub import {
@@ -85,91 +68,14 @@ sub import {
    for (my $i= 1; $i < @_; $i++) {
       if ($_[$i] eq '-setup') {
          my $ver= version->parse($_[$i+1]);
-         splice(@_, $i, 2, _tag_for_version($ver));
-         $class->_setup_derived_package($caller, $ver);
+         croak "This is only CodeGen::Cpppp version ".CodeGen::Cpppp->VERSION
+            if $ver > CodeGen::Cpppp->VERSION;
+         CodeGen::Cpppp::TemplateBuilder->new(template_class => $caller)->_setup_class;
+         splice(@_, $i, 2, ':v'.$ver);
       }
    }
    splice(@_, 0, 1, 'CodeGen::Cpppp::Template::Exports');
    goto \&Exporter::import;
-}
-
-our $_next_pkg= 1;
-sub _create_derived_package($class, $cpppp_ver, $parse_data) {
-   my $pkg= 'CodeGen::Cpppp::Template::_'.$_next_pkg++;
-   no strict 'refs';
-   @{"${pkg}::ISA"}= ( $class );
-   ${"${pkg}::cpppp_version"}= $cpppp_ver;
-   $pkg->_init_parse_data($parse_data);
-}
-
-sub _setup_derived_package($class, $pkg, $cpppp_ver) {
-   strict->import;
-   warnings->import;
-   utf8->import;
-   experimental->import(qw( lexical_subs signatures postderef ));
-
-   no strict 'refs';
-   @{"${pkg}::ISA"}= ( $class ) unless @{"${pkg}::ISA"};
-   ${"${pkg}::cpppp_version"}= $cpppp_ver;
-}
-
-sub _init_parse_data($class, $parse_data) {
-   no strict 'refs';
-   ${"${class}::_parse_data"}= $parse_data;
-   # Create accessors for all of the attributes declared in the template.
-   for (keys $parse_data->{template_parameter}->%*) {
-      my $name= $_;
-      *{"${class}::$name"}= sub { $_[0]{$name} };
-   }
-   # Expose all of the functions declared in the template
-   for (keys $parse_data->{template_method}->%*) {
-      my $name= $_;
-      *{"${class}::$name"}= sub {
-         my $m= shift->{template_method}{$name}
-            or croak "Template execution did not define method '$name'";
-         goto $m;
-      };
-   }
-   $class;
-}
-
-sub cpppp_version($class) {
-   no strict 'refs';
-   ${"${class}::cpppp_version"} // __PACKAGE__->VERSION
-}
-
-sub _gen_perl_scope_functions($class, $cpppp_ver) {
-   return (
-      '# line '. (__LINE__+1) . ' "' . __FILE__ . '"',
-      'my sub param { unshift @_, $self; goto $self->can("_init_param") }',
-      'my sub define { unshift @_, $self; goto $self->can("define_template_macro") }',
-      'my sub section { unshift @_, $self; goto $self->can("current_output_section") }',
-      'my sub template { unshift @_, $self->context; goto $self->context->can("new_template") }',
-      'my $trim_comma= CodeGen::Cpppp::AntiCharacter->new(qr/,/, qr/\s*/);',
-      'my $trim_ws= CodeGen::Cpppp::AntiCharacter->new(qr/\s*/);',
-   );
-}
-
-sub _gen_BUILD_method($class, $cpppp_ver, $perl, $src_filename, $src_lineno) {
-   return
-      "sub ${class}::BUILD(\$self, \$constructor_parameters=undef) {",
-      "  Scalar::Util::weaken(\$self);",
-      # Inject all the lexical functions that need to be in scope
-      $class->_gen_perl_scope_functions($cpppp_ver),
-      qq{# line $src_lineno "$src_filename"},
-      $perl,
-      "}",
-}
-
-sub _build_BUILD_method($class, $version, $perl, $src_filename, $src_lineno) {
-   {
-      no strict 'refs';
-      croak "${class}::BUILD is already defined" if defined &{$class.'::BUILD'};
-   }
-   croak "Compile failed for ${class}::BUILD() : $@"
-      unless eval join "\n",
-         $class->_gen_BUILD_method($version, $perl, $src_lineno, $src_filename),
-         '1';
 }
 
 
@@ -179,7 +85,7 @@ sub output { $_[0]->flush->{output} }
 
 sub current_output_section($self, $new=undef) {
    if (defined $new) {
-      $self->output->has_section($new)
+      $new eq CALLER || $self->{output}->has_section($new)
          or croak "No defined output section '$new'";
       $self->_finish_render;
       $self->{current_output_section}= $new;
@@ -195,11 +101,8 @@ sub autostatementline { $_[0]{autostatementline}= $_[1]||0 if @_ > 1; $_[0]{auto
 sub indent            { $_[0]{indent}           = $_[1]    if @_ > 1; $_[0]{indent} }
 sub emit_POD          { $_[0]{emit_POD}         = $_[1]||0 if @_ > 1; $_[0]{emit_POD} }
 
-sub _parse_data($class) {
-   $class = ref $class if ref $class;
-   no strict 'refs';
-   return ${"${class}::_parse_data"};
-}
+
+# These methods are generated per subclass by the template builder
 
 
 sub new($class, @args) {
@@ -207,15 +110,17 @@ sub new($class, @args) {
    my %attrs= @args == 1 && ref $args[0]? $args[0]->%*
       : !(@args&1)? @args
       : croak "Expected even-length list or hashref";
-   my $parse= $class->_parse_data;
+   my $params= $class->template_parameters;
    # Make sure each attr is the correct type of ref, for the params.
    for (keys %attrs) {
-      if (my $p= $parse->{template_parameter}{$_}) {
-         if ($p eq '@') { ref $attrs{$_} eq 'ARRAY' or croak("Expected ARRAY for parameter $_"); }
-         elsif ($p eq '%') { ref $attrs{$_} eq 'HASH' or croak("Expected HASH for parameter $_"); }
+      if (my $p= $params->{$_}) {
+         my $sigil= substr($p->{var}, 0, 1);
+         if ($sigil eq '@') { ref $attrs{$_} eq 'ARRAY' or croak("Expected ARRAY for parameter $_"); }
+         elsif ($sigil eq '%') { ref $attrs{$_} eq 'HASH' or croak("Expected HASH for parameter $_"); }
+         $attrs{$p->{var}}= delete $attrs{$_};
       }
       else {
-         croak("Unknown parameter '$_' to template $parse->{filename}")
+         croak("Unknown parameter '$_' to template ".$class->template_builder->filename)
             unless $class->can($_);
       }
    }
@@ -223,32 +128,93 @@ sub new($class, @args) {
    my $self= bless {
       autocomma => 1,
       autostatementline => 1,
-      (map +($_ => $parse->{$_}||0), qw(
+      (map +($_ => $class->template_builder->{$_}||0), qw(
          autoindent autocolumn convert_linecomment_to_c89
       )),
-      indent => $parse->{indent},
+      indent => $class->template_builder->{indent},
       output => CodeGen::Cpppp::Output->new,
-      current_output_section => 'private',
+      current_output_section => CALLER,
       %attrs,
    }, $class;
    Scalar::Util::weaken($self->{context})
       if $self->{context};
-   $self->BUILD(\%attrs);
-   $self->flush;
+   # Was this constructor called via 'template(...)' of another template?
+   # If so, the CALLER section of this template flows into that template.
+   my $caller= $_nesting_caller;
+   local $_nesting_caller= undef;
+   if ($caller) {
+      $self->{nested}= 1;
+      $caller->{interp_nested}++ if defined $caller->{interp_nested};
+   }
+   {
+      local $current_template= $self;
+      local $self->{caller}= $caller;
+      $self->_template_init;
+      $self->_finish_render;
+   }
+   $self;
+}
+
+# Implementation of the 'template' function available inside templates.
+sub _new_nested_template($self, $class_or_filename, @params) {
+   $class_or_filename= "$class_or_filename";
+   my $class= $class_or_filename->isa(__PACKAGE__)? $class_or_filename
+      : $self->context? $self->context->require_template($class_or_filename)
+      : croak "Can't load template '$class_or_filename' without a 'context'";
+   my %params= (
+      context => $self->context,
+      output => $self->{output},
+      !(@params&1)? @params
+      : 1 == @params && ref $params[0] eq 'HASH'? %{$params[0]}
+      : croak("Expected even-length key/val list, or hashref"),
+   );
+   local $_nesting_caller= $self;
+   $class->new(\%params);
+}
+
+# Public methods (from 'sub NAME' in a template) are dispatched through here.
+# If this object was created by another template's 'template(...)' call, then
+# for the duration of the method the CALLER section is directed to whichever
+# template is calling the method, and is delivered when the method returns.
+sub _call_template_sub {
+   my ($self, $code)= (shift, shift);
+   my $caller= $current_template;
+   goto $code
+      if !$self->{nested} || !$caller
+      || Scalar::Util::refaddr($caller) == Scalar::Util::refaddr($self);
+   $caller->{interp_nested}++ if defined $caller->{interp_nested};
+   local $current_template= $self;
+   local $self->{caller}= $caller;
+   my @ret= wantarray? $code->(@_)
+      : defined wantarray? scalar $code->(@_)
+      : do { $code->(@_); () };
+   $self->_finish_render;
+   wantarray? @ret : $ret[0];
+}
+
+# parent class method only gets called when subclass hasn't been compiled
+sub _template_init {
+   my $self= $_[0];
+   $self->template_builder->compile;
+   my $method= $self->can('_template_init');
+   croak "compile failed to create _template_init method"
+      if $method == __PACKAGE__->can('_template_init');
+   goto $method;
 }
 
 
 sub coerce_parameters($class, $params) {
    my %ret;
-   my $parse= $class->_parse_data;
-   for my $k (keys $parse->{template_parameter}->%*) {
-      my $p= $parse->{template_parameter}{$k};
-      my $v= $params->{$p.$k} // $params->{$k};
+   my $p_spec= $class->template_parameters;
+   for my $k (keys %$p_spec) {
+      my $p= $p_spec->{$k};
+      my $v= $params->{$p->{var}} // $params->{$k};
       next unless defined $v;
-      if ($p eq '@') {
+      my $sigil= substr($p->{var}, 0, 1);
+      if ($sigil eq '@') {
          $v= ref $v eq 'HASH'? [ keys %$v ] : [ $v ]
             unless ref $v eq 'ARRAY';
-      } elsif ($p eq '%') {
+      } elsif ($sigil eq '%') {
          # If it isn't a hash, treat it like a list that needs added to a set
          $v= { map +($_ => 1), ref $v eq 'ARRAY'? @$v : ($v) }
             unless ref $v eq 'HASH';
@@ -258,24 +224,30 @@ sub coerce_parameters($class, $params) {
    \%ret;
 }
 
-sub _init_param($self, $name, $ref, @initial_value) {
-   if (exists $self->{$name}) {
+#sub _template_init_param($self, $name_with_sigil, $ref, $initial_value_sub) {
+sub _template_init_param($self, $name_with_sigil, $ref, @initial_value) {
+   if (exists $self->{$name_with_sigil}) {
       # Assign the value received from constructor to the variable in the template
-        ref $ref eq 'SCALAR'? ($$ref= $self->{$name})
-      : ref $ref eq 'ARRAY' ? (@$ref= @{$self->{$name} || []})
-      : ref $ref eq 'HASH'  ? (%$ref= %{$self->{$name} || {}})
+        ref $ref eq 'SCALAR'? ($$ref= $self->{$name_with_sigil})
+      : ref $ref eq 'ARRAY' ? (@$ref= @{$self->{$name_with_sigil} || []})
+      : ref $ref eq 'HASH'  ? (%$ref= %{$self->{$name_with_sigil} || {}})
       : croak "Unhandled ref type ".ref($ref);
    } else {
-        ref $ref eq 'SCALAR'? ($$ref= $initial_value[0])
-      : ref $ref eq 'ARRAY' ? (@$ref= @initial_value)
-      : ref $ref eq 'HASH'  ? (%$ref= @initial_value)
+      # Use the template-provided initial value
+        ref $ref eq 'SCALAR'? ($$ref= $initial_value[0]) #_sub->())
+      : ref $ref eq 'ARRAY' ? (@$ref= @initial_value)    #_sub->())
+      : ref $ref eq 'HASH'  ? (%$ref= @initial_value)    #_sub->())
       : croak "Unhandled ref type ".ref($ref);
    }
-   
+
    # Now store the variable of the template directly into this hash
-   ref $ref eq 'SCALAR'? Hash::Util::hv_store(%$self, $name, $$ref)
-   : ($self->{$name}= $ref);
+   ref $ref eq 'SCALAR'? Hash::Util::hv_store(%$self, $name_with_sigil, $$ref)
+   : ($self->{$name_with_sigil}= $ref);
    $ref;
+}
+
+sub _template_init_sub($self, $name, $code) {
+   $self->{'&'.$name}= $code;
 }
 
 
@@ -289,15 +261,22 @@ sub define_template_macro($self, $name, $code) {
    $self->{template_macro}{$name}= $code;
 }
 
-
-sub define_template_method($self, $name, $code) {
-   $self->{template_method}{$name}= $code;
-}
+#=head2 define_template_method
+#
+#This is called during the template constructor to bind the lexical subs of the
+#template to methods of the object being created.
+#
+#=cut
+#
+#sub define_template_method($self, $name, $code) {
+#   $self->{template_method}{$name}= $code;
+#}
 
 sub _render_pod_block($self, $i) {
    if ($self->emit_POD) {
-      $self->_finish_render;
-      $self->{output}->append($self->{current_output_section} => $self->_parse_data->{pod_blocks}[$i]);
+      my $blocks= $self->template_builder->{pod_blocks};
+      $self->{current_out} //= '';
+      $self->{current_out} .= $blocks->[$i]{pod};
    }
 }
 
@@ -324,8 +303,29 @@ sub _finish_render($self) {
          " "x(1 + $maxcol - ($-[0] - $linestart) + ($1? $maxdigit - length($1) : 0))
          /gex;
    }
-   $self->{output}->append($self->{current_output_section} => $self->{current_out});
+   my $text= $self->{current_out};
    $self->{current_out}= '';
+   return unless length $text;
+   my $section= $self->{current_output_section};
+   # Output generated while evaluating a "${{ ... }}" of this template, in the
+   # section that was current when the evaluation started, becomes part of the
+   # interpolated value.
+   if ($self->{interp} && $section eq $self->{interp}[1]) {
+      ${$self->{interp}[0]} .= $text;
+   }
+   # CALLER section is added to the buffer of the template that is calling
+   # this one, or is an alias for 'private' if this is the top-level template.
+   elsif ($section eq CALLER) {
+      if (my $caller= $self->{caller}) {
+         $caller->{current_out} //= '';
+         $caller->{current_out} .= $text;
+      } else {
+         $self->{output}->append(private => $text);
+      }
+   }
+   else {
+      $self->{output}->append($section => $text);
+   }
 }
 
 sub _colmarker($colgroup_id) { join '', "\x{200A}", map chr(0x2000+$_), split //, $colgroup_id; }
@@ -333,7 +333,8 @@ sub _str_esc { join '', map +(ord($_) > 0x7e || ord($_) < 0x21? sprintf("\\x{%X}
 
 sub _render_code_block {
    my ($self, $i, @expr_subs)= @_;
-   my $block= $self->_parse_data->{code_block_templates}[$i];
+   local $CodeGen::Cpppp::template_stack[$#CodeGen::Cpppp::template_stack+1]= $self;
+   my $block= $self->template_builder->{code_block_templates}[$i];
    my $text= $block->{text};
    # Continue appending to the same output buffer so that autocolumn can
    # inspect the result as a whole.
@@ -360,19 +361,52 @@ sub _render_code_block {
          my ($last_char)= ($$out =~ /(\S) (\s*) \Z/x);
          my $cur_line= substr($$out, rindex($$out, "\n")+1);
          (my $indent_prefix= $cur_line) =~ s/\S/ /g;
-         local $CodeGen::Cpppp::CURRENT_INDENT_PREFIX= $indent_prefix;
-         local $CodeGen::Cpppp::INDENT= $self->indent if defined $self->indent;
+         local $CodeGen::Cpppp::current_indent_prefix= $indent_prefix;
+         # Generated code should use this template's indent, unless this
+         # output is headed into a calling template, whose indent is then
+         # already in effect.
+         local $CodeGen::Cpppp::indent= $self->indent
+            if defined $self->indent
+               && !($self->{caller} && $self->{current_output_section} eq CALLER);
          # it is "inline" context if non-whitespace occurs on this line already
          my $is_inline= !!($cur_line =~ /\S/);
-         local $CodeGen::Cpppp::CURRENT_IS_INLINE= $is_inline;
+         local $CodeGen::Cpppp::current_is_inline= $is_inline;
 
          # Avoid using $_ up to this point so that $_ pases through
          # from the surrounding code into the evals
-         my @out= $fn->($self, $out);
-         # Expand arrayref and coderefs in the returned list
-         @out= @{$out[0]} if @out == 1 && ref $out[0] eq 'ARRAY';
-         ref eq 'CODE' && ($_= $_->($self, $out)) for @out;
-         @out= grep defined, @out;
+         # While the expression runs, anything this template renders (and any
+         # CALLER output of nested templates) is collected into a separate
+         # buffer instead of the text of this block.  Section changes made by
+         # the expression end when the expression does.
+         my ($sunk, $nested, @out)= ('', 0);
+         {
+            local $current_template= $self;
+            local $self->{current_out}= '';
+            local $self->{current_out_colgroup_state}= {};
+            local $self->{current_output_section}= $self->{current_output_section};
+            local $self->{interp}= [ \$sunk, $self->{current_output_section} ];
+            local $self->{interp_nested}= 0;
+            @out= $fn->($self, $out);
+            # Expand arrayref and coderefs in the returned list
+            @out= @{$out[0]} if @out == 1 && ref $out[0] eq 'ARRAY';
+            ref eq 'CODE' && ($_= $_->($self, $out)) for @out;
+            $self->_finish_render;
+            $nested= $self->{interp_nested};
+         }
+         # The template objects themselves are not output
+         @out= grep defined && !(Scalar::Util::blessed($_) && $_->isa(__PACKAGE__)), @out;
+         # Collected output is a block of whole lines; the newline that ends it
+         # is supplied by the text following the interpolation.
+         if (length $sunk) {
+            $sunk =~ s/\n\Z//;
+            unshift @out, $sunk;
+         }
+         # If a nested template ran but had nothing for this spot (it wrote to
+         # other sections) and the expression is alone on its line, remove the line.
+         elsif ($nested && !@out && !$is_inline && substr($text, $at, 1) eq "\n") {
+            $$out =~ s/[ \t]+\Z//;
+            $at++;
+         }
          # Now decide how to join this into the code template.
          # If this interpolation does not occur at the beginning of the line,
          my $join_sep= $";
@@ -412,14 +446,18 @@ sub _render_code_block {
             my $str= shift @out;
             $str .= $join_sep . $_ for @out;
             # Autoindent: if new text contains newline, add current indent to start of each line.
-            if ($self->{autoindent} && length $indent_prefix) {
-               $str =~ s/\n/\n$indent_prefix/g;
+            # Nested template output is always indented.  Empty lines are left empty.
+            if (($self->{autoindent} || length $sunk) && length $indent_prefix) {
+               $str =~ s/\n(?!\n)/\n$indent_prefix/g;
             }
             $$out .= $str;
          }
       }
    }
    $$out .= substr($text, $at);
+   # No return value, so that a sub ending with template text returns nothing
+   # when called from an interpolation.
+   return;
 }
 
 1;
@@ -443,15 +481,19 @@ It also defines the exports that set up the scope for evaluating the template.
 
 =over
 
+=item C<-parent>
+
+Initializes @ISA as a subclass of the package being imported.
+
 =item C<-setup>
 
-Initializes @ISA to CodeGen::Cpppp::Template (unless it was already initialized)
-and sets the compiler flags for strict, warnings, utf8, lexical_subs, signatures,
+Initializes @ISA as a subclass of the package being imported, and sets the
+compiler flags for strict, warnings, utf8, lexical_subs, signatures,
 and postderef.
 
 =item C<:v0>
 
-Exports symbols C<PUBLIC>, C<PROTECTED>, C<PRIVATE>, C<compile_cpppp>
+Exports symbols C<PUBLIC>, C<PROTECTED>, C<PRIVATE_DECL>, C<PRIVATE>, C<compile_cpppp>
 
 =back
 
@@ -508,6 +550,14 @@ output.  Set this to true to emit the POD as part of the output.  (but a better
 idea is to declare variables like C<< $head1= '=head1' >> and then use those
 to generate the output POD)
 
+=head2 template_builder
+
+Returns the TemplateBuilder object which parsed the cpppp source of this template.
+
+=head2 template_parameters
+
+Returns the specification of which parameters are exposed to users of the template.
+
 =head1 CONSTRUCTOR
 
   $tpl= $template_class->new(%params, %attrs);
@@ -547,10 +597,56 @@ a code block is complete.
 This is called during the template constructor to bind a user-defined macro
 to the lexical sub that implements it for this template instance.
 
-=head2 define_template_method
+=head1 IMPLEMENTATION
 
-This is called during the template constructor to bind the lexical subs of the
-template to methods of the object being created.
+Each template is a class.  When a template is invoked, it creates a new instance
+of that class, and during the constructor it "executes" the template body,
+generating output.  The execution of the template body may also define attributes
+and methods of the new object, and the methods may themselves be templates which
+generate more output when called.
+
+The template objects use lexical variabled extensively, since these interpolate
+conveniently into C code.  While this is similar to the new Perl object system
+in perl 5.40, it is a different implementation that is compatible back to perl
+5.20.  It works like this:
+
+  ## param $scalar1= 1;
+  ## param @array1= (1,2,3);
+  ## param %hash1= ( a => 1, b => 2 );
+  ## sub method1($x) {
+  "$scalar1 @array1";
+  ## }
+
+becomes
+
+  package $GENERATED_NAME;
+  use CodeGen::Cpppp::Template -setup => $cpppp_ver;
+
+  sub scalar1 { $_[0]{'$scalar1'} }
+  sub array1  { $_[0]{'@array1'} }
+  sub hash1   { $_[0]{'%hash1'} }
+  sub method1 { goto $_[0]{'&method1'} }
+  
+  sub _template_init($self, $constructor_parameters) {
+    Scalar::Util::weaken($self);
+    $self->_template_init_param(scalar1 => \my $scalar1, 1);
+    $self->_template_init_param(array1 => \my @array1, (1,2,3));
+    $self->_template_init_param(hash1  => \my %hash1, ( a => 1, b => 2 ));
+    my sub method1;
+    $self->{'&method1'}= \&method1;
+    sub method1($x) {
+      $self->_template_render_block(1, sub { $scalar1 }, sub { @array1 });
+    }
+  }
+
+which initializes an internal object structure of:
+
+  {
+    '$scalar1'    => 1,
+    '@array1'     => [1,2,3],
+    '%hash1'      => { a => 1, b => 2 },
+    '&method1'    => sub { ... },
+  }
 
 =head1 AUTHOR
 
@@ -558,11 +654,11 @@ Michael Conrad <mike@nrdvana.net>
 
 =head1 VERSION
 
-version 0.005
+version 0.006
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2024 by Michael Conrad.
+This software is copyright (c) 2026 by Michael Conrad.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

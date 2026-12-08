@@ -11,7 +11,6 @@ use File::Spec::Functions qw(:ALL);
 use Test::Utils;
 use Mail::Mbox::MessageParser::Config;
 use FileHandle;
-use File::Slurper qw(read_binary write_binary);
 
 my @files = <t/mailboxes/*.txt.*>;
 @files = grep { !/non-mailbox/ && !/malformed/ } @files;

@@ -58,6 +58,12 @@ int  piclock_portable_entry(piclock_portable *p, const piclock_tree_entry *entry
 int  piclock_portable_end(piclock_portable *p, uint64_t *told);
 void piclock_portable_free(piclock_portable *p);
 
+/* One file, which is in no tree: the name it kept, name_len bytes of it or
+ * none, and its time, each looked at as an entry's is and told by the name.
+ * PICLOCK_E_MEMORY, and otherwise PICLOCK_OK. */
+int piclock_portable_file(const uint8_t *name, size_t name_len, int64_t seconds,
+                          piclock_portable_note note, void *ctx);
+
 /* A word for a kind, "same" or "link", and the sentence that says what it
  * means. Neither is NULL. */
 const char *piclock_portable_word(int kind);

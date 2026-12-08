@@ -2,7 +2,7 @@
 # 4 that t/written-pictures.pl makes, each in the five kinds. A made picture has
 # the digest of its pixels as well, in a line of the kind "pixels".
 #
-# Written by tools/writer-oracle.pl with Image::Pixels 0.02. The same pixels are
+# Written by tools/writer-oracle.pl with Image::Pixels 0.03. The same pixels are
 # the same bytes on every machine for one version. Another version may pack a
 # picture into other bytes, and this list is then written again by that tool.
 #

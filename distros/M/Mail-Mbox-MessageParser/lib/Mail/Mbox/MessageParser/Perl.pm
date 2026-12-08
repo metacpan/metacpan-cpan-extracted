@@ -1,20 +1,35 @@
 package Mail::Mbox::MessageParser::Perl;
 
+use 5.008001;
 use strict;
+use warnings;
 use Carp;
 
 use Mail::Mbox::MessageParser;
 use Mail::Mbox::MessageParser::Config;
 
-use vars qw( $VERSION $_DEBUG @ISA );
+our $VERSION = '1.6008';
+our ($_DEBUG, @ISA);
 
 @ISA = qw( Exporter Mail::Mbox::MessageParser );
-
-$VERSION = sprintf "%d.%02d%02d", q/1.60.5/ =~ /(\d+)/g;
 
 *_DEBUG = \$Mail::Mbox::MessageParser::_DEBUG;
 *_dprint = \&Mail::Mbox::MessageParser::_dprint;
 sub _dprint;
+
+# Returns the compiled pattern for a regex source, compiling it the first
+# time only for efficiency. The cache is keyed by source, so each line ending
+# gets its own pattern, and a changed from_pattern in the config is compiled
+# anew.
+{
+  my %compiled_patterns;
+
+  sub _compiled_pattern
+  {
+    my $source = shift;
+    return $compiled_patterns{$source} ||= qr/$source/m;
+  }
+}
 
 #-------------------------------------------------------------------------------
 
@@ -89,7 +104,7 @@ sub _read_prologue
   _dprint "Reading mailbox prologue using Perl";
 
   $self->_read_until_match(
-    qr/$Mail::Mbox::MessageParser::Config{'from_pattern'}/m,0);
+    _compiled_pattern($Mail::Mbox::MessageParser::Config{'from_pattern'}),0);
 
   my $start_of_email = pos($self->{'READ_BUFFER'});
   $self->{'prologue'} = substr($self->{'READ_BUFFER'}, 0, $start_of_email);
@@ -112,6 +127,8 @@ sub read_next_email
   $self->{'email_offset'} = $self->{'CURRENT_OFFSET'};
 
   $self->{'START_OF_EMAIL'} = $self->{'END_OF_EMAIL'};
+
+  $self->_drop_read_emails();
 
   # Slurp in an entire multipart email (but continue looking for the next
   # header so that we can get any following newlines as well)
@@ -159,17 +176,44 @@ sub read_next_email
 
 #-------------------------------------------------------------------------------
 
+# Removes the emails that have been returned from the front of the read
+# buffer, once they take up more than a read chunk. Only _read_rest_of_email
+# did this before, when it ran out of data, so for multipart emails, whose
+# parts are read by other subs, the buffer could grow to megabytes. Appending
+# to it and searching it then made them several times slower to parse.
+sub _drop_read_emails
+{
+  my $self = shift;
+
+  my $amount = $self->{'START_OF_EMAIL'};
+
+  return if $self->{'READ_CHUNK_SIZE'} == 0 ||
+    $amount <= $self->{'READ_CHUNK_SIZE'};
+
+  my $search_position = pos($self->{'READ_BUFFER'});
+
+  substr($self->{'READ_BUFFER'}, 0, $amount) = '';
+
+  $self->{'START_OF_EMAIL'} = 0;
+  $self->{'END_OF_EMAIL'} -= $amount;
+  pos($self->{'READ_BUFFER'}) = $search_position - $amount
+    if defined $search_position && $search_position >= $amount;
+}
+
+#-------------------------------------------------------------------------------
+
 sub _read_rest_of_email
 {
   my $self = shift;
 
   my $previous_backup;
+  my $from_pattern =
+    _compiled_pattern($Mail::Mbox::MessageParser::Config{'from_pattern'});
 
   # Look for the start of the next email
   while (1)
   {
-    while ($self->{'READ_BUFFER'} =~
-      m/$Mail::Mbox::MessageParser::Config{'from_pattern'}/mg)
+    while ($self->{'READ_BUFFER'} =~ m/$from_pattern/g)
     {
       $self->{'END_OF_EMAIL'} = pos($self->{'READ_BUFFER'}) - length($1);
 
@@ -228,8 +272,7 @@ sub _read_rest_of_email
       $previous_backup = $backup_amount;
     }
 
-    unless ($self->_read_until_match(
-      qr/$Mail::Mbox::MessageParser::Config{'from_pattern'}/m,$backup_amount))
+    unless ($self->_read_until_match($from_pattern,$backup_amount))
      {
       $self->{'END_OF_EMAIL'} = length($self->{'READ_BUFFER'});
       return;
@@ -274,15 +317,186 @@ sub _read_email_parts
 
   return 1 unless defined $boundary;
 
-  # RFC 1521 says the boundary can be no longer than 70 characters. Back up a
-  # little more than that. Unlike _read_rest_of_email() we don't have to
-	# worry about infinite loops here since the pattern is designed to not
-	# match falsely.
   my $endline = $self->{'endline'};
-  $self->_read_until_match(qr/^--\Q$boundary\E--$endline/m,76)
-    or return 0;
+
+  # Some messages say they are multipart but have no parts. If the next email
+  # starts before the first boundary line, treat this one as having a single
+  # part. Otherwise the search below for the closing boundary would read on
+  # into later emails, and could take them all as part of this one if a
+  # later email uses the same boundary.
+  pos($self->{'READ_BUFFER'}) = $self->{'START_OF_BODY'};
+
+  return 1 unless $self->_find_opening_boundary($boundary);
+
+  # RFC 2046 says the closing boundary ends the message, but some messages
+  # don't have one. Searching for it on through the rest of the mailbox would
+  # read the whole mailbox into memory, and a later email with the same
+  # boundary would swallow all the emails in between. So stop at a "From "
+  # line after a blank line, unless one of this message's boundary lines
+  # comes before the next such "From " line. That way a part can still hold
+  # an unescaped "From " line, such as a forwarded message.
+  return $self->_read_to_closing_boundary($boundary);
+}
+
+#-------------------------------------------------------------------------------
+
+# Searches for the opening boundary line, or a blank line followed by a "From "
+# line, whichever comes first. Returns 0 with the search position at the blank
+# line if the next email comes first. Otherwise returns 1, with the search
+# position at the opening boundary line, or at the end of the mailbox if
+# neither was found.
+#
+# The pattern holds the boundary, so it is compiled for each message. Only a
+# short pattern is compiled, and the "From " line is checked with the
+# from_pattern compiled once. Compiling the from_pattern into the pattern for
+# each message made multipart messages several times slower to parse.
+sub _find_opening_boundary
+{
+  my $self = shift;
+  my $boundary = shift;
+
+  my $endline = $self->{'endline'};
+  my $from_pattern =
+    _compiled_pattern($Mail::Mbox::MessageParser::Config{'from_pattern'});
+
+  my $pattern = qr/^--\Q$boundary\E[ \t]*$endline|$endline$endline(?=From )/m;
+
+  while ($self->_read_until_match($pattern,0))
+  {
+    my $match_start = pos($self->{'READ_BUFFER'});
+
+    # The opening boundary line
+    return 1 if substr($self->{'READ_BUFFER'}, $match_start, 2) eq '--';
+
+    # A blank line. Check the line after it once all of it has been read.
+    my $from_start = $match_start + 2 * length($endline);
+
+    if (index($self->{'READ_BUFFER'}, "\n", $from_start) == -1 &&
+      $self->_read_chunk())
+    {
+      pos($self->{'READ_BUFFER'}) = $match_start;
+      next;
+    }
+
+    pos($self->{'READ_BUFFER'}) = $from_start;
+    my $is_from_line = $self->{'READ_BUFFER'} =~ m/\G$from_pattern/g;
+    pos($self->{'READ_BUFFER'}) = $match_start;
+
+    return 0 if $is_from_line;
+
+    pos($self->{'READ_BUFFER'}) = $match_start + 1;
+  }
 
   return 1;
+}
+
+#-------------------------------------------------------------------------------
+
+# Searches from the opening boundary line, which the search position is at.
+# Returns 1 with the search position at the closing boundary line, or at the
+# blank line before the next email if the message has no closing boundary.
+# Returns 0 if neither is found before the end of the mailbox.
+sub _read_to_closing_boundary
+{
+  my $self = shift;
+  my $boundary = shift;
+
+  my $endline = $self->{'endline'};
+  my $endline_length = length($endline);
+
+  # Finds this message's boundary lines, and blank lines followed by what may
+  # be a "From " line. Each match starts at the end of the line before it.
+  # Starting with a plain string keeps this search fast.
+  my $pattern = qr/$endline(?:--\Q$boundary\E(--)?[ \t]*$endline|$endline(?=From ))/;
+  my $from_pattern =
+    _compiled_pattern($Mail::Mbox::MessageParser::Config{'from_pattern'});
+  my $lookahead =
+    $Mail::Mbox::MessageParser::Config{'max_multipart_lookahead'};
+
+  # The blank line before the first "From " line after the last boundary line
+  my $possible_next_email;
+  my $search_position = pos($self->{'READ_BUFFER'});
+
+  while (1)
+  {
+    pos($self->{'READ_BUFFER'}) = $search_position;
+
+    while ($self->{'READ_BUFFER'} =~ m/$pattern/g)
+    {
+      my $match_start = $-[0] + $endline_length;
+      my $match_end = $+[0];
+
+      # A boundary line
+      if ($match_end - $match_start > $endline_length)
+      {
+        if (defined $1)
+        {
+          pos($self->{'READ_BUFFER'}) = $match_start;
+          return 1;
+        }
+
+        # Any "From " line before it was inside a part.
+        undef $possible_next_email;
+        $search_position = $match_end - $endline_length;
+        pos($self->{'READ_BUFFER'}) = $search_position;
+        next;
+      }
+
+      # A blank line. Check the line after it once all of it has been read.
+      if (index($self->{'READ_BUFFER'}, "\n", $match_end) == -1)
+      {
+        $search_position = $-[0];
+        last;
+      }
+
+      $search_position = $match_end;
+      pos($self->{'READ_BUFFER'}) = $match_end;
+      my $is_from_line = $self->{'READ_BUFFER'} =~ m/\G$from_pattern/g;
+      pos($self->{'READ_BUFFER'}) = $match_end;
+      next unless $is_from_line;
+
+      if (!defined $possible_next_email)
+      {
+        $possible_next_email = $match_start;
+        next;
+      }
+
+      # A part can hold a whole mailbox, with more than one "From " line. But
+      # if none of this message's boundary lines has come for a while, the
+      # message has no closing boundary, and ends at the first "From " line.
+      if ($match_start - $possible_next_email > $lookahead)
+      {
+        _dprint "Inconsistent multi-part message. Could not find ending for " .
+          "boundary \"$boundary\"";
+        pos($self->{'READ_BUFFER'}) = $possible_next_email;
+        return 1;
+      }
+    }
+
+    # Search again from the end of the third to last line of the old data. A
+    # match that starts earlier had all the lines it needs in the old data.
+    my $old_length = length($self->{'READ_BUFFER'});
+    my $restart = $old_length;
+    for (1..3)
+    {
+      $restart = rindex($self->{'READ_BUFFER'}, "\n", $restart - 1);
+      last if $restart <= 0;
+    }
+    $restart -= $endline_length - 1;
+    $search_position = $restart if $restart > $search_position;
+
+    pos($self->{'READ_BUFFER'}) = $old_length;
+
+    unless ($self->_read_chunk())
+    {
+      $self->{'END_OF_EMAIL'} = length($self->{'READ_BUFFER'});
+
+      return 0 unless defined $possible_next_email;
+
+      pos($self->{'READ_BUFFER'}) = $possible_next_email;
+      return 1;
+    }
+  }
 }
 
 #-------------------------------------------------------------------------------
@@ -312,7 +526,8 @@ sub _read_header
 {
   my $self = shift;
 
-  $self->_read_until_match(qr/$self->{'endline'}$self->{'endline'}/m,0)
+  $self->_read_until_match(
+    _compiled_pattern($self->{'endline'} x 2),0)
     or return 0;
 
   $self->{'START_OF_BODY'} =
@@ -342,33 +557,55 @@ sub _read_until_match
 
   while (1)
   {
-    if ($self->{'READ_BUFFER'} =~ m/($pattern)/mg)
+    # Use the pattern as it is. Wrapping it in more parentheses would make a
+    # new pattern, and perl would compile it again on every call.
+    if ($self->{'READ_BUFFER'} =~ m/$pattern/g)
     {
-      pos($self->{'READ_BUFFER'}) -= length($1);
+      pos($self->{'READ_BUFFER'}) = $-[0];
       return 1;
     }
 
-    pos($self->{'READ_BUFFER'}) = length($self->{'READ_BUFFER'});
+    # Search again from the last line ending before the new data, so that a
+    # match that starts in the old data and ends in the new data is found.
+    # The patterns are anchored at the start of a line or begin with a line
+    # ending, so the last line of the old data is the most that can hold
+    # the start of a match, however long that line is. A dos line ending
+    # starts with the "\r" before the newline. Back up at least $backup
+    # characters, as before.
+    my $old_length = length($self->{'READ_BUFFER'});
+    my $search_start = $old_length - $backup;
+    my $last_newline = rindex($self->{'READ_BUFFER'}, "\n", $old_length - 1);
+    $search_start = $last_newline - 1
+      if $last_newline >= 0 && $last_newline - 1 < $search_start;
+    $search_start = 0 if $search_start < 0 || $last_newline < 0;
 
-    unless ($self->_read_chunk()) {
+    # Read at least as much new data as we will search again. Otherwise a
+    # very long last line (or data with no newlines at all) is searched
+    # again after every chunk, and the time taken grows with the square of
+    # the line's length.
+    my $amount_to_read = $old_length - $search_start;
+    $amount_to_read = $self->{'READ_CHUNK_SIZE'}
+      if $amount_to_read < $self->{'READ_CHUNK_SIZE'};
+
+    pos($self->{'READ_BUFFER'}) = $old_length;
+
+    unless ($self->_read_chunk($amount_to_read)) {
       $self->{'END_OF_EMAIL'} = length($self->{'READ_BUFFER'});
       return 0;
     }
 
-    if (pos($self->{'READ_BUFFER'}) - $backup <= 0) {
-      pos($self->{'READ_BUFFER'}) = 0;
-    } else {
-      pos($self->{'READ_BUFFER'}) -= $backup;
-    }
+    pos($self->{'READ_BUFFER'}) = $search_start;
   }
 }
 
 #-------------------------------------------------------------------------------
 
-# Maintains pos($self->{'READ_BUFFER'})
+# Maintains pos($self->{'READ_BUFFER'}). Reads $amount_to_read bytes, or
+# READ_CHUNK_SIZE bytes if it isn't given.
 sub _read_chunk
 {
   my $self = shift;
+  my $amount_to_read = shift;
 
   my $search_position = pos($self->{'READ_BUFFER'});
 
@@ -386,13 +623,16 @@ sub _read_chunk
   }
   else
   {
+    $amount_to_read = $self->{'READ_CHUNK_SIZE'}
+      unless defined $amount_to_read;
+
     my $total_amount_read = 0;
     my $amount_read = 0;
 
-    while ($total_amount_read < $self->{'READ_CHUNK_SIZE'})
+    while ($total_amount_read < $amount_to_read)
     {
       $amount_read = read($self->{'file_handle'}, $self->{'READ_BUFFER'},
-        $self->{'READ_CHUNK_SIZE'} - $total_amount_read,
+        $amount_to_read - $total_amount_read,
         length($self->{'READ_BUFFER'}));
 
       pos($self->{'READ_BUFFER'}) = $search_position;
@@ -494,7 +734,8 @@ These methods are overridden in this subclass of Mail::Mbox::MessageParser.
 
 No known bugs.
 
-Contact david@coppit.org for bug reports and suggestions.
+Please report bugs and suggestions at
+L<https://github.com/coppit/mail-mbox-messageparser/issues>.
 
 
 =head1 AUTHOR

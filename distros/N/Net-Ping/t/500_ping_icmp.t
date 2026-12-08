@@ -22,11 +22,14 @@ my $is_devel = $ENV{PERL_CORE} || -d ".git" ? 1 : 0;
 $ENV{TEST_PING_HOST} = "127.0.0.1" if $ENV{NO_NETWORK_TESTING};
 # Note this rawsocket test code is considered anti-social in p5p and was removed in
 # their variant.
-# See See https://www.nntp.perl.org/group/perl.perl5.porters/2016/11/msg240707.html
+# See https://www.nntp.perl.org/group/perl.perl5.porters/2016/11/msg240707.html
 # Problem is that ping_icmp needs root perms, and previous bugs were
 # never caught. So I rather execute it via sudo in the core test suite
 # and on devel CPAN dirs, than not at all and risk further bitrot of this API.
-if (!Net::Ping::_isroot()) {
+# Linux ping sockets need no root.
+my $icmp_ok = eval { Net::Ping->new("icmp"); 1 };
+my $icmp_err = $@;
+if (!$icmp_ok and !Net::Ping::_isroot()) {
     my $file = __FILE__;
     my $lib = $ENV{PERL_CORE} ? '-I../../lib' : '-Mblib';
     if ($is_devel and $Config{ccflags} =~ /fsanitize=address/ and $^O eq 'linux') {
@@ -54,8 +57,9 @@ if (!Net::Ping::_isroot()) {
 }
 
 SKIP: {
-  skip "icmp ping requires root privileges.", 2
-    if ($^O ne 'Linux' and !Net::Ping::_isroot()) or $^O eq 'MSWin32';
+  skip "icmp ping requires root privileges.", 2 if $^O eq 'MSWin32';
+  # e.g. no CAP_NET_RAW and no ping_group_range in a container
+  skip "no icmp socket: $icmp_err", 2 unless $icmp_ok;
   my $p = new Net::Ping "icmp";
   is($p->message_type(), 'echo', "default icmp message type is 'echo'");
   # message_type fails on wrong message type
@@ -66,6 +70,12 @@ SKIP: {
   my $result = $p->ping("127.0.0.1");
   if ($result == 1) {
     is($result, 1, "icmp ping 127.0.0.1");
+    my $ttl = ($p->icmp_result)[3];
+    if ($p->{dgram}) {
+      ok(!defined $ttl, "no reply ttl with a ping socket");
+    } else {
+      like($ttl, qr/^\d+$/, "reply ttl");
+    }
   } else {
   TODO: {
       local $TODO = "localhost icmp firewalled?";

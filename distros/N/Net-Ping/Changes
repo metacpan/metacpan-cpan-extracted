@@ -1,5 +1,27 @@
 CHANGES
 -------
+2.78  2026-12-07 17:17:00 rurban
+      Features
+      - Add the async option for icmp and icmpv6: ping() only sends the
+        echo request, ack() collects the replies, nack() the failures.
+        Ping many hosts, or the same host several times, at once (GH #28)
+      - icmp_result() also returns the TTL of the reply, with IPv4 raw
+        sockets (GH #29)
+      Bugfixes
+      - Fix the icmp ping with the Linux unprivileged ping sockets
+        (SOCK_DGRAM) from 2.76, which always timed out.
+      - Fall back to a ping socket when root lacks CAP_NET_RAW, as in
+        rootless containers. Skip the icmp tests without any icmp socket
+        (GH #27)
+      - Keep the ttl option when ping_icmp reopens the socket, and use
+        IPV6_UNICAST_HOPS for icmpv6.
+      - Fix icmp_result() for IPv6 addresses, and the IPv6 offset of icmp
+        error messages.
+      - Fix the release target for nmake, which broke the perl5 core build
+        on Windows (GH #35)
+      META Changes
+      - Set the license to perl_5 with newer EUMM, dynamic_config 0,
+        bugtracker as meta-spec 2 hash (Grinnz PR #8)
 2.77  2026-06-02 07:34:55 rurban
       Minor
       - Fix tests to about.com (GH #34)

@@ -22,7 +22,7 @@ C<UV::Handle> in L<SPVM> represents the base handle for L<libuv|https://libuv.or
 
 =head2 close_cb
 
-C<has close_cb : rw L<UV::Callback::Close|SPVM::UV::Callback::Close>;>
+C<has close_cb : ro L<UV::Callback::Close|SPVM::UV::Callback::Close>;>
 
 The callback called when the handle has been closed.
 

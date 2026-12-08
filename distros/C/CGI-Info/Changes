@@ -1,5 +1,75 @@
 Revision history for CGI-Info
 
+1.18	Mon Dec  7 02:33:01 PM EST 2026
+	[ Bug Fixes ]
+	- A PATCH request now gets HTTP status 405 (Method Not Allowed), as
+	  OPTIONS and DELETE do, rather than 501 (Not Implemented).  status()
+	  also returns 405 for PATCH before params() has been called.
+	- autodie and IPC::System::Simple are now declared as runtime
+	  prerequisites.  "use autodie qw(:all)" loads IPC::System::Simple, so
+	  CGI::Info could not be loaded when it was installed without its test
+	  prerequisites (e.g. cpanm --notest).
+	- Security: if an allow rule (a code reference) died and the caller
+	  caught the exception, the next param() call parsed the request
+	  without the allow list, so params() then returned parameters that
+	  should have been dropped.  The re-entrancy state is now restored
+	  whatever happens.
+	- Security: the reverse-DNS check that is_search_engine() uses when
+	  HTTP::BrowserDetect can't be loaded trusted any name containing e.g.
+	  "google".  The name must now end in a known crawler domain and
+	  resolve back to the client's address (forward-confirmed reverse DNS).
+	  IPv6 addresses are now supported there too.
+	- A POST body shorter than CONTENT_LENGTH is now refused with status
+	  400.  It was parsed with whatever had arrived, after a warning, and
+	  the partial body was kept for later objects.
+	- A JSON body that can't be parsed, or isn't a JSON object, now gives
+	  status 400 instead of making params() die.
+	- is_robot() is now true whenever is_ai() is, including when IS_AI is
+	  set and there's no User-Agent, as the FORMAL SPECIFICATION says.
+	- AUTOLOAD returned undef for an object of a subclass of CGI::Info when
+	  called from outside that subclass, instead of calling param().
+	- is_mobile() and is_search_engine() return 1 or 0 when IS_MOBILE or
+	  IS_SEARCH_ENGINE is set, rather than the variable's value, and setting
+	  either to 0 or the empty string now forces a false result.
+	- An allow rule given as a code reference that called params() on the
+	  same object recursed until memory ran out.  While a validator runs,
+	  nested param() and params() calls now parse without the allow list,
+	  and their unfiltered result isn't left cached.  Found by mutation
+	  testing, where a mutant of param() hung the dashboard run.
+	- An allow rule given as a code reference that rejects a value now sets
+	  status 422, as a regular expression or rule set already did.
+	- Fix t/allow.t with Log::Abstraction 0.42, which traps exceptions thrown
+	  by a CODE logger.  The test relied on a logger that died on warn to
+	  detect a disallowed parameter; it now checks messages() instead.
+	  Callers using the same technique should note that, with
+	  Log::Abstraction 0.42 or later, a dying logger no longer aborts the
+	  request: the disallowed parameter is still dropped and logged.
+
+	[ Enhancements ]
+	- The minimum Perl version is now 5.26, which is what the dependencies
+	  (e.g. Params::Validate::Strict) already required.
+	- Bugs are now tracked in GitHub Issues rather than RT.
+	- The POD now says how parameter values are encoded (octets, except in
+	  JSON bodies), that max_upload_size caps every POST body even when
+	  max_body_size is larger, and lists status 400.  The FORMAL
+	  SPECIFICATION of new() and param() matches the code.
+	- Roadmap items are listed as TODO comments at the top of
+	  lib/CGI/Info.pm.
+	- Added API SPECIFICATION sections to the POD for script_path(),
+	  script_dir(), host_name(), domain_name(), cgi_host_url(), is_mobile(),
+	  is_tablet(), protocol(), rootdir(), root_dir(), documentroot(),
+	  get_cookie(), messages() and messages_as_string().
+
+	[ Tests ]
+	- t/regressions.t: tests for each of the fixes above, and for branches
+	  nothing else reached (shared-cache hits, rootdir() without
+	  DOCUMENT_ROOT, logger checks when cloning).
+	- Tests for PATCH, from both params() and status().
+	- t/taint.t now runs in taint mode under the harness.
+	- Author tests no longer fail on optional modules that aren't installed,
+	  or on test files that skip at compile time.
+	- Added a CodeQL4Perl static-analysis gate to CI.
+
 1.17	Wed Nov 11 11:26:40 AM EST 2026
 	[ Bug Fixes ]
 	- Fix _temp_path on Darwin, the symlinks that Darwin uses for /tmp

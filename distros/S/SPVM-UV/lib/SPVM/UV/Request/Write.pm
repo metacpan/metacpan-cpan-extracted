@@ -28,13 +28,13 @@ L<UV::Request|SPVM::UV::Request>.
 
 =head2 write_cb
 
-C<has write_cb : rw L<UV::Callback::Write|SPVM::UV::Callback::Write>;>
+C<has write_cb : ro L<UV::Callback::Write|SPVM::UV::Callback::Write>;>
 
 The callback called when the write request has completed.
 
 =head2 write_buffer
 
-C<has write_buffer : rw string;>
+C<has write_buffer : ro string;>
 
 The buffer associated with the write request.
 

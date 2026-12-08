@@ -1,7 +1,74 @@
 # PDL::IO::ONNX
 
-Read, inspect, and rewrite ONNX protobuf model graphs with PDL ndarrays.
+Read and inspect ONNX protobuf model graphs and tensors as PDL ndarrays.
+
+## Prerequisites
+
+- **Perl 5.16+**
+- **`PDL`** (>= 2.080)
+
+### OS Package Quick-Start
+
+#### Debian / Ubuntu (`apt`)
+```bash
+sudo apt-get update
+sudo apt-get install -y perl cpanminus make pdl
+```
+
+#### RHEL / Rocky Linux / Fedora (`dnf`)
+```bash
+sudo dnf install -y dnf-plugins-core epel-release
+sudo dnf config-manager --set-enabled crb 2>/dev/null || true
+sudo dnf install --enablerepo=epel -y perl perl-core perl-App-cpanminus perl-LWP-Protocol-https make gcc perl-PDL
+```
+
+#### macOS (`brew`)
+Install Xcode Command Line Tools (`xcode-select --install`), then:
+```bash
+brew install perl cpanm
+```
+
+#### Windows (`choco`)
+```cmd
+choco install strawberryperl
+```
+
+## Installation
+
+### From CPAN
+```bash
+cpanm PDL::IO::ONNX
+```
+
+### From Source
+From the `PDL/PDL-IO-ONNX/` directory:
+```bash
+cpanm --installdeps .
+perl Makefile.PL
+make
+make test
+sudo make install
+```
+*(On Windows with Strawberry Perl use `gmake`.)*
+
+## Usage
+
+```perl
+use PDL::IO::ONNX;
+```
+
+Run `perldoc PDL::IO::ONNX` for full API documentation and examples.
+
+## Documentation & Support
+
+- **Perldoc:** `perldoc PDL::IO::ONNX`
+- **MetaCPAN:** <https://metacpan.org/release/PDL-IO-ONNX>
+- **Issues:** <https://github.com/PDLPorters/PDL-IO-ONNX/issues>
 
 ## License
 
-Copyright (c) 2026 by Google LLC. Same terms as Perl itself.
+Copyright 2026 C.J. Collier and contributors.
+
+This library is free software; you can redistribute it and/or modify it under
+the same terms as Perl itself (the Artistic License 1.0 or the GNU General
+Public License version 1 or later).

@@ -11,6 +11,7 @@ requires "List::Util" => "1.47";
 requires "POSIX" => "1.65";
 requires "Scalar::Util" => "1.47";
 requires "Sys::Hostname" => "1.20";
+requires "XML::XPath" => "1.40";
 requires "perl" => "v5.20.0";
 
 on 'test' => sub {

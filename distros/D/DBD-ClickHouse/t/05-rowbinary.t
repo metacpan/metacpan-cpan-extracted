@@ -21,8 +21,11 @@ our $QUAD = $DBD::ClickHouse::Format::HAS_QUAD;
 my $CHTZ = 'CST6CDT,M3.2.0,M11.1.0';
 sub pack_q { my ($t, $v) = @_; return $QUAD ? pack($t, $v) : "\0" x 8 }
 
+# Does this host really apply the rule? (No on Windows, which has no tzset,
+# and on Haiku, whose libc ignores POSIX TZ rules and returns UTC.)
+my $RULE_OK = DBD::ClickHouse::Format::tz_usable($CHTZ) ? 1 : 0;
 my $WHY = !$QUAD ? 'perl has no 64-bit pack/unpack (q/Q)'
-    : !DBD::ClickHouse::Format::tz_usable($CHTZ) ? 'no tzset (Windows)' : '';
+    : !$RULE_OK ? 'this host cannot apply POSIX TZ rules (no tzset, or libc ignores them)' : '';
 SKIP: {
     skip "$WHY; RowBinary falls back to TSV for these types", 8 if $WHY;
 # All scalar types, non-null fast path
@@ -97,8 +100,11 @@ for my $t ('Array(UInt8)', 'Map(String, UInt8)', 'Tuple(UInt8)', 'Int128', 'UInt
 is(DBD::ClickHouse::Format::format_decimal_int(5, 3), '0.005', 'decimal pad');
 is(DBD::ClickHouse::Format::format_decimal_int(-5, 3), '-0.005', 'negative decimal');
 is(DBD::ClickHouse::Format::format_decimal_int(12, 0), '12', 'scale 0');
-is(DBD::ClickHouse::Format::format_datetime(1795867200, $CHTZ), '2026-11-28 06:00:00', 'Central winter (POSIX TZ rule)');
-is(DBD::ClickHouse::Format::format_datetime(1782885600, $CHTZ), '2026-07-01 01:00:00', 'Central summer, CDT (POSIX TZ rule)');
+SKIP: {
+    skip 'this host cannot apply POSIX TZ rules (no tzset, or libc ignores them)', 2 unless $RULE_OK;
+    is(DBD::ClickHouse::Format::format_datetime(1795867200, $CHTZ), '2026-11-28 06:00:00', 'Central winter (POSIX TZ rule)');
+    is(DBD::ClickHouse::Format::format_datetime(1782885600, $CHTZ), '2026-07-01 01:00:00', 'Central summer, CDT (POSIX TZ rule)');
+}
 SKIP: {
     skip 'America/Chicago zoneinfo is not available on this host', 2
         unless DBD::ClickHouse::Format::tz_usable('America/Chicago');
@@ -109,28 +115,51 @@ SKIP: {
 # Zones and 64-bit types this host cannot decode make the RowBinary decoder
 # decline, so the statement is re-run as TSV.
 {
-    # Simulated host without zoneinfo: named zones act as UTC, no zone file.
+    # Unknown zone name: the C library treats it as UTC, so the clock does
+    # not move and the zone is not usable. UTC always is.
     no warnings 'once';
-    local $DBD::ClickHouse::Format::NO_ZONEINFO_FILES = 1;
     local %DBD::ClickHouse::Format::TZ_OK;
-    ok(!DBD::ClickHouse::Format::tz_usable('No/Such_Zone'), 'no zoneinfo: unknown named zone is not usable');
-    ok(DBD::ClickHouse::Format::tz_usable($CHTZ), 'no zoneinfo: POSIX TZ rule is usable');
-    ok(DBD::ClickHouse::Format::tz_usable('UTC'), 'no zoneinfo: UTC is usable');
+    ok(!DBD::ClickHouse::Format::tz_usable('No/Such_Zone'), 'unknown named zone is not usable');
+    ok(DBD::ClickHouse::Format::tz_usable('UTC'), 'UTC is usable');
     ok(!DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('No/Such_Zone')"], {}),
-        'no zoneinfo: named zone declines RowBinary');
-    ok(DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('$CHTZ')"], {}),
-        'no zoneinfo: POSIX TZ rule keeps RowBinary');
+        'unknown named zone declines RowBinary');
+  SKIP: {
+        skip 'this host cannot apply POSIX TZ rules', 2 unless $RULE_OK;
+        ok(DBD::ClickHouse::Format::tz_usable($CHTZ), 'POSIX TZ rule is usable where libc applies it');
+        ok(DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('$CHTZ')"], {}),
+            'POSIX TZ rule keeps RowBinary where libc applies it');
+    }
+}
+{
+    # Simulated libc that ignores TZ (Haiku, Windows): every zone acts as UTC,
+    # so no zone is usable, including POSIX TZ rules and named zones.
+    no warnings 'once';
+    local $DBD::ClickHouse::Format::IGNORE_ZONES = 1;
+    local %DBD::ClickHouse::Format::TZ_OK;
+    local %DBD::ClickHouse::Format::OFFSET;
+    ok(!DBD::ClickHouse::Format::tz_usable($CHTZ), 'libc ignores TZ: POSIX TZ rule is not usable');
+    ok(!DBD::ClickHouse::Format::tz_usable('America/Chicago'), 'libc ignores TZ: America/Chicago is not usable');
+    ok(!DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('$CHTZ')"], {}),
+        'libc ignores TZ: POSIX TZ rule declines RowBinary');
+    ok(!DBD::ClickHouse::Format::rowbinary_decoder(["DateTime64(3, '$CHTZ')"], {}),
+        'libc ignores TZ: DateTime64 in a POSIX TZ rule declines RowBinary');
+    ok(DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('$CHTZ')"], { epoch_dates => 1 }),
+        'libc ignores TZ: epoch_dates still uses RowBinary');
+    ok(DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('UTC')"], {}),
+        'libc ignores TZ: UTC still uses RowBinary');
 }
 ok(!DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('No/Such_Zone')"], {}),
     'unknown zone: RowBinary decoder declines');
 ok(DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('No/Such_Zone')"], { epoch_dates => 1 }),
     'unknown zone with epoch_dates: RowBinary decoder is fine');
 ok(DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('UTC')"], {}), 'UTC zone: decoder built');
-ok(DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('$CHTZ')"], {}), 'POSIX TZ rule: decoder built');
+is(!!DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('$CHTZ')"], {}), !!$RULE_OK,
+    'POSIX TZ rule: decoder built only when the host can apply the rule');
 {
     local $DBD::ClickHouse::Format::HAS_TZSET = 0;
     no warnings 'once';
     local %DBD::ClickHouse::Format::TZ_OK;
+    ok(!DBD::ClickHouse::Format::tz_usable($CHTZ), 'no tzset (Windows): POSIX TZ rule is not usable');
     ok(!DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('America/Chicago')"], {}),
         'no tzset (Windows): non-UTC DateTime declines RowBinary');
     ok(DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('UTC')"], {}),

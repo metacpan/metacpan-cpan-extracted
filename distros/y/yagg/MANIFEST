@@ -1,8 +1,8 @@
-CHANGES
+Changes
 LICENSE
 MANIFEST
 Makefile.PL
-README
+README.md
 TODO
 
 # The program files
@@ -66,11 +66,7 @@ lib/yagg/input_generator_code/src/tests/generator/terminal_rules/constant_termin
 lib/yagg/input_generator_code/src/tests/generator/terminal_rules/dependent_terminal.cc
 lib/yagg/input_generator_code/src/tests/generator/terminal_rules/finite_terminal.cc
 lib/yagg/input_generator_code/src/tests/generator/terminal_rules/independent_terminal.cc
-lib/yagg/input_generator_code/util/colors
 lib/yagg/input_generator_code/util/compute_coverage.pl
-lib/yagg/input_generator_code/util/ensure_progress
-lib/yagg/input_generator_code/util/makedependgcc
-lib/yagg/input_generator_code/util/mkdirhier.pl
 
 # The test module files
 t/Test/Utils.pm
@@ -84,53 +80,6 @@ t/run.t
 t/grammars/infinite_loop.yg
 t/grammars/left_recursion.yg
 
-t/logical_expressions_simple/CHANGES
-t/logical_expressions_simple/doc/design.txt
-t/logical_expressions_simple/GNUmakefile
-t/logical_expressions_simple/src/generator/allocations/allocations_cache.cc
-t/logical_expressions_simple/src/generator/allocations/allocations_cache.h
-t/logical_expressions_simple/src/generator/rule/nonterminal_rule.cc
-t/logical_expressions_simple/src/generator/rule/nonterminal_rule.h
-t/logical_expressions_simple/src/generator/rule/rule.cc
-t/logical_expressions_simple/src/generator/rule/rule.h
-t/logical_expressions_simple/src/generator/rule/terminal_rule.cc
-t/logical_expressions_simple/src/generator/rule/terminal_rule.h
-t/logical_expressions_simple/src/generator/rule_list/rule_list.cc
-t/logical_expressions_simple/src/generator/rule_list/rule_list.h
-t/logical_expressions_simple/src/generator/shared/searchable_list
-t/logical_expressions_simple/src/generator/utility/to_string.h
-t/logical_expressions_simple/src/generator/utility/utility.cc
-t/logical_expressions_simple/src/generator/utility/utility.h
-t/logical_expressions_simple/src/model/nonterminal_rules/wfe.cc
-t/logical_expressions_simple/src/model/nonterminal_rules/wfe.h
-t/logical_expressions_simple/src/model/terminal_rules/ATOMIC.cc
-t/logical_expressions_simple/src/model/terminal_rules/ATOMIC.h
-t/logical_expressions_simple/src/model/terminal_rules/BINARY_OPERATOR.cc
-t/logical_expressions_simple/src/model/terminal_rules/BINARY_OPERATOR.h
-t/logical_expressions_simple/src/model/terminal_rules/UNARY_OPERATOR.cc
-t/logical_expressions_simple/src/model/terminal_rules/UNARY_OPERATOR.h
-t/logical_expressions_simple/src/model/terminal_rules/LEFT_PAREN.cc
-t/logical_expressions_simple/src/model/terminal_rules/LEFT_PAREN.h
-t/logical_expressions_simple/src/model/terminal_rules/RIGHT_PAREN.cc
-t/logical_expressions_simple/src/model/terminal_rules/RIGHT_PAREN.h
-t/logical_expressions_simple/src/model/utility/nonterminal_utility.cc
-t/logical_expressions_simple/src/model/utility/nonterminal_utility.h
-t/logical_expressions_simple/src/model/utility/terminal_utility.cc
-t/logical_expressions_simple/src/model/utility/terminal_utility.h
-t/logical_expressions_simple/src/progs/generate.cc
-t/logical_expressions_simple/src/tests/generator/nonterminal_rules/bounded_rules.cc
-t/logical_expressions_simple/src/tests/generator/nonterminal_rules/unbounded_rules_2.cc
-t/logical_expressions_simple/src/tests/generator/nonterminal_rules/unbounded_rules_3a.cc
-t/logical_expressions_simple/src/tests/generator/nonterminal_rules/unbounded_rules_3b.cc
-t/logical_expressions_simple/src/tests/generator/terminal_rules/constant_terminal.cc
-t/logical_expressions_simple/src/tests/generator/terminal_rules/dependent_terminal.cc
-t/logical_expressions_simple/src/tests/generator/terminal_rules/finite_terminal.cc
-t/logical_expressions_simple/src/tests/generator/terminal_rules/independent_terminal.cc
-t/logical_expressions_simple/util/colors
-t/logical_expressions_simple/util/compute_coverage.pl
-t/logical_expressions_simple/util/ensure_progress
-t/logical_expressions_simple/util/makedependgcc
-t/logical_expressions_simple/util/mkdirhier.pl
 
 # Test output files
 t/results/infinite_loop
@@ -158,11 +107,6 @@ examples/ab/ab_parser/src/ab_parser/ab_parser_includes.h
 examples/ab/ab_parser/src/ab_parser/ab_scanner.lex
 examples/ab/ab_parser/src/progs/ab_parser.cc
 examples/ab/ab_parser/src/progs/ab_scanner.cc
-examples/ab/ab_parser/util/colors
-examples/ab/ab_parser/util/compute_coverage.pl
-examples/ab/ab_parser/util/ensure_progress
-examples/ab/ab_parser/util/makedependgcc
-examples/ab/ab_parser/util/mkdirhier.pl
 
 # Example input code for the fault tree generator
 examples/fault_trees/README
@@ -239,11 +183,6 @@ examples/logical_expressions_constrained/logical_expression_parser/src/logical_e
 examples/logical_expressions_constrained/logical_expression_parser/src/logical_expression_parser/logical_expression_scanner.lex
 examples/logical_expressions_constrained/logical_expression_parser/src/progs/logical_expression_parser.cc
 examples/logical_expressions_constrained/logical_expression_parser/src/progs/logical_expression_scanner.cc
-examples/logical_expressions_constrained/logical_expression_parser/util/colors
-examples/logical_expressions_constrained/logical_expression_parser/util/compute_coverage.pl
-examples/logical_expressions_constrained/logical_expression_parser/util/ensure_progress
-examples/logical_expressions_constrained/logical_expression_parser/util/makedependgcc
-examples/logical_expressions_constrained/logical_expression_parser/util/mkdirhier.pl
 
 # Example input code for the simple logical expression generator
 examples/logical_expressions_simple/README
@@ -268,39 +207,11 @@ examples/reliability_block_diagrams/user_code/src/model/rbd/phys_to_log_map.h
 examples/reliability_block_diagrams/user_code/src/model/rbd/rbd.cc
 examples/reliability_block_diagrams/user_code/src/model/rbd/rbd.h
 examples/reliability_block_diagrams/user_code/src/model/rbd_textual_parser/rbd_textual_parser_includes.h
-
-# Module::Install extensions
-inc/File/HomeDir.pm
-inc/File/Slurper.pm
-inc/File/Which.pm
-inc/Module/Install.pm
-inc/Module/Install/AutoLicense.pm
-inc/Module/Install/AutomatedTester.pm
-inc/Module/Install/Base.pm
-inc/Module/Install/Bugtracker.pm
-inc/Module/Install/Can.pm
-inc/Module/Install/CustomInstallationPath.pm
-inc/Module/Install/Fetch.pm
-inc/Module/Install/GetProgramLocations.pm
-inc/Module/Install/GithubMeta.pm
-inc/Module/Install/Include.pm
-inc/Module/Install/Makefile.pm
-inc/Module/Install/Metadata.pm
-inc/Module/Install/Scripts.pm
-inc/Module/Install/StandardTests.pm
-inc/Module/Install/Win32.pm
-inc/Module/Install/WriteAll.pm
-inc/Sort/Versions.pm
-inc/Module/Install/PRIVATE/Configure_Programs.pm
-inc/Module/Install/PRIVATE/Fix_Sort_Versions.pm
-inc/Module/Install/PRIVATE/Make_Parsers.pm
-inc/Module/Install/PRIVATE/Enable_Verbose_CPAN_Testing.pm
-inc/URI/Escape.pm
-
-# Private Module::Install extensions
-private-lib/Module/Install/PRIVATE/Configure_Programs.pm
-private-lib/Module/Install/PRIVATE/Fix_Sort_Versions.pm
-private-lib/Module/Install/PRIVATE/Make_Parsers.pm
-private-lib/Module/Install/PRIVATE/Enable_Verbose_CPAN_Testing.pm
-
-META.yml
+xt/author/changes.t
+xt/author/critic.t
+xt/author/pod.t
+t/results/logical_expressions_simple_files
+t/grammars/error_rule.yg
+t/results/error_rule
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

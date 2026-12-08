@@ -18,6 +18,9 @@ WriteMakefile(
 	AUTHOR => 'Nigel Horne <njh@nigelhorne.com>',
 	LICENSE => 'gpl_2',
 	MIN_PERL_VERSION => '5.026',	# Params::Validate::Strict needs 5.26
+	CONFIGURE_REQUIRES => {
+		'ExtUtils::MakeMaker' => 6.64,	# TEST_REQUIRES
+	},
 	PREREQ_PM => {
 		'Carp' => 0,
 		'Encode' => 0,
@@ -42,6 +45,7 @@ WriteMakefile(
 		'File::Spec' => 0,
 		'File::Temp' => 0,
 		'JSON::MaybeXS' => 0,
+		'POSIX' => 0,
 		'Test::Builder::Tester' => 0,
 		'Test::Memory::Cycle' => 0,
 		'Test::Permissions' => 0,
@@ -60,20 +64,18 @@ WriteMakefile(
 			test => {
 				# t/integration.t compares the two when it is installed,
 				# and skips that part otherwise
-				recommends => { 'Log::Abstraction' => '0.41' },
+				recommends => { 'Log::Abstraction' => '0.42' },
 			},
-		},
-		resources => {
+		}, resources => {
 			homepage => 'https://metacpan.org/pod/Test::Log::Abstraction',
 			repository => {
-				repository => 'https://github.com/nigelhorne/Test-Log-Abstraction',
 				type => 'git',
-				url => 'git://github.com/nigelhorne/Test-Log-Abstraction.git',
+				url => 'https://github.com/nigelhorne/Test-Log-Abstraction.git',
 				web => 'https://github.com/nigelhorne/Test-Log-Abstraction',
 			}, bugtracker => {
-				mailto => 'bug-Test-Log-Abstraction@rt.cpan.org',
 				web => 'https://rt.cpan.org/Public/Dist/Display.html?Name=Test-Log-Abstraction',
-				url => 'https://rt.cpan.org/Public/Dist/Display.html?Name=Test-Log-Abstraction',
+				# web => 'https://github.com/nigelhorne/Test-Log-Abstraction/issues',
+				mailto => 'bug-Test-Log-Abstraction@rt.cpan.org'
 			}
 		},
 	},

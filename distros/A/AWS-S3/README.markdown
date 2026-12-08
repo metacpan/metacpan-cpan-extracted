@@ -11,7 +11,7 @@ AWS::S3 - Lightweight interface to Amazon S3 (Simple Storage Service)
       secret_access_key => 'LgTZ25nCD+9LiCV6ujofudY1D6e2vfK0R4GLsI4H',
       session_token     => 'IQob3JpJZ2luXJ2VjJEL7//////////wE...',
       region            => 'eu-west-1', # set to relevant AWS region
-      honor_leading_slashes => 0, # set to allow leading slashes in bucket names, defaults to 0
+      honor_leading_slashes => 0, # set to allow leading slashes in object keys, defaults to 0
     );
 
     # Add a bucket:
@@ -132,8 +132,9 @@ Defaults to creating a new instance of [LWP::UserAgent::Determined](https://meta
 
 ## honor\_leading\_slashes
 
-Optional. Boolean to set if bucket names should include any leading slashes
-when sent to S3 - defaults to zero
+Optional. Boolean to set if object keys may start with a slash, which is then
+part of the object name - defaults to zero, when a key starting with a slash
+is refused (objects named that way, e.g. by another client, then need it set)
 
 # PUBLIC PROPERTIES
 
@@ -181,6 +182,13 @@ and, as per the AWS docs, will default to "us-east-1".
 On success, returns the new [AWS::S3::Bucket](https://metacpan.org/pod/AWS%3A%3AS3%3A%3ABucket)
 
 On failure, dies with the error message.
+
+Bucket names are validated before any request is made: they must start with a
+letter or number, contain only letters, numbers, `.`, `_` and `-`, and be at
+most 255 characters. A name that does not match dies with an `Invalid S3 bucket
+name` error. This is looser than the current S3 rules so that legacy bucket
+names continue to work, but it prevents a name from altering the URL (and so
+the host) the request is sent to.
 
 See [AWS::S3::Bucket](https://metacpan.org/pod/AWS%3A%3AS3%3A%3ABucket) for details on how to use buckets (and access their files).
 

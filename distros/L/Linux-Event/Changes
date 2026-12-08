@@ -1,5 +1,10 @@
 Revision history for Linux-Event
 
+0.122  2026-12-07
+    - Prevent plain socket writes from raising SIGPIPE when the peer
+      stops reading. Immediate and queued writes report the existing
+      I/O error instead. No process-wide signal settings are changed.
+
 0.121  2026-12-06
     - Add unblock_signals to Process spawn(). Use it to let a child
       receive selected signals, such as SIGINT and SIGTERM, even when

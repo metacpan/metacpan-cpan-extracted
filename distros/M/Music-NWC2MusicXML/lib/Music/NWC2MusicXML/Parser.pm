@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use autodie qw(:all);
 
-our $VERSION = '0.003.2';
+our $VERSION = '0.003.3';
 
 use Carp qw(croak carp);
 use Readonly;
@@ -63,7 +63,7 @@ representation.
 
 =head1 VERSION
 
-0.003.2
+0.003.3
 
 =head1 SYNOPSIS
 
@@ -160,7 +160,7 @@ Blessed C<Music::NWC2MusicXML::Parser> object.
  [ParserInit]
    diagnostics : Diagnostics
 
- (placeholder -- populate with Z calculus as implementation matures)
+ diagnostics' = diagnostics?  (a default Diagnostics is created when none is given)
 
 =cut
 
@@ -257,7 +257,9 @@ Issues warnings via C<diagnostics> for non-fatal issues (e.g. unknown records).
    ----------
    score!  : Score
 
- (placeholder)
+ Pre : nwctxt? is non-empty, has an NWCTXT header, and #records <= MAX_RECORDS
+ Post: every record maps to an Event or to a score-level setting;
+       unknown records inside a staff become UnsupportedEvent plus a warning
 
 =cut
 
@@ -597,11 +599,13 @@ sub _handle_time_sig {
 sub _handle_tempo {
 	my ($self, $fields) = @_;
 	my $h = $self->_fields_to_hash($fields);
+	my $tempo_base = $h->{Base} // 'Quarter';
+	$tempo_base =~ s/^(\w+)\s+Dotted$/Dotted $1/i;
 	$self->_append_event(Music::NWC2MusicXML::Event->new(
 		type => 'Tempo',
 		data => {
 			bpm  => $h->{Tempo} // 120,
-			base => $h->{Base}  // 'Quarter',
+			base => $tempo_base,
 			text => $h->{Text}  // '',
 		},
 	));
@@ -961,6 +965,8 @@ __END__
 =head1 LIMITATIONS
 
 =over 4
+
+=item * Records of an unknown type that appear before the first C<AddStaff> are score-level settings (C<Editor>, C<Font>, C<PgMargins> and the like) and are skipped without a warning.  Unknown records inside a staff are kept as C<UnsupportedEvent> and warned about.
 
 =item * Note and Rest pitch/duration sub-field parsing is stubbed (Phase 2).
 

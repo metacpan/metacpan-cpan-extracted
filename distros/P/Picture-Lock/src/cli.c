@@ -50,6 +50,10 @@ static const char usage[] =
     "PATH is a directory or one file. lock - locks what comes from standard input,\n"
     "and unlock --to - writes such bytes to standard output.\n"
     "\n"
+    "One file is locked with its name, and unlock gives it back under that name:\n"
+    "beside the locked file, or in the directory --to names. A --to that is not\n"
+    "there names the file itself.\n"
+    "\n"
     "pictures: --image once for each, up to eight, in the order they are to be\n"
     "asked for. A file knows how many it takes and how many clicks on each.\n"
     "  --bake                 puts the pictures inside the locked file, which then\n"
@@ -1046,7 +1050,11 @@ static int lock_it(command *c)
         how.remove   = c->given[O_REMOVE];
         code = piclock_lock_set(&what, to, &set, bake ? inside : NULL, &cost, NULL, &how, NULL, NULL, &report);
         why  = errno;
-        if (code == PICLOCK_E_ARGUMENT) {
+        if (code == PICLOCK_E_ARGUMENT && what.holds == PICLOCK_HOLDS_FILE
+            && !piclock_name_fits((const uint8_t *)piclock_name_of(c->name, &len), len)) {
+            piclock_notes_free(&notes);
+            status = says_of(c, PICLOCK_EXIT_REFUSED, "", c->name, " has a name that cannot be kept: a name is 1 to 255 bytes");
+        } else if (code == PICLOCK_E_ARGUMENT) {
             piclock_notes_free(&notes);
             status = says(c, PICLOCK_EXIT_USAGE, radii, NULL, NULL);
         } else if (code == PICLOCK_E_INSIDE) {
@@ -1165,11 +1173,15 @@ static int unlock_it(command *c)
     piclock_set set;
     size_t len = strlen(c->name), bytes_len = 0;
     uint8_t *bytes = NULL;
-    char *made = NULL;
+    char *made = NULL, *under = NULL;
     const char *to = c->value[O_TO];
-    int status = PICLOCK_EXIT_DONE, code, why, to_output = c->given[O_TO] && strcmp(to, "-") == 0;
+    int status = PICLOCK_EXIT_DONE, code, why, to_output = c->given[O_TO] && strcmp(to, "-") == 0, beside;
 
-    if (!c->given[O_TO]) {
+    /* One file that keeps its name is made under it, beside the locked
+     * file, and the locked file says to anyone that it is such a file. */
+    beside = !c->given[O_TO] && piclock_info_set(c->name, NULL, 0, NULL, &info, NULL) == PICLOCK_OK
+          && info.holds == PICLOCK_HOLDS_FILE && info.named;
+    if (!c->given[O_TO] && !beside) {
         if (len < 6 || strcmp(c->name + len - 6, ".plock") != 0)
             return says_of(c, PICLOCK_EXIT_USAGE, "", c->name, " does not end in .plock: say which directory with --to");
         if (len == 6 || c->name[len - 7] == '/')
@@ -1190,10 +1202,24 @@ static int unlock_it(command *c)
         if (to_output) {
             set.holds = PICLOCK_HOLDS_BYTES;
             code = piclock_unlock_set(c->name, NULL, 0, NULL, &set, NULL, piclock_notes_note, &notes, &bytes, &bytes_len, &report);
+        } else if (beside) {
+            code = piclock_unlock_beside(c->name, &set, NULL, piclock_notes_note, &notes, &report);
         } else {
             code = piclock_unlock_set(c->name, NULL, 0, to, &set, NULL, piclock_notes_note, &notes, NULL, NULL, &report);
         }
         why = errno;
+        /* A file made under its own name is spoken of by the path that
+         * makes. */
+        if (report.into) {
+            under = beside ? piclock_path_beside(c->name, report.name, report.name_len)
+                           : piclock_path_under(to, report.name, report.name_len);
+            if (!under) {
+                piclock_notes_free(&notes);
+                free(made);
+                return says(c, PICLOCK_EXIT_MACHINE, piclock_error_message(PICLOCK_E_MEMORY), NULL, NULL);
+            }
+            to = under;
+        }
         if (code != PICLOCK_OK) {
             status = refused(c, code, why, &report, &notes, NULL, c->name, to, 0);
         } else if (to_output) {
@@ -1211,6 +1237,8 @@ static int unlock_it(command *c)
             piclock_notes_free(&notes);
         }
     }
+    if (under)
+        piclock_free(under);
     free(made);
     return status;
 }
@@ -1249,9 +1277,9 @@ static int verify_it(command *c)
     why  = errno;
     if (code == PICLOCK_OK && carried)
         code = piclock_portable_end(carried, NULL);
-    /* One file has no name in here, and a time. */
-    if (code == PICLOCK_OK && carried && report.holds == PICLOCK_HOLDS_FILE && !piclock_time_small(report.seconds))
-        piclock_carried_note(&found, PICLOCK_PORTABLE_TIME, (const uint8_t *)"", 0, NULL, 0);
+    /* One file is in no tree: it has a time, and the name it kept. */
+    if (code == PICLOCK_OK && carried && report.holds == PICLOCK_HOLDS_FILE)
+        code = piclock_portable_file(report.name, report.name_len, report.seconds, piclock_carried_note, &found);
     if (carried)
         piclock_portable_free(carried);
     if (code != PICLOCK_OK) {
@@ -1455,9 +1483,10 @@ static int list_it(command *c)
         listing_free(&all);
         return refused(c, code, why, &report, &notes, NULL, c->name, NULL, 0);
     }
-    /* One file, and bytes, are one line: a file has no name in here. */
+    /* One file, and bytes, are one line: a file by the name it kept, or by
+     * none. */
     if (report.holds == PICLOCK_HOLDS_FILE)
-        listed_line(c, 'f', 1, report.mode, report.bytes, report.seconds, NULL, 0, NULL, 0);
+        listed_line(c, 'f', 1, report.mode, report.bytes, report.seconds, report.name, report.name_len, NULL, 0);
     else if (report.holds == PICLOCK_HOLDS_BYTES)
         listed_line(c, 'b', 0, 0, report.bytes, 0, NULL, 0, NULL, 0);
     for (i = 0; i < all.count; i++) {
@@ -1734,6 +1763,8 @@ static int info_it(command *c)
     piclock_text_begin(&line);
     fact(&line, "version", PICLOCK_HEADER_VERSION, NULL);
     fact(&line, "holds", 0, info.holds == PICLOCK_HOLDS_FILE ? "one file" : info.holds == PICLOCK_HOLDS_BYTES ? "bytes" : "a directory");
+    if (info.holds == PICLOCK_HOLDS_FILE)
+        fact(&line, "name", 0, info.named ? "kept" : "not kept");
     fact(&line, "memory", info.cost.memory_kib, NULL);
     fact(&line, "passes", info.cost.passes, NULL);
     fact(&line, "lanes", info.cost.lanes, NULL);

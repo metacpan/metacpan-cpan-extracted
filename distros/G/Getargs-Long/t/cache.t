@@ -3,8 +3,6 @@
 use Getargs::Long qw(ignorecase);
 use Test::More tests => 19;
 
-require 't/code.pl';
-
 ## same test case as t/nocache.t, only with c*() routines.
 
 package BAR;

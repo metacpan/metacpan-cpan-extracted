@@ -1,5 +1,13 @@
 Revision history for PXDE
 
+0.002  2026-12-07
+    - Install the full Perl desktop stack from CPAN.
+    - Add a pxde command for version, diagnostics, setup and session control.
+    - Prepare user settings and a manual login entry without replacing files.
+    - Keep diagnostic errors short while retaining useful loader details.
+    - Add a GitHub-only Xephyr helper for testing the desktop in a window.
+    - Add documentation, tests and security reporting.
+
 0.001  2026-12-06
     - Initial project distribution.
     - Add the PXDE version module and project documentation.

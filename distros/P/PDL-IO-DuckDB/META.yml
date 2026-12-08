@@ -25,5 +25,5 @@ requires:
 resources:
   bugtracker: https://github.com/PDLPorters/PDL-IO-DuckDB/issues
   repository: https://github.com/PDLPorters/PDL-IO-DuckDB.git
-version: '0.013'
+version: '0.014'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

@@ -45,9 +45,9 @@ sub request {
     # additional query parameters (e.g. a prefix of "a&max-keys=1")
     my @params = ();
     push @params, 'max-keys=' . $s->max_keys;
-    push @params, 'marker=' . $s->_uri_escape( $s->marker ) if $s->marker;
-    push @params, 'prefix=' . $s->_uri_escape( $s->prefix ) if $s->prefix;
-    push @params, 'delimiter=' . $s->_uri_escape( $s->delimiter ) if $s->delimiter;
+    push @params, 'marker=' . $s->_uri_escape( $s->marker ) if length( $s->marker // '' );
+    push @params, 'prefix=' . $s->_uri_escape( $s->prefix ) if length( $s->prefix // '' );
+    push @params, 'delimiter=' . $s->_uri_escape( $s->delimiter ) if length( $s->delimiter // '' );
 
     my $uri = $s->bucket_uri;
 

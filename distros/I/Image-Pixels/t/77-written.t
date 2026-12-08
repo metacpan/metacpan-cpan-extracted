@@ -64,6 +64,9 @@ ok(defined $by, 'the list says which version wrote it: ' . ($by // 'it does not'
 is(scalar(grep { m{\Amade/} } keys %names), 4, 'four of its pictures are made here, each larger than any of the two lists')
     and is_deeply(\@other_pixels, [], 'and each is, pixel for pixel, the picture the list was written from');
 is(scalar(grep { !m{\Amade/} } keys %names), 40, 'forty are pictures of the two lists');
+# What a file says beside its pixels is written again with them, in bytes
+# that the list has no line for. So the forty are pictures that say nothing.
+is_deeply([ grep { %{ $picture{$_}{meta} || {} } } sort keys %names ], [], 'and none of them says anything beside its pixels, so what is written is what its pixels alone are written as');
 for my $kind (@KINDS) {
     is_deeply($wrong{$kind} || [], [], 'each of ' . ($seen{$kind} // 0) . " is written as a $kind in the very bytes the list has")
         or diag("The list was written by version $by, and this is $Image::Pixels::VERSION. Where this one is meant to pack a picture otherwise,\n",

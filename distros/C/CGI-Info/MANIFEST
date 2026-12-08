@@ -102,6 +102,7 @@ t/pod.t
 t/port.t
 t/prereq.t
 t/protocol.t
+t/regressions.t
 t/rootdir.t
 t/script.t
 t/site.t

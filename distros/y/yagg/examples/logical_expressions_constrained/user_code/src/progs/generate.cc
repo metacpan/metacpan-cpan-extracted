@@ -58,7 +58,7 @@ int main(int argc, char *argv[])
 
   cout << "Initializing grammar..." << endl;
 
-  start.Reset_String(allowed_length);
+  start.Initialize(allowed_length);
 
   cout << "Generating strings..." << endl;
 

@@ -1,3 +1,5 @@
+#!/usr/bin/env perl
+
 use strict;
 use warnings;
 use ExtUtils::MakeMaker;
@@ -33,6 +35,7 @@ WriteMakefile(
 	CONFIGURE_REQUIRES => {
 		'ExtUtils::MakeMaker' => 6.64,	# Minimum version for TEST_REQUIRES
 	}, PREREQ_PM => {
+		'autodie' => 0,
 		'boolean' => 0,
 		'Carp' => 0,
 		'File::Spec' => 3.4,
@@ -51,6 +54,7 @@ WriteMakefile(
 		'Cwd' => 0,
 		'Socket' => 0,
 		'HTTP::BrowserDetect' => 3.10,	# Include bingbot
+		'IPC::System::Simple' => 0,	# Needed by "use autodie qw(:all)"
 		'File::Basename' => 0,
 		'String::Clean::XSS' => 0,
 		'JSON::MaybeXS' => 0,
@@ -74,26 +78,24 @@ WriteMakefile(
 		'IO::Interactive' => 0,
 		'JSON::PP' => 4.02,	# Fix http://www.cpantesters.org/cpan/report/78a1401c-42de-11e9-bf31-80c71e9d5857
 		'LWP::UserAgent' => 0,
+		'Package::Stash' => 0,
 		'POSIX' => 0,
 		'Test::Carp' => 0,
-		'Test::CleanNamespaces' => 0,
 		'Test::Compile' => 0,
 		'Test::DescribeMe' => 0,
 		'Test::Log::Abstraction' => 0,
 		'Test::Memory::Cycle' => 0,
 		'Test::Mockingbird' => 0.08,
-		'Test::More' => 0,
 		'Test::Most' => 0,
 		'Test::Needs' => 0,
 		'Test::NoWarnings' => 0,
 		'Test::RequiresInternet' => 0,
 		'Test::Script' => 1.12,
 		'Test::Which' => 0,
-		'autodie' => 0,
 		'strict' => 0,
 		'warnings' => 0,
 		'IPC::Run3' => 0,
-		'IPC::System::Simple' => 0,
+		'Sub::Identify' => 0,
 		'Taint::Runtime' => 0,
 		'Test::Returns' => 0,
 		'Tie::Filehandle::Preempt::Stdin' => 0,
@@ -111,8 +113,7 @@ WriteMakefile(
 					'CHI' => 0,	# Optional: t/is_robot.t, t/is_search.t
 				},
 			},
-		},
-		resources => {
+		}, resources => {
 			homepage => 'https://metacpan.org/pod/CGI::Info',
 			repository => {
 				type => 'git',
@@ -120,13 +121,9 @@ WriteMakefile(
 				web => 'https://github.com/nigelhorne/CGI-Info',
 				# license => 'http://dev.perl.org/licenses/',
 			}, bugtracker => {
-				web => 'https://rt.cpan.org/Public/Dist/Display.html?Name=CGI-Info',
-				url => 'https://rt.cpan.org/Public/Dist/Display.html?Name=CGI-Info',
-				# web => 'https://github.com/nigelhorne/CGI-Info/issues',
-				# url => 'https://github.com/nigelhorne/CGI-Info/issues',
-				mailto => 'bug-CGI-Info@rt.cpan.org'
+				web => 'https://github.com/nigelhorne/CGI-Info/issues',
 			}
 		},
 	},
-	MIN_PERL_VERSION	=> '5.010'
+	MIN_PERL_VERSION	=> '5.026'	# Dependencies such as Params::Validate::Strict need 5.26
 );

@@ -1,6 +1,7 @@
 # large-subset-ai-classes.tsv (X27, step 3; post-0.11, 2026-11-13): undecided samples classified by Claude (an AI)
-# reading them (AI-), not by large-subset-blocks.pl's rules nor by a ruling of the user: the 93 that step 3's setups left out
-# (large-subset-environment.md, section 12).  The user's categories (2026-11-13): AI- and the name of a category used
+# reading them (AI-), not by large-subset-blocks.pl's rules nor by a ruling of the user: the 97 that step 3's setups left
+# out (93 on main, 4 more since posix-first's parser takes $'...', read -d and cd -e) (large-subset-environment.md,
+# section 12).  The user's categories (2026-11-13): AI- and the name of a category used
 # before (AI-strict: one run is enough, the sample depends only on an unmovable stone or on a device working as
 # expected; AI-values passed on unchanged, AI-values passed on split, AI-names with an expansion, AI-A5, AI-glob,
 # AI-tilde, AI-shells' own variables, AI-noise), and AI-PATH-twister (the text changes PATH, which decides what the
@@ -35,6 +36,7 @@ NB:2756	AI-values passed on unchanged	-	-	control	$USER	quoted into find's words
 NB:2812	AI-names with an expansion	a value the text sets	-	affects-shell	a name from a program's output (read, for, $( ))	the values are a stand-in's answer, as x1
 NB:2828	AI-noise	-	-	affects-shell	-	placeholders, not shell text: find ~/ [опция_поиска] ...
 NB:2948	AI-noise	-	-	control	-	placeholders, not shell text: find ~/ [опция_поиска] ...
+NB:3300	AI-names with an expansion	a value the text sets	-	affects-shell	a name from a program's output (read, for, $( ))	the values are a stand-in's answer, as x1
 NB:356	AI-strict	stone	succeeds	control	.. (the parent of the run's directory, searchable)	cd up from the run's directory
 NB:367	AI-names with an expansion	$HOME	-	control	a file under $HOME	$HOME as ~ is: the run's home/
 NB:368	AI-names with an expansion	$HOME	-	control	a file under $HOME	$HOME as ~ is: the run's home/
@@ -57,6 +59,8 @@ NB:6275	AI-values passed on unchanged	-	-	affects-shell	$PATH	quoted into echo's
 NB:6303	AI-shells' own variables	-	-	affects-shell	OLDPWD (cd -)	OLDPWD inherited: unset, a directory, not a directory
 NB:6728	AI-strict	device	succeeds	control	/dev/urandom (the run's fixed file, -env random)	read from /dev/urandom; in NB:6728 head -c N then fails on its placeholder N, in all three
 NB:700	AI-strict	device	fails	control	/dev/to/overwrite (a placeholder)	output redirected into a directory of /dev that does not exist
+NB:7580	AI-names with an expansion	a value the text sets	-	affects-shell	a name from a program's output (read, for, $( ))	the values are a stand-in's answer, as x1
+NB:7581	AI-names with an expansion	a value the text sets	-	affects-shell	a name from a program's output (read, for, $( ))	the values are a stand-in's answer, as x1
 NB:7601	AI-PATH-twister	-	-	affects-shell	PATH, changed by the text	the inherited PATH and the change decide which programs are found afterwards
 NB:7625	AI-glob	-	-	control	a glob pattern's matches	none, one, two matching names; the setup tool made no name the pattern matches
 NB:7626	AI-glob	-	-	control	a glob pattern's matches	none, one, two matching names; the setup tool made no name the pattern matches
@@ -90,6 +94,7 @@ SC:Analytics.hs:prop_checkUncheckedPopd11	AI-strict	stone	succeeds	control	.. (t
 SC:Analytics.hs:prop_checkUncheckedPopd12	AI-strict	stone	succeeds	control	/ (a directory, searchable)	cd / goes where / always is
 SC:Analytics.hs:prop_checkUncheckedPopd13	AI-A5	-	-	control	a redirection's file or a cd target outside the run's directory (..), or cd into a name of the run	absent, a file, a directory, read-only: A5 covers the failures
 SC:Checks/ShellSupport.hs:prop_checkBashisms66	AI-strict	stone	succeeds	control	. (the run's directory, searchable)	cd to the directory the shell is in
+SC:Checks/ShellSupport.hs:prop_checkBashisms67	AI-strict	stone	succeeds	control	. (the run's directory, searchable)	cd to the directory the shell is in
 TL:common/cat.md:20	AI-strict	device	fails	control	/dev/tty13 (a console)	output redirected to a console the run's user may not write
 TL:common/cd.md:12	AI-strict	stone	succeeds	control	.. (the parent of the run's directory, searchable)	cd up from the run's directory
 TL:common/cd.md:20	AI-tilde	-	-	affects-shell	~user (the user database)	that user absent, present with its home, present without it (the run's own /etc/passwd)

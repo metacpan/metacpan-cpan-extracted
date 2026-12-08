@@ -11,7 +11,7 @@ use File::Spec;
 use HTTP::Tiny;
 use MIME::Base64 qw(encode_base64);
 
-our $VERSION = '0.012';
+our $VERSION = '0.013';
 
 sub new {
   my ($class, %args) = @_;

@@ -3,8 +3,6 @@
 use Getargs::Long;
 use Test::More tests => 12;
 
-require 't/code.pl';
-
 package BAR;
 
 sub make { bless {}, shift }

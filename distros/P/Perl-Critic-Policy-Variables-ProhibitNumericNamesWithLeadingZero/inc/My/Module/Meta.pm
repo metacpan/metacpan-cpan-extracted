@@ -1,13 +1,13 @@
 package My::Module::Meta;
 
-use 5.006001;
+use 5.010001;
 
 use strict;
 use warnings;
 
 use Carp;
 
-our $VERSION = '0.003';
+our $VERSION = '0.004';
 
 sub new {
     my ( $class ) = @_;
@@ -141,6 +141,8 @@ sub provides {
     return ( provides => $provides );
 }
 
+sub release_status { 'stable' }
+
 sub requires {
     my ( undef, @args ) = @_;
     return {
@@ -168,7 +170,7 @@ sub recommended_module_versions {
 }
 
 sub requires_perl {
-    return '5.006001';
+    return '5.010001';
 }
 
 sub script_files {
@@ -232,6 +234,11 @@ C<resources> data.
 
 This subroutine returns an array of the names and versions of
 recommended modules.
+
+=head2 release_status
+
+This returns the L<CPAN::Meta::Spec|CPAN::Meta::Spec> release status for
+the distribution.
 
 =head2 requires
 

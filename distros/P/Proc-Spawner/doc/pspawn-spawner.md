@@ -105,7 +105,10 @@ open file. Each process node holds what to do when the process ends.
   used, end), its pid and its state: `pending`, running, `exited N`, `signal N`, `lost` (its status was taken by other code), `never` (it was not started).
 - **Perl's own reads and writes.** `$g->perl_read(END, N, HANDLER)` and `$g->perl_write(END, BYTES, HANDLER)` are
   nodes too (drawn as the process "Perl"), so the graph knows which ends the parent itself still uses, including ends
-  the caller never sees.
+  the caller never sees. `$g->perl_read_now(END, N)` and `$g->perl_write_now(END, BYTES)` (post-0.14, for
+  [X89](pspawn-known-issues.md#my-x89)) read or write at once what the end has or takes now, as the loop's turn would,
+  and are no nodes: nothing while a read (or write) of Perl's own is still queued, so that nothing overtakes it; on
+  POSIX only.
 - **Handlers.** A handler is a code ref, or `[NAME, DATA…]` with NAME a fully qualified sub name, whose module is
   loaded at first use (the user's choice for parse trees, 2026-11-01 16:08, applied here too). When the process ends,
   `NAME->(GRAPH, NODE, WAIT_STATUS, DATA…)` runs from the queue. It may start new processes (each with its own
@@ -475,7 +478,7 @@ what system1 gives a child there:
 
 ### <a id="my-the-test-records"></a>The test records
 
-- **Checked again** (2026-11-17, post-0.12), and recorded: [`t/flavors.pl`](../t/flavors.pl) and
+- **Recorded** (the approaches: 0.15; the matrices: 0.14): [`t/flavors.pl`](../t/flavors.pl) and
   [`t/missing-matrix.pl`](../t/missing-matrix.pl), run with `-o` at each release, record only what did not pass, so a
   record of just its header means every one passed. All pass:
   - on Linux, the four approaches ([`test-results/linux-flavors.txt`](test-results/linux-flavors.txt)) and the matrix's 23
@@ -488,32 +491,34 @@ what system1 gives a child there:
   [`t/flavors-compare.pl`](../t/flavors-compare.pl) puts the flavors side by side
   ([`test-results/linux-flavors-by-test.txt`](test-results/linux-flavors-by-test.txt),
   [`test-results/wine-flavors-by-test.txt`](test-results/wine-flavors-by-test.txt); the test files only). No test
-  failed in any flavor. Both are of 2026-11-26 (0.14); under Wine the seven Windows test files, `t/options.t` among them.
+  failed in any flavor. Both are of 2026-12-07 (0.15); under Wine the seven Windows test files, `t/options.t` among them.
 
   | Flavor | Linux: ok | Linux: skipped | Wine: ok | Wine: skipped | Wine: TODO failing |
   |---|---|---|---|---|---|
-  | as built | 330 | 4 | 219 | 25 | 0 |
-  | the redirections only | 318 | 16 | 219 | 25 | 0 |
-  | fork | 316 | 18 | – | – | – |
-  | system1 | 306 | 28 | 214 | 29 | 5 |
+  | as built | 883 | 20 | 300 | 33 | 0 |
+  | the redirections only | 866 | 37 | 300 | 33 | 0 |
+  | fork | 856 | 47 | – | – | – |
+  | system1 | 846 | 57 | 295 | 37 | 5 |
 
-  - On Linux no TODO test applies, and each flavor has 334 tests. 4 are skipped in every flavor (3 are for Windows; 1
-    is not for root). fork skips `pgroup => 0` and `setsid` (2 tests; refused: the child does nothing between fork
-    and exec, F1 in [`TODO`](../TODO.md)), and the 12 tests of `closefrom` taken as missing, which need a posix_spawn
-    that does `dup2`, `close` and `open` itself: 4+2+12=18. system1 skips those 14 and `sigignore`, `rlimit`, `nice`
-    (10 tests; also refused: their wrappers in C, M1, are around `posix_spawn` and fork only): 4+14+10=28. The approach
-    with the redirections only, which marks every other setting missing, skips `pgroup => 0`, `setsid` and those 10:
-    4+2+10=16; the 12 tests of `closefrom` run there.
+  - On Linux no TODO test applies, and each flavor has 903 tests (7 test files more are skipped whole: for Windows,
+    or for a release or a root run). 20 are skipped in every flavor: 13 need a locale that this machine lacks, 3 are
+    for Windows, 3 check commits of the repository the work was done in before 2026-11-28, which is not public, and 1
+    is not for root. The redirections only, which marks every other setting missing, skips also `sigignore` 4,
+    `nice` 4, `rlimit` 2, `setsid` 1, `pgroup => 0` 1 and the 5 tests of `pidfd` (pidfd_spawn): 20+17=37. fork skips
+    `setsid`, `pgroup => 0` (refused: the child does nothing between fork and exec, F1 in [`TODO`](../TODO.md)), the
+    5 of `pidfd`, the 12 of `closefrom` taken as missing, which need a posix_spawn that does `dup2`, `close` and
+    `open` itself, and the 8 examples of the modules' SYNOPSIS, which need posix_spawn: 20+1+1+5+12+8=47. system1
+    skips those and `sigignore`, `nice`, `rlimit` (10 tests; also refused: their wrappers in C, M1, are around
+    `posix_spawn` and fork only): 47+10=57.
   - Under Wine, system1's 5 TODO failures all come from Perl's own spawn: exact argv and a batch file
     ([`t/windows.t`](../t/windows.t)), and three lines of [`t/portable.t`](../t/portable.t) with `"` in an argument of
-    `sh` ([`perl-win32-system-bugs.md`](perl-win32-system-bugs.md), 1). Its skips: `kill_with_parent` (no job) and
-    `new_group` (always a new group). Its other differing tests: fd 3 is unsupported, and at most 60 children ran at
-    once there (Perl's table has 64 places; the other 4 under Wine: not traced). The flavors do not run the same
-    tests (some exist in one flavor only), so their sums differ: 244, 244 and 248 under Wine.
+    `sh` ([`perl-win32-system-bugs.md`](perl-win32-system-bugs.md), 1). Its skips beyond the others' 33:
+    `kill_with_parent` (no job) and `new_group` (always a new group), 2 each. Its other differing tests: fd 3 is
+    unsupported, and at most 60 children ran at once there (Perl's table has 64 places; the other 4 under Wine: not
+    traced). The flavors do not run the same tests (some exist in one flavor only), so their sums differ: 333, 333
+    and 337 under Wine.
 - **Under Wine** the tests must run with Windows' own standard handles (`cmd /c "perl t\windows.t > out.txt"`): Wine's
-  handles for a Linux stdout cannot be fdopened (EINVAL), which Run's saving of fd 1 needs. The earlier counts
-  (2026-11-14: 179, 179 and 181 under Wine, 156 per approach on Linux; post-0.08: the suite through Run, and
-  [`t/windows.t`](../t/windows.t) through both primitives) are in [`Changes`](../Changes). OS/2 and VMS are not tested.
+  handles for a Linux stdout cannot be fdopened (EINVAL), which Run's saving of fd 1 needs. OS/2 and VMS are not tested.
 
 ### <a id="my-the-windows-primitive"></a>The Windows primitive
 
@@ -771,3 +776,54 @@ entries under Wine, 23 on Linux.
 
 - **Testing on Linux "as on Windows":** done: `PROC_SPAWNER_MISSING` and [`t/missing-matrix.pl`](../t/missing-matrix.pl)'s
   entry with the Windows column's gaps (above).
+
+## <a id="my-section-9"></a>9. Threads: what starting a child, and running a snippet, change in Perl's process
+
+(Until 0.14 a section of [`README.md`](../README.md#my-threads), which now has a summary of it.)
+
+The modules can be used in a program with several threads, as long as the other threads do not rely, at those moments, on the parts of the process's state that a start or a run changes for a while. This section says which parts those are, when, and for how long, so that the damage can be kept local. None of it has been tested with threads: the tests use one thread.
+
+**Starting a child.** A child is started by one call of the *primitive*: posix_spawn, fork and exec, or Perl's own `system 1, LIST` (on Windows, `CreateProcessW` inside [`win_spawn.h`](../win_spawn.h)); which one depends on the approach ([the four approaches](../README.md#my-the-approaches)). At run time, `$Proc::Spawner::PRIMITIVE` says which primitive is used (`posix_spawn`, `fork` or `system1`), and the keys of `%Proc::Spawner::MISSING` are the settings it lacks. Each setting asked of the child is made in one of three ways:
+
+- **C**, by the call: it is given to the primitive, which applies it to the new process. Nothing of Perl's process changes (but for the two exceptions named below: note 2, and Windows' handles).
+- **A**, around the call: Perl's own process is changed just before the call, so that the child inherits the change, and put back just after it. For that moment every thread sees the change (but where the state belongs to each thread: notes 4 and 6); two threads doing this at once could each put back what the other changed.
+- **R**, refused: no child is started, and the call fails: `start` returns undef, and `spawn` the empty list, with `$!` set to `ENOTSUP`. A caller can have a refused setting dropped instead, setting by setting: `unsupported => { NAME => 'drop' }` given to `start` for one call, or, for every call, `$Proc::Spawner::UNSUPPORTED{NAME} = 'drop'` (its key `'*'` covers the settings not named; the default is `'*' => 'fail'`). The child is then started without that setting.
+
+Two letters in a cell (`CA`, `CR`, `AR`) mean that which way is taken depends on the C library or on the value (the notes). On POSIX:
+
+| Setting of the child | 1: posix_spawn as built | 2: posix_spawn, redirections only | 3: fork and exec | 4: system1, through Run |
+|---|---|---|---|---|
+| descriptors: `dup2`, `close`, `open` | C | C | A | A¹ |
+| `closefrom` | C² | C² | A | A¹ |
+| directory: `chdir`, `fchdir` | CA³ | A | A | A |
+| signal mask: `sigmask` | C | A⁴ | A⁴ | A⁴ |
+| `sigdefault` (an ignored signal back to its default) | C | A | A | A |
+| `pgroup => PGID` (joining a group that exists) | C | A | A | A |
+| `resetids` (the effective ids set to the real ones) | C | A | A | A |
+| `pgroup => 0` (a new group), `sched` (a scheduling policy) | C | R⁵ | R⁵ | R⁵ |
+| `setsid`, `tcsetpgrp`, `cgroup` | CR³ | R⁵ | R⁵ | R⁵ |
+| `umask` | A | A | A | A |
+| `sigignore`, `rlimit`, `nice` | AR⁶ | R⁷ | AR⁶ | R⁷ |
+
+What A changes in Perl's process, by row (the two rows of descriptors alike): its descriptors are arranged as the child should have them (a descriptor to be closed gets close-on-exec) and put back; it changes directory and comes back; its signal mask; the action of an ignored signal; its process group; its effective user and group ids; its umask; its ignored signals, resource limits and nice value. While its descriptors, directory, signal actions, group or ids are changed, the calling thread blocks every signal, so that no signal handler of Perl's in that thread sees the change (signals delivered to other threads are not blocked). `search` (a lookup in `PATH`) and `pidfd` change nothing of Perl's process at any approach: the lookup is done in Perl before the call, the pidfd opened after it.
+
+¹ Run makes them around Perl's own spawn, and puts Perl's descriptors back.
+² Where the C library lacks `closefrom` (glibc before 2.34, musl), and always at approach 2, it is given to the call as a `close` of each descriptor the child would have from that number up: a descriptor that another thread opens meanwhile stays open in the child.
+³ C where the C library has the option (glibc: `chdir` and `fchdir` both since 2.29, `setsid` 2.26, `tcsetpgrp` 2.35, `cgroup` 2.39; [Dependencies](../README.md#my-dependencies)); otherwise A for the directory, R for the others.
+⁴ On Linux the signal mask belongs to each thread: only the calling thread's mask changes.
+⁵ Neither can be made around the call: a new session cannot be undone; a new group, and the terminal's foreground group, need the child's process ID, known only after the call; a scheduling policy and a cgroup cannot be put back reliably.
+⁶ A, made by the module's code in the C language right around the call; R where the change could not be put back: a hard limit lower than Perl's own without `CAP_SYS_RESOURCE`, a higher nice value unless `CAP_SYS_NICE` or `RLIMIT_NICE` allows lowering it back, a CPU limit Perl's process has used up, ignoring SIGCHLD. On Linux the nice value belongs to each thread; ignored signals and limits to the whole process.
+⁷ Approach 2 stands for a posix_spawn that does only the redirections, so it turns off the code of note 6; at approach 4, Run's spawn is called without that code.
+
+On Windows (no fork, so no approach 3), at approach 1 the descriptors, the directory, a new process group, and the nice value and limits (as the child's own priority class and job; a limit Windows has no counterpart for is R) are given to `CreateProcessW`: C. `closefrom` is part of the list of handles passed: C. `sigmask`, `sigdefault` and `resetids` need nothing there (a Windows child inherits no signal mask or signal actions, and Windows has no set-user-ID). One exception to C: the inheritable copies of the handles to be passed exist in Perl's process during the call, so a child that another thread starts at that moment with inherited handles could take them. The umask is A if asked for, as on POSIX (ShellSpawn does not ask for it on Windows); `setsid`, `tcsetpgrp`, `sched` and `cgroup` are R, and so is `sigignore`, except for SIGPIPE, and SIGINT in a new process group, which need nothing on Windows. At approach 2 the descriptors are as at approach 1, with the same exception. At approach 4 Run makes the descriptors around Perl's own spawn, and for every call Perl's descriptors from 3 up are made not inheritable and put back after it: A. The rest: [section 8](#my-section-8).
+
+**Running a snippet** (a shell command string given to `Proc::ShellSpawn`'s `run()`). ShellSpawn starts every program of a snippet with the snippet's umask (not on Windows), with the signals Perl ignores set back to their default (except those that were ignored already when ShellSpawn was loaded, those the snippet ignores itself, and SIGINT and SIGQUIT in a background job), and in the snippet's directory where it differs from Perl's: so on POSIX each start changes Perl's umask around the call, and, by the table, its signal actions and directory at approaches 2 to 4. Besides, at every approach:
+- while `run()` runs: SIGINT, SIGQUIT and SIGPIPE are ignored, and the snippet's traps are set in `%SIG`;
+- while a redirection's file is opened: Perl's umask is the snippet's;
+- on POSIX, while the event loop waits for children, and between `run()` calls while background jobs remain: the loop installs its own SIGCHLD handler in place of the program's. It waits only for its own children, each by its process ID.
+
+**So, with several threads:**
+- A start whose settings are all C (at approach 1: no `umask`, `sigignore`, `rlimit` or `nice`, and the C library has every option asked for) changes nothing of Perl's process (but for note 2, and Windows' handles), so such starts may be made in several threads at once.
+- Any other start, and every run of a snippet, should be made from one thread at a time: two at once could put back each other's changes. For the moment of such a start, the other threads should not use the parts of Perl's process that its A settings change: write to its descriptors, use its directory (a relative file name), create a file (the umask), rely on its signal mask or signal actions, its process group, its effective ids, its limits or its nice value, or start a child of their own.
+- While a snippet runs, the other threads cannot rely on Perl's actions for SIGINT, SIGQUIT and SIGPIPE, on `%SIG` (the snippet's traps), or, while a redirection's file is opened, on the umask; on POSIX, while the loop waits and while background jobs of a snippet remain, on SIGCHLD.
+- A design note: an explicit `fork()` could move all of this out of Perl's process: the settings into the child before its exec, and the shell's own state into a child that runs the snippet. The modules do neither: approach 3 forks, but does nothing in the child before its exec ([`TODO`, F1](../TODO.md#my-f1)).

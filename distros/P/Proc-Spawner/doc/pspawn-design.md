@@ -198,6 +198,8 @@ API) is `MODE[:SECONDS]`:
 - `none`: exit at once; a job's commands not yet started never start;
 - `:SECONDS` after a mode caps its wait (`all:30`).
 
+POSIX (XCU 2.9.3.1: with no further commands, "the shell shall not wait for the subshell to terminate before exiting"): `shell` departs only in timing (the exit waits until the last command of each job has started; the jobs' output is the same); `all` departs; `none`, and any mode once its `SECONDS` are up, depart: commands of a job not yet started never run ([`README.md`](../README.md#my-posix-conformance)).
+
 What remains unlike the shells: they exit at once and leave a copy of themselves to start the rest of a job. Without
 fork `Proc::ShellSpawn` cannot leave a copy of itself, so:
 

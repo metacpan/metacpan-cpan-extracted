@@ -199,7 +199,8 @@ $args{openaddr}   = $opt_openaddr if defined $opt_openaddr && length $opt_openad
 # database_bi.conf, then <model-dir>/geocode-cache).  With --dry-run nothing is
 # kept, the chain's cache included.
 if ($opt_dry_run) {
-	$args{cache} = {};
+	require CHI;
+	$args{cache} = CHI->new(driver => 'RawMemory', datastore => {});
 } else {
 	Mojo::File->new($model_dir)->make_path;
 	$args{model_dir} = $model_dir;

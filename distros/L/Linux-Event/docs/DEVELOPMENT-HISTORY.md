@@ -2,6 +2,16 @@
 
 This file preserves historical engineering decisions and the benchmark/optimization phase notes that previously occupied the project README. It is not public API documentation; current contracts are in module POD and the design guides.
 
+## 0.122 plain socket SIGPIPE (2026-12-07)
+
+PXDE::Service could terminate with SIGPIPE when a panel disconnected
+while the service was writing a reply. [PR #46](https://github.com/haxmeister/perl-linux-event/pull/46)
+uses MSG_NOSIGNAL for immediate and queued plain socket writes. EPIPE
+follows the existing Stream error path. Non-socket writes, signal
+settings, public API and transport ABI remain unchanged. The original
+patch passed the Perl matrix, distribution, performance, sanitizer and
+sendfile checks, and the service regression and desktop tests.
+
 ## 0.121 child signal mask (2026-12-06)
 
 PXDE::Session showed that a child can inherit blocked shutdown signals from

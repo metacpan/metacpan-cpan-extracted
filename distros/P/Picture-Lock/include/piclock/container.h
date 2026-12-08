@@ -21,6 +21,9 @@
 #include "piclock/archive.h"
 #include "piclock/keys.h"
 
+/* The most bytes of the name that one file keeps. */
+#define PICLOCK_NAME_MAX PICLOCK_TREE_NAME_MAX
+
 /* Which name a refusal is about. */
 enum {
     PICLOCK_AT_NOTHING = 0,
@@ -66,6 +69,12 @@ typedef struct {
     /* An unlock: how many times this system's clock cannot hold, each set
      * to the nearest it can. */
     uint64_t times;
+    /* The name one file kept, where it kept one: named is 1, and name is
+     * name_len bytes with a zero byte after them. into is 1 where an unlock
+     * made the file under that name, or was about to. */
+    int      named, into;
+    size_t   name_len;
+    uint8_t  name[PICLOCK_NAME_MAX + 1];
 } piclock_report;
 
 /* note is told everything archive.h and the list above tell. remove is 1 to
@@ -183,20 +192,47 @@ int piclock_rekey(const char *file, const piclock_secret *old_secret, uint32_t l
  * are the nine, 0 to 0777, as they are for a file in a tree: a setuid,
  * setgid or sticky bit is not kept, and a file that says it has one is
  * refused, since whoever unlocks it would be making a file with that bit
- * whose bytes somebody else chose. Its name is not kept, as a directory's
- * own name is not.
+ * whose bytes somebody else chose.
+ *
+ * One file keeps its name, and the flags of the front then say so: after
+ * the sixteen bytes come two that say how long the name is, low byte first,
+ * the name, and then the file's bytes. A name is 1 to PICLOCK_NAME_MAX
+ * bytes, none of them a zero byte or a /, and is neither . nor .., and a
+ * file whose name says otherwise is refused. It is the last part of the
+ * path the file was locked by, or the name the caller gave for it. A file
+ * locked with no name is the sixteen bytes and its own, as it always was. A
+ * directory's own name is not kept.
  *
  * A locked file may be read from a path, or from memory: from is the path,
  * or NULL, and then locked and locked_len are the bytes. */
 
 /* What is to be locked. path is the directory or the file. bytes and len
- * are the bytes, which may be none. */
+ * are the bytes, which may be none. One file keeps the last part of its
+ * path as its name, or name where that is given, name_len bytes of it. With
+ * nameless 1 it keeps none. */
 typedef struct {
     int            holds;
     const char    *path;
     const uint8_t *bytes;
     size_t         len;
+    const uint8_t *name;
+    size_t         name_len;
+    int            nameless;
 } piclock_what;
+
+/* 1 for a name that one file may keep: 1 to PICLOCK_NAME_MAX bytes, none of
+ * them a zero byte or a /, and neither . nor ... */
+int piclock_name_fits(const uint8_t *name, size_t len);
+
+/* The last part of a path, which is the name a file locked by that path
+ * keeps: what follows its last /, and on Windows its last \ or colon. */
+const char *piclock_name_of(const char *path, size_t *len);
+
+/* A name as a path: in a directory, and beside a file, which is in the
+ * directory that file is in. Each is the caller's to give to piclock_free,
+ * and NULL where there is no memory for it. */
+char *piclock_path_under(const char *directory, const uint8_t *name, size_t len);
+char *piclock_path_beside(const char *file, const uint8_t *name, size_t len);
 
 /* The most bytes that are locked from memory or handed back to it. */
 #define PICLOCK_BYTES_MAX (UINT64_C(64) << 20)
@@ -218,6 +254,10 @@ typedef struct {
  *
  * One file is read once. If it is not, when the last of it has been read,
  * as long as it was and as lately changed, the answer is PICLOCK_E_CHANGED.
+ * A name that is given for it and may not be kept is PICLOCK_E_ARGUMENT
+ * before anything is looked at, and the last part of its path, where that
+ * may not be kept, is PICLOCK_E_ARGUMENT once the file has been opened.
+ * report->named and report->name say what was kept.
  * Refuses as piclock_front_make, piclock_tree_write and the system do, and
  * with PICLOCK_E_EXISTS, PICLOCK_E_VERIFY, and PICLOCK_E_MEMORY for bytes
  * over PICLOCK_BYTES_MAX. */
@@ -233,6 +273,17 @@ int piclock_lock_set(const piclock_what *what, const char *to, const piclock_set
  * and to NULL, they are handed back in *bytes, the caller's to wipe and to
  * give to piclock_free. Bytes written to a path make a file for its owner
  * alone.
+ *
+ * ONE FILE THAT KEEPS ITS NAME may be given a directory that is there as
+ * to, and is then made in it under its own name: report->into is 1, and
+ * piclock_path_under(to, report->name, report->name_len) is the path.
+ * Neither that path nor that path with .partial after it may be there, and
+ * both are looked for once the name has been read out of the file, which is
+ * after the derivation and before anything is made. Where to is not there
+ * the file is made as to, whatever its name. A directory that is there is
+ * PICLOCK_E_EXISTS for everything else, as any name that is taken is. On
+ * Windows a name that system cannot hold is PICLOCK_E_NAME, told by the
+ * name, as it is for a name in a directory.
  *
  * Where the file has its pictures inside, offer->inside is 1 and each
  * picture of the offer brings its clicks and nothing else. They may then
@@ -250,9 +301,19 @@ int piclock_unlock_set(const char *from, const uint8_t *locked, size_t locked_le
                        piclock_tree_note note, void *note_ctx,
                        uint8_t **bytes, size_t *len, piclock_report *report);
 
+/* A locked file at a path, which holds one file that keeps its name, into
+ * that file beside it: in the directory the locked file is in, under its
+ * own name. piclock_path_beside(from, report->name, report->name_len) is
+ * the path, and report->into is 1. A locked file that holds anything else,
+ * or one file with no name, is PICLOCK_E_HOLDS before anything is derived.
+ * In everything else it is piclock_unlock_set. */
+int piclock_unlock_beside(const char *from, const piclock_set *offer, const piclock_limits *limits,
+                          piclock_tree_note note, void *note_ctx, piclock_report *report);
+
 /* Reads a locked file whole and writes nothing, as piclock_verify does.
  * events is told the entries of a directory. For one file and for bytes
- * report->records is 1 and report->bytes how many there are. */
+ * report->records is 1 and report->bytes how many there are, and for one
+ * file report->named and report->name are the name it kept. */
 int piclock_verify_set(const char *from, const uint8_t *locked, size_t locked_len,
                        const piclock_set *offer, const piclock_limits *limits,
                        const piclock_tree_events *events, void *ctx, piclock_report *report);

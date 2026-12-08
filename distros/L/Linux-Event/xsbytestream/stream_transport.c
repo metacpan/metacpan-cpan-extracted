@@ -5,7 +5,8 @@
  * -------------------------
  * Stream owns buffering, framing, backpressure, and lifecycle semantics. A
  * transport owns the mechanical byte movement beneath them. The plain-fd
- * provider below preserves the original read/write/writev behavior. The TLS
+ * provider below uses signal-safe socket writes and ordinary non-socket
+ * read/write/writev behavior. The TLS
  * extension supplies the same operations without teaching the parser, queue,
  * or XSLoop about encryption policy.
  */
@@ -44,6 +45,30 @@ les_plain_read(void *context, void *buffer, size_t length)
         LES_TRANSPORT_WANT_READ);
 }
 
+/* Suppress SIGPIPE only for socket writes. Keep generic handles on the
+ * existing write/writev path and do not change signal masks or dispositions. */
+static inline ssize_t
+les_plain_write_bytes(const les_plain_transport_t *plain,
+    const void *buffer, size_t length)
+{
+    if (plain->write_is_socket)
+        return send(plain->write_fd, buffer, length, MSG_NOSIGNAL);
+    return write(plain->write_fd, buffer, length);
+}
+
+static inline ssize_t
+les_plain_write_vectors(const les_plain_transport_t *plain,
+    const struct iovec *vectors, int count)
+{
+    if (plain->write_is_socket) {
+        struct msghdr message = { 0 };
+        message.msg_iov = (struct iovec *)vectors;
+        message.msg_iovlen = (size_t)count;
+        return sendmsg(plain->write_fd, &message, MSG_NOSIGNAL);
+    }
+    return writev(plain->write_fd, vectors, count);
+}
+
 static les_transport_result_t
 les_plain_write(void *context, const void *buffer, size_t length)
 {
@@ -52,7 +77,7 @@ les_plain_write(void *context, const void *buffer, size_t length)
         les_transport_result_t result = { 0, LES_TRANSPORT_ERROR, EBADF };
         return result;
     }
-    return les_plain_result(write(plain->write_fd, buffer, length),
+    return les_plain_result(les_plain_write_bytes(plain, buffer, length),
         LES_TRANSPORT_WANT_WRITE);
 }
 
@@ -64,7 +89,7 @@ les_plain_writev(void *context, const struct iovec *vectors, int count)
         les_transport_result_t result = { 0, LES_TRANSPORT_ERROR, EBADF };
         return result;
     }
-    return les_plain_result(writev(plain->write_fd, vectors, count),
+    return les_plain_result(les_plain_write_vectors(plain, vectors, count),
         LES_TRANSPORT_WANT_WRITE);
 }
 
@@ -153,7 +178,7 @@ les_transport_result_t
 les_transport_write(les_xsstate_t *st, const void *buffer, size_t length)
 {
     if (st->transport_ops == &les_plain_transport_ops)
-        return les_plain_result(write(st->write_fd, buffer, length),
+        return les_plain_result(les_plain_write_bytes(&st->plain_transport, buffer, length),
             LES_TRANSPORT_WANT_WRITE);
     return st->transport_ops->write_bytes(
         st->transport_context, buffer, length);
@@ -163,7 +188,7 @@ les_transport_result_t
 les_transport_writev(les_xsstate_t *st, const struct iovec *vectors, int count)
 {
     if (st->transport_ops == &les_plain_transport_ops)
-        return les_plain_result(writev(st->write_fd, vectors, count),
+        return les_plain_result(les_plain_write_vectors(&st->plain_transport, vectors, count),
             LES_TRANSPORT_WANT_WRITE);
     return st->transport_ops->write_vectors(
         st->transport_context, vectors, count);

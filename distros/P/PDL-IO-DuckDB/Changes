@@ -1,4 +1,7 @@
 Revision history for PDL-IO-DuckDB
 
+0.014  2026-12-07
+        - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
+
 0.011    2026-11-24
     - Initial release: DuckDB C API (duckdb.h) vectorized SQL/DataFrame bindings for PDL.

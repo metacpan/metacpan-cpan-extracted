@@ -132,6 +132,19 @@ if (Picture::Lock::_container_supported()) {
     Picture::Lock->lock(file => "$dir/a.png", to => $baked_file, image_bytes => $png, clicks => $eight, bake => 1);
 }
 my $copy_baked = sub { $copied->($baked_file) };
+# One file that keeps its name is unlocked beside its locked file, so each
+# call is given a copy of the locked file in a directory of its own.
+my $beside = sub {
+    my $room = "$dir/room" . ++$named;
+    mkdir $room or die "cannot make $room: $!";
+    my $path = "$room/kept.piclock";
+    open my $in, '<:raw', $baked_file or return $path;
+    open my $out, '>:raw', $path or die "cannot write $path: $!";
+    local $/;
+    print {$out} scalar <$in>;
+    close $out;
+    return $path;
+};
 my $info   = sub {
     my $said = Picture::Lock::info(@_);
     return join ' ', map { my $of = $said->{$_}; "$_ " . (ref $of ? join('+', map { join '/', map { $_ // '' } @$_{qw(clicks radius length)} } @$of) : $of) } sort keys %$said;
@@ -261,6 +274,10 @@ my @calls = (
         'Picture::Lock', data => 'what is held', pictures => \@set, passphrase => 'a passphrase' ],
     [ 'Picture::Lock::lock',                   sub { Picture::Lock::_random_fails(0); my $made = Picture::Lock::lock(@_); "$made->{records} $made->{bytes}" },
         'Picture::Lock', file => "$dir/a.png", to => $new, image => "$dir/a.png", clicks => $eight, bake => 1 ],
+    [ 'Picture::Lock::lock',                   sub { Picture::Lock::_random_fails(0); my $made = Picture::Lock::lock(@_); "$made->{records} $made->{bytes} $made->{name}" },
+        'Picture::Lock', file => "$dir/a.png", to => $new, name => 'another name.png', image => "$dir/a.png", clicks => $eight, bake => 1 ],
+    [ 'Picture::Lock::unlock',                 sub { my $made = Picture::Lock::unlock(@_); "$made->{records} $made->{bytes} $made->{holds} $made->{name}" },
+        'Picture::Lock', from => $beside, clicks => $eight ],
     [ 'Picture::Lock::unlock',                 \&Picture::Lock::unlock, 'Picture::Lock', locked => $baked, clicks => $eight ],
     [ 'Picture::Lock::unlock',                 sub { my $made = Picture::Lock::unlock(@_); "$made->{records} $made->{bytes} $made->{holds}" },
         'Picture::Lock', from => $baked_file, to => $new, pictures => [ { clicks => $eight } ] ],
@@ -316,7 +333,7 @@ my %apart = map { $_ => 1 } qw(
         }
     }
     is_deeply(\@missed, [], 'every function of the engine is in the list below, or is set apart with a reason');
-    cmp_ok(scalar @calls, '>=', 82, 'and the list is the size it was');
+    cmp_ok(scalar @calls, '>=', 84, 'and the list is the size it was');
 }
 
 # A code reference among the arguments makes a fresh value for each call.

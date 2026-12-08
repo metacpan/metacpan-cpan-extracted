@@ -1,5 +1,47 @@
 Revision history for Database-Abstraction
 
+0.58	Mon Dec  7 09:13:53 PM EST 2026
+	[ Enhancements ]
+	- selectall_arrayref and selectall_array now collect the rows of a SQL
+	  query with $sth->fetchall_arrayref({}) instead of a fetchrow_hashref
+	  loop.  DBI binds the columns once and copies every row in C, which
+	  took about 100 ms rather than 180 ms for 46,094 rows here.  Callers
+	  see no difference: the same hashrefs with the same column names in
+	  the same order, selectall_arrayref still returns undef when nothing
+	  matches, and selectall_array in scalar context still fetches only the
+	  first row.
+	- Objects that open the same dsn, with the same username and password,
+	  now share one DBI connection, and so do objects that pick the same
+	  SQLite file.  A caller with one object per table dials once and
+	  applies the SQLite PRAGMAs once.  The connection is closed when the
+	  last object using it is destroyed, so an object that is opened,
+	  queried and dropped still releases it.  Measured here: 100 table
+	  objects on one SQLite file made 100 connections and spent 43.9 ms in
+	  their first queries; they now make 1 connection and spend 9.4 ms.
+	[ Bug Fixes ]
+	- each_row now prepares its statement uncached.  It streams rows through
+	  a handle that stays active while the callback runs; a query for the
+	  same SQL through prepare_cached was handed that live handle, finished
+	  it and ended the iteration after one row.  This could happen when the
+	  callback queried the same object, and sharing connections between
+	  objects made it happen across objects as well.
+	- Don't fixate trivial results
+	- AUTOLOAD with distinct, or in scalar context, on a CSV file small
+	  enough to be read into memory (max_slurp_size), used only one of
+	  its criteria, chosen by hash order, and returned only the first
+	  matching value.  So $places->xref({ distinct => 1, town =>
+	  'Hampstead', state => 'London' }) could return one person in Kent.
+	  Every criterion is now used, as the SQL path does: list context
+	  gives the distinct defined values of every matching row, ordered as
+	  ORDER BY orders them, and scalar context gives the first matching
+	  row's value, even when it is 0.  undef as a criterion now matches
+	  NULL rather than warning, and a no_entry table with no criteria now
+	  returns its values rather than nothing.  t/autoload_slurp.t runs each
+	  query on the same file both ways.
+	- _open() read a max_slurp_size it was given with ||, so 0 meant the
+	  default.  Nothing passes it one, and 0 given to new() or init()
+	  always worked.
+
 0.57	Mon Nov 16 01:19:14 PM EST 2026
 	[ Bug Fixes ]
 	- An XML document with several top-level elements (a DMARC report:

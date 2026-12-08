@@ -41,6 +41,16 @@ sub reason {
     return "$!";
 }
 
+# A picture as one string, whatever is in it: a hash by its names in their
+# order, a list by its things in theirs, and bytes as they are spelt in hex.
+sub flat {
+    my ($thing) = @_;
+    return 'undef' unless defined $thing;
+    return '[' . join(',', map { flat($_) } @$thing) . ']' if ref $thing eq 'ARRAY';
+    return '{' . join(',', map { "$_=" . flat($thing->{$_}) } sort keys %$thing) . '}' if ref $thing eq 'HASH';
+    return unpack 'H*', $thing;
+}
+
 # What decode_file says: 'drawn' and the picture, 'undef', or its last words.
 sub answered {
     my @given = @_;
@@ -161,7 +171,8 @@ SKIP: {
 # A file is read 64 KiB at a time into room that grows. Comments put in
 # before a JPEG's picture change no pixel of it, so the same picture can be
 # made any length: one byte short of a piece, exactly one, one over, and the
-# same round the two sizes the room next grows to.
+# same round the two sizes the room next grows to. The comments are read
+# too, as what the file says beside its pixels, and each of them is found.
 {
     # $bytes with comments added to make it exactly $length long.
     my $padded = sub {
@@ -188,8 +199,9 @@ SKIP: {
             my $from_bytes = decode($bytes);
             push @wrong, "$length bytes: " . (ref $from_file ? 'another picture' : $from_file)
                 unless ref $from_file eq 'HASH' && ref $from_bytes eq 'HASH'
-                    && join("\0", map { $from_file->{$_} } sort keys %$from_file) eq join("\0", map { $drawn->{$_} } sort keys %$drawn)
-                    && join("\0", map { $from_bytes->{$_} } sort keys %$from_bytes) eq join("\0", map { $drawn->{$_} } sort keys %$drawn);
+                    && flat($from_file) eq flat($from_bytes)
+                    && flat({ %$from_bytes, meta => $drawn->{meta} }) eq flat($drawn)
+                    && @{ $from_bytes->{meta}{text} || [] } == (() = $bytes =~ /\xFF\xFE..c/sg);
             unlink $path;
         }
     }

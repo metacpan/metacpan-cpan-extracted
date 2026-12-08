@@ -1,59 +1,74 @@
 # PDL::ML::Token::Tokenisers
 
-Pure-Perl BPE tokenizer and HuggingFace `tokenizer.json` loader for [PDL](https://pdl.perl.org/), encoding text directly into 1-D `long` PDL token-ID ndarrays.
+BPE, WordPiece, and Unigram tokenization for PDL::ML.
+
+## Prerequisites
+
+- **Perl 5.16+**
+- **`PDL`** (>= 2.080)
+
+### OS Package Quick-Start
+
+#### Debian / Ubuntu (`apt`)
+```bash
+sudo apt-get update
+sudo apt-get install -y perl cpanminus make pdl
+```
+
+#### RHEL / Rocky Linux / Fedora (`dnf`)
+```bash
+sudo dnf install -y dnf-plugins-core epel-release
+sudo dnf config-manager --set-enabled crb 2>/dev/null || true
+sudo dnf install --enablerepo=epel -y perl perl-core perl-App-cpanminus perl-LWP-Protocol-https make gcc perl-PDL
+```
+
+#### macOS (`brew`)
+Install Xcode Command Line Tools (`xcode-select --install`), then:
+```bash
+brew install perl cpanm
+```
+
+#### Windows (`choco`)
+```cmd
+choco install strawberryperl
+```
 
 ## Installation
 
+### From CPAN
 ```bash
-cpanm .
+cpanm PDL::ML::Token::Tokenisers
 ```
 
-Or via ExtUtils::MakeMaker:
-
+### From Source
+From the `PDL/PDL-ML-Token-Tokenisers/` directory:
 ```bash
+cpanm --installdeps .
 perl Makefile.PL
 make
 make test
-make install
+sudo make install
 ```
+*(On Windows with Strawberry Perl use `gmake`.)*
 
-## Quickstart
+## Usage
 
 ```perl
-use strict;
-use warnings;
-use PDL;
 use PDL::ML::Token::Tokenisers;
-
-my $tok = PDL::ML::Token::Tokenisers->new(
-    vocab => {
-        '<unk>' => 0,
-        'h'     => 1,
-        'e'     => 2,
-        'l'     => 3,
-        'o'     => 4,
-        'he'    => 5,
-        'll'    => 6,
-        'hell'  => 7,
-        'hello' => 8,
-        'world' => 9,
-    },
-    merges => [ 'h e', 'l l', 'he ll', 'hell o' ],
-);
-
-my $ids = $tok->encode('hello world');
-my $txt = $tok->decode($ids);
-print 'IDs: ', $ids, ' | Decoded: ', $txt, "\n";
-
-# Or load a HuggingFace tokenizer.json directly:
-# my $hf = PDL::ML::Token::Tokenisers->from_file('tokenizer.json');
 ```
 
-## Documentation & Examples
+Run `perldoc PDL::ML::Token::Tokenisers` for full API documentation and examples.
 
-- Runnable tutorial: `perl examples/quickstart.pl` (see [`examples/quickstart.pl`](examples/quickstart.pl))
-- Full POD documentation: `perldoc PDL::ML::Token::Tokenisers` (or [`lib/PDL/ML/Token/Tokenisers.pm`](lib/PDL/ML/Token/Tokenisers.pm))
+## Documentation & Support
+
+- **Perldoc:** `perldoc PDL::ML::Token::Tokenisers`
+- **MetaCPAN:** <https://metacpan.org/release/PDL-ML-Token-Tokenisers>
+- **Issues:** <https://github.com/PDLPorters/PDL-ML-Token-Tokenisers/issues>
 
 ## License
 
-Copyright 2026 Google LLC. Licensed under the the same terms as Perl itself.
+Copyright 2026 C.J. Collier and contributors.
+
+This library is free software; you can redistribute it and/or modify it under
+the same terms as Perl itself (the Artistic License 1.0 or the GNU General
+Public License version 1 or later).

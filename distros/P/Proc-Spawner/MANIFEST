@@ -46,6 +46,7 @@ doc/large-subset/tools/large-subset-envs.pl
 doc/large-subset/tools/large-subset-extract.pl
 doc/large-subset/tools/large-subset-features.pl
 doc/large-subset/tools/large-subset-ids.pl
+doc/large-subset/tools/large-subset-isolated.sh
 doc/large-subset/tools/large-subset-match-calls.jsonl
 doc/large-subset/tools/large-subset-match-known.tsv
 doc/large-subset/tools/large-subset-match.tsv
@@ -140,6 +141,7 @@ t/batteries/t1.txt
 t/batteries/t2.txt
 t/batteries/t3.txt
 t/between.t
+t/blocks.t
 t/dash-known.txt
 t/dash.t
 t/docs-sync.t
@@ -161,11 +163,18 @@ t/parser/shell-subset-corpus-tests.pl
 t/parser/shell-subset-tests.pl
 t/parser/shellsubset-small-compare.pl
 t/parsers.t
+t/pod.t
 t/portable.t
+t/posix-builtins.t
+t/posix-large.t
+t/posix-programs.t
+t/posix-shellspawn.t
 t/programs.t
 t/programs.txt
 t/recorder.t
 t/records.t
+t/reports.t
+t/runreport.t
 t/sgraph/ex1.sg
 t/sgraph/ex2.sg
 t/sgraph/ex3.sg
@@ -175,6 +184,7 @@ t/sgraph/ex6.sg
 t/sgraph/graph2dot.pl
 t/sgraph/reporter
 t/sgraph/run-graph.pl
+t/runner.t
 t/spawner.t
 t/stress.t
 t/try.pl

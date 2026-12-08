@@ -1505,6 +1505,7 @@ static const char *holds_word(int holds)
 #define SET_RADIUS_WORDS "%s: the radius is one of 0, 1, 4, 13, 40, 121, 364, 1093, 3280, 9841 and 29524, and sixteen cells of it must fit along the longer side of the image"
 #define SET_INSIDE_WORDS "%s: a picture that goes inside is 1 byte to 32 MiB, and all of them together are at most 64 MiB"
 #define SET_COUNT_WORDS  "%s: a list of pictures takes at least 4 clicks in all, and each picture 1 to 16"
+#define SET_NAME_WORDS   "%s: the name kept for a file is 1 to 255 bytes with no / and no zero byte in it, and is neither . nor .."
 
 /* lock, for what is not a directory locked with one picture that stays
  * outside: one file, bytes, a list of pictures, pictures inside. slot is in
@@ -1521,14 +1522,16 @@ static SV *lock_general(pTHX_ const char *door, SV **slot)
     HV *said;
     const char *to = NULL;
     uint8_t *locked = NULL;
-    size_t locked_len = 0, i;
-    STRLEN len = 0;
+    size_t locked_len = 0, i, last = 0;
+    STRLEN len = 0, name_len = 0;
     int code, why, taking;
 
     if ((slot[0] != NULL) + (slot[14] != NULL) + (slot[15] != NULL) != 1)
         croak("%s takes one of directory, file and data", door);
     if (!slot[1] && !slot[15])
         croak("%s needs to", door);
+    if (slot[18] && !slot[14])
+        croak("%s: name is for a file", door);
     taking = slot[13] && SvTRUE(slot[13]);
     if (taking && !slot[0])
         croak("%s: remove is for a directory", door);
@@ -1557,6 +1560,15 @@ static SV *lock_general(pTHX_ const char *door, SV **slot)
         to = path_at(aTHX_ slot[1]);
     if ((!slot[15] && !what.path) || (slot[1] && !to))
         croak("%s: a path may not hold a zero byte", door);
+    /* A file keeps the last part of its path as its name, or the name it
+     * is given here. The empty name is no name, and it then keeps none. */
+    if (slot[18]) {
+        what.name     = bytes_at(aTHX_ slot[18], &name_len);
+        what.name_len = name_len;
+        what.nameless = name_len == 0;
+        if (name_len && !piclock_name_fits(what.name, what.name_len))
+            croak(SET_NAME_WORDS, door);
+    }
     wrong = set_at(aTHX_ door, s);
     if (wrong)
         croak("%" SVf, SVfARG(wrong));
@@ -1567,6 +1579,13 @@ static SV *lock_general(pTHX_ const char *door, SV **slot)
     code = piclock_lock_set(&what, to, &s->set, s->set.inside ? s->inside : NULL, &cost, NULL, &options,
                             to ? NULL : &locked, to ? NULL : &locked_len, &report);
     why  = errno;
+    if (code == PICLOCK_E_ARGUMENT && slot[14] && !slot[18]
+        && !piclock_name_fits((const uint8_t *)piclock_name_of(what.path, &last), last)) {
+        /* The file was read, and the last part of its path is no name that
+         * can be kept. */
+        piclock_notes_free(&notes);
+        croak(SET_NAME_WORDS, door);
+    }
     if (code == PICLOCK_E_ARGUMENT || code == PICLOCK_E_INSIDE || (code == PICLOCK_E_CLICK_COUNT && s->count > 1)) {
         piclock_notes_free(&notes);
         croak(code == PICLOCK_E_ARGUMENT ? SET_RADIUS_WORDS : code == PICLOCK_E_INSIDE ? SET_INSIDE_WORDS : SET_COUNT_WORDS, door);
@@ -1587,6 +1606,8 @@ static SV *lock_general(pTHX_ const char *door, SV **slot)
             (void)hv_stores(said, "removed", newSVnv((NV)report.removed));
             (void)hv_stores(said, "kept", newSVnv((NV)report.kept));
         }
+        if (report.named)
+            (void)hv_stores(said, "name", newSVpvn((const char *)report.name, report.name_len));
         (void)hv_stores(said, "told", notes_told(aTHX_ &notes));
         answer = newRV_noinc((SV *)said);
     }
@@ -1595,6 +1616,22 @@ static SV *lock_general(pTHX_ const char *door, SV **slot)
 }
 
 enum { DOOR_UNLOCK = 0, DOOR_VERIFY, DOOR_LIST };
+
+/* The path of a file that an unlock made under its own name, or was about
+ * to: in the directory it was given as to, or beside the locked file. A
+ * scalar of this call's own making, which outlasts a croak. */
+static SV *made_under(pTHX_ const char *from, const char *to, const piclock_report *report)
+{
+    char *path = to ? piclock_path_under(to, report->name, report->name_len)
+                    : piclock_path_beside(from, report->name, report->name_len);
+    SV *made;
+
+    if (!path)
+        croak("%s", piclock_error_message(PICLOCK_E_MEMORY));
+    made = sv_2mortal(newSVpv(path, 0));
+    piclock_free(path);
+    return made;
+}
 
 /* unlock, verify and list, whatever the file holds and whatever opens it. */
 static SV *opened_general(pTHX_ int which, SV **args, I32 items)
@@ -1605,14 +1642,14 @@ static SV *opened_general(pTHX_ int which, SV **args, I32 items)
         { "clicks", 0 }, { "passphrase", 1 }, { "pictures", 0 }, { "portable", 0 }
     };
     const char *door = which == DOOR_UNLOCK ? "unlock" : which == DOOR_VERIFY ? "verify" : "list";
-    SV *slot[12], *wrong, *answer;
+    SV *slot[12], *wrong, *answer, *under = NULL;
     offered_set *s;
     piclock_front_info info;
     piclock_report report;
     piclock_notes notes;
     piclock_carried found;
     piclock_portable *carried = NULL;
-    int portable;
+    int portable, beside = 0;
     const char *from = NULL, *to = NULL;
     const uint8_t *locked = NULL;
     uint8_t *bytes = NULL;
@@ -1651,11 +1688,19 @@ static SV *opened_general(pTHX_ int which, SV **args, I32 items)
     memset(&notes, 0, sizeof notes);
     piclock_carried_begin(&found);
     if (which == DOOR_UNLOCK) {
-        /* With nowhere to put it, what comes back is bytes, and a file that
-         * holds another thing is refused before anything is derived. */
-        s->set.holds = to ? PICLOCK_HOLDS_ANY : PICLOCK_HOLDS_BYTES;
-        code = piclock_unlock_set(from, locked, locked_len, to, &s->set, NULL, piclock_notes_note, &notes,
-                                  to ? NULL : &bytes, to ? NULL : &bytes_len, &report);
+        /* With nowhere to put it, one file that keeps its name is made
+         * under that name beside the locked file, which says to anyone that
+         * it is such a file. Of anything else what comes back is bytes, and
+         * a file that holds another thing is refused before anything is
+         * derived. */
+        beside = !to && from && piclock_info_set(from, NULL, 0, NULL, &info, NULL) == PICLOCK_OK
+              && info.holds == PICLOCK_HOLDS_FILE && info.named;
+        s->set.holds = to || beside ? PICLOCK_HOLDS_ANY : PICLOCK_HOLDS_BYTES;
+        if (beside)
+            code = piclock_unlock_beside(from, &s->set, NULL, piclock_notes_note, &notes, &report);
+        else
+            code = piclock_unlock_set(from, locked, locked_len, to, &s->set, NULL, piclock_notes_note, &notes,
+                                      to ? NULL : &bytes, to ? NULL : &bytes_len, &report);
     } else if (which == DOOR_LIST) {
         all  = (AV *)sv_2mortal((SV *)newAV());
         code = piclock_verify_set(from, locked, locked_len, &s->set, NULL, &entries_listed, all, &report);
@@ -1672,34 +1717,38 @@ static SV *opened_general(pTHX_ int which, SV **args, I32 items)
     if (carried) {
         if (code == PICLOCK_OK)
             code = piclock_portable_end(carried, NULL);
-        /* One file has no name in here, and a time. */
-        if (code == PICLOCK_OK && report.holds == PICLOCK_HOLDS_FILE && !piclock_time_small(report.seconds))
-            piclock_carried_note(&found, PICLOCK_PORTABLE_TIME, (const uint8_t *)"", 0, NULL, 0);
+        /* One file is in no tree: it has a time, and the name it kept. */
+        if (code == PICLOCK_OK && report.holds == PICLOCK_HOLDS_FILE)
+            code = piclock_portable_file(report.name, report.name_len, report.seconds, piclock_carried_note, &found);
         piclock_portable_free(carried);
         if (code != PICLOCK_OK)
             piclock_carried_free(&found);
     }
-    if (code == PICLOCK_E_HOLDS && which == DOOR_UNLOCK && !to) {
+    if (code == PICLOCK_E_HOLDS && which == DOOR_UNLOCK && !to && !beside) {
         /* Asked for with nowhere to put it: said as the door's own need. */
         piclock_notes_free(&notes);
         code = piclock_info_set(from, locked, locked_len, NULL, &info, NULL);
         croak("%s needs to: what is locked is %s, and only bytes are handed back", door,
               code == PICLOCK_OK && info.holds == PICLOCK_HOLDS_FILE ? "one file" : "a directory");
     }
+    /* A file made under its own name is spoken of by the path that makes. */
+    if (which == DOOR_UNLOCK && report.into)
+        under = made_under(aTHX_ from, to, &report);
     if (code != PICLOCK_OK)
-        container_refused(aTHX_ door, code, why, &report, &notes, NULL, from, to, 0);
-    if (which == DOOR_UNLOCK && !to) {
+        container_refused(aTHX_ door, code, why, &report, &notes, NULL, from, under ? SvPVX_const(under) : to, 0);
+    if (which == DOOR_UNLOCK && !to && !beside) {
         piclock_notes_free(&notes);
         answer = newSVpvn((const char *)bytes, bytes_len);
         piclock_wipe(bytes, bytes_len);
         piclock_free(bytes);
     } else if (which == DOOR_LIST) {
         piclock_notes_free(&notes);
-        /* One file, and bytes, are one entry: a file has no name in here. */
+        /* One file, and bytes, are one entry: a file by the name it kept,
+         * or by none. */
         if (report.holds != PICLOCK_HOLDS_DIRECTORY) {
             said = newHV();
             (void)hv_stores(said, "type", newSVpv(holds_word(report.holds), 0));
-            (void)hv_stores(said, "path", newSVpvs(""));
+            (void)hv_stores(said, "path", newSVpvn((const char *)report.name, report.named ? report.name_len : 0));
             if (report.holds == PICLOCK_HOLDS_FILE) {
                 (void)hv_stores(said, "mode", newSVuv(report.mode));
                 (void)hv_stores(said, "mtime", newSVnv((NV)report.seconds));
@@ -1714,6 +1763,10 @@ static SV *opened_general(pTHX_ int which, SV **args, I32 items)
         (void)hv_stores(said, "records", newSVnv((NV)report.records));
         (void)hv_stores(said, "bytes", newSVnv((NV)report.bytes));
         (void)hv_stores(said, "holds", newSVpv(holds_word(report.holds), 0));
+        if (report.named)
+            (void)hv_stores(said, "name", newSVpvn((const char *)report.name, report.name_len));
+        if (under)
+            (void)hv_stores(said, "to", SvREFCNT_inc_simple_NN(under));
         if (which == DOOR_VERIFY) {
             piclock_notes_free(&notes);
             (void)hv_stores(said, "length", newSVnv((NV)report.length));

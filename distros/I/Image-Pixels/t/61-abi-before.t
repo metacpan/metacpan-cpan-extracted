@@ -87,16 +87,23 @@ is($number{IMGPIX_ABI_VERSION}, 1, 'that header is of version 1');
 my ($names_then, $declared_then) = members_of($text);
 is_deeply($names_then, \@members, 'and its table has seven members');
 
-ok(eval { require Image::Pixels::Install::Files; 1 }, 'Image::Pixels says where the header of now is')
-    or BAIL_OUT("no Image::Pixels::Install::Files: $@");
-my ($volume, $directory) = File::Spec->splitpath($INC{'Image/Pixels/Install/Files.pm'});
-my $installed  = slurp(File::Spec->catfile(File::Spec->catpath($volume, $directory, ''), 'imgpix_abi.h'));
+my $given = eval { require ExtUtils::Configure; ExtUtils::Configure->provider('Image::Pixels', no_sibling => 1) };
+ok($given && $given->{from} eq 'record', 'Image::Pixels says where the header of now is')
+    or BAIL_OUT('no record of Image::Pixels: ' . ($@ || 'none was found'));
+my $installed  = slurp(File::Spec->catfile($given->{dir}, 'imgpix_abi.h'));
 my %number_now = $installed =~ /^#define\s+(IMGPIX_ABI_\w+)\s+(\d+)\b/mg;
 my ($names_now, $declared_now) = members_of($installed);
 cmp_ok(scalar @$names_now, '>', scalar @members, 'the table of now has more members');
 is_deeply([ @{$names_now}[ 0 .. $#members ] ], \@members, 'after the seven of then, which are first and in the order they were in');
 is_deeply({ map { $_ => $declared_now->{$_} } @members }, $declared_then, 'each declared as it was, to the letter');
-is_deeply({ map { $_ => $number_now{$_} } keys %number }, \%number, 'every number of then is that number now');
+{
+    # The version is the one number that moves: it is one more for every
+    # release that adds a member. Every other number is the number it was.
+    my %fixed = %number;
+    delete $fixed{IMGPIX_ABI_VERSION};
+    is_deeply({ map { $_ => $number_now{$_} } keys %fixed }, \%fixed, 'every number of then but the version is that number now');
+    cmp_ok($number_now{IMGPIX_ABI_VERSION}, '>=', 1, 'and the version of now is no earlier');
+}
 for my $name (qw(imgpix_abi_pixels imgpix_abi_info)) {
     my ($was) = $text      =~ /^typedef struct \{\n(.*?)^\} \Q$name\E;/ms;
     my ($is)  = $installed =~ /^typedef struct \{\n(.*?)^\} \Q$name\E;/ms;
@@ -117,7 +124,7 @@ sub in_path {
 
 my $why_not = !$Config{usedl}                                 ? 'this perl loads no extension at run time'
             : !$Config{make} || !in_path($Config{make})       ? 'there is no ' . ($Config{make} || 'make') . ' to build one with'
-            : !eval { require ExtUtils::Depends; 1 }          ? 'ExtUtils::Depends is not here'
+            : !eval { require ExtUtils::Configure; 1 }        ? 'ExtUtils::Configure is not here'
             :                                                   '';
 if ($why_not) {
     diag("no consumer was built: $why_not");

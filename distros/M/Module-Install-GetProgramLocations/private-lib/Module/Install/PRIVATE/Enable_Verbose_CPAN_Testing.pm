@@ -10,7 +10,7 @@ use vars qw( @ISA $VERSION );
 use Module::Install::Base;
 @ISA = qw( Module::Install::Base );
 
-$VERSION = sprintf "%d.%02d%02d", q/0.1.0/ =~ /(\d+)/g;
+$VERSION = '0.0100';
 
 our( $ORIG_TEST_VIA_HARNESS );
 

@@ -1,746 +1,874 @@
+=head1 DESCRIPTION
+
+This template generates the RBHash library in two layers:
+
+=over
+
+=item The core
+
+The red/black algorithms implemented on an integer array, for a variety of word sizes.
+None of these functions know anything about your keys: they operate on a "path" (the list of
+references from a hash bucket down to a node) so they are shared by every user of the library.
+The header is written to section C<public>, static declarations to C<private_decl>, and the
+implementation to C<private>.  The core includes a generic C<find> that takes a comparison
+callback.
+
+=item Per-type fragments
+
+The methods L</find_impl>, L</insert_impl> and L</delete_impl> each emit a I<block of
+statements> (not a function) with your key comparison inlined.  You write the function
+around it, with whatever parameters and return type suit your container, and the block calls
+back into the core for the parts that don't depend on the key.
+
+=back
+
+A typical wrapper template looks like:
+
+  ## my $rbhash= template('rbhash.cpppp', core_header => 'rbhash.h');
+  my_element* my_container_find(my_container *c, const char *key) {
+     size_t node_id;
+     ${{ $rbhash->find_impl(
+        rbhash     => 'c->rbhash',
+        capacity   => 'c->capacity',
+        bucket_idx => 'my_hash(key) % c->n_buckets',
+        compare    => 'strcmp(key, c->elements[node_id-1].name)',
+     ) }}
+     return node_id? &c->elements[node_id-1] : NULL;
+  }
+
+=head1 PARAMETERS
+
+=over
+
+=item namespace
+
+Prefix for every symbol.  Default C<rbhash>.  Macros use the upper-case of it.
+
+=item min_bits, max_bits
+
+Range of word sizes (8, 16, 32, 64) to generate.  C<max_bits> may instead be the name of a C
+macro, in which case every size from C<min_bits> to 64 is generated and the C preprocessor
+selects among them, so that one generated file can serve e.g. both 32-bit and 64-bit hosts.
+
+=item core_header
+
+If set, the core is assumed to be generated elsewhere and available from this header.  The
+core is not emitted, and C<#include "$core_header"> is added to C<private_decl> unless the
+output already includes it.  Use this when instantiating the template for its fragments.
+
+=item run_with_scissors
+
+Default for the C macro C<RBHASH_RUN_WITH_SCISSORS>, which removes the runtime sanity checks
+from the core.
+
+=item feature_print, feature_demo
+
+Generate the C<rbhash_print> function; generate an interactive demo C<main>.
+
+=item public_includes, private_includes
+
+Headers for the public section, and for the implementation.
+
+=back
+
+=head1 SECTION METADATA
+
+This template records what it writes in C<< $output->section_meta($section) >>, and consults
+it to avoid writing things twice:
+
+  includes => { '<stdint.h>' => 1, '"rbhash.h"' => 1 },  # exact text after "#include"
+  declared => { 'rbhash_find' => 'function',             # C identifier => kind
+                'struct rbhash_path' => 'struct',        # tags are keyed with their keyword
+                'RBHASH_SIZEOF' => 'macro' },
+  defined  => { 'rbhash_find' => 'function' },           # things given a body in this section
+
+The core is skipped if C<< declared->{"struct ${namespace}_path"} >> is already set for the
+C<public> section, so several templates may each instantiate this one into the same output.
+
+=cut
+
 ## param $namespace = 'rbhash';
 ## param $min_bits  = 8;
 ## param $max_bits  = 64;
-## param @default_search_args= ('int (*cmp_callback)(void *, size_t)', 'void *userdata');
-## param $default_search_cmp = "cmp_callback(userdata, node_id)";
-## param @treeprint_args;
-## param $debug= 0;
+## param $core_header;
 ## param $feature_print= 1;
 ## param $feature_demo= 0;
 ## param $run_with_scissors= 0;
 ## param @public_includes = (
-##   qw( <stdint.h> <stdlib.h> <stdbool.h> <assert.h> ),
-##   qw( <stdio.h> <string.h> )x!!($feature_print || $feature_demo)
+##   qw( <stddef.h> <stdint.h> <stdbool.h> ),
+##   qw( <stdio.h> )x!!($feature_print || $feature_demo)
 ## );
-## param @private_includes = qw( "rbhash.h" );
+## param @private_includes = (
+##   qq{"$namespace.h"}, qw( <stdlib.h> <string.h> <assert.h> ),
+## );
+
+## use CodeGen::Cpppp::Template "format_timestamp", "format_commandline";
 
 ## my $NAMESPACE= uc($namespace);
-## my @bits= map +(1<<$_), (log($min_bits)/log(2)) .. (log($max_bits)/log(2));
-## sub log2($x) { log($x)/log(2) }
-## sub word_type($bits) { 'uint'.$bits.'_t' }
+## my $cpppp_version= CodeGen::Cpppp->VERSION;
+## # If max_bits is a constant, we can iterate from min to max.  But if it is a macro name,
+## # we need to generate everything up to 64 and then use ifdefs to exclude some of them.
+## my $max_bits_is_macro= ($max_bits !~ /^[0-9]+$/);
+## my @bits= grep { $_ >= $min_bits } 8, 16, 32, 64;
+## @bits= grep { $_ <= $max_bits } @bits unless $max_bits_is_macro;
+## @bits or die "No word sizes between min_bits=$min_bits and max_bits=$max_bits\n";
+## my $top_bits= $bits[-1];
+## my sub word_type($bits) { 'uint'.$bits.'_t' }
+## my $assert= "${NAMESPACE}_ASSERT";
+## my $path_t= "${namespace}_path";
+##
+## # ---- section metadata helpers
+## my sub meta($section) { $self->output->section_meta($section) }
+## # Returns the subset of headers not yet included by this section, and marks them included
+## my sub include_once($section, @headers) {
+##    my $inc= meta($section)->{includes} //= {};
+##    grep !$inc->{$_}++, @headers;
+## }
+## my sub mark_declared($section, $kind, @names) {
+##    my $d= meta($section)->{declared} //= {};
+##    $d->{$_}= $kind for @names;
+## }
+## my sub mark_defined($section, $kind, @names) {
+##    my $d= meta($section)->{defined} //= {};
+##    $d->{$_}= $kind for @names;
+## }
+##
+## my $emit_core= !defined $core_header
+##    && !(meta(PUBLIC)->{declared} || {})->{"struct $path_t"};
+## if (defined $core_header) {
+##    my $inc= qq{"$core_header"};
+##    unless (grep +(meta($_)->{includes} || {})->{$inc}, PUBLIC, PROTECTED, PRIVATE_DECL) {
+##       section PRIVATE_DECL;
+#include $inc
+##       meta(PRIVATE_DECL)->{includes}{$inc}= 1;
+##    }
+## }
 
+## if ($emit_core) {
 ## section PUBLIC;
-## use CodeGen::Cpppp::Template "format_commandline";
+#ifndef ${NAMESPACE}_H
+#define ${NAMESPACE}_H
 
-/*
-Generated by rbhash.cpppp using command
+/* Generated on ${{ format_timestamp }} by cpppp $cpppp_version using command
+ * ${{ format_commandline }}
+ */
 
-  ${{ format_commandline }}
+#include $_  ## for include_once(PUBLIC, @public_includes)
 
-*/
+## if ($max_bits_is_macro) {
+#ifndef $max_bits
+#error "$max_bits must be defined as 8, 16, 32 or 64 before including this header"
+#endif
 
-#include $_  ## for @public_includes
-
-## section PRIVATE;
-
-/*
-Generated by rbhash.cpppp using command
-
-  ${{ format_commandline }}
-
-*/
-
-#include $_  ## for @private_includes
-
-// A setting that disables all the runtime sanity checks and safeguards
+## }
+/* A setting that disables all the runtime sanity checks and safeguards */
 #ifndef ${NAMESPACE}_RUN_WITH_SCISSORS
 #define ${NAMESPACE}_RUN_WITH_SCISSORS $run_with_scissors
 #endif
 
-#ifndef ${NAMESPACE}_ASSERT
-   /* The assertions of this library are fairly important since so much of the
-    * implementation is exposed to the rest of the program, so only actually
-    * remove the checks if RUN_WITH_SCISSORS is set.
-    */
-   #if ${NAMESPACE}_RUN_WITH_SCISSORS
-      #define ${NAMESPACE}_ASSERT(x) (void)0
-   #elif defined(NDEBUG)
-      #define ${NAMESPACE}_ASSERT(x) if (!(x)) return 0
-   #else
-      #define ${NAMESPACE}_ASSERT(x) assert(x)
-   #endif
-#endif
-## my $assert= "${NAMESPACE}_ASSERT";
-
-## section PUBLIC;
-
-/* MAX_TREE_HEIGHT is the maximum number of nodes from root to leaf in any
- * correctly balanced tree.  The exact formula for the maximum height (including
- * root node) is floor(2*log2(N/2+1)) for a tree of N nodes.
+/* MAX_ELEMENTS is the largest capacity (and largest node_id) for a word size.
+ * MAX_TREE_HEIGHT is the maximum number of nodes from root to leaf in any
+ * correctly balanced tree of that many nodes.  The exact formula for the
+ * maximum height (including root node) is floor(2*log2(N/2+1)) for a tree of
+ * N nodes, which is 2*bits-4 when N is MAX_ELEMENTS.
  */
 ## for my $bits (@bits) {
-#define ${NAMESPACE}_MAX_ELEMENTS_$bits     0x${{ sprintf "%X", (1<<($bits-1))-1 }}
-#define ${NAMESPACE}_MAX_TREE_HEIGHT_$bits  ${{ int(2*log2((2**($bits-1)-1)/2+1)) }}
+#define ${NAMESPACE}_MAX_ELEMENTS_$bits     0x${{ "7F" . ("FF" x ($bits/8-1)) }}
+#define ${NAMESPACE}_MAX_TREE_HEIGHT_$bits  ${{ 2*$bits - 4 }}
 ## }
+## mark_declared(PUBLIC, macro => map +("${NAMESPACE}_MAX_ELEMENTS_$_", "${NAMESPACE}_MAX_TREE_HEIGHT_$_"), @bits);
 
 /* This macro tells you the word offset (treating rbhash as an array of words)
  * of the first hash bucket.
  */
-#define ${NAMESPACE}_TABLE_WORD_OFS(capacity) ( (capacity)*2 + 2 )
+#define ${NAMESPACE}_TABLE_WORD_OFS(capacity) ( (size_t)(capacity)*2 + 2 )
 
-/* This macro selects the word size needed to index 'capacity' number of
- * user elements.
+/* This macro selects the word size (in bytes) needed to index 'capacity'
+ * number of user elements.
  */
-#define ${NAMESPACE}_SIZEOF_WORD(capacity) ( \
-## for my $bits (@bits) {
-##   if ($bits < $max_bits) {
-           (capacity) <= ${NAMESPACE}_MAX_ELEMENTS_$bits? ${{ $bits/8 }} : \
-##   } else {
-           ${{ $bits/8 }} \
-##   }
+## my sub sizeof_word_expr($max) {
+##    my @b= grep $_ <= $max, @bits;
+##    my $last= pop @b;
+##    join('', map "(capacity) <= ${NAMESPACE}_MAX_ELEMENTS_$_? ".($_/8)." : ", @b) . ($last/8);
 ## }
-        )
+## if ($max_bits_is_macro) {
+##   my @b= reverse @bits;
+##   my $smallest= pop @b;
+##   my $kw= '#if';
+##   for (@b) {
+$kw $max_bits >= $_
+#define ${NAMESPACE}_SIZEOF_WORD(capacity) ( ${{ sizeof_word_expr($_) }} )
+##     $kw= '#elif';
+##   }
+#else     ## if @b
+#define ${NAMESPACE}_SIZEOF_WORD(capacity) ( ${{ sizeof_word_expr($smallest) }} )
+#endif    ## if @b
+## } else {
+#define ${NAMESPACE}_SIZEOF_WORD(capacity) ( ${{ sizeof_word_expr($top_bits) }} )
+## }
 
 /* This macro defines the total size (in bytes) of the rbhash storage
  * for a given number of elements and buckets.  This does not include
  * the user's elements themselves, since those are whatever size the
  * user wants them to be, and rbhash doesn't need to know.
+ * The storage must be aligned for its word size, and zeroed before use.
  */
 #define ${NAMESPACE}_SIZEOF(capacity, buckets) ( \
            ${NAMESPACE}_SIZEOF_WORD(capacity) \
-           * ( ${NAMESPACE}_TABLE_WORD_OFS(capacity) + buckets ) \
-        )
+           * ( ${NAMESPACE}_TABLE_WORD_OFS(capacity) + (buckets) ) \
+         )
+## mark_declared(PUBLIC, macro => map "${NAMESPACE}_$_", qw( RUN_WITH_SCISSORS TABLE_WORD_OFS SIZEOF_WORD SIZEOF ));
 
-/* Several functions can operate on a "path", which is a list of
- * references starting at the bucket and ending at a tree node.
- * The path is allocated to the maximum depth that a tree of that
- * word-bits-size could reach.  Since this drastically affects the
- * amount of stack used, a struct is declared for each word-bit size.
- *
- * The structs each record their length so that they can be passed
- * interchangably to the functions.  You could even allocate custom
- * lengths with alloca, but that seems overcomplicated.
+/* Calculate the maximum capacity that could fit in a buffer of a specific
+ * size, after subtracting your chosen hash table size.  'sizeof_useritem'
+ * can be set to a nonzero value if you intend to allocate the rbhash on the
+ * end of a vector of user data items sharing the same buffer.
  */
+static inline size_t ${namespace}_max_capacity_of_buffer(size_t sizeof_buf, size_t n_buckets, size_t sizeof_useritem) {
+   size_t cap, best= 0;
 ## for my $bits (@bits) {
-struct ${namespace}_path_${bits} {
-   uint8_t len, lim;
-   size_t refs[${NAMESPACE}_MAX_TREE_HEIGHT_${bits}];
+##   my $w= $bits/8;
+#if $max_bits >= $bits          ## if $max_bits_is_macro
+   if (sizeof_buf / $w >= n_buckets + 2) {
+      cap= (sizeof_buf - (n_buckets + 2) * $w) / (sizeof_useritem + 2 * $w);
+      if (cap > ${NAMESPACE}_MAX_ELEMENTS_$bits) cap= ${NAMESPACE}_MAX_ELEMENTS_$bits;
+      if (cap > best) best= cap;
+   }
+#endif                          ## if $max_bits_is_macro
+## }
+   return best;
+}
+
+/* Most functions operate on a "path", which is an array of the node
+ * references from the bucket (which is a reference to the tree root) down to
+ * the indicated node.  More specifically, the integers in this list are the
+ * word offsets within the rbhash of the word which refers to a node, where
+ * that word is composed of a color in bit 0 and a node_id in the upper bits.
+ * i.e. path->refs[0] will always be the offset of one of the hash buckets.
+ * The color of the root node is always black.  In most cases, the path will
+ * end with a non-sentinel node reference (a word greater than 0) but for
+ * calling 'insert' the final reference is expected to point to the sentinel
+ * and will be replaced by the newly inserted node.
+ *
+ * 'struct ${path_t}' is the type every function takes, but it has no
+ * storage for refs[].  Declare one of the sized unions below (or
+ * ${path_t}_max) and pass the address of its '.path' member.  A sized path
+ * holds MAX_TREE_HEIGHT+1 refs: the bucket, one per node of the tallest
+ * possible tree, and the insertion point below its deepest leaf.
+ *
+ *    ${path_t}_max p;
+ *    ${NAMESPACE}_PATH_INIT(p, rbhash, capacity, bucket_idx);
+ *    node_id= ${namespace}_find(&p.path, my_compare, my_key);
+ */
+struct ${path_t} {
+   void *rbhash;                /* the table this path refers to */
+   uint8_t len, lim, wordsize;  /* refs in use, refs allocated, bytes per word */
+   size_t refs[];
 };
-## section PRIVATE;
-void ${namespace}_path_${bits}_init(struct ${namespace}_path_${bits} *p);
-## section PUBLIC;
+typedef struct ${path_t} ${path_t};
 
-inline void ${namespace}_path_${bits}_init(struct ${namespace}_path_${bits} *p) {
-   p->len= 0;
-   p->lim= ${NAMESPACE}_MAX_TREE_HEIGHT_${bits};
+## for my $bits (@bits) {
+#if $max_bits >= $bits          ## if $max_bits_is_macro
+typedef union ${path_t}$bits {
+   struct ${path_t} path;
+   /* only reserves storage for path.refs[]; always access through .path */
+   char storage[sizeof(struct ${path_t}) + (${NAMESPACE}_MAX_TREE_HEIGHT_$bits + 1) * sizeof(size_t)];
+} ${path_t}$bits;
+#endif                          ## if $max_bits_is_macro
+## }
+
+/* A path large enough for any table this library was generated for */
+## if ($max_bits_is_macro) {
+##   my $kw= '#if';
+##   for (reverse @bits) {
+$kw $max_bits >= $_
+typedef union ${path_t}$_ ${path_t}_max;
+##     $kw= '#elif';
+##   }
+#endif
+## } else {
+typedef union ${path_t}$top_bits ${path_t}_max;
+## }
+
+/* Initialize a path to refer to a hash bucket of a table.  'lim' is the
+ * number of refs[] allocated.  The PATH_INIT macro takes one of the sized
+ * path unions (not a pointer) and supplies 'lim' for you.
+ */
+static inline void ${path_t}_init(${path_t} *p, size_t lim, void *rbhash, size_t capacity, size_t bucket_idx) {
+   p->rbhash= rbhash;
+   p->wordsize= (uint8_t) ${NAMESPACE}_SIZEOF_WORD(capacity);
+   p->lim= (uint8_t) lim;
+   p->len= 1;
+   p->refs[0]= ${NAMESPACE}_TABLE_WORD_OFS(capacity) + bucket_idx;
 }
+#define ${NAMESPACE}_PATH_LIM(pathvar) \
+   ( (sizeof(pathvar) - offsetof(struct ${path_t}, refs)) / sizeof(size_t) )
+#define ${NAMESPACE}_PATH_INIT(pathvar, rbhash, capacity, bucket_idx) \
+   ${path_t}_init(&(pathvar).path, ${NAMESPACE}_PATH_LIM(pathvar), rbhash, capacity, bucket_idx)
 
-## }
-
-// Different template output may end up with different structs claiming
-// the name of ${namespace}_path, but that should be OK.
-typedef struct ${namespace}_path_${max_bits} ${namespace}_path;
-#define ${namespace}_path_init(p) ${namespace}_path_${max_bits}_init(p)
-
-// Iterate one or more places through the R/B tree of a bucket, updating 'path'
-extern size_t ${namespace}_path_step(void *rbhash, size_t capacity, ${namespace}_path *path, int ofs);
-
-// Exchange the tree node of one node_id (at the end of 'path') for another node_id
-extern size_t ${namespace}_path_swap(void *rbhash, size_t capacity, ${namespace}_path *path, size_t new_node_id);
-
-// implementation detail used to reduce size of inline functions
-extern size_t ${namespace}_capacity_bounds_assertion(size_t capacity);
-
-// Add a node_id at the end of 'path', and balance the tree if needed
-## for my $bits (@bits) {
-##   my $word_t= word_type($bits);
-extern size_t ${namespace}_path_insert_$bits($word_t *rbhash, ${namespace}_path *path, size_t node_id);
-## }
-inline size_t ${namespace}_path_insert(void *rbhash, size_t capacity, ${namespace}_path *path, size_t node) {
-   return
-## for my $bits (@bits) {
-##   my $word_t= word_type($bits);
-      (capacity <= ${NAMESPACE}_MAX_ELEMENTS_$bits)? ${namespace}_path_insert_$bits(($word_t*) rbhash, path, node) :
-## }
-      ${namespace}_capacity_bounds_assertion(capacity);
-}
-
-// Remove the node_id from the end of 'path', and balance the tree if needed
-## for my $bits (@bits) {
-##   my $word_t= word_type($bits);
-extern size_t ${namespace}_path_delete_$bits($word_t *rbhash, ${namespace}_path *path);
-## }
-inline size_t ${namespace}_path_delete(void *rbhash, size_t capacity, ${namespace}_path *path) {
-## for my $bits (@bits) {
-##   my $word_t= word_type($bits);
-      (capacity <= ${NAMESPACE}_MAX_ELEMENTS_$bits)? ${namespace}_path_delete_$bits(($word_t*) rbhash, path) :
-## }
-      ${namespace}_capacity_bounds_assertion(capacity);
-}
-
-## # Define a search API for a custom comparison function
-## # Parameters:
-## #   sub_ns:   namespace component to be appended to the rbhash namespace
-## #   api_args: arrayref of C function parameters (strings) added to each search function
-## #   cmp:      a string of C that calls a function to compare node_id with the search_args
-## #   header:   if set, emits the API declarations into that named section.  default is 'public'
-## #   unit:     if set, emits the implementation into that named section. default is the current section.
-##
-## sub define_search_api(%options) {
-##    my $search_ns= $namespace;
-##    $search_ns .=  '_' . $options{sub_ns} if length($options{sub_ns}//'');
-##    my @search_args= $options{api_args} or die "'search_args' are required\n";
-##    my $search_cmp= $options{cmp} or die "'cmp' is required\n";
-##
-##    my $orig_section= $self->current_output_section;
-##    section($options{header} || PUBLIC);
-// Find a node_id matching the search criteria and fill in the 'path' to it, else return 0
-extern size_t ${search_ns}_find_path(void *rbhash, size_t capacity, ${namespace}_path *path, size_t bucket_idx, @search_args);
-
-// Simplified search for node_id, without building a path
-extern size_t ${search_ns}_find(void *rbhash, size_t capacity, size_t bucket_idx, @search_args);
-
-// Insert a node_id, unless one already matches the search criteria
-extern size_t ${search_ns}_insert(void *rbhash, size_t capacity, size_t node_id, size_t bucket_idx, @search_args);
-
-// Delete a node matching the search criteria
-extern size_t ${search_ns}_delete(void *rbhash, size_t capacity, size_t bucket_idx, @search_args);
-
-##    section($options{unit} || $orig_section);
-
-/* Find a node in the hash table, or tree.  Returns the node_id, or 0 if no
- * nodes match.
+## mark_declared(PUBLIC, struct => "struct $path_t");
+## mark_declared(PUBLIC, union => map "union $path_t$_", @bits);
+## mark_declared(PUBLIC, typedef => $path_t, "${path_t}_max", map "$path_t$_", @bits);
+## mark_declared(PUBLIC, macro => "${NAMESPACE}_PATH_LIM", "${NAMESPACE}_PATH_INIT");
+## mark_declared(PUBLIC, function => "${path_t}_init", "${namespace}_max_capacity_of_buffer");
+## mark_defined(PUBLIC, function => "${path_t}_init", "${namespace}_max_capacity_of_buffer");
+/* Resolve a path to a node using a comparison callback function.
+ * The path must already be initialized to the root of the bucket selected by
+ * the hash code.  The callback receives your 'compare_data' and a node_id.
+ * Like strcmp, it should return less than zero if the search key sorts before
+ * the key associated with the node_id, greater than zero if after, and zero
+ * if the node_id corresponds to the search key.  It is up to the caller to
+ * know what key is related to any given node_id.
  *
- * This is a simplified version of find_path that doesn't keep track of the
- * path through the tree, saving time but not facilitating inserts or deletes.
- */
-size_t ${search_ns}_find(
-   void *rbhash, size_t capacity, size_t bucket_idx,
-   @search_args
-) {
-   size_t node_id= 0;
-   int cmp;
-## for my $bits (@bits) {
-##   my $word_t= word_type($bits);
-##   my $else= $bits > $min_bits? ' else':'';
-  $else if (capacity <= ${NAMESPACE}_MAX_ELEMENTS_$bits) {
-      node_id= (($word_t *)rbhash)[ ${NAMESPACE}_TABLE_WORD_OFS(capacity) + bucket_idx ] >> 1;
-      while (node_id && (cmp= $search_cmp))
-         node_id= (($word_t *)rbhash)[ (node_id<<1) | (cmp < 0? 0 : 1) ] >> 1;
-   }
-## }
-   else {
-      $assert(capacity <= ${NAMESPACE}_MAX_ELEMENTS_$max_bits);
-   }
-   return node_id;
-}
-
-/* Find a node in the hash table, and record the path to arrive at the node
- * or the node pointer where it would exist.  The path can be used for
- * inserting or deleting without re-comparing any elements.
+ * If a match is found, the path ends at that node, and this returns the
+ * node_id.  If no match is found, this returns 0 and the path ends with the
+ * reference (holding the sentinel) where the key would be inserted, so that
+ * ${namespace}_insert doesn't require any additional comparisons.
  *
- * The path should already have been initialized using `${namespace}_path_init`.
+ * On an invalid path or corrupt tree it aborts, or (with NDEBUG) returns 0
+ * with path->len set to 0.
  */
-size_t ${search_ns}_find_path(
-   void *rbhash, size_t capacity, ${namespace}_path *path, size_t bucket_idx,
-   @search_args
-) {
-   size_t ref, node_id= 0;
-   int cmp, p_i= 0, p_lim= path->lim;
-   path->len= 0; // in case $assert calls 'return 0'
-   $assert(p_lim > 0);
-## for my $bits (@bits) {
-##   my $word_t= word_type($bits);
-##   my $else= $bits > $min_bits? ' else':'';
-  $else if (capacity <= ${NAMESPACE}_MAX_ELEMENTS_$bits) {
-      $word_t *rbhash_w= ($word_t*) rbhash;
-      path->refs[0]= ${NAMESPACE}_TABLE_WORD_OFS(capacity) + bucket_idx;
-      node_id= rbhash_w[ path->refs[0] ] >> 1;
-      while (node_id && (cmp= $search_cmp)) {
-         ref= (node_id<<1) | (cmp < 0? 0 : 1);
-         ++p_i;
-         $assert(p_i < p_lim);
-         path->refs[p_i]= ref;
-         node_id= rbhash_w[ref] >> 1;
-      }
-   }
-## }
-   else {
-      $assert(capacity <= ${NAMESPACE}_MAX_ELEMENTS_$max_bits);
-   }
-   path->len= p_i+1;
-   return node_id;
-}
-
-/* Insert a node into the hashtable, storing collisions in a tree.
- * If it finds a node with same key, it returns that index and does not insert
- * the new node, else it will insert and return your 'new_node' value.
- * If it returns node 0, you have a corrupted data structure.
- */
-extern size_t ${search_ns}_insert(
-   void *rbhash, size_t capacity, size_t at_node_id, size_t bucket_idx,
-   @search_args
-) {
-   size_t node_id= 0, ref= ${NAMESPACE}_TABLE_WORD_OFS(capacity) + bucket_idx;
-   int cmp, p_i= 0, p_lim;
-## for my $bits (@bits) {
-##   my $word_t= word_type($bits);
-##   my $else= $bits > $min_bits? ' else':'';
-  $else if (capacity <= ${NAMESPACE}_MAX_ELEMENTS_$bits) {
-      $word_t *rbhash_w= ($word_t*) rbhash;
-      node_id= rbhash_w[ref] >> 1;
-      if (!node_id) {
-         rbhash_w[ref]= at_node_id << 1;
-         return at_node_id;
-      }
-      else {
-         struct ${namespace}_path_${bits} path;
-         ${namespace}_path_${bits}_init(&path);
-         p_lim= path.lim;
-         path.refs[0]= ref;
-         do {
-            if (!(cmp= $search_cmp))
-               return node_id;
-            ref= (node_id<<1) | (cmp < 0? 0 : 1);
-            ++p_i;
-            $assert(p_i < p_lim);
-            path.refs[p_i]= ref;
-            node_id= rbhash_w[ref] >> 1;
-         } while (node_id);
-         node_id= at_node_id;
-         // Handle simple case of adding to black parent without invoking balance.
-         if (!(rbhash_w[path.refs[p_i-1]] & 1)) {
-            rbhash_w[ref]= (node_id << 1) | 1;
-            return node_id;
-         }
-         path.len= p_i+1;
-         return ${namespace}_path_insert_$bits(rbhash_w, (${namespace}_path*) &path, node_id);
-      }
-   }
-## }
-   $assert(capacity <= ${NAMESPACE}_MAX_ELEMENTS_$max_bits);
-   return 0;
-}
-
-/* Find and delete a node in the hashtable.  If found, this returns the node_id
- * that was removed.  If not found (or if the data structure is currupt) this
- * returns 0.  It may also return 0 if an assertion fails and you have disabled
- * aborting on assertions.
- */
-extern size_t ${search_ns}_delete(
-   void *rbhash, size_t capacity, size_t bucket_idx,
-   @search_args
-) {
-   size_t cur= 0, ref= ${NAMESPACE}_TABLE_WORD_OFS(capacity) + bucket_idx;
-   int cmp, p_i= 0, p_lim;
-## for my $bits (@bits) {
-##   my $word_t= word_type($bits);
-##   my $else= $bits > $min_bits? ' else':'';
-  $else if (capacity <= ${NAMESPACE}_MAX_ELEMENTS_$bits) {
-      $word_t *rbhash_w= ($word_t*) rbhash;
-      if ((cur= rbhash_w[ref])) {
-         struct ${namespace}_path_${bits} path;
-         ${namespace}_path_${bits}_init(&path);
-         p_lim= path.lim;
-         path.refs[0]= ref;
-         
-         #define node_id (cur >> 1)
-         while ((cmp= $search_cmp)) {
-         #undef node_id
-            ref= (cur|1) ^ (cmp < 0? 1 : 0);
-            cur= rbhash_w[ref];
-            if (!cur)
-               return 0;
-            ++p_i;
-            $assert(p_i < p_lim);
-            path.refs[p_i]= ref;
-         }
-         path.len= p_i+1;
-         return ${namespace}_path_delete_$bits(rbhash_w, (${namespace}_path*) &path);
-      }
-   }
-## }
-   $assert(capacity <= ${NAMESPACE}_MAX_ELEMENTS_${max_bits});
-   return 0;
-}
-
-##    section $orig_section;
-## } # end define_search_api
-##
-## section PRIVATE;
-
-/* Only called when capacity is out of bounds. Used by the inline bit-selectors. */
-extern size_t ${namespace}_capacity_bounds_assertion(size_t capacity) {
-   $assert(capacity <= ${NAMESPACE}_MAX_ELEMENTS_$max_bits);
-   return 0;
-}
-
-## define_search_api(
-##    api_args => \@default_search_args,
-##    cmp      => $default_search_cmp,
-## );
-
-/* Given a path to a node, make that path point to a new node assuming that
- * the new node contains the same search key that the old node used to.
- * This is used when moving array elements to a new index where the NodeID
- * would be different.
- *
- * This is a O(1) operation, though building the path probably took O(log N).
- *
- * Returns the NodeID that the path previously ended with, and the path has
- * been modified to end with new_node_id and is still valid.  May return
- * 0 if an assertion fails and you have disabled assertions.
- */
-extern size_t ${namespace}_path_swap(
-   void *rbhash, size_t capacity, ${namespace}_path *path, size_t new_node_id
-) {
-   size_t ref;
-   /* path must point to a node, and new_node_id must not be the sentinel */
-   $assert(path->len > 0 && new_node_id);
-## for my $bits (@bits) {
-##    my $word_t= word_type($bits);
-##    my $nodeint_t= $bits < 64? 'uint'.($bits*2).'_t' : undef;
-##    my $else= $bits > $min_bits? ' else':'';
-  $else if (capacity <= ${NAMESPACE}_MAX_ELEMENTS_$bits) {
-      $word_t *rbhash_w= ($word_t*) rbhash, prev;
-      // It is an error if new_node_id is not already zeroed
-##    if ($nodeint_t) {
-      $assert((($nodeint_t*) rbhash)[new_node_id] == 0);
-##    } else {
-      $assert(rbhash_w[new_node_id << 1] == 0 && rbhash_w[(new_node_id << 1)|1] == 0);
-##    }
-      // Swap the references
-      ref= path->refs[path->len-1];
-      prev= rbhash_w[ref];
-      rbhash_w[ref]= (new_node_id << 1) | (prev&1);
-##    if ($nodeint_t) {
-      (($nodeint_t*) rbhash)[new_node_id]= (($nodeint_t*) rbhash)[prev>>1];
-      // and clear out the 'prev' before returning it
-      (($nodeint_t*) rbhash)[prev>>1]= 0;
-##    } else {
-      rbhash_w[new_node_id << 1]= rbhash_w[prev >> 1 << 1];
-      rbhash_w[(new_node_id << 1) | 1]= rbhash_w[prev|1];
-      // and clear out the 'prev' before returning it
-      rbhash_w[prev >> 1 << 1]= 0;
-      rbhash_w[prev|1]= 0;
-##    }
-      return prev >> 1;
-   }
-## }
-   $assert(capacity <= ${NAMESPACE}_MAX_ELEMENTS_${max_bits});
-   return 0;
-}
+extern size_t ${namespace}_find(${path_t} *path, int (*compare_fn)(void *, size_t), void *compare_data);
 
 /* Insert a node_id at the end of a path which points to the Sentinel.
  * The final ref will be updated to point to node_id, and then the tree
- * will be balanced according to the Red/Black algorithm.  The path is
- * destroyed in the process and should not be used after this call.
- * (the path could be updated during balance rotations, but would add
- *  overhead and users are unlikely to need it afterward anyway)
+ * will be balanced according to the Red/Black algorithm.  The words of
+ * node_id must be zero, as they are in a new table or after a delete.
+ * The path is destroyed in the process and must not be used after this call.
  *
  * Returns the node_id on success, or 0 on an assertion failure if you
- * disabled assertions.
+ * compiled with NDEBUG.
  */
+extern size_t ${namespace}_insert(${path_t} *path, size_t node_id);
+
+/* Delete the node at the end of a path.  The path must end with a
+ * non-Sentinel reference, and must be allocated to the maximum height of the
+ * tree, because the node you want to delete might need to be replaced by a
+ * node deeper in the tree.  The tree will be re-balanced using the Red/Black
+ * algorithm.  The words of the deleted node are zeroed.
+ * The path is destroyed in the process and must not be used after this call.
+ *
+ * Returns the deleted node_id on success, or 0 on an assertion failure if
+ * you compiled with NDEBUG.
+ */
+extern size_t ${namespace}_delete(${path_t} *path);
+
+/* Given a path to old_node, replace that node of the tree with new_node_id,
+ * which assumes the original's position and color within the tree.  This
+ * must only be used when new_node's key sorts to the same position as
+ * old_node's key (such as when you moved the element to a different slot of
+ * your array).  The words of new_node_id must be zero.  The path remains
+ * valid, and now ends at new_node_id.  The words of old_node are zeroed.
+ * This is an O(1) operation.
+ *
+ * Returns the id of old_node, or 0 on an assertion failure if you compiled
+ * with NDEBUG.
+ */
+extern size_t ${namespace}_swap(${path_t} *path, size_t new_node_id);
+
+/* Redirect a path which points to a node to the leftmost or rightmost
+ * descendant of that node.  If the node has no child in that direction, the
+ * path is unchanged.  Returns the node_id the path now ends at.
+ */
+extern size_t ${namespace}_seek(${path_t} *path, bool rightmost);
+
+/* Iterate through the nodes of the tree of a single bucket in key order,
+ * updating 'path'.  'ofs' is the number of nodes to step rightward, where
+ * negative numbers step to the left.  The path must point at a node.
+ * Returns the node_id the path now ends at, or 0 if it ran out of nodes, in
+ * which case the path is no longer valid (path->len is 0).
+ */
+extern size_t ${namespace}_step(${path_t} *path, int ofs);
+
+## mark_declared(PUBLIC, function => map "${namespace}_$_", qw( find insert delete swap seek step ));
+## section PRIVATE_DECL;
+#include $_  ## for include_once(PRIVATE_DECL, @private_includes)
+
+#ifndef $assert
+   /* The assertions of this library are fairly important since so much of the
+    * implementation is exposed to the rest of the program, so only actually
+    * remove the checks if RUN_WITH_SCISSORS is set.  With NDEBUG, a failed
+    * check makes the function return 0 instead of aborting.
+    */
+   #if ${NAMESPACE}_RUN_WITH_SCISSORS
+      #define $assert(x) ((void)sizeof(x))
+   #elif defined(NDEBUG)
+      #define $assert(x) do { if (!(x)) return 0; } while (0)
+   #else
+      #define $assert(x) assert(x)
+   #endif
+#endif
+
+## for my $bits (@bits) {
+#if $max_bits >= $bits          ## if $max_bits_is_macro
+static size_t ${namespace}_insert_$bits(${path_t} *path, size_t node_id);
+static size_t ${namespace}_delete_$bits(${path_t} *path);
+#endif                          ## if $max_bits_is_macro
+## }
+## mark_declared(PRIVATE_DECL, macro => $assert);
+## mark_declared(PRIVATE_DECL, function => map +("${namespace}_insert_$_", "${namespace}_delete_$_"), @bits);
+
+## section PRIVATE;
+size_t ${namespace}_find(${path_t} *path, int (*compare_fn)(void *, size_t), void *compare_data) {
+   size_t node= 0, ref, idx= (size_t)path->len - 1, lim= path->lim;
+   int cmp;
+   $assert(0 < path->len && path->len <= path->lim);
+   path->len= 0; /* invalid until the search completes */
+   switch (path->wordsize) {
+## for my $bits (@bits) {
+##    my $word_t= word_type($bits);
+#if $max_bits >= $bits          ## if $max_bits_is_macro
+   case ${{ $bits/8 }}: {
+         const $word_t *rbhash= (const $word_t*) path->rbhash;
+         node= rbhash[path->refs[idx]] >> 1;
+         while (node && (cmp= compare_fn(compare_data, node))) {
+            ref= (node << 1) | (cmp > 0);
+            ++idx;
+            $assert(idx < lim); /* deeper than any valid tree */
+            path->refs[idx]= ref;
+            node= rbhash[ref] >> 1;
+         }
+      }
+      break;
+#endif                          ## if $max_bits_is_macro
+## }
+   default:
+      $assert(0); /* invalid wordsize */
+      return 0;
+   }
+   path->len= (uint8_t)(idx + 1);
+   return node;
+}
+
+size_t ${namespace}_seek(${path_t} *path, bool rightmost) {
+   size_t idx= (size_t)path->len - 1, lim= path->lim, node= 0, next, ref, direction= rightmost? 1 : 0;
+   $assert(0 < path->len && path->len <= path->lim);
+   switch (path->wordsize) {
 ## for my $bits (@bits) {
 ##   my $word_t= word_type($bits);
-extern size_t ${namespace}_path_insert_$bits(
-   $word_t *rbhash, ${namespace}_path *path, size_t node_id
-) {
-   /*
-   Legend for deciphering crazy bitwise operations below:
-     X_ref            - the index within the rbhash array which holds X
-     X= rbhash[X_ref] - an integer of ((node_id << 1) | red)
-   i.e. if pos is like a pointer with embedded color information,
-   pos_ref is like a pointer to that pointer.
-     X & 1            - 1 = red, 0 = black
-     X >> 1           - the node_id X is pointing to
-   If X_ref is from a tree node (true for all path->refs[i > 0]) then
-   the location of the ref also indicates which node it belongs to,
-   by virtue of nodes being located at rbhash[node_id*2].
-     X_ref >> 1       - the node_id of the parent of X
-     X_ref & 1        - true if X is the right-subtree of its parent
-     X_ref ^ 1        - a ref to the sibling of X
-     X | 1            - the ref to X's node_id's right subtree
-     X >> 1 << 1      - the ref to X's node_id's left subtree
-     (X|1) ^ 1        - same, maybe optimized if (X|1) is already in a register
-     X ^ 1            - a shortcut for one of the above when the color is known
-   */
+#if $max_bits >= $bits          ## if $max_bits_is_macro
+   case ${{ $bits/8 }}: {
+         const $word_t *rbhash= (const $word_t*) path->rbhash;
+         node= rbhash[path->refs[idx]] >> 1;
+         $assert(node); /* path must point to a node */
+         while ((next= rbhash[ref= (node << 1) | direction] >> 1)) {
+            $assert(idx+1 < lim);
+            path->refs[++idx]= ref;
+            node= next;
+         }
+      }
+      break;
+#endif                          ## if $max_bits_is_macro
+## }
+   default:
+      $assert(0); /* invalid wordsize */
+      return 0;
+   }
+   path->len= (uint8_t)(idx + 1);
+   return node;
+}
+
+size_t ${namespace}_step(${path_t} *path, int ofs) {
+   size_t idx= (size_t)path->len - 1, lim= path->lim, node= 0, next, ref, from;
+   size_t direction= ofs > 0? 1 : 0;
+   unsigned count= ofs > 0? (unsigned) ofs : 0u - (unsigned) ofs;
+   $assert(0 < path->len && path->len <= path->lim);
+   switch (path->wordsize) {
+## for my $bits (@bits) {
+##   my $word_t= word_type($bits);
+#if $max_bits >= $bits          ## if $max_bits_is_macro
+   case ${{ $bits/8 }}: {
+         const $word_t *rbhash= (const $word_t*) path->rbhash;
+         node= rbhash[path->refs[idx]] >> 1;
+         $assert(node); /* path must point to a node */
+         while (count--) {
+            /* Is there a child node in the requested direction? */
+            if ((next= rbhash[ref= (node << 1) | direction] >> 1)) {
+               $assert(idx+1 < lim);
+               path->refs[++idx]= ref;
+               node= next;
+               /* then the next node in sequence is its furthest descendant
+                * in the opposite direction */
+               while ((next= rbhash[ref= (node << 1) | (direction^1)] >> 1)) {
+                  $assert(idx+1 < lim);
+                  path->refs[++idx]= ref;
+                  node= next;
+               }
+            }
+            /* else backtrack to the first ancestor reached from the opposite
+             * direction.  A ref to a left child is even and a ref to a right
+             * child is odd.  refs[0] is the bucket, which has no parent. */
+            else {
+               do {
+                  if (!idx) {
+                     path->len= 0;
+                     return 0;
+                  }
+                  from= path->refs[idx--] & 1;
+               } while (from == direction);
+               node= rbhash[path->refs[idx]] >> 1;
+            }
+         }
+      }
+      break;
+#endif                          ## if $max_bits_is_macro
+## }
+   default:
+      $assert(0); /* invalid wordsize */
+      return 0;
+   }
+   path->len= (uint8_t)(idx + 1);
+   return node;
+}
+
+size_t ${namespace}_swap(${path_t} *path, size_t new_node_id) {
+   size_t ref, prev;
+   $assert(0 < path->len && path->len <= path->lim);
+   /* new_node_id must be a real node, located below the hash buckets */
+   $assert(new_node_id > 0 && ((new_node_id << 1) | 1) < path->refs[0]);
+   ref= path->refs[path->len-1];
+   switch (path->wordsize) {
+## for my $bits (@bits) {
+##    my $word_t= word_type($bits);
+#if $max_bits >= $bits          ## if $max_bits_is_macro
+   case ${{ $bits/8 }}: {
+         $word_t *rbhash= ($word_t*) path->rbhash;
+         prev= rbhash[ref];
+         /* path must point to a node */
+         $assert(prev > 1);
+         if ((prev >> 1) == new_node_id)
+            return new_node_id;
+         /* It is an error if new_node_id is not already zeroed */
+         $assert(rbhash[new_node_id << 1] == 0 && rbhash[(new_node_id << 1) | 1] == 0);
+         /* Swap the references, preserving color */
+         rbhash[ref]= ($word_t)((new_node_id << 1) | (prev & 1));
+         rbhash[new_node_id << 1]= rbhash[prev >> 1 << 1];
+         rbhash[(new_node_id << 1) | 1]= rbhash[prev | 1];
+         /* and clear out the 'prev' before returning it */
+         rbhash[prev >> 1 << 1]= 0;
+         rbhash[prev | 1]= 0;
+         return prev >> 1;
+      }
+#endif                          ## if $max_bits_is_macro
+## }
+   default:
+      $assert(0); /* invalid wordsize */
+   }
+   return 0;
+}
+
+size_t ${namespace}_insert(${path_t} *path, size_t node_id) {
+   switch (path->wordsize) {
+## for my $bits (@bits) {
+#if $max_bits >= $bits          ## if $max_bits_is_macro
+   case ${{ $bits/8 }}: return ${namespace}_insert_$bits(path, node_id);
+#endif                          ## if $max_bits_is_macro
+## }
+   default:
+      $assert(0); /* invalid wordsize */
+   }
+   return 0;
+}
+
+size_t ${namespace}_delete(${path_t} *path) {
+   switch (path->wordsize) {
+## for my $bits (@bits) {
+#if $max_bits >= $bits          ## if $max_bits_is_macro
+   case ${{ $bits/8 }}: return ${namespace}_delete_$bits(path);
+#endif                          ## if $max_bits_is_macro
+## }
+   default:
+      $assert(0); /* invalid wordsize */
+   }
+   return 0;
+}
+
+/*
+Legend for deciphering crazy bitwise operations below:
+  X_ref            - the index within the rbhash array which holds X
+  X= rbhash[X_ref] - an integer of ((node_id << 1) | red)
+i.e. if pos is like a pointer with embedded color information,
+pos_ref is like a pointer to that pointer.
+  X & 1            - 1 = red, 0 = black
+  X >> 1           - the node_id X is pointing to
+If X_ref is from a tree node (true for all path->refs[i > 0]) then
+the location of the ref also indicates which node it belongs to,
+by virtue of nodes being located at rbhash[node_id*2].
+  X_ref >> 1       - the node_id of the parent of X
+  X_ref & 1        - true if X is the right-subtree of its parent
+  X_ref ^ 1        - a ref to the sibling of X
+  X | 1            - the ref to X's node_id's right subtree
+  X >> 1 << 1      - the ref to X's node_id's left subtree
+  (X|1) ^ 1        - same, maybe optimized if (X|1) is already in a register
+  X ^ 1            - a shortcut for one of the above when the color is known
+Note that every X_ref must be held in a size_t, never in a table word: the
+refs of tree nodes fit in a word, but the ref of a hash bucket might not.
+*/
+## for my $bits (@bits) {
+##   my $word_t= word_type($bits);
+#if $max_bits >= $bits          ## if $max_bits_is_macro
+static size_t ${namespace}_insert_$bits(${path_t} *path, size_t node_id) {
+   $word_t *rbhash= ($word_t*) path->rbhash;
    int p_i= path->len - 1;
-   // Empty paths or paths ending with a non-Sentinel reference are invalid.
-   $assert(path->len > 0 && rbhash[path->refs[p_i]] == 0);
-   // Add new_node to the final parent-ref of the path.
-   // If p_i is 0, this will be altering the hash bucket.
-   rbhash[path->refs[p_i--]]= (node_id << 1) | 1; // and make it red
-   // 'pos' will be the parent node of that.
+   /* Empty paths or paths ending with a non-Sentinel reference are invalid. */
+   $assert(0 < path->len && path->len <= path->lim);
+   $assert(rbhash[path->refs[p_i]] == 0);
+   /* node_id must be a real node located below the hash buckets, and unused */
+   $assert(node_id > 0 && ((node_id << 1) | 1) < path->refs[0]);
+   $assert(rbhash[node_id << 1] == 0 && rbhash[(node_id << 1) | 1] == 0);
+   /* Add new_node to the final parent-ref of the path.
+    * If p_i is 0, this will be altering the hash bucket. */
+   rbhash[path->refs[p_i--]]= ($word_t)((node_id << 1) | 1); /* and make it red */
+   /* 'pos' will be the parent node of that. */
    while (p_i > 0) {
-      $word_t pos_ref= path->refs[p_i--];
+      size_t pos_ref= path->refs[p_i--];
+      size_t parent_ref= path->refs[p_i];
       $word_t pos= rbhash[pos_ref];
-      $word_t parent_ref= path->refs[p_i];
-      // if current is a black node, no rotations needed
+      /* if current is a black node, no rotations needed */
       if (!(pos & 1))
          break;
-      // pos is red, its new child is red, and parent will be black.
-      // if the sibling is also red, we can pull down the color black from the parent
-      // if not, need a rotation.
+      /* pos is red, its new child is red, and parent will be black.
+       * if the sibling is also red, we can pull down the color black from the parent
+       * if not, need a rotation. */
       if (!(rbhash[pos_ref^1]&1)) {
-         // Sibling is black, need a rotation
-         // if the imbalanced child (red node) is on the same side as the parent,
-         //  need to rotate those lower nodes to the opposite side in preparation
-         //  for the rotation.
-         // e.g. if pos_ref is leftward (even) and pos's rightward child (odd) is the red one...
-         $word_t child_ref= pos ^ (pos_ref&1);
+         /* Sibling is black, need a rotation
+          * if the imbalanced child (red node) is on the same side as the parent,
+          *  need to rotate those lower nodes to the opposite side in preparation
+          *  for the rotation.
+          * e.g. if pos_ref is leftward (even) and pos's rightward child (odd) is the red one... */
+         size_t child_ref= pos ^ (pos_ref&1);
          $word_t child= rbhash[child_ref];
          if (child&1) {
-            // rotate pos toward [side] so parent's [side] now points to pos's [otherside]
-            // set pos's child-ref to child's [otherside] ref
-            $word_t near_grandchild_ref= child ^ (child_ref&1);
+            /* rotate pos toward [side] so parent's [side] now points to pos's [otherside]
+             * set pos's child-ref to child's [otherside] ref */
+            size_t near_grandchild_ref= child ^ (child_ref&1);
             rbhash[child_ref]= rbhash[near_grandchild_ref];
-            // set child's [side] to pos
+            /* set child's [side] to pos */
             rbhash[near_grandchild_ref]= pos;
-            pos= child; // keep pos as a red node, soon to become black
+            pos= child; /* keep pos as a red node, soon to become black */
             rbhash[pos_ref]= child;
-            // parent's [side] has not been updated here, but is about to become 'child'
+            /* parent's [side] has not been updated here, but is about to become 'child' */
             child_ref= near_grandchild_ref^1;
             child= rbhash[child_ref];
          }
-         // Now we can rotate toward parent to balance the tree.
+         /* Now we can rotate toward parent to balance the tree. */
          rbhash[pos_ref]= child;
-         rbhash[child_ref]= pos_ref|1; // = parent, colored red.  simplification of ((pos_ref>>1)<<1)|1
-         rbhash[parent_ref]= pos^1; // also make pos black
-         // rotation finished, exit.
+         rbhash[child_ref]= ($word_t)(pos_ref|1); /* = parent, colored red.  simplification of ((pos_ref>>1)<<1)|1 */
+         rbhash[parent_ref]= pos^1; /* also make pos black */
+         /* rotation finished, exit. */
          break;
       }
-      rbhash[pos_ref^1] ^= 1;     // toggle color of sibling
-      rbhash[pos_ref]= pos^1;     // toggle color of pos
-      rbhash[parent_ref] ^= 1;    // toggle color of parent
-      // Now pos is black.
-      // Jump twice up the tree so that once again, pos has one red child.
+      rbhash[pos_ref^1] ^= 1;     /* toggle color of sibling */
+      rbhash[pos_ref]= pos^1;     /* toggle color of pos */
+      rbhash[parent_ref] ^= 1;    /* toggle color of parent */
+      /* Now pos is black.
+       * Jump twice up the tree so that once again, pos has one red child. */
       p_i--;
    }
-   // Root of tree is always black
+   /* Root of tree is always black */
    if (rbhash[path->refs[0]] & 1)
       rbhash[path->refs[0]] ^= 1;
-   #if !${NAMESPACE}_RUN_WITH_SCISSORS
-   // Path is no longer valid, because rotations may have destroyed it.
+   /* Path is no longer valid, because rotations may have destroyed it. */
    path->len= 0;
-   #endif
    return node_id;
 }
-## }
 
-/* Delete a node at the end of a path.  The path must end with a non-Sentinel
- * reference, and must also be allocated to the maximum height of the tree,
- * because the node you want to delete might need to be replaced by a node
- * deeper in the tree.  The tree will be re-balanced using the Red/Black
- * algorithm.  If this is the last node in the tree, it clears the hash bucket.
- *
- * The path is destroyed in the process, as rotations and node-replacement
- * occur.  You may not use the path afterward, even if the function fails.
- * (the path could be updated during balance rotations, but would add
- *  overhead and users are unlikely to need it afterward anyway)
- *
- * Returns the deleted node_id on success, or 0 on an assertion failure if
- * you disabled assertions.
- */
-## for my $bits (@bits) {
-##   my $word_t= word_type($bits);
-##   my $nodeint_t= $bits < 64? 'uint'.($bits*2).'_t' : undef;
 ##   my sub clear_lsb($expr) { $expr= "($expr)" if $expr =~ /\W/; "($expr >> 1 << 1)" }
-extern size_t ${namespace}_path_delete_$bits($word_t *rbhash, ${namespace}_path *path) {
-   // See ${namespace}_path_insert for the notes on the bitwise operations
+static size_t ${namespace}_delete_$bits(${path_t} *path) {
+   $word_t *rbhash= ($word_t*) path->rbhash;
    $word_t pos, ch1, ch2, sibling;
    int p_i= path->len-1, p_lim= path->lim;
    size_t *parent_refs= path->refs, ref, pos_ref;
-   // Path should be at least 1 element (the bucket root ref)
-   $assert(path->len >= 1);
-   // Read the final ref to find 'pos_ref' and 'pos'
+   /* Path should be at least 1 element (the bucket root ref) */
+   $assert(0 < path->len && path->len <= path->lim);
+   /* Read the final ref to find 'pos_ref' and 'pos' */
    pos_ref= parent_refs[p_i];
    pos= rbhash[pos_ref];
-   // Path must point to a non-sentinel node
-   $assert(pos != 0);
-   // If pos has children, find a leaf to swap with.
-   // Then delete this node in the leaf's position.
-   // Note that normal red/black would delete the element first, then swap, but if we do that
-   // a rotation could change the path->refs putting the node-to-delete somwhere else.
+   /* Path must point to a non-sentinel node */
+   $assert(pos > 1);
+   /* If pos has children, find a leaf to swap with.
+    * Then delete this node in the leaf's position.
+    * Note that normal red/black would delete the element first, then swap, but if we do that
+    * a rotation could change the path->refs putting the node-to-delete somwhere else. */
    ch1= rbhash[pos], ch2= rbhash[pos ^ 1];
    if (ch1 || ch2) {
       if (ch1 && ch2) {
          int orig_p_i= p_i;
          $word_t alt= pos, alt2;
-         // Descend one level to the left.
-         // The path should always have room for this additional reference if it
-         // was allocated to max-tree-height and the tree is actually balanced.
+         /* Descend one level to the left.
+          * The path should always have room for this additional reference if it
+          * was allocated to max-tree-height and the tree is actually balanced. */
          ++p_i;
          $assert(p_i < p_lim);
-         parent_refs[p_i]= ref= ${{ clear_lsb('pos') }}; // go left;
-         alt= rbhash[ref]; // either ch1 or ch2, but now we know it's the left one
-         // descend as many levels as possible to the right
+         parent_refs[p_i]= ref= ${{ clear_lsb('pos') }}; /* go left */
+         alt= rbhash[ref]; /* either ch1 or ch2, but now we know it's the left one */
+         /* descend as many levels as possible to the right */
          while ((alt= rbhash[ref= alt | 1])) {
             ++p_i;
             $assert(p_i < p_lim);
             parent_refs[p_i]= ref;
          }
-         // 'alt' is the node we swap with.
+         /* 'alt' is the node we swap with. */
          alt= rbhash[parent_refs[p_i]];
-         // is there one to the left?
+         /* is there one to the left? */
          if ((alt2= rbhash[${{ clear_lsb('alt') }}])) {
             $assert(alt2 & 1);
-            // it is required to be a red leaf, so replace alt with it
+            /* it is required to be a red leaf, so replace alt with it */
             rbhash[parent_refs[p_i]]= alt2 ^ 1;
-##          if ($nodeint_t) {
-            (($nodeint_t *)rbhash)[alt2 >> 1]= 0;
-            // Now substitute this for pos and we're done.
-            (($nodeint_t *)rbhash)[alt >> 1]= (($nodeint_t *)rbhash)[pos >> 1];
-##          } else {
             rbhash[alt2]= 0;
             rbhash[alt2 ^ 1]= 0;
-            // Now substitute this for pos and we're done.
+            /* Now substitute this for pos and we're done. */
             rbhash[alt | 1]= rbhash[pos | 1];
             rbhash[(alt | 1) ^ 1]= rbhash[(pos | 1) ^ 1];
-##          }
-            rbhash[pos_ref]= ${{ clear_lsb('alt') }} | (pos & 1); // preserve color of pos
+            rbhash[pos_ref]= ${{ clear_lsb('alt') }} | (pos & 1); /* preserve color of pos */
             goto done;
          }
          else {
-            // swap colors of alt and pos
+            /* swap colors of alt and pos */
             alt ^= pos & 1;
             pos ^= alt & 1;
             alt ^= pos & 1;
-##          if ($nodeint_t) {
-            (($nodeint_t *)rbhash)[alt >> 1]= (($nodeint_t *)rbhash)[pos >> 1];
-##          } else {
-            rbhash[alt | 1]= rbhash[pos | 1];             // copy right
-            rbhash[(alt | 1) ^ 1]= rbhash[(pos | 1) ^ 1]; // copy left
-##          }
+            rbhash[alt | 1]= rbhash[pos | 1];             /* copy right */
+            rbhash[(alt | 1) ^ 1]= rbhash[(pos | 1) ^ 1]; /* copy left */
             rbhash[pos_ref]= alt;
-            // the parent ref at orig_p_i+1 just changed address, so update that
-            // (and this affects the next line if alt was a child of pos)
-            parent_refs[orig_p_i + 1]= ${{ clear_lsb('alt') }}; // was left branch at that point
+            /* the parent ref at orig_p_i+1 just changed address, so update that
+             * (and this affects the next line if alt was a child of pos) */
+            parent_refs[orig_p_i + 1]= ${{ clear_lsb('alt') }}; /* was left branch at that point */
             pos_ref= parent_refs[p_i];
-         }  
+         }
       }
       else {
-         // Node is black with one child.  Swap with it.
-         rbhash[pos_ref]= ${{ clear_lsb('ch1 | ch2') }}; // and make it black
+         /* Node is black with one child.  Swap with it. */
+         rbhash[pos_ref]= ${{ clear_lsb('ch1 | ch2') }}; /* and make it black */
          goto done;
       }
    }
-   // Remove it.
+   /* Remove it. */
    rbhash[pos_ref]= 0;
-   // It was a black node with no children.  Now it gets interesting.
-   if (!(pos & 1)) {
-      // The tree must have the same number of black nodes along any path from root
-      // to leaf.  We want to remove a black node, disrupting the number of black
-      // nodes along the path from the root to the current leaf.  To correct this,
-      // we must either reduce all other paths, or add a black node to the current
-      // path.
-      // Loop until the current node is red, or until we get to the root node.
+   /* It was a black node with no children.  Now it gets interesting. */
+   if (!(pos & 1) && p_i > 0) {
+      /* The tree must have the same number of black nodes along any path from root
+       * to leaf.  We want to remove a black node, disrupting the number of black
+       * nodes along the path from the root to the current leaf.  To correct this,
+       * we must either reduce all other paths, or add a black node to the current
+       * path.
+       * Loop until the current node is red, or until we get to the root node.
+       * (if pos was the root, p_i is 0, the tree is now empty, and pos_ref is a
+       *  hash bucket which has no sibling) */
       sibling= rbhash[pos_ref ^ 1];
-      --p_i; // p_i is now the index of the ref to the parent
+      --p_i; /* p_i is now the index of the ref to the parent */
       while (p_i >= 0) {
          size_t near_nephew_ref;
          $word_t near_nephew;
-         // If the sibling is red, we are unable to reduce the number of black
-         //  nodes in the sibling tree, and we can't increase the number of black
-         //  nodes in our tree..  Thus we must do a rotation from the sibling
-         //  tree to our tree to give us some extra (red) nodes to play with.
-         // This is Case 1 from the text
+         /* If the sibling is red, we are unable to reduce the number of black
+          *  nodes in the sibling tree, and we can't increase the number of black
+          *  nodes in our tree..  Thus we must do a rotation from the sibling
+          *  tree to our tree to give us some extra (red) nodes to play with.
+          * This is Case 1 from the text */
          if (sibling & 1) {
-            // Node is black and sibling is red. Get ref to sibling's near subtree
+            /* Node is black and sibling is red. Get ref to sibling's near subtree */
             near_nephew_ref= (sibling ^ 1) | (pos_ref & 1);
-            // sibling is new parent, and now black.
+            /* sibling is new parent, and now black. */
             rbhash[parent_refs[p_i]]= sibling ^ 1;
-            // move sibling's child under parent, becoming new sibling (which is black)
+            /* move sibling's child under parent, becoming new sibling (which is black) */
             sibling= rbhash[near_nephew_ref];
             rbhash[pos_ref ^ 1]= sibling;
-            rbhash[near_nephew_ref]= pos_ref | 1; // former sibling sameside tree = parent, now red
+            rbhash[near_nephew_ref]= ($word_t)(pos_ref | 1); /* former sibling sameside tree = parent, now red */
             ++p_i;
             $assert(p_i < p_lim);
-            parent_refs[p_i] = near_nephew_ref; // insert new parent into list
+            parent_refs[p_i] = near_nephew_ref; /* insert new parent into list */
          }
-         // sibling will be black here
+         /* sibling will be black here */
 
-         // If the sibling is black and both children are black, we have to
-         //  reduce the black node count in the sibling's tree to match ours.
-         // This is Case 2a from the text.
+         /* If the sibling is black and both children are black, we have to
+          *  reduce the black node count in the sibling's tree to match ours.
+          * This is Case 2a from the text. */
          near_nephew_ref= sibling | (pos_ref & 1);
          near_nephew= rbhash[near_nephew_ref];
          if (!((near_nephew|rbhash[near_nephew_ref ^ 1]) & 1)) {
             $assert(sibling > 1);
-            rbhash[pos_ref ^ 1] |= 1; // change sibling to red
-            // Now we move one level up the tree to continue fixing the other branches
+            rbhash[pos_ref ^ 1] |= 1; /* change sibling to red */
+            /* Now we move one level up the tree to continue fixing the other branches */
             if (p_i < 1)
                break;
             pos_ref= parent_refs[p_i--];
             if (rbhash[pos_ref] & 1) {
-               // Now, make the current node black (to fulfill Case 2b)
+               /* Now, make the current node black (to fulfill Case 2b) */
                rbhash[pos_ref] ^= 1;
                break;
             }
             sibling= rbhash[pos_ref ^ 1];
          }
          else {
-            // sibling will be black with 1 or 2 red children here
+            /* sibling will be black with 1 or 2 red children here */
 
-            // If one of the sibling's children are red, we again can't make the
-            //  sibling red to balance the tree at the parent, so we have to do a
-            //  rotation.  If the "near" nephew is red and the "far" nephew is
-            //  black, we need to rotate that tree away before rotating the
-            //  parent toward.
-            // After doing a rotation and rearranging a few colors, the effect is
-            //  that we maintain the same number of black nodes per path on the far
-            //  side of the parent, and we gain a black node on the current side,
-            //  so we are done.
+            /* If one of the sibling's children are red, we again can't make the
+             *  sibling red to balance the tree at the parent, so we have to do a
+             *  rotation.  If the "near" nephew is red and the "far" nephew is
+             *  black, we need to rotate that tree away before rotating the
+             *  parent toward.
+             * After doing a rotation and rearranging a few colors, the effect is
+             *  that we maintain the same number of black nodes per path on the far
+             *  side of the parent, and we gain a black node on the current side,
+             *  so we are done. */
             if (near_nephew & 1) {
-               // Case 3 from the text, double rotation
-               size_t tmp_ref= near_nephew ^ (pos_ref & 1); // near nephew's far child
+               /* Case 3 from the text, double rotation */
+               size_t tmp_ref= near_nephew ^ (pos_ref & 1); /* near nephew's far child */
                rbhash[near_nephew_ref]= rbhash[tmp_ref];
                rbhash[pos_ref ^ 1]= near_nephew;
                rbhash[tmp_ref]= sibling;
-               sibling= near_nephew ^ 1; // make it black
+               sibling= near_nephew ^ 1; /* make it black */
                near_nephew_ref= sibling | (pos_ref & 1);
             }
             else
-               rbhash[near_nephew_ref ^ 1] ^= 1; // far nephew becomes black
-            // now Case 4 from the text
+               rbhash[near_nephew_ref ^ 1] ^= 1; /* far nephew becomes black */
+            /* now Case 4 from the text */
             $assert(sibling > 1);
             rbhash[pos_ref ^ 1]= rbhash[near_nephew_ref];
-            // parent becomes black, balancing current path
-            rbhash[near_nephew_ref]= ${{ clear_lsb('pos_ref') }}; 
-            // Sibling assumes parent's color and position
+            /* parent becomes black, balancing current path */
+            rbhash[near_nephew_ref]= ($word_t) ${{ clear_lsb('pos_ref') }};
+            /* Sibling assumes parent's color and position */
             rbhash[parent_refs[p_i]]= sibling | (rbhash[parent_refs[p_i]] & 1);
             break;
          }
       }
    }
    done:
-   // Ensure root-ref is black
+   /* Ensure root-ref is black */
    if (rbhash[parent_refs[0]] & 1)
       rbhash[parent_refs[0]] ^= 1;
-   // clean the 'pos' node for future use
-##   if ($nodeint_t) {
-   (($nodeint_t *)rbhash)[pos >> 1]= 0;
-##   } else {
+   /* clean the 'pos' node for future use */
    rbhash[pos]= 0;
    rbhash[pos ^ 1]= 0;
-##   }
-   #if !${NAMESPACE}_RUN_WITH_SCISSORS
-   // Path is no longer valid, because rotations may have destroyed it.
+   /* Path is no longer valid, because rotations may have destroyed it. */
    path->len= 0;
-   #endif
    return pos >> 1;
 }
-## }
+#endif                          ## if $max_bits_is_macro
 
+## }
+## mark_defined(PRIVATE, function => map "${namespace}_$_", qw( find insert delete swap seek step ));
+## mark_defined(PRIVATE, function => map +("${namespace}_insert_$_", "${namespace}_delete_$_"), @bits);
 ## if ($feature_print) {
 ##   section PUBLIC;
-
-// Handy for gdb:
-//    p ${namespace}_print(rbhash, capacity, buckets, NULL, NULL, stdout)
+/* Print the trees of every bucket.  'print_node' is optional, and prints
+ * the user's element for a node_id.  Handy for gdb:
+ *    p ${namespace}_print(rbhash, capacity, buckets, NULL, NULL, stdout)
+ */
 extern void ${namespace}_print(void *rbhash, size_t capacity, size_t n_buckets,
    void (*print_node)(void*,size_t,FILE*), void* userdata, FILE *out);
 
+##   mark_declared(PUBLIC, function => "${namespace}_print");
 ##   section PRIVATE;
-
 ##   for my $bits (@bits) {
 ##     my $word_t= word_type($bits);
-// Handy for gdb: "p ${namespace}_treeprint_$bits(rbhash, capacity, i, i, NULL, NULL, stdout)"
+#if $max_bits >= $bits          ## if $max_bits_is_macro
 static size_t ${namespace}_print_tree_$bits(
-   $word_t *rbhash, $word_t max_node, $word_t node, $word_t mark_node,
+   $word_t *rbhash, size_t max_node, size_t node, size_t mark_node,
    void (*print_node)(void*,size_t,FILE*), void* userdata, FILE * out
 ) {
-   $word_t node_path[ 1+${NAMESPACE}_MAX_TREE_HEIGHT_$bits ];
-   bool cycle;
+   size_t node_path[ 2+${NAMESPACE}_MAX_TREE_HEIGHT_$bits ];
+   bool cycle= false;
    int i, pos, step= 0;
    size_t nodecount= 0;
    if (!node) {
@@ -752,13 +880,13 @@ static size_t ${namespace}_print_tree_$bits(
    while (node && pos) {
       switch (step) {
       case 0:
-         // Check for cycles
+         /* Check for cycles */
          cycle= false;
          for (i= 1; i < pos; i++)
             if ((node_path[i]>>1) == (node_path[pos]>>1))
                cycle= true;
-         
-         // Proceed down right subtree if possible
+
+         /* Proceed down right subtree if possible */
          if (!cycle && pos < ${NAMESPACE}_MAX_TREE_HEIGHT_$bits
             && node <= max_node && rbhash[(node<<1)|1]
          ) {
@@ -766,14 +894,15 @@ static size_t ${namespace}_print_tree_$bits(
             node_path[++pos]= node << 1;
             continue;
          }
+         /* fall through */
       case 1:
-         // Print tree branches for nodes up until this one
+         /* Print tree branches for nodes up until this one */
          for (i= 2; i < pos; i++)
             fputs((node_path[i]&1) == (node_path[i+1]&1)? "    " : "   |", out);
          if (pos > 1)
             fputs((node_path[pos]&1)? "   `" : "   ,", out);
-         
-         // Print content of this node
+
+         /* Print content of this node */
          fprintf(out, "--%c%c%c #%ld%s ",
             (node == mark_node? '(' : '-'),
             (node > max_node? '!' : (rbhash[ (node_path[pos-1]|1) ^ (node_path[pos]&1) ]&1)? 'R':'B'),
@@ -787,8 +916,8 @@ static size_t ${namespace}_print_tree_$bits(
          if (print_node) print_node(userdata, node, out);
          fputs("\n", out);
          ++nodecount;
-         
-         // Proceed down left subtree if possible
+
+         /* Proceed down left subtree if possible */
          if (!cycle && pos < ${NAMESPACE}_MAX_TREE_HEIGHT_$bits
             && node <= max_node && rbhash[node<<1]
          ) {
@@ -797,8 +926,9 @@ static size_t ${namespace}_print_tree_$bits(
             step= 0;
             continue;
          }
+         /* fall through */
       case 2:
-         // Return to parent
+         /* Return to parent */
          step= (node_path[pos]&1) + 1;
          node= node_path[--pos] >> 1;
          cycle= false;
@@ -806,8 +936,9 @@ static size_t ${namespace}_print_tree_$bits(
    }
    return nodecount;
 }
-##   }
+#endif                          ## if $max_bits_is_macro
 
+##   }
 void ${namespace}_print(
    void *rbhash, size_t capacity, size_t n_buckets,
    void (*print_node)(void*,size_t,FILE*), void* userdata, FILE *out
@@ -818,8 +949,9 @@ void ${namespace}_print(
                 (long) capacity, (long) n_buckets, (long) ${NAMESPACE}_SIZEOF(capacity, n_buckets));
 ##   for my $bits (@bits) {
 ##     my $word_t= word_type($bits);
-##     my $else= $bits > $min_bits? ' else':'';
-  $else if (capacity <= ${NAMESPACE}_MAX_ELEMENTS_$bits) {
+##     my $else= $bits > $bits[0]? 'else ':'';
+#if $max_bits >= $bits          ## if $max_bits_is_macro
+   ${else}if (capacity <= ${NAMESPACE}_MAX_ELEMENTS_$bits) {
       $word_t *nodes= ($word_t*) rbhash;
       $word_t *table= nodes + ${NAMESPACE}_TABLE_WORD_OFS(capacity);
       for (i= 0; i < n_buckets; i++) {
@@ -829,129 +961,346 @@ void ${namespace}_print(
                empty= 0;
             }
             ++used;
-            collision += ${namespace}_print_tree_$bits(rbhash, capacity, table[i]>>1, 0, print_node, userdata, out) - 1;
+            collision += ${namespace}_print_tree_$bits(nodes, capacity, table[i]>>1, 0, print_node, userdata, out) - 1;
          } else
             ++empty;
       }
-      if (empty) {
+      if (empty)
          fprintf(out, "(%ld empty buckets)\n", (long) empty);
-         empty= 0;
-      }
    }
+#endif                          ## if $max_bits_is_macro
 ##   }
    fprintf(out, "--------------------\n"
                 "# used %ld/%ld buckets, %ld collisions\n",
                 (long) used, (long) n_buckets, (long) collision);
 }
+
+##   mark_defined(PRIVATE, function => "${namespace}_print");
+## }
+## section PUBLIC;
+#endif /* ${NAMESPACE}_H */
+## } # end if $emit_core
+
+=head1 METHODS
+
+Each of these emits a block of C statements into the template that calls it.  Options are
+strings of C code.  C<rbhash>, C<capacity> and C<bucket_idx> are expressions, each evaluated
+exactly once.  C<node_id> is the name of a C<size_t> variable you declared.  Local variables
+declared by the block all start with the namespace prefix.
+
+=head2 find_impl
+
+  size_t node_id;
+  ${{ $rbhash->find_impl(
+     rbhash     => 'c->rbhash',
+     capacity   => 'c->capacity',
+     bucket_idx => 'hash(key) % c->n_buckets',
+     compare    => 'strcmp(key, c->elements[node_id-1].name)',
+  ) }}
+
+Search one bucket.  Afterward, C<node_id> holds the matching node, or 0 if none matched or if
+the table is corrupt (tree deeper than is possible) or the capacity is beyond C<max_bits>.
+
+=over
+
+=item compare
+
+A C expression which evaluates to an int less than, equal to, or greater than zero when the
+search key sorts before, equal to, or after the element of C<node_id>, in the manner of
+strcmp.  If you need statements to prepare for it, pass an arrayref where the final element
+is the expression and the others are statements.
+
+=item rbhash
+
+The pointer to the rbhash storage.  Default is a variable named C<rbhash>.
+
+=item capacity
+
+The capacity of the rbhash.  Default is a variable named C<capacity>.
+
+=item bucket_idx
+
+The hash bucket to search: your hash function of the key, modulo the number of buckets.
+Default is a variable named C<bucket_idx>.
+
+=item node_id
+
+Name of the output variable.  Default is C<node_id>.
+
+=item path_var
+
+Name of a variable of one of the sized path types (C<rbhash_path_max>, C<rbhash_path16>, ...).
+The block initializes it and records the path of the search in it, ready for C<rbhash_insert>
+when not found, or C<rbhash_delete> / C<rbhash_swap> when found.  If the search fails because
+of corruption, its C<path.len> is 0.
+
+=item path_ptr
+
+Like C<path_var>, but an expression of type C<rbhash_path*>, whose C<lim> you have already set.
+
+=back
+
+=cut
+
+## sub find_impl(%o) {
+##    section CALLER;
+##    my $rbhash=     $o{rbhash} // 'rbhash';
+##    my $capacity=   $o{capacity} // 'capacity';
+##    my $bucket_idx= $o{bucket_idx} // 'bucket_idx';
+##    my $node_id=    $o{node_id} // 'node_id';
+##    my $P=          defined $o{path_var}? "$o{path_var}.path"
+##                  : defined $o{path_ptr}? "(*($o{path_ptr}))"
+##                  : undef;
+##    defined $o{compare} or die "find_impl: option 'compare' is required\n";
+##    my @cmp_setup=  ref $o{compare} eq 'ARRAY'? @{$o{compare}} : ( $o{compare} );
+##    my $cmp_expr=   pop @cmp_setup;
+##    my ($tbl, $cap, $ref, $cmp, $i, $lim, $w)= map "${namespace}_$_", qw( tbl cap ref cmp i lim w );
+{
+   void *$tbl= $rbhash;
+   size_t $cap= $capacity, $ref, $i= 0;
+   int $cmp;
+##    if (defined $o{path_var}) {
+   $P.lim= (uint8_t) ${NAMESPACE}_PATH_LIM($o{path_var});
+##    }
+##    if (defined $P) {
+   size_t $lim= $P.lim;
+   (void) $lim;
+   $P.rbhash= $tbl;
+   $P.len= 0;
+##    }
+   $node_id= 0;
+##    for my $bits (@bits) {
+##       my $word_t= word_type($bits);
+##       my $else= $bits > $bits[0]? 'else ':'';
+##       my $depth_lim= defined $P? $lim : "${NAMESPACE}_MAX_TREE_HEIGHT_$bits + 1";
+##       my $word_at_ref= $w.'['.$ref.']';
+#if $max_bits >= $bits          ## if $max_bits_is_macro
+   ${else}if ($cap <= ${NAMESPACE}_MAX_ELEMENTS_$bits) {
+      const $word_t *$w= (const $word_t *) $tbl;
+      $ref= ${NAMESPACE}_TABLE_WORD_OFS($cap) + ($bucket_idx);
+##       if (defined $P) {
+      $P.wordsize= ${{ $bits / 8 }};
+      $P.refs[0]= $ref;
+##       }
+      $node_id= $word_at_ref >> 1;
+      while ($node_id) {
+         @cmp_setup;
+         if (!($cmp= ($cmp_expr)))
+            break;
+         $ref= ($node_id << 1) | ($cmp > 0);
+         ++$i;
+         #if !${NAMESPACE}_RUN_WITH_SCISSORS
+         if ($i >= $depth_lim) { /* deeper than any valid tree */
+            $node_id= 0;
+            $i= (size_t) -1;
+            break;
+         }
+         #endif
+##       if (defined $P) {
+         $P.refs[$i]= $ref;
+##       }
+         $node_id= $word_at_ref >> 1;
+      }
+##       if (defined $P) {
+      $P.len= (uint8_t)($i + 1);
+##       }
+   }
+#endif                          ## if $max_bits_is_macro
+##    }
+}
 ## }
 
-## if ($feature_demo) {
+=head2 insert_impl
+
+  size_t node_id;
+  ${{ $rbhash->insert_impl(
+     rbhash      => 'c->rbhash',
+     capacity    => 'c->capacity',
+     bucket_idx  => 'hash(key) % c->n_buckets',
+     compare     => 'strcmp(key, c->elements[node_id-1].name)',
+     new_node_id => 'c->count + 1',
+  ) }}
+  if (node_id == c->count + 1) ... // inserted
+  else if (node_id) ...            // key already existed at node_id
+  else ...                         // corrupt table
+
+Search for the key, and if it isn't found, insert C<new_node_id> where it belongs.  Afterward,
+C<node_id> is C<new_node_id> if it was inserted, or the existing node with an equal key (and
+nothing was changed), or 0 on failure.  Takes all the options of L</find_impl>, plus:
+
+=over
+
+=item new_node_id
+
+Expression for the node to insert.  Required.  It is only evaluated if the key is not found.
+
+=item path_var
+
+Optional, as for C<find_impl>.  By default the block declares its own C<rbhash_path_max>;
+supply a smaller sized path if you know your capacity and want to use less stack.
+
+=back
+
+=cut
+
+## sub insert_impl(%o) {
+##    section CALLER;
+##    my $node_id= $o{node_id} // 'node_id';
+##    defined $o{new_node_id} or die "insert_impl: option 'new_node_id' is required\n";
+##    my $own_path= !defined $o{path_var} && !defined $o{path_ptr};
+##    $o{path_var}= "${namespace}_p" if $own_path;
+##    my $P= defined $o{path_var}? "$o{path_var}.path" : "(*($o{path_ptr}))";
+{
+   ${path_t}_max ${namespace}_p;     ## if $own_path
+   ${{ find_impl(%o) }}
+   if (!$node_id && $P.len)
+      $node_id= ${namespace}_insert(&$P, $o{new_node_id});
+}
+## }
+
+=head2 delete_impl
+
+  size_t node_id;
+  ${{ $rbhash->delete_impl(
+     rbhash     => 'c->rbhash',
+     capacity   => 'c->capacity',
+     bucket_idx => 'hash(key) % c->n_buckets',
+     compare    => 'strcmp(key, c->elements[node_id-1].name)',
+  ) }}
+
+Search for the key, and if found, remove that node from the table.  Afterward, C<node_id> is
+the node that was removed, or 0 if the key was not found.  Takes the same options as
+L</insert_impl> except C<new_node_id>.
+
+=cut
+
+## sub delete_impl(%o) {
+##    section CALLER;
+##    my $node_id= $o{node_id} // 'node_id';
+##    my $own_path= !defined $o{path_var} && !defined $o{path_ptr};
+##    $o{path_var}= "${namespace}_p" if $own_path;
+##    my $P= defined $o{path_var}? "$o{path_var}.path" : "(*($o{path_ptr}))";
+{
+   ${path_t}_max ${namespace}_p;     ## if $own_path
+   ${{ find_impl(%o) }}
+   if ($node_id)
+      $node_id= ${namespace}_delete(&$P);
+}
+## }
+
+## if ($emit_core && $feature_demo) {
+## section PRIVATE;
+/* ---------------------------------------------------------------------------
+ * Interactive demo: a set of integers, with the rbhash allocated on the end
+ * of the array of elements.
+ */
 struct userdata {
    int *el;
    int el_count, el_alloc;
    int key;
 };
-int hash_function(int x) { return x; }
+#define DEMO_RBHASH(data)        ((void*)((data)->el + (data)->el_alloc))
+#define DEMO_BUCKET(data, value) ((size_t)(value) % (size_t)(data)->el_alloc)
 
-int cmp_el(void *data_p, size_t node) {
+static int cmp_el(void *data_p, size_t node) {
    struct userdata *data= (struct userdata *) data_p;
    return data->key < data->el[node-1]? -1 : data->key > data->el[node-1]? 1 : 0;
 }
-void print_node(void *data_p, size_t node, FILE *out) {
+static void print_node(void *data_p, size_t node, FILE *out) {
    struct userdata *data= (struct userdata *) data_p;
    fprintf(out, "%ld", (long) data->el[node-1]);
 }
-int userdata_insert(struct userdata *data, int value) {
-   int next= data->el_count;
+/* returns index of new element, or -1 - index of the existing one, or INT_MIN on error */
+static int userdata_insert(struct userdata *data, int value) {
+   ${path_t}_max p;
    size_t node_id;
    data->key= value;
-   node_id= ${namespace}_insert(data->el + data->el_alloc, data->el_alloc,
-      next+1, hash_function(value) % data->el_alloc,
-      cmp_el, data
-   );
-   if (node_id == next+1) {
-      data->el[data->el_count++]= value;
-      return next;
-   }
-   return -1;
+   ${NAMESPACE}_PATH_INIT(p, DEMO_RBHASH(data), data->el_alloc, DEMO_BUCKET(data, value));
+   node_id= ${namespace}_find(&p.path, cmp_el, data);
+   if (node_id)
+      return -1 - (int)(node_id - 1);
+   if (!p.path.len || !${namespace}_insert(&p.path, data->el_count + 1))
+      return -2147483647 - 1;
+   data->el[data->el_count]= value;
+   return data->el_count++;
 }
-void userdata_extend(struct userdata *data) {
+static void userdata_extend(struct userdata *data) {
    int i, lim, n= data->el_alloc? data->el_alloc << 1 : 16;
+   int *prev= data->el;
    int *el= (int*) malloc(n*sizeof(int) + ${NAMESPACE}_SIZEOF(n,n));
    if (!el) { perror("malloc"); abort(); }
    memset(el+n, 0, ${NAMESPACE}_SIZEOF(n,n));
-   if (data->el) {
-      memcpy(el, data->el, data->el_alloc * sizeof(int));
-      free(data->el);
-   }
    data->el= el;
    data->el_alloc= n;
    for (i= 0, lim= data->el_count, data->el_count= 0; i < lim; i++)
-      if (userdata_insert(data, data->el[i]) < i) { printf("BUG: insert failed\n"); abort(); }
+      if (userdata_insert(data, prev[i]) != i) { printf("BUG: insert failed\n"); abort(); }
+   free(prev);
 }
-int userdata_delete(struct userdata *data, int value) {
-   size_t node_id, node_id2;
+/* returns index the element was deleted from, or -1 if not found, or -2 on error */
+static int userdata_delete(struct userdata *data, int value) {
+   ${path_t}_max p;
+   size_t node_id, last= data->el_count;
    data->key= value;
-   node_id= ${namespace}_delete(data->el + data->el_alloc, data->el_alloc,
-      hash_function(value) % data->el_alloc, cmp_el, data);
-   if (node_id) {
-      // If it wasn't the final node, swap this node with the final one
-      // and swap the element to match.
-      if (node_id != data->el_count) {
-         ${namespace}_path p;
-         ${namespace}_path_init(&p);
-         data->key= data->el[node_id-1]= data->el[data->el_count-1];
-         node_id2= ${namespace}_find_path(data->el + data->el_alloc, data->el_alloc, &p,
-            hash_function(data->key) % data->el_alloc, cmp_el, data);
-         if (node_id2 != data->el_count)
-            return -1;
-         node_id2= ${namespace}_path_swap(data->el + data->el_alloc, data->el_alloc, &p, node_id);
-         if (node_id2 != data->el_count)
-            return -1;
-      }
-      data->el_count--;
+   ${NAMESPACE}_PATH_INIT(p, DEMO_RBHASH(data), data->el_alloc, DEMO_BUCKET(data, value));
+   if (!${namespace}_find(&p.path, cmp_el, data))
+      return -1;
+   if (!(node_id= ${namespace}_delete(&p.path)))
+      return -2;
+   /* If it wasn't the final element, move the final element into the gap
+    * and give its tree node the new node_id. */
+   if (node_id != last) {
+      data->key= data->el[node_id-1]= data->el[last-1];
+      ${NAMESPACE}_PATH_INIT(p, DEMO_RBHASH(data), data->el_alloc, DEMO_BUCKET(data, data->key));
+      /* the comparison function reads el[last-1], which still holds the key */
+      if (${namespace}_find(&p.path, cmp_el, data) != last
+         || ${namespace}_swap(&p.path, node_id) != last)
+         return -2;
    }
-   return node_id - 1;
+   data->el_count--;
+   return (int)(node_id - 1);
 }
 
-int main() {
+int main(void) {
    struct userdata data= { NULL, 0, 0, 0 };
-   userdata_extend(&data);
    int value, idx;
-   fputs("Demo on 16-element array of int.\n"
+   userdata_extend(&data);
+   fputs("Demo on a growing array of int, starting at 16 elements.\n"
       "Each integer is used as its own hash code.\n"
       "Trigger collisions using multiples of the table size.\n",
       stdout);
-   while (!feof(stdin)) {
+   while (1) {
       fputs("\nEnter a number (negative to delete): ", stdout);
       fflush(stdout);
-      if (!scanf("%d", &value)) return 0;
+      if (scanf("%d", &value) != 1) break;
       if (value < 0) {
          idx= userdata_delete(&data, -value);
          if (idx >= 0) {
-            rbhash_print(data.el + data.el_alloc, data.el_alloc, data.el_alloc, print_node, &data, stdout);
-            printf("Deleted el[%ld]\n", (long)idx);
+            ${namespace}_print(DEMO_RBHASH(&data), data.el_alloc, data.el_alloc, print_node, &data, stdout);
+            printf("Deleted el[%d]\n", idx);
          }
-         else printf("Not found, or err\n");
+         else printf(idx == -1? "Not found\n" : "delete failed, tree corrupt?\n");
       }
       else if (value > 0) {
          if (data.el_count >= data.el_alloc) {
-            if (data.el_count >= ${NAMESPACE}_MAX_ELEMENTS_${max_bits})
+            if ((size_t) data.el_alloc * 2 > ${NAMESPACE}_MAX_ELEMENTS_${top_bits}) {
                printf("Array full\n");
-            else
-               userdata_extend(&data);
+               continue;
+            }
+            userdata_extend(&data);
          }
          idx= userdata_insert(&data, value);
          if (idx >= 0) {
-            rbhash_print(data.el + data.el_alloc, data.el_alloc, data.el_alloc, print_node, &data, stdout);
+            ${namespace}_print(DEMO_RBHASH(&data), data.el_alloc, data.el_alloc, print_node, &data, stdout);
             printf("inserted at el[%d]\n", idx);
          }
-         else if (idx < 0)
+         else if (idx == -2147483647 - 1)
             printf("insert failed, tree corrupt?\n");
          else
-            printf("already exists at el[%d]\n", idx);
+            printf("already exists at el[%d]\n", -1 - idx);
       }
    }
    fputs("\n", stdout);
+   free(data.el);
+   return 0;
 }
 ## }

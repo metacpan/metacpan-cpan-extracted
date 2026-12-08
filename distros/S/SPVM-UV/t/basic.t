@@ -14,7 +14,7 @@ use SPVM::UV;
 
 my $api = SPVM::api();
 
-# $api->enable_record_object;
+$api->enable_record_object;
 
 my $start_memory_blocks_count = $api->get_memory_blocks_count;
 
@@ -28,6 +28,10 @@ ok(SPVM::TestCase::UV->signal);
 ok(SPVM::TestCase::UV->tcp);
 
 ok(SPVM::TestCase::UV->close);
+
+ok(SPVM::TestCase::UV->stop);
+
+ok(SPVM::TestCase::UV->init_exception);
 
 {
     my $tmp_dir = File::Temp->newdir;
@@ -57,6 +61,6 @@ $api->destroy_runtime_permanent_vars;
 my $end_memory_blocks_count = $api->get_memory_blocks_count;
 is($end_memory_blocks_count, $start_memory_blocks_count);
 
-# warn $api->dump_recorded_objects;
+warn $api->dump_recorded_objects;
 
 done_testing;

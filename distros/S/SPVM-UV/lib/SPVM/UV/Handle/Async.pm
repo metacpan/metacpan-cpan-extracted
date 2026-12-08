@@ -28,7 +28,7 @@ L<UV::Handle|SPVM::UV::Handle>
 
 =head2 async_cb
 
-C<has async_cb : rw L<UV::Callback::Async|SPVM::UV::Callback::Async>;>
+C<has async_cb : ro L<UV::Callback::Async|SPVM::UV::Callback::Async>;>
 
 The callback called when the async handle has been awakened.
 

@@ -68,58 +68,70 @@ class UV::Loop : pointer {
   
   native method pipe_init : void ($uv_pipe : UV::Handle::Pipe, $ipc : int);
   
-  private method set_uv_handle : void ($uv_handle  : UV::Handle) {
-    
+  private method set_uv_handle : void ($uv_handle : UV::Handle) {
+
     my $uv_handle_address = Fn->to_address($uv_handle);
-    
+
+    if ($self->exists_uv_handle($uv_handle)) {
+      die "The UV::Handle object at address $uv_handle_address is already registered.";
+    }
+
     $self->{uv_handles_h}{$uv_handle_address} = $uv_handle;
-    
+
     $uv_handle->{loop} = $self;
   }
-  
-  private method exists_uv_handle : int ($uv_handle  : UV::Handle) {
-    
+
+  private method exists_uv_handle : int ($uv_handle : UV::Handle) {
+
     my $uv_handle_address = Fn->to_address($uv_handle);
-    
+
     return $self->{uv_handles_h}{$uv_handle_address}->(UV::Handle) ? 1 : 0;
   }
-  
-  private method delete_uv_handle : void ($uv_handle  : UV::Handle) {
-    
-    if ($self->exists_uv_handle($uv_handle)) {
-      my $uv_handle_address = Fn->to_address($uv_handle);
-      
-      $self->{uv_handles_h}->delete($uv_handle_address);
-      
-      $uv_handle->{loop} = undef;
+
+  private method delete_uv_handle : void ($uv_handle : UV::Handle) {
+
+    my $uv_handle_address = Fn->to_address($uv_handle);
+
+    unless ($self->exists_uv_handle($uv_handle)) {
+      die "The UV::Handle object at address $uv_handle_address does not exist.";
     }
+
+    $self->{uv_handles_h}->delete($uv_handle_address);
+
+    $uv_handle->{loop} = undef;
   }
-  
-private method set_uv_request : void ($uv_request : UV::Request) {
-    
+
+  private method set_uv_request : void ($uv_request : UV::Request) {
+
     my $uv_request_address = Fn->to_address($uv_request);
-    
+
+    if ($self->exists_uv_request($uv_request)) {
+      die "The UV::Request object at address $uv_request_address is already registered.";
+    }
+
     $self->{uv_requests_h}{$uv_request_address} = $uv_request;
-    
+
     $uv_request->{loop} = $self;
   }
-  
+
   private method exists_uv_request : int ($uv_request : UV::Request) {
-    
+
     my $uv_request_address = Fn->to_address($uv_request);
-    
+
     return $self->{uv_requests_h}{$uv_request_address}->(UV::Request) ? 1 : 0;
   }
-  
+
   private method delete_uv_request : void ($uv_request : UV::Request) {
-    
-    if ($self->exists_uv_request($uv_request)) {
-      my $uv_request_address = Fn->to_address($uv_request);
-      
-      $self->{uv_requests_h}->delete($uv_request_address);
-      
-      $uv_request->{loop} = undef;
+
+    my $uv_request_address = Fn->to_address($uv_request);
+
+    unless ($self->exists_uv_request($uv_request)) {
+      die "The UV::Request object at address $uv_request_address does not exist.";
     }
+
+    $self->{uv_requests_h}->delete($uv_request_address);
+
+    $uv_request->{loop} = undef;
   }
   
   native method spawn : int ($uv_process : UV::Handle::Process, $options : UV::ProcessOptions);

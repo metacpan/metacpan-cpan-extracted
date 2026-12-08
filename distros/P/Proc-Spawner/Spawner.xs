@@ -660,6 +660,19 @@ __spawn_nowait(file_sv, argv, envp, attr = &PL_sv_undef, unsupported = &PL_sv_un
     mXPUSHi(pid);
 
 void
+__strsignal(sig)
+    int sig
+  PPCODE:
+    /* The system's description of signal SIG ("Terminated"), as strsignal(3) gives it; nothing where there is no
+       strsignal (Windows) or it knows no such signal */
+#ifndef _WIN32
+    {
+        const char *s = strsignal(sig);
+        if (s) mXPUSHs(newSVpv(s, 0));
+    }
+#endif
+
+void
 __rlimits()
   PPCODE:
     /* The resources this system has, as NAME => NUMBER pairs (rlimit) */

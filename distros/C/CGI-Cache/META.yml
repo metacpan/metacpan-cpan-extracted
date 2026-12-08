@@ -1,41 +1,32 @@
 ---
 abstract: 'Perl extension to help cache output of time-intensive CGI scripts'
 author:
-  - 'Broc Seib.'
+  - 'David Coppit <david@coppit.org>'
 build_requires:
-  Error: 0
-  ExtUtils::MakeMaker: 6.36
-  File::Slurper: 0
-  Test::Compile: 0
-  Test::More: 0
-  UNIVERSAL::require: 0
+  ExtUtils::MakeMaker: '0'
+  Test::More: '0'
 configure_requires:
-  ExtUtils::MakeMaker: 6.36
-  URI::Escape: 0
-distribution_type: module
+  ExtUtils::MakeMaker: '6.64'
 dynamic_config: 1
-generated_by: 'Module::Install version 1.19'
-license: gpl2
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+license: gpl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
-  version: 1.4
-module_name: CGI::Cache
+  version: '1.4'
 name: CGI-Cache
 no_index:
   directory:
-    - inc
-    - private-lib
     - t
+    - inc
 requires:
-  Cache::Cache: 0
-  File::Path: 0
-  File::Spec: 0
-  Storable: 0
-  Tie::Restore: 0
-  perl: '5.005'
+  Cache::Cache: '0'
+  File::Path: '0'
+  File::Spec: '0'
+  Storable: '0'
+  Tie::Restore: '0'
+  perl: '5.008001'
 resources:
-  bugtracker: http://rt.cpan.org/Public/Dist/Display.html?Name=CGI-Cache
-  homepage: https://github.com/coppit/cgi-cache
-  license: http://opensource.org/licenses/gpl-2.0.php
-  repository: https://github.com/coppit/cgi-cache
-version: '1.4214'
+  bugtracker: https://github.com/coppit/cgi-cache/issues
+  repository: https://github.com/coppit/cgi-cache.git
+version: '1.4300'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

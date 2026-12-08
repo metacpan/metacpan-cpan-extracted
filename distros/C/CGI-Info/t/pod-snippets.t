@@ -5,7 +5,7 @@ use warnings;
 
 use Test::DescribeMe qw(author);
 use Test::Most;
-use Test::Needs 'Test::Pod::Snippets';
+use Test::Needs 'Test::Pod::Snippets', 'Test::Group';	# testgroup => 1 needs Test::Group
 
 my @modules = qw/ CGI::Info /;
 Test::Pod::Snippets->import();

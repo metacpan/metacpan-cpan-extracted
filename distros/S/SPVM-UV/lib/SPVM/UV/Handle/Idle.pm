@@ -28,7 +28,7 @@ L<UV::Handle|SPVM::UV::Handle>
 
 =head2 idle_cb
 
-C<has idle_cb : rw L<UV::Callback::Idle|SPVM::UV::Callback::Idle>;>
+C<has idle_cb : ro L<UV::Callback::Idle|SPVM::UV::Callback::Idle>;>
 
 The callback called when the idle handle is active.
 

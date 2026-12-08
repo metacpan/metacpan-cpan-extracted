@@ -24,6 +24,7 @@
          "requires" : {
             "Alien::Build::MM" : "0.32",
             "Archive::Zip" : "0",
+            "File::Copy::Recursive" : "0",
             "HTTP::Tiny" : "0.044",
             "IO::Socket::SSL" : "1.56",
             "Mozilla::CA" : "0",
@@ -63,12 +64,13 @@
          "web" : "https://github.com/PDLPorters/Alien-LibTorch"
       }
    },
-   "version" : "0.002",
+   "version" : "0.003",
    "x_alienfile" : {
       "generated_by" : "Alien::Build::MM version 2.88",
       "requires" : {
          "share" : {
             "Archive::Zip" : "0",
+            "File::Copy::Recursive" : "0",
             "HTTP::Tiny" : "0.044",
             "IO::Socket::SSL" : "1.56",
             "Mozilla::CA" : "0",

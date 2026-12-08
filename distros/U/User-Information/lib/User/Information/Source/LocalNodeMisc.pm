@@ -16,7 +16,7 @@ use Sys::Hostname;
 
 use User::Information::Path;
 
-our $VERSION = v0.05;
+our $VERSION = v0.06;
 
 # ---- Private helpers ----
 
@@ -49,7 +49,7 @@ User::Information::Source::LocalNodeMisc - generic module for extracting informa
 
 =head1 VERSION
 
-version v0.05
+version v0.06
 
 =head1 SYNOPSIS
 
@@ -63,7 +63,7 @@ Philipp Schafft <lion@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is Copyright (c) 2025 by Philipp Schafft <lion@cpan.org>.
+This software is Copyright (c) 2025-2026 by Philipp Schafft <lion@cpan.org>.
 
 This is free software, licensed under:
 

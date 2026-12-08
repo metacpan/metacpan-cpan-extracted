@@ -16,6 +16,10 @@ use strict;
 use Test::More tests => 5;
 use Benchmark::Timer;
 
+# Empty trials are far shorter than the clock can time well, so hide the
+# warning about that
+$SIG{__WARN__} = sub { warn @_ unless $_[0] =~ /^Trials of / };
+
 # ------------------------------------------------------------------------
 # Test that a Benchmark::Timer created with a zero skip functions the
 # same as a Benchmark::Timer created without a skip at all.

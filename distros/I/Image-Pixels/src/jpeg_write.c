@@ -1,5 +1,6 @@
 #include "imgpix/encode.h"
 
+#include "imgpix/image.h"
 #include "imgpix/imgpix.h"
 #include "imgpix/wipe.h"
 
@@ -124,6 +125,8 @@ typedef struct {
     imgpix_bytes *out;
     uint32_t held;
     int      count;
+    /* What the file is to say beside its pixels, or NULL. */
+    const imgpix_meta *meta;
 } jpeg;
 
 /* ---- the marks -------------------------------------------------------------- */
@@ -194,9 +197,52 @@ static int table_put(imgpix_bytes *out, int which, const uint8_t *counts, const 
     return code == IMGPIX_OK ? imgpix_bytes_put(out, values, n) : code;
 }
 
+/* A segment of something said beside the pixels: its mark, the words that
+ * say what it holds, and what it holds. */
+static int said_put(imgpix_bytes *out, int which, const char *words, size_t words_len, const uint8_t *holds, size_t len)
+{
+    int code = mark(out, which, words_len + len);
+
+    if (code == IMGPIX_OK)
+        code = imgpix_bytes_put(out, words, words_len);
+    return code == IMGPIX_OK ? imgpix_bytes_put(out, holds, len) : code;
+}
+
+/* What the file says beside its pixels, each thing that a JPEG can hold in
+ * a segment of its own: an Exif block, a packet, a profile, and each piece
+ * of text that is a comment. A profile longer than a segment is cut into
+ * pieces, each of which says which it is and how many there are. */
+static int meta_put(imgpix_bytes *out, const imgpix_meta *m)
+{
+    static const char block[6] = { 'E', 'x', 'i', 'f', 0, 0 }, packet[29] = "http://ns.adobe.com/xap/1.0/";
+    char piece[14] = "ICC_PROFILE";
+    size_t at, n, i, pieces;
+    int code = IMGPIX_OK;
+
+    if (!m)
+        return IMGPIX_OK;
+    if (m->exif_len && imgpix_meta_fit(IMGPIX_IMAGE_JPEG, m, IMGPIX_META_EXIF, 0) == IMGPIX_FITS)
+        code = said_put(out, 0xE1, block, sizeof block, m->exif, m->exif_len);
+    if (code == IMGPIX_OK && m->xmp_len && imgpix_meta_fit(IMGPIX_IMAGE_JPEG, m, IMGPIX_META_XMP, 0) == IMGPIX_FITS)
+        code = said_put(out, 0xE1, packet, sizeof packet, m->xmp, m->xmp_len);
+    if (imgpix_meta_coloured(IMGPIX_IMAGE_JPEG, m)) {
+        pieces = (m->icc_len + IMGPIX_JPEG_ICC_PIECE - 1) / IMGPIX_JPEG_ICC_PIECE;
+        for (i = 0, at = 0; i < pieces && code == IMGPIX_OK; i++, at += n) {
+            n = m->icc_len - at < IMGPIX_JPEG_ICC_PIECE ? m->icc_len - at : IMGPIX_JPEG_ICC_PIECE;
+            piece[12] = (char)(i + 1);
+            piece[13] = (char)pieces;
+            code = said_put(out, 0xE2, piece, sizeof piece, m->icc + at, n);
+        }
+    }
+    for (i = 0; i < m->texts && code == IMGPIX_OK; i++)
+        if (imgpix_meta_fit(IMGPIX_IMAGE_JPEG, m, IMGPIX_META_TEXT, i) == IMGPIX_FITS)
+            code = said_put(out, 0xFE, NULL, 0, m->text[i].text, m->text[i].text_len);
+    return code;
+}
+
 /* All that comes before the scan: the start, the block that says what kind
- * of JPEG this is, the divisors, the frame, the tables of codes, and the
- * head of the scan. */
+ * of JPEG this is, what is said beside the pixels, the divisors, the frame,
+ * the tables of codes, and the head of the scan. */
 static int head_put(jpeg *j)
 {
     static const uint8_t named[14] = { 'J', 'F', 'I', 'F', 0, 1, 1, 0, 0, 1, 0, 1, 0, 0 };
@@ -211,6 +257,8 @@ static int head_put(jpeg *j)
         code = mark(out, 0xE0, sizeof named);
     if (code == IMGPIX_OK)
         code = imgpix_bytes_put(out, named, sizeof named);
+    if (code == IMGPIX_OK)
+        code = meta_put(out, j->meta);
     for (which = 0; which < tables && code == IMGPIX_OK; which++) {
         code = mark(out, 0xDB, 65);
         b[0] = (uint8_t)which;
@@ -660,7 +708,10 @@ int imgpix_jpeg_write(const uint8_t *rgba, uint32_t width, uint32_t height, cons
     memset(j->over, 255, sizeof j->over);
     if (how->over_given)
         memcpy(j->over, how->over, sizeof j->over);
-    j->parts  = all_grey(rgba, (size_t)width * height, j->over) ? 1 : 3;
+    j->meta   = how->meta;
+    /* A picture that is to have a profile of red, green and blue beside it
+     * is written with colour, whatever its pixels are. */
+    j->parts  = !imgpix_meta_coloured(IMGPIX_IMAGE_JPEG, how->meta) && all_grey(rgba, (size_t)width * height, j->over) ? 1 : 3;
     j->halved = j->parts == 3 && !how->colour_full;
     j->unit   = j->halved ? 16 : 8;
     j->across = (width + j->unit - 1) / j->unit;

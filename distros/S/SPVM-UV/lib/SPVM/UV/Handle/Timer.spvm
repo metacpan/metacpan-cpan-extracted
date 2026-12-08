@@ -11,7 +11,7 @@ class UV::Handle::Timer extends UV::Handle {
   
   
   # Fields
-  has timer_cb : rw UV::Callback::Timer;
+  has timer_cb : ro UV::Callback::Timer;
   
   # Class Mehtods
   native static method new : UV::Handle::Timer ();

@@ -1,0 +1,10 @@
+Revision history for PDL-ML-Engine-ONNX
+
+0.014  2026-12-08
+        - Re-release built via ExtUtils::MakeMaker make dist so META.yml and META.json are included for PAUSE indexing.
+
+0.013  2026-12-07
+        - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
+
+0.011    2026-11-24
+    - Initial release: ONNX Runtime C API bindings for PDL.

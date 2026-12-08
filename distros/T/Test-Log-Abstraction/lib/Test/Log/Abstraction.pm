@@ -6,7 +6,7 @@ Test::Log::Abstraction - Capture log output in tests and assert on it
 
 =head1 VERSION
 
-0.002.2
+0.002.3
 
 =cut
 
@@ -458,7 +458,7 @@ use Readonly::Values::Syslog 0.04 qw(%SYSLOG_LEVELS);
 use Scalar::Util ();
 use Test::Builder ();
 
-use version (); our $VERSION = version->declare('0.002.2');
+use version (); our $VERSION = version->declare('0.002.3');
 our $AUTOLOAD;
 
 # Routines whose names start with '_' are internal.  They are not checked
@@ -3303,7 +3303,7 @@ sub _croak {
 =item * B<It accepts more than the real logger.>  The syslog names
 (C<warning>, C<err>, C<crit>, C<emerg>, C<panic>, C<informational>) are
 methods here, but not in L<Log::Abstraction> (checked up to version
-0.41).  Code that calls them passes its tests, and then stops with an
+0.42).  Code that calls them passes its tests, and then stops with an
 error in production.
 A C<strict> option, which allows only the
 real L<Log::Abstraction> methods, would be safer.

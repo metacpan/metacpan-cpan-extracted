@@ -1,10 +1,9 @@
 #!/usr/bin/perl -w
 
 # Modules to use
+use 5.008001;
 use strict;
 use warnings;
-
-use 5.005;
 
 use yagg::Grammar;
 use yagg::TerminalParser;
@@ -18,14 +17,12 @@ use Getopt::Std;
 use File::Temp;
 use File::Path;
 
-use vars qw( $VERSION );
-
-$VERSION = sprintf "%d.%02d%02d", q/1.40.12/ =~ /(\d+)/g;
+our $VERSION = '1.4100';
 
 # Make unbuffered
 $| = 1;
 
-use vars qw( %opts );
+our %opts;
 
 my $AUTO_GENERATED_ENUM_VALUE = 257;
 my $VIRTUAL_TERMINAL_NUMBER = 1;
@@ -52,10 +49,10 @@ sub report_and_exit;
     Build_Terminal_Grammar($terminal_filename,$grammar);
 
   dprint "Post-processed nonterminal grammar:\n";
-  dprint grep { s/^/  /; $_ .= "\n" } split /\n/, Dumper($grammar)
+  dprint map { "  $_\n" } split /\n/, Dumper($grammar)
     if $opts{'d'};
   dprint "Terminal information:\n";
-  dprint grep { s/^/  /; $_ .= "\n" } split /\n/, Dumper($terminal_data)
+  dprint map { "  $_\n" } split /\n/, Dumper($terminal_data)
     if $opts{'d'};
 
   Write_Cpp_Generator_code($grammar,$terminal_data,$grammar_filename,
@@ -131,7 +128,7 @@ sub Print_Debug_Information
 
   # Need to quote arguments with spaces
   my @args = @ARGV;
-  @args = map { $_ = index($_, ' ') != -1 ? "'$_'" : $_ } @ARGV;
+  @args = map { index($_, ' ') != -1 ? "'$_'" : $_ } @ARGV;
 
   $command_line = "$0 @args";
 
@@ -141,7 +138,7 @@ sub Print_Debug_Information
   dprint "  $command_line";
 
   dprint "Text::Template VERSION: $Text::Template::VERSION"
-    if defined $Date::Parse::VERSION;
+    if defined $Text::Template::VERSION;
   dprint "Parse::Yapp VERSION: $Parse::Yapp::VERSION"
     if defined $Parse::Yapp::VERSION;
 
@@ -271,9 +268,9 @@ sub Initialize
 
   if ($opts{'d'})
   {
-    eval 'require Data::Dumper'
+    eval { require Data::Dumper; 1 }
       or report_and_exit "Couldn't load Data::Dumper: $@";
-    import Data::Dumper;
+    Data::Dumper->import;
     $Data::Dumper::Sortkeys = 1;
     # To prevent warning about variable being used only once
     my $dummy = $Data::Dumper::Sortkeys;
@@ -282,6 +279,36 @@ sub Initialize
   $opts{'m'} = 1 if defined $opts{'r'};
 
   $opts{'o'} = Parse_Output_Flag($opts{'o'});
+
+  Check_Programs();
+}
+
+# --------------------------------------------------------------------------
+
+# Stop before doing any work if a program that this run needs is missing
+sub Check_Programs
+{
+  my @needed = @yagg::Config::GENERATION_PROGRAMS;
+
+  if ($opts{'o'}{'scheme'} ne 'file')
+  {
+    push @needed, 'ssh' unless defined $ENV{'RSYNC_RSH'};
+  }
+  elsif ($opts{'m'})
+  {
+    push @needed, @yagg::Config::BUILD_PROGRAMS;
+  }
+
+  my %seen;
+  my @missing = grep { !$seen{$_}++ } yagg::Config::Missing_Programs(@needed);
+
+  return unless @missing;
+
+  my $message = "yagg can't find these programs in your PATH: @missing\n" .
+    "Install them, or set the YAGG_<NAME> environment variable (for example\n" .
+    "YAGG_MAKE or YAGG_CXX) to the program's path. yagg needs GNU make.\n";
+
+  report_and_exit $message;
 }
 
 # --------------------------------------------------------------------------
@@ -339,7 +366,7 @@ sub Parse_Output_Flag
     $unparsed_path_with_protocol = "file:$unparsed_path_with_protocol";
   }
 
-  my $uri = new URI $unparsed_path_with_protocol;
+  my $uri = URI->new($unparsed_path_with_protocol);
 
   $parsed{'scheme'} = $uri->scheme;
   $parsed{'path'} = $uri->path;
@@ -366,13 +393,13 @@ sub Build_Nonterminal_Grammar
 
   {
     local $/ = undef;
-    open GRAMMAR, $filename or report_and_exit $!;
-    $grammar_text = <GRAMMAR>;
-    close GRAMMAR;
+    open my $grammar_fh, '<', $filename or report_and_exit $!;
+    $grammar_text = <$grammar_fh>;
+    close $grammar_fh;
   }
   
   # Parse the grammar
-  my $raw_grammar = new yagg::Grammar(input => $grammar_text);
+  my $raw_grammar = yagg::Grammar->new(input => $grammar_text);
 
   # Do some post-processing
   my $grammar = Post_Process_Grammar($raw_grammar);
@@ -647,12 +674,12 @@ sub Build_Terminal_Grammar
 
     {
       local $/ = undef;
-      open GRAMMAR, $terminal_filename or report_and_exit $!;
-      $file_text = <GRAMMAR>;
-      close GRAMMAR;
+      open my $grammar_fh, '<', $terminal_filename or report_and_exit $!;
+      $file_text = <$grammar_fh>;
+      close $grammar_fh;
     }
 
-    my $parser = new yagg::TerminalParser;
+    my $parser = yagg::TerminalParser->new;
     $raw_terminal_data = $parser->Parse($file_text);
   }
   else
@@ -1018,6 +1045,11 @@ sub Update_Makefile_Programs
     }
   }
 
+  # The makefile is written for GNU find. Adapt it to the local find when
+  # building here. (We can't tell what find a remote host has.)
+  $code = yagg::Config::Adapt_Makefile_For_Find($code)
+    if $opts{'o'}{'scheme'} eq 'file';
+
   Write_File($filename, $code);
 }
 
@@ -1071,10 +1103,10 @@ sub Read_File
 
   local $/ = undef;
 
-  open SOURCE, $filename
+  open my $source_fh, '<', $filename
     or report_and_exit "Couldn't open file \"$filename\": $!";
-  my $code = <SOURCE>;
-  close SOURCE;
+  my $code = <$source_fh>;
+  close $source_fh;
 
   return $code;
 }
@@ -1086,10 +1118,10 @@ sub Write_File
   my $filename = shift;
   my $code = shift;
 
-  open SOURCE, ">$filename"
+  open my $source_fh, '>', $filename
     or report_and_exit "Couldn't open file \"$filename\": $!";
-  print SOURCE $code;
-  close SOURCE;
+  print $source_fh $code;
+  close $source_fh;
 }
 
 # --------------------------------------------------------------------------
@@ -1137,7 +1169,7 @@ sub Write_Terminal_Header_File
   report_and_exit "Unknown terminal type \"$terminal_type\" for template."
     unless exists $templates{$terminal_type};
 
-  open (OUT,">$tempdir/src/model/terminal_rules/$terminal.h")
+  open (my $out_fh, '>', "$tempdir/src/model/terminal_rules/$terminal.h")
     or report_and_exit $!;
 
   my $template =
@@ -1145,13 +1177,13 @@ sub Write_Terminal_Header_File
     DELIMITERS => ['[[[',']]]'])
     or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
 
-  print OUT $template->fill_in(HASH => {
+  print $out_fh $template->fill_in(HASH => {
     terminal => $terminal,
     return_type => $return_type,
     nonpointer_return_type => Get_Nonpointer_Type($return_type),
   });
 
-  close OUT;
+  close $out_fh;
 }
 
 # --------------------------------------------------------------------------
@@ -1177,7 +1209,7 @@ sub Write_Terminal_Implementation_File
   report_and_exit "Unknown terminal type \"$terminal_type\" for template."
     unless exists $templates{$terminal_type};
 
-  open (OUT,">$tempdir/src/model/terminal_rules/$terminal.cc")
+  open (my $out_fh, '>', "$tempdir/src/model/terminal_rules/$terminal.cc")
     or report_and_exit $!;
 
   my $template =
@@ -1185,7 +1217,7 @@ sub Write_Terminal_Implementation_File
     DELIMITERS => ['[[[',']]]'])
     or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
 
-  print OUT $template->fill_in(HASH => {
+  print $out_fh $template->fill_in(HASH => {
     terminal => $terminal,
     strings => \@strings,
     size => $size,
@@ -1193,7 +1225,7 @@ sub Write_Terminal_Implementation_File
     nonpointer_return_type => Get_Nonpointer_Type($return_type),
   });
 
-  close(OUT);
+  close $out_fh;
 }
 
 # --------------------------------------------------------------------------
@@ -1279,7 +1311,7 @@ sub Generate_Action_Code
   my $grammar_filename = shift;
   my $terminal_data = shift;
 
-  return undef unless defined $code;
+  return undef unless defined $code;  ## no critic (ProhibitExplicitReturnUndef)
 
   unless ($opts{'X'})
   {
@@ -1332,7 +1364,7 @@ EOF
     }
   }
 
-  return undef if $code eq '';
+  return undef if $code eq '';  ## no critic (ProhibitExplicitReturnUndef)
 
   return $code;
 }
@@ -1343,12 +1375,12 @@ sub Get_Nonpointer_Type
 {
   my $type = shift;
 
-  return undef unless defined $type;
+  return undef unless defined $type;  ## no critic (ProhibitExplicitReturnUndef)
 
   my $nonpointer_type = $type;
   $nonpointer_type =~ s/\s*\*\s*$//;
 
-  return undef if $type eq $nonpointer_type;
+  return undef if $type eq $nonpointer_type;  ## no critic (ProhibitExplicitReturnUndef)
   return $nonpointer_type;
 }
 
@@ -1384,9 +1416,9 @@ sub Escape_Macros
     };
 
 
-  my $input = new FileHandle;
-  my $output = new FileHandle;
-  my $error = new FileHandle;
+  my $input = FileHandle->new;
+  my $output = FileHandle->new;
+  my $error = FileHandle->new;
 
   eval { open3($input, $output, $error, 
     "$yagg::Config{'programs'}{'cpp'} -P -C -CC -w -undef$flags") };
@@ -1531,7 +1563,7 @@ sub Write_Nonterminal_Header_File
   report_and_exit "Unknown nonterminal type \"$nonterminal_type\" for template."
     unless exists $templates{$nonterminal_type};
 
-  open (OUT,">$tempdir/src/model/nonterminal_rules/$nonterminal.h")
+  open (my $out_fh, '>', "$tempdir/src/model/nonterminal_rules/$nonterminal.h")
     or report_and_exit $!;
 
   my $template =
@@ -1539,13 +1571,13 @@ sub Write_Nonterminal_Header_File
     DELIMITERS => ['[[[',']]]'])
     or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
 
-  print OUT $template->fill_in(HASH => {
+  print $out_fh $template->fill_in(HASH => {
     nonterminal => $nonterminal,
     productions => \@productions,
     return_type => $return_type,
   });
 
-  close(OUT);
+  close $out_fh;
 }
 
 # --------------------------------------------------------------------------
@@ -1567,7 +1599,7 @@ sub Write_Nonterminal_Implementation_File
   report_and_exit "Unknown nonterminal type \"$nonterminal_type\" for template."
     unless exists $templates{$nonterminal_type};
 
-  open (OUT,">$tempdir/src/model/nonterminal_rules/$nonterminal.cc")
+  open (my $out_fh, '>', "$tempdir/src/model/nonterminal_rules/$nonterminal.cc")
     or report_and_exit $!;
 
   my $template =
@@ -1575,7 +1607,7 @@ sub Write_Nonterminal_Implementation_File
     DELIMITERS => ['[[[',']]]'])
     or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
 
-  print OUT $template->fill_in(HASH => {
+  print $out_fh $template->fill_in(HASH => {
     nonterminal => $nonterminal,
     productions => \@productions,
     grammar => \$grammar,
@@ -1583,7 +1615,7 @@ sub Write_Nonterminal_Implementation_File
     nonpointer_return_type => Get_Nonpointer_Type($return_type),
   });
 
-  close(OUT);
+  close $out_fh;
 }
 
 # --------------------------------------------------------------------------
@@ -1865,7 +1897,7 @@ sub Write_Utility_Files
     $implementation_templates{$file_type};
 
   {
-    open (OUT,">$tempdir/src/model/utility/${file_type}_utility.h")
+    open (my $out_fh, '>', "$tempdir/src/model/utility/${file_type}_utility.h")
       or report_and_exit $!;
 
     my $template =
@@ -1873,16 +1905,16 @@ sub Write_Utility_Files
       DELIMITERS => ['[[[',']]]'])
       or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
 
-    print OUT $template->fill_in(HASH => {
+    print $out_fh $template->fill_in(HASH => {
       head => $head,
       file_type => $file_type,
     });
 
-    close OUT;
+    close $out_fh;
   }
 
   {
-    open (OUT,">$tempdir/src/model/utility/${file_type}_utility.cc")
+    open (my $out_fh, '>', "$tempdir/src/model/utility/${file_type}_utility.cc")
       or report_and_exit $!;
 
     my $template =
@@ -1890,12 +1922,12 @@ sub Write_Utility_Files
       DELIMITERS => ['[[[',']]]'])
       or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
 
-    print OUT $template->fill_in(HASH => {
+    print $out_fh $template->fill_in(HASH => {
       tail => $tail,
       file_type => $file_type,
     });
 
-    close OUT;
+    close $out_fh;
   }
 }
 
@@ -1930,7 +1962,7 @@ sub Generate_Main_Program
     $minimum_lengths{$rule} = $minimum_length;
   }
 
-  open (OUT,">$tempdir/src/progs/generate.cc")
+  open (my $out_fh, '>', "$tempdir/src/progs/generate.cc")
     or report_and_exit $!;
 
   my $template =
@@ -1939,13 +1971,13 @@ sub Generate_Main_Program
     DELIMITERS => ['[[[',']]]'])
     or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
 
-  print OUT $template->fill_in(HASH => {
+  print $out_fh $template->fill_in(HASH => {
     grammar => \$grammar,
     starting_rule => $starting_rule,
     minimum_lengths => \%minimum_lengths,
   });
 
-  close(OUT);
+  close $out_fh;
 }
 
 ############################################################################
@@ -1971,8 +2003,22 @@ sub Build_Code
   {
     my $cwd = getcwd;
     chdir $opts{'o'}{'path'};
-    system("$yagg::Config{'programs'}{'make'} $opts{'M'} 1>make.stdout") == 0
-      or report_and_exit "Compilation failed\n";
+
+    # When yagg runs under another make, such as a Perl module's "make
+    # disttest", that make passes its variables (LD=cc, for example) to
+    # child makes through the environment. Keep them out of this build.
+    my %make_environment;
+    foreach my $variable (qw( MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES ))
+    {
+      $make_environment{$variable} = delete $ENV{$variable}
+        if exists $ENV{$variable};
+    }
+
+    my $status = system("$yagg::Config{'programs'}{'make'} $opts{'M'} 1>make.stdout");
+
+    @ENV{keys %make_environment} = values %make_environment;
+
+    $status == 0 or report_and_exit "Compilation failed\n";
     chdir $cwd;
   }
 }
@@ -2338,6 +2384,20 @@ compile.
 See the TODO file.
 
 =back
+
+Please report bugs and suggestions at
+L<https://github.com/coppit/yagg/issues>.
+
+=head1 ENVIRONMENT
+
+yagg finds the external programs it uses (GNU make, a C++ compiler, cpp,
+rsync and some standard Unix tools) in the PATH when it starts, and stops
+with a message if one that the run needs is missing. To use a particular
+program, set YAGG_<NAME> to its path, for example YAGG_MAKE, YAGG_CXX,
+YAGG_CPP, YAGG_FIND or YAGG_RSYNC. An empty value marks the program as
+unavailable.
+
+RSYNC_RSH sets the remote shell used with a remote B<-o> output location.
 
 =head1 LICENSE
 

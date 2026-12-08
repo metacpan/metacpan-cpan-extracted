@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use autodie qw(:all);
 
-use version; our $VERSION = version->declare('0.003.2');
+use version; our $VERSION = version->declare('0.003.3');
 
 # ---------------------------------------------------------------------------
 # Post-release roadmap
@@ -15,7 +15,25 @@ use version; our $VERSION = version->declare('0.003.2');
 #       Lyric records (_annotate_lyrics and emission code both exist)
 # TODO: verify FlowControl round-trip against a golden NWC file that contains
 #       Coda/Segno/DaCapo marks (_emit_flow_control is wired but untested)
-# TODO: fill Z calculus placeholders in FORMAL SPECIFICATION POD sections
+# TODO: read the other PgSetup fields too, and warn when a custom page size
+#       is replaced by A4
+# TODO: add more golden files to t/input (lyrics, repeats, tuplets, split
+#       chords, FlowControl) so regressions in them are caught
+# TODO: add an option to validate output against the MusicXML 4.0 XSD
+#       (e.g. --validate using xmllint when available)
+# TODO: add compressed MusicXML (.mxl) output (zip with META-INF/container.xml)
+# TODO: round-trip check output in MuseScore or Verovio from CI
+# TODO: accept NWCTXT text files directly and NWC 1.x input; add a --format
+#       option and MIDI export
+# TODO: add JSON output of warnings and the batch summary for scripting
+# TODO: add parallel batch conversion
+# TODO: split MusicXML.pm (about 2,400 lines) into attributes, notes,
+#       directions and barlines modules
+# TODO: add a perltidy or Test::Perl::Critic step and a tab-indentation check
+#       to CI
+# TODO: generate the repetitive path and mutant-killer test cases from tables
+#       instead of copying them
+# TODO: measure memory on very large scores; consider streaming the output
 # ---------------------------------------------------------------------------
 
 use Carp qw(croak carp);
@@ -68,7 +86,7 @@ Music::NWC2MusicXML - Convert NoteWorthy Composer 2 C<.nwc> score files to Music
 
 =head1 VERSION
 
-0.003.2
+0.003.3
 
 =head1 SYNOPSIS
 
@@ -687,6 +705,12 @@ written.
 
 =over 4
 
+=item * Text from the score (titles, lyrics, staff names) must be valid UTF-8 after decompression; the decoder falls back to Latin-1 for other input, and non-ASCII characters are written to the MusicXML as numeric character references (for example C<&#233;>), so the file is pure ASCII and loses nothing.
+
+=item * Page dimensions are read as A4 only; custom C<PgSetup> sizes are ignored.
+
+=item * Lyrics and C<FlowControl> (Coda, Segno) output has not been checked against a real score containing them.
+
 =item * Parallel batch processing is not implemented; files are converted sequentially.
 
 =item * MusicXML validation against the official DTD/XSD is not performed
@@ -727,7 +751,8 @@ This module is provided as-is without any warranty.
    parser      : Parser
    generator   : Generator
 
- (placeholder -- populate with Z calculus as implementation matures)
+ Post: converter holds one Diagnostics, NWC decoder, Parser and Generator;
+       log_level? selects the Diagnostics level
 
 =head2 convert
 
@@ -737,7 +762,9 @@ This module is provided as-is without any warranty.
    ----------
    result! : FileName | Undef
 
- (placeholder)
+ Pre : input? is a readable .nwc file
+ Post: output? contains a MusicXML 4.0 document and result! = output?;
+       result! = Undef when conversion fails (and the failure is counted)
 
 =head2 batchconvert
 
@@ -747,7 +774,8 @@ This module is provided as-is without any warranty.
    ----------
    summary!    : BatchSummary
 
- (placeholder)
+ Post: summary!.processed = #inputs? and
+       processed = successful + failed
 
 =head1 AUTHOR
 

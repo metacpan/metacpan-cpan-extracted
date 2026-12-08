@@ -1,41 +1,74 @@
 # PDL::IO::Safetensors
 
-Pure-Perl reader and writer for HuggingFace **Safetensors** (`.safetensors`) model weight files directly to and from [PDL](https://pdl.perl.org/) ndarrays.
+Read and write Hugging Face Safetensors files as PDL ndarrays.
 
-## Quickstart
+## Prerequisites
 
-```perl
-use strict;
-use warnings;
-use PDL;
-use PDL::IO::Safetensors qw(rsafetensors wsafetensors safetensors_header);
+- **Perl 5.16+**
+- **`PDL`** (>= 2.080)
 
-# Save named PDL tensors and __metadata__
-wsafetensors('weights.safetensors', {
-    'linear.weight' => float([[1, 2, 3], [4, 5, 6]]),
-    'linear.bias'   => float([0.1, -0.2]),
-}, { format => 'pt' });
+### OS Package Quick-Start
 
-# Inspect JSON header without loading tensor payloads
-my $hdr = safetensors_header('weights.safetensors');
-print 'Format: ', $hdr->{__metadata__}{format}, "\n";
-
-# Load tensors back into PDL
-my $tensors = rsafetensors('weights.safetensors');
-print $tensors->{'linear.weight'}, "\n";
+#### Debian / Ubuntu (`apt`)
+```bash
+sudo apt-get update
+sudo apt-get install -y perl cpanminus make pdl
 ```
 
-See [examples/quickstart.pl](examples/quickstart.pl) for a complete runnable tutorial, and run `perldoc PDL::IO::Safetensors` for the full API reference and tutorial.
+#### RHEL / Rocky Linux / Fedora (`dnf`)
+```bash
+sudo dnf install -y dnf-plugins-core epel-release
+sudo dnf config-manager --set-enabled crb 2>/dev/null || true
+sudo dnf install --enablerepo=epel -y perl perl-core perl-App-cpanminus perl-LWP-Protocol-https make gcc perl-PDL
+```
+
+#### macOS (`brew`)
+Install Xcode Command Line Tools (`xcode-select --install`), then:
+```bash
+brew install perl cpanm
+```
+
+#### Windows (`choco`)
+```cmd
+choco install strawberryperl
+```
 
 ## Installation
 
+### From CPAN
 ```bash
+cpanm PDL::IO::Safetensors
+```
+
+### From Source
+From the `PDL/PDL-IO-Safetensors/` directory:
+```bash
+cpanm --installdeps .
 perl Makefile.PL
 make
 make test
-make install
+sudo make install
 ```
+*(On Windows with Strawberry Perl use `gmake`.)*
+
+## Usage
+
+```perl
+use PDL::IO::Safetensors;
+```
+
+Run `perldoc PDL::IO::Safetensors` for full API documentation and examples.
+
+## Documentation & Support
+
+- **Perldoc:** `perldoc PDL::IO::Safetensors`
+- **MetaCPAN:** <https://metacpan.org/release/PDL-IO-Safetensors>
+- **Issues:** <https://github.com/PDLPorters/PDL-IO-Safetensors/issues>
 
 ## License
 
-the same terms as Perl itself.
+Copyright 2026 C.J. Collier and contributors.
+
+This library is free software; you can redistribute it and/or modify it under
+the same terms as Perl itself (the Artistic License 1.0 or the GNU General
+Public License version 1 or later).

@@ -300,4 +300,48 @@ use Music::NWC2MusicXML::Event;
 	like $xml, qr/slur number="2" type="stop"/,  'second slur arc stops at number 2';
 }
 
+# ---------------------------------------------------------------------------
+# LocalRepeatClose is a real repeat: backward repeat barline, like MasterRepeatClose
+# ---------------------------------------------------------------------------
+{
+	for my $style (qw(MasterRepeatClose LocalRepeatClose)) {
+		my $staff = Music::NWC2MusicXML::Staff->new(name => "T");
+		$staff->set_initial_clef("Treble");
+		$staff->set_initial_key({ signature => "C", tonic => "C", fifths => 0 });
+		$staff->set_initial_timesig({ beats => 4, beat_type => 4 });
+		$staff->add_event(Music::NWC2MusicXML::Event->new(
+			type     => "Note",
+			duration => [4, 1],
+			data     => { nwc_pos => "0", base_dur => "Whole", dots => 0,
+			              articulations => [], opts => {} },
+		));
+		$staff->add_event(Music::NWC2MusicXML::Event->new(
+			type => "Bar",
+			data => { style => $style },
+		));
+		my $score = Music::NWC2MusicXML::Score->new;
+		$score->add_staff($staff);
+		my $xml = Music::NWC2MusicXML::MusicXML->new->generate($score);
+		like $xml, qr/<repeat direction="backward"\/>/,
+			"$style emits a backward repeat";
+	}
+}
+
+# ---------------------------------------------------------------------------
+# Non-ASCII text is written as numeric character references
+# ---------------------------------------------------------------------------
+{
+	my $staff = Music::NWC2MusicXML::Staff->new(name => "T");
+	$staff->set_initial_clef("Treble");
+	$staff->set_initial_key({ signature => "C", tonic => "C", fifths => 0 });
+	$staff->set_initial_timesig({ beats => 4, beat_type => 4 });
+	my $title = "Caf\x{e9} \x{263a}";
+	my $score = Music::NWC2MusicXML::Score->new(metadata => { Title => $title });
+	$score->add_staff($staff);
+	my $xml = Music::NWC2MusicXML::MusicXML->new->generate($score);
+	like $xml, qr/Caf&#233; &#9786;/,
+		"non-ASCII title is written as numeric character references";
+	unlike $xml, qr/[^\x00-\x7F]/, "output is pure ASCII";
+}
+
 done_testing;

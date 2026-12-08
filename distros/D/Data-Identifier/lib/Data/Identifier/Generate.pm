@@ -2,7 +2,7 @@
 
 # licensed under Artistic License 2.0 (see LICENSE file)
 
-# ABSTRACT: format independent identifier object
+# ABSTRACT: format independent identifier generation
 
 
 package Data::Identifier::Generate;
@@ -32,7 +32,7 @@ use constant {
 };
 
 
-our $VERSION = v0.39.03;
+our $VERSION = v0.39.04;
 
 my %_multiplicity_prefix = (
     total   => '4.1',
@@ -599,7 +599,7 @@ sub _register_generator {
 
 sub _available_module {
     my (@modules) = @_;
-    state $tried = {};
+    state $tried = {_null => 1};
 
     foreach my $module (@modules) {
         if (exists $tried->{$module}) {
@@ -650,6 +650,10 @@ sub _random {
     } elsif ($source eq 'Data::UUID') {
         require Data::UUID;
         return Data::UUID->create_str;
+
+    # Special:
+    } elsif ($source eq '_null') {
+        return '00000000-0000-0000-0000-000000000000';
         #} elsif ($source eq '') {
     } else {
         croak 'Invalid/unsupported source';
@@ -688,11 +692,11 @@ __END__
 
 =head1 NAME
 
-Data::Identifier::Generate - format independent identifier object
+Data::Identifier::Generate - format independent identifier generation
 
 =head1 VERSION
 
-version v0.39.03
+version v0.39.04
 
 =head1 SYNOPSIS
 

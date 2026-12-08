@@ -51,9 +51,27 @@ sub ss { my $s = shift; $s->{shellspawn} //= delete $s->{ours} if ref $s eq 'HAS
 sub records {   # (post-0.11) a log's records: one per line, but an argument or a variable may hold a newline; a record
   my ($t, $start) = @_; my @r;   # starts as $start says, a line that does not continues the record before it
   for (split /\n/, $t // '') { if (/$start/ || !@r) { push @r, $_ } else { $r[-1] .= "\n$_" } } @r }
-my ($PROV, @SETUPS, $KNOWN, $OUT, $RECOUT, @RUNS, $CALLS, @QRUNS, $RAW, $STEP3, $CLASS, $AIF, $FULL);
-GetOptions('prov=s' => \$PROV, 'setups=s' => \@SETUPS, 'known=s' => \$KNOWN, 'o=s' => \$OUT, 'record=s' => \$RECOUT, 'run=s' => \@RUNS, 'calls=s' => \$CALLS, 'q=s' => \@QRUNS, 'raw' => \$RAW, 'step3' => \$STEP3, 'class=s' => \$CLASS, 'ai=s' => \$AIF, 'full' => \$FULL)
-  && $PROV && @RUNS or die "usage: $0 -prov PROVENANCE.tsv [-setups SAMPLES.tsv] [-known KNOWN.tsv] [-o MATCH.tsv] [-record OUT.tsv [-full]] -run LABEL=DIR ...\n";
+use Config; my (%SIGNUM, %SIGNAME);   # as Proc::Spawner's tables, which b_kill uses (0: EXIT, as there)
+@SIGNUM{split ' ', $Config{sig_name}} = split ' ', $Config{sig_num}; @SIGNAME{split ' ', $Config{sig_num}} = split ' ', $Config{sig_name}; $SIGNAME{0} = 'EXIT';
+sub kill_program {   # X104 (post-0.14): does ShellSpawn's b_kill (Proc/ShellSpawn/Large.pm) hand this kill to the program?  Since D7
+  # the program is looked up in command -p's PATH, not through the runner's recorder on PATH, so rec no longer shows it;
+  # the builtins log has every kill.  b_kill answers itself a signal with no process ID (K0), and a signal that exists sent
+  # to process IDs among which is $$; the log lacks $$, so such IDs count as the shell's own where the text has $$ (on the
+  # runs of 2026-12-01, logged both ways, this gives exactly the 65 calls of rec).  Same in large-subset-threeway.pl
+  my ($text, $l) = @_; my (undef, @a) = split /\037/, $l, -1; my ($s, @ids) = ('TERM', @a);
+  if (@ids && $ids[0] eq '-s') { shift @ids; $s = shift @ids }
+  elsif (@ids && $ids[0] =~ /^-([0-9A-Za-z]+)\z/ && $ids[0] !~ /^-l/) { $s = $1; shift @ids }
+  shift @ids if @ids && $ids[0] eq '--';
+  return 0 if !@ids && "@a" ne '-s';
+  if (defined $s) { $s = $SIGNAME{$s} // $s if $s =~ /^[0-9]+\z/; $s =~ s/^SIG// }
+  !(defined $s && ($s eq 'EXIT' || $SIGNUM{$s}) && !grep(!/^-?[0-9]+\z/, @ids) && ($text // '') =~ /\$\$/) }
+my ($PROV, @SETUPS, $KNOWN, $OUT, $RECOUT, @RUNS, $CALLS, @QRUNS, $RAW, $STEP3, $CLASS, $AIF, $FULL, $SAVE, @LOAD);
+GetOptions('prov=s' => \$PROV, 'setups=s' => \@SETUPS, 'known=s' => \$KNOWN, 'o=s' => \$OUT, 'record=s' => \$RECOUT, 'run=s' => \@RUNS, 'calls=s' => \$CALLS, 'q=s' => \@QRUNS, 'raw' => \$RAW, 'step3' => \$STEP3, 'class=s' => \$CLASS, 'ai=s' => \$AIF, 'full' => \$FULL, 'save=s' => \$SAVE, 'load=s' => \@LOAD)
+  && $PROV && (@RUNS || @LOAD) or die "usage: $0 -prov PROVENANCE.tsv [-setups SAMPLES.tsv] [-known KNOWN.tsv] [-o MATCH.tsv] [-record OUT.tsv [-full]] [-save FILE] -run LABEL=DIR ... | -load FILE ...\n";
+# -save FILE (post-0.14): what the runs gave each sample (its class in each environment, its text, the classes with messages
+# off standard output, A4, its calls of -q), one JSON line per sample, for -load.  -load FILE (repeatable): those of
+# several parts of the corpus (doc/large-subset/tools/parts) in place of reading -run and -q: the same report as from
+# their runs joined, without reading them again.
 
 # The classes, as large-subset-runreport.pl computes them (its norm and classify, copied).
 my @P = qw(status out rec files);
@@ -97,15 +115,16 @@ my (%KN, @KDOES);   # "WHO\tENV" => rule; WHO a sample id, or dep:CODE or dep:CO
   # name ends in "(proposed)" makes why proposed (a rule not decided yet).
 if ($KNOWN) { open my $in, '<:utf8', $KNOWN or die "$KNOWN: $!"; while (<$in>) { next if /^#/ || !/\S/; chomp; my ($who, $env, $rule) = split /\t/;
     if ($who =~ /^does:(.*)/s) { push @KDOES, [qr/$1/, $rule] } else { $KN{"$who\t$env"} = $rule } } }
-sub known { my ($id, $env) = @_;   # the rule for this sample in this environment, if KNOWN has one
+sub known { my ($id, $env, $cls) = @_;   # the rule for this sample in this environment, if KNOWN has one; a row
+  # does: that says "as bash" only where ShellSpawn did as bash ($cls '=bash'; X87, post-0.14)
   my ($fam, $lab) = $env =~ m{^([\w-]+)/(.+)\z} ? ($1, $2) : ('', $env);
   for my $w ($id, @{$DEP{$id} // []}) { for my $e (grep(defined, $env, $fam ne '' ? $lab : undef), '*') { my $r = $KN{"$w\t$e"}; 
       next if defined $r && !$RAW && $r =~ /^(?:A5, and )?messages/;   # rules for messages: only for -raw (else compensated)
       return $r if defined $r } }
   my ($k) = $lab =~ /^s(\d+)\z/ or return undef; my $d = $DOES{$fam}{$id} && $DOES{$fam}{$id}[$k - 1] // return undef;
-  for (@KDOES) { return $_->[1] if $d =~ $_->[0] } undef }
+  for (@KDOES) { next if defined $cls && $_->[1] =~ /\bas bash\b/ && $cls ne '=bash'; return $_->[1] if $d =~ $_->[0] } undef }
 my (%C, %TXT, %MSGOUT, %A4);   # (%A4: id => label => ShellSpawn ended as A4 decides) id => label => class; id => text; id => label => the class with messages off stdout, if other
-for my $r (@RUNS) { my ($label, $dir) = $r =~ m{^([\w-]+(?:/[\w-]+)?)=(.+)\z} or die "-run $r: LABEL=DIR\n";
+for my $r (@LOAD ? () : @RUNS) { my ($label, $dir) = $r =~ m{^([\w-]+(?:/[\w-]+)?)=(.+)\z} or die "-run $r: LABEL=DIR\n";
   my @f = glob "$dir/run-*.jsonl" or die "-run $r: no run-*.jsonl\n";
   for my $f (@f) { open my $in, '<', $f or die; while (<$in>) { my $s = eval { ss(decode_json($_)) } or next; next unless $s->{dash} && $s->{bash} && $s->{shellspawn};
     my $cl = classify($s); $C{$s->{id}}{$label} = $cl; $TXT{$s->{id}} //= $s->{text};
@@ -117,13 +136,26 @@ for my $r (@RUNS) { my ($label, $dir) = $r =~ m{^([\w-]+(?:/[\w-]+)?)=(.+)\z} or
 my (%ANS, %QC); my %TOOL = map +($_ => 1), qw(echo printf test [ kill pwd);
 if ($CALLS) { open my $in, '<', $CALLS or die "$CALLS: $!"; while (<$in>) { my $r = ss(decode_json($_));
     $ANS{join "\037", @{$r->{call}}} = { map +($_ => "$r->{$_}{status}\0$r->{$_}{out}"), grep $r->{$_}, qw(dash bash program shellspawn) } } }
-for my $q (@QRUNS) { my ($label, $dir) = $q =~ m{^([\w-]+(?:/[\w-]+)?)=(.+)\z} or die "-q $q: LABEL=DIR\n";
+for my $q (@LOAD ? () : @QRUNS) { my ($label, $dir) = $q =~ m{^([\w-]+(?:/[\w-]+)?)=(.+)\z} or die "-q $q: LABEL=DIR\n";
   my @f = glob "$dir/run-*.jsonl" or die "-q $q: no run-*.jsonl\n";
   for my $f (@f) { open my $in, '<', $f or die; while (<$in>) { my $s = eval { ss(decode_json($_)) } or next; my $c = $QC{$s->{id}}{$label} = [];
     for my $l (records($s->{shellspawn}{rec}, qr/^[^\035\037]*\035/)) { next unless $l =~ s/^perl[^\035\037]*\035//; my ($n) = split /[\036\037]/, $l;   # a program (kill)
       push @$c, $l if defined $n && $TOOL{$n} }
     for my $b (records($s->{shellspawn}{builtins}, qr/^[^\035\036\037]*\035/)) { my ($h, undef, $l) = split /\035/, $b, 3;   # inside Perl (IP1)
+      push @$c, $l if $h eq 'Proc::ShellSpawn::Large::b_kill' && defined $l && kill_program($s->{text}, $l);   # X104: kill's program
       next unless $h eq 'Proc::ShellSpawn::inproc' && defined $l; my ($n) = split /\037/, $l; push @$c, $l if defined $n && $TOOL{$n} } } } }
+for my $f (@LOAD) { open my $in, '<', $f or die "-load $f: $!\n";   # -load: what -save wrote
+  while (<$in>) { my $r = JSON::PP->new->utf8->decode($_);
+    if (exists $r->{raw}) { !$r->{raw} == !$RAW or die "-load $f: saved " . ($r->{raw} ? 'with' : 'without') . " -raw, which classifies otherwise\n"; next }
+    my $id = $r->{id};
+    $C{$id}{$_} = $r->{C}{$_} for keys %{$r->{C} // {}}; $TXT{$id} //= $r->{TXT} if defined $r->{TXT};
+    $MSGOUT{$id}{$_} = $r->{M}{$_} for keys %{$r->{M} // {}}; $A4{$id}{$_} = 1 for keys %{$r->{A4} // {}};
+    $QC{$id}{$_} = $r->{QC}{$_} for keys %{$r->{QC} // {}} } }
+if ($SAVE) { open my $o, '>', $SAVE or die "-save $SAVE: $!\n"; my $j = JSON::PP->new->utf8->canonical;
+  my %ids = map +($_ => 1), keys %C, keys %QC; print $o $j->encode({ raw => $RAW ? 1 : 0 }), "\n";   # (-raw classifies otherwise)
+  for my $id (sort keys %ids) { print $o $j->encode({ id => $id, ($C{$id} ? (C => $C{$id}) : ()), (defined $TXT{$id} ? (TXT => $TXT{$id}) : ()),
+      ($MSGOUT{$id} ? (M => $MSGOUT{$id}) : ()), ($A4{$id} ? (A4 => $A4{$id}) : ()), ($QC{$id} ? (QC => $QC{$id}) : ()) }), "\n" }
+  close $o }
 my %BVC;   # id => label => 1 (applies), 0 (calls, none answers otherwise), 'nocall', 'unrecorded'
 sub bvc_of { my $v = $BVC{$_[0]} or return '-'; my @v = values %$v;   # over the environments where ShellSpawn is not as both shells
   grep($_ eq 'unrecorded', @v) ? 'not recorded (some environment)' : !grep($_ ne '1', @v) ? 'applies in every one'
@@ -157,7 +189,7 @@ for my $id (sort keys %C) { my $lv = $LV{$id} or next; my $c = $C{$id}; next unl
   for my $i (@nt) { my $k = $cl[$i]; next unless $k =~ /^(?:SHELLSPAWN|=dash|=bash|neither)\z/;
     my $bvc = coreutils($id, $env[$i], $k);   # checked wherever ShellSpawn is not as both shells, whatever other rule applies
     my $mo = $MSGOUT{$id}{$env[$i]};   # the difference is (also) in messages on standard output, each shell's own prefix
-    my $r = known($id, $env[$i]) // ($A4{$id}{$env[$i]} ? 'A4: outside the subset at run time (status 248)' : $k eq '=dash' ? 'A5' : defined $mo && $mo =~ /^(?:same|msg)/ ? 'messages on standard output'
+    my $r = known($id, $env[$i], $k) // ($A4{$id}{$env[$i]} ? 'A4: outside the subset at run time (status 248)' : $k eq '=dash' ? 'A5' : defined $mo && $mo =~ /^(?:same|msg)/ ? 'messages on standard output'
       : defined $mo && $mo eq '=dash' ? 'A5' : code_or_bvc($id, $bvc));
     if (!defined $r) { $none = 1; $rules{'none'} = 1 } else { $rules{$r} = 1; $prop = 1 if $r =~ /\(proposed\)\z/;
       $chance = 1 if $r =~ /^chance:/; $open = 1 if $r =~ /^open:/ } }

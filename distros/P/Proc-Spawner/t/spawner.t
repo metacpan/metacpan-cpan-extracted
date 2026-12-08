@@ -250,4 +250,26 @@ SKIP: { skip 'Windows: fds above 2 (t/windows.t)', 14 if $WIN;
 # X59 (post-0.12): reaped(PID), documented for a caller of spawn who waits itself, was gone since W5 (post-0.10)
 { my ($pid) = Proc::Spawner::spawn($^X, [$^X, '-e', 'exit 5'], undef, [], {}); waitpid $pid, 0;
   is $? >> 8, 5, 'a child of spawn, waited for here'; ok eval { Proc::Spawner::reaped($pid); 1 }, 'reaped(PID) then (X59)' }
+{ # X113: a start that fails gives nothing in list context (it gave two undefs, so "my ($pid, $fd) = start(...) or die" went on)
+  my @bad = ($PERL, [$PERL, '-e', '1'], undef, {}, sigignore => ['TERM'], sigdefault => ['TERM']);   # (ignored and default: refused)
+  my @r = Proc::Spawner::start(@bad); my $e = $! + 0;
+  is scalar(@r), 0, 'start that fails: the empty list in list context (X113)';
+  ok $e, '... with $! set';
+  my $r = Proc::Spawner::start(@bad);
+  is $r, undef, '... and undef in scalar context' }
+
+SKIP: { # X116: spawn and start with pidfd in scalar context give the pid, and leave no descriptor behind
+  skip 'needs pidfd_spawn and /proc/self/fd', 5 if $WIN || $Proc::Spawner::MISSING{pidfd} || !-d '/proc/self/fd';
+  my $fds = sub { my @f = glob '/proc/self/fd/*'; scalar @f };
+  my @l = Proc::Spawner::spawn(@TRUE, undef, [], { pidfd => 1 });
+  is scalar(@l), 2, 'spawn with pidfd in list context: the pid and the pidfd';
+  waitpid $l[0], 0; POSIX::close($l[1]);
+  my $n = $fds->();
+  my $pid = Proc::Spawner::spawn(@TRUE, undef, [], { pidfd => 1 });
+  is waitpid($pid, 0), $pid, 'spawn with pidfd in scalar context: the pid (X116: it gave the pidfd)';
+  is $fds->(), $n, '... and the pidfd is closed';
+  my $done; my $p2 = Proc::Spawner::start(@TRUE, undef, {}, pidfd => 1, on_exit => sub { $done = 1 });
+  ok $p2 && Proc::Spawner::wait_until(sub { $done }, 20), 'start with pidfd in scalar context: the pid';
+  is $fds->(), $n, '... and the pidfd is closed (X116: it stayed open)' }
+
 done_testing;

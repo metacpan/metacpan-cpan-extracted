@@ -7,7 +7,6 @@
 use strict;
 use warnings 'all';
 use Config;
-use File::Slurper qw(read_text);
 
 use lib 't';
 use Test::Utils;
@@ -78,7 +77,7 @@ sub CreateInputFiles
   {
     print "Making input file ($MAILBOX_SIZE bytes).\n";
 
-    my $data = read_text('t/mailboxes/mailarc-1.txt', undef, 1);
+    my $data = read_text('t/mailboxes/mailarc-1.txt', 1);
 
     open FILE, ">$filename";
 
@@ -327,7 +326,7 @@ sub InitializeCache
   my $filename = shift;
   my $file_type = shift;
 
-  Mail::Mbox::MessageParser::SETUP_CACHE({'file_name' => "$TEMPDIR/cache"});
+  Mail::Mbox::MessageParser::SETUP_CACHE({'directory' => "$TEMPDIR/cache"});
   Mail::Mbox::MessageParser::MetaInfo::CLEAR_CACHE();
 
   my $filehandle;
@@ -364,7 +363,7 @@ sub ParseFile
   my $file_handle;
   $file_handle = new FileHandle($filename) if $file_type eq 'Filehandle';
 
-  Mail::Mbox::MessageParser::SETUP_CACHE({'file_name' => "$TEMPDIR/cache"})
+  Mail::Mbox::MessageParser::SETUP_CACHE({'directory' => "$TEMPDIR/cache"})
     if $enable_cache;
 
   my $folder_reader =

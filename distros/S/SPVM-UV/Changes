@@ -1,5 +1,31 @@
 Revision history for SPVM::UV
 
+0.020 2026-12-08
+  [Changes]
+    - Add duplicate check logic in set_uv_handle, delete_uv_handle, set_uv_request, and delete_uv_request.
+    - Execute close_cb, async_cb, exit_cb, fs_event_cb, idle_cb, signal_cb, alloc_cb, write_cb, read_cb, and poll_cb on a new stack with scope management.
+
+0.019 2026-12-08
+  [Changes]
+    * If uv_is_closing or closed, stop dont call uv function.
+  
+0.018 2026-12-08
+  [Changes]
+    - Set close_cb after uv_close.
+    - Improve exception handling in SPVM__UV__Handle__Stream__alloc_cb and SPVM__UV__Handle__close_cb.
+    - Make close_cb field read-only.
+    - Always call delete_uv_handle in SPVM__UV__Handle__close_cb.
+  [Bug Fix]
+    - Fix a bug that close_cb is not set to undef when close_cb dies.
+
+0.017 2026-12-08
+  [Changes]
+    - Die if handle is already initialized in idle_init, async_init, timer_init, poll_init, pipe_init, spawn, signal_init, fs_event_init, and tcp_init.
+    - Set callbacks after libuv start/init/spawn functions succeed.
+    - Improve callback exception messages and diagnostic error handling.
+    - Make xxx_cb fields read-only.
+    - Make xxx_buffer_xxx fields read-only.
+
 0.016 2026-12-03
   [New Features]
     - Add is_active method to UV::Handle class.

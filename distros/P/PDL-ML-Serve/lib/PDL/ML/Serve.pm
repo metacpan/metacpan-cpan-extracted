@@ -6,7 +6,7 @@ use warnings;
 use Carp qw(croak);
 use PDL::LiteF;
 
-our $VERSION = '0.012';
+our $VERSION = '0.013';
 
 sub new {
   my ($class, %args) = @_;

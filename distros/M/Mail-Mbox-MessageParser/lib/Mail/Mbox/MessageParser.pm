@@ -1,7 +1,8 @@
 package Mail::Mbox::MessageParser;
 
+use 5.008001;
 use strict;
-use 5.005;
+use warnings;
 use Carp;
 use FileHandle::Unget;
 use File::Spec;
@@ -15,12 +16,11 @@ use Mail::Mbox::MessageParser::Perl;
 use Mail::Mbox::MessageParser::Grep;
 use Mail::Mbox::MessageParser::Cache;
 
-use vars qw( @ISA $VERSION $_DEBUG );
-use vars qw( $_CACHE $UPDATING_CACHE );
+our $VERSION = '1.5300';
+our (@ISA, $_DEBUG, $_CACHE);
 
 @ISA = qw(Exporter);
 
-$VERSION = sprintf "%d.%02d%02d", q/1.51.11/ =~ /(\d+)/g;
 $_DEBUG = 0;
 
 #-------------------------------------------------------------------------------
@@ -30,7 +30,6 @@ $_DEBUG = 0;
 # written when a different cache is specified, or when the program exits, 
 *_CACHE = \$Mail::Mbox::MessageParser::MetaInfo::_CACHE;
 
-*UPDATING_CACHE = \$Mail::Mbox::MessageParser::MetaInfo::UPDATING_CACHE;
 *SETUP_CACHE = \&Mail::Mbox::MessageParser::MetaInfo::SETUP_CACHE;
 sub SETUP_CACHE;
 
@@ -101,7 +100,7 @@ sub new
 
   if ($options->{'enable_cache'})
   {
-    $self = new Mail::Mbox::MessageParser::Cache($options, $cache_options);
+    $self = Mail::Mbox::MessageParser::Cache->new($options, $cache_options);
 
     unless (ref $self)
     {
@@ -109,7 +108,8 @@ sub new
       $self = undef;
     }
 
-    if ($UPDATING_CACHE)
+    if (ref $self &&
+      Mail::Mbox::MessageParser::MetaInfo::_UPDATING_ENTRY($options->{'file_name'}))
     {
       _dprint "Couldn't instantiate Mail::Mbox::MessageParser::Cache: " .
         "Updating cache";
@@ -119,7 +119,7 @@ sub new
 
   if (!defined $self && $options->{'enable_grep'})
   {
-    $self = new Mail::Mbox::MessageParser::Grep($options);
+    $self = Mail::Mbox::MessageParser::Grep->new($options);
 
     unless (ref $self)
     {
@@ -137,7 +137,7 @@ sub new
 
   if (!defined $self)
   {
-    $self = new Mail::Mbox::MessageParser::Perl($options);
+    $self = Mail::Mbox::MessageParser::Perl->new($options);
 
     warn "Couldn't instantiate Mail::Mbox::MessageParser::Perl: $self"
       unless ref $self;
@@ -198,7 +198,7 @@ sub _PREPARE_FILE_HANDLE
   if (defined $file_handle)
   {
     # Promote this to a FileHandle::Unget if it isn't already
-    $file_handle = new FileHandle::Unget($file_handle)
+    $file_handle = FileHandle::Unget->new($file_handle)
       unless UNIVERSAL::isa($file_handle, 'FileHandle::Unget');
 
     binmode $file_handle;
@@ -280,7 +280,7 @@ sub _OPEN_FILE_HANDLE
   # Non-compressed file
   unless (_IS_COMPRESSED_TYPE($file_type))
   {
-    my $file_handle = new FileHandle::Unget($file_name);
+    my $file_handle = FileHandle::Unget->new($file_name);
     return (undef,"Can't open $file_name: $!") unless defined $file_handle;
 
     binmode $file_handle;
@@ -299,11 +299,11 @@ sub _OPEN_FILE_HANDLE
   _dprint "Calling \"$filter_command\" to decompress file \"$file_name\".";
 
   my $oldstderr;
-  open $oldstderr,">&STDERR" or die "Can't save STDERR: $!\n";
-  open STDERR,">" . File::Spec->devnull()
+  open $oldstderr, '>&', \*STDERR or die "Can't save STDERR: $!\n";
+  open STDERR, '>', File::Spec->devnull()
     or die "Can't redirect STDERR to " . File::Spec->devnull() . ": $!\n";
 
-  my $file_handle = new FileHandle::Unget($filter_command);
+  my $file_handle = FileHandle::Unget->new($filter_command);
 
   return (undef,"Can't execute \"$filter_command\" for file \"$file_name\": $!")
     unless defined $file_handle;
@@ -335,7 +335,7 @@ sub _GET_FILE_TYPE
 
   if (ref $file_name_or_handle_ref eq 'SCALAR')
   {
-    my $temp = new FileHandle::Unget($$file_name_or_handle_ref);
+    my $temp = FileHandle::Unget->new($$file_name_or_handle_ref);
     return 'unknown' unless defined $temp;
     $file_handle_ref = \$temp;
 
@@ -421,7 +421,7 @@ sub _GET_ENDLINE
 
   if (ref $file_name_or_handle_ref eq 'SCALAR')
   {
-    my $temp = new FileHandle::Unget($$file_name_or_handle_ref);
+    my $temp = FileHandle::Unget->new($$file_name_or_handle_ref);
     return 'unknown' unless defined $temp;
     $file_handle_ref = \$temp;
 
@@ -528,7 +528,7 @@ sub _IS_COMPRESSED_TYPE
 sub _pipe_from_fork
 {
   my $parent = shift;
-  my $child = new FileHandle::Unget;
+  my $child = FileHandle::Unget->new;
 
   pipe $parent, $child or die;
 
@@ -542,7 +542,7 @@ sub _pipe_from_fork
   else
   {
       close $parent;
-      open(STDOUT, ">&=" . fileno($child)) or die;
+      open(STDOUT, '>&=', fileno($child)) or die;
   }
 
   return $pid;
@@ -575,7 +575,7 @@ sub _DO_WINDOWS_DECOMPRESSION
   _dprint "Calling \"$filter_command\" to decompress filehandle";
 
   my $decompressed_file_handle =
-    new FileHandle::Unget("$filter_command $temp_file_name |");
+    FileHandle::Unget->new("$filter_command $temp_file_name |");
 
   binmode $decompressed_file_handle;
 
@@ -597,7 +597,7 @@ sub _DO_NONWINDOWS_DECOMPRESSION
   _dprint "Calling \"$filter_command\" to decompress filehandle";
 
   # Implicit fork
-  my $decompressed_file_handle = new FileHandle::Unget;
+  my $decompressed_file_handle = FileHandle::Unget->new;
   my $pid = _pipe_from_fork($decompressed_file_handle);
 
   unless (defined($pid))
@@ -613,7 +613,7 @@ sub _DO_NONWINDOWS_DECOMPRESSION
   # uncompressed input.
   unless ($pid)
   {
-    open(my $front_of_pipe, "|$filter_command 2>" . File::Spec->devnull())
+    open(my $front_of_pipe, "|-", "$filter_command 2>" . File::Spec->devnull())
       or return (undef,"Can't execute \"$filter_command\" on file handle: $!");
 
     binmode $front_of_pipe;
@@ -860,7 +860,8 @@ sub read_next_email
 {
   my $self = shift;
 
-  if ($UPDATING_CACHE)
+  if ($self->{'enable_cache'} &&
+    Mail::Mbox::MessageParser::MetaInfo::_UPDATING_ENTRY($self->{'file_name'}))
   {
     _dprint "Storing data into cache, length " . $self->{'email_length'};
 
@@ -881,11 +882,11 @@ sub read_next_email
 
     if ($self->end_of_file())
     {
-      $UPDATING_CACHE = 0;
-
       # Last one is always validated
       $_CACHE->{$self->{'file_name'}}{'emails'}[$self->{'email_number'}-1]{'validated'} =
         1;
+
+      Mail::Mbox::MessageParser::MetaInfo::_FINISH_ENTRY($self->{'file_name'});
     }
 
   }
@@ -908,10 +909,6 @@ sub _GET_HEADER_FIELD
   my $endline = shift;
 
   die unless ref $email_header;
-
-  # Avoid perl 5.6 bug which causes spurious warning even though $email_header
-  # is defined.
-  local $^W = 0 if $] >= 5.006 && $] < 5.008;
 
   if ($header_name =~ /^From$/i &&
     $$email_header =~ /^((?:From\s|X-From-Line:|X-Draft-From:).*$endline(\s.*$endline)*)/im)
@@ -957,7 +954,7 @@ Mail::Mbox::MessageParser - A fast and simple mbox folder reader
 
   # Set up cache. (Not necessary if enable_cache is false.)
   Mail::Mbox::MessageParser::SETUP_CACHE(
-    { 'file_name' => '/tmp/cache' } );
+    { 'directory' => "$ENV{HOME}/.cache/myprogram" } );
 
   my $folder_reader =
     new Mail::Mbox::MessageParser( {
@@ -1010,12 +1007,28 @@ Mail::Box.
 
 =item SETUP_CACHE(...)
 
-  SETUP_CACHE( { 'file_name' => <cache file name> } );
+  SETUP_CACHE( { 'directory' => <cache directory> } );
 
-  <cache file name> - the file name of the cache
+  <cache directory> - the directory that holds the cache
 
 Call this function once to set up the cache before creating any parsers. You
-must provide the location to the cache file. There is no default value.
+must provide the cache directory. There is no default value. The directory is
+created if it doesn't exist. Each mailbox's cache is kept in its own file in
+the directory, named by the MD5 of the mailbox's absolute file name, and
+readable only by its owner. Returns 'ok', or a string describing the error.
+
+Versions before 1.5300 kept the cache in one file, given as I<file_name>. If
+I<file_name> is given instead of I<directory>, a warning is printed once,
+caching is disabled, and an error string is returned.
+
+A cache made by a different version of this module is ignored, and replaced
+when the program exits. The cache for a mailbox is used while the mailbox's
+size and modification time are unchanged. If the mailbox grew, the cached
+emails are still used, except the last one, which is parsed again along with
+the new data. To detect other changes to the mailbox, the cache implementation
+checks that each cached email ends where the next one starts. If one doesn't,
+the Perl implementation takes over from that email, and caches it and the
+emails after it.
 
 =item new(...)
 
@@ -1113,11 +1126,32 @@ mailbox, or undef at the end of the file.
 =back
 
 
+=head1 EXTERNAL PROGRAMS
+
+To read compressed mailboxes, the module runs bzip2, gzip, lzip or xz. The
+first time it needs one, it looks for it in the PATH as it was when the module
+was loaded.
+
+To use a specific program instead, or to protect a privileged script from
+whatever else is in its PATH, set the matching environment variable to the
+program's path before the module is loaded: C<MMMP_BZIP2>, C<MMMP_GZIP>,
+C<MMMP_LZIP> or C<MMMP_XZ>. Set a variable to an empty string to disable that
+program. For example:
+
+  BEGIN { $ENV{'MMMP_GZIP'} = '/usr/bin/gzip' }
+  use Mail::Mbox::MessageParser;
+
+The locations in use are in
+C<$Mail::Mbox::MessageParser::Config{'programs'}>. Reading an entry looks for
+that program if it hasn't been looked for yet.
+
+
 =head1 BUGS
 
 No known bugs.
 
-Contact david@coppit.org for bug reports and suggestions.
+Please report bugs and suggestions at
+L<https://github.com/coppit/mail-mbox-messageparser/issues>.
 
 
 =head1 AUTHOR

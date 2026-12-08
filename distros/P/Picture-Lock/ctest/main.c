@@ -4595,7 +4595,13 @@ static void kinds_checks(void)
     kinds_mend(changed, len);
     same &= piclock_front_read(changed, len, &limits, &info) == PICLOCK_E_FORMAT;
     memcpy(changed, front, len);
-    keys_store32(changed + 8, keys_load32(changed + 8) | 0x80);
+    keys_store32(changed + 8, keys_load32(changed + 8) | 0x100);
+    keys_mend(changed);
+    same &= piclock_front_read(changed, len, &limits, &info) == PICLOCK_E_VERSION
+         && piclock_front_more(changed, 307, &more) == PICLOCK_E_VERSION;
+    /* That a name is kept is said of one file. Of a directory it is said by
+     * a later making. */
+    keys_store32(changed + 8, (keys_load32(front + 8) & ~6u) | 0x80);
     keys_mend(changed);
     same &= piclock_front_read(changed, len, &limits, &info) == PICLOCK_E_VERSION
          && piclock_front_more(changed, 307, &more) == PICLOCK_E_VERSION;
@@ -5437,6 +5443,98 @@ static void hardening_checks(void)
         }
         check(opened == 2 && !wrong && lowest_handle() == lowest,
               "one file whose first sixteen bytes a second hand wrote is made with its nine permission bits and its time, and with a setuid, setgid or sticky bit, too many nanoseconds, or fewer than sixteen bytes it is no archive to verify or to unlock, and no file is made");
+
+        /* The name of one locked file, written by a second hand after the
+         * sixteen bytes: two bytes that say how long it is, and the name. A
+         * name of 1 to 255 bytes is kept and the file is made under it, in
+         * a directory that is there. No name, one that says it is longer
+         * than a name is, a slash, a zero byte, a dot, two dots, and a name
+         * or a length that is cut short are refused by every door, and
+         * nothing is made. */
+        {
+            static const struct {
+                const char *after;
+                size_t len;
+                const char *name;
+            } names[12] = {
+                { "\x09\x00notes.txt", 11, "notes.txt" }, { "\x01\x00n", 3, "n" }, { "\x03\x00...", 5, "..." },
+                { "\x00\x00", 2, NULL }, { "\x00\x01", 2, NULL }, { "\x03\x00" "a/b", 5, NULL },
+                { "\x01\x00.", 3, NULL }, { "\x02\x00..", 4, NULL }, { "\x03\x00" "a\x00" "b", 5, NULL },
+                { "\x09\x00notes", 7, NULL }, { "\x09", 1, NULL }, { "", 0, NULL }
+            };
+            unsigned char named_stream[16 + 2 + 255 + 40];
+            piclock_set keeps = offer;
+            char into[256], made_at[600];
+            size_t n, stream_len;
+            int want;
+
+            keeps.named = 1;
+            snprintf(into, sizeof into, "%s/into", base);
+            opened = wrong = 0;
+            if (mkdir(into, 0700) != 0)
+                wrong++;
+            for (n = 0; n < 13; n++) {
+                keys_store32(named_stream, 0640);
+                keys_store32(named_stream + 4, 1234567890u);
+                keys_store32(named_stream + 8, 0);
+                keys_store32(named_stream + 12, 0);
+                if (n < 12) {
+                    memcpy(named_stream + 16, names[n].after, names[n].len);
+                    stream_len = 16 + names[n].len;
+                    want = names[n].name ? PICLOCK_OK : PICLOCK_E_ARCHIVE;
+                } else {
+                    /* The longest name there is. */
+                    named_stream[16] = 255;
+                    named_stream[17] = 0;
+                    memset(named_stream + 18, 'n', 255);
+                    stream_len = 16 + 2 + 255;
+                    want = PICLOCK_OK;
+                }
+                if (want == PICLOCK_OK) {
+                    memcpy(named_stream + stream_len, "the bytes of one file, forty of them all", 40);
+                    stream_len += 40;
+                }
+                len    = 0;
+                forged = head_file(&keeps, named_stream, stream_len, &len);
+                code   = forged ? piclock_verify_set(NULL, forged, len, &offer, &limits, NULL, NULL, &report) : -1;
+                if (code != want)
+                    wrong++;
+                if (want == PICLOCK_OK && n < 12
+                    && (!report.named || report.name_len != strlen(names[n].name) || memcmp(report.name, names[n].name, report.name_len) != 0))
+                    wrong++;
+                if (want == PICLOCK_OK && n == 12 && (!report.named || report.name_len != 255))
+                    wrong++;
+                /* To a name that is not there it is made as that name. */
+                good = forged ? piclock_unlock_set(NULL, forged, len, out, &offer, &limits, NULL, NULL, NULL, NULL, &report) : -1;
+                if (good != want || (want == PICLOCK_OK ? report.into || !named(base, "file") : named(base, "file")) || named(base, "file.partial"))
+                    wrong++;
+                unlink(out);
+                /* In a directory that is there it is made under its own. A
+                 * name of 255 bytes has no room for the .partial it is made
+                 * as, and the system says so. */
+                good = forged ? piclock_unlock_set(NULL, forged, len, into, &offer, &limits, NULL, NULL, NULL, NULL, &report) : -1;
+                if (n < 12 && want == PICLOCK_OK) {
+                    snprintf(made_at, sizeof made_at, "%s/%s", into, names[n].name);
+                    if (good != PICLOCK_OK || !report.into || stat(made_at, &st) != 0 || (st.st_mode & 07777) != 0640
+                        || st.st_size != 40 || st.st_mtime != 1234567890)
+                        wrong++;
+                    else
+                        opened++;
+                    unlink(made_at);
+                } else if (n == 12) {
+                    if (good != PICLOCK_E_FILE || errno != ENAMETOOLONG || !report.into || report.at != PICLOCK_AT_PARTIAL)
+                        wrong++;
+                } else if (good != want) {
+                    wrong++;
+                }
+                if (rmdir(into) != 0 || mkdir(into, 0700) != 0)
+                    wrong++;
+                free(forged);
+            }
+            rmdir(into);
+            check(opened == 3 && !wrong && lowest_handle() == lowest,
+                  "one file whose name a second hand wrote is made under it in a directory that is there, with its mode and its time, and with no name, a name too long, a slash, a zero byte, a dot, two dots, or a name cut short it is no archive to verify or to unlock, and nothing is made");
+        }
         tree_remove(base);
     }
 

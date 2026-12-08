@@ -14,6 +14,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "imgpix/meta.h"
+
 /* ---- bytes that grow ------------------------------------------------------ */
 
 /* The bytes of a file as they are made: len of them at at, in room for room.
@@ -173,16 +175,24 @@ int imgpix_deflate_watched(const uint8_t *in, size_t len, imgpix_bytes *out, img
 /* ---- a picture's file ----------------------------------------------------- */
 
 /* How a picture is to be written. format is one of the kinds of image.h.
- * The rest are a JPEG's, and are 0 for every other kind: quality from 1 to
- * 100, or 0 for the writer's own choice. Whether its colour is stored whole.
- * And the colour that pixels not wholly solid are laid on, where one is
- * given. A setting the kind has no use for is the caller's mistake. */
+ * The next four are a JPEG's, and are 0 for every other kind: quality from
+ * 1 to 100, or 0 for the writer's own choice. Whether its colour is stored
+ * whole. And the colour that pixels not wholly solid are laid on, where one
+ * is given. A setting the kind has no use for is the caller's mistake.
+ *
+ * meta is what the file is to say beside its pixels, as meta.h has it, and
+ * NULL for nothing. It is read and is not kept. What of it the kind cannot
+ * hold is the caller's mistake too, unless fitting is set: then what does
+ * not fit is left out and the rest is written. A file that is to say
+ * nothing is byte for byte the file that is written with no meta at all. */
 typedef struct {
     int     format;
     int     quality;
     int     colour_full;
     int     over_given;
     uint8_t over[3];
+    const imgpix_meta *meta;
+    int     fitting;
 } imgpix_how;
 
 /* Whether this is a kind that is written here. */
@@ -205,6 +215,8 @@ int imgpix_format_of_path(const char *path);
  *                       can hold, a kind that is not written, or a setting
  *                       the kind has no use for
  *   IMGPIX_E_MEMORY    no memory for the work or for the bytes
+ *   IMGPIX_E_ARGUMENT  as well for something in meta that the kind cannot
+ *                       hold, where how does not say to leave such out
  * When it refuses, out holds what it held before and nothing more. */
 int imgpix_pixels_encode(const uint8_t *rgba, uint32_t width, uint32_t height, const imgpix_how *how, imgpix_bytes *out);
 
@@ -248,6 +260,17 @@ void imgpix_set_filing(const imgpix_filing *with);
  * longer than 2,147,483,647. */
 int imgpix_png_write(const uint8_t *rgba, uint32_t width, uint32_t height, imgpix_bytes *out);
 
+/* The same, saying what meta holds beside the pixels, whatever of it a PNG
+ * can hold, and leaving the rest out: a profile in an iCCP chunk, packed,
+ * before the palette. Then, before the pixels, an Exif block in an eXIf
+ * chunk, a packet in an iTXt chunk filed under XML:com.adobe.xmp, and each
+ * piece of text in a tEXt chunk or an iTXt one, as imgpix_text_latin says.
+ * Nothing of it is packed but the profile, which has to be. With a profile
+ * the picture is written with colour even where every pixel is grey, since
+ * a profile of red, green and blue is no profile for a picture of greys. A
+ * meta that is NULL, or of which nothing fits, gives the file above. */
+int imgpix_png_write_meta(const uint8_t *rgba, uint32_t width, uint32_t height, const imgpix_meta *meta, imgpix_bytes *out);
+
 /* A BMP that keeps every pixel as it is, with nothing packed. Where every
  * pixel is solid it has 24 bits a pixel. Otherwise it has 32, and masks
  * that say where red, green, blue and how solid a pixel is are kept. Its
@@ -270,6 +293,12 @@ uint64_t imgpix_bmp_size(uint32_t width, uint32_t height, int solid);
  * that is not solid. A picture that is grey in every pixel, once laid, is
  * written with brightness alone. Every step is whole numbers, and is the
  * arithmetic of the common JPEG library. A side is no longer than 65,535.
+ *
+ * What of how's meta a JPEG can hold is said after the block that says what
+ * kind of JPEG this is, each thing in a segment of its own: an Exif block,
+ * a packet, a profile, cut into pieces where it is longer than a segment,
+ * and each piece of text that is filed under Comment. With a profile the
+ * picture is written with colour even where every pixel is grey.
  *   IMGPIX_E_ARGUMENT  a NULL, a side of 0 or over 65,535, or a quality
  *                       that is neither 0 nor from 1 to 100
  *   IMGPIX_E_MEMORY    no memory for the work or for the bytes
@@ -302,6 +331,13 @@ int imgpix_jpeg_write(const uint8_t *rgba, uint32_t width, uint32_t height, cons
  * When it refuses, out holds what it held before and nothing more. */
 int imgpix_webp_write(const uint8_t *rgba, uint32_t width, uint32_t height, imgpix_bytes *out);
 
+/* The same, saying what of meta a WebP can hold: all but text. Where there
+ * is any of it the file is of the long form, which begins with a chunk
+ * that says how large the picture is and which of these things are there:
+ * then a profile, the picture as it is written above, an Exif block and a
+ * packet. Where there is none, it is the file above, of the short form. */
+int imgpix_webp_write_meta(const uint8_t *rgba, uint32_t width, uint32_t height, const imgpix_meta *meta, imgpix_bytes *out);
+
 /* The same with the choice taken out of it: the picture written in the one
  * way that is named, whatever its colours. A table asked of a picture with
  * more than 256 colours is a way that picture has not: the answer is
@@ -319,6 +355,14 @@ int imgpix_webp_write_one(const uint8_t *rgba, uint32_t width, uint32_t height, 
  * interlaced. A side is no longer than 65,535, and a picture with a longer
  * one is refused before any memory is asked for. */
 int imgpix_gif_write(const uint8_t *rgba, uint32_t width, uint32_t height, imgpix_bytes *out);
+
+/* The same, saying what of meta a GIF can hold, after the table of colours
+ * and before anything that is said of the picture: a profile in an
+ * application extension named ICCRGBG1012, a packet in one named XMP
+ * DataXMP with the 258 bytes after it that part 3 of the XMP specification
+ * gives, and each piece of text that is filed under Comment in a comment
+ * extension. A GIF has nowhere for an Exif block. */
+int imgpix_gif_write_meta(const uint8_t *rgba, uint32_t width, uint32_t height, const imgpix_meta *meta, imgpix_bytes *out);
 
 /* ---- the colours of a picture as a table ---------------------------------- */
 

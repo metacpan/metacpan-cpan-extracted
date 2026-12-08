@@ -164,6 +164,19 @@ my $locked = "$dir/tree.plock";
     is(join(' ', slurp("$dir/shut.back"), ($st[9] // 'none'), (@st && !($st[2] & 0222) ? 'shut' : 'written')), "read only\n 1700000004 shut",
         'with its bytes, its time, and still not to be written');
 
+    # The file kept its name, and is made under it in a directory that is
+    # there, and beside a locked file that is given no to.
+    is($back->{name} // 'none', 'shut.txt', 'the name it was locked with is told');
+    mkdir "$dir/into" or diag "cannot make $dir/into: $!";
+    my $into = eval { Picture::Lock->unlock(from => "$dir/shut.plock", to => "$dir/into", @secret) };
+    is(join(' ', map { $into->{$_} // 'none' } qw(holds bytes name)), 'file 10 shut.txt', 'unlocked into a directory, it is made there under its own name') or diag $@;
+    is(-f "$dir/into/shut.txt" ? slurp("$dir/into/shut.txt") : 'no file', "read only\n", 'with its bytes');
+    mkdir "$dir/beside" or diag "cannot make $dir/beside: $!";
+    my $moved = eval { Picture::Lock->lock(file => "$tree/shut.txt", to => "$dir/beside/kept.plock", @secret, @cost) };
+    my $near  = eval { Picture::Lock->unlock(from => "$dir/beside/kept.plock", @secret) };
+    is(join(' ', map { $near->{$_} // 'none' } qw(holds bytes name)), 'file 10 shut.txt', 'and with no to it is made beside its locked file') or diag $@;
+    is(-f "$dir/beside/shut.txt" ? slurp("$dir/beside/shut.txt") : 'no file', "read only\n", 'under the name it was locked with');
+
     my $bytes  = "bytes that are kept: \0 and \xff and the rest of them";
     my $sealed = eval { Picture::Lock->lock(data => $bytes, @secret, @cost) } // '';
     ok(length($sealed) > length($bytes) && index($sealed, 'bytes that are kept') < 0, 'bytes are locked with no file named') or diag $@;

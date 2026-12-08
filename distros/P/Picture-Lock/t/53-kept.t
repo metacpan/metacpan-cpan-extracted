@@ -26,6 +26,7 @@ my %long = (
     't/data/locked-set.piclock'           => 779,
     't/data/locked-inside.piclock'        => 1002,
     't/data/locked-inside-phrase.piclock' => 432,
+    't/data/locked-named.piclock'         => 611,
 );
 
 for my $case (kept_kinds()) {
@@ -50,6 +51,15 @@ for my $case (kept_kinds()) {
         Picture::Lock->unlock(from => $file, to => "$dir/back", @{ $case->{opens} });
         ok(kept_slurp("$dir/back") eq $case->{bytes}, "$name: it unlocks to the file that was locked");
         is(join(' ', sprintf('%04o', (stat "$dir/back")[2] & 07777), (stat "$dir/back")[9]), sprintf('%04o %d', @$case{qw(mode mtime)}), "$name: with its mode and its time");
+        is($info->{named}, defined $case->{kept_name} ? 1 : 0, "$name: it says whether it keeps the name of the file");
+        if (defined $case->{kept_name}) {
+            mkdir "$dir/into" or die "cannot make $dir/into: $!";
+            is(Picture::Lock->unlock(from => $file, to => "$dir/into", @{ $case->{opens} })->{to}, "$dir/into/$case->{kept_name}", "$name: into a directory it is made under the name it kept");
+            ok(kept_slurp("$dir/into/$case->{kept_name}") eq $case->{bytes}, "$name: and is the file that was locked");
+        }
+        else {
+            is(Picture::Lock->list(from => $file, @{ $case->{opens} })->[0]{path}, '', "$name: and is listed by no name");
+        }
     }
     else {
         ok(Picture::Lock->unlock(from => $file, @{ $case->{opens} }) eq $case->{bytes}, "$name: it unlocks to the bytes that were locked");

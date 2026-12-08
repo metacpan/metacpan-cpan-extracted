@@ -14,7 +14,7 @@ use Crypt::Symmetric::Primitives::BLAKE2b;
 
 # Crypt::Symmetric::Primitives from another extension's C. A second
 # extension, written as a stranger would write one, is built here against the
-# header that ExtUtils::Depends points it at and against nothing else, loaded
+# header that ExtUtils::Configure points it at and against nothing else, loaded
 # beside Crypt::Symmetric::Primitives, and made to call every member of the
 # table. What each gives is held against the vector files the other tests
 # read, and against what the Perl function of the same name gives.
@@ -75,15 +75,15 @@ for my $i (0 .. @errors / 2 - 1) {
     $E{$short} = $i;
 }
 
-ok(eval { require Crypt::Symmetric::Primitives::Install::Files; 1 }, 'Crypt::Symmetric::Primitives says where its header is, in the file ExtUtils::Depends reads')
-    or BAIL_OUT("no Crypt::Symmetric::Primitives::Install::Files: $@");
-my $installed = (File::Spec->splitpath($INC{'Crypt/Symmetric/Primitives/Install/Files.pm'}))[1];
-$installed = File::Spec->catpath((File::Spec->splitpath($INC{'Crypt/Symmetric/Primitives/Install/Files.pm'}))[0], $installed, '');
+my $given = eval { require ExtUtils::Configure; ExtUtils::Configure->provider('Crypt::Symmetric::Primitives', no_sibling => 1) };
+ok($given && $given->{from} eq 'record', 'Crypt::Symmetric::Primitives says where its header is, in the record ExtUtils::Configure reads')
+    or BAIL_OUT('no record of Crypt::Symmetric::Primitives: ' . ($@ || 'none was found'));
+my $installed = $given->{dir};
 my $header = File::Spec->catfile($installed, 'symprim_abi.h');
 ok(-f $header, 'and symprim_abi.h is beside it') or BAIL_OUT("no $header");
 {
-    no warnings 'once';
-    is($Crypt::Symmetric::Primitives::Install::Files::inc, '', 'no path of the directory it was built in is handed on with it');
+    my $record = do { open my $in, '<', File::Spec->catfile($installed, 'Configure.txt') or die "cannot read the record: $!"; local $/; <$in> };
+    unlike($record, qr{[/\\]}, 'no path of the directory it was built in is handed on with it');
 }
 my $text = do { open my $in, '<', $header or die "cannot read $header: $!"; local $/; <$in> };
 is_deeply([ $text =~ /^#\s*include\s+(\S+)/mg ], [ '<stddef.h>', '<stdint.h>' ],
@@ -120,7 +120,7 @@ sub in_path {
 
 my $why_not = !$Config{usedl}                                 ? 'this perl loads no extension at run time'
             : !$Config{make} || !in_path($Config{make})       ? 'there is no ' . ($Config{make} || 'make') . ' to build one with'
-            : !eval { require ExtUtils::Depends; 1 }          ? 'ExtUtils::Depends is not here'
+            : !eval { require ExtUtils::Configure; 1 }        ? 'ExtUtils::Configure is not here'
             :                                                   '';
 if ($why_not) {
     diag("no consumer was built: $why_not");
@@ -155,7 +155,7 @@ my $log = '';
     $log .= `"$Config{make}" 2>&1` if $? == 0;
     my $status = $?;
     chdir $back or die "cannot return to $back: $!";
-    is($status, 0, 'a consumer that is given only what ExtUtils::Depends gives it configures and builds') or do {
+    is($status, 0, 'a consumer that is given only what ExtUtils::Configure gives it configures and builds') or do {
         diag($log);
         done_testing;
         exit;

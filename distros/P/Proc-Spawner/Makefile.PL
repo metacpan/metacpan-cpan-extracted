@@ -42,7 +42,11 @@ WriteMakefile(
   CONFIGURE_REQUIRES => { 'ExtUtils::CBuilder' => 0, 'ExtUtils::MakeMaker' => 0 },
   TEST_REQUIRES    => { 'Test::More' => 0 },
   META_MERGE       => { 'meta-spec' => { version => 2 },   # Run: only where there is neither posix_spawn nor fork (M2)
-                        prereqs => { runtime => { recommends => { Run => '0.07' } } } },
+                        prereqs => { runtime => { recommends => { Run => '0.07' } } },
+                        resources => {
+                          repository => { type => 'git', url => 'https://github.com/ilyaz-ai/Proc-Spawner.git',
+                                          web => 'https://github.com/ilyaz-ai/Proc-Spawner' },
+                          bugtracker => { web => 'https://github.com/ilyaz-ai/Proc-Spawner/issues' } } },
 );
 
 # The corpus analysis (post-0.11): its targets, from doc/corpus.mk, into the Makefile (make corpus-help).  Not used by

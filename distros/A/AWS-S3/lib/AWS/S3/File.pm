@@ -168,17 +168,11 @@ sub signed_url {
         $expires -= time;
     }
 
-	my $key = $s->key;
-
-	if ( ! $s->bucket->s3->honor_leading_slashes ) {
-		$key =~ s!^/!!;
-	}
-
     my $type = "GetPreSignedUrl";
     my $uri  = $s->bucket->s3->request(
         $type,
         bucket  => $s->bucket->name,
-        key     => $key,
+        key     => $s->key,
         expires => $expires,
     )->request;
 

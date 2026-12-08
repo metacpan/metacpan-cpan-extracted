@@ -24,5 +24,5 @@ requires:
 resources:
   bugtracker: https://github.com/PDLPorters/PDL-ML-Quantize/issues
   repository: https://github.com/PDLPorters/PDL-ML-Quantize.git
-version: '0.012'
+version: '0.013'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

@@ -44,6 +44,13 @@ SYNOPSIS
           print "HOST: $host [$ip] ACKed in $rtt seconds.\n";
         }
 
+        # icmp ping to many hosts, or several pings to one host, at once
+        my $p = Net::Ping->new({proto => "icmp", async => 1, timeout => 2});
+        $p->ping($_) for @host_array;
+        while (my ($host, $rtt, $ip, $seq) = $p->ack) {
+          print "HOST: $host [$ip] icmp_seq=$seq replied in $rtt seconds.\n";
+        }
+
         # High precision syntax (requires Time::HiRes)
         my $p = Net::Ping->new();
         $p->hires();
@@ -87,7 +94,10 @@ DESCRIPTION
     does. If the echoed message is received from the remote host and the
     echoed information is correct, the remote host is considered reachable.
     Specifying the "icmp" protocol requires that the program be run as root
-    or that the program be setuid to root.
+    or that the program be setuid to root. Under Linux unprivileged users
+    and root without the CAP_NET_RAW capability (as in rootless containers)
+    use an unprivileged ICMP "ping socket" instead, if their group is in the
+    range of sysctl "net.ipv4.ping_group_range".
 
     If the "external" protocol is specified, the ping() method attempts to
     use the "Net::Ping::External" module to ping the remote host.
@@ -112,7 +122,7 @@ DESCRIPTION
   Functions
     Net::Ping->new([proto, timeout, bytes, device, tos, ttl, family, host,
     port, bind, gateway, retrans, pingstring, source_verify econnrefused
-    dontfrag IPV6_USE_MIN_MTU IPV6_RECVPATHMTU])
+    dontfrag async IPV6_USE_MIN_MTU IPV6_RECVPATHMTU])
         Create a new ping object. All of the parameters are optional and can
         be passed as hash ref. All options besides the first 7 must be
         passed as hash ref.
@@ -173,6 +183,13 @@ DESCRIPTION
         systems. Then it is ignored. On linux it also sets IP_MTU_DISCOVER
         to IP_PMTUDISC_DO but need we don't chunk oversized packets. You
         need to set $data_size manually.
+
+        The "async" argument is only valid for the icmp and icmpv6
+        protocols. With it the "ping" method only sends an echo request and
+        returns immediately, like with the "syn" protocol. Collect the
+        replies with "ack". This allows pinging many hosts, or the same host
+        several times, at once. All hosts must be of the same address family
+        as the object.
 
     $p->ping($host [, $timeout [, $family]]);
         Ping the remote host and wait for a response. $host can be either
@@ -288,20 +305,24 @@ DESCRIPTION
         to new().
 
     $p->ack( [ $host ] );
-        When using the "syn" protocol, use this method to determine the
-        reachability of the remote host. This method is meant to be called
-        up to as many times as ping() was called. Each call returns the host
-        (as passed to ping()) that came back with the TCP ACK. The order in
-        which the hosts are returned may not necessarily be the same order
-        in which they were SYN queued using the ping() method. If the
-        timeout is reached before the TCP ACK is received, or if the remote
-        host is not listening on the port attempted, then the TCP connection
-        will not be established and ack() will return undef. In list
-        context, the host, the ack time, the dotted ip string, and the port
-        number will be returned instead of just the host. If the optional
-        $host argument is specified, the return value will be pertaining to
-        that host only. This call simply does nothing if you are using any
-        protocol other than "syn".
+        When using the "syn" protocol or the "async" option, use this method
+        to determine the reachability of the remote host. This method is
+        meant to be called up to as many times as ping() was called. Each
+        call returns the host (as passed to ping()) that came back with the
+        TCP ACK or the icmp echo reply. The order in which the hosts are
+        returned may not necessarily be the same order in which they were
+        queued using the ping() method. If the timeout is reached before the
+        TCP ACK is received, or if the remote host is not listening on the
+        port attempted, then the TCP connection will not be established and
+        ack() will return undef. In list context, the host, the ack time,
+        the dotted ip string, and the port number will be returned instead
+        of just the host. With "async" icmp the list holds the host, the
+        reply time, the dotted ip string, the icmp sequence number of the
+        request and the TTL of the reply, see "icmp_result". The reply time
+        is measured when ack() reads the reply, so call ack() soon. If the
+        optional $host argument is specified, the return value will be
+        pertaining to that host only. This call simply does nothing if you
+        are using any protocol other than "syn" or "async" icmp.
 
         When "new" had a host option, this host will be used. Without $host
         argument, all hosts are scanned.
@@ -309,7 +330,8 @@ DESCRIPTION
     $p->nack( $failed_ack_host );
         The reason that "host $failed_ack_host" did not receive a valid ACK.
         Useful to find out why when ack($fail_ack_host) returns a false
-        value.
+        value. With "async" icmp the reason is "Timed out", "Destination
+        unreachable", "Time exceeded" or the error of sending.
 
     $p->ack_unfork($host)
         The variant called by "ack" with the "syn" protocol and $syn_forking
@@ -317,11 +339,13 @@ DESCRIPTION
 
     $p->ping_icmp([$host, $timeout, $family])
         The "ping" method used with the icmp protocol. Under Linux under a
-        non-root account this uses now SOCK_DGRAM.
+        non-root account this uses now SOCK_DGRAM. Without the CAP_NET_RAW
+        capability this is also used as root.
 
     $p->ping_icmpv6([$host, $timeout, $family])
         The "ping" method used with the icmpv6 protocol. Under Linux under a
-        non-root account this uses now SOCK_DGRAM.
+        non-root account this uses now SOCK_DGRAM. Without the CAP_NET_RAW
+        capability this is also used as root.
 
     $p->ping_stream([$host, $timeout, $family])
         The "ping" method used with the stream protocol.
@@ -385,7 +409,10 @@ DESCRIPTION
         and fold the high order bits into the low order bits.
 
     $p->icmp_result
-        Returns a list of addr, type, subcode.
+        Returns a list of addr, type, subcode and ttl of the last received
+        icmp packet. The TTL of the reply is only known for IPv4 raw
+        sockets, which deliver the IP header, i.e. not for icmpv6 nor for
+        the Linux unprivileged ping sockets; else it is undef.
 
     pingecho($host [, $timeout]);
         To provide backward compatibility with the previous version of
@@ -413,8 +440,9 @@ NOTES
     flooding your network with packets.
 
     The icmp and icmpv6 protocols requires that the program be run as root
-    or that it be setuid to root. The other protocols do not require special
-    privileges, but not all network devices implement tcp or udp echo.
+    or that it be setuid to root, besides with Linux ping sockets. The other
+    protocols do not require special privileges, but not all network devices
+    implement tcp or udp echo.
 
     Local hosts should normally respond to pings within milliseconds.
     However, on a very congested network it may take up to 3 seconds or

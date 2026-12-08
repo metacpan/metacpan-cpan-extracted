@@ -2,7 +2,7 @@ package Acme::PrettyCure;
 use v5.44;
 use utf8;
 use experimental qw(builtin signature_named_parameters);
-our $VERSION = '2.0.0';
+our $VERSION = '2.1.0';
 
 use Acme::PrettyCure::Data;
 use Acme::PrettyCure::Work;

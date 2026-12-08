@@ -6,7 +6,7 @@ use warnings;
 
 use Ex::Op;
 
-our $VERSION = '0.02';
+our $VERSION = '0.03';
 
 our (@EXPORT_OK, %EXPORT_TAGS);
 
@@ -30,7 +30,7 @@ Crypt::Symmetric::Primitives - a hash, a password hash and a seal
 
 =head1 VERSION
 
-Version 0.02
+Version 0.03
 
 =head1 SYNOPSIS
 
@@ -290,19 +290,14 @@ with no Perl call in between, and links nothing to do it. It compiles against
 one header, F<symprim_abi.h>, which is installed with this module, and is
 handed a table of functions when it loads.
 
-Its F<Makefile.PL> finds the header through L<ExtUtils::Depends>:
+Its F<Makefile.PL> finds the header through L<ExtUtils::Configure>:
 
-    use ExtUtils::MakeMaker;
-    use ExtUtils::Depends;
-
-    my $pkg = ExtUtils::Depends->new('My::Module', 'Crypt::Symmetric::Primitives');
+    use ExtUtils::Configure;
 
     WriteMakefile(
-        NAME               => 'My::Module',
-        VERSION_FROM       => 'lib/My/Module.pm',
-        CONFIGURE_REQUIRES => { 'ExtUtils::Depends' => '0.404', 'Crypt::Symmetric::Primitives' => '0.01' },
-        PREREQ_PM          => { 'Crypt::Symmetric::Primitives' => '0.01' },
-        $pkg->get_makefile_vars,
+        NAME         => 'My::Module',
+        VERSION_FROM => 'lib/My/Module.pm',
+        uses         => { 'Crypt::Symmetric::Primitives' => '0.01' },
     );
 
 And this is the whole of its F<Module.xs>, with one function, which hashes

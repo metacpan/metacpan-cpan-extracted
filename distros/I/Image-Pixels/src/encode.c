@@ -95,17 +95,24 @@ int imgpix_pixels_encode(const uint8_t *rgba, uint32_t width, uint32_t height, c
      * a setting handed in with one is the caller's mistake. */
     if (how->format != IMGPIX_IMAGE_JPEG && (how->quality || how->colour_full || how->over_given))
         return IMGPIX_E_ARGUMENT;
+    /* So is something to be said beside the pixels that the kind cannot
+     * hold, unless the caller has said that such things are to be left
+     * out. Each writer writes what fits and no more, so there is nothing
+     * else to do about it here. */
+    if (!how->fitting && imgpix_format_written(how->format) && imgpix_meta_unfit(how->format, how->meta, NULL, NULL) != IMGPIX_FITS)
+        return IMGPIX_E_ARGUMENT;
     switch (how->format) {
     case IMGPIX_IMAGE_PNG:
-        return imgpix_png_write(rgba, width, height, out);
+        return imgpix_png_write_meta(rgba, width, height, how->meta, out);
+    /* A BMP has nowhere to say any of it. */
     case IMGPIX_IMAGE_BMP:
         return imgpix_bmp_write(rgba, width, height, out);
     case IMGPIX_IMAGE_JPEG:
         return imgpix_jpeg_write(rgba, width, height, how, out);
     case IMGPIX_IMAGE_GIF:
-        return imgpix_gif_write(rgba, width, height, out);
+        return imgpix_gif_write_meta(rgba, width, height, how->meta, out);
     case IMGPIX_IMAGE_WEBP:
-        return imgpix_webp_write(rgba, width, height, out);
+        return imgpix_webp_write_meta(rgba, width, height, how->meta, out);
     default:
         return IMGPIX_E_ARGUMENT;
     }

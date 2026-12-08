@@ -39,6 +39,7 @@
 typedef struct les_plain_transport_s {
     int read_fd;
     int write_fd;
+    int write_is_socket;
 } les_plain_transport_t;
 
 typedef struct les_write_seg_s {

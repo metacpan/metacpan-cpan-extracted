@@ -1,38 +1,34 @@
 ---
 abstract: 'A fast and simple mbox folder reader'
 author:
-  - 'David Coppit <david@coppit.org>.'
+  - 'David Coppit <david@coppit.org>'
 build_requires:
-  ExtUtils::MakeMaker: 6.36
-  File::Path: 2.08
-  Test::Compile: 0
-  Test::More: 0
-  Text::Diff: 0
-  UNIVERSAL::require: 0
+  ExtUtils::MakeMaker: '0'
+  File::Path: '2.08'
+  Test::More: '0'
 configure_requires:
-  ExtUtils::MakeMaker: 6.36
-  URI::Escape: 0
-distribution_type: module
+  ExtUtils::MakeMaker: '6.64'
 dynamic_config: 1
-generated_by: 'Module::Install version 1.19'
-license: gpl2
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+license: gpl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
-  version: 1.4
-module_name: Mail::Mbox::MessageParser
+  version: '1.4'
 name: Mail-Mbox-MessageParser
 no_index:
   directory:
-    - inc
-    - private-lib
     - t
+    - inc
 requires:
-  FileHandle::Unget: 0
-  Storable: 0
-  perl: '5.005'
+  Carp: '0'
+  File::Spec: '0'
+  File::Temp: '0'
+  FileHandle::Unget: '0'
+  IPC::Cmd: '0'
+  Storable: '0'
+  perl: '5.008001'
 resources:
-  bugtracker: http://rt.cpan.org/Public/Dist/Display.html?Name=Mail-Mbox-MessageParser
-  homepage: https://github.com/coppit/mail-mbox-messageparser
-  license: http://opensource.org/licenses/gpl-2.0.php
-  repository: https://github.com/coppit/mail-mbox-messageparser
-version: '1.5111'
+  bugtracker: https://github.com/coppit/mail-mbox-messageparser/issues
+  repository: https://github.com/coppit/mail-mbox-messageparser.git
+version: '1.5300'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

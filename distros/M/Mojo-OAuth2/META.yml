@@ -23,28 +23,28 @@ name: Mojo-OAuth2
 provides:
   Mojo::OAuth2:
     file: lib/Mojo/OAuth2.pm
-    version: '0.002'
+    version: '0.003'
   Mojo::OAuth2::Authorization:
     file: lib/Mojo/OAuth2/Authorization.pm
-    version: '0.002'
+    version: '0.003'
   Mojo::OAuth2::Error:
     file: lib/Mojo/OAuth2/Error.pm
-    version: '0.002'
+    version: '0.003'
   Mojo::OAuth2::Metadata:
     file: lib/Mojo/OAuth2/Metadata.pm
-    version: '0.002'
+    version: '0.003'
   Mojo::OAuth2::Tokens:
     file: lib/Mojo/OAuth2/Tokens.pm
-    version: '0.002'
+    version: '0.003'
   Mojo::OIDC:
     file: lib/Mojo/OIDC.pm
-    version: '0.002'
+    version: '0.003'
   Mojo::OIDC::Metadata:
     file: lib/Mojo/OIDC/Metadata.pm
-    version: '0.002'
+    version: '0.003'
   Mojo::OIDC::Tokens:
     file: lib/Mojo/OIDC/Tokens.pm
-    version: '0.002'
+    version: '0.003'
 requires:
   Carp: '0'
   Crypt::Digest::SHA256: '0'
@@ -56,7 +56,7 @@ requires:
   Mojo::URL: '0'
   Mojo::UserAgent: '0'
   Mojo::Util: '0'
-  Mojolicous: '9.46'
+  Mojolicious: '9.46'
   Scalar::Util: '0'
   Sub::Util: '0'
   experimental: '0'
@@ -68,7 +68,7 @@ requires:
 resources:
   bugtracker: https://github.com/Leont/mojo-oauth2/issues
   repository: git://github.com/Leont/mojo-oauth2.git
-version: '0.002'
+version: '0.003'
 x_generated_by_perl: v5.44.0
 x_serialization_backend: 'YAML::Tiny version 1.76'
 x_spdx_expression: 'Artistic-1.0-Perl OR GPL-1.0-or-later'

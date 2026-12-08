@@ -7,6 +7,36 @@ Versions up to 0.1.3 were released from `Changes`, before this file existed.
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-08
+
+- HappinessCharge (ハピネスチャージプリキュア!, 2014) is a TV series, with CureLovely, CurePrincess, CureHoney and CureFortune; `now` gives its girls after the last day of DokiDoki (#9)
+- `full_name` of CurePrincess is the full name of 白雪ひめ, the princess of the Blue Sky Kingdom (#9)
+- GoPrincess (Go!プリンセスプリキュア, 2015) is a TV series, with CureFlora, CureMermaid, CureTwinkle and CureScarlet (#9)
+- `full_name` of CureScarlet is the royal name of 紅城トワ, the princess of the Hope Kingdom (#9)
+- MahoGirls (魔法つかいプリキュア!, 2016) is a TV series: CureMiracle and CureMagical transform as a pair, with their fairy モフルン, and CureFelice on her own (#9)
+- `cure_up_rapapa` of CureMiracle casts the spell of the magic users, with a wish (#9)
+- ALaMode (キラキラ☆プリキュアアラモード, 2017) is a TV series, with CureWhip, CureCustard, CureGelato, CureMacaron, CureChocolat and CureParfait (#9)
+- `explain` of CureCustard is what 有栖川ひまり always says about sweets (#9)
+- Hugtto (HUGっと!プリキュア, 2018) is a TV series, with CureYell, CureAnge, CureEtoile, CureMacherie and CureAmour (#9)
+- `model_number` of CureAmour is the model of ルールー・アムール, an android (#9)
+- StarTwinkle (スター☆トゥインクルプリキュア, 2019) is a TV series, with CureStar, CureMilky, CureSoleil, CureSelene and CureCosmo (#9)
+- `id_number` of CureMilky is the ID number of 羽衣ララ on the planet Samaan (#9)
+- Healingood (ヒーリングっど♥プリキュア, 2020) is a TV series, with CureGrace, CureFontaine, CureSparkle and CureEarth, each with her partner (#9)
+- `apparent_age` of CureEarth is how old 風鈴アスミ looks, born of the earth just now (#9)
+- Tropical (トロピカル～ジュ!プリキュア, 2021) is a TV series, with CureSummer, CureCoral, CurePapaya, CureFlamingo and CureLaMer (#9)
+- `full_name` of CureLaMer is the full name of ローラ, the mermaid (#9)
+- Delicious (デリシャスパーティ♡プリキュア, 2022) is a TV series, with CurePrecious, CureSpicy, CureYumYum and CureFinale (#9)
+- `kcal_punch` of CurePrecious is the punch of 和実ゆい, of 500 kcal or of as much as you give (#9)
+- HirogaruSky (ひろがるスカイ!プリキュア, 2023) is a TV series, with CureSky, CurePrism, CureWing, CureButterfly and CureMajesty (#9)
+- `hero_time` of CureSky is what ソラ・ハレワタール always says (#9)
+- Wonderful (わんだふるぷりきゅあ!, 2024) is a TV series, with CureWonderful, CureFriendy, CureNyammy and CureLillian (#9)
+- `cat_team` of CureNyammy is the name of the cats, for ユキ would not say "wan" (#9)
+- YouAndIdol (キミとアイドルプリキュア♪, 2025) is a TV series, with CureIdol, CureWink, CureKyunKyun, CureZukyoon and CureKiss (#9)
+- `kyun` of CureKyunKyun is what 紫雨こころ always says (#9)
+- StarDetective (名探偵プリキュア!, 2026), on air, is a TV series, with CureAnswer, CureMystic, CureEclair and CureArcana; `now` is its girls (#9)
+- A series on air has no last day nor episodes yet: `last_aired` and `episodes` of Acme::PrettyCure::Work are undef for it, and `is_on_air` is true from its first day on (#9)
+- `answer` of CureAnswer is what 明智あんな says when she has solved the case (#9)
+
 ## [2.0.0] - 2026-11-29
 
 - **Breaking:** Perl 5.44 or later is required. The classes are written with `feature 'class'` instead of Moo, and Moo, UNIVERSAL::require, List::MoreUtils and Math::Random::MT are no longer needed (#8)
@@ -85,6 +115,7 @@ Versions up to 0.1.3 were released from `Changes`, before this file existed.
 
 - Original version
 
+[2.1.0]: https://github.com/kan/p5-acme-prettycure/releases/tag/v2.1.0
 [2.0.0]: https://github.com/kan/p5-acme-prettycure/releases/tag/v2.0.0
 [1.0.0]: https://github.com/kan/p5-acme-prettycure/releases/tag/v1.0.0
 [0.1.3]: https://metacpan.org/release/MIKIHOSHI/Acme-PrettyCure-0.1.3

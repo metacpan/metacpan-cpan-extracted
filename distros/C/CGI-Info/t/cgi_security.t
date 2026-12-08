@@ -555,6 +555,21 @@ subtest 'Method: OPTIONS not allowed — returns 405' => sub {
 		'OPTIONS method yields 405');
 };
 
+subtest 'Method: PATCH not allowed — returns 405' => sub {
+	reset_env();
+	$ENV{GATEWAY_INTERFACE} = 'CGI/1.1';
+	$ENV{REQUEST_METHOD}    = 'PATCH';
+	$ENV{REMOTE_ADDR}       = $REMOTE;
+	$ENV{HTTP_USER_AGENT}   = $BENIGN_UA;
+
+	my $info = CGI::Info->new();
+	is($info->status(), $STATUS_METHOD_NOT_ALLOWED,
+		'PATCH method yields 405 before params()');
+	is($info->params(), undef, 'PATCH method returns no parameters');
+	is($info->status(), $STATUS_METHOD_NOT_ALLOWED,
+		'PATCH method yields 405 after params()');
+};
+
 subtest 'Method: HEAD is treated as GET (no body, params from QUERY_STRING)' => sub {
 	reset_env();
 	$ENV{GATEWAY_INTERFACE} = 'CGI/1.1';

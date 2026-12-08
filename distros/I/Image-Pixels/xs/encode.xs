@@ -2,17 +2,21 @@ void
 encode(picture, ...)
     SV *picture
   PREINIT:
-    static const named known[] = { { "format", 1 }, { "quality", 0 }, { "colour", 1 }, { "over", 0 } };
-    SV *slot[4], *rgba, *answer;
+    static const named known[] = { { "format", 1 }, { "quality", 0 }, { "colour", 1 }, { "over", 0 }, { "meta", 0 } };
+    SV *slot[5], *rgba, *carried, *answer;
+    said_beside said;
+    imgpix_meta beside;
     imgpix_how how;
     imgpix_bytes made;
     const uint8_t *pixels;
     uint32_t width, height;
-    int code;
+    int code, by_name;
   PPCODE:
-    picture_given(aTHX_ "encode", picture, &width, &height, &rgba);
-    named_arguments(aTHX_ "encode", &ST(1), items - 1, known, 4, slot);
+    picture_given(aTHX_ "encode", picture, &width, &height, &rgba, &carried);
+    named_arguments(aTHX_ "encode", &ST(1), items - 1, known, 5, slot);
+    by_name = beside_chosen(aTHX_ "encode", slot[4], carried, &said);
     how_given(aTHX_ "encode", slot, NULL, &how);
+    beside_set(aTHX_ "encode", &said, by_name, &beside, &how);
     pixels = pixels_at(aTHX_ "encode", rgba, width, height);
     imgpix_bytes_begin(&made);
     code = imgpix_pixels_encode(pixels, width, height, &how, &made);
@@ -32,22 +36,26 @@ encode_file(path, picture, ...)
     SV *path
     SV *picture
   PREINIT:
-    static const named known[] = { { "format", 1 }, { "quality", 0 }, { "colour", 1 }, { "over", 0 } };
-    SV *slot[4], *rgba;
+    static const named known[] = { { "format", 1 }, { "quality", 0 }, { "colour", 1 }, { "over", 0 }, { "meta", 0 } };
+    SV *slot[5], *rgba, *carried;
+    said_beside said;
+    imgpix_meta beside;
     imgpix_how how;
     const uint8_t *pixels;
     const char *named_file;
     uint32_t width, height;
-    int code, why;
+    int code, why, by_name;
   PPCODE:
     /* A path is bytes, as it is for decode_file. */
     path = bytes_of(aTHX_ path);
-    picture_given(aTHX_ "encode_file", picture, &width, &height, &rgba);
-    named_arguments(aTHX_ "encode_file", &ST(2), items - 2, known, 4, slot);
+    picture_given(aTHX_ "encode_file", picture, &width, &height, &rgba, &carried);
+    named_arguments(aTHX_ "encode_file", &ST(2), items - 2, known, 5, slot);
+    by_name = beside_chosen(aTHX_ "encode_file", slot[4], carried, &said);
     named_file = path_at(aTHX_ path);
     if (!named_file)
         croak("cannot write a path with a zero byte in it");
     how_given(aTHX_ "encode_file", slot, named_file, &how);
+    beside_set(aTHX_ "encode_file", &said, by_name, &beside, &how);
     pixels = pixels_at(aTHX_ "encode_file", rgba, width, height);
     code = imgpix_pixels_write(named_file, pixels, width, height, &how);
     if (code == IMGPIX_E_WRITE) {
@@ -100,7 +108,7 @@ _webp_one(picture, way)
      * the picture has no such way, which is a table asked of a picture
      * with more than 256 colours. A test asks for all three, and holds
      * what encode gives to the one that makes the shortest file. */
-    picture_given(aTHX_ "_webp_one", picture, &width, &height, &rgba);
+    picture_given(aTHX_ "_webp_one", picture, &width, &height, &rgba, NULL);
     which  = (int)number_between(aTHX_ "_webp_one", "way", settled(aTHX_ way), 0, 2);
     pixels = pixels_at(aTHX_ "_webp_one", rgba, width, height);
     imgpix_bytes_begin(&made);

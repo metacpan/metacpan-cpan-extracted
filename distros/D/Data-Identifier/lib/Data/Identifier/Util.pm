@@ -2,7 +2,7 @@
 
 # licensed under Artistic License 2.0 (see LICENSE file)
 
-# ABSTRACT: format independent identifier object
+# ABSTRACT: helper methods for format independent identifier objects
 
 
 package Data::Identifier::Util;
@@ -18,7 +18,7 @@ use Carp;
 use Data::Identifier;
 use Data::Identifier::Generate;
 
-our $VERSION = v0.39.03;
+our $VERSION = v0.39.04;
 
 use constant {
     BOOL_TRUE  => Data::Identifier->new(uuid => 'eb50b3dc-28be-4cfc-a9ea-bd7cee73aed5')->register,
@@ -901,11 +901,11 @@ __END__
 
 =head1 NAME
 
-Data::Identifier::Util - format independent identifier object
+Data::Identifier::Util - helper methods for format independent identifier objects
 
 =head1 VERSION
 
-version v0.39.03
+version v0.39.04
 
 =head1 SYNOPSIS
 

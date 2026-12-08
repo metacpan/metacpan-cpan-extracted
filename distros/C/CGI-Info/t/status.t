@@ -2,7 +2,7 @@
 
 use strict;
 use warnings;
-use Test::Most tests => 25;
+use Test::Most tests => 29;
 use Test::NoWarnings;
 
 BEGIN {
@@ -60,6 +60,19 @@ STATUS: {
 
 	my $obj = new_ok('CGI::Info');
 	is($obj->status, 405, 'DELETE request returns status 405');
+}
+
+# Test when REQUEST_METHOD is PATCH (expect 405), before and after params()
+{
+	local $ENV{'GATEWAY_INTERFACE'} = 'CGI/1.1';
+	local $ENV{'REQUEST_METHOD'} = 'PATCH';
+
+	my $obj = new_ok('CGI::Info');
+	is($obj->status, 405, 'PATCH request returns status 405 before params()');
+
+	$obj = new_ok('CGI::Info');
+	$obj->params();
+	is($obj->status, 405, 'PATCH request returns status 405 after params()');
 }
 
 # Test POST without CONTENT_LENGTH (expect 411)

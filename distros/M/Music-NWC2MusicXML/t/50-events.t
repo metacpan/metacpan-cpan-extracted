@@ -655,4 +655,16 @@ sub score_with_fermata_before_rest {
 	unlike $xml, qr/[^\x00-\x7F]/, 'output is pure ASCII';
 }
 
+# NWC writes dotted tempo bases as "Quarter Dotted"; normalised to "Dotted Quarter"
+{
+	my $score = parse_nwctxt('|Tempo|Base:Quarter Dotted|Tempo:66');
+	my @evs = grep { $_->type eq 'Tempo' } @{ $score->staves->[0]->events };
+	is $evs[0]->data->{base}, 'Dotted Quarter', '"Quarter Dotted" normalised to "Dotted Quarter"';
+	is $evs[0]->data->{bpm},  66, 'BPM unchanged';
+
+	my $xml = Music::NWC2MusicXML::MusicXML->new->generate($score);
+	like $xml, qr{<beat-unit>quarter</beat-unit>\s*<beat-unit-dot/>}, 'dotted beat-unit emitted';
+	like $xml, qr{<sound tempo="99"/>}, 'sound tempo is 66 * 1.5 = 99';
+}
+
 done_testing();

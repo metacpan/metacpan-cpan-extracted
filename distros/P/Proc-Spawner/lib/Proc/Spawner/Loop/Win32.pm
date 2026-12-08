@@ -7,7 +7,7 @@ package Proc::Spawner::Loop::Win32;
 use strict; use warnings;
 use POSIX ();
 use Proc::Spawner ();   # (its XSUBs __wl_io, __wl_child, __wl_cancel, __wl_wait, __wl_pipe)
-our $VERSION = '0.14';
+our $VERSION = '0.16';
 our $CTRL = 1;   # wake up for Ctrl-C (and the other console control events) while wait_until runs
 
 sub new { bless { kid => {}, now => [] }, shift }
@@ -48,3 +48,52 @@ sub pipe {   # (READ, WRITE) handles; overlapped => 'r', 'w' or 'rw': those ends
   binmode $_ for $rh, $wh; ($rh, $wh) }
 
 1;
+
+__END__
+
+=head1 NAME
+
+Proc::Spawner::Loop::Win32 - the part of Proc::Spawner::Loop that waits for events on Windows (EXPERIMENTAL)
+
+=head1 SYNOPSIS
+
+  use Proc::Spawner::Loop;
+  my $loop = Proc::Spawner::Loop->new;   # loads this module on Windows
+
+=head1 DESCRIPTION
+
+This module is not for direct use: L<Proc::Spawner::Loop> loads it and calls
+it.  Its methods are those listed under
+L<Proc::Spawner::Loop::POSIX/THE INTERFACE OF A BACK END>.
+
+It waits on one I/O completion port (the C code is F<win_loop.h>, reached
+through functions of L<Proc::Spawner> whose names start with C<__wl_>).
+What goes to the port, and how Ctrl-C and C<alarm> are handled while the
+loop waits: L<Proc::Spawner::Loop/BACK ENDS>.
+
+Here C<begin> and C<end> install and remove the console control handler.
+
+=head1 VARIABLES
+
+=over 4
+
+=item C<$Proc::Spawner::Loop::Win32::CTRL>
+
+True (the default): while the loop's C<wait_until> runs, the wait wakes up
+for Ctrl-C and the other console control events, so that Perl can run the
+program's C<%SIG> handler.  Set it to C<0> to leave the console control
+handler out: such an event then does not wake the wait, and the program's
+handler runs only when the wait ends for another reason.  It is read each
+time a C<wait_until> starts.
+
+=back
+
+=head1 LIMITATIONS
+
+Tested under Wine only, not on Windows itself.
+
+=head1 SEE ALSO
+
+L<Proc::Spawner::Loop>, L<Proc::Spawner::Loop::POSIX>; F<doc/pspawn-loop.md>.
+
+=cut

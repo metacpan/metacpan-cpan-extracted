@@ -43,6 +43,13 @@ use Sub::Protected;
 # File::Slurp::Remote is loaded lazily in _open() when host => '...' is given.
 
 our %defaults;
+
+# DBI connections in use, keyed by DSN (or, for a file-backed SQLite table, by
+# file), so that one object per table shares one connection with the others
+# that open the same database.  Each entry is reference counted: the handle is
+# disconnected when the last object holding it is destroyed.
+our %_connection_cache;	# key => { dbh => $dbh, users => $n }
+
 use constant	DEFAULT_MAX_SLURP_SIZE => 16 * 1024;	# CSV files <= than this size are read into memory
 
 # Compiled once at module load; reused in every identifier-safety check.
@@ -105,11 +112,11 @@ Database::Abstraction - Read-only Database Abstraction Layer (ORM)
 
 =head1 VERSION
 
-Version 0.57
+Version 0.58
 
 =cut
 
-our $VERSION = '0.57';
+our $VERSION = '0.58';
 
 =head1 DESCRIPTION
 
@@ -793,6 +800,15 @@ are used.
 
 =item *
 
+Objects that open the same C<dsn>, with the same C<username> and
+C<password>, share one DBI connection, and so do objects that pick the same
+SQLite file.  That is what makes one object per table cheap: only the first
+object dials.  The connection is closed when the last object using it is
+destroyed, so an object that is opened, queried and dropped still releases
+it.
+
+=item *
+
 Slurp mode assumes the key column (C<entry>) is unique.  If it is not,
 searches will be incomplete - disable slurp mode by setting
 C<< max_slurp_size => 0 >>.
@@ -842,7 +858,13 @@ sub new {
 			croak(ref($class), ": unsafe table name '$args{table}'")
 				unless $args{'table'} =~ $SAFE_QUALIFIED;
 		}
-		return bless { %{$class}, %args }, ref($class);
+		# The source object's connection is not inherited.  The clone takes its
+		# own reference to the shared handle on its first query, so destroying
+		# either object cannot release the connection out from under the other.
+		my %clone = %{$class};
+		delete @clone{qw(_dbh _conn_key)};
+
+		return bless { %clone, %args }, ref($class);
 	}
 
 	# Load the configuration from a config file, if provided
@@ -983,6 +1005,44 @@ sub select
 	return $self;
 }
 
+# Return the connection shared by every object that opens $key, making it
+# first if it is not open.  $connect is only called when a new connection is
+# needed, and must apply the PRAGMAs that connection needs.  A file that
+# cannot be opened returns undef, and nothing is cached.
+sub _shared_connection
+{
+	my ($self, $key, $connect) = @_;
+
+	if(my $entry = $_connection_cache{$key}) {
+		$entry->{'users'}++;
+		return $entry->{'dbh'};
+	}
+
+	my $dbh = $connect->();
+
+	$_connection_cache{$key} = { dbh => $dbh, users => 1 } if $dbh;
+
+	return $dbh;
+}
+
+# Drop one reference to the connection shared under $key.  The last user
+# closes it, so opening and closing a table still releases its connection.
+sub _release_connection
+{
+	my $self = shift;
+	my $key = shift;
+
+	my $entry = $_connection_cache{$key} or return;
+	return if --$entry->{'users'} > 0;
+
+	delete $_connection_cache{$key};
+
+	my $dbh = $entry->{'dbh'};
+	eval { $dbh->disconnect() } if Scalar::Util::blessed($dbh) && $dbh->can('disconnect');
+
+	return;
+}
+
 # Open the database connection based on the specified type (e.g., SQLite, CSV).
 # Read the data into memory or establish a connection to the database file.
 # column_names allows the column names to be overridden on CSV files
@@ -997,7 +1057,8 @@ sub _open :Protected
 	my $params = Params::Get::get_params(undef, \@_);
 
 	$params->{'sep_char'} ||= $self->{'sep_char'} ? $self->{'sep_char'} : '!';
-	my $max_slurp_size = $params->{'max_slurp_size'} || $self->{'max_slurp_size'};
+	# // rather than ||, so that 0 ("never slurp") isn't replaced by the default
+	my $max_slurp_size = $params->{'max_slurp_size'} // $self->{'max_slurp_size'};
 
 	my $table = $self->{'table'} || ref($self);
 	$table =~ s/\A.*:://;
@@ -1018,21 +1079,32 @@ sub _open :Protected
 		elsif ($dsn =~ /\Adbi:MariaDB:/i)  { $dialect = 'mysql'    }
 		$self->{'_dialect'} = $dialect;
 
-		$dbh = DBI->connect(
-			$dsn,
-			$self->{'username'},
-			$self->{'password'},
-			{ RaiseError => 1, AutoCommit => 1 },
-		) or Carp::croak(ref($self), ": cannot connect: $DBI::errstr");
+		# Every object opening this DSN shares one connection, so a caller
+		# with one object per table dials once.  The PRAGMAs run on the
+		# connection that is made, not on every object that reuses it.
+		my $key = join "\0", 'dsn', $dsn,
+			$self->{'username'} // '', $self->{'password'} // '';
 
-		if($dialect eq 'sqlite') {
-			$dbh->do('PRAGMA synchronous = OFF');
-			$dbh->do('PRAGMA cache_size = -4096');
-			$dbh->do('PRAGMA journal_mode = OFF');
-			$dbh->do('PRAGMA temp_store = MEMORY');
-			$dbh->do('PRAGMA mmap_size = 1048576');
-			$dbh->sqlite_busy_timeout(100000);
-		}
+		$dbh = $self->_shared_connection($key, sub {
+			my $new = DBI->connect(
+				$dsn,
+				$self->{'username'},
+				$self->{'password'},
+				{ RaiseError => 1, AutoCommit => 1 },
+			) or Carp::croak(ref($self), ": cannot connect: $DBI::errstr");
+
+			if($dialect eq 'sqlite') {
+				$new->do('PRAGMA synchronous = OFF');
+				$new->do('PRAGMA cache_size = -4096');
+				$new->do('PRAGMA journal_mode = OFF');
+				$new->do('PRAGMA temp_store = MEMORY');
+				$new->do('PRAGMA mmap_size = 1048576');
+				$new->sqlite_busy_timeout(100000);
+			}
+
+			return $new;
+		});
+		$self->{'_conn_key'}{$table} = $key;
 
 		$self->{'type'} = 'DBI';
 		$self->{'_dbh'}{$table} = $dbh;
@@ -1345,19 +1417,25 @@ sub _open :Protected
 
 	# Look at various places to find the file and derive the file type from the file's name
 	if(-r $slurp_file) {
-		# SQLite file
+		# SQLite file, opened read-only.  Objects that pick the same file
+		# share the connection (see the DSN branch above).
 		require DBD::SQLite::Constants;
-		$dbh = DBI->connect("dbi:SQLite:dbname=$slurp_file", undef, undef, {
-			sqlite_open_flags => DBD::SQLite::Constants::SQLITE_OPEN_READONLY(),
+		my $key = join "\0", 'sqlite', $slurp_file;
+		$dbh = $self->_shared_connection($key, sub {
+			my $new = DBI->connect("dbi:SQLite:dbname=$slurp_file", undef, undef, {
+				sqlite_open_flags => DBD::SQLite::Constants::SQLITE_OPEN_READONLY(),
+			}) or return undef;
+			$new->do('PRAGMA synchronous = OFF');
+			$new->do('PRAGMA cache_size = -4096');	# Use 4MB cache - negative = KB)
+			$new->do('PRAGMA journal_mode = OFF');	# Read-only, no journal needed
+			$new->do('PRAGMA temp_store = MEMORY');	# Store temp data in RAM
+			$new->do('PRAGMA mmap_size = 1048576');	# Use 1MB memory-mapped I/O
+			$new->sqlite_busy_timeout(100000);	# 10s
+			return $new;
 		});
+		$self->{'_conn_key'}{$table} = $key if $dbh;
 	}
 	if($dbh) {
-		$dbh->do('PRAGMA synchronous = OFF');
-		$dbh->do('PRAGMA cache_size = -4096');	# Use 4MB cache - negative = KB)
-		$dbh->do('PRAGMA journal_mode = OFF');	# Read-only, no journal needed
-		$dbh->do('PRAGMA temp_store = MEMORY');	# Store temp data in RAM
-		$dbh->do('PRAGMA mmap_size = 1048576');	# Use 1MB memory-mapped I/O
-		$dbh->sqlite_busy_timeout(100000);	# 10s
 		$self->_debug("read in $table from SQLite $slurp_file");
 		$self->{'type'} = 'DBI';
 	} elsif($deep_file) {
@@ -2132,10 +2210,12 @@ sub selectall_arrayref {
 	if(my $sth = $self->{'_dbh'}{$table}->prepare_cached($query)) {
 		$sth->execute(@query_args) || croak("$query: @query_args");
 
-		my $rc;
-		while(my $href = $sth->fetchrow_hashref()) {
-			push @{$rc}, $href;
-		}
+		# fetchall_arrayref({}) binds the columns once and copies each row in
+		# C: the same hashrefs, key names and row order as the fetchrow_hashref
+		# loop it replaces, without a Perl-level call per row.  It returns an
+		# empty arrayref where the loop left $rc undef.
+		my $rc = $sth->fetchall_arrayref({});
+		undef $rc unless $rc && @{$rc};
 
 		$c->set($key, $rc, $self->{'cache_duration'}) if $c;
 
@@ -2177,6 +2257,11 @@ L</selectall_arrayref>.
 
 Accepts the same criteria, C<join>, C<sort_by>, C<limit>, and C<offset>
 parameters as L</selectall_arrayref>.
+
+The statement handle is not cached: it stays active while C<\&callback>
+runs, so another object sharing the connection (see L</new>) that prepared
+the same SQL would otherwise be handed this handle, finish it, and end the
+iteration early.  Only this loop ends it.
 
 Returns the number of rows passed to C<\&callback>.
 
@@ -2376,7 +2461,10 @@ sub each_row
 		$self->_debug("each_row $query");
 	}
 
-	my $sth = $self->{'_dbh'}{$table}->prepare_cached($query)
+	# Not prepare_cached: the handle stays active while the callback runs, and
+	# anything else using this connection that prepared the same SQL would be
+	# handed it by prepare_cached, finish it and end the iteration early.
+	my $sth = $self->{'_dbh'}{$table}->prepare($query)
 		or Carp::croak(ref($self), ": each_row prepare failed: ", $self->{'_dbh'}{$table}->errstr());
 	$sth->execute(@query_args) || croak("$query: @query_args");
 
@@ -2635,16 +2723,21 @@ sub selectall_array
 	if(my $sth = $self->{'_dbh'}{$table}->prepare_cached($query)) {
 		$sth->execute(@query_args) || croak("$query: @query_args");
 
-		my $rc;
-		while(my $href = $sth->fetchrow_hashref()) {
-			if(!wantarray) {
-				# Scalar context: return just the first row; cache it too
-				$sth->finish();
-				$c->set($key, [$href], $self->{'cache_duration'}) if $c;
-				return $href;
-			}
-			push @{$rc}, $href;
+		# fetchall_arrayref({}) collects the rows in C (see
+		# selectall_arrayref).  Scalar context asks for a single row, so the
+		# rest of the result set is never fetched, as before.
+		my $rc = wantarray ? $sth->fetchall_arrayref({})
+			: $sth->fetchall_arrayref({}, 1);
+
+		if(!wantarray) {
+			# Scalar context: return just the first row; cache it too
+			my $href = $rc ? $rc->[0] : undef;
+			$sth->finish();
+			$c->set($key, [$href], $self->{'cache_duration'}) if $c;
+			return $href;
 		}
+
+		undef $rc unless $rc && @{$rc};
 		$c->set($key, $rc, $self->{'cache_duration'}) if $c;
 
 		if($rc) {
@@ -4127,9 +4220,11 @@ has been disabled with C<< auto_load => 0 >>.
     4. If data is slurped:
        a. List context, no params -> map column over all rows (exists guard).
        b. entry-only param -> direct hash lookup (exists guard).
-       c. No params, scalar -> first value in hash.
-       d. no_entry set -> scan array for matching key/value pair.
-       e. Other params -> scan keyed hash for matching column.
+       c. Otherwise, unless there is a DBI handle and a criterion is an
+          operator, -or or -and ->
+          keep the rows that match every criterion (undef is IS NULL);
+          list context gives their distinct defined values, ordered as
+          the SQL's ORDER BY; scalar context gives the first.
     5. If not slurped, build SQL:
        - List:   SELECT column FROM table [WHERE ...] ORDER BY column
        - Scalar: SELECT DISTINCT column FROM table [WHERE ...] LIMIT 1
@@ -4214,21 +4309,7 @@ sub AUTOLOAD {
 			# The data has been read in using Text::xSV::Slurp,
 			#	so no need to do any SQL
 			$self->_debug('AUTOLOAD using slurped data');
-			if($self->{'no_entry'}) {
-				$self->_debug('no_entry is set');
-				my ($key, $value) = %params;
-				if(defined($key)) {
-					$self->_debug("key = $key, value = $value, column = $column");
-					foreach my $row(@{$data}) {
-						# exists() guards: fixate() locks row hashes recursively
-						next unless exists($row->{$key}) && defined($row->{$key}) && $row->{$key} eq $value;
-						my $rc = exists($row->{$column}) ? $row->{$column} : undef;
-						$self->_trace(__LINE__, ": AUTOLOAD $key: return ", defined($rc) ? "'$rc'" : 'undef', ' from slurped data');
-						return $rc;
-					}
-					$self->_debug('not found in slurped data');
-				}
-			} elsif(((scalar keys %params) == 1) && defined(my $key = $params{'entry'})) {
+			if(!$self->{'no_entry'} && ((scalar keys %params) == 1) && defined(my $key = $params{'entry'})) {
 				# Look up a single entry by its key.
 				# Use exists() before accessing — fixate() locks the outer hash and
 				# dereferencing a missing key on a locked hash throws an exception.
@@ -4245,40 +4326,17 @@ sub AUTOLOAD {
 					$self->_trace(__LINE__, ": AUTOLOAD $key: return undef from slurped data");
 				}
 				return $rc
-			} elsif((scalar keys %params) == 0) {
-				if(wantarray) {
-					if($distinct) {
-						# Single pass instead of three (map→grep→map): avoids three
-						# intermediate lists of size N on the stack.
-						my %h;
-						for my $r (values %{$data}) {
-							my $v = exists($r->{$column}) ? $r->{$column} : undef;
-							$h{$v} = 1 if defined $v;
-						}
-						return keys %h;
-					}
-					# DEAD CODE: unreachable because the outer `if(wantarray && !$distinct)`
-					# handles the wantarray+!distinct case. In this else branch, wantarray
-					# implies $distinct (which returns above), so this line is never executed.
-					# return map { exists($_->{$column}) ? $_->{$column} : undef } values %{$data}
-				}
-				# Scalar: return the first value found without building a full list
-				foreach my $v (values %{$data}) {
-					return exists($v->{$column}) ? $v->{$column} : undef;
-				}
-			} else {
-				# Keyed data but filtering on a non-key column
-				my ($key, $value) = %params;
-				foreach my $row (values %{$data}) {
-					next unless exists($row->{$key}) && defined($row->{$key}) && $row->{$key} eq $value;
-					next unless exists($row->{$column});
-					if(my $rc = $row->{$column}) {
-						$self->_trace(__LINE__, ": AUTOLOAD $key: return '$rc' from slurped data");
-						return $rc
-					}
-				}
 			}
-			return
+			# Operators (-in, -like, ...) and -or/-and groupings go to the SQL
+			#	below, as they always have, so that both paths give the
+			#	same answer to them.  Backends with no DBI handle (JSON,
+			#	XLSX, Redis, ...) have no SQL to go to, so match them here
+			if(!$self->{'_dbh'}{$table} || !$self->_has_complex_criteria(\%params)) {
+				# Every criterion must match, as in the SQL's WHERE clause.
+				#	This used to look at only one of them, chosen by hash
+				#	order, and stop at the first matching row
+				return $self->_slurped_column($column, \%params, wantarray);
+			}
 		}
 		# Data has not been slurped in
 		my $id = $self->{'id'};
@@ -4386,11 +4444,20 @@ sub DESTROY
 	# fields, keyed by table, so that a table may have any name -- "data" or
 	# "id" included -- without its handle overwriting the field of that name.
 	if(ref($self->{'_dbh'}) eq 'HASH') {
-		for my $dbh (grep { defined } values %{delete $self->{'_dbh'}}) {
+		for my $table (keys %{$self->{'_dbh'}}) {
+			my $dbh = $self->{'_dbh'}{$table};
+			if(my $key = $self->{'_conn_key'}{$table}) {
+				# A shared connection: drop this object's reference.  The
+				# handle is disconnected when the last user goes away, so
+				# a handle still in use is never closed here.
+				$self->_release_connection($key);
+				next;
+			}
 			next unless Scalar::Util::blessed($dbh);
 			$dbh->disconnect() if $dbh->can('disconnect');
 			$dbh->finish() if $dbh->can('finish');
 		}
+		delete $self->{'_dbh'};
 	}
 
 	# Clean up Berkeley DB
@@ -4541,7 +4608,7 @@ sub _fixate :Private
 {
 	my (undef, $struct) = @_;
 	return unless defined $struct;
-	# Clear stale address→canonical mappings from prior fixate calls before
+	# Clear stale address=>canonical mappings from prior fixate calls before
 	# fixating $struct.  Without this, freed hashref addresses from a previous
 	# object's slurp or DBI result can be reused by the allocator for new
 	# hashrefs; fixate() would then find the stale entry and alias the new
@@ -4559,7 +4626,17 @@ sub _fixate :Private
 			index($_[0], 'Use of uninitialized value') == 0
 			&& index($_[0], 'in hash slice') >= 0;
 	};
-	&Data::Reuse::fixate($struct);
+	my $size;
+	if(ref($struct) eq 'HASH') {
+		$size = scalar keys %{$struct};
+	} elsif(ref($struct) eq 'ARRAY') {
+		$size = scalar @{$struct};
+	} else {
+		croak ref($struct);
+	}
+	if($size > 1) {
+		&Data::Reuse::fixate($struct);
+	}
 }
 
 sub _build_where
@@ -4888,6 +4965,81 @@ sub _match_criterion
 		: !defined($row_val) || !defined($crit_val) ? 0
 		: $numeric ? $row_val == $crit_val
 		: $row_val eq $crit_val;
+}
+
+# Purpose:      Answer an AUTOLOAD column lookup from slurped data, giving the
+#               same answer as the SQL that AUTOLOAD would otherwise run.
+#
+# Entry:        $column  - the column to return, already validated.
+#               $params  - hashref of criteria: plain values, undef for IS
+#                          NULL, or (with no DBI handle) operator hashrefs.
+#                          -or and -and match nothing.
+#               $list    - true in list context, which here means distinct.
+#
+# Exit:         In list context, the distinct defined values of $column in the
+#               matching rows, ordered as "ORDER BY $column" orders them:
+#               numbers numerically, then strings.  Unlike the SQL, no NULL.
+#               In scalar context, $column of the first matching row (in id
+#               order for keyed data), or undef when no row matches.
+#
+# Notes:        The SQL path is the reference: a file is slurped only when it's
+#               under max_slurp_size, so the two must not differ, or the answer
+#               would depend on the size of the file.  Scalar context returns
+#               the first row's value even when it's NULL or 0, as LIMIT 1 does.
+sub _slurped_column :Private
+{
+	my ($self, $column, $params, $list) = @_;
+
+	my $data = $self->{'data'};
+	my @keys = keys %{$params};
+	my $match = sub {
+		my $row = shift;
+		# exists() guards: fixate() locks row hashes recursively
+		return all { $self->_match_criterion(exists($row->{$_}) ? $row->{$_} : undef, $params->{$_}, $_) } @keys;
+	};
+	my $value = sub { exists($_[0]->{$column}) ? $_[0]->{$column} : undef };
+
+	if($list) {
+		# NULL is left out, as it always has been for distinct on slurped
+		#	data (t/edge_cases.t EC10), though the SQL returns it
+		my %seen;
+		my @values;
+		foreach my $row(ref($data) eq 'ARRAY' ? @{$data} : values %{$data}) {
+			next unless $match->($row);
+			my $v = $value->($row);
+			push @values, $v if(defined($v) && !$seen{$v}++);
+		}
+		return sort { _sql_cmp($a, $b) } @values;
+	}
+
+	# A hash has no order, so take the rows in the order of their ids,
+	#	which at least gives the same answer every time
+	my @rows = ref($data) eq 'ARRAY'
+		? @{$data}
+		: map { $data->{$_} } sort { _sql_cmp($a, $b) } keys %{$data};
+	foreach my $row(@rows) {
+		return $value->($row) if($match->($row));
+	}
+	return;
+}
+
+# Purpose:      Compare two defined values the way the CSV driver's ORDER BY
+#               does, for sort().
+#
+# Entry:        $x, $y - defined scalars.
+#
+# Exit:         -1, 0 or 1.
+#
+# Notes:        Numbers compare numerically, so "9" comes before "10"; anything
+#               else compares as a string.
+sub _sql_cmp
+{
+	my ($x, $y) = @_;
+
+	if(Scalar::Util::looks_like_number($x) && Scalar::Util::looks_like_number($y)) {
+		return $x <=> $y;
+	}
+	return $x cmp $y;
 }
 
 # Determine the table and open the database

@@ -35,7 +35,7 @@ sub request {
     # keys are arbitrary strings so must be escaped, otherwise a crafted key
     # can inject extra <Object> elements and delete unintended objects
     my $objects = join "\n",
-        map { '<Object><Key>' . $s->_xml_escape( $_ ) . '</Key></Object>' }
+        map { '<Object><Key>' . $s->_xml_escape( $s->_object_key( $_ ) ) . '</Key></Object>' }
         @{ $s->keys };
 
     my $xml = <<"XML";

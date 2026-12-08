@@ -151,10 +151,11 @@ sub _fetch {
 
     my $path   = $s->{bucket}->name . '/';
     my %params = ();
-    $params{marker} = $s->{marker} if $s->{marker};
-    $params{prefix} = $s->{prefix} if $s->{prefix};
+    # "0" is a valid key, prefix and delimiter, so test for length not truth
+    $params{marker} = $s->{marker} if length( $s->{marker} // '' );
+    $params{prefix} = $s->{prefix} if length( $s->{prefix} // '' );
     $params{max_keys} = 1000;
-    $params{delimiter} = $s->{delimiter} if $s->{delimiter};
+    $params{delimiter} = $s->{delimiter} if length( $s->{delimiter} // '' );
 
     my $type     = 'ListBucket';
     my $request  = $s->{bucket}->s3->request( $type, %params, bucket => $s->{bucket}->name );

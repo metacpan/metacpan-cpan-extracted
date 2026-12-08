@@ -14,7 +14,10 @@ void SPVM__UV__Request__Write__write_cb(uv_write_t* uv_handle, int status) {
   SPVM__UV__Request__REQ_DATA* uv_req_data = (SPVM__UV__Request__REQ_DATA*)uv_handle->data;
   
   SPVM_ENV* env = uv_req_data->env;
-  SPVM_VALUE* stack = uv_req_data->stack;
+  SPVM_VALUE* stack = env->new_stack(env);
+  
+  int32_t scope_id = env->enter_scope(env, stack);
+  
   SPVM_OBJ* obj_uv_req_write = uv_req_data->obj_uv_req;
   SPVM_OBJ* obj_cb = env->get_field_object_by_name(env, stack, obj_uv_req_write, "write_cb", &error_id, __func__, FILE_NAME, __LINE__);
   if (error_id) {
@@ -48,6 +51,10 @@ void SPVM__UV__Request__Write__write_cb(uv_write_t* uv_handle, int status) {
       spvm_diag("[An exception is converted to a warning in SPVM__UV__Request__Write__write_cb]\n%s", env->get_exception_chars(env, stack));
     }
   }
+  
+  env->leave_scope(env, stack, scope_id);
+  
+  env->free_stack(env, stack);
   
 }
 

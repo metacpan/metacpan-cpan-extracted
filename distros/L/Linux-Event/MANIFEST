@@ -291,6 +291,7 @@ t/stream-66-resource-kind-transition.t
 t/stream-67-first-class-raw-callback-benchmark-smoke.t
 t/stream-68-read-fairness.t
 t/stream-69-sendfile.t
+t/stream-70-socket-sigpipe.t
 t/stream-70-sendfile-lifecycle.t
 t/stream-71-sendfile-fairness.t
 t/stream-72-sendfile-multirange.t

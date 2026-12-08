@@ -19,11 +19,16 @@ NB:1757	neither	out	-	exec 1 2>&1 | tee ${LOG_FILE}
 NB:1859	neither	status	X	logout
 NB:1871	neither	out	-	set `od -j $o -N 8 -t u1 $pkg`
 NB:1872	neither	out	-	set `od -j $o -N 8 -t u1 $rpm`
+NB:1892	SHELLSPAWN	status	-	tar xvf "$myarchive" && cd "${myarchive%.tar.gz}"
 NB:2649	neither	rec	-	find . -mount -type d -print0 | xargs -0 -n1 /tmp/count_em_$$ | sort -n
 NB:2952	neither	rec	-	find $1 -type f -not -regex '.*/\..*' -exec $0 hashmove '{}' \;
 NB:3177	neither	rec	-	find . -exec $0 {} +
+NB:358	SHELLSPAWN	status	-	cd "$(find . -print0 | sort -z | tr '\0' '\n' | tail -1)"
 NB:3595	neither	rec	-	find /tmefndr/oravl01 -type f -newer /tmp/$$
+NB:362	SHELLSPAWN	status	-	cd "$(dirname $(which oracle))"
 NB:365	neither	rec	-	cd $(dirname $(which $0) )
+NB:367	SHELLSPAWN	status	-	cd "$(grep DOWNLOAD $HOME/.config/user-dirs.dirs | cut -f 2 -d "=" | tr "\"" "\n" | tr -d "\n")"
+NB:368	SHELLSPAWN	status	-	cd "$(grep DOWNLOAD $HOME/.config/user-dirs.dirs | cut -f 2 -d "=" | tr "\"" "\n")"
 NB:370	neither	rec	-	cd $(dirname $(readlink -f $0))
 NB:372	neither	rec	-	cd $(readlink -f $(dirname $0))
 NB:4172	neither	rec	-	find /usr -newer /tmp/stamp$$
@@ -32,8 +37,12 @@ NB:4569	neither	out+rec	-	basename -- $0
 NB:4570	neither	out+rec	-	basename $0
 NB:4623	neither	rec	-	ps -p $$ | awk '$1 == PP {print $4}' PP=$$
 NB:4624	neither	rec	-	ps | grep `echo $$` | awk '{ print $4 }'
+NB:4728	SHELLSPAWN	status	-	cd "$(xsel)"
+NB:4729	SHELLSPAWN	status	-	cd "`xsel`"
+NB:4745	SHELLSPAWN	status	-	cd "$(ls -rd [0-9]*/ | tail --lines 1)"
 NB:4774	neither	rec	-	ps -o pid= --ppid $PPID | xargs kill -9
 NB:5137	neither	out	-	env | sed 's/;/\\;/g'
+NB:514	SHELLSPAWN	status	-	cd "$TAG"
 NB:5293	neither	out	-	ls -l /proc/self/fd/
 NB:5298	neither	status	X	bind -f ~/.inputrc
 NB:552	neither	rec	-	pstree --show-parents -p $$ | head -n 1 | sed 's/\(.*\)+.*/\1/' | wc -l
@@ -58,11 +67,10 @@ NB:6758	neither	rec	-	$(dirname $0)
 NB:6759	neither	rec	-	`dirname $0`
 NB:6765	neither	rec	-	echo "dirname: `dirname "$0"`"
 NB:6766	neither	rec	-	echo "dirname: `dirname $0`"
-NB:6795	chance	out+files	-	ls -a | tee output.file
 NB:6799	neither	out	-	ls -l -- "$dir/$file"
 NB:6800	neither	out+rec	-	ls -l ${0}
 NB:6818	neither	out+files	-	ls -lR / | tee -a output.file
-NB:6819	neither	out+files	-	ls -lR / | tee output.file
+NB:6819	neither	files	-	ls -lR / | tee output.file
 NB:6820	neither	out+rec	-	echo "The script you are running has basename `basename $0`, dirname `dirname $0`"
 NB:6821	neither	out+rec	-	ls -l /proc/$$/exe | sed 's%.*/%%'
 NB:6840	neither	rec	-	pstree -A -s $$
@@ -76,8 +84,12 @@ NB:6920	neither	status+out	X	bind -q complete
 NB:6925	neither	rec	-	head -c 10 "$0" | tr '\000-\377' '#'
 NB:7016	neither	status	X	history -r "$HISTFILE" #Alternative: exec bash
 NB:7017	neither	status	X	history -r
+NB:7580	msg-own		B	find /home -type f -name "*.ext" -print0 | while read -r -d "$(printf "\000")" -r path; do awk '{ sub("\r$", ""); print 
+NB:7581	msg-own		B	find /home -type f -name "*.ext" -print0 | while read -r -d "$(printf "\000")" -r path; do cat $path | tr -d '\r' > $pat
+NB:7582	msg-own		B	find /home -type f -name "*.ext" -print0 | while read -r -d "$(printf "\000")" -r path; do dos2unix $path $path"_new"; d
 NB:7890	neither	status+rec+files	X	{ time sleep 1 ; } 2> time.txt
 NB:7891	neither	status+rec+files	X	{ time sleep 1 2> sleep.stderr ; } 2> time.txt
+NB:8021	SHELLSPAWN	status	-	cd "$(node app)"
 NB:8075	neither	rec	-	MY_PATH=$(readlink -f "$0")
 NB:8076	neither	rec	-	SCRIPT="$(readlink --canonicalize-existing "$0")"
 NB:8115	neither	rec	-	SELF=$(readlink /proc/$$/fd/255)
@@ -91,6 +103,8 @@ NB:8207	neither	status+rec+files	X	(time ls) > ls_results 2> time_results
 NB:8208	neither	rec+files	X	{ time ls; } 2>&1 | cat > time.txt
 NB:8214	neither	status+rec+files	X	(time ls) > outfile 2>&1
 NB:8235	neither	out	-	set `cal $month $year`
+NB:8326	SHELLSPAWN	status	-	cd "$(find . -name config -type d | sed 1q)"
+NB:8449	SHELLSPAWN	status	-	cd "$(find . -name Subscription.java -printf '%h\n')"
 NB:86	neither	rec	-	v=5 env|less
 NB:9033	msg-own		-	kill -9 16085
 NB:9034	msg-own		-	kill -9 18581 18582 18583
@@ -101,6 +115,7 @@ NB:9460	neither	rec	-	basedir=$(cygpath -m "$(dirname "$0")")
 NB:9461	neither	rec	-	basedir=$(dirname "$(echo "$0" | sed -e 's,\\,/,g')")
 NB:9582	neither	status+files	X	history -w
 NB:9583	neither	rec	-	touch -t `date +%m%d0000` /tmp/$$
+NB:9680	msg-own		-	echo "fifo forever" | cat - fifo | tee fifo
 NB:9682	neither	out	-	echo foo | readlink /proc/self/fd/0
 NB:9704	neither	out+files	-	ant 2>&1|tee build.log
 NB:9707	neither	out+files	-	update-client 2>&1 | tee my.log
@@ -109,6 +124,7 @@ NB:9723	neither	out+files	-	./aaa.sh 2>&1 | tee -a log
 NB:9744	neither	out+files	-	progam.sh 2>&1 | tee -a log
 NB:9745	neither	out+files	-	someCommand 2>&1 | tee someFile
 NB:9746	neither	out+files	-	someCommand 2>&1 | tee -a someFile
+NB:9880	neither	status+out+rec	B	bind -p | grep $'"\x61"'
 PS:README.md:997	msg-own		-	"$$" 
 SC:Analytics.hs:prop_checkAndEq11	msg-own		-	[ $x -eq 1 ] && [ $x -eq 2 ]
 SC:Analytics.hs:prop_checkAndEq12	msg-own		-	[ 1 -eq $x ] && [ $x -eq 2 ]
@@ -136,7 +152,6 @@ SC:Analytics.hs:prop_checkOrNeq6	msg-own		-	[ $a != a ] || [ $a != b ]
 SC:Analytics.hs:prop_checkOrNeq7	msg-own		-	[ $a != a ] || [ $a != b ] || true
 SC:Analytics.hs:prop_checkOrNeq9	msg-own		-	[ 0 -ne $FOO ] || [ 0 -ne $BAR ]
 SC:Analytics.hs:prop_checkQuotesInLiterals5	msg-own		-	param="--foo='lolbar'"; eval app $param
-SC:Analytics.hs:prop_checkRedirectToSame2	msg-own		-	cat lol | sed -e 's/a/b/g' > lol
 SC:Analytics.hs:prop_checkRedirectToSame5	neither	files	-	foo > bar 2> bar
 SC:Analytics.hs:prop_checkSingleBracketOperators1	msg-own		X	[ test =~ foo ]
 SC:Analytics.hs:prop_checkSpacefulnessCfg14	neither	out	-	foo=$3 env
@@ -146,6 +161,7 @@ SC:Analytics.hs:prop_checkTestArgumentSplitting13	msg-own		X	[ "$@" == "" ]
 SC:Analytics.hs:prop_checkTestArgumentSplitting20	msg-own		-	[ var[x] -eq 2 ]
 SC:Analytics.hs:prop_checkTestArgumentSplitting21	msg-own		-	[ 6 -eq 2*3 ]
 SC:Analytics.hs:prop_checkUnassignedReferences20	neither	out	X	printf -v foo bar; echo $foo
+SC:Analytics.hs:prop_checkUncheckedPopd13	neither	status	-	cd ../../.../..
 SC:Analytics.hs:prop_checkUnnecessarilyInvertedTest6	msg-own		-	! [ $var != foo ]
 SC:Analytics.hs:prop_checkUnnecessarilyInvertedTest9	msg-own		-	[ ! $var -eq 0 ]
 SC:Analytics.hs:prop_checkUnpassedInFunctions4	neither	out	-	foo() { echo $0; }; foo
@@ -164,7 +180,10 @@ SC:Checks/Commands.hs:prop_checkPrintfVar23	neither	status	X	printf -vTODAY '%(%
 SC:Checks/Commands.hs:prop_checkPrintfVar3	SHELLSPAWN	status+out	X	printf -v cow $(cmd)
 SC:Checks/Commands.hs:prop_checkPrintfVar6	msg-own		-	printf foo bar baz
 SC:Checks/Commands.hs:prop_checkPrintfVar7	msg-own		-	printf -- foo bar baz
+SC:Checks/Commands.hs:prop_checkReadExpansions4	neither	status	B	read -rd $delim name
 SC:Checks/Commands.hs:prop_checkSourceArgs2	neither	rec	-	#!/bin/sh . script
+SC:Checks/ShellSupport.hs:prop_checkBashisms122	msg-own		B	#!/bin/dash $'a'
+SC:Checks/ShellSupport.hs:prop_checkBashisms123	msg-own		B	#!/bin/busybox sh $'a'
 SC:Checks/ShellSupport.hs:prop_checkBashisms30	SHELLSPAWN	status+out	X	printf -v '%s' "$1"
 SC:Checks/ShellSupport.hs:prop_checkBashisms51	neither	out	-	#!/bin/sh cmd 2>&1
 SC:Checks/ShellSupport.hs:prop_checkBashisms6c	msg-own		X	[ foo =~ bar ]

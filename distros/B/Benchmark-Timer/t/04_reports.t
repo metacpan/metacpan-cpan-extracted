@@ -2,6 +2,10 @@ use strict;
 use Test::More tests => 10;
 use Benchmark::Timer;
 
+# Empty trials are far shorter than the clock can time well, so hide the
+# warning about that
+$SIG{__WARN__} = sub { warn @_ unless $_[0] =~ /^Trials of / };
+
 # ------------------------------------------------------------------------
 # Basic tests of the Benchmark::Timer library.
 

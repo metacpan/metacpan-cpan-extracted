@@ -75,7 +75,7 @@ The verdicts in sections 3 to 6 are those of 2026-11-02 (with a few later notes)
 | `read` options | `-n`, `-s`, `-t`, `-a`, `-d` | "Illegal option" / works | readn, reads, readt, reada, readd |
 | `read` without a name | `read; echo "$REPLY"` | "arg count" / works | readreply |
 | `jobs` in a pipeline or `$( )` | `sleep 1 & jobs \| wc -l` | 0 / 1 (dash lists nothing there) | jobspipe, jobsppipe, jobspsubst (since 0.04) |
-| `cd` with extra operands | `cd a b` | ignores `b` / "too many arguments", status 1 | cdargs (since 0.04) |
+| `cd` with extra operands | `cd a b` | ignores `b` / "too many arguments", status 1 | cdargs (since 0.04; ShellSpawn as bash by default, as dash with `PROC_SHELLSPAWN_CD_EXTRA_OPERANDS=ignore`: R3, post-0.14) |
 | `type` options | `type -p ls`, `type -t ls` | looks up `-p` as a command / works | typep, typet |
 | `wait -n` | `wait -n` | "Illegal option" / works | waitn |
 | `export -f`, `export -n` | `export -f f` | "Illegal option" / works | exportf, exportn |

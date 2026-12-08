@@ -3,7 +3,7 @@ package Music::NWC2MusicXML::Staff;
 use strict;
 use warnings;
 
-use version; our $VERSION = version->declare('0.003.2');
+use version; our $VERSION = version->declare('0.003.3');
 
 use Carp qw(croak carp);
 use Readonly;
@@ -27,7 +27,7 @@ Music::NWC2MusicXML::Staff - Internal representation of a single NWC staff.
 
 =head1 VERSION
 
-0.003.2
+0.003.3
 
 =head1 SYNOPSIS
 
@@ -51,6 +51,30 @@ musical content.
 
 The event list is in parse order.  MusicXML generation iterates over it
 to produce C<< <measure> >> elements.
+
+=cut
+
+=head2 new
+
+Construct a Staff.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    name            : SCALAR  (optional, default 'Staff')
+    group           : SCALAR  (optional, default 'Standard')
+    lines           : SCALAR  (optional, default 5)
+    visible         : SCALAR  (optional, default 1)
+    ending_bar      : SCALAR  (optional)
+    instrument      : HASHREF (optional, default {})
+    initial_clef    : SCALAR  (optional)
+    initial_key     : HASHREF (optional)
+    initial_timesig : HASHREF (optional)
+
+=head4 Output
+
+    Music::NWC2MusicXML::Staff object with an empty event list
 
 =cut
 
@@ -96,6 +120,16 @@ sub new {
 
 Return the staff name string.
 
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    (none)
+
+=head4 Output
+
+    SCALAR  (the staff name; default 'Staff')
+
 =cut
 
 sub name            { return $_[0]->{_name} }
@@ -103,6 +137,16 @@ sub name            { return $_[0]->{_name} }
 =head2 group
 
 Return the group name string.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    (none)
+
+=head4 Output
+
+    SCALAR  (the group name; default 'Standard')
 
 =cut
 
@@ -112,6 +156,16 @@ sub group           { return $_[0]->{_group} }
 
 Return the number of staff lines (usually 5).
 
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    (none)
+
+=head4 Output
+
+    SCALAR  (number of staff lines; default 5)
+
 =cut
 
 sub lines           { return $_[0]->{_lines} }
@@ -119,6 +173,16 @@ sub lines           { return $_[0]->{_lines} }
 =head2 visible
 
 Return 1 if the staff is visible, 0 otherwise.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    (none)
+
+=head4 Output
+
+    SCALAR  (1 visible, 0 hidden; default 1)
 
 =cut
 
@@ -130,6 +194,16 @@ Return the instrument information hashref.
 
 Keys: C<name> (string), C<patch> (MIDI patch number 0-127).
 
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    (none)
+
+=head4 Output
+
+    HASHREF {name => SCALAR, patch => int 0-127}  (default empty hashref)
+
 =cut
 
 sub instrument      { return $_[0]->{_instrument} }
@@ -138,6 +212,16 @@ sub instrument      { return $_[0]->{_instrument} }
 
 Return the initial clef string (e.g. C<Treble>), or undef if none recorded.
 
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    (none)
+
+=head4 Output
+
+    SCALAR | undef  (e.g. 'Treble', 'Bass', 'Alto', 'Tenor')
+
 =cut
 
 sub initial_clef    { return $_[0]->{_initial_clef} }
@@ -145,6 +229,16 @@ sub initial_clef    { return $_[0]->{_initial_clef} }
 =head2 set_initial_clef
 
 Set the initial clef.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    $clef : SCALAR (clef name; not validated here)
+
+=head4 Output
+
+    $self (Music::NWC2MusicXML::Staff)
 
 =cut
 
@@ -158,6 +252,16 @@ sub set_initial_clef {
 
 Return the initial key hashref (C<signature>, C<tonic>, C<mode>), or undef.
 
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    (none)
+
+=head4 Output
+
+    HASHREF {signature, tonic, fifths} | undef
+
 =cut
 
 sub initial_key     { return $_[0]->{_initial_key} }
@@ -165,6 +269,16 @@ sub initial_key     { return $_[0]->{_initial_key} }
 =head2 set_initial_key
 
 Set the initial key.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    $key : HASHREF (signature, tonic, fifths; not validated here)
+
+=head4 Output
+
+    $self (Music::NWC2MusicXML::Staff)
 
 =cut
 
@@ -178,6 +292,16 @@ sub set_initial_key {
 
 Return the initial time-signature hashref (C<beats>, C<beat_type>), or undef.
 
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    (none)
+
+=head4 Output
+
+    HASHREF {beats, beat_type} | undef
+
 =cut
 
 sub initial_timesig { return $_[0]->{_initial_timesig} }
@@ -185,6 +309,16 @@ sub initial_timesig { return $_[0]->{_initial_timesig} }
 =head2 set_initial_timesig
 
 Set the initial time signature.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    $ts : HASHREF (beats, beat_type; not validated here)
+
+=head4 Output
+
+    $self (Music::NWC2MusicXML::Staff)
 
 =cut
 
@@ -253,7 +387,7 @@ Appends to C<_events> array.
    ---------
    events' = events ^ <event?>
 
- (placeholder)
+ Post: #events' = #events + 1
 
 =cut
 
@@ -295,6 +429,16 @@ sub events {
 Return an arrayref containing only the events where C<is_musical_event> is
 true.  Metadata records are excluded.
 
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    (none)
+
+=head4 Output
+
+    ARRAYREF of Music::NWC2MusicXML::Event  (new arrayref; metadata events excluded)
+
 =cut
 
 sub musical_events {
@@ -305,6 +449,16 @@ sub musical_events {
 =head2 event_count
 
 Return the total number of events (musical + metadata).
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    (none)
+
+=head4 Output
+
+    SCALAR int >= 0  (musical and metadata events)
 
 =cut
 
@@ -318,6 +472,16 @@ sub event_count {
 Return true if any note, rest, chord, or bar event has been added to this
 staff.  Used by the parser to distinguish staff-header records (before any
 sounding content) from mid-staff change records.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    (none)
+
+=head4 Output
+
+    SCALAR 1 | 0  (1 when a Note, Rest, Chord or Bar event exists)
 
 =cut
 

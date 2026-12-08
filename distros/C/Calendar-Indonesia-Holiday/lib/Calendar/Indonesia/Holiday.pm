@@ -13,9 +13,9 @@ use Perinci::Sub::Util qw(err gen_modified_sub);
 require Exporter;
 
 our $AUTHORITY = 'cpan:PERLANCAR'; # AUTHORITY
-our $DATE = '2025-12-19'; # DATE
+our $DATE = '2026-12-08'; # DATE
 our $DIST = 'Calendar-Indonesia-Holiday'; # DIST
-our $VERSION = '0.355'; # VERSION
+our $VERSION = '0.356'; # VERSION
 
 our @ISA = qw(Exporter);
 our @EXPORT_OK = (
@@ -1429,6 +1429,48 @@ our %year_holidays;
     );
 }
 
+# decreed sep 15, 2026 (SKB No 1205/2026, 3/2026, 2/2026)
+#
+# ref:
+# - https://data-jdih.menpan.go.id/dokumen/2026skb002.pdf
+#
+{
+    # 2027 holidays
+    my ($chnewyear2027, $nyepi2027, $eidulf2027, $eidula2027, $vesakha2027);
+    local $year = 2027;
+    $year_holidays{$year} = [
+        # - new year
+        _h_isramiraj ({_expand_dm("05-01")}, {hyear=>1448}),
+        ($chnewyear2027 = _h_chnewyear ({_expand_dm("06-02")}, {hyear=>2578})),
+        ($nyepi2027 = _h_nyepi({_expand_dm("08-03")}, {hyear=>1949})),
+        ($eidulf2027 = _h_eidulf({_expand_dm("10-03")}, {hyear=>1448, day=>1})),
+        _h_eidulf    ({_expand_dm("11-03")}, {hyear=>1448, day=>2}),
+        _h_goodfri   ({_expand_dm("26-03")}),
+        _h_easter    ({_expand_dm("28-03")}),
+        # - labor day
+        _h_ascension ({_expand_dm("06-05")}),
+        ($eidula2027 = _h_eidula({_expand_dm("17-05")}, {hyear=>1448})),
+        ($vesakha2027 = _h_vesakha({_expand_dm("20-05")}, {hyear=>2571})),
+        # - pancasila day
+        _h_hijra     ({_expand_dm("06-06")}, {hyear=>1449}),
+        _h_mawlid    ({_expand_dm("15-08")}, {hyear=>1449}),
+        # - independence day
+        # - christmas
+        _h_isramiraj ({_expand_dm("26-12")}, {hyear=>1449}),
+    ];
+
+    push @{ $year_holidays{$year} }, (
+        _jointlv     ({_expand_dm("05-02")}, {holiday=>$chnewyear2027}),
+        _jointlv     ({_expand_dm("09-03")}, {holiday=>$eidulf2027}),
+        _jointlv     ({_expand_dm("12-03")}, {holiday=>$eidulf2027}),
+        _jointlv     ({_expand_dm("15-03")}, {holiday=>$eidulf2027}),
+        _jointlv     ({_expand_dm("25-03")}, {holiday=>_h_goodfri({})}),
+        _jointlv     ({_expand_dm("18-05")}, {holiday=>$eidula2027}),
+        _jointlv     ({_expand_dm("19-05")}, {holiday=>$vesakha2027}),
+        _jointlv     ({_expand_dm("24-12")}, {holiday=>$christmas->()}),
+    );
+}
+
 my @years     = sort keys %year_holidays;
 our $min_year = $years[0];
 our $max_year = $years[-1];
@@ -1814,7 +1856,7 @@ Calendar::Indonesia::Holiday - List Indonesian public holidays
 
 =head1 VERSION
 
-This document describes version 0.355 of Calendar::Indonesia::Holiday (from Perl distribution Calendar-Indonesia-Holiday), released on 2025-12-19.
+This document describes version 0.356 of Calendar::Indonesia::Holiday (from Perl distribution Calendar-Indonesia-Holiday), released on 2026-12-08.
 
 =head1 SYNOPSIS
 
@@ -1900,7 +1942,7 @@ This module provides functions to list Indonesian holidays. There is a
 command-line script interface for this module: L<list-idn-holidays> and a few
 others distributed in L<App::IndonesianHolidayUtils> distribution.
 
-Calendar years supported: 1990-2026.
+Calendar years supported: 1990-2027.
 
 Note: Note that sometimes the holiday (as set by law) falls at a different date
 than the actual religious commemoration date. When you use the C<detail> option,
@@ -1944,7 +1986,7 @@ days*. If work_saturdays is set to true, Saturdays are also counted as working
 days. If observe_joint_leaves is set to false, joint leave days are also counted
 as working days.
 
-Contains data from years 1990 to 2026
+Contains data from years 1990 to 2027
 
 This function is not exported by default, but exportable.
 
@@ -2079,7 +2121,7 @@ days*. If work_saturdays is set to true, Saturdays are also counted as working
 days. If observe_joint_leaves is set to false, joint leave days are also counted
 as working days.
 
-Contains data from years 1990 to 2026
+Contains data from years 1990 to 2027
 
 This function is not exported by default, but exportable.
 
@@ -2137,7 +2179,7 @@ List Indonesian holidays in calendar.
 
 List holidays and joint leave days ("cuti bersama").
 
-Contains data from years 1990 to 2026
+Contains data from years 1990 to 2027
 
 This function is not exported by default, but exportable.
 
@@ -2716,7 +2758,7 @@ days*. If work_saturdays is set to true, Saturdays are also counted as working
 days. If observe_joint_leaves is set to false, joint leave days are also counted
 as working days.
 
-Contains data from years 1990 to 2026
+Contains data from years 1990 to 2027
 
 This function is not exported by default, but exportable.
 
@@ -2872,7 +2914,7 @@ that are considered a bug and can be reported to me.
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2025 by perlancar <perlancar@cpan.org>.
+This software is copyright (c) 2026, 2025 by perlancar <perlancar@cpan.org>.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

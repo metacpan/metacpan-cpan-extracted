@@ -52,263 +52,263 @@ sub new {
 	{#State 0
 		DEFAULT => -3,
 		GOTOS => {
-			'goal' => 1,
-			'declarations' => 2
+			'goal' => 2,
+			'declarations' => 1
 		}
 	},
 	{#State 1
 		ACTIONS => {
-			'' => 3
+			'PROLOGUE' => 5,
+			'OPTION_OP' => 7,
+			"%%" => 4
+		},
+		GOTOS => {
+			'options' => 3,
+			'declaration' => 6
 		}
 	},
 	{#State 2
 		ACTIONS => {
-			'OPTION_OP' => 4,
-			'PROLOGUE' => 6,
-			"%%" => 8
-		},
-		GOTOS => {
-			'declaration' => 5,
-			'options' => 7
+			'' => 8
 		}
 	},
 	{#State 3
-		DEFAULT => 0
+		DEFAULT => -4
 	},
 	{#State 4
-		DEFAULT => -8,
+		ACTIONS => {
+			'STRING' => 13,
+			'CHAR' => 14,
+			"[" => 20,
+			'NUMBER' => 9,
+			'EOF_OP' => 11,
+			"(" => 19
+		},
 		GOTOS => {
-			'optionlist' => 9
+			'rule' => 12,
+			'value' => 16,
+			'equivalence_alternation' => 10,
+			'equivalence_generator' => 15,
+			'pattern' => 21,
+			'simple_alternation' => 17,
+			'rules' => 18
 		}
 	},
 	{#State 5
-		DEFAULT => -2
-	},
-	{#State 6
 		DEFAULT => -5
 	},
+	{#State 6
+		DEFAULT => -2
+	},
 	{#State 7
-		DEFAULT => -4
+		DEFAULT => -8,
+		GOTOS => {
+			'optionlist' => 22
+		}
 	},
 	{#State 8
-		ACTIONS => {
-			"(" => 17,
-			'CHAR' => 11,
-			'EOF_OP' => 21,
-			"[" => 20,
-			'NUMBER' => 22,
-			'STRING' => 15
-		},
-		GOTOS => {
-			'simple_alternation' => 10,
-			'pattern' => 16,
-			'equivalence_alternation' => 18,
-			'value' => 12,
-			'equivalence_generator' => 19,
-			'rule' => 13,
-			'rules' => 14
-		}
+		DEFAULT => 0
 	},
 	{#State 9
-		ACTIONS => {
-			'OPT_PREFIX' => 23
-		},
-		DEFAULT => -6,
-		GOTOS => {
-			'option' => 24
-		}
+		DEFAULT => -26
 	},
 	{#State 10
-		DEFAULT => -16
+		DEFAULT => -17
 	},
 	{#State 11
-		DEFAULT => -25
+		DEFAULT => -14
 	},
 	{#State 12
-		DEFAULT => -15
-	},
-	{#State 13
 		DEFAULT => -11
 	},
+	{#State 13
+		DEFAULT => -24
+	},
 	{#State 14
+		DEFAULT => -25
+	},
+	{#State 15
+		DEFAULT => -18
+	},
+	{#State 16
+		DEFAULT => -15
+	},
+	{#State 17
+		DEFAULT => -16
+	},
+	{#State 18
 		ACTIONS => {
-			'CHAR' => 11,
-			"%%" => 25,
-			'STRING' => 15,
-			"(" => 17,
+			"%%" => 24,
+			'CHAR' => 14,
+			'STRING' => 13,
 			"[" => 20,
-			'EOF_OP' => 21,
-			'NUMBER' => 22
+			'NUMBER' => 9,
+			'EOF_OP' => 11,
+			"(" => 19
 		},
 		DEFAULT => -27,
 		GOTOS => {
-			'simple_alternation' => 10,
-			'pattern' => 16,
-			'equivalence_alternation' => 18,
-			'value' => 12,
-			'equivalence_generator' => 19,
-			'rule' => 26,
-			'epilogue_opt' => 27
+			'rule' => 23,
+			'value' => 16,
+			'equivalence_alternation' => 10,
+			'epilogue_opt' => 25,
+			'equivalence_generator' => 15,
+			'pattern' => 21,
+			'simple_alternation' => 17
 		}
-	},
-	{#State 15
-		DEFAULT => -24
-	},
-	{#State 16
-		ACTIONS => {
-			'RETURN' => 29,
-			"{" => 28
-		}
-	},
-	{#State 17
-		ACTIONS => {
-			'CHAR' => 11,
-			'NUMBER' => 22,
-			'STRING' => 15
-		},
-		GOTOS => {
-			'alternation' => 30,
-			'value' => 31
-		}
-	},
-	{#State 18
-		DEFAULT => -17
 	},
 	{#State 19
-		DEFAULT => -18
+		ACTIONS => {
+			'NUMBER' => 9,
+			'STRING' => 13,
+			'CHAR' => 14
+		},
+		GOTOS => {
+			'alternation' => 26,
+			'value' => 27
+		}
 	},
 	{#State 20
 		ACTIONS => {
-			'CHAR' => 11,
-			'NUMBER' => 22,
-			'GENERATOR_STRING' => 33,
-			'STRING' => 15
+			'GENERATOR_STRING' => 29,
+			'NUMBER' => 9,
+			'STRING' => 13,
+			'CHAR' => 14
 		},
 		GOTOS => {
-			'alternation' => 32,
-			'value' => 31
+			'value' => 27,
+			'alternation' => 28
 		}
 	},
 	{#State 21
-		DEFAULT => -14
+		ACTIONS => {
+			"{" => 31,
+			'RETURN' => 30
+		}
 	},
 	{#State 22
-		DEFAULT => -26
+		ACTIONS => {
+			'OPT_PREFIX' => 32
+		},
+		DEFAULT => -6,
+		GOTOS => {
+			'option' => 33
+		}
 	},
 	{#State 23
-		ACTIONS => {
-			"=" => 34
-		}
-	},
-	{#State 24
-		DEFAULT => -7
-	},
-	{#State 25
-		ACTIONS => {
-			'EPILOGUE' => 35
-		}
-	},
-	{#State 26
 		DEFAULT => -10
 	},
-	{#State 27
+	{#State 24
+		ACTIONS => {
+			'EPILOGUE' => 34
+		}
+	},
+	{#State 25
 		DEFAULT => -1
+	},
+	{#State 26
+		ACTIONS => {
+			")" => 35,
+			"|" => 36
+		}
+	},
+	{#State 27
+		ACTIONS => {
+			"|" => 37
+		}
 	},
 	{#State 28
 		ACTIONS => {
-			'RETURN' => 36
+			"|" => 36,
+			"]" => 38
 		}
 	},
 	{#State 29
 		ACTIONS => {
-			'IDENTIFIER' => 37
+			"]" => 39
 		}
 	},
 	{#State 30
 		ACTIONS => {
-			"|" => 38,
-			")" => 39
+			'IDENTIFIER' => 40
 		}
 	},
 	{#State 31
 		ACTIONS => {
-			"|" => 40
+			'RETURN' => 41
 		}
 	},
 	{#State 32
 		ACTIONS => {
-			"|" => 38,
-			"]" => 41
+			"=" => 42
 		}
 	},
 	{#State 33
-		ACTIONS => {
-			"]" => 42
-		}
+		DEFAULT => -7
 	},
 	{#State 34
-		ACTIONS => {
-			'STRING' => 43
-		}
+		DEFAULT => -28
 	},
 	{#State 35
-		DEFAULT => -28
+		DEFAULT => -21
 	},
 	{#State 36
 		ACTIONS => {
-			'IDENTIFIER' => 44
+			'CHAR' => 14,
+			'STRING' => 13,
+			'NUMBER' => 9
+		},
+		GOTOS => {
+			'value' => 43
 		}
 	},
 	{#State 37
 		ACTIONS => {
-			";" => 45
+			'CHAR' => 14,
+			'STRING' => 13,
+			'NUMBER' => 9
+		},
+		GOTOS => {
+			'value' => 44
 		}
 	},
 	{#State 38
-		ACTIONS => {
-			'CHAR' => 11,
-			'NUMBER' => 22,
-			'STRING' => 15
-		},
-		GOTOS => {
-			'value' => 46
-		}
+		DEFAULT => -22
 	},
 	{#State 39
-		DEFAULT => -21
+		DEFAULT => -23
 	},
 	{#State 40
 		ACTIONS => {
-			'CHAR' => 11,
-			'NUMBER' => 22,
-			'STRING' => 15
-		},
-		GOTOS => {
-			'value' => 47
+			";" => 45
 		}
 	},
 	{#State 41
-		DEFAULT => -22
+		ACTIONS => {
+			'IDENTIFIER' => 46
+		}
 	},
 	{#State 42
-		DEFAULT => -23
+		ACTIONS => {
+			'STRING' => 47
+		}
 	},
 	{#State 43
-		DEFAULT => -9
+		DEFAULT => -20
 	},
 	{#State 44
-		ACTIONS => {
-			";" => 48
-		}
+		DEFAULT => -19
 	},
 	{#State 45
 		DEFAULT => -13
 	},
 	{#State 46
-		DEFAULT => -20
+		ACTIONS => {
+			";" => 48
+		}
 	},
 	{#State 47
-		DEFAULT => -19
+		DEFAULT => -9
 	},
 	{#State 48
 		ACTIONS => {

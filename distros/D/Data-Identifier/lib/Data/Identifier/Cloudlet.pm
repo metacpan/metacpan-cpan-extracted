@@ -2,7 +2,7 @@
 
 # licensed under Artistic License 2.0 (see LICENSE file)
 
-# ABSTRACT: format independent identifier object
+# ABSTRACT: cloudlets of identifiable objects
 
 
 package Data::Identifier::Cloudlet;
@@ -17,7 +17,7 @@ use Carp;
 
 use Data::Identifier;
 
-our $VERSION = v0.39.03;
+our $VERSION = v0.39.04;
 
 my @_old_subobjects = qw(db extractor fii store);
 
@@ -173,11 +173,11 @@ __END__
 
 =head1 NAME
 
-Data::Identifier::Cloudlet - format independent identifier object
+Data::Identifier::Cloudlet - cloudlets of identifiable objects
 
 =head1 VERSION
 
-version v0.39.03
+version v0.39.04
 
 =head1 SYNOPSIS
 

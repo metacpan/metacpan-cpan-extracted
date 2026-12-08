@@ -3,7 +3,7 @@ use v5.36;
 use strict;
 use warnings;
 
-our $VERSION = '0.121';
+our $VERSION = '0.122';
 
 use parent 'Linux::Event::_Socket::Stream';
 
@@ -243,6 +243,12 @@ written later when the socket becomes writable again.
 Data is kept in order.
 
 You do not need to manually watch the socket for writable readiness.
+
+Plain socket writes do not raise C<SIGPIPE>. If a peer stops reading and
+Linux reports C<EPIPE> (broken pipe), the Stream reports a write error
+through C<on_error> and closes. This applies to both immediate and queued
+writes. Linux::Event does not change your program's signal handlers or
+signal mask to do this.
 
 =head2 sendfile($file, %options)
 

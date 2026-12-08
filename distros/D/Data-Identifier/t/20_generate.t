@@ -5,7 +5,7 @@ use warnings;
 use v5.10;
 use lib 'lib', '../lib'; # able to run prove in project dir and .t locally
 
-use Test::More tests => 2 + 4*2 + 3*2 + 5*2 + 9*2 + 8*2 + 4*2*2 + 7*2 + 7*2 + 2*2 + 2*2*2 + 2*2*7;
+use Test::More tests => 2 + 4*2 + (2*4 + 1*3)*2 + 5*2 + 9*2 + 8*2 + 4*2*2 + 7*2 + 7*2 + 2*2 + 2*2*2 + 2*2*7 + 5;
 
 use_ok('Data::Identifier::Generate');
 use_ok('Data::Identifier');
@@ -41,6 +41,10 @@ my %date_vectors = (
     2147483647    => '51a431e8-4971-5e4e-9581-063280f42029',
     '1901-12-13Z' => '4195ae1b-66f4-558e-bde3-055909b43f13',
     -2147483647   => '4195ae1b-66f4-558e-bde3-055909b43f13',
+);
+my @date_vectors_invalid = (
+    qw(1111Z 11111Z 2000-13Z 2000-01-32Z),
+    32503680000+1,
 );
 
 my %language_vectors = (
@@ -115,9 +119,24 @@ foreach my $int (sort keys %int_vectors) {
 }
 
 foreach my $char (sort keys %character_vectors) {
+    my $ord = ord($char);
     my $identifier = Data::Identifier::Generate->unicode_character(raw => $char);
     isa_ok($identifier, 'Data::Identifier');
-    is($identifier->uuid, $character_vectors{$char}, 'Matching UUID for '.ord($char));
+    is($identifier->uuid, $character_vectors{$char}, 'Matching UUID for '.$ord);
+
+    $identifier = Data::Identifier::Generate->unicode_character(unicode => $ord);
+    isa_ok($identifier, 'Data::Identifier');
+    is($identifier->uuid, $character_vectors{$char}, 'Matching UUID for '.$ord);
+
+    $identifier = Data::Identifier::Generate->unicode_character(unicode => sprintf('U+%04X', $ord));
+    isa_ok($identifier, 'Data::Identifier');
+    is($identifier->uuid, $character_vectors{$char}, 'Matching UUID for '.$ord);
+
+    if ($ord < 128) {
+        $identifier = Data::Identifier::Generate->unicode_character(ascii => $ord);
+        isa_ok($identifier, 'Data::Identifier');
+        is($identifier->uuid, $character_vectors{$char}, 'Matching UUID for '.$ord);
+    }
 }
 
 foreach my $colour (sort keys %colour_vectors) {
@@ -130,6 +149,10 @@ foreach my $date (sort keys %date_vectors) {
     my $identifier = Data::Identifier::Generate->date($date);
     isa_ok($identifier, 'Data::Identifier');
     is($identifier->uuid, $date_vectors{$date}, 'Matching UUID for '.$date);
+}
+foreach my $date (@date_vectors_invalid) {
+    my $identifier = eval {Data::Identifier::Generate->date($date) };
+    ok(!defined($identifier) && !!$@, 'Invalid date: '.$date);
 }
 
 foreach my $date (sort keys %language_vectors) {

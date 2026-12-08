@@ -201,6 +201,18 @@ sub opens { my ($file, @with) = @_; return ended(sub { Picture::Lock->verify(fro
         'new clicks for the pictures a file has are given with the pictures, which anyone may have of it');
     is(opens("$dir/n.plock", clicks => [ map { @{ $_->{clicks} } } @now ]), 'done', 'and then open it');
     is(opens("$dir/n.plock", clicks => \@run), 'not the number of clicks this takes', 'where the old do not');
+
+    # The name the file kept is the file's, through every one of those.
+    is(Picture::Lock->info("$dir/n.plock")->{named}, 1, 'a file that kept its name still says so after every rekey');
+    mkdir "$dir/away" or die "cannot make $dir/away: $!";
+    rename "$dir/n.plock", "$dir/away/n.plock" or die "cannot move the locked file: $!";
+    is(Picture::Lock->unlock(from => "$dir/away/n.plock", clicks => [ map { @{ $_->{clicks} } } @now ])->{to}, "$dir/away/notes.txt", 'and is unlocked under the name it was locked with');
+    ok(slurp("$dir/away/notes.txt") eq slurp("$dir/notes.txt"), 'as the file that was locked');
+
+    put("$dir/bare.txt", 'kept with no name');
+    Picture::Lock->lock(file => "$dir/bare.txt", to => "$dir/bare.plock", name => '', pictures => \@files);
+    is(ended(sub { Picture::Lock->rekey(file => "$dir/bare.plock", pictures => \@files, bake => 1) }), 'done', 'a file that was locked with no name is rekeyed');
+    is(Picture::Lock->info("$dir/bare.plock")->{named}, 0, 'and has none after it');
 }
 
 # ---- bytes, and what is not said ------------------------------------------------------ #

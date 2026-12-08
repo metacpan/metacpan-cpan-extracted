@@ -49,8 +49,11 @@ In the table, *ShellSpawn* is `Proc::ShellSpawn`, the distribution's shell, whic
 | `corpus-all`, `corpus-clean` | everything in order, step 3 and its races included; remove `CORPUS` | about 4½ hours |
 | `probe-values` | not the corpus: the assumptions of X27's step 3 (passthrough, splitglob) probed with odd values in dash, `bash --posix` and ShellSpawn ([`large-subset-valueprobe.pl`](large-subset/tools/large-subset-valueprobe.pl); [`large-subset-environment.md`](large-subset/large-subset-environment.md#my-section-12), section 12) | 1 minute |
 | `probe-fuzz`, `probe-stress`, `probe-memory` | not the corpus: random snippets made of pieces of the large subset, in dash, `bash --posix` and ShellSpawn ([`large-subset-difffuzz.pl`](large-subset/tools/large-subset-difffuzz.pl); `FUZZ="-n 300 -seed 1"`); children ending while the modules' Perl code runs ([`t/stress.t`](../t/stress.t)); the resident size over 1,500 runs ([`t/memory.t`](../t/memory.t)). The two tests run in `make test` only with `RELEASE_TESTING=1` | 25 s per 300 snippets; 20 s; 10 s |
+| `probe-runner` (root) | not the corpus: the corpus runner itself, on seven snippets of the test's own in the three shells ([`t/runner.t`](../t/runner.t)): a run cannot read, change or remove its own record ([X79](pspawn-known-issues.md#my-x79)), and `/home`, `/root` and `/tmp` are empty in it ([X86](pspawn-known-issues.md#my-x86)); also with a setup's standard input, with `-q`, and with the variants of step 3. In `make test` only with `PROC_SPAWNER_RUNNER=1`; never beside a corpus run (the same user `rc0`) | 4 s |
 
 Variables: `CORPUS`, `CJ` (workers, 4), `CBASE` (the runs' base directory, `/runcompare`), `CENV` (the environment of the main runs, `-env tmp,random,mtime` and `-base` with `CBASE`).
+
+In parallel: each tool that runs snippets runs in namespaces of its own ([`large-subset-isolated.sh`](large-subset/tools/large-subset-isolated.sh)), so `make -j N corpus-all` runs the steps at once, never more runs at once than processors. On several machines: the repository (not the distribution) has `doc/large-subset/tools/parts/`, the corpus cut into 70 jobs of which none waits for another, the script each machine runs, and the one that joins the jobs as they arrive and makes the reports from the tables the parts saved. On 8 cloud machines of 4 processors (2026-12-07): 25 minutes from the start to the last job joined, then 15 seconds for the reports; the runs are the collection `proc-spawner/2026-12-07-post-0.14-parts` of Proc-Spawner-results.
 
 ### <a id="my-what-was-checked-through-make"></a>What was checked through make
 
@@ -176,7 +179,7 @@ The parse results and what they mean: [`doc/large-subset/large-subset-state.md`]
 
 ### <a id="my-behaviour-the-three-shells-compared"></a>Behaviour: the three shells compared
 
-To compare behaviour, every accepted sample runs in dash, in `bash --posix` and in ShellSpawn. The results are in [section 7 of `doc/large-subset/large-subset-state.md`](large-subset/large-subset-state.md#my-section-7). The comparison was first made with post4-0.04, and last redone on 2026-11-17.
+To compare behaviour, every accepted sample runs in dash, in `bash --posix` and in ShellSpawn. The results are in [section 7 of `doc/large-subset/large-subset-state.md`](large-subset/large-subset-state.md#my-section-7). The comparison was first made with post4-0.04, and last redone on 2026-11-22 (post-0.13).
 
 - It takes about 55 minutes. Each run is in a mount namespace of its own, with a fresh `/tmp`, a fixed `/dev/urandom` and fixed file times (the `-env` below); without `-env`, as with post4-0.04, it took 21 minutes.
 - Run it as root (it makes the users `rc0`…`rc3` and runs the samples as them; `large-subset-threeway.pl` makes `rc9`), with no network, after `make`:

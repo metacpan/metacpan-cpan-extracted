@@ -137,7 +137,7 @@ Acme::PrettyCure::Team - プリキュアの変身の流れ
 
 =item * C<Acme::PrettyCure::Team::Each> - それぞれが変身し、全員そろうと決め台詞（Yes!5、5GoGo!、スマイル）
 
-=item * C<Acme::PrettyCure::Team::Chain> - リーダーの掛け声のあと、続けて変身し、リーダーが決め台詞（フレッシュ、ハートキャッチ、スイート、ドキドキ）
+=item * C<Acme::PrettyCure::Team::Chain> - リーダーの掛け声のあと、続けて変身し、リーダーが決め台詞（フレッシュ、ハートキャッチ、スイート、ドキドキ、ハピネスチャージ）
 
 =back
 

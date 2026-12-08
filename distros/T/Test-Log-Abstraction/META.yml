@@ -12,6 +12,7 @@ build_requires:
   File::Spec: '0'
   File::Temp: '0'
   JSON::MaybeXS: '0'
+  POSIX: '0'
   Test::Builder::Tester: '0'
   Test::Memory::Cycle: '0'
   Test::Mockingbird: '0.14'
@@ -23,7 +24,7 @@ build_requires:
   Test::Without::Module: '0'
   Time::HiRes: '0'
 configure_requires:
-  ExtUtils::MakeMaker: '0'
+  ExtUtils::MakeMaker: '6.64'
 dynamic_config: 1
 generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015'
 license: gpl
@@ -54,6 +55,6 @@ requires:
 resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=Test-Log-Abstraction
   homepage: https://metacpan.org/pod/Test::Log::Abstraction
-  repository: git://github.com/nigelhorne/Test-Log-Abstraction.git
-version: 0.002.2
+  repository: https://github.com/nigelhorne/Test-Log-Abstraction.git
+version: 0.002.3
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

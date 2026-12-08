@@ -70,7 +70,7 @@ large-subset-tests.pl	LS:91	rej	both	-
 large-subset-tests.pl	LS:92	rej	both	S	trace:S:P:setx	
 large-subset-tests.pl	LS:93	ok	both	-		
 large-subset-tests.pl	LS:94	rej	both	S	listing:S:P:listset	
-large-subset-tests.pl	LS:95	rej	both	-		
+large-subset-tests.pl	LS:95	ok	both	-		
 large-subset-tests.pl	LS:96	rej	both	-		
 large-subset-tests.pl	LS:97	rej	both	B	trapsig:B:P:trapsigint	
 large-subset-tests.pl	LS:98	rej	both	-		
@@ -139,7 +139,7 @@ large-subset-tests.pl	LS:177	rej	both	X	getopts:X:E:posix
 large-subset-tests.pl	LS:178	rej	both	-		
 large-subset-tests.pl	LS:179	rej	both	-		
 large-subset-tests.pl	LS:180	ok	both	-		
-large-subset-tests.pl	LS:181	rej	both	-		
+large-subset-tests.pl	LS:181	ok	both	-		
 large-subset-tests.pl	LS:182	ok	both	-		
 large-subset-tests.pl	LS:183	ok	both	-		
 large-subset-tests.pl	LS:184	ok	both	-		
@@ -193,7 +193,7 @@ large-subset-tests.pl	LS:231	ok	both	-
 large-subset-tests.pl	LS:232	rej	both	-		
 large-subset-tests.pl	LS:233	rej	both	-		
 large-subset-tests.pl	LS:234	ok	both	-		
-large-subset-tests.pl	LS:235	rej	both	-		
+large-subset-tests.pl	LS:235	ok	both	-		
 large-subset-tests.pl	LS:236	ok	both	-		
 large-subset-tests.pl	LS:237	rej	both	-		
 large-subset-tests.pl	LS:238	rej	none	B	parse:B:P:-n	
@@ -256,7 +256,7 @@ large-subset-tests.pl	LS:294	rej	both	B	scope:B:P:localout,localnoval:S:P:local
 large-subset-tests.pl	LS:295	ok	both	X	lineno:X:E:info	
 large-subset-tests.pl	LS:296	ok	both	-		
 large-subset-tests.pl	LS:297	rej	both	B	roassign:B:P:uidset	
-large-subset-tests.pl	LS:298	rej	both	-		
+large-subset-tests.pl	LS:298	ok	both	-		
 large-subset-tests.pl	LS:299	ok	both	-	killsig:B:M:38	P:fnkill
 large-subset-tests.pl	LS:300	rej	both	-		
 large-subset-tests.pl	LS:301	ok	both	-		
@@ -282,6 +282,28 @@ large-subset-tests.pl	LS:320	ok	both	X	caret:X:E:platform
 large-subset-tests.pl	LS:321	ok	both	-		
 large-subset-tests.pl	LS:322	rej	both	B	unsetarr:B:P:unsetarr	
 large-subset-tests.pl	LS:323	rej	both	-		
+large-subset-tests.pl	LS:324	ok	bash	B	parse:B:P:-n,ansic:B:P:ansi	
+large-subset-tests.pl	LS:325	rej	both	B	ansic:B:P:ansi	
+large-subset-tests.pl	LS:326	rej	both	B	ansic:B:P:ansi	
+large-subset-tests.pl	LS:327	rej	both	B	echobs:X:P:echobs,ansic:B:P:ansi	
+large-subset-tests.pl	LS:328	ok	bash	B	parse:B:P:-n,casefall:B:P:casefall	
+large-subset-tests.pl	LS:329	rej	none	B	parse:B:P:-n,casefall:B:P:casefall	
+large-subset-tests.pl	LS:330	ok	both	-		
+large-subset-tests.pl	LS:331	rej	dash	B	parse:B:P:-n	
+large-subset-tests.pl	LS:332	ok	both	-		
+large-subset-tests.pl	LS:333	ok	both	B	readopt:B:P:readn	
+large-subset-tests.pl	LS:334	rej	both	B	readopt:B:P:readn	
+large-subset-tests.pl	LS:335	rej	both	B	readopt:B:P:readn	
+large-subset-tests.pl	LS:336	ok	both	X	cdargs:X:E:error	
+large-subset-tests.pl	LS:337	ok	both	B	jobspec:X:P:job,dotargs:B:P:dotargs	
+large-subset-tests.pl	LS:338	rej	both	-		
+large-subset-tests.pl	LS:339	rej	both	-		
+large-subset-tests.pl	LS:340	ok	both	-		
+large-subset-tests.pl	LS:341	rej	both	-		
+large-subset-tests.pl	LS:342	ok	both	-		
+large-subset-tests.pl	LS:343	rej	both	-		
+large-subset-tests.pl	LS:344	ok	both	-		
+large-subset-tests.pl	LS:345	ok	both	-		
 shell-subset-tests.pl	OWN:1	ok	both	-		
 shell-subset-tests.pl	OWN:2	ok	both	-		
 shell-subset-tests.pl	OWN:3	ok	both	-		
@@ -462,7 +484,7 @@ shell-subset-tests.pl	OWN:177	rej	both	-
 shell-subset-tests.pl	OWN:178	ok	both	-		
 shell-subset-tests.pl	OWN:179	ok	both	-		
 shell-subset-tests.pl	OWN:180	ok	both	-		
-shell-subset-tests.pl	OWN:181	rej	both	-		
+shell-subset-tests.pl	OWN:181	ok	both	-		
 shell-subset-tests.pl	OWN:182	rej	both	-		
 shell-subset-tests.pl	OWN:183	rej	both	-		
 shell-subset-tests.pl	OWN:184	rej	both	-		

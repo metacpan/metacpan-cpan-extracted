@@ -16,7 +16,9 @@
 #include "imgpix/imgpix.h"
 #include "imgpix/abi.h"
 #include "imgpix/encode.h"
+#include "imgpix/exif.h"
 #include "imgpix/image.h"
+#include "imgpix/meta.h"
 #include "imgpix/pixels.h"
 #include "imgpix/wipe.h"
 
@@ -331,6 +333,25 @@ static void refusal_checks(void)
     memcpy(wrong, stored, sizeof stored);
     wrong[sizeof wrong - 1] ^= 1;
     check(imgpix_inflate(wrong, sizeof wrong, out, 3) == IMGPIX_E_IMAGE, "and its check is held against it");
+
+    /* The same stream only measured, as one is whose length nothing gives. */
+    {
+        size_t holds = 77;
+
+        check(imgpix_inflate_length(stored, sizeof stored, 3, &holds) == IMGPIX_OK && holds == 3,
+              "a stream is measured as the bytes it holds, where that many are allowed");
+        holds = 77;
+        check(imgpix_inflate_length(stored, sizeof stored, 2, &holds) == IMGPIX_E_IMAGE && holds == 77,
+              "and is refused where fewer are, with nothing said of its length");
+        check(imgpix_inflate_length(stored, sizeof stored - 1, 3, &holds) == IMGPIX_E_IMAGE && holds == 77,
+              "one cut short has no room left for its check");
+        check(imgpix_inflate_length(wrong, sizeof wrong, 3, &holds) == IMGPIX_OK && holds == 3,
+              "one whose check is wrong is measured all the same, since the check is the reading's to look at");
+        check(imgpix_inflate_length(NULL, sizeof stored, 3, &holds) == IMGPIX_E_IMAGE
+              && imgpix_inflate_length(stored, sizeof stored, 3, NULL) == IMGPIX_E_IMAGE
+              && imgpix_inflate_length(stored, 5, 3, &holds) == IMGPIX_E_IMAGE,
+              "no stream, nowhere to say its length, and five bytes are each refused");
+    }
 }
 
 /* ---- the decoders: six small pictures -------------------------------------- */
@@ -994,15 +1015,20 @@ static void abi_checks(void)
     check(t != NULL && t == imgpix_abi_table(), "the table is there, and at the same place each time it is asked for");
     if (!t)
         return;
-    check(t->abi_version == IMGPIX_ABI_VERSION && t->abi_version == 1, "it is at version 1");
-    check(t->size == sizeof(imgpix_abi) && t->size == 8 + 10 * sizeof(void (*)(void)),
-          "its size is its two numbers and ten pointers");
+    check(t->abi_version == IMGPIX_ABI_VERSION && t->abi_version == 2, "it is at version 2");
+    check(t->size == sizeof(imgpix_abi) && t->size == 8 + 17 * sizeof(void (*)(void)),
+          "its size is its two numbers and seventeen pointers");
     check(t->decode && t->decode_file && t->free_pixels && t->info && t->inflate && t->format_name && t->error_message
-          && t->encode && t->encode_file && t->free_bytes, "and none of the ten is missing");
+          && t->encode && t->encode_file && t->free_bytes, "none of the ten of version 1 is missing");
+    check(t->meta && t->meta_file && t->free_meta && t->encode_meta && t->encode_file_meta && t->exif && t->exif_turn,
+          "nor any of the seven that version 2 brought");
     shorter = *t;
-    check(IMGPIX_ABI_HAS(&shorter, decode) && IMGPIX_ABI_HAS(&shorter, free_bytes), "a table of its whole size has its first member and its last");
+    check(IMGPIX_ABI_HAS(&shorter, decode) && IMGPIX_ABI_HAS(&shorter, exif_turn), "a table of its whole size has its first member and its last");
     shorter.size = t->size - 1;
-    check(IMGPIX_ABI_HAS(&shorter, encode_file) && !IMGPIX_ABI_HAS(&shorter, free_bytes), "one a byte shorter has not its last");
+    check(IMGPIX_ABI_HAS(&shorter, exif) && !IMGPIX_ABI_HAS(&shorter, exif_turn), "one a byte shorter has not its last");
+    shorter.size = (uint32_t)(8 + 10 * sizeof(void (*)(void)));
+    check(IMGPIX_ABI_HAS(&shorter, free_bytes) && !IMGPIX_ABI_HAS(&shorter, meta),
+          "one as long as it was at version 1 has the ten, and nothing of what version 2 brought");
     shorter.size = (uint32_t)(8 + 7 * sizeof(void (*)(void)));
     check(IMGPIX_ABI_HAS(&shorter, error_message) && !IMGPIX_ABI_HAS(&shorter, encode),
           "one as long as it was with seven members has the seven, and nothing of what was added after them");
@@ -5765,7 +5791,7 @@ static void abi_write_checks(void)
         { "the least number a kind could be", 2, 1, INT32_MIN, 0, 0, 0 },
         { "a JPEG with a quality of 101", 2, 1, IMGPIX_ABI_JPEG, 101, 0, 0 },
         { "a JPEG with a quality under 0", 2, 1, IMGPIX_ABI_JPEG, -1, 0, 0 },
-        { "a JPEG with a flag that has no name", 2, 1, IMGPIX_ABI_JPEG, 0, 4, 0 },
+        { "a JPEG with a flag that has no name", 2, 1, IMGPIX_ABI_JPEG, 0, 8, 0 },
         { "a JPEG with every flag at once", 2, 1, IMGPIX_ABI_JPEG, 0, UINT32_C(0xFFFFFFFF), 0 },
         { "a JPEG laid on a colour whose fourth byte is not 0", 2, 1, IMGPIX_ABI_JPEG, 0, IMGPIX_ABI_HOW_OVER, 4 },
         { "a JPEG a pixel wider than one can be", 65536, 1, IMGPIX_ABI_JPEG, 0, 0, 0 },
@@ -5781,7 +5807,7 @@ static void abi_write_checks(void)
         { "a quality under 0", 2, 1, IMGPIX_ABI_PNG, -1, 0, 0 },
         { "a quality of 1 with a PNG", 2, 1, IMGPIX_ABI_PNG, 1, 0, 0 },
         { "a quality of 100 with a PNG", 2, 1, IMGPIX_ABI_PNG, 100, 0, 0 },
-        { "a flag with no name", 2, 1, IMGPIX_ABI_PNG, 0, 4, 0 },
+        { "a flag with no name", 2, 1, IMGPIX_ABI_PNG, 0, 8, 0 },
         { "the highest flag there could be", 2, 1, IMGPIX_ABI_PNG, 0, UINT32_C(0x80000000), 0 },
         { "every flag at once", 2, 1, IMGPIX_ABI_PNG, 0, UINT32_C(0xFFFFFFFF), 0 },
         { "a PNG told to store its colour whole", 2, 1, IMGPIX_ABI_PNG, 0, IMGPIX_ABI_HOW_COLOUR_FULL, 0 },
@@ -6153,6 +6179,406 @@ static void abi_write_checks(void)
     free(rgba);
 }
 
+/* ---- what a file says beside its pixels ------------------------------------- */
+
+/* What the list of t/data/meta says a reader must find in a file: how long
+ * each of the three things is, and how many pieces of text there are. */
+typedef struct {
+    size_t exif, icc, xmp, texts;
+} said_beside;
+
+static int says(const imgpix_meta *m, const said_beside *want)
+{
+    return m->exif_len == want->exif && m->icc_len == want->icc && m->xmp_len == want->xmp && m->texts == want->texts
+        && !m->exif == !want->exif && !m->icc == !want->icc && !m->xmp == !want->xmp && !m->text == !want->texts;
+}
+
+static int says_nothing(const imgpix_meta *m)
+{
+    static const said_beside nothing = { 0, 0, 0, 0 };
+
+    return says(m, &nothing);
+}
+
+/* One file of the list: its bytes read here, by the system's own means,
+ * and then read for what they say with all the memory there is and with
+ * memory that runs out at each asking in turn, and written again as each of
+ * the five kinds, with what they say riding along, and read back. All of
+ * that is through the allocator that looks at every block as it comes back.
+ * The pixels are drawn through the system's, since the decoders are not
+ * what is looked at here. */
+static void meta_of(const imgpix_allocator *sized, const char *name, const said_beside *want, int *wrong, int *written, long *ran_out)
+{
+    static const int kinds[5] = { IMGPIX_IMAGE_PNG, IMGPIX_IMAGE_JPEG, IMGPIX_IMAGE_GIF, IMGPIX_IMAGE_WEBP, IMGPIX_IMAGE_BMP };
+    char path[160], told[240];
+    FILE *file;
+    uint8_t *bytes;
+    size_t n;
+    imgpix_pixels p;
+    imgpix_meta m, back;
+    imgpix_how how;
+    imgpix_bytes made;
+    said_beside kept;
+    int code, calls, room, k, format, first = *wrong;
+
+    snprintf(path, sizeof path, "t/data/meta/%s", name);
+    file  = fopen(path, "rb");
+    bytes = (uint8_t *)malloc(1 << 20);
+    if (!file || !bytes) {
+        (*wrong)++;
+        if (file)
+            fclose(file);
+        free(bytes);
+        return;
+    }
+    n = fread(bytes, 1, 1 << 20, file);
+    fclose(file);
+
+    fail_after = -1;
+    asked = asked_more = 0;
+    memset(&m, 0x5A, sizeof m);
+    code  = imgpix_meta_read(bytes, n, &m);
+    calls = asked;
+    if (code != IMGPIX_OK || !says(&m, want))
+        (*wrong)++;
+    imgpix_meta_free(&m);
+    if (!says_nothing(&m))
+        (*wrong)++;
+    imgpix_meta_free(&m);
+    for (room = 0; room < calls; room++) {
+        fail_after = room;
+        memset(&m, 0x5A, sizeof m);
+        code = imgpix_meta_read(bytes, n, &m);
+        (*ran_out)++;
+        if (code != IMGPIX_E_MEMORY || !says_nothing(&m))
+            (*wrong)++;
+    }
+    fail_after = -1;
+
+    /* The picture, and each kind of file that is written from it and from
+     * what it says. */
+    imgpix_set_allocator(NULL);
+    code = imgpix_pixels_decode(bytes, n, IMGPIX_PIXELS_MOST, &p);
+    imgpix_set_allocator(sized);
+    if (code != IMGPIX_OK || imgpix_meta_read(bytes, n, &m) != IMGPIX_OK) {
+        (*wrong)++;
+    } else {
+        for (k = 0; k < 5; k++) {
+            format = kinds[k];
+            memset(&how, 0, sizeof how);
+            how.format  = format;
+            how.meta    = &m;
+            how.fitting = 1;
+            imgpix_bytes_begin(&made);
+            asked = 0;
+            code  = imgpix_pixels_encode(p.rgba, p.width, p.height, &how, &made);
+            calls = asked;
+            /* What that kind holds of it: each thing that fits, and each
+             * piece of text that does. */
+            memset(&kept, 0, sizeof kept);
+            kept.exif = imgpix_meta_fit(format, &m, IMGPIX_META_EXIF, 0) == IMGPIX_FITS ? m.exif_len : 0;
+            kept.icc  = imgpix_meta_fit(format, &m, IMGPIX_META_ICC, 0) == IMGPIX_FITS ? m.icc_len : 0;
+            kept.xmp  = imgpix_meta_fit(format, &m, IMGPIX_META_XMP, 0) == IMGPIX_FITS ? m.xmp_len : 0;
+            for (room = 0; room < (int)m.texts; room++)
+                kept.texts += imgpix_meta_fit(format, &m, IMGPIX_META_TEXT, (size_t)room) == IMGPIX_FITS;
+            memset(&back, 0, sizeof back);
+            if (code != IMGPIX_OK || imgpix_meta_read(made.at, made.len, &back) != IMGPIX_OK || !says(&back, &kept))
+                (*wrong)++;
+            else if ((kept.exif && memcmp(back.exif, m.exif, kept.exif) != 0) || (kept.icc && memcmp(back.icc, m.icc, kept.icc) != 0)
+                     || (kept.xmp && memcmp(back.xmp, m.xmp, kept.xmp) != 0))
+                (*wrong)++;
+            imgpix_meta_free(&back);
+            imgpix_bytes_free(&made);
+            (*written)++;
+            for (room = 0; room < calls; room++) {
+                fail_after = room;
+                imgpix_bytes_begin(&made);
+                code = imgpix_pixels_encode(p.rgba, p.width, p.height, &how, &made);
+                (*ran_out)++;
+                if (code != IMGPIX_E_MEMORY || made.len != 0)
+                    (*wrong)++;
+                imgpix_bytes_free(&made);
+            }
+            fail_after = -1;
+        }
+        imgpix_meta_free(&m);
+    }
+    imgpix_set_allocator(NULL);
+    imgpix_pixels_free(&p);
+    imgpix_set_allocator(sized);
+    free(bytes);
+    if (*wrong != first) {
+        snprintf(told, sizeof told, "%s is read as what the list says it holds, and written and read again as what each kind holds of that", name);
+        check(0, told);
+    }
+}
+
+/* A picture written as the kind how names, saying what how has it say. */
+static int starved_said(const uint8_t *rgba, uint32_t width, uint32_t height, const void *with, imgpix_bytes *out)
+{
+    return imgpix_pixels_encode(rgba, width, height, (const imgpix_how *)with, out);
+}
+
+/* The same things asked of a file by its name, where the file is read by
+ * the engine into room of its own: with memory that runs out at each asking
+ * in turn, the answer is that there was none, and nothing is left. */
+static void meta_file_of(const char *path, int *wrong, int *kept_held, long *ran_out)
+{
+    imgpix_pixels p;
+    imgpix_meta m;
+    int code, calls, room, way;
+
+    for (way = 0; way < 2; way++) {
+        fail_after = -1;
+        asked = asked_more = held = 0;
+        memset(&m, 0x5A, sizeof m);
+        spoiled(&p);
+        code = way ? imgpix_pixels_file_meta(path, IMGPIX_PIXELS_MOST, &p, &m) : imgpix_meta_file(path, &m);
+        calls = asked + asked_more;
+        if (code != IMGPIX_OK || says_nothing(&m))
+            (*wrong)++;
+        if (way && code == IMGPIX_OK)
+            imgpix_pixels_free(&p);
+        imgpix_meta_free(&m);
+        if (held != 0)
+            (*kept_held)++;
+        for (room = 0; room < calls; room++) {
+            fail_after = room;
+            held = 0;
+            memset(&m, 0x5A, sizeof m);
+            spoiled(&p);
+            code = way ? imgpix_pixels_file_meta(path, IMGPIX_PIXELS_MOST, &p, &m) : imgpix_meta_file(path, &m);
+            (*ran_out)++;
+            if (code != IMGPIX_E_MEMORY || !says_nothing(&m) || (way && !cleared(&p)))
+                (*wrong)++;
+            if (held != 0)
+                (*kept_held)++;
+        }
+    }
+    fail_after = -1;
+}
+
+static void meta_checks(void)
+{
+    static const uint8_t block[] = { 'I', 'I', 0x2A, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0 };
+    imgpix_allocator sized = { sized_malloc, sized_realloc, sized_free };
+    FILE *list = fopen("t/data/meta/manifest.txt", "r");
+    char line[20000], name[96], next[96], what[16], said[240];
+    said_beside want;
+    imgpix_meta m;
+    imgpix_exif read;
+    uint8_t turned[sizeof block];
+    unsigned long n;
+    long ran_out = 0;
+    int files = 0, wrong = 0, written = 0, found = 7, have = 0;
+
+    check(list != NULL, "the list of what each file says beside its pixels is there to be read");
+    if (!list)
+        return;
+    imgpix_set_allocator(&sized);
+    asked = asked_more = freed = held = unwiped = 0;
+    memset(&want, 0, sizeof want);
+    name[0] = 0;
+    while (fgets(line, sizeof line, list)) {
+        if (line[0] == '#' || line[0] == '~' || line[0] == '\n')
+            continue;
+        if (line[0] == '=') {
+            if (sscanf(line, "= %15s %lu", what, &n) < 1)
+                continue;
+            if (strcmp(what, "exif") == 0)
+                want.exif = n;
+            else if (strcmp(what, "icc") == 0)
+                want.icc = n;
+            else if (strcmp(what, "xmp") == 0)
+                want.xmp = n;
+            else
+                want.texts++;
+            continue;
+        }
+        if (sscanf(line, "%95s", next) != 1)
+            continue;
+        if (have) {
+            meta_of(&sized, name, &want, &wrong, &written, &ran_out);
+            files++;
+        }
+        memcpy(name, next, sizeof name);
+        memset(&want, 0, sizeof want);
+        have = 1;
+    }
+    fclose(list);
+    if (have) {
+        meta_of(&sized, name, &want, &wrong, &written, &ran_out);
+        files++;
+    }
+    snprintf(said, sizeof said, "each of %d files says beside its pixels what the list has for it, and is written as %d files that say what their kind holds of that",
+             files, written);
+    check(wrong == 0 && files >= 41 && written == 5 * files, said);
+    snprintf(said, sizeof said, "memory ran out %ld times while they were read and written, and each time the answer was that there was none, with nothing left", ran_out);
+    check(wrong == 0 && ran_out > 1000, said);
+    if (held != 0 || unwiped != 0 || asked_more != 0)
+        printf("# held %d, unwiped %d, asked for as more room %d\n", held, unwiped, asked_more);
+    check(held == 0 && unwiped == 0 && asked_more == 0, "nothing is still held, every block that came back had been wiped, and none was asked for as more room");
+
+    /* And by the name of a file, with the allocator that only counts: the
+     * room a file is read into is wiped as far as it was read into, which
+     * is as far as there was anything in it. */
+    {
+        imgpix_allocator hooked = { counting_malloc, counting_realloc, counting_free };
+        int kept_held = 0;
+        long starved = 0;
+
+        imgpix_set_allocator(&hooked);
+        wrong = 0;
+        meta_file_of("t/data/meta/png-all.png", &wrong, &kept_held, &starved);
+        meta_file_of("t/data/meta/jpeg-all.jpg", &wrong, &kept_held, &starved);
+        meta_file_of("t/data/meta/gif-all.gif", &wrong, &kept_held, &starved);
+        meta_file_of("t/data/meta/webp-all.webp", &wrong, &kept_held, &starved);
+        snprintf(said, sizeof said, "four files are read by name for what they say, alone and with their pixels, and with memory that ran out %ld times the answer was that there was none", starved);
+        check(wrong == 0 && starved >= 40, said);
+        check(kept_held == 0, "and each time all that had been given was given back");
+        imgpix_set_allocator(&sized);
+        fail_after = -1;
+        asked = asked_more = freed = held = unwiped = 0;
+    }
+
+    /* ---- every putting of what is said, in its turn the one refused ---- */
+
+    /* Bytes grow at 256 and its doublings, so where a writer begins decides
+     * which of its puttings finds no room, as it does for the pixels. Two
+     * pixels that say a little of everything, in every form a PNG has for
+     * text, written as each kind from each of 600 beginnings with memory
+     * that runs out at each asking in turn. A WebP asks for a great deal
+     * to work in, and says what it says in a few puttings once its picture
+     * is made, so it is begun at the sixty lengths that put the first
+     * doubling among those. */
+    {
+        static const uint8_t two[8] = { 0x10, 0x20, 0x30, 0xFF, 0x40, 0x50, 0x60, 0xFF };
+        static uint8_t profile[132], long_words[600];
+        static const uint8_t packet[] = "<x:xmpmeta/>";
+        imgpix_text pieces[4];
+        imgpix_meta beside;
+        imgpix_how how;
+        uint8_t *scratch = (uint8_t *)malloc(SCRATCH);
+        size_t start;
+        int askings = 0, k;
+
+        memset(profile, 0, sizeof profile);
+        profile[3] = sizeof profile;
+        memcpy(profile + 16, "RGB XYZ ", 8);
+        memcpy(profile + 36, "acsp", 4);
+        memset(long_words, 'c', sizeof long_words);
+        memset(pieces, 0, sizeof pieces);
+        pieces[0].keyword = (uint8_t *)"Comment";
+        pieces[0].keyword_len = 7;
+        pieces[0].text = (uint8_t *)"plain";
+        pieces[0].text_len = 5;
+        pieces[1].keyword = (uint8_t *)"Title";
+        pieces[1].keyword_len = 5;
+        pieces[1].text = (uint8_t *)"words";
+        pieces[1].text_len = 5;
+        pieces[1].language = (uint8_t *)"en";
+        pieces[1].language_len = 2;
+        pieces[1].translated = (uint8_t *)"Titre";
+        pieces[1].translated_len = 5;
+        pieces[2].keyword = (uint8_t *)"Comment";
+        pieces[2].keyword_len = 7;
+        pieces[2].text = long_words;
+        pieces[2].text_len = sizeof long_words;
+        pieces[3].keyword = (uint8_t *)"Comment";
+        pieces[3].keyword_len = 7;
+        memset(&beside, 0, sizeof beside);
+        beside.exif     = (uint8_t *)block;
+        beside.exif_len = sizeof block;
+        beside.icc      = profile;
+        beside.icc_len  = sizeof profile;
+        beside.xmp      = (uint8_t *)packet;
+        beside.xmp_len  = sizeof packet - 1;
+        beside.text     = pieces;
+        beside.texts    = 4;
+        wrong = 0;
+        fail_after = -1;
+        asked = asked_more = freed = held = unwiped = 0;
+        for (k = 0; scratch && k < 3; k++) {
+            memset(&how, 0, sizeof how);
+            how.format  = k == 0 ? IMGPIX_IMAGE_PNG : k == 1 ? IMGPIX_IMAGE_JPEG : IMGPIX_IMAGE_GIF;
+            how.meta    = &beside;
+            how.fitting = 1;
+            for (start = 0; start < 600; start++)
+                wrong += starved_from(starved_said, two, 2, 1, &how, start, scratch, &askings) != 0;
+        }
+        memset(&how, 0, sizeof how);
+        how.format  = IMGPIX_IMAGE_WEBP;
+        how.meta    = &beside;
+        how.fitting = 1;
+        for (start = 200; scratch && start < 262; start++)
+            wrong += starved_from(starved_said, two, 2, 1, &how, start, scratch, &askings) != 0;
+        snprintf(said, sizeof said, "two pixels that say a little of everything, written as each of four kinds from each of many beginnings: memory ran out at each of "
+                 "%d askings, and each time what was there before was all that was there", askings);
+        check(scratch && wrong == 0 && askings > 10000, said);
+        check(held == 0 && unwiped == 0 && asked_more == 0, "nothing is still held, and every block that came back had been wiped");
+        /* A writer that is handed nowhere to write says so, whatever it
+         * was to say. */
+        check(imgpix_webp_write_meta(two, 2, 1, &beside, NULL) == IMGPIX_E_ARGUMENT && imgpix_webp_write_meta(two, 2, 1, NULL, NULL) == IMGPIX_E_ARGUMENT
+              && imgpix_png_write_meta(two, 2, 1, &beside, NULL) == IMGPIX_E_ARGUMENT && imgpix_gif_write_meta(two, 2, 1, &beside, NULL) == IMGPIX_E_ARGUMENT,
+              "a WebP, a PNG and a GIF that are to say something and have nowhere to be written are the caller's mistake");
+        free(scratch);
+        fail_after = -1;
+        asked = asked_more = freed = held = unwiped = 0;
+    }
+
+    /* The pixels and what is said beside them, asked for with a NULL. */
+    {
+        imgpix_pixels p;
+
+        spoiled(&p);
+        check(imgpix_pixels_decode_meta(block, sizeof block, IMGPIX_PIXELS_MOST, &p, NULL) == IMGPIX_E_ARGUMENT,
+              "pixels asked for with what is said beside them, and nowhere to put that, are the caller's mistake");
+        memset(&m, 0x5A, sizeof m);
+        spoiled(&p);
+        check(imgpix_pixels_file_meta(NULL, IMGPIX_PIXELS_MOST, &p, &m) == IMGPIX_E_ARGUMENT && cleared(&p) && says_nothing(&m),
+              "and so is a file with no name, which leaves nothing in either");
+        check(imgpix_pixels_file_meta("t/data/meta/png-all.png", IMGPIX_PIXELS_MOST, NULL, &m) == IMGPIX_E_ARGUMENT
+              && imgpix_pixels_file_meta("t/data/meta/png-all.png", IMGPIX_PIXELS_MOST, &p, NULL) == IMGPIX_E_ARGUMENT,
+              "and a file with nowhere for its pixels, or nowhere for what it says");
+    }
+
+    /* What the engine refuses whatever the file. */
+    memset(&m, 0x5A, sizeof m);
+    check(imgpix_meta_read(NULL, 4, &m) == IMGPIX_E_ARGUMENT && says_nothing(&m), "no bytes to read are the caller's mistake, and leave nothing");
+    check(imgpix_meta_read(block, sizeof block, NULL) == IMGPIX_E_ARGUMENT, "and so is nowhere to put what is found");
+    memset(&m, 0x5A, sizeof m);
+    check(imgpix_meta_read(block, sizeof block, &m) == IMGPIX_E_IMAGE && says_nothing(&m), "bytes that begin as none of the five kinds are no file of a picture");
+    memset(&m, 0x5A, sizeof m);
+    check(imgpix_meta_file(NULL, &m) == IMGPIX_E_ARGUMENT && says_nothing(&m) && imgpix_meta_file("t/data/meta/manifest.txt", NULL) == IMGPIX_E_ARGUMENT,
+          "a file with no name, or with nowhere to put what it says, is refused");
+    errno = 0;
+    check(imgpix_meta_file("t/data/meta/no-such-file", &m) == IMGPIX_E_FILE && errno == ENOENT && says_nothing(&m),
+          "a file that is not there cannot be read, and the system's reason is kept");
+    imgpix_meta_free(NULL);
+    check(imgpix_meta_unfit(IMGPIX_IMAGE_BMP, NULL, NULL, NULL) == IMGPIX_FITS && imgpix_meta_fit(IMGPIX_IMAGE_BMP, NULL, IMGPIX_META_EXIF, 0) == IMGPIX_FITS
+          && !imgpix_meta_coloured(IMGPIX_IMAGE_PNG, NULL), "nothing to say fits every kind, and is no profile");
+
+    /* An Exif block: read, turned in place, and read again. */
+    check(imgpix_exif_read(block, sizeof block, &read) == IMGPIX_OK && read.orientation == 6 && read.iso == 0 && read.make[1] == 0,
+          "the least Exif block that says how a picture is turned says 6, and nothing else");
+    memcpy(turned, block, sizeof block);
+    check(imgpix_exif_turn(turned, sizeof turned, 3, &found) == IMGPIX_OK && found == 1 && turned[18] == 3
+          && imgpix_exif_read(turned, sizeof turned, &read) == IMGPIX_OK && read.orientation == 3, "turned to 3 in place, it says 3");
+    turned[18] = 6;
+    check(memcmp(turned, block, sizeof block) == 0, "and one byte of it was written");
+    found = 7;
+    check(imgpix_exif_turn(turned, sizeof turned, 9, &found) == IMGPIX_E_ARGUMENT && found == 0 && imgpix_exif_turn(NULL, 8, 1, &found) == IMGPIX_E_ARGUMENT
+          && imgpix_exif_turn(turned, sizeof turned, 1, NULL) == IMGPIX_E_ARGUMENT, "a way that is none, no block and nowhere to say what was found are each refused");
+    memset(&read, 0x5A, sizeof read);
+    check(imgpix_exif_read(turned, 7, &read) == IMGPIX_E_IMAGE && read.orientation == 0 && read.lens[1] == 0 && imgpix_exif_read(NULL, 8, &read) == IMGPIX_E_ARGUMENT
+          && imgpix_exif_read(turned, sizeof turned, NULL) == IMGPIX_E_ARGUMENT, "seven bytes are no block and leave noughts, and a NULL is refused");
+    check(asked == 0 || held == 0, "none of which holds any memory");
+
+    imgpix_set_allocator(NULL);
+    fail_after = -1;
+    asked = asked_more = freed = held = unwiped = 0;
+}
+
 int main(void)
 {
 #if !defined(_WIN32)
@@ -6181,6 +6607,7 @@ int main(void)
     stopped_checks();
     direct_checks();
     abi_write_checks();
+    meta_checks();
 
     printf("1..%d\n", ran);
     return failed ? 1 : 0;

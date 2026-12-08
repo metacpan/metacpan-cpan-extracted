@@ -599,6 +599,35 @@ int piclock_portable_entry(piclock_portable *p, const piclock_tree_entry *entry)
     return p->code;
 }
 
+int piclock_portable_file(const uint8_t *name, size_t name_len, int64_t seconds,
+                          piclock_portable_note note, void *ctx)
+{
+    static const uint8_t none[1] = { 0 };
+    uint8_t *folded = NULL;
+    size_t folded_len = 0;
+    int is_text, why;
+
+    if (!note || (name_len && !name))
+        return PICLOCK_E_ARGUMENT;
+    if (!name_len)
+        name = none;
+    if (name_len) {
+        is_text = piclock_name_folded(name, name_len, &folded, &folded_len);
+        if (is_text < 0)
+            return PICLOCK_E_MEMORY;
+        piclock_wipe(folded, folded_len);
+        piclock_free(folded);
+        if (!is_text)
+            note(ctx, PICLOCK_PORTABLE_BYTES, name, name_len, NULL, 0);
+        why = piclock_name_windows(name, name_len);
+        if (why)
+            note(ctx, why, name, name_len, NULL, 0);
+    }
+    if (!piclock_time_small(seconds))
+        note(ctx, PICLOCK_PORTABLE_TIME, name, name_len, NULL, 0);
+    return PICLOCK_OK;
+}
+
 int piclock_portable_end(piclock_portable *p, uint64_t *told)
 {
     if (!p)

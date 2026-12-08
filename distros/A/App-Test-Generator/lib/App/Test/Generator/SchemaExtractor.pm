@@ -84,11 +84,11 @@ App::Test::Generator::SchemaExtractor - Extract test schemas from Perl modules
 
 =head1 VERSION
 
-Version 0.52
+Version 0.53
 
 =cut
 
-our $VERSION = '0.52';
+our $VERSION = '0.53';
 
 =head1 SYNOPSIS
 
@@ -1746,13 +1746,14 @@ sub extract_all {
 			# outside it is expected to die.  parse_zone's UTC, local and
 			# offset alternatives are three such patterns.
 			my @accepted;
+			my @partial;
 			my @subjects = (
 				qr/\$$p\b/,
 				qr/\$args\{\s*['"]?$p['"]?\s*\}/,
 			);
 			foreach my $subject (@subjects) {
-				while($body =~ /$subject\s*=~\s*\/([^\/\n]+)\//g) {
-					my $pattern = $1;
+				while($body =~ /$subject\s*=~\s*\/([^\/\n]+)\/([a-z]*)/g) {
+					my ($pattern, $flags) = ($1, $2);
 					my $at = $-[0];
 					my $from = rindex($body, ';', $at);
 					$from = 0 if($from < 0);
@@ -1775,9 +1776,17 @@ sub extract_all {
 							my $block = substr($body, $brace,
 								(($close >= 0) ? $close - $brace : 400));
 							$accepts = ($block =~ /\breturn\b/) ? 1 : 0;
+							# parse_zone's offset block still croaks on +99:00,
+							# so a value matching that pattern may yet die and
+							# cannot be generated as valid.
+							$accepts = 'partial' if($accepts && $block =~ /\b(?:croak|die|confess)\b/);
 						}
 					}
 					next unless($accepts);
+					if($accepts eq 'partial') {
+						push @partial, $pattern;
+						next;
+					}
 					# A pattern in a croak's own condition names a rejected
 					# value, not an accepted one.
 					next if($prefix =~ /\b(?:croak|die|confess)\b[^;]*\bif\b/);
@@ -1785,6 +1794,7 @@ sub extract_all {
 						$self->_log("  CODE: $param_name matches '$pattern', which depends on run-time variables; not recorded");
 						next;
 					}
+					$pattern = "(?i:$pattern)" if($flags =~ /i/);
 					push @accepted, $pattern;
 				}
 			}
@@ -1796,12 +1806,24 @@ sub extract_all {
 				last;
 			}
 
+			# Only a match that is the croak's own condition guards the value:
+			# compile_pattern's `while ($pattern =~ /.../g)` scans for group
+			# names after the checks and accepts anything.
 			my $pattern;
-			if($body =~ /\$args\{\s*['"]?$p['"]?\s*\}\s*=~\s*\/([^\/\n]+)\//) {
-				$pattern = $1;
-			} elsif($body =~ /\$$p\b\s*=~\s*\/([^\/\n]+)\//) {
-				$pattern = $1;
+			_next_subject: foreach my $subject (@subjects) {
+				while($body =~ /$subject\s*=~\s*\/([^\/\n]+)\/([a-z]*)/g) {
+					my ($candidate, $flags, $at) = ($1, $2, $-[0]);
+					my $from = 0;
+					for my $separator (';', '{', '}') {
+						my $i = rindex($body, $separator, $at);
+						$from = $i if($i > $from);
+					}
+					next unless(substr($body, $from, $at - $from) =~ /\b(?:croak|die|confess)\b[^;]*\bunless\s*\(?\s*\z/);
+					$pattern = ($flags =~ /i/) ? "(?i:$candidate)" : $candidate;
+					last _next_subject;
+				}
 			}
+			$self->_log("  CODE: $param_name is checked further after matching '$_'; not recorded") for @partial;
 			if(@accepted && $croaks_about_param) {
 				my %seen;
 				@accepted = grep { !$seen{$_}++ } @accepted;
@@ -1809,7 +1831,7 @@ sub extract_all {
 					? $accepted[0]
 					: join('|', map { "(?:$_)" } @accepted);
 				$spec->{_source} = SOURCE_VALIDATOR;
-			} elsif(defined($pattern) && _pattern_is_self_contained($pattern)
+			} elsif(!@partial && defined($pattern) && _pattern_is_self_contained($pattern)
 				&& ($body =~ /\bcroak\b[^;\n]*(?:not a valid|invalid)/i)) {
 				$spec->{matches} = $pattern;
 				$spec->{_source} = SOURCE_VALIDATOR;
@@ -5185,11 +5207,14 @@ sub _apply_pod_input_table {
 			$p->{optional} = 0;
 		}
 
-		# `one or more` is a size floor, not a spelling: an empty list is
-		# the documented error, so say so rather than letting the harness
-		# treat [] as a legal value.
-		if(defined($type) && $type eq 'arrayref' && $spec =~ /\b(?:one\s+or\s+more|non-empty)\b/i) {
+		# `one or more` and `at least one` state the same size floor: an
+		# empty list is the documented error, so say so rather than letting
+		# the harness treat [] as a legal value.  A list that must hold at
+		# least one element cannot be left out either, so it is required
+		# unless the row itself says optional.
+		if(defined($type) && $type eq 'arrayref' && $spec =~ /\b(?:one\s+or\s+more|at\s+least\s+one|non-empty)\b/i) {
 			$p->{min} = 1;
+			$p->{optional} = 0 unless defined $p->{optional};
 		}
 
 		# "a readable .json file" is a precondition on the path: the harness
@@ -7508,6 +7533,24 @@ sub _extract_error_constraints {
 			$constraint = '== 0';
 		}
 
+		# Only a guard that is exactly one comparison enforces a bound;
+		# an operand of a compound condition does not.
+		if($condition =~ /^\s*\$$param\s*(<=|<|>=|>)\s*(-?\d+)\s*$/) {
+			my ($op, $num) = ($1, $2);
+
+			$$p->{optional} = 0;
+			if($op eq '<=') {
+				$$p->{min} = $num + 1;
+			} elsif($op eq '<') {
+				$$p->{min} = $num;
+			} elsif($op eq '>=') {
+				$$p->{max} = $num - 1;
+			} else {
+				$$p->{max} = $num;
+			}
+			$self->_log("  ERROR: $param normalized constraint from '$op $num'");
+		}
+
 		# Store results
 		push @{ $$p->{_invalid} }, $constraint if $constraint;
 		push @{ $$p->{_errors}  }, $message if defined $message;
@@ -7518,25 +7561,6 @@ sub _extract_error_constraints {
 		);
 	}
 
-	# Numeric comparison with literal
-	if ($code =~ /\b\Q$param\E\s*(<=|<|>=|>)\s*(-?\d+)/) {
-		my ($op, $num) = ($1, $2);
-
-		# Mark required
-		$$p->{optional} = 0;
-
-		if ($op eq '<=') {
-			$$p->{min} = $num + 1;
-		} elsif ($op eq '<') {
-			$$p->{min} = $num;
-		} elsif ($op eq '>=') {
-			$$p->{max} = $num - 1;
-		} elsif ($op eq '>') {
-			$$p->{max} = $num;
-		}
-
-		$self->_log("  ERROR: $param normalized constraint from '$op $num'");
-	}
 }
 
 # --------------------------------------------------
@@ -8414,6 +8438,25 @@ sub _record_length_constraint {
 	}
 }
 
+# Whether the comparison at [$start, $end) shares its statement with an
+# && or || operator.  A comparison that is only one operand of a compound
+# condition enforces no bound of its own: the negative-month fix-up
+# `$carry-- if $mon % 12 && $mon < 0` adjusts a month, it does not say the
+# month is at most -1.
+sub _comparison_is_compound {
+	my ($code, $start, $end) = @_;
+
+	my $before = substr($code, 0, $start);
+	my $from = 0;
+	for my $separator (';', '{', '}') {
+		my $at = rindex($before, $separator);
+		$from = $at if $at > $from;
+	}
+	my ($tail) = substr($code, $end) =~ /\A([^;{}]*)/;
+
+	return (substr($code, $from, $end - $from) . ($tail // '')) =~ /&&|\|\||\s(?:and|or)\s/ ? 1 : 0;
+}
+
 # Return ($op, $value) when a guard condition is exactly one length
 # comparison, or an empty list when the comparison is only one operand of a
 # compound condition.  A compound condition enforces no bound of its own:
@@ -8566,21 +8609,24 @@ sub _analyze_parameter_constraints {
 		$self->_log("  CODE: $param length constraint from $guard block: $op $rhs");
 	}
 
-	# Numeric range checks (only if NOT part of error guard)
-	if (
-		!$guarded
-		&& $code =~ /\$$param\s*([<>]=?)\s*([+-]?(?:\d+\.?\d*|\.\d+))/
-	) {
-		my ($op, $val) = ($1, $2);
-		$p->{type} ||= looks_like_number($val) ? 'number' : 'integer';
+	# Numeric range checks (only if NOT part of error guard).  A comparison
+	# that is one operand of a compound condition is skipped for the same
+	# reason a compound length guard is: it names a case the code
+	# distinguishes, not a bound it enforces.
+	if(!$guarded) {
+		while ($code =~ /\$$param\s*([<>]=?)\s*([+-]?(?:\d+\.?\d*|\.\d+))/g) {
+			my ($op, $val) = ($1, $2);
+			next if _comparison_is_compound($code, $-[0], $+[0]);
+			$p->{type} ||= looks_like_number($val) ? 'number' : 'integer';
 
-		if ($op eq '<' || $op eq '<=') {
-			# Only set max if it tightens the range
-			my $max = ($op eq '<') ? $val - 1 : $val;
-			$p->{max} = $max if !defined($p->{max}) || $max < $p->{max};
-		} elsif ($op eq '>' || $op eq '>=') {
-			my $min = ($op eq '>') ? $val + 1 : $val;
-			$p->{min} = $min if !defined($p->{min}) || $min > $p->{min};
+			if ($op eq '<' || $op eq '<=') {
+				# Only set max if it tightens the range
+				my $max = ($op eq '<') ? $val - 1 : $val;
+				$p->{max} = $max if !defined($p->{max}) || $max < $p->{max};
+			} elsif ($op eq '>' || $op eq '>=') {
+				my $min = ($op eq '>') ? $val + 1 : $val;
+				$p->{min} = $min if !defined($p->{min}) || $min > $p->{min};
+			}
 		}
 	}
 

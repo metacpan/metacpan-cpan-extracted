@@ -18,7 +18,7 @@ use Image::Pixels qw(decode encode);
 
 plan skip_all => 'this perl loads no extension at run time' unless $Config{usedl};
 plan skip_all => 'there is no make to build with' unless $Config{make};
-plan skip_all => 'ExtUtils::Depends is not here' unless eval { require ExtUtils::Depends; 1 };
+plan skip_all => 'ExtUtils::Configure is not here' unless eval { require ExtUtils::Configure; 1 };
 
 sub slurp {
     my ($path) = @_;
@@ -61,9 +61,10 @@ my @blocks;
 my ($makefile) = grep { /WriteMakefile/ } @blocks;
 my ($xs)       = grep { /^MODULE = My::Module/m } @blocks;
 ok(defined $makefile && defined $xs, 'which shows a Makefile.PL and the whole of a Module.xs') or BAIL_OUT('they are not there');
-like($makefile, qr/ExtUtils::Depends->new\('My::Module', 'Image::Pixels'\)/, 'the Makefile.PL names this module to ExtUtils::Depends and nothing else of it');
+like($makefile, qr/^use ExtUtils::Configure;$/m, 'the Makefile.PL is written through ExtUtils::Configure');
+like($makefile, qr/uses\s*=>\s*\{\s*'Image::Pixels'\s*=>/, 'and names this module to it and nothing else of it');
 my @asked = $makefile =~ /'Image::Pixels'\s*=>\s*'([\d.]+)'/g;
-is(scalar @asked, 2, 'and asks for a version of it twice, to configure and to run');
+is(scalar @asked, 1, 'asking for a version of it once, which is asked for both to configure and to run');
 is_deeply([ grep { !eval { Image::Pixels->VERSION($_); 1 } } @asked ], [], 'which this version is, or is after');
 like($xs, qr/^#include "imgpix_abi\.h"$/m, 'the Module.xs includes the one header that is installed');
 unlike($xs, qr/imgpix\//, 'and none that is not');
@@ -82,6 +83,14 @@ our $VERSION = '0.01';
 require XSLoader;
 XSLoader::load('My::Module', $VERSION);
 1;
+
+__END__
+
+=head1 NAME
+
+My::Module - counts the clear pixels of a picture
+
+=cut
 MODULE
 
 my $log = '';
@@ -96,7 +105,7 @@ my $log = '';
     $log .= `"$Config{make}" 2>&1` if $? == 0;
     my $status = $?;
     chdir $back or die "cannot return to $back: $!";
-    is($status, 0, 'the two of them configure and build, beside a module file that does no more than load what is built') or do {
+    is($status, 0, 'the two of them configure and build, beside a module file that does no more than load what is built and say its name') or do {
         diag($log);
         done_testing;
         exit;

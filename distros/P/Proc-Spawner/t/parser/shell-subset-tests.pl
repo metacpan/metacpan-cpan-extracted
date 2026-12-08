@@ -201,7 +201,7 @@ rej if  OWN:177  if exec a; then b; fi
 ok  if  OWN:178  "if" a; echo if fi
 ok  while  OWN:179  while a; do b; continue; break 1; done <f
 ok  while  OWN:180  until a; do while b; do break 2; done; done
-rej while  OWN:181  while a; do break 2; done
+ok  while  OWN:181  while a; do break 2; done
 rej while  OWN:182  while a; do b | break; done
 rej while  OWN:183  while a; do (break); done
 rej while  OWN:184  while a; do exec b; done

@@ -1,5 +1,7 @@
 use v5.36;
 use ExtUtils::MakeMaker;
+die "PXDE requires Linux\n" unless $^O eq 'linux';
+require './lib/PXDE.pm';
 
 WriteMakefile(
     NAME             => 'PXDE',
@@ -8,7 +10,8 @@ WriteMakefile(
     AUTHOR           => 'Joshua S. Day',
     LICENSE          => 'mit',
     MIN_PERL_VERSION => '5.036',
-    PREREQ_PM        => {},
+    PREREQ_PM        => PXDE->requirements,
+    EXE_FILES        => ['bin/pxde'],
     TEST_REQUIRES    => {
         'Test::More' => 0,
     },

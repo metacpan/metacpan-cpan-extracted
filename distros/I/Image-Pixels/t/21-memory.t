@@ -27,14 +27,23 @@ sub slurp {
 
 my $too_many = qr/\Amore pixels than were allowed, or no memory for them at /;
 
+# A picture as one string, whatever is in it: a hash by its names in their
+# order, a list by its things in theirs, and bytes as they are spelt in hex.
+sub flat {
+    my ($thing) = @_;
+    return 'undef' unless defined $thing;
+    return '[' . join(',', map { flat($_) } @$thing) . ']' if ref $thing eq 'ARRAY';
+    return '{' . join(',', map { "$_=" . flat($thing->{$_}) } sort keys %$thing) . '}' if ref $thing eq 'HASH';
+    return unpack 'H*', $thing;
+}
+
 # What a call gives as one string: the picture, undef, or the words it
 # croaked with.
 sub said {
     my ($code, @given) = @_;
     my $got;
     return $@ unless eval { $got = $code->(@given); 1 };
-    return 'undef' unless defined $got;
-    return join ' ', map { "$_=" . unpack 'H*', $got->{$_} } sort keys %$got;
+    return flat($got);
 }
 
 my @pictures;
@@ -101,7 +110,8 @@ cmp_ok($asked{$_} // 0, '>', 0, "a $_ asks for memory: $asked{$_} times over all
 # grows by being asked for again, larger. One picture of each kind, and then
 # a file too long for the first piece and for the second: a JPEG with five
 # comments of the longest there can be put in before its picture, which
-# changes no pixel of it.
+# changes no pixel of it. The comments are things the file says, and are
+# read with the picture, so they are room that is asked for as well.
 {
     my $scratch = File::Temp::tempdir(CLEANUP => 1);
     my %first;
@@ -117,7 +127,7 @@ cmp_ok($asked{$_} // 0, '>', 0, "a $_ asks for memory: $asked{$_} times over all
 
     my $before = $tried;
     for my $case ((map { [ $first{$_}{name}, "$dir/$first{$_}{name}", $first{$_}{bytes} ] } sort keys %first),
-                  [ 'the long JPEG', "$scratch/long.jpg", $plain->{bytes} ]) {
+                  [ 'the long JPEG', "$scratch/long.jpg", $long ]) {
         my ($name, $path, $bytes) = @$case;
         my $from_bytes = said(\&decode, $bytes);
         Image::Pixels::_allocator_hook(-1);

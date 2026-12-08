@@ -2,7 +2,7 @@
 
 # licensed under Artistic License 2.0 (see LICENSE file)
 
-# ABSTRACT: format independent identifier object
+# ABSTRACT: interface for objects that allow storage of user data
 
 
 package Data::Identifier::Interface::Userdata;
@@ -13,7 +13,7 @@ use warnings;
 
 use Carp;
 
-our $VERSION = v0.39.03;
+our $VERSION = v0.39.04;
 
 my %_package_storage;
 
@@ -52,11 +52,11 @@ __END__
 
 =head1 NAME
 
-Data::Identifier::Interface::Userdata - format independent identifier object
+Data::Identifier::Interface::Userdata - interface for objects that allow storage of user data
 
 =head1 VERSION
 
-version v0.39.03
+version v0.39.04
 
 =head1 SYNOPSIS
 

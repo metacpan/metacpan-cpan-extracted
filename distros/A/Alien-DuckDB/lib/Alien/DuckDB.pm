@@ -5,7 +5,7 @@ use warnings;
 use parent qw( Alien::Base );
 use 5.008004;
 
-our $VERSION = '0.041';
+our $VERSION = '0.042';
 
 sub Inline {
   my ($class, $lang) = @_;
@@ -27,7 +27,7 @@ Alien::DuckDB - Find or build the DuckDB C library for Perl
 
 =head1 VERSION
 
-Version 0.041
+Version 0.042
 
 =head1 SYNOPSIS
 

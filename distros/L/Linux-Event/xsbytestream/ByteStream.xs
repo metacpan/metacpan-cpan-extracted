@@ -255,6 +255,8 @@ _new_validated(CLASS, object, read_fd, write_fd, descriptor_obj, input_cb = &PL_
   PREINIT:
     les_xsstate_t *st;
     les_descriptor_t *descriptor;
+    int socket_type;
+    socklen_t socket_type_len = sizeof(socket_type);
   CODE:
     if (read_fd < 0 && write_fd < 0)
         croak("ordered-byte state requires a read or write fd");
@@ -266,6 +268,10 @@ _new_validated(CLASS, object, read_fd, write_fd, descriptor_obj, input_cb = &PL_
     st->write_fd = write_fd;
     st->plain_transport.read_fd = read_fd;
     st->plain_transport.write_fd = write_fd;
+    /* The descriptor remains owned by this state until close/detach. */
+    st->plain_transport.write_is_socket = write_fd >= 0
+        && getsockopt(write_fd, SOL_SOCKET, SO_TYPE,
+            &socket_type, &socket_type_len) == 0;
     st->transport_ops = &les_plain_transport_ops;
     st->transport_context = &st->plain_transport;
     st->descriptor = descriptor;

@@ -28,7 +28,7 @@ L<UV::Handle|SPVM::UV::Handle>
 
 =head2 poll_cb
 
-C<has poll_cb : rw L<UV::Callback::Poll|SPVM::UV::Callback::Poll>;>
+C<has poll_cb : ro L<UV::Callback::Poll|SPVM::UV::Callback::Poll>;>
 
 The callback called when file descriptor events occur.
 

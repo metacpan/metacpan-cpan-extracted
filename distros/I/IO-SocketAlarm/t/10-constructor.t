@@ -2,7 +2,7 @@ use Test2::V0;
 use Socket ':all';
 use POSIX ':signal_h';
 use File::Temp;
-use IO::SocketAlarm;
+use IO::SocketAlarm qw( :events );
 
 my @tests= (
    {  spec   => [],
@@ -29,6 +29,11 @@ my @tests= (
    {  spec   => [ [ kill => 10, 19000 ] ],
       desc   => [ "kill sig=10 pid=19000" ],
    },
+   # PID given as a string, such as one read from a pid file
+   {  spec   => [ [ kill => 10, "19000" ] ],
+      result => [ [ kill => 10, 19000 ] ],
+      desc   => [ "kill sig=10 pid=19000" ],
+   },
    {  spec   => [ [ close => 0 ] ],
       desc   => [ 'close 0' ],
    },
@@ -38,6 +43,12 @@ my @tests= (
    },
    {  spec   => [ [ close => pack_sockaddr_in(42, inet_aton('127.0.0.1')) ] ],
       desc   => [ 'close peername inet 127.0.0.1:42' ],
+   },
+   {  spec   => [ [ close => pack_sockaddr_in6(42, inet_pton(AF_INET6, '::1')) ] ],
+      desc   => [ 'close peername inet6 [::1]:42' ],
+   },
+   {  spec   => [ [ close => pack_sockaddr_un('/tmp/example.sock') ] ],
+      desc   => [ 'close peername unix /tmp/example.sock' ],
    },
    {  spec   => [ [ shut_r => 0 ] ],
       desc   => [ 'shutdown SHUT_RD 0' ],
@@ -79,5 +90,43 @@ for my $test (@tests) {
    }, $name );
    is( $sa->stringify, $expected_desc, "$name description" );
 }
+
+subtest initial_state => sub {
+   my $sa= IO::SocketAlarm->new(socket => $s);
+   is( $sa->cur_action, -1, 'cur_action is -1 before start' );
+   ok( !$sa->triggered, 'not triggered before start' );
+   ok( !$sa->finished, 'not finished before start' );
+   ok( !$sa->cancel, 'cancel returns false when not started' );
+};
+
+subtest event_mask => sub {
+   is( [ map $_+0, EVENT_SHUT, EVENT_EOF, EVENT_IN, EVENT_PRI, EVENT_CLOSE ], [ 1, 2, 8, 16, 4 ],
+      'event constants are exported' );
+   my @tests= (
+      [ EVENT_SHUT,                                           ' SHUT' ],
+      [ EVENT_EOF,                                            ' EOF' ],
+      [ EVENT_IN|EVENT_PRI,                                   ' IN PRI' ],
+      [ EVENT_SHUT|EVENT_EOF|EVENT_IN|EVENT_PRI|EVENT_CLOSE,  ' SHUT EOF IN PRI CLOSE' ],
+   );
+   for (@tests) {
+      my ($mask, $desc)= @$_;
+      my $sa= IO::SocketAlarm->new(socket => $s, events => $mask);
+      is( $sa->events, $mask+0, "events $mask" );
+      like( $sa->stringify, qr/^event mask:\Q$desc\E$/m, "stringify shows$desc" );
+   }
+};
+
+subtest invalid_object => sub {
+   my $obj= bless {}, 'IO::SocketAlarm';
+   like( dies { $obj->start }, qr/socketalarm/, 'error message for uninitialized object' );
+};
+
+subtest tied_actions => sub {
+   require Tie::Array;
+   tie my @actions, 'Tie::StdArray';
+   @actions= ( [ sleep => 1 ], [ close => 0 ] );
+   my $sa= IO::SocketAlarm->new(socket => $s, actions => \@actions);
+   is( $sa->actions, [ [ sleep => 1 ], [ close => 0 ] ], 'actions from tied array' );
+};
 
 done_testing;

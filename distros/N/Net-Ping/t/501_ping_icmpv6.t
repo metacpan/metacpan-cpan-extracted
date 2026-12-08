@@ -20,7 +20,9 @@ BEGIN {
 
 my $is_devel = $ENV{PERL_CORE} || -d ".git" ? 1 : 0;
 $ENV{TEST_PING6_HOST} = "::1" if $ENV{NO_NETWORK_TESTING};
-if (!Net::Ping::_isroot()) {
+# Linux ping sockets need no root.
+my $icmp_ok = eval { Net::Ping->new("icmpv6"); 1 };
+if (!$icmp_ok and !Net::Ping::_isroot()) {
     my $file = __FILE__;
     my $lib = $ENV{PERL_CORE} ? '-I../../lib' : '-Mblib';
     # -n prevents from asking for a password. rather fail then
@@ -45,8 +47,7 @@ if (!Net::Ping::_isroot()) {
 
 
 SKIP: {
-  skip "icmpv6 ping requires root privileges.", 1
-    if !Net::Ping::_isroot() or $^O eq 'MSWin32';
+  skip "icmpv6 ping requires root privileges.", 1 if $^O eq 'MSWin32';
   my $p;
   eval { $p = new Net::Ping "icmpv6"; };
   if ($@) {

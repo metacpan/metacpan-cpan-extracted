@@ -12,13 +12,13 @@ class UV::Handle::Stream extends UV::Handle {
   use UV::Resource::UV;
   
   # Fields
-  has read_cb : rw UV::Callback::Read;
+  has read_cb : ro UV::Callback::Read;
   
-  has read_buffer : rw mutable string;
+  has read_buffer : ro mutable string;
   
-  has read_buffer_length : rw int;
+  has read_buffer_length : ro int;
   
-  has read_buffer_offset : rw int;
+  has read_buffer_offset : ro int;
   
   # Instance Methods
   native method read_start : void ($buffer : mutable string, $buffer_length : int, $cb : UV::Callback::Read, $buffer_offset : int = 0);

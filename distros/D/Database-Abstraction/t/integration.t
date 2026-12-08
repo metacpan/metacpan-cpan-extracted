@@ -1713,7 +1713,8 @@ SKIP: {
 # backends.  This section verifies the full integration contract:
 #   - Returns { dbh, table } for live SQLite connections.
 #   - Returns undef for slurp, BerkeleyDB, and Deep backends.
-#   - The returned dbh is the same handle used for queries (same prepare-cache).
+#   - The returned dbh is the same handle used for queries (same prepare-cache),
+#     and is shared with other objects open on the same DSN.
 #   - The table name matches the class-derived name (or 'table' override).
 # ---------------------------------------------------------------------------
 
@@ -1814,7 +1815,7 @@ SKIP: {
 			'U9: table override reflected in dbi_source() table field');
 	}
 
-	# U10 — Multi-instance: two SQLite objects have independent dbh handles
+	# U10 — Multi-instance: two SQLite objects on one DSN share a dbh handle
 	{
 		my $db_x = Database::integ_u->new(dsn => $u_dsn);
 		my $db_y = Database::integ_u->new(dsn => $u_dsn);
@@ -1822,8 +1823,8 @@ SKIP: {
 		$db_y->count();
 		my $src_x = $db_x->dbi_source();
 		my $src_y = $db_y->dbi_source();
-		isnt($src_x->{'dbh'}, $src_y->{'dbh'},
-			'U10: two SQLite objects have independent (non-shared) dbh handles');
+		is($src_x->{'dbh'}, $src_y->{'dbh'},
+			'U10: two SQLite objects on one DSN share a dbh handle');
 	}
 
 	# U11 — dbi_source() returns undef before _open (no DBI handle yet)

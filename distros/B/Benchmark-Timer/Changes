@@ -1,0 +1,142 @@
+Revision history for Benchmark-Timer
+
+0.7300  2026-12-07
+  - Add a "measure" option: measure => 'cpu' times the CPU used by the
+    process and its children instead of wall time, for steadier numbers on
+    a busy machine
+  - Add a "trim" option that averages with a trimmed mean, so a few slow
+    outliers no longer inflate the error and keep need_more_samples() asking
+    for more trials
+  - Add any_need_more_samples(), for loops that alternate trials of several
+    tags
+  - Add a "batch_size" option for timing code that runs several times per
+    trial; results are per run of the code
+  - Warn when the trials of a tag are only a few ticks of the clock long,
+    since rounding then distorts the results, and suggest batch_size
+  - need_more_samples() no longer divides by zero when every trial took no
+    measurable time
+  - Document that stop() returns seconds, not milliseconds
+
+0.7200  2026-12-06
+  - Fix minimum perl version
+  - Switch the build from Module::Install to plain ExtUtils::MakeMaker
+  - Report bugs on GitHub Issues instead of RT
+  - Move the POD, POD coverage and Perl::Critic checks to author tests in
+    xt/author, and drop the compile test, so users no longer need Test::Compile
+  - Add GitHub Actions CI for Linux (perl 5.8 to latest), macOS and Windows
+  - Require perl 5.8.1, enable warnings, and use a plain $VERSION and "our"
+  - Rename CHANGES to Changes in the standard format, with an author test to
+    keep it that way
+  - Release from CI: pushing a version tag tests, builds and, after approval,
+    uploads to CPAN
+  - Convert the README to Markdown (README.md) and refresh the install
+    instructions and links
+
+0.7112  2018-07-12
+  - Fix Makefile.PL warning
+  - Fix deleting of inc during release process
+  - Better fix for AutomatedTester warning
+
+0.7111  2018-07-09
+  - Update META.yml
+
+0.7110  2018-07-07
+  - Trying once again to fix the compile test on windows
+
+0.7109  2018-07-07
+  - Add missing URI::Escape dependency
+  - Check in standard tests, including one that skips the compile check on Windows
+
+0.7108  2018-07-03
+  - Add standard tests
+  - Fix compatibility issue with newer versions of perl, which remove "." from
+    @INC. https://rt.cpan.org/Ticket/Display.html?id=121015
+  - Fix no_index declaration for delta.pl.
+    https://rt.cpan.org/Ticket/Display.html?id=112477
+
+0.7107  2015-05-02
+  - Prevent CPAN from indexing private-lib
+
+0.7106  2015-04-20
+  - Clarify licensing terms
+  - Move verbose testing to a private module, and implement it in a way that
+    doesn't require editing the Makefile after it is generated.
+
+0.7105  2015-04-12
+  - Make basic.t 'Nonzero single result' test reliable
+    http://www.cpantesters.org/cpan/report/abcfc65a-de71-11e4-a1d1-8536eb4f9f07
+  - Enable verbose testing for CPAN-testers
+  - Consolidate issue tracking at rt.cpan.org
+
+0.7104  2015-04-04
+  - Bundle Module::AutoInstall to prevent breaks when people don't have it
+    installed already. Thanks to Andreas Koenig <andk@cpan.org> for the report,
+    and Paul Howarth <paul@city-fan.org> for giving me a kick in the pants to
+    fix it. https://rt.cpan.org/Ticket/Display.html?id=65673
+
+0.7103  2015-03-22
+  - Moved code to github
+  - Added POD test
+
+0.7102  2009-08-09
+  - Updated to the latest version of Module::Install
+
+0.7101  2008-07-14
+  - Updated to the latest version of Module::Install
+  - Removed auto-install for better compatibility with CPAN and others
+  - Reformatted POD in module code
+  - Moved hosting to Google Code
+
+0.7100  2004-12-21
+  - Fixed version numbers, which were incompatible with some modules. (Thanks to
+    Tassilo von Parseval <tassilo.von.parseval@rwth-aachen.de> for the bug
+    report)
+  - Removed custom installation prompts
+
+0.7.0  2004-10-21
+  - Renamed get_report to report, and added reports method. (Thanks to Aaron
+    Wodrich <wodrich@gmail.com> for providing the impetus for the change.)
+  - Clarified the documentation
+
+0.6.2  Unknown Release Date
+  - Switched to Test::More for better test reporting
+
+0.6.1  2004-09-16
+  - Modified Makefile.PL to use Module::Install::CustomInstallationPath
+  - Changed version numbering
+  - Fixed broken dependency specification in Makefile.PL
+
+0.6  2004-09-02
+  - Maintenance of the module transferred to David Coppit <david@coppit.org>
+  - License changed to GNU GPL.
+  - Improved reporting to support multiple tags
+  - Added statistical sampling, allowing the user to time code until a certain
+    confidence level is reached. (Added error() and confidence() to support this
+    functionality)
+
+0.5  2001-04-20
+  - Added functionality to skip trials when doing repeated trials
+    via a "skip" constructor parameter, plus tests for this.
+  - Consistently use croak() and carp() instead of die() and warn().
+  - Added error tests to test that error conditions are properly met.
+  - Renamed Benchmark::Timer object to $t in the test cases to make
+    them more conventional.
+
+0.4  2001-03-29
+  - Changed internal method representation to an array instead of a
+    hash, for a tiny but measureable speed increase.
+  - Corrected timestr() to display microseconds and show integral times.
+  - Added delta.pl, a small script that calculates the approximate
+    overhead of using Benchmark::Timer versus plain Time::HiRes calls.
+
+0.3  2001-03-26
+  - Renamed Time::Timer to Benchmark::Timer after some discussion on
+    the comp.lang.perl.modules newsgroup.
+
+0.2  2001-03-24
+  - Added $t->result, $t->results, and $t->data methods to access data.
+  - warn() instead of puke when $t->report is called while an event is
+    still pending (thanks Ilmari Karonen <perl@itz.pp.sci.fi>).
+
+0.1  2001-03-23
+  - Original version, created by Andrew Ho (andrew@zeuscat.com), rolled.

@@ -2,10 +2,11 @@ package Statistics::CaseResampling;
 use 5.008001;
 use strict;
 use warnings;
+use Carp ();
 
 require Exporter;
 
-our $VERSION = '1.01';
+our $VERSION = '1.02';
 
 our @ISA = qw(Exporter);
 our @EXPORT_OK = qw(
@@ -36,6 +37,8 @@ our @EXPORT_OK = qw(
   alpha_to_nsigma
   sample_standard_deviation
   population_standard_deviation
+  set_seed
+  with_seed
 );
 our @EXPORT = qw();
 our %EXPORT_TAGS = ('all' => \@EXPORT_OK);
@@ -75,6 +78,51 @@ $Rnd = _new_default_rng();
 
 sub CLONE {
   $Rnd = _new_default_rng();
+}
+
+sub _validate_seed_word {
+  my ($w) = @_;
+  Carp::croak("Seed word must be defined") unless defined $w;
+  Carp::croak("Seed word must be a non-reference scalar") if ref($w);
+  if ($w !~ /\A\s*[0-9]+\s*\z/ || $w > 4294967295) {
+    Carp::croak("Seed word must be an integer in 0..4294967295");
+  }
+  return 0 + $w;
+}
+
+sub set_seed {
+  if (@_ == 0) {
+    $Rnd = _new_default_rng();
+  }
+  elsif (@_ == 1) {
+    $Rnd = Statistics::CaseResampling::RdGen::setup(_validate_seed_word($_[0]));
+  }
+  else {
+    $Rnd = Statistics::CaseResampling::RdGen::setup_array(
+      map { _validate_seed_word($_) } @_
+    );
+  }
+  return $Rnd;
+}
+
+sub with_seed {
+  Carp::croak("Usage: with_seed(\$seed_or_arrayref, \\&code)")
+    if @_ != 2 || ref($_[1]) ne 'CODE';
+  my ($seed, $code) = @_;
+  my $rng;
+  if (ref($seed) eq 'ARRAY') {
+    Carp::croak("Seed array must not be empty") unless @$seed;
+    $rng = Statistics::CaseResampling::RdGen::setup_array(
+      map { _validate_seed_word($_) } @$seed
+    );
+  }
+  else {
+    $rng = Statistics::CaseResampling::RdGen::setup(
+      _validate_seed_word($seed)
+    );
+  }
+  local $Rnd = $rng;
+  return $code->();
 }
 
 
@@ -213,7 +261,19 @@ The resampling involves drawing B<many> random numbers. Therefore,
 the module comes with an embedded Mersenne twister (taken from
 C<Math::Random::MT>).
 
-If you want to change the seed of the RNG, do this:
+If you want to change the seed of the RNG cleanly, use C<set_seed()> or
+scope a deterministic seed to a single callback with C<with_seed()>:
+
+  set_seed(12345);           # deterministic 32-bit seed
+  set_seed(11, 22, 33, 44);  # deterministic array seed
+  set_seed();                # reseed from OS entropy
+
+  my $res = with_seed(12345, sub {
+    mean_percentile_confidence_limits($sample, 0.95, 5000);
+  });
+
+The underlying RNG object C<$Statistics::CaseResampling::Rnd> may still
+be assigned directly for legacy code:
 
   $Statistics::CaseResampling::Rnd
     = Statistics::CaseResampling::RdGen::setup($seed);
@@ -478,6 +538,21 @@ the sample mean of C<@sample>.
 Same as C<sample_standard_deviation>, but dividing by C<N> instead of C<N - 1>.
 May be called as C<(\@sample)> or C<($mean, \@sample)>.
 
+=head2 set_seed([$seed | @seed_words])
+
+Configures C<$Statistics::CaseResampling::Rnd> and returns the RNG object.
+Called with no arguments, reseeds a fresh auto-seeded generator from OS
+entropy (which will continue to auto-reseed across C<fork()>). Called with
+one or more unsigned 32-bit integer seed words in C<0..4294967295>, sets a
+deterministic generator via C<RdGen::setup> or C<RdGen::setup_array>.
+
+=head2 with_seed($seed_or_arrayref, \&code)
+
+Temporarily localizes C<$Statistics::CaseResampling::Rnd> to a fresh
+deterministic generator initialized from a scalar 32-bit seed or non-empty
+array reference of 32-bit seed words, executes C<\&code> preserving caller
+context, and restores the prior RNG state on return or exception.
+
 =head1 TODO
 
 One could calculate more statistics in C for performance.
@@ -489,7 +564,7 @@ L<Math::Random::MT>
 The selection implementation uses Hoare's quickselect with an introselect
 heapsort fallback to guarantee C<O(n log n)> worst-case time while keeping
 C<O(n)> expected runtime. See
-L<http://en.wikipedia.org/wiki/Introselect>.
+L<https://en.wikipedia.org/wiki/Introselect>.
 
 =head1 AUTHOR
 

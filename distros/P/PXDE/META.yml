@@ -19,10 +19,20 @@ no_index:
     - t
     - inc
 requires:
+  Linux::Event: '0.121'
+  PXDE::DesktopEntry: '0.001'
+  PXDE::IconTheme: '0.002'
+  PXDE::Launcher: '0.001'
+  PXDE::Panel: '0.01'
+  PXDE::Service: '0.001'
+  PXDE::Session: '0.001'
+  PXDE::X11: '0.004'
+  PXDE::XCB: '0.002'
+  RmlUi: '0.06'
   perl: '5.036'
 resources:
   bugtracker: https://github.com/haxmeister/perl-PXDE/issues
   homepage: https://github.com/haxmeister/perl-PXDE
   repository: https://github.com/haxmeister/perl-PXDE.git
-version: '0.001'
+version: '0.002'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

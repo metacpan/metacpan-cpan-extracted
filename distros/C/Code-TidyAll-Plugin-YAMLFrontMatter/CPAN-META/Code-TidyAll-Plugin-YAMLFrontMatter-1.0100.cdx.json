@@ -1,0 +1,127 @@
+{
+   "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
+   "bomFormat": "CycloneDX",
+   "metadata": {
+      "authors": [
+         {
+            "email": "mfowler@maxmind.com",
+            "name": "Mark Fowler"
+         }
+      ],
+      "component": {
+         "bom-ref": "Code-TidyAll-Plugin-YAMLFrontMatter@1.0100",
+         "description": "TidyAll plugin for validating YAML Front Matter",
+         "externalReferences": [
+            {
+               "type": "documentation",
+               "url": "https://metacpan.org/pod/Code::TidyAll::Plugin::YAMLFrontMatter"
+            },
+            {
+               "type": "issue-tracker",
+               "url": "https://codeberg.org/GeekRuthie/Code-Tidyall-Plugin-YAMLFrontMatter/issues"
+            },
+            {
+               "type": "vcs",
+               "url": "https://codeberg.org/GeekRuthie/Code-Tidyall-Plugin-YAMLFrontMatter"
+            },
+            {
+               "type": "website",
+               "url": "https://p3rl.org/Code::TidyAll::Plugin::YAMLFrontMatter"
+            }
+         ],
+         "group": "CPAN",
+         "name": "Code-TidyAll-Plugin-YAMLFrontMatter",
+         "purl": "pkg:cpan/Code-TidyAll-Plugin-YAMLFrontMatter@1.0100",
+         "type": "library",
+         "version": "1.0100"
+      },
+      "licenses": [
+         {
+            "expression": "Artistic-1.0-Perl OR GPL-1.0-or-later"
+         }
+      ],
+      "lifecycles": [
+         {
+            "phase": "pre-build"
+         }
+      ],
+      "timestamp": "2026-12-07T21:33:55Z",
+      "tools": {
+         "components": [
+            {
+               "externalReferences": [
+                  {
+                     "type": "chat",
+                     "url": "irc://irc.perl.org/#distzilla"
+                  },
+                  {
+                     "type": "documentation",
+                     "url": "https://metacpan.org/pod/Dist::Zilla::Plugin::CycloneDX"
+                  },
+                  {
+                     "type": "issue-tracker",
+                     "url": "https://github.com/Leont/dist-zilla-plugin-cyclonedx/issues"
+                  },
+                  {
+                     "type": "vcs",
+                     "url": "https://github.com/Leont/dist-zilla-plugin-cyclonedx"
+                  }
+               ],
+               "group": "CPAN",
+               "name": "Dist-Zilla-Plugin-CycloneDX",
+               "purl": "pkg:cpan/Dist-Zilla-Plugin-CycloneDX@0.001",
+               "type": "library",
+               "version": "0.001"
+            },
+            {
+               "bom-ref": "SBOM-CycloneDX@1.09",
+               "description": "Perl distribution for CycloneDX",
+               "externalReferences": [
+                  {
+                     "type": "website",
+                     "url": "https://metacpan.org/pod/SBOM::CycloneDX"
+                  },
+                  {
+                     "type": "documentation",
+                     "url": "https://metacpan.org/dist/SBOM-CycloneDX"
+                  },
+                  {
+                     "type": "vcs",
+                     "url": "https://github.com/giterlizzi/perl-SBOM-CycloneDX"
+                  },
+                  {
+                     "type": "issue-tracker",
+                     "url": "https://github.com/giterlizzi/perl-SBOM-CycloneDX/issues"
+                  },
+                  {
+                     "type": "license",
+                     "url": "https://github.com/giterlizzi/perl-SBOM-CycloneDX/blob/main/LICENSE"
+                  },
+                  {
+                     "type": "release-notes",
+                     "url": "https://github.com/giterlizzi/perl-SBOM-CycloneDX/blob/main/Changes"
+                  },
+                  {
+                     "type": "distribution",
+                     "url": "https://metacpan.org/dist/SBOM-CycloneDX"
+                  }
+               ],
+               "group": "CPAN",
+               "licenses": [
+                  {
+                     "license": {
+                        "id": "Artistic-2.0"
+                     }
+                  }
+               ],
+               "name": "SBOM-CycloneDX",
+               "type": "library",
+               "version": "1.09"
+            }
+         ]
+      }
+   },
+   "serialNumber": "urn:uuid:e86e7f8b-c940-459c-8924-3695b5b695f3",
+   "specVersion": "1.7",
+   "version": 1
+}

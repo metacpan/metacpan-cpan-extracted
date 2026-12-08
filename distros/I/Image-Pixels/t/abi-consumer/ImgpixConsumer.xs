@@ -128,6 +128,149 @@ static void spoil_bytes(imgpix_abi_bytes *b)
     b->len   = 77;
 }
 
+/* ---- what a file says beside its pixels ----------------------------------- */
+
+/* What meta and meta_file gave, kept from one call to the next as the
+ * pixels and the bytes are. */
+static imgpix_abi_meta kept_meta = { NULL, 0, NULL, 0, NULL, 0, NULL, 0 };
+
+/* A structure of it that says it holds what it does not. */
+static void spoil_meta(imgpix_abi_meta *m)
+{
+    m->exif     = (const uint8_t *)m;
+    m->exif_len = 77;
+    m->icc      = (const uint8_t *)m;
+    m->icc_len  = 77;
+    m->xmp      = (const uint8_t *)m;
+    m->xmp_len  = 77;
+    m->text     = (const imgpix_abi_text *)(const void *)m;
+    m->texts    = 77;
+}
+
+static int nothing_said(const imgpix_abi_meta *m)
+{
+    return !m->exif && !m->exif_len && !m->icc && !m->icc_len && !m->xmp && !m->xmp_len && !m->text && !m->texts;
+}
+
+/* What a structure of it holds, as the hash Image::Pixels::metadata gives:
+ * a name for each thing that is there, and text as a list of hashes. */
+static SV *said_as_hash(pTHX_ const imgpix_abi_meta *m)
+{
+    HV *said = newHV(), *piece;
+    AV *list;
+    const imgpix_abi_text *t;
+    size_t i;
+
+    if (m->exif)
+        (void)hv_stores(said, "exif", newSVpvn((const char *)m->exif, m->exif_len));
+    if (m->icc)
+        (void)hv_stores(said, "icc", newSVpvn((const char *)m->icc, m->icc_len));
+    if (m->xmp)
+        (void)hv_stores(said, "xmp", newSVpvn((const char *)m->xmp, m->xmp_len));
+    if (m->texts) {
+        list = newAV();
+        (void)hv_stores(said, "text", newRV_noinc((SV *)list));
+        for (i = 0; i < m->texts; i++) {
+            t     = &m->text[i];
+            piece = newHV();
+            av_push(list, newRV_noinc((SV *)piece));
+            (void)hv_stores(piece, "keyword", newSVpvn((const char *)t->keyword, t->keyword_len));
+            (void)hv_stores(piece, "text", newSVpvn((const char *)t->text, t->text_len));
+            if (t->language_len)
+                (void)hv_stores(piece, "language", newSVpvn((const char *)t->language, t->language_len));
+            if (t->translated_len)
+                (void)hv_stores(piece, "translated", newSVpvn((const char *)t->translated, t->translated_len));
+        }
+    }
+    return sv_2mortal(newRV_noinc((SV *)said));
+}
+
+/* One part of what is to be said, out of a hash from Perl: the bytes under
+ * a name, in room of exactly their own length, or NULL and no length where
+ * the name is not there or is undef. */
+static const uint8_t *part_of(pTHX_ HV *from, const char *name, size_t *len)
+{
+    SV **found = hv_fetch(from, name, (I32)strlen(name), 0);
+    STRLEN n;
+    uint8_t *own;
+
+    *len = 0;
+    if (!found || !SvOK(*found))
+        return NULL;
+    own  = alone(aTHX_ *found, &n);
+    *len = n;
+    return own;
+}
+
+/* A structure of what is to be said, out of a hash as metadata gives one.
+ * Every part is a block of the consumer's own, and said_unmade gives them
+ * back. A piece of text with no keyword has none here: what it is filed
+ * under is for whoever makes the structure to say. */
+static void said_made(pTHX_ SV *given, imgpix_abi_meta *m, imgpix_abi_text **list)
+{
+    HV *from = (HV *)SvRV(given), *piece;
+    SV **found;
+    AV *pieces;
+    imgpix_abi_text *t;
+    SSize_t i, last;
+
+    memset(m, 0, sizeof *m);
+    *list   = NULL;
+    m->exif = part_of(aTHX_ from, "exif", &m->exif_len);
+    m->icc  = part_of(aTHX_ from, "icc", &m->icc_len);
+    m->xmp  = part_of(aTHX_ from, "xmp", &m->xmp_len);
+    found   = hv_fetchs(from, "text", 0);
+    if (!found || !SvROK(*found))
+        return;
+    pieces = (AV *)SvRV(*found);
+    last   = av_len(pieces);
+    if (last < 0)
+        return;
+    Newxz(*list, last + 1, imgpix_abi_text);
+    m->text  = *list;
+    m->texts = (size_t)last + 1;
+    for (i = 0; i <= last; i++) {
+        piece = (HV *)SvRV(*av_fetch(pieces, i, 0));
+        t     = &(*list)[i];
+        t->keyword    = part_of(aTHX_ piece, "keyword", &t->keyword_len);
+        t->text       = part_of(aTHX_ piece, "text", &t->text_len);
+        t->language   = part_of(aTHX_ piece, "language", &t->language_len);
+        t->translated = part_of(aTHX_ piece, "translated", &t->translated_len);
+    }
+}
+
+static void said_unmade(imgpix_abi_meta *m, imgpix_abi_text *list)
+{
+    size_t i;
+
+    Safefree(m->exif);
+    Safefree(m->icc);
+    Safefree(m->xmp);
+    for (i = 0; i < m->texts; i++) {
+        Safefree(list[i].keyword);
+        Safefree(list[i].text);
+        Safefree(list[i].language);
+        Safefree(list[i].translated);
+    }
+    Safefree(list);
+}
+
+/* For exif: a name and the number or the numbers under it. */
+#define READ_ONE(name) \
+    do { \
+        mXPUSHp(#name, sizeof(#name) - 1); \
+        mXPUSHu(read.name); \
+    } while (0)
+#define READ_MANY(name) \
+    do { \
+        AV *many = newAV(); \
+        size_t nth; \
+        for (nth = 0; nth < sizeof read.name / sizeof read.name[0]; nth++) \
+            av_push(many, newSVuv(read.name[nth])); \
+        mXPUSHp(#name, sizeof(#name) - 1); \
+        XPUSHs(sv_2mortal(newRV_noinc((SV *)many))); \
+    } while (0)
+
 MODULE = ImgpixConsumer  PACKAGE = ImgpixConsumer
 
 PROTOTYPES: DISABLE
@@ -177,6 +320,13 @@ has(size)
     NAMED_IF_THERE(encode);
     NAMED_IF_THERE(encode_file);
     NAMED_IF_THERE(free_bytes);
+    NAMED_IF_THERE(meta);
+    NAMED_IF_THERE(meta_file);
+    NAMED_IF_THERE(free_meta);
+    NAMED_IF_THERE(encode_meta);
+    NAMED_IF_THERE(encode_file_meta);
+    NAMED_IF_THERE(exif);
+    NAMED_IF_THERE(exif_turn);
 
 void
 numbers()
@@ -197,6 +347,7 @@ numbers()
     NUMBERED(IMGPIX_ABI_MOST);
     NUMBERED(IMGPIX_ABI_HOW_COLOUR_FULL);
     NUMBERED(IMGPIX_ABI_HOW_OVER);
+    NUMBERED(IMGPIX_ABI_HOW_FITTING);
 
 void
 sizes()
@@ -636,3 +787,355 @@ let_bytes_go()
   PPCODE:
     (IMGPIX->free_bytes)(&kept_bytes);
     XPUSHs(BYTES_LEFT(kept_bytes));
+
+void
+meta_sizes()
+  PPCODE:
+    EXTEND(SP, 21);
+    mPUSHu(sizeof(imgpix_abi_text));
+    mPUSHu(offsetof(imgpix_abi_text, keyword));
+    mPUSHu(offsetof(imgpix_abi_text, keyword_len));
+    mPUSHu(offsetof(imgpix_abi_text, text));
+    mPUSHu(offsetof(imgpix_abi_text, text_len));
+    mPUSHu(offsetof(imgpix_abi_text, language));
+    mPUSHu(offsetof(imgpix_abi_text, language_len));
+    mPUSHu(offsetof(imgpix_abi_text, translated));
+    mPUSHu(offsetof(imgpix_abi_text, translated_len));
+    mPUSHu(sizeof(imgpix_abi_meta));
+    mPUSHu(offsetof(imgpix_abi_meta, exif));
+    mPUSHu(offsetof(imgpix_abi_meta, exif_len));
+    mPUSHu(offsetof(imgpix_abi_meta, icc));
+    mPUSHu(offsetof(imgpix_abi_meta, icc_len));
+    mPUSHu(offsetof(imgpix_abi_meta, xmp));
+    mPUSHu(offsetof(imgpix_abi_meta, xmp_len));
+    mPUSHu(offsetof(imgpix_abi_meta, text));
+    mPUSHu(offsetof(imgpix_abi_meta, texts));
+    mPUSHu(sizeof(imgpix_abi_exif));
+    mPUSHu(offsetof(imgpix_abi_exif, x_resolution));
+    mPUSHu(offsetof(imgpix_abi_exif, lens));
+
+void
+meta(bytes)
+    SV *bytes
+  PREINIT:
+    STRLEN len;
+    uint8_t *own;
+    imgpix_abi_meta said;
+    int code;
+  PPCODE:
+    /* The answer, what was said as a hash or undef, and whether giving it
+     * back left a structure of nothing. */
+    own = alone(aTHX_ bytes, &len);
+    spoil_meta(&said);
+    code = (IMGPIX->meta)(own, len, &said);
+    Safefree(own);
+    EXTEND(SP, 3);
+    mPUSHi(code);
+    if (code == IMGPIX_ABI_OK) {
+        PUSHs(said_as_hash(aTHX_ &said));
+        (IMGPIX->free_meta)(&said);
+    } else {
+        PUSHs(&PL_sv_undef);
+    }
+    PUSHs(nothing_said(&said) ? &PL_sv_yes : &PL_sv_no);
+
+void
+meta_file(path, with_why)
+    SV *path
+    IV with_why
+  PREINIT:
+    imgpix_abi_meta said;
+    int code, why = -1;
+  PPCODE:
+    spoil_meta(&said);
+    code = (IMGPIX->meta_file)(SvOK(path) ? SvPVbyte_nolen(path) : NULL, &said, with_why ? &why : NULL);
+    EXTEND(SP, 4);
+    mPUSHi(code);
+    if (code == IMGPIX_ABI_OK) {
+        PUSHs(said_as_hash(aTHX_ &said));
+        (IMGPIX->free_meta)(&said);
+    } else {
+        PUSHs(&PL_sv_undef);
+    }
+    PUSHs(nothing_said(&said) ? &PL_sv_yes : &PL_sv_no);
+    mPUSHi(why);
+
+void
+hold_meta(bytes)
+    SV *bytes
+  PREINIT:
+    STRLEN len;
+    uint8_t *own;
+    int code;
+  PPCODE:
+    (IMGPIX->free_meta)(&kept_meta);
+    own  = alone(aTHX_ bytes, &len);
+    code = (IMGPIX->meta)(own, len, &kept_meta);
+    Safefree(own);
+    XPUSHs(sv_2mortal(newSViv(code)));
+
+void
+held_meta()
+  PPCODE:
+    /* What hold_meta kept, read after the bytes it came from have gone. */
+    XPUSHs(said_as_hash(aTHX_ &kept_meta));
+
+void
+let_meta_go()
+  PPCODE:
+    (IMGPIX->free_meta)(&kept_meta);
+    XPUSHs(nothing_said(&kept_meta) ? &PL_sv_yes : &PL_sv_no);
+
+void
+encode_meta(rgba, width, height, how, said)
+    SV *rgba
+    UV width
+    UV height
+    SV *how
+    SV *said
+  PREINIT:
+    STRLEN len, how_len;
+    uint8_t *pixels, *given = NULL;
+    imgpix_abi_meta beside;
+    imgpix_abi_text *list = NULL;
+    imgpix_abi_bytes made;
+    int code;
+  PPCODE:
+    /* said is a hash as metadata gives one, or undef for nothing said at
+     * all, which is a NULL. Each part of it is handed over in room of
+     * exactly its own length. */
+    pixels = alone(aTHX_ rgba, &len);
+    if (SvOK(how))
+        given = alone(aTHX_ how, &how_len);
+    if (SvOK(said))
+        said_made(aTHX_ said, &beside, &list);
+    spoil_bytes(&made);
+    code = (IMGPIX->encode_meta)(pixels, (uint32_t)width, (uint32_t)height, (const imgpix_abi_how *)given,
+                                 SvOK(said) ? &beside : NULL, &made);
+    Safefree(pixels);
+    if (given)
+        Safefree(given);
+    if (SvOK(said))
+        said_unmade(&beside, list);
+    EXTEND(SP, 3);
+    mPUSHi(code);
+    if (code == IMGPIX_ABI_OK && made.bytes)
+        PUSHs(sv_2mortal(newSVpvn((const char *)made.bytes, (STRLEN)made.len)));
+    else if (made.bytes || made.len)
+        PUSHs(sv_2mortal(newSVpvs("something was left")));
+    else
+        PUSHs(&PL_sv_undef);
+    if (code == IMGPIX_ABI_OK || !made.bytes)
+        (IMGPIX->free_bytes)(&made);
+    PUSHs(BYTES_LEFT(made));
+
+void
+encode_file_meta(path, rgba, width, height, how, said, with_why)
+    SV *path
+    SV *rgba
+    UV width
+    UV height
+    SV *how
+    SV *said
+    IV with_why
+  PREINIT:
+    STRLEN len, how_len;
+    uint8_t *pixels, *given = NULL;
+    imgpix_abi_meta beside;
+    imgpix_abi_text *list = NULL;
+    int code, why = -1;
+  PPCODE:
+    pixels = alone(aTHX_ rgba, &len);
+    if (SvOK(how))
+        given = alone(aTHX_ how, &how_len);
+    if (SvOK(said))
+        said_made(aTHX_ said, &beside, &list);
+    code = (IMGPIX->encode_file_meta)(SvOK(path) ? SvPVbyte_nolen(path) : NULL, pixels, (uint32_t)width, (uint32_t)height,
+                                      (const imgpix_abi_how *)given, SvOK(said) ? &beside : NULL, with_why ? &why : NULL);
+    Safefree(pixels);
+    if (given)
+        Safefree(given);
+    if (SvOK(said))
+        said_unmade(&beside, list);
+    EXTEND(SP, 2);
+    mPUSHi(code);
+    mPUSHi(why);
+
+void
+exif(bytes)
+    SV *bytes
+  PREINIT:
+    STRLEN len;
+    uint8_t *own;
+    imgpix_abi_exif read;
+    int code;
+  PPCODE:
+    /* The answer, and then each thing of the structure by its name: a
+     * number, or a list of the numbers under it. */
+    own = alone(aTHX_ bytes, &len);
+    memset(&read, 0x5A, sizeof read);
+    code = (IMGPIX->exif)(own, len, &read);
+    Safefree(own);
+    mXPUSHi(code);
+    READ_ONE(orientation);
+    READ_ONE(resolution_unit);
+    READ_ONE(iso);
+    READ_ONE(pixel_width);
+    READ_ONE(pixel_height);
+    READ_MANY(x_resolution);
+    READ_MANY(y_resolution);
+    READ_MANY(exposure_time);
+    READ_MANY(f_number);
+    READ_MANY(focal_length);
+    READ_MANY(altitude);
+    READ_MANY(latitude);
+    READ_MANY(longitude);
+    READ_ONE(south);
+    READ_ONE(west);
+    READ_ONE(below);
+    READ_MANY(make);
+    READ_MANY(model);
+    READ_MANY(software);
+    READ_MANY(date);
+    READ_MANY(date_original);
+    READ_MANY(date_digitized);
+    READ_MANY(artist);
+    READ_MANY(copyright);
+    READ_MANY(description);
+    READ_MANY(lens);
+
+void
+exif_turn(bytes, turned, with_found)
+    SV *bytes
+    UV turned
+    IV with_found
+  PREINIT:
+    STRLEN len;
+    uint8_t *own;
+    int code, found = -1;
+  PPCODE:
+    /* The answer, the block as the call left it, and whether an entry was
+     * found, which is -1 where the call was given nowhere to say. */
+    own  = alone(aTHX_ bytes, &len);
+    code = (IMGPIX->exif_turn)(own, len, (uint32_t)turned, with_found ? &found : NULL);
+    EXTEND(SP, 3);
+    mPUSHi(code);
+    PUSHs(sv_2mortal(newSVpvn((const char *)own, len)));
+    mPUSHi(found);
+    Safefree(own);
+
+void
+misuse_meta(png, block)
+    SV *png
+    SV *block
+  PREINIT:
+    STRLEN png_len, block_len;
+    uint8_t *file, *exif_block;
+    imgpix_abi_meta said, wrong;
+    imgpix_abi_text piece;
+    imgpix_abi_exif read;
+    imgpix_abi_how how;
+    imgpix_abi_bytes written;
+    static const uint8_t two[8] = { 0x10, 0x20, 0x30, 0xFF, 0x40, 0x50, 0x60, 0x80 };
+    int made = 0, found, why;
+  PPCODE:
+    /* Every NULL the seven members of version 2 can be handed, where no
+     * value from Perl can reach. What comes back is a line for each check
+     * that went another way, and then how many checks were made. */
+    file       = alone(aTHX_ png, &png_len);
+    exif_block = alone(aTHX_ block, &block_len);
+    memset(&how, 0, sizeof how);
+    how.size   = sizeof how;
+    how.format = IMGPIX_ABI_PNG;
+
+    REFUSED("meta with nowhere to put what is said", (IMGPIX->meta)(file, png_len, NULL));
+    spoil_meta(&said);
+    REFUSED("meta with no bytes", (IMGPIX->meta)(NULL, png_len, &said));
+    TRUE_THAT("which leaves a structure of nothing", nothing_said(&said));
+    spoil_meta(&said);
+    REFUSED("meta with no bytes and no length", (IMGPIX->meta)(NULL, 0, &said));
+    TRUE_THAT("which leaves a structure of nothing", nothing_said(&said));
+    spoil_meta(&said);
+    HELD("meta of no bytes that are somewhere", (IMGPIX->meta)(file, 0, &said), IMGPIX_ABI_E_IMAGE);
+    TRUE_THAT("which leaves a structure of nothing", nothing_said(&said));
+
+    why = -1;
+    REFUSED("meta_file with no path", (IMGPIX->meta_file)(NULL, &said, &why));
+    HELD("and no reason of the system's", why, 0);
+    why = -1;
+    REFUSED("meta_file with nowhere to put what is said", (IMGPIX->meta_file)("t/data/smoke/smoke.png", NULL, &why));
+    HELD("and no reason of the system's", why, 0);
+    REFUSED("meta_file with neither and nowhere to say why", (IMGPIX->meta_file)(NULL, NULL, NULL));
+
+    (IMGPIX->free_meta)(NULL);
+    TRUE_THAT("free_meta of a NULL does nothing", 1);
+    memset(&said, 0, sizeof said);
+    (IMGPIX->free_meta)(&said);
+    TRUE_THAT("free_meta of a structure of nothing leaves it so", nothing_said(&said));
+
+    spoil_bytes(&written);
+    HELD("encode_meta with nothing to say, which is a NULL", (IMGPIX->encode_meta)(two, 2, 1, &how, NULL, &written), IMGPIX_ABI_OK);
+    TRUE_THAT("which gives bytes that begin as a PNG does", written.bytes != NULL && written.len > 8 && memcmp(written.bytes, "\x89PNG", 4) == 0);
+    (IMGPIX->free_bytes)(&written);
+    REFUSED("encode_meta with nowhere to put the bytes", (IMGPIX->encode_meta)(two, 2, 1, &how, NULL, NULL));
+    memset(&wrong, 0, sizeof wrong);
+    spoil_bytes(&written);
+    HELD("encode_meta with a structure of nothing", (IMGPIX->encode_meta)(two, 2, 1, &how, &wrong, &written), IMGPIX_ABI_OK);
+    (IMGPIX->free_bytes)(&written);
+    wrong.exif_len = 5;
+    spoil_bytes(&written);
+    REFUSED("encode_meta with an Exif block that is nowhere and has a length", (IMGPIX->encode_meta)(two, 2, 1, &how, &wrong, &written));
+    TRUE_THAT("which leaves no bytes and no length", !written.bytes && !written.len);
+    memset(&wrong, 0, sizeof wrong);
+    wrong.icc_len = 5;
+    REFUSED("or a profile that is", (IMGPIX->encode_meta)(two, 2, 1, &how, &wrong, &written));
+    memset(&wrong, 0, sizeof wrong);
+    wrong.xmp_len = 5;
+    REFUSED("or a packet", (IMGPIX->encode_meta)(two, 2, 1, &how, &wrong, &written));
+    memset(&wrong, 0, sizeof wrong);
+    wrong.texts = 1;
+    REFUSED("or text that is nowhere and has a count", (IMGPIX->encode_meta)(two, 2, 1, &how, &wrong, &written));
+    memset(&piece, 0, sizeof piece);
+    piece.keyword     = (const uint8_t *)"Title";
+    piece.keyword_len = 5;
+    piece.text_len    = 3;
+    wrong.text = &piece;
+    REFUSED("or a piece of text whose words are nowhere and have a length", (IMGPIX->encode_meta)(two, 2, 1, &how, &wrong, &written));
+    piece.text_len = 0;
+    spoil_bytes(&written);
+    HELD("a piece of text of no words, which are nowhere, is a piece of text", (IMGPIX->encode_meta)(two, 2, 1, &how, &wrong, &written), IMGPIX_ABI_OK);
+    (IMGPIX->free_bytes)(&written);
+    wrong.texts = 1025;
+    REFUSED("and 1025 pieces of text are more than there may be, which is said before the second is looked at",
+            (IMGPIX->encode_meta)(two, 2, 1, &how, &wrong, &written));
+    why = -1;
+    memset(&wrong, 0, sizeof wrong);
+    wrong.exif_len = 5;
+    REFUSED("encode_file_meta with an Exif block that is nowhere and has a length",
+            (IMGPIX->encode_file_meta)("t/abi-build-no-such-file.png", two, 2, 1, &how, &wrong, &why));
+    HELD("and no reason of the system's", why, 0);
+    REFUSED("encode_file_meta with no path", (IMGPIX->encode_file_meta)(NULL, two, 2, 1, &how, NULL, NULL));
+
+    REFUSED("exif with nowhere to put what is read", (IMGPIX->exif)(exif_block, block_len, NULL));
+    memset(&read, 0x5A, sizeof read);
+    REFUSED("exif with no bytes", (IMGPIX->exif)(NULL, block_len, &read));
+    TRUE_THAT("which leaves a structure of noughts", read.orientation == 0 && read.lens[1] == 0);
+    memset(&read, 0x5A, sizeof read);
+    HELD("exif of bytes that are no block", (IMGPIX->exif)(file, png_len, &read), IMGPIX_ABI_E_IMAGE);
+    TRUE_THAT("which leaves a structure of noughts", read.orientation == 0 && read.lens[1] == 0);
+
+    found = -1;
+    REFUSED("exif_turn with no bytes", (IMGPIX->exif_turn)(NULL, block_len, 1, &found));
+    HELD("which found nothing", found, 0);
+    REFUSED("exif_turn to a way that is nought", (IMGPIX->exif_turn)(exif_block, block_len, 0, &found));
+    REFUSED("or to a way that is nine", (IMGPIX->exif_turn)(exif_block, block_len, 9, &found));
+    HELD("exif_turn with nowhere to say whether it found an entry", (IMGPIX->exif_turn)(exif_block, block_len, 3, NULL), IMGPIX_ABI_OK);
+    (void)(IMGPIX->exif)(exif_block, block_len, &read);
+    HELD("which wrote the way all the same", read.orientation, 3);
+    found = -1;
+    HELD("exif_turn of bytes that are no block", (IMGPIX->exif_turn)(file, png_len, 1, &found), IMGPIX_ABI_E_IMAGE);
+    HELD("which found nothing", found, 0);
+    Safefree(file);
+    Safefree(exif_block);
+    XPUSHs(sv_2mortal(newSViv(made)));
+

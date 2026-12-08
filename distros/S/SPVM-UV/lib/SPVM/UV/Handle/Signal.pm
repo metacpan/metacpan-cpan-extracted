@@ -26,7 +26,7 @@ L<UV::Handle|SPVM::UV::Handle>
 
 =head2 signal_cb
 
-C<has signal_cb : rw L<UV::Callback::Signal|SPVM::UV::Callback::Signal>;>
+C<has signal_cb : ro L<UV::Callback::Signal|SPVM::UV::Callback::Signal>;>
 
 The callback called when the signal is received.
 

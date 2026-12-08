@@ -15,7 +15,7 @@ class UV::Handle : pointer {
   use UV::Constant as UV_C;
   
   # Fields
-  has close_cb : rw UV::Callback::Close;
+  has close_cb : ro UV::Callback::Close;
   
   has loop : ro UV::Loop;
   

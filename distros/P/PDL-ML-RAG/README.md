@@ -1,61 +1,74 @@
 # PDL::ML::RAG
 
-Retrieval-Augmented Generation (sliding-window document chunking, cosine-similarity vector store, prompt templating, and pluggable embedding/generation pipelines) for [PDL](https://pdl.perl.org/).
+Retrieval-Augmented Generation (RAG) document chunking and pipeline helpers for PDL.
+
+## Prerequisites
+
+- **Perl 5.16+**
+- **`PDL`** (>= 2.080)
+
+### OS Package Quick-Start
+
+#### Debian / Ubuntu (`apt`)
+```bash
+sudo apt-get update
+sudo apt-get install -y perl cpanminus make pdl
+```
+
+#### RHEL / Rocky Linux / Fedora (`dnf`)
+```bash
+sudo dnf install -y dnf-plugins-core epel-release
+sudo dnf config-manager --set-enabled crb 2>/dev/null || true
+sudo dnf install --enablerepo=epel -y perl perl-core perl-App-cpanminus perl-LWP-Protocol-https make gcc perl-PDL
+```
+
+#### macOS (`brew`)
+Install Xcode Command Line Tools (`xcode-select --install`), then:
+```bash
+brew install perl cpanm
+```
+
+#### Windows (`choco`)
+```cmd
+choco install strawberryperl
+```
 
 ## Installation
 
+### From CPAN
 ```bash
-cpanm .
+cpanm PDL::ML::RAG
 ```
 
-Or via ExtUtils::MakeMaker:
-
+### From Source
+From the `PDL/PDL-ML-RAG/` directory:
 ```bash
+cpanm --installdeps .
 perl Makefile.PL
 make
 make test
-make install
+sudo make install
 ```
+*(On Windows with Strawberry Perl use `gmake`.)*
 
-## Quickstart
+## Usage
 
 ```perl
-use strict;
-use warnings;
-use PDL;
-use PDL::ML::RAG qw(chunk_text render_prompt normalize_vec);
-
-my $rag = PDL::ML::RAG::Pipeline->new(
-    embedder => sub {
-        my ($text) = @_;
-        my $lc = lc($text);
-        return float([
-            ($lc =~ /pdl|ndarray/ ? 1.0 : 0.0),
-            ($lc =~ /faiss|knn/   ? 1.0 : 0.0),
-        ]);
-    },
-    generator => sub {
-        my ($prompt, $hits) = @_;
-        return $hits->[0]->{text};
-    },
-    chunk_size => 120,
-    overlap    => 20,
-);
-
-$rag->ingest([
-    { text => 'PDL provides fast n-dimensional ndarray math.', metadata => { src => 'pdl' } },
-    { text => 'FAISS accelerates kNN vector similarity search.', metadata => { src => 'faiss' } },
-]);
-
-my $res = $rag->query('How do I run kNN search?', k => 1);
-print 'Answer: ', $res->{answer}, "\n";
+use PDL::ML::RAG;
 ```
 
-## Documentation & Examples
+Run `perldoc PDL::ML::RAG` for full API documentation and examples.
 
-- Runnable tutorial: `perl examples/quickstart.pl` (see [`examples/quickstart.pl`](examples/quickstart.pl))
-- Full POD documentation: `perldoc PDL::ML::RAG` (or [`lib/PDL/ML/RAG.pm`](lib/PDL/ML/RAG.pm))
+## Documentation & Support
+
+- **Perldoc:** `perldoc PDL::ML::RAG`
+- **MetaCPAN:** <https://metacpan.org/release/PDL-ML-RAG>
+- **Issues:** <https://github.com/PDLPorters/PDL-ML-RAG/issues>
 
 ## License
 
-Copyright 2026 Google LLC. Licensed under the the same terms as Perl itself.
+Copyright 2026 C.J. Collier and contributors.
+
+This library is free software; you can redistribute it and/or modify it under
+the same terms as Perl itself (the Artistic License 1.0 or the GNU General
+Public License version 1 or later).

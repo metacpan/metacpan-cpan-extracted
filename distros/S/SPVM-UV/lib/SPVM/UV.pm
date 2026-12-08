@@ -1,6 +1,6 @@
 package SPVM::UV;
 
-our $VERSION = "0.016";
+our $VERSION = "0.020";
 
 1;
 

@@ -10,7 +10,11 @@ use Test::PrettyCure;
 use Acme::PrettyCure::Data;
 
 my $data = 'Acme::PrettyCure::Data';
-my %girl = map { $_ => 1 } $data->girl_names;
+
+# The images are on an official site, over HTTPS: of Toei Animation, or of ABC TV, which has the
+# characters of the series too (#30).
+my $official_image = qr{\Ahttps://www\.(?:toei-anim|asahi)\.co\.jp/\S+\.(?:jpe?g|gif|png)\z};
+my %girl           = map { $_ => 1 } $data->girl_names;
 
 # The girl at the root of `isa`: the one a form is of.
 sub root ($name) {
@@ -49,13 +53,10 @@ subtest 'girls' => sub {
         }
         ok(length $g->{fairy}, "$name: her fairy has a name") if exists $g->{fairy};
 
-        # The images are on the official site, over HTTPS. Whether they are still there is checked
-        # by hand in the pull requests that update the data (AGENTS.md).
-        like(
-            $g->{image_url},
-            qr{\Ahttps://www\.toei-anim\.co\.jp/\S+\.(?:jpe?g|gif|png)\z},
-            "$name: image_url is an image of the official site"
-        ) if length $g->{image_url};
+        # Whether the images are still there is checked by hand in the pull requests that update
+        # the data (AGENTS.md).
+        like($g->{image_url}, $official_image, "$name: image_url is an image of the official site")
+            if length $g->{image_url};
         if (my $crop = $g->{image_crop}) {
             ok(length $g->{image_url}, "$name: image_crop is of her image_url");
             my %pattern = (left => qr/\A\d+\z/, top => qr/\A\d+\z/);
@@ -70,15 +71,36 @@ subtest 'girls' => sub {
     }
 };
 
+subtest 'the official sites of the images' => sub {
+    like($_, $official_image, "$_ is of an official site") for qw(
+        https://www.toei-anim.co.jp/tv/hc_precure/images/chara/chara01.jpg
+        https://www.asahi.co.jp/precure/happiness/img/character/img_lovely.png
+    );
+    unlike($_, $official_image, "$_ is not") for qw(
+        http://www.toei-anim.co.jp/tv/hc_precure/images/chara/chara01.jpg
+        https://upload.wikimedia.org/wikipedia/ja/a/ab/precure.png
+        https://www.asahi.co.jp.example.com/precure/a.png
+        https://www.asahi.co.jp/precure/happiness/
+    );
+};
+
 subtest 'series' => sub {
     my %number;
+    my ($last) = reverse $data->series_names;
     for my $name ($data->series_names) {
         my $s = $data->series($name);
         ok(length $s->{title},         "$name has a title");
         ok(!$number{ $s->{number} }++, "$name: number $s->{number} is its own");
         ok($girl{$_},                  "$name: $_ is a girl") for $s->{members}->@*;
         like($s->{transform}{style}, qr/\A(?:futari|each|chain)\z/, "$name: transform style");
-        like($s->{on_air}[$_], qr/\A\d{4}-\d\d-\d\d\z/, "$name: on_air is YYYY-MM-DD") for 0, 1;
+        like($s->{on_air}[0],        qr/\A\d{4}-\d\d-\d\d\z/,       "$name: on_air is YYYY-MM-DD");
+
+        # The last series may be on air still, with neither the last day nor the episodes yet.
+        if ($name eq $last && $s->{on_air}->@* == 1) {
+            ok(!defined $s->{episodes}, "$name is on air: no episodes yet");
+            next;
+        }
+        like($s->{on_air}[1], qr/\A\d{4}-\d\d-\d\d\z/, "$name: the last day is YYYY-MM-DD");
         ok($s->{on_air}[0] lt $s->{on_air}[1], "$name: on air from the first day to the last");
         ok($s->{episodes} > 0,                 "$name has episodes");
     }

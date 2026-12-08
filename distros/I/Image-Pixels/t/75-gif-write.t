@@ -370,6 +370,10 @@ my $small = decode_file('t/data/smoke/smoke.png') or die 'the small picture is n
             my ($file, $kind, $verdict) = split ' ', $line;
             next unless defined $verdict && $verdict eq 'drawn';
             my $picture = decode_file("$dir/$file") or die "$dir/$file is not drawn";
+            # What a file says beside its pixels is written again with them,
+            # and t/78-meta-write.t holds that. Here it is set aside: this is
+            # what the pixels alone are written as.
+            delete $picture->{meta};
             my $gif  = encode($picture, format => 'gif');
             my $made = $tabled->($picture->{rgba});
             # Every entry of the first few whose colours are cut is held to

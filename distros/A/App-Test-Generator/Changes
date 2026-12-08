@@ -1,5 +1,48 @@
 Revision history for App-Test-Generator
 
+0.53	Mon Dec  7 09:09:23 PM EST 2026
+	[Bug fixes]
+	- An arrayref documented as "at least one" is read the same as "one or
+	  more": a minimum length of one, and the argument is required, because
+	  a list that must hold an element cannot be left out either.  Only
+	  "one or more" was read, and neither wording made the list required,
+	  so Database::BI::Pdf::table_pdf was fuzzed without its columns and
+	  croaked instead of rendering
+	- A numeric comparison in a method body is no longer read as an
+	  enforced bound when it is only one operand of a compound condition.
+	  Database::BI::Util::local_epoch fixes a negative month with
+	  `$carry-- if $mon % 12 && $mon < 0`, which gave $mon a maximum of
+	  -1, and the harness tested months above it expecting a croak the
+	  routine never makes
+	- A comparison in a body becomes an error constraint only when it is
+	  the whole condition of a die/croak/confess guard: that same
+	  `$mon < 0` added a floor of 0 through the error path,
+	  so the two readings contradicted each other and the schema demanded
+	  both a month of at least 0 and at most -1
+	- The generated harness's "no file descriptors leaked" check works on
+	  Solaris, whose /proc/self/fd entries are not symlinks.  readlink
+	  failed on every one, all descriptors shared the target "unknown", and
+	  an object that opens its logger once and keeps it was reported as
+	  leaking.  A descriptor that cannot be read as a link is now identified
+	  by the device and inode stat gives for it
+	- A pattern whose matching branch still croaks (parse_zone's offset
+	  block rejects +99:00 after the match) is left out of a parameter's
+	  accepted domain: values generated from it were expected to pass and
+	  died.  The /i modifier on an accepting pattern is kept, so 'UTC' is
+	  no longer an expected failure
+	- A pattern becomes a parameter's validator through a croak on
+	  "invalid" only when the match is that croak's own unless condition.
+	  Database::BI::Calc::compile_pattern scans for group names with
+	  `while ($pattern =~ /.../g)`, and that regex was taken as the whole
+	  domain of the pattern argument
+
+	[Tests]
+	- t/golden_schemas.t downloads each module from GitHub at the commit
+	  recorded in its golden instead of reading a sibling checkout, so it
+	  gives the same result on every machine.  It reports a golden whose
+	  module has since changed on GitHub (a failure under AUTHOR_TESTING or
+	  RELEASE_TESTING); UPDATE_GOLDEN=1 moves the goldens forward
+
 0.52	Sun Nov 22 09:01:22 PM EST 2026
 	[Bug fixes]
 	- A signature-like example in a comment is no longer read as code.

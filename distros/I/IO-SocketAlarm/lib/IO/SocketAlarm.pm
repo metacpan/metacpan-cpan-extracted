@@ -1,5 +1,5 @@
 package IO::SocketAlarm;
-$IO::SocketAlarm::VERSION = '0.003';
+$IO::SocketAlarm::VERSION = '0.004';
 # VERSION
 # ABSTRACT: Perform asynchronous actions when a socket changes status
 
@@ -12,8 +12,10 @@ XSLoader::load('IO::SocketAlarm', $IO::SocketAlarm::VERSION);
 
 # All exports are part of the Util sub-package.
 {package IO::SocketAlarm::Util;
-$IO::SocketAlarm::Util::VERSION = '0.003';
-   our @EXPORT_OK= qw( socketalarm get_fd_table_str is_socket );
+$IO::SocketAlarm::Util::VERSION = '0.004';
+   our @EXPORT_OK= qw( socketalarm get_fd_table_str is_socket
+      EVENT_SHUT EVENT_EOF EVENT_IN EVENT_PRI EVENT_CLOSE );
+   our %EXPORT_TAGS= ( events => [ grep /^EVENT_/, @EXPORT_OK ], all => \@EXPORT_OK );
    use Exporter 'import';
    # Declared in XS
 }
@@ -153,6 +155,14 @@ use the same precautions that you would use when using C<alarm()>.
 
 When triggered, the alarm only runs its actions once.
 
+Alarms do not carry across a C<fork>.  In a forked child process, every alarm object inherited
+from the parent is inactive (as if cancelled) and must be L<started|/start> again if you want
+the child to watch the socket as well.
+
+Likewise, when you create a Perl interpreter thread (L<threads>) the new thread receives its own
+independent copy of each alarm object, which is inactive until started.  The original alarm in
+the creating thread is not affected by anything the new thread does with its copy.
+
 =head2 Constructor
 
 =head3 new
@@ -216,8 +226,8 @@ Close one or more file descriptors or socket names.  This could have uses like k
 connections when you know the file handle number or host:port of the database server.
 
 If the parameter is an integer, it is assumed to be a raw file descriptor number like you get
-from C<fileno>.  If the parameter is an IO::Handle, it calls C<fileno> for you, and croaks if
-that handle isn't backed by a real file descriptor.  The parameter can also be a byte string
+from C<fileno>.  If the parameter is a file handle (globref or IO::Handle) it uses the file
+descriptor of that handle, and croaks if the handle isn't backed by a real file descriptor.  The parameter can also be a byte string
 as per the C<getpeername> or C<pack_sockaddr_in> functions; in this case B<all> sockets
 connected to that peer name will be closed.
 
@@ -228,7 +238,7 @@ connected to that peer name will be closed.
   [ shut_rw => $fd_or_sockname, ... ],
 
 Like C<close>, but instead of calling C<close(fd)> it calls the socket function
-C<< shutdown(fd, $how) >> where C<$how> is one of C<SHUT_RD>, C<SHUT_RW>, C<SHUT_RDWR>.
+C<< shutdown(fd, $how) >> where C<$how> is one of C<SHUT_RD>, C<SHUT_WR>, C<SHUT_RDWR>.
 This leaves the socket open, but causes reads or writes to fail, which may give a more graceful
 cancellation of whatever was happening over that socket.
 
@@ -297,7 +307,7 @@ Render the alarm as user-readable text, for diagnosis and logging.
 
 =head1 VERSION
 
-version 0.003
+version 0.004
 
 =head1 AUTHOR
 
@@ -305,7 +315,7 @@ Michael Conrad <mike@nrdvana.net>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2024 by IntelliTree Solutions.
+This software is copyright (c) 2026 by IntelliTree Solutions.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

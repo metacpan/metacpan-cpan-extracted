@@ -14,7 +14,7 @@ use AWS::S3::ResponseParser;
 use AWS::S3::Owner;
 use AWS::S3::Bucket;
 
-our $VERSION = '3.00';
+our $VERSION = '3.01';
 
 has [qw/access_key_id secret_access_key/] => ( is => 'ro', isa => 'Str' );
 
@@ -169,7 +169,7 @@ AWS::S3 - Lightweight interface to Amazon S3 (Simple Storage Service)
     secret_access_key => 'LgTZ25nCD+9LiCV6ujofudY1D6e2vfK0R4GLsI4H',
     session_token     => 'IQob3JpJZ2luXJ2VjJEL7//////////wE...',
     region            => 'eu-west-1', # set to relevant AWS region
-    honor_leading_slashes => 0, # set to allow leading slashes in bucket names, defaults to 0
+    honor_leading_slashes => 0, # set to allow leading slashes in object keys, defaults to 0
   );
 
   # Add a bucket:
@@ -290,8 +290,9 @@ Defaults to creating a new instance of L<LWP::UserAgent::Determined>
 
 =head2 honor_leading_slashes
 
-Optional. Boolean to set if bucket names should include any leading slashes
-when sent to S3 - defaults to zero
+Optional. Boolean to set if object keys may start with a slash, which is then
+part of the object name - defaults to zero, when a key starting with a slash
+is refused (objects named that way, e.g. by another client, then need it set)
 
 =head1 PUBLIC PROPERTIES
 

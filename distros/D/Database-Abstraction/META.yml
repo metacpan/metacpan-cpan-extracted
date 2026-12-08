@@ -39,6 +39,7 @@ build_requires:
   Test::Permissions: '0'
   Test::Returns: '0.05'
   Test::Warn: '0'
+  Test::Warnings: '0'
   Test::Which: '0'
   Test::Without::Module: '0'
   Time::HiRes: '0'
@@ -83,5 +84,5 @@ requires:
 resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=Database-Abstraction
   repository: git://github.com/nigelhorne/Database-Abstraction.git
-version: '0.57'
+version: '0.58'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

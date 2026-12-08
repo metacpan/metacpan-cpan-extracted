@@ -295,6 +295,7 @@ void piclock_stream_key(const uint8_t master[PICLOCK_KEY_BYTES],
  *     bits 1, 2   what is locked: 0 a directory, 1 one file, 2 bytes
  *     bit 3       the pictures are inside the file
  *     bits 4-6    how many pictures there are, less one
+ *     bit 7       the one file that is locked keeps its name
  *
  * The header's own radius, count and offsets are the FIRST picture's. Where
  * there is more than one picture, or the pictures are inside, MORE follows
@@ -363,7 +364,9 @@ enum {
  * with its pictures inside is opened, the clicks of every picture may be
  * given one after another on pictures[0], count being 1, and whoever reads
  * the file deals them out by what it says each picture takes
- * (container.h). run is read there and nowhere else. */
+ * (container.h). run is read there and nowhere else. named is read where a
+ * front is made, and of a set that holds one file: 1 where the file's name
+ * is kept inside the seal with it. At an opening the file says so itself. */
 typedef struct {
     const uint8_t *image_hash;
     const piclock_click *clicks;
@@ -382,12 +385,13 @@ typedef struct {
     int holds;
     int inside;
     int run;
+    int named;
 } piclock_set;
 
 /* What a front says in the clear. more is how many bytes follow the header
  * before anything else does. */
 typedef struct {
-    int passphrase, affordable, holds, inside;
+    int passphrase, affordable, holds, inside, named;
     piclock_cost cost;
     uint32_t pictures;
     uint32_t radius[PICLOCK_PICTURES_MAX];

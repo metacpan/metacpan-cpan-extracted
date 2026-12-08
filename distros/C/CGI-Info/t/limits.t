@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 
-use Test::More;
+use Test::Most;
 use File::Temp qw(tempdir);
 use CGI::Info;
 

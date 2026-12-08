@@ -6,7 +6,7 @@ use warnings;
 
 use Ex::Op;
 
-our $VERSION = '0.02';
+our $VERSION = '0.03';
 
 our (@EXPORT_OK, %EXPORT_TAGS);
 our ($MEMORY, $PASSES, $LANES, $MEMORY_INSIDE);
@@ -44,7 +44,7 @@ Picture::Lock - lock a directory, a file or bytes with pictures and a handful of
 
 =head1 VERSION
 
-Version 0.02
+Version 0.03
 
 =head1 SYNOPSIS
 
@@ -59,6 +59,8 @@ Version 0.02
 
     Picture::Lock->lock(file => 'notes.txt', to => 'notes.plock',
                         image => 'harbour.jpg', clicks => $clicks);
+    Picture::Lock->unlock(from => 'notes.plock',
+                          image => 'harbour.jpg', clicks => $clicks);
     my $locked = Picture::Lock->lock(data => $secret,
                                      image => 'harbour.jpg', clicks => $clicks);
     my $again  = Picture::Lock->unlock(locked => $locked,
@@ -135,8 +137,9 @@ come back as two files. See L</lock>.
 The names, the sizes and the shape of what is locked are inside the seal.
 From outside a file shows that it is a locked file, about how long its
 contents are, what a try at it costs, and how many pictures and clicks it
-takes. A file that has its pictures inside shows them, which is what it is
-for. See L<Picture::Lock::Format/WHAT IS IN THE CLEAR>.
+takes. It shows whether one file keeps its name, and never the name. A file
+that has its pictures inside shows them, which is what it is for. See
+L<Picture::Lock::Format/WHAT IS IN THE CLEAR>.
 
 =item The source stays where it is
 
@@ -187,18 +190,48 @@ what went wrong, and L</ERRORS> says what to do about it.
 =head2 One file, and bytes
 
     Picture::Lock->lock(file => 'notes.txt', to => 'notes.plock', ...);
-    Picture::Lock->unlock(from => 'notes.plock', to => 'notes.txt', ...);
+    Picture::Lock->unlock(from => 'notes.plock', ...);
 
     my $locked = Picture::Lock->lock(data => $secret, ...);
     my $secret = Picture::Lock->unlock(locked => $locked, ...);
 
 C<lock> takes one of C<directory>, C<file> and C<data>.
 
-One file is locked with its bytes, its permission bits and the time it was
-last modified. Its name is not kept, as a directory's own name is not: it
-unlocks to whatever name C<to> gives it. It is read once, and a file that is
-longer or newer when its last byte has been read than it was when it was
-opened stops the lock. A link is not followed.
+One file is locked with its bytes, its name, its permission bits and the time
+it was last modified. It is read once, and a file that is longer or newer
+when its last byte has been read than it was when it was opened stops the
+lock. A link is not followed.
+
+B<A file comes back under the name it was locked with.> The name is the last
+part of the path it was locked by, so C<notes.txt> locked into C<notes.plock>
+is unlocked as C<notes.txt>, with its suffix. The name is inside the seal
+with the bytes. C<unlock> puts the file in one of three places:
+
+=over 4
+
+=item *
+
+With no C<to>, beside the locked file, in the directory that is in.
+
+=item *
+
+With a C<to> that is a directory, in that directory.
+
+=item *
+
+With a C<to> that is not there, at C<to> itself, whatever name the file
+kept.
+
+=back
+
+Nothing that is there is written over, and what C<unlock> returns says where
+the file was made.
+
+C<name> gives a file another name to keep, which is for a file that is
+locked from a path that is not its name, as an upload is. A name is 1 to 255
+bytes with no C</> and no zero byte in it, and is neither C<.> nor C<..>. The
+empty string keeps no name. A file with no name, as every file locked before
+version 0.03 is, is unlocked to the C<to> it is given.
 
 C<data> is bytes, and nothing is kept of them but the bytes. With no C<to>
 the locked file is not written anywhere: it is what C<lock> returns, and
@@ -207,9 +240,10 @@ column of a table. All of it is in memory, so C<data> is at most 64 MiB.
 
 A locked file says what it holds, and C<unlock> makes that at C<to>: a
 directory, a file, or for bytes a file that is its owner's alone. With no
-C<to> what was locked comes back as a string, which only bytes can. A file
-that holds a directory or one file is then refused, before anything is tried
-against it.
+C<to> bytes come back as a string, and one file that keeps its name is made
+beside the locked file. A directory, a file with no name, and any file where
+the locked file is in memory, need C<to>, and are refused for the lack of it
+before anything is tried against them.
 
 The bytes pass through perl. A copy that perl made of them is perl's, and is
 not wiped.
@@ -304,8 +338,8 @@ click is tried against it.
 Locks C<$dir> into a new file, C<$file>. In the place of C<directory> it
 takes C<file> or C<data>, and in the place of C<image> and C<clicks> it takes
 C<pictures>. It also takes C<passphrase>, C<radius>, which is for one picture
-at the top of the call, C<memory>, C<passes>, C<lanes>, C<bake> and C<remove>,
-which is for a directory.
+at the top of the call, C<memory>, C<passes>, C<lanes>, C<bake>, C<remove>,
+which is for a directory, and C<name>, which is for a file.
 
 Nothing is given its name until it is whole and has been read back:
 
@@ -363,8 +397,8 @@ the length of the locked file, and C<told>, a list of C<[what, path]> for
 anything worth saying that did not stop it. A file that had two names is told
 of as C<many names>, and the locked file itself as C<left out> when it was
 written inside the directory. For one file and for bytes C<records> is 1 and
-C<bytes> is how many there are. With C<data> and no C<to> it returns the
-locked file itself, as a string.
+C<bytes> is how many there are, and for a file C<name> is the name it keeps.
+With C<data> and no C<to> it returns the locked file itself, as a string.
 
 With C<remove =E<gt> 1> the directory is taken away afterwards. The locked
 file is read once more, and a thing in the directory is removed only if it
@@ -386,7 +420,9 @@ must C<$dir.partial>. It takes C<passphrase> as well. In the place of C<from>
 it takes C<locked>, a locked file in memory. In the place of C<image> and
 C<clicks> it takes C<pictures>, or C<clicks> alone for a file that has its
 pictures inside. What it makes at C<to> is what the file holds, and with no
-C<to> it returns the bytes that were locked.
+C<to> it returns the bytes that were locked. One file that keeps its name is
+made under that name, beside the locked file or in the directory C<to> names,
+as L</One file, and bytes> has it.
 
 The header is opened first. A wrong picture, a wrong click, the right clicks
 in the wrong order and a wrong passphrase all croak C<cannot unlock>, with
@@ -407,7 +443,8 @@ C<file> or C<bytes>, and of C<times> and C<told>. C<times> is how many things
 had a time that this system's clock cannot hold, or that the system would not
 set, and were given the nearest it can. C<told> is a list of
 C<['time', $path]> for them, with the empty path for the directory itself and
-for one file.
+for one file. For one file that keeps its name C<name> is the name, and where
+the file was made under it C<to> is the path it was made at.
 
 Before anything is tried against a file it is asked, in this order, whether
 it holds what was asked for, whether it takes as many pictures as were given
@@ -423,7 +460,8 @@ says to anyone.
 Reads a locked file whole and writes nothing: the header is opened, every
 part is checked and the tree inside is read to its end. It takes what
 L</unlock> takes but C<to>, croaks as it does, and otherwise returns a hash
-of C<records>, C<bytes>, C<length> and C<holds>.
+of C<records>, C<bytes>, C<length> and C<holds>, and of C<name> for one file
+that keeps its name.
 
 With C<portable =E<gt> 1> it also looks at every name and every time in the
 file for what another system would not take as it is, and returns what it
@@ -470,6 +508,8 @@ bits cannot hold.
 
 =back
 
+One file is looked at by the name it kept, as a name in a directory is.
+
 It reads names and numbers only, so it says the same on every system. What
 it says nothing of is not thereby promised to open everywhere.
 
@@ -486,8 +526,9 @@ empty string.
 The whole file is read and checked before anything is returned. A list from
 a file that turns out to be cut short would not be a list of it.
 
-A file that holds one file is one entry of type C<file>, with no name. One
-that holds bytes is one entry of type C<bytes>, with a C<size> and no more.
+A file that holds one file is one entry of type C<file>, whose C<path> is the
+name it kept, or the empty string where it kept none. One that holds bytes
+is one entry of type C<bytes>, with a C<size> and no more.
 
 =head2 rekey
 
@@ -543,8 +584,9 @@ which is true when its cost is one this version will pay, C<length> and
 C<chunks>. It says nothing of whether the file is whole, or of what would
 open it.
 
-It also says C<holds>, which is C<directory>, C<file> or C<bytes>, C<inside>,
-which is true when the file has its pictures inside it, and C<pictures>, a
+It also says C<holds>, which is C<directory>, C<file> or C<bytes>, C<named>,
+which is true when it holds one file that keeps its name, C<inside>, which
+is true when the file has its pictures inside it, and C<pictures>, a
 list with a hash of C<clicks> and C<radius> for each picture the file takes,
 and of C<length> where the picture is inside. C<radius> and C<clicks> at the
 top are the first picture's.
@@ -1047,7 +1089,7 @@ The file says each of these to anyone, and L</info> gives them: how many
 clicks each picture takes, how many pictures there are and whether they are
 inside it, whether it expects a passphrase, and what it holds. Each is
 refused before anything is tried, and costs nothing. A file that holds a
-directory or one file needs C<to>.
+directory, or one file with no name, needs C<to>.
 
 =back
 
@@ -1112,7 +1154,9 @@ is full. Nothing is left half made.
 
 =item C<NAME is there already>
 
-Nothing is ever written over. Give another name, or move what is there.
+Nothing is ever written over. Give another name, or move what is there. One
+file that keeps its name is made under it, so the name that is taken may be
+the file's own: give C<to> a path that is not there, or another directory.
 
 =item C<NAME.partial is there: a run that did not finish left it. Look at it, and remove it>
 
@@ -1133,7 +1177,16 @@ a disk that keeps them apart.
 Each is named, and nothing is left of the unlock. A Mac says the first of a
 name that is not UTF-8, and a disk that has no links, as one in the FAT
 format has none, says the second on any system. L</verify> with C<portable>
-says beforehand what a file holds of either kind.
+says beforehand what a file holds of either kind. The name one file kept is
+such a name: give C<to> a path that is not there, and the file is made as
+that.
+
+=item C<the name kept for a file is 1 to 255 bytes with no / and no zero byte in it, and is neither . nor ..>
+
+=item C<name is for a file>
+
+What C<lock> says of a C<name> it cannot keep, and of one given for a
+directory or for bytes.
 
 =item C<the system gave no random bytes>
 
@@ -1288,10 +1341,10 @@ thread at a time.
 An extension written in C can call what is under
 L</A PICTURE AS A PASSWORD> with no Perl call in between. It compiles
 against one header, F<piclock_abi.h>, which is installed with this module
-and found through L<ExtUtils::Depends>:
+and found through L<ExtUtils::Configure>:
 
-    my $pkg = ExtUtils::Depends->new('My::Module', 'Picture::Lock');
-    WriteMakefile(..., $pkg->get_makefile_vars);
+    use ExtUtils::Configure;
+    WriteMakefile(..., uses => { 'Picture::Lock' => '0.01' });
 
 The header says how the table of functions is asked for when the extension
 loads, and what each function takes and answers.

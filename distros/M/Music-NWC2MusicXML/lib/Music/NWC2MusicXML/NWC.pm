@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use autodie qw(open close);
 
-our $VERSION = '0.003.2';
+our $VERSION = '0.003.3';
 
 use Carp qw(croak carp);
 use Readonly;
@@ -56,7 +56,7 @@ Music::NWC2MusicXML::NWC - Binary NWC container decoder.
 
 =head1 VERSION
 
-0.003.2
+0.003.3
 
 =head1 SYNOPSIS
 
@@ -450,7 +450,7 @@ safety.  Legitimate scores should not approach this limit.
  [NWCDecoderInit]
    diagnostics : Diagnostics
 
- (placeholder -- populate with Z calculus as implementation matures)
+ diagnostics' = diagnostics?  (a default Diagnostics is created when none is given)
 
 =head2 read
 
@@ -459,7 +459,8 @@ safety.  Legitimate scores should not approach this limit.
    ----------
    result! : NWCTXT
 
- (placeholder)
+ Pre : filename? names a readable file
+ Post: result! = decode(contents(filename?))
 
 =head2 decode
 
@@ -469,7 +470,8 @@ safety.  Legitimate scores should not approach this limit.
    ----------
    nwctxt!   : NWCTXT
 
- (placeholder)
+ Pre : data? begins with the NWC 2.x magic and a zlib stream
+ Post: nwctxt! = inflate(data?), valid UTF-8 (Latin-1 fallback)
 
 =head1 AUTHOR
 

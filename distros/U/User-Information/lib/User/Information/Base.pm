@@ -1,4 +1,4 @@
-# Copyright (c) 2025 Philipp Schafft
+# Copyright (c) 2025-2026 Philipp Schafft
 
 # licensed under Artistic License 2.0 (see LICENSE file)
 
@@ -21,7 +21,7 @@ use User::Information::Source;
 
 use Carp;
 
-our $VERSION = v0.05;
+our $VERSION = v0.06;
 
 use constant {
     PATH_LOCAL_SYSAPI   => User::Information::Path->new([qw(local sysapi)]),
@@ -266,6 +266,7 @@ sub _new {
     if ($self->_is_local) {
         $self->_load('User::Information::Source::Git');
         $self->_load('User::Information::Source::Tagpool');
+        $self->_load('User::Information::Source::LibreOffice');
     }
     $self->_load('User::Information::Source::Defaults');
 
@@ -342,7 +343,7 @@ User::Information::Base - generic module for extracting information from user ac
 
 =head1 VERSION
 
-version v0.05
+version v0.06
 
 =head1 SYNOPSIS
 
@@ -487,7 +488,7 @@ Philipp Schafft <lion@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is Copyright (c) 2025 by Philipp Schafft <lion@cpan.org>.
+This software is Copyright (c) 2025-2026 by Philipp Schafft <lion@cpan.org>.
 
 This is free software, licensed under:
 

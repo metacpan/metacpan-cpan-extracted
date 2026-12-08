@@ -583,7 +583,7 @@ sub _Lexer {
     and do {
             $1 eq 'error'
         and do {
-            return('ERROR',[ 'error', $lineno[0] ]);
+            return('IDENT',[ 'error', $lineno[0] ]);
         };
         return('IDENT',[ $1, $lineno[0] ]);
     };
@@ -594,7 +594,7 @@ sub _Lexer {
         and do {
             _SyntaxError(0,"Literal 'error' ".
                            "will be treated as error token",$lineno[0]);
-            return('ERROR',[ 'error', $lineno[0] ]);
+            return('IDENT',[ 'error', $lineno[0] ]);
         };
         return('STRING',[ $1, $lineno[0] ]);
     };
@@ -605,7 +605,7 @@ sub _Lexer {
         and do {
             _SyntaxError(0,'Literal "error" '.
                            "will be treated as error token",$lineno[0]);
-            return('ERROR',[ 'error', $lineno[0] ]);
+            return('IDENT',[ 'error', $lineno[0] ]);
         };
         return('STRING',[ $1, $lineno[0] ]);
     };

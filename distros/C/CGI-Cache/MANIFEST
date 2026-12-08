@@ -1,8 +1,8 @@
-CHANGES
+Changes
 LICENSE
 MANIFEST
 Makefile.PL
-README
+README.md
 TODO
 
 # The module files
@@ -21,29 +21,10 @@ t/Test/Utils.pm
 t/speed.pl
 t/user_specified_filehandle.t
 
-# Module::Install extensions
-inc/Module/AutoInstall.pm
-inc/Module/Install.pm
-inc/Module/Install/AutoLicense.pm
-inc/Module/Install/AutomatedTester.pm
-inc/Module/Install/Base.pm
-inc/Module/Install/Bugtracker.pm
-inc/Module/Install/Can.pm
-inc/Module/Install/CheckOptional.pm
-inc/Module/Install/Fetch.pm
-inc/Module/Install/GithubMeta.pm
-inc/Module/Install/Include.pm
-inc/Module/Install/Makefile.pm
-inc/Module/Install/Metadata.pm
-inc/Module/Install/StandardTests.pm
-inc/Module/Install/Win32.pm
-inc/Module/Install/WriteAll.pm
-inc/Module/Install/PRIVATE/Add_Test_Target.pm
-inc/Module/Install/PRIVATE/Enable_Verbose_CPAN_Testing.pm
-inc/URI/Escape.pm
-
-# Private Module::Install extensions
-private-lib/Module/Install/PRIVATE/Add_Test_Target.pm
-private-lib/Module/Install/PRIVATE/Enable_Verbose_CPAN_Testing.pm
-
-META.yml
+# Author tests
+xt/author/changes.t
+xt/author/critic.t
+xt/author/pod-coverage.t
+xt/author/pod.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

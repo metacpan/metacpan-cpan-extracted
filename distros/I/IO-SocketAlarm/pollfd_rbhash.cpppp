@@ -1,0 +1,56 @@
+=head1 DESCRIPTION
+
+This generates pollfd_rbhash.h and pollfd_rbhash.c: the RBHash library (rbhash.cpppp, from
+https://github.com/nrdvana/RBHash) under the namespace 'pollfd_rbhash', plus two functions
+specialized for the watch thread's poll set, which is an array of C<struct pollfd> immediately
+followed by the rbhash that indexes its elements by file descriptor.
+
+To regenerate (requires CodeGen::Cpppp 0.005_900 or later):
+
+  cpppp pollfd_rbhash.cpppp -o public=pollfd_rbhash.h -o pollfd_rbhash.c
+
+Both files are compiled as part of SocketAlarm.xs, by way of SocketAlarm_watcher.c.
+
+=cut
+
+## section PRIVATE_DECL;
+/* These functions run in the watch thread, where aborting the whole perl
+ * process would be worse than failing.  A failed sanity check makes the
+ * function return 0, which the watch thread reports as a warning.
+ */
+#ifndef POLLFD_RBHASH_ASSERT
+#define POLLFD_RBHASH_ASSERT(x) do { if (!(x)) return 0; } while (0)
+#endif
+## $self->flush; # write the lines above before the nested template writes to the same section
+## # The poll set is limited to POLLFD_RBHASH_MAX_ELEMENTS_16 elements (see WATCH_LIST_MAX)
+## my $rbhash= template('./rbhash.cpppp', namespace => 'pollfd_rbhash', max_bits => 16, feature_print => 0);
+## section PRIVATE_DECL;
+#include <poll.h>
+
+## section PRIVATE;
+## my %common= (
+##    compare => 'fd < pollset[node_id-1].fd? -1 : fd > pollset[node_id-1].fd',
+## );
+/* Find the element of the poll set which has this file descriptor, or else
+ * add 'new_node_id' (the 1-based index of an unused element, which the caller
+ * then initializes) to the index for this file descriptor.
+ * 'rbhash' must point to the end of an array of 'capacity' struct pollfd.
+ * Returns the node_id (index + 1) of the existing or new element, or 0 if the
+ * rbhash is corrupt.
+ */
+static size_t pollfd_rbhash_insert_fd(void *rbhash, size_t capacity, size_t new_node_id, size_t bucket_idx, int fd) {
+   const struct pollfd *pollset= ((const struct pollfd*) rbhash) - capacity;
+   size_t node_id;
+   ${{ $rbhash->insert_impl(%common, new_node_id => 'new_node_id') }}
+   return node_id;
+}
+
+/* Find the element of the poll set which has this file descriptor.
+ * Returns its node_id (index + 1), or 0 if there is none.
+ */
+static size_t pollfd_rbhash_find_fd(void *rbhash, size_t capacity, size_t bucket_idx, int fd) {
+   const struct pollfd *pollset= ((const struct pollfd*) rbhash) - capacity;
+   size_t node_id;
+   ${{ $rbhash->find_impl(%common) }}
+   return node_id;
+}

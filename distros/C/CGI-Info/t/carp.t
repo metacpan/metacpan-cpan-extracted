@@ -33,17 +33,17 @@ CARP: {
 			open (my $fin, '<', \$input);
 			local *STDIN = $fin;
 
+			# A body shorter than CONTENT_LENGTH is refused, not half-processed
 			my $i = new_ok('CGI::Info');
-			my %p = %{$i->params()};
-			ok(!defined($p{fred}));
-			is($p{'foo'}, 'bar', 'foo=bar');
+			ok(!defined($i->params()), 'truncated body gives no parameters');
+			is($i->status(), 400, 'truncated body gives status 400');
 			close $fin;
 
 			# Get the warnings that the object has generated
 			my @warnings = grep defined, map { ($_->{'level'} eq 'warn') ? $_->{'message'} : undef } @{$i->messages()};
-			cmp_ok(join(';', @warnings), 'eq', 'POST failed: something else may have read STDIN', 'warnings()');
+			cmp_ok(join(';', @warnings), 'eq', 'POST failed: the body is shorter than CONTENT_LENGTH (7 of 8 bytes)', 'warnings()');
 		},
-		qr/^POST failed: something else may have read STDIN/
+		qr/^POST failed: the body is shorter than CONTENT_LENGTH/
 	);
 
 	does_croak_that_matches(sub { CGI::Info->new({ expect => 'foo' }); }, qr/expect has been deprecated/);

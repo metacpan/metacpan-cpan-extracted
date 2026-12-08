@@ -1,17 +1,17 @@
 package Mail::Mbox::MessageParser::Grep;
 
+use 5.008001;
 use strict;
+use warnings;
 use Carp;
 
 use Mail::Mbox::MessageParser;
 use Mail::Mbox::MessageParser::Config;
 
-use vars qw( $VERSION $_DEBUG @ISA );
-use vars qw( $_CACHE );
+our $VERSION = '1.7006';
+our ($_DEBUG, @ISA, $_CACHE);
 
 @ISA = qw( Exporter Mail::Mbox::MessageParser );
-
-$VERSION = sprintf "%d.%02d%02d", q/1.70.5/ =~ /(\d+)/g;
 
 *_ENTRY_STILL_VALID = \&Mail::Mbox::MessageParser::MetaInfo::_ENTRY_STILL_VALID;
 sub _ENTRY_STILL_VALID;
@@ -601,7 +601,8 @@ These methods are overridden in this subclass of Mail::Mbox::MessageParser.
 
 No known bugs.
 
-Contact david@coppit.org for bug reports and suggestions.
+Please report bugs and suggestions at
+L<https://github.com/coppit/mail-mbox-messageparser/issues>.
 
 
 =head1 AUTHOR

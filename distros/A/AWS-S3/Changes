@@ -1,6 +1,15 @@
 
 Changelog for perl module AWS::S3
 
+3.01 2026-12-08
+  - Security: Fix upload of a key starting with "/" writes a different object
+    honor_leading_slashes is now *required* if you have/want leading slashes
+    as the alternative is differing behaviour on HEAD, PUT, and DELETE
+    requests leading to data leakage (if bucket access is poorly configured)
+  - Fix: keys of "0" (a literal zero) would cause the FileIterator to spin
+    due to a truth check, change that to a length check to allow the
+    subsequent page(s) to be fetched rather than resetting/spinning
+
 3.00 2026-12-01
   - Security: XML escape object keys in delete_multi and the location in
     add_bucket, preventing XML injection (e.g. deleting unintended objects)

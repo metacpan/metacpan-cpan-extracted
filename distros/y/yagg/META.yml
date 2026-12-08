@@ -3,49 +3,47 @@ abstract: 'generate a string generator from a grammar'
 author:
   - 'David Coppit <david@coppit.org>'
 build_requires:
-  Cwd: 0
-  ExtUtils::MakeMaker: 6.36
-  File::Find: 0
-  File::Spec::Functions: 0
-  Test::Compile: 0
-  Test::More: 0
-  UNIVERSAL::require: 0
+  Exporter: '5.57'
+  ExtUtils::MakeMaker: '0'
+  File::Copy: '0'
+  File::Find: '0'
+  File::Spec::Functions: '0'
+  Test::More: '0'
 configure_requires:
-  ExtUtils::MakeMaker: 6.36
-  URI::Escape: 0
-distribution_type: module
+  ExtUtils::MakeMaker: '6.64'
+  Parse::Yapp: '1.05'
 dynamic_config: 1
-generated_by: 'Module::Install version 1.19'
-license: gpl2
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+license: gpl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
-  version: 1.4
+  version: '1.4'
 name: yagg
 no_index:
   directory:
-    - examples
-    - inc
-    - private-lib
     - t
+    - inc
 provides:
   yagg:
     file: yagg
-    version: '1.4012'
+    version: '1.4100'
 requires:
-  Carp: 0
-  Data::Dumper: 0
-  File::Path: 0
-  File::Temp: 0
-  FileHandle: 0
-  Getopt::Std: 0
-  IPC::Open3: 0
-  Parse::Yapp::Driver: 1.05
-  Text::Template: 0
-  URI: 0
-  perl: '5.005'
+  Carp: '0'
+  Cwd: '0'
+  Data::Dumper: '0'
+  File::Path: '0'
+  File::Spec: '0'
+  File::Temp: '0'
+  FileHandle: '0'
+  Getopt::Std: '0'
+  IPC::Cmd: '0'
+  IPC::Open3: '0'
+  Parse::Yapp::Driver: '1.05'
+  Text::Template: '0'
+  URI: '0'
+  perl: '5.008001'
 resources:
-  bugtracker: http://rt.cpan.org/Public/Dist/Display.html?Name=yagg
-  homepage: https://github.com/coppit/yagg
-  license: http://opensource.org/licenses/gpl-2.0.php
-  repository: https://github.com/coppit/yagg
-version: '1.4012'
+  bugtracker: https://github.com/coppit/yagg/issues
+  repository: https://github.com/coppit/yagg.git
+version: '1.4100'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

@@ -1,56 +1,75 @@
 # PDL::ML::Engine::XGBoost
 
-XGBoost gradient boosting C API (`xgboost/c_api.h`) bindings for [PDL](https://pdl.perl.org/), enabling fast gradient-boosted decision tree training, inference, and model persistence directly from Perl.
+XGBoost gradient boosted trees engine for PDL::ML.
 
 ## Prerequisites
 
-- Perl 5.10+
-- `PDL` (>= 2.080)
-- `libxgboost-dev` (`xgboost/c_api.h`)
+- **Perl 5.16+**
+- **`PDL`** (>= 2.080)
+- **`Alien::XGBoost`**
+
+### OS Package Quick-Start
+
+#### Debian / Ubuntu (`apt`)
+```bash
+sudo apt-get update
+sudo apt-get install -y perl cpanminus pdl pkg-config gcc g++ make libxgboost-dev libcrypt-dev libextutils-cppguess-perl
+```
+
+#### RHEL / Rocky Linux / Fedora (`dnf`)
+```bash
+sudo dnf install -y dnf-plugins-core epel-release
+sudo dnf config-manager --set-enabled crb 2>/dev/null || true
+sudo dnf install --enablerepo=epel -y perl perl-core perl-App-cpanminus perl-LWP-Protocol-https perl-PDL pkgconfig gcc gcc-c++ make
+```
+
+#### macOS (`brew`)
+Install Xcode Command Line Tools (`xcode-select --install`), then:
+```bash
+brew install perl cpanm xgboost pkg-config
+```
+
+#### Windows (`choco`)
+```cmd
+choco install strawberryperl
+```
 
 ## Installation
 
+### From CPAN
 ```bash
+cpanm PDL::ML::Engine::XGBoost
+```
+
+### From Source
+From the `PDL/PDL-ML-Engine-XGBoost/` directory:
+```bash
+cpanm --installdeps .
 perl Makefile.PL
 make
 make test
-make install
+sudo make install
 ```
+*(If the required native C/C++ library is not installed on the system, `Makefile.PL` exits cleanly with status 0 without generating a `Makefile` — standard CPAN Testers `NA` behavior.)*
 
-Or with `cpanm`:
-
-```bash
-cpanm .
-```
-
-## Quickstart
+## Usage
 
 ```perl
-use strict;
-use warnings;
-use PDL;
-use PDL::ML::Engine::XGBoost qw(dmatrix train load_model xgboost_version);
-
-my $X = float([[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7]]);
-my $y = float([3, 5, 7, 9, 11, 13]);
-
-my $dm = dmatrix($X, $y);
-my $booster = train(
-    $dm, undef,
-    num_boost_round => 60,
-    params          => {
-        objective => 'reg:squarederror',
-        max_depth => 3,
-        eta       => 0.3,
-    },
-);
-
-my $preds = $booster->predict($dm);
-$booster->save_model('model.ubj');
-my $reloaded = load_model('model.ubj');
+use PDL::ML::Engine::XGBoost;
 ```
 
-## Examples & Documentation
+Run `perldoc PDL::ML::Engine::XGBoost` for full API documentation and examples.
 
-- Runnable quickstart: [examples/quickstart.pl](examples/quickstart.pl) (`perl examples/quickstart.pl`)
-- Full API documentation and tutorial: `perldoc PDL::ML::Engine::XGBoost`
+## Documentation & Support
+
+- **Perldoc:** `perldoc PDL::ML::Engine::XGBoost`
+- **MetaCPAN:** <https://metacpan.org/release/PDL-ML-Engine-XGBoost>
+- **Issues:** <https://github.com/PDLPorters/PDL-ML-Engine-XGBoost/issues>
+
+## License
+
+Copyright 2026 C.J. Collier and contributors.
+
+This library is free software; you can redistribute it and/or modify it under
+the same terms as Perl itself (the Artistic License 1.0 or the GNU General
+Public License version 1 or later).

@@ -1,45 +1,75 @@
 # PDL::IO::DuckDB
 
-Vectorized SQL/DataFrame engine (**DuckDB**) bindings for [PDL](https://pdl.perl.org/), built on DuckDB's C API (`duckdb.h`) via C99 XS. Execute SQL joins, group-bys, window functions, and native Parquet/CSV queries and receive numeric result columns directly as PDL ndarrays.
-
-## Quickstart
-
-```perl
-use strict;
-use warnings;
-use PDL;
-use PDL::IO::DuckDB qw(duckdb_connect duckdb_version);
-
-my $db = duckdb_connect(':memory:');
-$db->exec('CREATE TABLE sales (region VARCHAR, qty INTEGER, price DOUBLE)');
-$db->exec(q{INSERT INTO sales VALUES ('north', 10, 12.50), ('south', 8, 20.00)});
-
-my $cols = $db->query_pdl(
-    'SELECT region, CAST(SUM(qty) AS BIGINT) AS total_qty, SUM(qty * price) AS revenue
-     FROM sales GROUP BY region ORDER BY region'
-);
-
-# $cols->{total_qty} and $cols->{revenue} are 1-D PDL ndarrays
-# $cols->{region} is ['north', 'south']
-print 'Total revenue: ', $cols->{revenue}->sum, "\n";
-```
-
-See [examples/quickstart.pl](examples/quickstart.pl) for a complete runnable tutorial, and run `perldoc PDL::IO::DuckDB` for the full API reference and tutorial.
+In-process DuckDB analytical SQL & Parquet I/O for PDL.
 
 ## Prerequisites
 
-- DuckDB C library (`libduckdb` and `duckdb.h`)
-- Perl: `PDL >= 2.080`
+- **Perl 5.16+**
+- **`PDL`** (>= 2.080)
+- **`Alien::DuckDB`**
+
+### OS Package Quick-Start
+
+#### Debian / Ubuntu (`apt`)
+```bash
+sudo apt-get update
+sudo apt-get install -y perl cpanminus pdl pkg-config gcc g++ make libduckdb-dev libcrypt-dev libextutils-cppguess-perl
+```
+
+#### RHEL / Rocky Linux / Fedora (`dnf`)
+```bash
+sudo dnf install -y dnf-plugins-core epel-release
+sudo dnf config-manager --set-enabled crb 2>/dev/null || true
+sudo dnf install --enablerepo=epel -y perl perl-core perl-App-cpanminus perl-LWP-Protocol-https perl-PDL pkgconfig gcc gcc-c++ make
+```
+
+#### macOS (`brew`)
+Install Xcode Command Line Tools (`xcode-select --install`), then:
+```bash
+brew install perl cpanm duckdb pkg-config
+```
+
+#### Windows (`choco`)
+```cmd
+choco install strawberryperl
+```
 
 ## Installation
 
+### From CPAN
 ```bash
+cpanm PDL::IO::DuckDB
+```
+
+### From Source
+From the `PDL/PDL-IO-DuckDB/` directory:
+```bash
+cpanm --installdeps .
 perl Makefile.PL
 make
 make test
-make install
+sudo make install
 ```
+*(If the required native C/C++ library is not installed on the system, `Makefile.PL` exits cleanly with status 0 without generating a `Makefile` — standard CPAN Testers `NA` behavior.)*
+
+## Usage
+
+```perl
+use PDL::IO::DuckDB;
+```
+
+Run `perldoc PDL::IO::DuckDB` for full API documentation and examples.
+
+## Documentation & Support
+
+- **Perldoc:** `perldoc PDL::IO::DuckDB`
+- **MetaCPAN:** <https://metacpan.org/release/PDL-IO-DuckDB>
+- **Issues:** <https://github.com/PDLPorters/PDL-IO-DuckDB/issues>
 
 ## License
 
-the same terms as Perl itself.
+Copyright 2026 C.J. Collier and contributors.
+
+This library is free software; you can redistribute it and/or modify it under
+the same terms as Perl itself (the Artistic License 1.0 or the GNU General
+Public License version 1 or later).

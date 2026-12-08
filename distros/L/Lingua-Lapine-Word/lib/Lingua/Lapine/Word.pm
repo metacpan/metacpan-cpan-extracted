@@ -14,7 +14,7 @@ use warnings;
 use Carp;
 use Data::Identifier v0.34;
 
-our $VERSION = v0.01;
+our $VERSION = v0.02;
 
 use parent qw(Data::Identifier::Interface::Known Lingua::Generic::Interface::Word);
 
@@ -25,9 +25,24 @@ use constant {
 my %_registered_by_string;
 
 my @_wellknown_words = map {__PACKAGE__->new(string => $_)->register} (
-    qw(elil embleer flay flayrah Frith fu hlao hlessi homba hrair hraka hrududu lendri marli narn Ni-Frith owsla owslafa pfeffa rah roo silf tharn thlay threar vair yona zorn), # generic
+    qw(elil embleer flay flayrah Frith fu hlao hlessi homba hrair hraka hrududu lendri marli narn Ni-Frith owsla owslafa pfeffa rah roo silf silflay tharn thlay threar vair yona zorn), # generic
     qw(Efrafa El-ahrairah Hlao-roo Hrairoo Hyzenthlay Nildro-hain Sayn Thethuthinnang Thlayli), "Inl\N{LATIN SMALL LETTER E WITH ACUTE}", # names
 );
+
+# Apply stems:
+foreach my $word (map {__PACKAGE__->new(string => $_)->register} (
+    qw(elil embleer flay Frith fu hlao hlessi homba hrair hraka hrududu lendri marli narn owsla pfeffa rah roo silf tharn thlay threar vair yona zorn), # generic
+    qw(Efrafa Sayn), "Inl\N{LATIN SMALL LETTER E WITH ACUTE}",
+    # TODO: figure out other names
+    )) {
+    $word->{stem} = ':self';
+}
+__PACKAGE__->new(string => 'flayrah')->{stem} = __PACKAGE__->new(string => 'flay');
+__PACKAGE__->new(string => 'Ni-Frith')->{stem} = __PACKAGE__->new(string => 'Frith');
+__PACKAGE__->new(string => 'owslafa')->{stem} = __PACKAGE__->new(string => 'owsla');
+__PACKAGE__->new(string => 'silflay')->{stem} = __PACKAGE__->new(string => 'flay');
+__PACKAGE__->new(string => 'Hlao-roo')->{stem} = __PACKAGE__->new(string => 'hlao');
+__PACKAGE__->new(string => 'Hrairoo')->{stem} = __PACKAGE__->new(string => 'hrair');
 
 
 # Not our actual constructor, see _new(). This is for the public API only
@@ -57,6 +72,18 @@ sub new {
         croak 'Bad type: '.$type;
     }
 }
+
+
+sub stem {
+    my ($self, @opts) = @_;
+    my $stem = $self->{stem} // croak 'No stem known';
+
+    croak 'Stray options passed' if scalar @opts;
+
+    return $self if $stem eq ':self';
+    return $stem;
+}
+
 
 
 #@returns Data::Identifier
@@ -113,7 +140,7 @@ Lingua::Lapine::Word - module to interact with the words of Lapine
 
 =head1 VERSION
 
-version v0.01
+version v0.02
 
 =head1 SYNOPSIS
 
@@ -164,6 +191,15 @@ If C<$value> is not a reference the value is parsed as per C<string> if it looks
 Constructs a word from it's string representation.
 
 =back
+
+=head2 stem
+
+    my Lingua::Lapine::Word $stem = $word->stem;
+
+(experimental since v0.02)
+
+Returns the stem of a word (if any) or die (if none can be identified).
+If the word is already a stem it returns itself.
 
 =head2 natural_language
 

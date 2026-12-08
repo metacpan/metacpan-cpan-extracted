@@ -1,15 +1,18 @@
-1.000003 2019-05-17
+1.0100    2026-12-07 16:33:54-05:00 America/New_York
+ [MINOR]
+ - Set up tooling for new maintainer
 
-- BUGFIX: Configure the schema that YAML::PP explicitly.
+ [STATISTICS]
+ - code churn: 10 files changed, 131 insertions(+), 548 deletions(-)
+
+1.000003 2019-05-17
+ - BUGFIX: Configure the schema that YAML::PP explicitly.
 
 1.000002 2019-05-01
-
-- Use YAML::PP rather than YAML::XS
+ - Use YAML::PP rather than YAML::XS
 
 1.000001 2017-07-20
-
-- BUGFIX: Handle mutliline YAML Frontmatter correctly
+ - BUGFIX: Handle mutliline YAML Frontmatter correctly
 
 1.000000 2017-07-13
-
-- Initial Release
+ - Initial Release

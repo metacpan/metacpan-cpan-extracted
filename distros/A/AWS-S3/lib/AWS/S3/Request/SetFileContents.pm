@@ -44,7 +44,7 @@ sub request {
     # the key must be escaped, otherwise characters such as "?" or "#" in it
     # change the meaning of the request (e.g. a key of "foo?acl" would become
     # a PUT of the "acl" subresource rather than an upload of an object)
-    my $uri = $s->protocol . '://' . $s->bucket . '.' . $s->endpoint . '/' . $s->_escape_key( $s->file->key );
+    my $uri = $s->protocol . '://' . $s->bucket . '.' . $s->endpoint . '/' . $s->_escape_key( $s->_object_key( $s->file->key ) );
 
     $s->_send_request(
         PUT => URI->new( $uri ) => {

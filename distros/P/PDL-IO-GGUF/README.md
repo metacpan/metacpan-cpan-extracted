@@ -1,43 +1,74 @@
 # PDL::IO::GGUF
 
-Pure-Perl reader and writer for **GGUF v3** model weight files (used by `llama.cpp` and `ggml`) directly to and from [PDL](https://pdl.perl.org/) ndarrays.
+Read and inspect GGUF model files as PDL ndarrays.
 
-## Quickstart
+## Prerequisites
 
-```perl
-use strict;
-use warnings;
-use PDL;
-use PDL::IO::GGUF qw(rgguf wgguf gguf_header);
+- **Perl 5.16+**
+- **`PDL`** (>= 2.080)
 
-# Write tensors and GGUF v3 metadata
-wgguf('model.gguf', {
-    'blk.0.attn_q.weight' => float([[1, 2], [3, 4]]),
-}, {
-    'general.architecture' => 'llama',
-    'llama.block_count'    => 1,
-});
+### OS Package Quick-Start
 
-# Inspect header without loading tensor payloads
-my $hdr = gguf_header('model.gguf');
-print 'Version: ', $hdr->{version}, ', Arch: ', $hdr->{metadata}{'general.architecture'}, "\n";
-
-# Load tensors and metadata back into PDL
-my ($tensors, $meta) = rgguf('model.gguf');
-print $tensors->{'blk.0.attn_q.weight'}, "\n";
+#### Debian / Ubuntu (`apt`)
+```bash
+sudo apt-get update
+sudo apt-get install -y perl cpanminus make pdl
 ```
 
-See [examples/quickstart.pl](examples/quickstart.pl) for a complete runnable tutorial, and run `perldoc PDL::IO::GGUF` for the full API reference and tutorial.
+#### RHEL / Rocky Linux / Fedora (`dnf`)
+```bash
+sudo dnf install -y dnf-plugins-core epel-release
+sudo dnf config-manager --set-enabled crb 2>/dev/null || true
+sudo dnf install --enablerepo=epel -y perl perl-core perl-App-cpanminus perl-LWP-Protocol-https make gcc perl-PDL
+```
+
+#### macOS (`brew`)
+Install Xcode Command Line Tools (`xcode-select --install`), then:
+```bash
+brew install perl cpanm
+```
+
+#### Windows (`choco`)
+```cmd
+choco install strawberryperl
+```
 
 ## Installation
 
+### From CPAN
 ```bash
+cpanm PDL::IO::GGUF
+```
+
+### From Source
+From the `PDL/PDL-IO-GGUF/` directory:
+```bash
+cpanm --installdeps .
 perl Makefile.PL
 make
 make test
-make install
+sudo make install
 ```
+*(On Windows with Strawberry Perl use `gmake`.)*
+
+## Usage
+
+```perl
+use PDL::IO::GGUF;
+```
+
+Run `perldoc PDL::IO::GGUF` for full API documentation and examples.
+
+## Documentation & Support
+
+- **Perldoc:** `perldoc PDL::IO::GGUF`
+- **MetaCPAN:** <https://metacpan.org/release/PDL-IO-GGUF>
+- **Issues:** <https://github.com/PDLPorters/PDL-IO-GGUF/issues>
 
 ## License
 
-the same terms as Perl itself.
+Copyright 2026 C.J. Collier and contributors.
+
+This library is free software; you can redistribute it and/or modify it under
+the same terms as Perl itself (the Artistic License 1.0 or the GNU General
+Public License version 1 or later).

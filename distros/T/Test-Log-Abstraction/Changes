@@ -1,5 +1,18 @@
 Revision history for Test-Log-Abstraction
 
+0.002.3	Mon Dec  7 07:50:05 PM EST 2026
+	[ Bug Fixes ]
+	- The tests no longer fail on slow or heavily loaded machines, nor
+		panic on FreeBSD with Perl 5.42 and a UTF-8 locale
+	[ Packaging ]
+	- Log::Abstraction 0.42 is recommended for testing
+	[ Tests ]
+	- t/edge_cases.t and t/regex.t check that hostile inputs take time
+		linear in their size, measured in CPU time, instead of a fixed time
+		limit, which slow machines exceeded
+	- The descriptor-exhaustion test in t/edge_cases.t runs in the C
+		locale: Perl switches locale to read $!, which needs a file
+
 0.002.2
 	[ Security ]
 	- Printed messages and levels show control characters (except tab and

@@ -18,6 +18,7 @@ lib/User/Information/Source/CGI.pm
 lib/User/Information/Source/Defaults.pm
 lib/User/Information/Source/Env.pm
 lib/User/Information/Source/Git.pm
+lib/User/Information/Source/LibreOffice.pm
 lib/User/Information/Source/Local.pm
 lib/User/Information/Source/LocalNodeMisc.pm
 lib/User/Information/Source/POSIX.pm
@@ -25,4 +26,7 @@ lib/User/Information/Source/Tagpool.pm
 lib/User/Information/Source/VFS.pm
 lib/User/Information/Source/XDG.pm
 t/01_load.t
+t/10_me.t
+t/11_cgi.t
+t/12_local_node.t
 xt/author/pod-syntax.t

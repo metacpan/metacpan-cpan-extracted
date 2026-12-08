@@ -15,12 +15,14 @@ t/30-basics.t
 t/aggregate.t
 t/aggregate_median_stddev.t
 t/all-fuzz.t
+t/autoload_slurp.t
 t/base_criteria.t
 t/bugs.t
 t/carp.t
 t/cgi_security.t
 t/chi.t
 t/comment-spelling.t
+t/connection_cache.t
 t/csv.t
 t/csv_id.t
 t/csv_quotes.t
@@ -50,6 +52,7 @@ t/empty_files.t
 t/eof.t
 t/eol.t
 t/extended_tests.t
+t/fetchall_arrayref.t
 t/function.t
 t/html.t
 t/init.t

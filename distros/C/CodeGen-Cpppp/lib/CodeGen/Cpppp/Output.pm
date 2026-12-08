@@ -1,6 +1,6 @@
 package CodeGen::Cpppp::Output;
 
-our $VERSION = '0.005'; # VERSION
+our $VERSION = '0.006'; # VERSION
 # ABSTRACT: Collect text output into named sections
 
 use v5.20;
@@ -15,6 +15,7 @@ use overload '""' => sub { $_[0]->get };
 our %standard_sections= (
    public => 100,
    protected => 200,
+   private_decl => 5000,
    private => 10000,
 );
 sub new($class, @args) {
@@ -43,8 +44,8 @@ sub section_priority($self) {
 
 sub declare_sections($self, @list) {
    my $pri= $self->section_priority;
-   my $max_before_private= max grep $_ < $pri->{private}, values %$pri;
-   my $next= $max_before_private + 1;
+   my $limit= $pri->{private_decl} // $pri->{private};
+   my $next= 1 + max grep $_ < $limit, values %$pri;
    while (@list) {
       my $name= shift @list;
       looks_like_number($name) and croak "Expected non-numeric name at '$name'";
@@ -56,6 +57,12 @@ sub declare_sections($self, @list) {
       }
    }
    $self;
+}
+
+
+sub section_meta($self, $section) {
+   defined $self->{section_priority}{$section} or croak "Unknown section $section";
+   $self->{section_meta}{$section} //= {};
 }
 
 
@@ -137,10 +144,16 @@ Lines of code for consumption by other related modules, exposing more data
 structures and macros than are appropriate for the public header.
 C<priority=200>
 
+=item private_decl
+
+Declarations which only affect this compilation unit, and need to come before
+its implementation: private macros and types, prototypes of static functions,
+and small static helper functions.
+C<priority=5000>
+
 =item private
 
-The implementation of the compilation unit, and declarations of things that
-will only affect this compilation unit.
+The implementation of the compilation unit.
 C<priority=10000>
 
 =back
@@ -162,7 +175,8 @@ Standard constructor, accpeting key/val list or hashref.
   $out->declare_sections($name1 => $priority, $name2 => ..);
 
 Declare one or more new sections.  If you omit the priority values, they will
-be automatically selected counting upward from the last section before C<'private'>.
+be automatically selected counting upward from the last section before
+C<'private_decl'>.
 
 =head2 section_priority
 
@@ -172,6 +186,16 @@ A hashref of C<< { $section_name => $priority } >>.
 
 Returns a list of output section names, in the order that they would need
 compiled.
+
+=head2 section_meta
+
+  my $hashref= $out->section_meta($section);
+
+Returns a hashref of metadata for the named section, which starts empty and is
+kept for the life of the Output object.  The section must be declared.
+This is a place for code generators to record facts about what they have
+written to a section, such as which helper functions it already contains.
+No keys are defined yet.
 
 =head2 append
 
@@ -217,11 +241,11 @@ Michael Conrad <mike@nrdvana.net>
 
 =head1 VERSION
 
-version 0.005
+version 0.006
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2024 by Michael Conrad.
+This software is copyright (c) 2026 by Michael Conrad.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

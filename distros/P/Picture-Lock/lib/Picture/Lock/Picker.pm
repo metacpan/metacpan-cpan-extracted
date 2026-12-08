@@ -6,7 +6,7 @@ use warnings;
 
 use Ex::Op;
 
-our $VERSION = '0.02';
+our $VERSION = '0.03';
 
 our @EXPORT_OK;
 
@@ -26,7 +26,7 @@ Picture::Lock::Picker - click on a picture in the terminal
 
 =head1 VERSION
 
-Version 0.02
+Version 0.03
 
 =head1 SYNOPSIS
 

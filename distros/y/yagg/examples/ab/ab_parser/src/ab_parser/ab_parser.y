@@ -6,6 +6,10 @@
 
 using namespace std;
 
+// The scanner and error function, which modern bison no longer declares
+int ab_parser_lex();
+void ab_parser_error(string s);
+
 list<string> parsed_strings;
 %}
 

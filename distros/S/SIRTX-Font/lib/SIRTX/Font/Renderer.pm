@@ -6,7 +6,7 @@
 
 package SIRTX::Font::Renderer;
 
-use v5.20;
+use v5.22;
 use strict;
 use warnings;
 
@@ -16,7 +16,7 @@ use Image::Magick ();
 
 use SIRTX::Font;
 
-our $VERSION = v0.09;
+our $VERSION = v0.10;
 
 
 
@@ -177,7 +177,7 @@ SIRTX::Font::Renderer - module for rendering with SIRTX font files
 
 =head1 VERSION
 
-version v0.09
+version v0.10
 
 =head1 SYNOPSIS
 

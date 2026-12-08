@@ -7,7 +7,7 @@ use Test::Class::Most;
 
 use Code::TidyAll;
 
-use Capture::Tiny qw( capture );
+use Capture::Tiny 0.50 qw( capture );
 use Path::Tiny qw( tempdir );
 
 sub tidyall {
@@ -68,9 +68,9 @@ sub test_main : Tests {
     );
 
     $self->tidyall(
-        source => 'fish',
+        source       => 'fish',
         expect_error =>
-            qr/dummy[.]md' does not start with valid YAML Front Matter/,
+          qr/dummy[.]md' does not start with valid YAML Front Matter/,
         desc => 'no front matter',
     );
 
@@ -90,7 +90,7 @@ sub test_main : Tests {
 
     $self->tidyall(
         source =>
-            "\x{fe}\x{ff}\x{00}-\x{00}-\x{00}-\x{00}\n\x{00}-\x{00}-\x{00}-\x{00}\n\x{00}!",
+          "\x{fe}\x{ff}\x{00}-\x{00}-\x{00}-\x{00}\n\x{00}-\x{00}-\x{00}-\x{00}\n\x{00}!",
         conf => { encoding => 'UTF-16' },
         desc => 'UTF-16',
     );

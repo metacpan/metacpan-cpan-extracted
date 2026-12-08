@@ -5,7 +5,7 @@ use warnings;
 use v5.10;
 use lib 'lib', '../lib'; # able to run prove in project dir and .t locally
 
-use Test::More tests => 2 + 4*3 + 7 + 5 + 2 + 5;
+use Test::More tests => 2 + 4*3 + 2 + 7 + 5 + 2 + 5;
 
 use_ok('Data::Identifier');
 use_ok('Data::Identifier::Cloudlet');
@@ -31,6 +31,9 @@ $cl = Data::Identifier::Cloudlet->new(root => [Data::Identifier->new(sid => 1), 
 isa_ok($cl, 'Data::Identifier::Cloudlet');
 is(scalar($cl->roots), 2, 'Number of root tags');
 is(scalar($cl->entries), 2, 'Number of entry tags');
+
+is(scalar(grep {$_->isa('Data::Identifier')} $cl->roots(as => 'Data::Identifier')), 2, 'Number of root tags as Data::Identifier');
+is(scalar(grep {$_->isa('Data::Identifier')} $cl->entries(as => 'Data::Identifier')), 2, 'Number of entry tags as Data::Identifier');
 
 $cl = Data::Identifier::Cloudlet->new(root => Data::Identifier->new(sid => 1), entry => Data::Identifier->new(sid => 2));
 isa_ok($cl, 'Data::Identifier::Cloudlet');

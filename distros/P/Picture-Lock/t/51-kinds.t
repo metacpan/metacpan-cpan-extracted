@@ -122,8 +122,8 @@ sub told { my ($info) = @_; return join ' ', "holds $info->{holds}", "inside $in
     utime 1_234_567_890, 1_234_567_890, "$dir/notes.txt";
 
     my $made = Picture::Lock->lock(file => "$dir/notes.txt", to => "$dir/notes.plock", @one);
-    is_deeply($made, { records => 1, bytes => length $notes, length => -s "$dir/notes.plock", told => [] },
-        'one file is locked: one record, every byte of it, and nothing to tell of');
+    is_deeply($made, { records => 1, bytes => length $notes, length => -s "$dir/notes.plock", name => 'notes.txt', told => [] },
+        'one file is locked: one record, every byte of it, the name it keeps, and nothing to tell of');
     is(names($dir), 'notes.plock notes.txt', 'the file is left where it was, beside what was made of it');
     ok(slurp("$dir/notes.txt") eq $notes, 'and is as it was');
     is(sprintf('%04o', (stat "$dir/notes.plock")[2] & 07777), '0600', 'the locked file is its owner\'s alone');
@@ -132,20 +132,20 @@ sub told { my ($info) = @_; return join ' ', "holds $info->{holds}", "inside $in
 
     is(told(Picture::Lock->info("$dir/notes.plock")), 'holds file inside 0 pictures 5/13/-', 'info says it holds one file, and what its one picture takes');
     is_deeply(Picture::Lock->verify(from => "$dir/notes.plock", @one),
-        { records => 1, bytes => length $notes, length => length $locked, holds => 'file' }, 'verify reads it whole');
+        { records => 1, bytes => length $notes, length => length $locked, holds => 'file', name => 'notes.txt' }, 'verify reads it whole');
     is_deeply(Picture::Lock->list(from => "$dir/notes.plock", @one),
-        [ { type => 'file', path => '', mode => 0640, mtime => 1_234_567_890, nanoseconds => 0, size => length $notes } ],
-        'list gives one entry, by no name: its mode, its time and its size');
+        [ { type => 'file', path => 'notes.txt', mode => 0640, mtime => 1_234_567_890, nanoseconds => 0, size => length $notes } ],
+        'list gives one entry, by the name it kept: its mode, its time and its size');
 
     is_deeply(Picture::Lock->unlock(from => "$dir/notes.plock", to => "$dir/back.txt", @one),
-        { records => 1, bytes => length $notes, holds => 'file', times => 0, told => [] }, 'it is unlocked to a name it is given');
+        { records => 1, bytes => length $notes, holds => 'file', name => 'notes.txt', times => 0, told => [] }, 'it is unlocked to a name it is given');
     ok(slurp("$dir/back.txt") eq $notes, 'and holds every byte');
     is(join(' ', sprintf('%04o', (stat "$dir/back.txt")[2] & 07777), (stat "$dir/back.txt")[9]), '0640 1234567890', 'with the mode and the time the first had');
     is(names($dir), 'back.txt notes.plock notes.txt', 'and nothing else is left beside it');
 
-    is(derived(sub { Picture::Lock->unlock(from => "$dir/notes.plock", image_bytes => $harbour, clicks => [ reverse @$five ]) }),
+    is(derived(sub { Picture::Lock->unlock(locked => $locked, image_bytes => $harbour, clicks => [ reverse @$five ]) }),
         'unlock needs to: what is locked is one file, and only bytes are handed back after 0',
-        'asked for as bytes it is refused for what it holds, before anything is derived');
+        'asked for as bytes out of memory it is refused for what it holds, before anything is derived');
     is(ended(sub { Picture::Lock->unlock(from => "$dir/notes.plock", to => "$dir/other", image_bytes => $harbour, clicks => [ reverse @$five ]) }),
         'cannot unlock', 'and with the clicks in another order it does not open');
     is(names($dir), 'back.txt notes.plock notes.txt', 'neither made anything');
@@ -159,7 +159,7 @@ sub told { my ($info) = @_; return join ' ', "holds $info->{holds}", "inside $in
     chmod 0600, "$dir/empty";
     utime 1_000_000_000, 1_000_000_000, "$dir/empty";
     Picture::Lock->lock(file => "$dir/empty", to => "$dir/empty.plock", @one);
-    is_deeply(Picture::Lock->unlock(from => "$dir/empty.plock", to => "$dir/empty.back", @one), { records => 1, bytes => 0, holds => 'file', times => 0, told => [] }, 'a file of no bytes is locked and unlocked');
+    is_deeply(Picture::Lock->unlock(from => "$dir/empty.plock", to => "$dir/empty.back", @one), { records => 1, bytes => 0, holds => 'file', name => 'empty', times => 0, told => [] }, 'a file of no bytes is locked and unlocked');
     is(join(' ', -s "$dir/empty.back", (stat "$dir/empty.back")[9]), '0 1000000000', 'and comes back empty, with its time');
 
     # The nine permission bits are kept and no other. Whoever unlocks a file
@@ -228,6 +228,144 @@ sub told { my ($info) = @_; return join ' ', "holds $info->{holds}", "inside $in
         push @left, "$at: " . names($dir) if -e "$dir/out" || -e "$dir/out.partial";
     }
     is_deeply([ \@said, \@left ], [ [], [] ], 'and an unlock whose every step fails in turn says so, and leaves no file and no partial one');
+}
+
+# ---- the name of one file ------------------------------------------------------- #
+
+{
+    my $NAME  = 'lock: the name kept for a file is 1 to 255 bytes with no / and no zero byte in it, and is neither . nor ..';
+    my $dir   = fresh();
+    my $notes = join '', map { "line $_ of a report\n" } 1 .. 300;
+    mkdir "$dir/in" or die "cannot make $dir/in: $!";
+    put("$dir/in/report.pdf", $notes);
+    chmod 0640, "$dir/in/report.pdf";
+    utime 1_234_567_890, 1_234_567_890, "$dir/in/report.pdf";
+    my $back = sub { my ($path) = @_; join ' ', (slurp($path) eq $notes ? 'whole' : 'not whole'), sprintf('%04o', (stat $path)[2] & 07777), (stat $path)[9] };
+
+    # Beside the locked file, under the name it was locked with.
+    mkdir "$dir/away" or die "cannot make $dir/away: $!";
+    Picture::Lock->lock(file => "$dir/in/report.pdf", to => "$dir/away/vault.plock", @one);
+    is(Picture::Lock->info("$dir/away/vault.plock")->{named}, 1, 'info says that a file keeps its name, which anyone may know');
+    ok(index(slurp("$dir/away/vault.plock"), 'report') < 0, 'and the name itself is nowhere to be read in the locked file');
+    is_deeply(Picture::Lock->unlock(from => "$dir/away/vault.plock", @one),
+        { records => 1, bytes => length $notes, holds => 'file', name => 'report.pdf', to => "$dir/away/report.pdf", times => 0, told => [] },
+        'with no to, one file is unlocked beside its locked file, under the name it was locked with');
+    is($back->("$dir/away/report.pdf"), 'whole 0640 1234567890', 'with its bytes, its mode and its time');
+    is(names("$dir/away"), 'report.pdf vault.plock', 'and nothing else is left beside it');
+    is(ended(sub { Picture::Lock->unlock(from => "$dir/away/vault.plock", @one) }), 'away/report.pdf is there already', 'a second time that name is taken, and it is not written over');
+    unlink "$dir/away/report.pdf";
+    put("$dir/away/report.pdf.partial", 'left');
+    like(ended(sub { Picture::Lock->unlock(from => "$dir/away/vault.plock", @one) }), qr/\Aaway\/report\.pdf\.partial is there: a run that did not finish left it/, 'nor is it made where its partial file is there');
+    is(slurp("$dir/away/report.pdf.partial"), 'left', 'which is left as it was');
+    unlink "$dir/away/report.pdf.partial";
+    is(derived(sub { Picture::Lock->unlock(from => "$dir/away/vault.plock", image_bytes => $harbour, clicks => [ reverse @$five ]) }),
+        'cannot unlock after 1', 'the wrong clicks do not open it');
+    is(names("$dir/away"), 'vault.plock', 'and nothing is made for them');
+
+    # In a directory that is there.
+    mkdir "$dir/out" or die "cannot make $dir/out: $!";
+    is_deeply(Picture::Lock->unlock(from => "$dir/away/vault.plock", to => "$dir/out", @one),
+        { records => 1, bytes => length $notes, holds => 'file', name => 'report.pdf', to => "$dir/out/report.pdf", times => 0, told => [] },
+        'a to that is a directory has the file made in it, under its own name');
+    is($back->("$dir/out/report.pdf"), 'whole 0640 1234567890', 'as it was');
+    is(ended(sub { Picture::Lock->unlock(from => "$dir/away/vault.plock", to => "$dir/out", @one) }), 'out/report.pdf is there already', 'and not a second time');
+    is(names("$dir/out"), 'report.pdf', 'with nothing left of the second try');
+    mkdir "$dir/slash" or die "cannot make $dir/slash: $!";
+    is(Picture::Lock->unlock(from => "$dir/away/vault.plock", to => "$dir/slash/", @one)->{to}, "$dir/slash/report.pdf", 'a directory may be given with a slash after it');
+    symlink 'out', "$dir/linked" or die "cannot link: $!";
+    unlink "$dir/out/report.pdf";
+    is(Picture::Lock->unlock(from => "$dir/away/vault.plock", to => "$dir/linked", @one)->{to}, "$dir/linked/report.pdf", 'or by a link to it');
+    ok(-f "$dir/out/report.pdf", 'and the file is then in the directory the link is to');
+    unlink "$dir/slash/report.pdf";
+    is(Picture::Lock->unlock(locked => slurp("$dir/away/vault.plock"), to => "$dir/slash", @one)->{to}, "$dir/slash/report.pdf", 'a locked file in memory is unlocked into a directory the same way');
+
+    # A to that is not there is the name of the file, as it always was.
+    is_deeply(Picture::Lock->unlock(from => "$dir/away/vault.plock", to => "$dir/other.txt", @one),
+        { records => 1, bytes => length $notes, holds => 'file', name => 'report.pdf', times => 0, told => [] },
+        'a to that is not there names the file itself, and the name it kept is told');
+    is($back->("$dir/other.txt"), 'whole 0640 1234567890', 'and that file is what was locked');
+    is(ended(sub { Picture::Lock->unlock(from => "$dir/away/vault.plock", to => "$dir/other.txt", @one) }), 'other.txt is there already', 'a file that is there is not written over');
+
+    # A directory is not made inside a directory that is there.
+    mkdir "$dir/tree" or die "cannot make $dir/tree: $!";
+    put("$dir/tree/a", 'a');
+    Picture::Lock->lock(directory => "$dir/tree", to => "$dir/tree.plock", @one);
+    is(Picture::Lock->info("$dir/tree.plock")->{named}, 0, 'a locked directory keeps no name');
+    is(ended(sub { Picture::Lock->unlock(from => "$dir/tree.plock", to => "$dir/out", @one) }), 'out is there already', 'and a directory that is there is a name that is taken, for it');
+    is(derived(sub { Picture::Lock->unlock(from => "$dir/tree.plock", @one) }),
+        'unlock needs to: what is locked is a directory, and only bytes are handed back after 0', 'and with no to it is refused as it was');
+
+    # A name that is given, and no name.
+    Picture::Lock->lock(file => "$dir/in/report.pdf", to => "$dir/given.plock", name => "caf\xc3\xa9 notes.txt", @one);
+    is(Picture::Lock->list(from => "$dir/given.plock", @one)->[0]{path}, "caf\xc3\xa9 notes.txt", 'a file is locked under another name where one is given');
+    is(Picture::Lock->unlock(from => "$dir/given.plock", @one)->{to}, "$dir/caf\xc3\xa9 notes.txt", 'and is unlocked under that one');
+    is($back->("$dir/caf\xc3\xa9 notes.txt"), 'whole 0640 1234567890', 'with what the file held');
+
+    my $bare = Picture::Lock->lock(file => "$dir/in/report.pdf", to => "$dir/bare.plock", name => '', @one);
+    is_deeply($bare, { records => 1, bytes => length $notes, length => -s "$dir/bare.plock", told => [] }, 'with the empty name a file is locked with no name');
+    is(Picture::Lock->info("$dir/bare.plock")->{named}, 0, 'and info says so');
+    is_deeply(Picture::Lock->list(from => "$dir/bare.plock", @one),
+        [ { type => 'file', path => '', mode => 0640, mtime => 1_234_567_890, nanoseconds => 0, size => length $notes } ], 'list has it by no name');
+    is_deeply(Picture::Lock->verify(from => "$dir/bare.plock", @one), { records => 1, bytes => length $notes, length => -s "$dir/bare.plock", holds => 'file' }, 'and verify tells none');
+    is(derived(sub { Picture::Lock->unlock(from => "$dir/bare.plock", @one) }),
+        'unlock needs to: what is locked is one file, and only bytes are handed back after 0', 'with no to it has nowhere to go, and is refused before anything is derived');
+    is(ended(sub { Picture::Lock->unlock(from => "$dir/bare.plock", to => "$dir/out", @one) }), 'out is there already', 'and a directory that is there is a name that is taken');
+    is_deeply(Picture::Lock->unlock(from => "$dir/bare.plock", to => "$dir/bare.back", @one), { records => 1, bytes => length $notes, holds => 'file', times => 0, told => [] }, 'it is unlocked to the name it is given');
+    is($back->("$dir/bare.back"), 'whole 0640 1234567890', 'as a file with a name is');
+
+    # The longest name there is, and the names that are none.
+    my $long = 'n' x 255;
+    Picture::Lock->lock(file => "$dir/in/report.pdf", to => "$dir/long.plock", name => $long, @one);
+    is(Picture::Lock->unlock(from => "$dir/long.plock", to => "$dir/long.back", @one)->{name}, $long, 'a name of 255 bytes is kept');
+    for my $case ([ 'of 256 bytes', 'n' x 256 ], [ 'with a slash in it', 'a/b' ], [ 'that is a dot', '.' ], [ 'that is two dots', '..' ], [ 'with a zero byte in it', "a\0b" ]) {
+        my ($what, $name) = @$case;
+        is(derived(sub { Picture::Lock->lock(file => "$dir/in/report.pdf", to => "$dir/x", name => $name, @one) }), "$NAME after 0", "a name $what is refused before anything is derived");
+    }
+    ok(!-e "$dir/x" && !-e "$dir/x.partial", 'with nothing made for any of them');
+    is(ended(sub { Picture::Lock->lock(directory => "$dir/tree", to => "$dir/x", name => 'tree', @one) }), 'lock: name is for a file', 'a name is not given for a directory');
+    is(ended(sub { Picture::Lock->lock(data => 'x', name => 'x', @one) }), 'lock: name is for a file', 'nor for bytes');
+
+    # A file made under its own name is made in the steps any other is, and a
+    # step that fails leaves nothing.
+    Picture::Lock::_container_hook(how => 'count');
+    Picture::Lock->unlock(from => "$dir/away/vault.plock", @one);
+    my @steps = Picture::Lock::_container_steps();
+    is(join(' ', $steps[0], $steps[1], $steps[-1]), 'make piece publish', 'a file is unlocked under its own name in the steps of any unlock: ' . @steps . ' of them');
+    unlink "$dir/away/report.pdf";
+    my (@said, @left);
+    for my $at (1 .. @steps) {
+        Picture::Lock::_container_hook(at => $at, how => 'fail');
+        my $how = ended(sub { Picture::Lock->unlock(from => "$dir/away/vault.plock", @one) });
+        Picture::Lock::_container_steps();
+        push @said, "$at $steps[$at - 1]: $how" unless $how =~ /\Acannot (?:write away\/report\.pdf\.partial|make away\/report\.pdf): No space left on device\z/;
+        push @left, "$at: " . names("$dir/away") if names("$dir/away") ne 'vault.plock';
+    }
+    is_deeply([ \@said, \@left ], [ [], [] ], 'and one whose every step fails in turn says which file could not be made, and leaves nothing');
+
+    # That a file keeps its name is one bit of the flags, the eighth, which
+    # anyone may read and which is under the key as every flag is.
+    my $mended = sub {
+        my ($file) = @_;
+        substr($file, 299, 8, Crypt::Symmetric::Primitives::BLAKE2b->new(bytes => 8, personal => 'piclock header')->add(substr $file, 0, 299)->digest);
+        return $file;
+    };
+    my $flag = sub { my ($file, $bits) = @_; substr($file, 8, 4, pack 'V', unpack('V', substr $file, 8, 4) ^ $bits); return $mended->($file) };
+    my ($with, $without, $tree) = map { slurp("$dir/$_") } 'away/vault.plock', 'bare.plock', 'tree.plock';
+    is(join(' ', map { unpack 'V', substr $_, 8, 4 } $with, $without, $tree), '130 2 0', 'the flags of a file that keeps its name, of one that keeps none, and of a directory');
+    ok($mended->($with) eq $with, 'the check of a header is the one a second hand works out');
+    is(derived(sub { Picture::Lock->verify(locked => $flag->($with, 0x80), @one) }), 'cannot unlock after 1', 'a file whose flag is taken away, with its check put right, does not open');
+    is(derived(sub { Picture::Lock->verify(locked => $flag->($without, 0x80), @one) }), 'cannot unlock after 1', 'nor does one that is given the flag');
+    is(derived(sub { Picture::Lock->verify(locked => $flag->($tree, 0x80), @one) }), 'made by a later version of Picture::Lock after 0',
+        'a directory that says it keeps a name is of a later making, and nothing is derived for it');
+    is(derived(sub { Picture::Lock->verify(locked => $flag->($with, 0x100), @one) }), 'made by a later version of Picture::Lock after 0', 'as is a flag that nothing here knows');
+
+    # The locked file is what says where the file goes, and it is damaged
+    # like any other.
+    my $whole = slurp("$dir/away/vault.plock");
+    put("$dir/away/cut.plock", substr $whole, 0, -1);
+    is(ended(sub { Picture::Lock->unlock(from => "$dir/away/cut.plock", @one) }), 'damaged at chunk 0', 'a locked file that is a byte short is damaged');
+    is(names("$dir/away"), 'cut.plock vault.plock', 'and nothing is made of it');
+    unlink "$dir/away/cut.plock";
 }
 
 # ---- bytes ----------------------------------------------------------------------- #

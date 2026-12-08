@@ -1,91 +1,74 @@
-# Alien-LibTorch
+# Alien::LibTorch
 
-`Alien::LibTorch` finds or downloads the PyTorch C++ (`libtorch`) tensor library so that it can be consumed by Perl and `PDL` distributions (including `PDL::ML` backends).
+Locate or provide PyTorch LibTorch C++ libraries.
 
-If `libtorch` is already installed on your system (via `$ENV{LIBTORCH_DIR}`, Homebrew on macOS, `/usr/local`, or `/usr`), `Alien::LibTorch` uses the system installation; otherwise it downloads the official prebuilt CPU `libtorch` archive (v2.6.0) for Linux, macOS arm64, or Windows.
+## Prerequisites
+
+- **Perl 5.16+**
+- **LibTorch (`libtorch-dev`)** (probed via `pkg-config libalien-build-perl`)
+
+### OS Package Quick-Start
+
+#### Debian / Ubuntu (`apt`)
+```bash
+sudo apt-get update
+sudo apt-get install -y perl cpanminus pkg-config libalien-build-perl gcc g++ make
+```
+
+#### RHEL / Rocky Linux / Fedora (`dnf`)
+```bash
+sudo dnf install -y dnf-plugins-core epel-release
+sudo dnf config-manager --set-enabled crb 2>/dev/null || true
+sudo dnf install --enablerepo=epel -y perl perl-core perl-App-cpanminus perl-LWP-Protocol-https pkgconfig gcc gcc-c++ make
+```
+
+#### macOS (`brew`)
+Install Xcode Command Line Tools (`xcode-select --install`), then:
+```bash
+brew install perl cpanm pytorch pkg-config libalien-build-perl
+```
+
+#### Windows (`choco`)
+```cmd
+choco install strawberryperl
+```
 
 ## Installation
 
-### Default (auto-detect system, fall back to share download)
-
-```sh
+### From CPAN
+```bash
 cpanm Alien::LibTorch
 ```
 
-### System vs. Share Install
-
-Control whether `Alien::LibTorch` uses a system installation or downloads the prebuilt archive via `ALIEN_INSTALL_TYPE`:
-
-- **Linux / macOS**:
-  ```sh
-  LIBTORCH_DIR=/opt/libtorch ALIEN_INSTALL_TYPE=system cpanm Alien::LibTorch
-  ALIEN_INSTALL_TYPE=share cpanm Alien::LibTorch
-  ```
-- **Windows (PowerShell)**:
-  ```powershell
-  $env:LIBTORCH_DIR = 'C:\libtorch'; $env:ALIEN_INSTALL_TYPE = 'system'; cpanm Alien::LibTorch
-  $env:ALIEN_INSTALL_TYPE = 'share'; cpanm Alien::LibTorch
-  ```
-
-#### Installing `libtorch` as a System Package
-
-- **Debian / Ubuntu (`apt`)**:
-  ```sh
-  sudo apt-get update && sudo apt-get install -y libtorch-dev
-  ```
-- **macOS (`brew`)**:
-  ```sh
-  brew install pytorch
-  ```
-  `Alien::LibTorch` automatically probes `brew --prefix pytorch` on macOS.
-- **Windows (`vcpkg`)**:
-  ```powershell
-  vcpkg install libtorch
-  # Set LIBTORCH_DIR to your vcpkg installed prefix, or use ALIEN_INSTALL_TYPE=share.
-  ```
+### From Source
+From the `PDL/Alien-LibTorch/` directory:
+```bash
+cpanm --installdeps .
+perl Makefile.PL
+make
+make test
+sudo make install
+```
+*(If the required native C/C++ library is not installed on the system, `Makefile.PL` exits cleanly with status 0 without generating a `Makefile` — standard CPAN Testers `NA` behavior.)*
 
 ## Usage
 
-### XS (`Makefile.PL` with `Alien::Base::Wrapper`)
-
 ```perl
-use ExtUtils::MakeMaker;
-use Alien::Base::Wrapper ();
-
-WriteMakefile(
-    Alien::Base::Wrapper->new('Alien::LibTorch')->mm_args2(
-        NAME    => 'PDL::ML::Engine::Torch',
-        CC      => 'g++',
-        LD      => 'g++',
-        CCFLAGS => '-std=c++17',
-    ),
-);
-```
-
-### FFI (`FFI::Platypus`)
-
-```perl
-use FFI::Platypus 2.00;
 use Alien::LibTorch;
-
-my $ffi = FFI::Platypus->new(
-    api => 2,
-    lib => [ Alien::LibTorch->dynamic_libs ],
-);
 ```
 
-## Inspecting Your Installation
+Run `perldoc Alien::LibTorch` for full API documentation and examples.
 
-Run the bundled inspection script:
+## Documentation & Support
 
-```sh
-perl examples/check_alien.pl
-```
+- **Perldoc:** `perldoc Alien::LibTorch`
+- **MetaCPAN:** <https://metacpan.org/release/Alien-LibTorch>
+- **Issues:** <https://github.com/PDLPorters/Alien-LibTorch/issues>
 
-## Documentation
+## License
 
-For complete documentation and tutorials, see the POD:
+Copyright 2026 C.J. Collier and contributors.
 
-```sh
-perldoc Alien::LibTorch
-```
+This library is free software; you can redistribute it and/or modify it under
+the same terms as Perl itself (the Artistic License 1.0 or the GNU General
+Public License version 1 or later).

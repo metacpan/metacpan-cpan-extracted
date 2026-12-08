@@ -1,0 +1,274 @@
+# What each file here says beside its pixels: an Exif block, a colour
+# profile, a packet of XMP, and text. Written by tools/meta-corpus.pl, which
+# says where each thing was put and by whom.
+#
+# A file has a line of its name, its kind, and whether a tool from outside
+# wrote it or it was crafted by hand. After it comes a line for each thing a
+# reader must find in it, and nothing else may be found:
+#
+#   = exif LENGTH SHA-256     the block, from its byte order mark
+#   = icc LENGTH SHA-256      the profile
+#   = xmp LENGTH SHA-256      the packet
+#   = text KEYWORD TEXT LANGUAGE TRANSLATED
+#                             a piece of text, each of the four in hex, and
+#                             - for one of no bytes. The pieces are in the
+#                             order the file has them.
+#
+# Three files have lines after those that begin with ~. They are what
+# ImageMagick reads out of the file's Exif block, a thing to a line, under
+# the name this module has for it and as ImageMagick prints it: a number,
+# words, or one number over another as the block stores them. A place is
+# its degrees, its minutes and its seconds and then which way they are
+# counted. A height has after it which side of the sea it is, and that one
+# word is this script's own, since ImageMagick prints the byte that says it
+# as a full stop whichever it is. Of two speeds ImageMagick prints the first
+# twice, and the first is the one.
+#
+# The line before a file, which begins with #, says what the file is and
+# which programs from outside were asked about it.
+
+# cjpeg -icc: the profile in one APP2 segment. djpeg -icc reads the profile back, and magick reads the profile back.
+jpeg-icc.jpg jpeg tool
+= icc 472 c1381e8d6e11381f4833d03a8b5689223926ce65f853a9cb855696d373874544
+
+# cjpeg -icc with a profile of 70508 bytes, which is more than a segment holds: cjpeg cuts it into two APP2 segments. djpeg -icc reads the profile back.
+jpeg-icc-long.jpg jpeg tool
+= icc 70508 8bb967287b5bb37e23b7558f469ccb213b2db69e5213bf2d4cb3c472c0a84580
+
+# The profile cut by hand into three APP2 segments, in their order. djpeg -icc reads the profile back.
+jpeg-icc-pieces.jpg jpeg crafted
+= icc 472 c1381e8d6e11381f4833d03a8b5689223926ce65f853a9cb855696d373874544
+
+# THE PIECES ARE PUT TOGETHER BY THEIR NUMBERS. The same three segments in the order third, first, second. djpeg -icc reads the profile back.
+jpeg-icc-shuffled.jpg jpeg crafted
+= icc 472 c1381e8d6e11381f4833d03a8b5689223926ce65f853a9cb855696d373874544
+
+# A profile with a piece missing is no profile: the first and the third of three. djpeg -icc reads no profile.
+jpeg-icc-missing.jpg jpeg crafted
+
+# A profile with a piece that comes twice is no profile: the second of three is there two times. djpeg -icc reads no profile.
+jpeg-icc-twice.jpg jpeg crafted
+
+# A profile whose pieces do not agree how many they are is no profile: the second says it is one of two. djpeg -icc reads no profile.
+jpeg-icc-counts.jpg jpeg crafted
+
+# A piece that says it is piece nought is no piece: the whole profile in one segment numbered 0 of 1. djpeg -icc reads no profile.
+jpeg-icc-nought.jpg jpeg crafted
+
+# Nor is one numbered past the count: the whole profile in one segment numbered 2 of 1. djpeg -icc reads no profile.
+jpeg-icc-past.jpg jpeg crafted
+
+# wrjpgcom twice: two comment segments, the second with a line feed in it. rdjpgcom reads both, in that order.
+jpeg-comments.jpg jpeg tool
+= text 436f6d6d656e74 74686520666972737420636f6d6d656e74 - -
+= text 436f6d6d656e74 616e642061207365636f6e642c20776974682061206c696e650a6166746572206974 - -
+
+# THE WHOLE FILE IS WALKED. A comment segment put in after the picture, before the marker that ends the file.
+jpeg-comment-after.jpg jpeg crafted
+= text 436f6d6d656e74 73616964206166746572207468652070696374757265 - -
+
+# A comment of no bytes is a comment: one such, and then one of words.
+jpeg-comment-empty.jpg jpeg crafted
+= text 436f6d6d656e74 - - -
+= text 436f6d6d656e74 6166746572206f6e6520746861742073617973206e6f7468696e67 - -
+
+# An Exif block written by hand, little-endian, with three directories, in an APP1 segment after the JFIF segment. magick reads the Exif block, after the six bytes that say it is one, back.
+jpeg-exif.jpg jpeg crafted
+= exif 616 4e11095db5fbbe53ac5cae11f42722eb12517a99b6a7dd16bdcef43bbc570ef2
+~ artist Nobody
+~ copyright No rights reserved
+~ date 2026:11:02 14:03:55
+~ date_digitized 2026:11:02 14:03:56
+~ date_original 2026:11:02 14:03:54
+~ description a gradient made of sums
+~ exposure_time 1/250
+~ f_number 28/10
+~ focal_length 50/1
+~ iso 200
+~ lens Fifty
+~ make Imgpix
+~ model Corpus 1
+~ orientation 6
+~ pixel_height 6
+~ pixel_width 8
+~ resolution_unit 2
+~ software tools/meta-corpus.pl
+~ x_resolution 300/1
+~ y_resolution 300/1
+~ latitude 51/1,30/1,252/100 N
+~ longitude 0/1,7/1,2856/100 W
+~ altitude 125/10 above
+
+# The same block big-endian. magick reads the Exif block, after its six bytes, back.
+jpeg-exif-big.jpg jpeg crafted
+= exif 616 728a92bdc7ed2a79ce46cb85e0ceb6f782866154796fc3a97f0c6483e71d8e7e
+~ artist Nobody
+~ copyright No rights reserved
+~ date 2026:11:02 14:03:55
+~ date_digitized 2026:11:02 14:03:56
+~ date_original 2026:11:02 14:03:54
+~ description a gradient made of sums
+~ exposure_time 1/250
+~ f_number 28/10
+~ focal_length 50/1
+~ iso 200
+~ lens Fifty
+~ make Imgpix
+~ model Corpus 1
+~ orientation 6
+~ pixel_height 6
+~ pixel_width 8
+~ resolution_unit 2
+~ software tools/meta-corpus.pl
+~ x_resolution 300/1
+~ y_resolution 300/1
+~ latitude 51/1,30/1,252/100 N
+~ longitude 0/1,7/1,2856/100 W
+~ altitude 125/10 above
+
+# A block for a picture taken south of the line, east of Greenwich and under the sea, measured in centimetres and upside down. Its speed is two numbers, of which the first is the one, and its sides are numbers of 16 bits. magick reads the Exif block, after its six bytes and but for the resolution, which it writes again as 118 over 1, back.
+jpeg-exif-south.jpg jpeg crafted
+= exif 616 54e8fc2107381fba21b45f5de6b5ff182f1fd38ef434d3f865e05dd189aef049
+~ artist Nobody
+~ copyright No rights reserved
+~ date 2026:11:02 14:03:55
+~ date_digitized 2026:11:02 14:03:56
+~ date_original 2026:11:02 14:03:54
+~ description a gradient made of sums
+~ exposure_time 1/250
+~ f_number 28/10
+~ focal_length 50/1
+~ iso 400, 400
+~ lens Fifty
+~ make Imgpix
+~ model Corpus 1
+~ orientation 3
+~ pixel_height 6
+~ pixel_width 8
+~ resolution_unit 3
+~ software tools/meta-corpus.pl
+~ x_resolution 1181/10
+~ y_resolution 1181/10
+~ latitude 33/1,5142/100,0/1 S
+~ longitude 151/1,12/1,3600/100 E
+~ altitude 3/2 below
+
+# THE FIRST EXIF SEGMENT IS THE ONE. Two of them, little-endian and then big-endian.
+jpeg-exif-twice.jpg jpeg crafted
+= exif 616 4e11095db5fbbe53ac5cae11f42722eb12517a99b6a7dd16bdcef43bbc570ef2
+
+# magick -profile xmp: the packet in an APP1 segment. magick reads the packet back.
+jpeg-xmp.jpg jpeg tool
+= xmp 390 d0f90eeba0d418bed17733c2acc5ddfd92bf14e503603bd1d714c076192d568a
+
+# The first packet is the one: two XMP segments.
+jpeg-xmp-twice.jpg jpeg crafted
+= xmp 390 d0f90eeba0d418bed17733c2acc5ddfd92bf14e503603bd1d714c076192d568a
+
+# A segment of the kind a long packet is carried on in is not a packet, and is not put together with one.
+jpeg-xmp-extended.jpg jpeg crafted
+
+# All four at once: an Exif segment, an XMP segment, a profile and a comment, in that order. djpeg -icc reads the profile back, magick reads the packet back, and rdjpgcom reads the comment.
+jpeg-all.jpg jpeg crafted
+= exif 616 4e11095db5fbbe53ac5cae11f42722eb12517a99b6a7dd16bdcef43bbc570ef2
+= icc 472 c1381e8d6e11381f4833d03a8b5689223926ce65f853a9cb855696d373874544
+= xmp 390 d0f90eeba0d418bed17733c2acc5ddfd92bf14e503603bd1d714c076192d568a
+= text 436f6d6d656e74 616c6c20666f757220696e206f6e652066696c65 - -
+
+# A profile in an iCCP chunk before the pixels, packed by the common library. magick reads the profile back, and pngcheck finds no fault with it.
+png-icc.png png crafted
+= icc 472 c1381e8d6e11381f4833d03a8b5689223926ce65f853a9cb855696d373874544
+
+# An Exif block in an eXIf chunk, from its byte order mark, as the extension to the PNG specification has it. magick reads the Exif block, to which it adds six bytes, back, and pngcheck finds no fault with it.
+png-exif.png png crafted
+= exif 616 4e11095db5fbbe53ac5cae11f42722eb12517a99b6a7dd16bdcef43bbc570ef2
+
+# THE SIX BYTES OF A JPEG ARE TAKEN OFF. An eXIf chunk that begins Exif 00 00, as some writers leave it.
+png-exif-prefixed.png png crafted
+= exif 616 4e11095db5fbbe53ac5cae11f42722eb12517a99b6a7dd16bdcef43bbc570ef2
+
+# An eXIf chunk after the pixels, where the extension allows one, big-endian.
+png-exif-after.png png crafted
+= exif 616 728a92bdc7ed2a79ce46cb85e0ceb6f782866154796fc3a97f0c6483e71d8e7e
+
+# A packet in an iTXt chunk whose keyword is XML:com.adobe.xmp, not packed, as part 3 of the XMP specification has it. magick reads the packet back, and pngcheck finds no fault with it.
+png-xmp.png png crafted
+= xmp 390 d0f90eeba0d418bed17733c2acc5ddfd92bf14e503603bd1d714c076192d568a
+
+# The same chunk with its text packed, which the specification of a PNG allows and that of XMP advises against. pngcheck finds no fault with it.
+png-xmp-packed.png png crafted
+= xmp 390 d0f90eeba0d418bed17733c2acc5ddfd92bf14e503603bd1d714c076192d568a
+
+# Six chunks of text before the pixels. tEXt Title. tEXt Author in Latin-1 with two letters above 127, WHICH MUST BE FOUND AS UTF-8. zTXt Description, packed. iTXt Comment in Japanese with its language and its keyword translated. iTXt Source, packed, with a language and no translation. tEXt Empty, with no text. pngcheck finds no fault with it. magick reads the Title, and the Author as the Latin-1 bytes that were put in, which it hands on as they are.
+png-text.png png crafted
+= text 5469746c65 61206772616469656e74 - -
+= text 417574686f72 636166c3a9206175206c6169742c20c2a9206e6f626f6479 - -
+= text 4465736372697074696f6e 61206465736372697074696f6e206c6f6e6720656e6f75676820746f20626520776f727468207061636b696e672c2061206465736372697074696f6e206c6f6e6720656e6f75676820746f20626520776f727468207061636b696e672c2061206465736372697074696f6e206c6f6e6720656e6f75676820746f20626520776f727468207061636b696e672c2061206465736372697074696f6e206c6f6e6720656e6f75676820746f20626520776f727468207061636b696e672c2061206465736372697074696f6e206c6f6e6720656e6f75676820746f20626520776f727468207061636b696e672c2061206465736372697074696f6e206c6f6e6720656e6f75676820746f20626520776f727468207061636b696e672c2061206465736372697074696f6e206c6f6e6720656e6f75676820746f20626520776f727468207061636b696e672c2061206465736372697074696f6e206c6f6e6720656e6f75676820746f20626520776f727468207061636b696e672c2061206465736372697074696f6e206c6f6e6720656e6f75676820746f20626520776f727468207061636b696e672c2061206465736372697074696f6e206c6f6e6720656e6f75676820746f20626520776f727468207061636b696e672c2061206465736372697074696f6e206c6f6e6720656e6f75676820746f20626520776f727468207061636b696e672c2061206465736372697074696f6e206c6f6e6720656e6f75676820746f20626520776f727468207061636b696e672c2061206465736372697074696f6e206c6f6e6720656e6f75676820746f20626520776f727468207061636b696e672c2061206465736372697074696f6e206c6f6e6720656e6f75676820746f20626520776f727468207061636b696e672c2061206465736372697074696f6e206c6f6e6720656e6f75676820746f20626520776f727468207061636b696e672c2061206465736372697074696f6e206c6f6e6720656e6f75676820746f20626520776f727468207061636b696e672c2061206465736372697074696f6e206c6f6e6720656e6f75676820746f20626520776f727468207061636b696e672c2061206465736372697074696f6e206c6f6e6720656e6f75676820746f20626520776f727468207061636b696e672c2061206465736372697074696f6e206c6f6e6720656e6f75676820746f20626520776f727468207061636b696e672c2061206465736372697074696f6e206c6f6e6720656e6f75676820746f20626520776f727468207061636b696e672c - -
+= text 436f6d6d656e74 e38193e38293e381abe381a1e381af 6a61 e382b3e383a1e383b3e38388
+= text 536f75726365 636166c3a9206175206c6169742c20c2a9206e6f626f6479 6672 -
+= text 456d707479 - - -
+
+# Text before the pixels and text after them, under one keyword: both are found, in the order they are in. pngcheck finds no fault with it.
+png-text-after.png png crafted
+= text 436f6d6d656e74 6265666f7265 - -
+= text 436f6d6d656e74 6166746572 - -
+
+# All four at once: a profile, an Exif block, a packet and a comment. magick reads the profile back, and pngcheck finds no fault with it.
+png-all.png png crafted
+= exif 616 4e11095db5fbbe53ac5cae11f42722eb12517a99b6a7dd16bdcef43bbc570ef2
+= icc 472 c1381e8d6e11381f4833d03a8b5689223926ce65f853a9cb855696d373874544
+= xmp 390 d0f90eeba0d418bed17733c2acc5ddfd92bf14e503603bd1d714c076192d568a
+= text 436f6d6d656e74 616c6c20666f757220696e206f6e652066696c65 - -
+
+# cwebp -lossless and then webpmux -set icc, exif and xmp: the long form of a WebP, with a profile before the picture and the other two after it. webpmux -get reads the profile back, webpmux -get reads the Exif block back, webpmux -get reads the packet back.
+webp-all.webp webp tool
+= exif 616 4e11095db5fbbe53ac5cae11f42722eb12517a99b6a7dd16bdcef43bbc570ef2
+= icc 472 c1381e8d6e11381f4833d03a8b5689223926ce65f853a9cb855696d373874544
+= xmp 390 d0f90eeba0d418bed17733c2acc5ddfd92bf14e503603bd1d714c076192d568a
+
+# cwebp -q 50 and then webpmux -set xmp: a lossy picture with a packet after it and nothing else. webpmux -get reads the packet back.
+webp-xmp.webp webp tool
+= xmp 390 d0f90eeba0d418bed17733c2acc5ddfd92bf14e503603bd1d714c076192d568a
+
+# THE SIX BYTES OF A JPEG ARE TAKEN OFF. webpmux -set exif with a block that begins Exif 00 00, which webpmux puts in as it is given.
+webp-exif-prefixed.webp webp tool
+= exif 616 728a92bdc7ed2a79ce46cb85e0ceb6f782866154796fc3a97f0c6483e71d8e7e
+
+# cwebp -lossless and nothing more: the short form of a WebP, which has nowhere to say any of it.
+webp-plain.webp webp tool
+
+# gifsicle --comment twice: two comment extensions before the picture. gifsicle --xinfo reads both, in that order.
+gif-comments.gif gif tool
+= text 436f6d6d656e74 74686520666972737420636f6d6d656e74 - -
+= text 436f6d6d656e74 616e642061207365636f6e64 - -
+
+# A comment of 980 bytes, which is more than a block of a GIF holds: it is in 4 blocks, and is one comment. gifsicle --xinfo reads it whole.
+gif-comment-long.gif gif crafted
+= text 436f6d6d656e74 636f6d6d656e74206e756d6265722031206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d6265722032206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d6265722033206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d6265722034206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d6265722035206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d6265722036206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d6265722037206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d6265722038206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d6265722039206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203130206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203131206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203132206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203133206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203134206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203135206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203136206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203137206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203138206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203139206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203230206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203231206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203232206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203233206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203234206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203235206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203236206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203237206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203238206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203239206f662061206c6f6e67206f6e652c20636f6d6d656e74206e756d626572203330206f662061206c6f6e67206f6e652c - -
+
+# THE WHOLE FILE IS WALKED. A comment extension after the picture, before the byte that ends the file.
+gif-comment-after.gif gif crafted
+= text 436f6d6d656e74 73616964206166746572207468652070696374757265 - -
+
+# A comment of no bytes is a comment: one such, and then one of words.
+gif-comment-empty.gif gif crafted
+= text 436f6d6d656e74 - - -
+= text 436f6d6d656e74 6166746572206f6e6520746861742073617973206e6f7468696e67 - -
+
+# magick -profile: the profile in an application extension named ICCRGBG1012, in blocks. magick reads the profile back.
+gif-icc.gif gif tool
+= icc 472 c1381e8d6e11381f4833d03a8b5689223926ce65f853a9cb855696d373874544
+
+# A packet in an application extension named XMP DataXMP, as part 3 of the XMP specification has it: the packet whole and not in blocks, and after it the 258 bytes that lead a reader of blocks to the end. gifsicle --xinfo takes the extension for a packet and shows the packet and then those bytes.
+gif-xmp.gif gif crafted
+= xmp 390 d0f90eeba0d418bed17733c2acc5ddfd92bf14e503603bd1d714c076192d568a
+
+# A PACKET IS ONE THAT IS FOLLOWED BY THE 258 BYTES. An extension of that name with the packet in blocks, as anything else in a GIF would be, and no such bytes after it.
+gif-xmp-untrailed.gif gif crafted
+
+# All that a GIF can say at once: a comment, a profile and a packet before the picture, and a comment after it. A GIF has nowhere for an Exif block. magick reads the profile back.
+gif-all.gif gif crafted
+= icc 472 c1381e8d6e11381f4833d03a8b5689223926ce65f853a9cb855696d373874544
+= xmp 390 d0f90eeba0d418bed17733c2acc5ddfd92bf14e503603bd1d714c076192d568a
+= text 436f6d6d656e74 7468726565206f662074686520666f757220696e206f6e652066696c65 - -
+= text 436f6d6d656e74 616e64206f6e65206d6f7265 - -

@@ -15,7 +15,7 @@ use Image::Pixels;
 
 # Image::Pixels from another extension's C. A second extension, written as a
 # stranger would write one, is built here against the header that
-# ExtUtils::Depends points it at and against nothing else, loaded beside
+# ExtUtils::Configure points it at and against nothing else, loaded beside
 # Image::Pixels, and made to call every member of the table. What each gives
 # is held against the lists the Perl functions are held to, and against the
 # Perl functions.
@@ -37,25 +37,27 @@ sub slurp {
     return $bytes // '';
 }
 
-my @members = qw(decode decode_file free_pixels info inflate format_name error_message encode encode_file free_bytes);
+my @members = qw(decode decode_file free_pixels info inflate format_name error_message encode encode_file free_bytes
+                 meta meta_file free_meta encode_meta encode_file_meta exif exif_turn);
 my @kinds   = qw(unknown png jpeg gif bmp webp);
 my %KIND    = map { $kinds[$_] => $_ } 0 .. $#kinds;
 
 # ---- asking for the table ----------------------------------------------------
 
 my $version = Image::Pixels::_abi_version();
-is($version, 1, 'the table is at version 1');
+is($version, 2, 'the table is at version 2');
 my ($size) = said(sub { Image::Pixels::_abi_ptr($version, 4294967295) }) =~ /and this one is (\d+) at /;
 ok($size, 'asked for a table longer than any, it says how long it is') or BAIL_OUT('the table gives no size');
 my $pointer = ($size - 8) / @members;
-is($pointer, $Config{ptrsize}, "which is its two numbers and ten pointers ($size bytes)");
-is($size, $Config{ptrsize} == 8 ? 88 : 48, q{88 bytes where a pointer is 8 and 48 where it is 4}) if $Config{ptrsize} == 8 || $Config{ptrsize} == 4;
+is($pointer, $Config{ptrsize}, "which is its two numbers and seventeen pointers ($size bytes)");
+is($size, $Config{ptrsize} == 8 ? 144 : 76, q{144 bytes where a pointer is 8 and 76 where it is 4}) if $Config{ptrsize} == 8 || $Config{ptrsize} == 4;
 
 my $at = Image::Pixels::_abi_ptr($version, $size);
 ok($at != 0, 'asked for at its own version and size, it is given');
 is(Image::Pixels::_abi_ptr($version, $size), $at, 'at the same address every time');
 is(Image::Pixels::_abi_ptr(1, 8), $at, 'and at that address to one who asks for less of it');
 is(Image::Pixels::_abi_ptr(1, 8 + 7 * $pointer), $at, q{and to one that was built before the table grew, which asks for the seven members it had then});
+is(Image::Pixels::_abi_ptr(1, 8 + 10 * $pointer), $at, q{and to one that was built at version 1, which asks for that version and the ten it had});
 
 my ($above, $longer) = ($version + 1, $size + 1);
 like(said(sub { Image::Pixels::_abi_ptr($above, $size) }),
@@ -89,15 +91,12 @@ for my $i (0 .. @errors / 2 - 1) {
     $E{$short} = $i;
 }
 
-ok(eval { require Image::Pixels::Install::Files; 1 }, 'Image::Pixels says where its header is, in the file ExtUtils::Depends reads')
-    or BAIL_OUT("no Image::Pixels::Install::Files: $@");
-my ($volume, $directory) = File::Spec->splitpath($INC{'Image/Pixels/Install/Files.pm'});
-my $header = File::Spec->catfile(File::Spec->catpath($volume, $directory, ''), 'imgpix_abi.h');
+my $given = eval { require ExtUtils::Configure; ExtUtils::Configure->provider('Image::Pixels', no_sibling => 1) };
+ok($given && $given->{from} eq 'record', 'Image::Pixels says where its header is, in the record ExtUtils::Configure reads')
+    or BAIL_OUT('no record of Image::Pixels: ' . ($@ || 'none was found'));
+my $header = File::Spec->catfile($given->{dir}, 'imgpix_abi.h');
 ok(-f $header, 'and imgpix_abi.h is beside it') or BAIL_OUT("no $header");
-{
-    no warnings 'once';
-    is($Image::Pixels::Install::Files::inc, '', 'no path of the directory it was built in is handed on with it');
-}
+unlike(slurp(File::Spec->catfile($given->{dir}, 'Configure.txt')), qr{[/\\]}, 'no path of the directory it was built in is handed on with it');
 my $text = slurp($header);
 is_deeply([ $text =~ /^#\s*include\s+(\S+)/mg ], [ '<stddef.h>', '<stdint.h>' ],
     'the header stands alone: it includes nothing of perl\'s and nothing of the engine\'s');
@@ -108,14 +107,15 @@ is(scalar @answers, 6, 'it numbers six answers');
 is_deeply([ grep { (my $theirs = $_) =~ s/_ABI//; !defined $engine{$theirs} || $engine{$theirs} != $number{$_} } @answers ], [],
     'and each is the engine\'s number for the answer of that name');
 is_deeply({ map { $_ => $number{ 'IMGPIX_ABI_' . uc } } @kinds }, \%KIND, 'it numbers the six kinds a picture can be taken for, unknown among them, from nought');
-is_deeply([ sort keys %number ], [ sort q{IMGPIX_ABI_VERSION}, @answers, (map { q{IMGPIX_ABI_} . uc } @kinds), qw(IMGPIX_ABI_HOW_COLOUR_FULL IMGPIX_ABI_HOW_OVER) ],
-    q{and it spells no other number: a version, six answers, six kinds and the two flags of how a picture is written});
-is(join(q{ }, @number{qw(IMGPIX_ABI_HOW_COLOUR_FULL IMGPIX_ABI_HOW_OVER)}), q{1 2}, q{the flags are a bit each});
+is_deeply([ sort keys %number ], [ sort q{IMGPIX_ABI_VERSION}, @answers, (map { q{IMGPIX_ABI_} . uc } @kinds), qw(IMGPIX_ABI_HOW_COLOUR_FULL IMGPIX_ABI_HOW_OVER IMGPIX_ABI_HOW_FITTING) ],
+    q{and it spells no other number: a version, six answers, six kinds and the three flags of how a picture is written});
+is(join(q{ }, @number{qw(IMGPIX_ABI_HOW_COLOUR_FULL IMGPIX_ABI_HOW_OVER IMGPIX_ABI_HOW_FITTING)}), q{1 2 4}, q{the flags are a bit each});
 like($text, qr/^#define\s+IMGPIX_ABI_MOST\s+\(UINT64_C\(1\) << 26\)\s*$/m, 'the most pixels it offers is 2 to the 26th');
 {
     my ($table) = $text =~ /^typedef struct imgpix_abi \{\n(.*?)^\} imgpix_abi;/ms;
     ok(defined $table, 'the table is declared in it') or BAIL_OUT('no table in the header');
-    is_deeply([ $table =~ /\(\*(\w+)\)\(/g ], \@members, q{with ten members, in the order they were added});
+    is_deeply([ $table =~ /\(\*(\w+)\)\(/g ], \@members, q{with seventeen members, in the order they were added});
+    is(scalar(() = $table =~ /---- version \d+ ----/g), 2, 'under the two versions that brought them');
     like($table, qr/\A\s*uint32_t abi_version;[^\n]*\n\s*uint32_t size;/, 'after its version and its size');
 }
 
@@ -137,7 +137,7 @@ sub in_path {
 
 my $why_not = !$Config{usedl}                                 ? 'this perl loads no extension at run time'
             : !$Config{make} || !in_path($Config{make})       ? 'there is no ' . ($Config{make} || 'make') . ' to build one with'
-            : !eval { require ExtUtils::Depends; 1 }          ? 'ExtUtils::Depends is not here'
+            : !eval { require ExtUtils::Configure; 1 }        ? 'ExtUtils::Configure is not here'
             :                                                   '';
 if ($why_not) {
     diag("no consumer was built: $why_not");
@@ -171,7 +171,7 @@ my $log = '';
     $log .= `"$Config{make}" 2>&1` if $? == 0;
     my $status = $?;
     chdir $back or die "cannot return to $back: $!";
-    is($status, 0, 'a consumer that is given only what ExtUtils::Depends gives it configures and builds') or do {
+    is($status, 0, 'a consumer that is given only what ExtUtils::Configure gives it configures and builds') or do {
         diag($log);
         done_testing;
         exit;
@@ -229,7 +229,7 @@ like(said(sub { ImgpixConsumer::ask($version, $longer) }), qr/\AImage::Pixels: a
         @has = ImgpixConsumer::has($whole - 1);
         push @wrong, 'a table of ' . ($whole - 1) . " bytes has @has" unless "@has" eq "@members[ 0 .. $held - 2 ]";
     }
-    is_deeply(\@wrong, [], 'a table has a member when its size reaches the end of it and not a byte before, for each of the ten in their order');
+    is_deeply(\@wrong, [], 'a table has a member when its size reaches the end of it and not a byte before, for each of the seventeen in their order');
 }
 
 # ---- the pictures -------------------------------------------------------------
@@ -707,7 +707,7 @@ sub names_in {
         [ q{a GIF told what to lay its pixels on},               2,          1,          how($KIND{gif}, flags => $number{IMGPIX_ABI_HOW_OVER}, over => [ 1, 2, 3, 0 ]) ],
         [ q{a JPEG with a quality of 101},                       2,          1,          how($KIND{jpeg}, quality => 101) ],
         [ q{a JPEG with a quality under 0},                      2,          1,          how($KIND{jpeg}, quality => -1) ],
-        [ q{a JPEG with a flag that has no name},                2,          1,          how($KIND{jpeg}, flags => 4) ],
+        [ q{a JPEG with a flag that has no name},                2,          1,          how($KIND{jpeg}, flags => 8) ],
         [ q{a JPEG with every flag at once},                     2,          1,          how($KIND{jpeg}, flags => 4294967295) ],
         [ q{a JPEG laid on a colour whose fourth byte is not 0}, 2,          1,          how($KIND{jpeg}, flags => $number{IMGPIX_ABI_HOW_OVER}, over => [ 1, 2, 3, 4 ]) ],
         [ q{a JPEG a pixel wider than one can be},               65536,      1,          how($KIND{jpeg}) ],
@@ -721,7 +721,7 @@ sub names_in {
         [ 'a quality under 0',                                 2,          1,          how($KIND{png}, quality => -1) ],
         [ 'a quality of 1 with a PNG, which has no use for one', 2,        1,          how($KIND{png}, quality => 1) ],
         [ 'a quality of 100 with a PNG',                       2,          1,          how($KIND{png}, quality => 100) ],
-        [ 'a flag with no name',                               2,          1,          how($KIND{png}, flags => 4) ],
+        [ 'a flag with no name',                               2,          1,          how($KIND{png}, flags => 8) ],
         [ 'the highest flag there could be',                   2,          1,          how($KIND{png}, flags => 2147483648) ],
         [ 'every flag at once',                                2,          1,          how($KIND{png}, flags => 4294967295) ],
         [ 'a PNG told to store its colour whole',              2,          1,          how($KIND{png}, flags => $number{IMGPIX_ABI_HOW_COLOUR_FULL}) ],
@@ -732,6 +732,9 @@ sub names_in {
     is_deeply([ map { $_->[0] } @taken ], [], 'each of ' . @mistakes . ' mistakes of the caller is refused as one, and leaves no bytes and no length where the bytes were to go');
     is(file_line(ImgpixConsumer::encode($two, 2, 1, how($KIND{png}, over => [ 9, 9, 9, 9 ]))), $whole,
         'a colour that no flag says is given is not looked at');
+    my @fitted = grep { file_line(ImgpixConsumer::encode($two, 2, 1, how($KIND{$_}, flags => $number{IMGPIX_ABI_HOW_FITTING})))
+                            ne file_line($E{OK}, Image::Pixels::encode({ width => 2, height => 1, rgba => $two }, format => $_), $no_bytes) } qw(png jpeg gif bmp webp);
+    is_deeply(\@fitted, [], q{the flag that says to leave out what does not fit is a flag of every kind, and with nothing to leave out it changes nothing});
 
     # A structure of how a picture is written says how long it is, and no
     # more of it is read than that. One too short to name a kind is refused.

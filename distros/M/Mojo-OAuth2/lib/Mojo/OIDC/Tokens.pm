@@ -1,5 +1,5 @@
 package Mojo::OIDC::Tokens;
-$Mojo::OIDC::Tokens::VERSION = '0.002';
+$Mojo::OIDC::Tokens::VERSION = '0.003';
 use 5.020;
 use warnings;
 use experimental qw/signatures postderef lexical_subs/;
@@ -26,7 +26,7 @@ Mojo::OIDC::Tokens - An OIDC token response
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 SYNOPSIS
 

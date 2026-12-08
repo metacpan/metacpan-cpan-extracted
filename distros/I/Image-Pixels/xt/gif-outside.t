@@ -38,6 +38,11 @@ for my $name (qw(magick giftext gifbuild gif2webp sips)) {
 }
 plan skip_all => 'none of magick, giftext, gif2webp and sips is here to read a GIF from outside' unless grep { defined } values %tool;
 
+# A picture with what its file said beside its pixels set aside. That is
+# written again with the pixels, and t/78-meta-write.t holds it. What is
+# held here is what the pixels alone are written as.
+sub pixels_of { my ($picture) = @_; delete $picture->{meta} if $picture; return $picture }
+
 sub slurp {
     my ($path) = @_;
     open my $in, '<:raw', $path or die "cannot read $path: $!";
@@ -151,7 +156,7 @@ my ($cut, $with_clear) = (0, 0);
         next if $line =~ /^#/;
         my ($file, $kind, $verdict) = split ' ', $line;
         next unless defined $verdict && $verdict eq 'drawn';
-        my $picture = decode_file("$kept/$file") or die "$kept/$file is not drawn";
+        my $picture = pixels_of(decode_file("$kept/$file")) or die "$kept/$file is not drawn";
         my $one = $write->($file, $picture);
         my %colours = map { $_ => 1 } grep { ord(substr $_, 3, 1) >= 128 } unpack '(a4)*', $picture->{rgba};
         $cut++ if keys %colours > 256;

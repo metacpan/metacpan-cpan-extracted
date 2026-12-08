@@ -33,12 +33,30 @@ sub elsewhere {
     return $status == Compress::Raw::Zlib::Z_STREAM_END() ? $out : undef;
 }
 
+# How many bytes the engine says a stream holds when it only measures it,
+# which is how it reads a stream whose length nothing gives: every step
+# taken and nothing written. undef when it will not. t/52-inflate-length.t
+# has what the measuring has of its own.
+sub measured {
+    my ($stream, $most) = @_;
+    my @got = Image::Pixels::_inflate_length($stream, $most // 16777216);
+    return @got == 2 && $got[0] eq 'ok' ? $got[1] : undef;
+}
+
 # What the engine makes of a stream that should hold $length bytes: "ok" and
-# the bytes in hex, or its words.
+# the bytes in hex, or its words. Every stream that is read is measured as
+# well, and one that was read at a length is one that is measured as that
+# length.
+my ($measured, @unmeasured) = (0);
 sub unpacked {
     my ($stream, $length) = @_;
     my @got = Image::Pixels::_inflate($stream, $length);
-    return 'ok ' . unpack('H*', $got[1]) if @got == 2 && $got[0] eq 'ok' && defined $got[1] && !utf8::is_utf8($got[1]);
+    if (@got == 2 && $got[0] eq 'ok' && defined $got[1] && !utf8::is_utf8($got[1])) {
+        my $holds = measured($stream);
+        $measured++;
+        push @unmeasured, 'a stream read as ' . $length . ' bytes is measured as ' . ($holds // 'no stream') unless defined $holds && $holds == $length;
+        return 'ok ' . unpack('H*', $got[1]);
+    }
     return $got[0] if @got == 1;
     return 'neither: ' . join ' ', map { defined $_ ? $_ : 'undef' } @got;
 }
@@ -51,6 +69,10 @@ sub holds {
     $sound++;
     push @disagree, "$name: the common library does not unpack it to that"
         if $zlib && !(defined elsewhere($stream) && elsewhere($stream) eq $holds);
+    # Measured, it holds that many when exactly that many are allowed, and
+    # is refused when one fewer is.
+    push @unmeasured, "$name: measured with exactly its " . length($holds) . ' bytes allowed' unless (measured($stream, length $holds) // -1) == length $holds;
+    push @unmeasured, "$name: measured with one byte fewer allowed" if length $holds && defined measured($stream, length($holds) - 1);
     return is(unpacked($stream, length $holds), 'ok ' . unpack('H*', $holds), $name);
 }
 
@@ -509,6 +531,7 @@ SKIP: {
     cmp_ok($answer{refused} // 0, '>', 10_000, 'and nearly always it is refused');
 }
 
+is_deeply(\@unmeasured, [], "each of the $measured times a stream was read, it was measured as the length it was read at, and each sound one is measured with that many allowed and no fewer");
 is_deeply(\@disagree, [], "of $sound streams written here as sound and $unsound as unsound, the common library says the same of each" . ($zlib ? '' : ' (it was not here to ask)'));
 
 done_testing;

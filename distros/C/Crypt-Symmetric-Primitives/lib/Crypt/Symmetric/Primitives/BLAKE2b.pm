@@ -4,7 +4,7 @@ use 5.010;
 use strict;
 use warnings;
 
-our $VERSION = '0.02';
+our $VERSION = '0.03';
 
 use Crypt::Symmetric::Primitives ();
 
@@ -18,7 +18,7 @@ Crypt::Symmetric::Primitives::BLAKE2b - BLAKE2b over data that arrives in pieces
 
 =head1 VERSION
 
-Version 0.02
+Version 0.03
 
 =head1 SYNOPSIS
 

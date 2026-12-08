@@ -113,7 +113,19 @@ DESCRIPTION
     module comes with an embedded Mersenne twister (taken from
     "Math::Random::MT").
 
-    If you want to change the seed of the RNG, do this:
+    If you want to change the seed of the RNG cleanly, use set_seed() or
+    scope a deterministic seed to a single callback with with_seed():
+
+      set_seed(12345);           # deterministic 32-bit seed
+      set_seed(11, 22, 33, 44);  # deterministic array seed
+      set_seed();                # reseed from OS entropy
+
+      my $res = with_seed(12345, sub {
+        mean_percentile_confidence_limits($sample, 0.95, 5000);
+      });
+
+    The underlying RNG object $Statistics::CaseResampling::Rnd may still be
+    assigned directly for legacy code:
 
       $Statistics::CaseResampling::Rnd
         = Statistics::CaseResampling::RdGen::setup($seed);
@@ -347,6 +359,20 @@ OTHER FUNCTIONS
     Same as "sample_standard_deviation", but dividing by "N" instead of "N -
     1". May be called as "(\@sample)" or "($mean, \@sample)".
 
+  set_seed([$seed | @seed_words])
+    Configures $Statistics::CaseResampling::Rnd and returns the RNG object.
+    Called with no arguments, reseeds a fresh auto-seeded generator from OS
+    entropy (which will continue to auto-reseed across fork()). Called with
+    one or more unsigned 32-bit integer seed words in 0..4294967295, sets a
+    deterministic generator via "RdGen::setup" or "RdGen::setup_array".
+
+  with_seed($seed_or_arrayref, \&code)
+    Temporarily localizes $Statistics::CaseResampling::Rnd to a fresh
+    deterministic generator initialized from a scalar 32-bit seed or
+    non-empty array reference of 32-bit seed words, executes "\&code"
+    preserving caller context, and restores the prior RNG state on return or
+    exception.
+
 TODO
     One could calculate more statistics in C for performance.
 
@@ -356,7 +382,7 @@ SEE ALSO
     The selection implementation uses Hoare's quickselect with an
     introselect heapsort fallback to guarantee "O(n log n)" worst-case time
     while keeping O(n) expected runtime. See
-    <http://en.wikipedia.org/wiki/Introselect>.
+    <https://en.wikipedia.org/wiki/Introselect>.
 
 AUTHOR
     Steffen Mueller, <cpan@steffen-mueller.net>

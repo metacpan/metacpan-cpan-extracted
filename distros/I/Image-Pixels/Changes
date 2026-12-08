@@ -1,5 +1,21 @@
 Revision history for Image-Pixels
 
+0.03    2026-12-06
+        - Configure through ExtUtils::Configure in place of ExtUtils::Depends.
+        - Read what a file says beside its pixels: an Exif block, a colour
+          profile, a packet of XMP, and text or comments. metadata and
+          metadata_file give it with no pixel drawn.
+        - decode and decode_file give it with the pixels, under meta, and
+          encode and encode_file write it again with them, into whichever
+          kind of file can hold it. A picture that says nothing is written
+          as the bytes it was written as before.
+        - encode and encode_file take meta, to write something in the place
+          of what a picture says, or nothing.
+        - exif reads the commonest things out of an Exif block, and
+          exif_turned writes into one how the picture is to be shown.
+        - The C interface is at version 2, with seven members for the same.
+          An extension built against version 1 works as it did.
+
 0.02    2026-11-30
         - Fix t/50-inflate.t and t/60-abi.t on perls with 32-bit integers.
         - Fix t/70-encode.t and t/72-encode-file.t before perl 5.18.

@@ -10,7 +10,7 @@ class UV::Handle::Process extends UV::Handle {
   use UV::Callback::Exit;
   
   # Fields
-  has exit_cb : rw UV::Callback::Exit;
+  has exit_cb : ro UV::Callback::Exit;
   
   # Class Methods
   native static method new : UV::Handle::Process ();

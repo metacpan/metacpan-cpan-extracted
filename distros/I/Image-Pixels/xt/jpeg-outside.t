@@ -32,6 +32,11 @@ for my $name (qw(cjpeg djpeg)) {
     plan skip_all => "$name is not here to hold a JPEG to" unless $tool{$name};
 }
 
+# A picture with what its file said beside its pixels set aside. That is
+# written again with the pixels, and t/78-meta-write.t holds it. What is
+# held here is what the pixels alone are written as.
+sub pixels_of { my ($picture) = @_; delete $picture->{meta} if $picture; return $picture }
+
 sub slurp {
     my ($path) = @_;
     open my $in, '<:raw', $path or die "cannot read $path: $!";
@@ -135,7 +140,7 @@ my @listed;
         next if $line =~ /^#/;
         my ($file, $kind, $verdict) = split ' ', $line;
         next unless defined $verdict && $verdict eq 'drawn';
-        push @listed, [ $file, decode_file("$kept/$file") || die "$kept/$file is not drawn" ];
+        push @listed, [ $file, pixels_of(decode_file("$kept/$file")) || die "$kept/$file is not drawn" ];
     }
     close $list;
 }

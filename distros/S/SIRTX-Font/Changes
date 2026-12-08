@@ -1,3 +1,8 @@
+v0.10  2026-12-08Z
+    - Added more tests
+    - Corrected required Perl version
+    - Corrected check for extra data in read() (no security implications)
+
 v0.09  2026-12-06Z
     - Improved documentation
     - Added more examples in sf-to-html

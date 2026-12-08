@@ -3,7 +3,7 @@ package Database::BI::Sessions;
 use strict;
 use warnings;
 
-our $VERSION = '0.025.0';
+our $VERSION = '0.025.1';
 
 use Mojo::Base 'Mojolicious::Sessions';
 
@@ -30,7 +30,7 @@ Database::BI::Sessions - Session cookies that are Secure over https
 
 =head1 VERSION
 
-0.025.0
+0.025.1
 
 =head1 SYNOPSIS
 

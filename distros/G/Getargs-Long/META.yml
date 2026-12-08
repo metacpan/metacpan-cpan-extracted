@@ -1,35 +1,30 @@
 ---
 abstract: 'Named subroutine arguments, with optional type checking'
 author:
-  - 'The original code (written before September 15, 2004) was written by '
+  - 'David Coppit <david@coppit.org>'
 build_requires:
-  ExtUtils::MakeMaker: 6.36
-  Test::Compile: 0
-  Test::More: 0
-  UNIVERSAL::require: 0
+  ExtUtils::MakeMaker: '0'
+  Test::More: '0'
 configure_requires:
-  ExtUtils::MakeMaker: 6.36
-  URI::Escape: 0
-distribution_type: module
+  ExtUtils::MakeMaker: '6.64'
 dynamic_config: 1
-generated_by: 'Module::Install version 1.19'
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
-  version: 1.4
-module_name: Getargs::Long
+  version: '1.4'
 name: Getargs-Long
 no_index:
   directory:
-    - inc
-    - private-lib
     - t
+    - inc
 requires:
+  Data::Dumper: '0'
+  Exporter: '0'
   Log::Agent: '0.105'
-  perl: '5.005'
+  perl: '5.008001'
 resources:
-  bugtracker: http://rt.cpan.org/Public/Dist/Display.html?Name=Getargs-Long
-  homepage: https://github.com/coppit/getargs-long/
-  license: http://dev.perl.org/licenses/
+  bugtracker: https://github.com/coppit/getargs-long/issues
   repository: https://github.com/coppit/getargs-long.git
-version: '1.1012'
+version: '1.1100'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

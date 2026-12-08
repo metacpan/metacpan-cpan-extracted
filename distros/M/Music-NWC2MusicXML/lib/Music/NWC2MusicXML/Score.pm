@@ -3,7 +3,7 @@ package Music::NWC2MusicXML::Score;
 use strict;
 use warnings;
 
-our $VERSION = '0.003.2';
+our $VERSION = '0.003.3';
 
 use Carp qw(croak carp);
 use List::Util qw(any);
@@ -40,7 +40,7 @@ Music::NWC2MusicXML::Score - Internal representation of a complete NWC score.
 
 =head1 VERSION
 
-0.003.2
+0.003.3
 
 =head1 SYNOPSIS
 
@@ -73,6 +73,25 @@ It holds:
 
 This class is MusicXML-agnostic; it describes the musical content in NWC
 terms.  The C<Music::NWC2MusicXML::MusicXML> generator translates it to XML.
+
+=cut
+
+=head2 new
+
+Construct a Score.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    metadata    : HASHREF (optional, default {})
+    page_setup  : HASHREF (optional, default {})
+    properties  : HASHREF (optional, default {})
+    nwc_version : SCALAR  (optional)
+
+=head4 Output
+
+    Music::NWC2MusicXML::Score object with no staves
 
 =cut
 
@@ -116,6 +135,16 @@ C<Lyricist>, C<Copyright>, C<Comments>.
 
 Hashref.
 
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    (none)
+
+=head4 Output
+
+    HASHREF  (the live metadata hash, not a copy; default empty)
+
 =cut
 
 sub metadata    { return $_[0]->{_metadata} }
@@ -124,6 +153,16 @@ sub metadata    { return $_[0]->{_metadata} }
 
 Return the page-setup hashref (NWC PgSetup fields).
 
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    (none)
+
+=head4 Output
+
+    HASHREF  (NWC PgSetup fields, not a copy; default empty)
+
 =cut
 
 sub page_setup  { return $_[0]->{_page_setup} }
@@ -131,6 +170,16 @@ sub page_setup  { return $_[0]->{_page_setup} }
 =head2 properties
 
 Return additional score-level properties hashref.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    (none)
+
+=head4 Output
+
+    HASHREF  (score-level properties, not a copy; default empty)
 
 =cut
 
@@ -141,6 +190,16 @@ sub properties  { return $_[0]->{_properties} }
 Return the NWC version string extracted from the NWCTXT header
 (e.g. C<2.751>), or undef if not available.
 
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    (none)
+
+=head4 Output
+
+    SCALAR | undef
+
 =cut
 
 sub nwc_version { return $_[0]->{_nwc_version} }
@@ -149,6 +208,16 @@ sub nwc_version { return $_[0]->{_nwc_version} }
 
 Return the arrayref of font descriptors parsed from NWC Font records.
 Each entry is a hashref with keys: style, typeface, size, bold, italic.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    (none)
+
+=head4 Output
+
+    ARRAYREF of HASHREF {style, typeface, size, bold, italic}  (the live arrayref)
 
 =cut
 
@@ -171,6 +240,17 @@ Set a single metadata field.
 =head3 Returns
 
 C<$self>.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    $key   : SCALAR (required)
+    $value : SCALAR (required)
+
+=head4 Output
+
+    $self (Music::NWC2MusicXML::Score)
 
 =cut
 
@@ -240,7 +320,7 @@ Appends to C<_staves>.
    ---------
    staves' = staves ^ <staff?>
 
- (placeholder -- populate with Z calculus as implementation matures)
+ Post: staves' = staves ^ <staff?>  (existing staves unchanged, order kept)
 
 =cut
 
@@ -282,6 +362,16 @@ sub staves {
 Return the last staff appended (the one currently being populated by the
 parser), or undef if no staves have been added.
 
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    (none)
+
+=head4 Output
+
+    Music::NWC2MusicXML::Staff | undef  (undef when no staff has been added)
+
 =cut
 
 sub current_staff {
@@ -292,6 +382,16 @@ sub current_staff {
 =head2 staff_count
 
 Return the number of staves.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    (none)
+
+=head4 Output
+
+    SCALAR int >= 0
 
 =cut
 
@@ -331,7 +431,8 @@ Arrayref of diagnostic strings (empty on success).
    ---------
    forall s : staves @ valid_staff(s)
 
- (placeholder)
+ Post: messages! = < m | s in staves, m in diagnostics(s) >
+       #messages! = 0 <=> forall s : staves @ valid_staff(s)
 
 =cut
 

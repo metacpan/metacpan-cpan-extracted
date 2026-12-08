@@ -37,7 +37,7 @@ sub said {
     my $got;
     return $@ unless eval { $got = $code->(@given); 1 };
     return 'undef' unless defined $got;
-    return 'not a hash' unless ref $got eq 'HASH' && join(' ', sort keys %$got) eq 'format height rgba width';
+    return 'not a hash' unless ref $got eq 'HASH' && join(' ', sort keys %$got) eq 'format height meta rgba width';
     return join ' ', @{$got}{qw(format width height)}, length $got->{rgba}, Digest::SHA::sha256_hex($got->{rgba});
 }
 

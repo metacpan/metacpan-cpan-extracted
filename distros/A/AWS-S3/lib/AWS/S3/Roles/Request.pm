@@ -68,19 +68,8 @@ has '_uri' => (
             . '/'
         );
 
-		# note we add some extra exceptions to uri_escape to prevent
-		# encoding of things like "/", ":", "="
-        if ( $m->has_attribute('key') ) {
-            my $escaped_path = $self->_escape_key( $self->key );
-
-            # if we have a leading slash in the key name we need to add *another*
-            # slash in the call to ->path to ensure it is retained
-            if ( $escaped_path =~ m!^/! && $self->s3->honor_leading_slashes ) {
-                $uri->path( '/'.$escaped_path )
-            } else {
-                $uri->path( $escaped_path )
-            }
-        }
+        $uri->path( '/' . $self->_escape_key( $self->_object_key( $self->key ) ) )
+            if $m->has_attribute('key');
 
         $uri->query_keywords( $self->_subresource )
           if $m->has_attribute('_subresource');
@@ -111,6 +100,16 @@ sub _uri_escape {
     utf8::encode( $str ) if $str =~ /[^\x00-\xFF]/;
 
     return defined $unsafe ? uri_escape( $str, $unsafe ) : uri_escape( $str );
+}
+
+# The name of the S3 object a key refers to. Without honor_leading_slashes a
+# leading "/" is refused: it used to name "x" in some requests and "/x" in others
+sub _object_key {
+    my ( $s, $key ) = @_;
+
+    die "Object key '$key' starts with '/', set honor_leading_slashes to use such keys"
+        if $key =~ m!^/! && !$s->s3->honor_leading_slashes;
+    return $key;
 }
 
 # Escape an object key for use as the path of a URI; note we add some extra

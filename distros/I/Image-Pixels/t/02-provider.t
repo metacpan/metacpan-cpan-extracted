@@ -4,26 +4,26 @@ use strict;
 use warnings;
 use Test::More;
 use File::Spec ();
-use ExtUtils::Depends;
+use ExtUtils::Configure ();
 
-# Another extension finds this one through ExtUtils::Depends, which reads the
-# Files.pm that is installed beside the built module. That is the first thing
-# a consumer's Makefile.PL does, so it is done here at every install.
+# Another extension finds this one through ExtUtils::Configure, which reads
+# the record that is installed beside the built module. That is the first
+# thing a consumer's Makefile.PL does, so it is done here at every install.
 
-my $consumer = eval { ExtUtils::Depends->new('ImgpixConsumer', 'Image::Pixels') };
-ok($consumer, 'a consumer that names Image::Pixels is made')
+my $found = eval { ExtUtils::Configure->provider('Image::Pixels', no_sibling => 1) };
+ok($found, 'a consumer that names Image::Pixels finds it')
     or diag $@;
-
-my $found = eval { ExtUtils::Depends::load('Image::Pixels') } || {};
-my $where = $found->{instpath} // '';
+$found ||= {};
+my $where = $found->{dir} // '';
 
 ok(length $where, 'it is told where Image::Pixels keeps what it gives');
 ok(File::Spec->file_name_is_absolute($where), 'as a whole path');
 ok(-d $where, 'to a directory that is there');
-ok(-f File::Spec->catfile($where, 'Files.pm'), 'with the Files.pm in it');
+ok(-f File::Spec->catfile($where, 'Configure.txt'), 'with the record in it');
 like($where, qr/Image\W+Pixels\W+Install\W?\z/, 'and it is the Install directory of this module');
-like($found->{inc} // '', qr/\A-I/, 'which the consumer is told to search for headers');
-is_deeply($found->{deps}, [], 'and it is sent on to no other dist');
+is_deeply($found->{headers}, ['imgpix_abi.h'], 'which the record says holds one header');
+like({ ExtUtils::Configure->flags('Image::Pixels') }->{INC} // '', qr/\A-I/, 'which the consumer is told to search for headers');
+is_deeply($found->{requires}, {}, 'and it is sent on to no other dist');
 
 # The one header a consumer compiles against is in that directory, and says
 # what the six answers are.

@@ -1,2 +1,8 @@
+v0.02  2026-12-07Z
+    - Added missing word silflay
+    - Added $word->stem()
+    - Updated dependencies
+    - Added more tests
+
 v0.01  2026-08-14Z
     - Initial release

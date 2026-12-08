@@ -53,7 +53,7 @@ In short:
 |---|---|
 | `new_pipe`, `file_end`, `parent_end`, `hold`, `release` | ends |
 | `start(…, on_exit => HANDLER)` | processes |
-| `perl_read`, `perl_write` | Perl's own use of ends |
+| `perl_read`, `perl_write` (`perl_read_now`, `perl_write_now`: at once, as far as it can be done without waiting; post-0.14, X89) | Perl's own use of ends |
 | `parse(TEXT)` | the notation of N7 ([section 4](#my-section-4)) |
 | `to_dot(GRAPH, CAPTION)` | pictures (N8, N9) |
 | `run(GRAPH, bin => DIR)` | hand-written graphs ([section 5](#my-section-5)) |

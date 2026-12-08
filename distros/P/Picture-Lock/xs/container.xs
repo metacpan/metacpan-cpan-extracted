@@ -7,9 +7,9 @@ lock(class, ...)
         { "image", 1 }, { "image_bytes", 1 }, { "image_hash", 1 }, { "width", 0 }, { "height", 0 },
         { "clicks", 0 }, { "passphrase", 1 }, { "radius", 0 },
         { "memory", 0 }, { "passes", 0 }, { "lanes", 0 }, { "remove", 0 },
-        { "file", 1 }, { "data", 1 }, { "pictures", 0 }, { "bake", 0 }
+        { "file", 1 }, { "data", 1 }, { "pictures", 0 }, { "bake", 0 }, { "name", 1 }
     };
-    SV *slot[18], *wrong;
+    SV *slot[19], *wrong;
     const char *door = "lock", *directory, *to, *clicks_wrong;
     offered o;
     piclock_cost cost;
@@ -22,11 +22,11 @@ lock(class, ...)
   CODE:
     /* The class is read as every argument is, and is not looked at. */
     (void)settled(aTHX_ class);
-    named_arguments(aTHX_ door, &ST(1), items - 1, known, 18, slot);
+    named_arguments(aTHX_ door, &ST(1), items - 1, known, 19, slot);
     /* One file, bytes, a list of pictures and pictures inside have a door
      * of their own. A directory locked with one picture that stays outside
      * goes the way it always has. */
-    if (slot[14] || slot[15] || slot[16] || slot[17]) {
+    if (slot[14] || slot[15] || slot[16] || slot[17] || slot[18]) {
         ST(0) = sv_2mortal(lock_general(aTHX_ door, slot));
         XSRETURN(1);
     }
@@ -246,6 +246,7 @@ info(class, ...)
     (void)hv_stores(said, "passphrase", newSViv(info.passphrase ? 1 : 0));
     (void)hv_stores(said, "affordable", newSViv(info.affordable ? 1 : 0));
     (void)hv_stores(said, "holds", newSVpv(holds_word(info.holds), 0));
+    (void)hv_stores(said, "named", newSViv(info.named ? 1 : 0));
     (void)hv_stores(said, "inside", newSViv(info.inside ? 1 : 0));
     (void)hv_stores(said, "pictures", newRV_noinc((SV *)all));
     (void)hv_stores(said, "length", newSVnv((NV)length));

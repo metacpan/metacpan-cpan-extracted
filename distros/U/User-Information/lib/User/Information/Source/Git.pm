@@ -1,4 +1,4 @@
-# Copyright (c) 2025 Philipp Schafft
+# Copyright (c) 2025-2026 Philipp Schafft
 
 # licensed under Artistic License 2.0 (see LICENSE file)
 
@@ -15,7 +15,7 @@ use Carp;
 
 use User::Information::Path;
 
-our $VERSION = v0.05;
+our $VERSION = v0.06;
 
 use constant _LOAD_PATH_GLOBAL => User::Information::Path->new([qw(git global)]);
 
@@ -71,7 +71,6 @@ sub _load {
 
 sub _discover {
     my ($pkg, $base, %opts) = @_;
-    my $root = User::Information::Path->new('env');
     my @info;
 
     foreach my $path (values %_keymap) {
@@ -99,7 +98,7 @@ User::Information::Source::Git - generic module for extracting information from 
 
 =head1 VERSION
 
-version v0.05
+version v0.06
 
 =head1 SYNOPSIS
 
@@ -113,7 +112,7 @@ Philipp Schafft <lion@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is Copyright (c) 2025 by Philipp Schafft <lion@cpan.org>.
+This software is Copyright (c) 2025-2026 by Philipp Schafft <lion@cpan.org>.
 
 This is free software, licensed under:
 

@@ -35,6 +35,11 @@ for my $name (qw(dwebp webpinfo cwebp sips)) {
 }
 plan skip_all => 'dwebp is not here to read a WebP from outside' unless $tool{dwebp};
 
+# A picture with what its file said beside its pixels set aside. That is
+# written again with the pixels, and t/78-meta-write.t holds it. What is
+# held here is what the pixels alone are written as.
+sub pixels_of { my ($picture) = @_; delete $picture->{meta} if $picture; return $picture }
+
 sub slurp {
     my ($path) = @_;
     open my $in, '<:raw', $path or die "cannot read $path: $!";
@@ -103,7 +108,7 @@ for my $kept ('t/data/pictures', 't/data/pixels') {
         next if $line =~ /^#/;
         my ($file, $kind, $verdict) = split ' ', $line;
         next unless defined $verdict && $verdict eq 'drawn';
-        push @pictures, [ "$kept/$file", decode_file("$kept/$file") || die "$kept/$file is not drawn" ];
+        push @pictures, [ "$kept/$file", pixels_of(decode_file("$kept/$file")) || die "$kept/$file is not drawn" ];
     }
     close $list;
 }

@@ -70,7 +70,24 @@ typedef struct {
  * threads at once. */
 void imgpix_set_reading(const imgpix_reading *with);
 
+/* A file read whole, into memory that is asked for a piece at a time and
+ * that grows by being asked for again, larger. Only a plain file is read.
+ *   IMGPIX_E_FILE      it could not be read, with errno as the system left it
+ *   IMGPIX_E_MEMORY    no memory for it
+ * When it refuses nothing is held, and whole and len are as they were. What
+ * it gives goes back through imgpix_file_free, with the len it gave. The
+ * caller promises a path and somewhere for both answers. */
+int imgpix_file_whole(const char *path, uint8_t **whole, size_t *len);
+
+/* Wipes what imgpix_file_whole gave and gives its memory back. */
+void imgpix_file_free(uint8_t *whole, size_t len);
+
 /* ---- the parts, each a decoder for one kind of file ------------------------ */
+
+/* Which of the five kinds some bytes begin as, one of the numbers of
+ * image.h, and unknown where they begin as none. No more is looked at than
+ * how they begin, and the caller promises that bytes is not NULL. */
+int imgpix_pixels_format(const uint8_t *bytes, size_t len);
 
 /* Room for width by height pixels, every one of them clear and not solid,
  * and of no format yet: that is for whoever told the kinds apart to say.
@@ -87,5 +104,14 @@ int imgpix_webp_pixels(const uint8_t *bytes, size_t len, uint64_t most, imgpix_p
  * IMGPIX_E_IMAGE when it is not one, when it ends early, when it holds more
  * or fewer bytes than that, or when its check does not match. */
 int imgpix_inflate(const uint8_t *in, size_t in_len, uint8_t *out, size_t out_len);
+
+/* How many bytes a zlib stream holds, where nothing else says. It is read
+ * to its end with every check made and nothing written, and no memory is
+ * asked for. IMGPIX_E_IMAGE when it is not a stream, when it ends early or
+ * has no room left for its check, and when it holds more than most bytes.
+ * out_len is then as it was. The check itself is not looked at: a caller
+ * makes room of the size this gives and has imgpix_inflate read into it,
+ * which looks. */
+int imgpix_inflate_length(const uint8_t *in, size_t in_len, size_t most, size_t *out_len);
 
 #endif

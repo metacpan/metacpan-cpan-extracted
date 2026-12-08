@@ -62,9 +62,9 @@ sub TestImplementation
 
   my $filehandle = new FileHandle($filename);
 
-  my ($cache_fh, $cache_fn) = tempfile();
+  my $cache_fn = File::Temp::tempdir(CLEANUP => 1);
 
-  Mail::Mbox::MessageParser::SETUP_CACHE({'file_name' => $cache_fn})
+  Mail::Mbox::MessageParser::SETUP_CACHE({'directory' => $cache_fn})
     if $enable_cache;
 
   my $folder_reader =

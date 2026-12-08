@@ -1,21 +1,20 @@
 package FileHandle::Unget;
 
 use strict;
+use warnings;
 use Symbol;
 use FileHandle;
 use Exporter;
 use Scalar::Util qw( weaken );
 
-use 5.005;
+use 5.008001;
 
-use vars qw( @ISA $VERSION $AUTOLOAD @EXPORT @EXPORT_OK );
+our @ISA = qw( Exporter FileHandle );
 
-@ISA = qw( Exporter FileHandle );
+our $VERSION = '0.1701';
 
-$VERSION = sprintf "%d.%02d%02d", q/0.16.34/ =~ /(\d+)/g;
-
-@EXPORT = @FileHandle::EXPORT;
-@EXPORT_OK = @FileHandle::EXPORT_OK;
+our @EXPORT = @FileHandle::EXPORT;
+our @EXPORT_OK = @FileHandle::EXPORT_OK;
 
 # Based on dump_methods from this most helpful post by MJD:
 # http://groups.google.com/groups?selm=20020621182734.15920.qmail%40plover.com
@@ -203,16 +202,15 @@ sub clear_input_record_separator
 package FileHandle::Unget::Tie;
 
 use strict;
+use warnings;
 use FileHandle;
 use bytes;
 
-use 5.000;
+our @ISA = qw( IO::Handle );
 
-use vars qw( $VERSION $AUTOLOAD @ISA );
+our $VERSION = '0.10';
 
-@ISA = qw( IO::Handle );
-
-$VERSION = '0.10';
+our $AUTOLOAD;
 
 #-------------------------------------------------------------------------------
 
@@ -251,7 +249,7 @@ sub AUTOLOAD
         # while 1 inner references still exist". Not sure what's the "right
         # thing" to do here.
         {
-          local $^W = 0;
+          no warnings 'untie';
           untie *{$self->{'fh'}};
         }
 
@@ -297,7 +295,7 @@ sub binmode
   # while 1 inner references still exist". Not sure what's the "right
   # thing" to do here.
   {
-    local $^W = 0;
+    no warnings 'untie';
     untie *{$self->{'fh'}};
   }
 
@@ -324,7 +322,7 @@ sub fileno
   # while 1 inner references still exist". Not sure what's the "right
   # thing" to do here.
   {
-    local $^W = 0;
+    no warnings 'untie';
     untie *{$self->{'fh'}};
   }
 
@@ -360,7 +358,7 @@ sub getline
   # while 1 inner references still exist". Not sure what's the "right
   # thing" to do here.
   {
-    local $^W = 0;
+    no warnings 'untie';
     untie *{$self->{'fh'}};
   }
 
@@ -433,7 +431,7 @@ sub getlines
   # while 1 inner references still exist". Not sure what's the "right
   # thing" to do here.
   {
-    local $^W = 0;
+    no warnings 'untie';
     untie *{$self->{'fh'}};
   }
 
@@ -506,7 +504,7 @@ sub getc
   # while 1 inner references still exist". Not sure what's the "right
   # thing" to do here.
   {
-    local $^W = 0;
+    no warnings 'untie';
     untie *{$self->{'fh'}};
   }
 
@@ -538,7 +536,7 @@ sub read
   # while 1 inner references still exist". Not sure what's the "right
   # thing" to do here.
   {
-    local $^W = 0;
+    no warnings 'untie';
     untie *{$self->{'fh'}};
   }
 
@@ -604,7 +602,7 @@ sub seek
   # while 1 inner references still exist". Not sure what's the "right
   # thing" to do here.
   {
-    local $^W = 0;
+    no warnings 'untie';
     untie *{$self->{'fh'}};
   }
 
@@ -668,7 +666,7 @@ sub tell
   # while 1 inner references still exist". Not sure what's the "right
   # thing" to do here.
   {
-    local $^W = 0;
+    no warnings 'untie';
     untie *{$self->{'fh'}};
   }
 
@@ -698,7 +696,7 @@ sub eof
   # while 1 inner references still exist". Not sure what's the "right
   # thing" to do here.
   {
-    local $^W = 0;
+    no warnings 'untie';
     untie *{$self->{'fh'}};
   }
 
@@ -887,7 +885,8 @@ opening the filehandle. I'm not aware of any workaround for this bug that
 FileHandle::Unget could implement. However, the module does detect this
 situation and prints a warning.
 
-Contact david@coppit.org for bug reports and suggestions.
+Please report bugs and suggestions at
+L<https://github.com/coppit/filehandle-unget/issues>.
 
 
 =head1 AUTHOR

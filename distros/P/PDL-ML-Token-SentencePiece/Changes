@@ -1,4 +1,7 @@
 Revision history for PDL-ML-Token-SentencePiece
 
+0.014  2026-12-07
+        - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
+
 0.011    2026-11-24
         - Initial release: C++17/XS bindings to libsentencepiece for PDL ndarrays.

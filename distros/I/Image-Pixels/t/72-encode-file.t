@@ -72,7 +72,7 @@ my $other = { width => 3, height => 2, rgba => join '', map { pack 'C4', $_ * 40
     is(held($dir), 'a.png', 'nothing is left beside it');
 
     encode_file($path, $other);
-    is_deeply(decode_file($path), { %$other, format => 'png' }, 'written again, the file that was there is replaced by the new picture');
+    is_deeply(decode_file($path), { %$other, format => 'png', meta => {} }, 'written again, the file that was there is replaced by the new picture');
     is(held($dir), 'a.png', 'and still nothing is left beside it');
 
     spit("$dir/notes.png", 'not a picture at all');
@@ -263,7 +263,7 @@ ok(!-e "$dir/r.png", 'and nothing was made by any of those');
     encode_file($path, $other);
     my ($calls, $live) = (Image::Pixels::_allocator_calls(), Image::Pixels::_allocator_live());
     Image::Pixels::_allocator_restore();
-    is_deeply(decode_file($path), { %$other, format => 'png' }, 'from memory that came full of a pattern, the file is the picture');
+    is_deeply(decode_file($path), { %$other, format => 'png', meta => {} }, 'from memory that came full of a pattern, the file is the picture');
     is($live, 0, "and all that was asked for is given back, in $calls askings");
     unlink $path or die "cannot remove $path: $!";
 

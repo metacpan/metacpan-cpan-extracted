@@ -1,9 +1,9 @@
 package CGI::Cache;
 
+use 5.008001;
 use strict;
-use vars qw( $VERSION );
+use warnings;
 
-use 5.005;
 use File::Path;
 use File::Spec;
 use File::Spec::Functions qw( tmpdir );
@@ -11,17 +11,17 @@ use Cache::SizeAwareFileCache;
 use Tie::Restore;
 use Storable qw( freeze );
 
-$VERSION = sprintf "%d.%02d%02d", q/1.42.14/ =~ /(\d+)/g;
+our $VERSION = '1.4300';
 
 # --------------------------------------------------------------------------
 
 # Global because CatchSTDOUT and CatchSTDERR need them
-use vars qw( $THE_CAPTURED_OUTPUT $OUTPUT_HANDLE $ERROR_HANDLE 
-             $WROTE_TO_STDERR $ENABLE_OUTPUT );
+our ( $THE_CAPTURED_OUTPUT, $OUTPUT_HANDLE, $ERROR_HANDLE,
+      $WROTE_TO_STDERR, $ENABLE_OUTPUT );
 
 # Global because test script needs them. They really should be lexically
 # scoped to this package.
-use vars qw( $THE_CACHE $THE_CACHE_KEY $CACHE_PATH );
+our ( $THE_CACHE, $THE_CACHE_KEY, $CACHE_PATH );
 
 # 1 indicates that we started capturing output
 my $CAPTURE_STARTED = 0;
@@ -150,7 +150,7 @@ sub setup
 
   $options = _set_defaults( $options );
 
-  $THE_CACHE = new Cache::SizeAwareFileCache( $options->{cache_options} );
+  $THE_CACHE = Cache::SizeAwareFileCache->new( $options->{cache_options} );
   die "Cache::SizeAwareFileCache::new failed\n" unless defined $THE_CACHE;
 
   $WATCHED_OUTPUT_HANDLE = $options->{watched_output_handle};
@@ -337,6 +337,10 @@ sub _bind
 
   @handles = ( 'output', 'error' ) unless @handles;
 
+  # The tie objects are still referenced while output is being captured,
+  # which is expected here
+  no warnings 'untie';
+
   if (grep /output/, @handles)
   {
     $OLD_STDOUT_TIE = tied *$WATCHED_OUTPUT_HANDLE;
@@ -377,6 +381,10 @@ sub _unbind
   my @handles = @_;
 
   @handles = ( 'output', 'error' ) unless @handles;
+
+  # The tie objects are still referenced while output is being captured,
+  # which is expected here
+  no warnings 'untie';
 
   if (grep /output/, @handles)
   {
@@ -453,11 +461,6 @@ sub WRITE
 sub PRINT
 {
   my $r = shift;
-
-  # Temporarily disable warnings so that we don't get "untie attempted
-  # while 1 inner references still exist". Not sure what's the "right
-  # thing" to do here.
-  local $^W = 0;
 
   $CGI::Cache::THE_CAPTURED_OUTPUT .= join '', @_;
 
@@ -1038,7 +1041,8 @@ Here's an example with SpeedyCGI:
 
 No known bugs.
 
-Contact the author for bug reports and suggestions.
+Please report bugs and suggestions at
+L<https://github.com/coppit/cgi-cache/issues>.
 
 =head1 LICENSE
 

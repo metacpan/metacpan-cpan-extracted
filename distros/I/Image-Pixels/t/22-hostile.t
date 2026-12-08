@@ -49,9 +49,10 @@ sub read_as_anything {
     my ($got, $about);
     my $lived = eval { $got = Image::Pixels::decode($bytes, most => $most); 1 };
     my $why   = $@;
-    if ($lived && ref $got eq 'HASH' && join(' ', sort keys %$got) eq 'format height rgba width'
+    if ($lived && ref $got eq 'HASH' && join(' ', sort keys %$got) eq 'format height meta rgba width'
         && $kind{ $got->{format} } && $got->{width} > 0 && $got->{height} > 0
-        && $got->{width} * $got->{height} <= $most && length($got->{rgba}) == $got->{width} * $got->{height} * 4) {
+        && $got->{width} * $got->{height} <= $most && length($got->{rgba}) == $got->{width} * $got->{height} * 4
+        && ref $got->{meta} eq 'HASH' && !grep { !/\A(?:exif|icc|xmp|text)\z/ } keys %{ $got->{meta} }) {
         $answers{pixels}++;
     } elsif ($lived && !defined $got) {
         $answers{'no picture'}++;

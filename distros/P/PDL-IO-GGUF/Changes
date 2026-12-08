@@ -1,5 +1,8 @@
 Revision history for PDL-IO-GGUF
 
+0.013  2026-12-07
+        - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
+
 0.011    2026-11-30
         - Switch license to Perl 5 ("same terms as Perl itself") with LICENSE file.
         - Add =head1 TUTORIAL POD, runnable examples/, and expanded test suite.

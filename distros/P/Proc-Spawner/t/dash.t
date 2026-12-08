@@ -2,7 +2,7 @@
 # fails unless t/dash-known.txt lists it.  Skipped without dash.  Runs in a temporary directory, and /tmp in a string means
 # that directory's own tmp/, so that test runs at the same time do not remove each other's files.  Where a string turns
 # process IDs into N (tr 0-9 N), the number of digits is not compared: dash's and Perl's process IDs may differ in length.
-use strict; use warnings;
+use strict; use warnings; our $TODO;
 use Test::More; use Cwd 'abs_path'; use File::Temp 'tempdir'; use File::Copy 'copy';
 grep -x "$_/dash", split /:/, $ENV{PATH} // '' or plan skip_all => 'no dash in PATH';
 use Proc::Spawner;   # the shell layer needs chdir in the child: posix_spawn's extension, or done around the call (0.07)
@@ -12,6 +12,8 @@ $ENV{PROC_SHELLSPAWN_ECHO} = 'dash';   # ShellSpawn with dash's echo (EC1; the d
 my $top = abs_path('.'); my %known;
 open my $k, '<', 't/dash-known.txt' or die "t/dash-known.txt: $!";
 while (<$k>) { next if /^#/; chomp; my ($f, $why, $c) = split /\t/, $_, 3; $known{"$f\t$c"} = $why }
+my $coll = (grep defined && length, @ENV{qw(LC_ALL LC_COLLATE LANG)})[0] // 'C';   # LOCALE entries: only where names do not sort as bytes
+my $Cloc = $coll =~ /^(?:C|POSIX|C\.UTF-?8)\z/i;   # (C.UTF-8: by code point, which is the bytes' order)
 my $proc = -d '/proc/self/fd' && -r '/proc/self/status';   # fdbattery (t/fds) and sigenv read Linux's /proc (RT #182479)
 my @files = map "$_.txt", qw(largebattery battery), $proc ? qw(fdbattery sigenv) : (),
   qw(t1 t2 t3 pspawn-d2 pspawn-l10 large-subset-b13 large-subset-p6 large-subset-e large-subset-post04 echo);
@@ -26,9 +28,11 @@ for (@lines) {
     my $p = qx{timeout 10 $^X -I$top/blib/arch $top/t/try.pl "\$CMD" 2>&1 </dev/null; echo "<\$?>"};
     s/^dash: \d+: //mg for $d; s/^sh: //mg for $p;
     s/N+/N/g for $line =~ /tr 0-9 N/ ? ($d, $p) : ();
-    my $why = $known{"$file\t$line"};
+    my $why = $known{"$file\t$line"}; undef $why if $why && $why =~ /^LOCALE/ && $Cloc;
     if ($d eq $p) { $same++; note "$file: agrees now: $line ($why)" if $why && $why !~ /^FLAKY/; next }
     push @bad, "$line\n  dash: " . ($d =~ s/\n/|/gr) . "\n  ShellSpawn: " . ($p =~ s/\n/|/gr) unless $why }
+  local $TODO = 'X118: under the GNU C library 2.36 the programs ShellSpawn starts have signals 32 and 33 (the library\'s'
+    . ' own) ignored, those of dash not' if $file eq 'sigenv.txt';   # (TODO: my-b-x118-signals-32-and-33)
   ok !@bad, "$file: $same of " . @l . " agree with dash, the rest known" or diag join "\n", @bad }
 { # X6: with no PATH in the environment both shells search a default one, and ShellSpawn searches dash's
   my ($dash) = grep -x, map "$_/dash", split /:/, $ENV{PATH};

@@ -36,8 +36,10 @@ t/aws/s3.t
 t/aws/s3/file.t
 t/aws/s3/bucket.t
 t/aws/s3/file_iterator.t
+t/aws/s3/file_iterator_marker.t
 t/aws/s3/http_request.t
 t/aws/s3/request/headers.t
+t/aws/s3/request/leading_slash.t
 t/aws/s3/request/redirect.t
 t/aws/s3/request/secure_default.t
 t/aws/s3/request/uri_injection.t

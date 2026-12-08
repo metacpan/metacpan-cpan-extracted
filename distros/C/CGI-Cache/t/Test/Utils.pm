@@ -7,16 +7,13 @@ use FileHandle;
 use Config;
 use File::Temp;
 
-# http://www.cpantesters.org/cpan/report/9373ce6a-e71a-11e4-9f23-cdc1e0bfc7aa
-use File::Slurper qw(read_text write_text);
-
 use vars qw( @EXPORT @ISA $VERSION );
 
 $VERSION = sprintf "%d.%02d%02d", q/0.10.1/ =~ /(\d+)/g;
 
 @ISA = qw( Exporter );
 @EXPORT = qw( Init_For_Run Run_Script Setup_Cache $set_env $single_quote
-              $command_separator );
+              $command_separator read_text write_text );
 
 use vars qw( $single_quote $command_separator $set_env );
 
@@ -122,7 +119,7 @@ sub Run_Script
   }
 
   {
-    my $script_errors = read_text($stderr_redirected, undef, 1);
+    my $script_errors = read_text($stderr_redirected);
 
     if (defined $expected_stderr)
     {
@@ -199,5 +196,36 @@ sub Setup_Cache
 }
 
 # ----------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+
+# Read a whole file, normalizing Windows line endings
+sub read_text
+{
+  my $filename = shift;
+
+  open my $fh, '<', $filename or die "Can't open $filename: $!";
+  binmode $fh;
+  local $/;
+  my $text = <$fh>;
+  close $fh;
+
+  $text = '' unless defined $text;
+  $text =~ s/\r\n/\n/g;
+
+  return $text;
+}
+
+# ---------------------------------------------------------------------------
+
+sub write_text
+{
+  my ($filename, $text) = @_;
+
+  open my $fh, '>', $filename or die "Can't write $filename: $!";
+  binmode $fh;
+  print $fh $text;
+  close $fh or die "Can't write $filename: $!";
+}
 
 1;

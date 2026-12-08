@@ -1,8 +1,8 @@
-CHANGES
+Changes
 LICENSE
 MANIFEST
 Makefile.PL
-README
+README.md
 TODO
 
 # A utility program for bug reporting
@@ -22,6 +22,10 @@ t/Test/Utils.pm
 # Tests
 t/appended_mailbox.t
 t/bzip2.t
+t/cache_directory.t
+t/cache_reuse.t
+t/chunk_boundary.t
+t/dos_chunk_boundary.t
 t/endline.t
 t/filehandle_compressed.t
 t/filehandle_noncompressed.t
@@ -31,6 +35,9 @@ t/grep.t
 t/gzip.t
 t/length.t
 t/line_number.t
+t/multipart_buffer.t
+t/multipart_without_parts.t
+t/long_line.t
 t/lzip.t
 t/mailboxes/binary_body.txt
 t/mailboxes/hessbug.txt
@@ -48,6 +55,7 @@ t/mailboxes/malformed.txt
 t/mailboxes/newlines_at_beginning.txt
 t/mailboxes/separators1.sep
 t/mailboxes/separators2.sep
+t/no_warnings.t
 t/number.t
 t/offset.t
 t/prologue.t
@@ -57,9 +65,10 @@ t/speed.pl
 t/stdin_compressed.t
 t/stdin_uncompressed.t
 t/undef_return_value.t
+t/unterminated_multipart.t
 t/xz.t
-#t/mailboxes/mailbox with space.txt
-#t/mailboxes/mailbox with space.txt.gz
+'t/mailboxes/mailbox with space.txt'
+'t/mailboxes/mailbox with space.txt.gz'
 t/mailboxes/non-mailbox.txt.gz
 t/mailboxes/vm-emacs.txt
 t/results/grep_1
@@ -120,44 +129,16 @@ t/results/reset_mailseparators.stdout
 t/results/reset_malformed.stdout
 t/results/reset_newlines_at_beginning.stdout
 t/results/reset_newlines_at_beginning.stdout
-#t/results/length_mailbox with space.stdout
-#t/results/line_number_mailbox with space.stdout
-#t/results/number_mailbox with space.stdout
-#t/results/offset_mailbox with space.stdout
-#t/results/reset_mailbox with space.stdout
+'t/results/length_mailbox with space.stdout'
+'t/results/line_number_mailbox with space.stdout'
+'t/results/number_mailbox with space.stdout'
+'t/results/offset_mailbox with space.stdout'
+'t/results/reset_mailbox with space.stdout'
 
-# Module::Install extensions
-inc/File/Slurper.pm
-inc/Module/Install.pm
-inc/Module/Install/AutoLicense.pm
-inc/Module/Install/AutomatedTester.pm
-inc/Module/Install/Base.pm
-inc/Module/Install/Bugtracker.pm
-inc/Module/Install/Can.pm
-inc/Module/Install/CheckOptional.pm
-inc/Module/Install/Fetch.pm
-inc/Module/Install/GetProgramLocations.pm
-inc/Module/Install/GithubMeta.pm
-inc/Module/Install/Include.pm
-inc/Module/Install/Makefile.pm
-inc/Module/Install/Metadata.pm
-inc/Module/Install/PRIVATE/Add_Test_Target.pm
-inc/Module/Install/PRIVATE/Configure_Programs.pm
-inc/Module/Install/PRIVATE/Enable_Verbose_CPAN_Testing.pm
-inc/Module/Install/PRIVATE/Fix_Sort_Versions.pm
-inc/Module/Install/StandardTests.pm
-inc/Module/Install/Win32.pm
-inc/Module/Install/WriteAll.pm
-inc/Sort/Versions.pm
-inc/URI/Escape.pm
-
-# Private Module::Install extensions
-private-lib/Module/Install/PRIVATE/Add_Test_Target.pm
-private-lib/Module/Install/PRIVATE/Configure_Programs.pm
-private-lib/Module/Install/PRIVATE/Enable_Verbose_CPAN_Testing.pm
-private-lib/Module/Install/PRIVATE/Fix_Sort_Versions.pm
-
-# Needed for Module::Install::CheckOptional
-inc/Module/AutoInstall.pm
-
-META.yml
+# Author tests
+xt/author/changes.t
+xt/author/critic.t
+xt/author/pod-coverage.t
+xt/author/pod.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

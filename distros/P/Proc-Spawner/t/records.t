@@ -7,7 +7,9 @@
 #   PROC_SPAWNER_RESULTS=DIR prove t/records.t       (a clone of Proc-Spawner-results elsewhere)
 # Three levels, each checked where it can be, else skipped with the reason and what to do:
 #   the records      always: the table against the records the distribution holds
-#   the commits      in a git clone of Proc-Spawner's own repository (not public): the commits the table names are in its history
+#   the commits      in a git clone of Proc-Spawner's repository: the commits the table names are in its history; but
+#                    those of collections older than 2026-11-28, which are commits of the repository the work was done
+#                    in until that day (not public; this one starts then, with one commit per release): not checked
 #   the collections  with a clone of github.com/ilyaz-ai/Proc-Spawner-results (PROC_SPAWNER_RESULTS=DIR, else
 #                    ../Proc-Spawner-results or ../proc-spawner-results): each collection and its archive as the table says
 # Why a level was skipped is printed where it can be acted on (in a git clone of Proc-Spawner, with RELEASE_TESTING or
@@ -24,7 +26,7 @@ my $TABLE = 'doc/large-subset/tools/large-subset-tables-used.tsv';
 
 my $row = eval { main::read_table() };
 ok($row && %$row, "$TABLE: readable, one row per record") or do { diag $@ || "$TABLE: missing or empty: make corpus-stamp"; done_testing; exit };
-sub stamp_cmd { my $r = shift; my ($l) = ($r->{runs} // '') =~ m{^proc-spawner/(.*)}; "make corpus-stamp LABEL=" . ($l // 'LABEL') . ' RUN=' . substr($r->{run} // 'COMMIT', 0, 7) }
+sub stamp_cmd { my $r = shift; my ($l) = ($r->{runs} // '') =~ m{^proc-spawner/(.*)}; "make corpus-stamp LABEL=" . ($l // 'LABEL') . ' RUN=' . ($r->{run} // 'COMMIT') }   # (in full: the runs' commit may be one this clone lacks)
 
 # the form of each row
 my @bad;
@@ -71,13 +73,18 @@ for my $c (sort keys %of) { my %a = map +("$_->{archive} $_->{run}" => 1), @{$of
 SKIP: {
   my $no = !$GIT ? 'git is not installed' : !length $TOP ? 'this directory is in no git clone (a distribution, as from CPAN)'
          : !$WORK ? "the git clone around it, $TOP, is not one of Proc-Spawner" : '';
-  if ($no) { why("The commits the table names are not checked: $no.  Only a git clone of Proc-Spawner's own repository, " .
-                 "which is not public, has them; what can be checked without it, each record's SHA-256, was checked above."); skip "the commits: $no", 1 }
+  if ($no) { why("The commits the table names are not checked: $no.  Only a git clone of Proc-Spawner's repository " .
+                 "has them; what can be checked without it, each record's SHA-256, was checked above."); skip "the commits: $no", 1 }
   my $shallow = `git rev-parse --is-shallow-repository 2>$NUL` =~ /true/;
   my %c = map +($_ => 1), map @{$_}{qw(run tools)}, values %$row;
+  my %old;   # a commit named only by rows of collections older than 2026-11-28: of the repository before that day
+  for my $r (values %$row) { my $o = ($r->{runs} =~ m{^proc-spawner/(\d{4}-\d\d-\d\d)} && $1 lt '2026-11-28') ? 1 : 0;
+    $old{$_} = ($old{$_} // 1) && $o for @{$r}{qw(run tools)} }
   for my $c (sort keys %c) {
     SKIP: {
       if (system(qq{git cat-file -e "$c^{commit}" 2>$NUL}) != 0) {
+        if ($old{$c}) { note "$c: not in this clone: a commit of the repository the work was done in before 2026-11-28";
+          skip "$c: a commit of the repository before 2026-11-28, which is not public", 1 }
         if ($shallow) { diag "$c: not in this shallow clone; to check it: git fetch --depth=1000 origin main"; skip "$c: not in this shallow clone", 1 }
         fail("$c: a commit the table names is not in this clone"); diag "the records' runs or tools: make corpus-stamp with commits of this history"; next }
       ok(system(qq{git merge-base --is-ancestor "$c" HEAD 2>$NUL}) == 0, "$c: in HEAD's history") or

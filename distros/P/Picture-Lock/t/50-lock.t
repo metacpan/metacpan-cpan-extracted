@@ -148,7 +148,7 @@ my $locked = slurp($file);
     my $info = Picture::Lock->info($file);
     is(join(' ', map { my $said = $info->{$_}; "$_ " . (ref $said ? join('+', map { "$_->{clicks} of radius $_->{radius}" } @$said) : $said) } sort keys %$info),
         'affordable 1 chunks ' . (int((length($locked) - 307) / 65552) + 1) . ' clicks 5 holds directory inside 0 lanes 1 length ' . length($locked)
-        . ' memory 8192 passes 1 passphrase 0 pictures 5 of radius 13 radius 13 version 1',
+        . ' memory 8192 named 0 passes 1 passphrase 0 pictures 5 of radius 13 radius 13 version 1',
         'info says what the header says in the clear, and how long the file is');
     my $whole = Picture::Lock->verify(from => $file, @secret);
     is_deeply($whole, { records => 10, bytes => $made->{bytes}, length => length $locked, holds => 'directory' }, 'verify reads it whole and says the same');

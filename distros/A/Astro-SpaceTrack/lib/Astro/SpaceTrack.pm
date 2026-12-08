@@ -149,7 +149,7 @@ use Exporter;
 
 our @ISA = qw{ Exporter };
 
-our $VERSION = '0.184';
+our $VERSION = '0.185';
 our @EXPORT_OK = qw{
     shell
 
@@ -217,6 +217,11 @@ use constant NO_OBJ_NAME => 'No object name specified.';
 use constant NO_RECORDS => 'No records found.';
 
 use constant SESSION_PATH => '/';
+
+# The following scavenged from
+# Term::ReadLine::Perl 1.0303
+use constant DEFAULT_COMPLETER_WORD_BREAK_CHARACTERS	=>
+    qr-[\\\t\n' \"`\@\$><=;|&{(]+-;	# )}
 
 use constant DEFAULT_SPACE_TRACK_REST_SEARCH_CLASS => 'satcat';
 use constant DEFAULT_SPACE_TRACK_VERSION => 2;
@@ -369,6 +374,13 @@ my %catalogs = (	# Catalog names (and other info) for each source.
 	telesat		=> { name => 'Telesat' },
 	hulianwang	=> { name => 'Hulianwang' },
 	qianfan		=> { name => 'Qianfan' },
+	# The following is observed to work as of 2026-11-21, but is NOT
+	# on the CelesTrak Current Data page as of that date.
+	ast		=> {
+	    name => 'AST Space Mobile',
+	    note => 'Fetchable as of November 21 2026, but not on web page',
+	    ignore	=> 1,	# Ignore in xt/author/celestrak_datasets.t
+	},
     },
     celestrak_supplemental => {
 	# Removed 2024-12-27
@@ -4165,7 +4177,7 @@ my %known_meta = (
     },
 );
 
-my $readline_word_break_re;
+my $readline_word_break_re = DEFAULT_COMPLETER_WORD_BREAK_CHARACTERS;
 
 {
     my %alias = (
@@ -4342,25 +4354,25 @@ EOD
 
 sub _get_readline {	## no critic (Subroutines::RequireArgUnpacking)
     my ( $self ) = @_;
-    require Term::ReadLine;
-    $rdln ||= Term::ReadLine->new (
-	'SpaceTrack orbital element access');
+    unless ( $rdln ) {
+	require Term::ReadLine;
+	$rdln = Term::ReadLine->new (
+	    'SpaceTrack orbital element access');
+	if ( 'Term::ReadLine::Perl' eq $rdln->ReadLine() ) {
+	    $readline_word_break_re = qr<
+		[\Q$readline::rl_completer_word_break_characters\E]+
+	    >smx;
+
+	    no warnings qw{ once };
+	    $readline::rl_completion_function = sub {
+		my ( $text, $line, $start ) = @_;
+		return $self->__readline_completer(
+		    $text, $line, $start );
+	    };
+	}
+    }
     @_ > 1
 	and $_[1] = ( $rdln->OUT || \*STDOUT );	# $stdout
-    if ( 'Term::ReadLine::Perl' eq $rdln->ReadLine() ) {
-	require File::Glob;
-
-	$readline_word_break_re ||= qr<
-	    [\Q$readline::rl_completer_word_break_characters\E]+
-	>smx;
-
-	no warnings qw{ once };
-	$readline::rl_completion_function = sub {
-	    my ( $text, $line, $start ) = @_;
-	    return $self->__readline_completer(
-		$text, $line, $start );
-	};
-    }
     return sub { $rdln->readline ( $self->getv( 'prompt' ) ) };
 }
 
@@ -6604,7 +6616,6 @@ sub __readline_completer {
     if ( $text =~ m/ \A - /smx and my $code = $app->can( "_${cmd}_opts") ) {
 	return _readline_complete_options( $code, $text );
     }
-
 
     $catalogs{$cmd}
 	and return $app->_readline_complete_catalog( $text, $cmd );

@@ -13,7 +13,7 @@ use DBD::ClickHouse::HTTP ();
 use DBD::ClickHouse::Parser ();
 use DBD::ClickHouse::Types ();
 
-our $VERSION = '0.12';
+our $VERSION = '0.13';
 
 my $drh;
 my %PASSWORD;
@@ -829,7 +829,7 @@ sub _stream_exception {
 
 package DBD::ClickHouse::dr;
 
-our $VERSION = '0.12';
+our $VERSION = '0.13';
 our $imp_data_size = 0;
 
 use strict;
@@ -952,7 +952,7 @@ sub disconnect_all {
 
 package DBD::ClickHouse::db;
 
-our $VERSION = '0.12';
+our $VERSION = '0.13';
 our $imp_data_size = 0;
 
 use strict;
@@ -1851,7 +1851,7 @@ sub _unquote_ident {
 
 package DBD::ClickHouse::st;
 
-our $VERSION = '0.12';
+our $VERSION = '0.13';
 our $imp_data_size = 0;
 
 use strict;
@@ -3670,7 +3670,7 @@ The differences that matter:
 
 =item * A streaming statement holds the connection.
 
-=item * RowBinary decoding of 64-bit integers (Int64, UInt64, DateTime64, Decimal64) needs a perl with 64-bit integers, and RowBinary decoding of C<DateTime>/C<DateTime64> in a non-UTC zone needs C<POSIX::tzset> (not available on Windows) and, for named zones such as C<America/Chicago>, the system zoneinfo database. When one of these is missing, the statement is re-run as C<tsv> (or C<json>), where the server formats the values, so results stay correct at the cost of one extra round trip. POSIX TZ rule strings (for example C<CST6CDT,M3.2.0,M11.1.0>) are accepted as zone names and need no zoneinfo database.
+=item * RowBinary decoding of 64-bit integers (Int64, UInt64, DateTime64, Decimal64) needs a perl with 64-bit integers, and RowBinary decoding of C<DateTime>/C<DateTime64> in a non-UTC zone needs a host that can really convert to that zone: C<POSIX::tzset> (not available on Windows) and a C library that applies the zone. The driver checks this by converting a known winter and a known summer instant; a zone is used only if the clock moves. Named zones such as C<America/Chicago> need the system zoneinfo database, and POSIX TZ rule strings (for example C<CST6CDT,M3.2.0,M11.1.0>) are accepted as zone names but are ignored by some C libraries (Windows, Haiku). When any of these is missing, the statement is re-run as C<tsv> (or C<json>), where the server formats the values, so results stay correct at the cost of one extra round trip.
 
 =item * C<execute_array> chunks are durable as soon as each request succeeds.
 

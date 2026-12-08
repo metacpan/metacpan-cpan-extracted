@@ -9,7 +9,7 @@ use PDL::Core;
 use PDL::Types;
 use PDL::Slices;
 
-our $VERSION = '0.013';
+our $VERSION = '0.014';
 
 our @EXPORT_OK = qw(
     duckdb_connect

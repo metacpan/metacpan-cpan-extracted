@@ -1,5 +1,27 @@
 Revision history for Perl extension Statistics::CaseResampling.
 
+1.02  Mon Dec  7 20:44:00 2026
+  - Propagate NaN deterministically in median_simple_confidence_limits(),
+    median_percentile_confidence_limits(), and mean_percentile_confidence_limits()
+    instead of resampling when the sample statistic is NaN.
+  - Eliminate catastrophic cancellation and overflow in mean_bca_confidence_limits()
+    jackknife acceleration on high-offset or extreme-magnitude samples.
+  - Guard av_fetch()/cs_sv_to_double() in the cs_mean_av() overflow fallback,
+    guard av_store() returns in resample_*(), and validate sample lengths fit in I32.
+  - Use O_CLOEXEC when opening /dev/urandom in mt_os_entropy() and prefer
+    <stdint.h> on C99, BSD, Solaris, and MSVC >= 2010 platforms.
+  - Perform median_absolute_deviation() in-place without allocating a second buffer.
+  - Fuse resampling with Neumaier compensated summation in resample_means(),
+    mean_percentile_confidence_limits(), and mean_bca_confidence_limits() to
+    eliminate temporary resample buffer allocations and extra passes.
+  - Add cs_quantile_pair() with shared top-level partitioning to compute lower
+    and upper confidence bounds in a single NaN scan without redundant full-array
+    second passes, and split out mt_twist() so do_resample() and cs_resample_mean()
+    inline the MT fast path with hoisted unscaled/scaled loops.
+  - Add set_seed() and with_seed() RNG helpers (exportable and included in :all).
+  - Switch the Wikipedia Introselect URL in POD/README from http:// to https://.
+  - Add a threaded Linux Perl 5.40 CI job (multi-thread: true) to .github/workflows/ci.yml.
+
 1.01  Fri Nov 27 23:54:00 2026
   - Remove duplicate Perl definition of Statistics::CaseResampling::RdGen::CLONE_SKIP
     from CaseResampling.pm (already provided by XS in RdGen.xs.inc), fixing the

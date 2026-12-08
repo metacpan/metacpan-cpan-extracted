@@ -53,9 +53,14 @@ socket readiness
 The plain path performs direct descriptor operations:
 
 - `read` from the readable descriptor;
-- immediate `write` to the writable descriptor;
-- `writev` draining of queued output;
+- immediate `send` on sockets with `MSG_NOSIGNAL`, or `write` on other descriptors;
+- `sendmsg` with `MSG_NOSIGNAL` to drain queued socket output, or `writev` on other descriptors;
 - resource-specific writable completion where supported.
+
+The plain provider detects socket descriptors once when native state is
+created. A broken socket write reports the normal I/O error without
+raising SIGPIPE. Non-socket writes and application signal settings are
+unchanged.
 
 For `IO::Sock::Stream`, graceful writable completion maps to kernel
 `shutdown(SHUT_WR)` where appropriate. Shared non-socket descriptors do not

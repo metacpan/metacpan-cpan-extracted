@@ -7,16 +7,14 @@
 #
 package yagg::Grammar;
 
+use 5.008001;
 use strict;
+use warnings;
 use Carp;
 use Parse::Yapp::Options;
 use yagg::NonterminalParser;
 
-require 5.004;
-
-use vars qw( @ISA );
-
-@ISA=qw( Parse::Yapp::Options );
+our @ISA = qw( Parse::Yapp::Options );
 
 ###############
 # Constructor #
@@ -29,7 +27,7 @@ sub new {
 
 # use Data::Dumper; die Dumper $self;
 
-    my($parser)=new yagg::NonterminalParser;
+    my $parser = yagg::NonterminalParser->new;
 
 
         defined($self->Option('input'))

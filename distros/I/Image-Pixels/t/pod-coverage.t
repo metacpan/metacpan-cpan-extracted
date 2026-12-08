@@ -21,10 +21,8 @@ eval "use Pod::Coverage $min_pc";
 plan skip_all => "Pod::Coverage $min_pc required for testing POD coverage"
     if $@;
 
-# Over lib/, not blib/: all_pod_coverage_ok walks blib when it is there, and
-# blib/arch holds the Install/Files.pm that ExtUtils::Depends writes for
-# another extension to read, which has no POD and is not this dist's to
-# document.
+# Over lib/, which holds every module of this dist, and not blib/, which
+# all_pod_coverage_ok walks when it is there.
 my @modules = all_modules('lib');
 plan tests => scalar @modules;
 pod_coverage_ok($_) for @modules;

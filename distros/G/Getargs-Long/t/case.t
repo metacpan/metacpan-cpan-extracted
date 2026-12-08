@@ -2,8 +2,6 @@
 
 use Test::More tests => 9;
 
-require 't/code.pl';
-
 package SENSITIVE;
 
 use Getargs::Long;

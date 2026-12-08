@@ -14,7 +14,7 @@ use Socket qw( SOCK_DGRAM SOCK_STREAM SOCK_RAW AF_INET PF_INET IPPROTO_TCP
                IPPROTO_IP IP_TOS IP_TTL
                inet_ntoa inet_aton getnameinfo sockaddr_in );
 use POSIX qw( ENOTCONN ECONNREFUSED ECONNRESET EINPROGRESS EWOULDBLOCK EAGAIN
-	      WNOHANG );
+	      EPERM EACCES WNOHANG );
 use FileHandle;
 use Carp;
 use Time::HiRes;
@@ -22,7 +22,7 @@ use Time::HiRes;
 @ISA = qw(Exporter);
 @EXPORT = qw(pingecho);
 @EXPORT_OK = qw(wakeonlan);
-$VERSION = "2.77";
+$VERSION = "2.78";
 
 # Globals
 
@@ -113,7 +113,7 @@ sub new
   if (ref $proto eq 'HASH') { # support named args
     for my $k (qw(proto timeout data_size device tos ttl family
                   gateway host port bind retrans pingstring source_verify
-                  econnrefused dontfrag
+                  econnrefused dontfrag async
                   IPV6_USE_MIN_MTU IPV6_RECVPATHMTU IPV6_HOPLIMIT))
     {
       if (exists $proto->{$k}) {
@@ -141,6 +141,8 @@ sub new
   croak('Protocol for ping must be "icmp", "icmpv6", "udp", "tcp", "syn", "stream" or "external"')
     unless $proto =~ m/^(icmp|icmpv6|udp|tcp|syn|stream|external)$/;
   $self->{proto} = $proto;
+  croak('async is only supported with the "icmp" and "icmpv6" protocols')
+    if $self->{async} and $proto !~ /^icmp/;
 
   $timeout = $def_timeout unless defined $timeout;    # Determine the timeout
   croak("Default timeout for ping must be greater than 0 seconds")
@@ -232,18 +234,8 @@ sub new
       croak("Can't get icmp protocol by name");
     $self->{pid} = $$ & 0xffff;           # Save lower 16 bits of pid
     $self->{fh} = FileHandle->new();
-    if ($^O eq "linux" and !_isroot()) {
-      socket($self->{fh}, PF_INET, SOCK_DGRAM, $self->{proto_num}) ||
-          croak("icmp socket error - $!");
-    } else {
-      socket($self->{fh}, PF_INET, SOCK_RAW, $self->{proto_num}) ||
-          croak("icmp socket error - $!");
-    }
+    $self->{dgram} = $self->_icmp_socket($self->{fh}, PF_INET);
     $self->_setopts();
-    if ($self->{'ttl'}) {
-      setsockopt($self->{fh}, IPPROTO_IP, IP_TTL, pack("I*", $self->{'ttl'}))
-        or croak "error configuring ttl to $self->{'ttl'} $!";
-    }
   }
   elsif ($self->{proto} eq "icmpv6")
   {
@@ -255,13 +247,7 @@ sub new
       croak("Can't get ipv6-icmp protocol by name"); # 58
     $self->{pid} = $$ & 0xffff;           # Save lower 16 bits of pid
     $self->{fh} = FileHandle->new();
-    if ($^O eq 'linux' and !_isroot()) {
-      socket($self->{fh}, $AF_INET6, SOCK_DGRAM, $self->{proto_num}) ||
-          croak("icmp socket error - $!");
-    } else {
-      socket($self->{fh}, $AF_INET6, SOCK_RAW, $self->{proto_num}) ||
-          croak("icmp socket error - $!");
-    }
+    $self->{dgram} = $self->_icmp_socket($self->{fh}, $AF_INET6);
     $self->_setopts();
     if ($self->{'gateway'}) {
       my $g = $self->{gateway};
@@ -292,11 +278,6 @@ sub new
       setsockopt($self->{fh}, $proto, IP_TOS, pack("I*", $self->{'tos'}))
         or croak "error configuring tos to $self->{'tos'} $!";
     }
-    if ($self->{'ttl'}) {
-      my $proto = $self->{family} == AF_INET ? IPPROTO_IP : $IPPROTO_IPV6;
-      setsockopt($self->{fh}, $proto, IP_TTL, pack("I*", $self->{'ttl'}))
-        or croak "error configuring ttl to $self->{'ttl'} $!";
-    }
   }
   elsif ($self->{proto} eq "tcp" || $self->{proto} eq "stream")
   {
@@ -326,6 +307,11 @@ sub new
     }
     $self->{syn} = {};
     $self->{stop_time} = 0;
+  }
+  if ($self->{async}) {
+    $self->{icmp_pending} = {}; # seq => [ $host, $ip, $start_time, $stop_time ]
+    $self->{icmp_acked} = [];   # replies received while ack() waited for another host
+    $self->{bad} = {};
   }
 
   return($self);
@@ -447,6 +433,38 @@ sub _isroot {
   else {
     return 1;
   }
+}
+
+# Description: Open the icmp socket $fh for $family and apply the TTL.
+# Under Linux unprivileged users get a ping socket (SOCK_DGRAM, permitted
+# by sysctl net.ipv4.ping_group_range), which is also the fallback when
+# SOCK_RAW is denied, e.g. for root without CAP_NET_RAW in a rootless
+# container.  Returns true for a ping socket.
+sub _icmp_socket
+{
+  my ($self, $fh, $family) = @_;
+  my $dgram = 0;
+  if ($^O eq 'linux' and !_isroot()) {
+    $dgram = 1;
+  } elsif (!socket($fh, $family, SOCK_RAW, $self->{proto_num})) {
+    croak("icmp socket error - $!")
+      unless $^O eq 'linux' and ($! == EPERM or $! == EACCES);
+    $dgram = 1;
+  }
+  if ($dgram) {
+    socket($fh, $family, SOCK_DGRAM, $self->{proto_num}) ||
+      croak("icmp socket error - $!");
+  }
+  if ($self->{ttl}) {
+    if ($family == AF_INET) {
+      setsockopt($fh, IPPROTO_IP, IP_TTL, pack("I*", $self->{ttl}))
+        or croak "error configuring ttl to $self->{ttl} $!";
+    } elsif (my $hops = eval { Socket::IPV6_UNICAST_HOPS() }) {
+      setsockopt($fh, $IPPROTO_IPV6, $hops, pack("I*", $self->{ttl}))
+        or croak "error configuring ttl to $self->{ttl} $!";
+    }
+  }
+  return $dgram;
 }
 
 # Description: Sets ipv6 reachability
@@ -608,6 +626,9 @@ sub ping
   elsif ($self->{proto} eq "udp") {
     $ret = $self->ping_udp($ip, $timeout);
   }
+  elsif ($self->{async}) {
+    $ret = $self->_ping_icmp_async($host, $ip, $ping_time, $ping_time + $timeout);
+  }
   elsif ($self->{proto} eq "icmp") {
     $ret = $self->ping_icmp($ip, $timeout);
   }
@@ -663,6 +684,7 @@ use constant ICMPv6_NI_REPLY => 140;  # ICMP packet types
 use constant ICMP_ECHO        => 8;
 use constant ICMPv6_ECHO      => 128;
 use constant ICMP_TIME_EXCEEDED => 11; # ICMP packet types
+use constant ICMPv6_TIME_EXCEEDED => 3; # ICMP packet types
 use constant ICMP_PARAMETER_PROBLEM => 12; # ICMP packet types
 use constant ICMP_TIMESTAMP   => 13;
 use constant ICMP_TIMESTAMP_REPLY => 14;
@@ -698,83 +720,28 @@ sub ping_icmp
       $timeout            # Seconds after which ping times out
       ) = @_;
 
-  my ($saddr,             # sockaddr_in with port and ip
-      $checksum,          # Checksum of ICMP packet
-      $msg,               # ICMP packet to send
-      $len_msg,           # Length of $msg
-      $rbits,             # Read bits, filehandles for reading
+  my ($rbits,             # Read bits, filehandles for reading
       $nfound,            # Number of ready filehandles found
       $finish_time,       # Time ping should be finished
       $done,              # set to 1 when we are done
       $ret,               # Return value
-      $recv_msg,          # Received message including IP header
-      $recv_msg_len,      # Length of recevied message, less any additional data
-      $from_saddr,        # sockaddr_in of sender
-      $from_port,         # Port packet was sent from
-      $from_ip,           # Packed IP of sender
+      $dgram,             # Linux ping socket (SOCK_DGRAM) instead of SOCK_RAW
       $timestamp_msg,     # ICMP timestamp message type
+      $reply,             # Decoded received ICMP packet
       $from_type,         # ICMP type
-      $from_subcode,      # ICMP subcode
-      $from_chk,          # ICMP packet checksum
-      $from_pid,          # ICMP packet id
-      $from_seq,          # ICMP packet sequence
-      $from_msg           # ICMP message
       );
 
   $ip = $self->{host} if !defined $ip and $self->{host};
   $timeout = $self->{timeout} if !defined $timeout and $self->{timeout};
   $timestamp_msg = $self->{message_type} && $self->{message_type} eq 'timestamp' ? 1 : 0;
 
-  if ($^O eq 'linux' and !_isroot()) {
-      socket($self->{fh}, $ip->{family}, SOCK_DGRAM, $self->{proto_num}) ||
-          croak("icmp socket error - $!");
-  } else {
-      socket($self->{fh}, $ip->{family}, SOCK_RAW, $self->{proto_num}) ||
-          croak("icmp socket error - $!");
-  }
-
-  if (defined $self->{local_addr} &&
-      !CORE::bind($self->{fh}, _pack_sockaddr_in(0, $self->{local_addr}))) {
-    croak("icmp bind error - $!");
-  }
-  $self->_setopts();
-
+  $dgram = $self->_icmp_open($ip->{family});
   $self->{seq} = ($self->{seq} + 1) % 65536; # Increment sequence
-  $checksum = 0;                          # No checksum for starters
-  if ($ip->{family} == AF_INET) {
-    if ($timestamp_msg) {
-      $msg = pack(ICMP_TIMESTAMP_STRUCT, ICMP_TIMESTAMP, SUBCODE,
-                  $checksum, $self->{pid}, $self->{seq}, 0, 0, 0);
-    } else {
-      $msg = pack(ICMP_STRUCT . $self->{data_size}, ICMP_ECHO, SUBCODE,
-                  $checksum, $self->{pid}, $self->{seq}, $self->{data});
-    }
-  } else {
-                                          # how to get SRC
-    my $pseudo_header = pack('a16a16Nnn', $ip->{addr_in}, $ip->{addr_in}, 8+length($self->{data}), 0, 0x003a);
-    $msg = pack(ICMP_STRUCT . $self->{data_size}, ICMPv6_ECHO, SUBCODE,
-                $checksum, $self->{pid}, $self->{seq}, $self->{data});
-    $msg = $pseudo_header.$msg
-  }
-  $checksum = Net::Ping->checksum($msg);
-  if ($ip->{family} == AF_INET) {
-    if ($timestamp_msg) {
-      $msg = pack(ICMP_TIMESTAMP_STRUCT, ICMP_TIMESTAMP, SUBCODE,
-                  $checksum, $self->{pid}, $self->{seq}, 0, 0, 0);
-    } else {
-      $msg = pack(ICMP_STRUCT . $self->{data_size}, ICMP_ECHO, SUBCODE,
-                  $checksum, $self->{pid}, $self->{seq}, $self->{data});
-    }
-  } else {
-    $msg = pack(ICMP_STRUCT . $self->{data_size}, ICMPv6_ECHO, SUBCODE,
-                $checksum, $self->{pid}, $self->{seq}, $self->{data});
-  }
-  $len_msg = length($msg);
-  $saddr = _pack_sockaddr_in(ICMP_PORT, $ip);
   $self->{from_ip} = undef;
   $self->{from_type} = undef;
   $self->{from_subcode} = undef;
-  send($self->{fh}, $msg, ICMP_FLAGS, $saddr); # Send the message
+  $self->{from_ttl} = undef;
+  $self->_icmp_send($ip, $self->{seq});   # Send the message
 
   $rbits = "";
   vec($rbits, $self->{fh}->fileno(), 1) = 1;
@@ -792,38 +759,16 @@ sub ping_icmp
     }
     elsif ($nfound)                     # Got a packet from somewhere
     {
-      $recv_msg = "";
-      $from_pid = -1;
-      $from_seq = -1;
-      $from_saddr = recv($self->{fh}, $recv_msg, 1500, ICMP_FLAGS);
-      $recv_msg_len = length($recv_msg) - length($self->{data});
-      ($from_port, $from_ip) = _unpack_sockaddr_in($from_saddr, $ip->{family});
-      # ICMP echo includes the header and ICMPv6 doesn't.
-      # IPv4 length($recv_msg) is 28 (20 header + 8 payload)
-      # while IPv6 length is only 8 (sans header).
-      my $off = ($ip->{family} == AF_INET) ? 20 : 0; # payload offset
-      ($from_type, $from_subcode) = unpack("C2", substr($recv_msg, $off, 2));
-      if ($from_type == ICMP_TIMESTAMP_REPLY) {
-        ($from_pid, $from_seq) = unpack("n3", substr($recv_msg, $off + 4, 4))
-          if length $recv_msg >= $off + 8;
-      } elsif ($from_type == ICMP_ECHOREPLY || $from_type == ICMPv6_ECHOREPLY) {
-        #warn "ICMP_ECHOREPLY: ", $ip->{family}, " ",$recv_msg, ":", length($recv_msg);
-        ($from_pid, $from_seq) = unpack("n2", substr($recv_msg, $off + 4, 4))
-          if $recv_msg_len == $off + 8;
-      } elsif ($from_type == ICMPv6_NI_REPLY) {
-        ($from_pid, $from_seq) = unpack("n2", substr($recv_msg, 4, 4))
-          if ($ip->{family} == $AF_INET6 && length $recv_msg == 8);
-      } else {
-        #warn "ICMP: ", $from_type, " ",$ip->{family}, " ",$recv_msg, ":", length($recv_msg);
-        ($from_pid, $from_seq) = unpack("n2", substr($recv_msg, $off + 32, 4))
-          if length $recv_msg >= $off + 36;
-      }
-      $self->{from_ip} = $from_ip;
+      $reply = $self->_icmp_recv($ip->{family}, $dgram) or next;
+      $from_type = $reply->{type};
+      $self->{from_ip} = $reply->{ip};
       $self->{from_type} = $from_type;
-      $self->{from_subcode} = $from_subcode;
-      next if ($from_pid != $self->{pid});
-      next if ($from_seq != $self->{seq});
-      if (! $source_verify || ($self->ntop($from_ip) eq $self->ntop($ip))) { # Does the packet check out?
+      $self->{from_subcode} = $reply->{subcode};
+      $self->{from_ttl} = $reply->{ttl};
+      # The kernel replaces the id of ping sockets, and only passes their replies
+      next if (!$dgram && $reply->{pid} != $self->{pid});
+      next if ($reply->{seq} != $self->{seq});
+      if (! $source_verify || ($self->ntop($reply->{ip}) eq $self->ntop($ip))) { # Does the packet check out?
         if (!$timestamp_msg && (($from_type == ICMP_ECHOREPLY) || ($from_type == ICMPv6_ECHOREPLY))) {
           $ret = 1;
           $done = 1;
@@ -849,11 +794,184 @@ sub ping_icmpv6
   shift->ping_icmp(@_);
 }
 
+# Description: (Re)open $self->{fh} as icmp socket for $family, bind it
+# and set its options.  Returns true for a Linux ping socket.
+sub _icmp_open
+{
+  my ($self, $family) = @_;
+  my $dgram = $self->_icmp_socket($self->{fh}, $family);
+  if (defined $self->{local_addr} &&
+      !CORE::bind($self->{fh}, _pack_sockaddr_in(0, $self->{local_addr}))) {
+    croak("icmp bind error - $!");
+  }
+  $self->_setopts();
+  return $self->{dgram} = $dgram;
+}
+
+# Description: Send an icmp echo request (or timestamp request) with
+# sequence number $seq to $ip.  Returns the result of send().
+sub _icmp_send
+{
+  my ($self, $ip, $seq) = @_;
+  my $timestamp_msg = $ip->{family} == AF_INET && $self->{message_type}
+    && $self->{message_type} eq 'timestamp';
+  my $type = $ip->{family} == AF_INET ? ICMP_ECHO : ICMPv6_ECHO;
+  my $packet = sub {
+    my $checksum = shift;
+    return $timestamp_msg
+      ? pack(ICMP_TIMESTAMP_STRUCT, ICMP_TIMESTAMP, SUBCODE,
+             $checksum, $self->{pid}, $seq, 0, 0, 0)
+      : pack(ICMP_STRUCT . $self->{data_size}, $type, SUBCODE,
+             $checksum, $self->{pid}, $seq, $self->{data});
+  };
+  my $msg = $packet->(0);                 # No checksum for starters
+  if ($ip->{family} != AF_INET) {
+                                          # how to get SRC
+    $msg = pack('a16a16Nnn', $ip->{addr_in}, $ip->{addr_in},
+                8+length($self->{data}), 0, 0x003a) . $msg;
+  }
+  $msg = $packet->(Net::Ping->checksum($msg));
+  return send($self->{fh}, $msg, ICMP_FLAGS, _pack_sockaddr_in(ICMP_PORT, $ip));
+}
+
+# Description: Receive and decode one icmp packet from $self->{fh}.
+# Returns a hash ref with ip (packed sender), type, subcode, pid, seq
+# and ttl, or undef if nothing could be received.
+sub _icmp_recv
+{
+  my ($self, $family, $dgram) = @_;
+  my $recv_msg = "";
+  my $from_saddr = recv($self->{fh}, $recv_msg, 1500, ICMP_FLAGS);
+  return undef unless defined $from_saddr and length $recv_msg;
+  my %reply = (pid => -1, seq => -1);
+  (undef, $reply{ip}) = _unpack_sockaddr_in($from_saddr, $family);
+  # Only raw IPv4 sockets receive the IP header, with the TTL of the reply.
+  my $off = 0;                            # ICMP payload offset
+  if ($family == AF_INET && !$dgram) {
+    $off = (unpack("C", $recv_msg) & 0x0f) * 4;
+    $reply{ttl} = unpack("C", substr($recv_msg, 8, 1));
+  }
+  return undef if length($recv_msg) < $off + 2;
+  # Length of received message, less any additional data
+  my $recv_msg_len = length($recv_msg) - length($self->{data});
+  my ($from_type, $from_subcode) = unpack("C2", substr($recv_msg, $off, 2));
+  if ($from_type == ICMP_TIMESTAMP_REPLY) {
+    ($reply{pid}, $reply{seq}) = unpack("n2", substr($recv_msg, $off + 4, 4))
+      if length $recv_msg >= $off + 8;
+  } elsif ($from_type == ICMP_ECHOREPLY || $from_type == ICMPv6_ECHOREPLY) {
+    ($reply{pid}, $reply{seq}) = unpack("n2", substr($recv_msg, $off + 4, 4))
+      if $recv_msg_len == $off + 8;
+  } elsif ($from_type == ICMPv6_NI_REPLY) {
+    ($reply{pid}, $reply{seq}) = unpack("n2", substr($recv_msg, 4, 4))
+      if ($family == $AF_INET6 && length $recv_msg == 8);
+  } else {
+    # Error messages quote our request after their header and its IP header
+    my $inner = $off + 8 + ($family == AF_INET ? 20 : 40) + 4;
+    ($reply{pid}, $reply{seq}) = unpack("n2", substr($recv_msg, $inner, 4))
+      if length $recv_msg >= $inner + 4;
+  }
+  $reply{type} = $from_type;
+  $reply{subcode} = $from_subcode;
+  return \%reply;
+}
+
+# Description: Send an icmp echo request for the async mode, without
+# waiting for the reply.  ack() collects the replies.
+sub _ping_icmp_async
+{
+  my ($self, $host, $ip, $start_time, $stop_time) = @_;
+
+  if (!$self->{async_open}) {
+    $self->_icmp_open($self->{family});
+    $self->{async_open} = 1;
+  }
+  $host = $ip->{name} if ref $host;
+  if ($ip->{family} != $self->{family}) {
+    $self->{bad}->{$host} = "Wrong address family";
+    return 0;
+  }
+  $self->{seq} = ($self->{seq} + 1) % 65536;
+  if (!$self->_icmp_send($ip, $self->{seq})) {
+    $self->{bad}->{$host} = "$!";
+    return 0;
+  }
+  $self->{icmp_pending}->{$self->{seq}} = [ $host, $ip, $start_time, $stop_time ];
+  return 1;
+}
+
+# Description: Wait for the icmp reply from the host specified, or from
+# any host when none is specified, for requests sent in the async mode.
+sub _ack_icmp
+{
+  my ($self, $host) = @_;
+  my $pending = $self->{icmp_pending};
+  my $acked = $self->{icmp_acked};
+  my $timestamp_msg = $self->{message_type} && $self->{message_type} eq 'timestamp';
+  my $v4 = $self->{family} == AF_INET;
+
+  $host = $self->{host}->{name} if !defined $host and ref $self->{host};
+  # Replies already received while waiting for another host
+  for my $i (0 .. $#$acked) {
+    next if defined $host and $acked->[$i]->[0] ne $host;
+    my $answer = splice(@$acked, $i, 1);
+    return wantarray ? @$answer : $answer->[0];
+  }
+
+  my $rbits = "";
+  vec($rbits, $self->{fh}->fileno(), 1) = 1 if $self->{async_open};
+  while (1) {
+    # Expire the timed out requests and find the next one to wait for
+    my $now = &time();
+    my $stop_time;
+    foreach my $seq (keys %$pending) {
+      my $entry = $pending->{$seq};
+      if ($entry->[3] <= $now) {
+        $self->{bad}->{$entry->[0]} = "Timed out";
+        delete $pending->{$seq};
+      } elsif ((!defined $host or $entry->[0] eq $host) and
+               (!defined $stop_time or $entry->[3] < $stop_time)) {
+        $stop_time = $entry->[3];
+      }
+    }
+    return () unless defined $stop_time;
+
+    my $nfound = mselect((my $rout=$rbits), undef, undef, $stop_time - $now);
+    if (!defined $nfound) {
+      # Weird error occurred with select()
+      warn("select: $!");
+      return ();
+    }
+    next unless $nfound;
+    my $reply = $self->_icmp_recv($self->{family}, $self->{dgram}) or next;
+    next if !$self->{dgram} && $reply->{pid} != $self->{pid};
+    my $entry = $pending->{$reply->{seq}} or next;
+    my $type = $reply->{type};
+    if ($timestamp_msg ? $type == ICMP_TIMESTAMP_REPLY
+        : $type == ($v4 ? ICMP_ECHOREPLY : ICMPv6_ECHOREPLY)) {
+      next if $source_verify and $self->ntop($reply->{ip}) ne $self->ntop($entry->[1]);
+      delete $pending->{$reply->{seq}};
+      my @answer = ($entry->[0], &time() - $entry->[2], $self->ntop($entry->[1]),
+                    $reply->{seq}, $reply->{ttl});
+      if (!defined $host or $entry->[0] eq $host) {
+        return wantarray ? @answer : $answer[0];
+      }
+      push @$acked, \@answer;
+    } elsif ($type == ($v4 ? ICMP_UNREACHABLE : ICMPv6_UNREACHABLE)) {
+      delete $pending->{$reply->{seq}};
+      $self->{bad}->{$entry->[0]} = "Destination unreachable";
+    } elsif ($type == ($v4 ? ICMP_TIME_EXCEEDED : ICMPv6_TIME_EXCEEDED)) {
+      delete $pending->{$reply->{seq}};
+      $self->{bad}->{$entry->[0]} = "Time exceeded";
+    }
+  }
+}
+
 sub icmp_result {
   my ($self) = @_;
   my $addr = $self->{from_ip} || "";
-  $addr = "\0\0\0\0" unless 4 == length $addr;
-  return ($self->ntop($addr),($self->{from_type} || 0), ($self->{from_subcode} || 0));
+  $addr = "\0\0\0\0" unless 4 == length $addr or 16 == length $addr;
+  return ($self->ntop($addr),($self->{from_type} || 0), ($self->{from_subcode} || 0),
+          $self->{from_ttl});
 }
 
 # Description:  Do a checksum on the message.  Basically sum all of
@@ -1527,6 +1645,7 @@ sub ack
 {
   my $self = shift;
 
+  return $self->_ack_icmp(@_) if $self->{async};
   if ($self->{proto} eq "syn") {
     if ($syn_forking) {
       my @answer = $self->ack_unfork(shift);
@@ -1771,6 +1890,11 @@ sub close
     # Nothing to close
   } else {
     $self->{fh}->close();
+    if ($self->{async}) {
+      $self->{async_open} = 0;
+      $self->{icmp_pending} = {};
+      $self->{icmp_acked} = [];
+    }
   }
 }
 
@@ -2058,6 +2182,13 @@ Net::Ping - check a remote host for reachability
       print "HOST: $host [$ip] ACKed in $rtt seconds.\n";
     }
 
+    # icmp ping to many hosts, or several pings to one host, at once
+    my $p = Net::Ping->new({proto => "icmp", async => 1, timeout => 2});
+    $p->ping($_) for @host_array;
+    while (my ($host, $rtt, $ip, $seq) = $p->ack) {
+      print "HOST: $host [$ip] icmp_seq=$seq replied in $rtt seconds.\n";
+    }
+
     # High precision syntax (requires Time::HiRes)
     my $p = Net::Ping->new();
     $p->hires();
@@ -2103,7 +2234,10 @@ echo message to the remote host, which is what the UNIX ping program
 does.  If the echoed message is received from the remote host and
 the echoed information is correct, the remote host is considered
 reachable.  Specifying the "icmp" protocol requires that the program
-be run as root or that the program be setuid to root.
+be run as root or that the program be setuid to root.  Under Linux
+unprivileged users and root without the CAP_NET_RAW capability (as in
+rootless containers) use an unprivileged ICMP "ping socket" instead,
+if their group is in the range of sysctl C<net.ipv4.ping_group_range>.
 
 If the "external" protocol is specified, the ping() method attempts to
 use the C<Net::Ping::External> module to ping the remote host.
@@ -2132,7 +2266,7 @@ This protocol does not require any special privileges.
 
 =item Net::Ping->new([proto, timeout, bytes, device, tos, ttl, family,
                       host, port, bind, gateway, retrans, pingstring,
-                      source_verify econnrefused dontfrag
+                      source_verify econnrefused dontfrag async
                       IPV6_USE_MIN_MTU IPV6_RECVPATHMTU])
 X<new>
 
@@ -2193,6 +2327,13 @@ IP_DONTFRAG is not yet defined by Socket, and not available on many
 systems. Then it is ignored. On linux it also sets IP_MTU_DISCOVER to
 IP_PMTUDISC_DO but need we don't chunk oversized packets. You need to
 set $data_size manually.
+
+The C<async> argument is only valid for the icmp and icmpv6 protocols.
+With it the L</ping> method only sends an echo request and returns
+immediately, like with the "syn" protocol.  Collect the replies with
+L</ack>.  This allows pinging many hosts, or the same host several
+times, at once.  All hosts must be of the same address family as the
+object.
 
 =item $p->ping($host [, $timeout [, $family]]);
 X<ping>
@@ -2344,22 +2485,26 @@ new().
 =item $p->ack( [ $host ] );
 X<ack>
 
-When using the "syn" protocol, use this method to determine
-the reachability of the remote host.  This method is meant
-to be called up to as many times as ping() was called.  Each
-call returns the host (as passed to ping()) that came back
-with the TCP ACK.  The order in which the hosts are returned
-may not necessarily be the same order in which they were
-SYN queued using the ping() method.  If the timeout is
+When using the "syn" protocol or the C<async> option, use this
+method to determine the reachability of the remote host.  This
+method is meant to be called up to as many times as ping() was
+called.  Each call returns the host (as passed to ping()) that came
+back with the TCP ACK or the icmp echo reply.  The order in which the
+hosts are returned may not necessarily be the same order in which
+they were queued using the ping() method.  If the timeout is
 reached before the TCP ACK is received, or if the remote
 host is not listening on the port attempted, then the TCP
 connection will not be established and ack() will return
-undef.  In list context, the host, the ack time, the dotted ip 
+undef.  In list context, the host, the ack time, the dotted ip
 string, and the port number will be returned instead of just the host.
+With C<async> icmp the list holds the host, the reply time, the
+dotted ip string, the icmp sequence number of the request and the
+TTL of the reply, see L</icmp_result>.  The reply time is measured
+when ack() reads the reply, so call ack() soon.
 If the optional C<$host> argument is specified, the return
 value will be pertaining to that host only.
 This call simply does nothing if you are using any protocol
-other than "syn".
+other than "syn" or C<async> icmp.
 
 When L</new> had a host option, this host will be used.
 Without C<$host> argument, all hosts are scanned.
@@ -2369,7 +2514,8 @@ X<nack>
 
 The reason that C<host $failed_ack_host> did not receive a
 valid ACK.  Useful to find out why when C<ack($fail_ack_host)>
-returns a false value.
+returns a false value.  With C<async> icmp the reason is "Timed out",
+"Destination unreachable", "Time exceeded" or the error of sending.
 
 =item $p->ack_unfork($host)
 X<ack_unfork>
@@ -2382,12 +2528,14 @@ X<ping_icmp>
 
 The L</ping> method used with the icmp protocol.
 Under Linux under a non-root account this uses now SOCK_DGRAM.
+Without the CAP_NET_RAW capability this is also used as root.
 
 =item $p->ping_icmpv6([$host, $timeout, $family])
 X<ping_icmpv6>
 
 The L</ping> method used with the icmpv6 protocol.
 Under Linux under a non-root account this uses now SOCK_DGRAM.
+Without the CAP_NET_RAW capability this is also used as root.
 
 =item $p->ping_stream([$host, $timeout, $family])
 X<ping_stream>
@@ -2481,7 +2629,10 @@ the short words and fold the high order bits into the low order bits.
 =item $p->icmp_result
 X<icmp_result>
 
-Returns a list of addr, type, subcode.
+Returns a list of addr, type, subcode and ttl of the last received
+icmp packet.  The TTL of the reply is only known for IPv4 raw sockets,
+which deliver the IP header, i.e. not for icmpv6 nor for the Linux
+unprivileged ping sockets; else it is undef.
 
 =item pingecho($host [, $timeout]);
 X<pingecho>
@@ -2517,9 +2668,9 @@ to implement a small wait (e.g. 25ms or more) between each ping to
 avoid flooding your network with packets.
 
 The icmp and icmpv6 protocols requires that the program be run as root
-or that it be setuid to root.  The other protocols do not require
-special privileges, but not all network devices implement tcp or udp
-echo.
+or that it be setuid to root, besides with Linux ping sockets.  The other
+protocols do not require special privileges, but not all network
+devices implement tcp or udp echo.
 
 Local hosts should normally respond to pings within milliseconds.
 However, on a very congested network it may take up to 3 seconds or

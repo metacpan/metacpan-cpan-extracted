@@ -1,5 +1,12 @@
 Revision history for Music-NWC2MusicXML
 
+0.003.3	Mon Dec  7 08:56:32 AM EST 2026
+	[ Bug Fixes ]
+	- Parser: dotted tempo bases written by NWC as "Quarter Dotted" (unit
+	  first) were not recognised and fell back to a plain quarter note, so a
+	  tempo of 66 dotted crotchets per minute played back as 66 crotchets.
+	  They are now normalised to "Dotted Quarter".
+
 0.003.2	Sun Nov 29 12:34:50 PM EST 2026
 	[ Bug Fixes ]
 	- Parser: the second voice of a split chord (the Dur2 and Pos2 fields)

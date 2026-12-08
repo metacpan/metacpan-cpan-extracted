@@ -1,4 +1,4 @@
-bool parse_actions(SV **spec, int n_spec, struct action *actions, size_t *n_actions, char *aux_buf, size_t *aux_len) {
+bool parse_actions(pTHX_ SV **spec, int n_spec, struct action *actions, size_t *n_actions, char *aux_buf, size_t *aux_len) {
    bool success;
    size_t action_pos= 0;
    size_t aux_pos= 0;
@@ -7,7 +7,7 @@ bool parse_actions(SV **spec, int n_spec, struct action *actions, size_t *n_acti
    // Default is one SIGALRM to self
    if (!spec || n_spec == 0) {
       if (*n_actions) {
-         actions[0].op= ACT_KILL;
+         actions[0].op= ACT_KILL_SELF;
          actions[0].orig_idx= 0;
          actions[0].act.kill.signal= SIGALRM;
          actions[0].act.kill.pid= getpid();
@@ -41,8 +41,9 @@ bool parse_actions(SV **spec, int n_spec, struct action *actions, size_t *n_acti
             if (n_el > 2)
                croak("Too many parameters for 'sig' action");
             common_signal= (n_el == 2 && (el= av_fetch(action_spec, 1, 0)) != NULL && SvOK(*el))?
-               parse_signal(*el) : SIGALRM;
+               parse_signal(aTHX_ *el) : SIGALRM;
             common_pid= getpid();
+            common_op= ACT_KILL_SELF;
             goto parse_kill_common;
          }
          if (strcmp(act_name, "run") == 0) {
@@ -56,11 +57,12 @@ bool parse_actions(SV **spec, int n_spec, struct action *actions, size_t *n_acti
             el= av_fetch(action_spec, 1, 0);
             if (!el || !SvOK(*el))
                croak("Expected Signal as first parameter to 'kill'");
-            common_signal= parse_signal(*el);
+            common_signal= parse_signal(aTHX_ *el);
             el= av_fetch(action_spec, 2, 0);
-            if (!el || !SvIOK(*el))
+            if (!el || !SvOK(*el) || SvROK(*el) || !looks_like_number(*el))
                croak("Expected PID as second parameter to 'kill'");
             common_pid= SvIV(*el);
+            common_op= ACT_KILL;
             goto parse_kill_common;
          }
          if (strcmp(act_name, "exec") == 0) {
@@ -74,6 +76,12 @@ bool parse_actions(SV **spec, int n_spec, struct action *actions, size_t *n_acti
             el= av_fetch(action_spec, 1, 0);
             if (!el || !SvOK(*el) || !looks_like_number(*el))
                croak("Expected number of seconds in 'sleep' action");
+            // The watch thread has no good way to report that the clock is unavailable
+            {
+               struct timespec ts;
+               if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
+                  croak("Can't use 'sleep' action: clock_gettime(CLOCK_MONOTONIC) failed: %s", strerror(errno));
+            }
             if (action_pos < *n_actions) {
                actions[action_pos].op= ACT_SLEEP;
                actions[action_pos].orig_idx= spec_i;
@@ -131,10 +139,10 @@ bool parse_actions(SV **spec, int n_spec, struct action *actions, size_t *n_acti
          croak("Unknown command '%s' in action list", act_name);
       }
       if (0) parse_kill_common: { // arrive from 'kill' and 'sig'
-         // common_signal, common_pid will be set.
+         // common_op, common_signal, common_pid will be set.
          // Is there an available action?
          if (action_pos < *n_actions) {
-            actions[action_pos].op= ACT_KILL;
+            actions[action_pos].op= common_op;
             actions[action_pos].orig_idx= spec_i;
             actions[action_pos].act.kill.signal= common_signal;
             actions[action_pos].act.kill.pid= common_pid;
@@ -208,11 +216,17 @@ bool parse_actions(SV **spec, int n_spec, struct action *actions, size_t *n_acti
                   }
                }
                str= SvPV(*el, len);
-               // Is the length one of struct sockaddr_in, sockaddr_un, or sockaddr?
+               // Is the length one of struct sockaddr_in, sockaddr_in6, sockaddr_un, or sockaddr?
                if (len == sizeof(struct sockaddr)
                 || len == sizeof(struct sockaddr_in)
+#ifdef AF_INET6
+                || len == sizeof(struct sockaddr_in6)
+#endif
                 || len == sizeof(struct sockaddr_un)
                ) {
+                  // Align to pointer boundary within aux_buf, so the struct fields can be read
+                  aux_pos += sizeof(void*) - 1;
+                  aux_pos &= ~(sizeof(void*) - 1);
                   if (action_pos < *n_actions) {
                      actions[action_pos].op= common_op | ACT_PNAME_x;
                      actions[action_pos].orig_idx= spec_i;
@@ -229,7 +243,7 @@ bool parse_actions(SV **spec, int n_spec, struct action *actions, size_t *n_acti
             }
             else {
                // Try getting a file descriptor from the ref
-               int fd= fileno_from_sv(*el);
+               int fd= fileno_from_sv(aTHX_ *el);
                if (fd >= 0) {
                   if (action_pos < *n_actions) {
                      actions[action_pos].op= common_op | ACT_FD_x;
@@ -262,11 +276,15 @@ bool execute_action(struct action *act, bool resume, struct timespec *now_ts, st
 
    switch (high) {
    case ACT_KILL:
-      if (kill(act->act.kill.pid, act->act.kill.signal) != 0)
-         perror("kill");
+      // "self" is resolved here rather than at construction, in case the alarm was
+      // inherited by a forked child process.
+      if (kill(act->op == ACT_KILL_SELF? getpid() : act->act.kill.pid, act->act.kill.signal) != 0)
+         watch_thread_perror("kill");
       return true; // move to next action
    case ACT_SLEEP: {
-      lazy_build_now_ts(now_ts);
+      // Without a clock, the only safe options are to skip the sleep or to never wake
+      if (!lazy_build_now_ts(now_ts))
+         return true;
       // On initial entry to this action, use current time to calculate the wake time
       if (!resume) {
          double t_seconds;
@@ -293,10 +311,10 @@ bool execute_action(struct action *act, bool resume, struct timespec *now_ts, st
       case ACT_x_SHUT_R: how= SHUT_RD; if (0)
       case ACT_x_SHUT_W: how= SHUT_WR; if (0)
       case ACT_x_SHUT_RW: how= SHUT_RDWR;
-         if (shutdown(act->act.fd.fd, how) < 0) perror("shutdown");
+         if (shutdown(act->act.fd.fd, how) < 0) watch_thread_perror("shutdown");
          break;
       default:
-         if (close(act->act.fd.fd) < 0) perror("close");
+         if (close(act->act.fd.fd) < 0) watch_thread_perror("close");
       }
       return true;
    case ACT_PNAME_x:
@@ -308,17 +326,17 @@ bool execute_action(struct action *act, bool resume, struct timespec *now_ts, st
          len= sizeof(addr);
          ret= high == ACT_PNAME_x? getpeername(i, (struct sockaddr*)&addr, &len)
                                  : getsockname(i, (struct sockaddr*)&addr, &len);
-         if (ret == 0 && len == act->act.nam.addr_len
-            && memcmp(act->act.nam.addr, &addr, len) == 0
+         if (ret == 0 && len <= sizeof(addr)
+            && sockaddr_match(act->act.nam.addr, act->act.nam.addr_len, (struct sockaddr*)&addr, len)
          ) {
             switch (low) {
             case ACT_x_SHUT_R: how= SHUT_RD; if (0)
             case ACT_x_SHUT_W: how= SHUT_WR; if (0)
             case ACT_x_SHUT_RW: how= SHUT_RDWR;
-               if (shutdown(i, how) < 0) perror("shutdown");
+               if (shutdown(i, how) < 0) watch_thread_perror("shutdown");
                break;
             default:
-               if (close(i) < 0) perror("close");
+               if (close(i) < 0) watch_thread_perror("close");
             }
          }
       }
@@ -330,26 +348,37 @@ bool execute_action(struct action *act, bool resume, struct timespec *now_ts, st
          // double-fork, so that parent can reap child, and grandchild gets cleaned up by init()
          pid_t child, gchild;
          if ((child= fork()) < 0) {       // fork failure
-            perror("fork");
+            watch_thread_perror("fork");
             return true;
          }
          else if (child > 0) {            // parent - wait for immediate child to return
-            int status= -1;
-            waitpid(child, &status, 0);
-            if (status != 0)
-               perror("waitpid");  // not accurate, but probably not going to happen unless child fails to fork
+            int status= 0;
+            // ECHILD is normal if the host program is ignoring SIGCHLD
+            if (waitpid(child, &status, 0) < 0) {
+               if (errno != ECHILD)
+                  watch_thread_perror("waitpid");
+            }
+            else if (status != 0) // child already reported why its fork failed
+               watch_thread_warn("could not run '%s'", argv[0]);
             return true;
          }
          else if ((gchild= fork()) != 0) { // second fork
-            if (gchild < 0) perror("fork");
+            if (gchild < 0) watch_thread_perror_forked("fork");
             _exit(gchild < 0? 1 : 0);       // immediately exit
          }
          // else we are the grandchild now
       }
       close(0);
       open("/dev/null", O_RDONLY);
+      // The watch thread runs with all signals blocked, and the signal mask is inherited
+      // across exec, so restore the mask that the main thread had.
+      pthread_sigmask(SIG_SETMASK, &watch_thread_orig_sigmask, NULL);
       execvp(argv[0], argv);
-      perror("exec"); // if we got here, it failed.  Log the error.
+      // if we got here, it failed.  Log the error.
+      if (act->op == ACT_RUN)
+         watch_thread_perror_forked("exec");
+      else
+         watch_thread_perror("exec");
       _exit(1); // make sure we don't continue this process.
    }
    default: {
@@ -379,7 +408,7 @@ const char *act_fd_variant_description(int variant) {
    }
 }
 
-static void inflate_action(struct action *act, AV *dest) {
+static void inflate_action(pTHX_ struct action *act, AV *dest) {
    int low= act->op & 0xF;
    int high= act->op & ~0xF;
    int i;
@@ -387,7 +416,7 @@ static void inflate_action(struct action *act, AV *dest) {
    case ACT_KILL:  av_extend(dest, 2);
       av_push(dest, newSVpvs("kill"));
       av_push(dest, newSViv(act->act.kill.signal));
-      av_push(dest, newSViv(act->act.kill.pid));
+      av_push(dest, newSViv(act->op == ACT_KILL_SELF? getpid() : act->act.kill.pid));
       return;
    case ACT_SLEEP: av_extend(dest, 1);
       av_push(dest, newSVpvs("sleep"));
@@ -416,7 +445,8 @@ int snprint_action(char *buffer, size_t buflen, struct action *act) {
    int low= act->op & 0xF;
    int high= act->op & ~0xF;
    switch (high) {
-   case ACT_KILL:  return snprintf(buffer, buflen, "kill sig=%d pid=%d", (int)act->act.kill.signal, (int) act->act.kill.pid);
+   case ACT_KILL:  return snprintf(buffer, buflen, "kill sig=%d pid=%d", (int)act->act.kill.signal,
+      (int)(act->op == ACT_KILL_SELF? getpid() : act->act.kill.pid));
    case ACT_SLEEP: return snprintf(buffer, buflen, "sleep %.3lfs", (double)act->act.slp.seconds);
    //case ACT_JUMP:  return snprintf(buffer, buflen, "goto %d", (int)act->act.jmp.idx);
    case ACT_FD_x:  return snprintf(buffer, buflen, "%s %d", act_fd_variant_description(low), act->act.fd.fd);
@@ -426,7 +456,7 @@ int snprint_action(char *buffer, size_t buflen, struct action *act) {
          act_fd_variant_description(low),
          high == ACT_PNAME_x? "peername":"sockname"
       );
-      return pos + snprint_sockaddr(buffer+pos, buflen > pos? buflen-pos : 0, act->act.nam.addr);
+      return pos + snprint_sockaddr(buffer+pos, buflen > pos? buflen-pos : 0, act->act.nam.addr, act->act.nam.addr_len);
    }
    case ACT_EXEC: {
       int i, pos= snprintf(buffer, buflen, "%sexec(", act->op == ACT_RUN? "fork,fork," : "");

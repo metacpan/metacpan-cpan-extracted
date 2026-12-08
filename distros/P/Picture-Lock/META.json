@@ -28,7 +28,7 @@
       "configure" : {
          "requires" : {
             "Crypt::Symmetric::Primitives" : "0.01",
-            "ExtUtils::Depends" : "0.404",
+            "ExtUtils::Configure" : "0.03",
             "ExtUtils::MakeMaker" : "0",
             "Image::Pixels" : "0.01"
          }
@@ -43,12 +43,12 @@
       },
       "test" : {
          "requires" : {
-            "ExtUtils::Depends" : "0.404",
+            "ExtUtils::Configure" : "0.03",
             "Test::More" : "0.88"
          }
       }
    },
    "release_status" : "stable",
-   "version" : "0.02",
+   "version" : "0.03",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

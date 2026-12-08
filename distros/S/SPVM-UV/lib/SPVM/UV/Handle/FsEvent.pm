@@ -33,7 +33,7 @@ L<UV::Handle|SPVM::UV::Handle>
 
 =head2 fs_event_cb
 
-C<has fs_event_cb : rw L<UV::Callback::FsEvent|SPVM::UV::Callback::FsEvent>;>
+C<has fs_event_cb : ro L<UV::Callback::FsEvent|SPVM::UV::Callback::FsEvent>;>
 
 The callback called when a file system event occurs.
 

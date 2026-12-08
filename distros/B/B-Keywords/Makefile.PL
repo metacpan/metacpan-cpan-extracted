@@ -5,7 +5,7 @@ WriteMakefile(
   'NAME'          => 'B::Keywords',
   'VERSION_FROM'  => 'lib/B/Keywords.pm',
   'ABSTRACT_FROM' => 'lib/B/Keywords.pm',
-  'AUTHOR'        => 'Reini Urban <rurban@cpan.org>',
+  'AUTHOR'        => 'Reini Urban <reini.urban@gmail.com>',
   'SIGN'          => 1,
   'PREREQ_PM'	  =>
    {

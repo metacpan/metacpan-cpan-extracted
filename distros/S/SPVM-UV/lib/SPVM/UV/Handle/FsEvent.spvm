@@ -10,7 +10,7 @@ class UV::Handle::FsEvent extends UV::Handle {
   use UV::Resource::UV;
   
   # Fields
-  has fs_event_cb : rw UV::Callback::FsEvent;
+  has fs_event_cb : ro UV::Callback::FsEvent;
   
   # Class Methods
   native static method new : UV::Handle::FsEvent ();

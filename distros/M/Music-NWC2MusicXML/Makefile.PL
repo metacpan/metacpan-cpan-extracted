@@ -55,8 +55,8 @@ WriteMakefile(
 		'Test::Needs' => 0,
 		'Test::Permissions'       => 0,
 		'Test::Returns'   => 0,
-		'Test::Without::Module'   => 0,
-		'XML::PP'                 => 0,	# pure-Perl XML parser; no libxml2 dependency required
+		'Test::Without::Module' => 0,
+		'XML::PP' => 0,	# pure-Perl XML parser; no libxml2 dependency required
 	}, META_MERGE => {	# https://perldoc.perl.org/CPAN::Meta::Spec
 		'meta-spec' => { version => 2 },
 		resources   => {

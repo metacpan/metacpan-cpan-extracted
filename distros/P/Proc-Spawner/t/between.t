@@ -16,4 +16,11 @@ ok time - $t1 < 2.5, sprintf "Perl's own sleep 3 returned early when the job end
   for (1 .. 5) { Proc::ShellSpawn::run('sh -c "sleep 0.05; exit 3" &'); $? = 42 << 8; $! = 0;
     select undef, undef, undef, 0.3; my $x = 1; $bad++ if $? != 42 << 8 }   # ($!: select itself says EINTR)
   is $bad, 0, "a job ending between calls leaves \$? alone (X55)" }
+# wait_all (documented since 2026-12-05): the Perl program waits for the jobs that earlier runs left
+{ my $t2 = time; Proc::ShellSpawn::run("sleep 0.5 && echo late > $d/late &");
+  ok !-e "$d/late", 'a job of two commands has not finished when run returns';
+  Proc::ShellSpawn::wait_all();
+  ok -s "$d/late", sprintf 'wait_all returns when the job has ended (after %.1f s)', time - $t2;
+  my $t3 = time; Proc::ShellSpawn::wait_all();
+  ok time - $t3 < 0.5, 'wait_all with no job left returns at once' }
 done_testing;

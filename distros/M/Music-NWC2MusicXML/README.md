@@ -4,7 +4,7 @@ Music::NWC2MusicXML - Convert NoteWorthy Composer 2 `.nwc` score files to MusicX
 
 ## Version
 
-0.003.2
+0.003.3
 
 ## Synopsis
 
@@ -317,6 +317,9 @@ written.
 
 ## Limitations
 
+- Text from the score (titles, lyrics, staff names) must be valid UTF-8 after decompression; the decoder falls back to Latin-1 for other input, and non-ASCII characters are written to the MusicXML as numeric character references (for example `&#233;`), so the file is pure ASCII and loses nothing.
+- Page dimensions are read as A4 only; custom `PgSetup` sizes are ignored.
+- Lyrics and `FlowControl` (Coda, Segno) output has not been checked against a real score containing them.
 - Parallel batch processing is not implemented; files are converted sequentially.
 - MusicXML validation against the official DTD/XSD is not performed
 internally; use an external validator with `--validate`.
@@ -350,7 +353,8 @@ This module is provided as-is without any warranty.
   parser      : Parser
   generator   : Generator
 
-(placeholder -- populate with Z calculus as implementation matures)
+Post: converter holds one Diagnostics, NWC decoder, Parser and Generator;
+      log_level? selects the Diagnostics level
 ```
 
 ### Convert
@@ -362,7 +366,9 @@ This module is provided as-is without any warranty.
   ----------
   result! : FileName | Undef
 
-(placeholder)
+Pre : input? is a readable .nwc file
+Post: output? contains a MusicXML 4.0 document and result! = output?;
+      result! = Undef when conversion fails (and the failure is counted)
 ```
 
 ### Batchconvert
@@ -374,7 +380,8 @@ This module is provided as-is without any warranty.
   ----------
   summary!    : BatchSummary
 
-(placeholder)
+Post: summary!.processed = #inputs? and
+      processed = successful + failed
 ```
 
 ## Author

@@ -9,7 +9,7 @@ system and a comparison that does not tell where two strings differ.
 
 It links no library. An extension written in C can call all of it through a
 table of functions, with one installed header and nothing to link. It needs
-Ex::Op to run and ExtUtils::Depends to build.
+Ex::Op to run and ExtUtils::Configure to build.
 
 
 INSTALLATION

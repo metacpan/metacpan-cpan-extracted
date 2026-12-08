@@ -3,12 +3,10 @@ package Test::Utils;
 use strict;
 use Exporter;
 use Test::More;
-use Text::Diff;
 use FileHandle::Unget;
 use File::Path qw( remove_tree );
 use File::Spec::Functions qw( :ALL );
 use File::Temp;
-use File::Slurper qw(write_text);
 
 use vars qw( @EXPORT @ISA );
 use Mail::Mbox::MessageParser;
@@ -17,6 +15,7 @@ use Mail::Mbox::MessageParser::MetaInfo;
 @ISA = qw( Exporter );
 @EXPORT = qw( CheckDiffs InitializeCache Module_Installed
   Broken_Pipe No_such_file_or_directory $TEMPDIR
+  read_binary write_binary read_text write_text
 );
 
 use vars qw( $TEMPDIR );
@@ -38,16 +37,13 @@ sub CheckDiffs
 
     print "Comparing $output_filename to $filename\n";
 
-    my @diffs;
-    diff $output_filename, $filename, { STYLE => 'OldStyle', OUTPUT => \@diffs };
+    my $difference = _first_difference($output_filename, $filename);
 
-    my $numdiffs = grep { /^[\d,]+[acd][\d,]+$/ } @diffs;
-
-    if ($numdiffs != 0)
+    if (defined $difference)
     {
-      write_text("$output_filename.diff", "diff \"$output_filename\" \"$filename\"\n" . join("", @diffs), undef, 1);
-    
-      print "Failed, with $numdiffs differences.\n";
+      write_text("$output_filename.diff", "diff \"$output_filename\" \"$filename\"\n$difference");
+
+      print "Failed: $difference";
       print "  See $output_filename.diff.\n";
       ok(0,"Computing differences between $filename and $output_filename");
       return;
@@ -71,7 +67,7 @@ sub InitializeCache
 
   remove_tree($cache_file) if -e $cache_file;
 
-  Mail::Mbox::MessageParser::SETUP_CACHE({'file_name' => $cache_file});
+  Mail::Mbox::MessageParser::SETUP_CACHE({'directory' => $cache_file});
 
   my $filehandle = new FileHandle::Unget($filename);
 
@@ -100,12 +96,9 @@ sub InitializeCache
   die "Couldn't initialize cache: Storable version not defined"
     unless defined $Storable::VERSION;
 
-  die "Couldn't initialize cache: \$UPDATING_CACHE is true"
-    if $Mail::Mbox::MessageParser::MetaInfo::UPDATING_CACHE;
-
   # Check that the cache is actually there
   die "Couldn't initialize cache: Not modified so nothing written"
-    unless -e $cache_file;
+    unless -e Mail::Mbox::MessageParser::MetaInfo::_CACHE_FILE($filename);
 }
 
 # ---------------------------------------------------------------------------
@@ -154,7 +147,7 @@ sub Broken_Pipe
   my $script_path = catfile($TEMPDIR,'broken_pipe.pl');
   my $dev_null = devnull();
 
-  write_text($script_path, <<EOF, undef, 1);
+  write_text($script_path, <<EOF);
 unless (open B, '-|')
 {
   open(F, "|$^X -pe 'print' 2>$dev_null");
@@ -169,6 +162,82 @@ EOF
   $result = '' unless defined $result;
 
   return $result;
+}
+
+# ---------------------------------------------------------------------------
+
+# Returns a description of the first line that differs between two files, or
+# undef if they are the same
+sub _first_difference
+{
+  my ($actual_filename, $expected_filename) = @_;
+
+  my @actual = split /^/, read_binary($actual_filename);
+  my @expected = split /^/, read_binary($expected_filename);
+
+  my $max = @actual > @expected ? scalar @actual : scalar @expected;
+
+  for (my $i = 0; $i < $max; $i++)
+  {
+    my $actual_line = defined $actual[$i] ? $actual[$i] : "<end of file>\n";
+    my $expected_line = defined $expected[$i] ? $expected[$i] : "<end of file>\n";
+
+    next if $actual_line eq $expected_line;
+
+    return "line " . ($i + 1) . " differs\n< $actual_line> $expected_line";
+  }
+
+  return undef;
+}
+
+# ---------------------------------------------------------------------------
+
+sub read_binary
+{
+  my $filename = shift;
+
+  open my $fh, '<', $filename or die "Can't open $filename: $!";
+  binmode $fh;
+  local $/;
+  my $data = <$fh>;
+  close $fh;
+
+  return defined $data ? $data : '';
+}
+
+# ---------------------------------------------------------------------------
+
+sub write_binary
+{
+  my ($filename, $data) = @_;
+
+  open my $fh, '>', $filename or die "Can't write $filename: $!";
+  binmode $fh;
+  print $fh $data;
+  close $fh or die "Can't write $filename: $!";
+}
+
+# ---------------------------------------------------------------------------
+
+# Read a whole file. If $normalize_crlf is true, Windows line endings become
+# "\n".
+sub read_text
+{
+  my ($filename, $normalize_crlf) = @_;
+
+  my $text = read_binary($filename);
+  $text =~ s/\r\n/\n/g if $normalize_crlf;
+
+  return $text;
+}
+
+# ---------------------------------------------------------------------------
+
+sub write_text
+{
+  my ($filename, $text) = @_;
+
+  write_binary($filename, $text);
 }
 
 # ---------------------------------------------------------------------------

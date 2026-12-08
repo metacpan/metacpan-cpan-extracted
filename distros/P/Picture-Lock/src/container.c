@@ -7,6 +7,7 @@
 #include "piclock/piclock.h"
 #include "piclock/blake2b.h"
 #include "piclock/image.h"
+#include "piclock/portable.h"
 #include "piclock/stream.h"
 #include "piclock/wipe.h"
 
@@ -20,6 +21,75 @@ void piclock_container_set_hook(piclock_container_hook hook, void *ctx)
 {
     hook_asked = hook;
     hook_ctx   = ctx;
+}
+
+/* ---- the name one file keeps ------------------------------------------------ */
+
+/* What parts a path from the name at its end. */
+static int parts_a_path(char c)
+{
+#if defined(_WIN32)
+    return c == '/' || c == '\\' || c == ':';
+#else
+    return c == '/';
+#endif
+}
+
+int piclock_name_fits(const uint8_t *name, size_t len)
+{
+    size_t i;
+
+    if (!name || len < 1 || len > PICLOCK_NAME_MAX)
+        return 0;
+    if (name[0] == '.' && (len == 1 || (len == 2 && name[1] == '.')))
+        return 0;
+    for (i = 0; i < len; i++)
+        if (name[i] == 0 || name[i] == '/')
+            return 0;
+    return 1;
+}
+
+const char *piclock_name_of(const char *path, size_t *len)
+{
+    size_t all = strlen(path), start = all;
+
+    while (start > 0 && !parts_a_path(path[start - 1]))
+        start--;
+    *len = all - start;
+    return path + start;
+}
+
+/* before bytes of a path, a / where one is asked for, and a name. */
+static char *path_made(const char *path, size_t before, int slash, const uint8_t *name, size_t len)
+{
+    char *made = (char *)piclock_malloc(before + (slash ? 1 : 0) + len + 1);
+    size_t at = before;
+
+    if (!made)
+        return NULL;
+    if (before)
+        memcpy(made, path, before);
+    if (slash)
+        made[at++] = '/';
+    if (len)
+        memcpy(made + at, name, len);
+    made[at + len] = '\0';
+    return made;
+}
+
+char *piclock_path_under(const char *directory, const uint8_t *name, size_t len)
+{
+    size_t before = strlen(directory);
+
+    return path_made(directory, before, before && !parts_a_path(directory[before - 1]), name, len);
+}
+
+char *piclock_path_beside(const char *file, const uint8_t *name, size_t len)
+{
+    size_t last = 0;
+
+    (void)piclock_name_of(file, &last);
+    return path_made(file, strlen(file) - last, 0, name, len);
 }
 
 #if defined(_WIN32) || (defined(PICLOCK_HAVE_OPENAT) && defined(PICLOCK_HAVE_UTIMENSAT))
@@ -1292,8 +1362,10 @@ int piclock_rekey(const char *file, const piclock_secret *old_secret, uint32_t l
 
 /* ---- one file, bytes, a set of pictures, and pictures inside ---------------- */
 
-/* What stands before one file's bytes inside the seal. */
+/* What stands before one file's bytes inside the seal, and before the name
+ * of one that keeps its name: how long the name is. */
 #define FILE_HEAD 16
+#define NAME_LEAD 2
 
 /* Where a locked file is read from: an open file, or bytes in memory. */
 typedef struct {
@@ -1534,23 +1606,114 @@ static int opened_with(source_in *in, const piclock_set *offer, const piclock_li
 
 /* Where one file's bytes, or bare bytes, go as the chunks give them up: to
  * a file, into memory, or nowhere. They are counted and hashed on the way,
- * and the sixteen bytes that stand before a file's own are kept apart. */
+ * and the sixteen bytes that stand before a file's own are kept apart, as
+ * is the name that follows them where the file keeps one.
+ *
+ * A file that is made under its own name has no path until that name has
+ * been read. under is then the directory it is made in, or beside the
+ * locked file it is made beside, and it is made, as its path with .partial
+ * after it, when the last byte of the name has come. */
 typedef struct {
     piclock_blake2b_state hash;
-    uint8_t  head[FILE_HEAD];
-    size_t   have, kept_len, kept_room;
+    uint8_t  head[FILE_HEAD], lead[NAME_LEAD], name[PICLOCK_NAME_MAX + 1];
+    size_t   have, lead_have, name_len, name_have, kept_len, kept_room;
     uint8_t *kept;
     uint64_t bytes;
     int      holds, fd, keep, failed, why;
+    int      named, name_whole, made, at;
+    const char *under, *beside;
+    char    *target, *partial;
+    piclock_tree_note note;
+    void    *note_ctx;
 } plain_out;
 
-static void plain_begun(plain_out *p, int holds, int fd, int keep)
+static void plain_begun(plain_out *p, int holds, int named, int fd, int keep)
 {
     memset(p, 0, sizeof *p);
     p->holds = holds;
+    p->named = holds == PICLOCK_HOLDS_FILE && named;
     p->fd    = fd;
     p->keep  = keep;
     (void)piclock_blake2b_init(&p->hash, PICLOCK_TREE_DIGEST, NULL, 0, NULL, NULL);
+}
+
+/* The file that is made under its own name, now that the name is known.
+ * Neither its path nor that with .partial after it may be taken. */
+static int plain_made(plain_out *p)
+{
+    int why;
+
+#if defined(_WIN32)
+    /* Asked of the system, such a name would become another name or none. */
+    if (piclock_name_windows(p->name, p->name_len)) {
+        if (p->note)
+            p->note(p->note_ctx, PICLOCK_NOTE_UNHELD, p->name, p->name_len, 0);
+        return PICLOCK_E_NAME;
+    }
+#endif
+    p->target  = p->under ? piclock_path_under(p->under, p->name, p->name_len)
+                          : piclock_path_beside(p->beside, p->name, p->name_len);
+    p->partial = p->target ? joined(p->target, ".partial") : NULL;
+    if (!p->partial)
+        return PICLOCK_E_MEMORY;
+    if (there(p->target) || there(p->partial)) {
+        p->at     = there(p->target) ? PICLOCK_AT_TARGET : PICLOCK_AT_PARTIAL;
+        p->failed = 1;
+        p->why    = EEXIST;
+        return PICLOCK_E_EXISTS;
+    }
+    if (step(PICLOCK_STEP_MAKE) == 0)
+        p->fd = open(p->partial, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (p->fd < 0) {
+        why       = errno;
+        p->at     = PICLOCK_AT_PARTIAL;
+        p->failed = 1;
+        p->why    = why;
+#ifdef EILSEQ
+        /* A name the disk will not take as text, as a Mac says of one that
+         * is not UTF-8. */
+        if (why == EILSEQ) {
+            if (p->note)
+                p->note(p->note_ctx, PICLOCK_NOTE_UNHELD, p->name, p->name_len, why);
+            return PICLOCK_E_NAME;
+        }
+#endif
+        return why == EEXIST ? PICLOCK_E_EXISTS : PICLOCK_E_FILE;
+    }
+    p->made = 1;
+    return PICLOCK_OK;
+}
+
+/* The name that stands after a file's sixteen bytes: two bytes that say how
+ * long it is, and then the name. What is left of bytes when it has all
+ * come is the file's own. */
+static int plain_name(plain_out *p, const uint8_t **bytes, size_t *len)
+{
+    size_t take;
+
+    while (*len && p->lead_have < NAME_LEAD) {
+        p->lead[p->lead_have++] = **bytes;
+        (*bytes)++;
+        (*len)--;
+    }
+    if (p->lead_have < NAME_LEAD)
+        return PICLOCK_OK;
+    p->name_len = (size_t)p->lead[0] | ((size_t)p->lead[1] << 8);
+    if (p->name_len < 1 || p->name_len > PICLOCK_NAME_MAX)
+        return PICLOCK_E_ARCHIVE;
+    take = *len < p->name_len - p->name_have ? *len : p->name_len - p->name_have;
+    if (take)
+        memcpy(p->name + p->name_have, *bytes, take);
+    p->name_have += take;
+    *bytes       += take;
+    *len         -= take;
+    if (p->name_have < p->name_len)
+        return PICLOCK_OK;
+    p->name[p->name_len] = 0;
+    p->name_whole        = 1;
+    if (!piclock_name_fits(p->name, p->name_len))
+        return PICLOCK_E_ARCHIVE;
+    return p->under || p->beside ? plain_made(p) : PICLOCK_OK;
 }
 
 static int to_plain(void *ctx, const uint8_t *bytes, size_t len)
@@ -1567,6 +1730,12 @@ static int to_plain(void *ctx, const uint8_t *bytes, size_t len)
         p->have += take;
         bytes   += take;
         len     -= take;
+    }
+    if (p->named && !p->name_whole && p->have == FILE_HEAD) {
+        int code = plain_name(p, &bytes, &len);
+
+        if (code != PICLOCK_OK)
+            return code;
     }
     if (!len)
         return PICLOCK_OK;
@@ -1606,6 +1775,11 @@ static void plain_free(plain_out *p)
         piclock_free(p->kept);
         p->kept = NULL;
     }
+    if (p->target)
+        piclock_free(p->target);
+    if (p->partial)
+        piclock_free(p->partial);
+    p->target = p->partial = NULL;
 }
 
 static uint32_t head_32(const uint8_t *at)
@@ -1621,16 +1795,20 @@ static void head_put_32(uint8_t *at, uint32_t v)
     at[3] = (uint8_t)(v >> 24);
 }
 
-/* What the sixteen bytes say, into a report. 0 when they were not all
- * there, or say what none written here says: the permission bits are the
- * nine, as they are in a tree, and a setuid, setgid or sticky bit is never
- * kept and never given back. */
+/* What the sixteen bytes say, into a report, and the name after them where
+ * the file keeps one. 0 when they were not all there, or say what none
+ * written here says: the permission bits are the nine, as they are in a
+ * tree, and a setuid, setgid or sticky bit is never kept and never given
+ * back. */
 static int head_read(const plain_out *p, piclock_report *report)
 {
     uint64_t seconds;
 
-    if (p->have != FILE_HEAD)
+    if (p->have != FILE_HEAD || (p->named && !p->name_whole))
         return 0;
+    report->named    = p->named;
+    report->name_len = p->named ? p->name_len : 0;
+    memcpy(report->name, p->name, sizeof report->name);
     report->mode        = head_32(p->head);
     seconds             = (uint64_t)head_32(p->head + 4) | ((uint64_t)head_32(p->head + 8) << 32);
     report->seconds     = (int64_t)seconds;
@@ -1670,7 +1848,7 @@ static int read_any(source_in *in, const piclock_set *offer, const piclock_limit
         }
         piclock_tree_parser_free(&parser);
     } else {
-        plain_begun(&plain, info.holds, -1, 0);
+        plain_begun(&plain, info.holds, info.named, -1, 0);
         code = chunks_in(in, ks, prefix, to_plain, &plain, report);
         why  = errno;
         if (code == PICLOCK_OK && info.holds == PICLOCK_HOLDS_FILE && !head_read(&plain, report))
@@ -1847,13 +2025,15 @@ static int plain_fed(plain_in *p, const uint8_t *bytes, size_t len)
     return piclock_stream_writer_feed(p->writer, bytes, len);
 }
 
-/* One file sealed: the sixteen bytes that say what it is, and then its
- * bytes. It is read once, through the handle it was looked at by, and must
- * be when its last byte has been read what it was when it was opened. */
-static int file_sealed(int fd, const struct stat *was, plain_in *p, uint64_t *bytes, int *source_lost)
+/* One file sealed: the sixteen bytes that say what it is, its name where it
+ * keeps one, and then its bytes. It is read once, through the handle it was
+ * looked at by, and must be when its last byte has been read what it was
+ * when it was opened. */
+static int file_sealed(int fd, const struct stat *was, const uint8_t *name, size_t name_len,
+                       plain_in *p, uint64_t *bytes, int *source_lost)
 {
     struct stat now;
-    uint8_t head[FILE_HEAD], *piece = (uint8_t *)piclock_malloc(PIECE);
+    uint8_t head[FILE_HEAD], lead[NAME_LEAD], *piece = (uint8_t *)piclock_malloc(PIECE);
     uint64_t seconds = (uint64_t)(int64_t)was->st_mtime;
     size_t got = 0;
     int code;
@@ -1865,6 +2045,13 @@ static int file_sealed(int fd, const struct stat *was, plain_in *p, uint64_t *by
     head_put_32(head + 8, (uint32_t)(seconds >> 32));
     head_put_32(head + 12, nanoseconds_of(was));
     code = plain_fed(p, head, sizeof head);
+    if (code == PICLOCK_OK && name) {
+        lead[0] = (uint8_t)name_len;
+        lead[1] = (uint8_t)(name_len >> 8);
+        code = plain_fed(p, lead, sizeof lead);
+        if (code == PICLOCK_OK)
+            code = plain_fed(p, name, name_len);
+    }
     while (code == PICLOCK_OK) {
         if (read_all(fd, piece, PIECE, &got) != 0) {
             *source_lost = 1;
@@ -1906,7 +2093,8 @@ int piclock_lock_set(const piclock_what *what, const char *to, const piclock_set
     uint8_t sum[PICLOCK_TREE_DIGEST], back_sum[PICLOCK_TREE_DIGEST];
     uint64_t sealed_bytes = 0;
     off_t chunks_at;
-    size_t front_len = 0, i;
+    size_t front_len = 0, i, name_len = 0;
+    const uint8_t *name = NULL;
     char *partial = NULL, *beside = NULL;
     int fd = -1, source = -1, made_file = 0, named = 0, lost = 0, code = PICLOCK_OK, why = 0;
 
@@ -1920,6 +2108,16 @@ int piclock_lock_set(const piclock_what *what, const char *to, const piclock_set
         || (set->inside && !inside) || set->run
         || (options && options->remove && what->holds != PICLOCK_HOLDS_DIRECTORY))
         return PICLOCK_E_ARGUMENT;
+    /* The name one file keeps: the one it is given, or the last part of its
+     * path, which is held to the rules of a name once the file has opened. */
+    if (what->holds == PICLOCK_HOLDS_FILE && !what->nameless) {
+        name     = what->name;
+        name_len = what->name_len;
+        if (name && !piclock_name_fits(name, name_len))
+            return PICLOCK_E_ARGUMENT;
+        if (!name)
+            name = (const uint8_t *)piclock_name_of(what->path, &name_len);
+    }
     if (what->holds == PICLOCK_HOLDS_BYTES && what->len > PICLOCK_BYTES_MAX)
         return PICLOCK_E_MEMORY;
     if (to) {
@@ -1954,6 +2152,7 @@ int piclock_lock_set(const piclock_what *what, const char *to, const piclock_set
     made          = *set;
     made.pictures = pictures;
     made.holds    = what->holds;
+    made.named    = name != NULL;
     for (i = 0; i < set->count; i++) {
         pictures[i] = set->pictures[i];
         if (set->inside && code == PICLOCK_OK) {
@@ -1991,6 +2190,8 @@ int piclock_lock_set(const piclock_what *what, const char *to, const piclock_set
             why  = errno;
             code = PICLOCK_E_FILE;
             report->at = PICLOCK_AT_SOURCE;
+        } else if (name && !piclock_name_fits(name, name_len)) {
+            code = PICLOCK_E_ARGUMENT;
         }
     }
     /* The file it is made in, beside its name. In memory there is none. */
@@ -2027,7 +2228,7 @@ int piclock_lock_set(const piclock_what *what, const char *to, const piclock_set
             plain.writer = &writer;
             (void)piclock_blake2b_init(&plain.hash, PICLOCK_TREE_DIGEST, NULL, 0, NULL, NULL);
             if (what->holds == PICLOCK_HOLDS_FILE) {
-                code = file_sealed(source, &source_st, &plain, &sealed_bytes, &lost);
+                code = file_sealed(source, &source_st, name, name_len, &plain, &sealed_bytes, &lost);
             } else {
                 code = plain_fed(&plain, what->bytes, what->len);
                 sealed_bytes = what->len;
@@ -2100,6 +2301,9 @@ int piclock_lock_set(const piclock_what *what, const char *to, const piclock_set
         report->bytes   = back.bytes;
         report->length  = back.length;
         report->holds   = what->holds;
+        report->named    = back.named;
+        report->name_len = back.name_len;
+        memcpy(report->name, back.name, sizeof report->name);
         memcpy(report->digest, back.digest, sizeof report->digest);
     }
     if (code == PICLOCK_OK && !to) {
@@ -2150,10 +2354,26 @@ static int file_timed(int fd, piclock_report *report, piclock_tree_note note, vo
     return 0;
 }
 
-int piclock_unlock_set(const char *from, const uint8_t *locked, size_t locked_len,
-                       const char *to, const piclock_set *offer, const piclock_limits *limits,
-                       piclock_tree_note note, void *note_ctx,
-                       uint8_t **bytes, size_t *len, piclock_report *report)
+/* 1 for a directory that is there, by whatever name it is reached. Windows
+ * is asked of a link as the link it is, and a link there is a name that is
+ * taken. */
+static int is_directory(const char *path)
+{
+    struct stat st;
+
+#if defined(_WIN32)
+    return lstat(path, &st) == 0 && S_ISDIR(st.st_mode);
+#else
+    return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+#endif
+}
+
+/* An unlock, to a name that is given or, with beside, under the name the
+ * file kept, beside the locked file. */
+static int unlocked(const char *from, const uint8_t *locked, size_t locked_len,
+                    const char *to, int beside, const piclock_set *offer, const piclock_limits *limits,
+                    piclock_tree_note note, void *note_ctx,
+                    uint8_t **bytes, size_t *len, piclock_report *report)
 {
     piclock_report none;
     piclock_tree_extractor *x = NULL;
@@ -2163,19 +2383,35 @@ int piclock_unlock_set(const char *from, const uint8_t *locked, size_t locked_le
     source_in in;
     uint8_t ks[PICLOCK_KEY_BYTES], prefix[PICLOCK_PREFIX_BYTES];
     char *partial = NULL;
-    int fd = -1, made = 0, named = 0, begun = 0, opened = 0, is_dir = 0, holds, code = PICLOCK_OK, why = 0;
+    const char *target = to;
+    int fd = -1, made = 0, named = 0, begun = 0, opened = 0, is_dir = 0, into = 0, keep, holds, code = PICLOCK_OK, why = 0;
 
     if (!report)
         report = &none;
     memset(report, 0, sizeof *report);
     if ((!from && !locked) || (from && locked) || !offer
         || offer->holds < PICLOCK_HOLDS_ANY || offer->holds > PICLOCK_HOLDS_BYTES
-        || (!to && (offer->holds != PICLOCK_HOLDS_BYTES || !bytes || !len)))
+        || (beside ? !from || to != NULL
+                   : !to && (offer->holds != PICLOCK_HOLDS_BYTES || !bytes || !len)))
         return PICLOCK_E_ARGUMENT;
     holds = offer->holds;
+    keep  = !to && !beside;
+    /* Whether the file is made under the name it kept is the locked file's
+     * to say, and it says so to anyone, with nothing derived. */
+    if (beside || (to && is_directory(to))) {
+        code = piclock_info_set(from, locked, locked_len, limits, &info, NULL);
+        into = code == PICLOCK_OK && info.holds == PICLOCK_HOLDS_FILE && info.named;
+        if (beside && code != PICLOCK_OK) {
+            report->at = PICLOCK_AT_FILE;
+            return code;
+        }
+        if (beside && !into)
+            return PICLOCK_E_HOLDS;
+        code = PICLOCK_OK;
+    }
     memset(&f, 0, sizeof f);
-    plain_begun(&plain, holds, -1, !to);
-    if (to) {
+    plain_begun(&plain, holds, 0, -1, keep);
+    if (to && !into) {
         partial = joined(to, ".partial");
         if (!partial)
             return PICLOCK_E_MEMORY;
@@ -2185,10 +2421,10 @@ int piclock_unlock_set(const char *from, const uint8_t *locked, size_t locked_le
     in.fd      = -1;
 
     /* Neither name is taken. */
-    if (to && there(to)) {
+    if (to && !into && there(to)) {
         report->at = PICLOCK_AT_TARGET;
         code = PICLOCK_E_EXISTS;
-    } else if (to && there(partial)) {
+    } else if (to && !into && there(partial)) {
         report->at = PICLOCK_AT_PARTIAL;
         code = PICLOCK_E_EXISTS;
     }
@@ -2208,7 +2444,18 @@ int piclock_unlock_set(const char *from, const uint8_t *locked, size_t locked_le
     if (code == PICLOCK_OK) {
         holds  = info.holds;
         is_dir = holds == PICLOCK_HOLDS_DIRECTORY;
-        plain_begun(&plain, holds, -1, !to);
+        plain_begun(&plain, holds, info.named, -1, keep);
+        /* A file made under its own name is made when the name has been
+         * read out of it. One that turns out to keep none is not what was
+         * looked at above. */
+        if (into && !plain.named) {
+            code = PICLOCK_E_HOLDS;
+        } else if (into) {
+            plain.under    = to;
+            plain.beside   = to ? NULL : from;
+            plain.note     = note;
+            plain.note_ctx = note_ctx;
+        }
         if (is_dir) {
             x = (piclock_tree_extractor *)piclock_malloc(sizeof *x);
             if (!x)
@@ -2216,7 +2463,7 @@ int piclock_unlock_set(const char *from, const uint8_t *locked, size_t locked_le
             f.x = x;
         }
     }
-    if (code == PICLOCK_OK && to) {
+    if (code == PICLOCK_OK && to && !into) {
         if (step(PICLOCK_STEP_MAKE) != 0) {
             code = PICLOCK_E_FILE;
         } else if (is_dir) {
@@ -2259,8 +2506,22 @@ int piclock_unlock_set(const char *from, const uint8_t *locked, size_t locked_le
         plain.fd = fd;
         code = chunks_in(&in, ks, prefix, to_plain, &plain, report);
         why  = plain.failed ? plain.why : errno;
-        if (code == PICLOCK_E_FILE && plain.failed)
+        if (plain.at)
+            report->at = plain.at;
+        else if (code == PICLOCK_E_FILE && plain.failed)
             report->at = PICLOCK_AT_PARTIAL;
+        if (into) {
+            /* What was made under the file's own name, if the name came. */
+            fd     = plain.fd;
+            made   = plain.made;
+            target = plain.target;
+            if (plain.name_whole) {
+                report->named    = 1;
+                report->into     = 1;
+                report->name_len = plain.name_len;
+                memcpy(report->name, plain.name, sizeof report->name);
+            }
+        }
         if (code == PICLOCK_OK && holds == PICLOCK_HOLDS_FILE && !head_read(&plain, report))
             code = PICLOCK_E_ARCHIVE;
         if (code == PICLOCK_OK) {
@@ -2291,16 +2552,18 @@ int piclock_unlock_set(const char *from, const uint8_t *locked, size_t locked_le
     if (begun)
         piclock_tree_extract_free(x);
     /* The name is looked for once more, and given. */
-    if (code == PICLOCK_OK && to) {
+    if (code == PICLOCK_OK && target) {
+        const char *under = into ? plain.partial : partial;
+
         if (step(PICLOCK_STEP_PUBLISH) != 0) {
             why  = errno;
             code = PICLOCK_E_FILE;
             report->at = PICLOCK_AT_TARGET;
-        } else if (there(to)) {
+        } else if (there(target)) {
             why  = EEXIST;
             code = PICLOCK_E_EXISTS;
             report->at = PICLOCK_AT_TARGET;
-        } else if ((is_dir ? rename(partial, to) : named_as(partial, to)) != 0) {
+        } else if ((is_dir ? rename(under, target) : named_as(under, target)) != 0) {
             why  = errno;
             code = why == EEXIST ? PICLOCK_E_EXISTS : PICLOCK_E_FILE;
             report->at = PICLOCK_AT_TARGET;
@@ -2308,7 +2571,7 @@ int piclock_unlock_set(const char *from, const uint8_t *locked, size_t locked_le
             named = 1;
         }
     }
-    if (code == PICLOCK_OK && !to) {
+    if (code == PICLOCK_OK && keep) {
         /* Bytes, even none, are handed back as memory that can be given
          * back. */
         if (!plain.kept)
@@ -2324,7 +2587,7 @@ int piclock_unlock_set(const char *from, const uint8_t *locked, size_t locked_le
     if (made && !named && is_dir)
         swept(AT_FDCWD, partial, 0);
     else if (made && !named)
-        (void)unlink(partial);
+        (void)unlink(into ? plain.partial : partial);
     in_closed(&in);
     plain_free(&plain);
     piclock_wipe(ks, sizeof ks);
@@ -2334,6 +2597,20 @@ int piclock_unlock_set(const char *from, const uint8_t *locked, size_t locked_le
         piclock_free(partial);
     errno = why;
     return code;
+}
+
+int piclock_unlock_set(const char *from, const uint8_t *locked, size_t locked_len,
+                       const char *to, const piclock_set *offer, const piclock_limits *limits,
+                       piclock_tree_note note, void *note_ctx,
+                       uint8_t **bytes, size_t *len, piclock_report *report)
+{
+    return unlocked(from, locked, locked_len, to, 0, offer, limits, note, note_ctx, bytes, len, report);
+}
+
+int piclock_unlock_beside(const char *from, const piclock_set *offer, const piclock_limits *limits,
+                          piclock_tree_note note, void *note_ctx, piclock_report *report)
+{
+    return unlocked(from, NULL, 0, NULL, 1, offer, limits, note, note_ctx, NULL, NULL, report);
 }
 
 int piclock_kind_of(const char *path)
@@ -2700,6 +2977,16 @@ int piclock_unlock_set(const char *from, const uint8_t *locked, size_t locked_le
 {
     (void)from; (void)locked; (void)locked_len; (void)to; (void)offer; (void)limits;
     (void)note; (void)note_ctx; (void)bytes; (void)len;
+    if (report)
+        memset(report, 0, sizeof *report);
+    errno = ENOSYS;
+    return PICLOCK_E_FILE;
+}
+
+int piclock_unlock_beside(const char *from, const piclock_set *offer, const piclock_limits *limits,
+                          piclock_tree_note note, void *note_ctx, piclock_report *report)
+{
+    (void)from; (void)offer; (void)limits; (void)note; (void)note_ctx;
     if (report)
         memset(report, 0, sizeof *report);
     errno = ENOSYS;

@@ -10,7 +10,6 @@ use lib 't';
 use File::Spec::Functions qw(:ALL);
 use Test::Utils;
 use FileHandle;
-use File::Slurper qw(read_binary write_binary);
 
 my @files = <t/mailboxes/*.txt>;
 

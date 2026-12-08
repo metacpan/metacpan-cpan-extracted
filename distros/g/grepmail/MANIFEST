@@ -1,8 +1,8 @@
-CHANGES
+Changes
 LICENSE
 MANIFEST
 Makefile.PL
-README
+README.md
 TODO
 
 # A utility program for bug reporting
@@ -25,10 +25,11 @@ t/complex_expression.t
 t/count.t
 t/date_manip.t
 t/date.t
+t/date_span.t
 t/header.t
 t/help.t
 t/ignore_signatures.t
-t/invalid_date.t 
+t/invalid_date.t
 t/invalid_mailbox.t
 t/line_number.t
 t/list.t
@@ -79,6 +80,8 @@ t/results/body_mime_dos
 t/results/body_my
 t/results/body_my_dos
 t/results/count_all
+t/results/count_board_dos_unix
+t/results/count_board_unix_dos
 t/results/count_handy
 t/results/count_handy_dos
 t/results/date_1
@@ -126,38 +129,11 @@ t/results/unique_body
 t/results/unique_body_imagecraft
 t/results/unique_handy
 
-# Module::Install extensions
-inc/File/HomeDir.pm
-inc/File/Which.pm
-inc/File/Slurper.pm
-inc/Module/AutoInstall.pm
-inc/Module/Install.pm
-inc/Module/Install/AutoLicense.pm
-inc/Module/Install/AutomatedTester.pm
-inc/Module/Install/Base.pm
-inc/Module/Install/Bugtracker.pm
-inc/Module/Install/Can.pm
-inc/Module/Install/CheckOptional.pm
-inc/Module/Install/CustomInstallationPath.pm
-inc/Module/Install/Fetch.pm
-inc/Module/Install/GithubMeta.pm
-inc/Module/Install/Include.pm
-inc/Module/Install/Makefile.pm
-inc/Module/Install/Metadata.pm
-inc/Module/Install/Scripts.pm
-inc/Module/Install/StandardTests.pm
-inc/Module/Install/Win32.pm
-inc/Module/Install/WriteAll.pm
-inc/Module/Install/PRIVATE/Add_Test_Target.pm
-inc/Module/Install/PRIVATE/Enable_Verbose_CPAN_Testing.pm
-inc/Module/Install/PRIVATE/Fix_Standard_Tests.pm
-inc/Module/Install/PRIVATE/Update_Test_Version.pm
-inc/URI/Escape.pm
-
-# Private Module::Install extensions
-private-lib/Module/Install/PRIVATE/Add_Test_Target.pm
-private-lib/Module/Install/PRIVATE/Enable_Verbose_CPAN_Testing.pm
-private-lib/Module/Install/PRIVATE/Fix_Standard_Tests.pm
-private-lib/Module/Install/PRIVATE/Update_Test_Version.pm
-
-META.yml
+# Author tests
+xt/author/changes.t
+xt/author/critic.t
+xt/author/pod.t
+t/results/count_handy_maildir
+t/results/list_maildir_directory
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

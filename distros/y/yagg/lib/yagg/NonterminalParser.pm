@@ -54,113 +54,95 @@ sub new {
 	{#State 0
 		DEFAULT => -3,
 		GOTOS => {
-			'input' => 1,
-			'declarations' => 2
+			'declarations' => 1,
+			'input' => 2
 		}
 	},
 	{#State 1
 		ACTIONS => {
-			'' => 3
+			'PERCENT_DEBUG' => 12,
+			'PERCENT_VERBOSE' => 13,
+			'PERCENT_UNION' => 9,
+			'PERCENT_NONASSOC' => 7,
+			'PERCENT_TOKEN_TABLE' => 8,
+			'PERCENT_PARSE_PARAM' => 11,
+			"%%" => 10,
+			'PERCENT_LOCATIONS' => 5,
+			'SEMICOLON' => 6,
+			'PROLOGUE' => 4,
+			'PERCENT_OUTPUT' => 26,
+			'PERCENT_NAME_PREFIX' => 27,
+			'PERCENT_PURE_PARSER' => 30,
+			'PERCENT_EXPECT' => 21,
+			'PERCENT_START' => 25,
+			'PERCENT_TYPE' => 22,
+			'PERCENT_YACC' => 24,
+			'PERCENT_FILE_PREFIX' => 17,
+			'PERCENT_NO_LINES' => 18,
+			'PERCENT_LEFT' => 20,
+			'PERCENT_RIGHT' => 19,
+			'PERCENT_TOKEN' => 15,
+			'PERCENT_DEFINES' => 16
+		},
+		GOTOS => {
+			'precedence_declaration' => 28,
+			'symbol_declaration' => 3,
+			'precedence_declarator' => 14,
+			'grammar_declaration' => 29,
+			'declaration' => 23
 		}
 	},
 	{#State 2
 		ACTIONS => {
-			'PERCENT_FILE_PREFIX' => 4,
-			'PERCENT_PARSE_PARAM' => 5,
-			'PERCENT_YACC' => 6,
-			'PERCENT_OUTPUT' => 8,
-			'PERCENT_DEFINES' => 9,
-			'PERCENT_LEFT' => 11,
-			'PERCENT_VERBOSE' => 12,
-			'PERCENT_DEBUG' => 13,
-			'PERCENT_PURE_PARSER' => 14,
-			'PERCENT_TOKEN_TABLE' => 17,
-			'SEMICOLON' => 16,
-			'PERCENT_TOKEN' => 15,
-			'PERCENT_TYPE' => 19,
-			'PERCENT_START' => 21,
-			"%%" => 22,
-			'PERCENT_LOCATIONS' => 23,
-			'PERCENT_UNION' => 24,
-			'PERCENT_NO_LINES' => 25,
-			'PERCENT_EXPECT' => 26,
-			'PERCENT_NAME_PREFIX' => 29,
-			'PROLOGUE' => 28,
-			'PERCENT_NONASSOC' => 30,
-			'PERCENT_RIGHT' => 31
-		},
-		GOTOS => {
-			'precedence_declaration' => 7,
-			'grammar_declaration' => 27,
-			'symbol_declaration' => 18,
-			'declaration' => 10,
-			'precedence_declarator' => 20
+			'' => 31
 		}
 	},
 	{#State 3
-		DEFAULT => 0
-	},
-	{#State 4
-		ACTIONS => {
-			'EQUAL' => 32
-		}
-	},
-	{#State 5
-		DEFAULT => -15
-	},
-	{#State 6
-		DEFAULT => -19
-	},
-	{#State 7
-		DEFAULT => -21
-	},
-	{#State 8
-		DEFAULT => -14
-	},
-	{#State 9
-		DEFAULT => -8
-	},
-	{#State 10
-		DEFAULT => -4
-	},
-	{#State 11
-		DEFAULT => -29
-	},
-	{#State 12
-		DEFAULT => -18
-	},
-	{#State 13
-		DEFAULT => -7
-	},
-	{#State 14
-		DEFAULT => -16
-	},
-	{#State 15
-		ACTIONS => {
-			'TYPE' => 36,
-			'IDENT' => 35
-		},
-		GOTOS => {
-			'ID' => 33,
-			'symbol_def' => 34,
-			'symbol_defs_1' => 37
-		}
-	},
-	{#State 16
-		DEFAULT => -20
-	},
-	{#State 17
-		DEFAULT => -17
-	},
-	{#State 18
 		DEFAULT => -22
 	},
-	{#State 19
+	{#State 4
+		DEFAULT => -6
+	},
+	{#State 5
+		DEFAULT => -11
+	},
+	{#State 6
+		DEFAULT => -20
+	},
+	{#State 7
+		DEFAULT => -31
+	},
+	{#State 8
+		DEFAULT => -17
+	},
+	{#State 9
 		ACTIONS => {
-			'TYPE' => 38
+			'BRACED_CODE' => 32
 		}
 	},
-	{#State 20
+	{#State 10
+		ACTIONS => {
+			'SEMICOLON' => 37,
+			'ERROR' => 35,
+			'ID_COLON' => 36
+		},
+		DEFAULT => -2,
+		GOTOS => {
+			'rules_or_grammar_declaration' => 33,
+			'grammar' => 34,
+			'rules' => 38
+		}
+	},
+	{#State 11
+		DEFAULT => -15
+	},
+	{#State 12
+		DEFAULT => -7
+	},
+	{#State 13
+		DEFAULT => -18
+	},
+	{#State 14
 		ACTIONS => {
 			'TYPE' => 40
 		},
@@ -169,371 +151,389 @@ sub new {
 			'type_opt' => 39
 		}
 	},
-	{#State 21
+	{#State 15
 		ACTIONS => {
-			'IDENT' => 35,
-			'STRING' => 42
+			'IDENT' => 44,
+			'TYPE' => 42
 		},
 		GOTOS => {
+			'symbol_defs_1' => 43,
 			'ID' => 41,
-			'symbol' => 44,
-			'string_as_id' => 43
+			'symbol_def' => 45
+		}
+	},
+	{#State 16
+		DEFAULT => -8
+	},
+	{#State 17
+		ACTIONS => {
+			'EQUAL' => 46
+		}
+	},
+	{#State 18
+		DEFAULT => -13
+	},
+	{#State 19
+		DEFAULT => -30
+	},
+	{#State 20
+		DEFAULT => -29
+	},
+	{#State 21
+		ACTIONS => {
+			'INT' => 47
 		}
 	},
 	{#State 22
 		ACTIONS => {
-			'ERROR' => 46,
-			'ID_COLON' => 48,
-			'SEMICOLON' => 47
-		},
-		DEFAULT => -2,
-		GOTOS => {
-			'grammar' => 49,
-			'rules_or_grammar_declaration' => 50,
-			'rules' => 45
+			'TYPE' => 48
 		}
 	},
 	{#State 23
-		DEFAULT => -11
+		DEFAULT => -4
 	},
 	{#State 24
-		ACTIONS => {
-			'BRACED_CODE' => 51
-		}
+		DEFAULT => -19
 	},
 	{#State 25
-		DEFAULT => -13
-	},
-	{#State 26
 		ACTIONS => {
-			'INT' => 52
+			'IDENT' => 44,
+			'STRING' => 50
+		},
+		GOTOS => {
+			'ID' => 49,
+			'string_as_id' => 51,
+			'symbol' => 52
 		}
 	},
+	{#State 26
+		DEFAULT => -14
+	},
 	{#State 27
-		DEFAULT => -5
-	},
-	{#State 28
-		DEFAULT => -6
-	},
-	{#State 29
 		ACTIONS => {
 			'EQUAL' => 53
 		}
 	},
+	{#State 28
+		DEFAULT => -21
+	},
+	{#State 29
+		DEFAULT => -5
+	},
 	{#State 30
-		DEFAULT => -31
+		DEFAULT => -16
 	},
 	{#State 31
-		DEFAULT => -30
+		DEFAULT => 0
 	},
 	{#State 32
-		ACTIONS => {
-			'STRING' => 54
-		},
-		GOTOS => {
-			'string_content' => 55
-		}
+		DEFAULT => -24
 	},
 	{#State 33
-		ACTIONS => {
-			'STRING' => 42,
-			'INT' => 57
-		},
-		DEFAULT => -36,
-		GOTOS => {
-			'string_as_id' => 56
-		}
+		DEFAULT => -42
 	},
 	{#State 34
-		DEFAULT => -40
+		ACTIONS => {
+			"%%" => 55,
+			'ID_COLON' => 36,
+			'ERROR' => 35,
+			'SEMICOLON' => 37
+		},
+		DEFAULT => -62,
+		GOTOS => {
+			'rules' => 38,
+			'epilogue_opt' => 54,
+			'rules_or_grammar_declaration' => 56
+		}
 	},
 	{#State 35
-		DEFAULT => -64
-	},
-	{#State 36
 		ACTIONS => {
-			'IDENT' => 35
+			'STRING' => 50,
+			'SEMICOLON' => 57,
+			'IDENT' => 44
 		},
 		GOTOS => {
-			'ID' => 33,
-			'symbol_def' => 34,
-			'symbol_defs_1' => 58
+			'string_as_id' => 51,
+			'symbol' => 58,
+			'ID' => 49
+		}
+	},
+	{#State 36
+		DEFAULT => -51,
+		GOTOS => {
+			'rhs' => 60,
+			'rhses_1' => 59
 		}
 	},
 	{#State 37
-		ACTIONS => {
-			'IDENT' => 35
-		},
-		DEFAULT => -25,
-		GOTOS => {
-			'ID' => 33,
-			'symbol_def' => 59
-		}
+		DEFAULT => -47
 	},
 	{#State 38
-		ACTIONS => {
-			'IDENT' => 35,
-			'STRING' => 42
-		},
-		GOTOS => {
-			'ID' => 41,
-			'symbols_1' => 61,
-			'symbol' => 60,
-			'string_as_id' => 43
-		}
+		DEFAULT => -44
 	},
 	{#State 39
 		ACTIONS => {
-			'IDENT' => 35,
-			'STRING' => 42
+			'IDENT' => 44,
+			'STRING' => 50
 		},
 		GOTOS => {
-			'ID' => 41,
 			'symbols_1' => 62,
-			'symbol' => 60,
-			'string_as_id' => 43
+			'ID' => 49,
+			'string_as_id' => 51,
+			'symbol' => 61
 		}
 	},
 	{#State 40
 		DEFAULT => -33
 	},
 	{#State 41
-		DEFAULT => -55
+		ACTIONS => {
+			'INT' => 64,
+			'STRING' => 50
+		},
+		DEFAULT => -36,
+		GOTOS => {
+			'string_as_id' => 63
+		}
 	},
 	{#State 42
-		DEFAULT => -60
+		ACTIONS => {
+			'IDENT' => 44
+		},
+		GOTOS => {
+			'symbol_def' => 45,
+			'symbol_defs_1' => 65,
+			'ID' => 41
+		}
 	},
 	{#State 43
-		DEFAULT => -56
+		ACTIONS => {
+			'IDENT' => 44
+		},
+		DEFAULT => -25,
+		GOTOS => {
+			'symbol_def' => 66,
+			'ID' => 41
+		}
 	},
 	{#State 44
-		DEFAULT => -23
+		DEFAULT => -64
 	},
 	{#State 45
-		DEFAULT => -44
+		DEFAULT => -40
 	},
 	{#State 46
 		ACTIONS => {
-			'IDENT' => 35,
-			'SEMICOLON' => 63,
-			'STRING' => 42
+			'STRING' => 68
 		},
 		GOTOS => {
-			'ID' => 41,
-			'symbol' => 64,
-			'string_as_id' => 43
+			'string_content' => 67
 		}
 	},
 	{#State 47
-		DEFAULT => -47
+		DEFAULT => -9
 	},
 	{#State 48
-		DEFAULT => -51,
+		ACTIONS => {
+			'IDENT' => 44,
+			'STRING' => 50
+		},
 		GOTOS => {
-			'rhses_1' => 66,
-			'rhs' => 65
+			'ID' => 49,
+			'symbols_1' => 69,
+			'string_as_id' => 51,
+			'symbol' => 61
 		}
 	},
 	{#State 49
-		ACTIONS => {
-			'ERROR' => 46,
-			'ID_COLON' => 48,
-			"%%" => 67,
-			'SEMICOLON' => 47
-		},
-		DEFAULT => -62,
-		GOTOS => {
-			'rules_or_grammar_declaration' => 69,
-			'rules' => 45,
-			'epilogue_opt' => 68
-		}
+		DEFAULT => -55
 	},
 	{#State 50
-		DEFAULT => -42
+		DEFAULT => -60
 	},
 	{#State 51
-		DEFAULT => -24
+		DEFAULT => -56
 	},
 	{#State 52
-		DEFAULT => -9
+		DEFAULT => -23
 	},
 	{#State 53
 		ACTIONS => {
-			'STRING' => 54
+			'STRING' => 68
 		},
 		GOTOS => {
 			'string_content' => 70
 		}
 	},
 	{#State 54
-		DEFAULT => -61
+		DEFAULT => -1
 	},
 	{#State 55
-		DEFAULT => -10
+		ACTIONS => {
+			'EPILOGUE' => 71
+		}
 	},
 	{#State 56
-		DEFAULT => -38
+		DEFAULT => -43
 	},
 	{#State 57
-		ACTIONS => {
-			'STRING' => 42
-		},
-		DEFAULT => -37,
-		GOTOS => {
-			'string_as_id' => 71
-		}
+		DEFAULT => -46
 	},
 	{#State 58
 		ACTIONS => {
-			'IDENT' => 35
-		},
-		DEFAULT => -26,
-		GOTOS => {
-			'ID' => 33,
-			'symbol_def' => 59
+			'SEMICOLON' => 72
 		}
 	},
 	{#State 59
-		DEFAULT => -41
+		ACTIONS => {
+			'PIPE' => 73
+		},
+		DEFAULT => -48
 	},
 	{#State 60
-		DEFAULT => -34
+		ACTIONS => {
+			'BRACED_CODE_WITH_BRACED_CODE_FOLLOWING' => 74,
+			'PERCENT_PREC' => 75,
+			'BRACED_CODE' => -57,
+			'STRING' => 50,
+			'IDENT' => 44
+		},
+		DEFAULT => -49,
+		GOTOS => {
+			'ID' => 49,
+			'symbol' => 76,
+			'string_as_id' => 51,
+			'action_opt' => 77
+		}
 	},
 	{#State 61
-		ACTIONS => {
-			'IDENT' => 35,
-			'STRING' => 42
-		},
-		DEFAULT => -27,
-		GOTOS => {
-			'ID' => 41,
-			'symbol' => 72,
-			'string_as_id' => 43
-		}
+		DEFAULT => -34
 	},
 	{#State 62
 		ACTIONS => {
-			'IDENT' => 35,
-			'STRING' => 42
+			'IDENT' => 44,
+			'STRING' => 50
 		},
 		DEFAULT => -28,
 		GOTOS => {
-			'ID' => 41,
-			'symbol' => 72,
-			'string_as_id' => 43
+			'ID' => 49,
+			'symbol' => 78,
+			'string_as_id' => 51
 		}
 	},
 	{#State 63
-		DEFAULT => -46
+		DEFAULT => -38
 	},
 	{#State 64
 		ACTIONS => {
-			'SEMICOLON' => 73
+			'STRING' => 50
+		},
+		DEFAULT => -37,
+		GOTOS => {
+			'string_as_id' => 79
 		}
 	},
 	{#State 65
 		ACTIONS => {
-			'IDENT' => 35,
-			'BRACED_CODE' => -57,
-			'PERCENT_PREC' => 75,
-			'STRING' => 42,
-			'BRACED_CODE_WITH_BRACED_CODE_FOLLOWING' => 77
+			'IDENT' => 44
 		},
-		DEFAULT => -49,
+		DEFAULT => -26,
 		GOTOS => {
-			'ID' => 41,
-			'symbol' => 76,
-			'action_opt' => 74,
-			'string_as_id' => 43
+			'symbol_def' => 66,
+			'ID' => 41
 		}
 	},
 	{#State 66
-		ACTIONS => {
-			'PIPE' => 78
-		},
-		DEFAULT => -48
+		DEFAULT => -41
 	},
 	{#State 67
-		ACTIONS => {
-			'EPILOGUE' => 79
-		}
+		DEFAULT => -10
 	},
 	{#State 68
-		DEFAULT => -1
+		DEFAULT => -61
 	},
 	{#State 69
-		DEFAULT => -43
+		ACTIONS => {
+			'STRING' => 50,
+			'IDENT' => 44
+		},
+		DEFAULT => -27,
+		GOTOS => {
+			'string_as_id' => 51,
+			'symbol' => 78,
+			'ID' => 49
+		}
 	},
 	{#State 70
 		DEFAULT => -12
 	},
 	{#State 71
-		DEFAULT => -39
+		DEFAULT => -63
 	},
 	{#State 72
-		DEFAULT => -35
-	},
-	{#State 73
 		DEFAULT => -45
 	},
-	{#State 74
-		ACTIONS => {
-			'BRACED_CODE' => 80
-		},
+	{#State 73
+		DEFAULT => -51,
 		GOTOS => {
-			'action' => 81
+			'rhs' => 80
 		}
+	},
+	{#State 74
+		DEFAULT => -58
 	},
 	{#State 75
 		ACTIONS => {
-			'IDENT' => 35,
-			'STRING' => 42
+			'STRING' => 50,
+			'IDENT' => 44
 		},
 		GOTOS => {
-			'ID' => 41,
-			'symbol' => 82,
-			'string_as_id' => 43
+			'ID' => 49,
+			'string_as_id' => 51,
+			'symbol' => 81
 		}
 	},
 	{#State 76
 		DEFAULT => -52
 	},
 	{#State 77
-		DEFAULT => -58
-	},
-	{#State 78
-		DEFAULT => -51,
+		ACTIONS => {
+			'BRACED_CODE' => 83
+		},
 		GOTOS => {
-			'rhs' => 83
+			'action' => 82
 		}
 	},
+	{#State 78
+		DEFAULT => -35
+	},
 	{#State 79
-		DEFAULT => -63
+		DEFAULT => -39
 	},
 	{#State 80
-		DEFAULT => -59
-	},
-	{#State 81
-		DEFAULT => -53
-	},
-	{#State 82
-		DEFAULT => -54
-	},
-	{#State 83
 		ACTIONS => {
-			'IDENT' => 35,
+			'IDENT' => 44,
 			'BRACED_CODE' => -57,
+			'STRING' => 50,
 			'PERCENT_PREC' => 75,
-			'STRING' => 42,
-			'BRACED_CODE_WITH_BRACED_CODE_FOLLOWING' => 77
+			'BRACED_CODE_WITH_BRACED_CODE_FOLLOWING' => 74
 		},
 		DEFAULT => -50,
 		GOTOS => {
-			'ID' => 41,
+			'action_opt' => 77,
+			'string_as_id' => 51,
 			'symbol' => 76,
-			'action_opt' => 74,
-			'string_as_id' => 43
+			'ID' => 49
 		}
+	},
+	{#State 81
+		DEFAULT => -54
+	},
+	{#State 82
+		DEFAULT => -53
+	},
+	{#State 83
+		DEFAULT => -59
 	}
 ],
                                   yyrules  =>
@@ -1201,7 +1201,7 @@ sub _Lexer {
     and do {
             $1 eq 'error'
         and do {
-            return('ERROR',[ 'error', $lineno[0] ]);
+            return('IDENT',[ 'error', $lineno[0] ]);
         };
         return('IDENT',[ $1, $lineno[0] ]);
     };
@@ -1212,7 +1212,7 @@ sub _Lexer {
         and do {
             _SyntaxError(0,"Literal 'error' ".
                            "will be treated as error token",$lineno[0]);
-            return('ERROR',[ 'error', $lineno[0] ]);
+            return('IDENT',[ 'error', $lineno[0] ]);
         };
         return('STRING',[ $1, $lineno[0] ]);
     };
@@ -1223,7 +1223,7 @@ sub _Lexer {
         and do {
             _SyntaxError(0,'Literal "error" '.
                            "will be treated as error token",$lineno[0]);
-            return('ERROR',[ 'error', $lineno[0] ]);
+            return('IDENT',[ 'error', $lineno[0] ]);
         };
         return('STRING',[ $1, $lineno[0] ]);
     };

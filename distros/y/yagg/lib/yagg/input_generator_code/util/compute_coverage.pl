@@ -22,7 +22,6 @@ use File::Temp;
 use File::Find;
 use File::Path qw( rmtree mkpath );
 use Cwd qw( realpath getcwd);
-use File::Slurper qw(write_text);
 
 my $CWD;
 
@@ -137,7 +136,7 @@ sub save_or_delete_gcov_files {
 	my @dirsets = @{ shift @_ };
 	my $test_coverage_dir = shift;
 
-	my @gcov_files = glob(*.gcov);
+	my @gcov_files = glob('*.gcov');
 
 	foreach my $gcov_file (@gcov_files) {
 		my ($dirset,$original_source_file) =
@@ -225,7 +224,7 @@ sub make_merged_format_file {
 
 	close $in_gcov;
 
-  write_text($gcov_file, $output, undef, 1);
+  write_text($gcov_file, $output);
 }
 
 #-------------------------------------------------------------------------------
@@ -342,7 +341,7 @@ sub merge_into_existing_file {
 
 	close $in_gcov;
 
-  write_text($target_gcov_file, $output, undef, 1);
+  write_text($target_gcov_file, $output);
 }
 
 #-------------------------------------------------------------------------------
@@ -511,4 +510,18 @@ sub getopt {
 	}
 
 	return 1;
+}
+
+# ----------------------------------------------------------------------------
+
+# Core-only stand-ins for File::Slurper's functions, which this script used
+# without File::Slurper being a prerequisite
+
+sub write_text
+{
+  my ($filename, $text) = @_;
+
+  open my $fh, '>', $filename or die "Can't write $filename: $!\n";
+  print $fh $text;
+  close $fh or die "Can't write $filename: $!\n";
 }

@@ -94,6 +94,7 @@
             "Test::Permissions" : "0",
             "Test::Returns" : "0.05",
             "Test::Warn" : "0",
+            "Test::Warnings" : "0",
             "Test::Which" : "0",
             "Test::Without::Module" : "0",
             "Time::HiRes" : "0",
@@ -114,6 +115,6 @@
          "x_repository" : "https://github.com/nigelhorne/Database-Abstraction"
       }
    },
-   "version" : "0.57",
-   "x_serialization_backend" : "JSON::PP version 4.18"
+   "version" : "0.58",
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

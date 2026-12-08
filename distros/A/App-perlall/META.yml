@@ -7,7 +7,7 @@ build_requires:
 configure_requires:
   ExtUtils::MakeMaker: '0'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 7.36, CPAN::Meta::Converter version 2.150010'
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -22,7 +22,7 @@ no_index:
 recommends:
   File::Slurp: '9999.13'
 requires:
-  App::Rad: '1.04'
+  App::Rad: '1.05'
   Cwd: '3.30'
   Devel::PatchPerl: '0.46'
   Devel::Platform::Info: '0'
@@ -36,5 +36,5 @@ requires:
 resources:
   license: http://dev.perl.org/licenses/
   repository: git://github.com/rurban/App-perlall.git
-version: '0.51'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
+version: '0.52'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

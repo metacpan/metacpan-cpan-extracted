@@ -1,6 +1,6 @@
 package My::Module::Build;
 
-use 5.006001;
+use 5.010001;
 
 use strict;
 use warnings;
@@ -10,7 +10,7 @@ use Carp;
 use Module::Build;
 our @ISA = qw{ Module::Build };
 
-our $VERSION = '0.003';
+our $VERSION = '0.004';
 
 sub ACTION_authortest {
     my ( $self, @args ) = @_;

@@ -258,6 +258,40 @@ sub zone_spec {
 	croak "time_zone: '$spec' is not UTC, local, or an offset such as +05:30";
 }
 
+=head2 checked_zone($spec)
+
+Parameters:
+  $spec - string, a zone name or offset
+
+=cut
+
+sub checked_zone {
+	my ($self, $spec) = @_;
+	return 'utc' if $spec =~ /\A(?:utc|gmt|z)\z/i;
+	if (my ($hh) = $spec =~ /\A[+-]([0-9]{2})\z/) {
+		croak "time_zone: '$spec' is out of range" unless $hh <= 14;
+		return 'offset';
+	}
+	croak "time_zone: '$spec' is not UTC or an offset such as +05";
+}
+
+=head2 group_names($pattern)
+
+Parameters:
+  $pattern - string, a regular expression
+
+=cut
+
+sub group_names {
+	my ($self, $pattern) = @_;
+	croak "invalid pattern '$pattern'" unless eval { qr/$pattern/ };
+	my @names;
+	while ($pattern =~ /\(\?<([A-Za-z_]\w*)>/g) {
+		push @names, $1;
+	}
+	return \@names;
+}
+
 =head2 quoted_wrap($s)
 
 Parameters:
@@ -545,6 +579,23 @@ subtest 'zone_spec method' => sub {
 	like($spec_param->{matches}, qr/utc/, 'the UTC form is accepted');
 	like($spec_param->{matches}, qr/local/, 'the local form is accepted');
 	like($spec_param->{matches}, qr/\[\+-\]/, 'the offset form is accepted');
+	like('UTC', qr/$spec_param->{matches}/, 'the /i modifier is kept');
+};
+
+# The offset block still croaks on +99, so a value matching its pattern is
+# not known to be valid; only the forms accepted outright are the domain
+subtest 'checked_zone method' => sub {
+	my $spec_param = $schemas->{checked_zone}{input}{spec};
+	ok($spec_param, 'spec parameter detected');
+	like('gmt', qr/$spec_param->{matches}/, 'the UTC form is accepted');
+	unlike('+99', qr/$spec_param->{matches}/, 'the further-checked offset form is not recorded');
+};
+
+# A match in a loop after the checks scans the value; it does not guard it
+subtest 'group_names method' => sub {
+	my $p = $schemas->{group_names}{input}{pattern};
+	ok($p, 'pattern parameter detected');
+	ok(!defined($p->{matches}), 'a scanning loop pattern is not the domain');
 };
 
 # A pattern that interpolates loop variables constrains nothing: the harness

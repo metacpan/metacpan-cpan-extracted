@@ -253,7 +253,8 @@ SKIP: {
 # DU chain:
 #   D: _open() sets $self->{_dbh}{$table} via DBI->connect for SQL backends.
 #   U: all SQL-path query methods call prepare_cached on it.
-#   K: DESTROY calls $dbh->disconnect() then delete $self->{_dbh}{$table}.
+#   K: DESTROY drops the object's reference to the handle; the last object
+#      using a shared connection disconnects it (see t/connection_cache.t).
 #
 # Potential anomaly O~: a live DBI handle that is never queried (object
 # constructed then immediately destroyed) would be an open-never-read

@@ -7,7 +7,12 @@
 /* DEFLATE as RFC 1951, inside the wrapper of RFC 1950: what a PNG's pixels
  * are packed with. It is read into room of exactly the size the picture's
  * header says its pixels take, so nothing here grows anything, and a stream
- * that holds more or less than that is not the picture's. */
+ * that holds more or less than that is not the picture's.
+ *
+ * A stream whose length nothing says beforehand, as the text and the colour
+ * profile of a PNG are, is read twice. The first time it is only measured:
+ * every step is taken and every check is made, and no byte is written. Its
+ * room is then asked for, of exactly that size, and it is read into it. */
 
 #define MAXBITS   15
 #define MAXLCODES 286
@@ -21,6 +26,7 @@ typedef struct {
     size_t         out_len, out_at;
     uint32_t       held;
     int            bits;
+    int            measuring;   /* nothing is written, and out is not there */
 } stream;
 
 /* A code as a count of the codes of each length, and the symbols in the
@@ -119,7 +125,9 @@ static int packed(stream *s, const huffman *lencode, const huffman *distcode)
         if (symbol < 256) {
             if (s->out_at == s->out_len)
                 return IMGPIX_E_IMAGE;
-            s->out[s->out_at++] = (uint8_t)symbol;
+            if (!s->measuring)
+                s->out[s->out_at] = (uint8_t)symbol;
+            s->out_at++;
             continue;
         }
         if (symbol == 256)
@@ -140,6 +148,10 @@ static int packed(stream *s, const huffman *lencode, const huffman *distcode)
         dist = (size_t)dists[symbol] + (size_t)more;
         if (dist > s->out_at || len > s->out_len - s->out_at)
             return IMGPIX_E_IMAGE;
+        if (s->measuring) {
+            s->out_at += len;
+            continue;
+        }
         /* A byte at a time: what is copied may be what was just written. */
         for (; len; len--, s->out_at++)
             s->out[s->out_at] = s->out[s->out_at - dist];
@@ -160,7 +172,7 @@ static int stored(stream *s)
     s->in_at += 4;
     if (len > s->in_len - s->in_at || len > s->out_len - s->out_at)
         return IMGPIX_E_IMAGE;
-    if (len)
+    if (len && !s->measuring)
         memcpy(s->out + s->out_at, s->in + s->in_at, len);
     s->in_at  += len;
     s->out_at += len;
@@ -259,34 +271,64 @@ static int dynamic(stream *s)
     return packed(s, &lencode, &distcode);
 }
 
+/* A stream from its wrapper to the end of its last block, into the room s
+ * has, or into none where s only measures. The caller has seen that the six
+ * bytes of the shortest stream there is are there. */
+static int unpacked(stream *s)
+{
+    const uint8_t *in = s->in;
+    int last, type, code;
+
+    /* The wrapper: this method, a window no wider than there is, its own
+     * two bytes a multiple of 31, and no dictionary agreed beforehand. */
+    if ((in[0] & 0x0F) != 8 || (in[0] >> 4) > 7 || (((uint32_t)in[0] << 8) | in[1]) % 31 != 0 || (in[1] & 0x20))
+        return IMGPIX_E_IMAGE;
+    s->in_at = 2;
+    do {
+        last = taken(s, 1);
+        type = taken(s, 2);
+        if (last < 0 || type < 0)
+            code = IMGPIX_E_IMAGE;
+        else
+            code = type == 0 ? stored(s) : type == 1 ? fixed(s) : type == 2 ? dynamic(s) : IMGPIX_E_IMAGE;
+    } while (code == IMGPIX_OK && !last);
+    return code;
+}
+
+int imgpix_inflate_length(const uint8_t *in, size_t in_len, size_t most, size_t *out_len)
+{
+    stream s;
+
+    if (!in || !out_len || in_len < 6)
+        return IMGPIX_E_IMAGE;
+    memset(&s, 0, sizeof s);
+    s.in        = in;
+    s.in_len    = in_len;
+    s.out_len   = most;
+    s.measuring = 1;
+    /* The four bytes of its check have to be there as well. Whether they
+     * are the check of what it holds is for the reading to say. */
+    if (unpacked(&s) != IMGPIX_OK || s.in_len - s.in_at < 4)
+        return IMGPIX_E_IMAGE;
+    *out_len = s.out_at;
+    return IMGPIX_OK;
+}
+
 int imgpix_inflate(const uint8_t *in, size_t in_len, uint8_t *out, size_t out_len)
 {
     stream s;
     uint32_t low = 1, high = 0, check;
     size_t at, piece;
-    int last, type, code = IMGPIX_OK;
+    int last;
 
     if (!in || (!out && out_len) || in_len < 6)
-        return IMGPIX_E_IMAGE;
-    /* The wrapper: this method, a window no wider than there is, its own
-     * two bytes a multiple of 31, and no dictionary agreed beforehand. */
-    if ((in[0] & 0x0F) != 8 || (in[0] >> 4) > 7 || (((uint32_t)in[0] << 8) | in[1]) % 31 != 0 || (in[1] & 0x20))
         return IMGPIX_E_IMAGE;
     memset(&s, 0, sizeof s);
     s.in      = in;
     s.in_len  = in_len;
-    s.in_at   = 2;
     s.out     = out;
     s.out_len = out_len;
-    do {
-        last = taken(&s, 1);
-        type = taken(&s, 2);
-        if (last < 0 || type < 0)
-            code = IMGPIX_E_IMAGE;
-        else
-            code = type == 0 ? stored(&s) : type == 1 ? fixed(&s) : type == 2 ? dynamic(&s) : IMGPIX_E_IMAGE;
-    } while (code == IMGPIX_OK && !last);
-    if (code != IMGPIX_OK || s.out_at != out_len)
+    if (unpacked(&s) != IMGPIX_OK || s.out_at != out_len)
         return IMGPIX_E_IMAGE;
 
     /* The check of what came out, which follows on the next whole byte. */

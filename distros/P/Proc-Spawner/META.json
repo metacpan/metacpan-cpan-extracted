@@ -1,5 +1,5 @@
 {
-   "abstract" : "start children with posix_spawn(3) and run the one event loop (EXPERIMENTAL)",
+   "abstract" : "start child processes with posix_spawn(3) and wait for them in one event loop (EXPERIMENTAL)",
    "author" : [
       "Ilya Zakharevich"
    ],
@@ -46,6 +46,16 @@
       }
    },
    "release_status" : "stable",
-   "version" : "0.14",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/ilyaz-ai/Proc-Spawner/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/ilyaz-ai/Proc-Spawner.git",
+         "web" : "https://github.com/ilyaz-ai/Proc-Spawner"
+      }
+   },
+   "version" : "0.16",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

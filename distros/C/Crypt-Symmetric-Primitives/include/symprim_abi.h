@@ -11,10 +11,10 @@
  * Crypt::Symmetric::Primitives' own shared object. Nothing is linked: a
  * consumer names no symbol of Crypt::Symmetric::Primitives and each of the
  * two builds, installs and upgrades by itself. A consumer finds this header
- * through ExtUtils::Depends,
+ * through ExtUtils::Configure,
  *
- *     my $pkg = ExtUtils::Depends->new('My::Module', 'Crypt::Symmetric::Primitives');
- *     WriteMakefile(..., $pkg->get_makefile_vars);
+ *     use ExtUtils::Configure;
+ *     WriteMakefile(..., uses => { 'Crypt::Symmetric::Primitives' => '0.01' });
  *
  * and asks for the table once, when it loads.
  *

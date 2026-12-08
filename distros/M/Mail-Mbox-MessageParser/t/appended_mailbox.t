@@ -12,7 +12,6 @@ use Mail::Mbox::MessageParser::Config;
 use File::Spec::Functions qw(:ALL);
 use Test::Utils;
 use FileHandle;
-use File::Slurper qw(read_text write_text);
 
 eval 'require Storable;';
 
@@ -137,9 +136,9 @@ sub TestModifiedMailbox
 
   my $filehandle = new FileHandle($mailbox_filename);
 
-  my ($cache_fh, $cache_fn) = tempfile();
+  my $cache_fn = File::Temp::tempdir(CLEANUP => 1);
 
-  Mail::Mbox::MessageParser::SETUP_CACHE({'file_name' => $cache_fn})
+  Mail::Mbox::MessageParser::SETUP_CACHE({'directory' => $cache_fn})
     if $enable_cache;
 
   my $folder_reader =
@@ -177,7 +176,7 @@ sub GetSecondPart1
 {
   my $source_filename = shift;
 
-  my $mail = read_text($source_filename, undef, 1);
+  my $mail = read_text($source_filename, 1);
 	my ($secondpart) = $mail =~ /.*(From .*)/s;
 
 	return $secondpart;
@@ -189,7 +188,7 @@ sub GetSecondPart2
 {
   my $source_filename = shift;
 
-  my $mail = read_text($source_filename, undef, 1);
+  my $mail = read_text($source_filename, 1);
 	my ($secondpart) = $mail =~ /..*?(From .*)/s;
 
 	return $secondpart;

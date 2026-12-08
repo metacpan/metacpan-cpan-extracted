@@ -668,7 +668,8 @@ void piclock_stream_key(const uint8_t master[PICLOCK_KEY_BYTES],
 #define FLAG_INSIDE         UINT32_C(0x08)
 #define FLAG_PICTURES_SHIFT 4
 #define FLAG_PICTURES       UINT32_C(0x70)
-#define FLAGS_KNOWN         UINT32_C(0x7F)
+#define FLAG_NAMED          UINT32_C(0x80)
+#define FLAGS_KNOWN         UINT32_C(0xFF)
 
 #define MORE_PICTURE 136
 #define MORE_INSIDE  (4 + PICLOCK_INSIDE_CHECK)
@@ -679,7 +680,7 @@ typedef struct {
     uint32_t flags;
     piclock_cost cost;
     size_t   pictures, more;
-    int      holds, inside;
+    int      holds, inside, named;
     uint32_t radius[PICLOCK_PICTURES_MAX], count[PICLOCK_PICTURES_MAX];
     piclock_offset offsets[PICLOCK_PICTURES_MAX][PICLOCK_SLOTS];
     uint32_t inside_len[PICLOCK_PICTURES_MAX];
@@ -718,7 +719,10 @@ static int read_flags(const uint8_t *header, size_t len, front_part *out)
     out->holds    = (int)((out->flags & FLAG_HOLDS) >> FLAG_HOLDS_SHIFT);
     out->inside   = (out->flags & FLAG_INSIDE) != 0;
     out->pictures = (size_t)((out->flags & FLAG_PICTURES) >> FLAG_PICTURES_SHIFT) + 1;
-    if (out->holds > PICLOCK_HOLDS_BYTES)
+    out->named    = (out->flags & FLAG_NAMED) != 0;
+    /* A name is kept for one file. Of anything else it is said by a later
+     * making, if by any. */
+    if (out->holds > PICLOCK_HOLDS_BYTES || (out->named && out->holds != PICLOCK_HOLDS_FILE))
         return PICLOCK_E_VERSION;
     out->more = more_bytes(out->pictures, out->inside);
     return PICLOCK_OK;
@@ -972,7 +976,8 @@ static int front_assemble(const piclock_set *set, const piclock_cost *cost,
     store32(made + AT_FLAGS, (set->passphrase ? FLAG_PASSPHRASE : 0)
                            | ((uint32_t)set->holds << FLAG_HOLDS_SHIFT)
                            | (set->inside ? FLAG_INSIDE : 0)
-                           | ((uint32_t)(set->count - 1) << FLAG_PICTURES_SHIFT));
+                           | ((uint32_t)(set->count - 1) << FLAG_PICTURES_SHIFT)
+                           | (set->holds == PICLOCK_HOLDS_FILE && set->named ? FLAG_NAMED : 0));
     store32(made + AT_MEMORY, cost->memory_kib);
     store32(made + AT_PASSES, cost->passes);
     store32(made + AT_LANES, cost->lanes);
@@ -1131,6 +1136,7 @@ int piclock_front_read(const uint8_t *front, size_t len,
     info->passphrase = (shown.flags & FLAG_PASSPHRASE) != 0;
     info->affordable = piclock_cost_fits(&shown.cost, limits);
     info->holds      = shown.holds;
+    info->named      = shown.named;
     info->inside     = shown.inside;
     info->cost       = shown.cost;
     info->pictures   = (uint32_t)shown.pictures;
@@ -1293,6 +1299,7 @@ static PICLOCK_NOINLINE int front_rekey_work(const uint8_t *old_front, size_t ol
         /* What the file holds is the file's, whatever the new set says. */
         kept_set       = *new_set;
         kept_set.holds = shown.holds;
+        kept_set.named = shown.named;
         code = set_fits(&kept_set, cost, limits);
     }
     if (code == PICLOCK_OK && room < PICLOCK_HEADER_BYTES + more_bytes(kept_set.count, kept_set.inside))

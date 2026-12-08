@@ -11,9 +11,9 @@ is(
     \@all_series,
     [
         qw/
-            DokiDoki First Five FiveGoGo Fresh
-            HeartCatch MaxHeart Smile
-            SplashStar Suite
+            ALaMode Delicious DokiDoki First Five FiveGoGo Fresh GoPrincess HappinessCharge
+            Healingood HeartCatch HirogaruSky Hugtto MahoGirls MaxHeart Smile SplashStar
+            StarDetective StarTwinkle Suite Tropical Wonderful YouAndIdol
             /
     ]
 );

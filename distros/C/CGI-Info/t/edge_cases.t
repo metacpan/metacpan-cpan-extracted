@@ -8,7 +8,7 @@
 use strict;
 use warnings;
 
-use Test::More;
+use Test::Most;
 use Test::Mockingbird 0.08 qw(mock);
 use File::Temp qw(tempdir);
 use File::Spec;

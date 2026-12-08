@@ -49,7 +49,9 @@ DATA
 
     @TieIOMethods
         Those are special tie or PerlIO methods called by the perl core,
-        namely for tieing or PerlIO::via (or both of those) or threads.
+        namely for tieing or PerlIO::via (or both of those) or threads, plus
+        other methods the core calls: "PROPAGATE" for "die", "INC" and
+        "INCDIR" for @INC hooks, and "SWASHNEW".
 
     @UNIVERSALMethods
         Methods defined by the core package UNIVERSAL.

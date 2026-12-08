@@ -1,5 +1,5 @@
 package Mojo::OAuth2;
-$Mojo::OAuth2::VERSION = '0.002';
+$Mojo::OAuth2::VERSION = '0.003';
 use 5.020;
 use warnings;
 use experimental qw/signatures postderef lexical_subs/;
@@ -19,7 +19,7 @@ use Mojo::OAuth2::Tokens;
 my sub pick_auth_method(%options) {
 	my %available = map { $_ => 1 } $options{metadata}->token_endpoint_auth_methods_supported;
 	my @candidates = qw/client_secret_post client_secret_basic/;
-	unshift @candidates, 'plain' if not length $options{client_secret};
+	unshift @candidates, 'none' if not length $options{client_secret};
 	for my $candidate (@candidates) {
 		return $candidate if $available{$candidate};
 	}
@@ -171,7 +171,7 @@ Mojo::OAuth2 - A safe and simple OAuth2 implementation.
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 SYNOPSIS
 

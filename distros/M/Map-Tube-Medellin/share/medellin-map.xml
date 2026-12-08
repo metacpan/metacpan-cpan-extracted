@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<tube name="Medellín Metro, Cable y Tranvía">
+  <lines>
+    <!-- Metro -->
+    <line id="MED_A" name="A" color="#0065B2"/>
+    <line id="MED_B" name="B" color="#F8821D"/>
+    <!-- <line id="MED_E" name="E" color="#F7999D"/> under construction (as of end 2026) -->
+    <line id="MED_H" name="H" color="#E43892"/>
+    <line id="MED_J" name="J" color="#FFCE02"/>
+    <line id="MED_K" name="K" color="#B3D55A"/>
+    <line id="MED_L" name="L" color="#9C6A17"/>
+    <line id="MED_M" name="M" color="#722E8D"/>
+    <line id="MED_P" name="P" color="#EF1730"/>
+    <!-- Tranvía (tram) -->
+    <line id="MED_T" name="T" color="#189F46"/>
+  </lines>
+  <stations>
+    <!-- A -->
+    <station id="med_a01" name="Niquía" line="MED_A:1" link="med_a02"/>
+    <station id="med_a02" name="Bello" line="MED_A:2" link="med_a01,med_a03"/>
+    <station id="med_a03" name="Madera" line="MED_A:3" link="med_a02,med_a04"/>
+    <station id="med_a04" name="Acevedo" line="MED_A:4,MED_K:1,MED_P:4" link="med_a03,med_a05,med_k02,med_p03"/>
+    <station id="med_a05" name="Tricentenario" line="MED_A:5" link="med_a04,med_a06"/>
+    <station id="med_a06" name="Caribe" line="MED_A:6" link="med_a05,med_a07"/>
+    <station id="med_a07" name="Universidad" line="MED_A:7" link="med_a06,med_a08"/>
+    <station id="med_a08" name="Hospital" line="MED_A:8" link="med_a07,med_a09"/>
+    <station id="med_a09" name="Prado" line="MED_A:9" link="med_a08,med_a10"/>
+    <station id="med_a10" name="Parque Berrío" line="MED_A:10" link="med_a09,med_a11"/>
+    <station id="med_a11" name="San Antonio" line="MED_A:11,MED_B:7,MED_T:1" link="med_a10,med_a12,med_b06,med_t02"/>
+    <station id="med_a12" name="Alpujarra" line="MED_A:12" link="med_a11,med_a13"/>
+    <station id="med_a13" name="Exposiciones" line="MED_A:13" link="med_a12,med_a14"/>
+    <station id="med_a14" name="Industriales" line="MED_A:14" link="med_a13,med_a15"/>
+    <station id="med_a15" name="Poblado" line="MED_A:15" link="med_a14,med_a16"/>
+    <station id="med_a16" name="Aguacatala" line="MED_A:16" link="med_a15,med_a17"/>
+    <station id="med_a17" name="Ayurá" line="MED_A:17" link="med_a16,med_a18"/>
+    <station id="med_a18" name="Envigado" line="MED_A:18" link="med_a17,med_a19"/>
+    <station id="med_a19" name="Itagüí" line="MED_A:19" link="med_a18,med_a20"/>
+    <station id="med_a20" name="Sabaneta" line="MED_A:20" link="med_a19,med_a21"/>
+    <station id="med_a21" name="La Estrella" line="MED_A:21" link="med_a20"/>
+    <!-- B -->
+    <station id="med_b01" name="San Javier" line="MED_B:1,MED_J:4" link="med_b02,med_j03"/>
+    <station id="med_b02" name="Santa Lucía" line="MED_B:2" link="med_b01,med_b03"/>
+    <station id="med_b03" name="Floresta" line="MED_B:3" link="med_b02,med_b04"/>
+    <station id="med_b04" name="Estadio" line="MED_B:4" link="med_b03,med_b05"/>
+    <station id="med_b05" name="Suramericana" line="MED_B:5" link="med_b04,med_b06"/>
+    <station id="med_b06" name="Cisneros" line="MED_B:6" link="med_a11,med_b05"/>
+    <!-- E is under construction (as of end 2026) -->
+    <!-- Caribe -->
+    <!-- ... -->
+    <!-- Floresta -->
+    <!-- ... -->
+    <!-- La Palma -->
+    <!-- ... -->
+    <!-- Aguacatala -->
+    <!-- Cable (funicular) -->
+    <!-- H -->
+    <station id="med_h01" name="Oriente" line="MED_H:1,MED_T:9" link="med_h02,med_t08"/>
+    <station id="med_h02" name="Las Torres" line="MED_H:2" link="med_h01,med_h03"/>
+    <station id="med_h03" name="Villa Sierra" line="MED_H:3" link="med_h02"/>
+    <!-- J -->
+    <station id="med_j01" name="La Aurora" line="MED_J:1" link="med_j02"/>
+    <station id="med_j02" name="Vallejuelos" line="MED_J:2" link="med_j01,med_j03"/>
+    <station id="med_j03" name="Juan XXIII" line="MED_J:3" link="med_b01,med_j02"/>
+    <!-- K -->
+    <station id="med_k02" name="Andalucía" line="MED_K:2" link="med_a04,med_k03"/>
+    <station id="med_k03" name="Popular" line="MED_K:3" link="med_k02,med_k04"/>
+    <station id="med_k04" name="Santo Domingo" line="MED_K:4,MED_L:1" link="med_k03,med_l02"/>
+    <!-- L -->
+    <station id="med_l02" name="Arví" line="MED_L:2" link="med_k04"/>
+    <!-- M -->
+    <station id="med_m01" name="Miraflores" line="MED_M:1,MED_T:6" link="med_m02,med_t05,med_t07"/>
+    <station id="med_m02" name="El Pinal" line="MED_M:2" link="med_m01,med_m03"/>
+    <station id="med_m03" name="Trece de Novembre" line="MED_M:3" link="med_m02"/>
+    <!-- P -->
+    <station id="med_p01" name="El Progreso" line="MED_P:1" link="med_p02"/>
+    <station id="med_p02" name="Doce de Octubre" line="MED_P:2" link="med_p01,med_p03"/>
+    <station id="med_p03" name="SENA" line="MED_P:3" link="med_a04,med_p02"/>
+    <!-- T -->
+    <station id="med_t02" name="San José" line="MED_T:2" link="med_a11,med_t03"/>
+    <station id="med_t03" name="Pabellón del Agua EPM" line="MED_T:3" link="med_t02,med_t04"/>
+    <station id="med_t04" name="Bicentenario" line="MED_T:4" link="med_t03,med_t05"/>
+    <station id="med_t05" name="Buenos Aires" line="MED_T:5" link="med_m01,med_t04"/>
+    <station id="med_t07" name="Loyola" line="MED_T:7" link="med_m01,med_t08"/>
+    <station id="med_t08" name="Alejandro Echavarría" line="MED_T:8" link="med_h01,med_t07"/>
+  </stations>
+</tube>

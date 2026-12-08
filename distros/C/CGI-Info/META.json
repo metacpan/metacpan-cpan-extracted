@@ -37,6 +37,7 @@
             "File::Basename" : "0",
             "File::Spec" : "3.4",
             "HTTP::BrowserDetect" : "3.1",
+            "IPC::System::Simple" : "0",
             "JSON::MaybeXS" : "0",
             "Log::Abstraction" : "0.1",
             "Net::CIDR" : "0",
@@ -52,9 +53,10 @@
             "Sys::Hostname" : "0",
             "Sys::Path" : "0",
             "URI::Heuristic" : "0",
+            "autodie" : "0",
             "boolean" : "0",
             "namespace::clean" : "0",
-            "perl" : "5.010"
+            "perl" : "5.026"
          }
       },
       "test" : {
@@ -76,19 +78,18 @@
             "FindBin" : "0",
             "IO::Interactive" : "0",
             "IPC::Run3" : "0",
-            "IPC::System::Simple" : "0",
             "JSON::PP" : "4.02",
             "LWP::UserAgent" : "0",
             "POSIX" : "0",
+            "Package::Stash" : "0",
+            "Sub::Identify" : "0",
             "Taint::Runtime" : "0",
             "Test::Carp" : "0",
-            "Test::CleanNamespaces" : "0",
             "Test::Compile" : "0",
             "Test::DescribeMe" : "0",
             "Test::Log::Abstraction" : "0",
             "Test::Memory::Cycle" : "0",
             "Test::Mockingbird" : "0.08",
-            "Test::More" : "0",
             "Test::Most" : "0",
             "Test::Needs" : "0",
             "Test::NoWarnings" : "0",
@@ -98,7 +99,6 @@
             "Test::Which" : "0",
             "Tie::Filehandle::Preempt::Stdin" : "0",
             "YAML::XS" : "0",
-            "autodie" : "0",
             "strict" : "0",
             "warnings" : "0"
          }
@@ -107,9 +107,7 @@
    "release_status" : "stable",
    "resources" : {
       "bugtracker" : {
-         "mailto" : "bug-CGI-Info@rt.cpan.org",
-         "web" : "https://rt.cpan.org/Public/Dist/Display.html?Name=CGI-Info",
-         "x_url" : "https://rt.cpan.org/Public/Dist/Display.html?Name=CGI-Info"
+         "web" : "https://github.com/nigelhorne/CGI-Info/issues"
       },
       "homepage" : "https://metacpan.org/pod/CGI::Info",
       "repository" : {
@@ -118,6 +116,6 @@
          "web" : "https://github.com/nigelhorne/CGI-Info"
       }
    },
-   "version" : "1.17",
-   "x_serialization_backend" : "JSON::PP version 4.18"
+   "version" : "1.18",
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

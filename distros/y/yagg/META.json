@@ -1,0 +1,88 @@
+{
+   "abstract" : "generate a string generator from a grammar",
+   "author" : [
+      "David Coppit <david@coppit.org>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "gpl_2"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "yagg",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "6.64",
+            "Parse::Yapp" : "1.05"
+         }
+      },
+      "develop" : {
+         "requires" : {
+            "Test::CPAN::Changes" : "0.4",
+            "Test::Perl::Critic" : "0",
+            "Test::Pod" : "1.41"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Carp" : "0",
+            "Cwd" : "0",
+            "Data::Dumper" : "0",
+            "File::Path" : "0",
+            "File::Spec" : "0",
+            "File::Temp" : "0",
+            "FileHandle" : "0",
+            "Getopt::Std" : "0",
+            "IPC::Cmd" : "0",
+            "IPC::Open3" : "0",
+            "Parse::Yapp::Driver" : "1.05",
+            "Text::Template" : "0",
+            "URI" : "0",
+            "perl" : "5.008001"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Exporter" : "5.57",
+            "File::Copy" : "0",
+            "File::Find" : "0",
+            "File::Spec::Functions" : "0",
+            "Test::More" : "0"
+         }
+      }
+   },
+   "provides" : {
+      "yagg" : {
+         "file" : "yagg",
+         "version" : "1.4100"
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/coppit/yagg/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/coppit/yagg.git",
+         "web" : "https://github.com/coppit/yagg"
+      }
+   },
+   "version" : "1.4100",
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

@@ -1,3 +1,51 @@
+Version 0.004 - 2026-12-07
+
+  - Features
+    - Perl ithreads can now be created when alarms exist.
+      (was previously unsupported, throwing an exception)
+    - 'kill' action accepts a PID that is a numeric string.
+    - close/shut_* actions accept IPv6 socket names, and now match unix
+      socket names from pack_sockaddr_un.
+    - EVENT_* constants can now be imported, also via the ':events' tag.
+    - Now supports up to 32766 active alarms
+  - Fixed fork / thread bugs:
+    - Alarms no longer stop working after a forked child process exits.
+      Alarms inherited by a forked child are now inactive in the child
+      until started again, and 'sig' signals the process that triggers it.
+    - The internal control pipe is no longer inherited by child processes.
+    - Programs launched by 'run' and 'exec' no longer start with all
+      signals blocked.
+    - Signals are no longer left blocked if the watch thread fails to start.
+  - Fixed API bugs:
+    - Combining EVENT_SHUT with EVENT_IN or EVENT_PRI, or watching one
+      socket with several alarms, no longer loses some of the events.
+      and constructing a 'sleep' action fails if there is no monotonic
+      clock, instead of the sleep misbehaving later.
+    - $alarm->triggered and ->cur_action no longer report a new alarm
+      as triggered before it has been started.
+    - Fix segfault when passing a glob that was never opened as a handle,
+      and accept IO refs like *STDIN{IO}.
+    - Exceeding limit of active alarms dies cleanly instead of silently
+      ignoring new alarms.
+    - Actions may be supplied in a tied array.
+    - stringify shows all the event flags instead of only SHUT and CLOSE.
+    - get_fd_table_str no longer skips the descriptor following a closed
+      one, truncates long output, or shows garbled unix peer names.
+  - Fixed watcher thread bugs:
+    - The watch thread no longer consumes 100% CPU when a watched socket
+      has an error or hangup status that isn't part of the alarm's events
+      (such as EVENT_PRI on a reset connection, or EVENT_EOF on a socket
+      that was never connected)
+    - If the watch thread stops because of an error, it is now reported
+      on STDERR and the thread is restarted by the next alarm, instead of
+      alarms silently never firing and the program eventually hanging.
+    - Fixed rare potential for corruption of the watch thread's index of
+      file descriptors (requiring very specific fd numbers to trigger, or
+      when tens of thousands of descriptors were being watched)
+    - Errors from actions are reported with an "IO::SocketAlarm:" prefix
+      directly on fd 2, avoiding libc FILE concurrency problems.
+  - Fix compile failure with -Werror=format-security
+
 Version 0.003 - 2024-10-15
 
   - More compatibility fixes

@@ -1,26 +1,19 @@
 # -*- Mode: perl -*-
 
-use strict;
-use 5.005;
-
 package Getargs::Long;
 
-use vars qw($VERSION @ISA @EXPORT);
-$VERSION = sprintf "%d.%02d%02d", q/1.10.12/ =~ /(\d+)/g;
+use 5.008001;
+use strict;
+use warnings;
 
-BEGIN
-{
-  die "This module is known to exercise a bug in 5.6.0. Please upgrade your perl.\n"
-    if $] eq '5.006';
-}
+our $VERSION = '1.1100';
 
 use Log::Agent;
 use Data::Dumper;
 
 require Exporter;
-use vars qw(@EXPORT);
-@ISA = qw(Exporter);
-@EXPORT = qw(getargs cgetargs xgetargs cxgetargs);
+our @ISA = qw(Exporter);
+our @EXPORT = qw(getargs cgetargs xgetargs cxgetargs);
 
 #
 # %ignore
@@ -350,7 +343,7 @@ EOS
 		foreach my $arg (@args) {
 			my ($name, $type, $optional, $dflt) = @$arg;
 			my $has_default = defined $dflt;
-			local $^W = 0;		# Shut up Test::Harness
+			no warnings 'uninitialized';	# $type and $dflt may be undef
 			$sub .= &_q(<<EOS);
 :	# Argument [name=$name, type=$type, optional=$optional, dflt=$dflt]
 :	\$cur = undef;
@@ -1072,6 +1065,9 @@ in the very same order.  Some day, I will probably add another routine to
 take arguments the way C<Getopt::Long> does to cope with this ordering
 problem (but it forces to spell out variables twice -- once for declaration,
 and once for specifying a pointer to it).
+
+Please report bugs and suggestions at
+L<https://github.com/coppit/getargs-long/issues>.
 
 =head1 RELATED MODULE
 

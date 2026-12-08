@@ -2,7 +2,7 @@
 
 # licensed under Artistic License 2.0 (see LICENSE file)
 
-# ABSTRACT: format independent identifier object
+# ABSTRACT: well known subject identifiers
 
 
 package Data::Identifier::Wellknown;
@@ -20,7 +20,7 @@ use Data::Identifier::Generate;
 
 use parent 'Data::Identifier::Interface::Known';
 
-our $VERSION = v0.39.03;
+our $VERSION = v0.39.04;
 
 use constant {
     WK_UUID         => '8be115d2-dc2f-4a98-91e1-a6e3075cbc31', # uuid
@@ -253,11 +253,11 @@ sub _add_classes {
 
 =head1 NAME
 
-Data::Identifier::Wellknown - format independent identifier object
+Data::Identifier::Wellknown - well known subject identifiers
 
 =head1 VERSION
 
-version v0.39.03
+version v0.39.04
 
 =head1 SYNOPSIS
 

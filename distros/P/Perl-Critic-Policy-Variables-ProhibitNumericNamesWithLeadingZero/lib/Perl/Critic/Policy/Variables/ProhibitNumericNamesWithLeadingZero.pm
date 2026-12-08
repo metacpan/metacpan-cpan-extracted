@@ -1,6 +1,6 @@
 package Perl::Critic::Policy::Variables::ProhibitNumericNamesWithLeadingZero;
 
-use 5.006001;
+use 5.010001;
 use strict;
 use warnings;
 
@@ -22,7 +22,7 @@ use Perl::Critic::Utils qw< :booleans :characters hashify :severities >;
 
 use base 'Perl::Critic::Policy';
 
-our $VERSION = '0.003';
+our $VERSION = '0.004';
 
 #-----------------------------------------------------------------------------
 

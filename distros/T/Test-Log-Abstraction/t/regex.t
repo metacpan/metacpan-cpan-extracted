@@ -8,16 +8,17 @@
 #   1. It changed nothing: the old and new forms give identical results on
 #      thousands of generated strings built from the characters each
 #      pattern cares about.
-#   2. It is linear: inputs built to make backtracking explode finish
-#      within a generous time limit, at sizes where quadratic behaviour
-#      would take minutes.
+#   2. It is linear: on inputs built to make backtracking explode, ten
+#      times the input takes about ten times as long, not a hundred.  A
+#      fixed time limit would fail on a slow machine and could pass a
+#      quadratic bug on a fast one.
 
 use strict;
 use warnings;
 
 use Test::Most;
 use Readonly;
-use Time::HiRes ();
+use List::Util ();
 use Scalar::Util ();
 
 use Test::Log::Abstraction;
@@ -27,14 +28,21 @@ Readonly::Scalar my $SAMPLES => 5_000;
 Readonly::Scalar my $MAX_TOKENS => 12;
 Readonly::Scalar my $HUGE => 1_000_000;	# characters in an adversarial input
 # Whitespace floods are smaller: a long-running regex cannot be interrupted
-# by alarm(), so a quadratic regression must fail the budget in seconds,
-# not minutes.  At this size a linear pattern takes about 0.01s and the
+# by alarm(), so a quadratic regression must show itself in seconds, not
+# minutes.  At this size a linear pattern takes about 0.01s and the
 # quadratic one described below about 9s.
 Readonly::Scalar my $FLOOD => 200_000;
 # Zeros before the end of a number: the old integer-fit pattern took 2.3s
 # at 20,000 and grows with the square, so about 14s here
 Readonly::Scalar my $ZERO_FLOOD => 50_000;
-Readonly::Scalar my $BUDGET => 2;	# seconds; linear work at $HUGE takes milliseconds
+Readonly::Scalar my $SCALE => 10;	# the large input is this many times the small one
+Readonly::Scalar my $MAX_GROWTH => 30;	# linear work grows by about $SCALE, quadratic by $SCALE ** 2
+Readonly::Scalar my $TOO_QUICK => 1;	# seconds; a large run faster than this passes untimed
+# The clock behind times() ticks every 10ms on Linux and about 16ms on
+# Windows, so a quick small run can read as 0.  Taking it as at least this
+# keeps the ratio finite: a quadratic large run, at over $TOO_QUICK, still
+# shows a growth above $MAX_GROWTH
+Readonly::Scalar my $CLOCK_TICK => 0.02;	# seconds
 Readonly::Scalar my $FILE => $INC{'Test/Log/Abstraction.pm'};
 
 # The forms before the audit, kept here as the reference behaviour
@@ -74,13 +82,33 @@ sub all_matches {
 	return \@found;
 }
 
-sub within_budget {
-	my ($name, $code) = @_;
+# The CPU time this process has used, in seconds.  Unlike the wall clock,
+# it does not grow while the process waits for a busy machine
+sub cpu_seconds {
+	my ($user, $system) = times();
 
-	my $started = Time::HiRes::time();
-	$code->();
-	my $taken = Time::HiRes::time() - $started;
-	ok($taken < $BUDGET, sprintf('%s: %.3fs', $name, $taken));
+	return $user + $system;
+}
+
+# Check that the time $code->($size) takes grows linearly with $size, by
+# timing it at $size / $SCALE and at $size.  Linear work at these sizes
+# takes milliseconds, so it passes under $TOO_QUICK; a quadratic regression
+# takes seconds at $size, and its growth gives it away on any machine.
+# It counts CPU time, so a loaded machine does not make linear work look
+# quadratic
+sub grows_linearly {
+	my ($name, $size, $code) = @_;
+
+	my $small = int($size / $SCALE);
+	my %taken;
+	foreach my $n ($small, $size) {
+		my $started = cpu_seconds();
+		$code->($n);
+		$taken{$n} = cpu_seconds() - $started;
+	}
+	my $growth = $taken{$size} / List::Util::max($taken{$small}, $CLOCK_TICK);
+	ok(($taken{$size} < $TOO_QUICK) || ($growth < $MAX_GROWTH),
+		sprintf('%s: grows linearly (%.3fs for %d, %.3fs for %d)', $name, $taken{$small}, $small, $taken{$size}, $size));
 	return;
 }
 
@@ -175,42 +203,41 @@ subtest 'location stripping: whitespace floods' => sub {
 	# helps, and the work is quadratic (measured: 2.3s at 100,000 spaces,
 	# 20s at 300,000).  The lookbehind (?<!\s) allows a start only where a
 	# run begins, which makes it linear whatever the optimiser does.
-	within_budget('spaces, then a location that fails at the end', sub { Test::Log::Abstraction::_reason((' ' x $FLOOD) . 'at x line 1.Q') });
-	within_budget('spaces, then this file with no line number', sub { Test::Log::Abstraction::_reason((' ' x $FLOOD) . "at $FILE line Q") });
-	within_budget('alternating spaces and tabs', sub { Test::Log::Abstraction::_reason((" \t" x ($FLOOD / 2)) . 'at x line Q') });
-	within_budget('many almost-locations', sub { Test::Log::Abstraction::_reason((' at x line 1.' x ($HUGE / 16)) . 'Q') });
-	within_budget('one word that never ends', sub { Test::Log::Abstraction::_reason(' at ' . ('x' x $HUGE)) });
+	grows_linearly('spaces, then a location that fails at the end', $FLOOD, sub { Test::Log::Abstraction::_reason((' ' x $_[0]) . 'at x line 1.Q') });
+	grows_linearly('spaces, then this file with no line number', $FLOOD, sub { Test::Log::Abstraction::_reason((' ' x $_[0]) . "at $FILE line Q") });
+	grows_linearly('alternating spaces and tabs', $FLOOD, sub { Test::Log::Abstraction::_reason((" \t" x ($_[0] / 2)) . 'at x line Q') });
+	grows_linearly('many almost-locations', $HUGE, sub { Test::Log::Abstraction::_reason((' at x line 1.' x ($_[0] / 16)) . 'Q') });
+	grows_linearly('one word that never ends', $HUGE, sub { Test::Log::Abstraction::_reason(' at ' . ('x' x $_[0])) });
 	is(Test::Log::Abstraction::_reason("bad   \t at x line 3.\n"), 'bad', 'and still removes a real location, with all the space before it');
 };
 
 subtest 'placeholders: zero floods' => sub {
-	within_budget('one placeholder with a million zeros', sub { Test::Log::Abstraction::_interpolate('%{a}' . ('0' x $HUGE) . 'Q', { a => 1 }) });
-	within_budget('many unfinished placeholders', sub { Test::Log::Abstraction::_interpolate(('%{a}0000' x ($HUGE / 8)) . 'Q', { a => 1 }) });
+	grows_linearly('one placeholder with a flood of zeros', $HUGE, sub { Test::Log::Abstraction::_interpolate('%{a}' . ('0' x $_[0]) . 'Q', { a => 1 }) });
+	grows_linearly('many unfinished placeholders', $HUGE, sub { Test::Log::Abstraction::_interpolate(('%{a}0000' x ($_[0] / 8)) . 'Q', { a => 1 }) });
 	is(Test::Log::Abstraction::_interpolate('[%{a}05d]', { a => 7 }), '[00007]', 'and still reads a zero flag followed by a width');
 };
 
 subtest 'integer placeholders: numbers with a flood of zeros' => sub {
 	my $logger = Test::Log::Abstraction->new(diag => 'none', verbose => 0, i18n => { en => { n => '%{v}d' } });
 	foreach my $tail ('.5', 'e5', '1.5') {
-		my $value = ('0' x $ZERO_FLOOD) . $tail;
-		within_budget("$ZERO_FLOOD zeros, then $tail", sub { $logger->i18n('n', { v => $value }) });
+		grows_linearly("zeros, then $tail", $ZERO_FLOOD, sub { $logger->i18n('n', { v => ('0' x $_[0]) . $tail }) });
 	}
 	is($logger->i18n('n', { v => '0007' }), '7', 'and still drops leading zeros');
 	is($logger->i18n('n', { v => '-0' }), '0', "and still reads '-0' as 0");
 };
 
 subtest 'lang: a long tail that fails at the end' => sub {
-	within_budget('de_ + a million letters + !', sub { eval { Test::Log::Abstraction->new(lang => 'de_' . ('a' x $HUGE) . '!') } });
-	within_budget('de_ + a million separators + !', sub { eval { Test::Log::Abstraction->new(lang => 'de_' . ('.-@' x ($HUGE / 3)) . '!') } });
+	grows_linearly('de_ + letters + !', $HUGE, sub { eval { Test::Log::Abstraction->new(lang => 'de_' . ('a' x $_[0]) . '!') } });
+	grows_linearly('de_ + separators + !', $HUGE, sub { eval { Test::Log::Abstraction->new(lang => 'de_' . ('.-@' x ($_[0] / 3)) . '!') } });
 	is(Test::Log::Abstraction->new(lang => 'de_DE.UTF-8@euro')->lang(), 'de', 'and still accepts a full locale name');
 };
 
 subtest 'validator prefix: values built to make it backtrack' => sub {
 	# The value is quoted in the validator's message, so each of these
 	# reaches the prefix pattern through a rejected country
-	within_budget('a million almost-prefixes', sub { eval { Test::Log::Abstraction->new(country => 'Params::Validate::Strict line ' x ($HUGE / 30)) } });
-	within_budget('a prefix with a million digits and no colon', sub { eval { Test::Log::Abstraction->new(country => 'Params::Validate::Strict line ' . ('9' x $HUGE)) } });
-	within_budget(q{a million bare 'validate_strict:'}, sub { eval { Test::Log::Abstraction->new(country => 'validate_strict: ' x ($HUGE / 17)) } });
+	grows_linearly('many almost-prefixes', $HUGE, sub { eval { Test::Log::Abstraction->new(country => 'Params::Validate::Strict line ' x ($_[0] / 30)) } });
+	grows_linearly('a prefix with a flood of digits and no colon', $HUGE, sub { eval { Test::Log::Abstraction->new(country => 'Params::Validate::Strict line ' . ('9' x $_[0])) } });
+	grows_linearly(q{many bare 'validate_strict:'}, $HUGE, sub { eval { Test::Log::Abstraction->new(country => 'validate_strict: ' x ($_[0] / 17)) } });
 	throws_ok { Test::Log::Abstraction->new(country => 'XYZ') } qr/invalid argument: Parameter 'country' \(XYZ\) must match/, 'and a plain bad value is still reported in full';
 };
 

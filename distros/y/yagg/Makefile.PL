@@ -1,121 +1,129 @@
 #!/usr/bin/perl
 
+use 5.008001;
 use strict;
+use warnings;
 
-# For PRIVATE Module::Install extensions
-use lib 'private-lib';
+use ExtUtils::MakeMaker 6.64;
 
-use lib '.';
-use inc::Module::Install;
-
-# To prevent MakeMaker from processing our old directory
-BEGIN { makemaker_args( NORECURS => 1 ) }
-
-print "\n", '-'x78, "\n\n";
-
-# Do all_from first to get the required perl version before
-# check_custom_installation runs
-name('yagg');
-all_from('yagg');
-
-auto_set_bugtracker;
-githubmeta;
-
-provides(
-  'yagg' => {
-    file => 'yagg',
-    version => version(),
-  }
-);
-
-# Perl 5.6 doesn't work with URI::Escape. We get an error about Exporter not exporting "import"
-perl_version '5.008';
-
-check_custom_installation();
-
-install_script('yagg');
-
-configure_requires(
-  # Module::Install::Bugtracker needs this
-  'URI::Escape' => 0,
-);
-
-requires(
-  'perl' => '5.005',
-  'Carp' => 0,
-  'URI' => 0,
-  'Data::Dumper' => 0,
-  'FileHandle' => 0,
-  'File::Temp' => 0,
-  'File::Path' => 0,
-  'Getopt::Std' => 0,
-  'IPC::Open3' => 0,
-  'Text::Template' => 0,
-  'Parse::Yapp::Driver' => 1.05,
-);
-
-test_requires(
-  'Test::Compile' => 0,
-  'File::Slurper' => 0,
-  'Test::More' => 0,
-  'File::Find' => 0,
-  'File::Spec::Functions' => 0,
-  'Cwd' => 0,
-);
-
-my $locations = configure_programs();
-
-foreach my $program (keys %$locations)
+# yagg generates C++ code and builds it with GNU make and a Unix toolchain
+if ($^O eq 'MSWin32')
 {
-  die "prerequisite program \"$program\" not found\n" unless defined $$locations{$program};
+  print "OS unsupported: yagg needs a Unix-like system. On Windows, use WSL\n" .
+    "(Windows Subsystem for Linux).\n";
+  exit 0;
 }
 
-print "\n", '-'x78, "\n\n";
-
-clean_files('lib/yagg/TerminalParser.pm', 'lib/yagg/NonterminalParser.pm');
-
-license 'gpl2';
-
-use_standard_tests;
-
-auto_license(holder => 'David Coppit');
-
-no_index 'directory' => 'private-lib';
-
-enable_verbose_cpan_testing();
-
-make_parsers($$locations{'yapp'}{'path'});
-
-realclean_files('inc');
-
-WriteAll;
-
-# ---- Workaround for broken module ----
-# https://rt.cpan.org/Ticket/Display.html?id=125772
+# Create the grammar parsers with Parse::Yapp, as its yapp script would
 {
-  package Module::Install::StandardTests;
+  require Parse::Yapp;
 
-  sub write_standard_test_compile {
-      my $self = shift;
-      $self->write_test_file('000_standard__compile.t', q/
-          BEGIN {
-            if ($^O eq 'MSWin32') {
-              require Test::More;
-              Test::More->import(skip_all =>
-                  "Test::Compile doesn't work properly on Windows");
-            } else {
-              require Test::More;
-              Test::More->import();
-              eval "use Test::Compile";
-              Test::More->builder->BAIL_OUT(
-                  "Test::Compile required for testing compilation") if $@;
-              all_pm_files_ok();
-            }
-          }
-      /);
+  my %parsers = (
+    'yagg::NonterminalParser' => ['etc/nonterminal_parser_grammar.yp',
+      'lib/yagg/NonterminalParser.pm'],
+    'yagg::TerminalParser' => ['etc/terminal_parser_grammar.yp',
+      'lib/yagg/TerminalParser.pm'],
+  );
+
+  foreach my $class (sort keys %parsers)
+  {
+    my ($grammar, $module) = @{ $parsers{$class} };
+
+    print "Creating $module from $grammar\n";
+
+    my $parser = Parse::Yapp->new(inputfile => $grammar);
+
+    open my $out, '>', $module or die "Can't write $module: $!\n";
+    print $out $parser->Output(classname => $class);
+    close $out or die "Can't write $module: $!\n";
   }
 }
 
-print "\n", '-'x78, "\n\n";
+my $version = MM->parse_version('yagg');
 
-fix_sort_versions('inc/Sort/Versions.pm');
+WriteMakefile(
+  NAME             => 'yagg',
+  DISTNAME         => 'yagg',
+  AUTHOR           => 'David Coppit <david@coppit.org>',
+  VERSION_FROM     => 'yagg',
+  ABSTRACT_FROM    => 'yagg',
+  LICENSE          => 'gpl_2',
+  MIN_PERL_VERSION => '5.008001',
+  EXE_FILES        => ['yagg'],
+
+  CONFIGURE_REQUIRES => {
+    'ExtUtils::MakeMaker' => '6.64',
+    # Creates lib/yagg/NonterminalParser.pm and lib/yagg/TerminalParser.pm
+    'Parse::Yapp'         => '1.05',
+  },
+
+  PREREQ_PM => {
+    'Carp'                => 0,
+    'Cwd'                 => 0,
+    'Data::Dumper'        => 0,
+    'File::Path'          => 0,
+    'File::Spec'          => 0,
+    'File::Temp'          => 0,
+    'FileHandle'          => 0,
+    'Getopt::Std'         => 0,
+    'IPC::Cmd'            => 0,
+    'IPC::Open3'          => 0,
+    'Parse::Yapp::Driver' => '1.05',
+    'Text::Template'      => 0,
+    'URI'                 => 0,
+  },
+
+  TEST_REQUIRES => {
+    'Exporter'              => '5.57',
+    'File::Copy'            => 0,
+    'File::Find'            => 0,
+    'File::Spec::Functions' => 0,
+    'Test::More'            => 0,
+  },
+
+  META_MERGE => {
+    'meta-spec' => { version => 2 },
+    provides => {
+      yagg => { file => 'yagg', version => $version },
+    },
+    prereqs => {
+      develop => {
+        requires => {
+          'Test::CPAN::Changes' => '0.4',
+          'Test::Perl::Critic'  => 0,
+          'Test::Pod'           => '1.41',
+        },
+      },
+    },
+    resources => {
+      repository => {
+        type => 'git',
+        url  => 'https://github.com/coppit/yagg.git',
+        web  => 'https://github.com/coppit/yagg',
+      },
+      bugtracker => {
+        web => 'https://github.com/coppit/yagg/issues',
+      },
+    },
+  },
+
+  # Don't process the old directory
+  NORECURS => 1,
+
+  dist  => { COMPRESS => 'gzip -9f', SUFFIX => 'gz' },
+  clean => { FILES =>
+    'yagg-* lib/yagg/NonterminalParser.pm lib/yagg/TerminalParser.pm' },
+);
+
+package MY;
+
+# Make CPAN Testers reports show every test's output, so that failures can be
+# diagnosed from the report alone.
+sub test_via_harness {
+  my ($self, $perl, $tests) = @_;
+
+  my $command = $self->SUPER::test_via_harness($perl, $tests);
+  $command =~ s/\$\(TEST_VERBOSE\)/1/ if $ENV{AUTOMATED_TESTING};
+
+  return $command;
+}

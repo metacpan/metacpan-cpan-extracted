@@ -1,5 +1,6 @@
 #include "imgpix/encode.h"
 
+#include "imgpix/image.h"
 #include "imgpix/imgpix.h"
 #include "imgpix/wipe.h"
 
@@ -861,6 +862,88 @@ static int written(const uint8_t *rgba, uint32_t width, uint32_t height, int way
 int imgpix_webp_write(const uint8_t *rgba, uint32_t width, uint32_t height, imgpix_bytes *out)
 {
     return written(rgba, width, height, CHOSEN, out);
+}
+
+/* A chunk: four letters, how long what it holds is, what it holds, and a
+ * byte of nought where that is an odd number of bytes. */
+static int chunk_put(imgpix_bytes *out, const char *name, const uint8_t *holds, size_t len)
+{
+    uint8_t head[8];
+    int code, i;
+
+    memcpy(head, name, 4);
+    for (i = 0; i < 4; i++)
+        head[4 + i] = (uint8_t)(len >> (8 * i));
+    code = imgpix_bytes_put(out, head, sizeof head);
+    if (code == IMGPIX_OK)
+        code = imgpix_bytes_put(out, holds, len);
+    head[0] = 0;
+    return code == IMGPIX_OK && (len & 1) ? imgpix_bytes_put(out, head, 1) : code;
+}
+
+int imgpix_webp_write_meta(const uint8_t *rgba, uint32_t width, uint32_t height, const imgpix_meta *meta, imgpix_bytes *out)
+{
+    imgpix_bytes plain;
+    uint8_t head[12], canvas[10];
+    size_t begun, whole;
+    int code, profile, block, packet, i;
+
+    profile = imgpix_meta_coloured(IMGPIX_IMAGE_WEBP, meta);
+    block   = meta && meta->exif_len && imgpix_meta_fit(IMGPIX_IMAGE_WEBP, meta, IMGPIX_META_EXIF, 0) == IMGPIX_FITS;
+    packet  = meta && meta->xmp_len && imgpix_meta_fit(IMGPIX_IMAGE_WEBP, meta, IMGPIX_META_XMP, 0) == IMGPIX_FITS;
+    if (!profile && !block && !packet)
+        return written(rgba, width, height, CHOSEN, out);
+    if (!out)
+        return IMGPIX_E_ARGUMENT;
+
+    /* The picture first, as the file of the short form that it would be
+     * with nothing said beside it: twelve bytes, and then the one chunk
+     * that is the picture. */
+    imgpix_bytes_begin(&plain);
+    code = written(rgba, width, height, CHOSEN, &plain);
+    if (code != IMGPIX_OK) {
+        imgpix_bytes_free(&plain);
+        return code;
+    }
+    begun = out->len;
+    /* The file of the long form. It begins with a chunk that says which of
+     * the three are there, whether any pixel is not solid, which the
+     * picture's own first bytes have said already, and each side of the
+     * picture less one in three bytes. */
+    memcpy(head, plain.at, sizeof head);
+    memset(canvas, 0, sizeof canvas);
+    canvas[0] = (uint8_t)((profile ? 0x20 : 0) | (plain.at[24] & 0x10) | (block ? 0x08 : 0) | (packet ? 0x04 : 0));
+    for (i = 0; i < 3; i++) {
+        canvas[4 + i] = (uint8_t)((width - 1) >> (8 * i));
+        canvas[7 + i] = (uint8_t)((height - 1) >> (8 * i));
+    }
+    code = imgpix_bytes_put(out, head, sizeof head);
+    if (code == IMGPIX_OK)
+        code = chunk_put(out, "VP8X", canvas, sizeof canvas);
+    if (code == IMGPIX_OK && profile)
+        code = chunk_put(out, "ICCP", meta->icc, meta->icc_len);
+    if (code == IMGPIX_OK)
+        code = imgpix_bytes_put(out, plain.at + 12, plain.len - 12);
+    if (code == IMGPIX_OK && block)
+        code = chunk_put(out, "EXIF", meta->exif, meta->exif_len);
+    if (code == IMGPIX_OK && packet)
+        code = chunk_put(out, "XMP ", meta->xmp, meta->xmp_len);
+    imgpix_bytes_free(&plain);
+    /* The file says how long it is in 32 bits, after its first eight bytes.
+     * One that is longer is no WebP, and no test has four thousand million
+     * bytes to say beside a picture.
+     # uncoverable branch true */
+    if (code == IMGPIX_OK && out->len - begun - 8 > UINT32_C(0xFFFFFFFE))
+        code = IMGPIX_E_ARGUMENT; /* # uncoverable statement */
+    if (code == IMGPIX_OK) {
+        whole = out->len - begun - 8;
+        for (i = 0; i < 4; i++)
+            out->at[begun + 4 + i] = (uint8_t)(whole >> (8 * i));
+    } else {
+        out->len = begun;
+    }
+    imgpix_wipe(head, sizeof head);
+    return code;
 }
 
 int imgpix_webp_write_one(const uint8_t *rgba, uint32_t width, uint32_t height, int way, imgpix_bytes *out)

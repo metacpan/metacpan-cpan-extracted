@@ -58,6 +58,14 @@ my ($png_at, $gif_at) = ('t/data/smoke/smoke.png', 't/data/smoke/smoke.gif');
 my $png = slurp($png_at);
 my $gif = slurp($gif_at);
 
+# And a picture that says something beside its pixels: two comments.
+my $commented_at = 't/data/meta/gif-comments.gif';
+my $commented    = slurp($commented_at);
+
+# And the least Exif block that says how a picture is turned: its header,
+# and a directory of one entry that says 6.
+my $block = "II\x2A\x00" . pack('V v', 8, 1) . pack('v v V v v', 0x0112, 3, 1, 6, 0) . pack('V', 0);
+
 # Eleven letters packed with nothing taken out: a stream that gives its
 # length and no other.
 my $letters = 'hello world';
@@ -72,6 +80,9 @@ my $written_jpeg = File::Temp::tempdir(CLEANUP => 1) . '/dots.jpg';
 # than a table holds: the two ways there are of writing it as a WebP with no
 # table give other bytes, so which was asked for shows in the answer. The
 # two pixels have a table, and are written with it where that is asked for.
+# The two pixels again, saying something beside themselves.
+my $speaks = { %$dots, meta => { text => [ { text => 'a comment' } ] } };
+
 my $slope = { width => 20, height => 20, rgba => join '', map { my $y = $_; map { pack 'C4', $_ * 9, $y * 9, $_ + $y, 255 } 0 .. 19 } 0 .. 19 };
 
 my $too_many = qr/\Adied: more pixels than were allowed, or no memory for them at /;
@@ -98,8 +109,20 @@ my @calls = (
     [ 'Image::Pixels::decode_file',     \&Image::Pixels::decode_file, $gif_at, 'most', 1000 ],
     [ 'Image::Pixels::info',            \&Image::Pixels::info, $png ],
     [ 'Image::Pixels::info',            \&Image::Pixels::info, 'not a picture' ],
+    [ 'Image::Pixels::metadata',        \&Image::Pixels::metadata, $png ],
+    [ 'Image::Pixels::metadata',        \&Image::Pixels::metadata, $commented ],
+    [ 'Image::Pixels::metadata',        \&Image::Pixels::metadata, 'not a picture' ],
+    [ 'Image::Pixels::metadata_file',   \&Image::Pixels::metadata_file, $png_at ],
+    [ 'Image::Pixels::metadata_file',   \&Image::Pixels::metadata_file, $commented_at ],
+    [ 'Image::Pixels::exif',            \&Image::Pixels::exif, $block ],
+    [ 'Image::Pixels::exif',            \&Image::Pixels::exif, 'not a block' ],
+    [ 'Image::Pixels::exif_turned',     \&Image::Pixels::exif_turned, $block, 1 ],
+    [ 'Image::Pixels::exif_turned',     \&Image::Pixels::exif_turned, $block, 8 ],
+    [ 'Image::Pixels::exif_turned',     \&Image::Pixels::exif_turned, 'not a block', 3 ],
     [ 'Image::Pixels::_inflate',        \&Image::Pixels::_inflate, $stream, 11 ],
     [ 'Image::Pixels::_inflate',        \&Image::Pixels::_inflate, $stream, 10 ],
+    [ 'Image::Pixels::_inflate_length', \&Image::Pixels::_inflate_length, $stream, 11 ],
+    [ 'Image::Pixels::_inflate_length', \&Image::Pixels::_inflate_length, $stream, 10 ],
     [ 'Image::Pixels::_deflate',        \&Image::Pixels::_deflate, $letters ],
     [ 'Image::Pixels::_deflate',        \&Image::Pixels::_deflate, $letters x 40 ],
     [ 'Image::Pixels::_crc32',          \&Image::Pixels::_crc32, $letters ],
@@ -110,6 +133,9 @@ my @calls = (
     [ 'Image::Pixels::encode_file',     \&Image::Pixels::encode_file, $written_at, $dots ],
     [ 'Image::Pixels::encode_file',     \&Image::Pixels::encode_file, $written_at, $dots, 'format', 'png' ],
     [ 'Image::Pixels::encode',          \&Image::Pixels::encode, $dots, 'format', 'jpeg', 'quality', 60, 'colour', 'full', 'over', [ 9, 99, 199 ] ],
+    [ 'Image::Pixels::encode',          \&Image::Pixels::encode, $dots, 'format', 'png', 'meta', { exif => $block, text => [ { text => 'said' } ] } ],
+    [ 'Image::Pixels::encode',          \&Image::Pixels::encode, $speaks, 'format', 'gif' ],
+    [ 'Image::Pixels::encode_file',     \&Image::Pixels::encode_file, $written_at, $speaks, 'meta', {} ],
     [ 'Image::Pixels::encode_file',     \&Image::Pixels::encode_file, $written_jpeg, $dots, 'quality', 60, 'over', [ 9, 99, 199 ] ],
     [ q{Image::Pixels::_bmp_size},        \&Image::Pixels::_bmp_size, 23, 17 ],
     [ q{Image::Pixels::_bmp_size},        \&Image::Pixels::_bmp_size, 1073741794, 1 ],
@@ -143,9 +169,9 @@ my %apart = map { $_ => 1 } qw(
         }
     }
     is_deeply(\@missed, [], 'every function of the engine is in the list below, or is set apart with a reason');
-    is(scalar @doors, 22, q{there are twenty-two of them, with the two that perl calls for itself})
+    is(scalar @doors, 27, q{there are twenty-seven of them, with the two that perl calls for itself})
         or diag "they are: @doors";
-    is(scalar(keys %listed) + scalar(keys %apart), 22, q{thirteen that take something and nine that take nothing});
+    is(scalar(keys %listed) + scalar(keys %apart), 27, q{eighteen that take something and nine that take nothing});
     cmp_ok(scalar @calls, q{>=}, 30, q{and the list is the size it was});
 }
 
@@ -286,8 +312,8 @@ my $runs = 'Image::Pixels::Runs';
 # ---- most ------------------------------------------------------------------ #
 
 my $plain = outcome(\&Image::Pixels::decode, $png);
-like($plain, qr/\Agave \{format=706e67,height=33,rgba=[0-9a-f]{120},width=35\}\z/,
-    'a small picture gives a hash of its kind, its two sides and sixty bytes');
+like($plain, qr/\Agave \{format=706e67,height=33,meta=\{\},rgba=[0-9a-f]{120},width=35\}\z/,
+    'a small picture gives a hash of its kind, its two sides, sixty bytes, and the nothing it says beside them');
 
 {
     # A number given as text is read as the text says, and never as the
@@ -340,6 +366,14 @@ like(outcome(\&Image::Pixels::info), qr/\Adied: Usage: Image::Pixels::info\(byte
 like(outcome(\&Image::Pixels::info, $png, 1), qr/\Adied: Usage: Image::Pixels::info\(bytes\) at /, 'and nothing after them');
 like(outcome(\&Image::Pixels::info, $png, most => 1), qr/\Adied: Usage: Image::Pixels::info\(bytes\) at /, 'not even most, which it has no use for');
 like(outcome(\&Image::Pixels::_inflate, $stream), qr/\Adied: Usage: Image::Pixels::_inflate\(bytes, length\) at /, 'a stream needs its length');
+like(outcome(\&Image::Pixels::_inflate_length, $stream), qr/\Adied: Usage: Image::Pixels::_inflate_length\(bytes, most\) at /, 'and to be measured, the most it may hold');
+like(outcome(\&Image::Pixels::metadata), qr/\Adied: Usage: Image::Pixels::metadata\(bytes\) at /, 'what a file says beside its pixels is asked of its bytes');
+like(outcome(\&Image::Pixels::metadata, $png, most => 1), qr/\Adied: Usage: Image::Pixels::metadata\(bytes\) at /, 'and of nothing after them');
+like(outcome(\&Image::Pixels::metadata_file), qr/\Adied: Usage: Image::Pixels::metadata_file\(path\) at /, 'or of a path');
+like(outcome(\&Image::Pixels::metadata_file, $png_at, most => 1), qr/\Adied: Usage: Image::Pixels::metadata_file\(path\) at /, 'and nothing after it');
+like(outcome(\&Image::Pixels::exif), qr/\Adied: Usage: Image::Pixels::exif\(bytes\) at /, 'an Exif block is asked about by its bytes');
+like(outcome(\&Image::Pixels::exif, $block, 1), qr/\Adied: Usage: Image::Pixels::exif\(bytes\) at /, 'and by nothing after them');
+like(outcome(\&Image::Pixels::exif_turned, $block), qr/\Adied: Usage: Image::Pixels::exif_turned\(bytes, turned\) at /, 'and is turned by being told which way');
 
 for my $door ([ decode => \&Image::Pixels::decode, $png ], [ decode_file => \&Image::Pixels::decode_file, $png_at ]) {
     my ($name, $code, $first) = @$door;

@@ -6,7 +6,7 @@ use Test::More;
 use Config;
 use File::Spec;
 use File::Temp ();
-use Image::Pixels qw(decode decode_file encode);
+use Image::Pixels qw(decode decode_file encode metadata exif exif_turned);
 
 # A program run under -T marks what came from outside it. A scalar that
 # carries that mark and nothing else is read where it stands, without the
@@ -27,6 +27,7 @@ my @perl = ($^X, '-T', map { '-I' . File::Spec->rel2abs($_) } grep { !ref && -d 
 my $dir  = File::Temp::tempdir(CLEANUP => 1);
 my $null = File::Spec->devnull;
 my $png  = File::Spec->rel2abs('t/data/smoke/smoke.png');
+my $all  = File::Spec->rel2abs('t/data/meta/png-all.png');
 
 open my $script, '>', "$dir/marked.pl" or die "cannot write $dir/marked.pl: $!";
 print {$script} <<'SCRIPT';
@@ -90,6 +91,32 @@ for my $kind (qw(png bmp jpeg gif webp)) {
     print $tried->(sub { unpack 'H*', Image::Pixels::encode(\%marked, format => $kind . $outside) }), "\n";
 }
 print 'still marked: ', join(' ', map { Scalar::Util::tainted($_) ? 1 : 0 } $bytes, $path, $most, $few, $marked_last, $marked_first, $longer, "$object", @marked{qw(width height rgba)}), "\n";
+
+# What a file says beside its pixels, read from marked bytes and from a file
+# at a marked path. Then each thing it says, marked, asked about and written.
+my $beside = shift;
+open $in, '<:raw', $beside or die "cannot read $beside: $!";
+my $speaks = do { local $/; <$in> };
+close $in;
+my $flat;
+$flat = sub {
+    my ($thing) = @_;
+    return 'undef' unless defined $thing;
+    return '[' . join(',', map { $flat->($_) } @$thing) . ']' if ref $thing eq 'ARRAY';
+    return '{' . join(',', map { "$_=" . $flat->($thing->{$_}) } sort keys %$thing) . '}' if ref $thing eq 'HASH';
+    return unpack 'H*', $thing;
+};
+print $tried->(sub { $flat->(Image::Pixels::metadata($speaks)) }), "\n";
+print $tried->(sub { $flat->(Image::Pixels::metadata_file($beside . $outside)) }), "\n";
+my $found = Image::Pixels::metadata($speaks);
+my %said  = (exif => $found->{exif} . $outside, icc => $found->{icc} . $outside, xmp => $found->{xmp} . $outside,
+             text => [ { keyword => 'Comment' . $outside, text => 'said by a marked hand' . $outside, language => 'en' . $outside } ]);
+print 'marked things said: ', join(' ', map { Scalar::Util::tainted($_) ? 1 : 0 } @said{qw(exif icc xmp)}, @{ $said{text}[0] }{qw(keyword text language)}), "\n";
+print $tried->(sub { $flat->(Image::Pixels::exif($said{exif})) }), "\n";
+print $tried->(sub { unpack 'H*', Image::Pixels::exif_turned($said{exif}, 0 + ('3' . $outside)) }), "\n";
+print $tried->(sub { unpack 'H*', Image::Pixels::encode(\%marked, format => 'png', meta => \%said) }), "\n";
+print $tried->(sub { unpack 'H*', Image::Pixels::encode({ %marked, meta => \%said }, format => 'jpeg' . $outside) }), "\n";
+print 'things still marked: ', join(' ', map { Scalar::Util::tainted($_) ? 1 : 0 } @said{qw(exif icc xmp)}, @{ $said{text}[0] }{qw(keyword text language)}), "\n";
 SCRIPT
 close $script or die "cannot write $dir/marked.pl: $!";
 
@@ -102,7 +129,7 @@ open my $kept_err, '>&', \*STDERR or die "cannot keep STDERR: $!";
 open STDIN,  '<', $null             or die "cannot read $null: $!";
 open STDOUT, '>', "$dir/said"       or die "cannot write $dir/said: $!";
 open STDERR, '>', "$dir/complained" or die "cannot write $dir/complained: $!";
-my $ran = system { $perl[0] } @perl, "$dir/marked.pl", $png;
+my $ran = system { $perl[0] } @perl, "$dir/marked.pl", $png, $all;
 my $status = $ran == -1 ? "not started: $!" : $? & 127 ? 'signal ' . ($? & 127) : $? >> 8;
 open STDIN,  '<&', $kept_in  or die "cannot put STDIN back: $!";
 open STDOUT, '>&', $kept_out or die "cannot put STDOUT back: $!";
@@ -136,5 +163,25 @@ for my $n (0 .. 4) {
     is($said[ 10 + $n ], unpack('H*', encode($here, format => $kind)), "is written as a $kind, named by a marked name, in the bytes an unmarked one is");
 }
 is($said[15], 'still marked: 1 1 1 1 1 1 1 1 1 1 1', 'and none of them has lost its mark by being read');
+
+# What a file says beside its pixels, and each thing it says.
+sub flat {
+    my ($thing) = @_;
+    return 'undef' unless defined $thing;
+    return '[' . join(',', map { flat($_) } @$thing) . ']' if ref $thing eq 'ARRAY';
+    return '{' . join(',', map { "$_=" . flat($thing->{$_}) } sort keys %$thing) . '}' if ref $thing eq 'HASH';
+    return unpack 'H*', $thing;
+}
+my $speaks = do { open my $in, '<:raw', $all or die "cannot read $all: $!"; local $/; <$in> };
+my $found  = metadata($speaks) or die 'the picture that says all four is not read';
+my %things = (%$found, text => [ { keyword => 'Comment', text => 'said by a marked hand', language => 'en' } ]);
+is($said[16], flat($found), 'what marked bytes say beside their pixels is read as it is from unmarked ones');
+is($said[17], flat($found), 'and from a file at a marked path');
+is($said[18], 'marked things said: 1 1 1 1 1 1', 'an Exif block, a profile, a packet and a piece of text, each of them marked');
+is($said[19], flat(exif($found->{exif})), 'a marked Exif block is asked about as an unmarked one is');
+is($said[20], unpack('H*', exif_turned($found->{exif}, 3)), 'and is turned, by a marked number, as an unmarked one is');
+is($said[21], unpack('H*', encode($here, format => 'png', meta => \%things)), 'marked things, named, are written with marked pixels in the bytes unmarked ones are');
+is($said[22], unpack('H*', encode({ %$here, meta => \%things }, format => 'jpeg')), 'and so they are riding along in the picture');
+is($said[23], 'things still marked: 1 1 1 1 1 1', 'and none of them has lost its mark by being read');
 
 done_testing;

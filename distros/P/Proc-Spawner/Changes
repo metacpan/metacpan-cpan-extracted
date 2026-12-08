@@ -1,5 +1,1231 @@
 Revision history for Proc-Spawner (EXPERIMENTAL)
 
+0.16  2026-12-07
+      - Tests that failed under en_US.UTF-8 (Debian 12): t/programs.t's
+        X89 cases run in the C locale, as their expected texts are
+        (printf's messages quote by LC_MESSAGES; both locales are tested by
+        the cases t/programs.t runs against t/programs.txt's records);
+        t/dash.t: a known difference may be marked LOCALE, known only where
+        the collation locale sorts names otherwise than bytes, and t1.txt's
+        host* is one (pathname expansion by LC_COLLATE, D7; dash by bytes).
+        What stays uncovered: TODO, "t/dash.t and the collation locale".
+      - X118: under the GNU C library 2.36 (Debian 12) the programs that
+        posix_spawn starts have signals 32 and 33 ignored, those a fork
+        starts not; t/dash.t's sigenv.txt compares them with dash's.  Open;
+        that comparison is a TODO test meanwhile.
+      - The parse results' digest (large-subset-state.md, section 3) is
+        9e7dab0369496c162221f4de38d35106b7a13aae67a0c354225bba68106eea3b;
+        it differs from 0.15's (fdd8b2d7...) only in $VERSION.
+      - Tests of the release: make disttest, 903 PASS (Ubuntu 24.04, GNU C
+        library 2.39, Perl 5.38.2).  Not run again: t/flavors.pl, the Wine
+        runs, t/missing-matrix.pl; doc/test-results/ holds 0.15's records.
+
+0.15  2026-12-07
+      - The corpus runs of 2026-12-07 (main after the merges of 2026-12-04,
+        in parts on 8 machines) are the records now: collection
+        proc-spawner/2026-12-07-post-0.14-parts of Proc-Spawner-results,
+        stamped (the records the runs write themselves as written, the
+        others made again from the stored runs with the fix of X117), and
+        every document part make docs-check names brought in line: the
+        match 1,907 = 1,851 legalized + 49 chance + 7 not legalized (the
+        same 7), alike 38,545 (on 2026-12-02: 1,852, 48, 7); the base run
+        same 15,782, ShellSpawn differs 14, known chance 0, shells differ
+        1,252 (967 as dash, 132 as bash, 153 as neither), timeouts 14.
+        Against the runs of 2026-12-02 snippet by snippet: every move is
+        timing, chance by the codes, or X106's fix showing in the runs for
+        the first time; X86 empties /tmp in the base runs too, so the
+        variant tmp changes nothing; the executor's changes of 2026-12-04
+        changed no snippet's group.  Two builtin calls whose words hold the
+        run's own directory now fail where the isolated tool runs them
+        alone (a fault of the measurement, not of ShellSpawn).  The Wine
+        regrouping with the new match: 135 say nothing (48 chance).
+      - Fixed X117 (ours, the base run's report): large-subset-runreport.pl
+        lost the empty line that an argument's newline makes in the calls'
+        log when that call was logged last in one shell only, so NB:738 (in
+        the runs of 2026-12-02 too) and NB:976 counted as ShellSpawn as
+        neither where it is as bash; the empty lines are kept now, as the
+        match report already did.  Test: t/runreport.t.
+        large-subset-rereport.sh gives builtins -order, as corpus.mk does,
+        so that the stored runs give the record as the run wrote it (the
+        examples named first in the corpus's order).
+        large-subset-match-known.tsv: NB:12523 in step 3's setup control/s3
+        is chance (find's * against the file that sort's >> creates in the
+        same pipeline; by hand, 100 runs each: dash saw it 19 times, bash
+        13, ShellSpawn 0).
+      - corpus-all in parallel (branch corpus-parts, merged), on one
+        machine and on several.  make -j N corpus-all runs every step as
+        soon as what it needs is there: each tool that runs samples (the
+        runner, large-subset-threeway.pl, -builtins.pl) runs in namespaces of
+        its own (large-subset-isolated.sh: its own BASE at the same path,
+        /var/tmp, /dev/shm and process ids, process 1 a reaper), so that
+        several meet neither in their directories nor through pkill -u rcK;
+        the runs at once never outnumber the processors (CPU slots, flock'ed
+        files in /run/lock/corpus-slots, one per sample run); the order the
+        steps need is in corpus.mk now (the users first, corpus-calls before
+        every reader of -calls, step 3 before the races; pure_all only an
+        order prerequisite, so that a finished step is not run again);
+        corpus-env-variants, -endmodes and -races are one target per run.
+        The runner: -part FILE (repeatable) runs only those samples, each in
+        the worker the whole selection gives it (numbered done or not, so a
+        restart keeps the workers too); an empty -only list selects nothing
+        (it was an error); a cowroot run sees BASE copy-on-write.  The runs
+        now see their own process ids: /proc lists the runner's namespace,
+        process 1 is the reaper (cat /proc/1/sched: perl, not the machine's
+        init), and $$ is small.  CREC=DIR puts the records elsewhere, CPART
+        runs a part.  The reports also save what they read from the runs
+        (large-subset-runreport.pl, -matchreport.pl, -threeway.pl,
+        -builtins.pl: -save FILE; -load FILE... adds up several parts' in
+        place of reading the runs; threeway: -reuse DB, no call run again;
+        threeway and builtins: -order samples.jsonl, a call's examples the
+        first in the corpus's order).  doc/large-subset/tools/parts/:
+        parts.mk (70 jobs none of which waits for another: 40 parts of the
+        samples, the 15 runs of corpus-env-variants, the 15 of
+        corpus-endmodes), worker.sh (a cloud session's jobs at once, each
+        pushed when done), dispatch.sh (each job joined as it arrives,
+        merge.pl -a; each report started as soon as its runs are in),
+        central.mk (the reports, at once, from the parts' saves),
+        prep.tar.xz.  The whole corpus on 8 cloud sessions: 24 minutes 45
+        seconds from the start to the last job joined, then 15 seconds for
+        the reports (on 4 sessions: 47 minutes, then 159 seconds reading the
+        joined runs); the reports from the saves and from the joined runs
+        the same, all 27, byte for byte.  Checked: four parts at once against one after another,
+        the same records but chance (the order of log lines and messages,
+        bash's time), 245 s against 739 s on 4 processors; a runner isolated
+        against one not, on 200 samples, the same records but chance, 10 s
+        against 12 s; the runs of corpus-env-variants as 15 jobs, each
+        sample in the worker of its base run.  MANIFEST ships
+        large-subset-isolated.sh (corpus.mk runs every tool through it);
+        doc/large-subset/tools/parts/ is in the repository only.
+        worker.sh builds main (BRANCH=... for another), and a session may
+        take several runs one after another: a new run starts with no job
+        done (the stamps of the last run of the same commit made make skip
+        every job); worker-prompt.txt, the workers' instructions, takes the
+        run's name from each message, not from the session's prompt.  The
+        runs of 2026-12-07 on 8 sessions are stored in Proc-Spawner-results
+        (proc-spawner/2026-12-07-post-0.14-parts), not yet stamped.
+      - Makefile.PL: the metadata names the repository on GitHub and its
+        Issues as the bug tracker (resources), so that MetaCPAN links them.
+      - README.md cut back to summaries with links (7,775 words to about
+        5,400, without table rules and link targets; 50.6 KB to 33.8 KB).
+        Its full Threads text, with the table by approach and its notes,
+        is now section 9 of doc/pspawn-spawner.md; its "Counts that do not
+        match", in full, a part of section 7 of large-subset-state.md,
+        with the counts that were only in Changes (23,135 of the 23,391
+        message-only runs are not found / command not found; grep -Ril
+        ending in its example environments).  Corrected in README.md
+        against the documents and records: the 36,252 that need the
+        assumption program are of 36,443 (2+34,301+664+1,476), not 36,455;
+        values passed on split come out alike but for [^...], .* and //;
+        undecided is 3,560, of which 3,508 partially decided and 52 the
+        rest; 129 of the 3,508 got no example environment; POSIXLY_CORRECT's
+        36 are 34 (as dash) and 2 (only ShellSpawn reads \x); /proc
+        hidden: paste now alike, mv as dash, tee messages only; the 358
+        calls are those of the 1,802 different snippets in all their runs;
+        X56 was found by the runs of post-0.11; three races of chance are
+        among the 1,221; the batteries are 458 snippets in 14 files (the
+        250 lines of portable.txt are recorded outputs); the recorder runs
+        41 programs, and logs the input's size and SHA-256 only for those
+        it only logs; the 11 legalized "by environment" are one shell or
+        neither (in 3 never dash); the review of 2026-11-22 was of the 42 open
+        differences of the runs of 2026-11-17 (it said the 38 of 2026-11-22);
+        in the 88 awaiting A12 ShellSpawn does as bash, dash drops the word;
+        the runs' code is 0.14's but for $VERSION (and one comment).  A
+        reader given only README.md found 35 places it could not follow:
+        terms defined at first use, the approaches, the 13 that did not
+        end, the 8 of rule E's kinds, t/options.t in the table.  Then, after the
+        author's reading: words dropped only to save space put back (the
+        three shells, error messages), sums written with = and +, every
+        ruling linked (large-subset-environment.md: an anchor for each row
+        of the table "The rulings", my-ruling-a5 and so on), the detector
+        and the codes explained, the approaches named as the test records
+        name them, C and Perl functions written as fork(), posix_spawn().  The
+        rejected snippets: the detector, its features and the bases of
+        their verdicts (probes, the manual, ShellCheck) said, the yardsticks
+        linked to large-subset-dialect-features.md, the table one column of
+        sums, the work list's 45 = 34 candidates + 11 kept out by decisions.  The rejected
+        snippets as two steps (features found in the text; each feature
+        classified once, with links to the bases of the verdicts), the
+        groups by a snippet's worst feature, the yardsticks as their
+        borders; "Multiple runs".  Versions and dates said only where a
+        result is not of the current code (the How close heading no longer
+        carries the version: CLAUDE.md's release step follows).  The breakdown of the
+        1,802 different snippets (legalized, chance, open, the review) is a
+        part of its own after the measurements that settle it; the accepted
+        snippets' part keeps the headline counts; the codes are defined
+        where the levels are made from them.  Then: the platform "can spawn child
+        processes"; why the rejected run in dash and bash alone in a
+        footnote; the rejected snippets' part contracted (links on the
+        bases of the verdicts, the work list as a table: kept out 6 + 5,
+        candidates 9 + 25); the accepted snippets' three groups defined by
+        what ShellSpawn did in its runs; legalized and rulings defined in
+        the part that uses them; D1, K6, X56 linked; "sort" not used.  As
+        a stopgap, the headings carry the count of what each part leaves
+        open, said in its text: the 126 open = 15 that show already in the
+        one run (8 for A12, 7 for A13) + 111 only in the example
+        environments (80 and 31; computed from the match record, the class
+        of each in the base run); X71 under Windows; the 34 candidates.  Then the first half again
+        after the author's reading: the accepted snippets first, the rejected
+        in a footnote and in a part after Windows (11 in limbo, kept out by
+        decisions; 34 candidates; the multiple runs judged needed for 25 = 6
+        + 19); the one run's split where dash and bash differ as a table;
+        values passed on explained in a note (only a blatant bug of a shell
+        could make them differ); "the coreutils program" wherever the
+        program meant is one; classes listed as labels; "shown to depend
+        on the switch".  Then: the single run named
+        the base run, as the records name it; its two tables one, with the
+        split where dash and bash differ as rows; the 150 as neither by code
+        as a table; the levels' counts all as N + M, undecided as [= the
+        sum of the rows below]; the different snippets' part says what it
+        divides and how it stands to the other divisions; the review placed
+        (42 without a ruling in earlier runs, 38 left); who repeated the
+        races; the 650 calls as tables; the Windows table grouped again
+        (test setup; found on Windows, not due to bugs; due to bugs).  Then: the base run's table with
+        every row named in full and exclusive (no indented sub-rows, which
+        some viewers flatten); the 150 by code as one row; the three races
+        as 1 + 1 + 1 by what ShellSpawn did; legalized differences and
+        the rejected snippets kept out by decisions both "in limbo"; the
+        candidates "pending"; the Windows table's rows labelled "not due
+        to bugs" and "due to bugs"; then the sums and causes in the table's
+        cells again.  The base run's table, as the Windows table: group
+        rows with their sums in the cells, the parts under them as "of
+        which" rows (the text compares the 1,221 of the base run's table
+        with the result's 1,798).  large-subset-state.md, "Counts that do
+        not match": "the base run", as in README.md.  The Windows table's
+        two columns split alike: every cell is those not among the 368 that
+        Perl's bugs, (c), take at approach 4 + those among them = that
+        column's count, so that both columns add up (40,042 + 368 = 40,410); and, checked snippet
+        by snippet in the Windows collection's rows-*.tsv and cmp-*.tsv, the
+        other 40,042 are in the same row through both ways (but NB:3850,
+        which is "same" through both, against different Linux runs), in
+        README.md in one sentence with a link; the account (NB:3850, the
+        containers, the 5 runs on each side, the 131) in pspawn-shell-
+        windows.md, "The same snippets through both ways" (362 + 1 + 4 + 1 = 368;
+        40,042 + 368 = 40,410 in each column).  large-subset-state.md, section 7: the
+        150 "neither" split again from the records of 2026-11-22 (times
+        15, 33 others; was 14 and 34, carried from 2026-11-14).  Stale
+        lines brought up to date: test-pools.md (the comparison last made
+        2026-11-22), large-subset-environment.md and section 7 of
+        large-subset-state.md (the library ran under Wine, 2026-11-18/19),
+        doc/large-subset/README.md (section 7 is the run of 2026-11-22),
+        large-subset-state.md section 4 (the candidates' example
+        environments are written), TODO (part B: 25 skipped under Wine;
+        the counts part now in large-subset-state.md).  doc/docs-sync.tsv:
+        the counts part moved with its input.  Checked: every link and
+        anchor of the changed files resolves; make docs-check passes.
+      - The open differences reviewed (large-subset-review.md, section
+        7; no shell run: the stored runs of 2026-11-22, whose code is
+        this one but for $VERSION).  The 88 awaiting A12, one by one, in
+        their 545 environments where ShellSpawn is not as both shells: no
+        bug of ShellSpawn.  In 66, ShellSpawn does as bash and POSIX with
+        HOME empty (dash drops the word) and otherwise as G16 or A5 allow;
+        the other 22 are counted as awaiting A12 by X87 (new, ours, the
+        counting program large-subset-matchreport.pl: a row does: that
+        says "as bash" was also taken where ShellSpawn did as dash or as
+        neither): 19 are A5's, 1 is B2's, 2 do as neither shell by G16
+        and A5 together.  Tried on a copy of the tool: exactly those 22
+        move (20 to legalized, 2 to open without a ruling), and README's 2 "as
+        dash, by rule E" become A5's; not yet in the tool, the counts as
+        they were.  Through X87, X88 (new, ours): rule E's dotstar holds
+        only for a path's last component; s/.*/ still matches s/./ and
+        s/../ (NB:11515, NB:12383 in step 3; no other run shows it).  The
+        38 of A13 checked again: as section 4 says.  The 13 that did not
+        end: X89 (new, ours, a slowness): loops of builtins 100 to 200
+        times slower than dash (BC:ch11/default_date wrote about 0.5 MB in
+        5 seconds where dash and bash wrote the 20 MB allowed); a profile
+        is in X89.  The 43 of chance: nothing of ours.  README.md (the 88
+        and the 2 of rule E), TODO (A12; part B, X87 to X89).
+      - Fixed X87 (large-subset-matchreport.pl): a row does: of
+        large-subset-match-known.tsv that says "as bash" is taken only where
+        ShellSpawn did as bash.  make corpus-rereport over the stored runs
+        of 2026-11-22: only large-subset-match.tsv changed, exactly as the
+        trial on a copy said (the other records byte for byte the same):
+        legalized 1,653 (was 1,633), awaiting A12 66 (88), not legalized
+        40 (38), chance 43, timeouts 13; the 2 counted under rule E as dash
+        now A5's.
+      - Fixed X88 (ShellSpawn): a pattern never matches . or .. in any
+        component of a path, not only in the last (rule E, dotstar, as
+        bash): s/.*/ gives s/.m/, not also s/./ and s/../; a component
+        written . or .. stays (../*).  t/programs.t: 9 tests, each as bash.
+      - X89 in part (ShellSpawn): a command run inside Perl (echo, printf,
+        test, [, pwd, true, false) gets its environment as a view that looks
+        each name up when read (Proc::ShellSpawn::CmdEnv); the whole is
+        built only for a program that is started.  Best of 3 runs of 5,000
+        loop passes: with 184 variables a pass with printf 535 -> 370 us, with
+        [ alone 372 -> 315 us; with 2 variables no change beyond noise.  The
+        rest (the interpreter's continuations and event-loop turns) stays
+        open.  Tests run before the push: t/programs.t, t/dash.t,
+        t/options.t, t/portable.t (PORTABLE_TESTING=1).
+      - large-subset-stamp.pl (make corpus-stamp) takes a commit that the
+        clone lacks when it is given in full, with a warning: every stored
+        run was made in the repository the work was done in before
+        2026-11-28, so the check "no such commit here" refused every RUN.
+        t/records.t's hint names RUN in full.  large-subset-match.tsv
+        stamped (runs proc-spawner/2026-11-22-post-0.13, run f781213, tools
+        f320171): the commit before this one failed t/records.t with the
+        new record unstamped.
+      - The counts of X87's fix in the documents: README.md (How close:
+        legalized 1,653 = 1,267 + 283 + 89 + 11 + 3; open 106 = 66 + 40, of
+        them 7 already in the base run and 99 = 66 + 33 only in example
+        environments; the runs are said to be of the code before the fixes
+        of X88 and X89), large-subset-environment.md sections 11 and 12
+        (step 3's affects-shell: 336 + 66 + 10 + 36 = 448),
+        large-subset-match-raw.md (1,658 + 66 + 48 + 41 = 1,813),
+        large-subset-review.md (P7, P8 done), TODO A12, A13 and part B.
+        The Wine regrouping (pspawn-shell-windows.md) and the counts that do
+        not match (large-subset-state.md) read only the match's chance and
+        timeout snippets, the same before and after: unchanged.  The parts
+        that depend on lib/ alone (sections 9 and 10, section 7 of
+        large-subset-state.md, README's run table) wait for make corpus-all.
+        make test passed (18 files, 346 tests) on the code of these fixes.
+      - D7 (the author, decided 2026-12-01): POSIX.1-2024 comes first.
+        Where POSIX specifies a behaviour, ShellSpawn follows it, whatever
+        dash, bash or an older ruling says; the older rulings (A5: as dash,
+        R-program, B2, rule E, ...) decide only what POSIX leaves
+        unspecified or implementation-defined.  lib/Proc/ShellSpawn.pm,
+        ShellSpawn/Large.pm, Builtins.pm and Programs.pm cite POSIX at each
+        choice ([XCU ...] in a comment; [XCU s unspec: RULE] where a ruling
+        decides, [≠POSIX ...] where they still depart) and follow it where
+        they did not: cd (-e accepted, X80; cd '' an error, X74; dot-dot
+        after a component that is no directory; read-only OLDPWD or PWD a
+        regular built-in's error, X76 fixed); command search (a file on PATH
+        that is not executable, or a directory: not found, 127, also after
+        exec, X72); a simple command's words, then its redirections, then
+        its assignments; a read-only prefix assignment ends the shell;
+        set -e and compound commands; set -u ($!, names in $(( ))); $((x))
+        with x a hexadecimal or octal constant; an expansion error in a
+        here-document ends the shell (X50); "$@" with a quoted null beside
+        it; read (grouped options, --, -d DELIM, a read-only name);
+        exit and return ending a trap action ($? from before it); PWD from
+        the environment without . or ..; set -C with O_EXCL; sh (as Perl:
+        set's options with + and -o, a command file not found 127); hash
+        (emptied whenever PATH changes); -- after alias, bg, fg, unalias,
+        hash, type, jobs, ulimit; type's "not found" to standard error, B2's
+        names built-ins; jobs reports a job that ended once (Done, Done(N));
+        ulimit -H -S (the last counts); fc intrinsic; echo without options;
+        printf ('c in the locale, %n$, %b width and precision, an incomplete
+        conversion: a diagnostic and status 1, LC_NUMERIC); test (< > by
+        LC_COLLATE, -t); pwd (-L by default, a removed directory an error);
+        return in a dot script; set, trap, wait, umask, command -v, getopts,
+        unset, ., kill.  The list with the XCU sections: X98 in
+        pspawn-known-issues.md.
+        The parsers (lib/Proc/ShellSubset.pm, ShellSubset/Large.pm,
+        Small.pm) cite POSIX at each choice too ([subset: refused] where
+        POSIX specifies what the grammar leaves to sh), and X100: the large
+        grammar takes POSIX.1-2024's $'...' and ';&' (dash 0.5.12 lacks
+        both; the case node's new key fall), keeps an empty quoted piece
+        next to "$@" apart (''"$@": one empty field), and takes the literal
+        forms the executor already ran from expansions (read -d, cd -e, --
+        for ., unalias, hash, type, jobs, ulimit, umask, trap; trap with a
+        number first or one operand; umask -S MASK and chmod's whole
+        symbolic grammar; command before a special built-in); for NAME,
+        newline, ';' is refused (a syntax error).  X99 (ours): break or
+        continue N beyond the loops ended the shell; now the outermost
+        loop, and the parsers take the literal form.  The parse results
+        (large-subset-state.md, section 3), from the stored scan: 56 more
+        samples accepted (40,465), none fewer, every other tree the same;
+        digest 40699830f6c2bb60feb782ceb3ef35cc717f752cf23d05ec86bfd3fa5fea4485.
+        Bugs of ours found on the way and fixed (pspawn-known-issues.md):
+        X90, a return in a trap action run for a real signal inside a
+        function stopped the run ("Proc::Spawner: nothing left to wait for",
+        status 11); X91, a trap set inside a loop lost its handler when the
+        loop ended; X92, a return out of eval text inside a function left
+        the shell "in eval text", so a later top-level return ended the
+        shell silently; X93, set -ex (from an expansion) gave a Perl warning
+        and a message without the sign; X94, umask g=u or u+r-w (from an
+        expansion) set 0777 silently, with Perl warnings; X95, the
+        assignments of a command with no name (x=1 $(true)) were lost; X96,
+        under set -u, $(($x+1)) with x unset ran the command on (a
+        $unset = '0' slip); X97, a constant 08 or 09 reached at run time
+        gave 0 with a Perl warning.
+        Brought in line with these fixes: exit, break and continue use
+        Large's sfail, so that command exit x or command break 0 (from
+        expansions) says its error and goes on, as the other special
+        built-ins under command (XCU 2.8.1 note 1); hash neither records nor
+        reports built-ins (B2's names too, unless interactive => 'dash',
+        where fc is not found, never looked up in PATH), nor lists one that
+        ran as a program and was remembered (pwd, test outside %INPROC); its
+        marks and type's that said the list outlived a change of PATH are
+        plain references now (path_hash empties it); the shell's own
+        [ a "<" b ] and test (b_test, rule F) compare with Programs.pm's
+        collate and the command's environment, as Programs' test does (XCU
+        test: "collates before ... in the current locale"; until now by
+        bytes).
+        Still departing from POSIX (X98, TODO part B): $! for a job that
+        starts no process (X2); characters counted as bytes in UTF-8 locales
+        (${#x}, ? and [[:alpha:]] in patterns, the order of a pattern's
+        matches); read's trailing non-blank delimiter (X61); the options
+        redir_strict and PROC_SHELLSPAWN_BIN (not the default); ''"$@",
+        which the parser reads as "$@" (a TODO test); a job killed by a
+        signal shown as Done(143); pwd, test, echo, printf, true and false
+        run in-process even when PATH lacks them, as every shell does (XCU
+        2.9.1.4 would give 127: TODO A28, for the author).
+        Tests: t/posix-shellspawn.t, t/posix-large.t, t/posix-builtins.t,
+        t/posix-programs.t (new, in MANIFEST; each test names its item and
+        the POSIX section; for the changes above: item 19 of
+        t/posix-shellspawn.t, exit, break, continue under command, 7 tests;
+        item 17 of t/posix-large.t, < and >, 7; item 8 of
+        t/posix-builtins.t, hash, 4); t/programs.t: the X50 cases now end
+        the shell, x="-e d"; cd $x goes to d (two cases more: -Pe, -eq);
+        t/dash-known.txt: four lines of largebattery.txt where ShellSpawn
+        now follows POSIX, not dash (command -v of a PATH utility: its
+        absolute pathname; . of a directory ends the shell; cd "" an error;
+        (exec dir-on-PATH): 127); t/batteries/portable.txt: line 57
+        re-recorded (type's message, now on standard error, carries the
+        prefix 'sh: '; perl t/portable.t --record changed no other line).
+        Documents: pspawn-known-issues.md (X90-X98; X76 fixed, moved to the
+        fixed ones; X2, X50, X61, X72, X74, X80 updated); TODO A28 (new) and
+        part B (the departures left and the parser's POSIX pass; X76's item
+        gone); large-subset-state.md (rule F: < and > by the locale's
+        collation; its .html made again, make docs-synced),
+        large-subset-spec.md (test's row, command -v),
+        pspawn-shell-windows.md (a file on PATH that cannot run: 127).  The
+        parts that make docs-check names, all counts of the corpus runs
+        (large-subset-environment.md sections 9 to 11,
+        large-subset-match-raw.md, large-subset-state.md section 7 and its
+        K5 part, large-subset-review.md, README's two How close parts), wait
+        for make corpus-all.
+        Run: perl -c of the four modules; t/posix-shellspawn.t (78, one
+        TODO: ''"$@"), t/posix-large.t (85), t/posix-builtins.t (48),
+        t/posix-programs.t (70), t/programs.t (93), t/dash.t (15),
+        t/portable.t with PORTABLE_TESTING=1 (250 lines), t/at-exit.t,
+        t/between.t, t/options.t, t/records.t: all pass.  No locale here
+        collates a before B: t/posix-large.t item 17 and t/posix-programs.t
+        items 6 and 10 skip that part, and pass with en_US.UTF-8 and
+        de_DE.UTF-8 built by localedef under LOCPATH.  make docs-check
+        (docs-sync.pl check, t/records.t): only the 9 parts above.
+        make test not run here.
+      - The corpus runs of 2026-12-01: make corpus-all at 299deb6 (X87 and
+        X88 fixed, X89 in part), the first full run with D6's stand-ins for
+        every program a snippet calls.  Stored in Proc-Spawner-results as
+        proc-spawner/2026-12-01-post-0.14 (make corpus-rereport from the
+        stored archive gives every record byte for byte); the 18 records of
+        corpus-all stamped with it.  The match: alike 38,594 -> 38,523, not
+        as both shells 1,802 -> 1,873, timeouts 13.  Of the 72 snippets that
+        are no longer alike, 70 now pass arguments differently to programs
+        that were not found before and have stand-ins now (mostly ~ with
+        HOME unset or empty: G16, A12), in TL:linux/ttyplot.md:12 the
+        stand-in that now reads its input shows a race (chance), and
+        NB:1168 names a file by the clock's seconds (chance);
+        TL:linux/zenity.md:25 became alike.  X88 moved NB:11515 and NB:12383
+        to as bash in one setup of step 3 each, as foreseen.
+      - large-subset-match-known.tsv, three lines from reading the new runs:
+        SC:Analytics.hs:prop_checkRedirectToSame2 is chance (sed's
+        redirection truncates the file cat reads; 200 runs by hand: every
+        shell gives both results); open: SC:Analytics.hs:
+        prop_checkUnquotedParameterExpansionPattern2, echo "${var%%$(x)}"
+        (ShellSpawn expands the word whatever var's state, as POSIX.1-2024
+        says, XCU 2.6.2; dash skips it when var is unset, bash when unset
+        or null: a possible bug of both, TODO part B), and
+        TL:common/progress.md:20, command & progress -m -p $! (X2: a job
+        that starts no process leaves $! empty; the races step ran it 20
+        times in each of its 4 environments, the same each time, so not
+        chance).  And the row of A12 (does: HOME empty) narrowed to a bare
+        ~, the only form in which dash drops the field: it also took
+        NB:1087 (-f ~/.ssh/id_rsa, which both shells make /.ssh/id_rsa;
+        its difference is echo -e, R-program), so A12 counted 67.  The
+        reports made again from the stored runs with them: legalized 1,717,
+        awaiting A12 66, chance 47, not legalized 43, 2 of them open in TODO.
+        TODO: the X84 item done (its counts are in these runs); the X87-X89
+        item keeps X89's rest only; A13 names TL:common/du.md:33 (rule E's
+        caret), a 9th of the snippets that decided rows of rule E cover.
+      - The finding ${var%%$(x)} checked in the latest dash (0.5.13.6) and
+        bash (5.3.20, and 5.4-devel), built from source: both still skip the
+        word (dash when the parameter is unset, bash when unset or empty),
+        for all four forms % %% # ##, also for an assignment ${y=1} in the
+        word.  Added to the reports in Proc-Spawner-results
+        (upstream-reports-dash.md section 12, -bash.md section 6).
+      - D7 applied to the open verdicts (TODO A12, A13): POSIX.1-2024
+        decides A12 (2.6.1: ~ with HOME empty gives one empty field, as
+        ShellSpawn and bash) and the descriptor of two digits (2.7: n is
+        one or more digits); it leaves open cd's extra operands (XBD 12.1:
+        the synopsis binds the application), [^ (2.14.1), return outside a
+        function and LINENO in sh -c, which rule E's rows decide.  The rows
+        of large-subset-match-known.tsv follow with this branch's corpus run.
+      - R2 decided (2026-12-01): where each step of ShellSpawn's run follows
+        a decided ruling, the whole is legalized, although it matches neither
+        shell.  large-subset-match-known.tsv names NB:4365 and
+        TL:common/nix.md:11 in their three environments with HOME unset (~
+        as bash, G16; the failed redirection's status 2 as dash, A5); the
+        reports made again from the stored runs of 2026-12-01: legalized
+        1,719, awaiting A12 66, chance 47, not legalized 41.  README,
+        large-subset-environment.md sections 11 and 12 (step 3's own report
+        names the environments without the family, so it still counts the
+        2), large-subset-match-raw.md, large-subset-review.md (P9 done), TODO
+        A13 (the fuzzer's return || shift covered too).
+      - The documents brought in line with the runs of 2026-12-01: README
+        (How close: the result, the base run's table, the switches flipped,
+        the differences), large-subset-environment.md sections 2 (CALLS), 9,
+        10, 11 and 12, large-subset-match-raw.md, large-subset-state.md
+        section 7 (the base run, the calls, K5, the counts that do not
+        match), large-subset-review.md (section 0, table 7: the snippets
+        newly open), pspawn-shell-windows.md section 2 and its record
+        doc/test-results/wine-large-subset.txt (chance 45 -> 47, from the
+        new match), the known issues X84 and X88.  Sections 1 and 3 of
+        large-subset-environment.md (the levels) unchanged: levels.txt is
+        the same.
+      - X89 step 2 (ShellSpawn; the user's decision F3, step 2): loops
+        of builtins faster, as far as it goes.  The benchmark (x89-bench.sh:
+        microseconds a round of for x in 1 .. 3000, best of 3, in this
+        container with 182 environment variables; before at de94706 ->
+        after; dash takes about 1):
+          :                       39.2 -> 12.3
+          y=1                     14.8 -> 10.7
+          y=$x                    39.8 -> 12.1
+          y=$((x+1))              55.0 -> 13.1
+          [ $x ]                  85.7 -> 22.0
+          [ $x -lt 5000 ]        114.9 -> 29.2
+          echo $x                113.6 -> 22.7
+          printf "%s\n" $x       142.9 -> 26.6
+          while [ $i -lt 3000 ]; do i=$((i+1)); done: 202.4 -> 42.5
+        (the code before, run again at the end: 39.8, 20.1, 38.2, 53.4,
+        84.6, 105.7, 110.7, 139.0, 207.9).  X89's own loop of 20,000 passes
+        3.8 -> 0.9 s, with a printf in it 7.8 -> 1.5 s.  The changes:
+        (1) A command run inside Perl (echo, printf, test, [, pwd, true,
+        false): no copy of the context, and its descriptors held only when
+        its output goes on after the call; what a descriptor takes at once
+        is written at once (Proc::Spawner::Graph's perl_write_now, as the
+        loop's turn would write it: a pipe through a non-blocking file of
+        our own, which an end of ours now keeps until its last release;
+        another file when select says it is writable), the rest, and
+        everything while an earlier write of ours is still queued, through
+        the loop as before, so the order of output stays.  POSIX only
+        (Windows: the loop).
+        (2) A step that ended at once calls its continuation at once (until
+        then nearly every step ended with a turn of the event loop): the
+        lists, and-or lists and case items go on in a plain loop
+        (loop_async), so the Perl stack stays as deep as the text is nested
+        however long a list; turns stay for a loop's next round, break and
+        continue, a function's or dot script's return, the end of a
+        pipeline's element, wait and kill ... $$.  An and-or list of one
+        pipeline no longer copies its context for the condition.
+        (3) Words expanded at once where nothing else is to be done
+        (expand_now): literal text and parameters ($name, ${name},
+        "$name"), or literal text and one $(( )) of a plain expression,
+        as the general path gives them; an unquoted value that is empty or
+        that field splitting or pathname expansion would change (a
+        character of IFS, a pattern character), an unquoted $(( )) when
+        IFS has a digit or '-', and an unset name under set -u go the
+        general way.  A simple command without settings, redirections or
+        exec runs in its context's own map: no closures for the steps it
+        does not need, and a builtin gets a copy of the context that holds
+        nothing (the context's holds outlast it).
+        (4) Numbers: test's -eq, -lt and the others, and printf's integer
+        conversions, take Perl's own integers where they hold the value (up
+        to 18 decimal digits; Math::BigInt beyond, as before); $(( ))
+        applies its binary operators through a table of functions under use
+        integer (until then each through a string eval, a third of a $(( ))
+        with one operator).  (5) printf: the common case through one call
+        of Perl's sprintf (Programs::printf_now): a format of text, the
+        escapes \\ \a \b \f \n \r \t \v \", %%, and %s, %d, %i with flags,
+        a width and a precision, used once, each number a decimal of at
+        most 18 digits; everything else (%b, \c, %n$, *, a format reused,
+        an invalid number with its message and status 1, ...) the general
+        way.  Compared with the code before: printf 990 formats and
+        operands, its integer conversions 754, test's six comparisons 4,374,
+        $(( )) 61 expressions: the same.
+        (6) loop_async makes one NEXT for all its steps (until then one a
+        step); a list of one and-or list, and an and-or list of one
+        pipeline, run without a loop; a command run inside Perl writes its
+        pieces in a plain loop while their descriptors take them; the type
+        of the parent's fd 0, 1 or 2 is read through Perl's STDIN, STDOUT,
+        STDERR when they are on it (POSIX::fstat takes five times as long).
+        (7) Proc::ShellSpawn::Programs loads Math::BigInt only when a number
+        needs it (it took 20 ms of the first command run inside Perl); test
+        -t's descriptor number a native integer too.
+        (8) $(( )) of NAME or a decimal constant, + - or *, NAME or a
+        decimal constant (each value a plain decimal of at most 18 digits)
+        computed at once (arith_now; anything else, and an unset NAME under
+        set -u, the general way): 5.7 -> 1.5 us for x+1; 82 expressions
+        compared with the code before, the same.  Assignments alone
+        without redirections set what expand_now takes without a loop;
+        :, [, test, break, continue and read get their context itself, no
+        copy (%SAMECTX: builtins that neither change, release nor keep it).
+        (9) read takes the bytes that are there at once
+        (Proc::Spawner::Graph's perl_read_now, as the loop's turn would
+        read them: a regular file always, another file when select says it
+        is readable; none while a read of ours is queued), still one at a
+        time, and only waits through the loop when nothing is there: a
+        while read loop over a file of 14-byte lines 217 -> 88 us a line.
+        Tests of the shortcuts' edges: t/programs.t, 16 strings (an
+        unquoted $x with a blank, with *, empty; other IFS; $(( )) unquoted
+        with IFS of digits or '-'; set -u; printf's %b, \c, a format
+        reused, invalid and large numbers; the order of echo a; /bin/echo
+        b; echo c into the terminal's stand-in, a pipe and a file; break
+        and continue out of nested loops), as dash and bash where they
+        agree, and the same with the code before.  Run: make test (22
+        files, 674 tests), t/stress.t, t/memory.t and t/long-lists.t with
+        RELEASE_TESTING=1, t/portable.t with PORTABLE_TESTING=1, perl
+        t/flavors.pl with Run 0.07 (4 of 4 flavors, 674 tests each), and
+        t/programs.t, t/long-lists.t, t/posix-shellspawn.t, t/posix-large.t,
+        t/dash.t with /proc hidden: all pass.  Not run: make corpus-all
+        (the branch's run waits anyway, D7), the Windows tests under Wine
+        (the writes and reads at once are POSIX only).
+      - Fixed X101 (ShellSpawn; ours, found 2026-12-02 while making $(( ))
+        faster): the bitwise operators ~ & | ^ of $(( )) worked on a
+        decimal constant's or a variable's text as a string of bytes:
+        $((12 & 10)) gave 10, $((12 | 3)) 32, $((~5)) a byte; now on the
+        numbers, as dash and bash (8, 15, -6; XCU 2.6.4).  Test: X101 in
+        t/posix-shellspawn.t.
+      - Fixed X102 (ShellSpawn; ours, found 2026-12-02 by the long loop's
+        test of X89): a loop left without its end stayed in memory, held by
+        a cycle through its break and continue: continue 2 or break 2 from
+        an inner loop, return from a loop in a function or a trap action,
+        exit from a loop (20,000 rounds of (for j in a; do exit 3; done)
+        took 1.3 GB).  Such loops are now dropped (drop_loops).  Tests:
+        t/long-lists.t, three loops (at most 1 MB more after 3,000 rounds
+        than after 300; before: 24 to 200 MB more), and X89's: lists of
+        5,000 builtins, an and-or list of 2,000, a case of 1,000 items
+        falling through, a loop of 100,000 rounds (no warning, at most 1 MB
+        more than after 10,000 rounds).
+      - Fixed X104 (the report tools; ours, found 2026-12-02 in this
+        branch's corpus runs): since D7 ShellSpawn runs the program kill
+        from command -p's PATH, past the runner's recorder, so the -q runs'
+        rec showed no kill, large-subset-threeway.pl collected none (its
+        database: 0 kill calls, main's 17) and builtin-vs-coreutils no
+        longer found 30 snippets (29 counted chance by the code pid, kill
+        -l not legalized).  large-subset-threeway.pl and
+        large-subset-matchreport.pl now take from the builtins log the
+        calls that b_kill hands to the program (kill_program: on main's
+        runs of 2026-12-01, logged both ways, exactly the 65 of rec).  The
+        four call databases made again from this branch's stored -q runs
+        of 2026-12-02 (records not yet committed, as the runs' others):
+        the three-way one has its 17 kill calls again, the match's 33,
+        step 3's affects-shell one 32, as main's.  Test:
+        t/reports.t (the match of four hand-made kill calls; the two
+        copies of kill_program the same).
+      - large-subset-match-known.tsv after this branch's corpus runs of
+        2026-12-02: rulings D7 (POSIX.1-2024 first) for cd "" an error
+        (13 snippets), dot-dot after no directory (1), . of a directory
+        (3), and the forms the parser now takes, as bash ($'...' 20 and
+        NB:6670, read -d 2, ;& 2, cd -e 1); the three D7 rulings TODO's
+        D7 item named: ${parameter%word} (XCU 2.6.2, the open row), ~ with
+        HOME empty (2.6.1, A12: no longer "(proposed)"), a descriptor of
+        two digits (2.7, fdmulti: NB:6724, prop_checkBashisms47); NB:9680
+        chance; NB:5776's evidence (X89 step 2 (2) moved ShellSpawn's side
+        of its race).  TODO's D7, A12 and part B items say so.
+      - Fixed X103 (ShellSpawn): read died ("Undefined subroutine
+        &Proc::ShellSubset::settable") with the default parser, that is
+        with Proc::ShellSubset::Large not loaded: the check of read's names
+        called a function only ::Large defines.  It is now made only where
+        ::Large is loaded (only its grammar takes a name from an expansion).
+        Test: t/programs.t (t/try.pl with PARSER=base).  The corpus runs
+        load ::Large: no result changes.
+      - The corpus runs of the branch posix-first, 2026-12-02: make
+        corpus-all at
+        c8492ca (D7, X89 step 2), 40,465 snippets (56 more than main's
+        parser takes); restarted once after the container was reclaimed
+        during corpus-builtins (the runs skip what they have).  Stored in
+        Proc-Spawner-results as proc-spawner/2026-12-02-posix-first (the
+        archive redacted as the collections before it, X86); the reports
+        remade after X104 and the rulings D7, as above: make
+        corpus-rereport from the archive at 794ed35, with the five records
+        the runs write themselves as remade, gives its 11 records byte for
+        byte.  The 18 records of corpus-all stamped with the collection
+        (large-subset-tables-used.tsv; the three-way and call databases
+        with the tools of 596455e); t/parser/large-subset-shells.tsv, record
+        C, as the run wrote it (1,138 tests: the 21 of D7's parser pass).
+        The match: alike 38,523 -> 38,545, not as both shells 1,873 ->
+        1,907 (legalized 1,719 -> 1,821, awaiting A12 66 -> 0, chance 47 ->
+        48, not legalized 41 -> 38, 1 of them open in TODO), 13 timeouts.
+        Of the 56: 24 alike, 31 legalized (D7 26, builtin-vs-coreutils 2,
+        B2 2, A4 1), 1 chance.  The 66 of A12 and 3 not legalized (fdmulti
+        twice, ${var%%$(x)}) legalized by rulings D7; cd "" (13), dot-dot
+        after no directory (1) and . of a directory (3) by D7 too; chance:
+        NB:6406, NB:9680, NB:9729 in, NB:1168, NB:6819, ttyplot out; NB:195
+        legalized (A5).  The documents in line with these runs (make
+        docs-check: README's two How close parts, large-subset-environment.md
+        sections 1 to 3 and 9 to 12, large-subset-match-raw.md,
+        large-subset-state.md section 7 with its K5 part and its counts that
+        do not match, pspawn-shell-windows.md section 2,
+        large-subset-review.md sections 0, 2 to 4), each saying where the
+        runs differ from main's; README no longer says this branch's runs
+        are to be made.  The Wine record, test-results/wine-large-subset.txt,
+        regrouped with this branch's match restricted to the snippets the
+        Windows runs had: says nothing 133 -> 134 (NB:6406, NB:9729 in;
+        ttyplot out).  TODO: A12, A13, X89's rest and the D7 item say what
+        the runs settle; the 4 new snippets the setups leave out wait for
+        Claude's reading.  Found, not fixed (known issues): X106,
+        large-subset-blocks.pl writes the address of a Perl reference
+        (ARRAY(0x...)) into 9 texts of blocks.jsonl, which no record reads;
+        X105, the Wine collection's tools/regroup.pl counts in L, and takes
+        out of "same", a chance snippet that the Windows runs never had (the
+        reason for the restriction above).
+      - Fixed X106 (large-subset-blocks.pl, the levels; ours, found
+        2026-12-02): the large parser gives a $(( )) holding an expansion
+        as a Word, not a string, and arith() scanned the reference's text
+        ARRAY(0x...): a variable ARRAY that is not there, and not the names
+        and command substitutions inside.  Now a Word's literal text is
+        scanned with a number standing for each expansion, and the
+        expansions are walked as in double quotes (XCU 2.6.4); -o writes the
+        Word's text (blocks.jsonl had the address in 9 texts), and a name of
+        export from an expansion as a word.  Test: t/blocks.t (new).  The
+        records made again from the stored runs of 2026-12-01 (make
+        corpus-rereport) and stamped: large-subset-provenance.tsv and
+        -step3.tsv, 7 samples (NB:661, NB:5497, NB:5817, NB:6756, NB:11877,
+        prop_checkExtraMaskedReturns24 and 25) without vars, with
+        prog-output and time or args; NB:5497 almost strict (pass), 5 of
+        control and NB:5817 still of affects-shell, all 6 of affects-shell
+        before; large-subset-match.tsv, NB:5497's level only (legalized by
+        A5 as before, as the 5 others the match lists).  The levels: values
+        passed on unchanged 671 -> 672, undecided 3,560 -> 3,559 (partially
+        decided 3,508 -> 3,507); step 3's classes: pass 664 -> 665, control
+        2,474 -> 2,479, affects-shell 1,034 -> 1,028.  The runs themselves
+        are as they were (step 2 set a variable ARRAY for 6 of them; step 3
+        ran the 6 as affects-shell).  The documents in line: README (the
+        levels), large-subset-environment.md sections 1, 3, 4 and 10 to 12,
+        large-subset-state.md section 7, TODO A1; the parts that docs-check
+        named only for X103's change of lib/Proc/ShellSpawn.pm marked in line
+        (the corpus runs load ::Large: no result changes).  The Wine record
+        regrouped with the new match (and Proc-Spawner-results' corrected
+        regroup.pl, X105 of the branch posix-first): unchanged.
+      - The branch posix-first, after X106's fix merged from main: the
+        records of its corpus runs of 2026-12-02 made again from the
+        stored runs (make corpus-rereport) and stamped, the tools of the
+        merge: large-subset-provenance.tsv and -step3.tsv, the same 7
+        samples as on main; large-subset-match.tsv, NB:5497's level only
+        (legalized by A5 as before).  With them the 4 lines of
+        large-subset-ai-classes.tsv for the 4 snippets that the parser
+        takes since D7 and the setups leave out, read by Claude (97 in
+        all, 93 on main): cd -P -e . AI-strict (it was of control),
+        NB:3300, NB:7580 and NB:7581 AI-names with an expansion (a name
+        from a program's output through for or read; of affects-shell).
+        The levels: strict 399 -> 400 (372+28), values passed on unchanged
+        675 -> 676, undecided 3,582 -> 3,580 (partially decided 3,526 ->
+        3,525; the rest 56 -> 55, all read by Claude); step 3's classes:
+        pass 668 -> 669, control 2,482 -> 2,486, affects-shell 1,048 ->
+        1,039, AI- 93 -> 97.  The match: only its level table changes
+        (NB:5497, cd -P -e .).  The documents in line: README (the
+        levels), large-subset-environment.md sections 1, 3, 4 and 10 to
+        12, large-subset-state.md section 7, TODO A1, A19 and part B's
+        step 3 and D7 items (the 4 no longer wait), known issue X27's row;
+        the other parts make docs-check named (section 2's CALLS, the
+        match's trees and totals, large-subset-match-raw.md, the review,
+        the Wine section, the counts that do not match) have no count
+        that changed.
+      - Fixed X105 (ours; the Wine collection's tools/regroup.pl in
+        Proc-Spawner-results, not shipped): it counted in L, and took out
+        of "same", a chance snippet that the Windows runs never had.  It
+        now takes from the match only the snippets of its own tables
+        (Proc-Spawner-results e42e9ff, 2026-12-03; a dated line in the
+        collection's README).  test-results/wine-large-subset.txt
+        regrouped with it and this branch's full match: the same as with
+        the restricted match (says nothing 134); its header no longer
+        names the restriction.  With main's match the fixed tool gives
+        main's record unchanged.
+      - read with -p's argument in the same word as other options
+        (read -rpfoobar r, the corpus snippet
+        SC:Analytics.hs:prop_checkArrayWithoutIndex11; XBD 12.1 2.a, 12.2
+        G5), which this branch's parser takes: a line of
+        t/parser/large-subset-tests.pl (LS:345; make corpus-shells: its
+        line in large-subset-shells.tsv, the only change there) and a check
+        of t/posix-large.t, item 18 (read -rpX v reads into v, as dash and
+        bash; no prompt, as stdin is no terminal).  ❰BUG❱ (ours, X107, the
+        detector, large-subset-features.pl, not fixed): it names LS:345
+        readopt (B, readn), as its pattern takes the prompt foobar for
+        options (the a); the parse results depend on the detector, so it
+        is left as it is, for the author.
+      - R3 decided (2026-12-03; X54's question, TODO A13): cd with more
+        than one operand is outside POSIX (XBD 12.1: cd's synopsis allows
+        one operand, and binds the application).  ShellSpawn keeps rule E's
+        cdargs by default, "cd: too many arguments", status 1, as bash,
+        for operands written in the text and made by an expansion alike;
+        PROC_SHELLSPAWN_CD_EXTRA_OPERANDS (or
+        $Proc::ShellSpawn::CD_EXTRA_OPERANDS, read when cd runs) chooses:
+        error (the default) or ignore, as dash: the first operand, and
+        everything else as with that one alone (the options, cd - x is
+        cd -, an empty operand, the messages).  Another value dies, naming
+        it: the variable when the module loads, the Perl variable when cd
+        runs.  Tests: t/programs.t (12 strings by default, with error and
+        with ignore; ignore against dash; a bad value at load and at run
+        time).  Documented in ShellSpawn.pm, large-subset-spec.md (the
+        list of A5's exceptions), shell-subset-spec.md (cd; its sentence
+        on several fields, of before X54 and X80, corrected),
+        large-subset-logical.md and -dialect-features.md (cdargs),
+        pspawn-known-issues.md (X54), TODO (the variables).
+        large-subset-match-known.tsv: 95 lines for the 31 snippets
+        (NB:10012, operands in its text, and 30 given them by a program's
+        answer) in their environments as bash (A5 in their others); make
+        corpus-rereport over the stored runs of 2026-12-01: of the
+        records only large-subset-match.tsv changed, exactly the 31 from
+        not legalized to legalized: legalized 1,719 -> 1,750, not
+        legalized 41 -> 10 (open 107 -> 76); stamped.  The default is
+        unchanged, and so are the runs' results (the corpus runs were not
+        made again).  In line: README (How close; also its count of the
+        snippets that need two rulings: two, not one),
+        large-subset-environment.md sections 9, 11 (R3 in the table of
+        rulings) and 12, large-subset-match-raw.md, large-subset-review.md
+        (P3 done), large-subset-state.md section 7 (and its .html), TODO
+        A13; the parts named only for the change of ShellSpawn.pm marked
+        in line.
+        On the branch posix-first (merged from main): the variable in posix-first's
+        cd (with ignore, an empty first operand is still D7's "cd: null
+        directory", status 1; t/programs.t does not compare that one with
+        dash).  The same 95 lines of the known list (this branch's runs
+        give the 31 the same environments as bash); make corpus-rereport
+        over this branch's stored runs of 2026-12-02: again only
+        large-subset-match.tsv, exactly the same 31: legalized 1,821 ->
+        1,852, not legalized 38 -> 7 (open 38 -> 7); stamped (tools of the
+        merge, 2d9404d).  README, large-subset-environment.md sections 9,
+        11 and 12, large-subset-match-raw.md, large-subset-review.md,
+        TODO in line with these runs.
+      - POSIX conformance documented (asked on 2026-12-03 for the
+        variables' documentation, README and the modules' POD).
+        README.md: a section "POSIX conformance" (my-posix-conformance)
+        before "How close", and a pointer to it in the opening paragraph:
+        the rule (D7, then the rulings), what the parsers accept (a refusal,
+        also A4's at run time, is no departure; $'...' and ;& since D7), the
+        departures with the default settings (TODO A28; the wait at exit of
+        PROC_SHELLSPAWN_END=shell; the smaller ones left in X98), a table of
+        the settings with what each value means for POSIX, the caller's
+        options brace (conforms), tilde_args and redir_strict (depart), echo
+        and XSI, the extensions (printf --help, [ --help; echo --help an
+        operand), the interactive builtins (B2), Windows, Proc::Spawner not
+        reviewed, and where the evidence is (the marks, X98, X100, the
+        posix-*.t tests, the corpus: a link, no counts).  A fresh reader
+        given only README's opening and the section (claude -p, five
+        passes) listed 20, 14, 13, 7 and then 6 places it could not follow,
+        among them: terms (text, background job, the helper modules,
+        intrinsic, "XCU echo" as a reference), what run() returns on a
+        refusal and on A4, how background jobs go on between calls and who
+        waits at exit, examples for $! and read's delimiter, the values of
+        ENVNAMES, BIN's none against unset, what PROC_SPAWNER_MISSING
+        names, why XBD 12.1 puts cd a b outside POSIX, which parser takes
+        brace, the point of the XSI sentence, how a departure can follow A5
+        after D7, what the posix-*.t files test, whose exit the shell's
+        exit is; each put right.
+        A line "POSIX:" for each value of each setting: in the comments of
+        lib/Proc/ShellSpawn.pm (INPROC, END, ECHO, SH, BIN, ENVNAMES, and
+        CD_EXTRA_OPERANDS above x_cd), doc/parsers/shell-subset-spec.md
+        (INPROC, ECHO, cd), doc/large-subset/large-subset-spec.md (A5's cd),
+        doc/pspawn-design.md and large-subset-state.md section 7 (END),
+        doc/pspawn-shell-windows.md (ENVNAMES, BIN, SH); TODO's list of the
+        settings points to README.
+        POD: Proc::ShellSpawn had none; now NAME, SYNOPSIS, DESCRIPTION
+        (where its documentation for users is), ENVIRONMENT (each variable:
+        values, default, Perl variable, POSIX line), POSIX CONFORMANCE, SEE
+        ALSO.  A section POSIX CONFORMANCE in Proc::Spawner and
+        Proc::Spawner::Loop (not reviewed against POSIX.1-2024, no marks,
+        nothing claimed either way), Proc::ShellSubset, ::Small, ::Large,
+        Proc::ShellSpawn::Builtins and ::Programs, each linking README's
+        section on MetaCPAN.  podchecker: all OK (the distribution has no
+        POD test).
+        The mark [XCU 1.7 impl-def: IP1] at spawn's in-process run is now
+        [≠POSIX XCU 2.9.1.4 1.e: no PATH search; IP1, A28].  XCU 1.7 does
+        make further intrinsic utilities implementation-defined (though
+        implementations "should not"), but ShellSpawn does not treat the
+        seven so: command -v writes the path that PATH gives, as for a
+        program; so 2.9.1.4 1.e applies, and running them without a search
+        departs.  The same reasoning was wrong, and is put right, in the
+        marks of @INPROC, of %CMD's pwd, test and [, of Large's command -v
+        and of the large parser's check of test's < and > (a comment);
+        compopt's [XCU 1.7 impl-def: B2] stays (type and command -v report
+        it by name, as an intrinsic utility).  TODO A28 notes 1.7 as another
+        way out.
+        Found on the way: PROC_SHELLSPAWN_INPROC=none still compares test's
+        and ['s s1 < s2 and s1 > s2 in Perl whatever PATH holds (b_test,
+        rule F): documented, and in TODO A28.  X98's list of the departures
+        left lacked jobs leaving out a job's command (marked [≠POSIX XCU
+        jobs] since D7): added there and to TODO's D7 item.  The mark of
+        b_pwd, [≠POSIX XCU 2.9.1.4 e: run without a PATH search], holds only
+        with IP1 (b_pwd goes through spawn's search otherwise): left as it
+        is.
+        The parse results' digest is now
+        ed47e8445ab5ef17be2b4e727aefff71b8d070ce5ac2256e179dfa8614a42e88:
+        the parsers differ from those of 2026-12-01 only in POD and one
+        comment; the stored scan of 2026-12-02 reparsed with them is the
+        same, byte for byte (large-subset-state.md section 3, and its
+        .html).  Every changed module deparses as before (perl -MO=Deparse).
+        make test: all pass.  make docs-check named 11 parts for the changed
+        modules (ShellSpawn's four, the parsers): section 3 brought in line
+        (the digest); the others marked in line, as comments and POD change
+        no result.
+      - Fixed X107 (ours; pspawn-known-issues.md; the measurement): the
+        detector large-subset-features.pl named read -rpfoobar r readopt,
+        as its pattern took the letters of -p's argument for options;
+        found on the branch posix-first (its parser test LS:345).  The
+        option letters now stop at p (-[A-Za-oq-z]*[nstadeiuN]); checked
+        on 12 forms of read.  The parse results, measured again from a
+        new scan of the corpora (2026-12-04, 42,204 lines): with the
+        detector of 0.14 the table of large-subset-state.md, section 3,
+        count for count; with the new one the report differs in one line
+        (readopt 74, was 75) and the per-sample table in one sample,
+        SC:Analytics.hs:prop_checkArrayWithoutIndex11, which keeps its
+        other feature (sc3045) and its verdict; no count of section 3
+        changes; make corpus-shells changes nothing.  The corpus snippet
+        behaves alike in all three shells, so the match is as it was (the
+        corpus runs were not made again).  New digest of the parse
+        results:
+        a25668934e92db388f71b2e36059cce1b0f5fc220e32464749d0e43aed454c8a
+        (section 3, and its .html).
+        On the branch posix-first (merged from main): the new scan reparsed with
+        this branch's parsers (make corpus-parse OLDSCAN=...): with the
+        detector as it was the table of section 3 here, count for count;
+        with the new one the same one line (readopt 74, was 75) and the
+        same one sample; the digest here is now
+        ebc2aa3379b919358bcc5f982cfb91474889ce49fc87a840544e3227de05cf73
+        (was ed47e844...; section 3, and its .html).  make corpus-shells:
+        LS:345's line of t/parser/large-subset-shells.tsv no longer names
+        readopt.
+      - Fixed X77 (ours; pspawn-known-issues.md; Windows): BIN1's search
+        for Git for Windows' programs (win_posix_bin, run when
+        Proc::ShellSpawn is loaded on Windows with PROC_SHELLSPAWN_BIN
+        unset) read %ProgramFiles% and %ProgramW6432% through grep over a
+        hash slice of %ENV, which created each one that was not set, with
+        an undefined value: every child then got it, empty, and each
+        start of a program warned.  The values are now read one by one
+        (map), which creates nothing.  Test: the last one of t/options.t
+        (the names in %ENV before and after the search, both variables
+        unset; it fails with the old expression; it runs on every
+        platform, the search being plain Perl; run on Linux and under
+        Wine).
+      - Fixed X108 (ours; pspawn-known-issues.md; the tests): in a clone
+        with the whole history (not a shallow one, not a distribution),
+        make test failed 3 tests of t/records.t, "a commit the table names
+        is not in this clone": the three records of the rejected snippets
+        (collections of 2026-11-26) name commits of the repository the
+        work was done in until 2026-11-28, which this repository, begun
+        on that day, does not have.  Such a commit (one the clone lacks,
+        named only by rows of collections dated before 2026-11-28) is now
+        skipped with a note; any other missing commit still fails, and a
+        shallow clone still skips.  The header of
+        large-subset-tables-used.tsv (large-subset-stamp.pl writes it) and
+        the test's comments no longer call the repository "not public".
+      - Fixed X109 (ours; pspawn-known-issues.md; the tests, Windows):
+        the test of X103 in t/programs.t handed its string to t/try.pl as
+        the argument "$CMD", which only a POSIX shell replaces by the
+        variable's value; on Windows it failed (found under Wine).  The
+        string now goes in a file (TRY_FILE), as in the file's other
+        tests.  Under Wine (Strawberry Perl 5.38.2.2, built with its own
+        gcc and gmake) the seven Windows test files pass: 294 tests.
+      - The document parts that docs-sync.tsv names for a change of
+        ShellSpawn.pm (9) marked in line: X77's fix changes one expression
+        that runs on Windows only, and no result shown in them; the
+        footnote of pspawn-shell-windows.md, section 2, on the settings
+        of its runs says that the bug they worked around is fixed.
+      - TODO: the sentence asking for a new per-test record under Wine
+        with t/options.t is removed: the record
+        (doc/test-results/wine-flavors-by-test.txt) is of 0.14,
+        2026-11-26, with the seven Windows test files.
+      - Fixed X79 and X86 (ours; pspawn-known-issues.md; the corpus
+        runner, large-subset-runcompare.pl, and its two companions
+        large-subset-builtins.pl and large-subset-threeway.pl).
+        X79: a snippet could change or remove the record of its own run
+        (the recorders' log, the shell's standard output and errors lay
+        in the worker's directory, the run's user's own).  The record is
+        now in BASE/wK.rec, a directory of root's: the log (with -q also
+        the log of builtin calls) is a FIFO that the run's user may write
+        to and nothing more, read by a process of root's into a file in a
+        directory only root enters; standard output and errors are files
+        of the run's user in that directory, opened by root before the
+        run (still open to /dev/stdout and /dev/stderr, but no name leads
+        to them); a setup's standard input is a file of root's; the
+        recorders' temporary files have a directory of their own.  The
+        run sees RECLOG (and RECBUILTIN) name the new place.  A log line
+        of more than 4,096 bytes may now mix with another recorder's.
+        X86: a run saw the machine's own files; every run now has a mount
+        namespace of its own with /home, /root and /tmp empty (a tmpfs
+        each; until now only -env tmp emptied /tmp, and -env private the
+        other two); -base may not lie under them; the runner makes these
+        mounts by mount(2) itself, not by the mount command.
+        large-subset-builtins.pl runs ShellSpawn from a copy of blib/ and
+        t/try.pl, as the distribution's directory may lie under /home.
+        Test: t/runner.t (new; make probe-runner, as root, or
+        PROC_SPAWNER_RUNNER=1; x86_64 Linux): seven snippets of its own in
+        the three shells, plain, with a setup (standard input, a stand-in
+        of one snippet), with -q, and with the variants of step 3
+        (cowroot, pidns, ...): 76 checks, 42 of which fail with the
+        runner as it was.
+        The old runner against the new one, measured (2026-12-04): 12,929
+        of the accepted snippets (the 3,768 whose text names a place or a
+        word the change may touch: /tmp, /home, /root, .., ~, $HOME,
+        /dev/std*, env, set, pwd, find /, ls -R, /*; and every fourth of
+        the others) were run with each, with the base run's options (-j 4
+        -env tmp,random,mtime), and the three shells' records compared
+        (status, output, messages, the log, the files left, the processes
+        left, hung).  11,591 are the same; 1,303 differ only in the order
+        of the log's lines or of the messages' characters (the programs
+        of one pipeline write at the same time); 1 only in the record's
+        path; 34 otherwise.  The 34 were run once more with each runner:
+        28 differ between two runs of one runner too (the process id,
+        times, races, the order of env's lines, listings of / with the
+        other workers' files of the moment); 6 do not: 3 by /home being
+        empty, as meant (for d in /home/*/...; stat -c %i /home; rm -fr
+        /home/$(whoami)/*), 2 by the record's new place (RECLOG's longer
+        value in env's output, which the runner cuts at 4,000 characters;
+        readlink /proc/self/fd/1), 1 a measured time (time sleep 1).
+        large-subset-runreport.pl puts 3 snippets into another class (all
+        three among the 28, races); "ShellSpawn alone differs" is 0 in
+        both runs.  The run took 18 min 34 s with the old runner and 14
+        min 22 s with the new one (one after the other, the old one
+        first; 4 workers).
+        The corpus runs were not made again: the stored runs, the records
+        and the documents' counts are of the runner as it was (TODO, part
+        B; make docs-check names large-subset-environment.md, section 12,
+        until they are).  large-subset-state.md, section 7 (and its
+        .html), test-pools.md and CLAUDE.md say what the runner does now.
+      - The branches posix-first (decision D7, POSIX.1-2024 first: the
+        items above that name it or say "this branch") and
+        runner-x79-x86 (X79 and X86, above) are merged into main
+        (2026-12-04), in this order.  main had been merged into each, so
+        after the first merge main's tree is posix-first's, file for
+        file; the second met conflicts only in doc/docs-sync.tsv and in
+        the open rows of X79 and X86 of pspawn-known-issues.md.  The
+        parse results' digest is posix-first's (large-subset-state.md,
+        section 3).  The documents were written while posix-first was
+        apart: "this branch" and "here" in them mean the code with D7,
+        now main's, and "main" with its runs of 2026-12-01 the code
+        without it; large-subset-state.md, -environment.md, -match-raw.md
+        and -review.md say so at their head, and README.md, TODO.md,
+        pspawn-known-issues.md and CLAUDE.md are reworded (before D7,
+        since D7).  The corpus runs were not made again: the stored
+        runs, the records and the documents' counts are of posix-first's
+        runs of 2026-12-02, made with the runner as it was before X79
+        and X86 (TODO, part B; make docs-check names
+        large-subset-environment.md, section 12, until they are).
+        Tests of the merged tree: on Linux 25 files, 726 tests, the same
+        from the distribution's files alone (make disttest), and
+        t/runner.t (make probe-runner), 76; under Wine (Strawberry Perl
+        5.38.2.2, its gcc and gmake) the seven Windows test files, 312
+        tests.
+      - Proc::ShellSpawn, D7: characters, not bytes, where the shell's
+        LC_CTYPE names UTF-8 (LC_ALL, else LC_CTYPE, else LANG, as the
+        shell's variables have them at that moment; the name decides, as
+        in Proc::ShellSpawn::Programs, so the locale need not be
+        installed).  ${#x} is the number of characters (XCU 2.6.2).  In
+        the patterns of case, of ${x#p}, ${x%p} and their like and of
+        pathname expansion, ? and a bracket expression match one
+        character, and the classes ([:alpha:] and the others) are
+        Unicode's (XCU 2.14.1, 2.14.3).  Each character of IFS is one
+        delimiter in field splitting and in read, and "$*" joins with
+        IFS's first character (XCU 2.6.5, 2.5.2).  A byte that belongs to
+        no UTF-8 sequence is a character of its own, as in bash.  The
+        names a pattern matches come in the order of the shell's
+        LC_COLLATE (XCU 2.14.3: strcoll, then by bytes where it says
+        equal; by bytes alone in the POSIX locale and where the locale is
+        not installed).  In every other locale all of this goes by bytes,
+        as before: right for the POSIX locale, still a departure for
+        other character sets (ISO 8859, EUC and the like), which X98's
+        list now names in place of "characters counted as bytes in UTF-8
+        locales" and "the order of a pattern's matches".
+        How: the pattern and the text are decoded for the match; for
+        pathname expansion File::Glob lists what a wider pattern finds
+        (each ? and bracket expression as *), and the pattern, as a
+        regular expression over characters, chooses among them.
+        Compared with bash --posix 5.2.21 in C.utf8: 71 strings, 67
+        alike; of the other 4, in 1 bash counts bytes because the locale
+        named (en_US.UTF-8) is not installed, and 3 are bash's own
+        (X111, next).  The order of the matches, in an en_US.UTF-8 built
+        for the comparison and in C: 6 strings in each, all alike.  Ubuntu's
+        dash 0.5.12 goes by bytes in every locale (dash 0.5.13.6, built
+        later that day, knows UTF-8).  t/posix-shellspawn.t, item 20
+        (20 tests; the one of the order is skipped where no installed
+        locale collates a before B, as here).
+      - X111 (a bug of bash 5.2.21, found by that comparison;
+        pspawn-known-issues.md): with a character of more than one byte
+        in IFS bash takes the character apart in three cases: field
+        splitting when IFS also holds a blank (IFS='é '; x='a é b' gives
+        3 fields, with : in place of é 2), read with such an IFS (a byte
+        of é ends up in a variable), and read without -r after a
+        backslash (the backslash protects one byte, the line is split at
+        the other).  ShellSpawn does what it does with a delimiter of one
+        byte.  bash 5.3.20 and 5.4-devel, built from source and run the
+        same day, still have the first two; the third is fixed in 5.3.
+        In upstream-reports-bash.md (Proc-Spawner-results): case 7, with
+        the first two; added after the report was sent to the list, not
+        reported yet.  The third is left out of it: the report takes
+        only what bash's development version still has.
+      - Proc::ShellSpawn, D7: jobs shows a job ended by a signal by the
+        system's description of the signal (Terminated, Killed: as dash
+        and bash; XCU jobs: the state "shall indicate the name or
+        description of the signal"); it showed Done(143).  A job whose
+        command itself exited with 143 is still Done(143).  The
+        description comes from strsignal (a new function of the binding,
+        Proc::Spawner::__strsignal); where there is none, on Windows:
+        "Signal N".  Off X98's list.  t/posix-builtins.t (3 tests).
+      - X89, read: from a regular file read takes a block at a time and
+        puts the file's position back to just after the line (it read
+        one byte at a time; it still does from a pipe or a terminal,
+        where nothing can be put back, and on Windows), and its five
+        regular expressions are kept for each IFS (compiling them at
+        each call took most of its time).  Whatever reads the file next
+        finds the position as before: a second read, cat, head, a
+        subshell, a program.  Time inside read (3 runs of 5,000 lines
+        each, 2026-12-04, before -> after): lines of about 15 bytes
+        53-60 -> 37-43 us; lines of about 80 bytes 94-127 -> 39-41 us
+        (it no longer grows with the line).  A round of while read -r a
+        b c; do :; done: 93-105 -> 81-89 us and 123-169 -> 81-82 us
+        (dash 7.5 and 18.3 us, bash 3.6 and 4.2 us).  From a pipe 79 us
+        a round, before and after.  20 strings with read from a file
+        shared with other readers, compared with dash and bash: all
+        alike (read -d with bash alone, dash has none).  t/programs.t (7
+        tests).
+      - X110 (ours; found by large-subset-difffuzz.pl, seed 4): a trapped
+        signal's action waited for the end of the whole and-or list when
+        the signal came while one of the list's pipelines ran.  trap
+        "echo int" INT; kill -INT $$ | false || echo d printed d, then
+        int; dash and bash print int, then d (XCU 2.12: the action runs
+        when the foreground command has completed).  Fixed: it runs
+        before the list's next pipeline, $? kept.  12 strings compared
+        with dash and bash, all alike.  t/programs.t (7 tests).
+      - large-subset-difffuzz.pl, seed 4 on main after the merges (-j 3,
+        25 minutes: 56,371 strings, 51,250 accepted): all three alike
+        44,087; dash and bash alike and ShellSpawn not 1,092; ShellSpawn
+        as dash 4,862, as bash 1,032, as neither 176; 1 timeout (bash's).
+        Of the 1,092: 1,001 hold the piece command -v echo (ShellSpawn
+        answers with the path, by decision, since D7); 87 have a
+        background job (76 one with an EXIT trap, 11 sleep 0 & wait $!:
+        the kinds known since seed 3, X2); 3 are X110; 1 is return ||
+        shift (TODO A13).  The piece is now command -v cd, so that the
+        class holds what needs a look (the tool's header; a seed's
+        strings differ from the earlier ones in that piece alone).
+        Seed 5 on the code with the changes above (-j 3, 10 minutes:
+        21,748 strings, 19,725 accepted): all three alike 17,402; dash
+        and bash alike and ShellSpawn not 37 (36 with a background job;
+        1 where a signal ends the shell while another element of the
+        pipeline still writes: X2's kind, and chance in the shells);
+        ShellSpawn as dash 1,838, as bash 398, as neither 50; no timeout.
+        Nothing new in it.
+        Tests of this tree: on Linux 25 files, 763 tests (37 more), the
+        same from the distribution's files alone (make disttest), and
+        t/runner.t, 76; under Wine the seven Windows test files, 326
+        tests (14 more).  A first run under Wine had one failure: a new
+        test of X110 used cat, which Windows lacks; it now needs no
+        program.
+        The corpus was not run: its stored runs and the documents'
+        counts are of the executor of 2026-12-02.  make docs-check
+        therefore names, besides section 12 of
+        large-subset-environment.md (the runner), the 9 parts that show
+        the runs' results (README.md, large-subset-state.md, section 7,
+        -environment.md, sections 9 to 11, -match-raw.md, -review.md),
+        until the next make corpus-all (TODO, part B).  The runs have
+        LANG and LC_ALL C, so the characters change only what runs in
+        the environment utf8.
+      - Documentation (2026-12-05): the POD of the modules is now their
+        reference, and none of it sends the reader to the comments of the
+        source any more.  Written anew, for the four modules that had no
+        POD: Proc::Spawner::Graph, Proc::Spawner::Loop::POSIX and ::Win32,
+        Proc::ShellSpawn::Large; and for Proc::Spawner (start, with its
+        table of descriptors and every option; spawn; actions; reaped;
+        the loop's functions; the variables; PROC_SPAWNER_MISSING).
+        Completed: Proc::ShellSpawn (run's options and results, what a
+        string sees and what it leaves behind, sh_main, an outline of the
+        language by parser, the built-in commands, the variables),
+        Proc::Spawner::Loop (cancel, pending, queued, the watches, the
+        variables), Proc::ShellSubset and ::Large (every option; the
+        tree), ::Small, Proc::ShellSpawn::Builtins and ::Programs.  The
+        project's labels (decision D7, W4, BIN1, post-0.12) are replaced
+        by words, by the number of a released version, or by a pointer
+        that names the file.  The comments that held the reference (the
+        top of Spawner.pm, above run, the parsers' headers, Graph.pm,
+        Programs.pm) now point to the POD.  No code changed with it: perl
+        -MO=Deparse prints the same text for each of the 12 modules
+        before and after.
+        The pages were then read and checked (2026-12-05).  Five
+        readers without the code, one per group of pages, restated each
+        paragraph and reported what they could not follow: about 300
+        points.  Two checkers with the code, told that a finding counts
+        only with a run or a line of code, checked about 400 statements
+        and found 33 that the code did not bear out or that the pages
+        left out; each was run again before the page was changed.  From
+        these: what an end is as a Perl value; which errors make start
+        die and which return undef; that a write's error callback needs
+        SIGPIPE ignored or caught; the order rule for file actions where
+        a part is made by this process; that Large refuses a few strings
+        which the base parser takes, and has fdmulti on; that whether a
+        string is taken depends on CDPATH, HOME, PATH, SHELL, TERM and
+        HOSTNAME in the environment; that 248 cannot be told from a
+        command's own 248 but by the message; and the faults X112 to
+        X116 below.  Proc::ShellSpawn::wait_all, which was in the code,
+        is now documented and tested (t/between.t).
+        Five new readers then read the corrected pages, each limited to
+        the 25 points that would stop a user or mislead him: 124 points,
+        and summaries of each module that were right.  Their verdicts: the
+        page of Proc::Spawner::Loop can be used alone; eight pages "with
+        difficulty" (most of what is still asked for is in the documents
+        under doc/, which a reader of one page does not have); three "could
+        not", all of modules that are not for direct use (Builtins, the two
+        loop back ends).  Their points are in the pages too (how to catch
+        a string's output, what holds an end during a read, which errno a
+        refused setting gives, that a hard limit below ours is refused);
+        the pages were not read a third time.  README.md says where the
+        reference of each module is (its POD).
+        New test t/pod.t (108 tests): each page is well-formed POD with
+        NAME, SYNOPSIS and DESCRIPTION; the documented functions exist;
+        every option that start, run and the parsers read, every
+        environment variable and every built-in command of the
+        executor's tables is named on its page; the SYNOPSIS of
+        Proc::Spawner, ::Graph, Proc::ShellSpawn and ::Programs runs and
+        prints what it says.  The outline of the language was checked
+        against the three parsers (88 strings: which parser takes each).
+        The parsers' files changed in comments and POD only, so the
+        digest of the parse results is now
+        285be30b4b85de0cfea893cdc0ade7fc189457c2b5e1b84c7f6043ae5571b742
+        (was ebc2aa33...; section 3 of large-subset-state.md, and its
+        .html); nothing was measured again.
+      - X112 (ours; found writing the POD): for a string outside the
+        subset Proc::ShellSpawn::run gave the parser's error hash in
+        scalar context, a true value where a status is expected; now
+        undef there ((undef, ERROR) in list context, as before).
+        t/options.t.
+      - X113 (ours; found writing the POD): a Proc::Spawner::start that
+        failed gave two undefs in list context, so that "my ($pid, $fd) =
+        start(...) or die" went on; now the empty list (undef in scalar
+        context, as before), and $! is kept across the trace routine.
+        t/spawner.t.
+      - X114 (ours; found by the check of the POD): sh FILE through
+        sh_main with a directory for FILE gave six warnings of Perl
+        (status 0); now it is an empty text, status 0 and no message, as
+        dash.  t/options.t.
+      - X115 (ours; the same check): $Proc::ShellSpawn::SIGNALLED kept an
+        earlier run's signal when the next string was refused; every run
+        now sets it back.  t/options.t.
+      - X116 (ours; the same check): with pidfd, Proc::Spawner::spawn in
+        scalar context gave the pidfd instead of the process ID, and
+        spawn and start in scalar context left the pidfd open; now the
+        process ID, and the pidfd closed.  t/spawner.t.
+        Tests of this tree (2026-12-05): on Linux 26 files, 900 tests
+        (137 more: t/pod.t 108, the rest for X112 to X116 and wait_all),
+        and the same from the distribution's files alone (make disttest).
+        t/flavors.pl: 900 tests in each of the three approaches that this
+        machine has (as built; posix_spawn with the redirections only;
+        fork); the fourth, system1 through Run, was not run (no Run here).
+        Under Wine the seven Windows test files, 333 tests (7 more).
+        Not run again: t/runner.t; of the code only the lines of X112 to
+        X116 changed.  The corpus was not run.
+      - Tests of the release (2026-12-07): make disttest, 27 files, 903
+        tests, PASS; the same with /proc hidden, 900 tests, PASS;
+        t/flavors.pl, 903 tests in each of the four approaches (as built;
+        posix_spawn with the redirections only; fork; system1 through Run
+        0.07), all PASS (doc/test-results/linux-flavors.txt, and per test
+        linux-flavors-by-test.txt).  Under Wine 9 with Strawberry Perl
+        5.38.2.2 (built with its own gcc and gmake): the seven Windows test
+        files, 333 tests, PASS; t/flavors.pl, 3 of 3 approaches pass
+        (wine-flavors.txt, wine-flavors-by-test.txt: system1 has the same 5
+        TODO failures as 0.14).  Not run again: t/missing-matrix.pl (its
+        records are 0.14's), t/runner.t (root; its 76 tests passed
+        on 2026-12-07 before the version change).
+      - The parse results' digest (large-subset-state.md, section 3) is
+        fdd8b2d7dbf3fb4af2505c850b26606fc5f425274b3b50bce9c6455f69257283;
+        it differs from post-0.14's (285be30b...) only in $VERSION.
+      - Since 0.14: decision D7, POSIX.1-2024 first: where POSIX.1-2024
+        specifies a behaviour, ShellSpawn follows it (cd "" an error, . of a
+        directory ends the shell, kill from command -p's PATH, ...), and
+        the large parser takes $'...', ;&, read -d and cd -e (40,465
+        snippets of the corpus accepted, 56 more); the rulings R2 and R3; in
+        ShellSpawn characters, not bytes, in UTF-8 locales, jobs naming a
+        signal, read from a file by blocks, loops of builtins faster (X89),
+        X88, X101, X102, X103, X110, X112 to X115; in Proc::Spawner X113,
+        X116; on Windows X77; the modules' POD is their reference, with a
+        part on POSIX conformance; the corpus runner keeps each run's
+        record out of its reach and gives it an empty /home, /root and
+        /tmp (X79, X86), and runs every step at once on one machine or in
+        parts on several (25 minutes on 8 machines); the measurement tools'
+        faults X87, X104, X106, X107, X117 fixed; the corpus run again
+        (2026-12-07, collection proc-spawner/2026-12-07-post-0.14-parts of
+        Proc-Spawner-results): 38,545 of the 40,465 snippets alike in
+        every environment, 1,851 legalized, 49 chance, 7 open; every
+        document states these runs' counts.
+
 0.14  2026-11-27
       - Six records no longer ship a column that the tools make again from
         the corpora: what each setup did (large-subset-env-setups.tsv,

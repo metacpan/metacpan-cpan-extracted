@@ -12,7 +12,9 @@
 #include "imgpix/imgpix.h"
 #include "imgpix/abi.h"
 #include "imgpix/encode.h"
+#include "imgpix/exif.h"
 #include "imgpix/image.h"
+#include "imgpix/meta.h"
 #include "imgpix/pixels.h"
 #include "imgpix/wipe.h"
 
@@ -356,12 +358,57 @@ static uint64_t most_of(pTHX_ const char *door, SV *sv)
     return (uint64_t)value;
 }
 
-/* What decode and decode_file answer with: a hash of the kind, the sides and
- * the pixels. perl is never handed memory that it did not allocate itself,
- * so the pixels are copied, once, and the engine's own are wiped and given
- * back by the caller of this as soon as it returns. Nothing here runs Perl
- * code or can refuse, so nothing of the engine's is left held. */
-static SV *picture_of(pTHX_ const imgpix_pixels *shown)
+/* What metadata and metadata_file answer with, and what decode puts beside
+ * the pixels: a hash of what the file said beside them. A kind of thing
+ * that the file did not have has no name in it, so a file that said nothing
+ * gives a hash with nothing in it. exif, icc and xmp are bytes. text is a
+ * list of the pieces of text in the order the file had them, each a hash of
+ * its keyword and its text, and of its language and its keyword translated
+ * where it has them.
+ *
+ * All of it is copied, as the pixels are, and the engine's own is wiped and
+ * given back by the caller of this. The reference is the caller's as well,
+ * to hand on or to keep in a hash. Nothing here runs Perl code. */
+static SV *meta_of(pTHX_ const imgpix_meta *found)
+{
+    HV *meta = newHV(), *piece;
+    SV *answer = newRV_noinc((SV *)meta);
+    AV *list;
+    const imgpix_text *t;
+    size_t i;
+
+    if (found->exif)
+        (void)hv_stores(meta, "exif", newSVpvn((const char *)found->exif, found->exif_len));
+    if (found->icc)
+        (void)hv_stores(meta, "icc", newSVpvn((const char *)found->icc, found->icc_len));
+    if (found->xmp)
+        (void)hv_stores(meta, "xmp", newSVpvn((const char *)found->xmp, found->xmp_len));
+    if (!found->texts)
+        return answer;
+    list = newAV();
+    (void)hv_stores(meta, "text", newRV_noinc((SV *)list));
+    av_extend(list, (SSize_t)found->texts - 1);
+    for (i = 0; i < found->texts; i++) {
+        t     = &found->text[i];
+        piece = newHV();
+        av_push(list, newRV_noinc((SV *)piece));
+        (void)hv_stores(piece, "keyword", newSVpvn((const char *)t->keyword, t->keyword_len));
+        (void)hv_stores(piece, "text", newSVpvn((const char *)t->text, t->text_len));
+        if (t->language_len)
+            (void)hv_stores(piece, "language", newSVpvn((const char *)t->language, t->language_len));
+        if (t->translated_len)
+            (void)hv_stores(piece, "translated", newSVpvn((const char *)t->translated, t->translated_len));
+    }
+    return answer;
+}
+
+/* What decode and decode_file answer with: a hash of the kind, the sides,
+ * the pixels, and what the file said beside them. perl is never handed
+ * memory that it did not allocate itself, so the pixels are copied, once,
+ * and the engine's own are wiped and given back by the caller of this as
+ * soon as it returns. Nothing here runs Perl code or can refuse, so nothing
+ * of the engine's is left held. */
+static SV *picture_of(pTHX_ const imgpix_pixels *shown, const imgpix_meta *found)
 {
     const char *kind = imgpix_image_format_name(shown->format);
     HV *picture = newHV();
@@ -372,7 +419,43 @@ static SV *picture_of(pTHX_ const imgpix_pixels *shown)
     (void)hv_stores(picture, "height", newSVuv(shown->height));
     (void)hv_stores(picture, "rgba",
                     newSVpvn((const char *)shown->rgba, (STRLEN)shown->width * shown->height * 4));
+    (void)hv_stores(picture, "meta", meta_of(aTHX_ found));
     return answer;
+}
+
+/* ---- what an Exif block says ---------------------------------------------- */
+
+/* One thing an Exif block said, put into the hash exif answers with under
+ * its name, where it was there: a number, one number over another, and
+ * text, which is bytes of the block itself. */
+static void exif_number(pTHX_ HV *said, const char *name, uint32_t number)
+{
+    if (number)
+        (void)hv_store(said, name, (I32)strlen(name), newSVuv(number), 0);
+}
+
+static void exif_pair(pTHX_ HV *said, const char *name, const uint32_t *pair, int under_nought)
+{
+    if (pair[1])
+        (void)hv_store(said, name, (I32)strlen(name), newSVnv((under_nought ? -1.0 : 1.0) * (NV)pair[0] / (NV)pair[1]), 0);
+}
+
+static void exif_text(pTHX_ HV *said, const char *name, const uint8_t *block, const uint32_t *text)
+{
+    if (text[1])
+        (void)hv_store(said, name, (I32)strlen(name), newSVpvn((const char *)block + text[0], text[1]), 0);
+}
+
+/* A place: degrees, minutes and seconds as one number of degrees, counted
+ * the other way where it is south or west. */
+static void exif_place(pTHX_ HV *said, const char *name, const uint32_t *three, int other_way)
+{
+    NV degrees;
+
+    if (!three[1])
+        return;
+    degrees = (NV)three[0] / (NV)three[1] + (NV)three[2] / (NV)three[3] / 60.0 + (NV)three[4] / (NV)three[5] / 3600.0;
+    (void)hv_store(said, name, (I32)strlen(name), newSVnv(other_way ? -degrees : degrees), 0);
 }
 
 /* ---- a picture handed in -------------------------------------------------- */
@@ -380,26 +463,32 @@ static SV *picture_of(pTHX_ const imgpix_pixels *shown)
 /* The first half of a door that is handed a picture: a hash with a width, a
  * height and the pixels in it, which is what decode gives. Each of the three
  * is fetched once, here, whatever the hash and its values are tied to, and
- * the pixels come back as bytes_of leaves them. Nothing else in the hash is
- * looked at, its format among it. */
-static void picture_given(pTHX_ const char *door, SV *picture, uint32_t *width, uint32_t *height, SV **rgba)
+ * the pixels come back as bytes_of leaves them.
+ *
+ * A door that writes what a picture says beside its pixels asks for that
+ * too, by giving somewhere for it to go: what the hash has under meta is
+ * then fetched, once, and handed back as it is, with nothing in it looked
+ * at yet. Nothing else in the hash is looked at, its format among it. */
+static void picture_given(pTHX_ const char *door, SV *picture, uint32_t *width, uint32_t *height, SV **rgba, SV **carried)
 {
-    static const char *const names[3] = { "width", "height", "rgba" };
+    static const char *const names[4] = { "width", "height", "rgba", "meta" };
     HV *hash;
-    SV **found, *part[3];
+    SV **found, *part[4];
     int i;
 
     picture = settled(aTHX_ picture);
     if (!SvROK(picture) || SvTYPE(SvRV(picture)) != SVt_PVHV)
         croak("%s: a picture is a hash of width, height and rgba", door);
     hash = (HV *)SvRV(picture);
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < (carried ? 4 : 3); i++) {
         found   = hv_fetch(hash, names[i], (I32)strlen(names[i]), 0);
         part[i] = found ? settled(aTHX_ *found) : NULL;
         /* One that is undef is one that is not there. */
         if (part[i] && !SvOK(part[i]))
             part[i] = NULL;
     }
+    if (carried)
+        *carried = part[3];
     *width  = number_between(aTHX_ door, "width", part[0], 1, 0xFFFFFFFFUL);
     *height = number_between(aTHX_ door, "height", part[1], 1, 0xFFFFFFFFUL);
     /* Pixels that are not there are said to be missing. Read as bytes they
@@ -421,6 +510,201 @@ static const uint8_t *pixels_at(pTHX_ const char *door, SV *rgba, uint32_t width
         croak("%s: rgba is %lu bytes, which is not four for each of %lu by %lu pixels", door,
               (unsigned long)len, (unsigned long)width, (unsigned long)height);
     return at;
+}
+
+/* ---- what a picture is to say beside its pixels ---------------------------- */
+
+/* What a door was handed to be said beside the pixels, as its first half
+ * leaves it: each thing a scalar of plain bytes, or NULL where there is
+ * none. part has four for each piece of text: its keyword, its text, its
+ * language and its keyword translated. pieces is room for as many pieces as
+ * there are, for the second half to fill. Both lie in memory of perl's own
+ * that is given back when the call ends, however it ends. */
+typedef struct {
+    SV          *thing[3];
+    SV         **part;
+    imgpix_text *pieces;
+    size_t       texts;
+} said_beside;
+
+/* The first half. What is handed over is a hash as metadata gives one:
+ * exif, icc and xmp, each bytes, and text, a list of hashes that each have
+ * a text and may have a keyword, a language and the keyword translated.
+ * Every one of them is fetched once, here, whatever any of it is tied to,
+ * and nothing is pointed at. One that is undef, or is no bytes, is one that
+ * is not there. A name that is none of these is not looked at, as nothing
+ * else in a picture is.
+ *
+ * A piece of text with no keyword is filed under Comment. One with no text
+ * is a mistake, and so is anything of another shape than this. */
+static void beside_given(pTHX_ const char *door, SV *given, said_beside *said)
+{
+    static const char *const things[3] = { "exif", "icc", "xmp" };
+    static const char *const parts[4]  = { "keyword", "text", "language", "translated" };
+    static const char *const shape     = "%s: text is a list of hashes, each with its text";
+    HV *hash, *piece;
+    AV *list;
+    SV **found, *sv, *room;
+    SSize_t last, i;
+    int k;
+
+    memset(said, 0, sizeof *said);
+    if (!SvROK(given) || SvTYPE(SvRV(given)) != SVt_PVHV)
+        croak("%s: meta is a hash of exif, icc, xmp and text", door);
+    hash = (HV *)SvRV(given);
+    for (k = 0; k < 3; k++) {
+        found = hv_fetch(hash, things[k], (I32)strlen(things[k]), 0);
+        sv    = found ? settled(aTHX_ *found) : NULL;
+        if (!sv || !SvOK(sv))
+            continue;
+        sv = bytes_of(aTHX_ sv);
+        if (SvCUR(sv))
+            said->thing[k] = sv;
+    }
+    found = hv_fetch(hash, "text", 4, 0);
+    sv    = found ? settled(aTHX_ *found) : NULL;
+    if (!sv || !SvOK(sv))
+        return;
+    if (!SvROK(sv) || SvTYPE(SvRV(sv)) != SVt_PVAV)
+        croak(shape, door);
+    list = (AV *)SvRV(sv);
+    last = av_len(list);
+    if (last < 0)
+        return;
+    if ((size_t)last >= IMGPIX_META_TEXTS)
+        croak("%s: text is no more than %d pieces", door, IMGPIX_META_TEXTS);
+    room         = sv_2mortal(newSV((STRLEN)(last + 1) * 4 * sizeof(SV *)));
+    said->part   = (SV **)(void *)SvPVX(room);
+    room         = sv_2mortal(newSV((STRLEN)(last + 1) * sizeof(imgpix_text)));
+    said->pieces = (imgpix_text *)(void *)SvPVX(room);
+    said->texts  = (size_t)last + 1;
+    for (i = 0; i <= last; i++) {
+        found = av_fetch(list, i, 0);
+        sv    = found ? settled(aTHX_ *found) : NULL;
+        if (!sv || !SvROK(sv) || SvTYPE(SvRV(sv)) != SVt_PVHV)
+            croak(shape, door);
+        piece = (HV *)SvRV(sv);
+        for (k = 0; k < 4; k++) {
+            found = hv_fetch(piece, parts[k], (I32)strlen(parts[k]), 0);
+            sv    = found ? settled(aTHX_ *found) : NULL;
+            said->part[4 * i + k] = sv && SvOK(sv) ? bytes_of(aTHX_ sv) : NULL;
+        }
+        if (!said->part[4 * i + 1])
+            croak(shape, door);
+    }
+}
+
+/* The second half: where each of those things is, once every argument has
+ * been read. Runs no Perl code. The engine reads all of it and keeps none,
+ * so that it is handed over as bytes that could be written to is no more
+ * than how the engine's own structure is spelt. */
+static void beside_at(pTHX_ const said_beside *said, imgpix_meta *to)
+{
+    static const char comment[] = "Comment";
+    imgpix_text *t;
+    STRLEN len;
+    size_t i;
+
+    memset(to, 0, sizeof *to);
+    if (said->thing[0]) {
+        to->exif     = (uint8_t *)bytes_at(aTHX_ said->thing[0], &len);
+        to->exif_len = len;
+    }
+    if (said->thing[1]) {
+        to->icc     = (uint8_t *)bytes_at(aTHX_ said->thing[1], &len);
+        to->icc_len = len;
+    }
+    if (said->thing[2]) {
+        to->xmp     = (uint8_t *)bytes_at(aTHX_ said->thing[2], &len);
+        to->xmp_len = len;
+    }
+    to->text  = said->pieces;
+    to->texts = said->texts;
+    for (i = 0; i < said->texts; i++) {
+        t = &to->text[i];
+        memset(t, 0, sizeof *t);
+        t->keyword     = (uint8_t *)comment;
+        t->keyword_len = sizeof comment - 1;
+        if (said->part[4 * i]) {
+            t->keyword     = (uint8_t *)bytes_at(aTHX_ said->part[4 * i], &len);
+            t->keyword_len = len;
+        }
+        t->text     = (uint8_t *)bytes_at(aTHX_ said->part[4 * i + 1], &len);
+        t->text_len = len;
+        if (said->part[4 * i + 2]) {
+            t->language     = (uint8_t *)bytes_at(aTHX_ said->part[4 * i + 2], &len);
+            t->language_len = len;
+        }
+        if (said->part[4 * i + 3]) {
+            t->translated     = (uint8_t *)bytes_at(aTHX_ said->part[4 * i + 3], &len);
+            t->translated_len = len;
+        }
+    }
+}
+
+static void not_fitting(pTHX_ const char *door, int format, const imgpix_meta *said) __attribute__noreturn__;
+
+/* What is said of something that a caller asked by name to have written,
+ * and that the kind of file cannot hold. It is asked of the engine before
+ * the picture is, so that the words are for the thing that does not fit.
+ * What rode along in a picture is never brought here: it is left out, and
+ * that is no mistake. */
+static void not_fitting(pTHX_ const char *door, int format, const imgpix_meta *said)
+{
+    static const char *const names[5] = { "", "exif", "icc", "xmp", "text" };
+    const char *kind = imgpix_image_format_name(format);
+    const imgpix_text *t;
+    size_t entry = 0, len;
+    int what = IMGPIX_META_EXIF, why = imgpix_meta_unfit(format, said, &what, &entry);
+
+    t   = what == IMGPIX_META_TEXT ? &said->text[entry] : NULL;
+    len = what == IMGPIX_META_EXIF ? said->exif_len : what == IMGPIX_META_ICC ? said->icc_len
+        : what == IMGPIX_META_XMP ? said->xmp_len : t->text_len;
+    switch (why) {
+    case IMGPIX_UNFIT_KIND:
+        croak("%s: a %s has no use for %s", door, kind, names[what]);
+    case IMGPIX_UNFIT_LONG:
+        croak("%s: %s of %lu bytes is too long for a %s", door, names[what], (unsigned long)len, kind);
+    case IMGPIX_UNFIT_KEYWORD:
+        if (format == IMGPIX_IMAGE_PNG)
+            croak("%s: '%.*s' is not a keyword a png can hold", door, (int)(t->keyword_len > 100 ? 100 : t->keyword_len), (const char *)t->keyword);
+        croak("%s: a %s has no use for text with the keyword '%.*s'", door, kind, (int)(t->keyword_len > 100 ? 100 : t->keyword_len),
+              (const char *)t->keyword);
+    case IMGPIX_UNFIT_ZERO:
+        croak("%s: a %s has no use for %s with a zero byte in it", door, kind, names[what]);
+    case IMGPIX_UNFIT_PROFILE:
+        croak("%s: icc is not a colour profile", door);
+    default:
+        croak("%s: icc is a colour profile that is not of red, green and blue", door);
+    }
+}
+
+/* All of it for a door that writes: the first half, from what the door was
+ * given by name, or, where it was given nothing by name, from what the
+ * picture has. Which of the two it was is told, since only what was asked
+ * for by name is held to what the kind of file can hold. */
+static int beside_chosen(pTHX_ const char *door, SV *named, SV *carried, said_beside *said)
+{
+    memset(said, 0, sizeof *said);
+    if (named) {
+        beside_given(aTHX_ door, named, said);
+        return 1;
+    }
+    if (carried)
+        beside_given(aTHX_ door, carried, said);
+    return 0;
+}
+
+/* The second half of that: the engine's structure filled, held to what the
+ * kind can hold where it was asked for by name, and set into how the
+ * picture is written. to must last as long as how does. */
+static void beside_set(pTHX_ const char *door, const said_beside *said, int by_name, imgpix_meta *to, imgpix_how *how)
+{
+    beside_at(aTHX_ said, to);
+    if (by_name && imgpix_meta_unfit(how->format, to, NULL, NULL) != IMGPIX_FITS)
+        not_fitting(aTHX_ door, how->format, to);
+    how->meta    = to;
+    how->fitting = !by_name;
 }
 
 /* How a picture is to be written, from the values a door was given for
@@ -556,5 +840,7 @@ INCLUDE: xs/errors.xs
 INCLUDE: xs/inflate.xs
 
 INCLUDE: xs/image.xs
+
+INCLUDE: xs/meta.xs
 
 INCLUDE: xs/pixels.xs

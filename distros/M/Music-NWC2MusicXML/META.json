@@ -88,6 +88,6 @@
          "web" : "https://github.com/nigelhorne/NWC2MusicXML"
       }
    },
-   "version" : "0.003.2",
-   "x_serialization_backend" : "JSON::PP version 4.18"
+   "version" : "0.003.3",
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

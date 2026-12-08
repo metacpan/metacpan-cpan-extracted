@@ -1,14 +1,17 @@
 #!perl -w
 
-# This is disabled, you need to run by hand giving the -T option
+# Tainting is turned on at run time by Taint::Runtime rather than by -T on
+# the #! line, so that the file also runs under t/cover.t, which starts each
+# test with a plain "perl".  Taint::Runtime doesn't set ${^TAINT}, so
+# Test::Taint's taint_checking_ok() can't be used to check it's on.
 
 use strict;
 use warnings;
 
 use Test::DescribeMe qw(author);
-use Test::Most tests => 7;
+use Test::Most tests => 8;
 use Test::Needs 'Test::Taint';
-use Taint::Runtime qw(enable $TAINT taint_env taint_start);
+use Taint::Runtime qw(enable $TAINT taint_env taint_start taint_enabled);
 
 BEGIN {
 	taint_start();
@@ -17,7 +20,8 @@ BEGIN {
 }
 
 Test::Taint->import();
-taint_checking_ok();
+ok(taint_enabled(), 'Taint checking is on');
+tainted_ok($ENV{'PATH'}, 'The environment is tainted');
 
 require_ok('CGI::Info');
 CGI::Info->import();

@@ -40,14 +40,16 @@ descriptor) It permits file handles or file descriptor numbers.
 
 =head2 get_fd_table_str
 
-  $str= get_fd_table();        // scans fd 0..1023
-  $str= get_fd_table($max_fd); // specify your own upper limit
+  $str= get_fd_table_str();        # scans fd 0..1023
+  $str= get_fd_table_str($max_fd); # specify your own upper limit
 
 Return a human-readable string describing each open file descriptor.  This is just for
 debugging, and relies on /proc/self/fd/ symlinks for anything other than sockets.
 For sockets, it prints the bound name and peer name of the socket.
 
 =head2 Event Constants
+
+These can be imported by name, or all together with the C<:events> tag.
 
 =over
 
@@ -101,7 +103,7 @@ the file descriptor, indicating that descriptor number has been closed or recycl
 
 =head1 VERSION
 
-version 0.003
+version 0.004
 
 =head1 AUTHOR
 
@@ -109,7 +111,7 @@ Michael Conrad <mike@nrdvana.net>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2024 by IntelliTree Solutions.
+This software is copyright (c) 2026 by IntelliTree Solutions.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

@@ -1,15 +1,16 @@
-PROJECTNAME = generate_dfts
+# Set with ?= so that a project can set these, then include this makefile
+PROJECTNAME ?= generate_dfts
 
 VERSION = 0.20
 
 # Installation prefix
 PREFIX = /usr
 
-LIBRARY_NAME = generator
+LIBRARY_NAME ?= generator
 
 # Any other files you want to distribute when the tarball is created with
 # "make dist"
-EXTRA_DIST_FILES = CHANGES todo.txt
+EXTRA_DIST_FILES ?= CHANGES todo.txt
 
 # The extensions for C++ code, C code, YACC grammars, and LEX scanners
 CCFILEEXT = cc
@@ -52,34 +53,31 @@ COVERAGE_DIRECTORIES = -d $(PROJECTNAME) $(SRCDIR) $(BUILDDIR) .
 # -----------------------------------------------------------------------------
 
 # Programs
-LN          = '/usr/local/opt/coreutils/libexec/gnubin/ln'
-CP          = '/usr/local/opt/coreutils/libexec/gnubin/cp'
-RM          = '/usr/local/opt/coreutils/libexec/gnubin/rm'
-MV          = '/usr/local/opt/coreutils/libexec/gnubin/mv'
+LN          = ln
+CP          = cp
+RM          = rm
+MV          = mv
 BASH        = bash
-FIND        = '/usr/local/bin/find'
-GREP        = '/usr/bin/grep'
-CHMOD	    = '/usr/local/opt/coreutils/libexec/gnubin/chmod'
+FIND        = find
+GREP        = grep
+CHMOD	    = chmod
 CC          = gcc
-CXX         = '/usr/bin/c++'
+CXX         = c++
 FC          = g77
-LD          = '/usr/bin/c++'
-AR          = '/usr/bin/ar'
+LD          = c++
+AR          = ar
 LEX         = flex
 UNIX2DOS    = unix2dos
 YACC        = yacc
-MKDIR       = '/usr/local/opt/coreutils/libexec/gnubin/mkdir'
+MKDIR       = mkdir
 TAR         = tar
 GZIP        = gzip
 ZIP         = zip
 DIFF        = diff
-MKDIRHIER   = $(PERL) $(UTILSDIR)/mkdirhier.pl
-DATE        = '/usr/local/opt/coreutils/libexec/gnubin/date'
-PERL        = '/Users/coppit/perl5/perlbrew/perls/perl-5.8.8/bin/perl'
-MAKEDEPEND  = $(PERL) $(UTILSDIR)/makedependgcc
-COLORS      = $(PERL) $(UTILSDIR)/colors
-DIRNAME     = '/usr/local/opt/coreutils/libexec/gnubin/dirname'
-EXPR        = '/usr/local/opt/coreutils/libexec/gnubin/expr'
+DATE        = date
+PERL        = perl
+DIRNAME     = dirname
+EXPR        = expr
 
 # -----------------------------------------------------------------------------
 
@@ -101,8 +99,9 @@ ERROR_BACKGROUND = red
 # -----------------------------------------------------------------------------
 
 # Sometimes a compiled test will go into an infinite loop. Set these values to
-# limit the amount of time or output that a compiled test can generate before
-# it is killed. Use 0 for no limit.
+# limit the time (in seconds) that a compiled test can run, or the output (in
+# bytes, rounded up to 512-byte blocks) that it can write, before it is
+# killed. Use 0 for no limit.
 
 COMPILED_TESTS_TIME_LIMIT = 10
 COMPILED_TESTS_BYTE_LIMIT = 0
@@ -136,7 +135,7 @@ PROGDIR = progs
 BUILDDIR = build
 LIBDIR = lib
 ETCDIR = etc
-UTILSDIR = util
+UTILSDIR ?= util
 DOCUMENTDIR = doc
 
 # Add $(BUILDDIR) because there may be generated .h files from yacc.
@@ -147,7 +146,7 @@ LDFLAGS         := -L$(LIBDIR) $(LDFLAGS)
 
 PROGRAMS    = $(CP) $(RM) $(MV) $(FIND) $(GREP) $(CXX) $(LD) $(FC) \
               $(AR) $(LEX) $(UNIX2DOS) $(YACC) $(MKDIR) $(TAR) $(GZIP) \
-              $(ZIP) $(DIFF) $(MKDIRHIER) $(DATE) $(PERL) $(MAKEDEPEND) \
+              $(ZIP) $(DIFF) $(DATE) $(PERL) \
               $(CHMOD) $(BASH) $(LN) $(DIRNAME) $(EXPR)
 
 # -----------------------------------------------------------------------------
@@ -352,8 +351,8 @@ make_directory = @ \
 	if test ! -d $(1); then \
 	  if test $(STORE_FILES_ELSEWHERE) = 'true'; then \
 	    echo '--' Creating directory $(STORAGE_DIRECTORY)/$(1)...; \
-	    echo $(MKDIRHIER) $(STORAGE_DIRECTORY)/$(1); \
-	    $(MKDIRHIER) $(STORAGE_DIRECTORY)/$(1); \
+	    echo $(MKDIR) -p $(STORAGE_DIRECTORY)/$(1); \
+	    $(MKDIR) -p $(STORAGE_DIRECTORY)/$(1); \
 	    if test ! -e `$(DIRNAME) $(1)`; then \
 	      echo '--' Making symbolic link from $(STORAGE_DIRECTORY)/`$(DIRNAME) $(1)` to `$(DIRNAME) $(1)`...; \
 	      echo $(LN) -s $(STORAGE_DIRECTORY)/`$(DIRNAME) $(1)` `$(DIRNAME) $(1)`; \
@@ -361,49 +360,61 @@ make_directory = @ \
 	    fi; \
 	  else \
 	    echo '--' Creating directory $(1)...; \
-	    echo $(MKDIRHIER) $(1); \
-	    $(MKDIRHIER) $(1); \
+	    echo $(MKDIR) -p $(1); \
+	    $(MKDIR) -p $(1); \
 	  fi; \
 	fi
+
+# A subroutine to set the terminal's foreground and background colors, given
+# their names (black, red, green, yellow, blue, magenta, cyan or white)
+color_code_black = 0
+color_code_red = 1
+color_code_green = 2
+color_code_yellow = 3
+color_code_blue = 4
+color_code_magenta = 5
+color_code_cyan = 6
+color_code_white = 7
+set_colors = printf '\033[3%s;4%sm' $(color_code_$(1)) $(color_code_$(2))
 
 # Subroutines to issue colored alerts
 main_step_msg = \
   if test $(DISABLE_COLORS) = 'false'; then \
-    $(COLORS) $(MAIN_STEP_FOREGROUND) $(MAIN_STEP_BACKGROUND); \
+    $(call set_colors,$(MAIN_STEP_FOREGROUND),$(MAIN_STEP_BACKGROUND)); \
   fi; \
   echo -n '===> $(1)'; \
   if test $(DISABLE_COLORS) = 'false'; then \
-    $(COLORS) $(DEFAULT_FOREGROUND) $(DEFAULT_BACKGROUND); \
+    $(call set_colors,$(DEFAULT_FOREGROUND),$(DEFAULT_BACKGROUND)); \
   fi; \
   echo
 
 sub_step_msg = \
   if test $(DISABLE_COLORS) = 'false'; then \
-    $(COLORS) $(SUB_STEP_FOREGROUND) $(SUB_STEP_BACKGROUND); \
+    $(call set_colors,$(SUB_STEP_FOREGROUND),$(SUB_STEP_BACKGROUND)); \
   fi; \
   echo -n '> $(1)'; \
   if test $(DISABLE_COLORS) = 'false'; then \
-    $(COLORS) $(DEFAULT_FOREGROUND) $(DEFAULT_BACKGROUND); \
+    $(call set_colors,$(DEFAULT_FOREGROUND),$(DEFAULT_BACKGROUND)); \
   fi; \
   echo
 
 warning_msg = \
   if test $(DISABLE_COLORS) = 'false'; then \
-    $(COLORS) $(WARNING_FOREGROUND) $(WARNING_BACKGROUND); \
+    $(call set_colors,$(WARNING_FOREGROUND),$(WARNING_BACKGROUND)); \
   fi; \
   echo -n '> $(1)'; \
   if test $(DISABLE_COLORS) = 'false'; then \
-    $(COLORS) $(DEFAULT_FOREGROUND) $(DEFAULT_BACKGROUND); \
+    $(call set_colors,$(DEFAULT_FOREGROUND),$(DEFAULT_BACKGROUND)); \
   fi; \
   echo
 
 error_msg = \
   if test $(DISABLE_COLORS) = 'false'; then \
-    $(COLORS) $(ERROR_FOREGROUND) $(ERROR_BACKGROUND); \
+    $(call set_colors,$(ERROR_FOREGROUND),$(ERROR_BACKGROUND)); \
   fi; \
   echo -n '\#\#\#> $(1)'; \
   if test $(DISABLE_COLORS) = 'false'; then \
-    $(COLORS) $(DEFAULT_FOREGROUND) $(DEFAULT_BACKGROUND); \
+    $(call set_colors,$(DEFAULT_FOREGROUND),$(DEFAULT_BACKGROUND)); \
   fi; \
   echo
 
@@ -438,25 +449,26 @@ check_colors:
 %.c : %.$(YACCFILEEXT)
 %.c : %.$(LEXFILEEXT)
 
-# Dependency generation for object files
+# Dependency generation for object files. The compiler writes the
+# dependencies: -MT names the targets (the object file and the .d file
+# itself), and -MP adds a dummy rule for each header, so that make doesn't
+# fail when a header is removed.
 
 # Rule to make .o.d files from .$(CCFILEEXT) files
 $(BUILDDIR)/%.o.d : $(SRCDIR)/%.$(CCFILEEXT)
 	$(call make_directory,$(shell $(DIRNAME) $@))
 	@$(call sub_step_msg,Making dependencies file $@)
 	@set -e; rm -f $@; \
-	 $(MAKEDEPEND) -- $(CXX) -MM $(CFLAGS) $< -o $(call compute_ofile,$<) > $@.$$$$; \
-	 sed 's,\($(call compute_ofile,$<)\)[ :]*,\1 $@: ,g' < $@.$$$$ > $@; \
-	 rm -f $@.$$$$
+	 $(CXX) -MM -MP $(CFLAGS) -MT $(call compute_ofile,$<) -MT $@ $< > $@.$$$$; \
+	 mv $@.$$$$ $@
 
 # Rule to make .o.d files from .$(CFILEEXT) files
 $(BUILDDIR)/%.o.d : $(SRCDIR)/%.$(CFILEEXT)
 	$(call make_directory,$(shell $(DIRNAME) $@))
 	@$(call sub_step_msg,Making dependencies file $@)
 	@set -e; rm -f $@; \
-	 $(MAKEDEPEND) -- $(CC) -MM $(CFLAGS) $< -o $(call compute_ofile,$<) > $@.$$$$; \
-	 sed 's,\($(call compute_ofile,$<)\)[ :]*,\1 $@: ,g' < $@.$$$$ > $@; \
-	 rm -f $@.$$$$
+	 $(CC) -MM -MP $(CFLAGS) -MT $(call compute_ofile,$<) -MT $@ $< > $@.$$$$; \
+	 mv $@.$$$$ $@
 
 # Rule to make .o.d files from generated .$(CCFILEEXT) files
 # This is pretty yucky. We pass -MG to tell the GNU compiler to treat missing
@@ -466,10 +478,7 @@ $(BUILDDIR)/%.o.d : $(BUILDDIR)/%.$(CCFILEEXT)
 	$(call make_directory,$(shell $(DIRNAME) $@))
 	@$(call sub_step_msg,Making dependencies file $@)
 	@set -e; rm -f $@; \
-	 $(MAKEDEPEND) -- $(CXX) -MM -MG $(CFLAGS) $< -o $(call compute_ofile,$<) > $@.$$$$; \
-	 sed 's,\($(call compute_ofile,$<)\)[ :]*,\1 $@: ,g' < $@.$$$$ > $@; \
-	 rm -f $@.$$$$; \
-	 mv $@ $@.$$$$; \
+	 $(CXX) -MM -MG -MP $(CFLAGS) -MT $(call compute_ofile,$<) -MT $@ $< > $@.$$$$; \
 	 sed 's, \($(shell $(DIRNAME) $*)\), $(BUILDDIR)/\1,g' < $@.$$$$ > $@; \
 	 rm -f $@.$$$$
 
@@ -544,8 +553,19 @@ run_compiled_tests : compiled_tests
 	@export COMPILED_TESTS_PASS="0"; \
 	 export COMPILED_TESTS_FAIL="0"; \
 	 for test in $(COMPILED_TESTS); do \
-	   echo -n $(BACKGROUND); echo -n $(FOREGROUND); echo -n $(CYAN)'> Running test '"$$test... "$(TEXTCOLOR); \
-	   if ./util/ensure_progress $(COMPILED_TESTS_TIME_LIMIT) $(COMPILED_TESTS_BYTE_LIMIT) $$test 1> $$test.stdout 2>$$test.stderr ; then \
+	   echo -n '> Running test '"$$test... "; \
+	   if ( if [ $(COMPILED_TESTS_BYTE_LIMIT) -gt 0 ]; then \
+	          ulimit -f `$(EXPR) \( $(COMPILED_TESTS_BYTE_LIMIT) + 511 \) / 512`; \
+	        fi; \
+	        $$test 1> $$test.stdout 2>$$test.stderr & test_pid=$$!; \
+	        watcher_pid=; \
+	        if [ $(COMPILED_TESTS_TIME_LIMIT) -gt 0 ]; then \
+	          ( sleep $(COMPILED_TESTS_TIME_LIMIT); kill $$test_pid ) >/dev/null 2>&1 & \
+	          watcher_pid=$$!; \
+	        fi; \
+	        wait $$test_pid; status=$$?; \
+	        if [ -n "$$watcher_pid" ]; then kill $$watcher_pid 2>/dev/null; fi; \
+	        exit $$status ) ; then \
 	     COMPILED_TESTS_PASS=`$(EXPR) $$COMPILED_TESTS_PASS + 1`; \
 	     echo PASS; \
 	     $(RM) $$test.stdout $$test.stderr; \
@@ -564,7 +584,7 @@ run_noncompiled_tests : noncompiled_tests
 	@export NONCOMPILED_TESTS_PASS="0"; \
 	 export NONCOMPILED_TESTS_FAIL="0"; \
 	 for test in $(NONCOMPILED_TESTS); do \
-	   echo -n $(BACKGROUND); echo -n $(FOREGROUND); echo -n $(CYAN)'> Running test '"$$test... "$(TEXTCOLOR); \
+	   echo -n '> Running test '"$$test... "; \
 	   if $$test 1>$$test.stdout 2>$$test.stderr ; then \
 	     NONCOMPILED_TESTS_PASS=`$(EXPR) $$NONCOMPILED_TESTS_PASS + 1`; \
 	     echo PASS; \
@@ -632,17 +652,17 @@ $(TESTDIR)/%.$(SCRIPTFILEEXT) : $(PROGS) $(SRCDIR)/$(TESTDIR)/%.$(SCRIPTFILEEXT)
 
 # Rule to run all coverage tests
 $(COVERAGEDIR)/all : $(TESTS)
-	@$(PERL) util/compute_coverage.pl -C $(COVERAGE_DIRECTORIES) -o $@ $(TESTS)
+	@$(PERL) $(UTILSDIR)/compute_coverage.pl -C $(COVERAGE_DIRECTORIES) -o $@ $(TESTS)
 
 # Rule to run manual coverage tests
 $(COVERAGEDIR)/manual :
-	@$(PERL) util/compute_coverage.pl -C $(COVERAGE_DIRECTORIES) -o $@
+	@$(PERL) $(UTILSDIR)/compute_coverage.pl -C $(COVERAGE_DIRECTORIES) -o $@
 
 # Rule to run individual coverage tests. Really this should depend on
 # $(subst #,/,%) but make doesn't allow functions in the dependency list.
 # Instead I depend on all $(TESTS)
 $(COVERAGEDIR)/individual/% : $(TESTS)
-	@$(PERL) util/compute_coverage.pl -C $(COVERAGE_DIRECTORIES) -o $@ $(subst #,/,$(subst $(COVERAGEDIR)/individual/,,$@))
+	@$(PERL) $(UTILSDIR)/compute_coverage.pl -C $(COVERAGE_DIRECTORIES) -o $@ $(subst #,/,$(subst $(COVERAGEDIR)/individual/,,$@))
 
 # Rule to compile non-test binaries
 $(PROGDIR)/% : $(LIBDIR)/lib$(LIBRARY_NAME).a $(BUILDDIR)/progs/%.o
@@ -667,4 +687,6 @@ $(BUILDDIR)/%.$(CCFILEEXT) $(BUILDDIR)/%.h : $(SRCDIR)/%.$(YACCFILEEXT)
 	  $(MV) $(basename $@).$(CCFILEEXT).h $(basename $@).h; \
 	else if test -e $(basename $@).hpp ; then \
 	  $(MV) $(basename $@).hpp $(basename $@).h; \
-	fi; fi
+	else if test -e $(basename $@).hh ; then \
+	  $(CP) $(basename $@).hh $(basename $@).h; \
+	fi; fi; fi

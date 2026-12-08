@@ -1,3 +1,10 @@
+0.185		2026-12-07	T. R. Wyant
+    Update LICENSE-GPL to current Gnu GPL 1
+
+    Add CelesTrak catalog 'ast', fetchable but not on web page.
+
+    Add completion for 'celestrak' command.
+
 0.184		2026-10-08	T. R. Wyant
     Fix handling of configuration and build requirements in Makefile.PL.
 

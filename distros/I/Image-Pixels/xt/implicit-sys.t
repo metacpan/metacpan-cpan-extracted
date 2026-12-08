@@ -55,12 +55,12 @@ my ($table) = $text =~ /^typedef struct imgpix_abi \{\n(.*?)^\} imgpix_abi;/ms;
 ok(defined $table, 'the table is declared in the header') or BAIL_OUT('no table in the header');
 (my $bare = $table) =~ s{/\*.*?\*/}{}gs;
 my @members = $bare =~ /\(\*(\w+)\)\(/g;
-is(scalar @members, 10, q{it has ten members that are called});
+is(scalar @members, 17, q{it has seventeen members that are called});
 is_deeply([ grep { $taken{$_} } @members ], [], 'and none of them has a name that XSUB.h makes a macro of')
     or diag 'write the call as (table->member)(...) and rename the member: a consumer that forgets the brackets cannot be built on Windows';
 my @fields = $bare =~ /\b(\w+)\s*;/g;
 my @structures = $text =~ /^typedef struct \{(.*?)\} imgpix_abi_\w+;/msg;
-is(scalar @structures, 4, q{the header has four structures beside the table});
+is(scalar @structures, 7, q{the header has seven structures beside the table});
 my @in_structures;
 for my $structure (@structures) {
     # What is said beside a member is no name of one, and a member that is
@@ -68,7 +68,7 @@ for my $structure (@structures) {
     $structure =~ s{/\*.*?\*/}{}gs;
     push @in_structures, $structure =~ /\b([A-Za-z_]\w*)\s*(?:\[\d+\])?\s*[,;]/g;
 }
-is(scalar @in_structures, 15, q{with fifteen members between them});
+is(scalar @in_structures, 57, q{with fifty-seven members between them});
 is_deeply([ grep { $taken{$_} } @fields, @in_structures ], [], 'nor has anything else that the header gives a name to');
 
 # ---- every call, with the names live ----------------------------------------- #
@@ -130,7 +130,9 @@ static int every_member(const imgpix_abi *table, const uint8_t *bytes, size_t le
     imgpix_abi_info about;
     imgpix_abi_bytes made;
     imgpix_abi_how how = { sizeof how, IMGPIX_ABI_PNG };
-    int why = 0, code;
+    imgpix_abi_meta said;
+    imgpix_abi_exif read;
+    int why = 0, found = 0, code;
 
     code  = (table->decode)(bytes, len, IMGPIX_ABI_MOST, &shown);
     (table->free_pixels)(&shown);
@@ -143,9 +145,19 @@ static int every_member(const imgpix_abi *table, const uint8_t *bytes, size_t le
     code += (table->encode)(bytes, 1, 1, &how, &made);
     (table->free_bytes)(&made);
     code += (table->encode_file)("a path", bytes, 1, 1, &how, &why);
+    code += (table->meta)(bytes, len, &said);
+    code += (table->encode_meta)(bytes, 1, 1, &how, &said, &made);
+    (table->free_bytes)(&made);
+    code += (table->encode_file_meta)("a path", bytes, 1, 1, &how, &said, &why);
+    (table->free_meta)(&said);
+    code += (table->meta_file)("a path", &said, &why);
+    (table->free_meta)(&said);
+    code += (table->exif)(bytes, len, &read);
+    code += (table->exif_turn)(room, 3, read.orientation, &found);
     code += IMGPIX_ABI_HAS(table, error_message) ? 1 : 0;
     code += IMGPIX_ABI_HAS(table, free_bytes) ? 1 : 0;
-    return code + why;
+    code += IMGPIX_ABI_HAS(table, exif_turn) ? 1 : 0;
+    return code + why + found;
 }
 
 int imgpix_implicit_sys_probe(const imgpix_abi *table, const uint8_t *bytes, size_t len, uint8_t *room)

@@ -4,10 +4,19 @@ use strict;
 use warnings;
 
 use Data::Dumper;
-use Test::Most tests => 42;
+use Test::Most tests => 45;
 use Test::NoWarnings;
 
 BEGIN { use_ok('CGI::Info') }
+
+# True if $info logged a warning matching $re.  Checked through messages()
+# rather than a logger that dies: Log::Abstraction 0.42 traps exceptions
+# thrown by a CODE logger, so they no longer reach the caller.
+sub warned {
+	my ($info, $re) = @_;
+
+	return scalar(grep { ($_->{level} eq 'warn') && ($_->{message} =~ $re) } @{$info->messages() // []});
+}
 
 $ENV{'GATEWAY_INTERFACE'} = 'CGI/1.1';
 $ENV{'REQUEST_METHOD'} = 'GET';
@@ -56,15 +65,15 @@ $ENV{'QUERY_STRING'} = 'foo=123&fred=wilma';
 
 $i = new_ok('CGI::Info' => [
 	allow => \%allowed,
-	logger => sub { ($_[0]->{'level'} eq 'warn') && die @{$_[0]->{'message'}} },
+	logger => sub { },	# Silent: warnings are checked through messages()
 	config_file => '/',	# Ensure system config files aren't used during testing
 ]);
 %p = %{$i->params()};
 ok($p{foo} eq '123');
 ok(!exists($p{fred}));
 ok($i->param('foo') eq '123');
-eval { $i->param('fred') };
-ok($@ =~ /fred isn't in the allow list at/);
+ok(!defined($i->param('fred')), 'fred is not returned');
+ok(warned($i, qr/fred isn't in the allow list/), 'fred logs a warning');
 ok($i->as_string() eq 'foo=123');
 
 #---------------------
@@ -73,18 +82,18 @@ ok($i->as_string() eq 'foo=123');
 
 $ENV{'QUERY_STRING'} = 'foo=123&fred=wilma&admin=1';
 $i = new_ok('CGI::Info');
-$i->set_logger(sub { ($_[0]->{'level'} eq 'warn') && die @{$_[0]->{'message'}} });
+$i->set_logger(sub { });	# Silent: warnings are checked through messages()
 ok($i->param('fred') eq 'wilma');
 ok($i->param('admin') == 1);
 %p = %{$i->params(allow => \%allowed)};
 ok($p{foo} eq '123');
 ok(!exists($p{fred}));
 ok(!exists($p{'admin'}));
-eval { $i->param('admin') };
-ok($@ =~ /admin isn't in the allow list at/);
+ok(!defined($i->param('admin')), 'admin is not returned');
+ok(warned($i, qr/admin isn't in the allow list/), 'admin logs a warning');
 ok($i->param('foo') eq '123');
-eval { $i->param('fred') };
-ok($@ =~ /fred isn't in the allow list at/);
+ok(!defined($i->param('fred')), 'fred is not returned');
+ok(warned($i, qr/fred isn't in the allow list/), 'fred logs a warning');
 ok($i->as_string() eq 'foo=123');
 
 %allowed = ('foo' => qr([a-z]+));

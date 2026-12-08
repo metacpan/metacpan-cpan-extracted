@@ -9,7 +9,7 @@ use PDL::Core ();
 use PDL::Lite ();
 use PDL::Ufunc ();
 
-our $VERSION   = '0.012';
+our $VERSION   = '0.013';
 our @EXPORT_OK = qw(
     accuracy
     precision_recall_f1

@@ -1,5 +1,5 @@
 package Mojo::OAuth2::Metadata;
-$Mojo::OAuth2::Metadata::VERSION = '0.002';
+$Mojo::OAuth2::Metadata::VERSION = '0.003';
 use 5.020;
 use warnings;
 use experimental qw/signatures postderef lexical_subs/;
@@ -101,7 +101,7 @@ sub new($class, $config, %options) {
 	$options{log} //= sub ($message) { warn "$message\n" };
 	return bless {
 		config => $config,
-		%options{ qw/ua jwks/ },
+		%options{ qw/ua jwks log/ },
 	}, $class;
 }
 
@@ -168,7 +168,7 @@ Mojo::OAuth2::Metadata - Metadata about an OAuth2 resource server
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 SYNOPSIS
 

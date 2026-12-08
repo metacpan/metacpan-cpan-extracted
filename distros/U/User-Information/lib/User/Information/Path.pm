@@ -19,7 +19,7 @@ use User::Information;
 
 use Carp;
 
-our $VERSION = v0.05;
+our $VERSION = v0.06;
 
 my %_registered;
 
@@ -122,7 +122,7 @@ User::Information::Path - generic module for extracting information from user ac
 
 =head1 VERSION
 
-version v0.05
+version v0.06
 
 =head1 SYNOPSIS
 
@@ -162,7 +162,7 @@ Philipp Schafft <lion@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is Copyright (c) 2025 by Philipp Schafft <lion@cpan.org>.
+This software is Copyright (c) 2025-2026 by Philipp Schafft <lion@cpan.org>.
 
 This is free software, licensed under:
 

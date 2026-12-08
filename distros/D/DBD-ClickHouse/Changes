@@ -1,5 +1,35 @@
 Revision history for DBD::ClickHouse
 
+0.13  2026-12-07
+    - CPAN Testers fixes for the time zone checks added in 0.12 (Windows
+      and Haiku FAILs on 0.12).
+    - Haiku: tzset exists but the C library ignores the POSIX TZ rule, so
+      the decoder was built and returned UTC times. Windows: the decoder
+      already declined (no tzset), but t/05 still assumed the rule worked.
+    - A zone is now "usable" for RowBinary only if the clock really moves:
+      a known winter and a known summer instant are converted under the
+      zone, and at least one must come back with a non-zero UTC offset. A
+      POSIX TZ rule string such as CST6CDT,M3.2.0,M11.1.0 is no longer
+      assumed to work; some C libraries (Haiku, Windows) ignore it and
+      return UTC. When the zone is not usable the RowBinary decoder
+      declines and the statement is re-run as TSV, where the server
+      formats the time. Hosts where the rule works (Linux, the BSDs,
+      macOS) keep RowBinary.
+    - t/05-rowbinary.t: the Central-time checks (including the "POSIX TZ
+      rule is usable" and "decoder built" assertions) are skipped when the
+      host cannot apply the zone, and a simulated "libc ignores the zone"
+      case checks that the decoder declines. The zone caches are now package
+      variables so the tests can reset them.
+    - The zoneinfo file-existence check from 0.12 is gone: the clock check
+      covers hosts without zoneinfo as well. A named zone that is UTC+0
+      all year (Africa/Abidjan, say) now also reads as not usable and uses
+      TSV, which is correct, just one more request.
+    - POD LIMITATIONS: describes the clock check and the hosts that ignore
+      POSIX TZ rules.
+    - The 0.11 Alpine Linux (musl, no tzdata) America/Chicago failures are
+      already fixed by 0.12; those reports now pass.
+    - No XS, no new prerequisites.
+
 0.12  2026-12-04
     - Portability fixes from CPAN Testers reports on 0.11.
     - Windows: POSIX::tzset is not implemented there, so t/05-rowbinary.t

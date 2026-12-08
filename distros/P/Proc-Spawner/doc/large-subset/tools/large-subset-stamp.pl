@@ -53,9 +53,10 @@ my $HEADER = <<'END';
 #   relation  made (written from the runs, by them or by a report on them) or read (a list the runs and reports read)
 #   runs      where the runs are stored: proc-spawner/LABEL in the repository github.com/ilyaz-ai/Proc-Spawner-results
 #   archive   the SHA-256 of that collection's corpus-work.tar.xz (its SHA256SUMS)
-#   run       the commit the runs were made with, in Proc-Spawner's own repository (not public)
+#   run       the commit the runs were made with, in Proc-Spawner's repository (for a collection older than
+#             2026-11-28: in the repository the work was done in until that day, which is not public)
 #   tools     the commit whose tools wrote the record (for read: whose runs and reports read this content); without
-#             that repository, the SHA-256 of each record and of each archive are what can be checked
+#             the commits, the SHA-256 of each record and of each archive are what can be checked
 #   redo      what rewrites the record; afterwards make corpus-stamp.  A step whose runs are done (CORPUS/.../.done)
 #             does not run again: make corpus-clean, or remove the .done, first.
 END
@@ -97,10 +98,13 @@ if (!caller) {
   defined $o{$_} && !length $o{$_} and delete $o{$_} for keys %o;
   my $label = $o{label} // die "$0: -label LABEL: the collection proc-spawner/LABEL of Proc-Spawner-results\n";
   $label =~ s{^proc-spawner/}{}; $label =~ /^\d{4}-\d\d-\d\d-[\w.-]+\z/ or die "$0: -label $label: not DATE-NAME\n";
-  my $run = git('rev-parse', '--verify', '--quiet', ($o{run} // die "$0: -run COMMIT: the code the runs were made with\n") . '^{commit}')
-    // die "$0: -run $o{run}: no such commit here\n";
+  my $commit = sub { my ($opt, $v) = @_;   # a commit of this clone; or, given in full, one it lacks: of the repository the
+    git('rev-parse', '--verify', '--quiet', "$v^{commit}") // ($v =~ /^[0-9a-f]{40}\z/   # work was done in before 2026-11-28
+      ? do { warn "$0: -$opt $v: not in this clone (the repository before 2026-11-28, or beyond a shallow clone): taken as given\n"; $v }
+      : die "$0: -$opt $v: no such commit here (one this clone lacks: give it in full, 40 hex digits)\n") };
+  my $run = $commit->(run => $o{run} // die "$0: -run COMMIT: the code the runs were made with\n");
   my $tools;
-  if (defined $o{tools}) { $tools = git('rev-parse', '--verify', '--quiet', "$o{tools}^{commit}") // die "$0: -tools $o{tools}: no such commit here\n" }
+  if (defined $o{tools}) { $tools = $commit->(tools => $o{tools}) }
   else {
     my $dirty = git('status', '--porcelain', '--', 'lib', "$T/*.pl", "$T/*.sh", 'doc/corpus.mk') // die "$0: not a git checkout: give -tools\n";
     die "$0: uncommitted changes in the tools, so HEAD did not write the records; commit first, or give -tools:\n$dirty\n" if length $dirty;

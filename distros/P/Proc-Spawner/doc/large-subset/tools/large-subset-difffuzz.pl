@@ -5,7 +5,10 @@
 # its own; compared as section 11 of large-subset-environment.md compares: status, standard output with the shells'
 # message lines dropped, and the files left (names and contents); messages count nowhere.  The classes: same; SHELLSPAWN (dash
 # and bash agree, ShellSpawn differs: the work list); =dash, =bash, neither (dash and bash differ); timeout.  It found the
-# executor's bugs L1-L10 in 2026-11 (doc/pspawn-known-issues.md).
+# executor's bugs L1-L10 in 2026-11 (doc/pspawn-known-issues.md).  The piece "command -v cd" was "command -v echo" until
+# 2026-12-04 (seeds 1 to 4): since D7 ShellSpawn answers that one with echo's path, by decision (README.md, "POSIX
+# conformance"), which put every string with it in the class SHELLSPAWN (1,001 of seed 4's 1,092).  The other pieces and
+# the order of the random draws are as before, so a seed's strings differ from the earlier ones in that piece alone.
 # Usage (from the distribution's directory, after make; also: make probe-fuzz [FUZZ="-n 300 -seed 1 -j 4"]):
 #   perl doc/large-subset/tools/large-subset-difffuzz.pl [-n COUNT] [-seed N] [-all] [-j WORKERS] [-time SECONDS]
 # Prints every string not in class same (with -all, every string), with what each shell did, then the counts.  The
@@ -31,7 +34,7 @@ my @S = (   # snippets: each a complete command, or a fragment marked by its use
   'f a b', 'echo $?', 'g() { local x=in; echo "g:$x"; }', 'g; echo "x=$x"', 'h() ( x=sub; echo $x )', 'h',
   'set -e', 'set +e', 'set -u', 'set +u', 'false', 'true', 'echo $((n=n+1)) $n', 'eval "echo ev \$x"',
   'trap "echo T" EXIT', 'trap - EXIT', 'cat <<E@Nhd $x@NE', "cat <<'E'\@Nlit \$x\@NE", 'cat <<-E@N@Tt@N@TE',
-  'umask 077; umask', 'command -v echo', 'command -v nosuch', 'getopts ab: o -b v; echo $o $OPTARG $OPTIND',
+  'umask 077; umask', 'command -v cd', 'command -v nosuch', 'getopts ab: o -b v; echo $o $OPTARG $OPTIND',
   'c=echo; $c dyn', 'echo a | cat', '{ echo grp; } >f; cat f', 'exec 3>g; echo e3 >&3; cat g', '(exit 4); echo $?',
   'case $x in a*) echo A;; *) echo O;; esac', 'while [ ${n:-0} -lt 3 ]; do n=$((n+1)); done; echo $n',
   'echo "${x:-"q  w"}"', 'echo ${x:+"$x"}', 'printf "%s|" $x; echo', 'IFS=:; v=a:b; set -- $v; echo $#; IFS=" "',

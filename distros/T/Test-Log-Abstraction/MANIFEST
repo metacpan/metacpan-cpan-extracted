@@ -24,9 +24,9 @@ t/logic.t
 t/path.t
 t/performance.t
 t/regex.t
+t/render.t
 t/transaction.t
 t/transition.t
-t/render.t
 t/unit.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

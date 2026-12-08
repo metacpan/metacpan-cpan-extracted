@@ -65,22 +65,37 @@ static void SPVM__UV__Loop__async_cb(uv_async_t* uv_handle) {
   SPVM__UV__Handle__HANDLE_DATA* uv_handle_data = (SPVM__UV__Handle__HANDLE_DATA*)uv_handle->data;
   
   SPVM_ENV* env = uv_handle_data->env;
-  SPVM_VALUE* stack = uv_handle_data->stack;
+  SPVM_VALUE* stack = env->new_stack(env);
+  
+  int32_t scope_id = env->enter_scope(env, stack);
+  
   SPVM_OBJ* obj_uv_handle = uv_handle_data->obj_uv_handle;
   SPVM_OBJ* obj_cb = env->get_field_object_by_name(env, stack, obj_uv_handle, "async_cb", &error_id, __func__, FILE_NAME, __LINE__);
   if (error_id) {
-    spvm_diag("[Unexpected Error]Getting 'async_cb' field failed.");
-    abort();
+    spvm_diag("[Unexpected Error][An exception is converted to a warning in SPVM__UV__Loop__async_cb]\nGetting UV::Handle::Async#async_cb field failed.");
+    goto END_OF_FUNC;
+  }
+  
+  if (!obj_cb) {
+    spvm_diag("[Unexpected Error][An exception is converted to a warning in SPVM__UV__Loop__async_cb]\n`async_cb` is NULL.");
+    goto END_OF_FUNC;
   }
   
   stack[0].oval = obj_cb;
   stack[1].oval = obj_uv_handle;
   env->call_instance_method_by_name(env, stack, "", 2, &error_id, __func__, FILE_NAME, __LINE__);
   if (error_id) {
-    spvm_diag("[An exception is converted to a warning in SPVM__UV__Loop__async_cb]\n%s", env->get_exception_chars(env, stack));
-    return;
+    spvm_diag("[An exception is converted to a warning in SPVM__UV__Loop__async_cb]\n`async_cb` failed. exception='%s'", env->get_exception_chars(env, stack));
+    goto END_OF_FUNC;
   }
   
+  END_OF_FUNC:
+  
+  env->leave_scope(env, stack, scope_id);
+  
+  env->free_stack(env, stack);
+  
+  return;
 }
 
 int32_t SPVM__UV__Loop__run(SPVM_ENV* env, SPVM_VALUE* stack) {
@@ -107,6 +122,12 @@ int32_t SPVM__UV__Loop__idle_init(SPVM_ENV* env, SPVM_VALUE* stack) {
   
   if (!obj_uv_idle) {
     return env->die(env, stack, "$uv_idle must be defined.", __func__, FILE_NAME, __LINE__);
+  }
+  
+  SPVM_OBJ* obj_loop = env->get_field_object_by_name(env, stack, obj_uv_idle, "loop", &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) return error_id;
+  if (obj_loop) {
+    return env->die(env, stack, "$uv_idle is already initialized.", __func__, FILE_NAME, __LINE__);
   }
   
   uv_loop_t* uv_loop = env->get_pointer(env, stack, obj_uv_loop);
@@ -142,17 +163,23 @@ int32_t SPVM__UV__Loop__async_init(SPVM_ENV* env, SPVM_VALUE* stack) {
     return env->die(env, stack, "$cb must be defined.", __func__, FILE_NAME, __LINE__);
   }
   
+  SPVM_OBJ* obj_loop = env->get_field_object_by_name(env, stack, obj_uv_async, "loop", &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) return error_id;
+  if (obj_loop) {
+    return env->die(env, stack, "$uv_async is already initialized.", __func__, FILE_NAME, __LINE__);
+  }
+  
   uv_loop_t* uv_loop = env->get_pointer(env, stack, obj_uv_loop);
   uv_async_t* uv_async = env->get_pointer(env, stack, obj_uv_async);
-  
-  env->set_field_object_by_name(env, stack, obj_uv_async, "async_cb", obj_cb, &error_id, __func__, FILE_NAME, __LINE__);
-  if (error_id) return error_id;
   
   int32_t status = uv_async_init(uv_loop, uv_async, SPVM__UV__Loop__async_cb);
   
   if (!(status == 0)) {
     return env->die(env, stack, "uv_async_init failed. status=%d.", __func__, FILE_NAME, __LINE__, status);
   }
+  
+  env->set_field_object_by_name(env, stack, obj_uv_async, "async_cb", obj_cb, &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) return error_id;
   
   stack[0].oval = obj_uv_loop;
   stack[1].oval = obj_uv_async;
@@ -171,6 +198,12 @@ int32_t SPVM__UV__Loop__timer_init(SPVM_ENV* env, SPVM_VALUE* stack) {
   
   if (!obj_uv_timer) {
     return env->die(env, stack, "$uv_timer must be defined.", __func__, FILE_NAME, __LINE__);
+  }
+  
+  SPVM_OBJ* obj_loop = env->get_field_object_by_name(env, stack, obj_uv_timer, "loop", &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) return error_id;
+  if (obj_loop) {
+    return env->die(env, stack, "$uv_timer is already initialized.", __func__, FILE_NAME, __LINE__);
   }
   
   uv_loop_t* uv_loop = env->get_pointer(env, stack, obj_uv_loop);
@@ -202,6 +235,12 @@ int32_t SPVM__UV__Loop__poll_init(SPVM_ENV* env, SPVM_VALUE* stack) {
     return env->die(env, stack, "$uv_poll must be defined.", __func__, FILE_NAME, __LINE__);
   }
   
+  SPVM_OBJ* obj_loop = env->get_field_object_by_name(env, stack, obj_uv_poll, "loop", &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) return error_id;
+  if (obj_loop) {
+    return env->die(env, stack, "$uv_poll is already initialized.", __func__, FILE_NAME, __LINE__);
+  }
+  
   uv_loop_t* uv_loop = env->get_pointer(env, stack, obj_uv_loop);
   uv_poll_t* uv_poll = env->get_pointer(env, stack, obj_uv_poll);
   
@@ -231,6 +270,12 @@ int32_t SPVM__UV__Loop__pipe_init(SPVM_ENV* env, SPVM_VALUE* stack) {
     return env->die(env, stack, "$uv_pipe must be defined.", __func__, FILE_NAME, __LINE__);
   }
   
+  SPVM_OBJ* obj_loop = env->get_field_object_by_name(env, stack, obj_uv_pipe, "loop", &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) return error_id;
+  if (obj_loop) {
+    return env->die(env, stack, "$uv_pipe is already initialized.", __func__, FILE_NAME, __LINE__);
+  }
+  
   uv_loop_t* uv_loop = env->get_pointer(env, stack, obj_uv_loop);
   uv_pipe_t* uv_pipe = env->get_pointer(env, stack, obj_uv_pipe);
   
@@ -253,36 +298,41 @@ static void SPVM__UV__Loop__exit_cb(uv_process_t* uv_process, int64_t exit_statu
   int32_t error_id = 0;
   
   SPVM__UV__Handle__HANDLE_DATA* uv_handle_data = (SPVM__UV__Handle__HANDLE_DATA*)uv_process->data;
-  if (!uv_handle_data) {
-    return;
-  }
   
   SPVM_ENV* env = uv_handle_data->env;
-  SPVM_VALUE* stack = uv_handle_data->stack;
-  SPVM_OBJ* obj_uv_process = uv_handle_data->obj_uv_handle;
+  SPVM_VALUE* stack = env->new_stack(env);
   
+  int32_t scope_id = env->enter_scope(env, stack);
+  
+  SPVM_OBJ* obj_uv_process = uv_handle_data->obj_uv_handle;
   SPVM_OBJ* obj_cb = env->get_field_object_by_name(env, stack, obj_uv_process, "exit_cb", &error_id, __func__, FILE_NAME, __LINE__);
   if (error_id) {
-    spvm_diag("[Unexpected Error]Getting 'exit_cb' field failed.");
-    abort();
+    spvm_diag("[Unexpected Error][An exception is converted to a warning in SPVM__UV__Loop__exit_cb]\nGetting UV::Handle::Process#exit_cb field failed.");
+    goto END_OF_FUNC;
   }
   
-  if (obj_cb) {
-    stack[0].oval = obj_cb;
-    stack[1].oval = obj_uv_process;
-    stack[2].lval = exit_status;
-    stack[3].ival = term_signal;
-    env->call_instance_method_by_name(env, stack, "", 4, &error_id, __func__, FILE_NAME, __LINE__);
-    if (error_id) {
-      spvm_diag("[An exception is converted to a warning in SPVM__UV__Loop__exit_cb]\n%s", env->get_exception_chars(env, stack));
-    }
+  if (!obj_cb) {
+    spvm_diag("[Unexpected Error][An exception is converted to a warning in SPVM__UV__Loop__exit_cb]\n`exit_cb` is NULL.");
+    goto END_OF_FUNC;
   }
   
-  env->set_field_object_by_name(env, stack, obj_uv_process, "exit_cb", NULL, &error_id, __func__, FILE_NAME, __LINE__);
+  stack[0].oval = obj_cb;
+  stack[1].oval = obj_uv_process;
+  stack[2].lval = exit_status;
+  stack[3].ival = term_signal;
+  env->call_instance_method_by_name(env, stack, "", 4, &error_id, __func__, FILE_NAME, __LINE__);
   if (error_id) {
-    spvm_diag("[An exception is converted to a warning in SPVM__UV__Loop__exit_cb]\n%s", env->get_exception_chars(env, stack));
+    spvm_diag("[An exception is converted to a warning in SPVM__UV__Loop__exit_cb]\n`exit_cb` failed. exception='%s'", env->get_exception_chars(env, stack));
+    goto END_OF_FUNC;
   }
   
+  END_OF_FUNC:
+  
+  env->leave_scope(env, stack, scope_id);
+  
+  env->free_stack(env, stack);
+  
+  return;
 }
 
 int32_t SPVM__UV__Loop__spawn(SPVM_ENV* env, SPVM_VALUE* stack) {
@@ -304,6 +354,15 @@ int32_t SPVM__UV__Loop__spawn(SPVM_ENV* env, SPVM_VALUE* stack) {
   
   if (!obj_options) {
     error_id = env->die(env, stack, "$options must be defined.", __func__, FILE_NAME, __LINE__);
+    goto END_OF_FUNC;
+  }
+  
+  SPVM_OBJ* obj_loop = env->get_field_object_by_name(env, stack, obj_uv_process, "loop", &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) {
+    goto END_OF_FUNC;
+  }
+  if (obj_loop) {
+    error_id = env->die(env, stack, "$uv_process is already initialized.", __func__, FILE_NAME, __LINE__);
     goto END_OF_FUNC;
   }
   
@@ -406,10 +465,6 @@ int32_t SPVM__UV__Loop__spawn(SPVM_ENV* env, SPVM_VALUE* stack) {
     goto END_OF_FUNC;
   }
   if (obj_exit_cb) {
-    env->set_field_object_by_name(env, stack, obj_uv_process, "exit_cb", obj_exit_cb, &error_id, __func__, FILE_NAME, __LINE__);
-    if (error_id) {
-      goto END_OF_FUNC;
-    }
     options.exit_cb = SPVM__UV__Loop__exit_cb;
   }
   
@@ -417,6 +472,11 @@ int32_t SPVM__UV__Loop__spawn(SPVM_ENV* env, SPVM_VALUE* stack) {
   
   if (!(status == 0)) {
     error_id = env->die(env, stack, "uv_spawn failed. status=%d.", __func__, FILE_NAME, __LINE__, status);
+    goto END_OF_FUNC;
+  }
+  
+  env->set_field_object_by_name(env, stack, obj_uv_process, "exit_cb", obj_exit_cb, &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) {
     goto END_OF_FUNC;
   }
   
@@ -481,6 +541,12 @@ int32_t SPVM__UV__Loop__signal_init(SPVM_ENV* env, SPVM_VALUE* stack) {
     return env->die(env, stack, "$uv_signal must be defined.", __func__, FILE_NAME, __LINE__);
   }
   
+  SPVM_OBJ* obj_loop = env->get_field_object_by_name(env, stack, obj_uv_signal, "loop", &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) return error_id;
+  if (obj_loop) {
+    return env->die(env, stack, "$uv_signal is already initialized.", __func__, FILE_NAME, __LINE__);
+  }
+  
   uv_loop_t* uv_loop = env->get_pointer(env, stack, obj_uv_loop);
   uv_signal_t* uv_signal = env->get_pointer(env, stack, obj_uv_signal);
   
@@ -507,6 +573,12 @@ int32_t SPVM__UV__Loop__fs_event_init(SPVM_ENV* env, SPVM_VALUE* stack) {
   
   if (!obj_uv_fs_event) {
     return env->die(env, stack, "$uv_fs_event must be defined.", __func__, FILE_NAME, __LINE__);
+  }
+  
+  SPVM_OBJ* obj_loop = env->get_field_object_by_name(env, stack, obj_uv_fs_event, "loop", &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) return error_id;
+  if (obj_loop) {
+    return env->die(env, stack, "$uv_fs_event is already initialized.", __func__, FILE_NAME, __LINE__);
   }
   
   uv_loop_t* uv_loop = env->get_pointer(env, stack, obj_uv_loop);
@@ -549,6 +621,12 @@ int32_t SPVM__UV__Loop__tcp_init(SPVM_ENV* env, SPVM_VALUE* stack) {
   
   if (!obj_uv_tcp) {
     return env->die(env, stack, "$uv_tcp must be defined.", __func__, FILE_NAME, __LINE__);
+  }
+  
+  SPVM_OBJ* obj_loop = env->get_field_object_by_name(env, stack, obj_uv_tcp, "loop", &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) return error_id;
+  if (obj_loop) {
+    return env->die(env, stack, "$uv_tcp is already initialized.", __func__, FILE_NAME, __LINE__);
   }
   
   uv_loop_t* uv_loop = env->get_pointer(env, stack, obj_uv_loop);

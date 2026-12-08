@@ -861,6 +861,42 @@ END_PM
 		'a whole-condition `unless` guard still yields its bound');
 };
 
+subtest 'a compound numeric guard yields no inferred bound' => sub {
+	my $src = <<'END_PM';
+package NumberModule;
+
+=head2 carry_negative
+
+=head4 input
+
+	{ mon => { type => 'number', optional => 0 } }
+
+=head4 output
+
+	{ type => 'number' }
+
+=cut
+
+sub carry_negative {
+	my ($mon) = @_;
+	my $carry = int($mon / 12);
+	$carry-- if $mon % 12 && $mon < 0;
+	return $carry;
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src);
+	my $e = App::Test::Generator::SchemaExtractor->new(input_file => $pm);
+	my $schemas = $e->extract_all(no_write => 1);
+	my $mon = $schemas->{carry_negative}{input}{mon};
+
+	ok(!exists($mon->{min}), 'the && comparison is not a minimum');
+	ok(!exists($mon->{max}), 'and not a maximum');
+	is($mon->{type}, 'number', 'the arithmetic still marks the field as a number');
+};
+
 # ==================================================================
 # Provenance regression: every extracted parameter says where its type
 # came from, and the removed flags cannot come back.
@@ -2035,6 +2071,46 @@ END_PM
 		'"one or more" is a size floor');
 	is($schemas->{report}{input}{suffix}{optional}, 1,
 		'a $name => string, optional row stays optional');
+};
+
+subtest '"at least one" is the same size floor as "one or more"' => sub {
+	my $src = <<'END_PM';
+package Floor;
+
+=head2 report
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+    columns : arrayref of names (at least one)
+    notes   : arrayref of strings (one or more)
+    mods    : arrayref of strings (non-empty)
+    extra   : arrayref of strings (at least one), optional
+
+=cut
+
+sub report {
+	my ($columns, $notes, $extra) = @_;
+	return 1;
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'Floor.pm');
+	my $e = App::Test::Generator::SchemaExtractor->new(input_file => $pm);
+	my $schemas = $e->extract_all(no_write => 1);
+	my $input = $schemas->{report}{input};
+
+	is($input->{columns}{min}, 1, '"at least one" is a size floor');
+	is($input->{columns}{optional}, 0, 'and the list cannot be left out');
+	is($input->{notes}{min}, 1, '"one or more" keeps its size floor');
+	is($input->{notes}{optional}, 0, 'and is required in the same way');
+	is($input->{mods}{min}, 1, '"non-empty" is the same size floor');
+	is($input->{mods}{optional}, 0, 'and is required in the same way');
+	is($input->{extra}{min}, 1, 'an optional list still keeps the floor');
+	is($input->{extra}{optional}, 1, 'but keeps the optional flag the row states');
 };
 
 subtest 'a trailing POD block, and text that looks like an operator' => sub {

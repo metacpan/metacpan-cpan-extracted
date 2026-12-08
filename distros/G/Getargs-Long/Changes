@@ -1,0 +1,116 @@
+Revision history for Getargs-Long
+
+1.1100  2026-12-07
+  - Fix minimum perl version
+  - Switch the build from Module::Install to plain ExtUtils::MakeMaker
+  - Report bugs on GitHub Issues instead of RT
+  - Move the author tests to xt/author, and test on GitHub Actions with perl
+    5.8 through the latest development release, on Linux, macOS and Windows
+  - Require perl 5.8.1, and enable warnings
+  - Drop t/code.pl, an unused test helper
+  - Rename CHANGES to Changes in the standard format, with an author test to
+    keep it that way
+  - Release from CI: pushing a version tag tests, builds and, after approval,
+    uploads to CPAN
+  - Convert the README to Markdown (README.md) and refresh it
+
+1.1012  2018-07-12
+  - Fix Makefile.PL warning
+  - Fix deleting of inc during release process
+  - Better fix for AutomatedTester warning
+
+1.1011  2018-07-09
+  - Updating META.yml
+
+1.1010  2018-07-07
+  - Trying once again to fix the compile test on windows
+
+1.1009  2018-07-07
+  - Check in standard tests, including one that skips the compile check on Windows
+
+1.1008  2018-07-03
+  - Prevent CPAN from indexing private-lib
+  - Add standard tests
+  - Fix compatibility issue with newer versions of perl, which remove "." from
+    @INC.
+  - Add missing URI::Escape dependency.
+    https://rt.cpan.org/Ticket/Display.html?id=118700
+
+1.1007  2015-04-20
+  - Clarify licensing terms
+  - Move verbose testing to a private module, and implement it in a way that
+    doesn't require editing the Makefile after it is generated.
+
+1.1006  2015-04-12
+  - Enable verbose testing for CPAN-testers
+  - Consolidate issue tracking at rt.cpan.org
+
+1.1005  2015-03-23
+  - Minor update to developer notes
+  - Re-uploading. 1.1004 didn't work due to some permissions issues that have
+    been resolved.
+
+1.1004  2015-03-22
+  - Moved code to github
+  - Added POD test
+  - Fixed goofy licensing. (Thanks to Colin Watson <cjwatson@debian.org> for the
+    heads up.)
+
+1.1003  2008-07-15
+  - Updated to the latest version of Module::Install
+  - Removed auto-install for better compatibility with CPAN and others
+  - Moved hosting to Google Code
+
+1.1002  2007-11-06
+  - Dual-licensed the code under the GPL and Artistic licenses. (By the request
+    of Brandon Forehand <b4hand@users.sourceforge.net>.) Raphael Manfredi agreed
+    over email to changing the license on his code.
+
+1.1001  2005-06-06
+  - Fixed incorrect comments in Long.pm and test cases
+
+1.1000  2004-12-21
+  - Fixed version numbers, which were incompatible with some modules. (Thanks to
+    Tassilo von Parseval <tassilo.von.parseval@rwth-aachen.de> for the bug
+    report)
+  - Removed custom installation prompt.
+  - Cleaned up documentation a bit.
+
+1.0.1  2004-09-16
+  - Added missing inc/ dependency
+  - Switched to Test::More for better test reporting
+
+1.0.0  2004-09-15
+  - David Coppit <david@coppit.org> is the new maintainer.
+  - License changed to GPL
+  - Changed Makefile.PL to use Module::Install
+  - Version numbering changed
+  - Added a check for the perl version number
+
+0.1.3  2001-03-20
+  - Changed interface of all getargs() routines. This change is NOT backward
+    compatible, but this is the privilege of still being at the alpha
+    stage... Previous calls were made as:
+
+        getargs(\@_, ...)
+
+    and must now be written as:
+
+        getargs (@_, ...)
+
+    with an implicit reference being taken, via Perl prototyping.
+  - Added mention of similar module Params::Validate. His author contacted me
+    to mention it, and apparently we independently invented the same thing,
+    albeit with slight different goals and interfaces.
+  - Added warning about interface change during the run of Makefile.PL if a
+    previous incompatible version is detected.
+  - Updated all getargs() calls to new interface in the regression test
+    suite.
+  (Raphael Manfredi)
+
+0.1.2  2001-03-15
+  - Added warning when using perl 5.6.0. Don't use that version of Perl.
+    Either use 5.005_03, or try 5.6.1. (Raphael Manfredi)
+
+0.1.1  2001-03-02
+  - Forgot to include t/code.pl in distribution (Raphael Manfredi)

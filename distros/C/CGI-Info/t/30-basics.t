@@ -115,14 +115,15 @@ subtest 'CGI::Info' => sub {
 		};
 
 		subtest 'should handle multipart form uploads' => sub {
+			my $body = "------boundary\nContent-Disposition: form-data; name=\"file\"; filename=\"test.txt\"\n\ncontent\n------boundary--";
 			mock_env({
 				GATEWAY_INTERFACE => 'CGI/1.1',
 				REQUEST_METHOD => 'POST',
 				CONTENT_TYPE	=> 'multipart/form-data; boundary=----boundary',
-				CONTENT_LENGTH => 1000
+				CONTENT_LENGTH => length($body)	# A shorter body is refused with 400
 			}, sub {
 				local *STDIN;
-				open STDIN, '<', \"------boundary\nContent-Disposition: form-data; name=\"file\"; filename=\"test.txt\"\n\ncontent\n------boundary--";
+				open STDIN, '<', \$body;
 				# A directory inside the temporary area: the area root itself is
 				# rejected as too shared to be an upload directory.
 				my $upload_dir = tempdir(CLEANUP => 1);

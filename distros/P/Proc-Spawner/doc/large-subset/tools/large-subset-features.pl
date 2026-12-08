@@ -45,7 +45,7 @@ my @F = (   # [id, verdict, basis, regex, on: r(aw text) or u(nquoted parts only
   [setbash     => B => 'P:setposix',   qr/\bset(?:\s+[-+][A-Za-z]*(?:o\s+[a-z]+)?)*?\s+(?:[-+][A-Za-z]*o\s+(?:pipefail|posix|histexpand|braceexpand|errtrace|functrace|onecmd|physical|keyword)\b|[-+][A-Za-z]*[BHPTEk])/, 'u'],   # also after other options (post-0.03)
   [testext     => X => 'P:testeqeq',   qr/(?:\[|\btest)\s(?:[^\]\n;&|]*\s)?==\s|(?:\[|\btest)\s+(?:!\s+)?-[av]\s/, 'u'],
   [printfext   => X => 'P:printfq',    qr/\bprintf\s+(?:-v\b|(?:--\s+)?['"]?[^'"\s]*%(?:q|\())/, 'r'],
-  [readopt     => B => 'P:readn',      qr/${C}read(?:\s+(?:-r+|-r*p\s*$RARG))*\s+-[A-Za-z]*[nstadeiuN]/, 'g'],   # -p PROMPT: both (P6)
+  [readopt     => B => 'P:readn',      qr/${C}read(?:\s+(?:-r+|-r*p\s*$RARG))*\s+-[A-Za-oq-z]*[nstadeiuN]/, 'g'],   # -p PROMPT: both (P6); no p among the option letters: what follows it is the prompt (X107)
   [jobsctx     => X => 'E:info',   qr/(?:\$\(|`)\s*jobs\b|${C}jobs\b[^|;&\n)]*\|(?!\|)/, 'g'],   # inside $( ) or before a pipe: dash lists nothing (post3-0.03)
   [cdargs      => X => 'E:error',      qr/${C}cd(?:\s+-[LP]+)*+(?:\s+--)?+\s+$RARG[ \t]+(?![;&|)#<>]|[0-9]+[<>]|$)$RARG/m, 'g'],   # dash ignores extra operands, bash fails (post3-0.03)
   [readnoname  => B => 'P:readreply',  qr/${C}read(?:\s+(?:-r+|-r*p\s*$RARG))*\s*(?:$|[;&|)<>])/m, 'g'],

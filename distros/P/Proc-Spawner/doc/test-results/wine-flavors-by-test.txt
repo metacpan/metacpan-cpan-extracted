@@ -1,11 +1,11 @@
-# t/flavors-outcomes.pl per flavor, compared by t/flavors-compare.pl; under Wine 9 with Strawberry Perl 5.38.2.2 (built with its own gcc and gmake), Proc::Spawner 0.14 (commit d6743d1), Run 0.07 in blib/lib; 2026-11-26
+# t/flavors-outcomes.pl per flavor, compared by t/flavors-compare.pl; under Wine 9 with Strawberry Perl 5.38.2.2 (built with its own gcc and gmake), Proc::Spawner 0.15 (commit 3cf407f with the version number 0.15), Run 0.07 in blib/lib; 2026-12-07
 # flavors: as built (win_spawn.h's posix_spawn); redirections only; system1 (posix_spawn missing: Perl's own spawn through Run)
 # the seven Windows test files (t/loop.t t/windows.t t/parsers.t t/programs.t t/portable.t t/win_spawn.t t/options.t), run through cmd /c with Windows' own standard handles; the quick tests only
 
 flavor                          ok      FAILED TODO-FAILED TODO-PASSED        SKIP FILE-SKIPPED FILE-FAILED
-W1-as-built                    219           0           0           0          25           0           0
-W2-redirections-only           219           0           0           0          25           0           0
-W3-system1                     214           0           5           0          29           0           0
+W1-as-built                    300           0           0           0          33           0           0
+W2-redirections-only           300           0           0           0          33           0           0
+W3-system1                     295           0           5           0          37           0           0
 
 Tests whose outcome differs between the flavors (absent: the test does not exist in that flavor):
 t/loop.t       80 children: each its own status

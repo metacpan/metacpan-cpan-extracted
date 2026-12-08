@@ -11,12 +11,10 @@ is(
     \@all_series,
     [
         qw/
-            AllStar AllStarDX1 AllStarDX2 AllStarDX3
-            AllStarNewStage AllStarNewStage2
-            DokiDoki
-            First Five FiveGoGo Fresh
-            HeartCatch MaxHeart Smile
-            SplashStar Suite
+            ALaMode AllStar AllStarDX1 AllStarDX2 AllStarDX3 AllStarNewStage AllStarNewStage2
+            Delicious DokiDoki First Five FiveGoGo Fresh GoPrincess HappinessCharge Healingood
+            HeartCatch HirogaruSky Hugtto MahoGirls MaxHeart Smile SplashStar StarDetective
+            StarTwinkle Suite Tropical Wonderful YouAndIdol
             /
     ]
 );

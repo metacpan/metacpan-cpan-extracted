@@ -14,7 +14,7 @@ use vars qw( @EXPORT_OK %EXPORT_TAGS );
 %EXPORT_TAGS = ( 'all' => \@EXPORT_OK );
 
 use vars '$VERSION';
-$VERSION = '1.29';
+$VERSION = '1.30';
 my $CPERL = $^V =~ /c$/ ? 1 : 0;
 
 use vars '@Scalars';
@@ -89,32 +89,71 @@ use vars '@Scalars';
         $^X $EXECUTABLE_NAME
         $ARGV
         ),
+  ($] >= 5.019009 ? qw(
+        $OLD_PERL_VERSION
+  ) : ()),
+  ($] >= 5.027009 ? qw(
+        $^SAFE_LOCALES
+  ) : ()),
+  ($] >= 5.029009 ? qw(
+        $^RE_COMPILE_RECURSION_LIMIT
+  ) : ()),
+  ($] >= 5.037004 ? qw(
+        $^MAX_NESTED_EVAL_BEGIN_BLOCKS
+  ) : ()),
+  ($] >= 5.037007 ? qw(
+        $INC
+  ) : ()),
+  ($] >= 5.037010 ? qw(
+        $^LAST_SUCCESSFUL_PATTERN
+  ) : ()),
+  ($] >= 5.045003 ? qw(
+        $^RE_SUPERLINEAR_CACHE_DELAY
+  ) : ()),
 );
 
 use vars '@Arrays';
-@Arrays = qw(
-    @+ $LAST_MATCH_END
-    @- @LAST_MATCH_START
+@Arrays = (
+  qw(
+    @+ @LAST_MATCH_END
+    @- @LAST_MATCH_START ),
+  # ($1, $2, ...), added with 27deb0cf05
+  ($] >= 5.025007 ? qw(
+    @^CAPTURE
+  ) : ()), qw(
     @ARGV
     @F
     @INC
+    @ISA
     @_ @ARG
-);
+));
 
 use vars '@Hashes';
-@Hashes = qw(
+@Hashes = (
+  qw(
     %main
     %CORE
     %CORE::GLOBAL::
-    %OVERLOAD
-    %+ %LAST_MATCH_END
-    %- %LAST_MATCH_START
+    %OVERLOAD ),
+  # named captures, added with 5.10.0
+  ($] >= 5.010 ? qw(
+    %+ %LAST_PAREN_MATCH
+    %-
+  ) : ()),
+  # aliases for %+ and %-, added with 27deb0cf05
+  ($] >= 5.025007 ? qw(
+    %^CAPTURE
+    %^CAPTURE_ALL
+  ) : ()),
+  ($] >= 5.037010 ? qw(
+    %^HOOK
+  ) : ()), qw(
     %! %OS_ERROR %ERRNO
     %^H
     %INC
     %ENV
     %SIG
-);
+));
 
 use vars '@Filehandles';
 @Filehandles = qw(
@@ -250,7 +289,7 @@ use vars '@Functions';
     index
     int
     ioctl ),
-  ($] >= 5.031007 ? qw(
+  ($] >= 5.031007 && !$CPERL ? qw(
     isa
   ) : ()), qw(
     join
@@ -412,6 +451,10 @@ use vars '@Barewords';
    ) : ()),
   ($CPERL && $] >= 5.027001 ? qw(
     class method role multi has
+  ) : ()),
+  # cperl macros feature, added with bc80eb6f5e
+  ($CPERL && $] >= 5.032 ? qw(
+    macro quasi
   ) : ()), qw(
     cmp
     continue
@@ -419,9 +462,9 @@ use vars '@Barewords';
     else
     elsif
     eq ),
-  # added with dor (c963b151157d), removed with f23102e2d6356
-  # in fact this was never in keywords.h for some reason
-  ($] >= 5.008001 && $] < 5.010 ? qw(
+  # added with dor (c963b151157d) in 5.9.0, removed with f23102e2d6356
+  # before 5.10.0. Never in a 5.8.x keywords.h.
+  ($] >= 5.009 && $] < 5.010 ? qw(
     err
   ) : ()),
   qw(
@@ -498,6 +541,12 @@ use vars '@Barewords';
      __CLASS__
     } : ()
   ),
+  # undef-aware string equality operators, added with 3fe8cf1e1d
+  ($] >= 5.045003 ? qw(
+     equ
+     neu
+    ) : ()
+  ),
 );
 
 # Extra barewords not in keywords.h (import was never in keywords)
@@ -508,24 +557,48 @@ use vars '@BarewordsExtra';
 );
 
 use vars '@TieIOMethods';
-@TieIOMethods = qw(
+@TieIOMethods = (
+  qw(
     BINMODE CLEAR CLEARERR CLONE CLONE_SKIP CLOSE DELETE EOF
     ERROR EXISTS EXTEND FDOPEN FETCH FETCHSIZE FILENO FILL FIRSTKEY FLUSH
     GETC NEXTKEY OPEN POP POPPED PRINT PRINTF PUSH PUSHED READ READLINE
     SCALAR SEEK SETLINEBUF SHIFT SPLICE STORE STORESIZE SYSOPEN TELL
     TIEARRAY TIEHANDLE TIEHASH TIESCALAR UNREAD UNSHIFT UNTIE UTF8 WRITE
+  ),
+  # die with an object
+  ($] >= 5.005 ? qw(
+    PROPAGATE
+  ) : ()),
+  # PerlIO::via GETARG, object @INC hooks
+  ($] >= 5.008 ? qw(
+    GETARG
+    INC
+  ) : ()),
+  # utf8->SWASHNEW, removed with 58aa673865
+  ($] >= 5.006 && $] < 5.031006 ? qw(
+    SWASHNEW
+  ) : ()),
+  # @INC hook directories
+  ($] >= 5.037007 ? qw(
+    INCDIR
+  ) : ()),
 );
 
 use vars '@UNIVERSALMethods';
-@UNIVERSALMethods = qw(
-    can isa DOES VERSION
-);
+@UNIVERSALMethods = (
+  qw(
+    can isa ),
+  ($] >= 5.009004 ? qw(
+    DOES
+  ) : ()), qw(
+    VERSION
+));
 
 use vars '@ExporterSymbols';
 @ExporterSymbols = qw(
     @EXPORT @EXPORT_OK @EXPORT_FAIL
-    @EXPORT_TAGS _push_tags _rebuild_cache as_heavy export export_fail
-    export_fail_in export_ok_tags export_tags export_to_level heavy_export
+    %EXPORT_TAGS _push_tags _rebuild_cache as_heavy export export_fail
+    export_ok_tags export_tags export_to_level heavy_export
     heavy_export_ok_tags heavy_export_tags heavy_export_to_level
     heavy_require_version require_version
 );
@@ -610,7 +683,9 @@ extra in the tokenizer.
 =item C<@TieIOMethods>
 
 Those are special tie or PerlIO methods called by the perl core,
-namely for tieing or PerlIO::via (or both of those) or threads.
+namely for tieing or PerlIO::via (or both of those) or threads,
+plus other methods the core calls: C<PROPAGATE> for C<die>,
+C<INC> and C<INCDIR> for C<@INC> hooks, and C<SWASHNEW>.
 
 =item C<@UNIVERSALMethods>
 

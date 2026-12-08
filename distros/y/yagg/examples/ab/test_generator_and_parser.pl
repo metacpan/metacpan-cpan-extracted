@@ -3,7 +3,7 @@
 my $LENGTH = 6;
 
 print "Building generator...\n";
-system ("yagg -m ab_constrained_pointers.yg") == 0
+system ("yagg -m ab_check_constrained.yg") == 0
   or die "Generation failed";
 
 print "Building parser...\n";
@@ -13,7 +13,7 @@ system ("cd ab_parser; make") == 0
 print "Generating strings...\n";
 
 # grep to get just the expressions and not the "--" separators.
-my @expressions = grep { /p/ } `./output/progs/generate $LENGTH`;
+my @expressions = grep { /[ab]/ } `./output/progs/generate $LENGTH`;
 
 print "Generated " . scalar(@expressions) . " expressions...\n";
 

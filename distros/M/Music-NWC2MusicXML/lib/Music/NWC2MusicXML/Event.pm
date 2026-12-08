@@ -3,7 +3,7 @@ package Music::NWC2MusicXML::Event;
 use strict;
 use warnings;
 
-our $VERSION = '0.003.2';
+our $VERSION = '0.003.3';
 
 use Carp qw(croak carp);
 use Readonly;
@@ -76,7 +76,7 @@ or score metadata record.
 
 =head1 VERSION
 
-0.003.2
+0.003.3
 
 =head1 SYNOPSIS
 
@@ -239,7 +239,8 @@ None.
    duration   : Q+  (non-negative rational)
    data       : DATA
 
- (placeholder -- populate with Z calculus as implementation matures)
+ Pre : type in MusicalTypes u MetadataTypes u {UnsupportedEvent}
+       start_time >= 0 /\ duration >= 0
 
 =cut
 
@@ -399,7 +400,12 @@ Arrayref C<[$num, $den]>.
 
 =head3 FORMAL SPECIFICATION
 
- (placeholder)
+ [RationalFromNWC]
+   base_dur? : BaseDur
+   dots?     : N
+   ----------
+   result!   : Q+
+   result! = base_value(base_dur?) * (2 - 1 / 2^dots?)
 
 =cut
 

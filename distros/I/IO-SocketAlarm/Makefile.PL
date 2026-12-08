@@ -31,9 +31,11 @@ my %WriteMakefileArgs = (
     "Socket" => 0,
     "Test2::Suite" => "0.000139",
     "Test2::V0" => 0,
-    "Time::HiRes" => 0
+    "Tie::Array" => 0,
+    "Time::HiRes" => 0,
+    "threads" => 0
   },
-  "VERSION" => "0.003",
+  "VERSION" => "0.004",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -54,9 +56,11 @@ my %FallbackPrereqs = (
   "Socket" => 0,
   "Test2::Suite" => "0.000139",
   "Test2::V0" => 0,
+  "Tie::Array" => 0,
   "Time::HiRes" => 0,
   "XSLoader" => 0,
   "strict" => 0,
+  "threads" => 0,
   "warnings" => 0
 );
 

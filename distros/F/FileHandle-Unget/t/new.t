@@ -3,7 +3,8 @@ use FileHandle::Unget;
 use File::Spec::Functions qw(:ALL);
 use Test::More tests => 12;
 use File::Temp;
-use File::Slurper qw(read_text);
+use lib 't/lib';
+use TestHelpers qw( read_text );
 
 my $tmp = File::Temp->new();
 close $tmp;
@@ -20,7 +21,7 @@ close $tmp;
   syswrite $fh, "second line\n";
   FileHandle::Unget::close($fh);
 
-  my $results = read_text($tmp->filename, undef, 1);
+  my $results = read_text($tmp->filename);
 
   # 1
   is($results, "first line\nsecond line\n", 'syswrite()');

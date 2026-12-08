@@ -7,7 +7,8 @@
 # tables/after-s1-portablegit/regroup.txt (row (s2)'s 15 snippets run again, 2026-11-21, with the runner's
 # environment trimmed: tools/rerun-s2.sh; row (s1)'s 72 with Git for Windows' programs: tools/rerun-s1pg.sh), made
 # by its tools/regroup.pl from those tables and doc/large-subset/tools/large-subset-match.tsv (the project's chance
-# and never-ending snippets) and
+# and never-ending snippets; since 2026-12-07 the record of main's runs of that day, of which regroup.pl takes only the
+# snippets its tables have, since its fix of 2026-12-03, X105: the Windows runs had none of the 56 more) and
 # tables/after-s1-portablegit/linux-varies.tsv (every record of Linux runs of one setup: tools/linux-varies.sh).
 # Rows (pspawn-shell-windows.md, "The large subset under Wine", whose table labels them): same, and M: the same as
 # the Linux runs made where Windows ran (the base run's machine differs), counted with same; paths: the same once
@@ -21,10 +22,10 @@
 # gave the snippet's cause, and L by why; then where a row's snippets are through the other way.
 
 row                                      posix_spawn     system1
-same                                           39822       39471
+same                                           39818       39467
 paths                                            357         348
 M                                                 15          13
-L                                                131         131
+L                                                135         135
 S1                                                 3           3
 S2                                                 1           1
 S3                                                 1           0
@@ -48,8 +49,8 @@ D:W-UMASK                                          3           3
 D:W-WINPATH                                        1           1
 G:G-FD3                                            1           0
 G:G-KILL                                          17          17
-L why:Linux runs differ                           73          73
-L why:project: chance                             45          45
+L why:Linux runs differ                           74          74
+L why:project: chance                             48          48
 L why:project: never ends                         13          13
 L:C-CHANCE                                         2           1
 L:C-VARIES                                        37          38
@@ -63,7 +64,7 @@ L:P-ARGV                                           0           1
 L:T-timeout-both                                  13          14
 L:T-timeout-linux                                  1           2
 L:T-timeout-win                                    2           0
-L:same                                            61          61
+L:same                                            65          65
 L:same-paths                                       2           2
 M:C-MACHINE                                       15          13
 OS:H-ELF                                          18          16

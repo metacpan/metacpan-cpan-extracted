@@ -16,7 +16,7 @@ with clicks alone, and whose pictures anyone who has the file can then see.
 It links no library. The compression is in this distribution, the hashing,
 key derivation and encryption are those of Crypt::Symmetric::Primitives, and
 the PNG, JPEG, GIF, BMP and WebP pictures it shows are drawn by Image::Pixels.
-It needs those two and Ex::Op to run, and ExtUtils::Depends to build. Should
+It needs those two and Ex::Op to run, and ExtUtils::Configure to build. Should
 Image::Pixels go missing afterwards it still locks and unlocks, and the
 picker says that it cannot show a picture.
 

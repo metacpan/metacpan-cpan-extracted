@@ -46,10 +46,27 @@ void imgpix_pixels_free(imgpix_pixels *p)
     p->format = IMGPIX_IMAGE_UNKNOWN;
 }
 
-int imgpix_pixels_decode(const uint8_t *bytes, size_t len, uint64_t most, imgpix_pixels *out)
+int imgpix_pixels_format(const uint8_t *bytes, size_t len)
 {
     static const uint8_t png[8] = { 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A };
-    int code = IMGPIX_E_IMAGE, format = IMGPIX_IMAGE_UNKNOWN;
+
+    /* Told apart as image.h tells them, by how each begins. */
+    if (len >= 8 && memcmp(bytes, png, 8) == 0)
+        return IMGPIX_IMAGE_PNG;
+    if (len >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF)
+        return IMGPIX_IMAGE_JPEG;
+    if (len >= 6 && (memcmp(bytes, "GIF87a", 6) == 0 || memcmp(bytes, "GIF89a", 6) == 0))
+        return IMGPIX_IMAGE_GIF;
+    if (len >= 2 && bytes[0] == 'B' && bytes[1] == 'M')
+        return IMGPIX_IMAGE_BMP;
+    if (len >= 12 && memcmp(bytes, "RIFF", 4) == 0 && memcmp(bytes + 8, "WEBP", 4) == 0)
+        return IMGPIX_IMAGE_WEBP;
+    return IMGPIX_IMAGE_UNKNOWN;
+}
+
+int imgpix_pixels_decode(const uint8_t *bytes, size_t len, uint64_t most, imgpix_pixels *out)
+{
+    int code = IMGPIX_E_IMAGE, format;
 
     if (!out)
         return IMGPIX_E_ARGUMENT;
@@ -59,17 +76,7 @@ int imgpix_pixels_decode(const uint8_t *bytes, size_t len, uint64_t most, imgpix
     out->format = IMGPIX_IMAGE_UNKNOWN;
     if (!bytes)
         return IMGPIX_E_ARGUMENT;
-    /* Told apart as image.h tells them, by how each begins. */
-    if (len >= 8 && memcmp(bytes, png, 8) == 0)
-        format = IMGPIX_IMAGE_PNG;
-    else if (len >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF)
-        format = IMGPIX_IMAGE_JPEG;
-    else if (len >= 6 && (memcmp(bytes, "GIF87a", 6) == 0 || memcmp(bytes, "GIF89a", 6) == 0))
-        format = IMGPIX_IMAGE_GIF;
-    else if (len >= 2 && bytes[0] == 'B' && bytes[1] == 'M')
-        format = IMGPIX_IMAGE_BMP;
-    else if (len >= 12 && memcmp(bytes, "RIFF", 4) == 0 && memcmp(bytes + 8, "WEBP", 4) == 0)
-        format = IMGPIX_IMAGE_WEBP;
+    format = imgpix_pixels_format(bytes, len);
     switch (format) {
     case IMGPIX_IMAGE_PNG:  code = imgpix_png_pixels(bytes, len, most, out);  break;
     case IMGPIX_IMAGE_JPEG: code = imgpix_jpeg_pixels(bytes, len, most, out); break;
@@ -115,21 +122,13 @@ void imgpix_set_reading(const imgpix_reading *with)
     reading = with ? with : &systems;
 }
 
-int imgpix_pixels_file(const char *path, uint64_t most, imgpix_pixels *out)
+int imgpix_file_whole(const char *path, uint8_t **whole, size_t *len)
 {
     FILE *file = NULL;
     uint8_t *bytes = NULL, *grown;
     size_t have = 0, room = 0, got;
     int code = IMGPIX_OK, why = 0;
 
-    if (!out)
-        return IMGPIX_E_ARGUMENT;
-    out->width  = 0;
-    out->height = 0;
-    out->rgba   = NULL;
-    out->format = IMGPIX_IMAGE_UNKNOWN;
-    if (!path)
-        return IMGPIX_E_ARGUMENT;
     /* Asked of the name first, so that nothing is opened that would wait
      * for a pipe's other end, and then of what was opened, which is what is
      * read: between the two the name may have come to mean something else. */
@@ -180,13 +179,43 @@ int imgpix_pixels_file(const char *path, uint64_t most, imgpix_pixels *out)
         break;
     }
     fclose(file);
-    if (code == IMGPIX_OK)
-        code = imgpix_pixels_decode(bytes, have, most, out);
-    if (bytes) {
-        imgpix_wipe(bytes, have);
-        imgpix_free(bytes);
+    if (code == IMGPIX_OK) {
+        *whole = bytes;
+        *len   = have;
+        return IMGPIX_OK;
     }
+    imgpix_file_free(bytes, have);
     if (code == IMGPIX_E_FILE)
         errno = why;
+    return code;
+}
+
+void imgpix_file_free(uint8_t *whole, size_t len)
+{
+    if (!whole)
+        return;
+    imgpix_wipe(whole, len);
+    imgpix_free(whole);
+}
+
+int imgpix_pixels_file(const char *path, uint64_t most, imgpix_pixels *out)
+{
+    uint8_t *bytes;
+    size_t have;
+    int code;
+
+    if (!out)
+        return IMGPIX_E_ARGUMENT;
+    out->width  = 0;
+    out->height = 0;
+    out->rgba   = NULL;
+    out->format = IMGPIX_IMAGE_UNKNOWN;
+    if (!path)
+        return IMGPIX_E_ARGUMENT;
+    code = imgpix_file_whole(path, &bytes, &have);
+    if (code != IMGPIX_OK)
+        return code;
+    code = imgpix_pixels_decode(bytes, have, most, out);
+    imgpix_file_free(bytes, have);
     return code;
 }

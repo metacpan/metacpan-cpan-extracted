@@ -64,6 +64,7 @@ sys {
 };
 
 share {
+    requires 'File::Copy::Recursive' => '0';
     my $accel = _detect_accel();
     my $url;
     if ($^O eq 'darwin') {

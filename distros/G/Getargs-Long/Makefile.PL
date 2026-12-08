@@ -1,72 +1,70 @@
 #!/usr/bin/perl
 
+use 5.008001;
 use strict;
+use warnings;
 
-# For PRIVATE Module::Install extensions
-use lib 'private-lib';
+use ExtUtils::MakeMaker 6.64;
 
-use lib '.';
-use inc::Module::Install;
+WriteMakefile(
+  NAME             => 'Getargs::Long',
+  AUTHOR           => 'David Coppit <david@coppit.org>',
+  VERSION_FROM     => 'lib/Getargs/Long.pm',
+  ABSTRACT_FROM    => 'lib/Getargs/Long.pm',
+  LICENSE          => 'perl_5',
+  MIN_PERL_VERSION => '5.008001',
 
-die "This module is known to exercise a bug in 5.6.0. Please upgrade your perl.\n" if $] eq '5.006';
+  CONFIGURE_REQUIRES => {
+    'ExtUtils::MakeMaker' => '6.64',
+  },
 
-all_from('lib/Getargs/Long.pm');
+  PREREQ_PM => {
+    'Data::Dumper' => 0,
+    'Exporter'     => 0,
+    'Log::Agent'   => '0.105',
+  },
 
-auto_set_bugtracker;
-githubmeta;
+  TEST_REQUIRES => {
+    'Test::More' => 0,
+  },
 
-# Perl 5.6 doesn't work with URI::Escape. We get an error about Exporter not exporting "import"
-perl_version '5.008';
+  META_MERGE => {
+    'meta-spec' => { version => 2 },
+    prereqs => {
+      develop => {
+        requires => {
+          'Test::CPAN::Changes' => '0.4',
+          'Test::Perl::Critic'  => 0,
+          'Test::Pod'           => '1.41',
+          'Test::Pod::Coverage' => '1.08',
+        },
+      },
+    },
+    resources => {
+      repository => {
+        type => 'git',
+        url  => 'https://github.com/coppit/getargs-long.git',
+        web  => 'https://github.com/coppit/getargs-long',
+      },
+      bugtracker => {
+        web => 'https://github.com/coppit/getargs-long/issues',
+      },
+    },
+  },
 
-configure_requires(
-  # Module::Install::Bugtracker needs this
-  'URI::Escape' => 0,
+  dist  => { COMPRESS => 'gzip -9f', SUFFIX => 'gz' },
+  clean => { FILES => 'Getargs-Long-*' },
 );
 
-requires(
-  'Log::Agent' => '0.105',
-);
+package MY;
 
-test_requires(
-  'Test::More' => 0,
-);
+# Make CPAN Testers reports show every test's output, so that failures can be
+# diagnosed from the report alone.
+sub test_via_harness {
+  my ($self, $perl, $tests) = @_;
 
-license 'perl';
+  my $command = $self->SUPER::test_via_harness($perl, $tests);
+  $command =~ s/\$\(TEST_VERBOSE\)/1/ if $ENV{AUTOMATED_TESTING};
 
-use_standard_tests;
-
-auto_license(holder => 'David Coppit');
-
-no_index 'directory' => 'private-lib';
-
-enable_verbose_cpan_testing();
-
-realclean_files('inc');
-
-WriteAll;
-
-# ---- Workaround for broken module ----
-# https://rt.cpan.org/Ticket/Display.html?id=125772
-{
-  package Module::Install::StandardTests;
-
-  sub write_standard_test_compile {
-      my $self = shift;
-      $self->write_test_file('000_standard__compile.t', q/
-          BEGIN {
-            if ($^O eq 'MSWin32') {
-              require Test::More;
-              Test::More->import(skip_all =>
-                  "Test::Compile doesn't work properly on Windows");
-            } else {
-              require Test::More;
-              Test::More->import();
-              eval "use Test::Compile";
-              Test::More->builder->BAIL_OUT(
-                  "Test::Compile required for testing compilation") if $@;
-              all_pm_files_ok();
-            }
-          }
-      /);
-  }
+  return $command;
 }

@@ -1,8 +1,14 @@
 use strict;
 use warnings;
 use Test::More;
-use Test::PDL;
 use PDL::LiteF;
+
+sub is_pdl {
+  my ($got, $exp, $opts) = @_;
+  my $atol = $opts->{atol} // 1e-6;
+  my $name = $opts->{test_name} // 'ndarrays match';
+  ok(all(abs($got - $exp) <= $atol), $name);
+}
 use PDL::ML::Quantize qw(
   to_bf16 from_bf16 to_fp16 from_fp16
   quantize_int8 dequantize_int8

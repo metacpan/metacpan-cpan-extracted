@@ -32,6 +32,16 @@
       },
       "runtime" : {
          "requires" : {
+            "Linux::Event" : "0.121",
+            "PXDE::DesktopEntry" : "0.001",
+            "PXDE::IconTheme" : "0.002",
+            "PXDE::Launcher" : "0.001",
+            "PXDE::Panel" : "0.01",
+            "PXDE::Service" : "0.001",
+            "PXDE::Session" : "0.001",
+            "PXDE::X11" : "0.004",
+            "PXDE::XCB" : "0.002",
+            "RmlUi" : "0.06",
             "perl" : "5.036"
          }
       },
@@ -53,6 +63,6 @@
          "web" : "https://github.com/haxmeister/perl-PXDE"
       }
    },
-   "version" : "0.001",
+   "version" : "0.002",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

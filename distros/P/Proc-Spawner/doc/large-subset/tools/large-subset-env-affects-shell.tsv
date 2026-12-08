@@ -24,7 +24,7 @@ BC:ch13/getopts_custom	several	unchanged	same	same	same same same same same same
 BC:ch13/getopts_example	several	unchanged	same	same	same same same	args:arg:@ args:arg:@ args:arg:*
 BC:ch13/parseViaRead	several	unchanged	same	same	same same same same same same same same same	args:arg:1
 BC:ch14/clean_temp	several	unchanged	same	same	same same same same same same same same same	vars:read:temp_dir
-BC:ch15/command_substitution	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+BC:ch15/command_substitution	several	changed	msg-own	msg-own	same same msg-own	
 BC:ch15/using_phases	several	unchanged	same	same	same same same same same same same same same same same same	vars:read:phase vars:read:phase vars:read:choice vars:read:MYNAME
 NB:10012	one	unchanged	=bash	=bash	=bash =bash =bash =bash =bash =bash =bash =bash =bash	directory:cd:bar1 vars:read:PWD
 NB:10096	one	changed	same	same	same =bash =bash	tilde:tilde:~
@@ -41,13 +41,13 @@ NB:10544	one	changed	same	same	same =bash =bash	tilde:tilde:~
 NB:10700	one	unchanged	same	same		
 NB:10835	one	changed	same	same	same =bash =bash same same =bash =bash =bash =bash	tilde:tilde:~
 NB:10836	one	changed	same	same	same =bash =bash	tilde:tilde:~
-NB:1087	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.ssh/id_rsa
+NB:1087	one	unchanged	=bash	=bash	=bash =bash =bash	tilde:tilde:~/.ssh/id_rsa
 NB:10893	one	changed	same	same	same =bash =bash	tilde:tilde:~
 NB:10903	one	changed	same	same	same =dash =dash	vars:read:currtime
-NB:1092	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	tilde:tilde:~/.ssh/id_rsa vars:read:APP vars:read:SSHKEYPASS
-NB:1093	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-NB:1094	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.ssh/apache-rsync
-NB:1097	one	unchanged	msg-own	msg-own		
+NB:1092	one	changed	same	same	same same =bash same same =bash same same same same same same	tilde:tilde:~/.ssh/id_rsa vars:read:APP vars:read:SSHKEYPASS
+NB:1093	several	unchanged	same	same	same same same	
+NB:1094	one	changed	same	same	same same =bash	tilde:tilde:~/.ssh/apache-rsync
+NB:1097	one	unchanged	same	same		
 NB:10979	one	unchanged	same	same		
 NB:1102	one	unchanged	same	same	same same same	vars:read:PWD
 NB:11026	one	unchanged	same	same	same same same	vars:read:SHELL
@@ -69,7 +69,7 @@ NB:11356	one	changed	same	same	same =bash =bash	tilde:tilde:~
 NB:11405	one	unchanged	same	same	same same same same same same same same same same same same	files:>>:/tmp/$$ files:glob:‘*.mp4’
 NB:1143	one	changed	same	same	same same =bash	tilde:tilde:~/Library
 NB:11513	one	changed	same	same	same =bash =bash	tilde:tilde:~
-NB:11515	several	changed	msg-own	msg-own	same =dash =dash msg-own msg-own msg-own msg-own msg-own msg-own same msg-own msg-own msg-own msg-own msg-own	files:glob:‘*.txt*’ files:glob:‘s/.*/” files:exec:”/’ files:glob:‘s/.*/” files:exec:”/’
+NB:11515	several	changed	msg-own	msg-own	same =bash =bash msg-own msg-own msg-own msg-own msg-own msg-own same msg-own msg-own msg-own msg-own msg-own	files:glob:‘*.txt*’ files:glob:‘s/.*/” files:exec:”/’ files:glob:‘s/.*/” files:exec:”/’
 NB:11522	one	changed	same	same	same =bash =bash same same =bash =bash =bash =bash	tilde:tilde:~
 NB:11574	one	changed	same	same	same =bash =bash	tilde:tilde:~
 NB:1166	one	changed	same	same	same =bash =bash	tilde:tilde:~
@@ -86,7 +86,6 @@ NB:11758	one	unchanged	same	same	same same same
 NB:118	one	unchanged	=bash	=bash		
 NB:1181	one	changed	same	same	same same =bash	tilde:tilde:~/foo/bar/baz tilde:tilde:~/foo/bar/bif tilde:tilde:~/foo/boo/bang
 NB:11856	one	changed	same	same	same same =bash	tilde:tilde:~/webhome
-NB:11877	one	unchanged	=dash	=dash	=dash =dash =dash	vars:read:ARRAY
 NB:11882	several	unchanged	same	same	same same same	
 NB:11892	several	changed	same	same	same msg-own msg-own same msg-own msg-own same same same same same same	directory:cd:$(dirname "$1") args:arg:1 args:arg:1
 NB:119	one	unchanged	neither	neither		
@@ -111,25 +110,25 @@ NB:12300	several	unchanged	same	same	same same same
 NB:12317	one	changed	same	same	same =bash =bash	tilde:tilde:~
 NB:12318	one	changed	same	same	same =bash =bash	tilde:tilde:~
 NB:1234	several	unchanged	same	same	same same same	
-NB:12383	several	changed	msg-own	msg-own	same =dash =dash msg-own msg-own msg-own msg-own msg-own msg-own same msg-own msg-own msg-own msg-own msg-own	files:glob:‘*.txt*’ files:glob:‘s/.*/” files:exec:”/’ files:glob:‘s/.*/” files:exec:”/’
+NB:12383	several	changed	msg-own	msg-own	same =bash =bash msg-own msg-own msg-own msg-own msg-own msg-own same msg-own msg-own msg-own msg-own msg-own	files:glob:‘*.txt*’ files:glob:‘s/.*/” files:exec:”/’ files:glob:‘s/.*/” files:exec:”/’
 NB:12436	one	unchanged	msg=dash	msg=dash	msg=dash msg=dash msg=dash	args:arg:1
-NB:12449	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+NB:12449	one	unchanged	same	same	same same same	
 NB:12450	one	unchanged	same	same	same same same	args:arg:5 args:arg:9
 NB:12460	one	unchanged	same	same	same same same same same same same same same	vars:read:oldalias vars:read:bad_string
 NB:12461	one	unchanged	same	same	same same same	vars:read:oldalias
 NB:12462	one	unchanged	same	same	same same same	args:arg:1
 NB:12479	one	unchanged	=dash	=dash	=dash =dash =dash	
-NB:12482	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+NB:12482	one	unchanged	same	same	same same same	
 NB:12484	one	unchanged	=dash	=dash	=dash =dash =dash	vars:read:EDITOR
 NB:12485	several	changed	same	same	same msg=dash msg=dash same same msg=dash msg=dash msg=dash msg=dash	vars:read:aliascmd
 NB:12489	one	changed	same	same	same same =bash	tilde:tilde:~/src
 NB:1251	several	unchanged	same	same	same same same	
-NB:12569	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.vagrant.d/less_insecure_private_key
+NB:12569	one	changed	same	same	same same =bash	tilde:tilde:~/.vagrant.d/less_insecure_private_key
 NB:12573	several	unchanged	same	same		
 NB:12605	one	changed	same	same	same same =bash	
 NB:1298	one	changed	same	same	same same =bash	tilde:tilde:~/mydir
 NB:1305	several	unchanged	same	same	same same same	
-NB:132	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/src/
+NB:132	one	changed	same	same	same same =bash	tilde:tilde:~/src/
 NB:1352	one	changed	same	same	same =bash =bash	tilde:tilde:~
 NB:1356	one	changed	same	same	same same =bash	tilde:tilde:~/Books
 NB:1371	one	changed	same	same	same =bash =bash	tilde:tilde:~
@@ -137,9 +136,9 @@ NB:1447	several	unchanged	same	same	same same same same same same same same same
 NB:1460	one	unchanged	neither	neither	neither neither neither	args:arg:1
 NB:1461	one	unchanged	same	same	same same same	
 NB:1469	several	unchanged	neither	neither	neither neither neither	
-NB:157	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.vim
+NB:157	one	changed	same	same	same same =bash	tilde:tilde:~/.vim
 NB:1578	one	unchanged	=dash	=dash	=dash =dash =dash	
-NB:158	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.vimrc
+NB:158	one	changed	same	same	same same =bash	tilde:tilde:~/.vimrc
 NB:1593	one	unchanged	same	same		
 NB:1617	several	changed	same	same	same same =bash same same same same =bash =bash	tilde:tilde:~/f
 NB:1688	one	unchanged	same	same		
@@ -149,7 +148,7 @@ NB:1838	one	unchanged	same	same
 NB:1845	several	changed	same	same	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	args:arg:@
 NB:1871	several	unchanged	neither	neither	neither neither neither neither neither neither neither neither neither neither neither neither	vars:read:o vars:read:pkg
 NB:1872	several	unchanged	neither	neither	neither neither neither neither neither neither neither neither neither neither neither neither	vars:read:o vars:read:rpm
-NB:191	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	tilde:tilde:~/.env* files:glob:~/.env* tilde:tilde:~/.bash* files:glob:~/.bash*
+NB:191	one	changed	same	same	same same =bash same same =bash same same same same same same	tilde:tilde:~/.env* files:glob:~/.env* tilde:tilde:~/.bash* files:glob:~/.bash*
 NB:1911	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
 NB:1936	several	changed	same	same	same =bash msg-own =bash msg-own =dash msg-own =dash =bash	directory:cd:$(find . -name file.xml -exec dirname '{}' ';')
 NB:1937	several	changed	same	same	same =bash msg-own =bash msg-own =dash msg-own =dash =bash	directory:cd:$(find . -name file.xml -printf %h)
@@ -182,8 +181,9 @@ NB:2653	one	changed	same	same	same same =bash	tilde:tilde:~/code
 NB:2654	one	changed	same	same	same same =bash	tilde:tilde:~/code
 NB:2672	one	changed	same	same	same =bash =bash	tilde:tilde:~
 NB:2761	one	changed	same	same	same =bash =bash	tilde:tilde:~
-NB:2773	several	changed	msg-own	msg-own	msg-own =dash =bash msg-own =dash =dash msg-own =dash =bash msg-own msg-own msg-own	directory:cd:$backup_dir vars:read:backup_dir
+NB:2773	several	changed	same	same	same =dash =bash same =dash =dash same =dash =bash same same same	directory:cd:$backup_dir vars:read:backup_dir
 NB:2774	several	unchanged	same	same	same same same	
+NB:2815	several	unchanged	msg=bash	msg=bash	msg=bash msg=bash msg=bash msg=bash msg=bash msg=bash msg=bash msg=bash msg=bash	args:arg:1 args:arg:1
 NB:2831	one	changed	same	same	same =bash =bash same same =bash =bash =bash =bash	tilde:tilde:~ vars:read:USER
 NB:2832	one	changed	same	same	same =bash =bash same same =bash =bash =bash =bash	tilde:tilde:~ vars:read:USER
 NB:2833	one	changed	same	same	same =bash =bash	tilde:tilde:~
@@ -192,7 +192,8 @@ NB:2836	one	changed	same	same	same =bash =bash	tilde:tilde:~
 NB:2837	one	changed	same	same	same =bash =bash	tilde:tilde:~
 NB:2838	one	changed	same	same	same same =bash	tilde:tilde:~/clang+llvm-3.3/bin/
 NB:2841	several	unchanged	same	same	same same same	
-NB:2848	several	changed	same	same	msg-own msg-own msg-own	
+NB:2848	several	unchanged	same	same	same same same	
+NB:2849	several	unchanged	msg=bash	msg=bash	msg=bash msg=bash msg=bash	
 NB:2858	one	unchanged	same	same	same same same	vars:read:PWD
 NB:2879	one	unchanged	=dash	=dash	=dash =dash =dash =dash =dash =dash =dash =dash =dash	files:>:/tmp.$$
 NB:2881	one	changed	same	same	same =bash =bash	tilde:tilde:~
@@ -216,7 +217,7 @@ NB:3332	one	changed	same	same	same same =bash	tilde:tilde:~/foo/bar
 NB:3346	one	changed	msg-own	msg-own	msg-own same msg-own msg-own msg-own same same msg-own msg-own	tilde:tilde:~/bin/find
 NB:339	one	unchanged	same	same		
 NB:3425	one	changed	same	same	same same =bash	tilde:tilde:~/foo/bar
-NB:3426	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/foo/bar
+NB:3426	one	changed	same	same	same same =bash	tilde:tilde:~/foo/bar
 NB:3467	several	unchanged	same	same	same same same	files:glob:*
 NB:3468	several	unchanged	same	same		
 NB:348	one	changed	same	same	same =bash =bash	tilde:tilde:~
@@ -266,7 +267,7 @@ NB:4187	one	unchanged	same	same	same same same	files:glob:/path/to/something[^/]
 NB:419	one	changed	same	same	same same =bash	tilde:tilde:~/dir_data
 NB:4206	several	changed	same	same	same same =bash same same =bash same same same same same same same same same	tilde:tilde:~/Desktop files:glob:“*.jpg” files:glob:“*.gif” files:glob:“*.png” tilde:tilde:~/Pictures
 NB:4214	one	changed	same	same	same same =bash	tilde:tilde:~/Movies/
-NB:4304	several	changed	same	same	msg-own msg-own msg-own	
+NB:4304	several	unchanged	same	same	same same same	
 NB:4314	one	unchanged	same	same	same same same	
 NB:4364	several	changed	same	same	same msg-own msg-own	files:>:dir-sizes.txt
 NB:4365	several	neither	same	same	=dash =dash neither =dash =dash =dash =dash neither neither same =dash =dash	tilde:tilde:~/code tilde:tilde:~/.codepath files:>:~/.codepath
@@ -277,13 +278,15 @@ NB:4431	one	unchanged	same	same
 NB:4440	several	unchanged	=dash	=dash	=dash =dash =dash	
 NB:4466	several	unchanged	same	same		
 NB:4467	several	unchanged	same	same		
-NB:4521	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/bashplay/f
+NB:4521	one	changed	same	same	same same =bash	tilde:tilde:~/bashplay/f
 NB:4529	one	changed	same	same	same same =bash same same same same =bash =bash same same same	tilde:tilde:~/mirror/* files:glob:~/mirror/*
-NB:4536	several	unchanged	msg-own	msg-own		
+NB:4536	several	unchanged	same	same		
 NB:4569	one	unchanged	same	same		
 NB:4570	one	unchanged	same	same		
 NB:4571	several	changed	msg-own	msg-own	msg-own =bash =bash msg-own msg-own =bash =bash =bash =bash	vars:read:PID vars:read:PID
-NB:4578	several	changed	same	same	msg-own msg-own =bash	
+NB:4577	several	changed	msg=bash	msg=bash	=bash =bash =bash	
+NB:4578	several	changed	same	same	same same =bash	
+NB:4594	several	unchanged	msg=bash	msg=bash	msg=bash msg=bash msg=bash	
 NB:4608	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	files:glob:google.* vars:read:dig
 NB:4623	several	unchanged	same	same	same same same	
 NB:4624	several	unchanged	same	same	same same same	
@@ -295,8 +298,8 @@ NB:4732	several	changed	same	same	same =bash msg-own same =dash =dash =dash same
 NB:4740	one	changed	=dash	=dash	same =dash =dash same same =dash =dash =dash =dash	directory:cd:$(echo -n '~')
 NB:4743	several	changed	same	same	same =bash msg-own =bash msg-own =dash msg-own =dash =bash	directory:cd:$(dirname $(which ls))
 NB:4747	several	changed	same	same	same =bash msg-own =bash msg-own =dash msg-own =dash =bash	directory:cd:$(git rev-parse --show-cdup)
-NB:4756	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.ssh/known_hosts
-NB:4768	one	changed	=dash	=dash	=dash =dash =dash =dash =dash =dash =dash =dash =dash msg-own =dash =dash	directory:cd:~/mydir tilde:tilde:~/mydir
+NB:4756	one	changed	same	same	same same =bash	tilde:tilde:~/.ssh/known_hosts
+NB:4768	one	changed	=dash	=dash	=dash =dash =dash =dash =dash =dash =dash =dash =dash same =dash =dash	directory:cd:~/mydir tilde:tilde:~/mydir
 NB:4774	one	unchanged	same	same	same same same	
 NB:4776	several	changed	msg-own	msg-own	=bash =bash =bash	
 NB:4780	several	unchanged	same	same	same same same	
@@ -335,7 +338,7 @@ NB:52	one	changed	same	same	same =bash =bash	tilde:tilde:~
 NB:5289	one	unchanged	same	same	same same same same same same same same same	files:glob:$PWD/**/* vars:read:PWD
 NB:529	several	changed	same	same	same =bash msg-own =bash msg-own =dash msg-own =dash =bash	directory:cd:$(dirname $(which ssh))
 NB:5298	one	unchanged	neither	neither	neither neither neither	tilde:tilde:~/.inputrc
-NB:5338	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/path/mykeypair.pem
+NB:5338	one	changed	same	same	same same =bash	tilde:tilde:~/path/mykeypair.pem
 NB:5389	one	changed	same	same	same same =bash	tilde:tilde:~/Pictures/
 NB:539	one	changed	same	same	same same =bash	tilde:tilde:~/mnt/sdc1
 NB:5398	one	changed	same	same	same =dash =dash =bash =bash =dash =dash =dash =dash	files:>:mynewplaylist.m3u tilde:tilde:~
@@ -346,7 +349,6 @@ NB:5474	one	changed	same	same	same same =bash	tilde:tilde:~/public_html
 NB:5475	one	changed	same	same	same same =bash	tilde:tilde:~/temp
 NB:5479	one	changed	same	same	same same =bash	tilde:tilde:~/temp/bluecove/target/
 NB:5485	one	unchanged	=dash	=dash	=dash =dash =dash	
-NB:5497	one	unchanged	=dash	=dash	=dash =dash =dash	vars:read:ARRAY
 NB:550	several	changed	=bash	=bash	same msg-own same	
 NB:5505	one	unchanged	=dash	=dash	=dash =dash =dash	
 NB:5506	one	unchanged	=dash	=dash	=dash =dash =dash	
@@ -365,14 +367,14 @@ NB:5758	several	unchanged	same	same	same same same
 NB:5763	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	vars:read:outfile
 NB:5766	one	unchanged	same	same	same same same	
 NB:5767	one	unchanged	=dash	=dash	=dash =dash =dash	
-NB:5776	several	unchanged	=dash	neither		
+NB:5776	several	unchanged	=dash	=bash		
 NB:5778	one	changed	msg=bash	msg=bash	msg-own msg-own msg-own	args:arg:@
 NB:5779	one	changed	msg=bash	msg=bash	msg-own msg-own msg-own	args:arg:@
-NB:5781	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-NB:5782	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+NB:5781	several	changed	same	same	same same =bash	
+NB:5782	several	changed	same	same	same same =bash	
 NB:579	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
 NB:580	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-NB:5817	several	unchanged	same	same	same same same same same same same same same	args:arg:1 vars:read:ARRAY
+NB:5817	several	unchanged	same	same	same same same	args:arg:1 args:arg:1
 NB:5825	several	unchanged	same	same	same same same same same same same same same	vars:read:some_dir
 NB:5826	several	unchanged	same	same	same same same	
 NB:583	one	unchanged	=bash	=bash		
@@ -387,7 +389,7 @@ NB:6188	several	unchanged	same	same	same same same
 NB:6228	several	changed	same	same	same msg-own msg-own	files:>:mount_output
 NB:6247	one	unchanged	same	same	same same same	
 NB:6255	one	unchanged	same	same	same same same same same same same same same	files:glob:$PWD/**/*/* vars:read:PWD
-NB:6259	one	unchanged	SHELLSPAWN	neither		
+NB:6259	one	unchanged	neither	neither		
 NB:6297	one	changed	same	same	same =bash =bash	tilde:tilde:~
 NB:6298	one	changed	same	same	same same =bash	tilde:tilde:~/
 NB:6299	several	unchanged	same	same	same same same	
@@ -406,19 +408,18 @@ NB:6453	several	unchanged	same	same	same same same
 NB:651	several	unchanged	same	same		
 NB:655	one	unchanged	same	same		
 NB:6578	one	changed	same	same	same =bash =bash	tilde:tilde:~
-NB:658	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	args:arg:*
+NB:658	one	unchanged	same	same	same same same	args:arg:*
 NB:660	several	unchanged	same	same	same same same	args:arg:1
 NB:6608	one	changed	same	same	same =bash =bash	tilde:tilde:~
-NB:661	one	changed	=dash	=dash	same =dash =dash =dash =dash same =dash same =dash	vars:read:ARRAY
 NB:6611	one	changed	same	same	same same =bash	tilde:tilde:~/some/directory
 NB:662	one	changed	same	same	same same =bash	tilde:tilde:~/
 NB:6627	several	unchanged	same	same	same same same	
 NB:663	one	changed	same	same	same same =bash	tilde:tilde:~/Journalism
 NB:6664	several	unchanged	neither	neither	neither neither neither	
-NB:6756	one	unchanged	=dash	=dash	=dash =dash =dash	vars:read:ARRAY
+NB:6670	one	unchanged	neither	neither	neither neither neither	
 NB:6758	several	unchanged	=bash	=bash	=bash =bash =bash	
 NB:6759	several	unchanged	=bash	=bash	=bash =bash =bash	
-NB:6760	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+NB:6760	one	unchanged	same	same	same same same	
 NB:6765	one	unchanged	same	same	same same same	
 NB:6766	one	unchanged	same	same	same same same	
 NB:6767	one	unchanged	same	same	same same same	vars:read:PWD
@@ -437,7 +438,7 @@ NB:6843	one	unchanged	same	same	same same same
 NB:6844	one	unchanged	same	same	same same same	
 NB:6847	one	unchanged	same	same	same same same	
 NB:6848	one	unchanged	same	same	same same same	
-NB:685	several	neither	=bash	same	SHELLSPAWN SHELLSPAWN same	
+NB:685	several	changed	=bash	SHELLSPAWN	same same same	
 NB:6855	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
 NB:6912	several	unchanged	same	same	same same same	
 NB:6914	one	unchanged	=dash	=dash	=dash =dash =dash =dash =dash =dash =dash =dash =dash	files:glob:[puts
@@ -455,6 +456,7 @@ NB:6948	one	unchanged	same	same	same same same	input:stdin:
 NB:6950	one	unchanged	same	same	same same same	input:stdin:
 NB:6951	one	unchanged	same	same	same same same	input:stdin:
 NB:6952	one	unchanged	same	same	same same same	input:stdin:
+NB:6953	one	unchanged	same	same	same same same	input:stdin:
 NB:6954	one	unchanged	same	same	same same same	input:stdin:
 NB:6955	one	unchanged	same	same	same same same same same same same same same	input:stdin: vars:read:cr
 NB:6958	one	unchanged	same	same	same same same	input:stdin:
@@ -472,6 +474,7 @@ NB:6974	one	unchanged	same	same	same same same	input:stdin:
 NB:6976	several	unchanged	same	same	same same same	input:stdin:
 NB:6977	one	unchanged	same	same	same same same	input:stdin:
 NB:6996	one	unchanged	same	same	same same same	input:stdin:
+NB:7009	one	unchanged	=bash	=bash	=bash =bash =bash	input:stdin:
 NB:7014	one	changed	=dash	=dash	=dash same =dash same =dash =dash =dash =dash msg=dash	files:<:$sh_lock_file vars:read:sh_lock_file
 NB:7015	several	unchanged	same	same	same same same same same same same same same	vars:read:i
 NB:7016	one	unchanged	neither	neither	neither neither neither	vars:read:HISTFILE
@@ -505,14 +508,15 @@ NB:7530	one	changed	same	same	same same =bash	tilde:tilde:~/clang+llvm-3.3/bin/
 NB:754	one	changed	same	same	same same =bash	tilde:tilde:~/foo/bar
 NB:756	one	changed	same	same	same same =bash	tilde:tilde:~/foo/bar
 NB:7572	several	unchanged	same	same	same same same	
+NB:7582	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
 NB:7586	one	changed	same	same	same same =bash	tilde:tilde:~/
-NB:7600	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.ssh/id_rsa
+NB:7600	one	changed	same	same	same same =bash	tilde:tilde:~/.ssh/id_rsa
 NB:7664	one	changed	same	same	same same =bash same =bash same =bash same same	files:glob:/usr/local/share/man/man1/node* tilde:tilde:~/.npm tilde:tilde:~/.node-gyp
 NB:7674	one	changed	same	same	same same =bash	tilde:tilde:~/.android/adbkey tilde:tilde:~/.android/adbkey.pub
 NB:7715	several	neither	same	same	msg-own msg-own neither	
 NB:7716	several	neither	same	same	msg-own msg-own neither	
 NB:7727	several	unchanged	same	same	same same same	
-NB:774	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/work/binaries/macosx/6.3.3/
+NB:774	one	changed	same	same	same same =bash	tilde:tilde:~/work/binaries/macosx/6.3.3/
 NB:7744	one	changed	same	same	same same =bash	tilde:tilde:~/junk tilde:tilde:~/junk/A
 NB:7833	several	unchanged	same	same	same same same	
 NB:7858	one	unchanged	same	same	same same same	vars:read:PWD
@@ -532,23 +536,24 @@ NB:8004	one	unchanged	same	same
 NB:8010	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	args:arg:@
 NB:8011	one	unchanged	same	same		
 NB:8013	one	unchanged	same	same		
-NB:8015	several	unchanged	msg-own	msg-own		
+NB:8015	several	unchanged	same	same		
 NB:8019	several	changed	same	same	same =bash msg-own =bash msg-own =dash msg-own =dash =bash	directory:cd:$(script)
 NB:802	several	changed	same	same	same same =bash	
-NB:8025	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-NB:8026	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+NB:8025	one	unchanged	same	same	same same same	
+NB:8026	one	unchanged	same	same	same same same	
 NB:803	several	unchanged	same	same	same same same	
-NB:8046	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	tilde:tilde:~/.ssh/gitkey_rsa args:arg:@
+NB:8046	one	changed	same	same	same same =bash same same same same =bash =bash	tilde:tilde:~/.ssh/gitkey_rsa args:arg:@
 NB:8052	one	unchanged	=bash	=bash	=bash =bash =bash	vars:read:line
 NB:806	one	changed	same	same	same same =bash same same same same =bash =bash	tilde:tilde:~/ files:glob:*.png
 NB:8075	one	unchanged	same	same	same same same	
 NB:8076	one	unchanged	same	same	same same same	
 NB:8079	several	unchanged	same	same	same same same same same same same same same	vars:read:PWD
+NB:8106	one	unchanged	=bash	=bash	=bash =bash =bash	input:stdin:
 NB:8115	one	unchanged	same	same	same same same	
 NB:8116	one	unchanged	same	same	same same same	
 NB:8119	several	unchanged	same	same	same same same	
 NB:8121	one	unchanged	same	same	same same same	
-NB:8127	one	changed	msg-own	msg-own	msg-own msg-own =bash	tilde:tilde:~/.bashrc
+NB:8127	one	changed	same	same	same same =bash	tilde:tilde:~/.bashrc
 NB:8133	several	unchanged	same	same	same same same	
 NB:8139	several	unchanged	same	same	same same same	
 NB:8141	several	unchanged	same	same	same same same	
@@ -560,8 +565,8 @@ NB:8207	several	unchanged	=dash	=dash	=dash =dash =dash =dash =dash =dash =dash 
 NB:8208	several	unchanged	=dash	=dash	=dash =dash =dash =dash =dash =dash =dash =dash =dash	files:>:time.txt
 NB:8214	several	unchanged	=dash	=dash	=dash =dash =dash =dash =dash =dash =dash =dash =dash	files:>:outfile
 NB:8234	several	unchanged	same	same	same same same same same same same same same	vars:read:SCRIPT
-NB:8235	several	unchanged	neither	neither	neither neither neither neither neither neither neither neither neither neither neither neither	vars:read:month vars:read:year
-NB:8236	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+NB:8235	several	neither	neither	neither	same same SHELLSPAWN neither neither neither neither neither neither same same SHELLSPAWN	vars:read:month vars:read:year
+NB:8236	several	unchanged	same	same	same same same	
 NB:8283	one	changed	same	same	same same =bash	tilde:tilde:~/documents
 NB:8287	one	changed	same	same	same same =bash	tilde:tilde:~/.personal/tips
 NB:829	one	changed	same	same	same same =bash	tilde:tilde:~/foo/bar
@@ -613,7 +618,7 @@ NB:9048	one	unchanged	=bash	=bash	=bash =bash =bash
 NB:9049	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
 NB:9051	one	unchanged	same	same	same same same	
 NB:9052	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-NB:9067	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	vars:read:i
+NB:9067	several	unchanged	same	same	same same same	vars:read:i
 NB:9080	one	unchanged	=dash	=dash	=dash =dash =dash	
 NB:9093	one	unchanged	same	same	same same same	input:stdin:
 NB:9162	one	unchanged	same	same	same same same	
@@ -627,11 +632,11 @@ NB:9230	several	unchanged	same	same	same same same
 NB:9232	one	unchanged	same	same		
 NB:9318	several	changed	same	same	same =bash msg-own =bash msg-own =dash msg-own =dash =bash	directory:cd:$(find . -maxdepth 1 -type d -name 'folder_*' | sort -t_ -k2 -n -r | head -1)
 NB:9420	one	changed	same	same	same same =bash same same same same =bash =bash same same same	tilde:tilde:~/mp3_directory/* files:glob:~/mp3_directory/*
-NB:9423	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-NB:9433	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	vars:read:month vars:read:year
+NB:9423	several	unchanged	same	same	same same same	
+NB:9433	several	unchanged	same	same	same same same same same same same same same same same same	vars:read:month vars:read:year
 NB:945	one	unchanged	same	same	same same same	vars:read:COLUMNS
-NB:9459	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-NB:9460	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+NB:9459	several	unchanged	same	same	same same same	
+NB:9460	several	unchanged	same	same	same same same	
 NB:9461	several	unchanged	same	same	same same same	
 NB:9464	several	changed	msg-own	msg-own	=bash =bash =bash	
 NB:9493	one	changed	same	same	same same =bash	tilde:tilde:~/myfile
@@ -646,7 +651,7 @@ NB:9582	one	unchanged	neither	neither
 NB:9583	several	unchanged	same	same	same same same	
 NB:9613	one	unchanged	same	same		
 NB:9614	several	neither	same	same	msg-own msg-own SHELLSPAWN	
-NB:9624	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+NB:9624	one	unchanged	same	same	same same same	
 NB:9626	one	changed	msg-own	msg-own	msg-own =bash =bash msg-own msg-own =bash =bash =bash =bash	vars:read:PID
 NB:9627	one	changed	msg-own	msg-own	msg-own =bash =bash msg-own msg-own =bash =bash =bash =bash	vars:read:PID
 NB:9686	several	unchanged	=dash	=dash	=dash =dash =dash =dash =dash =dash =dash =dash =dash	files:>:my_log.gz
@@ -664,27 +669,27 @@ NB:9963	one	unchanged	same	same
 NB:9964	one	unchanged	same	same	same same same	
 NB:9973	one	unchanged	same	same	same same same	vars:read:PWD
 NB:9974	one	unchanged	same	same	same same same	vars:read:PWD
-PB:README.md:1008	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	tilde:tilde:~/Downloads/* files:glob:~/Downloads/* tilde:tilde:~/Downloads/*/ files:glob:~/Downloads/*/ tilde:tilde:~/Pictures/*.jpg files:glob:~/Pictures/*.jpg
+PB:README.md:1008	several	changed	same	same	same same =bash same same =bash same same same same same same same same same	tilde:tilde:~/Downloads/* files:glob:~/Downloads/* tilde:tilde:~/Downloads/*/ files:glob:~/Downloads/*/ tilde:tilde:~/Pictures/*.jpg files:glob:~/Pictures/*.jpg
 PB:README.md:1026	several	changed	same	same	same =dash =dash	files:>:file files:>:file files:>:file files:>:file
-PB:README.md:1055	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/projects/pure-bash/README.md
-PB:README.md:1098	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/Pictures/Wallpapers/1.jpg tilde:tilde:~/Pictures/Downloads/
-PB:README.md:1127	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/Pictures/Wallpapers/1.jpg tilde:tilde:~/Pictures/Wallpapers/1.jpg tilde:tilde:~/Pictures/Downloads/
+PB:README.md:1055	one	changed	same	same	same same =bash	tilde:tilde:~/projects/pure-bash/README.md
+PB:README.md:1098	several	changed	msg-own	msg-own	msg-own msg-own =bash	tilde:tilde:~/Pictures/Wallpapers/1.jpg tilde:tilde:~/Pictures/Downloads/
+PB:README.md:1127	several	changed	same	same	same same =bash	tilde:tilde:~/Pictures/Wallpapers/1.jpg tilde:tilde:~/Pictures/Wallpapers/1.jpg tilde:tilde:~/Pictures/Downloads/
 PB:README.md:1596	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
 PB:README.md:1646	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	vars:read:EDITOR vars:read:file vars:read:EDITOR vars:read:file
 PB:README.md:1699	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	vars:read:PWD
 PB:README.md:828	one	changed	=dash	=dash	same same msg=dash	files:<:file
-PB:README.md:917	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.bashrc tilde:tilde:~/.bashrc
-PB:README.md:944	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.bashrc tilde:tilde:~/.bashrc
-PB:README.md:984	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.bashrc tilde:tilde:~/.bashrc
+PB:README.md:917	several	changed	same	same	same same =bash	tilde:tilde:~/.bashrc tilde:tilde:~/.bashrc
+PB:README.md:944	several	changed	same	same	same same =bash	tilde:tilde:~/.bashrc tilde:tilde:~/.bashrc
+PB:README.md:984	several	changed	same	same	same same =bash	tilde:tilde:~/.bashrc tilde:tilde:~/.bashrc
 PS:README.md:378	one	changed	=dash	=dash	same same msg=dash	files:<:file
 PS:README.md:408	one	unchanged	same	same	same same same	files:<:"$2"
-PS:README.md:433	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.bashrc tilde:tilde:~/.bashrc
+PS:README.md:433	several	changed	same	same	same same =bash	tilde:tilde:~/.bashrc tilde:tilde:~/.bashrc
 PS:README.md:448	one	unchanged	same	same	same same same	files:<:"$1"
-PS:README.md:469	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.bashrc
-PS:README.md:492	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	tilde:tilde:~/Downloads/* files:glob:~/Downloads/* tilde:tilde:~/Downloads/*/ files:glob:~/Downloads/*/ tilde:tilde:~/Pictures/*.jpg files:glob:~/Pictures/*.jpg
+PS:README.md:469	one	changed	same	same	same same =bash	tilde:tilde:~/.bashrc
+PS:README.md:492	several	changed	same	same	same same =bash same same =bash same same same same same same same same same	tilde:tilde:~/Downloads/* files:glob:~/Downloads/* tilde:tilde:~/Downloads/*/ files:glob:~/Downloads/*/ tilde:tilde:~/Pictures/*.jpg files:glob:~/Pictures/*.jpg
 PS:README.md:510	several	changed	same	same	same =dash =dash	files:>:file files:>:file
-PS:README.md:562	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/Pictures/Wallpapers/1.jpg tilde:tilde:~/Pictures/Downloads/
-PS:README.md:606	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/Pictures/Wallpapers/1.jpg tilde:tilde:~/Pictures/Wallpapers/1.jpg tilde:tilde:~/Pictures/Downloads/
+PS:README.md:562	several	changed	msg-own	msg-own	msg-own msg-own =bash	tilde:tilde:~/Pictures/Wallpapers/1.jpg tilde:tilde:~/Pictures/Downloads/
+PS:README.md:606	several	changed	same	same	same same =bash	tilde:tilde:~/Pictures/Wallpapers/1.jpg tilde:tilde:~/Pictures/Wallpapers/1.jpg tilde:tilde:~/Pictures/Downloads/
 PS:README.md:647	one	changed	=dash	=dash	same same msg=dash	files:<:file
 PS:README.md:882	one	changed	same	same	same =dash =dash =dash =dash =dash =dash =dash =dash	vars:read:var2 vars:read:var
 PS:README.md:965	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
@@ -702,6 +707,7 @@ SC:Analytics.hs:prop_checkAndEq7	several	changed	msg-own	msg-own	msg-own same ms
 SC:Analytics.hs:prop_checkAndEq9	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	vars:read:FOO vars:read:BAR
 SC:Analytics.hs:prop_checkArithmeticDeref	one	changed	=dash	=dash	=dash same =dash	vars:read:foo
 SC:Analytics.hs:prop_checkArithmeticOpCommand2	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	files:glob:*
+SC:Analytics.hs:prop_checkArrayWithoutIndex11	one	unchanged	same	same	same same same	input:stdin:
 SC:Analytics.hs:prop_checkAssignAteCommand2	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	vars:read:foo
 SC:Analytics.hs:prop_checkBadParameterSubstitution3	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
 SC:Analytics.hs:prop_checkBadParameterSubstitution5	one	changed	same	same	same msg-own msg-own same same msg-own msg-own msg-own msg-own	vars:read:bar
@@ -709,8 +715,8 @@ SC:Analytics.hs:prop_checkBadParameterSubstitution9	one	unchanged	msg-own	msg-ow
 SC:Analytics.hs:prop_checkBadTestAndOr1	one	unchanged	same	same		
 SC:Analytics.hs:prop_checkBadTestAndOr2	one	unchanged	same	same	same same same	files:test:-e foo
 SC:Analytics.hs:prop_checkCaseAgainstGlob1	one	unchanged	same	same	same same same	vars:read:n
-SC:Analytics.hs:prop_checkCaseAgainstGlob2	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-SC:Analytics.hs:prop_checkCaseAgainstGlob3	one	changed	msg-own	msg-own	msg-own same same	vars:read:bar
+SC:Analytics.hs:prop_checkCaseAgainstGlob2	one	unchanged	same	same	same same same	
+SC:Analytics.hs:prop_checkCaseAgainstGlob3	one	unchanged	same	same	same same same	vars:read:bar
 SC:Analytics.hs:prop_checkCommandWithTrailingSymbol1	one	unchanged	msg-own	msg-own		
 SC:Analytics.hs:prop_checkCommandWithTrailingSymbol4	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	files:glob:/*
 SC:Analytics.hs:prop_checkCommandWithTrailingSymbol5	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	vars:read:foo vars:read:bar
@@ -728,13 +734,11 @@ SC:Analytics.hs:prop_checkDivBeforeMult2	one	unchanged	=dash	=dash	=dash =dash =
 SC:Analytics.hs:prop_checkDivBeforeMult3	one	changed	same	same	same =dash =dash	vars:read:c
 SC:Analytics.hs:prop_checkDollarQuoteParen3	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
 SC:Analytics.hs:prop_checkExpansionWithRedirection8	one	unchanged	=dash	=dash	=dash =dash =dash	
-SC:Analytics.hs:prop_checkExtraMaskedReturns24	one	unchanged	=dash	=dash	=dash =dash =dash	vars:read:ARRAY
-SC:Analytics.hs:prop_checkExtraMaskedReturns25	one	unchanged	=dash	=dash	=dash =dash =dash	vars:read:ARRAY
 SC:Analytics.hs:prop_checkExtraMaskedReturns33	several	unchanged	same	same		
 SC:Analytics.hs:prop_checkExtraMaskedReturns34	several	unchanged	same	same		
 SC:Analytics.hs:prop_checkExtraMaskedReturns36	one	unchanged	=dash	=dash	=dash =dash =dash	
 SC:Analytics.hs:prop_checkExtraMaskedReturns37	several	unchanged	=dash	=dash	=dash =dash =dash	
-SC:Analytics.hs:prop_checkExtraMaskedReturns38	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+SC:Analytics.hs:prop_checkExtraMaskedReturns38	several	unchanged	=dash	=dash	=dash =dash =dash	
 SC:Analytics.hs:prop_checkExtraMaskedReturns39	one	unchanged	same	same	same same same	
 SC:Analytics.hs:prop_checkExtraMaskedReturns40	several	neither	same	same	msg-own msg-own neither msg-own neither msg-own neither msg-own msg-own	args:arg:@
 SC:Analytics.hs:prop_checkExtraMaskedReturns41	one	unchanged	same	same	same same same	
@@ -742,7 +746,7 @@ SC:Analytics.hs:prop_checkExtraMaskedReturns7	one	unchanged	same	same	same same 
 SC:Analytics.hs:prop_checkGlobAsCommand1	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	files:glob:foo*
 SC:Analytics.hs:prop_checkGlobsAsOptions4	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	files:glob:*.txt
 SC:Analytics.hs:prop_checkGrepQ2	several	unchanged	same	same	same same same	
-SC:Analytics.hs:prop_checkGrepQ4	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+SC:Analytics.hs:prop_checkGrepQ4	several	changed	same	same	same msg-own msg-own	
 SC:Analytics.hs:prop_checkInexplicablyUnquoted2	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	files:glob:foo*
 SC:Analytics.hs:prop_checkInexplicablyUnquoted5	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	vars:read:dir vars:read:file
 SC:Analytics.hs:prop_checkInexplicablyUnquoted6	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	vars:read:dir vars:read:file
@@ -761,12 +765,12 @@ SC:Analytics.hs:prop_checkOrNeq4	several	unchanged	msg-own	msg-own	msg-own msg-o
 SC:Analytics.hs:prop_checkOrNeq6	several	changed	msg-own	msg-own	msg-own same msg-own msg-own msg-own same same msg-own msg-own	vars:read:a vars:read:a
 SC:Analytics.hs:prop_checkOrNeq7	several	changed	msg-own	msg-own	msg-own same msg-own msg-own msg-own same same msg-own msg-own	vars:read:a vars:read:a
 SC:Analytics.hs:prop_checkOrNeq9	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	vars:read:FOO vars:read:BAR
-SC:Analytics.hs:prop_checkOverwrittenExitCode1	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-SC:Analytics.hs:prop_checkOverwrittenExitCode2	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-SC:Analytics.hs:prop_checkOverwrittenExitCode3	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-SC:Analytics.hs:prop_checkOverwrittenExitCode4	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-SC:Analytics.hs:prop_checkOverwrittenExitCode5	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-SC:Analytics.hs:prop_checkOverwrittenExitCode6	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+SC:Analytics.hs:prop_checkOverwrittenExitCode1	several	unchanged	same	same	same same same	
+SC:Analytics.hs:prop_checkOverwrittenExitCode2	several	unchanged	same	same	same same same	
+SC:Analytics.hs:prop_checkOverwrittenExitCode3	several	unchanged	same	same	same same same	
+SC:Analytics.hs:prop_checkOverwrittenExitCode4	several	unchanged	same	same	same same same	
+SC:Analytics.hs:prop_checkOverwrittenExitCode5	several	unchanged	same	same	same same same	
+SC:Analytics.hs:prop_checkOverwrittenExitCode6	several	unchanged	same	same	same same same	
 SC:Analytics.hs:prop_checkPipeToNowhere18	one	unchanged	msg-own	msg-own		
 SC:Analytics.hs:prop_checkPipedAssignment1	one	unchanged	same	same		
 SC:Analytics.hs:prop_checkQuotesInLiterals5	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
@@ -821,7 +825,7 @@ SC:Analytics.hs:prop_checkUnassignedReferences7	several	unchanged	same	same	same
 SC:Analytics.hs:prop_checkUncheckedCd1	one	changed	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own same msg-own msg-own	directory:cd:~/src tilde:tilde:~/src
 SC:Analytics.hs:prop_checkUncheckedCd2	one	changed	=dash	=dash	=dash =dash =dash =dash =dash =dash =dash =dash =dash same =dash =dash	directory:cd:~/src tilde:tilde:~/src
 SC:Analytics.hs:prop_checkUncheckedCd3	one	changed	=dash	=dash	=dash =dash =dash =dash =dash =dash =dash =dash =dash same =dash =dash	directory:cd:~/src tilde:tilde:~/src
-SC:Analytics.hs:prop_checkUnmatchableCases7	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	vars:read:f
+SC:Analytics.hs:prop_checkUnmatchableCases7	several	unchanged	same	same	same same same same same same same same same	vars:read:f
 SC:Analytics.hs:prop_checkUnnecessarilyInvertedTest1	one	changed	same	same	same same msg-own same same same same msg-own msg-own	vars:read:var
 SC:Analytics.hs:prop_checkUnnecessarilyInvertedTest3	one	changed	same	same	same same msg-own same same same same same msg-own same same same	files:test:-x $var vars:read:var
 SC:Analytics.hs:prop_checkUnnecessarilyInvertedTest5	one	changed	same	same	same same msg-own same same same same msg-own msg-own	vars:read:var
@@ -829,40 +833,40 @@ SC:Analytics.hs:prop_checkUnnecessarilyInvertedTest6	one	changed	msg-own	msg-own
 SC:Analytics.hs:prop_checkUnnecessarilyInvertedTest9	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	vars:read:var
 SC:Analytics.hs:prop_checkUnnecessaryParens4	one	changed	msg-own	msg-own	msg-own =dash =dash msg-own msg-own =dash =dash =dash =dash	vars:read:x
 SC:Analytics.hs:prop_checkUnpassedInFunctions10	one	unchanged	same	same	same same same	
-SC:Analytics.hs:prop_checkUnpassedInFunctions18	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+SC:Analytics.hs:prop_checkUnpassedInFunctions18	several	changed	=dash	=dash	=dash same =dash	
 SC:Analytics.hs:prop_checkUnpassedInFunctions4	one	unchanged	same	same		
 SC:Analytics.hs:prop_checkUnpassedInFunctions6	one	unchanged	same	same	same same same	files:glob:*
 SC:Analytics.hs:prop_checkUnpassedInFunctions9	one	changed	=dash	=dash	=dash same =dash	vars:read:b
-SC:Analytics.hs:prop_checkUnquotedExpansions3	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-SC:Analytics.hs:prop_checkUnquotedExpansions3a	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-SC:Analytics.hs:prop_checkUnquotedExpansions6	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+SC:Analytics.hs:prop_checkUnquotedExpansions3	several	changed	msg-own	msg-own	=bash msg-own msg-own	
+SC:Analytics.hs:prop_checkUnquotedExpansions3a	several	changed	same	same	same msg-own msg-own	
+SC:Analytics.hs:prop_checkUnquotedExpansions6	several	changed	same	same	msg-own msg-own msg-own	
 SC:Analytics.hs:prop_checkUnquotedExpansions8	several	unchanged	same	same	same same same	
 SC:Analytics.hs:prop_checkUnquotedN	one	changed	same	same	same same msg-own same same same same msg-own msg-own	vars:read:foo
 SC:Analytics.hs:prop_checkUnquotedN2	one	changed	same	same	same same msg-own same same same same msg-own msg-own	vars:read:cow
 SC:Analytics.hs:prop_checkUnquotedN4	one	changed	msg-own	msg-own	msg-own same msg-own msg-own msg-own same same msg-own msg-own	vars:read:cow
 SC:Analytics.hs:prop_checkUnquotedParameterExpansionPattern1	one	unchanged	same	same	same same same same same same same same same	vars:read:var vars:read:x
-SC:Analytics.hs:prop_checkUnquotedParameterExpansionPattern2	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	vars:read:var
+SC:Analytics.hs:prop_checkUnquotedParameterExpansionPattern2	several	changed	SHELLSPAWN	SHELLSPAWN	=dash same same =dash =dash same same same same	vars:read:var
 SC:Analytics.hs:prop_checkUnquotedParameterExpansionPattern4	one	unchanged	same	same	same same same same same same same same same	vars:read:var vars:read:x
 SC:Analytics.hs:prop_checkUnused22	one	unchanged	=dash	=dash		
 SC:Analytics.hs:prop_checkUnused5	several	unchanged	same	same	same same same same same same same same same	input:stdin:
 SC:Analytics.hs:prop_checkUnused7	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-SC:Analytics.hs:prop_checkUselessBang10	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-SC:Analytics.hs:prop_checkWhileReadPitfalls1	several	changed	=dash	=dash	msg-own same msg=dash msg-own msg-own same same msg=dash msg=dash	files:<:file
-SC:Analytics.hs:prop_checkWhileReadPitfalls10	several	changed	same	same	msg-own same =dash =dash =dash same same msg-own =dash	input:stdin: files:>:file
-SC:Analytics.hs:prop_checkWhileReadPitfalls12	one	changed	same	same	msg-own same msg-own	input:stdin:
-SC:Analytics.hs:prop_checkWhileReadPitfalls13	several	changed	same	same	msg-own same msg-own msg-own msg-own same same msg-own msg-own	input:stdin:
-SC:Analytics.hs:prop_checkWhileReadPitfalls14	several	changed	same	same	msg-own same msg-own msg-own msg-own same same msg-own msg-own	input:stdin:
-SC:Analytics.hs:prop_checkWhileReadPitfalls15	several	changed	same	same	msg-own same msg-own msg-own msg-own same same msg-own msg-own	input:stdin:
-SC:Analytics.hs:prop_checkWhileReadPitfalls4	several	changed	same	same	msg-own same msg-own msg-own msg-own same same msg-own msg-own	input:stdin:
-SC:Analytics.hs:prop_checkWhileReadPitfalls5	several	changed	same	same	msg-own same msg-own msg-own msg-own same same msg-own msg-own	input:stdin:
-SC:Analytics.hs:prop_checkWhileReadPitfalls6	several	changed	=dash	=dash	msg-own same msg=dash msg-own msg-own same same msg=dash msg=dash	files:<:foo
-SC:Analytics.hs:prop_checkWhileReadPitfalls7	several	changed	=dash	=dash	msg-own same msg=dash msg-own msg-own same same msg=dash msg=dash	files:<:file
-SC:Analytics.hs:prop_checkWhileReadPitfalls8	several	changed	=dash	=dash	msg-own same msg=dash msg-own msg-own same same msg=dash msg=dash	files:<:file
+SC:Analytics.hs:prop_checkUselessBang10	one	unchanged	same	same	same same same	
+SC:Analytics.hs:prop_checkWhileReadPitfalls1	several	changed	=dash	=dash	same same msg=dash same same same same msg=dash msg=dash	files:<:file
+SC:Analytics.hs:prop_checkWhileReadPitfalls10	several	changed	same	same	same same =dash =dash =dash same same same =dash	input:stdin: files:>:file
+SC:Analytics.hs:prop_checkWhileReadPitfalls12	one	unchanged	same	same	same same same	input:stdin:
+SC:Analytics.hs:prop_checkWhileReadPitfalls13	several	unchanged	same	same	same same same same same same same same same	input:stdin:
+SC:Analytics.hs:prop_checkWhileReadPitfalls14	several	changed	same	same	same same =bash same =bash same same same same	input:stdin:
+SC:Analytics.hs:prop_checkWhileReadPitfalls15	several	unchanged	same	same	same same same same same same same same same	input:stdin:
+SC:Analytics.hs:prop_checkWhileReadPitfalls4	several	unchanged	same	same	same same same same same same same same same	input:stdin:
+SC:Analytics.hs:prop_checkWhileReadPitfalls5	several	unchanged	same	same	same same same same same same same same same	input:stdin:
+SC:Analytics.hs:prop_checkWhileReadPitfalls6	several	changed	=dash	=dash	same same msg=dash same same same same msg=dash msg=dash	files:<:foo
+SC:Analytics.hs:prop_checkWhileReadPitfalls7	several	changed	=dash	=dash	same same msg=dash same same same same msg=dash msg=dash	files:<:file
+SC:Analytics.hs:prop_checkWhileReadPitfalls8	several	changed	=dash	=dash	same same msg=dash same same same same msg=dash msg=dash	files:<:file
 SC:Analytics.hs:prop_checkWhileReadPitfalls9	one	unchanged	same	same	same same same	input:stdin:
 SC:Analytics.hs:prop_subshellAssignmentCheck	several	unchanged	same	same	same same same	
 SC:Analytics.hs:prop_subshellAssignmentCheck15	several	unchanged	same	same	same same same	
 SC:Analytics.hs:prop_subshellAssignmentCheck2	one	changed	msg-own	msg-own	same same msg=dash	files:<:file
-SC:Analytics.hs:prop_subshellAssignmentCheck34	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+SC:Analytics.hs:prop_subshellAssignmentCheck34	several	unchanged	same	same	same same same	
 SC:Analytics.hs:prop_subshellAssignmentCheck5	several	unchanged	same	same	same same same	
 SC:Analytics.hs:prop_subshellAssignmentCheck9	one	unchanged	same	same	same same same	input:stdin:
 SC:Checks/Commands.hs:prop_checkAliasesExpandEarly1	one	unchanged	same	same	same same same	vars:read:PWD
@@ -881,17 +885,18 @@ SC:Checks/Commands.hs:prop_checkPrintfVar21	one	unchanged	neither	neither	neithe
 SC:Checks/Commands.hs:prop_checkPrintfVar23	one	unchanged	neither	neither	neither neither neither	
 SC:Checks/Commands.hs:prop_checkReadExpansions1	one	changed	=dash	=dash	=dash same =dash same =dash =dash =dash =dash same	input:stdin: vars:read:var
 SC:Checks/Commands.hs:prop_checkReadExpansions2	one	changed	=dash	=dash	=dash same =dash same =dash =dash =dash =dash same	input:stdin: vars:read:var
+SC:Checks/Commands.hs:prop_checkReadExpansions4	one	unchanged	neither	neither	neither neither neither neither neither neither neither neither neither	input:stdin: vars:read:delim
 SC:Checks/Commands.hs:prop_checkReadExpansions5	one	changed	=dash	=dash	=dash same =dash same =dash =dash =dash =dash same	input:stdin: vars:read:var
 SC:Checks/Commands.hs:prop_checkReadExpansions7	one	changed	=dash	=dash	=dash same same same same =dash same =dash same	input:stdin: args:arg:1
 SC:Checks/Commands.hs:prop_checkReadExpansions8	one	changed	=dash	=dash	=dash same =dash same =dash =dash =dash =dash same	input:stdin: vars:read:var
 SC:Checks/Commands.hs:prop_checkReturn3	one	changed	=bash	=bash	=bash msg-own msg-own	vars:read:var
 SC:Checks/Commands.hs:prop_checkReturn4	one	changed	=bash	=bash	=bash msg-own =dash msg-own =dash msg-own =dash =dash =dash	vars:read:a vars:read:b
 SC:Checks/Commands.hs:prop_checkSourceArgs2	one	unchanged	same	same	same same same	files:dot:script
-SC:Checks/Commands.hs:prop_checkTimeParameters1	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+SC:Checks/Commands.hs:prop_checkTimeParameters1	one	unchanged	same	same	same same same	
 SC:Checks/Commands.hs:prop_checkTimeParameters2	one	unchanged	=dash	=dash	=dash =dash =dash	
-SC:Checks/Commands.hs:prop_checkTimeParameters3	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-SC:Checks/Commands.hs:prop_checkTimeParameters4	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-SC:Checks/Commands.hs:prop_checkTimedCommand1	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+SC:Checks/Commands.hs:prop_checkTimeParameters3	one	unchanged	same	same	same same same	
+SC:Checks/Commands.hs:prop_checkTimeParameters4	one	unchanged	same	same	same same same	
+SC:Checks/Commands.hs:prop_checkTimedCommand1	one	unchanged	same	same	same same same	
 SC:Checks/Commands.hs:prop_checkTimedCommand3	one	unchanged	=dash	=dash	=dash =dash =dash	
 SC:Checks/Commands.hs:prop_checkTrapQuotes1	one	unchanged	same	same	same same same same same same same same same	vars:read:num
 SC:Checks/Commands.hs:prop_checkTrapQuotes1a	several	unchanged	same	same	same same same	
@@ -923,16 +928,16 @@ TL:common/$.md:16	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own
 TL:common/$.md:28	several	unchanged	same	same	same same same	
 TL:common/%.md:24	one	unchanged	=dash	=dash	=dash =dash =dash =dash =dash =dash =dash =dash =dash	files:glob:%?string
 TL:common/%.md:28	one	unchanged	=dash	=dash		
-TL:common/^.md:22	one	unchanged	msg-own	msg-own		
-TL:common/antibody.md:8	one	changed	=dash	=dash	=dash =dash =dash =dash =dash =dash msg-own msg-own msg-own =dash =dash =dash	tilde:tilde:~/.zsh_plugins.txt files:<:~/.zsh_plugins.txt tilde:tilde:~/.zsh_plugins.sh files:>:~/.zsh_plugins.sh
-TL:common/atuin.md:9	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+TL:common/^.md:22	one	unchanged	same	same		
+TL:common/antibody.md:8	one	changed	=dash	=dash	=dash =dash =dash =dash =dash =dash same same same =dash =dash =dash	tilde:tilde:~/.zsh_plugins.txt files:<:~/.zsh_plugins.txt tilde:tilde:~/.zsh_plugins.sh files:>:~/.zsh_plugins.sh
+TL:common/atuin.md:9	several	neither	same	same	msg-own msg-own neither	
 TL:common/bg.md:13	one	unchanged	=dash	=dash	=dash =dash =dash	
 TL:common/cd.md:16	one	changed	same	same	=dash same =bash	directory:cd:
 TL:common/command.md:16	one	unchanged	=dash	=dash		
 TL:common/crontab.md:32	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	files:glob:*/10 files:glob:*
-TL:common/cs-java.md:28	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+TL:common/cs-java.md:28	several	neither	same	same	msg-own msg-own neither	
 TL:common/dmd.md:20	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	files:glob:?
-TL:common/du.md:33	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	files:glob:.[^.]* files:glob:*
+TL:common/du.md:33	one	unchanged	=bash	=bash	=bash =bash =bash =bash =bash =bash =bash =bash =bash	files:glob:.[^.]* files:glob:*
 TL:common/env.md:8	one	unchanged	neither	neither		
 TL:common/expr.md:24	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	files:glob:*
 TL:common/fc.md:13	one	unchanged	=bash	=bash		
@@ -940,8 +945,8 @@ TL:common/fc.md:25	one	unchanged	=bash	=bash
 TL:common/fc.md:29	one	unchanged	=bash	=bash		
 TL:common/fc.md:9	one	unchanged	=bash	=bash		
 TL:common/fg.md:13	one	unchanged	=dash	=dash	=dash =dash =dash	
-TL:common/fisher.md:17	one	changed	msg-own	msg-own	msg-own msg-own =bash	tilde:tilde:~/.config/fish/fishfile
-TL:common/fuck.md:8	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+TL:common/fisher.md:17	one	changed	same	same	same same =bash	tilde:tilde:~/.config/fish/fishfile
+TL:common/fuck.md:8	several	neither	same	same	msg-own msg-own neither	
 TL:common/getopts.md:17	several	unchanged	same	same	same same same same same same same same same	args:arg:@
 TL:common/getopts.md:21	one	unchanged	same	same	same same same	args:arg:@
 TL:common/getopts.md:9	several	unchanged	same	same	same same same same same same same same same	args:arg:@
@@ -957,7 +962,7 @@ TL:common/glob.md:26	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-o
 TL:common/glob.md:30	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	files:glob:[!a-z]
 TL:common/greater-than.md:24	one	changed	=dash	=dash	same =dash =dash	files:>:path/to/file
 TL:common/greater-than.md:36	one	unchanged	=dash	=dash		
-TL:common/groff.md:24	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+TL:common/groff.md:24	several	neither	same	same	msg-own msg-own neither	
 TL:common/hash.md:12	one	unchanged	same	same		
 TL:common/hash.md:8	one	unchanged	same	same		
 TL:common/help.md:20	one	unchanged	neither	neither	neither neither neither	files:glob:[[
@@ -965,18 +970,18 @@ TL:common/history.md:24	one	unchanged	neither	neither
 TL:common/ifs.md:17	one	unchanged	same	same	same same same	input:stdin:
 TL:common/jobs.md:16	one	unchanged	same	same	same same same	
 TL:common/jobs.md:20	one	unchanged	same	same	same same same	
-TL:common/kerl.md:12	one	changed	=dash	=dash	same same =dash	files:dot:path/to/installation/activate
+TL:common/kerl.md:12	one	neither	=dash	=dash	same same neither	files:dot:path/to/installation/activate
 TL:common/kill.md:17	one	unchanged	=bash	=bash	=bash =bash =bash	
 TL:common/kill.md:21	one	unchanged	=bash	=bash	=bash =bash =bash	
 TL:common/kill.md:25	one	unchanged	=bash	=bash	=bash =bash =bash	
 TL:common/kill.md:29	one	unchanged	=bash	=bash	=bash =bash =bash	
 TL:common/kill.md:33	one	unchanged	=bash	=bash	=bash =bash =bash	
 TL:common/kill.md:9	one	unchanged	=bash	=bash	=bash =bash =bash	
-TL:common/kops.md:12	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.ssh/id_rsa.pub
-TL:common/kubectl-completion.md:16	one	changed	msg-own	msg-own	=dash =dash =dash =dash =dash =dash =dash =dash =dash msg-own =dash =dash	tilde:tilde:~/.bashrc files:>>:~/.bashrc
-TL:common/kubectl-completion.md:28	one	changed	=dash	=dash	=dash =dash =dash =dash =dash =dash =dash =dash =dash msg-own =dash =dash	tilde:tilde:~/.config/fish/completions/kubectl.fish files:>:~/.config/fish/completions/kubectl.fish
-TL:common/melt.md:12	one	changed	msg-own	msg-own	msg-own msg-own =bash	tilde:tilde:~/.ssh/id_ed25519
-TL:common/melt.md:8	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.ssh/id_ed25519
+TL:common/kops.md:12	one	changed	same	same	same same =bash	tilde:tilde:~/.ssh/id_rsa.pub
+TL:common/kubectl-completion.md:16	one	changed	same	same	=dash =dash =dash =dash =dash =dash =dash =dash =dash same =dash =dash	tilde:tilde:~/.bashrc files:>>:~/.bashrc
+TL:common/kubectl-completion.md:28	one	changed	=dash	=dash	=dash =dash =dash =dash =dash =dash =dash =dash =dash same =dash =dash	tilde:tilde:~/.config/fish/completions/kubectl.fish files:>:~/.config/fish/completions/kubectl.fish
+TL:common/melt.md:12	one	changed	same	same	same same =bash	tilde:tilde:~/.ssh/id_ed25519
+TL:common/melt.md:8	one	changed	same	same	same same =bash	tilde:tilde:~/.ssh/id_ed25519
 TL:common/mkfifo.md:12	one	changed	msg-own	msg-own	same msg-own msg-own	files:>:path/to/pipe
 TL:common/nix.md:11	several	neither	same	same	=dash =dash neither =dash =dash =dash =dash neither neither same =dash =dash	tilde:tilde:~/.config/nix tilde:tilde:~/.config/nix/nix.conf files:>:~/.config/nix/nix.conf
 TL:common/nohup.md:12	one	unchanged	same	same		
@@ -985,16 +990,16 @@ TL:common/nohup.md:20	one	changed	msg-own	msg-own	same msg-own msg-own	files:>:p
 TL:common/npm-completion.md:12	one	changed	same	same	=dash =dash =dash =dash =dash =dash =dash =dash =dash same =dash =dash	tilde:tilde:~/.bashrc files:>>:~/.bashrc
 TL:common/npm-completion.md:16	one	changed	same	same	=dash =dash =dash =dash =dash =dash =dash =dash =dash same =dash =dash	tilde:tilde:~/.zshrc files:>>:~/.zshrc
 TL:common/odpscmd-inst.md:24	one	unchanged	=bash	=bash	=bash =bash =bash	
-TL:common/oh-my-posh.md:12	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-TL:common/oh-my-posh.md:20	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-TL:common/picom.md:8	one	unchanged	msg-own	msg-own		
-TL:common/poetry.md:38	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-TL:common/ppmfade.md:12	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	args:arg:@
-TL:common/ppmfade.md:16	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	args:arg:@
-TL:common/ppmfade.md:20	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	args:arg:@
-TL:common/ppmfade.md:8	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	args:arg:@
+TL:common/oh-my-posh.md:12	several	neither	same	same	msg-own msg-own neither	
+TL:common/oh-my-posh.md:20	several	neither	same	same	msg-own msg-own neither	
+TL:common/picom.md:8	one	unchanged	same	same		
+TL:common/poetry.md:38	several	neither	same	same	msg-own msg-own neither	
+TL:common/ppmfade.md:12	one	changed	msg-own	msg-own	same same same	args:arg:@
+TL:common/ppmfade.md:16	one	changed	msg-own	msg-own	same same same	args:arg:@
+TL:common/ppmfade.md:20	one	changed	msg-own	msg-own	same same same	args:arg:@
+TL:common/ppmfade.md:8	one	changed	msg-own	msg-own	same same same	args:arg:@
 TL:common/printenv.md:8	one	unchanged	neither	neither		
-TL:common/progress.md:20	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+TL:common/progress.md:20	several	unchanged	SHELLSPAWN	SHELLSPAWN	SHELLSPAWN SHELLSPAWN SHELLSPAWN	
 TL:common/radare2.md:20	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	files:glob:radare2_command?
 TL:common/read.md:24	one	unchanged	same	same	same same same	input:stdin:
 TL:common/read.md:28	one	unchanged	same	same	same same same	input:stdin:
@@ -1002,53 +1007,53 @@ TL:common/read.md:8	one	unchanged	same	same	same same same	input:stdin:
 TL:common/regex.md:22	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	files:glob:a*
 TL:common/regex.md:34	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own msg-own	files:glob:[^a]
 TL:common/runit.md:12	one	unchanged	=bash	=bash	=bash =bash =bash	
-TL:common/scp.md:33	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.ssh/private_key
+TL:common/scp.md:33	one	changed	same	same	same same =bash	tilde:tilde:~/.ssh/private_key
 TL:common/shift.md:8	one	changed	=dash	=dash	same same same	args:arg:@
-TL:common/source.md:24	one	changed	=dash	=dash	same same =dash	files:dot:path/to/file
-TL:common/ssh-agent.md:10	several	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-TL:common/ssh-keygen.md:13	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.ssh/filename
-TL:common/ssh-keygen.md:25	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.ssh/filename
-TL:common/ssh-keygen.md:29	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.ssh/filename
-TL:common/ssh-keygen.md:33	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.ssh/OpenSSH_private_key
-TL:common/ssh-keygen.md:37	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.ssh/OpenSSH_private_key
-TL:common/ssh-keyscan.md:20	one	changed	=dash	=dash	=dash =dash =dash =dash =dash =dash =dash =dash =dash msg-own =dash =dash	tilde:tilde:~/.ssh/known_hosts files:>>:~/.ssh/known_hosts
-TL:common/starship-init.md:12	one	changed	msg-own	msg-own	=dash =dash =dash =dash =dash =dash =dash =dash =dash msg-own =dash =dash	tilde:tilde:~/.bashrc files:>>:~/.bashrc
-TL:common/starship-init.md:16	one	changed	msg-own	msg-own	=dash =dash =dash =dash =dash =dash =dash =dash =dash msg-own =dash =dash	tilde:tilde:~/.zshrc files:>>:~/.zshrc
+TL:common/source.md:24	one	neither	=dash	=dash	same same neither	files:dot:path/to/file
+TL:common/ssh-agent.md:10	several	neither	same	same	msg-own msg-own neither	
+TL:common/ssh-keygen.md:13	one	changed	same	same	same same =bash	tilde:tilde:~/.ssh/filename
+TL:common/ssh-keygen.md:25	one	changed	same	same	same same =bash	tilde:tilde:~/.ssh/filename
+TL:common/ssh-keygen.md:29	one	changed	same	same	same same =bash	tilde:tilde:~/.ssh/filename
+TL:common/ssh-keygen.md:33	one	changed	same	same	same same =bash	tilde:tilde:~/.ssh/OpenSSH_private_key
+TL:common/ssh-keygen.md:37	one	changed	same	same	same same =bash	tilde:tilde:~/.ssh/OpenSSH_private_key
+TL:common/ssh-keyscan.md:20	one	changed	=dash	=dash	=dash =dash =dash =dash =dash =dash =dash =dash =dash same =dash =dash	tilde:tilde:~/.ssh/known_hosts files:>>:~/.ssh/known_hosts
+TL:common/starship-init.md:12	one	changed	same	same	=dash =dash =dash =dash =dash =dash =dash =dash =dash same =dash =dash	tilde:tilde:~/.bashrc files:>>:~/.bashrc
+TL:common/starship-init.md:16	one	changed	same	same	=dash =dash =dash =dash =dash =dash =dash =dash =dash same =dash =dash	tilde:tilde:~/.zshrc files:>>:~/.zshrc
 TL:common/time.md:10	one	unchanged	=dash	=dash	=dash =dash =dash	
 TL:common/time.md:14	one	unchanged	=dash	=dash	=dash =dash =dash	
 TL:common/times.md:10	one	unchanged	neither	neither	neither neither neither	
-TL:common/tv.fzf.md:13	one	unchanged	msg-own	msg-own		
+TL:common/tv.fzf.md:13	one	unchanged	neither	neither		
 TL:common/type.md:10	one	unchanged	same	same		
 TL:common/ulimit.md:13	one	unchanged	same	same		
 TL:common/ulimit.md:17	one	unchanged	same	same		
-TL:common/ulimit.md:25	one	unchanged	msg-own	msg-own		
+TL:common/ulimit.md:25	one	unchanged	same	same		
 TL:common/umask.md:12	one	unchanged	same	same		
 TL:common/umask.md:8	one	unchanged	same	same		
-TL:common/venv.md:12	one	changed	=dash	=dash	same same =dash	files:dot:path/to/virtual_environment/bin/activate
+TL:common/venv.md:12	one	neither	=dash	=dash	same same neither	files:dot:path/to/virtual_environment/bin/activate
 TL:common/while.md:8	one	unchanged	same	same	same same same	input:stdin:
-TL:common/xargs.md:22	one	unchanged	msg-own	msg-own		
-TL:common/xxh.md:21	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.xxh
-TL:common/xxh.md:25	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.config/xxh/config.xxhc
+TL:common/xargs.md:22	one	unchanged	same	same		
+TL:common/xxh.md:21	one	changed	same	same	same same =bash	tilde:tilde:~/.xxh
+TL:common/xxh.md:25	one	changed	same	same	same same =bash	tilde:tilde:~/.config/xxh/config.xxhc
 TL:common/{.md:24	one	unchanged	same	same	same same same	vars:read:variable
 TL:common/~.md:8	one	changed	same	same	same =bash =bash	tilde:tilde:~
 TL:linux/arithmetic.md:12	one	unchanged	msg-own	msg-own		
-TL:linux/auto-cpufreq.md:8	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-TL:linux/btrfs-filesystem.md:32	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-TL:linux/conky.md:12	one	changed	msg-own	msg-own	=dash =dash =dash =dash =dash =dash =dash =dash =dash msg-own =dash =dash	tilde:tilde:~/.conkyrc files:>:~/.conkyrc
-TL:linux/gcrane-completion.md:33	one	changed	=dash	=dash	=dash =dash =dash =dash =dash =dash =dash =dash =dash msg-own =dash =dash	tilde:tilde:~/.config/fish/completions/gcrane.fish files:>:~/.config/fish/completions/gcrane.fish
+TL:linux/auto-cpufreq.md:8	one	unchanged	same	same	same same same	
+TL:linux/btrfs-filesystem.md:32	one	unchanged	same	same	same same same	
+TL:linux/conky.md:12	one	changed	same	same	=dash =dash =dash =dash =dash =dash =dash =dash =dash same =dash =dash	tilde:tilde:~/.conkyrc files:>:~/.conkyrc
+TL:linux/gcrane-completion.md:33	one	changed	=dash	=dash	=dash =dash =dash =dash =dash =dash =dash =dash =dash same =dash =dash	tilde:tilde:~/.config/fish/completions/gcrane.fish files:>:~/.config/fish/completions/gcrane.fish
 TL:linux/kill.md:17	one	unchanged	=bash	=bash	=bash =bash =bash	
 TL:linux/kill.md:33	one	unchanged	=bash	=bash	=bash =bash =bash	
 TL:linux/kill.md:37	one	unchanged	=bash	=bash	=bash =bash =bash	
-TL:linux/kwriteconfig5.md:24	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.config/kwinrc
-TL:linux/kwriteconfig5.md:28	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.config/kwinrc
-TL:linux/lsns.md:20	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
-TL:linux/mkswap.md:21	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
+TL:linux/kwriteconfig5.md:24	one	changed	same	same	same same =bash	tilde:tilde:~/.config/kwinrc
+TL:linux/kwriteconfig5.md:28	one	changed	same	same	same same =bash	tilde:tilde:~/.config/kwinrc
+TL:linux/lsns.md:20	one	unchanged	same	same	same same same	
+TL:linux/mkswap.md:21	one	unchanged	same	same	same same same	
 TL:linux/mopac.md:12	several	unchanged	timeout	timeout	timeout timeout timeout	files:>:test.mop
 TL:linux/pidof.md:21	several	changed	msg-own	msg-own	=bash =bash =bash	
 TL:linux/scrun.md:32	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	
 TL:linux/shutdown.md:17	one	unchanged	same	same		
 TL:linux/systemd-delta.md:16	one	unchanged	msg-own	msg-own		
-TL:linux/ttyplot.md:12	several	unchanged	msg-own	msg-own		
-TL:linux/ttyplot.md:8	several	unchanged	msg-own	msg-own		
-TL:linux/xrdb.md:12	one	unchanged	msg-own	msg-own	msg-own msg-own msg-own	tilde:tilde:~/.Xresources
-TL:linux/zenity.md:25	several	unchanged	=dash	msg-own		
+TL:linux/ttyplot.md:12	several	unchanged	same	same		
+TL:linux/ttyplot.md:8	several	unchanged	same	same		
+TL:linux/xrdb.md:12	one	changed	same	same	same same =bash	tilde:tilde:~/.Xresources
+TL:linux/zenity.md:25	several	unchanged	same	same		

@@ -1359,7 +1359,391 @@ class TestCase::UV {
       }
     }
     
+    # close_cb throws exception with [$uv_poll : ] captured
+    {
+      my $uv_loop = UV::Loop->new;
+      my $uv_poll = UV::Handle::Poll->new;
+      
+      my $fd1 = -1;
+      my $fd2 = -1;
+      Sys::Socket::Util->inet_socketpair(\$fd1, \$fd2, SOCKET_C->AF_INET, SOCKET_C->SOCK_STREAM, 0);
+      
+      Fn->defer([$fd1 : int, $fd2 : int] method : void () {
+        Sys::IO->close($fd1);
+        Sys::IO->close($fd2);
+      });
+      
+      $uv_loop->poll_init($uv_poll, $fd1);
+      
+      my $close_cb = [$uv_poll : ,] method : void ($handle : UV::Handle) {
+        die "[Test Output]close_cb error";
+      };
+      weaken $close_cb->{uv_poll};
+      
+      $uv_poll->close($close_cb);
+      
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+      
+      if ($uv_poll->close_cb) {
+        diag;
+        return 0;
+      }
+      
+      if ($uv_loop->alive) {
+        diag;
+        return 0;
+      }
+    }
+    
+    # Call close again while handle is already closing
+    {
+      my $uv_loop = UV::Loop->new;
+      my $uv_timer = UV::Handle::Timer->new;
+      $uv_loop->timer_init($uv_timer);
+      
+      $uv_timer->close;
+      $uv_timer->close;
+      
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+      
+      if ($uv_loop->alive) {
+        diag;
+        return 0;
+      }
+    }
+    
+    return 1;
+  }
+  
+  static method stop : int () {
+    
+    # Stop while handle is closing (after close, before run)
+    {
+      {
+        my $uv_loop = UV::Loop->new;
+        my $uv_idle = UV::Handle::Idle->new;
+        $uv_loop->idle_init($uv_idle);
+        $uv_idle->close;
+        $uv_idle->stop;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        
+        if ($uv_loop->alive) {
+          diag;
+          return 0;
+        }
+      }
+      
+      {
+        my $uv_loop = UV::Loop->new;
+        my $uv_timer = UV::Handle::Timer->new;
+        $uv_loop->timer_init($uv_timer);
+        $uv_timer->close;
+        $uv_timer->stop;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        
+        if ($uv_loop->alive) {
+          diag;
+          return 0;
+        }
+      }
+      
+      {
+        my $uv_loop = UV::Loop->new;
+        my $uv_signal = UV::Handle::Signal->new;
+        $uv_loop->signal_init($uv_signal);
+        $uv_signal->close;
+        $uv_signal->stop;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        
+        if ($uv_loop->alive) {
+          diag;
+          return 0;
+        }
+      }
+      
+      {
+        my $uv_loop = UV::Loop->new;
+        my $uv_fs_event = UV::Handle::FsEvent->new;
+        $uv_loop->fs_event_init($uv_fs_event);
+        $uv_fs_event->close;
+        $uv_fs_event->stop;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        
+        if ($uv_loop->alive) {
+          diag;
+          return 0;
+        }
+      }
+      
+      {
+        my $uv_loop = UV::Loop->new;
+        my $uv_poll = UV::Handle::Poll->new;
+        my $fd1 = -1;
+        my $fd2 = -1;
+        Sys::Socket::Util->inet_socketpair(\$fd1, \$fd2, SOCKET_C->AF_INET, SOCKET_C->SOCK_STREAM, 0);
+        Fn->defer([$fd1 : int, $fd2 : int] method : void () {
+          Sys::IO->close($fd1);
+          Sys::IO->close($fd2);
+        });
+        $uv_loop->poll_init($uv_poll, $fd1);
+        $uv_poll->close;
+        $uv_poll->stop;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        
+        if ($uv_loop->alive) {
+          diag;
+          return 0;
+        }
+      }
+      
+      {
+        my $uv_loop = UV::Loop->new;
+        my $uv_tcp = UV::Handle::TCP->new;
+        $uv_loop->tcp_init($uv_tcp);
+        $uv_tcp->close;
+        $uv_tcp->read_stop;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        
+        if ($uv_loop->alive) {
+          diag;
+          return 0;
+        }
+      }
+    }
+    
+    # Stop after handle is closed (after run completes)
+    {
+      {
+        my $uv_loop = UV::Loop->new;
+        my $uv_idle = UV::Handle::Idle->new;
+        $uv_loop->idle_init($uv_idle);
+        $uv_idle->close;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        $uv_idle->stop;
+      }
+      
+      {
+        my $uv_loop = UV::Loop->new;
+        my $uv_timer = UV::Handle::Timer->new;
+        $uv_loop->timer_init($uv_timer);
+        $uv_timer->close;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        $uv_timer->stop;
+      }
+      
+      {
+        my $uv_loop = UV::Loop->new;
+        my $uv_signal = UV::Handle::Signal->new;
+        $uv_loop->signal_init($uv_signal);
+        $uv_signal->close;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        $uv_signal->stop;
+      }
+      
+      {
+        my $uv_loop = UV::Loop->new;
+        my $uv_fs_event = UV::Handle::FsEvent->new;
+        $uv_loop->fs_event_init($uv_fs_event);
+        $uv_fs_event->close;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        $uv_fs_event->stop;
+      }
+      
+      {
+        my $uv_loop = UV::Loop->new;
+        my $uv_poll = UV::Handle::Poll->new;
+        my $fd1 = -1;
+        my $fd2 = -1;
+        Sys::Socket::Util->inet_socketpair(\$fd1, \$fd2, SOCKET_C->AF_INET, SOCKET_C->SOCK_STREAM, 0);
+        Fn->defer([$fd1 : int, $fd2 : int] method : void () {
+          Sys::IO->close($fd1);
+          Sys::IO->close($fd2);
+        });
+        $uv_loop->poll_init($uv_poll, $fd1);
+        $uv_poll->close;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        $uv_poll->stop;
+      }
+      
+      {
+        my $uv_loop = UV::Loop->new;
+        my $uv_tcp = UV::Handle::TCP->new;
+        $uv_loop->tcp_init($uv_tcp);
+        $uv_tcp->close;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        $uv_tcp->read_stop;
+      }
+    }
+    
     return 1;
   }
 
+  static method init_exception : int () {
+    
+    # idle_init
+    {
+      my $uv_loop = UV::Loop->new;
+      my $uv_idle = UV::Handle::Idle->new;
+      $uv_loop->idle_init($uv_idle);
+      
+      eval {
+        $uv_loop->idle_init($uv_idle);
+      };
+      unless ($@) {
+        $uv_idle->close_safe;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        return 0;
+      }
+      
+      $uv_idle->close_safe;
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+    }
+    
+    # timer_init
+    {
+      my $uv_loop = UV::Loop->new;
+      my $uv_timer = UV::Handle::Timer->new;
+      $uv_loop->timer_init($uv_timer);
+      
+      eval {
+        $uv_loop->timer_init($uv_timer);
+      };
+      unless ($@) {
+        $uv_timer->close_safe;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        return 0;
+      }
+      
+      $uv_timer->close_safe;
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+    }
+    
+    # async_init
+    {
+      my $uv_loop = UV::Loop->new;
+      my $uv_async = UV::Handle::Async->new;
+      my $cb = method : void ($uv_async_handle : UV::Handle::Async) {};
+      $uv_loop->async_init($uv_async, $cb);
+      
+      eval {
+        $uv_loop->async_init($uv_async, $cb);
+      };
+      unless ($@) {
+        $uv_async->close_safe;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        return 0;
+      }
+      
+      $uv_async->close_safe;
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+    }
+    
+    # poll_init
+    {
+      my $uv_loop = UV::Loop->new;
+      
+      my $fd1 = -1;
+      my $fd2 = -1;
+      Sys::Socket::Util->inet_socketpair(\$fd1, \$fd2, SOCKET_C->AF_INET, SOCKET_C->SOCK_STREAM, 0);
+      
+      Fn->defer([$fd1 : int, $fd2 : int] method : void () {
+        Sys::IO->close($fd1);
+        Sys::IO->close($fd2);
+      });
+      
+      my $uv_poll = UV::Handle::Poll->new;
+      $uv_loop->poll_init($uv_poll, $fd1);
+      
+      eval {
+        $uv_loop->poll_init($uv_poll, $fd1);
+      };
+      unless ($@) {
+        $uv_poll->close_safe;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        return 0;
+      }
+      
+      $uv_poll->close_safe;
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+    }
+    
+    # pipe_init
+    {
+      my $uv_loop = UV::Loop->new;
+      my $uv_pipe = UV::Handle::Pipe->new;
+      $uv_loop->pipe_init($uv_pipe, 0);
+      
+      eval {
+        $uv_loop->pipe_init($uv_pipe, 0);
+      };
+      unless ($@) {
+        $uv_pipe->close_safe;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        return 0;
+      }
+      
+      $uv_pipe->close_safe;
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+    }
+    
+    # signal_init
+    {
+      my $uv_loop = UV::Loop->new;
+      my $uv_signal = UV::Handle::Signal->new;
+      $uv_loop->signal_init($uv_signal);
+      
+      eval {
+        $uv_loop->signal_init($uv_signal);
+      };
+      unless ($@) {
+        $uv_signal->close_safe;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        return 0;
+      }
+      
+      $uv_signal->close_safe;
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+    }
+    
+    # fs_event_init
+    {
+      my $uv_loop = UV::Loop->new;
+      my $uv_fs_event = UV::Handle::FsEvent->new;
+      $uv_loop->fs_event_init($uv_fs_event);
+      
+      eval {
+        $uv_loop->fs_event_init($uv_fs_event);
+      };
+      unless ($@) {
+        $uv_fs_event->close_safe;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        return 0;
+      }
+      
+      $uv_fs_event->close_safe;
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+    }
+    
+    # tcp_init
+    {
+      my $uv_loop = UV::Loop->new;
+      my $uv_tcp = UV::Handle::TCP->new;
+      $uv_loop->tcp_init($uv_tcp);
+      
+      eval {
+        $uv_loop->tcp_init($uv_tcp);
+      };
+      unless ($@) {
+        $uv_tcp->close_safe;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        return 0;
+      }
+      
+      $uv_tcp->close_safe;
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+    }
+    
+    return 1;
+  }
+  
 }

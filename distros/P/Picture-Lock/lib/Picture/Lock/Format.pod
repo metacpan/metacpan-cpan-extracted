@@ -190,7 +190,8 @@ The length is not 307, or the header check does not match: damaged.
 =item 4
 
 A bit of the flags that has no meaning under L</The flags> is set, or bits 1
-and 2 both are: made by a later version.
+and 2 both are, or bit 7 is where they do not say one file: made by a later
+version.
 
 =item 5
 
@@ -218,7 +219,11 @@ accident is called damaged and is not taken for a wrong click.
     bits 1, 2    what is locked: 0 a directory, 1 one file, 2 bytes
     bit 3        the pictures are inside the file
     bits 4 to 6  how many pictures the file takes, less one
+    bit 7        the one file that is locked keeps its name
     the rest     0
+
+Bit 7 is set only where bits 1 and 2 say one file. A reader that meets it
+beside anything else says that the file was made by a later version.
 
 A directory locked with one picture that stays outside has flags of 0 or 1,
 and nothing but its contents follows its header. C<r>, C<n> and the offsets
@@ -503,8 +508,24 @@ the file's bytes: its permission bits as LE32, the time it was last modified
 in whole seconds as 8 bytes, low byte first, and the nanoseconds of that as
 LE32. The permission bits are 0 to 0777 and no other bit, as for a file in a
 tree, and the nanoseconds are under a thousand million. A file whose 16 bytes
-say otherwise, or are not all there, is refused. The name of the file is not
-kept.
+say otherwise, or are not all there, is refused.
+
+Where bit 7 of the flags is set, the name of the file stands between the 16
+bytes and the file's bytes:
+
+    16    the permission bits, the seconds and the nanoseconds, as above
+    2     LE16(n), the length of the name, 1 to 255
+    n     the name
+          the file's bytes
+
+The name is bytes, as a name in L</THE TREE> is. None of them is a zero byte
+or a C</>, and the name is neither C<.> nor C<..>. A file whose name says
+otherwise, or is not all there, is refused. The name is sealed with the
+file's bytes, so nothing outside the seal says what it is, and the flags say
+only that there is one.
+
+Where bit 7 is clear the file's bytes follow the 16, and no name is kept.
+Every file written before version 0.03 of this module is such a file.
 
 =head2 The stream inside
 
@@ -766,6 +787,9 @@ was asked for. Whoever has the file has the pictures and the candidates for
 every click on them, and what is left of the secret is which candidates, in
 which order.
 
+The flags say what is locked, and whether one file keeps its name. The name
+is inside the seal with the file.
+
 After its header a file shows its length and nothing more. What that tells is
 under L</What the length of a file tells>.
 
@@ -784,8 +808,9 @@ that meets another number says that the file was made by a later version and
 does nothing more with it.
 
 The format can also grow under the same number, as it grew to hold one file,
-bytes, several pictures and pictures inside: by a bit of the flags that had
-no meaning, and by bytes that are there only where such a bit is set. A
+bytes, several pictures, pictures inside and the name of one file: by a bit
+of the flags that had no meaning, and by bytes that are there only where such
+a bit is set. A
 reader that does not know the bit gives the same answer, a later version, and
 never takes such a file for something else.
 

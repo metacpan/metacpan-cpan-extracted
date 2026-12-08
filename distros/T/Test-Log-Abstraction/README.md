@@ -4,7 +4,7 @@ Test::Log::Abstraction - Capture log output in tests and assert on it
 
 ## Version
 
-0.002.2
+0.002.3
 
 ## Synopsis
 
@@ -1714,7 +1714,7 @@ return the text
 - **It accepts more than the real logger.**  The syslog names
 (`warning`, `err`, `crit`, `emerg`, `panic`, `informational`) are
 methods here, but not in [Log::Abstraction](https://metacpan.org/pod/Log%3A%3AAbstraction) (checked up to version
-0.41).  Code that calls them passes its tests, and then stops with an
+0.42).  Code that calls them passes its tests, and then stops with an
 error in production.
 A `strict` option, which allows only the
 real [Log::Abstraction](https://metacpan.org/pod/Log%3A%3AAbstraction) methods, would be safer.

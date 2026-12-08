@@ -1,5 +1,5 @@
 package Mojo::OAuth2::Tokens;
-$Mojo::OAuth2::Tokens::VERSION = '0.002';
+$Mojo::OAuth2::Tokens::VERSION = '0.003';
 use 5.020;
 use warnings;
 use experimental qw/signatures postderef lexical_subs/;
@@ -84,7 +84,7 @@ Mojo::OAuth2::Tokens - An OAuth2 token response
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 SYNOPSIS
 

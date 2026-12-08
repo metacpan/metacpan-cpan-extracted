@@ -125,7 +125,7 @@ ShellSpawn runs these builtins itself. The table gives the forms accepted when t
 | `history`, `fc`, `bind`, `help`, `compopt`, `logout`; `set -o history` (B2) | anything, unless the caller's option `interactive` is `reject` | |
 | `set -o vi`, `set -o emacs` (B2) | always (they do nothing in both shells) | |
 | `kill` (Q1) | as a program | an argument `-SIGNAME`, `-sig…`, or `SIGNAME` after `-s` or `-l`: both shells refuse the `SIG` prefix |
-| `[`, `test` (P5, R1, rule F) | every form: coreutils' `[` decides (by default since 0.10 run inside Perl, `Proc::ShellSpawn::Programs` after coreutils 9.4, IP1; with `PROC_SHELLSPAWN_INPROC=none` the program `/usr/bin/[`), except `s1 < s2` and `s1 > s2` alone (also after `!`), which the executor compares itself, by bytes, as both shells (rule F, since 0.05; POSIX 2024 has them: "collates before/after … in the current locale", the same in the C locale) | other forms with `<` or `>` between two operands (`[ a \< b -a c ]`), unless the caller's option `test_lt_gt` is set (then the program runs them, and fails) |
+| `[`, `test` (P5, R1, rule F) | every form: coreutils' `[` decides (by default since 0.10 run inside Perl, `Proc::ShellSpawn::Programs` after coreutils 9.4, IP1; with `PROC_SHELLSPAWN_INPROC=none` the program `/usr/bin/[`), except `s1 < s2` and `s1 > s2` alone (also after `!`), which the executor compares itself, by bytes, as both shells (rule F, since 0.05; POSIX 2024 has them: "collates before/after … in the current locale", the same in the C locale); since post-0.14 (D7, POSIX first) by the collation of the command's locale (`LC_ALL`, `LC_COLLATE`, `LANG` of its environment), with the function of the in-process `test` | other forms with `<` or `>` between two operands (`[ a \< b -a c ]`), unless the caller's option `test_lt_gt` is set (then the program runs them, and fails; since post-0.14 the `test` run inside Perl compares them as above) |
 
 Still left to sh (`X1`: rejected, so that the caller runs the snippet with `/bin/sh`): `chdir source let declare typeset shopt enable builtin caller dirs pushd popd disown mapfile readarray suspend compgen complete` (`compopt` is one of B2's, above).
 
@@ -192,11 +192,19 @@ Command  = { func => NAME, body => Command }                 # body: a group, su
          | { argv => [], redir => [Redir, ...] }               # redirections alone (D2)
          | { set => [...], redir => [Redir, ...] }           # settings with redirections (D2): redirect, then set
          | { argv => [Word, ...], ... }                       # argv->[0] may now be a Word with expansions
+         | { case => Word, in => [...], fall => [N, ...] }    # the items (from 0) that end in ';&' (D7)
 Redir    = [ fd, '<<', Word ]                                 # a here-document: the Word is the whole body
 Part     = [ '$', N ], [ '"$', N ]                            # N may also be 0-9 (10... when braced), # @ * $
          | [ '${', N, OP, Word ], [ '"${', ... ]              # OP also = := ? :? % %% # ##
          | [ "'", 'text' ]                                    # quoted text in the Word of an unquoted ${N:-w}
+         | [ "'", '' ]                                        # in a Word with "$@": an empty quoted piece (D7)
 ```
+
+- D7 (post-0.14, POSIX.1-2024 first; [X100](../pspawn-known-issues.md#my-x100)): `$'...'` (XCU 2.2.4) is quoted text, with its escapes
+  done, in the Word; it makes no Part of its own. `;&` (XCU 2.9.4.3) ends a `case` item whose list is followed by the next
+  item's list, without its patterns: such items are listed in `fall`. Both are refused by `Proc::ShellSubset` (dash 0.5.12
+  lacks them). In a Word with `"$@"` (or `"${@...}"`), an empty quoted piece (`''`, `""`) is the Part `["'", '']`, so that
+  `''"$@"` with no parameters gives one empty field (XCU 2.5.2), not none as `"$@"` does.
 
 - In a `%` or `#` Word, `['*', '…']` Parts are pattern text; Parts that are plain Perl strings are literal.
 - In the Word of an unquoted `${N:-w}`, Parts that are plain Perl strings are unquoted text (split with the rest of the expansion) and `["'", …]` Parts are quoted text (not split). `""` there gives `["'", '']`.
@@ -233,11 +241,12 @@ Part     = [ '$', N ], [ '"$', N ]                            # N may also be 0-
   - `shift` past the end, `export`/`unset`/`local` of a bad name from an expansion, `local` outside a function reached through a dynamic name, and an assignment to a readonly variable stop the shell with status 2;
   - `${x:?w}` stops with 2;
   - `cd` with `HOME` unset: before 0.04 it stayed and succeeded, as dash; since 0.04 it is an error, `cd: HOME not set`, status 1, as bash (N4, rule E);
+  - `cd` with more than one operand, written in the text or made by an expansion: `cd: too many arguments`, status 1, as bash (rule E's `cdargs`; known issue [X54](../pspawn-known-issues.md#my-x54)); since post-0.14 a setting (R3, 2026-12-03: POSIX leaves it to the application, XBD 12.1): `PROC_SHELLSPAWN_CD_EXTRA_OPERANDS`, or `$Proc::ShellSpawn::CD_EXTRA_OPERANDS` at run time, is `error` (the default, as above) or `ignore` (the first operand, as dash; everything else as with that one alone: options, `cd -`, the messages); POSIX: either conforms, as `cd`'s synopsis allows one operand and binds the application (XBD 12.1);
   - `command -v` of an unknown name gives 127;
   - `getopts` with grouped options sets `OPTIND` as dash does.
 - `eval` and `.` parse with `Proc::ShellSubset::Large::parse`; `.` searches only `PATH` for a name without `/`.
 - `$$` (F9) is the Perl process's ID when the snippet started, also in subshells; `kill … $$` is taken by the shell itself (its trap, or the status of a death by that signal).
-- `command -v` prints the name for `echo printf test [ kill true false pwd`, as both shells do, although they run as programs (all but `kill` inside Perl by default, IP1: since 0.10, `pwd` since 0.11).
+- `command -v` prints the name for `echo printf test [ kill true false pwd`, as both shells do, although they run as programs (all but `kill` inside Perl by default, IP1: since 0.10, `pwd` since 0.11). Since post-0.14 (D7, POSIX first: XCU command -v, "Executable utilities ... that are found using the PATH variable ... shall be written as absolute pathnames") it prints the absolute pathname that `PATH` gives for `echo printf test [ true false pwd`, and their name only where `PATH` has none; `kill`, intrinsic (XCU 1.7), and the builtins: the name.
 - Patterns never match `.` or `..` (rule E, category harm, as bash; also from expansions).
 - **3A** (the user, 2026-11-03; since 0.05): POSIX's order of lookup. A special builtin comes first (no function may take its name), then a function, then the other builtins and the commands run as programs. `command NAME` skips the function; it also reaches the regular builtins that ShellSpawn runs (`cd`, `read`, `getopts`, `umask`, `wait`, `jobs`, `fg`, `bg`, `hash`, `type`, `ulimit`), with their checks done at run time; `command -p` still takes only programs. No function may be named `alias` or `unalias` (their calls must be known at parse time, B1).
 - **Rule-E choices of 0.05** ([`large-subset-logical.md`](large-subset-logical.md)):

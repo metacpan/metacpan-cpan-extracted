@@ -26,6 +26,11 @@ sub _probe_sentencepiece {
 }
 
 my ($cflags, $libs, $using_system) = _probe_sentencepiece();
+if ($using_system && $libs !~ /-labsl_status\b/ && system('pkg-config', '--exists', 'absl_status') == 0) {
+    my $absl_libs = `pkg-config --libs absl_status`;
+    chomp $absl_libs if defined $absl_libs;
+    $libs .= ' ' . $absl_libs if $? == 0 && length($absl_libs);
+}
 my $guess    = ExtUtils::CppGuess->new();
 my %cpp_opts = $guess->makemaker_options();
 $cpp_opts{CCFLAGS} = ($cpp_opts{CCFLAGS} // '') . ' -std=c++17';

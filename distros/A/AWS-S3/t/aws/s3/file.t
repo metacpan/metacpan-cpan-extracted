@@ -42,7 +42,7 @@ use_ok('AWS::S3::Request::SetFileContents');
 
 monkey_patch_module();
 
-my $path = '/path/to/';
+my $path = $leading_slashes ? '/path/to/' : 'path/to/';
 my $key  = $ENV{AWS_TEST_KEY} // "my+image.jpg";
 
 isa_ok(

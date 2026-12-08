@@ -119,11 +119,40 @@ utime 1_700_000_000, 1_700_000_000, "$dir/notes.txt";
         'lock FILE makes FILE.plock, says it holds one file, and says to keep the picture');
     is(names($dir) =~ /\bnotes\.txt\b/ ? 'there' : 'gone', 'there', 'the file is left where it was');
     is(ran(undef, 'verify', $locked, @one), "0|$locked: sound. one file, " . length($notes) . " bytes\n|", 'verify says it is sound, and what it holds');
-    is(ran(undef, 'list', $locked, @one), "0|f 0640 " . length($notes) . " 2023-11-14T22:13:20Z .\n|", 'list is one line: a file, its mode, its size, its time, and no name');
-    like(ran(undef, 'info', $locked), qr/\A0\|version    1\nholds      one file\nmemory     8192\n.*^pictures   1\ninside     no\nradius     13\nclicks     5\n/ms, 'info says it holds one file');
-    is(ran(undef, 'unlock', $locked, @one), "3||piclock: $dir/notes.txt is there already\n", 'status 3: unlock takes the .plock off, and that name is taken');
+    is(ran(undef, 'list', $locked, @one), "0|f 0640 " . length($notes) . " 2023-11-14T22:13:20Z notes.txt\n|", 'list is one line: a file, its mode, its size, its time, and the name it kept');
+    like(ran(undef, 'info', $locked), qr/\A0\|version    1\nholds      one file\nname       kept\nmemory     8192\n.*^pictures   1\ninside     no\nradius     13\nclicks     5\n/ms, 'info says it holds one file, and that the file keeps its name');
+    is(ran(undef, 'unlock', $locked, @one), "3||piclock: $dir/notes.txt is there already\n", 'status 3: unlock makes the file under its own name beside the locked file, and that name is taken');
     is(ran(undef, 'unlock', $locked, '--to', "$dir/back.txt", @one), "0|$dir/back.txt: one file, " . length($notes) . " bytes\n|", 'unlock --to makes the file under another name');
     is(slurped("$dir/back.txt"), $notes, 'which holds what was locked');
+
+    # A locked file by any name gives its file back under the name it was
+    # locked with: beside itself, or in the directory --to names.
+    mkdir "$dir/away" or die "cannot make $dir/away: $!";
+    written("$dir/away/vault", slurped($locked));
+    is(ran(undef, 'unlock', "$dir/away/vault", @one), "0|$dir/away/notes.txt: one file, " . length($notes) . " bytes\n|",
+        'unlock of a locked file by another name, with no .plock, makes the file under its own name beside it');
+    is(join(' ', (slurped("$dir/away/notes.txt") eq $notes ? 'whole' : 'not whole'), sprintf('%04o', (stat "$dir/away/notes.txt")[2] & 07777), (stat "$dir/away/notes.txt")[9]),
+        'whole 0640 1700000000', 'with its bytes, its mode and its time');
+    is(names("$dir/away"), 'notes.txt vault', 'and nothing else is left there');
+    is(ran(undef, 'unlock', "$dir/away/vault", @one), "3||piclock: $dir/away/notes.txt is there already\n", 'status 3: a second time, that name is taken');
+    mkdir "$dir/into" or die "cannot make $dir/into: $!";
+    is(ran(undef, 'unlock', $locked, '--to', "$dir/into", @one), "0|$dir/into/notes.txt: one file, " . length($notes) . " bytes\n|",
+        'unlock --to a directory that is there makes the file in it, under its own name');
+    is(slurped("$dir/into/notes.txt"), $notes, 'which holds what was locked');
+    is(ran(undef, 'unlock', $locked, '--to', "$dir/into", @one), "3||piclock: $dir/into/notes.txt is there already\n", 'status 3: and not a second time');
+    is(ran(undef, 'unlock', $locked, '--to', "$dir/into", '--image', $harbour, '--clicks', colons(reverse @five)), "1||piclock: cannot unlock\n", 'status 1: the clicks in another order');
+    is(names("$dir/into"), 'notes.txt', 'and nothing is made for them');
+
+    # A file that was locked before a file kept its name has none, and is
+    # unlocked as it always was.
+    written("$dir/old.plock", slurped('t/data/locked-file.piclock'));
+    like(ran(undef, 'info', "$dir/old.plock"), qr/\A0\|version    1\nholds      one file\nname       not kept\n/, 'info says of a file locked with no name that none is kept');
+    is(ran(undef, 'list', "$dir/old.plock", @one), "0|f 0640 1431 2023-11-14T22:13:25Z .\n|", 'list has it by no name');
+    is(ran(undef, 'unlock', "$dir/old.plock", '--to', "$dir/into", @one), "3||piclock: $dir/into is there already\n", 'status 3: a directory that is there is a name that is taken, for it');
+    is(ran(undef, 'unlock', "$dir/old.plock", @one), "0|$dir/old: one file, 1431 bytes\n|", 'and unlock takes the .plock off its name');
+    written("$dir/old-by-another-name", slurped('t/data/locked-file.piclock'));
+    is(ran(undef, 'unlock', "$dir/old-by-another-name", @one), "4||piclock: $dir/old-by-another-name does not end in .plock: say which directory with --to\n",
+        'status 4: with no .plock to take off, it has to be told where to go');
     is(join(' ', sprintf('%04o', (stat "$dir/back.txt")[2] & 07777), (stat "$dir/back.txt")[9]), '0640 1700000000', 'with its mode and its time');
     is(ran(undef, 'unlock', $locked, '--to', '-', @one), "3||piclock: $locked holds one file, and only bytes go to standard output: say where it goes with --to\n",
         'status 3: a file is not written to standard output');

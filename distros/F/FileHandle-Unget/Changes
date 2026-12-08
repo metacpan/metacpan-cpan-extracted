@@ -1,0 +1,180 @@
+Revision history for FileHandle-Unget
+
+0.1701  2026-12-06
+  - Add a release workflow that uploads to CPAN after the maintainer
+    approves it, then creates a GitHub release
+  - Shorten the README's dependency notes, and keep the copyright year only
+    in the README
+
+0.1700  2026-12-06
+  - Fix minimum perl version
+  - Switch the build from Module::Install to plain ExtUtils::MakeMaker
+  - Report bugs on GitHub Issues instead of RT
+  - Move the POD and Perl::Critic checks to author tests in xt/author, and drop
+    the compile test, so users no longer need Test::Compile to install
+  - Add GitHub Actions CI for Linux (perl 5.8 to latest), macOS and Windows
+  - Require perl 5.8.1, the oldest version modern CPAN tools support
+  - Use a plain version string, which every toolchain can parse
+  - Enable warnings in the module, and silence only the expected "untie
+    attempted" warning instead of turning off all warnings around untie
+  - Declare package variables with "our" instead of "use vars"
+  - Drop the File::Slurper test dependency; the tests now need only core modules
+  - Rename CHANGES to Changes in the standard format, with an author test to
+    keep it that way
+  - Convert the README to Markdown (README.md) and refresh it: current
+    install instructions, GitHub links, and remove a security note that did
+    not apply to this module
+
+0.1634  2018-07-12
+  - Fix Makefile.PL warning
+  - Fix deleting of inc during release process
+  - Better fix for AutomatedTester warning
+
+0.1633  2018-07-09
+  - Updating META.yml
+
+0.1632  2018-07-08
+  - Switch to File::Slurper
+
+0.1631  2018-07-07
+  - Trying once again to fix the compile test on windows
+
+0.1630  2018-07-07
+  - Check in standard tests, including one that skips the compile check on Windows
+  - Add missing URI::Escape dependency
+
+0.1629  2018-07-03
+  - Add standard tests
+  - Fix compatibility issue with newer versions of perl, which remove "." from
+    @INC. https://rt.cpan.org/Ticket/Display.html?id=121434
+
+0.1628  2015-05-02
+  - Prevent CPAN from indexing private-lib
+
+0.1627  2015-04-20
+  - Clarify licensing terms
+  - Move verbose testing to a private module, and implement it in a way that
+    doesn't require editing the Makefile after it is generated.
+  - Require File::Slurp instead of including it, to avoid potential problems 
+    like this: 
+    http://www.cpantesters.org/cpan/report/86a0145a-e52b-11e4-a1d1-8536eb4f9f07 
+  - Fix tests so that they don't prematurely delete the temp file
+    See for example:
+    http://www.cpantesters.org/cpan/report/3adcb600-6bf9-1014-8336-f8616735162a
+  - Fix tests on Windows.
+    http://www.cpantesters.org/cpan/report/482c4765-af8d-1014-8ca5-91062b825c07
+
+0.1626  2015-04-12
+  - Enable verbose testing for CPAN-testers
+  - Consolidate issue tracking at rt.cpan.org
+
+0.1625  2015-04-04
+  - Modify the memory leak test to check for <= 0 bytes. I'm not sure how this
+    scenario happens, but test failures like this indicate that it can:
+    http://www.cpantesters.org/cpan/report/bdd0e36c-d0dd-11e4-954f-5702e0bfc7aa
+  - Attempt to fix loss of lines when $/ is undef. Thanks to Nigel Horne for the
+    automated testing that found the failure.
+    http://www.cpantesters.org/cpan/report/60452d60-d3cc-11e4-b60b-c2157e3e1735
+
+0.1624  2015-03-22
+  - Moved code to github
+  - Added POD test
+  - Improve testability of binmode_bug.t, stdin_tell_bug.t
+  - Implement a potential fix for test failures where FileHandle::getline()
+    seems to be reading a single line even though $/ is undef. Unfortunately I
+    can't reproduce this failure, so I'll submit and check the CPAN Testers
+    reports.
+  - Use "local $/" instead of reassigning global $/. Perhaps this is somehow
+    related to the test failures above?
+  - Improve documentation for input_record_separator()
+
+0.1623  2009-08-09
+  - Fixed a bug where files with binary data would sometimes cause an
+    unitialized value warning at line 394 as well as incorrect behavior. (Thanks
+    to Bill Nugent <whn@lopi.com> for the bug report and initial patch.)
+  - Removed unused ExtUtils::MakeMaker::bytes, which doesn't exist anymore
+    anyway. (Thanks to Slaven Rezić <srezic@cpan.org> for the bug report.)
+
+0.1622  2008-07-16
+  - Updated to the latest version of Module::Install
+  - Removed auto-install for better compatibility with CPAN and others
+  - Moved hosting to Google Code
+
+0.1621  2005-02-06
+  - Improved compatibility with versions of Perl older than 5.6.0, by replacing
+    "use bytes" with "use ExtUtils::MakeMaker::bytes". (Thanks to
+    <nothingmuch@woobling.org> for the bug report.)
+  - Fixed test case error reporting for tests that fail to fork. (Thanks to
+    <corion-cpansmoker@corion.net> for the test failure report.)
+  - Fixed unexpected success of binmode_bug.t test on Windows 2000. (Thanks to
+    Max Maischein <corion@corion.net> for the bug report.)
+  - Fixed a bug in stdin_tell_bug.t. (Thanks to Max Maischein
+    <corion@corion.net> for the bug report.)
+
+0.1620  2004-12-21
+  - Fixed version numbers, which were incompatible with some modules. (Thanks to
+    Tassilo von Parseval <tassilo.von.parseval@rwth-aachen.de> for the bug
+    report)
+  - Switched to Test::More for better test reporting
+  - Removed the use of the "English" module to work around a bug that exists in
+    some versions of Perl. See
+    http://groups.google.com/groups?th=e3483b06a956030e for more info. (Thanks
+    to Jim Longino <jlongino@jaguar1.usouthal.edu> for the bug report.)
+
+0.16.1  2004-09-16
+  - Added missing inc/ dependency
+
+0.16.0  2004-09-15
+  - Fixed stdin_tell_bug.t so that it's more platform-dependent. (Martin Thurn
+    <martin.thurn@ngc.com> reports that Solaris 2.8 returns 0 instead of -1).
+  - Added filehandle-specific input_record_separator capability (Feature
+    suggestion by David Muir Sharnoff <muir@idiom.com>)
+  - Changed Makefile.PL to use Module::Install
+
+0.15  2004-09-02
+  - Switched from WeakRef to Scalar::Util, which is included in recent versions
+    of Perl. (Thanks to Joey Hess <joey@kitenet.net> for the suggestion and
+    patch.)
+  - Fixed a bug involving pipes and tell(), where tell() would cause following
+    operations to fail. (Thanks to Karol Szafranski <szafrans@imb-jena.de> for
+    the bug report.)
+  - Added new_from_fd support (Thanks to Karol Szafranski <szafrans@imb-jena.de>
+    for the bug report.)
+  - Fixed a bug in which <$fh> would always behave as if called in a list
+    context after the first such call.
+
+0.14  2004-02-09
+  - Fixed an incompatibility with perl 5.6.1 and Data::Dumper. (Thanks to Jason
+    Brunette <jbrunette@users.sourceforge.net> for the bug report and patch.)
+  - Fixed a bug in the seek.t test case which would cause failure on Windows
+    (Thanks to rurban@x-ray.at for the bug report.)
+  - Fixed a memory leak. (Thanks to Jason Brunette
+    <jbrunette@users.sourceforge.net> for taking the time to not only file the
+    bug report, but also do a lot of work to track down the cause.) For now I'm
+    using WeakRef to deal with circular references. If anyone can tell me how to
+    get rid of them entirely I'd be grateful. See the discussion here:
+    https://sourceforge.net/tracker/index.php?func=detail&aid=892742&group_id=93038&atid=602891
+
+0.13  2003-12-30
+  - Added detection for a case in which a Perl bug will be exercised on Windows.
+    Also added a test case (binmode_bug.t) to demonstrate it. See the BUGS
+    section of the documentation.
+  - Added a couple new test cases.
+
+0.12  2003-12-29
+  - Changed the filehandle detection scheme so that filehandles created using
+    Symbol::gensym would be detected correctly. (Thanks to Tassilo von Parseval
+    <tassilo.parseval@post.rwth-aachen.de> for finding the bug)
+  - Fixed a bug in getline and getlines which would cause the routines to not
+    return undef at the end of the file. (Thanks to Tassilo von Parseval
+    <tassilo.parseval@post.rwth-aachen.de> for finding the bug)
+  - Fixed a potential bug in seek which would cause the module to not intercept
+    the seek call following a previous seek call with an invalid whence
+    parameter.
+
+0.11  2003-10-22
+  - Fixed uninitialized value warnings
+  - Create SourceForge project
+
+0.10  2003-10-22
+  - Initial version

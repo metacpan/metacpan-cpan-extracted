@@ -55,7 +55,7 @@ for my $picture (@pictures) {
 
     my $got = answered($bytes);
     is(ref $got, 'HASH', "$name is read, and the answer is a hash") or next;
-    is(join(' ', sort keys %$got), 'format height rgba width', "$name: of its kind, its two sides and its pixels");
+    is(join(' ', sort keys %$got), 'format height meta rgba width', "$name: of its kind, its two sides and its pixels");
     is($got->{format}, $picture->{kind}, "$name is a $picture->{kind}");
     is("$got->{width} by $got->{height}", "$picture->{wide} by $picture->{high}", "$name is as wide and as high as it is");
     is(length $got->{rgba}, $count * 4, "$name has four bytes a pixel");

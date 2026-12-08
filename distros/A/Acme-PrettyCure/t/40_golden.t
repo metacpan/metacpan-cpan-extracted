@@ -27,6 +27,15 @@ delete $golden->{is_precure_invalid}{error};
 # The images moved on the official site, so the URLs are new ones (t/50_data.t checks them).
 delete $_->{image_url} for values $now->{girl}->%*, values $golden->{girl}->%*;
 
+# The series and the teams added after 1.0.0 (HappinessCharge and on, #9) are not in the record: what
+# 1.0.0 had is compared, and the new ones are left out.
+my %old = map  { $_ => 1 } $golden->{all_series}->@*;
+my @new = grep { !$old{$_} } $now->{all_series}->@*;
+delete $now->{$_}->@{@new} for qw(team transform);
+for my $key (qw(tv_series all_series)) {
+    $now->{$key} = [ grep { $old{$_} } $now->{$key}->@* ];
+}
+
 for my $key (sort keys %$golden) {
     is($now->{$key}, $golden->{$key}, $key);
 }

@@ -4,47 +4,18 @@ package Proc::Spawner;
 # children are connected to, and what to do when one ends, is the business of the caller
 # (Proc::Spawner::Graph, the companion module, keeps that as a graph).
 #
-#   start(PATH, ARGV, ENVP, FDS, %opt)  a pid, or undef with $!; with pidfd => 1 in list context, the pid
-#        and a pidfd.  FDS: { CHILD_FD => PARENT_FD, or [PATH, FLAGS, MODE] opened in the child, or undef
-#        for closed }; an fd not listed is inherited as it is (if it is not close-on-exec).
-#        %opt: every setting posix_spawn has (glibc 2.39), and umask, unsupported:
-#          chdir => DIR, fchdir => FD          the child's current directory (FD: the parent's fd), set
-#                                              before the fds, so FDS paths are relative to it
-#          sigdefault => [SIGNALS]             back to the default action in the child (names or numbers)
-#          sigmask => [SIGNALS]                blocked in the child; default: none
-#          pgroup => PGID                      its process group (0: a new one, led by the child)
-#          setsid => 1                         a new session
-#          tcsetpgrp => FD                     its group becomes the terminal's foreground, through FD as
-#                                              the child has it
-#          resetids => 1, sched => [POLICY, PRIORITY], cgroup => FD (a cgroup v2 directory)
-#          search => 1                         look PATH up in the PATH of the parent's %ENV (posix_spawnp)
-#          pidfd => 1                          also a pidfd (pidfd_spawn)
-#          umask => N                          posix_spawn has none: set in Perl just around the call, so
-#                                              bullet-proof only in non-threaded execution (the umask is the
-#                                              whole process's)
-#          sigignore => [SIGNALS]              ignored in the child
-#          rlimit => { NAME => SOFT | [SOFT, HARD] }   the child's resource limits (NOFILE, CORE, ...; a number
-#                                              or 'unlimited'; undef: as ours)
-#          nice => INCREMENT                   as nice(1)
-#                                              posix_spawn has none of these three: they are set right around
-#                                              the call, in C, and put back (M1, post-0.08); one that could not
-#                                              be put back is unsupported (spawn's POD)
-#          unsupported => { OPTION => 'drop' | 'fail' }   passed on to spawn
-#          on_exit => CODE                     gets the wait status; undef if other code collected it
-#                                              first (finding C2)
-#   spawn(FILE, ARGV, ENVP, ACTIONS, ATTR, UNSUPPORTED)  the raw call, see the POD at the end.  Meant to
-#        have one interface on POSIX and on Windows: it wraps the XSUB __posix_spawn (on Windows: win_spawn.h's
-#        posix_spawn on CreateProcessW) and does what that lacks around the call (%MISSING, below).  UNSUPPORTED
-#        (optional): { OPTION => 'drop' | 'fail' }, what a port lacking an option (Windows) does with it;
-#        options not listed there take %UNSUPPORTED's value, and '*' there covers the rest.  It applies here
-#        too, to the posix_spawn extensions this build's libc lacks (chdir, fchdir, closefrom, tcsetpgrp,
-#        pidfd, cgroup; Makefile.PL compiles a call to each): 'fail' fails with ENOTSUP.  EXPERIMENTAL
-#   on_read(FD, N, CODE), on_write(FD, BYTES, CODE), defer(CODE, ARGS), poll(), wait_until(CODE), loop()
-#        the one event loop, Proc::Spawner::Loop (W5, post-0.10: one interface on POSIX and on Windows), under its
-#        old names; loop() is the loop object (read, write, child, after, pipe, ...: its POD).  The rules
-#        (decisions R1, D1-D3 of the page "Child Exit Wake-up"): every callback runs from the queue, one at a time,
-#        never inside a signal or inside another callback; a callback never waits; SIGCHLD is ours only while
-#        wait_until runs.  Background: the document perl-signals-findings.md.
+# The interface is described in the POD at the end, and only there: start (its arguments, the table of fds, every
+# option), spawn (the raw call: file actions, attributes, UNSUPPORTED), actions, reaped, and the loop's functions.  A new
+# option or function gets its entry there (t/pod.t checks the options).  Notes for the code only:
+#   start      on_exit gets undef for a status that other code collected first (finding C2).  rlimit, sigignore and
+#              nice, which posix_spawn has not, are set right around the call, in C, and put back (M1, post-0.08).
+#   spawn      meant to have one interface on POSIX and on Windows: it wraps the XSUB __posix_spawn (on Windows:
+#              win_spawn.h's posix_spawn on CreateProcessW) and does what that lacks around the call (%MISSING, below).
+#   the loop   Proc::Spawner::Loop (W5, post-0.10: one interface on POSIX and on Windows), under its old names on_read,
+#              on_write, defer, poll, wait_until; loop() is the loop object.  The rules (decisions R1, D1-D3 of the
+#              page "Child Exit Wake-up"): every callback runs from the queue, one at a time, never inside a signal or
+#              inside another callback; a callback never waits; SIGCHLD is ours only while wait_until runs.
+#              Background: the document perl-signals-findings.md.
 #
 # Process-wide state flipped for a while, so bullet-proof only in non-threaded execution: the umask,
 # around start's call (umask => N); the SIGCHLD action, while wait_until runs (D3).  Between waits a
@@ -54,7 +25,7 @@ use strict; use warnings;
 use POSIX (); use File::Spec ();
 use Fcntl qw(F_SETFD FD_CLOEXEC F_GETFL F_SETFL O_NONBLOCK);
 use Config;
-our $VERSION = '0.14';
+our $VERSION = '0.16';
 require XSLoader; XSLoader::load(__PACKAGE__, $VERSION);   # __posix_spawn, fpe_at_exec, chld_to_fd, chld_restore
 our %UNSUPPORTED = ('*' => 'fail');   # the defaults for spawn's UNSUPPORTED (EXPERIMENTAL: '*' => 'fail')
 
@@ -149,7 +120,10 @@ sub spawn {   # the raw call: the primitive (__posix_spawn, or __spawn_nowait), 
   # steps (JH5 b, post-0.12): the arguments checked, Windows' settings mapped, what is not supported refused or dropped, the
   # file actions sorted into those done here and those left to the primitive, then the call with the changes around it
   my ($file, $argv, $envp, $acts, $attr, $uns) = @_;
-  return __posix_spawn(@_) if spawn_args(@_);
+  if (spawn_args(@_)) {   # X116: in scalar context the pid (the XSUB's list gave its last value there, the pidfd)
+    my @r = __posix_spawn(@_); return @r if wantarray;
+    POSIX::close($r[1]) if defined $r[1];   # (a pidfd nobody takes: closed, not leaked)
+    return $r[0] }
   my %m = %MISSING;   # (a copy: below, an fd action of a missing kind in this call makes the other fd actions missing too)
   my %at = %{$attr // {}}; my @acts = @$acts;
   my $refuse = sub {   # an unsupported setting: true (and $! = ENOTSUP) to fail, false to drop it
@@ -198,7 +172,9 @@ sub spawn {   # the raw call: the primitive (__posix_spawn, or __spawn_nowait), 
   $err = $@ =~ /^Proc::Spawner: errno (\d+)/ ? $1 : ($! + 0 || POSIX::EINVAL()) unless $ok;
   $_->() for @undo;
   die $died if $died;
-  $! = $err; $ok && @r or return; wantarray ? @r : $r[0] }   # (scalar context: the pid, as the XSUB gives it)
+  $! = $err; $ok && @r or return; return @r if wantarray;
+  POSIX::close($r[1]) if defined $r[1];   # (X116: scalar context: the pid; a pidfd nobody takes is closed)
+  $r[0] }
 
 sub spawn_args {   # spawn, step 1: true where __posix_spawn is to be called as it is (nothing to do around it, or arguments
   # it rejects with its own errors); in the fallback, where there is no __posix_spawn, its errors are raised here
@@ -464,11 +440,13 @@ sub start {
   my ($pid, $pidfd) = spawn($path, $argv, $envp, \@a, \%attr, $o{unsupported});
   { local $!; umask $um if defined $o{umask} }
   my $how = join ', ', map "$$_[0] " . join('->', @$_[1 .. $#$_]), @a;
-  $pid or return tr_("spawn failed: @$argv: $!"), undef;
+  unless ($pid) { my $e = $!; tr_("spawn failed: @$argv: $!"); $! = $e; return }   # (X113: nothing in list context)
   tr_("spawn $pid: $path [@$argv]", @a ? "; $how" : '');
   my $cb = $o{on_exit};   # (Windows: the kept process handle is released once the status is taken, post-0.08)
   loop()->child($pid, sub { reaped($pid); $cb->(@_) if $cb });
-  $o{pidfd} && wantarray ? ($pid, $pidfd) : $pid }
+  return ($pid, $pidfd) if $o{pidfd} && wantarray;
+  POSIX::close($pidfd) if defined $pidfd;   # (X116: asked for in scalar context: closed, not leaked)
+  $pid }
 
 # ------------------------------------------------------------------ the loop: Proc::Spawner::Loop under its old names
 sub reaped {   # after waiting for a child of spawn: on Windows the kept process handle is released (post-0.08); else nothing.
@@ -489,217 +467,872 @@ __END__
 
 =head1 NAME
 
-Proc::Spawner - start children with posix_spawn(3) and run the one event loop (EXPERIMENTAL)
+Proc::Spawner - start child processes with posix_spawn(3) and wait for them in one event loop (EXPERIMENTAL)
 
 =head1 SYNOPSIS
 
-  my $pid = Proc::Spawner::start('/bin/ls', ['ls', '-l'], undef, { 1 => fileno $w, 3 => undef },
-                                 chdir => '/tmp', sigdefault => ['PIPE'], on_exit => sub { ... });
-  Proc::Spawner::wait_until(sub { $done });
+  use Proc::Spawner;
 
-  # the raw call, without the loop:
-  my $pid = Proc::Spawner::spawn('ls', ['ls', '-l'], undef,
-                              [[dup2 => fileno($w), 1], [close => 3], [chdir => '/tmp']],
-                              {search => 1, sigdefault => [POSIX::SIGPIPE()]})
-    // die "spawn: $!";
+  # Start "ls -l" in /tmp, its standard output going into a pipe, and wait for it.
+  pipe my $r, my $w or die "pipe: $!";
+  my $status;
+  my $pid = Proc::Spawner::start('/bin/ls', ['ls', '-l'], undef,
+                                 { 1 => fileno $w },          # the child's fd 1 is the pipe
+                                 chdir => '/tmp',
+                                 on_exit => sub { $status = shift })
+    // die "ls: $!";
+  close $w;
+  my $listing = do { local $/; <$r> };
+  Proc::Spawner::wait_until(sub { defined $status });
+  print "ls ended with exit status ", $status >> 8, "\n";
+
+  # The raw call: the same child, without the loop.
+  pipe $r, $w or die "pipe: $!";
+  $pid = Proc::Spawner::spawn('ls', ['ls', '-l'], undef,
+                              [[chdir => '/tmp'], [dup2 => fileno($w), 1]],
+                              { search => 1 })
+    // die "ls: $!";
+  close $w;
+  $listing = do { local $/; <$r> };
+  waitpid $pid, 0;
+  Proc::Spawner::reaped($pid);
 
 =head1 DESCRIPTION
 
-The comments at the top of the module describe C<start>.  The loop is
-L<Proc::Spawner::Loop> (since post-0.10); C<on_read>, C<on_write>, C<defer>,
-C<poll> and C<wait_until> here are its old names, and C<loop()> is the loop.
+Proc::Spawner starts programs as child processes without C<fork>.  It calls
+posix_spawn(3) and gives access to every setting which that call has: the
+child's open files, its directory, its signals, its process group and
+session, its scheduling.  It adds a few settings which posix_spawn lacks:
+resource limits, ignored signals, the nice value and the umask.  Where the
+system's C library lacks a setting, the module makes it another way or says
+that it cannot (L</SETTINGS THAT posix_spawn LACKS>).  On Windows the same
+interface is built on C<CreateProcessW>.
 
-C<spawn(FILE, \@ARGV, \@ENV_OR_UNDEF, \@ACTIONS, \%ATTR, \%UNSUPPORTED)>
-(here an alias of the XSUB C<__posix_spawn>) calls
-C<posix_spawn> (or C<posix_spawnp> with C<< search => 1 >>; C<pidfd_spawn> or
-C<pidfd_spawnp> with C<< pidfd => 1 >>) and returns the pid (and with
-C<pidfd>, the pidfd too), or the empty list with C<$!> set.  C<\@ENV> is a
-list of C<"NAME=value"> strings; undef passes C<environ>.
+There are two ways to start a child.  A program may use both; each child is
+started by one of them:
 
-Actions, applied in the child in order: C<[dup2 =E<gt> FROM, TO]>,
-C<[close =E<gt> FD]>, C<[open =E<gt> FD, PATH, FLAGS, MODE]>,
-C<[chdir =E<gt> DIR]>, C<[fchdir =E<gt> FD]>, C<[closefrom =E<gt> FD]>,
-C<[tcsetpgrp =E<gt> FD]> (the last four are glibc extensions).
+=over 4
 
-Attributes: C<search>; C<pidfd>; C<sigdefault =E<gt> [SIGNUMS]> (reset to
-the default action in the child); C<sigmask =E<gt> [SIGNUMS]> (the child's
-signal mask, C<[]> for an empty one); C<pgroup =E<gt> PGID> (0: a new group
-led by the child); C<setsid>; C<resetids>; C<sched =E<gt> [POLICY,
-PRIORITY]>; C<cgroup =E<gt> FD>.
+=item *
 
-Attributes posix_spawn has no option for (EXPERIMENTAL, post-0.08):
-C<sigignore =E<gt> [SIGNUMS]> (ignored in the child); C<rlimit =E<gt>
-[[RESOURCE, SOFT, HARD], ...]> (RESOURCE a number, see C<__rlimits()> for
-the names; SOFT or HARD undef: as ours; C<'unlimited'>); C<nice =E<gt>
-INCREMENT>.  The XSUB sets them in this process right around the call, in C,
-with every signal blocked, and puts them back right after.  One that could
-not be put back is unsupported (C<\%UNSUPPORTED> below): a hard limit lower
-than ours without C<CAP_SYS_RESOURCE>; a higher nice value unless
-C<CAP_SYS_NICE> or C<RLIMIT_NICE> allows lowering it back; a CPU limit this
-process has used up; ignoring C<SIGCHLD>.  A signal both ignored and set to
-the default fails with C<EINVAL>.  On Windows C<sigignore> is unsupported
-but for C<PIPE> (no SIGPIPE there) and C<INT> in a new process group (Ctrl-C
-is off there), which need nothing.
+L</spawn> is the raw call.  It takes the file actions and the attributes in
+the form in which posix_spawn has them, starts the child and returns its
+process ID.  Waiting for the child is left to the caller.
 
-On Windows (post-0.09, decision W4) two settings of Windows' own, exact:
-C<< win_priority => 'idle' | 'below_normal' | 'normal' | 'above_normal' |
-'high' | 'realtime' >> (the child's priority class) and C<< win_job =>
-{ ProcessMemoryLimit => BYTES, JobMemoryLimit => BYTES,
-PerProcessUserTimeLimit => TICKS, PerJobUserTimeLimit => TICKS,
-ActiveProcessLimit => N } >> (limits of a job of the child's own, by
-Windows' names and units: committed memory, user time in 100-ns ticks;
-with C<kill_with_parent> on, nested in its job, which needs Windows 8).
-C<nice> and C<rlimit> are mapped to them, approximately: C<nice> from this
-process's class to a class as Cygwin maps nice values (12 and up C<idle>,
-4 to 11 C<below_normal>, -4 to 3 C<normal>, -5 to -12 C<above_normal>, -13
-and below C<high>, never C<realtime>; a class's own nice value: 16, 8, 0,
--8, -16, -20); C<rlimit> C<AS> and C<DATA> to
-C<ProcessMemoryLimit>, C<CPU> to C<PerProcessUserTimeLimit>, C<NPROC> to
-C<ActiveProcessLimit> (the soft value if set, else the hard one: Windows has
-one limit, and ends the child at it); the other resources have no
-counterpart and are unsupported.  Where both are given, C<win_priority> and
-C<win_job> win.  Elsewhere C<win_job> is unsupported, and C<win_priority>
-(post-0.12) is mapped to C<nice>: the increment from this process's nice
-value to the class's (above), so C<< win_priority => 'idle' >> from nice 0
-is C<< nice => 16 >>, with C<nice>'s limits; C<nice>, if given, wins; an
-unknown class fails with C<EINVAL>.
+=item *
 
-Without posix_spawn (F<Makefile.PL> found none, or
-C<PROC_SPAWNER_MISSING=posix_spawn>), C<spawn> forks and execs, in C, with
-nothing in between, and does every other setting around the call; then
-C<setsid>, C<< pgroup => 0 >>, C<tcsetpgrp>, C<sched> and C<cgroup> are
-unsupported.  Where there is no fork either (Windows with posix_spawn
-masked, OS/2, VMS), the redirections are delegated to L<Run> 0.07, whose
-C<start> applies them around Perl's own C<system { FILE } 1, ARGV>; the
-arguments go to Perl as they are (on Windows Perl's command line does not
-yet quote them as the child parses them back); the child sees fds 0-2 only
-there; at most 64 children at once (C<$Proc::Spawner::PRIMITIVE> says which
-primitive is used).
-
-C<%Proc::Spawner::WINDOWS> (Windows only, EXPERIMENTAL) says how every
-child is started there; it is read at each call, so C<local> changes it for
-one call:
-
-=over
-
-=item C<< new_group => 'auto' >> (the default since post-0.12)
-
-Whether the child is in a process group of its own, where Windows turns
-Ctrl-C off.  C<'auto'>: only a child that would have SIGINT ignored on POSIX
-(C<sigignore> has C<INT>, or C<$SIG{INT}> is C<'IGNORE'> here and
-C<sigdefault> does not have C<INT>; so L<Proc::ShellSpawn>'s background
-jobs, not its foreground commands); C<1>: every child (the default until
-0.12); C<0>: none.  C<< pgroup => 0 >> gives a child a group of its own as
-well.  A child in this process's group gets a Ctrl-C at the console itself,
-as a POSIX child in the foreground process group gets SIGINT, and handles it
-or dies of it; one in a group of its own does not (unless it turns Ctrl-C
-back on for itself, as F<perl.exe> does by its source).  Perl's own spawn
-does the same: C<system LIST>'s child stays in Perl's group, C<system 1,
-...>'s gets one of its own.
-
-=item C<< kill_with_parent => 0 >> (default off since post-0.12)
-
-On: the child is in a job object whose only handle is this process's, and
-Windows ends everything in the job (the child, and whatever it starts) when
-this process ends, however it ends: nothing started here outlives this
-process, and the children end by C<TerminateProcess>, with no chance to
-clean up (also right after a Ctrl-C they got themselves).  Off (as Perl's
-own spawn, which makes no job, and as on POSIX): a child still running when
-this process ends keeps running.
-
-=item C<< new_console => 1 >> (default on)
-
-A child with none of fds 0-2 gets a console of its own, as with Perl's own
-spawn; off: it shares this process's, with no standard handles.
+L</start> is the convenient call.  It takes a table of the files that the
+child is to have open, takes signals and resources by name, and hands the
+child to the event loop, which calls the caller's C<on_exit> when the child
+has ended.
 
 =back
 
-Through Perl's own spawn (C<$Proc::Spawner::PRIMITIVE> C<system1>) none of
-them applies: Perl's own choices hold there (every child in a group of its
-own, no job).
+The event loop is L<Proc::Spawner::Loop>.  There is one loop per process; it
+waits for ended children, reads and writes without blocking, and runs
+timers.  The functions under L</The event loop> below are shortcuts to it.
+L<Proc::Spawner::Graph> builds on this module: it keeps the pipes and files
+that several children share, and closes each when its last user is gone.
+L<Proc::ShellSpawn> builds on the graph, and runs shell command strings.
 
-What the defaults cost, on Windows (none of it tried with a real Ctrl-C:
-under Wine it was checked that each child gets the process group it should,
-as Windows records it, and that a child outlives its parent):
+Nothing is exported: call the functions by their full names.  The module is
+EXPERIMENTAL: its interface may still change.  A function or variable that
+this page does not describe is internal.
 
-=over
+The module has a part in C, so building it needs a C compiler; it needs
+Perl 5.20 or later.  What it was tested on: L</LIMITATIONS>.
+
+=head1 FUNCTIONS
+
+=head2 start
+
+  my $pid           = Proc::Spawner::start($path, \@argv, \@env, \%fds, %options);
+  my ($pid, $pidfd) = Proc::Spawner::start($path, \@argv, \@env, \%fds, pidfd => 1, %options);
+
+Starts the program in the file C<$path> as a child process, and returns the
+child's process ID.
+
+If the child cannot be started, C<start> returns C<undef> (in list context
+the empty list) and sets C<$!>.  That is the case when the file does not
+exist or cannot be executed (the error of C<exec> comes back to the caller),
+when a file of C<\%fds> cannot be opened, and when a setting is refused:
+C<ENOTSUP> for one that this system cannot make, C<EINVAL> for settings that
+contradict each other (a signal both ignored and set to its default).
+C<start> dies for an argument of the wrong kind, and for the name of a signal
+or of a resource that it does not know.
+
+=over 4
+
+=item C<$path>
+
+The program's file.  It is taken as it is; with the option C<< search => 1 >>
+a name without a slash is looked up in C<PATH>.
+
+=item C<\@argv>
+
+The arguments that the program sees, its own name (C<argv[0]>) first.
+
+=item C<\@env>
+
+The child's environment, as a list of C<"NAME=value"> strings; C<undef>
+gives the child this process's environment, as C<%ENV> has it at that
+moment.
+
+=item C<\%fds>
+
+The files that the child has open.  Each key is a file descriptor number
+(fd) of the child; its value says what that fd is:
+
+=over 4
+
+=item a number
+
+This process's fd of that number: the child's fd is a duplicate of it.  It
+must be the number, not a handle: C<fileno $handle>.
+
+=item C<[PATH, FLAGS, MODE]>
+
+An array reference: a file that is opened in the child, as open(2) would
+open it.  FLAGS are the C<O_...> constants of L<Fcntl>, as in
+C<< { 0 => ['/dev/null', O_RDONLY] } >>.  MODE gives the permissions of a file
+which the open creates; it may be left out, and is then C<0666>.  A relative
+PATH starts at the child's directory (the option C<chdir>).
+
+=item C<undef>
+
+The fd is closed in the child.
+
+=back
+
+A descriptor of this process which the table does not name as a key is
+inherited by the child as it is, unless it has the close-on-exec flag.  That
+holds for a descriptor that is only the source of another, too: in
+C<< { 1 => 7 } >> the child's fd 1 is a duplicate of fd 7, and the child has fd 7
+itself only if fd 7 lacks the flag.  Perl sets the flag on every file it
+opens above fd 2 (see C<$^F> in L<perlvar>), so by default a child has fds 0,
+1 and 2 of this process and what the table names.  An fd named as its own
+source (C<< { 5 => 5 } >>) is passed on even if it has the flag.  The table may
+exchange descriptors (C<< { 1 => 2, 2 => 1 } >>): C<start> works out the order
+of the steps.
+
+=back
+
+The options.  A signal is given by its name without C<SIG> (C<'PIPE'>) or
+by its number; a name that Perl does not know makes C<start> die.  An option
+whose name is not in this list is ignored, without a message.
+
+=over 4
+
+=item C<< on_exit => CODE >>
+
+C<< CODE->($status) >> is called, once, when the child has ended.  C<$status> is the
+child's wait status, as C<$?> after C<waitpid>: the exit code is
+C<<< $status >> 8 >>>, and C<$status & 127> is the signal that ended the
+child, if one did.  It is C<undef> if other code took the status before the
+loop could (a C<wait> elsewhere in the program, or C<$SIG{CHLD}> set to
+C<'IGNORE'>); so test it with C<defined> before taking it apart.  The
+callback is called by the event loop, so only while
+L<wait_until|/The event loop> or L<poll|/The event loop> runs.  The loop asks
+for exactly the children it was given; it never waits for "any child", so it
+takes no status from the program's other children.
+
+With or without C<on_exit>, the child is handed to the loop, which waits for
+it the next time it runs; so no ended child stays behind as a zombie once
+the loop has run.  A child that ends before the loop runs is not lost: its
+status is taken when the loop next runs.  A program that never runs the loop
+gets no callback, and leaves its ended children as zombies until it exits.
+To stop a child, send it a signal with Perl's C<kill>; C<on_exit> then
+reports its end as any other.
+
+=item C<< chdir => DIR >>, C<< fchdir => FD >>
+
+The child's current directory: a path, or an fd of this process that is
+open on a directory.  It is set before the files of C<\%fds> are opened.
+
+=item C<< sigdefault => [SIGNALS] >>
+
+Signals whose action is set back to the default in the child.  (A signal
+that this process catches with a handler is set back by C<exec> anyway; this
+option is for the signals that this process ignores.)
+
+=item C<< sigignore => [SIGNALS] >>
+
+Signals that the child ignores.
+
+=item C<< sigmask => [SIGNALS] >>
+
+The signals that are blocked in the child.  C<start> always sets the mask:
+without this option the child starts with no signal blocked, whatever this
+process blocks.
+
+=item C<< pgroup => PGID >>
+
+The child's process group: C<0> puts it into a new group of its own, another
+number into the existing group of that ID.
+
+=item C<< setsid => 1 >>
+
+The child starts a new session.
+
+=item C<< tcsetpgrp => FD >>
+
+The child's process group becomes the foreground group of the terminal that
+is open on FD.  FD is a descriptor of the child, as C<\%fds> arranges them.
+
+=item C<< resetids => 1 >>
+
+The child's effective user and group IDs are set to its real ones.
+
+=item C<< sched => [POLICY, PRIORITY] >>
+
+The child's scheduling policy and priority, as numbers, as
+sched_setscheduler(2) takes them.
+
+=item C<< cgroup => FD >>
+
+The child is put into the cgroup (version 2) whose directory is open on FD.
+
+=item C<< search => 1 >>
+
+A C<$path> without a slash is looked up in this process's C<PATH>
+(C<posix_spawnp>).
+
+=item C<< pidfd => 1 >>
+
+In list context C<start> also returns a pidfd of the child (Linux): a
+descriptor number, which the caller closes when it is done with it
+(C<POSIX::close>).  The loop does not use it.  In scalar context no pidfd is
+kept.
+
+=item C<< umask => N >>
+
+The child's file mode creation mask, a number (C<< umask => 022 >>); it also
+holds for the files of C<\%fds> that the child creates.  posix_spawn has no
+such setting:
+C<start> sets this process's mask just before the call and puts it back
+right after (see L</LIMITATIONS>).
+
+=item C<< rlimit => { NAME => SOFT, NAME => [SOFT, HARD], ... } >>
+
+The child's resource limits.  NAME is a resource as getrlimit(2) names it,
+with or without C<RLIMIT_> (C<'NOFILE'>, C<'RLIMIT_CORE'>), or its number;
+C<__rlimits()>, below, lists the names.  A limit is a number, or
+C<'unlimited'> (also written C<'infinity'>); C<undef> keeps this process's
+value; with a single limit, the soft one, the hard limit stays as it is.  A
+name that the system does not have, and a limit that is none of these, make
+C<start> die.  A hard limit below this process's own is refused unless the
+process has the privilege to raise it again
+(L</Settings that posix_spawn has no option for>): the limit is set in this
+process for a moment, and must be put back.
+
+=item C<< nice => INCREMENT >>
+
+Added to the nice value that the child inherits from this process, as
+nice(1) does.
+
+=item C<< win_priority => CLASS >>, C<< win_job => { LIMIT => VALUE, ... } >>
+
+Windows' own settings; see L</WINDOWS>.
+
+=item C<< unsupported => { SETTING => 'drop' | 'fail', ... } >>
+
+What to do with a setting that this system cannot make; see L</Unsupported
+settings: drop or fail>.
+
+=back
+
+How C<rlimit>, C<sigignore> and C<nice> are made, and when they fail:
+L</Settings that posix_spawn has no option for>.
+
+=head2 spawn
+
+  my $pid           = Proc::Spawner::spawn($file, \@argv, \@env, \@actions, \%attr, \%unsupported);
+  my ($pid, $pidfd) = Proc::Spawner::spawn($file, \@argv, \@env, \@actions, { pidfd => 1 });
+
+One call of posix_spawn.  It returns the child's process ID; with the
+attribute C<pidfd>, in list context, also a pidfd (in scalar context no
+pidfd is kept).  If the child cannot be
+started it returns the empty list (C<undef> in scalar context) and sets
+C<$!>.  An argument of the wrong kind (C<\@actions> that is no array
+reference, say) makes it die with a message that starts with
+C<Proc::Spawner::spawn:>.
+
+C<$file>, C<\@argv> and C<\@env> are as for L</start>.  C<\%unsupported>
+may be left out; C<\%attr> must be given (C<{}> for no attribute).
+
+After C<spawn> the caller waits for the child itself (C<waitpid>), and then
+calls L</reaped>.
+
+B<File actions.>  C<\@actions> is a list of array references.  The child
+carries them out in the order given, before the program starts.  (For a
+table of descriptors, L</actions> works out an order that is right.)
+
+=over 4
+
+=item C<< [dup2 => FROM, TO] >>
+
+The child's fd TO becomes a duplicate of its fd FROM.  With FROM equal to TO
+the fd stays, and its close-on-exec flag is cleared.
+
+=item C<< [close => FD] >>
+
+The child's fd FD is closed.
+
+=item C<< [open => FD, PATH, FLAGS, MODE] >>
+
+The file PATH is opened as fd FD.  MODE may be left out (C<0666>).
+
+=item C<< [chdir => DIR] >>, C<< [fchdir => FD] >>
+
+The child changes its directory: to the path DIR, or to the directory that
+is open on its fd FD.
+
+=item C<< [closefrom => FD] >>
+
+Every fd from FD up is closed.
+
+=item C<< [tcsetpgrp => FD] >>
+
+The child's process group becomes the foreground group of the terminal that
+is open on its fd FD.
+
+=back
+
+C<chdir> and C<fchdir> came into the standard with POSIX.1-2024; C<closefrom>
+and C<tcsetpgrp> are extensions of the GNU C library.
+
+B<Attributes.>  The keys of C<\%attr>.  They are the options of L</start>
+of the same names, with three differences: a signal is given by its number
+only (C<%Proc::Spawner::SIGNUM> has the numbers); C<rlimit> has another form;
+and without C<sigmask> the child's signal mask is not set.
+
+=over 4
+
+=item C<search>, C<pidfd>, C<setsid>, C<resetids>, C<< pgroup => PGID >>,
+C<< sched => [POLICY, PRIORITY] >>, C<< cgroup => FD >>, C<< nice => INCREMENT >>,
+C<win_priority>, C<win_job>
+
+As for L</start>.
+
+=item C<< sigdefault => [NUMBERS] >>, C<< sigignore => [NUMBERS] >>
+
+As for L</start>, by signal numbers.  A signal in both lists makes C<spawn>
+fail: it returns nothing, with C<$!> set to C<EINVAL>.
+
+=item C<< sigmask => [NUMBERS] >>
+
+The signals blocked in the child; C<[]> for none.  Without this attribute
+the child inherits this process's mask.
+
+=item C<< rlimit => [[RESOURCE, SOFT, HARD], ...] >>
+
+RESOURCE is the resource's number (a value of C<__rlimits()>); SOFT and
+HARD are numbers, C<'unlimited'>, or C<undef> for this process's value.
+
+=back
+
+=head2 actions
+
+  my @actions = Proc::Spawner::actions(\%fds);
+
+The file actions, for L</spawn>, that give a child the open files which
+C<\%fds> describes.  C<\%fds> is the table that L</start> takes; C<start>
+calls this function.  The list has a C<dup2> for each descriptor that the
+table takes from this process, an C<open> for each file, and a C<close> for
+each C<undef>.  A descriptor that is both a source and a target of the table
+is first copied to a spare number above all those named, which is closed at
+the end.
+
+=head2 reaped
+
+  Proc::Spawner::reaped($pid);
+
+Tells the module that the caller has waited for the child C<$pid> of
+L</spawn>.  On Windows this releases the process handle that the module
+kept in order to read the exit code; elsewhere it does nothing.  For the
+children of L</start> the loop calls it.
+
+=head2 __rlimits
+
+  my %number = Proc::Spawner::__rlimits();   # (NOFILE => 7, CORE => 4, ...)
+
+The resources that this system has, each name (without C<RLIMIT_>) with its
+number.  Despite the two underscores of its name, it is part of the
+interface.  Where the system has no resource limits the function is not
+defined (C<defined &Proc::Spawner::__rlimits> tells).
+
+=head2 The event loop
+
+These functions call the process's one loop, L<Proc::Spawner::Loop>, whose
+page describes them in full.
+
+=over 4
+
+=item C<loop()>
+
+The loop object.
+
+=item C<wait_until(CODE)>, C<wait_until(CODE, TIMEOUT)>
+
+Runs the loop until C<< CODE->() >> returns true, and then returns true.  With
+TIMEOUT it runs for at most that many seconds, and returns false if the time
+ran out first.  C<< CODE->() >> is called before each step of the loop.  This is
+where the callbacks run (C<on_exit> and those of the functions below).  It
+must not be called from a callback: there it dies.  It also dies when there
+is nothing left that could make C<< CODE->() >> true: no callback queued, no
+child, read, write or timer waited for.  (Both are Perl exceptions, with
+messages that start with C<Proc::Spawner:>.)
+
+=item C<poll()>
+
+Runs the callbacks that are ready now, without waiting.  It does nothing
+when it is called from a callback or inside C<wait_until>.
+
+=item C<defer(CODE, ARGS)>
+
+Queues the call C<< CODE->(ARGS) >>: it runs when the loop next runs, after the
+calls that were queued before it.
+
+=item C<on_read(FD, MAX, CODE)>
+
+One read of at most MAX bytes from FD (a number or a handle), when there is
+something to read: C<< CODE->($bytes) >>; C<< CODE->(undef) >> at end of file;
+C<< CODE->(undef, $errno) >> on an error.  To read more, call it again.  It is
+the loop's C<read>.
+
+=item C<on_write(FD, BYTES, CODE, CHUNK)>
+
+Writes all of BYTES to FD as the reader takes them, then calls
+C<< CODE->() >>; if a write fails (the reader is gone), the rest is dropped and
+C<< CODE->($errno) >> is called.  For that the process must ignore or catch
+SIGPIPE: with its default action that signal ends the process, as at any
+write into a pipe which nobody reads.  A handle given as FD is made
+non-blocking, and stays so; a number is left as it is.  It is the loop's
+C<write>; CHUNK, which may be left out, is that method's option C<chunk>,
+the most bytes for one write.
+
+=back
+
+=head1 SETTINGS THAT posix_spawn LACKS
+
+=head2 Settings that posix_spawn has no option for
+
+C<sigignore>, C<rlimit> and C<nice> are EXPERIMENTAL.  posix_spawn cannot
+make them in the child.  The module makes them in this process just before
+the call, in C, with every signal blocked, and puts them back right after;
+the child inherits them.
+
+One that could not be put back afterwards, or that would harm this process
+meanwhile, is not made, and counts as unsupported (next section).  These are:
+a hard limit lower than this process's own, unless the process has the
+capability C<CAP_SYS_RESOURCE>; a higher nice value, unless C<CAP_SYS_NICE>
+or the limit C<RLIMIT_NICE> allows this process to lower it again; a limit
+on processor time which this process has used up, or would have within a
+second (the process would get the signal for it); and ignoring C<SIGCHLD> (a
+child of this process that ended in that moment would leave no status).
+
+If a setting that was made around the call cannot be put back after all,
+the module warns: C<Proc::Spawner: a setting changed around the call could
+not be put back>.
+
+On Windows C<sigignore> is unsupported, except for two signals that need
+nothing done: C<PIPE> (Windows has no SIGPIPE), and C<INT> for a child in a
+process group of its own (Windows turns Ctrl-C off there).
+
+=head2 Unsupported settings: drop or fail
+
+Not every system can make every setting.  What happens to one that cannot be
+made is the caller's choice, per setting: C<'fail'> makes the call fail with
+C<$!> set to C<ENOTSUP>, and C<'drop'> starts the child without the setting.
+
+The choice is looked up in three places, in this order: the hash given to
+the call (the sixth argument of L</spawn>, the option C<unsupported> of
+L</start>); the hash C<%Proc::Spawner::UNSUPPORTED>; that hash's entry
+C<'*'>, which stands for every setting not named.  The module sets only
+C<< '*' => 'fail' >>.
+
+A key is the name of an attribute or of a file action; for L</start> these
+are the names of its options, and C<open> for a file of its table.  With the
+GNU C library this concerns the settings that came with later versions of the
+library: C<chdir> and C<fchdir> (2.29), C<closefrom> (2.34), C<tcsetpgrp>
+(2.35), C<pidfd> and C<cgroup> (2.39).  Which of them the library has is
+found out once, when the module is built: F<Makefile.PL> compiles a call to
+each.  A dropped C<pidfd> returns the process ID alone.
+
+=head2 Settings that the C library lacks, made by this process
+
+Where the C library lacks one of the settings in the list below, C<spawn>
+makes it in this process around the call and undoes it right after; the
+child inherits it.  While this process's own state is changed, every signal
+is blocked, so that no signal handler of the program runs in that state.
+There are two exceptions, in which a handler may see the changed state: on
+Windows; and where C<sigmask> is itself among the missing settings, since
+signals cannot then be blocked without the child inheriting that.
+
+=over 4
+
+=item C<chdir>, C<fchdir>
+
+This process changes its directory, then comes back.
+
+=item C<dup2>, C<close>, C<open>, C<closefrom>
+
+This process arranges its own descriptors as the child is to have them
+(C<close> by setting the close-on-exec flag), then puts them back.  Where
+C<closefrom> is the only one missing (the GNU C library before 2.34, musl),
+it is replaced by a C<close> of each descriptor from that number up which
+the child would have, and posix_spawn does the rest.  (The descriptors are
+found in F</proc/self/fd> where that exists, else by trying each number up
+to the limit on open files.)
+
+=item C<sigmask>
+
+This process's signal mask is set around the call.
+
+=item C<sigdefault>
+
+An ignored signal's action is set to the default around the call.
+
+=item C<< pgroup => PGID >> with PGID above 0
+
+This process joins the group around the call.
+
+=item C<resetids>
+
+This process's effective IDs are set to the real ones around the call.
+
+=item C<search>, C<pidfd>
+
+C<PATH> is searched by this module; the pidfd is opened right after the
+call.
+
+=back
+
+The other settings cannot be made this way, and are then unsupported:
+C<setsid> (there is no way back), C<tcsetpgrp> and C<< pgroup => 0 >> (the
+child's process ID is known only afterwards), C<sched> and C<cgroup> (they
+cannot be undone reliably).
+
+Two rules follow from doing a part of the work in this process.  If a call
+asks for a descriptor action of a kind that is missing, all its descriptor
+actions, and its C<chdir> and C<fchdir>, are made by this process, so that
+they keep their order.  And what this process makes happens before what
+posix_spawn makes in the child: a call in which an action left to
+posix_spawn comes before one made here fails with C<EINVAL>.
+
+C<%Proc::Spawner::MISSING> has, as its keys, the settings that the C library
+does not make in this build: those of the list above, which this process
+makes, and those just named, which are then unsupported.
+
+=head2 Without posix_spawn
+
+Where F<Makefile.PL> found no posix_spawn, C<spawn> uses C<fork> and
+C<exec> instead, in C.  That code makes no setting in the child between the
+two calls.  So every setting is made around the call as described above, and
+C<setsid>, C<< pgroup => 0 >>, C<tcsetpgrp>, C<sched> and C<cgroup> are
+unsupported.  (This is a limit of the present code, not of C<fork>: the child
+could make them itself.  It is an open item, F1, of F<TODO.md>.)
+
+Where there is no C<fork> either (Windows built without its posix_spawn,
+OS/2, VMS), the child is started by Perl's own C<system { FILE } 1, ARGV>,
+and the redirections are made around that call by L<Run>, a module from CPAN
+by the same author, version 0.07 or later.  It is loaded only in this case,
+and must then be installed: without it the first call dies (C<Can't locate
+Run.pm>).  Then:
+
+=over 4
 
 =item *
 
-A child still running when this process ends keeps running: after this
-process is killed or crashes, after a Ctrl-C that ends it (Perl runs no
-C<END> blocks then), and after it exits without waiting for children of
-C<spawn> or C<start> (L<Proc::ShellSpawn> waits for its background jobs at
-exit).  So it is on POSIX; on Windows, moreover, a file such a child keeps
-open cannot be deleted (a temporary directory may not be removed), and it
-may go on writing to the console and reading keys meant for the next
-program.
+the arguments go to Perl as they are, and on Windows Perl does not quote
+them as the child will read them back (a bug of Perl; drafted in
+F<doc/perl-win32-system-bugs.md>);
 
 =item *
 
-Ctrl-C reaches only processes on this console: a child with a console of
-its own (C<new_console>), a GUI program, or a detached one does not
-get it, and goes on after this process has ended.  On POSIX a child in the
-foreground process group gets SIGINT whatever it is.
+C<rlimit>, C<sigignore> and C<nice> are unsupported;
+
+=item *
+
+on Windows the child has fds 0, 1 and 2 only;
+
+=item *
+
+on Windows at most 64 children run at once (the size of Perl's own table of
+such children); a further start fails with C<EAGAIN>.
+
+=back
+
+C<$Proc::Spawner::PRIMITIVE> says which of the three is in use:
+C<'posix_spawn'>, C<'fork'> or C<'system1'>.
+
+=head1 WINDOWS
+
+=head2 The priority class and the job
+
+Windows has two settings of its own; both are exact there.
+
+C<< win_priority => 'idle' | 'below_normal' | 'normal' | 'above_normal' |
+'high' | 'realtime' >> is the child's priority class.
+
+C<< win_job => { ProcessMemoryLimit => BYTES, JobMemoryLimit => BYTES,
+PerProcessUserTimeLimit => TICKS, PerJobUserTimeLimit => TICKS,
+ActiveProcessLimit => N } >> puts the child into a job object of its own
+with these limits.  The names and the units are Windows': memory is
+committed memory in bytes, time is user time in ticks of 100 nanoseconds.
+With the setting C<kill_with_parent> on (described below, with its own job)
+this job is nested in that one, which needs Windows 8.
+
+On Windows C<nice> and C<rlimit> are turned into these two, approximately:
+
+=over 4
+
+=item *
+
+C<nice> becomes a priority class, counted from this process's class, by the
+table that Cygwin uses.  The nice values 12 and up are C<idle>, 4 to 11
+C<below_normal>, -4 to 3 C<normal>, -12 to -5 C<above_normal>, -13 and below
+C<high>; C<realtime> is never chosen.  A class counts as the nice value 16,
+8, 0, -8, -16 or -20, in the order of the list above.
+
+=item *
+
+Of C<rlimit>, the resources C<AS> and C<DATA> become C<ProcessMemoryLimit>,
+C<CPU> becomes C<PerProcessUserTimeLimit>, and C<NPROC> becomes
+C<ActiveProcessLimit>.  The soft value is used if it is given and is not
+C<'unlimited'>, else the hard one: Windows has one limit, and ends the child
+when it is reached.  The
+other resources have no counterpart, and are unsupported.
+
+=back
+
+Where C<win_priority> or C<win_job> is given too, it wins over the value
+made from C<nice> or C<rlimit>.
+
+On other systems C<win_job> is unsupported, and C<win_priority> is turned
+into C<nice>: the increment from this process's nice value to the class's
+value in the table above.  So C<< win_priority => 'idle' >> in a process with
+the nice value 0 is C<< nice => 16 >>, with the limits of C<nice>.  If C<nice>
+is given too, it wins.  An unknown class makes the call fail with C<EINVAL>.
+
+=head2 How every child is started: C<%Proc::Spawner::WINDOWS>
+
+This hash (EXPERIMENTAL) is read at each call, so a C<local> change holds
+for one call.  It has three entries, shown here with their defaults; "on" is
+a true value, "off" a false one:
+
+=over 4
+
+=item C<< new_group => 'auto' >>
+
+Whether the child is put into a process group of its own.  Windows turns
+Ctrl-C off in such a group.
+
+C<'auto'> (the default since version 0.13) does it only for a child that
+would have SIGINT ignored on POSIX.  That is the case when C<sigignore> has
+C<INT>, or when C<$SIG{INT}> is C<'IGNORE'> in this process and C<sigdefault>
+does not have C<INT>.  (L<Proc::ShellSpawn> starts its background jobs so,
+and not its foreground commands.)  C<1> does it for every child (the default
+up to version 0.12), C<0> for none.  The attribute C<< pgroup => 0 >> gives a
+child a group of its own as well.
+
+A child in this process's group gets a Ctrl-C typed at the console, as a
+POSIX child in the foreground process group gets SIGINT; it handles it or
+dies of it.  A child in a group of its own does not get it, unless it turns
+Ctrl-C on again for itself (F<perl.exe> does so, by its source).  Perl's own
+C<system> does the same as C<'auto'>: the child of C<system LIST> stays in
+Perl's group, and the child of C<system 1, ...> gets a group of its own.
+
+=item C<< kill_with_parent => 0 >>
+
+On: the child is put into a job object whose only handle this process has.
+When this process ends, however it ends, Windows ends everything in the job:
+the child and whatever the child started.  They are ended by
+C<TerminateProcess>, with no chance to clean up.  Off (the default since
+version 0.13): no job is made, and a child that is still running when this
+process ends goes on running, as on POSIX and as with Perl's own C<system>.
+
+=item C<< new_console => 1 >>
+
+On (the default): a child that has none of fds 0, 1 and 2 gets a console of
+its own, as with Perl's own C<system>.  Off: it shares this process's
+console, and has no standard handles.
+
+=back
+
+Where the children are started through Perl's own C<system>
+(C<$Proc::Spawner::PRIMITIVE> is C<'system1'>), none of the three applies.
+Perl's own choices hold: every child is in a group of its own, and there is
+no job.
+
+=head2 What the defaults cost
+
+None of this was tried with a real Ctrl-C.  What was checked, under Wine, is
+that each child is in the process group it should be in, as Windows records
+it, and that a child outlives its parent.
+
+=over 4
+
+=item *
+
+A child that is still running when this process ends goes on running.  This
+happens when the process is killed or crashes, when a Ctrl-C ends it (Perl
+runs no C<END> blocks then), and when it exits without waiting for its
+children.  (L<Proc::ShellSpawn> waits for its background jobs at exit.)  It
+is the same on POSIX.  On Windows it has two more effects: a file that such
+a child keeps open cannot be deleted, so a temporary directory may stay; and
+the child may go on writing to the console and reading keys that are meant
+for the next program.
+
+=item *
+
+Ctrl-C reaches only the processes on this console.  A child with a console
+of its own (C<new_console>), a program with a window instead of a console,
+and a detached one do not get it, and go on after this process has ended.
+(On POSIX every child in the foreground process group gets SIGINT.)
 
 =item *
 
 Perl's C<kill> sends C<TERM> and C<BREAK> as a Ctrl-Break event to the
-process group whose id is the pid, so they reach only a child in a group of
-its own; C<INT> is a Ctrl-C event, which a child in a group of its own has
-off.  A child in this process's group (since post-0.12, every child that
-does not ignore SIGINT; until then none) can be ended only by C<kill KILL>
-(C<TerminateProcess>), unless it is given a group of its own
-(C<< pgroup => 0 >>, or C<< new_group => 1 >>).  What Windows does with such
-an event for a pid that leads no group was not checked.
+process group whose ID is the given process ID.  So they reach only a child
+that is in a group of its own.  C<INT> is a Ctrl-C event, and a child in a
+group of its own has that turned off.  So a child in this process's group
+can be ended only by C<kill 'KILL'> (C<TerminateProcess>), unless it is
+given a group of its own (C<< pgroup => 0 >>, or C<< new_group => 1 >>).  What
+Windows does with such an event for a process that leads no group was not
+checked.
 
 =item *
 
-Through Perl's own spawn (C<system1>) every child is in a group of its own:
-Ctrl-C reaches none of them, and none is killed, so after a Ctrl-C they all
-go on, the command this process was waiting for too.
+Where the children are started through Perl's own C<system>, every child is
+in a group of its own: Ctrl-C reaches none of them and none is killed, so
+after a Ctrl-C they all go on, also the command that this process was
+waiting for.
 
 =back
 
-Not a cost of these settings, as no setting changes it: Ctrl-Break at the
-console reaches every process on it, also one in a group of its own
-(Windows turns only Ctrl-C off there), so it ends the background jobs too
-(by Windows' documentation; not tried).
+No setting changes the following: Ctrl-Break at the console reaches every
+process on it, also one in a group of its own (Windows turns off only Ctrl-C
+there).  So it ends the background jobs too.  (This is by Windows'
+documentation; it was not tried.)
 
-C<reaped(PID)>: after waiting yourself for a child of C<spawn>.  On Windows
-it releases the process handle kept for the exit code; elsewhere it does
-nothing.  The loop calls it for the children of C<start>.
+=head1 VARIABLES
 
-C<\%UNSUPPORTED> (optional) says, per option, what a port that lacks it (a
-future Windows one) does: C<'drop'> it or C<'fail'>.  Options not listed take
-the value in C<%Proc::Spawner::UNSUPPORTED>, where C<'*'> covers the rest
-(default C<'fail'>, which fails the call with C<ENOTSUP>).  It applies with
-posix_spawn too, to the extensions this build's libc lacks: C<chdir>,
-C<fchdir>, C<closefrom>, C<tcsetpgrp>, C<pidfd> and C<cgroup>.  They are
-functions, not macros, so F<Makefile.PL> finds them by compiling a call to
-each (in glibc they came with 2.29, 2.29, 2.34, 2.35, 2.39 and 2.39).  A
-dropped C<pidfd> returns only the pid.
+=over 4
+
+=item C<%Proc::Spawner::UNSUPPORTED>
+
+The defaults for settings that cannot be made; see L</Unsupported settings:
+drop or fail>.
+
+=item C<%Proc::Spawner::WINDOWS>
+
+See L</WINDOWS>.
+
+=item C<$Proc::Spawner::PRIMITIVE>
+
+How children are started in this process: C<'posix_spawn'>, C<'fork'> or
+C<'system1'>; see L</Without posix_spawn>.  To be read only.
+
+=item C<%Proc::Spawner::MISSING>, C<@Proc::Spawner::FEATURES>
+
+C<@FEATURES> lists the names of all the settings.  C<%MISSING> has, as its
+keys, those which the way of starting children does not make itself in this
+build.  To be read only.
+
+=item C<%Proc::Spawner::SIGNUM>, C<%Proc::Spawner::SIGNAME>
+
+The signals that Perl knows: names (without C<SIG>) to numbers, and numbers
+to names.
+
+=item C<$Proc::Spawner::TRACE>
+
+C<undef>, or a code reference.  It is called with one line of text (without
+a newline) for each thing that the module, the loop and the graph do: a
+child started, a child ended, a descriptor closed.
+
+=back
+
+=head1 ENVIRONMENT
+
+=over 4
+
+=item C<PROC_SPAWNER_MISSING>
+
+For tests.  A list of settings, separated by blanks or commas, that the
+module is to treat as missing from the C library; it then makes them itself
+around the call, or counts them as unsupported where that cannot be done
+(L</Settings that the C library lacks, made by this process>).  Two more
+words choose how children are started: C<posix_spawn>
+(no posix_spawn: C<fork> and C<exec>) and C<fork> (no C<fork> either: Perl's
+own C<system>; give both words).  The variable is read when the module is
+loaded.  An unknown word makes the module die then.
+
+=back
 
 =head1 LIMITATIONS
 
-Process-wide state is flipped for a while, so these parts are bullet-proof
-only in non-threaded execution: the umask, set around C<start>'s call
-(C<< umask => N >>), and the SIGCHLD action, taken over while C<wait_until>
-runs.  C<poll()> (EXPERIMENTAL) runs what is ready without waiting; it does
-nothing inside C<wait_until> or a callback.  L<Proc::ShellSpawn> calls it from a
-deferred SIGCHLD handler of its own between C<run()> calls while background
-jobs remain; while that handler is installed, the program's own C<sleep> and
-C<select> return early whenever a child ends.
-The signal actions and resource limits set around the call (C<sigignore>,
-C<rlimit>) are the process's too; on Linux C<nice> and the signal mask are
-per thread.  A memory limit lower than what this process uses makes glibc's
-posix_spawn fail with C<ENOMEM>.  Without F</proc> (FreeBSD and the like),
-Perl's own writes into a pipe it was given by the caller (not one of the
-graph's) are blocking writes of C<PIPE_BUF> bytes once C<select> says the pipe
-is writable: another writer filling the pipe in between makes Perl wait, and
-can hang the loop when the reader waits on Perl (known issue X32 in
-F<doc/pspawn-known-issues.md>; not observed).  Only Linux with glibc 2.39 has
-been tested (and Windows under Wine).
+Some state belongs to the whole process, and the module changes it for a
+short while.  So these parts are safe only in a program with one thread:
+
+=over 4
+
+=item *
+
+the umask, around the call of L</start> with the option C<umask>;
+
+=item *
+
+the signal actions and the resource limits (C<sigignore>, C<rlimit>), around
+the call; on Linux the nice value and the signal mask belong to the thread;
+
+=item *
+
+the action of SIGCHLD, which the loop takes over while
+L<wait_until|/The event loop> runs, and puts back when that returns (the
+program's own handler for SIGCHLD is not called in between);
+
+=item *
+
+this process's own descriptors, directory, process group and IDs, where the
+C library lacks a setting and the module makes it around the call.
+
+=back
+
+L<Proc::ShellSpawn> calls L<poll|/The event loop> from a SIGCHLD handler of its own between
+its runs, while background jobs remain.  While that handler is installed,
+the program's own C<sleep> and C<select> return early whenever a child ends.
+
+A memory limit (C<rlimit>) lower than what this process uses makes the GNU C
+library's posix_spawn fail with C<ENOMEM>.
+
+Without F</proc> (FreeBSD and the like), this process's own writes (those
+of L<on_write|/The event loop>) into a pipe which the caller gave it can
+block.  Such a write sends C<PIPE_BUF> bytes once
+C<select> says that the pipe can take them; if another writer fills the pipe
+in between, Perl waits, and the loop hangs if the reader in turn waits for
+Perl.  This is possible but was not observed (known issue X32 in
+F<doc/pspawn-known-issues.md>).
+
+Only Linux with the GNU C library 2.39 has been tested, and Windows under
+Wine.
+
+=head1 POSIX CONFORMANCE
+
+Not reviewed.  This module, L<Proc::Spawner::Graph> and L<Proc::Spawner::Loop>
+have not been read against POSIX.1-2024: neither against its C<posix_spawn()>
+nor against the related pages of its volume System Interfaces (XSH).  Their
+code cites no section of the standard (unlike the code that runs shell
+strings), and nothing is claimed either way.  What they need from the C
+library: section 8 of F<doc/pspawn-spawner.md>.  The conformance of the
+modules that run shell strings:
+L<README.md, "POSIX conformance"|https://metacpan.org/dist/Proc-Spawner/view/README.md#my-posix-conformance>.
+
+=head1 SEE ALSO
+
+L<Proc::Spawner::Loop>, L<Proc::Spawner::Graph>, L<Proc::ShellSpawn>;
+L<Proc::Spawner::Docs>, the map of the design notes in F<doc/>, of which
+F<doc/pspawn-spawner.md> is this module's.
 
 =head1 AUTHOR
 
