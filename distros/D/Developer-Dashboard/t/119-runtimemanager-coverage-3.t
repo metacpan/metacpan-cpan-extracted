@@ -240,7 +240,7 @@ my $manager = Developer::Dashboard::RuntimeManager->new(
     };
     local *Developer::Dashboard::RuntimeManager::_listener_pids_for_port = sub { return (7402) };
     is( $manager->_start_web_background(), 7402, '_start_web_background adopts the discovered listener pid' );
-    is( $spawn_options{env}{DEVELOPER_DASHBOARD_WEB_HOST}, '0.0.0.0', '_start_web_background defaults the listener host' );
+    is( $spawn_options{env}{DEVELOPER_DASHBOARD_WEB_HOST}, '127.0.0.1', '_start_web_background defaults the listener host' );
     is( $spawn_options{env}{DEVELOPER_DASHBOARD_WEB_PORT}, 7890, '_start_web_background defaults the listener port' );
     is( $spawn_options{env}{DEVELOPER_DASHBOARD_WEB_WORKERS}, 1, '_start_web_background defaults the worker count' );
 }

@@ -6,7 +6,7 @@ use parent 'Uniform::HTMX';
 use Scalar::Util qw(blessed);
 use Carp qw(croak);
 
-our $VERSION = '1.02';
+our $VERSION = '1.03';
 
 sub new {
     my ($class, $env) = @_;
@@ -112,7 +112,7 @@ L<Uniform::HTMX::PSGI>
 
 =head1 AUTHOR
 
-Joshua S. Day E<lt>HAX@cpan.orgE<gt>
+Joshua S. Day E<lt>haxmeister@hotmail.comE<gt>
 
 =head1 LICENSE
 

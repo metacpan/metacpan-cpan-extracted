@@ -14,7 +14,7 @@ If you believe you've found a security vulnerability in `Uniform::HTMX`
 `_normalize_headers`), please report it privately rather than opening a
 public GitHub issue.
 
-**Contact:** Joshua S. Day ([HAX@cpan.org](mailto:HAX@cpan.org))
+**Contact:** Joshua S. Day ([haxmeister@hotmail.com](mailto:haxmeister@hotmail.com))
 
 Please include:
 

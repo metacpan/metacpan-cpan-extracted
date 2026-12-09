@@ -4,21 +4,22 @@ use Test::More;
 use Time::HiRes qw(time sleep);
 use Cwd qw(abs_path);
 use File::Spec;
-use File::Temp qw(tempfile);
+use File::Temp qw(tempfile tempdir);
 use FindBin;
 use IO::Socket::INET;
 
 use lib 'lib';
 use Developer::Dashboard::GoRoutine;
 
-# The engine is a single-threaded C event loop: no threads, no fork, and
-# no perl_clone. The only occurrence of the name in the live engine source
-# is a prose comment in GoRoutineEvent.h saying there is no perl_clone
-# here, so the assertion targets the call form, perl_clone(, which would
-# be a real use of the interpreter-cloning API.
+# R646 re-pin: the engine is now hybrid. Plain routines run on
+# engine threads (GoRoutineEngine.h, which clones an interpreter
+# per thread by design - the perl_clone call the 0.12 contract
+# forbade is the mechanism of the ruled threaded engine), while
+# the event-loop header still only waits and never clones, and
+# the old thread/clone header of the pre-redesign engine is gone.
 my @engine_files = (
-    File::Spec->catfile( $FindBin::Bin, '..', 'GoRoutine012.xs' ),
-    File::Spec->catfile( $FindBin::Bin, '..', 'GoRoutineEvent.h' ),
+    File::Spec->catfile( $FindBin::Bin, '..', 'xlib', 'GoRoutine012.xs' ),
+    File::Spec->catfile( $FindBin::Bin, '..', 'xlib', 'GoRoutineEvent.h' ),
 );
 for my $engine_file (@engine_files) {
     open my $engine_fh, '<', $engine_file
@@ -28,6 +29,16 @@ for my $engine_file (@engine_files) {
         or die "Could not close GoRoutine engine source '$engine_file': $!";
     unlike( $engine_source, qr/perl_clone\s*\(/,
         "no perl_clone call remains in $engine_file" );
+}
+{
+    my $engine_h = File::Spec->catfile( $FindBin::Bin, '..', 'xlib', 'GoRoutineEngine.h' );
+    open my $engine_fh, '<', $engine_h
+        or die "Could not read GoRoutine engine source '$engine_h': $!";
+    my $engine_source = do { local $/; <$engine_fh> };
+    close $engine_fh
+        or die "Could not close GoRoutine engine source '$engine_h': $!";
+    like( $engine_source, qr/perl_clone\s*\(/,
+        'the threaded engine header clones an interpreter per engine thread' );
 }
 ok( !-e File::Spec->catfile( $FindBin::Bin, '..', 'GoRoutine012Native.h' ),
     'the old thread/clone engine header GoRoutine012Native.h is gone' );
@@ -48,13 +59,17 @@ sub yielding_routine {
                 last;
             }
         }
-    };
+    }, { after => 0 };
     return $routine;
 }
 
+# R646: handle controls now belong to triggered (services)
+# routines - a plain go() returns nothing waitable under W4 - so
+# the control subjects below carry an immediate timer trigger,
+# which keeps them on the main-thread dispatch with a handle.
 my $normal = go sub {
     sleep 0.15;
-};
+}, { after => 0 };
 
 isa_ok($normal, 'Developer::Dashboard::GoRoutine::Routine',
     'go returns a controllable routine handle');
@@ -70,7 +85,7 @@ isa_ok($normal, 'Developer::Dashboard::GoRoutine::Routine',
     $probe = go sub {
         $inside_running = $probe->is_running;
         $inside_status  = $probe->status;
-    };
+    }, { after => 0 };
     wait_all();
     ok($inside_running, 'routine reports running while its callback executes');
     is($inside_status, 'running', 'routine status is running during dispatch');
@@ -147,29 +162,30 @@ isa_ok($normal, 'Developer::Dashboard::GoRoutine::Routine',
 
     my $disabled = go sub {
         sleep 0.15;
-    };
+    }, { after => 0 };
     $disabled->timeout(0.02)->timeout(0);
     wait_all();
     is($disabled->status, 'done', 'timeout zero disables the active timeout');
 
-    my $exited = go sub {
+    # R646: a plain routine runs on an engine thread and returns
+    # no handle, so routine-local exit is pinned by its observable
+    # shape: the work before the exit lands, the exit ends only
+    # the routine's thread, and the main interpreter continues.
+    my $exit_dir = tempdir( CLEANUP => 1 );
+    go sub {
+        open my $efh, '>', "$exit_dir/before-exit.txt" or die "record: $!";
+        print {$efh} '1';
+        close $efh;
         exit 42;
     };
     wait_all();
-    is($exited->status, 'exited', 'exit ends only the routine');
-    ok(!$exited->is_killed, 'routine-local exit is not reported as a kill');
+    ok( -e "$exit_dir/before-exit.txt",
+        'work before a routine-local exit lands' );
     pass('main interpreter continues after routine-local exit');
 
-    # The same exit in a child perl, followed by exit() at top level:
-    # exit() goes through PL_runops, so a leaked custom runops would
-    # croak __GOROUTINE_EXIT__ and the child would die with 255 instead
-    # of exiting 7. The croak inside go_ev_runops longjmps to the G_EVAL
-    # set up by call_sv in _ev_invoke_callback, which returns normally,
-    # so the restore on the next line always runs. (Q review 5979186129
-    # on PR #82 claimed the restore is bypassed; this probe proves it
-    # is not.) The child-spawn shape mirrors t/254: the map is
-    # parenthesised on purpose, so the script file is passed as the
-    # program instead of being mapped into an -I entry.
+    # The same exit in a child perl, followed by exit() at top
+    # level: the child must exit 7, proving the routine-local exit
+    # did not leak into the child's own exit path.
     {
         my $lib_dir = abs_path("$FindBin::Bin/../lib");
         my @blib_inc = grep { /blib/ } @INC;
@@ -184,9 +200,9 @@ use warnings;
 BEGIN { open(STDERR, '>&', STDOUT) or die "cannot dup stderr: $!"; }
 use lib 'LIBDIR';
 use Developer::Dashboard::GoRoutine;
-my $r = go sub { exit 42 };
+go sub { exit 42 };
 wait_all();
-print "routine status=" . $r->status . "\n";
+print "routine done\n";
 exit(7);
 CHILD
         $child_program =~ s/LIBDIR/$lib_dir/;
@@ -198,8 +214,8 @@ CHILD
         my $child_out = do { local $/; <$pipe> };
         close $pipe;
         my $child_rc = $? >> 8;
-        is($child_rc, 7, 'child exit works after a routine-local exit (runops restored)');
-        like($child_out // '', qr/routine status=exited/,
+        is($child_rc, 7, 'child exit works after a routine-local exit');
+        like($child_out // '', qr/routine done/,
             'child routine exit was scoped to the routine');
     }
 
@@ -209,7 +225,7 @@ CHILD
     # mid-string must not match.
     my $token_in_message = go sub {
         die "boom __GOROUTINE_EXIT__ boom";
-    };
+    }, { after => 0 };
     wait_all();
     is( $token_in_message->status, 'failed',
         'a die mentioning the exit token mid-message reports failed' );
@@ -218,7 +234,7 @@ CHILD
 
     my $invalid = go sub {
         sleep 0.05;
-    };
+    }, { after => 0 };
     for my $bad (undef, -1, 'abc', 'Inf') {
         my $ok = eval { $invalid->timeout($bad); 1 };
         ok(!$ok, 'timeout rejects invalid value');
@@ -229,7 +245,7 @@ CHILD
     ok(!$too_large, 'timeout rejects a non-finite value');
     like($@, qr/timeout\(\) requires a non-negative number/,
         'non-finite timeout reports the documented error');
-    my $scientific = go sub { sleep 0.05 };
+    my $scientific = go sub { sleep 0.05 }, { after => 0 };
     is($scientific->timeout('1e3'), $scientific,
         'timeout accepts a valid exponent-form number');
     $scientific->timeout(0);
@@ -237,7 +253,7 @@ CHILD
 
     {
         my $ran = 0;
-        my $unreferenced = go sub { $ran = 1; sleep 0.05 };
+        my $unreferenced = go sub { $ran = 1; sleep 0.05 }, { after => 0 };
         undef $unreferenced;
         wait_all();
         is($ran, 1, 'routine still runs after its handle is released');
@@ -278,7 +294,7 @@ CHILD
 for my $false_die ( "", 0 ) {
     my $label = $false_die eq "" ? 'empty string' : 'zero';
     my $pat = $false_die eq "" ? qr/\ADied at / : qr/\A0 at /;
-    my $failed = go sub { die $false_die };
+    my $failed = go sub { die $false_die }, { after => 0 };
     wait_all();
     is( $failed->status, 'failed',
         "routine dying with $label reports failed" );
@@ -292,7 +308,7 @@ for my $false_die ( "", 0 ) {
 # the default "Died at FILE line LINE" message, so $@ is defined and the
 # XS error check sees it (Q round 8 asked this to be verified).
 {
-    my $failed = go sub { die undef };
+    my $failed = go sub { die undef }, { after => 0 };
     wait_all();
     is( $failed->status, 'failed', 'routine dying with undef reports failed' );
     ok( defined $failed->error,
@@ -311,7 +327,7 @@ for my $false_die ( "", 0 ) {
 # the other ninety-nine complete normally.
 my @chain;
 for ( 1 .. 105 ) {
-    push @chain, go sub { Developer::Dashboard::GoRoutine::pump(0) };
+    push @chain, go sub { Developer::Dashboard::GoRoutine::pump(0) }, { after => 0 };
 }
 {
     # The chain nests the dispatcher 100 deep on purpose; silence
@@ -371,8 +387,11 @@ t/238-goroutine-routine-controls.t - tests for GoRoutine routine handles
 =head1 PURPOSE
 
 This test verifies the public routine-handle controls of
-Developer::Dashboard::GoRoutine after the redesign onto a single-threaded
-C event loop, and that the old perl_clone engine is gone.
+Developer::Dashboard::GoRoutine for triggered (services) routines
+after the hybrid redesign: plain routines run on engine threads
+and return no handle (W4), triggered routines keep the main-thread
+dispatch and their handles, and the threaded engine header clones
+an interpreter per engine thread by design.
 
 =head1 WHEN TO USE
 
@@ -385,11 +404,14 @@ while debugging those behaviors.
 
 The earlier Dashboard integration returned no routine handle, so callers
 could not inspect, cancel, or time-limit one asynchronous routine. The
-routine-handle contract adds those controls. This test keeps that contract
-visible and guards the timeout, cancellation, completion, and exit behavior
-against regressions. Under the event loop a fresh routine reports
-C<pending>, not C<running>, and cancellation of a running routine is
-cooperative: the callback must yield and check C<cancel_requested>.
+routine-handle contract adds those controls for triggered routines.
+This test keeps that contract visible and guards the timeout,
+cancellation, completion, and exit behavior against regressions. A
+fresh triggered routine reports C<pending>, not C<running>, and
+cancellation of a running routine is cooperative: the callback must
+yield and check C<cancel_requested>. For plain routines the file pins
+the engine-thread observables instead: routine-local exit ends only
+the routine's thread, and the main interpreter continues.
 
 =head1 WHAT IT COVERS
 

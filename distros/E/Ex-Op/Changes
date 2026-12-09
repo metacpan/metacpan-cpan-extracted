@@ -1,5 +1,9 @@
 Revision history for Ex-Op
 
+0.06    2026-12-08
+        - Fix a crash in no Ex::Op inside a block before perl 5.18, by keying the hint hash with an SV (thanks robcheung)
+        - Set $^W to 0 in the tests that expect no warning without -w, for harnesses that run them with -w
+
 0.05    2026-11-04
         - Make the empty my list case of the make test at run time, since my () does not compile before perl 5.22
         - Skip the deparse test before perl 5.14, where a custom op has no class for B::Deparse to follow

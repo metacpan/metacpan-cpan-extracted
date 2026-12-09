@@ -501,15 +501,30 @@ SKIP: {
 {
     # Fix B+C else-branch (Facet 4): a crashed loop (dead pidfile) that left
     # orphaned workers recorded in state must still have those workers swept.
-    my $cname  = 'coverage.crashed.loop.orphans';
-    my $orphan = Developer::Dashboard::GoRoutine::spawn(
-        [ $^X, '-e', q{$SIG{TERM} = 'DEFAULT'; select undef, undef, undef, 60;} ],
-        { cwd => $home, env => { HOME => $home }, process_group => 1 },
-    );
-    die "GoRoutine spawn failed: $!" if !defined $orphan;
+    # The orphan presents the verifiable worker title a real worker sets in
+    # _run_loop_worker: the item 60 bystander gate kills a recorded pid only
+    # when its title verifies as a worker of the loop, so a fixture orphan
+    # without the title is skipped by design and the sweep never reaches it.
+    # On Windows the gate reads the launch command line instead of a title
+    # (a $0 assignment never rewrites it), so the spawn there carries the
+    # worker shape a real worker is launched with - collector-worker-foreground,
+    # --name and --loop-pid - as arguments the child otherwise ignores.
+    my $cname   = 'coverage.crashed.loop.orphans';
     my $deadpid = Developer::Dashboard::GoRoutine::spawn( [ $^X, '-e', 'exit 0;' ], {} );
     die "GoRoutine spawn failed: $!" if !defined $deadpid;
     Developer::Dashboard::GoRoutine::wait_process($deadpid);
+    my @worker_shape = $^O eq 'MSWin32'
+        ? ( 'collector-worker-foreground', '--name', $cname, '--loop-pid', $deadpid )
+        : ();
+    my $orphan = Developer::Dashboard::GoRoutine::spawn(
+        [
+            $^X, '-e',
+            q{my ($wname) = @ARGV; $0 = "d2 collector worker: $wname"; $SIG{TERM} = 'DEFAULT'; select undef, undef, undef, 60;},
+            $cname, @worker_shape,
+        ],
+        { cwd => $home, env => { HOME => $home }, process_group => 1 },
+    );
+    die "GoRoutine spawn failed: $!" if !defined $orphan;
     my $cpidfile = $runner->_pidfile($cname);
     open my $cf, '>', $cpidfile or die $!;
     print {$cf} $deadpid;

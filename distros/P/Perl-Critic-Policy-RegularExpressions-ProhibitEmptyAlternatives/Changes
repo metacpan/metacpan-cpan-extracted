@@ -1,3 +1,8 @@
+0.007		2026-12-08	T. R. Wyant
+    Update LICENSE-GPL to current Gnu GPL 1
+
+    Updated required Perl version to 5.010001 to match Perl::Critic
+
 0.006		2026-06-12	T. R. Wyant
     Remove references to the RT bug tracking system.
 

@@ -1,10 +1,10 @@
 {
    "abstract" : "Framework-agnostic htmx adapter for Mojolicious",
    "author" : [
-      "Joshua S. Day <HAX@cpan.org>"
+      "Joshua S. Day <haxmeister@hotmail.com>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015",
    "license" : [
       "artistic_2"
    ],
@@ -33,7 +33,7 @@
       "runtime" : {
          "requires" : {
             "Mojolicious" : "9.00",
-            "Uniform::HTMX" : "0.14",
+            "Uniform::HTMX" : "0.18",
             "perl" : "5.010000"
          }
       },
@@ -56,6 +56,6 @@
          "web" : "https://github.com/haxmeister/perl-Uniform-HTMX-Mojolicious"
       }
    },
-   "version" : "1.02",
+   "version" : "1.03",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

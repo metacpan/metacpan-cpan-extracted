@@ -5,6 +5,7 @@ use strict;
 use warnings;
 
 use ExtUtils::MakeMaker 6.64;
+use File::ShareDir::Install 0.06;
 
 # yagg generates C++ code and builds it with GNU make and a Unix toolchain
 if ($^O eq 'MSWin32')
@@ -39,6 +40,10 @@ if ($^O eq 'MSWin32')
   }
 }
 
+# Install the C++ code, makefile framework and templates in share/ as the
+# dist's shared files, where File::ShareDir finds them
+install_share dist => 'share';
+
 my $version = MM->parse_version('yagg');
 
 WriteMakefile(
@@ -53,6 +58,7 @@ WriteMakefile(
 
   CONFIGURE_REQUIRES => {
     'ExtUtils::MakeMaker' => '6.64',
+    'File::ShareDir::Install' => '0.06',
     # Creates lib/yagg/NonterminalParser.pm and lib/yagg/TerminalParser.pm
     'Parse::Yapp'         => '1.05',
   },
@@ -61,7 +67,9 @@ WriteMakefile(
     'Carp'                => 0,
     'Cwd'                 => 0,
     'Data::Dumper'        => 0,
+    'File::Basename'      => 0,
     'File::Path'          => 0,
+    'File::ShareDir'      => '1.00',
     'File::Spec'          => 0,
     'File::Temp'          => 0,
     'FileHandle'          => 0,
@@ -116,6 +124,8 @@ WriteMakefile(
 );
 
 package MY;
+
+use File::ShareDir::Install qw(postamble);
 
 # Make CPAN Testers reports show every test's output, so that failures can be
 # diagnosed from the report alone.

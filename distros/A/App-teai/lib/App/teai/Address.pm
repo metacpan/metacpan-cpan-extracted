@@ -6,7 +6,7 @@ use App::teai::Lead ();
 use App::teai::Presence ();
 use App::teai::Wire ();
 
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 
 my $OPERATOR = 'operator';
 my $NOTICE = 'project mail waiting for %1$s - read it with teai inbox --project %1$s or teai_inbox {project: "%1$s"}';

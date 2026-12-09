@@ -6,7 +6,7 @@
 #pragma set woff 1375
 #endif
 
-#include "basic_types/function.h"
+#include "basic_types/mapping.h"
 #include <cassert>
 #include <set>
 
@@ -15,7 +15,7 @@ using namespace std;
 // Doesn't actually ensure that the values in the range are unique
 
 template <class _Key, class _Tp>
-class bijection : public function<_Key,_Tp>
+class bijection : public mapping<_Key,_Tp>
 {
 public:
   bijection()

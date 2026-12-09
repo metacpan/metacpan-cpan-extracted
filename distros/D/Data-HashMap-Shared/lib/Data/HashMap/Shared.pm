@@ -1,7 +1,7 @@
 package Data::HashMap::Shared;
 use strict;
 use warnings;
-our $VERSION = '0.23';
+our $VERSION = '0.24';
 
 require XSLoader;
 XSLoader::load('Data::HashMap::Shared', $VERSION);
@@ -243,9 +243,10 @@ operations work on sharded maps; size and capacity figures are totals, and
 C<reserve $n> grows B<each> shard to C<$n>. Use the smallest shard count that
 relieves lock contention.
 
-Batches and whole-map operations lock shard by shard, so they are not atomic
-across shards; C<keys>, C<values>, C<items> and C<to_hash> hold every shard's
-read lock until their copy is done. Cursors chain across shards.
+C<set_multi>, C<get_multi> and C<remove_multi> lock key by key, so a batch is
+not atomic even within one shard. Whole-map operations lock shard by shard;
+C<keys>, C<values>, C<items> and C<to_hash> hold every shard's read lock until
+their copy is done. Cursors chain across shards.
 
 Every shard must come from the same configuration and shard count; a mismatch
 croaks. Treat the files as one unit: a shard file that goes missing is recreated
@@ -262,9 +263,9 @@ C<i32s>, C<is>, C<si16>, C<si32>, C<si>, C<ss>.
     my $old = shm_xx_swap $map, $key, $value; # put + return old value (undef if new)
     my $ok = shm_xx_cas $map, $key, $expected, $desired; # compare-and-swap
     my $v  = shm_xx_cas_take $map, $key, $expected; # compare-and-remove; returns value on match, undef otherwise
-    my $n  = $map->set_multi($k, $v, ...);   # batch put under single lock, returns count
-    my $n  = $map->remove_multi(@keys);      # batch remove under single lock, returns count
-    my @v  = $map->get_multi($k1, $k2, ...); # batch get under single lock with prefetch pipeline
+    my $n  = $map->set_multi($k, $v, ...);   # batch put, returns count (one lock unsharded)
+    my $n  = $map->remove_multi(@keys);      # batch remove, returns count (one lock unsharded)
+    my @v  = $map->get_multi($k1, $k2, ...); # batch get (one lock unsharded) with prefetch pipeline
     my ($v, $ttl) = $map->get_with_ttl($key); # atomic snapshot; () if missing, $ttl is undef on non-TTL map, 0 = permanent; sets LRU clock bit
     my $v  = shm_xx_get $map, $key;           # returns undef if not found
     my $ok = shm_xx_remove $map, $key;        # returns false if not found
@@ -331,7 +332,9 @@ Atomic remove-and-return:
 
 On an LRU map C<pop> takes the least and C<shift> the most recently used entry;
 otherwise they sweep the table from where their last call stopped. C<drain>
-removes in C<pop> order. All three return an empty list on an empty map.
+removes in C<pop> order; on a sharded map it may take several entries from
+one shard where repeated C<pop> calls would rotate. All three return an empty
+list on an empty map.
 
 Cursors (independent iterators, allow nesting and removal during iteration):
 
@@ -431,10 +434,14 @@ be left stale or partial and some arena space may leak; call C<clear> after a re
 (C<stat_recoveries>) where that matters. Upgrade every process sharing a map
 together.
 
-Each handle records its read locks in one of 1024 slots, so a killed reader is
-cleared by the next writer; a handle beyond 1024 runs without one, and its
-crash inside a read lock cannot be recovered. Every write scans the slots in
-use, so writes cost more as handles multiply.
+Each handle records its read locks in one of 1024 slots. Writers drain read
+locks held by dead processes. Idle slots belonging to a zombie are
+reclaimable after it is reaped. If a process dies holding a lock and its PID
+is reused before the lock is recovered, even within the same PID namespace,
+other processes can wait behind the new one until it exits. A handle
+beyond 1024 runs without a slot, and its crash inside a read lock cannot be
+recovered. Every write scans the slots in use, so writes cost more as handles
+multiply.
 
 Liveness is tested with C<kill($pid, 0)>, so all processes must share one PID
 namespace, and a lock left by a process that died before a reboot or container
@@ -464,11 +471,57 @@ A creator killed mid-create leaves an all-zero file, which the next C<new>
 initializes when the file has the expected size and owner; one killed later
 leaves C<incomplete map file left by an interrupted create; remove it and retry>.
 
+=head2 C API
+
+Compile F<shm_api.c> as C99 or later with pthread support and include
+F<shm_api.h>. Link exactly one copy into a process, and not into a
+process that also loads this module: each copy tracks lock ownership on
+its own, so two copies take each other's live locks for stale ones. II,
+IS, SI and SS share this C ABI. C<shm_attach> and C<shm_attach_sharded>
+open existing files and check the layout version, variant and regions; a
+single map can also be checked against an expected device and inode. A
+legacy shard set without a count in its headers needs the configured
+shard count in C<legacy_shards>. Each shard is opened by its own path, so
+keep the prefix's directory in place while a set is attached. Attach a
+frozen map with C<SHM_ATTACH_READONLY>. Attachment returns C<SHM_INVALID>
+if the map or shard filename itself is a symlink, C<SHM_AGAIN> while a
+map is still being created or a frozen map still has a write in flight,
+and C<SHM_CORRUPT> for a header an interrupted create left half written.
+
+Share mappings and tables across threads and give each lane its own
+C<ShmCtx>. Keep the table alive during C<shm_route>; the returned mapping
+has its own reference, outlives the table, and is released with
+C<shm_detach>. C<shm_route_borrowed> returns a table-owned mapping, valid
+while the table remains attached. A context pins each mapping it uses
+until it is freed or C<shm_ctx_release_all> returns its pins and reader
+slots; operations must return before a context is freed or reused.
+
+Strings and integers are copied into caller-owned buffers.
+C<SHM_TOO_LARGE> reports a short output buffer, oversized byte keys or
+values, or insufficient table or arena capacity for an insert. A TTL other
+than 0 or C<SHM_API_DEFAULT_TTL> needs a TTL-enabled map and otherwise
+returns C<SHM_INCOMPATIBLE>. Timeouts bound lock acquisition, including the
+wait for readers to drain; work already holding a lock, including
+recovery, can take longer. A lock that needs a reader slot on a shard with
+none free returns C<SHM_AGAIN>, though a lock-free lookup can still
+succeed. C<shm_ctx_slots_in_use> counts a lane's slots and
+C<shm_writer_registry_overflows> counts registry allocation failures.
+
+Attach only files from trusted owners on the same architecture and PID
+namespace, and keep the backing file intact while it is mapped. After a
+process has attached a map, its fork children must exec before using the
+C API, even after all mappings and contexts are released. Writer
+ownership within a process is tracked by a lane token, but the shared
+lock identifies the PID, so recovery of a stuck lane requires process
+exit.
+
 =head1 BENCHMARKS
 
 C<Benchmark> rates over 25,000 entries, single process, Linux x86_64, in whole
-passes per second (multiply by 25,000 for operations per second); the
-cross-process table is in operations per second. Reproduce with
+passes per second. A LOOKUP pass is 25,000 gets; an INSERT, INCREMENT or DELETE
+pass also includes the setup each library needs (a clear, a fill, or creating
+the database), so it is not 25,000 operations. The cross-process table is in
+operations per second: READS counts one reading process, WRITES and MIXED both. Reproduce with
 C<perl -Mblib bench/vs.pl 25000>.
 
 B<< Integer key -> integer value >> (Shared::II):

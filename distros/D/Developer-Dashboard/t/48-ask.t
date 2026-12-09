@@ -121,7 +121,8 @@ subtest 'claude direct API (default backend, env key)' => sub {
 
 # ------------------------------------------------------------------
 # DD-946: the direct-API tool_use loop (read_file/grep_repo, scoped to
-# the project root). See docs/dashboard-ask-backend-architecture.md.
+# the project root). See the BACKEND ARCHITECTURE section of
+# lib/Developer/Dashboard/CLI/Ask.pm.
 # ------------------------------------------------------------------
 
 # A FakeUA reply that returns each response in sequence, repeating the

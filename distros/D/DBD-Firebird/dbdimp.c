@@ -101,10 +101,62 @@ void dbd_init(dbistate_t *dbistate)
 }
 
 
+/*
+ * Firebird 4.0+ INT128 (incl. NUMERIC/DECIMAL(19..38)) and DECFLOAT: ask the
+ * server to send/accept these as VARCHAR. Firebird converts exactly in both
+ * directions (respecting the scale of NUMERIC/DECIMAL), so values are fetched
+ * as exact decimal strings and any string (or Math::BigInt / Math::BigFloat
+ * object) the server can parse can be bound.
+ * Returns 1 if the XSQLVAR was changed.
+ */
+static int ib_coerce_to_text(XSQLVAR *var)
+{
+    switch (var->sqltype & ~1)
+    {
+        case SQL_INT128:
+        case SQL_DEC16:
+        case SQL_DEC34:
+            var->sqltype    = SQL_VARYING | (var->sqltype & 1);
+            var->sqllen     = IB_NUMERIC_TEXT_LEN;
+            var->sqlscale   = 0;
+            var->sqlsubtype = 0;    /* character set NONE: plain ASCII digits */
+            return 1;
+    }
+    return 0;
+}
+
+
+/*
+ * ib_bignum: replace the decimal string in sv with CLS->new(string),
+ * i.e. a Math::BigInt or Math::BigFloat object.
+ */
+static void ib_make_bignum(SV *sv, const char *cls)
+{
+    dSP;
+    int count;
+
+    ENTER;
+    SAVETMPS;
+    PUSHMARK(SP);
+    XPUSHs(sv_2mortal(newSVpv(cls, 0)));
+    XPUSHs(sv_2mortal(newSVsv(sv)));
+    PUTBACK;
+    count = call_method("new", G_SCALAR);
+    SPAGAIN;
+    if (count == 1)
+        sv_setsv(sv, POPs);
+    PUTBACK;
+    FREETMPS;
+    LEAVE;
+}
+
+
 void ib_cleanup_st_prepare (imp_sth_t *imp_sth)
 {
     FREE_SETNULL(imp_sth->in_sqlda);
     FREE_SETNULL(imp_sth->out_sqlda);
+    FREE_SETNULL(imp_sth->out_desc);
+    FREE_SETNULL(imp_sth->in_desc);
     FREE_SETNULL(imp_sth->dateformat);
     FREE_SETNULL(imp_sth->timeformat);
     FREE_SETNULL(imp_sth->timestampformat);
@@ -203,6 +255,126 @@ int ib_error_check(SV *h, ISC_STATUS *status)
 }
 
 
+/*
+ * ib_dbi_metadata: TYPE, PRECISION and SCALE as DBI defines them, from the
+ * server's description of a column (before any coercion, see OUT_DESC).
+ * NUMERIC/DECIMAL are stored as SMALLINT/INTEGER/BIGINT/INT128 with
+ * sqlsubtype 1 (NUMERIC) or 2 (DECIMAL) and a negative sqlscale; the
+ * declared precision is not part of the description, so PRECISION is the
+ * largest precision the storage type allows.
+ */
+static int ib2sql_type(int ibtype);
+
+static int ib_is_exact_numeric(const XSQLVAR *var)
+{
+    return var->sqlsubtype == 1 || var->sqlsubtype == 2 || var->sqlscale < 0;
+}
+
+static int ib_dbi_type(const XSQLVAR *var)
+{
+    int t = var->sqltype & ~1;
+
+    switch (t)
+    {
+        case SQL_SHORT:
+        case SQL_LONG:
+#ifdef SQL_INT64
+        case SQL_INT64:
+#endif
+        case SQL_INT128:
+            if (var->sqlsubtype == 2)
+                return DBI_SQL_DECIMAL;
+            if (var->sqlsubtype == 1 || var->sqlscale < 0)
+                return DBI_SQL_NUMERIC;
+            break;
+
+        case SQL_DOUBLE:    /* dialect 1 NUMERIC/DECIMAL */
+            if (var->sqlscale < 0)
+                return var->sqlsubtype == 2 ? DBI_SQL_DECIMAL : DBI_SQL_NUMERIC;
+            break;
+
+        case SQL_TYPE_DATE:
+            return DBI_SQL_TYPE_DATE;
+        case SQL_TYPE_TIME:
+            return DBI_SQL_TYPE_TIME;
+        case SQL_TIMESTAMP:
+            return DBI_SQL_TYPE_TIMESTAMP;
+        case SQL_TIME_TZ:
+        case SQL_TIME_TZ_EX:
+            return DBI_SQL_TYPE_TIME_TZ;
+        case SQL_TIMESTAMP_TZ:
+        case SQL_TIMESTAMP_TZ_EX:
+            return DBI_SQL_TYPE_TIMESTAMP_TZ;
+
+        case SQL_BLOB:
+            return var->sqlsubtype == 1 ? DBI_SQL_LONGVARCHAR : DBI_SQL_LONGVARBINARY;
+    }
+    return ib2sql_type(var->sqltype);
+}
+
+/* returns -1 for "not applicable" (undef) */
+static int ib_dbi_precision(const XSQLVAR *var)
+{
+    int numeric = ib_is_exact_numeric(var);
+
+    switch (var->sqltype & ~1)
+    {
+        case SQL_SHORT:  return numeric ? 4 : 5;
+        case SQL_LONG:   return numeric ? 9 : 10;
+#ifdef SQL_INT64
+        case SQL_INT64:  return numeric ? 18 : 19;
+#endif
+        case SQL_INT128: return numeric ? 38 : 39;
+        case SQL_FLOAT:  return 7;
+        case SQL_DOUBLE: return 15;
+        case SQL_DEC16:  return 16;
+        case SQL_DEC34:  return 34;
+#ifdef SQL_BOOLEAN
+        case SQL_BOOLEAN: return 1;
+#endif
+        case SQL_TEXT:
+        case SQL_VARYING:
+            return var->sqllen;         /* octets, as DBI specifies */
+        case SQL_BLOB:   return 2147483647;
+        case SQL_TYPE_DATE: return 10;  /* YYYY-MM-DD */
+        case SQL_TYPE_TIME: return 13;  /* HH:MM:SS.ffff */
+        case SQL_TIMESTAMP: return 24;  /* YYYY-MM-DD HH:MM:SS.ffff */
+        case SQL_TIME_TZ:
+        case SQL_TIME_TZ_EX:
+            return 21;                  /* as in type_info */
+        case SQL_TIMESTAMP_TZ:
+        case SQL_TIMESTAMP_TZ_EX:
+            return 32;
+    }
+    return -1;
+}
+
+/* returns -1 for "not applicable" (undef) */
+static int ib_dbi_scale(const XSQLVAR *var)
+{
+    switch (var->sqltype & ~1)
+    {
+        case SQL_SHORT:
+        case SQL_LONG:
+#ifdef SQL_INT64
+        case SQL_INT64:
+#endif
+        case SQL_INT128:
+            return -var->sqlscale;
+        case SQL_DOUBLE:
+            return var->sqlscale < 0 ? -var->sqlscale : -1;
+        case SQL_TYPE_TIME:
+        case SQL_TIMESTAMP:
+        case SQL_TIME_TZ:
+        case SQL_TIME_TZ_EX:
+        case SQL_TIMESTAMP_TZ:
+        case SQL_TIMESTAMP_TZ_EX:
+            return 4;                   /* fractional seconds digits */
+    }
+    return -1;
+}
+
+
 static int ib2sql_type(int ibtype)
 {
     /* Firebird Internal (not external) types */
@@ -244,6 +416,20 @@ static int ib2sql_type(int ibtype)
         case SQL_BOOLEAN:
             return DBI_SQL_BOOLEAN;
 #endif
+
+        case SQL_TIMESTAMP_TZ:
+        case SQL_TIMESTAMP_TZ_EX:
+            return DBI_SQL_TIMESTAMP;
+
+        case SQL_TIME_TZ:
+        case SQL_TIME_TZ_EX:
+            return DBI_SQL_TYPE_TIME;
+
+        /* exact decimal values, fetched as strings */
+        case SQL_INT128:
+        case SQL_DEC16:
+        case SQL_DEC34:
+            return DBI_SQL_DECIMAL;
     }
     /* else map type into DBI reserved standard range */
     return -9000 - ibtype;
@@ -314,6 +500,8 @@ int dbd_db_login6(SV *dbh, imp_dbh_t *imp_dbh, char *dbname, char *uid,
     imp_dbh->soft_commit = 0; /* use soft commit (isc_commit_retaining)? */
 
     imp_dbh->ib_enable_utf8 = FALSE;
+    imp_dbh->ib_bignum = FALSE;
+    imp_dbh->ib_dbi_metadata = FALSE;
 
     /* default date/time formats
        +     *
@@ -717,6 +905,18 @@ int dbd_db_STORE_attrib(SV *dbh, imp_dbh_t *imp_dbh, SV *keysv, SV *valuesv)
             return TRUE;
         }
     }
+    else if ((kl==9) && strEQ(key, "ib_bignum")) {
+        if (on) {
+            /* Math::BigFloat loads Math::BigInt; croaks if missing */
+            load_module(PERL_LOADMOD_NOIMPORT, newSVpvs("Math::BigFloat"), NULL);
+        }
+        imp_dbh->ib_bignum = on ? TRUE : FALSE;
+        return TRUE;
+    }
+    else if ((kl==15) && strEQ(key, "ib_dbi_metadata")) {
+        imp_dbh->ib_dbi_metadata = on ? TRUE : FALSE;
+        return TRUE;
+    }
     else if ((kl==11) && strEQ(key, "ib_time_all"))
         set_frmts = 1;
 
@@ -757,6 +957,10 @@ SV *dbd_db_FETCH_attrib(SV *dbh, imp_dbh_t *imp_dbh, SV *keysv)
         result = boolSV(imp_dbh->soft_commit);
     else if ((kl==14) && strEQ(key, "ib_enable_utf8"))
         result = boolSV(imp_dbh->ib_enable_utf8);
+    else if ((kl==9) && strEQ(key, "ib_bignum"))
+        result = boolSV(imp_dbh->ib_bignum);
+    else if ((kl==15) && strEQ(key, "ib_dbi_metadata"))
+        result = boolSV(imp_dbh->ib_dbi_metadata);
     else if ((kl==13) && strEQ(key, "ib_dateformat"))
         result = newSVpvn(imp_dbh->dateformat, strlen(imp_dbh->dateformat));
     else if ((kl==13) && strEQ(key, "ib_timeformat"))
@@ -818,6 +1022,24 @@ void dbd_preparse(SV *sth, imp_sth_t *imp_sth, char *statement)
         }
     }
 
+    /* bind INT128 / DECFLOAT parameters as text */
+    {
+        int i;
+        for (i = 0; i < imp_sth->in_sqlda->sqld; i++)
+            if (ib_coerce_to_text(&imp_sth->in_sqlda->sqlvar[i]))
+                DBI_TRACE_imp_xxh(imp_sth, 3, (DBIc_LOGPIO(imp_sth),
+                    "dbd_preparse: param %d (INT128/DECFLOAT) bound as text\n", i + 1));
+    }
+
+    /* remember the parameter description; see ib_fill_isqlda */
+    FREE_SETNULL(imp_sth->in_desc);
+    if (imp_sth->in_sqlda->sqld > 0)
+    {
+        Newx(imp_sth->in_desc, imp_sth->in_sqlda->sqld, XSQLVAR);
+        Copy(imp_sth->in_sqlda->sqlvar, imp_sth->in_desc,
+             imp_sth->in_sqlda->sqld, XSQLVAR);
+    }
+
     DBI_TRACE_imp_xxh(imp_sth, 3, (DBIc_LOGPIO(imp_sth), "dbd_preparse: describe_bind passed.\n"
                   "dbd_preparse: exit; in_sqlda: sqld: %d, sqln: %d.\n",
                       imp_sth->in_sqlda->sqld, imp_sth->in_sqlda->sqln));
@@ -850,6 +1072,8 @@ int dbd_st_prepare(SV *sth, imp_sth_t *imp_sth, char *statement, SV *attribs)
     imp_sth->affected    = -1;
     imp_sth->in_sqlda    = NULL;
     imp_sth->out_sqlda   = NULL;
+    imp_sth->out_desc    = NULL;
+    imp_sth->in_desc     = NULL;
     imp_sth->cursor_name = NULL;
 
     imp_sth->dateformat      = NULL;
@@ -1046,10 +1270,19 @@ int dbd_st_prepare(SV *sth, imp_sth_t *imp_sth, char *statement, SV *attribs)
 
     if (imp_sth->out_sqlda)
     {
+        /* keep the server's description for the TYPE/SCALE/PRECISION
+           attributes before changing any column to text */
+        Newx(imp_sth->out_desc, imp_sth->out_sqlda->sqld, XSQLVAR);
+        Copy(imp_sth->out_sqlda->sqlvar, imp_sth->out_desc,
+             imp_sth->out_sqlda->sqld, XSQLVAR);
+
         for (i = 0, var = imp_sth->out_sqlda->sqlvar;
              i < imp_sth->out_sqlda->sqld;
              i++, var++)
         {
+            /* fetch INT128 / DECFLOAT as text */
+            ib_coerce_to_text(var);
+
             dtype = (var->sqltype & ~1);
             var->sqlind = NULL;
 
@@ -1078,6 +1311,10 @@ int dbd_st_prepare(SV *sth, imp_sth_t *imp_sth, char *statement, SV *attribs)
     imp_dbh->first_sth = imp_sth;
 
     DBI_TRACE_imp_xxh(imp_sth, 3, (DBIc_LOGPIO(imp_sth), "dbd_st_prepare: sth inserted into linked list.\n"));
+
+    /* the columns are described already: make NUM_OF_FIELDS, NAME, TYPE,
+       PRECISION, SCALE and NULLABLE available right after prepare */
+    DBIc_NUM_FIELDS(imp_sth) = imp_sth->out_sqlda ? imp_sth->out_sqlda->sqld : 0;
 
     /* tell DBI that we have a real statement handle now */
     DBIc_IMPSET_on(imp_sth);
@@ -1400,17 +1637,19 @@ AV *dbd_st_fetch(SV *sth, imp_sth_t *imp_sth)
             switch (dtype)
             {
 #ifdef SQL_BOOLEAN
-                case SQL_BOOLEAN:
-                    FB_BOOLEAN b = (*((FB_BOOLEAN *) (var->sqldata)));
+                case SQL_BOOLEAN: 
+                    {
+                       FB_BOOLEAN b = (*((FB_BOOLEAN *) (var->sqldata)));
 #ifdef sv_set_bool
-                    sv_set_bool(sv, b == FB_TRUE);
+                       sv_set_bool(sv, b == FB_TRUE);
 #else
 #ifdef sv_setbool
-                    sv_setbool(sv, b == FB_TRUE);
+                       sv_setbool(sv, b == FB_TRUE);
 #else
-                    sv_setiv(sv, (b == FB_TRUE) ? 1 : 0);
+                       sv_setiv(sv, (b == FB_TRUE) ? 1 : 0);
 #endif
 #endif
+                    } 
                     break;
 #endif
 
@@ -1571,6 +1810,22 @@ AV *dbd_st_fetch(SV *sth, imp_sth_t *imp_sth)
                     DBD_VARY *vary = (DBD_VARY *) var->sqldata;
                     sv_setpvn(sv, vary->vary_string, vary->vary_length);
                     /* Note that sqllen for VARCHARs is the max length */
+                    if (imp_dbh->ib_bignum && imp_sth->out_desc)
+                    {
+                        /* INT128 / DECFLOAT coerced to text, see
+                           ib_coerce_to_text(); the original type is in
+                           out_desc */
+                        XSQLVAR *orig = &imp_sth->out_desc[i];
+                        int otype = orig->sqltype & ~1;
+                        if (otype == SQL_INT128 || otype == SQL_DEC16
+                            || otype == SQL_DEC34)
+                        {
+                            ib_make_bignum(sv,
+                                (otype == SQL_INT128 && orig->sqlscale == 0)
+                                    ? "Math::BigInt" : "Math::BigFloat");
+                            break;
+                        }
+                    }
                     maybe_upgrade_to_utf8(imp_dbh, sv);
                     break;
                 }
@@ -1698,6 +1953,181 @@ AV *dbd_st_fetch(SV *sth, imp_sth_t *imp_sth)
                     }
 #endif
 
+                    strftime(buf, sizeof(buf), format, &times);
+                    sv_setpvn(sv, buf, strlen(buf));
+                    break;
+                }
+
+                /*
+                 * Firebird 4.0+: TIME WITH TIME ZONE and TIMESTAMP WITH TIME ZONE
+                 *
+                 * These types store the value in UTC plus a timezone identifier.
+                 * The timezone identifier is either:
+                 *   - An offset zone ID (0..2878): displacement = time_zone - FB_TZ_ONE_DAY_OFFSET
+                 *   - FB_TZ_GMT_ZONE (65535): UTC, displacement = 0
+                 *   - A named zone ID (> 2878 and < 65535): requires ICU timezone DB to decode
+                 *
+                 * We apply the offset (if available) to convert UTC to local time,
+                 * and format the result with the timezone offset appended.
+                 * For named zones, we display UTC with offset "+00:00".
+                 *
+                 * The *_EX variants (SQL_TIMESTAMP_TZ_EX, SQL_TIME_TZ_EX) carry
+                 * an explicit signed-minute offset in the ext_offset field.
+                 */
+                case SQL_TIMESTAMP_TZ:
+                case SQL_TIMESTAMP_TZ_EX:
+                case SQL_TIME_TZ:
+                case SQL_TIME_TZ_EX:
+                {
+                    char     *format = NULL, buf[128];
+                    struct tm times;
+                    long int  fpsec = 0;
+                    ISC_SHORT offset_minutes = 0;
+
+                    Zero(&times, 1, struct tm);
+
+                    switch (dtype)
+                    {
+                        case SQL_TIMESTAMP_TZ_EX:
+                        {
+                            ISC_TIMESTAMP_TZ_EX *ts = (ISC_TIMESTAMP_TZ_EX *) var->sqldata;
+                            isc_decode_timestamp(&ts->utc_timestamp, &times);
+                            fpsec = ts->utc_timestamp.timestamp_time % ISC_TIME_SECONDS_PRECISION;
+                            offset_minutes = ts->ext_offset;
+                            break;
+                        }
+                        case SQL_TIMESTAMP_TZ:
+                        {
+                            ISC_TIMESTAMP_TZ *ts = (ISC_TIMESTAMP_TZ *) var->sqldata;
+                            isc_decode_timestamp(&ts->utc_timestamp, &times);
+                            fpsec = ts->utc_timestamp.timestamp_time % ISC_TIME_SECONDS_PRECISION;
+                            if (ts->time_zone == FB_TZ_GMT_ZONE)
+                                offset_minutes = 0;
+                            else if (ts->time_zone <= FB_TZ_MAX_OFFSET_ZONE)
+                                offset_minutes = (ISC_SHORT)((int)ts->time_zone - FB_TZ_ONE_DAY_OFFSET);
+                            /* else named zone: use UTC (offset_minutes stays 0) */
+                            break;
+                        }
+                        case SQL_TIME_TZ_EX:
+                        {
+                            ISC_TIME_TZ_EX *t = (ISC_TIME_TZ_EX *) var->sqldata;
+                            isc_decode_sql_time(&t->utc_time, &times);
+                            fpsec = t->utc_time % ISC_TIME_SECONDS_PRECISION;
+                            offset_minutes = t->ext_offset;
+                            break;
+                        }
+                        case SQL_TIME_TZ:
+                        {
+                            ISC_TIME_TZ *t = (ISC_TIME_TZ *) var->sqldata;
+                            isc_decode_sql_time(&t->utc_time, &times);
+                            fpsec = t->utc_time % ISC_TIME_SECONDS_PRECISION;
+                            if (t->time_zone == FB_TZ_GMT_ZONE)
+                                offset_minutes = 0;
+                            else if (t->time_zone <= FB_TZ_MAX_OFFSET_ZONE)
+                                offset_minutes = (ISC_SHORT)((int)t->time_zone - FB_TZ_ONE_DAY_OFFSET);
+                            /* else named zone: use UTC (offset_minutes stays 0) */
+                            break;
+                        }
+                    }
+
+                    /* Apply timezone offset: convert UTC to local time.
+                     * Handle day boundary crossings by normalizing tm_mday,
+                     * tm_mon, and tm_year to account for month/year rollover. */
+                    {
+#define FB_TZ_IS_LEAP_YEAR(y) (((y)%4==0 && (y)%100!=0) || (y)%400==0)
+#define FB_TZ_DAYS_IN_MONTH(m, y) \
+    ((m)==1 ? (FB_TZ_IS_LEAP_YEAR(y) ? 29 : 28) : \
+    ((m)<7) ? (((m)%2==0) ? 31 : 30) : (((m)%2==0) ? 30 : 31))
+
+                        int total_min = times.tm_hour * 60 + times.tm_min + (int)offset_minutes;
+                        if (total_min < 0) {
+                            total_min += 24 * 60;
+                            times.tm_mday -= 1;
+                            if (times.tm_mday < 1) {
+                                times.tm_mon -= 1;
+                                if (times.tm_mon < 0) {
+                                    times.tm_mon = 11;
+                                    times.tm_year -= 1;
+                                }
+                                times.tm_mday = FB_TZ_DAYS_IN_MONTH(
+                                    times.tm_mon, times.tm_year + 1900);
+                            }
+                        } else if (total_min >= 24 * 60) {
+                            total_min -= 24 * 60;
+                            times.tm_mday += 1;
+                            if (times.tm_mday >
+                                FB_TZ_DAYS_IN_MONTH(times.tm_mon, times.tm_year + 1900))
+                            {
+                                times.tm_mday = 1;
+                                times.tm_mon += 1;
+                                if (times.tm_mon > 11) {
+                                    times.tm_mon = 0;
+                                    times.tm_year += 1;
+                                }
+                            }
+                        }
+                        times.tm_hour = total_min / 60;
+                        times.tm_min  = total_min % 60;
+#undef FB_TZ_IS_LEAP_YEAR
+#undef FB_TZ_DAYS_IN_MONTH
+                    }
+
+                    /* Determine format string */
+                    if (dtype == SQL_TIMESTAMP_TZ || dtype == SQL_TIMESTAMP_TZ_EX)
+                        format = imp_sth->timestampformat ?
+                            imp_sth->timestampformat : imp_dbh->timestampformat;
+                    else
+                        format = imp_sth->timeformat ?
+                            imp_sth->timeformat : imp_dbh->timeformat;
+
+                    DBI_TRACE_imp_xxh(imp_sth, 3, (DBIc_LOGPIO(imp_sth),
+                        "Decode TZ type passed, offset=%d minutes.\n", (int)offset_minutes));
+
+                    /* ISO format: YYYY-MM-DD HH:MM:SS.NNNN +HH:MM */
+                    if (!format || strEQ(format, "iso") || strEQ(format, "ISO"))
+                    {
+                        int abs_off = offset_minutes < 0 ? -offset_minutes : offset_minutes;
+                        char tz_str[10];
+                        snprintf(tz_str, sizeof(tz_str), " %c%02d:%02d",
+                                 offset_minutes < 0 ? '-' : '+',
+                                 abs_off / 60, abs_off % 60);
+
+                        if (dtype == SQL_TIMESTAMP_TZ || dtype == SQL_TIMESTAMP_TZ_EX)
+                            snprintf(buf, sizeof(buf),
+                                     "%04d-%02d-%02d %02d:%02d:%02d.%04ld%s",
+                                     times.tm_year + 1900, times.tm_mon + 1,
+                                     times.tm_mday, times.tm_hour, times.tm_min,
+                                     times.tm_sec, fpsec, tz_str);
+                        else
+                            snprintf(buf, sizeof(buf), "%02d:%02d:%02d.%04ld%s",
+                                     times.tm_hour, times.tm_min, times.tm_sec,
+                                     fpsec, tz_str);
+
+                        sv_setpvn(sv, buf, strlen(buf));
+                        break;
+                    }
+
+                    /* TM format: return as reference to array (like localtime()),
+                     * with two extra elements: fractional seconds and offset minutes */
+                    if (strEQ(format, "tm") || strEQ(format, "TM"))
+                    {
+                        AV *list = newAV();
+                        av_push(list, newSViv(times.tm_sec));
+                        av_push(list, newSViv(times.tm_min));
+                        av_push(list, newSViv(times.tm_hour));
+                        av_push(list, newSViv(times.tm_mday));
+                        av_push(list, newSViv(times.tm_mon));
+                        av_push(list, newSViv(times.tm_year));
+                        av_push(list, newSViv(times.tm_wday));
+                        av_push(list, newSViv(times.tm_yday));
+                        av_push(list, newSViv(times.tm_isdst));
+                        av_push(list, newSViv(fpsec));
+                        av_push(list, newSViv((IV)offset_minutes));
+                        sv_setsv(sv, sv_2mortal(newRV_noinc((SV *) list)));
+                        break;
+                    }
+
+                    /* strftime() format - no timezone info in output */
                     strftime(buf, sizeof(buf), format, &times);
                     sv_setpvn(sv, buf, strlen(buf));
                     break;
@@ -1937,6 +2367,8 @@ void dbd_st_destroy(SV *sth, imp_sth_t *imp_sth)
         Safefree(imp_sth->out_sqlda);
         imp_sth->out_sqlda = NULL;
     }
+    FREE_SETNULL(imp_sth->out_desc);
+    FREE_SETNULL(imp_sth->in_desc);
 
     /* free all other resources */
     FREE_SETNULL(imp_sth->dateformat);
@@ -1990,6 +2422,8 @@ SV* dbd_st_FETCH_attrib(SV *sth, imp_sth_t *imp_sth, SV *keysv)
     SV      *result = NULL;
     /* Default to caching results for DBI dispatch quick_FETCH  */
     int cacheit = TRUE;
+    D_imp_dbh_from_sth;
+    int dbi_meta = imp_dbh->ib_dbi_metadata;
 
     DBI_TRACE_imp_xxh(imp_sth, 2, (DBIc_LOGPIO(imp_sth), "dbd_st_FETCH - %s\n", key));
 
@@ -2012,8 +2446,9 @@ SV* dbd_st_FETCH_attrib(SV *sth, imp_sth_t *imp_sth, SV *keysv)
         av = newAV();
         result = newRV_inc(sv_2mortal((SV*)av));
         while(--i >= 0)
-            av_store(av, i,
-                     newSViv(ib2sql_type(imp_sth->out_sqlda->sqlvar[i].sqltype)));
+            av_store(av, i, newSViv(dbi_meta
+                     ? ib_dbi_type(OUT_DESC_P(imp_sth, i))
+                     : ib2sql_type(OUT_DESC(imp_sth, i).sqltype)));
     }
     /**************************************************************************/
     else if (kl==5 && strEQ(key, "SCALE"))
@@ -2026,7 +2461,15 @@ SV* dbd_st_FETCH_attrib(SV *sth, imp_sth_t *imp_sth, SV *keysv)
         av = newAV();
         result = newRV_inc(sv_2mortal((SV*)av));
         while(--i >= 0)
-            av_store(av, i, newSViv(imp_sth->out_sqlda->sqlvar[i].sqlscale));
+        {
+            if (dbi_meta)
+            {
+                int s = ib_dbi_scale(OUT_DESC_P(imp_sth, i));
+                av_store(av, i, s < 0 ? newSV(0) : newSViv(s));
+            }
+            else
+                av_store(av, i, newSViv(OUT_DESC(imp_sth, i).sqlscale));
+        }
 
     }
     /**************************************************************************/
@@ -2040,7 +2483,15 @@ SV* dbd_st_FETCH_attrib(SV *sth, imp_sth_t *imp_sth, SV *keysv)
         av = newAV();
         result = newRV_inc(sv_2mortal((SV*)av));
         while(--i >= 0)
-            av_store(av, i, newSViv(imp_sth->out_sqlda->sqlvar[i].sqllen));
+        {
+            if (dbi_meta)
+            {
+                int p = ib_dbi_precision(OUT_DESC_P(imp_sth, i));
+                av_store(av, i, p < 0 ? newSV(0) : newSViv(p));
+            }
+            else
+                av_store(av, i, newSViv(OUT_DESC(imp_sth, i).sqllen));
+        }
     }
     /**************************************************************************/
     else if (kl==4 && strEQ(key, "NAME"))
@@ -2305,15 +2756,29 @@ static int ib_fill_isqlda(SV *sth, imp_sth_t *imp_sth, SV *param, SV *value,
         (void)hv_store( imp_sth->param_values, p, len, newSVsv(value), 0 );
     } while (0);
 
+    /*
+     * A previous bind may have coerced this XSQLVAR (e.g. a DATE bound from a
+     * string becomes SQL_TEXT): start again from the server's description,
+     * dropping a data buffer that was sized for the coerced type.
+     * (This replaces the old "sqlsubtype = 0x77" marker, which Firebird 6
+     * rejects as an unknown character set: "text subtype 119 not located".)
+     */
+    if (imp_sth->in_desc)
+    {
+        XSQLVAR *desc = &(imp_sth->in_desc[i]);
+
+        if (ivar->sqltype != desc->sqltype || ivar->sqllen != desc->sqllen)
+        {
+            FREE_SETNULL(ivar->sqldata);
+            ivar->sqltype = desc->sqltype;
+            ivar->sqllen  = desc->sqllen;
+        }
+        ivar->sqlsubtype = desc->sqlsubtype;
+        ivar->sqlscale   = desc->sqlscale;
+    }
+
     /* data type minus nullable flag */
     dtype = ivar->sqltype & ~1;
-
-    /* workaround for date problem (bug #429820) */
-    if (dtype == SQL_TEXT)
-    {
-        if (ivar->sqlsubtype == 0x77)
-            dtype = SQL_TIMESTAMP;
-    }
 
     switch (dtype)
     {
@@ -2330,6 +2795,8 @@ static int ib_fill_isqlda(SV *sth, imp_sth_t *imp_sth, SV *param, SV *value,
                 char err[ERRBUFSIZE];
                 snprintf(err, sizeof(err), "String truncation (SQL_VARYING): attempted to bind %lu octets to column sized %lu",
                         (long unsigned)len, (long unsigned)(sizeof(char) * (ivar->sqllen)));
+                do_error(sth, 2, err);
+                retval = FALSE;
                 break;
             }
 
@@ -2353,6 +2820,8 @@ static int ib_fill_isqlda(SV *sth, imp_sth_t *imp_sth, SV *param, SV *value,
                 char err[ERRBUFSIZE];
                 snprintf(err, sizeof(err), "String truncation (SQL_TEXT): attempted to bind %lu octets to column sized %lu",
                         (long unsigned)len, (long unsigned)(sizeof(char) * (ivar->sqllen)));
+                do_error(sth, 2, err);
+                retval = FALSE;
                 break;
             }
 
@@ -2648,9 +3117,7 @@ static int ib_fill_isqlda(SV *sth, imp_sth_t *imp_sth, SV *param, SV *value,
                     len = 100;
                 }
 
-                /* workaround for date problem (bug #429820) */
-                ivar->sqlsubtype = 0x77; /* (0x77 is a random value) */
-
+                ivar->sqlsubtype = 0;   /* character set NONE */
                 ivar->sqllen = len;
                 /*
                  * I should not allocate based on len, I should allocate
@@ -2735,6 +3202,60 @@ static int ib_fill_isqlda(SV *sth, imp_sth_t *imp_sth, SV *param, SV *value,
                         break;
                     }
                 }
+            }
+            break;
+
+
+        /**********************************************************************/
+        /*
+         * Firebird 4.0+: TIMESTAMP WITH TIME ZONE and TIME WITH TIME ZONE
+         *
+         * Binding is done by converting the column type to SQL_TEXT and
+         * letting Firebird's server-side parser interpret the string literal.
+         * Accepted string formats (examples):
+         *   TIMESTAMP: '2020-02-03 20:00:00.0000 America/New_York'
+         *              '2020-02-03 20:00:00.0000 -05:00'
+         *   TIME:      '20:00:00.0000 America/New_York'
+         *              '20:00:00.0000 -05:00'
+         */
+        case SQL_TIMESTAMP_TZ:
+        case SQL_TIMESTAMP_TZ_EX:
+        case SQL_TIME_TZ:
+        case SQL_TIME_TZ_EX:
+            DBI_TRACE_imp_xxh(imp_sth, 1, (DBIc_LOGPIO(imp_sth),
+                "ib_fill_isqlda: SQL_TIMESTAMP_TZ/SQL_TIME_TZ\n"));
+
+            if (SvPOK(value) || SvTYPE(value) == SVt_PVMG)
+            {
+                /*
+                 * Coerce to CHAR string, letting Firebird parse the
+                 * timezone literal (e.g. "2020-02-03 20:00:00 -05:00").
+                 */
+                char *datestring = SvPV(value, len);
+
+                ivar->sqltype = SQL_TEXT | (ivar->sqltype & 1);
+
+                /* prevent overflow: TZ strings can be longer than plain timestamps */
+                if (len > MAX_DATETIME_CHAR_LEN) {
+                    do_error(sth, 2, "TIMESTAMP/TIME WITH TIME ZONE input too long\n");
+                    retval = FALSE;
+                    break;
+                }
+
+                ivar->sqlsubtype = 0;   /* character set NONE */
+                ivar->sqllen = len;
+                if (!(ivar->sqldata))
+                    Newx(ivar->sqldata, MAX_DATETIME_CHAR_LEN + 1, ISC_SCHAR);
+                Copy(datestring, ivar->sqldata, len, ISC_SCHAR);
+                ivar->sqldata[len] = '\0';
+            }
+            else
+            {
+                do_error(sth, 2,
+                    "TIMESTAMP/TIME WITH TIME ZONE binding requires a string value "
+                    "(e.g. '2020-02-03 20:00:00.0000 -05:00' or "
+                    "'2020-02-03 20:00:00.0000 America/New_York')");
+                retval = FALSE;
             }
             break;
 

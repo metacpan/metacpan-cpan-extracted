@@ -21,6 +21,7 @@ use Developer::Dashboard::FileRegistry;
 use Developer::Dashboard::JSON qw(json_encode);
 use Developer::Dashboard::PageDocument;
 use Developer::Dashboard::PageRuntime;
+use Developer::Dashboard::GoRoutine ();
 use Developer::Dashboard::PageRuntime::StreamHandle;
 use Developer::Dashboard::PageStore;
 use Developer::Dashboard::PathRegistry;
@@ -1122,7 +1123,21 @@ PL
     );
     ok( $stream_result->{disconnected}, 'stream_saved_ajax_file marks the run as disconnected when the stream writer closes early' );
     ok( defined $child_pid, 'disconnect test captures the saved ajax worker pid from the first streamed chunk' );
-    ok( !kill( 0, $child_pid ), 'stream_saved_ajax_file terminates the saved ajax worker when the browser stream disconnects' );
+    # Termination is asserted through process_exited, not kill( 0, ... ):
+    # on Windows kill(0) is an existence probe - it opens the process
+    # object, which lives until the last handle to it closes anywhere in
+    # the system, so a worker the product has already terminated and
+    # confirmed exited (through process_exited, inside its own grace
+    # window) still reads as existing for a variable while afterwards.
+    # Evidence: builds 658 and 412 failed this assertion on the Windows
+    # sandbox leg - 412 solo, on a free box - while the probe runs on
+    # that box showed process_exited true at the instant
+    # stream_saved_ajax_file returned and kill(0) flipping only 0.454
+    # and 0.536 seconds later idle, 0.011 under load: the same drain
+    # class as the GoRoutine shape. process_exited measures completion
+    # directly, and its own pins (t/232, both directions) keep the
+    # probe honest.
+    ok( Developer::Dashboard::GoRoutine::process_exited($child_pid), 'stream_saved_ajax_file terminates the saved ajax worker when the browser stream disconnects' );
 }
 {
     my $saved_path = File::Spec->catfile( $paths->dashboards_root, 'ajax', 'writer-error-runner.pl' );

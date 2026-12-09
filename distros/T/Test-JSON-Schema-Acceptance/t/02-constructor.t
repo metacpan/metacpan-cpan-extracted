@@ -12,16 +12,28 @@ no if "$]" >= 5.033001, feature => 'multidimensional';
 no if "$]" >= 5.033006, feature => 'bareword_filehandles';
 no if "$]" >= 5.041009, feature => 'smartmatch';
 
-use Test2::V0 -no_pragmas => 1;
-use if $ENV{AUTHOR_TESTING}, 'Test2::Warnings';
 use Test2::Tools::Exception;
 use Test::File::ShareDir -share => { -dist => { 'Test-JSON-Schema-Acceptance' => 'share' } };
 use Test::JSON::Schema::Acceptance;
+
+use lib 't/lib';
+use Helper;
 
 is(
   Test::JSON::Schema::Acceptance->new->specification,
   'draft2020-12',
   '"specification" defaults to latest draft'
+);
+
+cmp_result(
+  Test::JSON::Schema::Acceptance->new->submodule_status,
+  !-f 'share/submodule_status' ? {}
+    : {
+      commit => re(qr/^[[:xdigit:]]{40} \(Test-JSON-Schema-Acceptance-\d+\.[0-9]{3}-[0-9]+-g[[:xdigit:]]{8}\)\z/a),
+      url => '/Volumes/chambord/Users/ether/git/JSON-Schema-Test-Suite.git',
+    },
+  '"submodule_status" returns correct value for current environment ('.
+    (!-f 'share/submodule_status' ? 'in git' : 'in shipped dist').')',
 );
 
 is(
@@ -57,12 +69,5 @@ like(
   qr/test_dir does not exist: .*foo/,
   'explicit test_dir argument is checked',
 );
-
-SKIP: {
-  skip 'this test can only be run in the git repository', 1 if not -d '.git';
-
-  is(readlink('share/tests/latest'), 'draft2020-12', 'latest draft is still 2020-12')
-    or warn 'a new draft has been released! update the "latest" munging in BUILDARGS!';
-}
 
 done_testing;

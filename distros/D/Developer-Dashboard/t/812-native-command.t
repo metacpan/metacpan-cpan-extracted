@@ -236,6 +236,95 @@ SKIP: {
 # The _gate_run shape: cd && HOME=... perl entrypoint args.
 _is_same_as_sh( 'gate-run shape', qq{cd '$tmp' && HOME='$tmp' '$perl' -I'$tmp' -e 'print join(",", \@ARGV), "\\n"' one two} );
 
+# The timeout option (R583): opt-in, a fourth return value only when it
+# is passed, and a stuck child killed with its whole tree at the bound
+# instead of being waited on for ever. The stuck-child cases plant a
+# 30 second sleeper under a 2 second bound on BOTH execution paths -
+# the Unix sh path and the force_windows plan path - and assert it
+# fails fast and named (timed_out 1, exit -1), never anywhere near the
+# sleeper's own 30 seconds.
+{
+    my @bounded = run_shell_command( qq{'$perl' -e 'print "hi\\n"'}, { timeout => 30 } );
+    is( scalar @bounded, 4, 'timeout option returns a fourth value on the Unix path' );
+    is( $bounded[0], "hi\n", 'bounded Unix run keeps stdout' );
+    is( $bounded[2], 0, 'bounded Unix run keeps the exit code' );
+    is( $bounded[3], 0, 'bounded Unix run inside the bound is not a timeout' );
+    my @bounded_exit = run_shell_command( qq{'$perl' -e 'exit 3'}, { timeout => 30 } );
+    is( $bounded_exit[2], 3, 'bounded Unix run passes a non-zero exit through' );
+    is( $bounded_exit[3], 0, 'bounded Unix non-zero exit is not a timeout' );
+    my $started = time();
+    my @stuck = run_shell_command( qq{'$perl' -e 'sleep 30'}, { timeout => 2 } );
+    my $elapsed = time() - $started;
+    is( $stuck[3], 1, 'stuck Unix child is reported as a timeout' );
+    is( $stuck[2], -1, 'stuck Unix child returns exit -1' );
+    ok( $elapsed < 15, "stuck Unix child failed fast (elapsed ${elapsed}s against the 30s sleeper)" );
+}
+{
+    my @bounded = run_shell_command( qq{'$perl' -e 'print "hi\\n"'}, { force_windows => 1, timeout => 30 } );
+    is( scalar @bounded, 4, 'timeout option returns a fourth value on the Windows path' );
+    is( $bounded[0], "hi\n", 'bounded Windows-path run keeps stdout' );
+    is( $bounded[2], 0, 'bounded Windows-path run keeps the exit code' );
+    is( $bounded[3], 0, 'bounded Windows-path run inside the bound is not a timeout' );
+    my @bounded_exit = run_shell_command( qq{'$perl' -e 'exit 3'}, { force_windows => 1, timeout => 30 } );
+    is( $bounded_exit[2], 3, 'bounded Windows-path run passes a non-zero exit through' );
+    is( $bounded_exit[3], 0, 'bounded Windows-path non-zero exit is not a timeout' );
+    my ( $pipe_out, undef, undef, $pipe_timed_out ) = run_shell_command( qq{printf 'x\\n' | '$perl' -e 'print <STDIN>'}, { force_windows => 1, timeout => 30 } );
+    is( $pipe_out, "x\n", 'bounded Windows-path pipe delivers the producer output' );
+    is( $pipe_timed_out, 0, 'bounded Windows-path pipe is not a timeout' );
+    my ( $chain_out, undef, undef, $chain_timed_out ) = run_shell_command( qq{cd '$tmp' && '$perl' -e 'use Cwd; print getcwd(), "\\n"'}, { force_windows => 1, timeout => 30 } );
+    # macOS resolves the tempdir's /var symlink in getcwd, so the child
+    # reports /private/var/folders/... where $tmp says /var/folders/...
+    # (proof 330, test 133 - the neighbouring comparisons never meet
+    # this because they compare two live outputs, both resolved).
+    # Normalise the /private prefix away on both sides, the
+    # _portable_path discipline, before comparing: the assertion is
+    # about the directory, not the spelling of its path.
+    my $chain_got = $chain_out;
+    $chain_got =~ s{\A/private(?=/)}{};
+    my $chain_expected = "$tmp\n";
+    $chain_expected =~ s{\A/private(?=/)}{};
+    # Windows spells the same directory two ways: Cwd::getcwd in the
+    # child returns the forward-slash form, File::Temp's $tmp carries
+    # backslashes (proof 332, test 133 on both Windows legs - got and
+    # expected were character for character the same directory).
+    # Compare both sides in the forward-slash form: the assertion is
+    # about the directory, not the spelling of its path.
+    $chain_got =~ s{\\}{/}g;
+    $chain_expected =~ s{\\}{/}g;
+    is( $chain_got, $chain_expected, 'bounded Windows-path cd chain runs in the directory' );
+    is( $chain_timed_out, 0, 'bounded Windows-path cd chain is not a timeout' );
+    my ( $redir_out, undef, undef, $redir_timed_out ) = run_shell_command( qq{'$perl' -e 'local \$/; print <STDIN>' < '$json'}, { force_windows => 1, timeout => 30 } );
+    is( $redir_out, "{\"alpha\":{\"beta\":2}}\n", 'bounded Windows-path input redirect feeds stdin' );
+    is( $redir_timed_out, 0, 'bounded Windows-path input redirect is not a timeout' );
+    {
+        local $ENV{DD_NATIVE_COMMAND_TEST} = 'ambient';
+        my ( $env_out, undef, undef, $env_timed_out ) = run_shell_command( qq{'$perl' -e 'print \$ENV{DD_NATIVE_COMMAND_TEST} // "undef", "\\n"'},
+            { force_windows => 1, timeout => 30, env => { DD_NATIVE_COMMAND_TEST => 'override' } } );
+        is( $env_out, "override\n", 'bounded Windows-path run applies the env override' );
+        is( $env_timed_out, 0, 'bounded Windows-path env override run is not a timeout' );
+        my ( $env_del_out, undef, undef, undef ) = run_shell_command( qq{'$perl' -e 'print \$ENV{DD_NATIVE_COMMAND_TEST} // "undef", "\\n"'},
+            { force_windows => 1, timeout => 30, env => { DD_NATIVE_COMMAND_TEST => undef } } );
+        is( $env_del_out, "undef\n", 'bounded Windows-path run honours an env delete' );
+    }
+    my $started = time();
+    my @stuck = run_shell_command( qq{'$perl' -e 'sleep 30'}, { force_windows => 1, timeout => 2 } );
+    my $elapsed = time() - $started;
+    is( $stuck[3], 1, 'stuck Windows-path child is reported as a timeout' );
+    is( $stuck[2], -1, 'stuck Windows-path child returns exit -1' );
+    ok( $elapsed < 15, "stuck Windows-path child failed fast (elapsed ${elapsed}s against the 30s sleeper)" );
+}
+{
+    my @plain = run_shell_command( qq{'$perl' -e 'print "hi\\n"'}, {} );
+    is( scalar @plain, 3, 'no timeout option returns exactly three values on the Unix path' );
+    my @plain_win = run_shell_command( qq{'$perl' -e 'print "hi\\n"'}, { force_windows => 1 } );
+    is( scalar @plain_win, 3, 'no timeout option returns exactly three values on the Windows path' );
+    my $died_zero = eval { run_shell_command( qq{'$perl' -e 'print 1'}, { timeout => 0 } ); 1 } ? 0 : 1;
+    ok( $died_zero, 'a zero timeout dies instead of guessing' );
+    my $died_text = eval { run_shell_command( qq{'$perl' -e 'print 1'}, { timeout => 'soon' } ); 1 } ? 0 : 1;
+    ok( $died_text, 'a non-numeric timeout dies instead of guessing' );
+    like( $@, qr/timeout must be a positive number of seconds/, 'an invalid timeout names the problem' );
+}
+
 # Unsupported constructs must die loudly, never guess.
 for my $case (
     [ 'bash -lc',              qq{bash -lc 'echo hi'} ],

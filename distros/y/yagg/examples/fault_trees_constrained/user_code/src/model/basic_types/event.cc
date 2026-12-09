@@ -4,7 +4,7 @@
 
 unsigned long int Event::max_allocated = 0;
 std::set<unsigned long int>* Event::reclaimed_ids = NULL;
-function<unsigned long int, unsigned long int>* Event::references = NULL;
+mapping<unsigned long int, unsigned long int>* Event::references = NULL;
 
 // ----------------------------------------------------------------------------------
 
@@ -25,7 +25,7 @@ Event::Event()
   // Allocate the static members if necessary
   if (references == NULL)
   {
-    references = new function<unsigned long int, unsigned long int>;
+    references = new mapping<unsigned long int, unsigned long int>;
     reclaimed_ids = new std::set<unsigned long int>;
   }
 

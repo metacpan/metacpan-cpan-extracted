@@ -40,6 +40,8 @@ my($expect);
 %token PERCENT_NONASSOC
 
 %token PERCENT_PREC
+/* yagg extension: the action has no side effects, so don't fork for it */
+%token PERCENT_PURE
 
 
 /*----------------------.
@@ -363,6 +365,20 @@ rules:
           }
         }
 
+        # A %pure action changes nothing but $$, so the generator doesn't
+        # need to fork before running it
+        my $pure = 0;
+
+        for(my $j=0;$j<=$#{$_[2][$i]};$j++)
+        {
+          if ($_[2][$i][$j][0] eq 'PERCENT_PURE')
+          {
+            $pure = 1;
+            splice(@{$_[2][$i]},$j,1);
+            $j--;
+          }
+        }
+
         # Dereference last code block
         my $code_block_found = 0;
 
@@ -377,9 +393,15 @@ rules:
             my @code_and_line_numbers = @{ $_[2][$i][-1][1] };
             push @code_and_line_numbers, @{ $_[2][$i][-1][2] }
               if defined $_[2][$i][-1][2];
+            # [ action, line, unaction, unaction line, pure ]
+            $code_and_line_numbers[4] = $pure;
             splice(@{$_[2][$i]},-1,1,($precedence,\@code_and_line_numbers));
           }
         }
+
+        _SyntaxError(0,"\%pure has no effect on a rule without an action block",
+          $_[1][1])
+          if $pure && !$code_block_found;
 
         # Append undef, undef if no code block was found
         push @{$_[2][$i]}, $precedence, undef unless $code_block_found;
@@ -418,6 +440,11 @@ rhs:
       {
         push(@{$_[1]}, [ 'BRACED_CODE', $_[3] ] );
       }
+      $_[1];
+    }
+| rhs PERCENT_PURE
+    {
+      push(@{$_[1]}, [ 'PERCENT_PURE' ]);
       $_[1];
     }
 | rhs PERCENT_PREC symbol
@@ -768,6 +795,8 @@ sub _Lexer {
     else {# In rule section
             $$input=~/\G%(prec)/gc
         and return('PERCENT_PREC',[ undef, $lineno[0] ]);
+            $$input=~/\G%pure(?![-_\w])/gc
+        and return('PERCENT_PURE',[ undef, $lineno[0] ]);
     }
 
         $$input=~/\G=/gc

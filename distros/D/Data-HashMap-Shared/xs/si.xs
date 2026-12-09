@@ -21,7 +21,6 @@ SV*
 new_sharded(SV* class_sv, SV* path_prefix_sv, SV* num_shards_sv, SV* max_entries_sv, SV* lru_max_sv = NULL, SV* ttl_default_sv = NULL, SV* lru_skip_sv = NULL, SV* arena_cap_sv = NULL, SV* file_mode_sv = NULL)
     CODE:
         const char *class = shm_invocant_class(aTHX_ class_sv, "Data::HashMap::Shared::SI");
-        const char* path_prefix = SHM_WRITE_PATH_ARG(path_prefix_sv, "path prefix", "Data::HashMap::Shared::SI", "new_sharded");
         uint32_t max_entries = shm_u32_arg(aTHX_ max_entries_sv, "max_entries", "Data::HashMap::Shared::SI", 0);
         uint32_t lru_max = shm_u32_arg(aTHX_ lru_max_sv, "lru_max", "Data::HashMap::Shared::SI", 0);
         uint32_t ttl_default = shm_u32_arg(aTHX_ ttl_default_sv, "ttl_default", "Data::HashMap::Shared::SI", 0);
@@ -29,6 +28,7 @@ new_sharded(SV* class_sv, SV* path_prefix_sv, SV* num_shards_sv, SV* max_entries
         uint64_t arena_cap = arena_cap_sv ? shm_count_arg(aTHX_ arena_cap_sv, "arena_cap", "Data::HashMap::Shared::SI") : 0;
         UV file_mode = file_mode_sv ? shm_count_arg(aTHX_ file_mode_sv, "file_mode", "Data::HashMap::Shared::SI") : 0600;
         uint32_t num_shards = shm_u32_arg(aTHX_ num_shards_sv, "num_shards", "Data::HashMap::Shared::SI", 0);
+        const char* path_prefix = SHM_WRITE_PATH_ARG(path_prefix_sv, "path prefix", "Data::HashMap::Shared::SI", "new_sharded");
         char errbuf[SHM_ERR_BUFLEN]; ShmHandle* map = shm_si_create_sharded(path_prefix, (uint32_t)num_shards, (uint32_t)max_entries, (uint32_t)lru_max, (uint32_t)ttl_default, (uint32_t)lru_skip, (uint64_t)arena_cap, shm_file_mode(aTHX_ file_mode, "Data::HashMap::Shared::SI"), errbuf);
         if (!map) croak("Data::HashMap::Shared::SI: %s", errbuf[0] ? errbuf : "unknown error");
         SHM_RETURN_MAP(map, "Data::HashMap::Shared::SI", class);
@@ -82,7 +82,7 @@ void
 freeze(SV* self_sv)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_fully_sealed(h)) croak("Data::HashMap::Shared::SI->freeze: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_fully_sealed(h)) croak("Data::HashMap::Shared::SI->freeze: map is frozen (read-only)");
         if (shm_freeze(h) != 0) croak("Data::HashMap::Shared::SI->freeze: msync: %s", strerror(errno));
         shm_mark_readonly(h);
 
@@ -98,7 +98,7 @@ UV
 readonly(SV* self_sv)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        RETVAL = (UV)(h->readonly ? 1 : 0);
+        RETVAL = (UV)(h->ctx.readonly ? 1 : 0);
     OUTPUT:
         RETVAL
 
@@ -106,7 +106,7 @@ IV
 memfd(SV* self_sv)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        RETVAL = h->backing_fd;
+        RETVAL = shm_backing_fd(h);
     OUTPUT:
         RETVAL
 
@@ -130,7 +130,7 @@ bool
 put(SV* self_sv, SV* key_sv, int64_t value)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         EXTRACT_STR_KEY(key_sv);
         REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
         RETVAL = shm_si_put(h, _kstr, (uint32_t)_klen, _kutf8, value);
@@ -141,7 +141,7 @@ UV
 set_multi(SV* self_sv, ...)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         if ((items - 1) % 2 != 0) croak("%s: set_multi requires an even number of arguments (key, value pairs)", shm_class);
         uint32_t count = 0;
         /* Value first: its get-magic can free the key's PV.  It lands in a local
@@ -186,7 +186,7 @@ UV
 remove_multi(SV* self_sv, ...)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         uint32_t count = 0;
         if (h->shard_handles) {
             for (int i = 1; i < items; i++) {
@@ -239,11 +239,11 @@ get_multi(SV* self_sv, ...)
                     PUSHs(&PL_sv_undef);
             }
         } else {
-            ShmHeader *hdr = h->hdr;
-            ShmNodeSI *nodes = (ShmNodeSI *)h->nodes;
-            uint8_t *states = h->states;
-            char *arena = h->arena;
-            uint64_t arena_cap = h->hdr->arena_cap;
+            ShmHeader *hdr = h->mapping->hdr;
+            ShmNodeSI *nodes = (ShmNodeSI *)h->mapping->nodes;
+            uint8_t *states = h->mapping->states;
+            char *arena = h->mapping->arena;
+            uint64_t arena_cap = h->mapping->hdr->arena_cap;
             /* Materialize the keys before the read lock: a FETCH that writes this
              * map would self-deadlock.  Magical keys are copied. */
             const char **keys; STRLEN *klens; bool *kutf8;
@@ -258,7 +258,7 @@ get_multi(SV* self_sv, ...)
             }
             REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
             RDLOCK_GUARD(h);
-            uint32_t now = h->expires_at ? shm_now() : 0;
+            uint32_t now = h->mapping->expires_at ? shm_now() : 0;
             uint32_t mask = hdr->table_cap - 1;
             for (int i = 0; i < nkeys; i++) {
                 const char *_ks = keys[i]; STRLEN _kl = klens[i]; bool _ku = kutf8[i];
@@ -274,7 +274,7 @@ get_multi(SV* self_sv, ...)
                     if (st == SHM_EMPTY) break;
                     if (st != tag) continue;
                     if (shm_si__key_eq_str(&nodes[idx], arena, arena_cap, _ks, (uint32_t)_kl, _ku)) {
-                        if (h->expires_at && h->expires_at[idx] && now >= h->expires_at[idx]) break;
+                        if (h->mapping->expires_at && h->mapping->expires_at[idx] && now >= h->mapping->expires_at[idx]) break;
                         val = __atomic_load_n(&nodes[idx].value, __ATOMIC_RELAXED);
                         fidx = idx;
                         found = 1; break;
@@ -323,7 +323,7 @@ stats(SV* self_sv)
         hv_store(hv, "max_size", 8, newSVuv(shm_si_max_size(h)), 0);
         hv_store(hv, "ttl", 3, newSVuv(shm_si_ttl(h)), 0);
         hv_store(hv, "frozen", 6, newSVuv((UV)shm_is_sealed(h)), 0);
-        hv_store(hv, "readonly", 8, newSVuv((UV)(h->readonly ? 1 : 0)), 0);
+        hv_store(hv, "readonly", 8, newSVuv((UV)(h->ctx.readonly ? 1 : 0)), 0);
         RETVAL = newRV_noinc((SV*)hv);
     OUTPUT:
         RETVAL
@@ -332,7 +332,7 @@ bool
 cas(SV* self_sv, SV* key_sv, int64_t expected, int64_t desired)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         EXTRACT_STR_KEY(key_sv);
         REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
         RETVAL = shm_si_cas(h, _kstr, (uint32_t)_klen, _kutf8, expected, desired);
@@ -343,7 +343,7 @@ SV*
 cas_take(SV* self_sv, SV* key_sv, int64_t expected)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         EXTRACT_STR_KEY(key_sv);
         int64_t out_value;
         REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
@@ -356,7 +356,7 @@ bool
 persist(SV* self_sv, SV* key_sv)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         EXTRACT_STR_KEY(key_sv);
         REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
         RETVAL = shm_si_persist(h, _kstr, (uint32_t)_klen, _kutf8);
@@ -368,7 +368,7 @@ set_ttl(SV* self_sv, SV* key_sv, SV* ttl_sec_sv)
     CODE:
         uint32_t ttl_sec = shm_u32_arg(aTHX_ ttl_sec_sv, "ttl", "Data::HashMap::Shared::SI", 0);
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         EXTRACT_STR_KEY(key_sv);
         REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
         RETVAL = shm_si_set_ttl(h, _kstr, (uint32_t)_klen, _kutf8, (uint32_t)ttl_sec);
@@ -380,7 +380,7 @@ put_ttl(SV* self_sv, SV* key_sv, int64_t value, SV* ttl_sec_sv)
     CODE:
         uint32_t ttl_sec = shm_u32_arg(aTHX_ ttl_sec_sv, "ttl", "Data::HashMap::Shared::SI", 0);
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         EXTRACT_STR_KEY(key_sv);
         REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
         REQUIRE_TTL(h);
@@ -420,7 +420,7 @@ bool
 remove(SV* self_sv, SV* key_sv)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         EXTRACT_STR_KEY(key_sv);
         REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
         RETVAL = shm_si_remove(h, _kstr, (uint32_t)_klen, _kutf8);
@@ -441,7 +441,7 @@ SV*
 incr(SV* self_sv, SV* key_sv)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         EXTRACT_STR_KEY(key_sv);
         REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
         int ok;
@@ -455,7 +455,7 @@ SV*
 decr(SV* self_sv, SV* key_sv)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         EXTRACT_STR_KEY(key_sv);
         REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
         int ok;
@@ -469,7 +469,7 @@ SV*
 incr_by(SV* self_sv, SV* key_sv, int64_t delta)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         EXTRACT_STR_KEY(key_sv);
         REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
         int ok;
@@ -483,7 +483,7 @@ SV*
 max(SV* self_sv, SV* key_sv, int64_t desired)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         EXTRACT_STR_KEY(key_sv);
         REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
         int ok;
@@ -497,7 +497,7 @@ SV*
 min(SV* self_sv, SV* key_sv, int64_t desired)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         EXTRACT_STR_KEY(key_sv);
         REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
         int ok;
@@ -573,7 +573,7 @@ void
 clear(SV* self_sv)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         shm_si_clear(h);
 
 SV*
@@ -588,16 +588,16 @@ to_hash(SV* self_sv)
         ENTER;
         for (uint32_t si = 0; si < ns; si++) {
             ShmHandle *sh = h->shard_handles ? h->shard_handles[si] : h;
-            ShmHeader *hdr = sh->hdr;
-            ShmNodeSI *nodes = (ShmNodeSI *)sh->nodes;
+            ShmHeader *hdr = sh->mapping->hdr;
+            ShmNodeSI *nodes = (ShmNodeSI *)sh->mapping->nodes;
             RDLOCK_GUARD(sh);
-            uint32_t now = sh->expires_at ? shm_now() : 0, left = hdr->size;
+            uint32_t now = sh->mapping->expires_at ? shm_now() : 0, left = hdr->size;
             IV *r = (IV *)SvGROW(raw, (nraw + (STRLEN)left) * sizeof(IV) + 1);
             SvGROW(keys, kused + (STRLEN)left * 16 + 16);
             for (uint32_t i = 0; i < hdr->table_cap && left; i++) {
-                if (SHM_IS_LIVE(sh->states[i]) && !SHM_IS_EXPIRED(sh, i, now)) {
+                if (SHM_IS_LIVE(sh->mapping->states[i]) && !SHM_IS_EXPIRED(sh, i, now)) {
                     char _ib[SHM_INLINE_MAX]; uint32_t klen;
-                    const char *kp = shm_str_ptr(nodes[i].key_off, nodes[i].key_len, sh->arena, sh->hdr->arena_cap, _ib, &klen);
+                    const char *kp = shm_str_ptr(nodes[i].key_off, nodes[i].key_len, sh->mapping->arena, sh->mapping->hdr->arena_cap, _ib, &klen);
                     kused = shm_pack_key(aTHX_ keys, kused, kp, klen, SHM_UNPACK_UTF8(nodes[i].key_len));
                     r[nraw++] = (IV)__atomic_load_n(&nodes[i].value, __ATOMIC_RELAXED);
                     n++; left--;
@@ -614,7 +614,7 @@ SV*
 get_or_set(SV* self_sv, SV* key_sv, int64_t default_value)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         EXTRACT_STR_KEY(key_sv);
         int64_t out;
         REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
@@ -628,7 +628,7 @@ SV*
 take(SV* self_sv, SV* key_sv)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         EXTRACT_STR_KEY(key_sv);
         int64_t out_value;
         REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
@@ -641,7 +641,7 @@ void
 pop(SV* self_sv)
     PPCODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         const char *out_key; uint32_t out_klen; bool out_kutf8;
         int64_t out_val;
         if (!shm_si_pop(h, &out_key, &out_klen, &out_kutf8, &out_val)) XSRETURN_EMPTY;
@@ -655,7 +655,7 @@ void
 shift(SV* self_sv)
     PPCODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         const char *out_key; uint32_t out_klen; bool out_kutf8;
         int64_t out_val;
         if (!shm_si_shift(h, &out_key, &out_klen, &out_kutf8, &out_val)) XSRETURN_EMPTY;
@@ -670,7 +670,7 @@ drain(SV* self_sv, SV* limit_sv)
     PPCODE:
         UV limit = shm_count_arg(aTHX_ limit_sv, "drain limit", "Data::HashMap::Shared::SI");
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         /* Only as many as the map can yield: limit sizes the allocation. */
         {
             UV avail = (UV)shm_si_size(h);
@@ -699,7 +699,7 @@ UV
 flush_expired(SV* self_sv)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         RETVAL = (UV)shm_si_flush_expired(h);
     OUTPUT:
         RETVAL
@@ -709,7 +709,7 @@ flush_expired_partial(SV* self_sv, SV* limit_sv)
     PPCODE:
         uint32_t limit = shm_u32_arg(aTHX_ limit_sv, "limit", "Data::HashMap::Shared::SI", 0);
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         int done = 0;
         uint32_t flushed = shm_si_flush_expired_partial(h, (uint32_t)limit, &done);
         EXTEND(SP, 2);
@@ -728,7 +728,7 @@ bool
 touch(SV* self_sv, SV* key_sv)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         EXTRACT_STR_KEY(key_sv);
         REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
         RETVAL = shm_si_touch(h, _kstr, (uint32_t)_klen, _kutf8);
@@ -740,7 +740,7 @@ reserve(SV* self_sv, SV* target_sv)
     CODE:
         uint32_t target = shm_u32_arg(aTHX_ target_sv, "target", "Data::HashMap::Shared::SI", 0);
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         RETVAL = shm_si_reserve(h, (uint32_t)target);
     OUTPUT:
         RETVAL
@@ -773,7 +773,7 @@ UV
 compact(SV* self_sv)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         RETVAL = (UV)shm_si_compact(h);
     OUTPUT:
         RETVAL
@@ -798,7 +798,7 @@ bool
 add(SV* self_sv, SV* key_sv, int64_t value)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         EXTRACT_STR_KEY(key_sv);
         REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
         RETVAL = shm_si_add(h, _kstr, (uint32_t)_klen, _kutf8, value);
@@ -810,7 +810,7 @@ add_ttl(SV* self_sv, SV* key_sv, int64_t value, SV* ttl_sec_sv)
     CODE:
         uint32_t ttl_sec = shm_u32_arg(aTHX_ ttl_sec_sv, "ttl", "Data::HashMap::Shared::SI", 0);
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         EXTRACT_STR_KEY(key_sv);
         REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
         REQUIRE_TTL(h);
@@ -822,7 +822,7 @@ bool
 update(SV* self_sv, SV* key_sv, int64_t value)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         EXTRACT_STR_KEY(key_sv);
         REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
         RETVAL = shm_si_update(h, _kstr, (uint32_t)_klen, _kutf8, value);
@@ -834,7 +834,7 @@ update_ttl(SV* self_sv, SV* key_sv, int64_t value, SV* ttl_sec_sv)
     CODE:
         uint32_t ttl_sec = shm_u32_arg(aTHX_ ttl_sec_sv, "ttl", "Data::HashMap::Shared::SI", 0);
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         EXTRACT_STR_KEY(key_sv);
         REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
         REQUIRE_TTL(h);
@@ -846,7 +846,7 @@ SV*
 swap(SV* self_sv, SV* key_sv, int64_t value)
     CODE:
         EXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);
-        if (h->readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
+        if (h->ctx.readonly || shm_is_sealed(h)) croak("Data::HashMap::Shared::SI: map is frozen (read-only)");
         EXTRACT_STR_KEY(key_sv);
         int64_t out_value;
         REEXTRACT_MAP("Data::HashMap::Shared::SI", self_sv);

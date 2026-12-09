@@ -5,7 +5,7 @@ use warnings;
 use Hash::Ordered;
 use Scalar::Util 'blessed', 'reftype', 'weaken';
 
-our $VERSION = "v6.30.1";
+our $VERSION = "v6.31.0";
 
 sub new {
     my ($class) = @_;

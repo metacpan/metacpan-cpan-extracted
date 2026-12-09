@@ -6,7 +6,7 @@ use Cpanel::JSON::XS::Type ();
 use Fcntl qw(F_GETFL F_SETFL O_NONBLOCK);
 use IO::Handle ();
 
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 
 my $MAX_LINE = 4 * 1024 * 1024;
 my $CHUNK = 65536;

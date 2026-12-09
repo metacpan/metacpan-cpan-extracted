@@ -2,7 +2,7 @@ package Crypt::OpenPGP::KeyBlock;
 use strict;
 use warnings;
 
-our $VERSION = '1.22'; # VERSION
+our $VERSION = '1.23'; # VERSION
 
 use Crypt::OpenPGP::PacketFactory;
 use Scalar::Util qw( refaddr );
@@ -109,6 +109,8 @@ sub _is_signed_by_primary {
     my $ok = 0;
     for my $sig (@{ $kb->{sigs_over}{$id} || [] }) {
         next unless defined $sig->{type} && $type{ $sig->{type} };
+        ## Invalid by RFC 9580, section 5.2.3.7, whatever the key says.
+        next if $sig->unknown_critical_subpackets;
         $ok = eval {
             my $dgst = $sig->hash_data($primary, $subject) or return 0;
             return 0 unless substr($dgst, 0, 2) eq $sig->{chk};

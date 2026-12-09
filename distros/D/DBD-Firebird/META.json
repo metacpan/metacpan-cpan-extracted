@@ -50,10 +50,13 @@
    },
    "release_status" : "stable",
    "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/mariuz/perl-dbd-firebird/issues"
+      },
       "repository" : {
          "url" : "https://github.com/mariuz/perl-dbd-firebird"
       }
    },
-   "version" : "1.39",
+   "version" : "1.45",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

@@ -61,7 +61,7 @@ my $app = Developer::Dashboard::Web::App->new(
 
 Developer::Dashboard::Web::Server->new(
     app  => $app,
-    host => $ENV{DEVELOPER_DASHBOARD_WEB_HOST} || '0.0.0.0',
+    host => $ENV{DEVELOPER_DASHBOARD_WEB_HOST} || '127.0.0.1',
     port => $ENV{DEVELOPER_DASHBOARD_WEB_PORT} || 7890,
 )->psgi_app;
 

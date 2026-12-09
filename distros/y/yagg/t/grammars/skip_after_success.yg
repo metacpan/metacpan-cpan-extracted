@@ -1,0 +1,12 @@
+%{
+// After "id_1 m id_2", the third ID runs out, and mid must be tried next.
+// The action looked at the first ID last time, but it didn't fail this time,
+// so the generator must not skip back to the first ID.
+#include <string>
+using namespace std;
+%}
+%union { string text; }
+%token <text> ID
+%%
+s : ID mid ID { if ($1 == $3) yyerror("same identifier twice"); } ;
+mid : 'm' | 'n' ;

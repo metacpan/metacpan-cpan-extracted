@@ -3,7 +3,7 @@ package Developer::Dashboard::Auth;
 use strict;
 use warnings;
 
-our $VERSION = '6.36';
+our $VERSION = '6.43';
 
 use Crypt::URandom qw(urandom);
 use Fcntl qw(:mode);
@@ -162,21 +162,70 @@ sub verify_user {
         # immediately: measured 0.0000s for an unknown username against
         # 0.6082s for a known one, while both produced the identical response
         # body. The body resisted enumeration and the clock did not, on a
-        # service whose default bind is 0.0.0.0.
+        # service whose default bind is 127.0.0.1 (a wider bind only when a
+        # host is explicitly configured).
         #
         # HONEST LIMIT, recorded rather than glossed: this matches the cost of
         # a PBKDF2 record, which is what add_user has written since stretching
-        # landed. A surviving LEGACY single-round SHA-256 record is still
-        # cheaper than this decoy and so remains distinguishable by timing.
-        # Closing that too means either upgrading the last legacy records or
-        # making the legacy path pay the same, and it is a smaller leak than
-        # the one this closes - see the card.
+        # landed. A LEGACY single-round SHA-256 record is still cheaper than
+        # this decoy and so remains distinguishable by timing - but only
+        # until its owner's next successful login, when verify_user rehashes
+        # it to the PBKDF2 scheme (see _upgrade_legacy_record). The records
+        # that stay distinguishable are the ones whose owners never log in;
+        # closing that residue means making the legacy path pay the same,
+        # and it is a smaller leak than the one this closes - see the card.
         _pbkdf2_hmac_sha256_hex( $password, $ABSENT_USER_SALT, $PBKDF2_ITERATIONS );
         return;
     }
     my $expected = $self->_expected_password_hash( $user, $username, $password );
     return if !_secure_compare( $expected, $user->{password_hash} );
+    if ( ( $user->{password_scheme} || '' ) ne $PBKDF2_SCHEME ) {
+        return $self->_upgrade_legacy_record( $user, $password );
+    }
     return $user;
+}
+
+# _upgrade_legacy_record($user, $password)
+# Rehashes a legacy single-round SHA-256 record to the PBKDF2 scheme at the
+# moment its owner has just proven the password, and stores the upgraded
+# record through the same secure write route add_user uses (a per-writer
+# staging file secured before the atomic rename, DD-599). The construction
+# mirrors add_user's record fields but never calls add_user: its username
+# and password validations belong to account creation, and a legacy password
+# that predates them must not fail a login that has already succeeded.
+# Best-effort by ruling: a storage failure never refuses a proven login -
+# the failure is warned, the original record is returned unchanged, and the
+# record upgrades on a later successful login instead.
+# Input: verified legacy user hash reference, proven plaintext password.
+# Output: the upgraded user hash reference, or the original on write failure.
+sub _upgrade_legacy_record {
+    my ( $self, $user, $password ) = @_;
+    my $username = $user->{username};
+    local $@;
+    my $upgraded = eval {
+        my $salt       = unpack 'H*', urandom(32);
+        my $iterations = $PBKDF2_ITERATIONS;
+        my $record     = {
+            username        => $username,
+            role            => $user->{role} || 'helper',
+            salt            => $salt,
+            password_scheme => $PBKDF2_SCHEME,
+            iterations      => $iterations,
+            password_hash   => _pbkdf2_hmac_sha256_hex( $password, $salt, $iterations ),
+            updated_at      => _now_iso8601( tz => "utc" ),
+        };
+        my $file = $self->_user_file($username);
+        my $tmp  = $self->_pending_user_file($file);
+        $self->{paths}->atomic_write_secure( $tmp, $file, json_encode($record) );
+        $record;
+    };
+    if ($@) {
+        my $error = $@ || 'unknown error';
+        chomp $error;
+        warn "Auth: unable to upgrade legacy password record for $username ($error); record left unchanged";
+        return $user;
+    }
+    return $upgraded;
 }
 
 # _expected_password_hash($user, $username, $password)
@@ -551,7 +600,9 @@ Helper passwords are stored stretched with PBKDF2-HMAC-SHA256 and each record
 carries its own scheme label and iteration work factor. Helper records written
 before stretching was introduced used a single-round salted SHA-256 hash and
 are still accepted, so tightening the scheme never locks out an established
-helper user.
+helper user; when the owner of such a record next logs in successfully, the
+record is rehashed to the stretched scheme and stored, so only records whose
+owners never log in remain on the old hash.
 
 New and existing PBKDF2 helper-password hashes use 210,000 HMAC-SHA256 rounds.
 When the compiled Dashboard XS extension and a compatible system

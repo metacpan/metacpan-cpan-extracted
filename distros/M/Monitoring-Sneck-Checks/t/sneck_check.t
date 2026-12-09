@@ -32,6 +32,12 @@ foreach my $flag ( '-h', '--help' ) {
 		unlike( $output, qr/^Methods:/m, 'but not its methods' );
 	}
 } ## end foreach my $flag ( '-h', '--help' )
+
+# a -h after -- is for the check delay runs, not a ask for help. No --delay, so it stops at the args and
+# never gets to the state, which is not set to a scratch directory here
+$output = `@perl $script delay -- perl:testing -h 2>&1`;
+unlike( $output, qr/Monitoring::Sneck::Checks::delay - /, '-h after -- is not help' );
+like( $output, qr/DELAY UNKNOWN - one of --delay or --runs/, 'but run as usual' );
 foreach my $bad ( 'base', 'no_such_check', 'Bad' ) {
 	$output = `@perl $script --help $bad 2>&1`;
 	is( $? >> 8, 3, '--help ' . $bad . ' exits 3' );

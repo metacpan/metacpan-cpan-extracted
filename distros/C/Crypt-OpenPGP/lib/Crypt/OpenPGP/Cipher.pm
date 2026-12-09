@@ -2,7 +2,7 @@ package Crypt::OpenPGP::Cipher;
 use strict;
 use warnings;
 
-our $VERSION = '1.22'; # VERSION
+our $VERSION = '1.23'; # VERSION
 
 use Crypt::OpenPGP::CFB;
 use parent qw( Crypt::OpenPGP::ErrorHandler );

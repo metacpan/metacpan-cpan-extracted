@@ -8,7 +8,7 @@ use Carp                  qw(carp);
 use File::Basename        qw(dirname);
 use File::Spec::Functions qw(catfile);
 
-our $VERSION = '20261128.001';
+our $VERSION = '20261205.001';
 
 =encoding utf8
 
@@ -116,8 +116,8 @@ You may redistribute this under the terms of the Artistic License 2.0.
 sub _default_data {
 # BEGIN REPLACE
 	(
-	_data_date => 'Sat, 28 Nov 2026 12:17:07 UTC',
-	_serial    => 'cd70b1f2-9a2f-4116-a0da-3b0c47ef18fa',
+	_data_date => 'Sat, 5 Dec 2026 12:34:14 UTC',
+	_serial    => '64be84f6-07fa-419a-b27e-1ffde49844e8',
 	_source    => __FILE__,
 	978 => {
 		0     => [ 'English language'             => [ '00', '19', '200', '227', '2280', '2289', '229', '368', '3690', '3699', '370', '638', '6390', '6397', '6398000', '6399999', '640', '644', '6450000', '6459999', '646', '647', '6480000', '6489999', '649', '654', '6550', '6559', '656', '699', '7000', '8499', '85000', '89999', '900000', '900370', '9003710', '9003719', '900372', '949999', '9500000', '9999999' ] ],
@@ -400,7 +400,7 @@ sub _default_data {
 		99994 => [ 'Haiti'                        => [ '0', '0', '50', '56', '960', '999' ] ],
 		99995 => [ 'Seychelles'                   => [ '50', '58', '960', '999' ] ],
 		99996 => [ 'Macau'                        => [ '0', '1', '40', '74', '850', '999' ] ],
-		99997 => [ 'Srpska, Republic of'          => [ '0', '0', '40', '61', '920', '999' ] ],
+		99997 => [ 'Srpska, Republic of'          => [ '0', '0', '40', '61', '900', '999' ] ],
 		99998 => [ 'Namibia'                      => [ '80', '89' ] ],
 	},
 	979 => {

@@ -41,7 +41,7 @@ for my $w (1 .. 4) {
 }
 waitpid $_, 0 for @pids;
 
-printf "cached %d distinct results (each computed once, shared across workers)\n",
+printf "cached %d distinct results (one stored value per key, shared across workers)\n",
     $cache->size;
 print "  key 7 => ", (shm_is_get $cache, 7), "\n";
 

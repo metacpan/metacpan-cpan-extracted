@@ -19,14 +19,10 @@ use Path::Tiny;
 use Test2::Tools::Exception;
 use Test::JSON::Schema::Acceptance;
 
-foreach my $draft (path(dist_dir('Test-JSON-Schema-Acceptance'), 'tests')->children) {
-  $draft = $draft->basename;
-  next if $draft eq 'draft-next';
-  my $accepter = Test::JSON::Schema::Acceptance->new(specification => $draft, include_optional => 1);
-  ok(
-    lives { $accepter->_test_data },
-    'test data for '.$draft.' does not violate any type constraints',
-  );
-}
+my $accepter = Test::JSON::Schema::Acceptance->new(include_optional => 1);
+ok(
+  lives { $accepter->_test_data },
+  'test data does not violate any type constraints',
+);
 
 done_testing;

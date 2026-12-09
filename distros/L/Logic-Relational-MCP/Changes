@@ -1,5 +1,11 @@
 Revision history for Logic-Relational-MCP
 
+0.12    2026-12-08
+        - Improved LLM self-correction diagnostics in kb_query:
+          * Relaxed input_schema minItems/maxItems on op.args so malformed operator arity returns a specific ARITY_MISMATCH tool error instead of an opaque JSON-RPC -32602 error
+          * Added zero-match diagnostic hint when a query passes literal '_' instead of the '$_' wildcard
+          * Enriched UNKNOWN_PREDICATE errors with available name/arity list (plus bare-name hint when '/arity' suffix is used) and ARITY_MISMATCH errors with expected predicate signatures and argument names
+
 0.11    2026-12-04
         - Exposed Logic::Relational 0.10 built-in comparison and string-matching op goals (=, !=, <, <=, >, >=, contains, ilike) in kb_query schema, guide, and server instructions
         - Automatically hide and block predicates marked private => 1 in Logic::Relational metadata

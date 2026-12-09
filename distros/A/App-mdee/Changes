@@ -1,5 +1,24 @@
 Revision history for Perl extension App-mdee
 
+1.37 2026-12-08T16:02:33Z
+
+    - New theme clean leaves out what is not seen in the document
+      rendered: the code of a diagram that is drawn, the line of an
+      image that is shown, HTML comments on lines of their own, and
+      front matter
+
+    - --config diagram_source=0 replaces the code of a diagram that is
+      drawn by a note, which tells its type, its caption, and accTitle
+      and accDescr of Mermaid
+
+    - omit=comment works for a CRLF file and for a comment after an
+      empty line at the top
+
+    - The settings of the user for nup (NUP_OPTS, and the startup file
+      of nup 2.0) are not used by the nup that mdee runs
+
+    - Similar Markdown viewers are in SEE ALSO
+
 1.36 2026-12-05T14:00:53Z
 
     - A heading is not left alone at the bottom of a pane: it is kept with

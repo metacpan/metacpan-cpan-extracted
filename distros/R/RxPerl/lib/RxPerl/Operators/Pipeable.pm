@@ -29,7 +29,7 @@ our @EXPORT_OK = qw/
 /;
 our %EXPORT_TAGS = (all => \@EXPORT_OK);
 
-our $VERSION = "v6.30.1";
+our $VERSION = "v6.31.0";
 
 sub op_audit {
     my ($duration_selector) = @_;
@@ -894,7 +894,7 @@ sub op_find_index {
                         1
                     };
                     if (!$ok) {
-                        $subscriber->{error}->($@) if defined $subscriber->{error};
+                        $subscriber->{error}->(my $err = $@) if defined $subscriber->{error};
                     }
                     if ($truth) {
                         $subscriber->{next}->($idx - 1) if defined $subscriber->{next};
@@ -981,7 +981,7 @@ sub op_last {
                         my $passes;
                         my $ok = eval { local $_ = $v; $passes = $predicate->($v, $idx++); 1 };
                         $ok or do {
-                            $subscriber->{error}->($@) if defined $subscriber->{error};
+                            $subscriber->{error}->(my $err = $@) if defined $subscriber->{error};
                             return;
                         };
                         if ($passes) {
@@ -1410,7 +1410,7 @@ sub op_reduce {
 
                     if ($got_first) {
                         my $ok = eval { $acc = $accumulator->($acc, $v, $idx++); 1 };
-                        $ok or $subscriber->{error}->($@) if defined $subscriber->{error};
+                        $ok or $subscriber->{error}->(my $err = $@) if defined $subscriber->{error};
                     } else {
                         $acc = $v;
                         $got_first = 1;
@@ -1524,20 +1524,64 @@ sub op_repeat {
 }
 
 sub _op_retry_helper {
-    my ($subscriber, $source, $count_ref, $own_subscription_ref) = @_;
+    my ($subscriber, $source, $argument, $own_subscription_ref, $count) = @_;
 
-    my $own_subscription = RxPerl::Subscription->new;
-    $$own_subscription_ref = $own_subscription;
+    my $reset_on_success = ref $argument eq 'HASH' && $argument->{reset_on_success};
+
     my $own_subscriber = {
-        new_subscription => $own_subscription,
-        next     => $subscriber->{next},
+        new_subscription => ($$own_subscription_ref = RxPerl::Subscription->new),
+        next     => sub {
+            $count = 0 if $reset_on_success;
+            $subscriber->{next}->(@_) if defined $subscriber->{next};
+        },
         error    => sub {
-            if ($$count_ref--) {
-                _op_retry_helper(
-                    $subscriber, $source, $count_ref, $own_subscription_ref,
-                );
+            my $err = shift;
+
+            my $max_count = (ref $argument eq 'HASH') ? $argument->{count} : $argument;
+            ! defined $max_count or $count < $max_count
+                or do { $subscriber->{error}->($err) if defined $subscriber->{error}; return };
+            $count++;
+
+            my $delay_o = do {
+                my $_o;
+                if (ref $argument eq 'HASH') {
+                    if (! length ref $argument->{delay}) {
+                        $_o = rx_timer($argument->{delay}) if defined $argument->{delay};
+                    } else {
+                        (my $ok, $_o) = call_safely($subscriber, $argument->{delay}, $err, $count);
+                        $ok or return;
+                        blessed $_o and $_o->isa('RxPerl::Observable') or do {
+                            $subscriber->{error}->("delay coderef didn't return an observable")
+                                if defined $subscriber->{error};
+                            return;
+                        };
+                    }
+                    $_o &&= $_o->pipe(op_take(1));
+                }
+                $_o;
+            };
+
+            if (defined $delay_o) {
+                my $emitted;
+                $delay_o->subscribe({
+                    new_subscription => ($$own_subscription_ref = RxPerl::Subscription->new),
+                    next             => sub {
+                        $emitted = 1;
+                        _op_retry_helper(
+                            $subscriber, $source, $argument, $own_subscription_ref, $count,
+                        );
+                    },
+                    error            => sub {
+                        $subscriber->{error}->(@_) if defined $subscriber->{error};
+                    },
+                    complete         => sub {
+                        $subscriber->{complete}->() if !$emitted and defined $subscriber->{complete};
+                    },
+                });
             } else {
-                $subscriber->{error}->(@_) if defined $subscriber->{error};
+                _op_retry_helper(
+                    $subscriber, $source, $argument, $own_subscription_ref, $count,
+                );
             }
         },
         complete => $subscriber->{complete},
@@ -1547,7 +1591,7 @@ sub _op_retry_helper {
 }
 
 sub op_retry {
-    my ($count) = @_;
+    my ($argument) = @_;
 
     return sub {
         my ($source) = @_;
@@ -1555,19 +1599,13 @@ sub op_retry {
         return rx_observable->new(sub {
             my ($subscriber) = @_;
 
-            my $count = $count;
-
-            $count = -1 if ! defined $count;
-
             my $own_subscription;
-            my $own_subscription_ref = \$own_subscription;
 
-            $subscriber->subscription->add(
-                $own_subscription_ref,
-            );
+            $subscriber->subscription->add(\$own_subscription);
 
             _op_retry_helper(
-                $subscriber, $source, \$count, $own_subscription_ref,
+                # last argument is current retry count
+                $subscriber, $source, $argument, \$own_subscription, 0,
             );
 
             return;
@@ -1696,7 +1734,7 @@ sub op_single {
                         my $found;
                         my $ok = eval { local $_ = $v; $found = $predicate->($v, $idx++); 1 };
                         if (! $ok) {
-                            $subscriber->{error}->($@) if defined $subscriber->{error};
+                            $subscriber->{error}->(my $err = $@) if defined $subscriber->{error};
                             return;
                         }
                         push @found, $v if $found;
@@ -1846,7 +1884,7 @@ sub op_skip_while {
                         my $satisfies_predicate;
                         my $ok = eval { local $_ = $v; $satisfies_predicate = $predicate->($v, $idx++); 1 };
                         $ok or do {
-                            $subscriber->{error}->($@) if defined $subscriber->{error};
+                            $subscriber->{error}->(my $err = $@) if defined $subscriber->{error};
                             return;
                         };
                         if (! $satisfies_predicate) {

@@ -1,4 +1,52 @@
 Revision history for Perl extension DBD::Firebird.
+1.45 [2026-12-09]
+ * new database handle attribute ib_dbi_metadata: statement attributes
+   TYPE, PRECISION and SCALE as DBI defines them (digits, non-negative
+   scale, SQL_NUMERIC/SQL_DECIMAL, SQL_TYPE_DATE/TIME/TIMESTAMP, time zone
+   and LONGVARCHAR/LONGVARBINARY type codes); off by default, so existing
+   applications see the same values as before
+1.44 [2026-12-09]
+ * statement attributes NUM_OF_FIELDS, NAME, TYPE, PRECISION, SCALE and
+   NULLABLE are available right after prepare (before, they were empty
+   until execute)
+ * tests: 80-event-ithreads.t could hang forever: it waited for exactly six
+   ib_wait_event wakeups, but Firebird merges events posted between two
+   waits; it also busy-waited for the async callback without a timeout
+1.43 [2026-12-09]
+ * new database handle attribute ib_bignum: fetch INT128, NUMERIC/DECIMAL(38)
+   and DECFLOAT values (Firebird 4.0+) as Math::BigInt / Math::BigFloat
+   objects instead of strings
+ * type_info: NUMERIC and DECIMAL report precision 38 on Firebird 4.0+
+1.42 [2026-12-09]
+ * support INT128, NUMERIC/DECIMAL with precision up to 38 and
+   DECFLOAT(16/34) (Firebird 4.0+): values are fetched as exact decimal
+   strings and can be bound as strings, numbers or Math::BigInt /
+   Math::BigFloat objects (previously "** unknown **" / bind error)
+ * type_info: add BIGINT, INT128 and DECFLOAT
+ * Firebird 6: binding a date/time or time zone value as text no longer sets
+   sqlsubtype 0x77, which Firebird 6 rejects as an unknown character set
+   ("Implementation of text subtype 119 not located")
+ * binding a string longer than a CHAR/VARCHAR parameter now fails with a
+   "String truncation" error instead of a confusing server error
+ * tests: accept Firebird snapshot version strings in 96-boolean.t and
+   97-db-triggers.t
+ * CI: test against Firebird 6 snapshots
+ * docs: new ROADMAP.md, rewritten README and README.md, POD section on
+   INT128/DECFLOAT, current tested servers, GitHub issues as bug tracker
+   (also in the CPAN metadata)
+1.41 [2026-12-08]
+ * maintenance release, no code changes: first release uploaded to CPAN
+   automatically by the GitHub Actions release workflow
+1.40 [2026-12-08]
+ * add support for TIMESTAMP WITH TIME ZONE and TIME WITH TIME ZONE
+   (Firebird 4.0+) (gh#63)
+ * ib_database_info: add support for the firebird_version item
+ * ib_database_info: use correct key length when filling the "site" member
+   of the "db_id" hash
+ * 90-dbinfo.t: show the result of ib_database_info with all supported items
+ * add t/46-timestamp-tz.t to MANIFEST
+ * CI: test with GitHub Actions against Firebird 3, 4 and 5 servers and
+   several Perl versions; release to CPAN from tags
 1.39 [2025-01-19]
  * adapt checks for Firebird headers to Firebird 4.0.5 (gh#54)
 1.38 [2024-05-21]

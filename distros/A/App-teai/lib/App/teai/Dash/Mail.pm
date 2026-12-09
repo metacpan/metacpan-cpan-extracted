@@ -6,7 +6,7 @@ use App::teai::Bus ();
 use App::teai::Dash ();
 use App::teai::Wire ();
 
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 
 BEGIN { *esc = \&App::teai::Dash::esc }
 

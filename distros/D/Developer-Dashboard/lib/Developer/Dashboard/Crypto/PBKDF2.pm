@@ -2,7 +2,7 @@ package Developer::Dashboard::Crypto::PBKDF2;
 
 use strict;
 use warnings;
-our $VERSION = '6.36';
+our $VERSION = '6.43';
 
 our $BACKEND;
 
@@ -80,6 +80,24 @@ count. The portable Perl implementation remains the path when no compatible
 system C<libcrypto> is available, the XS extension is not built, or input byte
 semantics cannot safely cross the native boundary. Failures in an available
 native PBKDF2 call remain visible.
+
+The loader decides against the copy already in the process before it loads
+anything itself. On macOS it first enumerates the process's loaded images
+for a C<libcrypto> under the name that copy actually loaded under - a
+system copy can arrive under its own versioned name, which neither a
+symbol resolution nor a probe by the loader's usual names can see. A copy
+found already loaded is the only copy the process may use: the derivation
+is served from that image's own handle when its entry points resolve, and
+otherwise the native path reports unavailable and the portable Perl
+implementation serves. No fresh load follows on any path - a second copy
+is never the remedy for an unusable first one, because two C<libcrypto>
+copies in one process are the dual-load clash macOS aborts on. On macOS
+an enumeration that finds no image is also a stop, not a fall-through:
+the first copy can sit in dyld's delayed set, invisible to the image
+list and to every probe, and a fresh load would land a second version
+beside it when it materialises - so there too the native path reports
+unavailable. A fresh load remains only where the platform is not macOS
+and no copy is loaded at all.
 
 =head1 WHEN TO USE
 

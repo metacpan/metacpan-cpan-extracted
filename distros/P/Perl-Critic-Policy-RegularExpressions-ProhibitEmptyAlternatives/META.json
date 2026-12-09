@@ -49,7 +49,7 @@
             "Perl::Critic::Utils" : "0",
             "Readonly" : "0",
             "base" : "0",
-            "perl" : "5.006001",
+            "perl" : "5.010001",
             "strict" : "0",
             "warnings" : "0"
          }
@@ -58,7 +58,7 @@
    "provides" : {
       "Perl::Critic::Policy::RegularExpressions::ProhibitEmptyAlternatives" : {
          "file" : "lib/Perl/Critic/Policy/RegularExpressions/ProhibitEmptyAlternatives.pm",
-         "version" : "0.006"
+         "version" : "0.007"
       }
    },
    "release_status" : "stable",
@@ -76,6 +76,6 @@
          "web" : "https://github.com/trwyant/perl-Perl-Critic-Policy-RegularExpressions-ProhibitEmptyAlternatives"
       }
    },
-   "version" : "0.006",
+   "version" : "0.007",
    "x_serialization_backend" : "JSON::PP version 4.18"
 }

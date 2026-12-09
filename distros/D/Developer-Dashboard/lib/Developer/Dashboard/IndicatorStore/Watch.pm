@@ -2,7 +2,7 @@ package Developer::Dashboard::IndicatorStore::Watch;
 
 use strict;
 use warnings;
-our $VERSION = '6.36';
+our $VERSION = '6.43';
 
 use Errno qw(EILSEQ);
 use IO::Select;
@@ -10,6 +10,13 @@ use POSIX ();
 use Socket qw(SO_TYPE SOL_SOCKET);
 
 use constant EVENT_MASK => 0x00000fce;
+
+# The macOS backend's read bound, in microseconds: how long one poll may
+# wait for FSEvents events after the stream's handle has signalled before
+# the poll stops waiting (item 74). A poll is a poll - the bound sits far
+# inside any caller's patience, and a delivered batch returns at once, so
+# the bound is only ever spent on a signal whose events never arrive.
+use constant MACOS_EVENT_READ_BOUND_US => 200_000;
 
 # new(%args)
 # Creates an optional native watcher, or an injected backend for deterministic
@@ -361,6 +368,38 @@ sub _linux_backend {
     };
 }
 
+# _macos_read_events($stream)
+# Reads one batch of FSEvents events with the wait bounded (item 74).
+# read_events waits on the module's own event queue - a different
+# descriptor from the stream handle the backend polls - and the module
+# gives it no timeout, so a stream that signals its handle while its
+# queue stays empty (a virtualised node's delivery shape) parks the
+# poll forever, against unchanged()'s nonblocking contract. The read
+# therefore runs under an alarm of MACOS_EVENT_READ_BOUND_US: a
+# delivered batch returns at once, and the alarm only ever fires on a
+# signal whose events never arrive.
+# Input: Mac::FSEvents stream object.
+# Output: ('read', undef) when a batch was delivered, ('bound', undef)
+#         when the bound expired with the queue still empty, or
+#         (undef, $error) when the read itself failed.
+sub _macos_read_events {
+    my ($stream) = @_;
+    require Time::HiRes;
+    my $timed_out = 0;
+    my $read      = eval {
+        local $SIG{ALRM} = sub { $timed_out = 1; die "macOS FSEvents read bound expired\n" };
+        Time::HiRes::ualarm(MACOS_EVENT_READ_BOUND_US);
+        my $inner = eval { $stream->read_events; 1 };
+        my $inner_error = $@;
+        Time::HiRes::ualarm(0);
+        die $inner_error if !$inner;
+        1;
+    };
+    return ( 'bound', undef ) if $timed_out;
+    return ( undef, $@ ) if !$read;
+    return ( 'read', undef );
+}
+
 # _macos_backend()
 # Builds an FSEvents adapter when optional Mac::FSEvents is installed. The
 # stream watches the inventory and is polled nonblockingly by its fd.
@@ -407,8 +446,13 @@ sub _macos_backend {
             return ( undef, 'FSEvents watch handle is malformed' )
               if ref($watch) ne 'HASH' || !$watch->{stream} || !$watch->{select};
             return ( 1, undef ) if !_handle_readable( $watch->{select}, $watch->{handle} );
-            my $read = eval { $watch->{stream}->read_events; 1 };
-            return ( undef, "Unable to read macOS FSEvents: $@" ) if !$read;
+            my ( $outcome, $error ) = _macos_read_events( $watch->{stream} );
+            return ( undef, "Unable to read macOS FSEvents: $error" ) if defined $error;
+
+            # 'read' means a batch was delivered; 'bound' means the wait
+            # expired with the queue still empty. Neither may answer
+            # unchanged: the first is a change by definition, and the
+            # second never learned that nothing changed.
             return ( 0, undef );
         },
         close => sub {
@@ -606,7 +650,13 @@ Example 4: run its deterministic contract test in the Docker dev container.
 =head1 SAFETY
 
 The adapter executes no shell commands and reads no status-file content. It
-does not treat a failed or event-bearing watch as unchanged. Linux paths are
+does not treat a failed or event-bearing watch as unchanged. On macOS, the
+FSEvents read is bounded: C<read_events> waits on the module's own event
+queue, which the module gives no timeout, so the backend runs it under a
+200 millisecond bound. A delivered batch answers at once; if the bound
+expires with the queue still empty, the poll has not learned that nothing
+changed, so C<unchanged> answers as if a change had been seen - the expiry
+is treated conservatively, like an event. Linux paths are
 passed to libc only when they can be represented without lossy byte
 conversion. macOS uses FSEvents when Mac::FSEvents is installed; Windows uses
 wide-character directory notifications through XS. Each optional backend falls

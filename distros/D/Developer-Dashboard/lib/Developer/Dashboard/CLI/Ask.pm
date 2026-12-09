@@ -3,7 +3,7 @@ package Developer::Dashboard::CLI::Ask;
 use strict;
 use warnings;
 
-our $VERSION = '6.36';
+our $VERSION = '6.43';
 
 use Capture::Tiny qw(capture tee);
 use File::Find qw(find);
@@ -350,7 +350,8 @@ sub _ask_claude {
 # Answers via Amazon Nova's own standalone REST endpoint (DD-952) -
 # api.nova.amazon.com/v1/chat/completions, bearer-token auth. This is
 # architecturally identical to _ask_claude's direct-API path (see
-# docs/dashboard-ask-backend-architecture.md), never AWS Bedrock/SigV4 -
+# the BACKEND ARCHITECTURE section of this module's POD), never AWS
+# Bedrock/SigV4 -
 # NOVA_API_KEY is a plain bearer token, not an AWS credential.
 # Input: same payload as _dispatch_backend.
 # Output: answer text string; dies when no NOVA_API_KEY is set or images
@@ -614,7 +615,7 @@ sub _inline_text_files {
 # Posts a Messages request to the Anthropic API, running a tool_use
 # round-trip loop (DD-946) when the model asks to read_file/grep_repo this
 # project before answering - see
-# docs/dashboard-ask-backend-architecture.md for the full request/
+# the BACKEND ARCHITECTURE section of this module's POD for the full request/
 # response shape. A plain question that never triggers a tool_use block
 # returns after exactly one request, unchanged from the pre-DD-946
 # behavior (AC-3).
@@ -673,7 +674,8 @@ sub _call_claude_api {
 # The two read-only tools offered on the direct-API tool_use loop
 # (DD-946), each scoped to the current project root by
 # _execute_claude_tool/_scoped_tool_path. No write or exec tool exists on
-# this path (see docs/dashboard-ask-backend-architecture.md's scope note).
+# this path (see the scope note in the BACKEND ARCHITECTURE section of
+# this module's POD).
 # Input: none.
 # Output: tools array ref, in Anthropic Messages API tool shape.
 sub _claude_tools {
@@ -1094,5 +1096,841 @@ Example 4:
 Rerun the focused ask regression tests after changing this module.
 
 =for comment FULL-POD-DOC END
+
+=head1 BACKEND ARCHITECTURE
+
+Why some C<d2 ask> backends are a direct HTTP call and others shell out to
+a CLI, and which shape a new backend should follow.
+
+=head2 The two existing shapes
+
+=over
+
+=item Direct-API (C<--claude>, the default whenever C<ANTHROPIC_API_KEY> is set)
+
+C<_call_claude_api> builds an C<LWP::UserAgent> POST directly against the
+provider's own REST endpoint, with a bearer/API-key header and a JSON
+request body, and parses the JSON response itself. No external binary is
+involved.
+
+=item CLI-fallback (C<--codex>, C<--copilot>, C<--gemini>, or C<--claude> with no key set)
+
+C<_ask_cli_backend> shells out to that provider's own installed CLI tool
+(C<codex>, C<copilot>, C<gemini>) via C<_capture_backend>/C<_run_cli>,
+forwarding the prompt as an argument and reading the tool's stdout as the
+answer.
+
+=back
+
+Which shape a new backend needs depends on whether the provider exposes a
+plain REST endpoint at all. A provider with only a CLI tool (no public HTTP
+API a script can call directly) has no choice but the CLI-fallback shape. A
+provider with a real REST API should use the direct-API shape -- it is
+simpler, has no external-tool dependency, and (as of DD-948) is the only
+path that can eventually gain real SSE token-level streaming.
+
+=head2 Amazon Nova (DD-952)
+
+Nova has a plain, standalone REST endpoint --
+C<https://api.nova.amazon.com/v1/chat/completions> -- authenticated with a
+bearer token (C<NOVA_API_KEY>), taking an OpenAI-chat-completions-style
+request body (C<{model, messages: [{role, content}]}>). This is
+architecturally identical to Claude's own direct-API path, just a different
+endpoint, model name, and env var -- so C<--nova> follows the direct-API
+shape (C<_call_nova_api>, mirroring C<_call_claude_api>), not the
+CLI-shellout shape.
+
+This was nearly built against the wrong API. The URL first given for this
+integration (C<nova.amazon.com/apis>) requires an Amazon account login and
+is not public documentation -- fetching it returns a sign-in page, and
+following the trail from there leads to AWS Bedrock's C<InvokeModel>/
+C<Converse> APIs (SigV4-signed, requiring per-region model-access approval
+on the AWS console) -- a materially different, heavier integration than the
+one actually wanted. The real API only became clear from a working C<curl>
+example. When a linked "API docs" URL redirects to a login page, that is a
+sign the URL is not documentation -- verify with a real request/response
+example before assuming which API family a provider belongs to, especially
+for a provider (like Amazon) that exposes more than one product under a
+similar name.
+
+=head2 How to apply, for the next new backend
+
+=over
+
+=item 1.
+
+Get (or ask for) a real, working request example -- not just a
+documentation URL -- before choosing a backend shape. A redirect to a login
+page or a vague marketing page is not enough to design against.
+
+=item 2.
+
+If the provider has a plain REST endpoint, follow the direct-API shape. If
+it only ships a CLI tool, follow the CLI-fallback shape.
+
+=item 3.
+
+Name the credential env var and the exact endpoint in the new backend's own
+code comment, the way C<_call_claude_api> and C<_call_nova_api> both do --
+the next person choosing a shape for the backend after that should not have
+to re-derive it from scratch.
+
+=back
+
+=head2 The direct-API path's repo-search gap, and the tool_use loop that closes it (DD-946)
+
+The asymmetry. C<d2 ask>'s CLI-fallback path (no C<ANTHROPIC_API_KEY> set,
+local C<claude> CLI available) answers repo-specific questions correctly,
+because the local C<claude> CLI IS the full Claude Code agent -- it gets
+Read/Grep/Bash tool access to its cwd as an incidental side effect of what
+that CLI is, not by any deliberate design in C<Ask.pm>. The direct-API path
+(C<_call_claude_api>, the documented default whenever C<ANTHROPIC_API_KEY>
+IS set) is a single non-streaming POST to the Anthropic Messages API with
+no filesystem access at all -- it can only answer from the prompt text,
+C<--file> attachments, replayed history, and DD-938's static curated
+C<_docs_context()> blurb. None of that lets it answer a question needing
+fine-grained source detail (for example, "which file/line implements X").
+
+The fix is a real C<tool_use> loop, scoped to two read-only tools. Unlike
+the CLI-fallback path's blanket Bash/Read/Grep access, the direct-API path
+gets exactly two tools, both refusing any path outside the current project
+root (C<PathRegistry>'s project root):
+
+=over
+
+=item C<read_file>
+
+Read one file's contents by path.
+
+=item C<grep_repo>
+
+Search file contents by pattern, scoped to the project tree.
+
+=back
+
+No write tool, no exec tool, and no tool at all for the CLI-fallback path
+(it already has its own, broader access -- adding a second mechanism there
+would be redundant, not additive).
+
+The Anthropic Messages API C<tool_use> shape, the exact contract the loop
+implements:
+
+=over
+
+=item *
+
+The request carries a top-level C<tools> array:
+C<[{name, description, input_schema}, ...]>.
+
+=item *
+
+A response whose C<stop_reason> is C<tool_use> carries one or more content
+blocks of shape C<{type: 'tool_use', id, name, input}>.
+
+=item *
+
+The client executes the named tool locally with C<input>, then sends a new
+user-role message back with a content block
+C<{type: 'tool_result', tool_use_id, content}> (one per C<tool_use> block
+in the prior turn).
+
+=item *
+
+The loop repeats -- send, inspect C<stop_reason>, execute any C<tool_use>
+blocks, reply with C<tool_result> -- until C<stop_reason> is anything other
+than C<tool_use> (normally C<end_turn>), at which point the final text
+content is the answer.
+
+=back
+
+AC-3's unchanged-behavior requirement falls out of this shape for free. A
+plain question that needs no repo search never causes the model to emit a
+C<tool_use> block, so the first response already has
+C<stop_reason != tool_use> and the loop exits after exactly one request --
+the same single-POST behavior C<_call_claude_api> has today, same request
+shape, tools array present but unused.
+
+=head1 ARCHITECTURE
+
+Developer Dashboard is a local home for development work.
+
+It is designed to give a developer one familiar place to keep pages,
+helpers, status checks, prompt indicators, path shortcuts, and local
+automation close to the code they work on every day.
+
+Without it, the browser, shell prompt, collector scripts, Docker Compose
+wrappers, and file-navigation shortcuts often drift into separate tools
+with separate rules. The architecture here is meant to keep those surfaces
+tied to one runtime so the browser, prompt, and CLI can behave like one
+developer home instead of a loose pile of utilities.
+
+=head2 Core Services
+
+=over
+
+=item C<Developer::Dashboard::PathRegistry>
+
+Resolves logical directories such as runtime, cache, logs, dashboards,
+collectors, and indicators.
+
+=item C<Developer::Dashboard::FileRegistry>
+
+Resolves logical files such as config and logs on top of the path registry.
+
+=item C<Developer::Dashboard::JSON>
+
+Centralizes JSON encoding and decoding through C<JSON::XS>.
+
+=item C<Capture::Tiny>
+
+Captures external command output for collectors, updater scripts, and
+smoke-test command execution.
+
+=item C<Developer::Dashboard::ActionRunner>
+
+Executes built-in actions and trusted command actions with cwd, env,
+timeout, background support, and encoded action payload transport.
+
+=item C<Developer::Dashboard::Collector>
+
+Stores collector output atomically as file-backed state.
+
+=item C<Developer::Dashboard::CollectorRunner>
+
+Runs configured collector jobs once or in loops, persists outputs, records
+loop metadata, supports timeout/env and cron-style schedules, validates
+managed background processes by pid plus process title, and materializes
+TT-backed collector indicator icons from collector stdout JSON.
+
+=item C<Developer::Dashboard::RuntimeManager>
+
+Starts the web service in the background, stops or restarts both web and
+collectors, sends numeric POSIX shutdown signals for Alpine/iSH-compatible
+process control, and falls back to C<pkill> plus process scanning instead
+of trusting pid files alone.
+
+=item C<Developer::Dashboard::IndicatorStore>
+
+Stores prompt/dashboard indicators as file-backed state and refreshes local
+project/Git state. Docker is not a built-in indicator; it appears only when
+explicitly configured as a collector.
+
+=item C<Developer::Dashboard::Auth>
+
+Manages helper users and enforces the exact-loopback trust tier so local
+admin access on C<127.0.0.1> stays friction-free while shared access still
+requires helper authentication.
+
+=item C<Developer::Dashboard::SessionStore>
+
+Stores helper browser sessions as file-backed state.
+
+=item C<Developer::Dashboard::Prompt>
+
+Renders C<PS1> output from cached indicator state in compact or extended
+mode, with optional color and stale-state marking, so prompt redraws stay
+cheap and do not rerun expensive health checks.
+
+=item C<dashboard>
+
+Canonical command-line entrypoint for runtime, page, collector, prompt, and
+user CLI extension operations. It is the only public executable the
+distribution installs into the global PATH, so generic helper names stay
+inside the dashboard runtime instead of leaking into the wider shell
+ecosystem.
+
+=item C<d2 of> / C<d2 open-file>
+
+Resolve direct files, C<file:line> references, Perl module names, Java
+class names, and recursive file-pattern matches below a resolved scope,
+then print or exec the configured editor. The open-file commands keep the
+interactive numbered chooser workflow for multi-match searches, support
+comma and range selections or blank-for-all, and fall back to C<vim> when
+no editor is configured. Scoped searches rank exact helper/script names
+ahead of broader substring matches, so C<d2 of . jq> prefers C<jq> and
+C<jq.js> before C<jquery.js>.
+
+=item C<d2 jq> / C<d2 yq> / C<d2 tomq> / C<d2 propq> / C<d2 iniq> / C<d2 csvq> / C<d2 xmlq>
+
+Parse JSON, YAML, TOML, Java properties, INI, CSV, and XML input and
+optionally traverse a dotted path before printing a scalar or canonical
+JSON. File-path and query-path argument order is interchangeable, and C<$d>
+selects the full parsed document.
+
+=item private C<~/.developer-dashboard/cli/dd/jq> / C<yq> / C<tomq> / C<propq> / C<iniq> / C<csvq> / C<xmlq> / C<of> / C<open-file> / C<ticket>
+
+Are staged into the dashboard runtime and used for private helper dispatch
+without installing generic command names into the system PATH.
+
+=item no public standalone C<of>, C<open-file>, or C<ticket> executable
+
+The distribution keeps file-opening and ticket-session behaviour behind
+C<dashboard> subcommands plus private runtime helpers instead of shipping
+more generic top-level binaries into the CPAN-installed PATH.
+
+=item C<Developer::Dashboard::PageDocument>
+
+Canonical page model for saved, transient, and older bookmark pages.
+
+=item C<Developer::Dashboard::PageStore>
+
+Persists saved pages and encodes/decodes transient page payloads.
+
+=item C<Developer::Dashboard::PageResolver>
+
+Resolves saved pages and generated provider pages into one page-document
+model.
+
+=item C<Developer::Dashboard::PageRuntime>
+
+Applies Template Toolkit rendering for C<HTML>, then executes older
+C<CODE*> sections inside one throwaway sandpit package per page run and
+captures their output for page rendering.
+
+=item C<Developer::Dashboard::Web::App>
+
+Implements the browser service layer for page rendering, page actions,
+helper login/logout, and older compatibility flows behind the HTTP route
+table.
+
+=item C<Developer::Dashboard::Web::DancerApp>
+
+Owns the explicit Dancer2 HTTP route table, normalizes requests, enforces
+protected-route authorization, and forwards work into the web-app service.
+
+=item C<Developer::Dashboard::Web::Server>
+
+PSGI web server wrapper for the Dancer2 app, defaulting to bind
+C<127.0.0.1:7890>; an explicit host is honoured when one is given.
+
+=item C<Developer::Dashboard::UpdateManager>
+
+Runs ordered update scripts, stops running collectors, and restarts them
+afterward.
+
+=item C<Developer::Dashboard::DockerCompose>
+
+Resolves compose base files plus explicit project, service, addon, and mode
+overlays, env injection, and the final C<docker compose> command. It
+discovers isolated service folders from layered C<config/docker> roots,
+including project-local C<./.developer-dashboard/config/docker>, and
+exports C<DDDC> for compose-time references to the runtime
+C<config/docker> directory inside YAML. For C<up>, C<build>, and similar
+operations, skill C<.env> interpolation follows the selected service rather
+than allowing another service's same-named key to win because its skill was
+enumerated later.
+
+=back
+
+=head2 Runtime Model
+
+The architecture follows a producer/consumer pattern:
+
+=over
+
+=item *
+
+collectors prepare data in the background
+
+=item *
+
+indicators and pages read cached state
+
+=item *
+
+prompt rendering reads cached state only
+
+=item *
+
+update scripts bootstrap runtime state and shell integration
+
+=back
+
+Collector-backed indicator config has one extra split when
+C<indicator.icon> uses Template Toolkit syntax:
+
+=over
+
+=item *
+
+the configured TT source is persisted as C<icon_template>
+
+=item *
+
+the live rendered indicator value is persisted separately as C<icon>
+
+=item *
+
+collector runs render C<icon_template> against stdout JSON data
+
+=item *
+
+later config-sync passes keep the rendered C<icon> instead of rewriting
+raw C<[% ... %]> text back into prompt and browser state
+
+=back
+
+That connection matters to the product story:
+
+=over
+
+=item *
+
+collectors prepare the answer once
+
+=item *
+
+indicators summarize it in the browser and prompt
+
+=item *
+
+pages and actions give the browser a working home instead of a static note
+page
+
+=item *
+
+CLI helpers move the developer directly to files, paths, and container
+commands
+
+=back
+
+Collector loops are managed explicitly:
+
+=over
+
+=item *
+
+each loop writes a pid file plus C<loop.json> metadata
+
+=item *
+
+the process title is set to C<d2 collector: E<lt>nameE<gt>>
+
+=item *
+
+duplicate prevention requires both a live pid and a matching process title
+
+=item *
+
+stale or foreign pid files are cleaned up instead of being trusted blindly
+
+=back
+
+Web service lifecycle is managed the same way:
+
+=over
+
+=item *
+
+C<d2 serve> backgrounds the web service by default
+
+=item *
+
+C<d2 serve> starts the configured collector loops alongside the web
+service, so C<serve>, C<stop>, and C<restart> all act on the same managed
+runtime set
+
+=item *
+
+C<d2 stop> stops both the web service and collector loops
+
+=item *
+
+C<d2 restart> stops both, restarts configured collectors, then starts the
+web service again
+
+=item *
+
+the web process title is set to C<d2 web: E<lt>hostE<gt>:E<lt>portE<gt>>
+
+=item *
+
+shutdown prefers managed-process validation, then falls back to
+C<pkill -f> style matching and explicit process scans
+
+=back
+
+Browser access is managed explicitly:
+
+=over
+
+=item *
+
+exact C<127.0.0.1> with numeric host C<127.0.0.1> is trusted as local admin
+
+=item *
+
+C<localhost>, other hosts, and other client IPs are helper-tier requests
+
+=item *
+
+helper-tier requests must authenticate through file-backed user and
+session records
+
+=item *
+
+helper usernames are validated, passwords require at least 8 characters,
+and user/session files are written with C<0600> permissions
+
+=item *
+
+helper sessions are bound to the originating remote address and expire
+after 12 hours
+
+=item *
+
+helper page views show a Logout link in the top chrome, display the helper
+username in the top-right user marker, and logging out removes both the
+helper session and that helper account
+
+=item *
+
+exact-loopback admin page views do not show a Logout link
+
+=item *
+
+HTTP responses add CSP, frame-deny, nosniff, no-referrer, and no-store
+headers
+
+=back
+
+Page source compatibility is explicit:
+
+=over
+
+=item *
+
+bookmark files serialize back to the original C<KEY: ...> plus divider-line
+syntax
+
+=item *
+
+older C<KEY: ...> documents separated by the original divider line are
+supported directly
+
+=item *
+
+C<HTML> is rendered through Template Toolkit with access to C<stash>,
+C<ENV>, and C<SYSTEM>
+
+=item *
+
+C<TITLE> populates the document C<E<lt>titleE<gt>> and is exposed to
+Template Toolkit as C<title>, but it is not injected into the page body
+automatically
+
+=item *
+
+C<CODE*> blocks run through the older page runtime, merge returned hashes
+into stash, dump returned hash and array values into the runtime output
+area, append printed C<STDOUT> to the page, and show C<STDERR> as red error
+output
+
+=item *
+
+one generated sandpit package is reused across C<CODE*> blocks for a single
+render, then destroyed so package globals do not leak into later requests
+
+=item *
+
+C</> with no bookmark path opens the free-form instruction editor directly
+
+=item *
+
+posting a root-editor document with C<BOOKMARK: some-id> persists it as a
+saved bookmark so C</app/some-id> can load it on the next request
+
+=item *
+
+C</apps> redirects to C</app/index>
+
+=item *
+
+transient browser execution from C</?token=...>, C</action?atoken=...>,
+and older C</ajax?token=...> is disabled by default and only re-enabled
+when C<DEVELOPER_DASHBOARD_ALLOW_TRANSIENT_URLS> is truthy
+
+=item *
+
+saved bookmark C<Ajax> helper calls can avoid transient tokens by
+supplying C<file =E<gt> 'name.json'>, which stores the code under
+C<dashboards/ajax/...>, emits C</ajax/E<lt>nameE<gt>?type=...>, and runs
+the stored file as a real process so live C<stdout> and C<stderr> stream
+back to the browser directly
+
+=item *
+
+edit and render views include shared top chrome with share/source links
+plus the original status-plus-alias indicator strip, refreshed from
+C</system/status>, alongside the local user, a machine IP link chosen from
+the active interfaces, and a browser-updated date/time
+
+=item *
+
+direct C<nav/*.tt> saved bookmarks are treated as shared nav fragments, and
+raw TT/HTML fragment files under C<nav/> are accepted too when they
+actually look like nav markup, so C</app/nav/foo.tt> remains editable like
+any other bookmark while non-nav pages insert the sorted rendered
+C<nav/*.tt> outputs between the top chrome and the main page body
+
+=item *
+
+bookmark Template Toolkit rendering exposes C<env.current_page> and
+C<env.runtime_context.current_page>, so saved pages and nav fragments can
+branch on the active request path without losing the rest of the runtime
+context
+
+=item *
+
+C<DD-OOP-LAYERS> is the cross-runtime contract: starting at
+C<~/.developer-dashboard> and walking down through every parent directory
+until the current working directory, every existing
+C<.developer-dashboard/> layer participates as one inherited runtime stack
+
+=item *
+
+under C<DD-OOP-LAYERS>, the deepest discovered layer stays the write target
+and first lookup hit, while bookmarks, shared C<nav/*.tt>, config,
+collectors, indicators, auth/session stores, runtime C<local/lib/perl5>,
+static assets, and custom CLI hooks are all inherited across the full layer
+chain instead of only one project-or-home split
+
+=item *
+
+DD-OOP-LAYERS ancestry and dedupe checks normalize canonical path
+identities, so macOS path aliases such as C</var/...> and
+C</private/var/...> still resolve to the same inherited layer chain
+
+=item *
+
+dashboard-managed built-in helper extraction is the explicit home-only
+exception to that write rule: C<d2 init> and on-demand helper staging
+always seed built-in helpers only under C<~/.developer-dashboard/cli/dd/>,
+while layered lookup still applies to user commands and hook directories
+under the ordinary layered C<cli/> roots
+
+=item *
+
+home-runtime helper staging is non-destructive: C<d2 init> may add or
+update dashboard-managed built-in helpers under
+C<~/.developer-dashboard/cli/dd/>, but it must preserve the separate user
+command and hook space under C<~/.developer-dashboard/cli/> plus
+child-layer C<./.developer-dashboard/cli/> roots instead of deleting or
+clobbering user files there
+
+=item *
+
+dashboard-managed helper and starter-page refreshes are MD5-aware inside
+Perl, so C<d2 init> skips rewriting a dashboard-managed helper or shipped
+starter page when the existing file already matches the shipped content
+digest
+
+=item *
+
+starter-page refreshes are safe across upgrades too: C<d2 init> records the
+md5 of the last dashboard-managed shipped starter-page copy under the
+active runtime config tree, refreshes only pages that still match that
+recorded or bridged historical managed digest, and preserves diverged
+user-edited saved pages instead of flattening them back to the shipped
+bookmark
+
+=item *
+
+C<d2 init> seeds the current dashboard-managed starter pages as normal
+editable saved bookmarks, but rerunning it preserves an existing
+C<~/.developer-dashboard/config/config.json> instead of overwriting user
+config; if the file is missing, init creates it as C<{}> without inventing
+an example collector
+
+=item *
+
+the public C<dashboard> entrypoint stays thin for all built-in commands:
+the shipped starter bookmark source plus helper script source live under
+C<share/seeded-pages/> and C<share/private-cli/>, dedicated helper bodies
+cover C<jq>/C<yq>/C<of>/C<open-file>/C<ticket>/C<path>/C<paths>/C<ps1>,
+and the remaining built-ins stage thin wrappers into the shared private
+C<_dashboard-core> runtime so those bodies do not bloat the command script;
+installed copies resolve the same assets from the distribution share dir
+
+=item *
+
+C<d2 cpan E<lt>Module...E<gt>> installs optional runtime modules into
+C<./.developer-dashboard/local> and appends them to
+C<./.developer-dashboard/cpanfile>, while keeping that support in the
+C<dashboard> entrypoint and having saved Ajax workers infer
+C<local/lib/perl5> directly from the active runtime root
+
+=item *
+
+C<d2 serve logs> exposes the combined Dancer2 and Starman runtime log
+stored in the d2 log file, with C<-t> timestamps, C<-n N> tailing, and
+C<-f> follow mode
+
+=item *
+
+C<d2 log[s]> supports C<-t>, C<-f>, C<--tail N>, and C<--tail=N> across
+web, collector, named-collector, and mixed output; C<--tail=0> prints
+nothing, and the existing C<-n N> spelling remains supported
+
+=item *
+
+C<d2 serve workers N> persists the default Starman worker count in config
+and auto-starts the web service when it is currently stopped; C<--host
+HOST> and C<--port PORT> steer that auto-start path, while C<d2 serve
+--workers N> and C<d2 restart --workers N> still allow one-off overrides
+
+=item *
+
+the editor view auto-submits once focus leaves the whole editor form
+instead of relying on a visible update button
+
+=item *
+
+the editor splits bookmark sections into separate visible blocks but still
+recomposes the canonical separator-based source into a hidden
+C<instruction> field before save and play submits
+
+=item *
+
+each visible editor block keeps a plain escaped source overlay with
+wrapping disabled so the visible text geometry stays identical to the real
+textarea during long bookmark edits
+
+=back
+
+=head2 Environment Overrides
+
+The core supports compatibility-style environment overrides for project
+customization:
+
+=over
+
+=item C<DEVELOPER_DASHBOARD_BOOKMARKS>
+
+Saved page/bookmark root.
+
+=item C<DEVELOPER_DASHBOARD_CHECKERS>
+
+Filter for enabled collector/checker names using colon-separated values.
+
+=item C<DEVELOPER_DASHBOARD_CONFIGS>
+
+Config root.
+
+=item C<DEVELOPER_DASHBOARD_ALLOW_TRANSIENT_URLS>
+
+Opt-in flag for browser execution of transient C<token=> and C<atoken=>
+payloads.
+
+=back
+
+For skill CLI commands and hooks, home runtime C<.env>/C<.env.pl> files are
+defaults; skill-root and skill-CLI environment files override matching home
+keys, and deeper project runtime layers retain final precedence among file
+values. Variables explicitly inherited from the invoking process remain
+above all C<.env> and C<.env.pl> layers. Normal non-skill commands continue
+to load only the root-to-leaf runtime chain while preserving those caller
+values.
+
+The runtime also supports user CLI extensions:
+
+=over
+
+=item *
+
+unknown top-level C<dashboard> subcommands are resolved through the
+C<DD-OOP-LAYERS> stack with the deepest matching
+C<./.developer-dashboard/cli/E<lt>commandE<gt>> winning over parent layers
+and finally C<~/.developer-dashboard/cli>
+
+=item *
+
+the matching executable receives the remaining argv unchanged
+
+=item *
+
+stdin, stdout, and stderr are preserved through C<exec>
+
+=item *
+
+every top-level command also has optional hook directories at
+C<./.developer-dashboard/cli/E<lt>commandE<gt>> or
+C<./.developer-dashboard/cli/E<lt>commandE<gt>.d> in every inherited layer
+
+=item *
+
+executable hook files run in sorted filename order within each layer, and
+the layers themselves execute from C<~/.developer-dashboard> down to the
+deepest current layer
+
+=item *
+
+non-executable files in the hook directory are skipped
+
+=item *
+
+hook C<stdout> and C<stderr> stream live to the terminal while also being
+accumulated into C<RESULT> JSON for later hooks and the final command
+
+=item *
+
+after each hook exits, the updated C<RESULT> JSON is written back into the
+environment before the next hook starts
+
+=item *
+
+Perl hook scripts can use C<Runtime::Result> to decode C<RESULT> and
+inspect prior hook C<stdout>, C<stderr>, and exit codes
+
+=item *
+
+there is no special built-in C<update> path; C<d2 update> is just another
+user-provided command when C<./.developer-dashboard/cli/update> or
+C<./.developer-dashboard/cli/update/run> exists, with the same home fallback
+
+=item *
+
+directory-backed custom commands can use
+C<./.developer-dashboard/cli/E<lt>commandE<gt>/run> as the final executable
+after hooks complete, with the same home fallback
+
+=back
+
+=head2 Packaging
+
+=over
+
+=item *
+
+C<dist.ini> controls Dist::Zilla packaging
+
+=item *
+
+GitHub Actions builds with C<dzil build>
+
+=item *
+
+uploads to PAUSE use C<PAUSE_USER> and C<PAUSE_PASS>
+
+=back
+
+=head2 Quality Gates
+
+=over
+
+=item *
+
+C<prove -lr t> must pass
+
+=item *
+
+library coverage is measured with Devel::Cover
+
+=item *
+
+the coverage report should be reviewed before release, especially after
+adding new runtime modules
+
+=back
 
 =cut

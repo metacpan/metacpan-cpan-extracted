@@ -3,7 +3,7 @@ package Developer::Dashboard::Platform;
 use strict;
 use warnings;
 
-our $VERSION = '6.36';
+our $VERSION = '6.43';
 
 use Exporter 'import';
 use File::Basename qw(basename dirname);

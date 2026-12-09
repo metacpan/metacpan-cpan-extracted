@@ -1,6 +1,6 @@
 package App::nup;
 
-our $VERSION = "1.27";
+our $VERSION = "2.00";
 
 1;
 =encoding utf-8
@@ -56,7 +56,7 @@ nup - n-up, multi-column paged output for commands and files
 
 =head1 VERSION
 
-Version 1.27
+Version 2.00
 
 =cut
 =head1 DESCRIPTION
@@ -67,7 +67,7 @@ n-up layout using the L<App::optex::up> module through C<optex>.
 
 =begin html
 
-<p><img width="750" src="https://raw.githubusercontent.com/tecolicom/App-nup/main/images/nup.png"></p>
+<p><img width="1000" src="https://raw.githubusercontent.com/tecolicom/App-nup/main/images/nup.png"></p>
 
 =end html
 
@@ -76,17 +76,21 @@ if it is an existing file, n-up file view mode is used; if it is an
 executable command, n-up command mode is used.  Use C<-e> option to
 force command mode when needed.
 
-In file view mode, C<nup> stops parsing its own options at the first
-file name and hands the file names and everything after them to
-L<ansicolumn> unchanged.  Options of C<ansicolumn> that C<nup> does
-not provide can therefore be given after the file names:
+In file view mode, the options of C<nup> can be given after the file
+names as well as before them:
 
-    nup -C2 file1.txt file2.txt --tabstop 4
+    nup file1.txt file2.txt -C2
 
-They can be given by C<--column-opts> as well, which works in command
-mode too:
+Options of L<ansicolumn> that C<nup> does not provide are given by
+C<--ac> (C<--column-opts>), which works in command mode too:
 
-    nup -C2 --column-opts --tabstop 4 -- file1.txt file2.txt
+    nup -C2 --ac --tabstop 4 -- file1.txt file2.txt
+
+In command mode, the arguments after the command name are those of the
+command, and C<nup> does not look at them.
+
+Up to version 1.x, the arguments after the first file name were given
+to C<ansicolumn> as they were; give them by C<--ac> now.
 
 =head1 OPTIONS
 
@@ -178,48 +182,36 @@ The page number has a triangle on each side, as C<◂ 2/12 ▸>, which
 tells that the row can be scrolled in that direction: the triangle is
 filled when there is a page there, and open at the end of the row
 (C<◃ 1/12 ▸>).  They are the C<%L> and C<%R> of the C<--label> option
-of C<ansicolumn>; give other marks by C<--mark>, after the file names
-(C<--mark RIGHT=E<gt>E<gt> --mark RIGHT_END=>).
+of C<ansicolumn>; give other marks by its C<--mark>
+(C<--ac --mark RIGHT=E<gt>E<gt> --mark RIGHT_END= -->).
 
 When the pager is C<less>, C<nup> adds
 C<< -S --shift=I<N> --rscroll=- >> to it, where I<N> is the width of
 a pane: the lines are not wrapped, and the right and left arrow keys
 move by one page.
 
-C<nup> also puts the following keys in the C<LESSKEY_CONTENT>
-environment variable, which C<less> 661 or later reads.  With three panes on the
-screen and a C<less> older than 710, they are:
+C<nup> also gives these keys to C<less> 661 or later:
 
-    h , left      left-scroll         one page to the left
-    l . right     right-scroll        one page to the right
-    H g < K       no-scroll           the left end of the row
-    L G > J       end-scroll          the right end of the row
-    space f j     noaction ESC-) x 3  the panes on the screen to the right
-    down d ^D return
-    b k up u ^U   noaction ESC-( x 3  the panes on the screen to the left
+    , h left                     one page to the left
+    . l right                    one page to the right
+    space f j d ^D down return   the next screen
+    b k u ^U up                  the previous screen
+    < H K g                      the left end of the row
+    > L J G                      the right end of the row
 
 The pages have the height of the screen, and there is nothing to
-scroll down to: C<j> and C<k>, the down and up arrows, C<d> and C<u>,
-C<^D> and C<^U>, and the return key go on to the
-next and the previous screen, as space and C<b> do.
-C<noaction> does nothing and then types the keys after it, here
-ESC-) three times.  It cannot type the arrow keys, so ESC-) and
-ESC-( are given the same actions as the right and left arrow.  In
-C<LESSKEY_CONTENT>, they are in one line, joined by C<;>, as
-C<h left-scroll;l right-scroll;...>, and space is written C<\ >, a
-backslash and a space.
-With C<less> 710 or later, C<l>, C<.>, the right arrow and ESC-) are
-C<right-limit-scroll>, which stops at the right end.  A count before
-C<.> is taken for a decimal point of the number by C<less>; give it
-to the right arrow instead, as C<3> and the right arrow.
+scroll down to, so the keys to go down and up go on to the next and
+the previous screen, as space and C<b> do.  The help of C<less> on
+C<h> and C<H> is then on no key, and C<g> and C<G> no longer go to the
+first and the last line, which are on the screen all the time anyway.
+A count before C<.> is taken for a decimal point of the number by
+C<less>; give it to the right arrow instead, as C<3> and the right
+arrow.
 
-The help of C<less> on C<h> and C<H> is then on no key, and C<g> and
-C<G> no longer go to the first and the last line, which are on the
-screen all the time anyway.
-
-When C<LESSKEY_CONTENT> is set, the keys are added after it, in a
-C<#command> section, so that they win over the same keys there and
-in F<~/.lesskey>; the other keys stay as they are.
+The keys are put in the C<LESSKEY_CONTENT> environment variable.  When
+it is set, they are added after it, in a C<#command> section, so that
+they win over the same keys there and in F<~/.lesskey>; the other keys
+stay as they are.
 
 C<NUP_LESSKEY> gives the keys in place of those of C<nup>, in the
 same way, and they do not change with the panes or the C<less>.  Set
@@ -227,6 +219,24 @@ it empty not to add any keys, and C<LESSKEY_CONTENT> is left as it
 is:
 
     export NUP_LESSKEY=
+
+To write your own, these are the actions C<nup> uses, with three panes
+on the screen:
+
+    left-scroll           one page to the left
+    right-scroll          one page to the right
+    noaction \e)\e)\e)    the next screen
+    noaction \e(\e(\e(    the previous screen
+    no-scroll             the left end of the row
+    end-scroll            the right end of the row
+
+C<noaction> does nothing and then types the keys after it, here
+ESC-) or ESC-( three times.  It cannot type the arrow keys, so ESC-)
+and ESC-( are given the same actions as the right and left arrow.
+With C<less> 710 or later, C<right-limit-scroll>, which stops at the
+right end, is used in place of C<right-scroll>.  The keys are written
+in one line, joined by C<;>, as C<h left-scroll;l right-scroll;...>,
+and space is written C<\ >, a backslash and a space.
 
 The options are added to C<NUP_PAGER>, C<NUP_PAGE_PAGER> and
 C<--pager> as well when the command is C<less>; another pager is used
@@ -629,6 +639,35 @@ With either, C<--file-size> can be used in place of C<+Gg>:
 
     export NUP_PAGER="less --file-size"
 
+=head1 STARTUP FILE
+
+C<nup> reads the startup file of L<Getopt::EX>, when the L<getoptex>
+command is installed with it:
+
+    ~/.config/nup/nuprc
+
+When it does not exist, F<~/.config/nuprc> or F<~/.nuprc> is read
+instead, the first one found.  F<~/.config> is C<$XDG_CONFIG_HOME>
+when it is set and not empty.  Options always given and options of
+your own are written there:
+
+    option default -L
+    option --wide -C3 -S100
+
+The default options go before C<NUP_OPTS> and the command line, so
+that those win.  Options defined there are expanded up to the first
+C<-->, in command mode as well; to leave the arguments of a command as
+they are, put C<--> before the command name (C<nup -- ls --wide>).
+They are not expanded after the C<--> which ends C<--ac>; in
+C<option default> and C<NUP_OPTS>, which go before the command line,
+give options of C<ansicolumn> with C<=> and without C<-->, as
+C<--ac=--tabstop=4>.  Set C<GETOPTEX_NO_USER_SETTINGS> to C<nup> not
+to read the file.
+
+The file is read by C<getoptex> in its own process: the section after
+C<__PERL5__> runs there, and functions defined in it are not used by
+C<nup>.  See L<getoptex/RC FILE> for how to write the file.
+
 =head1 ENVIRONMENT
 
 =head2 Read by C<nup>
@@ -638,8 +677,11 @@ With either, C<--file-size> can be used in place of C<+Gg>:
 =item C<NUP_OPTS>
 
 Options given before those on the command line, separated by spaces,
-so that the options on the command line take precedence.  This is
-useful when C<nup> is called by another command, as C<MANPAGER>:
+so that the options on the command line take precedence.  The default
+options of the startup file go before them.  Give options of
+C<ansicolumn> here as C<--ac=--tabstop=4>: a C<--> here would stop the
+expansion by the startup file (see L</STARTUP FILE>).  This is useful when
+C<nup> is called by another command, as C<MANPAGER>:
 
     NUP_OPTS=-L man perlfunc
 
@@ -739,7 +781,7 @@ the output is passed through a filter pipeline.
 
 =head1 SEE ALSO
 
-L<App::optex::up> (bundled), L<optex>
+L<App::optex::up> (bundled), L<optex>, L<getoptex>, L<Getopt::EX>
 
 =head1 AUTHOR
 

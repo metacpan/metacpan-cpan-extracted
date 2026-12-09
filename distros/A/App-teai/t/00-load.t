@@ -215,6 +215,13 @@ for my $args ([], ["help"], ["--help"], ["-h"]) {
     like $err, qr/not implemented/, 'stub message';
 }
 
-is $App::teai::VERSION, '0.08', 'version';
+is $App::teai::VERSION, '0.09', 'version';
+for my $name (qw(Address Bus Config Dash Dash::Mail Dash::Rounds Dash::Sessions Dash::Threads Err Exec Hook
+    Lead Lock MCP MCP::Tools Presence Round Session Wire)) {
+    my $module = "App::teai::$name";
+    my $file = ($module =~ s{::}{/}gr) . '.pm';
+    require $file;
+    is $module->VERSION, '0.09', "$module version";
+}
 
 done_testing;

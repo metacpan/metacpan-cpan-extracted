@@ -1,4 +1,9 @@
 Revision history for Uniform::HTMX::Mojolicious
+
+1.03  (unreleased)
+        - Require Uniform::HTMX 0.18 for the boolean header security fix.
+        - Update maintainer contact information.
+
 1.02  2026-08-23
         - Refactored to use direct object-oriented inheritance
           from the Uniform::HTMX base package.

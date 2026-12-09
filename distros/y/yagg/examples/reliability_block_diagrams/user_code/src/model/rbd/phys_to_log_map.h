@@ -5,9 +5,9 @@
 #include "rbd/block.h"
 #include "rbd/component.h"
 #include "rbd/block_set.h"
-#include "basic_types/function.h"
+#include "basic_types/mapping.h"
 
-class Phys_To_Log_Map : public function<Component,Block_Set>
+class Phys_To_Log_Map : public mapping<Component,Block_Set>
 {
 public:
   Phys_To_Log_Map();

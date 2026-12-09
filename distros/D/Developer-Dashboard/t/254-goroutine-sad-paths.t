@@ -34,18 +34,32 @@ use Developer::Dashboard::GoRoutine;
 # ----------------------------------------------------------------------
 {
     package DyingReturn;
-    our $DESTROYED = 0;
+    our $PATH;
     sub new { bless {}, shift }
-    sub DESTROY { $DyingReturn::DESTROYED = 1; die "SAD_PATH_DESTROY_DIED\n"; }
+    sub DESTROY {
+        if ( defined $PATH ) {
+            open my $fh, '>', $PATH or die "record $PATH: $!";
+            print {$fh} '1';
+            close $fh;
+        }
+        die "SAD_PATH_DESTROY_DIED\n";
+    }
 }
 
-my $routine_a = go sub { return DyingReturn->new };
+# R646 re-pin: a plain routine now runs on an engine thread in its
+# own interpreter, so the destructor's mark is a record file, not a
+# shared package variable; and go() returns nothing waitable for a
+# plain routine (W4), so the old handle status assertion is
+# replaced by the record plus wait_all surviving.
+my ( undef, $destroyed_file ) = tempfile( UNLINK => 1 );
+unlink $destroyed_file;
+$DyingReturn::PATH = $destroyed_file;
+go sub { return DyingReturn->new };
 my $wait_died = eval { wait_all(); 1 } ? 0 : 1;
 my $wait_err = $@;
-ok($DyingReturn::DESTROYED, 'destructor ran during dispatch cleanup');
+ok( -e $destroyed_file, 'destructor ran during dispatch cleanup' );
 ok(!$wait_died, 'wait_all did not die from a destructor error');
 is($wait_err, '', 'no error propagated from the dying destructor');
-is($routine_a->status, 'done', 'routine finished done despite the dying destructor');
 
 # ----------------------------------------------------------------------
 # Part 1b: the same dance in a child perl, which proves PL_runops was
@@ -66,18 +80,28 @@ BEGIN { open(STDERR, '>&', STDOUT) or die "cannot dup stderr: $!"; }
 print "child started\n";
 use lib 'LIBDIR';
 use Developer::Dashboard::GoRoutine;
-our $DESTROYED = 0;
+my $destroyed_file = $ENV{SAD_PATH_CHILD_OUT} . '.destroyed';
 {
     package DyingReturn;
+    our $PATH;
     sub new { bless {}, shift }
-    sub DESTROY { $main::DESTROYED = 1; die "SAD_PATH_DESTROY_DIED\n"; }
+    sub DESTROY {
+        if ( defined $PATH ) {
+            open my $fh, '>', $PATH or die "record: $!";
+            print {$fh} '1';
+            close $fh;
+        }
+        die "SAD_PATH_DESTROY_DIED\n";
+    }
 }
-my $r = go sub { return DyingReturn->new };
+$DyingReturn::PATH = $destroyed_file;
+go sub { return DyingReturn->new };
 my $died = eval { wait_all(); 1 } ? 0 : 1;
-print "destroyed=$main::DESTROYED died=$died\n";
+my $destroyed = -e $destroyed_file ? 1 : 0;
+print "destroyed=$destroyed died=$died\n";
 if (my $out = $ENV{SAD_PATH_CHILD_OUT}) {
     open my $ofh, '>', $out or die "cannot write child out: $!";
-    print {$ofh} "destroyed=$main::DESTROYED died=$died\n";
+    print {$ofh} "destroyed=$destroyed died=$died\n";
     close $ofh;
 }
 exit(42);

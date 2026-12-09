@@ -4,26 +4,21 @@ use warnings;
 use Capture::Tiny qw(capture);
 use Cwd qw(abs_path);
 use FindBin qw($Bin);
+use File::Spec;
 use Test::More;
 
-my $script = "$Bin/../script/problem48-stash-decode-benchmark";
+use lib File::Spec->catdir( $Bin, 'lib' );
+use Local::Problem48::StashDecodeBenchmark ();
+
 my $repo_lib = abs_path("$Bin/../lib");
 
-my ( $help_stdout, $help_stderr, $help_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--help' );
-    return $? >> 8;
-};
+my ( $help_stdout, $help_stderr, $help_exit ) = _run_benchmark( '--help' );
 is( $help_exit, 0, 'STASH decoder benchmark help succeeds' );
 is( $help_stderr, q{}, 'STASH decoder benchmark help emits no stderr' );
 like( $help_stdout, qr/--iterations N.*--runs ODD_N/s,
     'STASH decoder benchmark documents workload controls' );
 
-my ( $run_stdout, $run_stderr, $run_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--iterations', 3, '--runs', 3 );
-    return $? >> 8;
-};
+my ( $run_stdout, $run_stderr, $run_exit ) = _run_benchmark( '--iterations', 3, '--runs', 3 );
 is( $run_exit, 0, 'small STASH decoder benchmark completes' );
 is( $run_stderr, q{}, 'STASH decoder benchmark emits no stderr' );
 like( $run_stdout, qr/iterations=3 runs=3 .*median_us_per_call=[0-9.]+/,
@@ -31,16 +26,35 @@ like( $run_stdout, qr/iterations=3 runs=3 .*median_us_per_call=[0-9.]+/,
 like( $run_stdout, qr/result_sha256=[0-9a-f]{64} exact_repeat_parity=yes/,
     'benchmark verifies repeated decoded data is identical' );
 
-my ( $invalid_stdout, $invalid_stderr, $invalid_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--runs', 2 );
-    return $? >> 8;
-};
+my ( $invalid_stdout, $invalid_stderr, $invalid_exit ) = _run_benchmark( '--runs', 2 );
 isnt( $invalid_exit, 0, 'benchmark rejects an even run count' );
 like( $invalid_stderr, qr/--runs must be a positive odd integer/,
     'invalid run count reports the correction' );
 
 done_testing;
+
+
+# _run_benchmark(@args)
+# Runs the benchmark in-process (the test-only module form, R573) with
+# P48_LIB localised to this repository's lib, under the same capture the
+# child form used. A die from the benchmark maps to exit 255 with the
+# message on the captured stderr, the shape a child process die
+# produces. In raw mode the returned status is a synthesised wait
+# status (exit code shifted, no signal, no core), so the wait-status
+# helpers in this file judge it exactly as they judged a child's.
+sub _run_benchmark {
+    my (@args) = @_;
+    my ( $stdout, $stderr, $status ) = capture {
+        local $ENV{P48_LIB} = $repo_lib;
+        my $rc = eval { Local::Problem48::StashDecodeBenchmark::run(@args) };
+        if ( !defined $rc ) {
+            print STDERR $@;
+            $rc = 255;
+        }
+        return $rc;
+    };
+    return ( $stdout, $stderr, $status );
+}
 
 __END__
 

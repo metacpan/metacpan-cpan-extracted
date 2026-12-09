@@ -32,6 +32,7 @@ is_deeply( [sort @EO::H2::EXPORT_OK], [qw(a b)], 'no arguments pushes every tag'
 {
     my @warn;
     local $SIG{__WARN__} = sub { push @warn, $_[0] };
+    local $^W = 0;
     {
         package EO::H3;
         our @EXPORT;

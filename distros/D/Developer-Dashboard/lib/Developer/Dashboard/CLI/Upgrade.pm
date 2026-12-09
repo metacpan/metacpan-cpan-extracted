@@ -3,7 +3,7 @@ package Developer::Dashboard::CLI::Upgrade;
 use strict;
 use warnings;
 
-our $VERSION = '6.36';
+our $VERSION = '6.43';
 
 use Developer::Dashboard::Platform ();
 use Errno qw(ENOENT);

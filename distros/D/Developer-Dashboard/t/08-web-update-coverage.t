@@ -1092,7 +1092,7 @@ ok( !$sessions->from_cookie( $login_headers->{'Set-Cookie'} ), 'logout deletes t
 
 dies_like( sub { Developer::Dashboard::Web::Server->new }, qr/Missing web app/, 'web server requires an app' );
 my $default_server = Developer::Dashboard::Web::Server->new( app => $app );
-is( $default_server->{host}, '0.0.0.0', 'web server defaults to all interfaces' );
+is( $default_server->{host}, '127.0.0.1', 'web server defaults to the loopback interface' );
 is( $default_server->{port}, 7890, 'web server keeps default port 7890' );
 
 my $server = Developer::Dashboard::Web::Server->new(

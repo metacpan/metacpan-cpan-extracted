@@ -2,7 +2,7 @@ package Crypt::OpenPGP::Certificate;
 use strict;
 use warnings;
 
-our $VERSION = '1.22'; # VERSION
+our $VERSION = '1.23'; # VERSION
 
 use Crypt::OpenPGP::S2k;
 use Crypt::OpenPGP::Key::Public;
@@ -48,7 +48,8 @@ sub init {
         $cert->{version} = $param{Version} || 4;
         $cert->{key} = $key;
         our %KEY_ALG;
-        eval require Crypt::DSA::GMP if $KEY_ALG{$key->alg_id} eq 'DSA';
+        my $alg = $KEY_ALG{$key->alg_id};
+        require Crypt::DSA::GMP if defined $alg && $alg eq 'DSA';
         $cert->{is_secret} = $key->is_secret;
         $cert->{is_subkey} = $param{Subkey} || 0;
         $cert->{timestamp} = time;
@@ -90,7 +91,8 @@ sub uid {
 sub public_cert {
     my $cert = shift;
     our %KEY_ALG;
-    eval require Crypt::DSA::GMP if $KEY_ALG{$cert->pk_alg} eq 'DSA';
+    my $alg = $KEY_ALG{$cert->pk_alg};
+    require Crypt::DSA::GMP if defined $alg && $alg eq 'DSA';
     return $cert unless $cert->is_secret;
     my $pub = (ref $cert)->new;
     for my $f (qw( version timestamp pk_alg is_subkey )) {

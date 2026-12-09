@@ -283,21 +283,34 @@ Copy F<yacc.y> to F<yacc.yg>
 
 =item (7)
 
-For any rule that has a side-effect, add another "unaction" block immediately
-following that reverses the effect. You don't need to worry about any changes
-to C<$$>---they will be handled automatically. If you have an undo block, and
-if any of the positional parameters such as C<$1> are pointers, you only need
-to delete them if (1) they would normally be deleted in the action block, and
-(2) if you actually use them in the unaction block.
+That's all you have to do: the generator undoes the side effects of your
+action blocks by running them in forked processes. But forking is much slower
+than running a typical action, so the rest of these steps make the generator
+faster. When forking takes a large share of the run time, the generator tells
+you at exit which productions forked most, so you can start with those.
+
+=item (8)
+
+Mark each rule whose action changes nothing but C<$$> with C<%pure>, after its
+action block. Its action then runs without forking. Be careful: nothing
+undoes the side effects of a C<%pure> action, so if it has any, the generated
+strings will be wrong. Calling functions that have side effects counts.
+To check your marks, run B<yagg> with B<-F>, which ignores them (and
+unaction blocks too), and make sure that you get the same strings.
+
+=item (9)
+
+For a rule with side effects, you can add another "unaction" block
+immediately following the action block that reverses the effects. Its action
+then runs without forking too. You don't need to worry about any changes to
+C<$$>---they will be handled automatically. If you have an undo block, and if
+any of the positional parameters such as C<$1> are pointers, you only need to
+delete them if (1) they would normally be deleted in the action block, and (2)
+if you actually use them in the unaction block.
 
 If you compare the F<.yg> file to the original F<.y> file, you'll see that I
 added only one undo block, because all the other action blocks only
 manipulated C<$$>.
-
-=item (8)
-
-Any functions that you call should not have side effects. If they do, you'll
-need to reverse them in the unaction block(s).
 
 =back
 
@@ -305,11 +318,11 @@ need to reverse them in the unaction block(s).
 
 =over
 
-=item (9)
+=item (10)
 
 Create a directory like F<input_user_code_myproject/src/model>.
 
-=item (10)
+=item (11)
 
 Put all your source code in that directory, being careful to create proper
 subdirectories if you need them. For example, if you have
@@ -325,7 +338,7 @@ GNUmakefile and edit the value of CCFILEEXT.)
 
 =over
 
-=item (11)
+=item (12)
 
 Run the following command to create the C++ generator code.
 
@@ -337,7 +350,7 @@ Run the following command to create the C++ generator code.
 
 =over
 
-=item (12)
+=item (13)
 
 By default, the output is placed in the F<output/> directory. Change to that
 directory and run GNU make to compile it.
@@ -353,7 +366,7 @@ You can do this automatically by giving B<yagg> the -m flag
 
 =over
 
-=item (13)
+=item (14)
 
 Generate the strings by running the F<generate> program in the F<progs/>
 directory, giving it a positive integer for the length of the strings to
@@ -365,6 +378,11 @@ generate.
 
 Specify any length for the generated strings you want. An error message will
 be displayed if you choose too small a number.
+
+If you only need a few strings, such as one example of each length, give a
+maximum number of strings with B<-n> before the length:
+
+  ./progs/generate -n 1 9
 
 =head2 More Information
 
@@ -425,26 +443,28 @@ which means that we need to define some return types and add action blocks:
   node_list :
     node_list node
     {
-      if ($$.size() > 0 && $$.back() == "b" && $2 == "a")
+      $$ = $1;
+
+      if ($$.back() == "b" && $2 == "a")
         yyerror("\"a\" can't follow \"b\"!");
       else
-      {
         $$.push_back($2);
-      }
-    } |
+    } %pure |
     node
     {
+      $$.clear();
       $$.push_back($1);
-    };
+    } %pure ;
 
   node :
-    "a" { $$ = $1; } |
-    "b" { $$ = $1; } ;
+    "a" { $$ = $1; } %pure |
+    "b" { $$ = $1; } %pure ;
 
 In this case, we check the node_list as we build it to make sure that we never
 add an "a" after a "b". The call to C<yyerror> is how the generator knows that
-the string is invalid. Note that I didn't need to write any unaction blocks
-because the actions did not change any state other than C<$$>.
+the string is invalid. Note that I didn't need to write any unaction blocks,
+and could mark every action C<%pure> so that the generator doesn't fork for
+them, because the actions did not change any state other than C<$$>.
 
 Which method is better? I would use the latter only for constraints which
 truly are context sensitive. Restructuring the grammar also results in faster

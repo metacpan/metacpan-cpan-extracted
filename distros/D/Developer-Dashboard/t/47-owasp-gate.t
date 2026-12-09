@@ -13,9 +13,6 @@ plan skip_all => 'checkout-only OWASP repository gate; release tarballs exclude 
 my $ROOT = abs_path( File::Spec->catdir( $RealBin, File::Spec->updir ) );
 
 my $security_checks = _slurp_repo('SECURITY_CHECKS.md');
-my $security_doc    = _slurp_repo( File::Spec->catfile( 'doc', 'security.md' ) );
-my $release_doc     = _slurp_repo( File::Spec->catfile( 'doc', 'update-and-release.md' ) );
-my $owasp_sow_doc   = _slurp_repo( File::Spec->catfile( 'doc', 'owasp-compliance-sow.md' ) );
 # README.md stays out of the CPAN release (R562), so a tarball tree has
 # no README.md and _slurp_repo would die on it; read it only when it is
 # present, as in the repo, and let the README pair below skip cleanly
@@ -47,9 +44,6 @@ my $ssl_t           = _slurp_repo( File::Spec->catfile( 't', '17-web-server-ssl.
 
 for my $doc (
     [ SECURITY_CHECKS => $security_checks ],
-    [ SECURITY_DOC    => $security_doc ],
-    [ RELEASE_DOC     => $release_doc ],
-    [ OWASP_SOW_DOC   => $owasp_sow_doc ],
   )
 {
     my ( $label, $text ) = @{$doc};
@@ -67,11 +61,6 @@ for my $doc (
         like( $text, qr/\bA0?$risk\b/, "$label covers Top 10 risk A0$risk" );
     }
 }
-
-like( $owasp_sow_doc, qr/OWASP-aligned|OWASP-gated/i, 'OWASP SOW doc keeps the safe public-claim wording' );
-like( $owasp_sow_doc, qr/Do not claim .*OWASP compliant|blanket .*OWASP compliant/i, 'OWASP SOW doc blocks an unqualified compliance claim before closure' );
-like( $owasp_sow_doc, qr/Current Status|Status As Of/i, 'OWASP SOW doc records a concrete current-status section' );
-like( $owasp_sow_doc, qr/Completion Criteria|Closure Criteria/i, 'OWASP SOW doc records closure criteria for the stronger claim' );
 
 for my $pattern (
     qr/LWP::Simple\|HTTP::Tiny\|JSON::PP\|capture_merged/,
@@ -105,22 +94,15 @@ like( $web_server, qr/'Referrer-Policy'\s*=>\s*'no-referrer'/, 'web server keeps
 like( $web_server, qr/'Content-Security-Policy'\s*=>/, 'web server still sets a CSP header' );
 like( $auth_module, qr/sub verify_user\b/, 'auth module still owns helper credential verification' );
 
-# The security baseline doc and Auth.pm must describe the SAME loopback
-# trust surface: the full strict-octet 127.0.0.0/8 plus both IPv6 loopback
-# literal forms, alias hosts only via web.ssl_subject_alt_names, and no trust
-# for hostnames that merely resolve to loopback. Pinning both sides here means
-# narrowing or widening either one forces the other to move with it.
+# Auth.pm's loopback trust surface: the full strict-octet 127.0.0.0/8 plus
+# both IPv6 loopback literal forms, alias hosts only via
+# web.ssl_subject_alt_names, and no trust for hostnames that merely resolve
+# to loopback. The security baseline doc that described the same surface
+# moved to the Documentation tab in the repo tidy-up; the implementation
+# pins below stay here, so narrowing or widening the code still shows up
+# as a test change.
 my $auth_v4_loopback_source = quotemeta('127(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}');
 my $auth_v6_loopback_source = quotemeta(q{$ip eq '::1' || $ip eq '0:0:0:0:0:0:0:1'});
-like( $security_doc, qr{127\.0\.0\.0/8}, 'security baseline doc states the full IPv4 loopback /8 trust surface' );
-like( $security_doc, qr/0:0:0:0:0:0:0:1/, 'security baseline doc names both accepted IPv6 loopback literal forms' );
-like( $security_doc, qr/ssl_subject_alt_names/, 'security baseline doc names the configured loopback alias allowlist' );
-like( $security_doc, qr/DNS[- ]rebinding/i, 'security baseline doc records that resolve-to-loopback hostnames are never trusted' );
-unlike(
-    $security_doc,
-    qr/exact\s+`?127\.0\.0\.1`?\s+with\s+numeric\s+host/,
-    'security baseline doc no longer understates the trust surface as exact 127.0.0.1 only'
-);
 like( $auth_module, qr/$auth_v4_loopback_source/, 'auth module still implements the documented strict-octet 127.0.0.0\/8 loopback check' );
 like( $auth_module, qr/$auth_v6_loopback_source/, 'auth module still implements the documented IPv6 loopback literal forms' );
 

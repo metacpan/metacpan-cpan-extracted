@@ -50,6 +50,24 @@ use Local::NativeCommand qw(run_shell_command);
 my $UNDER_COVER = exists $INC{'Devel/Cover.pm'};
 my $repo = getcwd();
 
+# R583: wall-clock bounds for this file's commands and poll loops.
+# $COMMAND_TIMEOUT_SECONDS is passed to Local::NativeCommand's timeout
+# option by _run below, so one stalled child fails fast and named
+# instead of hanging the file until the Jenkins fail-safe kills it
+# unnamed - the proof 328 failure (4 Dec 2026), where a single
+# `d2 collector output` on the crawling Windows x64 leg never returned.
+# The value comes from the proof consoles: the slowest legitimate
+# single command seen on those legs took about 41 seconds (a d2 serve
+# in proof 328), so 120 seconds is three times that, and it still
+# speaks 60 seconds before the fail-safe's 3-minute no-output kill.
+# $POLL_BUDGET_SECONDS bounds the two collector-output poll loops in
+# the serve block below: the loops count iterations (160), which on a
+# crawling leg is half an hour of small commands; the budget fails the
+# loop, named, at five minutes, long after output appears on any leg
+# whose collector stack is actually running.
+my $COMMAND_TIMEOUT_SECONDS = 120;
+my $POLL_BUDGET_SECONDS     = 300;
+
 sub _portable_path {
     my ($path) = @_;
     return undef if !defined $path;
@@ -795,13 +813,20 @@ if ( !$UNDER_COVER ) {
     # condition that could not fire. One real check, one subprocess per
     # iteration, is what the loop actually needs.
     my $first_stdout = '';
+    my $first_poll_deadline  = time() + $POLL_BUDGET_SECONDS;
+    my $first_poll_timed_out = 0;
     for ( 1 .. 160 ) {
         my $output = json_decode( _run_in_home( $serve_home, "$perl -I'$lib' '$dashboard' collector output tick.collector" ) );
         $first_stdout = $output->{stdout} || '';
         last if $first_stdout =~ /^\d+\.\d+\n$/;
+        if ( time() >= $first_poll_deadline ) {
+            $first_poll_timed_out = 1;
+            last;
+        }
         sleep 0.25;
     }
     like( $first_stdout, qr/^\d+\.\d+\n$/, 'd2 serve starts configured interval collectors so collector output begins changing without a separate restart' );
+    ok( !$first_poll_timed_out, "collector output poll finished within its $POLL_BUDGET_SECONDS second wall-clock budget" );
     my $restart_json = json_decode( _run_in_home( $serve_home, "$perl -I'$lib' '$dashboard' restart -o json --host 127.0.0.1 --port $serve_port" ) );
     ok( $restart_json->{web_pid}, 'd2 restart still returns a managed web pid in the collector lifecycle smoke test' );
     ok( kill( 0, $restart_json->{web_pid} ), 'd2 restart reports a live managed web pid in the collector lifecycle smoke test' );
@@ -814,13 +839,20 @@ if ( !$UNDER_COVER ) {
     }
     ok( $serve_health_response && $serve_health_response->code, 'd2 restart leaves the collector lifecycle web listener reachable on the restarted port' );
     my $second_stdout = '';
+    my $second_poll_deadline  = time() + $POLL_BUDGET_SECONDS;
+    my $second_poll_timed_out = 0;
     for ( 1 .. 160 ) {
         my $output = json_decode( _run_in_home( $serve_home, "$perl -I'$lib' '$dashboard' collector output tick.collector" ) );
         $second_stdout = $output->{stdout} || '';
         last if $second_stdout =~ /^\d+\.\d+\n$/ && $second_stdout ne $first_stdout;
+        if ( time() >= $second_poll_deadline ) {
+            $second_poll_timed_out = 1;
+            last;
+        }
         sleep 0.25;
     }
     unlike( $second_stdout, qr/^\Q$first_stdout\E$/, 'd2 restart restarts collector loops and refreshes collector output after the serve-started run' );
+    ok( !$second_poll_timed_out, "post-restart collector output poll finished within its $POLL_BUDGET_SECONDS second wall-clock budget" );
     my $serve_stop = json_decode( _run_in_home( $serve_home, "$perl -I'$lib' '$dashboard' stop -o json" ) );
     ok( ref( $serve_stop->{collectors} ) eq 'ARRAY', 'd2 stop still returns the collector stop list after serve/restart lifecycle control' );
     my $serve_stop_response = $serve_ua->get("http://127.0.0.1:$serve_port/");
@@ -2513,7 +2545,7 @@ make_path($second_skill_repo);
       or diag $second_repo_stdout . $second_repo_stderr;
     chdir $cwd_before_second_skill_repo or die "Unable to chdir back to $cwd_before_second_skill_repo: $!";
 }
-my $multi_skill_install = _run("$perl -I'$lib' '$dashboard' skills install -o json 'file://$skill_repo' 'file://$second_skill_repo'");
+my $multi_skill_install = _run("PATH='$fake_bin':\"\$PATH\" $perl -I'$lib' '$dashboard' skills install -o json 'file://$skill_repo' 'file://$second_skill_repo'");
 like( $multi_skill_install, qr/"sources"\s*:\s*\[/, 'd2 skills install accepts more than one explicit source in one command' );
 like( $multi_skill_install, qr/"repo_name"\s*:\s*"demo-skill-two-repo"/, 'd2 skills install reports the later source result in a multi-source install' );
 open my $multi_root_ddfile_fh, '<', $home_root_ddfile or die "Unable to read $home_root_ddfile after multi-source install: $!";
@@ -2542,6 +2574,7 @@ like( $singular_skill_list, qr/"name"\s*:\s*"demo-skill-two-repo"/, 'd2 skill si
 }
 my ( $skill_install_registered_stdout, $skill_install_registered_stderr, $skill_install_registered_exit ) = capture {
     local $ENV{DEVELOPER_DASHBOARD_PROGRESS} = 1;
+    local $ENV{PATH} = join $path_sep, $fake_bin, ( $ENV{PATH} || () );
     system( $perl, '-I', $lib, $dashboard, 'skills', 'install' );
 };
 is( $skill_install_registered_exit >> 8, 0, 'bare d2 skills install exits successfully when the home root ddfile has registered sources' );
@@ -2559,6 +2592,7 @@ like(
 );
 my ( $skill_install_no_update_stdout, $skill_install_no_update_stderr, $skill_install_no_update_exit ) = capture {
     local $ENV{DEVELOPER_DASHBOARD_PROGRESS} = 1;
+    local $ENV{PATH} = join $path_sep, $fake_bin, ( $ENV{PATH} || () );
     system( $perl, '-I', $lib, $dashboard, 'skills', 'install' );
 };
 is( $skill_install_no_update_exit >> 8, 0, 'bare d2 skills install exits successfully when no registered skill version changes' );
@@ -4436,6 +4470,32 @@ sub _gate_lines {
     like( $source, qr/hooks\/.*deepest.*first/is,     'AC-9: bin/d2 POD states the deepest-first run order' );
     like( $source, qr/\[\[STOP\]\].*exit(?:s)? (?:non-zero|1)/is, 'AC-9: bin/d2 POD states the main-gate stop contract' );
 }
+
+# The build 655 finding (third sighting: builds 371 and 647 before it):
+# _run returns the command's stdout and stderr merged, and every
+# json_decode call site in this file parses that merged string, so any
+# warning a command writes to stderr corrupts the parse. Build 655
+# stopped at the d2 stop -o json assertion on the Windows x64 leg when
+# the folder-locking degrade warning (PathRegistry _apply_dir_mode_
+# degrading, R566: a warn on stderr by design) fired during the stop.
+# This pin reproduces the mechanism deterministically on any leg: a
+# command that prints its JSON on stdout and warns on stderr, run
+# through the same helper the d2 JSON assertions use, must still
+# parse. The warning text below is the incident's own shape as the
+# fixture; the demand is on the merge, not on any particular text.
+{
+    my $pin_home   = tempdir( CLEANUP => 1 );
+    my $pin_script = File::Spec->catfile( $pin_home, 'warn-and-json.pl' );
+    open my $pin_fh, '>', $pin_script or die $!;
+    print {$pin_fh} "print qq({\"stopped\":true});\n"
+      . "warn qq(Warning: folder could not be locked to owner-only: pin\\n);\n";
+    close $pin_fh;
+    my $pin_raw    = _run_in_home( $pin_home, "'$perl' '$pin_script'" );
+    my $pin_parsed = eval { json_decode($pin_raw) };
+    ok( $pin_parsed && $pin_parsed->{stopped},
+        'a JSON command whose stderr carries a warning still parses through the t/05 run helper' )
+      or diag 'parse died: ' . $@ . 'helper output (stdout only) was: ' . $pin_raw;
+}
 done_testing;
 
 sub _write_zip_entries {
@@ -4470,7 +4530,11 @@ sub _helper_is_executable {
     return -x $path;
 }
 
-sub _run {
+# _run_capture($cmd)
+# The one capture path behind _run: runs the fragment, asserts the
+# command succeeded (or reports the timeout kill), and returns the
+# decoded stdout and stderr as separate values.
+sub _run_capture {
     my ($cmd) = @_;
     my $child_perl5opt = join ' ', grep { defined $_ && $_ ne '' } ( $ENV{PERL5OPT}, $ENV{HARNESS_PERL_SWITCHES} );
     my $runtime_command = (
@@ -4494,9 +4558,31 @@ sub _run {
     elsif ( _coverage_requested() ) {
         $env{PERL5OPT} = $child_perl5opt;
     }
-    my ( $stdout, $stderr, $exit_code ) = run_shell_command( $cmd, { env => \%env } );
-    is( $exit_code, 0, "command succeeded: $cmd" );
-    return decode( 'UTF-8', $stdout . $stderr );
+    my ( $stdout, $stderr, $exit_code, $timed_out ) = run_shell_command( $cmd, { env => \%env, timeout => $COMMAND_TIMEOUT_SECONDS } );
+    if ($timed_out) {
+        ok( 0, "command timed out after $COMMAND_TIMEOUT_SECONDS seconds and was killed: $cmd" );
+    }
+    else {
+        is( $exit_code, 0, "command succeeded: $cmd" );
+    }
+    return ( decode( 'UTF-8', $stdout ), decode( 'UTF-8', $stderr ) );
+}
+
+# _run($cmd)
+# Runs one command fragment through _run_capture and returns its
+# STDOUT only. The return used to be stdout and stderr merged, and
+# every json_decode call site in this file parsed that merged
+# string, so any warning a command wrote to stderr corrupted the
+# parse - the shape that stopped builds 371, 647 and 655, when the
+# folder-locking degrade warning (PathRegistry, R566: a warn on
+# stderr by design) fired during a d2 stop on the Windows leg.
+# stderr stays available, unparsed, through _run_capture for any
+# caller that needs it as diagnostics; no caller gets it glued onto
+# a machine-readable stream again.
+sub _run {
+    my ($cmd) = @_;
+    my ($stdout) = _run_capture($cmd);
+    return $stdout;
 }
 
 sub _run_in_dir {

@@ -1,6 +1,6 @@
 package Developer::Dashboard::CommandRunner;
 
-our $VERSION = '6.36';
+our $VERSION = '6.43';
 
 use strict;
 use warnings;

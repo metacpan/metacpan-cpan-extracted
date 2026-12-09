@@ -10,14 +10,21 @@ use Test::More;
 # GoRoutine deadlock (Michael, 25 Nov 2026): a `go` worker that loops
 # receiving from an unbuffered channel, while the main thread sends 0..9,
 # prints the first value and then hangs forever. Ryan reproduced it
-# (timeout 5, prints the first value, exit 124). The engine is cooperative
-# and single-threaded: send() parks the value and pumps to let the worker
-# run; the pump dispatches the worker, which takes the value and prints it,
-# then calls receive again and blocks pumping for the next value; but the
-# main thread is stuck inside send()'s pump waiting for the worker to
-# return, so the next send never runs and no more values ever arrive. The
-# receiver starves the sender - a re-entrancy deadlock in the cooperative
-# scheduler.
+# (timeout 5, prints the first value, exit 124). The engine was
+# cooperative and single-threaded: send() parked the value and pumped
+# to let the worker run; the pump dispatched the worker, which took
+# the value and printed it, then called receive again and blocked
+# pumping for the next value; but the main thread was stuck inside
+# send()'s pump waiting for the worker to return, so the next send
+# never ran and no more values ever arrived. The receiver starved
+# the sender - a re-entrancy deadlock in the cooperative scheduler.
+#
+# R646 re-pin: the script now runs in the ruled named-channel shape
+# on the threaded engine. The worker loops on channel(receive =>
+# 'name') and ends when the channel is closed and drained (receive
+# returns undef); the main thread sends, then closes, then
+# wait_all. There is no handle and no kill in the contract - close
+# is the termination signal, in Go's shape.
 #
 # This test runs Michael's script as a subprocess under the `timeout`
 # command, so a hang fails the test (exit 124) instead of hanging the
@@ -35,22 +42,24 @@ plan skip_all => 'GoRoutine deadlock test requires a timeout binary (timeout or 
 
 my $tmp = tempdir( 'dd-goroutine-deadlock-XXXXXX', CLEANUP => 1, TMPDIR => 1 );
 
-# The buffered control proves the script shape works: with a buffer that
-# holds all ten values the sends never block, so the worker receives them
-# all and the script completes. If this fails, the script itself is broken,
-# not the engine. The control worker is bounded (ten receives, then it
-# returns) so wait_all can finish it; the deadlock worker below is
-# Michael's unbounded loop, which is the shape that deadlocks.
+# The buffered control proves the script shape works: with a slot
+# that holds all ten values the sends never block, so the worker
+# receives them all and the script completes. If this fails, the
+# script itself is broken, not the engine. The control worker is
+# bounded (ten receives, then it returns) so wait_all can finish
+# it; the deadlock worker below is Michael's loop, ended by close.
 my $buffered_script = _write_script( capacity => 10, worker => 'ten' );
 my $buffered = _run_script($buffered_script);
 is( $buffered->{exit}, 0, 'buffered channel script completes' );
 is( $buffered->{stdout}, "0123456789done\n", 'buffered channel worker receives all ten values in order' );
 is( $buffered->{stderr}, '', 'buffered channel script prints nothing to stderr' );
 
-# Michael's script, unchanged in shape: an unbuffered channel, a worker
-# looping receive-and-print, ten sends from the main thread, then kill and
-# wait. Pre-fix this hangs after the first value and `timeout` kills it
-# (exit 124); fixed, it completes and prints all ten values plus done.
+# Michael's script in the ruled shape: a rendezvous channel (no
+# slot), a worker looping receive-and-print until close drains it,
+# ten sends from the main thread, then close and wait. On the old
+# cooperative engine this shape hung after the first value and
+# `timeout` killed it (exit 124); on the threaded engine it
+# completes and prints all ten values plus done.
 my $deadlock_script = _write_script( capacity => 0, worker => 'loop' );
 my $deadlock = _run_script($deadlock_script);
 is( $deadlock->{exit}, 0, 'unbuffered channel script completes instead of hanging' );
@@ -62,31 +71,28 @@ done_testing();
 sub _write_script {
     my (%args) = @_;
     my $capacity = $args{capacity};
+    my $name = "deadlock-$capacity";
     my $worker_body = $args{worker} eq 'ten'
-        ? "for (1..10) {\n        my \$v = \$ch->receive;\n        print \$v;\n    }"
-        : "while (1) {\n        my \$v = \$ch->receive;\n        print \$v;\n    }";
-    # Buffered sends never pump, so the worker is never dispatched before
-    # the kill; the control waits for its bounded worker to drain the
-    # buffer and finish first. Michael's unbounded worker keeps the exact
-    # kill-then-wait shape, which is the shape that deadlocks.
-    my $tail = $args{worker} eq 'ten'
-        ? "wait_all();\n\$worker->kill;\nwait_all();"
-        : "\$worker->kill;\nwait_all();";
+        ? "for (1..10) {\n        my \$v = channel( receive => '$name' );\n        print \$v;\n    }"
+        : "while (1) {\n        my \$v = channel( receive => '$name' );\n        last if !defined \$v;\n        print \$v;\n    }";
+    my $slot_line = $capacity > 0
+        ? "channel( slot => '$name', $capacity );\n"
+        : '';
     my $script = File::Spec->catfile( $tmp, "deadlock-capacity-$capacity.pl" );
     open my $fh, '>', $script or die "Unable to write $script: $!";
     print {$fh} <<"PERL";
 use strict;
 use warnings;
 \$| = 1;
-use Developer::Dashboard::GoRoutine qw(go share wait_all channel);
-my \$ch = channel($capacity);
-my \$worker = go sub {
+use Developer::Dashboard::GoRoutine qw(go wait_all channel);
+${slot_line}go sub {
     $worker_body
 };
 for my \$i (0..9) {
-    \$ch->send(\$i);
+    channel( send => '$name', \$i );
 }
-$tail
+channel( close => '$name' );
+wait_all();
 print "done\\n";
 PERL
     close $fh or die "Unable to close $script: $!";
@@ -153,15 +159,16 @@ t/1002-goroutine-deadlock.t - failing tests for the GoRoutine re-entrancy deadlo
 
 =head1 PURPOSE
 
-Pin that Michael's GoRoutine script (a channel, a worker that loops
-receiving and printing, sends 1..10, then kill and wait_all) completes
+Pin that Michael's GoRoutine script, in the ruled named-channel
+shape (a worker that loops receiving and printing until close
+drains the channel, sends 0..9, then close and wait_all), completes
 and prints every value instead of hanging after the first one. The
-engine is cooperative and single-threaded: send parks the value and
-pumps, the worker takes it and blocks receiving again, and the main
-thread is stuck inside send's pump, so send never runs again - a
-re-entrancy deadlock in the cooperative scheduler. The test runs the
-script as a subprocess under a timeout so a hang fails instead of
-blocking the suite.
+original hang was in the old cooperative scheduler: send parked the
+value and pumped, the worker took it and blocked receiving again,
+and the main thread was stuck inside send's pump, so send never ran
+again - a re-entrancy deadlock. On the threaded engine the shape
+completes. The test runs the script as a subprocess under a timeout
+so a hang fails instead of blocking the suite.
 
 =head1 WHY IT EXISTS
 

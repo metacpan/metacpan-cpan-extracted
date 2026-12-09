@@ -1,7 +1,7 @@
 ---
 abstract: 'Extensible, framework-agnostic base layer for htmx communication'
 author:
-  - 'Joshua S. Day <HAX@cpan.org>'
+  - 'Joshua S. Day <haxmeister@hotmail.com>'
 build_requires:
   ExtUtils::MakeMaker: '0'
   Test::Deep: '0'
@@ -23,7 +23,7 @@ no_index:
 provides:
   Uniform::HTMX:
     file: lib/Uniform/HTMX.pm
-    version: '0.17'
+    version: '0.18'
 requires:
   JSON::MaybeXS: '1.004000'
   Uniform::Utils: '1.00'
@@ -31,5 +31,5 @@ requires:
 resources:
   bugtracker: https://github.com/haxmeister/perl-Uniform-HTMX/issues
   repository: https://github.com/haxmeister/perl-Uniform-HTMX
-version: '0.17'
+version: '0.18'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

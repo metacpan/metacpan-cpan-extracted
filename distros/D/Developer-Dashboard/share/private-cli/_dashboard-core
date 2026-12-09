@@ -111,8 +111,6 @@ require Developer::Dashboard::Prompt;
 require Developer::Dashboard::CLI::Progress;
 require Developer::Dashboard::RuntimeManager;
 require Developer::Dashboard::SessionStore;
-require Developer::Dashboard::Web::App;
-require Developer::Dashboard::Web::Server;
 
 my $paths = Developer::Dashboard::PathRegistry->new(
     workspace_roots => [ grep { defined && -d } map { "$ENV{HOME}/$_" } qw(projects src work) ],
@@ -168,6 +166,15 @@ my $sessions = Developer::Dashboard::SessionStore->new( paths => $paths );
 my $runtime = Developer::Dashboard::RuntimeManager->new(
     app_builder => sub {
         my (%args) = @_;
+        # The web stack loads here, at the moment a server is actually
+        # built, and nowhere else: Web::Server pulls IO::Socket::SSL
+        # and Net::SSLeay in at compile time, and a command that never
+        # serves (auth, collector, config and the rest) must not carry
+        # that load - on a machine with two libcrypto copies present,
+        # the unneeded load is the clash surface behind the item 71
+        # aborts.
+        require Developer::Dashboard::Web::App;
+        require Developer::Dashboard::Web::Server;
         my $web_settings = $config->web_settings;
         my $web_auth = Developer::Dashboard::Auth->new( files => $files, paths => $paths );
         my $web_pages = Developer::Dashboard::PageStore->new( paths => $paths );
@@ -362,52 +369,83 @@ sub _humanise_interval {
 # _humanise_cron($expr)
 # Renders the pinned common cron shapes as a readable frequency: a stepped
 # minute field (*/5) and an evenly spaced minute list (0,30) become the
-# matching 'each ...' form. Anything more complex falls back to the
-# expression itself.
+# matching 'each ...' form. A stepped minute field inside an hour window
+# (an hour range a-b or a single hour h) renders the frequency plus the
+# window stated as a:00 to b:59 (h:00 to h:59 for a single hour), because
+# the cron fires through the whole of its last hour. A set day-of-month,
+# month or weekday field, a windowed minute list, and anything more
+# complex fall back to the expression itself.
 # Input: five-field cron expression string.
 # Output: frequency string or the expression unchanged.
 sub _humanise_cron {
     my ($expr) = @_;
     my @fields = split /\s+/, $expr;
     return $expr if @fields != 5;
-    my ( $minute, $hour ) = @fields[ 0, 1 ];
-    return $expr if $hour ne '*';
-    if ( $minute =~ /\A\*\/(\d+)\z/ ) {
-        return _humanise_interval( $1 * 60 );
-    }
-    if ( $minute =~ /\A\d+(?:,\d+)*\z/ ) {
-        my @minutes = sort { $a <=> $b } split /,/, $minute;
-        return $expr if @minutes < 2;
-        my $gap = $minutes[1] - $minutes[0];
-        return $expr if $gap <= 0;
-        for my $index ( 1 .. $#minutes ) {
-            return $expr if $minutes[$index] - $minutes[ $index - 1 ] != $gap;
+    my ( $minute, $hour, $day_of_month, $month, $weekday ) = @fields;
+    return $expr if $day_of_month ne '*' || $month ne '*' || $weekday ne '*';
+    if ( $hour eq '*' ) {
+        if ( $minute =~ /\A\*\/(\d+)\z/ ) {
+            return _humanise_interval( $1 * 60 );
         }
-        return $expr if 60 - $minutes[-1] + $minutes[0] != $gap;
-        return _humanise_interval( $gap * 60 );
+        if ( $minute =~ /\A\d+(?:,\d+)*\z/ ) {
+            my @minutes = sort { $a <=> $b } split /,/, $minute;
+            return $expr if @minutes < 2;
+            my $gap = $minutes[1] - $minutes[0];
+            return $expr if $gap <= 0;
+            for my $index ( 1 .. $#minutes ) {
+                return $expr if $minutes[$index] - $minutes[ $index - 1 ] != $gap;
+            }
+            return $expr if 60 - $minutes[-1] + $minutes[0] != $gap;
+            return _humanise_interval( $gap * 60 );
+        }
+        return $expr;
+    }
+    if ( $minute =~ /\A\*\/(\d+)\z/ ) {
+        my $frequency = _humanise_interval( $1 * 60 );
+        if ( $hour =~ /\A(\d+)-(\d+)\z/ ) {
+            return sprintf '%s, %02d:00-%02d:59', $frequency, $1, $2;
+        }
+        if ( $hour =~ /\A(\d+)\z/ ) {
+            return sprintf '%s, %02d:00-%02d:59', $frequency, $1, $1;
+        }
     }
     return $expr;
 }
 
 # _collector_schedule_display($status)
-# Resolves the collector list Schedule value from the stored job: an
-# interval or cron frequency in readable form, 'manual' for a manual
-# collector, and blank when the status is orphaned with no job file (no
-# frequency exists to show, pinned by t/05 under R424).
+# Resolves the collector list Schedule value from the stored job, in
+# the same precedence CollectorRunner _schedule_mode resolves the
+# mode: an explicit schedule first, then cron, then interval. The
+# schedule field is read both ways it occurs: a five-field value is
+# a legacy cron expression and is humanised as one, while a mode
+# word ('cron', 'interval', 'manual') resolves through that mode's
+# own field. 'manual' shows for a manual collector, and the value is
+# blank when the status is orphaned with no job file (no frequency
+# exists to show, pinned by t/05 under R424).
 # Input: collector status hash reference.
 # Output: schedule display string.
 sub _collector_schedule_display {
     my ($status) = @_;
     my $job = $collectors->read_job( $status->{name} );
     return '' if !$job;
-    if ( defined $job->{interval} && $job->{interval} ) {
-        return _humanise_interval( $job->{interval} );
+    if ( defined $job->{schedule} && $job->{schedule} ne '' ) {
+        my $schedule = $job->{schedule};
+        if ( $schedule =~ /\A\S+\s+\S+\s+\S+\s+\S+\s+\S+\z/ ) {
+            return _humanise_cron($schedule);
+        }
+        if ( $schedule eq 'cron' && defined $job->{cron} && $job->{cron} ne '' ) {
+            return _humanise_cron( $job->{cron} );
+        }
+        if ( $schedule eq 'interval' && defined $job->{interval} && $job->{interval} ) {
+            return _humanise_interval( $job->{interval} );
+        }
+        return 'manual' if $schedule eq 'manual';
     }
     if ( defined $job->{cron} && $job->{cron} ne '' ) {
         return _humanise_cron( $job->{cron} );
     }
-    if ( defined $job->{schedule} && $job->{schedule} =~ /\A\S+\s+\S+\s+\S+\s+\S+\s+\S+\z/ ) {
-        return _humanise_cron( $job->{schedule} );
+    if ( defined $job->{interval} && $job->{interval} ) {
+        return _humanise_interval( $job->{interval} );
     }
     return 'manual';
 }

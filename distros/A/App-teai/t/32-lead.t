@@ -482,7 +482,7 @@ my $l6 = new_s('kimi');
     unlike +(teai($env, 'who'))[1], qr/^\Q$l6\E /m, 'but not without the filter';
     is_deeply [ teai($env, 'who', '--project', 'P', '--role', 'rev') ], [ 0, '', '' ], 'the other filters still apply';
     ($rec) = grep { $_->{session} eq $l6 } map { $json->decode($_) } split /\n/, (teai($env, 'who', '--project', 'P', '--json'))[1];
-    is_deeply $rec, { session => $l6, agent => 'kimi', project => 'P', role => undef, live => [], hosts => [], seen => undef, lead => ['P'] },
+    is_deeply $rec, { session => $l6, agent => 'kimi', project => 'P', role => undef, live => [], hosts => [], entries => [], seen => undef, lead => ['P'] },
         '--json of a lead with no live entry';
     call('kv_delete', 'teai_peers', "h1.$x.101-1");
 

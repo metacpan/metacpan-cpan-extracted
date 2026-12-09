@@ -89,4 +89,39 @@ subtest 'op_take' => sub {
     }
 };
 
+# subtest written by Claude
+subtest 'exception of a dying callback survives an op_tap downstream' => sub {
+    # the exception used to be passed on as $@ itself, which the eval inside
+    # op_tap then emptied before it reached the subscriber
+    my $boom = sub { die "boom\n" };
+    my $tap = op_tap({ error => sub { 1 } });
+
+    my %cases = (
+        op_map                       => sub { rx_of(1)->pipe(op_map($boom), $tap) },
+        op_filter                    => sub { rx_of(1)->pipe(op_filter($boom), $tap) },
+        rx_defer                     => sub { rx_defer($boom)->pipe($tap) },
+        'op_tap itself'              => sub { rx_of(1)->pipe(op_tap($boom), $tap) },
+        op_find_index                => sub { rx_of(1)->pipe(op_find_index($boom), $tap) },
+        op_last                      => sub { rx_of(1)->pipe(op_last($boom), $tap) },
+        op_reduce                    => sub { rx_of(1, 2)->pipe(op_reduce($boom), $tap) },
+        op_single                    => sub { rx_of(1)->pipe(op_single($boom), $tap) },
+        op_skip_while                => sub { rx_of(1)->pipe(op_skip_while($boom), $tap) },
+        'rx_generate condition'      => sub { rx_generate(1, $boom, sub { 1 })->pipe($tap) },
+        'rx_generate result selector' => sub { rx_generate(1, sub { 1 }, sub { 1 }, $boom)->pipe($tap) },
+        'rx_generate iterate'        => sub { rx_generate(1, sub { 1 }, $boom)->pipe($tap) },
+    );
+
+    for my $name (sort keys %cases) {
+        my @errors;
+        $cases{$name}->()->subscribe(sub {}, sub { push @errors, $_[0] });
+
+        is \@errors, ["boom\n"], $name;
+    }
+
+    my $exception = { code => 42 };
+    my @errors;
+    rx_of(1)->pipe(op_map(sub { die $exception }), $tap, $tap)->subscribe(sub {}, sub { push @errors, $_[0] });
+    is \@errors, [exact_ref($exception)], 'exception object, through two op_taps';
+};
+
 done_testing;

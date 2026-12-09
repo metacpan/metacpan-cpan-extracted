@@ -4,9 +4,9 @@
 
 #include "rbd/block.h"
 #include "rbd/block_set.h"
-#include "basic_types/function.h"
+#include "basic_types/mapping.h"
 
-class Dests_Map : public function<Block,Block_Set>
+class Dests_Map : public mapping<Block,Block_Set>
 {
 public:
   Dests_Map();

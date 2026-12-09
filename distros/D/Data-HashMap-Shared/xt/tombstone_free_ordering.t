@@ -23,7 +23,7 @@ my $line;
     my $in_fn = 0;
     while (<$fh>) {
         $in_fn = 1 if /^static void SHM_FN\(tombstone_at\)/;
-        if ($in_fn && /^\s*h->states\[idx\] = SHM_TOMBSTONE;/) { $line = $.; last }
+        if ($in_fn && /^\s*h->mapping->states\[idx\] = SHM_TOMBSTONE;/) { $line = $.; last }
     }
     close $fh;
 }

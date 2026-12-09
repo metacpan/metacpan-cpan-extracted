@@ -14,8 +14,30 @@ my %tests = (
     ['infinite_loop','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/left_recursion.yg" =>
     ['left_recursion','none'],
+  "yagg -r 3 -n 2 -o $TEMPDIR/output t/grammars/left_recursion.yg" =>
+    ['left_recursion_limited','none'],
   "yagg -r 2 -o $TEMPDIR/output t/grammars/error_rule.yg" =>
     ['error_rule','none'],
+  "yagg -r 1 -o $TEMPDIR/output t/grammars/empty_action.yg" =>
+    ['empty_action','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/equivalence_reset.yg t/grammars/equivalence_reset.lg" =>
+    ['equivalence_reset','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/skip_after_success.yg t/grammars/skip_after_success.lg" =>
+    ['skip_after_success','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/skipped_unaction.yg" =>
+    ['skipped_unaction','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/side_effects.yg" =>
+    ['side_effects','none'],
+  "yagg -r 3 -n 2 -o $TEMPDIR/output t/grammars/side_effects.yg" =>
+    ['side_effects_limited','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/pure.yg" =>
+    ['pure','none'],
+  # -F ignores %pure and unaction blocks, so the result must not change when
+  # they are correct, and must change to the right one when %pure is wrong.
+  "yagg -F -r 3 -o $TEMPDIR/output t/grammars/pure.yg" =>
+    ['side_effects','none'],
+  "yagg -F -r 3 -o $TEMPDIR/output t/grammars/skipped_unaction.yg" =>
+    ['skipped_unaction','none'],
 );
 
 my %expected_errors = (

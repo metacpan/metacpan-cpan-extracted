@@ -10,7 +10,7 @@ use Encode ();
 use Getopt::Long ();
 use IO::Select;
 
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 
 my @COMMANDS = qw(init join session send ask reply inbox pending wait log exec lock mcp hook round who dash);
 # receive takes a wait of 0 as no bound on the reader-lock wait
@@ -264,9 +264,11 @@ sub _session_list ($args) {
     my $peers = _presence($bus);
     my $text = join '', map {
         my $p = !$peers ? { live => undef, seen => undef } : $peers->{ $_->{session} } // { live => [], seen => undef };
-        $json ? $SESSION_JSON->encode({ %$_, live => $p->{live}, seen => $p->{seen} }) . "\n"
+        my $entries = $p->{entries} // [];
+        App::teai::Presence::warn_mcp($_->{session}, $entries);
+        $json ? $SESSION_JSON->encode({ %$_, live => $p->{live}, seen => $p->{seen}, entries => $entries }) . "\n"
               : "$_->{session} pending=$_->{pending} held=$_->{held} last=" . ($_->{last_delivery} // 'never')
-                . ' live=' . (!$p->{live} ? '?' : @{ $p->{live} } ? join(',', @{ $p->{live} }) : 'no') . "\n"
+                . ' live=' . _live_text($p) . "\n"
     } @$list;
     _write_stdout($text) or App::teai::Err::fail(3, "write failed: $!");
     return 0;
@@ -275,6 +277,12 @@ sub _session_list ($args) {
 sub _presence ($bus) {
     require App::teai::Presence;
     return eval { $bus->await(sub ($done) { App::teai::Presence::list($bus, $done) }) };
+}
+
+sub _live_text ($p) {
+    return '?' unless $p->{live};
+    return 'no' unless @{ $p->{live} };
+    return join ',', map { $p->{counts}{$_} > 1 ? "$_($p->{counts}{$_})" : $_ } @{ $p->{live} };
 }
 
 sub _session_rm ($args) {
@@ -831,7 +839,17 @@ sub cmd_mcp ($args) {
     require App::teai::MCP::Tools;
     my $tools = App::teai::MCP::Tools->new(session => $session, config => $config);
     require App::teai::Presence;
-    my $presence = App::teai::Presence->new(kind => 'mcp', session => $session, bus => sub { $tools->presence_bus });
+    my $checked;
+    my $presence = App::teai::Presence->new(kind => 'mcp', session => $session, bus => sub {
+        my $bus = $tools->presence_bus;
+        if (!$checked && $bus && $bus->nats && $bus->nats->is_connected) {
+            $checked = 1;
+            App::teai::Presence::other_mcp($bus, $session, sub ($entries, $err = undef) {
+                App::teai::Presence::warn_mcp($session, $entries, 1) unless defined $err;
+            });
+        }
+        return $bus;
+    });
     my $rc = App::teai::MCP->new(%server, tools => $tools->tools)->run;
     $presence->stop;
     return $rc;
@@ -883,18 +901,19 @@ sub cmd_who ($args) {
         $row{$id} //= do {
             my $at = $bus->await(sub ($done) { $bus->session_attrs($id, $done) }) // {};
             +{ agent => $at->{agent} // App::teai::Config::agent_of($id), project => $at->{project}, role => $at->{role},
-               live => [], hosts => [], seen => undef };
+               live => [], hosts => [], seen => undef, entries => [] };
         };
         push @ids, $id if $matches->($row{$id}, grep { $_ ne 'project' } keys %want);
     }
     my $text = join '', map {
         my $p = $row{$_};
         my $led = $leads{$_};
+        App::teai::Presence::warn_mcp($_, $p->{entries});
         $json ? $SESSION_JSON->encode({
-                session => $_, (map { $_ => $p->{$_} } qw(agent project role live hosts seen)), ($led ? (lead => $led) : ()),
+                session => $_, (map { $_ => $p->{$_} } qw(agent project role live hosts seen entries)), ($led ? (lead => $led) : ()),
             }) . "\n"
               : "$_ agent=$p->{agent} project=" . ($p->{project} // '-') . ' role=' . ($p->{role} // '-')
-                . ' live=' . (@{ $p->{live} } ? join(',', @{ $p->{live} }) : 'no')
+                . ' live=' . _live_text($p)
                 . ' host=' . (@{ $p->{hosts} } ? join(',', @{ $p->{hosts} }) : '-')
                 . ' seen=' . ($p->{seen} // '-') . ($led ? ' lead=' . join(',', @$led) : '') . "\n"
     } sort @ids;
@@ -1085,11 +1104,16 @@ List inboxes by ID as C<ID pending=N held=N last=TIME live=KINDS>.
 C<pending> counts undelivered mail and C<held> counts delivery
 without acknowledgement. TIME is UTC or C<never>. KINDS is a
 comma-separated list, C<no> for none, or C<?> if presence is unknown.
+A kind with multiple entries includes its count, as in C<mcp(2)>.
+A listed session with multiple MCP servers gets one stderr warning
+with their PID, host and working directory.
 
 C<--json> prints one object per line with C<session agent project role
-pending held last_delivery created live seen>. C<last_delivery> is
+pending held last_delivery created live seen entries>. C<last_delivery> is
 null for never. C<live> is an array or null if unknown. C<seen> is the
-newest presence timestamp or null. Unset project and role are null.
+newest presence timestamp or null. C<entries> is an array of objects
+with C<kind host pid cwd seen>. An unknown C<cwd> is null.
+Unset project and role are null.
 An inbox without attributes gets its agent from the ID prefix.
 
 Exits 0 on success, 2 for usage or configuration, or 3 for a broker or
@@ -1162,8 +1186,11 @@ broker or output error, a missing bucket or unreadable presence.
 
 List live sessions by ID as
 C<ID agent=A project=P role=R live=KINDS host=HOSTS seen=TIME>.
-Kinds and hosts are comma-separated and sorted. TIME and attributes
-come from the newest entry. Missing project or role appears as
+Kinds and hosts are comma-separated and sorted. A kind with multiple
+entries includes its count, as in C<mcp(2)>. A listed session with
+multiple MCP servers gets one stderr warning with their PID, host
+and working directory. TIME and attributes come from the newest
+entry. Missing project or role appears as
 C<->. A lead gets a C<lead=P> or C<lead=P,Q> suffix.
 
 C<--project>, C<--role> and C<--agent> match all supplied attributes.
@@ -1173,8 +1200,10 @@ regardless of its project or presence. A lead without presence
 shows C<live=no host=- seen=-> and uses its inbox attributes.
 
 C<--json> prints one object per line with C<session agent project
-role live hosts seen> and C<lead> when applicable. C<live>, C<hosts>
-and C<lead> are arrays. Missing project, role or time is null.
+role live hosts seen entries> and C<lead> when applicable. C<live>,
+C<hosts> and C<lead> are arrays. C<entries> is an array of objects
+with C<kind host pid cwd seen>. An unknown C<cwd> is null.
+Missing project, role or time is null.
 A missing leads bucket or malformed lease contributes no lead.
 A leftover lease can still show a removed holder.
 
@@ -1580,6 +1609,9 @@ C<teai mcp: no session; serving no tools> on stderr and tool calls
 return C<no teai session: start the CLI with teai-agent>.
 With a session the handshake does not need the hub. Calls that
 need it connect on demand. The server also connects for presence.
+When it connects, it checks once for other MCP servers for the same
+session. If it finds any, it warns on stderr with each server's PID,
+host and working directory and continues serving.
 If hub name lookup stalls calls, use a numeric hub address.
 
 =over 4
@@ -1589,6 +1621,8 @@ If hub name lookup stalls calls, use a numeric hub address.
 Return C<session agent project role tools>. C<tools> lists offered
 tool names. Project and role use readable stored values, then the
 L</CONFIGURATION> defaults or null.
+When available, C<shared> lists other live MCP servers for the session
+as objects with C<pid host cwd>.
 
 =item C<teai_send {to, body, thread?}>
 

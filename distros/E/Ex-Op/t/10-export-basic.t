@@ -112,6 +112,7 @@ is( \&EO::Basic::import, \&Ex::Op::import, 'and it is the one import' );
     is( imp('EO::Basic', $p, qw(g)), undef, 'first import' );
     my $warn = '';
     local $SIG{__WARN__} = sub { $warn .= $_[0] };
+    local $^W = 0;
     {
         no warnings;
         *{"${p}::g"} = sub { 'other' };

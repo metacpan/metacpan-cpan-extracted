@@ -40,10 +40,26 @@ package Local::NativeCommand;
 #   force_windows => 1 - take the Windows code path on any platform, so the
 #                  parser and runner can be exercised on Linux (the test
 #                  suite uses this to compare against `sh -c`).
+#   timeout       => seconds - an opt-in wall-clock bound on the launched
+#                  process tree. When it is set, the command is spawned
+#                  under Developer::Dashboard::GoRoutine with its own
+#                  process group and polled against the deadline; a tree
+#                  that outlives the bound is terminated as a whole and
+#                  the call returns a fourth value, timed_out (1 when the
+#                  bound fired, 0 when the command finished inside it),
+#                  with exit_code -1 on a timeout. When it is not set,
+#                  nothing changes: the historical capture-based run and
+#                  the three-value return, exactly as before. The bound
+#                  exists because proof 328 (4 Dec 2026) lost a whole
+#                  build to one `d2 collector output` child that never
+#                  returned on a crawling Windows leg and could only be
+#                  ended by the Jenkins fail-safe, unnamed; a bounded
+#                  caller fails that same stall fast and names it.
 #
 # Return of run_shell_command: list of (stdout, stderr, exit_code), where
 # exit_code is the shifted exit status ($? >> 8), as Capture::Tiny callers
-# in the suite expect.
+# in the suite expect - plus the fourth timed_out value, but only when
+# the timeout option was passed.
 
 use strict;
 use warnings;
@@ -53,6 +69,7 @@ use Cwd qw(getcwd);
 use Exporter qw(import);
 use File::Spec;
 use File::Temp qw(tempfile);
+use Time::HiRes ();
 
 our @EXPORT_OK = qw(run_shell_command parse_posix_command);
 
@@ -65,7 +82,15 @@ sub run_shell_command {
     my ( $cmd, $options ) = @_;
     $options ||= {};
     my $windows = $options->{force_windows} ? 1 : ( $^O eq 'MSWin32' ? 1 : 0 );
+    my $timeout = $options->{timeout};
+    die "timeout must be a positive number of seconds\n"
+      if defined $timeout && ( $timeout !~ /\A[0-9]+(?:\.[0-9]+)?\z/ || $timeout <= 0 );
     if ( !$windows ) {
+        if ( defined $timeout ) {
+            local %ENV = %ENV;
+            _apply_env_overrides( $options->{env} );
+            return _run_bounded_argv( [ 'sh', '-c', $cmd ], { timeout => $timeout } );
+        }
         my ( $stdout, $stderr, $exit ) = capture {
             local %ENV = %ENV;
             _apply_env_overrides( $options->{env} );
@@ -75,7 +100,9 @@ sub run_shell_command {
         return ( $stdout, $stderr, $exit );
     }
     my $plan = parse_posix_command( $cmd, { windows => 1 } );
-    return _execute_plan( $plan, $options );
+    my ( $out, $err, $exit, $timed_out ) = _execute_plan( $plan, $options );
+    return ( $out, $err, $exit, $timed_out ) if defined $timeout;
+    return ( $out, $err, $exit );
 }
 
 # parse_posix_command($cmd, \%options)
@@ -449,11 +476,15 @@ sub _expand_double_quoted {
 
 # _execute_plan($plan, $options)
 # Runs a parsed plan: && chain steps in order, stopping at the first
-# non-zero exit. Returns (stdout, stderr, exit_code).
+# non-zero exit. Returns (stdout, stderr, exit_code, timed_out), where
+# timed_out is 1 only when a stage was killed by the timeout option's
+# bound (its exit_code is then -1, so the chain stops there as it would
+# for any other failure).
 sub _execute_plan {
     my ( $plan, $options ) = @_;
     my ( $total_out, $total_err ) = ( '', '' );
-    my $exit = 0;
+    my $exit      = 0;
+    my $timed_out = 0;
     my $cwd;
     for my $step ( @{ $plan->{steps} } ) {
         if ( $step->{type} eq 'cd' ) {
@@ -466,34 +497,39 @@ sub _execute_plan {
             $exit = 0;
             next;
         }
-        my ( $out, $err, $rc ) = _execute_pipeline( $step->{stages}, $cwd, $options );
+        my ( $out, $err, $rc, $rc_timed_out ) = _execute_pipeline( $step->{stages}, $cwd, $options );
         $total_out .= $out;
         $total_err .= $err;
-        $exit = $rc;
+        $exit      = $rc;
+        $timed_out = $rc_timed_out;
         last if $rc != 0;
     }
-    return ( $total_out, $total_err, $exit );
+    return ( $total_out, $total_err, $exit, $timed_out );
 }
 
 # _execute_pipeline($stages, $cwd, $options)
 # Runs one pipeline: producers feed the next stage's stdin, real stages
-# run directly. Returns (stdout, stderr, exit_code) of the pipeline,
-# whose exit is the last stage's exit, as in sh.
+# run directly. Returns (stdout, stderr, exit_code, timed_out) of the
+# pipeline, whose exit is the last stage's exit, as in sh. Producers
+# run in-process and are never bounded, so their timed_out is always 0;
+# a real stage reports the timeout option's outcome for itself.
 sub _execute_pipeline {
     my ( $stages, $cwd, $options ) = @_;
     my ( $pipeline_out, $pipeline_err ) = ( '', '' );
     # Start at 0: the parser dies on an empty pipeline stage, so no
     # stages is unreachable in practice — but the return must stay
     # defined even then, instead of leaking an undef exit code.
-    my $exit = 0;
+    my $exit      = 0;
+    my $timed_out = 0;
     my $input_bytes;
     for my $stage ( @{$stages} ) {
-        my ( $stage_out, $stage_err, $stage_exit );
+        my ( $stage_out, $stage_err, $stage_exit, $stage_timed_out );
         if ( defined $stage->{producer} ) {
             ( $stage_out, $stage_err, $stage_exit ) = _run_producer( $stage->{producer} );
+            $stage_timed_out = 0;
         }
         else {
-            ( $stage_out, $stage_err, $stage_exit ) = _run_stage( $stage, $input_bytes, $cwd, $options );
+            ( $stage_out, $stage_err, $stage_exit, $stage_timed_out ) = _run_stage( $stage, $input_bytes, $cwd, $options );
         }
         # Merge first, then discard: when a stage has both `>/dev/null`
         # and `2>&1`, stderr is merged into a stdout that is then thrown
@@ -509,9 +545,10 @@ sub _execute_pipeline {
         $input_bytes  = $stage_out;
         $pipeline_out = $stage_out;
         $pipeline_err .= $stage_err;
-        $exit = $stage_exit;
+        $exit         = $stage_exit;
+        $timed_out    = $stage_timed_out;
     }
-    return ( $pipeline_out, $pipeline_err, $exit );
+    return ( $pipeline_out, $pipeline_err, $exit, $timed_out );
 }
 
 # _run_producer($producer)
@@ -605,6 +642,9 @@ sub _quote_windows_arg {
 # from a pipe, and the caller's env overrides applied. On Windows the
 # argv elements are quoted first (see _quote_windows_arg): list-form
 # system() mangles elements containing embedded double quotes there.
+# With the timeout option set, the stage instead runs through
+# _run_bounded_argv (spawn, poll, terminate the tree on expiry) and the
+# return gains the stage's timed_out flag; without it, timed_out is 0.
 sub _run_stage {
     my ( $stage, $stdin_bytes, $cwd, $options ) = @_;
     my ( $stdout, $stderr, $exit );
@@ -653,6 +693,34 @@ sub _run_stage {
         }
         $stdin_is_temp = 1;
     }
+    if ( defined $options->{timeout} ) {
+        # The bounded path: spawn the stage's argv directly under
+        # GoRoutine with the stage's cwd and stdin file as spawn options
+        # and the same env overrides localised into %ENV (the child
+        # inherits them at spawn), instead of the capture dance below.
+        # The argv goes to spawn UNQUOTED: spawn builds the child's
+        # command line itself, so the list-form system() quoting repair
+        # (see _quote_windows_arg) does not apply here.
+        my $command = $stage->{argv}[0];
+        die "command '$command' is not available (no shell is present to resolve it)"
+          if !_find_executable($command);
+        my ( $b_out, $b_err, $b_exit, $b_timed_out );
+        {
+            local %ENV = %ENV;
+            _apply_env_overrides( $options->{env} );
+            _apply_env_overrides( $stage->{env} );
+            ( $b_out, $b_err, $b_exit, $b_timed_out ) = _run_bounded_argv(
+                $stage->{argv},
+                {
+                    timeout => $options->{timeout},
+                    ( defined $cwd        ? ( cwd   => $cwd )        : () ),
+                    ( defined $stdin_file ? ( stdin => $stdin_file ) : () ),
+                }
+            );
+        }
+        unlink $stdin_file if $stdin_is_temp;
+        return ( $b_out, $b_err, $b_exit, $b_timed_out );
+    }
     my $ok = eval {
         ( $stdout, $stderr, $exit ) = capture {
             local %ENV = %ENV;
@@ -685,7 +753,119 @@ sub _run_stage {
     unlink $stdin_file if $stdin_is_temp;
     die "cannot restore working directory '$orig_cwd': $!" if $restore_failed;
     die $error if !$ok;
-    return ( $stdout, $stderr, $exit );
+    return ( $stdout, $stderr, $exit, 0 );
+}
+
+# _run_bounded_argv($argv, $args)
+# The engine behind the timeout option, following the shape
+# Local::BoundedCommand established for the same problem: spawn the
+# argv under Developer::Dashboard::GoRoutine in its own process group,
+# with stdout and stderr redirected to temp files, poll for exit
+# against the deadline, and on expiry terminate the whole tree rather
+# than waiting on a child that may never return. $args carries timeout
+# (seconds, required) and the optional cwd and stdin (a file path)
+# spawn options. Returns (stdout, stderr, exit_code, timed_out); on a
+# timeout the exit code is -1 (Local::BoundedCommand's convention) and
+# the streams hold whatever the child wrote before it was killed.
+# Callers localise %ENV first: no env option is passed to spawn, so the
+# child inherits the caller's environment exactly as the capture-based
+# paths arrange it.
+sub _run_bounded_argv {
+    my ( $argv, $args ) = @_;
+    require Developer::Dashboard::GoRoutine;
+    my ( $out_fh, $out_file ) = tempfile( UNLINK => 0 );
+    close $out_fh or die "Unable to close $out_file: $!";
+    my ( $err_fh, $err_file ) = tempfile( UNLINK => 0 );
+    close $err_fh or die "Unable to close $err_file: $!";
+    my %spawn_options = (
+        stdout        => $out_file,
+        stderr        => $err_file,
+        process_group => 1,
+    );
+    $spawn_options{cwd}   = $args->{cwd}   if defined $args->{cwd};
+    $spawn_options{stdin} = $args->{stdin} if defined $args->{stdin};
+    my $pid       = Developer::Dashboard::GoRoutine::spawn( $argv, \%spawn_options );
+    my $deadline  = Time::HiRes::time() + $args->{timeout};
+    my $timed_out = 0;
+    while (1) {
+        last if Developer::Dashboard::GoRoutine::process_exited($pid);
+        if ( Time::HiRes::time() >= $deadline ) {
+            $timed_out = 1;
+            last;
+        }
+        Time::HiRes::sleep(0.05);
+    }
+    my $exit;
+    if ($timed_out) {
+        _terminate_spawned_tree($pid);
+        $exit = -1;
+    }
+    else {
+        $exit = Developer::Dashboard::GoRoutine::wait_process($pid);
+    }
+    my $stdout = _slurp_file($out_file);
+    my $stderr = _slurp_file($err_file);
+    unlink $out_file;
+    unlink $err_file;
+    if ( $^O eq 'MSWin32' ) {
+        # GoRoutine hands the child a text-mode output handle on
+        # Windows, so every LF the child prints lands in the capture
+        # file as CRLF (box probe, R588: print "hi\n" arrived as
+        # hi\r\n, and an explicit CRLF arrived as \r\r\n, while a
+        # binmode or syswrite child arrived clean). The unbounded
+        # path's capture handles are binary and return the child's
+        # bytes as printed. The translation inserts a CR before
+        # every LF, so removing a CR before an LF is its exact
+        # inverse and restores the child's bytes in both cases.
+        if ( defined $stdout ) { $stdout =~ s/\r\n/\n/g; }
+        if ( defined $stderr ) { $stderr =~ s/\r\n/\n/g; }
+    }
+    return ( $stdout, $stderr, $exit, $timed_out );
+}
+
+# _terminate_spawned_tree($pid)
+# Ends a timed-out spawned tree: on Windows there is no process-group
+# signal, so the tree is killed with CommandRunner's helper (taskkill
+# /T /F, the same discipline its own timeout escalation follows) and
+# the leader collected; elsewhere the group is signalled TERM, given
+# two seconds to die politely, then KILL, and the leader collected.
+# Mirrors Local::BoundedCommand::_terminate_group, minus its subreaper
+# step: this module's children are short test commands, and the group
+# signals already reach every member that stayed in the group.
+sub _terminate_spawned_tree {
+    my ($pid) = @_;
+    if ( $^O eq 'MSWin32' ) {
+        require Developer::Dashboard::CommandRunner;
+        Developer::Dashboard::CommandRunner::terminate_command_process($pid);
+        Developer::Dashboard::GoRoutine::wait_process($pid);
+        return;
+    }
+    kill 'TERM', -$pid;
+    my $deadline = Time::HiRes::time() + 2;
+    my $exited   = 0;
+    while ( Time::HiRes::time() < $deadline ) {
+        if ( Developer::Dashboard::GoRoutine::process_exited($pid) ) {
+            $exited = 1;
+            last;
+        }
+        Time::HiRes::sleep(0.05);
+    }
+    kill 'KILL', -$pid if !$exited;
+    Developer::Dashboard::GoRoutine::wait_process($pid);
+    return;
+}
+
+# _slurp_file($path)
+# Reads a whole file as bytes, or the empty string when it cannot be
+# opened (a bounded child's output file is written by redirection, so
+# a missing file means the child never got to write, not a runner
+# failure worth dying over mid-test).
+sub _slurp_file {
+    my ($path) = @_;
+    open my $fh, '<:raw', $path or return '';
+    my $content = do { local $/; <$fh> };
+    close $fh;
+    return $content // '';
 }
 
 # _with_stdin_file($file, $code)
@@ -774,8 +954,15 @@ Call C<run_shell_command($cmd, \%options)>; it returns a list of
 C<(stdout, stderr, exit_code)>, where the exit code is the shifted exit
 status as Capture::Tiny callers expect. Options are C<env> (a map of
 environment overrides applied to every command in the fragment; an undef
-value deletes the key) and C<force_windows> (take the Windows code path on
-any platform). The parser understands plain commands, C<&&> chains, C<|>
+value deletes the key), C<force_windows> (take the Windows code path on
+any platform) and C<timeout> (an opt-in wall-clock bound in seconds on
+the launched process tree). With C<timeout> set the call returns a
+fourth value, C<timed_out>: the tree is spawned in its own process
+group and polled against the deadline, a tree that outlives the bound
+is terminated as a whole, and the call then returns C<timed_out> 1 with
+exit code -1 and whatever output the child wrote before it was killed.
+Without C<timeout>, the run and the three-value return are exactly as
+they have always been. The parser understands plain commands, C<&&> chains, C<|>
 pipes, C<cd>, C<printf>/C<cat> pipe sources, C<E<gt>/dev/null>,
 C<2E<gt>/dev/null> and C<2E<gt>&1>, input redirect C<E<lt>file>, plus
 environment prefixes with C<$VAR> expansion. Anything else dies loudly

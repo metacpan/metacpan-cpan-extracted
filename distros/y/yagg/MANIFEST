@@ -3,6 +3,51 @@ LICENSE
 MANIFEST
 Makefile.PL
 README.md
+share/CHANGES
+share/GNUmakefile
+share/doc/design.txt
+share/src/generator/allocations/allocations_cache.cc
+share/src/generator/allocations/allocations_cache.h
+share/src/generator/checkpoint/checkpoint.cc
+share/src/generator/checkpoint/checkpoint.h
+share/src/generator/rule/nonterminal_rule.cc
+share/src/generator/rule/nonterminal_rule.h
+share/src/generator/rule/rule.cc
+share/src/generator/rule/rule.h
+share/src/generator/rule/terminal_rule.cc
+share/src/generator/rule/terminal_rule.h
+share/src/generator/rule_list/rule_list.cc
+share/src/generator/rule_list/rule_list.h
+share/src/generator/shared/searchable_list
+share/src/generator/utility/to_string.h
+share/src/generator/utility/utility.cc
+share/src/generator/utility/utility.h
+share/src/model/nonterminal_rules/caching_nonterminal.template.cc
+share/src/model/nonterminal_rules/caching_nonterminal.template.h
+share/src/model/nonterminal_rules/noncaching_nonterminal.template.cc
+share/src/model/nonterminal_rules/noncaching_nonterminal.template.h
+share/src/model/terminal_rules/alternation_terminal.template.cc
+share/src/model/terminal_rules/alternation_terminal.template.h
+share/src/model/terminal_rules/equivalence_alternation_terminal.template.cc
+share/src/model/terminal_rules/equivalence_alternation_terminal.template.h
+share/src/model/terminal_rules/equivalence_generator_terminal.template.cc
+share/src/model/terminal_rules/equivalence_generator_terminal.template.h
+share/src/model/terminal_rules/simple_terminal.template.cc
+share/src/model/terminal_rules/simple_terminal.template.h
+share/src/model/utility/nonterminal_utility.template.cc
+share/src/model/utility/nonterminal_utility.template.h
+share/src/model/utility/terminal_utility.template.cc
+share/src/model/utility/terminal_utility.template.h
+share/src/progs/generate.template.cc
+share/src/tests/generator/nonterminal_rules/bounded_rules.cc
+share/src/tests/generator/nonterminal_rules/unbounded_rules_2.cc
+share/src/tests/generator/nonterminal_rules/unbounded_rules_3a.cc
+share/src/tests/generator/nonterminal_rules/unbounded_rules_3b.cc
+share/src/tests/generator/terminal_rules/constant_terminal.cc
+share/src/tests/generator/terminal_rules/dependent_terminal.cc
+share/src/tests/generator/terminal_rules/finite_terminal.cc
+share/src/tests/generator/terminal_rules/independent_terminal.cc
+share/util/compute_coverage.pl
 TODO
 
 # The program files
@@ -24,49 +69,6 @@ etc/nonterminal_parser_grammar.yp
 etc/terminal_parser_grammar.yp
 
 # The base C++ code for the generator
-lib/yagg/input_generator_code/CHANGES
-lib/yagg/input_generator_code/GNUmakefile
-lib/yagg/input_generator_code/doc/design.txt
-lib/yagg/input_generator_code/src/generator/allocations/allocations_cache.cc
-lib/yagg/input_generator_code/src/generator/allocations/allocations_cache.h
-lib/yagg/input_generator_code/src/generator/rule/nonterminal_rule.cc
-lib/yagg/input_generator_code/src/generator/rule/nonterminal_rule.h
-lib/yagg/input_generator_code/src/generator/rule/rule.cc
-lib/yagg/input_generator_code/src/generator/rule/rule.h
-lib/yagg/input_generator_code/src/generator/rule/terminal_rule.cc
-lib/yagg/input_generator_code/src/generator/rule/terminal_rule.h
-lib/yagg/input_generator_code/src/generator/rule_list/rule_list.cc
-lib/yagg/input_generator_code/src/generator/rule_list/rule_list.h
-lib/yagg/input_generator_code/src/generator/shared/searchable_list
-lib/yagg/input_generator_code/src/generator/utility/to_string.h
-lib/yagg/input_generator_code/src/generator/utility/utility.cc
-lib/yagg/input_generator_code/src/generator/utility/utility.h
-lib/yagg/input_generator_code/src/model/nonterminal_rules/caching_nonterminal.template.cc
-lib/yagg/input_generator_code/src/model/nonterminal_rules/caching_nonterminal.template.h
-lib/yagg/input_generator_code/src/model/nonterminal_rules/noncaching_nonterminal.template.cc
-lib/yagg/input_generator_code/src/model/nonterminal_rules/noncaching_nonterminal.template.h
-lib/yagg/input_generator_code/src/model/terminal_rules/alternation_terminal.template.cc
-lib/yagg/input_generator_code/src/model/terminal_rules/alternation_terminal.template.h
-lib/yagg/input_generator_code/src/model/terminal_rules/equivalence_alternation_terminal.template.cc
-lib/yagg/input_generator_code/src/model/terminal_rules/equivalence_alternation_terminal.template.h
-lib/yagg/input_generator_code/src/model/terminal_rules/equivalence_generator_terminal.template.cc
-lib/yagg/input_generator_code/src/model/terminal_rules/equivalence_generator_terminal.template.h
-lib/yagg/input_generator_code/src/model/terminal_rules/simple_terminal.template.cc
-lib/yagg/input_generator_code/src/model/terminal_rules/simple_terminal.template.h
-lib/yagg/input_generator_code/src/model/utility/nonterminal_utility.template.cc
-lib/yagg/input_generator_code/src/model/utility/nonterminal_utility.template.h
-lib/yagg/input_generator_code/src/model/utility/terminal_utility.template.cc
-lib/yagg/input_generator_code/src/model/utility/terminal_utility.template.h
-lib/yagg/input_generator_code/src/progs/generate.template.cc
-lib/yagg/input_generator_code/src/tests/generator/nonterminal_rules/bounded_rules.cc
-lib/yagg/input_generator_code/src/tests/generator/nonterminal_rules/unbounded_rules_2.cc
-lib/yagg/input_generator_code/src/tests/generator/nonterminal_rules/unbounded_rules_3a.cc
-lib/yagg/input_generator_code/src/tests/generator/nonterminal_rules/unbounded_rules_3b.cc
-lib/yagg/input_generator_code/src/tests/generator/terminal_rules/constant_terminal.cc
-lib/yagg/input_generator_code/src/tests/generator/terminal_rules/dependent_terminal.cc
-lib/yagg/input_generator_code/src/tests/generator/terminal_rules/finite_terminal.cc
-lib/yagg/input_generator_code/src/tests/generator/terminal_rules/independent_terminal.cc
-lib/yagg/input_generator_code/util/compute_coverage.pl
 
 # The test module files
 t/Test/Utils.pm
@@ -77,14 +79,30 @@ t/generate.t
 t/run.t
 
 # Test input files
+t/grammars/empty_action.yg
+t/grammars/equivalence_reset.lg
+t/grammars/equivalence_reset.yg
 t/grammars/infinite_loop.yg
 t/grammars/left_recursion.yg
+t/grammars/pure.yg
+t/grammars/side_effects.yg
+t/grammars/skip_after_success.lg
+t/grammars/skip_after_success.yg
+t/grammars/skipped_unaction.yg
 
 
 # Test output files
+t/results/empty_action
+t/results/equivalence_reset
 t/results/infinite_loop
 t/results/left_recursion
+t/results/left_recursion_limited
 t/results/none
+t/results/pure
+t/results/side_effects
+t/results/side_effects_limited
+t/results/skip_after_success
+t/results/skipped_unaction
 
 # Example input code for an example in the tutorial
 examples/ab/ab.yg
@@ -115,7 +133,7 @@ examples/fault_trees/fault_tree.lg
 examples/fault_trees/user_code/src/model/basic_types/bijection.h
 examples/fault_trees/user_code/src/model/basic_types/event.cc
 examples/fault_trees/user_code/src/model/basic_types/event.h
-examples/fault_trees/user_code/src/model/basic_types/function.h
+examples/fault_trees/user_code/src/model/basic_types/mapping.h
 examples/fault_trees/user_code/src/model/basic_types/integer.h
 examples/fault_trees/user_code/src/model/basic_types/natural.h
 examples/fault_trees/user_code/src/model/basic_types/searchable_list
@@ -140,7 +158,7 @@ examples/fault_trees_constrained/README
 examples/fault_trees_constrained/user_code/src/model/basic_types/bijection.h
 examples/fault_trees_constrained/user_code/src/model/basic_types/event.cc
 examples/fault_trees_constrained/user_code/src/model/basic_types/event.h
-examples/fault_trees_constrained/user_code/src/model/basic_types/function.h
+examples/fault_trees_constrained/user_code/src/model/basic_types/mapping.h
 examples/fault_trees_constrained/user_code/src/model/basic_types/integer.h
 examples/fault_trees_constrained/user_code/src/model/basic_types/natural.h
 examples/fault_trees_constrained/user_code/src/model/basic_types/searchable_list
@@ -195,7 +213,7 @@ examples/reliability_block_diagrams/rbd.yg
 examples/reliability_block_diagrams/user_code/src/model/basic_types/bijection.h
 examples/reliability_block_diagrams/user_code/src/model/basic_types/event.cc
 examples/reliability_block_diagrams/user_code/src/model/basic_types/event.h
-examples/reliability_block_diagrams/user_code/src/model/basic_types/function.h
+examples/reliability_block_diagrams/user_code/src/model/basic_types/mapping.h
 examples/reliability_block_diagrams/user_code/src/model/basic_types/searchable_list
 examples/reliability_block_diagrams/user_code/src/model/rbd/block.cc
 examples/reliability_block_diagrams/user_code/src/model/rbd/block.h

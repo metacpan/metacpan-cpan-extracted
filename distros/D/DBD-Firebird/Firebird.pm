@@ -19,7 +19,7 @@ require Exporter;
 require DynaLoader;
 
 @ISA = qw(Exporter DynaLoader);
-$VERSION = '1.39';
+$VERSION = '1.45';
 
 bootstrap DBD::Firebird $VERSION;
 
@@ -281,7 +281,36 @@ sub type_info_all
 {
     my ($dbh) = @_;
     require DBD::Firebird::TypeInfo;
-    return [ @$DBD::Firebird::TypeInfo::type_info_all ];
+    my @info = @$DBD::Firebird::TypeInfo::type_info_all;
+
+    # Firebird 4.0+ stores NUMERIC/DECIMAL with precision 19..38 as INT128
+    my ($major) = ( _engine_version($dbh) || '' ) =~ /^(\d+)/;
+    if ( $major && $major >= 4 ) {
+        my $size = $info[0]{COLUMN_SIZE};
+        @info = map {
+            ( ref $_ eq 'ARRAY' && $_->[0] =~ /^(?:NUMERIC|DECIMAL)$/ )
+              ? do { my @row = @$_; $row[$size] = 38; \@row }
+              : $_
+        } @info;
+    }
+    return \@info;
+}
+
+# server engine version, e.g. "5.0.4" (cached per connection)
+sub _engine_version
+{
+    my ($dbh) = @_;
+    return $dbh->{private_dbd_firebird_engine_version}
+      if exists $dbh->{private_dbd_firebird_engine_version};
+
+    my $version = eval {
+        local $dbh->{RaiseError} = 1;
+        local $dbh->{PrintError} = 0;
+        my ($v) = $dbh->selectrow_array(
+            "SELECT rdb\$get_context('SYSTEM', 'ENGINE_VERSION') FROM rdb\$database");
+        $v;
+    };
+    return $dbh->{private_dbd_firebird_engine_version} = $version;
 }
 
 1;
@@ -778,6 +807,55 @@ Example:
     $dbh = DBI->connect( 'dbi:Firebird:db=database.fdb;ib_charset=UTF8',
         { ib_enable_utf8 => 1 } );
 
+=item B<ib_bignum>  (driver-specific, boolean)
+
+When TRUE, INT128, NUMERIC/DECIMAL with precision 19..38 and DECFLOAT values
+(Firebird 4.0+) are fetched as C<Math::BigInt> (integers) or
+C<Math::BigFloat> objects instead of decimal strings. Default FALSE. See
+L</"INT128, NUMERIC(38) and DECFLOAT (Firebird 4.0+)">.
+
+=item B<ib_dbi_metadata>  (driver-specific, boolean)
+
+When TRUE, the statement attributes C<TYPE>, C<PRECISION> and C<SCALE>
+follow the DBI specification. Default FALSE, which keeps the historical
+values: C<PRECISION> is the column's length in bytes, C<SCALE> is
+Firebird's negative scale and NUMERIC/DECIMAL columns report the type
+they are stored as (C<SQL_INTEGER>, C<SQL_BIGINT>, ...).
+
+  $dbh = DBI->connect( $dsn, $user, $pass, { ib_dbi_metadata => 1 } );
+  my $sth = $dbh->prepare('SELECT price FROM items');  # NUMERIC(9,2)
+  # $sth->{TYPE}[0]      == SQL_NUMERIC   (legacy: SQL_INTEGER)
+  # $sth->{PRECISION}[0] == 9             (legacy: 4)
+  # $sth->{SCALE}[0]     == 2             (legacy: -2)
+
+With B<ib_dbi_metadata>:
+
+=over 4
+
+=item * C<TYPE>: NUMERIC and DECIMAL columns are C<SQL_NUMERIC> /
+C<SQL_DECIMAL>; DATE, TIME and TIMESTAMP are C<SQL_TYPE_DATE>,
+C<SQL_TYPE_TIME>, C<SQL_TYPE_TIMESTAMP>; the time zone types are
+C<SQL_TYPE_TIME_WITH_TIMEZONE> / C<SQL_TYPE_TIMESTAMP_WITH_TIMEZONE>;
+BLOB SUB_TYPE TEXT is C<SQL_LONGVARCHAR> and other BLOBs
+C<SQL_LONGVARBINARY>.
+
+=item * C<PRECISION>: the number of digits for numeric types. Firebird does
+not report the declared precision of NUMERIC/DECIMAL columns, only the
+storage type, so the maximum for that storage is returned: 4 (SMALLINT),
+9 (INTEGER), 18 (BIGINT) or 38 (INT128). Plain SMALLINT, INTEGER, BIGINT
+and INT128 give 5, 10, 19 and 39, FLOAT 7, DOUBLE PRECISION 15, DECFLOAT
+16 or 34. CHAR and VARCHAR give their length in bytes (as DBI specifies),
+BLOBs 2147483647, DATE 10, TIME 13, TIMESTAMP 24.
+
+=item * C<SCALE>: the number of digits after the decimal point (0 for
+integers, 4 for the fractional seconds of TIME and TIMESTAMP) and
+C<undef> where scale does not apply (text, BLOB, DATE, FLOAT, DECFLOAT).
+
+=back
+
+The values are taken when an attribute is first read for a statement, so
+set B<ib_dbi_metadata> before preparing (best: as a C<connect> attribute).
+
 =back
 
 =head1 STATEMENT HANDLE OBJECTS
@@ -865,6 +943,10 @@ Implemented by DBI, no driver-specific impact.
 =back
 
 =head2 Statement Handle Attributes
+
+The column attributes (C<NUM_OF_FIELDS>, C<NAME>, C<TYPE>, C<PRECISION>,
+C<SCALE>, C<NULLABLE>) are available right after C<prepare>; there is no need
+to call C<execute> first (since 1.44).
 
 =over 4
 
@@ -1079,6 +1161,111 @@ C<$dbh-E<gt>{ib_time_all}> can be used to specify all of the three formats at
 once. Example:
 
  $dbh->{ib_time_all} = 'TM';
+
+
+=head1 TIMESTAMP WITH TIME ZONE and TIME WITH TIME ZONE (Firebird 4.0+)
+
+Firebird 4.0 introduced C<TIMESTAMP WITH TIME ZONE> and C<TIME WITH TIME ZONE>
+data types. These types store the value in UTC together with a timezone
+identifier (either a named timezone like C<America/New_York> or a fixed offset
+like C<+05:30>).
+
+=head2 Reading (fetching)
+
+C<TIMESTAMP WITH TIME ZONE> and C<TIME WITH TIME ZONE> columns use the same
+C<ib_timestampformat> and C<ib_timeformat> format attributes as their non-TZ
+counterparts, with the following extensions:
+
+=over
+
+=item C<ISO> format (default for TZ types)
+
+Returns the local time with timezone offset appended, e.g.:
+
+  "2020-01-01 12:00:00.0000 +05:30"    # TIMESTAMP WITH TIME ZONE
+  "12:00:00.0000 +05:30"               # TIME WITH TIME ZONE
+
+For named timezone columns (e.g. C<America/New_York>), if the offset cannot be
+decoded without the ICU timezone database, UTC time with C<+00:00> is returned.
+
+=item C<TM> format
+
+Returns an array reference with 11 elements: the standard 9 C<localtime()>
+elements (sec, min, hour, mday, mon, year, wday, yday, isdst) plus two
+additional elements:
+
+  [9]  fractional seconds (0..9999)
+  [10] timezone offset in minutes (signed integer, e.g. +330 for +05:30)
+
+=back
+
+=head2 Writing (binding)
+
+Bind string values containing a timestamp and timezone identifier:
+
+  $sth->execute('2020-02-03 20:00:00.0000 -05:00');
+  $sth->execute('2020-02-03 20:00:00.0000 America/New_York');
+
+Firebird's server-side parser interprets the timezone identifier.
+
+
+=head1 INT128, NUMERIC(38) and DECFLOAT (Firebird 4.0+)
+
+Firebird 4.0 added C<INT128>, raised the maximum precision of C<NUMERIC> and
+C<DECIMAL> to 38 digits (values with more than 18 digits are stored as
+128-bit integers), and added the decimal floating point types
+C<DECFLOAT(16)> and C<DECFLOAT(34)>.
+
+Perl has no native type for these values, so DBD::Firebird exchanges them
+with the server as text and Firebird does the conversion. No precision is
+lost in either direction.
+
+=head2 Reading (fetching)
+
+Values are returned as exact decimal strings:
+
+  my ($i, $n, $d) = $dbh->selectrow_array(q{
+      SELECT CAST(170141183460469231731687303715884105727 AS INT128),
+             CAST(12345678901234567890.12345 AS NUMERIC(38,5)),
+             CAST(1.5E+300 AS DECFLOAT(34))
+      FROM RDB$DATABASE });
+  # $i = '170141183460469231731687303715884105727'
+  # $n = '12345678901234567890.12345'
+  # $d = '1.5E+300'
+
+Use L<Math::BigInt> or L<Math::BigFloat> to calculate with them in Perl:
+
+  my $big = Math::BigInt->new($i);
+
+or let the driver do it by setting the B<ib_bignum> database handle
+attribute (also accepted by C<connect>):
+
+  $dbh->{ib_bignum} = 1;
+  my ($i, $n, $d) = $dbh->selectrow_array(...);   # same query as above
+  # $i is a Math::BigInt (INT128, NUMERIC/DECIMAL(19..38) with scale 0)
+  # $n and $d are Math::BigFloat (scaled NUMERIC/DECIMAL, DECFLOAT)
+  print $i + 1;    # exact
+
+DECFLOAT C<Infinity> and C<NaN> become the C<Math::BigFloat> infinity and
+NaN values. NULL is still C<undef>, and columns of other types are not
+affected.
+
+The C<TYPE> attribute reports C<SQL_DECIMAL> for all of these columns.
+
+=head2 Writing (binding)
+
+Bind strings, Perl numbers or C<Math::BigInt> / C<Math::BigFloat> objects:
+
+  $sth->execute('-170141183460469231731687303715884105728');
+  $sth->execute(Math::BigInt->new(2) ** 100);
+  $sth->execute('9.999999999999999999999999999999999E+6144');
+
+A value that Firebird cannot convert fails with a conversion error. Values
+longer than 64 characters are rejected with a "String truncation" error.
+
+Note that a large integer written as a Perl number literal (without quotes)
+is already rounded by Perl before it reaches the driver; quote it or use
+C<Math::BigInt>.
 
 
 =head1 EVENT ALERT SUPPORT
@@ -1501,13 +1688,12 @@ C<set_tx_param()> is obsoleted by C<ib_set_tx_param()>.
 
 =head2 Servers
 
-=over 4
+Every change is tested on Linux (x86_64) against Firebird 3.0, 4.0, 5.0 and
+6.0 development snapshots, with several Perl versions, see
+L<https://github.com/mariuz/perl-dbd-firebird/actions>.
 
-=item Firebird 2.5.x SS , SC and Classic for Linux (32 bits and 64)
-
-=item Firebird 2.5.x for Windows, FreeBSD, Solaris
-
-=back
+Firebird 2.5 (SuperServer, SuperClassic and Classic on Linux, Windows,
+FreeBSD and Solaris) was tested in the past and is expected to keep working.
 
 =head1 AUTHORS
 
@@ -1524,8 +1710,10 @@ This module is originally based on the work of Bill Karwin's IBPerl.
 
 =head1 BUGS/LIMITATIONS
 
-Please report bugs and feature suggestions using 
-http://rt.cpan.org/Public/Dist/Display.html?Name=DBD-Firebird .
+Please report bugs and feature suggestions at
+L<https://github.com/mariuz/perl-dbd-firebird/issues>. Planned work is listed
+in F<ROADMAP.md> in the distribution and at
+L<https://github.com/mariuz/perl-dbd-firebird/blob/master/ROADMAP.md>.
 
 This module doesn't work with MSWin32 ActivePerl iThreads, and its emulated
 fork. Tested with MSWin32 ActivePerl build 809 (Perl 5.8.3). The whole
@@ -1547,10 +1735,14 @@ Limitations:
 
 =item * Arrays are not (yet) supported
 
-=item * Read/Write BLOB fields block by block not (yet) supported. The
-maximum size of a BLOB read/write is hardcoded to about 1 MB.
+=item * BLOBs are always read and written as a whole; reading or writing
+them piece by piece (streaming) is not (yet) supported.
 
-=item * service manager API is not supported.
+=item * The services API (backup, restore, user management, statistics) is
+not supported.
+
+=item * Column and alias names are limited to 31 bytes; longer names
+(possible since Firebird 4.0) are truncated.
 
 =back
 

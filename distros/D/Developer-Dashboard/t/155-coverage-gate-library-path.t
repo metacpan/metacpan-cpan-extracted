@@ -11,11 +11,12 @@ use File::Spec;
 use File::Temp qw(tempdir);
 
 my $repo = abs_path('.');
-my $gate = File::Spec->catfile( $repo, 'script', 'coverage-gate' );
+my $gate = File::Spec->catfile( $repo, 't', 'lib', 'Local', 'CoverageGate.pm' );
+my $tlib = File::Spec->catdir( $repo, 't', 'lib' );
 
 SKIP: {
     skip 'Unix permission modes are not a Windows security control', 1 if $^O eq 'MSWin32';
-    ok( -x $gate, 'the coverage gate is executable' );
+    ok( -r $gate, 'the coverage gate module is readable' );
 }
 
 # Purpose: run the gate the way a scheduler runs it - with a named environment
@@ -26,13 +27,16 @@ sub run_gate_with_env {
     my (%env) = @_;
 
     # A clean environment without a shell: localise %ENV to exactly the named
-    # variables and run perl on the gate by path. The old form ran `env -i`
-    # and let it exec the gate directly, which Windows cannot do - an
-    # extensionless Perl script is not executable - so the gate never ran
-    # there and exited 126.
+    # variables and run a fresh perl that loads the gate module from t/lib.
+    # The fresh interpreter is the point of this file (R573 disposition): the
+    # property asserted - the gate resolves its declared dependencies with
+    # no PERL5LIB - only exists before the module is loaded, so the child
+    # loads Local::CoverageGate itself under the localised environment and
+    # prove still drives the run in both the repo and tarball shapes.
     my ( $stdout, $stderr, $exit ) = capture {
         local %ENV = %env;
-        system $^X, $gate, '--help';
+        system $^X, '-I', $tlib, '-MLocal::CoverageGate', '-e',
+          'exit Local::CoverageGate::main(@ARGV)', '--', '--help';
     };
     return ( $stdout, $stderr, $exit >> 8 );
 }
@@ -152,7 +156,8 @@ t/155-coverage-gate-library-path.t - the gate runs from an environment it did no
 
 =head1 PURPOSE
 
-Verify that C<script/coverage-gate> resolves the project's declared dependencies
+Verify that C<Local::CoverageGate> (the test-only module form of the coverage
+gate, under t/lib) resolves the project's declared dependencies
 when launched with no C<PERL5LIB>, and that a genuinely missing dependency still
 fails loudly.
 
@@ -185,12 +190,12 @@ changes.
 
 =head1 WHAT USES IT
 
-Nothing; it is a regression test for C<script/coverage-gate>.
+Nothing; it is a regression test for C<Local::CoverageGate>.
 
 =head1 EXAMPLES
 
 The environment under test is the one a scheduler provides:
 
-    env -i HOME=/home/mv PATH=/usr/bin:/bin script/coverage-gate --help
+    env -i HOME=/home/mv PATH=/usr/bin:/bin perl -It/lib -MLocal::CoverageGate -e 'exit Local::CoverageGate::main(@ARGV)' -- --help
 
 =cut

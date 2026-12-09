@@ -9,6 +9,7 @@ www|perl:http -H www.example.org -S -w 1 -c 2 -s Welcome
 www_cert|perl:https_cert -H www.example.org -w 30 -c 14
 dns_www|perl:dns -H www.example.org -a 192.0.2.10
 backup_age|perl:file_age -f /var/backups/db.sql.gz -w 90000 -c 180000
+www_held|perl:delay -d 600 -- perl:http -H www.example.org -S -w 1 -c 2
 ```
 
 They can also be run from the shell, or used as a nagios plugin, via
@@ -35,6 +36,7 @@ sneck_check --list-checks
 - conntrack :: How full the connection tracking table is, conntrack on Linux or pf's states on FreeBSD.
 - containers :: Docker or Podman containers running, healthy, and not stuck restarting.
 - debsecan :: Debian security fixes waiting to be installed, through debsecan.
+- delay :: Another check, or any nagios plugin, held as OK until it has not been OK for a while, set in seconds or runs.
 - disk :: How full file systems are, space and inodes.
 - dns :: A DNS lookup, its answers, and how long it took.
 - dns_sync :: That a zone's nameservers all answer, are authoritative, and have the same serial.

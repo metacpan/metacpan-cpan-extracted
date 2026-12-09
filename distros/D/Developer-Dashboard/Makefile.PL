@@ -45,14 +45,15 @@ $test_requires{'Devel::Cover'} = 0 if $^O ne 'MSWin32';
 
 WriteMakefile(
     NAME         => 'Developer::Dashboard',
-    MIN_PERL_VERSION => '5.038',
+    MIN_PERL_VERSION => '5.40.5',
     VERSION_FROM => 'lib/Developer/Dashboard/Version.pm',
-    XS           => { 'HtmlEscape.xs' => 'HtmlEscape.c' },
-    OBJECT       => 'HtmlEscape$(OBJ_EXT)',
+    XS           => { 'xlib/HtmlEscape.xs' => 'xlib/HtmlEscape.c' },
+    OBJECT       => 'xlib/HtmlEscape$(OBJ_EXT)',
     depend       => {
-        'HtmlEscape.c' => 'GoRoutine012.xs GoRoutineProcess.xs GoRoutineEvent.h GoRoutineProcessNative.h Native.xs SystemMenu.xs SystemMenuNative.h',
-        'HtmlEscape$(OBJ_EXT)' => 'GoRoutineEvent.h SystemMenuNative.h',
+        'xlib/HtmlEscape.c' => 'xlib/GoRoutine012.xs xlib/GoRoutineProcess.xs xlib/GoRoutineEvent.h xlib/GoRoutineEngine.h xlib/GoRoutineProcessNative.h xlib/Native.xs xlib/SystemMenu.xs xlib/SystemMenuNative.h',
+        'xlib/HtmlEscape$(OBJ_EXT)' => 'xlib/GoRoutineEvent.h xlib/GoRoutineEngine.h xlib/SystemMenuNative.h',
     },
+    INC          => '-Ixlib',
     LIBS         => [ $^O eq 'linux' ? '-ldl' : q{} ],
     CCFLAGS      => $Config{ccflags} . ( $^O eq 'MSWin32' ? q{} : ' -pthread' ),
     ABSTRACT     => 'Project-neutral local developer dashboard runtime',
@@ -77,9 +78,10 @@ WriteMakefile(
         'HTTP::Parser::XS'      => '0.18',
         'HTTP::Tiny'            => '0.096',
         'HTTP::Request'         => 0,
-        'JSON::XS'              => '4.04',
+        'JSON::XS'              => '4.05',
         'LWP::Protocol::https'  => '6.07',
         'LWP::UserAgent'        => '6.83',
+        'Net::Cmd'              => '3.17',
         'Mozilla::CA'           => '20261020',
         'YAML'                  => '1.30',
         'YAML::XS'              => '0.903.0',
@@ -95,8 +97,8 @@ WriteMakefile(
         'Compress::Raw::Zlib'   => '2.220',
         'IO::Compress::Gzip'    => '2.220',
         'IO::Uncompress::Gunzip'=> '2.220',
-        'Dancer2'               => '2.2.0',
-        'Plack'                 => '1.0056',
+        'Dancer2'               => '2.3.0',
+        'Plack'                 => '1.0057',
         'Pod::Text'             => '6.1.1',
         'Socket'                => '2.041',
         'Starman'               => '0.4019',
@@ -292,9 +294,18 @@ sub postamble {
           "\t\$(RM_F) $helper_target",
           q{};
     }
+    # The XS sources live in xlib/ (R577 tidy-up). MakeMaker's .c.o
+    # suffix rule carries no -o flag, so compiling xlib/HtmlEscape.c
+    # the suffix way would drop the object in the current directory
+    # instead of beside its source; this rule names the output.
+    my $xs_rule = join "\n",
+      'xlib/HtmlEscape$(OBJ_EXT) : xlib/HtmlEscape.c',
+      "\t\$(CCCMD) \$(CCCDLFLAGS) \"-I\$(PERL_INC)\" \$(PASTHRU_DEFINE) \$(DEFINE) -o \$@ xlib/HtmlEscape.c",
+      q{};
     return "FULLPERL = \$(PERL) $runner\n\n"
       . $share_postamble
       . $helper_rules
+      . $xs_rule
       . <<'END_POSTAMBLE';
 .PHONY: clean-local-perl5lib-runner
 clean :: clean-local-perl5lib-runner

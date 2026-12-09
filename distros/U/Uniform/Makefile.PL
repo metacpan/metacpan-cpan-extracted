@@ -4,7 +4,7 @@ use ExtUtils::MakeMaker;
 
 WriteMakefile(
     NAME             => 'Uniform',
-    AUTHOR           => 'Joshua S. Day <HAX@cpan.org>',
+    AUTHOR           => 'Joshua S. Day <haxmeister@hotmail.com>',
     VERSION_FROM     => 'lib/Uniform.pm',
     ABSTRACT_FROM    => 'lib/Uniform.pm',
     LICENSE          => 'mit',

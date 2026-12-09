@@ -1,7 +1,7 @@
 use strict;
 use warnings;
 
-use 5.006001;
+use 5.010001;
 
 use lib qw{ inc };
 
@@ -23,6 +23,7 @@ my %args = (
     license	=> $meta->license(),
     module_name	=> $meta->module_name(),
     recommends	=> { $meta->recommended_module_versions() },
+    release_status	=> $meta->release_status(),
     requires	=> $meta->requires(
 	perl	=> $meta->requires_perl(),
     ),

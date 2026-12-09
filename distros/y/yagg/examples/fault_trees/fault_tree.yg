@@ -1,5 +1,7 @@
 %{
+#include <algorithm>
 #include <string>
+#include <list>
 #include <set>
 
 using namespace std;
@@ -45,6 +47,9 @@ Threshold fault_tree_textual_parser_threshold;
 
 Event fault_tree_textual_parser_trigger;
 
+list<Threshold> saved_thresholds;
+list<Event> saved_triggers;
+
 string NOT_FOUND("<NOT FOUND>");
 
 set<string> declarations;
@@ -88,6 +93,10 @@ set<string> declarations;
 %type  <event>       trigger_parameter
 %token               END_OF_FILE
 
+// Actions marked %pure only change $$ (and the debug string, when
+// FT_PARSER_DEBUG is defined), so yagg runs them without forking. Actions
+// with unaction blocks undo their own changes, so yagg never needs to fork.
+
 %% 
 
 fault_tree:
@@ -95,12 +104,12 @@ fault_tree:
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed a gate or basic event.\n";
 #endif // FT_PARSER_DEBUG
-  } |
+  } %pure |
   system_event gate_or_basic_event node_list eof {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed multiple gates and basic events.\n";
 #endif // FT_PARSER_DEBUG
-  };
+  } %pure;
 
 system_event:
   SYSTEM_EVENT EQUALS identifier_nonterminal SEMICOLON {
@@ -146,48 +155,48 @@ eof:
     // This is an additional check to avoid generating lots of unconstrained
     // trees. We would need to update the grammar to get this.
     Ensure_Connectedness();
-  };
+  } %pure;
 
 gate_or_basic_event:
   gate {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed a gate\n";
 #endif // FT_PARSER_DEBUG
-  } |
+  } %pure |
   basic_event {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed a basic event\n";
 #endif // FT_PARSER_DEBUG
-  };
+  } %pure;
 
 node_list:
   node {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed a node\n";
 #endif // FT_PARSER_DEBUG
-  } |
+  } %pure |
   node_list node {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed multiple nodes\n";
 #endif // FT_PARSER_DEBUG
-  };
+  } %pure;
 
 node:
   gate {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed a gate\n";
 #endif // FT_PARSER_DEBUG
-  } |
+  } %pure |
   constraint {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed constraint\n";
 #endif // FT_PARSER_DEBUG
-  } |
+  } %pure |
   basic_event {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed basic event\n";
 #endif // FT_PARSER_DEBUG
-  } |
+  } %pure |
   // Try to go on to the next definition if we hit an error
   error SEMICOLON
   ;
@@ -303,7 +312,7 @@ identifier_nonterminal:
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed an identifier: \"" + temp_string.str() + "\"\n";
 #endif // FT_PARSER_DEBUG
     $$ = $1;
-  };
+  } %pure;
 
 gate_type_and_parameter_specifier:
   AND {
@@ -311,35 +320,44 @@ gate_type_and_parameter_specifier:
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed an AND gate\n";
 #endif // FT_PARSER_DEBUG
     $$ = AND;
-  } |
+  } %pure |
   OR {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed an OR gate\n";
 #endif // FT_PARSER_DEBUG
     $$ = OR;
-  } |
+  } %pure |
   THRESHOLD threshold_parameter {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed a THRESHOLD gate\n";
 #endif // FT_PARSER_DEBUG
     // Using a global this way is really ugly, but I need to pass back
     // the threshold value somehow.
+    // Save the old value of the global for the unaction block. Actions are
+    // undone in the reverse order that they ran, so a stack is enough.
+    saved_thresholds.push_back(fault_tree_textual_parser_threshold);
     fault_tree_textual_parser_threshold = *$2;
     delete $2;
     $$ = THRESHOLD;
+  }
+  {
+    fault_tree_textual_parser_threshold = saved_thresholds.back();
+    saved_thresholds.pop_back();
+
+    delete $2;
   } |
   PAND {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed an PAND gate\n";
 #endif // FT_PARSER_DEBUG
     $$ = PAND;
-  } |
+  } %pure |
   SPARE {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed a SPARE gate\n";
 #endif // FT_PARSER_DEBUG
     $$ = SPARE;
-  };
+  } %pure;
 
 threshold_parameter:
   MAXIMUM EQUALS natural_nonterminal {
@@ -350,7 +368,7 @@ threshold_parameter:
 #endif // FT_PARSER_DEBUG
     $$ = new Threshold(*$3);
     delete $3;
-  };
+  } %pure;
 
 natural_nonterminal:
   ZERO {
@@ -361,7 +379,7 @@ natural_nonterminal:
 #endif // FT_PARSER_DEBUG
     $$ = new Natural(*$1);
     delete $1;
-  } |
+  } %pure |
   NATURAL {
 #ifdef FT_PARSER_DEBUG
     ostringstream temp_string;
@@ -370,7 +388,7 @@ natural_nonterminal:
 #endif // FT_PARSER_DEBUG
     $$ = new Natural(*$1);
     delete $1;
-  };
+  } %pure;
 
 identifier_list:
   identifier_nonterminal {
@@ -383,7 +401,7 @@ identifier_list:
     $$->push_back(*$1);
 
     delete $1;
-  } |
+  } %pure |
   identifier_list identifier_nonterminal {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed multiple identifiers\n";
@@ -404,7 +422,7 @@ identifier_list:
     }
 
     delete $2;
-  };
+  } %pure;
 
 constraint:
   identifier_nonterminal constraint_type_and_parameter_specifier identifier_list SEMICOLON {
@@ -548,13 +566,21 @@ constraint_type_and_parameter_specifier:
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed a SEQ\n";
 #endif // FT_PARSER_DEBUG
     $$ = SEQ;
-  } |
+  } %pure |
   FDEP trigger_parameter {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed an FDEP\n";
 #endif // FT_PARSER_DEBUG
     $$ = FDEP;
+    // Save the old value for the unaction block, as for THRESHOLD above.
+    saved_triggers.push_back(fault_tree_textual_parser_trigger);
     fault_tree_textual_parser_trigger = *$2;
+
+    delete $2;
+  }
+  {
+    fault_tree_textual_parser_trigger = saved_triggers.back();
+    saved_triggers.pop_back();
 
     delete $2;
   };
@@ -657,7 +683,7 @@ replication_parameter:
     $$ = new Replication(*$3);
 
     delete $3;
-  };
+  } %pure;
 
 //-----------------------------------------------------------------------------
 

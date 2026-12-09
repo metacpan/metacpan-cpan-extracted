@@ -47,6 +47,28 @@ static const int DBI_SQL_ARRAY      = SQL_ARRAY;
 static const int DBI_SQL_BLOB       = SQL_BLOB;
 static const int DBI_SQL_BOOLEAN    = SQL_BOOLEAN;
 
+/* standard SQL/ODBC type codes used by ib_dbi_metadata */
+#ifndef SQL_LONGVARCHAR
+#  define SQL_LONGVARCHAR  (-1)
+#endif
+#ifndef SQL_LONGVARBINARY
+#  define SQL_LONGVARBINARY (-4)
+#endif
+#ifndef SQL_TYPE_TIMESTAMP
+#  define SQL_TYPE_TIMESTAMP 93
+#endif
+#ifndef SQL_TYPE_TIME_WITH_TIMEZONE
+#  define SQL_TYPE_TIME_WITH_TIMEZONE 94
+#endif
+#ifndef SQL_TYPE_TIMESTAMP_WITH_TIMEZONE
+#  define SQL_TYPE_TIMESTAMP_WITH_TIMEZONE 95
+#endif
+static const int DBI_SQL_LONGVARCHAR   = SQL_LONGVARCHAR;
+static const int DBI_SQL_LONGVARBINARY = SQL_LONGVARBINARY;
+static const int DBI_SQL_TYPE_TIMESTAMP = SQL_TYPE_TIMESTAMP;
+static const int DBI_SQL_TYPE_TIME_TZ  = SQL_TYPE_TIME_WITH_TIMEZONE;
+static const int DBI_SQL_TYPE_TIMESTAMP_TZ = SQL_TYPE_TIMESTAMP_WITH_TIMEZONE;
+
 /* conflicts */
 
 #undef  SQL_CHAR
@@ -86,6 +108,56 @@ static const int DBI_SQL_BOOLEAN    = SQL_BOOLEAN;
 typedef void (*ISC_EVENT_CALLBACK)();
 #endif
 
+/*
+ * Firebird 4.0+ TIME/TIMESTAMP WITH TIME ZONE support.
+ * SQL type constants and C structs are defined in Firebird 4.0+ headers.
+ * For older Firebird client libraries, we define them ourselves so the
+ * code compiles and is ready when connecting to a Firebird 4+ server
+ * through an upgraded client.
+ *
+ * Timezone ID encoding (from Firebird source TimeZoneUtil.cpp):
+ *   ONE_DAY_OFFSET = 24 * 60 - 1 = 1439
+ *   Offset zones:  time_zone <= ONE_DAY_OFFSET * 2 (i.e., <= 2878)
+ *                  displacement_minutes = time_zone - ONE_DAY_OFFSET
+ *   Named zones:   time_zone > 2878 (region-based, requires ICU timezone DB)
+ *   GMT_ZONE:      time_zone = 65535 (UTC, displacement = 0)
+ */
+#ifndef SQL_TIMESTAMP_TZ
+#  define SQL_TIMESTAMP_TZ_EX  32748
+#  define SQL_TIME_TZ_EX       32750
+#  define SQL_TIMESTAMP_TZ     32754
+#  define SQL_TIME_TZ          32756
+
+/* Structs for TIME/TIMESTAMP WITH TIME ZONE (Firebird 4.0+) */
+typedef struct {
+    ISC_TIME   utc_time;
+    ISC_USHORT time_zone;
+} ISC_TIME_TZ;
+
+typedef struct {
+    ISC_TIME   utc_time;
+    ISC_USHORT time_zone;
+    ISC_SHORT  ext_offset;
+} ISC_TIME_TZ_EX;
+
+typedef struct {
+    ISC_TIMESTAMP utc_timestamp;
+    ISC_USHORT    time_zone;
+} ISC_TIMESTAMP_TZ;
+
+typedef struct {
+    ISC_TIMESTAMP utc_timestamp;
+    ISC_USHORT    time_zone;
+    ISC_SHORT     ext_offset;
+} ISC_TIMESTAMP_TZ_EX;
+
+#endif /* SQL_TIMESTAMP_TZ */
+
+/* Timezone decoding constants (from Firebird TimeZoneUtil.cpp) */
+#define FB_TZ_ONE_DAY_OFFSET  1439  /* 24*60 - 1, base for offset zone IDs */
+#define FB_TZ_GMT_ZONE        65535 /* ISC_USHORT max = UTC */
+#define FB_TZ_MAX_OFFSET_ZONE 2878  /* ONE_DAY_OFFSET * 2 */
+
 #ifndef SQLDA_CURRENT_VERSION
 #  define SQLDA_OK_VERSION SQLDA_VERSION1
 #else
@@ -94,6 +166,40 @@ typedef void (*ISC_EVENT_CALLBACK)();
 
 #define IB_ALLOC_FAIL   2
 #define IB_FETCH_ERROR  1
+
+/* Maximum length for date/time/timestamp string literals passed as bind parameters.
+ * Must be at least 32 to accommodate "YYYY-MM-DD HH:MM:SS.NNNN +HH:MM" (32 chars)
+ * plus a NUL terminator in a 101-byte buffer.
+ */
+#define MAX_DATETIME_CHAR_LEN 100
+
+/*
+ * Firebird 4.0+: INT128 (also used for NUMERIC/DECIMAL with precision
+ * 19..38) and DECFLOAT(16) / DECFLOAT(34).  Defined here so that the driver
+ * also builds with older client headers; values from Firebird's sqlda_pub.h.
+ *
+ * These columns and parameters are exchanged with the server as text (see
+ * ib_coerce_to_text): Firebird converts exactly, and Perl has no native
+ * 128-bit integer or decimal floating point type anyway.
+ */
+#ifndef SQL_INT128
+#  define SQL_INT128 32752
+#endif
+#ifndef SQL_DEC16
+#  define SQL_DEC16  32760
+#endif
+#ifndef SQL_DEC34
+#  define SQL_DEC34  32762
+#endif
+
+/* longest text form: DECFLOAT(34) "-1.234567890123456789012345678901234E-6143"
+ * is 42 characters, NUMERIC(38,38) "-0.<38 digits>" is 41 */
+#define IB_NUMERIC_TEXT_LEN 64
+
+/* i-th select-list item as described by the server (before coercion) */
+#define OUT_DESC_P(imp_sth, i) \
+    ((imp_sth)->out_desc ? &(imp_sth)->out_desc[i] : &(imp_sth)->out_sqlda->sqlvar[i])
+#define OUT_DESC(imp_sth, i) (*OUT_DESC_P(imp_sth, i))
 
 #ifndef ISC_STATUS_LENGTH
 #  define ISC_STATUS_LENGTH 20
@@ -172,6 +278,11 @@ do {                                        \
 #  define TIME_ADD_FPSECS(value, inc) \
    (*(ISC_TIME *)value) += (inc % ISC_TIME_SECONDS_PRECISION)
 
+#  define TIMESTAMP_TZ_FPSECS(value) \
+   (long)(((ISC_TIMESTAMP_TZ *)value)->utc_timestamp.timestamp_time % ISC_TIME_SECONDS_PRECISION)
+#  define TIME_TZ_FPSECS(value) \
+   (long)(((ISC_TIME_TZ *)value)->utc_time % ISC_TIME_SECONDS_PRECISION)
+
 
 #ifndef NO_TRACE_MSGS
 #  define DBI_TRACE(level, args) \
@@ -249,6 +360,8 @@ struct imp_dbh_st
     char            soft_commit;        /* use soft commit ? */
     char            *ib_charset;
     bool            ib_enable_utf8;
+    bool            ib_bignum;          /* INT128/DECFLOAT as Math::Big* */
+    bool            ib_dbi_metadata;    /* DBI-style TYPE/PRECISION/SCALE */
 
     unsigned int    sth_ddl;            /* number of open DDL statments */
     imp_sth_t       *first_sth;         /* pointer to first statement */
@@ -273,6 +386,13 @@ struct imp_sth_st
     isc_stmt_handle stmt;
     XSQLDA          *out_sqlda;         /* for storing select-list items */
     XSQLDA          *in_sqlda;          /* for storing placeholder values */
+    XSQLVAR         *out_desc;          /* select-list items as described by
+                                           the server, before any coercion
+                                           (used for TYPE, SCALE, PRECISION) */
+    XSQLVAR         *in_desc;           /* parameters as described by the
+                                           server; binding a value may coerce
+                                           an XSQLVAR (e.g. a date to text),
+                                           the next bind starts from this */
     char            *cursor_name;
     long            type;               /* statement type */
     char            count_item;

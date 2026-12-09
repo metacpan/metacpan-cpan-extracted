@@ -10,6 +10,7 @@ use Cwd qw(getcwd);
 use Fcntl qw(:flock);
 use File::Spec;
 use File::Copy ();
+use File::Path ();
 use File::Temp qw(tempdir);
 
 # A lock is only a mutex if every contender agrees on its name. When the gate's
@@ -22,9 +23,7 @@ use File::Temp qw(tempdir);
 # holds only the old name, the way a pre-rename gate does, and requires the
 # current gate to refuse.
 
-my $source = File::Spec->catfile( getcwd(), 'script', 'coverage-gate' );
-
-plan skip_all => "the coverage gate is not present at $source" if !-f $source;
+my $source = File::Spec->catfile( getcwd(), 't', 'lib', 'Local', 'CoverageGate.pm' );
 
 # Devel::Cover is an optional development tool, not a declared runtime dependency.
 # Without it the gate takes a different and correct path - it reports that
@@ -35,15 +34,24 @@ plan skip_all => "the coverage gate is not present at $source" if !-f $source;
 # reader which assertions were unmet and which were never attempted. Gated by
 # t/170-optional-tooling-skips.t, because CI carries Devel::Cover and would never
 # notice this guard being removed.
+# This guard runs FIRST, before the gate-presence guard below: a tree can lack
+# both at once (a release tarball ships no t/lib gate modules, and a minimal
+# host has no Devel::Cover), and the skip reason must name Devel::Cover
+# whenever it is the missing piece, because that is the gap a reader can act
+# on. The gate-presence guard runs second and names the gate when
+# Devel::Cover is present but the gate itself is not.
 plan skip_all => 'Devel::Cover is not installed, so the coverage gate cannot be exercised'
   if !eval { require Devel::Cover::DB::IO; 1 };
 
+plan skip_all => "the coverage gate is not present at $source" if !-f $source;
+
 # The behaviour under test is about the DEFAULT database - the only one that ever
 # had a legacy lock name - so the test cannot simply pass --database and step out
-# of the way. Instead it gives the gate a repository of its own: the script
-# resolves its root from its own location and chdirs there, so a copy under a
-# throwaway script/ makes 'cover_db', '.cover_db.lock' and '.coverage-gate.lock'
-# all resolve inside that directory.
+# of the way. Instead it gives the gate a repository of its own: the gate
+# resolves its root from its own location and chdirs there, so a copy of the
+# module under a throwaway t/lib/Local makes 'cover_db', '.cover_db.lock' and
+# '.coverage-gate.lock' all resolve inside that directory. The checker the gate
+# requires from its own directory is copied beside it.
 #
 # The earlier version contended for the real repository lock and skipped itself
 # whenever a gate was running. On this host that is almost always, so the one test
@@ -51,17 +59,23 @@ plan skip_all => 'Devel::Cover is not installed, so the coverage gate cannot be 
 # running - which is the only time the bridge matters. A test that stands aside
 # whenever the situation it describes is happening is not a test.
 my $repository = tempdir( CLEANUP => 1 );
-my $script     = File::Spec->catdir( $repository, 'script' );
-mkdir $script or die "cannot create $script: $!";
+my $fixture_local = File::Spec->catdir( $repository, 't', 'lib', 'Local' );
+File::Path::make_path($fixture_local);
 
-for my $name (qw(coverage-gate check-all-metric-coverage)) {
-    my $from = File::Spec->catfile( getcwd(), 'script', $name );
-    my $to   = File::Spec->catfile( $script,  $name );
+for my $name (qw(CoverageGate.pm CoverageChecker.pm)) {
+    my $from = File::Spec->catfile( getcwd(), 't', 'lib', 'Local', $name );
+    my $to   = File::Spec->catfile( $fixture_local, $name );
     File::Copy::copy( $from, $to ) or die "cannot copy $name: $!";
-    chmod 0755, $to or die "cannot make $to executable: $!";
 }
 
-my $gate   = File::Spec->catfile( $script,     'coverage-gate' );
+# The module form expands the named test path before it reaches the lock, so
+# the fixture carries one inert test file for the expansion to find; the
+# refusal under test happens before any suite runs, so it never executes.
+my $fixture_test = File::Spec->catfile( $repository, 't', '00-load.t' );
+open my $tfh, '>', $fixture_test or die "cannot write $fixture_test: $!";
+print {$tfh} "use Test::More; ok(1, 'fixture'); done_testing();\n";
+close $tfh;
+
 my $legacy = File::Spec->catfile( $repository, '.coverage-gate.lock' );
 
 open my $held, '+>>', $legacy or die "cannot open $legacy: $!";
@@ -89,7 +103,13 @@ sub run_gate {
     # quoting of the gate path is needed. The old qx{} form built the command
     # with quotemeta, which cmd.exe on Windows does not unescape - perl then
     # received the literal doubled-backslash path and refused it with EINVAL.
-    my ( $output, $status ) = capture_merged { system $^X, $gate, @arguments };
+    # The child loads the fixture's own copy of Local::CoverageGate and exits
+    # with main()'s return, so the gate it runs grades the throwaway tree.
+    my $tlib = File::Spec->catdir( $repository, 't', 'lib' );
+    my ( $output, $status ) = capture_merged {
+        system $^X, '-I', $tlib, '-MLocal::CoverageGate', '-e',
+          'exit Local::CoverageGate::main(@ARGV)', '--', @arguments
+    };
 
     return ( defined $output ? $output : '', $status >> 8 );
 }
@@ -127,7 +147,7 @@ two gates can run
 =head1 PURPOSE
 
 Show that a gate holding only the pre-rename lock name still refuses a gate
-started from the current script, and that bridging the two names does not refuse
+started from the current gate, and that bridging the two names does not refuse
 runs which never shared a database.
 
 =head1 WHY IT EXISTS
@@ -146,7 +166,7 @@ contender agrees on its name, so renaming one is never a pure refactor - during
 the changeover, old and new are unsynchronised by construction. The fix is to hold
 both names for one release.
 
-A second property was found at the same time and is recorded in the script
+A second property was found at the same time and is recorded in the gate
 alongside the constant: an C<flock>'s identity is an inode, not a path, so
 deleting a lock file silently revokes exclusion for every process still holding
 it. That is why nothing here unlinks these files.

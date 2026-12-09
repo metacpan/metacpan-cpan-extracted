@@ -3,7 +3,7 @@ package Developer::Dashboard::CollectorRunner;
 use strict;
 use warnings;
 
-our $VERSION = '6.36';
+our $VERSION = '6.43';
 
 use Capture::Tiny qw(capture);
 use Developer::Dashboard::PathIdentity qw(current_working_directory);
@@ -19,6 +19,7 @@ use Developer::Dashboard::JSON qw(json_encode json_decode);
 use Developer::Dashboard::Config;
 use Developer::Dashboard::PerlEnv ();
 use Developer::Dashboard::CommandRunner ();
+use Developer::Dashboard::CronSchedule ();
 use Developer::Dashboard::TimeUtils qw(_now_iso8601);
 use Developer::Dashboard::Platform qw(command_in_path is_windows shell_command_argv);
 use Developer::Dashboard::ProcessSupervision qw(
@@ -51,6 +52,10 @@ use Developer::Dashboard::ProcessSupervision qw(
 our $SIGNAL_RUNNER;
 our $SIGNAL_LOOP_NAME;
 our $SIGNAL_LOOP_WORKERS;
+
+# Default Linux procfs root. A test may use a private directory to exercise
+# process enumeration on macOS and Windows without touching real processes.
+our $PROCFS_ROOT = '/proc';
 
 # new(%args)
 # Constructs the collector execution runtime.
@@ -107,6 +112,21 @@ sub run_once {
 
     die "Collector cwd '$cwd' does not exist" if !-d $cwd;
 
+    # Item 56: a job may declare its variables in an 'environment' block
+    # (the config.json shape) instead of the older 'env' field. The two
+    # merge into one effective environment for the command, the block
+    # winning on a clash because it is the entry's own declaration; the
+    # merged hash is what is persisted and what _run_job applies, so a
+    # reloaded job keeps its block and the runner's own environment is
+    # never touched.
+    my $effective_env;
+    if ( ref( $job->{env} ) eq 'HASH' || ref( $job->{environment} ) eq 'HASH' ) {
+        $effective_env = {
+            %{ $job->{env}         || {} },
+            %{ $job->{environment} || {} },
+        };
+    }
+
     my $started_at = _now_iso8601( tz => "local" );
     # Normalize the timeout to milliseconds once and persist it under its own
     # field. Storing a millisecond value under the seconds-keyed 'timeout' field
@@ -127,7 +147,8 @@ sub run_once {
             schedule   => $job->{schedule},
             timeout    => $job->{timeout},
             timeout_ms => $timeout_ms,
-            env        => $job->{env},
+            env        => $effective_env,
+            environment => $job->{environment},
             output_format => $job->{output_format},
             updated_at => $started_at,
         }
@@ -174,7 +195,7 @@ sub run_once {
             mode       => $mode,
             source     => $source,
             cwd        => $cwd,
-            env        => $job->{env},
+            env        => $effective_env,
             timeout_ms => $timeout_ms,
         );
 
@@ -556,14 +577,19 @@ sub _start_windows_loop_process {
     my $schedule_mode       = $args{schedule_mode}       || 'interval';
     my $pidfile             = $self->_pidfile($name);
 
-    $self->{collectors}->write_job(
-        $name,
-        {
-            %{$job},
-            interval => $configured_interval,
-            schedule => $schedule_mode,
-        }
-    );
+    # Item 66: the stored job records only what the job itself
+    # configures. The resolved interval default (30) is a runtime
+    # figure - it lives in the loop state, not in the job - so a
+    # cron job must not gain an interval here, and a stamped one is
+    # dropped again whenever the resolved mode is cron (the mode
+    # _schedule_mode resolves, where cron beats interval). An
+    # interval job keeps its own configured value untouched.
+    my %stored_job = %{$job};
+    if ( $schedule_mode eq 'cron' ) {
+        delete $stored_job{interval};
+    }
+    $stored_job{schedule} = $schedule_mode;
+    $self->{collectors}->write_job( $name, \%stored_job );
 
     my @command = $self->_windows_background_loop_command($name);
     # The loop's identity marker travels in the INITIAL environ, not in a
@@ -681,8 +707,32 @@ sub _run_loop_child {
     # every ordinary user: the sleep below then never polls anything.
     my $lifetime_owner = { pid => $self->_lifetime_owner_pid, dead_polls => 0, slept => 0 };
 
+    # Item 66 part 2: the loop seeds its own started_at. The spawning
+    # parent's seed is written once by another process, and the loop's
+    # later state writes only carry it forward through the
+    # _write_loop_state merge, so a state file lost or torn while the
+    # loop lives came back without it and the collector list Uptime
+    # fell back to '-' for a running loop. The loop therefore keeps
+    # the moment it began and restores that moment on any tick whose
+    # recorded state has lost it; a recorded started_at (the parent's
+    # seed, or a value a later writer set) is preserved exactly as
+    # read, never overwritten by the loop's own. The choice is
+    # settled again at write time: a tick whose started_at came
+    # from the recorded state passes the loop's seed with its
+    # write as the fallback, so a state file lost or torn between
+    # the tick's read and its write is recreated holding the seed
+    # (the loop's real age), while a record still standing keeps
+    # its recorded value exactly.
+    my $loop_started_at = _now_iso8601( tz => "local" );
+
     while (1) {
         $self->_reap_finished_loop_workers( \%active_workers );
+        my $recorded_state = eval { $self->loop_state($name) };
+        $recorded_state = {} if ref($recorded_state) ne 'HASH';
+        my $started_at = $recorded_state->{started_at} || $loop_started_at;
+        my $started_at_fallback = $recorded_state->{started_at}
+          ? $loop_started_at
+          : undef;
         $self->_write_loop_state(
             $name,
             {
@@ -699,6 +749,8 @@ sub _run_loop_child {
                 multiple     => $max_parallel,
                 active_runs  => scalar keys %active_workers,
                 active_worker_pids => [ $self->_active_worker_pids( \%active_workers ) ],
+                started_at   => $started_at,
+                ( defined $started_at_fallback ? ( _started_at_fallback => $started_at_fallback ) : () ),
                 heartbeat_at => _now_iso8601( tz => "local" ),
             }
         );
@@ -731,6 +783,8 @@ sub _run_loop_child {
                         multiple     => $max_parallel,
                         active_runs  => scalar keys %active_workers,
                         active_worker_pids => [ $self->_active_worker_pids( \%active_workers ) ],
+                        started_at   => $started_at,
+                        ( defined $started_at_fallback ? ( _started_at_fallback => $started_at_fallback ) : () ),
                         heartbeat_at => _now_iso8601( tz => "local" ),
                         error        => $error,
                     }
@@ -953,13 +1007,44 @@ sub _waitpid_nonblocking {
     return waitpid( $pid, 1 );
 }
 
-# _terminate_loop_workers($active_workers)
+# _terminate_loop_workers($active_workers[, $identity])
 # Stops and reaps all active scheduled collector workers during loop shutdown.
-# Input: hash reference keyed by active worker pid.
+# Input: hash reference keyed by active worker pid, plus an optional identity
+# hash reference (name, loop_pid, recorded_at) describing the loop the pids
+# were recorded for. The identity drives the bystander gate below on every
+# platform; the per-platform evidence differs (see _worker_pid_is_verified).
 # Output: true value.
 sub _terminate_loop_workers {
-    my ( $self, $active_workers ) = @_;
+    my ( $self, $active_workers, $identity ) = @_;
     $active_workers ||= {};
+    if ( $identity && $identity->{loop_pid} ) {
+        # Bystander gate (item 60, Finding 1): the persisted worker set is
+        # read at stop time, and a pid in it can have been reused by an
+        # unrelated process spawned after the set was written - the sweep's
+        # tree kill would then destroy a bystander. A running pid is killed
+        # only when its identity verifies as a worker of this loop (see
+        # _worker_pid_is_verified). A pid that fails is not killed and not
+        # reaped: the recorded worker is gone by definition of the reuse,
+        # so the sweep's purpose for that pid is already met, and the skip
+        # is logged so the leftover stays visible.
+        for my $pid ( keys %{$active_workers} ) {
+            if ( !$self->_pid_is_running($pid) ) {
+                # The recorded worker is gone: nothing to kill, and
+                # the running check has already attempted its reap.
+                # Remove it here all the same, so its number can
+                # never reach the kill and reap loops below
+                # unverified - if the number is reused in the
+                # interim, the unconditional group kill and reap in
+                # the last loop would land on the reuser, against
+                # the contract stated above.
+                delete $active_workers->{$pid};
+                next;
+            }
+            next if $self->_worker_pid_is_verified( $pid, $identity );
+            $self->_log_worker_sweep_skip( $pid, $identity );
+            delete $active_workers->{$pid};
+        }
+    }
     for my $pid ( keys %{$active_workers} ) {
         next if !$self->_pid_is_running($pid);
         kill 15, -$pid if !is_windows();
@@ -1037,6 +1122,180 @@ sub _terminate_loop_workers {
         $self->_reap_child_process($pid);
         delete $active_workers->{$pid};
     }
+    return 1;
+}
+
+# _worker_pid_is_verified($pid, $identity)
+# Decides whether the process now at one recorded worker pid is a worker of
+# the loop the pid was recorded for. Two checks, both of which must
+# positively pass; anything unknown fails closed, because a leftover worker
+# is visible and sweepable while a wrongly killed bystander is gone. The
+# evidence differs by platform: on Windows the launch command line and the
+# CIM creation stamp; on POSIX the worker title the child sets on itself
+# (its launch argv is overwritten by that title) and the kernel start time.
+# Input: worker pid integer and the identity hash reference (name, loop_pid,
+# recorded_at) the pid was recorded under.
+# Output: boolean.
+sub _worker_pid_is_verified {
+    my ( $self, $pid, $identity ) = @_;
+    return $self->_worker_pid_is_verified_posix( $pid, $identity ) if !is_windows();
+    my ( $cmdline, $created ) = $self->_worker_process_identity($pid);
+    return 0 if !defined $cmdline || $cmdline eq '';
+    # Command identity: the process must carry this loop's own worker shape,
+    # spawned as collector-worker-foreground --name <name> --loop-pid <pid>
+    # (see _windows_background_worker_command). A bystander holding a reused
+    # pid fails this outright.
+    return 0 if $cmdline !~ /collector-worker-foreground\b/;
+    my $loop_pid = $identity->{loop_pid};
+    return 0 if $cmdline !~ /--loop-pid\s+\Q$loop_pid\E(?:\s|$|")/;
+    my $name = $identity->{name};
+    if ( defined $name && $name ne '' ) {
+        return 0 if $cmdline !~ /--name\s+\Q$name\E(?:\s|$|")/;
+    }
+    # Creation bound: the recorded worker was alive at the state write that
+    # recorded its pid, so a process created after that write cannot be the
+    # recorded process, whatever its command line says. The two-second
+    # tolerance absorbs timestamp granularity in the state file's mtime and
+    # in the CIM creation stamp. A creation time that cannot be read fails
+    # closed, like every other unknown here.
+    if ( defined $identity->{recorded_at} ) {
+        return 0 if !defined $created;
+        return 0 if $created > $identity->{recorded_at} + 2;
+    }
+    return 1;
+}
+
+# _worker_process_identity($pid)
+# Reads one process's command line and creation time on Windows via CIM, the
+# same process-table source _read_process_title uses, in a single filtered
+# query (each full enumeration costs seconds on Windows).
+# Input: process id integer.
+# Output: list of (command line string or undef, creation epoch seconds or
+# undef).
+sub _worker_process_identity {
+    my ( $self, $pid ) = @_;
+    local $?;
+    return ( undef, undef ) if !defined $pid || $pid !~ /^\d+$/;
+    my $powershell = _powershell_command;
+    return ( undef, undef ) if !length $powershell;
+    my $script = sprintf(
+        q{$ErrorActionPreference = 'Stop'; Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -eq %d } | ForEach-Object { $cmd = $_.CommandLine; if ($null -eq $cmd) { $cmd = '' }; $cmd = $cmd -replace '\s+', ' '; $t = ''; if ($null -ne $_.CreationDate) { $t = $_.CreationDate.ToUniversalTime().Ticks.ToString() }; [Console]::Out.WriteLine($cmd + [char]9 + $t) }},
+        $pid,
+    );
+    my ( $line, undef, $exit_code ) = capture {
+        system( $powershell, '-NoLogo', '-NoProfile', '-Command', $script );
+        return $? >> 8;
+    };
+    return ( undef, undef ) if defined $exit_code && $exit_code != 0;
+    return ( undef, undef ) if !defined $line;
+    $line =~ s/\s+$//;
+    return ( undef, undef ) if $line eq '';
+    my ( $cmdline, $ticks ) = split /\t/, $line, 2;
+    my $created;
+    if ( defined $ticks && $ticks =~ /^\d+$/ ) {
+        # CIM ticks are 100ns intervals since 0001-01-01 UTC; the Unix epoch
+        # starts 621355968000000000 ticks in.
+        $created = ( $ticks - 621355968000000000 ) / 10000000;
+    }
+    return ( $cmdline, $created );
+}
+
+# _worker_pid_is_verified_posix($pid, $identity)
+# The POSIX half of the bystander gate. A worker child sets its own title to
+# "d2 collector worker: <name>" (see _run_loop_worker), overwriting its
+# launch argv, so the title is the command identity here; the creation bound
+# is the same recorded-at rule as on Windows, read from the kernel start
+# time instead of CIM.
+# Input: worker pid integer and the identity hash reference.
+# Output: boolean.
+sub _worker_pid_is_verified_posix {
+    my ( $self, $pid, $identity ) = @_;
+    my $name = $identity->{name};
+    return 0 if !defined $name || $name eq '';
+    my $title = $self->_read_process_title($pid);
+    return 0 if !defined $title || $title eq '';
+    return 0 if $title !~ /\Ad2 collector worker: \Q$name\E(?:\s|$)/;
+    if ( defined $identity->{recorded_at} ) {
+        my $created = $self->_process_creation_epoch_posix($pid);
+        return 0 if !defined $created;
+        return 0 if $created > $identity->{recorded_at} + 2;
+    }
+    return 1;
+}
+
+# _process_creation_epoch_posix($pid)
+# Returns one process's creation time as epoch seconds on POSIX: the boot
+# time from $PROCFS_ROOT/stat plus the process start time from
+# $PROCFS_ROOT/<pid>/stat, under the same procfs root every other procfs
+# read in this file uses. Where procfs is absent (macOS), falls back to
+# the start time ps reports.
+# Input: process id integer.
+# Output: epoch seconds or undef when the time cannot be established.
+sub _process_creation_epoch_posix {
+    my ( $self, $pid ) = @_;
+    local $?;
+    return if !defined $pid || $pid !~ /^\d+$/;
+    my $stat = $self->_read_proc_file("$PROCFS_ROOT/$pid/stat");
+    if ( defined $stat && $stat =~ /^.*\)\s+(.*)$/s ) {
+        # Fields after the parenthesised comm: state is field 3 overall, so
+        # starttime (field 22) sits at index 19 of the remainder.
+        my @fields = split /\s+/, $1;
+        my $start_ticks = $fields[19];
+        my $boot = $self->_read_proc_file("$PROCFS_ROOT/stat");
+        my $btime = defined $boot && $boot =~ /^btime (\d+)/m ? $1 : undef;
+        if ( defined $start_ticks && $start_ticks =~ /^\d+$/ && defined $btime ) {
+            my $hz = eval { POSIX::sysconf( POSIX::_SC_CLK_TCK() ) };
+            $hz = 100 if !$hz || $hz !~ /^\d+$/;
+            return $btime + $start_ticks / $hz;
+        }
+    }
+    my ( $lstart, undef, $exit_code ) = capture {
+        system 'ps', '-o', 'lstart=', '-p', $pid;
+        return $? >> 8;
+    };
+    return if defined $exit_code && $exit_code != 0;
+    return if !defined $lstart;
+    $lstart =~ s/\s+/ /g;
+    $lstart =~ s/^\s+|\s+$//g;
+    return if $lstart eq '';
+    my $piece = eval {
+        require Time::Piece;
+        Time::Piece->strptime( $lstart, '%a %b %d %H:%M:%S %Y' );
+    };
+    return if !$piece;
+    return $piece->epoch;
+}
+
+# _state_recorded_at($name)
+# Returns the moment the loop's persisted state was last written, as epoch
+# seconds: the recorded-at bound the bystander gate checks worker creation
+# times against.
+# Input: collector name string.
+# Output: epoch seconds or undef when no state file exists.
+sub _state_recorded_at {
+    my ( $self, $name ) = @_;
+    my $file = $self->_statefile($name);
+    my @stat = stat $file;
+    return @stat ? $stat[9] : undef;
+}
+
+# _log_worker_sweep_skip($pid, $identity)
+# Records one bystander-gate skip in the collector log, so a worker pid the
+# sweep refused to kill stays visible instead of vanishing silently.
+# Input: skipped pid integer and the identity hash reference.
+# Output: true value.
+sub _log_worker_sweep_skip {
+    my ( $self, $pid, $identity ) = @_;
+    my $name = $identity->{name};
+    return 1 if !defined $name || $name eq '' || !$self->{collectors};
+    eval {
+        $self->{collectors}->append_log_entry(
+            $name,
+            happened_at => _now_iso8601( tz => "local" ),
+            source      => 'loop worker sweep',
+            error       => "Skipped recorded worker pid $pid: process identity not verified as a worker of loop pid $identity->{loop_pid}",
+        );
+    };
     return 1;
 }
 
@@ -1237,7 +1496,10 @@ sub stop_loop {
         # reap (the KILL escalation path skips its handler). Fix A keeps the
         # persisted set complete, and the sweep kills each worker's process
         # group so command subtrees are reaped too.
-        $self->_terminate_loop_workers( { map { $_ => 1 } $self->_state_active_worker_pids($name) } );
+        $self->_terminate_loop_workers(
+            { map { $_ => 1 } $self->_state_active_worker_pids($name) },
+            { name => $name, loop_pid => $pid, recorded_at => $self->_state_recorded_at($name) },
+        );
         $self->_reap_child_process($pid);
         die "Collector '$name' did not stop after TERM and KILL\n" if $self->_pid_is_running($pid);
     }
@@ -1245,7 +1507,10 @@ sub stop_loop {
         # The loop is not signalable here (already dead/crashed, foreign
         # namespace, or unrecognized): still sweep any workers recorded in state
         # so a crashed loop does not leave orphaned worker subtrees behind.
-        $self->_terminate_loop_workers( { map { $_ => 1 } @state_worker_pids } ) if @state_worker_pids;
+        $self->_terminate_loop_workers(
+            { map { $_ => 1 } @state_worker_pids },
+            { name => $name, loop_pid => $pid, recorded_at => $self->_state_recorded_at($name) },
+        ) if @state_worker_pids;
     }
     $self->{collectors}->mark_stopped($name);
     if ( $pid && !$same_namespace ) {
@@ -1481,10 +1746,6 @@ sub _is_managed_loop {
     }
     return 0;
 }
-
-# Default Linux procfs root. A test may use a private directory to exercise
-# process enumeration on macOS and Windows without touching real processes.
-our $PROCFS_ROOT = '/proc';
 
 # _find_running_loop($name)
 # Finds a supervisor loop already running for one collector by asking the
@@ -1757,16 +2018,32 @@ sub _pending_loop_state_file {
 # _write_loop_state($name, $data)
 # Atomically writes loop lifecycle metadata for a collector.
 # Input: collector name string and partial state hash reference.
+# The data may carry one directive key, _started_at_fallback, which
+# is consumed here and never written: a caller whose data started_at
+# was read from the recorded state passes its own seed under that
+# key, and when the state on disk at this write has no started_at
+# of its own (the file was lost or torn since the caller's read),
+# the written state takes the fallback instead of the recorded value
+# carried across the loss. While the record stands, the fallback
+# never fires.
 # Output: merged state hash reference.
 sub _write_loop_state {
     my ( $self, $name, $data ) = @_;
     my $file = $self->_statefile($name);
     my $existing = eval { $self->loop_state($name) } || {};
+    my %data = %{ $data || {} };
+    my $started_at_fallback = delete $data{_started_at_fallback};
     my %state = (
         %$existing,
-        %{ $data || {} },
+        %data,
         name => $name,
     );
+    if (   defined $started_at_fallback
+        && !defined $existing->{started_at}
+        && defined $state{started_at} )
+    {
+        $state{started_at} = $started_at_fallback;
+    }
     my $tmp = $self->_pending_loop_state_file($file);
     open my $fh, '>', $tmp or die "Unable to write $tmp: $!";
     print {$fh} json_encode( \%state );
@@ -2000,23 +2277,8 @@ sub _cron_due {
     # last_cron_slot de-duplication below.
     my ( $fields, $error ) = _parse_cron_expression($expr);
     return 0 if $error;
+    return 0 if !Developer::Dashboard::CronSchedule::cron_fields_match_now($fields);
     my @now = localtime();
-    return 0 if !$fields->[0]{ $now[1] };
-    return 0 if !$fields->[1]{ $now[2] };
-    return 0 if !$fields->[3]{ $now[4] + 1 };
-
-    my $day_of_month_matches = $fields->[2]{ $now[3] } ? 1 : 0;
-    my $day_of_week_matches  = $fields->[4]{ $now[6] } ? 1 : 0;
-    my $dom_is_wildcard = $fields->[2]{_wildcard} ? 1 : 0;
-    my $dow_is_wildcard = $fields->[4]{_wildcard} ? 1 : 0;
-    my $day_matches = $dom_is_wildcard && $dow_is_wildcard
-      ? 1
-      : $dom_is_wildcard
-        ? $day_of_week_matches
-        : $dow_is_wildcard
-          ? $day_of_month_matches
-          : $day_of_month_matches || $day_of_week_matches;
-    return 0 if !$day_matches;
 
     my $state = $self->loop_state($name) || {};
     my $stamp = strftime( '%Y-%m-%dT%H:%M%z', @now );
@@ -2025,117 +2287,17 @@ sub _cron_due {
     return 1;
 }
 
-# _parse_cron_expression($expr)
-# Validates a five-field crontab expression and expands each field into a set
-# of matching values, including standard names, lists, ranges and step values.
-# Input: cron expression string.
-# Output: array reference of five match-set hashes and an empty error string,
-# or undef and a visible validation message.
-sub _parse_cron_expression {
-    my ($expr) = @_;
-    return ( undef, 'expression is missing' ) if !defined $expr || $expr !~ /\S/;
-    return ( undef, 'expression is longer than 256 characters' ) if length($expr) > 256;
-    $expr =~ s/\A\s+|\s+\z//g;
-    my @specs = split /\s+/, $expr;
-    return ( undef, 'expected exactly five fields' ) if @specs != 5;
-
-    my @limits = ( [ 0, 59, {} ], [ 0, 23, {} ], [ 1, 31, {} ],
-        [ 1, 12, { JAN => 1, FEB => 2, MAR => 3, APR => 4, MAY => 5, JUN => 6, JUL => 7, AUG => 8, SEP => 9, OCT => 10, NOV => 11, DEC => 12 } ],
-        [ 0, 7, { SUN => 0, MON => 1, TUE => 2, WED => 3, THU => 4, FRI => 5, SAT => 6 } ], );
-    my @fields;
-    for my $index ( 0 .. 4 ) {
-        my ( $set, $error ) = _parse_cron_field( $specs[$index], @{$limits[$index]} );
-        return ( undef, sprintf( 'field %d (%s): %s', $index + 1, $specs[$index], $error ) ) if $error;
-        $set->{_wildcard} = $specs[$index] eq '*' ? 1 : 0;
-        if ( $index == 4 && delete $set->{7} ) {
-            $set->{0} = 1;
-        }
-        push @fields, $set;
-    }
-    return ( \@fields, '' );
-}
-
-# _parse_cron_field($spec, $minimum, $maximum, $names)
-# Parses one crontab field and returns its finite set of matching numeric values.
-# Input: field string, inclusive numeric bounds, and optional name-to-number map.
-# Output: hash reference and empty error string, or undef and validation message.
-sub _parse_cron_field {
-    my ( $spec, $minimum, $maximum, $names ) = @_;
-    return ( undef, 'field is empty' ) if !defined $spec || $spec eq '';
-    my %values;
-    for my $item ( split /,/, $spec, -1 ) {
-        return ( undef, 'empty list item' ) if $item eq '';
-        my ( $base, $step ) = split m{/}, $item, -1;
-        return ( undef, 'multiple step separators' ) if $item =~ m{/.*\/};
-        if ( defined $step ) {
-            return ( undef, 'step must be a positive integer' )
-              if length($step) > 4 || $step !~ /\A\d+\z/ || $step < 1;
-        }
-        else {
-            $step = 1;
-        }
-
-        my ( $start, $end );
-        if ( $base eq '*' ) {
-            ( $start, $end ) = ( $minimum, $maximum );
-        }
-        elsif ( $base =~ /\A([^,-]+)-([^,-]+)\z/ ) {
-            ( $start, $end ) = ( _cron_value( $1, $names ), _cron_value( $2, $names ) );
-            return ( undef, 'range endpoint is not a valid number or name' ) if !defined $start || !defined $end;
-            return ( undef, 'range start exceeds range end' ) if $start > $end;
-        }
-        else {
-            $start = _cron_value( $base, $names );
-            return ( undef, 'value is not a valid number or name' ) if !defined $start;
-            # Wildcards and ranges were handled above, so a slash remaining
-            # here can only be an invalid scalar step (for example, 5/2).
-            return ( undef, 'a step requires a wildcard or range' ) if $item =~ m{/};
-            $end = $start;
-        }
-
-        return ( undef, 'value is outside the field limits' ) if $start < $minimum || $end > $maximum;
-        for ( my $value = $start; $value <= $end; $value += $step ) {
-            $values{$value} = 1;
-        }
-    }
-    return ( \%values, '' );
-}
-
-# _cron_value($token, $names)
-# Resolves a numeric token or case-insensitive crontab name.
-# Input: field token and optional name-to-number hash reference.
-# Output: numeric value, or undef when the token is invalid.
-sub _cron_value {
-    my ( $token, $names ) = @_;
-    return 0 + $token if defined($token) && length($token) <= 3 && $token =~ /\A\d+\z/;
-    return undef if ref($names) ne 'HASH';
-    return $names->{ uc($token // '') };
-}
-
-# _cron_wday_normalize($spec)
-# Aliases crontab's weekday value 7 to 0 (Sunday) in numeric lists.
-# Input: weekday field string, possibly undefined.
-# Output: weekday string with each bare 7 token normalized to 0.
-sub _cron_wday_normalize {
-    my ($spec) = @_;
-    return $spec if !defined $spec;
-    return join( ',', map { $_ eq '7' ? '0' : $_ } split /,/, $spec );
-}
-
-# _cron_match($spec, $value, $minimum, $maximum, $names)
-# Matches one cron field by parsing its numeric, name, range or step syntax.
-# Input: field string, numeric value, optional inclusive bounds, and name map.
-# Output: boolean match flag.
-sub _cron_match {
-    my ( $spec, $value, $minimum, $maximum, $names ) = @_;
-    $minimum = 0 if !defined $minimum;
-    $maximum = 60 if !defined $maximum;
-    return 0 if !defined($value) || length($value) > 3 || $value !~ /\A\d+\z/ || $value < $minimum || $value > $maximum;
-    return 1 if !defined($spec) || $spec eq '' || $spec eq '*';
-    my ( $values, $error ) = _parse_cron_field( $spec, $minimum, $maximum, $names );
-    return 0 if $error;
-    return $values->{$value} ? 1 : 0;
-}
+# The cron parser cluster (_parse_cron_expression through _cron_match)
+# was extracted into Developer::Dashboard::CronSchedule - it is pure
+# parsing and matching with no instance state, and IndicatorStore
+# needs the same matcher for the cron paused indicator. These are
+# thin one-line forwarders so every existing caller keeps working
+# unchanged; _cron_due above keeps only the firing de-duplication.
+sub _parse_cron_expression { return Developer::Dashboard::CronSchedule::parse_cron_expression(@_); }
+sub _parse_cron_field      { return Developer::Dashboard::CronSchedule::parse_cron_field(@_); }
+sub _cron_value            { return Developer::Dashboard::CronSchedule::cron_value(@_); }
+sub _cron_wday_normalize   { return Developer::Dashboard::CronSchedule::cron_wday_normalize(@_); }
+sub _cron_match            { return Developer::Dashboard::CronSchedule::cron_match(@_); }
 
 # DD-947: this cluster (run_command through exit_code_from_status) was
 # extracted into Developer::Dashboard::CommandRunner - confirmed zero
@@ -2197,7 +2359,10 @@ sub _run_code {
 # Output: never returns.
 sub _shutdown_loop {
     my ( $self, $name, $status, $active_workers ) = @_;
-    $self->_terminate_loop_workers($active_workers) if ref($active_workers) eq 'HASH';
+    $self->_terminate_loop_workers(
+        $active_workers,
+        { name => $name, loop_pid => $$, recorded_at => undef },
+    ) if ref($active_workers) eq 'HASH';
     $self->_write_loop_state(
         $name,
         {
@@ -2305,6 +2470,13 @@ then configured aliases from merged d2 config, then a qualified skill
 C<Folder.pm> method (for example C<collectorpaths.workspace>). If no alias
 applies, an existing relative directory remains valid. Config aliases win over
 skill methods with the same name; skill aliases are read-only.
+
+A job may declare the variables for its command in an C<environment> block
+(the C<config.json> entry shape) instead of prefixing the command string.
+C<run_once> merges the block over the older C<env> field into one effective
+environment, applies it to that command's run only, and persists both the
+merged environment and the block itself, so a reloaded job keeps its
+declared pairs. The runner process's own environment is never modified.
 
 =head1 WHAT USES IT
 

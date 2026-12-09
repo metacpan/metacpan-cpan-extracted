@@ -10,9 +10,12 @@ use File::Spec;
 use File::Temp qw(tempdir);
 use Test::More;
 
+use lib File::Spec->catdir( abs_path('.'), 't', 'lib' );
+use Local::CoverageGate ();
+
 my $repo      = abs_path('.');
-my $entry     = File::Spec->catfile( $repo, 'script', 'coverage-gate' );
-my $checker   = File::Spec->catfile( $repo, 'script', 'check-all-metric-coverage' );
+my $entry     = File::Spec->catfile( $repo, 't', 'lib', 'Local', 'CoverageGate.pm' );
+my $checker   = File::Spec->catfile( $repo, 't', 'lib', 'Local', 'CoverageChecker.pm' );
 my $clean     = "File              stmt   bran   cond    sub  total\nTotal            100.0  100.0  100.0  100.0  100.0\n";
 my $shortfall = "File              stmt   bran   cond    sub  total\nTotal            100.0   99.9  100.0  100.0   99.9\n";
 
@@ -168,10 +171,10 @@ sub run_entry {
         local $ENV{HARNESS_PERL_SWITCHES};
         delete $ENV{PERL5OPT};
         delete $ENV{HARNESS_PERL_SWITCHES};
-        system( $^X, $entry, @args );
+        return Local::CoverageGate::main(@args);
     };
 
-    return ( $status >> 8, $stdout, $stderr );
+    return ( $status, $stdout, $stderr );
 }
 
 # Purpose: read back every command the chain actually ran.
@@ -213,12 +216,15 @@ sub invocations {
 }
 
 # Feature: one canonical entrypoint runs the whole coverage chain.
-# Scenario: the entrypoint is a real, executable repository script.
+# Scenario: the entrypoint is a real repository module under t/lib.
 # Given the repository, when the canonical coverage gate is looked for, then it
-# exists beside the report checker it drives and is executable.
+# exists beside the report checker it drives and is readable. The gate is a
+# test-only module now (R573), loaded and called in-process, so readability
+# is the module form of the executable check this block carried for the
+# script.
 {
-    ok( -f $entry,   'the canonical coverage-gate entrypoint exists under script/' );
-    ok( -x $entry,   'the canonical coverage-gate entrypoint is executable' );
+    ok( -f $entry,   'the canonical coverage-gate entrypoint exists under t/lib' );
+    ok( -f $entry && -r $entry, 'the canonical coverage-gate entrypoint is readable' );
     ok( -f $checker, 'the report checker it drives is still present' );
 }
 
@@ -240,7 +246,7 @@ sub invocations {
     like( $ran[1]{arguments}, qr/t\/232-goroutine-process\.t/, 'the instrumented suite includes non-thread tests' );
     unlike(
         $ran[1]{arguments},
-        qr{t/(?:17-web-server-ssl|231-goroutine-integration|237-goroutine-shared-objects|238-goroutine-routine-controls|241-system-menu-runner|244-goroutine-channels|245-goroutine-native-reference-types|248-dashboard-goroutine-exports)\.t},
+        qr{t/(?:17-web-server-ssl|231-goroutine-integration|238-goroutine-routine-controls|241-system-menu-runner|244-goroutine-channels|248-dashboard-goroutine-exports)\.t},
         'the instrumented suite excludes tests that start native GoRoutine threads',
     );
     is_deeply(
@@ -249,11 +255,9 @@ sub invocations {
             '-l',
             't/17-web-server-ssl.t',
             't/231-goroutine-integration.t',
-            't/237-goroutine-shared-objects.t',
             't/238-goroutine-routine-controls.t',
             't/241-system-menu-runner.t',
             't/244-goroutine-channels.t',
-            't/245-goroutine-native-reference-types.t',
             't/248-dashboard-goroutine-exports.t',
         ],
         'the native-thread suite runs every excluded test without coverage instrumentation',
@@ -443,10 +447,10 @@ sub invocations {
         local $ENV{HARNESS_PERL_SWITCHES};
         delete $ENV{PERL5OPT};
         delete $ENV{HARNESS_PERL_SWITCHES};
-        system( $^X, $entry );
+        return Local::CoverageGate::main();
     };
 
-    is( $status >> 8, 2, 'an unloadable coverage instrument exits with the unusable status' );
+    is( $status, 2, 'an unloadable coverage instrument exits with the unusable status' );
     like( $stderr, qr/coverage gate:/, 'the unusable instrument produces a gate diagnostic' );
     is( slurp_file( $stub->{log} ), '', 'nothing in the chain runs when the instrument cannot load' );
 }
@@ -492,7 +496,7 @@ sub invocations {
     my ( $exit, $stdout, $stderr ) = run_entry( $stub, '--help' );
 
     is( $exit, 0, 'help succeeds' );
-    like( $stdout, qr/coverage-gate/, 'help names the entrypoint' );
+    like( $stdout, qr/Local::CoverageGate/, 'help names the entrypoint' );
     is( slurp_file( $stub->{log} ), '', 'help runs none of the chain' );
 }
 
@@ -509,8 +513,8 @@ coverage-gate entrypoint
 
 =head1 PURPOSE
 
-An executable specification for C<script/coverage-gate>, the single command that
-runs the whole four-metric coverage chain: dropping the coverage database,
+An executable specification for C<Local::CoverageGate>, the test-only module
+(under t/lib) that runs the whole four-metric coverage chain: dropping the coverage database,
 running ordinary tests under Devel::Cover, running GoRoutine/native-thread
 tests without the unsupported hook, collecting the C<lib/> report, and passing
 that report through the enforcing checker. Instrumented GoRoutine subprocesses
@@ -561,14 +565,14 @@ Run the focused acceptance scenarios.
 
 Example 2:
 
-  perl script/coverage-gate --dry-run
+  Local::CoverageGate::main('--dry-run')
 
 Inspect the resolved environment and the commands the gate would run,
 without spending a host-exclusive suite slot.
 
 Example 3:
 
-  perl script/coverage-gate
+  Local::CoverageGate::main()
 
 Run the real gate: drop the database, run the instrumented suite and the native
 thread suite, then enforce 100.0 on statement, branch, condition and subroutine

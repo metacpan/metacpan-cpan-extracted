@@ -1,32 +1,39 @@
 use strict;
 use warnings FATAL => 'all';
 
+use Capture::Tiny qw(capture_stdout);
 use Cwd qw(abs_path);
 use File::Spec;
 use File::Temp qw(tempfile tempdir);
 use FindBin qw($RealBin);
 use Test::More;
 
+use lib File::Spec->catdir( $RealBin, 'lib' );
+use Local::CiPlatformSelector ();
+
 my $root = abs_path( File::Spec->catdir( $RealBin, File::Spec->updir ) );
-my $selector = File::Spec->catfile( $root, 'script', 'select-ci-platforms' );
+my $selector = File::Spec->catfile( $root, 't', 'lib', 'Local', 'CiPlatformSelector.pm' );
 
 ok( -f $selector, 'the platform selector is present' );
 
 # select_for(@tags)
 # Purpose: execute the same tag-list parser used by the GitHub workflow.
 # Input: zero or more exact Git tag names, one per line.
-# Output: child exit status and the exact GitHub Actions output assignments.
+# Output: exit status and the exact GitHub Actions output assignments.
+# The parser runs in-process (Local::CiPlatformSelector, the test-only
+# module form of the selector) so this file also runs where only prove
+# runs; a die from the parser maps to status 255, the code a child
+# process die produces.
 sub select_for {
     my (@tags) = @_;
     my ( $fh, $filename ) = tempfile( UNLINK => 1 );
     print {$fh} join( "\n", @tags ), "\n" if @tags;
     close $fh or die "Cannot close temporary tag list: $!";
 
-    open my $pipe, '-|', $^X, $selector, $filename
-      or die "Cannot start platform selector: $!";
-    my $output = do { local $/; <$pipe> };
-    close $pipe;
-    my $status = $? >> 8;
+    my $status;
+    my $output = capture_stdout {
+        $status = eval { Local::CiPlatformSelector::run($filename); 1 } ? 0 : 255;
+    };
     # Ignore unexpected diagnostic lines rather than constructing an odd
     # hash under fatal warnings; the workflow still rejects parser failures.
     my %values = map { split /=/, $_, 2 }

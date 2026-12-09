@@ -8,7 +8,7 @@ use Time::HiRes ();
 use Time::Local ();
 use App::teai::Err;
 
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 our @EXPORT_OK = qw(valid_id MAX_PAYLOAD ns session_subject parse_subject encode_payload
     decode_payload parse_ack iso_time utc_time utc_now text_in new_msg_id pub_header format_human format_json
     parse_address address_text project_subject utc_epoch);

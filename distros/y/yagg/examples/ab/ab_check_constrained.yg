@@ -21,18 +21,19 @@ using namespace std;
 node_list :
   node_list node
   {
-    if ($$.size() > 0 && $$.back() == "b" && $2 == "a")
+    $$ = $1;
+
+    if ($$.back() == "b" && $2 == "a")
       yyerror("\"a\" can't follow \"b\"!");
     else
-    {
       $$.push_back($2);
-    }
-  } |
+  } %pure |
   node
   {
+    $$.clear();
     $$.push_back($1);
-  };
+  } %pure ;
 
 node :
-  "a" { $$ = $1; } |
-  "b" { $$ = $1; } ;
+  "a" { $$ = $1; } %pure |
+  "b" { $$ = $1; } %pure ;

@@ -9,6 +9,25 @@ use Test::More;
 
 use lib 'lib';
 
+# Item 71 gate: on a machine where two libcrypto implementations
+# clash, loading the Auth chain can abort this process with
+# signal 6 before any subtest can report. A probe child loads the
+# chain first; only a positive clash classification skips, with
+# the reason named. Any other probe outcome - clean, or an
+# ordinary error this file itself should surface - lets the file
+# run exactly as before. The detector is pinned both ways by
+# t/1038-libcrypto-clash-probe.t.
+BEGIN {
+    require FindBin;
+    require lib;
+    lib->import( File::Spec->catdir( $FindBin::Bin, 'lib' ) );
+    require Local::LibcryptoClashProbe;
+    if ( Local::LibcryptoClashProbe->auth_chain_affected ) {
+        print "1..0 # SKIP the Auth chain aborts on this machine (dual-libcrypto clash, item 71); the probe child showed the clash signature\n";
+        exit 0;
+    }
+}
+
 use Developer::Dashboard::Auth;
 use Developer::Dashboard::FileRegistry;
 use Developer::Dashboard::JSON qw(json_encode);

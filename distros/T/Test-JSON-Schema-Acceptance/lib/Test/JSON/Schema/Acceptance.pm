@@ -1,10 +1,10 @@
 use strict;
 use warnings;
-package Test::JSON::Schema::Acceptance; # git description: v1.040-2-g938041b
+package Test::JSON::Schema::Acceptance; # git description: v1.041-25-g299af52
 # vim: set ts=8 sts=2 sw=2 tw=100 et :
 # ABSTRACT: Acceptance testing for JSON-Schema based validators
 
-our $VERSION = '1.041';
+our $VERSION = '1.042';
 
 use 5.020;
 use Moo;
@@ -28,14 +28,17 @@ use MooX::TypeTiny 0.002002;
 use Types::Standard 1.016003 qw(Str InstanceOf ArrayRef HashRef Dict Any HasMethods Bool Optional Slurpy Enum);
 use Types::Common::Numeric 'PositiveOrZeroInt';
 use Path::Tiny 0.069;
-use List::Util 1.33 qw(any max sum0);
+use List::Util 1.33 qw(max sum0);
+use if "$]" < 5.041010, 'List::Util' => qw(all any);
+use if "$]" >= 5.041010, experimental => qw(keyword_all keyword_any);
 use Git::Wrapper;
 use B;
 use namespace::clean;
 
 # specification version => metaschema URI
 use constant METASCHEMA => {
-  'v1'            => 'https://json-schema.org/v1',
+  'v1'            => 'https://json-schema.org/v1',    # in legacy format only
+  'proposal'      => undef,                           # no published schema yet (?)
   'draft2020-12'  => 'https://json-schema.org/draft/2020-12/schema',
   'draft2019-09'  => 'https://json-schema.org/draft/2019-09/schema',
   'draft7'        => 'http://json-schema.org/draft-07/schema#',
@@ -53,6 +56,7 @@ has specification => (
   predicate => '_has_specification',
 );
 
+# only used for legacy tests, to determine which remotes/ directories should be added
 has supported_specifications => (
   is => 'ro',
   isa => ArrayRef[$spec_type],
@@ -60,7 +64,6 @@ has supported_specifications => (
   default => sub { [ shift->specification ] },
 );
 
-# this comes from the tests/<spec version> directories in the JSON-Schema-Test-Suite repository
 has test_dir => (
   is => 'ro',
   isa => InstanceOf['Path::Tiny'],
@@ -69,7 +72,14 @@ has test_dir => (
   builder => '_build_test_dir',
   predicate => '_has_test_dir',
 );
-sub _build_test_dir { path(dist_dir('Test-JSON-Schema-Acceptance'), 'tests', $_[0]->specification) };
+sub _build_test_dir ($self) {
+  # share/ is built from the JSON-Schema-Test-Suite repository via a git submodule
+  # legacy format (JSTS commits up to 245a45ab): <share>/tests/<version>
+  # unify format (JSTS commits thereafter): <share>/validation/tests
+  my $share_dir = path(dist_dir('Test-JSON-Schema-Acceptance'));
+  my $unify = $share_dir->child(qw(validation tests));
+  return $unify->is_dir ? $unify : $share_dir->child('tests', $self->specification);
+};
 
 # this comes from the remotes/ directory in the JSON-Schema-Test-Suite repository
 has additional_resources => (
@@ -110,7 +120,7 @@ has results => (
   init_arg => undef,
   isa => ArrayRef[Dict[
            file => InstanceOf['Path::Tiny'],
-           map +($_ => PositiveOrZeroInt), qw(pass todo_fail fail),
+           map +($_ => PositiveOrZeroInt), qw(incompatible pass todo_fail fail),
          ]],
 );
 
@@ -132,6 +142,16 @@ sub BUILD ($self, @) {
   -d $self->test_dir or die 'test_dir does not exist: '.$self->test_dir;
 }
 
+my %specification_versions = (
+  draft3 => '3',
+  draft4 => '4',
+  draft6 => '6',
+  draft7 => '7',
+  'draft2019-09' => 2019,
+  'draft2020-12' => 2020,
+  proposal => '9999',
+);
+
 sub acceptance {
   my $self = shift;
   my $options = +{ ref $_[0] eq 'CODE' ? (validate_json_string => @_) : @_ };
@@ -147,6 +167,7 @@ sub acceptance {
 
   my $ctx = Test2::API::context;
 
+  # this code path is only used for the legacy test format (pre-2027)
   if ($options->{add_resource} and -d $self->additional_resources) {
     # this is essentially what `bin/jsonschema_suite remote` does: resolves the filename against the
     # base uri to determine the absolute schema location of each resource.
@@ -158,7 +179,7 @@ sub acceptance {
         return if not $path->is_file or $path !~ /\.json$/;
 
         # version-specific resources are stored in a subdirectory by version:
-        # skip resource files that are marked as being for an unsupported draft
+        # skip resource files that are marked as being for an unsupported version
         my $relative_path = $path->relative($self->additional_resources);
         my ($topdir, $rest) = split qr{/}, $relative_path, 2;
         return if $topdir =~ /^(?:draft(?:[3467]|2019-09|2020-12)|v1)\z/ and not grep $topdir eq $_, $self->supported_specifications->@*;
@@ -176,6 +197,10 @@ sub acceptance {
     );
   }
 
+  # legacy format: used with the "add_resource" option
+  # unify format: used when "externalSchemas" is specified in a test group
+  $options->{add_resource} //= sub { $ctx->note('warning: add_resource sub is missing, but required for this test') };
+
   $ctx->note('running tests in '.$self->test_dir.' against '
     .($self->_has_specification ? $self->specification : 'unknown version').'...');
   my $tests = $self->_test_data;
@@ -185,6 +210,7 @@ sub acceptance {
 
   foreach my $one_file (@$tests) {
     my %results;
+
     next if $options->{tests} and $options->{tests}{file}
       and not grep $_ eq $one_file->{file},
         (ref $options->{tests}{file} eq 'ARRAY'
@@ -223,6 +249,20 @@ sub acceptance {
               and not $o->{test_description}
           }
           $options->{skip_tests}->@*;
+
+      if (exists $test_group->{compatibility}
+          and not $self->compatible($self->specification, $test_group->{compatibility})) {
+        $results{incompatible} += $test_group->{tests}->@*;
+        next;
+      }
+
+      if (exists $test_group->{externalSchemas}) {
+        foreach my $uri (keys $test_group->{externalSchemas}->%*) {
+          $options->{add_resource}->($uri => $test_group->{externalSchemas}{$uri},
+            # ensure the evaluator parses this resource using its specified version
+            specification_version => $self->specification);
+        }
+      }
 
       my $schema_fails;
       if ($self->test_schemas) {
@@ -268,14 +308,18 @@ sub acceptance {
             }
             $options->{todo_tests}->@*;
 
-        my $result = $self->_run_test($one_file, $test_group, $test, $options);
+        my $result = $self->_run_test($one_file->{file}, $test_group, $test, $options);
         $result = 0 if $schema_fails;
 
         ++$results{ $result ? 'pass' : $todo ? 'todo_fail' : 'fail' };
       }
     }
 
-    push @results, { file => $one_file->{file}, pass => 0, 'todo_fail' => 0, fail => 0, %results };
+    push @results, {
+      file => $one_file->{file},
+      (map +($_ => 0), qw(incompatible pass todo_fail fail)),
+      %results,
+    };
   }
 
   $self->_set_results(\@results);
@@ -284,8 +328,8 @@ sub acceptance {
   $ctx->$diag("\n".$self->results_text."\n");
 
   if ($self->test_dir !~ m{\boptional\b}
-      and grep +($_->{file} !~ m{^optional/} && $_->{todo_fail} + $_->{fail}), @results) {
-    # non-optional test failures will always be visible, even when not in verbose mode.
+      and grep +($_->{file} !~ m{^(?:format-|optional/)} && $_->{todo_fail} + $_->{fail}), @results) {
+    # non-optional, non-format test failures will always be visible, even when not in verbose mode.
     $ctx->diag('WARNING: some non-optional tests are failing! This implementation is not fully compliant with the specification!');
     $ctx->diag('');
   }
@@ -297,8 +341,9 @@ sub acceptance {
   $ctx->release;
 }
 
-sub _run_test ($self, $one_file, $test_group, $test, $options) {
-  my $test_name = $one_file->{file}.': "'.$test_group->{description}.'" - "'.$test->{description}.'"';
+sub _run_test ($self, $filename, $test_group, $test, $options) {
+  my $test_name = $filename.': "'.$test_group->{description}.'" - "'.$test->{description}.'"';
+  my ($schema, $data) = ($test_group->{schema}, $test->{data});
 
   my $pass; # ignores TODO status
 
@@ -306,15 +351,14 @@ sub _run_test ($self, $one_file, $test_group, $test, $options) {
     sub {
       my ($result_bool, $result, $schema_before, $data_before, $schema_after, $data_after);
       try {
-        ($schema_before, $data_before) = map $self->json_serialize($_),
-          $test_group->{schema}, $test->{data};
+        ($schema_before, $data_before) = map $self->json_serialize($_), $schema, $data;
+        my %opts = $test_group->{tags} ? $test_group->%{tags} : ();
 
         ($result_bool, $result) = $options->{validate_data}
-          ? $options->{validate_data}->($test_group->{schema}, $test->{data})
-          : $options->{validate_json_string}->($test_group->{schema}, $self->json_serialize($test->{data}));
+          ? $options->{validate_data}->($schema, $data, %opts)
+          : $options->{validate_json_string}->($schema, $self->json_serialize($data), %opts);
 
-        ($schema_after, $data_after) = map $self->json_serialize($_),
-          $test_group->{schema}, $test->{data};
+        ($schema_after, $data_after) = map $self->json_serialize($_), $schema, $data;
 
         my $ctx = Test2::API::context;
 
@@ -322,9 +366,10 @@ sub _run_test ($self, $one_file, $test_group, $test, $options) {
         my $expected = $test->{valid} ? 'true' : 'false';
         if ($result_bool xor $test->{valid}) {
           $ctx->fail('evaluation result is incorrect', 'expected '.$expected.'; got '.($result_bool ? 'true' : 'false'));
-          $ctx->${ $self->verbose ? \'diag' : \'note' }('schema: '.$self->json_prettyprint($test_group->{schema}));
-          $ctx->${ $self->verbose ? \'diag' : \'note' }('data: '.$self->json_prettyprint($test->{data})
-            .(ref $test->{data} ? 'reference to '.ref $test->{data} : ''));
+          $ctx->${ $self->verbose ? \'diag' : \'note' }('schema: '.$self->json_prettyprint($schema));
+          $ctx->${ $self->verbose ? \'diag' : \'note' }('data: '.$self->json_prettyprint($data)
+            .(ref $data ? '(data is a reference to '.ref($data).')' : ''));
+          $ctx->${ $self->verbose ? \'diag' : \'note' }('using options: '.$self->json_prettyprint(\%opts)) if keys %opts;
 
           # for backwards compatibility, if only one value is returned, it might be possible to
           # jsonify it to access the full results
@@ -336,8 +381,8 @@ sub _run_test ($self, $one_file, $test_group, $test, $options) {
           $pass = 1;
         }
 
-        my @mutated_data_paths = $self->_mutation_check($test->{data});
-        my @mutated_schema_paths = $self->_mutation_check($test_group->{schema});
+        my @mutated_data_paths = $self->_mutation_check($data);
+        my @mutated_schema_paths = $self->_mutation_check($schema);
 
         # string check   path check    behaviour
         #            0            0    ::is(), and note. $pass = 0
@@ -449,26 +494,34 @@ sub _json_encoder { shift->_json_prettyprinter(@_) }
 sub json_encoder { shift->_json_prettyprinter(@_) }
 
 # see JSON::MaybeXS::is_bool
-my $json_bool = InstanceOf[qw(JSON::XS::Boolean Cpanel::JSON::XS::Boolean JSON::PP::Boolean)];
+my $json_bool_type = InstanceOf[qw(JSON::XS::Boolean Cpanel::JSON::XS::Boolean JSON::PP::Boolean)];
 
+my $schema_type = $json_bool_type|HashRef;
+
+# syntax of each file is defined by JSON-Schema-Test-Suite:validation/validation-test-schema.json
 has _test_data => (
   is => 'lazy',
-  isa => ArrayRef[Dict[
-           file => InstanceOf['Path::Tiny'],
-           json => ArrayRef[Dict[
+  isa => ArrayRef[Dict[                             # $one_file
+           file => InstanceOf['Path::Tiny'],        # the test file
+           json => ArrayRef[Dict[                   # $test_group - 'tests' in each test file
              # id => Optional[Str],
              # specification => Optional[Str],
              description => Str,
              comment => Optional[Str],
-             schema => $json_bool|HashRef,
-             tests => ArrayRef[Dict[
-               # id => Optional[Str],
+             compatibility => Optional[Str->where('/^(?:<=|=)?[0-9]+(?:,(?:<=|=)?[0-9]+)*\z/')],
+             tags => Optional[ArrayRef[Str]], # for now, just 'format-annotation', 'format-assertion'
+             externalSchemas => Optional[HashRef[$schema_type]],
+             schema => $schema_type,
+             tests => ArrayRef[Dict[                # $tests
+               # id => Optional[Str],               # legacy only
                data => Any,
                description => Str,
                comment => Optional[Str],
-               valid => $json_bool,
+               valid => $json_bool_type,
                Slurpy[Any],
              ]],
+             # specification => Dict[...] -- in the future, we could provide this information
+             # as a note() when the test fails
              Slurpy[Any],
            ]],
          ]],
@@ -483,8 +536,15 @@ sub _build__test_data ($self) {
       return if any { $self->test_dir->child($_)->subsumes($path) } $self->skip_dir->@*;
       return if not $path->is_file;
       return if $path !~ /\.json$/;
+
       my $data = $self->json_deserialize($path->slurp_raw);
+      if (ref $data eq 'HASH') {  # presumably this is the "unify" format
+        return if not %$data;
+        $data = $data->{tests};   # below this point, both formats are the same
+      }
+
       return if not @$data; # placeholder files for renamed tests
+
       my $file = $path->relative($self->test_dir);
       push @test_groups, [
         scalar(split('/', $file)),
@@ -504,6 +564,29 @@ sub _build__test_data ($self) {
   ];
 }
 
+has submodule_status => (
+  is => 'ro',
+  isa => Dict[]|Dict[commit => Str, url => Str],
+  lazy => 1,
+  default => sub ($self) {
+    die 'no test_dir defined yet' if not $self->_has_test_dir;
+    my $submodule_status = path(dist_dir('Test-JSON-Schema-Acceptance'), 'submodule_status');
+    if ($submodule_status->exists and $submodule_status->parent->subsumes($self->test_dir)) {
+      chomp(my ($commit, $url) = $submodule_status->lines);
+      return {
+        commit => $commit,
+        url => $url,
+      };
+    }
+    elsif (not -d '.git' and $self->test_dir eq $self->_build_test_dir) {
+      die 'submodule_status file is missing - packaging error? cannot continue';
+    }
+    else {
+      return +{};
+    }
+  },
+);
+
 sub _build_results_text ($self) {
   my @lines;
   sub _pad ($s, $rest) { sprintf('%-29s', $s) . $rest }
@@ -513,15 +596,9 @@ sub _build_results_text ($self) {
   my $test_dir = $self->test_dir;
   my $orig_dir = $self->_build_test_dir;
 
-  my $submodule_status = path(dist_dir('Test-JSON-Schema-Acceptance'), 'submodule_status');
-  if ($submodule_status->exists and $submodule_status->parent->subsumes($self->test_dir)) {
-    chomp(my ($commit, $url) = $submodule_status->lines);
-    push @lines, _pad('with commit:', $commit);
-    push @lines, _pad('from repository:', $url);
-  }
-  elsif ($test_dir eq $orig_dir and not -d '.git') {
-    die 'submodule_status file is missing - packaging error? cannot continue';
-  }
+  my $submodule_status = $self->submodule_status;
+  push @lines, _pad('with commit:', $submodule_status->{commit}) if $submodule_status->{commit};
+  push @lines, _pad('from repository:', $submodule_status->{url}) if $submodule_status->{url};
 
   push @lines, _pad('specification version:', $self->specification//'unknown');
 
@@ -545,19 +622,54 @@ sub _build_results_text ($self) {
   push @lines, _pad('optional tests included:', $self->include_optional ? 'yes' : 'no');
   push @lines, map _pad('skipping directory:', $_), $self->skip_dir->@*;
 
-  push @lines, '';
-  my $length = max(40, map length $_->{file}, $self->results->@*);
+  # filename                           incompatible  pass  todo-fail  fail
+  # ----------------------------------------------------------------------
+  # foo.json                                   xxxx xxxxx       xxxx  xxxx
+  # ----------------------------------------------------------------------
+  # TOTAL                                      xxxx xxxxx       xxxx  xxxx
+  # 1234567890123456789012345678901234567890123456789012345678901234567890
+  #                                          |    |     |          |     |
 
-  push @lines, sprintf('%-'.$length.'s  pass  todo-fail  fail', 'filename');
-  push @lines, '-'x($length + 23);
-  push @lines, map sprintf('%-'.$length.'s % 5d       % 4d  % 4d', $_->@{qw(file pass todo_fail fail)}),
+  push @lines, '';
+
+  my $pad = max(42, map length $_->{file}, $self->results->@*);
+
+  push @lines, sprintf('%-'.($pad-9).'s  incompatible  pass  todo-fail  fail', 'filename');
+  push @lines, '-'x(70-42+$pad);
+  push @lines, map sprintf('%-'.$pad.'s % 4d % 5d       % 4d  % 4d', $_->@{qw(file incompatible pass todo_fail fail)}),
     $self->results->@*;
 
-  my $total = +{ map do { my $type = $_; $type => sum0(map $_->{$type}, $self->results->@*) }, qw(pass todo_fail fail) };
-  push @lines, '-'x($length + 23);
-  push @lines, sprintf('%-'.$length.'s % 5d      % 5d % 5d', 'TOTAL', $total->@{qw(pass todo_fail fail)});
+  my $total = +{ map do { my $type = $_; $type => sum0(map $_->{$type}, $self->results->@*) }, qw(incompatible pass todo_fail fail) };
+  push @lines, '-'x(70-42+$pad);
+  push @lines, sprintf('%-'.($pad-1).'s % 5d % 5d      % 5d % 5d', 'TOTAL', $total->@{qw(incompatible pass todo_fail fail)});
 
   return join("\n", @lines, '');
+}
+
+# given a JSON Schema specification version string (one of ...)
+# and a compatibility string (documented in JSON-Schema-Test-Suite:validation/README.md),
+# returns a boolean indicating whether the version is accomodated by the compatibility string.
+sub compatible ($class, $test_version, $compatibility) {
+  return 1 if not length $compatibility;  # undef and ''
+
+  # 'compatibility' strings use the numeric form of each version
+  $test_version = $specification_versions{$test_version}
+    // die 'no mapping for version ', $test_version;
+
+  my $valid;
+  foreach my $entry (split /,/, $compatibility) {
+    my ($operator, $version) = ($entry =~ /^(|<=|=)(\d+)\z/a);
+
+    $valid = $operator eq '' ? $test_version >= $version
+      : $operator eq '<=' ? $test_version <= $version
+      : $operator eq '=' ? $test_version == $version
+      : die "invalid operator: $operator";
+
+    # disregard entries greater than testing version
+    last if $test_version <= $version;
+  }
+
+  return $valid;
 }
 
 1;
@@ -576,7 +688,7 @@ Test::JSON::Schema::Acceptance - Acceptance testing for JSON-Schema based valida
 
 =head1 VERSION
 
-version 1.041
+version 1.042
 
 =head1 SYNOPSIS
 
@@ -596,7 +708,7 @@ In the JSON::Schema::Modern module, a test could look like the following:
   my $accepter = Test::JSON::Schema::Acceptance->new(specification => 'draft7');
 
   $accepter->acceptance(
-    validate_data => sub ($schema, $input_data) {
+    validate_data => sub ($schema, $input_data, %options) {
       return JSON::Schema::Modern->new($schema)->validate($input_data);
     },
     todo_tests => [ { file => 'dependencies.json' } ],
@@ -682,7 +794,11 @@ C<latest> (alias for C<draft2020-12>)
 
 =item *
 
-C<v1>
+C<v1> (legacy test format only)
+
+=item *
+
+C<proposal> ("unify" test format only)
 
 =back
 
@@ -695,14 +811,19 @@ maps to C<draft3> through C<draft7>.)
 =head2 supported_specifications
 
 The version(s) that the implementation supports; used to skip adding remote resources that reference
-unsupported schema versions (for cross-schema tests). Defaults to C<< [ $self->specification ] >>.
+unsupported schema versions (for cross-schema tests).
+
+Only used for legacy tests (before the "unify" conversion), i.e. data bundled with versions to 1.041
+inclusive.
+
+Defaults to C<< [ $self->specification ] >>.
 
 =head2 test_dir
 
-Instead of specifying a draft specification to test against, which will select the most appropriate
+Instead of specifying a specification version to test against, which will select the most appropriate
 tests, you can pass in the name of a directory of tests to run directly. Files in this directory
 should be F<.json> files following the format described in
-L<https://github.com/json-schema-org/JSON-Schema-Test-Suite/blob/main/README.md>.
+L<https://github.com/json-schema-org/JSON-Schema-Test-Suite/blob/main/validation/README.md>.
 
 =head2 additional_resources
 
@@ -712,6 +833,9 @@ L</test_dir>; otherwise, you need to supply it yourself, if any tests require it
 containing C<< {"$ref": "http://localhost:1234/foo.json/#a/b/c"} >>). If you supply an
 L</add_resource> value to L</acceptance> (see below), this will be done for you.
 
+Only used for legacy tests (before the "unify" conversion), i.e. data bundled with versions to 1.041
+inclusive.
+
 =head2 verbose
 
 Optional. When true, prints version information and the test result table such that it is visible
@@ -720,12 +844,13 @@ during C<make test> or C<prove>.
 =head2 include_optional
 
 Optional. When true, tests in subdirectories (most notably F<optional/> are also included.
+Defaults to false.
 
 =head2 skip_dir
 
 Optional. Pass a string or arrayref consisting of relative path name(s) to indicate directories
 (within the test directory as specified above with L</specification> or L</test_dir>) which will be
-skipped. Note that this is only useful currently with C<< include_optional => 1 >>, as otherwise all
+skipped. Note that this is only useful with C<< include_optional => 1 >>, as otherwise all
 subdirectories would be skipped anyway.
 
 =head2 results
@@ -786,8 +911,12 @@ Available options are:
 
 =head3 validate_data
 
-A subroutine reference, which is passed two arguments: the JSON Schema, and the B<inflated> data
+A subroutine reference, which is passed at least two arguments: the JSON Schema, and the B<inflated> data
 structure to be validated. This is the main entry point to your JSON Schema library being tested.
+Additional options are in the form of a hash, which may convey additional information to your test
+harness. In the new "unify" format, this currently consists of just "tags", an array indicating
+either "format-annotation" or "format-assertion". (See the documentation in the F<share/> directory
+for more information.)
 
 The subroutine can return either one value or two:
 
@@ -804,7 +933,7 @@ Either L</validate_data> or L</validate_json_string> is required.
 
 =head3 validate_json_string
 
-A subroutine reference, which is passed two arguments: the JSON Schema, and the B<JSON string>
+A subroutine reference, which is passed at least two arguments: the JSON Schema, and the B<JSON string>
 containing the data to be validated. This is an alternative to L</validate_data> above, if your
 library only accepts JSON strings.
 
@@ -823,8 +952,8 @@ Exactly one of L</validate_data> or L</validate_json_string> is required.
 
 =head3 add_resource
 
-Optional. A subroutine reference, which will be called at the start of L</acceptance> multiple
-times, with the arguments:
+Optional. A subroutine reference, which may be called one or more times before a test is executed,
+, with the arguments:
 
 =over 4
 
@@ -841,10 +970,6 @@ a data structure containing schema data to be associated with that URI, for use 
 a list of key-value pairs (optional), containing additional options to be passed to the subroutine: keys currently limited to C<specification_version>.
 
 =back
-
-If you do
-not provide this option, you will be responsible for ensuring that those additional resources are
-made available to your implementation for the successful execution of the tests that rely on them.
 
 For more information, see <https://json-schema.org/draft/2020-12/json-schema-core.html#rfc.section.9.1.2>.
 
@@ -919,6 +1044,19 @@ JSON-encodes a data structure in a format suitable for human view, used for prin
 
 Provides access to the object that provides the L</json_prettyprint> method.
 
+=head1 BUNDLED TEST FILES
+
+This distribution bundles test data from a different source, namely
+L<https://github.com/json-schema-org/JSON-Schema-Test-Suite>.
+All copyright and restrictions from that source are preserved; changes to the test data should be
+directed there, rather than to this distribution.
+
+Separate distribution of this test data, or alterations of this distribution's bundled data, is
+strictly prohibited. In particular, packagers for operating system distributions B<MUST NOT> alter
+the bundled data, as downstream users depend on a particular version of the test data and may not
+properly install if this data is altered. Additionally, the F<LICENSE> file that accompanies this
+data B<must not> be altered or removed.
+
 =for stopwords OpenAPI
 
 =head1 GIVING THANKS
@@ -978,6 +1116,6 @@ distribution have specific expectations as to the contents of this test data dep
 If it is desired to use a different dataset at runtime, please refer to the L</test_dir>
 configuration option.
 
-=for Pod::Coverage BUILDARGS BUILD json_decoder METASCHEMA
+=for Pod::Coverage BUILDARGS BUILD json_decoder METASCHEMA compatible
 
 =cut

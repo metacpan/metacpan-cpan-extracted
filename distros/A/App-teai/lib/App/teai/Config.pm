@@ -8,7 +8,7 @@ use POSIX ();
 use App::teai::Err;
 use App::teai::Wire qw(valid_id);
 
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 
 my @AGENTS = qw(claude codex agy muse kimi grok shell);
 my %KEYS = map { $_ => 1 } qw(url user password creds tls_ca);

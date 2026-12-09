@@ -24,9 +24,9 @@ use File::Temp qw(tempdir);
 # refused run costs nothing and touches no database.
 
 my $repository = getcwd();
-my $gate       = File::Spec->catfile( $repository, 'script', 'coverage-gate' );
+my $entry      = File::Spec->catfile( $repository, 't', 'lib', 'Local', 'CoverageGate.pm' );
 
-plan skip_all => "the coverage gate is not present at $gate" if !-f $gate;
+plan skip_all => "the coverage gate is not present at $entry" if !-f $entry;
 
 # Devel::Cover is an optional development tool, not a declared runtime
 # dependency. Without it the gate takes a different and correct path - it
@@ -53,7 +53,7 @@ my $HAS_COVER = eval { require Devel::Cover::DB::IO; 1 } ? 1 : 0;
 my $database = File::Temp::tempdir( CLEANUP => 1 );
 my $scratch  = File::Spec->catdir( $database, 'cover_db' );
 
-# Mirrors _gate_lock_path in the script: a dotfile named after the database and
+# Mirrors _gate_lock_path in the gate: a dotfile named after the database and
 # sitting beside it, so deleting the database cannot delete its own lock.
 my $lock_path = File::Spec->catfile( $database, '.cover_db.lock' );
 
@@ -257,7 +257,15 @@ sub _run_gate {
     # quoting of the gate path is needed. The old qx{} form built the command
     # with quotemeta, which cmd.exe on Windows does not unescape - perl then
     # received the literal doubled-backslash path and refused it with EINVAL.
-    my ( $output, $status ) = capture_merged { system $^X, $gate, @arguments };
+    # The gate is the Local::CoverageGate module under t/lib: the child loads
+    # it and exits with main()'s return, which is the script form's own
+    # process shape carried over - a separate interpreter whose repository is
+    # derived from the module's own location.
+    my $tlib = File::Spec->catdir( $repository, 't', 'lib' );
+    my ( $output, $status ) = capture_merged {
+        system $^X, '-I', $tlib, '-MLocal::CoverageGate', '-e',
+          'exit Local::CoverageGate::main(@ARGV)', '--', @arguments
+    };
 
     return ( defined $output ? $output : '', $status >> 8 );
 }
@@ -308,7 +316,8 @@ this checkout at the time, one of them started by a round and one by hand.
 
 =head1 WHEN TO USE
 
-Run it whenever C<script/coverage-gate> is touched, and in particular whenever the
+Run it whenever the coverage gate (C<Local::CoverageGate> under C<t/lib>) is
+touched, and in particular whenever the
 order of its startup steps changes - the lock must stay after the dry-run return
 and before the database drop. It is part of the ordinary suite and needs no special
 environment.

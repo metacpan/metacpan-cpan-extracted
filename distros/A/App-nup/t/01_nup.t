@@ -36,6 +36,8 @@ BEGIN {
 # The settings of the user are not those of the tests: with NUP_OPTS=-L,
 # every command would have -L and its labels
 delete @ENV{qw(NUP_OPTS NUP_PAGER NUP_PAGE_PAGER NUP_LESSKEY)};
+# nor is the startup file (~/.config/nup/nuprc)
+$ENV{GETOPTEX_NO_USER_SETTINGS} = 'nup';
 
 my $script = File::Spec->rel2abs('script/nup');
 
@@ -235,8 +237,8 @@ subtest 'device and output options' => sub {
 
 subtest 'geometry option' => sub {
     like nup('--geometry'), qr/-Mup .*--geometry .*-- ansicolumn$/, 'no file is needed';
-    like nup('-T a4 --geometry - -w 300'), qr/-T a4 .*--geometry .*-- ansicolumn - -w 300$/,
-        'options for ansicolumn are kept';
+    like nup('-T a4 --geometry - -w 300'), qr/-T a4 .*--geometry -w 300 .*-- ansicolumn -$/,
+        'options after the file are of nup';
     like nup('--geometry date'), qr/-- ansicolumn date$/, 'a command is not run';
     like `$script --geometry 2>&1 </dev/null`, qr/\A\d+ \d+ tty\n\z/, 'size of the terminal';
 };
@@ -297,8 +299,8 @@ subtest 'highlight' => sub {
         like nup_highlight('--highlight=sourcehighlight script/nup'),
             qr/--highlight=sourcehighlight /, '--highlight=sourcehighlight';
         like nup_highlight('script/nup cpanfile -w 100'),
-            qr/-Mup .*--highlight=pandoc .*-- ansicolumn script\/nup cpanfile -w 100$/,
-            'the arguments of ansicolumn are as they were';
+            qr/-Mup .*-w 100 .*--highlight=pandoc .*-- ansicolumn script\/nup cpanfile$/,
+            'the files are given to ansicolumn';
         unlike nup_highlight('--no-highlight script/nup'), qr/highlight/, '--no-highlight';
         like nup_highlight('--no-highlight script/nup'), qr/-- ansicolumn script\/nup$/,
             '--no-highlight leaves the command as it was';
@@ -391,7 +393,19 @@ subtest 'column-opts option' => sub {
     like nup('-L --column-opts --mark LEFT=x -- cpanfile'),
         qr/--mark LEFT_END=.* --mark LEFT=x -- ansicolumn cpanfile$/, 'after the marks of nup';
     unlike nup('--column-opts -L -- cpanfile'), qr/--label NW/, '-L in it is not --lateral of nup';
-    like nup('cpanfile -w 100'), qr/-- ansicolumn cpanfile -w 100$/, 'options after the files as before';
+    like nup('cpanfile -w 100'), qr/-w 100 .*-- ansicolumn cpanfile$/, 'options after the files are for nup';
+};
+
+subtest 'options after the file names' => sub {
+    like nup('cpanfile -L'), qr/-Mup .* -L .*-- ansicolumn cpanfile$/, 'an option after the file';
+    like nup('cpanfile -C 2 script/nup'), qr/-Mup .* -C 2 .*-- ansicolumn cpanfile script\/nup$/,
+        'an option with a value between the files';
+    like nup('cpanfile -L -C 2'), qr/-Mup .* -L -C 2 .*-- ansicolumn cpanfile$/, 'options after the only file';
+    like nup('-C 2 cpanfile -S 60'), qr/-Mup .* -C 2 -S 60 .*-- ansicolumn cpanfile$/, 'before and after';
+    like nup('cpanfile --tabstop 4'), qr/no such option -- --tabstop/, 'an option of ansicolumn is an error';
+    like nup('cpanfile --tabstop 4'), qr/nup: .*--ac/, 'with a word on --ac';
+    like nup('ls -l -C 2'), qr/-- ls -l -C 2$/, 'the arguments of a command are left';
+    like nup('- -L'), qr/-Mup .* -L .*-- ansicolumn -$/, 'after the standard input';
 };
 
 done_testing;

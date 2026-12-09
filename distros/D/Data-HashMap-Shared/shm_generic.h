@@ -78,6 +78,10 @@
 #endif
 
 #define XXH_INLINE_ALL
+#ifndef XXH_FORCE_MEMORY_ACCESS
+/* Use memcpy loads so hashing a native integer is alias-safe. */
+#define XXH_FORCE_MEMORY_ACCESS 0
+#endif
 #include "xxhash.h"
 
 #define SHM_MAGIC       0x53484D31U  /* "SHM1" */
@@ -103,8 +107,8 @@
 #define SHM_ROUTING_SPLIT  1  /* high half, which the slot index ignores */
 
 #define SHM_IS_EXPIRED(h, i, now) \
-    ((h)->expires_at && (h)->expires_at[(i)] && \
-     (now) >= (h)->expires_at[(i)])
+    ((h)->mapping->expires_at && (h)->mapping->expires_at[(i)] && \
+     (now) >= (h)->mapping->expires_at[(i)])
 
 static inline uint32_t shm_now(void) {
     struct timespec ts;
@@ -388,7 +392,10 @@ typedef struct {
 /* Consecutive pids start their slot search a cache line apart. */
 #define SHM_READER_SLOT_STRIDE (64 / sizeof(ShmReaderSlot))
 
-typedef struct ShmHandle_s {
+struct ShmHandle_s;
+typedef struct ShmWrlockMap ShmWrlockMap;
+
+struct ShmMapping {
     ShmHeader *hdr;
     void      *nodes;
     uint8_t   *states;
@@ -399,6 +406,24 @@ typedef struct ShmHandle_s {
     uint32_t  *expires_at;
     ShmReaderSlot *reader_slots;
     uint64_t  *occ;
+    uint64_t map_id;        /* see shm_map_id_of */
+    dev_t    file_dev;      /* the backing file as opened: unlink removes the path */
+    ino_t    file_ino;      /*   only while it still names this file */
+    size_t     mmap_size;
+    uint32_t   max_mask;    /* max_table_cap - 1, for seqlock bounds clamping */
+    int        backing_fd;  /* memfd to close on destroy, else -1 */
+    void     (*rz_resume)(struct ShmHandle_s *h); /* the variant's rz_run */
+    ShmWrlockMap *writers;
+    uint32_t refs;
+    uint32_t fork_gen;
+    uint8_t readonly;
+    uint8_t routing;
+};
+#ifndef SHM_API_H
+typedef struct ShmMapping ShmMapping;
+#endif
+
+typedef struct {
     uint32_t   my_slot_idx;  /* UINT32_MAX if all slots taken (no recovery for this handle) */
     uint32_t   cached_pid;   /* getpid() cached at last slot claim */
     uint32_t   cached_fork_gen; /* shm_fork_gen at last slot claim; a mismatch reclaims */
@@ -415,15 +440,11 @@ typedef struct ShmHandle_s {
     uint32_t reclaim_cap;   /* table_cap the backoff was measured at */
     uint32_t reclaim_sec;   /* shm_now() + 1 of the last flush; nothing expires twice in a second */
     uint32_t lock_depth;    /* RDLOCK_GUARD open on this handle */
-    uint64_t map_id;        /* see shm_map_id_of */
-    dev_t    file_dev;      /* the backing file as opened: unlink removes the path */
-    ino_t    file_ino;      /*   only while it still names this file */
-    int      wrlock_ent;    /* this map's shm_wrlock_maps entry, or SHM_WRLOCK_UNRESOLVED */
+    ShmWrlockMap *wrlock_ent;
+    uint64_t token;
     uint8_t  pending_close; /* DESTROY arrived while lock_depth > 0; free at depth 0 */
     int      readonly;      /* 1 = frozen PROT_READ view: never write the mapping
                                (no rdepth, no clock bit) */
-    size_t     mmap_size;
-    uint32_t   max_mask;    /* max_table_cap - 1, for seqlock bounds clamping */
     uint32_t   iter_pos;
     char      *copy_buf;
     uint32_t   copy_buf_size;
@@ -435,16 +456,6 @@ typedef struct ShmHandle_s {
     uint8_t    flush_freed; /* this handle's partial flushes freed entries this cycle */
     uint32_t   flush_seen;  /* flush_cursor as this handle's last partial flush left it */
     uint32_t   flush_gen;   /*   and the table_gen it was left at */
-    char      *path;
-    int        backing_fd;  /* memfd to close on destroy, else -1 */
-    struct ShmHandle_s **shard_handles; /* non-NULL: a sharded map's dispatcher */
-    uint32_t   num_shards;
-    uint32_t   shard_mask;
-    uint8_t    route_high;     /* shard on the high hash half (see SHM_ROUTING_*) */
-    uint32_t   shard_iter;
-    uint32_t   shard_rr;       /* pop/shift/drain start; apart from shard_iter so a
-                                  drain inside each() skips no shard */
-    void     (*rz_resume)(struct ShmHandle_s *h); /* the variant's rz_run */
     sigset_t   sig_old;        /* the signal mask to restore while sig_held */
     uint8_t    sig_held;       /* signals are blocked until this write lock is released */
     uint64_t   sect_bytes;     /* string bytes hashed, stored, compared or copied out
@@ -453,6 +464,22 @@ typedef struct ShmHandle_s {
     int        sig_seen;       /*   as this write lock found it */
     uint64_t   reclaim_kept;   /* expired slot the last flush kept, table_gen << 32 | slot;
                                   UINT64_MAX if none */
+    uint64_t   deadline_ns;   /* 0 for Perl's unbounded waits */
+    size_t     copy_limit;
+    int        error;
+} ShmMapCtx;
+
+typedef struct ShmHandle_s {
+    ShmMapping *mapping;
+    ShmMapCtx ctx;
+    char      *path;
+    struct ShmHandle_s **shard_handles; /* non-NULL: a sharded map's dispatcher */
+    uint32_t   num_shards;
+    uint32_t   shard_mask;
+    uint8_t    route_high;     /* shard on the high hash half (see SHM_ROUTING_*) */
+    uint32_t   shard_iter;
+    uint32_t   shard_rr;       /* pop/shift/drain start; apart from shard_iter so a
+                                  drain inside each() skips no shard */
 } ShmHandle;
 
 /* ---- Signals held across a long pass ----
@@ -465,38 +492,41 @@ typedef struct ShmHandle_s {
 #define SHM_SIG_CHECK_SLOTS 255u    /* masks: a slot scan checks every 256th slot, */
 #define SHM_SIG_CHECK_ENTRIES 15u   /*   a batch every 16th entry */
 static volatile int shm_sig_none;   /* sig_count of a handle no interpreter watches */
-static __attribute__((noinline, cold)) void shm_sig_block(ShmHandle *h) {
+static int shm_sig_block_async(sigset_t *old) {
     sigset_t all;
     sigfillset(&all);
     sigdelset(&all, SIGSEGV);
     sigdelset(&all, SIGBUS);
     sigdelset(&all, SIGFPE);
     sigdelset(&all, SIGILL);
-    if (pthread_sigmask(SIG_BLOCK, &all, &h->sig_old) == 0) h->sig_held = 1;
+    return pthread_sigmask(SIG_BLOCK, &all, old) == 0;
+}
+static __attribute__((noinline, cold)) void shm_sig_block(ShmHandle *h) {
+    if (shm_sig_block_async(&h->ctx.sig_old)) h->ctx.sig_held = 1;
 }
 static inline void shm_sig_hold(ShmHandle *h, uint32_t work) {
-    if (work >= SHM_SIG_HOLD_MIN && !h->sig_held) shm_sig_block(h);
+    if (work >= SHM_SIG_HOLD_MIN && !h->ctx.sig_held) shm_sig_block(h);
 }
 static inline __attribute__((always_inline)) void shm_sig_check(ShmHandle *h) {
-    if (__builtin_expect(*h->sig_count != h->sig_seen, 0) && !h->sig_held) shm_sig_block(h);
+    if (__builtin_expect(*h->ctx.sig_count != h->ctx.sig_seen, 0) && !h->ctx.sig_held) shm_sig_block(h);
 }
 static inline void shm_sig_check_every(ShmHandle *h, uint32_t done, uint32_t mask) {
     if (!(done & mask)) shm_sig_check(h);
 }
 static inline void shm_sig_hold_bytes(ShmHandle *h, uint32_t bytes) {
-    h->sect_bytes += bytes;
-    if (h->sect_bytes >= SHM_SIG_HOLD_BYTES) shm_sig_hold(h, SHM_SIG_HOLD_MIN);
+    h->ctx.sect_bytes += bytes;
+    if (h->ctx.sect_bytes >= SHM_SIG_HOLD_BYTES) shm_sig_hold(h, SHM_SIG_HOLD_MIN);
 }
 static inline void shm_sig_release(ShmHandle *h) {
-    if (__builtin_expect(h->sig_held, 0)) {
-        h->sig_held = 0;
-        pthread_sigmask(SIG_SETMASK, &h->sig_old, NULL);
+    if (__builtin_expect(h->ctx.sig_held, 0)) {
+        h->ctx.sig_held = 0;
+        pthread_sigmask(SIG_SETMASK, &h->ctx.sig_old, NULL);
     }
 }
 static inline void shm_set_sig_count(ShmHandle *h, volatile int *count) {
-    h->sig_count = count;
+    h->ctx.sig_count = count;
     for (uint32_t i = 0; h->shard_handles && i < h->num_shards; i++)
-        h->shard_handles[i]->sig_count = count;
+        h->shard_handles[i]->ctx.sig_count = count;
 }
 
 typedef struct {
@@ -528,7 +558,9 @@ static inline int shm_grow_buf(char **buf, uint32_t *cap, uint32_t needed) {
 }
 
 static inline int shm_ensure_copy_buf(ShmHandle *h, uint32_t needed) {
-    return shm_grow_buf(&h->copy_buf, &h->copy_buf_size, needed);
+    if (shm_grow_buf(&h->ctx.copy_buf, &h->ctx.copy_buf_size, needed)) return 1;
+    if (h->ctx.deadline_ns) h->ctx.error = ENOMEM;
+    return 0;
 }
 
 static inline int shm_cursor_ensure_copy_buf(ShmCursor *c, uint32_t needed) {
@@ -565,7 +597,7 @@ static inline void shm_rwlock_spin_pause(void) {
 /* kill(pid,0) succeeds for an unreaped zombie.  An unreadable /proc says "not a
  * zombie", never force-recovering a possibly-live holder. */
 static inline int shm_pid_is_zombie(uint32_t pid) {
-    char path[32], buf[256];
+    char path[32], buf[1024];
     snprintf(path, sizeof(path), "/proc/%u/stat", (unsigned)pid);
     int fd = open(path, O_RDONLY | O_CLOEXEC);
     if (fd < 0) return 0;
@@ -573,107 +605,180 @@ static inline int shm_pid_is_zombie(uint32_t pid) {
     close(fd);
     if (n <= 0) return 0;
     buf[n] = '\0';
-    /* "pid (comm) state ..."; comm may contain ')' */
-    char *rp = strrchr(buf, ')');
-    if (!rp || rp + 2 >= buf + n) return 0;
-    return rp[1] == ' ' && rp[2] == 'Z';
+    /* "pid (comm) state ... num_threads"; comm may contain ')' */
+    char *p = strrchr(buf, ')');
+    if (!p || p[1] != ' ' || p[2] != 'Z') return 0;
+    p += 2;
+    for (int field = 3; field < 20; field++) {
+        p = strchr(p, ' ');
+        if (!p) return 0;
+        p++;
+    }
+    char *end;
+    unsigned long threads = strtoul(p, &end, 10);
+    /* A leader that called pthread_exit is a zombie while its other threads run. */
+    return end != p && *end == ' ' && threads <= 1;
 }
 
-/* Per map, write locks this process (any handle or thread) holds or is
- * acquiring: our own pid in its lock word is a recycled ghost only at 0.
- * Entries are never freed (that races an acquirer); a process past
- * SHM_WRLOCK_MAPS maps reads every own-pid lock as held. */
-#define SHM_WRLOCK_MAPS 256
-#define SHM_WRLOCK_NO_ENTRY   (-1)
-#define SHM_WRLOCK_UNRESOLVED (-2)   /* a handle that has not write-locked yet */
-/* Low 32 bits count holds; the generation above lets a repairer see one come and go. */
+/* Each live inode has an entry, shared by all mappings of that inode in this
+ * process. A hold starts before publishing the pid and ends after clearing it. */
+#define SHM_WRLOCK_BUCKETS 256u
 #define SHM_WRLOCK_HOLD ((1ULL << 32) | 1)
-typedef struct { uint64_t id; uint64_t holds; } ShmWrlockMap;
-static ShmWrlockMap shm_wrlock_maps[SHM_WRLOCK_MAPS];
-/* Holds through handles with no entry; non-zero makes every own-pid lock read as held. */
-static uint32_t shm_wrlock_untracked = 0;
-/* An anonymous map (shared only by inheritance) uses its address.  A collision
- * costs recovery on both maps, never correctness. */
+struct ShmWrlockMap {
+    uint64_t id;
+    uint64_t holds;        /* low half: holds, high half: acquisition generation */
+    uint64_t owner_token;
+    dev_t dev;
+    ino_t ino;
+    size_t refs;
+    ShmWrlockMap *next;
+};
+static pthread_mutex_t shm_wrlock_mu = PTHREAD_MUTEX_INITIALIZER;
+static ShmWrlockMap *shm_wrlock_maps[SHM_WRLOCK_BUCKETS];
+static uint64_t shm_wrlock_overflows;
+static uint64_t shm_next_token;
+static uint32_t shm_fork_gen = 1;
+static pthread_once_t shm_atfork_once = PTHREAD_ONCE_INIT;
+
+/* Perl's signal handler can croak, so none may run while the mutex is held. */
+static __thread sigset_t shm_wrlock_sig_old;
+
+static void shm_wrlock_mu_lock(void) {
+    shm_sig_block_async(&shm_wrlock_sig_old);
+    pthread_mutex_lock(&shm_wrlock_mu);
+}
+
+static void shm_wrlock_mu_unlock(void) {
+    pthread_mutex_unlock(&shm_wrlock_mu);
+    pthread_sigmask(SIG_SETMASK, &shm_wrlock_sig_old, NULL);
+}
+
+static void shm_before_fork(void) {
+    shm_wrlock_mu_lock();
+}
+
+static void shm_after_fork_parent(void) {
+    shm_wrlock_mu_unlock();
+}
+
+static void shm_on_fork_child(void) {
+    __atomic_add_fetch(&shm_fork_gen, 1, __ATOMIC_RELAXED);
+    for (size_t i = 0; i < SHM_WRLOCK_BUCKETS; i++) {
+        for (ShmWrlockMap *entry = shm_wrlock_maps[i]; entry; entry = entry->next) {
+            __atomic_store_n(&entry->holds, 0, __ATOMIC_RELAXED);
+            __atomic_store_n(&entry->owner_token, 0, __ATOMIC_RELAXED);
+        }
+    }
+    shm_wrlock_mu_unlock();
+}
+
+static void shm_atfork_init(void) {
+    pthread_atfork(shm_before_fork, shm_after_fork_parent, shm_on_fork_child);
+}
+
+/* A croak must not unwind out of a pthread_once initializer. */
+static int shm_atfork_done;
+static void shm_atfork_ensure(void) {
+    if (__atomic_load_n(&shm_atfork_done, __ATOMIC_ACQUIRE)) return;
+    sigset_t old;
+    int held = shm_sig_block_async(&old);
+    pthread_once(&shm_atfork_once, shm_atfork_init);
+    __atomic_store_n(&shm_atfork_done, 1, __ATOMIC_RELEASE);
+    if (held) pthread_sigmask(SIG_SETMASK, &old, NULL);
+}
+
 static inline uint64_t shm_map_id_of(uint64_t dev, uint64_t ino, const void *base) {
-    uint64_t id = ino ? (dev * 0x9E3779B97F4A7C15ULL) ^ (ino + 0x165667B19E3779F9ULL)
-                      : (uint64_t)(uintptr_t)base;
-    return id ? id : 1;   /* 0 marks a free slot */
+    return ino ? (dev * 0x9E3779B97F4A7C15ULL) ^ (ino + 0x165667B19E3779F9ULL)
+               : (uint64_t)(uintptr_t)base;
 }
 
-static inline int shm_wrlock_entry(uint64_t id) {
-    for (int i = 0; i < SHM_WRLOCK_MAPS; i++) {
-        if (__atomic_load_n(&shm_wrlock_maps[i].id, __ATOMIC_SEQ_CST) == id)
-            return i;
-        uint64_t expected = 0;
-        if (__atomic_compare_exchange_n(&shm_wrlock_maps[i].id, &expected, id, 0,
-                                        __ATOMIC_SEQ_CST, __ATOMIC_RELAXED))
-            return i;
-        if (expected == id) return i;
+static inline size_t shm_wrlock_bucket(uint64_t id) {
+    return (id ^ (id >> 32) ^ (id >> 12)) & (SHM_WRLOCK_BUCKETS - 1);
+}
+
+static ShmWrlockMap *shm_wrlock_ref(uint64_t id, dev_t dev, ino_t ino) {
+    shm_atfork_ensure();
+    shm_wrlock_mu_lock();
+    ShmWrlockMap **bucket = &shm_wrlock_maps[shm_wrlock_bucket(id)];
+    ShmWrlockMap *entry;
+    for (entry = *bucket; entry; entry = entry->next) {
+        if (entry->id == id && entry->dev == dev && entry->ino == ino) break;
     }
-    return SHM_WRLOCK_NO_ENTRY;
-}
-
-/* Resolved at the first write lock or repair, so read-only use spends no entry.
- * A handle is one thread's. */
-static inline int shm_wrlock_ent_of(ShmHandle *h) {
-    if (h->wrlock_ent == SHM_WRLOCK_UNRESOLVED)
-        h->wrlock_ent = shm_wrlock_entry(h->map_id);
-    return h->wrlock_ent;
-}
-
-/* Raise before the lock word can carry our pid and drop after it is clear, or
- * another thread of ours reads our live lock as a ghost. */
-static inline void shm_wrlock_hold(int ent) {
-    if (ent == SHM_WRLOCK_NO_ENTRY)
-        __atomic_add_fetch(&shm_wrlock_untracked, 1, __ATOMIC_SEQ_CST);
-    else
-        __atomic_add_fetch(&shm_wrlock_maps[ent].holds, SHM_WRLOCK_HOLD, __ATOMIC_SEQ_CST);
-}
-
-static inline void shm_wrlock_unhold(int ent) {
-    if (ent == SHM_WRLOCK_NO_ENTRY)
-        __atomic_sub_fetch(&shm_wrlock_untracked, 1, __ATOMIC_SEQ_CST);
-    else
-        __atomic_sub_fetch(&shm_wrlock_maps[ent].holds, 1, __ATOMIC_SEQ_CST);
-}
-
-static inline int shm_wrlock_busy(int ent) {
-    return (uint32_t)__atomic_load_n(&shm_wrlock_maps[ent].holds, __ATOMIC_SEQ_CST) != 0;
-}
-
-/* Without allocating: a map with no entry was never write-locked by us. */
-static inline int shm_wrlock_held_by_id(uint64_t id) {
-    if (__atomic_load_n(&shm_wrlock_untracked, __ATOMIC_SEQ_CST) != 0)
-        return 1;
-    for (int i = 0; i < SHM_WRLOCK_MAPS; i++) {
-        uint64_t slot = __atomic_load_n(&shm_wrlock_maps[i].id, __ATOMIC_SEQ_CST);
-        if (slot == id)
-            return shm_wrlock_busy(i);
-        if (slot == 0) return 0;   /* entries are appended, so a gap ends the search */
+    if (!entry) {
+        entry = (ShmWrlockMap *)calloc(1, sizeof(*entry));
+        if (entry) {
+            entry->id = id;
+            entry->dev = dev;
+            entry->ino = ino;
+            entry->next = *bucket;
+            *bucket = entry;
+        } else {
+            __atomic_add_fetch(&shm_wrlock_overflows, 1, __ATOMIC_RELAXED);
+        }
     }
-    return 0;
+    if (entry) entry->refs++;
+    shm_wrlock_mu_unlock();
+    return entry;
 }
 
-/* Acquiring callers drop their own hold before asking. */
+static void shm_wrlock_unref(ShmWrlockMap *entry) {
+    shm_wrlock_mu_lock();
+    if (--entry->refs == 0) {
+        ShmWrlockMap **slot = &shm_wrlock_maps[shm_wrlock_bucket(entry->id)];
+        while (*slot != entry) slot = &(*slot)->next;
+        *slot = entry->next;
+        free(entry);
+    }
+    shm_wrlock_mu_unlock();
+}
+
+static inline ShmWrlockMap *shm_wrlock_ent_of(ShmHandle *h) {
+    return h->ctx.wrlock_ent = h->mapping->writers;
+}
+
+static inline void shm_wrlock_hold(ShmWrlockMap *entry) {
+    __atomic_add_fetch(&entry->holds, SHM_WRLOCK_HOLD, __ATOMIC_SEQ_CST);
+}
+
+static inline void shm_wrlock_unhold(ShmWrlockMap *entry) {
+    __atomic_sub_fetch(&entry->holds, 1, __ATOMIC_SEQ_CST);
+}
+
+static inline int shm_wrlock_busy(const ShmWrlockMap *entry) {
+    return (uint32_t)__atomic_load_n(&entry->holds, __ATOMIC_SEQ_CST) != 0;
+}
+
+/* Header validation may run before we have a mapping. A hash collision here
+ * only prevents early rejection while a different inode has a writer. */
+static int shm_wrlock_held_by_id(uint64_t id) {
+    int held = 0;
+    shm_atfork_ensure();
+    shm_wrlock_mu_lock();
+    for (ShmWrlockMap *entry = shm_wrlock_maps[shm_wrlock_bucket(id)]; entry; entry = entry->next) {
+        if (entry->id == id && shm_wrlock_busy(entry)) { held = 1; break; }
+    }
+    shm_wrlock_mu_unlock();
+    return held;
+}
+
 static inline int shm_wrlock_ours(const ShmHandle *h) {
-    int ent = h->wrlock_ent;
-    if (ent == SHM_WRLOCK_UNRESOLVED) return shm_wrlock_held_by_id(h->map_id);
-    if (__atomic_load_n(&shm_wrlock_untracked, __ATOMIC_SEQ_CST) != 0) return 1;
-    if (ent == SHM_WRLOCK_NO_ENTRY) return 1;
-    return shm_wrlock_busy(ent);
+    return shm_wrlock_busy(h->mapping->writers);
 }
 
-/* Repairer's token, holds 0 -> 1: no thread of ours held or was acquiring the
- * map, and other repairers are barred.  Acquirers are not: while holds still
- * equal *claimed, none has started since. */
-static inline int shm_wrlock_claim_idle(int ent, uint64_t *claimed) {
-    uint64_t v;
-    if (ent == SHM_WRLOCK_NO_ENTRY) return 0;
-    if (__atomic_load_n(&shm_wrlock_untracked, __ATOMIC_SEQ_CST) != 0) return 0;
-    v = __atomic_load_n(&shm_wrlock_maps[ent].holds, __ATOMIC_SEQ_CST);
+static inline uint64_t shm_token_new(void) {
+    return __atomic_add_fetch(&shm_next_token, 1, __ATOMIC_RELAXED);
+}
+
+static inline int shm_wrlock_owned(const ShmHandle *h) {
+    return __atomic_load_n(&h->mapping->writers->owner_token, __ATOMIC_ACQUIRE) == h->ctx.token;
+}
+
+/* A repairer claims the idle count. Acquirers can still move the generation. */
+static inline int shm_wrlock_claim_idle(ShmWrlockMap *entry, uint64_t *claimed) {
+    uint64_t v = __atomic_load_n(&entry->holds, __ATOMIC_SEQ_CST);
     if ((uint32_t)v != 0) return 0;
     *claimed = v + 1;
-    return __atomic_compare_exchange_n(&shm_wrlock_maps[ent].holds, &v, v + 1, 0,
+    return __atomic_compare_exchange_n(&entry->holds, &v, v + 1, 0,
                                        __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
 }
 
@@ -687,7 +792,7 @@ static inline int shm_pid_alive(uint32_t pid) {
 /* Our own pid in a lock word is a dead writer's, recycled to us, unless a
  * thread of ours holds this map. */
 static inline int shm_holder_blocks_us(const ShmHandle *h, uint32_t pid) {
-    if (pid == h->cached_pid && !shm_wrlock_ours(h))
+    if (pid == h->ctx.cached_pid && !shm_wrlock_ours(h))
         return 0;
     return shm_pid_alive(pid);
 }
@@ -700,9 +805,9 @@ static inline void shm_seqlock_write_end(uint32_t *seq);
 /* Force-recover a stale write lock left by a dead process: CAS to our own pid,
  * so a later recoverer can re-recover if we crash mid-repair. */
 static inline void shm_recover_stale_lock(ShmHandle *h, uint32_t observed_wlock) {
-    ShmHeader *hdr = h->hdr;
+    ShmHeader *hdr = h->mapping->hdr;
     uint32_t mypid = SHM_RWLOCK_WR((uint32_t)getpid());
-    int ent = shm_wrlock_ent_of(h);
+    ShmWrlockMap *ent = shm_wrlock_ent_of(h);
     if (observed_wlock == mypid) {
         /* Own-pid ghost: the CAS below succeeds for every thread of ours, so the
          * map's holds arbitrate instead. */
@@ -712,7 +817,7 @@ static inline void shm_recover_stale_lock(ShmHandle *h, uint32_t observed_wlock)
         /* A hold since the claim moves the generation even if the word looks
          * unchanged; the word is read first, so a hold that wrote it is seen. */
         if (__atomic_load_n(&hdr->wlock, __ATOMIC_SEQ_CST) != mypid ||
-            __atomic_load_n(&shm_wrlock_maps[ent].holds, __ATOMIC_SEQ_CST) != claimed) {
+            __atomic_load_n(&ent->holds, __ATOMIC_SEQ_CST) != claimed) {
             shm_wrlock_unhold(ent);
             return;
         }
@@ -726,21 +831,23 @@ static inline void shm_recover_stale_lock(ShmHandle *h, uint32_t observed_wlock)
         shm_wrlock_unhold(ent);
         return;
     }
-    h->sig_seen = *h->sig_count;
+    __atomic_store_n(&ent->owner_token, h->ctx.token, __ATOMIC_RELEASE);
+    h->ctx.sig_seen = *h->ctx.sig_count;
     shm_sig_hold(h, hdr->table_cap);
     /* Even out the dead writer's seq first so readers proceed: the repair below
      * touches nothing lock-free readers read.  A resize does: finish it, seq odd. */
     uint32_t seq = __atomic_load_n(&hdr->seq, __ATOMIC_RELAXED);
-    if (__atomic_load_n(&hdr->rz_phase, __ATOMIC_ACQUIRE) != SHM_RZ_NONE && h->rz_resume) {
+    if (__atomic_load_n(&hdr->rz_phase, __ATOMIC_ACQUIRE) != SHM_RZ_NONE && h->mapping->rz_resume) {
         if (!(seq & 1))
             shm_seqlock_write_begin(&hdr->seq);
-        h->rz_resume(h);
+        h->mapping->rz_resume(h);
         shm_seqlock_write_end(&hdr->seq);
     } else if (seq & 1)
         __atomic_store_n(&hdr->seq, seq + 1, __ATOMIC_RELEASE);
     shm_lru_rebuild_if_corrupt(h);
     shm_recount_counters(h);
     __atomic_add_fetch(&hdr->stat_recoveries, 1, __ATOMIC_RELAXED);
+    __atomic_store_n(&ent->owner_token, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&hdr->wlock, 0, __ATOMIC_RELEASE);
     shm_wrlock_unhold(ent);   /* after the word is 0, never before */
     if (__atomic_load_n(&hdr->rwait, __ATOMIC_RELAXED) > 0)
@@ -752,85 +859,106 @@ static const struct timespec shm_lock_timeout = { SHM_LOCK_TIMEOUT_SEC, 0 };
 /* A draining writer waits this long before probing the readers still holding. */
 static const struct timespec shm_drain_probe_after = { 0, 20 * 1000 * 1000 };
 
-/* Bumped in the atfork child so a handle detects a fork without getpid(). */
-static uint32_t shm_fork_gen = 1;
-static pthread_once_t shm_atfork_once = PTHREAD_ONCE_INIT;
-static void shm_on_fork_child(void) {
-    __atomic_add_fetch(&shm_fork_gen, 1, __ATOMIC_RELAXED);
-    /* The child holds no write lock: every published hold is a parent thread's. */
-    __atomic_store_n(&shm_wrlock_untracked, 0, __ATOMIC_RELAXED);
-    for (int i = 0; i < SHM_WRLOCK_MAPS; i++)
-        __atomic_store_n(&shm_wrlock_maps[i].holds, 0, __ATOMIC_RELAXED);
+#define SHM_NSEC 1000000000ULL
+static inline uint64_t shm_monotonic_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * SHM_NSEC + (uint64_t)ts.tv_nsec;
 }
-static void shm_atfork_init(void) {
-    pthread_atfork(NULL, NULL, shm_on_fork_child);
+
+static inline int shm_wait_expired(ShmHandle *h) {
+    if (!h->ctx.deadline_ns || shm_monotonic_ns() < h->ctx.deadline_ns) return 0;
+    h->ctx.error = ETIMEDOUT;
+    return 1;
+}
+
+static inline long shm_futex_wait(ShmHandle *h, uint32_t *word, uint32_t value,
+                                  const struct timespec *pause) {
+    struct timespec limited;
+    if (h->ctx.deadline_ns) {
+        uint64_t now = shm_monotonic_ns();
+        uint64_t left = now < h->ctx.deadline_ns ? h->ctx.deadline_ns - now : 0;
+        if (left < (uint64_t)pause->tv_sec * SHM_NSEC + (uint64_t)pause->tv_nsec) {
+            limited.tv_sec = left / SHM_NSEC;
+            limited.tv_nsec = left % SHM_NSEC;
+            pause = &limited;
+        }
+    }
+    return syscall(SYS_futex, word, FUTEX_WAIT, value, pause, NULL, 0);
 }
 
 /* SEQ_CST: the bit is set before the slot's rdepth can go non-zero, so a
  * writer's bitmap scan never misses a committed reader. */
 static inline void shm_occ_set(ShmHandle *h, uint32_t s) {
-    __atomic_fetch_or(&h->occ[s >> 6], (uint64_t)1 << (s & 63), __ATOMIC_SEQ_CST);
+    __atomic_fetch_or(&h->mapping->occ[s >> 6], (uint64_t)1 << (s & 63), __ATOMIC_SEQ_CST);
 }
 static inline void shm_occ_clear(ShmHandle *h, uint32_t s) {
-    __atomic_fetch_and(&h->occ[s >> 6], ~((uint64_t)1 << (s & 63)), __ATOMIC_SEQ_CST);
+    __atomic_fetch_and(&h->mapping->occ[s >> 6], ~((uint64_t)1 << (s & 63)), __ATOMIC_SEQ_CST);
 }
 
 /* Locks between a slotless handle's rescans for a free slot. */
 #define SHM_SLOTLESS_RETRY_EVERY 256u
 static inline void shm_claim_reader_slot(ShmHandle *h) {
     uint32_t cur_gen = __atomic_load_n(&shm_fork_gen, __ATOMIC_RELAXED);
-    if (__builtin_expect(cur_gen == h->cached_fork_gen && h->my_slot_idx != UINT32_MAX, 1))
+    if (__builtin_expect(cur_gen == h->ctx.cached_fork_gen && h->ctx.my_slot_idx != UINT32_MAX, 1))
         return;
     /* A fork always rescans: the child owns none of the parent's slots. */
-    if (h->my_slot_idx == UINT32_MAX && cur_gen == h->cached_fork_gen
-            && h->slotless_retry_in) {
-        h->slotless_retry_in--;
+    if (!h->ctx.deadline_ns && h->ctx.my_slot_idx == UINT32_MAX && cur_gen == h->ctx.cached_fork_gen
+            && h->ctx.slotless_retry_in) {
+        h->ctx.slotless_retry_in--;
         return;
     }
-    pthread_once(&shm_atfork_once, shm_atfork_init);
+    shm_atfork_ensure();
     /* Re-read after pthread_once: shm_on_fork_child may have bumped it. */
     cur_gen = __atomic_load_n(&shm_fork_gen, __ATOMIC_RELAXED);
     uint32_t now_pid = (uint32_t)getpid();
-    h->cached_pid = now_pid;
-    if (cur_gen != h->cached_fork_gen) h->slotless_held = 0;
-    h->cached_fork_gen = cur_gen;
-    h->my_slot_idx = UINT32_MAX;
+    h->ctx.cached_pid = now_pid;
+    if (cur_gen != h->ctx.cached_fork_gen) h->ctx.slotless_held = 0;
+    h->ctx.cached_fork_gen = cur_gen;
+    h->ctx.my_slot_idx = UINT32_MAX;
     uint32_t start = (uint32_t)(now_pid * SHM_READER_SLOT_STRIDE % SHM_READER_SLOTS);
     for (uint32_t i = 0; i < SHM_READER_SLOTS; i++) {
         uint32_t s = (start + i) % SHM_READER_SLOTS;
         uint32_t expected = 0;
-        if (__atomic_compare_exchange_n(&h->reader_slots[s].pid,
+        if (__atomic_compare_exchange_n(&h->mapping->reader_slots[s].pid,
                 &expected, now_pid, 0,
                 __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) {
             /* A drained dead predecessor may have left rdepth set. */
-            __atomic_store_n(&h->reader_slots[s].rdepth, 0, __ATOMIC_RELAXED);
+            __atomic_store_n(&h->mapping->reader_slots[s].rdepth, 0, __ATOMIC_RELAXED);
             shm_occ_set(h, s);
-            h->my_slot_idx = s;
+            h->ctx.my_slot_idx = s;
             return;
         }
     }
     /* Pass 2: no free slot, so reclaim one whose owner is dead.  Safe even at
      * rdepth>0: a writer scan ignores rdepth when pid==0. */
     for (uint32_t i = 0; i < SHM_READER_SLOTS; i++) {
-        uint32_t dpid = __atomic_load_n(&h->reader_slots[i].pid, __ATOMIC_ACQUIRE);
+        uint32_t dpid = __atomic_load_n(&h->mapping->reader_slots[i].pid, __ATOMIC_ACQUIRE);
         /* kill() alone, as in shm_occ_sweep: a zombie's slot frees once reaped. */
         if (dpid == 0 || dpid == now_pid || kill((pid_t)dpid, 0) == 0 || errno != ESRCH) continue;
         uint32_t expected = dpid;
-        if (__atomic_compare_exchange_n(&h->reader_slots[i].pid, &expected, now_pid, 0,
+        if (__atomic_compare_exchange_n(&h->mapping->reader_slots[i].pid, &expected, now_pid, 0,
                 __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) {
-            __atomic_store_n(&h->reader_slots[i].rdepth, 0, __ATOMIC_RELAXED);
+            __atomic_store_n(&h->mapping->reader_slots[i].rdepth, 0, __ATOMIC_RELAXED);
             shm_occ_set(h, i);
-            h->my_slot_idx = i;
+            h->ctx.my_slot_idx = i;
             return;
         }
     }
     /* Slotless: the lock still works, but this reader's death is not recoverable. */
-    h->slotless_retry_in = SHM_SLOTLESS_RETRY_EVERY;
+    h->ctx.slotless_retry_in = SHM_SLOTLESS_RETRY_EVERY;
+}
+
+static inline int shm_prepare_reader_slot(ShmHandle *h) {
+    shm_claim_reader_slot(h);
+    if (!h->ctx.deadline_ns || h->ctx.my_slot_idx != UINT32_MAX) return 1;
+    h->ctx.error = EAGAIN;
+    return 0;
 }
 
 /* Dead readers need nothing here: the draining writer clears them. */
 static inline void shm_recover_after_timeout(ShmHandle *h) {
-    ShmHeader *hdr = h->hdr;
+    ShmHeader *hdr = h->mapping->hdr;
     /* ACQUIRE at every load feeding shm_holder_blocks_us: it pairs with the
      * holder's CAS, so a thread of ours that sees our pid also sees the hold. */
     uint32_t val = __atomic_load_n(&hdr->wlock, __ATOMIC_ACQUIRE);
@@ -843,29 +971,29 @@ static inline void shm_recover_after_timeout(ShmHandle *h) {
 
 /* rwait may over-count (a waiter killed while parked), never under-count. */
 static inline void shm_park(ShmHandle *h) {
-    __atomic_add_fetch(&h->hdr->rwait, 1, __ATOMIC_RELAXED);
+    __atomic_add_fetch(&h->mapping->hdr->rwait, 1, __ATOMIC_RELAXED);
 }
 static inline void shm_unpark(ShmHandle *h) {
-    __atomic_sub_fetch(&h->hdr->rwait, 1, __ATOMIC_RELAXED);
+    __atomic_sub_fetch(&h->mapping->hdr->rwait, 1, __ATOMIC_RELAXED);
 }
 
 /* SEQ_CST: Dekker pairs with the writer's wlock CAS and rdepth scan (inc() with
  * rdlock's re-check, dec() with shm_reader_wake_drain's load).  dec() peels
  * slotless first, so a slot claimed mid-hold cannot take the decrement. */
 static inline void shm_rdepth_inc(ShmHandle *h) {
-    if (h->my_slot_idx != UINT32_MAX) {
-        __atomic_add_fetch(&h->reader_slots[h->my_slot_idx].rdepth, 1, __ATOMIC_SEQ_CST);
+    if (h->ctx.my_slot_idx != UINT32_MAX) {
+        __atomic_add_fetch(&h->mapping->reader_slots[h->ctx.my_slot_idx].rdepth, 1, __ATOMIC_SEQ_CST);
     } else {
-        __atomic_add_fetch(&h->hdr->slotless_rdepth, 1, __ATOMIC_SEQ_CST);
-        h->slotless_held++;
+        __atomic_add_fetch(&h->mapping->hdr->slotless_rdepth, 1, __ATOMIC_SEQ_CST);
+        h->ctx.slotless_held++;
     }
 }
 static inline void shm_rdepth_dec(ShmHandle *h) {
-    if (h->slotless_held > 0) {
-        h->slotless_held--;
-        __atomic_sub_fetch(&h->hdr->slotless_rdepth, 1, __ATOMIC_SEQ_CST);
-    } else if (h->my_slot_idx != UINT32_MAX) {
-        uint32_t *rdepth = &h->reader_slots[h->my_slot_idx].rdepth;
+    if (h->ctx.slotless_held > 0) {
+        h->ctx.slotless_held--;
+        __atomic_sub_fetch(&h->mapping->hdr->slotless_rdepth, 1, __ATOMIC_SEQ_CST);
+    } else if (h->ctx.my_slot_idx != UINT32_MAX) {
+        uint32_t *rdepth = &h->mapping->reader_slots[h->ctx.my_slot_idx].rdepth;
         /* Below zero: shm_rdlock_drop_unwound took this lock back from under
          * its section, beneath a signal handler that interrupted it. */
         if (__atomic_sub_fetch(rdepth, 1, __ATOMIC_SEQ_CST) == UINT32_MAX)
@@ -874,37 +1002,38 @@ static inline void shm_rdepth_dec(ShmHandle *h) {
 }
 
 static inline void shm_reader_wake_drain(ShmHandle *h) {
-    if (__atomic_load_n(&h->hdr->wlock, __ATOMIC_SEQ_CST) != 0) {
-        __atomic_add_fetch(&h->hdr->drain_seq, 1, __ATOMIC_RELEASE);
-        syscall(SYS_futex, &h->hdr->drain_seq, FUTEX_WAKE, 1, NULL, NULL, 0);
+    if (__atomic_load_n(&h->mapping->hdr->wlock, __ATOMIC_SEQ_CST) != 0) {
+        __atomic_add_fetch(&h->mapping->hdr->drain_seq, 1, __ATOMIC_RELEASE);
+        syscall(SYS_futex, &h->mapping->hdr->drain_seq, FUTEX_WAKE, 1, NULL, NULL, 0);
     }
 }
 
 /* The read locks this handle holds: its slot is its own. */
 static inline uint32_t shm_rd_held(const ShmHandle *h) {
-    return h->slotless_held + (h->my_slot_idx == UINT32_MAX ? 0 :
-        __atomic_load_n(&h->reader_slots[h->my_slot_idx].rdepth, __ATOMIC_RELAXED));
+    return h->ctx.slotless_held + (h->ctx.my_slot_idx == UINT32_MAX ? 0 :
+        __atomic_load_n(&h->mapping->reader_slots[h->ctx.my_slot_idx].rdepth, __ATOMIC_RELAXED));
 }
 
 /* At a lock call a handle's read locks are its open guards' (lock_depth); any
  * more were left by a call croaked out of its section. */
 static inline void shm_rdlock_drop_unwound(ShmHandle *h) {
-    if (__builtin_expect(shm_rd_held(h) <= h->lock_depth, 1)) return;
-    while (shm_rd_held(h) > h->lock_depth) shm_rdepth_dec(h);
+    if (__builtin_expect(shm_rd_held(h) <= h->ctx.lock_depth, 1)) return;
+    while (shm_rd_held(h) > h->ctx.lock_depth) shm_rdepth_dec(h);
     shm_reader_wake_drain(h);
 }
 
-static inline void shm_rwlock_rdlock(ShmHandle *h) {
+static inline int shm_rwlock_rdlock(ShmHandle *h) {
     /* Frozen: no writer exists, and PROT_READ would fault on the rdepth publish. */
-    if (h->readonly) return;
-    shm_claim_reader_slot(h);
-    ShmHeader *hdr = h->hdr;
+    if (h->ctx.readonly) return 1;
+    if (!shm_prepare_reader_slot(h)) return 0;
+    ShmHeader *hdr = h->mapping->hdr;
     for (int spin = 0; ; spin++) {
+        if (spin <= 1 && shm_wait_expired(h)) return 0;
         uint32_t cur = __atomic_load_n(&hdr->wlock, __ATOMIC_ACQUIRE);
         if (cur == 0) {
             shm_rdepth_inc(h);
             if (__atomic_load_n(&hdr->wlock, __ATOMIC_SEQ_CST) == 0)
-                return;
+                return 1;
             /* A writer arrived meanwhile: yield (write-preferring). */
             shm_rdepth_dec(h);
             shm_reader_wake_drain(h);
@@ -926,10 +1055,10 @@ static inline void shm_rwlock_rdlock(ShmHandle *h) {
         shm_park(h);
         cur = __atomic_load_n(&hdr->wlock, __ATOMIC_RELAXED);
         if (cur != 0) {
-            long rc = syscall(SYS_futex, &hdr->wlock, FUTEX_WAIT, cur,
-                              &shm_lock_timeout, NULL, 0);
+            long rc = shm_futex_wait(h, &hdr->wlock, cur, &shm_lock_timeout);
             if (rc == -1 && errno == ETIMEDOUT) {
                 shm_unpark(h);
+                if (shm_wait_expired(h)) return 0;
                 shm_recover_after_timeout(h);
                 spin = 0;
                 continue;
@@ -941,7 +1070,7 @@ static inline void shm_rwlock_rdlock(ShmHandle *h) {
 }
 
 static inline void shm_rwlock_rdunlock(ShmHandle *h) {
-    if (h->readonly) return;
+    if (h->ctx.readonly) return;
     shm_rdepth_dec(h);
     shm_reader_wake_drain(h);
 }
@@ -951,44 +1080,49 @@ static inline void shm_rwlock_rdunlock(ShmHandle *h) {
 #define SHM_OCC_SWEEP_EVERY 1024u
 static inline void shm_occ_sweep(ShmHandle *h) {
     for (uint32_t w = 0; w < SHM_OCC_WORDS; w++) {
-        uint64_t word = __atomic_load_n(&h->occ[w], __ATOMIC_SEQ_CST);
+        uint64_t word = __atomic_load_n(&h->mapping->occ[w], __ATOMIC_SEQ_CST);
         while (word) {
             uint32_t i = (w << 6) + (uint32_t)__builtin_ctzll(word);
             word &= word - 1;
-            uint32_t pid = __atomic_load_n(&h->reader_slots[i].pid, __ATOMIC_ACQUIRE);
+            uint32_t pid = __atomic_load_n(&h->mapping->reader_slots[i].pid, __ATOMIC_ACQUIRE);
             /* Pid before rdepth: a reader killed mid-lock is drained to pid 0
              * with rdepth left set. */
             if (pid != 0) {
-                if (__atomic_load_n(&h->reader_slots[i].rdepth, __ATOMIC_SEQ_CST) != 0) continue;
+                if (__atomic_load_n(&h->mapping->reader_slots[i].rdepth, __ATOMIC_SEQ_CST) != 0) continue;
                 /* kill() alone: a zombie's idle slot frees once reaped. */
-                if (pid == h->cached_pid || kill((pid_t)pid, 0) == 0 || errno != ESRCH) continue;
+                if (pid == h->ctx.cached_pid || kill((pid_t)pid, 0) == 0 || errno != ESRCH) continue;
                 uint32_t ep = pid;
-                if (!__atomic_compare_exchange_n(&h->reader_slots[i].pid, &ep, 0,
+                if (!__atomic_compare_exchange_n(&h->mapping->reader_slots[i].pid, &ep, 0,
                         0, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED))
                     continue;
             }
             shm_occ_clear(h, i);
-            if (__atomic_load_n(&h->reader_slots[i].pid, __ATOMIC_SEQ_CST) != 0)
+            if (__atomic_load_n(&h->mapping->reader_slots[i].pid, __ATOMIC_SEQ_CST) != 0)
                 shm_occ_set(h, i);
         }
     }
 }
 
-static inline void shm_rwlock_wrlock(ShmHandle *h) {
+static inline void shm_rwlock_wrunlock(ShmHandle *h);
+
+static inline int shm_rwlock_wrlock(ShmHandle *h) {
     /* No Perl API: xt/slotless_reader_recovery.t compiles this with plain cc.
      * A frozen handle never arrives: every mutator croaks before locking. */
-    shm_claim_reader_slot(h);  /* refresh cached_pid across fork */
-    ShmHeader *hdr = h->hdr;
+    if (!shm_prepare_reader_slot(h)) return 0;
+    ShmHeader *hdr = h->mapping->hdr;
     /* The owner pid is in the lock word: no crash window between taking and owning. */
-    uint32_t mypid = SHM_RWLOCK_WR(h->cached_pid);
-    int ent = shm_wrlock_ent_of(h);
+    uint32_t mypid = SHM_RWLOCK_WR(h->ctx.cached_pid);
+    ShmWrlockMap *ent = shm_wrlock_ent_of(h);
     /* Phase 1: exclude other writers. */
     for (int spin = 0; ; spin++) {
+        if (spin <= 1 && shm_wait_expired(h)) return 0;
         uint32_t expected = 0;
         shm_wrlock_hold(ent);
         if (__atomic_compare_exchange_n(&hdr->wlock, &expected, mypid,
-                0, __ATOMIC_SEQ_CST, __ATOMIC_ACQUIRE))
+                0, __ATOMIC_SEQ_CST, __ATOMIC_ACQUIRE)) {
+            __atomic_store_n(&ent->owner_token, h->ctx.token, __ATOMIC_RELEASE);
             break;
+        }
         shm_wrlock_unhold(ent);   /* before the test below, which asks about others */
         shm_rdlock_drop_unwound(h);   /* the holder may be draining a read lock we left */
         if (__builtin_expect(spin < SHM_RWLOCK_SPIN_LIMIT, 1)) {
@@ -1006,10 +1140,10 @@ static inline void shm_rwlock_wrlock(ShmHandle *h) {
         shm_park(h);
         uint32_t cur = __atomic_load_n(&hdr->wlock, __ATOMIC_RELAXED);
         if (cur != 0) {
-            long rc = syscall(SYS_futex, &hdr->wlock, FUTEX_WAIT, cur,
-                              &shm_lock_timeout, NULL, 0);
+            long rc = shm_futex_wait(h, &hdr->wlock, cur, &shm_lock_timeout);
             if (rc == -1 && errno == ETIMEDOUT) {
                 shm_unpark(h);
+                if (shm_wait_expired(h)) return 0;
                 shm_recover_after_timeout(h);
                 spin = 0;
                 continue;
@@ -1025,18 +1159,18 @@ static inline void shm_rwlock_wrlock(ShmHandle *h) {
         uint32_t v = __atomic_load_n(&hdr->drain_seq, __ATOMIC_ACQUIRE);
         int busy = 0;
         for (uint32_t w = 0; w < SHM_OCC_WORDS; w++) {
-            uint64_t word = __atomic_load_n(&h->occ[w], __ATOMIC_SEQ_CST);
+            uint64_t word = __atomic_load_n(&h->mapping->occ[w], __ATOMIC_SEQ_CST);
             while (word) {
                 uint32_t i = (w << 6) + (uint32_t)__builtin_ctzll(word);
                 word &= word - 1;
-                uint32_t rd = __atomic_load_n(&h->reader_slots[i].rdepth, __ATOMIC_SEQ_CST);
+                uint32_t rd = __atomic_load_n(&h->mapping->reader_slots[i].rdepth, __ATOMIC_SEQ_CST);
                 if (rd == 0) continue;
-                uint32_t pid = __atomic_load_n(&h->reader_slots[i].pid, __ATOMIC_ACQUIRE);
+                uint32_t pid = __atomic_load_n(&h->mapping->reader_slots[i].pid, __ATOMIC_ACQUIRE);
                 if (pid == 0) continue;                     /* stale rdepth on a freed slot */
                 if (probe && !shm_pid_alive(pid)) {
                     /* Dead reader: drop its pid; leave the occ bit, not to race a claimant. */
                     uint32_t ep = pid;
-                    __atomic_compare_exchange_n(&h->reader_slots[i].pid, &ep, 0,
+                    __atomic_compare_exchange_n(&h->mapping->reader_slots[i].pid, &ep, 0,
                             0, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED);
                     continue;
                 }
@@ -1047,31 +1181,45 @@ static inline void shm_rwlock_wrlock(ShmHandle *h) {
         if (__atomic_load_n(&hdr->slotless_rdepth, __ATOMIC_SEQ_CST) != 0)
             busy = 1;
         if (!busy) {
-            if (h->occ_sweep_in-- == 0) { h->occ_sweep_in = SHM_OCC_SWEEP_EVERY; shm_occ_sweep(h); }
-            h->sect_bytes = 0;
-            h->sig_seen = *h->sig_count;
-            return;
+            if (h->ctx.occ_sweep_in-- == 0) { h->ctx.occ_sweep_in = SHM_OCC_SWEEP_EVERY; shm_occ_sweep(h); }
+            h->ctx.sect_bytes = 0;
+            h->ctx.sig_seen = *h->ctx.sig_count;
+            return 1;
+        }
+        if (shm_wait_expired(h)) {
+            shm_rwlock_wrunlock(h);
+            return 0;
         }
         /* One may be ours, left by a croaked call; dropping it ends the wait at once. */
         shm_rdlock_drop_unwound(h);
         /* Probe liveness after the first timeout, or EINTR: signals restarting
          * the relative wait would otherwise postpone it forever. */
-        if (syscall(SYS_futex, &hdr->drain_seq, FUTEX_WAIT, v,
-                    probe ? &shm_lock_timeout : &shm_drain_probe_after, NULL, 0) == -1 &&
+        if (shm_futex_wait(h, &hdr->drain_seq, v,
+                    probe ? &shm_lock_timeout : &shm_drain_probe_after) == -1 &&
             (errno == ETIMEDOUT || errno == EINTR))
             probe = 1;
     }
 }
 
 static inline void shm_rwlock_wrunlock(ShmHandle *h) {
-    ShmHeader *hdr = h->hdr;
+    ShmHeader *hdr = h->mapping->hdr;
+    __atomic_store_n(&h->ctx.wrlock_ent->owner_token, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&hdr->wlock, 0, __ATOMIC_RELEASE);
-    shm_wrlock_unhold(h->wrlock_ent);   /* after the word is 0, never before */
+    shm_wrlock_unhold(h->ctx.wrlock_ent);   /* after the word is 0, never before */
     /* Never reset rwait when a wake finds nobody: a waiter between its rwait++
      * and FUTEX_WAIT would then sleep to its timeout, as no unlock wakes it. */
     if (__atomic_load_n(&hdr->rwait, __ATOMIC_RELAXED) > 0)
         syscall(SYS_futex, &hdr->wlock, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
     shm_sig_release(h);
+}
+
+static inline int shm_write_allowed(ShmHandle *h, int exclusive) {
+    if (!h->ctx.deadline_ns || !__atomic_load_n(&h->mapping->hdr->sealed, __ATOMIC_ACQUIRE))
+        return 1;
+    if (exclusive) shm_rwlock_wrunlock(h);
+    else shm_rwlock_rdunlock(h);
+    h->ctx.error = EROFS;
+    return 0;
 }
 
 /* ---- Seqlock (lock-free readers) ---- */
@@ -1081,8 +1229,16 @@ static inline void shm_rwlock_wrunlock(ShmHandle *h) {
 /* A value this long that tore once is re-read under the read lock at once. */
 #define SHM_READ_TORN_BIG (64u * 1024)
 
+/* A read-only view cannot finish a dead writer's update: Perl reads it stale.
+ * False if seq moved since s was sampled, so the writer was alive after all. */
+static inline int shm_seq_stuck(ShmHandle *h, uint32_t s) {
+    if (__atomic_load_n(&h->mapping->hdr->seq, __ATOMIC_ACQUIRE) != s) return 0;
+    if (h->ctx.deadline_ns) h->ctx.error = EILSEQ;
+    return 1;
+}
+
 static inline uint32_t shm_seqlock_read_begin(ShmHandle *h) {
-    ShmHeader *hdr = h->hdr;
+    ShmHeader *hdr = h->mapping->hdr;
     int spin = 0, budget = 100000;
     for (;;) {
         uint32_t s = __atomic_load_n(&hdr->seq, __ATOMIC_ACQUIRE);
@@ -1101,15 +1257,19 @@ static inline uint32_t shm_seqlock_read_begin(ShmHandle *h) {
             if (pid == 0
                 || (pid == (uint32_t)getpid() && !shm_wrlock_ours(h))
                 || !shm_pid_alive(pid)) {
-                /* A PROT_READ view cannot recover: return stale rather than spin. */
-                if (h->readonly) return s;
+                if (h->ctx.readonly) {
+                    if (shm_seq_stuck(h, s)) return s;
+                    continue;
+                }
                 shm_recover_stale_lock(h, val);
                 spin = 0;
                 continue;
             }
-        } else if (h->readonly) {
-            return s;   /* odd seq with no holder: nothing will ever republish */
+        } else if (h->ctx.readonly) {
+            if (shm_seq_stuck(h, s)) return s;
+            continue;
         }
+        if (shm_wait_expired(h)) return s;
         struct timespec ts = {0, 1000000};
         nanosleep(&ts, NULL);
         spin = 0;
@@ -1390,9 +1550,9 @@ static inline uint32_t shm_lru_skip_to_mask(uint32_t lru_skip) {
 /* ---- LRU helpers ---- */
 
 static inline void shm_lru_unlink(ShmHandle *h, uint32_t idx) {
-    uint32_t *prev = h->lru_prev;
-    uint32_t *next = h->lru_next;
-    ShmHeader *hdr = h->hdr;
+    uint32_t *prev = h->mapping->lru_prev;
+    uint32_t *next = h->mapping->lru_next;
+    ShmHeader *hdr = h->mapping->hdr;
     uint32_t p = prev[idx], n = next[idx];
     if (p == SHM_LRU_NONE && n == SHM_LRU_NONE && hdr->lru_head != idx) return;
     if (p != SHM_LRU_NONE) next[p] = n;
@@ -1403,10 +1563,10 @@ static inline void shm_lru_unlink(ShmHandle *h, uint32_t idx) {
 }
 
 static inline void shm_lru_push_front(ShmHandle *h, uint32_t idx) {
-    uint32_t *prev = h->lru_prev;
-    uint32_t *next = h->lru_next;
-    ShmHeader *hdr = h->hdr;
-    if (h->lru_accessed) __atomic_store_n(&h->lru_accessed[idx], 0, __ATOMIC_RELAXED);
+    uint32_t *prev = h->mapping->lru_prev;
+    uint32_t *next = h->mapping->lru_next;
+    ShmHeader *hdr = h->mapping->hdr;
+    if (h->mapping->lru_accessed) __atomic_store_n(&h->mapping->lru_accessed[idx], 0, __ATOMIC_RELAXED);
     prev[idx] = SHM_LRU_NONE;
     next[idx] = hdr->lru_head;
     if (hdr->lru_head != SHM_LRU_NONE) prev[hdr->lru_head] = idx;
@@ -1415,14 +1575,14 @@ static inline void shm_lru_push_front(ShmHandle *h, uint32_t idx) {
 }
 
 static inline void shm_lru_promote(ShmHandle *h, uint32_t idx) {
-    ShmHeader *hdr = h->hdr;
+    ShmHeader *hdr = h->mapping->hdr;
     if (hdr->lru_head == idx) return;
     /* Promote every (mask+1)th access, set the clock bit on the rest; never skip
      * the tail, or eviction would take a hot entry. */
     if (hdr->lru_skip > 0 && idx != hdr->lru_tail) {
         static __thread uint32_t promote_ctr = 0;
         if ((++promote_ctr & hdr->lru_skip) != 0) {
-            __atomic_store_n(&h->lru_accessed[idx], 1, __ATOMIC_RELAXED);
+            __atomic_store_n(&h->mapping->lru_accessed[idx], 1, __ATOMIC_RELAXED);
             return;
         }
     }
@@ -1433,19 +1593,19 @@ static inline void shm_lru_promote(ShmHandle *h, uint32_t idx) {
 /* Never on a frozen map (PROT_READ; the file stays as sealed).  A set bit is
  * not rewritten, so a hot key's line stays shared. */
 static inline void shm_lru_mark(ShmHandle *h, uint32_t idx) {
-    if (h->lru_accessed && !h->readonly &&
-        !__atomic_load_n(&h->lru_accessed[idx], __ATOMIC_RELAXED) &&
-        !__atomic_load_n(&h->hdr->sealed, __ATOMIC_RELAXED))
-        __atomic_store_n(&h->lru_accessed[idx], 1, __ATOMIC_RELAXED);
+    if (h->mapping->lru_accessed && !h->ctx.readonly &&
+        !__atomic_load_n(&h->mapping->lru_accessed[idx], __ATOMIC_RELAXED) &&
+        !__atomic_load_n(&h->mapping->hdr->sealed, __ATOMIC_RELAXED))
+        __atomic_store_n(&h->mapping->lru_accessed[idx], 1, __ATOMIC_RELAXED);
 }
 
 /* Recount size/tombstones from states[]: a writer killed between publishing
  * states[idx] and bumping the counters leaves them behind the table. */
 static void shm_recount_counters(ShmHandle *h) {
-    ShmHeader *hdr = h->hdr;
+    ShmHeader *hdr = h->mapping->hdr;
     uint32_t cap = hdr->table_cap, live = 0, tomb = 0;
     for (uint32_t i = 0; i < cap; i++) {
-        uint8_t st = h->states[i];
+        uint8_t st = h->mapping->states[i];
         if (st == SHM_TOMBSTONE) tomb++;
         else if (SHM_IS_LIVE(st)) live++;
     }
@@ -1466,8 +1626,8 @@ static void shm_recount_counters(ShmHandle *h) {
 /* A writer killed mid-unlink/push_front leaves a break that would loop the next
  * eviction.  The rebuild is in slot order: recency is lost, not entries. */
 static void shm_lru_rebuild_if_corrupt(ShmHandle *h) {
-    if (!h->lru_prev) return;
-    ShmHeader *hdr = h->hdr;
+    if (!h->mapping->lru_prev) return;
+    ShmHeader *hdr = h->mapping->hdr;
     uint32_t cap = hdr->table_cap;
     uint32_t head = hdr->lru_head;
     uint32_t tail = hdr->lru_tail;
@@ -1481,10 +1641,10 @@ static void shm_lru_rebuild_if_corrupt(ShmHandle *h) {
         uint32_t prev_idx = SHM_LRU_NONE;
         uint32_t idx = head;
         while (idx != SHM_LRU_NONE) {
-            if (idx >= cap || !SHM_IS_LIVE(h->states[idx]) ||
-                h->lru_prev[idx] != prev_idx) { corrupt = 1; break; }
+            if (idx >= cap || !SHM_IS_LIVE(h->mapping->states[idx]) ||
+                h->mapping->lru_prev[idx] != prev_idx) { corrupt = 1; break; }
             prev_idx = idx;
-            idx = h->lru_next[idx];
+            idx = h->mapping->lru_next[idx];
             if (++chain_len > cap) { corrupt = 1; break; }
         }
         if (!corrupt && prev_idx != tail) corrupt = 1;
@@ -1493,20 +1653,20 @@ static void shm_lru_rebuild_if_corrupt(ShmHandle *h) {
     uint32_t live_count = 0;
     if (!corrupt) {
         for (uint32_t i = 0; i < cap; i++)
-            if (SHM_IS_LIVE(h->states[i])) live_count++;
+            if (SHM_IS_LIVE(h->mapping->states[i])) live_count++;
         if (chain_len != live_count) corrupt = 1;
     }
     if (!corrupt) return;
 
-    memset(h->lru_prev, 0xFF, (size_t)cap * sizeof(uint32_t));
-    memset(h->lru_next, 0xFF, (size_t)cap * sizeof(uint32_t));
-    if (h->lru_accessed) memset(h->lru_accessed, 0, cap);
+    memset(h->mapping->lru_prev, 0xFF, (size_t)cap * sizeof(uint32_t));
+    memset(h->mapping->lru_next, 0xFF, (size_t)cap * sizeof(uint32_t));
+    if (h->mapping->lru_accessed) memset(h->mapping->lru_accessed, 0, cap);
     uint32_t prev = SHM_LRU_NONE;
     uint32_t new_head = SHM_LRU_NONE;
     for (uint32_t i = 0; i < cap; i++) {
-        if (!SHM_IS_LIVE(h->states[i])) continue;
-        h->lru_prev[i] = prev;
-        if (prev != SHM_LRU_NONE) h->lru_next[prev] = i;
+        if (!SHM_IS_LIVE(h->mapping->states[i])) continue;
+        h->mapping->lru_prev[i] = prev;
+        if (prev != SHM_LRU_NONE) h->mapping->lru_next[prev] = i;
         else new_head = i;
         prev = i;
     }
@@ -1517,28 +1677,28 @@ static void shm_lru_rebuild_if_corrupt(ShmHandle *h) {
 /* Rerun from the SHM_RZ_CLEAR record after a crash: table_cap drops only once
  * every state is empty, and the stores after it repeat harmlessly. */
 static void shm_clear_run(ShmHandle *h) {
-    ShmHeader *hdr = h->hdr;
-    memset(h->states, SHM_EMPTY, hdr->table_cap);
+    ShmHeader *hdr = h->mapping->hdr;
+    memset(h->mapping->states, SHM_EMPTY, hdr->table_cap);
     __atomic_signal_fence(__ATOMIC_SEQ_CST);
     hdr->size = 0;
     hdr->tombstones = 0;
     if (hdr->table_cap > SHM_INITIAL_CAP)
         hdr->table_cap = SHM_INITIAL_CAP;
 
-    if (h->arena)
+    if (h->mapping->arena)
         shm_arena_reset(hdr);
 
     /* LRU links and TTLs are read only after an insert or move writes them. */
-    if (h->lru_prev) {
-        memset(h->lru_prev, 0xFF, SHM_INITIAL_CAP * sizeof(uint32_t));
-        memset(h->lru_next, 0xFF, SHM_INITIAL_CAP * sizeof(uint32_t));
-        if (h->lru_accessed) memset(h->lru_accessed, 0, SHM_INITIAL_CAP);
+    if (h->mapping->lru_prev) {
+        memset(h->mapping->lru_prev, 0xFF, SHM_INITIAL_CAP * sizeof(uint32_t));
+        memset(h->mapping->lru_next, 0xFF, SHM_INITIAL_CAP * sizeof(uint32_t));
+        if (h->mapping->lru_accessed) memset(h->mapping->lru_accessed, 0, SHM_INITIAL_CAP);
         hdr->lru_head = SHM_LRU_NONE;
         hdr->lru_tail = SHM_LRU_NONE;
     }
 
-    if (h->expires_at) {
-        memset(h->expires_at, 0, SHM_INITIAL_CAP * sizeof(uint32_t));
+    if (h->mapping->expires_at) {
+        memset(h->mapping->expires_at, 0, SHM_INITIAL_CAP * sizeof(uint32_t));
         hdr->flush_cursor = 0;
     }
     hdr->pop_cursor = 0;
@@ -1762,53 +1922,89 @@ static inline int shm_validate_layout_regions(ShmLayout *lo, const ShmHeader *hd
     return 1;
 }
 
-static ShmHandle *shm_alloc_handle(void *base, uint64_t total_size,
-                                    int has_arena, int has_lru, int has_ttl,
-                                    const ShmLayout *lo,
-                                    const char *path, int backing_fd,
-                                    uint64_t map_id, char *errbuf) {
-    ShmHeader *hdr = (ShmHeader *)base;
-    ShmHandle *h = (ShmHandle *)calloc(1, sizeof(ShmHandle));
-    if (!h) {
-        if (errbuf) snprintf(errbuf, SHM_ERR_BUFLEN, "calloc: out of memory");
+static ShmMapping *shm_alloc_mapping(void *base, uint64_t total_size,
+                                      int has_arena, int has_lru, int has_ttl,
+                                      const ShmLayout *lo, int backing_fd,
+                                      dev_t dev, ino_t ino) {
+    ShmMapping *m = (ShmMapping *)calloc(1, sizeof(*m));
+    uint64_t id = shm_map_id_of(dev, ino, base);
+    if (!m || !(m->writers = shm_wrlock_ref(id, dev, ino))) {
+        free(m);
         munmap(base, (size_t)total_size);
         if (backing_fd >= 0) close(backing_fd);
         return NULL;
     }
-    h->hdr       = hdr;
-    h->nodes     = (char *)hdr + hdr->nodes_off;
-    h->states    = (uint8_t *)((char *)hdr + hdr->states_off);
-    h->arena     = has_arena ? (char *)hdr + lo->arena_off : NULL;   /* local layout, not the header */
-    h->lru_prev  = has_lru ? (uint32_t *)((char *)hdr + lo->lru_prev_off) : NULL;
-    h->lru_next  = has_lru ? (uint32_t *)((char *)hdr + lo->lru_next_off) : NULL;
-    h->lru_accessed = has_lru ? (uint8_t *)((char *)hdr + lo->lru_accessed_off) : NULL;
-    h->expires_at = has_ttl ? (uint32_t *)((char *)hdr + lo->expires_off) : NULL;
-    h->reader_slots = (ShmReaderSlot *)((char *)hdr + lo->reader_slots_off);
-    h->occ          = (uint64_t *)((char *)hdr + lo->occ_off);
-    h->my_slot_idx = UINT32_MAX;
-    /* occ_sweep_in stays 0, so the handle's first write lock sweeps. */
-    h->cached_pid = 0;
-    h->map_id    = map_id;
-    h->wrlock_ent = SHM_WRLOCK_UNRESOLVED;
-    h->mmap_size = (size_t)total_size;
-    h->max_mask  = hdr->max_table_cap - 1;
-    h->iter_pos  = 0;
-    h->backing_fd = backing_fd;
-    h->sig_count = &shm_sig_none;
+    char *bytes = (char *)base;
+    m->hdr = (ShmHeader *)base;
+    m->nodes = bytes + m->hdr->nodes_off;
+    m->states = (uint8_t *)(bytes + m->hdr->states_off);
+    m->arena = has_arena ? bytes + lo->arena_off : NULL;
+    m->lru_prev = has_lru ? (uint32_t *)(bytes + lo->lru_prev_off) : NULL;
+    m->lru_next = has_lru ? (uint32_t *)(bytes + lo->lru_next_off) : NULL;
+    m->lru_accessed = has_lru ? (uint8_t *)(bytes + lo->lru_accessed_off) : NULL;
+    m->expires_at = has_ttl ? (uint32_t *)(bytes + lo->expires_off) : NULL;
+    m->reader_slots = (ShmReaderSlot *)(bytes + lo->reader_slots_off);
+    m->occ = (uint64_t *)(bytes + lo->occ_off);
+    m->map_id = id;
+    m->file_dev = dev;
+    m->file_ino = ino;
+    m->mmap_size = (size_t)total_size;
+    m->max_mask = m->hdr->max_table_cap - 1;
+    m->backing_fd = backing_fd;
+    m->refs = 1;
     (void)madvise(base, (size_t)total_size, MADV_RANDOM);
+    return m;
+}
+
+static inline void shm_mapping_ref(ShmMapping *m) {
+    __atomic_add_fetch(&m->refs, 1, __ATOMIC_RELAXED);
+}
+
+static void shm_mapping_unref(ShmMapping *m) {
+    if (!m || __atomic_sub_fetch(&m->refs, 1, __ATOMIC_ACQ_REL)) return;
+    shm_wrlock_unref(m->writers);
+    munmap(m->hdr, m->mmap_size);
+    if (m->backing_fd >= 0) close(m->backing_fd);
+    free(m);
+}
+
+static inline void shm_init_handle(ShmHandle *h, ShmMapping *m, uint64_t token) {
+    h->mapping = m;
+    h->ctx.my_slot_idx = UINT32_MAX;
+    h->ctx.token = token;
+    h->ctx.sig_count = &shm_sig_none;
+}
+
+static inline int shm_backing_fd(const ShmHandle *h) {
+    return h->mapping ? h->mapping->backing_fd : -1;
+}
+
+static ShmHandle *shm_alloc_handle(void *base, uint64_t total_size,
+                                    int has_arena, int has_lru, int has_ttl,
+                                    const ShmLayout *lo,
+                                    const char *path, int backing_fd,
+                                    dev_t dev, ino_t ino, char *errbuf) {
+    ShmMapping *m = shm_alloc_mapping(base, total_size, has_arena, has_lru, has_ttl,
+                                     lo, backing_fd, dev, ino);
+    ShmHandle *h = m ? (ShmHandle *)calloc(1, sizeof(*h)) : NULL;
+    if (!h) {
+        if (errbuf) snprintf(errbuf, SHM_ERR_BUFLEN, "calloc: out of memory");
+        shm_mapping_unref(m);
+        return NULL;
+    }
+    shm_init_handle(h, m, shm_token_new());
     if (path) {
         h->path = strdup(path);
         if (!h->path) {
             if (errbuf) snprintf(errbuf, SHM_ERR_BUFLEN, "strdup: out of memory");
-            munmap(base, (size_t)total_size);
-            if (backing_fd >= 0) close(backing_fd);
+            shm_mapping_unref(m);
             free(h);
             return NULL;
         }
     }
     if (has_arena) {
-        h->copy_buf = (char *)malloc(256);
-        if (h->copy_buf) h->copy_buf_size = 256;
+        h->ctx.copy_buf = (char *)malloc(256);
+        if (h->ctx.copy_buf) h->ctx.copy_buf_size = 256;
     }
     return h;
 }
@@ -1891,12 +2087,12 @@ static int shm_reserve(int fd, uint64_t size) {
 #define SHM_CREATE_RACE_TRIES 250
 static const struct timespec shm_create_race_nap = { 0, 2 * 1000 * 1000 };
 
-static ShmHandle *shm_create_map(const char *path, uint32_t max_entries,
+static ShmHandle *shm_create_map_locked(const char *path, uint32_t max_entries,
                                   uint32_t node_size, uint32_t variant_id,
                                   int has_arena, uint32_t max_size,
                                   uint32_t default_ttl, uint32_t lru_skip,
                                   uint64_t arena_cap_override, mode_t file_mode, char *errbuf,
-                                  int *hold_fd) {
+                                  int *hold_fd, sigset_t *sig_old, int *sig_held) {
     if (errbuf) errbuf[0] = '\0';
     uint32_t max_tcap = shm_max_tcap_from_entries(max_entries);
 
@@ -1929,11 +2125,13 @@ static ShmHandle *shm_create_map(const char *path, uint32_t max_entries,
         fd = shm_secure_open(path, file_mode, errbuf);
         if (fd < 0) return NULL;
 
+        int blocked_here = 0;
         for (int tries = 0;; tries++) {
             while (flock(fd, LOCK_EX) < 0) {
                 if (errno == EINTR) continue;
                 SHM_ERR("flock(%s): %s", path, strerror(errno)); close(fd); return NULL;
             }
+            if (!*sig_held) blocked_here = *sig_held = shm_sig_block_async(sig_old);
 
             if (fstat(fd, &st) < 0) { SHM_ERR("fstat(%s): %s", path, strerror(errno)); flock(fd, LOCK_UN); close(fd); return NULL; }
 
@@ -1941,6 +2139,10 @@ static ShmHandle *shm_create_map(const char *path, uint32_t max_entries,
             /* Another user's empty file is their create between open and flock. */
             if (!is_new || st.st_uid == geteuid() || tries == SHM_CREATE_RACE_TRIES) break;
             flock(fd, LOCK_UN);
+            if (blocked_here) {
+                pthread_sigmask(SIG_SETMASK, sig_old, NULL);
+                *sig_held = blocked_here = 0;
+            }
             nanosleep(&shm_create_race_nap, NULL);
         }
 
@@ -2032,13 +2234,28 @@ static ShmHandle *shm_create_map(const char *path, uint32_t max_entries,
 
     #undef SHM_ERR
     ShmHandle *nh = shm_alloc_handle(base, mapped_size, has_arena, has_lru, has_ttl,
-                                     &lo, path, -1, map_id, errbuf);
-    if (nh) { nh->file_dev = st.st_dev; nh->file_ino = st.st_ino; }
+                                     &lo, path, -1, st.st_dev, st.st_ino, errbuf);
     if (fd >= 0) {
         if (nh && hold_fd && created) *hold_fd = fd;   /* still locked: the caller releases it */
         else { flock(fd, LOCK_UN); close(fd); }
     }
     return nh;
+}
+
+/* A croak from a signal handler must not leave the file lock held. */
+static ShmHandle *shm_create_map(const char *path, uint32_t max_entries,
+                                  uint32_t node_size, uint32_t variant_id,
+                                  int has_arena, uint32_t max_size,
+                                  uint32_t default_ttl, uint32_t lru_skip,
+                                  uint64_t arena_cap_override, mode_t file_mode, char *errbuf,
+                                  int *hold_fd) {
+    sigset_t old;
+    int held = 0;
+    ShmHandle *h = shm_create_map_locked(path, max_entries, node_size, variant_id, has_arena,
+                                         max_size, default_ttl, lru_skip, arena_cap_override,
+                                         file_mode, errbuf, hold_fd, &old, &held);
+    if (held) pthread_sigmask(SIG_SETMASK, &old, NULL);
+    return h;
 }
 
 static ShmHandle *shm_create_memfd(const char *name, uint32_t max_entries,
@@ -2078,11 +2295,10 @@ static ShmHandle *shm_create_memfd(const char *name, uint32_t max_entries,
     shm_init_header((ShmHeader *)base, base, &lo, max_tcap, node_size, variant_id,
                     has_arena, has_lru, has_ttl, max_size, default_ttl, lru_skip);
 
-    struct stat mst;
-    uint64_t map_id = fstat(fd, &mst) == 0 ? shm_map_id_of(mst.st_dev, mst.st_ino, base)
-                                           : shm_map_id_of(0, 0, base);
+    struct stat mst = {0};
+    if (fstat(fd, &mst) < 0) memset(&mst, 0, sizeof(mst));
     return shm_alloc_handle(base, lo.total_size, has_arena, has_lru, has_ttl,
-                             &lo, NULL, fd, map_id, errbuf);
+                             &lo, NULL, fd, mst.st_dev, mst.st_ino, errbuf);
 }
 
 static ShmHandle *shm_open_fd_map(int fd, uint32_t variant_id, uint32_t node_size,
@@ -2147,7 +2363,7 @@ static ShmHandle *shm_open_fd_map(int fd, uint32_t variant_id, uint32_t node_siz
         return NULL;
     }
     return shm_alloc_handle(base, hdr->total_size, has_arena, has_lru, has_ttl,
-                             &lo, NULL, myfd, map_id, errbuf);
+                             &lo, NULL, myfd, st.st_dev, st.st_ino, errbuf);
 }
 
 /* A non-frozen file is refused: lock-free readers would race a live writer. */
@@ -2199,7 +2415,7 @@ static ShmHandle *shm_open_readonly_map(const char *path, uint32_t variant_id,
         munmap(base, ms);
         return NULL;
     }
-    if (!hdr->sealed) {
+    if (!__atomic_load_n(&hdr->sealed, __ATOMIC_ACQUIRE)) {
         if (errbuf) snprintf(errbuf, SHM_ERR_BUFLEN,
                              "%s is not frozen: call ->freeze on the producer before opening read-only", path);
         munmap(base, ms);
@@ -2208,14 +2424,20 @@ static ShmHandle *shm_open_readonly_map(const char *path, uint32_t variant_id,
 
     /* Unrepairable: a read-write attach refuses a sealed file.  freeze seals
      * under the lock, so a live holder will still finish. */
-    if ((hdr->seq & 1) || hdr->wlock != 0) {
-        uint32_t holder = hdr->wlock & SHM_RWLOCK_PID_MASK;
+    uint32_t seq = __atomic_load_n(&hdr->seq, __ATOMIC_ACQUIRE);
+    uint32_t wlock = __atomic_load_n(&hdr->wlock, __ATOMIC_ACQUIRE);
+    if ((seq & 1) || wlock != 0) {
+        uint32_t holder = wlock & SHM_RWLOCK_PID_MASK;
         if (errbuf) {
             if (holder && shm_pid_alive(holder) &&
                 (holder != (uint32_t)getpid() || shm_wrlock_held_by_id(map_id)))
                 snprintf(errbuf, SHM_ERR_BUFLEN,
                     "%s: a write is still in flight on this frozen file (pid %u); retry",
                     path, holder);
+            else if (__atomic_load_n(&hdr->seq, __ATOMIC_ACQUIRE) != seq ||
+                     __atomic_load_n(&hdr->wlock, __ATOMIC_ACQUIRE) != wlock)
+                snprintf(errbuf, SHM_ERR_BUFLEN,
+                    "%s: a write was finishing on this frozen file; retry", path);
             else
                 snprintf(errbuf, SHM_ERR_BUFLEN,
                     "%s: frozen file was left mid-update by a crashed writer; recreate it", path);
@@ -2232,38 +2454,36 @@ static ShmHandle *shm_open_readonly_map(const char *path, uint32_t variant_id,
         return NULL;
     }
     ShmHandle *h = shm_alloc_handle(base, hdr->total_size, has_arena, has_lru, has_ttl,
-                                    &lo, path, -1, map_id,
+                                    &lo, path, -1, st.st_dev, st.st_ino,
                                     errbuf);   /* munmaps + frees on OOM */
     if (!h) return NULL;
-    h->file_dev = st.st_dev;
-    h->file_ino = st.st_ino;
-    h->readonly = 1;
+    h->ctx.readonly = 1;
     return h;
 }
 
 static inline int shm_msync(ShmHandle *h) {
     if (!h) return 0;
-    if (h->readonly) return 0;
+    if (h->ctx.readonly) return 0;
     if (h->shard_handles) {
         for (uint32_t i = 0; i < h->num_shards; i++) {
             int rc;
-            do { rc = msync(h->shard_handles[i]->hdr,
-                            h->shard_handles[i]->mmap_size, MS_SYNC); }
+            do { rc = msync(h->shard_handles[i]->mapping->hdr,
+                            h->shard_handles[i]->mapping->mmap_size, MS_SYNC); }
             while (rc != 0 && errno == EINTR);
             if (rc != 0) return rc;
         }
         return 0;
     }
-    if (!h->hdr) return 0;
+    if (!h->mapping->hdr) return 0;
     int rc;
-    do { rc = msync(h->hdr, h->mmap_size, MS_SYNC); }
+    do { rc = msync(h->mapping->hdr, h->mapping->mmap_size, MS_SYNC); }
     while (rc != 0 && errno == EINTR);
     return rc;
 }
 
 static void shm_seal(ShmHandle *h) {
     shm_rwlock_wrlock(h);
-    __atomic_store_n(&h->hdr->sealed, 1, __ATOMIC_RELEASE);
+    __atomic_store_n(&h->mapping->hdr->sealed, 1, __ATOMIC_RELEASE);
     shm_rwlock_wrunlock(h);
 }
 
@@ -2274,27 +2494,27 @@ static int shm_freeze(ShmHandle *h) {
     uint32_t n = h->shard_handles ? h->num_shards : 1;
     ShmHandle **hs = h->shard_handles ? h->shard_handles : &h;
     for (uint32_t i = 0; i < n; i++) shm_seal(hs[i]);
-    if (!h->path && h->backing_fd < 0) return 0;
+    if (!h->path && shm_backing_fd(h) < 0) return 0;
     return shm_msync(h);
 }
 
 static void shm_mark_readonly(ShmHandle *h) {
     if (!h) return;
-    h->readonly = 1;
+    h->ctx.readonly = 1;
     if (h->shard_handles)
         for (uint32_t i = 0; i < h->num_shards; i++)
-            if (h->shard_handles[i]) h->shard_handles[i]->readonly = 1;
+            if (h->shard_handles[i]) h->shard_handles[i]->ctx.readonly = 1;
 }
 
-/* The shared header, not h->readonly, which misses a freeze through another
+/* The shared header, not h->ctx.readonly, which misses a freeze through another
  * handle.  freeze seals shard 0 first. */
 static inline int shm_is_sealed(const ShmHandle *h) {
     if (!h) return 0;
     if (h->shard_handles) {
         const ShmHandle *s = h->num_shards ? h->shard_handles[0] : NULL;
-        return s && s->hdr && __atomic_load_n(&s->hdr->sealed, __ATOMIC_RELAXED);
+        return s && s->mapping->hdr && __atomic_load_n(&s->mapping->hdr->sealed, __ATOMIC_RELAXED);
     }
-    return h->hdr && __atomic_load_n(&h->hdr->sealed, __ATOMIC_RELAXED);
+    return h->mapping->hdr && __atomic_load_n(&h->mapping->hdr->sealed, __ATOMIC_RELAXED);
 }
 
 /* A freezer killed between shard seals leaves a partly sealed set that only
@@ -2302,7 +2522,7 @@ static inline int shm_is_sealed(const ShmHandle *h) {
 static inline int shm_is_fully_sealed(const ShmHandle *h) {
     if (!h->shard_handles) return shm_is_sealed(h);
     for (uint32_t i = 0; i < h->num_shards; i++)
-        if (!__atomic_load_n(&h->shard_handles[i]->hdr->sealed, __ATOMIC_RELAXED)) return 0;
+        if (!__atomic_load_n(&h->shard_handles[i]->mapping->hdr->sealed, __ATOMIC_RELAXED)) return 0;
     return 1;
 }
 
@@ -2312,8 +2532,28 @@ static void shm_close_map_now(ShmHandle *h);
  * handle.  No atomics: CLONE_SKIP keeps a handle in one thread. */
 static void shm_close_map(ShmHandle *h) {
     if (!h) return;
-    if (h->lock_depth) { h->pending_close = 1; return; }
+    if (h->ctx.lock_depth) { h->ctx.pending_close = 1; return; }
     shm_close_map_now(h);
+}
+
+static void shm_release_reader(ShmHandle *h) {
+    if (h->mapping->hdr && !h->ctx.readonly &&
+        h->ctx.cached_fork_gen == __atomic_load_n(&shm_fork_gen, __ATOMIC_RELAXED))
+        shm_rdlock_drop_unwound(h);
+    /* Not after a fork: a child must not clear the parent's slot.  A slot with
+     * a read lock still held must survive for recovery. */
+    if (h->mapping->reader_slots && h->ctx.my_slot_idx != UINT32_MAX && h->ctx.cached_pid &&
+        h->ctx.cached_fork_gen == __atomic_load_n(&shm_fork_gen, __ATOMIC_RELAXED) &&
+        __atomic_load_n(&h->mapping->reader_slots[h->ctx.my_slot_idx].rdepth, __ATOMIC_ACQUIRE) == 0) {
+        /* Occ bit first, while we still own the pid. */
+        shm_occ_clear(h, h->ctx.my_slot_idx);
+        uint32_t expected = h->ctx.cached_pid;
+        /* Leave rdepth alone: a store after the CAS could clobber a new
+         * claimant's increments.  The next claim zeroes it. */
+        __atomic_compare_exchange_n(&h->mapping->reader_slots[h->ctx.my_slot_idx].pid,
+                &expected, 0, 0, __ATOMIC_RELEASE, __ATOMIC_RELAXED);
+    }
+    h->ctx.my_slot_idx = UINT32_MAX;
 }
 
 static void shm_close_map_now(ShmHandle *h) {
@@ -2322,29 +2562,11 @@ static void shm_close_map_now(ShmHandle *h) {
         for (uint32_t i = 0; i < h->num_shards; i++)
             shm_close_map(h->shard_handles[i]);
         free(h->shard_handles);
-        free(h->path);
-        free(h);
-        return;
+    } else {
+        shm_release_reader(h);
+        shm_mapping_unref(h->mapping);
     }
-    if (h->hdr && !h->readonly &&
-        h->cached_fork_gen == __atomic_load_n(&shm_fork_gen, __ATOMIC_RELAXED))
-        shm_rdlock_drop_unwound(h);
-    /* Not after a fork: a child must not clear the parent's slot.  A slot with
-     * a read lock still held must survive for recovery. */
-    if (h->reader_slots && h->my_slot_idx != UINT32_MAX && h->cached_pid &&
-        h->cached_fork_gen == __atomic_load_n(&shm_fork_gen, __ATOMIC_RELAXED) &&
-        __atomic_load_n(&h->reader_slots[h->my_slot_idx].rdepth, __ATOMIC_ACQUIRE) == 0) {
-        /* Occ bit first, while we still own the pid. */
-        shm_occ_clear(h, h->my_slot_idx);
-        uint32_t expected = h->cached_pid;
-        /* Leave rdepth alone: a store after the CAS could clobber a new
-         * claimant's increments.  The next claim zeroes it. */
-        __atomic_compare_exchange_n(&h->reader_slots[h->my_slot_idx].pid,
-                &expected, 0, 0, __ATOMIC_RELEASE, __ATOMIC_RELAXED);
-    }
-    if (h->hdr) munmap(h->hdr, h->mmap_size);
-    if (h->backing_fd >= 0) close(h->backing_fd);
-    free(h->copy_buf);
+    free(h->ctx.copy_buf);
     free(h->path);
     free(h);
 }
@@ -2367,12 +2589,13 @@ static ShmHandle *shm_sharded_fail(ShmHandle *h, uint32_t created, int *held) {
     return NULL;
 }
 
-static ShmHandle *shm_create_sharded(const char *path_prefix, uint32_t num_shards,
+static ShmHandle *shm_create_sharded_locked(const char *path_prefix, uint32_t num_shards,
                                       uint32_t max_entries, uint32_t node_size,
                                       uint32_t variant_id, int has_arena,
                                       uint32_t max_size, uint32_t default_ttl,
                                       uint32_t lru_skip, uint64_t arena_cap_override,
-                                      mode_t file_mode, char *errbuf) {
+                                      mode_t file_mode, char *errbuf,
+                                      sigset_t *sig_old, int *sig_held) {
     if (!path_prefix) {
         if (errbuf) snprintf(errbuf, SHM_ERR_BUFLEN, "new_sharded requires a path_prefix");
         return NULL;
@@ -2397,8 +2620,7 @@ static ShmHandle *shm_create_sharded(const char *path_prefix, uint32_t num_shard
 
     h->num_shards = num_shards;
     h->shard_mask = num_shards - 1;
-    h->backing_fd = -1;   /* calloc left 0 = stdin */
-    h->sig_count = &shm_sig_none;
+    h->ctx.sig_count = &shm_sig_none;
     h->path = strdup(path_prefix);
     if (!h->path) {
         if (errbuf) snprintf(errbuf, SHM_ERR_BUFLEN, "strdup: out of memory");
@@ -2410,6 +2632,7 @@ static ShmHandle *shm_create_sharded(const char *path_prefix, uint32_t num_shard
         if (!held) { if (errbuf) snprintf(errbuf, SHM_ERR_BUFLEN, "malloc: out of memory"); return shm_sharded_fail(h, 0, held); }
         for (uint32_t i = 0; i < num_shards; i++) held[i] = -1;
     }
+    int holding = 0;
     for (uint32_t i = 0; i < num_shards; i++) {
         char shard_path[4096];
         int sn = snprintf(shard_path, sizeof(shard_path), "%s.%u", path_prefix, i);
@@ -2417,13 +2640,22 @@ static ShmHandle *shm_create_sharded(const char *path_prefix, uint32_t num_shard
             if (errbuf) snprintf(errbuf, SHM_ERR_BUFLEN, "shard path too long");
             return shm_sharded_fail(h, i, held);
         }
-        h->shard_handles[i] = shm_create_map(shard_path, max_entries, node_size,
-                                               variant_id, has_arena, max_size,
-                                               default_ttl, lru_skip, arena_cap_override, file_mode, errbuf,
-                                               held ? &held[i] : NULL);
+        /* Reserving keeps every new shard's file lock until the set is stamped. */
+        h->shard_handles[i] = held
+            ? shm_create_map_locked(shard_path, max_entries, node_size, variant_id, has_arena,
+                                    max_size, default_ttl, lru_skip, arena_cap_override,
+                                    file_mode, errbuf, &held[i], sig_old, sig_held)
+            : shm_create_map(shard_path, max_entries, node_size, variant_id, has_arena,
+                             max_size, default_ttl, lru_skip, arena_cap_override,
+                             file_mode, errbuf, NULL);
         if (!h->shard_handles[i]) return shm_sharded_fail(h, i, held);
+        if (held && held[i] >= 0) holding = 1;
+        else if (held && *sig_held && !holding) {
+            pthread_sigmask(SIG_SETMASK, sig_old, NULL);
+            *sig_held = 0;
+        }
         /* A wrong count hides every key that routes elsewhere; 0 = never stamped. */
-        const ShmHeader *sh = h->shard_handles[i]->hdr;
+        const ShmHeader *sh = h->shard_handles[i]->mapping->hdr;
         if (sh->routing != SHM_ROUTING_LEGACY && sh->shard_log2 &&
             sh->shard_log2 != want_log2) {
             unsigned recorded = 1u << ((sh->shard_log2 - 1) & 31);
@@ -2439,7 +2671,7 @@ static ShmHandle *shm_create_sharded(const char *path_prefix, uint32_t num_shard
         }
         if (i > 0) {
             /* Else a stray file from an earlier run joins the set. */
-            const ShmHeader *a = h->shard_handles[0]->hdr;
+            const ShmHeader *a = h->shard_handles[0]->mapping->hdr;
             const ShmHeader *b = sh;
             const char *what =
                 b->max_table_cap != a->max_table_cap ? "max_entries" :
@@ -2458,7 +2690,23 @@ static ShmHandle *shm_create_sharded(const char *path_prefix, uint32_t num_shard
     }
     /* Stamp only once every shard agreed, so a refused open stamps nothing.
      * Shard 0's CAS serialises creators: one with another count is refused. */
-    ShmHeader *s0 = h->shard_handles[0]->hdr;
+    ShmHeader *s0 = h->shard_handles[0]->mapping->hdr;
+    if (s0->routing == SHM_ROUTING_LEGACY) {
+        /* No recorded count: a smaller one would route keys to the wrong shard. */
+        char next[4096];
+        ShmHeader nh;
+        int sn = snprintf(next, sizeof(next), "%s.%u", path_prefix, num_shards);
+        int nfd = sn > 0 && sn < (int)sizeof(next)
+            ? open(next, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK) : -1;
+        int more = nfd >= 0 && pread(nfd, &nh, sizeof(nh), 0) == (ssize_t)sizeof(nh) &&
+                   nh.magic == SHM_MAGIC && nh.routing == SHM_ROUTING_LEGACY;
+        if (nfd >= 0) close(nfd);
+        if (more) {
+            if (errbuf) snprintf(errbuf, SHM_ERR_BUFLEN,
+                "%s exists: the legacy set has more than %u shards", next, num_shards);
+            return shm_sharded_fail(h, num_shards, held);
+        }
+    }
     if (s0->routing != SHM_ROUTING_LEGACY) {
         uint8_t seen = 0;
         if (!__atomic_compare_exchange_n(&s0->shard_log2, &seen, want_log2, 0,
@@ -2470,7 +2718,7 @@ static ShmHandle *shm_create_sharded(const char *path_prefix, uint32_t num_shard
             return shm_sharded_fail(h, num_shards, held);
         }
         for (uint32_t i = 1; i < num_shards; i++) {
-            ShmHeader *s = h->shard_handles[i]->hdr;
+            ShmHeader *s = h->shard_handles[i]->mapping->hdr;
             uint8_t unset = 0;
             __atomic_compare_exchange_n(&s->shard_log2, &unset, want_log2, 0,
                                         __ATOMIC_ACQ_REL, __ATOMIC_RELAXED);
@@ -2486,6 +2734,22 @@ static ShmHandle *shm_create_sharded(const char *path_prefix, uint32_t num_shard
     return h;
 }
 
+static ShmHandle *shm_create_sharded(const char *path_prefix, uint32_t num_shards,
+                                      uint32_t max_entries, uint32_t node_size,
+                                      uint32_t variant_id, int has_arena,
+                                      uint32_t max_size, uint32_t default_ttl,
+                                      uint32_t lru_skip, uint64_t arena_cap_override,
+                                      mode_t file_mode, char *errbuf) {
+    sigset_t old;
+    int held = 0;
+    ShmHandle *h = shm_create_sharded_locked(path_prefix, num_shards, max_entries, node_size,
+                                             variant_id, has_arena, max_size, default_ttl,
+                                             lru_skip, arena_cap_override, file_mode, errbuf,
+                                             &old, &held);
+    if (held) pthread_sigmask(SIG_SETMASK, &old, NULL);
+    return h;
+}
+
 static int shm_unlink_path(const char *path) {
     return (unlink(path) == 0) ? 1 : 0;
 }
@@ -2494,7 +2758,7 @@ static int shm_unlink_path(const char *path) {
 static int shm_unlink_own(const ShmHandle *h) {
     struct stat st;
     if (!h->path || lstat(h->path, &st) != 0 ||
-        st.st_dev != h->file_dev || st.st_ino != h->file_ino)
+        st.st_dev != h->mapping->file_dev || st.st_ino != h->mapping->file_ino)
         return 0;
     return shm_unlink_path(h->path);
 }
@@ -2522,21 +2786,25 @@ static inline ShmCursor *shm_cursor_create(ShmHandle *h) {
         c->shard_idx = 0;
         c->current = h;
     }
-    c->gen = c->current->hdr->table_gen;
-    c->current->iterating++;
+    c->gen = c->current->mapping->hdr->table_gen;
+    c->current->ctx.iterating++;
     return c;
 }
 
+static inline uint32_t shm_hash_to_shard(uint64_t hash64, uint32_t mask, int route_high) {
+    uint32_t bits = route_high ? (uint32_t)(hash64 >> 32) : (uint32_t)hash64;
+    return bits & mask;
+}
+
 static inline uint32_t shm_shard_index(const ShmHandle *h, uint64_t hash64) {
-    uint32_t bits = h->route_high ? (uint32_t)(hash64 >> 32) : (uint32_t)hash64;
-    return bits & h->shard_mask;
+    return shm_hash_to_shard(hash64, h->shard_mask, h->route_high);
 }
 
 static inline void shm_cursor_destroy(ShmCursor *c) {
     if (!c) return;
     ShmHandle *cur = c->current;
-    if (cur && cur->iterating > 0)
-        cur->iterating--;
+    if (cur && cur->ctx.iterating > 0)
+        cur->ctx.iterating--;
     free(c->copy_buf);
     free(c);
 }
@@ -2618,9 +2886,9 @@ static void SHM_FN(rz_run)(ShmHandle *h);
 /* Give the handle, and each shard of a set, this variant's resize resume. */
 static ShmHandle *SHM_FN(bind)(ShmHandle *h) {
     if (!h) return NULL;
-    h->rz_resume = SHM_FN(rz_run);
+    if (h->mapping) h->mapping->rz_resume = SHM_FN(rz_run);
     for (uint32_t i = 0; i < h->num_shards; i++)
-        h->shard_handles[i]->rz_resume = SHM_FN(rz_run);
+        h->shard_handles[i]->mapping->rz_resume = SHM_FN(rz_run);
     return h;
 }
 
@@ -2673,58 +2941,58 @@ static inline uint32_t SHM_FN(node_hash)(ShmHandle *h, const SHM_NODE_TYPE *node
 #else
     char ibuf[SHM_INLINE_MAX];
     uint32_t klen;
-    const char *kptr = shm_str_ptr(node->key_off, node->key_len, h->arena, h->hdr->arena_cap, ibuf, &klen);
+    const char *kptr = shm_str_ptr(node->key_off, node->key_len, h->mapping->arena, h->mapping->hdr->arena_cap, ibuf, &klen);
     return shm_hash_string(kptr, klen);
 #endif
 }
 
 static void SHM_FN(tombstone_at)(ShmHandle *h, uint32_t idx) {
-    ShmHeader *hdr = h->hdr;
+    ShmHeader *hdr = h->mapping->hdr;
 #if !defined(SHM_KEY_IS_INT) || defined(SHM_VAL_IS_STR)
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
 #endif
     /* Retire the slot first: a freed block's first word becomes a free-list link,
      * which a still-live node would read if the writer died in between. */
-    h->states[idx] = SHM_TOMBSTONE;
+    h->mapping->states[idx] = SHM_TOMBSTONE;
     hdr->size--;
     hdr->tombstones++;
 #ifndef SHM_KEY_IS_INT
-    shm_str_free(hdr, h->arena, nodes[idx].key_off, nodes[idx].key_len);
+    shm_str_free(hdr, h->mapping->arena, nodes[idx].key_off, nodes[idx].key_len);
 #endif
 #ifdef SHM_VAL_IS_STR
-    shm_str_free(hdr, h->arena, nodes[idx].val_off, nodes[idx].val_len);
+    shm_str_free(hdr, h->mapping->arena, nodes[idx].val_off, nodes[idx].val_len);
 #endif
 }
 
 static inline void SHM_FN(remove_at)(ShmHandle *h, uint32_t idx) {
-    if (h->lru_prev) shm_lru_unlink(h, idx);
+    if (h->mapping->lru_prev) shm_lru_unlink(h, idx);
     /* Tombstone first: a live entry with its TTL cleared would never expire. */
     SHM_FN(tombstone_at)(h, idx);
     __atomic_signal_fence(__ATOMIC_SEQ_CST);
-    if (h->expires_at) h->expires_at[idx] = 0;
+    if (h->mapping->expires_at) h->mapping->expires_at[idx] = 0;
 }
 
 static void SHM_FN(lru_evict_at)(ShmHandle *h, uint32_t idx) {
     int was_expired = SHM_IS_EXPIRED(h, idx, shm_now());
     SHM_FN(remove_at)(h, idx);
-    __atomic_add_fetch(was_expired ? &h->hdr->stat_expired
-                                   : &h->hdr->stat_evictions, 1, __ATOMIC_RELAXED);
+    __atomic_add_fetch(was_expired ? &h->mapping->hdr->stat_expired
+                                   : &h->mapping->hdr->stat_evictions, 1, __ATOMIC_RELAXED);
 }
 
 /* `keep`, never the victim, is the entry an overwrite is replacing. */
 static void SHM_FN(lru_evict_one_keep)(ShmHandle *h, uint32_t keep) {
-    ShmHeader *hdr = h->hdr;
-    uint32_t victim = hdr->lru_tail, spared = 0, now = h->expires_at ? shm_now() : 0;
+    ShmHeader *hdr = h->mapping->hdr;
+    uint32_t victim = hdr->lru_tail, spared = 0, now = h->mapping->expires_at ? shm_now() : 0;
     while (victim != SHM_LRU_NONE) {
         if (victim == keep) {
-            victim = h->lru_prev[victim];
+            victim = h->mapping->lru_prev[victim];
             continue;
         }
         if (SHM_IS_EXPIRED(h, victim, now)) break;
-        if (h->lru_accessed && spared++ < SHM_LRU_SPARE_MAX &&
-            __atomic_load_n(&h->lru_accessed[victim], __ATOMIC_RELAXED)) {
-            __atomic_store_n(&h->lru_accessed[victim], 0, __ATOMIC_RELAXED);
-            uint32_t prev = h->lru_prev[victim];
+        if (h->mapping->lru_accessed && spared++ < SHM_LRU_SPARE_MAX &&
+            __atomic_load_n(&h->mapping->lru_accessed[victim], __ATOMIC_RELAXED)) {
+            __atomic_store_n(&h->mapping->lru_accessed[victim], 0, __ATOMIC_RELAXED);
+            uint32_t prev = h->mapping->lru_prev[victim];
             shm_lru_unlink(h, victim);
             shm_lru_push_front(h, victim);
             victim = prev;
@@ -2754,7 +3022,7 @@ static void SHM_FN(lru_evict_one)(ShmHandle *h) {
 
 /* No eviction for strings that can never be stored: the insert is refused. */
 static inline void SHM_FN(evict_for_insert)(ShmHandle *h, uint32_t klen, uint32_t vlen) {
-    ShmHeader *hdr = h->hdr;
+    ShmHeader *hdr = h->mapping->hdr;
     if (hdr->max_size > 0 && hdr->size >= hdr->max_size &&
         shm_arena_can_hold(hdr, klen) && shm_arena_can_hold(hdr, vlen))
         SHM_FN(lru_evict_one)(h);
@@ -2762,27 +3030,27 @@ static inline void SHM_FN(evict_for_insert)(ShmHandle *h, uint32_t klen, uint32_
 
 static void SHM_FN(expire_at)(ShmHandle *h, uint32_t idx) {
     SHM_FN(remove_at)(h, idx);
-    __atomic_add_fetch(&h->hdr->stat_expired, 1, __ATOMIC_RELAXED);
+    __atomic_add_fetch(&h->mapping->hdr->stat_expired, 1, __ATOMIC_RELAXED);
 }
 
 /* Unforced, skipped for 1, 2, 4 ... 64 s after a flush that freed under a
  * sixteenth of the table.  A second flush in one second can free only the
  * entry the first one kept, left expired by a failed overwrite. */
 static uint32_t SHM_FN(reclaim_expired)(ShmHandle *h, int forced, uint32_t keep) {
-    uint32_t now = shm_now(), cap = h->hdr->table_cap, freed = 0;
-    if (h->reclaim_cap != cap) {
-        h->reclaim_cap = cap;
-        h->reclaim_wait = 0;
-        h->reclaim_at = 0;
+    uint32_t now = shm_now(), cap = h->mapping->hdr->table_cap, freed = 0;
+    if (h->ctx.reclaim_cap != cap) {
+        h->ctx.reclaim_cap = cap;
+        h->ctx.reclaim_wait = 0;
+        h->ctx.reclaim_at = 0;
     }
-    if (h->reclaim_sec == now + 1) {
-        uint64_t kept = h->reclaim_kept;
+    if (h->ctx.reclaim_sec == now + 1) {
+        uint64_t kept = h->ctx.reclaim_kept;
         if (kept == UINT64_MAX) return 0;
-        if ((uint32_t)(kept >> 32) == h->hdr->table_gen) {
+        if ((uint32_t)(kept >> 32) == h->mapping->hdr->table_gen) {
             uint32_t idx = (uint32_t)kept;
             if (idx == keep) return 0;   /* the same overwrite still protects it */
-            h->reclaim_kept = UINT64_MAX;
-            if (SHM_IS_LIVE(h->states[idx]) && SHM_IS_EXPIRED(h, idx, now)) {
+            h->ctx.reclaim_kept = UINT64_MAX;
+            if (SHM_IS_LIVE(h->mapping->states[idx]) && SHM_IS_EXPIRED(h, idx, now)) {
                 shm_sig_check(h);
                 SHM_FN(expire_at)(h, idx);
                 return 1;
@@ -2791,24 +3059,24 @@ static uint32_t SHM_FN(reclaim_expired)(ShmHandle *h, int forced, uint32_t keep)
         }
         forced = 1;   /* a resize moved it */
     }
-    if (!forced && now < h->reclaim_at) return 0;
-    h->reclaim_sec = now + 1;
-    h->reclaim_kept = keep != SHM_LRU_NONE && SHM_IS_EXPIRED(h, keep, now)
-        ? (uint64_t)h->hdr->table_gen << 32 | keep : UINT64_MAX;
+    if (!forced && now < h->ctx.reclaim_at) return 0;
+    h->ctx.reclaim_sec = now + 1;
+    h->ctx.reclaim_kept = keep != SHM_LRU_NONE && SHM_IS_EXPIRED(h, keep, now)
+        ? (uint64_t)h->mapping->hdr->table_gen << 32 | keep : UINT64_MAX;
     shm_sig_hold(h, cap);
     for (uint32_t i = 0; i < cap; i++) {
-        if (i != keep && SHM_IS_LIVE(h->states[i]) && SHM_IS_EXPIRED(h, i, now)) {
+        if (i != keep && SHM_IS_LIVE(h->mapping->states[i]) && SHM_IS_EXPIRED(h, i, now)) {
             shm_sig_check(h);
             SHM_FN(expire_at)(h, i);
             freed++;
         }
     }
     if (freed >= cap / 16) {
-        h->reclaim_wait = 0;
-        h->reclaim_at = 0;
+        h->ctx.reclaim_wait = 0;
+        h->ctx.reclaim_at = 0;
     } else {
-        h->reclaim_wait = h->reclaim_wait ? (h->reclaim_wait < 64 ? h->reclaim_wait * 2 : 64) : 1;
-        h->reclaim_at = now + h->reclaim_wait;
+        h->ctx.reclaim_wait = h->ctx.reclaim_wait ? (h->ctx.reclaim_wait < 64 ? h->ctx.reclaim_wait * 2 : 64) : 1;
+        h->ctx.reclaim_at = now + h->ctx.reclaim_wait;
     }
     return freed;
 }
@@ -2819,8 +3087,8 @@ static inline int SHM_FN(block_is)(uint32_t len_field, uint32_t asize) {
 }
 
 static int SHM_FN(lru_evict_for)(ShmHandle *h, uint32_t slen, uint32_t keep) {
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
     uint32_t asize = shm_arena_round_up(slen);
     uint32_t pos = hdr->lru_tail;
     for (uint32_t n = 0; n < SHM_EVICT_SEARCH && pos != SHM_LRU_NONE; n++) {
@@ -2835,7 +3103,7 @@ static int SHM_FN(lru_evict_for)(ShmHandle *h, uint32_t slen, uint32_t keep) {
             SHM_FN(lru_evict_at)(h, pos);
             return 1;
         }
-        pos = h->lru_prev[pos];
+        pos = h->mapping->lru_prev[pos];
     }
     uint32_t before = hdr->size;
     SHM_FN(lru_evict_one_keep)(h, keep);
@@ -2845,18 +3113,18 @@ static int SHM_FN(lru_evict_for)(ShmHandle *h, uint32_t slen, uint32_t keep) {
 static int SHM_FN(store_or_evict)(ShmHandle *h, uint32_t *off, uint32_t *len,
                                   const char *str, uint32_t slen, bool utf8, uint32_t keep) {
     shm_sig_hold_bytes(h, slen);
-    if (shm_str_store(h->hdr, h->arena, off, len, str, slen, utf8)) return 1;
-    if (!shm_arena_can_hold(h->hdr, slen)) return 0;
+    if (shm_str_store(h->mapping->hdr, h->mapping->arena, off, len, str, slen, utf8)) return 1;
+    if (!shm_arena_can_hold(h->mapping->hdr, slen)) return 0;
     /* One eviction only: if its block was the wrong size, more are as blind. */
-    if (h->lru_prev && SHM_FN(lru_evict_for)(h, slen, keep) &&
-        shm_str_store(h->hdr, h->arena, off, len, str, slen, utf8))
+    if (h->mapping->lru_prev && SHM_FN(lru_evict_for)(h, slen, keep) &&
+        shm_str_store(h->mapping->hdr, h->mapping->arena, off, len, str, slen, utf8))
         return 1;
-    if (h->expires_at && SHM_FN(reclaim_expired)(h, 1, keep) &&
-        shm_str_store(h->hdr, h->arena, off, len, str, slen, utf8))
+    if (h->mapping->expires_at && SHM_FN(reclaim_expired)(h, 1, keep) &&
+        shm_str_store(h->mapping->hdr, h->mapping->arena, off, len, str, slen, utf8))
         return 1;
     /* Arm only after the eviction, which is how a full LRU cache normally stores. */
-    h->arena_failed = 1;
-    h->arena_need = shm_arena_round_up(slen);
+    h->ctx.arena_failed = 1;
+    h->ctx.arena_need = shm_arena_round_up(slen);
     return 0;
 }
 
@@ -2864,12 +3132,12 @@ static int SHM_FN(store_or_evict)(ShmHandle *h, uint32_t *off, uint32_t *len,
  * below its source, so its node points at intact bytes until one aligned 32-bit
  * store repoints it.  A killed writer leaks the free blocks not yet relisted. */
 static uint64_t SHM_FN(arena_compact)(ShmHandle *h, int only_if_useful) {
-    ShmHeader *hdr = h->hdr;
+    ShmHeader *hdr = h->mapping->hdr;
     uint64_t before = hdr->arena_bump;
     if (before <= SHM_ARENA_MIN_ALLOC) return 0;
 
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
     uint32_t cap = hdr->table_cap;
     shm_sig_hold(h, before >= SHM_SIG_HOLD_BYTES ? SHM_SIG_HOLD_MIN : cap);
 
@@ -2900,13 +3168,13 @@ static uint64_t SHM_FN(arena_compact)(ShmHandle *h, int only_if_useful) {
     ShmArenaRef *refs = (ShmArenaRef *)malloc((size_t)n * sizeof *refs);
     if (!refs) return 0;
 
-    uint32_t fcap = shm_arena_snapshot_free(hdr, h->arena, NULL, 0);
+    uint32_t fcap = shm_arena_snapshot_free(hdr, h->mapping->arena, NULL, 0);
     ShmArenaRef *frees = NULL;
     uint32_t fn = 0;
     if (fcap) {
         frees = (ShmArenaRef *)malloc((size_t)fcap * sizeof *frees);
         if (!frees) { free(refs); return 0; }
-        fn = shm_arena_snapshot_free(hdr, h->arena, frees, fcap);
+        fn = shm_arena_snapshot_free(hdr, h->mapping->arena, frees, fcap);
         qsort(frees, fn, sizeof *frees, shm_arena_ref_cmp);
     }
 
@@ -2958,15 +3226,15 @@ static uint64_t SHM_FN(arena_compact)(ShmHandle *h, int only_if_useful) {
         if (off < SHM_ARENA_MIN_ALLOC || (uint64_t)off + size > hdr->arena_cap)
             continue;
         if (bump + size <= off) {
-            memcpy(h->arena + bump, h->arena + off, len);
+            memcpy(h->mapping->arena + bump, h->mapping->arena + off, len);
             __atomic_store_n(offp, (uint32_t)bump, __ATOMIC_RELEASE);
             bump += size;
             vac[vn].off = off; vac[vn].ref = size; vn++;
         } else if ((uint64_t)off + size > bump) {
             /* Stuck: relist the free space below it, or the bump strands it. */
             if ((uint64_t)off > bump) {
-                shm_arena_relist_gap(hdr, h->arena, frees, fn, &fi, (uint32_t)bump, off);
-                shm_arena_relist_gap(hdr, h->arena, vac, vn, &vi, (uint32_t)bump, off);
+                shm_arena_relist_gap(hdr, h->mapping->arena, frees, fn, &fi, (uint32_t)bump, off);
+                shm_arena_relist_gap(hdr, h->mapping->arena, vac, vn, &vi, (uint32_t)bump, off);
             }
             bump = (uint64_t)off + size;
         }
@@ -2985,44 +3253,44 @@ static uint64_t SHM_FN(arena_compact)(ShmHandle *h, int only_if_useful) {
 #define SHM_COMPACT_BACKOFF     64u
 #define SHM_COMPACT_BACKOFF_MAX (1u << 20)
 static void SHM_FN(arena_reclaim)(ShmHandle *h) {
-    ShmHeader *hdr = h->hdr;
-    if (!h->arena) return;
+    ShmHeader *hdr = h->mapping->hdr;
+    if (!h->mapping->arena) return;
     if (hdr->size == 0) {
         /* Even if the bump reads empty: a writer killed among clear()'s plain
          * arena stores can leave lists naming blocks the bump hands out again. */
-        h->arena_failed = 0;
-        h->compact_backoff = 0;
-        h->compact_period = 0;
+        h->ctx.arena_failed = 0;
+        h->ctx.compact_backoff = 0;
+        h->ctx.compact_period = 0;
         shm_arena_reset(hdr);
         return;
     }
 #if SHM_HAS_ARENA
-    if (!h->arena_failed) return;
-    h->arena_failed = 0;
+    if (!h->ctx.arena_failed) return;
+    h->ctx.arena_failed = 0;
     /* A sixteenth of the entries gone since may have freed what the slide lacked. */
-    if (h->compact_backoff && hdr->size < h->compact_size - h->compact_size / 16)
-        h->compact_backoff = 0;
-    if (h->compact_backoff) { h->compact_backoff--; return; }
+    if (h->ctx.compact_backoff && hdr->size < h->ctx.compact_size - h->ctx.compact_size / 16)
+        h->ctx.compact_backoff = 0;
+    if (h->ctx.compact_backoff) { h->ctx.compact_backoff--; return; }
     uint64_t got = SHM_FN(arena_compact)(h, 1);
-    if (got >= h->arena_need) {
-        h->compact_period = 0;
-    } else if (h->compact_period >= SHM_COMPACT_BACKOFF_MAX / 8) {
-        h->compact_period = SHM_COMPACT_BACKOFF_MAX;
+    if (got >= h->ctx.arena_need) {
+        h->ctx.compact_period = 0;
+    } else if (h->ctx.compact_period >= SHM_COMPACT_BACKOFF_MAX / 8) {
+        h->ctx.compact_period = SHM_COMPACT_BACKOFF_MAX;
     } else {
-        h->compact_period = h->compact_period ? h->compact_period * 8 : SHM_COMPACT_BACKOFF;
+        h->ctx.compact_period = h->ctx.compact_period ? h->ctx.compact_period * 8 : SHM_COMPACT_BACKOFF;
     }
-    h->compact_size = hdr->size;
-    h->compact_backoff = h->compact_period;
+    h->ctx.compact_size = hdr->size;
+    h->ctx.compact_backoff = h->ctx.compact_period;
 #endif
 }
 
 /* No free slot on a TTL map: flush the expired, take the first freed on the path. */
 static uint32_t SHM_FN(insert_slot)(ShmHandle *h, uint32_t pos, uint32_t mask, uint32_t insert_pos) {
-    if (insert_pos != UINT32_MAX || !h->expires_at || !SHM_FN(reclaim_expired)(h, 1, SHM_LRU_NONE))
+    if (insert_pos != UINT32_MAX || !h->mapping->expires_at || !SHM_FN(reclaim_expired)(h, 1, SHM_LRU_NONE))
         return insert_pos;
     for (uint32_t i = 0; i <= mask; i++) {
         uint32_t idx = (pos + i) & mask;
-        if (!SHM_IS_LIVE(h->states[idx])) return idx;
+        if (!SHM_IS_LIVE(h->mapping->states[idx])) return idx;
     }
     return UINT32_MAX;
 }
@@ -3034,21 +3302,21 @@ static uint32_t SHM_FN(insert_slot)(ShmHandle *h, uint32_t pos, uint32_t mask, u
 /* Complete a committed move: repoint the LRU neighbours at dst, then free src. */
 static inline __attribute__((always_inline))
 void SHM_FN(rz_settle)(ShmHandle *h, uint32_t src, uint32_t dst) {
-    ShmHeader *hdr = h->hdr;
-    if (h->lru_prev) {
-        uint32_t p = h->lru_prev[dst], n = h->lru_next[dst];
-        if (p != SHM_LRU_NONE) h->lru_next[p] = dst;
+    ShmHeader *hdr = h->mapping->hdr;
+    if (h->mapping->lru_prev) {
+        uint32_t p = h->mapping->lru_prev[dst], n = h->mapping->lru_next[dst];
+        if (p != SHM_LRU_NONE) h->mapping->lru_next[p] = dst;
         else if (hdr->lru_head == src) hdr->lru_head = dst;
-        if (n != SHM_LRU_NONE) h->lru_prev[n] = dst;
+        if (n != SHM_LRU_NONE) h->mapping->lru_prev[n] = dst;
         else if (hdr->lru_tail == src) hdr->lru_tail = dst;
     }
     __atomic_signal_fence(__ATOMIC_SEQ_CST);
-    h->states[src] = SHM_EMPTY;
+    h->mapping->states[src] = SHM_EMPTY;
     __atomic_signal_fence(__ATOMIC_SEQ_CST);
-    if (h->expires_at) h->expires_at[src] = 0;
-    if (h->lru_prev) {
-        h->lru_prev[src] = h->lru_next[src] = SHM_LRU_NONE;
-        if (h->lru_accessed) h->lru_accessed[src] = 0;
+    if (h->mapping->expires_at) h->mapping->expires_at[src] = 0;
+    if (h->mapping->lru_prev) {
+        h->mapping->lru_prev[src] = h->mapping->lru_next[src] = SHM_LRU_NONE;
+        if (h->mapping->lru_accessed) h->mapping->lru_accessed[src] = 0;
     }
 }
 
@@ -3056,19 +3324,19 @@ void SHM_FN(rz_settle)(ShmHandle *h, uint32_t src, uint32_t dst) {
 static inline __attribute__((always_inline))
 void SHM_FN(rz_move)(ShmHandle *h, uint32_t src, uint32_t dst, uint8_t st) {
     if (src != dst) {
-        SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-        __atomic_store_n(&h->hdr->rz_move, (uint64_t)src | (uint64_t)dst << 32, __ATOMIC_RELAXED);
+        SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+        __atomic_store_n(&h->mapping->hdr->rz_move, (uint64_t)src | (uint64_t)dst << 32, __ATOMIC_RELAXED);
         __atomic_signal_fence(__ATOMIC_SEQ_CST);
         nodes[dst] = nodes[src];
-        if (h->expires_at) h->expires_at[dst] = h->expires_at[src];
-        if (h->lru_prev) {
-            h->lru_prev[dst] = h->lru_prev[src];
-            h->lru_next[dst] = h->lru_next[src];
-            if (h->lru_accessed)
-                h->lru_accessed[dst] = __atomic_load_n(&h->lru_accessed[src], __ATOMIC_RELAXED);
+        if (h->mapping->expires_at) h->mapping->expires_at[dst] = h->mapping->expires_at[src];
+        if (h->mapping->lru_prev) {
+            h->mapping->lru_prev[dst] = h->mapping->lru_prev[src];
+            h->mapping->lru_next[dst] = h->mapping->lru_next[src];
+            if (h->mapping->lru_accessed)
+                h->mapping->lru_accessed[dst] = __atomic_load_n(&h->mapping->lru_accessed[src], __ATOMIC_RELAXED);
         }
     }
-    shm_publish_tag(h->states, dst, st);
+    shm_publish_tag(h->mapping->states, dst, st);
     if (src != dst) {
         __atomic_signal_fence(__ATOMIC_SEQ_CST);
         SHM_FN(rz_settle)(h, src, dst);
@@ -3079,9 +3347,9 @@ void SHM_FN(rz_move)(ShmHandle *h, uint32_t src, uint32_t dst, uint8_t st) {
  * free slot, placed next.  0 (no free slot) only on a record resize() did not write. */
 static int SHM_FN(rz_place)(ShmHandle *h, uint32_t s, uint32_t mask,
                             uint32_t work, uint32_t *spare) {
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
     for (;;) {
         uint32_t hash = SHM_FN(node_hash)(h, &nodes[s]);
         uint32_t t = hash & mask, n = 0;
@@ -3105,8 +3373,8 @@ static int SHM_FN(rz_place)(ShmHandle *h, uint32_t s, uint32_t mask,
 }
 
 static void SHM_FN(rz_run)(ShmHandle *h) {
-    ShmHeader *hdr = h->hdr;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    uint8_t *states = h->mapping->states;
     uint8_t phase = __atomic_load_n(&hdr->rz_phase, __ATOMIC_ACQUIRE);
     if (phase == SHM_RZ_NONE) return;
     if (phase == SHM_RZ_CLEAR) {
@@ -3124,7 +3392,7 @@ static void SHM_FN(rz_run)(ShmHandle *h) {
      * changes last. */
     uint32_t cap = hdr->table_cap;
     if (phase > SHM_RZ_PLACE || hdr->rz_seq != __atomic_load_n(&hdr->seq, __ATOMIC_RELAXED) ||
-        !shm_rz_cap_ok(old_cap, h->max_mask) || !shm_rz_cap_ok(new_cap, h->max_mask) ||
+        !shm_rz_cap_ok(old_cap, h->mapping->max_mask) || !shm_rz_cap_ok(new_cap, h->mapping->max_mask) ||
         (cap != old_cap && cap != new_cap)) {
         __atomic_store_n(&hdr->rz_phase, SHM_RZ_NONE, __ATOMIC_RELEASE);
         return;
@@ -3165,8 +3433,8 @@ static void SHM_FN(rz_run)(ShmHandle *h) {
 #ifndef SHM_KEY_IS_INT
             uint32_t j = i + SHM_RZ_PREFETCH_AHEAD;
             if (prefetch && j < scan && states[j] == SHM_MOVE) {
-                const SHM_NODE_TYPE *nd = (const SHM_NODE_TYPE *)h->nodes + j;
-                if (!SHM_IS_INLINE(nd->key_len)) __builtin_prefetch(h->arena + nd->key_off);
+                const SHM_NODE_TYPE *nd = (const SHM_NODE_TYPE *)h->mapping->nodes + j;
+                if (!SHM_IS_INLINE(nd->key_len)) __builtin_prefetch(h->mapping->arena + nd->key_off);
             }
 #endif
             if (states[i] != SHM_MOVE) continue;
@@ -3181,27 +3449,27 @@ static void SHM_FN(rz_run)(ShmHandle *h) {
     __atomic_signal_fence(__ATOMIC_SEQ_CST);
     __atomic_store_n(&hdr->table_cap, new_cap, __ATOMIC_RELEASE);
     /* Rehashing can move an expired entry behind a partial flush's cursor. */
-    if (h->expires_at) hdr->flush_cursor = 0;
+    if (h->mapping->expires_at) hdr->flush_cursor = 0;
     hdr->table_gen++;
     __atomic_signal_fence(__ATOMIC_SEQ_CST);
     __atomic_store_n(&hdr->rz_phase, SHM_RZ_NONE, __ATOMIC_RELEASE);
 }
 
 static int SHM_FN(resize)(ShmHandle *h, uint32_t new_cap) {
-    ShmHeader *hdr = h->hdr;
+    ShmHeader *hdr = h->mapping->hdr;
     uint32_t old_cap = hdr->table_cap, live;
-    if (!shm_rz_cap_ok(old_cap, h->max_mask) || !shm_rz_cap_ok(new_cap, h->max_mask)) return 0;
+    if (!shm_rz_cap_ok(old_cap, h->mapping->max_mask) || !shm_rz_cap_ok(new_cap, h->mapping->max_mask)) return 0;
     shm_sig_hold(h, old_cap > new_cap ? old_cap : new_cap);
-    live = shm_count_live(h->states, old_cap);
+    live = shm_count_live(h->mapping->states, old_cap);
     /* Placement needs a free slot to park in. */
     if (live >= new_cap) return 0;
     if (live == 0) {
         /* No record needed: the table is a whole empty one after each store. */
-        memset(h->states, SHM_EMPTY, old_cap > new_cap ? old_cap : new_cap);
+        memset(h->mapping->states, SHM_EMPTY, old_cap > new_cap ? old_cap : new_cap);
         __atomic_store_n(&hdr->tombstones, 0, __ATOMIC_RELAXED);
         __atomic_signal_fence(__ATOMIC_SEQ_CST);
         __atomic_store_n(&hdr->table_cap, new_cap, __ATOMIC_RELEASE);
-        if (h->expires_at) hdr->flush_cursor = 0;
+        if (h->mapping->expires_at) hdr->flush_cursor = 0;
         hdr->table_gen++;
         return 1;
     }
@@ -3218,48 +3486,48 @@ static int SHM_FN(resize)(ShmHandle *h, uint32_t new_cap) {
 }
 
 static __attribute__((noinline)) void SHM_FN(grow_or_compact)(ShmHandle *h) {
-    ShmHeader *hdr = h->hdr;
+    ShmHeader *hdr = h->mapping->hdr;
     uint32_t size = hdr->size, tomb = hdr->tombstones, cap = hdr->table_cap;
     if (shm_over_load(size, tomb, cap)) {
-        if (h->expires_at && SHM_FN(reclaim_expired)(h, 0, SHM_LRU_NONE) != 0) {
+        if (h->mapping->expires_at && SHM_FN(reclaim_expired)(h, 0, SHM_LRU_NONE) != 0) {
             size = hdr->size;
             tomb = hdr->tombstones;
         }
         /* Grow even while iterating (iterators reset on the table_gen bump), or an
          * abandoned each() wedges the table; compaction and shrink stay deferred. */
-        if (h->expires_at && tomb >= cap / 16 && !shm_over_load(size, 0, cap) && h->iterating == 0)
+        if (h->mapping->expires_at && tomb >= cap / 16 && !shm_over_load(size, 0, cap) && h->ctx.iterating == 0)
             SHM_FN(resize)(h, cap);
         else if (cap < hdr->max_table_cap)
             SHM_FN(resize)(h, cap * 2);
         else if (shm_needs_compaction(size, tomb, cap))
             SHM_FN(resize)(h, cap);
     } else if (shm_needs_compaction(size, tomb, cap)) {
-        if (h->iterating > 0) { h->deferred = 1; return; }
+        if (h->ctx.iterating > 0) { h->ctx.deferred = 1; return; }
         SHM_FN(resize)(h, cap);
     }
 }
 
 static inline __attribute__((always_inline)) void SHM_FN(maybe_grow)(ShmHandle *h) {
-    const ShmHeader *hdr = h->hdr;
+    const ShmHeader *hdr = h->mapping->hdr;
     uint32_t size = hdr->size, tomb = hdr->tombstones, cap = hdr->table_cap;
     if (__builtin_expect(shm_over_load(size, tomb, cap) || shm_needs_compaction(size, tomb, cap), 0))
         SHM_FN(grow_or_compact)(h);
 }
 
 static inline void SHM_FN(maybe_shrink)(ShmHandle *h) {
-    ShmHeader *hdr = h->hdr;
+    ShmHeader *hdr = h->mapping->hdr;
     if (__builtin_expect(shm_under_load(hdr->size, hdr->table_cap), 0)) {
-        if (h->iterating > 0) { h->deferred = 1; return; }
+        if (h->ctx.iterating > 0) { h->ctx.deferred = 1; return; }
         SHM_FN(resize)(h, shm_shrink_target(hdr->size, hdr->table_cap));
     }
 }
 
 static inline void SHM_FN(flush_deferred)(ShmHandle *h) {
-    if (!h || !h->deferred || h->iterating > 0) return;
-    h->deferred = 0;
+    if (!h || !h->ctx.deferred || h->ctx.iterating > 0) return;
+    h->ctx.deferred = 0;
     /* A deferred resize outlives freeze(), and no caller here has a frozen guard. */
-    if (h->readonly || shm_is_sealed(h)) return;
-    ShmHeader *hdr = h->hdr;
+    if (h->ctx.readonly || shm_is_sealed(h)) return;
+    ShmHeader *hdr = h->mapping->hdr;
     shm_rwlock_wrlock(h);
     /* Re-test under the lock: freeze() seals under it. */
     if (shm_is_sealed(h)) { shm_rwlock_wrunlock(h); return; }
@@ -3293,9 +3561,9 @@ static int SHM_FN(put_inner)(ShmHandle *h,
 #endif
     uint32_t ttl_sec
 ) {
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
 
     SHM_FN(maybe_grow)(h);
     uint32_t mask = hdr->table_cap - 1;
@@ -3309,7 +3577,7 @@ static int SHM_FN(put_inner)(ShmHandle *h,
     uint32_t insert_pos = UINT32_MAX;
 
     uint32_t exp_ts = 0;
-    if (h->expires_at) {
+    if (h->mapping->expires_at) {
         uint32_t ttl = (ttl_sec == SHM_TTL_USE_DEFAULT) ? hdr->default_ttl : ttl_sec;
         if (ttl > 0)
             exp_ts = shm_expiry_ts(ttl);
@@ -3334,7 +3602,7 @@ static int SHM_FN(put_inner)(ShmHandle *h,
 #ifdef SHM_KEY_IS_INT
         if (SHM_KEY_EQ(&nodes[idx], key)) {
 #else
-        if (SHM_KEY_EQ_STR(&nodes[idx], h->arena, h->hdr->arena_cap, key_str, key_len, key_utf8)) {
+        if (SHM_KEY_EQ_STR(&nodes[idx], h->mapping->arena, h->mapping->hdr->arena_cap, key_str, key_len, key_utf8)) {
 #endif
 #ifdef SHM_VAL_IS_STR
             {
@@ -3344,15 +3612,15 @@ static int SHM_FN(put_inner)(ShmHandle *h,
                 uint32_t old_lf = nodes[idx].val_len;
                 if (!SHM_FN(store_or_evict)(h, &nodes[idx].val_off, &nodes[idx].val_len, val_str, val_len, val_utf8, idx))
                     return 0;
-                shm_str_free(hdr, h->arena, old_off, old_lf);
+                shm_str_free(hdr, h->mapping->arena, old_off, old_lf);
             }
 #else
             __atomic_store_n(&nodes[idx].value, value, __ATOMIC_RELAXED);
 #endif
-            if (h->lru_prev) shm_lru_promote(h, idx);
-            if (h->expires_at) {
-                if (ttl_sec != SHM_TTL_USE_DEFAULT || h->expires_at[idx] != 0)
-                    h->expires_at[idx] = exp_ts;
+            if (h->mapping->lru_prev) shm_lru_promote(h, idx);
+            if (h->mapping->expires_at) {
+                if (ttl_sec != SHM_TTL_USE_DEFAULT || h->mapping->expires_at[idx] != 0)
+                    h->mapping->expires_at[idx] = exp_ts;
             }
             return 1;
         }
@@ -3376,7 +3644,7 @@ static int SHM_FN(put_inner)(ShmHandle *h,
 #ifdef SHM_VAL_IS_STR
     if (!SHM_FN(store_or_evict)(h, &nodes[insert_pos].val_off, &nodes[insert_pos].val_len, val_str, val_len, val_utf8, SHM_LRU_NONE)) {
 #ifndef SHM_KEY_IS_INT
-        shm_str_free(hdr, h->arena, nodes[insert_pos].key_off, nodes[insert_pos].key_len);
+        shm_str_free(hdr, h->mapping->arena, nodes[insert_pos].key_off, nodes[insert_pos].key_len);
 #endif
         return 0;
     }
@@ -3384,14 +3652,14 @@ static int SHM_FN(put_inner)(ShmHandle *h,
     __atomic_store_n(&nodes[insert_pos].value, value, __ATOMIC_RELAXED);
 #endif
 
-    if (h->expires_at) h->expires_at[insert_pos] = exp_ts;
+    if (h->mapping->expires_at) h->mapping->expires_at[insert_pos] = exp_ts;
     shm_publish_tag(states, insert_pos, SHM_MAKE_TAG(hash));
     /* tombstones-- before size++, or a saturated map briefly reads as
      * size + tombstones > table_cap, which an attach refuses. */
     if (was_tombstone) hdr->tombstones--;
     hdr->size++;
 
-    if (h->lru_prev) shm_lru_push_front(h, insert_pos);
+    if (h->mapping->lru_prev) shm_lru_push_front(h, insert_pos);
 
     return 1;
 }
@@ -3414,8 +3682,8 @@ static int SHM_FN(put_impl)(ShmHandle *h,
 #else
     SHM_SHARD_DISPATCH(h, key_str, key_len);
 #endif
-    shm_rwlock_wrlock(h);
-    shm_seqlock_write_begin(&h->hdr->seq);
+    if (!shm_rwlock_wrlock(h) || !shm_write_allowed(h, 1)) return 0;
+    shm_seqlock_write_begin(&h->mapping->hdr->seq);
     int rc = SHM_FN(put_inner)(h,
 #ifdef SHM_KEY_IS_INT
         key,
@@ -3428,7 +3696,7 @@ static int SHM_FN(put_impl)(ShmHandle *h,
         value,
 #endif
         ttl_sec);
-    shm_seqlock_write_end(&h->hdr->seq);
+    shm_seqlock_write_end(&h->mapping->hdr->seq);
     shm_rwlock_wrunlock(h);
     return rc;
 }
@@ -3503,7 +3771,7 @@ static inline int SHM_FN(key_at)(const ShmHandle *h, const SHM_NODE_TYPE *n,
     }
     uint32_t koff = n->key_off;
     if (koff < SHM_ARENA_MIN_ALLOC || (uint64_t)koff + kl > arena_cap) return -1;
-    return memcmp(h->arena + koff, key_str, kl) == 0;
+    return memcmp(h->mapping->arena + koff, key_str, kl) == 0;
 }
 #endif
 
@@ -3514,8 +3782,8 @@ static inline uint32_t SHM_FN(probe_lockfree)(const ShmHandle *h, uint32_t mask,
     const char *key_str, uint32_t key_len, uint64_t arena_cap
 #endif
 ) {
-    const SHM_NODE_TYPE *nodes = (const SHM_NODE_TYPE *)h->nodes;
-    const uint8_t *states = h->states;
+    const SHM_NODE_TYPE *nodes = (const SHM_NODE_TYPE *)h->mapping->nodes;
+    const uint8_t *states = h->mapping->states;
     uint32_t pos = hash & mask;
     uint8_t tag = SHM_MAKE_TAG(hash);
     uint32_t i = 0;
@@ -3576,9 +3844,9 @@ static int SHM_FN(get)(ShmHandle *h,
 #ifndef SHM_KEY_IS_INT
     (void)key_utf8;
 #endif
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint32_t max_mask = h->max_mask;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint32_t max_mask = h->mapping->max_mask;
 #if !defined(SHM_KEY_IS_INT) || defined(SHM_VAL_IS_STR)
     uint64_t arena_cap = hdr->arena_cap;
 #endif
@@ -3591,23 +3859,24 @@ static int SHM_FN(get)(ShmHandle *h,
     int locked = 0;
 #define SHM_GET_RETURN(v) do { if (locked) shm_rwlock_rdunlock(h); return (v); } while (0)
     for (int pass = 0; ; pass++) {
-        if (pass == SHM_READ_TRIES_UNLOCKED && !h->readonly) {
-            shm_rwlock_rdlock(h);
+        if (pass == SHM_READ_TRIES_UNLOCKED && !h->ctx.readonly) {
+            if (!shm_rwlock_rdlock(h)) return 0;
             locked = 1;
         }
         uint32_t seq = shm_seqlock_read_begin(h);
+        if (h->ctx.error) SHM_GET_RETURN(0);
 
         uint32_t mask = (hdr->table_cap - 1) & max_mask;
-        if (h->expires_at) __builtin_prefetch(&h->expires_at[hash & mask], 0, 1);
-        if (h->lru_accessed) __builtin_prefetch(&h->lru_accessed[hash & mask], 0, 1);
+        if (h->mapping->expires_at) __builtin_prefetch(&h->mapping->expires_at[hash & mask], 0, 1);
+        if (h->mapping->lru_accessed) __builtin_prefetch(&h->mapping->lru_accessed[hash & mask], 0, 1);
 #ifdef SHM_KEY_IS_INT
         uint32_t local_idx = SHM_FN(probe_lockfree)(h, mask, hash, key);
 #else
         uint32_t local_idx = SHM_FN(probe_lockfree)(h, mask, hash, key_str, key_len, arena_cap);
 #endif
         int found = local_idx != UINT32_MAX;
-        if (found && h->expires_at) {
-            uint32_t exp = h->expires_at[local_idx];
+        if (found && h->mapping->expires_at) {
+            uint32_t exp = h->mapping->expires_at[local_idx];
             if (exp != 0 && shm_now() >= exp) found = 0;
         }
 
@@ -3616,27 +3885,37 @@ static int SHM_FN(get)(ShmHandle *h,
             uint32_t local_vlen_packed = nodes[local_idx].val_len;
             uint32_t local_vl = SHM_STR_LEN(local_vlen_packed);
             uint32_t local_voff = nodes[local_idx].val_off;
+            if (h->ctx.deadline_ns && local_vl > h->ctx.copy_limit) {
+                if (shm_seqlock_read_retry(&hdr->seq, seq)) continue;
+                *out_len = local_vl;
+                h->ctx.error = ENOBUFS;
+                SHM_GET_RETURN(0);
+            }
             if (SHM_IS_INLINE(local_vlen_packed)) {
-                if (local_vl > h->copy_buf_size || !h->copy_buf) {
+                if (local_vl > h->ctx.copy_buf_size || !h->ctx.copy_buf) {
                     if (!shm_ensure_copy_buf(h, local_vl > 0 ? local_vl : 1)) SHM_GET_RETURN(0);
                     continue;
                 }
-                shm_inline_read(local_voff, local_vlen_packed, h->copy_buf);
+                shm_inline_read(local_voff, local_vlen_packed, h->ctx.copy_buf);
             } else {
                 if (local_voff < SHM_ARENA_MIN_ALLOC || (uint64_t)local_voff + local_vl > arena_cap) {
                     /* Retry only if seq moved (torn); stable corruption reads as zeros. */
                     if (shm_seqlock_read_retry(&hdr->seq, seq)) continue;
-                    if (local_vl > h->copy_buf_size || !h->copy_buf) {
+                    if (h->ctx.deadline_ns) {
+                        h->ctx.error = EILSEQ;
+                        SHM_GET_RETURN(0);
+                    }
+                    if (local_vl > h->ctx.copy_buf_size || !h->ctx.copy_buf) {
                         if (!shm_ensure_copy_buf(h, local_vl > 0 ? local_vl : 1)) SHM_GET_RETURN(0);
                         continue;
                     }
-                    memset(h->copy_buf, 0, local_vl);
+                    memset(h->ctx.copy_buf, 0, local_vl);
                 } else {
-                    if (local_vl > h->copy_buf_size || !h->copy_buf) {
+                    if (local_vl > h->ctx.copy_buf_size || !h->ctx.copy_buf) {
                         if (!shm_ensure_copy_buf(h, local_vl > 0 ? local_vl : 1)) SHM_GET_RETURN(0);
                         continue;
                     }
-                    memcpy(h->copy_buf, h->arena + local_voff, local_vl);
+                    memcpy(h->ctx.copy_buf, h->mapping->arena + local_voff, local_vl);
                 }
             }
 #else
@@ -3652,7 +3931,7 @@ static int SHM_FN(get)(ShmHandle *h,
 
             shm_lru_mark(h, local_idx);
 #ifdef SHM_VAL_IS_STR
-            *out_str = h->copy_buf;
+            *out_str = h->ctx.copy_buf;
             *out_len = local_vl;
             *out_utf8 = SHM_UNPACK_UTF8(local_vlen_packed);
 #else
@@ -3682,8 +3961,8 @@ static int SHM_FN(exists)(ShmHandle *h,
 #ifndef SHM_KEY_IS_INT
     (void)key_utf8;
 #endif
-    ShmHeader *hdr = h->hdr;
-    uint32_t max_mask = h->max_mask;
+    ShmHeader *hdr = h->mapping->hdr;
+    uint32_t max_mask = h->mapping->max_mask;
 #ifndef SHM_KEY_IS_INT
     uint64_t arena_cap = hdr->arena_cap;
     uint32_t hash = SHM_HASH_KEY_STR(key_str, key_len);
@@ -3693,22 +3972,26 @@ static int SHM_FN(exists)(ShmHandle *h,
 
     int locked = 0;
     for (int pass = 0; ; pass++) {
-        if (pass == SHM_READ_TRIES_UNLOCKED && !h->readonly) {
-            shm_rwlock_rdlock(h);
+        if (pass == SHM_READ_TRIES_UNLOCKED && !h->ctx.readonly) {
+            if (!shm_rwlock_rdlock(h)) return 0;
             locked = 1;
         }
         uint32_t seq = shm_seqlock_read_begin(h);
+        if (h->ctx.error) {
+            if (locked) shm_rwlock_rdunlock(h);
+            return 0;
+        }
 
         uint32_t mask = (hdr->table_cap - 1) & max_mask;
-        if (h->expires_at) __builtin_prefetch(&h->expires_at[hash & mask], 0, 1);
+        if (h->mapping->expires_at) __builtin_prefetch(&h->mapping->expires_at[hash & mask], 0, 1);
 #ifdef SHM_KEY_IS_INT
         uint32_t idx = SHM_FN(probe_lockfree)(h, mask, hash, key);
 #else
         uint32_t idx = SHM_FN(probe_lockfree)(h, mask, hash, key_str, key_len, arena_cap);
 #endif
         int found = idx != UINT32_MAX;
-        if (found && h->expires_at) {
-            uint32_t exp = h->expires_at[idx];
+        if (found && h->mapping->expires_at) {
+            uint32_t exp = h->mapping->expires_at[idx];
             if (exp != 0 && shm_now() >= exp) found = 0;
         }
 
@@ -3726,9 +4009,9 @@ static int SHM_FN(remove_inner)(ShmHandle *h,
     const char *key_str, uint32_t key_len, bool key_utf8
 #endif
 ) {
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
     uint32_t mask = hdr->table_cap - 1;
 #ifdef SHM_KEY_IS_INT
     uint32_t hash = SHM_HASH_KEY(key);
@@ -3736,7 +4019,7 @@ static int SHM_FN(remove_inner)(ShmHandle *h,
     shm_sig_hold_bytes(h, key_len);
     uint32_t hash = SHM_HASH_KEY_STR(key_str, key_len);
 #endif
-    uint32_t now = h->expires_at ? shm_now() : 0;
+    uint32_t now = h->mapping->expires_at ? shm_now() : 0;
     uint32_t pos = hash & mask;
     uint8_t tag = SHM_MAKE_TAG(hash);
     for (uint32_t i = 0; i <= mask; i++) {
@@ -3749,7 +4032,7 @@ static int SHM_FN(remove_inner)(ShmHandle *h,
 #ifdef SHM_KEY_IS_INT
         if (SHM_KEY_EQ(&nodes[idx], key)) {
 #else
-        if (SHM_KEY_EQ_STR(&nodes[idx], h->arena, h->hdr->arena_cap, key_str, key_len, key_utf8)) {
+        if (SHM_KEY_EQ_STR(&nodes[idx], h->mapping->arena, h->mapping->hdr->arena_cap, key_str, key_len, key_utf8)) {
 #endif
             /* Expired is absent, as every other operation reports it. */
             if (SHM_IS_EXPIRED(h, idx, now)) {
@@ -3775,8 +4058,8 @@ static int SHM_FN(remove)(ShmHandle *h,
 #else
     SHM_SHARD_DISPATCH(h, key_str, key_len);
 #endif
-    ShmHeader *hdr = h->hdr;
-    shm_rwlock_wrlock(h);
+    ShmHeader *hdr = h->mapping->hdr;
+    if (!shm_rwlock_wrlock(h) || !shm_write_allowed(h, 1)) return 0;
     shm_seqlock_write_begin(&hdr->seq);
     int rc = SHM_FN(remove_inner)(h,
 #ifdef SHM_KEY_IS_INT
@@ -3811,11 +4094,11 @@ static int SHM_FN(add_impl)(ShmHandle *h,
 #else
     SHM_SHARD_DISPATCH(h, key_str, key_len);
 #endif
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
     shm_rwlock_wrlock(h);
-    uint32_t now = h->expires_at ? shm_now() : 0;
+    uint32_t now = h->mapping->expires_at ? shm_now() : 0;
     shm_seqlock_write_begin(&hdr->seq);
 
     SHM_FN(maybe_grow)(h);
@@ -3847,7 +4130,7 @@ static int SHM_FN(add_impl)(ShmHandle *h,
 #ifdef SHM_KEY_IS_INT
         if (SHM_KEY_EQ(&nodes[idx], key)) {
 #else
-        if (SHM_KEY_EQ_STR(&nodes[idx], h->arena, h->hdr->arena_cap, key_str, key_len, key_utf8)) {
+        if (SHM_KEY_EQ_STR(&nodes[idx], h->mapping->arena, h->mapping->hdr->arena_cap, key_str, key_len, key_utf8)) {
 #endif
             if (SHM_IS_EXPIRED(h, idx, now)) {
                 SHM_FN(expire_at)(h, idx);
@@ -3882,7 +4165,7 @@ static int SHM_FN(add_impl)(ShmHandle *h,
 #ifdef SHM_VAL_IS_STR
     if (!SHM_FN(store_or_evict)(h, &nodes[insert_pos].val_off, &nodes[insert_pos].val_len, val_str, val_len, val_utf8, SHM_LRU_NONE)) {
 #ifndef SHM_KEY_IS_INT
-        shm_str_free(hdr, h->arena, nodes[insert_pos].key_off, nodes[insert_pos].key_len);
+        shm_str_free(hdr, h->mapping->arena, nodes[insert_pos].key_off, nodes[insert_pos].key_len);
 #endif
         shm_seqlock_write_end(&hdr->seq);
         shm_rwlock_wrunlock(h);
@@ -3891,16 +4174,16 @@ static int SHM_FN(add_impl)(ShmHandle *h,
 #else
     __atomic_store_n(&nodes[insert_pos].value, value, __ATOMIC_RELAXED);
 #endif
-    if (h->expires_at) {
+    if (h->mapping->expires_at) {
         uint32_t ttl = (ttl_sec == SHM_TTL_USE_DEFAULT) ? hdr->default_ttl : ttl_sec;
-        h->expires_at[insert_pos] = ttl > 0 ? shm_expiry_ts(ttl) : 0;
+        h->mapping->expires_at[insert_pos] = ttl > 0 ? shm_expiry_ts(ttl) : 0;
     }
     shm_publish_tag(states, insert_pos, SHM_MAKE_TAG(hash));
     /* tombstones-- before size++: see put_inner */
     if (was_tombstone) hdr->tombstones--;
     hdr->size++;
 
-    if (h->lru_prev) shm_lru_push_front(h, insert_pos);
+    if (h->mapping->lru_prev) shm_lru_push_front(h, insert_pos);
 
     shm_seqlock_write_end(&hdr->seq);
     shm_rwlock_wrunlock(h);
@@ -3981,11 +4264,11 @@ static int SHM_FN(update_impl)(ShmHandle *h,
 #else
     SHM_SHARD_DISPATCH(h, key_str, key_len);
 #endif
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
     shm_rwlock_wrlock(h);
-    uint32_t now = h->expires_at ? shm_now() : 0;
+    uint32_t now = h->mapping->expires_at ? shm_now() : 0;
     shm_seqlock_write_begin(&hdr->seq);
 
     uint32_t mask = hdr->table_cap - 1;
@@ -4008,7 +4291,7 @@ static int SHM_FN(update_impl)(ShmHandle *h,
 #ifdef SHM_KEY_IS_INT
         if (SHM_KEY_EQ(&nodes[idx], key)) {
 #else
-        if (SHM_KEY_EQ_STR(&nodes[idx], h->arena, h->hdr->arena_cap, key_str, key_len, key_utf8)) {
+        if (SHM_KEY_EQ_STR(&nodes[idx], h->mapping->arena, h->mapping->hdr->arena_cap, key_str, key_len, key_utf8)) {
 #endif
             if (SHM_IS_EXPIRED(h, idx, now)) {
                 SHM_FN(expire_at)(h, idx);
@@ -4027,18 +4310,18 @@ static int SHM_FN(update_impl)(ShmHandle *h,
                     shm_rwlock_wrunlock(h);
                     return 0;
                 }
-                shm_str_free(hdr, h->arena, old_off, old_lf);
+                shm_str_free(hdr, h->mapping->arena, old_off, old_lf);
             }
 #else
             __atomic_store_n(&nodes[idx].value, value, __ATOMIC_RELAXED);
 #endif
-            if (h->lru_prev) shm_lru_promote(h, idx);
-            if (h->expires_at) {
+            if (h->mapping->lru_prev) shm_lru_promote(h, idx);
+            if (h->mapping->expires_at) {
                 if (ttl_sec == SHM_TTL_USE_DEFAULT) {
-                    if (hdr->default_ttl > 0 && h->expires_at[idx] != 0)
-                        h->expires_at[idx] = shm_expiry_ts(hdr->default_ttl);
+                    if (hdr->default_ttl > 0 && h->mapping->expires_at[idx] != 0)
+                        h->mapping->expires_at[idx] = shm_expiry_ts(hdr->default_ttl);
                 } else {
-                    h->expires_at[idx] = ttl_sec > 0 ? shm_expiry_ts(ttl_sec) : 0;
+                    h->mapping->expires_at[idx] = ttl_sec > 0 ? shm_expiry_ts(ttl_sec) : 0;
                 }
             }
 
@@ -4128,11 +4411,11 @@ static int SHM_FN(swap)(ShmHandle *h,
 #else
     SHM_SHARD_DISPATCH(h, key_str, key_len);
 #endif
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
     shm_rwlock_wrlock(h);
-    uint32_t now = h->expires_at ? shm_now() : 0;
+    uint32_t now = h->mapping->expires_at ? shm_now() : 0;
     shm_seqlock_write_begin(&hdr->seq);
 
     SHM_FN(maybe_grow)(h);
@@ -4164,7 +4447,7 @@ static int SHM_FN(swap)(ShmHandle *h,
 #ifdef SHM_KEY_IS_INT
         if (SHM_KEY_EQ(&nodes[idx], key)) {
 #else
-        if (SHM_KEY_EQ_STR(&nodes[idx], h->arena, h->hdr->arena_cap, key_str, key_len, key_utf8)) {
+        if (SHM_KEY_EQ_STR(&nodes[idx], h->mapping->arena, h->mapping->hdr->arena_cap, key_str, key_len, key_utf8)) {
 #endif
             if (SHM_IS_EXPIRED(h, idx, now)) {
                 SHM_FN(expire_at)(h, idx);
@@ -4180,8 +4463,8 @@ static int SHM_FN(swap)(ShmHandle *h,
                     shm_rwlock_wrunlock(h);
                     return 0;
                 }
-                shm_str_copy(h->copy_buf, nodes[idx].val_off, nodes[idx].val_len, h->arena, h->hdr->arena_cap, old_vl);
-                *out_str = h->copy_buf;
+                shm_str_copy(h->ctx.copy_buf, nodes[idx].val_off, nodes[idx].val_len, h->mapping->arena, h->mapping->hdr->arena_cap, old_vl);
+                *out_str = h->ctx.copy_buf;
                 *out_len = old_vl;
                 *out_utf8 = SHM_UNPACK_UTF8(nodes[idx].val_len);
 
@@ -4194,16 +4477,16 @@ static int SHM_FN(swap)(ShmHandle *h,
                         shm_rwlock_wrunlock(h);
                         return 0;
                     }
-                    shm_str_free(hdr, h->arena, old_off, old_lf);
+                    shm_str_free(hdr, h->mapping->arena, old_off, old_lf);
                 }
             }
 #else
             *out_value = __atomic_load_n(&nodes[idx].value, __ATOMIC_RELAXED);
             __atomic_store_n(&nodes[idx].value, value, __ATOMIC_RELAXED);
 #endif
-            if (h->lru_prev) shm_lru_promote(h, idx);
-            if (h->expires_at && hdr->default_ttl > 0 && h->expires_at[idx] != 0)
-                h->expires_at[idx] = shm_expiry_ts(hdr->default_ttl);
+            if (h->mapping->lru_prev) shm_lru_promote(h, idx);
+            if (h->mapping->expires_at && hdr->default_ttl > 0 && h->mapping->expires_at[idx] != 0)
+                h->mapping->expires_at[idx] = shm_expiry_ts(hdr->default_ttl);
 
             shm_seqlock_write_end(&hdr->seq);
             shm_rwlock_wrunlock(h);
@@ -4233,7 +4516,7 @@ static int SHM_FN(swap)(ShmHandle *h,
 #ifdef SHM_VAL_IS_STR
     if (!SHM_FN(store_or_evict)(h, &nodes[insert_pos].val_off, &nodes[insert_pos].val_len, val_str, val_len, val_utf8, SHM_LRU_NONE)) {
 #ifndef SHM_KEY_IS_INT
-        shm_str_free(hdr, h->arena, nodes[insert_pos].key_off, nodes[insert_pos].key_len);
+        shm_str_free(hdr, h->mapping->arena, nodes[insert_pos].key_off, nodes[insert_pos].key_len);
 #endif
         shm_seqlock_write_end(&hdr->seq);
         shm_rwlock_wrunlock(h);
@@ -4242,16 +4525,16 @@ static int SHM_FN(swap)(ShmHandle *h,
 #else
     __atomic_store_n(&nodes[insert_pos].value, value, __ATOMIC_RELAXED);
 #endif
-    if (h->expires_at) {
+    if (h->mapping->expires_at) {
         uint32_t ttl = hdr->default_ttl;
-        h->expires_at[insert_pos] = ttl > 0 ? shm_expiry_ts(ttl) : 0;
+        h->mapping->expires_at[insert_pos] = ttl > 0 ? shm_expiry_ts(ttl) : 0;
     }
     shm_publish_tag(states, insert_pos, SHM_MAKE_TAG(hash));
     /* tombstones-- before size++: see put_inner */
     if (was_tombstone) hdr->tombstones--;
     hdr->size++;
 
-    if (h->lru_prev) shm_lru_push_front(h, insert_pos);
+    if (h->mapping->lru_prev) shm_lru_push_front(h, insert_pos);
 
     shm_seqlock_write_end(&hdr->seq);
     shm_rwlock_wrunlock(h);
@@ -4275,11 +4558,11 @@ static int SHM_FN(take)(ShmHandle *h,
 #else
     SHM_SHARD_DISPATCH(h, key_str, key_len);
 #endif
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
     shm_rwlock_wrlock(h);
-    uint32_t now = h->expires_at ? shm_now() : 0;
+    uint32_t now = h->mapping->expires_at ? shm_now() : 0;
     shm_seqlock_write_begin(&hdr->seq);
 
     uint32_t mask = hdr->table_cap - 1;
@@ -4303,7 +4586,7 @@ static int SHM_FN(take)(ShmHandle *h,
 #ifdef SHM_KEY_IS_INT
         if (SHM_KEY_EQ(&nodes[idx], key)) {
 #else
-        if (SHM_KEY_EQ_STR(&nodes[idx], h->arena, h->hdr->arena_cap, key_str, key_len, key_utf8)) {
+        if (SHM_KEY_EQ_STR(&nodes[idx], h->mapping->arena, h->mapping->hdr->arena_cap, key_str, key_len, key_utf8)) {
 #endif
             if (SHM_IS_EXPIRED(h, idx, now)) {
                 SHM_FN(expire_at)(h, idx);
@@ -4322,8 +4605,8 @@ static int SHM_FN(take)(ShmHandle *h,
                     shm_rwlock_wrunlock(h);
                     return 0;
                 }
-                shm_str_copy(h->copy_buf, nodes[idx].val_off, nodes[idx].val_len, h->arena, h->hdr->arena_cap, vl);
-                *out_str = h->copy_buf;
+                shm_str_copy(h->ctx.copy_buf, nodes[idx].val_off, nodes[idx].val_len, h->mapping->arena, h->mapping->hdr->arena_cap, vl);
+                *out_str = h->ctx.copy_buf;
                 *out_len = vl;
                 *out_utf8 = SHM_UNPACK_UTF8(nodes[idx].val_len);
             }
@@ -4364,11 +4647,11 @@ static int SHM_FN(cas_take)(ShmHandle *h,
 #else
     SHM_SHARD_DISPATCH(h, key_str, key_len);
 #endif
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
     shm_rwlock_wrlock(h);
-    uint32_t now = h->expires_at ? shm_now() : 0;
+    uint32_t now = h->mapping->expires_at ? shm_now() : 0;
     shm_seqlock_write_begin(&hdr->seq);
 
     uint32_t mask = hdr->table_cap - 1;
@@ -4391,7 +4674,7 @@ static int SHM_FN(cas_take)(ShmHandle *h,
 #ifdef SHM_KEY_IS_INT
         if (SHM_KEY_EQ(&nodes[idx], key)) {
 #else
-        if (SHM_KEY_EQ_STR(&nodes[idx], h->arena, h->hdr->arena_cap, key_str, key_len, key_utf8)) {
+        if (SHM_KEY_EQ_STR(&nodes[idx], h->mapping->arena, h->mapping->hdr->arena_cap, key_str, key_len, key_utf8)) {
 #endif
             if (SHM_IS_EXPIRED(h, idx, now)) {
                 SHM_FN(expire_at)(h, idx);
@@ -4404,7 +4687,7 @@ static int SHM_FN(cas_take)(ShmHandle *h,
             char ibuf[SHM_INLINE_MAX];
             uint32_t cur_len;
             const char *cur_str = shm_str_ptr(nodes[idx].val_off, nodes[idx].val_len,
-                                              h->arena, h->hdr->arena_cap, ibuf, &cur_len);
+                                              h->mapping->arena, h->mapping->hdr->arena_cap, ibuf, &cur_len);
             if (cur_len == expected_len) shm_sig_hold_bytes(h, cur_len);
             if (cur_len != expected_len || memcmp(cur_str, expected_str, cur_len) != 0) {
                 shm_seqlock_write_end(&hdr->seq);
@@ -4416,8 +4699,8 @@ static int SHM_FN(cas_take)(ShmHandle *h,
                 shm_rwlock_wrunlock(h);
                 return 0;
             }
-            memcpy(h->copy_buf, cur_str, cur_len);
-            *out_str = h->copy_buf;
+            memcpy(h->ctx.copy_buf, cur_str, cur_len);
+            *out_str = h->ctx.copy_buf;
             *out_len = cur_len;
             *out_utf8 = SHM_UNPACK_UTF8(nodes[idx].val_len);
 #else
@@ -4474,19 +4757,19 @@ static int SHM_FN(pop)(ShmHandle *h,
         }
         return 0;
     }
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
     shm_rwlock_wrlock(h);
-    uint32_t now = h->expires_at ? shm_now() : 0;
+    uint32_t now = h->mapping->expires_at ? shm_now() : 0;
     shm_seqlock_write_begin(&hdr->seq);
 
     uint32_t idx = UINT32_MAX, size0 = hdr->size;
-    if (h->lru_prev && hdr->lru_tail != SHM_LRU_NONE) {
+    if (h->mapping->lru_prev && hdr->lru_tail != SHM_LRU_NONE) {
         uint32_t pos = hdr->lru_tail;
         while (pos != SHM_LRU_NONE) {
             if (!SHM_IS_EXPIRED(h, pos, now)) { idx = pos; break; }
-            uint32_t prev = h->lru_prev[pos];
+            uint32_t prev = h->mapping->lru_prev[pos];
             shm_sig_check(h);
             SHM_FN(expire_at)(h, pos);
             pos = prev;
@@ -4527,8 +4810,8 @@ static int SHM_FN(pop)(ShmHandle *h,
             shm_rwlock_wrunlock(h);
             return 0;
         }
-        shm_str_copy(h->copy_buf, nodes[idx].key_off, nodes[idx].key_len, h->arena, h->hdr->arena_cap, kl);
-        *out_key_str = h->copy_buf;
+        shm_str_copy(h->ctx.copy_buf, nodes[idx].key_off, nodes[idx].key_len, h->mapping->arena, h->mapping->hdr->arena_cap, kl);
+        *out_key_str = h->ctx.copy_buf;
         *out_key_len = kl;
         *out_key_utf8 = SHM_UNPACK_UTF8(nodes[idx].key_len);
     }
@@ -4545,17 +4828,17 @@ static int SHM_FN(pop)(ShmHandle *h,
             shm_rwlock_wrunlock(h);
             return 0;
         }
-        *out_key_str = h->copy_buf;
-        shm_str_copy(h->copy_buf + kl, nodes[idx].val_off, nodes[idx].val_len, h->arena, h->hdr->arena_cap, vl);
-        *out_val_str = h->copy_buf + kl;
+        *out_key_str = h->ctx.copy_buf;
+        shm_str_copy(h->ctx.copy_buf + kl, nodes[idx].val_off, nodes[idx].val_len, h->mapping->arena, h->mapping->hdr->arena_cap, vl);
+        *out_val_str = h->ctx.copy_buf + kl;
 #else
         if (!shm_ensure_copy_buf(h, vl + 1)) {
             shm_seqlock_write_end(&hdr->seq);
             shm_rwlock_wrunlock(h);
             return 0;
         }
-        shm_str_copy(h->copy_buf, nodes[idx].val_off, nodes[idx].val_len, h->arena, h->hdr->arena_cap, vl);
-        *out_val_str = h->copy_buf;
+        shm_str_copy(h->ctx.copy_buf, nodes[idx].val_off, nodes[idx].val_len, h->mapping->arena, h->mapping->hdr->arena_cap, vl);
+        *out_val_str = h->ctx.copy_buf;
 #endif
         *out_val_len = vl;
         *out_val_utf8 = SHM_UNPACK_UTF8(nodes[idx].val_len);
@@ -4605,19 +4888,19 @@ static int SHM_FN(shift)(ShmHandle *h,
         }
         return 0;
     }
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
     shm_rwlock_wrlock(h);
-    uint32_t now = h->expires_at ? shm_now() : 0;
+    uint32_t now = h->mapping->expires_at ? shm_now() : 0;
     shm_seqlock_write_begin(&hdr->seq);
 
     uint32_t idx = UINT32_MAX, size0 = hdr->size;
-    if (h->lru_prev && hdr->lru_head != SHM_LRU_NONE) {
+    if (h->mapping->lru_prev && hdr->lru_head != SHM_LRU_NONE) {
         uint32_t pos = hdr->lru_head;
         while (pos != SHM_LRU_NONE) {
             if (!SHM_IS_EXPIRED(h, pos, now)) { idx = pos; break; }
-            uint32_t nxt = h->lru_next[pos];
+            uint32_t nxt = h->mapping->lru_next[pos];
             shm_sig_check(h);
             SHM_FN(expire_at)(h, pos);
             pos = nxt;
@@ -4658,8 +4941,8 @@ static int SHM_FN(shift)(ShmHandle *h,
             shm_rwlock_wrunlock(h);
             return 0;
         }
-        shm_str_copy(h->copy_buf, nodes[idx].key_off, nodes[idx].key_len, h->arena, h->hdr->arena_cap, kl);
-        *out_key_str = h->copy_buf;
+        shm_str_copy(h->ctx.copy_buf, nodes[idx].key_off, nodes[idx].key_len, h->mapping->arena, h->mapping->hdr->arena_cap, kl);
+        *out_key_str = h->ctx.copy_buf;
         *out_key_len = kl;
         *out_key_utf8 = SHM_UNPACK_UTF8(nodes[idx].key_len);
     }
@@ -4676,17 +4959,17 @@ static int SHM_FN(shift)(ShmHandle *h,
             shm_rwlock_wrunlock(h);
             return 0;
         }
-        *out_key_str = h->copy_buf;
-        shm_str_copy(h->copy_buf + kl, nodes[idx].val_off, nodes[idx].val_len, h->arena, h->hdr->arena_cap, vl);
-        *out_val_str = h->copy_buf + kl;
+        *out_key_str = h->ctx.copy_buf;
+        shm_str_copy(h->ctx.copy_buf + kl, nodes[idx].val_off, nodes[idx].val_len, h->mapping->arena, h->mapping->hdr->arena_cap, vl);
+        *out_val_str = h->ctx.copy_buf + kl;
 #else
         if (!shm_ensure_copy_buf(h, vl + 1)) {
             shm_seqlock_write_end(&hdr->seq);
             shm_rwlock_wrunlock(h);
             return 0;
         }
-        shm_str_copy(h->copy_buf, nodes[idx].val_off, nodes[idx].val_len, h->arena, h->hdr->arena_cap, vl);
-        *out_val_str = h->copy_buf;
+        shm_str_copy(h->ctx.copy_buf, nodes[idx].val_off, nodes[idx].val_len, h->mapping->arena, h->mapping->hdr->arena_cap, vl);
+        *out_val_str = h->ctx.copy_buf;
 #endif
         *out_val_len = vl;
         *out_val_utf8 = SHM_UNPACK_UTF8(nodes[idx].val_len);
@@ -4725,9 +5008,9 @@ typedef struct {
 static uint32_t SHM_FN(drain_inner)(ShmHandle *h, uint32_t limit,
     SHM_PASTE(SHM_PREFIX, drain_entry) *out, char **buf, uint32_t *buf_cap,
     uint32_t *buf_used_p) {
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
     uint32_t count = 0;
     uint32_t buf_used = *buf_used_p;
     (void)buf; (void)buf_cap;
@@ -4735,7 +5018,7 @@ static uint32_t SHM_FN(drain_inner)(ShmHandle *h, uint32_t limit,
     if (limit == 0) return 0;
 
     shm_rwlock_wrlock(h);
-    uint32_t now = h->expires_at ? shm_now() : 0;
+    uint32_t now = h->mapping->expires_at ? shm_now() : 0;
     shm_seqlock_write_begin(&hdr->seq);
 
     uint32_t cap = hdr->table_cap;
@@ -4744,11 +5027,11 @@ static uint32_t SHM_FN(drain_inner)(ShmHandle *h, uint32_t limit,
     while (count < limit) {
         uint32_t idx = UINT32_MAX;
 
-        if (h->lru_prev && hdr->lru_tail != SHM_LRU_NONE) {
+        if (h->mapping->lru_prev && hdr->lru_tail != SHM_LRU_NONE) {
             uint32_t pos = hdr->lru_tail;
             while (pos != SHM_LRU_NONE) {
                 if (!SHM_IS_EXPIRED(h, pos, now)) { idx = pos; break; }
-                uint32_t prev = h->lru_prev[pos];
+                uint32_t prev = h->mapping->lru_prev[pos];
                 shm_sig_check(h);
                 SHM_FN(expire_at)(h, pos);
                 pos = prev;
@@ -4779,7 +5062,7 @@ static uint32_t SHM_FN(drain_inner)(ShmHandle *h, uint32_t limit,
             shm_sig_hold_bytes(h, kl);
             if ((uint64_t)buf_used + kl > UINT32_MAX) break;
             if (!shm_grow_buf(buf, buf_cap, buf_used + kl)) break;
-            shm_str_copy(*buf + buf_used, nodes[idx].key_off, nodes[idx].key_len, h->arena, h->hdr->arena_cap, kl);
+            shm_str_copy(*buf + buf_used, nodes[idx].key_off, nodes[idx].key_len, h->mapping->arena, h->mapping->hdr->arena_cap, kl);
             out[count].key_off = buf_used;
             out[count].key_len = kl;
             out[count].key_utf8 = SHM_UNPACK_UTF8(nodes[idx].key_len);
@@ -4792,7 +5075,7 @@ static uint32_t SHM_FN(drain_inner)(ShmHandle *h, uint32_t limit,
             shm_sig_hold_bytes(h, vl);
             if ((uint64_t)buf_used + vl > UINT32_MAX) break;
             if (!shm_grow_buf(buf, buf_cap, buf_used + vl)) break;
-            shm_str_copy(*buf + buf_used, nodes[idx].val_off, nodes[idx].val_len, h->arena, h->hdr->arena_cap, vl);
+            shm_str_copy(*buf + buf_used, nodes[idx].val_off, nodes[idx].val_len, h->mapping->arena, h->mapping->hdr->arena_cap, vl);
             out[count].val_off = buf_used;
             out[count].val_len = vl;
             out[count].val_utf8 = SHM_UNPACK_UTF8(nodes[idx].val_len);
@@ -4806,7 +5089,7 @@ static uint32_t SHM_FN(drain_inner)(ShmHandle *h, uint32_t limit,
         shm_sig_check_every(h, ++count, SHM_SIG_CHECK_ENTRIES);
     }
 
-    if (!h->lru_prev) hdr->pop_cursor = cur;
+    if (!h->mapping->lru_prev) hdr->pop_cursor = cur;
     if (hdr->size != size0) SHM_FN(maybe_shrink)(h);
 
     shm_seqlock_write_end(&hdr->seq);
@@ -4843,9 +5126,9 @@ static inline int SHM_FN(find_slot)(ShmHandle *h,
     const char *key_str, uint32_t key_len, bool key_utf8,
 #endif
     uint32_t *out_idx) {
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
     uint32_t mask = hdr->table_cap - 1;
 #ifdef SHM_KEY_IS_INT
     uint32_t hash = SHM_HASH_KEY(key);
@@ -4869,7 +5152,7 @@ static inline int SHM_FN(find_slot)(ShmHandle *h,
 #ifdef SHM_KEY_IS_INT
             if (SHM_KEY_EQ(&nodes[idx], key)) { *out_idx = idx; return 1; }
 #else
-            if (SHM_KEY_EQ_STR(&nodes[idx], h->arena, h->hdr->arena_cap, key_str, key_len, key_utf8)) { *out_idx = idx; return 1; }
+            if (SHM_KEY_EQ_STR(&nodes[idx], h->mapping->arena, h->mapping->hdr->arena_cap, key_str, key_len, key_utf8)) { *out_idx = idx; return 1; }
 #endif
             relevant &= relevant - 1;
         }
@@ -4888,7 +5171,7 @@ static inline int SHM_FN(find_slot)(ShmHandle *h,
 #ifdef SHM_KEY_IS_INT
         if (SHM_KEY_EQ(&nodes[idx], key)) {
 #else
-        if (SHM_KEY_EQ_STR(&nodes[idx], h->arena, h->hdr->arena_cap, key_str, key_len, key_utf8)) {
+        if (SHM_KEY_EQ_STR(&nodes[idx], h->mapping->arena, h->mapping->hdr->arena_cap, key_str, key_len, key_utf8)) {
 #endif
             *out_idx = idx;
             return 1;
@@ -4909,13 +5192,14 @@ static SHM_VAL_INT_TYPE SHM_FN(incr_by)(ShmHandle *h,
 #else
     SHM_SHARD_DISPATCH(h, key_str, key_len);
 #endif
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
 
     /* No LRU or TTL: only the value word changes, which get() reads with one
      * atomic load, so the read lock suffices and seq is not bumped. */
-    if (!h->lru_prev && !h->expires_at) {
-        shm_rwlock_rdlock(h);
+    *ok = 0;
+    if (!h->mapping->lru_prev && !h->mapping->expires_at) {
+        if (!shm_rwlock_rdlock(h) || !shm_write_allowed(h, 0)) return 0;
         uint32_t idx;
 #ifdef SHM_KEY_IS_INT
         if (SHM_FN(find_slot)(h, key, &idx)) {
@@ -4931,8 +5215,8 @@ static SHM_VAL_INT_TYPE SHM_FN(incr_by)(ShmHandle *h,
         shm_rwlock_rdunlock(h);
     }
 
-    shm_rwlock_wrlock(h);
-    uint32_t now = h->expires_at ? shm_now() : 0;
+    if (!shm_rwlock_wrlock(h) || !shm_write_allowed(h, 1)) return 0;
+    uint32_t now = h->mapping->expires_at ? shm_now() : 0;
     shm_seqlock_write_begin(&hdr->seq);
 
     SHM_FN(maybe_grow)(h);
@@ -4949,7 +5233,7 @@ static SHM_VAL_INT_TYPE SHM_FN(incr_by)(ShmHandle *h,
     uint8_t tag = SHM_MAKE_TAG(hash);
     for (uint32_t i = 0; i <= mask; i++) {
         uint32_t slot = (pos + i) & mask;
-        uint8_t st = h->states[slot];
+        uint8_t st = h->mapping->states[slot];
         __builtin_prefetch(&nodes[slot], 0, 1);
         __builtin_prefetch(&nodes[(slot + 1) & mask], 0, 1);
         if (st == SHM_EMPTY) {
@@ -4964,7 +5248,7 @@ static SHM_VAL_INT_TYPE SHM_FN(incr_by)(ShmHandle *h,
 #ifdef SHM_KEY_IS_INT
         if (SHM_KEY_EQ(&nodes[slot], key)) {
 #else
-        if (SHM_KEY_EQ_STR(&nodes[slot], h->arena, h->hdr->arena_cap, key_str, key_len, key_utf8)) {
+        if (SHM_KEY_EQ_STR(&nodes[slot], h->mapping->arena, h->mapping->hdr->arena_cap, key_str, key_len, key_utf8)) {
 #endif
             if (SHM_IS_EXPIRED(h, slot, now)) {
                 SHM_FN(expire_at)(h, slot);
@@ -4974,9 +5258,9 @@ static SHM_VAL_INT_TYPE SHM_FN(incr_by)(ShmHandle *h,
 
             __atomic_add_fetch(&nodes[slot].value, delta, __ATOMIC_RELAXED);
             SHM_VAL_INT_TYPE result = __atomic_load_n(&nodes[slot].value, __ATOMIC_RELAXED);
-            if (h->lru_prev) shm_lru_promote(h, slot);
-            if (h->expires_at && hdr->default_ttl > 0 && h->expires_at[slot] != 0)
-                h->expires_at[slot] = shm_expiry_ts(hdr->default_ttl);
+            if (h->mapping->lru_prev) shm_lru_promote(h, slot);
+            if (h->mapping->expires_at && hdr->default_ttl > 0 && h->mapping->expires_at[slot] != 0)
+                h->mapping->expires_at[slot] = shm_expiry_ts(hdr->default_ttl);
             shm_seqlock_write_end(&hdr->seq);
             shm_rwlock_wrunlock(h);
             *ok = 1;
@@ -4993,7 +5277,7 @@ static SHM_VAL_INT_TYPE SHM_FN(incr_by)(ShmHandle *h,
 
     SHM_FN(evict_for_insert)(h, SHM_KEY_SLEN(key_len), 0);
 
-    int was_tombstone = (h->states[insert_pos] == SHM_TOMBSTONE);
+    int was_tombstone = (h->mapping->states[insert_pos] == SHM_TOMBSTONE);
     SHM_FN(arena_reclaim)(h);
 #ifdef SHM_KEY_IS_INT
     nodes[insert_pos].key = key;
@@ -5006,13 +5290,13 @@ static SHM_VAL_INT_TYPE SHM_FN(incr_by)(ShmHandle *h,
     }
 #endif
     __atomic_store_n(&nodes[insert_pos].value, delta, __ATOMIC_RELAXED);
-    if (h->expires_at)
-        h->expires_at[insert_pos] = hdr->default_ttl > 0 ? shm_expiry_ts(hdr->default_ttl) : 0;
-    shm_publish_tag(h->states, insert_pos, SHM_MAKE_TAG(hash));
+    if (h->mapping->expires_at)
+        h->mapping->expires_at[insert_pos] = hdr->default_ttl > 0 ? shm_expiry_ts(hdr->default_ttl) : 0;
+    shm_publish_tag(h->mapping->states, insert_pos, SHM_MAKE_TAG(hash));
     if (was_tombstone) hdr->tombstones--;
     hdr->size++;
 
-    if (h->lru_prev) shm_lru_push_front(h, insert_pos);
+    if (h->mapping->lru_prev) shm_lru_push_front(h, insert_pos);
 
     shm_seqlock_write_end(&hdr->seq);
     shm_rwlock_wrunlock(h);
@@ -5033,11 +5317,11 @@ static SHM_VAL_INT_TYPE SHM_FN(set_minmax)(ShmHandle *h,
 #else
     SHM_SHARD_DISPATCH(h, key_str, key_len);
 #endif
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
 
     /* Read-lock fast path, as in incr_by. */
-    if (!h->lru_prev && !h->expires_at) {
+    if (!h->mapping->lru_prev && !h->mapping->expires_at) {
         shm_rwlock_rdlock(h);
         uint32_t idx;
 #ifdef SHM_KEY_IS_INT
@@ -5061,7 +5345,7 @@ static SHM_VAL_INT_TYPE SHM_FN(set_minmax)(ShmHandle *h,
     }
 
     shm_rwlock_wrlock(h);
-    uint32_t now = h->expires_at ? shm_now() : 0;
+    uint32_t now = h->mapping->expires_at ? shm_now() : 0;
     shm_seqlock_write_begin(&hdr->seq);
 
     SHM_FN(maybe_grow)(h);
@@ -5078,7 +5362,7 @@ static SHM_VAL_INT_TYPE SHM_FN(set_minmax)(ShmHandle *h,
     uint8_t tag = SHM_MAKE_TAG(hash);
     for (uint32_t i = 0; i <= mask; i++) {
         uint32_t slot = (pos + i) & mask;
-        uint8_t st = h->states[slot];
+        uint8_t st = h->mapping->states[slot];
         __builtin_prefetch(&nodes[slot], 0, 1);
         __builtin_prefetch(&nodes[(slot + 1) & mask], 0, 1);
         if (st == SHM_EMPTY) {
@@ -5093,7 +5377,7 @@ static SHM_VAL_INT_TYPE SHM_FN(set_minmax)(ShmHandle *h,
 #ifdef SHM_KEY_IS_INT
         if (SHM_KEY_EQ(&nodes[slot], key)) {
 #else
-        if (SHM_KEY_EQ_STR(&nodes[slot], h->arena, h->hdr->arena_cap, key_str, key_len, key_utf8)) {
+        if (SHM_KEY_EQ_STR(&nodes[slot], h->mapping->arena, h->mapping->hdr->arena_cap, key_str, key_len, key_utf8)) {
 #endif
             if (SHM_IS_EXPIRED(h, slot, now)) {
                 SHM_FN(expire_at)(h, slot);
@@ -5106,9 +5390,9 @@ static SHM_VAL_INT_TYPE SHM_FN(set_minmax)(ShmHandle *h,
                 want_max ? (desired > cur ? desired : cur)
                          : (desired < cur ? desired : cur);
             __atomic_store_n(&nodes[slot].value, result, __ATOMIC_RELAXED);
-            if (h->lru_prev) shm_lru_promote(h, slot);
-            if (h->expires_at && hdr->default_ttl > 0 && h->expires_at[slot] != 0)
-                h->expires_at[slot] = shm_expiry_ts(hdr->default_ttl);
+            if (h->mapping->lru_prev) shm_lru_promote(h, slot);
+            if (h->mapping->expires_at && hdr->default_ttl > 0 && h->mapping->expires_at[slot] != 0)
+                h->mapping->expires_at[slot] = shm_expiry_ts(hdr->default_ttl);
             shm_seqlock_write_end(&hdr->seq);
             shm_rwlock_wrunlock(h);
             *ok = 1;
@@ -5125,7 +5409,7 @@ static SHM_VAL_INT_TYPE SHM_FN(set_minmax)(ShmHandle *h,
 
     SHM_FN(evict_for_insert)(h, SHM_KEY_SLEN(key_len), 0);
 
-    int was_tombstone = (h->states[insert_pos] == SHM_TOMBSTONE);
+    int was_tombstone = (h->mapping->states[insert_pos] == SHM_TOMBSTONE);
     SHM_FN(arena_reclaim)(h);
 #ifdef SHM_KEY_IS_INT
     nodes[insert_pos].key = key;
@@ -5138,13 +5422,13 @@ static SHM_VAL_INT_TYPE SHM_FN(set_minmax)(ShmHandle *h,
     }
 #endif
     __atomic_store_n(&nodes[insert_pos].value, desired, __ATOMIC_RELAXED);
-    if (h->expires_at)
-        h->expires_at[insert_pos] = hdr->default_ttl > 0 ? shm_expiry_ts(hdr->default_ttl) : 0;
-    shm_publish_tag(h->states, insert_pos, SHM_MAKE_TAG(hash));
+    if (h->mapping->expires_at)
+        h->mapping->expires_at[insert_pos] = hdr->default_ttl > 0 ? shm_expiry_ts(hdr->default_ttl) : 0;
+    shm_publish_tag(h->mapping->states, insert_pos, SHM_MAKE_TAG(hash));
     if (was_tombstone) hdr->tombstones--;
     hdr->size++;
 
-    if (h->lru_prev) shm_lru_push_front(h, insert_pos);
+    if (h->mapping->lru_prev) shm_lru_push_front(h, insert_pos);
 
     shm_seqlock_write_end(&hdr->seq);
     shm_rwlock_wrunlock(h);
@@ -5167,13 +5451,13 @@ static int SHM_FN(cas)(ShmHandle *h,
 #else
     SHM_SHARD_DISPATCH(h, key_str, key_len);
 #endif
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
 
     /* No LRU or TTL: only the value word changes, as in incr_by's fast path. */
-    if (!h->lru_prev && !h->expires_at) {
-        shm_rwlock_rdlock(h);
+    if (!h->mapping->lru_prev && !h->mapping->expires_at) {
+        if (!shm_rwlock_rdlock(h) || !shm_write_allowed(h, 0)) return 0;
         uint32_t idx;
 #ifdef SHM_KEY_IS_INT
         int ok = SHM_FN(find_slot)(h, key, &idx);
@@ -5186,8 +5470,8 @@ static int SHM_FN(cas)(ShmHandle *h,
         return ok;
     }
 
-    shm_rwlock_wrlock(h);
-    uint32_t now = h->expires_at ? shm_now() : 0;
+    if (!shm_rwlock_wrlock(h) || !shm_write_allowed(h, 1)) return 0;
+    uint32_t now = h->mapping->expires_at ? shm_now() : 0;
     shm_seqlock_write_begin(&hdr->seq);
 
     uint32_t mask = hdr->table_cap - 1;
@@ -5210,7 +5494,7 @@ static int SHM_FN(cas)(ShmHandle *h,
 #ifdef SHM_KEY_IS_INT
         if (SHM_KEY_EQ(&nodes[idx], key)) {
 #else
-        if (SHM_KEY_EQ_STR(&nodes[idx], h->arena, h->hdr->arena_cap, key_str, key_len, key_utf8)) {
+        if (SHM_KEY_EQ_STR(&nodes[idx], h->mapping->arena, h->mapping->hdr->arena_cap, key_str, key_len, key_utf8)) {
 #endif
             if (SHM_IS_EXPIRED(h, idx, now)) {
                 SHM_FN(expire_at)(h, idx);
@@ -5221,9 +5505,9 @@ static int SHM_FN(cas)(ShmHandle *h,
             }
             if (__atomic_load_n(&nodes[idx].value, __ATOMIC_RELAXED) == expected) {
                 __atomic_store_n(&nodes[idx].value, desired, __ATOMIC_RELAXED);
-                if (h->lru_prev) shm_lru_promote(h, idx);
-                if (h->expires_at && hdr->default_ttl > 0 && h->expires_at[idx] != 0)
-                    h->expires_at[idx] = shm_expiry_ts(hdr->default_ttl);
+                if (h->mapping->lru_prev) shm_lru_promote(h, idx);
+                if (h->mapping->expires_at && hdr->default_ttl > 0 && h->mapping->expires_at[idx] != 0)
+                    h->mapping->expires_at[idx] = shm_expiry_ts(hdr->default_ttl);
                 shm_seqlock_write_end(&hdr->seq);
                 shm_rwlock_wrunlock(h);
                 return 1;
@@ -5258,11 +5542,11 @@ static int SHM_FN(cas)(ShmHandle *h,
 #else
     SHM_SHARD_DISPATCH(h, key_str, key_len);
 #endif
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
-    shm_rwlock_wrlock(h);
-    uint32_t now = h->expires_at ? shm_now() : 0;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
+    if (!shm_rwlock_wrlock(h) || !shm_write_allowed(h, 1)) return 0;
+    uint32_t now = h->mapping->expires_at ? shm_now() : 0;
     shm_seqlock_write_begin(&hdr->seq);
 
     uint32_t mask = hdr->table_cap - 1;
@@ -5285,7 +5569,7 @@ static int SHM_FN(cas)(ShmHandle *h,
 #ifdef SHM_KEY_IS_INT
         if (SHM_KEY_EQ(&nodes[idx], key)) {
 #else
-        if (SHM_KEY_EQ_STR(&nodes[idx], h->arena, h->hdr->arena_cap, key_str, key_len, key_utf8)) {
+        if (SHM_KEY_EQ_STR(&nodes[idx], h->mapping->arena, h->mapping->hdr->arena_cap, key_str, key_len, key_utf8)) {
 #endif
             if (SHM_IS_EXPIRED(h, idx, now)) {
                 SHM_FN(expire_at)(h, idx);
@@ -5297,7 +5581,7 @@ static int SHM_FN(cas)(ShmHandle *h,
             char ibuf[SHM_INLINE_MAX];
             uint32_t cur_len;
             const char *cur_str = shm_str_ptr(nodes[idx].val_off, nodes[idx].val_len,
-                                              h->arena, h->hdr->arena_cap, ibuf, &cur_len);
+                                              h->mapping->arena, h->mapping->hdr->arena_cap, ibuf, &cur_len);
             if (cur_len == expected_len) shm_sig_hold_bytes(h, cur_len);
             if (cur_len != expected_len || memcmp(cur_str, expected_str, cur_len) != 0) {
                 shm_seqlock_write_end(&hdr->seq);
@@ -5313,10 +5597,10 @@ static int SHM_FN(cas)(ShmHandle *h,
                 shm_rwlock_wrunlock(h);
                 return 0;
             }
-            shm_str_free(hdr, h->arena, old_off, old_lf);
-            if (h->lru_prev) shm_lru_promote(h, idx);
-            if (h->expires_at && hdr->default_ttl > 0 && h->expires_at[idx] != 0)
-                h->expires_at[idx] = shm_expiry_ts(hdr->default_ttl);
+            shm_str_free(hdr, h->mapping->arena, old_off, old_lf);
+            if (h->mapping->lru_prev) shm_lru_promote(h, idx);
+            if (h->mapping->expires_at && hdr->default_ttl > 0 && h->mapping->expires_at[idx] != 0)
+                h->mapping->expires_at[idx] = shm_expiry_ts(hdr->default_ttl);
             shm_seqlock_write_end(&hdr->seq);
             shm_rwlock_wrunlock(h);
             return 1;
@@ -5336,7 +5620,7 @@ static inline uint64_t SHM_FN(size)(ShmHandle *h) {
             total += SHM_FN(size)(h->shard_handles[i]);
         return total;
     }
-    return __atomic_load_n(&h->hdr->size, __ATOMIC_ACQUIRE);
+    return __atomic_load_n(&h->mapping->hdr->size, __ATOMIC_ACQUIRE);
 }
 
 static inline uint64_t SHM_FN(max_entries)(ShmHandle *h) {
@@ -5347,7 +5631,7 @@ static inline uint64_t SHM_FN(max_entries)(ShmHandle *h) {
         return total;
     }
     /* 2^31 * 3 overflows uint32 */
-    return (uint64_t)h->hdr->max_table_cap * 3 / 4;
+    return (uint64_t)h->mapping->hdr->max_table_cap * 3 / 4;
 }
 
 static inline uint64_t SHM_FN(max_size)(ShmHandle *h) {
@@ -5357,12 +5641,12 @@ static inline uint64_t SHM_FN(max_size)(ShmHandle *h) {
             total += SHM_FN(max_size)(h->shard_handles[i]);
         return total;
     }
-    return h->hdr->max_size;
+    return h->mapping->hdr->max_size;
 }
 
 static inline uint32_t SHM_FN(ttl)(ShmHandle *h) {
     if (h->shard_handles) return SHM_FN(ttl)(h->shard_handles[0]);
-    return h->hdr->default_ttl;
+    return h->mapping->hdr->default_ttl;
 }
 
 /* *out_ttl_remaining (may be NULL): -1 without TTL, 0 permanent, else seconds left. */
@@ -5384,11 +5668,11 @@ static int SHM_FN(get_with_ttl)(ShmHandle *h,
 #else
     SHM_SHARD_DISPATCH(h, key_str, key_len);
 #endif
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
     shm_rwlock_rdlock(h);
-    uint32_t now_ts = h->expires_at ? shm_now() : 0;
+    uint32_t now_ts = h->mapping->expires_at ? shm_now() : 0;
 
     uint32_t mask = hdr->table_cap - 1;
 #ifdef SHM_KEY_IS_INT
@@ -5409,7 +5693,7 @@ static int SHM_FN(get_with_ttl)(ShmHandle *h,
 #ifdef SHM_KEY_IS_INT
         if (SHM_KEY_EQ(&nodes[idx], key)) {
 #else
-        if (SHM_KEY_EQ_STR(&nodes[idx], h->arena, h->hdr->arena_cap, key_str, key_len, key_utf8)) {
+        if (SHM_KEY_EQ_STR(&nodes[idx], h->mapping->arena, h->mapping->hdr->arena_cap, key_str, key_len, key_utf8)) {
 #endif
             if (SHM_IS_EXPIRED(h, idx, now_ts)) {
                 shm_rwlock_rdunlock(h);
@@ -5422,8 +5706,8 @@ static int SHM_FN(get_with_ttl)(ShmHandle *h,
                     shm_rwlock_rdunlock(h);
                     return 0;
                 }
-                shm_str_copy(h->copy_buf, nodes[idx].val_off, nodes[idx].val_len, h->arena, h->hdr->arena_cap, vl);
-                *out_str = h->copy_buf;
+                shm_str_copy(h->ctx.copy_buf, nodes[idx].val_off, nodes[idx].val_len, h->mapping->arena, h->mapping->hdr->arena_cap, vl);
+                *out_str = h->ctx.copy_buf;
                 *out_len = vl;
                 *out_utf8 = SHM_UNPACK_UTF8(nodes[idx].val_len);
             }
@@ -5432,9 +5716,9 @@ static int SHM_FN(get_with_ttl)(ShmHandle *h,
 #endif
             shm_lru_mark(h, idx);
             if (out_ttl_remaining) {
-                if (!h->expires_at) *out_ttl_remaining = -1;
-                else if (h->expires_at[idx] == 0) *out_ttl_remaining = 0;
-                else *out_ttl_remaining = (int64_t)(h->expires_at[idx] - now_ts);
+                if (!h->mapping->expires_at) *out_ttl_remaining = -1;
+                else if (h->mapping->expires_at[idx] == 0) *out_ttl_remaining = 0;
+                else *out_ttl_remaining = (int64_t)(h->mapping->expires_at[idx] - now_ts);
             }
             shm_rwlock_rdunlock(h);
             return 1;
@@ -5459,11 +5743,11 @@ static int64_t SHM_FN(ttl_remaining)(ShmHandle *h,
 #else
     SHM_SHARD_DISPATCH(h, key_str, key_len);
 #endif
-    if (!h->expires_at) return -1;
+    if (!h->mapping->expires_at) return -1;
 
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
 
     shm_rwlock_rdlock(h);
 
@@ -5486,9 +5770,9 @@ static int64_t SHM_FN(ttl_remaining)(ShmHandle *h,
 #ifdef SHM_KEY_IS_INT
         if (SHM_KEY_EQ(&nodes[idx], key)) {
 #else
-        if (SHM_KEY_EQ_STR(&nodes[idx], h->arena, h->hdr->arena_cap, key_str, key_len, key_utf8)) {
+        if (SHM_KEY_EQ_STR(&nodes[idx], h->mapping->arena, h->mapping->hdr->arena_cap, key_str, key_len, key_utf8)) {
 #endif
-            uint32_t exp = h->expires_at[idx];
+            uint32_t exp = h->mapping->expires_at[idx];
             if (exp == 0) {
                 shm_rwlock_rdunlock(h);
                 return 0;
@@ -5522,11 +5806,11 @@ static int SHM_FN(persist)(ShmHandle *h,
 #else
     SHM_SHARD_DISPATCH(h, key_str, key_len);
 #endif
-    if (!h->expires_at) return 0;
+    if (!h->mapping->expires_at) return 0;
 
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
     shm_rwlock_wrlock(h);
     uint32_t now = shm_now();
 
@@ -5550,7 +5834,7 @@ static int SHM_FN(persist)(ShmHandle *h,
 #ifdef SHM_KEY_IS_INT
         if (SHM_KEY_EQ(&nodes[idx], key)) {
 #else
-        if (SHM_KEY_EQ_STR(&nodes[idx], h->arena, h->hdr->arena_cap, key_str, key_len, key_utf8)) {
+        if (SHM_KEY_EQ_STR(&nodes[idx], h->mapping->arena, h->mapping->hdr->arena_cap, key_str, key_len, key_utf8)) {
 #endif
             if (SHM_IS_EXPIRED(h, idx, now)) {
                 shm_seqlock_write_begin(&hdr->seq);
@@ -5561,7 +5845,7 @@ static int SHM_FN(persist)(ShmHandle *h,
                 return 0;
             }
             shm_seqlock_write_begin(&hdr->seq);
-            h->expires_at[idx] = 0;
+            h->mapping->expires_at[idx] = 0;
             shm_seqlock_write_end(&hdr->seq);
             shm_rwlock_wrunlock(h);
             return 1;
@@ -5585,11 +5869,11 @@ static int SHM_FN(set_ttl)(ShmHandle *h,
 #else
     SHM_SHARD_DISPATCH(h, key_str, key_len);
 #endif
-    if (!h->expires_at) return 0;
+    if (!h->mapping->expires_at) return 0;
 
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
     shm_rwlock_wrlock(h);
     uint32_t now = shm_now();
 
@@ -5613,7 +5897,7 @@ static int SHM_FN(set_ttl)(ShmHandle *h,
 #ifdef SHM_KEY_IS_INT
         if (SHM_KEY_EQ(&nodes[idx], key)) {
 #else
-        if (SHM_KEY_EQ_STR(&nodes[idx], h->arena, h->hdr->arena_cap, key_str, key_len, key_utf8)) {
+        if (SHM_KEY_EQ_STR(&nodes[idx], h->mapping->arena, h->mapping->hdr->arena_cap, key_str, key_len, key_utf8)) {
 #endif
             if (SHM_IS_EXPIRED(h, idx, now)) {
                 shm_seqlock_write_begin(&hdr->seq);
@@ -5625,9 +5909,9 @@ static int SHM_FN(set_ttl)(ShmHandle *h,
             }
             shm_seqlock_write_begin(&hdr->seq);
             if (ttl_sec == 0)
-                h->expires_at[idx] = 0;
+                h->mapping->expires_at[idx] = 0;
             else
-                h->expires_at[idx] = shm_expiry_ts(ttl_sec);
+                h->mapping->expires_at[idx] = shm_expiry_ts(ttl_sec);
             shm_seqlock_write_end(&hdr->seq);
             shm_rwlock_wrunlock(h);
             return 1;
@@ -5645,7 +5929,7 @@ static inline uint64_t SHM_FN(capacity)(ShmHandle *h) {
             total += SHM_FN(capacity)(h->shard_handles[i]);
         return total;
     }
-    return __atomic_load_n(&h->hdr->table_cap, __ATOMIC_ACQUIRE);
+    return __atomic_load_n(&h->mapping->hdr->table_cap, __ATOMIC_ACQUIRE);
 }
 
 static inline uint64_t SHM_FN(tombstones)(ShmHandle *h) {
@@ -5655,7 +5939,7 @@ static inline uint64_t SHM_FN(tombstones)(ShmHandle *h) {
             total += SHM_FN(tombstones)(h->shard_handles[i]);
         return total;
     }
-    return __atomic_load_n(&h->hdr->tombstones, __ATOMIC_ACQUIRE);
+    return __atomic_load_n(&h->mapping->hdr->tombstones, __ATOMIC_ACQUIRE);
 }
 
 static inline size_t SHM_FN(mmap_size)(ShmHandle *h) {
@@ -5665,7 +5949,7 @@ static inline size_t SHM_FN(mmap_size)(ShmHandle *h) {
             total += SHM_FN(mmap_size)(h->shard_handles[i]);
         return total;
     }
-    return h->mmap_size;
+    return h->mapping->mmap_size;
 }
 
 /* *done_out: the shared flush_cursor completed a cycle. */
@@ -5676,26 +5960,26 @@ static uint32_t SHM_FN(flush_expired_partial)(ShmHandle *h, uint32_t limit, int 
         int all_done = 1;
         for (uint32_t i = 0; i < h->num_shards; i++) {
             ShmHandle *s = h->shard_handles[i];
-            if (!s->flush_done) {
+            if (!s->ctx.flush_done) {
                 int done = 0;
                 total += SHM_FN(flush_expired_partial)(s, limit, &done);
-                s->flush_done = (uint8_t)done;
+                s->ctx.flush_done = (uint8_t)done;
             }
-            all_done &= s->flush_done;
+            all_done &= s->ctx.flush_done;
         }
         if (all_done)
-            for (uint32_t i = 0; i < h->num_shards; i++) h->shard_handles[i]->flush_done = 0;
+            for (uint32_t i = 0; i < h->num_shards; i++) h->shard_handles[i]->ctx.flush_done = 0;
         if (done_out) *done_out = all_done;
         return total;
     }
-    if (!h->expires_at) {
+    if (!h->mapping->expires_at) {
         if (done_out) *done_out = 1;
         return 0;
     }
     if (done_out) *done_out = 0;
 
-    ShmHeader *hdr = h->hdr;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    uint8_t *states = h->mapping->states;
     uint32_t flushed = 0;
 
     shm_rwlock_wrlock(h);
@@ -5706,14 +5990,14 @@ static uint32_t SHM_FN(flush_expired_partial)(ShmHandle *h, uint32_t limit, int 
     uint32_t start = hdr->flush_cursor;
     if (start >= cap) start = 0;
     /* Behind where this handle left the cursor, another flusher ended the cycle. */
-    int lapped = hdr->table_gen == h->flush_gen && start < h->flush_seen;
+    int lapped = hdr->table_gen == h->ctx.flush_gen && start < h->ctx.flush_seen;
     if (limit == 0) limit = 1;
     if (limit >= cap) { start = 0; limit = cap; }
     else if (limit > cap - start) limit = cap - start;
     shm_sig_hold(h, limit);
 
     for (uint32_t i = start; i < start + limit; i++) {
-        if (SHM_IS_LIVE(states[i]) && h->expires_at[i] != 0 && now >= h->expires_at[i]) {
+        if (SHM_IS_LIVE(states[i]) && h->mapping->expires_at[i] != 0 && now >= h->mapping->expires_at[i]) {
             shm_sig_check(h);
             SHM_FN(expire_at)(h, i);
             flushed++;
@@ -5726,13 +6010,13 @@ static uint32_t SHM_FN(flush_expired_partial)(ShmHandle *h, uint32_t limit, int 
     if (done_out) *done_out = done || lapped;
 
     /* Shrink only at a cycle's end: a rehash could move entries behind the cursor. */
-    if (flushed) h->flush_freed = 1;
-    if (done && h->flush_freed) {
-        h->flush_freed = 0;
+    if (flushed) h->ctx.flush_freed = 1;
+    if (done && h->ctx.flush_freed) {
+        h->ctx.flush_freed = 0;
         SHM_FN(maybe_shrink)(h);
     }
-    h->flush_seen = hdr->flush_cursor;
-    h->flush_gen = hdr->table_gen;
+    h->ctx.flush_seen = hdr->flush_cursor;
+    h->ctx.flush_gen = hdr->table_gen;
 
     shm_seqlock_write_end(&hdr->seq);
     shm_rwlock_wrunlock(h);
@@ -5746,7 +6030,7 @@ static uint32_t SHM_FN(flush_expired)(ShmHandle *h) {
             total += SHM_FN(flush_expired)(h->shard_handles[i]);
         return total;
     }
-    if (!h->expires_at) return 0;
+    if (!h->mapping->expires_at) return 0;
     int done;
     return SHM_FN(flush_expired_partial)(h, UINT32_MAX, &done);
 }
@@ -5763,13 +6047,13 @@ static int SHM_FN(touch)(ShmHandle *h,
 #else
     SHM_SHARD_DISPATCH(h, key_str, key_len);
 #endif
-    if (!h->lru_prev && !h->expires_at) return 0;
+    if (!h->mapping->lru_prev && !h->mapping->expires_at) return 0;
 
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
     shm_rwlock_wrlock(h);
-    uint32_t now = h->expires_at ? shm_now() : 0;
+    uint32_t now = h->mapping->expires_at ? shm_now() : 0;
 
     uint32_t mask = hdr->table_cap - 1;
 #ifdef SHM_KEY_IS_INT
@@ -5791,7 +6075,7 @@ static int SHM_FN(touch)(ShmHandle *h,
 #ifdef SHM_KEY_IS_INT
         if (SHM_KEY_EQ(&nodes[idx], key)) {
 #else
-        if (SHM_KEY_EQ_STR(&nodes[idx], h->arena, h->hdr->arena_cap, key_str, key_len, key_utf8)) {
+        if (SHM_KEY_EQ_STR(&nodes[idx], h->mapping->arena, h->mapping->hdr->arena_cap, key_str, key_len, key_utf8)) {
 #endif
             if (SHM_IS_EXPIRED(h, idx, now)) {
                 shm_seqlock_write_begin(&hdr->seq);
@@ -5802,9 +6086,9 @@ static int SHM_FN(touch)(ShmHandle *h,
                 return 0;
             }
             shm_seqlock_write_begin(&hdr->seq);
-            if (h->lru_prev) shm_lru_promote(h, idx);
-            if (h->expires_at && hdr->default_ttl > 0 && h->expires_at[idx] != 0) {
-                h->expires_at[idx] = shm_expiry_ts(hdr->default_ttl);
+            if (h->mapping->lru_prev) shm_lru_promote(h, idx);
+            if (h->mapping->expires_at && hdr->default_ttl > 0 && h->mapping->expires_at[idx] != 0) {
+                h->mapping->expires_at[idx] = shm_expiry_ts(hdr->default_ttl);
             }
             shm_seqlock_write_end(&hdr->seq);
             shm_rwlock_wrunlock(h);
@@ -5823,7 +6107,7 @@ static int SHM_FN(reserve)(ShmHandle *h, uint32_t target) {
             ok &= SHM_FN(reserve)(h->shard_handles[i], target);
         return ok;
     }
-    ShmHeader *hdr = h->hdr;
+    ShmHeader *hdr = h->mapping->hdr;
     /* The ceiling matches max_entries(). */
     if (target > (uint32_t)((uint64_t)hdr->max_table_cap * 3 / 4)) return 0;
     uint32_t needed = shm_next_pow2(target + target / 3 + 1);
@@ -5849,7 +6133,7 @@ static inline uint64_t SHM_FN(stat_evictions)(ShmHandle *h) {
             total += SHM_FN(stat_evictions)(h->shard_handles[i]);
         return (uint64_t)total;
     }
-    return __atomic_load_n(&h->hdr->stat_evictions, __ATOMIC_RELAXED);
+    return __atomic_load_n(&h->mapping->hdr->stat_evictions, __ATOMIC_RELAXED);
 }
 
 static inline uint64_t SHM_FN(stat_expired)(ShmHandle *h) {
@@ -5859,7 +6143,7 @@ static inline uint64_t SHM_FN(stat_expired)(ShmHandle *h) {
             total += SHM_FN(stat_expired)(h->shard_handles[i]);
         return (uint64_t)total;
     }
-    return __atomic_load_n(&h->hdr->stat_expired, __ATOMIC_RELAXED);
+    return __atomic_load_n(&h->mapping->hdr->stat_expired, __ATOMIC_RELAXED);
 }
 
 static inline uint64_t SHM_FN(stat_recoveries)(ShmHandle *h) {
@@ -5869,7 +6153,7 @@ static inline uint64_t SHM_FN(stat_recoveries)(ShmHandle *h) {
             total += SHM_FN(stat_recoveries)(h->shard_handles[i]);
         return total;
     }
-    return __atomic_load_n(&h->hdr->stat_recoveries, __ATOMIC_RELAXED);
+    return __atomic_load_n(&h->mapping->hdr->stat_recoveries, __ATOMIC_RELAXED);
 }
 
 static uint64_t SHM_FN(compact)(ShmHandle *h) {
@@ -5879,17 +6163,17 @@ static uint64_t SHM_FN(compact)(ShmHandle *h) {
             total += SHM_FN(compact)(h->shard_handles[i]);
         return total;
     }
-    if (!h->arena) return 0;
+    if (!h->mapping->arena) return 0;
     uint64_t freed = 0;
     shm_rwlock_wrlock(h);
-    shm_seqlock_write_begin(&h->hdr->seq);
+    shm_seqlock_write_begin(&h->mapping->hdr->seq);
 #if SHM_HAS_ARENA
     freed = SHM_FN(arena_compact)(h, 0);
 #endif
-    h->arena_failed = 0;
-    h->compact_backoff = 0;
-    h->compact_period = 0;
-    shm_seqlock_write_end(&h->hdr->seq);
+    h->ctx.arena_failed = 0;
+    h->ctx.compact_backoff = 0;
+    h->ctx.compact_period = 0;
+    shm_seqlock_write_end(&h->mapping->hdr->seq);
     shm_rwlock_wrunlock(h);
     return freed;
 }
@@ -5901,7 +6185,7 @@ static inline uint64_t SHM_FN(arena_used)(ShmHandle *h) {
             total += SHM_FN(arena_used)(h->shard_handles[i]);
         return (uint64_t)total;
     }
-    return h->arena ? __atomic_load_n(&h->hdr->arena_bump, __ATOMIC_RELAXED) : 0;
+    return h->mapping->arena ? __atomic_load_n(&h->mapping->hdr->arena_bump, __ATOMIC_RELAXED) : 0;
 }
 
 static inline uint64_t SHM_FN(arena_cap)(ShmHandle *h) {
@@ -5911,7 +6195,7 @@ static inline uint64_t SHM_FN(arena_cap)(ShmHandle *h) {
             total += SHM_FN(arena_cap)(h->shard_handles[i]);
         return (uint64_t)total;
     }
-    return h->arena ? h->hdr->arena_cap : 0;
+    return h->mapping->arena ? h->mapping->hdr->arena_cap : 0;
 }
 
 static void SHM_FN(clear)(ShmHandle *h) {
@@ -5922,7 +6206,7 @@ static void SHM_FN(clear)(ShmHandle *h) {
         h->shard_iter = 0;
         return;
     }
-    ShmHeader *hdr = h->hdr;
+    ShmHeader *hdr = h->mapping->hdr;
 
     shm_rwlock_wrlock(h);
     shm_sig_hold(h, hdr->table_cap);
@@ -5937,12 +6221,12 @@ static void SHM_FN(clear)(ShmHandle *h) {
     shm_seqlock_write_end(&hdr->seq);
     shm_rwlock_wrunlock(h);
 
-    h->iter_pos = 0;
-    if (h->iter_active) {
-        h->iter_active = 0;
-        if (h->iterating > 0) h->iterating--;
+    h->ctx.iter_pos = 0;
+    if (h->ctx.iter_active) {
+        h->ctx.iter_active = 0;
+        if (h->ctx.iterating > 0) h->ctx.iterating--;
     }
-    h->deferred = 0;
+    h->ctx.deferred = 0;
 }
 
 static inline void SHM_FN(iter_reset)(ShmHandle *h) {
@@ -5955,11 +6239,11 @@ static inline void SHM_FN(iter_reset)(ShmHandle *h) {
         h->shard_iter = 0;
         return;
     }
-    if (h->iter_active) {
-        h->iter_active = 0;
-        if (h->iterating > 0) h->iterating--;
+    if (h->ctx.iter_active) {
+        h->ctx.iter_active = 0;
+        if (h->ctx.iterating > 0) h->ctx.iterating--;
     }
-    h->iter_pos = 0;
+    h->ctx.iter_pos = 0;
 }
 
 static int SHM_FN(get_or_set)(ShmHandle *h,
@@ -5981,12 +6265,12 @@ static int SHM_FN(get_or_set)(ShmHandle *h,
 #else
     SHM_SHARD_DISPATCH(h, key_str, key_len);
 #endif
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
 
     /* No LRU or TTL: a hit changes nothing, so get() answers it lock-free. */
-    if (!h->lru_prev && !h->expires_at) {
+    if (!h->mapping->lru_prev && !h->mapping->expires_at) {
 #if defined(SHM_KEY_IS_INT) && defined(SHM_VAL_IS_STR)
         if (SHM_FN(get)(h, key, out_str, out_len, out_utf8)) return 1;
 #elif defined(SHM_KEY_IS_INT)
@@ -5999,7 +6283,7 @@ static int SHM_FN(get_or_set)(ShmHandle *h,
     }
 
     shm_rwlock_wrlock(h);
-    uint32_t now = h->expires_at ? shm_now() : 0;
+    uint32_t now = h->mapping->expires_at ? shm_now() : 0;
     shm_seqlock_write_begin(&hdr->seq);
 
     SHM_FN(maybe_grow)(h);
@@ -6032,7 +6316,7 @@ static int SHM_FN(get_or_set)(ShmHandle *h,
 #ifdef SHM_KEY_IS_INT
         if (SHM_KEY_EQ(&nodes[idx], key)) {
 #else
-        if (SHM_KEY_EQ_STR(&nodes[idx], h->arena, h->hdr->arena_cap, key_str, key_len, key_utf8)) {
+        if (SHM_KEY_EQ_STR(&nodes[idx], h->mapping->arena, h->mapping->hdr->arena_cap, key_str, key_len, key_utf8)) {
 #endif
             if (SHM_IS_EXPIRED(h, idx, now)) {
                 SHM_FN(expire_at)(h, idx);
@@ -6049,17 +6333,17 @@ static int SHM_FN(get_or_set)(ShmHandle *h,
                     shm_rwlock_wrunlock(h);
                     return 0;
                 }
-                shm_str_copy(h->copy_buf, nodes[idx].val_off, nodes[idx].val_len, h->arena, h->hdr->arena_cap, vl);
-                *out_str = h->copy_buf;
+                shm_str_copy(h->ctx.copy_buf, nodes[idx].val_off, nodes[idx].val_len, h->mapping->arena, h->mapping->hdr->arena_cap, vl);
+                *out_str = h->ctx.copy_buf;
                 *out_len = vl;
                 *out_utf8 = SHM_UNPACK_UTF8(nodes[idx].val_len);
             }
 #else
             *out_value = __atomic_load_n(&nodes[idx].value, __ATOMIC_RELAXED);
 #endif
-            if (h->lru_prev) shm_lru_promote(h, idx);
-            if (h->expires_at && hdr->default_ttl > 0 && h->expires_at[idx] != 0)
-                h->expires_at[idx] = shm_expiry_ts(hdr->default_ttl);
+            if (h->mapping->lru_prev) shm_lru_promote(h, idx);
+            if (h->mapping->expires_at && hdr->default_ttl > 0 && h->mapping->expires_at[idx] != 0)
+                h->mapping->expires_at[idx] = shm_expiry_ts(hdr->default_ttl);
             shm_seqlock_write_end(&hdr->seq);
             shm_rwlock_wrunlock(h);
             return 1;
@@ -6090,7 +6374,7 @@ static int SHM_FN(get_or_set)(ShmHandle *h,
 #ifdef SHM_VAL_IS_STR
     if (!shm_ensure_copy_buf(h, def_len > 0 ? def_len : 1)) {
 #ifndef SHM_KEY_IS_INT
-        shm_str_free(hdr, h->arena, nodes[insert_pos].key_off, nodes[insert_pos].key_len);
+        shm_str_free(hdr, h->mapping->arena, nodes[insert_pos].key_off, nodes[insert_pos].key_len);
 #endif
         shm_seqlock_write_end(&hdr->seq);
         shm_rwlock_wrunlock(h);
@@ -6098,7 +6382,7 @@ static int SHM_FN(get_or_set)(ShmHandle *h,
     }
     if (!SHM_FN(store_or_evict)(h, &nodes[insert_pos].val_off, &nodes[insert_pos].val_len, def_str, def_len, def_utf8, SHM_LRU_NONE)) {
 #ifndef SHM_KEY_IS_INT
-        shm_str_free(hdr, h->arena, nodes[insert_pos].key_off, nodes[insert_pos].key_len);
+        shm_str_free(hdr, h->mapping->arena, nodes[insert_pos].key_off, nodes[insert_pos].key_len);
 #endif
         shm_seqlock_write_end(&hdr->seq);
         shm_rwlock_wrunlock(h);
@@ -6108,18 +6392,18 @@ static int SHM_FN(get_or_set)(ShmHandle *h,
     __atomic_store_n(&nodes[insert_pos].value, def_value, __ATOMIC_RELAXED);
 #endif
 
-    if (h->expires_at)
-        h->expires_at[insert_pos] = hdr->default_ttl > 0 ? shm_expiry_ts(hdr->default_ttl) : 0;
+    if (h->mapping->expires_at)
+        h->mapping->expires_at[insert_pos] = hdr->default_ttl > 0 ? shm_expiry_ts(hdr->default_ttl) : 0;
     shm_publish_tag(states, insert_pos, SHM_MAKE_TAG(hash));
     /* tombstones-- before size++: see put_inner */
     if (was_tombstone) hdr->tombstones--;
     hdr->size++;
 
-    if (h->lru_prev) shm_lru_push_front(h, insert_pos);
+    if (h->mapping->lru_prev) shm_lru_push_front(h, insert_pos);
 
 #ifdef SHM_VAL_IS_STR
-    memcpy(h->copy_buf, def_str, def_len);
-    *out_str = h->copy_buf;
+    memcpy(h->ctx.copy_buf, def_str, def_len);
+    *out_str = h->ctx.copy_buf;
     *out_len = def_len;
     *out_utf8 = def_utf8;
 #else
@@ -6163,25 +6447,25 @@ static int SHM_FN(each)(ShmHandle *h,
         h->shard_iter = 0;
         return 0;
     }
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
     shm_rwlock_rdlock(h);
-    uint32_t now = h->expires_at ? shm_now() : 0;
+    uint32_t now = h->mapping->expires_at ? shm_now() : 0;
 
-    if (!h->iter_active) {
-        h->iter_active = 1;
-        h->iter_gen = hdr->table_gen;
-        h->iterating++;
+    if (!h->ctx.iter_active) {
+        h->ctx.iter_active = 1;
+        h->ctx.iter_gen = hdr->table_gen;
+        h->ctx.iterating++;
     }
 
-    if (h->iter_gen != hdr->table_gen) {
-        h->iter_pos = 0;
-        h->iter_gen = hdr->table_gen;
+    if (h->ctx.iter_gen != hdr->table_gen) {
+        h->ctx.iter_pos = 0;
+        h->ctx.iter_gen = hdr->table_gen;
     }
 
-    while (shm_find_next_live(states, hdr->table_cap, &h->iter_pos)) {
-        uint32_t pos = h->iter_pos++;
+    while (shm_find_next_live(states, hdr->table_cap, &h->ctx.iter_pos)) {
+        uint32_t pos = h->ctx.iter_pos++;
         {
             if (SHM_IS_EXPIRED(h, pos, now))
                 continue;
@@ -6198,14 +6482,14 @@ static int SHM_FN(each)(ShmHandle *h,
                 uint32_t total = kl;
 #endif
                 if (!shm_ensure_copy_buf(h, total)) {
-                    h->iter_pos = 0;
-                    h->iter_active = 0;
-                    if (h->iterating > 0) h->iterating--;
+                    h->ctx.iter_pos = 0;
+                    h->ctx.iter_active = 0;
+                    if (h->ctx.iterating > 0) h->ctx.iterating--;
                     shm_rwlock_rdunlock(h);
                     return 0;
                 }
-                shm_str_copy(h->copy_buf, nodes[pos].key_off, nodes[pos].key_len, h->arena, h->hdr->arena_cap, kl);
-                *out_key_str = h->copy_buf;
+                shm_str_copy(h->ctx.copy_buf, nodes[pos].key_off, nodes[pos].key_len, h->mapping->arena, h->mapping->hdr->arena_cap, kl);
+                *out_key_str = h->ctx.copy_buf;
                 *out_key_len = kl;
                 *out_key_utf8 = SHM_UNPACK_UTF8(nodes[pos].key_len);
             }
@@ -6215,18 +6499,18 @@ static int SHM_FN(each)(ShmHandle *h,
                 uint32_t vl = SHM_STR_LEN(nodes[pos].val_len);
 #ifndef SHM_KEY_IS_INT
                 uint32_t kl = SHM_STR_LEN(nodes[pos].key_len);
-                shm_str_copy(h->copy_buf + kl, nodes[pos].val_off, nodes[pos].val_len, h->arena, h->hdr->arena_cap, vl);
-                *out_val_str = h->copy_buf + kl;
+                shm_str_copy(h->ctx.copy_buf + kl, nodes[pos].val_off, nodes[pos].val_len, h->mapping->arena, h->mapping->hdr->arena_cap, vl);
+                *out_val_str = h->ctx.copy_buf + kl;
 #else
                 if (!shm_ensure_copy_buf(h, vl)) {
-                    h->iter_pos = 0;
-                    h->iter_active = 0;
-                    if (h->iterating > 0) h->iterating--;
+                    h->ctx.iter_pos = 0;
+                    h->ctx.iter_active = 0;
+                    if (h->ctx.iterating > 0) h->ctx.iterating--;
                     shm_rwlock_rdunlock(h);
                     return 0;
                 }
-                shm_str_copy(h->copy_buf, nodes[pos].val_off, nodes[pos].val_len, h->arena, h->hdr->arena_cap, vl);
-                *out_val_str = h->copy_buf;
+                shm_str_copy(h->ctx.copy_buf, nodes[pos].val_off, nodes[pos].val_len, h->mapping->arena, h->mapping->hdr->arena_cap, vl);
+                *out_val_str = h->ctx.copy_buf;
 #endif
                 *out_val_len = vl;
                 *out_val_utf8 = SHM_UNPACK_UTF8(nodes[pos].val_len);
@@ -6239,9 +6523,9 @@ static int SHM_FN(each)(ShmHandle *h,
         }
     }
 
-    h->iter_pos = 0;
-    h->iter_active = 0;
-    if (h->iterating > 0) h->iterating--;
+    h->ctx.iter_pos = 0;
+    h->ctx.iter_active = 0;
+    if (h->ctx.iterating > 0) h->ctx.iterating--;
     shm_rwlock_rdunlock(h);
     return 0;  /* caller should call flush_deferred */
 }
@@ -6260,11 +6544,11 @@ static int SHM_FN(cursor_next)(ShmCursor *c,
 ) {
     while (c->shard_idx < c->shard_count) {
         ShmHandle *h = c->current;
-        ShmHeader *hdr = h->hdr;
-        SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-        uint8_t *states = h->states;
+        ShmHeader *hdr = h->mapping->hdr;
+        SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+        uint8_t *states = h->mapping->states;
         shm_rwlock_rdlock(h);
-        uint32_t now = h->expires_at ? shm_now() : 0;
+        uint32_t now = h->mapping->expires_at ? shm_now() : 0;
 
         if (c->gen != hdr->table_gen) {
             c->iter_pos = 0;
@@ -6292,7 +6576,7 @@ static int SHM_FN(cursor_next)(ShmCursor *c,
                         shm_rwlock_rdunlock(h);
                         return 0;
                     }
-                    shm_str_copy(c->copy_buf, nodes[pos].key_off, nodes[pos].key_len, h->arena, h->hdr->arena_cap, kl);
+                    shm_str_copy(c->copy_buf, nodes[pos].key_off, nodes[pos].key_len, h->mapping->arena, h->mapping->hdr->arena_cap, kl);
                     *out_key_str = c->copy_buf;
                     *out_key_len = kl;
                     *out_key_utf8 = SHM_UNPACK_UTF8(nodes[pos].key_len);
@@ -6303,14 +6587,14 @@ static int SHM_FN(cursor_next)(ShmCursor *c,
                     uint32_t vl = SHM_STR_LEN(nodes[pos].val_len);
 #ifndef SHM_KEY_IS_INT
                     uint32_t kl = SHM_STR_LEN(nodes[pos].key_len);
-                    shm_str_copy(c->copy_buf + kl, nodes[pos].val_off, nodes[pos].val_len, h->arena, h->hdr->arena_cap, vl);
+                    shm_str_copy(c->copy_buf + kl, nodes[pos].val_off, nodes[pos].val_len, h->mapping->arena, h->mapping->hdr->arena_cap, vl);
                     *out_val_str = c->copy_buf + kl;
 #else
                     if (!shm_cursor_ensure_copy_buf(c, vl)) {
                         shm_rwlock_rdunlock(h);
                         return 0;
                     }
-                    shm_str_copy(c->copy_buf, nodes[pos].val_off, nodes[pos].val_len, h->arena, h->hdr->arena_cap, vl);
+                    shm_str_copy(c->copy_buf, nodes[pos].val_off, nodes[pos].val_len, h->mapping->arena, h->mapping->hdr->arena_cap, vl);
                     *out_val_str = c->copy_buf;
 #endif
                     *out_val_len = vl;
@@ -6326,15 +6610,15 @@ static int SHM_FN(cursor_next)(ShmCursor *c,
 
         shm_rwlock_rdunlock(h);
 
-        if (h->iterating > 0) h->iterating--;
+        if (h->ctx.iterating > 0) h->ctx.iterating--;
         SHM_FN(flush_deferred)(h);
         c->shard_idx++;
         if (c->shard_idx < c->shard_count) {
             ShmHandle *parent = c->handle;
             c->current = parent->shard_handles[c->shard_idx];
-            c->current->iterating++;
+            c->current->ctx.iterating++;
             c->iter_pos = 0;
-            c->gen = c->current->hdr->table_gen;
+            c->gen = c->current->mapping->hdr->table_gen;
         } else {
             /* Or destroy, reset and seek decrement the last shard's `iterating` again. */
             c->current = NULL;
@@ -6345,8 +6629,8 @@ static int SHM_FN(cursor_next)(ShmCursor *c,
 }
 
 static inline void SHM_FN(cursor_reset)(ShmCursor *c) {
-    if (c->current && c->current->iterating > 0)
-        c->current->iterating--;
+    if (c->current && c->current->ctx.iterating > 0)
+        c->current->ctx.iterating--;
     SHM_FN(flush_deferred)(c->current);
     c->shard_idx = 0;
     if (c->handle->shard_handles) {
@@ -6354,9 +6638,9 @@ static inline void SHM_FN(cursor_reset)(ShmCursor *c) {
     } else {
         c->current = c->handle;
     }
-    c->current->iterating++;
+    c->current->ctx.iterating++;
     c->iter_pos = 0;
-    c->gen = c->current->hdr->table_gen;
+    c->gen = c->current->mapping->hdr->table_gen;
 }
 
 /* The next cursor_next returns this key's entry, then continues forward. */
@@ -6385,11 +6669,11 @@ static int SHM_FN(cursor_seek)(ShmCursor *c,
 
     /* Probe first: a seek that finds nothing leaves the iteration where it was. */
     ShmHandle *h = target;
-    ShmHeader *hdr = h->hdr;
-    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->nodes;
-    uint8_t *states = h->states;
+    ShmHeader *hdr = h->mapping->hdr;
+    SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
+    uint8_t *states = h->mapping->states;
     shm_rwlock_rdlock(h);
-    uint32_t now = h->expires_at ? shm_now() : 0;
+    uint32_t now = h->mapping->expires_at ? shm_now() : 0;
 
     uint32_t mask = hdr->table_cap - 1;
     uint32_t pos = hash & mask;
@@ -6405,7 +6689,7 @@ static int SHM_FN(cursor_seek)(ShmCursor *c,
 #ifdef SHM_KEY_IS_INT
         if (SHM_KEY_EQ(&nodes[idx], key)) {
 #else
-        if (SHM_KEY_EQ_STR(&nodes[idx], h->arena, h->hdr->arena_cap, key_str, key_len, key_utf8)) {
+        if (SHM_KEY_EQ_STR(&nodes[idx], h->mapping->arena, h->mapping->hdr->arena_cap, key_str, key_len, key_utf8)) {
 #endif
             if (SHM_IS_EXPIRED(h, idx, now)) {
                 shm_rwlock_rdunlock(h);
@@ -6415,11 +6699,11 @@ static int SHM_FN(cursor_seek)(ShmCursor *c,
             shm_rwlock_rdunlock(h);
             /* gen as read under the lock: a resize since makes cursor_next reset. */
             if (target != c->current) {
-                if (c->current && c->current->iterating > 0)
-                    c->current->iterating--;
+                if (c->current && c->current->ctx.iterating > 0)
+                    c->current->ctx.iterating--;
                 SHM_FN(flush_deferred)(c->current);
                 c->current = target;
-                c->current->iterating++;
+                c->current->ctx.iterating++;
                 c->shard_idx = target_shard;
             }
             c->iter_pos = idx;

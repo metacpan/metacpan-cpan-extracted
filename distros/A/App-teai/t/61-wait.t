@@ -394,6 +394,21 @@ for my $sig (qw(TERM INT HUP)) {
 {
     my $s = new_session();
     @unread = grep { $_ ne $s } @unread;
+    my $w = waiter($s, { TEAI_TEST_WAKE_SETTLE => '' }, '--timeout', 3);
+    up($w);
+    ok until_true(sub { (live_of($s) // '') eq 'wait' }, 4), 'timeout: a running wait is listed live=wait';
+    is_deeply [peer_pids($s)], [$w->{pid}], 'timeout: one entry, under its pid';
+    my $t = time;
+    ($rc, $out, $err) = $w->wait(15);
+    is_deeply [$rc, $out, $err], [1, '', ''], 'timeout: exit 1, silent';
+    cmp_ok time - $t, '<', 6, 'timeout: the presence stop is bounded';
+    is live_of($s), undef, 'timeout: the entry is gone after the timeout';
+    is_deeply [peer_pids($s)], [], 'timeout: no entry left';
+}
+
+{
+    my $s = new_session();
+    @unread = grep { $_ ne $s } @unread;
     call('mark_removed', $s, $from);
     call('remove_session', $s);
     my $t = time;

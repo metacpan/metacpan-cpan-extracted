@@ -150,7 +150,20 @@ sub fail_first_template_new {
     );
     my $exit = Developer::Dashboard::GoRoutine::wait_process($reaped);
     is( $exit, 0, 'GoRoutine process fixture exits cleanly before termination assertions' );
-    ok( !kill( 0, $reaped ), 'the throwaway worker pid is gone before termination runs' );
+
+    # Exited-ness is asserted through process_exited, not kill( 0, ... ):
+    # on Windows kill(0) is an existence probe - it opens the process
+    # object, which lives until the last handle to it closes anywhere in
+    # the system, so a collected worker still reads as existing for a
+    # while after wait_process returns. Evidence: builds 657 and 410
+    # failed this assertion on the Windows sandbox leg while the
+    # product's own probes already read the pid as gone, and the probe
+    # runs on that box (7 Dec 2026) showed process_exited true at the
+    # instant wait_process returned while kill(0) flipped only 0.429,
+    # 0.242 and 0.146 seconds later. process_exited measures completion
+    # directly, and its own pins (t/232, both directions) keep the
+    # probe honest.
+    ok( Developer::Dashboard::GoRoutine::process_exited($reaped), 'the throwaway worker pid is gone before termination runs' );
 
     # Owning a process group skips the early "already dead" return, so the wait
     # loop sees the missing pid immediately (L662 taken) and the SIGKILL escalation

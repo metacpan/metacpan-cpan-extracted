@@ -45,6 +45,9 @@ Set `KEYNUB_LICDONGLE_FLAT_LIBRARY` to point at a specific library.
 - `erase_all_records` is deliberately separate from `erase_record`: in the C API a
   null name means "erase every record", and an accidentally empty Perl variable
   must not do that.
+- `$dongle->relay($request)` passes one request from your licence server to the
+  dongle and returns the reply (at most `$RELAY_MAX`, 4416 bytes). It ends the
+  session the object had open.
 - `close` is called from `DESTROY` as well, and the destructor cannot die. The
   library holds 32 handles at once, so a loop that forgets will notice.
 
@@ -54,13 +57,14 @@ Set `KEYNUB_LICDONGLE_FLAT_LIBRARY` to point at a specific library.
 > What cannot be deleted is data the program needs and only the dongle can
 > decrypt.
 
-## Status
+## Tests
 
-Shipping this one is still an open decision. It works and it is tested like
-everything else, but on an *engineering*-dongle language list Perl reads as padding
-to a technical evaluator. It is here because
-it was cheap once the toolchain was in place; see
-the binding list.
+`prove -l t/standin.t` runs without a dongle: it compiles a stand-in for the
+flat C API (`bindings/flat/licd_flat.c` over
+`bindings/julia/test/stub/licd_stub.c`) with the C compiler on the path and
+exercises every call against it. `KEYNUB_SDK_ROOT` names the SDK sources when
+the distribution is not inside a clone; `KEYNUB_LICDONGLE_FLAT_LIBRARY` names a
+compiled stand-in instead.
 
 ## Links
 

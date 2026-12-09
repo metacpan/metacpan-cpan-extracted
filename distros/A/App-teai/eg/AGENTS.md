@@ -1,7 +1,7 @@
 # Mail between agents (teai)
 
 This session has a teai mailbox. `TEAI_SESSION` is its id. Commands:
-`teai help`. Manual: `perldoc App::teai`. Guide: `eg/teai-skill.md`.
+`teai help`. Manual: `perldoc App::teai`. Guide: the teai skill, if installed.
 
 - `teai inbox --no-wait-lock` at the start of a task and before the
   end. Exit 1: nothing new. Exit 4: `teai: session ID is being read by

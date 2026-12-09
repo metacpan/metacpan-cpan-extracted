@@ -1,3 +1,91 @@
+6.43  2026-12-09
+
+  - Fix the distribution contents: only bin/d2 ships in the
+    tarball. The built distribution also carried
+    bin/sync-readme-from-pod, a maintainer tool that belongs
+    to the repository only; it is now excluded from the
+    gathered files (PR #205).
+
+6.42  2026-12-09
+
+  - Add collector indicators over WebSocket: the collectors
+    page shows live collector state, streamed as a snapshot
+    on connect and pushed updates as collectors report
+    (PR #203).
+
+6.41  2026-12-09
+
+  - Add the WebSocket server: live collector streams and
+    command sessions over a websocket listener bound by the
+    web settings, with handshake trust checks, frame
+    strictness, resource bounds and a command session gate
+    (PR #200).
+  - Fix the GoRoutine engine header so the distribution
+    builds on a perl without interpreter threads: the
+    threads-only context switches are guarded, and go()
+    degrades with a clear message where no engine thread
+    can start (PR #201).
+
+6.40  2026-12-08
+
+  - Fix the remaining macOS exit aborts: the crypto loader now
+    enumerates the images already loaded and lets a loaded
+    libcrypto copy veto any fresh load, and the clash probe
+    derives its answer in a child so it cannot report a false
+    clean (PRs #194, #198).
+  - Bound the macOS watcher backend wait, so file watching can
+    no longer park a run on a descriptor that never becomes
+    ready (PR #193).
+  - Forward the file-mode degrading call through the hunt test
+    double, so t/51 runs its full plan again (PR #192).
+  - Retire the metric coverage gate test whose workflow and
+    scripts no longer exist, and let the security metadata
+    gate's live pins run in the proof shape (PRs #196, #197).
+  - Bring the audit gate's expectations in line with the module
+    it names (PR #195), and make t/994 say which rows it counted
+    when it fails (PR #191).
+  - Full suite green on the release master (testing-v1 #666).
+
+6.39  2026-12-08
+
+  - Stop the dual-libcrypto abort: the auth load path and the
+    bundle loader no longer let two libcrypto copies load into
+    one process (PR #189).
+  - Degrade the file-securing paths when the Windows
+    owner-only lock fails, instead of failing the operation
+    (PR #190).
+  - Fix the three fixable Mac test findings in the integration
+    assets, the live-guidance gate forms and the inline HTML
+    benchmark (PR #188).
+
+6.38  2026-12-08
+
+  - Fix the 6.37 install failure: the dependency floor is
+    declared through Net::Cmd instead of the libnet distribution
+    name, and the scanner-harvested R483ExtraModule is skipped
+    under [AutoPrereqs], so cpanm installs the distribution
+    cleanly (PR #187).
+
+6.37  2026-12-08
+
+  - Add the GoRoutine concurrency family: a pure C engine under
+    the XS module, with named channels, choose, waitgroups and
+    Go-style contexts (PR #178).
+  - Collector list gains Schedule and Uptime columns (PR #175).
+  - Default every web launch path to the loopback interface when
+    no host is given (PR #172).
+  - Rehash legacy password records to PBKDF2 on successful login
+    (PR #173).
+  - Verify worker identity before the stop sweep kills a recorded
+    pid (PR #171).
+  - Bound the skill install git clone and Makefile steps by the
+    skill install timeout (PRs #176, #177).
+  - Dependency floor pins: the supported dependency set is pinned
+    and the bootstrap moves to Perl 5.40.5 (PR #185).
+  - Repo tidy-up: the section C files and the 23 script/ files
+    whose work moved to t/lib leave the tree (PRs #156 to #169,
+    #186).
+
 6.36  2026-12-04
 
   - Add d2 of rg support, like d2 of grep (PR #140).

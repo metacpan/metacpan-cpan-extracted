@@ -1,8 +1,20 @@
 Revision history for TimeDate distribution.
 
-2.35      2026-03-20 21:44:45-06:00 America/Denver
+2.36      2026-12-08 16:37:38-07:00 America/Denver
 
-2.34_03   2026-03-18 22:12:43-06:00 America/Denver (TRIAL RELEASE)
+  * security: GHSA-978p-9q5g-2633 / CVE-2026-123098 - tz_offset(), tz2zone() and
+    str2time() no longer pass a zone to tzset() when it is an absolute path
+    ("/x" or ":/x"), holds a ".." component or a control character; they return
+    undef for it, so a path such as a FIFO no longer blocks the process. IANA
+    names and POSIX TZ strings still work, and tz2zone() still trusts $ENV{TZ}
+  * security: Date::Language->new() and time2str() load a language only from
+    Date::Language::; any other class must already be a loaded subclass
+    (a subclass outside Date::Language:: that is not yet loaded now croaks
+    "Bad language": load it first)
+  * security: time2str() and strftime() label an unknown zone as UTC in %Z
+    instead of echoing the caller's string (CR/LF included)
+
+2.35      2026-03-20 21:44:45-06:00 America/Denver
 
   * test: document and pin RT#84075/GH#12 fix in regression suite
   * fix: add NST, NFT, and NDT (Newfoundland) timezone support

@@ -3,9 +3,9 @@
 
 #include "model/basic_types/event.h"
 #include "model/fault_tree/threshold.h"
-#include "model/basic_types/function.h"
+#include "model/basic_types/mapping.h"
 
-class Threshold_Map : public function<Event,Threshold>
+class Threshold_Map : public mapping<Event,Threshold>
 {
 public:
   Threshold_Map();

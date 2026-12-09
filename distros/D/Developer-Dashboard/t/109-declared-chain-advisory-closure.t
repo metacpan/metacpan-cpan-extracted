@@ -12,22 +12,18 @@ use FindBin qw($RealBin);
 use Capture::Tiny qw(capture_merged);
 use Test::More;
 
+use lib File::Spec->catdir( $RealBin, 'lib' );
+use Local::DeclaredChainAudit ();
+
 my $ROOT  = abs_path( File::Spec->catdir( $RealBin, File::Spec->updir ) );
-my $GATE  = File::Spec->catfile( $ROOT, 'script', 'cpan-audit-declared-chain' );
+my $GATE  = File::Spec->catfile( $ROOT, 't', 'lib', 'Local', 'DeclaredChainAudit.pm' );
 my $SOURCE = _slurp($GATE);
 
 # Source contracts. These hold whether or not the advisory database is
 # installed on this host, so they are checked before anything is executed.
-ok( -f $GATE, 'the declared-chain audit gate is tracked in script/' );
-if ( $^O eq 'MSWin32' ) {
-    # Windows launches this .pl script via the Perl interpreter rather than a
-    # POSIX executable permission bit, which NTFS stat does not expose.
-    ok( -f $GATE && -r $GATE, 'native Perl can read the audit gate on Windows' );
-}
-else {
-    ok( -x $GATE, 'the declared-chain audit gate is executable' );
-}
-like( $SOURCE, qr{\A#!/usr/bin/env perl\n}, 'the gate uses the portable env shebang' );
+ok( -f $GATE, 'the declared-chain audit gate is tracked in t/lib' );
+ok( -f $GATE && -r $GATE, 'native Perl can read the audit gate module' );
+like( $SOURCE, qr{\Apackage Local::DeclaredChainAudit;\n}, 'the gate is a t/lib module in the Local namespace' );
 like( $SOURCE, qr/^use strict;$/m,   'the gate runs under strict' );
 like( $SOURCE, qr/^use warnings;$/m, 'the gate runs under warnings' );
 like( $SOURCE, qr/EXIT_UNUSABLE/, 'the gate has a distinct exit code for "could not audit"' );
@@ -200,8 +196,12 @@ sub _write_file {
     return;
 }
 
-# Purpose: run the declared-chain gate in a child process and capture both its
-#          exit status and its combined output.
+# Purpose: run the declared-chain gate in-process and capture both its
+#          exit status and its combined output. The gate is the test-only
+#          module Local::DeclaredChainAudit (R573), so this file also runs
+#          where only prove runs; a die from the gate maps to exit 255 with
+#          the message on the captured stream, the shape a child process
+#          die produces.
 # Input: the argument list to pass to the gate.
 # Output: a two element list of exit code and captured output.
 sub _run_gate {
@@ -215,14 +215,14 @@ sub _run_gate {
     # for a reason none of them names. Freshness is owned by
     # t/172-cpan-audit-database-age.t, which shims the stamp and needs no host.
     local $ENV{CPAN_AUDIT_FRESH_DAYS} = 100_000;
-    # Execute Perl directly in list form. A command string is passed through
-    # PERL5SHELL on Windows, where Git Bash strips backslashes from D:\\... paths.
-    my $status;
+    my $rc;
     my $out = capture_merged {
-        system { $^X } $^X, $GATE, @args;
-        $status = $?;
+        $rc = eval { Local::DeclaredChainAudit::main(@args) };
+        if ( !defined $rc ) {
+            print STDERR $@;
+            $rc = 255;
+        }
     };
-    my $rc = $status < 0 ? 255 : ( $status >> 8 );
     return ( $rc, defined $out ? $out : '' );
 }
 
@@ -317,7 +317,8 @@ t/109-declared-chain-advisory-closure.t - verify the declared-chain advisory gat
 
 =head1 PURPOSE
 
-Verify that C<script/cpan-audit-declared-chain> walks the transitive runtime
+Verify that C<Local::DeclaredChainAudit> (the test-only module form of the
+declared-chain audit gate, under t/lib) walks the transitive runtime
 closure of the declared dependency chain, reports any distribution whose lowest
 still-permitted release falls inside a published advisory range, honours the
 reviewed advisory disposition list, and fails closed rather than reporting a
@@ -372,11 +373,11 @@ Example 1 - run the test on its own:
 
 Example 2 - reproduce the live case by hand:
 
-  script/cpan-audit-declared-chain "$HOME/perl5/lib/perl5"
+  Local::DeclaredChainAudit::main("$HOME/perl5/lib/perl5")
 
 Example 3 - audit an isolated dependency root a build resolved:
 
-  script/cpan-audit-declared-chain local/lib/perl5
+  Local::DeclaredChainAudit::main('local/lib/perl5')
 
 =head1 AUTHOR
 

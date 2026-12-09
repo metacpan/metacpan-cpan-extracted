@@ -6,15 +6,14 @@ my $VERSION = MM->parse_version('lib/Uniform/HTMX/PSGI.pm');
 
 WriteMakefile(
     NAME             => 'Uniform::HTMX::PSGI',
-    AUTHOR           => 'Joshua S. Day <HAX@cpan.org>',
+    AUTHOR           => 'Joshua S. Day <haxmeister@hotmail.com>',
     VERSION_FROM     => 'lib/Uniform/HTMX/PSGI.pm',
     ABSTRACT_FROM    => 'lib/Uniform/HTMX/PSGI.pm',
     LICENSE          => 'mit',
     MIN_PERL_VERSION => '5.010000',
 
-    # Downstream dependencies enforce your version 1.01 baseline core first
     PREREQ_PM => {
-        'Uniform::HTMX' => '0.11',
+        'Uniform::HTMX' => '0.18',
     },
 
     TEST_REQUIRES => {

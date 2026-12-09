@@ -65,6 +65,7 @@ t/11-encrypt.t
 t/12-sign.t
 t/13-keygen.t
 t/14-sha2-verify.t
+t/15-subpacket.t
 t/17-issue-19482.t
 t/18-issue-20931.t
 t/19-issue-79798.t

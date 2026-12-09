@@ -14,4 +14,8 @@ t/01_load.t
 t/02_null.t
 t/03_vectors.t
 t/04_base.t
+t/05_now.t
+t/06_time.t
+t/08_errors.t
+t/09_misc.t
 xt/author/pod-syntax.t

@@ -1,3 +1,12 @@
+v0.10  2026-12-08Z
+    - Small code cleanups
+    - Added more tests
+
+v0.09  2026-12-08Z
+    - Corrected prototype of displayname()
+    - Corrected most experimental time rendering
+    - Added more tests
+
 v0.08  2026-12-06Z
     - Added initial time part support
     - Updated dependencies

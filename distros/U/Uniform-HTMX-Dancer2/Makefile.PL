@@ -4,7 +4,7 @@ use ExtUtils::MakeMaker;
 
 WriteMakefile(
     NAME             => 'Uniform::HTMX::Dancer2',
-    AUTHOR           => 'Joshua S. Day <HAX@cpan.org>',
+    AUTHOR           => 'Joshua S. Day <haxmeister@hotmail.com>',
     VERSION_FROM     => 'lib/Uniform/HTMX/Dancer2.pm',
     ABSTRACT_FROM    => 'lib/Uniform/HTMX/Dancer2.pm',
     LICENSE          => 'mit',
@@ -19,7 +19,7 @@ WriteMakefile(
     },
     PREREQ_PM => {
         'Dancer2::Plugin' => '0',
-        'Uniform::HTMX'   => '0.016',
+        'Uniform::HTMX'   => '0.18',
     },
     META_MERGE => {
         'meta-spec' => { version => 2 },

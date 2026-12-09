@@ -78,6 +78,7 @@ static void sfp_croak_parse(pTHX_ const sfp_wrap *w) {
 /* Structured field values are byte strings.  Accept a byte string, or a
    character string that is losslessly representable as bytes; refuse
    anything else rather than silently parsing utf8 internals. */
+
 static const char *sfp_input(pTHX_ SV *sv, STRLEN *lenp) {
   SvGETMAGIC(sv);
 
@@ -86,7 +87,7 @@ static const char *sfp_input(pTHX_ SV *sv, STRLEN *lenp) {
   }
 
   if (SvUTF8(sv)) {
-    SV *tmp = newSVsv_nomg(sv);
+    SV *tmp = sv_2mortal(newSVsv_nomg(sv));
 
     if (!sv_utf8_downgrade(tmp, TRUE)) {
       croak("HTTP::libsfparse: input must be a byte string, but it contains "

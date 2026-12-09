@@ -1,0 +1,17 @@
+%{
+#include <set>
+
+// Changed by the actions, which have no unaction blocks. The generator forks
+// before each action, so every string starts with an empty set. (The head
+// is copied into every generated file, so this has to be static.)
+static std::set<char> used;
+%}
+
+%%
+
+letters: letter | letters letter ;
+
+letter:
+  'a' { if (used.count('a')) yyerror("a is used"); else used.insert('a'); } |
+  'b' { if (used.count('b')) yyerror("b is used"); else used.insert('b'); } |
+  'c' { if (used.count('c')) yyerror("c is used"); else used.insert('c'); } ;

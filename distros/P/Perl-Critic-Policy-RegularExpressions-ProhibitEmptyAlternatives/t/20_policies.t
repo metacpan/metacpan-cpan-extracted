@@ -1,5 +1,5 @@
 
-use 5.006001;
+use 5.010001;
 
 use strict;
 use warnings;
@@ -11,7 +11,7 @@ use Test::Perl::Critic::Policy qw< all_policies_ok >;
 
 #-----------------------------------------------------------------------------
 
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 
 #-----------------------------------------------------------------------------
 # Notice that you can pass arguments to this test, which limit the testing to

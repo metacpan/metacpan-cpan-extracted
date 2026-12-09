@@ -281,6 +281,15 @@ C<d2 ps1>, plus thin wrappers for the
 remaining built-ins that hand off to the shared private
 C<_dashboard-core> runtime.
 
+The web stack loads when a server is built, not when a command
+starts. The C<Developer::Dashboard::Web::App> and
+C<Developer::Dashboard::Web::Server> requires sit inside the runtime
+manager's app builder, the one place either module is used, so the
+stack - and the SSL stack C<Web::Server> loads with it - arrives
+only at the moment a server is actually built. A process that never
+builds a server, the C<d2 auth> commands included, never loads any
+of it.
+
 The shipped starter bookmark source lives under
 F<share/seeded-pages/>, and the shipped helper scripts live under
 F<share/private-cli/>, so neither bookmark bodies nor helper script bodies

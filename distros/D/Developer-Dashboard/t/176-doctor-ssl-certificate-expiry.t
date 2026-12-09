@@ -185,7 +185,8 @@ SKIP: {
 # drops from 10 to 9 the instant 'now' is taken any later than notBefore -
 # marginal by construction, not merely flaky. Passed standalone (the gap is
 # milliseconds) and failed inside the full 741-second suite (the gap widens
-# under load). Fixed per docs/time-dependent-tests.md's own rule: age the
+# under load). Fixed per the time-dependent tests note's own rule
+# (Documentation tab): age the
 # reference against what the code actually compares, not the wall clock -
 # capture 'now' BEFORE generation starts, so it can only be EARLIER than
 # openssl's own notBefore, never later (int() then only ever rounds 10 down

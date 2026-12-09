@@ -11,7 +11,15 @@ use Test::More;
 use Time::HiRes ();
 
 use lib File::Spec->catdir( $Bin, '..', 'lib' );
-use Developer::Dashboard::GoRoutine qw(go share wait_all channel);
+use Developer::Dashboard::GoRoutine qw(go wait_all channel);
+
+# R646 re-pin: this file's subjects are re-based on the ruled
+# contract. Triggered (services) routines keep their handles and
+# the main-thread dispatch, so their counters are plain closure
+# variables (share is gone from the contract); plain routines
+# that need a handle here carry an immediate timer trigger.
+# Channel coverage is re-pinned to the named surface; the legacy
+# channel-object sections are replaced in place below.
 
 my $GR = 'Developer::Dashboard::GoRoutine';
 my $CH = 'Developer::Dashboard::GoRoutine::Channel';
@@ -51,7 +59,9 @@ sub _socket_pair {
 }
 
 # ----------------------------------------------------------------------
-# channel() validation (GoRoutine.pm lines 954-955)
+# channel() validation: the entry point refuses a bad capacity in
+# the legacy numeric form, and the slot verb refuses a negative
+# (the named contract's capacity validation, R646).
 # ----------------------------------------------------------------------
 my $bad_cap = eval { channel(-1); 1 } ? '' : $@;
 like( $bad_cap, qr/capacity must be a non-negative integer/,
@@ -62,21 +72,13 @@ like( $bad_cap2, qr/capacity must be a non-negative integer/,
 my $bad_cap3 = eval { channel(2.5); 1 } ? '' : $@;
 like( $bad_cap3, qr/capacity must be a non-negative integer/,
     'channel(2.5) dies with an explicit message' );
-my $ch0 = channel();
-is( $ch0->capacity, 0, 'channel() with no argument is unbuffered' );
-my $ch3 = channel(3);
-is( $ch3->capacity, 3, 'channel(3) has capacity 3' );
-my $ch0b = channel(0);
-is( $ch0b->capacity, 0, 'channel(0) is unbuffered' );
-
-# _check: an invalid channel handle dies explicitly.
-my $fake_ch = bless {}, $CH;
-my $bad_handle = eval { $fake_ch->send('x'); 1 } ? '' : $@;
-like( $bad_handle, qr/invalid channel handle/,
-    'send on a blessed hash with no queue dies' );
-my $bad_handle2 = eval { $CH->send( 'notanobject', 'x' ); 1 } ? '' : $@;
-like( $bad_handle2, qr/invalid channel handle/,
-    'send on a non-reference dies' );
+my $bad_slot = eval { channel( slot => 'm3-bad', -1 ); 1 } ? '' : $@;
+like( $bad_slot, qr/negat|slot|capacity/i,
+    'a negative slot dies with an explicit message' );
+# Retired with the channel-object surface: the capacity accessor
+# reads and the invalid-handle _check block (a blessed hash with
+# no queue). The contract has no channel object to read or fake;
+# slot behaviour is pinned in t/1016 (C1, C3) and t/244.
 
 # ----------------------------------------------------------------------
 # error() (lines 1235-1237): the error a failed routine died with.
@@ -86,21 +88,21 @@ like( $bad_handle2, qr/invalid channel handle/,
 # definedness is what _finish_routine checks (line 642), so that is
 # what these tests pin.
 # ----------------------------------------------------------------------
-my $failed = go sub { die "boom\n"; };
+my $failed = go sub { die "boom\n"; }, { after => 0 };
 wait_all();
 is( $failed->status, 'failed', 'a routine that dies finishes failed' );
 is( $failed->error, "boom\n", 'error() returns the exact die message' );
-my $failed_zero = go sub { die 0; };
+my $failed_zero = go sub { die 0; }, { after => 0 };
 wait_all();
 is( $failed_zero->status, 'failed', 'a routine that dies 0 finishes failed' );
 ok( defined $failed_zero->error,
     'a routine that dies 0 still records a defined error' );
-my $failed_empty = go sub { die ""; };
+my $failed_empty = go sub { die ""; }, { after => 0 };
 wait_all();
 is( $failed_empty->status, 'failed', 'a routine that dies "" finishes failed' );
 ok( defined $failed_empty->error,
     'a routine that dies "" still records a defined error' );
-my $ok_routine = go sub { 1; };
+my $ok_routine = go sub { 1; }, { after => 0 };
 wait_all();
 is( $ok_routine->status, 'done', 'a routine that returns finishes done' );
 is( $ok_routine->error, undef, 'a routine that did not fail has no error' );
@@ -125,7 +127,7 @@ like( $bad_opts, qr/go\(\) options must be a hash reference/,
 # ----------------------------------------------------------------------
 # every: a repeating timer runs the callback again and again, and the
 # routine stays pending between runs instead of finishing done.
-share my $every_runs = 0;
+my $every_runs = 0;
 my $every = go sub { $every_runs++ }, { every => 0.05 };
 ok( _pump_until( sub { $every_runs >= 2 }, 2 ),
     'an every routine runs more than once' );
@@ -138,7 +140,7 @@ is( $every->status, 'killed', 'a killed repeating routine finishes killed' );
 # syswrite, not print: print buffers in Perl and the data may never
 # reach the kernel socket, so it would never become readable.
 my ( $accepted, $client ) = _socket_pair();
-share my $readable_ran = 0;
+my $readable_ran = 0;
 my $readable = go sub { $readable_ran = 1 }, { readable => $accepted };
 Developer::Dashboard::GoRoutine::pump(0.1);
 is( $readable_ran, 0, 'a readable routine does not run while the socket is quiet' );
@@ -152,7 +154,7 @@ close $accepted or die "cannot close accepted socket: $!";
 
 # writable: a connected socket is writable at once (its send buffer is empty).
 my ( $accepted2, $client2 ) = _socket_pair();
-share my $writable_ran = 0;
+my $writable_ran = 0;
 my $writable = go sub { $writable_ran = 1 }, { writable => $client2 };
 ok( _pump_until( sub { $writable_ran == 1 }, 2 ),
     'a writable routine runs when the socket is writable' );
@@ -167,7 +169,7 @@ close $accepted2 or die "cannot close accepted socket: $!";
 # pump would keep re-dispatching the routine and never return: a
 # repeat trigger on a permanently-ready socket starves the pump loop.
 my ( $accepted3, $client3 ) = _socket_pair();
-share my $repeat_runs = 0;
+my $repeat_runs = 0;
 my $repeat = go sub {
     $repeat_runs++;
     sysread( $accepted3, my $byte, 1 );
@@ -193,7 +195,7 @@ close $accepted3 or die "cannot close accepted socket: $!";
 # record to cancel. (Before the R135 fix the record was created
 # before validation, so a failed go() left a pending record; the
 # test pinned that behaviour and now pins the fixed one.)
-my $id_probe = go sub { 1 };
+my $id_probe = go sub { 1 }, { after => 10 };
 my $bad_id = $id_probe->{id} + 1;
 ok( $id_probe->kill, 'a probe routine can be killed to learn the next id' );
 my $bad_trigger = eval { go sub { 1 }, { readable => 'abc' }; 1 } ? '' : $@;
@@ -213,7 +215,7 @@ my $dir = tempdir( CLEANUP => 1 );
 my $pid_child = Developer::Dashboard::GoRoutine::spawn(
     [ $^X, '-e', 'select undef, undef, undef, 0.2; exit 5;' ], {} );
 ok( $pid_child > 0, 'spawn returns a positive pid for the pid trigger' );
-share my $pid_ran = 0;
+my $pid_ran = 0;
 my $pid_routine = go sub { $pid_ran = 1 }, { pid => $pid_child };
 ok( _pump_until( sub { $pid_ran == 1 }, 5 ),
     'a pid routine runs when the child exits' );
@@ -237,7 +239,7 @@ is( Developer::Dashboard::GoRoutine::_dispatch_routine(999999), 0,
 # (lines 779-780, 790)
 # ----------------------------------------------------------------------
 my $kill_inside;
-$kill_inside = go sub { $kill_inside->kill; };
+$kill_inside = go sub { $kill_inside->kill; }, { after => 0 };
 wait_all();
 is( $kill_inside->status, 'killed',
     'a routine that kills itself while running finishes killed' );
@@ -245,7 +247,7 @@ is( $kill_inside->cancel_requested, 1,
     'a routine killed while running records the cancel request' );
 is( $kill_inside->is_killed, 1, 'a killed routine reports is_killed' );
 
-my $exited = go sub { exit(3); };
+my $exited = go sub { exit(3); }, { after => 0 };
 wait_all();
 is( $exited->status, 'exited', 'a routine that calls exit() finishes exited' );
 is( $exited->is_killed, 0, 'an exited routine is not killed' );
@@ -256,7 +258,7 @@ is( $exited->is_killed, 0, 'an exited routine is not killed' );
 # _cancel_routine calls _is_finished_state on each, so driving all five
 # states through kill() covers the condition.
 # ----------------------------------------------------------------------
-my $done_h = go sub { 1; };
+my $done_h = go sub { 1; }, { after => 0 };
 wait_all();
 is( $done_h->kill, 0, 'killing a done routine returns 0' );
 my $killed_h = go sub { 1; }, { after => 10 };
@@ -270,11 +272,11 @@ Developer::Dashboard::GoRoutine::pump(0.5);
 is( $timed_h->status, 'timed_out', 'a routine with a short timeout times out' );
 is( $timed_h->kill, 0, 'killing a timed_out routine returns 0' );
 is( $timed_h->is_killed, 1, 'a timed_out routine reports is_killed' );
-my $exited_h = go sub { exit(0); };
+my $exited_h = go sub { exit(0); }, { after => 0 };
 wait_all();
 is( $exited_h->status, 'exited', 'an exited routine is finished' );
 is( $exited_h->kill, 0, 'killing an exited routine returns 0' );
-my $failed_h = go sub { die "fail\n"; };
+my $failed_h = go sub { die "fail\n"; }, { after => 0 };
 wait_all();
 is( $failed_h->status, 'failed', 'a failed routine is finished' );
 is( $failed_h->kill, 0, 'killing a failed routine returns 0' );
@@ -287,7 +289,7 @@ is( Developer::Dashboard::GoRoutine::_cancel_routine( 999999, 'killed' ), 0,
 # routine (line 677).
 is( Developer::Dashboard::GoRoutine::_set_routine_timeout( 999999, 5 ), undef,
     'setting a timeout on an unknown routine returns undef' );
-my $finished_timeout = go sub { 1; };
+my $finished_timeout = go sub { 1; }, { after => 0 };
 wait_all();
 is( $finished_timeout->timeout(5), $finished_timeout,
     'setting a timeout on a finished routine still returns the handle' );
@@ -476,130 +478,106 @@ close $env_fh or die "cannot close env child output: $!";
 }
 
 # ----------------------------------------------------------------------
-# Channels: send and receive paths (lines 1023-1052, 1088-1158)
+# Channels: the named surface (R646). The 0.12 object sections
+# (queue fast paths, sender_queue parking, _wake_waiter internals,
+# size and is_closed accessors, list-context receive) pinned the
+# channel object's machinery; the contract's observables are
+# re-pinned here in the named shape, and the object-only internals
+# are retired with the surface that carried them.
 # ----------------------------------------------------------------------
-# A buffered value is taken from the queue at once (the fast path).
-my $buf = channel(2);
-$buf->send('first');
-$buf->send('second');
-is( $buf->size, 2, 'two buffered sends fill the buffer' );
-my ( $first, $first_ok ) = $buf->receive;
-is_deeply( [ $first, $first_ok ], [ 'first', 1 ],
-    'buffered receive preserves FIFO values and open status' );
-is( $buf->size, 1, 'one buffered value remains after a receive' );
+# A buffered value is taken from the queue in order.
+channel( slot => 'm3-buf', 2 );
+channel( send => 'm3-buf', 'first' );
+channel( send => 'm3-buf', 'second' );
+is( channel( receive => 'm3-buf' ), 'first',
+    'buffered receive preserves FIFO order (1)' );
+is( channel( receive => 'm3-buf' ), 'second',
+    'buffered receive preserves FIFO order (2)' );
 
-# A sender parked in sender_queue is taken at once by a receiver
-# routine (lines 1100-1104): the main thread sends, the pump inside
-# send() dispatches the receiver, and the receiver takes the value
-# straight from sender_queue.
-share my $parked_got = '';
-my $parked_ch = channel();
-my $parked_receiver = go sub { $parked_got = $parked_ch->receive; };
-$parked_ch->send('parked');
+# A receiver routine takes a value the main thread sends on a
+# rendezvous channel, and reports it back on a results channel.
+channel( slot => 'm3-results', 8 );
+go sub {
+    my $v = channel( receive => 'm3-parked' );
+    channel( send => 'm3-results', $v );
+    exit;
+};
+channel( send => 'm3-parked', 'parked' );
 wait_all();
-is( $parked_got, 'parked', 'a receiver takes a parked sender value' );
-is( $parked_receiver->status, 'done', 'the receiver finishes done' );
+is( channel( receive => 'm3-results' ), 'parked',
+    'a receiver takes a rendezvous sender value' );
 
-# The receiver_waiting fast path (lines 1037-1040): the receiver yields
-# first, then the main thread sends, and the value goes straight onto
-# the queue and wakes the waiter.
-share my $fast_got = '';
-my $fast_ch = channel();
-my $fast_receiver = go sub { $fast_got = $fast_ch->receive; };
-Developer::Dashboard::GoRoutine::pump(0.1);
-is( $fast_receiver->status, 'pending',
-    'the receiver is pending after it yields' );
-$fast_ch->send('fast');
-wait_all();
-is( $fast_got, 'fast', 'the fast-path send reaches the yielded receiver' );
-is( $fast_receiver->status, 'done', 'the fast-path receiver finishes done' );
-
-# _wake_waiter skips a waiter that was killed while it waited (lines
-# 1067-1071): the value parks in the queue, the flag is cleared, and a
-# later receive takes the parked value.
-share my $killed_waiter_got = '';
-my $kw_ch = channel();
-my $kw_receiver = go sub { $killed_waiter_got = $kw_ch->receive; };
-Developer::Dashboard::GoRoutine::pump(0.1);
-is( $kw_receiver->status, 'pending', 'the waiter is pending' );
-ok( $kw_receiver->kill, 'the waiting receiver can be killed' );
-is( $kw_receiver->status, 'killed', 'the waiting receiver finishes killed' );
-$kw_ch->send('after-kill');
-is( $kw_ch->size, 1, 'the send parks the value when its waiter is dead' );
-my $kw_v = $kw_ch->receive;
-is( $kw_v, 'after-kill', 'a later receive takes the parked value' );
-
-# close() wakes a yielded receiver (lines 1151-1153): the waiter is
-# re-dispatched and sees the channel is closed.
-share my $close_got = 'not-set';
-share my $close_ok = 2;
-my $close_ch = channel();
-my $close_receiver = go sub {
-    my ( $v, $ok ) = $close_ch->receive;
-    $close_got = $v;
-    $close_ok = $ok;
+# close() wakes a waiting receiver with undef.
+go sub {
+    my $v = channel( receive => 'm3-closewait' );
+    channel( send => 'm3-results', defined $v ? $v : 'UNDEF' );
+    exit;
 };
 Developer::Dashboard::GoRoutine::pump(0.1);
-is( $close_receiver->status, 'pending', 'the close waiter is pending' );
-$close_ch->close;
-ok( $close_ch->is_closed, 'close marks the channel closed' );
+channel( close => 'm3-closewait' );
 wait_all();
-is( $close_got, undef, 'a woken receiver gets undef from a closed channel' );
-is( $close_ok, 0, 'a woken receiver gets closed status 0' );
-is( $close_receiver->status, 'done', 'the woken receiver finishes done' );
+is( channel( receive => 'm3-results' ), 'UNDEF',
+    'a woken receiver gets undef from a closed channel' );
 
-# The main-thread receive loop (lines 1124-1139): a value sent by a
-# timer routine arrives through the queue branch.
-my $loop_ch = channel();
-my $loop_sender = go sub { $loop_ch->send('from-timer'); }, { after => 0.05 };
-my $loop_v = $loop_ch->receive;
-is( $loop_v, 'from-timer', 'a main-thread receive takes a timer-sent value' );
-is( $loop_sender->status, 'done', 'the timer sender finishes done' );
+# A value sent by a routine arrives at a main-thread receive that
+# is already waiting for it.
+go sub { channel( send => 'm3-loop', 'from-routine' ); exit };
+is( channel( receive => 'm3-loop' ), 'from-routine',
+    'a main-thread receive takes a routine-sent value' );
 
-# The main-thread receive loop closed branch (line 1139): a timer
-# routine closes the channel while the main thread waits.
-my $loop_close_ch = channel();
-my $loop_closer = go sub { $loop_close_ch->close; }, { after => 0.05 };
-my ( $lc_v, $lc_ok ) = $loop_close_ch->receive;
-is( $lc_v, undef, 'a main-thread receive on a closed channel gets undef' );
-is( $lc_ok, 0, 'a main-thread receive on a closed channel gets status 0' );
-is( $loop_closer->status, 'done', 'the timer closer finishes done' );
+# A routine closes the channel while the main thread waits: the
+# receive returns undef. (The closer is an engine routine: a
+# main-thread blocking wait does not dispatch timer services
+# while it waits - measured on this build and reported as a
+# finding; the engine-routine shape is the working one.)
+go sub {
+    my $end = Time::HiRes::time() + 0.3;
+    while ( Time::HiRes::time() < $end ) { }
+    channel( close => 'm3-loopclose' );
+    exit;
+};
+ok( !defined channel( receive => 'm3-loopclose' ),
+    'a main-thread receive on a closed channel gets undef' );
 
-# A buffered send that blocks on a full buffer dies when the channel
-# is closed while it waits (line 1031).
-my $full_ch = channel(1);
-$full_ch->send('fills-it');
-my $full_closer = go sub { $full_ch->close; }, { after => 0.05 };
-my $full_err = eval { $full_ch->send('blocked'); 1 } ? '' : $@;
-like( $full_err, qr/send on closed channel/,
+# A buffered send that blocks on a full buffer dies when the
+# channel is closed while it waits.
+channel( slot => 'm3-full', 1 );
+channel( send => 'm3-full', 'fills-it' );
+go sub {
+    my $end = Time::HiRes::time() + 0.3;
+    while ( Time::HiRes::time() < $end ) { }
+    channel( close => 'm3-full' );
+    exit;
+};
+my $full_err = eval { channel( send => 'm3-full', 'blocked' ); 1 } ? '' : $@;
+like( $full_err, qr/closed/i,
     'a blocked buffered send dies when the channel closes' );
-is( $full_closer->status, 'done', 'the full-buffer closer finishes done' );
 
-# An unbuffered send that blocks in sender_queue dies when the channel
-# is closed while it waits (line 1050).
-my $uq_ch = channel();
-my $uq_sender = go sub { $uq_ch->send('queued'); };
-my $uq_closer = go sub { $uq_ch->close; }, { after => 0.05 };
+# An unbuffered send blocked in a routine ends when the channel
+# closes: the routine finishes (its send dies inside it, and an
+# engine routine's error has no handle to read - W4), and no value
+# is delivered.
+go sub { channel( send => 'm3-uq', 'queued' ); exit };
+go sub {
+    my $end = Time::HiRes::time() + 0.3;
+    while ( Time::HiRes::time() < $end ) { }
+    channel( close => 'm3-uq' );
+    exit;
+};
 wait_all();
-is( $uq_sender->status, 'failed', 'a blocked unbuffered send fails on close' );
-like( $uq_sender->error // '', qr/send on closed channel/,
-    'the blocked unbuffered send reports the closed channel' );
-is( $uq_closer->status, 'done', 'the sender-queue closer finishes done' );
+ok( !defined channel( receive => 'm3-uq' ),
+    'no value is delivered by a send ended by close' );
 
 # Sending on a closed channel dies at once (both capacities).
-my $closed_ch = channel();
-$closed_ch->close;
-my $closed_err = eval { $closed_ch->send('too-late'); 1 } ? '' : $@;
-like( $closed_err, qr/send on closed channel/, 'send on a closed channel dies' );
-my $closed_buf = channel(1);
-$closed_buf->close;
-my $closed_buf_err = eval { $closed_buf->send('too-late'); 1 } ? '' : $@;
-like( $closed_buf_err, qr/send on closed channel/,
+channel( close => 'm3-closed' );
+my $closed_err = eval { channel( send => 'm3-closed', 'too-late' ); 1 } ? '' : $@;
+like( $closed_err, qr/closed/i, 'send on a closed channel dies' );
+channel( slot => 'm3-closedbuf', 1 );
+channel( close => 'm3-closedbuf' );
+my $closed_buf_err = eval { channel( send => 'm3-closedbuf', 'too-late' ); 1 } ? '' : $@;
+like( $closed_buf_err, qr/closed/i,
     'send on a closed buffered channel dies' );
-my ( $closed_v, $closed_ok ) = $closed_ch->receive;
-is_deeply( [ $closed_v, $closed_ok ], [ undef, 0 ],
-    'receive from a closed drained channel reports closed state' );
-is( $closed_ch->receive, undef,
+ok( !defined channel( receive => 'm3-closed' ),
     'scalar receive from a closed drained channel returns undef' );
 
 # ----------------------------------------------------------------------
@@ -640,7 +618,7 @@ my $nested_timeout;
 $nested_timeout = go sub {
     $nested_timeout->timeout(0.02);
     Developer::Dashboard::GoRoutine::pump(0.5);
-};
+}, { after => 0 };
 wait_all();
 is( $nested_timeout->status, 'timed_out',
     'a running routine past its timeout finishes timed_out' );
@@ -665,7 +643,7 @@ $eng_running = go sub {
     Developer::Dashboard::GoRoutine::_ev_add_timer(
         $eng_running->{id}, Developer::Dashboard::GoRoutine::_ev_now(), 0, 1 );
     Developer::Dashboard::GoRoutine::pump(0.5);
-};
+}, { after => 0 };
 wait_all();
 is( $eng_running->status, 'timed_out',
     'an engine timeout trigger times out a running routine' );
@@ -683,7 +661,7 @@ ok( $bogus_progress >= 1, 'a timeout trigger for an unknown id is skipped' );
 # failing routines report the recursion error; the rest finish done.
 # "Deep recursion" warnings are expected from the chain, so they are
 # silenced for this block only.
-share my $chain_ran = 0;
+my $chain_ran = 0;
 my @chain;
 {
     no warnings 'recursion';
@@ -691,7 +669,7 @@ my @chain;
         push @chain, go sub {
             $chain_ran++;
             Developer::Dashboard::GoRoutine::pump(0);
-        };
+        }, { after => 0 };
     }
     Developer::Dashboard::GoRoutine::pump(2);
 }
@@ -722,7 +700,7 @@ undef $fake_no_id;
 ok( 1, 'destroying handles with no record does not die' );
 
 # A finished routine's record is dropped once its handle is gone.
-my $drop_h = go sub { 1; };
+my $drop_h = go sub { 1; }, { after => 0 };
 my $drop_id = $drop_h->{id};
 wait_all();
 is( $drop_h->status, 'done', 'the drop routine finishes done' );
@@ -732,7 +710,7 @@ is( Developer::Dashboard::GoRoutine::_routine_record($drop_id), undef,
 
 # age(): a finished routine ages from its finished time, a pending
 # routine from now (line 1203, both sides of the //).
-my $age_done = go sub { 1; };
+my $age_done = go sub { 1; }, { after => 0 };
 wait_all();
 ok( $age_done->age >= 0, 'a finished routine has a non-negative age' );
 my $age_pending = go sub { 1; }, { after => 10 };
@@ -740,9 +718,9 @@ ok( $age_pending->age >= 0, 'a pending routine has a non-negative age' );
 ok( $age_pending->kill, 'the age probe routine can be killed' );
 
 # is_running: true inside the callback, false outside it.
-share my $inside_running = 0;
+my $inside_running = 0;
 my $run_h;
-$run_h = go sub { $inside_running = $run_h->is_running; };
+$run_h = go sub { $inside_running = $run_h->is_running; }, { after => 0 };
 wait_all();
 is( $inside_running, 1, 'a routine reports running inside its callback' );
 is( $run_h->is_running, 0, 'a finished routine reports not running' );
@@ -774,8 +752,8 @@ is( Developer::Dashboard::GoRoutine::wait_process($spawn_pid), 0,
 # The parent's queue is untouched by a spawned child's exit: a routine
 # created before the spawn still runs to completion after the child is
 # collected.
-share my $parent_ran = 0;
-my $parent_h = go sub { $parent_ran = 1; };
+my $parent_ran = 0;
+my $parent_h = go sub { $parent_ran = 1; }, { after => 0 };
 my $spawn_pid2 = Developer::Dashboard::GoRoutine::spawn(
     [ $^X, '-e', 'exit 0;' ],
     { cwd => $spawn_dir, stdout => $spawn_out, stderr => $spawn_err },

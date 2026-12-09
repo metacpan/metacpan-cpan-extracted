@@ -102,6 +102,31 @@ C<"schedule": "cron"> with C<cron> when you want to state the mode explicitly.
 Missing or malformed cron expressions are rejected when the loop starts rather
 than running once per scheduler poll.
 
+The C<Schedule> column of C<d2 collector list> shows each job's schedule the
+way the runner resolves it: an explicit C<schedule> first, then C<cron>, then
+C<interval>. Starting a collector's loop does not change its stored job, so a
+cron collector gains no C<interval> it was not configured with, and the column
+shows the cron rather than a default interval. An interval job shows its
+interval in words, such as C<each 5 minutes>.
+
+A cron the list can state simply is shown in words. A stepped or evenly spaced
+minute with every hour shows its frequency, such as C<each 5 minutes> or
+C<each 30 minutes>. A stepped minute inside an hour window shows the frequency
+and the window: an hour range states the window from the first hour's start to
+the last hour's end, so C<*/2 6-20 * * *> shows as
+C<each 2 minutes, 06:00-20:59>, and a single hour states that hour in full, so
+C<*/15 9 * * *> shows as C<each 15 minutes, 09:00-09:59>. A cron with a
+day-of-month, month or weekday field set, a windowed minute list, or any other
+shape outside the simple ones shows the raw expression instead. The column is
+display only: how a collector fires does not depend on it.
+
+The C<Uptime> column of the same list belongs to the loop, not to its state
+file. A collector whose loop is running shows how long that loop has been up,
+in the shape C<6m 30s>; the loop carries its own start time in its own writes,
+so the figure survives the loop's state file being removed or recreated while
+the loop lives. A collector with no running loop - never started, stopped, or
+a dead loop's leftover state - shows no figure.
+
 For example, run a report at 09:00 on weekdays:
 
   {
@@ -203,6 +228,20 @@ Example collector definitions:
           "label": "Foobar",
           "icon": "[% a %]"
         }
+      }
+    ]
+  }
+
+The smallest useful config is this standalone example: one collector
+that prints a line every minute.
+
+  {
+    "collectors": [
+      {
+        "command": "printf 'example collector output\\n'",
+        "cwd": "home",
+        "interval": 60,
+        "name": "example.collector"
       }
     ]
   }

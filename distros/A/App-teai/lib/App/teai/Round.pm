@@ -10,7 +10,7 @@ use App::teai::Config ();
 use App::teai::Presence ();
 use App::teai::Wire ();
 
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 
 my $BUCKET = 'teai_rounds';
 my $CAS_TRIES = 3;

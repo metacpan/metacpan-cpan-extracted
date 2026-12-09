@@ -3,7 +3,7 @@ package Developer::Dashboard::Web::Server;
 use strict;
 use warnings;
 
-our $VERSION = '6.36';
+our $VERSION = '6.43';
 
 use Capture::Tiny qw(capture);
 use Errno qw(EAGAIN EINTR EWOULDBLOCK);
@@ -36,7 +36,7 @@ our %SSL_PREVIOUS_SIGNAL;
 sub new {
     my ( $class, %args ) = @_;
     my $app     = $args{app}  || die 'Missing web app';
-    my $host    = defined $args{host} ? $args{host} : '0.0.0.0';
+    my $host    = defined $args{host} ? $args{host} : '127.0.0.1';
     my $port    = defined $args{port} ? $args{port} : 7890;
     my $workers = defined $args{workers} ? $args{workers} : 1;
     my $ssl     = defined $args{ssl} ? $args{ssl} ? 1 : 0 : 0;
@@ -1193,8 +1193,11 @@ sub _https_redirect_location {
 # _allowlisted_redirect_authority($authority)
 # Validates one client-supplied authority before it may appear in a Location
 # header. Echoing a raw Host header back turns the plain-HTTP listener into an
-# open redirect: the server binds 0.0.0.0 by default, so any remote client can
-# name its own authority and have the dashboard launder a redirect to it. The
+# open redirect: the server binds 127.0.0.1 by default, so the listener is a
+# loopback listener unless a host is named explicitly; a deployment that binds
+# a network address by that explicit choice still needs this guard, because
+# any remote client that can reach the listener can name its own authority and
+# have the dashboard launder a redirect to it. The
 # allowlist is the same trust set the rest of the app already uses - loopback
 # literals plus the names this server's own certificate covers, which is every
 # authority it can legitimately serve HTTPS for.
@@ -1617,10 +1620,12 @@ Both C<generate_self_signed_cert> and C<get_ssl_cert_paths> locate that director
 
 =head1 HTTPS REDIRECT TRUST BOUNDARY
 
-The public listener binds C<0.0.0.0> by default, so the plain-HTTP redirect it
-serves on the SSL port is reachable from the network and its C<Location> header
-must never be built from client-controlled input. Two values reach that header
-and both are validated:
+The public listener binds C<127.0.0.1> by default, so the plain-HTTP redirect
+it serves on the SSL port is a loopback service unless a host is named
+explicitly. A host named explicitly is honoured exactly as given, and on such
+a listener the redirect is reachable from the network - so on every listener,
+loopback or not, its C<Location> header must never be built from
+client-controlled input. Two values reach that header and both are validated:
 
 =over 4
 

@@ -51,6 +51,7 @@ List the checks that can be found, one a line, with what each is for.
 
     sneck_check http -H www.example.org -S -w 1 -c 2
     sneck_check -t 10 https_cert -H www.example.org -w 30 -c 14
+    sneck_check delay -d 600 -- perl:http -H www.example.org -w 1 -c 2
     sneck_check --help https_cert
     sneck_check --list-checks
 
@@ -71,9 +72,13 @@ if ($list) {
 }
 my $check = shift(@ARGV);
 
-# require_order leaves everything after the check alone, so a -h after it is looked for here
-if ( defined($check) && grep { $_ eq '-h' || $_ eq '--help' } @ARGV ) {
-	$help = 1;
+# require_order leaves everything after the check alone, so a -h after it is looked for here, stopping at
+# a --, as what is after that is for another check, such as with delay
+if ( defined($check) ) {
+	foreach my $arg (@ARGV) {
+		last      if $arg eq '--';
+		$help = 1 if $arg eq '-h' || $arg eq '--help';
+	}
 }
 if ($help) {
 	pod2usage( -exitval => 0, -verbose => 2 ) if !defined($check);

@@ -1,5 +1,15 @@
 Revision history for Perl extension App-nup
 
+2.00 2026-12-08T15:56:00Z
+
+    - In file view, the options after the file names are those of nup
+      as well (nup file -L).  Options of ansicolumn are given by
+      --ac ... -- now, not after the file names as in 1.x
+    - Read the startup file ~/.config/nup/nuprc by getoptex of
+      Getopt::EX 4.00, for default options and options of your own
+    - Shorten the key table of --lateral, and show a new screenshot of
+      the manual
+
 1.27 2026-12-03T01:22:27Z
 
     - --align-record=-1 is added to less when the output has pages and

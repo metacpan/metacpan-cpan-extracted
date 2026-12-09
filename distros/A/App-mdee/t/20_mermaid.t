@@ -366,6 +366,77 @@ SKIP: {
 	      'refill: the paragraph above the diagram is joined and folded');
 }
 
+# diagram_source=0: the rows in place of the code block of a diagram,
+# below the type in an empty box when the source says nothing more;
+# the code of one that cannot be drawn, and of other languages, stays
+{
+    my $md = md('nosource.md', join '',
+	"```mermaid\nflowchart LR\n  A[入力] --> B\n```\n\n",
+	"```perl\nprint 1;\n```\n\n",
+	"```mermaid\nBAD\n```\n\nend\n");
+    my $out = mdee_out("$base,image_types=mermaid,$img,diagram_source=0", $md);
+    my @l = split /\n/, plain($out);
+    like($l[0], qr/^\x{250C}\x{2500} mermaid \x{2500}+\x{2510}$/, 'diagram_source=0: the type on the top of an empty box');
+    like($l[1], qr/^\x{2514}\x{2500}+\x{2518}$/, 'diagram_source=0: its bottom on the next line');
+    is(scalar(grep { /$PH/ } @l[2 .. 4]), 3, 'diagram_source=0: the rows below it');
+    unlike(plain($out), qr/flowchart/, 'diagram_source=0: no code of the diagram drawn');
+    like(plain($out), qr/print 1;/, 'diagram_source=0: the code of perl stays');
+    like(plain($out), qr/BAD/, 'diagram_source=0: the code of a diagram not drawn stays');
+    like(plain($out), qr/mmdr-stub/, 'diagram_source=0: with its message');
+    # kept in one pane: the note and the rows are each one line,
+    # joined by GS, apart from each other
+    my @g = split /\n/, plain(mdee_out("$base,image_types=mermaid,$img,diagram_source=0,intact=image", $md));
+    like($g[0], qr/^\x{250C}\x{2500} mermaid [^\x1D]*\x1D[^\x1D]*\x{2518}$/, 'diagram_source=0: intact=image joins the lines of the note by GS');
+    like($g[1], qr/^(?:[^\x1D]*$PH[^\x1D]*\x1D){2}[^\x1D]*$PH[^\x1D]*$/, 'diagram_source=0: and the rows, on the next line');
+    is($g[2], '', 'diagram_source=0: the blank line after the block follows');
+}
+
+# diagram_source=0: the note of what only the source says, in place of
+# the source, above the rows: accTitle and accDescr of Mermaid, or the
+# caption of pandoc, in a box with the type on its top
+{
+    my $md = md('note.md', join '',
+	"```mermaid\nflowchart LR\n  accTitle: The flow\n  accDescr {\n    from A\n    to B\n  }\n  A --> B\n```\n\n",
+	"```{.mermaid #fig:x caption=\"By pandoc\"}\nflowchart LR\n  C --> D\n```\n\nend\n");
+    my @l = split /\n/, plain(mdee_out("$base,image_types=mermaid,$img,diagram_source=0", $md));
+    like($l[0], qr/^\x{250C}\x{2500} mermaid \x{2500}+\x{2510}$/, 'note: the type on the top of the box');
+    is_deeply([ map { s/^\x{2502} | +\x{2502}$//gr } @l[1 .. 3] ], [ 'The flow', 'from A', 'to B' ],
+	      'note: accTitle and the lines of accDescr');
+    like($l[4], qr/^\x{2514}\x{2500}+\x{2518}$/, 'note: the bottom of the box');
+    is(scalar(grep { /$PH/ } @l[5 .. 7]), 3, 'note: the rows below it');
+    my($i) = grep { $l[$_] =~ /By pandoc/ } keys @l;
+    ok($i, 'note: the caption of pandoc');
+    like($l[$i - 1], qr/\x{2500} mermaid \x{2500}/, 'note: the type, not the attributes, on the top');
+    unlike(join("\n", @l), qr/fig:x|accTitle/, 'note: no code');
+    my @n = split /\n/, plain(mdee_out("$base,image_types=mermaid,$img,diagram_source=0,note.source=none", $md));
+    is($n[0] =~ s/\h+$//r, 'The flow', 'note.source=none: the lines without a box');
+    like(plain(mdee_out("$base,image_types=mermaid,$img,diagram_source=0,note.source=none",
+			md('nonote.md', "```mermaid\nflowchart LR\n  A --> B\n```\n"))),
+	 qr/^$PH/, 'note.source=none: nothing above the rows when the source says nothing');
+    # the code is shown, and no note, when the source is shown
+    my $src = plain(mdee_out("$base,image_types=mermaid,$img", $md));
+    like($src, qr/accTitle: The flow/, 'note: none with the source shown');
+    unlike($src, qr/ mermaid \x{2500}/, 'note: no box with the source shown');
+}
+
+# with refill, the paragraphs above and below a diagram drawn without
+# its code are joined and folded: the lines below are counted up by
+# the rows and the note, and down by the lines of the block
+SKIP: {
+    App::Greple::md::Blocks::available() or skip 'no parser for refill', 2;
+    my $md = md('refill-nosource.md', join '',
+	"aaaa bbbb cccc\ndddd eeee ffff\n\n",
+	"```mermaid\nflowchart LR\n  accTitle: the flow\n  A[入力] --> B\n  B --> C\n  C --> D\n```\n\n",
+	"gggg hhhh iiii\njjjj kkkk llll\n\nend\n");
+    for my $intact ('', ',intact=image') {
+	my $out = mdee_out("$base,image_types=mermaid,$img,diagram_source=0,refill=1,fold=1,fold_width=10$intact", $md);
+	my @text = grep { /[a-l]{4}/ } split /\n/, plain($out);
+	is_deeply([ map { s/\h+$//r } @text ],
+		  [ 'aaaa bbbb', 'cccc dddd', 'eeee ffff', 'gggg hhhh', 'iiii jjjj', 'kkkk llll' ],
+		  "diagram_source=0: refill above and below the diagram$intact");
+    }
+}
+
 # an unwritable cache: the text is shown, without the diagram
 SKIP: {
     skip 'root can write anywhere', 2 if $> == 0;

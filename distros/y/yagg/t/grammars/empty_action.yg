@@ -1,0 +1,7 @@
+%{
+// The empty alternative's action must run, so that length 1 generates
+// nothing.
+%}
+%%
+s : opt 'a' ;
+opt : { yyerror("the empty opt is not allowed"); } | 'b' ;

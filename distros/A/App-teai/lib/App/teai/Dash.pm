@@ -12,7 +12,7 @@ use App::teai::Config ();
 use App::teai::Presence ();
 use App::teai::Wire ();
 
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 our @PAGES = qw(App::teai::Dash::Sessions App::teai::Dash::Mail App::teai::Dash::Threads App::teai::Dash::Rounds);
 
 my $MAX_BODY = 4194304;
@@ -492,7 +492,12 @@ sub _poll ($self) {
             my $p = $list->{$_};
             ($_ => { %$p, (defined $p->{error} ? (error => App::teai::Bus::_text($p->{error})) : ()) });
         } keys %$list;
-        my $now = _json({ map { my %p = %{ $plain{$_} }; delete $p{seen}; ($_ => \%p) } keys %plain });
+        my $now = _json({ map {
+            my %p = %{ $plain{$_} };
+            delete $p{seen};
+            $p{entries} = [ map { my %e = %$_; delete $e{seen}; \%e } @{ $p{entries} } ] if ref $p{entries} eq 'ARRAY';
+            ($_ => \%p)
+        } keys %plain });
         my $was = $weak->{presence};
         $weak->{presence} = $now;
         $weak->_send("event: presence\ndata: " . _json(\%plain) . "\n\n") if defined $was && $was ne $now;

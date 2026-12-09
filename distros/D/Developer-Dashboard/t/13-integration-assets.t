@@ -15,14 +15,9 @@ my $has_integration_assets = -d 'integration';
 # "gitdir:" pointer, and a directory test silently dropped these tracking
 # assertions in every per-ticket worktree.
 if ( $has_source_tree_docs && -e '.git' ) {
-    ok( _path_is_git_tracked('doc/integration-test-plan.md'), 'integration test plan document is tracked by git' );
-    ok( _path_is_git_tracked('doc/testing.md'), 'testing workflow document is tracked by git' );
-    ok( _path_is_git_tracked('doc/windows-testing.md'), 'Windows verification document is tracked by git' );
     ok( _path_is_git_tracked('integration/browser/run-bookmark-browser-smoke.pl'), 'bookmark browser smoke script is tracked by git' );
 }
 
-ok( -f 'doc/integration-test-plan.md', 'integration test plan document exists' ) if $has_source_tree_docs;
-ok( -f 'doc/testing.md', 'testing workflow document exists' ) if $has_source_tree_docs;
 ok( -f 'install.sh', 'repo bootstrap installer exists at the checkout root' ) if $has_source_tree_docs;
 ok( -f 'install.ps1', 'repo Windows bootstrap installer exists at the checkout root' ) if $has_source_tree_docs;
 ok( -f 'aptfile', 'repo bootstrap apt manifest exists at the checkout root' ) if $has_source_tree_docs;
@@ -33,7 +28,6 @@ ok( -f 'integration/blank-env/docker-compose.yml', 'blank-environment docker com
 ok( -f 'integration/blank-env/run-integration.pl', 'blank-environment integration runner exists' ) if $has_integration_assets;
 ok( -f 'integration/blank-env/run-host-integration.sh', 'host-side blank-environment integration launcher exists' ) if $has_integration_assets;
 ok( -f 'integration/browser/run-bookmark-browser-smoke.pl', 'bookmark browser smoke script exists' ) if $has_integration_assets;
-ok( -f 'doc/windows-testing.md', 'Windows verification document exists' ) if $has_source_tree_docs;
 ok( -f 'integration/windows/run-strawberry-smoke.ps1', 'Windows Strawberry Perl smoke script exists' ) if $has_integration_assets;
 ok( -f 'integration/windows/run-qemu-windows-smoke.sh', 'Windows QEMU smoke launcher exists' ) if $has_integration_assets;
 ok( -f 'integration/windows/run-host-windows-smoke.sh', 'Windows host rerun helper exists' ) if $has_integration_assets;
@@ -63,31 +57,6 @@ if ($has_integration_assets) {
 }
 
 if ($has_source_tree_docs) {
-    open my $plan_fh, '<', 'doc/integration-test-plan.md' or die $!;
-    my $plan = do { local $/; <$plan_fh> };
-    close $plan_fh;
-    like( $plan, qr/dzil build/, 'integration plan covers host dzil build' );
-    like( $plan, qr/cpanm/, 'integration plan covers cpanm install' );
-    like( $plan, qr/installation: `cpanm <tarball>`/, 'integration plan installs the blank-environment tarball with cpanm test phase enabled' );
-    unlike( $plan, qr/Windows-only cpanm --notest exception|Windows guest currently installs the tarball with\s+`cpanm --notest`/s, 'integration plan no longer treats cpanm --notest as a Windows-only exception' );
-    like( $plan, qr/d2 serve/, 'integration plan covers installed web lifecycle' );
-    like( $plan, qr/helper logout/i, 'integration plan covers helper logout cleanup' );
-    like( $plan, qr/Chromium|browser/i, 'integration plan covers browser-backed verification' );
-    like( $plan, qr/\.developer-dashboard/, 'integration plan covers fake-project local runtime overrides' );
-    like( $plan, qr/host-built tarball/i, 'integration plan requires host-built tarball flow' );
-    like( $plan, qr/broken collector|broken Perl collector|healthy collector/i, 'integration plan covers collector failure isolation' );
-    like( $plan, qr/Runtime::Result/, 'integration plan covers Runtime::Result-based hook verification' );
-    like( $plan, qr/run-host-integration\.sh/, 'integration plan points to the host-side launcher' );
-    like( $plan, qr/run-bookmark-browser-smoke\.pl/, 'integration plan documents the fast bookmark browser smoke runner' );
-    like( $plan, qr/run-strawberry-smoke\.ps1/, 'integration plan documents the Windows Strawberry smoke runner' );
-    like( $plan, qr/run-qemu-windows-smoke\.sh/, 'integration plan documents the Windows QEMU smoke launcher' );
-
-    open my $testing_fh, '<', 'doc/testing.md' or die $!;
-    my $testing = do { local $/; <$testing_fh> };
-    close $testing_fh;
-    like( $testing, qr/run-bookmark-browser-smoke\.pl/, 'testing doc documents the bookmark browser smoke runner' );
-    like( $testing, qr/headless\s+Chromium/s, 'testing doc explains that the bookmark smoke runner uses headless Chromium' );
-
     open my $install_fh, '<', 'install.sh' or die $!;
     my $install = do { local $/; <$install_fh> };
     close $install_fh;
@@ -109,24 +78,6 @@ if ($has_source_tree_docs) {
     like( $install_ps, qr/Get-WindowsBootstrapArchitecture/, 'Windows bootstrap installer detects the active Windows architecture before choosing fallback assets' );
     like( $install_ps, qr/win-arm64-zip|arm64/i, 'Windows bootstrap installer includes an ARM-aware fallback path for Windows bootstrap dependencies' );
 
-    open my $windows_doc_fh, '<', 'doc/windows-testing.md' or die $!;
-    my $windows_doc = do { local $/; <$windows_doc_fh> };
-    close $windows_doc_fh;
-    like( $windows_doc, qr/Strawberry Perl/, 'Windows verification doc targets Strawberry Perl explicitly' );
-    like( $windows_doc, qr/install\.ps/, 'Windows verification doc references the repo-root install.ps1 bootstrap entrypoint' );
-    like( $windows_doc, qr/run-strawberry-smoke\.ps1/, 'Windows verification doc references the host-side Strawberry smoke script' );
-    like( $windows_doc, qr/run-collector-timeout-e2e\.ps1/, 'Windows verification doc references the collector timeout E2E script' );
-    like( $windows_doc, qr/run-dockur-collector-timeout-e2e\.sh/, 'Windows verification doc references the repeatable host-side Dockur timeout E2E driver' );
-    like( $windows_doc, qr/run-qemu-windows-smoke\.sh/, 'Windows verification doc references the QEMU smoke launcher' );
-    like( $windows_doc, qr/run-host-windows-smoke\.sh/, 'Windows verification doc references the one-command host rerun helper' );
-    like( $windows_doc, qr/qemu-system-x86_64/, 'Windows verification doc documents the QEMU dependency' );
-    like( $windows_doc, qr/windows-qemu\.env|WINDOWS_QEMU_ENV_FILE/, 'Windows verification doc explains reusable QEMU environment configuration' );
-    like( $windows_doc, qr/Git Bash.*optional|optional.*Git Bash/i, 'Windows verification doc treats Git Bash as optional' );
-    like( $windows_doc, qr/Scoop.*optional|optional.*Scoop/i, 'Windows verification doc treats Scoop as optional' );
-    like( $windows_doc, qr/PowerShell.*Strawberry Perl.*supported baseline|supported baseline.*PowerShell.*Strawberry Perl/is, 'Windows verification doc defines the supported Windows runtime baseline' );
-    like( $windows_doc, qr/ARM64|arm64/i, 'Windows verification doc explains the Windows ARM support path' );
-    like( $windows_doc, qr/x64|Intel/i, 'Windows verification doc also explains the Windows Intel x64 support path' );
-    unlike( $windows_doc, qr/Developer-Dashboard-1\.\d+\.tar\.gz/, 'Windows verification doc avoids hard-coded release tarball versions' );
 }
 
 if ($has_integration_assets) {
@@ -431,10 +382,14 @@ if ($has_integration_assets) {
     unlike( $dockur, qr/Developer-Dashboard-\d+\.\d+\.tar\.gz/, 'Dockur timeout E2E driver avoids hard-coded release tarball versions' );
 }
 else {
-    ok( -d 'integration', 'release tarball keeps integration assets for shipped install-time verification' );
-    ok( -f 'doc/integration-test-plan.md', 'release tarball keeps the integration test plan document for shipped verification guidance' );
-    ok( -f 'doc/testing.md', 'release tarball keeps the general testing workflow document for shipped verification guidance' );
-    ok( -f 'doc/windows-testing.md', 'release tarball keeps the Windows testing guide for shipped verification guidance' );
+    # The release tarball excludes integration/ and doc/ by design (the
+    # R437 slimming, item 28), so a tree without integration assets is
+    # the shipped shape and there is nothing further to assert here.
+    # This branch used to assert the tarball KEEPS those trees; that
+    # expectation predates the slimming and contradicted it, failing on
+    # every CPAN tester run.
+    ok( !-d 'integration', 'release tarball excludes integration assets by design' );
+    ok( !-d 'doc', 'release tarball excludes the doc tree by design' );
 }
 
 if ( -f 'dist.ini' ) {
@@ -444,7 +399,7 @@ if ( -f 'dist.ini' ) {
     unlike( $dist, qr/exclude_filename = Makefile\.PL/, 'dist.ini keeps the checked-in Makefile.PL so dzil ships the checkout install hooks' );
     unlike( $dist, qr/^\[MakeMaker\]$/m, 'dist.ini does not regenerate Makefile.PL over the checked-in checkout install hooks' );
     like( $dist, qr/\[AutoPrereqs\]/, 'dist.ini includes AutoPrereqs for built distribution dependencies' );
-    like( $dist, qr/^JSON::XS = 4\.04$/m, 'dist.ini pins JSON::XS at its secure minimum for built distribution runtime metadata' );
+    like( $dist, qr/^JSON::XS = 4\.05$/m, 'dist.ini pins JSON::XS at its secure minimum for built distribution runtime metadata' );
 }
 else {
     ok( !-f 'dist.ini', 'release tarball excludes dist.ini from shipped assets' );

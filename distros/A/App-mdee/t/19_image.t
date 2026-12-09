@@ -122,6 +122,21 @@ my $doc = md('doc.md', "# Title\n\n![logo](a.png)\n\ntext with ![inline](a.png) 
     like($part[1], qr/$PH/, 'intact=image: the rows follow');
 }
 
+# image_source=0: the rows in place of the line of the image; a missing
+# file and an inline image stay as they are
+{
+    my $md = md('nosource.md', "![logo](a.png)\n\n<p><img src=\"a.png\"></p>\n\n![none](missing.png)\n\ntext with ![inline](a.png) in it\n");
+    my @l = split /\n/, mdee_out("$base,$img,image_source=0", $md) =~ s/\e\[[0-9;]*m//gr;
+    like($l[0], qr/^$PH/, 'image_source=0: the rows from the first line');
+    unlike(join("\n", @l), qr/logo|<img/, 'image_source=0: no line of the image');
+    like($l[3], qr/^$PH/, 'image_source=0: an HTML <img> too');
+    like(join("\n", @l), qr/missing\.png/, 'image_source=0: a missing file stays');
+    like(join("\n", @l), qr/inline/, 'image_source=0: an inline image stays');
+    my @g = split /\n/, mdee_out("$base,$img,image_source=0,intact=image", $md) =~ s/\e\[[0-9;]*m//gr;
+    like($g[0], qr/^$PH[^\x1D]*\x1D$PH[^\x1D]*$/, 'image_source=0: intact=image joins the rows by GS');
+    is($g[1], '', 'image_source=0: the blank line after the image follows');
+}
+
 # what is not shown
 {
     my $other = md('other.md', join "\n",
@@ -245,7 +260,7 @@ SKIP: {
 # the rows of the image are not folded
 SKIP: {
     require App::Greple::md::Blocks;
-    App::Greple::md::Blocks::available() or skip 'no parser for refill', 3;
+    App::Greple::md::Blocks::available() or skip 'no parser for refill', 5;
     # three rows: with two, a wrong line number would hit the paragraph by chance
     png("$dir/three.png", 64, 102);
     my $md = md('refill.md', "![logo](three.png)\n\naaaa bbbb cccc\ndddd eeee ffff\n\nend\n");
@@ -257,6 +272,13 @@ SKIP: {
 	      'refill: the paragraph below the image is joined and folded');
     is(scalar(grep { /$PH/ } @l), 3, 'refill: the rows of the image stay');
     is(scalar(grep { /$PH/ && !/^(?:$PH.{2}){4}$/ } @l), 0, 'refill: the rows are not folded');
+    for my $intact ('', ',intact=image') {
+	my $out = mdee_out("$base,$img,image_source=0,refill=1,fold=1,fold_width=10$intact", $md);
+	(my $plain = $out) =~ s/\e\[[0-9;]*m//g;
+	my @text = grep { /[a-f]{4}/ } split /\n/, $plain;
+	is_deeply([ map { s/\h+$//r } @text ], [ 'aaaa bbbb', 'cccc dddd', 'eeee ffff' ],
+		  "image_source=0: refill below the image$intact");
+    }
 }
 
 # a paragraph between a code block and an image stays where it is:

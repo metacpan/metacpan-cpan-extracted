@@ -1,4 +1,5 @@
 %{
+#include <algorithm>
 #include <string>
 #include <set>
 
@@ -108,7 +109,7 @@ fault_tree:
 
     delete $1;
     delete $2;
-  };
+  } %pure;
 
 // ---------------------------------------------------------------------------
 
@@ -165,7 +166,7 @@ eof:
 
     if (!Ensure_FDEP_Trigger_Is_Not_Replicated())
       return;
-  };
+  } %pure;
 
 // ---------------------------------------------------------------------------
 
@@ -195,14 +196,14 @@ node_list:
     delete $6;
     delete $7;
     delete $8;
-  };
+  } %pure;
 
 // ---------------------------------------------------------------------------
 
 ands_list_opt :
   /* NOTHING */ {
     $$ = new list<string>;
-  } |
+  } %pure |
   ands_list_opt and_gate {
     if ($1->size() > 0 && $1->back() > *$2)
     {
@@ -217,7 +218,7 @@ ands_list_opt :
     }
 
     delete $2;
-  };
+  } %pure;
 
 and_gate :
   IDENTIFIER AND identifier_list SEMICOLON {
@@ -289,7 +290,7 @@ and_gate :
 ors_list_opt :
   /* NOTHING */ {
     $$ = new list<string>;
-  } |
+  } %pure |
   ors_list_opt or_gate {
     if ($1->size() > 0 && $1->back() > *$2)
     {
@@ -304,7 +305,7 @@ ors_list_opt :
     }
 
     delete $2;
-  };
+  } %pure;
 
 or_gate :
   IDENTIFIER OR identifier_list SEMICOLON {
@@ -376,7 +377,7 @@ or_gate :
 pands_list_opt :
   /* NOTHING */ {
     $$ = new list<string>;
-  } |
+  } %pure |
   pands_list_opt pand_gate {
     if ($1->size() > 0 && $1->back() > *$2)
     {
@@ -391,7 +392,7 @@ pands_list_opt :
     }
 
     delete $2;
-  };
+  } %pure;
 
 pand_gate :
   IDENTIFIER PAND identifier_list SEMICOLON {
@@ -461,7 +462,7 @@ pand_gate :
 thresholds_list_opt :
   /* NOTHING */ {
     $$ = new list<string>;
-  } |
+  } %pure |
   thresholds_list_opt threshold_gate {
     if ($1->size() > 0 && $1->back() > *$2)
     {
@@ -476,7 +477,7 @@ thresholds_list_opt :
     }
 
     delete $2;
-  };
+  } %pure;
 
 threshold_gate :
   IDENTIFIER THRESHOLD MAXIMUM EQUALS natural_nonterminal identifier_list SEMICOLON {
@@ -549,19 +550,19 @@ natural_nonterminal:
     $$ = new Natural(*$1);
 
     delete $1;
-  } |
+  } %pure |
   NATURAL {
     $$ = new Natural(*$1);
 
     delete $1;
-  };
+  } %pure;
 
 // ---------------------------------------------------------------------------
 
 spares_list_opt :
   /* NOTHING */ {
     $$ = new list<string>;
-  } |
+  } %pure |
   spares_list_opt spare_gate {
     if ($1->size() > 0 && $1->back() > *$2)
     {
@@ -576,7 +577,7 @@ spares_list_opt :
     }
 
     delete $2;
-  };
+  } %pure;
 
 spare_gate :
   IDENTIFIER SPARE identifier_list SEMICOLON {
@@ -646,7 +647,7 @@ spare_gate :
 fdeps_list_opt :
   /* NOTHING */ {
     $$ = new list<string>;
-  } |
+  } %pure |
   fdeps_list_opt fdep_constraint {
     if ($1->size() > 0 && $1->back() > *$2)
     {
@@ -661,7 +662,7 @@ fdeps_list_opt :
     }
 
     delete $2;
-  };
+  } %pure;
 
 fdep_constraint :
   IDENTIFIER FDEP TRIGGER EQUALS IDENTIFIER identifier_list SEMICOLON {
@@ -752,7 +753,7 @@ fdep_constraint :
 seqs_list_opt :
   /* NOTHING */ {
     $$ = new list<string>;
-  } |
+  } %pure |
   seqs_list_opt seq_constraint {
     if ($1->size() > 0 && $1->back() > *$2)
     {
@@ -767,7 +768,7 @@ seqs_list_opt :
     }
 
     delete $2;
-  };
+  } %pure;
 
 seq_constraint :
   IDENTIFIER SEQ identifier_list SEMICOLON {
@@ -840,7 +841,7 @@ basic_events_list :
     $$->push_back(*$1);
 
     delete $1;
-  } |
+  } %pure |
   basic_events_list basic_event {
     $$ = $1;
 
@@ -857,7 +858,7 @@ basic_events_list :
     }
 
     delete $2;
-  };
+  } %pure;
 
 basic_event:
   IDENTIFIER BE SEMICOLON {
@@ -935,7 +936,7 @@ identifier_list:
     $$->push_back(*$1);
 
     delete $1;
-  } |
+  } %pure |
   identifier_list IDENTIFIER {
     if ( find($1->begin(),$1->end(),*$2) != $1->end() )
     {
@@ -953,7 +954,7 @@ identifier_list:
     }
 
     delete $2;
-  };
+  } %pure;
 
 // ---------------------------------------------------------------------------
 

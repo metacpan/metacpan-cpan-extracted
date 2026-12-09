@@ -14,13 +14,13 @@ use version 0.77 ( );
 use strict;
 use warnings;
 
-our $VERSION = version->declare('v0.1.0');
+our $VERSION = version->declare('v0.1.2');
 
 =encoding utf8
 
 =head1 NAME
 
-Map::Tube::Medellin - Interface to the Medellín metro, cable (funicular), and tram map
+Map::Tube::Medellin - Interface to the Medellin metro, cable (funicular), and tram map
 
 =cut
 
@@ -37,7 +37,7 @@ with 'Map::Tube';
   use Map::Tube::Medellin;
   my $tube = Map::Tube::Medellin->new( );
 
-  my $route = $tube->get_shortest_route( 'Wurzerstr.', 'Plittersdorf' );
+  my $route = $tube->get_shortest_route( 'Juan XXIII', 'Alpujarra' );
 
   print "Route: $route\n";
 

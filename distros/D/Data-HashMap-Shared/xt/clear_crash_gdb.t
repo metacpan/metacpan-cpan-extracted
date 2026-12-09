@@ -35,7 +35,7 @@ my $RUN   = qr/^static void shm_clear_run\(ShmHandle \*h\) \{/;
 # [label, line, what the next process must find, % of the table for the watched state]
 my @anchors = map { [ $_->[0], scalar anchor(@$_[1, 2]), @$_[3, 4] ] } (
     [ 'record',       $CLEAR, qr/rz_phase, SHM_RZ_CLEAR,/,                        'whole' ],
-    [ 'states pass',  $RUN,   qr/ShmHeader \*hdr = h->hdr;/,                      'empty', [10, 50, 90] ],
+    [ 'states pass',  $RUN,   qr/ShmHeader \*hdr = h->mapping->hdr;/,                      'empty', [10, 50, 90] ],
     [ 'states empty', $RUN,   qr/hdr->size = 0;/,                                 'empty' ],
     [ 'arena',        $RUN,   qr/shm_arena_reset\(hdr\);/,                        'empty' ],
     [ 'generation',   $RUN,   qr/hdr->table_gen\+\+;/,                            'empty' ],
@@ -112,7 +112,7 @@ sub gdb_run {
     open my $g, '>', $cmds or die $!;
     print $g "set pagination off\nset confirm off\nset breakpoint pending on\n",
              "catch syscall getppid\nrun\ndelete 1\nbreak shm_generic.h:$line\ncontinue\n";
-    print $g "delete 2\nset \$st = (unsigned char *) h->states\nset \$n = h->hdr->table_cap\n",
+    print $g "delete 2\nset \$st = (unsigned char *) h->mapping->states\nset \$n = h->mapping->hdr->table_cap\n",
              "set \$k = \$n * $p / 100\nwhile \$k < \$n && \$st[\$k] < 2\nset \$k = \$k + 1\nend\n",
              "if \$k < \$n\nwatch -l \$st[\$k]\ncontinue\nend\n" if $watch;
     print $g "kill\nquit\n";

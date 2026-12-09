@@ -2,15 +2,25 @@ use strict;
 use warnings;
 
 use Capture::Tiny qw(capture);
+use File::Spec;
+use FindBin;
 use Test::More;
 
+use lib File::Spec->catdir( $FindBin::Bin, 'lib' );
+use Local::Problem48::SkillLayerInventoryBenchmark ();
+
 my ( $stdout, $stderr, $exit ) = capture {
-    system(
-        $^X,
-        'script/problem48-skill-layer-inventory-benchmark',
-        '--skills', 3,
-        '--runs',   3,
-    );
+    my $rc = eval {
+        Local::Problem48::SkillLayerInventoryBenchmark::run(
+            '--skills', 3,
+            '--runs',   3,
+        );
+    };
+    if ( !defined $rc ) {
+        print STDERR $@;
+        $rc = 255;
+    }
+    return $rc;
 };
 
 is( $exit, 0, 'the skill-layer candidate benchmark completes successfully' );

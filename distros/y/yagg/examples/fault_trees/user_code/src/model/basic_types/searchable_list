@@ -12,7 +12,19 @@ public:
   typename searchable_list<_Tp>::const_iterator find(const _Tp& in_value) const
   {
     typename searchable_list<_Tp>::const_iterator a_value;
-    for (a_value = begin(); a_value != end(); a_value++)
+    for (a_value = this->begin(); a_value != this->end(); a_value++)
+    {
+      if (*a_value == in_value)
+      break;
+    }
+
+    return a_value;
+  }
+
+  typename searchable_list<_Tp>::iterator find(const _Tp& in_value)
+  {
+    typename searchable_list<_Tp>::iterator a_value;
+    for (a_value = this->begin(); a_value != this->end(); a_value++)
     {
       if (*a_value == in_value)
       break;

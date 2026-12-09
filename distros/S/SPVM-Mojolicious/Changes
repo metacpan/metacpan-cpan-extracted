@@ -1,262 +1,269 @@
+Revision history for SPVM::Mojolicious
+
+0.048 2026-11-18
+  [Requirement Changes]
+    - Require SPVM::Go 0.073.
+  [Internal Changes]
+    - Catch up with latest SPVM::Go.
 0.047 2026-11-18
   [Internal Changes]
-    * Catch up with latest SPVM::IO and SPVM::IO::Socket::SSL.
+    - Catch up with latest SPVM::IO and SPVM::IO::Socket::SSL.
     
 0.046 2026-11-18
   [Internal Changes]
-    * Catch up with latest SPVM::IO and SPVM::IO::Socket::SSL.
+    - Catch up with latest SPVM::IO and SPVM::IO::Socket::SSL.
     
 0.045 2026-11-18
   [Bug Fix]
-    * Fix 0.044 bugs.
+    - Fix 0.044 bugs.
     
 0.044 2026-11-18
   [Incompatibe Changes]
-    * Support Go::Context in needed methods.
+    - Support Go::Context in needed methods.
     
 0.043 2026-02-06
   [Test Improvement]
-    * Update TestCase::Online to use httpbin.org instead of google.com and ensure all test methods return 1 on success.
+    - Update TestCase::Online to use httpbin.org instead of google.com and ensure all test methods return 1 on success.
   
 0.042 2026-02-03
   [Requirement Changes]
-    * Require SPVM::Go 0.024.
-    * Require SPVM 0.990126.
+    - Require SPVM::Go 0.024.
+    - Require SPVM 0.990126.
   [Incompatibe Changes]
     Inject Go::Context into get, head, delete, options, patch, post, put, and start methods of Mojo::UserAgent.
 
 0.041 2026-01-09
   [Requirement Changes]
-    * Require SPVM::Go 0.016.
+    - Require SPVM::Go 0.016.
   [Changes]
-    * Improve Mojo::Sever::Daemon.
+    - Improve Mojo::Sever::Daemon.
   
 0.040 2026-01-07
   [Requirement Changes]
-    * Require SPVM::Sys 0.553.
-    * Require SPVM::Go 0.014.
+    - Require SPVM::Sys 0.553.
+    - Require SPVM::Go 0.014.
   [Changes]
-    * Improve Mojo::Sever::Daemon.
-    * Catch up with latest SPVM::Go.
+    - Improve Mojo::Sever::Daemon.
+    - Catch up with latest SPVM::Go.
   
 0.039 2025-12-18
   [Changes]
-    * Improve and fix Controller, Static.
+    - Improve and fix Controller, Static.
 0.038 2025-12-11
   [Requirement Changes]
-    * Require SPVM::JSON 1.003.
-    * Require SPVM::Regex 0.255.
+    - Require SPVM::JSON 1.003.
+    - Require SPVM::Regex 0.255.
   [Changes]
-    * Improve and fix Controller, Util, Sessions, Plugin, Parameters.
+    - Improve and fix Controller, Util, Sessions, Plugin, Parameters.
     
 0.037 2025-12-10
   [Requirement Changes]
-    * Require SPVM::IO 0.243.
-    * Require SPVM::IO::Socket::SSL 0.014.
+    - Require SPVM::IO 0.243.
+    - Require SPVM::IO::Socket::SSL 0.014.
 0.036 2025-12-10
   [Requirement Changes]
-    * Require SPVM 0.990109.
+    - Require SPVM 0.990109.
   
   [Changes]
-    * Use object... in arguments of methods of Mojo::UserAgent.
+    - Use object... in arguments of methods of Mojo::UserAgent.
   
   [Bug Fix]
-    * Fix bugs of Mojo::Parameters.
-    * Fix bugs of Mojo::Transaction and etc.
+    - Fix bugs of Mojo::Parameters.
+    - Fix bugs of Mojo::Transaction and etc.
 
 0.035 2025-12-02
   [Changes]
-    * Improve routes, controller, renderer, template.
+    - Improve routes, controller, renderer, template.
     
 0.034 2025-12-01
   [Changes]
-    * Improve controller, renderer, template.
+    - Improve controller, renderer, template.
     
   [Requirement Changes]
-    * Require SPVM::Digest::MD5 1.003.
+    - Require SPVM::Digest::MD5 1.003.
     
 0.033 2025-11-17
   [Requirement Changes]
-    * Require SPVM::Regex 0.254.
-    * Require SPVM 0.990107.
+    - Require SPVM::Regex 0.254.
+    - Require SPVM 0.990107.
   [Changes]
-    * Implement Mojo::Template.
+    - Implement Mojo::Template.
 0.032 2025-11-04
   [Changes]
-    * Improve Mojolicious::Routes classes.
+    - Improve Mojolicious::Routes classes.
     
 0.031 2025-10-27
   [Requirement Changes]
-    * Require SPVM 0.990105.
-    * Require SPVM::Regex 0.253.
+    - Require SPVM 0.990105.
+    - Require SPVM::Regex 0.253.
   [Changes]
-    * Refactor accessors.
-    * Refactor buffers.
+    - Refactor accessors.
+    - Refactor buffers.
     
 0.030 2025-10-13
   [Internal Changes]
-    * Refactor fields.
+    - Refactor fields.
     
 0.029 2025-10-13
   [Internal Changes]
-    * Refactor regex.
+    - Refactor regex.
   [Changes]
-    * Improve Mojo::Message classes.
-    * Require SPVM::Regex 0.252.
+    - Improve Mojo::Message classes.
+    - Require SPVM::Regex 0.252.
     
 0.028 2025-10-13
   [Internal Changes]
-    * Do internal changes to catch up latest SPVM.
+    - Do internal changes to catch up latest SPVM.
 0.027 2025-10-10
   [Requirement Changes]
-    * Require SPVM 0.990102.
+    - Require SPVM 0.990102.
   [Changes]
-    * Improve Mojo::Parameters.
-    * Improve Mojo::Path.
-    * Improve Mojo::UserAgent.
-    * Remove all xxx_list fields.
+    - Improve Mojo::Parameters.
+    - Improve Mojo::Path.
+    - Improve Mojo::UserAgent.
+    - Remove all xxx_list fields.
   
   [Internal Changes]
-    * Use hash access syntax.
+    - Use hash access syntax.
   
 0.026 2025-10-09
   [Internal Changes]
-    * Clean up the code.
+    - Clean up the code.
     
 0.025 2025-09-29
   [Requirement Changes]
-    * Require SPVM 0.990092.
+    - Require SPVM 0.990092.
   [Changes]
-    * Improve server related classes.
+    - Improve server related classes.
 0.024 2025-09-25
   [Changes]
-    * Improve server related classes.
+    - Improve server related classes.
     
 0.023 2025-09-18
   [Requirement Changes]
-    * Require SPVM 0.990090.
+    - Require SPVM 0.990090.
     
 0.022 2025-09-17
   [Changes]
-    * Improve server related classes.
+    - Improve server related classes.
 0.021 2025-09-16
   [Requirement Changes]
-    * Require SPVM 0.990089.
+    - Require SPVM 0.990089.
     
 0.020 2025-09-16
   [Requirement Changes]
-    * Require SPVM::Regex 0.249.
+    - Require SPVM::Regex 0.249.
     
 0.019 2025-09-15
   [Internal Changes]
-    * Fix generics.
+    - Fix generics.
   
 0.018 2025-09-11
   [Changes]
-    * Improve server related classes.
+    - Improve server related classes.
   [Requirement Changes]
-    * Require SPVM 0.990087.
+    - Require SPVM 0.990087.
 0.017 2025-09-10
   [Requirement Changes]
-    * Require SPVM 0.990085.
-    * Require SPVM::Compress::Raw::Zlib 0.003.
+    - Require SPVM 0.990085.
+    - Require SPVM::Compress::Raw::Zlib 0.003.
   [Changes]
-    * Add a lot of server related classes.
+    - Add a lot of server related classes.
   
 0.016 2025-08-26
-    * Improve Mojo::UserAgent classes.
+    - Improve Mojo::UserAgent classes.
 0.015 2025-08-25
-    * Improve Mojo::Transaction classes.
+    - Improve Mojo::Transaction classes.
 0.014 2025-08-22
   [Requirement Changes]
-    * Require SPVM::Digest::SHA 0.065.
+    - Require SPVM::Digest::SHA 0.065.
   [Changes]
-    * Improve Mojo::Message classes.
-    * Improve Mojo::Upload class.
+    - Improve Mojo::Message classes.
+    - Improve Mojo::Upload class.
 0.013 2025-08-19
   [Changes]
-    * Add Mojo::SSE.
-    * Improve Mojo::Content classes.
+    - Add Mojo::SSE.
+    - Improve Mojo::Content classes.
     
 0.012 2025-08-18
   [Requirement Changes]
-    * Require SPVM 0.990081.
+    - Require SPVM 0.990081.
   [Document Changes]
-    * Improve the document for Mojo::Headers class.
+    - Improve the document for Mojo::Headers class.
 0.011 2025-08-13
   [Requirement Changes]
-    * Require SPVM::File::Path 0.014.
+    - Require SPVM::File::Path 0.014.
   [Incompatible Changes]
-    * Improve Mojo::File with incompatible changes.
+    - Improve Mojo::File with incompatible changes.
   [Document Changes]
-    * Improve the document for Mojo::File class.
+    - Improve the document for Mojo::File class.
 0.010 2025-08-11
   [Changes]
-    * Improve Mojo::EventEmitter.
-    * Improve Mojo::File.
-    * Add Mojo::Collection class.
+    - Improve Mojo::EventEmitter.
+    - Improve Mojo::File.
+    - Add Mojo::Collection class.
   [Document Changes]
-    * Add the document for Mojo::EventEmitter class.
-    * Add the document for Mojo::File class.
+    - Add the document for Mojo::EventEmitter class.
+    - Add the document for Mojo::File class.
   [Requirement Changes]
-    * Require SPVM::File::Basename 0.044.
-    * Require SPVM::File::Find 0.030.
-    * Require SPVM::File::Path 0.013.
+    - Require SPVM::File::Basename 0.044.
+    - Require SPVM::File::Find 0.030.
+    - Require SPVM::File::Path 0.013.
 0.009 2025-08-07
   [Requirement Changes]
-    * Require SPVM 0.990080.
-    * Require SPVM::Math 1.006.
+    - Require SPVM 0.990080.
+    - Require SPVM::Math 1.006.
   [Changes]
-    * Improve Mojo::Date.
+    - Improve Mojo::Date.
   [Document Changes]
-    * Add the document for Mojo::Date class.
+    - Add the document for Mojo::Date class.
 0.008 2025-08-06
   [Requirement Changes]
-    * Require SPVM 0.990078.
+    - Require SPVM 0.990078.
   [Changes]
-    * Improve Mojo::Parameters.
-    * Improve Mojo::URL.
+    - Improve Mojo::Parameters.
+    - Improve Mojo::URL.
   [Document Changes]
-    * Add the documents for Mojo::Path class.
-    * Add the documents for Mojo::Parameters class.
-    * Add the documents for Mojo::URL class.
+    - Add the documents for Mojo::Path class.
+    - Add the documents for Mojo::Parameters class.
+    - Add the documents for Mojo::URL class.
 0.007 2025-08-02
   [Changes]
-    * Improve asset classes.
-    * Improve cokkie classes.
+    - Improve asset classes.
+    - Improve cokkie classes.
   [Document Changes]
-    * Add the documents for cookie classes.
-    * Add the documents for asset classes.
+    - Add the documents for cookie classes.
+    - Add the documents for asset classes.
 0.006 2025-08-01
   [Changes]
-    * Support chunk encoding in Mojo::UserAgent.
+    - Support chunk encoding in Mojo::UserAgent.
     
 0.005 2025-07-29
   [Requirement Changes]
-    * Require SPVM::IO::Socket::SSL 0.010.
+    - Require SPVM::IO::Socket::SSL 0.010.
   [Changes]
-    * Support SSL.
-    * Remove SOCKS logic.
+    - Support SSL.
+    - Remove SOCKS logic.
     
 0.004 2025-07-29
   [Changes]
-    * Support the redirect feature.
-    * Disable collecting the cookies temporalily.
-    * Disable keep-alive temporalily.
+    - Support the redirect feature.
+    - Disable collecting the cookies temporalily.
+    - Disable keep-alive temporalily.
     
 0.003 2025-07-05
   [Changes]
     Working on many classes.
   [Requirement Changes]
-    * Require SPVM 0.990077.
-    * Require SPVM::FindBin 0.035.
+    - Require SPVM 0.990077.
+    - Require SPVM::FindBin 0.035.
 0.002 2025-06-28
   [Requirement Changes]
-    * Require SPVM 0.990075.
+    - Require SPVM 0.990075.
   [New Features]
-    * Add Mojo::UserAgent class, but it has many bugs.
+    - Add Mojo::UserAgent class, but it has many bugs.
 
 0.001 2025-05-06
   [Changes]
-    * First release.
+    - First release.
   

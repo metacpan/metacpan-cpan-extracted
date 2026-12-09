@@ -11,7 +11,7 @@ use JSON::PP             ();
 use MCP::Server          ();
 use MCP::Server::Context ();
 
-our $VERSION = '0.11';
+our $VERSION = '0.12';
 
 my $DEFAULT_PREFIX         = 'kb_';
 my $DEFAULT_LIMIT          = 50;
@@ -28,9 +28,9 @@ sub _to_pretty_json ($data) {
     return $JSON_CODER->encode($data);
 }
 
-sub _tool_result ($tool, $data, $is_error = 0) {
+sub _tool_result ( $tool, $data, $is_error = 0 ) {
     my $text = _to_pretty_json($data);
-    my $res  = $tool->text_result($text, $is_error);
+    my $res  = $tool->text_result( $text, $is_error );
     $res->{structuredContent} = $data;
     return $res;
 }
@@ -41,7 +41,7 @@ Logic::Relational::MCP - Model Context Protocol (MCP) server for Logic::Relation
 
 =head1 VERSION
 
-Version 0.11
+Version 0.12
 
 =head1 SYNOPSIS
 
@@ -161,46 +161,52 @@ C<max_timeout_ms>, C<expose>, C<hide>.
 
 =cut
 
-sub new ($class, %args) {
+sub new ( $class, %args ) {
     my $raw_program = $args{program} // croak 'program parameter is required';
     my $program     = _resolve_program($raw_program);
 
-    my $read_only = exists $args{read_only} ? ($args{read_only} ? 1 : 0) : 1;
-    if (!$read_only) {
-        croak "Mutations are not yet supported in Logic::Relational::MCP $VERSION; "
-            . 'read_only must be true';
+    my $read_only = exists $args{read_only} ? ( $args{read_only} ? 1 : 0 ) : 1;
+    if ( !$read_only ) {
+        croak
+          "Mutations are not yet supported in Logic::Relational::MCP $VERSION; "
+          . 'read_only must be true';
     }
 
     my $prefix         = $args{prefix} // $DEFAULT_PREFIX;
     my $include_stdlib = $args{include_stdlib} ? 1 : 0;
 
-    my $expose = _validate_filter_list('expose', $args{expose});
-    my $hide   = _validate_filter_list('hide',   $args{hide});
+    my $expose = _validate_filter_list( 'expose', $args{expose} );
+    my $hide   = _validate_filter_list( 'hide',   $args{hide} );
 
-    my $max_limit = _validate_positive_int('max_limit', $args{max_limit} // $DEFAULT_MAX_LIMIT);
+    my $max_limit = _validate_positive_int( 'max_limit',
+        $args{max_limit} // $DEFAULT_MAX_LIMIT );
     my $default_limit =
-        _validate_positive_int('default_limit', $args{default_limit} // $DEFAULT_LIMIT);
-    my $max_steps = _validate_positive_int('max_steps', $args{max_steps} // $DEFAULT_MAX_STEPS);
+      _validate_positive_int( 'default_limit',
+        $args{default_limit} // $DEFAULT_LIMIT );
+    my $max_steps = _validate_positive_int( 'max_steps',
+        $args{max_steps} // $DEFAULT_MAX_STEPS );
     my $max_timeout_ms =
-        _validate_positive_int('max_timeout_ms', $args{max_timeout_ms} // $DEFAULT_MAX_TIMEOUT_MS);
+      _validate_positive_int( 'max_timeout_ms',
+        $args{max_timeout_ms} // $DEFAULT_MAX_TIMEOUT_MS );
 
-    if ($default_limit > $max_limit) {
+    if ( $default_limit > $max_limit ) {
         $default_limit = $max_limit;
     }
 
-    my $name    = $args{name}    // $program->name            || 'LogicRelationalMCP';
+    my $name    = $args{name}    // $program->name || 'LogicRelationalMCP';
     my $version = $args{version} // $program->program_version || '1.0.0';
 
     my $instructions = $args{instructions}
-        // _build_default_instructions($program, $prefix, $name, $version);
+      // _build_default_instructions( $program, $prefix, $name, $version );
 
     my $server;
-    if (defined $args{server}) {
-        if (!blessed($args{server}) || !$args{server}->isa('MCP::Server')) {
+    if ( defined $args{server} ) {
+        if ( !blessed( $args{server} ) || !$args{server}->isa('MCP::Server') ) {
             croak 'server parameter must be an instance of MCP::Server';
         }
         $server = $args{server};
-    } else {
+    }
+    else {
         $server = MCP::Server->new(
             name         => $name,
             version      => $version,
@@ -233,20 +239,20 @@ sub new ($class, %args) {
     return $self;
 }
 
-sub serve ($class, $program, %opts) {
+sub serve ( $class, $program, %opts ) {
     my $transport = delete $opts{transport} // 'stdio';
     my $host      = delete $opts{host}      // $DEFAULT_HTTP_HOST;
     my $port      = delete $opts{port}      // $DEFAULT_HTTP_PORT;
     my $path      = delete $opts{path}      // $DEFAULT_HTTP_PATH;
     my $log_level = delete $opts{log_level} // 'info';
 
-    if ($transport ne 'stdio' && $transport ne 'http') {
+    if ( $transport ne 'stdio' && $transport ne 'http' ) {
         croak "Unsupported transport '$transport' (expected 'stdio' or 'http')";
     }
 
-    my $self = $class->new(program => $program, %opts);
+    my $self = $class->new( program => $program, %opts );
 
-    if ($transport eq 'stdio') {
+    if ( $transport eq 'stdio' ) {
         return $self->to_stdio;
     }
 
@@ -258,52 +264,52 @@ sub serve ($class, $program, %opts) {
     );
 }
 
-sub program        ($self) {return $self->{program};}
-sub server         ($self) {return $self->{server};}
-sub prefix         ($self) {return $self->{prefix};}
-sub name           ($self) {return $self->{name};}
-sub version        ($self) {return $self->{version};}
-sub read_only      ($self) {return $self->{read_only};}
-sub include_stdlib ($self) {return $self->{include_stdlib};}
-sub default_limit  ($self) {return $self->{default_limit};}
-sub max_limit      ($self) {return $self->{max_limit};}
-sub max_steps      ($self) {return $self->{max_steps};}
-sub max_timeout_ms ($self) {return $self->{max_timeout_ms};}
-sub expose         ($self) {return $self->{expose};}
-sub hide           ($self) {return $self->{hide};}
+sub program        ($self) { return $self->{program}; }
+sub server         ($self) { return $self->{server}; }
+sub prefix         ($self) { return $self->{prefix}; }
+sub name           ($self) { return $self->{name}; }
+sub version        ($self) { return $self->{version}; }
+sub read_only      ($self) { return $self->{read_only}; }
+sub include_stdlib ($self) { return $self->{include_stdlib}; }
+sub default_limit  ($self) { return $self->{default_limit}; }
+sub max_limit      ($self) { return $self->{max_limit}; }
+sub max_steps      ($self) { return $self->{max_steps}; }
+sub max_timeout_ms ($self) { return $self->{max_timeout_ms}; }
+sub expose         ($self) { return $self->{expose}; }
+sub hide           ($self) { return $self->{hide}; }
 
 sub to_stdio ($self) {
     return $self->server->to_stdio;
 }
 
-sub to_action ($self, $options = {}) {
+sub to_action ( $self, $options = {} ) {
     return $self->server->to_action($options);
 }
 
-sub handle ($self, $request, $context = undef) {
-    $context //= MCP::Server::Context->new(legacy => '2024-11-05');
-    return $self->server->handle($request, $context);
+sub handle ( $self, $request, $context = undef ) {
+    $context //= MCP::Server::Context->new( legacy => '2024-11-05' );
+    return $self->server->handle( $request, $context );
 }
 
-sub is_predicate_visible ($self, $pred_name, $arity = undef) {
+sub is_predicate_visible ( $self, $pred_name, $arity = undef ) {
     return 0 if !defined $pred_name || !length $pred_name;
 
     my $key = defined $arity ? "$pred_name/$arity" : undef;
 
-    if (my $expose_set = $self->{expose_set}) {
+    if ( my $expose_set = $self->{expose_set} ) {
         my $allowed = $expose_set->{$pred_name}
-            || (defined $key && $expose_set->{$key});
+          || ( defined $key && $expose_set->{$key} );
         return 0 if !$allowed;
     }
 
-    if (my $hide_set = $self->{hide_set}) {
+    if ( my $hide_set = $self->{hide_set} ) {
         my $hidden = $hide_set->{$pred_name}
-            || (defined $key && $hide_set->{$key});
+          || ( defined $key && $hide_set->{$key} );
         return 0 if $hidden;
     }
 
-    if ($self->program->can('predicate_metadata')) {
-        my $meta = $self->program->predicate_metadata($pred_name, $arity);
+    if ( $self->program->can('predicate_metadata') ) {
+        my $meta = $self->program->predicate_metadata( $pred_name, $arity );
         return 0 if $meta && $meta->{private};
     }
 
@@ -311,9 +317,11 @@ sub is_predicate_visible ($self, $pred_name, $arity = undef) {
 }
 
 sub filtered_describe ($self) {
-    my $raw = $self->program->describe(include_stdlib => $self->include_stdlib);
+    my $raw =
+      $self->program->describe( include_stdlib => $self->include_stdlib );
     my @kept =
-        grep {$self->is_predicate_visible($_->{name}, $_->{arity})} @{ $raw->{predicates} // [] };
+      grep { $self->is_predicate_visible( $_->{name}, $_->{arity} ) }
+      @{ $raw->{predicates} // [] };
 
     return {
         name         => $self->name,
@@ -340,39 +348,41 @@ sub _register_describe_tool ($self) {
 
     $server->tool(
         name        => "${prefix}describe",
-        description => 'Inspect the knowledge base schema, metadata, capabilities, '
-            . 'and declared predicate catalog. Optionally pass a predicate name '
-            . 'or name/arity (e.g. "pred_name" or "pred_name/2") to inspect a single predicate.',
+        description =>
+          'Inspect the knowledge base schema, metadata, capabilities, '
+          . 'and declared predicate catalog. Optionally pass a predicate name '
+          . 'or name/arity (e.g. "pred_name" or "pred_name/2") to inspect a single predicate.',
         input_schema => {
             type       => 'object',
             properties => {
                 predicate => {
                     type        => 'string',
-                    description => 'Optional predicate name or name/arity to inspect in detail.',
+                    description =>
+'Optional predicate name or name/arity to inspect in detail.',
                 },
             },
         },
-        code => sub ($tool, $args) {
-            return $self->_handle_describe_call($tool, $args // {});
+        code => sub ( $tool, $args ) {
+            return $self->_handle_describe_call( $tool, $args // {} );
         },
     );
     return 1;
 }
 
-sub _handle_describe_call ($self, $tool, $args) {
+sub _handle_describe_call ( $self, $tool, $args ) {
     try {
         my $desc   = $self->filtered_describe;
         my $target = $args->{predicate};
 
-        if (defined $target && length $target) {
+        if ( defined $target && length $target ) {
             my $catalog     = $desc->{predicates} // [];
             my $norm_target = $target =~ s{/\d+\z}{}rx;
 
             my ($found) = grep {
                 my $pname = $_->{name} // '';
                 $pname eq $target
-                    || "$pname/$_->{arity}" eq $target
-                    || ($target !~ m{/}x && $pname eq $norm_target)
+                  || "$pname/$_->{arity}" eq $target
+                  || ( $target !~ m{/}x && $pname eq $norm_target )
             } @{$catalog};
 
             if ($found) {
@@ -386,7 +396,7 @@ sub _handle_describe_call ($self, $tool, $args) {
                 );
             }
 
-            my @available = map {"$_->{name}/$_->{arity}"} @{$catalog};
+            my @available = map { "$_->{name}/$_->{arity}" } @{$catalog};
             return _tool_result(
                 $tool,
                 {
@@ -399,9 +409,11 @@ sub _handle_describe_call ($self, $tool, $args) {
             );
         }
 
-        return _tool_result($tool, $desc, 0);
-    } catch ($e) {
-        return _tool_result($tool, { ok => 0, error_code => 'EXECUTION_ERROR', error => "$e" }, 1);
+        return _tool_result( $tool, $desc, 0 );
+    }
+    catch ($e) {
+        return _tool_result( $tool,
+            { ok => 0, error_code => 'EXECUTION_ERROR', error => "$e" }, 1 );
     }
 }
 
@@ -449,7 +461,8 @@ DESC
                                 properties => {
                                     pred => {
                                         type        => 'string',
-                                        description => 'Predicate name for a direct goal.',
+                                        description =>
+                                          'Predicate name for a direct goal.',
                                     },
                                     args => {
                                         type        => 'array',
@@ -458,22 +471,24 @@ DESC
                                     },
                                     negated => {
                                         type        => 'boolean',
-                                        description => 'Optional inline negation flag.',
+                                        description =>
+                                          'Optional inline negation flag.',
                                     },
                                 },
-                                required => ['pred', 'args'],
+                                required => [ 'pred', 'args' ],
                             },
                             {
                                 type       => 'object',
                                 properties => {
                                     not => {
                                         type        => 'object',
-                                        description => 'Nested negated goal object {pred, args}.',
-                                        properties  => {
+                                        description =>
+'Nested negated goal object {pred, args}.',
+                                        properties => {
                                             pred => { type => 'string' },
                                             args => { type => 'array' },
                                         },
-                                        required => ['pred', 'args'],
+                                        required => [ 'pred', 'args' ],
                                     },
                                 },
                                 required => ['not'],
@@ -483,20 +498,22 @@ DESC
                                 properties => {
                                     op => {
                                         type => 'string',
-                                        enum =>
-                                            ['=', '!=', '<', '<=', '>', '>=', 'contains', 'ilike',],
+                                        enum => [
+                                            '=',        '!=',
+                                            '<',        '<=',
+                                            '>',        '>=',
+                                            'contains', 'ilike',
+                                        ],
                                         description =>
 'Built-in comparison or case-insensitive string-matching operator.',
                                     },
                                     args => {
                                         type        => 'array',
-                                        minItems    => 2,
-                                        maxItems    => 2,
                                         description =>
-'Two operands: "$var" variables or plain JSON literals.',
+'Two operands [lhs, rhs]: "$var" variables or plain JSON literals.',
                                     },
                                 },
-                                required => ['op', 'args'],
+                                required => [ 'op', 'args' ],
                             },
                         ],
                     },
@@ -513,65 +530,143 @@ DESC
                 },
                 limit => {
                     type        => 'integer',
-                    description => 'Maximum rows to return (clamped to server max_limit: '
-                        . $self->max_limit . ').',
+                    description =>
+                      'Maximum rows to return (clamped to server max_limit: '
+                      . $self->max_limit . ').',
                 },
                 timeout_ms => {
                     type        => 'integer',
-                    description => 'Optional wall-clock timeout in milliseconds (clamped to '
-                        . $self->max_timeout_ms . ').',
+                    description =>
+                      'Optional wall-clock timeout in milliseconds (clamped to '
+                      . $self->max_timeout_ms . ').',
                 },
             },
             required => ['goals'],
         },
-        code => sub ($tool, $args) {
-            return $self->_handle_query_call($tool, $args // {});
+        code => sub ( $tool, $args ) {
+            return $self->_handle_query_call( $tool, $args // {} );
         },
     );
     return 1;
 }
 
-sub _handle_query_call ($self, $tool, $args) {
+sub _handle_query_call ( $self, $tool, $args ) {
     try {
-        my $hidden_err = $self->_check_goals_visibility($args->{goals});
+        my $hidden_err = $self->_check_goals_visibility( $args->{goals} );
         if ($hidden_err) {
-            return _tool_result($tool, $hidden_err, 1);
+            $self->_enrich_query_error( $hidden_err, $args );
+            return _tool_result( $tool, $hidden_err, 1 );
         }
 
         my $spec = $self->_sanitize_query_spec($args);
         my $res  = $self->program->query_data($spec);
 
-        if ($res->{ok} && !$res->{matched}) {
-            my $quoted = _find_quoted_literals($spec->{goals});
-            if (@{$quoted}) {
+        if ( !$res->{ok} ) {
+            $self->_enrich_query_error( $res, $spec );
+        }
+        elsif ( !$res->{matched} ) {
+            my @hints;
+            my $quoted = _find_quoted_literals( $spec->{goals} );
+            if ( @{$quoted} ) {
                 my $sample   = $quoted->[0];
                 my $unquoted = $sample =~ s{\A["']|["']\z}{}grx;
-                $res->{hint} = "Argument '$sample' contains literal surrounding quote characters. "
-                    . "Pass plain JSON strings (e.g. \"$unquoted\") without inner quotes.";
+                push @hints,
+"Argument '$sample' contains literal surrounding quote characters. "
+                  . "Pass plain JSON strings (e.g. \"$unquoted\") without inner quotes.";
+            }
+            if ( _has_bare_underscore_arg( $spec->{goals} ) ) {
+                push @hints,
+                  "An argument is literal '_'. "
+                  . "Use '\$_' (with a leading '\$') for an anonymous wildcard.";
+            }
+            if (@hints) {
+                $res->{hint} = join( ' ', @hints );
             }
         }
 
-        return _tool_result($tool, $res, $res->{ok} ? 0 : 1);
-    } catch ($e) {
-        return _tool_result($tool, { ok => 0, error_code => 'EXECUTION_ERROR', error => "$e" }, 1);
+        return _tool_result( $tool, $res, $res->{ok} ? 0 : 1 );
     }
+    catch ($e) {
+        return _tool_result( $tool,
+            { ok => 0, error_code => 'EXECUTION_ERROR', error => "$e" }, 1 );
+    }
+}
+
+sub _enrich_query_error ( $self, $res, $spec ) {
+    my $code = $res->{error_code} // '';
+    return if $code ne 'UNKNOWN_PREDICATE' && $code ne 'ARITY_MISMATCH';
+
+    my $desc    = $self->filtered_describe;
+    my $catalog = $desc->{predicates} // [];
+
+    if ( $code eq 'UNKNOWN_PREDICATE' ) {
+        my @available = map { "$_->{name}/$_->{arity}" } @{$catalog};
+        $res->{available} = \@available;
+        my $hint = 'Available predicates: ' . join( ', ', @available ) . '.';
+        if ( ( $res->{error} // '' ) =~ m{'[^']*/\d+/\d+'}x ) {
+            $hint = "Pass bare predicate name without '/arity' suffix. $hint";
+        }
+        $res->{hint} = $hint;
+        return;
+    }
+
+    if ( $code eq 'ARITY_MISMATCH' ) {
+        my ($pred_name) = ( $res->{error} // '' ) =~ m{Predicate\s+'([^']+)'}x;
+        if ( defined $pred_name ) {
+            my @sigs;
+            for my $p ( @{$catalog} ) {
+                next if ( $p->{name} // '' ) ne $pred_name;
+                my @arg_names =
+                  map { $_->{name} // 'arg' } @{ $p->{args} // [] };
+                push @sigs,
+                  sprintf( '%s/%d (%s)',
+                    $p->{name}, $p->{arity}, join( ', ', @arg_names ) );
+            }
+            if (@sigs) {
+                $res->{expected} = \@sigs;
+                $res->{hint} =
+                  'Expected signature: ' . join( ' or ', @sigs ) . '.';
+            }
+        }
+    }
+    return;
+}
+
+sub _has_bare_underscore_arg ($goals) {
+    return 0 if !defined $goals || ref($goals) ne 'ARRAY';
+
+    for my $raw_goal ( @{$goals} ) {
+        next if ref($raw_goal) ne 'HASH';
+        my $inner =
+          ( exists $raw_goal->{not} && ref( $raw_goal->{not} ) eq 'HASH' )
+          ? $raw_goal->{not}
+          : $raw_goal;
+        next if exists $inner->{op};
+        next if !defined $inner->{args} || ref( $inner->{args} ) ne 'ARRAY';
+
+        for my $arg ( @{ $inner->{args} } ) {
+            next     if !defined $arg || ref($arg);
+            return 1 if $arg eq '_';
+        }
+    }
+    return 0;
 }
 
 sub _find_quoted_literals ($goals) {
     my @found;
     return \@found if !defined $goals || ref($goals) ne 'ARRAY';
 
-    for my $raw_goal (@{$goals}) {
+    for my $raw_goal ( @{$goals} ) {
         next if ref($raw_goal) ne 'HASH';
         my $inner =
-            (exists $raw_goal->{not} && ref($raw_goal->{not}) eq 'HASH')
-            ? $raw_goal->{not}
-            : $raw_goal;
-        next if !defined $inner->{args} || ref($inner->{args}) ne 'ARRAY';
+          ( exists $raw_goal->{not} && ref( $raw_goal->{not} ) eq 'HASH' )
+          ? $raw_goal->{not}
+          : $raw_goal;
+        next if !defined $inner->{args} || ref( $inner->{args} ) ne 'ARRAY';
 
-        for my $arg (@{ $inner->{args} }) {
+        for my $arg ( @{ $inner->{args} } ) {
             next if !defined $arg || ref($arg);
-            if ($arg =~ m{\A (?: ".*" | '.*' ) \z}x && length($arg) >= 2) {
+            if ( $arg =~ m{\A (?: ".*" | '.*' ) \z}x && length($arg) >= 2 ) {
                 push @found, $arg;
             }
         }
@@ -579,31 +674,31 @@ sub _find_quoted_literals ($goals) {
     return \@found;
 }
 
-sub _check_goals_visibility ($self, $goals) {
+sub _check_goals_visibility ( $self, $goals ) {
     return undef if !defined $goals || ref($goals) ne 'ARRAY';
 
     my $idx = 0;
-    for my $raw_goal (@{$goals}) {
+    for my $raw_goal ( @{$goals} ) {
         my $goal_idx = $idx++;
         next if ref($raw_goal) ne 'HASH';
         my $inner =
-            (exists $raw_goal->{not} && ref($raw_goal->{not}) eq 'HASH')
-            ? $raw_goal->{not}
-            : $raw_goal;
+          ( exists $raw_goal->{not} && ref( $raw_goal->{not} ) eq 'HASH' )
+          ? $raw_goal->{not}
+          : $raw_goal;
 
         my $pred = $inner->{pred};
         next if !defined $pred || ref($pred) || !length $pred;
 
         my $arity =
-            (defined $inner->{args} && ref($inner->{args}) eq 'ARRAY')
-            ? scalar(@{ $inner->{args} })
-            : undef;
+          ( defined $inner->{args} && ref( $inner->{args} ) eq 'ARRAY' )
+          ? scalar( @{ $inner->{args} } )
+          : undef;
 
-        if (!$self->is_predicate_visible($pred, $arity)) {
-            if (defined $arity) {
+        if ( !$self->is_predicate_visible( $pred, $arity ) ) {
+            if ( defined $arity ) {
                 my @expected = $self->_visible_arities_for($pred);
                 if (@expected) {
-                    my $exp_str = join(' or ', @expected);
+                    my $exp_str = join( ' or ', @expected );
                     return {
                         ok         => 0,
                         error_code => 'ARITY_MISMATCH',
@@ -626,16 +721,17 @@ sub _check_goals_visibility ($self, $goals) {
     return undef;
 }
 
-sub _visible_arities_for ($self, $pred) {
+sub _visible_arities_for ( $self, $pred ) {
     my $desc = $self->filtered_describe;
     my @arities =
-        sort {$a <=> $b}
-        map  {$_->{arity}}
-        grep {($_->{name} // '') eq $pred && defined $_->{arity}} @{ $desc->{predicates} // [] };
+      sort { $a <=> $b }
+      map  { $_->{arity} }
+      grep { ( $_->{name} // '' ) eq $pred && defined $_->{arity} }
+      @{ $desc->{predicates} // [] };
     return @arities;
 }
 
-sub _sanitize_query_spec ($self, $args) {
+sub _sanitize_query_spec ( $self, $args ) {
     my %spec;
     $spec{goals}    = $args->{goals}    if exists $args->{goals};
     $spec{select}   = $args->{select}   if exists $args->{select};
@@ -643,21 +739,25 @@ sub _sanitize_query_spec ($self, $args) {
 
     # Clamp limit to [1, max_limit], falling back to default_limit
     my $limit = $self->default_limit;
-    if (defined $args->{limit} && !ref($args->{limit}) && $args->{limit} =~ m{\A \d+ \z}x) {
-        my $req = int($args->{limit});
-        if ($req >= 1) {
+    if (   defined $args->{limit}
+        && !ref( $args->{limit} )
+        && $args->{limit} =~ m{\A \d+ \z}x )
+    {
+        my $req = int( $args->{limit} );
+        if ( $req >= 1 ) {
             $limit = $req < $self->max_limit ? $req : $self->max_limit;
         }
     }
     $spec{limit} = $limit;
 
-    # Strictly enforce max_steps ceiling (never allow 0 / unlimited from clients)
+   # Strictly enforce max_steps ceiling (never allow 0 / unlimited from clients)
     my $steps = $self->max_steps;
     if (   defined $args->{max_steps}
-        && !ref($args->{max_steps})
-        && $args->{max_steps} =~ m{\A \d+ \z}x) {
-        my $req = int($args->{max_steps});
-        if ($req >= 1 && $req < $steps) {
+        && !ref( $args->{max_steps} )
+        && $args->{max_steps} =~ m{\A \d+ \z}x )
+    {
+        my $req = int( $args->{max_steps} );
+        if ( $req >= 1 && $req < $steps ) {
             $steps = $req;
         }
     }
@@ -666,10 +766,11 @@ sub _sanitize_query_spec ($self, $args) {
     # Strictly enforce timeout_ms ceiling
     my $timeout = $self->max_timeout_ms;
     if (   defined $args->{timeout_ms}
-        && !ref($args->{timeout_ms})
-        && $args->{timeout_ms} =~ m{\A \d+ \z}x) {
-        my $req = int($args->{timeout_ms});
-        if ($req >= 1 && $req < $timeout) {
+        && !ref( $args->{timeout_ms} )
+        && $args->{timeout_ms} =~ m{\A \d+ \z}x )
+    {
+        my $req = int( $args->{timeout_ms} );
+        if ( $req >= 1 && $req < $timeout ) {
             $timeout = $req;
         }
     }
@@ -679,7 +780,7 @@ sub _sanitize_query_spec ($self, $args) {
 }
 
 sub _kb_slug ($self) {
-    my $slug = lc($self->name // 'kb');
+    my $slug = lc( $self->name // 'kb' );
     $slug =~ s{[^a-z0-9_]+}{_}gx;
     $slug =~ s{\A_+|_+\z}{}gx;
     return length($slug) ? $slug : 'kb';
@@ -694,9 +795,11 @@ sub _register_resources ($self) {
         name        => "${kb_id}_schema",
         uri         => "logic://${kb_id}/schema",
         mime_type   => 'application/json',
-        description => "Machine-readable schema and predicate catalog for $name",
-        code        => sub ($r) {
-            return $r->text_resource(_to_pretty_json($self->filtered_describe));
+        description =>
+          "Machine-readable schema and predicate catalog for $name",
+        code => sub ($r) {
+            return $r->text_resource(
+                _to_pretty_json( $self->filtered_describe ) );
         },
     );
 
@@ -704,9 +807,10 @@ sub _register_resources ($self) {
         name        => "${kb_id}_guide",
         uri         => "logic://${kb_id}/guide",
         mime_type   => 'text/markdown',
-        description => "Auto-generated JSON-Datalog query authoring guide for $name",
-        code        => sub ($r) {
-            return $r->text_resource($self->_build_guide_markdown);
+        description =>
+          "Auto-generated JSON-Datalog query authoring guide for $name",
+        code => sub ($r) {
+            return $r->text_resource( $self->_build_guide_markdown );
         },
     );
 
@@ -714,13 +818,14 @@ sub _register_resources ($self) {
 }
 
 sub _build_guide_markdown ($self) {
-    my $desc    = $self->filtered_describe;
-    my $prefix  = $self->prefix;
-    my $name    = $desc->{name};
-    my $ver     = $desc->{version};
-    my $summary = length($desc->{description}) ? $desc->{description} . "\n\n" : '';
+    my $desc   = $self->filtered_describe;
+    my $prefix = $self->prefix;
+    my $name   = $desc->{name};
+    my $ver    = $desc->{version};
+    my $summary =
+      length( $desc->{description} ) ? $desc->{description} . "\n\n" : '';
 
-    my $example_block = $self->_build_example_query_json($desc->{predicates});
+    my $example_block = $self->_build_example_query_json( $desc->{predicates} );
 
     return <<"MARKDOWN";
 # Query Guide: $name (v$ver)
@@ -749,26 +854,30 @@ $example_block
 MARKDOWN
 }
 
-sub _build_example_query_json ($self, $predicates) {
-    my $first = (ref($predicates) eq 'ARRAY' && @{$predicates}) ? $predicates->[0] : undef;
-    if (!$first) {
+sub _build_example_query_json ( $self, $predicates ) {
+    my $first =
+      ( ref($predicates) eq 'ARRAY' && @{$predicates} )
+      ? $predicates->[0]
+      : undef;
+    if ( !$first ) {
         return _to_pretty_json(
             {
-                goals  => [{ pred => 'example_pred', args => ['$x'] }],
+                goals  => [ { pred => 'example_pred', args => ['$x'] } ],
                 select => ['$x'],
                 limit  => 10,
             }
         );
     }
 
-    my @arg_vars = map {'$' . ($_->{name} // 'x')} @{ $first->{args} // [] };
-    if (!@arg_vars && ($first->{arity} // 0) > 0) {
-        @arg_vars = map {'$arg' . $_} (0 .. $first->{arity} - 1);
+    my @arg_vars =
+      map { '$' . ( $_->{name} // 'x' ) } @{ $first->{args} // [] };
+    if ( !@arg_vars && ( $first->{arity} // 0 ) > 0 ) {
+        @arg_vars = map { '$arg' . $_ } ( 0 .. $first->{arity} - 1 );
     }
 
     my $json = _to_pretty_json(
         {
-            goals  => [{ pred => $first->{name}, args => \@arg_vars }],
+            goals  => [ { pred => $first->{name}, args => \@arg_vars } ],
             select => \@arg_vars,
             limit  => 10,
         }
@@ -784,15 +893,17 @@ sub _register_prompts ($self) {
 
     $server->prompt(
         name        => 'consult_knowledge_base',
-        description => "Workflow prompt for answering questions using the $name knowledge base.",
-        arguments   => [
+        description =>
+"Workflow prompt for answering questions using the $name knowledge base.",
+        arguments => [
             {
                 name        => 'question',
-                description => 'The question to investigate using the knowledge base',
-                required    => 1,
+                description =>
+                  'The question to investigate using the knowledge base',
+                required => 1,
             },
         ],
-        code => sub ($p, $args) {
+        code => sub ( $p, $args ) {
             my $q    = $args->{question} // '';
             my $text = <<"PROMPT";
 You have access to the '$name' Relational Logic Knowledge Base via MCP tools.
@@ -811,7 +922,7 @@ PROMPT
     return 1;
 }
 
-sub _run_http_daemon ($self, %opts) {
+sub _run_http_daemon ( $self, %opts ) {
     require Mojolicious;
     require Mojo::Server::Daemon;
 
@@ -821,9 +932,9 @@ sub _run_http_daemon ($self, %opts) {
     $path = "/$path" if $path !~ m{\A/}x;
 
     my $app = Mojolicious->new;
-    $app->log->level($opts{log_level});
+    $app->log->level( $opts{log_level} );
 
-    $app->routes->any($path => $self->to_action);
+    $app->routes->any( $path => $self->to_action );
 
     my $desc  = $self->filtered_describe;
     my $count = scalar @{ $desc->{predicates} };
@@ -832,10 +943,11 @@ sub _run_http_daemon ($self, %opts) {
 
     $app->routes->get(
         '/' => sub ($c) {
-            return $c->render(text => "$title (v$ver) — Logic::Relational::MCP Server\n"
-                    . "MCP Endpoint: $path\n"
-                    . "Mode: read-only\n"
-                    . "Exposed Predicates: $count\n",);
+            return $c->render(
+                    text => "$title (v$ver) — Logic::Relational::MCP Server\n"
+                  . "MCP Endpoint: $path\n"
+                  . "Mode: read-only\n"
+                  . "Exposed Predicates: $count\n", );
         }
     );
 
@@ -850,69 +962,73 @@ sub _run_http_daemon ($self, %opts) {
 }
 
 sub _resolve_program ($target) {
-    if (blessed($target)) {
-        if ($target->isa('Logic::Relational::Program')) {
+    if ( blessed($target) ) {
+        if ( $target->isa('Logic::Relational::Program') ) {
             return $target;
         }
-        croak 'program must be a Logic::Relational::Program instance or logic package name';
+        croak
+'program must be a Logic::Relational::Program instance or logic package name';
     }
 
-    if (ref($target) || !length($target)) {
-        croak 'program must be a Logic::Relational::Program instance or logic package name';
+    if ( ref($target) || !length($target) ) {
+        croak
+'program must be a Logic::Relational::Program instance or logic package name';
     }
 
-    if ($target !~ m{\A [a-zA-Z_]\w*(?:::[a-zA-Z_]\w*)* \z}x) {
+    if ( $target !~ m{\A [a-zA-Z_]\w*(?:::[a-zA-Z_]\w*)* \z}x ) {
         croak "Invalid logic package name '$target'";
     }
 
-    if (!$target->can('program')) {
+    if ( !$target->can('program') ) {
         my $mod_file = $target =~ s{::}{/}grx . '.pm';
         try {
             require $mod_file;
-        } catch ($e) {
+        }
+        catch ($e) {
             croak "Could not load logic package '$target': $e";
         }
     }
 
-    if (!$target->can('program')) {
+    if ( !$target->can('program') ) {
         croak "Package '$target' does not provide a ->program method";
     }
 
     my $prog = $target->program;
-    if (!blessed($prog) || !$prog->isa('Logic::Relational::Program')) {
-        croak "Package '$target'->program did not return a Logic::Relational::Program instance";
+    if ( !blessed($prog) || !$prog->isa('Logic::Relational::Program') ) {
+        croak
+"Package '$target'->program did not return a Logic::Relational::Program instance";
     }
 
     return $prog;
 }
 
-sub _validate_filter_list ($label, $val) {
+sub _validate_filter_list ( $label, $val ) {
     return undef if !defined $val;
-    if (ref($val) ne 'ARRAY') {
+    if ( ref($val) ne 'ARRAY' ) {
         croak "$label parameter must be an arrayref of predicate names";
     }
-    return [@{$val}];
+    return [ @{$val} ];
 }
 
 sub _build_filter_set ($list) {
     return undef if !defined $list;
-    my %lookup = map {$_ => 1} @{$list};
+    my %lookup = map { $_ => 1 } @{$list};
     return \%lookup;
 }
 
-sub _validate_positive_int ($label, $val) {
-    if (!defined $val || ref($val) || $val !~ m{\A \d+ \z}x || $val < 1) {
+sub _validate_positive_int ( $label, $val ) {
+    if ( !defined $val || ref($val) || $val !~ m{\A \d+ \z}x || $val < 1 ) {
         croak "$label must be a positive integer";
     }
     return int($val);
 }
 
-sub _build_default_instructions ($program, $prefix, $name, $version) {
+sub _build_default_instructions ( $program, $prefix, $name, $version ) {
     my $desc = $program->description // '';
     my $header =
-        length($desc)
-        ? "$name (v$version): $desc"
-        : "$name (v$version) — Relational Logic Knowledge Base MCP Server.";
+      length($desc)
+      ? "$name (v$version): $desc"
+      : "$name (v$version) — Relational Logic Knowledge Base MCP Server.";
 
     my $body = <<"INST";
 $header
@@ -1045,63 +1161,62 @@ zero-based argument indices in C<< ground_required => [ ... ] >> so the query
 planner rejects unbound calls cleanly instead of floundering.
 
 =item * B<Hide internal helper predicates:>
-Use C<hide> or C<expose> when creating the MCP server so internal recursive
-helpers or low-level table generators do not clutter the schema returned by
-C<kb_describe>.
+Mark internal recursive helpers or sensitive tables with C<< private => 1 >> in
+L<Logic::Relational> / L<Logic::Relational::DBI> metadata (or use C<hide> / C<expose>
+when creating the MCP server) so they do not clutter C<kb_describe> or leak via
+C<kb_query>.
 
 =back
 
-=head1 DYNAMIC KNOWLEDGE BASES VIA GENERATORS
+=head1 DYNAMIC & DATABASE-BACKED KNOWLEDGE BASES
 
-Although C<Logic::Relational::MCP> v0.11 exposes a read-only MCP interface, your
+Although C<Logic::Relational::MCP> v0.12 exposes a read-only MCP interface, your
 underlying knowledge base does I<not> have to be static.
 
-By backing predicates with L<Logic::Relational> C<generator>s - for example, querying a
-live B<SQLite>, B<MariaDB>, or B<PostgreSQL> table, or reading live telemetry/APIs - each
-incoming MCP query evaluates against the latest external state automatically:
+For SQL-backed knowledge bases (B<SQLite>, B<PostgreSQL>, B<MariaDB>, B<MySQL>,
+or any ANSI-SQL L<DBI> driver), use L<Logic::Relational::DBI> rather than
+hand-rolling SQL generators. It binds normal SQL tables or views directly as
+predicates with parameterized bound-argument pushdown, identifier quoting,
+startup schema verification, C<private =E<gt> 1> metadata forwarding, and
+self-join-safe fetching:
 
-    $program->generator(
-        'sensor_reading', 3,
-        sub ($sensor, $metric, $value) {
-            my (@where, @binds);
-            if (defined $sensor && !ref($sensor)) {
-                push @where, 'sensor_id = ?';
-                push @binds, $sensor;
-            }
-            my $sql = 'SELECT sensor_id, metric, value FROM readings';
-            $sql .= ' WHERE ' . join(' AND ', @where) if @where;
-            my $sth = $dbh->prepare($sql);
-            $sth->execute(@binds);
-            return sub {
-                my $row = $sth->fetchrow_arrayref // return;
-                return [@{$row}];
-            };
-        }
+    use Logic::Relational::DBI;
+    use Logic::Relational::MCP;
+
+    my $db = Logic::Relational::DBI->new(
+        program => 'TelemetryKB',
+        dsn     => $ENV{TELEMETRY_DSN},
     );
 
-Because L<Logic::Relational> creates a fresh per-query tabling cache for every
-C<query_data()> call, tabled rules built on top of dynamic generators will not serve
-stale results across MCP calls.
+    $db->bind_table(
+        predicate => 'sensor_reading',
+        table     => 'readings',
+        columns   => ['sensor_id', 'metric', 'value'],
+        doc       => 'Latest telemetry readings from monitored sensors',
+        args      => [
+            { name => 'sensor_id', type => 'string' },
+            { name => 'metric',    type => 'string' },
+            { name => 'value',     type => 'number' },
+        ],
+    );
 
-B<Tips for long-running SQL-backed MCP servers:>
+    Logic::Relational::MCP->serve($db->program);
 
-=over 4
+External processes can write to the SQL database concurrently using standard
+RDBMS locking, transactions, and credentials while C<Logic::Relational::MCP>
+provides the deductive reasoning layer for LLMs. Because L<Logic::Relational::DBI>
+does not cache rows across queries and L<Logic::Relational> creates a fresh
+per-query tabling cache for every C<query_data()> call, committed updates are
+immediately visible to subsequent MCP calls.
 
-=item * Keep C<< AutoCommit => 1 >> on read handles so engines such as MariaDB/InnoDB
-do not hold an open snapshot transaction that hides newly committed rows.
-
-=item * Guard against database idle timeouts (e.g. MariaDB C<wait_timeout>) by pinging
-and reconnecting lazily inside your generator or enabling driver auto-reconnect.
-
-=item * External processes can write to the SQL database concurrently using standard
-RDBMS locking, transactions, and credentials while C<Logic::Relational::MCP> provides
-the deductive reasoning layer for LLMs.
-
-=back
+For non-SQL live sources (such as REST APIs, in-process telemetry, or computed
+streams), you can still back individual predicates with custom
+L<Logic::Relational> C<generator>s.
 
 =head1 SEE ALSO
 
-L<Logic::Relational>, L<Logic::Relational::Manual::JSONDatalog>, L<MCP::Server>
+L<Logic::Relational>, L<Logic::Relational::DBI>,
+L<Logic::Relational::Manual::JSONDatalog>, L<MCP::Server>
 
 =head1 AUTHOR
 

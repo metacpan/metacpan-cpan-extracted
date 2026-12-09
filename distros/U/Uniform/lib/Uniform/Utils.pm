@@ -6,7 +6,7 @@ use Exporter 'import';
 use Carp qw(croak);
 use Uniform::Exceptions; # PULL IN THE EXCEPTION ENGINE
 
-our $VERSION = '1.02';
+our $VERSION = '1.03';
 our @EXPORT_OK = qw(normalize_http_headers parse_size_limit);
 
 # Shared production-grade normalization engine utilized by all Uniform distributions
@@ -28,7 +28,9 @@ sub normalize_http_headers {
         my $val = $hash->{$key};
 
         my $norm = lc "$key";
-        $norm =~ s/^\s+|\s+$//g;
+        $norm =~ s/\A\s+//;
+        # Only try trailing trim at the start of a whitespace run.
+        $norm =~ s/(?<!\s)\s+\z//;
 
         my $is_http_env = $norm =~ s/^http[-_]//;
         my $rank = ($is_http_env ? 0 : 2) + ($norm =~ /-/ ? 1 : 0);

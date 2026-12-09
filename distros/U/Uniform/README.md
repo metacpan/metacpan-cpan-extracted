@@ -74,7 +74,7 @@ Issues:
 
 ## Author
 
-Joshua S. Day <HAX@cpan.org>
+Joshua S. Day <haxmeister@hotmail.com>
 
 ## License
 

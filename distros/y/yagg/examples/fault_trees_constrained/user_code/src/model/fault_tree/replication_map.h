@@ -3,9 +3,9 @@
 
 #include "model/basic_types/event.h"
 #include "model/fault_tree/replication.h"
-#include "model/basic_types/function.h"
+#include "model/basic_types/mapping.h"
 
-class Replication_Map : public function<Event,Replication>
+class Replication_Map : public mapping<Event,Replication>
 {
 public:
   Replication_Map();

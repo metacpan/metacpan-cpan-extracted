@@ -1,5 +1,40 @@
 Revision history for Perl module Crypt::OpenPGP
 
+1.23 -- Tue Dec 08 19:31:21 AST 2026
+
+    [Changes since 1.22]
+    - A signature carrying a critical subpacket this module does not
+      understand is now invalid, as RFC 9580 section 5.2.3.7 requires;
+      only the hashed area counts, as in GnuPG. Incompatible: verify()
+      refuses such a signature, and a certification or subkey binding
+      carrying one no longer validates its user ID or subkey. Added
+      Signature::unknown_critical_subpackets()
+    - Fixes Compressed.pm failing to compile on Perl 5.8: 1.22 used the
+      defined-or operator, which needs 5.10, so no compressed message could
+      be read there
+    - Certificate and Signature no longer warn "Use of uninitialized value"
+      when a key or signature uses a public-key algorithm other than RSA,
+      ElGamal or DSA (for example ECDSA or EdDSA)
+    - Test::More 0.96 is now the declared minimum test prerequisite; the
+      tests already used subtest and done_testing
+    - CI tests Perl 5.8 through 5.44 again, installing with cpanm since cpm
+      now needs Perl 5.24
+    - PR #21 - (@JRaspass) Remove superfluous evals from requires
+    - PR #22 - (@JRaspass) Add a subpacket test
+    - PR #23 - (@JRaspass) Fix CI, restore Perl 5.8 compat
+
+    [Breaking Changes]
+    - A signature with an unknown critical subpacket in its hashed area is
+      refused. This cannot be overridden
+
+    [Detailed Changelog]
+    - d3ef052 Reject signatures with unknown critical subpackets in the hashed area
+    - f8e6390 Increment minimum version of Test::More to 0.96
+    - fc05e9e Guard against Use of uninitialized value if algorithm is undefined
+    - 94f6b65 Fix CI, restore Perl 5.8 compat
+    - d887be4 Add a subpacket test
+    - 6e5aa14 Remove superfluous evals from requires
+
 1.22 -- Sat Dec 05 12:56:15 AST 2026
 
     [Changes since 1.21]

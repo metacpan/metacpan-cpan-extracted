@@ -25,7 +25,7 @@ use Developer::Dashboard::PathRegistry;
 
     my $settings = $config->web_settings;
     ok($settings, 'web_settings returns hash');
-    is($settings->{host}, '0.0.0.0', 'default host is 0.0.0.0');
+    is($settings->{host}, '127.0.0.1', 'default host is 127.0.0.1 (loopback only)');
     is($settings->{port}, 7890, 'default port is 7890');
     is($settings->{workers}, 1, 'default workers is 1');
     is($settings->{ssl}, 0, 'default ssl is 0 (disabled)');

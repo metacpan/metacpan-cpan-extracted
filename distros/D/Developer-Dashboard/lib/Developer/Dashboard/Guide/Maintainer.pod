@@ -37,7 +37,7 @@ Run the checkout's command line interface:
 
 When documentation changes, regenerate this README from the main POD:
 
-  script/sync-readme-from-pod
+  bin/sync-readme-from-pod
 
 =head1 Testing And Coverage
 
@@ -50,6 +50,17 @@ Run the full Perl test suite from the repository root:
 The maintained end-to-end scenario plan defines expected routes, inputs, and
 outputs. Hosted workflows provide additional platform checks and packaging
 verification.
+
+Two Auth test files, C<t/57-hunt-auth.t> and
+C<t/1025-auth-legacy-rehash.t>, load the Auth chain in their own
+process. On a machine where a second C<libcrypto> is present, that
+load can abort the process outright - the "perl is loading libcrypto
+in an unsafe way" warning, then death by signal 6 - before the file
+can report anything. Both files therefore ask a probe first: a child
+process loads exactly the Auth chain, and its outcome is classified.
+Only an affected classification skips the file, with the clash as the
+stated reason. A probe that fails in any other way is an error, not a
+skip: the file fails rather than masking a real problem.
 
 Tests that observe managed collector child output must wait for the asynchronous
 log event with a bounded wall-clock timeout, then keep an explicit assertion
@@ -129,7 +140,7 @@ gate:
   cpanm --no-wget --notest --local-lib-contained ./.perl5 Devel::Cover
   export PERL5LIB="$PWD/.perl5/lib/perl5${PERL5LIB:+:$PERL5LIB}"
   export PATH="$PWD/.perl5/bin:$PATH"
-  perl script/coverage-gate
+  perl -It/lib -MLocal::CoverageGate -e 'exit Local::CoverageGate::main()'
 
 The gate requires 100.0% statement, subroutine, branch, and condition coverage
 for C<lib/>. Its report disables optional C<gcov> output from compiled XS

@@ -1,5 +1,5 @@
 {
-   "abstract" : "Interface to the Medellín metro, cable (funicular), and tram map",
+   "abstract" : "Interface to the Medellin metro, cable (funicular), and tram map",
    "author" : [
       "Gisbert W. Selke <gws@cpan.org>"
    ],
@@ -63,7 +63,7 @@
    "provides" : {
       "Map::Tube::Medellin" : {
          "file" : "lib/Map/Tube/Medellin.pm",
-         "version" : "v0.1.0"
+         "version" : "v0.1.2"
       }
    },
    "release_status" : "stable",
@@ -77,6 +77,6 @@
          "web" : "https://github.com/gwselke/Map-Tube-Medellin"
       }
    },
-   "version" : "v0.1.0",
+   "version" : "v0.1.2",
    "x_serialization_backend" : "JSON::PP version 4.19"
 }

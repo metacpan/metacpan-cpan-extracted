@@ -2,7 +2,7 @@ package Crypt::OpenPGP::UserAttribute;
 use strict;
 use warnings;
 
-our $VERSION = '1.22'; # VERSION
+our $VERSION = '1.23'; # VERSION
 
 use parent qw( Crypt::OpenPGP::ErrorHandler );
 

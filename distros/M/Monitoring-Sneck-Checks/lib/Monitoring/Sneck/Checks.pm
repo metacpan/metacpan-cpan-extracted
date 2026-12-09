@@ -11,11 +11,11 @@ Monitoring::Sneck::Checks - nagios style checks run as Perl inside of sneck
 
 =head1 VERSION
 
-Version 0.2.0
+Version 0.3.0
 
 =cut
 
-our $VERSION = '0.2.0';
+our $VERSION = '0.3.0';
 
 # Seconds a check is given if run is not told otherwise.
 our $TIMEOUT = 30;
@@ -71,6 +71,8 @@ The checks that come with it are...
 - containers :: L<Monitoring::Sneck::Checks::containers>, Docker or Podman containers.
 
 - debsecan :: L<Monitoring::Sneck::Checks::debsecan>, Debian security fixes, through debsecan.
+
+- delay :: L<Monitoring::Sneck::Checks::delay>, another check held as OK until it has not been OK for a while.
 
 - disk :: L<Monitoring::Sneck::Checks::disk>, how full file systems are.
 

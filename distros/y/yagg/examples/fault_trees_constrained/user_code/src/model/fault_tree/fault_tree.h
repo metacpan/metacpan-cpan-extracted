@@ -24,7 +24,7 @@ using namespace std;
 
 class Fault_Tree
 {
-  typedef function< Event, set< Event > > Gates_Map;
+  typedef mapping< Event, set< Event > > Gates_Map;
 
 public:
   Fault_Tree();

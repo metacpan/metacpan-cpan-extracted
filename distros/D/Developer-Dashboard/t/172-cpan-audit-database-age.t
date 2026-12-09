@@ -14,7 +14,7 @@ use Time::Local qw(timegm);
 use Test::More;
 
 my $ROOT       = File::Spec->rel2abs( File::Spec->catdir( $FindBin::Bin, File::Spec->updir ) );
-my $PERL_GATE  = File::Spec->catfile( $ROOT, 'script', 'cpan-audit-declared-chain' );
+my $PERL_GATE  = File::Spec->catfile( $ROOT, 't', 'lib', 'Local', 'DeclaredChainAudit.pm' );
 my $BASH_GATE  = File::Spec->catfile( $ROOT, 'script', 'cpan-audit-project' );
 my $GATE_SRC   = $PERL_GATE;
 
@@ -131,7 +131,8 @@ sub _run_perl_gate {
     local @ENV{ keys %env } = values %env;
     my $status;
     my $out = capture_merged {
-        system( $^X, $PERL_GATE, $root );
+        system( $^X, '-I', File::Spec->catdir( $ROOT, 't', 'lib' ), '-MLocal::DeclaredChainAudit',
+            '-e', 'exit Local::DeclaredChainAudit::main(@ARGV)', '--', $root );
         $status = $?;
     };
     return ( $status < 0 ? 255 : ( $status >> 8 ), $out );
@@ -501,7 +502,8 @@ they audited against, and refuse to answer from a stale one
 
 =head1 PURPOSE
 
-Assert that both CVE gates - C<script/cpan-audit-declared-chain> and
+Assert that both CVE gates - the declared-chain gate (C<Local::DeclaredChainAudit>
+under C<t/lib>) and
 C<script/cpan-audit-project> - report the identity of the advisory database
 behind every verdict, and decline to produce a verdict at all once that database
 is older than C<CPAN_AUDIT_FRESH_DAYS>.
@@ -554,7 +556,7 @@ touching either script. CI runs it at the same step as the other audit specs.
 =head1 EXAMPLES
 
 To see the specs fail the way they were written to fail, remove the age check from
-C<script/cpan-audit-declared-chain>: AC-1 through AC-3 then report a gate that
+the declared-chain gate (C<Local::DeclaredChainAudit> under C<t/lib>): AC-1 through AC-3 then report a gate that
 audits, answers, and never says what it read.
 
 =cut

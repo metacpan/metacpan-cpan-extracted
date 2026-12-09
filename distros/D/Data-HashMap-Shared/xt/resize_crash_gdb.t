@@ -46,10 +46,10 @@ my @anchors = map { [ $_->[0], scalar anchor(@$_[1 .. 3]), @$_[4, 5] ] } (
     [ 'mark pass',            $RUN,    $PHASE,                                        0, [10, 50, 90], '>= 2' ],
     [ 'mark done',            $RUN,    qr/rz_phase, SHM_RZ_PLACE,/,                 0, [0] ],
     [ 'move record',          $MOVE,   qr/nodes\[dst\] = nodes\[src\];/,            0, \@loop ],
-    [ 'move commit',          $MOVE,   qr/shm_publish_tag\(h->states, dst, st\);/,  0, \@loop ],
-    [ 'relink',               $SETTLE, qr/h->lru_next\[p\] = dst;/,                 0, \@loop ],
-    [ 'free source',          $SETTLE, qr/h->states\[src\] = SHM_EMPTY;/,           0, \@loop ],
-    [ 'source cleared',       $SETTLE, qr/h->expires_at\[src\] = 0;/,               0, [0, 60] ],
+    [ 'move commit',          $MOVE,   qr/shm_publish_tag\(h->mapping->states, dst, st\);/,  0, \@loop ],
+    [ 'relink',               $SETTLE, qr/h->mapping->lru_next\[p\] = dst;/,                 0, \@loop ],
+    [ 'free source',          $SETTLE, qr/h->mapping->states\[src\] = SHM_EMPTY;/,           0, \@loop ],
+    [ 'source cleared',       $SETTLE, qr/h->mapping->expires_at\[src\] = 0;/,               0, [0, 60] ],
     [ 'park',                 $PLACE,  qr/SHM_FN\(rz_move\)\(h, t, e, SHM_MOVE\);/, 0, [0, 1, 2] ],
     [ 'parked, not placed',   $PLACE,  qr/SHM_FN\(rz_move\)\(h, t, e, SHM_MOVE\);/, 1, [0, 1, 2] ],
     [ 'cursor',               $RUN,    qr/rz_cursor, i \+ 1,/,                      0, [0, 60] ],
@@ -197,7 +197,7 @@ sub gdb_run {
     print $g "set pagination off\nset confirm off\nset breakpoint pending on\n",
              "catch syscall getppid\nrun\ndelete 1\n",
              "break shm_generic.h:$line\n", (!$watch && $p ? "ignore 2 $p\n" : ''), "continue\n";
-    print $g "delete 2\nset \$st = (unsigned char *) h->states\nset \$n = 1 << h->hdr->rz_old_log2\n",
+    print $g "delete 2\nset \$st = (unsigned char *) h->mapping->states\nset \$n = 1 << h->mapping->hdr->rz_old_log2\n",
              "set \$k = \$n * $p / 100\nwhile \$k < \$n && !(\$st[\$k] $watch)\nset \$k = \$k + 1\nend\n",
              "if \$k < \$n\nwatch -l \$st[\$k]\ncontinue\nend\n" if $watch;
     print $g "kill\nquit\n";

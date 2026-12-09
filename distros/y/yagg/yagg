@@ -16,8 +16,10 @@ use Cwd;
 use Getopt::Std;
 use File::Temp;
 use File::Path;
+use File::Basename;
+use File::Copy ();
 
-our $VERSION = '1.4100';
+our $VERSION = '1.4200';
 
 # Make unbuffered
 $| = 1;
@@ -68,7 +70,7 @@ sub report_and_exit;
   {
     if ($opts{'m'})
     {
-      print "==> Finished. You may now run \"$opts{'o'}{'path'}/progs/generate <number>\"";
+      print "==> Finished. You may now run \"$opts{'o'}{'path'}/progs/generate [-n count] <length>\"";
       print " on $opts{'o'}{'host'}" if $opts{'o'}{'scheme'} ne 'file';
       print ".\n";
     }
@@ -182,18 +184,20 @@ sub Check_Help_Or_Usage
 sub usage
 {
 <<EOF;
-usage: $0 [--help|--version] [-X] [-dfm]
+usage: $0 [--help|--version] [-X] [-dfFm]
   [-o <output directory>] [-u <input user code directory>]
   [-C "<compiler flags>"] [-L "<linker flags>"]
-  [-M "<make arguments>"] [-r <length>]
+  [-M "<make arguments>"] [-r <length> [-n <count>]]
   <nonterminal .yg file> [terminal .lg file]
 
 -C Set compiler flags (default is "-Wall -pedantic -O3")
 -d Enable debug output to STDERR
 -f Overwrite existing files in the output directory
+-F Fork before every action, ignoring %pure and unaction blocks
 -L Set linker flags (default is "")
 -m Run "make" in the output directory after code generation
 -M Provide extra arguments to "make"
+-n With -r, stop after generating this many strings
 -o Specify the output directory (default is "output")
 -r Automatically run the generator for the given length (implies -m)
 -u Specify the input user code directory
@@ -215,7 +219,7 @@ sub Get_Options_And_Arguments
   print usage() and exit(0) if grep { /^--help$/ } @ARGV;
   print "$VERSION\n" and exit(0) if grep { /^--version$/ } @ARGV;
 
-  my @valid_options = qw( C d f L m M o r u X );
+  my @valid_options = qw( C d f F L m M n o r u X );
 
   # Initialize all options to zero.
   map { $opts{$_} = 0; } @valid_options;
@@ -225,10 +229,11 @@ sub Get_Options_And_Arguments
   $opts{'C'} = '-Wall -pedantic -O3';
   $opts{'L'} = '';
   $opts{'M'} = '';
+  $opts{'n'} = undef;
   $opts{'r'} = undef;
   $opts{'u'} = undef;
 
-  getopt('CLMuor', \%opts);
+  getopt('CLMnuor', \%opts);
 
   # Make sure no unknown flags were given
   foreach my $option (keys %opts)
@@ -238,6 +243,12 @@ sub Get_Options_And_Arguments
       report_and_exit("Invalid option \"$option\".\n\n" . usage());
     }
   }
+
+  report_and_exit("-n needs a positive number of strings.\n\n" . usage())
+    if defined $opts{'n'} && $opts{'n'} !~ /^[1-9][0-9]*$/;
+
+  report_and_exit("-n only makes sense with -r.\n\n" . usage())
+    if defined $opts{'n'} && !defined $opts{'r'};
 
   report_and_exit("Invalid arguments.\n\n" . usage())
     unless $#ARGV == 0 && $ARGV[0] =~ /\.yg$/i ||
@@ -292,6 +303,7 @@ sub Check_Programs
 
   if ($opts{'o'}{'scheme'} ne 'file')
   {
+    push @needed, 'rsync';
     push @needed, 'ssh' unless defined $ENV{'RSYNC_RSH'};
   }
   elsif ($opts{'m'})
@@ -871,8 +883,8 @@ sub Write_Cpp_Generator_code
   my $grammar_filename = shift;
   my $terminal_filename = shift;
 
-  my $tempdir = File::Temp::tempdir( 'tempdir-XXXXX', CLEANUP => 1,
-    DIR => getcwd);
+  my $tempdir = File::Temp::tempdir( 'yagg-XXXXX', TMPDIR => 1,
+    CLEANUP => 1);
 
   print "Copying generator files...\n";
 
@@ -923,14 +935,208 @@ sub Mirror_Directory
   my $in_dir = shift;
   my $out_dir = shift;
 
-  $in_dir =~ s/ /\\ /g;
-  $out_dir =~ s/ /\\ /g;
-
   my @exclusions;
   @exclusions = @{ shift @_ } if defined $_[0];
 
   my $delete_destination = shift;
   $delete_destination = 0 unless defined $delete_destination;
+
+  if ($out_dir eq $opts{'o'}{'unparsed'} && $opts{'o'}{'scheme'} ne 'file')
+  {
+    Rsync_Directory($in_dir, $out_dir, \@exclusions, $delete_destination);
+
+    # Remove generated files left over from an earlier grammar, so that they
+    # aren't compiled
+    Rsync_Directory("$in_dir/src", "$out_dir/src", \@exclusions, 1)
+      if !$delete_destination && -d "$in_dir/src";
+
+    # We chmod immediately in case the script exits early and File::Find
+    # tries to clean up the temporary directory. If there are read-only
+    # files,
+    Run_Chmod($out_dir);
+
+    return;
+  }
+
+  my $excluded = Exclusion_Regex(@exclusions);
+
+  my %copied = Copy_Tree($in_dir, $out_dir, $excluded);
+
+  # -f: remove everything that isn't part of the generated code. Otherwise
+  # just remove generated files left over from an earlier grammar, so that
+  # they aren't compiled, keeping compiled files for reuse.
+  if ($delete_destination)
+  {
+    Remove_Extra_Files($out_dir, '', \%copied, undef);
+  }
+  elsif ($out_dir eq $opts{'o'}{'unparsed'} && -d "$in_dir/src")
+  {
+    Remove_Extra_Files($out_dir, 'src', \%copied, $excluded);
+  }
+}
+
+# --------------------------------------------------------------------------
+
+sub Exclusion_Regex
+{
+  # Files that are never copied: version control and editor files, and
+  # compiled files. (The same as rsync's --cvs-exclude, more or less.)
+  my @patterns = ( qw( RCS SCCS CVS CVS.adm .svn .git .hg .bzr *~ ), '#*',
+    '.#*', qw( *.old *.bak *.BAK *.orig *.rej *.o *.obj *.a *.so *.exe core
+    .*swp ), @_ );
+
+  my @regexes;
+  foreach my $pattern (@patterns)
+  {
+    my $regex = quotemeta $pattern;
+    $regex =~ s/\\\*/.*/g;
+    $regex =~ s/\\\?/./g;
+    push @regexes, $regex;
+  }
+
+  local $" = '|';
+  return qr/^(?:@regexes)$/;
+}
+
+# --------------------------------------------------------------------------
+
+# Copy the files in $in_dir to $out_dir, leaving files whose contents are
+# already the same untouched, so that make doesn't rebuild them. Returns the
+# relative paths of the files and directories in $in_dir that were copied.
+
+sub Copy_Tree
+{
+  my $in_dir = shift;
+  my $out_dir = shift;
+  my $excluded = shift;
+  my $relative = shift;
+
+  my %copied;
+
+  my $from = defined $relative ? "$in_dir/$relative" : $in_dir;
+  my $to = defined $relative ? "$out_dir/$relative" : $out_dir;
+
+  unless (-d $to)
+  {
+    mkpath($to);
+    -d $to or report_and_exit "Couldn't create directory $to: $!\n";
+  }
+
+  opendir my $dir, $from or report_and_exit "Couldn't read directory $from: $!\n";
+  my @entries = sort grep { $_ ne '.' && $_ ne '..' && $_ !~ $excluded }
+    readdir $dir;
+  closedir $dir;
+
+  foreach my $entry (@entries)
+  {
+    my $path = defined $relative ? "$relative/$entry" : $entry;
+    $copied{$path} = 1;
+
+    if (-d "$from/$entry")
+    {
+      %copied = (%copied, Copy_Tree($in_dir, $out_dir, $excluded, $path));
+      next;
+    }
+
+    Copy_File("$from/$entry", "$to/$entry");
+  }
+
+  return %copied;
+}
+
+# --------------------------------------------------------------------------
+
+sub Copy_File
+{
+  my $from = shift;
+  my $to = shift;
+
+  # The source's permissions, less the umask, and always readable and
+  # writable by the user (the installed templates are read-only)
+  ## no critic (Bitwise ProhibitLeadingZeros)
+  my $mode = ((stat $from)[2] & 07777 & ~umask) | 0600;
+
+  if (-f $to && Same_Contents($from, $to))
+  {
+    chmod $mode, $to if ((stat $to)[2] & 07777) != $mode;
+    return;
+  }
+  ## use critic
+
+  unlink $to if -e $to && !-w $to;
+
+  File::Copy::copy($from, $to)
+    or report_and_exit "Couldn't copy $from to $to: $!\n";
+  chmod $mode, $to;
+}
+
+# --------------------------------------------------------------------------
+
+sub Same_Contents
+{
+  my $file1 = shift;
+  my $file2 = shift;
+
+  return 0 unless (-s $file1 || 0) == (-s $file2 || 0);
+
+  local $/;
+  open my $fh1, '<', $file1 or return 0;
+  open my $fh2, '<', $file2 or return 0;
+  binmode $fh1;
+  binmode $fh2;
+
+  return <$fh1> eq <$fh2>;
+}
+
+# --------------------------------------------------------------------------
+
+# Remove the files and directories under $out_dir/$relative that aren't in
+# %$copied, except those matching $excluded
+
+sub Remove_Extra_Files
+{
+  my $out_dir = shift;
+  my $relative = shift;
+  my $copied = shift;
+  my $excluded = shift;
+
+  my $dir_path = $relative eq '' ? $out_dir : "$out_dir/$relative";
+  return unless -d $dir_path;
+
+  opendir my $dir, $dir_path
+    or report_and_exit "Couldn't read directory $dir_path: $!\n";
+  my @entries = grep { $_ ne '.' && $_ ne '..' } readdir $dir;
+  closedir $dir;
+
+  foreach my $entry (@entries)
+  {
+    next if defined $excluded && $entry =~ $excluded;
+
+    my $path = $relative eq '' ? $entry : "$relative/$entry";
+
+    if (!exists $copied->{$path})
+    {
+      dprint "Removing $out_dir/$path";
+      rmtree("$out_dir/$path");
+    }
+    elsif (-d "$out_dir/$path" && !-l "$out_dir/$path")
+    {
+      Remove_Extra_Files($out_dir, $path, $copied, $excluded);
+    }
+  }
+}
+
+# --------------------------------------------------------------------------
+
+sub Rsync_Directory
+{
+  my $in_dir = shift;
+  my $out_dir = shift;
+  my @exclusions = @{ shift @_ };
+  my $delete_destination = shift;
+
+  $in_dir =~ s/ /\\ /g;
+  $out_dir =~ s/ /\\ /g;
 
   my $exclusions = '';
   map { $exclusions .= " --exclude '$_'" } @exclusions;
@@ -941,10 +1147,6 @@ sub Mirror_Directory
 
   system("$yagg::Config{'programs'}{'rsync'} --checksum --cvs-exclude --recursive$exclusions$deletions $in_dir/. $out_dir") == 0
     or report_and_exit "rsync failed\n";
-
-  # We chmod immediately in case the script exits early and File::Find tries
-  # to clean up the temporary directory. If there are read-only files,
-  Run_Chmod($out_dir);
 }
 
 # --------------------------------------------------------------------------
@@ -956,22 +1158,11 @@ sub Run_Chmod
   my $rsh = $yagg::Config{'programs'}{'ssh'};
   $rsh = $ENV{'RSYNC_RSH'} if defined $ENV{'RSYNC_RSH'};
 
-  if ($directory eq $opts{'o'}{'unparsed'} && $opts{'o'}{'scheme'} ne 'file')
-  {
-    dprint "Remote chmod command:";
-    dprint "  $rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && chmod -R u+rw *'";
+  dprint "Remote chmod command:";
+  dprint "  $rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && chmod -R u+rw *'";
 
-    system("$rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && chmod -R u+rw *'") == 0
-      or report_and_exit "chmod failed\n";
-  }
-  else
-  {
-    my $cwd = getcwd;
-    chdir $directory;
-    system("$yagg::Config{'programs'}{'chmod'} -R u+rw *") == 0
-      or report_and_exit "chmod failed\n";
-    chdir $cwd;
-  }
+  system("$rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && chmod -R u+rw *'") == 0
+    or report_and_exit "chmod failed\n";
 }
 
 # --------------------------------------------------------------------------
@@ -1044,11 +1235,6 @@ sub Update_Makefile_Programs
         length( $symbol_lookup{$symbol} );
     }
   }
-
-  # The makefile is written for GNU find. Adapt it to the local find when
-  # building here. (We can't tell what find a remote host has.)
-  $code = yagg::Config::Adapt_Makefile_For_Find($code)
-    if $opts{'o'}{'scheme'} eq 'file';
 
   Write_File($filename, $code);
 }
@@ -1241,6 +1427,10 @@ sub Generate_Nonterminals
 
   dprint "Generating nonterminals";
 
+  # Each production that forks gets a number, so that the generator can count
+  # its forks
+  my $production_index = 0;
+
   foreach my $nonterminal (@{$grammar->{'NONTERMINALS'}})
   {
     my @productions = ();
@@ -1256,12 +1446,27 @@ sub Generate_Nonterminals
               $rule->[3][1], $rule->[1], $grammar->{'RETURN_TYPES'},
               $grammar->{'TERMINALS'}, $grammar_filename, $terminal_data),
             'action line' => $rule->[3][1],
-            'unaction code' => Generate_Action_Code($nonterminal, $rule->[3][2],
+            'unaction code' => $opts{'F'} ? undef :
+              Generate_Action_Code($nonterminal, $rule->[3][2],
               $rule->[3][1], $rule->[1], $grammar->{'RETURN_TYPES'},
               $grammar->{'TERMINALS'}, $grammar_filename, $terminal_data),
             'unaction line' => $rule->[3][3],
             'length constraint' => shift @length_constraints,
           };
+
+        # An action with side effects needs a way to be undone. Without an
+        # unaction block, the generator forks before running it, unless the
+        # user said with %pure that it changes nothing but $$. -F ignores
+        # both, so that users can check them and measure what they save.
+        if (defined $rule->[3][0] && $rule->[3][0] !~ /^\s*$/ &&
+            ($opts{'F'} || !defined $rule->[3][2] && !$rule->[3][4]))
+        {
+          $productions[-1]{'needs fork'} = 1;
+          $productions[-1]{'production index'} = $production_index++;
+          $productions[-1]{'description'} =
+            Describe_Production($grammar_filename, $rule->[3][1],
+              $nonterminal, $rule->[1]);
+        }
       }
     }
 
@@ -1296,6 +1501,27 @@ sub Generate_Nonterminals
     Write_Nonterminal_Implementation_File($tempdir,$nonterminal,\@productions,
       $grammar,$nonterminal_type,$return_type);
   }
+}
+
+# --------------------------------------------------------------------------
+
+# Describe a production for the generator's fork report, as a C string
+# literal's contents, e.g. grammar.yg:12 (expr: expr "+" term)
+
+sub Describe_Production
+{
+  my $grammar_filename = shift;
+  my $line_number = shift;
+  my $nonterminal = shift;
+  my @rules = @{ shift @_ };
+
+  my $description = basename($grammar_filename) . ":$line_number" .
+    " ($nonterminal: " . join(' ', @rules) . ')';
+
+  $description =~ s/([\\"])/\\$1/g;
+  $description =~ s/[^ -~]/?/g;
+
+  return $description;
 }
 
 # --------------------------------------------------------------------------
@@ -1420,14 +1646,11 @@ sub Escape_Macros
   my $output = FileHandle->new;
   my $error = FileHandle->new;
 
-  eval { open3($input, $output, $error, 
+  my $pid = eval { open3($input, $output, $error,
     "$yagg::Config{'programs'}{'cpp'} -P -C -CC -w -undef$flags") };
 
   report_and_exit "Could not execute " .
     "$yagg::Config{'programs'}{'cpp'}: $@\n" if $@;
-
-  report_and_exit "Could not execute " .
-    "$yagg::Config{'programs'}{'cpp'}\n" if $?;
 
   my $escaped_code = $code;
   $escaped_code =~ s/#/awoeifunawefiwkmed/g;
@@ -1441,6 +1664,15 @@ sub Escape_Macros
 
   my $errors = <$error>;
   close $error;
+
+  # Check how cpp exited only now: $? before this was left over from some
+  # earlier command, which made this fail on macOS
+  waitpid($pid, 0);
+  if ($?)
+  {
+    $errors = '' unless defined $errors;
+    report_and_exit "$yagg::Config{'programs'}{'cpp'} failed:\n$errors";
+  }
 
   $code = $resulting_escaped_code;
   $code =~ s/#.*\n//g;
@@ -1998,6 +2230,11 @@ sub Build_Code
 
     system("$rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && make $opts{'M'} 1>make.stdout'") == 0
       or report_and_exit "Compilation failed\n";
+
+    # A makefile that finds no source files builds nothing and still
+    # succeeds
+    system("$rsh $opts{'o'}{'host'} 'test -x $opts{'o'}{'path'}/progs/generate'") == 0
+      or report_and_exit "make didn't build progs/generate. See make.stdout.\n";
   }
   else
   {
@@ -2019,6 +2256,12 @@ sub Build_Code
     @ENV{keys %make_environment} = values %make_environment;
 
     $status == 0 or report_and_exit "Compilation failed\n";
+
+    # A makefile that finds no source files builds nothing and still
+    # succeeds
+    -x 'progs/generate'
+      or report_and_exit "make didn't build progs/generate. See make.stdout.\n";
+
     chdir $cwd;
   }
 }
@@ -2030,21 +2273,24 @@ sub Run_Generator
   my $rsh = 'ssh';
   $rsh = $ENV{'RSYNC_RSH'} if defined $ENV{'RSYNC_RSH'};
 
-  print "Running \"$opts{'o'}{'path'}/progs/generate $opts{'r'}\"";
+  my $arguments = $opts{'r'};
+  $arguments = "-n $opts{'n'} $arguments" if defined $opts{'n'};
+
+  print "Running \"$opts{'o'}{'path'}/progs/generate $arguments\"";
   print " on $opts{'o'}{'host'}" if $opts{'o'}{'scheme'} ne 'file';
   print "...\n";
 
   if ($opts{'o'}{'scheme'} ne 'file')
   {
     dprint "Remote build command:";
-    dprint "  $rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && ./progs/generate $opts{'r'}'";
+    dprint "  $rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && ./progs/generate $arguments'";
 
-    system("$rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && ./progs/generate $opts{'r'}'") == 0
+    system("$rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && ./progs/generate $arguments'") == 0
       or report_and_exit "Execution failed\n";
   }
   else
   {
-    system("$opts{'o'}{'path'}/progs/generate $opts{'r'}") == 0
+    system("$opts{'o'}{'path'}/progs/generate $arguments") == 0
       or report_and_exit "Generation failed\n";
   }
 }
@@ -2069,9 +2315,11 @@ context-sensitive checks in order to limit the generated strings. The LEX-like
 I<terminal generator> file provides specifications that instruct the
 program how to generate strings for terminals in the grammar.
 
-If the programmer already has a YACC or Bison parser file, he or she only
-needs to add "unaction" blocks to allow the recursive generator to undo the
-side effects of the action blocks. If the programmer already has a LEX or FLEX
+If the programmer already has a YACC or Bison parser file, it can be used
+as is: the generator undoes the side effects of action blocks itself, by
+running them in forked processes. Marking actions that have no side effects
+with C<%pure>, or adding "unaction" blocks that undo the side effects, makes
+the generator faster. If the programmer already has a LEX or FLEX
 lexer input file, he or she only needs to remove extraneous code and replace
 any regular expressions with one of the terminal generator specifications.
 
@@ -2117,10 +2365,19 @@ Output debugging information to STDERR.
 
 =item B<-f>
 
-Delete the contents of the output directory before generating. By default, new
-files overwrite old files if they are different. (Non-generated files that
-exist in the output directory are not removed, so that any compiler
-intermediate files can be reuse.)
+Delete everything in the output directory that yagg didn't generate, such as
+compiled files, so that the generated code is built from scratch. By default,
+generated files overwrite old files only if they are different, and compiled
+files are kept so that make can reuse them. Generated source files left in
+F<src/> from an earlier run, such as those for a nonterminal that the grammar
+no longer has, are always removed, along with what was compiled from them.
+
+=item B<-F>
+
+Fork before every action that has code, ignoring C<%pure> and unaction blocks.
+Use it to check that your C<%pure> marks and unaction blocks are right, since
+the generator should then produce exactly the same strings, only more slowly.
+It also shows how much time they save. See L</Language Grammar File>.
 
 =item B<-L "linker flags">
 
@@ -2140,6 +2397,14 @@ Pass these additional arguments to "make". This is useful if you want to set a
 control what is built on the remote machine. For example, you can send
 "LD=g++" to set g++ as the linker, or send "test" to run the tests.
 
+=item B<-n <count>>
+
+With B<-r>, stop after generating the given number of strings. Use it when
+you only need an example or two of the given length. The generator program
+takes the same option:
+
+  ./output/progs/generate -n 1 40
+
 =item B<-r <length>>
 
 Automatically run the generator program using the specified length. Implies
@@ -2157,9 +2422,8 @@ build will use whatever program paths happen to be in your default path.
 
 =item B<-o directory>
 
-Specify the output directory. This is passed directly to rsync, so you can
-specify a remote directory using any of the formats it supports (assuming your
-remote maching has rsync).
+Specify the output directory. A remote directory, in any of the formats that
+rsync supports, is written with rsync (which the remote machine needs too).
 
   yagg -o userid@example.com:output foo.yg foo.lg
 
@@ -2202,10 +2466,10 @@ L<yagg::Tutorial> for more discussion.
 
 The language grammar file syntax is based on that of YACC.
 B<yagg> should be able to process your F<.y> file unchanged.
-(Please report a bug if it can not.) Then for any actions that have
-side-effects, you will need to add "unaction" blocks to reverse those side
-effects (described in more detail shortly). Otherwise, you should not have to
-make any other changes to the file.
+(Please report a bug if it can not.) To make the generator faster, you can
+then mark actions that have no side effects with C<%pure>, and add "unaction"
+blocks to reverse the side effects of the others (described in more detail
+shortly).
 
 A couple of things must be kept in mind. First, make very sure that your code
 does not contain memory leaks. While you may not notice them for a single
@@ -2213,10 +2477,92 @@ execution of a parser, the generator will run your action code many times, in
 which case memory leaks will accrue. (Valgrind on Linux is a good leak
 checker.)
 
-If your grammar actions have side effects, you B<must> provide an unaction
-block that will reverse the side effects. This is because the generator needs
-to be able to backtrack in its search, and can't figure out how to undo your
-changes automatically. An example rule with an unaction block follows:
+The generator backtracks in its search, so it needs to undo the effects of
+an action block after running it. Changes to C<$$> are handled automatically.
+For anything else, such as changes to global variables, there are three
+choices for each production:
+
+=over
+
+=item *
+
+Do nothing. Before running the action, the generator forks. The child process
+runs the action and carries on generating strings. When the generator needs
+to undo the action, the child process exits, and the parent carries on with
+its memory as it was before the action ran. This always works, but forking
+costs much more than running a typical action. Output printed by the child
+process is kept, but anything it changes in memory is lost when it exits.
+That includes changes made by your own code, such as a string counter in a
+custom F<generate.cc>. (The default F<generate.cc> counts strings for B<-n>
+with C<Checkpoint::Count_String()>, which keeps the count in memory shared by
+all the processes.) (Only one process runs at a time; the others wait.
+There is one waiting process for each action in effect for the current
+string.)
+
+=item *
+
+Mark the production C<%pure> if its action changes nothing but C<$$>, so that
+the generator runs the action without forking. Put C<%pure> after the action
+block (or anywhere in the rule, like C<%prec>):
+
+  expression : expression "+" term { $$ = $1 + $3; } %pure ;
+
+Be careful: if a C<%pure> action does have side effects, nothing undoes them,
+and the generator will quietly produce the wrong strings.
+
+=item *
+
+Provide an unaction block that reverses the side effects, as described below.
+The generator then runs both blocks without forking.
+
+=back
+
+When forking took more than 10% of the run time, and more than a second, the
+generator reports at exit how long forking took and which productions forked
+most, so that you know which ones to mark C<%pure> or give unaction blocks.
+Set the environment variable YAGG_FORK_REPORT to 1 to always see the report,
+or to 0 to never see it. The report is also printed if you interrupt the
+generator with Ctrl-C.
+
+To check your C<%pure> marks and unaction blocks, run B<yagg> with B<-F>,
+which ignores them, and compare the strings with those of a normal run. They
+should be the same. Comparing the run times shows what the marks and blocks
+save. For example, here is the fault tree example in F<examples/fault_trees>,
+generating the 68 fault trees of length 15 with B<-F> on Linux (about 0.4 ms
+for each fork):
+
+  yagg generator: forking for action blocks took about 85% of the run time (75.59 s of 89.33 s, 201962 forks, at most 21 at once).
+  yagg generator: productions that forked most:
+    fault_tree.yg:304 (identifier_nonterminal: IDENTIFIER): 53220 forks (0 failed), about 20% of the run time
+    fault_tree.yg:394 (identifier_list: identifier_list identifier_nonterminal): 38675 forks (15088 failed), about 15% of the run time
+    fault_tree.yg:132 (eof: END_OF_FILE): 22004 forks (21936 failed), about 10% of the run time
+    fault_tree.yg:169 (node_list: node): 21495 forks (0 failed), about 10% of the run time
+    fault_tree.yg:201 (gate: identifier_nonterminal gate_type_and_parameter_specifier identifier_list SEMICOLON): 21900 forks (4572 failed), about 9% of the run time
+  yagg generator: to avoid forking, mark a production %pure if its action only changes $$, or give it an unaction block.
+
+=over
+
+=item *
+
+With nothing optimized (B<-F>), the run takes about 90 seconds.
+
+=item *
+
+Optimizing just the five productions in the report takes it to about 16
+seconds: the first four only change C<$$> and get C<%pure>, and the gate
+production gets an unaction block. The new report then names the next
+productions to look at.
+
+=item *
+
+With every action that only changes C<$$> marked C<%pure>, and unaction
+blocks for the eight productions that change the fault tree or global
+variables, nothing forks and the run takes 0.14 seconds, over 600 times
+faster.
+
+=back
+
+An example rule with an unaction block follows:
 
   // nonterminal and rule_1 have a return type of string*
   nonterminal : rule_1 "constant string"
@@ -2371,6 +2717,15 @@ It's very recursive, so we can use memoization or other techniques to speed
 things up. There's probably plenty of opportunity to make the generated C++
 code faster. I'm hoping someone with optimization experience can help out.
 
+=item Precedence and associativity are ignored
+
+yagg ignores C<%left>, C<%right>, C<%nonassoc> and C<%prec>. Bison uses them
+to choose one parse of an ambiguous grammar, such as C<exp : exp "+" exp |
+exp "*" exp | NUMBER ;>, but yagg generates every parse. So for such a grammar
+it generates the same string more than once, and strings that a parser
+generated by Bison from the same grammar rejects, such as C<a == b == c> when
+C<==> is C<%nonassoc>.
+
 =item C<%{ ... %}> and code block parsing is error-prone
 
 Instead of doing real parsing of the user-provided C/C++ code, I try to parse
@@ -2391,8 +2746,9 @@ L<https://github.com/coppit/yagg/issues>.
 =head1 ENVIRONMENT
 
 yagg finds the external programs it uses (GNU make, a C++ compiler, cpp,
-rsync and some standard Unix tools) in the PATH when it starts, and stops
-with a message if one that the run needs is missing. To use a particular
+some standard Unix tools, and rsync for a remote output directory) in the
+PATH when it starts, and stops with a message if one that the run needs is
+missing. To use a particular
 program, set YAGG_<NAME> to its path, for example YAGG_MAKE, YAGG_CXX,
 YAGG_CPP, YAGG_FIND or YAGG_RSYNC. An empty value marks the program as
 unavailable.

@@ -13,7 +13,7 @@ BEGIN {
     }
 }
 
-our $VERSION = '0.17';
+our $VERSION = '0.18';
 
 # =========================================================================
 # CONSTRUCTOR (optional — subclasses may use, extend via SUPER::new, or
@@ -119,8 +119,8 @@ sub _true_header {
     my ($self, $name) = @_;
     my $value = $self->_request_header($name);
     return 0 unless defined $value;
-    $value =~ s/^\s+|\s+$//g;
-    return lc($value) eq 'true' ? 1 : 0;
+    # Match the whole value without repeatedly searching for trailing space.
+    return $value =~ /\A\s*+true\s*+\z/i ? 1 : 0;
 }
 
 sub _response_header {
@@ -572,7 +572,7 @@ L<Uniform::HTMX::Mojolicious>
 
 =head1 AUTHOR
 
-Joshua S. Day E<lt>HAX@cpan.orgE<gt>
+Joshua S. Day E<lt>haxmeister@hotmail.comE<gt>
 
 =head1 LICENSE AND COPYRIGHT
 

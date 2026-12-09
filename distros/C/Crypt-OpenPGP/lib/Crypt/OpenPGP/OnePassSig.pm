@@ -2,7 +2,7 @@ package Crypt::OpenPGP::OnePassSig;
 use strict;
 use warnings;
 
-our $VERSION = '1.22'; # VERSION
+our $VERSION = '1.23'; # VERSION
 
 sub new { bless { }, $_[0] }
 

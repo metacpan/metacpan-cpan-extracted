@@ -357,7 +357,7 @@ my @expected_dnf_bootstrap_steps = _expected_dnf_bootstrap_steps(
         \@log_lines,
         [
             @expected_dnf_bootstrap_steps,
-            'perl -e exit(($] >= 5.038) ? 0 : 1)',
+            'perl -e exit(($] >= 5.040005) ? 0 : 1)',
             "cpanm --no-wget --notest --local-lib-contained $home/perl5 local::lib App::cpanminus File::ShareDir::Install",
             "perl -I $home/perl5/lib/perl5 -Mlocal::lib",
             "cpanm --no-wget --notest $target",
@@ -415,7 +415,7 @@ my @expected_dnf_bootstrap_steps = _expected_dnf_bootstrap_steps(
         \@log_lines,
         [
             @expected_apk_bootstrap_steps,
-            'perl -e exit(($] >= 5.038) ? 0 : 1)',
+            'perl -e exit(($] >= 5.040005) ? 0 : 1)',
             "cpanm --no-wget --notest --local-lib-contained $home/perl5 local::lib App::cpanminus File::ShareDir::Install",
             "perl -I $home/perl5/lib/perl5 -Mlocal::lib",
             "cpanm --no-wget --notest $target",
@@ -508,7 +508,7 @@ BASHRC
         \@log_lines,
         [
             @expected_apt_bootstrap_steps,
-            'perl -e exit(($] >= 5.038) ? 0 : 1)',
+            'perl -e exit(($] >= 5.040005) ? 0 : 1)',
             "cpanm --no-wget --notest --local-lib-contained $home/perl5 local::lib App::cpanminus File::ShareDir::Install",
             "perl -I $home/perl5/lib/perl5 -Mlocal::lib",
             "cpanm --no-wget --notest $target",
@@ -784,7 +784,7 @@ SH
                 packages             => \@apt_packages,
                 nodejs_provides_npm => 1,
             ),
-            'perl -e exit(($] >= 5.038) ? 0 : 1)',
+            'perl -e exit(($] >= 5.040005) ? 0 : 1)',
             "cpanm --no-wget --notest --local-lib-contained $home/perl5 local::lib App::cpanminus File::ShareDir::Install",
             "perl -I $home/perl5/lib/perl5 -Mlocal::lib",
             'cpanm --no-wget --notest .',
@@ -825,7 +825,7 @@ SH
         [
             'brew install ' . join( ' ', @brew_packages ),
             'brew --prefix perl',
-            'perl -e exit(($] >= 5.038) ? 0 : 1)',
+            'perl -e exit(($] >= 5.040005) ? 0 : 1)',
             'brew --prefix openssl@3',
             "cpanm --no-wget --notest --local-lib-contained $home/perl5 local::lib App::cpanminus File::ShareDir::Install",
             "perl -I $home/perl5/lib/perl5 -Mlocal::lib",
@@ -882,7 +882,7 @@ SH
             '/bin/bash -c ' . File::Spec->catfile( $bootstrap_tmpdir, 'developer-dashboard-homebrew-install.sh' ),
             'brew install ' . join( ' ', @brew_packages ),
             'brew --prefix perl',
-            'perl -e exit(($] >= 5.038) ? 0 : 1)',
+            'perl -e exit(($] >= 5.040005) ? 0 : 1)',
             'brew --prefix openssl@3',
             "cpanm --no-wget --notest --local-lib-contained $home/perl5 local::lib App::cpanminus File::ShareDir::Install",
             "perl -I $home/perl5/lib/perl5 -Mlocal::lib",
@@ -1011,7 +1011,7 @@ SH
         \@log_lines,
         [
             @expected_apt_bootstrap_steps,
-            'perl -e exit(($] >= 5.038) ? 0 : 1)',
+            'perl -e exit(($] >= 5.040005) ? 0 : 1)',
             "cpanm --no-wget --notest --local-lib-contained $home/perl5 local::lib App::cpanminus File::ShareDir::Install",
             "perl -I $home/perl5/lib/perl5 -Mlocal::lib",
             "git clone --depth 1 --branch master $default_bootstrap_repository $checkout",
@@ -1068,7 +1068,7 @@ SH
         \@log_lines,
         [
             @expected_apt_bootstrap_steps,
-            'perl -e exit(($] >= 5.038) ? 0 : 1)',
+            'perl -e exit(($] >= 5.040005) ? 0 : 1)',
             'perl -MConfig -e print $Config{archname}',
             'perlbrew init',
             'perlbrew list',
@@ -1156,7 +1156,7 @@ SH
         \@log_lines,
         [
             _expected_apk_bootstrap_steps( packages => \@apk_packages ),
-            'perl -e exit(($] >= 5.038) ? 0 : 1)',
+            'perl -e exit(($] >= 5.040005) ? 0 : 1)',
             'perl -MConfig -e print $Config{archname}',
             "curl -fsSL $perlbrew_app_dist_url -o $home/perl5/bootstrap-cache/$perlbrew_app_dist_basename",
             "cpanm --no-wget --notest --local-lib-contained $home/perl5 $home/perl5/bootstrap-cache/$perlbrew_app_dist_basename",
@@ -1266,9 +1266,9 @@ my $jenkins_install_prefix = 'cpanm --no-wget --notest --mirror https://cpan.met
 
     my @log_lines = _log_lines($log);
     is(
-        scalar( grep { $_ eq 'perlbrew install perl-5.38.2 --notest -j 6' } @log_lines ),
+        scalar( grep { $_ eq 'perlbrew install perl-5.40.5 --notest -j 6' } @log_lines ),
         1,
-        'install.sh --jenkins asks perlbrew for perl-5.38.2 with -j from the CPU count',
+        'install.sh --jenkins asks perlbrew for perl-5.40.5 with -j from the CPU count',
     );
     ok(
         scalar( grep { m{\Acurl -fsSL https://install\.perlbrew\.pl -o \S+/jenkins-perlbrew-install\.sh\z} } @log_lines )
@@ -1276,8 +1276,8 @@ my $jenkins_install_prefix = 'cpanm --no-wget --notest --mirror https://cpan.met
         'install.sh --jenkins installs its own perlbrew from the installer even when a perlbrew is already on PATH',
     );
     ok(
-        scalar( grep { $_ eq 'perl -e exit($] == 5.038002 ? 0 : 1)' } @log_lines ),
-        'install.sh --jenkins asks the built Perl whether it is exactly 5.38.2',
+        scalar( grep { $_ eq 'perl -e exit($] == 5.040005 ? 0 : 1)' } @log_lines ),
+        'install.sh --jenkins asks the built Perl whether it is exactly 5.40.5',
     );
     ok(
         scalar( grep { m{\Acurl -fsSL https://cpanmin\.us -o \S+/jenkins-cpanm-bootstrap\.pl\z} } @log_lines ),
@@ -1394,9 +1394,9 @@ my $jenkins_install_prefix = 'cpanm --no-wget --notest --mirror https://cpan.met
         'install.sh --jenkins downloads the perlbrew installer to a file and runs it when perlbrew is missing',
     );
     is(
-        scalar( grep { $_ eq 'perlbrew install perl-5.38.2 --notest -j 6' } @log_lines ),
+        scalar( grep { $_ eq 'perlbrew install perl-5.40.5 --notest -j 6' } @log_lines ),
         1,
-        'install.sh --jenkins builds perl-5.38.2 with the perlbrew it installed under the home directory, with -j from the CPU count',
+        'install.sh --jenkins builds perl-5.40.5 with the perlbrew it installed under the home directory, with -j from the CPU count',
     );
     ok(
         scalar( grep { $_ eq 'brew --prefix openssl@3' } @log_lines ),
@@ -1439,17 +1439,17 @@ my $jenkins_install_prefix = 'cpanm --no-wget --notest --mirror https://cpan.met
       or diag $stdout . $stderr;
     like( $stdout, qr/^install\.sh --jenkins: DONE\. /m, 'install.sh --jenkins ends with one clear DONE line when TMPDIR holds a space' );
     ok(
-        scalar( grep { $_ eq 'perlbrew install perl-5.38.2 --notest -j 6' } _log_lines($log) ),
+        scalar( grep { $_ eq 'perlbrew install perl-5.40.5 --notest -j 6' } _log_lines($log) ),
         'install.sh --jenkins runs the whole route through a TMPDIR that holds a space',
     );
 }
 
 for my $case (
     {
-        label    => 'a built Perl that is not 5.38.2',
+        label    => 'a built Perl that is not 5.40.5',
         platform => 'debian',
         extra    => [ FAKE_JENKINS_PERL_WRONG => '1', DD_INSTALL_DEBIAN_VERSION_ID => '13' ],
-        stderr   => qr/is not Perl 5\.38\.2; refusing to go on/,
+        stderr   => qr/is not Perl 5\.40\.5; refusing to go on/,
         installs => 0,
     },
     {
@@ -2441,7 +2441,7 @@ SH
         File::Spec->catfile( $fake_bin, 'perl' ),
         <<"SH",
 #!/bin/sh
-if [ "\$1" = "-e" ] && [ "\$2" = "exit((\$] >= 5.038) ? 0 : 1)" ]; then
+if [ "\$1" = "-e" ] && [ "\$2" = "exit((\$] >= 5.040005) ? 0 : 1)" ]; then
 printf '%s\\n' "perl \$*" >> "$log"
 if [ "\${FAKE_PERL_MEETS_MIN:-1}" = "1" ]; then
 exit 0
@@ -2688,7 +2688,7 @@ case "$last" in
       exit 1
     fi
     name=$(basename "$last" .tar.gz)
-    meta="$(dirname "$0")/../lib/site_perl/5.38.2/fake-arch/.meta/$name"
+    meta="$(dirname "$0")/../lib/site_perl/5.40.5/fake-arch/.meta/$name"
     mkdir -p "$meta"
     # No trailing newline, exactly as the real cpanm writes install.json
     # (its save_meta prints the JSON with no newline): the final check
@@ -2703,7 +2703,7 @@ SH
 #!/bin/sh
 printf '%s\n' "perl $*" >> "__LOG__"
 case "$*" in
-  *"5.038002"*)
+  *"5.040005"*)
     if [ "${FAKE_JENKINS_PERL_WRONG:-0}" = "1" ]; then
       exit 1
     fi
@@ -2927,7 +2927,7 @@ shell rc file receives exactly one bootstrap line.
 It also checks the installer's arguments: an unknown argument is refused
 with a usage line before any tool is called or any shell rc file is written.
 C<--jenkins> takes its own route, the Jenkins test-node setup: with fake tools
-it checks that Perl 5.38.2 is always built, that the pinned list is installed
+it checks that Perl 5.40.5 is always built, that the pinned list is installed
 in list order, that the compiled distributions run their own tests, that the
 macOS-only settings step runs only on macOS, that a wrong Perl, a failed
 build or an unsupported platform stops with one FAILED line, that a second

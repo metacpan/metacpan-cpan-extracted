@@ -22,7 +22,7 @@
 
 /* Runs a close deferred by a DESTROY that arrived while a lock was held. */
 static void shm_guard_leave(ShmHandle *h) {
-    if (--h->lock_depth == 0 && h->pending_close) shm_close_map_now(h);
+    if (--h->ctx.lock_depth == 0 && h->ctx.pending_close) shm_close_map_now(h);
 }
 
 static void shm_rdunlock_cleanup(pTHX_ void *ptr) {
@@ -33,7 +33,7 @@ static void shm_rdunlock_cleanup(pTHX_ void *ptr) {
 
 #define RDLOCK_GUARD(handle) \
     shm_rwlock_rdlock(handle); \
-    (handle)->lock_depth++; \
+    (handle)->ctx.lock_depth++; \
     SAVEDESTRUCTOR_X(shm_rdunlock_cleanup, (void*)(handle))
 
 /* ---- The wrlock + seqlock write section of a batch write ----
@@ -43,10 +43,10 @@ static void shm_rdunlock_cleanup(pTHX_ void *ptr) {
  * croak out. */
 #define WRSEQ_BEGIN(handle) \
     shm_rwlock_wrlock(handle); \
-    shm_seqlock_write_begin(&(handle)->hdr->seq)
+    shm_seqlock_write_begin(&(handle)->mapping->hdr->seq)
 
 #define WRSEQ_END(handle) \
-    shm_seqlock_write_end(&(handle)->hdr->seq); \
+    shm_seqlock_write_end(&(handle)->mapping->hdr->seq); \
     shm_rwlock_wrunlock(handle)
 
 /* free(), not Safefree: the buffer comes from shm_grow_buf's realloc(). */
@@ -196,10 +196,10 @@ static void shm_stack_copies_to_svs(pTHX_ SV **slot, SSize_t n, int fields, int 
         ENTER; \
         for (uint32_t si = 0; si < ns; si++) { \
             ShmHandle *sh = h->shard_handles ? h->shard_handles[si] : h; \
-            ShmHeader *hdr = sh->hdr; \
-            node_type *nodes = (node_type *)sh->nodes; \
+            ShmHeader *hdr = sh->mapping->hdr; \
+            node_type *nodes = (node_type *)sh->mapping->nodes; \
             RDLOCK_GUARD(sh); \
-            uint32_t now = sh->expires_at ? shm_now() : 0, left = hdr->size; \
+            uint32_t now = sh->mapping->expires_at ? shm_now() : 0, left = hdr->size; \
             const int pack = (str_fields) && left >= SHM_LIST_PACK_MIN; \
             EXTEND(SP, (SSize_t)left * (fields)); \
             if (pack) { \
@@ -207,7 +207,7 @@ static void shm_stack_copies_to_svs(pTHX_ SV **slot, SSize_t n, int fields, int 
                 SvGROW(strs, used + (STRLEN)left * 16 + 16); \
             } \
             for (uint32_t i = 0; i < hdr->table_cap && left; i++) { \
-                if (SHM_IS_LIVE(sh->states[i]) && !SHM_IS_EXPIRED(sh, i, now)) { \
+                if (SHM_IS_LIVE(sh->mapping->states[i]) && !SHM_IS_EXPIRED(sh, i, now)) { \
                     copy; \
                     n++; left--; \
                 } \
@@ -223,7 +223,7 @@ static void shm_stack_copies_to_svs(pTHX_ SV **slot, SSize_t n, int fields, int 
     STMT_START { \
         char _ib[SHM_INLINE_MAX]; uint32_t _l; \
         const int _utf8 = SHM_UNPACK_UTF8(nodes[i].len); \
-        const char *_p = shm_str_ptr(nodes[i].off, nodes[i].len, sh->arena, sh->hdr->arena_cap, _ib, &_l); \
+        const char *_p = shm_str_ptr(nodes[i].off, nodes[i].len, sh->mapping->arena, sh->mapping->hdr->arena_cap, _ib, &_l); \
         if (pack) { \
             used = shm_pack_key(aTHX_ strs, used, _p, _l, _utf8); \
             *++SP = NULL; \
@@ -250,7 +250,7 @@ static mode_t shm_file_mode(pTHX_ UV mode, const char *classname) {
  * croaks, so `sv` must own the handle: SAVEFREESV frees it then, and the
  * reference taken after the warning cancels the free otherwise. */
 #define CK_MAX_SIZE(map, classname, sv) \
-    do { ShmHeader *_mh = (map)->shard_handles ? (map)->shard_handles[0]->hdr : (map)->hdr; \
+    do { ShmHeader *_mh = (map)->shard_handles ? (map)->shard_handles[0]->mapping->hdr : (map)->mapping->hdr; \
          if (_mh->max_size >= _mh->max_table_cap) { \
             SAVEFREESV(sv); \
             Perl_ck_warner(aTHX_ packWARN(WARN_MISC), \
@@ -324,7 +324,7 @@ static int shm_isa(pTHX_ SV *sv, const char *classname) {
 
 #define REQUIRE_TTL(h) \
     { ShmHandle *_th = (h)->shard_handles ? (h)->shard_handles[0] : (h); \
-      if (!_th->expires_at) croak("%s: operation requires a TTL-enabled map (pass ttl > 0 to constructor)", shm_class); }
+      if (!_th->mapping->expires_at) croak("%s: operation requires a TTL-enabled map (pass ttl > 0 to constructor)", shm_class); }
 
 #define EXTRACT_CURSOR(classname, sv) \
     if (!shm_isa(aTHX_ sv, classname)) \

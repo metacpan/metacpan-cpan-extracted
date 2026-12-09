@@ -26,6 +26,7 @@ lib/App/Greple/md/widen.pm
 lib/App/mdee.pm
 minil.toml
 script/mdee
+share/theme/clean.sh
 share/theme/doubleline.sh
 share/theme/fatchap.sh
 share/theme/hashed.sh
@@ -60,6 +61,8 @@ t/22_mermaid_mmdc.t
 t/23_mermaid_mermaidx.t
 t/24_definition.t
 t/25_keep_heading.t
+t/26_omit.t
+t/27_nup_settings.t
 t/Util.pm
 t/demo.md
 t/table_br.md

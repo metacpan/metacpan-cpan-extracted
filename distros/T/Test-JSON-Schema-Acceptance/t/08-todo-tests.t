@@ -13,10 +13,7 @@ no if "$]" >= 5.033006, feature => 'bareword_filehandles';
 no if "$]" >= 5.041009, feature => 'smartmatch';
 
 use Test2::API 'intercept';
-use Test2::V0 qw(!bag !bool), -no_pragmas => 1;
-use if $ENV{AUTHOR_TESTING}, 'Test2::Warnings';
 use Test::JSON::Schema::Acceptance;
-use Test::File::ShareDir -share => { -dist => { 'Test-JSON-Schema-Acceptance' => 'share' } };
 
 use lib 't/lib';
 use SchemaParser;
@@ -33,36 +30,36 @@ foreach my $test (
   # match tests in this file
   { todo_count => 9, todo_tests => [ { file => 'foo.json' } ],
     results => [
-      { file => str('bar.json'), pass => 0, todo_fail => 0, fail => 9 },
-      { file => str('baz.json'), pass => 3, todo_fail => 0, fail => 0 },
-      { file => str('foo.json'), pass => 9, todo_fail => 0, fail => 0 },
+      { file => str('bar.json'), incompatible => 0, pass => 0, todo_fail => 0, fail => 9 },
+      { file => str('baz.json'), incompatible => 0, pass => 3, todo_fail => 0, fail => 0 },
+      { file => str('foo.json'), incompatible => 0, pass => 9, todo_fail => 0, fail => 0 },
     ],
   },
 
   # match tests in these files
   { todo_count => 9+3, todo_tests => [ { file => [ 'foo.json', 'baz.json' ] } ],
     results => [
-      { file => str('bar.json'), pass => 0, todo_fail => 0, fail => 9 },
-      { file => str('baz.json'), pass => 3, todo_fail => 0, fail => 0 },
-      { file => str('foo.json'), pass => 9, todo_fail => 0, fail => 0 },
+      { file => str('bar.json'), incompatible => 0, pass => 0, todo_fail => 0, fail => 9 },
+      { file => str('baz.json'), incompatible => 0, pass => 3, todo_fail => 0, fail => 0 },
+      { file => str('foo.json'), incompatible => 0, pass => 9, todo_fail => 0, fail => 0 },
     ],
   },
 
   # match tests in any file, with this group description
   { todo_count => 3+3, todo_tests => [ { group_description => 'false schema' } ],
     results => [
-      { file => str('bar.json'), pass => 0, todo_fail => 3, fail => 6 },
-      { file => str('baz.json'), pass => 3, todo_fail => 0, fail => 0 },
-      { file => str('foo.json'), pass => 9, todo_fail => 0, fail => 0 },
+      { file => str('bar.json'), incompatible => 0, pass => 0, todo_fail => 3, fail => 6 },
+      { file => str('baz.json'), incompatible => 0, pass => 3, todo_fail => 0, fail => 0 },
+      { file => str('foo.json'), incompatible => 0, pass => 9, todo_fail => 0, fail => 0 },
     ],
   },
 
   # match tests in this file with this group description
   { todo_count => 3, todo_tests => [ { file => 'foo.json', group_description => 'false schema' } ],
     results => [
-      { file => str('bar.json'), pass => 0, todo_fail => 0, fail => 9 },
-      { file => str('baz.json'), pass => 3, todo_fail => 0, fail => 0 },
-      { file => str('foo.json'), pass => 9, todo_fail => 0, fail => 0 },
+      { file => str('bar.json'), incompatible => 0, pass => 0, todo_fail => 0, fail => 9 },
+      { file => str('baz.json'), incompatible => 0, pass => 3, todo_fail => 0, fail => 0 },
+      { file => str('foo.json'), incompatible => 0, pass => 9, todo_fail => 0, fail => 0 },
     ],
   },
 
@@ -71,9 +68,9 @@ foreach my $test (
     todo_count => 3+3,
     todo_tests => [ { file => 'foo.json', group_description => [ 'true schema', 'false schema' ] } ],
     results => [
-      { file => str('bar.json'), pass => 0, todo_fail => 0, fail => 9 },
-      { file => str('baz.json'), pass => 3, todo_fail => 0, fail => 0 },
-      { file => str('foo.json'), pass => 9, todo_fail => 0, fail => 0 },
+      { file => str('bar.json'), incompatible => 0, pass => 0, todo_fail => 0, fail => 9 },
+      { file => str('baz.json'), incompatible => 0, pass => 3, todo_fail => 0, fail => 0 },
+      { file => str('foo.json'), incompatible => 0, pass => 9, todo_fail => 0, fail => 0 },
     ],
   },
 
@@ -84,9 +81,9 @@ foreach my $test (
       test_description => 'boolean false',
     } ],
     results => [
-      { file => str('bar.json'), pass => 0, todo_fail => 0, fail => 9 },
-      { file => str('baz.json'), pass => 3, todo_fail => 0, fail => 0 },
-      { file => str('foo.json'), pass => 9, todo_fail => 0, fail => 0 },
+      { file => str('bar.json'), incompatible => 0, pass => 0, todo_fail => 0, fail => 9 },
+      { file => str('baz.json'), incompatible => 0, pass => 3, todo_fail => 0, fail => 0 },
+      { file => str('foo.json'), incompatible => 0, pass => 9, todo_fail => 0, fail => 0 },
     ],
   },
 
@@ -97,9 +94,9 @@ foreach my $test (
       test_description => [ 'boolean true', 'boolean false' ],
     } ],
     results => [
-      { file => str('bar.json'), pass => 0, todo_fail => 2, fail => 7 },
-      { file => str('baz.json'), pass => 3, todo_fail => 0, fail => 0 },
-      { file => str('foo.json'), pass => 9, todo_fail => 0, fail => 0 },
+      { file => str('bar.json'), incompatible => 0, pass => 0, todo_fail => 2, fail => 7 },
+      { file => str('baz.json'), incompatible => 0, pass => 3, todo_fail => 0, fail => 0 },
+      { file => str('foo.json'), incompatible => 0, pass => 9, todo_fail => 0, fail => 0 },
     ],
   },
 
@@ -109,27 +106,27 @@ foreach my $test (
       test_description => [ 'boolean true' ],
     } ],
     results => [
-      { file => str('bar.json'), pass => 0, todo_fail => 1, fail => 8 },
-      { file => str('baz.json'), pass => 3, todo_fail => 0, fail => 0 },
-      { file => str('foo.json'), pass => 9, todo_fail => 0, fail => 0 },
+      { file => str('bar.json'), incompatible => 0, pass => 0, todo_fail => 1, fail => 8 },
+      { file => str('baz.json'), incompatible => 0, pass => 3, todo_fail => 0, fail => 0 },
+      { file => str('foo.json'), incompatible => 0, pass => 9, todo_fail => 0, fail => 0 },
     ],
   },
 
   # match tests in any file with any group description with this test description
   { todo_count => 3+3+1, todo_tests => [ { test_description => [ 'boolean true' ] } ],
     results => [
-      { file => str('bar.json'), pass => 0, todo_fail => 3, fail => 6 },
-      { file => str('baz.json'), pass => 3, todo_fail => 0, fail => 0 },
-      { file => str('foo.json'), pass => 9, todo_fail => 0, fail => 0 },
+      { file => str('bar.json'), incompatible => 0, pass => 0, todo_fail => 3, fail => 6 },
+      { file => str('baz.json'), incompatible => 0, pass => 3, todo_fail => 0, fail => 0 },
+      { file => str('foo.json'), incompatible => 0, pass => 9, todo_fail => 0, fail => 0 },
     ],
   },
 
   # match tests with multiple specifications at once
   { todo_count => 9+3, todo_tests => [ { file => 'foo.json' }, { group_description => 'true schema' } ],
     results => [
-      { file => str('bar.json'), pass => 0, todo_fail => 3, fail => 6 },
-      { file => str('baz.json'), pass => 3, todo_fail => 0, fail => 0 },
-      { file => str('foo.json'), pass => 9, todo_fail => 0, fail => 0 },
+      { file => str('bar.json'), incompatible => 0, pass => 0, todo_fail => 3, fail => 6 },
+      { file => str('baz.json'), incompatible => 0, pass => 3, todo_fail => 0, fail => 0 },
+      { file => str('foo.json'), incompatible => 0, pass => 9, todo_fail => 0, fail => 0 },
     ],
   },
 ) {

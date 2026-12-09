@@ -12,7 +12,7 @@ Version 1.02
 
 If you discover a potential security vulnerability, please report it privately:
 
-* **Email Contact:** Joshua S. Day `<HAX@cpan.org>`[cite: 6, 7]
+* **Email Contact:** Joshua S. Day `<haxmeister@hotmail.com>`[cite: 6, 7]
 * **GitHub Repository:** [haxmeister/perl-Uniform-HTMX-PAGI](https://github.com/haxmeister/perl-Uniform-HTMX-PAGI)[cite: 7]
 
 Please include:

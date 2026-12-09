@@ -10,14 +10,17 @@ CPANSA-Plack-2026-7381
 # call that changes File::Temp's safe_level before this advisory is excluded.
 CPANSA-File-Temp-2011-4116
 
-# CPANSA-Dancer2-2026-13577 (CVE-2026-13577) has no fixed Dancer2 release: the
-# advisory's affected range is ">0" and its fixed range is empty, so there is
-# nothing to floor to. The weakness is Dancer2::Core::Role::SessionFactory
-# falling back to a rand-derived session id when its CSPRNG modules are absent.
-# This project never uses Dancer2's session factory - it has its own file-backed
-# store - and script/cpan-audit-project rejects any production use of a Dancer2
-# session before this advisory is excluded. Reviewed 2026-08-08 under DD-451;
-# revisit if a fixed Dancer2 ships or the app ever adopts Dancer2 sessions.
+# CPANSA-Dancer2-2026-13577 (CVE-2026-13577): a fixed Dancer2 has since
+# shipped and the position is covered since 2.2.0; the project floor stands at
+# 2.3.0 (2.2.1 carried the YAML serializer security fix, and 2.3.0 adds the
+# JSON serializer leak fix), so this exclusion no longer rests on there being
+# nothing to floor to. It rests on non-applicability: the weakness is
+# Dancer2::Core::Role::SessionFactory falling back to a rand-derived session
+# id when its CSPRNG modules are absent, and this project never uses Dancer2's
+# session factory - it has its own file-backed store - and
+# script/cpan-audit-project rejects any production use of a Dancer2 session
+# before this advisory is excluded. Reviewed 2026-08-08 under DD-451; wording
+# corrected 2026-12-07; revisit if the app ever adopts Dancer2 sessions.
 CPANSA-Dancer2-2026-13577
 
 # CPANSA-String-Compare-ConstantTime-2024-13939 (CVE-2024-13939) has no fixed

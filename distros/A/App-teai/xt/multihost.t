@@ -237,8 +237,8 @@ is_deeply rows($out, qw(seq from to kind re body)), [[$reply, $b, $a, 'reply', $
     'A reads the reply from B by its original sequence';
 
 my @shared = map { start_teai($_, $b, 'mcp') } qw(A B);
-ok eventually(sub { teai('A', $a, 'who', '--project', 'P') =~ /^\Q$b\E .*\blive=mcp host=A,B /m }),
-    'who reports the same live session on hosts A and B';
+ok eventually(sub { teai('A', $a, 'who', '--project', 'P') =~ /^\Q$b\E .*\blive=mcp\(2\) host=A,B /m }),
+    'who reports the same live session on hosts A and B, counting both servers';
 $out = teai('A', $a, 'send', 'live:P', 'one live copy');
 like $out, qr/\A[1-9]\d* \Q$b\E\n\z/, 'send live:P reports a single delivery to the shared session';
 $out = teai('B', $b, 'inbox', '--json');

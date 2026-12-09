@@ -54,42 +54,42 @@ sub new {
 	{#State 0
 		DEFAULT => -3,
 		GOTOS => {
-			'declarations' => 1,
-			'input' => 2
+			'input' => 2,
+			'declarations' => 1
 		}
 	},
 	{#State 1
 		ACTIONS => {
-			'PERCENT_DEBUG' => 12,
-			'PERCENT_VERBOSE' => 13,
-			'PERCENT_UNION' => 9,
-			'PERCENT_NONASSOC' => 7,
-			'PERCENT_TOKEN_TABLE' => 8,
-			'PERCENT_PARSE_PARAM' => 11,
-			"%%" => 10,
-			'PERCENT_LOCATIONS' => 5,
-			'SEMICOLON' => 6,
-			'PROLOGUE' => 4,
-			'PERCENT_OUTPUT' => 26,
-			'PERCENT_NAME_PREFIX' => 27,
-			'PERCENT_PURE_PARSER' => 30,
-			'PERCENT_EXPECT' => 21,
-			'PERCENT_START' => 25,
-			'PERCENT_TYPE' => 22,
-			'PERCENT_YACC' => 24,
-			'PERCENT_FILE_PREFIX' => 17,
-			'PERCENT_NO_LINES' => 18,
-			'PERCENT_LEFT' => 20,
-			'PERCENT_RIGHT' => 19,
-			'PERCENT_TOKEN' => 15,
-			'PERCENT_DEFINES' => 16
+			'PERCENT_START' => 20,
+			'PERCENT_FILE_PREFIX' => 3,
+			'PERCENT_YACC' => 17,
+			'PERCENT_TOKEN_TABLE' => 16,
+			'PERCENT_NONASSOC' => 4,
+			'SEMICOLON' => 18,
+			'PERCENT_UNION' => 19,
+			'PERCENT_DEBUG' => 5,
+			'PERCENT_PARSE_PARAM' => 8,
+			'PERCENT_EXPECT' => 9,
+			'PERCENT_TYPE' => 26,
+			'PERCENT_LOCATIONS' => 25,
+			'PERCENT_PURE_PARSER' => 23,
+			'PROLOGUE' => 7,
+			'PERCENT_OUTPUT' => 29,
+			'PERCENT_NO_LINES' => 10,
+			"%%" => 11,
+			'PERCENT_LEFT' => 27,
+			'PERCENT_VERBOSE' => 14,
+			'PERCENT_DEFINES' => 28,
+			'PERCENT_TOKEN' => 13,
+			'PERCENT_NAME_PREFIX' => 30,
+			'PERCENT_RIGHT' => 15
 		},
 		GOTOS => {
-			'precedence_declaration' => 28,
-			'symbol_declaration' => 3,
-			'precedence_declarator' => 14,
-			'grammar_declaration' => 29,
-			'declaration' => 23
+			'precedence_declaration' => 12,
+			'precedence_declarator' => 24,
+			'declaration' => 22,
+			'grammar_declaration' => 6,
+			'symbol_declaration' => 21
 		}
 	},
 	{#State 2
@@ -98,335 +98,327 @@ sub new {
 		}
 	},
 	{#State 3
-		DEFAULT => -22
+		ACTIONS => {
+			'EQUAL' => 32
+		}
 	},
 	{#State 4
-		DEFAULT => -6
-	},
-	{#State 5
-		DEFAULT => -11
-	},
-	{#State 6
-		DEFAULT => -20
-	},
-	{#State 7
 		DEFAULT => -31
 	},
+	{#State 5
+		DEFAULT => -7
+	},
+	{#State 6
+		DEFAULT => -5
+	},
+	{#State 7
+		DEFAULT => -6
+	},
 	{#State 8
-		DEFAULT => -17
+		DEFAULT => -15
 	},
 	{#State 9
 		ACTIONS => {
-			'BRACED_CODE' => 32
+			'INT' => 33
 		}
 	},
 	{#State 10
+		DEFAULT => -13
+	},
+	{#State 11
 		ACTIONS => {
-			'SEMICOLON' => 37,
-			'ERROR' => 35,
+			'ERROR' => 38,
+			'SEMICOLON' => 34,
 			'ID_COLON' => 36
 		},
 		DEFAULT => -2,
 		GOTOS => {
-			'rules_or_grammar_declaration' => 33,
-			'grammar' => 34,
-			'rules' => 38
+			'grammar' => 37,
+			'rules' => 39,
+			'rules_or_grammar_declaration' => 35
 		}
 	},
-	{#State 11
-		DEFAULT => -15
-	},
 	{#State 12
-		DEFAULT => -7
+		DEFAULT => -21
 	},
 	{#State 13
-		DEFAULT => -18
+		ACTIONS => {
+			'TYPE' => 44,
+			'IDENT' => 41
+		},
+		GOTOS => {
+			'symbol_def' => 43,
+			'ID' => 42,
+			'symbol_defs_1' => 40
+		}
 	},
 	{#State 14
+		DEFAULT => -18
+	},
+	{#State 15
+		DEFAULT => -30
+	},
+	{#State 16
+		DEFAULT => -17
+	},
+	{#State 17
+		DEFAULT => -19
+	},
+	{#State 18
+		DEFAULT => -20
+	},
+	{#State 19
 		ACTIONS => {
-			'TYPE' => 40
+			'BRACED_CODE' => 45
+		}
+	},
+	{#State 20
+		ACTIONS => {
+			'STRING' => 49,
+			'IDENT' => 41
+		},
+		GOTOS => {
+			'ID' => 46,
+			'symbol' => 47,
+			'string_as_id' => 48
+		}
+	},
+	{#State 21
+		DEFAULT => -22
+	},
+	{#State 22
+		DEFAULT => -4
+	},
+	{#State 23
+		DEFAULT => -16
+	},
+	{#State 24
+		ACTIONS => {
+			'TYPE' => 50
 		},
 		DEFAULT => -32,
 		GOTOS => {
-			'type_opt' => 39
+			'type_opt' => 51
 		}
-	},
-	{#State 15
-		ACTIONS => {
-			'IDENT' => 44,
-			'TYPE' => 42
-		},
-		GOTOS => {
-			'symbol_defs_1' => 43,
-			'ID' => 41,
-			'symbol_def' => 45
-		}
-	},
-	{#State 16
-		DEFAULT => -8
-	},
-	{#State 17
-		ACTIONS => {
-			'EQUAL' => 46
-		}
-	},
-	{#State 18
-		DEFAULT => -13
-	},
-	{#State 19
-		DEFAULT => -30
-	},
-	{#State 20
-		DEFAULT => -29
-	},
-	{#State 21
-		ACTIONS => {
-			'INT' => 47
-		}
-	},
-	{#State 22
-		ACTIONS => {
-			'TYPE' => 48
-		}
-	},
-	{#State 23
-		DEFAULT => -4
-	},
-	{#State 24
-		DEFAULT => -19
 	},
 	{#State 25
-		ACTIONS => {
-			'IDENT' => 44,
-			'STRING' => 50
-		},
-		GOTOS => {
-			'ID' => 49,
-			'string_as_id' => 51,
-			'symbol' => 52
-		}
+		DEFAULT => -11
 	},
 	{#State 26
-		DEFAULT => -14
+		ACTIONS => {
+			'TYPE' => 52
+		}
 	},
 	{#State 27
+		DEFAULT => -29
+	},
+	{#State 28
+		DEFAULT => -8
+	},
+	{#State 29
+		DEFAULT => -14
+	},
+	{#State 30
 		ACTIONS => {
 			'EQUAL' => 53
 		}
-	},
-	{#State 28
-		DEFAULT => -21
-	},
-	{#State 29
-		DEFAULT => -5
-	},
-	{#State 30
-		DEFAULT => -16
 	},
 	{#State 31
 		DEFAULT => 0
 	},
 	{#State 32
-		DEFAULT => -24
+		ACTIONS => {
+			'STRING' => 54
+		},
+		GOTOS => {
+			'string_content' => 55
+		}
 	},
 	{#State 33
-		DEFAULT => -42
+		DEFAULT => -9
 	},
 	{#State 34
-		ACTIONS => {
-			"%%" => 55,
-			'ID_COLON' => 36,
-			'ERROR' => 35,
-			'SEMICOLON' => 37
-		},
-		DEFAULT => -62,
-		GOTOS => {
-			'rules' => 38,
-			'epilogue_opt' => 54,
-			'rules_or_grammar_declaration' => 56
-		}
+		DEFAULT => -47
 	},
 	{#State 35
-		ACTIONS => {
-			'STRING' => 50,
-			'SEMICOLON' => 57,
-			'IDENT' => 44
-		},
-		GOTOS => {
-			'string_as_id' => 51,
-			'symbol' => 58,
-			'ID' => 49
-		}
+		DEFAULT => -42
 	},
 	{#State 36
 		DEFAULT => -51,
 		GOTOS => {
-			'rhs' => 60,
-			'rhses_1' => 59
+			'rhs' => 56,
+			'rhses_1' => 57
 		}
 	},
 	{#State 37
-		DEFAULT => -47
+		ACTIONS => {
+			"%%" => 58,
+			'ID_COLON' => 36,
+			'SEMICOLON' => 34,
+			'ERROR' => 38
+		},
+		DEFAULT => -63,
+		GOTOS => {
+			'rules' => 39,
+			'epilogue_opt' => 59,
+			'rules_or_grammar_declaration' => 60
+		}
 	},
 	{#State 38
-		DEFAULT => -44
-	},
-	{#State 39
 		ACTIONS => {
-			'IDENT' => 44,
-			'STRING' => 50
+			'SEMICOLON' => 62,
+			'IDENT' => 41,
+			'STRING' => 49
 		},
 		GOTOS => {
-			'symbols_1' => 62,
-			'ID' => 49,
-			'string_as_id' => 51,
+			'ID' => 46,
+			'string_as_id' => 48,
 			'symbol' => 61
 		}
 	},
+	{#State 39
+		DEFAULT => -44
+	},
 	{#State 40
-		DEFAULT => -33
-	},
-	{#State 41
 		ACTIONS => {
-			'INT' => 64,
-			'STRING' => 50
-		},
-		DEFAULT => -36,
-		GOTOS => {
-			'string_as_id' => 63
-		}
-	},
-	{#State 42
-		ACTIONS => {
-			'IDENT' => 44
-		},
-		GOTOS => {
-			'symbol_def' => 45,
-			'symbol_defs_1' => 65,
-			'ID' => 41
-		}
-	},
-	{#State 43
-		ACTIONS => {
-			'IDENT' => 44
+			'IDENT' => 41
 		},
 		DEFAULT => -25,
 		GOTOS => {
-			'symbol_def' => 66,
-			'ID' => 41
+			'symbol_def' => 63,
+			'ID' => 42
 		}
 	},
-	{#State 44
-		DEFAULT => -64
+	{#State 41
+		DEFAULT => -65
 	},
-	{#State 45
+	{#State 42
+		ACTIONS => {
+			'INT' => 64,
+			'STRING' => 49
+		},
+		DEFAULT => -36,
+		GOTOS => {
+			'string_as_id' => 65
+		}
+	},
+	{#State 43
 		DEFAULT => -40
 	},
+	{#State 44
+		ACTIONS => {
+			'IDENT' => 41
+		},
+		GOTOS => {
+			'symbol_def' => 43,
+			'ID' => 42,
+			'symbol_defs_1' => 66
+		}
+	},
+	{#State 45
+		DEFAULT => -24
+	},
 	{#State 46
-		ACTIONS => {
-			'STRING' => 68
-		},
-		GOTOS => {
-			'string_content' => 67
-		}
-	},
-	{#State 47
-		DEFAULT => -9
-	},
-	{#State 48
-		ACTIONS => {
-			'IDENT' => 44,
-			'STRING' => 50
-		},
-		GOTOS => {
-			'ID' => 49,
-			'symbols_1' => 69,
-			'string_as_id' => 51,
-			'symbol' => 61
-		}
-	},
-	{#State 49
-		DEFAULT => -55
-	},
-	{#State 50
-		DEFAULT => -60
-	},
-	{#State 51
 		DEFAULT => -56
 	},
-	{#State 52
+	{#State 47
 		DEFAULT => -23
+	},
+	{#State 48
+		DEFAULT => -57
+	},
+	{#State 49
+		DEFAULT => -61
+	},
+	{#State 50
+		DEFAULT => -33
+	},
+	{#State 51
+		ACTIONS => {
+			'STRING' => 49,
+			'IDENT' => 41
+		},
+		GOTOS => {
+			'ID' => 46,
+			'symbols_1' => 67,
+			'symbol' => 68,
+			'string_as_id' => 48
+		}
+	},
+	{#State 52
+		ACTIONS => {
+			'IDENT' => 41,
+			'STRING' => 49
+		},
+		GOTOS => {
+			'ID' => 46,
+			'string_as_id' => 48,
+			'symbol' => 68,
+			'symbols_1' => 69
+		}
 	},
 	{#State 53
 		ACTIONS => {
-			'STRING' => 68
+			'STRING' => 54
 		},
 		GOTOS => {
 			'string_content' => 70
 		}
 	},
 	{#State 54
-		DEFAULT => -1
+		DEFAULT => -62
 	},
 	{#State 55
-		ACTIONS => {
-			'EPILOGUE' => 71
-		}
+		DEFAULT => -10
 	},
 	{#State 56
-		DEFAULT => -43
-	},
-	{#State 57
-		DEFAULT => -46
-	},
-	{#State 58
 		ACTIONS => {
-			'SEMICOLON' => 72
-		}
-	},
-	{#State 59
-		ACTIONS => {
-			'PIPE' => 73
-		},
-		DEFAULT => -48
-	},
-	{#State 60
-		ACTIONS => {
-			'BRACED_CODE_WITH_BRACED_CODE_FOLLOWING' => 74,
-			'PERCENT_PREC' => 75,
-			'BRACED_CODE' => -57,
-			'STRING' => 50,
-			'IDENT' => 44
+			'STRING' => 49,
+			'BRACED_CODE_WITH_BRACED_CODE_FOLLOWING' => 75,
+			'PERCENT_PURE' => 71,
+			'BRACED_CODE' => -58,
+			'PERCENT_PREC' => 72,
+			'IDENT' => 41
 		},
 		DEFAULT => -49,
 		GOTOS => {
-			'ID' => 49,
-			'symbol' => 76,
-			'string_as_id' => 51,
-			'action_opt' => 77
+			'string_as_id' => 48,
+			'action_opt' => 73,
+			'symbol' => 74,
+			'ID' => 46
 		}
+	},
+	{#State 57
+		ACTIONS => {
+			'PIPE' => 76
+		},
+		DEFAULT => -48
+	},
+	{#State 58
+		ACTIONS => {
+			'EPILOGUE' => 77
+		}
+	},
+	{#State 59
+		DEFAULT => -1
+	},
+	{#State 60
+		DEFAULT => -43
 	},
 	{#State 61
-		DEFAULT => -34
-	},
-	{#State 62
 		ACTIONS => {
-			'IDENT' => 44,
-			'STRING' => 50
-		},
-		DEFAULT => -28,
-		GOTOS => {
-			'ID' => 49,
-			'symbol' => 78,
-			'string_as_id' => 51
+			'SEMICOLON' => 78
 		}
 	},
+	{#State 62
+		DEFAULT => -46
+	},
 	{#State 63
-		DEFAULT => -38
+		DEFAULT => -41
 	},
 	{#State 64
 		ACTIONS => {
-			'STRING' => 50
+			'STRING' => 49
 		},
 		DEFAULT => -37,
 		GOTOS => {
@@ -434,106 +426,119 @@ sub new {
 		}
 	},
 	{#State 65
+		DEFAULT => -38
+	},
+	{#State 66
 		ACTIONS => {
-			'IDENT' => 44
+			'IDENT' => 41
 		},
 		DEFAULT => -26,
 		GOTOS => {
-			'symbol_def' => 66,
-			'ID' => 41
+			'symbol_def' => 63,
+			'ID' => 42
 		}
 	},
-	{#State 66
-		DEFAULT => -41
-	},
 	{#State 67
-		DEFAULT => -10
+		ACTIONS => {
+			'IDENT' => 41,
+			'STRING' => 49
+		},
+		DEFAULT => -28,
+		GOTOS => {
+			'ID' => 46,
+			'symbol' => 80,
+			'string_as_id' => 48
+		}
 	},
 	{#State 68
-		DEFAULT => -61
+		DEFAULT => -34
 	},
 	{#State 69
 		ACTIONS => {
-			'STRING' => 50,
-			'IDENT' => 44
+			'IDENT' => 41,
+			'STRING' => 49
 		},
 		DEFAULT => -27,
 		GOTOS => {
-			'string_as_id' => 51,
-			'symbol' => 78,
-			'ID' => 49
+			'string_as_id' => 48,
+			'symbol' => 80,
+			'ID' => 46
 		}
 	},
 	{#State 70
 		DEFAULT => -12
 	},
 	{#State 71
-		DEFAULT => -63
+		DEFAULT => -54
 	},
 	{#State 72
-		DEFAULT => -45
+		ACTIONS => {
+			'STRING' => 49,
+			'IDENT' => 41
+		},
+		GOTOS => {
+			'string_as_id' => 48,
+			'symbol' => 81,
+			'ID' => 46
+		}
 	},
 	{#State 73
-		DEFAULT => -51,
+		ACTIONS => {
+			'BRACED_CODE' => 82
+		},
 		GOTOS => {
-			'rhs' => 80
+			'action' => 83
 		}
 	},
 	{#State 74
-		DEFAULT => -58
-	},
-	{#State 75
-		ACTIONS => {
-			'STRING' => 50,
-			'IDENT' => 44
-		},
-		GOTOS => {
-			'ID' => 49,
-			'string_as_id' => 51,
-			'symbol' => 81
-		}
-	},
-	{#State 76
 		DEFAULT => -52
 	},
-	{#State 77
-		ACTIONS => {
-			'BRACED_CODE' => 83
-		},
+	{#State 75
+		DEFAULT => -59
+	},
+	{#State 76
+		DEFAULT => -51,
 		GOTOS => {
-			'action' => 82
+			'rhs' => 84
 		}
 	},
+	{#State 77
+		DEFAULT => -64
+	},
 	{#State 78
-		DEFAULT => -35
+		DEFAULT => -45
 	},
 	{#State 79
 		DEFAULT => -39
 	},
 	{#State 80
+		DEFAULT => -35
+	},
+	{#State 81
+		DEFAULT => -55
+	},
+	{#State 82
+		DEFAULT => -60
+	},
+	{#State 83
+		DEFAULT => -53
+	},
+	{#State 84
 		ACTIONS => {
-			'IDENT' => 44,
-			'BRACED_CODE' => -57,
-			'STRING' => 50,
-			'PERCENT_PREC' => 75,
-			'BRACED_CODE_WITH_BRACED_CODE_FOLLOWING' => 74
+			'STRING' => 49,
+			'PERCENT_PURE' => 71,
+			'BRACED_CODE' => -58,
+			'BRACED_CODE_WITH_BRACED_CODE_FOLLOWING' => 75,
+			'PERCENT_PREC' => 72,
+			'IDENT' => 41
 		},
 		DEFAULT => -50,
 		GOTOS => {
-			'action_opt' => 77,
-			'string_as_id' => 51,
-			'symbol' => 76,
-			'ID' => 49
+			'symbol' => 74,
+			'action_opt' => 73,
+			'string_as_id' => 48,
+			'ID' => 46
 		}
-	},
-	{#State 81
-		DEFAULT => -54
-	},
-	{#State 82
-		DEFAULT => -53
-	},
-	{#State 83
-		DEFAULT => -59
 	}
 ],
                                   yyrules  =>
@@ -544,7 +549,7 @@ sub new {
 	[#Rule 1
 		 'input', 4,
 sub
-#line 74 "etc/nonterminal_parser_grammar.yp"
+#line 76 "etc/nonterminal_parser_grammar.yp"
 {
                     $start
                 or  $start=$$rules[1][0];
@@ -559,7 +564,7 @@ sub
 	[#Rule 2
 		 'input', 2,
 sub
-#line 85 "etc/nonterminal_parser_grammar.yp"
+#line 87 "etc/nonterminal_parser_grammar.yp"
 { _SyntaxError(2,"No rules in input grammar",$_[2][1]); }
 	],
 	[#Rule 3
@@ -574,13 +579,13 @@ sub
 	[#Rule 6
 		 'declaration', 1,
 sub
-#line 100 "etc/nonterminal_parser_grammar.yp"
+#line 102 "etc/nonterminal_parser_grammar.yp"
 { push(@$declarations,$_[1]); undef }
 	],
 	[#Rule 7
 		 'declaration', 1,
 sub
-#line 101 "etc/nonterminal_parser_grammar.yp"
+#line 103 "etc/nonterminal_parser_grammar.yp"
 {
       _SyntaxError(0,"Parser option \"\%debug\" is not supported. ".
                      "It will be ignored",$_[1][1]);
@@ -589,7 +594,7 @@ sub
 	[#Rule 8
 		 'declaration', 1,
 sub
-#line 105 "etc/nonterminal_parser_grammar.yp"
+#line 107 "etc/nonterminal_parser_grammar.yp"
 {
       _SyntaxError(0,"Parser option \"\%defines\" is not supported. ".
                      "It will be ignored",$_[1][1]);
@@ -598,13 +603,13 @@ sub
 	[#Rule 9
 		 'declaration', 2,
 sub
-#line 109 "etc/nonterminal_parser_grammar.yp"
+#line 111 "etc/nonterminal_parser_grammar.yp"
 { $expect=$_[2][0]; undef }
 	],
 	[#Rule 10
 		 'declaration', 3,
 sub
-#line 110 "etc/nonterminal_parser_grammar.yp"
+#line 112 "etc/nonterminal_parser_grammar.yp"
 {
       _SyntaxError(0,"Parser option \"\%file-prefix\" is not supported. ".
                      "It will be ignored",$_[1][1]);
@@ -613,7 +618,7 @@ sub
 	[#Rule 11
 		 'declaration', 1,
 sub
-#line 114 "etc/nonterminal_parser_grammar.yp"
+#line 116 "etc/nonterminal_parser_grammar.yp"
 {
       _SyntaxError(0,"Parser option \"\%locations\" is not supported. ".
                      "It will be ignored",$_[1][1]);
@@ -622,7 +627,7 @@ sub
 	[#Rule 12
 		 'declaration', 3,
 sub
-#line 118 "etc/nonterminal_parser_grammar.yp"
+#line 120 "etc/nonterminal_parser_grammar.yp"
 {
       _SyntaxError(0,"Parser option \"\%name-prefix\" is not supported. ".
                      "It will be ignored",$_[1][1]);
@@ -631,7 +636,7 @@ sub
 	[#Rule 13
 		 'declaration', 1,
 sub
-#line 122 "etc/nonterminal_parser_grammar.yp"
+#line 124 "etc/nonterminal_parser_grammar.yp"
 {
       _SyntaxError(0,"Parser option \"\%no-lines\" is not supported. ".
                      "It will be ignored",$_[1][1]);
@@ -640,7 +645,7 @@ sub
 	[#Rule 14
 		 'declaration', 1,
 sub
-#line 126 "etc/nonterminal_parser_grammar.yp"
+#line 128 "etc/nonterminal_parser_grammar.yp"
 {
       _SyntaxError(0,"Parser option \"\%output\" is not supported. ".
                      "It will be ignored",$_[1][1]);
@@ -649,7 +654,7 @@ sub
 	[#Rule 15
 		 'declaration', 1,
 sub
-#line 130 "etc/nonterminal_parser_grammar.yp"
+#line 132 "etc/nonterminal_parser_grammar.yp"
 {
       _SyntaxError(0,"Parser option \"\%parse-param\" is not supported. ".
                      "It will be ignored",$_[1][1]);
@@ -658,7 +663,7 @@ sub
 	[#Rule 16
 		 'declaration', 1,
 sub
-#line 134 "etc/nonterminal_parser_grammar.yp"
+#line 136 "etc/nonterminal_parser_grammar.yp"
 {
       _SyntaxError(0,"Parser option \"\%pure-parser\" is not supported. ".
                      "It will be ignored",$_[1][1]);
@@ -667,7 +672,7 @@ sub
 	[#Rule 17
 		 'declaration', 1,
 sub
-#line 138 "etc/nonterminal_parser_grammar.yp"
+#line 140 "etc/nonterminal_parser_grammar.yp"
 {
       _SyntaxError(0,"Parser option \"\%token-table\" is not supported. ".
                      "It will be ignored",$_[1][1]);
@@ -676,7 +681,7 @@ sub
 	[#Rule 18
 		 'declaration', 1,
 sub
-#line 142 "etc/nonterminal_parser_grammar.yp"
+#line 144 "etc/nonterminal_parser_grammar.yp"
 {
       _SyntaxError(0,"Parser option \"\%verbose\" is not supported. ".
                      "It will be ignored",$_[1][1]);
@@ -685,7 +690,7 @@ sub
 	[#Rule 19
 		 'declaration', 1,
 sub
-#line 146 "etc/nonterminal_parser_grammar.yp"
+#line 148 "etc/nonterminal_parser_grammar.yp"
 {
       _SyntaxError(0,"Parser option \"\%yacc\" is not supported. ".
                      "It will be ignored",$_[1][1]);
@@ -703,7 +708,7 @@ sub
 	[#Rule 23
 		 'grammar_declaration', 2,
 sub
-#line 157 "etc/nonterminal_parser_grammar.yp"
+#line 159 "etc/nonterminal_parser_grammar.yp"
 {
       $start=$_[2][0]; undef
     }
@@ -711,7 +716,7 @@ sub
 	[#Rule 24
 		 'grammar_declaration', 2,
 sub
-#line 161 "etc/nonterminal_parser_grammar.yp"
+#line 163 "etc/nonterminal_parser_grammar.yp"
 {
       undef
     }
@@ -719,7 +724,7 @@ sub
 	[#Rule 25
 		 'symbol_declaration', 2,
 sub
-#line 168 "etc/nonterminal_parser_grammar.yp"
+#line 170 "etc/nonterminal_parser_grammar.yp"
 {
                 for (@{$_[2]}) {
                     my($symbol,$lineno)=@$_;
@@ -741,7 +746,7 @@ sub
 	[#Rule 26
 		 'symbol_declaration', 3,
 sub
-#line 186 "etc/nonterminal_parser_grammar.yp"
+#line 188 "etc/nonterminal_parser_grammar.yp"
 {
                 for (@{$_[3]}) {
                     my($symbol,$lineno)=@$_;
@@ -763,7 +768,7 @@ sub
 	[#Rule 27
 		 'symbol_declaration', 3,
 sub
-#line 204 "etc/nonterminal_parser_grammar.yp"
+#line 206 "etc/nonterminal_parser_grammar.yp"
 {
                 for ( @{$_[3]} ) {
                     my($symbol,$lineno)=@$_;
@@ -784,7 +789,7 @@ sub
 	[#Rule 28
 		 'precedence_declaration', 3,
 sub
-#line 224 "etc/nonterminal_parser_grammar.yp"
+#line 226 "etc/nonterminal_parser_grammar.yp"
 {
       for (@{$_[3]}) {
           my($symbol,$lineno)=@$_;
@@ -823,13 +828,13 @@ sub
 	[#Rule 34
 		 'symbols_1', 1,
 sub
-#line 259 "etc/nonterminal_parser_grammar.yp"
+#line 261 "etc/nonterminal_parser_grammar.yp"
 { [ $_[1] ] }
 	],
 	[#Rule 35
 		 'symbols_1', 2,
 sub
-#line 260 "etc/nonterminal_parser_grammar.yp"
+#line 262 "etc/nonterminal_parser_grammar.yp"
 { push(@{$_[1]},$_[2]); $_[1] }
 	],
 	[#Rule 36
@@ -838,7 +843,7 @@ sub
 	[#Rule 37
 		 'symbol_def', 2,
 sub
-#line 267 "etc/nonterminal_parser_grammar.yp"
+#line 269 "etc/nonterminal_parser_grammar.yp"
 {
       _SyntaxError(0,"User-defined numeric token codes are not supported. ".
                      "The value \"$_[2][0]\" will be ignored",$_[2][1]);
@@ -848,7 +853,7 @@ sub
 	[#Rule 38
 		 'symbol_def', 2,
 sub
-#line 273 "etc/nonterminal_parser_grammar.yp"
+#line 275 "etc/nonterminal_parser_grammar.yp"
 {
       $$aliases{$_[2][0]} = $_[1][0];
       delete $$term{$_[2][0]};
@@ -858,7 +863,7 @@ sub
 	[#Rule 39
 		 'symbol_def', 3,
 sub
-#line 279 "etc/nonterminal_parser_grammar.yp"
+#line 281 "etc/nonterminal_parser_grammar.yp"
 {
       $$aliases{$_[3][0]} = $_[1][0];
       delete $$term{$_[3][0]};
@@ -870,13 +875,13 @@ sub
 	[#Rule 40
 		 'symbol_defs_1', 1,
 sub
-#line 291 "etc/nonterminal_parser_grammar.yp"
+#line 293 "etc/nonterminal_parser_grammar.yp"
 { [ $_[1] ] }
 	],
 	[#Rule 41
 		 'symbol_defs_1', 2,
 sub
-#line 293 "etc/nonterminal_parser_grammar.yp"
+#line 295 "etc/nonterminal_parser_grammar.yp"
 { push(@{$_[1]},$_[2]); $_[1]; }
 	],
 	[#Rule 42
@@ -891,7 +896,7 @@ sub
 	[#Rule 45
 		 'rules_or_grammar_declaration', 3,
 sub
-#line 318 "etc/nonterminal_parser_grammar.yp"
+#line 320 "etc/nonterminal_parser_grammar.yp"
 {
       $_[0]->YYErrok
     }
@@ -899,7 +904,7 @@ sub
 	[#Rule 46
 		 'rules_or_grammar_declaration', 2,
 sub
-#line 322 "etc/nonterminal_parser_grammar.yp"
+#line 324 "etc/nonterminal_parser_grammar.yp"
 {
       $_[0]->YYErrok
     }
@@ -910,7 +915,7 @@ sub
 	[#Rule 48
 		 'rules', 2,
 sub
-#line 330 "etc/nonterminal_parser_grammar.yp"
+#line 332 "etc/nonterminal_parser_grammar.yp"
 {
       # For some reason Parse::Yapp treats the last code array as a
       # non-reference. i.e. instead of
@@ -947,6 +952,20 @@ sub
           }
         }
 
+        # A %pure action changes nothing but $$, so the generator doesn't
+        # need to fork before running it
+        my $pure = 0;
+
+        for(my $j=0;$j<=$#{$_[2][$i]};$j++)
+        {
+          if ($_[2][$i][$j][0] eq 'PERCENT_PURE')
+          {
+            $pure = 1;
+            splice(@{$_[2][$i]},$j,1);
+            $j--;
+          }
+        }
+
         # Dereference last code block
         my $code_block_found = 0;
 
@@ -961,9 +980,15 @@ sub
             my @code_and_line_numbers = @{ $_[2][$i][-1][1] };
             push @code_and_line_numbers, @{ $_[2][$i][-1][2] }
               if defined $_[2][$i][-1][2];
+            # [ action, line, unaction, unaction line, pure ]
+            $code_and_line_numbers[4] = $pure;
             splice(@{$_[2][$i]},-1,1,($precedence,\@code_and_line_numbers));
           }
         }
+
+        _SyntaxError(0,"\%pure has no effect on a rule without an action block",
+          $_[1][1])
+          if $pure && !$code_block_found;
 
         # Append undef, undef if no code block was found
         push @{$_[2][$i]}, $precedence, undef unless $code_block_found;
@@ -981,25 +1006,25 @@ sub
 	[#Rule 49
 		 'rhses_1', 1,
 sub
-#line 399 "etc/nonterminal_parser_grammar.yp"
+#line 421 "etc/nonterminal_parser_grammar.yp"
 { [ $_[1] ] }
 	],
 	[#Rule 50
 		 'rhses_1', 3,
 sub
-#line 400 "etc/nonterminal_parser_grammar.yp"
+#line 422 "etc/nonterminal_parser_grammar.yp"
 { push(@{$_[1]},$_[3]); $_[1] }
 	],
 	[#Rule 51
 		 'rhs', 0,
 sub
-#line 405 "etc/nonterminal_parser_grammar.yp"
+#line 427 "etc/nonterminal_parser_grammar.yp"
 { }
 	],
 	[#Rule 52
 		 'rhs', 2,
 sub
-#line 407 "etc/nonterminal_parser_grammar.yp"
+#line 429 "etc/nonterminal_parser_grammar.yp"
 {
       push(@{$_[1]},[ 'SYMB', $_[2] ]);
       $_[1];
@@ -1008,7 +1033,7 @@ sub
 	[#Rule 53
 		 'rhs', 3,
 sub
-#line 412 "etc/nonterminal_parser_grammar.yp"
+#line 434 "etc/nonterminal_parser_grammar.yp"
 {
       if (defined $_[2])
       {
@@ -1022,9 +1047,18 @@ sub
     }
 	],
 	[#Rule 54
+		 'rhs', 2,
+sub
+#line 446 "etc/nonterminal_parser_grammar.yp"
+{
+      push(@{$_[1]}, [ 'PERCENT_PURE' ]);
+      $_[1];
+    }
+	],
+	[#Rule 55
 		 'rhs', 3,
 sub
-#line 424 "etc/nonterminal_parser_grammar.yp"
+#line 451 "etc/nonterminal_parser_grammar.yp"
 {
                        	defined($$precedences{$_[3][0]})
                     or  do {
@@ -1040,13 +1074,13 @@ sub
                     $_[1];
     }
 	],
-	[#Rule 55
+	[#Rule 56
 		 'symbol', 1, undef
 	],
-	[#Rule 56
+	[#Rule 57
 		 'symbol', 1,
 sub
-#line 443 "etc/nonterminal_parser_grammar.yp"
+#line 470 "etc/nonterminal_parser_grammar.yp"
 {
     if (exists $$aliases{$_[1][0]})
     {
@@ -1059,19 +1093,19 @@ sub
     $_[1];
   }
 	],
-	[#Rule 57
+	[#Rule 58
 		 'action_opt', 0, undef
 	],
-	[#Rule 58
+	[#Rule 59
 		 'action_opt', 1, undef
 	],
-	[#Rule 59
+	[#Rule 60
 		 'action', 1, undef
 	],
-	[#Rule 60
+	[#Rule 61
 		 'string_as_id', 1,
 sub
-#line 468 "etc/nonterminal_parser_grammar.yp"
+#line 495 "etc/nonterminal_parser_grammar.yp"
 {
         if (exists $$aliases{$_[1][0]})
         {
@@ -1092,30 +1126,30 @@ sub
         $_[1]
     }
 	],
-	[#Rule 61
+	[#Rule 62
 		 'string_content', 1,
 sub
-#line 492 "etc/nonterminal_parser_grammar.yp"
+#line 519 "etc/nonterminal_parser_grammar.yp"
 {
       $_[1][0] =~ s/.(.*)./$1/;
       $_[1]
     }
 	],
-	[#Rule 62
+	[#Rule 63
 		 'epilogue_opt', 0, undef
 	],
-	[#Rule 63
+	[#Rule 64
 		 'epilogue_opt', 2,
 sub
-#line 501 "etc/nonterminal_parser_grammar.yp"
+#line 528 "etc/nonterminal_parser_grammar.yp"
 {
       $epilogue=$_[2]
     }
 	],
-	[#Rule 64
+	[#Rule 65
 		 'ID', 1,
 sub
-#line 506 "etc/nonterminal_parser_grammar.yp"
+#line 533 "etc/nonterminal_parser_grammar.yp"
 {
                         exists($$syms{$_[1][0]})
                     or  do {
@@ -1130,7 +1164,7 @@ sub
     bless($self,$class);
 }
 
-#line 516 "etc/nonterminal_parser_grammar.yp"
+#line 543 "etc/nonterminal_parser_grammar.yp"
 
 sub _Error {
     my($value)=$_[0]->YYCurval;
@@ -1386,6 +1420,8 @@ sub _Lexer {
     else {# In rule section
             $$input=~/\G%(prec)/gc
         and return('PERCENT_PREC',[ undef, $lineno[0] ]);
+            $$input=~/\G%pure(?![-_\w])/gc
+        and return('PERCENT_PURE',[ undef, $lineno[0] ]);
     }
 
         $$input=~/\G=/gc

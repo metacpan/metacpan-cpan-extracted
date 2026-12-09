@@ -6,7 +6,7 @@ use App::teai::Config ();
 use App::teai::Lead ();
 use App::teai::Presence ();
 
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 
 sub _err ($code, $msg, %more) { eval { App::teai::Err::fail($code, $msg, %more) }; $@ }
 

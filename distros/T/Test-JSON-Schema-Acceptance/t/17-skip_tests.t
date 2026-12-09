@@ -13,10 +13,7 @@ no if "$]" >= 5.033006, feature => 'bareword_filehandles';
 no if "$]" >= 5.041009, feature => 'smartmatch';
 
 use Test2::API 'intercept';
-use Test2::V0 qw(!bag !bool), -no_pragmas => 1;
-use if $ENV{AUTHOR_TESTING}, 'Test2::Warnings';
 use Test::JSON::Schema::Acceptance;
-use Test::File::ShareDir -share => { -dist => { 'Test-JSON-Schema-Acceptance' => 'share' } };
 
 use lib 't/lib';
 use SchemaParser;
@@ -29,9 +26,9 @@ foreach my $test (
   # match tests in this file
   { todo_count => 0, skip_tests => [ { file => 'foo.json' } ],
     results => [
-      { file => str('bar.json'), pass => 0, todo_fail => 0, fail => 9 },
-      { file => str('baz.json'), pass => 3, todo_fail => 0, fail => 0 },
-      { file => str('foo.json'), pass => 0, todo_fail => 0, fail => 0 },
+      { file => str('bar.json'), incompatible => 0, pass => 0, todo_fail => 0, fail => 9 },
+      { file => str('baz.json'), incompatible => 0, pass => 3, todo_fail => 0, fail => 0 },
+      { file => str('foo.json'), incompatible => 0, pass => 0, todo_fail => 0, fail => 0 },
     ],
   },
 ) {

@@ -4,9 +4,11 @@ use warnings;
 use Capture::Tiny qw(capture);
 use File::Spec;
 use FindBin;
+use lib File::Spec->catdir( $FindBin::Bin, 'lib' );
+use Local::Problem48::ConfigAliasMceBenchmark ();
 use Test::More;
 
-my $script = File::Spec->catfile( $FindBin::Bin, '..', 'script', 'problem48-config-alias-mce-benchmark' );
+my $script = \&Local::Problem48::ConfigAliasMceBenchmark::run;
 
 my ( $help_out, $help_err, $help_exit ) = _run( $script, '--help' );
 is( $help_exit, 0, '--help succeeds without requiring MCE' );
@@ -38,7 +40,12 @@ done_testing();
 sub _run {
     my ( $program, @argv ) = @_;
     my ( $stdout, $stderr, $exit ) = capture {
-        system $^X, $program, @argv;
+        my $rc = eval { $program->(@argv) };
+        if ( !defined $rc ) {
+            print STDERR $@;
+            $rc = 255;
+        }
+        return $rc;
     };
     return ( $stdout, $stderr, $exit );
 }

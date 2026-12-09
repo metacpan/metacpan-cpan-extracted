@@ -154,7 +154,7 @@ Run the web interface with:
 
   d2 serve
 
-By default it listens on C<0.0.0.0:7890>, so you can open it in a browser at:
+By default it listens on C<127.0.0.1:7890> (a wider address only when a host is explicitly configured), so you can open it in a browser at:
 
   http://127.0.0.1:7890/
 

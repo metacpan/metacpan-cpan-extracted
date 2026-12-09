@@ -1,6 +1,7 @@
 use strict;
 use warnings;
 use Test::More;
+use Cwd qw(abs_path);
 use File::Temp ();
 use File::Spec ();
 
@@ -15,13 +16,13 @@ use Data::HashMap::Shared::SI32;
 use Data::HashMap::Shared::SI;
 use Data::HashMap::Shared::SS;
 
-my $dir = File::Temp::tempdir(CLEANUP => 1);
+my $dir = abs_path(File::Temp::tempdir(CLEANUP => 1));
 sub path { File::Spec->catfile($dir, "$_[0].shm") }
 sub maps_count {
     my ($re) = @_;
     open my $fh, '<', '/proc/self/maps' or die "no /proc/self/maps: $!";
     my $n = 0;
-    $n++ while <$fh> =~ $re;
+    while (my $line = <$fh>) { $n++ if $line =~ $re }
     return $n;
 }
 
@@ -66,11 +67,14 @@ for my $v (@variants) {
 }
 
 SKIP: {
-    skip 'needs a readable /proc/self/maps', 1 unless -r '/proc/self/maps';
+    skip 'needs a readable /proc/self/maps', 2 unless -r '/proc/self/maps';
     my $seed = Data::HashMap::Shared::II->new(path('leak-seed'), 100);
     my $lp = path('leak');
     my $base = maps_count(qr/\Q$lp\E/);
-    { my @o = map { $seed->new($lp, 100) } 1 .. 3; }
+    {
+        my @o = map { $seed->new($lp, 100) } 1 .. 3;
+        cmp_ok maps_count(qr/\Q$lp\E/), '>', $base, 'live instance-form maps show in /proc/self/maps';
+    }
     is maps_count(qr/\Q$lp\E/), $base, 'dropped instance-form maps unmap';
 }
 

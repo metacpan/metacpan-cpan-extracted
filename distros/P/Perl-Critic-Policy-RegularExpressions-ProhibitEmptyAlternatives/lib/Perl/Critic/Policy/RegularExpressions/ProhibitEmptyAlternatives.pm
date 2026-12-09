@@ -1,6 +1,6 @@
 package Perl::Critic::Policy::RegularExpressions::ProhibitEmptyAlternatives;
 
-use 5.006001;
+use 5.010001;
 use strict;
 use warnings;
 
@@ -14,7 +14,7 @@ use Perl::Critic::Utils qw< :booleans :characters hashify :severities >;
 
 use base 'Perl::Critic::Policy';
 
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 # The problem we are solving with the following is that older Perls do
 # not like the underscore in a development version number. I do not
 # believe this violates the spirit of the disabled policy.

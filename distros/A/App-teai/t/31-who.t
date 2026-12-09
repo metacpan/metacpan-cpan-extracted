@@ -30,7 +30,7 @@ my $s3 = call('new_session', { agent => 'claude', project => 'Q' });
 my $s4 = call('new_session', { agent => 'kimi', project => 'P', role => 'rev' });
 my ($t1, $t2, $t3, $t4) = map { "2026-11-27T10:00:0$_.000Z" } 1 .. 4;
 entry('h1', $s1, 100, agent => 'codex', kind => 'wait', project => 'P', role => 'rev', ts => $t1);
-entry('h2', $s1, 101, agent => 'codex', kind => 'mcp', project => 'P', role => 'rev', ts => $t2);
+entry('h2', $s1, 101, agent => 'codex', kind => 'mcp', cwd => '/p/one', project => 'P', role => 'rev', ts => $t2);
 entry('h1', $s2, 102, agent => 'grok', kind => 'exec', project => 'P', role => 'dev', ts => $t3);
 entry('h1', $s3, 103, agent => 'claude', kind => 'mcp', project => 'Q', role => undef, ts => $t4);
 
@@ -55,12 +55,34 @@ is $rc, 0, 'who --json exits 0' or diag $err;
 my @recs = map { JSON::PP::decode_json($_) } split /\n/, $out;
 is_deeply [ map { $_->{session} } @recs ], [ sort $s1, $s2, $s3 ], 'one object per live session, sorted';
 my %rec = map { $_->{session} => $_ } @recs;
-is_deeply [ sort keys %{ $rec{$s1} // {} } ], [qw(agent hosts live project role seen session)], '--json keys';
+my $s1_entries = [
+    { kind => 'wait', host => 'h1', pid => 100, cwd => undef, seen => $t1 },
+    { kind => 'mcp', host => 'h2', pid => 101, cwd => '/p/one', seen => $t2 },
+];
+is_deeply [ sort keys %{ $rec{$s1} // {} } ], [qw(agent entries hosts live project role seen session)], '--json keys';
 is_deeply $rec{$s1}, { session => $s1, agent => 'codex', project => 'P', role => 'rev', live => [qw(mcp wait)],
-    hosts => [qw(h1 h2)], seen => $t2 }, '--json values';
+    hosts => [qw(h1 h2)], seen => $t2, entries => $s1_entries }, '--json values';
 ok exists $rec{$s3}{role} && !defined $rec{$s3}{role}, '--json role null';
 is_deeply [ map { $_->{session} } map { JSON::PP::decode_json($_) } split /\n/, (teai($env, 'who', '--json', '--role', 'dev'))[1] ],
     [$s2], '--json with a filter';
+
+{
+    entry('h2', $s1, 104, agent => 'codex', kind => 'mcp', cwd => '/p/two', project => 'P', role => 'rev', ts => $t2);
+    entry('h1', $s2, 105, agent => 'grok', kind => 'exec', project => 'P', role => 'dev', ts => $t3);
+    my $warning = "teai: session $s1 is served by 2 teai mcp processes (101\@h2:/p/one, 104\@h2:/p/two)\n";
+    ($rc, $out, $err) = teai($env, 'who');
+    is $rc, 0, 'who exits 0 with shared MCP';
+    like $out, qr/^\Q$s1\E .* live=mcp\(2\),wait /m, 'who shows two MCP entries';
+    like $out, qr/^\Q$s2\E .* live=exec\(2\) /m, 'who shows counts for other kinds too';
+    is $err, $warning, 'who warns once for the shared MCP session';
+    is_deeply [ teai($env, 'who', '--role', 'dev') ], [ 0, $line{$s2} =~ s/live=exec/live=exec(2)/r, '' ],
+        'who warns only for listed sessions';
+    ($rc, $out, $err) = teai($env, 'who', '--json', '--role', 'rev');
+    is_deeply [ $rc, $err ], [ 0, $warning ], 'who --json warns once on stderr';
+    is_deeply JSON::PP::decode_json($out)->{entries}, [ @$s1_entries,
+        { kind => 'mcp', host => 'h2', pid => 104, cwd => '/p/two', seen => $t2 },
+    ], 'who --json shows both MCP entries and the wait entry';
+}
 
 for my $case ([ [ '--agent', 'bogus' ], "unknown agent 'bogus'" ], [ [ '--project', 'a.b' ], "invalid project id 'a.b'" ],
     [ [ '--role', 'a.b' ], "invalid role 'a.b'" ], [ ['extra'], 'usage: teai who [--project P] [--role R] [--agent AGENT] [--json]' ]) {

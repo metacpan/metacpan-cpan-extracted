@@ -3,7 +3,7 @@ package Developer::Dashboard::PageRuntime;
 use strict;
 use warnings;
 
-our $VERSION = '6.36';
+our $VERSION = '6.43';
 
 use Capture::Tiny qw(capture);
 use Developer::Dashboard::DataHelper qw(j je);
@@ -1080,15 +1080,22 @@ sub _saved_ajax_child_exited {
     local $?;
     return ( 1, 0 ) if !defined $pid || $pid !~ /^\d+$/ || $pid < 1;
     if ( is_windows() ) {
-        # waitpid cannot reap a GoRoutine (CreateProcess) child on Windows,
-        # so ask the native process API instead: process_exited is the
-        # non-reaping completion check, and wait_process collects the child
-        # and returns its shell-style exit code, which is shifted back into
-        # the wait status word the callers expect. The spawn registry keeps
-        # the process object alive until this wait, so the code survives.
+        # process_exited is the non-reaping completion check, and it stays
+        # the gate: nothing is collected for a worker whose exit it has not
+        # confirmed. The saved ajax worker is an open3 child, so it sits in
+        # Perl's own child table, and a waitpid is the collection that
+        # releases that table's handle and yields the worker's real wait
+        # status - the same collection the POSIX branch below performs.
+        # The reap runs only after the confirmation, and non-blocking, so
+        # the poll loops around this sub keep their shape. A pid the child
+        # table no longer holds (a GoRoutine spawn child, which waitpid
+        # cannot reap on Windows) falls through to wait_process, whose
+        # registry keeps that process object alive until the wait.
         require Developer::Dashboard::GoRoutine;
         return ( 0, undef )
           if !Developer::Dashboard::GoRoutine::process_exited($pid);
+        my $waited = waitpid( $pid, WNOHANG );
+        return ( 1, $? ) if $waited == $pid;
         my $code = Developer::Dashboard::GoRoutine::wait_process($pid);
         return ( 1, $code << 8 );
     }
@@ -1809,6 +1816,15 @@ Cleanup sends SIGTERM first and then waits a bounded, elapsed-time grace window
 for the worker and its group to exit on their own, so a worker that installs a
 SIGTERM handler can reap its children, remove scratch files, and flush partial
 output before the SIGKILL escalation clears whatever is left.
+
+On Windows, a saved Ajax worker's exit is confirmed before it is collected:
+the native process check reports whether the worker has exited, and nothing
+is collected while it has not. A worker launched as a direct child of the
+runtime, the saved Ajax shape, is then collected with a non-blocking waitpid,
+which releases the child-table handle and returns the worker's real wait
+status, so the exit code the caller sees is the worker's own rather than a
+stand-in. A spawned child that does not sit in the child table is collected
+through the spawn registry's wait instead.
 
 =head2 _template_include_roots
 

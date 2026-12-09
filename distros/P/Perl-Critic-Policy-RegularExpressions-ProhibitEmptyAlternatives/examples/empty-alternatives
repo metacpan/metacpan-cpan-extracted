@@ -1,6 +1,6 @@
 #!/trw/local/perl/default/bin/perl
 
-use 5.006001;
+use 5.010001;
 
 use strict;
 use warnings;
@@ -16,7 +16,7 @@ use Perl::Critic::Policy::RegularExpressions::ProhibitEmptyAlternatives;
 use Pod::Usage;
 use Readonly;
 
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 
 Readonly::Scalar my $DEFAULT_SINGLE_FILE_FORMAT => 4;
 Readonly::Scalar my $DEFAULT_MULTI_FILE_FORMAT  => 5;

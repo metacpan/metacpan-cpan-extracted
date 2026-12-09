@@ -53,10 +53,11 @@ given value.
 
 Full example: F<eg/leaderboard.pl>.
 
-=head2 Cache-aside memoization (compute once)
+=head2 Cache-aside memoization
 
 C<get_or_set> stores a key's value once; racing callers all receive the same
-stored value, so an expensive computation is shared across the fleet.
+stored value, so the fleet agrees on one result. Callers that miss at the same
+time each compute it, so keep the computation free of side effects.
 
     use Data::HashMap::Shared::IS;   # int id -> string result
     my $cache = Data::HashMap::Shared::IS->new('/tmp/memo.shm', 100_000);
@@ -148,8 +149,9 @@ client that keeps retrying stays limited until it backs off for a full window.
 
 C<incr> croaks only when there is no room, as in a flood of new subjects inside
 one window; C<allow> then refuses rather than dies. Flush expired subjects on a
-timer, with a slice that cycles the whole table inside one window, or give the
-map a C<$max_size> and let eviction reclaim them:
+timer, with a slice that cycles the whole table inside one window. A
+C<$max_size> is no substitute: eviction can drop a subject that is still
+limited, and its next hit starts again at 1.
 
     # once a second: the 262144 slots this map can grow to, over the 60s window
     my ($flushed, $done) = $rl->flush_expired_partial(5000);
@@ -203,8 +205,10 @@ C<< ->new($path, $max_entries, $max_size, $ttl, $lru_skip, $arena_cap) >>
 
 =over
 
-=item * B<$max_entries> -- the live-key count to run at; the table grows and
-shrinks up to it.
+=item * B<$max_entries> -- sizes the table: 1000 gives 2048 slots, designed
+for 1536 live keys (C<max_entries> reports it). Inserts succeed until every
+slot is taken, but run at the design load; the table grows and shrinks below
+that ceiling.
 
 =item * B<$max_size> -- LRU cap (0 = no eviction).
 

@@ -32,7 +32,7 @@ use Data::Identifier;
 
 use parent qw(Data::Identifier::Interface::Userdata Data::Identifier::Interface::Simple Data::Identifier::Interface::Subobjects);
 
-our $VERSION = v0.08;
+our $VERSION = v0.10;
 
 my @_clock_blacklist = grep {defined} (
     eval {CLOCK_BOOTTIME},
@@ -41,7 +41,6 @@ my @_clock_blacklist = grep {defined} (
     eval {CLOCK_THREAD_CPUTIME_ID},
 );
 my @_clock_whitelist = grep {defined} (
-    eval {CLOCK_REALTIME},
     eval {CLOCK_REALTIME_COARSE}, eval {CLOCK_REALTIME_FAST}, eval {CLOCK_REALTIME_PRECISE}, eval {CLOCK_REALTIME},
 );
 
@@ -251,11 +250,11 @@ sub time {
     }
 
     if (defined $self->{ss32k}) {
-        return sprintf('%02u:%2u:%02u.%05u%s', $self->{hour}, $self->{minute}, $self->{second}, (($v & 0x7FFF) * 100_000 / 0x8000), $utc ? 'Z' : '');
+        return sprintf('%02u:%02u:%02u.%05u%s', $self->{hour}, $self->{minute}, $self->{second}, (($v & 0x7FFF) * 100_000 / 0x8000), $utc ? 'Z' : '');
     } elsif (defined $self->{second}) {
-        return sprintf('%02u:%2u:%02u%s', $self->{hour}, $self->{minute}, $self->{second}, $utc ? 'Z' : '');
+        return sprintf('%02u:%02u:%02u%s', $self->{hour}, $self->{minute}, $self->{second}, $utc ? 'Z' : '');
     } elsif (defined $self->{minute}) {
-        return sprintf('%02u:%2u%s', $self->{hour}, $self->{minute}, $utc ? 'Z' : '');
+        return sprintf('%02u:%02u%s', $self->{hour}, $self->{minute}, $utc ? 'Z' : '');
     } elsif (defined $self->{hour}) {
         return sprintf('%02u%s', $self->{hour}, $utc ? 'Z' : '');
     } else {
@@ -405,7 +404,7 @@ sub day {
 # ---- Implementation of Data::Identifier::Interface::Simple ----
 
 sub displayname {
-    my ($self, $part, %opts) = @_;
+    my ($self, %opts) = @_;
 
     # compatibility
     delete $opts{default};
@@ -499,7 +498,7 @@ SIRTX::Datecode - module for interacting with SIRTX Datecodes
 
 =head1 VERSION
 
-version v0.08
+version v0.10
 
 =head1 SYNOPSIS
 

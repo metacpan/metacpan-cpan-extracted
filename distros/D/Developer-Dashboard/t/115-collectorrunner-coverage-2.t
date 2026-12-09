@@ -636,6 +636,6 @@ Drive only this file with verbose output while iterating on a fix:
 
 Confirm the collector runner still reads clean on every coverage metric:
 
-  d2 docker compose exec dev perl script/coverage-gate
+  d2 docker compose exec dev perl -It/lib -MLocal::CoverageGate -e 'exit Local::CoverageGate::main(@ARGV)'
 
 =cut

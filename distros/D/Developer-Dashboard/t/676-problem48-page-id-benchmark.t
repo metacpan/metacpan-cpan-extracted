@@ -6,9 +6,11 @@ use warnings;
 use Capture::Tiny qw(capture);
 use File::Spec;
 use FindBin;
+use lib File::Spec->catdir( $FindBin::Bin, 'lib' );
+use Local::Problem48::PageIdBenchmark ();
 use Test::More;
 
-my $script = File::Spec->catfile( $FindBin::Bin, '..', 'script', 'problem48-page-id-benchmark' );
+my $script = \&Local::Problem48::PageIdBenchmark::run;
 
 my ( $help_out, $help_err, $help_exit ) = _run('--help');
 is( $help_exit, 0, 'page-id benchmark help exits successfully' );
@@ -38,7 +40,12 @@ done_testing;
 sub _run {
     my (@arguments) = @_;
     my ( $stdout, $stderr, $exit ) = capture {
-        system $^X, $script, @arguments;
+        my $rc = eval { $script->(@arguments) };
+        if ( !defined $rc ) {
+            print STDERR $@;
+            $rc = 255;
+        }
+        return $rc;
     };
     return ( $stdout, $stderr, $exit );
 }

@@ -6,7 +6,7 @@ use Dancer2::Plugin;
 use Dancer2::Core::Hook;
 use Uniform::HTMX;
 
-our $VERSION = '1.00';
+our $VERSION = '1.01';
 
 # One driver, shared by every request. driver() hands back a coderef that
 # builds a fresh Uniform::HTMX (sub)instance per call - see "extending
@@ -75,7 +75,7 @@ Uniform::HTMX::Dancer2 - HTMX integration for Dancer2 applications
 
 =head1 VERSION
 
-Version 1.00
+Version 1.01
 
 =head1 SYNOPSIS
 
@@ -135,7 +135,7 @@ Convenience helper that returns boolean C<1> if the current request was initiate
 
 =head1 AUTHOR
 
-Joshua S. Day C<< <HAX@cpan.org> >>
+Joshua S. Day C<< <haxmeister@hotmail.com> >>
 
 =head1 LICENSE AND COPYRIGHT
 

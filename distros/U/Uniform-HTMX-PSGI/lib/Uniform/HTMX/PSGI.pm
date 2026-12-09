@@ -6,7 +6,7 @@ use parent 'Uniform::HTMX';
 use Scalar::Util qw(blessed);
 use Carp qw(croak);
 
-our $VERSION = '1.04';
+our $VERSION = '1.05';
 
 sub new {
     my ($class, $env) = @_;

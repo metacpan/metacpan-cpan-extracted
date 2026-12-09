@@ -178,7 +178,7 @@ glyphs fall back to C<🏷️>, and common damaged joined emoji sequences such a
 C<🧑‍💻> are repaired so edit and play routes stop showing Unicode replacement
 boxes from older bookmark files.
 
-The default web bind is C<0.0.0.0:7890>. Trust is still decided from the request origin and host header, not from the listen address.
+The default web bind is C<127.0.0.1:7890>; a wider bind happens only when a host is explicitly configured. Trust is still decided from the request origin and host header, not from the listen address.
 
 C<DD-OOP-LAYERS> comparisons normalise canonical path identities, so symlinked
 aliases such as macOS C</var/...> versus C</private/var/...> do not break

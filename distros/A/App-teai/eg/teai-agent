@@ -14,6 +14,8 @@ unless (grep { -f "$_/$agent" && -x _ } map { length ? $_ : '.' } split /:/, $EN
 my $out = qx{teai join --agent \Q$agent\E};
 exit($? >> 8 || 1) if $?;
 my ($id) = $out =~ /\Aexport TEAI_SESSION=(\S+)\n\z/ or die "teai-agent: unexpected join output: $out";
+print STDERR "teai-agent: replacing inherited TEAI_SESSION=$ENV{TEAI_SESSION} with a new session\n"
+    if defined $ENV{TEAI_SESSION} && length $ENV{TEAI_SESSION};
 $ENV{TEAI_SESSION} = $id;
 print STDERR "teai session $id\n";
 if ($agent eq 'codex') {

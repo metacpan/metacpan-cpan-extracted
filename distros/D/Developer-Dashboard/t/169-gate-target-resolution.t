@@ -13,9 +13,9 @@ use Cwd qw(getcwd abs_path);
 
 # The gate under test, resolved from THIS file's location so the spec works from
 # any working directory - which is itself the property the spec is about.
-my $GATE = File::Spec->catfile( $FindBin::Bin, File::Spec->updir, 'script', 'coverage-gate' );
+my $ENTRY = File::Spec->catfile( $FindBin::Bin, File::Spec->updir, 't', 'lib', 'Local', 'CoverageGate.pm' );
 
-plan skip_all => "coverage-gate not found at $GATE" if !-f $GATE;
+plan skip_all => "coverage-gate not found at $ENTRY" if !-f $ENTRY;
 
 # Devel::Cover is an optional development tool, not a declared runtime
 # dependency. Without it the gate takes a different and correct path - it
@@ -40,7 +40,6 @@ my $HAS_COVER = eval { require Devel::Cover::DB::IO; 1 } ? 1 : 0;
 # exercise the other branch and pass for the wrong reason.
 sub temp_checkout {
     my $dir = tempdir( CLEANUP => 1 );
-    make_path( File::Spec->catdir( $dir, 'script' ) );
     # List form, no shell: the old
     #   system("git init -q '$dir' >/dev/null 2>&1")
     # never ran git on Windows - cmd.exe has no /dev/null, so the redirect
@@ -53,16 +52,29 @@ sub temp_checkout {
 
 # Purpose: copy the gate (and its checker sibling, which it refuses without)
 #          into a directory, making that directory look like a repository root.
+#          The gate is the Local::CoverageGate module: it derives its root
+#          from its own location three levels down (t/lib/Local), so the copy
+#          sits there, and the root it returns is what run_from invokes.
 # Input:   the destination root.
-# Output:  the path of the copied gate.
+# Output:  the destination root, for run_from.
 sub install_gate {
     my ($root) = @_;
-    my $dest = File::Spec->catfile( $root, 'script', 'coverage-gate' );
-    _copy( $GATE, $dest );
-    my $checker = File::Spec->catfile( $FindBin::Bin, File::Spec->updir, 'script', 'check-all-metric-coverage' );
-    _copy( $checker, File::Spec->catfile( $root, 'script', 'check-all-metric-coverage' ) ) if -f $checker;
-    chmod 0755, $dest;
-    return $dest;
+    my $local = File::Spec->catdir( $root, 't', 'lib', 'Local' );
+    make_path($local);
+    _copy( $ENTRY, File::Spec->catfile( $local, 'CoverageGate.pm' ) );
+    my $checker = File::Spec->catfile( $FindBin::Bin, File::Spec->updir, 't', 'lib', 'Local', 'CoverageChecker.pm' );
+    _copy( $checker, File::Spec->catfile( $local, 'CoverageChecker.pm' ) ) if -f $checker;
+
+    # The module form expands the default test path on the way to a dry run,
+    # and an empty t/ refuses as "no instrumentable test files" before the
+    # resolution behaviour under test is reached. One inert fixture test
+    # file gives the expansion something to find; a dry run never runs it.
+    my $fixture_test = File::Spec->catfile( $root, 't', '00-fixture.t' );
+    open my $tfh, '>', $fixture_test or die "cannot write $fixture_test: $!";
+    print {$tfh} "use Test::More; ok(1, 'fixture'); done_testing();\n";
+    close $tfh;
+
+    return $root;
 }
 
 # Purpose: copy one file. Input: source and destination. Output: nothing; dies.
@@ -87,7 +99,7 @@ sub _copy {
 # see a defect in the DEFAULT resolution. --dry-run keeps that safe: it builds
 # the delete command and returns before running it.
 sub run_from {
-    my ( $gate, $dir, @args ) = @_;
+    my ( $gate_root_path, $dir, @args ) = @_;
     my $prev = getcwd();
     chdir $dir or die "cannot enter $dir: $!";
     # Capture::Tiny + list form, no shell: the old
@@ -97,8 +109,14 @@ sub run_from {
     # name, or volume label syntax is incorrect") and the read below died
     # at line 76 (round 73). The refusal is printed on stderr, so both
     # streams are captured and concatenated. $^X is the selected Perl on
-    # every platform, as the gate itself does for its child probe.
-    my ( $stdout, $stderr, $status ) = capture { system( $^X, $gate, '--dry-run', @args ) };
+    # every platform, as the gate itself does for its child probe. The child
+    # loads the gate copy installed under the given root's t/lib and exits
+    # with main()'s return.
+    my $tlib = File::Spec->catdir( $gate_root_path, 't', 'lib' );
+    my ( $stdout, $stderr, $status ) = capture {
+        system( $^X, '-I', $tlib, '-MLocal::CoverageGate', '-e',
+            'exit Local::CoverageGate::main(@ARGV)', '--', '--dry-run', @args )
+    };
     chdir $prev or die "cannot return to $prev: $!";
     return { status => $status, output => ( $stdout // '' ) . ( $stderr // '' ) };
 }
@@ -125,7 +143,6 @@ SKIP: {
         if !$HAS_COVER;
 
     my $gate_root = tempdir( CLEANUP => 1 );      # NOT a git checkout
-    make_path( File::Spec->catdir( $gate_root, 'script' ) );
     my $gate = install_gate($gate_root);
 
     my $r = run_from( $gate, getcwd() );          # cwd IS a checkout
@@ -167,7 +184,8 @@ t/169-gate-target-resolution.t - which tree the coverage gate actually measures
 
 =head1 PURPOSE
 
-Pins the tree-resolution contract of C<script/coverage-gate>: it refuses when
+Pins the tree-resolution contract of the coverage gate (C<Local::CoverageGate>
+under C<t/lib>): it refuses when
 its own repository and the caller's working directory are two DIFFERENT git
 checkouts, proceeds when only one side is a checkout, and reports the database
 it resolved as an absolute path.
@@ -205,7 +223,7 @@ The full suite under C<prove -lr t>, and the coverage gate that reads it.
 The failure this pins, reproduced by hand:
 
     cd /home/mv/Sandbox/ddd/dd-744
-    perl /home/mv/projects/developer-dashboard/script/coverage-gate --dry-run
+    perl -I/home/mv/projects/developer-dashboard/t/lib -MLocal::CoverageGate -e 'exit Local::CoverageGate::main(@ARGV)' -- --dry-run
 
 Before the fix this exits 0 and reports C<database : cover_db> - a relative name,
 byte-identical from either tree, which is why reading that output cannot detect

@@ -1,6 +1,6 @@
 package My::Module::Meta;
 
-use 5.006001;
+use 5.010001;
 
 use strict;
 use warnings;
@@ -8,7 +8,7 @@ use warnings;
 use Carp;
 use Exporter;
 
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 
 our @ISA = qw{ Exporter };
 
@@ -157,6 +157,8 @@ sub recommended_module_versions {
     );
 }
 
+sub release_status { 'stable' }
+
 sub requires {
     my ( $self, @extra ) = @_;
 ##  if ( ! $self->distribution() ) {
@@ -177,7 +179,7 @@ sub requires {
 }
 
 sub requires_perl {
-    return 5.006001;
+    return '5.010001';
 }
 
 sub script_files {
@@ -315,6 +317,11 @@ recommended modules.
 
 This subroutine returns an array of the names and versions of required
 modules. Any arguments will be appended to the returned list.
+
+=head2 release_status
+
+This returns the L<CPAN::Meta::Spec|CPAN::Meta::Spec> release status for
+the distribution.
 
 =head2 requires
 

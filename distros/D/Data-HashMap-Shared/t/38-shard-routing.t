@@ -152,6 +152,12 @@ for my $shards (1, 4, 64, 1024) {
     my $back = Data::HashMap::Shared::II->new_sharded($p, 8, 40_000);
     is scalar(grep { defined $back->get($_) } 1 .. 200), 200,
         '  ... and the original set is intact';
+    undef $back;
+
+    ok !eval { Data::HashMap::Shared::II->new_sharded($p, 4, 40_000); 1 },
+        'a legacy set opened with too few shards is refused';
+    like $@, qr/\Q$p.4\E exists: the legacy set has more than 4 shards/,
+        '  ... naming the first shard it would ignore';
 }
 
 

@@ -1,7 +1,7 @@
-Logic-Relational-MCP (v0.11)
+Logic-Relational-MCP (v0.12)
 
-Model Context Protocol (MCP) server for Logic::Relational knowledge bases. 
-Expose any Logic::Relational (>= 0.04) program to LLMs (Claude Desktop,
+Model Context Protocol (MCP) server for Logic::Relational knowledge bases.
+Expose any Logic::Relational (>= 0.10) program to LLMs (Claude Desktop,
 Cursor, LM Studio, or custom MCP clients) in a single line of Perl over stdio
 or HTTP, or launch it directly via the bundled CLI.
 
@@ -34,12 +34,14 @@ Or launch a .pm knowledge base directly from the command line:
     logic-relational-mcp -I ./examples --module HospitalKB
     logic-relational-mcp -I ./examples --module HospitalKB --http 3000
 
-DYNAMIC KNOWLEDGE BASES
+DYNAMIC & DATABASE-BACKED KNOWLEDGE BASES
 
-Although Logic::Relational::MCP v0.10 is read-only over MCP, backing predicates
-with Logic::Relational generators (e.g., querying a live SQLite, MariaDB, or
-PostgreSQL table, or live telemetry/APIs) gives you a live-updating knowledge
-base automatically—each MCP query evaluates against the latest external data.
+Although Logic::Relational::MCP v0.12 is read-only over MCP, your underlying
+knowledge base does not have to be static. Use Logic::Relational::DBI to bind
+live SQL tables or views (SQLite, PostgreSQL, MariaDB, MySQL, or any ANSI-SQL
+DBI driver) directly as predicates, or use custom Logic::Relational generators
+for non-SQL sources such as live APIs or telemetry. Each MCP query evaluates
+against the latest external data automatically.
 
 INSTALLATION
 

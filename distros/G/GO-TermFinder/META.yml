@@ -27,5 +27,5 @@ requires:
 resources:
   bugtracker: https://github.com/gsherloc/GO-TermFinder/issues
   repository: https://github.com/gsherloc/GO-TermFinder.git
-version: '0.91'
+version: '0.93'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

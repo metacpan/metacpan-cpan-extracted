@@ -82,7 +82,7 @@ Developer Dashboard - a home for day-to-day development
 
 =head1 VERSION
 
-6.36
+6.43
 
 =head1 INTRODUCTION
 
@@ -678,6 +678,8 @@ The deep topics live in their own guides:
 =item * L<Developer::Dashboard::Guide::Pages> - creating and working with saved pages
 
 =item * L<Developer::Dashboard::Guide::Collectors> - working with collectors
+
+=item * L<Developer::Dashboard::Guide::WebSocket> - live streams over WebSocket
 
 =item * L<Developer::Dashboard::Guide::Docker> - Docker Compose workflows
 

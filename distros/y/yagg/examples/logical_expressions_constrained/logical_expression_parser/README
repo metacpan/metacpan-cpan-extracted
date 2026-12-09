@@ -2,7 +2,7 @@ This is the source code for a simple logical expression parser. The
 distribution is based on the easy-to-use makefile framework I have developed,
 the same one that yagg's generated code uses. Its GNUmakefile includes yagg's
 installed copy of the framework, so install yagg first (or run
-"make YAGG_TEMPLATE=/path/to/yagg/input_generator_code"). Building it needs
+"make YAGG_TEMPLATE=/path/to/yagg/share"). Building it needs
 bison and flex.
 The interesting bits for this sample code are in src/
 

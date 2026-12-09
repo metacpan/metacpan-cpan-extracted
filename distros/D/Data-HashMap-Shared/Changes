@@ -1,5 +1,17 @@
 Revision history for Data-HashMap-Shared
 
+0.24      2026-12-08
+          - New: attach-only C API (shm_api.h) for II, IS, SI and SS maps and
+            shard sets.
+          - Lock recovery keeps working with more than 256 maps open in one
+            process.
+          - Lock recovery no longer takes a lock from a live process whose main
+            thread has exited.
+          - Under taint mode, new_sharded refuses a tainted size, shard count or
+            file mode, as new does.
+          - new_sharded refuses to open a pre-0.20 shard set with fewer shards
+            than it has.
+
 0.23      2026-10-07
           - Shorter documentation.
 

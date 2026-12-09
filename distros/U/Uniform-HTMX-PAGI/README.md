@@ -67,7 +67,7 @@ prove -Ilib t/
 
 ## License and Copyright
 
-This software is Copyright (c) 2026 by Joshua S. Day `<HAX@cpan.org>`[cite: 6, 7].
+This software is Copyright (c) 2026 by Joshua S. Day `<haxmeister@hotmail.com>`[cite: 6, 7].
 
 This is free software, licensed under:
 

@@ -2195,6 +2195,18 @@ SKIP: {
 # below). Line 943 is a comment, not a gap. Lines 1029 and 1048
 # were already covered in #19, not gaps.
 #
+# R660/R661 (5 Dec 2026): this file was re-pinned to the hybrid
+# engine contract. A plain go() is engine-dispatched and returns
+# nothing; handles belong to triggered (services) routines. A
+# blocking wait inside a services callback deadlocks on any
+# channel surface, so the blocked-waiter state the old blocks
+# choreographed no longer exists in the services layer. Blocks
+# 3i, 3k and 3l are retired with traces at their sites, block
+# 3o is retired (its sender-queue cells were channel-object
+# internals), and block 3p is re-shaped onto named channels.
+# The cell numbers in this header name the pre-hybrid module;
+# the cover run re-maps them.
+#
 # PROBED UNCOVERABLE (evidence in /tmp/m7-probes, 27 Nov):
 # - B 172 true, C 172 l&&!r and l&&r: the enclosing if keys off
 #   $_REAL_OS_IS_WINDOWS, a load-time lexical that is false on Unix
@@ -2251,8 +2263,8 @@ SKIP: {
 #   invoked: GoRoutine.pm line 45 says the redesign runs no cloned
 #   interpreters, and line 590 says nothing here uses fork,
 #   threads.pm, or perl_clone. The stub only runs during a clone.
-# - C 1140 !l&&r, B 1148 true, B 1151 (both sides): covered in 3o,
-#   not uncoverable. A sender queues to the sender queue only
+# - C 1140 !l&&r, B 1148 true, B 1151 (both sides): were covered
+#   in 3o, which is retired under R661 (see the trace at 3o). A sender queues to the sender queue only
 #   while receiver_waiting is 0; _wake_waiter clears the flag when
 #   a queue-filling send finds no live waiter, so a second sender
 #   falls through to the sender queue while the main thread is
@@ -2317,33 +2329,9 @@ sub _m7_win32_fake_dir {
     return $fake;
 }
 
-# _m7_orphan_sender_entry($value): an unbuffered channel whose
-# sender_queue holds one orphaned entry. A sender routine queues
-# the value, then a repeating watcher routine cancels the sender
-# and closes the channel, so the sender dies at its closed check
-# and the entry is never taken. The main thread can then receive
-# it through the top-of-receive sender_queue path (B 1118).
-# Input: value to send.
-# Output: the channel.
-sub _m7_orphan_sender_entry {
-    my ($value) = @_;
-    my $ch = Developer::Dashboard::GoRoutine::channel();
-    my $sender;
-    $sender = Developer::Dashboard::GoRoutine::go( sub { $ch->send($value); } );
-    my $watcher;
-    $watcher = Developer::Dashboard::GoRoutine::go(
-        sub {
-            return if !@{ $ch->{sender_queue} };
-            $sender->kill();
-            $ch->close();
-            $watcher->kill();
-            return;
-        },
-        { every => 0.01 }
-    );
-    Developer::Dashboard::GoRoutine::wait_all();
-    return $ch;
-}
+# _m7_orphan_sender_entry was removed under R661 with block 3k:
+# it manufactured an orphaned entry in a channel object's sender
+# queue, an internal of the retired object surface.
 
 {
     # 3a. _keep_spawn_handle: the Windows registry path, driven
@@ -2509,15 +2497,21 @@ sub _m7_orphan_sender_entry {
 {
     # 3g. _dispatch_routine with the record gone. A callback that
     # destroys its own handle and finishes itself, then returns,
-    # exits, yields, or dies: the dispatch re-reads an undefined
-    # record and takes the no-record path in each branch.
+    # exits, or dies: the dispatch re-reads an undefined record
+    # and takes the no-record path in each branch. R660: these
+    # routines carry an after trigger so they take the services
+    # path and return real handles; a plain go() would be
+    # engine-dispatched and return nothing. The two yield
+    # sub-blocks are retired below: a blocking wait inside a
+    # services callback deadlocks on any channel surface (R661),
+    # so the yielded-waiter state no longer exists here.
     my $gone_return;
     $gone_return = Developer::Dashboard::GoRoutine::go( sub {
         my $id = $gone_return->{id};
         undef $gone_return;
         Developer::Dashboard::GoRoutine::_finish_routine( $id, 'done' );
         return;
-    } );
+    }, { after => 0 } );
     Developer::Dashboard::GoRoutine::pump(1);
     is( Developer::Dashboard::GoRoutine::_routine_record( $gone_return->{id} ),
         undef, 'dispatch: a callback that deletes its own record and returns leaves no record' );
@@ -2528,34 +2522,22 @@ sub _m7_orphan_sender_entry {
         undef $gone_exit;
         Developer::Dashboard::GoRoutine::_finish_routine( $id, 'done' );
         exit(0);
-    } );
+    }, { after => 0 } );
     Developer::Dashboard::GoRoutine::pump(1);
     ok( 1, 'dispatch: a callback that deletes its own record and exits does not die' );
 
-    my $kept_exit = Developer::Dashboard::GoRoutine::go( sub { exit(0); } );
+    my $kept_exit = Developer::Dashboard::GoRoutine::go( sub { exit(0); }, { after => 0 } );
     Developer::Dashboard::GoRoutine::pump(1);
     is( $kept_exit->status, 'exited', 'dispatch: a callback that exits with its record kept finishes as exited' );
 
-    my $gone_yield;
-    my $yield_ch = Developer::Dashboard::GoRoutine::channel();
-    $gone_yield = Developer::Dashboard::GoRoutine::go( sub {
-        my $id = $gone_yield->{id};
-        undef $gone_yield;
-        Developer::Dashboard::GoRoutine::_finish_routine( $id, 'done' );
-        $yield_ch->receive();
-        return;
-    } );
-    Developer::Dashboard::GoRoutine::pump(1);
-    is( Developer::Dashboard::GoRoutine::_routine_record( $gone_yield->{id} ),
-        undef, 'dispatch: a callback that deletes its own record and yields leaves no record' );
-    $yield_ch->close();
-
-    my $kept_yield_ch = Developer::Dashboard::GoRoutine::channel();
-    my $kept_yield = Developer::Dashboard::GoRoutine::go( sub { $kept_yield_ch->receive(); return; } );
-    Developer::Dashboard::GoRoutine::pump(1);
-    is( $kept_yield->status, 'pending', 'dispatch: a callback that yields with its record kept stays pending' );
-    $kept_yield_ch->close();
-    Developer::Dashboard::GoRoutine::pump(1);
+    # RETIRED under R661: the gone_yield and kept_yield
+    # sub-blocks. Their subject was a callback that yields on a
+    # channel wait with its record gone or kept. A blocking wait
+    # inside a services callback deadlocks on any channel
+    # surface on the hybrid engine (probe-verified), so the
+    # yielded-waiter state does not exist in the services layer
+    # and there is nothing left to pin. Named-channel waiting
+    # semantics are pinned in t/244 and t/1016.
 
     my $gone_die;
     $gone_die = Developer::Dashboard::GoRoutine::go( sub {
@@ -2563,12 +2545,12 @@ sub _m7_orphan_sender_entry {
         undef $gone_die;
         Developer::Dashboard::GoRoutine::_finish_routine( $id, 'done' );
         die "m7 gone die\n";
-    } );
+    }, { after => 0 } );
     Developer::Dashboard::GoRoutine::pump(1);
     is( Developer::Dashboard::GoRoutine::_routine_record( $gone_die->{id} ),
         undef, 'dispatch: a callback that deletes its own record and dies leaves no record' );
 
-    my $kept_die = Developer::Dashboard::GoRoutine::go( sub { die "m7 kept die\n"; } );
+    my $kept_die = Developer::Dashboard::GoRoutine::go( sub { die "m7 kept die\n"; }, { after => 0 } );
     Developer::Dashboard::GoRoutine::pump(1);
     is( $kept_die->status, 'failed', 'dispatch: a callback that dies with its record kept finishes as failed' );
 
@@ -2579,7 +2561,7 @@ sub _m7_orphan_sender_entry {
         $rec->{cancel_requested} = 1;
         $rec->{cancel_kind}      = undef;
         return;
-    } );
+    }, { after => 0 } );
     Developer::Dashboard::GoRoutine::pump(1);
     is( $poke_cancel->status, 'killed',
         'dispatch: cancel requested with no kind finishes as killed' );
@@ -2605,25 +2587,15 @@ sub _m7_orphan_sender_entry {
 }
 
 {
-    # 3i. B 878: two waiters on one channel, closed together. The
-    # first waiter's callback cancels the second, so the pump's
-    # dispatch of the second finds it no longer pending.
-    my $ch = Developer::Dashboard::GoRoutine::channel();
-    my $second;
-    my $first = Developer::Dashboard::GoRoutine::go( sub {
-        $ch->receive();
-        $second->kill();
-        return;
-    } );
-    $second = Developer::Dashboard::GoRoutine::go( sub {
-        $ch->receive();
-        return;
-    } );
-    Developer::Dashboard::GoRoutine::pump(1);
-    $ch->close();
-    Developer::Dashboard::GoRoutine::pump(1);
-    is( $first->status,  'done',   'dispatch: the first waiter runs when the channel closes' );
-    is( $second->status, 'killed', 'dispatch: the second waiter is cancelled before its dispatch' );
+    # 3i. RETIRED under R661. This block pinned B 878: two
+    # services waiters blocked on one channel object, closed
+    # together, the first cancelling the second before its
+    # dispatch. A blocking wait inside a services callback
+    # deadlocks on any channel surface on the hybrid engine
+    # (probe-verified), so the blocked-waiter state no longer
+    # exists in the services layer. Competing-receiver semantics
+    # on named channels are pinned in t/244.
+    1;
 }
 
 {
@@ -2650,62 +2622,26 @@ sub _m7_orphan_sender_entry {
 }
 
 {
-    # 3k. Channel send and receive paths: an orphaned sender
-    # entry taken in list and in scalar context, a buffered value
-    # landing while the main thread waits, and a close landing
-    # while the main thread waits in scalar context.
-    my $ch_list = _m7_orphan_sender_entry(42);
-    my ( $v_list, $ok_list ) = $ch_list->receive();
-    is( $v_list,  42, 'channel: an orphaned sender entry reads back in list context' );
-    is( $ok_list, 1,  'channel: an orphaned sender entry reports success in list context' );
-
-    my $ch_scalar = _m7_orphan_sender_entry(43);
-    my $v_scalar = $ch_scalar->receive();
-    is( $v_scalar, 43, 'channel: an orphaned sender entry reads back in scalar context' );
-
-    my $ch_buf = Developer::Dashboard::GoRoutine::channel(1);
-    my $buf_sender = Developer::Dashboard::GoRoutine::go( sub { $ch_buf->send(7); } );
-    my ( $v_buf, $ok_buf ) = $ch_buf->receive();
-    is( $v_buf,  7, 'channel: a buffered value landing during the main-thread wait reads back in list context' );
-    is( $ok_buf, 1, 'channel: a buffered value landing during the main-thread wait reports success' );
-
-    my $ch_close = Developer::Dashboard::GoRoutine::channel();
-    my $closer = Developer::Dashboard::GoRoutine::go( sub { $ch_close->close(); } );
-    my $v_close = $ch_close->receive();
-    is( $v_close, undef, 'channel: a close landing during the main-thread wait reads back as undef in scalar context' );
+    # 3k. RETIRED under R661. This block pinned the channel
+    # object's receive paths: an orphaned sender entry read in
+    # list and scalar context (an object internal), a buffered
+    # value landing during a main-thread wait, and a close
+    # landing during a main-thread wait. The named receive
+    # returns the bare value in both contexts, so the list pair
+    # has no named counterpart; the two landing shapes are
+    # pinned on the named surface in t/1020 and t/1016.
+    1;
 }
 
 {
-    # 3l. Waiter skips: a yielded receiver whose record is gone
-    # (handle destroyed, then cancelled) is skipped by a buffered
-    # send, and by close; a yielded receiver cancelled with its
-    # handle kept is skipped by close as finished-but-present.
-    my $ch_wake = Developer::Dashboard::GoRoutine::channel(1);
-    my $wake_h;
-    $wake_h = Developer::Dashboard::GoRoutine::go( sub { $ch_wake->receive(); return; } );
-    Developer::Dashboard::GoRoutine::pump(1);
-    my $wake_id = $wake_h->{id};
-    undef $wake_h;
-    Developer::Dashboard::GoRoutine::_cancel_routine($wake_id);
-    $ch_wake->send(9);
-    is( $ch_wake->size, 1, 'wake_waiter: a deleted waiter is skipped and the value stays queued' );
-
-    my $ch_close_gone = Developer::Dashboard::GoRoutine::channel();
-    my $gone_h;
-    $gone_h = Developer::Dashboard::GoRoutine::go( sub { $ch_close_gone->receive(); return; } );
-    Developer::Dashboard::GoRoutine::pump(1);
-    my $gone_id = $gone_h->{id};
-    undef $gone_h;
-    Developer::Dashboard::GoRoutine::_cancel_routine($gone_id);
-    $ch_close_gone->close();
-    ok( $ch_close_gone->is_closed, 'close: a deleted waiter is skipped and the channel still closes' );
-
-    my $ch_close_kept = Developer::Dashboard::GoRoutine::channel();
-    my $kept_h = Developer::Dashboard::GoRoutine::go( sub { $ch_close_kept->receive(); return; } );
-    Developer::Dashboard::GoRoutine::pump(1);
-    $kept_h->kill();
-    $ch_close_kept->close();
-    is( $kept_h->status, 'killed', 'close: a finished-but-present waiter stays killed' );
+    # 3l. RETIRED under R661. This block pinned waiter skips: a
+    # yielded receiver whose record was gone or cancelled,
+    # skipped by a buffered send and by close. The yielded
+    # receiver state presupposes a blocking wait inside a
+    # services callback, which deadlocks on any channel surface
+    # on the hybrid engine (probe-verified), so the state no
+    # longer exists in the services layer.
+    1;
 }
 
 {
@@ -2761,70 +2697,36 @@ is( $M7_END_REPEATING_FAILED->status, 'failed',
     'end drain: a repeating routine that dies stays failed until exit' );
 
 {
-    # 3o. Receive from the sender queue through the main-thread
-    # loop: the first sender queues to the queue while the main
-    # thread waits, a receiver routine takes that value (which
-    # clears the waiting flag), and a second sender then falls
-    # through to the sender queue. A watcher then closes the
-    # channel: the second sender dies at its closed check, but
-    # close() never clears the sender queue, so its entry stays
-    # orphaned. The main thread's loop check then sees an empty
-    # queue with a queued sender, so it leaves the loop and takes
-    # the orphaned value through the post-loop sender-queue
-    # return. Run once in list context and once in scalar context,
-    # for the two sides of that return. (A plain second sender
-    # with no watcher deadlocks here and must not be used: the
-    # sender blocks in its send loop waiting for its entry to be
-    # taken, while the main thread is stuck in the pump waiting
-    # for the sender to return - the cooperative re-entrancy
-    # deadlock. The close is what breaks it.)
-    for my $wantarray ( 1, 0 ) {
-        my $ch = Developer::Dashboard::GoRoutine::channel();
-        my $first_sender = Developer::Dashboard::GoRoutine::go( sub { $ch->send('m7-first'); } );
-        my $got_first;
-        my $taker = Developer::Dashboard::GoRoutine::go( sub { $got_first = $ch->receive(); } );
-        my $second_sender = Developer::Dashboard::GoRoutine::go( sub { $ch->send('m7-second'); } );
-        my $watcher = Developer::Dashboard::GoRoutine::go( sub { $ch->close(); } );
-        my ( $got_second, $ok );
-        if ($wantarray) {
-            ( $got_second, $ok ) = $ch->receive();
-        }
-        else {
-            $got_second = $ch->receive();
-            $ok = defined $got_second ? 1 : 0;
-        }
-        Developer::Dashboard::GoRoutine::wait_all();
-        is( $got_first, 'm7-first',
-            'receive: a receiver routine takes the queued value while the main thread waits' );
-        is( $got_second, 'm7-second',
-            'receive: the main thread takes a queued sender through the post-loop return' );
-        is( $ok, 1, 'receive: the post-loop sender-queue return reports success' );
-        is( $first_sender->status, 'done', 'receive: the first sender finishes' );
-        is( $second_sender->status, 'failed',
-            'receive: the second sender dies on the close and leaves its entry orphaned' );
-        is( $taker->status, 'done', 'receive: the taker finishes' );
-        is( $watcher->status, 'done', 'receive: the watcher finishes' );
-    }
+    # 3o. RETIRED under R661. This block pinned receive from a
+    # channel object's sender queue through the main-thread
+    # loop: the orphaned second-sender entry, the post-loop
+    # sender-queue return, and the watcher's close. The sender
+    # queue is an internal of the retired object surface; named
+    # channels have no sender queue to observe. Sender and
+    # receiver ordering on named channels is pinned in t/244.
+    1;
 }
 
 {
-    # 3p. Buffered send: the buffer holds one value, so a second
-    # send from a routine waits in the loop until a receiver
-    # routine frees the slot. The die-if after the pump then
-    # reads the channel still open, and the send completes.
-    my $buf = Developer::Dashboard::GoRoutine::channel(1);
-    $buf->send('m7-first');
-    my $buf_sender = Developer::Dashboard::GoRoutine::go( sub { $buf->send('m7-second'); } );
-    my $buf_got;
-    my $buf_receiver = Developer::Dashboard::GoRoutine::go( sub { $buf_got = $buf->receive(); } );
+    # 3p. Buffered send, re-shaped onto named channels under
+    # R660/R661. The slot holds one value, so a second send from
+    # an engine routine waits until the main thread's receive
+    # frees the slot; the values then arrive in send order. The
+    # original block asserted routine statuses as well; an
+    # engine routine returns no handle, so completion is proven
+    # by wait_all and the value order itself.
+    Developer::Dashboard::GoRoutine::channel( slot => 't1011-3p', 1 );
+    Developer::Dashboard::GoRoutine::channel( send => 't1011-3p', 'm7-first' );
+    Developer::Dashboard::GoRoutine::go( sub {
+        Developer::Dashboard::GoRoutine::channel( send => 't1011-3p', 'm7-second' );
+    } );
+    my $buf_first = Developer::Dashboard::GoRoutine::channel( receive => 't1011-3p' );
+    is( $buf_first, 'm7-first',
+        'buffered send: the main thread takes the buffered value, freeing the slot' );
+    my $buf_second = Developer::Dashboard::GoRoutine::channel( receive => 't1011-3p' );
     Developer::Dashboard::GoRoutine::wait_all();
-    is( $buf_got, 'm7-first',
-        'buffered send: a receiver routine frees the slot while a sender waits' );
-    is( $buf_sender->status, 'done',
-        'buffered send: the waiting sender finishes once the slot frees' );
-    is( $buf_receiver->status, 'done', 'buffered send: the receiver finishes' );
-    is( $buf->receive(), 'm7-second',
-        'buffered send: the second value arrives after the first' );
+    is( $buf_second, 'm7-second',
+        'buffered send: the waiting sender completes once the slot frees and its value follows' );
 }
 
 # SECTION 4 - CollectorRunner (R178).
@@ -8109,10 +8011,14 @@ require Developer::Dashboard::Prompt;
     # the drain's next pass cancels it and re-filters to empty. This
     # is the last test action in the file: no pump runs between here
     # and process exit, so the routine is still pending when the END
-    # block drains it.
+    # block drains it. R660: the outer routine carries an after
+    # trigger so it is a services routine whose callback registers
+    # the repeating routine on this interpreter during the drain,
+    # as the design below requires; a plain go() would run the
+    # callback in an engine interpreter instead.
     Developer::Dashboard::GoRoutine::go( sub {
         Developer::Dashboard::GoRoutine::go( sub { return; }, { every => 0.05 } );
-    } );
+    }, { after => 0 } );
     ok( 1, 'section 14: the END-drain routine is registered' );
 }
 

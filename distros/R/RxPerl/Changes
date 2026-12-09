@@ -1,5 +1,13 @@
 Revision history for Perl extension RxPerl
 
+v6.31.0 2026-12-08T11:15:42Z
+
+    - BREAKING change: op_retry($negative_number) doesn't retry, like rxjs 7. Use undef for infinite number of retries.
+    - BREAKING change: op_retry(4.5) is now equivalent to op_retry(5), like rxjs 7, doesn't continue forever
+    - op_retry optionally accepts hashref argument, with optional "count", "delay" and "reset_on_success" keys,
+      like rxjs 7
+    - fixed a bug, where an error's text could get lost downstream in some cases
+
 v6.30.1 2026-12-02T21:58:54Z
 
     - fixed: more memory leaks and errors

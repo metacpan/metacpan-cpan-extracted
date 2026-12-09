@@ -2,7 +2,7 @@
 # MIT License
 
 class Mojolicious {
-  version "0.047";
+  version "0.048";
   
   use Mojo::Home;
   use Mojo::Loader;

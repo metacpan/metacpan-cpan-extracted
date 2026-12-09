@@ -630,7 +630,11 @@ my @DOWN = (new_session(), new_session());
     ok armed($s, $w), 'single waiter: first armed';
     my $line = waiter_line($s);
     my $w2 = waiter($s);
-    quiet('single waiter: a second one', finish($w2, 10));
+    my ($rc2, $out2, $err2) = finish($w2, 10);
+    is $rc2, 0, 'single waiter: a second one exits 0';
+    is $out2, '', 'single waiter: a second one, no stdout';
+    is $err2, "teai: session $s already has a waiter (pid " . hook_pid($w) . ")\n",
+        'single waiter: a second one names the first waiter pid';
     cmp_ok $w2->{t1} - $w2->{t0}, '<', 1, 'single waiter: the second exits within 1 s';
     ok running($w), 'single waiter: the first keeps running';
     is waiter_line($s), $line, 'single waiter: the lock file still names the first';

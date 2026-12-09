@@ -45,5 +45,5 @@ requires:
   perl: '5.014'
 resources:
   repository: https://github.com/VVelox/Monitoring-Sneck-Checks
-version: v0.2.0
+version: v0.3.0
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

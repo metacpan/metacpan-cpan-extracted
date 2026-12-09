@@ -26,6 +26,7 @@ t/10-input.t
 t/11-random.t
 t/12-threads.t
 t/13-httpwg-suite.t
+t/14-utf8-input-leak.t
 t/20-oo.t
 t/structured-field-tests/binary.json
 t/structured-field-tests/boolean.json

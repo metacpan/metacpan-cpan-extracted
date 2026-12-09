@@ -281,8 +281,106 @@ subtest 'op_retry' => sub {
     my $o = cold('-abc#')->pipe( op_retry(3) );
     obs_is $o,  ['-abc-abc-abc-abc#'];
 
-    $o = cold('-abc#')->pipe( op_retry(-1), op_take(10) );
+    $o = cold('-abc#')->pipe( op_retry(2.5) );
+    obs_is $o,  ['-abc-abc-abc-abc#'];
+
+    $o = cold('-abc#')->pipe( op_retry(undef), op_take(10) );
     obs_is $o,  ['-abc-abc-abc-a'];
+
+    $o = cold('-abc#')->pipe( op_retry(-1), op_take(10) );
+    obs_is $o,  ['-abc#'];
+
+    $o = cold('-abc#')->pipe( op_retry(0), op_take(10) );
+    obs_is $o,  ['-abc#'];
+
+    $o = cold('-abc#')->pipe(
+        op_retry({ count => 2, reset_on_success => 0, delay => sub { rx_timer($_[1]) } }),
+    );
+    obs_is $o,  ['-abc--abc---abc#'];
+
+    $o = cold('-abc#')->pipe(
+        op_retry({ count => 2, reset_on_success => 0, delay => 1 }),
+    );
+    obs_is $o,  ['-abc--abc--abc#'];
+};
+
+# this subtest was written by Claude
+subtest 'op_retry reset_on_success' => sub {
+    my $o = cold('-a#')->pipe( op_retry({ count => 1 }) );
+    obs_is $o, ['-a-a#'], 'off by default: a value does not reset the count';
+
+    $o = cold('-a#')->pipe( op_retry({ count => 1, reset_on_success => 0 }) );
+    obs_is $o, ['-a-a#'], 'explicitly off';
+
+    $o = cold('-a#')->pipe( op_retry({ count => 1, reset_on_success => 1 }), op_take(5) );
+    obs_is $o, ['-a-a-a-a-a'], 'on: a source that emits before each error is retried without end';
+
+    $o = cold('-#')->pipe( op_retry({ count => 2, reset_on_success => 1 }) );
+    obs_is $o, ['---#'], 'on: a source that never emits still stops after count retries';
+
+    # attempts 1 and 2 fail at once, attempt 3 emits a value and then fails, later attempts fail at once
+    my $attempt;
+    my $source = rx_defer(sub { ++$attempt == 3 ? cold('-a#') : cold('-#') });
+
+    $attempt = 0;
+    $o = $source->pipe( op_retry({ count => 2 }) );
+    obs_is $o, ['---a#'], 'off: the two retries are used up before the value arrives';
+
+    $attempt = 0;
+    $o = $source->pipe( op_retry({ count => 2, reset_on_success => 1 }) );
+    obs_is $o, ['---a--#'], 'on: the value earns two more retries';
+
+    $o = cold('-a#')->pipe( op_retry({ reset_on_success => 1 }), op_take(3) );
+    obs_is $o, ['-a-a-a'], 'on, without a count';
+};
+
+# this subtest was written by Claude
+subtest 'op_retry delay' => sub {
+    my $o = cold('-a#')->pipe( op_retry({ count => 1, delay => 0 }) );
+    obs_is $o, ['-a-a#'], 'a delay of zero';
+
+    my @counts;
+    $o = cold('-#')->pipe( op_retry({ count => 3, delay => sub { push @counts, $_[1]; rx_of(1) } }) );
+    obs_is $o, ['----#'], 'callback returning a synchronous observable';
+    is \@counts, [1, 2, 3], 'callback receives the retry count, starting from 1';
+
+    $o = cold('-a#')->pipe( op_retry({ delay => 2 }), op_take(3) );
+    obs_is $o, ['-a---a---a'], 'without a count, keeps retrying';
+
+    $o = cold('-a#')->pipe( op_retry({ count => 5, delay => sub { rx_interval(2) } }), op_take(3) );
+    obs_is $o, ['-a---a---a'], 'only the first emission of the delay observable is used';
+
+    $o = cold('-a#')->pipe( op_retry({ count => 5, delay => sub { rx_timer(2)->pipe(op_ignore_elements) } }) );
+    obs_is $o, ['-a--|'], 'delay observable completing without a value completes the stream';
+
+    $o = cold('-a#')->pipe( op_retry({ count => 5, delay => sub { cold('--#') } }) );
+    obs_is $o, ['-a--#'], 'delay observable erroring sends an error';
+
+    my @events;
+    cold('-a#')->pipe( op_retry({ count => 5, delay => sub { die "boom\n" } }) )->subscribe(
+        sub { push @events, "next:$_[0]" },
+        sub { push @events, "error:$_[0]" },
+        sub { push @events, 'complete' },
+    );
+    RxPerl::SyncTimers->start;
+    is \@events, ['next:a', "error:boom\n"], 'delay callback dying sends its exception as the error';
+
+    $o = cold('-#')->pipe( op_retry({ count => 1, delay => 3 }) );
+    obs_is $o, ['-----#'], 'no extra wait once the count is used up';
+
+    $o = cold('-a#')->pipe( op_retry({ count => 1, delay => 1, reset_on_success => 1 }), op_take(3) );
+    obs_is $o, ['-a--a--a'], 'with reset_on_success';
+
+    $o = cold('-a#')->pipe( op_retry({ count => 1, delay => 1 }) );
+    obs_is $o, ['-a--a#'], 'without reset_on_success';
+
+    my $subscriptions = 0;
+    $o = rx_defer(sub { $subscriptions++; cold('-a#') })->pipe(
+        op_retry({ count => 5, delay => 5 }),
+        op_take_until(rx_timer(4)),
+    );
+    obs_is $o, ['-a--|'], 'unsubscribing during the delay';
+    is $subscriptions, 1, '...cancels the pending retry';
 };
 
 subtest 'op_buffer_count' => sub {

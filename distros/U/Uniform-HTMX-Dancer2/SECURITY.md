@@ -10,5 +10,5 @@ Version 1.00
 
 To report a security vulnerability, contact:
 
-* **Author:** Joshua S. Day `<HAX@cpan.org>`
+* **Author:** Joshua S. Day `<haxmeister@hotmail.com>`
 * **Repository:** [haxmeister/perl-Uniform-HTMX-Dancer2](https://github.com/haxmeister/perl-Uniform-HTMX-Dancer2)

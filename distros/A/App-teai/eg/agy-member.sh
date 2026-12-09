@@ -9,7 +9,7 @@ fi
 bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp \
     "$@" --bind "$h" "$h" --die-with-parent \
     --setenv HOME "$h" --unsetenv SSH_CONNECTION --setenv AGY_CLI_DISABLE_AUTO_UPDATE true \
-    agy --model gemini-4-argon-high --print-timeout 25m --disable-slash-commands
+    agy --model gemini-4-neon-high --print-timeout 25m --disable-slash-commands
 rc=$?
 rm -rf "$h"
 exit $rc

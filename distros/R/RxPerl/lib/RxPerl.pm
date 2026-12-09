@@ -15,7 +15,7 @@ our @EXPORT_OK = (
 );
 our %EXPORT_TAGS = (all => \@EXPORT_OK);
 
-our $VERSION = "v6.30.1";
+our $VERSION = "v6.31.0";
 
 1;
 __END__
@@ -1063,6 +1063,24 @@ L<https://rxjs.dev/api/operators/retry>
         rx_throw_error('foo'),
     )->pipe(
         op_retry(2),
+    )->subscribe($observer);
+
+    # 10, 20, 30, 10, 20, 30, 10, 20, 30, error: foo
+    ...with op_retry(1.3), just like rxjs 7
+
+    # 10, 20, 30, error: foo
+    ...with op_retry(0) or op_retry(-5), just like rxjs 7
+
+    # 10, 20, 30, 10, 20, 30, ad infinitum
+    ...with op_retry(undef), just like rxjs 7
+
+    # hashref argument (delay can be number of seconds or a coderef)
+    # 10, 20, 30, (after 1 second): 10, 20, 30, (after 2 more seconds): 10, 20, 30, error: foo
+    rx_concat(
+        rx_of(10, 20, 30),
+        rx_throw_error('foo'),
+    )->pipe(
+        op_retry({ count => 2, reset_on_success => 0, delay => sub ($err, $count) { rx_timer($count) } }),
     )->subscribe($observer);
 
 A subscription that goes through op_retry on a subject must be unsubscribed (or the subject completed) before

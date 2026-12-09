@@ -11,9 +11,9 @@ class Mojo::Server::Daemon extends Mojo::Server {
   use Mojo::Connection::Server;
   use Mojo::Connection::Stream;
   use Go::Channel;
-  use Go::OS::Signal;
+  use Go::Signal;
   use Sys::Signal::Constant as SIGNAL;
-  use Go::Sync::WaitGroup;
+  use Go::WaitGroup;
   use Sys::Socket::Constant as SOCKET;
   
   # Fields
@@ -37,9 +37,9 @@ class Mojo::Server::Daemon extends Mojo::Server {
   
   has silent : rw byte;
   
-  has accept_wg : Go::Sync::WaitGroup;
+  has accept_wg : Go::WaitGroup;
   
-  has signal_handler_wg : Go::Sync::WaitGroup;
+  has signal_handler_wg : Go::WaitGroup;
   
   has signal_handler_stop_ch : Go::Channel;
   
@@ -47,7 +47,7 @@ class Mojo::Server::Daemon extends Mojo::Server {
   
   has idle_accepted_connections_h : Hash of Mojo::Connection::Stream;
   
-  has signal : Go::OS::Signal;
+  has signal : Go::Signal;
   
   # Class Methods
   static method new : Mojo::Server::Daemon () {
@@ -78,9 +78,9 @@ class Mojo::Server::Daemon extends Mojo::Server {
     
     $self->{max_clients} = 1000;
     
-    $self->{accept_wg} = Go::Sync::WaitGroup->new;
+    $self->{accept_wg} = Go::WaitGroup->new;
     
-    $self->{signal_handler_wg} = Go::Sync::WaitGroup->new;
+    $self->{signal_handler_wg} = Go::WaitGroup->new;
     
     $self->{signal_handler_stop_ch} = Go->make;
     
@@ -107,7 +107,7 @@ class Mojo::Server::Daemon extends Mojo::Server {
     
     Go->go([$self : Mojo::Server::Daemon] method : void () {
       
-      $self->{signal} = Go::OS::Signal->new;
+      $self->{signal} = Go::Signal->new;
       
       Fn->defer([$self : , ] method : void () {
         $self->{signal} = undef;

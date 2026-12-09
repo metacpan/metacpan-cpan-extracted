@@ -6,7 +6,7 @@ using namespace std;
 
 unsigned long int Block::max_allocated = 0;
 set<unsigned long int>* Block::reclaimed_ids = NULL;
-function<unsigned long int, unsigned long int>* Block::references = NULL;
+mapping<unsigned long int, unsigned long int>* Block::references = NULL;
 
 // ----------------------------------------------------------------------------------
 
@@ -27,7 +27,7 @@ Block::Block()
   // Allocate the static members if necessary
   if (references == NULL)
   {
-    references = new function<unsigned long int, unsigned long int>;
+    references = new mapping<unsigned long int, unsigned long int>;
     reclaimed_ids = new set<unsigned long int>;
   }
 

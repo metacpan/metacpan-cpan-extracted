@@ -21,7 +21,7 @@ sub _slurp {
     return $text // '';
 }
 
-for my $required (qw(LICENSE SECURITY.md SECURITY_CHECKS.md)) {
+for my $required (qw(LICENSE SECURITY.pod SECURITY_CHECKS.md)) {
     ok( -f File::Spec->catfile( $ROOT, split m{/}, $required ),
         "$required is present in the source tree" );
 }
@@ -35,11 +35,11 @@ like( $license, qr/\AMIT License\n\nCopyright \(c\) \d{4} Developer Dashboard Co
 like( $license, qr/THE SOFTWARE IS PROVIDED "AS IS"/,
     'LICENSE includes the canonical MIT warranty disclaimer' );
 
-my $security = _slurp( File::Spec->catfile( $ROOT, 'SECURITY.md' ) );
+my $security = _slurp( File::Spec->catfile( $ROOT, 'SECURITY.pod' ) );
 like( $security, qr/Reporting A Vulnerability/i,
-    'SECURITY.md documents vulnerability reporting' );
+    'SECURITY.pod documents vulnerability reporting' );
 like( $security, qr/security@/i,
-    'SECURITY.md includes a private reporting contact' );
+    'SECURITY.pod includes a private reporting contact' );
 
 for my $retired (qw(
   coverage.yml dockerhub-image.yml platform-compatibility.yml release-github.yml

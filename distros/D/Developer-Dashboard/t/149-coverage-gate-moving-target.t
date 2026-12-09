@@ -24,9 +24,7 @@ use File::Temp qw(tempdir);
 # second, at the precise moment the real one occurs.
 
 my $repository = getcwd();
-my $gate       = File::Spec->catfile( $repository, 'script', 'coverage-gate' );
-
-plan skip_all => "the coverage gate is not present at $gate" if !-f $gate;
+my $entry      = File::Spec->catfile( $repository, 't', 'lib', 'Local', 'CoverageGate.pm' );
 
 # Devel::Cover is an optional development tool, not a declared runtime dependency.
 # Without it the gate takes a different and correct path - it reports that
@@ -37,8 +35,16 @@ plan skip_all => "the coverage gate is not present at $gate" if !-f $gate;
 # reader which assertions were unmet and which were never attempted. Gated by
 # t/170-optional-tooling-skips.t, because CI carries Devel::Cover and would never
 # notice this guard being removed.
+# This guard runs FIRST, before the gate-presence guard below: a tree can lack
+# both at once (a release tarball ships no t/lib gate modules, and a minimal
+# host has no Devel::Cover), and the skip reason must name Devel::Cover
+# whenever it is the missing piece, because that is the gap a reader can act
+# on. The gate-presence guard runs second and names the gate when
+# Devel::Cover is present but the gate itself is not.
 plan skip_all => 'Devel::Cover is not installed, so the coverage gate cannot be exercised'
   if !eval { require Devel::Cover::DB::IO; 1 };
+
+plan skip_all => "the coverage gate is not present at $entry" if !-f $entry;
 
 plan tests => 6;
 
@@ -154,7 +160,13 @@ sub _run_gate {
     # quoting of the gate path is needed. The old qx{} form built the command
     # with quotemeta, which cmd.exe on Windows does not unescape - perl then
     # received the literal doubled-backslash path and CreateProcess refused it.
-    my ( $output, $status ) = capture_merged { system $^X, $gate, @arguments };
+    # The gate is the Local::CoverageGate module under t/lib: the child loads
+    # it and exits with main()'s return, the script form's own process shape.
+    my $tlib = File::Spec->catdir( $repository, 't', 'lib' );
+    my ( $output, $status ) = capture_merged {
+        system $^X, '-I', $tlib, '-MLocal::CoverageGate', '-e',
+          'exit Local::CoverageGate::main(@ARGV)', '--', @arguments
+    };
 
     return ( $status >> 8, defined $output ? $output : '' );
 }
@@ -168,7 +180,7 @@ a tree that changed while it was being graded
 
 =head1 PURPOSE
 
-Show that C<script/coverage-gate> fingerprints the code it is grading, notices when
+Show that the coverage gate (C<Local::CoverageGate> under C<t/lib>) fingerprints the code it is grading, notices when
 C<t/> or C<lib/> differs after the suite from before it, and discards the run with
 an explanation instead of reporting a figure drawn from two different states of the
 tree.

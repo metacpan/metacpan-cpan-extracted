@@ -11,7 +11,7 @@ use App::teai::Config ();
 use App::teai::Wire ();
 use App::teai::Presence ();
 
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 
 my $TAIL = 4096;
 my $CHUNK = 65536;

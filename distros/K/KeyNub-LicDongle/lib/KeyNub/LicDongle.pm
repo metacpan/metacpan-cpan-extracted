@@ -7,7 +7,7 @@ use FFI::Platypus 2.00;
 use FFI::Platypus::Buffer qw(scalar_to_buffer);
 use Exporter qw(import);
 
-our $VERSION = '1.1.1';
+our $VERSION = '1.2.0';
 
 =head1 NAME
 
@@ -87,10 +87,13 @@ our $FLAG_WRITEAUTH_ROTATED = 16;
 our $SCOPE_DEVICE    = 0;    # only this one physical dongle
 our $SCOPE_DEVELOPER = 1;    # any dongle issued by the same developer
 
+# Size of the largest relay request or reply.
+our $RELAY_MAX = 4416;
+
 our @EXPORT_OK = qw(
     %STATUS $FLAG_SE_READY $FLAG_PROVISIONED $FLAG_WATCHDOG_REBOOT
     $FLAG_ISOLATED $FLAG_WRITEAUTH_ROTATED
-    $SCOPE_DEVICE $SCOPE_DEVELOPER
+    $SCOPE_DEVICE $SCOPE_DEVELOPER $RELAY_MAX
 );
 
 # --- library discovery ------------------------------------------------------
@@ -671,6 +674,41 @@ sub app_decrypt {
         licdf_app_decrypt($handle, $inSize ? $inPtr : undef, $inSize,
                           $ptr, $size, $lenRef);
     });
+}
+
+# --- relay, client side -----------------------------------------------------
+
+=head2 relay($request)
+
+    my $reply = $dongle->relay($request);
+
+Passes one request from your licence server to this dongle and returns the reply
+to send back. The server writes to the dongle this way while its write-auth key
+stays on the server. A request that is not one complete message dies with
+C<$STATUS{INVALID_ARGUMENT}>. The dongle holds one session at a time, so this
+ends the session this object had open; call C<session_open> again afterwards.
+
+=cut
+
+sub relay {
+    my ($self, $request) = @_;
+    my $handle = $self->_handle;
+    my $ffi = _ffi();
+    # Resolved on first use, so a library without the relay still loads.
+    $ffi->attach(licdf_relay_forward =>
+        ['sint32','opaque','sint32','opaque','sint32','sint32*'] => 'sint32')
+        unless defined &licdf_relay_forward;
+    my $copy = defined $request ? $request : '';
+    my ($inPtr, $inSize) = scalar_to_buffer $copy;
+    my $out = "\0" x $RELAY_MAX;
+    my ($ptr, $size) = scalar_to_buffer $out;
+    my $got = 0;
+    my $status = licdf_relay_forward($handle, $inSize ? $inPtr : undef, $inSize,
+                                     $ptr, $size, \$got);
+    # A refused request never reaches the dongle; anything else ends its session.
+    $self->{session} = 0 unless $status == $STATUS{INVALID_ARGUMENT};
+    $self->_check($status, 'licdf_relay_forward');
+    return substr $out, 0, $got;
 }
 
 1;

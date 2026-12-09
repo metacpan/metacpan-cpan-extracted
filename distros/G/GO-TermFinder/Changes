@@ -1,5 +1,22 @@
 Revision history for GO-TermFinder group of modules.
 
+0.93  2026-12-08
+
+    - Show only connecting paths in ancestor views, excluding sibling
+      branches and retaining paths through multiple parents.
+    - Recalculate vertical offsets and image maps for each render.
+    - Honor minMapHeight4TopKey when placing the top legend.
+    - Report missing PostScript output and file write errors.
+    - Ignore blank binDir and libDir settings.
+    - Share the image format across renderers and stop counting descendant
+      generations once the display depth is known.
+
+0.92  2026-12-08
+
+    - Make GIF fallback tests independent of optional Graphviz GIF output.
+    - Report a Graphviz rendering error when the fallback produces no
+      image data.
+
 0.91  2026-12-04
 
     - Require Perl 5.36 or later. Use stable signatures in private

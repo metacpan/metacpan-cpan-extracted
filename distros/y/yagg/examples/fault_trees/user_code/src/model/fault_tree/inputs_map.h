@@ -3,9 +3,9 @@
 
 #include "model/basic_types/event.h"
 #include "model/fault_tree/input_sequence.h"
-#include "model/basic_types/function.h"
+#include "model/basic_types/mapping.h"
 
-class Inputs_Map : public function<Event,Input_Sequence>
+class Inputs_Map : public mapping<Event,Input_Sequence>
 {
 public:
   Inputs_Map();

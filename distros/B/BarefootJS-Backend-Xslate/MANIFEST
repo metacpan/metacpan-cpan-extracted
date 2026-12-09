@@ -9,5 +9,6 @@ Makefile.PL
 t/island.t
 t/meta_provides.t
 t/render.t
+t/render_errors.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

@@ -2,7 +2,7 @@ package Crypt::OpenPGP::Compressed;
 use strict;
 use warnings;
 
-our $VERSION = '1.22'; # VERSION
+our $VERSION = '1.23'; # VERSION
 use Compress::Zlib;
 use Compress::Raw::Zlib qw( Z_OK Z_STREAM_END Z_BUF_ERROR );
 use Crypt::OpenPGP::Buffer;
@@ -96,7 +96,7 @@ sub decompress {
         my $len = length $in;
         my $chunk;
         $status = $i->inflate($in, $chunk);
-        return $comp->error("Zlib inflate error: $status (" . ($i->msg // '') . ")")
+        return $comp->error("Zlib inflate error: $status (" . ($i->msg || '') . ")")
             unless $status == Z_OK || $status == Z_STREAM_END ||
                    $status == Z_BUF_ERROR;
         $chunk = '' unless defined $chunk;

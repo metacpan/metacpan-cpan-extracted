@@ -35,9 +35,10 @@ use File::Temp qw(tempfile);
 # script written out for another interpreter - and a line-oriented scanner
 # cannot tell it from real code in the enclosing file. The first version of
 # this guard flagged its OWN control fixture at line 79 and failed on a clean
-# tree. docs/source-scanning-checkers-and-heredocs.md records this as a
-# recurring shape here and prescribes the remedy taken: narrow the checker with
-# a real discriminator rather than discarding the same finding by hand.
+# tree. The source-scanning checkers note on the Documentation tab records
+# this as a recurring shape here and prescribes the remedy taken: narrow the
+# checker with a real discriminator rather than discarding the same finding
+# by hand.
 #
 # Input: path to a Perl file.
 # Output: list of [line_number, text] pairs for executable lines only.

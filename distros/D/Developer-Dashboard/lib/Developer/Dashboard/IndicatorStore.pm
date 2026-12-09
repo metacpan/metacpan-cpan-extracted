@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use utf8;
 
-our $VERSION = '6.36';
+our $VERSION = '6.43';
 
 use Developer::Dashboard::PathIdentity qw(current_working_directory);
 use Fcntl qw(:flock);
@@ -13,6 +13,7 @@ use Time::HiRes qw(time);
 use Errno qw(ENOENT ENOTDIR);
 
 use Developer::Dashboard::JSON qw(json_encode json_decode);
+use Developer::Dashboard::CronSchedule ();
 use Developer::Dashboard::IndicatorStore::Watch;
 use Developer::Dashboard::PathsRegistryArg qw(require_paths_arg);
 
@@ -1043,11 +1044,33 @@ sub _collector_sync_plan {
             $healed_from_inherited = 1;
         }
     }
+    # Item 57: a cron-scheduled collector shows the paused status in
+    # two cases - it is outside its running window, or it is inside
+    # its window but has not actually started (its only indicator
+    # state is the placeholder missing one, or none). A started
+    # collector inside its window keeps the status its runs produced,
+    # exactly as before, and no other schedule mode is ever forced to
+    # paused. The window question is the pure matcher in CronSchedule:
+    # display due-ness only, no firing state.
+    my $sync_status = defined $effective_existing->{status} && $effective_existing->{status} ne '' ? $effective_existing->{status} : 'missing';
+    if ( !$job->{disable} ) {
+        my $schedule_mode = $job->{schedule}
+          || ( $job->{cron} ? 'cron' : $job->{interval} ? 'interval' : 'manual' );
+        if ( $schedule_mode eq 'cron' && $job->{cron} ) {
+            my $started = %{ $effective_existing }
+              && defined $effective_existing->{status}
+              && $effective_existing->{status} ne ''
+              && lc( $effective_existing->{status} ) ne 'missing'
+              && !$self->_is_placeholder_missing_indicator($effective_existing);
+            my $inside_window = Developer::Dashboard::CronSchedule::cron_expression_matches_now( $job->{cron} );
+            $sync_status = 'paused' if !$inside_window || !$started;
+        }
+    }
     my $candidate = $self->collector_indicator_candidate(
         $job,
         collector_order => $opts{collector_order},
         existing => $effective_existing,
-        status   => defined $effective_existing->{status} && $effective_existing->{status} ne '' ? $effective_existing->{status} : 'missing',
+        status   => $sync_status,
     );
     my $comparison_existing = %{ $local_existing }
       ? $local_existing
@@ -1332,7 +1355,17 @@ status file at most once during that synchronization. The cache is local to the
 call; writes and deletions invalidate the affected file, and a later sync
 rereads disk so external edits remain visible. Docker regression coverage checks
 root discovery, physical file reads, next-sync freshness, and collector
-retirement. With 50 configured collectors, a byte-identical Docker comparison
+retirement.
+
+During a sync, a collector on a cron schedule is shown with the C<paused>
+status in two cases: when the current minute is outside the window its
+cron expression describes, and when it is inside its window but has not
+actually started yet, meaning its only indicator state is the placeholder
+C<missing> one or none at all. A started collector inside its window keeps
+the status its runs produced. Collectors on any other schedule are never
+forced to C<paused>. The window is evaluated with the pure matcher in
+C<Developer::Dashboard::CronSchedule>, the same parser the firing loop
+uses; the sync reads no firing state. With 50 configured collectors, a byte-identical Docker comparison
 measured 9.203 ms/request before and 2.689 ms/request after (3.42x). NYTProf
 showed status-file reads dropping from 15,000 to 5,000 and root resolutions
 from 15,100 to 100 over 100 requests. This workload-specific gain does not

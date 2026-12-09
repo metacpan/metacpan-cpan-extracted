@@ -3,7 +3,7 @@ package Developer::Dashboard::Web::App;
 use strict;
 use warnings;
 
-our $VERSION = '6.36';
+our $VERSION = '6.43';
 
 use Capture::Tiny qw(capture);
 use Digest::SHA qw(sha256_hex);
@@ -3998,25 +3998,46 @@ sub _top_chrome_html {
         $context,
         $status,
       );
+    my $ws_port = $self->_web_settings->{websocket_port} || 7531;
     my $script_html = $hide_indicators ? q{} : <<'HTML';
 <script>
 (function() {
+  var topRows = [];
   function renderTopStatus(items) {
     return (items || []).map(function(row) {
       return '<span id="status-' + row.prog + '">' + row.status + row.alias + '</span> ';
     }).join('');
   }
+  function paintTopStatus() {
+    var top = document.getElementById('status-on-top');
+    if (top) top.innerHTML = renderTopStatus(topRows);
+  }
   function updateTopStatus(payload) {
     if (!payload || !payload.array) return;
-    var top = document.getElementById('status-on-top');
-    if (top) top.innerHTML = renderTopStatus(payload.array);
+    topRows = payload.array;
+    paintTopStatus();
   }
-  setInterval(function() {
-    fetch('/system/status', { headers: { 'Accept': 'application/json' } })
-      .then(function(res) { return res.json(); })
-      .then(updateTopStatus)
-      .catch(function() {});
-  }, 5000);
+  function applyStatusRow(row) {
+    if (!row || !row.prog) return;
+    for (var i = 0; i < topRows.length; i++) {
+      if (topRows[i].prog === row.prog) { topRows[i] = row; paintTopStatus(); return; }
+    }
+    topRows.push(row);
+    paintTopStatus();
+  }
+  function connectTopStatus() {
+    var scheme = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    var socket = new WebSocket(scheme + '//' + window.location.hostname + ':__WS_PORT__');
+    socket.onopen = function() { socket.send('ws:collectors'); };
+    socket.onmessage = function(event) {
+      var payload;
+      try { payload = JSON.parse(event.data); } catch (err) { return; }
+      if (payload && payload.array) updateTopStatus(payload);
+      else applyStatusRow(payload);
+    };
+    socket.onclose = function() { setTimeout(connectTopStatus, 2000); };
+  }
+  connectTopStatus();
   function pad(value) {
     return String(value).padStart(2, '0');
   }
@@ -4036,6 +4057,7 @@ sub _top_chrome_html {
 })();
 </script>
 HTML
+    $script_html =~ s/__WS_PORT__/$ws_port/;
     # flex-wrap:wrap lets the two columns stack instead of being squeezed onto
     # one line, and min-width:0 lets each of them shrink below its min-content
     # width, so a narrow phone viewport never gains a horizontal scrollbar.

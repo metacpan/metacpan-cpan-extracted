@@ -29,9 +29,7 @@ use File::Temp qw(tempdir);
 use FindBin    ();
 use Test::More;
 
-my $GATE = File::Spec->catfile( $FindBin::Bin, File::Spec->updir, 'script', 'coverage-gate' );
-
-plan skip_all => "coverage gate not found at $GATE" if !-f $GATE;
+my $ENTRY = File::Spec->catfile( $FindBin::Bin, File::Spec->updir, 't', 'lib', 'Local', 'CoverageGate.pm' );
 
 # Devel::Cover is an optional development tool, not a declared runtime dependency.
 # Without it the gate takes a different and correct path - it reports that
@@ -42,27 +40,47 @@ plan skip_all => "coverage gate not found at $GATE" if !-f $GATE;
 # reader which assertions were unmet and which were never attempted. Gated by
 # t/170-optional-tooling-skips.t, because CI carries Devel::Cover and would never
 # notice this guard being removed.
+# This guard runs FIRST, before the gate-presence guard below: a tree can lack
+# both at once (a release tarball ships no t/lib gate modules, and a minimal
+# host has no Devel::Cover), and the skip reason must name Devel::Cover
+# whenever it is the missing piece, because that is the gap a reader can act
+# on. The gate-presence guard runs second and names the gate when
+# Devel::Cover is present but the gate itself is not.
 plan skip_all => 'Devel::Cover is not installed, so the coverage gate cannot be exercised'
   if !eval { require Devel::Cover::DB::IO; 1 };
 
+plan skip_all => "coverage gate not found at $ENTRY" if !-f $ENTRY;
+
 plan tests => 9;
 
-my $CHECKER = File::Spec->catfile( $FindBin::Bin, File::Spec->updir, 'script', 'check-all-metric-coverage' );
+my $CHECKER = File::Spec->catfile( $FindBin::Bin, File::Spec->updir, 't', 'lib', 'Local', 'CoverageChecker.pm' );
 
 # Purpose: build a throwaway repository that the gate will accept as its own root.
 # Input:   nothing.
 # Output:  the temp directory path.
 #
 # The gate derives its repository from the location of ITS OWN file and chdirs
-# there, so pointing a temp working directory at the real script would grade the
+# there, so pointing a temp working directory at the real module would grade the
 # real repository. The copy has to live inside the sandbox for the sandbox to mean
-# anything.
+# anything: the module sits at t/lib/Local inside the tree it grades, three
+# levels below its root, and the checker it requires sits beside it.
 sub temp_repo {
     my $dir = tempdir( CLEANUP => 1 );
-    make_path( File::Spec->catdir( $dir, 'script' ) );
-    _copy_file( $GATE,    File::Spec->catfile( $dir, 'script', 'coverage-gate' ) );
-    _copy_file( $CHECKER, File::Spec->catfile( $dir, 'script', 'check-all-metric-coverage' ) )
+    make_path( File::Spec->catdir( $dir, 't', 'lib', 'Local' ) );
+    _copy_file( $ENTRY,   File::Spec->catfile( $dir, 't', 'lib', 'Local', 'CoverageGate.pm' ) );
+    _copy_file( $CHECKER, File::Spec->catfile( $dir, 't', 'lib', 'Local', 'CoverageChecker.pm' ) )
       if -f $CHECKER;
+
+    # The module form expands the default test path before it reaches the
+    # stamp check, and an empty t/ refuses as "no instrumentable test files"
+    # before the launch boundary is ever examined. One inert fixture test
+    # file gives the expansion something to find; the dry runs below never
+    # execute it, and no assertion in this file is about it.
+    my $fixture_test = File::Spec->catfile( $dir, 't', '00-fixture.t' );
+    open my $tfh, '>', $fixture_test or die "cannot write $fixture_test: $!";
+    print {$tfh} "use Test::More; ok(1, 'fixture'); done_testing();\n";
+    close $tfh;
+
     return $dir;
 }
 
@@ -86,11 +104,11 @@ sub _copy_file {
 sub run_gate {
     my (%args) = @_;
     my $dir  = $args{dir};
-    my $gate = File::Spec->catfile( $dir, 'script', 'coverage-gate' );
+    my $tlib = File::Spec->catdir( $dir, 't', 'lib' );
     my $out  = File::Spec->catfile( $dir, 'gate.out' );
     my %env  = %{ $args{env} || {} };
     local @ENV{ keys %env } = values %env;
-    my $status = system("perl '$gate' --dry-run > '$out' 2>&1");
+    my $status = system("perl -I'$tlib' -MLocal::CoverageGate -e 'exit Local::CoverageGate::main(\@ARGV)' -- --dry-run > '$out' 2>&1");
     open my $fh, '<', $out or die "cannot read gate output: $!";
     my $text = do { local $/; <$fh> };
     close $fh;
@@ -212,7 +230,7 @@ subtest 'the gate still refuses when a child cannot load the serializer at all' 
     # Not reproducible by breaking PERL5LIB here without also breaking the parent,
     # so this asserts the branch exists and is worded for a human rather than
     # pretending to exercise it.
-    open my $fh, '<', $GATE or die "cannot read the gate: $!";
+    open my $fh, '<', $ENTRY or die "cannot read the gate: $!";
     my $source = do { local $/; <$fh> };
     close $fh;
 
@@ -223,7 +241,7 @@ subtest 'the gate still refuses when a child cannot load the serializer at all' 
 subtest 'the source explains the launch boundary for the next reader' => sub {
     plan tests => 2;
 
-    open my $fh, '<', $GATE or die "cannot read the gate: $!";
+    open my $fh, '<', $ENTRY or die "cannot read the gate: $!";
     my $source = do { local $/; <$fh> };
     close $fh;
 
@@ -236,7 +254,7 @@ subtest 'the source explains the launch boundary for the next reader' => sub {
 subtest 'a stamp write failure is announced rather than hidden' => sub {
     plan tests => 1;
 
-    open my $fh, '<', $GATE or die "cannot read the gate: $!";
+    open my $fh, '<', $ENTRY or die "cannot read the gate: $!";
     my $source = do { local $/; <$fh> };
     close $fh;
 
@@ -275,7 +293,8 @@ is what made it expensive rather than merely wrong.
 
 =head1 WHEN TO USE
 
-Run it whenever C<script/coverage-gate>, its stamping, or the way the suite is
+Run it whenever the coverage gate (C<Local::CoverageGate> under C<t/lib>), its
+stamping, or the way the suite is
 launched changes. It is part of the ordinary suite and needs no special
 environment.
 

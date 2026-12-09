@@ -101,20 +101,40 @@ my $zero_cutoff = GO::View->new(
 );
 ok(!$zero_cutoff->graph, 'A positive p-value does not pass a zero view cutoff');
 
-{
-    no warnings qw(redefine once);
-    local *GraphViz::as_text = sub { return "digraph test {}\n" };
-    unlink $image_only->imageFile or die "Cannot remove test output: $!";
-    is($image_only->createImage, $image_only->imageFile, 'Fallback honors the requested path');
-    ok(-s $image_only->imageFile, 'Fallback wrote the requested image');
-}
-
 my %view_args = (
     -ontologyProvider => $ontology,
     -configFile => File::Spec->catfile('examples', 'GoView.conf'),
     -imageDir => $directory,
     -nodeUrl => 'https://example.invalid/<REPLACE_THIS>',
 );
+
+{
+    no warnings qw(redefine once);
+    my $can = GD::Image->can('can');
+    local *GD::Image::can = sub {
+        my ($invocant, $method) = @_;
+        return sub { die 'The Graphviz fallback should encode the PNG' } if $method eq 'png';
+        return $can->($invocant, $method);
+    };
+    local *GraphViz::as_text = sub { return "digraph test {}\n" };
+    my $view = GO::View->new(%view_args, -goid => 'GO:0008150', -imageName => 'png-fallback');
+    is($view->createImage, $view->imageFile, 'Fallback honors the requested path');
+    like($view->imageFile, qr/\.png\z/, 'The fallback uses the selected PNG filename');
+    open my $image, '<:raw', $view->imageFile or die "Cannot read PNG: $!";
+    my $header = '';
+    read($image, $header, 8);
+    is($header, "\x89PNG\r\n\x1a\n", 'The fallback writes a PNG signature');
+}
+
+subtest 'Blank Graphviz directory settings leave the environment alone' => sub {
+    local $ENV{PATH} = $ENV{PATH};
+    local $ENV{LD_LIBRARY_PATH};
+    delete $ENV{LD_LIBRARY_PATH};
+    my $path = $ENV{PATH};
+    GO::View->new(%view_args, -goid => 'GO:0008150');
+    is($ENV{PATH}, $path, 'Blank binDir leaves PATH alone');
+    ok(!exists $ENV{LD_LIBRARY_PATH}, 'Blank libDir leaves LD_LIBRARY_PATH unset');
+};
 
 subtest 'Constructor validation and automatic image naming' => sub {
     for my $key (qw(-ontologyProvider -configFile -imageDir)) {
@@ -193,7 +213,15 @@ subtest 'GIF rendering when GD has no PNG support' => sub {
         like($view->imageFile, qr/\.gif\z/, 'The renderer chooses a GIF filename');
         if ($fallback) {
             local *GraphViz::as_text = sub { "digraph test {}\n" };
-            is($view->createImage, $view->imageFile, 'Graphviz fallback returns the GIF path');
+            my $fixture = GD::Image->new(1, 1);
+            $fixture->colorAllocate(255, 255, 255);
+            my $gif = $fixture->gif;
+            my $calls = 0;
+            {
+                local *GraphViz::as_gif = sub { ++$calls; return $gif };
+                is($view->createImage, $view->imageFile, 'Graphviz fallback returns the GIF path');
+                is($calls, 1, 'The fallback requests GIF output from Graphviz');
+            }
         } else {
             $view->showGraph;
             like($view->imageMap // '', qr/gif-0\.gif/, 'The image map names the rendered GIF');
@@ -204,6 +232,18 @@ subtest 'GIF rendering when GD has no PNG support' => sub {
         like($header, qr/\AGIF8[79]a\z/, "The selected renderer writes a GIF header (fallback=$fallback)");
         ok(GD::Image->new($view->imageFile), 'GD can decode the rendered GIF');
     }
+};
+
+subtest 'Graphviz fallback reports missing renderer output' => sub {
+    my $view = GO::View->new(%view_args, -goid => 'GO:0008150',
+        -imageName => 'missing-renderer-output');
+    no warnings qw(redefine once);
+    local *GraphViz::as_text = sub { "digraph test {}\n" };
+    local *GraphViz::as_png = sub { '' };
+    local *GraphViz::as_gif = sub { '' };
+    eval { $view->createImage };
+    like($@, qr/Graphviz produced no (?:GIF|PNG) output/, 'Missing output raises a rendering error');
+    ok(!-e $view->imageFile, 'The failed render creates no image file');
 };
 
 subtest 'Rendering without link URLs produces an image without a map' => sub {
@@ -299,11 +339,13 @@ DOT
     my $image = GD::Image->new($layout->imageFile);
     ok($image, 'The recorded layout produces a decodable image');
     my $map = $layout->imageMap // '';
-    my ($left, $top, $right, $bottom) =
-        $map =~ m{COORDS='(\d+),(\d+),(\d+),(\d+)' HREF='https://example[.]invalid/GO:0008150'};
-    ok(defined $bottom && $right - $left >= 100 && $bottom > $top,
-        'Unquoted geometry and decimal positions produce a usable root link rectangle');
-    like($map, qr{https://example[.]invalid/GO:9000001'}, 'A continued node label retains its GO link');
+    is_deeply($image ? [$image->getBounds] : undef, [350, 259],
+        'The recorded layout has the expected canvas size');
+    for my $term (['GO:0008150', '38,37,143,63'], ['GO:9000001', '23,105,158,131']) {
+        my ($goid, $expected) = @{$term};
+        my ($rectangle) = $map =~ m{COORDS='([0-9,]+)' HREF='https://example[.]invalid/\Q$goid\E'};
+        is($rectangle, $expected, "The recorded layout preserves the link rectangle for $goid");
+    }
     unlike($map, qr{https://example[.]invalid/GO:9000002},
         'A labeled node without a position creates no link rectangle');
     unlike($map, qr{https://example[.]invalid/GO:1234567},
@@ -366,6 +408,17 @@ subtest 'Ancestor tree with PostScript output' => sub {
         fail('PostScript output was written');
     }
     ok(-s $ancestor_view->imageFile, 'PostScript mode also creates the raster image');
+
+    my $failed_view = GO::View->new(%view_args, -configFile => $config, -goid => 'GO:9000002',
+        -treeType => 'up', -imageName => 'missing-postscript');
+    {
+        no warnings qw(redefine once);
+        local *GraphViz::as_ps = sub { '' };
+        eval { $failed_view->showGraph };
+        like($@, qr/Graphviz produced no PostScript output/, 'Missing PostScript output raises an error');
+    }
+    ok(!-e File::Spec->catfile($directory, 'missing-postscript.ps'),
+        'A failed PostScript render creates no empty file');
 };
 
 sub check_enrichment_image {
@@ -477,7 +530,7 @@ subtest 'Enrichment color bands and filtered annotations' => sub {
 
 subtest 'Enrichment legend placement follows image size' => sub {
     for my $case (['narrow-tall', 500, 1000, [0, 1]], ['wide-tall', 900, 1000, [1, 0]],
-        ['wide-short', 900, 200, [0, 0]]) {
+        ['wide-short', 900, 200, [0, 0]], ['narrow-above-height-cutoff', 500, 762.5, [0, 1]]) {
         my ($name, $width, $height, $expected_rows) = @{$case};
         my $legend = GO::View->new(%view_args, -goid => 'GO:0008150',
             -annotationProvider => bless({}, 'UnusedAnnotationProvider'), -aspect => 'P',
@@ -510,10 +563,56 @@ DOT
         is_deeply(\@rows, $expected_rows, "$name places the fourth legend swatch in the expected row");
         my @root_links = ($legend->imageMap // '') =~
             m{coords='\d+,(\d+),\d+,\d+' href='https://example[.]invalid/GO:0008150'}ig;
-        my $expected_y = int(($height - 100) * 0.8 + 17 + ($name eq 'narrow-tall' ? 15 : 0));
+        my $expected_y = int(($height - 100) * 0.8 + 17 + ($name =~ /^narrow/ ? 15 : 0));
         is($root_links[-1], $expected_y, "$name positions the root box below the legend");
 
     }
+};
+
+subtest 'Successive renders use their own layout and image map' => sub {
+    my $view = GO::View->new(%view_args, -goid => 'GO:0008150',
+        -annotationProvider => bless({}, 'UnusedAnnotationProvider'), -aspect => 'P',
+        -termFinder => [{
+            NODE => $ontology->nodeFromId('GO:0008150'),
+            CORRECTED_PVALUE => 0.005, ANNOTATED_GENES => {},
+        }],
+        -imageName => 'successive-renders');
+
+    my $height = 1000;
+    no warnings qw(redefine once);
+    local *GraphViz::as_text = sub {
+        return "digraph test {}\n" unless defined $height;
+        return <<"DOT";
+digraph test {
+    graph [bb="0,0,500,$height"];
+    node1 [label="biological_process\\nGO:0008150", pos="200,100", width=2, height=0.5];
+}
+DOT
+    };
+
+    for my $case ([1000, 752], [200, 97]) {
+        my ($layout_height, $expected_y) = @{$case};
+        $height = $layout_height;
+        $view->showGraph;
+        my @root_links = ($view->imageMap // '') =~
+            m{coords='\d+,(\d+),\d+,\d+' href='https://example[.]invalid/GO:0008150'}ig;
+        is($root_links[-1], $expected_y, "Layout height $height determines the root link position");
+    }
+
+    my $image = GD::Image->new($view->imageFile);
+    my $format = $view->imageFile =~ /\.gif\z/ ? 'gif' : 'png';
+    my $encoded = $image->$format;
+    local *GraphViz::as_gif = sub { return $encoded };
+    local *GraphViz::as_png = sub { return $encoded };
+    undef $height;
+    is($view->showGraph, $view->imageFile, 'Fallback render returns the image path');
+    ok(!defined $view->imageMap, 'Fallback render clears the map from the previous image');
+
+    $height = 200;
+    $view->showGraph;
+    ok(defined $view->imageMap, 'A subsequent mapped render publishes a fresh map');
+    is($view->createImage, $view->imageFile, 'Image-only render returns the image path');
+    ok(!defined $view->imageMap, 'Image-only render clears the previous map');
 };
 
 subtest 'Branching ontology depth and shared descendants' => sub {
@@ -535,7 +634,18 @@ subtest 'Branching ontology depth and shared descendants' => sub {
     close $fixture or die "Cannot close $path: $!";
     my $branching = GO::OntologyProvider::OboParser->new(ontologyFile => $path, aspect => 'P');
 
-    for my $limit (2, 3, 4, 20) {
+    my $graph_sets = sub {
+        my ($view) = @_;
+        my $dot = $view->graph->as_text;
+        my %goid_for = $dot =~ /^\s*(node\d+)\s*\[[^\]]*?\blabel="[^"]*?GO:(\d+)"/gm;
+        my @edges;
+        while ($dot =~ /\b(node\d+)\s*->\s*(node\d+)\b/g) {
+            push @edges, "$goid_for{$1}:$goid_for{$2}";
+        }
+        return ([sort values %goid_for], [sort @edges]);
+    };
+
+    for my $limit (1, 2, 3, 4, 5, 20) {
         my $config = File::Spec->catfile($directory, "branching-$limit.conf");
         open my $settings, '>', $config or die "Cannot write $config: $!";
         print {$settings} "maxNode = $limit\n";
@@ -543,42 +653,36 @@ subtest 'Branching ontology depth and shared descendants' => sub {
 
         my $view = GO::View->new(%view_args, -ontologyProvider => $branching,
             -configFile => $config, -goid => 'GO:0008150');
-        my $dot = $view->graph->as_text;
-        my %node_for;
-        while ($dot =~ /^\s*(node\d+)\s*\[[^\]]*?\b label="[^"]*?GO:(\d+)"/gmx) {
-            push @{$node_for{$2}}, $1;
-        }
-        my @expected = qw(0008150 9100001 9100002);
-        push @expected, '9100003' if $limit >= 3;
-        push @expected, qw(9100004 9100005) if $limit == 20;
-        is_deeply([sort keys %node_for], \@expected, "Limit $limit keeps complete generations");
-
+        my ($nodes, $edges) = $graph_sets->($view);
+        my @expected_nodes = qw(0008150 9100001 9100002);
+        my @expected_edges = qw(0008150:9100001 0008150:9100002);
         if ($limit >= 3) {
-            my $shared = $node_for{'9100003'} // [];
-            is(scalar @{$shared}, 1, "Limit $limit draws the shared descendant once");
-            for my $id (qw(9100001 9100002)) {
-                my $parent = $node_for{$id}[0] // 'missing_parent';
-                my $child = $shared->[0] // 'missing_child';
-                like($dot, qr/\b\Q$parent\E\s*->\s*\Q$child\E\b/,
-                    "Limit $limit keeps the edge from GO:$id to the shared descendant");
-            }
+            push @expected_nodes, '9100003';
+            push @expected_edges, qw(9100001:9100003 9100002:9100003);
         }
+        if ($limit >= 5) {
+            push @expected_nodes, qw(9100004 9100005);
+            push @expected_edges, qw(9100003:9100004 9100003:9100005);
+        }
+        is_deeply($nodes, \@expected_nodes, "Descendant nodes at limit $limit");
+        is_deeply($edges, \@expected_edges, "Descendant edges at limit $limit");
     }
 
-    my $ancestors = GO::View->new(%view_args, -ontologyProvider => $branching,
-        -configFile => File::Spec->catfile($directory, 'branching-2.conf'),
-        -goid => 'GO:9100003', -treeType => 'up');
-    my $dot = $ancestors->graph->as_text;
-    my %goid_for = $dot =~ /^\s*(node\d+)\s*\[[^\]]*?\blabel="[^"]*?GO:(\d+)"/gm;
-    is_deeply([sort values %goid_for], [qw(0008150 9100001 9100002 9100003)],
-        'A constrained ancestor view displays both paths and omits descendants');
-    my @edges;
-    while ($dot =~ /\b(node\d+)\s*->\s*(node\d+)\b/g) {
-        push @edges, "$goid_for{$1}:$goid_for{$2}";
+    for my $limit (2, 20) {
+        for my $case (
+            ['9100001', [qw(0008150 9100001)], [qw(0008150:9100001)]],
+            ['9100003', [qw(0008150 9100001 9100002 9100003)],
+                [qw(0008150:9100001 0008150:9100002 9100001:9100003 9100002:9100003)]],
+        ) {
+            my ($selected, $expected_nodes, $expected_edges) = @{$case};
+            my $view = GO::View->new(%view_args, -ontologyProvider => $branching,
+                -configFile => File::Spec->catfile($directory, "branching-$limit.conf"),
+                -goid => "GO:$selected", -treeType => 'up');
+            my ($nodes, $edges) = $graph_sets->($view);
+            is_deeply($nodes, $expected_nodes, "Ancestor nodes for GO:$selected at limit $limit");
+            is_deeply($edges, $expected_edges, "Ancestor edges for GO:$selected at limit $limit");
+        }
     }
-    is_deeply([sort @edges],
-        [qw(0008150:9100001 0008150:9100002 9100001:9100003 9100002:9100003)],
-        'Both parent paths reach the shared term');
 };
 
 done_testing();

@@ -6,8 +6,11 @@ use warnings;
 use yagg::Grammar;
 use IPC::Cmd ();
 use File::Spec;
+use File::Basename ();
+use Cwd ();
+use File::ShareDir ();
 
-our $VERSION = '0.0101';
+our $VERSION = '0.0102';
 
 our %Config;
 
@@ -64,16 +67,30 @@ my @find = $^O =~ /bsd$/ ? qw(gfind find) : qw(find);
   },
 );
 
-# Programs that yagg needs to write the generator code, and to build it
-@yagg::Config::GENERATION_PROGRAMS = qw( chmod cpp perl rsync );
+# Programs that yagg needs to write the generator code, and to build it.
+# rsync is only needed to write to a remote output directory.
+@yagg::Config::GENERATION_PROGRAMS = qw( cpp perl );
 @yagg::Config::BUILD_PROGRAMS =
   qw( ar cp cpp chmod dirname find grep c++ make mkdir rm mv perl );
 
-# Same directory as yagg::Grammar.
-$yagg::Config{'template_path'} =
-  $INC{'yagg/Grammar.pm'};
-$yagg::Config{'template_path'} =~ s/\/Grammar.pm//;
-$yagg::Config{'template_path'} .= '/input_generator_code';
+# The C++ code, makefile framework and templates that yagg copies into its
+# output are installed as the dist's shared files. When yagg runs from a
+# checkout that hasn't been built, they are in its share directory.
+$yagg::Config{'template_path'} = _template_path();
+
+sub _template_path
+{
+  # Absolute, because yagg changes directories
+  my $path = eval { File::ShareDir::dist_dir('yagg') };
+  return File::Spec->rel2abs($path) if defined $path;
+
+  my $checkout = File::Spec->catdir(
+    File::Basename::dirname($INC{'yagg/Config.pm'}), File::Spec->updir,
+    File::Spec->updir, 'share');
+  return Cwd::abs_path($checkout) if -e "$checkout/GNUmakefile";
+
+  die "Can't find yagg's shared files: $@";
+}
 
 # --------------------------------------------------------------------------
 
@@ -81,39 +98,6 @@ $yagg::Config{'template_path'} .= '/input_generator_code';
 sub Missing_Programs
 {
   return grep { !defined $yagg::Config{'programs'}{$_} } @_;
-}
-
-# --------------------------------------------------------------------------
-
-# Returns true if the configured find is GNU find, which the generated
-# makefiles are written for
-sub Find_Is_GNU
-{
-  my $find = $yagg::Config{'programs'}{'find'};
-
-  return 0 unless defined $find;
-
-  my $output = `"$find" --version 2>"@{[File::Spec->devnull]}"`;
-
-  return defined $output && $output =~ /GNU/ ? 1 : 0;
-}
-
-# --------------------------------------------------------------------------
-
-# The generated makefiles use GNU find's -regex syntax. A BSD find (as on
-# macOS) needs -E for extended regular expressions, which write alternation
-# as "(a|b)" instead of "\(a\|b\)". Returns the makefile code, changed for
-# the configured find.
-sub Adapt_Makefile_For_Find
-{
-  my $code = shift;
-
-  return $code if Find_Is_GNU();
-
-  $code =~ s/(\$\(FIND\) +)(?:-E +)?(\$\(\w+\) -regex)/$1-E $2/g;
-  $code =~ s/^(make_pattern\s*=\s*).*$/$1(\$(subst \$(SPACE),|,\$(1)))/m;
-
-  return $code;
 }
 
 1;
@@ -129,10 +113,14 @@ yagg::Config - An internal configuration class
 =head1 DESCRIPTION
 
 yagg finds the external programs it uses (GNU make, a C++ compiler, cpp,
-rsync and some standard Unix tools) in the PATH when it is loaded. To use a
-particular program, set YAGG_<NAME> to its path, for example YAGG_MAKE,
-YAGG_CXX, YAGG_CPP, YAGG_FIND or YAGG_RSYNC. An empty value marks the program
-as unavailable.
+some standard Unix tools, and rsync for a remote output directory) in the
+PATH when it is loaded. To use a particular program, set YAGG_<NAME> to its
+path, for example YAGG_MAKE, YAGG_CXX, YAGG_CPP, YAGG_FIND or YAGG_RSYNC. An
+empty value marks the program as unavailable.
+
+$yagg::Config{'template_path'} is the directory of the C++ code, makefile
+framework and templates that yagg copies into its output. They are installed
+as the dist's shared files (see L<File::ShareDir>).
 
 =head1 FUNCTIONS
 
@@ -141,14 +129,6 @@ as unavailable.
 =item Missing_Programs(@names)
 
 Returns the names in @names whose programs weren't found.
-
-=item Find_Is_GNU()
-
-Returns true if the configured find is GNU find.
-
-=item Adapt_Makefile_For_Find($code)
-
-Returns the makefile code, changed to work with the configured find.
 
 =back
 

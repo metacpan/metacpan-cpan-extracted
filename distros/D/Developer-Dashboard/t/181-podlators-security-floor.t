@@ -14,6 +14,7 @@ my $dist     = _slurp('dist.ini');
 my $cli      = _slurp('bin/d2');
 my $audit    = _slurp('script/cpan-audit-project');
 my $exclude  = _slurp('cpan-audit-exclusions.txt');
+my $audit_gate_path = File::Spec->catfile( $ROOT, 'script', 'cpan-audit-project' );
 
 like( $cli, qr/(?:use|require)\s+Pod::Usage\b/, 'the CLI has a Pod::Usage help-rendering surface' );
 like( $cpanfile, qr/requires\s+'Pod::Text'\s*,\s*'6\.1\.1'\s*;/,
@@ -22,10 +23,19 @@ like( $makefile, qr/'Pod::Text'\s*=>\s*'6\.1\.1'/,
     'Makefile.PL requires the fixed Pod::Text release' );
 like( $dist, qr/^Pod::Text\s*=\s*6\.1\.1$/m,
     'dist.ini requires the fixed Pod::Text release' );
-like( $audit, qr/Pod::Text.*6\.1\.1/s,
-    'the audit gate verifies the actual Pod::Text version loaded from its scanned root' );
-like( $audit, qr/CPANSA-podlators-2026-82560/,
-    'the gate documents the specific podlators audit mapping disposition' );
+# The audit gate is a repository CI gate: a bash script whose source text
+# these two assertions read. It is not test equipment a CPAN tester machine
+# runs, it cannot run under prove in any form, and release tarballs do not
+# ship it - so in a tarball-shaped tree the two assertions skip, keyed on
+# the gate file's absence, exactly as the README pair does in t/47.
+SKIP: {
+    skip 'script/cpan-audit-project is absent from this tree (release tarballs exclude it; it is a repository CI gate)', 2
+        if !-f $audit_gate_path;
+    like( $audit, qr/Pod::Text.*6\.1\.1/s,
+        'the audit gate verifies the actual Pod::Text version loaded from its scanned root' );
+    like( $audit, qr/CPANSA-podlators-2026-82560/,
+        'the gate documents the specific podlators audit mapping disposition' );
+}
 like( $exclude, qr/^CPANSA-podlators-2026-82560$/m,
     'only the reviewed podlators advisory is excluded after the direct module guard' );
 

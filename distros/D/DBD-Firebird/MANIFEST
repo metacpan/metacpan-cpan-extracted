@@ -16,6 +16,7 @@ Makefile.PL
 MANIFEST			This list of files
 README
 README.md
+ROADMAP.md
 t/00-base.t
 t/000-check-dependencies.t
 t/001-client-version.t
@@ -32,7 +33,9 @@ t/43-cursor.t
 t/44-cursoron.t
 t/45-datetime.t
 t/46-listfields.t
+t/46-timestamp-tz.t
 t/47-nulls.t
+t/48-dbi-metadata.t
 t/48-numeric.t
 t/49-scale.t
 t/50-chopblanks.t
@@ -54,6 +57,7 @@ t/94-biginteger_read.t
 t/95-biginteger.t
 t/96-boolean.t
 t/97-db-triggers.t
+t/98-int128-decfloat.t
 t/dbi-primary_key_info.t
 t/dbi-rowcount.t
 t/dbi-table_info.t

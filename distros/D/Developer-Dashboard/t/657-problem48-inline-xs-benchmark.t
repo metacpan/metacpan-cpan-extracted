@@ -5,9 +5,11 @@ use Capture::Tiny qw(capture);
 use Config ();
 use File::Spec;
 use FindBin;
+use lib File::Spec->catdir( $FindBin::Bin, 'lib' );
+use Local::Problem48::InlineXsBenchmark ();
 use Test::More;
 
-my $script = File::Spec->catfile( $FindBin::Bin, '..', 'script', 'problem48-inline-xs-benchmark' );
+my $script = \&Local::Problem48::InlineXsBenchmark::run;
 
 my ( $help_out, $help_err, $help_exit ) = _run( '--help' );
 is( $help_exit, 0, '--help exits before loading optional native modules' );
@@ -45,7 +47,12 @@ sub _run {
     my (@arguments) = @_;
     local $ENV{PERL5LIB} = join $Config::Config{path_sep}, grep { defined && !ref } @INC;
     my ( $stdout, $stderr, $exit ) = capture {
-        system $^X, $script, @arguments;
+        my $rc = eval { $script->(@arguments) };
+        if ( !defined $rc ) {
+            print STDERR $@;
+            $rc = 255;
+        }
+        return $rc;
     };
     return ( $stdout, $stderr, $exit );
 }
@@ -93,6 +100,6 @@ not loaded by Developer Dashboard at runtime.
 Run the comparison in the development Docker container after building the XS
 extension:
 
-  d2 docker compose exec dev perl script/problem48-inline-xs-benchmark --iterations 1000 --runs 3
+  d2 docker compose exec dev perl Local::Problem48::InlineXsBenchmark --iterations 1000 --runs 3
 
 =cut

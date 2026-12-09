@@ -28,8 +28,8 @@ for my $contract (@xs_contracts) {
 
 my $root = File::Spec->catdir( $RealBin, File::Spec->updir );
 my $makefile = _slurp( File::Spec->catfile( $root, 'Makefile.PL' ) );
-my $escape_xs = _slurp( File::Spec->catfile( $root, 'HtmlEscape.xs' ) );
-my $native_header = _slurp( File::Spec->catfile( $root, 'Native.h' ) );
+my $escape_xs = _slurp( File::Spec->catfile( $root, 'xlib', 'HtmlEscape.xs' ) );
+my $native_header = _slurp( File::Spec->catfile( $root, 'xlib', 'Native.h' ) );
 like( $makefile, qr/HtmlEscape\.xs/, 'Makefile.PL builds the shared XS extension source' );
 like( $escape_xs, qr/^INCLUDE:\s+Native\.xs\s*$/m, 'shared XS extension includes the native API definitions' );
 like(

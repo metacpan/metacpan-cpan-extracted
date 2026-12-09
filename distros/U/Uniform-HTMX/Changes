@@ -1,5 +1,11 @@
 Revision history for Uniform::HTMX
 
+0.18  (unreleased)
+        - Fix CVE-2026-147373: avoid excessive CPU use when checking
+          incoming htmx boolean headers.
+        - Add regression tests for all three boolean header methods.
+        - No public API changes.
+
 0.17  2026-12-06
         - Added README.md with installation and usage examples.
         - Included SECURITY.md with an explicit security contact link.

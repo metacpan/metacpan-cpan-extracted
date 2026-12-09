@@ -2915,13 +2915,13 @@ Run the focused regression test by itself while you are changing the behavior it
 
 Example 2:
 
-  d2 docker compose exec dev perl -e 'exec q{perl}, q{/work/script/coverage-gate}, q{t/03-web-app.t} or die $!'
+  d2 docker compose exec dev perl -e 'exec q{perl}, q{-I/work/t/lib}, q{-MLocal::CoverageGate}, q{-e}, q{exit Local::CoverageGate::main(@ARGV)}, q{--}, q{t/03-web-app.t} or die $!'
 
 Run the repository coverage gate for the app test's reached library code.
 
 Example 3:
 
-  d2 docker compose exec dev perl -e 'exec q{perl}, q{/work/script/coverage-gate} or die $!'
+  d2 docker compose exec dev perl -e 'exec q{perl}, q{-I/work/t/lib}, q{-MLocal::CoverageGate}, q{-e}, q{exit Local::CoverageGate::main(@ARGV)} or die $!'
 
 Put the focused fix back through the whole repository suite before calling the work finished.
 

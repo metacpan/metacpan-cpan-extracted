@@ -73,7 +73,7 @@ rbd:
 #ifdef RBD_PARSER_DEBUG
     rbd_textual_parser_debug_string += "RBD_PARSER: Parsed component defs. and block outputs.\n";
 #endif // RBD_PARSER_DEBUG
-  };
+  } %pure;
 
 eof:
   END_OF_FILE {
@@ -89,7 +89,7 @@ eof:
     Ensure_Proper_Structure();
 
     Ensure_No_Cycles_In_Inputs();
-  };
+  } %pure;
 
 
 component_def_list:
@@ -97,12 +97,12 @@ component_def_list:
 #ifdef RBD_PARSER_DEBUG
     rbd_textual_parser_debug_string += "RBD_PARSER: Parsed a component.\n";
 #endif // RBD_PARSER_DEBUG
-  } |
+  } %pure |
   component_def_list component_def {
 #ifdef RBD_PARSER_DEBUG
     rbd_textual_parser_debug_string += "RBD_PARSER: Parsed multiple components.\n";
 #endif // RBD_PARSER_DEBUG
-  };
+  } %pure;
 
 
 component_def:
@@ -179,12 +179,12 @@ nonsource_block_output_def_list:
 #ifdef RBD_PARSER_DEBUG
     rbd_textual_parser_debug_string += "RBD_PARSER: Parsed a block's output.\n";
 #endif // RBD_PARSER_DEBUG
-  } |
+  } %pure |
   block_output_def nonsource_block_output_def_list {
 #ifdef RBD_PARSER_DEBUG
     rbd_textual_parser_debug_string += "RBD_PARSER: Parsed multiple blocks' outputs.\n";
 #endif // RBD_PARSER_DEBUG
-  };
+  } %pure;
 
 source_block_output_def:
   BLOCK "source" OUTPUTSTO block_identifier_list SEMICOLON {
@@ -310,7 +310,7 @@ component_identifier_nonterminal:
 #endif // RBD_PARSER_DEBUG
     $$ = new string(*$1);
     delete $1;
-  };
+  } %pure;
 
 block_identifier_list:
   block_identifier_nonterminal {
@@ -322,7 +322,7 @@ block_identifier_list:
     $$ = new list<string>;
     $$->push_back(*$1);
     delete $1;
-  } |
+  } %pure |
   block_identifier_list block_identifier_nonterminal {
 #ifdef RBD_PARSER_DEBUG
     rbd_textual_parser_debug_string += "RBD_PARSER: Parsed multiple block identifiers\n";
@@ -359,7 +359,7 @@ block_identifier_list:
 			$$->push_back(*$2);
 
     delete $2;
-  };
+  } %pure;
 
 block_identifier_nonterminal:
   BLOCK_IDENTIFIER {
@@ -370,7 +370,7 @@ block_identifier_nonterminal:
 #endif // RBD_PARSER_DEBUG
     $$ = new string(*$1);
     delete $1;
-  } |
+  } %pure |
   "source" {
 #ifdef RBD_PARSER_DEBUG
     ostringstream temp_string;
@@ -378,7 +378,7 @@ block_identifier_nonterminal:
     rbd_textual_parser_debug_string += "RBD_PARSER: Parsed a block identifier: \"" + temp_string.str() + "\"\n";
 #endif // RBD_PARSER_DEBUG
     $$ = new string("source");
-  } |
+  } %pure |
   "sink" {
 #ifdef RBD_PARSER_DEBUG
     ostringstream temp_string;
@@ -386,7 +386,7 @@ block_identifier_nonterminal:
     rbd_textual_parser_debug_string += "RBD_PARSER: Parsed a block identifier: \"" + temp_string.str() + "\"\n";
 #endif // RBD_PARSER_DEBUG
     $$ = new string("sink");
-  };
+  } %pure;
 
 /* ----------------------------------------------------------------- */
 

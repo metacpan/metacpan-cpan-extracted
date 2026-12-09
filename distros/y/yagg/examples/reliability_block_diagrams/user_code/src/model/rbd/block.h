@@ -11,7 +11,7 @@
 
 using namespace std;
 
-#include "basic_types/function.h"
+#include "basic_types/mapping.h"
 
 // This class is a little more complicated that I would like. The static
 // variables references and relaimed_ids must be pointers so that this class
@@ -44,7 +44,7 @@ protected:
   unsigned long int id;
 
   static unsigned long int max_allocated;
-  static function<unsigned long int, unsigned long int>* references;
+  static mapping<unsigned long int, unsigned long int>* references;
   static set<unsigned long int>* reclaimed_ids;
 };
 

@@ -923,6 +923,7 @@ ib_database_info(dbh, ...)
         DB_INFOBUF(ods_version,       1);
         DB_INFOBUF(page_size,         4);
         DB_INFOBUF(version,         257);
+        DB_INFOBUF(firebird_version,257);
         DB_INFOBUF(db_sql_dialect,    1);
 
         /* environmental characteristics */
@@ -1006,7 +1007,7 @@ ib_database_info(dbh, ...)
                 p += slen;
 
                 slen = isc_vax_integer(p++, 1);
-                (void)hv_store(reshv, "site", 8, newSVpvn(p, slen), 0);
+                (void)hv_store(reshv, "site", 4, newSVpvn(p, slen), 0);
 
                 (void)hv_store(RETVAL, keyname, strlen(keyname),
                          newRV_noinc((SV *) reshv), 0);
@@ -1053,6 +1054,14 @@ ib_database_info(dbh, ...)
                 break;
 
             DB_RESBUF_CASEHDR(version)
+            {
+                ISC_LONG slen;
+                slen = isc_vax_integer(++p, 1);
+                (void)hv_store(RETVAL, keyname, strlen(keyname),
+                         newSVpvn(++p, slen), 0);
+                break;
+            }
+            DB_RESBUF_CASEHDR(firebird_version)
             {
                 ISC_LONG slen;
                 slen = isc_vax_integer(++p, 1);

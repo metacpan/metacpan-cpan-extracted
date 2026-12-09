@@ -132,13 +132,18 @@ COMMANDS
         List inboxes by ID as "ID pending=N held=N last=TIME live=KINDS".
         "pending" counts undelivered mail and "held" counts delivery without
         acknowledgement. TIME is UTC or "never". KINDS is a comma-separated
-        list, "no" for none, or "?" if presence is unknown.
+        list, "no" for none, or "?" if presence is unknown. A kind with
+        multiple entries includes its count, as in mcp(2). A listed session
+        with multiple MCP servers gets one stderr warning with their PID,
+        host and working directory.
 
         "--json" prints one object per line with "session agent project role
-        pending held last_delivery created live seen". "last_delivery" is
-        null for never. "live" is an array or null if unknown. "seen" is the
-        newest presence timestamp or null. Unset project and role are null.
-        An inbox without attributes gets its agent from the ID prefix.
+        pending held last_delivery created live seen entries".
+        "last_delivery" is null for never. "live" is an array or null if
+        unknown. "seen" is the newest presence timestamp or null. "entries"
+        is an array of objects with "kind host pid cwd seen". An unknown
+        "cwd" is null. Unset project and role are null. An inbox without
+        attributes gets its agent from the ID prefix.
 
         Exits 0 on success, 2 for usage or configuration, or 3 for a broker
         or output error.
@@ -205,9 +210,11 @@ COMMANDS
     who [--project P] [--role R] [--agent AGENT] [--json]
         List live sessions by ID as "ID agent=A project=P role=R live=KINDS
         host=HOSTS seen=TIME". Kinds and hosts are comma-separated and
-        sorted. TIME and attributes come from the newest entry. Missing
-        project or role appears as "-". A lead gets a "lead=P" or "lead=P,Q"
-        suffix.
+        sorted. A kind with multiple entries includes its count, as in
+        mcp(2). A listed session with multiple MCP servers gets one stderr
+        warning with their PID, host and working directory. TIME and
+        attributes come from the newest entry. Missing project or role
+        appears as "-". A lead gets a "lead=P" or "lead=P,Q" suffix.
 
         "--project", "--role" and "--agent" match all supplied attributes.
         An empty P or R matches an unset attribute. With "--project P" the
@@ -216,10 +223,12 @@ COMMANDS
         "live=no host=- seen=-" and uses its inbox attributes.
 
         "--json" prints one object per line with "session agent project role
-        live hosts seen" and "lead" when applicable. "live", "hosts" and
-        "lead" are arrays. Missing project, role or time is null. A missing
-        leads bucket or malformed lease contributes no lead. A leftover
-        lease can still show a removed holder.
+        live hosts seen entries" and "lead" when applicable. "live", "hosts"
+        and "lead" are arrays. "entries" is an array of objects with "kind
+        host pid cwd seen". An unknown "cwd" is null. Missing project, role
+        or time is null. A missing leads bucket or malformed lease
+        contributes no lead. A leftover lease can still show a removed
+        holder.
 
         Exits 0 on success, 2 for usage or invalid filters, or 3 for a
         broker or output error, missing presence bucket or "teai: cannot
@@ -598,13 +607,17 @@ COMMANDS
         tools" on stderr and tool calls return "no teai session: start the
         CLI with teai-agent". With a session the handshake does not need the
         hub. Calls that need it connect on demand. The server also connects
-        for presence. If hub name lookup stalls calls, use a numeric hub
-        address.
+        for presence. When it connects, it checks once for other MCP servers
+        for the same session. If it finds any, it warns on stderr with each
+        server's PID, host and working directory and continues serving. If
+        hub name lookup stalls calls, use a numeric hub address.
 
         "teai_whoami {}"
             Return "session agent project role tools". "tools" lists offered
             tool names. Project and role use readable stored values, then
-            the "CONFIGURATION" defaults or null.
+            the "CONFIGURATION" defaults or null. When available, "shared"
+            lists other live MCP servers for the session as objects with
+            "pid host cwd".
 
         "teai_send {to, body, thread?}"
             Send a "msg" and return "seq". "to" accepts the CLI addresses or

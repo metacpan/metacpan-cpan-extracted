@@ -4,9 +4,11 @@ use warnings;
 use Capture::Tiny qw(capture);
 use File::Spec;
 use FindBin;
+use lib File::Spec->catdir( $FindBin::Bin, 'lib' );
+use Local::Problem48::IndicatorListBenchmark ();
 use Test::More;
 
-my $script = File::Spec->catfile( $FindBin::Bin, '..', 'script', 'problem48-indicator-list-benchmark' );
+my $script = \&Local::Problem48::IndicatorListBenchmark::run;
 
 my ( $help_out, $help_err, $help_exit ) = _run( $script, '--help' );
 is( $help_exit, 0, '--help succeeds' );
@@ -39,7 +41,12 @@ done_testing();
 sub _run {
     my ( $program, @argv ) = @_;
     my ( $stdout, $stderr, $exit ) = capture {
-        system $^X, $program, @argv;
+        my $rc = eval { $program->(@argv) };
+        if ( !defined $rc ) {
+            print STDERR $@;
+            $rc = 255;
+        }
+        return $rc;
     };
     return ( $stdout, $stderr, $exit );
 }

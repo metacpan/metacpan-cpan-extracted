@@ -42,7 +42,7 @@ use GD;
 use vars qw ($PACKAGE $VERSION);
 
 $PACKAGE = "GO::View::GD";
-$VERSION = '0.91';
+$VERSION = '0.93';
 
 #######################################################################
 sub new {      ############ constructor ###############################

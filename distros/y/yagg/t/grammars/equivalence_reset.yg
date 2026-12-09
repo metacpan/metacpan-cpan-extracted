@@ -1,0 +1,11 @@
+%{
+// When "id_1 id_1 ..." fails, the generator skips back to the second ID and
+// resets the third. The third ID must give up the identifier it held, or
+// later strings could start with id_2 or use id_4.
+#include <string>
+using namespace std;
+%}
+%union { string text; }
+%token <text> ID
+%%
+s : ID ID ID { if ($1 == $2) yyerror("first two are the same"); } ;

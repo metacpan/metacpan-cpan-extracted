@@ -10,6 +10,7 @@ no warnings "exec";
 sub knob ($name, $default) { ($ENV{$name} // '') =~ /\A\d+(?:\.\d+)?\z/ ? $ENV{$name} : $default }
 my $USAGE = "usage: teai-codex-wake --thread ID [--pid PID]\n";
 my $QUEUE_BOUND = knob('TEAI_TEST_CODEX_QUEUE_BOUND', 30);
+my $RETRY_AFTER = knob('TEAI_TEST_CODEX_RETRY_AFTER', 5);
 my $POLL = knob('TEAI_TEST_CODEX_POLL', 10);
 my $LIST_BOUND = 30;
 my $KILL_AFTER = 2;
@@ -64,7 +65,7 @@ pipe my ($rd, $wr) or die "teai-codex-wake: pipe: $!\n";
 my $wait = spawn({ out => $wr }, 'teai', 'wait', '--follow') or exit 1;
 close $wr;
 my $sel = IO::Select->new($rd);
-my ($buf, $want, $queue, $list, $waited, $seen, $absent, $told) = ('', 0, undef, undef, undef, 0, 0, 0);
+my ($buf, $want, $queue, $list, $waited, $seen, $absent, $told, $retry_at, $retry_next) = ('', 0, undef, undef, undef, 0, 0, 0, undef, 0);
 my $next_poll = time;
 
 sub reap ($kid) {
@@ -130,6 +131,9 @@ while (1) {
     if ($queue && done($queue)) {
         my $code = status($queue->{status});
         print STDERR "teai-codex-wake: codex queue exited $code\n" if $code && !$queue->{term};
+        if (($code || $queue->{term}) && !$queue->{retried} && !$want) {
+            ($retry_at, $retry_next, $want) = (time + $RETRY_AFTER, 1, 1);
+        }
         undef $queue;
     }
     print STDERR "teai-codex-wake: codex queue timed out\n" if $queue && bound($queue);
@@ -141,11 +145,13 @@ while (1) {
         }
     }
     stop_all(status($waited)) if defined $waited && !$queue && !$want;
-    if ($want && !$queue) {
+    if ($want && !$queue && (!defined $retry_at || time >= $retry_at)) {
         $want = 0;
+        undef $retry_at;
         my $c = spawn({ group => 1 }, 'codex', 'queue', '--thread', $thread,
             '--message', 'teai: new mail - call teai_inbox', '--resume');
-        $queue = { pid => $c, t0 => time, bound => $QUEUE_BOUND, group => 1 } if $c;
+        $queue = { pid => $c, t0 => time, bound => $QUEUE_BOUND, group => 1, retried => $retry_next } if $c;
+        $retry_next = 0;
     }
     my $polling = defined $session && !defined $waited;
     if ($polling && !$list && time >= $next_poll) {
@@ -159,7 +165,8 @@ while (1) {
         }
     }
     my $tmo = 1;
-    for my $d (($polling && !$list ? $next_poll : ()), map { $_ ? due($_) : () } $queue, $list) {
+    for my $d (($polling && !$list ? $next_poll : ()), ($want && !$queue && defined $retry_at ? $retry_at : ()),
+        map { $_ ? due($_) : () } $queue, $list) {
         $tmo = $d - time if $d - time < $tmo;
     }
     $tmo = 0.01 if $tmo < 0.01;

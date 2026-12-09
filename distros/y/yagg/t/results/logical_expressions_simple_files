@@ -7,6 +7,9 @@ src/generator
 src/generator/allocations
 src/generator/allocations/allocations_cache.cc
 src/generator/allocations/allocations_cache.h
+src/generator/checkpoint
+src/generator/checkpoint/checkpoint.cc
+src/generator/checkpoint/checkpoint.h
 src/generator/rule
 src/generator/rule/nonterminal_rule.cc
 src/generator/rule/nonterminal_rule.h

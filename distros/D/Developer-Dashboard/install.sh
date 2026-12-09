@@ -86,7 +86,7 @@ PERLBREW_APP_DIST_BASENAME=$(basename "$PERLBREW_APP_DIST_URL")
 SYSTEM_PERL_BIN=''
 SYSTEM_PERL_ARCHNAME=''
 PERLBREW_PERL="${DD_INSTALL_PERLBREW_PERL:-perl-5.44.0}"
-MIN_PERL_VERSION='5.038'
+MIN_PERL_VERSION='5.040005'
 PERL_BIN=''
 CPANM_SCRIPT=''
 RC_FILE=''
@@ -1158,14 +1158,14 @@ main() {
 # Jenkins test-node setup (install.sh --jenkins).
 #
 # Takes a fresh macOS, Debian or Ubuntu machine to a working test node:
-# system packages, Java 21, Perl 5.38.2 built by perlbrew under
+# system packages, Java 21, Perl 5.40.5 built by perlbrew under
 # $HOME/perl5/perlbrew, cpanm inside that Perl, the pinned distributions
 # from share/jenkins, the agent's remote root, and a final check. It does
 # not install the dashboard and does not edit shell rc files. Everything
 # is relative to $HOME. A second run on a finished node changes nothing.
-JENKINS_PERL_NAME='perl-5.38.2'
-JENKINS_PERL_NUMBER='5.038002'
-JENKINS_PERL_SHORT='5.38.2'
+JENKINS_PERL_NAME='perl-5.40.5'
+JENKINS_PERL_NUMBER='5.040005'
+JENKINS_PERL_SHORT='5.40.5'
 JENKINS_CPANM_VERSION='1.7049'
 JENKINS_JAVA_MAJOR='21'
 JENKINS_APT_EXTRA='openjdk-21-jre-headless make'
@@ -1389,8 +1389,8 @@ jenkins_build_jobs() {
     esac
 }
 
-# Builds Perl 5.38.2 whatever the system Perl is, and refuses to go on
-# unless that Perl reports exactly 5.38.2.
+# Builds Perl 5.40.5 whatever the system Perl is, and refuses to go on
+# unless that Perl reports exactly 5.40.5.
 jenkins_build_perl() {
     PERLBREW_ROOT="$HOME/perl5/perlbrew"
     PERLBREW_HOME="$PERLBREW_ROOT"
@@ -1419,7 +1419,7 @@ jenkins_build_perl() {
     export PATH
 }
 
-# Puts cpanm inside the 5.38.2 tree. The bootstrap is downloaded to a
+# Puts cpanm inside the 5.40.5 tree. The bootstrap is downloaded to a
 # file first: piped in, with standard input closed, it installs nothing.
 jenkins_install_cpanm() {
     CPANM_SCRIPT="$JENKINS_PERL_BIN_DIR/cpanm"
@@ -1449,7 +1449,7 @@ jenkins_openssl_env() {
 }
 
 # Says whether a pinned distribution file is already recorded as
-# installed in the 5.38.2 tree. Reads both .meta locations: directly
+# installed in the 5.40.5 tree. Reads both .meta locations: directly
 # under the site folder and under the arch folder, because the layout
 # differs between machines. A missing or empty site folder means the
 # distribution is not installed, and the glob is never left literal.

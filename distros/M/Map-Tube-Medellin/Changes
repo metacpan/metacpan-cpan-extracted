@@ -1,4 +1,10 @@
 Revision history for Perl module Map::Tube::Medellin
 
+0.1.2 2026-12-09
+  - Fixed error in documentation; improved one test.
+
+0.1.1 2026-12-08
+  - Fixed pesky bug with Windows converting wildly between UTF-8 and ISO-8859-15.
+
 0.1.0 2026-12-07
   - initial release

@@ -9,7 +9,7 @@ use File::Temp qw(tempdir);
 # the write lock: an overlap or lost update means two were inside at once, and a
 # recovery with no dead process means a live lock was read as stale. Also
 # covered: own-pid ghost repair, a stale own-pid lock on a second map while the
-# first is held, and a read-only handle taking no registry entry.
+# first is held, and a plain read binding no registry entry.
 
 plan skip_all => 'Linux only' unless $^O eq 'linux';
 my $cc = $Config{cc} || 'cc';
@@ -67,23 +67,23 @@ int main(int argc, char **argv) {
         ShmHandle *hs[16];
         for (int i = 0; i < n; i++) hs[i] = open_map(path);
         if (!strcmp(mode, "ghost"))
-            __atomic_store_n(&probe->hdr->wlock, SHM_RWLOCK_WR((uint32_t)getpid()), __ATOMIC_SEQ_CST);
+            __atomic_store_n(&probe->mapping->hdr->wlock, SHM_RWLOCK_WR((uint32_t)getpid()), __ATOMIC_SEQ_CST);
         alarm(60);
         for (int i = 0; i < n; i++) pthread_create(&t[i], NULL, worker, hs[i]);
         for (int i = 0; i < n; i++) pthread_join(t[i], NULL);
         printf("lost=%ld overlap=%d recoveries=%u\n",
-               (long)n * cycles - plain, overlap, probe->hdr->stat_recoveries);
+               (long)n * cycles - plain, overlap, probe->mapping->hdr->stat_recoveries);
         return 0;
     }
     if (argc == 4 && !strcmp(argv[1], "cross")) {
         unlink(argv[2]); unlink(argv[3]);
         ShmHandle *a = open_map(argv[2]), *b = open_map(argv[3]);
-        __atomic_store_n(&b->hdr->wlock, SHM_RWLOCK_WR((uint32_t)getpid()), __ATOMIC_SEQ_CST);
+        __atomic_store_n(&b->mapping->hdr->wlock, SHM_RWLOCK_WR((uint32_t)getpid()), __ATOMIC_SEQ_CST);
         alarm(10);
         shm_rwlock_wrlock(a);
         int ok = shm_ii_put(b, 1, 42);
         shm_rwlock_wrunlock(a);
-        printf("stored=%d recoveries=%u\n", ok, b->hdr->stat_recoveries);
+        printf("stored=%d recoveries=%u\n", ok, b->mapping->hdr->stat_recoveries);
         return 0;
     }
     if (argc == 3 && !strcmp(argv[1], "lazy")) {
@@ -94,7 +94,7 @@ int main(int argc, char **argv) {
         shm_ii_get(r, 1, &v);
         shm_rwlock_rdlock(r); shm_rwlock_rdunlock(r);
         printf("reader_unresolved=%d writer_resolved=%d\n",
-               r->wrlock_ent == SHM_WRLOCK_UNRESOLVED, w->wrlock_ent >= 0);
+               r->ctx.wrlock_ent == NULL, w->ctx.wrlock_ent != NULL);
         return 0;
     }
     fprintf(stderr, "usage\n");
@@ -138,6 +138,6 @@ like run_harness('cross', "$dir/a.shm", "$dir/b.shm"), qr/^stored=1 recoveries=1
     'a stale own-pid lock on a second map is repaired while the first is held';
 
 like run_harness('lazy', "$dir/lazy.shm"), qr/^reader_unresolved=1 writer_resolved=1$/m,
-    'a handle that only reads takes no registry entry; one that writes does';
+    'a plain read binds no registry entry; a write does';
 
 done_testing;

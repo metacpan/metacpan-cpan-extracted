@@ -27,7 +27,7 @@ requires "perl" => "v5.8.1";
 
 on 'test' => sub {
   requires "Test::Exception" => "0";
-  requires "Test::More" => "0";
+  requires "Test::More" => "0.96";
 };
 
 on 'configure' => sub {

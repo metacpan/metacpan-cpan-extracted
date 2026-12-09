@@ -29,6 +29,7 @@ requires:
   DBI: '1.41'
   perl: '5.008001'
 resources:
+  bugtracker: https://github.com/mariuz/perl-dbd-firebird/issues
   repository: https://github.com/mariuz/perl-dbd-firebird
-version: '1.39'
+version: '1.45'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

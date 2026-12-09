@@ -19,6 +19,7 @@
 \.tar$
 \.tar\.gz$
 ^MANIFEST\.bak$
+^dhs-build-
 
 (^|/)\.pcg($|/)
 (^|/)\.claude($|/)

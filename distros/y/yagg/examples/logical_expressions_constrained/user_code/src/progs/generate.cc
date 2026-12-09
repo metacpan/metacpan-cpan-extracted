@@ -13,10 +13,11 @@ wfe_nonterminal start;
 
 void Print_Strings(ostream &in_stream)
 {
-  const list<string> start_string_list = start.Get_String();
+  const list<string>& start_string_list = start.Get_String();
   bool need_space = false;
 
-  in_stream << "--" << endl;
+  // Not endl, which would flush the output after every string
+  in_stream << "--\n";
 
   list<string>::const_iterator a_string;
   for (a_string = start_string_list.begin();
@@ -30,14 +31,14 @@ void Print_Strings(ostream &in_stream)
 
     in_stream << *a_string;
 
-    if (a_string->size() > 0 && a_string->substr(a_string->size()-1,1) == "\n")
+    if (a_string->size() > 0 && (*a_string)[a_string->size()-1] == '\n')
       need_space = false;
 
     if (*a_string == "-")
       need_space = false;
   }
 
-  in_stream << endl;
+  in_stream << '\n';
 }
 
 // ---------------------------------------------------------------------------

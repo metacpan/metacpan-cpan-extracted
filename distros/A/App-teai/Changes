@@ -1,5 +1,10 @@
 Revision history for App-teai
 
+0.09  2026-12-08
+    - teai who and session list count a session's processes and warn when several teai mcp share it; teai_whoami lists them
+    - teai wait --timeout drops its presence entry; a second hook waiter names the holder; teai-agent reports a replaced TEAI_SESSION
+    - eg/teai-codex-wake retries a failed queue once; eg/agy-member.sh model updated
+
 0.08  2026-11-30
     - teai round keeps round records in the hub; sessions carry a project and role; teai who; send to live:P and role:P/R
     - project:P mailbox read by a leased lead, with fencing; teai dash, a local web console (needs Feersum); teai help; App::teai::Cookbook

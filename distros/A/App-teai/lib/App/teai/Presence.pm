@@ -3,11 +3,13 @@ use v5.36;
 use EV;
 use Cpanel::JSON::XS ();
 use Cpanel::JSON::XS::Type ();
+use Cwd ();
+use Encode ();
 use Scalar::Util ();
 use App::teai::Config ();
 use App::teai::Wire ();
 
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 
 my $BUCKET = 'teai_peers';
 my $BEAT = 40;
@@ -15,7 +17,7 @@ my $RETRY = 1;
 my $STOP_WAIT = 1;
 my %KINDS = map { $_ => 1 } qw(mcp waiter wait exec);
 my %INTERACTIVE = map { $_ => 1 } qw(mcp waiter wait);
-my $KEY = qr/\A([A-Za-z0-9_-]{1,64})\.([A-Za-z0-9_-]{1,64})\.[1-9]\d*-\d+\z/;
+my $KEY = qr/\A([A-Za-z0-9_-]{1,64})\.([A-Za-z0-9_-]{1,64})\.([1-9][0-9]*)-[0-9]+\z/;
 my $JSON = Cpanel::JSON::XS->new->utf8->canonical;
 
 sub key ($session) {
@@ -78,11 +80,16 @@ sub _beat ($self) {
     eval { $self->_arm($RETRY) } unless $sent || $self->{stopped};
 }
 
+sub _cwd () {
+    my $cwd = Cwd::getcwd();
+    return defined $cwd ? Encode::decode('UTF-8', $cwd) : undef;
+}
+
 sub _fields ($self) {
     my $attrs = $self->{attrs};
     my $own = $attrs && defined $attrs->{agent};
     return {
-        agent => $own ? $attrs->{agent} : $self->{agent}, kind => $self->{kind}, pid => 0 + $$,
+        agent => $own ? $attrs->{agent} : $self->{agent}, kind => $self->{kind}, pid => 0 + $$, cwd => _cwd(),
         project => $own ? $attrs->{project} : $self->{project},
         role => $own ? $attrs->{role} : $self->{role},
     };
@@ -165,13 +172,38 @@ sub list ($bus, $cb) {
     });
 }
 
+sub other_mcp ($bus, $session, $cb) {
+    my $host = App::teai::Config::host();
+    list($bus, sub ($peers, $err = undef) {
+        return $cb->(undef, $err) if defined $err;
+        my $p = $peers->{$session} // {};
+        return $cb->(undef, $p->{error}) if defined $p->{error};
+        $cb->([ grep { $_->{kind} eq 'mcp' && ($_->{pid} != $$ || $_->{host} ne $host) } @{ $p->{entries} // [] } ]);
+    });
+}
+
+sub warn_mcp ($session, $entries, $starting = 0) {
+    my @mcp = grep { $_->{kind} eq 'mcp' } @$entries;
+    push @mcp, { pid => $$, host => App::teai::Config::host(), cwd => _cwd() } if $starting && @mcp;
+    return unless @mcp > 1;
+    my $where = join ', ', map {
+        my $cwd = $_->{cwd} // '?';
+        $cwd =~ s/([\x00-\x1f\x7f-\x9f])/sprintf '\\x%02x', ord $1/ge;
+        "$_->{pid}\@$_->{host}:$cwd";
+    } @mcp;
+    print STDERR Encode::encode('UTF-8', "teai: session $session is served by " . @mcp . " teai mcp processes ($where)\n");
+}
+
 sub _sessions ($entries, $failed) {
     my %by;
     for my $k (sort keys %$entries) {
-        my ($host, $session) = $k =~ $KEY or next;
+        my ($host, $session, $pid) = $k =~ $KEY or next;
         my $v = _value($entries->{$k}) or next;
-        my $s = $by{$session} //= { kinds => {}, hosts => {} };
-        $s->{kinds}{ $v->{kind} } = 1;
+        my $s = $by{$session} //= { counts => {}, hosts => {}, entries => [] };
+        my $kind = $v->{kind};
+        my $cwd = $v->{cwd};
+        push @{ $s->{entries} }, { kind => $kind, host => $host, pid => 0 + $pid, cwd => ref $cwd ? undef : $cwd, seen => $v->{ts} };
+        $s->{counts}{$kind}++;
         $s->{hosts}{$host} = 1;
         next if defined $s->{seen} && $v->{ts} le $s->{seen};
         $s->{seen} = $v->{ts};
@@ -179,7 +211,8 @@ sub _sessions ($entries, $failed) {
     }
     my %list = map {
         my $s = $by{$_};
-        ($_ => { live => [ sort keys %{ $s->{kinds} } ], hosts => [ sort keys %{ $s->{hosts} } ], seen => $s->{seen}, %{ $s->{attrs} } })
+        ($_ => { live => [ sort keys %{ $s->{counts} } ], hosts => [ sort keys %{ $s->{hosts} } ], seen => $s->{seen},
+            (map { $_ => $s->{$_} } qw(counts entries)), %{ $s->{attrs} } })
     } keys %by;
     for my $k (sort keys %$failed) {
         my (undef, $session) = $k =~ $KEY or next;
@@ -199,7 +232,7 @@ App::teai::Presence - which processes serve a session now
 
 A long-lived process (MCP server, waiter, C<teai wait>, C<teai exec>)
 keeps one entry in C<teai_peers>: key C<HOST.SESSION.PID-STARTTIME>,
-value C<{agent, kind, pid, project, role, ts}> (C<kind> C<mcp>,
+value C<{agent, kind, pid, cwd, project, role, ts}> (C<kind> C<mcp>,
 C<waiter>, C<wait> or C<exec>). Fork first, then create it. Written at
 once, then every 40 seconds; lapse after 120. Advisory, never dies.
 
@@ -222,11 +255,23 @@ This process's entry key for C<$session>.
 
 =item C<list($bus, $cb)>
 
-C<{SESSION =E<gt> {live =E<gt> [KINDS], hosts, seen, agent, project,
-role}}>: distinct sorted kinds and hosts, newest C<ts>, identity from
-its entry. Sessions with a removal mark are left out; unreadable ones
+C<{SESSION =E<gt> {live =E<gt> [KINDS], counts, entries, hosts, seen,
+agent, project, role}}> gives sorted kinds and hosts, counts by kind,
+and identity from the newest entry. Each entry has C<kind>, C<host>,
+C<pid>, C<cwd> (undef if missing) and C<seen> (its C<ts>).
+Sessions with a removal mark are left out. Unreadable sessions
 list C<live> and C<seen> as undef with the error in C<error>. Fails
 only when the keys or marks cannot be listed.
+
+=item C<other_mcp($bus, $session, $cb)>
+
+Calls back with the live MCP entries for the session that have a
+different PID or host.
+
+=item C<warn_mcp($session, $entries, $starting = 0)>
+
+Prints a warning to stderr when two or more MCP processes serve the
+session. With C<$starting>, counts the current process as well.
 
 =item C<interactive($live)>
 

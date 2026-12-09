@@ -746,7 +746,7 @@ is( $manager->_ensure_collector_pid_stopped( 'c', 0 ),     1, '_ensure_collector
     is( $fg->{result},     'server-result', 'serve_all foreground returns the web result' );
 
     my $fg_default = $manager->serve_all( foreground => 1 );
-    is( $fg_default->{host}, '0.0.0.0', 'serve_all foreground defaults the host' );
+    is( $fg_default->{host}, '127.0.0.1', 'serve_all foreground defaults the host' );
     is( $fg_default->{port}, 7890,      'serve_all foreground defaults the port' );
 }
 {
@@ -1861,7 +1861,7 @@ is_deeply( [ $manager->_listener_pids_from_state( { port => '' } ) ], [], '_list
     is( $with->{host}, 'H', 'running_web keeps the saved host for a generic web process' );
     $manager->_write_web_state( { status => 'x' } );
     my $without = $manager->running_web;
-    is( $without->{host}, '0.0.0.0', 'running_web defaults the host for a generic web process' );
+    is( $without->{host}, '127.0.0.1', 'running_web defaults the host for a generic web process' );
     is( $without->{port}, 7890,      'running_web defaults the port for a generic web process' );
 }
 {

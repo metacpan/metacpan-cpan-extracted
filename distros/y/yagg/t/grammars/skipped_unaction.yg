@@ -1,0 +1,15 @@
+%{
+// When "x m p" fails, the generator skips back to first, which the action
+// looked at, and resets middle without asking it for another string. It must
+// still run middle's unaction block, or every later middle would fail.
+#include <string>
+using namespace std;
+int live;
+%}
+%union { string text; }
+%type <text> first
+%%
+s : first middle last { if ($1 == "1") yyerror("no 1"); } ;
+first : 'x' { $$ = "1"; } | 'y' { $$ = "2"; } ;
+middle : 'm' { if (live != 0) yyerror("leak"); else live++; } { if (!m_error_occurred) live--; } ;
+last : 'p' | 'q' ;

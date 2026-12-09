@@ -6,7 +6,7 @@ use warnings;
 use Exporter   5.57 qw( import );
 use XSLoader   ();
 
-our $VERSION = 'v0.0.7';
+our $VERSION = 'v0.0.8';
 
 # ABSTRACT: parse RFC 9651 HTTP Structured Fields using libsfparse
 

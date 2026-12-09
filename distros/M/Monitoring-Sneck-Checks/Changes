@@ -1,6 +1,10 @@
 Revision history for Monitoring-Sneck-Checks
 
+0.3.0   2026-11-08/13:45
+        - add delay, another check or plugin held as OK until not OK for --delay seconds or --runs
+
 0.2.0   20226-11-11/08:15
+        - sneck_check: -h after -- is left for the check after it
         - add apparmor, AppArmor enabled with profiles enforcing
         - add auditd, auditing on, with the rules matching a list or a hash
         - add bond, Linux bonding and FreeBSD lagg members down or not aggregating

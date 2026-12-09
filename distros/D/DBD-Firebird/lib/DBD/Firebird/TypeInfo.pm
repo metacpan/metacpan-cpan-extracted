@@ -45,12 +45,18 @@ use warnings;
         [ "DECIMAL",           SQL_DECIMAL,       18,        undef, undef,"precision,scale",1,0,3,undef,0,undef,"DECIMAL",  undef,undef,SQL_DECIMAL,      undef,10,   undef, ],
         [ "INTEGER",           SQL_INTEGER,       10,        undef, undef,undef,            1,0,3,undef,0,undef,"LONG",     undef,undef,SQL_INTEGER,      undef,10,   undef, ],
         [ "SMALLINT",          SQL_SMALLINT,      5,         undef, undef,undef,            1,0,3,undef,0,undef,"SHORT",    undef,undef,SQL_SMALLINT,     undef,10,   undef, ],
+        [ "BIGINT",            SQL_BIGINT,        19,        undef, undef,undef,            1,0,3,0,    0,0,    "INT64",    0,    0,    SQL_BIGINT,       undef,10,   undef, ],
+        # Firebird 4.0+; values are exchanged as exact decimal strings
+        [ "INT128",            SQL_DECIMAL,       39,        undef, undef,undef,            1,0,3,0,    0,0,    "INT128",   0,    0,    SQL_DECIMAL,      undef,10,   undef, ],
+        [ "DECFLOAT",          SQL_DECIMAL,       34,        undef, undef,"precision",      1,0,3,0,    0,0,    "DECFLOAT", undef,undef,SQL_DECIMAL,      undef,10,   undef, ],
         [ "FLOAT",             SQL_FLOAT,         53,        undef, undef,undef,            1,0,3,undef,0,undef,"FLOAT",    undef,undef,SQL_FLOAT,        undef,2,    undef, ],
         [ "DOUBLE PRECISION",  SQL_DOUBLE,        53,        undef, undef,undef,            1,0,3,undef,0,undef,"DOUBLE",   undef,undef,SQL_DOUBLE,       undef,2,    undef, ],
         [ "CHARACTER VARYING", SQL_VARCHAR,       32765,     "'",   "'",  "length",         1,1,3,undef,0,undef,"VARYING",  undef,undef,SQL_VARCHAR,      undef,undef,undef, ],
         [ "DATE",              SQL_TYPE_DATE,     10,        "{d'", "'}", undef,            1,0,3,undef,0,undef,"DATE",     undef,undef,SQL_DATE,         1,    undef,undef, ],
         [ "TIME",              SQL_TYPE_TIME,     8,         "{t'", "'}", undef,            1,0,3,undef,0,undef,"TIME",     undef,undef,SQL_DATE,         2,    undef,undef, ],
         [ "TIMESTAMP",         SQL_TYPE_TIMESTAMP,24,        "{ts'","'}", undef,            1,0,3,undef,0,undef,"TIMESTAMP",undef,undef,SQL_DATE,         3,    undef,undef, ],
+        [ "TIME WITH TIME ZONE",      SQL_TYPE_TIME,     21, "'",   "'",  undef,            1,0,3,undef,0,undef,"TIME WITH TIME ZONE",     undef,undef,SQL_DATE,2,undef,undef, ],
+        [ "TIMESTAMP WITH TIME ZONE", SQL_TYPE_TIMESTAMP,32, "'",   "'",  undef,            1,0,3,undef,0,undef,"TIMESTAMP WITH TIME ZONE",undef,undef,SQL_DATE,3,undef,undef, ],
     ];
 
     1;

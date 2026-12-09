@@ -6,11 +6,18 @@ use File::Spec;
 use FindBin;
 use Test::More;
 
-my $repo_root = File::Spec->catdir( $FindBin::Bin, '..' );
-my $benchmark = File::Spec->catfile( $repo_root, 'script', 'problem48-indicator-watch-benchmark' );
+use lib File::Spec->catdir( $FindBin::Bin, 'lib' );
+use Local::Problem48::IndicatorWatchBenchmark ();
+
+my $benchmark = \&Local::Problem48::IndicatorWatchBenchmark::run;
 
 my ( $help_stdout, $help_stderr, $help_exit ) = capture {
-    system( $^X, $benchmark, '--help' );
+    my $rc = eval { $benchmark->('--help') };
+    if ( !defined $rc ) {
+        print STDERR $@;
+        $rc = 255;
+    }
+    return $rc;
 };
 is( $help_exit, 0, 'benchmark help exits successfully without optional FFI' );
 is( $help_stderr, '', 'benchmark help does not emit warnings' );
@@ -18,14 +25,24 @@ like( $help_stdout, qr/--indicators N.*--iterations N.*--runs ODD_N/s,
     'help documents benchmark controls' );
 
 my ( $even_stdout, $even_stderr, $even_exit ) = capture {
-    system( $^X, $benchmark, '--runs', '2' );
+    my $rc = eval { $benchmark->( '--runs', '2' ) };
+    if ( !defined $rc ) {
+        print STDERR $@;
+        $rc = 255;
+    }
+    return $rc;
 };
 ok( $even_exit != 0, 'an even sample count is rejected' );
 like( $even_stderr, qr/--runs must be a positive odd integer/,
     'invalid sample count explains the required shape' );
 
 my ( $zero_stdout, $zero_stderr, $zero_exit ) = capture {
-    system( $^X, $benchmark, '--indicators', '0' );
+    my $rc = eval { $benchmark->( '--indicators', '0' ) };
+    if ( !defined $rc ) {
+        print STDERR $@;
+        $rc = 255;
+    }
+    return $rc;
 };
 ok( $zero_exit != 0, 'zero indicators are rejected' );
 like( $zero_stderr, qr/--indicators must be a positive integer/,

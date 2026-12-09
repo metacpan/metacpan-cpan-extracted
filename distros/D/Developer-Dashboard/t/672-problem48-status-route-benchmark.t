@@ -4,9 +4,12 @@ use warnings;
 use Capture::Tiny qw(capture);
 use Cwd qw(abs_path);
 use FindBin qw($Bin);
+use File::Spec;
 use Test::More;
 
-my $script = "$Bin/../script/problem48-status-route-benchmark";
+use lib File::Spec->catdir( $Bin, 'lib' );
+use Local::Problem48::StatusRouteBenchmark ();
+
 my $repo_lib = abs_path("$Bin/../lib");
 
 # _wait_status($raw_status)
@@ -57,11 +60,7 @@ sub _isnt_clean_exit {
     return $ok;
 }
 
-my ( $help_stdout, $help_stderr, $help_status ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--help' );
-    return $?;
-};
+my ( $help_stdout, $help_stderr, $help_status ) = _run_benchmark( '--help' );
 _is_clean_exit( $help_status, 'status route benchmark help exits successfully' );
 is( $help_stderr, q{}, 'status route benchmark help emits no stderr' );
 like( $help_stdout, qr/--indicators N.*--iterations N.*--runs ODD_N/s,
@@ -69,11 +68,7 @@ like( $help_stdout, qr/--indicators N.*--iterations N.*--runs ODD_N/s,
 like( $help_stdout, qr/--portable-config-cache/,
     'status route benchmark help documents a portable-config control' );
 
-my ( $run_stdout, $run_stderr, $run_status ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--indicators', 2, '--iterations', 1, '--runs', 3 );
-    return $?;
-};
+my ( $run_stdout, $run_stderr, $run_status ) = _run_benchmark( '--indicators', 2, '--iterations', 1, '--runs', 3 );
 _is_clean_exit( $run_status, 'small status route benchmark completes' );
 is( $run_stderr, q{}, 'small status route benchmark emits no stderr' );
 like( $run_stdout, qr/response_status=200 response_bytes=\d+ response_sha256=[0-9a-f]{64} exact_response_parity=yes/,
@@ -87,11 +82,7 @@ like( $run_stdout, qr/collector_projections=1\b/,
 like( $run_stdout, qr/collector_signature_encodes=1\b/,
     'status route benchmark reports that the validated collector signature is encoded once' );
 
-my ( $portable_stdout, $portable_stderr, $portable_status ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--indicators', 2, '--iterations', 1, '--runs', 3, '--portable-config-cache' );
-    return $?;
-};
+my ( $portable_stdout, $portable_stderr, $portable_status ) = _run_benchmark( '--indicators', 2, '--iterations', 1, '--runs', 3, '--portable-config-cache' );
 _is_clean_exit( $portable_status, 'status route benchmark can force portable configuration validation' );
 is( $portable_stderr, q{}, 'portable configuration benchmark emits no stderr' );
 like( $portable_stdout, qr/config_snapshot=portable\b/,
@@ -99,11 +90,7 @@ like( $portable_stdout, qr/config_snapshot=portable\b/,
 like( $portable_stdout, qr/exact_response_parity=yes/,
     'portable configuration validation preserves the exact status response' );
 
-my ( $uncached_stdout, $uncached_stderr, $uncached_status ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--indicators', 2, '--iterations', 1, '--runs', 3, '--no-collector-cache' );
-    return $?;
-};
+my ( $uncached_stdout, $uncached_stderr, $uncached_status ) = _run_benchmark( '--indicators', 2, '--iterations', 1, '--runs', 3, '--no-collector-cache' );
 _is_clean_exit( $uncached_status, 'status route benchmark can disable the collector projection cache' );
 is( $uncached_stderr, q{}, 'uncached collector benchmark emits no stderr' );
 like( $uncached_stdout, qr/collector_projections=6\b/,
@@ -111,11 +98,7 @@ like( $uncached_stdout, qr/collector_projections=6\b/,
 like( $uncached_stdout, qr/exact_response_parity=yes/,
     'disabling the collector cache preserves the exact status response' );
 
-my ( $signature_uncached_stdout, $signature_uncached_stderr, $signature_uncached_status ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--indicators', 2, '--iterations', 1, '--runs', 3, '--no-collector-signature-cache' );
-    return $?;
-};
+my ( $signature_uncached_stdout, $signature_uncached_stderr, $signature_uncached_status ) = _run_benchmark( '--indicators', 2, '--iterations', 1, '--runs', 3, '--no-collector-signature-cache' );
 _is_clean_exit( $signature_uncached_status, 'status route benchmark can disable collector-signature reuse' );
 is( $signature_uncached_stderr, q{}, 'uncached signature benchmark emits no stderr' );
 like( $signature_uncached_stdout, qr/collector_signature_encodes=\d+/,
@@ -125,25 +108,40 @@ unlike( $signature_uncached_stdout, qr/collector_signature_encodes=1\b/,
 like( $signature_uncached_stdout, qr/exact_response_parity=yes/,
     'disabling collector-signature reuse preserves the exact status response' );
 
-my ( $bad_stdout, $bad_stderr, $bad_status ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--indicators', 0 );
-    return $?;
-};
+my ( $bad_stdout, $bad_stderr, $bad_status ) = _run_benchmark( '--indicators', 0 );
 _isnt_clean_exit( $bad_status, 'status route benchmark rejects an empty inventory' );
 like( $bad_stderr, qr/--indicators must be a positive integer/,
     'invalid benchmark input reports the exact correction' );
 
-my ( $profile_stdout, $profile_stderr, $profile_status ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--profile' );
-    return $?;
-};
+my ( $profile_stdout, $profile_stderr, $profile_status ) = _run_benchmark( '--profile' );
 _isnt_clean_exit( $profile_status, 'profile mode rejects a process without NYTProf' );
 like( $profile_stderr, qr/--profile requires perl -d:NYTProf/,
     'profile mode explains how to enable NYTProf' );
 
 done_testing;
+
+
+# _run_benchmark(@args)
+# Runs the benchmark in-process (the test-only module form, R573) with
+# P48_LIB localised to this repository's lib, under the same capture the
+# child form used. A die from the benchmark maps to exit 255 with the
+# message on the captured stderr, the shape a child process die
+# produces. In raw mode the returned status is a synthesised wait
+# status (exit code shifted, no signal, no core), so the wait-status
+# helpers in this file judge it exactly as they judged a child's.
+sub _run_benchmark {
+    my (@args) = @_;
+    my ( $stdout, $stderr, $status ) = capture {
+        local $ENV{P48_LIB} = $repo_lib;
+        my $rc = eval { Local::Problem48::StatusRouteBenchmark::run(@args) };
+        if ( !defined $rc ) {
+            print STDERR $@;
+            $rc = 255;
+        }
+        return $rc << 8;
+    };
+    return ( $stdout, $stderr, $status );
+}
 
 __END__
 
@@ -194,7 +192,7 @@ benchmark interface and make failed comparisons explicit.
 
   prove -lv t/672-problem48-status-route-benchmark.t
   d2 docker compose exec dev prove -lv t/672-problem48-status-route-benchmark.t
-  d2 docker compose exec dev perl script/problem48-status-route-benchmark --indicators 50 --iterations 100 --runs 21 --no-collector-cache
-  d2 docker compose exec dev perl script/problem48-status-route-benchmark --indicators 50 --iterations 100 --runs 21 --portable-config-cache
+  d2 docker compose exec dev perl Local::Problem48::StatusRouteBenchmark --indicators 50 --iterations 100 --runs 21 --no-collector-cache
+  d2 docker compose exec dev perl Local::Problem48::StatusRouteBenchmark --indicators 50 --iterations 100 --runs 21 --portable-config-cache
 
 =cut

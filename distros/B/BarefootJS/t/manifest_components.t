@@ -198,4 +198,45 @@ subtest '_derive_stash_from_defaults seeds undefined for a prop without a defaul
     ok exists $seed{n} && !defined $seed{n}, 'an explicit null keeps null, not the default';
 };
 
+# A manifest child is placed by `child_of` (host scope and slot, row path,
+# unit) and shares the render's registry and used-set; its own template then
+# settles its scope id under its export name (`client_root('Badge')`), the
+# prefix the client hydrates by. The runtime no longer names it from the
+# template path.
+{
+    package PlacedBackend;
+    our @children;
+    sub new { bless {}, shift }
+    sub encode_json { '{}' }
+    sub mark_raw    { $_[1] }
+    sub materialize { $_[1] }
+    sub render_named { push @children, $_[2]; '' }
+}
+
+subtest 'manifest children are placed by child_of and share the render' => sub {
+    my $bf = BarefootJS->new(undef, { backend => PlacedBackend->new });
+    $bf->_scope_id('Root_test');
+    $bf->register_components_from_manifest({
+        'ui/badge/index' => {
+            markedTemplate => 'templates/ui/badge/Badge.html.ep',
+            components     => { Badge => { markedTemplate => 'templates/ui/badge/Badge.html.ep' } },
+        },
+        'ui/legacy/index' => { markedTemplate => 'templates/ui/legacy/index.html.ep' },
+    });
+    @PlacedBackend::children = ();
+    $bf->row_push('a');
+    $bf->_child_renderers->{badge}->({ _bf_slot => 's3' }, $bf);
+    $bf->row_pop;
+    $bf->_child_renderers->{legacy}->({}, $bf);
+    my ($badge, $legacy) = @PlacedBackend::children;
+
+    is $badge->_recv->{base}, 'Root_test_s3', 'the slot scope of the host';
+    is $badge->_recv->{row}, BarefootJS::ScopeId::row_path('', 'a'), 'the row path of the loop around the call';
+    is $badge->_bf_mount, 's3', 'a slotted child names its slot';
+    ref_is $badge->_used, $bf->_used, 'the used-set is the render\'s';
+    ref_is $badge->_child_renderers, $bf->_child_renderers, 'so is the registry';
+    is $legacy->_recv->{base}, 'Root_test', 'a slotless child is placed on the host scope';
+    ok !defined $badge->_scope_id, 'its id is settled by its own template, not here';
+};
+
 done_testing;

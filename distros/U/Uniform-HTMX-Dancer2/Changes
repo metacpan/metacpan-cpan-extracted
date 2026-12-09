@@ -1,4 +1,8 @@
 Revision history for Uniform::HTMX::Dancer2
 
+1.01  (unreleased)
+        - Require Uniform::HTMX 0.18 for the boolean header security fix.
+        - Update maintainer contact information.
+
 1.00  2026-08-23
         - Initial release of HTMX integration for Dancer2

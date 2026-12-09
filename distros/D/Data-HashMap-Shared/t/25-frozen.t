@@ -3,6 +3,7 @@ use warnings;
 use Test::More;
 use File::Temp qw(tempdir);
 use POSIX ();
+use Time::HiRes ();
 use Data::HashMap::Shared::II;
 use Data::HashMap::Shared::SS;
 
@@ -361,6 +362,47 @@ like exception(sub { Data::HashMap::Shared::SS->new_readonly($path) }),
     my $before = $md5->();
     is $old->get($_), $_, "get $_ through a pre-freeze handle" for 1 .. 3;
     is $md5->(), $before, 'the sealed file is unchanged by those hits';
+}
+
+{
+    my $p = "$dir/inflight";
+    my $freezer = Data::HashMap::Shared::II->new($p, 64);
+    $freezer->put(1, 42);
+    $freezer->freeze;
+    my $ro = Data::HashMap::Shared::II->new_readonly($p);
+    my $holder = fork // die "fork: $!";
+    if (!$holder) { sleep 30; POSIX::_exit(0) }
+    open my $fh, '+<:raw', $p or die "$p: $!";
+    my $poke = sub { sysseek $fh, $_[0], 0 or die; syswrite($fh, pack 'L<', $_[1]) == 4 or die };
+    sysseek $fh, 64, 0 or die;
+    sysread($fh, my $raw, 4) == 4 or die;
+    my $seq = unpack 'L<', $raw;
+    for my $case ([freezer => $freezer], [readonly => $ro]) {
+        my ($name, $m) = @$case;
+        $poke->(128, 0x80000000 | $holder);
+        $poke->(64, ++$seq);
+        pipe my $from_ender, my $to_parent or die "pipe: $!";
+        my $ender = fork // die "fork: $!";
+        if (!$ender) {
+            Time::HiRes::sleep(0.3);
+            my $ending = Time::HiRes::time();
+            $poke->(64, ++$seq);
+            $poke->(128, 0);
+            syswrite $to_parent, pack 'd', $ending;
+            POSIX::_exit(0);
+        }
+        close $to_parent;
+        my $got = $m->get(1);
+        my $returned = Time::HiRes::time();
+        sysread($from_ender, my $ended, 8) == 8 or die "ender: $!";
+        waitpid $ender, 0;
+        $seq++;
+        is $got, 42, "$name handle reads through a write in flight on its frozen map";
+        cmp_ok $returned, '>=', unpack('d', $ended), '  ... after waiting for that write to end';
+        ok $m->exists(1), '  ... and still finds the key afterwards';
+    }
+    kill 'KILL', $holder;
+    waitpid $holder, 0;
 }
 
 done_testing;

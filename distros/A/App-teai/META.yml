@@ -50,5 +50,5 @@ requires:
 resources:
   bugtracker: https://github.com/vividsnow/perl5-app-teai/issues
   repository: https://github.com/vividsnow/perl5-app-teai.git
-version: '0.08'
+version: '0.09'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

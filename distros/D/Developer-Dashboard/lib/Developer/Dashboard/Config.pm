@@ -3,7 +3,7 @@ package Developer::Dashboard::Config;
 use strict;
 use warnings;
 
-our $VERSION = '6.36';
+our $VERSION = '6.43';
 
 use File::Spec;
 use File::Path qw(make_path);
@@ -985,7 +985,7 @@ sub web_workers {
 # the browser, and telling an operator only that the 398 limit does not apply to
 # them is true, reassuring, and would leave them puzzled. The 825 figure is
 # somebody else's measurement, not a published limit, and is not reproduced here.
-# See docs/https-and-certificates.md.
+# See the HTTPS AND CERTIFICATES section of this module's POD.
 sub ssl_validity_days {
     my ($self) = @_;
     my $cfg  = $self->merged;
@@ -1042,10 +1042,10 @@ sub save_global_web_workers {
 }
 
 # web_settings(%args)
-# Returns the current web service settings (host, port, workers, ssl, no_editor, no_indicators, and optional SSL SAN aliases).
+# Returns the current web service settings (host, port, websocket_port, workers, ssl, no_editor, no_indicators, and optional SSL SAN aliases).
 # Loads from global config with sensible defaults if not configured.
 # Input: optional merged_config hash reference from the same request snapshot.
-# Output: hash reference with host, port, workers, ssl, no_editor, no_indicators, ssl_subject_alt_names, and ssl_validity_days keys.
+# Output: hash reference with host, port, websocket_port, workers, ssl, no_editor, no_indicators, ssl_subject_alt_names, and ssl_validity_days keys.
 sub web_settings {
     my $self = shift;
     die "web_settings options must be key/value pairs\n" if @_ % 2;
@@ -1058,8 +1058,9 @@ sub web_settings {
     my $ssl_validity_days = _normalize_ssl_validity_days( $web->{ssl_validity_days} );
 
     return {
-        host                  => $web->{host} || '0.0.0.0',
+        host                  => $web->{host} || '127.0.0.1',
         port                  => defined $web->{port} && $web->{port} =~ /^\d+$/ ? $web->{port} + 0 : 7890,
+        websocket_port        => defined $web->{websocket_port} && $web->{websocket_port} =~ /^\d+$/ && $web->{websocket_port} <= 65535 ? $web->{websocket_port} + 0 : 7531,
         workers               => defined $web->{workers} && $web->{workers} =~ /^\d+$/ && $web->{workers} > 0 ? $web->{workers} + 0 : 1,
         ssl                   => $web->{ssl} ? 1 : 0,
         no_editor             => $web->{no_editor} ? 1 : 0,
@@ -1070,9 +1071,9 @@ sub web_settings {
 }
 
 # save_global_web_settings(%args)
-# Persists web service settings (host, port, workers, ssl, no_editor, no_indicators, and optional SSL SAN aliases) in the writable runtime config.
+# Persists web service settings (host, port, websocket_port, workers, ssl, no_editor, no_indicators, and optional SSL SAN aliases) in the writable runtime config.
 # Only saves settings that are explicitly provided, leaving others untouched.
-# Input: named arguments (host, port, workers, ssl, no_editor, no_indicators, ssl_subject_alt_names) - any or all can be omitted.
+# Input: named arguments (host, port, websocket_port, workers, ssl, no_editor, no_indicators, ssl_subject_alt_names) - any or all can be omitted.
 # Output: hash reference containing the saved settings.
 sub save_global_web_settings {
     my ( $self, %args ) = @_;
@@ -1088,6 +1089,12 @@ sub save_global_web_settings {
         die 'Port must be numeric' if $args{port} !~ /^\d+$/;
         die 'Port must be between 1 and 65535' if $args{port} < 1 || $args{port} > 65535;
         $result->{port} = $args{port} + 0;
+    }
+
+    if ( defined $args{websocket_port} ) {
+        die 'WebSocket port must be numeric' if $args{websocket_port} !~ /^\d+$/;
+        die 'WebSocket port must be between 1 and 65535' if $args{websocket_port} < 1 || $args{websocket_port} > 65535;
+        $result->{websocket_port} = $args{websocket_port} + 0;
     }
 
     if ( defined $args{workers} ) {
@@ -1978,5 +1985,212 @@ Put any module-level change back through the entire repository suite before rele
 
 
 =for comment FULL-POD-DOC END
+
+=head1 HTTPS AND CERTIFICATES
+
+What the dashboard issues, reuses, and refuses. This section describes the
+TLS model as it stands: where the certificate comes from, when it is
+regenerated, what it covers, and what enabling SSL changes about who is
+treated as an administrator. It is system-scoped: it describes the
+behaviour, not any ticket that changed it. The C<web.*> settings it names
+live in this module; generation itself lives in C<Web::Server>.
+
+=head2 The certificate is self-signed, per-user, and regenerated on demand
+
+C<Web::Server::generate_self_signed_cert> writes C<server.crt> and
+C<server.key> into the home runtime layer's C<certs/> directory, located
+through C<_ssl_certificate_directory> and C<PathRegistry>. The home
+directory is resolved from C<HOME>, then C<USERPROFILE>, then
+C<HOMEDRIVE>+C<HOMEPATH>, so HTTPS also starts on a Windows session, which
+exports no C<HOME>.
+
+There is no CA, no enrolment, and nothing to install. The certificate is
+generated the first time it is needed and reused after that -- but only
+while it still satisfies the expected profile.
+
+=head2 Reuse is conditional, and the condition includes expiry
+
+An existing certificate is reused only if
+C<_ssl_cert_has_expected_profile> passes. That function checks, in order:
+
+=over
+
+=item *
+
+C<basicConstraints> is C<critical, CA:FALSE>, read with
+C<openssl x509 -noout -text>
+
+=item *
+
+C<extendedKeyUsage> is TLS Web Server Authentication, same mechanism
+
+=item *
+
+C<keyUsage> is C<critical, Digital Signature, Key Encipherment>, same
+mechanism
+
+=item *
+
+every expected SAN verifies, with C<openssl verify -verify_hostname> /
+C<-verify_ip>, once per SAN
+
+=back
+
+That last row is what makes expiry self-healing, and it is easy to miss.
+There is no explicit expiry check anywhere in the file -- no C<notAfter>
+comparison, no C<-checkend>. Expiry is caught because C<openssl verify>
+evaluates the validity period as part of verification: an expired
+certificate fails with "error 10 at 0 depth lookup: certificate has
+expired", the profile check returns false, both files are unlinked, and a
+fresh certificate is issued.
+
+So rotation exists. It is a consequence of the SAN verification loop
+rather than a feature written for the purpose, which is precisely why
+reading the file for the word "expiry" finds nothing and suggests the
+opposite.
+
+The limit of that guarantee: rotation happens at certificate-generation
+time, which means at server start. A long-running server that was started
+before expiry keeps serving the expired certificate until it is restarted,
+and nothing warns as expiry approaches.
+
+The verify loop is skipped if the expected-SAN list is empty -- which
+cannot happen, because C<_ssl_expected_subject_alt_names> always seeds
+C<localhost>, C<127.0.0.1> and C<::1> before adding anything
+caller-supplied.
+
+=head2 What the certificate covers
+
+Always C<localhost>, C<127.0.0.1>, C<::1>, plus the concrete bind host and
+any C<web.ssl_subject_alt_names> entries. Wildcards are dropped and
+duplicates collapse case-insensitively. A changed SAN set fails the
+profile check and forces regeneration, so adding an alias to config is
+enough -- no manual reissue.
+
+=head2 Validity period and the 398-day rule that does not apply here
+
+Public certificate authorities are held to a maximum lifetime -- 398 days
+since Chrome 85, with Apple recommending 397 -- and browsers reject
+publicly-trusted certificates that exceed it.
+
+That limit does not govern this certificate. Chromium's own documentation
+scopes the requirement to TLS server certificates from publicly trusted
+CAs, and states it does not apply to locally-operated CAs that have been
+manually configured. A self-signed localhost certificate is outside it.
+
+The consequence for anything configurable here is a design rule rather
+than a number: warn, never clamp. Refusing or silently shortening an
+operator's chosen validity would enforce a rule that does not apply to
+them, and would do it invisibly. Telling them what browsers require of
+public certificates, and why their certificate is not one, leaves the
+decision where it belongs.
+
+=head3 There is a second ceiling, and it is the one that bites
+
+The paragraphs above are about the 398-day rule, and they are correct:
+that rule does not reach this certificate. Apple's own page on the change
+says so in terms -- the 398-day maximum applies to TLS server certificates
+issued from preinstalled root CAs, and "this change will not affect
+certificates issued from user-added or administrator-added Root CAs."
+
+But Safari still refuses a certificate that is long enough, even from a
+user-added root. Independent testing found 398 days accepted, 800 days
+accepted, 1592 days rejected, with the boundary located by half-interval
+search at roughly 825 days. That figure is somebody's measurement rather
+than a published limit, and it has not been reproduced here -- treat it as
+"there is a ceiling near two years on Apple platforms", not as a
+specification.
+
+So the honest warning for a large C<web.ssl_validity_days> is not "the
+398-day limit does not apply to you" on its own. That sentence is true and
+reassuring and would leave an operator who set 3650 wondering why Safari
+rejects a certificate they were told was fine. The warning should say both
+halves: the public-CA rule does not govern a self-signed local
+certificate, and Apple platforms appear to stop honouring one somewhere
+around two years regardless.
+
+Chromium is the more permissive of the two here, which is the opposite of
+the direction one might assume from Apple's stricter public-CA posture.
+
+=head2 Enabling SSL changes the trust model, not just the transport
+
+This is the part most likely to surprise someone reading the auth code
+alone.
+
+Without SSL, a request arriving from loopback with a numeric
+C<127.0.0.0/8> literal (strict 0-255 octets) or C<::1> is automatically an
+administrator. Hostnames that merely resolve to loopback are never trusted
+-- that is deliberate DNS-rebinding protection.
+
+With SSL enabled, the loopback-admin shortcut is disabled entirely. The
+server runs a loopback front-proxy to an internal HTTPS backend
+(C<DEVELOPER_DASHBOARD_SSL_PROXIED>), and because every request then
+arrives from the proxy, every browser client needs a helper login. Turning
+on HTTPS therefore turns on authentication, and a setup that worked
+without credentials will start asking for them.
+
+=head2 Where this lives
+
+=over
+
+=item generation, reuse, profile check
+
+C<Web::Server>
+
+=item SAN normalisation and expectations
+
+C<Web::Server>
+
+=item certificate directory resolution
+
+C<Web::Server> via C<PathRegistry>
+
+=item C<web.*> settings, including SAN aliases
+
+C<Config>
+
+=item trust decisions and helper sessions
+
+C<Web::App>
+
+=back
+
+=head2 A running server does not notice its own certificate expiring (DD-651)
+
+Regeneration is real but has a narrower trigger than it looks:
+C<generate_self_signed_cert> reuses an existing certificate only when
+C<_ssl_cert_has_expected_profile> passes, and that check ends in an
+C<openssl verify> whose exit status is tested -- C<verify> validates
+dates, so an expired certificate correctly fails the profile check and
+gets regenerated.
+
+But regeneration only runs when C<generate_self_signed_cert> is called,
+which is at server start. An instance already running when its certificate
+expires under it keeps serving the expired one until somebody restarts it.
+With the default 365-day validity (configurable under C<web.*>, see
+above), that is a once-a-year event that arrives with no warning -- and
+the only fix, a restart, is one nobody knows to perform because nothing
+said anything was wrong.
+
+The exposure is sharper under SSL than it first looks: with the
+loopback-admin shortcut disabled once SSL is on (see above), there is no
+trusted-local path that degrades gracefully past a certificate error --
+every browser client is already going through the helper-login path this
+section describes, so an expired certificate does not merely look
+untrusted, it blocks the one path an operator would use to notice and fix
+it.
+
+C<dashboard doctor> closes the visibility gap, not the rotation gap: it
+reads the active certificate's own C<notAfter> (via
+C<openssl x509 -noout -enddate>, never from config or a generation
+timestamp) and reports a warning inside a configurable window
+(C<web.ssl_warn_days>, default 30) or a failure once past C<notAfter> --
+the two are distinguishable outcomes because they call for different
+actions, "plan a restart" versus "restart now". A certificate that does
+not exist raises nothing at all: that is the normal, SSL-never-used state,
+not a finding. A certificate that is present but cannot be parsed
+(C<openssl x509> exits non-zero) is reported as its own outcome, distinct
+from valid, near-expiry, and expired -- a checker that cannot look must
+not report clean.
 
 =cut

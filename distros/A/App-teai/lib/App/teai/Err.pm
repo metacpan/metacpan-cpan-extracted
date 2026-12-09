@@ -1,7 +1,7 @@
 package App::teai::Err;
 use v5.36;
 
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 
 sub fail ($code, $msg, %more) {
     die bless { %more, code => $code, msg => $msg }, __PACKAGE__;

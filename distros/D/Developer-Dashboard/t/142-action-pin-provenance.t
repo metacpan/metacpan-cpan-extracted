@@ -12,8 +12,11 @@ use FindBin qw($RealBin);
 use JSON::XS ();
 use Test::More;
 
+use lib File::Spec->catdir( $RealBin, 'lib' );
+use Local::ActionPinAudit ();
+
 my $ROOT   = abs_path( File::Spec->catdir( $RealBin, File::Spec->updir ) );
-my $GATE   = File::Spec->catfile( $ROOT, 'script', 'audit-action-pins' );
+my $GATE   = File::Spec->catfile( $ROOT, 't', 'lib', 'Local', 'ActionPinAudit.pm' );
 my $SOURCE = _slurp($GATE);
 
 # Two SHAs that differ, so "the comment names a tag that resolves elsewhere" can
@@ -25,21 +28,13 @@ my $SHA_OTHER  = 'b' x 40;
 # Source contracts. These hold with or without a network, so they run first.
 # ---------------------------------------------------------------------------
 
-ok( -f $GATE, 'the action-pin provenance gate is tracked in script/' );
-# Windows has no exec bit for an extensionless script: Strawberry Perl
-# derives -x from the file extension, so script/audit-action-pins is never
-# -x there even though git tracks it 100755 (round 64, proven live on
-# win-ts: the checkout lands at mode 0666 and -x reports NO). The gate is
-# always run through $^X, never executed directly, so on Windows the
-# shebang is the runnable-script evidence and is asserted instead of the
-# exec bit — the same shape as the t/13 launcher fix (commit 077209f28).
-if ( $^O eq 'MSWin32' ) {
-    like( $SOURCE, qr{\A\#!/usr/bin/env perl\n}, 'the action-pin provenance gate is executable' );
-}
-else {
-    ok( -x $GATE, 'the action-pin provenance gate is executable' );
-}
-like( $SOURCE, qr{\A\#!/usr/bin/env perl\n}, 'the gate uses the portable env shebang' );
+ok( -f $GATE, 'the action-pin provenance gate is tracked in t/lib' );
+# The gate is a test-only module now (R573): it is loaded, never executed
+# directly, so the runnable evidence is its package declaration and its
+# readability - the module form of the shebang and exec-bit checks this
+# block carried when the gate was a script.
+ok( -f $GATE && -r $GATE, 'the action-pin provenance gate module is readable' );
+like( $SOURCE, qr{\Apackage Local::ActionPinAudit;\n}, 'the gate is a t/lib module in the Local namespace' );
 like( $SOURCE, qr/^use strict;$/m,   'the gate runs under strict' );
 like( $SOURCE, qr/^use warnings;$/m, 'the gate runs under warnings' );
 unlike( $SOURCE, qr/JSON::PP|LWP::Simple|HTTP::Tiny|capture_merged/,
@@ -244,17 +239,24 @@ sub _uses {
     return "jobs:\n  a:\n    steps:\n      - uses: $action\@$sha$comment\n";
 }
 
-# Purpose: execute the gate under a controlled environment.
+# Purpose: execute the gate in-process under a controlled environment.
 # Input:   $argv arrayref; $fixture optional path to the offline resolver JSON.
 # Output:  ($exit_code, $stdout, $stderr).
+# A die from the gate maps to exit 255 with the message on the captured
+# stderr, the shape a child process die produces.
 sub _run_gate {
     my ( $argv, $fixture ) = @_;
 
     local $ENV{DD_ACTION_PIN_FIXTURE} = $fixture // '';
     my ( $stdout, $stderr, $exit ) = capture {
-        system( $^X, $GATE, @{$argv} );
+        my $rc = eval { Local::ActionPinAudit::main( @{$argv} ) };
+        if ( !defined $rc ) {
+            print STDERR $@;
+            $rc = 255;
+        }
+        return $rc;
     };
-    return ( $exit >> 8, $stdout, $stderr );
+    return ( $exit, $stdout, $stderr );
 }
 
 # Purpose: read a whole file.
@@ -280,7 +282,8 @@ suite
 
 =head1 PURPOSE
 
-Prove that C<script/audit-action-pins> reaches the right verdict for every shape
+Prove that C<Local::ActionPinAudit> (the test-only module form of the
+action-pin provenance gate, under t/lib) reaches the right verdict for every shape
 of action pin: correct, stale-runtime, falsely-commented, and unresolvable. It
 covers the gate's decision logic, not GitHub's behaviour.
 
@@ -298,12 +301,12 @@ node24. C<actions/checkout> survives that; C<shogo82148/actions-setup-perl>
 v1.31.3 fails with C<Error: unable to get latest version>. The C<Setup Perl>
 step failed on every CI run for ten days - skipping the suite, the coverage gate
 and both dependency audits - while the guardrail test certified the migration as
-complete. C<script/audit-action-pins> is the check that resolves the SHA, and
+complete. C<Local::ActionPinAudit> is the check that resolves the SHA, and
 this file is what keeps that check honest.
 
 =head1 WHEN TO USE
 
-Run it whenever C<script/audit-action-pins> changes, and as part of the full
+Run it whenever C<Local::ActionPinAudit> changes, and as part of the full
 suite. It needs no network and no credentials.
 
 =head1 HOW TO USE
@@ -331,6 +334,6 @@ Check just the fail-closed behaviour while editing the gate's exit codes:
 
 Run the real, network-backed audit that this file's fixtures stand in for:
 
-    script/audit-action-pins
+    Local::ActionPinAudit::main()
 
 =cut

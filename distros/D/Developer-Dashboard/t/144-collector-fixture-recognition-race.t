@@ -175,6 +175,20 @@ is( Developer::Dashboard::GoRoutine::process_running($titled), 0, 'stop_loop ter
 # for a starved host instead of a restatement of the race. The child cannot be
 # recognized before it adopts its title, so the elapsed time proves the wait.
 #
+# The floor is the delay minus 1.5, not the delay minus 0.5 this case first
+# carried. On the Windows ARM64 sandbox leg the child's own sleep clock runs
+# fast against the parent's wall clock (about 0.73 of it on quiet runs), so
+# the title genuinely appears early in parent-measured time: three proof
+# readings there measured 2.389, 2.190 and 2.184 seconds against the old 2.5
+# floor, the last two within 6 milliseconds of each other and unchanged by
+# the box's wall-clock discipline fix. The wait behaved correctly in all
+# three - it returned when the title appeared, never on a first probe. A
+# first-probe success returns within a few tenths of a second (the helper
+# probes every 0.05), so the 1.5 floor still convicts it by more than a
+# second, while the worst legitimate reading keeps 0.68 seconds of
+# headroom. The floor certifies that the wait genuinely waited alongside
+# the adoption, which is the discrimination this case exists to make.
+#
 # This case is skipped where the title is not observable at all: under qemu
 # user-mode emulation the guest's $0 write never reaches the host's /proc,
 # so no wait could ever observe the adoption and the elapsed-time assertion
@@ -192,7 +206,7 @@ SKIP: {
     cmp_ok(
         Time::HiRes::time() - $started,
         '>=',
-        $late_delay - 0.5,
+        $late_delay - 1.5,
         'the wait elapsed alongside the late title instead of succeeding on its first probe',
     );
     reap_fixture_child($late);

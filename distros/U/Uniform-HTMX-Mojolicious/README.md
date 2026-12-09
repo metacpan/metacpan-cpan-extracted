@@ -71,7 +71,7 @@ morbo examples/app.pl
 
 ## License and Copyright
 
-This software is Copyright (c) 2026 by Joshua S. Day `<HAX@cpan.org>`.
+This software is Copyright (c) 2026 by Joshua S. Day `<haxmeister@hotmail.com>`.
 
 This is free software, licensed under:
 

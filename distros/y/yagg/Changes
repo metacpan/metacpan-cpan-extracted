@@ -1,5 +1,81 @@
 Revision history for yagg
 
+1.4200  2026-12-08
+  - Action blocks with side effects no longer need unaction blocks: the
+    generator forks before running such an action, and undoes it by ending
+    the child process. (Suggested by Mark Morgan.) Mark actions that change
+    nothing but $$ with %pure to skip the fork. When forking takes much of
+    the run time, the generator says at exit which productions forked most.
+    YAGG_FORK_REPORT=1 always shows that report, and YAGG_FORK_REPORT=0
+    never does. yagg -F forks for every action, ignoring %pure and unaction
+    blocks, to check them and measure what they save.
+  - The generator prints strings 2 to 23 times faster for grammars that
+    produce many strings. It no longer flushes the output after every string
+    or copies each level's tokens to build it: it builds each string as one
+    string of NUL-terminated tokens, reusing the unchanged start of the one
+    before it, and terminals point at strings shared by their class.
+    Get_String(), for main programs written by hand, now builds its list
+    when called, and the list is only valid until the next call. Output to
+    a file or pipe is now buffered, so stopping the generator with Ctrl-C
+    can lose the last few strings it found; use -n instead.
+  - The generator's search is up to 25% faster, and grammars with a caching
+    nonterminal that has many strings run about 6 times faster in a fortieth
+    of the memory (hexadecimal at length 6: 26 s and 13.6 GB before, 4.4 s and
+    342 MB now). The check for recursive resets no longer allocates, the
+    allocations cache is looked up once per reset, and the cached strings of
+    each length are kept end to end in one string instead of a list of token
+    lists, swapped into place instead of copied.
+  - Fix equivalence terminals (such as ["id_#"]) keeping the value they held
+    when reset, which let later strings use values out of order and generated
+    many strings that differ only by renaming
+  - Fix the skip-to-touched-variable optimization: it skipped after any
+    backtrack instead of only after a failed action, losing valid strings; it
+    reset the rules it skipped without running their unaction blocks; and
+    the search then asked those rules for more strings
+  - Run the action of an empty production. It never ran before, although its
+    unaction block did.
+  - Fix "Could not execute cpp" on macOS for grammars whose code uses
+    terminal names: yagg read a status left over from checking whether find
+    is GNU find instead of cpp's
+  - The generated makefile now picks GNU or BSD find regular expressions
+    itself, so building in a remote output directory on a machine with BSD
+    find (such as a Mac) compiles the code, and the example parsers no longer
+    need GNU find on macOS
+  - The generator program takes -n <count> to stop after that many strings,
+    for when one example of a length is enough, and yagg passes -n to it
+    with -r. (Suggested by Nicholas Mainardi.)
+  - yagg no longer needs rsync, except to write to a remote output directory
+  - yagg removes generated files left in the output directory's src/ by an
+    earlier run, such as those of a nonterminal the grammar no longer has,
+    and the build removes what was compiled from them, so switching grammars
+    or renaming a nonterminal no longer needs -f. -f now removes everything
+    that yagg didn't generate.
+  - yagg stops with an error when make builds no generator program, instead
+    of saying it finished
+  - Install the C++ code, makefile framework and templates as the dist's
+    shared files (share/, found with File::ShareDir) instead of under lib/
+  - Write the temporary copy of the generated code in the system's temporary
+    directory instead of the current directory
+  - Fix the ab_check_constrained example, which only worked because $$ kept
+    values from earlier strings
+  - Fix the fault tree examples so they build with current compilers
+  - Rename the function class in the fault tree and reliability block diagram
+    examples to mapping, so it doesn't clash with std::function
+  - Mark the actions in the examples that only change $$ with %pure, and
+    give the two fault tree actions that set global variables unaction
+    blocks, so that no example forks
+  - Document that %left, %right, %nonassoc and %prec are ignored
+  - Remove the TODO item about checkpointing with fork()
+  - Rank the TODO items by value for the effort, add one for studying the
+    code for more optimizations, and remove items that are done (the Khorat
+    optimization, yyerror support, Parse::Yapp workarounds), already possible
+    (yagg -M for make arguments) or not worth doing (a yyerror call graph,
+    FOO_# terminals, a length modulus, make dist for generated code, parsing
+    the C++ in %{ %})
+  - Generated code is compiled as C++11 (-std=c++11, in the new CXXFLAGS of
+    the generated GNUmakefile), so code in the grammar's actions must be
+    valid C++11. Apple clang still defaults to C++98.
+
 1.4100  2026-12-07
   - Fix minimum perl version
   - Switch the build from Module::Install to plain ExtUtils::MakeMaker. The

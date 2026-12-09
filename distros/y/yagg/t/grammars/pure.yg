@@ -1,0 +1,18 @@
+%{
+#include <set>
+
+// The actions are marked %pure, which is wrong here: they change the set.
+// Without forking, nothing undoes the changes, so once "a b c" has been
+// generated, every action fails. This checks that %pure turns forking off.
+// (The head is copied into every generated file, so this has to be static.)
+static std::set<char> used;
+%}
+
+%%
+
+letters: letter | letters letter ;
+
+letter:
+  'a' { if (used.count('a')) yyerror("a is used"); else used.insert('a'); } %pure |
+  'b' { if (used.count('b')) yyerror("b is used"); else used.insert('b'); } %pure |
+  'c' { if (used.count('c')) yyerror("c is used"); else used.insert('c'); } %pure ;

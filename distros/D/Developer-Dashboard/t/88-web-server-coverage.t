@@ -282,7 +282,7 @@ my $app = Local::StubApp->new;
         app                   => $app,
         ssl_subject_alt_names => 'not-an-array',
     );
-    is( $defaults->{host}, '0.0.0.0', 'server constructor defaults the bind host' );
+    is( $defaults->{host}, '127.0.0.1', 'server constructor defaults the bind host' );
     is( $defaults->{port}, 7890, 'server constructor defaults the listen port' );
     is( $defaults->{workers}, 1, 'server constructor defaults to one worker' );
     is( $defaults->{ssl}, 0, 'server constructor disables SSL by default' );
@@ -608,7 +608,7 @@ sub Local::CompletedRoutine::kill { return 1 }
     local *IO::Socket::INET::new = sub { return };
     my $ok = eval { $server->start_daemon; 1 };
     ok( !$ok, 'start_daemon fails when the requested listen address cannot be opened' );
-    like( $@, qr/Unable to start server on 0[.]0[.]0[.]0:7890/, 'listen bind failure reports its host and port' );
+    like( $@, qr/Unable to start server on 127[.]0[.]0[.]1:7890/, 'listen bind failure reports its host and port' );
 }
 
 {

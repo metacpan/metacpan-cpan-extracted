@@ -8,7 +8,7 @@ use App::teai::Presence ();
 use App::teai::Round ();
 use App::teai::Wire ();
 
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 
 BEGIN { *esc = \&App::teai::Dash::esc }
 

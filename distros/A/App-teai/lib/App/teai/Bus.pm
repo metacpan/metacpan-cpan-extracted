@@ -12,7 +12,7 @@ use App::teai::Err;
 use App::teai::Wire ();
 use App::teai::Config ();
 
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 
 my $MIN_PAYLOAD = 2097152;
 my $CONNECT_GUARD = 5.5;

@@ -17,7 +17,7 @@ use Data::Identifier::Generate;
 use Data::Displaycolour v0.08;
 use Data::IconText v0.08;
 
-our $VERSION = v0.05;
+our $VERSION = v0.06;
 
 use parent qw(Data::Identifier::Interface::Known Lingua::Generic::Interface::Word);
 
@@ -54,6 +54,11 @@ __PACKAGE__->_new($_) foreach (
     qw(ete ewe kan ke kese kuntu likujo loka mulapisu neja pata peto polinpin pomotolo samu tuli umesu waleja), # nimi ku lili
     qw(ju lu nu u), # Reserved words
     qw(kulu jaku), # others?
+    qw(
+    api kisa molusa tasun lisa usa pisa isa wisa pelusa kamosa kosa kutesa lajotu opasan papa poni silapa
+    sipije sisi snoweli sowoli towoki suwili
+    pela kina matula lupelo
+    ), # 'Nonstandard animal words'
 );
 
 __PACKAGE__->new(string => $_)->{class}{stopword} = 1 foreach qw(a kin anu e en la li o pi seme);
@@ -522,7 +527,7 @@ Lingua::TokiPona::Word - module to interact with the words of Toki Pona
 
 =head1 VERSION
 
-version v0.05
+version v0.06
 
 =head1 SYNOPSIS
 

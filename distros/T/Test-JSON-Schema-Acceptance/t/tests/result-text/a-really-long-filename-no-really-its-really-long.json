@@ -1,0 +1,16 @@
+{
+    "description": "type validation",
+    "tests": [
+        {
+            "description": "boolean type matches booleans, all specification versions",
+            "schema": false,
+            "tests": [
+                {
+                    "description": "this test will always pass",
+                    "data": 1,
+                    "valid": true
+                }
+            ]
+        }
+    ]
+}

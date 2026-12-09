@@ -3,11 +3,11 @@
 use strict;
 use warnings;
 use Test::More;
-use File::Temp qw(tempfile);
+use File::Temp qw(tempfile tempdir);
 use Symbol qw(gensym);
 
 use lib 'lib';
-use Developer::Dashboard::GoRoutine;
+use Developer::Dashboard::GoRoutine qw(go wait_all channel);
 
 {
     package Local::GoRoutine::FalsePrintHandle;
@@ -28,121 +28,97 @@ use Developer::Dashboard::GoRoutine;
 
 package main;
 
-# Under the event-loop engine there is one interpreter, so a shared
-# filehandle is the plain Perl filehandle itself: no remote dispatcher, no
-# marshalling. A routine that prints to the shared handle writes to the
-# same underlying open-file description, and every ordinary filehandle
-# operation works from inside a routine exactly as it does on the main
-# thread. Each phase below runs its operations inside a routine and the
-# results are checked after wait_all.
+# R646 re-pin: the 0.12 engine had one interpreter, so a handle
+# shared with share() WAS the plain handle inside a routine. The
+# threaded engine gives every routine its own interpreter: a
+# handle does not cross, and neither do shared variables. What
+# survives of this file's subject is the operations census - each
+# filehandle operation's return value and position handling -
+# re-pinned in the only shape the contract allows: ONE routine
+# opens the file in its own interpreter, performs the whole
+# sequence, and reports each outcome on a named channel; the main
+# thread checks the outcomes and the file's final contents.
 
 my ( undef, $path ) = tempfile( UNLINK => 1 );
-open share my $handle, '+>', $path
-    or die "Could not open '$path': $!";
-binmode $handle or die "Could not set the temporary handle to raw mode: $!";
+channel( slot => 't253-results', 64 );
 
-ok !defined tied( *$handle ),
-    'a shared filehandle is an ordinary untied Perl filehandle';
+go sub {
+    open my $handle, '+>', $path or die "Could not open '$path': $!";
+    binmode $handle or die "Could not set the temporary handle to raw mode: $!";
+    channel( send => 't253-results', 'untied=' . ( defined tied(*$handle) ? 0 : 1 ) );
 
-# A fresh routine reports pending until the engine dispatches it.
-my $writer = go sub {
     print $handle "first\n" or die "print failed: $!";
     printf $handle "%s:%d\n", 'second', 2 or die "printf failed: $!";
-};
-is $writer->status, 'pending', 'a fresh routine reports pending';
-wait_all();
-is $writer->status, 'done', 'the writer routine finishes';
-ok $writer->is_running == 0, 'a finished routine is not running';
 
-share my $line;
-go sub {
     seek $handle, 0, 0 or die "seek failed: $!";
-    $line = readline $handle;
-};
-wait_all();
-is $line, "first\n", 'READLINE from a routine returns one line';
+    my $line = readline $handle;
+    channel( send => 't253-results', "line=$line" );
 
-share my @rest;
-go sub {
-    @rest = readline $handle;
-};
-wait_all();
-is_deeply \@rest, ["second:2\n"],
-    'READLINE in list context returns the remaining lines';
+    my @rest = readline $handle;
+    channel( send => 't253-results', 'rest=' . join( '|', @rest ) );
 
-share my $char;
-go sub {
     seek $handle, 0, 0 or die "seek failed: $!";
-    $char = getc $handle;
-};
-wait_all();
-is $char, 'f', 'GETC from a routine returns one character';
+    channel( send => 't253-results', 'char=' . getc $handle );
 
-share my $read_count;
-share my $read_buffer = '';
-go sub {
     seek $handle, 0, 0 or die "seek failed: $!";
-    $read_count = read $handle, $read_buffer, 3;
-};
-wait_all();
-is $read_count, 3, 'READ from a routine reports the byte count';
-is $read_buffer, 'fir', 'READ from a routine returns the populated buffer';
+    my $buffer = '';
+    my $read_count = read $handle, $buffer, 3;
+    channel( send => 't253-results', "read=$read_count:$buffer" );
 
-share my $scalar_read;
-share my $scalar_buffer = '';
-go sub {
     seek $handle, 0, 0 or die "seek failed: $!";
-    $scalar_read = read $handle, $scalar_buffer, 2;
-};
-wait_all();
-is $scalar_read, 2, 'scalar-context READ reports only the byte count';
+    my $scalar_buffer = '';
+    my $scalar_read = read $handle, $scalar_buffer, 2;
+    channel( send => 't253-results', "scalar_read=$scalar_read" );
 
-share my $binmode_layered;
-share my $binmode_plain;
-go sub {
-    $binmode_layered = binmode $handle, ':raw';
-    $binmode_plain   = binmode $handle;
-};
-wait_all();
-ok $binmode_layered, 'BINMODE accepts an explicit layer';
-ok $binmode_plain,   'BINMODE without a layer preserves Perl defaults';
+    my $binmode_layered = binmode $handle, ':raw';
+    my $binmode_plain   = binmode $handle;
+    channel( send => 't253-results',
+        'binmode=' . ( $binmode_layered ? 1 : 0 ) . ( $binmode_plain ? 1 : 0 ) );
 
-share my $position;
-go sub {
     seek $handle, 2, 0 or die "seek failed: $!";
-    $position = tell $handle;
-};
-wait_all();
-is $position, 2, 'TELL returns the current file position';
+    channel( send => 't253-results', 'tell=' . tell $handle );
 
-share my $descriptor;
-go sub {
-    $descriptor = fileno $handle;
-};
-wait_all();
-ok defined $descriptor, 'FILENO exposes the underlying descriptor';
+    channel( send => 't253-results',
+        'fileno=' . ( defined fileno $handle ? 1 : 0 ) );
 
-share my $at_eof = 0;
-go sub {
     seek $handle, 15, 0 or die "seek failed: $!";
-    $at_eof = eof $handle ? 1 : 0;
-};
-wait_all();
-ok $at_eof, 'EOF reports the consumed file end';
+    channel( send => 't253-results', 'eof=' . ( eof $handle ? 1 : 0 ) );
 
-share my $write_offset;
-share my $write_default;
-share my $closed;
-go sub {
     seek $handle, 2, 0 or die "seek failed: $!";
-    $write_offset  = syswrite $handle, '--tag', 3, 2;
-    $write_default = syswrite $handle, 'X', 1;
-    $closed        = close $handle;
+    my $write_offset  = syswrite $handle, '--tag', 3, 2;
+    my $write_default = syswrite $handle, 'X', 1;
+    my $closed        = close $handle;
+    channel( send => 't253-results',
+        "write=$write_offset:$write_default:" . ( $closed ? 1 : 0 ) );
+
+    my $failed_handle = gensym();
+    tie *{$failed_handle}, 'Local::GoRoutine::FalsePrintHandle'
+      or die 'Could not create the tied test handle';
+    my $declined = print {$failed_handle} 'x';
+    channel( send => 't253-results', 'declined=' . ( $declined ? 0 : 1 ) );
+    untie *{$failed_handle};
+    exit;
 };
 wait_all();
-is $write_offset,  3, 'WRITE applies the requested length and offset';
-is $write_default, 1, 'WRITE defaults an omitted offset to zero';
-ok $closed, 'CLOSE returns the underlying close result';
+
+my %result;
+while ( my $line = channel( receive => 't253-results' ) ) {
+    $result{$1} = $2 if $line =~ /^([a-z_]+)=(.*)$/s;
+    last if exists $result{declined};
+}
+
+ok $result{untied}, 'a routine-local filehandle is an ordinary untied Perl filehandle';
+is $result{line}, "first\n", 'READLINE from a routine returns one line';
+is $result{rest}, "second:2\n", 'READLINE in list context returns the remaining lines';
+is $result{char}, 'f', 'GETC from a routine returns one character';
+is $result{read}, '3:fir', 'READ from a routine reports the byte count and populates the buffer';
+is $result{scalar_read}, 2, 'scalar-context READ reports only the byte count';
+is $result{binmode}, '11', 'BINMODE accepts an explicit layer and preserves defaults without one';
+is $result{tell}, 2, 'TELL returns the current file position';
+ok $result{fileno}, 'FILENO exposes the underlying descriptor';
+ok $result{eof}, 'EOF reports the consumed file end';
+is $result{write}, '3:1:1', 'WRITE applies length and offset, defaults an omitted offset, CLOSE returns its result';
+ok $result{declined}, 'print returns false when the handle declines the write';
 
 open my $verify, '<:raw', $path or die "Could not reopen '$path': $!";
 my $contents = do { local $/; <$verify> };
@@ -150,71 +126,57 @@ close $verify or die "Could not close '$path': $!";
 is $contents, "fitagXsecond:2\n",
     'routine writes land in the file at the intended byte range';
 
-# A handle that declines the print reports failure to the routine, just as
-# it does on the main thread: print returns false and no warning is raised.
-my $failed_handle = gensym();
-tie *{$failed_handle}, 'Local::GoRoutine::FalsePrintHandle'
-    or die 'Could not create the tied test handle';
-share my $declined_print;
-go sub {
-    $declined_print = print {$failed_handle} 'x';
-};
-wait_all();
-ok !$declined_print,
-    'print returns false when the handle declines the write';
-untie *{$failed_handle};
-
 done_testing;
 
 __END__
 
 =head1 NAME
 
-t/253-goroutine-handle-dispatch-coverage.t - test shared handle use from routines
+t/253-goroutine-handle-dispatch-coverage.t - test filehandle use from a routine
 
 =head1 PURPOSE
 
-Tests that a filehandle shared with C<share> can be used from inside a
-C<go> routine under the single-threaded event-loop engine: printing to it
-from a routine lands in the file, and the ordinary filehandle operations
-(seek, readline, getc, read, binmode, tell, fileno, eof, syswrite, close)
-behave exactly as they do on the main thread.
+Tests that the ordinary filehandle operations (print, printf, seek,
+readline, getc, read, binmode, tell, fileno, eof, syswrite, close)
+keep their return values and position handling when performed
+inside a C<go> routine, and that the routine's writes land in the
+file at the intended byte range.
 
 =head1 WHY IT EXISTS
 
-Shared filehandle behavior used to cross a worker-interpreter boundary
-through a remote dispatcher. Under the new engine there is one interpreter,
-so the shared handle IS the plain Perl filehandle, and the dispatcher is
-gone. This test pins the observable that mattered all along -- a routine
-writing to a shared handle reaches the file -- using native handles, and
-keeps deterministic coverage for each operation's return value and
-position handling without any dispatcher.
+Under the 0.12 single-interpreter engine this file pinned handles
+shared across routines through C<share>. The threaded engine gives
+every routine its own interpreter, so handles and variables do
+not cross; results travel on named channels instead. The
+operations census is the coverage that mattered, and it is kept
+in full in the new shape.
 
 =head1 WHEN TO USE
 
-Run this test when changing shared handle operations, byte-count behavior,
-or position handling:
+Run this test when changing routine-local handle operations,
+byte-count behavior, or position handling:
 
     d2 docker compose exec dev prove -lv t/253-goroutine-handle-dispatch-coverage.t
 
 =head1 HOW TO USE
 
-The test opens a temporary raw file as a shared handle, runs each
-filehandle operation inside a C<go> routine, waits with C<wait_all>, and
-checks return values and final file contents. It tests both scalar and list
-context for C<read>, and both forms of C<binmode>.
+The test has one routine open a temporary raw file in its own
+interpreter, perform each operation, and report the outcomes on a
+named channel; the main thread checks the outcomes and reopens
+the file to verify its final contents.
 
 =head1 WHAT USES IT
 
-The repository test suite and four-metric coverage gate use this test to
-verify shared-handle behavior in Developer::Dashboard::GoRoutine.
+The repository test suite and four-metric coverage gate use this
+test to verify filehandle behavior inside Developer::Dashboard
+routines.
 
 =head1 EXAMPLES
 
-The test exercises C<print>, C<printf>, line reads, C<getc>, C<read>,
-C<syswrite>, C<seek>, C<tell>, C<eof>, C<fileno>, C<binmode>, and C<close>
-from inside routines. C<syswrite> is tested with both an explicit offset
-and its default offset, plus a tied handle that declines the print so the
-routine sees a false return without a warning.
+The test exercises C<print>, C<printf>, line reads, C<getc>,
+C<read>, C<syswrite>, C<seek>, C<tell>, C<eof>, C<fileno>,
+C<binmode>, and C<close> from inside a routine, plus a tied
+handle that declines the print so the routine sees a false
+return without a warning.
 
 =cut

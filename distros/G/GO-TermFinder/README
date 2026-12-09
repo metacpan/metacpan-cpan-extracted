@@ -1,4 +1,4 @@
-GO-TermFinder version 0.91
+GO-TermFinder version 0.93
 ==========================
 
 This set of modules can be have been developed under the auspices of
@@ -48,16 +48,16 @@ distribution:
 
 First decompress the gzipped tarfile, e.g:
 
-   tar zxvf GO-TermFinder-0.91.tar.gz
+   tar zxvf GO-TermFinder-0.93.tar.gz
 
 or:
 
-   gunzip GO-TermFinder-0.91.tar.gz
-   tar xvf GO-TermFinder-0.91.tar
+   gunzip GO-TermFinder-0.93.tar.gz
+   tar xvf GO-TermFinder-0.93.tar
 
 Then change into the created directory:
 
-   cd GO-TermFinder-0.91
+   cd GO-TermFinder-0.93
 
 Then actually install it, using the following commands:
 

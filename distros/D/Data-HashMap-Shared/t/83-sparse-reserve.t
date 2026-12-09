@@ -3,6 +3,7 @@ use warnings;
 use Test::More;
 use File::Temp qw(tempdir);
 use POSIX ();
+use Fcntl ();
 use Data::HashMap::Shared::II;
 use Data::HashMap::Shared::SS;
 
@@ -74,7 +75,10 @@ cmp_ok allocated("$dir/left"), '<', $size / 2, '...without allocating it to chec
         'print eval { Data::HashMap::Shared::II->new_sharded($ARGV[0], 64, 100) } ? "created" : $@;';
     close $fh;
     my $emfile = do { local $! = POSIX::EMFILE(); "$!" };
-    my $out = `sh -c 'ulimit -n 24 && exec "\$@"' sh $^X @{[ map "-I$_", @INC ]} $child $dir/em 2>&1`;
+    open my $run, '-|', 'sh', '-c', 'ulimit -n 24 && exec "$@" 2>&1', 'sh',
+        $^X, (map "-I$_", @INC), $child, "$dir/em" or die "sh: $!";
+    my $out = do { local $/; <$run> };
+    close $run;
     like $out, qr/\Q$emfile\E/, 'SPARSE=0 new_sharded past ulimit -n croaks';
     my @made = glob "$dir/em.*";
     cmp_ok scalar @made, '>', 1, '...after creating some of the shards';
@@ -83,5 +87,46 @@ cmp_ok allocated("$dir/left"), '<', $size / 2, '...without allocating it to chec
 }
 my $em = Data::HashMap::Shared::II->new_sharded("$dir/em", 64, 100);
 ok $em->put(1, 1), 'and the set is created afresh by the next open';
+
+# SPARSE=0 new_sharded still dies on SIGTERM while it waits for a shard's lock.
+sub term_while_waiting {
+    my ($prefix, $contended) = @_;
+    open my $lock, '>>', $contended or die "$contended: $!";
+    flock $lock, Fcntl::LOCK_EX() or die "flock: $!";
+    my $pid = fork // die "fork: $!";
+    if (!$pid) {
+        close $lock;
+        local $ENV{DATA_HASHMAP_SHARED_SPARSE} = 0;
+        Data::HashMap::Shared::II->new_sharded($prefix, 2, 100);
+        POSIX::_exit(0);
+    }
+    my $waiting = 0;
+    for (1 .. 500) {
+        open my $locks, '<', '/proc/locks' or last;
+        if (grep /-> FLOCK\s+ADVISORY\s+WRITE\s+$pid\s/, <$locks>) { $waiting = 1; last }
+        select undef, undef, undef, 0.01;
+    }
+    kill 'TERM', $pid;
+    my $gone = 0;
+    for (1 .. 100) {
+        if (waitpid($pid, POSIX::WNOHANG()) == $pid) { $gone = 1; last }
+        select undef, undef, undef, 0.05;
+    }
+    my $status = $?;
+    unless ($gone) { kill 'KILL', $pid; waitpid $pid, 0 }
+    close $lock;
+    return $waiting && $gone && ($status & 127) == POSIX::SIGTERM();
+}
+SKIP: {
+    skip 'no /proc/locks', 2 unless -r '/proc/locks';
+    ok term_while_waiting("$dir/contended", "$dir/contended.0"),
+        'SPARSE=0 new_sharded waiting for its first shard dies on SIGTERM';
+    {
+        local $ENV{DATA_HASHMAP_SHARED_SPARSE} = 0;
+        Data::HashMap::Shared::II->new_sharded("$dir/reopen", 2, 100);
+    }
+    ok term_while_waiting("$dir/reopen", "$dir/reopen.1"),
+        '... and so does a reopen waiting for a later shard';
+}
 
 done_testing;

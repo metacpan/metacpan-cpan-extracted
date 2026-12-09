@@ -85,7 +85,8 @@ $bus->await(sub ($d) {
 });
 my $seen = App::teai::Wire::utc_now();
 call('kv_put', 'teai_peers', "h.$busy.1-1", qq({"kind":"wait","ts":"$seen"}));
-call('kv_put', 'teai_peers', "h.$busy.2-1", '{"kind":"mcp","ts":"2000-01-01T00:00:00.000Z"}');
+my $older = '2000-01-01T00:00:00.000Z';
+call('kv_put', 'teai_peers', "h.$busy.2-1", qq({"kind":"mcp","cwd":"/p/one","ts":"$older"}));
 call('kv_put', 'teai_peers', 'h.shell-nosuchsess.1-1', qq({"kind":"mcp","ts":"$seen"}));
 
 ($rc, $out, $err) = teai($env, 'session', 'list');
@@ -102,12 +103,13 @@ is $rc, 0, 'list --json exits 0' or diag $err;
 my @recs = map { JSON::PP::decode_json($_) } split /\n/, $out;
 is_deeply [ map { $_->{session} } @recs ], [ sort { $a cmp $b } $busy, $idle ], 'one object per session, sorted';
 my %rec = map { $_->{session} => $_ } @recs;
-is_deeply [ sort keys %{ $rec{$busy} } ], [qw(agent created held last_delivery live pending project role seen session)], 'keys';
+is_deeply [ sort keys %{ $rec{$busy} } ], [qw(agent created entries held last_delivery live pending project role seen session)], 'keys';
 is_deeply [ map { $rec{$busy}{$_} } qw(agent project role) ], [ 'codex', undef, undef ], 'agent, project and role null';
 is_deeply $rec{$busy}{live}, [qw(mcp wait)], 'live kinds';
 is $rec{$busy}{seen}, $seen, 'seen is the newest ts';
 ok recent($rec{$busy}{seen}), 'seen is a recent UTC time';
 is_deeply $rec{$idle}{live}, [], 'live empty without keys';
+is_deeply $rec{$idle}{entries}, [], 'entries empty without keys';
 ok exists $rec{$idle}{seen} && !defined $rec{$idle}{seen}, 'seen null without keys';
 is $rec{$busy}{pending}, 2, 'pending';
 is $rec{$busy}{held}, 1, 'held';
@@ -115,6 +117,25 @@ ok recent($rec{$busy}{last_delivery}), 'last_delivery';
 ok recent($rec{$busy}{created}), 'created';
 ok exists $rec{$idle}{last_delivery} && !defined $rec{$idle}{last_delivery}, 'last_delivery null when never delivered';
 like $out, qr/"pending":2\b/, 'counts are JSON numbers';
+
+{
+    my $key = "h.$busy.3-1";
+    call('kv_put', 'teai_peers', $key, qq({"kind":"mcp","cwd":"/p/two","ts":"$seen"}));
+    my $warning = "teai: session $busy is served by 2 teai mcp processes (2\@h:/p/one, 3\@h:/p/two)\n";
+    ($rc, $out, $err) = teai($env, 'session', 'list');
+    is $rc, 0, 'list exits 0 with shared MCP';
+    like $out, qr/^\Q$busy\E .* live=mcp\(2\),wait$/m, 'list shows two MCP entries';
+    is $err, $warning, 'list warns once for the shared MCP session';
+    ($rc, $out, $err) = teai($env, 'session', 'list', '--json');
+    is_deeply [ $rc, $err ], [ 0, $warning ], 'list --json warns once on stderr';
+    my ($shown) = grep { $_->{session} eq $busy } map { JSON::PP::decode_json($_) } split /\n/, $out;
+    is_deeply $shown->{entries}, [
+        { kind => 'wait', host => 'h', pid => 1, cwd => undef, seen => $seen },
+        { kind => 'mcp', host => 'h', pid => 2, cwd => '/p/one', seen => $older },
+        { kind => 'mcp', host => 'h', pid => 3, cwd => '/p/two', seen => $seen },
+    ], 'list --json shows both MCP entries and the wait entry';
+    call('kv_delete', 'teai_peers', $key);
+}
 
 {
     my ($rc, $err) = teai_closed_stdout($env, 'session', 'list');
@@ -402,7 +423,7 @@ is exists_s($mailed), 0, 'the read does not create it again';
     like $line{$q2}, qr/ live=wait\z/, 'the others are listed as they are';
     ($rc, $out, $err) = in_process('session', 'list', '--json');
     my ($r) = grep { $_->{session} eq $q1 } map { JSON::PP::decode_json($_) } split /\n/, $out;
-    is_deeply [ sort keys %{ $r // {} } ], [qw(agent created held last_delivery live pending project role seen session)], '--json keys';
+    is_deeply [ sort keys %{ $r // {} } ], [qw(agent created entries held last_delivery live pending project role seen session)], '--json keys';
     ok $r && exists $r->{live} && !defined $r->{live} && !defined $r->{seen}, '--json live and seen null';
     ($rc, $out, $err) = in_process('session', 'rm', $q1);
     is $rc, 3, 'rm of a session whose entry cannot be read exits 3';

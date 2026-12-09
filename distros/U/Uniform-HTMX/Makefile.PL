@@ -6,7 +6,7 @@ my $VERSION = MM->parse_version('lib/Uniform/HTMX.pm');
 
 WriteMakefile(
     NAME             => 'Uniform::HTMX',
-    AUTHOR           => 'Joshua S. Day <HAX@cpan.org>',
+    AUTHOR           => 'Joshua S. Day <haxmeister@hotmail.com>',
     VERSION_FROM     => 'lib/Uniform/HTMX.pm',
     ABSTRACT_FROM    => 'lib/Uniform/HTMX.pm',
     LICENSE          => 'mit',

@@ -1,6 +1,7 @@
 use v5.36;
 use lib 'lib', 't/lib';
 use Test::More 0.96;
+use Cwd ();
 use EV;
 use JSON::PP ();
 use Time::HiRes ();
@@ -154,9 +155,10 @@ sub peer ($key) {
     ok until_loop(sub { peer($key) }, 1), 'presence written at once';
     my $v = peer($key) // {};
     like delete $v->{ts}, $UTC, 'ts is UTC';
-    is_deeply $v, { agent => 'codex', kind => 'wait', pid => $$, project => App::teai::Config::project(), role => undef },
+    is_deeply $v, { agent => 'codex', kind => 'wait', pid => $$, cwd => Cwd::getcwd(),
+        project => App::teai::Config::project(), role => undef },
         'presence value';
-    like call('kv_get', 'teai_peers', $key), qr/\A\{"agent":"codex","kind":"wait","pid":$$,"project":/,
+    like call('kv_get', 'teai_peers', $key), qr/\A\{"agent":"codex","cwd":.+?,"kind":"wait","pid":$$,"project":/,
         'canonical, pid a number';
     my $ts = (peer($key) // {})->{ts} // '';
     ok until_loop(sub { ((peer($key) // {})->{ts} // '') ne $ts }, 2), 'the beat writes it again';
@@ -236,12 +238,12 @@ sub peer ($key) {
 
 {
     my ($t1, $t2, $t3) = map { "2026-11-27T10:00:0$_.000Z" } 1 .. 3;
-    my %v = (agent => 'codex', pid => 1, project => undef);
+    my %v = (agent => 'codex', project => undef);
     my $put = sub ($k, $bytes) { call('kv_put', 'teai_peers', $k, $bytes) };
     my $json = JSON::PP->new->canonical;
     $put->('h1.s1.100-5', $json->encode({ %v, kind => 'wait', ts => $t1 }));
-    $put->('h2.s1.101-6', $json->encode({ %v, kind => 'mcp', ts => $t2 }));
-    $put->('h1.s1.102-7', $json->encode({ %v, kind => 'wait', ts => '2026-11-27T09:00:00.000Z' }));
+    $put->('h2.s1.101-6', $json->encode({ %v, kind => 'mcp', pid => 101, cwd => '/p/one', ts => $t2 }));
+    $put->('h1.s1.102-7', $json->encode({ %v, kind => 'mcp', pid => 102, cwd => '/p/two', ts => $t1 }));
     $put->('h1.s2.103-8', $json->encode({ %v, kind => 'exec', ts => $t3 }));
     $put->('h1.s3.104-9', 'not json');
     $put->('h1.s4.105-1', $json->encode({ %v, kind => 'bogus', ts => $t3 }));
@@ -253,7 +255,14 @@ sub peer ($key) {
     call('kv_delete', 'teai_peers', 'h1.s8.108-4');
     my $list = $bus->await(sub ($done) { App::teai::Presence::list($bus, $done) });
     my %none = (agent => 'codex', project => undef, role => undef);
-    is_deeply $list, {
+    is_deeply $list->{s1}{counts}, { mcp => 2, wait => 1 }, 'each live entry counts for its kind';
+    is_deeply $list->{s1}{entries}, [
+        { kind => 'wait', pid => 100, host => 'h1', cwd => undef, seen => $t1 },
+        { kind => 'mcp', pid => 102, host => 'h1', cwd => '/p/two', seen => $t1 },
+        { kind => 'mcp', pid => 101, host => 'h2', cwd => '/p/one', seen => $t2 },
+    ], 'entries retain their own host, pid, cwd and timestamp';
+    my %summary = map { my %s = %{ $list->{$_} }; delete @s{qw(counts entries)}; ($_ => \%s) } keys %$list;
+    is_deeply \%summary, {
         s1 => { live => ['mcp', 'wait'], seen => $t2, hosts => ['h1', 'h2'], %none },
         s2 => { live => ['exec'], seen => $t3, hosts => ['h1'], %none },
     }, 'list: distinct sorted kinds and hosts, the newest ts per session';
@@ -282,8 +291,10 @@ sub peer ($key) {
     my ($list, $le) = $plist->();
     is_deeply { map { $_ => $list->{$_} } grep { /\Ak\d\z/ } keys %{ $list // {} } }, {
         k1 => { live => undef, seen => undef, error => 'get failed' },
-        k2 => { live => ['mcp'], seen => $ts, hosts => ['h1'], agent => 'k2', project => undef, role => undef },
-        k3 => { live => ['wait'], seen => $ts, hosts => ['h1'], agent => 'k3', project => undef, role => undef },
+        k2 => { live => ['mcp'], seen => $ts, hosts => ['h1'], agent => 'k2', project => undef, role => undef,
+            counts => { mcp => 1 }, entries => [{ kind => 'mcp', host => 'h1', pid => 201, cwd => undef, seen => $ts }] },
+        k3 => { live => ['wait'], seen => $ts, hosts => ['h1'], agent => 'k3', project => undef, role => undef,
+            counts => { wait => 1 }, entries => [{ kind => 'wait', host => 'h1', pid => 203, cwd => undef, seen => $ts }] },
     }, 'list: a session with no entry read is unknown, with the error; the rest as they are' or diag $le;
     local *EV::Nats::KV::keys = sub ($kv, $cb) { $cb->(undef, 'keys failed') };
     ($list, $le) = $plist->();
@@ -305,7 +316,7 @@ sub peer ($key) {
     ok $key, 'teai wait writes its entry';
     my $v = peer($key // '') // {};
     like delete $v->{ts}, $UTC, 'ts is UTC';
-    is_deeply $v, { agent => 'codex', kind => 'wait', pid => $pid, project => 'P', role => 'rev' },
+    is_deeply $v, { agent => 'codex', kind => 'wait', pid => $pid, cwd => Cwd::getcwd(), project => 'P', role => 'rev' },
         'project and role from the session, not from TEAI_PROJECT and TEAI_ROLE';
     is call('set_session_attrs', $s, { role => 'dev' }), 1, 'role changed';
     ok until_loop(sub { ((peer($key // '') // {})->{role} // '') eq 'dev' }, 1.0), 'the entry has the new role within 2 beats';
@@ -320,7 +331,7 @@ sub peer ($key) {
     $key = $key_of->($old, $pid);
     $v = peer($key // '') // {};
     delete $v->{ts};
-    is_deeply $v, { agent => 'codex', kind => 'wait', pid => $pid, project => 'Q', role => 'other' },
+    is_deeply $v, { agent => 'codex', kind => 'wait', pid => $pid, cwd => Cwd::getcwd(), project => 'Q', role => 'other' },
         'a session without metadata: project and role of the process';
     ($rc, $out, $err) = teai($env, 'session', 'set', $old, '--role', 'lead');
     is_deeply [ $rc, $out, $err ], [ 0, '', '' ], 'session set --role on it';
@@ -398,11 +409,13 @@ sub peer ($key) {
     call('kv_put', 'teai_peers', "h1.$bad.304-1",
         $json->encode({ agent => 'bogus', kind => 'exec', pid => 304, project => 'a.b', role => ['x'], lead => 'a.b', ts => $t1 }));
     my $list = $bus->await(sub ($done) { App::teai::Presence::list($bus, $done) });
-    is_deeply $list->{$s}, { live => ['mcp', 'wait'], hosts => ['h1', 'h2'], seen => $t2, agent => 'codex', project => 'P', role => 'dev' },
+    my @attrs = qw(live hosts seen agent project role);
+    is_deeply [@{ $list->{$s} }{@attrs}], [['mcp', 'wait'], ['h1', 'h2'], $t2, 'codex', 'P', 'dev'],
         'list: kinds and hosts of every entry, attributes of the newest, no lead field';
-    is_deeply $list->{$old}, { live => ['wait'], hosts => ['h1'], seen => $t1, agent => 'kimi', project => 'P', role => undef },
+    ok !exists $list->{$s}{lead}, 'no lead field';
+    is_deeply [@{ $list->{$old} }{@attrs}], [['wait'], ['h1'], $t1, 'kimi', 'P', undef],
         'an entry without role';
-    is_deeply $list->{$bad}, { live => ['exec'], hosts => ['h1'], seen => $t1, agent => 'grok', project => undef, role => undef },
+    is_deeply [@{ $list->{$bad} }{@attrs}], [['exec'], ['h1'], $t1, 'grok', undef, undef],
         'invalid attributes are dropped, the agent taken from the id';
 
     my $gone = 'codex-markedmark';

@@ -23,7 +23,7 @@ our @EXPORT_OK = qw/
 /;
 our %EXPORT_TAGS = (all => \@EXPORT_OK);
 
-our $VERSION = "v6.30.1";
+our $VERSION = "v6.31.0";
 
 use constant rx_observable => 'RxPerl::Observable';
 use constant rx_behavior_subject => 'RxPerl::BehaviorSubject';
@@ -362,7 +362,7 @@ sub rx_generate {
             ! $must_finish or last;
             my $cond; my $ok = eval { local $_ = $x; $cond = $condition->($x); 1 };
             if (! $ok) {
-                $subscriber->{error}->($@) if defined $subscriber->{error};
+                $subscriber->{error}->(my $err = $@) if defined $subscriber->{error};
                 last;
             }
             if (! $cond) {
@@ -371,13 +371,13 @@ sub rx_generate {
             }
             my $output_val; $ok = eval { local $_ = $x; $output_val = $result_selector ? $result_selector->($x) : $x; 1 };
             if (! $ok) {
-                $subscriber->{error}->($@) if defined $subscriber->{error};
+                $subscriber->{error}->(my $err = $@) if defined $subscriber->{error};
                 last;
             }
             $subscriber->{next}->($output_val) if defined $subscriber->{next};
             $ok = eval { local $_ = $x; $x = $iterate->($x); 1 };
             if (! $ok) {
-                $subscriber->{error}->($@) if defined $subscriber->{error};
+                $subscriber->{error}->(my $err = $@) if defined $subscriber->{error};
                 last;
             }
         }

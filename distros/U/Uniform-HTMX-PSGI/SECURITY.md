@@ -12,7 +12,7 @@ Version 1.03
 
 If you discover a potential security vulnerability in `Uniform::HTMX::PSGI`, please report it privately rather than opening a public issue.
 
-* **Email Contact:** Joshua S. Day `<HAX@cpan.org>`
+* **Email Contact:** Joshua S. Day `<haxmeister@hotmail.com>`
 * **Response Time:** You will receive an acknowledgment within 48 hours and regular updates on resolution progress.
 
 Please include:

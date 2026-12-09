@@ -4,9 +4,12 @@ use warnings;
 use Capture::Tiny qw(capture);
 use Cwd qw(abs_path);
 use FindBin qw($Bin);
+use File::Spec;
 use Test::More;
 
-my $script = "$Bin/../script/problem48-saved-page-route-benchmark";
+use lib File::Spec->catdir( $Bin, 'lib' );
+use Local::Problem48::SavedPageRouteBenchmark ();
+
 my $repo_lib = abs_path("$Bin/../lib");
 my $native_watch_backend_available;
 {
@@ -16,21 +19,13 @@ my $native_watch_backend_available;
     $native_watch_backend_available = defined $watcher ? 1 : 0;
 }
 
-my ( $help_stdout, $help_stderr, $help_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--help' );
-    return $? >> 8;
-};
+my ( $help_stdout, $help_stderr, $help_exit ) = _run_benchmark( '--help' );
 is( $help_exit, 0, 'saved-page route benchmark help exits successfully' );
 is( $help_stderr, q{}, 'saved-page route benchmark help emits no stderr' );
 like( $help_stdout, qr/--iterations N.*--runs ODD_N.*--skill-nav-fragments N.*--indicators N.*--no-prompt-summary-cache.*--legacy-config-snapshot-signature/s,
     'saved-page route benchmark documents its workload options' );
 
-my ( $run_stdout, $run_stderr, $run_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--iterations', 2, '--runs', 3 );
-    return $? >> 8;
-};
+my ( $run_stdout, $run_stderr, $run_exit ) = _run_benchmark( '--iterations', 2, '--runs', 3 );
 is( $run_exit, 0, 'small saved-page route benchmark completes' );
 is( $run_stderr, q{}, 'saved-page route benchmark emits no stderr' );
 like( $run_stdout,
@@ -62,11 +57,7 @@ like( $run_stdout, qr/nav_fragment_file_reads=5\b/,
 like( $run_stdout, qr/page_root_cache=enabled page_root_lookups=6/,
     'default benchmark discovers ordered page roots once per request' );
 
-my ( $legacy_signature_stdout, $legacy_signature_stderr, $legacy_signature_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--iterations', 2, '--runs', 3, '--nav-fragments', 5, '--legacy-config-snapshot-signature' );
-    return $? >> 8;
-};
+my ( $legacy_signature_stdout, $legacy_signature_stderr, $legacy_signature_exit ) = _run_benchmark( '--iterations', 2, '--runs', 3, '--nav-fragments', 5, '--legacy-config-snapshot-signature' );
 is( $legacy_signature_exit, 0, 'saved-page benchmark can restore the prior JSON config-signature implementation' );
 is( $legacy_signature_stderr, q{}, 'legacy config-signature benchmark emits no stderr' );
 like( $legacy_signature_stdout, qr/config_snapshot_signature=legacy-json/,
@@ -75,11 +66,7 @@ my ($legacy_signature_hash) = $legacy_signature_stdout =~ /response_sha256=([0-9
 is( $legacy_signature_hash, $response_hash,
     'legacy JSON config-signature mode preserves the saved-page route response bytes' );
 
-my ( $portable_stdout, $portable_stderr, $portable_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--iterations', 2, '--runs', 3, '--no-native-watch' );
-    return $? >> 8;
-};
+my ( $portable_stdout, $portable_stderr, $portable_exit ) = _run_benchmark( '--iterations', 2, '--runs', 3, '--no-native-watch' );
 is( $portable_exit, 0, 'saved-page route benchmark can force the portable watcher fallback' );
 is( $portable_stderr, q{}, 'portable watcher benchmark emits no stderr' );
 like( $portable_stdout, qr/native_watch_backend=unavailable/,
@@ -89,22 +76,14 @@ like( $portable_stdout, qr/saved_nav_snapshot_cache_requested=enabled hits=0/,
 my ($portable_hash) = $portable_stdout =~ /response_sha256=([0-9a-f]{64})/;
 is( $portable_hash, $response_hash, 'portable fallback preserves the exact rendered response' );
 
-my ( $prompt_cache_stdout, $prompt_cache_stderr, $prompt_cache_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--iterations', 2, '--runs', 3, '--nav-fragments', 1, '--indicators', 2 );
-    return $? >> 8;
-};
+my ( $prompt_cache_stdout, $prompt_cache_stderr, $prompt_cache_exit ) = _run_benchmark( '--iterations', 2, '--runs', 3, '--nav-fragments', 1, '--indicators', 2 );
 is( $prompt_cache_exit, 0, 'saved-page route benchmark can exercise indicator-backed prompt summary reuse' );
 is( $prompt_cache_stderr, q{}, 'indicator-backed prompt-summary benchmark emits no stderr' );
 like( $prompt_cache_stdout, qr/prompt_summary_cache=enabled freshness_checks=6 hits=6 indicators=2/,
     'unchanged prompt summaries are guarded by the indicator freshness contract' );
 my ($prompt_cache_hash) = $prompt_cache_stdout =~ /response_sha256=([0-9a-f]{64})/;
 
-my ( $prompt_uncached_stdout, $prompt_uncached_stderr, $prompt_uncached_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--iterations', 2, '--runs', 3, '--nav-fragments', 1, '--indicators', 2, '--no-prompt-summary-cache' );
-    return $? >> 8;
-};
+my ( $prompt_uncached_stdout, $prompt_uncached_stderr, $prompt_uncached_exit ) = _run_benchmark( '--iterations', 2, '--runs', 3, '--nav-fragments', 1, '--indicators', 2, '--no-prompt-summary-cache' );
 is( $prompt_uncached_exit, 0, 'saved-page route benchmark can disable prompt-summary reuse' );
 is( $prompt_uncached_stderr, q{}, 'uncached prompt-summary benchmark emits no stderr' );
 like( $prompt_uncached_stdout, qr/prompt_summary_cache=disabled freshness_checks=0 hits=0 indicators=2/,
@@ -114,11 +93,7 @@ is( $prompt_uncached_hash, $prompt_cache_hash,
     'prompt-summary caching preserves exact route response bytes' );
 
 
-my ( $duplicate_stdout, $duplicate_stderr, $duplicate_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--iterations', 2, '--runs', 3, '--duplicate-page-containment' );
-    return $? >> 8;
-};
+my ( $duplicate_stdout, $duplicate_stderr, $duplicate_exit ) = _run_benchmark( '--iterations', 2, '--runs', 3, '--duplicate-page-containment' );
 is( $duplicate_exit, 0, 'saved-page route benchmark can model the former duplicate containment check' );
 is( $duplicate_stderr, q{}, 'duplicate-check benchmark mode emits no stderr' );
 like( $duplicate_stdout, qr/page_containment=duplicate page_containment_checks=42/,
@@ -127,11 +102,7 @@ like( $duplicate_stdout,
     qr/response_sha256=\Q$response_hash\E exact_repeat_parity=yes/,
     'removing the redundant containment check preserves exact response bytes' );
 
-my ( $uncached_roots_stdout, $uncached_roots_stderr, $uncached_roots_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--iterations', 2, '--runs', 3, '--no-page-roots-cache' );
-    return $? >> 8;
-};
+my ( $uncached_roots_stdout, $uncached_roots_stderr, $uncached_roots_exit ) = _run_benchmark( '--iterations', 2, '--runs', 3, '--no-page-roots-cache' );
 is( $uncached_roots_exit, 0, 'saved-page benchmark can disable request-local root reuse' );
 is( $uncached_roots_stderr, q{}, 'uncached root benchmark emits no stderr' );
 like( $uncached_roots_stdout, qr/page_root_cache=disabled page_root_lookups=12/,
@@ -140,21 +111,13 @@ like( $uncached_roots_stdout,
     qr/response_sha256=\Q$response_hash\E exact_repeat_parity=yes/,
     'request-local root reuse preserves exact response bytes' );
 
-my ( $scaled_roots_stdout, $scaled_roots_stderr, $scaled_roots_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--iterations', 2, '--runs', 3, '--nav-fragments', 10 );
-    return $? >> 8;
-};
+my ( $scaled_roots_stdout, $scaled_roots_stderr, $scaled_roots_exit ) = _run_benchmark( '--iterations', 2, '--runs', 3, '--nav-fragments', 10 );
 is( $scaled_roots_exit, 0, 'saved-page route benchmark accepts a larger shared-nav fixture' );
 is( $scaled_roots_stderr, q{}, 'scaled nav benchmark emits no stderr' );
 like( $scaled_roots_stdout, qr/nav_fragments=10 .*page_root_cache=enabled page_root_lookups=6/s,
     'ten-fragment requests still discover page roots once per request' );
 
-my ( $scaled_uncached_roots_stdout, $scaled_uncached_roots_stderr, $scaled_uncached_roots_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--iterations', 2, '--runs', 3, '--nav-fragments', 10, '--no-page-roots-cache' );
-    return $? >> 8;
-};
+my ( $scaled_uncached_roots_stdout, $scaled_uncached_roots_stderr, $scaled_uncached_roots_exit ) = _run_benchmark( '--iterations', 2, '--runs', 3, '--nav-fragments', 10, '--no-page-roots-cache' );
 is( $scaled_uncached_roots_exit, 0, 'scaled route control accepts disabled root reuse' );
 is( $scaled_uncached_roots_stderr, q{}, 'scaled root control emits no stderr' );
 like( $scaled_uncached_roots_stdout, qr/nav_fragments=10 .*page_root_cache=disabled page_root_lookups=12/s,
@@ -163,11 +126,7 @@ my ($scaled_hash) = $scaled_roots_stdout =~ /response_sha256=([0-9a-f]{64})/;
 my ($scaled_uncached_hash) = $scaled_uncached_roots_stdout =~ /response_sha256=([0-9a-f]{64})/;
 is( $scaled_uncached_hash, $scaled_hash, 'scaled root-cache control preserves exact response bytes' );
 
-my ( $skill_nav_stdout, $skill_nav_stderr, $skill_nav_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--iterations', 2, '--runs', 3, '--skill-nav-fragments', 2 );
-    return $? >> 8;
-};
+my ( $skill_nav_stdout, $skill_nav_stderr, $skill_nav_exit ) = _run_benchmark( '--iterations', 2, '--runs', 3, '--skill-nav-fragments', 2 );
 is( $skill_nav_exit, 0, 'saved-page benchmark builds an installed-skill nav fixture' );
 is( $skill_nav_stderr, q{}, 'skill-nav benchmark emits no stderr' );
 like( $skill_nav_stdout, qr/skill_nav_fragments=2 .*exact_repeat_parity=yes/s,
@@ -179,12 +138,8 @@ like( $skill_nav_stdout, qr/skill_layer_resolutions=\d+ mode=single/,
 like( $skill_nav_stdout, qr/skill_literal_nav_cache=enabled\n.*skill_nav_content_reads=2\b/s,
     'default skill-nav route loads each literal skill fragment once and reuses it on warm requests' );
 
-my ( $uncached_skill_nav_stdout, $uncached_skill_nav_stderr, $uncached_skill_nav_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--iterations', 2, '--runs', 3, '--skill-nav-fragments', 2,
+my ( $uncached_skill_nav_stdout, $uncached_skill_nav_stderr, $uncached_skill_nav_exit ) = _run_benchmark( '--iterations', 2, '--runs', 3, '--skill-nav-fragments', 2,
         '--no-skill-literal-nav-cache' );
-    return $? >> 8;
-};
 is( $uncached_skill_nav_exit, 0, 'saved-page benchmark can disable literal skill-nav page reuse' );
 is( $uncached_skill_nav_stderr, q{}, 'uncached skill-nav benchmark emits no stderr' );
 like( $uncached_skill_nav_stdout, qr/skill_literal_nav_cache=disabled\n.*skill_nav_content_reads=36\b/s,
@@ -194,12 +149,8 @@ my ($uncached_skill_nav_hash) = $uncached_skill_nav_stdout =~ /response_sha256=(
 is( $uncached_skill_nav_hash, $cached_skill_nav_hash,
     'literal skill-nav cache and uncached control preserve identical route bytes' );
 
-my ( $uncached_inventory_stdout, $uncached_inventory_stderr, $uncached_inventory_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--iterations', 2, '--runs', 3, '--skill-nav-fragments', 2,
+my ( $uncached_inventory_stdout, $uncached_inventory_stderr, $uncached_inventory_exit ) = _run_benchmark( '--iterations', 2, '--runs', 3, '--skill-nav-fragments', 2,
         '--no-skill-nav-inventory-cache' );
-    return $? >> 8;
-};
 is( $uncached_inventory_exit, 0, 'saved-page benchmark can disable the skill-nav inventory cache' );
 is( $uncached_inventory_stderr, q{}, 'uncached skill-nav inventory benchmark emits no stderr' );
 like( $skill_nav_stdout, qr/skill_nav_inventory_cache=enabled skill_nav_inventory_scans=\d+/,
@@ -214,12 +165,8 @@ my ($uncached_inventory_hash) = $uncached_inventory_stdout =~ /response_sha256=(
 is( $uncached_inventory_hash, $cached_skill_nav_hash,
     'inventory cache and recursive-scan control preserve exact route bytes' );
 
-my ( $duplicate_skill_stdout, $duplicate_skill_stderr, $duplicate_skill_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--iterations', 2, '--runs', 3, '--skill-nav-fragments', 2,
+my ( $duplicate_skill_stdout, $duplicate_skill_stderr, $duplicate_skill_exit ) = _run_benchmark( '--iterations', 2, '--runs', 3, '--skill-nav-fragments', 2,
         '--duplicate-skill-layer-resolution' );
-    return $? >> 8;
-};
 is( $duplicate_skill_exit, 0, 'saved-page route benchmark can recreate the former repeated skill-layer lookup' );
 is( $duplicate_skill_stderr, q{}, 'duplicate skill-layer benchmark emits no stderr' );
 like( $duplicate_skill_stdout, qr/skill_layer_resolutions=\d+ mode=duplicate/,
@@ -232,12 +179,8 @@ my ($single_skill_hash) = $skill_nav_stdout =~ /response_sha256=([0-9a-f]{64})/;
 my ($duplicate_skill_hash) = $duplicate_skill_stdout =~ /response_sha256=([0-9a-f]{64})/;
 is( $duplicate_skill_hash, $single_skill_hash, 'reusing resolved skill layers preserves exact route output' );
 
-my ( $duplicate_skill_nav_stdout, $duplicate_skill_nav_stderr, $duplicate_skill_nav_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--iterations', 2, '--runs', 3, '--skill-nav-fragments', 2,
+my ( $duplicate_skill_nav_stdout, $duplicate_skill_nav_stderr, $duplicate_skill_nav_exit ) = _run_benchmark( '--iterations', 2, '--runs', 3, '--skill-nav-fragments', 2,
         '--duplicate-skill-nav-layer-resolution' );
-    return $? >> 8;
-};
 is( $duplicate_skill_nav_exit, 0, 'saved-page benchmark can restore per-fragment skill-layer resolution' );
 is( $duplicate_skill_nav_stderr, q{}, 'duplicate skill-nav layer control emits no stderr' );
 like( $duplicate_skill_nav_stdout, qr/skill_layer_resolutions=\d+ mode=duplicate/,
@@ -249,12 +192,8 @@ my ($duplicate_nav_skill_hash) = $duplicate_skill_nav_stdout =~ /response_sha256
 is( $duplicate_nav_skill_hash, $single_skill_hash,
     'reusing layers for skill-nav enumeration preserves exact route output' );
 
-my ( $legacy_skill_nav_stdout, $legacy_skill_nav_stderr, $legacy_skill_nav_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--iterations', 2, '--runs', 3, '--skill-nav-fragments', 2,
+my ( $legacy_skill_nav_stdout, $legacy_skill_nav_stderr, $legacy_skill_nav_exit ) = _run_benchmark( '--iterations', 2, '--runs', 3, '--skill-nav-fragments', 2,
         '--legacy-skill-nav-enumeration' );
-    return $? >> 8;
-};
 is( $legacy_skill_nav_exit, 0, 'saved-page benchmark can run the former skill-nav enumeration path' );
 is( $legacy_skill_nav_stderr, q{}, 'legacy skill-nav enumeration control emits no stderr' );
 like( $legacy_skill_nav_stdout, qr/skill_nav_enumeration=legacy/,
@@ -266,12 +205,8 @@ my ($legacy_skill_nav_hash) = $legacy_skill_nav_stdout =~ /response_sha256=([0-9
 is( $legacy_skill_nav_hash, $single_skill_hash,
     'former skill-nav enumeration produces byte-identical route output' );
 
-my ( $parsed_skill_nav_stdout, $parsed_skill_nav_stderr, $parsed_skill_nav_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--iterations', 2, '--runs', 3, '--skill-nav-fragments', 2,
+my ( $parsed_skill_nav_stdout, $parsed_skill_nav_stderr, $parsed_skill_nav_exit ) = _run_benchmark( '--iterations', 2, '--runs', 3, '--skill-nav-fragments', 2,
         '--parse-raw-skill-nav' );
-    return $? >> 8;
-};
 is( $parsed_skill_nav_exit, 0, 'saved-page benchmark can restore raw-nav parsing' );
 is( $parsed_skill_nav_stderr, q{}, 'raw-nav parser control emits no stderr' );
 like( $parsed_skill_nav_stdout, qr/raw_skill_nav_parse=enabled/,
@@ -281,20 +216,12 @@ is( $parsed_skill_nav_hash, $single_skill_hash,
     'skipping structured parsing for raw skill nav preserves exact route output' );
 
 
-my ( $invalid_skill_nav_stdout, $invalid_skill_nav_stderr, $invalid_skill_nav_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--skill-nav-fragments', -1 );
-    return $? >> 8;
-};
+my ( $invalid_skill_nav_stdout, $invalid_skill_nav_stderr, $invalid_skill_nav_exit ) = _run_benchmark( '--skill-nav-fragments', -1 );
 isnt( $invalid_skill_nav_exit, 0, 'saved-page benchmark rejects negative skill-nav fixture counts' );
 like( $invalid_skill_nav_stderr, qr/--skill-nav-fragments must be a non-negative integer/,
     'invalid skill-nav count gives its accepted range' );
 
-my ( $uncached_stdout, $uncached_stderr, $uncached_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--iterations', 2, '--runs', 3, '--no-nav-cache' );
-    return $? >> 8;
-};
+my ( $uncached_stdout, $uncached_stderr, $uncached_exit ) = _run_benchmark( '--iterations', 2, '--runs', 3, '--no-nav-cache' );
 is( $uncached_exit, 0, 'saved-page route benchmark can bypass the nav inventory cache' );
 is( $uncached_stderr, q{}, 'uncached benchmark emits no stderr' );
 like( $uncached_stdout, qr/nav_cache=disabled nav_inventory_scans=9/,
@@ -303,11 +230,7 @@ like( $uncached_stdout,
     qr/response_sha256=\Q$response_hash\E exact_repeat_parity=yes/,
     'bypassing nav caching preserves the exact rendered response' );
 
-my ( $uncached_fragment_stdout, $uncached_fragment_stderr, $uncached_fragment_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--iterations', 2, '--runs', 3, '--no-nav-fragment-cache' );
-    return $? >> 8;
-};
+my ( $uncached_fragment_stdout, $uncached_fragment_stderr, $uncached_fragment_exit ) = _run_benchmark( '--iterations', 2, '--runs', 3, '--no-nav-fragment-cache' );
 is( $uncached_fragment_exit, 0, 'saved-page route benchmark can disable literal nav content reuse' );
 is( $uncached_fragment_stderr, q{}, 'uncached nav-content benchmark emits no stderr' );
 like( $uncached_fragment_stdout, qr/nav_content_cache=disabled\n.*nav_fragment_file_reads=45\n/s,
@@ -316,25 +239,40 @@ like( $uncached_fragment_stdout,
     qr/response_sha256=\Q$response_hash\E exact_repeat_parity=yes/,
     'literal nav content-cache control preserves exact response bytes' );
 
-my ( $invalid_stdout, $invalid_stderr, $invalid_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--iterations', 0 );
-    return $? >> 8;
-};
+my ( $invalid_stdout, $invalid_stderr, $invalid_exit ) = _run_benchmark( '--iterations', 0 );
 isnt( $invalid_exit, 0, 'saved-page route benchmark rejects zero iterations' );
 like( $invalid_stderr, qr/--iterations must be a positive integer/,
     'invalid iteration count reports the correction' );
 
-my ( $profile_stdout, $profile_stderr, $profile_exit ) = capture {
-    local $ENV{P48_LIB} = $repo_lib;
-    system( $^X, $script, '--profile' );
-    return $? >> 8;
-};
+my ( $profile_stdout, $profile_stderr, $profile_exit ) = _run_benchmark( '--profile' );
 isnt( $profile_exit, 0, 'profile mode rejects execution without NYTProf' );
 like( $profile_stderr, qr/--profile requires perl -d:NYTProf/,
     'profile error describes how to enable NYTProf' );
 
 done_testing;
+
+
+# _run_benchmark(@args)
+# Runs the benchmark in-process (the test-only module form, R573) with
+# P48_LIB localised to this repository's lib, under the same capture the
+# child form used. A die from the benchmark maps to exit 255 with the
+# message on the captured stderr, the shape a child process die
+# produces. In raw mode the returned status is a synthesised wait
+# status (exit code shifted, no signal, no core), so the wait-status
+# helpers in this file judge it exactly as they judged a child's.
+sub _run_benchmark {
+    my (@args) = @_;
+    my ( $stdout, $stderr, $status ) = capture {
+        local $ENV{P48_LIB} = $repo_lib;
+        my $rc = eval { Local::Problem48::SavedPageRouteBenchmark::run(@args) };
+        if ( !defined $rc ) {
+            print STDERR $@;
+            $rc = 255;
+        }
+        return $rc;
+    };
+    return ( $stdout, $stderr, $status );
+}
 
 __END__
 
@@ -393,10 +331,10 @@ and make invalid invocations fail visibly.
 
   prove -lv t/673-problem48-saved-page-route-benchmark.t
   d2 docker compose exec dev prove -lv t/673-problem48-saved-page-route-benchmark.t
-  d2 docker compose exec dev perl script/problem48-saved-page-route-benchmark --nav-fragments 100
-  d2 docker compose exec dev perl script/problem48-saved-page-route-benchmark --no-nav-fragment-cache
-  d2 docker compose exec dev perl script/problem48-saved-page-route-benchmark --skill-nav-fragments 50 --no-skill-nav-inventory-cache
-  d2 docker compose exec dev perl script/problem48-saved-page-route-benchmark --indicators 50
-  d2 docker compose exec dev perl script/problem48-saved-page-route-benchmark --indicators 50 --no-prompt-summary-cache
+  d2 docker compose exec dev perl Local::Problem48::SavedPageRouteBenchmark --nav-fragments 100
+  d2 docker compose exec dev perl Local::Problem48::SavedPageRouteBenchmark --no-nav-fragment-cache
+  d2 docker compose exec dev perl Local::Problem48::SavedPageRouteBenchmark --skill-nav-fragments 50 --no-skill-nav-inventory-cache
+  d2 docker compose exec dev perl Local::Problem48::SavedPageRouteBenchmark --indicators 50
+  d2 docker compose exec dev perl Local::Problem48::SavedPageRouteBenchmark --indicators 50 --no-prompt-summary-cache
 
 =cut

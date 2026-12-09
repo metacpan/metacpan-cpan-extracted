@@ -1,12 +1,12 @@
 use 5.008001; # sane UTF-8 support
 use strict;
 use warnings;
-package YAML::Tiny; # git description: v1.75-3-g85169f1
+package YAML::Tiny; # git description: v1.76-5-g625bd31
 # XXX-INGY is 5.8.1 too old/broken for utf8?
 # XXX-XDG Lancaster consensus was that it was sufficient until
 # proven otherwise
 
-our $VERSION = '1.76';
+our $VERSION = '1.77';
 
 #####################################################################
 # The YAML::Tiny API.
@@ -137,7 +137,7 @@ my %UNESCAPES = (
 
 # These 3 values have special meaning when unquoted and using the
 # default YAML schema. They need quotes if they are strings.
-my %QUOTE = map { $_ => 1 } qw{
+my %QUOTE = map +($_ => 1), qw{
     null true false
 };
 
@@ -238,7 +238,7 @@ Did you decode with lax ":utf8" instead of strict ":encoding(UTF-8)"?
         return $self unless length $string;
 
         # Split the file into lines
-        my @lines = grep { ! /^\s*(?:\#.*)?\z/ }
+        my @lines = grep !/^\s*(?:\#.*)?\z/,
                 split /(?:\015{1,2}\012|\015|\012)/, $string;
 
         # Strip the initial YAML header
@@ -327,7 +327,7 @@ sub _load_scalar {
     my ($self, $string, $indent, $lines) = @_;
 
     # Trim trailing whitespace
-    $string =~ s/\s*\z//;
+    $string =~ s/\s+\z//;
 
     # Explitic null/undef
     return undef if $string eq '~';
@@ -645,7 +645,7 @@ sub _dump_string {
         $self->_error($@);
     }
 
-    join '', map { "$_\n" } @lines;
+    join '', map "$_\n", @lines;
 }
 
 sub _has_internal_string_value {
@@ -814,7 +814,7 @@ sub _can_flock {
     else {
         require Config;
         my $c = \%Config::Config;
-        $HAS_FLOCK = grep { $c->{$_} } qw/d_flock d_fcntl_can_lock d_lockf/;
+        $HAS_FLOCK = grep $c->{$_}, qw/d_flock d_fcntl_can_lock d_lockf/;
         require Fcntl if $HAS_FLOCK;
         return $HAS_FLOCK;
     }
@@ -876,7 +876,7 @@ YAML::Tiny - Read/Write YAML files with as little code as possible
 
 =head1 VERSION
 
-version 1.76
+version 1.77
 
 =head1 PREAMBLE
 

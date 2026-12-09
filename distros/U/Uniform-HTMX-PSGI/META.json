@@ -1,7 +1,7 @@
 {
    "abstract" : "Explicit framework-agnostic htmx adapter for the PSGI/Plack ecosystem",
    "author" : [
-      "Joshua S. Day <HAX@cpan.org>"
+      "Joshua S. Day <haxmeister@hotmail.com>"
    ],
    "dynamic_config" : 1,
    "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015",
@@ -32,7 +32,7 @@
       },
       "runtime" : {
          "requires" : {
-            "Uniform::HTMX" : "0.11",
+            "Uniform::HTMX" : "0.18",
             "perl" : "5.010000"
          }
       },
@@ -47,7 +47,7 @@
    "provides" : {
       "Uniform::HTMX::PSGI" : {
          "file" : "lib/Uniform/HTMX/PSGI.pm",
-         "version" : "1.04"
+         "version" : "1.05"
       }
    },
    "release_status" : "stable",
@@ -61,6 +61,6 @@
          "web" : "https://github.com/haxmeister/perl-Uniform-HTMX-PSGI"
       }
    },
-   "version" : "1.04",
+   "version" : "1.05",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

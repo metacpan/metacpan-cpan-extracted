@@ -1,4 +1,4 @@
-use Test::More tests => 292;
+use Test::More tests => 314;
 use Date::Format qw(ctime time2str);
 use Date::Language;
 use utf8;
@@ -47,6 +47,7 @@ __DATA__
 %M	02
 %o	 7th
 %p	PM
+%P	pm
 %q	3
 %r	01:02:42 PM
 %R	13:02
@@ -62,6 +63,8 @@ __DATA__
 %Y	1999
 %Z	GMT
 %z	+0000
+%F	1999-09-07
+%u	2
 %Od	VII
 %Oe	VII
 %OH	XIII
@@ -113,6 +116,8 @@ German
 %Y	1999
 %Z	GMT
 %z	+0000
+%F	1999-09-07
+%u	2
 %Od	VII
 %Oe	VII
 %OH	XIII
@@ -164,6 +169,8 @@ French
 %Y	1999
 %Z	GMT
 %z	+0000
+%F	1999-09-07
+%u	2
 915192000 # Fri Jan  1 12:00:00 1999 GMT
 %o	 1er
 %A	vendredi
@@ -173,7 +180,7 @@ Italian
 %Y	1999
 %%	%
 %a	Mar
-%A	Martedi
+%A	Martedì
 %b	Set
 %B	Settembre
 %c	09/07/99 13:02:42
@@ -207,6 +214,8 @@ Italian
 %Y	1999
 %Z	GMT
 %z	+0000
+%F	1999-09-07
+%u	2
 %Od	VII
 %Oe	VII
 %OH	XIII
@@ -219,6 +228,10 @@ Italian
 %Oq	III
 %OY	MCMXCIX
 %Oy	XCIX
+315964800	# Sun Jan  6 00:00:00 1980 GMT
+%u	7
+%w	0
+%F	1980-01-06
 316648800	# Wed Jan  14 00:00:00 1980
 %G	1	#0 is interpreted as empty string
 Bulgarian
@@ -261,6 +274,8 @@ Bulgarian
 %Z	GMT
 %z	+0000
 %z	+0000
+%F	2010-09-08
+%u	3
 %Od	VIII
 %Oe	VIII
 %OH	VI
@@ -313,6 +328,8 @@ Portuguese
 %Y	1999
 %Z	GMT
 %z	+0000
+%F	1999-09-07
+%u	2
 %Od	VII
 %Oe	VII
 %OH	XIII
@@ -325,3 +342,12 @@ Portuguese
 %Oq	III
 %OY	MCMXCIX
 %Oy	XCIX
+936709362 # Tue Sep  7 13:02:42 1999 GMT (PM)
+Dutch
+%p	NM
+%P	nm
+%a	di
+%A	dinsdag
+1283926923 # Wed Sep  8 06:22:03 2010 GMT (AM)
+%p	VM
+%P	vm

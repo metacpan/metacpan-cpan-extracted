@@ -526,6 +526,16 @@ subtest 'share theme warm' => sub {
     like($out, qr/Coral/, 'warm theme uses Coral base color');
 };
 
+subtest 'share theme clean' => sub {
+    plan skip_all => 'share/theme/clean.sh not found' unless -f 'share/theme/clean.sh';
+    my $out = `$mdee -ddn --mode=light --theme=clean $test_md 2>&1`;
+    is($?, 0, 'clean theme loads successfully');
+    like($out, qr/diagram_source=0/, 'clean theme gives diagram_source=0');
+    like($out, qr/omit=comment:front_matter/, q(clean theme leaves out comments and front matter));
+    like($out, qr/image_source=0/, q(clean theme leaves out the line of an image shown));
+    unlike(scalar `$mdee -ddn --mode=light $test_md 2>&1`, qr/diagram_source/, 'not given without the theme');
+};
+
 subtest 'share theme doubleline' => sub {
     plan skip_all => 'share/theme/doubleline.sh not found' unless -f 'share/theme/doubleline.sh';
     my @vars = qw(TERM_PROGRAM KITTY_WINDOW_ID ALACRITTY_WINDOW_ID KONSOLE_VERSION WT_SESSION VTE_VERSION);

@@ -97,7 +97,7 @@
             "Test2::Suite" : "0.000131",
             "Test2::Tools::Exception" : "0",
             "Test2::V0" : "0",
-            "Test2::Warnings" : "0",
+            "Test2::Warnings" : "0.038",
             "Test::Deep" : "0",
             "Test::File::ShareDir" : "0",
             "Test::Simple" : "1.302176",
@@ -190,7 +190,7 @@
    "provides" : {
       "Test::JSON::Schema::Acceptance" : {
          "file" : "lib/Test/JSON/Schema/Acceptance.pm",
-         "version" : "1.041"
+         "version" : "1.042"
       }
    },
    "release_status" : "stable",
@@ -205,10 +205,10 @@
          "web" : "https://github.com/karenetheridge/Test-JSON-Schema-Acceptance"
       }
    },
-   "version" : "1.041",
+   "version" : "1.042",
    "x_Dist_Zilla" : {
       "perl" : {
-         "version" : "5.045004"
+         "version" : "5.045005"
       },
       "plugins" : [
          {
@@ -286,11 +286,6 @@
             },
             "name" : "Gather sharedir",
             "version" : "2.052"
-         },
-         {
-            "class" : "inc::OldShareDirFiles",
-            "name" : "=inc::OldShareDirFiles",
-            "version" : null
          },
          {
             "class" : "Dist::Zilla::Plugin::Prereqs",
@@ -559,7 +554,7 @@
             "class" : "Dist::Zilla::Plugin::Test::Portability",
             "config" : {
                "Dist::Zilla::Plugin::Test::Portability" : {
-                  "options" : ""
+                  "options" : "test_vms_length = 0"
                }
             },
             "name" : "@Author::ETHER/Test::Portability",
@@ -926,7 +921,7 @@
             "class" : "Dist::Zilla::Plugin::EnsureLatestPerl",
             "config" : {
                "Dist::Zilla::Plugin::EnsureLatestPerl" : {
-                  "Module::CoreList" : "5.20261022"
+                  "Module::CoreList" : "5.20261119"
                }
             },
             "name" : "@Author::ETHER/EnsureLatestPerl",
@@ -1144,7 +1139,7 @@
                   "branch" : null,
                   "changelog" : "Changes",
                   "signed" : 0,
-                  "tag" : "v1.041",
+                  "tag" : "v1.042",
                   "tag_format" : "v%V",
                   "tag_message" : "v%v%t%n%n%c"
                },
@@ -1443,8 +1438,8 @@
       "Daniel Perrett <dp13@sanger.ac.uk>",
       "Richard Leach <richardleach@users.noreply.github.com>"
    ],
-   "x_generated_by_perl" : "v5.45.4",
-   "x_serialization_backend" : "Cpanel::JSON::XS version 4.81",
+   "x_generated_by_perl" : "v5.45.5",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.83",
    "x_spdx_expression" : "MIT",
    "x_static_install" : 0,
    "x_use_unsafe_inc" : 0

@@ -36,15 +36,15 @@ node_list :
     }
 
     delete $2;
-  } |
+  } %pure |
   node
   {
     $$ = new list<string>;
     $$->push_back(*$1);
 
     delete $1;
-  };
+  } %pure;
 
 node :
-  A { $$ = new string("a"); } |
-  B { $$ = new string("b"); } ;
+  A { $$ = new string("a"); } %pure |
+  B { $$ = new string("b"); } %pure ;

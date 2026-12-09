@@ -14,6 +14,7 @@ lib/Monitoring/Sneck/Checks/config_value.pm
 lib/Monitoring/Sneck/Checks/conntrack.pm
 lib/Monitoring/Sneck/Checks/containers.pm
 lib/Monitoring/Sneck/Checks/debsecan.pm
+lib/Monitoring/Sneck/Checks/delay.pm
 lib/Monitoring/Sneck/Checks/disk.pm
 lib/Monitoring/Sneck/Checks/dns.pm
 lib/Monitoring/Sneck/Checks/dns_sync.pm
@@ -420,6 +421,7 @@ t/data/zfs/ok/status
 t/data/zfs/old/list
 t/data/zfs/old/status
 t/data/zfs/zpool
+t/delay.t
 t/dns.t
 t/edac.t
 t/dns_sync.t

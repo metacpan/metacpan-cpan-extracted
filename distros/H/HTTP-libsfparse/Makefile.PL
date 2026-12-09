@@ -32,6 +32,7 @@ WriteMakefile(
     },
     TEST_REQUIRES => {
         'Test2::V0'    => '0',
+        'Test2::Require::Module' => 0,
         'Digest::MD5'  => 0,
         'MIME::Base64' => 0,
         'JSON'         => '0',
@@ -48,7 +49,7 @@ WriteMakefile(
     META_MERGE => {
         'meta-spec' => { version => 2 },
         dynamic_config => 0,
-          resources   => {
+        resources   => {
             bugtracker => {
                 web  => 'https://github.com/robrwo/perl-HTTP-StructuredField/issues',
             },
@@ -59,6 +60,13 @@ WriteMakefile(
             },
         },
         x_contributors => ['Paul Johnson <paul@pjcj.net>'],
+        prereqs => {
+            test => {
+                recommends => {
+                    'Test::LeakTrace' => 0,
+                }
+            }
+        }
     },
 );
 

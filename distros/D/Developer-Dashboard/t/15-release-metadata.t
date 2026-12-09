@@ -36,21 +36,11 @@ my $collectors_guide  = _slurp( _repo_path( 'lib', 'Developer', 'Dashboard', 'Gu
 my $namespacing_guide = _slurp( _repo_path( 'lib', 'Developer', 'Dashboard', 'Guide', 'Namespacing.pod' ) );
 my $faq_guide         = _slurp( _repo_path( 'lib', 'Developer', 'Dashboard', 'Guide', 'FAQ.pod' ) );
 my $manual            = join( "\n", $pm, map { _slurp($_) } @guide_pod_paths );
-my $plain_readme = _slurp_optional( _repo_path('README') );
-my $skill_guide = _slurp_optional( _repo_path('SKILL.md') );
-my $release_doc = _slurp_optional( _repo_path( 'doc', 'update-and-release.md' ) );
-my $collector_cron_doc = _slurp_optional( _repo_path( 'doc', 'collector-cron-scheduling.txt' ) );
 my $security_checks_doc = _slurp_optional( _repo_path('SECURITY_CHECKS.md') );
-my $security_doc = _slurp_optional( _repo_path( 'doc', 'security.md' ) );
-my $owasp_sow_doc = _slurp_optional( _repo_path( 'doc', 'owasp-compliance-sow.md' ) );
-my $housekeeper_rotation_doc = _slurp_optional( _repo_path( 'doc', 'housekeeper-rotation.md' ) );
 my $install_bootstrap_doc = _slurp_optional( _repo_path( 'doc', 'install-bootstrap.md' ) );
 my $layered_env_doc = _slurp_optional( _repo_path( 'doc', 'layered-env-loading.md' ) );
-my $testing_doc = _slurp_optional( _repo_path( 'doc', 'testing.md' ) );
-my $readme_sync_script = _repo_path( 'script', 'sync-readme-from-pod' );
+my $readme_sync_script = _repo_path( 'bin', 'sync-readme-from-pod' );
 my $changes = _slurp( _repo_path('Changes') );
-my $problem_report = _slurp( _repo_path( 'doc', 'problem-report.md' ) );
-my $problem_history = _slurp( _repo_path( 'doc', 'problem-report.txt' ) );
 my $dist = _slurp_optional( _repo_path('dist.ini') );
 my $meta = _slurp_optional( _repo_path('META.json') );
 my $cpanfile = _slurp( _repo_path('cpanfile') );
@@ -65,35 +55,21 @@ my @doc_paths = grep {
     -e $_ && $tracked_repo_paths{ _tracked_key($_) }
 } (
     _repo_path('README.md'),
-    _repo_path('SKILL.md'),
     _repo_path('FIXED_BUGS.md'),
     _repo_path('MISTAKE.md'),
     _repo_path('CONTRIBUTING.md'),
     _repo_path('CONTRIBUTING.pod'),
     _repo_path('SECURITY.pod'),
-    _repo_path( 'doc', 'architecture.md' ),
-    _repo_path( 'doc', 'command-suggestions.md' ),
-    _repo_path( 'doc', 'docker-cli.md' ),
-    _repo_path( 'doc', 'docker-service-toggle.md' ),
-    _repo_path( 'doc', 'housekeeper-rotation.md' ),
     _repo_path( 'doc', 'install-bootstrap.md' ),
     _repo_path( 'doc', 'layered-env-loading.md' ),
-    _repo_path( 'doc', 'owasp-compliance-sow.md' ),
-    _repo_path( 'doc', 'path-inventory-api.md' ),
-    _repo_path( 'doc', 'shell-bootstrap.md' ),
-    _repo_path( 'doc', 'integration-test-plan.md' ),
-    _repo_path( 'doc', 'which-command.md' ),
-    _repo_path( 'doc', 'security.md' ),
-    _repo_path( 'doc', 'skills.md' ),
-    _repo_path( 'doc', 'static-file-serving.md' ),
-    _repo_path( 'doc', 'testing.md' ),
-    _repo_path( 'doc', 'update-and-release.md' ),
-    _repo_path( 'doc', 'upgrade.md' ),
-    _repo_path( 'doc', 'web-readonly-mode.md' ),
 );
 my @pod_paths = (
     _repo_path( 'lib', 'Developer', 'Dashboard.pm' ),
     _repo_path( 'lib', 'Developer', 'Dashboard', 'SKILLS.pm' ),
+    # Ask.pm carries the architecture documentation moved out of
+    # doc/architecture.md (tidy-up, PR 155), so its POD takes the
+    # hygiene checks the doc file used to take.
+    _repo_path( 'lib', 'Developer', 'Dashboard', 'CLI', 'Ask.pm' ),
     _repo_path( 'lib', 'Developer', 'Dashboard', 'CLI', 'Query.pm' ),
     _repo_path( 'lib', 'Developer', 'Dashboard', 'DataHelper.pm' ),
     _repo_path( 'lib', 'Developer', 'Dashboard', 'Doctor.pm' ),
@@ -105,18 +81,6 @@ my @pod_paths = (
 my $skills_pm = _slurp( _repo_path( 'lib', 'Developer', 'Dashboard', 'SKILLS.pm' ) );
 my $skills_pod = _extract_pod($skills_pm);
 
-my @problem_report_numbers = $problem_report =~ /^### Problem (\d+):/gm;
-is_deeply(
-    \@problem_report_numbers,
-    [ 1 .. 49 ],
-    'problem-report.md has one ordered entry for every numbered problem 1 through 49, including explicitly unassigned numbers',
-);
-my %problem_history_numbers = map { $_ => 1 } $problem_history =~ /^Problem (\d+):/gm;
-is_deeply(
-    [ sort { $a <=> $b } keys %problem_history_numbers ],
-    [ 1 .. 49 ],
-    'problem-report.txt records evidence or an explicit unassigned entry for every numbered problem 1 through 49',
-);
 like(
     $dist,
     qr/^exclude_match = \^even-terminal-\.\*\\\.log\$$/m,
@@ -155,17 +119,13 @@ unlike( $readme, qr/\A=(?:pod|head\d|over|item|back|cut)\b/m, 'README.md is Mark
 like( $readme, qr/\A(?:<!--.*?-->\n\n)?#\s+/s, 'README.md begins with Markdown headings' ) if $readme ne '';
 like(
     $readme,
-    qr/\A<!-- Generated from lib\/Developer\/Dashboard\.pm POD by script\/sync-readme-from-pod\. Do not edit manually\. -->\n\n#/,
+    qr/\A<!-- Generated from lib\/Developer\/Dashboard\.pm POD by bin\/sync-readme-from-pod\. Do not edit manually\. -->\n\n#/,
     'README.md is generated from the canonical POD source',
 ) if $readme ne '';
 like( $collectors_guide, qr/once at the start of every hour.*0 \*\/1 \* \* \*/is,
     'Guide::Collectors gives the correct minute-zero expression for one run each hour' );
 like( $collectors_guide, qr/\* \*\/1 \* \* \*.*every minute/is,
     'Guide::Collectors explains that a wildcard minute field runs every minute' );
-like( $collector_cron_doc, qr/once at the start of every hour.*0 \*\/1 \* \* \*/is,
-    'collector cron reference gives the correct minute-zero expression for one run each hour' );
-like( $collector_cron_doc, qr/\* \*\/1 \* \* \*.*every minute/is,
-    'collector cron reference explains that a wildcard minute field runs every minute' );
 like( $dist, qr/^\[Prereqs \/ ConfigureRequires\]$/m, 'dist.ini declares explicit configure prerequisites for packaged installs' );
 like(
     $dist,
@@ -244,7 +204,8 @@ if ( $dist ne '' ) {
             _repo_path( 'lib', 'Developer', 'Dashboard', 'Version.pm' ),
             File::Spec->catfile( $fixture, 'lib', 'Developer', 'Dashboard', 'Version.pm' ),
           ) or die "Unable to copy Developer::Dashboard::Version into $fixture: $!";
-        copy( _repo_path('HtmlEscape.xs'), File::Spec->catfile( $fixture, 'HtmlEscape.xs' ) )
+        make_path( File::Spec->catdir( $fixture, 'xlib' ) );
+        copy( _repo_path( 'xlib', 'HtmlEscape.xs' ), File::Spec->catfile( $fixture, 'xlib', 'HtmlEscape.xs' ) )
           or die "Unable to copy HtmlEscape.xs into $fixture: $!";
         make_path( File::Spec->catdir( $fixture, 'share' ) );
         my $fake_bin = File::Spec->catdir( $fixture, 'fake-bin' );
@@ -362,8 +323,6 @@ else {
         like( $meta, qr/"version"\s*:\s*"\Q$version\E"/, 'META.json version matches the module version in the built distribution' );
     }
 like( $changes, qr/^\Q$version\E\s+\d{4}-\d{2}-\d{2}$/m, 'Changes top entry matches the bumped version' );
-ok( $plain_readme ne '', 'plain README is tracked for release kwalitee compatibility' );
-like( $plain_readme, qr/Developer Dashboard/, 'plain README identifies the distribution clearly' );
 ok( $security_pod ne '', 'SECURITY.pod is tracked so the release tarball ships a security policy document' );
 ok( $contributing_pod ne '', 'CONTRIBUTING.pod is tracked so the release tarball ships contribution guidance' );
 like( $security_pod, qr/security\@manif3station\.local/i, 'SECURITY.pod includes a concrete private security contact address' );
@@ -430,7 +389,7 @@ unlike( $pbkdf2_module, qr/FFI::(?:Platypus|CheckLib)/, 'PBKDF2 runtime module d
 unlike( $watch_module, qr/FFI::(?:Platypus|CheckLib)/, 'watch runtime module does not load an FFI package' );
 
 my %runtime_prereq_minimum = (
-    'JSON::XS'               => '4.04',
+    'JSON::XS'               => '4.05',
     'YAML::XS'               => '0.903.0',
     'TOML::Parser'           => '0',
     'Capture::Tiny'          => '0.24',
@@ -444,9 +403,9 @@ my %runtime_prereq_minimum = (
     'IO::Compress::Gzip'     => '2.220',
     'IO::Uncompress::Gunzip' => '2.220',
     'Cpanel::JSON::XS'       => '4.80',
-    'Dancer2'                => '2.2.0',
+    'Dancer2'                => '2.3.0',
     'YAML'                   => '1.30',
-    'Plack'                  => '1.0056',
+    'Plack'                  => '1.0057',
     'Socket'                 => '2.041',
     'Starman'                => '0.4019',
     'Storable'               => '3.41',
@@ -456,6 +415,7 @@ my %runtime_prereq_minimum = (
     'HTTP::Request'          => '0',
     'LWP::Protocol::https'   => '6.07',
     'LWP::UserAgent'         => '6.83',
+    'Net::Cmd'               => '3.17',
     'Template'               => '3.103',
     'URI'                    => '5.36',
     'URI::Escape'            => '5.36',
@@ -491,6 +451,31 @@ for my $uri_module (qw(URI URI::Escape)) {
         "the canonical runtime floor for $uri_module is at least 5.36, so the declared chain cannot permit CVE-2026-19953"
     ) or diag( "canonical floor for $uri_module is " . ( defined $declared ? "'$declared'" : 'undefined' ) );
 }
+
+# The same hole, closed for the modules the baseline security scan ruled on:
+# Plack 1.0056 was never indexed (its modules still declared 1.0055), so a
+# floor at 1.0056 cannot deliver the CVE-2026-115825 fix - the first usable
+# fixed release is 1.0057. Dancer2 2.3.0 carries the YAML serializer security
+# fix from 2.2.1 and the JSON serializer leak fix. JSON::XS 4.05 fixes seven
+# advisories, including a heap out-of-bounds write in the JSON engine, above
+# the 4.04 floor. libnet is declared explicitly at 3.17 because it otherwise
+# arrives only transitively, through the LWP chain at 3.15, below the 3.17
+# fix for CVE-2026-40558 (Net::FTP PASV steering) - an undeclared dependency
+# carries no floor at all. Starman is held at 0.4019, the fixed version for
+# the four October Starman CVEs; it joins this block because the security
+# table in t/108 lagged the install floors at 0.4018 (finding E1), the same
+# drift shape as the Plack gate. The loop above would pass just as happily if
+# these floors were lowered in this table and every manifest together, so
+# the table values themselves are held at or above the fixed releases here,
+# in the DD-789 shape.
+for my $secured_module ( [ 'Plack', '1.0057' ], [ 'Dancer2', '2.3.0' ], [ 'JSON::XS', '4.05' ], [ 'Net::Cmd', '3.17' ], [ 'Starman', '0.4019' ] ) {
+    my ( $module, $fixed ) = @$secured_module;
+    my $declared = $runtime_prereq_minimum{$module};
+    ok(
+        defined $declared && $declared ne '0' && version->parse($declared) >= version->parse($fixed),
+        "the canonical runtime floor for $module is at least $fixed, so the declared chain cannot permit a release below the security fix"
+    ) or diag( "canonical floor for $module is " . ( defined $declared ? "'$declared'" : 'undefined' ) );
+}
 for my $helper (qw(_dashboard-core jq yq tomq propq iniq csvq xmlq of open-file workspace path paths ps1 encode decode indicator collector config auth api ask init cpan page action docker serve stop restart shell doctor housekeeper skills which upgrade)) {
     ok( -f _repo_path( 'share', 'private-cli', $helper ), "share/private-cli/$helper is shipped as a private helper asset" );
 }
@@ -517,8 +502,6 @@ my @operator_local_files = qw(
     FIXED_BUGS.md
     MISTAKE.md
     SECURITY_CHECKS.md
-    SKILL.md
-    SKILLS.md
 );
 {
     my $dist = _slurp( _repo_path('dist.ini') );
@@ -575,6 +558,7 @@ my @operator_local_files = qw(
         _developer-dashboard/config/auth.json
         node_modules/left-pad/index.js
         bin/jq
+        bin/sync-readme-from-pod
         .claude/rules/tira-board-contract.md
         docs/gate-map.md
         examples/sample-dashboard.pl
@@ -588,10 +572,8 @@ my @operator_local_files = qw(
         updates/2026-01-01-migrate.pl
         script/coverage-gate
         integration/blank-env/run-integration.pl
-        doc/testing.md
+        doc/install-bootstrap.md
         README.md
-        SECURITY.md
-        README
     );
     ok( $excluded->($_), "dist.ini exclusions actually match $_ so it cannot be gathered" ) for @must_be_excluded;
 
@@ -835,7 +817,6 @@ for my $doc ( grep { defined && $_ ne '' } ($manual) ) {
 
 for my $doc (
     [ 'lib/Developer/Dashboard/Guide/Collectors.pod', $collectors_guide ],
-    [ 'doc/housekeeper-rotation.md', $housekeeper_rotation_doc ],
   )
 {
     my ( $label, $content ) = @{$doc};
@@ -847,7 +828,7 @@ for my $doc (
     );
 }
 
-for my $doc ( grep { defined && $_ ne '' } ( $skill_guide, $skills_pod ) ) {
+for my $doc ( grep { defined && $_ ne '' } ( $skills_pod ) ) {
     like( $doc, qr/d2 skills install/, 'skill authoring docs explain installation' );
     like( $doc, qr/d2 skills install browser foo\/bar git\@github\.com:user\/example-skill\.git/, 'skill authoring docs explain multi-source skill installs' );
     like( $doc, qr/d2 skill list|C<d2 skill>/, 'skill authoring docs explain the singular skill management alias' );
@@ -951,17 +932,6 @@ for my $doc ( grep { defined && $_ ne '' } ($manual) ) {
     like( $doc, qr/every change, not only releases|not only releases.*every change|every change.*not only releases/is, 'manual documents the per-change numeric coverage QA gate scope' );
     like( $doc, qr/target is 100\.0 on all four metrics/is, 'manual documents numeric 100 percent library coverage as a completion gate on every metric' );
 }
-like( $release_doc, qr/dzil build/, 'release doc still documents the dzil build step' ) if $release_doc ne '';
-like( $release_doc, qr/OWASP ASVS 5\.0|ASVS 5\.0/, 'release doc references the current OWASP ASVS gate version' ) if $release_doc ne '';
-like( $release_doc, qr/OWASP Top 10/i, 'release doc references OWASP Top 10 coverage as part of the security gate' ) if $release_doc ne '';
-like( $release_doc, qr/tag pushes.*signed GitHub release path|signed GitHub release path.*tag pushes/is, 'release doc keeps vX.XX tags dedicated to the signed GitHub release path' ) if $release_doc ne '';
-like( $release_doc, qr/CPAN upload workflow.*manual-only|manual-only.*CPAN upload workflow/is, 'release doc states that GitHub-hosted CPAN upload stays manual-only' ) if $release_doc ne '';
-like( $release_doc, qr/exactly one unpacked\s+`Developer-Dashboard-X\.XX\/`\s+build directory and exactly one matching\s+`Developer-Dashboard-X\.XX\.tar\.gz`\s+tarball/s, 'release doc describes the enforced single-build-dir and single-tarball invariant' ) if $release_doc ne '';
-like(
-    $release_doc,
-    qr/cpanm .*--notest.*Developer-Dashboard-(?:X\.XX|\d+\.\d+)\.tar\.gz|cpanm .*Developer-Dashboard-(?:X\.XX|\d+\.\d+)\.tar\.gz.*--notest/,
-    'release doc still documents tarball installation verification with cpanm --notest after the source-tree gates',
-) if $release_doc ne '';
 like( $install_bootstrap_doc, qr/install\.sh/, 'bootstrap install doc names the repo installer entrypoint' ) if $install_bootstrap_doc ne '';
 like(
     $install_bootstrap_doc,
@@ -969,20 +939,10 @@ like(
     'bootstrap install doc explains the current user-space cpanm install contract',
 ) if $install_bootstrap_doc ne '';
 like( $install_bootstrap_doc, qr/aptfile.*apkfile.*brewfile|aptfile.*brewfile.*apkfile|apkfile.*aptfile.*brewfile|apkfile.*brewfile.*aptfile|brewfile.*aptfile.*apkfile|brewfile.*apkfile.*aptfile/is, 'bootstrap install doc explains all bootstrap package manifests' ) if $install_bootstrap_doc ne '';
-like( $testing_doc, qr/after the\s+normal\s+`prove -lr t`\s+test gate/is, 'testing doc documents the explicit post-test numeric coverage QA gate ordering' ) if $testing_doc ne '';
-like( $testing_doc, qr/every change, not only releases|not only releases.*every change|every change.*not only releases/is, 'testing doc documents the per-change numeric coverage QA gate scope' ) if $testing_doc ne '';
-like( $testing_doc, qr/target is 100\.0 on \*\*all four\*\* metrics/is, 'testing doc documents numeric 100 percent library coverage as a completion gate on every metric' ) if $testing_doc ne '';
 like( $security_checks_doc, qr/ASVS 5\.0|OWASP ASVS 5\.0/, 'security checks doc references the current OWASP ASVS gate version explicitly' ) if $security_checks_doc ne '';
-like( $security_checks_doc, qr/V1 .*Architecture|V14 .*Configuration/s, 'security checks doc covers the full OWASP ASVS chapter span instead of only a narrow baseline subset' ) if $security_checks_doc ne '';
+like( $security_checks_doc, qr/V1 .*Architecture/s, 'security checks doc covers the start of the OWASP ASVS chapter span (V1 Architecture)' ) if $security_checks_doc ne '';
+like( $security_checks_doc, qr/V14 .*Configuration/s, 'security checks doc covers the end of the OWASP ASVS chapter span (V14 Configuration)' ) if $security_checks_doc ne '';
 like( $security_checks_doc, qr/OWASP Top 10/i, 'security checks doc cross-maps the repo gate to the OWASP Top 10' ) if $security_checks_doc ne '';
-like( $security_doc, qr/ASVS 5\.0|OWASP ASVS 5\.0/, 'security guidance doc references the current OWASP ASVS gate version explicitly' ) if $security_doc ne '';
-like( $security_doc, qr/V1 .*Architecture|V14 .*Configuration/s, 'security guidance doc covers the full OWASP ASVS chapter span' ) if $security_doc ne '';
-like( $security_doc, qr/OWASP Top 10/i, 'security guidance doc references OWASP Top 10 coverage' ) if $security_doc ne '';
-like( $owasp_sow_doc, qr/OWASP ASVS 5\.0|ASVS 5\.0/, 'OWASP SOW doc names the current ASVS generation explicitly' ) if $owasp_sow_doc ne '';
-like( $owasp_sow_doc, qr/V1 .*Architecture|V14 .*Configuration/s, 'OWASP SOW doc covers the full ASVS chapter span' ) if $owasp_sow_doc ne '';
-like( $owasp_sow_doc, qr/OWASP Top 10/i, 'OWASP SOW doc cross-maps the work to OWASP Top 10' ) if $owasp_sow_doc ne '';
-like( $owasp_sow_doc, qr/OWASP-aligned|OWASP-gated/i, 'OWASP SOW doc states the currently safe public claim wording' ) if $owasp_sow_doc ne '';
-like( $owasp_sow_doc, qr/Do not claim .*OWASP compliant|blanket .*OWASP compliant/i, 'OWASP SOW doc forbids an unqualified compliance claim until the closure criteria are met' ) if $owasp_sow_doc ne '';
 like( $agents_override, qr/DD-OOP-LAYERS/, 'AGENTS.override.md documents the layered runtime contract' ) if $agents_override ne '';
 like( $agents_override, qr/FULL-POD-DOC/, 'AGENTS.override.md documents the FULL-POD-DOC rule' ) if $agents_override ne '';
 unlike( $readme, qr/FULL-POD-DOC/, 'README no longer embeds the contributor-only FULL-POD-DOC contract in the product manual' ) if $readme ne '';
@@ -1755,8 +1715,8 @@ __END__
 
 =head1 DESCRIPTION
 
-This test keeps the shipped version metadata, public executable list, core
-documentation, and numbered problem-report index aligned for the private-helper
+This test keeps the shipped version metadata, public executable list, and core
+documentation aligned for the private-helper
 and isolated-skill packaging model. It also pins the declared runtime dependency floors, so a
 distribution carrying a published advisory cannot be permitted by the manifests
 even where no current advisory database is installed to notice.

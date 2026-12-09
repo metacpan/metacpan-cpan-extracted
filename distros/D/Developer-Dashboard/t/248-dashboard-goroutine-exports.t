@@ -16,9 +16,13 @@ use Developer::Dashboard;
 
 package main;
 
+# R646, as directed by Ryan on Michael's ruling: share leaves the
+# exports entirely. Robin's removal of the share export lands
+# separately; until it does, the export-contract assertion below
+# is red on exactly that one name, by design.
 my @api = qw(
-    go wait_all share channel spawn process_running process_exited
-    wait_process terminate_process
+    go wait_all channel choose waitgroup context spawn
+    process_running process_exited wait_process terminate_process
 );
 
 ok( defined &d2, 'use Developer::Dashboard continues to import d2' );
@@ -33,22 +37,29 @@ for my $name (@api) {
     ok( defined &{$name}, "use Developer::Dashboard imports $name" );
 }
 
-share my $count = 0;
-my $worker = go sub { $count++ };
-isa_ok( $worker, 'Developer::Dashboard::GoRoutine::Routine', 'go returns a routine handle' );
-wait_all();
-is( $count, 1, 'shared scalar is visible after waiting for the worker' );
+# R646 re-pin: go returns nothing waitable (W4) and share carries
+# no user-facing state in the ruled contract, so the worker's
+# completion and result travel on a named channel instead of a
+# shared scalar and a routine handle.
+channel( slot => 't248-count', 1 );
+go sub { channel( send => 't248-count', 1 ) };
+is( channel( receive => 't248-count' ), 1,
+    'a value crosses from a worker to the main thread on a named channel' );
 
 our $named_call_count = 0;
-share $named_call_count;
-sub _increment_dashboard_export_count { $named_call_count++ }
+channel( slot => 't248-named', 1 );
+sub _increment_dashboard_export_count {
+    $named_call_count++;
+    channel( send => 't248-named', $named_call_count );
+}
 go _increment_dashboard_export_count();
-wait_all();
-is( $named_call_count, 1, 'GoRoutine named-call shorthand is installed by the facade import' );
+is( channel( receive => 't248-named' ), 1,
+    'GoRoutine named-call shorthand is installed by the facade import' );
 
-my $channel = channel(1);
-$channel->send('ready');
-is( $channel->receive, 'ready', 'imported channel creates a working channel' );
+channel( slot => 't248-ready', 1 );
+channel( send => 't248-ready', 'ready' );
+is( channel( receive => 't248-ready' ), 'ready',
+    'imported channel creates a working named channel' );
 
 my $pid = spawn( [ $^X, '-e', 'exit 0' ], {} );
 ok( process_running($pid), 'spawn returns a process id recognized by process_running' );
@@ -69,8 +80,8 @@ t/248-dashboard-goroutine-exports.t - verify GoRoutine APIs are exported by Deve
 =head1 PURPOSE
 
 This test verifies the public convenience import from C<Developer::Dashboard>
-includes the existing native GoRoutine callback, shared-value, channel, and
-process APIs.
+includes the GoRoutine callback, named-channel, choose, waitgroup, context,
+and process APIs of the ruled contract.
 
 =head1 WHY IT EXISTS
 
@@ -91,8 +102,8 @@ Run it through the project's dev Docker service:
   d2 docker compose exec -T dev prove -lv t/248-dashboard-goroutine-exports.t
 
 It checks that every public GoRoutine API is callable after importing the
-Dashboard facade, runs a small shared-state worker, exchanges a channel value,
-and starts and reaps a short child process.
+Dashboard facade, exchanges values with workers over named channels, and
+starts and reaps a short child process.
 
 =head1 WHAT USES IT
 
@@ -105,10 +116,11 @@ the standard distribution test suite.
 The import contract exercised here is:
 
   use Developer::Dashboard;
-  my $worker = go sub { ... };
+  go sub { ... };
   wait_all();
 
-The same import also provides C<share>, C<channel>, and the native child
-process functions such as C<spawn> and C<wait_process>.
+The same import also provides C<channel>, C<choose>, C<waitgroup>,
+C<context>, and the native child process functions such as C<spawn> and
+C<wait_process>.
 
 =cut

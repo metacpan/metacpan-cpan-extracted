@@ -54,7 +54,7 @@ WriteMakefile(
     'SPVM::Net::SSLeay' => '0.047',
     'SPVM::Sys' => '0.584',
     'SPVM::Regex' => '0.262',
-    'SPVM::Go' => '0.057',
+    'SPVM::Go' => '0.073',
   },
   TEST_REQUIRES => {
     'SPVM::Mozilla::CA' => '0.002',

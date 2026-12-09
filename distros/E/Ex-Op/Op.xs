@@ -941,6 +941,31 @@ eo_export(pTHX_ SV *pkg, SV *callpkg, SV **items, I32 n, const COP *errcop, bool
     LEAVE;
 }
 
+/* %^H is keyed by SV, never by a string and length. Inside a block %^H is
+   magical, and a store or delete puts hintselem magic on the value with the
+   key as it was given. Before perl 5.18 magic_clearhint reads that key as an
+   SV whatever it is, so a string key crashes the delete in unimport (perl
+   #111000). */
+static void
+eo_hint_set(pTHX_ const char *key, STRLEN len)
+{
+    HE *he;
+    PL_hints |= HINT_LOCALIZE_HH;
+    he = hv_store_ent(GvHVn(PL_hintgv), sv_2mortal(newSVpvn(key, len)), newSViv(1), 0);
+    /*
+     # uncoverable branch false
+     # uncoverable condition right count:1 */
+    if (he)
+        SvSETMAGIC(HeVAL(he));
+}
+
+static void
+eo_hint_delete(pTHX_ const char *key, STRLEN len)
+{
+    PL_hints |= HINT_LOCALIZE_HH;
+    (void)hv_delete_ent(GvHVn(PL_hintgv), sv_2mortal(newSVpvn(key, len)), G_DISCARD, 0);
+}
+
 static void
 eo_setup(pTHX_ SV **items, I32 n)
 {
@@ -959,14 +984,7 @@ eo_setup(pTHX_ SV **items, I32 n)
             continue;
         }
         if (len == 6 && memEQ(s, "strict", 6)) {
-            SV **v;
-            PL_hints |= HINT_LOCALIZE_HH;
-            v = hv_stores(GvHVn(PL_hintgv), EO_STRICT_KEY, newSViv(1));
-            /*
-             # uncoverable branch false
-             # uncoverable condition right count:1 */
-            if (v)
-                SvSETMAGIC(*v);
+            eo_hint_set(aTHX_ STR_WITH_LEN(EO_STRICT_KEY));
             continue;
         }
         if (!errors)
@@ -979,16 +997,7 @@ eo_setup(pTHX_ SV **items, I32 n)
         Perl_croak(aTHX_ "%" SVf, SVfARG(errors));
     }
 
-    {
-        SV **v;
-        PL_hints |= HINT_LOCALIZE_HH;
-        v = hv_stores(GvHVn(PL_hintgv), EO_KW_KEY, newSViv(1));
-        /*
-         # uncoverable branch false
-         # uncoverable condition right count:1 */
-        if (v)
-            SvSETMAGIC(*v);
-    }
+    eo_hint_set(aTHX_ STR_WITH_LEN(EO_KW_KEY));
 
     if (want_import) {
         SV *callpkg = eo_stash_name(aTHX_ CopSTASH(PL_curcop));
@@ -1079,9 +1088,8 @@ CODE:
 {
     if (items < 1 || SvROK(ST(0)) || !strEQ(SvPV_nolen_const(ST(0)), "Ex::Op"))
         XSRETURN_EMPTY;
-    PL_hints |= HINT_LOCALIZE_HH;
-    (void)hv_deletes(GvHVn(PL_hintgv), EO_KW_KEY, G_DISCARD);
-    (void)hv_deletes(GvHVn(PL_hintgv), EO_STRICT_KEY, G_DISCARD);
+    eo_hint_delete(aTHX_ STR_WITH_LEN(EO_KW_KEY));
+    eo_hint_delete(aTHX_ STR_WITH_LEN(EO_STRICT_KEY));
     XSRETURN_EMPTY;
 }
 

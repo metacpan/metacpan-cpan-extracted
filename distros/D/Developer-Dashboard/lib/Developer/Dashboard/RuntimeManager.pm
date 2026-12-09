@@ -3,7 +3,7 @@ package Developer::Dashboard::RuntimeManager;
 use strict;
 use warnings;
 
-our $VERSION = '6.36';
+our $VERSION = '6.43';
 
 use Capture::Tiny qw(capture);
 use File::Spec;
@@ -79,7 +79,7 @@ sub new {
 # Output: server return value in foreground mode or child pid in background mode.
 sub start_web {
     my ( $self, %args ) = @_;
-    my $host = '0.0.0.0';
+    my $host = '127.0.0.1';
     if ( defined $args{host} ) {
         $host = $args{host};
     }
@@ -104,6 +104,7 @@ sub start_web {
         local $ENV{DEVELOPER_DASHBOARD_WEB_SSL}     = $ssl;
         local $0 = $self->_web_process_title( $host, $port );
         my $server = $self->{app_builder}->( host => $host, port => $port, workers => $workers, ssl => $ssl );
+        $self->_start_websocket_companion;
         return $server->run;
     }
 
@@ -127,6 +128,54 @@ sub start_web {
         workers => $workers,
         ssl     => $ssl,
     );
+}
+
+# _start_websocket_companion()
+# Starts the item 80 WebSocket server (Developer::Dashboard::WebSocket)
+# alongside the foreground web service, so the websocket lifecycle
+# follows the web: it starts with the web, on the web settings'
+# websocket port, and its listener is released when the web stops.
+# A companion that cannot start is reported as a warning and never
+# fails the web start itself.
+# Input: none.
+# Output: true when the companion is running, false when it is not.
+sub _start_websocket_companion {
+    my ($self) = @_;
+    return 1 if $self->{websocket_server};
+    my $started = eval {
+        require Developer::Dashboard::WebSocket;
+        my $server = Developer::Dashboard::WebSocket->new( paths => $self->{paths} );
+        $server->start;
+        $self->{websocket_server} = $server;
+        1;
+    };
+    if ( !$started ) {
+        my $error = $@ || 'unknown error';
+        chomp $error;
+        warn "Dashboard websocket companion did not start: $error\n";
+        return 0;
+    }
+    return 1;
+}
+
+# _stop_websocket_companion()
+# Stops the WebSocket companion started by _start_websocket_companion,
+# releasing its listener. A no-op when this process holds none (the
+# usual case for a control process stopping a background web child:
+# the companion lives and dies inside the web process itself).
+# Input: none.
+# Output: true value.
+sub _stop_websocket_companion {
+    my ($self) = @_;
+    my $server = delete $self->{websocket_server};
+    return 1 if !$server;
+    my $stopped = eval { $server->stop; 1 };
+    if ( !$stopped ) {
+        my $error = $@ || 'unknown error';
+        chomp $error;
+        warn "Dashboard websocket companion did not stop cleanly: $error\n";
+    }
+    return 1;
 }
 
 # serve_ssl_backend_foreground(%args)
@@ -164,7 +213,7 @@ sub serve_ssl_backend_foreground {
 # Output: listener process id; dies with the child status if startup fails.
 sub _start_web_background {
     my ( $self, %args ) = @_;
-    my $host = defined $args{host} ? $args{host} : '0.0.0.0';
+    my $host = defined $args{host} ? $args{host} : '127.0.0.1';
     my $port = defined $args{port} ? $args{port} : 7890;
     my $workers = defined $args{workers} ? $args{workers} : 1;
     my $ssl = $args{ssl} ? 1 : 0;
@@ -246,7 +295,7 @@ sub _start_web_background {
 # Output: detached serve pid integer after the listener is confirmed ready.
 sub _start_web_windows_background {
     my ( $self, %args ) = @_;
-    my $host = defined $args{host} ? $args{host} : '0.0.0.0';
+    my $host = defined $args{host} ? $args{host} : '127.0.0.1';
     my $port = defined $args{port} ? $args{port} : 7890;
     my $workers = defined $args{workers} ? $args{workers} : 1;
     my $ssl = $args{ssl} ? 1 : 0;
@@ -442,7 +491,7 @@ sub running_web {
         return {
             %$state,
             pid          => $proc->{pid},
-            host         => $state->{host} || '0.0.0.0',
+            host         => $state->{host} || '127.0.0.1',
             port         => $state->{port} || 7890,
             process_name => $proc->{args},
             status       => 'running',
@@ -507,6 +556,7 @@ sub stop_web {
             label   => 'Stop dashboard web service',
         }
     );
+    $self->_stop_websocket_companion;
     my $saved_state = $self->web_state || {};
     my $running = $self->running_web;
     my $state = $running ? { %{$saved_state}, %{$running} } : $saved_state;
@@ -966,7 +1016,7 @@ sub start_named_collector {
 # Output: hash reference describing the started web pid/result and collector actions.
 sub serve_all {
     my ( $self, %args ) = @_;
-    my $host = '0.0.0.0';
+    my $host = '127.0.0.1';
     $host = $args{host} if defined $args{host};
     my $port = 7890;
     $port = $args{port} if defined $args{port};
@@ -1223,7 +1273,7 @@ sub stop_all {
 # Output: hash reference describing stopped and restarted processes.
 sub restart_all {
     my ( $self, %args ) = @_;
-    my $host = '0.0.0.0';
+    my $host = '127.0.0.1';
     if ( defined $args{host} ) {
         $host = $args{host};
     }
@@ -1323,7 +1373,7 @@ sub stop_target {
 sub restart_target {
     my ( $self, %args ) = @_;
     my $scope = $args{scope} || 'all';
-    my $host = defined $args{host} ? $args{host} : '0.0.0.0';
+    my $host = defined $args{host} ? $args{host} : '127.0.0.1';
     my $port = defined $args{port} ? $args{port} : 7890;
     my $workers = defined $args{workers} ? $args{workers} : 1;
     my $ssl = $args{ssl} ? 1 : 0;
@@ -4187,7 +4237,7 @@ sub _restart_time_budget {
 # Output: restarted web pid.
 sub _restart_web_with_retry {
     my ( $self, %args ) = @_;
-    my $host = '0.0.0.0';
+    my $host = '127.0.0.1';
     if ( defined $args{host} ) {
         $host = $args{host};
     }
@@ -4744,6 +4794,17 @@ signals internally so minimal Perl builds that reject named signals still stop
 managed processes correctly. Cron loops are monitored by their scheduler
 heartbeat rather than the age of the last scheduled job execution, so a valid
 quiet period does not trigger repeated restart warnings.
+
+One discovery limitation rides on the web host default. C<running_web>
+reports a discovered web process from its recorded state or its process
+title; where neither carries a host - a process found by scanning, with no
+parseable title and no host in its state - the process is reported at the
+default host, C<127.0.0.1>. An operator who explicitly configured a
+non-default host, such as C<0.0.0.0>, and whose running listener is discovered
+by that scan-fallback path will therefore see it reported as C<127.0.0.1>, and
+the check that decides whether the running service already satisfies a start
+request may fail to recognise it, starting a second listener on the same port
+instead of reusing the one already running.
 
 =head1 METHODS
 

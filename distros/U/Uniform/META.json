@@ -1,7 +1,7 @@
 {
    "abstract" : "The Unified, Framework-Agnostic Web Infrastructure Specification for Perl",
    "author" : [
-      "Joshua S. Day <HAX@cpan.org>"
+      "Joshua S. Day <haxmeister@hotmail.com>"
    ],
    "dynamic_config" : 1,
    "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015",
@@ -55,6 +55,6 @@
          "web" : "https://github.com/haxmeister/perl-Uniform"
       }
    },
-   "version" : "1.05",
+   "version" : "1.06",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

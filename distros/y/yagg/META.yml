@@ -11,6 +11,7 @@ build_requires:
   Test::More: '0'
 configure_requires:
   ExtUtils::MakeMaker: '6.64'
+  File::ShareDir::Install: '0.06'
   Parse::Yapp: '1.05'
 dynamic_config: 1
 generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
@@ -26,12 +27,14 @@ no_index:
 provides:
   yagg:
     file: yagg
-    version: '1.4100'
+    version: '1.4200'
 requires:
   Carp: '0'
   Cwd: '0'
   Data::Dumper: '0'
+  File::Basename: '0'
   File::Path: '0'
+  File::ShareDir: '1.00'
   File::Spec: '0'
   File::Temp: '0'
   FileHandle: '0'
@@ -45,5 +48,5 @@ requires:
 resources:
   bugtracker: https://github.com/coppit/yagg/issues
   repository: https://github.com/coppit/yagg.git
-version: '1.4100'
+version: '1.4200'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

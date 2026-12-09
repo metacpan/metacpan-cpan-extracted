@@ -33,6 +33,8 @@ Makefile.PL
 MANIFEST			This list of files
 MANIFEST.SKIP
 README
+shm_api.c
+shm_api.h
 Shared.xs
 shm_generic.h
 shm_i16.h
@@ -130,6 +132,9 @@ t/86-signals-held.t
 t/87-expired-overwrite-reclaim.t
 t/88-flush-partial-resize.t
 t/89-ctor-forms.t
+t/90-foreign-api.t
+t/foreign_api.c
+t/foreign_api_probe.c
 t/pod_synopsis.t
 t/version_check.t
 typemap

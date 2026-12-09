@@ -14,7 +14,7 @@ use Test::More;
 
 my $repo_root = File::Spec->rel2abs( File::Spec->catdir( File::Spec->curdir ) );
 my $source_makefile_pl = File::Spec->catfile( $repo_root, 'Makefile.PL' );
-my $source_xs = File::Spec->catfile( $repo_root, 'HtmlEscape.xs' );
+my $source_xs = File::Spec->catfile( $repo_root, 'xlib', 'HtmlEscape.xs' );
 my $source_version = File::Spec->catfile( $repo_root, 'lib', 'Developer', 'Dashboard', 'Version.pm' );
 my $fixture = tempdir( CLEANUP => 1 );
 my $home = File::Spec->catdir( $fixture, 'absolute-home' );
@@ -35,7 +35,8 @@ make_path(
 );
 copy( $source_makefile_pl, File::Spec->catfile( $fixture, 'Makefile.PL' ) )
   or die "Unable to copy Makefile.PL into fixture: $!";
-copy( $source_xs, File::Spec->catfile( $fixture, 'HtmlEscape.xs' ) )
+make_path( File::Spec->catdir( $fixture, 'xlib' ) );
+copy( $source_xs, File::Spec->catfile( $fixture, 'xlib', 'HtmlEscape.xs' ) )
   or die "Unable to copy HtmlEscape.xs into fixture: $!";
 copy( $source_version, File::Spec->catfile( $fixture, 'lib', 'Developer', 'Dashboard', 'Version.pm' ) )
   or die "Unable to copy the version module into fixture: $!";

@@ -4,15 +4,14 @@ use ExtUtils::MakeMaker;
 
 WriteMakefile(
     NAME             => 'Uniform::HTMX::PAGI',
-    AUTHOR           => 'Joshua S. Day <HAX@cpan.org>',
+    AUTHOR           => 'Joshua S. Day <haxmeister@hotmail.com>',
     VERSION_FROM     => 'lib/Uniform/HTMX/PAGI.pm',
     ABSTRACT_FROM    => 'lib/Uniform/HTMX/PAGI.pm',
     LICENSE          => 'artistic_2',
     MIN_PERL_VERSION => '5.010000',
 
-    # Downstream dependencies enforce your version 1.01 baseline core first
     PREREQ_PM => {
-        'Uniform::HTMX' => '0.15',
+        'Uniform::HTMX' => '0.18',
     },
 
     TEST_REQUIRES => {

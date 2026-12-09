@@ -4,7 +4,7 @@ package App::mdee;
 # POD documentation is appended from script/mdee at release time.
 # See minil.toml for details.
 
-our $VERSION = "1.36";
+our $VERSION = "1.37";
 
 1;
 =encoding utf-8
@@ -69,7 +69,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 =head1 VERSION
 
-Version 1.36
+Version 1.37
 
 =cut
 =head1 DESCRIPTION
@@ -153,6 +153,7 @@ Others are always processed for structural integrity.
               image_link       (![text](url))
               image_missing    (an image whose file is not found)
               message          (a message from a command, below its part)
+              source_note      (what only the code of a diagram not shown says)
 
 Tables and list item folding are controlled by C<--table> and
 C<--fold> options, not by C<--show>.
@@ -783,6 +784,7 @@ Available labels:
     image_link        Image links [![alt](img)](url)
     image_missing     Images whose file is not found
     message           Messages of the commands run (mmdr), not of the text
+    source_note       Notes in place of the code of a diagram (diagram_source=0)
     link_mark         Link/image brackets (overrides emphasis_mark)
     br_mark           <br> breaking a table cell (overrides emphasis_mark)
     blockquote        Blockquote marker (>)
@@ -1099,6 +1101,7 @@ B<mmdr> (see L</Renderers>); without them, the code is shown alone.
 
 ```mermaid
 flowchart LR
+  accTitle: The renderers of Mermaid diagrams
   mdee -->|"found in PATH"| mmdc["mmdc<br>mermaid-cli"]
   mdee -.->|"mermaid_command"| mermaidx["mermaidx<br>PyPI"]
   mdee -->|"only mmdr found"| mmdr["mmdr<br>mermaid-rs-renderer"]
@@ -1208,6 +1211,38 @@ pixels, and the text of a wide one small.  B<mmdc> with its own
 C<-c> is not given it, and B<mmdr> with its own C<-c> is not given
 the background.
 
+=head2 Code
+
+With C<--config diagram_source=0>, the code of a diagram that is drawn
+is not shown: it is replaced by a note, and the diagram is shown below
+it as before.  The note is a box as wide as the fold width, with the
+type of the diagram on its top, and what only the code says, which is
+not drawn in the image: the caption in the attributes of pandoc
+(C<{.mermaid caption="..."}>), and the title and the description of
+Mermaid for accessibility (C<accTitle>, C<accDescr>).  A diagram
+without them has the type alone, on the top of an empty box, so that
+it is seen where the code was.
+
+    ```mermaid
+    flowchart LR
+      accTitle: The flow
+      A --> B
+    ```
+
+is shown as
+
+    ┌─ mermaid ───────────────────────────────────────────┐
+    │ The flow                                            │
+    └─────────────────────────────────────────────────────┘
+              (the diagram)
+
+The note is in the color of C<source_note>, and C<--config
+note.source=STYLE> changes its border, a style of B<ansicolumn>, or
+C<none> for no border.  With B<nup>, the note and the diagram are kept
+each in one pane, apart from each other, so that the diagram may go to
+the next pane while the note stays where the code was.  The code of a
+diagram that cannot be drawn is shown all the same.
+
 =head2 Cache and Errors
 
 The images are kept in F<mdee-mermaid-I<UID>> of the temporary
@@ -1286,6 +1321,18 @@ The characters are listed in the array C<widen_chars> of the theme, as
 code points and ranges in hexadecimal.  Add more in F<config.sh>:
 
     widen_chars+=(3248-324F)   # circled numbers on black squares
+
+=item C<clean>
+
+Leave out what is not seen in the document rendered, to see the
+result clearly: the code of a diagram that is drawn, in place of
+which a note is shown above the diagram (see L</Code>), the line of an
+image that is shown, the Markdown or the HTML tags, in place of which
+the image is shown, HTML comments that are lines of their own, and
+front matter.  Sets C<diagram_source=0>, C<image_source=0> and
+C<omit=comment:front_matter>.  The code of a diagram that cannot be
+drawn is shown all the same, and so are the line of an image that is
+not found and a comment with text after it on its line.
 
 =item C<markcell> (default)
 
@@ -1651,6 +1698,15 @@ sequence is used for background color rendering.
 If you already have these variables set in your environment, B<mdee>
 does not override them.
 
+=head2 Settings of nup
+
+B<mdee> gives C<nup> the options it needs, and the settings of the
+user made for C<nup> on the command line are not used: B<mdee> clears
+C<NUP_OPTS>, and puts C<nup> in C<GETOPTEX_NO_USER_SETTINGS> so that
+the startup file of C<nup> (F<~/.config/nup/nuprc>, C<nup> 2.0 and
+later) is not read.  Names already in the variable are kept.  The
+layout is set by the options of B<mdee> and its F<config.sh>.
+
 =head1 SEE ALSO
 
 =over 4
@@ -1705,6 +1761,29 @@ The protocol by which images are shown (see L</IMAGES>).
 =item L<Text::ANSI::Image>
 
 Draws the images as lines of text by the protocol.
+
+=item L<glow|https://github.com/charmbracelet/glow>
+
+Another Markdown reader of the terminal, which also finds the
+Markdown files of a directory or a Git repository.
+
+=item L<mdcat|https://github.com/BIRSAx2/mdcat>
+
+C<cat> for Markdown, with images and links in the terminals that can
+show them.
+
+=item L<leaf|https://github.com/RivoLink/leaf>
+
+A full-screen Markdown previewer with a table of contents, search and
+reload on change.  It draws Mermaid diagrams as text.
+
+=item L<glowm|https://github.com/atani/glowm>
+
+Shows Markdown like glow, with Mermaid diagrams as images.
+
+=item L<mdee in Go|https://github.com/smford/mdee>
+
+An unrelated viewer of the same name, written in Go.
 
 =item L<https://github.com/tecolicom/App-mdee>
 

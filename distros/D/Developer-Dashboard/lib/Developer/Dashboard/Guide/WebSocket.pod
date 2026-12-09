@@ -1,0 +1,154 @@
+=head1 NAME
+
+Developer::Dashboard::Guide::WebSocket - live streams over WebSocket
+
+=encoding UTF-8
+
+=head1 DESCRIPTION
+
+The dashboard can stream live output to a browser page over a
+WebSocket connection: a collector's log as it is written, or a
+command's output as it runs. This guide covers how the stream
+server is configured, how it follows the web service, and how a
+page subscribes.
+
+This guide is part of the L<Developer::Dashboard> manual. The main page is the front door for the whole set.
+
+=head1 The Stream Server
+
+The WebSocket server is its own listener, separate from the web
+server's pages, built into the product: core sockets for
+transport, the RFC 6455 handshake and framing in
+L<Developer::Dashboard::WebSocket>, and the GoRoutine family for
+all concurrency. There is nothing extra to install and no
+separate service to run.
+
+=head1 Configuring It
+
+The port is a web setting, C<websocket_port>, in F<config.json>,
+read through the same web settings as the web's own port:
+
+  "web": { "websocket_port": 7531 }
+
+Unset, it defaults to 7531. The server binds the web's host
+setting: 127.0.0.1 by default, so the streams are reachable only
+from the same machine. The web's helper login - the browser
+presenting the web's own session, the C<dashboard_session>
+cookie, exactly as for the web's pages - gates the two
+subscription kinds differently: a command subscription requires
+it on every bind, loopback included, because a command
+subscription runs a real command; a collector subscription, and
+the all-collectors status subscription below, require it under a
+0.0.0.0 bind. The security shape is the web's shape, not a new
+one.
+
+=head1 Lifecycle
+
+The server's lifecycle follows the web's. Starting the web
+service starts the stream server on its port; stopping the web
+releases the listener; a restart is a stop and a start, so the
+listener is released and rebound with the web's. There is no
+separate start or stop for it.
+
+=head1 Subscribing
+
+A page opens a WebSocket connection to the stream server and,
+after the handshake, sends one text frame naming what it wants
+to watch. The answer is a stream of text frames carrying the
+output. Refusals are named, never silent: a malformed
+subscription, an unknown collector, arguments on a collector
+subscription, an unknown command and a security refusal each
+answer with a text frame naming the cause.
+
+=head2 A collector's log
+
+  ws:collector:<name>
+
+For example, C<ws:collector:demo.clock> delivers the recent
+lines of that collector's log, then new lines as they are
+written - a tail with follow. If the collector stops, its stream
+ends with a named end frame; if it starts again, a live
+subscription follows and delivery resumes on the same
+subscription. A collector subscription takes no arguments.
+
+=head2 A command's output
+
+  ws:cmd:<name>:<dotted.command>?<args>
+
+The subscription runs the dotted command once and streams its
+output, with the arguments after the C<?> forwarded to it. The
+name labels the stream; the identity of the stream is name,
+command and arguments together, so the same command with
+different arguments is a different stream.
+
+The short form puts the command in the name's place:
+
+  ws:cmd@<dotted.command>?<args>
+
+The short form with a given command and arguments is the same
+identity and the same stream as the full form with the name
+equal to the command.
+
+=head2 Every collector's status
+
+  ws:collectors
+
+One subscription carrying every collector's status at once. It
+takes no arguments, and it is a status stream, not a log:
+C<ws:collector:all> still means the log of a collector named
+C<all>.
+
+On subscribing, the server sends a snapshot of every registered
+collector's current status, in the same shape the
+C</system/status> endpoint returns, keyed by collector name.
+After the snapshot, the stream pushes an update at the moment a
+collector's status row changes; a collector whose row does not
+change is never pushed. The dashboard page's top indicators run
+on this stream: the page opens the one subscription when it
+loads, paints from the snapshot and the pushes, reconnects if
+the socket drops, and no longer polls C</system/status> by Ajax
+for those indicators.
+
+The stream mirrors the status payload's own transitions, and
+only those: a registered collector that has never run, then
+in-flight while its first tick runs, then green once the tick
+completes, staying green between ticks. Stopping a collector
+changes no status row, so it produces no update on the stream -
+the same behaviour the Ajax-polled page has today.
+
+=head1 Sharing: One Producer Per Identity
+
+Every subscriber on the same identity receives the same stream.
+The first subscription starts the one producer for that
+identity - one tail of the collector's log, or one run of the
+command - and later subscribers join the live stream rather
+than starting another. Two pages watching the same command see
+one run between them, not a run each.
+
+=head1 The Idle Rule
+
+A stream exists for its listeners. When an identity has had no
+listener for 30 seconds, its producer is terminated and the
+identity is freed. What termination means depends on the kind:
+
+=over 4
+
+=item * For a collector stream, the tail stops. The collector itself is never touched and keeps running on its own schedule.
+
+=item * For a command stream, the command itself is stopped.
+
+=item * For the all-collectors status stream, the producer is simply freed; there is nothing running to stop.
+
+=back
+
+A page that subscribes again afterwards starts a fresh producer
+for the identity.
+
+=head1 SEE ALSO
+
+L<Developer::Dashboard::WebSocket> for the module reference,
+L<Developer::Dashboard::Guide::Collectors> for the collectors
+whose logs are streamed, and L<Developer::Dashboard::Guide::Runtime>
+for the web service lifecycle this server follows.
+
+=cut

@@ -63,7 +63,7 @@ ok( -f $guardrail, "the linked worktree carries t/$guardrail_name" );
 # live files in makes this a pre-commit gate, which is the only useful kind.
 #
 # Staging only the file under test is not enough, because t/34 is a guardrail
-# file ABOUT other repo files: it reads LICENSE, SECURITY.md, the Dependabot
+# file ABOUT other repo files: it reads LICENSE, SECURITY.pod, the Dependabot
 # config, four workflow files, the ClusterFuzzLite Dockerfile, package.json and
 # package-lock.json. Leaving those at their committed content broke the gate in
 # both directions - an uncommitted guardrail fix read as a failure, and, far

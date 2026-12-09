@@ -9,7 +9,7 @@ our @EXPORT_OK = qw/
     call_safely
 /;
 
-our $VERSION = "v6.30.1";
+our $VERSION = "v6.31.0";
 
 my %KEEP_ALIVE;
 
@@ -52,7 +52,8 @@ sub call_safely {
 
     return (1, $result) if $ok;
 
-    $subscriber->{error}->($@) if defined $subscriber->{error};
+    my $err = $@; # copying because Perl passes args by alias, and $@ can be overwritten by op_tap
+    $subscriber->{error}->($err) if defined $subscriber->{error};
 
     return;
 }

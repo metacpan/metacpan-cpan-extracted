@@ -62,6 +62,7 @@ t/18_capture_group.t
 t/19_filter_option.t
 t/20_parallel.t
 t/21_slice.t
+t/22_rcfile.t
 t/Checker.pm
 t/JA.txt
 t/SAMPLE.txt

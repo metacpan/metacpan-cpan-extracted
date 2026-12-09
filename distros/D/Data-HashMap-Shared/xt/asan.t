@@ -17,7 +17,7 @@ is $?, 0, 'ASAN build succeeded'
 my @tests = sort glob("t/*.t");
 for my $t (@tests) {
     (my $name = $t) =~ s{.*/}{};
-    my $out = `LD_PRELOAD=$asan_lib ASAN_OPTIONS=detect_leaks=0 $^X -Mblib $t 2>&1`;
+    my $out = `DHS_TEST_CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all' LD_PRELOAD=$asan_lib ASAN_OPTIONS=detect_leaks=0 $^X -Mblib $t 2>&1`;
     my $ok = ($? == 0);
     ok $ok, "asan: $name" or diag $out;
 }

@@ -667,6 +667,21 @@ ok( $plain_row && !defined _leftover_kind( $manager, $plain_row ), 'detector: th
     my $old         = $min_age + 3600;
     my @live = grep { defined } ( $sup_row, $loop_row, $plain_row );
     my ( $found, $unresolved ) = _leftovers_in_rows( \@live, $manager, $min_age, $from_temp );
+
+    # Observability (item 72): the one sighting of this assertion
+    # failing (CPAN 6.38, report 162952941) named nothing about the
+    # rows it counted, so the reading that went wrong could not be
+    # separated afterwards. When the count is non-zero, diag each
+    # counted row's own inputs - pid, age and parentless - so any
+    # future sighting names them. The assertion itself is unchanged.
+    if ( @{$found} || @{$unresolved} ) {
+        for my $counted ( @{$found}, @{$unresolved} ) {
+            diag( sprintf 'detector: young-children control counted a row: pid %s age %s parentless %s',
+                defined $counted->{pid} ? $counted->{pid} : 'unknown',
+                defined $counted->{age} ? $counted->{age} : 'unknown',
+                $counted->{parentless} ? 1 : 0 );
+        }
+    }
     is( scalar( @{$found} ) + scalar( @{$unresolved} ), 0, 'detector: process scan ignores this run\'s own young children' );
 
     my @orphaned = map { +{ %{ $_ || { pid => 1, args => '' } }, parentless => 1, age => $old } } ( $sup_row, $loop_row, $plain_row );

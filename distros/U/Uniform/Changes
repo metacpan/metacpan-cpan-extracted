@@ -29,3 +29,7 @@ Revision history for Uniform
           core has_readme Kwalitee indicator.
         - Added a release-only Test::Kwalitee check to catch packaging
           regressions before future CPAN uploads.
+1.06  (unreleased)
+        - Normalize header names without repeated whitespace scanning.
+        - Add regression coverage for long malformed and padded names.
+        - Update maintainer contact information.

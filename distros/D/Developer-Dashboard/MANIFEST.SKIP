@@ -1,8 +1,6 @@
-\b[O][L][D]_CODE\b
 ^\.github/
 ^cover_db(?:[-_][^/]+)?/
 ^ELLEN\.md$
-^examples/
 ^\.developer-dashboard/
 ^_developer-dashboard/
 ~$

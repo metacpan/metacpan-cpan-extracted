@@ -212,10 +212,11 @@ subtest 'Providers diagnose an unsuccessful Storable write' => sub {
 
 subtest 'Incomplete provider subclasses identify missing methods' => sub {
     {
-        package TestAnnotationProvider;
+        # These deliberately incomplete subclasses are local test fixtures.
+        package TestAnnotationProvider; ## no critic (Modules::RequireFilenameMatchesPackage)
         our @ISA = ('GO::AnnotationProvider');
 
-        package TestOntologyProvider;
+        package TestOntologyProvider; ## no critic (Modules::RequireFilenameMatchesPackage)
         our @ISA = ('GO::OntologyProvider');
     }
     for my $interface (

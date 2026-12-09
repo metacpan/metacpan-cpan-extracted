@@ -1,5 +1,9 @@
 Revision history for Uniform::HTMX::PSGI
 
+1.05  (unreleased)
+        - Require Uniform::HTMX 0.18 for the boolean header security fix.
+        - Update maintainer contact information.
+
 1.04  2026-12-06
         - Include the full MIT license in the main module POD.
         - Correct distribution metadata to match the existing MIT license.

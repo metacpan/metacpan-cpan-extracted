@@ -1,0 +1,42 @@
+{
+    "description": "type validation",
+    "tests": [
+        {
+            "description": "boolean type matches booleans, all specification versions",
+            "schema": {
+                "type": "boolean"
+            },
+            "tests": [
+                {
+                    "description": "an integer is not a boolean",
+                    "data": 1,
+                    "valid": false
+                },
+                {
+                    "description": "true is a boolean",
+                    "data": true,
+                    "valid": true
+                }
+            ]
+        },
+        {
+            "description": "boolean type matches booleans, draft2020-12 only",
+            "schema": {
+                "type": "boolean"
+            },
+            "compatibility": "2020",
+            "tests": [
+                {
+                    "description": "an integer is not a boolean",
+                    "data": 1,
+                    "valid": false
+                },
+                {
+                    "description": "true is a boolean",
+                    "data": true,
+                    "valid": true
+                }
+            ]
+        }
+    ]
+}

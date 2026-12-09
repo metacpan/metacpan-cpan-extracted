@@ -123,16 +123,16 @@ class TestCase::IO::Socket::SSL {
     my $success_ref = [1];
     my $server_start_ch = Go->make(1);
     
-    my $wg = Go::Sync::WaitGroup->new;
+    my $wg = Go::WaitGroup->new;
     $wg->add(1);
-    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::Sync::WaitGroup] method : void () {
+    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::WaitGroup] method : void () {
       
-      Fn->defer([$wg : Go::Sync::WaitGroup] method : void () {
+      Fn->defer([$wg : Go::WaitGroup] method : void () {
         $wg->done;
       });
       
       my $port_ref = [0];
-      Go->go([$server_start_ch : Go::Channel, $port_ref : int[], $wg : Go::Sync::WaitGroup] method : void () {
+      Go->go([$server_start_ch : Go::Channel, $port_ref : int[], $wg : Go::WaitGroup] method : void () {
         &run_echo_server_accept_once_with_options($port_ref, $server_start_ch);
       });
       
@@ -332,11 +332,11 @@ class TestCase::IO::Socket::SSL {
     my $success_ref = [1];
     my $server_start_ch = Go->make(1);
     
-    my $wg = Go::Sync::WaitGroup->new;
+    my $wg = Go::WaitGroup->new;
     $wg->add(1);
-    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::Sync::WaitGroup] method : void () {
+    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::WaitGroup] method : void () {
       
-      Fn->defer([$wg : Go::Sync::WaitGroup] method : void () {
+      Fn->defer([$wg : Go::WaitGroup] method : void () {
         $wg->done;
       });
       
@@ -373,11 +373,11 @@ class TestCase::IO::Socket::SSL {
     my $success_ref = [1];
     my $server_start_ch = Go->make(1);
     
-    my $wg = Go::Sync::WaitGroup->new;
+    my $wg = Go::WaitGroup->new;
     $wg->add(1);
-    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::Sync::WaitGroup] method : void () {
+    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::WaitGroup] method : void () {
       
-      Fn->defer([$wg : Go::Sync::WaitGroup] method : void () {
+      Fn->defer([$wg : Go::WaitGroup] method : void () {
         $wg->done;
       });
       
@@ -475,11 +475,11 @@ class TestCase::IO::Socket::SSL {
     my $success_ref = [1];
     my $server_start_ch = Go->make(1);
     
-    my $wg = Go::Sync::WaitGroup->new;
+    my $wg = Go::WaitGroup->new;
     $wg->add(1);
-    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::Sync::WaitGroup] method : void () {
+    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::WaitGroup] method : void () {
       
-      Fn->defer([$wg : Go::Sync::WaitGroup] method : void () {
+      Fn->defer([$wg : Go::WaitGroup] method : void () {
         $wg->done;
       });
       
@@ -551,11 +551,11 @@ class TestCase::IO::Socket::SSL {
     my $success_ref = [1];
     my $server_start_ch = Go->make(1);
     
-    my $wg = Go::Sync::WaitGroup->new;
+    my $wg = Go::WaitGroup->new;
     $wg->add(1);
-    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::Sync::WaitGroup] method : void () {
+    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::WaitGroup] method : void () {
       
-      Fn->defer([$wg : Go::Sync::WaitGroup] method : void () {
+      Fn->defer([$wg : Go::WaitGroup] method : void () {
         $wg->done;
       });
       
@@ -669,11 +669,11 @@ class TestCase::IO::Socket::SSL {
     my $success_ref = [1];
     my $server_start_ch = Go->make(1);
     
-    my $wg = Go::Sync::WaitGroup->new;
+    my $wg = Go::WaitGroup->new;
     $wg->add(1);
-    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::Sync::WaitGroup] method : void () {
+    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::WaitGroup] method : void () {
       
-      Fn->defer([$wg : Go::Sync::WaitGroup] method : void () {
+      Fn->defer([$wg : Go::WaitGroup] method : void () {
         $wg->done;
       });
       
@@ -750,11 +750,11 @@ class TestCase::IO::Socket::SSL {
     my $success_ref = [1];
     my $server_start_ch = Go->make(1);
     
-    my $wg = Go::Sync::WaitGroup->new;
+    my $wg = Go::WaitGroup->new;
     $wg->add(1);
-    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::Sync::WaitGroup] method : void () {
+    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::WaitGroup] method : void () {
       
-      Fn->defer([$wg : Go::Sync::WaitGroup] method : void () {
+      Fn->defer([$wg : Go::WaitGroup] method : void () {
         $wg->done;
       });
       
@@ -821,11 +821,11 @@ class TestCase::IO::Socket::SSL {
     my $success_ref = [1];
     my $server_start_ch = Go->make(1);
     
-    my $wg = Go::Sync::WaitGroup->new;
+    my $wg = Go::WaitGroup->new;
     $wg->add(1);
-    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::Sync::WaitGroup] method : void () {
+    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::WaitGroup] method : void () {
       
-      Fn->defer([$wg : Go::Sync::WaitGroup] method : void () {
+      Fn->defer([$wg : Go::WaitGroup] method : void () {
         $wg->done;
       });
       

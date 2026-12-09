@@ -1,3 +1,9 @@
+0.004 2026-12-09
+  [Requirement Changes]
+    - Require SPVM::Go 0.073.
+  [Internal Changes]
+    - Catch up with latest SPVM::Go.
+    
 0.003 2025-01-28
   [Requirement Changes]
     * Require SPVM 0.990042.

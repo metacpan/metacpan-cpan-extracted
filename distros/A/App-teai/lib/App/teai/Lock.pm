@@ -7,7 +7,7 @@ use Digest::SHA ();
 use Time::HiRes ();
 use App::teai::Err;
 
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 
 my $POLL = 0.2;
 

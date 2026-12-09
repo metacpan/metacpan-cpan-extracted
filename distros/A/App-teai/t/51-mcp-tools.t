@@ -1418,6 +1418,67 @@ my %INIT = (jsonrpc => '2.0', id => 'i', method => 'initialize',
 }
 
 {
+    my $ts = App::teai::Wire::utc_now();
+    my $peer_pid = 2147483647;
+    my $key = "local.$other.$peer_pid-1";
+    my $wait = "remote.$other.2-1";
+    call('kv_put', 'teai_peers', $key, $BYTES->encode({ kind => 'mcp', pid => $peer_pid, cwd => '/other/checkout', ts => $ts }));
+    call('kv_put', 'teai_peers', $wait, $BYTES->encode({ kind => 'wait', pid => 2, cwd => '/wait/checkout', ts => $ts }));
+    my $c = server($other, TEAI_HOST => 'local', TEAI_TEST_PRESENCE_BEAT => 0.2);
+    my $pid = $c->pid;
+    my $warning = "teai: session $other is served by 2 teai mcp processes ($peer_pid\@local:/other/checkout, $pid\@local:$CWD)";
+    ok $c->wait_stderr(qr/^\Q$warning\E$/m, 6), 'startup warns about another PID on the same host';
+    ok until_true(sub { grep { $_ == $pid } peer_pids($other) }, 3), 'the MCP server advertises despite the warning';
+
+    my ($w, $e) = tool($c, 'teai_whoami');
+    is_deeply $w && $w->{shared}, [{ pid => $peer_pid, host => 'local', cwd => '/other/checkout' }],
+        'whoami shares only the other MCP process' or diag $e;
+    sleep 0.5;
+    my $same_pid = "elsewhere.$other.$pid-1";
+    call('kv_put', 'teai_peers', $same_pid, $BYTES->encode({ kind => 'mcp', pid => $pid, cwd => '/elsewhere', ts => $ts }));
+    call('kv_delete', 'teai_peers', $key);
+    ($w, $e) = tool($c, 'teai_whoami');
+    is_deeply $w && $w->{shared}, [{ pid => $pid, host => 'elsewhere', cwd => '/elsewhere' }],
+        'whoami treats the same PID on another host as another process' or diag $e;
+    call('kv_delete', 'teai_peers', $same_pid);
+    ($w, $e) = tool($c, 'teai_whoami');
+    is_deeply $w && ($w->{shared} // []), [], 'whoami has no shared MCP after the peers leave' or diag $e;
+    $c->close_in;
+    is $c->wait(10), 0, 'shared MCP exits 0 on EOF';
+    is_deeply only_calls($c->stderr), [$warning], 'startup warns only once';
+
+    $c = server($other, TEAI_HOST => 'local');
+    ok until_true(sub { my $pid = $c->pid; grep { $_ == $pid } peer_pids($other) }, 6), 'startup with a wait process advertises';
+    $c->close_in;
+    is $c->wait(10), 0, 'startup with a wait process exits 0 on EOF';
+    is $c->stderr, '', 'startup with only a wait process stays silent';
+    call('kv_delete', 'teai_peers', $wait);
+}
+
+{
+    my $c = scripted($other, <<'EOT');
+use v5.36;
+use App::teai;
+use App::teai::Bus;
+no warnings 'redefine';
+my $entries = \&App::teai::Bus::kv_entries;
+*App::teai::Bus::kv_entries = sub ($self, $bucket, $cb) {
+    return if $bucket eq 'teai_peers';
+    $self->$entries($bucket, $cb);
+};
+exit App::teai::run(@ARGV);
+EOT
+    ok until_true(sub { (live_of($other) // '') eq 'mcp' }, 6), 'a stalled presence read does not hold up the advertisement';
+    my $start = time;
+    my ($w, $e) = tool($c, 'teai_whoami', {}, 3);
+    is $w && $w->{session}, $other, 'whoami answers when the presence read stalls' or diag $e;
+    ok $w && !exists $w->{shared}, 'whoami omits shared when the presence read stalls';
+    cmp_ok time - $start, '<', 2, 'whoami answers promptly';
+    $c->close_in;
+    is $c->wait(10), 0, 'stalled presence read: exit 0 on EOF';
+}
+
+{
     my $c = scripted($other, <<'EOT');
 use v5.36;
 use Time::HiRes ();
@@ -1539,6 +1600,9 @@ EOT
     my $c = server($x, TEAI_URL => $bare->url, TEAI_TEST_PRESENCE_BEAT => 0.5);
     my ($s, $e) = tool($c, 'teai_send', { to => $y, body => 'bare' });
     like $s && $s->{seq}, qr/\A\d+\z/, 'a hub without the KV buckets: teai_send works' or diag $e;
+    my ($w, $we) = tool($c, 'teai_whoami');
+    is $w && $w->{session}, $x, 'a hub without the KV buckets: whoami works' or diag $we;
+    ok $w && !exists $w->{shared}, 'a hub without the KV buckets: whoami omits shared';
     sleep 1.5;
     $c->close_in;
     is $c->wait(10), 0, 'a hub without the KV buckets: exit 0 on EOF';

@@ -80,6 +80,6 @@
          "web" : "https://github.com/vividsnow/perl5-app-teai"
       }
    },
-   "version" : "0.08",
-   "x_serialization_backend" : "JSON::PP version 4.18"
+   "version" : "0.09",
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

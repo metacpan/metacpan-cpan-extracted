@@ -5,7 +5,7 @@ greple - extensible grep with lexical expression and region control
 
 # VERSION
 
-Version 10.05
+Version 10.06
 
 # SYNOPSIS
 
@@ -296,8 +296,9 @@ region can be used.
 
 ## MODULE AND CUSTOMIZATION
 
-User can define default and original options in `~/.greplerc`.  Next
-example enables colored output always, and define new option using
+User can define default and original options in the startup file,
+`~/.config/greple/greplerc` (see ["ENVIRONMENT and STARTUP FILE"](#environment-and-startup-file)).
+Next example enables colored output always, and define new option using
 macro processing.
 
     option default --color=always
@@ -491,7 +492,7 @@ If you don't want these conversion, use `-E` (or `--re`) option.
     function, and the function is called instead of searching pattern.
     Function call interface is the same as the one for block/region options.
 
-    If you have a definition of _odd\_line_ function in your `.greplerc`,
+    If you have a definition of _odd\_line_ function in your startup file,
     which is described in this manual later, you can print odd number
     lines like this:
 
@@ -733,7 +734,8 @@ If you don't want these conversion, use `-E` (or `--re`) option.
     Set the maximum count of blocks to be shown to _n_.
 
     Actually _n_ and _m_ are simply passed to perl [splice](https://metacpan.org/pod/splice) function as
-    _offset_ and _length_.  Works like this:
+    _offset_ and _length_, and the blocks left in the list are printed
+    (not the ones returned by `splice`).  Works like this:
 
         greple -m  10      # get first 10 blocks
         greple -m   0,-10  # get last 10 blocks
@@ -757,9 +759,9 @@ If you don't want these conversion, use `-E` (or `--re`) option.
 
         greple -m 0,10,10
 
-    Next command gets first 20 (by `20,`) and gets last 10 (by `,-10`),
-    producing same result.  Empty string behaves like absence for
-    _length_ and zero for _offset_.
+    Next command takes first 20 blocks (by `20,`), then takes last 10 of
+    them (by `,-10`), producing same result.  Empty string behaves like
+    absence for _length_ and zero for _offset_.
 
         greple -m 20,,,-10
 
@@ -1326,7 +1328,7 @@ If you don't want these conversion, use `-E` (or `--re`) option.
     as a name of subroutine which returns a list of blocks.  Using this
     option, user can use arbitrary function to determine from what part of
     the text they want to search.  User defined function can be defined in
-    `.greplerc` file or by module option.
+    the startup file or by module option.
 
 - **--include**=_pattern_
 - **--exclude**=_pattern_
@@ -1437,8 +1439,8 @@ If you don't want these conversion, use `-E` (or `--re`) option.
     only once to find from multiple files, use `-Mpgp` module.
 
     If the filter starts with `&`, perl subroutine is called instead of
-    external command.  You can define the subroutine in `.greplerc` or
-    modules.  **Greple** simply call the subroutine, so it should be
+    external command.  You can define the subroutine in the startup file
+    or modules.  **Greple** simply call the subroutine, so it should be
     responsible for process control.  It may have to use `POSIX::_exit()`
     to avoid executing an `END` block on exit or calling destructor on
     the object.
@@ -1459,8 +1461,8 @@ If you don't want these conversion, use `-E` (or `--re`) option.
         greple --of 'cat -n' string file1 file2 ...
 
     If the filter starts with `&`, perl subroutine is called instead of
-    external command.  You can define the subroutine in `.greplerc` or
-    modules.
+    external command.  You can define the subroutine in the startup file
+    or modules.
 
     Output filter command is executed only when matched string exists to
     avoid invoking many unnecessary processes.  No effect for option
@@ -1562,7 +1564,7 @@ If you don't want these conversion, use `-E` (or `--re`) option.
 
     Specify user defined function executed before data print.  Text to be
     printed is replaced by the result of the function.  Arbitrary function
-    can be defined in `.greplerc` file or module.  Matched data is placed
+    can be defined in the startup file or module.  Matched data is placed
     in variable `$_`.  Filename is passed by `&FILELABEL` key, as
     described later.
 
@@ -1604,7 +1606,7 @@ simply becomes:
 
     function(key1 => 1, key2 => "val2")
 
-The function can be defined in `.greplerc` or modules.  Assign the
+The function can be defined in the startup file or modules.  Assign the
 arguments into hash, then you can access argument list as member of
 the hash.  It's safe to delete FILELABEL key if you expect random
 parameter is given.  Content of the target file can be accessed by
@@ -1656,8 +1658,9 @@ interpreted as a bare word.
 
 - **--norc**
 
-    Do not read startup file: `~/.greplerc`.  This option has to be
-    placed before any other options including `-M` module options.
+    Do not read the startup file (see ["ENVIRONMENT and STARTUP FILE"](#environment-and-startup-file)).
+    This option has to be placed before any other options including
+    `-M` module options.
     Setting `GREPLE_NORC` environment has the same effect.
 
 - **--error**=_action_
@@ -1775,7 +1778,13 @@ interpreted as a bare word.
 
 - **GREPLE\_NORC**
 
-    If set non-empty string, startup file `~/.greplerc` is not processed.
+    If set non-empty string, the startup file is not processed.
+
+- **GETOPTEX\_NO\_USER\_SETTINGS**
+
+    The startup file is not processed either when this variable names
+    `greple` in its list of program names, or is `1` or `*`.  See
+    ["ENVIRONMENT" in Getopt::EX::Long](https://metacpan.org/pod/Getopt%3A%3AEX%3A%3ALong#ENVIRONMENT).
 
 - **GREPLE\_PARALLEL\_THRESHOLD**
 
@@ -1795,8 +1804,14 @@ interpreted as a bare word.
     If true, all coloring capability with ANSI terminal sequence is
     disabled.  See [https://no-color.org/](https://no-color.org/).
 
-Before starting execution, **greple** reads the file named `.greplerc`
-on user's home directory.  Following directives can be used.
+Before starting execution, **greple** reads the startup file:
+
+    ~/.config/greple/greplerc
+
+When it does not exist, `~/.config/greplerc` or `~/.greplerc` is
+read instead, the first one found.  `~/.config` is
+`$XDG_CONFIG_HOME` when it is set and not empty.  Following
+directives can be used.
 
 - **option** _name_ string
 
@@ -1890,7 +1905,7 @@ Environment variable substitution is done for string specified by
 `option` and `define` directives.  Use Perl syntax **$ENV{NAME}** for
 this purpose.  You can use this to make a portable module.
 
-When **greple** found `__PERL__` line in `.greplerc` file, the rest
+When **greple** found `__PERL__` line in the startup file, the rest
 of the file is evaluated as a Perl program.  You can define your own
 subroutines which can be used by `--inside`/`--outside`,
 `--include`/`--exclude`, `--block` options.
@@ -1900,7 +1915,7 @@ variable `$_`.  Expected response from the subroutine is the list of
 array references, which is made up by start and end offset pairs.
 
 For example, suppose that the following function is defined in your
-`.greplerc` file.  Start and end offset for each pattern match can be
+startup file.  Start and end offset for each pattern match can be
 taken as array element `$-[0]` and `$+[0]`.
 
     __PERL__
@@ -1929,7 +1944,7 @@ options in the form of **-M**_module_.  However, it also can be
 specified at the beginning of option expansion.
 
 If the package name is declared properly, `__DATA__` section in the
-module file will be interpreted same as `.greplerc` file content.  So
+module file will be interpreted same as the startup file content.  So
 you can declare the module specific options there.  Functions declared
 in the module can be used from those options, it makes highly
 expandable option/programming interaction possible.
@@ -2023,7 +2038,7 @@ Kazumasa Utashiro
 
 # LICENSE
 
-Copyright 1991-2026 Kazumasa Utashiro
+Copyright © 1991-2026 Kazumasa Utashiro
 
 This library is free software; you can redistribute it and/or modify
 it under the same terms as Perl itself.

@@ -7,9 +7,10 @@ use File::Path qw(make_path remove_tree);
 use File::Spec;
 use FindBin qw($RealBin);
 use Test::More;
+use version ();
 
-plan skip_all => 'checkout-only dependency/security metadata gate; release tarballs exclude .github and cpan-audit fixtures'
-    if !-f '.github/workflows/test.yml' || !-f 'SECURITY_CHECKS.md';
+plan skip_all => 'checkout-only dependency/security metadata gate; release tarballs exclude the security fixtures'
+    if !-f 'SECURITY_CHECKS.md';
 plan skip_all => 'cpan-audit is not installed; advisory fixture checks require the audit tool'
     if !-x '/usr/bin/cpan-audit' && !`command -v cpan-audit 2>/dev/null`;
 
@@ -30,7 +31,6 @@ my $cpanfile = _slurp('cpanfile');
 my $dist     = _slurp('dist.ini');
 my $audit    = _slurp( File::Spec->catfile( 'script', 'cpan-audit-project' ) );
 my $exclude  = _slurp('cpan-audit-exclusions.txt');
-my $workflow = _slurp( File::Spec->catfile( '.github', 'workflows', 'test.yml' ) );
 my $installer = _slurp('install.sh');
 my $main_pod = _slurp( File::Spec->catfile( 'lib', 'Developer', 'Dashboard.pm' ) );
 my $blank_env = _slurp( File::Spec->catfile( 'integration', 'blank-env', 'Dockerfile' ) );
@@ -40,8 +40,8 @@ my %secure_minimum = (
     'Archive::Zip'           => '1.61',
     'Capture::Tiny'          => '0.24',
     'Compress::Raw::Zlib'    => '2.220',
-    'Cpanel::JSON::XS'       => '4.41',
-    'Dancer2'                => '2.2.0',
+    'Cpanel::JSON::XS'       => '4.80',
+    'Dancer2'                => '2.3.0',
     'Digest::MD5'            => '2.25',
     'Digest::SHA'            => '5.96',
     'HTML::Parser'           => '3.84',
@@ -49,13 +49,14 @@ my %secure_minimum = (
     'HTTP::Tiny'             => '0.096',
     'IO::Compress::Gzip'     => '2.220',
     'IO::Uncompress::Gunzip' => '2.220',
-    'JSON::XS'               => '4.04',
+    'JSON::XS'               => '4.05',
     'LWP::Protocol::https'   => '6.07',
     'LWP::UserAgent'         => '6.83',
-    'Plack'                  => '1.0054',
+    'Net::Cmd'               => '3.17',
+    'Plack'                  => '1.0057',
     'Pod::Text'              => '6.1.1',
     'Socket'                 => '2.041',
-    'Starman'                => '0.4018',
+    'Starman'                => '0.4019',
     'Storable'               => '3.41',
     'Template'               => '3.103',
     'XML::Parser'            => '2.48',
@@ -63,9 +64,9 @@ my %secure_minimum = (
     'YAML::XS'               => '0.903.0',
 );
 
-like( $makefile, qr/MIN_PERL_VERSION\s*=>\s*'5\.038'/, 'Makefile.PL keeps the installable Perl 5.38 floor (interpreter advisories are environmental; dependency pins carry the CVE gate)' );
-like( $cpanfile, qr/requires\s+'perl'\s*,\s*'5\.038'\s*;/, 'cpanfile keeps the installable Perl 5.38 floor' );
-like( $dist, qr/^perl = 5\.038$/m, 'dist.ini keeps the installable Perl 5.38 floor' );
+like( $makefile, qr/MIN_PERL_VERSION\s*=>\s*'5\.40\.5'/, 'Makefile.PL keeps the installable Perl 5.40.5 floor (the first 5.40 release carrying all five fixable interpreter advisories)' );
+like( $cpanfile, qr/requires\s+'perl'\s*,\s*'5\.40\.5'\s*;/, 'cpanfile keeps the installable Perl 5.40.5 floor' );
+like( $dist, qr/^perl = 5\.40\.5$/m, 'dist.ini keeps the installable Perl 5.40.5 floor' );
 
 for my $module ( sort keys %secure_minimum ) {
     my $version = $secure_minimum{$module};
@@ -84,6 +85,29 @@ for my $module ( sort keys %secure_minimum ) {
         qr/^\Q$module\E = \Q$version\E$/m,
         "dist.ini pins $module at its secure minimum $version",
     );
+}
+
+# The carrier loop above is a consistency check: it would pass just as
+# happily if this table and every manifest were lowered together. These
+# assertions hold the table values themselves at or above the fixed releases
+# the baseline security scan ruled on - Plack 1.0057 (1.0056 was never
+# indexed, so it cannot deliver the CVE-2026-115825 fix), Dancer2 2.3.0
+# (the release carrying the YAML and JSON serializer security fixes),
+# JSON::XS 4.05 (seven advisories, including a heap out-of-bounds write in
+# the JSON engine) and Net::Cmd 3.17 (the libnet floor declared through the
+# module the libnet distribution ships, because libnet otherwise arrives
+# only transitively at 3.15, below the CVE-2026-40558 Net::FTP PASV
+# fix) and Starman 0.4019 (the fixed version for the four October Starman
+# CVEs; this table's own Starman entry lagged the carriers at 0.4018 until
+# finding E1, and is repaired in the table above) - in the shape t/15 uses
+# for its DD-789 floors.
+for my $secured_module ( [ 'Plack', '1.0057' ], [ 'Dancer2', '2.3.0' ], [ 'JSON::XS', '4.05' ], [ 'Net::Cmd', '3.17' ], [ 'Starman', '0.4019' ] ) {
+    my ( $module, $fixed ) = @$secured_module;
+    my $declared = $secure_minimum{$module};
+    ok(
+        defined $declared && $declared ne '0' && version->parse($declared) >= version->parse($fixed),
+        "the secure minimum for $module is at least $fixed, so the gate cannot permit a release below the security fix"
+    ) or diag( "secure minimum for $module is " . ( defined $declared ? "'$declared'" : 'undefined' ) );
 }
 
 like( $audit, qr/^#!\/usr\/bin\/env bash$/m, 'audit gate has a bash shebang so set -o pipefail is recognized' );
@@ -107,19 +131,31 @@ is_deeply(
     'only exact reviewed advisory IDs with matching executable guards are excluded',
 );
 
-like( $workflow, qr/perl-version:\s*'5\.44'/, 'CI exercises the hardened Perl baseline' );
-like( $workflow, qr/name:\s*Audit isolated dependency root \(RELEASE GATE\)/,
-    'CI treats vulnerable distributions in the isolated project root as release blockers' );
-like( $workflow, qr/cpanm\s+--installdeps\s+--notest\s+-L\s+local\s+\./, 'CI installs project dependencies into an isolated local root' );
-like( $workflow, qr/script\/cpan-audit-project\s+local\/lib\/perl5/, 'CI executes the project audit gate against that isolated root' );
-like( $workflow, qr/script\/cpan-audit-declared-chain\s+local\/lib\/perl5/, 'CI audits the transitive closure of the declared chain, not only the modules cpanfile names' );
-like( $workflow, qr/echo\s+"\$GITHUB_WORKSPACE\/audit-local\/bin"\s+>>\s+"\$GITHUB_PATH"/, 'CI adds cpan-audit to the preserved runner PATH' );
-unlike( $workflow, qr/PATH:\s*\$\{\{\s*env\.PATH\s*\}\}/, 'CI does not replace the runner PATH with an unavailable env context value' );
+# The GitHub workflow expectations that stood here are retired (item 77):
+# they pinned .github/workflows/test.yml, which the tree no longer
+# carries - the workflows were consolidated away in 7f63776b and Jenkins
+# is the CI this tree runs on. A pin over a file that does not exist can
+# never run, and while the old coupled guard stood, its absence also
+# silenced every live pin in this file. The audit gate's CI wiring is
+# exercised by the Jenkins proofs; nothing here asserts it any more.
 like( $installer, qr/PERLBREW_PERL="\$\{DD_INSTALL_PERLBREW_PERL:-perl-5\.44\.0\}"/, 'bootstrap fallback builds the hardened Perl 5.44 runtime' );
-like( $installer, qr/MIN_PERL_VERSION='5\.038'/, 'bootstrap accepts host Perl releases from 5.38 and only builds the perlbrew fallback below that floor' );
+like( $installer, qr/MIN_PERL_VERSION='5\.040005'/, 'bootstrap accepts host Perl releases from 5.40.5 and only builds the perlbrew fallback below that floor' );
+
+# The Jenkins bootstrap cluster is the other half of the floor move: it
+# names the Perl a fresh test node builds, and it must move with the
+# floor or the nodes keep building the interpreter the floor retired.
+# These pins hold the cluster assignments at their 5.40.5 values (name,
+# numeric and short forms) and leave no 5.38.2 anywhere in the
+# installer - the prose lines describe the same build and move with the
+# assignments.
+like( $installer, qr/^JENKINS_PERL_NAME='perl-5\.40\.5'$/m, 'Jenkins bootstrap builds perl-5.40.5 by name' );
+like( $installer, qr/^JENKINS_PERL_NUMBER='5\.040005'$/m,   'Jenkins bootstrap expects the built Perl to report exactly 5.040005' );
+like( $installer, qr/^JENKINS_PERL_SHORT='5\.40\.5'$/m,     'Jenkins bootstrap short name is 5.40.5' );
+unlike( $installer, qr/5\.38\.2/,  'no 5.38.2 remains anywhere in install.sh - the bootstrap prose moved with the cluster' );
+unlike( $installer, qr/5\.038002/, 'no 5.038002 remains anywhere in install.sh' );
 like( $main_pod, qr/hardened Perl baseline:\s+C<5\.44>/, 'installation documentation names the hardened Perl baseline' );
 like( $main_pod, qr/perlbrew --notest install perl-5\.44\.0/, 'installation documentation names the hardened rescue Perl' );
-like( $blank_env, qr/\AFROM\s+perl:5\.44-bookworm\@sha256:[0-9a-f]{64}\b/, 'blank-environment E2E uses a digest-pinned hardened Perl image' );
+like( $blank_env, qr/\AFROM\s+perl:5\.44-threaded-bookworm\@sha256:[0-9a-f]{64}\b/, 'blank-environment E2E uses a digest-pinned hardened Perl image' );
 
 ok( -f File::Spec->catfile( $ROOT, 't', 'features', 'dd392-cve-remediation.feature' ), 'BDD feature for DD-392 is tracked' );
 

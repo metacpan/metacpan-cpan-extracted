@@ -34,13 +34,15 @@ tutorial.
 
 To use yagg, you need perl 5.8.1 or newer and these modules:
 
+- File::ShareDir
 - Parse::Yapp
 - Text::Template
 - URI
 
-yagg also runs these programs, which it finds in your PATH: cpp, rsync, and
-to build the generated code, GNU make, a C++ compiler and standard Unix tools
-such as ar and find. Set YAGG_MAKE, YAGG_CXX and so on to use other programs;
+yagg also runs these programs, which it finds in your PATH: cpp, and to build
+the generated code, GNU make, a C++ compiler and standard Unix tools such as
+ar and find. rsync is needed only to write the generated code to a remote
+machine. Set YAGG_MAKE, YAGG_CXX and so on to use other programs;
 see the ENVIRONMENT section of `perldoc yagg`. On Windows, use WSL.
 
 ## Installation

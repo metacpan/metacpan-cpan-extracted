@@ -59,6 +59,7 @@ t/60-keyword.t
 t/61-keyword-errors.t
 t/61-keyword-shapes.t
 t/62-keyword-scope.t
+t/63-unimport-hints.t
 t/70-across-import.t
 t/71-across-qualified.t
 t/72-across-runtime-require.t

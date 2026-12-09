@@ -7,6 +7,7 @@ LICENSE
 t/00-load.t
 t/01-methods.t
 t/02-driver.t
+t/03-boolean-headers.t
 t/pod.t
 README.md
 SECURITY.md

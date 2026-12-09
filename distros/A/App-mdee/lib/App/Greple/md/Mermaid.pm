@@ -11,7 +11,7 @@ use warnings;
 use utf8;
 
 use Exporter 'import';
-our @EXPORT_OK = qw(diagram_files);
+our @EXPORT_OK = qw(diagram_files caption);
 
 use Encode qw(encode_utf8 decode);
 use File::Basename qw(basename);
@@ -162,6 +162,25 @@ sub cache_dir {
 	chmod $st[2] & 0700, $dir or return;
     }
     $dir;
+}
+
+# What the code of a diagram says that the image does not show: the
+# title and the description for accessibility (accTitle and accDescr,
+# one line, or the lines of accDescr { ... }), which go to the title
+# and the desc of the SVG only.  The title of the front matter and
+# the comments (%%) are not taken: the one is drawn in the image, and
+# the others are for the author.
+sub caption {
+    my $code = shift // return;
+    my @lines;
+    while ($code =~ m{^\h*acc(?<k>Title|Descr)\h*(?::\h*(?<v>.*?)|\{(?<b>(?s:.*?))\})\h*$}mg) {
+        if (defined $+{b}) {
+            push @lines, grep { length } map { s/^\h+|\h+$//gr } split /\n/, $+{b};
+        } else {
+            push @lines, $+{v};
+        }
+    }
+    @lines;
 }
 
 # The PNG files of the diagrams, in the order of the codes; undef for

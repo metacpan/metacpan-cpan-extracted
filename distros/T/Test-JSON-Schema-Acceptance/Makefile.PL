@@ -50,13 +50,13 @@ my %WriteMakefileArgs = (
     "Test2::Suite" => "0.000131",
     "Test2::Tools::Exception" => 0,
     "Test2::V0" => 0,
-    "Test2::Warnings" => 0,
+    "Test2::Warnings" => "0.038",
     "Test::Deep" => 0,
     "Test::File::ShareDir" => 0,
     "Test::Simple" => "1.302176",
     "builtin::compat" => 0
   },
-  "VERSION" => "1.041",
+  "VERSION" => "1.042",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -78,7 +78,7 @@ my %FallbackPrereqs = (
   "Test2::Todo" => 0,
   "Test2::Tools::Exception" => 0,
   "Test2::V0" => 0,
-  "Test2::Warnings" => 0,
+  "Test2::Warnings" => "0.038",
   "Test::Deep" => 0,
   "Test::File::ShareDir" => 0,
   "Test::Simple" => "1.302176",

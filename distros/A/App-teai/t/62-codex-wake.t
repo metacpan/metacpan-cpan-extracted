@@ -170,9 +170,16 @@ for my $case ([[], 'no CLI'], [['cladue', '--continue'], 'a typo'], [['shell'], 
 {
     my %env = (TEAI_URL => 'nats://127.0.0.1:1', TEAI_CONFIG => "$adir/c.toml", TEAI_PROJECT => 'p1',
         TEAI_HOST => 'h1', TEAI_SESSION => 'shell-oldoldoldo');
+    {
+        open my $fh, '<', "$ROOT/eg/agy-member.sh" or die $!;
+        my $body = do { local $/; <$fh> };
+        like $body, qr/--model gemini-4-neon-high/, 'agy-member: the current default high model';
+        unlike $body, qr/argon/, 'agy-member: no retired model pin';
+    }
     my ($c, $o, $e, $log) = agent(args => ['codex', '--model', 'm'], %env);
     is $c, 0, 'teai-agent codex: the CLI ran';
-    is $e, "teai session codex-abcdefghij\n", 'teai-agent codex: names the session';
+    is $e, "teai-agent: replacing inherited TEAI_SESSION=shell-oldoldoldo with a new session\n"
+        . "teai session codex-abcdefghij\n", 'teai-agent codex: names the replaced session, then the new one';
     my $vars = 'mcp_servers.teai.env_vars=["TEAI_SESSION","XDG_RUNTIME_DIR","TEAI_CONFIG","TEAI_HOST","TEAI_PROJECT","TEAI_URL"]';
     is_deeply $log, ["teai join --agent codex\n", join '', map { "$_\n" } 'cli=codex', 'arg=-c', "arg=$vars",
         'arg=--model', 'arg=m', "env=TEAI_CONFIG=$adir/c.toml", 'env=TEAI_HOST=h1', 'env=TEAI_PROJECT=p1',
@@ -185,6 +192,7 @@ for my $case ([[], 'no CLI'], [['cladue', '--continue'], 'a typo'], [['shell'], 
     is_deeply $log, ["teai join --agent claude\n", join '', map { "$_\n" } 'cli=claude', 'arg=--continue',
         'env=TEAI_SESSION=claude-abcdefghij', 'env=TEAI_URL=nats://127.0.0.1:1', "env=XDG_RUNTIME_DIR=$adir/run"],
         'teai-agent claude: its arguments as given';
+    is $e, "teai session claude-abcdefghij\n", 'teai-agent claude: no replacing line without an inherited session';
 }
 
 my $session = do {
@@ -255,17 +263,25 @@ my $USAGE = "usage: teai-codex-wake --thread ID [--pid PID]\n";
 {
     unlink $log;
     open my $fh, '>', $exitfile or die; print {$fh} "1\n"; close $fh;
-    my $w = wrapper(env_of(TEAI_SESSION => $session), '--thread', 'T1');
+    my $w = wrapper(env_of(TEAI_SESSION => $session, TEAI_TEST_CODEX_RETRY_AFTER => 1), '--thread', 'T1');
     started($w);
     mail('three');
     my @e = wait_entries(1, 6);
     is scalar(@e), 1, 'failing codex: called';
+    sleep 0.2;
+    unlink $exitfile;
+    @e = wait_entries(2, 8);
+    is scalar(@e), 2, 'one failure then success: the retry delivers the wake';
+    sleep 1.5;
+    pump($w);
+    @e = entries();
+    is scalar(@e), 2, 'one failure then success: retried once, not again';
     mail('four');
-    @e = wait_entries(2, 6);
-    is scalar(@e), 2, 'the next mail calls it again';
+    @e = wait_entries(3, 8);
+    is scalar(@e), 3, 'the next mail calls it again';
     my $until = time + 6;
-    until (($w->{got}{err} =~ tr/\n//) >= 2 || time > $until) { pump($w); sleep 0.05 }
-    is $w->{got}{err}, "teai-codex-wake: codex queue exited 1\n" x 2, 'each failure reported';
+    until (($w->{got}{err} =~ tr/\n//) >= 1 || time > $until) { pump($w); sleep 0.05 }
+    is $w->{got}{err}, "teai-codex-wake: codex queue exited 1\n", 'the first failure reported as now';
     kill 'TERM', $w->{pid};
     my ($c) = finish($w, 4);
     is $c, 0, 'TERM: exit 0';

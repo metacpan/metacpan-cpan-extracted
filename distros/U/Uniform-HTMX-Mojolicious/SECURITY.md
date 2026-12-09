@@ -11,7 +11,7 @@ Version 1.02
 
 If you discover a potential security vulnerability, please report it privately:
 
-* **Email Contact:** Joshua S. Day `<HAX@cpan.org>`
+* **Email Contact:** Joshua S. Day `<haxmeister@hotmail.com>`
 * **GitHub Repository:** [haxmeister/perl-Uniform-HTMX-Mojolicious](https://github.com/haxmeister/perl-Uniform-HTMX-Mojolicious)
 
 Please include:

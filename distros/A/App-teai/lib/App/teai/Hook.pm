@@ -11,7 +11,7 @@ use App::teai::Err ();
 use App::teai::Presence ();
 use App::teai::Wire ();
 
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 
 my $MAX_STDIN = 4 * 1048576;
 my $BOUND = 5;
@@ -245,7 +245,16 @@ sub _wait ($session) {
     my $cfg = eval { App::teai::Config::load() } or return 0;
     my $interval = _knob('TEAI_TEST_WAKE_INTERVAL', $INTERVAL);
     sysopen my $lock, App::teai::Config::runtime_dir() . "/$session.waiter", O_RDWR | O_CREAT, 0600 or return 0;
-    flock $lock, LOCK_EX | LOCK_NB or return 0;
+    unless (flock $lock, LOCK_EX | LOCK_NB) {
+        my $pid;
+        if (sysseek $lock, 0, 0) {
+            my $n = sysread $lock, my $buf, 64;
+            ($pid) = ($buf // '') =~ /\A([1-9]\d*)/ if $n;
+        }
+        print STDERR defined $pid ? "teai: session $session already has a waiter (pid $pid)\n"
+            : "teai: session $session already has a waiter\n";
+        return 0;
+    }
     my $line = "$$ $me\n";
     truncate $lock, 0 or return 0;
     (syswrite($lock, $line) // 0) == length $line or return 0;
@@ -298,7 +307,11 @@ sub watch (%o) {
     );
     my $presence = App::teai::Presence->new(kind => 'wait', session => $session, bus => sub { $w->{bus}->() });
     EV::now_update();
-    my $limit = $o{timeout} ? EV::timer($o{timeout}, 0, sub { POSIX::_exit($told ? 0 : 1) }) : undef;
+    my $limit = $o{timeout} ? EV::timer($o{timeout}, 0, sub {
+        my $bus = $w->{bus}->();
+        $presence->stop if $bus && $bus->nats->is_connected;
+        POSIX::_exit($told ? 0 : 1);
+    }) : undef;
     EV::run(EV::RUN_ONCE) until defined $rc;
     undef $limit;
     $presence->stop;
@@ -423,7 +436,9 @@ waiter; elsewhere it returns 0 at once. See below.
 
 =head2 The waiter
 
-One per session, holding F<SESSION.waiter>; a second returns 0. With
+One per session, holding F<SESSION.waiter>; a second prints
+C<teai: session ID already has a waiter (pid PID)> on stderr and
+returns 0. With
 new mail and no wake in 60 seconds, it waits 2 seconds, asks again
 uncached, prints C<notice> on stderr, moves the cursor and exits 2:
 the only exit 2. Anything else ends with 0 silently. Armed, it keeps
@@ -446,6 +461,7 @@ waiter lock. Keys: C<session>, C<config>, C<timeout>, C<follow>, C<out>
 keeps going. Code 3 for an unwritable notice or refused broker; code 2
 for a removed session. Keeps a C<wait> presence entry. Stop signals
 end it with 0; C<timeout> with 1, or 0 once a notice was written.
+A timeout on a connected wait deletes the entry before exiting.
 
 =item C<probe($bus, $session, $cb, $memo = undef)>
 

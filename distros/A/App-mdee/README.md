@@ -59,7 +59,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 # VERSION
 
-Version 1.36
+Version 1.37
 
 # DESCRIPTION
 
@@ -140,6 +140,7 @@ Others are always processed for structural integrity.
               image_link       (![text](url))
               image_missing    (an image whose file is not found)
               message          (a message from a command, below its part)
+              source_note      (what only the code of a diagram not shown says)
 
 Tables and list item folding are controlled by `--table` and
 `--fold` options, not by `--show`.
@@ -729,6 +730,7 @@ bold text, etc.).
         image_link        Image links [![alt](img)](url)
         image_missing     Images whose file is not found
         message           Messages of the commands run (mmdr), not of the text
+        source_note       Notes in place of the code of a diagram (diagram_source=0)
         link_mark         Link/image brackets (overrides emphasis_mark)
         br_mark           <br> breaking a table cell (overrides emphasis_mark)
         blockquote        Blockquote marker (>)
@@ -1022,6 +1024,7 @@ The diagrams are shown where the other images are (see
 
 ```mermaid
 flowchart LR
+  accTitle: The renderers of Mermaid diagrams
   mdee -->|"found in PATH"| mmdc["mmdc<br>mermaid-cli"]
   mdee -.->|"mermaid_command"| mermaidx["mermaidx<br>PyPI"]
   mdee -->|"only mmdr found"| mmdr["mmdr<br>mermaid-rs-renderer"]
@@ -1129,6 +1132,38 @@ pixels, and the text of a wide one small.  **mmdc** with its own
 `-c` is not given it, and **mmdr** with its own `-c` is not given
 the background.
 
+## Code
+
+With `--config diagram_source=0`, the code of a diagram that is drawn
+is not shown: it is replaced by a note, and the diagram is shown below
+it as before.  The note is a box as wide as the fold width, with the
+type of the diagram on its top, and what only the code says, which is
+not drawn in the image: the caption in the attributes of pandoc
+(`{.mermaid caption="..."}`), and the title and the description of
+Mermaid for accessibility (`accTitle`, `accDescr`).  A diagram
+without them has the type alone, on the top of an empty box, so that
+it is seen where the code was.
+
+    ```mermaid
+    flowchart LR
+      accTitle: The flow
+      A --> B
+    ```
+
+is shown as
+
+    ┌─ mermaid ───────────────────────────────────────────┐
+    │ The flow                                            │
+    └─────────────────────────────────────────────────────┘
+              (the diagram)
+
+The note is in the color of `source_note`, and `--config
+note.source=STYLE` changes its border, a style of **ansicolumn**, or
+`none` for no border.  With **nup**, the note and the diagram are kept
+each in one pane, apart from each other, so that the diagram may go to
+the next pane while the note stays where the code was.  The code of a
+diagram that cannot be drawn is shown all the same.
+
 ## Cache and Errors
 
 The images are kept in `mdee-mermaid-_UID_` of the temporary
@@ -1205,6 +1240,18 @@ is applied in order as a transformation of the default.
     code points and ranges in hexadecimal.  Add more in `config.sh`:
 
         widen_chars+=(3248-324F)   # circled numbers on black squares
+
+- `clean`
+
+    Leave out what is not seen in the document rendered, to see the
+    result clearly: the code of a diagram that is drawn, in place of
+    which a note is shown above the diagram (see ["Code"](#code)), the line of an
+    image that is shown, the Markdown or the HTML tags, in place of which
+    the image is shown, HTML comments that are lines of their own, and
+    front matter.  Sets `diagram_source=0`, `image_source=0` and
+    `omit=comment:front_matter`.  The code of a diagram that cannot be
+    drawn is shown all the same, and so are the line of an image that is
+    not found and a comment with text after it on its line.
 
 - `markcell` (default)
 
@@ -1528,6 +1575,15 @@ through `nup`), the following environment variables affect behavior.
 If you already have these variables set in your environment, **mdee**
 does not override them.
 
+## Settings of nup
+
+**mdee** gives `nup` the options it needs, and the settings of the
+user made for `nup` on the command line are not used: **mdee** clears
+`NUP_OPTS`, and puts `nup` in `GETOPTEX_NO_USER_SETTINGS` so that
+the startup file of `nup` (`~/.config/nup/nuprc`, `nup` 2.0 and
+later) is not read.  Names already in the variable are kept.  The
+layout is set by the options of **mdee** and its `config.sh`.
+
 # SEE ALSO
 
 - [Implementation of em·dee](https://github.com/tecolicom/App-mdee/blob/main/IMPLEMENTATION.md)
@@ -1580,6 +1636,29 @@ does not override them.
 - [Text::ANSI::Image](https://metacpan.org/pod/Text%3A%3AANSI%3A%3AImage)
 
     Draws the images as lines of text by the protocol.
+
+- [glow](https://github.com/charmbracelet/glow)
+
+    Another Markdown reader of the terminal, which also finds the
+    Markdown files of a directory or a Git repository.
+
+- [mdcat](https://github.com/BIRSAx2/mdcat)
+
+    `cat` for Markdown, with images and links in the terminals that can
+    show them.
+
+- [leaf](https://github.com/RivoLink/leaf)
+
+    A full-screen Markdown previewer with a table of contents, search and
+    reload on change.  It draws Mermaid diagrams as text.
+
+- [glowm](https://github.com/atani/glowm)
+
+    Shows Markdown like glow, with Mermaid diagrams as images.
+
+- [mdee in Go](https://github.com/smford/mdee)
+
+    An unrelated viewer of the same name, written in Go.
 
 - [https://github.com/tecolicom/App-mdee](https://github.com/tecolicom/App-mdee)
 

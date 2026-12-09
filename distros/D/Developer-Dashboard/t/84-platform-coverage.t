@@ -315,7 +315,8 @@ like( $@, qr/Unable to find runnable file/, 'unresolvable path error surfaced' )
 # (lines 183-184) and command_argv_for_path's is_windows()-true fallback
 # (line 226's guard / line 227's return) are only reachable when is_windows()
 # answers true - force it with the project's established local $OS_NAME
-# override (see docs/forced-windows-unit-tests.md) rather than annotating
+# override (see the forced-windows unit tests note on the Documentation
+# tab) rather than annotating
 # them uncoverable, since they ARE testable this way.
 # ---------------------------------------------------------------------------
 {
@@ -344,7 +345,8 @@ like( $@, qr/Unable to find runnable file/, 'unresolvable path error surfaced' )
 # the literal written condition (!is_windows() on line 226; is_windows() as
 # the left operand of the && on lines 183/184), not the rewritten display
 # text it prints ("unless is_windows()") - so the forced-Windows block above
-# only closes half of each line's coverage. See docs/forced-windows-unit-tests.md.
+# only closes half of each line's coverage. See the forced-windows unit
+# tests note on the Documentation tab.
 
 # These four assertions pin the is_windows()-false side, so on a real Windows
 # host that side has to be forced the same way the block above forces the

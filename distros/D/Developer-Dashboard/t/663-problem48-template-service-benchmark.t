@@ -6,9 +6,11 @@ use warnings;
 use Capture::Tiny qw(capture);
 use File::Spec;
 use FindBin;
+use lib File::Spec->catdir( $FindBin::Bin, 'lib' );
+use Local::Problem48::TemplateServiceBenchmark ();
 use Test::More;
 
-my $script = File::Spec->catfile( $FindBin::Bin, '..', 'script', 'problem48-template-service-benchmark' );
+my $script = \&Local::Problem48::TemplateServiceBenchmark::run;
 
 my ( $help_out, $help_err, $help_exit ) = _run('--help');
 is( $help_exit, 0, '--help exits successfully' );
@@ -39,7 +41,12 @@ done_testing;
 sub _run {
     my (@arguments) = @_;
     my ( $stdout, $stderr, $exit ) = capture {
-        system $^X, $script, @arguments;
+        my $rc = eval { $script->(@arguments) };
+        if ( !defined $rc ) {
+            print STDERR $@;
+            $rc = 255;
+        }
+        return $rc;
     };
     return ( $stdout, $stderr, $exit );
 }
@@ -83,8 +90,8 @@ workload uses five different bodies.
 
 =head1 EXAMPLES
 
-  perl script/problem48-template-service-benchmark --iterations 500 --runs 21 --workload repeated
-  perl script/problem48-template-service-benchmark --iterations 500 --runs 21 --workload distinct
+  perl Local::Problem48::TemplateServiceBenchmark --iterations 500 --runs 21 --workload repeated
+  perl Local::Problem48::TemplateServiceBenchmark --iterations 500 --runs 21 --workload distinct
   d2 docker compose -p dd-problem48-coverage -f /tmp/d2-problem48-bench.yml -f /tmp/d2-problem48-init.yml run --rm --no-deps bench sh -lc 'cd /checkout && prove -lv t/663-problem48-template-service-benchmark.t'
 
 =cut
