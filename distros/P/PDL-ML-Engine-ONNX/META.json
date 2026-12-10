@@ -27,19 +27,20 @@
       },
       "configure" : {
          "requires" : {
-            "Alien::ONNXRuntime" : "0.011",
+            "Alien::libonnxruntime" : "0.014",
             "ExtUtils::MakeMaker" : "0",
-            "PDL" : "2.080"
+            "PDL" : "2.093"
          }
       },
       "runtime" : {
          "requires" : {
-            "PDL" : "2.080",
+            "PDL" : "2.093",
             "perl" : "5.010"
          }
       },
       "test" : {
          "requires" : {
+            "PDL::ML" : "0.001",
             "Test::More" : "0.88"
          }
       }
@@ -55,6 +56,6 @@
          "web" : "https://github.com/PDLPorters/PDL-ML-Engine-ONNX"
       }
    },
-   "version" : "0.014",
+   "version" : "0.016",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

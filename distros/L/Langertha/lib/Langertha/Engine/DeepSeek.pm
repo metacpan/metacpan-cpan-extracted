@@ -1,6 +1,6 @@
 package Langertha::Engine::DeepSeek;
 # ABSTRACT: DeepSeek API
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Carp qw( croak );
 use Langertha::Reasoning;
@@ -106,22 +106,18 @@ sub reasoning_kwargs_for {
   Langertha::Reasoning->assert_switch_agrees( $reasoning{thinking_enabled}, $reasoning{effort} );
   my $e = $reasoning{effort};
   my $model = $self->can('chat_model') ? ( $self->chat_model // '' ) : '';
-  # The V3.x toggle: `thinking.type` is enabled | disabled, "disabled" uses
-  # non-thinking mode (api-docs.deepseek.com/api/create-chat-completion, read
-  # 2026-11-04, karr k382). Effort none -- and so thinking_enabled => 0 -- turns
-  # it off; it used to send enabled for none as well. A bare
-  # thinking_enabled => 1 is the on-switch.
-  if ( _is_deepseek_v3($model) ) {
-    return ( thinking => { type => $e eq 'none' ? 'disabled' : 'enabled' } )
-      if defined $e;
-    return $reasoning{thinking_enabled} ? ( thinking => { type => 'enabled' } ) : ();
-  }
-  # V4: the flat effort string has no level-free on-switch.
-  unless ( defined $e ) {
-    $self->_warn_thinking_enabled_dropped( $self->reasoning_wire_format )
-      if $reasoning{thinking_enabled};
-    return ();
-  }
+  # `thinking.type` is enabled | disabled, "disabled" uses non-thinking mode
+  # (api-docs.deepseek.com/api/create-chat-completion, read 2026-11-04, karr
+  # k382; the reference lists it for V4 too, karr k386). A bare
+  # thinking_enabled => 1 (no effort) is that on-switch on every model.
+  return $reasoning{thinking_enabled} ? ( thinking => { type => 'enabled' } ) : ()
+    unless defined $e;
+  # The V3.x line takes only the toggle: effort none -- and so
+  # thinking_enabled => 0 -- turns it off, any other level on (it used to send
+  # enabled for none as well).
+  return ( thinking => { type => $e eq 'none' ? 'disabled' : 'enabled' } )
+    if _is_deepseek_v3($model);
+  # V4: the flat effort string; none is the off form.
   return () unless $e eq 'none' || $e eq 'low' || $e eq 'high' || $e eq 'max';
   return ( reasoning_effort => $e );
 }
@@ -154,7 +150,7 @@ Langertha::Engine::DeepSeek - DeepSeek API
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -188,10 +184,12 @@ C<deepseek-flash> and C<deepseek-v4-pro> — accepts C<none>, C<low>, C<high>
 (server default) and C<max>, with B<no per-model difference>; C<none> disables
 thinking. Set it via the C<reasoning_effort> attribute or the per-request
 C<chat_f> control. C<< thinking_enabled =E<gt> 0 >> is effort C<none>; a bare
-C<< thinking_enabled =E<gt> 1 >> is dropped with a carp on V4 (no level-free
-on-switch). The legacy V3.x ids get C<< thinking =E<gt> { type =E<gt> ... } >>
-instead: C<disabled> for C<none> / C<< thinking_enabled =E<gt> 0 >>,
-C<enabled> for any other level or C<< thinking_enabled =E<gt> 1 >>.
+C<< thinking_enabled =E<gt> 1 >> (no effort) is sent as
+C<< thinking =E<gt> { type =E<gt> 'enabled' } >>, the level-free on-switch the
+API reference lists for V4 too. The legacy V3.x ids take only
+C<< thinking =E<gt> { type =E<gt> ... } >>: C<disabled> for C<none> /
+C<< thinking_enabled =E<gt> 0 >>, C<enabled> for any other level or
+C<< thinking_enabled =E<gt> 1 >>.
 
 Get your API key at L<https://platform.deepseek.com/> and set
 C<LANGERTHA_DEEPSEEK_API_KEY> in your environment.

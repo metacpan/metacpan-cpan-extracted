@@ -11,6 +11,7 @@ use Config;
 use Sereal::Decoder;
 use File::Spec;
 use File::Temp              qw(tempdir);
+use Sereal::TestSet         qw(perl_lib_args);
 use Sereal::TestSet::Corpus qw(read_packet);
 
 # A compressed document declares its uncompressed size, and the decoder
@@ -37,6 +38,7 @@ my $child_file = File::Spec->catfile( $child_dir, 'huge-size-child.pl' );
 sub decode_in_child {
     my ( $packet, $opts ) = @_;
     my $code = sprintf( <<'CODE', unpack( "H*", $packet ), $opts || '' );
+open STDOUT, ">", $ARGV[0] or die "open $ARGV[0]: $!";
 use Sereal::Decoder;
 use Config;
 my $packet = pack("H*", "%s");
@@ -49,12 +51,20 @@ CODE
     open my $script, '>', $child_file or die "open $child_file: $!";
     print {$script} $code;
     close $script or die "close $child_file: $!";
-    my $out = '';
-    open my $fh, '-|', $^X, '-Mblib', '-It/lib', $child_file
-        or die "start child: $!";
-    $out .= $_ while <$fh>;
-    close $fh;
-    return ( $? >> 8, $out );
+
+    # The child writes its result to a file: list-form pipe open needs perl
+    # 5.22 on Windows, while list-form system works everywhere.
+    my $out_file = File::Spec->catfile( $child_dir, 'huge-size-child.out' );
+    unlink $out_file;
+    system $^X, perl_lib_args(), '-It/lib', $child_file, $out_file;
+    my $status = $? >> 8;
+    my $out    = '';
+    if ( open my $fh, '<', $out_file ) {
+        local $/;
+        $out = <$fh>;
+        $out = '' unless defined $out;
+    }
+    return ( $status, $out );
 }
 
 foreach my $case (

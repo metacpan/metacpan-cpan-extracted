@@ -1,0 +1,18 @@
+{
+   "anchors" : [
+      {
+         "blob" : "ba21649946156ebd9424de22e57ec17c2800296f",
+         "lines" : [
+            [
+               14,
+               14
+            ]
+         ],
+         "path" : "lib/DBIx/QuickDB/Driver/MySQLCom.pm"
+      }
+   ],
+   "detail" : "Percona passed its variable to this method, which dropped it, so QDB_PERCONA_DBD never took effect. Passing the arguments through ahead of QDB_MYSQLD_DBD fixes it. t/mysql_dbd_driver_order.t checks each driver order with no server needed.",
+   "kind" : "note",
+   "sentence" : "Percona now reads QDB_PERCONA_DBD, then QDB_MYSQLD_DBD, the same shape MariaDB uses with QDB_MARIADB_DBD.",
+   "time" : 1796373347
+}

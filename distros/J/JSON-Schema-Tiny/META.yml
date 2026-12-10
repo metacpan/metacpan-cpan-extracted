@@ -8,7 +8,7 @@ build_requires:
   Test2::V0: '0'
   Test2::Warnings: '0'
   Test::Deep: '0'
-  Test::JSON::Schema::Acceptance: '1.026'
+  Test::JSON::Schema::Acceptance: '1.039'
   perl: '5.020'
 configure_requires:
   Module::Build::Tiny: '0.034'
@@ -36,7 +36,7 @@ no_index:
 provides:
   JSON::Schema::Tiny:
     file: lib/JSON/Schema/Tiny.pm
-    version: '0.037'
+    version: '0.038'
 requires:
   Feature::Compat::Try: '0'
   Math::BigFloat: '0'
@@ -51,7 +51,7 @@ resources:
   bugtracker: https://github.com/karenetheridge/JSON-Schema-Tiny/issues
   homepage: https://github.com/karenetheridge/JSON-Schema-Tiny
   repository: https://github.com/karenetheridge/JSON-Schema-Tiny.git
-version: '0.037'
+version: '0.038'
 x_Dist_Zilla:
   perl:
     version: '5.045005'
@@ -724,7 +724,7 @@ x_Dist_Zilla:
           branch: ~
           changelog: Changes
           signed: 0
-          tag: v0.037
+          tag: v0.038
           tag_format: v%V
           tag_message: v%v%t%n%n%c
         Dist::Zilla::Role::Git::Repo:

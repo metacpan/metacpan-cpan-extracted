@@ -1,0 +1,14 @@
+Revision history for PDL-ML-Engine-TensorRT
+
+0.014  2026-12-09
+        - Bump PDL prerequisite to >= 2.093, add CLONE_SKIP on XS handle, and add PDL::ML to TEST_REQUIRES.
+        - Implement Wave 1 unified runner contract (engine_name, backend_version, available_devices, integer_type, load, device, inputs, outputs, run, predict).
+        - Implement multi-tensor named I/O, TensorRT engine shape/dtype introspection, dynamic input shape resolution, and cudaSetDevice() support in trt_bridge.cc / TensorRT.xs.
+        - Add unified-memory zero-copy (cudaHostRegisterMapped on Jetson/integrated SoCs) plus cached cudaStream_t and device buffers (2.46x speedup on Jetson Thor, 5.92 TFLOP/s sustained FP32).
+        - Restore tensor_names() accessor for backward compatibility.
+
+0.013  2026-12-07
+        - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
+
+0.011    2026-12-01
+        - Initial scaffold.

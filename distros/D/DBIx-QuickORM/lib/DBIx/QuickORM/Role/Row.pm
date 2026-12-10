@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::Row;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 use Carp qw/croak/;
 use Hash::Util::FieldHash qw/fieldhash/;

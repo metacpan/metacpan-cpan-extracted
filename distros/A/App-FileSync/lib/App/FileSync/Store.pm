@@ -30,7 +30,7 @@ use App::FileSync::Lock;
 use App::FileSync::Scan;
 use App::FileSync::Trash;
 
-use version; our $VERSION = version->declare('0.003.1');
+use version; our $VERSION = version->declare('0.004.1');
 
 # A month's journal file name: 2026-11.jsonl.
 Readonly::Scalar my $JOURNAL_NAME => '%Y-%m.jsonl';
@@ -120,7 +120,7 @@ sub new {
 		repo     => $args->{repo},
 		language => $args->{language},
 		config   => $config,
-		ignore   => App::FileSync::Ignore->new(patterns => $config->{ignore}),
+		ignore   => App::FileSync::Ignore->new(patterns => App::FileSync::Config::with_reserved_ignore($config->{ignore})),
 	}, $class;
 }
 

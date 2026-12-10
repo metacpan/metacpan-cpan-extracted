@@ -1,0 +1,398 @@
+[
+   {
+      "first_line" : "sub provider        { croak \"'$_[0]' does not implement provider\" }",
+      "lines" : [
+         [
+            26,
+            26
+         ]
+      ],
+      "name" : "provider"
+   },
+   {
+      "first_line" : "sub verify_provider { croak \"'$_[0]' does not implement verify_provider\" }",
+      "lines" : [
+         [
+            27,
+            27
+         ]
+      ],
+      "name" : "verify_provider"
+   },
+   {
+      "first_line" : "sub _run_as_root { $^O ne 'MSWin32' && $> == 0 }",
+      "lines" : [
+         [
+            33,
+            33
+         ]
+      ],
+      "name" : "_run_as_root"
+   },
+   {
+      "first_line" : "sub dbd_driver_order { shift; grep { $_ } @_, 'DBD::MariaDB', 'DBD::mysql' }",
+      "lines" : [
+         [
+            35,
+            35
+         ]
+      ],
+      "name" : "dbd_driver_order"
+   },
+   {
+      "first_line" : "sub server_bin_list  { qw/mysqld/ }",
+      "lines" : [
+         [
+            39,
+            39
+         ]
+      ],
+      "name" : "server_bin_list"
+   },
+   {
+      "first_line" : "sub client_bin_list  { qw/mysql/ }",
+      "lines" : [
+         [
+            40,
+            40
+         ]
+      ],
+      "name" : "client_bin_list"
+   },
+   {
+      "first_line" : "sub install_bin_list { qw/mysql_install_db/ }",
+      "lines" : [
+         [
+            41,
+            41
+         ]
+      ],
+      "name" : "install_bin_list"
+   },
+   {
+      "first_line" : "sub server_bin       { $_[0]->provider_info->{server_bin}  }",
+      "lines" : [
+         [
+            42,
+            42
+         ]
+      ],
+      "name" : "server_bin"
+   },
+   {
+      "first_line" : "sub client_bin       { $_[0]->provider_info->{client_bin}  }",
+      "lines" : [
+         [
+            43,
+            43
+         ]
+      ],
+      "name" : "client_bin"
+   },
+   {
+      "first_line" : "sub install_bin      { $_[0]->provider_info->{install_bin} }",
+      "lines" : [
+         [
+            44,
+            44
+         ]
+      ],
+      "name" : "install_bin"
+   },
+   {
+      "first_line" : "sub error_log        { \"$_[0]->{+DIR}/error.log\" }",
+      "lines" : [
+         [
+            45,
+            45
+         ]
+      ],
+      "name" : "error_log"
+   },
+   {
+      "first_line" : "sub provider_info {",
+      "lines" : [
+         [
+            48,
+            87
+         ]
+      ],
+      "name" : "provider_info"
+   },
+   {
+      "first_line" : "sub choose {",
+      "lines" : [
+         [
+            89,
+            108
+         ]
+      ],
+      "name" : "choose"
+   },
+   {
+      "first_line" : "sub viable {",
+      "lines" : [
+         [
+            110,
+            125
+         ]
+      ],
+      "name" : "viable"
+   },
+   {
+      "first_line" : "sub new {",
+      "lines" : [
+         [
+            127,
+            141
+         ]
+      ],
+      "name" : "new"
+   },
+   {
+      "first_line" : "sub version_string {",
+      "lines" : [
+         [
+            143,
+            182
+         ]
+      ],
+      "name" : "version_string"
+   },
+   {
+      "doc_lines" : [
+         [
+            521,
+            529
+         ]
+      ],
+      "first_line" : "sub dbd_driver {",
+      "lines" : [
+         [
+            184,
+            202
+         ]
+      ],
+      "name" : "dbd_driver"
+   },
+   {
+      "first_line" : "sub _dbd_driver_error {",
+      "lines" : [
+         [
+            204,
+            214
+         ]
+      ],
+      "name" : "_dbd_driver_error"
+   },
+   {
+      "first_line" : "sub list_env_vars {",
+      "lines" : [
+         [
+            216,
+            231
+         ]
+      ],
+      "name" : "list_env_vars"
+   },
+   {
+      "first_line" : "sub _default_paths {",
+      "lines" : [
+         [
+            233,
+            240
+         ]
+      ],
+      "name" : "_default_paths"
+   },
+   {
+      "first_line" : "sub _default_config {",
+      "lines" : [
+         [
+            242,
+            323
+         ]
+      ],
+      "name" : "_default_config"
+   },
+   {
+      "first_line" : "sub init {",
+      "lines" : [
+         [
+            325,
+            363
+         ]
+      ],
+      "name" : "init"
+   },
+   {
+      "first_line" : "sub clone_data {",
+      "lines" : [
+         [
+            365,
+            379
+         ]
+      ],
+      "name" : "clone_data"
+   },
+   {
+      "first_line" : "sub write_config {",
+      "lines" : [
+         [
+            381,
+            415
+         ]
+      ],
+      "name" : "write_config"
+   },
+   {
+      "first_line" : "sub bootstrap {",
+      "lines" : [
+         [
+            417,
+            433
+         ]
+      ],
+      "name" : "bootstrap"
+   },
+   {
+      "first_line" : "sub load_sql {",
+      "lines" : [
+         [
+            435,
+            450
+         ]
+      ],
+      "name" : "load_sql"
+   },
+   {
+      "first_line" : "sub shell_command {",
+      "lines" : [
+         [
+            452,
+            458
+         ]
+      ],
+      "name" : "shell_command"
+   },
+   {
+      "first_line" : "sub start_command {",
+      "lines" : [
+         [
+            460,
+            465
+         ]
+      ],
+      "name" : "start_command"
+   },
+   {
+      "first_line" : "sub start {",
+      "lines" : [
+         [
+            469,
+            477
+         ]
+      ],
+      "name" : "start"
+   },
+   {
+      "first_line" : "sub connect_string {",
+      "lines" : [
+         [
+            479,
+            488
+         ]
+      ],
+      "name" : "connect_string"
+   },
+   {
+      "doc_lines" : [
+         [
+            495,
+            502
+         ]
+      ],
+      "name" : "NAME"
+   },
+   {
+      "doc_lines" : [
+         [
+            503,
+            512
+         ]
+      ],
+      "name" : "DESCRIPTION"
+   },
+   {
+      "doc_lines" : [
+         [
+            513,
+            516
+         ]
+      ],
+      "name" : "SYNOPSIS"
+   },
+   {
+      "doc_lines" : [
+         [
+            517,
+            520
+         ]
+      ],
+      "name" : "MYSQL SPECIFIC OPTIONS"
+   },
+   {
+      "doc_lines" : [
+         [
+            530,
+            539
+         ]
+      ],
+      "name" : "RUNNING AS ROOT"
+   },
+   {
+      "doc_lines" : [
+         [
+            540,
+            551
+         ]
+      ],
+      "name" : "ENVIRONMENT VARIABLES"
+   },
+   {
+      "doc_lines" : [
+         [
+            552,
+            556
+         ]
+      ],
+      "name" : "SOURCE"
+   },
+   {
+      "doc_lines" : [
+         [
+            557,
+            564
+         ]
+      ],
+      "name" : "MAINTAINERS"
+   },
+   {
+      "doc_lines" : [
+         [
+            565,
+            572
+         ]
+      ],
+      "name" : "AUTHORS"
+   },
+   {
+      "doc_lines" : [
+         [
+            573,
+            582
+         ]
+      ],
+      "name" : "COPYRIGHT"
+   }
+]

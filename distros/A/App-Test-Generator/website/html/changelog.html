@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Changes — App::Test::Generator</title>
-<meta name="description" content="Release history for App::Test::Generator 0.53: bounds and patterns taken from a routine&#39;s body only when it enforces them, &quot;at least one&quot; read as a required non-empty list, and a Solaris-safe file descriptor check; and 0.52: a sample_max key for expensive bounds, positional-plus-named call shapes, class-method invocants and much fuller POD reading.">
+<meta name="description" content="Release history for App::Test::Generator 0.54: a per-mutant timeout for test-generator-mutate, a fix for the perl 5.44.0 abort, and an IPC::System::Simple runtime prerequisite; and 0.53: bounds and patterns taken from a routine&#39;s body only when it enforces them, &quot;at least one&quot; read as a required non-empty list, and a Solaris-safe file descriptor check.">
 <link rel="canonical" href="changelog.html">
 <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12161b" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="App::Test::Generator">
 <meta property="og:title" content="Changes — App::Test::Generator">
-<meta property="og:description" content="What changed in 0.53 and 0.52, and where to find the rest.">
+<meta property="og:description" content="What changed in 0.54 and 0.53, and where to find the rest.">
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="../css/site.css">
 </head>
@@ -47,7 +47,51 @@
 		distribution's <code>Changes</code> file is the authoritative record.
 	</p>
 
-	<h2 id="v0-53">0.53 — unreleased</h2>
+	<h2 id="v0-54">0.54 — 9 December 2026</h2>
+	<p>
+		Mutation testing no longer hangs on a mutant that loops forever, and
+		the test suite runs cleanly on perl 5.44.0 and from a
+		<code>--notest</code> install.
+	</p>
+
+	<h3>Enhancements</h3>
+	<ul>
+		<li><strong>A per-mutant timeout.</strong>
+		<code>test-generator-mutate --timeout N</code> stops a mutant's
+		<code>prove</code> run, with every test script it started, once it
+		takes longer than <code>N</code> seconds, and counts the mutant as
+		killed: a hang is a change in behaviour the tests caught. Without the
+		option the limit is ten times the baseline run, never less than 60
+		seconds; <code>--timeout 0</code> turns it off. The summary prints
+		<code>Timed out: N</code>, the JSON marks those mutants
+		<code>timed_out</code>, and the dashboard shows the count.</li>
+		<li><strong>Generated tests use <code>Test::Most</code>.</strong> The
+		<code>--replay-corpus</code> harness and the mutant test stubs no
+		longer load <code>Test::More</code>.</li>
+	</ul>
+
+	<h3>Bug fixes</h3>
+	<ul>
+		<li><strong>Perl 5.44.0.</strong> On perl 5.43.8 to 5.45.4, two test
+		files aborted with signal 6 after every test had passed.
+		<code>SchemaExtractor</code> handed a <code>substr()</code> lvalue to
+		<code>Text::Balanced</code>, which trips the core bug
+		<a href="https://github.com/Perl/perl5/issues/24933">perl5#24933</a>;
+		it now passes a copy.</li>
+		<li><strong><code>IPC::System::Simple</code> is a runtime
+		prerequisite.</strong> <code>use autodie qw(:all)</code> needs it to
+		load, so an install without tests gave modules that could not be
+		loaded.</li>
+		<li><strong><code>deploy-workflows</code></strong> installs the current
+		<code>dashboard.yml</code> and <code>mutate.yml</code> again (newer
+		<code>actions-setup-perl</code>, write permission on the job only), and
+		a test now fails when the embedded copies drift.</li>
+		<li><strong><code>test-generator-index</code></strong> does not retry
+		a CPAN Testers request for a distribution that is not on CPAN, which
+		cost 46 seconds of backoff.</li>
+	</ul>
+
+	<h2 id="v0-53">0.53 — 7 December 2026</h2>
 	<p>
 		A bug-fix release, again driven by fuzzing real distributions: bounds
 		and patterns are taken from a routine's body only when the routine
@@ -91,97 +135,6 @@
 		<code>UPDATE_GOLDEN=1</code> moves the goldens forward.</li>
 	</ul>
 
-	<h2 id="v0-52">0.52 — 22 November 2026</h2>
-	<p>
-		Almost every change in this release came from fuzzing real
-		distributions with <code>t/all-fuzz.t</code>: schemas that read the
-		documentation more fully, types that are no longer guessed from
-		incidental syntax, and harnesses that expect only what a routine
-		actually promises.
-	</p>
-
-	<h3>Enhancements</h3>
-	<ul>
-		<li><strong>A <code>sample_max</code> schema key.</strong> When a
-		documented range is far wider than its default
-		(<code>10_000 to 100_000_000 (default 200_000)</code>), the default is
-		recorded as <code>sample_max</code>: valid values are generated only up
-		to it, while <code>max</code> stays the bound a value is checked
-		against. A work factor such as a PBKDF2 round count is fuzzed at its
-		default instead of at a value that takes minutes per call. The harness,
-		<code>CoverageGuidedFuzzer</code> and <code>BenchmarkGenerator</code>
-		all honour it; an ordinary bounded option such as a port is still
-		generated across its whole range.</li>
-		<li><strong>Positional arguments followed by named options.</strong> A
-		routine declared as <code>my ($password, %opts) = @_</code> is called in
-		that shape: the leading arguments keep their <code>position</code>, the
-		rest are marked <code>named: 1</code> and passed after them.</li>
-		<li><strong>Class methods.</strong> An Input section that documents a
-		<code>$class</code> invocant sets the new <code>invocant: class</code>
-		key, and the harness calls <code>Module-&gt;routine(...)</code> instead
-		of shifting every argument by one.</li>
-		<li><strong>More classes can be built.</strong> A constructor that takes
-		a directory is given a temporary one, and a constructor that takes a
-		documented list of objects is given a stand-in built from the POD, so
-		their instance methods are fuzzed rather than skipped.</li>
-		<li><strong>Byte strings.</strong> A parameter documented as a file's
-		contents gets the new <code>bytes</code> semantic and is fuzzed with
-		octets rather than text.</li>
-		<li><strong><code>bin/run-all-fuzz</code></strong> runs every
-		<code>t/all-fuzz.t</code> in the surrounding workspace against the
-		working tree and keeps the logs of any suite that fails.</li>
-	</ul>
-
-	<h3>Bug fixes</h3>
-	<ul>
-		<li><strong>More of the POD is read.</strong> Input sections written as
-		a table (<code>name : type</code>, <code>$name SCALAR</code>,
-		<code>\@list =&gt; ...</code>), as the Perl hash they describe, with
-		several parameters on one row, or with quoted types are all
-		understood, as is POD that sits in a later block headed with the
-		routine's name. Ranges written with words or <code>..</code>, "one or
-		more", "a readable file", "an existing directory" and documented
-		element shapes ("arrayref of {col, op, val} hashrefs") become
-		constraints. Output shapes such as "Always an arrayref of hashrefs" are
-		read as the container.</li>
-		<li><strong>Types are not guessed from incidental syntax.</strong> A
-		<code>/</code> or <code>%</code> in a regex, a hyphen in a string, a
-		<code>sprintf</code> format, <code>//</code>, <code>-&gt;</code> and
-		<code>-e</code> are no longer read as arithmetic, and an operator in the
-		body no longer overrides a documented type. <code>return \%hash</code>
-		is a hashref, a return of <code>sprintf</code> or <code>join</code> is a
-		string, <code>localtime</code> is a nine-element list, and a guarded
-		<code>return undef</code> is the error return rather than the success
-		type. An argument the body only calls methods on is an object.</li>
-		<li><strong>Patterns.</strong> A regex held in a variable, or built from
-		the routine's own lexicals, is no longer emitted as a
-		<code>matches</code> constraint (the harness did not compile). Every
-		pattern a parameter is accepted by is joined into one domain, and only a
-		regex that spells out a date is taken for ISO 8601.</li>
-		<li><strong>The harness expects only what is promised.</strong> A
-		wrong-typed number must die only when the routine's own validator checks
-		it. A routine that reports bad input by returning undef passes a
-		must-die case; a blessed exception counts as an error; a documented
-		boolean is a truth value, not literally 0 or 1; an environment variable
-		set to undef is unset; and an argument the routine refuses when empty
-		gets an expect-to-die empty-string case. Semantic cases were all being
-		generated as though every semantic type were a Unix timestamp.</li>
-		<li><strong>Untestable routines are skipped as a family.</strong> A
-		constructor that needs an object it calls methods on, a live database
-		server, or a hashref of a specific documented shape is reported as
-		skipped, and its instance methods with it. A constructor that stores one
-		field is no longer mistaken for an accessor.</li>
-		<li><strong>File descriptors.</strong> The leak check is turned off only
-		for a call documented to hold a database handle on purpose, not for any
-		routine that mentions the cache.</li>
-		<li><strong>Comments are not code.</strong> A signature-like example in a
-		comment (<code># my ($password, %opts) = @_;</code>) is no longer read as
-		the routine's parameters.</li>
-		<li><strong><code>BenchmarkGenerator</code></strong> passes a parameter
-		with no position as a <code>name =&gt; value</code> pair after the
-		positional ones, instead of dropping it.</li>
-	</ul>
-
 	<h2 id="earlier">Earlier releases</h2>
 	<div class="table-wrap">
 		<table>
@@ -189,6 +142,7 @@
 				<tr><th>Version</th><th>Date</th><th>Highlights</th></tr>
 			</thead>
 			<tbody>
+				<tr><td>0.52</td><td>22 November 2026</td><td>A <code>sample_max</code> key for expensive bounds, positional-plus-named call shapes, class-method invocants, much fuller POD reading, and harnesses that expect only what a routine promises.</td></tr>
 				<tr><td>0.51</td><td>18 November 2026</td><td>Mutants are compile-checked against the project&#39;s own <code>lib/</code>, and mutants that do not compile are counted and shown on the dashboard instead of silently scoring 100%.</td></tr>
 				<tr><td>0.50</td><td>17 November 2026</td><td>Files with a helper package are extracted (schemas marked <code>skip</code>); constructors that need live objects are skipped; <code>required =&gt; 1</code> in a formal Input spec is honoured.</td></tr>
 				<tr><td>0.49</td><td>16 November 2026</td><td>Surviving mutants feed harness generation, documented constraints are checked against behaviour, element schemas, per-transform input fields, deterministic bounded regex generation, the <code>existing_file</code> semantic.</td></tr>
@@ -217,7 +171,7 @@
 <pre><code>cpanm App::Test::Generator
 </code></pre>
 	<p>
-		Schemas are compatible across releases: a schema that works with 0.53 has
+		Schemas are compatible across releases: a schema that works with 0.54 has
 		worked since the transform syntax settled. Generated harnesses are
 		regenerated by tooling, so a stale one is replaced rather than migrated.
 		If you keep generated <code>.t</code> files in version control, regenerate
@@ -234,7 +188,7 @@
 
 <footer class="site-footer">
 	<div class="wrap">
-		<p>App::Test::Generator 0.53 — Copyright 2025&ndash;2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
+		<p>App::Test::Generator 0.54 — Copyright 2025&ndash;2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
 		<p>
 			<a href="https://metacpan.org/dist/App-Test-Generator">MetaCPAN</a> ·
 			<a href="https://github.com/nigelhorne/App-Test-Generator">Source</a> ·

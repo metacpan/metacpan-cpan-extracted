@@ -34,6 +34,7 @@ subtest defaults => sub {
     is([map { $D->$_ } qw/supports_savepoints supports_returning_insert supports_returning_update supports_returning_delete/], [1, 1, 1, 1],                                     "Savepoints and RETURNING everywhere");
     is($D->supports_second_connection(undef),                                                                                  1,                                                "A second connection reaches the same data by default");
     is($D->bind_limit,                                                                                                         999,                                              "The lowest bind limit");
+    is($D->byte_limit,                                                                                                         undef,                                            "No byte limit");
     is([$D->datetime_format],                                                                                                  ['DateTime::Format::Pg', 'DateTime::Format::Pg'], "DateTime::Format::Pg parses and formats dates by default");
 };
 
@@ -65,7 +66,8 @@ subtest version_number => sub {
     is($D->_version_number(undef),     undef, "and so does no string");
 
     my $dbh = mock {} => (add => [selectrow_array => sub { '8.4.2' }]);
-    is($D->_server_version($dbh), 8_004_002, "The default reads SELECT version()");
+    is($D->_server_version($dbh), 8_004_002,                     "The default reads SELECT version()");
+    is({$D->_server_facts($dbh)}, {server_version => 8_004_002}, "and the facts new() takes hold only the version");
 
     my $garbled = mock {Driver => {Name => 'SQLite'}} => (add => [selectrow_array => sub { 'garbled' }]);
     my $dialect = $D->for_dbh($garbled);
@@ -89,6 +91,11 @@ subtest scan_cache_key => sub {
     is($D->scan_cache_key($dbh, 'public'), join("\0" => 'Pg', 'dbname=app;host=db1', 'alice', 'public'), "The key joins the driver, the DSN, the user name, and the namespace");
     isnt($D->scan_cache_key($dbh, 'app'), $D->scan_cache_key($dbh, 'public'), "so another namespace gives another key");
     is($D->scan_cache_key({Driver => {Name => 'Pg'}}, undef), join("\0" => 'Pg', '', '', ''), "A missing part is empty");
+
+    my $conn = mock { %$dbh } => (add => [selectrow_array => sub { 'public' }]);
+    is([$D->_namespace_and_scan_key($conn)], ['public', $D->scan_cache_key($dbh, 'public')], "Connecting gets the namespace and its key");
+    $conn = mock { %$dbh } => (add => [selectrow_array => sub { undef }]);
+    is([$D->_namespace_and_scan_key($conn)], [undef, undef], "and no key without a namespace");
 };
 
 subtest binds => sub {

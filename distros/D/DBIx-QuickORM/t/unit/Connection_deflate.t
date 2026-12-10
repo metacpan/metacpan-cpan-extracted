@@ -157,6 +157,66 @@ subtest format_where_and_raw => sub {
     is($lower->find(tokens => uc($U), cache => 0), undef, "The field's own format wins over type_options', whatever case the key is given in");
 };
 
+# Test origin: AI
+subtest qorm_deflate => sub {
+
+    package My::Test::SelfDeflating {
+        our @CALLS;
+        sub new          { my ($class, $v)      = @_; bless {v => $v}, $class }
+        sub qorm_deflate { my ($self,  %params) = @_; push @CALLS => \%params; $self->{v} }
+    }
+    my $S   = 'My::Test::SelfDeflating';
+    my $orm = orm();
+    my $U   = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
+    $orm->connection->dbh->do("CREATE TABLE ids (id INTEGER PRIMARY KEY, bin BINARY(16), txt CHAR(36), flag INTEGER)");
+    $orm = DBIx::QuickORM->new(dbh => $orm->connection->dbh, row_class => undef, rescan => 1, types => {things => {tags => $BOX}, ids => {bin => 'UUID', txt => 'UUID', flag => 'Boolean'}});
+    my $conn = $orm->connection;
+
+    @My::Test::SelfDeflating::CALLS = ();
+    $orm->insert(things => {id => $S->new(1), tags => $S->new('t'), plain => $S->new('p')});
+    is([stored($orm, 'SELECT id, tags, plain FROM things')], [1, 't', 'p'], "An insert calls qorm_deflate(), on typed and untyped fields, and the type does not deflate the result");
+    my ($call) = grep { $_->{field}->{name} eq 'tags' } @My::Test::SelfDeflating::CALLS;
+    ref_is($call->{field},      $orm->db_map->field(things => 'tags'), "It gets the field record");
+    ref_is($call->{connection}, $conn,                                 "and the Connection");
+
+    $orm->insert(things => {id => 2, plain => $S->new('q')}, raw => 1);
+    is(stored($orm, 'SELECT plain FROM things WHERE id = 2'), 'q', "under raw => 1 too");
+    $orm->insert(things => {id => 3, plain => inflated($S->new('r'))}, raw => 1);
+    is(stored($orm, 'SELECT plain FROM things WHERE id = 3'), 'r', "and inside inflated()");
+
+    $orm->update_row(things => {id => 1}, {plain => $S->new('u')}, enforce_canon => 0);
+    is(stored($orm, 'SELECT plain FROM things WHERE id = 1'), 'u', "An update calls it");
+
+    my $h = $orm->handle('things');
+    is($h->where({plain => $S->new('u')})->count, 1, "A where() value calls it on an untyped field");
+    is($h->where({tags  => $S->new('t')})->count, 1, "and on a typed one whose type does not deflate query values");
+
+    @My::Test::SelfDeflating::CALLS = ();
+    is($h->where(sql('plain = ?', $S->new('u')))->count,                             1,                                                  "An sql() bind calls it");
+    is(\@My::Test::SelfDeflating::CALLS,                                             [{field => undef, connection => exact_ref($conn)}], "with an undef field");
+    is($orm->handle(\['SELECT * FROM things WHERE plain = ?', $S->new('u')])->count, 1,                                                  "So does a bind of an SQL handle");
+
+    $orm->insert(things => {id => 6, plain => sql('upper(?)', $S->new('s'))});
+    is(stored($orm, 'SELECT plain FROM things WHERE id = 6'), 'S', "An sql() bind in an insert value calls it");
+    $orm->update_row(things => {id => 6}, {plain => sql('lower(?)', $S->new('V'))}, enforce_canon => 0);
+    is(stored($orm, 'SELECT plain FROM things WHERE id = 6'), 'v', "and in an update_row() value");
+    $orm->insert_many(things => [{id => 7, plain => sql('?', $S->new('m'))}, {id => 8, plain => 'n'}], count => 1);
+    is(stored($orm, 'SELECT plain FROM things WHERE id = 7'), 'm', "and in insert_many()");
+
+    $orm->insert(ids => {id => 1, bin => $S->new(pack('H*', $U =~ s/-//gr)), txt => $S->new($U)});
+    is($orm->handle('ids')->where({bin => $U, txt => $U})->count, 1, "On a typed field the result goes as it is when validate_raw() accepts it");
+    like(
+        dies { $orm->insert(ids => {id => 2, bin => $S->new($U)}) },
+        qr/^The value from My::Test::SelfDeflating->qorm_deflate\(\) does not fit the field 'bin' of 'ids' \(BINARY\(16\)\)/,
+        "and croaks when it does not",
+    );
+    like(dies { $orm->insert(ids => {id => 2, txt => $S->new(uc $U)}) },    qr/does not fit the field 'txt' of 'ids'/, "such as an upper-case text UUID");
+    like(dies { $orm->handle('ids')->where({txt => $S->new('x')})->count }, qr/does not fit the field 'txt'/,          "in a where() too");
+    ok(lives { $orm->insert(ids => {id => 2, txt => $S->new(undef)}) }, "undef is not checked") or note $@;
+    like(dies { $orm->insert(ids => {id => 3, flag => $S->new('')}) }, qr/does not fit the field 'flag' of 'ids'/, "a Boolean field takes only 1 or 0, so an empty string croaks");
+
+};
+
 subtest type_loading => sub {
     my $dbh = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
     $dbh->do("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)");

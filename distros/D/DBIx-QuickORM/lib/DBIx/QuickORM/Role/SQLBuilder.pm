@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::SQLBuilder;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 use Role::Tiny;
 
@@ -129,6 +129,8 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>.
 
 =item * where_builders => \@builders - Optional: The where builders to render C<where> through.
 
+=item * arrays_as => $as - Optional: C<'in'> or C<'or'>, passed on to the where builders, and used for C<having>.
+
 =item * group_by => \@fields - Optional: Field names.
 
 =item * having => $having - Optional: A condition in the C<where> syntax.
@@ -158,6 +160,7 @@ A handle asks for a select like this:
         fields         => ['name', 'id'],    # the handle adds the primary key
         where          => {name => 'Bob'},
         where_builders => $orm->where_builders,
+        arrays_as      => $orm->arrays_as,
         order_by       => 'name',
         limit          => 10,
     );
@@ -200,6 +203,8 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>.
 
 =item * where_builders => \@builders - Optional: The where builders to render C<where> through.
 
+=item * arrays_as => $as - Optional: C<'in'> or C<'or'>, passed on to the where builders.
+
 =back
 
     my $n = $orm->handle('users')->where({name => 'Bob'})->count;
@@ -210,6 +215,7 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>.
         $orm->connection->dialect,
         where          => {name => 'Bob'},
         where_builders => $orm->where_builders,
+        arrays_as      => $orm->arrays_as,
     );
 
 =item ($sql, \@binds) = $builder->update($source, $dialect, \%values, where => $where, where_builders => \@builders)
@@ -240,6 +246,8 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>.
 
 =item * where_builders => \@builders - Optional: The where builders to render C<where> through.
 
+=item * arrays_as => $as - Optional: C<'in'> or C<'or'>, passed on to the where builders.
+
 =back
 
     use DBIx::QuickORM::Value qw/sql/;
@@ -254,6 +262,7 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>.
         {views => sql('views + ?', 1)},
         where          => {id => 7},
         where_builders => $orm->where_builders,
+        arrays_as      => $orm->arrays_as,
     );
 
 B<NOTES:>
@@ -294,6 +303,8 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>.
 
 =item * where_builders => \@builders - Optional: The where builders to render C<where> through.
 
+=item * arrays_as => $as - Optional: C<'in'> or C<'or'>, passed on to the where builders.
+
 =back
 
     $orm->handle('posts')->where({views => 0})->delete;
@@ -304,6 +315,7 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>.
         $orm->connection->dialect,
         where          => {views => 0},
         where_builders => $orm->where_builders,
+        arrays_as      => $orm->arrays_as,
     );
 
 =item $where = $builder->combine_where(op => $op, left => $left, right => $right)

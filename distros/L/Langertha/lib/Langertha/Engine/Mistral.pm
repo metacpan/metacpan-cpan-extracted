@@ -1,10 +1,9 @@
 package Langertha::Engine::Mistral;
 # ABSTRACT: Mistral API
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Carp qw( croak );
 use File::ShareDir::ProjectDistDir qw( :all );
-use Module::Runtime qw( use_module );
 
 extends 'Langertha::Engine::OpenAIBase';
 
@@ -28,9 +27,7 @@ sub _build_api_key {
 
 sub openapi_file { yaml => dist_file('Langertha','mistral.yaml') };
 
-sub _build_openapi_operations {
-  return use_module('Langertha::Spec::Mistral')->data;
-}
+sub openapi_spec_class { 'Langertha::Spec::Mistral' }
 
 sub default_model { 'mistral-small-latest' }
 
@@ -120,7 +117,7 @@ Langertha::Engine::Mistral - Mistral API
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

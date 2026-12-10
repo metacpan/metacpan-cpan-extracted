@@ -143,3 +143,37 @@ tag; the probe now drops a builder-made tag (`_reset_derived_tool_wire_format`, 
 to the constructor is kept: a `trigger`, which fires for constructor values and never for the
 builder, records it in `_tool_wire_format_given`. A model-aware tag builder (k238 step c) is not
 part of this change. Pinned in `t/66_hermes_tag_override.t` and `t/96_manifest_builder.t`.
+
+## Update (k393 — the Anthropic envelope routes tool_choice through the same gate)
+
+The k239 rule listed `OpenAICompatible`, `ResponsesCompatible`, Ollama native and LM Studio
+native; `AnthropicCompatible` did not call `Role::Chat::_gate_tool_choice`. Its
+`_normalize_tool_params` only serialized a readable choice with `ToolChoice->to($fmt)`. So
+clearing `tool_choice_named` / `tool_choice_any` in `model_capability_corrections` (ADR 0019)
+changed only what `supports()` reports and how `chat_f` rewrites (ADR 0005): a forced `any`,
+which has no rewrite, and a named choice `chat_f` could not reroute still reached the wire and got
+a provider 400. That was true for `claude-fable-5-1` / `claude-mythos-5-1` since k133, and k393
+adds the same rows for `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-fable-5-2` and
+`claude-mythos-5-2`.
+
+`_normalize_tool_params` now calls the gate and serializes what it returns. Both
+`chat_request` and `chat_stream_request` go through it, so streaming is gated too. This is the
+k239 principle applied to the last envelope that lacked it: the claimed capability decides
+emission, with no per-envelope exception.
+
+Consequences:
+
+- On the models above, a forced choice is dropped with a carp instead of producing a provider
+  400. This is a visible behavior change for the already-released `claude-fable-5-1` /
+  `claude-mythos-5-1`: the call now succeeds, and the model decides whether to call a tool.
+- Engines and models that claim all four `tool_choice_*` kinds see no wire change. That covers
+  every other Anthropic-wire engine, the `/anthropic` shims included: their synthesized
+  structured-output tool and forced choice pass the gate unchanged. An unreadable value still
+  passes through where a `tool_choice_*` kind is claimed, and `undef` behaves as before.
+- The ADR 0005 rewrite order is unchanged: `chat_f` rewrites first, and the gate only sees what
+  is left.
+- `chat_with_tools_f` sends no `tool_choice`, so it is not affected.
+
+The provider facts are documentation-derived (Anthropic docs read 2026-12-09 via
+`langertha-llm-advisor`) and have not been verified live. Pinned in `t/79_anthropic_wire_drift.t`
+(k393 block, including a mocked `chat_f`).

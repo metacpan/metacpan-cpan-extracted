@@ -19,6 +19,15 @@ srl_skip_varint(pTHX_ srl_reader_buffer_t *buf)
     if (expect_false( SRL_RDR_DONE(buf) ))
         SRL_RDR_ERROR(buf, "end of packet reached before varint parsed");
 
+    if (expect_false( !max_varint_len ))
+        SRL_RDR_ERROR(buf, "varint too long");
+
+    /* The final byte of a maximum-length ULEB128 carries only the bits
+     * remaining in UV. Reject values that would overflow when shifted. */
+    if (expect_false( max_varint_len == 1
+            && (sizeof(UV) == sizeof(U32) ? *buf->pos > 0x0F : *buf->pos > 0x01) ))
+        SRL_RDR_ERROR(buf, "varint too big");
+
     buf->pos++;
 }
 
@@ -34,7 +43,7 @@ srl_varint_length(pTHX_ UV value)
     return ++length;
 }
 
-SRL_STATIC_INLINE UV
+static SRL_NOINLINE SRL_UNUSED UV
 srl_read_varint_uv_safe(pTHX_ srl_reader_buffer_t *buf)
 {
     UV uv= 0;
@@ -48,7 +57,12 @@ srl_read_varint_uv_safe(pTHX_ srl_reader_buffer_t *buf)
     }
 
     if (expect_true( SRL_RDR_NOT_DONE(buf) )) {
-        uv |= ((UV)*buf->pos++ << lshift);
+        const U8 terminal = *buf->pos;
+        if (expect_false( lshift >= (sizeof(UV) * 8)
+                || (UV)terminal > (UV_MAX >> lshift) ))
+            SRL_RDR_ERROR(buf, "varint too big");
+        uv |= ((UV)terminal << lshift);
+        buf->pos++;
     } else {
         SRL_RDR_ERROR(buf, "end of packet reached before varint parsed");
     }
@@ -84,7 +98,12 @@ srl_read_varint_uv_safe(pTHX_ srl_reader_buffer_t *buf)
                                                                             \
     b = *(ptr++); part2  = b      ; if (!(b & 0x80)) break;                 \
     part2 -= 0x80;                                                          \
-    b = *(ptr++); part2 += b <<  7; if (!(b & 0x80)) break;                 \
+    b = *(ptr++); part2 += b <<  7;                                        \
+    if (!(b & 0x80)) {                                                     \
+        if (expect_false( b > 1 ))                                         \
+            SRL_RDR_ERROR(buf, "varint too big");                         \
+        break;                                                             \
+    }                                                                      \
     /* "part2 -= 0x80 << 7" is irrelevant because (0x80 << 7) << 56 is 0. */\
                                                                             \
     /* We have overrun the maximum size of a varint (10 bytes).  The data   \
@@ -112,7 +131,14 @@ srl_read_varint_uv_nocheck(pTHX_ srl_reader_buffer_t *buf)
             SRL_RDR_ERROR(buf, "varint too big");
     }
 
-    uv |= ((UV)(*buf->pos++) << lshift);
+    {
+        const U8 terminal = *buf->pos;
+        if (expect_false( lshift >= (sizeof(UV) * 8)
+                || (UV)terminal > (UV_MAX >> lshift) ))
+            SRL_RDR_ERROR(buf, "varint too big");
+        uv |= ((UV)terminal << lshift);
+        buf->pos++;
+    }
     return uv;
 }
 
@@ -141,6 +167,7 @@ srl_read_varint_u32_nocheck(pTHX_ srl_reader_buffer_t *buf)
     return part0;
 }
 
+#if UVSIZE > 4
 SRL_STATIC_INLINE UV
 srl_read_varint_u64_nocheck(pTHX_ srl_reader_buffer_t *buf)
 {
@@ -153,43 +180,72 @@ srl_read_varint_u64_nocheck(pTHX_ srl_reader_buffer_t *buf)
 
     return uv;
 }
+#endif
 
-SRL_STATIC_INLINE UV
-srl_read_varint_uv(pTHX_ srl_reader_buffer_t *buf)
+static SRL_NOINLINE SRL_UNUSED UV
+srl_read_varint_uv_multibyte(pTHX_ srl_reader_buffer_t *buf)
 {
-    /* TODO check expect_true log */
-    /* So. This is a bit of a funky piece of logic. Essentially,
-     * we can use the unrolled-loop version of varint decoding
-     * IFF there's certainly enough space in the input buffer
-     * even for the longest possible varint (11 chars, but see
-     * definition of SRL_MAX_VARINT_LENGTH) OR if we know that the
-     * unrolled logic will terminate with an error in case it
-     * reaches the end of the buffer. The latter condition
-     * is true if the varint continuation bit (high bit of the byte)
-     * is not set on the last byte in the buffer (because then the
-     * unrolled logic is guaranteed to terminate before over-reading
-     * past the end of the buffer. */
-    if (expect_true( buf->end - buf->pos >= SRL_MAX_VARINT_LENGTH )
-                     || !(*(buf->end - 1) & 0x80))
-    {
-        if (sizeof(UV) == sizeof(U32)) {
-            return srl_read_varint_u32_nocheck(aTHX_ buf);
-        } else {
-            return srl_read_varint_u64_nocheck(aTHX_ buf);
-        }
+    /* We can use the unrolled-loop version of varint decoding
+     * IFF there is certainly enough space in the input buffer
+     * even for the longest possible varint (11 bytes, see
+     * SRL_MAX_VARINT_LENGTH). Otherwise, use the safe byte-by-byte
+     * reader which bounds-checks each byte against buf->end. */
+    if (expect_true( buf->end - buf->pos >= SRL_MAX_VARINT_LENGTH )) {
+#if UVSIZE > 4
+        return srl_read_varint_u64_nocheck(aTHX_ buf);
+#else
+        return srl_read_varint_u32_nocheck(aTHX_ buf);
+#endif
     } else {
         return srl_read_varint_uv_safe(aTHX_ buf);
     }
 }
 
 SRL_STATIC_INLINE UV
+srl_read_varint_uv(pTHX_ srl_reader_buffer_t *buf)
+{
+    const U8 *pos = buf->pos;
+    if (expect_true(pos < buf->end)) {
+        const UV b0 = *pos;
+        if (expect_true(!(b0 & 0x80))) {
+            buf->pos = pos + 1;
+            return b0;
+        }
+        if (expect_true(pos + 1 < buf->end)) {
+            const UV b1 = pos[1];
+            if (expect_true(!(b1 & 0x80))) {
+                buf->pos = pos + 2;
+                return (b0 & 0x7f) | (b1 << 7);
+            }
+        }
+    }
+    return srl_read_varint_uv_multibyte(aTHX_ buf);
+}
+
+/* buf->pos must be just past the tag (COPY, REFP, ALIAS, OBJECTV) whose
+ * offset is read, so that the tag is at buf->pos - 1 */
+SRL_STATIC_INLINE UV
 srl_read_varint_uv_offset(pTHX_ srl_reader_buffer_t *buf, const char * const errstr)
 {
+    const UV tag_ofs= (UV)(buf->pos - 1 - buf->body_pos);
     const UV offset= srl_read_varint_uv(aTHX_ buf);
-    /* A "copy" reference can only refer to things that precede it
-     * in the same body. This check asserts that it at least does not
-     * refer to anything that is yet to be decoded. */
-    if (expect_false( buf->body_pos + offset >= buf->pos )) {
+    /* V2+ body offsets are one-based: zero points immediately before the
+     * body, into uninitialized header space after decompression. In V1,
+     * zero points at the document's magic, which is not a value either. */
+    if (expect_false(offset == 0))
+        SRL_RDR_ERRORf1(buf,
+            "Corrupted packet%s. Offset 0 does not point into the document body",
+            errstr);
+    /* In V1 the offsets of the header bytes are nonzero too; after
+     * decompression the header bytes were never even written. */
+    if (expect_false(offset < (UV)(buf->body_start - buf->body_pos)))
+        SRL_RDR_ERRORf1(buf, "Back-reference offset points before the document body%s", errstr);
+    /* A "copy" reference can only refer to things that precede its tag
+     * in the same body; an offset pointing at the tag itself would make
+     * readers that follow it loop forever. Compare the offset to the tag's
+     * offset instead of adding an uncontrolled UV to body_pos as
+     * that pointer addition can wrap below body_pos for a large offset. */
+    if (expect_false( offset >= tag_ofs )) {
         SRL_RDR_ERRORf4(buf, "Corrupted packet%s. Offset %"UVuf" points past current position %"UVuf" in packet with length of %"UVuf" bytes long",
                          errstr, offset, (UV)SRL_RDR_POS_OFS(buf), (UV)SRL_RDR_SIZE(buf));
     }

@@ -1,9 +1,8 @@
 package Langertha::Engine::TranscriptionBase;
 # ABSTRACT: Base class for OpenAI-compatible transcription-only engines
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Carp qw( croak );
-use Module::Runtime qw( use_module );
 
 extends 'Langertha::Engine::Remote';
 
@@ -15,9 +14,7 @@ with map { 'Langertha::Role::'.$_ } qw(
   Capabilities
 );
 
-sub _build_openapi_operations {
-  return use_module('Langertha::Spec::OpenAI')->data;
-}
+sub openapi_spec_class { 'Langertha::Spec::OpenAI' }
 
 sub _build_supported_operations {[qw(
   createTranscription
@@ -43,7 +40,7 @@ Langertha::Engine::TranscriptionBase - Base class for OpenAI-compatible transcri
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

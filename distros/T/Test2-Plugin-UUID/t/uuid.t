@@ -9,15 +9,16 @@ use Test2::Util::UUID qw/looks_like_uuid/;
 
 my %backends = (
     'UUID'           => [0.35,  []],
+    'builtin'        => [undef, []],
     'Data::UUID::MT' => [undef, []],
-    'UUID::Tiny'     => [undef, ["Using UUID::Tiny for uuid generation. UUID::Tiny is significantly slower than the 'UUID' or 'Data::UUID::MT' modules, please install 'UUID' or 'Data::UUID::MT' if possible. If you insist on using UUID::Tiny you can set the TEST2_UUID_NO_WARN environment variable.\n"]],
-    'Data::UUID'     => [undef, ["Using Data::UUID to generate UUIDs, this works, but the UUIDs will not be suitible as database keys. Please install the 'UUID', 'Data::UUID::MT' or the slower but pure perl 'UUID::Tiny' cpan modules for better UUIDs. If you insist on using Data::UUID you can set the TEST2_UUID_NO_WARN environment variable.\n"]],
+    'UUID::Tiny'     => [undef, ["Using UUID::Tiny for uuid generation. UUID::Tiny is significantly slower than the default backends. Remove the backend list, or name 'UUID' or 'builtin' in it, to use them. If you insist on using UUID::Tiny you can set the TEST2_UUID_NO_WARN environment variable.\n"]],
+    'Data::UUID'     => [undef, ["Using Data::UUID to generate UUIDs, this works, but the UUIDs will not be suitable as database keys. Remove the backend list, or name 'UUID' or 'builtin' in it, to get version 7 UUIDs. If you insist on using Data::UUID you can set the TEST2_UUID_NO_WARN environment variable.\n"]],
 );
 
 for my $backend (sort keys %backends) {
     subtest $backend => sub {
         my ($ver, $warn) = @{$backends{$backend}};
-        Test2::Require::Module->import($backend, $ver ? $ver : ());
+        Test2::Require::Module->import($backend, $ver ? $ver : ()) unless $backend eq 'builtin';
 
         subtest import => sub {
             Test2::Util::UUID->clear_cache;
@@ -90,7 +91,7 @@ for my $backend (sort keys %backends) {
 
         subtest bin_string_convert => sub {
             my $subs;
-            my $ignore = warnings { $subs = Test2::Util::UUID->get_gen_uuid(backends => [$backend]) },
+            my $ignore = warnings { $subs = Test2::Util::UUID->get_gen_uuid(backends => [$backend]) };
 
             my $uuid = $subs->{gen_uuid}->();
             ok(looks_like_uuid($uuid), "Looks like a uuid ($uuid)");

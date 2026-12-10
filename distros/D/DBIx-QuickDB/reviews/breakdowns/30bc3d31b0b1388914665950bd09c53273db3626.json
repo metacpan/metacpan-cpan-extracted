@@ -1,0 +1,134 @@
+[
+   {
+      "first_line" : "sub import {",
+      "lines" : [
+         [
+            16,
+            29
+         ]
+      ],
+      "name" : "import"
+   },
+   {
+      "doc_lines" : [
+         [
+            182,
+            197
+         ]
+      ],
+      "first_line" : "sub build_db {",
+      "lines" : [
+         [
+            31,
+            94
+         ]
+      ],
+      "name" : "build_db"
+   },
+   {
+      "doc_lines" : [
+         [
+            198,
+            228
+         ]
+      ],
+      "first_line" : "sub check_driver {",
+      "lines" : [
+         [
+            96,
+            115
+         ]
+      ],
+      "name" : "check_driver"
+   },
+   {
+      "doc_lines" : [
+         [
+            121,
+            128
+         ]
+      ],
+      "name" : "NAME"
+   },
+   {
+      "doc_lines" : [
+         [
+            129,
+            134
+         ]
+      ],
+      "name" : "DESCRIPTION"
+   },
+   {
+      "doc_lines" : [
+         [
+            135,
+            177
+         ]
+      ],
+      "name" : "SYNOPSIS"
+   },
+   {
+      "doc_lines" : [
+         [
+            178,
+            181
+         ]
+      ],
+      "name" : "METHODS"
+   },
+   {
+      "doc_lines" : [
+         [
+            229,
+            320
+         ]
+      ],
+      "name" : "SPEC HASH"
+   },
+   {
+      "doc_lines" : [
+         [
+            321,
+            343
+         ]
+      ],
+      "name" : "PLATFORM NOTES"
+   },
+   {
+      "doc_lines" : [
+         [
+            344,
+            348
+         ]
+      ],
+      "name" : "SOURCE"
+   },
+   {
+      "doc_lines" : [
+         [
+            349,
+            356
+         ]
+      ],
+      "name" : "MAINTAINERS"
+   },
+   {
+      "doc_lines" : [
+         [
+            357,
+            364
+         ]
+      ],
+      "name" : "AUTHORS"
+   },
+   {
+      "doc_lines" : [
+         [
+            365,
+            374
+         ]
+      ],
+      "name" : "COPYRIGHT"
+   }
+]

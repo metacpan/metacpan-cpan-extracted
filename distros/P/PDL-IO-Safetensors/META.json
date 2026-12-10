@@ -34,7 +34,7 @@
          "requires" : {
             "Carp" : "0",
             "JSON::MaybeXS" : "0",
-            "PDL" : "2.080",
+            "PDL" : "2.093",
             "perl" : "5.010"
          }
       },
@@ -56,6 +56,6 @@
          "web" : "https://github.com/PDLPorters/PDL-IO-Safetensors"
       }
    },
-   "version" : "0.013",
+   "version" : "0.015",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

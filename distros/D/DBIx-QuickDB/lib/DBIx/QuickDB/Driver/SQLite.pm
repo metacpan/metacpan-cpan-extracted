@@ -5,7 +5,7 @@ use warnings;
 use Scalar::Util qw/reftype/;
 use DBIx::QuickDB::Util qw/find_bin/;
 
-our $VERSION = '0.000066';
+our $VERSION = '0.000067';
 
 use parent 'DBIx::QuickDB::Driver';
 

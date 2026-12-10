@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::ForeignKeys;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 =pod
 
@@ -202,11 +202,11 @@ When a linked field is missing, give the primary key so the ORM can fetch it.
         ->group_by('user_id')
         ->fields({user_id => 'user_id', posts => [count => '*']})
         ->order_by('user_id')
-        ->first;
+        ->one;
 
     my $user = $stat->follow_fk('users')->only;    # user_id kept its key
 
-    my $pair = $orm->handle('posts')->join('users')->order_by('posts.id')->first;
+    my $pair = $orm->handle('posts')->join('users')->order_by('posts.id')->one;
     my @more = $pair->row('users')->follow_fk('posts')->all;    # each table's row is an ordinary row
 
 B<NOTES:>

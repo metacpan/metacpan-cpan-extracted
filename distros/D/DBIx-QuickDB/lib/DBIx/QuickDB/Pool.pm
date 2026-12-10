@@ -2,7 +2,7 @@ package DBIx::QuickDB::Pool;
 use strict;
 use warnings;
 
-our $VERSION = '0.000066';
+our $VERSION = '0.000067';
 
 use Carp qw/croak/;
 use Fcntl qw/:flock/;
@@ -245,7 +245,7 @@ sub add_driver {
     $file .= ".pm";
     eval { require $file; 1 } or $self->throw("Could not load driver '$driver': $@", %params);
 
-    my ($viable, $why_not) = $driver->viable({bootstrap => 1, autostart => 1, load_sql => 1});
+    my ($viable, $why_not) = $driver->viable({bootstrap => 1, autostart => 1, load_sql => 1, dbd_driver => ($params{driver_args} || {})->{dbd_driver}});
     $self->throw("Driver '$driver' is not viable:\n$why_not\n")
         unless $viable;
 

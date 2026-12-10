@@ -565,6 +565,7 @@ subtest columns => sub {
         column 'g' => sub { enum [qw/x y/] };
         column 'h' => {references => ['others', 'id'], db_type => 'integer'};
         column 'i' => {references => 'others', db_type => 'integer'};
+        column 'j' => sub { db_type 'bigint'; unique; identity {sqlite => 0, any => 1} };
     EOT
     is(
         $spec->{columns},
@@ -578,6 +579,7 @@ subtest columns => sub {
             {name => 'g', enum    => [qw/x y/]},
             {name => 'h', db_type => 'integer', references => {table => 'others', column => 'id'}},
             {name => 'i', db_type => 'integer', references => {table => 'others', column => 'i'}},
+            {name => 'j', db_type => 'bigint',  unique     => 1, identity => {sqlite => 0, any => 1}},
         ],
         "Every column keyword gives its option, references defaulting to the column's own name"
     );
@@ -600,6 +602,7 @@ subtest columns => sub {
     like(dies { schema_spec(q{column 'a' => sub { not_null 1 }}) },                                       qr/^'not_null' takes no arguments inside a column/,                                                            "A flag takes no arguments");
     like(dies { schema_spec(q{column 'a' => sub { db_type 'a', 'b' }}) },                                 qr/^'db_type' takes one argument/,                                                                             "and the others one");
     like(dies { schema_spec(q{column 'a' => sub { indexed 1, 2 }}) },                                     qr/^'indexed' takes nothing, or a hashref of dialect => index options/,                                        "indexed nothing or a hash");
+    like(dies { schema_spec(q{column 'a' => sub { identity 1, 2 }}) },                                    qr/^'identity' takes nothing, or a hashref of dialect => true or false/,                                       "and identity");
     like(dies { schema_spec(q{column 'a' => sub { references }}) },                                       qr/^'references' takes a table, then optionally its column/,                                                   "references a table first");
     like(dies { schema_spec(q{column 'a' => sub { enum 'x', 'y', 'z' }}) },                               qr/^'enum' in a column takes an enum's name, a namespace and a name, or an arrayref of values/,                "enum one of its forms");
     like(dies { schema_spec(q{column 'a' => sub { enum mood => [qw/a b/] }}) },                           qr/^Define enums in the orm block or outside any block: enum NAME => \\\@values, then use one with enum NAME/, "Defining an enum inside a column croaks");
@@ -816,7 +819,15 @@ $orm->temp_table(sub {
 1;
 EOT
     ok(!eval "#line 1 dsl\n$three", "A bad temp_table block dies");
-    like($@, qr/\n    \(from column\(\) at dsl line 4\)\n    \(from temp_table\(\) at dsl line 5\)\n\z/, "and its error names the column and temp_table calls");
+
+    # Perl 5.45 reports a call whose block spans lines at its first line, older perls at its last.
+    my $probe   = sub { (caller)[2] };
+    my $first   = __LINE__ + 1;
+    my $reports = $probe->(sub {
+        1;
+    });
+    my $tt_line = $reports == $first ? 3 : 5;
+    like($@, qr/\n    \(from column\(\) at dsl line 4\)\n    \(from temp_table\(\) at dsl line $tt_line\)\n\z/, "and its error names the column and temp_table calls");
 };
 
 done_testing;

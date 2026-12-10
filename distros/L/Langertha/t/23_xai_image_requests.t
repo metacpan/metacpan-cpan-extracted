@@ -6,8 +6,8 @@ use warnings;
 
 use Test2::Bundle::More;
 use lib 't/lib';
+use Test::FixtureHTTP qw( fixture_http );
 
-use HTTP::Response;
 use JSON::MaybeXS;
 use Path::Tiny qw( path );
 use Test::MockAsyncHTTP;
@@ -73,15 +73,6 @@ subtest 'size / quality / style are dropped with a warning' => sub {
   ok( !exists $body->{size}, 'ImageGen size attribute is dropped for xAI' );
   is( scalar @$warnings, 1, '... with a warning' );
 };
-
-sub fixture_http {
-  my ( $name ) = @_;
-  my $headers = $json->decode( $data_dir->child("$name.headers.json")->slurp_raw );
-  my $http    = HTTP::Response->new( 200, 'OK' );
-  $http->header( $_ => $headers->{$_} ) for sort keys %$headers;
-  $http->content( $data_dir->child("$name.json")->slurp_raw );
-  return $http;
-}
 
 subtest 'response parsing' => sub {
   my $images = $xai->image_response( fixture_http('xai_image_url_doc') );

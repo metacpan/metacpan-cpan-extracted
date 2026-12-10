@@ -402,9 +402,10 @@ CREATE TABLE audit_log (
     action       text         NOT NULL
 );
 
-CREATE SEQUENCE "files_id_seq";
+CREATE SEQUENCE "files_id_seq_1af7142f";
+
 CREATE TABLE "files" (
-    "id"      integer    DEFAULT nextval('files_id_seq'),
+    "id"      integer    DEFAULT nextval('files_id_seq_1af7142f'),
 
     "name"    text       NOT NULL,
     "data"    blob,
@@ -412,9 +413,10 @@ CREATE TABLE "files" (
     PRIMARY KEY ("id")
 );
 
-CREATE SEQUENCE "users_id_seq";
+CREATE SEQUENCE "users_id_seq_7661134f";
+
 CREATE TABLE "users" (
-    "id"             integer         DEFAULT nextval('users_id_seq'),
+    "id"             integer         DEFAULT nextval('users_id_seq_7661134f'),
 
     "uuid"           uuid                                                     UNIQUE,
     "name"           text                                         NOT NULL,
@@ -427,9 +429,10 @@ CREATE TABLE "users" (
     FOREIGN KEY ("referred_by") REFERENCES "users" ("id")
 );
 
-CREATE SEQUENCE "posts_id_seq";
+CREATE SEQUENCE "posts_id_seq_1736864e";
+
 CREATE TABLE "posts" (
-    "id"         integer          DEFAULT nextval('posts_id_seq'),
+    "id"         integer          DEFAULT nextval('posts_id_seq_1736864e'),
 
     "user_id"    integer                             NOT NULL,
     "title"      text                                NOT NULL,
@@ -450,9 +453,10 @@ CREATE TABLE "sessions" (
     FOREIGN KEY ("user_id") REFERENCES "users" ("id")
 );
 
-CREATE SEQUENCE "comments_id_seq";
+CREATE SEQUENCE "comments_id_seq_14df0468";
+
 CREATE TABLE "comments" (
-    "id"         integer    DEFAULT nextval('comments_id_seq'),
+    "id"         integer    DEFAULT nextval('comments_id_seq_14df0468'),
 
     "post_id"    integer    NOT NULL,
     "user_id"    integer    NOT NULL,

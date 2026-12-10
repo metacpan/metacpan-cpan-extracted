@@ -28,7 +28,7 @@ package My::WhereIds {
     sub build_where {
         my ($class, $where, $source, $dialect) = @_;
         my @ids = @{$where->{ids}};
-        return ('1 = 0', []) unless @ids;
+        return ('1 = 0',                                                                           []) unless @ids;
         return ($dialect->quote_identifier('id') . ' IN (' . join(', ' => map { '?' } @ids) . ')', [map { ['id', $_] } @ids]);
     }
 }
@@ -48,7 +48,7 @@ my $orm = DBIx::QuickORM->new(
 # The request (everything after source and dialect) of the first call to $method.
 sub sent {
     my ($method) = @_;
-    my ($call) = grep { $_->[0] eq $method } @My::Recorder::CALLS;
+    my ($call)   = grep { $_->[0] eq $method } @My::Recorder::CALLS;
     return $call;
 }
 
@@ -56,21 +56,21 @@ subtest select => sub {
     local @My::Recorder::CALLS;
     my @rows = $orm->handle('t')->fields(['name'])->where({name => 'n1'})->all;
     my $call = sent('select');
-    is({@{$call}[3 .. $#$call]}, {fields => ['name', 'id'], where => {name => 'n1'}, where_builders => $orm->where_builders}, "A table handle adds the primary key to its fields, and sends the ORM's where builders with its where");
+    is({@{$call}[3 .. $#$call]}, {fields => ['name', 'id'], where => {name => 'n1'}, where_builders => $orm->where_builders, arrays_as => 'in'}, "A table handle adds the primary key to its fields, and sends the ORM's where builders with its where");
 
     @My::Recorder::CALLS = ();
     my @q = $orm->handle(\'SELECT id FROM t')->where({id => 1})->all;
     $call = sent('select');
-    is({@{$call}[3 .. $#$call]}, {where => {id => 1}, where_builders => $orm->where_builders}, "A query source with no fields set sends no fields");
-    is([map { $_->{id} } @q], [1], "and its where applies");
+    is({@{$call}[3 .. $#$call]}, {where => {id => 1}, where_builders => $orm->where_builders, arrays_as => 'in'}, "A query source with no fields set sends no fields");
+    is([map { $_->{id} } @q],    [1],                                                                             "and its where applies");
 
     @My::Recorder::CALLS = ();
     my @g = $orm->handle('t')->group_by('kind')->order_by('kind')->all;
     $call = sent('select');
     my %request = @{$call}[3 .. $#$call];
-    is($request{fields},   {kind => 'kind'}, "A grouped handle sends its group_by fields as computed fields");
-    is($request{group_by}, ['kind'],         "with the group_by");
-    is(\@g, [{kind => 'k0'}, {kind => 'k1'}], "which select the groups");
+    is($request{fields},   {kind => 'kind'},                 "A grouped handle sends its group_by fields as computed fields");
+    is($request{group_by}, ['kind'],                         "with the group_by");
+    is(\@g,                [{kind => 'k0'}, {kind => 'k1'}], "which select the groups");
 };
 
 subtest update_values => sub {
@@ -79,12 +79,12 @@ subtest update_values => sub {
 
     is($h->update({name => raw('r'), prefs => inflated({a => 1})}), 1, "The update runs");
     my $values = sent('update')->[3];
-    is($values->{name}, 'r', "A raw() marker arrives unwrapped");
+    is($values->{name},  'r',       "A raw() marker arrives unwrapped");
     is($values->{prefs}, '{"a":1}', "An inflated() marker arrives deflated by the field's type");
 
     @My::Recorder::CALLS = ();
     $h->update({prefs => {b => 2}});
-    is(sent('update')->[3]->{prefs}, '{"b":2}', "An inflated value arrives deflated too");
+    is(sent('update')->[3]->{prefs},                              '{"b":2}', "An inflated value arrives deflated too");
     is($dbh->selectrow_array('SELECT prefs FROM t WHERE id = 1'), '{"b":2}', "and is written");
 
     @My::Recorder::CALLS = ();
@@ -96,19 +96,20 @@ subtest update_values => sub {
     is($dbh->selectrow_array('SELECT name FROM t WHERE id = 1'), 'r!', "The sql() marker runs as SQL");
 
     my $where = sent('update');
-    is({@{$where}[4 .. $#$where]}, {where => {id => 1}, where_builders => $orm->where_builders}, "The handle's where goes with its where builders");
+    is({@{$where}[4 .. $#$where]}, {where => {id => 1}, where_builders => $orm->where_builders, arrays_as => 'in'}, "The handle's where goes with its where builders");
 };
 
 subtest chain_on_count_and_delete => sub {
     local @My::Recorder::CALLS;
     my $ids = $orm->handle('t')->where({ids => [2, 3]});
     is($ids->count, 2, "count renders its where through the chain");
-    is(sent('count')->[-1], $orm->where_builders, "sending the chain");
+    my $count = sent('count');
+    is({@{$count}[3 .. $#$count]}->{where_builders}, $orm->where_builders, "sending the chain");
 
-    is($orm->handle('t')->where({ids => []})->delete, 0, "delete renders its where through the chain too");
+    is($orm->handle('t')->where({ids => []})->delete,   0, "delete renders its where through the chain too");
     is($dbh->selectrow_array('SELECT COUNT(*) FROM t'), 4, "so a where matching nothing deletes nothing");
 
-    is($ids->delete, 2, "and a where matching rows deletes them");
+    is($ids->delete,                                             2,      "and a where matching rows deletes them");
     is($dbh->selectcol_arrayref('SELECT id FROM t ORDER BY id'), [1, 4], "only them");
 };
 

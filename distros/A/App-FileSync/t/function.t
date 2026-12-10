@@ -932,7 +932,7 @@ subtest 'IO::install_file' => sub {
 
 	my $gone = File::Spec->catfile($dir, 'never-there');
 	my $error = do { eval { App::FileSync::IO::install_file($gone, $target, 1) }; $@ };
-	like(strip_location($error), qr/\ACannot set the modification time of \Q$gone\E: /, 'a missing temp is refused before anything is removed');
+	like(strip_location($error), qr/\ACannot read \Q$gone\E: /, 'a missing temp is refused before anything is removed');
 	ok(-e $target, 'and the target survives');
 };
 
@@ -1738,7 +1738,7 @@ sub reference_weak {
 sub noise {
 	my ($length, $seed) = @_;
 	srand($seed);
-	return join '', map { chr int rand 256 } 1 .. $length;
+	return TestSync->bytes($length, sub { int rand 256 });
 }
 
 # Purpose: diff $new against a signature of $old, apply the delta to $old,
@@ -4616,8 +4616,10 @@ subtest 'Client::_record_run, _trim_log and small helpers' => sub {
 	is($left[0], '{"ts":6}', 'keeping the newest');
 	is($client->_trim_log($log), 0, 'and leaves a short log alone');
 
-	is_deeply(App::FileSync::Client::_with_reserved(['*.tmp']), [ '*.tmp', '.filesync-snapshots' ], '_with_reserved adds the snapshot directory');
-	is_deeply(App::FileSync::Client::_with_reserved(['.filesync-snapshots']), ['.filesync-snapshots'], 'once');
+	is_deeply(App::FileSync::Config::with_reserved_ignore(['*.tmp']), [ '*.tmp', '.filesync-root', '.filesync-tmp-*', '.filesync-snapshots' ],
+		'with_reserved_ignore adds the marker, temporary files and snapshot directory');
+	is_deeply(App::FileSync::Config::with_reserved_ignore([ '.filesync-snapshots', '.filesync-tmp-*', '.filesync-root' ]),
+		[ '.filesync-snapshots', '.filesync-tmp-*', '.filesync-root' ], 'once');
 	my $root = scratch();
 	like(App::FileSync::Client::_case_insensitive($root), qr/\A[01]\z/, '_case_insensitive answers 1 or 0');
 	is_deeply(App::FileSync::IO::list_dir($root), [], 'and leaves no probe behind');

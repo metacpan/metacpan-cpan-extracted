@@ -15,7 +15,7 @@ use overload fallback => 1,
             sub { scalar $self->next }
     },
     '@{}' => sub { [shift->next] },
-    '""' => sub { my ($self) = @_; "${\__PACKAGE__}<$self->{type},$self->{path}>" },
+    '""' => sub { my ($self) = @_; "${\__PACKAGE__}<$self->{path}>" },
 ;
 
 # Дефолтные пути для сканирования
@@ -36,30 +36,36 @@ use constant {
 	MTIME_REGEX => qr/^(?<module>[\w:]+)=(?<year>\d{4})-(?<mon>\d{2})-(?<mday>\d{2}) (?<hour>\d{2}):(?<min>\d{2}):(?<sec>\d{2})$/,
 };
 
-my %DETECT = (ann => \&detect_annotation, mtime => \&detect_mtime, remarks => \&detect_remark);
 sub new {
 	my ($cls, $ann) = @_;
 
-	my $type = $ann eq READ_REMARKS? 'remarks':
-		$ann eq READ_MTIME? 'mtime': 'ann';
+	my $detect = $ann eq READ_REMARKS? \&detect_remark:
+		$ann eq READ_MTIME? \&detect_mtime: \&detect_annotation;
 	
 	my $file = 
-		$type eq 'remarks'? join("/", AION_ANNOTATION_INI, REMARKS_FILE):
-		$type eq 'mtime'? join("/", AION_ANNOTATION_CACHE, MODULES_MTIME_FILE):
+		$ann eq READ_REMARKS? join("/", AION_ANNOTATION_INI, REMARKS_FILE):
+		$ann eq READ_MTIME? join("/", AION_ANNOTATION_CACHE, MODULES_MTIME_FILE):
 		join("", AION_ANNOTATION_INI, "/", $ann, ".ann");
+
+	my $f;
+	if(-f $file) {
+		$f = Symbol::gensym;
+	    open $f, "<:encoding(utf8)", $file or die "Not open $file: $!";
+	}
 	
-	my $f = Symbol::gensym;
-    open $f, "<:encoding(utf8)", $file or die "$file: $!";
-	
-	bless {f => $f, path => $file, type => $type, detect => $DETECT{$type}}, ref $cls || $cls;
+	bless {f => $f, path => $file, ann => $ann, detect => $detect}, ref $cls || $cls;
 }
 
+# Путь к файлу
 sub path { shift->{path} }
+
+# Файл существует
+sub exists { -f shift->{path} }
 
 # Следующий элемент
 sub next {
 	my ($self) = @_;
-	my $f = $self->{f};
+	my $f = $self->{f} // return undef;
 	my $detect = $self->{detect};
 
 	if(wantarray) {
@@ -280,7 +286,7 @@ Operations like C<-e>, C<-s>, C<-f> are performed on the reader file. The result
 String representation.
 
 	my $reader = Aion::Annotation::Reader->new('todo');
-	"$reader" # => Aion::Annotation::Reader<ann,etc/annotation/todo.ann>
+	"$reader" # => Aion::Annotation::Reader<etc/annotation/todo.ann>
 
 =head1 CONSTANTS
 
@@ -331,19 +337,19 @@ Update time string regular expression:
 Constructor. C<$ann> is passed the name of the annotation (then reads C<etc/annotation/$ann.ann>), or the constants C<READ_REMARKS> or C<READ_MTIME>. The file opens immediately in the constructor:
 
 	my $reader = Aion::Annotation::Reader->new('todo');
-	ref $reader       # -> "Aion::Annotation::Reader"
-	$reader->{type}   # -> "ann"
-	$reader->path     # -> "etc/annotation/todo.ann"
+	ref $reader    # => Aion::Annotation::Reader
+	$reader->{ann} # => todo
+	$reader->path  # => etc/annotation/todo.ann
 
 The call is also valid on an instance:
 
 	my $reader = Aion::Annotation::Reader->new('todo');
 	$reader->new('todo')->path  # -> "etc/annotation/todo.ann"
 
-If the file does not exist, an exception is thrown:
+If there is no file, the object is still created - the file just won’t be opened:
 
-	eval { Aion::Annotation::Reader->new('no_such_annotation') };
-	$@ # ~> ^etc/annotation/no_such_annotation\.ann: 
+	my $reader = Aion::Annotation::Reader->new('no_such_annotation');
+	$reader->path    # -> "etc/annotation/no_such_annotation.ann"
 
 =head2 path ()
 
@@ -351,6 +357,16 @@ Path to open file:
 
 	my $reader = Aion::Annotation::Reader->new(Aion::Annotation::Reader::READ_REMARKS);
 	$reader->path  # -> "etc/annotation/remarks.ini"
+
+=head2 exists ()
+
+Does the file exist on disk:
+
+	my $reader = Aion::Annotation::Reader->new('todo');
+	$reader->exists  # -> 1
+	
+	my $missing = Aion::Annotation::Reader->new('no_such_annotation');
+	$missing->exists  # -> undef
 
 =head2 next ()
 
@@ -361,6 +377,12 @@ Returns the next element recognized. In a scalar context - one element or C<unde
 	scalar $reader->next # --> {pkg => 'For::Test', name => 'abc', line => '5', annotation => 'add1'}
 	scalar $reader->next # --> {pkg => 'For::Test', name => 'xyz', line => '11', annotation => 'add2'}
 	scalar $reader->next # -> undef
+
+If the file was not opened, C<next> immediately returns C<undef> (and reads nothing):
+
+	my $missing = Aion::Annotation::Reader->new('no_such_annotation');
+	scalar $missing->next # -> undef
+	0+($missing->next)   # -> 0
 
 =head2 DESTROY ()
 

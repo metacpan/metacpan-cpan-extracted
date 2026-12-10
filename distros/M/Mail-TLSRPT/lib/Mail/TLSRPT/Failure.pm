@@ -1,6 +1,6 @@
 package Mail::TLSRPT::Failure;
 # ABSTRACT: TLSRPT failure object
-our $VERSION = '2.20261112'; # VERSION
+our $VERSION = '2.20261210'; # VERSION
 use 5.20.0;
 use Moo;
 use Mail::TLSRPT::Pragmas;
@@ -17,14 +17,18 @@ use Net::IP;
 sub _coerce_ip {
     my $ip = shift;
     return $ip if ref $ip eq 'Net::IP';
-    # An address Net::IP can't parse is left as it was, for the type check
-    # to name in its error
+    # Net::IP also reads ranges, prefixes and "address + number", taking
+    # minutes over a long number, so it only gets what can be an address.
+    # Anything else is left as it was, for the type check to name in its
+    # error.
+    return $ip unless defined $ip && ! ref $ip && length $ip <= 45 && $ip =~ /\A[0-9A-Fa-f:.]+\z/;
     return Net::IP->new($ip) // $ip;
 }
 
 
 sub new_from_data($class,$data) {
     croak 'Failure is not an object' unless ref $data eq 'HASH';
+    my $reason_code = $data->{'failure-reason-code'};
     my $self = $class->new(
         result_type => $data->{'result-type'},
         $data->{'sending-mta-ip'} ? ( sending_mta_ip => $data->{'sending-mta-ip'} ) : (),
@@ -33,7 +37,9 @@ sub new_from_data($class,$data) {
         $data->{'receiving-ip'} ? ( receiving_ip => $data->{'receiving-ip'} ) : (),
         failed_session_count => $data->{'failed-session-count'} // 0,
         $data->{'additional-information'} ? ( additional_information => $data->{'additional-information'} ) : (),
-        $data->{'failure-reason-code'} ? ( failure_reason_code => $data->{'failure-reason-code'} ) : (),
+        # JSON false is a ref that stringifies as "0", so it's tested as a ref
+        # and left out, rather than dying as not a string
+        ( ref $reason_code ? $reason_code : length $reason_code ) ? ( failure_reason_code => $reason_code ) : (),
     );
     return $self;
 }
@@ -56,9 +62,10 @@ sub as_struct($self) {
         $self->receiving_mx_hostname ? ( 'receiving-mx-hostname' => $self->receiving_mx_hostname ) : (),
         $self->receiving_mx_helo ? ( 'receiving-mx-helo' => $self->receiving_mx_helo ) : (),
         $self->receiving_ip ? ( 'receiving-ip' => $self->receiving_ip->ip ) : (),
-        'failed-session-count' => $self->failed_session_count,
+        # A JSON number, as RFC 8460 asks, even when given a string such as '5'
+        'failed-session-count' => 0 + $self->failed_session_count,
         $self->additional_information ? ( 'additional-information' => $self->additional_information ) : (),
-        $self->failure_reason_code ? ( 'failure-reason-code' => $self->failure_reason_code ) : (),
+        length $self->failure_reason_code ? ( 'failure-reason-code' => $self->failure_reason_code ) : (),
     };
 }
 
@@ -74,7 +81,7 @@ sub as_string($self) {
         $self->receiving_mx_helo ? ('  Receiving-MX-HELO: '.$self->receiving_mx_helo) : (),
         '  Failed-Session-Count: '.$self->failed_session_count,
         $self->additional_information ? ('  Additional-Information: '.$self->additional_information ) : (),
-        $self->failure_reason_code ? ('  Failure-Reason-Code: '.$self->failure_reason_code ) : (),
+        length $self->failure_reason_code ? ('  Failure-Reason-Code: '.$self->failure_reason_code ) : (),
     );
 }
 
@@ -138,7 +145,7 @@ Mail::TLSRPT::Failure - TLSRPT failure object
 
 =head1 VERSION
 
-version 2.20261112
+version 2.20261210
 
 =head1 SYNOPSIS
 

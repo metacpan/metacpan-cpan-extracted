@@ -1,5 +1,9 @@
 Revision history for PDL-IO-ONNX
 
+0.014  2026-12-09
+        - Bump PDL prerequisite to >= 2.093.
+        - Populate namespaced ->hdr->{pdl_io_onnx} metadata on loaded ndarrays, including ModelProto metadata_props, ir_version, producer_name, producer_version, and model_version.
+
 0.013  2026-12-07
         - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
 

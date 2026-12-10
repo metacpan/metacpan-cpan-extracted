@@ -1,0 +1,72 @@
+{
+   "abstract" : "Find or build ONNX Runtime C library for Perl",
+   "author" : [
+      "C.J. Collier <cjac@google.com>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Alien-libonnxruntime",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "Alien::Build::MM" : "0.32"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "Alien::Build" : "1.19",
+            "Alien::Build::MM" : "0.32",
+            "Alien::Build::Plugin::Build::CMake" : "0.99",
+            "ExtUtils::MakeMaker" : "6.52"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Alien::Base" : "0.038",
+            "Alien::Build" : "0.25"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::Alien" : "0",
+            "Test::More" : "0.96"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/PDLPorters/Alien-libonnxruntime/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/PDLPorters/Alien-libonnxruntime.git",
+         "web" : "https://github.com/PDLPorters/Alien-libonnxruntime"
+      }
+   },
+   "version" : "0.014",
+   "x_alienfile" : {
+      "generated_by" : "Alien::Build::MM version 2.88",
+      "requires" : {
+         "share" : {
+            "Alien::cmake3" : "0.02",
+            "Config" : "0"
+         },
+         "system" : {}
+      }
+   },
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

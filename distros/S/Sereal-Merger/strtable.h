@@ -22,26 +22,31 @@
    Altered by Yves Orton to match Perl's hash interface, and to
    return a 32 bit hash.
 
-   Note uses unaligned 64 bit loads - will NOT work on machines with
-   strict alginment requirements.
+   Loads go through memcpy(), which compilers turn into plain loads where
+   unaligned access is allowed, and which is safe where it is not.
 
    Also this code may not be suitable for big-endian machines.
 */
 
 /* a 64 bit hash where we only use the low 32 bits */
-PERL_STATIC_INLINE U32
+SRL_STATIC_INLINE U32
 S_perl_hash_murmur_hash_64a (const unsigned char * const seed, const unsigned char *str, const STRLEN len)
 {
         const U64TYPE m = 0xc6a4a7935bd1e995;
         const int r = 47;
-        U64TYPE h = *((U64TYPE*)seed) ^ len;
-        const U64TYPE * data = (const U64TYPE *)str;
-        const U64TYPE * end = data + (len/8);
+        U64TYPE h;
+        const unsigned char * data = str;
+        const unsigned char * end = data + (len & ~(STRLEN)7);
         const unsigned char * data2;
+
+        memcpy(&h, seed, sizeof(h));
+        h ^= len;
 
         while(data != end)
         {
-            U64TYPE k = *data++;
+            U64TYPE k;
+            memcpy(&k, data, sizeof(k));
+            data += sizeof(k);
 
             k *= m;
             k ^= k >> r;
@@ -51,7 +56,7 @@ S_perl_hash_murmur_hash_64a (const unsigned char * const seed, const unsigned ch
             h *= m;
         }
 
-        data2 = (const unsigned char *)data;
+        data2 = data;
 
         switch(len & 7)
         {
@@ -79,33 +84,36 @@ S_perl_hash_murmur_hash_64a (const unsigned char * const seed, const unsigned ch
    Altered by Yves Orton to match Perl's hash interface and return
    a 32 bit value
 
-   Note uses unaligned 32 bit loads - will NOT work on machines with
-   strict alginment requirements.
+   Loads go through memcpy(), see above.
 
    Also this code may not be suitable for big-endian machines.
 */
 
 /* a 64-bit hash for 32-bit platforms where we only use the low 32 bits */
-PERL_STATIC_INLINE U32
+SRL_STATIC_INLINE U32
 S_perl_hash_murmur_hash_64b (const unsigned char * const seed, const unsigned char *str, STRLEN len)
 {
         const U32 m = 0x5bd1e995;
         const int r = 24;
 
-        U32 h1 = ((U32 *)seed)[0] ^ len;
-        U32 h2 = ((U32 *)seed)[1];
+        U32 h1, h2;
+        const unsigned char * data = str;
 
-        const U32 * data = (const U32 *)str;
+        memcpy(&h1, seed, sizeof(h1));
+        memcpy(&h2, seed + sizeof(h1), sizeof(h2));
+        h1 ^= len;
 
         while(len >= 8)
         {
             U32 k1, k2;
-            k1 = *data++;
+            memcpy(&k1, data, sizeof(k1));
+            data += sizeof(k1);
             k1 *= m; k1 ^= k1 >> r; k1 *= m;
             h1 *= m; h1 ^= k1;
             len -= 4;
 
-            k2 = *data++;
+            memcpy(&k2, data, sizeof(k2));
+            data += sizeof(k2);
             k2 *= m; k2 ^= k2 >> r; k2 *= m;
             h2 *= m; h2 ^= k2;
             len -= 4;
@@ -113,7 +121,9 @@ S_perl_hash_murmur_hash_64b (const unsigned char * const seed, const unsigned ch
 
         if(len >= 4)
         {
-            U32 k1 = *data++;
+            U32 k1;
+            memcpy(&k1, data, sizeof(k1));
+            data += sizeof(k1);
             k1 *= m; k1 ^= k1 >> r; k1 *= m;
             h1 *= m; h1 ^= k1;
             len -= 4;
@@ -121,9 +131,9 @@ S_perl_hash_murmur_hash_64b (const unsigned char * const seed, const unsigned ch
 
         switch(len)
         {
-            case 3: h2 ^= ((unsigned char*)data)[2] << 16;  /* fallthrough */
-            case 2: h2 ^= ((unsigned char*)data)[1] << 8;   /* fallthrough */
-            case 1: h2 ^= ((unsigned char*)data)[0];        /* fallthrough */
+            case 3: h2 ^= data[2] << 16;  /* fallthrough */
+            case 2: h2 ^= data[1] << 8;   /* fallthrough */
+            case 1: h2 ^= data[0];        /* fallthrough */
                     h2 *= m;
         };
 
@@ -144,15 +154,28 @@ S_perl_hash_murmur_hash_64b (const unsigned char * const seed, const unsigned ch
 }
 #endif
 
-/* hash function has to return 4 bytes long value i.e. U32 */
-
-#if PTRSIZE == 8
-#   define PERL_HASH_SEED_BYTES 8
-#   define STRTABLE_HASH(str, len) S_perl_hash_murmur_hash_64a(PERL_HASH_SEED, (U8*) (str), (len))
+SRL_STATIC_INLINE U32
+STRTABLE_hash(pTHX_ const U8 *str, STRLEN len)
+{
+#ifdef PERL_HASH_SEED_BYTES
+    const U8 *seed = (const U8 *)PERL_HASH_SEED;
+    U8 padded[8] = {0};
+    /* Some Perl hash configurations supply only four seed bytes. */
+    if (PERL_HASH_SEED_BYTES < sizeof(padded)) {
+        memcpy(padded, seed, PERL_HASH_SEED_BYTES);
+        seed = padded;
+    }
 #else
-#   define PERL_HASH_SEED_BYTES 8
-#   define STRTABLE_HASH(str, len) S_perl_hash_murmur_hash_64b(PERL_HASH_SEED, (U8*) (str), (len))
+    /* Older Perls supply a UV. Both Murmur variants read eight bytes. */
+    const U64TYPE native_seed = PERL_HASH_SEED;
+    const U8 *seed = (const U8 *)&native_seed;
 #endif
+#if PTRSIZE == 8
+    return S_perl_hash_murmur_hash_64a(seed, str, len);
+#else
+    return S_perl_hash_murmur_hash_64b(seed, str, len);
+#endif
+}
 
 #define STRTABLE_MAX_STR_SIZE 0xFFFFFFFF
 #define STRTABLE_ENTRY_STR(tbl, ent) ((tbl)->buf->body_pos + (ent)->offset)
@@ -165,8 +188,8 @@ S_perl_hash_murmur_hash_64b (const unsigned char * const seed, const unsigned ch
 
 #define STRTABLE_ASSERT_ENTRY_STR(tbl, ent, str, len) STMT_START {                         \
     assert((ent)->length == (len));                                                        \
-    assert((ent)->hash == STRTABLE_HASH((str), (len)));                                    \
-    assert(strncmp((char *) STRTABLE_ENTRY_STR((tbl), (ent)), (char*) (str), (len)) == 0); \
+    assert((ent)->hash == STRTABLE_hash(aTHX_ (str), (len)));                              \
+    assert(memcmp((char *) STRTABLE_ENTRY_STR((tbl), (ent)), (char*) (str), (len)) == 0); \
 } STMT_END
 
 typedef struct STRTABLE         STRTABLE_t;
@@ -217,7 +240,7 @@ SRL_STATIC_INLINE STRTABLE_t * STRTABLE_new_size(const srl_buffer_t *buf, const 
 /* Caller has to fill offset field in returned STRTABLE_ENTRY_t.
  * Such approach shows better performance, BODY_POS_OFS() seems to be quite expensive
  * to calculate it on every call of STRTABLE_insert */
-SRL_STATIC_INLINE STRTABLE_ENTRY_t * STRTABLE_insert(STRTABLE_t *tbl, const unsigned char *str, U32 len, int *ok);
+SRL_STATIC_INLINE STRTABLE_ENTRY_t * STRTABLE_insert(pTHX_ STRTABLE_t *tbl, const unsigned char *str, U32 len, int *ok);
 
 SRL_STATIC_INLINE void STRTABLE_grow(STRTABLE_t *tbl);
 SRL_STATIC_INLINE void STRTABLE_clear(STRTABLE_t *tbl);
@@ -249,11 +272,11 @@ STRTABLE_new_size(const srl_buffer_t *buf, const U8 size_base2_exponent)
 
 /* lookup key, return if found, otherwise store */
 SRL_STATIC_INLINE STRTABLE_ENTRY_t *
-STRTABLE_insert(STRTABLE_t *tbl, const unsigned char *str, U32 len, int *ok)
+STRTABLE_insert(pTHX_ STRTABLE_t *tbl, const unsigned char *str, U32 len, int *ok)
 {
     UV entry;
     STRTABLE_ENTRY_t *tblent;
-    const U32 hash = STRTABLE_HASH(str, len);
+    const U32 hash = STRTABLE_hash(aTHX_ str, len);
 
     assert(len <= STRTABLE_MAX_STR_SIZE);
     *ok = 0;
@@ -264,14 +287,14 @@ STRTABLE_insert(STRTABLE_t *tbl, const unsigned char *str, U32 len, int *ok)
 
         if (   tblent->hash == hash
             && tblent->length == len
-            && strncmp((char*) STRTABLE_ENTRY_STR(tbl, tblent), (char*) str, len) == 0
+            && memcmp((char*) STRTABLE_ENTRY_STR(tbl, tblent), (char*) str, len) == 0
         ) {
             *ok = 1;
             return tblent;
         }
     }
 
-    // didn't found record, tblent == NULL
+    /* didn't found record, tblent == NULL */
     assert(tblent == NULL);
 
     if (tbl->tbl_arena_next == tbl->tbl_arena_end) {
@@ -400,11 +423,11 @@ STRTABLE_purge(STRTABLE_t *tbl, UV offset)
     arena = tbl->tbl_arena;
     arena_start = &arena->array[0];
 
-    next = tbl->tbl_arena_next;     // pointer to next available for usage element
-    entry = next - 1;               // pointer to currently inspected element
+    next = tbl->tbl_arena_next;     /* pointer to next available for usage element */
+    entry = next - 1;               /* pointer to currently inspected element */
 
     while (entry->offset >= offset) {
-        //warn("entry->offset: %d", entry->offset);
+        /*warn("entry->offset: %d", entry->offset); */
 
         /* start of remove entry from hash buckets.
          * Hash buckets are single-linked lists,
@@ -433,34 +456,34 @@ STRTABLE_purge(STRTABLE_t *tbl, UV offset)
         /* end of remove entry from hash buckets */
 
         if (entry == arena_start) {
-            //warn("entry == arena_start");
+            /*warn("entry == arena_start"); */
 
-            // entry ptr reach start of arena.
-            // If there is no arenas - our table is empty,
-            // so, make first element in arena to be available
-            // for further allocations
+            /* entry ptr reach start of arena. */
+            /* If there is no arenas - our table is empty, */
+            /* so, make first element in arena to be available */
+            /* for further allocations */
             struct STRTABLE_arena * next_arena = arena->next;
             if (!next_arena) {
-                //warn("!next_arena");
+                /*warn("!next_arena"); */
                 next = entry;
                 break;
             }
 
-            // Otherwise, move entry pointer to last item in next arena
-            // Next iteration would free this arena and
-            // adjust next pointer accordingly.
-            // See comments for next if statemnt.
+            /* Otherwise, move entry pointer to last item in next arena */
+            /* Next iteration would free this arena and */
+            /* adjust next pointer accordingly. */
+            /* See comments for next if statemnt. */
             entry = next_arena->array + arena_size - 1;
             --next;
         } else if (next == arena_start) {
-            //warn("next == arena_start");
+            /*warn("next == arena_start"); */
  
-            // next pointer reached start of arena
-            // meaning this arena is not used any more.
-            // Free arena and move next to last element in next arena.
-            // It's not possible and arena->next is NULL here,
-            // because if so, we would already exit.
-            // See entry == arena_start
+            /* next pointer reached start of arena */
+            /* meaning this arena is not used any more. */
+            /* Free arena and move next to last element in next arena. */
+            /* It's not possible and arena->next is NULL here, */
+            /* because if so, we would already exit. */
+            /* See entry == arena_start */
             struct STRTABLE_arena *next_arena = arena->next;
             Safefree(arena);
 

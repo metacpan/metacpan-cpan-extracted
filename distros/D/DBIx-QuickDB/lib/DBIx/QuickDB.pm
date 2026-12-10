@@ -2,7 +2,7 @@ package DBIx::QuickDB;
 use strict;
 use warnings;
 
-our $VERSION = '0.000066';
+our $VERSION = '0.000067';
 
 use Carp;
 use List::Util qw/first/;
@@ -173,7 +173,28 @@ Set this env var if you want QDB to use a temp dir other than the default.
 
 Set this env var to get STDOUT from the database server.
 
+=item QDB_START_TIMEOUT
+
+Seconds to wait for a server to start and accept connections. The default is
+10.
+
+=item QDB_STOP_GRACE
+
+Seconds a graceful stop waits for the server to exit before sending stronger
+signals. The default is 30.
+
+=item QDB_STOP_LEASH
+
+Extra seconds C<stop()> keeps waiting for a server stuck in shutdown, after
+warning about it, before killing the watcher. The default is 60.
+
 =back
+
+The three timeouts take a positive whole number. With any other value, the
+default is used.
+
+The MySQL-family drivers read more variables, listed in
+L<DBIx::QuickDB::Driver::MySQL> and L<DBIx::QuickDB::Driver::MariaDB>.
 
 =head1 METHODS
 

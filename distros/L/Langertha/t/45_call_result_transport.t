@@ -103,7 +103,7 @@ subtest 'simple_transcription_call' => sub {
 
 subtest 'simple_image_result' => sub {
   parity( run_all( "$base/ok/v1", 'simple_image_result', 'cat' ),
-    value => [ { b64_json => 'aGk=' } ], total_tokens => 109, model => 'gpt-image-2' );
+    value => [ { b64_json => 'aGk=' } ], total_tokens => 109, model => 'gpt-image-2.6-flare' );
 };
 
 subtest 'a 429 fails with the same text everywhere and leaves the rate limit on the engine' => sub {

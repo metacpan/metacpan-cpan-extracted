@@ -1,0 +1,153 @@
+[
+   {
+      "first_line" : "sub provider { 'MySQL Community Server' }",
+      "lines" : [
+         [
+            12,
+            12
+         ]
+      ],
+      "name" : "provider"
+   },
+   {
+      "first_line" : "sub dbd_driver_order { my $class = shift; $class->SUPER::dbd_driver_order($ENV{QDB_MYSQLD_DBD}) }",
+      "lines" : [
+         [
+            14,
+            14
+         ]
+      ],
+      "name" : "dbd_driver_order"
+   },
+   {
+      "first_line" : "sub init {",
+      "lines" : [
+         [
+            16,
+            32
+         ]
+      ],
+      "name" : "init"
+   },
+   {
+      "first_line" : "sub verify_provider {",
+      "lines" : [
+         [
+            34,
+            49
+         ]
+      ],
+      "name" : "verify_provider"
+   },
+   {
+      "first_line" : "sub viable {",
+      "lines" : [
+         [
+            51,
+            90
+         ]
+      ],
+      "name" : "viable"
+   },
+   {
+      "first_line" : "sub bootstrap {",
+      "lines" : [
+         [
+            92,
+            119
+         ]
+      ],
+      "name" : "bootstrap"
+   },
+   {
+      "first_line" : "sub _default_config {",
+      "lines" : [
+         [
+            121,
+            129
+         ]
+      ],
+      "name" : "_default_config"
+   },
+   {
+      "doc_lines" : [
+         [
+            135,
+            142
+         ]
+      ],
+      "name" : "NAME"
+   },
+   {
+      "doc_lines" : [
+         [
+            143,
+            151
+         ]
+      ],
+      "name" : "DESCRIPTION"
+   },
+   {
+      "doc_lines" : [
+         [
+            152,
+            155
+         ]
+      ],
+      "name" : "SYNOPSIS"
+   },
+   {
+      "doc_lines" : [
+         [
+            156,
+            167
+         ]
+      ],
+      "name" : "MYSQL SPECIFIC OPTIONS"
+   },
+   {
+      "doc_lines" : [
+         [
+            168,
+            179
+         ]
+      ],
+      "name" : "ENVIRONMENT VARIABLES"
+   },
+   {
+      "doc_lines" : [
+         [
+            180,
+            184
+         ]
+      ],
+      "name" : "SOURCE"
+   },
+   {
+      "doc_lines" : [
+         [
+            185,
+            192
+         ]
+      ],
+      "name" : "MAINTAINERS"
+   },
+   {
+      "doc_lines" : [
+         [
+            193,
+            200
+         ]
+      ],
+      "name" : "AUTHORS"
+   },
+   {
+      "doc_lines" : [
+         [
+            201,
+            210
+         ]
+      ],
+      "name" : "COPYRIGHT"
+   }
+]

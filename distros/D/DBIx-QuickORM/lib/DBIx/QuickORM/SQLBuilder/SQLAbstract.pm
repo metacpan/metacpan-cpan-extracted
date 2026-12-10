@@ -2,11 +2,11 @@ package DBIx::QuickORM::SQLBuilder::SQLAbstract;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 use Carp qw/croak/;
 use Scalar::Util qw/blessed/;
-use SQL::Abstract 2.000001;
+use SQL::Abstract 2.000003;
 
 use DBIx::QuickORM::Value qw/sql/;
 use DBIx::QuickORM::WhereBuilder::SQLAbstract();
@@ -189,6 +189,8 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>.
 
 =item * where_builders => \@builders - Optional: The where builders to render C<where> through.
 
+=item * arrays_as => $as - Optional: C<'in'> (the default) or C<'or'>, how an arrayref of values under a field is written.
+
 =back
 
     my ($sql, $binds) = $builder->count($users, $dialect, where => {name => 'bob'});
@@ -222,6 +224,8 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>.
 =item * where => $where - Optional: The condition.
 
 =item * where_builders => \@builders - Optional: The where builders to render C<where> through.
+
+=item * arrays_as => $as - Optional: C<'in'> (the default) or C<'or'>, how an arrayref of values under a field is written.
 
 =back
 
@@ -273,6 +277,8 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>.
 =item * where => $where - Optional: The condition.
 
 =item * where_builders => \@builders - Optional: The where builders to render C<where> through.
+
+=item * arrays_as => $as - Optional: C<'in'> (the default) or C<'or'>, how an arrayref of values under a field is written.
 
 =back
 
@@ -330,8 +336,8 @@ Undef, an empty string, and an empty hash or array match every row. If one side 
 
 =cut
 
-my %SELECT  = map { $_ => 1 } qw/fields where where_builders order_by limit offset group_by having/;
-my %WHERE   = map { $_ => 1 } qw/where where_builders/;
+my %SELECT  = map { $_ => 1 } qw/fields where where_builders arrays_as order_by limit offset group_by having/;
+my %WHERE   = map { $_ => 1 } qw/where where_builders arrays_as/;
 my %COMBINE = map { $_ => 1 } qw/op left right/;
 
 # Agent Note: the largest signed 64-bit integer, a limit PostgreSQL, SQLite, DuckDB, and the MySQL family all accept.
@@ -349,7 +355,7 @@ sub select {
 
     my ($fields, $field_binds) = $self->_fields($dialect, $request{fields});
     my $computed = $self->_having_computed($dialect, @request{qw/fields having/});
-    my ($sql, $binds) = $self->_from("SELECT $fields FROM", $source, $dialect, (map { ($_ => $request{$_}) } qw/where where_builders group_by having order_by/), computed => $computed);
+    my ($sql, $binds) = $self->_from("SELECT $fields FROM", $source, $dialect, (map { ($_ => $request{$_}) } qw/where where_builders arrays_as group_by having order_by/), computed => $computed);
     unshift @$binds => @$field_binds;
 
     my ($limit, $offset) = map { $self->_count_arg($_, $request{$_}) } qw/limit offset/;
@@ -381,7 +387,7 @@ sub update {
     }
 
     my ($from,  $from_binds)  = $source->from_sql($dialect);
-    my ($where, $where_binds) = $self->_where_clause($source, $dialect, @request{qw/where where_builders/});
+    my ($where, $where_binds) = $self->_where_clause($source, $dialect, @request{qw/where where_builders arrays_as/});
     return ("UPDATE $from SET " . join(', ' => @set) . $where, [@$from_binds, @binds, @$where_binds]);
 }
 
@@ -413,7 +419,10 @@ sub combine_where {
 
 =item $sqla = $builder->sqla($dialect)
 
-Returns the L<SQL::Abstract> object for the quote character of the dialect. It is made on first use.
+=item $sqla = $builder->sqla($dialect, arrays_as => 'or')
+
+Returns the L<SQL::Abstract> object for the quote character of the dialect and
+the C<arrays_as> setting. It is made on first use.
 
 B<Arguments:>
 
@@ -422,6 +431,12 @@ B<Arguments:>
 =item 1.
 
 $dialect - Required: A L<DBIx::QuickORM::Dialect>.
+
+=back
+
+=over 4
+
+=item * arrays_as => $as - Optional: C<'in'> (the default) turns on L<SQL::Abstract>'s C<array_as_in>, and C<'or'> leaves it off. Croaks on any other value.
 
 =back
 
@@ -434,10 +449,19 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>.
 =cut
 
 sub sqla {
-    my $self      = shift;
-    my ($dialect) = @_;
-    my $q         = $dialect->quote_char;
-    return $self->{+SQLA}->{$q} //= SQL::Abstract->new(quote_char => $q, name_sep => '.', bindtype => 'columns');
+    my $self = shift;
+    my ($dialect, %params) = @_;
+    my $as = $params{arrays_as} // 'in';
+    return $self->{+SQLA}->{$dialect->quote_char . "\0$as"} //= SQL::Abstract->new($self->_sqla_args($dialect, $as));
+}
+
+# The default injection_guard (operator names holding ';' or starting with GO) stays on. Never pass one.
+sub _sqla_args {
+    my $self = shift;
+    my ($dialect, $arrays_as) = @_;
+    $arrays_as //= 'in';
+    croak "'arrays_as' must be 'in' or 'or', got '$arrays_as'" unless $arrays_as eq 'in' || $arrays_as eq 'or';
+    return (quote_char => $dialect->quote_char, name_sep => '.', bindtype => 'columns', array_as_in => $arrays_as eq 'in' ? 1 : 0);
 }
 
 =pod
@@ -478,9 +502,13 @@ B<NOTES:>
 
 =item 1.
 
-If a marker holds undef, it becomes undef, so it gives C<IS NULL> as a plain undef does.
+If a value is a L<DBIx::QuickORM::Handle>, it becomes a subquery. Directly under a field it is written as C<IN (SELECT ...)>, and under C<-in> or C<-not_in> as that operator. Under any other operator it is in parentheses.
 
 =item 2.
+
+If a marker holds undef, it becomes undef, so it gives C<IS NULL> as a plain undef does.
+
+=item 3.
 
 If a field's value is C<\1> or C<\0>, it becomes 1 or 0, a boolean, where L<SQL::Abstract> would write it as SQL. Under an operator, as in C<< {n => {'>' => \'2'}} >>, it stays literal SQL.
 
@@ -503,6 +531,7 @@ sub _convert_where {
     my $type = ref($where) or return $where;
 
     if (blessed($where)) {
+        return $self->_subquery($where, 1) if $where->isa('DBIx::QuickORM::Handle');
         return $where             unless is_marker($where);
         return undef              unless $where->kind eq 'sql' || defined $where->value;    # so SQL::Abstract writes IS NULL
         return {-value => $where} unless $where->kind eq 'sql';
@@ -515,7 +544,13 @@ sub _convert_where {
     my %out;
     for my $key (keys %$where) {
         my $value = $where->{$key};
-        if ($ops || $key =~ m/^-/) {
+        if (blessed($value) && $value->isa('DBIx::QuickORM::Handle')) {
+            # Directly under a field a subquery is an IN. SQL::Abstract writes the parentheses an IN needs.
+            my $in  = !$ops && $key !~ m/^-/;
+            my $sub = $self->_subquery($value, !$in && $key !~ m/^-?(?:not[_ ])?in\z/i);
+            $out{$key} = $in ? {-in => $sub} : $sub;
+        }
+        elsif ($ops || $key =~ m/^-/) {
             $out{$key} = $self->_convert_where($value, $ops);
         }
         # {field => \1} is a boolean. SQL::Abstract would write the invalid SQL "field 1".
@@ -529,6 +564,13 @@ sub _convert_where {
     return \%out;
 }
 
+sub _subquery {
+    my $self = shift;
+    my ($handle, $parens) = @_;
+    my ($sql,    $binds)  = $handle->_subquery;
+    return \[($parens ? "($sql)" : $sql), @$binds];
+}
+
 sub _check {
     my $self = shift;
     my ($method, $known, $request) = @_;
@@ -540,14 +582,14 @@ sub _from {
     my $self = shift;
     my ($prefix, $source, $dialect, %clauses) = @_;
 
-    my $sqla = $self->sqla($dialect);
+    my $sqla = $self->sqla($dialect, arrays_as => $clauses{arrays_as});
     my ($from, $from_binds)   = $source->from_sql($dialect);
-    my ($where, $where_binds) = $self->_where_clause($source, $dialect, @clauses{qw/where where_builders/});
+    my ($where, $where_binds) = $self->_where_clause($source, $dialect, @clauses{qw/where where_builders arrays_as/});
     my $sql = "$prefix $from$where";
 
     $sql .= ' GROUP BY ' . join(', ' => map { $self->_name($dialect, $_) } @{$clauses{group_by}}) if $clauses{group_by};
 
-    my $having_sqla = $clauses{computed} ? $self->_computed_sqla($dialect, $clauses{computed}) : $sqla;
+    my $having_sqla = $clauses{computed} ? $self->_computed_sqla($dialect, $clauses{computed}, $clauses{arrays_as}) : $sqla;
     my ($having, @having_binds) = $having_sqla->where($self->convert_where($clauses{having}));
     $having =~ s/^ WHERE / HAVING /;
     my ($order, @order_binds) = $sqla->where(undef, $clauses{order_by});
@@ -559,12 +601,12 @@ my @DEFAULT_CHAIN = ('DBIx::QuickORM::WhereBuilder::SQLAbstract');
 
 sub _where_clause {
     my $self = shift;
-    my ($source, $dialect, $where, $chain) = @_;
+    my ($source, $dialect, $where, $chain, $arrays_as) = @_;
     return ('', []) unless defined($where) && (ref($where) || length($where));
 
     for my $builder (@{$chain // \@DEFAULT_CHAIN}) {
         next unless $builder->can_build_where($where);
-        my ($sql, $binds) = $builder->build_where($where, $source, $dialect);
+        my ($sql, $binds) = $builder->build_where($where, $source, $dialect, arrays_as => $arrays_as // 'in');
         return (length($sql) ? " WHERE $sql" : '', $binds);
     }
 
@@ -612,9 +654,9 @@ sub _having_computed {
 
 sub _computed_sqla {
     my $self = shift;
-    my ($dialect, $computed) = @_;
+    my ($dialect, $computed, $arrays_as) = @_;
 
-    my $sqla = SQL::Abstract->new(quote_char => $dialect->quote_char, name_sep => '.', bindtype => 'columns');
+    my $sqla = SQL::Abstract->new($self->_sqla_args($dialect, $arrays_as));
     $sqla->wrap_expander(
         ident => sub {
             my ($orig) = @_;
@@ -653,7 +695,6 @@ sub _value {
     return ($value->value, map { [undef, $_] } @{$value->binds});
 }
 
-
 sub _group {
     my $self = shift;
     my ($side) = @_;
@@ -663,7 +704,6 @@ sub _group {
     my ($sql, @binds) = @$$side;
     return \["( $sql )", @binds];
 }
-
 
 no Importer;    # imported functions are not methods
 

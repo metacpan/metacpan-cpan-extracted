@@ -117,4 +117,30 @@ sub run_cmd {
 	like($out, qr/git commit/, 'output hints at git commit');
 }
 
+# The copies embedded in the script must match the masters in .github/workflows
+# byte for byte, and the CI template in Generator.pm's POD must pin the same
+# action SHAs: dependabot bumps the masters alone.  The masters are not in the
+# CPAN tarball, so this only runs in a git checkout.
+SKIP: {
+	my $master_dir = File::Spec->catdir($FindBin::Bin, File::Spec->updir(), '.github', 'workflows');
+	skip 'no .github/workflows (not a git checkout)', 4 unless -d $master_dir;
+
+	my $slurp = sub { open(my $fh, '<:raw', $_[0]) or die "Cannot read $_[0]: $!"; local $/; <$fh> };
+
+	my $dir = tempdir(CLEANUP => 1);
+	my ($exit) = run_cmd($script, '--target', $dir);
+	for my $name (qw(dashboard.yml mutate.yml)) {
+		my $deployed = $slurp->(File::Spec->catfile($dir, '.github', 'workflows', $name));
+		my $master   = $slurp->(File::Spec->catfile($master_dir, $name));
+		ok($deployed eq $master, "deployed $name is identical to .github/workflows/$name");
+	}
+
+	my $dashboard = $slurp->(File::Spec->catfile($master_dir, 'dashboard.yml'));
+	my $pod = $slurp->(File::Spec->catfile($FindBin::Bin, File::Spec->updir(), 'lib', 'App', 'Test', 'Generator.pm'));
+	for my $action ('shogo82148/actions-setup-perl', 'actions/checkout') {
+		my ($pin) = $dashboard =~ m{\Q$action\E@([0-9a-f]{40})};
+		like($pod, qr{\Q$action\E\@\Q$pin\E}, "Generator.pm POD pins $action to the same SHA as dashboard.yml");
+	}
+}
+
 done_testing();

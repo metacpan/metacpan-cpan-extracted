@@ -10,6 +10,9 @@ src/generator/allocations/allocations_cache.h
 src/generator/checkpoint
 src/generator/checkpoint/checkpoint.cc
 src/generator/checkpoint/checkpoint.h
+src/generator/forest
+src/generator/forest/forest.cc
+src/generator/forest/forest.h
 src/generator/rule
 src/generator/rule/nonterminal_rule.cc
 src/generator/rule/nonterminal_rule.h

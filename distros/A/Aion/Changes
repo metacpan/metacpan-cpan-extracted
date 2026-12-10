@@ -1,5 +1,9 @@
 Revision history for Perl extension Aion
 
+2.7 2026-12-09T16:35:15Z
+
+    - minimise pleroma
+
 2.6 2026-11-27T18:15:03Z
 
     - types `Uni` and `Bin` redefined: `Uni` is a string with the utf8 flag or with chars < 128, `Bin` is a string without the utf8 flag

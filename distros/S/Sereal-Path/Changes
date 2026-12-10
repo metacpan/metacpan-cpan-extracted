@@ -1,5 +1,76 @@
 Revision history for Perl extension Sereal-Path
 
+7.012
+  * Build fixes for NetBSD, Windows and distributions using an installed csnappy
+  * build with the bundled csnappy when the installed one mishandles
+    truncated input (GH #364), and without compiler warnings under -Wall
+  * build again with BSD make: the bundled zstd Makefile no longer uses GNU
+    make conditionals
+
+7.011
+  * build without a format warning on 32-bit perls
+  * share the version number of the Sereal::Encoder and Sereal::Decoder
+    release the tests require
+  * free the embedded decoder's tables in Iterator with the bundled
+    srl_inthash.h table that Sereal::Decoder now uses
+  * use standard variadic trace macros, including format-only calls,
+    without evaluating disabled trace arguments
+  * support protocol 7 input with Encoder/Decoder 7.011 test coverage;
+    require Perl 5.14, matching the shared reader
+  * fix parallel bundled builds of Path, Iterator and Tie, including
+    standalone Tie configuration and incremental builds
+  * keep a stable document snapshot in Iterator; reset state on successful
+    set(), and preserve the previous cursor if replacement fails
+  * distinguish character and binary hash keys in Iterator, Path and Tie
+  * visit every sibling in nested union queries and retain borrowed iterators
+  * decode padded and final scalar aliases correctly; bound backward
+    lookups and report invalid cursor operations without corrupting state
+  * finalize blessings and weak references in partial decode, including
+    copied class names, frozen argument wrappers and earlier referents
+  * share a lazy sparse class index across views of an immutable document
+    so independent lookups retain classes applied elsewhere in the input
+  * limit query depth to 256 components by default (max_query_depth);
+    check numeric indices before narrowing and omit unused route formatting
+  * keep native Path and Tie objects in their creating interpreter
+  * keep generated XS code compatible with C90 on older Perl builds
+  * isolate embedded Decoder C entry points from globally loaded core
+    libraries, preventing symbol interposition across different layouts
+  * preserve bare regexps on older Perl by eagerly decoding affected Tie
+    views; keep ordinary regexp references lazy and cache the document scan
+  * clear a stale shared-reference offset on rewind so union queries visit
+    every item after a REFP
+  * accept whitespace around indexes in array union lists such as $[0, 2]
+  * retarget a stale Iterator build to Tie's blib for standalone Tie builds
+    and refresh its XS destination and environment settings on reconfiguration
+
+6.000_001
+  * treat UNDEF_DEADLY (EXTEND 0xff) as ordinary undef when reading or
+    skipping a value
+  * Sereal::Path::Iterator reads protocol v5 and v6 documents: YES/NO
+    booleans, FLOAT_128 and keyed checksums (checksum_policy and
+    checksum_key_vN options, also accepted by Sereal::Path->new)
+  * decode() now accepts tags newer than protocol v1, such as booleans,
+    NEG_VARINT and v-strings, and decodes REFP targets again
+  * bounds-check FLOAT/DOUBLE/LONG_DOUBLE payloads; LONG_DOUBLE is
+    sizeof(long double) like in Sereal::Decoder
+  * fix PAD swallowing the tag after it in step_in() and next()
+  * link against installed zstd/miniz when they are used
+  * fix configuring in a git worktree
+  * check for the end of input before reading the tag after REFN and
+    after an OBJECT class name
+  * reject a COPY, REFP, ALIAS or OBJECTV offset that does not point before
+    its own tag: a COPY or ALIAS of itself made info() and Sereal::Path
+    queries loop forever
+  * decode() reads each untracked REFP/ALIAS target once: a reference to
+    an enclosing item recursed until the C stack overflowed, and chains
+    of them took exponential time
+  * reject protocol v1 offsets that point into the header, which for a
+    compressed document exposed bytes that were never written
+  * decode_and_next() continues after an ALIAS rather than after its target
+  * fix a signed overflow stepping through an array range with a large
+    step, such as $[1::2147483647]
+  * bump Sereal prereq version to 6.000_001
+
 4.004 Nov 13 2017
   * fix Devel::CheckLib
   * convert C++ comments to C comments

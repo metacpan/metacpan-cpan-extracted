@@ -10,7 +10,7 @@ use PDL::Core ();
 use PDL::Lite ();
 use PDL::Types ();
 
-our $VERSION   = '0.013';
+our $VERSION   = '0.015';
 our @EXPORT_OK = qw(rsafetensors wsafetensors safetensors_header);
 
 my %DTYPE_TO_PDL = (
@@ -75,6 +75,9 @@ sub rsafetensors {
     my ($header, $header_len, $file_size) = _read_header_fh($fh);
 
     my $data_start = 8 + $header_len;
+    my $file_meta = ref($header->{'__metadata__'}) eq 'HASH'
+        ? $header->{'__metadata__'}
+        : {};
     my %tensors;
 
     for my $name (sort keys %{$header}) {
@@ -125,6 +128,11 @@ sub rsafetensors {
         my $pdl = PDL->zeroes($pdl_type, @shape);
         ${ $pdl->get_dataref } = $raw;
         $pdl->upd_data;
+        $pdl->sethdr({
+            name   => $name,
+            format => 'safetensors',
+            meta   => { %{$file_meta} },
+        });
         $tensors{$name} = $pdl;
     }
 
@@ -138,9 +146,9 @@ sub wsafetensors {
         unless defined $file && ref($tensors) eq 'HASH';
 
     my %header;
-    if (ref($metadata) eq 'HASH' && %{$metadata}) {
-        $header{'__metadata__'} = $metadata;
-    }
+    my %explicit_meta = (ref($metadata) eq 'HASH') ? %{$metadata} : ();
+    my %harvested_meta;
+    my %meta_source;
 
     my @chunks;
     my $offset = 0;
@@ -149,6 +157,22 @@ sub wsafetensors {
         my $pdl = $tensors->{$name};
         croak "Value for '$name' is not a PDL ndarray"
             unless ref($pdl) && eval { $pdl->isa('PDL') };
+
+        my $hdr = $pdl->gethdr;
+        if (ref($hdr) eq 'HASH' && ref($hdr->{meta}) eq 'HASH') {
+            for my $k (sort keys %{ $hdr->{meta} }) {
+                next if exists $explicit_meta{$k};
+                my $v = $hdr->{meta}{$k};
+                croak "Metadata key '$k' on tensor '$name' must be a scalar"
+                    if ref($v);
+                my $str = defined($v) ? "$v" : '';
+                if (exists $harvested_meta{$k} && $harvested_meta{$k} ne $str) {
+                    croak "Conflicting metadata for key '$k' between '$meta_source{$k}' and '$name'";
+                }
+                $harvested_meta{$k} = $str;
+                $meta_source{$k}    = $name;
+            }
+        }
 
         my $type_name = $pdl->type->ioname;
         my $dtype = $PDL_TO_DTYPE{$type_name}
@@ -166,6 +190,16 @@ sub wsafetensors {
         };
         push @chunks, $raw;
         $offset += $len;
+    }
+
+    my %merged_meta = %harvested_meta;
+    for my $k (sort keys %explicit_meta) {
+        my $v = $explicit_meta{$k};
+        croak "Metadata key '$k' must be a scalar" if ref($v);
+        $merged_meta{$k} = defined($v) ? "$v" : '';
+    }
+    if (%merged_meta) {
+        $header{'__metadata__'} = \%merged_meta;
     }
 
     my $json_bytes = encode_json(\%header);
@@ -211,11 +245,21 @@ ndarrays.
 =head2 wsafetensors($file, \%tensors, [\%metadata])
 
 Writes a hashref of named L<PDL> ndarrays to C<$file> in Safetensors format.
+File-level C<__metadata__> entries are harvested from each ndarray's
+C<< $pdl->hdr->{meta} >> hashref when present; any keys supplied in the
+optional C<\%metadata> argument take precedence. Croaks if two tensors carry
+conflicting values for the same C<meta> key without an explicit override.
 
 =head2 rsafetensors($file)
 
 Reads all tensors from C<$file> and returns a hashref mapping tensor names to
-L<PDL> ndarrays.
+L<PDL> ndarrays. Each returned ndarray has its C<hdr> populated as:
+
+    {
+        name   => $tensor_name,
+        format => 'safetensors',
+        meta   => { %file_metadata },
+    }
 
 =head2 safetensors_header($file)
 

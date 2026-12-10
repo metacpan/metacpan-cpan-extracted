@@ -20,11 +20,11 @@ Readonly my $GROUP_PURE     => 'pure';
 Readonly my $GROUP_MUTATING => 'mutating';
 Readonly my $GROUP_IMPURE   => 'impure';
 
-our $VERSION = '0.53';
+our $VERSION = '0.54';
 
 =head1 VERSION
 
-Version 0.53
+Version 0.54
 
 =head1 DESCRIPTION
 

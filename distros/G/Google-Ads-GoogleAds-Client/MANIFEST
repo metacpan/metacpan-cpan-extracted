@@ -6924,6 +6924,7 @@ lib/Google/Ads/GoogleAds/V26/Enums/LegacyAppInstallAdAppStoreEnum.pm
 lib/Google/Ads/GoogleAds/V26/Enums/LiftMeasurementFlightStatusEnum.pm
 lib/Google/Ads/GoogleAds/V26/Enums/LiftMeasurementSurveyResolutionLevelEnum.pm
 lib/Google/Ads/GoogleAds/V26/Enums/LiftMetricTypeEnum.pm
+lib/Google/Ads/GoogleAds/V26/Enums/LiftOutcomeEnum.pm
 lib/Google/Ads/GoogleAds/V26/Enums/LinkedAccountTypeEnum.pm
 lib/Google/Ads/GoogleAds/V26/Enums/LinkedProductTypeEnum.pm
 lib/Google/Ads/GoogleAds/V26/Enums/ListingGroupFilterCustomAttributeIndexEnum.pm
@@ -7456,6 +7457,7 @@ lib/Google/Ads/GoogleAds/V26/Resources/OptimizeAdRotationRecommendation.pm
 lib/Google/Ads/GoogleAds/V26/Resources/OptimizeForNewCustomersRecommendation.pm
 lib/Google/Ads/GoogleAds/V26/Resources/PaidOrganicSearchTermView.pm
 lib/Google/Ads/GoogleAds/V26/Resources/ParentalStatusView.pm
+lib/Google/Ads/GoogleAds/V26/Resources/PartnerMatchUserListView.pm
 lib/Google/Ads/GoogleAds/V26/Resources/PaymentsAccount.pm
 lib/Google/Ads/GoogleAds/V26/Resources/PaymentsAccountInfo.pm
 lib/Google/Ads/GoogleAds/V26/Resources/PendingAccountBudgetProposal.pm
@@ -8409,6 +8411,7 @@ t/020_ResourcesNames.t
 t/021_OperationService.t
 t/022_SearchStreamHandler.t
 t/023_OAuth2ServiceAccountsHandler.t
+t/024_ModuleVersions.t
 t/testdata/exception_bad_request.json
 t/testdata/exception_google_ads_failure.json
 t/testdata/exception_stream_search.json

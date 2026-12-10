@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::Type;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 use Carp qw/croak/;
 use Storable();
@@ -159,6 +159,50 @@ C<canonical_key_value()> runs for every row read from a table whose key uses thi
 =item 3.
 
 Building the map croaks if the type of a key field lacks this method.
+
+=back
+
+=item $bool = $type->validate_raw($raw, field => \%field, connection => $conn)
+
+Optional, and the role does not provide it. Returns true if C<$raw> is in the
+field's database form. The ORM calls it on what an object's C<qorm_deflate()>
+returned for a field of this type, and croaks when it returns false.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$raw - Required: The value about to be sent, never undef.
+
+=back
+
+=over 4
+
+=item * field => \%field - Required: The field's record.
+
+=item * connection => $conn - Required: The L<DBIx::QuickORM::Connection>.
+
+=back
+
+    # 32 hex digits in lower case
+    sub validate_raw {
+        my ($class, $raw, %params) = @_;
+        return $raw =~ m/^[0-9a-f]{32}\z/ ? 1 : 0;
+    }
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+An object's C<qorm_deflate()> wins over the type's C<deflate()>, so C<validate_raw()> is the type's only say in what is sent.
+
+=item 2.
+
+UUID, JSON, DateTime, and Boolean have one.
 
 =back
 
@@ -332,7 +376,7 @@ When it returns false, a value is deflated only if it is wrapped in C<inflated()
 
 =item 4.
 
-If a value has no field, such as a bind in raw SQL or in C<sql()>, it is sent as given, since no type can deflate it.
+If a value has no field, such as a bind in raw SQL or in C<sql()>, it is sent as given, since no type can deflate it. Objects with C<qorm_deflate()> deflate themselves there too.
 
 =item 5.
 
@@ -615,7 +659,7 @@ B<NOTES:>
 
 =item 1.
 
-The field record may hold C<table>, C<name>, C<affinity>, C<db_type>, C<type>, C<size>, C<orm_type>, the hints C<format> and C<generate>, and the scan facts C<db_fills> and C<db_refuses_value>.
+The field record may hold C<table>, C<name>, C<affinity>, C<db_type>, C<type>, C<size>, C<orm_type>, the hints C<format> and C<generate>, and the scan facts C<db_fills>, C<db_fills_after_insert>, and C<db_refuses_value>.
 
 =item 2.
 

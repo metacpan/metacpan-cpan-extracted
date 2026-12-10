@@ -3,7 +3,7 @@ package Developer::Dashboard::Collector;
 use strict;
 use warnings;
 
-our $VERSION = '6.43';
+our $VERSION = '6.50';
 
 use Exporter qw(import);
 our @EXPORT_OK = qw(readfile);
@@ -261,15 +261,30 @@ sub mark_run_finished {
 # Resets one collector's consumer-facing status so a stopped loop is no longer
 # reported as running. Clears the live-run counters while preserving the other
 # recorded status fields, and records when the collector was stopped so prompt,
-# web, and CLI status readers reflect the stop immediately.
+# web, and CLI status readers reflect the stop immediately. A collector with
+# no status file yet is left alone - the bare method is a no-op there and
+# returns undef; the command layer's stop path, which must record a user
+# stop even for a never-run collector, uses record_stopped() instead.
 # Input: collector name string.
-# Output: written status file path, or undef when the collector has no status
-# file yet (nothing to reset).
+# Output: written status file path, or undef when there is no status file.
 sub mark_stopped {
     my ( $self, $name ) = @_;
     die 'Missing collector name' if !defined $name || $name eq '';
     my $paths = $self->collector_paths($name);
     return if !-f $paths->{status};
+    return $self->record_stopped($name);
+}
+
+# record_stopped($name)
+# The command layer's stop record: the same field updates as
+# mark_stopped(), but a collector with no status file yet gains one
+# carrying the stop, so a user stop of a never-run collector is
+# recorded exactly like any other stop.
+# Input: collector name string.
+# Output: written status file path.
+sub record_stopped {
+    my ( $self, $name ) = @_;
+    die 'Missing collector name' if !defined $name || $name eq '';
     return $self->update_status(
         $name,
         sub {

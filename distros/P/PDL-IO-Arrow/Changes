@@ -1,5 +1,9 @@
 Revision history for PDL-IO-Arrow
 
+0.015  2026-12-09
+        - Bump PDL prerequisite to >= 2.093.
+        - Populate namespaced ->hdr metadata ({ name, format, meta => { source } }) on ndarrays returned by rarrow() and rparquet(), with t/hdr-metadata.t coverage.
+
 0.014  2026-12-07
         - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
 

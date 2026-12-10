@@ -2,7 +2,7 @@
 use strict;
 use warnings;
 
-
+use 5.024;
 
 use ExtUtils::MakeMaker;
 
@@ -28,8 +28,10 @@ my %WriteMakefileArgs = (
     "bin/langertha_whisper"
   ],
   "LICENSE" => "perl",
+  "MIN_PERL_VERSION" => "5.024",
   "NAME" => "Langertha",
   "PREREQ_PM" => {
+    "Carp" => "1.50",
     "Compress::Raw::Bzip2" => 0,
     "Compress::Raw::Zlib" => 0,
     "File::ShareDir::ProjectDistDir" => 0,
@@ -39,8 +41,7 @@ my %WriteMakefileArgs = (
     "HTTP::Message" => 0,
     "IO::Socket::SSL" => 0,
     "Import::Into" => 0,
-    "JSON::MaybeXS" => 0,
-    "JSON::PP" => 0,
+    "JSON::MaybeXS" => "1.004000",
     "JSON::Schema::Modern" => "0.617",
     "LWP::Protocol::https" => 0,
     "LWP::UserAgent" => 0,
@@ -56,18 +57,13 @@ my %WriteMakefileArgs = (
     "Time::HiRes" => 0,
     "Time::Moment" => 0,
     "URI" => 0,
-    "YAML::PP" => 0,
-    "YAML::XS" => 0
+    "YAML::PP" => 0
   },
   "TEST_REQUIRES" => {
     "HTTP::Daemon" => 0,
-    "Math::Vector::Similarity" => 0,
-    "Module::Runtime" => 0,
-    "Perl::Critic" => "1.156",
-    "Test2::Suite" => 0,
-    "Test::Perl::Critic" => 0
+    "Test2::Suite" => 0
   },
-  "VERSION" => "0.505",
+  "VERSION" => "0.506",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -75,6 +71,7 @@ my %WriteMakefileArgs = (
 
 
 my %FallbackPrereqs = (
+  "Carp" => "1.50",
   "Compress::Raw::Bzip2" => 0,
   "Compress::Raw::Zlib" => 0,
   "File::ShareDir::ProjectDistDir" => 0,
@@ -85,14 +82,12 @@ my %FallbackPrereqs = (
   "HTTP::Message" => 0,
   "IO::Socket::SSL" => 0,
   "Import::Into" => 0,
-  "JSON::MaybeXS" => 0,
-  "JSON::PP" => 0,
+  "JSON::MaybeXS" => "1.004000",
   "JSON::Schema::Modern" => "0.617",
   "LWP::Protocol::https" => 0,
   "LWP::UserAgent" => 0,
   "Log::Any" => 0,
   "MIME::Base64" => 0,
-  "Math::Vector::Similarity" => 0,
   "Module::Pluggable" => 0,
   "Module::Runtime" => 0,
   "Moose" => 0,
@@ -100,14 +95,11 @@ my %FallbackPrereqs = (
   "Net::SSLeay" => 0,
   "OpenAPI::Modern" => "0.089",
   "Path::Tiny" => 0,
-  "Perl::Critic" => "1.156",
   "Test2::Suite" => 0,
-  "Test::Perl::Critic" => 0,
   "Time::HiRes" => 0,
   "Time::Moment" => 0,
   "URI" => 0,
-  "YAML::PP" => 0,
-  "YAML::XS" => 0
+  "YAML::PP" => 0
 );
 
 

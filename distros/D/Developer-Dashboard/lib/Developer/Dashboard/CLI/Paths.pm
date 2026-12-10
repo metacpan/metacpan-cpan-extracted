@@ -3,7 +3,7 @@ package Developer::Dashboard::CLI::Paths;
 use strict;
 use warnings;
 
-our $VERSION = '6.43';
+our $VERSION = '6.50';
 
 use Cwd qw(abs_path);
 use File::Basename qw(basename);
@@ -894,7 +894,7 @@ output.
   d2 paths
   d2 path resolve bookmarks
   d2 path cdr project alpha ".*service"
-  cdr ch.workspace
+  cdr demo.workspace
   d2 paths -o json
   d2 path complete-cdr 2 cdr project alp
   d2 path add work ~/projects/work

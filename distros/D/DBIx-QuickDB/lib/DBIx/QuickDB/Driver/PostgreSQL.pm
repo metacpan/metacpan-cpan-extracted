@@ -2,7 +2,7 @@ package DBIx::QuickDB::Driver::PostgreSQL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000066';
+our $VERSION = '0.000067';
 
 use DBIx::QuickDB::Util qw/strip_hash_defaults env_timeout find_bin/;
 use Time::HiRes qw/sleep time/;

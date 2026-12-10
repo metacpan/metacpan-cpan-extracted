@@ -102,8 +102,10 @@ t/acceptance/Examples.t
 t/acceptance/FollowFK.t
 t/acceptance/Handles.t
 t/acceptance/Identity.t
+t/acceptance/IdentityNonKey.t
 t/acceptance/InsertFK.t
 t/acceptance/InsertMany.t
+t/acceptance/InsertManyLimits.t
 t/acceptance/InsertManyPaths.t
 t/acceptance/Joins.t
 t/acceptance/KeyGen.t
@@ -136,6 +138,7 @@ t/acceptance/Map.t
 t/acceptance/MySQLJSONText.t
 t/acceptance/Primitives.t
 t/acceptance/QueryDeflation.t
+t/acceptance/QueryValues.t
 t/acceptance/RowClassOption.t
 t/acceptance/RowDataCopies.t
 t/acceptance/RowLifecycle.t
@@ -224,6 +227,7 @@ t/unit/Connection.t
 t/unit/Connection/Offline.t
 t/unit/Connection_deflate.t
 t/unit/Connection_primitives.t
+t/unit/Connection_setup.t
 t/unit/DSL.t
 t/unit/Debug.t
 t/unit/Dialect.t
@@ -250,6 +254,7 @@ t/unit/QuickORM_as_given.t
 t/unit/QuickORM_find_or_insert.t
 t/unit/QuickORM_follow_fk.t
 t/unit/QuickORM_map.t
+t/unit/QuickORM_reconnect.t
 t/unit/Role.t
 t/unit/Role/LookupTable.t
 t/unit/Role/Row.t

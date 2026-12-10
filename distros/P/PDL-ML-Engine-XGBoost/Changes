@@ -1,5 +1,9 @@
 Revision history for PDL-ML-Engine-XGBoost
 
+0.016  2026-12-09
+        - Bump PDL prerequisite to >= 2.093, add CLONE_SKIP on XS handle classes, and add PDL::ML to TEST_REQUIRES.
+        - Implement OO Estimator contract (engine_name, backend_version, new, fit, predict, save, load) wrapping XGBoost::Booster, with Test::PDL::ML::is_estimator_compliant coverage.
+
 0.015  2026-12-07
         - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
 

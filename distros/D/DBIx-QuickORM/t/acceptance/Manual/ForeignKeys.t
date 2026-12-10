@@ -81,11 +81,11 @@ do_for_pg {
 
     # FROM AGGREGATE AND JOIN ROWS
     {
-        my $stat = $orm->handle('posts')->group_by('user_id')->fields({user_id => 'user_id', posts => [count => '*']})->order_by('user_id')->first;
+        my $stat = $orm->handle('posts')->group_by('user_id')->fields({user_id => 'user_id', posts => [count => '*']})->order_by('user_id')->one;
 
         my $user = $stat->follow_fk('users')->only;                                               # user_id kept its key
 
-        my $pair = $orm->handle('posts')->join('users')->order_by('posts.id')->first;
+        my $pair = $orm->handle('posts')->join('users')->order_by('posts.id')->one;
         my @more = $pair->row('users')->follow_fk('posts')->all;                                  # each table's row is an ordinary row
 
         is($user->field('name'), 'Ann', "follow_fk from an aggregate row");

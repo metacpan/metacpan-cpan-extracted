@@ -1,5 +1,5 @@
 package Langertha::Input::Tools;
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 # ABSTRACT: Backwards-compat facade over Langertha::Tool / Langertha::ToolChoice
 use strict;
 use warnings;
@@ -88,7 +88,7 @@ Langertha::Input::Tools - Backwards-compat facade over Langertha::Tool / Langert
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SUPPORT
 

@@ -1,6 +1,6 @@
 package Langertha::Role::KeepAlive;
 # ABSTRACT: Role for engines that support keep-alive duration
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
 
 has keep_alive => (
@@ -43,7 +43,7 @@ Langertha::Role::KeepAlive - Role for engines that support keep-alive duration
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head2 keep_alive
 

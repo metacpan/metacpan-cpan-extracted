@@ -8,7 +8,7 @@ use JSON::MaybeXS qw(decode_json);
 use PDL::Core ();
 use PDL::Lite ();
 
-our $VERSION = '0.013';
+our $VERSION = '0.014';
 
 sub new {
     my ($class, %args) = @_;
@@ -30,6 +30,11 @@ sub new {
         merge_rank => \%merge_rank,
         unk_id     => $unk_id,
     }, $class;
+}
+
+sub load {
+    my ($class, $file) = @_;
+    return $class->from_file($file);
 }
 
 sub from_file {
@@ -69,8 +74,9 @@ sub _bpe_word {
 }
 
 sub encode {
-    my ($self, $text) = @_;
+    my ($self, $text, $type) = @_;
     $text = '' unless defined $text;
+    $type = PDL::indx() unless defined $type;
     my @ids;
     my $vocab = $self->{vocab};
     for my $word (split /\s+/, $text) {
@@ -83,7 +89,7 @@ sub encode {
             }
         }
     }
-    return PDL::Core::pdl(PDL::long(), \@ids);
+    return PDL::Core::pdl($type, \@ids);
 }
 
 sub decode {

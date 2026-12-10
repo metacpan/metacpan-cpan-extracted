@@ -492,7 +492,7 @@ for my $case (
 {
 	my $env = TestSync->new_env();
 
-	my $big = join '', map { chr(($_ * 37) % 256) } 1 .. 700_000;
+	my $big = TestSync->bytes(700_000, sub { $_[0] * 37 });
 	$env->write_file('client', 'big.bin', $big, $T0);
 
 	my $result = $env->sync();

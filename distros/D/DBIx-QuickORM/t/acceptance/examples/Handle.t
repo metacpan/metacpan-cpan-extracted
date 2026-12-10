@@ -81,6 +81,25 @@ do_for_pg {
         is(\@old,                         [],               "sql() as a value");
     }
 
+    # where: arrays and subqueries
+    {
+        my $users = $orm->handle('users');
+
+        my @some = $users->where({id => [1, 2, 3]})->all;    # "id" IN ( ?, ?, ? )
+
+        my $posters = $orm->handle('posts')->fields(['user_id'])->where({views => {'>' => 100}});
+
+        my @popular = $users->where({id => $posters})->all;                 # "id" IN ( SELECT "user_id" FROM "posts" WHERE ... )
+        my @quiet   = $users->where({id => {-not_in => $posters}})->all;    # NOT IN
+
+        $orm->handle('posts')->where({user_id => $users->fields(['id'])->where({name => 'Spam'})})->delete;
+
+        is(scalar(@some),                3,  "an arrayref of values is IN");
+        is(\@popular,                    [], "no post has over 100 views");
+        is(scalar(@quiet),               3,  "so NOT IN gives every user");
+        is($orm->handle('posts')->count, 4,  "no user is named Spam, so nothing was deleted");
+    }
+
     # and, or
     {
         my $alice   = $orm->handle('users')->where({name => 'Alice'});
@@ -221,7 +240,7 @@ do_for_pg {
     {
         my @data = $orm->handle('users')->data_only->all;
         my $name = $data[0]->{name};
-        $data[0]->{name} = 'Changed';    # changes nothing the ORM holds
+        $data[0]->{name} = 'Changed';                                     # changes nothing the ORM holds
 
         is(ref($data[0]), 'HASH', "rows are hashrefs");
         ok(length($name), "holding the row data");
@@ -266,6 +285,17 @@ do_for_pg {
         is(names($h->all),     ['Bob'],                                       "renders the where");
     }
 
+    # arrays_as_in, arrays_as_or
+    {
+        my $ids = $orm->handle('users')->where({id => [1, 2, 3]});    # "id" IN ( ?, ?, ? )
+        my $ors = $ids->arrays_as_or;                                 # ( "id" = ? OR "id" = ? OR "id" = ? )
+        my $ins = $ors->arrays_as_in;                                 # IN again
+
+        is($ids->count, 3, "IN");
+        is($ors->count, 3, "OR matches the same rows");
+        is($ins->count, 3, "and IN again");
+    }
+
     # join
     {
         my @rows = $orm->handle('posts')->join('users', as => 'author')->where({
@@ -290,10 +320,10 @@ do_for_pg {
         $orm->insert(users => {name => 'Amy', email => 'amy@example.com'});
 
         my @same = $orm->handle('users')->inner_join(
-                'users',
-                as  => 'twin',
-                via => {name => 'name'},
-            )->where('users.id <> twin.id')->data_only->all;
+            'users',
+            as  => 'twin',
+            via => {name => 'name'},
+        )->where('users.id <> twin.id')->data_only->all;
 
         my $twin = $same[0]->{'twin.name'};               # row data, keyed component.field
 
@@ -301,7 +331,16 @@ do_for_pg {
         is($twin,         'Amy', "keyed component.field");
     }
 
-    # Reading: first, last
+    # Reading: one, only
+    {
+        my $newest = $orm->handle('posts')->order_by({-desc => 'id'})->one;
+        my $bob    = $orm->handle('users')->where({email => 'bob@example.com'})->only;
+
+        is($newest->field('id'), $orm->handle('posts')->order_by({-desc => 'id'})->first->field('id'), "one");
+        is($bob->field('name'),  'Bob',                                                                "only");
+    }
+
+    # first, last
     {
         my $h = $orm->handle('users')->order_by('name');
 
@@ -315,12 +354,6 @@ do_for_pg {
     {
         my @all = $orm->handle('users')->all;
         is(scalar(@all), 4, "all");
-    }
-
-    # only
-    {
-        my $bob = $orm->handle('users')->where({email => 'bob@example.com'})->only;
-        is($bob->field('name'), 'Bob', "only");
     }
 
     # next, reset
@@ -568,11 +601,11 @@ do_for_pg {
     {
         # posts, their author, and whoever referred the author
         my @chain = $orm->handle('posts')->join('users', as => 'author')->left_join(
-                'users',
-                as   => 'referrer',
-                from => 'author',
-                link => {referred_by => 'id'},
-            )->all;
+            'users',
+            as   => 'referrer',
+            from => 'author',
+            link => {referred_by => 'id'},
+        )->all;
 
         my $referrer = $chain[0]->row('referrer');    # undef when nobody referred the author
 

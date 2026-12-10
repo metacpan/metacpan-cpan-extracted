@@ -7,7 +7,7 @@ use Carp qw(croak);
 use Exporter qw(import);
 use PDL::LiteF;
 
-our $VERSION   = '0.013';
+our $VERSION   = '0.014';
 our @EXPORT_OK = qw(ronnx wonnx);
 
 # Minimal Protobuf wire-format encoder/decoder for ONNX ModelProto / GraphProto / TensorProto
@@ -94,11 +94,19 @@ sub ronnx {
   my $buf = do { local $/; <$fh> };
   close $fh;
 
-  my %model = (nodes => [], initializers => {});
+  my %model = (nodes => [], initializers => {}, metadata_props => {});
   for my $f (@{ _parse_fields($buf) }) {
     my ($fn, $wt, $val) = @$f;
-    if    ($fn == 1) { $model{ir_version}    = $val }
-    elsif ($fn == 2) { $model{producer_name} = $val }
+    if    ($fn == 1)  { $model{ir_version}    = $val }
+    elsif ($fn == 2)  { $model{producer_name} = $val }
+    elsif ($fn == 14) {
+      my ($mk, $mv) = ('', '');
+      for my $mf (@{ _parse_fields($val) }) {
+        $mk = $mf->[2] if $mf->[0] == 1;
+        $mv = $mf->[2] if $mf->[0] == 2;
+      }
+      $model{metadata_props}{$mk} = $mv if length $mk;
+    }
     elsif ($fn == 7) {
       for my $gf (@{ _parse_fields($val) }) {
         my ($gfn, $gwt, $gval) = @$gf;
@@ -116,9 +124,35 @@ sub ronnx {
         }
         elsif ($gfn == 5) {
           my $t = _decode_tensor($gval);
-          $model{initializers}{ $t->{name} || '' } = $t->{pdl} // $t;
+          my $tname = $t->{name} || '';
+          if (defined $t->{pdl}) {
+            $t->{pdl}->sethdr({
+              name   => $tname,
+              format => 'onnx',
+              meta   => {
+                (defined $model{ir_version}    ? (ir_version    => $model{ir_version})    : ()),
+                (defined $model{producer_name} ? (producer_name => $model{producer_name}) : ()),
+              },
+            });
+          }
+          $model{initializers}{$tname} = $t->{pdl} // $t;
         }
       }
+    }
+  }
+  # Attach final metadata_props + ir_version + producer_name to all initializer ndarrays
+  for my $tname (keys %{ $model{initializers} }) {
+    my $pdl = $model{initializers}{$tname};
+    if (ref($pdl) && eval { $pdl->isa('PDL') }) {
+      $pdl->sethdr({
+        name   => $tname,
+        format => 'onnx',
+        meta   => {
+          %{ $model{metadata_props} },
+          (defined $model{ir_version}    ? (ir_version    => $model{ir_version})    : ()),
+          (defined $model{producer_name} ? (producer_name => $model{producer_name}) : ()),
+        },
+      });
     }
   }
   return \%model;
@@ -126,6 +160,9 @@ sub ronnx {
 
 sub wonnx {
   my ($path, $spec) = @_;
+  my %explicit_props = (ref($spec->{metadata_props}) eq 'HASH') ? %{ $spec->{metadata_props} } : ();
+  my (%harvested_props, %prop_source);
+
   my $graph = '';
   $graph .= _enc_str(2, $spec->{graph_name} || 'pdl_graph');
   for my $n (@{ $spec->{nodes} || [] }) {
@@ -137,7 +174,22 @@ sub wonnx {
     $graph .= _enc_str(1, $nb);
   }
   for my $name (sort keys %{ $spec->{initializers} || {} }) {
-    my $p = float($spec->{initializers}{$name})->sever;
+    my $raw_pdl = $spec->{initializers}{$name};
+    my $hdr = (ref($raw_pdl) && eval { $raw_pdl->isa('PDL') }) ? $raw_pdl->gethdr : undef;
+    if (ref($hdr) eq 'HASH' && ref($hdr->{meta}) eq 'HASH') {
+      for my $k (sort keys %{ $hdr->{meta} }) {
+        next if $k eq 'ir_version' || $k eq 'producer_name' || exists $explicit_props{$k};
+        my $v = $hdr->{meta}{$k};
+        croak "Metadata key '$k' on tensor '$name' must be a scalar" if ref($v);
+        my $str = defined($v) ? "$v" : '';
+        if (exists $harvested_props{$k} && $harvested_props{$k} ne $str) {
+          croak "Conflicting metadata for key '$k' between '$prop_source{$k}' and '$name'";
+        }
+        $harvested_props{$k} = $str;
+        $prop_source{$k}     = $name;
+      }
+    }
+    my $p = float($raw_pdl)->sever;
     my $tb = '';
     for my $d (reverse $p->dims) { $tb .= _enc_int(1, $d) }
     $tb .= _enc_int(2, 1); # FLOAT
@@ -145,9 +197,18 @@ sub wonnx {
     $tb .= _enc_str(9, pack('f<*', $p->flat->list));
     $graph .= _enc_str(5, $tb);
   }
+  my %merged_props = %harvested_props;
+  for my $k (sort keys %explicit_props) {
+    my $v = $explicit_props{$k};
+    croak "Metadata key '$k' must be a scalar" if ref($v);
+    $merged_props{$k} = defined($v) ? "$v" : '';
+  }
   my $model = _enc_int(1, $spec->{ir_version} || 8)
             . _enc_str(2, $spec->{producer_name} || 'PDL::IO::ONNX')
             . _enc_str(7, $graph);
+  for my $k (sort keys %merged_props) {
+    $model .= _enc_str(14, _enc_str(1, $k) . _enc_str(2, $merged_props{$k}));
+  }
 
   open my $fh, '>:raw', $path or croak "Cannot write $path: $!";
   print {$fh} $model;

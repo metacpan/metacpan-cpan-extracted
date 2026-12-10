@@ -232,6 +232,27 @@ do_for_pg {
         ok(!My::Type::Compact->is_inflated('20240203'),  "a stored one is not");
     }
 
+    # validate_raw
+    {
+
+        package My::Type::Hex32;
+        use Role::Tiny::With qw/with/;
+        with 'DBIx::QuickORM::Role::Type';
+        sub inflate { $_[1] }
+        sub deflate { lc $_[1] }
+
+        # 32 hex digits in lower case
+        sub validate_raw {
+            my ($class, $raw, %params) = @_;
+            return $raw =~ m/^[0-9a-f]{32}\z/ ? 1 : 0;
+        }
+
+        package main;
+
+        ok(My::Type::Hex32->validate_raw('0' x 32),  "32 hex digits fit");
+        ok(!My::Type::Hex32->validate_raw('A' x 32), "upper case does not");
+    }
+
     # deflate_in_queries
     {
 
@@ -260,7 +281,7 @@ do_for_pg {
         my $uuid   = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
         my $cutoff = DateTime->new(year => 2024, month => 6, day => 1);
 
-        my $ann    = $orm->handle('users')->where({uuid => $uuid})->first;
+        my $ann    = $orm->handle('users')->where({uuid    => $uuid})->first;
         my @before = $orm->handle('users')->where({created => {'<' => $cutoff}})->all;
 
         is($ann->field('name'),                 'Uma',   "a UUID string finds the row");

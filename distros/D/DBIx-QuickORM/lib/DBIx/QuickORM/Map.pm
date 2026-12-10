@@ -2,7 +2,7 @@ package DBIx::QuickORM::Map;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 use Carp qw/croak confess/;
 use Scalar::Util qw/blessed/;
@@ -67,7 +67,7 @@ A field record holds C<db_type> (as the database reports it), C<type> (its lower
 
 =item 7.
 
-A field record may also hold C<orm_type> and its hints C<format> and C<generate> (see L<DBIx::QuickORM::Role::Type>), C<passthrough> (C<inflate()> on its type changes nothing), C<db_fills> (the database fills it when an insert leaves it out), and C<db_refuses_value> (the database rejects a value for it).
+A field record may also hold C<orm_type> and its hints C<format> and C<generate> (see L<DBIx::QuickORM::Role::Type>), C<passthrough> (C<inflate()> on its type changes nothing), C<db_fills> (the database fills it when an insert leaves it out), C<db_fills_after_insert> (it is filled after the insert, too late for C<RETURNING>), and C<db_refuses_value> (the database rejects a value for it).
 
 =item 8.
 

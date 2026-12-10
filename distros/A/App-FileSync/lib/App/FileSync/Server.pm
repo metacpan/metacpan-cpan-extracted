@@ -24,6 +24,7 @@ use parent 'App::FileSync::Base';
 
 use App::FileSync qw(validate_relpath validate_client_id validate_repo_name name_with_suffix);
 use App::FileSync::Args qw(named);
+use App::FileSync::Config;
 use App::FileSync::Constants qw(
 	$PROTOCOL_VERSION $ROLE_CLIENT @ROLES $TYPE_FILE $TYPE_DIR
 	$MODE_MASK $DEFAULT_FILE_MODE $MAX_CHUNK_BYTES $SHA256_HEX
@@ -32,13 +33,13 @@ use App::FileSync::Constants qw(
 );
 use App::FileSync::Delta;
 use App::FileSync::I18N qw(message os_error strip_location);
-use App::FileSync::IO qw(list_dir);
+use App::FileSync::IO qw(defer_dir_syncs list_dir);
 use App::FileSync::Merge;
 use App::FileSync::Protocol;
 use App::FileSync::Settings;
 use App::FileSync::Store;
 
-use version; our $VERSION = version->declare('0.003.1');
+use version; our $VERSION = version->declare('0.004.1');
 
 # Package variables for compatibility: the CLI checks $PROTO, and tests may
 # localise $CHUNK.
@@ -131,6 +132,10 @@ C<done> (see L</STATE DIAGRAM>).  The server holds the repo lock throughout, so 
 never interleave.  It updates the master index and the client's base only in
 C<done>, after every planned action has been applied; a session that dies part
 way leaves both as they were, and the next session replans from the tree.
+Each file it installs is flushed to the disk before it is renamed into place,
+and the directories the session changed are flushed in C<done> before the
+index and base are written, so after a power cut they never describe a file
+the disk does not hold.
 
 =head1 STATE DIAGRAM
 
@@ -170,9 +175,10 @@ way leaves both as they were, and the next session replans from the tree.
 	                                                  server.no_delta or server.no_signature
 	                                                  (nothing is planned yet)
 	Planned  manifest or plan               Failed    server.out_of_order
-	Planned  done, every path applied       Finished  index and base saved (not on a dry
-	                                                  run); session journalled with exit 0,
-	                                                  or 3 after conflicts
+	Planned  done, every path applied       Finished  changed directories flushed to the
+	                                                  disk, then index and base saved (not
+	                                                  on a dry run); session journalled with
+	                                                  exit 0, or 3 after conflicts
 	Planned  done, a path not applied       Failed    server.unfinished
 	any      an unknown command             Failed    server.unknown
 	any      any error, or the connection   Failed    open uploads discarded; session
@@ -346,7 +352,9 @@ sent the error).
 
 Side Effects: takes the repo lock; reads and writes the master, its index, the
 client's base, the trash and the journal; prunes the trash and removes stale
-temporaries.  A failed session is journalled (exit 2 for a lock refusal,
+temporaries.  Each installed file is flushed to the disk before its rename,
+and the directories the session changed before the index and base are
+written.  A failed session is journalled (exit 2 for a lock refusal,
 otherwise 1) unless it never got as far as opening the repo.
 
 Usage:
@@ -413,6 +421,8 @@ client, or simply to rerun the sync.
 	server.overflow         the upload is larger than its announced size
 	server.hash_mismatch    the received content does not have the announced hash
 	server.size_mismatch    the received content does not have the announced size
+	io.sync                 the disk refused to flush a file or directory (check
+	                        the server's disk; nothing is recorded as synced)
 	server.no_delta         delta data without a delta start
 	server.bad_copy         a delta copy reaches outside the base file
 	server.bad_signature    a pull signature is malformed
@@ -472,12 +482,23 @@ sub run {
 			proto  => $PROTO,
 			server => { os => $^O },
 			repo   => { name => $self->{repo} },
-			policy => { map { $_ => $policy->{$_} } qw(ignore trash_days max_deletes max_delete_percent) },
+			# With the reserved names, so a client older than the server
+			# never syncs a temporary file a killed transfer left behind.
+			policy => {
+				(map { $_ => $policy->{$_} } qw(trash_days max_deletes max_delete_percent)),
+				ignore => App::FileSync::Config::with_reserved_ignore($policy->{ignore}),
+			},
 		});
 
+		# Each installed file is flushed as it lands; the directories that
+		# hold them are flushed once, in _finish, before the base records them.
+		$self->{dir_syncs} = defer_dir_syncs();
 		$self->_loop();
 		1;
 	};
+	# A failed session records nothing, so its batch is dropped unflushed;
+	# either way it must not outlive run.
+	delete $self->{dir_syncs};
 
 	return 1 if $ok;
 
@@ -1342,7 +1363,8 @@ sub _journal_conflict :Private {
 }
 
 # _finish
-# Purpose:     end the session: save the index and the client's base.
+# Purpose:     end the session: flush the directories the session changed,
+#              then save the index and the client's base.
 # Entry:       every planned action has been applied (unless dry run).
 # Exit:        returns 1 after sending the summary.
 # Side effects: writes the index, the base and a session event; sets
@@ -1356,6 +1378,8 @@ sub _finish :Private {
 		my @unfinished = sort map { $_->{p} } grep { !$self->{applied}{ $_->{p} } } @actions;
 		$self->_throw('server.unfinished', { paths => join(', ', @unfinished) }) if @unfinished;
 
+		# What the index and base record must be on the disk first.
+		$self->{dir_syncs}->flush() if $self->{dir_syncs};
 		$self->{store}->save_index($self->{index});
 		$self->{store}->save_base($self->{client}, $self->{base_after});
 	}

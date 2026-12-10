@@ -1,9 +1,8 @@
 package Langertha::Runtime::Metrics;
 # ABSTRACT: Prometheus text exposition format parser with prefix filter
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Carp qw( croak );
-use Scalar::Util qw( blessed );
 
 
 has _default_type => (
@@ -149,7 +148,7 @@ Langertha::Runtime::Metrics - Prometheus text exposition format parser with pref
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

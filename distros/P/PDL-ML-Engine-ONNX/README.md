@@ -6,7 +6,7 @@ ONNX Runtime inference engine for PDL::ML.
 
 - **Perl 5.16+**
 - **`PDL`** (>= 2.080)
-- **`Alien::ONNXRuntime`**
+- **`Alien::libonnxruntime`**
 
 ### OS Package Quick-Start
 

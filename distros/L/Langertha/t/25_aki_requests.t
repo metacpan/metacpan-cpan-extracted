@@ -12,12 +12,13 @@ use Langertha::Engine::AKI;
 
 my $json = JSON::MaybeXS->new->canonical(1)->utf8(1);
 
-# --- Default model (karr k132) ---
-# The native default is MiniMax M3, replacing the EOL llama3_8b_chat (EOL
-# 2026-09-30). minimax_m3 is the exact id AKI's native /api/endpoints listing
-# carries for "MiniMax M3 428B".
+# --- Default model (karr k132, k396) ---
+# The native default is gpt_oss_chat: AKI's public /api/endpoints listing no
+# longer carries minimax_m3 (the k132 default) or any minimax* endpoint, and
+# llama3_8b_chat is EOL (2026-09-30). A default the listing lacks fails every
+# defaulted call.
 is(Langertha::Engine::AKI->new(api_key => 'testkey')->default_model,
-  'minimax_m3', 'AKI native default_model is minimax_m3 (M3), not the EOL llama3_8b_chat');
+  'gpt_oss_chat', 'AKI native default_model is gpt_oss_chat, not the unlisted minimax_m3');
 
 # --- tool_wire_format is pinned to hermes (karr k254) ---
 # The native /api/call body has no tools field; tools only reach the model via

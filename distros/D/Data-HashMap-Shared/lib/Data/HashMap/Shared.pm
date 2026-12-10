@@ -1,7 +1,7 @@
 package Data::HashMap::Shared;
 use strict;
 use warnings;
-our $VERSION = '0.24';
+our $VERSION = '0.25';
 
 require XSLoader;
 XSLoader::load('Data::HashMap::Shared', $VERSION);
@@ -488,24 +488,45 @@ if the map or shard filename itself is a symlink, C<SHM_AGAIN> while a
 map is still being created or a frozen map still has a write in flight,
 and C<SHM_CORRUPT> for a header an interrupted create left half written.
 
+C<SHM_ATTACH_OBSERVE> maps any map, live or frozen, read-only for a
+process that must never change it. Its reads take no lock and no reader
+slot, set no LRU bit and never recover a dead writer: a read torn by a
+concurrent write is retried until the lane's deadline, then returns
+C<SHM_TIMEOUT>, and an update a dead writer left unfinished returns
+C<SHM_STALE> until a writer recovers it. Writes return C<SHM_READONLY>.
+
 Share mappings and tables across threads and give each lane its own
 C<ShmCtx>. Keep the table alive during C<shm_route>; the returned mapping
 has its own reference, outlives the table, and is released with
 C<shm_detach>. C<shm_route_borrowed> returns a table-owned mapping, valid
-while the table remains attached. A context pins each mapping it uses
-until it is freed or C<shm_ctx_release_all> returns its pins and reader
-slots; operations must return before a context is freed or reused.
+while the table remains attached. C<shm_route_index> names the shard a
+key routes to and C<shm_table_shard> returns a shard by index, also owned
+by the table. C<shm_mapping_file> reports the device and inode a mapping
+was attached at, to detect a file replaced under its path. A context pins
+each mapping it uses until it is freed or C<shm_ctx_release_all> returns
+its pins and reader slots; operations must return before a context is
+freed or reused.
 
 Strings and integers are copied into caller-owned buffers.
 C<SHM_TOO_LARGE> reports a short output buffer, oversized byte keys or
-values, or insufficient table or arena capacity for an insert. A TTL other
-than 0 or C<SHM_API_DEFAULT_TTL> needs a TTL-enabled map and otherwise
-returns C<SHM_INCOMPATIBLE>. Timeouts bound lock acquisition, including the
-wait for readers to drain; work already holding a lock, including
+values, or insufficient table or arena capacity for an insert. A TTL of 0
+is permanent and C<SHM_API_DEFAULT_TTL> takes the map's default; any other
+TTL needs a TTL-enabled map and otherwise returns C<SHM_INCOMPATIBLE>.
+C<shm_add_ttl> inserts only when the key is absent or expired, and
+otherwise returns C<SHM_EXISTS>. Timeouts bound lock acquisition, including
+the wait for readers to drain; work already holding a lock, including
 recovery, can take longer. A lock that needs a reader slot on a shard with
 none free returns C<SHM_AGAIN>, though a lock-free lookup can still
 succeed. C<shm_ctx_slots_in_use> counts a lane's slots and
 C<shm_writer_registry_overflows> counts registry allocation failures.
+
+C<shm_writer_state> judges the write lock as the lock paths do: free, a
+live writer, a dead one, or C<SHM_WRITER_RECYCLED> when the lock names
+this process but no thread of it holds the map, so a dead writer's PID was
+reused. C<shm_recover_writer> repairs a dead writer's lock as a lock path
+would, without a key operation or deadline, and reports whether this call
+did the repair; it returns C<SHM_READONLY> on a read-only or observing
+mapping.
 
 Attach only files from trusted owners on the same architecture and PID
 namespace, and keep the backing file intact while it is mapped. After a

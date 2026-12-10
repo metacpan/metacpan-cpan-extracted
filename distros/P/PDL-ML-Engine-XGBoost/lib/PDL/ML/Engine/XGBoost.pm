@@ -10,7 +10,7 @@ use PDL::Core;
 use PDL::Types;
 use PDL::Slices;
 
-our $VERSION = '0.015';
+our $VERSION = '0.016';
 
 our @EXPORT_OK = qw(
     dmatrix
@@ -59,6 +59,71 @@ sub load_model {
     $booster->load_model($path);
     return $booster;
 }
+
+sub engine_name     { return 'xgboost'; }
+sub backend_version { return xgboost_version(); }
+
+sub new {
+    my ($class, %opts) = @_;
+    my $rounds = defined $opts{num_boost_round} ? $opts{num_boost_round} : 20;
+    my $params = ref($opts{params}) eq 'HASH' ? { %{ $opts{params} } } : {};
+    return bless {
+        num_boost_round => $rounds,
+        params          => $params,
+        (exists $opts{missing} ? (missing => $opts{missing}) : ()),
+        _booster        => undef,
+    }, $class;
+}
+
+sub fit {
+    my ($self, $x, $y) = @_;
+    croak 'fit($X, $y) requires feature matrix $X and target vector $y'
+        unless defined $x && (defined $y || (ref($x) && $x->isa('PDL::ML::Engine::XGBoost::DMatrix')));
+    my $dm = (ref($x) && $x->isa('PDL::ML::Engine::XGBoost::DMatrix'))
+        ? $x
+        : dmatrix($x, $y, (exists $self->{missing} ? (missing => $self->{missing}) : ()));
+    $self->{_booster} = train(
+        $dm, undef,
+        num_boost_round => $self->{num_boost_round},
+        params          => $self->{params},
+    );
+    return $self;
+}
+
+sub predict {
+    my ($self, $x) = @_;
+    croak 'Estimator has not been fitted' unless $self->{_booster};
+    croak 'predict($X) requires a feature matrix $X or DMatrix' unless defined $x;
+    my $dm = (ref($x) && $x->isa('PDL::ML::Engine::XGBoost::DMatrix'))
+        ? $x
+        : dmatrix($x, undef, (exists $self->{missing} ? (missing => $self->{missing}) : ()));
+    return $self->{_booster}->predict($dm);
+}
+
+sub save {
+    my ($self, $path) = @_;
+    croak 'Cannot save unfitted estimator' unless $self->{_booster};
+    croak 'save($path) requires a file path' unless defined $path && length $path;
+    $self->{_booster}->save_model($path);
+    return 1;
+}
+
+sub load {
+    my ($class, $path) = @_;
+    croak 'load($path) requires a file path' unless defined $path && length $path;
+    my $booster = load_model($path);
+    return bless {
+        num_boost_round => 0,
+        params          => {},
+        _booster        => $booster,
+    }, $class;
+}
+
+sub booster { return $_[0]->{_booster}; }
+
+sub CLONE_SKIP { 1 }
+sub PDL::ML::Engine::XGBoost::DMatrix::CLONE_SKIP { 1 }
+sub PDL::ML::Engine::XGBoost::Booster::CLONE_SKIP { 1 }
 
 1;
 
@@ -215,6 +280,13 @@ script.
 =head1 TYPES
 
 Supports standard real numeric PDL types (C<byte>, C<short>, C<long>, C<longlong>, C<float>, C<double> as supported by the underlying library). Complex types (C<cfloat>, C<cdouble>) are not supported by this backend.
+
+
+=head1 STABILITY NOTICE
+
+This distribution is a Wave 2+ Layer 3b engine outside the Wave 1
+L<PDL::ML> tensor-runner contract. Its API is anticipated to evolve in
+a future release to unify with L<PDL::ML>.
 
 =head1 SEE ALSO
 

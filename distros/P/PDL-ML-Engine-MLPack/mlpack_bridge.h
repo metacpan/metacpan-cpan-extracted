@@ -35,6 +35,28 @@ int pdl_mlpack_kmeans(
     double*       out_centroids
 );
 
+/* Stateful Estimator handle for mlpack::LinearRegression */
+typedef struct pdl_mlpack_lr pdl_mlpack_lr;
+
+pdl_mlpack_lr* pdl_mlpack_lr_new(double lambda);
+void           pdl_mlpack_lr_free(pdl_mlpack_lr* h);
+int            pdl_mlpack_lr_fit(
+    pdl_mlpack_lr* h,
+    const double*  x_data,
+    int64_t        n_features,
+    int64_t        n_samples,
+    const double*  y_data
+);
+int            pdl_mlpack_lr_predict(
+    pdl_mlpack_lr* h,
+    const double*  x_data,
+    int64_t        n_features,
+    int64_t        n_samples,
+    double*        out_preds
+);
+int            pdl_mlpack_lr_save(pdl_mlpack_lr* h, const char* path);
+pdl_mlpack_lr* pdl_mlpack_lr_load(const char* path);
+
 #ifdef __cplusplus
 }
 #endif

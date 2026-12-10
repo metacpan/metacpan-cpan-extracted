@@ -1349,10 +1349,10 @@ is( session_exists( session => 'DD-1', tmux => tmux_stub( sub { return { exit_co
 {
     my @session_query;
     session_exists(
-        session => 'ch.docker',
+        session => 'demo.docker',
         tmux    => tmux_stub( sub { @session_query = @_; return { exit_code => 0 } } ),
     );
-    is_deeply( \@session_query, [ 'has-session', '-t', 'ch_docker' ],
+    is_deeply( \@session_query, [ 'has-session', '-t', 'demo_docker' ],
         'session_exists uses tmux-normalized names when a workspace contains dots' );
 }
 
@@ -1380,7 +1380,7 @@ is_deeply(
     'list_sessions splits session names on either line ending and drops blank lines',
 );
 
-is( Developer::Dashboard::CLI::Ticket::_tmux_session_name('ch.docker'), 'ch_docker',
+is( Developer::Dashboard::CLI::Ticket::_tmux_session_name('demo.docker'), 'demo_docker',
     '_tmux_session_name mirrors tmux period-to-underscore normalization' );
 is( Developer::Dashboard::CLI::Ticket::_tmux_session_name('DD-123'), 'DD-123',
     '_tmux_session_name leaves ordinary workspace references unchanged' );
@@ -1440,14 +1440,14 @@ is_deeply( [ list_sessions( tmux => tmux_stub( sub { return { exit_code => 1 } }
             return { exit_code => $has_session_calls == 1 ? 1 : 0 };
         }
         if ( $argv[0] eq 'new-session' ) {
-            return { exit_code => 1, stderr => "duplicate session: ch.docker\n" };
+            return { exit_code => 1, stderr => "duplicate session: demo.docker\n" };
         }
         return { exit_code => 0 };
     };
     my @attached;
     my $old_cwd = cwd();
     my $plan = run_workspace_command(
-        args       => [ 'ch.docker', '-c' ],
+        args       => [ 'demo.docker', '-c' ],
         resolve_dir => sub { return $ws_dir },
         tmux       => $tmux,
         attach     => sub { my (%args) = @_; push @attached, $args{args}; return { exit_code => 0 } },
@@ -1459,8 +1459,8 @@ is_deeply( [ list_sessions( tmux => tmux_stub( sub { return { exit_code => 1 } }
     is( scalar( grep { $_->[0] eq 'new-session' } @calls ), 1, 'run_workspace_command makes only one create attempt for a racing session' );
     my ($create_call) = grep { $_->[0] eq 'new-session' } @calls;
     my ($session_flag) = grep { $create_call->[$_] eq '-s' } 0 .. $#{$create_call};
-    is( $create_call->[ $session_flag + 1 ], 'ch_docker', 'run_workspace_command creates dotted workspaces under tmux-normalized names' );
-    is_deeply( $attached[0], [ 'attach-session', '-t', 'ch_docker' ], 'run_workspace_command attaches using the tmux-normalized session target' );
+    is( $create_call->[ $session_flag + 1 ], 'demo_docker', 'run_workspace_command creates dotted workspaces under tmux-normalized names' );
+    is_deeply( $attached[0], [ 'attach-session', '-t', 'demo_docker' ], 'run_workspace_command attaches using the tmux-normalized session target' );
 }
 
 {
@@ -1469,12 +1469,12 @@ is_deeply( [ list_sessions( tmux => tmux_stub( sub { return { exit_code => 1 } }
         my (%args) = @_;
         my $operation = $args{args}[0];
         return { exit_code => ++$has_session_calls <= 2 ? 1 : 0 } if $operation eq 'has-session';
-        return { exit_code => 1, stderr => "duplicate session: ch.docker\n" } if $operation eq 'new-session';
+        return { exit_code => 1, stderr => "duplicate session: demo.docker\n" } if $operation eq 'new-session';
         return { exit_code => 0 };
     };
     like(
-        error_from( sub { run_workspace_command( args => ['ch.docker'], tmux => $tmux, attach => sub { return { exit_code => 0 } } ) } ),
-        qr/Unable to create tmux ticket session 'ch\.docker': duplicate session/,
+        error_from( sub { run_workspace_command( args => ['demo.docker'], tmux => $tmux, attach => sub { return { exit_code => 0 } } ) } ),
+        qr/Unable to create tmux ticket session 'demo\.docker': duplicate session/,
         'run_workspace_command reports the duplicate when a successful session recheck still finds no session',
     );
 }
@@ -1489,21 +1489,21 @@ is_deeply( [ list_sessions( tmux => tmux_stub( sub { return { exit_code => 1 } }
             return { exit_code => 1 } if $has_calls == 1;
             return { exit_code => 2, stderr => "server unavailable\n" };
         }
-        return { exit_code => 1, stderr => "duplicate session: ch.docker\n" }
+        return { exit_code => 1, stderr => "duplicate session: demo.docker\n" }
           if $argv[0] eq 'new-session';
         return { exit_code => 0 };
     };
     my $err = error_from(
         sub {
             run_workspace_command(
-                args        => ['ch.docker'],
+                args        => ['demo.docker'],
                 tmux        => $tmux,
                 resolve_dir => sub { return undef },
                 attach      => sub { return { exit_code => 0 } },
             );
         }
     );
-    like( $err, qr/Unable to create tmux ticket session 'ch\.docker': duplicate session/,
+    like( $err, qr/Unable to create tmux ticket session 'demo\.docker': duplicate session/,
         'run_workspace_command preserves a duplicate error when the recheck says the session is still absent' );
 }
 
@@ -1517,20 +1517,20 @@ is_deeply( [ list_sessions( tmux => tmux_stub( sub { return { exit_code => 1 } }
             return { exit_code => 1 } if $has_calls == 1;
             return { exit_code => 2, stderr => "server unavailable\n" };
         }
-        return { exit_code => 1, stderr => "duplicate session: ch.docker\n" }
+        return { exit_code => 1, stderr => "duplicate session: demo.docker\n" }
           if $argv[0] eq 'new-session';
         return { exit_code => 2, stderr => "server unavailable\n" };
     };
     my $err = error_from(
         sub {
             run_workspace_command(
-                args   => ['ch.docker'],
+                args   => ['demo.docker'],
                 tmux   => $tmux,
                 attach => sub { return { exit_code => 0 } },
             );
         }
     );
-    like( $err, qr/duplicate session: ch\.docker.*Session recheck failed: Unable to inspect tmux session 'ch\.docker': server unavailable/s,
+    like( $err, qr/duplicate session: demo\.docker.*Session recheck failed: Unable to inspect tmux session 'demo\.docker': server unavailable/s,
         'run_workspace_command reports both the create race and failed confirmation query' );
 }
 
@@ -1541,32 +1541,32 @@ is_deeply( [ list_sessions( tmux => tmux_stub( sub { return { exit_code => 1 } }
         my @argv = @{ $args{args} || [] };
         return { exit_code => 0 }
           if $argv[0] eq 'has-session';
-        return { exit_code => 0, stdout => "WORKSPACE_REF=ch_docker\n" }
+        return { exit_code => 0, stdout => "WORKSPACE_REF=demo_docker\n" }
           if $argv[0] eq 'show-environment' && $argv[-1] eq 'WORKSPACE_REF';
         return { exit_code => 0 };
     };
     my $err = error_from(
         sub {
             run_workspace_command(
-                args   => ['ch.docker'],
+                args   => ['demo.docker'],
                 tmux   => $tmux,
                 attach => sub { my (%args) = @_; push @attached, $args{args}; return { exit_code => 0 } },
             );
         }
     );
-    like( $err, qr/Tmux session 'ch_docker' belongs to workspace 'ch_docker', not 'ch\.docker'/,
+    like( $err, qr/Tmux session 'demo_docker' belongs to workspace 'demo_docker', not 'demo\.docker'/,
         'run_workspace_command refuses to attach to an unrelated workspace that collides after tmux dot normalization' );
     is( scalar @attached, 0, 'run_workspace_command does not attach after detecting a normalized-name collision' );
 }
 
 {
     like(
-        error_from( sub { Developer::Dashboard::CLI::Ticket::_verify_workspace_session_identity( tmux_session => 'ch_docker' ) } ),
+        error_from( sub { Developer::Dashboard::CLI::Ticket::_verify_workspace_session_identity( tmux_session => 'demo_docker' ) } ),
         qr/Missing workspace name/,
         '_verify_workspace_session_identity requires a logical workspace name',
     );
     like(
-        error_from( sub { Developer::Dashboard::CLI::Ticket::_verify_workspace_session_identity( workspace => 'ch.docker' ) } ),
+        error_from( sub { Developer::Dashboard::CLI::Ticket::_verify_workspace_session_identity( workspace => 'demo.docker' ) } ),
         qr/Missing session name/,
         '_verify_workspace_session_identity requires a normalized tmux session name',
     );
@@ -1576,8 +1576,8 @@ is_deeply( [ list_sessions( tmux => tmux_stub( sub { return { exit_code => 1 } }
         local *Developer::Dashboard::CLI::Ticket::tmux_command = sub { return { exit_code => 1 }; };
         is(
             Developer::Dashboard::CLI::Ticket::_verify_workspace_session_identity(
-                workspace    => 'ch.docker',
-                tmux_session => 'ch_docker',
+                workspace    => 'demo.docker',
+                tmux_session => 'demo_docker',
                 tmux         => undef,
             ),
             1,
@@ -1587,17 +1587,17 @@ is_deeply( [ list_sessions( tmux => tmux_stub( sub { return { exit_code => 1 } }
 
     is(
         Developer::Dashboard::CLI::Ticket::_verify_workspace_session_identity(
-            workspace    => 'ch.docker',
-            tmux_session => 'ch_docker',
-            tmux         => tmux_stub( sub { return { exit_code => 0, stdout => "WORKSPACE_REF=ch.docker\n" } } ),
+            workspace    => 'demo.docker',
+            tmux_session => 'demo_docker',
+            tmux         => tmux_stub( sub { return { exit_code => 0, stdout => "WORKSPACE_REF=demo.docker\n" } } ),
         ),
         1,
         '_verify_workspace_session_identity accepts the matching logical workspace environment',
     );
     is(
         Developer::Dashboard::CLI::Ticket::_verify_workspace_session_identity(
-            workspace    => 'ch.docker',
-            tmux_session => 'ch_docker',
+            workspace    => 'demo.docker',
+            tmux_session => 'demo_docker',
             tmux         => tmux_stub( sub { return { exit_code => 0, stdout => "WORKSPACE_REF=\n" } } ),
         ),
         1,
@@ -1607,45 +1607,45 @@ is_deeply( [ list_sessions( tmux => tmux_stub( sub { return { exit_code => 1 } }
         error_from(
             sub {
                 Developer::Dashboard::CLI::Ticket::_verify_workspace_session_identity(
-                    workspace    => 'ch.docker',
-                    tmux_session => 'ch_docker',
+                    workspace    => 'demo.docker',
+                    tmux_session => 'demo_docker',
                     tmux         => tmux_stub( sub { return { exit_code => 2, stderr => "query failed\n" } } ),
                 );
             }
         ),
-        qr/Unable to verify tmux workspace session 'ch_docker': query failed/,
+        qr/Unable to verify tmux workspace session 'demo_docker': query failed/,
         '_verify_workspace_session_identity reports a tmux query error',
     );
     like(
         error_from(
             sub {
                 Developer::Dashboard::CLI::Ticket::_verify_workspace_session_identity(
-                    workspace    => 'ch.docker',
-                    tmux_session => 'ch_docker',
+                    workspace    => 'demo.docker',
+                    tmux_session => 'demo_docker',
                     tmux         => tmux_stub( sub { return { exit_code => 2, stderr => '', stdout => 'query output' } } ),
                 );
             }
         ),
-        qr/Unable to verify tmux workspace session 'ch_docker': query output/,
+        qr/Unable to verify tmux workspace session 'demo_docker': query output/,
         '_verify_workspace_session_identity preserves stdout when tmux stderr is empty',
     );
     like(
         error_from(
             sub {
                 Developer::Dashboard::CLI::Ticket::_verify_workspace_session_identity(
-                    workspace    => 'ch.docker',
-                    tmux_session => 'ch_docker',
+                    workspace    => 'demo.docker',
+                    tmux_session => 'demo_docker',
                     tmux         => tmux_stub( sub { return { exit_code => 2, stderr => 'query stderr', stdout => '' } } ),
                 );
             }
         ),
-        qr/Unable to verify tmux workspace session 'ch_docker': query stderr/,
+        qr/Unable to verify tmux workspace session 'demo_docker': query stderr/,
         '_verify_workspace_session_identity preserves stderr when tmux stdout is empty',
     );
     is(
         Developer::Dashboard::CLI::Ticket::_verify_workspace_session_identity(
-            workspace    => 'ch.docker',
-            tmux_session => 'ch_docker',
+            workspace    => 'demo.docker',
+            tmux_session => 'demo_docker',
             tmux         => tmux_stub( sub { return { exit_code => 1 } } ),
         ),
         1,

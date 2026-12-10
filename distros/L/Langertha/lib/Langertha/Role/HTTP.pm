@@ -1,6 +1,6 @@
 package Langertha::Role::HTTP;
 # ABSTRACT: Role for HTTP APIs
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
 
 use Carp qw( croak );
@@ -10,11 +10,12 @@ use Time::HiRes qw( gettimeofday tv_interval );
 use URI;
 use URI::Escape ();
 use LWP::UserAgent;
+use HTTP::Response ();
 use Encode ();
 use File::Spec;
 
 use Langertha::Request::HTTP;
-use HTTP::Request::Common;
+use HTTP::Request::Common ();
 
 requires qw(
   json
@@ -167,7 +168,7 @@ sub generate_http_request {
       : ( 'Content-Type', 'application/json; charset=utf-8' )
   ];
   my $request = Langertha::Request::HTTP->new(
-    http => [ uc($method), $uri, $headers, ( scalar %args > 0 ?
+    http => [ uc($method), $uri, $headers, ( %args ?
       ( !$content_type or $content_type eq 'application/json' )
         ? $self->generate_json_body(%args)
           : ()
@@ -213,7 +214,6 @@ sub _bounded_decoded_content {
   my $max = $self->response_max_bytes;
   return $response->decoded_content(%opt) unless $max;
   require Langertha::HTTP::BoundedDecode;
-  require HTTP::Response;
   my $bytes = Langertha::HTTP::BoundedDecode::decode_within(
     $response->content, scalar $response->header('Content-Encoding'), $max, {
       too_big     => sub { croak "".(ref $self)." response body exceeds response_max_bytes ($_[0])" },
@@ -360,12 +360,20 @@ sub _build_user_agent {
 
 sub execute_streaming_request {
   my ($self, $request, $chunk_callback) = @_;
+  return $self->_execute_streaming_request($request, $chunk_callback);
+}
+
+# on_response sees the HTTP::Response before anything can fail on it, so a
+# caller (Langertha::Chat's failure hook) can tell what the server answered.
+sub _execute_streaming_request {
+  my ($self, $request, $chunk_callback, %opts) = @_;
 
   croak "execute_streaming_request requires Langertha::Role::Streaming"
     unless $self->does('Langertha::Role::Streaming');
 
   my $t0 = [gettimeofday];
   my $response = $self->user_agent->request($request);
+  $opts{on_response}->($response) if $opts{on_response};
 
   $self->_update_rate_limit($response) if $self->can('_update_rate_limit');
   unless ($response->is_success) {
@@ -401,7 +409,7 @@ Langertha::Role::HTTP - Role for HTTP APIs
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head2 url
 
@@ -427,7 +435,7 @@ be without the pin. This is for a caller that resolved the host and checked
 its addresses against a policy (no loopback, private or cloud-metadata
 address, say): without the pin the name is resolved again at connect time,
 and a DNS answer that changed in between (DNS rebinding) would send the
-request somewhere that was never checked (karr k375).
+request somewhere that was never checked.
 
 It covers every request core sends to that host, on every backend core
 builds: the synchronous methods and the synchronous fallback of the C<_f>

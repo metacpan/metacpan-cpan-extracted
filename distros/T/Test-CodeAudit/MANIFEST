@@ -1,0 +1,35 @@
+Changes
+lib/Test/CodeAudit.pm
+LICENSE
+Makefile.PL
+MANIFEST			This list of files
+MANIFEST.SKIP
+README.md
+t/00-load.t
+t/10-args.t
+t/20-root.t
+t/21-import-defaults.t
+t/30-file-filters.t
+t/31-skip-named.t
+t/32-vcs-dirs.t
+t/33-calling-file.t
+t/34-binary-files.t
+t/35-file-encodings.t
+t/40-matching.t
+t/50-tap-output.t
+t/fixtures/repo/bin/README
+t/fixtures/repo/bin/tool.pl
+t/fixtures/repo/docs/guide.md
+t/fixtures/repo/lib/Clean.pm
+t/fixtures/repo/lib/Dirty.pm
+t/fixtures/repo/lib/Legacy/Old.pm
+t/fixtures/repo/lib/Notes.txt
+t/fixtures/repo/marked/all_marked.pl
+t/fixtures/repo/marked/one_unmarked.pl
+t/fixtures/repo/marked/spanning.pl
+xt/changes.t
+xt/self-audit.t
+t/lib/Local/Diag.pm
+t/lib/Local/Script.pm
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

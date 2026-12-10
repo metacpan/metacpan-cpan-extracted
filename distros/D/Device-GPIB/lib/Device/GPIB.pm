@@ -26,7 +26,7 @@ our @EXPORT = qw(
 	
 );
 
-our $VERSION = '1.4';
+our $VERSION = '1.5';
 
 # Preloaded methods go here.
 
@@ -38,15 +38,16 @@ __END__
 =head1 NAME
 
 Device::GPIB - Perl extension to access
-a variety of generic and specific GPIB devices, via a number of
-supported GPIB interfaces. Device::GPIB does not do anything specific except to make a place
+a variety of generic and specific GPIB and SCPI devices, via a number of
+supported GPIB interface devices and other connectivity.
+This Device::GPIB module does not do anything specific except to make a place
 for documentation and as a wrapper for all included modules. 
 
 Generic command line programs can be used to scan the GPIB bus and to
 send arbitrary commands and queries to any device that supports GPIB.
 
 Perl Modules with API and command line programs to access specific
-features of a number of HP, Tektronix and Advantest devices are also
+features of a number of HP, Agilent, Tektronix and Advantest devices are also
 provided.
 
 Supports a number of GPIB interfaces devices an and controllers including:
@@ -59,6 +60,8 @@ LinuxGpib compatible devices (requires linux-gpib from https://sourceforge.net/p
 Also supports direct serial connections to devices such as Tek 1240
 with 1200C01 RS232C Comm Pack installed. This device handles many of the same commands
 by serial as it does by the1200C02 GPIB Comm Pack.
+
+Also supports direct TCPIP conection to SCPI devices such as Agilent N1996A.
 
 This module obsoletes and replaces the earlier Device::GPIB::Prologix
 module from the same author.
@@ -92,6 +95,7 @@ AR488:tcp:[address:port]   #same as Prologix:tcp
 LinuxGpib:[board_index]]
 port[:baud:databits:parity:stopbits:handshake]] # defaults to Prologix/AR488 serial
 SERIAL:[baud:databits:parity:stopbits:handshake]] # defaults to Prologix/AR488 serial
+TCP:[hostoraddress[:portnumber]] 
 
 Examples:
 
@@ -100,6 +104,7 @@ Examples:
 'Prologix:/dev/ttyUSB1:115200'    # Prologix:/dev/ttyUSB1:15200:8:none:1:none
 'LinuxGpib:0'                     # Linux GPIB board index 0 (see /etc/gpib.conf)
 'SERIAL:/dev/ttyUSB0'             # Direct serial conneciton to devices that support it
+'TCP:n1996a.airspayce.com:5025'   $ TCPIP connection to SCPI compatible device
 
 You can of course load specific Controllers directly:
 use Device::GPIB::Controllers::Prologix;

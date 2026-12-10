@@ -1,9 +1,8 @@
 package Langertha::Engine::OpenAIBase;
 # ABSTRACT: Base class for OpenAI-compatible engines
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Carp qw( croak );
-use Module::Runtime qw( use_module );
 
 extends 'Langertha::Engine::Remote';
 
@@ -22,9 +21,7 @@ with map { 'Langertha::Role::'.$_ } qw(
   ImageInput
 );
 
-sub _build_openapi_operations {
-  return use_module('Langertha::Spec::OpenAI')->data;
-}
+sub openapi_spec_class { 'Langertha::Spec::OpenAI' }
 
 # The OpenAI family caches automatically — there is no request-side enable
 # breakpoint, only the prompt_cache_key routing hint. Clear the Anthropic-style
@@ -71,7 +68,7 @@ Langertha::Engine::OpenAIBase - Base class for OpenAI-compatible engines
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

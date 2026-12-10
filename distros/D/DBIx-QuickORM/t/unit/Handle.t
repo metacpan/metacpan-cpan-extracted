@@ -57,6 +57,15 @@ subtest immutable => sub {
     ref_is_not($all->_iter->query, $query, "the next read sends the query again");
     is($it->next->{id}, 2, "an iterator from before clear keeps its rows");
 
+    my $ones = $h->order_by('id');
+    is($ones->one->{id}, 1, "one reads a row");
+    like(dies { $ones->only }, qr/^only\(\) found more than one row/, "only croaks on three rows");
+    ok($ones->{one_iter}  && !$ones->{iterator},                    "one keeps its own iterator, not the handle's");
+    ok($ones->{only_iter} && $ones->{only_iter} != $ones->{one_iter}, "only keeps another");
+    ok(!$ones->limit(5)->{one_iter}, "A modifier's new handle carries neither over");
+    $ones->clear;
+    ok(!$ones->{one_iter} && !$ones->{only_iter}, "clear drops both");
+
     my $single = DBIx::QuickORM::Handle->new(orm => $orm, source => $h->source, state => 'single');
     is($single->limit(1)->state,  'single', "Modifiers keep the state");
     is($single->where({}),        T(),      "a new where");
@@ -171,7 +180,7 @@ subtest row_class => sub {
     is($data->row_class,  undef,  "as row_class(undef)");
     isa_ok($data->row_class('DBIx::QuickORM::Test::Row')->first, ['DBIx::QuickORM::Test::Row'], "row_class(\$class) undoes it");
     like(dies { $data->data_only(1) }, qr/^data_only\(\) takes only 'canonical => \$bool'/, "data_only takes only the canonical option");
-    like(dies { $data->data_only },    qr/^data_only\(\) returns a new handle/, "and croaks in void context");
+    like(dies { $data->data_only },    qr/^data_only\(\) returns a new handle/,             "and croaks in void context");
     isa_ok($classy->handle('t')->row_class('DBIx::QuickORM::Row')->first, ['DBIx::QuickORM::Row'], "a class on the handle wins");
     isa_ok($classy->handle(\'SELECT 1 AS one')->first,                    ['DBIx::QuickORM::Row'], "Query rows use the ORM's row class");
     is(ref($classy->handle(\'SELECT 1 AS one')->row_class(undef)->first), 'HASH', "unless the handle sets one");
@@ -266,12 +275,12 @@ subtest columns => sub {
     is($cols->(x => {sql => sql('1'), fk => {c => 'info'}})->{x}->{fk},                                {c => [{x => 'info'}]},                                                                                                                                         "fk => {table => field}");
     is($cols->(x => {agg => [max => 'c_id'], fk => {o => 'id'}})->{x}->{fk},                           {o => [{x => 'id'}]},                                                                                                                                           "and replaces the implied foreign keys");
 
-    like(dies { $cols->(x => [max => 'nope']) },                           qr/^The computed field 'x' names 'nope', which is not a field of the handle's source/,             "An unknown field croaks");
-    like(dies { $cols->(x => 'nope') },                                    qr/^The computed field 'x' names 'nope'/,                                                          "as a plain field too");
-    like(dies { $cols->(x => ['max(1); --' => 'n']) },                     qr/^The computed field 'x' names the function 'max\(1\); --', which is not a word/,                "A function name that is not a word croaks");
+    like(dies { $cols->(x => [max => 'nope']) },                           qr/^The computed field 'x' names 'nope', which is not a field of the handle's source/, "An unknown field croaks");
+    like(dies { $cols->(x => 'nope') },                                    qr/^The computed field 'x' names 'nope'/,                                              "as a plain field too");
+    like(dies { $cols->(x => ['max(1); --' => 'n']) },                     qr/^The computed field 'x' names the function 'max\(1\); --', which is not a word/,    "A function name that is not a word croaks");
     like(dies { $cols->(x => [max => 'n', 1]) },                           qr/^'agg' in column 'x' must be \[func, field\]/,                                      "agg takes two items");
-    like(dies { $cols->(x => {agg => [max => 'n'], sql => sql('1')}) },    qr/^The computed field 'x' needs exactly one of 'sql' or 'agg'/,                                   "both sql and agg croak");
-    like(dies { $cols->(x => {like => 'n'}) },                             qr/^The computed field 'x' needs exactly one of 'sql' or 'agg'/,                                   "and so does neither");
+    like(dies { $cols->(x => {agg => [max => 'n'], sql => sql('1')}) },    qr/^The computed field 'x' needs exactly one of 'sql' or 'agg'/,                       "both sql and agg croak");
+    like(dies { $cols->(x => {like => 'n'}) },                             qr/^The computed field 'x' needs exactly one of 'sql' or 'agg'/,                       "and so does neither");
     like(dies { $cols->(x => {sql => sql('1'), bogus => 1}) },             qr/^Unknown key\(s\) in column 'x': bogus/,                                            "An unknown key croaks");
     like(dies { $cols->(x => {sql => 'COUNT(*)'}) },                       qr/^'sql' in column 'x' must be an sql\(\) marker/,                                    "sql takes a marker");
     like(dies { $cols->(x => {sql => sql('1'), fk => 'nope'}) },           qr/^'fk' in column 'x' names the table 'nope', which is not in the database map/,      "fk to an unknown table croaks");
@@ -313,9 +322,9 @@ subtest find => sub {
     is($cp->find(['x', 1]),                undef,      "not the column order");
 
     like(dies { $cp->find(1) },                   qr/^The table 'cp' has a compound primary key \(a, b\)\. Give a hashref of its fields or an arrayref of its values in that order/, "A plain value for a compound key croaks");
-    like(dies { $cp->find([1]) },                 qr/^The table 'cp' has 2 primary key field\(s\) \(a, b\), but the arrayref holds 1 value\(s\)/,                                   "an arrayref of the wrong length croaks");
-    like(dies { $cp->find({a => 1}) },            qr/^The primary key field 'b' of the table 'cp' is missing or undefined/,                                                         "a hash missing a key field croaks");
-    like(dies { $orm->handle('t')->find(undef) }, qr/^The primary key field 'id' of the table 't' is missing or undefined/,                                                         "an undef value croaks");
+    like(dies { $cp->find([1]) },                 qr/^The table 'cp' has 2 primary key field\(s\) \(a, b\), but the arrayref holds 1 value\(s\)/,                                    "an arrayref of the wrong length croaks");
+    like(dies { $cp->find({a => 1}) },            qr/^The primary key field 'b' of the table 'cp' is missing or undefined/,                                                          "a hash missing a key field croaks");
+    like(dies { $orm->handle('t')->find(undef) }, qr/^The primary key field 'id' of the table 't' is missing or undefined/,                                                          "an undef value croaks");
 
     $dbh->do("CREATE TABLE nk (v TEXT)");
     my $norm = DBIx::QuickORM->new(dbh => $dbh, row_class => undef);
@@ -323,6 +332,53 @@ subtest find => sub {
 
     my ($file, $line) = (__FILE__, __LINE__ + 1);
     like(dies { $orm->handle('t')->find_or_insert({name => 'x'}, by => []) }, qr/^'by' must be a non-empty arrayref of field names at \Q$file\E line $line\./, "find_or_insert reports its caller's line");
+};
+
+# Test origin: AI
+subtest arrays_as => sub {
+    my $req = sub { +{$_[0]->_select_request} };
+    is($req->($orm->handle('t')->where({id => [1, 2]}))->{arrays_as}, 'in', "A handle asks for IN by default");
+
+    my $h  = $orm->handle('t')->where({id => [1, 3]})->order_by('id');
+    my $or = $h->arrays_as_or;
+    my $in = $or->arrays_as_in;
+    is($req->($or)->{arrays_as},   'or',   "arrays_as_or() asks for OR");
+    is($req->($in)->{arrays_as},   'in',   "and the last call wins");
+    is([map { $_->{id} } $_->all], [1, 3], "Both match the same rows") for $h, $or, $in;
+    is($or->count,                 2,      "count() uses it too");
+
+    is($req->($orm->handle('t')->fields({n => ['count', 'id']})->group_by('name')->having({n => [1, 2]})->arrays_as_or)->{arrays_as}, 'or', "A having without a where asks for it");
+    ok(!exists $req->($orm->handle('t'))->{arrays_as}, "A handle with neither does not");
+
+    like(dies { $h->arrays_as_in(1) }, qr/^arrays_as_in\(\) takes no arguments/, "arrays_as_in() takes no arguments");
+    like(dies { $h->arrays_as_or(1) }, qr/^arrays_as_or\(\) takes no arguments/, "nor does arrays_as_or()");
+    like(dies { $h->arrays_as_or; 1 }, qr/returns a new handle/,                 "Each croaks in void context");
+
+    my $or_orm = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, arrays_as => 'or');
+    is($or_orm->arrays_as,                                                             'or', "new() takes arrays_as");
+    is($orm->arrays_as,                                                                'in', "which is 'in' by default");
+    is($req->($or_orm->handle('t')->where({id => [1, 2]}))->{arrays_as},               'or', "Handles take the ORM's setting");
+    is($req->($or_orm->handle('t')->where({id => [1, 2]})->arrays_as_in)->{arrays_as}, 'in', "unless they set their own");
+    like(dies { DBIx::QuickORM->new(dbh => $dbh, arrays_as => 'and') }, qr/'arrays_as' must be 'in' or 'or'/, "Any other value croaks");
+    like(dies { DBIx::QuickORM->new(dbh => $dbh, arrays_as => undef) }, qr/'arrays_as' must be 'in' or 'or'/, "undef too");
+};
+
+# Test origin: AI
+subtest subquery => sub {
+    my $sub = $orm->handle('t')->fields(['id'])->where({name => ['n1', 'n2']});
+    my ($sql, $binds) = $sub->_subquery;
+    is($sql,   'SELECT "id" FROM "t" WHERE ( "name" IN ( ?, ? ) )', "A subquery selects the listed fields, without adding the key");
+    is($binds, [[undef, 'n1'], [undef, 'n2']],                      "and ties its binds to no field");
+
+    my $h = $orm->handle('t')->order_by('id');
+    is([map { $_->{id} } $h->where({id => $sub})->all],                            [1, 2], "A handle under a field is IN");
+    is([map { $_->{id} } $h->where({id => {-not_in => $sub}})->all],               [3],    "-not_in takes it");
+    is([map { $_->{id} } $h->where({id => {-in => $sub}})->all],                   [1, 2], "-in too");
+    is([map { $_->{id} } $h->where({id => {'=' => $sub->where({id => 2})}})->all], [2],    "Under another operator it is in parentheses");
+    is([map { $_->{id} } $h->where({id => $sub})->and({note => 'x'})->all],        [1, 2], "It combines with and()");
+
+    my $count = $orm->handle('t')->fields(['id', 'name']);
+    ok(dies { $h->where({id => $count})->all }, "Nothing checks the subquery: the database refuses a mismatch");
 };
 
 done_testing;

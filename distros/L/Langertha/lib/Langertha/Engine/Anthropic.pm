@@ -1,6 +1,6 @@
 package Langertha::Engine::Anthropic;
 # ABSTRACT: Anthropic API
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Carp qw( croak );
 
@@ -44,6 +44,9 @@ sub model_capability_corrections {
     qr/\Aclaude-sonnet-5/  => { temperature => 0 },
     qr/\Aclaude-fable-5/   => { temperature => 0 },  # fable-5 and fable-5-1
     qr/\Aclaude-mythos-5/  => { temperature => 0 },  # mythos-5 and mythos-5-1
+    # k393: Haiku 5.5 rejects them too (llm-advisor, Anthropic docs read
+    # 2026-12-09, docs only); opus-5-5 / sonnet-5-5 ride the rows above.
+    qr/\Aclaude-haiku-5-5(?!\d)/ => { temperature => 0 },
     # k133 point 2: forced tool use (tool_choice type `any` / `tool`) returns a
     # 400 on Fable 5.1 and Mythos 5.1 only (their 5.0 siblings still allow it).
     # Clearing the forced-tool caps makes chat_f's auto-rewrite (ADR 0005) route
@@ -52,6 +55,12 @@ sub model_capability_corrections {
     # tool_choice_none stay — only `any` and `tool` 400.
     qr/\Aclaude-fable-5-1/  => { tool_choice_named => 0, tool_choice_any => 0 },
     qr/\Aclaude-mythos-5-1/ => { tool_choice_named => 0, tool_choice_any => 0 },
+    # k393: the same 400 on Opus 5.5, Sonnet 5.5, Fable 5.2 and Mythos 5.2;
+    # Haiku 5.5 still accepts forced tool use (llm-advisor, Anthropic docs read
+    # 2026-12-09, docs only). A forced `any` has no rewrite and is dropped with
+    # a carp by the envelope's tool_choice gate.
+    qr/\Aclaude-(?:opus|sonnet)-5-5(?!\d)/  => { tool_choice_named => 0, tool_choice_any => 0 },
+    qr/\Aclaude-(?:fable|mythos)-5-2(?!\d)/ => { tool_choice_named => 0, tool_choice_any => 0 },
     # image_input (k266, ADR 0019 k266 Update): every Claude 3+ model on the
     # first-party Messages API takes image blocks (llm-advisor, docs only,
     # 2026-09-25), so the family keeps the role-derived flag; only the
@@ -77,7 +86,7 @@ Langertha::Engine::Anthropic - Anthropic API
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

@@ -1,5 +1,5 @@
 package Langertha::Metrics;
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 our $DEPRECATED = 1;
 # ABSTRACT: DEPRECATED back-compat facade over Langertha::Usage / Pricing / Cost / UsageRecord - use the value objects directly
 use strict;
@@ -102,7 +102,7 @@ Langertha::Metrics - DEPRECATED back-compat facade over Langertha::Usage / Prici
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 DEPRECATION
 

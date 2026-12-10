@@ -60,36 +60,36 @@ sub new {
 	},
 	{#State 1
 		ACTIONS => {
-			'PERCENT_START' => 20,
-			'PERCENT_FILE_PREFIX' => 3,
-			'PERCENT_YACC' => 17,
-			'PERCENT_TOKEN_TABLE' => 16,
-			'PERCENT_NONASSOC' => 4,
-			'SEMICOLON' => 18,
-			'PERCENT_UNION' => 19,
+			'PERCENT_UNION' => 18,
+			'PERCENT_PURE_PARSER' => 19,
+			'PERCENT_NO_LINES' => 20,
+			'PERCENT_RIGHT' => 16,
+			'PERCENT_START' => 7,
+			'PROLOGUE' => 9,
+			'PERCENT_TYPE' => 8,
+			'PERCENT_LEFT' => 10,
+			'PERCENT_LOCATIONS' => 12,
+			'PERCENT_DEFINES' => 11,
+			'SEMICOLON' => 13,
+			'PERCENT_TOKEN' => 3,
+			'PERCENT_PARSE_PARAM' => 4,
 			'PERCENT_DEBUG' => 5,
-			'PERCENT_PARSE_PARAM' => 8,
-			'PERCENT_EXPECT' => 9,
-			'PERCENT_TYPE' => 26,
-			'PERCENT_LOCATIONS' => 25,
-			'PERCENT_PURE_PARSER' => 23,
-			'PROLOGUE' => 7,
-			'PERCENT_OUTPUT' => 29,
-			'PERCENT_NO_LINES' => 10,
-			"%%" => 11,
-			'PERCENT_LEFT' => 27,
-			'PERCENT_VERBOSE' => 14,
-			'PERCENT_DEFINES' => 28,
-			'PERCENT_TOKEN' => 13,
-			'PERCENT_NAME_PREFIX' => 30,
-			'PERCENT_RIGHT' => 15
+			'PERCENT_TOKEN_TABLE' => 6,
+			'PERCENT_NONASSOC' => 28,
+			'PERCENT_VERBOSE' => 29,
+			'PERCENT_EXPECT' => 30,
+			"%%" => 26,
+			'PERCENT_NAME_PREFIX' => 27,
+			'PERCENT_FILE_PREFIX' => 23,
+			'PERCENT_OUTPUT' => 22,
+			'PERCENT_YACC' => 25
 		},
 		GOTOS => {
-			'precedence_declaration' => 12,
-			'precedence_declarator' => 24,
-			'declaration' => 22,
-			'grammar_declaration' => 6,
-			'symbol_declaration' => 21
+			'grammar_declaration' => 17,
+			'symbol_declaration' => 14,
+			'precedence_declaration' => 21,
+			'declaration' => 15,
+			'precedence_declarator' => 24
 		}
 	},
 	{#State 2
@@ -99,128 +99,128 @@ sub new {
 	},
 	{#State 3
 		ACTIONS => {
-			'EQUAL' => 32
+			'IDENT' => 35,
+			'TYPE' => 34
+		},
+		GOTOS => {
+			'symbol_def' => 33,
+			'symbol_defs_1' => 36,
+			'ID' => 32
 		}
 	},
 	{#State 4
-		DEFAULT => -31
+		DEFAULT => -15
 	},
 	{#State 5
 		DEFAULT => -7
 	},
 	{#State 6
-		DEFAULT => -5
-	},
-	{#State 7
-		DEFAULT => -6
-	},
-	{#State 8
-		DEFAULT => -15
-	},
-	{#State 9
-		ACTIONS => {
-			'INT' => 33
-		}
-	},
-	{#State 10
-		DEFAULT => -13
-	},
-	{#State 11
-		ACTIONS => {
-			'ERROR' => 38,
-			'SEMICOLON' => 34,
-			'ID_COLON' => 36
-		},
-		DEFAULT => -2,
-		GOTOS => {
-			'grammar' => 37,
-			'rules' => 39,
-			'rules_or_grammar_declaration' => 35
-		}
-	},
-	{#State 12
-		DEFAULT => -21
-	},
-	{#State 13
-		ACTIONS => {
-			'TYPE' => 44,
-			'IDENT' => 41
-		},
-		GOTOS => {
-			'symbol_def' => 43,
-			'ID' => 42,
-			'symbol_defs_1' => 40
-		}
-	},
-	{#State 14
-		DEFAULT => -18
-	},
-	{#State 15
-		DEFAULT => -30
-	},
-	{#State 16
 		DEFAULT => -17
 	},
-	{#State 17
-		DEFAULT => -19
-	},
-	{#State 18
-		DEFAULT => -20
-	},
-	{#State 19
+	{#State 7
 		ACTIONS => {
-			'BRACED_CODE' => 45
-		}
-	},
-	{#State 20
-		ACTIONS => {
-			'STRING' => 49,
-			'IDENT' => 41
+			'IDENT' => 35,
+			'STRING' => 40
 		},
 		GOTOS => {
-			'ID' => 46,
-			'symbol' => 47,
-			'string_as_id' => 48
+			'symbol' => 37,
+			'string_as_id' => 38,
+			'ID' => 39
 		}
 	},
-	{#State 21
+	{#State 8
+		ACTIONS => {
+			'TYPE' => 41
+		}
+	},
+	{#State 9
+		DEFAULT => -6
+	},
+	{#State 10
+		DEFAULT => -29
+	},
+	{#State 11
+		DEFAULT => -8
+	},
+	{#State 12
+		DEFAULT => -11
+	},
+	{#State 13
+		DEFAULT => -20
+	},
+	{#State 14
 		DEFAULT => -22
 	},
-	{#State 22
+	{#State 15
 		DEFAULT => -4
 	},
-	{#State 23
+	{#State 16
+		DEFAULT => -30
+	},
+	{#State 17
+		DEFAULT => -5
+	},
+	{#State 18
+		ACTIONS => {
+			'BRACED_CODE' => 42
+		}
+	},
+	{#State 19
 		DEFAULT => -16
+	},
+	{#State 20
+		DEFAULT => -13
+	},
+	{#State 21
+		DEFAULT => -21
+	},
+	{#State 22
+		DEFAULT => -14
+	},
+	{#State 23
+		ACTIONS => {
+			'EQUAL' => 43
+		}
 	},
 	{#State 24
 		ACTIONS => {
-			'TYPE' => 50
+			'TYPE' => 45
 		},
 		DEFAULT => -32,
 		GOTOS => {
-			'type_opt' => 51
+			'type_opt' => 44
 		}
 	},
 	{#State 25
-		DEFAULT => -11
+		DEFAULT => -19
 	},
 	{#State 26
 		ACTIONS => {
-			'TYPE' => 52
+			'ERROR' => 51,
+			'SEMICOLON' => 49,
+			'ID_COLON' => 47
+		},
+		DEFAULT => -2,
+		GOTOS => {
+			'grammar' => 46,
+			'rules' => 50,
+			'rules_or_grammar_declaration' => 48
 		}
 	},
 	{#State 27
-		DEFAULT => -29
+		ACTIONS => {
+			'EQUAL' => 52
+		}
 	},
 	{#State 28
-		DEFAULT => -8
+		DEFAULT => -31
 	},
 	{#State 29
-		DEFAULT => -14
+		DEFAULT => -18
 	},
 	{#State 30
 		ACTIONS => {
-			'EQUAL' => 53
+			'INT' => 53
 		}
 	},
 	{#State 31
@@ -228,261 +228,276 @@ sub new {
 	},
 	{#State 32
 		ACTIONS => {
-			'STRING' => 54
-		},
-		GOTOS => {
-			'string_content' => 55
-		}
-	},
-	{#State 33
-		DEFAULT => -9
-	},
-	{#State 34
-		DEFAULT => -47
-	},
-	{#State 35
-		DEFAULT => -42
-	},
-	{#State 36
-		DEFAULT => -51,
-		GOTOS => {
-			'rhs' => 56,
-			'rhses_1' => 57
-		}
-	},
-	{#State 37
-		ACTIONS => {
-			"%%" => 58,
-			'ID_COLON' => 36,
-			'SEMICOLON' => 34,
-			'ERROR' => 38
-		},
-		DEFAULT => -63,
-		GOTOS => {
-			'rules' => 39,
-			'epilogue_opt' => 59,
-			'rules_or_grammar_declaration' => 60
-		}
-	},
-	{#State 38
-		ACTIONS => {
-			'SEMICOLON' => 62,
-			'IDENT' => 41,
-			'STRING' => 49
-		},
-		GOTOS => {
-			'ID' => 46,
-			'string_as_id' => 48,
-			'symbol' => 61
-		}
-	},
-	{#State 39
-		DEFAULT => -44
-	},
-	{#State 40
-		ACTIONS => {
-			'IDENT' => 41
-		},
-		DEFAULT => -25,
-		GOTOS => {
-			'symbol_def' => 63,
-			'ID' => 42
-		}
-	},
-	{#State 41
-		DEFAULT => -65
-	},
-	{#State 42
-		ACTIONS => {
-			'INT' => 64,
-			'STRING' => 49
+			'INT' => 54,
+			'STRING' => 40
 		},
 		DEFAULT => -36,
 		GOTOS => {
-			'string_as_id' => 65
+			'string_as_id' => 55
 		}
 	},
-	{#State 43
+	{#State 33
 		DEFAULT => -40
+	},
+	{#State 34
+		ACTIONS => {
+			'IDENT' => 35
+		},
+		GOTOS => {
+			'ID' => 32,
+			'symbol_defs_1' => 56,
+			'symbol_def' => 33
+		}
+	},
+	{#State 35
+		DEFAULT => -65
+	},
+	{#State 36
+		ACTIONS => {
+			'IDENT' => 35
+		},
+		DEFAULT => -25,
+		GOTOS => {
+			'ID' => 32,
+			'symbol_def' => 57
+		}
+	},
+	{#State 37
+		DEFAULT => -23
+	},
+	{#State 38
+		DEFAULT => -57
+	},
+	{#State 39
+		DEFAULT => -56
+	},
+	{#State 40
+		DEFAULT => -61
+	},
+	{#State 41
+		ACTIONS => {
+			'IDENT' => 35,
+			'STRING' => 40
+		},
+		GOTOS => {
+			'symbols_1' => 59,
+			'ID' => 39,
+			'string_as_id' => 38,
+			'symbol' => 58
+		}
+	},
+	{#State 42
+		DEFAULT => -24
+	},
+	{#State 43
+		ACTIONS => {
+			'STRING' => 60
+		},
+		GOTOS => {
+			'string_content' => 61
+		}
 	},
 	{#State 44
 		ACTIONS => {
-			'IDENT' => 41
+			'IDENT' => 35,
+			'STRING' => 40
 		},
 		GOTOS => {
-			'symbol_def' => 43,
-			'ID' => 42,
-			'symbol_defs_1' => 66
+			'symbol' => 58,
+			'string_as_id' => 38,
+			'symbols_1' => 62,
+			'ID' => 39
 		}
 	},
 	{#State 45
-		DEFAULT => -24
+		DEFAULT => -33
 	},
 	{#State 46
-		DEFAULT => -56
+		ACTIONS => {
+			"%%" => 64,
+			'ERROR' => 51,
+			'ID_COLON' => 47,
+			'SEMICOLON' => 49
+		},
+		DEFAULT => -63,
+		GOTOS => {
+			'epilogue_opt' => 65,
+			'rules' => 50,
+			'rules_or_grammar_declaration' => 63
+		}
 	},
 	{#State 47
-		DEFAULT => -23
+		DEFAULT => -51,
+		GOTOS => {
+			'rhs' => 66,
+			'rhses_1' => 67
+		}
 	},
 	{#State 48
-		DEFAULT => -57
+		DEFAULT => -42
 	},
 	{#State 49
-		DEFAULT => -61
+		DEFAULT => -47
 	},
 	{#State 50
-		DEFAULT => -33
+		DEFAULT => -44
 	},
 	{#State 51
 		ACTIONS => {
-			'STRING' => 49,
-			'IDENT' => 41
+			'SEMICOLON' => 68,
+			'IDENT' => 35,
+			'STRING' => 40
 		},
 		GOTOS => {
-			'ID' => 46,
-			'symbols_1' => 67,
-			'symbol' => 68,
-			'string_as_id' => 48
+			'string_as_id' => 38,
+			'symbol' => 69,
+			'ID' => 39
 		}
 	},
 	{#State 52
 		ACTIONS => {
-			'IDENT' => 41,
-			'STRING' => 49
-		},
-		GOTOS => {
-			'ID' => 46,
-			'string_as_id' => 48,
-			'symbol' => 68,
-			'symbols_1' => 69
-		}
-	},
-	{#State 53
-		ACTIONS => {
-			'STRING' => 54
+			'STRING' => 60
 		},
 		GOTOS => {
 			'string_content' => 70
 		}
 	},
+	{#State 53
+		DEFAULT => -9
+	},
 	{#State 54
-		DEFAULT => -62
-	},
-	{#State 55
-		DEFAULT => -10
-	},
-	{#State 56
 		ACTIONS => {
-			'STRING' => 49,
-			'BRACED_CODE_WITH_BRACED_CODE_FOLLOWING' => 75,
-			'PERCENT_PURE' => 71,
-			'BRACED_CODE' => -58,
-			'PERCENT_PREC' => 72,
-			'IDENT' => 41
-		},
-		DEFAULT => -49,
-		GOTOS => {
-			'string_as_id' => 48,
-			'action_opt' => 73,
-			'symbol' => 74,
-			'ID' => 46
-		}
-	},
-	{#State 57
-		ACTIONS => {
-			'PIPE' => 76
-		},
-		DEFAULT => -48
-	},
-	{#State 58
-		ACTIONS => {
-			'EPILOGUE' => 77
-		}
-	},
-	{#State 59
-		DEFAULT => -1
-	},
-	{#State 60
-		DEFAULT => -43
-	},
-	{#State 61
-		ACTIONS => {
-			'SEMICOLON' => 78
-		}
-	},
-	{#State 62
-		DEFAULT => -46
-	},
-	{#State 63
-		DEFAULT => -41
-	},
-	{#State 64
-		ACTIONS => {
-			'STRING' => 49
+			'STRING' => 40
 		},
 		DEFAULT => -37,
 		GOTOS => {
-			'string_as_id' => 79
+			'string_as_id' => 71
 		}
 	},
-	{#State 65
+	{#State 55
 		DEFAULT => -38
 	},
-	{#State 66
+	{#State 56
 		ACTIONS => {
-			'IDENT' => 41
+			'IDENT' => 35
 		},
 		DEFAULT => -26,
 		GOTOS => {
-			'symbol_def' => 63,
-			'ID' => 42
+			'ID' => 32,
+			'symbol_def' => 57
+		}
+	},
+	{#State 57
+		DEFAULT => -41
+	},
+	{#State 58
+		DEFAULT => -34
+	},
+	{#State 59
+		ACTIONS => {
+			'STRING' => 40,
+			'IDENT' => 35
+		},
+		DEFAULT => -27,
+		GOTOS => {
+			'string_as_id' => 38,
+			'symbol' => 72,
+			'ID' => 39
+		}
+	},
+	{#State 60
+		DEFAULT => -62
+	},
+	{#State 61
+		DEFAULT => -10
+	},
+	{#State 62
+		ACTIONS => {
+			'STRING' => 40,
+			'IDENT' => 35
+		},
+		DEFAULT => -28,
+		GOTOS => {
+			'ID' => 39,
+			'symbol' => 72,
+			'string_as_id' => 38
+		}
+	},
+	{#State 63
+		DEFAULT => -43
+	},
+	{#State 64
+		ACTIONS => {
+			'EPILOGUE' => 73
+		}
+	},
+	{#State 65
+		DEFAULT => -1
+	},
+	{#State 66
+		ACTIONS => {
+			'PERCENT_PREC' => 75,
+			'PERCENT_PURE' => 77,
+			'BRACED_CODE' => -58,
+			'IDENT' => 35,
+			'STRING' => 40,
+			'BRACED_CODE_WITH_BRACED_CODE_FOLLOWING' => 74
+		},
+		DEFAULT => -49,
+		GOTOS => {
+			'ID' => 39,
+			'string_as_id' => 38,
+			'action_opt' => 78,
+			'symbol' => 76
 		}
 	},
 	{#State 67
 		ACTIONS => {
-			'IDENT' => 41,
-			'STRING' => 49
+			'PIPE' => 79
 		},
-		DEFAULT => -28,
-		GOTOS => {
-			'ID' => 46,
-			'symbol' => 80,
-			'string_as_id' => 48
-		}
+		DEFAULT => -48
 	},
 	{#State 68
-		DEFAULT => -34
+		DEFAULT => -46
 	},
 	{#State 69
 		ACTIONS => {
-			'IDENT' => 41,
-			'STRING' => 49
-		},
-		DEFAULT => -27,
-		GOTOS => {
-			'string_as_id' => 48,
-			'symbol' => 80,
-			'ID' => 46
+			'SEMICOLON' => 80
 		}
 	},
 	{#State 70
 		DEFAULT => -12
 	},
 	{#State 71
-		DEFAULT => -54
+		DEFAULT => -39
 	},
 	{#State 72
-		ACTIONS => {
-			'STRING' => 49,
-			'IDENT' => 41
-		},
-		GOTOS => {
-			'string_as_id' => 48,
-			'symbol' => 81,
-			'ID' => 46
-		}
+		DEFAULT => -35
 	},
 	{#State 73
+		DEFAULT => -64
+	},
+	{#State 74
+		DEFAULT => -59
+	},
+	{#State 75
+		ACTIONS => {
+			'STRING' => 40,
+			'IDENT' => 35
+		},
+		GOTOS => {
+			'string_as_id' => 38,
+			'symbol' => 81,
+			'ID' => 39
+		}
+	},
+	{#State 76
+		DEFAULT => -52
+	},
+	{#State 77
+		DEFAULT => -54
+	},
+	{#State 78
 		ACTIONS => {
 			'BRACED_CODE' => 82
 		},
@@ -490,29 +505,14 @@ sub new {
 			'action' => 83
 		}
 	},
-	{#State 74
-		DEFAULT => -52
-	},
-	{#State 75
-		DEFAULT => -59
-	},
-	{#State 76
+	{#State 79
 		DEFAULT => -51,
 		GOTOS => {
 			'rhs' => 84
 		}
 	},
-	{#State 77
-		DEFAULT => -64
-	},
-	{#State 78
-		DEFAULT => -45
-	},
-	{#State 79
-		DEFAULT => -39
-	},
 	{#State 80
-		DEFAULT => -35
+		DEFAULT => -45
 	},
 	{#State 81
 		DEFAULT => -55
@@ -525,19 +525,19 @@ sub new {
 	},
 	{#State 84
 		ACTIONS => {
-			'STRING' => 49,
-			'PERCENT_PURE' => 71,
+			'PERCENT_PREC' => 75,
+			'PERCENT_PURE' => 77,
 			'BRACED_CODE' => -58,
-			'BRACED_CODE_WITH_BRACED_CODE_FOLLOWING' => 75,
-			'PERCENT_PREC' => 72,
-			'IDENT' => 41
+			'IDENT' => 35,
+			'STRING' => 40,
+			'BRACED_CODE_WITH_BRACED_CODE_FOLLOWING' => 74
 		},
 		DEFAULT => -50,
 		GOTOS => {
-			'symbol' => 74,
-			'action_opt' => 73,
-			'string_as_id' => 48,
-			'ID' => 46
+			'ID' => 39,
+			'string_as_id' => 38,
+			'symbol' => 76,
+			'action_opt' => 78
 		}
 	}
 ],

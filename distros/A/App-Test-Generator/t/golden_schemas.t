@@ -26,6 +26,7 @@ use warnings;
 # ======================================================================
 
 use Test::Most;
+use Config;
 use Cwd qw(abs_path);
 use File::Basename qw(basename);
 use File::Path qw(make_path);
@@ -144,7 +145,8 @@ sub _extract
 	make_path($out);
 
 	my ($stdout, $stderr) = ('', '');
-	local $ENV{PERL5LIB} = $lib;
+	# Prepend, never replace: a smoker using local::lib finds the dependencies through PERL5LIB.
+	local $ENV{PERL5LIB} = join($Config{path_sep}, grep { defined($_) && length($_) } ($lib, $ENV{PERL5LIB}));
 	run3([$^X, "-I$lib", $script, '--output-dir', $out, $module], \undef, \$stdout, \$stderr);
 
 	if($? >> 8) {

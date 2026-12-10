@@ -3,14 +3,15 @@ package HTTP::StructuredField;
 use v5.20;
 use warnings;
 
+use Carp ();
 use Hash::Ordered;
 use HTTP::libsfparse qw( :index );
-use Ref::Util qw( is_plain_arrayref );
+use MIME::Base64 ();
 use Sub::Util ();
 
 use experimental qw( postderef signatures );
 
-our $VERSION = 'v0.0.8';
+our $VERSION = 'v0.0.10';
 
 # ABSTRACT: parse RFC 9651 HTTP Structured Fields
 
@@ -46,14 +47,14 @@ sub value($self) {
 
 sub params($self) {
     my $class = ref($self);
-    my $list = $self->[SFP_PARAMS];
+    my $list = $self->[SFP_PARAMS] or return undef;
     my $params = Hash::Ordered->new( map { $_->[SFP_KEY] => bless $_->[SFP_ITEM], $class; } $list->@* );
     return $params;
 }
 
 
 sub has_params($self) {
-    return ( $self->[SFP_PARAMS]->@* ) > 0;
+    return $self->[SFP_PARAMS] && ( $self->[SFP_PARAMS]->@* ) > 0;
 }
 
 
@@ -67,7 +68,7 @@ sub type($self) {
 
     for my $name (@HTTP::libsfparse::TYPES) {
 
-        no strict 'refs';
+        no strict 'refs'; ## no critic (ProhibitNoStrict)
 
         my $fn   = "HTTP::libsfparse::${name}";
         my $code = $fn->();
@@ -88,6 +89,93 @@ sub type($self) {
 
 }
 
+sub serialize($self) {
+
+    my $type   =  $self->type_name;
+    my $method = $self->can( "_serialize_${type}" )
+        or Carp::croak "cannot serialize a ${type}";
+
+    # Note: RFC 8941 does not specify how to serialize display strings (dispstring).
+
+    my $string = $self->$method;
+
+    if ($self->has_params) {
+        my @params = $self->_serialize_hash( $self->params );
+        return join(";", $string, @params);
+    }
+
+    return $string;
+}
+
+sub serialize_dictionary( $class, $dict ) {
+
+    $dict->isa("Hash::Ordered") or Carp::croak "dictionary must be a Hash::Ordered object";
+
+    my @res = $class->_serialize_hash($dict);
+    return join(", ", @res);
+
+}
+
+sub serialize_list( $class, $list ) {
+
+    ref($list) eq "ARRAY" or Carp::croak "dictionary must be an array reference of ${class} objects";
+
+    return join(", ", map { $_->serialize } $list->@* );
+}
+
+sub _serialize_hash( $self, $hash ) {
+
+    my @res;
+
+    for my $key ( $hash->keys ) {
+        my $item = $hash->get($key);
+        if ($item->is_boolean && $item->value) {
+            if ($item->has_params) {
+                my @params = $item->_serialize_hash( $item->params );
+                push @res, join(";", $key, @params);
+            }
+            else {
+                push @res, $key;
+            }
+
+        }
+        else {
+            push @res, $key . "=" . $item->serialize;
+        }
+    }
+
+    return @res;
+}
+
+sub _serialize_inner_list($self) {
+    return "(" . join(" ", map { $_->serialize } $self->value->@* ) . ")";
+}
+
+sub _serialize_integer($self) {
+    return $self->value;
+}
+
+sub _serialize_decimal($self) {
+    return $self->value;
+}
+
+sub _serialize_string($self) {
+    # Note: this assumes the string contains only ASCII 0x20-0x7e
+    return sprintf('"%s"', $self->value =~ s/(["\\])/\\$1/gr );
+}
+
+sub _serialize_token($self) {
+    return $self->value;
+}
+
+sub _serialize_byteseq($self) {
+    return ":" . MIME::Base64::encode( $self->value, "" ) . ":";
+}
+
+sub _serialize_boolean($self) {
+    return "?" . ( $self->value ? "1" : "0" );
+}
+
 1;
 
 __END__
@@ -95,6 +183,8 @@ __END__
 =pod
 
 =encoding UTF-8
+
+=for stopwords params
 
 =head1 NAME
 
@@ -178,6 +268,10 @@ Returns true if the value is a boolean.
 
 Returns true if the value is a byte sequence.
 
+=head2 is_date
+
+Returns true if the value is a date.
+
 =head2 is_decimal
 
 Returns true if the value is a decimal number.
@@ -209,6 +303,23 @@ Returns true if the value is a token.
 
 Tokens are short textual words that begin with an alphabetic character or "*", followed by zero to many token characters, which are the same as those allowed by the L<HTTP "token"|https://www.rfc-editor.org/info/rfc9110/#section-5.6.2> plus the ":" and "/" characters.
 
+=head2 serialize
+
+This returns a canonical serialization of an item.
+
+Note that display strings are unsupported, as per the RFC.
+
+=head2 serialize_dictionary
+
+    my $str = HTTP::StructuredField->serialize_dictionary($dict);
+
+This returns a canonical serialization of a dictionary.
+
+=head2 serialize_list
+
+    my $str = HTTP::StructuredField->serialize_list($dict);
+
+This returns a canonical serialization of a list.
 
 =head1 SOURCE
 

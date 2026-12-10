@@ -21,10 +21,10 @@ no_index:
     - inc
 requires:
   Carp: '0'
-  PDL: '2.080'
+  PDL: '2.093'
   perl: '5.010'
 resources:
   bugtracker: https://github.com/PDLPorters/PDL-ML-Token-SentencePiece/issues
   repository: https://github.com/PDLPorters/PDL-ML-Token-SentencePiece.git
-version: '0.014'
+version: '0.015'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

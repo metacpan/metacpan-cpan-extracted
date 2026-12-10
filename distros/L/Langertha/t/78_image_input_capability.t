@@ -43,7 +43,7 @@ my %DEFAULT = (
   OpenAI            => 1,  # gpt-5.6-terra
   OpenAIResponses   => 1,  # inherits OpenAI's table
   Anthropic         => 1,  # claude-sonnet-5
-  Gemini            => 1,  # gemini-3-flash-preview
+  Gemini            => 1,  # gemini-3.6-flash
   Hetzner           => 1,  # Qwen/Qwen3.6-35B-A3B-FP8
   # allowlisted cloud engines, default model is a vision model
   DeepSeek          => 1,  # deepseek-flash (V4.1)

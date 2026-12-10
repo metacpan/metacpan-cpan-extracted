@@ -31,9 +31,9 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
     # identity_sql
     {
         my $default = $duckdb->identity_sql('drafts', {name => 'id'}, 0);
-        # DEFAULT nextval('drafts_id_seq')
+        # DEFAULT nextval('drafts_id_seq_6d86f120')
 
-        is($default, q{DEFAULT nextval('drafts_id_seq')}, "a default from the table's sequence");
+        is($default, q{DEFAULT nextval('drafts_id_seq_6d86f120')}, "a default from the table's sequence");
     }
 
     # generated_sql
@@ -103,10 +103,10 @@ local $ENV{QORM_TEST_SETS} = join ',' => @names;
         $dbh->do($_) for $dialect->create_table_sql('drafts', $spec, temp => 1);    # the sequence, then the table
 
         my @drop = $dialect->drop_sql('drafts', 'table', $spec, temp => 1);
-        # ('DROP TABLE "drafts"', 'DROP SEQUENCE "drafts_id_seq"')
+        # ('DROP TABLE "drafts"', 'DROP SEQUENCE "drafts_id_seq_6d86f120"')
         $dbh->do($_) for @drop;
 
-        is(\@drop, ['DROP TABLE "drafts"', 'DROP SEQUENCE "drafts_id_seq"'], "the table, then its sequence");
+        is(\@drop, ['DROP TABLE "drafts"', 'DROP SEQUENCE "drafts_id_seq_6d86f120"'], "the table, then its sequence");
     }
 
     # scan_cache_key

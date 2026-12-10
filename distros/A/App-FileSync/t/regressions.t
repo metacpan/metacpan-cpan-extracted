@@ -19,6 +19,7 @@ use Log::Abstraction;
 
 use lib 't/lib';
 use TestSync;
+use SyncTrace ();
 use App::FileSync::Admin;
 use App::FileSync::Args;
 use App::FileSync::CLI;
@@ -66,7 +67,7 @@ sub session {
 	});
 	my $hello = $conn->recv();
 	die 'session refused' unless $hello->{ok};
-	return { transport => $transport, conn => $conn, log => $log } if ($opt{upto} // '') eq 'hello';
+	return { transport => $transport, conn => $conn, log => $log, hello => $hello } if ($opt{upto} // '') eq 'hello';
 
 	# Scan with the server's own ignore list, as the real client does.
 	my $ignore = App::FileSync::Ignore->new(patterns => $hello->{policy}{ignore});
@@ -1819,6 +1820,110 @@ subtest 'Delta: the weak sums stay exact integers on a 32-bit Perl' => sub {
 	my $half = Math::BigInt->new(0xffff);
 	my $worst = $half + $n * $half + $n * ($n + 1) / 2 * 255;
 	ok($worst < Math::BigInt->new(2)**31, "a slice of $n bytes keeps b below 2**31 ($worst)");
+};
+
+subtest 'Ignore: a repo with its own ignore list still skips temporary files and the marker' => sub {
+	# Old: repo create --ignore replaced the whole default list, including
+	# .filesync-tmp-* and .filesync-root.  A sync killed mid-transfer (a
+	# reboot) leaves a temporary file beside its target, on the client or in
+	# the master; the next sync, within the hour before the stale-temp sweep,
+	# pushed or pulled it as an ordinary file to every client, and the client's
+	# root marker went to the master too.
+	my $env = TestSync->new_env(ignore => ['*.bak']);
+	$env->write_file(client => 'a.txt', "a\n");
+	$env->write_file(client => 'sub/.filesync-tmp-Client1234', "half a pulled file\n");
+	$env->write_file(server => '.filesync-tmp-Server1234', "half an upload\n");
+	$env->write_file(server => 'deep/.filesync-tmp-Server5678', "half an upload\n");
+
+	my $result = $env->sync();
+	is($result->{exit}, 0, 'the sync succeeds');
+	is($result->{summary}{pushed}, 2, 'and pushes only a.txt and the directory the client temp sits in');
+	is($result->{summary}{pulled}, 1, 'and pulls only the directory the master temp sits in');
+	ok($env->exists_in(server => 'a.txt'), 'a.txt reached the master');
+	ok(!$env->exists_in(server => '.filesync-root'), 'the root marker did not');
+	ok(!$env->exists_in(server => 'sub/.filesync-tmp-Client1234'), "the client's temporary file did not");
+	ok(!$env->exists_in(client => '.filesync-tmp-Server1234'), "nor did the master's reach the client");
+	ok(!$env->exists_in(client => 'deep/.filesync-tmp-Server5678'), '(nor one in a subdirectory)');
+
+	my $hello = session($env, upto => 'hello');
+	my $ignore = App::FileSync::Ignore->new(patterns => $hello->{hello}{policy}{ignore} || []);
+	$hello->{transport}->close();
+	ok($ignore->match('x/.filesync-tmp-abc') && $ignore->match('.filesync-root') && !$ignore->match('a.txt'),
+		'the policy sent to clients names the reserved patterns, for older clients');
+	is_deeply(App::FileSync::Config::load_repo($env->{server}, 'docs')->{ignore}, ['*.bak'], 'the stored list is unchanged');
+	is(App::FileSync::Admin->new(root => $env->{server})->verify(repo => 'docs')->{ok}, 1, 'verify does not report the temporary files as drift');
+};
+
+subtest 'Durability: files reach the disk before the base that records them' => sub {
+	# Old: nothing was flushed to the disk.  After a power cut the base (or
+	# the client's cache) could survive while a file it described came back
+	# empty or old, and the next sync then copied that damaged file over the
+	# good copy on the other side, with no conflict and no trash copy; or an
+	# empty master.json or base refused every session until repaired.
+	my $env = TestSync->new_env();
+	$env->write_file(client => 'a.txt', "a\n", $T0);
+	$env->sync();
+	$env->write_file(client => 'a.txt', "a, edited\n", $T0 + 10);
+	$env->write_file(client => 'new/b.txt', "b\n", $T0 + 10);
+	$env->write_file(server => 'c.txt', "c\n", $T0 + 10);
+
+	my $log = File::Spec->catfile(tempdir(CLEANUP => 1), 'trace');
+	my $t_lib = Cwd::abs_path('t/lib');
+	my $result = do {
+		local $ENV{PERL5OPT} = join ' ', grep { defined && length } $ENV{PERL5OPT}, "-I$t_lib", '-MSyncTrace';
+		local $ENV{FILESYNC_SYNC_TRACE} = $log;
+		SyncTrace::start($log);
+		my $request = \&App::FileSync::Client::_request;
+		no warnings 'redefine';
+		local *App::FileSync::Client::_request = sub {
+			SyncTrace::note("request $_[2]{cmd} " . ($_[2]{p} // ''));
+			goto &{$request};
+		};
+		$env->sync();
+	};
+	is($result->{exit}, 0, 'the sync succeeds');
+	is_deeply([ @{ $result->{summary} }{qw(pushed pulled)} ], [ 2, 1 ], 'pushing a.txt and new/b.txt, and pulling c.txt');
+
+	my @events = @{ SyncTrace::events($log) };
+	my @server = map { $_->[1] } grep { $_->[0] != $$ } @events;
+	my @client = map { $_->[1] } grep { $_->[0] == $$ } @events;
+	ok(scalar @server, 'the server was traced');
+
+	my $master = File::Spec->catdir($env->{server}, 'master', 'docs');
+	my $store = App::FileSync::Store->new(root => $env->{server}, repo => 'docs');
+	my $find = sub {
+		my ($list, $re, $from) = @_;
+		my ($at) = grep { $list->[$_] =~ $re } ($from // 0) .. $#{$list};
+		return $at // -1;
+	};
+	my %barrier = (
+		# The server's base, and the client's "done", which lets the server
+		# write it: what they record must be on the disk before them.
+		server => $find->(\@server, qr/\Arename \S+ \Q${\ $store->base_path('test-1') }\E\z/),
+		client => $find->(\@client, qr/\Arequest done /),
+	);
+	for my $side ([ server => \@server ], [ client => \@client ]) {
+		my ($name, $list) = @{$side};
+		cmp_ok($barrier{$name}, '>', 0, "$name: the record was written");
+		my @renames = grep { $list->[$_] =~ /\Arename \S+ \S+\z/ && $_ < $barrier{$name} } 0 .. $#{$list};
+		ok(scalar @renames, "$name: files were installed before it");
+		my @unflushed = grep { $_ == 0 || $list->[ $_ - 1 ] ne 'file ' . ($list->[$_] =~ /\Arename (\S+)/)[0] } @renames;
+		is_deeply([ @{$list}[@unflushed] ], [], "$name: each file is flushed before its rename");
+		my @no_dir = grep {
+			my ($to) = $list->[$_] =~ /\Arename \S+ (\S+)\z/;
+			my $dir = $find->($list, qr/\Adir \Q${\ File::Basename::dirname($to) }\E\z/, $_ + 1);
+			$dir < 0 || $dir > $barrier{$name};
+		} @renames;
+		is_deeply([ @{$list}[@no_dir] ], [], "$name: and its directory after it, before the record");
+	}
+	cmp_ok($find->(\@server, qr/\Arename \S+ \Q$master\E[\\\/]/), '>=', 0, 'server: pushed files were installed in the master');
+	my $index = $find->(\@server, qr/\Arename \S+ \Q${\ $store->index_path() }\E\z/);
+	cmp_ok($index, '>', $find->(\@server, qr/\Adir \Q$master\E[\\\/]new\z/), 'server: the index too is written after the directories are flushed');
+	cmp_ok($find->(\@server, qr/\Adir \Q$master\E\z/), '<', $barrier{server}, "server: the new directory's parent is flushed before the base");
+	my $pulled = $env->client_path('c.txt');
+	cmp_ok($find->(\@client, qr/\Arename \S+ \Q$pulled\E\z/), '>=', 0, 'client: the pulled file was installed');
+	cmp_ok($find->(\@client, qr/\Arename \S+ \Q${\ App::FileSync::Client->new(config => App::FileSync::Config::load_client($env->{config_path}), name => 'docs')->cache_path() }\E\z/),
+		'>', $barrier{client}, 'client: and its cache is written after done');
 };
 
 done_testing();

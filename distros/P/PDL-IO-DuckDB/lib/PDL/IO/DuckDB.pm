@@ -9,7 +9,7 @@ use PDL::Core;
 use PDL::Types;
 use PDL::Slices;
 
-our $VERSION = '0.014';
+our $VERSION = '0.015';
 
 our @EXPORT_OK = qw(
     duckdb_connect
@@ -18,11 +18,36 @@ our @EXPORT_OK = qw(
 
 XSLoader::load('PDL::IO::DuckDB', $VERSION);
 
+{
+    no warnings 'redefine';
+    my $xs_query_pdl = \&PDL::IO::DuckDB::Connection::query_pdl;
+    *PDL::IO::DuckDB::Connection::query_pdl = sub {
+        my ($self, $sql, @rest) = @_;
+        my $cols = $xs_query_pdl->($self, $sql, @rest);
+        if (ref($cols) eq 'HASH') {
+            for my $col (keys %$cols) {
+                my $val = $cols->{$col};
+                if (ref($val) && eval { $val->isa('PDL') }) {
+                    $val->sethdr({
+                        name   => $col,
+                        format => 'duckdb',
+                        meta   => { sql => $sql },
+                    });
+                }
+            }
+        }
+        return $cols;
+    };
+}
+
 sub duckdb_connect {
     my ($path) = @_;
     $path = ':memory:' unless defined $path && length $path;
     return PDL::IO::DuckDB::Connection::_xs_open($path);
 }
+
+sub CLONE_SKIP { 1 }
+sub PDL::IO::DuckDB::Connection::CLONE_SKIP { 1 }
 
 1;
 

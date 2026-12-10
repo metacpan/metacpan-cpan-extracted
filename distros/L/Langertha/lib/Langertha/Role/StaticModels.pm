@@ -1,6 +1,6 @@
 package Langertha::Role::StaticModels;
 # ABSTRACT: Role for engines with a hardcoded model list
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
 
 
@@ -33,7 +33,7 @@ Langertha::Role::StaticModels - Role for engines with a hardcoded model list
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

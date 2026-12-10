@@ -87,6 +87,14 @@ subtest commit_and_rollback_fail => sub {
     $conn->dbh->do('ROLLBACK');
 };
 
+subtest rollback_keeps_error => sub {
+    my $orm = orm();
+    my $txn = $orm->txn;
+    eval { die "x\n" };
+    $txn->rollback;
+    is($@, "x\n", "A rollback leaves the caller's \$@ alone");
+};
+
 subtest rollback_fails => sub {
     my $orm  = orm();
     my $conn = $orm->connection;
@@ -95,11 +103,26 @@ subtest rollback_fails => sub {
     local $FAIL{ROLLBACK} = 1;
     my $cleanup = sub { local $FAIL{ROLLBACK} = 0; $conn->dbh->do('ROLLBACK') };
     is(dies { $txn->rollback }, "ROLLBACK refused\n", "A refused rollback throws");
-    is(scalar(@{$conn->txns}),  1,                    "and leaves the transaction open");
+    is($conn->txns,             [],                   "and still ends the transaction, as on a lost connection");
+    is(warnings { undef $txn }, [],                   "so going out of scope does nothing");
+    $cleanup->();
 
-    my $warnings = warnings { undef $txn };
-    is($warnings,   [match qr/^The transaction opened at \Q$FILE\E line \d+ went out of scope without commit\(\) or rollback\(\), and rolling it back failed: ROLLBACK refused/], "Going out of scope then warns that the rollback failed");
+    $txn = $orm->txn;
+    my $warnings = warnings {
+        local $FAIL{ROLLBACK} = 1;
+        undef $txn;
+    };
+    is($warnings,   [match qr/^The transaction opened at \Q$FILE\E line \d+ went out of scope without commit\(\) or rollback\(\), and rolling it back failed: ROLLBACK refused/], "Going out of scope warns when the rollback fails");
     is($conn->txns, [],                                                                                                                                                           "and drops the transaction, which nothing could close any more");
+    $cleanup->();
+
+    $txn = $orm->txn;
+    $txn->{failed} = "boom\n";
+    {
+        local $FAIL{ROLLBACK} = 1;
+        like(dies { $txn->commit }, qr/was rolled back instead of committed, since a statement in it failed\.\nThe failure: boom\nRolling it back failed too: ROLLBACK refused\n/, "Committing a failed transaction whose rollback fails says so");
+    }
+    is($conn->txns, [], "and still ends the transaction");
     $cleanup->();
 
     my $err;

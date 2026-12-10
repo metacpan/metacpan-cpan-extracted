@@ -59,7 +59,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 # VERSION
 
-Version 1.37
+Version 1.38
 
 # DESCRIPTION
 
@@ -325,25 +325,26 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     The `#.` and `#)` forms are the auto-numbered lists of Pandoc's
     Markdown.
 
-- **--\[no-\]refill**
+- **--\[no-\]refill** / **-r**
 
     Join the lines of each paragraph into one line.  Default is disabled;
     `default[refill]=1` in the configuration file enables it.
 
-- **-r**
-
-    Reverse the default of **--refill**: enable it when the default is
-    disabled, and disable it when `default[refill]=1` enables it, as for
-    a file which is not Markdown.  Each **-r** reverses it again, so
-    **-rr** gives the default back.  **--\[no-\]refill** given on the command
-    line takes effect over it.
+    **-r** reverses the default of **--refill**: it enables it when the
+    default is disabled, and disables it when `default[refill]=1` enables
+    it, as for a file which is not Markdown.  **--\[no-\]refill** given on
+    the command line takes effect over it.
 
     What a paragraph is, a Markdown parser decides: a run of lines at the
     top level, in a block quote, in a list item or in a definition body.
     Those lines are joined in the original text.  Headings, tables, code
-    blocks, front matter and everything else stay as written.  A hard
-    line break (two or more spaces or a backslash at the end of a line)
-    is kept.
+    blocks, front matter and everything else stay as written, and so do
+    the fences of a fenced container (`::: note` of pandoc,
+    `:::note info` of Qiita, `:::message alert` of Zenn), whose text
+    inside is joined; a container inside another is not looked for, and
+    the fences of the inner one are joined with the text of the outer
+    one.  A hard line break (two or more spaces or a backslash at the end
+    of a line) is kept.
 
     Lines are joined with one space, or with nothing before and after a
     fullwidth punctuation character and between two characters of a script

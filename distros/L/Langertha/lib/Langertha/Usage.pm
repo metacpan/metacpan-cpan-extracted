@@ -1,6 +1,6 @@
 package Langertha::Usage;
 # ABSTRACT: Immutable value object for LLM token usage with cross-provider conversion
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Scalar::Util qw( blessed looks_like_number );
 use Hash::Util::FieldHash qw( fieldhash );
@@ -65,8 +65,26 @@ sub BUILD {
     input_includes_cache => $args->{input_includes_cache},
     cost_usd           => $args->{cost_usd},
     raw                => $args->{raw},
+    # Whether the count was given (from the wire or by the caller) or is the
+    # default 0. The accessors keep returning a number either way; the
+    # predicates below tell an unreported count from a reported zero.
+    input_reported     => defined $args->{input_tokens}  ? 1 : 0,
+    output_reported    => defined $args->{output_tokens} ? 1 : 0,
   };
 }
+
+sub has_input_tokens  { $DATA{ $_[0] }{input_reported}  ? 1 : 0 }
+sub has_output_tokens { $DATA{ $_[0] }{output_reported} ? 1 : 0 }
+
+# A total is reported when the wire gave one, or when it is the sum of two
+# reported counts; a sum with an unreported half is not.
+sub has_total_tokens {
+  my ($self) = @_;
+  my $d = $DATA{$self} || {};
+  return 1 if defined $d->{total_tokens};
+  return ( $d->{input_reported} && $d->{output_reported} ) ? 1 : 0;
+}
+
 
 # input_tokens without the cache reads and writes that are counted in it.
 sub uncached_input_tokens {
@@ -86,6 +104,21 @@ sub _build_total_tokens {
 # Build a Usage from any of the wire-format hashrefs we know about.
 sub from_hash {
   my ($class, $hash) = @_;
+  return $class->_from_block($hash);
+}
+
+# The camelCase keys of Gemini's usageMetadata. A block with any of them is
+# read as Gemini's, whose proto3 JSON leaves out a count that is zero.
+my @GEMINI_USAGE_KEYS = qw(
+  promptTokenCount candidatesTokenCount totalTokenCount toolUsePromptTokenCount
+  thoughtsTokenCount cachedContentTokenCount promptTokensDetails
+  candidatesTokensDetails cacheTokensDetails toolUsePromptTokensDetails
+);
+
+# %opt: gemini => 1 when the caller knows the block is a usageMetadata block
+# (from_raw found it under that key), so even an empty one is Gemini's.
+sub _from_block {
+  my ($class, $hash, %opt) = @_;
   return $class->new unless $hash && ref($hash) eq 'HASH';
 
   my $input  = $hash->{input_tokens};
@@ -103,19 +136,24 @@ sub from_hash {
   # answer: totalTokenCount = promptTokenCount + toolUsePromptTokenCount +
   # candidatesTokenCount + thoughtsTokenCount. Thinking is billed as output, so
   # it is folded into output_tokens (what OpenAI's completion_tokens already
-  # includes), the tool-use prompt into input_tokens. proto3 JSON omits zero
-  # counts, so either half of a sum may be missing (k299).
+  # includes), the tool-use prompt into input_tokens (k299).
+  # proto3 JSON omits a field whose value is zero, so inside a usageMetadata
+  # block a missing count is a reported 0 (a blocked prompt has
+  # totalTokenCount but no candidatesTokenCount: output 0). Only a missing
+  # block leaves the counts unreported.
   my $gemini_thoughts = $hash->{thoughtsTokenCount};
-  if ( !defined $input && ( defined $hash->{promptTokenCount} || defined $hash->{toolUsePromptTokenCount} ) ) {
-    $input = ( $hash->{promptTokenCount} // 0 ) + ( $hash->{toolUsePromptTokenCount} // 0 );
-  }
-  if ( !defined $output && ( defined $hash->{candidatesTokenCount} || defined $gemini_thoughts ) ) {
-    $output = ( $hash->{candidatesTokenCount} // 0 ) + ( $gemini_thoughts // 0 );
+  my $gemini = $opt{gemini} || grep { exists $hash->{$_} } @GEMINI_USAGE_KEYS;
+  if ($gemini) {
+    $input  = ( $hash->{promptTokenCount} // 0 ) + ( $hash->{toolUsePromptTokenCount} // 0 )
+      unless defined $input;
+    $output = ( $hash->{candidatesTokenCount} // 0 ) + ( $gemini_thoughts // 0 )
+      unless defined $output;
   }
   $total  = $hash->{totalTokenCount}      if !defined $total  && defined $hash->{totalTokenCount};
 
-  $input  = 0 + ($input  // 0);
-  $output = 0 + ($output // 0);
+  # Outside a Gemini block, a count missing from the wire stays undef and is
+  # not passed to new, so has_input_tokens / has_output_tokens tell it from a
+  # reported zero.
 
   # Prompt-cache read/write counts each carry several wire spellings. OpenAI's
   # Chat wire nests both under prompt_tokens_details (cached_tokens /
@@ -211,7 +249,9 @@ sub from_hash {
     $cost_usd = 0 + $cost->{total_cost};
   }
 
-  my %args = ( input_tokens => $input, output_tokens => $output );
+  my %args;
+  $args{input_tokens}       = 0 + $input        if defined $input;
+  $args{output_tokens}      = 0 + $output       if defined $output;
   $args{total_tokens}       = 0 + $total       if defined $total;
   $args{cached_tokens}      = 0 + $cached       if defined $cached;
   $args{cache_write_tokens} = 0 + $cache_write  if defined $cache_write;
@@ -244,9 +284,9 @@ sub from_response {
 sub from_raw {
   my ($class, $data) = @_;
   return undef unless ref($data) eq 'HASH';
-  for my $key (qw( usage usageMetadata )) {
-    return $class->from_hash( $data->{$key} ) if ref( $data->{$key} ) eq 'HASH';
-  }
+  return $class->from_hash( $data->{usage} ) if ref( $data->{usage} ) eq 'HASH';
+  return $class->_from_block( $data->{usageMetadata}, gemini => 1 )
+    if ref( $data->{usageMetadata} ) eq 'HASH';
   my $envelope = $data->{response};
   if ( ref($envelope) eq 'HASH' && ref( $envelope->{usage} ) eq 'HASH' ) {
     return $class->from_hash( $envelope->{usage} );
@@ -261,8 +301,8 @@ sub from_raw {
     qw( prompt_length num_generated_tokens num_cached_tokens );
   if (%aki) {
     return $class->new(
-      input_tokens  => 0 + ( $aki{prompt_length}        // 0 ),
-      output_tokens => 0 + ( $aki{num_generated_tokens} // 0 ),
+      exists $aki{prompt_length}        ? ( input_tokens  => 0 + $aki{prompt_length} )        : (),
+      exists $aki{num_generated_tokens} ? ( output_tokens => 0 + $aki{num_generated_tokens} ) : (),
       exists $aki{num_cached_tokens}
         ? ( cached_tokens => 0 + $aki{num_cached_tokens}, input_includes_cache => 1 ) : (),
       raw           => \%aki,
@@ -306,9 +346,13 @@ sub merge {
   # A cost is only known for the sum when both sides report one: a partial
   # sum would read as the whole bill.
   my @costs = grep { defined } $self->cost_usd, $other->cost_usd;
+  # A count is reported for the sum when either side reported it, as for the
+  # cache counts: a side that did not report one adds nothing.
+  my $in_reported  = $self->has_input_tokens  || $other->has_input_tokens;
+  my $out_reported = $self->has_output_tokens || $other->has_output_tokens;
   return ref($self)->new(
-    input_tokens  => $input,
-    output_tokens => $self->output_tokens + $other->output_tokens,
+    $in_reported  ? ( input_tokens  => $input ) : (),
+    $out_reported ? ( output_tokens => $self->output_tokens + $other->output_tokens ) : (),
     %cache,
     @costs == 2 ? ( cost_usd => $costs[0] + $costs[1] ) : (),
     defined $includes ? ( input_includes_cache => $includes ) : (),
@@ -390,7 +434,28 @@ Langertha::Usage - Immutable value object for LLM token usage with cross-provide
 
 =head1 VERSION
 
-version 0.505
+version 0.506
+
+=head2 has_input_tokens
+
+=head2 has_output_tokens
+
+    if ( $usage->has_input_tokens ) {
+      printf "%d prompt tokens\n", $usage->input_tokens;
+    }
+
+True when the count was reported: found on the wire by L</from_hash> /
+L</from_raw>, or passed to C<new>. False when it was not; C<input_tokens> /
+C<output_tokens> then still return C<0> for callers that only add up, but that
+C<0> is no measurement. A reported zero is reported: the predicate is true and
+the count is C<0>.
+
+=head2 has_total_tokens
+
+True when C<total_tokens> was reported (a total on the wire or passed to
+C<new>), or when it is the sum of a reported C<input_tokens> and a reported
+C<output_tokens>. False when C<total_tokens> falls back to a sum with an
+unreported half.
 
 =head2 from_raw
 
@@ -412,6 +477,12 @@ counts are then read by L</from_hash>, so every spelling it knows applies.
 Returns C<undef> when the body reports no usage (or is not a HashRef), so a
 caller can tell "not reported" from "zero tokens". As in
 L<Langertha::Engine::Ollama>, an Ollama count of zero counts as not reported.
+A body that reports some counts but not others (only a total, only the input)
+gives a Usage whose L</has_input_tokens> / L</has_output_tokens> say which
+counts are real. A Gemini C<usageMetadata> block is the exception: Gemini
+leaves out a count that is zero, so a present block reports every count, a
+missing one as C<0> (see L</from_hash>); only a body without the block reports
+no usage.
 
 =head2 from_response
 
@@ -419,7 +490,8 @@ L<Langertha::Engine::Ollama>, an Ollama count of zero counts as not reported.
 
 Class method. Builds a Usage from a L<Langertha::Response> (its C<usage>), or
 from a raw body HashRef via L</from_raw>. Always returns a Usage: all-zero
-when nothing is reported.
+when nothing is reported, with L</has_input_tokens> and L</has_output_tokens>
+false.
 
 =head2 from_hash
 
@@ -440,11 +512,21 @@ C<input_tokens> is C<promptTokenCount> plus C<toolUsePromptTokenCount>.
 Thinking is billed at the output rate; C<output_tokens> then means what
 OpenAI's C<completion_tokens> means, reasoning included.
 
+A count none of whose spellings is in the block is not reported: it reads
+C<0>, and L</has_input_tokens> / L</has_output_tokens> are false.
+
+Gemini is the exception. Its proto3 JSON leaves out a count that is zero, so in
+a block with any Gemini key a missing count is a reported C<0>: a blocked
+prompt with C<totalTokenCount> but no C<candidatesTokenCount> reports
+C<output_tokens> C<0>, and L</has_output_tokens> is true. Gemini's counts are
+unreported only when the whole C<usageMetadata> block is missing.
+
 =head2 merge
 
     my $sum = $usage->merge($other);
 
-Returns a new Usage holding the sum of both: C<input_tokens>, C<output_tokens>,
+Returns a new Usage holding the sum of both: C<input_tokens>, C<output_tokens>
+(each reported for the sum, see L</has_input_tokens>, when either side reported it),
 and L</cached_tokens> / L</cache_write_tokens> / L</reasoning_tokens> (a side that did not report a
 count adds nothing; the sum stays C<undef> when neither did). L</input_includes_cache>
 comes from the sides that reported a cache count. When both count it beside
@@ -481,7 +563,7 @@ C<completion_tokens>, C<total_tokens> and C<cached_content_token_count> here
 in place of Gemini's camelCase C<usageMetadata> names.
 
 For a Usage constructed directly (no raw hash), the overload returns the
-canonical L</to_hash> shape (C<input_tokens> / C<output_tokens> /
+canonical C<to_hash> shape (C<input_tokens> / C<output_tokens> /
 C<total_tokens>). New code should prefer the accessors and the
 C<to_*_format> methods over hash dereferencing.
 
@@ -616,7 +698,7 @@ has a cache rate.
 
 The provider-verbatim hash the object was built from, when it was built via
 L</from_hash>. C<undef> for directly constructed objects. Read-only; the
-canonical L</to_hash> and C<TO_JSON> deliberately do B<not> include it — it
+canonical C<to_hash> and C<TO_JSON> deliberately do B<not> include it — it
 exists solely to back the C<%{}> overload.
 
 =head1 SUPPORT

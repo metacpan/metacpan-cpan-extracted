@@ -19,8 +19,46 @@ use Local::WebSocketProbe;
 # short subscription form Michael added on 8 Dec 2026:
 # ws:cmd@<dotted.command>?<args>, identical in identity and stream to
 # the full form with the name equal to the command.
+#
+# Item 87 re-pin: producer frames travel inside the frame envelope, so
+# the stream assertions below read the payload of the envelope carrying
+# the producer's identity (the subscription string form); a frame that
+# is not such an envelope maps to a sentinel and fails by name. The
+# envelope carries the producer's identity, so a subscriber who joined
+# through the explicit form still receives envelopes under the identity
+# the producer was created with.
 
 my $LOADED = eval { require Developer::Dashboard::WebSocket; 1 };
+
+use JSON::PP ();
+my $JSON = JSON::PP->new->allow_nonref;
+
+# The two parts of a frame envelope, or the sentinel pair.
+sub envelope_parts {
+    my ($frame) = @_;
+    my $env = eval { $JSON->decode( $frame // '' ) };
+    return ( undef, '__NOT_AN_ENVELOPE__' )
+      if !$env || ref $env ne 'HASH' || !exists $env->{identity};
+    return ( $env->{identity},
+        defined $env->{payload} && !ref $env->{payload} ? $env->{payload} : '__NOT_A_TEXT_PAYLOAD__' );
+}
+
+# The payloads of the envelopes for one identity, in arrival order.
+# A frame that is not an envelope for that identity becomes the
+# sentinel string, so shape assertions fail on it by name.
+sub payloads_of {
+    my ( $identity, @frames ) = @_;
+    my @out;
+    for my $frame (@frames) {
+        my $env = eval { $JSON->decode($frame) };
+        push @out,
+          ( $env && ref $env eq 'HASH' && ( $env->{identity} // '' ) eq $identity
+              && defined $env->{payload} && !ref $env->{payload} )
+          ? $env->{payload}
+          : '__NOT_AN_ENVELOPE__';
+    }
+    return @out;
+}
 
 my $home = Local::WebSocketProbe::make_home();
 local $ENV{HOME} = $home;
@@ -90,24 +128,35 @@ SKIP: {
     # AC5: the command runs once, arguments forwarded, output streamed.
     my $a1 = _subscribe($SUB_A);
     ok( $a1, 'the first subscriber connects' );
-    my @first = Local::WebSocketProbe::ws_collect_text( $a1, 1.2 );
+    my @first = payloads_of( $SUB_A, Local::WebSocketProbe::ws_collect_text( $a1, 1.2 ) );
     ok( ( grep { $_ eq 'args: alpha beta' } @first ),
         'the command receives the forwarded arguments' )
       or diag 'received: ' . join( ' | ', @first );
     ok( ( grep { /^line \d+$/ } @first ), 'the command output streams as lines' );
     is( $server->producer_count($SUB_A), 1, 'exactly one producer runs for the identity' );
 
-    # AC5: malformed subscriptions are refused by name.
+    # AC5: malformed subscriptions are refused by name. Item 87
+    # shapes: a frame that is not a subscription at all draws the
+    # protocol error (the t/1067 shape); a subscription-shaped frame
+    # that fails draws a refusal envelope naming the identity as
+    # sent, its payload naming the cause.
     for my $case (
-        [ 'hello',                qr/refus|malformed|invalid/i, 'a string with no ws scheme' ],
-        [ 'ws:cmd:onlyname',      qr/refus|malformed|invalid/i, 'a cmd subscription with no command' ],
-        [ 'ws:bogus:thing',       qr/refus|malformed|unknown/i, 'an unknown subscription kind' ],
+        [ 'hello',           'protocol', qr/^Protocol error:/, 'a string with no ws scheme' ],
+        [ 'ws:cmd:onlyname', 'envelope', qr/refus|malformed|invalid/i, 'a cmd subscription with no command' ],
+        [ 'ws:bogus:thing',  'envelope', qr/refus|malformed|unknown/i, 'an unknown subscription kind' ],
       )
     {
         my ( $sock, undef ) = Local::WebSocketProbe::ws_handshake( $port, cookie => $COOKIE );
         Local::WebSocketProbe::ws_send_text( $sock, $case->[0] );
         my ( undef, $payload ) = Local::WebSocketProbe::ws_recv_frame( $sock, 5 );
-        like( $payload // '', $case->[1], "malformed subscription refused: $case->[2]" );
+        if ( $case->[1] eq 'protocol' ) {
+            like( $payload // '', $case->[2], "unsupported frame answered: $case->[3]" );
+        }
+        else {
+            my ( $identity, $cause ) = envelope_parts($payload);
+            ok( ( $identity // '' ) eq $case->[0] && $cause =~ $case->[2],
+                "malformed subscription refused in an envelope naming it: $case->[3]" );
+        }
         close $sock;
     }
 
@@ -116,15 +165,15 @@ SKIP: {
     my $a2 = _subscribe($SUB_A);
     ok( $a2, 'the second subscriber connects' );
     is( $server->producer_count($SUB_A), 1, 'the shared identity still has exactly one producer' );
-    my @from_first  = Local::WebSocketProbe::ws_collect_text( $a1, 1.0 );
-    my @from_second = Local::WebSocketProbe::ws_collect_text( $a2, 1.0 );
+    my @from_first  = payloads_of( $SUB_A, Local::WebSocketProbe::ws_collect_text( $a1, 1.0 ) );
+    my @from_second = payloads_of( $SUB_A, Local::WebSocketProbe::ws_collect_text( $a2, 1.0 ) );
     my %second_lines = map { $_ => 1 } grep { /^line \d+$/ } @from_second;
     ok( ( grep { $second_lines{$_} } grep { /^line \d+$/ } @from_first ),
         'both subscribers receive the same stream lines' );
 
     # AC6: a different identity runs its own producer independently.
     my $b1 = _subscribe($SUB_B);
-    my @b_first = Local::WebSocketProbe::ws_collect_text( $b1, 1.0 );
+    my @b_first = payloads_of( $SUB_B, Local::WebSocketProbe::ws_collect_text( $b1, 1.0 ) );
     ok( ( grep { $_ eq 'args: gamma' } @b_first ), 'the second identity runs its own command' );
     is( $server->producer_count, 2, 'two identities run two producers' );
 
@@ -140,7 +189,7 @@ SKIP: {
     close $a2;
     my $SUB_C = 'ws:cmd:demo:wsfixture.lines?delta';
     my $c1 = _subscribe($SUB_C);
-    my @c_first = Local::WebSocketProbe::ws_collect_text( $c1, 1.2 );
+    my @c_first = payloads_of( $SUB_C, Local::WebSocketProbe::ws_collect_text( $c1, 1.2 ) );
     my ($cmd_pid) = map { /^pid (\d+)$/ ? $1 : () } @c_first;
     ok( $cmd_pid, 'the command stream names its process pid' )
       or diag 'received: ' . join( ' | ', @c_first );
@@ -156,7 +205,7 @@ SKIP: {
     # AC7: a later subscriber starts a fresh producer, recognisable by
     # the command starting over from its first line.
     my $a3 = _subscribe($SUB_C);
-    my @fresh = Local::WebSocketProbe::ws_collect_text( $a3, 1.2 );
+    my @fresh = payloads_of( $SUB_C, Local::WebSocketProbe::ws_collect_text( $a3, 1.2 ) );
     ok( ( grep { $_ eq 'line 1' } @fresh ), 'a later subscriber starts a fresh producer' )
       or diag 'received: ' . join( ' | ', @fresh );
     close $a3 if $a3;
@@ -190,23 +239,23 @@ SKIP: {
     SKIP: {
         skip 'grammar server did not start', 6 if !$started2;
         my $short = $subscribe2->('ws:cmd@wsfixture.lines?zeta');
-        my @short_first = Local::WebSocketProbe::ws_collect_text( $short, 1.2 );
+        my @short_first = payloads_of( 'ws:cmd@wsfixture.lines?zeta', Local::WebSocketProbe::ws_collect_text( $short, 1.2 ) );
         ok( ( grep { $_ eq 'args: zeta' } @short_first ),
             'the short form runs the command with its arguments forwarded' )
           or diag 'received: ' . join( ' | ', @short_first );
         is( $server2->producer_count, 1, 'the short form starts one producer' );
 
         my $explicit = $subscribe2->('ws:cmd:wsfixture.lines:wsfixture.lines?zeta');
-        my @explicit_first = Local::WebSocketProbe::ws_collect_text( $explicit, 0.8 );
+        my @explicit_first = payloads_of( 'ws:cmd@wsfixture.lines?zeta', Local::WebSocketProbe::ws_collect_text( $explicit, 0.8 ) );
         is( $server2->producer_count, 1,
             'the explicit form with the name equal to the command shares the same identity (still one producer)' );
         my %explicit_lines = map { $_ => 1 } grep { /^line \d+$/ } @explicit_first;
-        my @short_more = Local::WebSocketProbe::ws_collect_text( $short, 0.8 );
+        my @short_more = payloads_of( 'ws:cmd@wsfixture.lines?zeta', Local::WebSocketProbe::ws_collect_text( $short, 0.8 ) );
         ok( ( grep { $explicit_lines{$_} } grep { /^line \d+$/ } @short_more ),
             'both forms receive the same stream' );
 
         my $other = $subscribe2->('ws:cmd@wsfixture.lines?eta');
-        my @other_first = Local::WebSocketProbe::ws_collect_text( $other, 1.0 );
+        my @other_first = payloads_of( 'ws:cmd@wsfixture.lines?eta', Local::WebSocketProbe::ws_collect_text( $other, 1.0 ) );
         is( $server2->producer_count, 2, 'the short form with different arguments is a different identity' );
         ok( ( grep { $_ eq 'args: eta' } @other_first ),
             'the different-arguments stream carries its own arguments' );

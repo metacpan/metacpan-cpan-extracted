@@ -7,7 +7,7 @@ use Scalar::Util qw(reftype refaddr blessed);
 use Filter::Simple;
 use Time::HiRes ();
 
-our $VERSION = '6.43';
+our $VERSION = '6.50';
 
 # Engine handoff state (see GoRoutineEngine.h): %_ENG_CB_POOL
 # carries each go() call's callback into its freshly cloned

@@ -10,7 +10,7 @@ WriteMakefile(
   AUTHOR        => 'C.J. Collier <cjac@google.com>',
   LICENSE       => 'perl_5',
   MIN_PERL_VERSION => '5.016',
-  PREREQ_PM     => { 'PDL' => '2.080' },
+  PREREQ_PM     => { 'PDL' => '2.093' },
   TEST_REQUIRES => { 'Test::More' => '0.96' },
   META_MERGE => {
     'meta-spec' => { version => 2 },

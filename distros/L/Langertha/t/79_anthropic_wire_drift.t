@@ -21,9 +21,11 @@ use strict;
 use warnings;
 
 use Test2::Bundle::More;
+use lib 't/lib';
 use JSON::MaybeXS;
 
 use Langertha::Engine::Anthropic;
+use Test::MockAsyncHTTP;
 
 my $json = JSON::MaybeXS->new->canonical(1)->utf8(1);
 
@@ -180,6 +182,197 @@ for my $m (qw( claude-fable-5 claude-mythos-5 )) {
     'fable-5-1: no thinking block, so no display (fable-class always-on thinking)';
   is $fable->{output_config}{effort}, 'high',
     'fable-5-1: effort still lands under output_config';
+}
+
+# ---------------------------------------------------------------------------
+# k393: the Claude 5.5 / 5.2 generation (llm-advisor, Anthropic docs read
+#   2026-12-09, documentation-derived, not live-verified).
+#   - claude-haiku-5-5 400s on a non-default temperature / top_p / top_k; the
+#     opus-5 / sonnet-5 rows already cover opus-5-5 and sonnet-5-5.
+#   - Forced tool use (tool_choice `any` / named `tool`) 400s on Opus 5.5,
+#     Sonnet 5.5, Fable 5.2 and Mythos 5.2. Haiku 5.5 accepts it.
+#   A cleared flag must also keep the field off the Messages wire: the
+#   Anthropic envelope decides tool_choice through Role::Chat::_gate_tool_choice
+#   like every other envelope (ADR 0002 k239 Update), so a forced `any` drops
+#   with a carp instead of reaching a model that answers 400.
+# Sabotage: drop the haiku-5-5 row and its temperature assertions flip; drop a
+#   5.5 / 5.2 forced-tool row and its supports() / wire assertions flip; remove
+#   the _gate_tool_choice call in AnthropicCompatible::_normalize_tool_params and
+#   `any` reaches the wire on every forced-tool-less model again.
+# ---------------------------------------------------------------------------
+
+# ( $result, \@carps ) for $code: the "dropping tool_choice" carps it raised.
+sub with_tool_choice_drops {
+  my ($code) = @_;
+  my @drops;
+  local $SIG{__WARN__} = sub {
+    return push @drops, $_[0] if $_[0] =~ /dropping tool_choice/;
+    warn @_;
+  };
+  my $result = $code->();
+  return ( $result, \@drops );
+}
+
+my $TOOL_SCHEMA = {
+  type => 'object', properties => { city => { type => 'string' } }, required => ['city'],
+};
+my $TOOL = { name => 'extract', description => 'Extract', input_schema => $TOOL_SCHEMA };
+
+my @NO_FORCED_TOOL = qw(
+  claude-opus-5-5 claude-opus-5-5-20261120 claude-sonnet-5-5
+  claude-fable-5-2 claude-mythos-5-2
+);
+
+# --- temperature on haiku-5-5 ----------------------------------------------
+for my $m (qw( claude-haiku-5-5 claude-haiku-5-5-20261120 )) {
+  ok !engine( model => $m )->supports('temperature'),
+    "k393: temperature capability cleared for $m (non-default sampling 400s)";
+}
+for my $m (@NO_FORCED_TOOL) {
+  ok !engine( model => $m )->supports('temperature'),
+    "k393: temperature capability cleared for $m (existing 5-series rows)";
+}
+ok engine( model => 'claude-haiku-4-5' )->supports('temperature'),
+  'k393: claude-haiku-4-5 keeps temperature (the haiku-5-5 row is not a haiku family clear)';
+ok engine( model => 'claude-haiku-5-55' )->supports('temperature'),
+  'k393: claude-haiku-5-55 keeps temperature (multi-digit guard, no haiku-5-5 match)';
+{
+  my $e = engine( model => 'claude-haiku-5-5', temperature => 0.5 );
+  my ( $b, $drops ) = with_temperature_drops( sub {
+    $json->decode( $e->chat_request( $e->chat_messages('p') )->content ) } );
+  ok !exists $b->{temperature}, 'k393: haiku-5-5: engine-attribute temperature is off the wire';
+  is scalar @$drops, 1, 'k393: haiku-5-5: the drop carps';
+
+  my $k = engine( model => 'claude-haiku-4-5', temperature => 0.5 );
+  is $json->decode( $k->chat_request( $k->chat_messages('p') )->content )->{temperature}, 0.5,
+    'k393: haiku-4-5: temperature still reaches the wire';
+}
+
+# --- forced tool use on opus/sonnet-5-5, fable/mythos-5-2 --------------------
+for my $m (@NO_FORCED_TOOL) {
+  my $e = engine( model => $m );
+  ok !$e->supports('tool_choice_named'), "k393: $m clears tool_choice_named (forced tool 400s)";
+  ok !$e->supports('tool_choice_any'),   "k393: $m clears tool_choice_any (forced tool 400s)";
+  ok  $e->supports('tool_choice_auto'),  "k393: $m keeps tool_choice_auto";
+  ok  $e->supports('tool_choice_none'),  "k393: $m keeps tool_choice_none";
+  ok  $e->supports('response_format_json_schema'),
+    "k393: $m keeps response_format_json_schema (chat_f's native rewrite route)";
+}
+# Neighbours that must not match the new rows.
+for my $m (qw( claude-haiku-5-5 claude-opus-5 claude-sonnet-5 claude-fable-5 claude-mythos-5 )) {
+  my $e = engine( model => $m );
+  ok $e->supports('tool_choice_named'), "k393: $m keeps tool_choice_named";
+  ok $e->supports('tool_choice_any'),   "k393: $m keeps tool_choice_any";
+}
+# Multi-digit guard (as ADR 0023 k196): a longer minor is another model.
+for my $m (qw( claude-opus-5-50 claude-sonnet-5-55 claude-fable-5-20 claude-mythos-5-21 )) {
+  my $e = engine( model => $m );
+  ok $e->supports('tool_choice_named'), "k393: $m keeps tool_choice_named (no 5-5 / 5-2 match)";
+  ok $e->supports('tool_choice_any'),   "k393: $m keeps tool_choice_any (no 5-5 / 5-2 match)";
+}
+
+# The wire: a forced `any` (and a named tool chat_request is handed directly)
+# is dropped with a carp where the model rejects forced tool use; the tools stay.
+for my $m ( @NO_FORCED_TOOL, qw( claude-fable-5-1 claude-mythos-5-1 ) ) {
+  for my $tc ( { type => 'any' }, 'required', { type => 'tool', name => 'extract' } ) {
+    my $label = ref $tc ? $tc->{type} : $tc;
+    my ( $b, $drops ) = with_tool_choice_drops( sub {
+      body( $m, tools => [$TOOL], tool_choice => $tc ) } );
+    ok !exists $b->{tool_choice}, "k393: $m: forced tool_choice '$label' is off the wire";
+    is scalar @{ $b->{tools} // [] }, 1, "k393: $m: the tools stay on the wire";
+    is scalar @$drops, 1, "k393: $m: the '$label' drop carps";
+  }
+  # auto passes; parallel_tool_use still folds into an auto block.
+  is_deeply body( $m, tools => [$TOOL], tool_choice => { type => 'auto' } )->{tool_choice},
+    { type => 'auto' }, "k393: $m: tool_choice auto still reaches the wire";
+  my ( $ptu, $ptu_drops ) = with_tool_choice_drops( sub {
+    my $e = engine( model => $m, parallel_tool_use => 0 );
+    $json->decode( $e->chat_request( $e->chat_messages('p'),
+      tools => [$TOOL], tool_choice => { type => 'any' } )->content );
+  } );
+  is_deeply $ptu->{tool_choice}, { type => 'auto', disable_parallel_tool_use => JSON->true },
+    "k393: $m: dropped forced choice + parallel_tool_use => auto block with the parallel switch";
+}
+{
+  my ( $b, $drops ) = with_tool_choice_drops( sub {
+    body( 'claude-haiku-5-5', tools => [$TOOL], tool_choice => { type => 'any' } ) } );
+  is_deeply $b->{tool_choice}, { type => 'any' }, 'k393: haiku-5-5: forced any reaches the wire';
+  is scalar @$drops, 0, 'k393: haiku-5-5: no drop carp';
+}
+
+# --- chat_f end to end (mocked transport) ------------------------------------
+{
+  my $reply = {
+    id => 'msg_1', type => 'message', role => 'assistant', model => 'm',
+    content => [ { type => 'text', text => '{"city":"Berlin"}' } ],
+    stop_reason => 'end_turn', usage => { input_tokens => 1, output_tokens => 1 },
+  };
+  my $call = sub {
+    my ( $m, %args ) = @_;
+    my $mock = Test::MockAsyncHTTP->new(
+      responses => [ Test::MockAsyncHTTP->mock_json_response($reply) ] );
+    my $e = engine( model => $m, _async_http => $mock );
+    my ( $r, $drops ) = with_tool_choice_drops( sub {
+      $e->chat_f( messages => ['Which city?'], tools => [$TOOL], %args )->get } );
+    my ($req) = $mock->requests;
+    return ( $r, $json->decode( $req->content ), $drops );
+  };
+
+  # Forced named tool: ADR 0005 rewrite to native output_config.format + a
+  # synthetic ToolCall, no tool_choice and no tools on the wire.
+  for my $m (@NO_FORCED_TOOL) {
+    my ( $r, $b ) = $call->( $m, tool_choice => { type => 'tool', name => 'extract' } );
+    ok !exists $b->{tool_choice} && !exists $b->{tools},
+      "k393: $m chat_f: forced named tool sends no tool_choice / tools";
+    is $b->{output_config}{format}{type}, 'json_schema',
+      "k393: $m chat_f: forced named tool rewritten to output_config.format";
+    ok $r->tool_call && $r->tool_call->synthetic && $r->tool_call->name eq 'extract',
+      "k393: $m chat_f: Response carries the synthetic extract ToolCall";
+    is_deeply $r->tool_call_args('extract'), { city => 'Berlin' },
+      "k393: $m chat_f: synthetic ToolCall arguments from the structured reply";
+  }
+
+  # Forced `any`: no rewrite exists, so the builder drops it with a carp.
+  my ( undef, $any, $any_drops ) = $call->( 'claude-sonnet-5-5', tool_choice => { type => 'any' } );
+  ok !exists $any->{tool_choice}, 'k393: sonnet-5-5 chat_f: forced any is off the wire';
+  is scalar @$any_drops, 1, 'k393: sonnet-5-5 chat_f: the drop carps';
+
+  # Haiku 5.5 keeps native forced tool use.
+  my ( undef, $haiku ) = $call->( 'claude-haiku-5-5', tool_choice => { type => 'tool', name => 'extract' } );
+  is_deeply $haiku->{tool_choice}, { type => 'tool', name => 'extract' },
+    'k393: haiku-5-5 chat_f: forced named tool stays native';
+  ok !exists $haiku->{output_config}, 'k393: haiku-5-5 chat_f: no output_config.format rewrite';
+}
+
+# --- streaming: chat_stream_request goes through the same gate ---------------
+# Sabotage: remove the _gate_tool_choice call in _normalize_tool_params (shared
+# by chat_request and chat_stream_request) and opus-5-5 streams `any` again.
+{
+  my $stream_body = sub {
+    my ($m) = @_;
+    my $e = engine( model => $m );
+    return with_tool_choice_drops( sub {
+      $json->decode( $e->chat_stream_request( $e->chat_messages('p'),
+        tools => [$TOOL], tool_choice => { type => 'any' } )->content ) } );
+  };
+  my ( $opus, $opus_drops ) = $stream_body->('claude-opus-5-5');
+  ok !exists $opus->{tool_choice}, 'k393: opus-5-5 stream: forced any is off the wire';
+  is scalar @$opus_drops, 1, 'k393: opus-5-5 stream: the drop carps';
+  my ( $haiku, $haiku_drops ) = $stream_body->('claude-haiku-5-5');
+  is_deeply $haiku->{tool_choice}, { type => 'any' }, 'k393: haiku-5-5 stream: forced any stays';
+  is scalar @$haiku_drops, 0, 'k393: haiku-5-5 stream: no drop carp';
+}
+
+# --- chat_with_tools_f: the loop's request carries no tool_choice ------------
+# Pins only that the tool loop's turn request (build_tool_chat_request) sends no
+# tool_choice at all; it passes with or without the k393 rows, which therefore
+# cannot reach the loop.
+for my $m (@NO_FORCED_TOOL) {
+  my $e = engine( model => $m );
+  my $b = $json->decode( $e->build_tool_chat_request(
+    $e->chat_messages('p'), $e->format_tools( [ { name => 'extract',
+      description => 'Extract', inputSchema => $TOOL_SCHEMA } ] ) )->content );
+  ok !exists $b->{tool_choice}, "k393: $m tool loop turn: no tool_choice on the wire";
 }
 
 done_testing;

@@ -1,0 +1,78 @@
+use alienfile;
+use File::Spec;
+
+my @inc_dirs = (
+  '/usr/include',
+  '/usr/local/include',
+  '/usr/include/onnxruntime',
+  '/usr/local/include/onnxruntime',
+);
+my @lib_dirs = (
+  '/usr/lib',
+  '/usr/local/lib',
+  '/usr/lib/x86_64-linux-gnu',
+  '/usr/lib/aarch64-linux-gnu',
+);
+
+if ($^O eq 'darwin') {
+  for my $p ('/opt/homebrew', '/usr/local') {
+    if (-d $p) {
+      unshift @inc_dirs, "$p/include", "$p/include/onnxruntime";
+      unshift @lib_dirs, "$p/lib";
+    }
+  }
+} elsif ($^O eq 'MSWin32') {
+  my @win_prefixes = (
+    ($ENV{VCPKG_INSTALLATION_ROOT} ? File::Spec->catdir($ENV{VCPKG_INSTALLATION_ROOT}, 'installed', 'x64-windows') : ()),
+    'C:/vcpkg/installed/x64-windows',
+    'C:/msys64/ucrt64',
+    'C:/msys64/mingw64',
+  );
+  for my $p (@win_prefixes) {
+    next unless defined $p && -d $p;
+    unshift @inc_dirs, File::Spec->catdir($p, 'include'), File::Spec->catdir($p, 'include', 'onnxruntime');
+    unshift @lib_dirs, File::Spec->catdir($p, 'lib');
+  }
+}
+
+
+if (system('pkg-config', '--exists', 'libonnxruntime') == 0) {
+  plugin 'PkgConfig' => 'libonnxruntime';
+}
+
+probe sub {
+  for my $d (@inc_dirs) {
+    return 'system' if -f File::Spec->catfile($d, 'onnxruntime_c_api.h');
+  }
+  return 'share';
+};
+
+sys {
+  gather sub {
+    my ($build) = @_;
+    return if defined($build->runtime_prop->{cflags}) && length($build->runtime_prop->{cflags})
+           && defined($build->runtime_prop->{libs})   && length($build->runtime_prop->{libs});
+    my $inc = '';
+    for my $d (@inc_dirs) {
+      if (-f File::Spec->catfile($d, 'onnxruntime_c_api.h')) {
+        $inc = "-I$d";
+        last;
+      }
+    }
+    my $lib_flag = '';
+    for my $d (@lib_dirs) {
+      if (-d $d) {
+        $lib_flag .= " -L$d" if $d ne '/usr/lib';
+        $lib_flag .= " -Wl,-rpath,$d" if $^O eq 'darwin' && $d =~ /homebrew/;
+      }
+    }
+    $build->runtime_prop->{cflags}  = $inc;
+    $build->runtime_prop->{libs}    = "$lib_flag -lonnxruntime";
+    $build->runtime_prop->{version} = 'system';
+  };
+};
+
+share {
+  start_url 'https://github.com/PDLPorters/Alien-libonnxruntime';
+  plugin 'Build::CMake';
+};

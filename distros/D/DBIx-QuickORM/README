@@ -559,6 +559,13 @@ ATTRIBUTES AND METHODS
 	* isolation => $level - Optional: The isolation level of outermost
 	transactions.
 
+	* ping_after => $seconds - Optional: Ping a connection idle this
+	many whole seconds before its next query, and connect again if the
+	ping fails. With 0 it pings before every query. If a query fails,
+	the next query outside a transaction pings. Off by default, and not
+	allowed with dbh. On DuckDB or an in-memory SQLite database a
+	failed ping croaks, since the database cannot be opened again.
+
 	* dialect => $class_or_object - Optional: A DBIx::QuickORM::Dialect
 	class (loaded when missing) or object to use in place of the
 	driver's, such as a subclass with your changes.
@@ -569,6 +576,10 @@ ATTRIBUTES AND METHODS
 	* where_builders => \@builders - Optional:
 	DBIx::QuickORM::Role::WhereBuilder classes or objects, tried in
 	order.
+
+	* arrays_as => 'in' - Optional: How where() writes an arrayref of
+	values under a field, 'in' (the default) or 'or'. See
+	arrays_as_in() in DBIx::QuickORM::Handle.
 
 	* like_aggregates => \@names - Optional: Aggregate functions whose
 	result keeps the field's type, like min and max.
@@ -614,8 +625,10 @@ ATTRIBUTES AND METHODS
               enforce_canon    => 1,
               debug            => 1,
               isolation        => 'repeatable read',
+              ping_after       => 300,                                                      # ping a connection idle 5 minutes
               sql_builder      => 'DBIx::QuickORM::SQLBuilder::SQLAbstract',
               where_builders   => ['DBIx::QuickORM::WhereBuilder::Simple', 'DBIx::QuickORM::WhereBuilder::SQLAbstract'],
+              arrays_as        => 'in',                                                     # {id => \@ids} is id IN (...)
               like_aggregates  => ['any_value'],
           );
 
@@ -640,6 +653,55 @@ ATTRIBUTES AND METHODS
 
 	1. In a forked child it croaks if the ORM was given a dbh, or on
 	DuckDB or an in-memory SQLite database.
+
+	2. If you passed ping_after to new(), it pings a connection idle
+	that long first, and connects again if the ping fails. If a query
+	fails, it pings before the next query outside a transaction however
+	little time has passed, so a busy process recovers from a lost
+	connection. connection() never pings inside a transaction or while
+	an async query is pending. With ping_after => 0 it pings before
+	every query outside a transaction.
+
+    $orm->disconnect
+
+      Closes the ORM's connection. The ORM stays usable: its next query
+      connects again.
+
+          $orm->disconnect;    # before forking workers, or going idle for a long time
+      
+          my $count = $orm->handle('users')->count;    # connects again
+
+      NOTES:
+
+	1. Open transactions are rolled back and end. Committing one of
+	them croaks, and rolling one back does nothing. If this ends the
+	transaction of a txn() block, the block croaks when it returns,
+	since what it did after that ran outside any transaction.
+
+	2. Rows read before are not canonical on the new connection. Call
+	refresh() on one before writing it.
+
+	3. Temporary tables and views end with the connection. A pending
+	async query is cancelled.
+
+	4. Croaks if the ORM was given a dbh, is offline, or uses DuckDB or
+	an in-memory SQLite database, since it could not connect again. A
+	transaction's state never stops it. If the database refuses the
+	rollback, the transaction still ends, so a transaction can never
+	leave the ORM stuck.
+
+    $conn = $orm->reconnect
+
+      Replaces the ORM's connection with a new one now, and returns the new
+      DBIx::QuickORM::Connection.
+
+          $orm->reconnect;    # after the database restarted
+
+      disconnect() lists what ends with the old connection.
+
+    $seconds = $orm->ping_after
+
+      Returns the ping_after given to new(), or undef if it was not given.
 
     $map = $orm->db_map
 
@@ -914,6 +976,9 @@ ATTRIBUTES AND METHODS
 	* row_class => $class - Optional: Build the rows with this class.
 	Pass undef for the row data.
 
+	* savepoint => $bool - Optional: Inside a transaction, pass 0 to
+	skip the savepoint around the insert. Default 1.
+
           my $rows  = $orm->insert_many(users => [{name => 'Ola'}, {name => 'Pia'}]);
           my $count = $orm->insert_many(users => [{name => 'Rae'}, {name => 'Sol'}], count => 1);    # 2
 
@@ -924,6 +989,10 @@ ATTRIBUTES AND METHODS
 
 	2. Without RETURNING (MySQL), every row needs its whole primary
 	key, unless you pass count or call it in void context.
+
+	3. savepoint => 0 is safe only if you roll back the whole
+	transaction when the insert fails. Without the savepoint a failure
+	can leave some rows in, and PostgreSQL aborts the transaction.
 
       For more details see DBIx::QuickORM::Manual::BulkInsert.
 
@@ -1489,6 +1558,11 @@ ATTRIBUTES AND METHODS
 
       Returns an arrayref of the DBIx::QuickORM::Role::WhereBuilder classes
       or objects, in the order they are tried.
+
+    $as = $orm->arrays_as
+
+      Returns 'in' or 'or', the arrays_as given to new(), 'in' if it was
+      not given.
 
     $code = $orm->connector
 

@@ -16,4 +16,6 @@ lib/Lingua/Generic/Interface/Fragment.pm
 lib/Lingua/Generic/Interface/Modifier.pm
 lib/Lingua/Generic/Interface/Word.pm
 t/01_load.t
+t/02_basic.t
+t/08_errors.t
 xt/author/pod-syntax.t

@@ -47,6 +47,7 @@
          },
          "requires" : {
             "Date::Parse" : "0",
+            "HTML::Parser" : "3.84",
             "Mail::Mbox::MessageParser" : "1.5300",
             "Time::Local" : "1.2300",
             "perl" : "5.008001"
@@ -61,7 +62,7 @@
    "provides" : {
       "grepmail" : {
          "file" : "grepmail",
-         "version" : "5.3300"
+         "version" : "5.3500"
       }
    },
    "release_status" : "stable",
@@ -75,6 +76,6 @@
          "web" : "https://github.com/coppit/grepmail"
       }
    },
-   "version" : "5.3300",
+   "version" : "5.3500",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

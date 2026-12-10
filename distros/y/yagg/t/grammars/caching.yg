@@ -1,0 +1,10 @@
+%{
+// expr, term and factor are cached, nested in each other, and split their
+// length in several ways. exprs isn't cached, because of its actions.
+%}
+
+%%
+exprs : expr { ; } %pure | exprs ',' expr { ; } %pure ;
+expr : term | expr '+' term ;
+term : factor | term '*' factor ;
+factor : 'x' | 'y' | '(' expr ')' ;

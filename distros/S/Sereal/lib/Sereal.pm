@@ -2,9 +2,9 @@ package Sereal;
 use 5.014;
 use strict;
 use warnings;
-our $VERSION    = '7.009';
+our $VERSION    = '7.012';
 our $XS_VERSION = $VERSION; $VERSION = eval $VERSION;
-use Sereal::Encoder 7.009 qw(
+use Sereal::Encoder 7.012 qw(
     encode_sereal
     sereal_encode_with_object
     SRL_UNCOMPRESSED
@@ -12,7 +12,7 @@ use Sereal::Encoder 7.009 qw(
     SRL_ZLIB
     SRL_ZSTD
 );
-use Sereal::Decoder 7.009 qw(
+use Sereal::Decoder 7.012 qw(
     get_sereal_checksum
     validate_sereal_checksum
     decode_sereal
@@ -319,6 +319,8 @@ L<https://groups.google.com/forum/?fromgroups#!forum/sereal-dev>
 
 Steffen Mueller E<lt>cpan@steffen-mueller.netE<gt>
 
+Yves Orton E<lt>demerphq@gmail.comE<gt>
+
 =head1 ACKNOWLEDGMENT
 
 This module was originally developed for Booking.com.
@@ -333,6 +335,8 @@ it under the same terms as Perl itself.
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (C) 2012, 2013, 2014 by Steffen Mueller
+Copyright (C) 2012-2016, 2026 by Steffen Mueller
+
+Copyright (C) 2012-2020, 2022-2026 by Yves Orton
 
 =cut

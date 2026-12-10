@@ -1,6 +1,6 @@
 package Langertha::ToolResult;
 # ABSTRACT: Immutable canonical result of executing one tool, with cross-provider conversion
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Carp qw( croak );
 use JSON::MaybeXS;
@@ -524,7 +524,7 @@ Langertha::ToolResult - Immutable canonical result of executing one tool, with c
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -715,7 +715,7 @@ True when the native form of a media kind on the given wire reaches only a
 model that sees images (C<image_input>): an image on every wire that has a
 form, a PDF on C<responses> and C<gemini> (both providers read PDFs through
 the model's vision). False for a PDF on C<anthropic>, which a text-only model
-reads as extracted text (k371), and on a wire without a native form (see
+reads as extracted text, and on a wire without a native form (see
 L</carries_native>). Croaks on an unknown kind. The capability registry clears
 C<tool_result_images> / C<tool_result_pdf> by it (ADR 0039).
 

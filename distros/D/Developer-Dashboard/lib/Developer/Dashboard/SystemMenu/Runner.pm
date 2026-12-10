@@ -3,7 +3,7 @@ package Developer::Dashboard::SystemMenu::Runner;
 use strict;
 use warnings;
 
-our $VERSION = '6.43';
+our $VERSION = '6.50';
 
 use File::Basename qw(dirname);
 use File::Spec;
@@ -69,8 +69,16 @@ sub start {
     my ( $fh, $items_file ) = tempfile( UNLINK => 0 );
     print {$fh} $items_json or die "Unable to write menu items file: $!";
     close $fh or die "Unable to close menu items file: $!";
-    my $command = $self->{worker_command} || $self->_default_worker_command;
-    my $pid = spawn( $command, { stdin => $items_file } );
+    # The worker is handed the items file's path and then the
+    # serving process's pid as the final arguments of its command:
+    # the menu's life is tied to the service, so the worker watches
+    # that pid and ends itself when the service dies without
+    # unwinding this runner's stop (a signal death of the foreground
+    # process never reaches stop) - removing the items file on that
+    # exit, as stop does on the clean path.
+    my @command = @{ $self->{worker_command} || $self->_default_worker_command };
+    push @command, $items_file, $$;
+    my $pid = spawn( \@command, { stdin => $items_file } );
     $self->{menu_pid}   = $pid;
     $self->{items_file} = $items_file;
     return $pid;
@@ -189,7 +197,10 @@ require hosted checks on each supported operating system.
 C<start> returns undef and does not load the native adapter when there are no
 visible configured indicators. When enabled, it projects current states in
 configuration order, writes them as JSON to a temporary file, and spawns the
-private C<system-menu-foreground> helper with that file as the worker's stdin.
+private C<system-menu-foreground> helper with that file as the worker's stdin
+and, as the final arguments of the worker command, the items file's path and
+then the serving process's pid, so the worker can end itself - and remove the
+items file, as a clean stop does - when the service dies without a clean stop.
 C<stop> terminates the worker, waits for it to exit, and removes the items
 file.
 

@@ -36,6 +36,7 @@ on 'test' => sub {
 
 requires 'Aion::Env', '0.1';
 requires 'B';
+requires 'Guard';
 requires 'Exporter';
 requires 'List::Util', '1.68';
 requires 'Math::BigFloat', '0';

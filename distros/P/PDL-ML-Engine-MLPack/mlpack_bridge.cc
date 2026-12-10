@@ -18,9 +18,11 @@
 #include <mlpack/core.hpp>
 #include <mlpack/methods/linear_regression/linear_regression.hpp>
 #include <mlpack/methods/kmeans/kmeans.hpp>
+#include <cereal/archives/binary.hpp>
 
 #include <cstring>
 #include <exception>
+#include <fstream>
 #include <string>
 
 static thread_local std::string g_last_error;
@@ -88,5 +90,132 @@ extern "C" int pdl_mlpack_kmeans(
     } catch (const std::exception& e) {
         g_last_error = e.what();
         return 0;
+    }
+}
+
+struct pdl_mlpack_lr {
+    mlpack::LinearRegression<> model;
+    double lambda;
+    bool   fitted;
+    explicit pdl_mlpack_lr(double l) : lambda(l), fitted(false) {}
+};
+
+extern "C" pdl_mlpack_lr* pdl_mlpack_lr_new(double lambda) {
+    try {
+        return new pdl_mlpack_lr(lambda);
+    } catch (const std::exception& e) {
+        g_last_error = e.what();
+        return nullptr;
+    }
+}
+
+extern "C" void pdl_mlpack_lr_free(pdl_mlpack_lr* h) {
+    delete h;
+}
+
+extern "C" int pdl_mlpack_lr_fit(
+    pdl_mlpack_lr* h,
+    const double*  x_data,
+    int64_t        n_features,
+    int64_t        n_samples,
+    const double*  y_data
+) {
+    if (!h) {
+        g_last_error = "Null MLPack estimator handle";
+        return 0;
+    }
+    try {
+        arma::mat X(const_cast<double*>(x_data), n_features, n_samples, false, true);
+        arma::rowvec y(const_cast<double*>(y_data), n_samples, false, true);
+        h->model = mlpack::LinearRegression(X, y, h->lambda);
+        h->fitted = true;
+        return 1;
+    } catch (const std::exception& e) {
+        g_last_error = e.what();
+        return 0;
+    }
+}
+
+extern "C" int pdl_mlpack_lr_predict(
+    pdl_mlpack_lr* h,
+    const double*  x_data,
+    int64_t        n_features,
+    int64_t        n_samples,
+    double*        out_preds
+) {
+    if (!h) {
+        g_last_error = "Null MLPack estimator handle";
+        return 0;
+    }
+    if (!h->fitted) {
+        g_last_error = "Estimator has not been fitted";
+        return 0;
+    }
+    try {
+        const arma::vec& params = h->model.Parameters();
+        if (static_cast<int64_t>(params.n_elem) != n_features + 1) {
+            g_last_error = "Feature dimension mismatch between fitted model and X_test";
+            return 0;
+        }
+        arma::mat X(const_cast<double*>(x_data), n_features, n_samples, false, true);
+        arma::rowvec preds;
+        h->model.Predict(X, preds);
+        std::memcpy(out_preds, preds.memptr(), static_cast<size_t>(preds.n_elem) * sizeof(double));
+        return 1;
+    } catch (const std::exception& e) {
+        g_last_error = e.what();
+        return 0;
+    }
+}
+
+extern "C" int pdl_mlpack_lr_save(pdl_mlpack_lr* h, const char* path) {
+    if (!h || !path) {
+        g_last_error = "Null handle or path";
+        return 0;
+    }
+    if (!h->fitted) {
+        g_last_error = "Cannot save unfitted estimator";
+        return 0;
+    }
+    try {
+        std::ofstream ofs(path, std::ios::binary);
+        if (!ofs) {
+            g_last_error = std::string("Cannot open file for writing: ") + path;
+            return 0;
+        }
+        cereal::BinaryOutputArchive ar(ofs);
+        ar(cereal::make_nvp("linear_regression", h->model));
+        return 1;
+    } catch (const std::exception& e) {
+        g_last_error = e.what();
+        return 0;
+    }
+}
+
+extern "C" pdl_mlpack_lr* pdl_mlpack_lr_load(const char* path) {
+    if (!path) {
+        g_last_error = "Null path";
+        return nullptr;
+    }
+    try {
+        std::ifstream ifs(path, std::ios::binary);
+        if (!ifs) {
+            g_last_error = std::string("Cannot open file for reading: ") + path;
+            return nullptr;
+        }
+        auto* h = new pdl_mlpack_lr(0.0);
+        try {
+            cereal::BinaryInputArchive ar(ifs);
+            ar(cereal::make_nvp("linear_regression", h->model));
+            h->lambda = h->model.Lambda();
+            h->fitted = true;
+            return h;
+        } catch (...) {
+            delete h;
+            throw;
+        }
+    } catch (const std::exception& e) {
+        g_last_error = e.what();
+        return nullptr;
     }
 }

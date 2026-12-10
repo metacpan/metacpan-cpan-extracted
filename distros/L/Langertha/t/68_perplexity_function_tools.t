@@ -318,7 +318,8 @@ subtest 'chat_with_tools_f end to end (mocked HTTP)' => sub {
     my ( $r1, $r2 ) = map { body_of($_) } $mock->requests;
     for my $pair ( [ first => $r1 ], [ second => $r2 ] ) {
         my ( $label, $body ) = @$pair;
-        is( $body->{preset}, 'fast', "$label: preset" );
+        is( $body->{effort}, 'fast', "$label: effort" );
+        ok( !exists $body->{preset}, "$label: no deprecated preset key (k394)" );
         is( $body->{tools}[0]{type}, 'function', "$label: function tool sent" );
         ok( !exists $body->{tool_choice} && !exists $body->{parallel_tool_calls},
             "$label: no tool_choice / parallel_tool_calls" );
@@ -337,7 +338,16 @@ subtest 'chat_with_tools_f end to end (mocked HTTP)' => sub {
 my $data_dir = path(__FILE__)->parent->child('data');
 sub capture_bytes { $data_dir->child( $_[0] )->slurp_raw }
 sub capture       { $json->decode( capture_bytes("$_[0].json") ) }
-sub capture_req   { $json->decode( capture_bytes("$_[0].request.json") ) }
+# The captured request bodies stay verbatim: they carry `preset`, the field
+# name Perplexity accepted live on 2026-09-29. The Agent API has since renamed
+# it to `effort` (`preset` is a deprecated alias, Perplexity changelog October
+# 2026, karr k394), so Langertha now sends the same value under `effort`; the
+# rename is documentation-derived, not live-verified against these bodies.
+sub capture_req {
+    my $body = $json->decode( capture_bytes("$_[0].request.json") );
+    $body->{effort} = delete $body->{preset} if exists $body->{preset};
+    return $body;
+}
 sub http_ok { HTTP::Response->new( 200, 'OK', [ 'Content-Type' => 'application/json' ], $_[0] ) }
 # A captured reply as it arrived: its recorded status, headers and body bytes.
 sub capture_http {

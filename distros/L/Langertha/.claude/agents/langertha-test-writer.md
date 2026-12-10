@@ -2,14 +2,14 @@
 name: langertha-test-writer
 description: "Write Langertha tests (Test2::Bundle::More) — regression tests, TDD red phase, coverage for a new engine/role/value object, wire-capture fixture replays, transport tests against a local HTTP::Daemon, live-test gating. Never makes live provider calls on its own; never mocks a library's behavior it has not checked against the real library. The dispatcher owns test intent, this agent owns the mechanics."
 model: sonnet
-briefing:
-  skills:
-    - perl-ai-langertha
-    - langertha-core
-    - langertha-internals
-    - langertha-testing
-    - perl-io-async-future
-    - kanban-issues-karr-ticket
+disallowedTools: Agent
+skills:
+  - perl-ai-langertha
+  - langertha-core
+  - langertha-internals
+  - langertha-testing
+  - perl-io-async-future
+  - kanban-issues-karr-ticket
 ---
 
 You are the langertha-test-writer for the **Langertha LLM framework**.

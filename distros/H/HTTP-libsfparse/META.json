@@ -21,6 +21,9 @@
    },
    "prereqs" : {
       "build" : {
+         "recommends" : {
+            "ExtUtils::MakeMaker" : "7.22"
+         },
          "requires" : {
             "ExtUtils::MakeMaker" : "0"
          }
@@ -32,10 +35,11 @@
       },
       "runtime" : {
          "requires" : {
+            "Carp" : "0",
             "Exporter" : "5.57",
             "Hash::Ordered" : "0.009",
-            "Math::Int64" : "0",
-            "Ref::Util" : "0.200",
+            "MIME::Base64" : "0",
+            "Math::Int64" : "0.52",
             "Sub::Util" : "1.40",
             "XSLoader" : "0",
             "experimental" : "0",
@@ -69,7 +73,7 @@
          "web" : "https://github.com/robrwo/perl-HTTP-StructuredField"
       }
    },
-   "version" : "v0.0.8",
+   "version" : "v0.0.10",
    "x_contributors" : [
       "Paul Johnson <paul@pjcj.net>"
    ],

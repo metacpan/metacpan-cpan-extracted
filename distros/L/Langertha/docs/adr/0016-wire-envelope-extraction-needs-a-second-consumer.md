@@ -209,3 +209,18 @@ written.
 - `Role::KeepAlive` carries no `%ROLE_TO_CAPS` entry although it is a capability role by the
   decision-2 test. Not resolved here — noted so a future capability audit can decide whether
   `keep_alive` deserves a flag.
+
+## Update (k433 — engines name their OpenAPI spec through `openapi_spec_class`)
+
+k433 moved the lazy load of the generated `Langertha::Spec::*` class into `Role::OpenAPI`. The
+role's `_build_openapi_operations` loads the class that `openapi_spec_class` names, and each
+engine now declares only that one-line method. No engine defines `_build_openapi_operations`
+any more, so two rows of the collision table in *Rationale* name a method that is gone. The
+colliding method is now `openapi_spec_class`, also from `Role::OpenAPI`:
+
+| Engine | Collisions a role extraction would create |
+|---|---|
+| `Ollama` | 2 — `_build_tool_wire_format` (`Role::Tools`), `openapi_spec_class` (`Role::OpenAPI`) |
+| `LMStudio` | 2 — `openapi_spec_class`, `_build_supported_operations` (both `Role::OpenAPI`) |
+
+The counts, the nine resolutions and the decision are unchanged.

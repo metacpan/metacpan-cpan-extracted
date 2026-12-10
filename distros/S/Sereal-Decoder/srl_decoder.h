@@ -6,8 +6,40 @@
 #include "assert.h"
 #include "srl_reader_types.h"
 
-typedef struct PTABLE * ptable_ptr;
+typedef struct srl_inthash * ptable_ptr;
 typedef struct srl_decoder srl_decoder_t;
+
+/* A class named in the document, found by the offset of its name. */
+typedef struct srl_class_slot {
+    SV *class_entry;                    /* stash, or the mortal class name while no
+                                           such package exists; see srl_class_stash() */
+    AV *objects;                        /* mortal AV of refs to bless into it */
+} srl_class_slot_t;
+
+#ifdef FOLLOW_REFERENCES_IF_NOT_STASHED
+/* The Path family embeds a decoder with private state. A globally loaded core
+ * Decoder must not interpose its entry points on this different layout. */
+#define srl_validate_header_version_pv_len srl_p_validate_header_version_pv_len
+#define srl_get_sereal_checksum            srl_p_get_sereal_checksum
+#define srl_validate_sereal_checksum       srl_p_validate_sereal_checksum
+#define srl_build_decoder_struct           srl_p_build_decoder_struct
+#define srl_decode_into                    srl_p_decode_into
+#define srl_decode_header_into             srl_p_decode_header_into
+#define srl_decode_all_into                srl_p_decode_all_into
+#define srl_decode_single_value            srl_p_decode_single_value
+#define srl_destroy_decoder                srl_p_destroy_decoder
+#define srl_clear_decoder_body_state       srl_p_clear_decoder_body_state
+#define srl_decoder_destructor_hook        srl_p_destructor_hook
+
+struct srl_partial_index {
+    UV owners;
+    srl_reader_char_ptr end;            /* full document, even during a bounded COPY */
+    ptable_ptr object_offsets;          /* tracked offset -> enclosing OBJECT */
+    ptable_ptr late_objects;            /* tracked offset -> later OBJECT wrapping a REFP */
+    int indexed;
+    int tie_regexp_state;               /* 0 unchecked, 1 lazy-safe, 2 needs eager Tie on old Perl */
+};
+#endif
 
 struct srl_decoder {
     srl_reader_buffer_t buf;
@@ -16,20 +48,29 @@ struct srl_decoder {
 
     U32 flags;                          /* flag-like options: See SRL_F_DECODER_* defines in srl_decoder.c */
     UV max_recursion_depth;             /* Configurable limit on the number of recursive calls we're willing to make */
+    UV default_recursion_depth;         /* default the limit derives from, 0 if set explicitly */
+    void *recursion_stack[2]; /* cached stack bottom and top, for the limit */
     UV max_num_hash_entries;            /* Configured maximum number of acceptable entries in a hash */
     UV max_num_array_entries;           /* Configured maximum number of acceptable entries in an array */
     UV max_string_length;               /* Configured maximum length of the string */
     UV max_uncompressed_size;           /* Configured maximum size for uncompressed data */
     ptable_ptr ref_seenhash;            /* ptr table for avoiding circular refs */
+    ptable_ptr copy_strings;            /* COPY target position -> string whose buffer later COPYs share */
+    AV *copy_strings_av;                /* owns the SVs in copy_strings */
+#ifdef FOLLOW_REFERENCES_IF_NOT_STASHED
+    struct srl_partial_index *partial_index; /* borrowed from the immutable Iterator document */
+#endif
     ptable_ptr ref_thawhash;            /* ptr table for tracking which objects need to be thawed.
                                            key: AV* from thaw args
                                            value: mortal AV, [ HV *class_stash, SV *ref, ... ]
                                            note that the key is the SvRV() of the ref parameters
                                          */
-    ptable_ptr ref_stashes;             /* ptr table for tracking stashes we will bless into.
-                                           key: ofs, value: stash */
-    ptable_ptr ref_bless_av;            /* ptr table for tracking which objects need to be blessed.
-                                           key: ofs, value: mortal AV (of refs)  */
+    ptable_ptr ref_classes;             /* table of the classes we will bless into.
+                                           key: ofs of the class name,
+                                           value: its index in class_slots, plus one */
+    struct srl_class_slot *class_slots; /* one per class name, reused between decodes */
+    UV class_slots_used;
+    UV class_slots_size;
     AV* weakref_av;
     AV* thaw_av;                        /* AV of refs which have to be thawed */
 

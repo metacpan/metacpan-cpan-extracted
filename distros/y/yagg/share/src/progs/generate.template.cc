@@ -153,7 +153,12 @@ foreach my $rule (@{$grammar->{'TERMINALS'}})
 
   cout << "Initializing grammar..." << endl;
 
-  name_to_rule[chosen_rule]->Initialize(allowed_length);
+  Rule::Set_Requested_Length(allowed_length);
+
+  // Look the rule up once: a map lookup with a string key for every string
+  // took about a quarter of the time for hexadecimal.yg
+  Rule *root = name_to_rule[chosen_rule];
+  root->Initialize(allowed_length);
 
   cout << "Generating strings..." << endl;
 
@@ -161,12 +166,12 @@ foreach my $rule (@{$grammar->{'TERMINALS'}})
   unsigned long strings_printed = 0;
 
   while((maximum_strings == 0 || strings_printed < maximum_strings) &&
-        name_to_rule[chosen_rule]->Check_For_String())
+        root->Check_For_String())
   {
 #ifdef SHORT_RULE_TRACE
-    Print_Strings(cerr,name_to_rule[chosen_rule]);
+    Print_Strings(cerr,root);
 #endif // SHORT_RULE_TRACE
-    Print_Strings(cout,name_to_rule[chosen_rule]);
+    Print_Strings(cout,root);
     strings_printed = Checkpoint::Count_String();
   }
 

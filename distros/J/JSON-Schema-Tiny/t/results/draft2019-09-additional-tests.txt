@@ -1,23 +1,23 @@
-generated with:              Test::JSON::Schema::Acceptance 1.041
+generated with:              Test::JSON::Schema::Acceptance 1.042
 on perl:                     v5.45.5
 specification version:       draft2019-09
 using custom test directory: t/additional-tests-draft2019-09
 optional tests included:     no
 
-filename                                  pass  todo-fail  fail
----------------------------------------------------------------
-anchor.json                                  2          0     0
-badRef.json                                  1          0     0
-faux-buggy-schemas.json                      2          0     0
-id.json                                      6          0     0
-integers.json                               29          0     0
-invalid-input.json                           2          0     0
-keyword-independence.json                  750         62     0
-loose-types-const-enum.json                  8          0     0
-ref-and-id.json                              1          0     0
-ref.json                                     4          0     0
-short-circuit.json                          16          0     0
-unknownKeyword.json                          4          0     0
-vocabulary.json                              1          0     0
----------------------------------------------------------------
-TOTAL                                      826         62     0
+filename                           incompatible  pass  todo-fail  fail
+----------------------------------------------------------------------
+anchor.json                                   0     2          0     0
+badRef.json                                   0     1          0     0
+faux-buggy-schemas.json                       0     2          0     0
+id.json                                       0     6          0     0
+integers.json                                 0    29          0     0
+invalid-input.json                            0     2          0     0
+keyword-independence.json                     0   750         62     0
+loose-types-const-enum.json                   0     8          0     0
+ref-and-id.json                               0     1          0     0
+ref.json                                      0     4          0     0
+short-circuit.json                            0    16          0     0
+unknownKeyword.json                           0     4          0     0
+vocabulary.json                               0     1          0     0
+----------------------------------------------------------------------
+TOTAL                                         0   826         62     0

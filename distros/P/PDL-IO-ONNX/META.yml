@@ -19,10 +19,10 @@ no_index:
     - t
     - inc
 requires:
-  PDL: '2.080'
+  PDL: '2.093'
   perl: '5.016'
 resources:
   bugtracker: https://github.com/PDLPorters/PDL-IO-ONNX/issues
   repository: https://github.com/PDLPorters/PDL-IO-ONNX.git
-version: '0.013'
+version: '0.014'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

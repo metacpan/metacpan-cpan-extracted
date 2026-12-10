@@ -1,6 +1,6 @@
 package Langertha::Role::Capabilities;
 # ABSTRACT: Engine-capability registry derived from composed roles
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
 use Carp qw( croak );
 use Scalar::Util qw( blessed );
@@ -348,7 +348,7 @@ Langertha::Role::Capabilities - Engine-capability registry derived from composed
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

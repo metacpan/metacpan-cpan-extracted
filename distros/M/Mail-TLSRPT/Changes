@@ -1,3 +1,22 @@
+2.20261210 2026-12-10 Australia/Melbourne
+  - Failure: Only give Net::IP a sending-mta-ip or receiving-ip that can be
+    an IP address. Ranges, prefixes and "address + number" are refused, and
+    a long number no longer takes Net::IP minutes
+  - Report: Add as_email, the report as an RFC 8460 section 5.3 email from
+    contact-info's address, ready to be DKIM signed and sent
+  - Record: Add Mail::TLSRPT::Record, whose parse_txt reads the TXT records
+    at _smtp._tls into the mailto: addresses and https: URLs to send reports
+    to, or says why there are none
+  - Report: Add as_json_gz, the report gzipped as RFC 8460 section 5.2 asks,
+    to send as application/tlsrpt+gzip
+  - Policy, Failure: Write session counts as JSON numbers, as RFC 8460 asks,
+    even when given as strings. Incompatible change: as_json writes 5 where
+    it wrote "5"
+  - Report: Convert a DateTime in another time zone to UTC, rather than
+    writing its local time with a Z. start_datetime and end_datetime now
+    return a UTC copy
+  - Failure: Keep a failure-reason-code of "0" rather than dropping it
+
 2.20261112 2026-11-12 Australia/Melbourne
   - Policy: Add policy_mode, the mode of an sts policy, and show a null
     policy-string line as empty rather than warning

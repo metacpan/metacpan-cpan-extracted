@@ -1582,6 +1582,67 @@ static int eng_go(pTHX_ unsigned long handoff_key)
      * or every later call in this thread runs against the clone's
      * stacks. */
     PERL_SET_CONTEXT(me);
+    /* Item 93: cloning ran every loaded module's clone hook in
+     * this interpreter, and the XS JSON encoder's hook zeroes the
+     * process-wide statics its boolean recognition compares
+     * against (the boolean class stash pointer and the two
+     * singleton pointers, written once at that module's boot).
+     * The encoder's boolean tests read the raw static, so from
+     * this clone onward no blessed boolean would be recognised
+     * in the spawning interpreter - the injury under item 91.
+     * Re-run that module's boot registration here, in the
+     * spawning interpreter, so the statics name its stash again;
+     * the bootstrap CV is the one DynaLoader installed at load,
+     * and the guard is its presence in this interpreter, so a
+     * process that never loaded the module pays nothing. The
+     * redefinition warnings the re-registration would raise are
+     * silenced for the call: re-registering the same XSUBs is the
+     * point, not a mistake to report. The known limit stands and
+     * is pinned as such: the statics are one pointer set for the
+     * whole process, so this restores the spawning interpreter;
+     * a clone's own interpreter still cannot encode blessed
+     * booleans, and the complete fix is per-interpreter state in
+     * the encoder itself. One cost rides with the repair: the
+     * module's boot allocates a fresh internal string SV each
+     * time it runs and drops the previous pointer, so each spawn
+     * from a loaded interpreter leaks that one small SV - bounded
+     * by spawn count, and the price of the registration being
+     * re-runnable at all. */
+    {
+        CV *eng_boot_cv = get_cv("JSON::XS::bootstrap", 0);
+        if (eng_boot_cv) {
+        /* The saved variable takes the field's own type through
+         * __typeof__: cop_warnings is STRLEN * on some Perls and
+         * char * on others (5.40 among them), and naming either
+         * type here breaks the build on the other. */
+        __typeof__(PL_curcop->cop_warnings) eng_saved_warnings =
+            PL_curcop->cop_warnings;
+        PL_curcop->cop_warnings = pWARN_NONE;
+        /* The call runs under an eval on purpose: a failure in
+         * the re-registration must never unwind through eng_go,
+         * whose caller holds the registry mutex and the spawn
+         * bookkeeping - the repair failing leaves the encoder
+         * state exactly as the clone left it, no worse. The
+         * stack is set up explicitly (a fresh mark, no
+         * arguments, exactly the shape of a bare Perl-level call
+         * to the same CV): calling through call_pv from inside
+         * this XSUB's frame leaves the argument stack holding
+         * the go callback, and the boot function's version check
+         * reads that stack and dies on it. */
+        {
+            dSP;
+            ENTER;
+            SAVETMPS;
+            PUSHMARK(SP);
+            call_sv((SV *)eng_boot_cv, G_VOID | G_EVAL);
+            if (SvTRUE(ERRSV))
+                sv_setsv(ERRSV, &PL_sv_undef);
+            FREETMPS;
+            LEAVE;
+        }
+        PL_curcop->cop_warnings = eng_saved_warnings;
+        }
+    }
     rec = (eng_routine_t *)eng_pool_malloc(sizeof(eng_routine_t));
     if (!rec) {
         ENG_MUTEX_UNLOCK(&eng_registry_mutex);

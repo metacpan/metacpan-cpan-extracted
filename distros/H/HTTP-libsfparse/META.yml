@@ -25,10 +25,11 @@ no_index:
     - t
     - inc
 requires:
+  Carp: '0'
   Exporter: '5.57'
   Hash::Ordered: '0.009'
-  Math::Int64: '0'
-  Ref::Util: '0.200'
+  MIME::Base64: '0'
+  Math::Int64: '0.52'
   Sub::Util: '1.40'
   XSLoader: '0'
   experimental: '0'
@@ -38,7 +39,7 @@ requires:
 resources:
   bugtracker: https://github.com/robrwo/perl-HTTP-StructuredField/issues
   repository: https://github.com/robrwo/perl-HTTP-StructuredField
-version: v0.0.8
+version: v0.0.10
 x_contributors:
   - 'Paul Johnson <paul@pjcj.net>'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.021'

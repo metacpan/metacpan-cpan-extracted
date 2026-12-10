@@ -4,7 +4,7 @@ NAME
 SYNOPSIS
      use Coro::Mysql;
 
-     my $DBH = Coro::Mysql::unblock DBI->connect (...);
+     my $DBH = Coro::Mysql::unblock (DBI->connect (...));
 
 DESCRIPTION
     (Note that in this manual, "thread" refers to real threads as

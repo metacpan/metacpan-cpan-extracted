@@ -19,6 +19,21 @@ my $dbh = mock {} => (add => [do => sub { push @sql => $_[1]; 1 }, quote => sub 
 $D->init_session($dbh, 'Asia/Tokyo');
 is(\@sql, ["SET TimeZone = 'Asia/Tokyo'"], "The time zone is passed through as given");
 
+subtest namespace_and_scan_key => sub {
+    my $path = '(SELECT path FROM duckdb_databases() WHERE database_name = current_database())';
+    my @sql;
+    my $answer = sub {
+        my ($ns, $file) = @_;
+        return mock {} => (add => [selectrow_array => sub { push @sql => $_[1]; $_[1] =~ m/^SELECT current_schema\(\), / ? ($ns, $file) : $_[1] eq "SELECT $path" ? $file : $ns }]);
+    };
+
+    my $dbh = $answer->('main', '/data/app.duckdb');
+    is([$D->_namespace_and_scan_key($dbh)],                  ['main', join("\0" => 'DuckDB', '/data/app.duckdb', 'main')], "Connecting reads the namespace and the key");
+    is(\@sql,                                                ["SELECT current_schema(), $path"],                           "in one query");
+    is($D->scan_cache_key($dbh, 'main'),                     join("\0" => 'DuckDB', '/data/app.duckdb', 'main'),           "the same key as scan_cache_key()");
+    is([$D->_namespace_and_scan_key($answer->('main', ''))], ['main', undef],                                              "No key for an in-memory database");
+};
+
 $dbh = mock {} => (add => [selectall_arrayref => sub { [["caf\xc3\xa9", undef, 1], ['plain', "\xe2\x98\xba", 2]] }]);
 is($D->_rows($dbh, 'SQL'), [["caf\x{e9}", undef, 1], ['plain', "\x{263a}", 2]], "Scan rows are decoded from UTF-8");
 my %messages = (

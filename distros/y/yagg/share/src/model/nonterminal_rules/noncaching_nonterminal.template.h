@@ -3,7 +3,9 @@
 
 #include "generator/rule/nonterminal_rule.h"
 #include "model/utility/nonterminal_utility.h"
-
+[[[
+$OUT .= qq{#include "generator/forest/forest.h"\n} if $has_forest;
+]]]
 class [[[$nonterminal]]] : public Nonterminal_Rule
 {
 [[[
@@ -22,6 +24,10 @@ if (defined $return_type)
 {
   $OUT .= "\n  virtual const $return_type Get_Value();\n";
 }
+
+# Built for the nonterminals above it that keep a forest
+$OUT .= "\n  static const Forest_Node* Get_Forest(const unsigned int in_length);\n"
+  if $has_forest;
 ]]]
 protected:
 [[[

@@ -32,7 +32,7 @@ File modified for the Linux Kernel by
 Zeev Tarantov <zeev.tarantov@gmail.com>
 
 File modified for Sereal by
-Steffen Mueller <smueller@cpan.org>
+Steffen Mueller <cpan@steffen-mueller.net>
 */
 
 #include "csnappy_internal.h"
@@ -73,7 +73,7 @@ err_out:
 EXPORT_SYMBOL(csnappy_get_uncompressed_length);
 #endif
 
-#if defined(__arm__) && !(ARCH_ARM_HAVE_UNALIGNED)
+#if defined(__arm__) && !defined(ARCH_ARM_HAVE_UNALIGNED)
 int csnappy_decompress_noheader(
 	const char	*src_,
 	uint32_t	src_remaining,
@@ -266,12 +266,12 @@ SAW__AppendFastPath(struct SnappyArrayWriter *this,
 		    const char *ip, uint32_t len)
 {
 	char *op = this->op;
-	const int space_left = this->op_limit - op;
+	const uint32_t space_left = this->op_limit - op;
 	if (likely(space_left >= 16)) {
 		UnalignedCopy64(ip, op);
 		UnalignedCopy64(ip + 8, op + 8);
 	} else {
-                if (unlikely(space_left < (int32_t)len))
+                if (unlikely(space_left < len))
 			return CSNAPPY_E_OUTPUT_OVERRUN;
 		memcpy(op, ip, len);
 	}
@@ -284,8 +284,8 @@ SAW__Append(struct SnappyArrayWriter *this,
 	    const char *ip, uint32_t len)
 {
 	char *op = this->op;
-	const int space_left = this->op_limit - op;
-        if (unlikely(space_left < (int32_t)len))
+	const uint32_t space_left = this->op_limit - op;
+        if (unlikely(space_left < len))
 		return CSNAPPY_E_OUTPUT_OVERRUN;
 	memcpy(op, ip, len);
 	this->op = op + len;
@@ -297,7 +297,7 @@ SAW__AppendFromSelf(struct SnappyArrayWriter *this,
 		    uint32_t offset, uint32_t len)
 {
 	char *op = this->op;
-	const int space_left = this->op_limit - op;
+	const uint32_t space_left = this->op_limit - op;
 	/* -1u catches offset==0 */
 	if (op - this->base <= offset - 1u)
 		return CSNAPPY_E_DATA_MALFORMED;
@@ -305,10 +305,10 @@ SAW__AppendFromSelf(struct SnappyArrayWriter *this,
 	if (len <= 16 && offset >= 8 && space_left >= 16) {
 		UnalignedCopy64(op - offset, op);
 		UnalignedCopy64(op - offset + 8, op + 8);
-        } else if (space_left >= (int32_t)(len + kMaxIncrementCopyOverflow)) {
+        } else if (space_left >= (len + kMaxIncrementCopyOverflow)) {
 		IncrementalCopyFastPath(op - offset, op, len);
 	} else {
-                if (space_left < (int32_t)len)
+                if (space_left < len)
 			return CSNAPPY_E_OUTPUT_OVERRUN;
 		IncrementalCopy(op - offset, op, len);
 	}
@@ -347,6 +347,11 @@ csnappy_decompress_noheader(
 		if (opcode & 0x3) {
 			opword = char_table[opcode];
 			extra_bytes = opword >> 11;
+			/* Sereal fix, not upstream: near the end the input sits in
+			 * scratch, and a copy whose offset is cut off would take the
+			 * missing bytes from its uninitialized tail. */
+			if (unlikely((uint32_t)(end_minus5 + 5 - src) < extra_bytes))
+				return CSNAPPY_E_DATA_MALFORMED;
 			trailer = get_unaligned_le(src, extra_bytes);
 			length = opword & 0xff;
 			src += extra_bytes;
@@ -367,11 +372,13 @@ csnappy_decompress_noheader(
 			}
 			if (unlikely(length > 60)) {
 				extra_bytes = length - 60;
+				if (unlikely((uint32_t)available < extra_bytes))
+					return CSNAPPY_E_DATA_MALFORMED;
 				length = get_unaligned_le(src, extra_bytes) + 1;
 				src += extra_bytes;
 				available = end_minus5 + 5 - src;
 			}
-                        if (unlikely(available < (int32_t)length))
+                        if (unlikely((uint32_t)available < length))
 				return CSNAPPY_E_DATA_MALFORMED;
 			ret = SAW__Append(&writer, src, length);
 			if (ret < 0)

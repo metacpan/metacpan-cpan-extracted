@@ -18,10 +18,12 @@ our ( %opts, $commandLine, $VERSION, %message_ids_seen, $USE_CACHING,
 
 use Getopt::Std;
 use Mail::Mbox::MessageParser 1.5300;
+use HTML::Parser 3.84;
+use HTML::Entities ();
 use FileHandle;
 use Carp;
 
-$VERSION = '5.3300';
+$VERSION = '5.3500';
 
 # Set to 1 to enable caching capability
 $USE_CACHING = 1;
@@ -46,6 +48,10 @@ my $GREATER_THAN_OR_EQUAL = 13;
 my $EQUAL                 = 14;
 my $NO_PATTERN            = '\127\235NO PATTERN\725\125';
 
+# Names to show for files extracted from tar archives, such as
+# "mail.tar.gz/Maildir", by their path in the temporary directory.
+my %DISPLAY_NAMES;
+
 my %HEADER_PATTERNS = (
 '^TO:' =>
   '(^((Original-)?(Resent-)?(To|Cc|Bcc)|(X-Envelope|Apparently(-Resent)?)-To):)',
@@ -65,6 +71,7 @@ sub dprint
   return 1 unless $opts{'D'};
 
   my $message = join '',@_;
+  utf8::encode($message) if utf8::is_utf8($message);
 
   foreach my $line (split /\n/, $message)
   {
@@ -83,6 +90,7 @@ sub Report_And_Exit
   my $message = shift;
 
   $message .= "\n" unless $message =~ /\n$/;
+  utf8::encode($message) if utf8::is_utf8($message);
   warn "grepmail: $message";
   exit 1;
 }
@@ -109,7 +117,8 @@ sub Signal_Handler
 {
   my $signal = $_[0];
 
-  $old_SIG{$signal}->(@_) if $old_SIG{$signal};
+  # The old handler can also be 'IGNORE' or 'DEFAULT'
+  $old_SIG{$signal}->(@_) if ref $old_SIG{$signal} eq 'CODE';
 
   Report_And_Exit($signals_and_messages{$signal});
 }
@@ -137,7 +146,8 @@ my ($sizeRestriction, $size1, $size2);
 
   {
     my ($opts_ref,$remaining_arguments_ref);
-    ($opts_ref,$remaining_arguments_ref,$pattern) = Get_Options(@ARGV);
+    ($opts_ref,$remaining_arguments_ref,$pattern) =
+      Get_Options(Default_Options(), @ARGV);
 
     %opts = %$opts_ref;
     @remaining_arguments = @$remaining_arguments_ref;
@@ -164,10 +174,12 @@ my ($sizeRestriction, $size1, $size2);
   sub Validate_Files_Are_Not_Output;
 
   # Make the pattern insensitive if we need to
-  $pattern = "(?i)$pattern" if ($opts{'i'}) && $pattern ne $NO_PATTERN;
+  # (For -E, -i and -w are applied to the expression's regular expressions
+  # instead.)
+  $pattern = "(?i)$pattern" if $opts{'i'} && !$opts{'E'} && $pattern ne $NO_PATTERN;
 
   # Make the pattern match word boundaries if we need to
-  $pattern = "\\b$pattern\\b" if ($opts{'w'}) && $pattern ne $NO_PATTERN;
+  $pattern = "\\b$pattern\\b" if $opts{'w'} && !$opts{'E'} && $pattern ne $NO_PATTERN;
 
   if (defined $opts{'d'})
   {
@@ -216,7 +228,28 @@ my ($sizeRestriction, $size1, $size2);
     Handle_Standard_Input($pattern);
   }
 
+  # With -N, the newest matches of all mailboxes are printed at the end
+  Print_Spooled_Emails(1);
+
   exit 0;
+}
+
+#-------------------------------------------------------------------------------
+
+# Flags from the GREPMAIL_OPTIONS environment variable, which go before the
+# ones on the command line. They are split like a shell would split them.
+sub Default_Options
+{
+  return () unless defined $ENV{'GREPMAIL_OPTIONS'} &&
+    $ENV{'GREPMAIL_OPTIONS'} =~ /\S/;
+
+  require Text::ParseWords;
+  my @options = Text::ParseWords::shellwords($ENV{'GREPMAIL_OPTIONS'});
+
+  Report_And_Exit("Can not parse GREPMAIL_OPTIONS: $ENV{'GREPMAIL_OPTIONS'}\n")
+    unless @options;
+
+  return @options;
 }
 
 #-------------------------------------------------------------------------------
@@ -235,7 +268,8 @@ sub Get_Options
   print "$VERSION\n" and exit(0) if grep { /^--version$/ } @ARGV;
 
   my @valid_options =
-    qw( a b B C d D e E f F i j h H l L M m n q r R s S t T u v V w X Y Z );
+    qw( a A b B C d D e E f F i j h H l L M m n N o q r R s S t T u U v V w
+        X Y Z );
 
   my %opts;
   my $pattern;
@@ -247,9 +281,10 @@ sub Get_Options
   $opts{'d'} = $opts{'V'} = undef;
   $opts{'X'} = '^-- $';
   $opts{'C'} = undef;
+  $opts{'A'} = $opts{'N'} = undef;
 
   # Ensure valid options. ALSO UPDATE 2ND GETOPT CALL BELOW
-  getopt("CdeEfjsXY",\%opts);
+  getopt("ACdeEfjNsXY",\%opts);
 
   # Here we have to deal with the possibility that the user specified the
   # search pattern without the -e flag.
@@ -274,7 +309,7 @@ sub Get_Options
       if ( $#ARGV > 0 && $ARGV[1] =~ /^-$missing_flags$/)
       {
         $pattern = shift @ARGV;
-        getopt("CdfjsXY",\%opts);
+        getopt("ACdfjNsXY",\%opts);
       }
 
       # If we've seen a -d, -j, -s, or -u flag, and it doesn't look like there
@@ -351,6 +386,13 @@ sub Get_Options
   }
   elsif (defined $opts{'V'})
   {
+    # With -D, print the debugging information that a bug report needs
+    if ($opts{'D'})
+    {
+      local %main::opts = %opts;
+      Print_Debug_Information("$0 @argv");
+    }
+
     # Print version and exit if we need to
     print "$VERSION\n";
     exit (0);
@@ -364,6 +406,44 @@ sub Get_Options
       unless defined $opts{'d'} || $opts{'j'} || $opts{'s'} || $opts{'u'};
 
     $pattern = '.';
+  }
+
+  if (defined $opts{'N'})
+  {
+    Report_And_Exit("-N needs a number of emails greater than 0\n")
+      unless $opts{'N'} =~ /^\d+$/ && $opts{'N'} > 0;
+
+    foreach my $option (qw(l r))
+    {
+      Report_And_Exit("-N can not be used with -$option\n") if $opts{$option};
+    }
+
+    # The newest emails are found the way -o sorts them
+    $opts{'o'} = 1;
+  }
+
+  if (defined $opts{'A'})
+  {
+    Report_And_Exit("-A can only be used with -E\n") unless $opts{'E'};
+
+    foreach my $module (Expression_Modules($opts{'A'}))
+    {
+      Report_And_Exit("-A was given an invalid module name \"$module\"\n")
+        unless $module =~ /^\w+(?:::\w+)*(?:=[\w:\$\@%&!,-]*)?$/;
+    }
+  }
+
+  if ($opts{'o'} && !defined $opts{'d'})
+  {
+    if (eval {require Date::Parse})
+    {
+      import Date::Parse;
+    }
+    else
+    {
+      Report_And_Exit('You specified -o, but do not have Date::Parse. ' .
+        "Get it from CPAN.\n");
+    }
   }
 
   if (defined $opts{'d'})
@@ -421,18 +501,13 @@ sub Get_Options
   if ($opts{'E'})
   {
     # Have to do -Y before -h because the former implies the latter
-    my @options = qw(e f M S Y);
+    my @options = qw(e f Y);
     for my $option (@options)
     {
       if ($opts{$option})
       {
         Report_And_Exit "-$option can not be used with -E";
       }
-    }
-
-    if ($opts{'i'})
-    {
-      Report_And_Exit "-i can not be used with -E. Use -E '\$email =~ /pattern/i' instead";
     }
 
     if ($opts{'b'})
@@ -449,16 +524,19 @@ sub Get_Options
   # Check for -f flag incompatibilities.
   if ($opts{'f'})
   {
-    # Have to do -Y before -h because the former implies the latter
     my @options = qw(E e);
     for my $option (@options)
     {
       if ($opts{$option})
       {
-        Report_And_Exit "-$option can not be used with -E";
+        Report_And_Exit "-$option can not be used with -f";
       }
     }
   }
+
+  # -Y searches a header, so it can't also require a match in the body
+  Report_And_Exit "-b can not be used with -Y"
+    if $opts{'Y'} && $opts{'b'};
 
   if ($USE_CACHING)
   {
@@ -480,6 +558,17 @@ sub Get_Options
 
   $pattern = $NO_PATTERN if $pattern eq '()';
 
+  # Patterns are matched against the decoded text of emails, so they are
+  # decoded into characters too. With -U, bytes are matched against bytes.
+  unless ($opts{'U'})
+  {
+    $pattern = Decode_Argument($pattern) if defined $pattern;
+    foreach my $option (qw(X Y))
+    {
+      $opts{$option} = Decode_Argument($opts{$option}) if $opts{$option};
+    }
+  }
+
   return (\%opts, \@ARGV, $pattern);
 }
 
@@ -492,14 +581,62 @@ sub Print_Debug_Information
   return unless $opts{'D'};
 
   dprint "Version: $VERSION";
+  dprint "Perl version: $] on $^O";
 
   dprint "Command line was (special characters not escaped):";
   dprint "  $commandLine";
+  dprint "GREPMAIL_OPTIONS: $ENV{'GREPMAIL_OPTIONS'}"
+    if defined $ENV{'GREPMAIL_OPTIONS'};
 
-  if (defined $Date::Parse::VERSION)
+  dprint "Module versions:";
+  foreach my $module (qw( Mail::Mbox::MessageParser
+    Mail::Mbox::MessageParser::Perl Mail::Mbox::MessageParser::Cache
+    Mail::Mbox::MessageParser::Config FileHandle::Unget Date::Parse Date::Manip
+    Digest::MD5 File::Temp HTML::Parser HTML::Entities Encode ))
   {
-    dprint "Date::Parse VERSION: $Date::Parse::VERSION";
+    (my $file = "$module.pm") =~ s#::#/#g;
+
+    my $version;
+    if (eval { require $file; 1 })
+    {
+      no strict 'refs'; ## no critic (ProhibitNoStrict)
+      $version = ${"${module}::VERSION"};
+      $version = 'unknown' unless defined $version;
+    }
+    else
+    {
+      $version = 'not installed';
+    }
+
+    dprint "  $module: $version";
   }
+
+  require File::Spec;
+
+  # External programs, and their versions
+  dprint "Programs:";
+  foreach my $program (qw( gzip bzip2 lzip xz ))
+  {
+    my $path = $Mail::Mbox::MessageParser::Config{'programs'}{$program};
+
+    unless (defined $path)
+    {
+      dprint "  $program: not found";
+      next;
+    }
+
+    my $null = File::Spec->devnull();
+    my ($version) = `"$path" --version < $null 2>&1`;
+    $version = '' unless defined $version;
+    $version =~ s/\s+$//;
+
+    dprint "  $program: $path ($version)";
+  }
+
+  dprint "Cache directory: " . (defined $opts{'C'} ? $opts{'C'} : 'none') .
+    ($USE_CACHING ? '' : ' (caching off)');
+
+  dprint "Temporary directory: " . File::Spec->tmpdir();
 
   dprint "Options are:";
   foreach my $i (sort keys %opts)
@@ -532,8 +669,7 @@ sub Validate_Pattern
 
   if ($opts{'E'})
   {
-    eval {if ($pattern) {}};
-    Report_And_Exit "The match condition \"$pattern\" is invalid.\n" if $@;
+    Compile_Complex_Pattern($pattern);
   }
   elsif ($pattern ne $NO_PATTERN)
   {
@@ -580,18 +716,30 @@ sub Get_Files
 
       import File::Find;
 
-      # Gets all plain files in directory and descendents. Puts them in @files
-      $File::Find::name = '';
+      # Gets all plain files and Maildirs in directory and descendents. Puts
+      # them in @files. The message files inside a Maildir are read through
+      # the Maildir, not as mailboxes of their own.
+      $File::Find::dir = '';
 
-      my $wanted = sub { push @files,$File::Find::name if -f $_ };
+      my $wanted = sub
+      {
+        if (-d $_)
+        {
+          push @files, $_ if Is_Maildir($_);
+          return;
+        }
+
+        push @files, $_ if -f $_ && !Is_In_Maildir($File::Find::dir);
+      };
 
       if ($opts{'L'})
       {
-        find({ wanted => $wanted, follow => 1, follow_skip => 2 }, $arg);
+        find({ wanted => $wanted, no_chdir => 1, follow => 1,
+          follow_skip => 2 }, $arg);
       }
       else
       {
-        find({ wanted => $wanted }, $arg);
+        find({ wanted => $wanted, no_chdir => 1 }, $arg);
       }
     }
     elsif (!-e $arg)
@@ -607,6 +755,31 @@ sub Get_Files
   }
 
   return @files;
+}
+
+#-------------------------------------------------------------------------------
+
+# A Maildir is a directory with "cur" and "new" subdirectories, holding one
+# message per file.
+sub Is_Maildir
+{
+  my $directory = shift;
+
+  return -d "$directory/cur" && -d "$directory/new";
+}
+
+#-------------------------------------------------------------------------------
+
+# Whether a directory is the "cur", "new" or "tmp" folder of a Maildir.
+sub Is_In_Maildir
+{
+  my $directory = shift;
+
+  return 0 unless $directory =~ m#^(.*?)[/\\]*(?:^|[/\\])(cur|new|tmp)[/\\]*$#;
+
+  my $parent = $1 eq '' ? '.' : $1;
+
+  return Is_Maildir($parent);
 }
 
 #-------------------------------------------------------------------------------
@@ -657,19 +830,39 @@ sub Handle_Input_Files
     dprint '#'x70;
     dprint "Processing file $file";
 
-    # First of all, silently ignore empty files...
-    next if -z $file;
+    $file = Search_Mailbox_Directories($file) unless -e $file;
 
-    # ...and also ignore directories.
-    if (-d $file)
-    {
-      warn "grepmail: Skipping directory: '$file'\n" unless $opts{'q'};
-      next;
-    }
+    Search_File($file,$#files+1,$pattern);
+  }
+}
 
-    $file = Search_Mailbox_Directories($file) unless -f $file;
+#-------------------------------------------------------------------------------
 
-    Process_Mail_File(undef,$file,$#files+1,$pattern);
+# Searches a named file: an mbox file, a Maildir, or a tar archive of them.
+sub Search_File
+{
+  my $file = shift;
+  my $number_files = shift;
+  my $pattern = shift;
+
+  # First of all, silently ignore empty files...
+  return if -f $file && -z $file;
+
+  # ...and also ignore directories other than Maildirs.
+  if (-d $file && !Is_Maildir($file))
+  {
+    warn "grepmail: Skipping directory: '" . Get_Filename($file) . "'\n"
+      unless $opts{'q'};
+    return;
+  }
+
+  if (Is_Tar_Archive($file))
+  {
+    Search_Tar_Archive($file,$number_files,$pattern);
+  }
+  else
+  {
+    Process_Mail_File(undef,$file,$number_files,$pattern);
   }
 }
 
@@ -812,101 +1005,12 @@ sub Do_Simple_Pattern_Matching
 
   #----------------------------------------------------------------
 
-  my $matchesBody = 0;
+  # The body is searched with the transfer encodings of its text parts decoded
+  my $searched_body = Decoded_Body($email_header,$email_body,$endline);
+  $searched_body = $email_body unless defined $searched_body;
 
-  my $signature_offset = undef;
-
-  if ($opts{'S'})
-  {
-    my $signature_pattern = $opts{'X'};
-    $signature_pattern =~ s#\$#$/#;
-
-    if ($$email_body =~ m/($signature_pattern)/mg)
-    {
-      $signature_offset = pos($$email_body) - length($1);
-      pos($$email_body) = 0;
-
-      dprint "Signature offset: $signature_offset";
-    }
-  }
-
-  # Ignore the MIME attachments if -M was specified
-  if ($opts{'M'} &&
-     ($$email_header =~ /^Content-Type:.*?boundary=(?:"([^"]*)"|([^\r\n]*))/ism))
-  {
-    my $boundary;
-    $boundary = $1 if defined $1;
-    $boundary = $2 if defined $2;
-
-    dprint "Found attachments with boundary:\n  $boundary" if $opts{'D'};
-
-    my @attachment_positions;
-
-    # Get each of the binary attachment beginnings and endings.
-    while ($$email_body =~ m/\n((?:--)?\Q$boundary\E(?:--)?$endline(?:(.*?)$endline$endline)?)/sg)
-    {
-      my $header = $2;
-
-      # The beginning of this attachment is the end of the previous.
-      $attachment_positions[$#attachment_positions]{'end'} = pos($$email_body) - length($1)
-        if @attachment_positions;
-
-      $attachment_positions[$#attachment_positions+1]{'beginning'} = pos($$email_body);
-
-      # If it's the beginning of a binary attachment, store the position
-      if (defined $header && $header =~ /^Content-Type:\s+(?!text)/i)
-      {
-        $attachment_positions[-1]{'type'} = 'binary';
-      }
-      else
-      {
-        $attachment_positions[-1]{'type'} = 'text';
-      }
-    }
-
-    # The last boundary terminates the attachments.
-    pop @attachment_positions;
-
-    @attachment_positions = grep { $_->{'type'} eq 'binary' } @attachment_positions;
-
-    pos($$email_body) = 0;
-
-    # Now search the body, ignoring any matches in binary
-    # attachments.
-    SEARCH: while ($$email_body =~ m/($pattern)/mg)
-    {
-      my $position = pos($$email_body) - length($1);
-
-      last SEARCH if $opts{'S'} &&
-        defined $signature_offset && $position > $signature_offset;
-
-      foreach my $attachment (@attachment_positions)
-      {
-        next SEARCH
-          if ($position > $attachment->{'beginning'} &&
-              $position < $attachment->{'end'});
-      }
-
-      $matchesBody = 1;
-      last;
-    }
-
-    pos($$email_body) = 0;
-  }
-  else
-  {
-    pos($$email_body) = 0;
-
-    if ($$email_body =~ m/($pattern)/mg)
-    {
-      my $position = pos($$email_body) - length($1);
-
-      $matchesBody = 1 unless $opts{'S'} && 
-        defined $signature_offset && $position > $signature_offset;
-    }
-
-    pos($$email_body) = 0;
-  }
+  my $matchesBody =
+    Body_Matches_Pattern($email_header,$searched_body,$pattern,$endline);
 
   #----------------------------------------------------------------
 
@@ -1009,10 +1113,853 @@ sub Do_Simple_Pattern_Matching
 
 #-------------------------------------------------------------------------------
 
+# Whether the pattern is in the email body, leaving out the signature with -S
+# and the non-text attachments with -M.
+sub Body_Matches_Pattern
+{
+  my $email_header = shift;
+  my $email_body = shift;
+  my $pattern = shift;
+  my $endline = shift;
+
+  my $matchesBody = 0;
+
+  my $signature_offset = $opts{'S'} ? Signature_Offset($email_body) : undef;
+
+  # Ignore the MIME attachments if -M was specified
+  my @attachment_positions =
+    $opts{'M'} ? Binary_Attachment_Positions($email_header,$email_body,$endline) : ();
+
+  if (@attachment_positions)
+  {
+    # Now search the body, ignoring any matches in binary
+    # attachments.
+    SEARCH: while ($$email_body =~ m/($pattern)/mg)
+    {
+      my $position = pos($$email_body) - length($1);
+
+      last SEARCH if $opts{'S'} &&
+        defined $signature_offset && $position > $signature_offset;
+
+      foreach my $attachment (@attachment_positions)
+      {
+        next SEARCH
+          if ($position > $attachment->{'beginning'} &&
+              $position < $attachment->{'end'});
+      }
+
+      $matchesBody = 1;
+      last;
+    }
+
+    pos($$email_body) = 0;
+  }
+  else
+  {
+    pos($$email_body) = 0;
+
+    if ($$email_body =~ m/($pattern)/mg)
+    {
+      my $position = pos($$email_body) - length($1);
+
+      $matchesBody = 1 unless $opts{'S'} && 
+        defined $signature_offset && $position > $signature_offset;
+    }
+
+    pos($$email_body) = 0;
+  }
+
+  return $matchesBody;
+}
+
+#-------------------------------------------------------------------------------
+
+# Where the signature starts in an email body, according to the -X pattern,
+# or undef if it has none.
+sub Signature_Offset
+{
+  my $email_body = shift;
+
+  my $signature_pattern = $opts{'X'};
+  $signature_pattern =~ s#\$#$/#;
+
+  return undef unless $$email_body =~ m/($signature_pattern)/mg; ## no critic (ProhibitExplicitReturnUndef)
+
+  my $signature_offset = pos($$email_body) - length($1);
+  pos($$email_body) = 0;
+
+  dprint "Signature offset: $signature_offset";
+
+  return $signature_offset;
+}
+
+#-------------------------------------------------------------------------------
+
+# The beginnings and ends of an email's non-text MIME attachments, as a list of
+# hashes with "beginning" and "end".
+sub Binary_Attachment_Positions
+{
+  my $email_header = shift;
+  my $email_body = shift;
+  my $endline = shift;
+
+  return () unless
+    $$email_header =~ /^Content-Type:.*?boundary=(?:"([^"]*)"|([^\r\n]*))/ism;
+
+  my $boundary;
+  $boundary = $1 if defined $1;
+  $boundary = $2 if defined $2;
+
+  dprint "Found attachments with boundary:\n  $boundary" if $opts{'D'};
+
+  my @attachment_positions;
+
+  # Get each of the binary attachment beginnings and endings.
+  while ($$email_body =~ m/\n((?:--)?\Q$boundary\E(?:--)?$endline(?:(.*?)$endline$endline)?)/sg)
+  {
+    my $header = $2;
+
+    # The beginning of this attachment is the end of the previous.
+    $attachment_positions[$#attachment_positions]{'end'} = pos($$email_body) - length($1)
+      if @attachment_positions;
+
+    $attachment_positions[$#attachment_positions+1]{'beginning'} = pos($$email_body);
+
+    # If it's the beginning of a binary attachment, store the position
+    if (defined $header && $header =~ /^Content-Type:\s+(?!text)/i)
+    {
+      $attachment_positions[-1]{'type'} = 'binary';
+    }
+    else
+    {
+      $attachment_positions[-1]{'type'} = 'text';
+    }
+  }
+
+  # The last boundary terminates the attachments.
+  pop @attachment_positions;
+
+  pos($$email_body) = 0;
+
+  return grep { $_->{'type'} eq 'binary' } @attachment_positions;
+}
+
+#-------------------------------------------------------------------------------
+
+# A header field's value, unfolded, or undef if the header doesn't have it.
+# The pattern for each field name is compiled once.
+{
+my %field_patterns;
+
+sub MIME_Header_Field
+{
+  my $name = $_[1];
+
+  my $field_pattern = $field_patterns{$name} ||=
+    qr/^\Q$name\E:[ \t]*([^\r\n]*(?:\r?\n[ \t][^\r\n]*)*)/mi;
+
+  # $_[0] rather than a copy of the header, which this is called for often
+  return undef unless $_[0] =~ $field_pattern; ## no critic (ProhibitExplicitReturnUndef)
+
+  # Unfold the lines
+  my $value = $1;
+  $value =~ tr/\r\n//d;
+
+  return $value;
+}
+}
+
+#-------------------------------------------------------------------------------
+
+# The email body with each text part's base64 or quoted-printable transfer
+# encoding decoded and its text converted from its charset to characters,
+# keeping the MIME boundaries and part headers. Returns undef when there is
+# nothing to decode.
+sub Decoded_Body
+{
+  my $email_header = shift;
+  my $email_body = shift;
+  my $endline = shift;
+
+  return undef if $opts{'U'}; ## no critic (ProhibitExplicitReturnUndef)
+
+  # Bodies of ASCII plain text that isn't transfer-encoded, and whose parts'
+  # headers have no encoded words or RFC 2231 parameters, are searched as they
+  # are. (ESC starts the shifts of the 7-bit ISO-2022 charsets.)
+  my $wanted = qr{^Content-(?:Transfer-Encoding:[ \t]*"?(?:base64|quoted-printable)|Type:[ \t]*"?text/html)}mi;
+
+  unless ($$email_header =~ $wanted || $$email_body =~ tr/\x80-\xff\e//)
+  {
+    # Only a multipart or message body has part headers to look at
+    my $content_type = MIME_Header_Field($$email_header, 'Content-Type');
+
+    return undef unless defined $content_type && ## no critic (ProhibitExplicitReturnUndef)
+      $content_type =~ m#^\s*"?(?:multipart|message)/#i &&
+      ($$email_body =~ $wanted ||
+      index($$email_body, '=?') != -1 && $$email_body =~ /=\?[^?\s]+\?[BbQq]\?/ ||
+      index($$email_body, '*') != -1 && $$email_body =~ /\w\*(?:\d+\*?)?=/);
+  }
+
+  require MIME::Base64;
+  require MIME::QuotedPrint;
+
+  my $changed = 0;
+  my $body = Decode_MIME_Body($$email_header, $$email_body, $endline, \$changed);
+
+  return undef unless $changed; ## no critic (ProhibitExplicitReturnUndef)
+
+  dprint "Searching the decoded body." if $opts{'D'};
+
+  return \$body;
+}
+
+# Decodes a body according to its header. Sets $$changed when anything was
+# decoded.
+sub Decode_MIME_Body
+{
+  my $header = shift;
+  my $body = shift;
+  my $endline = shift;
+  my $changed = shift;
+
+  my $content_type = MIME_Header_Field($header, 'Content-Type');
+  $content_type = '' unless defined $content_type;
+
+  if ($content_type =~ m#^\s*multipart/#i &&
+    $content_type =~ /\bboundary\s*=\s*(?:"([^"]*)"|([^;\s]+))/i)
+  {
+    my $boundary = defined $1 ? $1 : $2;
+
+    # Splitting copies the whole body, so first look at just the parts'
+    # headers, to skip bodies that only have attachments to leave alone
+    return $body unless Has_Decodable_Part($body, $boundary);
+
+    # The pieces alternate: text, boundary line, text, ...
+    my @pieces = split /(^--\Q$boundary\E(?:--)?[ \t]*(?:\r?\n|$))/m, $body;
+
+    my $in_parts = 0;
+
+    foreach my $piece (@pieces)
+    {
+      if ($piece =~ /^--\Q$boundary\E(--)?/)
+      {
+        $in_parts = !defined $1;
+      }
+      elsif ($in_parts && Is_Decodable_Entity(\$piece, 0, length $piece))
+      {
+        $piece = Decode_MIME_Entity($piece, $endline, $changed);
+      }
+    }
+
+    return join '', @pieces;
+  }
+
+  return Decode_MIME_Entity($body, $endline, $changed)
+    if $content_type =~ m#^\s*message/rfc822#i;
+
+  # Only text is decoded. Other attachments would just be binary data.
+  return $body unless $content_type eq '' || $content_type =~ m#^\s*text/#i;
+
+  my $encoding = MIME_Header_Field($header, 'Content-Transfer-Encoding');
+  $encoding = '' unless defined $encoding;
+
+  my $decoded = $body;
+
+  if ($encoding =~ /^\s*"?base64/i)
+  {
+    $decoded = MIME::Base64::decode_base64($body);
+  }
+  elsif ($encoding =~ /^\s*"?quoted-printable/i)
+  {
+    $decoded = MIME::QuotedPrint::decode_qp($body);
+  }
+
+  my $charset;
+  $charset = defined $1 ? $1 : $2
+    if $content_type =~ /\bcharset\s*=\s*(?:"([^"]*)"|([^;\s]+))/i;
+
+  $decoded = Decode_Charset($decoded, $charset);
+
+  $decoded = HTML_To_Text($decoded, $endline)
+    if $content_type =~ m#^\s*text/html#i;
+
+  $decoded = Normalize_Text($decoded);
+
+  # Text decoded from a charset is returned even if it looks the same, since
+  # its characters can match differently than bytes (on perl 5.8, for -i)
+  return $body if $decoded eq $body && !utf8::is_utf8($decoded);
+
+  $$changed = 1;
+
+  # Keep the line ending before the next boundary
+  $decoded .= $endline if $body =~ /\n\z/ && $decoded !~ /\n\z/;
+
+  return $decoded;
+}
+
+#-------------------------------------------------------------------------------
+
+# Converts text in a charset into characters. Text with no charset, an ASCII
+# one or one Perl doesn't know is taken as UTF-8 if it is valid UTF-8, and
+# otherwise as Windows-1252, which ISO-8859-1 is also read as. ASCII text is
+# returned as it is.
+sub Decode_Charset
+{
+  my $text = shift;
+  my $charset = shift;
+
+  $charset = '' unless defined $charset;
+  $charset =~ s/^\s+|\s+$//g;
+
+  return $text unless $text =~ /[\x80-\xff]/ ||
+    $charset =~ /2022|utf-?7|^hz/i && $text =~ /[\e~+]/;
+
+  require Encode;
+
+  # Text that was decoded already, such as a pattern
+  return $text if utf8::is_utf8($text);
+
+  my $encoding;
+
+  if ($charset =~ /^(?:iso[-_]?8859-1|latin-?1|us-ascii|ascii)$/i)
+  {
+    $encoding = undef;
+  }
+  elsif ($charset ne '')
+  {
+    $encoding = Find_Encoding($charset);
+  }
+
+  return Decode_UTF8_Or_Windows_1252($text, $charset)
+    if !defined $encoding || $encoding->name =~ /^utf-?8/i;
+
+  return Encode::decode($encoding->name, $text);
+}
+
+# Encode::find_encoding, remembered for each charset name
+{
+my %encodings;
+
+sub Find_Encoding
+{
+  my $charset = lc shift;
+
+  $encodings{$charset} = Encode::find_encoding($charset)
+    unless exists $encodings{$charset};
+
+  return $encodings{$charset};
+}
+}
+
+# UTF-8 if the text is valid UTF-8, and otherwise Windows-1252. ISO-8859-1
+# text that is labeled as such is read as Windows-1252, as mail programs do.
+sub Decode_UTF8_Or_Windows_1252
+{
+  my $text = shift;
+  my $charset = shift;
+
+  require Encode;
+
+  # utf8::decode is much faster than Encode, and leaves invalid UTF-8 alone
+  unless ($charset =~ /8859-1|latin/i)
+  {
+    my $copy = $text;
+    return $copy if utf8::decode($copy);
+  }
+
+  return Encode::decode('cp1252', $text);
+}
+
+#-------------------------------------------------------------------------------
+
+# Decodes a command line pattern into characters: as UTF-8 if it is valid
+# UTF-8, or else in the charset of the locale, or else as Windows-1252.
+{
+my $locale_charset;
+
+sub Decode_Argument
+{
+  return Normalize_Text(Decode_Argument_Charset(@_));
+}
+
+sub Decode_Argument_Charset
+{
+  my $argument = shift;
+
+  return $argument unless $argument =~ /[\x80-\xff]/;
+
+  require Encode;
+
+  my $copy = $argument;
+  return $copy if utf8::decode($copy);
+
+  unless (defined $locale_charset)
+  {
+    $locale_charset = '';
+
+    eval
+    {
+      require POSIX;
+      require I18N::Langinfo;
+      POSIX::setlocale(POSIX::LC_CTYPE(), '');
+      my $codeset = I18N::Langinfo::langinfo(I18N::Langinfo::CODESET());
+      $locale_charset = $codeset
+        if defined $codeset && Encode::find_encoding($codeset);
+    };
+  }
+
+  # A UTF-8 locale is no help, since the argument isn't valid UTF-8
+  return Encode::decode($locale_charset, $argument)
+    if $locale_charset ne '' &&
+      $locale_charset !~ /^(?:ANSI_X3\.4-1968|ascii|us-ascii|646|utf-?8)$/i;
+
+  return Encode::decode('cp1252', $argument);
+}
+}
+
+# Whether any part of a multipart body might have something to decode. Only
+# the part headers and the bodies of text parts are looked at, so big
+# attachments aren't copied.
+sub Has_Decodable_Part
+{
+  my $body = shift;
+  my $boundary = shift;
+
+  my $marker = "--$boundary";
+  my $position = Find_Boundary(\$body, $marker, 0);
+
+  while ($position != -1)
+  {
+    my $line_end = index($body, "\n", $position);
+    return 0 if $line_end == -1;
+
+    # The closing boundary
+    return 0 if substr($body, $position + length $marker, 2) eq '--';
+
+    my $next = Find_Boundary(\$body, $marker, $line_end);
+    my $end = $next == -1 ? length $body : $next;
+
+    return 1 if Is_Decodable_Entity(\$body, $line_end + 1, $end);
+
+    $position = $next;
+  }
+
+  return 0;
+}
+
+# Where the next line that starts with the boundary marker begins, at or after
+# $position, or -1. A regular expression finds a literal much faster than
+# index() does with a needle that isn't a constant.
+sub Find_Boundary
+{
+  my $text = shift;
+  my $marker = shift;
+  my $position = shift;
+
+  pos($$text) = $position;
+
+  return -1 unless $$text =~ /^\Q$marker\E/mg;
+
+  my $found = pos($$text) - length $marker;
+  pos($$text) = undef;
+
+  return $found;
+}
+
+# Whether a part of an email might have something to decode: it is a
+# multipart, a message or HTML, its header has something encoded, or it is
+# text that is transfer-encoded or has 8-bit characters. The part is the text
+# from $start to $end. Only text parts' bodies are copied, so big
+# attachments aren't.
+sub Is_Decodable_Entity
+{
+  my $text = shift;
+  my $start = shift;
+  my $end = shift;
+
+  # The header ends at a blank line, "\n\n" or "\n\r\n". Look for the
+  # latter only before the former, so as not to search a whole attachment.
+  my $end_of_header = index($$text, "\n\n", $start);
+  my $search_end = $end_of_header == -1 || $end_of_header >= $end ?
+    $end : $end_of_header;
+  my $crlf_end_of_header = index(
+    substr($$text, $start, $search_end - $start), "\n\r\n");
+  $end_of_header = $start + $crlf_end_of_header if $crlf_end_of_header != -1;
+  return 1 if $end_of_header == -1 || $end_of_header >= $end;
+
+  my $header = substr($$text, $start, $end_of_header + 1 - $start);
+
+  return 1 if defined Decoded_Header(\$header);
+
+  my $content_type = MIME_Header_Field($header, 'Content-Type');
+  $content_type = 'text/plain' unless defined $content_type;
+  return 1 if $content_type =~ m#^\s*(?:multipart|message|text/html)#i;
+
+  return 0 unless $content_type =~ m#^\s*text/#i;
+
+  # Text needs decoding if it is transfer-encoded or has 8-bit characters
+  # (or the escapes of ISO-2022 charsets)
+  my $encoding = MIME_Header_Field($header, 'Content-Transfer-Encoding');
+  return 1 if defined $encoding && $encoding =~ /base64|quoted-printable/i;
+
+  my $part_body = substr($$text, $end_of_header, $end - $end_of_header);
+  return $part_body =~ tr/\x80-\xff\e// ? 1 : 0;
+}
+
+# Decodes a part of an email: a header, a blank line, and a body.
+sub Decode_MIME_Entity
+{
+  my $entity = shift;
+  my $endline = shift;
+  my $changed = shift;
+
+  return $entity unless $entity =~ /^(.*?\r?\n)(\r?\n)(.*)\z/s;
+
+  my ($header, $separator, $body) = ($1, $2, $3);
+
+  # The part's header is searched decoded, but parsed as it is
+  my $decoded_header = Decoded_Header(\$header);
+  $$changed = 1 if defined $decoded_header;
+  $decoded_header = \$header unless defined $decoded_header;
+
+  return $$decoded_header . $separator .
+    Decode_MIME_Body($header, $body, $endline, $changed);
+}
+
+#-------------------------------------------------------------------------------
+
+# Puts text into Unicode normalization form C, so that an accented letter
+# written as a letter and a combining accent matches the same letter written
+# as one character. Only text with combining marks needs it.
+sub Normalize_Text
+{
+  my $text = shift;
+
+  return $text unless utf8::is_utf8($text) && $text =~ /\p{M}/;
+
+  require Unicode::Normalize;
+
+  return Unicode::Normalize::NFC($text);
+}
+
+#-------------------------------------------------------------------------------
+
+# The text a browser would show for an HTML part: without comments, scripts,
+# styles and tags, with entities decoded and white space collapsed. Block
+# elements start new lines.
+
+# HTML::Parser does the parsing, and HTML::Entities decodes the entities.
+my %HTML_BLOCK_TAGS = map { $_ => 1 } qw(br p div tr li ul ol dl dt dd table
+  h1 h2 h3 h4 h5 h6 blockquote pre hr title body html);
+my ($HTML_PARSER, $HTML_TEXT, $HTML_ENDLINE);
+
+sub HTML_To_Text
+{
+  my $html = shift;
+  $HTML_ENDLINE = shift;
+
+  unless ($HTML_PARSER)
+  {
+    $HTML_PARSER = HTML::Parser->new(
+      api_version => 3,
+      start_h => [\&HTML_Tag, 'tagname'],
+      end_h => [\&HTML_Tag, 'tagname'],
+      text_h => [\&HTML_Text, 'text'],
+    );
+    # Of the head, only the title would give text. Leaving out just these
+    # elements also works when an email doesn't close its head.
+    $HTML_PARSER->ignore_elements(qw(script style title));
+  }
+
+  $HTML_TEXT = '';
+  $HTML_PARSER->parse($html);
+  $HTML_PARSER->eof;
+
+  my $text = $HTML_TEXT;
+  $HTML_TEXT = undef;
+
+  $text =~ s/[ \t]*\Q$HTML_ENDLINE\E[ \t]*/$HTML_ENDLINE/g;
+  $text =~ s/(?:\Q$HTML_ENDLINE\E){3,}/$HTML_ENDLINE$HTML_ENDLINE/g;
+
+  return $text;
+}
+
+sub HTML_Tag
+{
+  $HTML_TEXT .= $HTML_ENDLINE if $HTML_BLOCK_TAGS{$_[0]};
+}
+
+sub HTML_Text
+{
+  my $text = shift;
+
+  # White space in HTML is shown as one space, and so are the spaces that
+  # entities like &nbsp; stand for
+  $text =~ s/\s+/ /g;
+  HTML::Entities::decode_entities($text);
+  $text =~ tr/\x{a0}\x{2002}\x{2003}\x{2009}/    /;
+  $text =~ tr/\x{200c}\x{200d}//d;
+
+  $HTML_TEXT .= $text;
+}
+
+#-------------------------------------------------------------------------------
+
+# The header with its MIME encoded words, like "=?UTF-8?Q?caf=C3=A9?=", and
+# any 8-bit text in it decoded into characters, or undef if it has neither.
+sub Decoded_Header
+{
+  my $email_header = shift;
+
+  return undef if $opts{'U'}; ## no critic (ProhibitExplicitReturnUndef)
+  return undef unless $$email_header =~ tr/\x80-\xff// || ## no critic (ProhibitExplicitReturnUndef)
+    index($$email_header, '=?') != -1 && $$email_header =~ /=\?[^?\s]+\?[BbQq]\?/ ||
+    index($$email_header, '*') != -1 && $$email_header =~ /\w\*(?:\d+\*?)?=/;
+
+  require MIME::Base64;
+
+  # 8-bit text in a header has no charset label
+  my $header = Decode_Charset($$email_header, undef);
+
+  $header = Decode_RFC2231_Parameters($header);
+
+  # Whitespace between adjacent encoded words is not part of the text
+  1 while $header =~ s/(=\?[^?\s]+\?[BbQq]\?[^?\s]*\?=)\s+(?==\?[^?\s]+\?[BbQq]\?)/$1/g;
+
+  $header =~ s/=\?([^?\s]+)\?([BbQq])\?([^?\s]*)\?=/Decode_Encoded_Word($1,$2,$3)/ge;
+
+  $header = Normalize_Text($header);
+
+  return \$header if $header ne $$email_header || utf8::is_utf8($header);
+
+  return undef; ## no critic (ProhibitExplicitReturnUndef)
+}
+
+# Decodes RFC 2231 parameters, like filename*=UTF-8''caf%C3%A9 or
+# name*0*=...; name*1*=..., into name="value".
+sub Decode_RFC2231_Parameters
+{
+  my $header = shift;
+
+  return $header unless $header =~ /\w\*(?:\d+\*?)?=/;
+
+  # Continuations of a parameter, joined: name*0*=a; name*1*=b
+  $header =~ s{([\w-]+)\*0(\*?)=("[^"]*"|[^;\s]*)((?:\s*;\s*\1\*[1-9]\d*\*?=(?:"[^"]*"|[^;\s]*))+)}
+    {Join_RFC2231_Continuations($1, $2, $3, $4)}ge;
+
+  $header =~ s{([\w-]+)\*=([^';\s]*)'[^';\s]*'([^;\s]*)}
+    {"$1=\"" . Decode_RFC2231_Value($2, $3) . '"'}ge;
+
+  return $header;
+}
+
+sub Join_RFC2231_Continuations
+{
+  my ($name, $encoded, $first, $rest) = @_;
+
+  my @pieces = ([$encoded, $first]);
+
+  while ($rest =~ /\Q$name\E\*\d+(\*?)=("[^"]*"|[^;\s]*)/g)
+  {
+    push @pieces, [$1, $2];
+  }
+
+  my $charset = '';
+  my $bytes = '';
+
+  foreach my $piece (@pieces)
+  {
+    my ($is_encoded, $value) = @$piece;
+    $value =~ s/^"(.*)"$/$1/;
+
+    if ($is_encoded)
+    {
+      $charset = $1 if $value =~ s/^([^']*)'[^']*'//;
+      $value =~ s/%([0-9A-Fa-f]{2})/chr(hex($1))/ge;
+    }
+
+    $bytes .= $value;
+  }
+
+  return "$name=\"" . Decode_Charset($bytes, $charset) . '"';
+}
+
+sub Decode_RFC2231_Value
+{
+  my $charset = shift;
+  my $value = shift;
+
+  $value =~ s/%([0-9A-Fa-f]{2})/chr(hex($1))/ge;
+
+  return Decode_Charset($value, $charset);
+}
+
+sub Decode_Encoded_Word
+{
+  my $charset = shift;
+  my $encoding = shift;
+  my $text = shift;
+
+  # RFC 2231 allows a language after the charset: "UTF-8*en"
+  $charset =~ s/\*.*//;
+
+  if (lc $encoding eq 'b')
+  {
+    $text = MIME::Base64::decode_base64($text);
+  }
+  else
+  {
+    $text =~ tr/_/ /;
+    $text =~ s/=([0-9A-Fa-f]{2})/chr(hex($1))/ge;
+  }
+
+  return Decode_Charset($text, $charset);
+}
+
+#-------------------------------------------------------------------------------
+
+# For -E with -S or -M: the email body without the signature or the non-text
+# attachments, which aren't to be searched. Returns the body itself when
+# nothing is left out.
+sub Searchable_Body
+{
+  my $email_header = shift;
+  my $email_body = shift;
+  my $endline = shift;
+
+  return $email_body unless $opts{'S'} || $opts{'M'};
+
+  my $signature_offset = $opts{'S'} ? Signature_Offset($email_body) : undef;
+  my @attachment_positions =
+    $opts{'M'} ? Binary_Attachment_Positions($email_header,$email_body,$endline) : ();
+
+  return $email_body unless defined $signature_offset || @attachment_positions;
+
+  my $body = $$email_body;
+
+  substr($body, $signature_offset) = '' if defined $signature_offset;
+
+  foreach my $attachment (reverse @attachment_positions)
+  {
+    my $beginning = $attachment->{'beginning'};
+    next if $beginning >= length $body;
+
+    my $end = $attachment->{'end'};
+    $end = length $body if $end > length $body;
+
+    substr($body, $beginning, $end - $beginning) = '';
+  }
+
+  return \$body;
+}
+
+#-------------------------------------------------------------------------------
+
 # This algorithm is complicated by code to short-circuit some
 # computations. For example, if the user specified -h but not -b, when
 # we can analyze the header for a match and avoid needing to search
 # the body, which may be much larger.
+
+# The modules that -A names, separated by spaces. Like perl's -M, each can be
+# followed by "=" and a comma-separated list of what to import.
+sub Expression_Modules
+{
+  my $modules = shift;
+
+  return grep { $_ ne '' } split /\s+/, $modules;
+}
+
+#-------------------------------------------------------------------------------
+
+# Turns a -E expression into subs that take references to the header and the
+# body and say whether the email matches. An expression that uses $email gives
+# two subs, one for the header and one for the body, and the email matches if
+# either does. Each expression is compiled once. Exits if it doesn't compile.
+
+{
+my %compiled_patterns;
+
+sub Compile_Complex_Pattern
+{
+  my $pattern = shift;
+
+  return @{ $compiled_patterns{$pattern} }
+    if exists $compiled_patterns{$pattern};
+
+  my $modified_pattern = $pattern;
+
+  # $H, $B and $E are short for $email_header, $email_body and $email
+  $modified_pattern =~ s/\$(?:email_header|H)\b/\$\$email_header/g;
+  $modified_pattern =~ s/\$(?:email_body|B)\b/\$\$email_body/g;
+  $modified_pattern =~ s/\$E\b/\$email/g;
+
+  # -i and -w apply to each /.../ in the expression
+  my $flags = $opts{'i'} ? 'omi' : 'om';
+  if ($opts{'w'})
+  {
+    $modified_pattern =~ s#(=~\s*)/(.*?(?<!\\))/#$1/\\b(?:$2)\\b/$flags#g;
+  }
+  else
+  {
+    $modified_pattern =~ s#(=~\s*)/(.*?(?<!\\))/#$1/$2/$flags#g;
+  }
+
+  my @expressions;
+
+  if ($modified_pattern =~ /\$email\b/)
+  {
+    foreach my $part (qw(header body))
+    {
+      (my $expression = $modified_pattern) =~ s/\$email\b/\$\$email_$part/g;
+      push @expressions, $expression;
+    }
+  }
+  else
+  {
+    @expressions = ($modified_pattern);
+  }
+
+  my $uses = '';
+  if (defined $opts{'A'})
+  {
+    foreach my $module (Expression_Modules($opts{'A'}))
+    {
+      my ($name, $imports) = split /=/, $module, 2;
+      $uses .= defined $imports
+        ? "use $name qw(" . join(' ', split /,/, $imports) . ");\n"
+        : "use $name;\n";
+    }
+  }
+
+  my @tests;
+
+  foreach my $expression (@expressions)
+  {
+    local $@;
+
+    my $code = "package Grepmail::Expression;\nno strict;\n$uses" .
+      "sub {\n  my (\$email_header, \$email_body) = \@_;\n" .
+      "  return ((\n$expression\n) ? 1 : 0);\n}\n";
+
+    my $test = eval $code; ## no critic (ProhibitStringyEval)
+
+    unless (ref $test eq 'CODE')
+    {
+      my $error = $@;
+      $error =~ s/\s+$//;
+      Report_And_Exit("The match condition \"$pattern\" is invalid: $error\n");
+    }
+
+    push @tests, $test;
+  }
+
+  $compiled_patterns{$pattern} = \@tests;
+
+  return @tests;
+}
+}
+
+#-------------------------------------------------------------------------------
 
 sub Do_Complex_Pattern_Matching
 {
@@ -1069,31 +2016,31 @@ sub Do_Complex_Pattern_Matching
 
   #----------------------------------------------------------------
 
-  my $modified_pattern = $pattern;
+  # The expression sees the header with its encoded words decoded, and the
+  # body with its text parts decoded and without the parts that -S and -M
+  # ignore. The whole body is put back for printing afterwards.
+  my $whole_body = $email_body;
+  my $whole_header = $email_header;
 
-  $modified_pattern =~ s/\$email_header\b/\$\$email_header/g;
-  $modified_pattern =~ s/\$email_body\b/\$\$email_body/g;
-  $modified_pattern =~ s#(=~\s*)/(.*?(?<!\\))/#$1/$2/om#g;
+  my $decoded_header = Decoded_Header($email_header);
+  my $decoded_body = Decoded_Body($email_header,$email_body,$endline);
 
-  my $matchesEmail;
+  $email_header = $decoded_header if defined $decoded_header;
+  $email_body = Searchable_Body($whole_header,
+    defined $decoded_body ? $decoded_body : $email_body, $endline);
 
-  if ($modified_pattern =~ /\$email\b/)
+  my $matchesEmail = 0;
+
+  foreach my $test (Compile_Complex_Pattern($pattern))
   {
-    my $header_pattern = $modified_pattern;
-    $header_pattern =~ s/\$email\b/\$\$email_header/g;
-    eval " \$matchesEmail = $header_pattern ? 1 : 0 "; ## no critic (ProhibitStringyEval)
+    local $@;
+    $matchesEmail = eval { $test->($email_header,$email_body) };
+    dprint "The match condition failed: $@" if $@;
+    last if $matchesEmail;
+  }
 
-    unless ($matchesEmail)
-    {
-      my $body_pattern = $modified_pattern;
-      $body_pattern =~ s/\$email\b/\$\$email_body/g;
-      eval " \$matchesEmail = $body_pattern ? 1 : 0 "; ## no critic (ProhibitStringyEval)
-    }
-  }
-  else
-  {
-    eval " \$matchesEmail = $modified_pattern ? 1 : 0 "; ## no critic (ProhibitStringyEval)
-  }
+  $email_body = $whole_body;
+  $email_header = $whole_header;
 
   #----------------------------------------------------------------
 
@@ -1215,12 +2162,12 @@ sub Remove_Old_Cache_File
 
 #-------------------------------------------------------------------------------
 
-sub Process_Mail_File
+# Opens an mbox, compressed mbox or standard input. Returns the
+# Mail::Mbox::MessageParser, or undef after reporting why it couldn't.
+sub Open_Mailbox
 {
   my $fileHandle = shift @_;
   my $fileName = shift @_;
-  my $number_files = shift @_;
-  my $pattern = shift @_;
 
   my $setup_result = '';
   $setup_result = Mail::Mbox::MessageParser::SETUP_CACHE( { 'directory' => $opts{'C'} } ) if $USE_CACHING;
@@ -1256,7 +2203,8 @@ sub Process_Mail_File
       {
         if (defined $fileName)
         {
-          warn "grepmail: \"$fileName\" is not a mailbox, skipping\n"
+          warn "grepmail: \"" . Get_Filename($fileName) .
+            "\" is not a mailbox, skipping\n"
         }
         else
         {
@@ -1271,6 +2219,31 @@ sub Process_Mail_File
       return;
     }
   }
+
+  return $folder_reader;
+}
+
+#-------------------------------------------------------------------------------
+
+sub Process_Mail_File
+{
+  my $fileHandle = shift @_;
+  my $fileName = shift @_;
+  my $number_files = shift @_;
+  my $pattern = shift @_;
+
+  my $folder_reader;
+
+  if (defined $fileName && -d $fileName)
+  {
+    $folder_reader = Grepmail::MaildirReader->new($fileName);
+  }
+  else
+  {
+    $folder_reader = Open_Mailbox($fileHandle, $fileName);
+  }
+
+  return unless defined $folder_reader;
 
   my $numberOfMatches = 0;
 
@@ -1324,7 +2297,11 @@ sub Process_Mail_File
           $fileHandle, $fileName, $number_files, $numberOfMatches, $line,
           $endline, $modified_pattern);
 
-      return if $result == $DONE;
+      if ($result == $DONE)
+      {
+        Print_Spooled_Emails();
+        return;
+      }
     }
     else
     {
@@ -1334,12 +2311,355 @@ sub Process_Mail_File
           $fileHandle, $fileName, $number_files, $numberOfMatches, $line,
           $endline, $modified_pattern);
 
-      return if $result == $DONE;
+      if ($result == $DONE)
+      {
+        Print_Spooled_Emails();
+        return;
+      }
     }
 
   }
 
+  Print_Spooled_Emails();
+
   print Get_Filename($fileName).": $numberOfMatches\n" if $opts{'r'};
+}
+
+#-------------------------------------------------------------------------------
+
+# Opens a file for reading its contents, decompressing it if it is compressed.
+# Returns the file handle, or undef.
+sub Open_Decompressed
+{
+  my $file_name = shift;
+
+  # These belong to Mail::Mbox::MessageParser, which grepmail goes with
+  my $file_type = Mail::Mbox::MessageParser::_GET_FILE_TYPE(\$file_name);
+
+  my ($file_handle, $error) =
+    Mail::Mbox::MessageParser::_OPEN_FILE_HANDLE($file_name, $file_type);
+
+  return $file_handle;
+}
+
+#-------------------------------------------------------------------------------
+
+# Whether a tar header block's checksum is right. The checksum is the sum of
+# the block's bytes, counting the checksum field as spaces.
+sub Tar_Checksum_Matches
+{
+  my $block = shift;
+
+  return 0 unless length $block == 512;
+
+  my $field = substr($block, 148, 8);
+  return 0 unless $field =~ /^\s*([0-7]+)/;
+  my $checksum = oct $1;
+
+  my $copy = $block;
+  substr($copy, 148, 8) = ' ' x 8;
+
+  return unpack('%32C*', $copy) == $checksum;
+}
+
+#-------------------------------------------------------------------------------
+
+# Whether a file, perhaps compressed, is a tar archive. A compressed file is
+# only checked if its name looks like an archive's, such as mail.tar.gz or
+# mail.tgz, to save starting a decompressor for every compressed mailbox.
+sub Is_Tar_Archive
+{
+  my $file_name = shift;
+
+  return 0 unless -f $file_name;
+
+  my $file_type = Mail::Mbox::MessageParser::_GET_FILE_TYPE(\$file_name);
+
+  return 0 if Mail::Mbox::MessageParser::_IS_COMPRESSED_TYPE($file_type) &&
+    $file_name !~ /\.(tar\.[^.\/\\]+|t[gbxl]z2?)$/i;
+
+  my $file_handle = Open_Decompressed($file_name);
+  return 0 unless defined $file_handle;
+
+  my $read = read($file_handle, my $block, 512);
+  close $file_handle;
+
+  return defined $read && $read == 512 && Tar_Checksum_Matches($block);
+}
+
+#-------------------------------------------------------------------------------
+
+# Extracts a tar archive into a temporary directory, then searches its mbox
+# files and Maildirs as -R would. The directory is deleted when the search is
+# done, or when grepmail exits early because of an error or a signal.
+sub Search_Tar_Archive
+{
+  my $archive = shift;
+  my $number_files = shift;
+  my $pattern = shift;
+
+  dprint "Extracting tar archive $archive";
+
+  require File::Temp;
+  my $directory = File::Temp->newdir('grepmail-XXXXXX', TMPDIR => 1);
+
+  return unless Extract_Tar_Archive($archive, "$directory");
+
+  my @files;
+  {
+    local $opts{'R'} = 1;
+    local $opts{'L'} = 0;
+    # Sorted, since the order they were found in depends on the file system
+    @files = sort { $a cmp $b } Get_Files("$directory");
+  }
+
+  foreach my $file (@files)
+  {
+    my $relative = substr($file, length "$directory");
+    $DISPLAY_NAMES{$file} = Get_Filename($archive) . $relative;
+  }
+
+  # With one mailbox in the archive, it is named like the archive itself would
+  # have been. Otherwise the names are shown, as for several files.
+  $number_files += @files - 1 if @files > 1;
+
+  # An archive in the archive is searched too
+  Search_File($_, $number_files, $pattern) foreach @files;
+
+  delete @DISPLAY_NAMES{@files};
+}
+
+#-------------------------------------------------------------------------------
+
+# Reads a tar archive, perhaps compressed, and writes its regular files under
+# a directory, one buffer at a time. Links, devices and other special files
+# are skipped. Returns false if the archive can't be read.
+sub Extract_Tar_Archive
+{
+  my $archive = shift;
+  my $directory = shift;
+
+  my $file_handle = Open_Decompressed($archive);
+
+  unless (defined $file_handle)
+  {
+    warn "grepmail: Can't read archive \"" . Get_Filename($archive) .
+      "\", skipping\n" unless $opts{'q'};
+    return 0;
+  }
+
+  my $read_exactly = sub {
+    my $length = shift;
+    my $data = '';
+    while (length $data < $length)
+    {
+      my $read = read($file_handle, $data, $length - length $data, length $data);
+      last unless $read;
+    }
+    return $data;
+  };
+
+  my ($long_name, $pax_name);
+
+  while (1)
+  {
+    my $block = $read_exactly->(512);
+
+    # Two blocks of zeros, or the end of the data, end the archive
+    last if length $block < 512 || $block eq "\0" x 512;
+
+    unless (Tar_Checksum_Matches($block))
+    {
+      warn "grepmail: Archive \"" . Get_Filename($archive) .
+        "\" is damaged, stopping at the damage\n" unless $opts{'q'};
+      last;
+    }
+
+    my $name = unpack('Z100', $block);
+    my $type = substr($block, 156, 1);
+    my $prefix = substr($block, 257, 5) eq 'ustar' ?
+      unpack('Z155', substr($block, 345, 155)) : '';
+
+    # Sizes over 8 GB are in base 256, with the high bit set
+    my $size;
+    if (ord(substr($block, 124, 1)) >= 0x80)
+    {
+      $size = 0;
+      $size = $size * 256 + ord($_) foreach split //, substr($block, 125, 11);
+    }
+    else
+    {
+      ($size) = substr($block, 124, 12) =~ /([0-7]+)/;
+      $size = defined $size ? oct $size : 0;
+    }
+
+    my $padding = (512 - $size % 512) % 512;
+
+    # A GNU long name, or pax extended header, for the next entry
+    if ($type eq 'L' || $type eq 'x')
+    {
+      my $data = $read_exactly->($size);
+      $read_exactly->($padding);
+
+      if ($type eq 'L')
+      {
+        ($long_name = $data) =~ s/\0.*//s;
+      }
+      else
+      {
+        while ($data =~ /^\d+ ([^=\n]+)=([^\n]*)\n/mg)
+        {
+          $pax_name = $2 if $1 eq 'path';
+        }
+      }
+
+      next;
+    }
+
+    $name = "$prefix/$name" if $prefix ne '';
+    $name = $pax_name if defined $pax_name;
+    $name = $long_name if defined $long_name;
+    undef $long_name;
+    undef $pax_name;
+
+    my $output;
+
+    # Directories, so that a Maildir's empty "new" and "tmp" are there too
+    if ($type eq '5')
+    {
+      Make_Extraction_Path($directory, $name, 1);
+    }
+    # Regular files
+    elsif ($type eq '0' || $type eq "\0" || $type eq '7')
+    {
+      my $path = Make_Extraction_Path($directory, $name);
+
+      if (defined $path)
+      {
+        unless (open $output, '>', $path)
+        {
+          warn "grepmail: Can't extract \"$name\" from \"" .
+            Get_Filename($archive) . "\": $!\n" unless $opts{'q'};
+          undef $output;
+        }
+      }
+
+      binmode $output if defined $output;
+    }
+
+    my $remaining = $size + $padding;
+    my $data_left = $size;
+
+    while ($remaining > 0)
+    {
+      my $length = $remaining < 65536 ? $remaining : 65536;
+      my $data = $read_exactly->($length);
+      last if $data eq '';
+
+      if (defined $output && $data_left > 0)
+      {
+        print $output substr($data, 0, $data_left);
+      }
+
+      $data_left -= length $data;
+      $data_left = 0 if $data_left < 0;
+      $remaining -= length $data;
+    }
+
+    close $output if defined $output;
+  }
+
+  close $file_handle;
+
+  return 1;
+}
+
+#-------------------------------------------------------------------------------
+
+# Returns where under the extraction directory to write an archive entry, or
+# undef to skip it. With a true third argument, the entry is a directory,
+# which is created. Names that would leave the directory are refused. Names
+# that this file system can't hold, such as a Maildir name with a ":" on
+# Windows or on a FAT drive, are made portable: ":" becomes "!", which
+# Maildir readers accept in its place, and other troublesome characters
+# become "_". A name that is already taken gets a number added.
+sub Make_Extraction_Path
+{
+  my $directory = shift;
+  my $name = shift;
+  my $is_directory = shift;
+
+  my @parts = grep { $_ ne '' && $_ ne '.' } split m#/+#, $name;
+
+  if (!@parts || grep { $_ eq '..' } @parts)
+  {
+    warn "grepmail: Skipping unsafe archive entry \"$name\"\n"
+      unless $opts{'q'};
+    return undef; ## no critic (ProhibitExplicitReturnUndef)
+  }
+
+  my $file = $is_directory ? undef : pop @parts;
+  my $path = $directory;
+
+  foreach my $part (@parts)
+  {
+    my $next = "$path/" . ($^O eq 'MSWin32' ? Portable_Name($part) : $part);
+
+    unless (-d $next || mkdir $next)
+    {
+      $next = "$path/" . Portable_Name($part);
+
+      unless (-d $next || mkdir $next)
+      {
+        warn "grepmail: Can't extract \"$name\": $!\n" unless $opts{'q'};
+        return undef; ## no critic (ProhibitExplicitReturnUndef)
+      }
+    }
+
+    $path = $next;
+  }
+
+  return $path if $is_directory;
+
+  # On Windows, a name such as "con" is a device, so names are always made
+  # portable there. Elsewhere the name is tried first.
+  my @candidates = ($^O eq 'MSWin32' ? () : ($file), Portable_Name($file));
+
+  foreach my $candidate (@candidates)
+  {
+    my $unique = $candidate;
+    my $number = 1;
+
+    while (-e "$path/$unique")
+    {
+      $number++;
+      ($unique = $candidate) =~ s/^([^:;!]*)/$1-$number/;
+    }
+
+    # Check that the file system takes the name
+    if (open my $test, '>', "$path/$unique")
+    {
+      close $test;
+      return "$path/$unique";
+    }
+  }
+
+  warn "grepmail: Can't extract \"$name\": $!\n" unless $opts{'q'};
+  return undef; ## no critic (ProhibitExplicitReturnUndef)
+}
+
+#-------------------------------------------------------------------------------
+
+sub Portable_Name
+{
+  my $name = shift;
+
+  $name =~ s/:/!/g;
+  $name =~ s/[<>"\\|?*\x00-\x1f]/_/g;
+  $name =~ s/[. ]$/_/;
+  $name = "_$name" if $name =~ /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i;
+
+  return $name;
 }
 
 #-------------------------------------------------------------------------------
@@ -1384,16 +2704,25 @@ sub Not_A_Duplicate
       }
     }
 
+    # Identify the email by the fields that copies of it share. Other fields,
+    # like X-Mozilla-Status, Status or Content-Type boundaries, can differ.
+    my $identity = join "\n", map {
+        my $value = MIME_Header_Field($$email_header, $_);
+        defined $value ? "$_: $value" : ()
+      } qw(From Date Subject To Cc);
+
+    $identity = $$email_header if $identity eq '';
+
     # Now create a message id
     if (defined $Digest::MD5::VERSION)
     {
-      $message_id = Digest::MD5::md5_hex($$email_header);
+      $message_id = Digest::MD5::md5_hex($identity);
       dprint "Generated message id $message_id with Digest::MD5";
     }
     else
     {
-      $message_id = $$email_header;
-      dprint "Using email header as message id.";
+      $message_id = $identity;
+      dprint "Using the From, Date, Subject, To and Cc fields as message id.";
     }
   }
 
@@ -1554,7 +2883,8 @@ sub Analyze_Header
   {
     foreach my $flag (split //,$opts{'j'})
     {
-      $matchesStatus = 0 unless $$email_header =~ /^Status: .*(?i:$flag)/m;
+      $matchesStatus = 0
+        unless $$email_header =~ /^(?:X-)?Status: .*(?i:$flag)/m;
     }
 
     # Easy cases
@@ -1616,7 +2946,21 @@ sub Analyze_Header
 
 my $header_pattern = undef;
 
+# Whether the pattern is in the header, with its encoded words decoded
 sub Header_Matches_Pattern
+{
+  my $email_header = shift;
+  my $pattern = shift;
+  my $endline = shift;
+
+  my $decoded_header = Decoded_Header($email_header);
+
+  return Searched_Header_Matches_Pattern(
+    defined $decoded_header ? $decoded_header : $email_header,
+    $pattern,$endline);
+}
+
+sub Searched_Header_Matches_Pattern
 {
   my $email_header = ${shift @_};
   my $pattern = shift;
@@ -1666,8 +3010,128 @@ sub Convert_Email_To_Mbox_And_Print_It
   my $endline = shift;
 
   ($email_header,$email_body) = Convert_Email_To_Mbox($email_header,$email_body);
-  Print_Email($fileName,$email_header,$email_body,$number_files,$line_number,
-    $endline);
+
+  if ($opts{'o'})
+  {
+    Spool_Email(Email_Sort_Date($email_header, $endline), sub {
+      Print_Email($fileName,$email_header,$email_body,$number_files,
+        $line_number,$endline);
+    });
+  }
+  else
+  {
+    Print_Email($fileName,$email_header,$email_body,$number_files,
+      $line_number,$endline);
+  }
+}
+
+#-------------------------------------------------------------------------------
+
+# With -o, the matching emails of a mailbox are printed to a temporary spool
+# file, and then copied out in date order once the mailbox is done. Only each
+# email's date and place in the spool are kept in memory.
+
+{
+my $spool;
+my @spooled;
+
+sub Spool_Email
+{
+  my $date = shift;
+  my $print_email = shift;
+
+  unless (defined $spool)
+  {
+    require File::Temp;
+    $spool = File::Temp->new(TEMPLATE => 'grepmail-XXXXXX', TMPDIR => 1);
+    binmode $spool;
+  }
+
+  my $start = tell $spool;
+
+  my $old_handle = select $spool;
+  $print_email->();
+  select $old_handle;
+
+  push @spooled, [$date, scalar @spooled, $start, tell($spool) - $start];
+}
+
+# Emails without a date go last, in the order they were found. With -N, the
+# matches of all mailboxes are kept until the end, when $at_end is true, and
+# only the newest are printed. There, emails without a date count as oldest.
+sub Print_Spooled_Emails
+{
+  my $at_end = shift;
+
+  return if defined $opts{'N'} && !$at_end;
+  return unless @spooled;
+
+  $spool->flush();
+
+  my $undated_rank = defined $opts{'N'} ? -1 : 1;
+
+  my @sorted = sort {
+    (defined $a->[0] ? 0 : $undated_rank) <=>
+      (defined $b->[0] ? 0 : $undated_rank) ||
+    (defined $a->[0] && defined $b->[0] ? $a->[0] <=> $b->[0] : 0) ||
+    $a->[1] <=> $b->[1]
+  } @spooled;
+
+  splice @sorted, 0, @sorted - $opts{'N'}
+    if defined $opts{'N'} && @sorted > $opts{'N'};
+
+  foreach my $email (@sorted)
+  {
+    my (undef, undef, $start, $length) = @$email;
+
+    seek $spool, $start, 0;
+
+    while ($length > 0)
+    {
+      my $read = read $spool, my $buffer, $length < 65536 ? $length : 65536;
+      last unless $read;
+      print $buffer;
+      $length -= $read;
+    }
+  }
+
+  @spooled = ();
+  seek $spool, 0, 0;
+  truncate $spool, 0;
+}
+}
+
+#-------------------------------------------------------------------------------
+
+# The date to sort an email by for -o: its Date: header, or else the date on
+# its "From " line. Returns undef if neither can be parsed.
+sub Email_Sort_Date
+{
+  my $email_header = shift;
+  my $endline = shift;
+
+  foreach my $field ('Date:', 'From ')
+  {
+    my $value = Get_Header_Field($email_header, $field, $endline);
+    next unless defined $value;
+
+    $value =~ s/$endline//g;
+
+    if ($field eq 'Date:')
+    {
+      $value =~ s/^[^:]*:\s*//;
+    }
+    else
+    {
+      # "From sender date"
+      next unless $value =~ s/^From\s+\S+\s+//;
+    }
+
+    my $date = str2time($value);
+    return $date if defined $date;
+  }
+
+  return undef; ## no critic (ProhibitExplicitReturnUndef)
 }
 
 #-------------------------------------------------------------------------------
@@ -1693,6 +3157,7 @@ sub Get_Filename
 
   if (defined $fileName)
   {
+    return $DISPLAY_NAMES{$fileName} if exists $DISPLAY_NAMES{$fileName};
     return "$fileName";
   }
   else
@@ -2251,29 +3716,32 @@ grepmail $VERSION
 
 usage:
 
-  grepmail [--help|--version] [-abBDFhHilLmrRuvVw] [-C <cache-dir>]
+  grepmail [--help|--version] [-abBDFhHilLmorRuUvVw] [-C <cache-dir>]
     [-j <status>] [-s <sizespec>] [-d <date-specification>]
-    [-X <signature-pattern>] [-Y <header-pattern>]
+    [-N <count>] [-X <signature-pattern>] [-Y <header-pattern>]
     [-e] <pattern> <files...>
 
-  grepmail [--help|--version] [-abBDFhHilLmrRuvVw] [-C <cache-dir>]
+  grepmail [--help|--version] [-abBDFhHilLmorRuUvVw] [-C <cache-dir>]
     [-j <status>] [-s <sizespec>] [-d <date-specification>]
-    [-X <signature-pattern>] [-Y <header-pattern>]
+    [-N <count>] [-X <signature-pattern>] [-Y <header-pattern>]
+    [-A <modules>]
     -E <expr> <files...>
 
-  grepmail [--help|--version] [-abBDFhHilLmrRuvVw] [-C <cache-dir>]
+  grepmail [--help|--version] [-abBDFhHilLmorRuUvVw] [-C <cache-dir>]
     [-j <status>] [-s <sizespec>] [-d <date-specification>]
-    [-X <signature-pattern>] [-Y <header-pattern>]
+    [-N <count>] [-X <signature-pattern>] [-Y <header-pattern>]
     -f <pattern-file> <files...>
 
 At least one of -s, -d, -u, -e, and -E must be specified, and can appear in
 any relative order following the other flags. The -e flag is optional if
-pattern appears immediately before -s or -d. Files can be plain ASCII or ASCII
-files compressed with gzip, bzip2, lzip, or xz. -E allows for complex pattern
-matches involving logical operators. If no file is provided, normal or
-compressed ASCII input is taken from STDIN.
+pattern appears immediately before -s or -d. Files can be mbox files, mbox
+files compressed with gzip, bzip2, lzip, or xz, Maildir directories, or tar
+archives of these (also compressed). -E
+allows for complex pattern matches involving logical operators. If no file is
+provided, a normal or compressed mbox is read from STDIN.
 
 -a Use received date instead of sent date for -d matching
+-A Load Perl modules for -E, like perl's -M ("Module" or "Module=a,b")
 -b Search must match body
 -B Print message bodies but with only limited headers
 -C Specify the cache directory
@@ -2293,6 +3761,9 @@ compressed ASCII input is taken from STDIN.
 -m Append "X-Mailfolder: <folder>" to all headers to indicate in which folder
    the match occurred
 -n Print the line number info (and filename if necessary) for the emails
+-N Print only the newest <count> matching emails of all mailboxes, by their
+   Date: headers, in date order (implies -o)
+-o Print each mailbox's matching emails in the order of their Date: headers
 -q Quiet mode -- don't output warnings
 -r Output the names of the files and the number of emails matching the
    expression
@@ -2300,12 +3771,16 @@ compressed ASCII input is taken from STDIN.
 -s Specify a size range in bytes (see below)
 -S Ignore signatures
 -u Ensure that no duplicate emails are output
+-U Search emails as they are stored, without decoding them
 -v Output emails that don't match the expression
 -V Display the version number
 -w Match word boundaries
 -X Specify a regular expression for the signature separator
 -Y Specify a header to search (implies -h)
 --help Print a help message
+
+Flags in the GREPMAIL_OPTIONS environment variable are used before the ones
+on the command line.
 
 Date constraints require Date::Parse. Date specifications must be of the
 form of:
@@ -2325,15 +3800,232 @@ EOF
 
 #-------------------------------------------------------------------------------
 
+# Reads a Maildir as though it were one mbox, for Process_Mail_File. It has the
+# parts of the Mail::Mbox::MessageParser interface that grepmail uses. Each
+# message gets a "From " line if it lacks one, and body lines that start with
+# "From " are quoted as in mboxrd, so that the output is a valid mbox.
+
+package Grepmail::MaildirReader;
+
+sub new
+{
+  my $class = shift;
+  my $directory = shift;
+
+  my @messages;
+
+  foreach my $subdirectory ('cur', 'new')
+  {
+    my $path = "$directory/$subdirectory";
+
+    opendir my $dir_handle, $path or do {
+      warn "grepmail: Can't read $path: $!\n" unless $main::opts{'q'};
+      next;
+    };
+
+    foreach my $name (readdir $dir_handle)
+    {
+      next if $name =~ /^\./;
+
+      my $file = "$path/$name";
+      next unless -f $file;
+
+      push @messages, {
+        'file' => $file,
+        'name' => $name,
+        'delivery_time' => _Delivery_Time($name, $file),
+      };
+    }
+
+    closedir $dir_handle;
+  }
+
+  @messages = sort {
+    $a->{'delivery_time'} <=> $b->{'delivery_time'} ||
+    $a->{'name'} cmp $b->{'name'}
+  } @messages;
+
+  my $self = bless {
+    'messages' => \@messages,
+    'email_line_number' => 0,
+    'next_line_number' => 1,
+    'next_email' => undef,
+  }, $class;
+
+  $self->_Load_Next_Email();
+
+  return $self;
+}
+
+sub endline { return "\n" }
+
+sub end_of_file
+{
+  my $self = shift;
+
+  return !defined $self->{'next_email'};
+}
+
+sub read_next_email
+{
+  my $self = shift;
+
+  my $email = $self->{'next_email'};
+
+  $self->{'email_line_number'} = $self->{'next_line_number'};
+  $self->{'next_line_number'} += ($$email =~ tr/\n//);
+
+  $self->_Load_Next_Email();
+
+  return $email;
+}
+
+# Reads the next readable message into next_email, or sets it to undef when
+# there are none left.
+sub _Load_Next_Email
+{
+  my $self = shift;
+
+  $self->{'next_email'} = undef;
+
+  while (my $message = shift @{ $self->{'messages'} })
+  {
+    my $file_handle;
+    unless (open $file_handle, '<', $message->{'file'})
+    {
+      warn "grepmail: Can't open $message->{'file'}: $!\n"
+        unless $main::opts{'q'};
+      next;
+    }
+
+    binmode $file_handle;
+    local $/;
+    my $email = <$file_handle>;
+    close $file_handle;
+
+    $email = '' unless defined $email;
+    $email =~ s/\r\n/\n/g;
+
+    $self->{'next_email'} = _Make_Mbox_Email(\$email, $message);
+    return;
+  }
+}
+
+sub _Make_Mbox_Email
+{
+  my $email = shift;
+  my $message = shift;
+
+  my $end_of_header = index($$email, "\n\n");
+  $end_of_header = $end_of_header == -1 ? length($$email) : $end_of_header + 2;
+
+  my $header = substr($$email, 0, $end_of_header);
+  my $body = substr($$email, $end_of_header);
+
+  $body =~ s/^(>*From )/>$1/mg;
+
+  $header = _Add_Status_Headers($header, $message)
+    unless $header =~ /^(X-)?Status:/mi;
+
+  $header = _From_Line($header, $message->{'delivery_time'}) . $header
+    unless $header =~ /^From /;
+
+  my $mbox_email = $header . $body;
+
+  # Separate it from the next email with a blank line
+  $mbox_email .= "\n" unless $mbox_email =~ /\n\z/;
+  $mbox_email .= "\n" unless $mbox_email =~ /\n\n\z/;
+
+  return \$mbox_email;
+}
+
+# Turns the Maildir flags at the end of the file name into the Status: and
+# X-Status: headers that mbox readers use, so that -j works.
+sub _Add_Status_Headers
+{
+  my $header = shift;
+  my $message = shift;
+
+  my $flags = $message->{'name'} =~ /[:;!]2,([A-Za-z]*)$/ ? $1 : '';
+
+  my $status = '';
+  $status .= 'R' if $flags =~ /S/;
+  $status .= 'O' if $message->{'file'} =~ m#[/\\]cur[/\\][^/\\]*$#;
+
+  my $x_status = '';
+  $x_status .= 'A' if $flags =~ /R/;
+  $x_status .= 'F' if $flags =~ /F/;
+  $x_status .= 'D' if $flags =~ /T/;
+
+  my $new_headers = '';
+  $new_headers .= "Status: $status\n" if $status ne '';
+  $new_headers .= "X-Status: $x_status\n" if $x_status ne '';
+
+  return $header if $new_headers eq '';
+
+  # Put them at the end of the header, before the blank line
+  if ($header =~ /\n\n\z/)
+  {
+    substr($header, -1, 0) = $new_headers;
+  }
+  else
+  {
+    $header .= "\n" if $header ne '' && $header !~ /\n\z/;
+    $header .= $new_headers;
+  }
+
+  return $header;
+}
+
+sub _From_Line
+{
+  my $header = shift;
+  my $time = shift;
+
+  my $sender;
+
+  if ($header =~ /^Return-Path:\s*<?([^\s<>]*)>?/mi && $1 ne '')
+  {
+    $sender = $1;
+  }
+  elsif ($header =~ /^From:[^\n]*?<([^\s<>]+)>/mi ||
+    $header =~ /^From:\s*([^\s<>]+@[^\s<>]+)/mi)
+  {
+    $sender = $1;
+  }
+  else
+  {
+    $sender = 'MAILER-DAEMON';
+  }
+
+  return "From $sender " . scalar(gmtime($time)) . "\n";
+}
+
+# Maildir file names start with the delivery time in seconds. Falls back to
+# the file's modification time.
+sub _Delivery_Time
+{
+  my $name = shift;
+  my $file = shift;
+
+  return $1 if $name =~ /^(\d+)\./;
+
+  return (stat $file)[9] || 0;
+}
+
+package main;
+
+#-------------------------------------------------------------------------------
+
 =head1 NAME
 
 grepmail - search mailboxes for mail matching a regular expression
 
 =head1 SYNOPSIS
 
-  grepmail [--help|--version] [-abBDFhHilLmrRuvVw] [-C <cache-dir>]
+  grepmail [--help|--version] [-abBDFhHilLmorRuUvVw] [-C <cache-dir>]
     [-j <status>] [-s <sizespec>] [-d <date-specification>]
-    [-X <signature-pattern>] [-Y <header-pattern>]
+    [-N <count>] [-X <signature-pattern>] [-Y <header-pattern>]
     [[-e] <pattern>|-E <expr>|-f <pattern-file>] <files...>
 
 =head1 DESCRIPTION
@@ -2341,11 +4033,38 @@ grepmail - search mailboxes for mail matching a regular expression
 =over 2
 
 I<grepmail> looks for mail messages containing a pattern, and prints the
-resulting messages on standard out.
+resulting messages on standard out. It reads mailboxes in two formats: mbox,
+a single file of messages that each start with a "From " line (optionally
+compressed with gzip, bzip2, lzip or xz), and Maildir, a directory holding
+one message per file. It also searches the mbox files and Maildirs in tar
+archives, which can be compressed too.
 
 By default I<grepmail> looks in both header and body for the specified pattern.
 
-When redirected to a file, the result is another mailbox, which can, in turn,
+The pattern is searched for in the text people read. The MIME encoded words
+of the header (such as "=?UTF-8?Q?caf=C3=A9?=") and the base64 or
+quoted-printable text parts of the body are decoded first, and their text
+is converted from its character set into characters. So a word that
+quoted-printable splits across lines, or text in a base64 body, is found,
+and "cafE<eacute>" matches whether the email is in UTF-8, ISO-8859-1 or any other
+character set Perl's Encode module knows, and B<-i> works for non-ASCII
+letters too. HTML parts are searched as the text a browser shows: without
+tags, comments, scripts and styles, with entities like "&eacute;"
+decoded and white space collapsed. File names in RFC 2231 form
+(filename*=UTF-8''r%C3%A9sum%C3%A9.pdf) are decoded too. Accented letters
+match whether they are written as one character or as a letter and a
+combining accent, since the text and the pattern are put into Unicode
+normalization form C. Non-text attachments are not decoded. The matching
+emails are printed as they are stored. Use B<-U> to search the emails as
+they are stored instead.
+
+Text without a character set, or labeled US-ASCII, is read as UTF-8 if it is
+valid UTF-8, and otherwise as Windows-1252, as is text labeled ISO-8859-1.
+The pattern (and the B<-E>, B<-X> and B<-Y> patterns, and pattern files) is
+read as UTF-8 if it is valid UTF-8, and otherwise in the character set of
+the locale, or as Windows-1252 if the locale's is ASCII or UTF-8.
+
+When redirected to a file, the result is an mbox file, which can, in turn,
 be handled by standard User Agents, such as I<elm>, or even used as input for
 another instance of I<grepmail>.
 
@@ -2355,12 +4074,36 @@ optional if there is no file whose name is the pattern. The B<-E> option can
 be used to specify complex search expressions involving logical operators.
 (See below.)
 
-Each of the I<files> can be a mailbox file, a directory of mailboxes (with
-B<-R>), or the name of a mailbox or directory in your mail directories, which
-can contain wildcards (quote them so that the shell leaves them alone). If a
+Each of the I<files> can be an mbox file, a Maildir, a directory of mbox
+files and Maildirs (with B<-R>), or the name of a mailbox or directory in
+your mail directories, which can contain wildcards (quote them so that the
+shell leaves them alone). If a
 mailbox can not be found, grepmail first searches the directory specified by
 the MAILDIR environment variable (if one is defined), then searches the
 $HOME/mail, $HOME/Mail, and $HOME/Mailbox directories.
+
+A Maildir is a directory with I<cur> and I<new> subdirectories, holding one
+message per file. grepmail searches its messages in the order they were
+delivered, which is the time at the start of each file name (or the file's
+modification time if the name doesn't start with one), and prints the matches
+as an mbox: each message gets a "From " line if it doesn't have one, body
+lines starting with "From " are quoted with ">", and the flags in the file
+name become Status: and X-Status: headers, which B<-j> uses. With B<-R>, the
+Maildir++ folders inside a Maildir are searched as Maildirs of their own.
+
+A tar archive (such as I<mail.tar>, I<mail.tar.gz> or I<mail.tgz>) is
+extracted into a temporary directory, which is then searched as with B<-R>,
+and deleted afterwards, including when grepmail is interrupted. Set the
+TMPDIR environment variable to put the directory on a disk with room for the
+extracted mail. File names show where in the archive a mailbox was, as in
+I<mail.tar.gz/Maildir>. Only regular files and directories are extracted.
+Entries whose names would place them outside the directory are skipped with
+a warning, and a name the local file system can't hold, such as a Maildir
+name with ":" on Windows, has those characters replaced (":" with "!", which
+Maildir readers accept). A compressed file is only checked for being an
+archive if its name ends in I<.tar> followed by a compression extension, or
+in I<.tgz>, I<.tbz>, I<.tbz2>, I<.txz> or I<.tlz>. Archives can't be read
+from standard input.
 
 =back
 
@@ -2402,6 +4145,16 @@ Use arrival date instead of sent date.
 
 Asserts that the pattern must match in the body of the email. 
 
+=item B<-A> I<modules>
+
+Load Perl modules for the B<-E> expression, as perl's B<-M> flag does. Give
+one module, or several separated by spaces, each optionally followed by "="
+and a comma-separated list of what to import. For example,
+
+  grepmail -A 'List::Util=max Date::Parse' -E 'max(...) > 3 && ...'
+
+B<-A> can only be used with B<-E>.
+
 =item B<-B>
 
 Print the body but with only minimal ('From ', 'From:', 'Subject:', 'Date:')
@@ -2417,7 +4170,11 @@ $HOME/.grepmail-cache, which grepmail now deletes.
 
 =item B<-D>
 
-Enable debug mode, which prints diagnostic messages.
+Enable debug mode, which prints diagnostic messages. They start with the
+versions of grepmail, Perl and the modules it uses, the compression programs
+it found and their versions, and the cache and temporary directories, which
+are useful in a bug report. B<-D -V> prints just that information and the
+version.
 
 =item B<-d>
 
@@ -2457,8 +4214,15 @@ will find all emails which originate from coppit.org (you must escape the "@"
 sign with a backslash), and which contain the keyword "grepmail" anywhere in
 the message, in any capitalization.
 
-B<-E> is incompatible with B<-b>, B<-h>, and B<-e>. B<-i>, B<-M>, B<-S>, and
-B<-Y> have not yet been implemented.
+$H, $B and $E can be used as short names for $email_header, $email_body and
+$email. The expression is Perl code, so it can also use "and", "or", "not",
+and functions from modules loaded with B<-A>. It is compiled once, before
+the search, and an expression that doesn't compile is reported as an error.
+
+B<-E> is incompatible with B<-b>, B<-h>, B<-e>, B<-f>, and B<-Y>. B<-i> and
+B<-w> apply to each regular expression written as I</.../> in the
+expression, and with B<-S> and B<-M> the expression doesn't see the
+signature or the non-text attachments of the body.
 
 NOTE: The syntax of search expressions may change in the future. In
 particular, support for size, date, and other constraints may be added. The
@@ -2491,11 +4255,13 @@ Print the header but not body of matching emails.
 
 =item B<-i>
 
-Make the search case-insensitive (by analogy to I<grep -i>).
+Make the search case-insensitive (by analogy to I<grep -i>). With B<-E>, it
+applies to each regular expression written as I</.../> in the expression.
 
 =item B<-j>
 
-Asserts that the email "Status:" header must contain the given flags. Order
+Asserts that the email "Status:" or "X-Status:" header must contain the given
+flags. Order
 and case are not important, so use I<-j AR> or I<-j ra> to search for emails
 which have been read and answered.
 
@@ -2525,6 +4291,31 @@ specified, the filename will precede the line number. NOTE: When used in
 conjunction with B<-m>, the X-Mailfolder header has the same line number as
 the next (blank) line.
 
+=item B<-N> I<count>
+
+Print only the newest I<count> matching emails, in date order. The emails of
+all the mailboxes searched are compared, by the same dates that B<-o> uses,
+and emails without a date count as the oldest. This implies B<-o>, and can't
+be used with B<-l> or B<-r>. All matches are kept in a temporary file until
+the search is done, so nothing is printed before then. This needs
+Date::Parse.
+
+=item B<-o>
+
+Print the matching emails of each mailbox in the order of their Date:
+headers, falling back to the date on the "From " line, with emails that have
+neither last. This works for mbox files, Maildirs, compressed files and
+standard input. The matching emails are kept in a temporary file until the
+mailbox has been searched, so only their dates are held in memory. Line
+numbers from B<-n> still give each email's place in the mailbox. This needs
+Date::Parse.
+
+Without B<-o>, emails are printed in the order they are in the mailbox. For a
+Maildir, that is the order they were delivered, from the time at the start
+of each file name. Mail copied into a Maildir by synchronization or import
+tools usually has the time of the copy in its file name, so B<-o> gives a
+better order for it.
+
 =item B<-q>
 
 Quiet mode. Suppress the output of warning messages about non-mailbox files,
@@ -2537,7 +4328,8 @@ expression, along with a count of the number of matching emails.
 
 =item B<-R>
 
-Causes grepmail to recurse any directories encountered.
+Causes grepmail to recurse any directories encountered. The files inside a
+Maildir are searched as messages of that Maildir, not as mailboxes.
 
 =item B<-s>
 
@@ -2558,7 +4350,16 @@ consisting of "-- ".
 =item B<-u>
 
 Output only unique emails, by analogy to I<sort -u>. Grepmail determines email
-uniqueness by the Message-ID header.
+uniqueness by the Message-ID header. Emails without one are compared by
+their From, Date, Subject, To and Cc fields, so copies that differ only in
+other fields, such as X-Mozilla-Status, count as duplicates.
+
+=item B<-U>
+
+Search the emails as they are stored, without decoding encoded words,
+transfer encodings and character sets first. Use this to search for the
+encoded text itself, such as "=?UTF-8?Q?" or a piece of base64. The pattern
+is then matched as bytes.
 
 =item B<-v>
 
@@ -2573,6 +4374,8 @@ Print the version and exit.
 =item B<-w>
 
 Search for only those lines which contain the pattern as part of a word group.
+With B<-E>, it applies to each regular expression written as I</.../> in the
+expression.
 That is, the start of the pattern must match the start of a word, and the end
 of the pattern must match the end of a word. (Note that the start and end need
 not be for the I<same> word.)
@@ -2589,7 +4392,8 @@ pattern is '^-- $'.
 
 Specify a pattern which indicates specific headers to be searched. The search
 will automatically treat headers which span multiple lines as one long line.
-This flag implies B<-h>.
+This flag implies B<-h>, so it can't be used with B<-b> or B<-E>. With B<-v>,
+the emails whose matching headers don't contain the pattern are printed.
 
 In the style of procmail, special strings in the pattern will be expanded as
 follows:
@@ -2707,6 +4511,10 @@ of the largest email message in the mailbox.
 
 =head1 ENVIRONMENT
 
+The GREPMAIL_OPTIONS environment variable can hold flags to use with every
+search, such as "-i -o". They are split into words like a shell would split
+them, and come before the flags on the command line.
+
 The MAILDIR environment variable can be used to specify the default mail
 directory. This directory will be searched if the specified mailbox can not be
 found directly.
@@ -2727,6 +4535,12 @@ Currently I look for "$" followed by a non-word character and replace it with
 the line ending for the current file (either "\n" or "\r\n"). This may cause
 problems with complex patterns specified with -E, but I'm not aware of any.
 
+=item Decoding takes time
+
+Emails with encoded parts or non-ASCII text are decoded before they are
+searched, which makes searching mailboxes of such emails slower (about 50%
+for a mailbox of UTF-8 emails). B<-U> turns decoding off.
+
 =item Mails without bodies cause problems
 
 According to RFC 822, mail messages need not have message bodies. I've found
@@ -2745,6 +4559,37 @@ time determining whether the user supplied certain time/date fields. (e.g. Did
 Date::Manip provide a default time of 0:00, or did the user specify it?)
 grepmail tries to work around this problem, but the workaround is inherently
 incomplete in some rare cases.
+
+=item -o sorts each mailbox separately
+
+With several mailboxes, B<-o> puts the matching emails of each one in date
+order, but doesn't merge the mailboxes. B<-N> does compare the emails of all
+the mailboxes.
+
+=item -o needs disk space and time for the matches
+
+B<-o> writes each mailbox's matching emails to a temporary file before
+printing them, so it needs free space in the temporary directory (see
+TMPDIR) for that mailbox's matches, and nothing is printed until the mailbox
+has been searched. With B<-N>, the temporary file holds the matches of all
+the mailboxes until the search is done. Parsing each match's date also takes
+time: with many matches, B<-o> and B<-N> can be noticeably slower.
+
+=item Tar archives are extracted to disk
+
+A tar archive is extracted in full into a temporary directory before it is
+searched, so the temporary directory (see TMPDIR) needs room for all of the
+archive's contents, not just the matches. Extracting takes time too: a
+compressed Maildir of 20,000 messages took about ten times as long to search
+as the same Maildir unpacked, mostly to write its files.
+
+=item Maildirs open a file per message
+
+A Maildir needs no search for the boundaries between emails, but grepmail
+opens every message file in it. On a local disk the two balance out: 20,000
+emails took about the same time to search as a Maildir or as an mbox file.
+On a network file system, where opening a file is slow, a large Maildir can
+take longer.
 
 =item File names that look like flags cause problems.
 

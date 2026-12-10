@@ -19,7 +19,7 @@ use File::Path;
 use File::Basename;
 use File::Copy ();
 
-our $VERSION = '1.4200';
+our $VERSION = '1.4300';
 
 # Make unbuffered
 $| = 1;
@@ -184,12 +184,13 @@ sub Check_Help_Or_Usage
 sub usage
 {
 <<EOF;
-usage: $0 [--help|--version] [-X] [-dfFm]
+usage: $0 [--help|--version] [-X] [-cdfFm]
   [-o <output directory>] [-u <input user code directory>]
   [-C "<compiler flags>"] [-L "<linker flags>"]
   [-M "<make arguments>"] [-r <length> [-n <count>]]
   <nonterminal .yg file> [terminal .lg file]
 
+-c Don't cache nonterminals' strings, to check the caching
 -C Set compiler flags (default is "-Wall -pedantic -O3")
 -d Enable debug output to STDERR
 -f Overwrite existing files in the output directory
@@ -219,7 +220,7 @@ sub Get_Options_And_Arguments
   print usage() and exit(0) if grep { /^--help$/ } @ARGV;
   print "$VERSION\n" and exit(0) if grep { /^--version$/ } @ARGV;
 
-  my @valid_options = qw( C d f F L m M n o r u X );
+  my @valid_options = qw( c C d f F L m M n o r u X );
 
   # Initialize all options to zero.
   map { $opts{$_} = 0; } @valid_options;
@@ -1427,6 +1428,8 @@ sub Generate_Nonterminals
 
   dprint "Generating nonterminals";
 
+  my $forest_nonterminals = Find_Forest_Nonterminals($grammar, $terminal_data);
+
   # Each production that forks gets a number, so that the generator can count
   # its forks
   my $production_index = 0;
@@ -1483,11 +1486,16 @@ sub Generate_Nonterminals
     # Equivalence terminals are context-sensitive in that their value depends
     # on the previous rules. Similarly, if any sub-rule of the nonterminal has
     # an action block, that action block may test some context-sensitive
-    # condition and call yyerror. In these cases, we can't cache the generated
-    # strings. :(
-    if (Has_Equivalence_Terminal($nonterminal,$grammar,$terminal_data) ||
-        Has_Action_Block($nonterminal,$grammar,$terminal_data) ||
-        $nonterminal eq $grammar->{'STARTING_RULE'})
+    # condition and call yyerror. Any other nonterminal's strings are the
+    # same wherever it is used, so they can be kept as a shared forest (see
+    # generator/forest/forest.h) instead of searched for. A nonterminal with
+    # a return type isn't cached, though: an action can read its value, which
+    # a string from the forest doesn't have. It still builds its forest, for
+    # the nonterminals above it. -c turns caching off everywhere, so that
+    # users can check that it doesn't change the strings.
+    my $has_forest = !$opts{'c'} && $forest_nonterminals->{$nonterminal};
+
+    if (!$has_forest || defined $grammar->{'RETURN_TYPES'}{$nonterminal})
     {
        $nonterminal_type = 'noncaching';
     }
@@ -1496,10 +1504,13 @@ sub Generate_Nonterminals
        $nonterminal_type = 'caching';
     }
 
+    my $forest_code = $has_forest ?
+      Forest_Code($nonterminal, \@productions, $grammar) : undef;
+
     Write_Nonterminal_Header_File($tempdir,$nonterminal,\@productions,
-      $nonterminal_type,$return_type);
+      $nonterminal_type,$return_type,$has_forest);
     Write_Nonterminal_Implementation_File($tempdir,$nonterminal,\@productions,
-      $grammar,$nonterminal_type,$return_type);
+      $grammar,$nonterminal_type,$return_type,$forest_code);
   }
 }
 
@@ -1779,6 +1790,141 @@ sub Has_Action_Block
 
 # --------------------------------------------------------------------------
 
+# The nonterminals whose strings can be kept as a shared forest: those with
+# no action and no equivalence terminal in any production, whose nonterminals
+# can be too. Returns a hash of their names.
+
+sub Find_Forest_Nonterminals
+{
+  my $grammar = shift;
+  my $terminal_data = shift;
+
+  my %productions;
+  my %forest = map { $_ => 1 } @{$grammar->{'NONTERMINALS'}};
+
+  foreach my $rule (@{ $grammar->{'RULES'} })
+  {
+    push @{ $productions{$rule->[0]} }, $rule->[1];
+
+    delete $forest{$rule->[0]}
+      if defined $rule->[3][0] && $rule->[3][0] !~ /^\s*$/;
+  }
+
+  my $changed = 1;
+  while ($changed)
+  {
+    $changed = 0;
+
+    NONTERMINAL: foreach my $nonterminal (keys %forest)
+    {
+      foreach my $rules (@{ $productions{$nonterminal} || [] })
+      {
+        foreach my $rule (@$rules)
+        {
+          my $ok;
+
+          if (exists $terminal_data->{'TERMINALS'}{$rule})
+          {
+            $ok = $terminal_data->{'TERMINALS'}{$rule}{'type'} !~ /^equivalence/;
+          }
+          else
+          {
+            $ok = $forest{$rule};
+          }
+
+          next if $ok;
+
+          delete $forest{$nonterminal};
+          $changed = 1;
+          next NONTERMINAL;
+        }
+      }
+    }
+  }
+
+  return \%forest;
+}
+
+# --------------------------------------------------------------------------
+
+# The Get_Forest function of a nonterminal that keeps its strings as a shared
+# forest. It adds the productions in the order Initialize adds their rule
+# lists, with the same length constraints.
+
+sub Forest_Code
+{
+  my $nonterminal = shift;
+  my @productions = @{ shift @_ };
+  my $grammar = shift;
+
+  my %terminals = map { $_ => 1 } @{$grammar->{'TERMINALS'}};
+
+  my $code = <<"END_CODE";
+const Forest_Node* ${nonterminal}::Get_Forest(const unsigned int in_length)
+{
+  static map<unsigned int, const Forest_Node*> nodes;
+
+  map<unsigned int, const Forest_Node*>::const_iterator found =
+    nodes.find(in_length);
+  if (found != nodes.end())
+    return found->second;
+
+  Forest::Frame frame;
+  if (!Forest::Enter(typeid($nonterminal), in_length, frame))
+    return Forest::Empty();
+
+  Forest_Node *node = Forest::New_Node();
+END_CODE
+
+  foreach my $i (1..@productions)
+  {
+    my $production = $productions[$i-1];
+    my $operator = $production->{'length constraint'} =~ /^=/ ? '==' : '>=';
+    my ($number) = $production->{'length constraint'} =~ /(\d+)/;
+
+    my @getters = map { $terminals{$_} ? "&Terminal_Forest<$_>" :
+      "&${_}::Get_Forest" } @{ $production->{'rules'} };
+
+    $code .= <<"END_CODE";
+
+#ifndef DISABLE_PRODUCTION_LENGTH_OPTIMIZATION
+  if (in_length $operator $number)
+#endif // DISABLE_PRODUCTION_LENGTH_OPTIMIZATION
+END_CODE
+
+    if (@getters)
+    {
+      local $" = ', ';
+      my $count = scalar @getters;
+      $code .= <<"END_CODE";
+  {
+    static const Forest::Child_Getter children[] = { @getters };
+    Forest::Add_Production(*node, in_length, children, $count);
+  }
+END_CODE
+    }
+    else
+    {
+      $code .= "    Forest::Add_Production(*node, in_length, NULL, 0);\n";
+    }
+  }
+
+  $code .= <<"END_CODE";
+
+  Forest::Finish(*node);
+
+  if (Forest::Leave(frame))
+    nodes[in_length] = node;
+
+  return node;
+}
+END_CODE
+
+  return $code;
+}
+
+# --------------------------------------------------------------------------
+
 sub Write_Nonterminal_Header_File
 {
   my $tempdir = shift @_;
@@ -1786,6 +1932,7 @@ sub Write_Nonterminal_Header_File
   my @productions = @{ shift @_ };
   my $nonterminal_type = shift @_;
   my $return_type = shift @_;
+  my $has_forest = shift @_;
 
   my %templates = (
     'noncaching' => "$yagg::Config{'template_path'}/src/model/nonterminal_rules/noncaching_nonterminal.template.h",
@@ -1807,6 +1954,7 @@ sub Write_Nonterminal_Header_File
     nonterminal => $nonterminal,
     productions => \@productions,
     return_type => $return_type,
+    has_forest => $has_forest,
   });
 
   close $out_fh;
@@ -1822,6 +1970,7 @@ sub Write_Nonterminal_Implementation_File
   my $grammar = shift @_;
   my $nonterminal_type = shift @_;
   my $return_type = shift @_;
+  my $forest_code = shift @_;
 
   my %templates = (
     'noncaching' => "$yagg::Config{'template_path'}/src/model/nonterminal_rules/noncaching_nonterminal.template.cc",
@@ -1845,6 +1994,7 @@ sub Write_Nonterminal_Implementation_File
     grammar => \$grammar,
     return_type => $return_type,
     nonpointer_return_type => Get_Nonpointer_Type($return_type),
+    forest_code => $forest_code,
   });
 
   close $out_fh;
@@ -2343,6 +2493,16 @@ section L<"INPUT FILE SYNTAX"> below for details.
 This input file is not necessary if you use constant strings exclusively in
 your grammar (i.e. if the grammar has no terminals).
 
+=item B<-c>
+
+Don't cache the strings of any nonterminal. The generator normally keeps
+the strings that a nonterminal generates for each length, when the
+nonterminal has no actions and no equivalence terminals, and replays them
+instead of generating them again. That saves a lot of time, but a bug in it
+would silently change the strings. With B<-c> the generator should produce
+exactly the same strings, only more slowly, so comparing the two checks the
+caching.
+
 =item B<-C "compiler flags">
 
 Set the compiler flags in the GNUmakefile for the generated code. This is
@@ -2716,6 +2876,18 @@ on many different platforms.
 It's very recursive, so we can use memoization or other techniques to speed
 things up. There's probably plenty of opportunity to make the generated C++
 code faster. I'm hoping someone with optimization experience can help out.
+
+=item Left recursion slows down the forest
+
+Nonterminals with no actions below them keep their strings as a shared
+forest, and move from one string to the next like an odometer, last rule
+fastest. In a left-recursive rule such as C<list : item | list "," item>,
+the last rule is short, so the generator often moves on to the next
+alternative of a nonterminal, and then rebuilds the whole derivation below
+it. Such grammars gain less from the forest than right-recursive ones. A
+nonterminal whose alternatives are each one terminal, such as C<item : "a" |
+"b">, is kept as one list of tokens, which avoids the rebuild when it is the
+last rule, but deeper nonterminals in that position still cost one.
 
 =item Precedence and associativity are ignored
 

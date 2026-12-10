@@ -29,11 +29,11 @@ Readonly my $TEST_BOUNDARY        => 'boundary_tests';
 Readonly my $TYPE_OBJECT  => 'object';
 Readonly my $TYPE_BOOLEAN => 'boolean';
 
-our $VERSION = '0.53';
+our $VERSION = '0.54';
 
 =head1 VERSION
 
-Version 0.53
+Version 0.54
 
 =head1 DESCRIPTION
 
@@ -171,7 +171,7 @@ sub emit {
 		$code .= $self->_emit_method_tests($method);
 	}
 
-	# TAP footer required by Test::More / Test::Most
+	# TAP footer required by Test::Most
 	$code .= "\ndone_testing();\n";
 
 	return $code;

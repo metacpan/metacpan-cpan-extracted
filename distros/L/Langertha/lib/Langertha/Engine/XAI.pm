@@ -1,6 +1,6 @@
 package Langertha::Engine::XAI;
 # ABSTRACT: xAI Grok API
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Carp qw( carp croak );
 
@@ -81,7 +81,7 @@ Langertha::Engine::XAI - xAI Grok API
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

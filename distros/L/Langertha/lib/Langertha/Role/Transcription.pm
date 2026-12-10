@@ -1,6 +1,6 @@
 package Langertha::Role::Transcription;
 # ABSTRACT: Role for APIs with transcription functionality
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
 use Future::AsyncAwait;
 use Carp qw( croak );
@@ -139,7 +139,7 @@ Langertha::Role::Transcription - Role for APIs with transcription functionality
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head2 transcription_model
 

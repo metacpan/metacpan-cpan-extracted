@@ -1,0 +1,139 @@
+Revision history for Test-CodeAudit
+
+0.035  2026-12-09
+    [Internal]
+      - Give the self-audit's test-file arguments as defaults with the
+        import, in place of a shared options hash (#157)
+
+0.034  2026-12-09
+    [Fixed]
+      - Accept Exporter::Tiny's -lexical tag, which the check for unknown
+        import tags rejected (#156)
+
+0.033  2026-12-09
+    [Incompatible]
+      - Remove the -find_root import option: give find_root as a default
+        with the import, code_audit_ok => { find_root => 1 } (#154)
+    [Added]
+      - Give code_audit_ok defaults for the arguments that say what to
+        search with its import, code_audit_ok => { paths => ... }, and
+        import it under other names with -as, through Exporter::Tiny (#154)
+
+0.032  2026-12-09
+    [Changed]
+      - Head the README with the module's name, Test::CodeAudit (#152)
+
+0.031  2026-12-09
+    [Fixed]
+      - Exclude a path spelled in another case on Windows Perls that report
+        no inodes (#148)
+
+0.030  2026-12-09
+    [Internal]
+      - Test every Perl, and Windows, on each push, and merge with
+        GitHub's auto-merge in place of the merge-when-green label (#135)
+
+0.029  2026-12-09
+    [Internal]
+      - Name lint.yml in the pre-commit hook's comment (#145)
+
+0.028  2026-12-08
+    [Changed]
+      - Document turning on find_root with -find_root on the use line or
+        the TEST_CODEAUDIT_FIND_ROOT variable, again (#142)
+
+0.027  2026-12-08
+    [Changed]
+      - Make the README's example match the SYNOPSIS (#139)
+
+0.026  2026-12-08
+    [Changed]
+      - Cut the POD to about a third of its length: give each argument its
+        own heading, in the order a call is written, rename ROOT to
+        RELATIVE PATHS and drop OUTPUT (#137)
+    [Internal]
+      - First release to CPAN (#117)
+
+0.025  2026-12-08
+    [Added]
+      - Add a LICENSE file with the full text of the Perl 5 license (#134)
+
+0.024  2026-12-08
+    [Internal]
+      - Prepare the first release to CPAN (#117)
+
+0.023  2026-12-08
+    [Internal]
+      - Keep the test fixtures LF on checkout, so the tests pass where git
+        converts line endings, as on Windows CI (#130)
+
+0.022  2026-12-08
+    [Fixed]
+      - Run the script tests when the temp directory is on another drive
+        from the build directory, as on Windows CI (#129)
+
+0.021  2026-12-08
+    [Internal]
+      - CI runs the Perl it sets up on Windows, not Git's own (#127)
+
+0.020  2026-12-08
+    [Changed]
+      - Name the copyright holder and year in the POD (#124)
+    [Internal]
+      - Before the first CPAN release (#124):
+        - Link the README to CONTRIBUTING.md on GitHub, as the
+          distribution doesn't ship it
+        - Mark the configuration as static: the prerequisites never vary
+        - Test the latest Perl on Windows, and Perl 5.42, on the
+          merge-when-green label
+
+0.019  2026-12-08
+    [Incompatible]
+      - Relative paths and a relative root resolve against the current
+        directory, not a root found above the test file; the
+        TEST_CODEAUDIT_ROOT environment variable is gone (#118)
+    [Added]
+      - find_root, -find_root => 1 on the use line, and
+        TEST_CODEAUDIT_FIND_ROOT find the root above the test file, noting
+        it when it isn't the current directory; a missing path's error
+        names the root (#118)
+
+0.018  2026-12-08
+    [Internal]
+      - Scope the directory caller file names resolve against to the sub
+        that uses it, and name it for its job (#122)
+
+0.017  2026-12-08
+    [Internal]
+      - List exported names one per line (#120)
+
+0.016  2026-12-07
+    [Internal]
+      - CI runs the tests four at a time (#115)
+
+0.015  2026-12-03
+    [Internal]
+      - Move the workflows to actions/checkout@v7, on Node.js 24 (#113)
+
+0.014  2026-12-01
+    [Internal]
+      - Group each entry under a category heading, and check that the current
+        version's entry has one (#111)
+
+0.013  2026-11-29
+    [Added]
+      - Run on Perl 5.8.1 and later, not only 5.10 and later (#105)
+
+0.012  2026-11-29
+    [Changed]
+      - Document that an audit searches past __END__ and __DATA__ lines (#103)
+
+0.011  2026-11-29
+    [Internal]
+      - Bump the version with every change, so an installed copy can be told
+        apart from the current code (#104)
+
+0.01
+    [Internal]
+      - Development up to 0.011, all at version 0.01. See the git history and
+        the closed issues at https://github.com/tmhall/perl-Test-CodeAudit/issues

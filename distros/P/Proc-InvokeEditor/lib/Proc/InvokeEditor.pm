@@ -6,7 +6,7 @@ use warnings;
 use File::Temp qw(tempfile);
 use File::Spec;
 use IPC::Cmd qw(can_run);
-use Carp::Assert;
+use Carp qw(croak);
 use Fcntl;
 File::Temp->safe_level( File::Temp::HIGH );
 
@@ -33,12 +33,15 @@ use vars qw(@ISA %EXPORT_TAGS @EXPORT_OK @EXPORT $VERSION
 @EXPORT = qw(
 	
 );
-$VERSION = '1.13';
+$VERSION = '1.14';
 
 @DEFAULT_EDITORS = ( $ENV{'VISUAL'}, $ENV{'EDITOR'}, '/usr/bin/vi',
                      '/bin/vi', '/bin/ed',
                      map({ can_run($_) } qw(vi ed notepad.exe))
 );
+if ($^O eq 'MSWin32') {
+  push @DEFAULT_EDITORS, 'notepad.exe';
+}
 
 sub new {
   my $proto = shift;
@@ -63,7 +66,7 @@ sub editors {
   my $self = shift;
   my $editors = shift;
   if (defined $editors) {
-    assert(ref($editors) eq 'ARRAY');
+    croak("editors() requires an array reference") unless ref($editors) eq 'ARRAY';
     $self->{'editors'} = $editors;
   }
   return $self->{'editors'};
@@ -72,7 +75,7 @@ sub editors {
 sub editors_prepend {
   my $self = shift;
   my $edit = shift;
-  assert(ref($edit) eq 'ARRAY');
+  croak("editors_prepend() requires an array reference") unless ref($edit) eq 'ARRAY';
   my @editors = @{$self->{'editors'}};
   unshift @editors, @$edit;
   $self->{'editors'} = \@editors;
@@ -81,7 +84,7 @@ sub editors_prepend {
 sub editors_env {
   my $self = shift;
   my $edit = shift;
-  assert(ref($edit) eq 'ARRAY');
+  croak("editors_env() requires an array reference") unless ref($edit) eq 'ARRAY';
   my @editors;
   if (@$edit) {
     foreach my $e (@$edit) {
@@ -187,6 +190,18 @@ sub first_usable {
   return $chosen_editor;
 }
 
+# Verify that an opened filehandle refers to a regular file owned by the
+# current (effective) user. Used to guard against symlink substitution and
+# reading/writing files that belong to someone else.
+sub _check_our_file {
+  my ($fh, $filename) = @_;
+  my @st = stat($fh);
+  die "Couldn't stat [$filename]: $!" unless @st;
+  die "[$filename] is not a regular file\n" unless -f _;
+  die "[$filename] is not owned by the current user\n" unless $st[4] == $>;
+  return 1;
+}
+
 sub _edit {
   my $string = shift;
   my $er = shift;
@@ -195,8 +210,8 @@ sub _edit {
   my $filename = shift;
   my $suff = shift;
 
-  assert(ref($er) eq 'ARRAY');
-  assert(defined $unlink);
+  croak("_edit requires an array reference of editors") unless ref($er) eq 'ARRAY';
+  croak("_edit requires a defined cleanup flag") unless defined $unlink;
   my @editors = @$er; 
   # Find an editor
 
@@ -207,14 +222,22 @@ sub _edit {
 
   # get a temp file, and write the text to it
   if (defined($filename) && $keep_file) {
-    open my $fh, '>', $filename or die "Couldn't open tempfile [$filename]; $!";
-    print $fh $string;
+    # Reuse the existing file, but never follow a symlink: an attacker able to
+    # plant a symlink at $filename must not turn this into an arbitrary write.
+    my $flags = O_WRONLY | O_CREAT | O_TRUNC;
+    $flags |= O_NOFOLLOW if defined &O_NOFOLLOW;
+    my $fh;
+    sysopen($fh, $filename, $flags, 0600)
+      or die "Couldn't open tempfile [$filename]: $!";
+    _check_our_file($fh, $filename);
+    chmod 0600, $filename or die "Couldn't chmod tempfile [$filename]: $!";
+    print $fh $string or die "Couldn't write tempfile [$filename]: $!";
     close $fh or die "Couldn't close tempfile [$filename]; $!";
   }
   else {
     my $fh;
     ($fh, $filename) = tempfile(UNLINK => $unlink, @suff);
-    print $fh $string;
+    print $fh $string or die "Couldn't write tempfile [$filename]: $!";
     close $fh or die "Couldn't close tempfile [$filename]; $!";
   }
   # start the editor
@@ -228,11 +251,17 @@ sub _edit {
     die "Error in editor - exit val = $exit_value, signal = $signal_num, coredump? = $dumped_core: $!";
   }
 
-  # read the temp file
-  sysopen(FH, $filename, O_RDONLY) or die "Couldn't sysopen $filename: $!";
+  # read the temp file. Re-open by name because editors may save via atomic
+  # rename, but never follow a symlink and only accept a regular file owned by
+  # the current user, so a substituted file cannot cause an arbitrary read.
+  my $rflags = O_RDONLY;
+  $rflags |= O_NOFOLLOW if defined &O_NOFOLLOW;
+  my $rfh;
+  sysopen($rfh, $filename, $rflags) or die "Couldn't sysopen $filename: $!";
+  _check_our_file($rfh, $filename);
   my $result;
-  { local $/; $result = <FH>; }
-  close FH or die "Couldn't close [$filename]: $!";
+  { local $/; $result = <$rfh>; }
+  close $rfh or die "Couldn't close [$filename]: $!";
   # return as string
   if ($keep_file) {
     return ($result, $filename);
@@ -263,6 +292,13 @@ The File::Temp module is used to provide secure, safe temporary
 files, and File::Temp is set to its highest available level of
 security. This may cause problems on some systems where no secure
 temporary directory is available.
+
+When C<keep_file> is used, the existing file is reopened without
+following symlinks (O_NOFOLLOW where available) and is verified to be
+a regular file owned by the current user; the edited result is likewise
+read back with O_NOFOLLOW and the same checks. A file that has been
+replaced by a symlink or by another user's file therefore causes an
+error rather than an arbitrary read or write.
 
 When the editor is started, no subshell is used. Your path will
 be scanned to find the binary to use for each editor if the string

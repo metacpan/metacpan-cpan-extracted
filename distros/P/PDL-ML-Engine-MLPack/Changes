@@ -1,5 +1,9 @@
 Revision history for PDL-ML-Engine-MLPack
 
+0.016  2026-12-09
+        - Bump PDL prerequisite to >= 2.093, add CLONE_SKIP, and add PDL::ML to TEST_REQUIRES.
+        - Implement stateful Estimator contract (engine_name, backend_version, new, fit, predict, save, load) backed by opaque mlpack::LinearRegression<> C++ handle and Cereal binary serialization, with Test::PDL::ML::is_estimator_compliant coverage.
+
 0.015  2026-12-07
         - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
 

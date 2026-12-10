@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::SQLite;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 use DBD::SQLite::Constants qw/DBD_SQLITE_STRING_MODE_UNICODE_STRICT/;
 
@@ -101,6 +101,12 @@ L<DBIx::QuickORM::Type::DateTime> then writes values itself, keeping the colon i
 
 =back
 
+=item $n = $dialect->bind_limit
+
+Returns 32766, SQLite's default limit since 3.32.0.
+
+    my $max = $sqlite->bind_limit;    # 32766
+
 =back
 
 =cut
@@ -108,6 +114,7 @@ L<DBIx::QuickORM::Type::DateTime> then writes values itself, keeping the colon i
 sub namespace       { 'main' }
 sub unsupported     { $_[0]->_too_old(3_035_000, 'SQLite 3.35', 'RETURNING') }
 sub datetime_format { ('DateTime::Format::Pg', undef) }
+sub bind_limit      { 32766 }
 
 =pod
 
@@ -115,8 +122,9 @@ sub datetime_format { ('DateTime::Format::Pg', undef) }
 
 =item $sql = $dialect->identity_sql($table, \%field, $inline_pk)
 
-Returns undef, since an identity in SQLite is the rowid alias, a single
-C<integer> primary key declared on its column. Croaks for any other column.
+Returns undef. The rowid alias, a single C<integer> primary key, needs no
+clause, and C<create_table_sql()> numbers any other identity column with a
+trigger.
 
     my $field = {
         name     => 'id',
@@ -125,6 +133,108 @@ C<integer> primary key declared on its column. Croaks for any other column.
     };
 
     my $none = $sqlite->identity_sql('drafts', $field, 1);    # undef: "id" integer PRIMARY KEY is enough
+
+=item @sql = $dialect->create_table_sql($name, \%spec, %opts)
+
+Returns the inherited statements. For each identity column other than the
+rowid alias, they are preceded by a helper table and followed by a trigger
+that numbers new rows from it.
+
+    my $spec = {
+        columns => [
+            {
+                name    => 'id',
+                db_type => 'text',
+            },
+            {
+                name     => 'ord',
+                db_type  => 'integer',
+                identity => 1,
+            },
+        ],
+        pk => ['id'],
+    };
+
+    my @sql = $sqlite->create_table_sql('runs', $spec, pretty => 1);
+
+C<@sql> holds these statements:
+
+=for highlighter language=sql
+
+    CREATE TABLE "runs_ord_seq_34b4440c" ("n" integer PRIMARY KEY AUTOINCREMENT)
+
+    CREATE TABLE "runs" (
+        "id"     text,
+
+        "ord"    integer,
+
+        PRIMARY KEY ("id")
+    )
+
+    CREATE TRIGGER "runs_ord_identity_34b4440c" AFTER INSERT ON "runs"
+    FOR EACH ROW WHEN NEW."ord" IS NULL
+    BEGIN
+        INSERT INTO "runs_ord_seq_34b4440c" ("n") VALUES (NULL);
+        UPDATE "runs" SET "ord" = last_insert_rowid() WHERE rowid = NEW.rowid;
+        DELETE FROM "runs_ord_seq_34b4440c";
+    END
+
+=for highlighter language=perl
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Numbers are never reused, even after the newest row is deleted. If a value is given, the trigger keeps it.
+
+=item 2.
+
+The helper table's and trigger's names end with the first 8 hex digits of the SHA-1 of the table and column names, so two columns never share them.
+
+=item 3.
+
+Croaks if such a column is part of the primary key, or is C<NOT NULL>, since the trigger fills it after the row goes in.
+
+=back
+
+=item @sql = $dialect->drop_sql($name, $kind, \%spec, temp => 1)
+
+Returns the inherited statement, then a C<DROP TABLE> for the helper table of
+each identity column that C<create_table_sql()> numbers with a trigger.
+
+    my @drop = $sqlite->drop_sql('runs', 'table', $spec, temp => 1);    # ('DROP TABLE "runs"', 'DROP TABLE "runs_ord_seq_34b4440c"')
+
+=item $table_name = $dialect->identity_helper_table($table, $column)
+
+Returns the name of the helper table that numbers an identity column, the
+name C<create_table_sql()> gives it.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$table - Required: The name of the table.
+
+=item 2.
+
+$column - Required: The name of an identity column that a trigger numbers, not the rowid alias.
+
+=back
+
+    my $helper = $sqlite->identity_helper_table('runs', 'ord');    # 'runs_ord_seq_34b4440c'
+
+If you load rows that bring their own numbers, raise the counter past them.
+Insert the highest number into the helper table, then delete it, and the next
+row is numbered after it.
+
+    my $h = $dbh->quote_identifier($helper);
+    my ($max) = $dbh->selectrow_array('SELECT MAX("ord") FROM "runs"');
+    $dbh->do(qq{INSERT INTO $h ("n") VALUES (?)}, undef, $max);
+    $dbh->do(qq{DELETE FROM $h});
 
 =item $sql = $dialect->quote_binary($dbh, $bytes)
 
@@ -187,12 +297,33 @@ As a result, SQLite cannot build tables that reference each other.
 
 =cut
 
-sub identity_sql {
+sub identity_sql { undef }
+
+# SQLite numbers only the rowid. Any other identity column gets an AUTOINCREMENT helper table and a trigger that takes
+# the helper's next rowid for each new row. AUTOINCREMENT keeps its high-water mark in sqlite_sequence, so emptying the
+# helper never lets a number come back, where MAX(column) + 1 would reuse the number of a deleted newest row.
+sub create_table_sql {
     my $self = shift;
-    my ($table, $field, $inline_pk) = @_;
-    croak "An identity column in a SQLite table must be its only primary key column, declared 'integer'" unless $inline_pk;
-    return undef;
+    my ($name, $spec, %opts) = @_;
+    my @numbered = $self->_fills_after_insert($spec);
+    return $self->SUPER::create_table_sql(@_) unless @numbered;
+
+    my $temp = $opts{temp} ? 'TEMPORARY ' : '';
+    return (
+        (map { "CREATE ${temp}TABLE " . $self->quote_identifier($self->identity_helper_table($name, $_)) . ' ("n" integer PRIMARY KEY AUTOINCREMENT)' } @numbered),
+        $self->SUPER::create_table_sql(@_),
+        (map { $self->_counter_trigger_sql($name, $_, $temp, $opts{pretty}) } @numbered),
+    );
 }
+
+sub drop_sql {
+    my $self = shift;
+    my ($name, $kind, $spec) = @_;
+    my @numbered = $kind eq 'table' ? $self->_fills_after_insert($spec) : ();
+    return ($self->SUPER::drop_sql(@_), map { "DROP TABLE " . $self->quote_identifier($self->identity_helper_table($name, $_)) } @numbered);
+}
+
+sub identity_helper_table { $_[0]->_identity_helper_name($_[1], $_[2], 'seq') }
 
 sub quote_binary    { "X'" . unpack('H*', $_[2]) . "'" }
 sub setting_sql     { "PRAGMA $_[1] = " . $_[0]->_setting_value($_[2]) }
@@ -389,7 +520,7 @@ B<NOTES:>
 
 =item 1.
 
-SQLite's own C<sqlite_*> tables are left out.
+SQLite's own C<sqlite_*> tables are left out, and so is the helper table C<create_table_sql()> makes for an identity column. A table C<< <table>_<column>_seq_<hash> >> counts as one when a trigger C<< <table>_<column>_identity_<hash> >> with the same hash exists on C<< <table> >>.
 
 =item 2.
 
@@ -397,7 +528,7 @@ Fields come from C<pragma_table_xinfo>. Generated fields are included, but the h
 
 =item 3.
 
-The queries mark a field as filled by the database if it has a default, is generated, or is the rowid alias. They mark generated fields as refusing values.
+The queries mark a field as filled by the database if it has a default, is generated, is the rowid alias, or is numbered by the trigger C<create_table_sql()> makes for an identity column. They mark generated fields as refusing values, and trigger-numbered fields as filled after the insert.
 
 =item 4.
 
@@ -424,10 +555,13 @@ sub fields_sql {
                CASE WHEN x.hidden IN (2, 3)
                       OR upper(x.dflt_value) <> 'NULL'
                       OR (x.pk > 0 AND NOT EXISTS (SELECT 1 FROM pragma_index_list(m.name, '$schema') il WHERE il.origin = 'pk'))
+                      OR g.name IS NOT NULL
                     THEN 1 END,
-               CASE WHEN x.hidden IN (2, 3) THEN 1 END
+               CASE WHEN x.hidden IN (2, 3) THEN 1 END,
+               CASE WHEN g.name IS NOT NULL THEN 1 END
 $from
           JOIN pragma_table_xinfo(m.name, '$schema') x
+     LEFT JOIN $schema.sqlite_master g ON g.type = 'trigger' AND g.tbl_name = m.name AND g.name = m.name || '_' || x.name || '_identity_' || substr(g.name, -8)
 $where
            AND x.hidden != 1
     EOT
@@ -520,6 +654,39 @@ sub _server_version {
     return $class->_version_number($version);
 }
 
+# The identity columns a trigger numbers: all but the rowid alias.
+sub _fills_after_insert {
+    my $self = shift;
+    my ($spec) = @_;
+    return () unless $spec;
+
+    my %inline = map { $_ => 1 } $self->_inline_pk($spec);
+    my %pk     = map { $_ => 1 } @{$spec->{pk} // []};
+    my @names;
+    for my $column (grep { $_->{identity} && !exists($_->{sql}) && !$inline{$_->{name}} } @{$spec->{columns} // []}) {
+        croak "An identity column in a SQLite table's primary key must be its only primary key column, declared 'integer'"          if $pk{$column->{name}};
+        croak "SQLite numbers the identity column '$column->{name}' with a trigger after the row goes in, so it cannot be NOT NULL" if $column->{not_null};
+        push @names => $column->{name};
+    }
+    return @names;
+}
+
+sub _counter_trigger_sql {
+    my $self = shift;
+    my ($table, $column, $temp, $pretty) = @_;
+    my ($t, $c) = map { $self->quote_identifier($_) } $table, $column;
+    my $counter = $self->quote_identifier($self->identity_helper_table($table, $column));
+    my @body    = (
+        "INSERT INTO $counter (\"n\") VALUES (NULL);",
+        "UPDATE $t SET $c = last_insert_rowid() WHERE rowid = NEW.rowid;",
+        "DELETE FROM $counter;",
+    );
+    my $head = "CREATE ${temp}TRIGGER " . $self->quote_identifier($self->_identity_helper_name($table, $column, 'identity')) . " AFTER INSERT ON $t";
+    my $when = "FOR EACH ROW WHEN NEW.$c IS NULL";
+    return join "\n" => $head, $when, 'BEGIN', (map { "    $_" } @body), 'END' if $pretty;
+    return join ' ' => $head, $when, 'BEGIN', @body, 'END';
+}
+
 sub _inline_pk {
     my $self   = shift;
     my ($spec) = @_;
@@ -535,7 +702,19 @@ sub _scope {
     my ($dbh, $temp) = @_;
     my $schema = defined($temp) ? 'temp' : 'main';
     my $where  = "         WHERE m.type IN ('table', 'view')\n";
-    $where .= defined($temp) ? "           AND m.name = " . $dbh->quote($temp) . "\n" : "           AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\'\n";
+    return ("          FROM $schema.sqlite_master m\n", $where . "           AND m.name = " . $dbh->quote($temp) . "\n", $schema) if defined $temp;
+
+    # Leave out SQLite's own tables, and the helper table of each identity trigger create_table_sql() writes.
+    $where .= <<"    EOT";
+           AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\'
+           AND NOT EXISTS (
+               SELECT 1 FROM main.sqlite_master h
+                WHERE h.type = 'trigger'
+                  AND substr(h.name, 1, length(h.tbl_name) + 1) = h.tbl_name || '_'
+                  AND substr(h.name, -18, 10) = '_identity_'
+                  AND m.name = substr(h.name, 1, length(h.name) - 18) || '_seq_' || substr(h.name, -8)
+           )
+    EOT
     return ("          FROM $schema.sqlite_master m\n", $where, $schema);
 }
 

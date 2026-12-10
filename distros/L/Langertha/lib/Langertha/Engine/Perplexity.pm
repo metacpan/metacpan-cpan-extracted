@@ -1,6 +1,6 @@
 package Langertha::Engine::Perplexity;
 # ABSTRACT: Perplexity Agent API (search-augmented)
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Carp qw( croak );
 
@@ -77,22 +77,26 @@ sub _build_static_models {[
 # fast/low presets is ACCEPTED (HTTP 200, echoed as reasoning:{effort}) but
 # spends no reasoning tokens there -- honored-as-accepted, a no-op on the
 # non-reasoning presets, never a 400.
-my %MODEL_TO_PRESET = (
+# The request field naming the preset is `effort` (k394): Perplexity renamed it
+# from `preset` (changelog October 2026, agent-post reference; `preset` stays a
+# deprecated alias). The value is `name`, `name@latest` or `name@<version>`;
+# Langertha sends the bare name. Documentation-derived, not live-verified.
+my %MODEL_TO_EFFORT = (
   'sonar'               => 'fast',
   'sonar-pro'           => 'low',
   'sonar-reasoning-pro' => 'medium',
   'sonar-deep-research' => 'high',
 );
 
-# Exactly one of model / models / preset is required. Emit the preset for a
-# known sonar id (presets bundle web_search + citations); pass anything else
-# straight through as `model` so a caller can target an explicit Agent
-# model/preset by name.
+# Exactly one of model / models / effort is required. Emit the preset as
+# `effort` for a known sonar id (presets bundle web_search + citations); pass
+# anything else straight through as `model` so a caller can target an explicit
+# Agent model by name.
 sub _responses_model_kwargs {
   my ( $self ) = @_;
   my $model = $self->chat_model // $self->default_model;
-  if ( my $preset = $MODEL_TO_PRESET{$model} ) {
-    return ( preset => $preset );
+  if ( my $effort = $MODEL_TO_EFFORT{$model} ) {
+    return ( effort => $effort );
   }
   return ( model => $model );
 }
@@ -269,7 +273,7 @@ Langertha::Engine::Perplexity - Perplexity Agent API (search-augmented)
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -310,15 +314,20 @@ responses carry L<Langertha::Response/citations> alongside the generated text.
 =head2 Models and presets
 
 The four user-facing model ids are kept as the selector; each maps to an Agent
-API B<preset>, which is what actually reaches the wire. Presets bundle the
+API B<preset>, which is what actually reaches the wire, in the request field
+C<effort> (Perplexity renamed the field from C<preset> in October 2026;
+C<preset> is now only a deprecated alias). Presets bundle the
 web_search tool and inline citations automatically — a bare model call on the
 Agent API no longer searches (web search became opt-in), so the preset path is
 what preserves Perplexity's search+citations identity.
 
-    sonar                 -> preset "fast"
-    sonar-pro             -> preset "low"
-    sonar-reasoning-pro   -> preset "medium"
-    sonar-deep-research   -> preset "high"
+    sonar                 -> effort "fast"
+    sonar-pro             -> effort "low"
+    sonar-reasoning-pro   -> effort "medium"
+    sonar-deep-research   -> effort "high"
+
+The Agent API's C<effort> field is unrelated to C<reasoning_effort>, which
+still goes out as C<reasoning.effort>.
 
 C<$response-E<gt>model> reports the real model the chosen preset ran — a preset
 is a routing label, not a fixed model (in mid-September 2026 C<fast>, C<low> and

@@ -29,12 +29,6 @@ typedef enum {
 	    LOG_DISABLE  /* 5 - disable all log events - should be preserved in last position */
 } logLevel;
 
-typedef union {
-        int ival;
-        double fval;
-        char *sval;
-} MultiValue;
-
 typedef struct {
 	bool use_color;
 	bool quiet; /* do not display messages on stderr when quiet mode enabled */
@@ -44,11 +38,10 @@ typedef struct {
 	logLevel level; /* only display what is after the log level (included) */
 } MyLogger;
 
-typedef MyLogger * XS__Logger;
 
 /* function prototypes */
 char* get_default_file_path();
-void do_log(MyLogger *mylogger, logLevel level, const char *fmt, int num_args, ...);
+void do_log(MyLogger *mylogger, logLevel level, const char *source, const char *msg, STRLEN len);
 
 #define ACQUIRE_LOCK_ONCE(f) if ( hold_lock == false ) { flock( fileno(f), LOCK_EX ); hold_lock = true; }
 #define RELEASE_LOCK(f) if ( hold_lock == true ) flock( fileno(f), LOCK_UN );
@@ -82,11 +75,9 @@ static const char *EMPTY_STR = "";
 	if (quiet == false) fprintf(stderr, format, __VA_ARGS__); \
 }
 
-#define M_VFPRINTF(fh, format, xargs) { \
-	va_list xargs2; \
-	if (quiet == false) va_copy(xargs2, xargs); \
-	vfprintf(fh, format, xargs); \
-	if (quiet == false) { vfprintf(stderr, format, xargs2); va_end(xargs2); } \
+#define M_FWRITE(buf, len, fh) { \
+	fwrite( buf, 1, len, fh ); \
+	if (quiet == false) fwrite( buf, 1, len, stderr ); \
 }
 
 #define M_FPUTS(format, fh) { \

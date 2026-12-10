@@ -1,5 +1,31 @@
 Revision history for Stats-LikeR
 
+0.3505 2026-12-09 CST
+
+ [Tied cells that change the frame they are read from]
+
+ - table_one() kept a pointer to each plain cell it read and held only
+   the tied ones, so a later tied cell whose FETCH cleared the rows
+   before it freed cells that were still to be counted: on an AoH perl
+   panicked ("attempt to copy freed scalar"). Every defined cell is now
+   held until it has been counted.
+
+ - transpose() of an AoH or a HoH held each row hash while it walked it,
+   except a tied one, so a tied row whose FETCH emptied the frame was
+   walked after it had been freed. Every hash read this way, tied or
+   not, is now held for its walk.
+
+ - transpose() of a HoH stored the cells of a row under the row's entry
+   in the frame, read after the cells' FETCHes, so a FETCH that emptied
+   the frame stored the rest of the row under a freed key, in practice
+   another row's name. A HoA named a column from its entry after the
+   column's own FETCH, and an AoH or HoH named each output column from
+   the cell's entry after the cell's FETCH, freed if that emptied the
+   row. Each key is now read before any FETCH that could free it.
+
+ - These were found by checking an outside review of LikeR.xs under
+   valgrind. t/tied_cell.borrowed_after_fetch.t has a case for each.
+
 0.3504 2026-12-06 CST
 
  [Tied cells that change the frame they are read from]

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Background;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 =pod
 
@@ -204,6 +204,56 @@ A pending iterator from the parent cannot be read in the child.
 =item 3.
 
 The child cannot reconnect, and croaks, if the ORM was given a C<dbh>, or if the database is DuckDB or an in-memory SQLite database.
+
+=back
+
+=head1 LOST CONNECTIONS
+
+    my $orm = DBIx::QuickORM->new(
+        connect    => sub { DBI->connect($dsn, $user, $pass, {RaiseError => 1}) },
+        ping_after => 300,    # ping a connection idle 5 minutes before its next query
+    );
+
+    my $count = $orm->handle('users')->count;    # on a new connection if the ping failed
+
+    $orm->reconnect;     # replaces the connection now
+    $orm->disconnect;    # closes it, and the next query connects again
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The ORM does not ping unless you pass C<ping_after>, and never pings inside a transaction or while an async query is pending.
+
+=item 2.
+
+If a query fails, the next query outside a transaction pings first however little time has passed. A busy process loses one query to a lost connection, not every query until it has been idle C<ping_after> seconds.
+
+=item 3.
+
+If the connection is lost inside a transaction, the next query there fails. The transaction ends when its block dies, or when you roll it back, and the first query after it pings.
+
+=item 4.
+
+C<disconnect()> and C<reconnect()> also work inside a transaction. The transaction is rolled back, committing it croaks, and rolling it back does nothing. A C<txn()> block whose transaction ended this way croaks when it returns.
+
+=item 5.
+
+Rows read before are not canonical on the new connection. Call C<refresh()> on one before writing it.
+
+=item 6.
+
+Temporary tables and views end with the old connection, and a pending async query is cancelled.
+
+=item 7.
+
+C<disconnect()> and C<reconnect()> croak if the ORM was given a C<dbh>, or on DuckDB or an in-memory SQLite database. C<new()> croaks if given both C<dbh> and C<ping_after>.
+
+=item 8.
+
+On DuckDB or an in-memory SQLite database, C<new()> takes C<ping_after>, but if a ping fails the query croaks, since the database cannot be opened again.
 
 =back
 

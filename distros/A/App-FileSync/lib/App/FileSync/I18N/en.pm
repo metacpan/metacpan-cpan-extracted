@@ -7,7 +7,7 @@ package App::FileSync::I18N::en;
 use strict;
 use warnings;
 
-use version; our $VERSION = version->declare('0.003.1');
+use version; our $VERSION = version->declare('0.004.1');
 
 our %MESSAGES = (
 	# ---------------------------------------------------------- i18n itself
@@ -71,6 +71,7 @@ our %MESSAGES = (
 	'io.append'      => 'Cannot append to %{path}s: %{error}s',
 	'io.temp'        => 'Cannot create a temporary file in %{path}s: %{error}s',
 	'io.rename'      => 'Cannot move %{from}s to %{to}s: %{error}s',
+	'io.sync'        => 'Cannot flush %{path}s to the disk: %{error}s',
 	'io.remove'      => 'Cannot remove %{path}s: %{error}s',
 	'io.replace_dir' => 'Cannot replace non-empty directory %{path}s',
 	'io.copy'        => 'Cannot copy %{from}s to %{to}s: %{error}s',

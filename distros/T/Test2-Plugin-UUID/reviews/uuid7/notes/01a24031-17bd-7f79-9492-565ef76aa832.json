@@ -1,0 +1,41 @@
+{
+   "anchors" : [
+      {
+         "blob" : "89b88c05ce4529d3a28330bbe855746ec8ccfaa4",
+         "lines" : [
+            [
+               84,
+               86
+            ],
+            [
+               107,
+               116
+            ]
+         ],
+         "path" : "lib/Test2/Util/UUID.pm"
+      },
+      {
+         "blob" : "a10c6aeb03468dd8e6d70d1e93c6a403fc52becc",
+         "lines" : [
+            [
+               86,
+               88
+            ],
+            [
+               111,
+               120
+            ]
+         ],
+         "path" : "lib/Test2/Util/UUID.pm"
+      }
+   ],
+   "detail" : "The ruling asks for a built-in v7 generator but does not say how to order ids within a millisecond. RFC 9562 makes monotonic ordering optional. The implementer chose 74 random bits and no counter, which keeps the code short and makes a collision negligible, and database locality is still per millisecond. UUID::uuid7() may order differently within a millisecond. The owner should confirm that ids from one test in the same millisecond need not sort in creation order (for example, events ordered by id).",
+   "kind" : "note",
+   "resolved" : {
+      "color" : "yellow",
+      "reason" : "Owner ruled 2026-12-04: no counter. A test made 1M ids from 200 forked processes (nearly all sharing a millisecond) with /dev/urandom and with the rand() fallback: no duplicates. Ordering within a millisecond does not matter: nothing sorts these ids to get creation order, and v7 locality comes from the timestamp.",
+      "time" : 1796409358
+   },
+   "sentence" : "The built-in generator has no counter, so ids made within one millisecond do not sort in the order they were made.",
+   "time" : 1796373288
+}

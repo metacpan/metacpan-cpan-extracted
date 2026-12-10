@@ -1,5 +1,14 @@
 Revision history for PDL-ML-Engine-ONNX
 
+0.016 2026-12-09
+    - Depend on Alien::libonnxruntime (renamed from Alien::ONNXRuntime).
+
+0.015  2026-12-09
+        - Bump PDL prerequisite to >= 2.093, add CLONE_SKIP on XS handle, and add PDL::ML to TEST_REQUIRES.
+        - Implement Wave 1 unified runner contract (engine_name, backend_version, available_devices, integer_type, load, device, inputs, outputs, run, predict).
+        - Implement full OrtRun XS execution with real input/output shape and dtype introspection and Test::PDL::ML compliance test suite (t/02-compliance.t).
+        - Add Apple CoreML Execution Provider support (device => 'coreml'|'metal'|'mps'|'auto') on macOS, verified at 3.06 TFLOP/s sustained on Apple M4.
+
 0.014  2026-12-08
         - Re-release built via ExtUtils::MakeMaker make dist so META.yml and META.json are included for PAUSE indexing.
 

@@ -92,6 +92,7 @@ do_for_pg {
             fields         => ['name', 'id'],         # the handle adds the primary key
             where          => {name => 'Bob'},
             where_builders => $orm->where_builders,
+            arrays_as      => $orm->arrays_as,
             order_by       => 'name',
             limit          => 10,
         );
@@ -111,6 +112,7 @@ do_for_pg {
             $orm->connection->dialect,
             where          => {name => 'Bob'},
             where_builders => $orm->where_builders,
+            arrays_as      => $orm->arrays_as,
         );
 
         same_request(count => 'count');
@@ -133,6 +135,7 @@ do_for_pg {
             {views => sql('views + ?', 1)},
             where          => {id => 7},
             where_builders => $orm->where_builders,
+            arrays_as      => $orm->arrays_as,
         );
 
         same_request(update => 'update');
@@ -150,6 +153,7 @@ do_for_pg {
             $orm->connection->dialect,
             where          => {views => 0},
             where_builders => $orm->where_builders,
+            arrays_as      => $orm->arrays_as,
         );
 
         same_request(delete => 'delete');

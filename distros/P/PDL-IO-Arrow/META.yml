@@ -8,7 +8,7 @@ build_requires:
 configure_requires:
   ExtUtils::CppGuess: '0.26'
   ExtUtils::MakeMaker: '0'
-  PDL: '2.080'
+  PDL: '2.093'
 dynamic_config: 1
 generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
 license: perl
@@ -22,10 +22,10 @@ no_index:
     - inc
 requires:
   Carp: '0'
-  PDL: '2.080'
+  PDL: '2.093'
   perl: '5.010'
 resources:
   bugtracker: https://github.com/PDLPorters/PDL-IO-Arrow/issues
   repository: https://github.com/PDLPorters/PDL-IO-Arrow.git
-version: '0.014'
+version: '0.015'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

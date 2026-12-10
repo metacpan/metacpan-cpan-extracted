@@ -14,6 +14,29 @@ use App::FileSync::Admin;
 use App::FileSync::Client;
 use App::FileSync::Config;
 
+# How many bytes TestSync->bytes makes per map.
+my $PIECE = 65_536;
+
+# TestSync->bytes($length, sub { my ($i) = @_; ... }): $length bytes, the
+# $i'th (counted from 1) being the generator's value for $i, modulo 256.
+# Content for a test must be built this way, never with one
+# C<join '', map { chr ... } 1 .. $length>: that makes a list of $length
+# scalars, about 50 bytes each, and perl keeps the memory to the end of the
+# test.  Big files took the suite past 1 GB, and the OOM killer stopped
+# installs on small machines.  The generator is called in order, so
+# sub { int rand 256 } gives the same bytes as the one-map version.
+sub bytes {
+	my ($class, $length, $byte) = @_;
+
+	my $bytes = '';
+	for (my $from = 1; $from <= $length; $from += $PIECE) {
+		my $to = $from + $PIECE - 1;
+		$to = $length if $to > $length;
+		$bytes .= pack 'C*', map { $byte->($_) % 256 } $from .. $to;
+	}
+	return $bytes;
+}
+
 sub new_env {
 	my ($class, %args) = @_;
 
@@ -34,6 +57,7 @@ sub new_env {
 	$admin->repo_create(
 		name        => 'docs',
 		(defined $args{max_deletes} ? (max_deletes => $args{max_deletes}) : ()),
+		($args{ignore} ? (ignore => $args{ignore}) : ()),
 	);
 
 	my $client_id = $args{client_id} || 'test-1';

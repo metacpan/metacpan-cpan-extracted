@@ -1,0 +1,56 @@
+{{$NEXT}}
+
+    - Add a built-in pure Perl version 7 UUID generator, used when UUID 0.35 or newer is not installed.
+    - Drop the UUID::Tiny requirement. UUID::Tiny, Data::UUID::MT, and Data::UUID are now used only when a backend list names them.
+    - Make uuid2bin() and bin2uuid() available with the Data::UUID::MT backend when UUID::Tiny is not installed.
+    - Fix the documentation of uuid2bin(), bin2uuid(), the backends import argument, and the TEST2_UUID_NO_WARN variable.
+
+0.002011  2026-10-27 17:20:56-07:00 America/Los_Angeles
+
+    - Add [PruneCruft] to dist.ini so build artifacts (blib/,
+      pm_to_blib, MYMETA.*) no longer leak into release tarballs.
+    - Fix crash when UUID is preloaded (#3)
+
+0.002010  2025-03-29 12:18:57-07:00 America/Los_Angeles
+
+    - Remove void use of warnings {}
+
+0.002009  2024-08-13 08:35:13-07:00 America/Los_Angeles
+
+    - Improve warnings
+
+0.002008  2024-06-03 18:37:17-07:00 America/Los_Angeles
+
+    - Add uuid<->bin converters
+
+0.002007  2024-05-31 21:49:10-07:00 America/Los_Angeles
+
+    - Bump minimum version to 5.10
+
+0.002006  2024-05-31 12:11:32-07:00 America/Los_Angeles
+
+    - Documentation fixes
+
+0.002005  2024-05-31 10:06:31-07:00 America/Los_Angeles
+
+    - Add diagnostics test that prints module versions
+
+0.002004  2024-05-30 15:32:33-07:00 America/Los_Angeles
+
+    - Expand for multiple UUID generators
+    - Some warnings about UUID generator quality
+    - Add tests for each backend
+    - Add tests for forking to make sure there are no duplicates on fork
+    - Add Test2::Util::UUID to make logic reusable
+
+0.002003  2024-05-12 11:56:39-07:00 America/Los_Angeles
+
+    - Fix issue where duplicate UUIDs could be generated after forking
+
+0.002002  2024-04-25 12:16:42+01:00 Europe/Lisbon
+
+    - Fix a debian issue (#2)
+
+0.002001  2019-08-16 15:45:11-07:00 America/Los_Angeles
+
+    - Initial Import

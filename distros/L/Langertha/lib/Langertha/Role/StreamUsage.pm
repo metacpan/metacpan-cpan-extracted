@@ -1,6 +1,6 @@
 package Langertha::Role::StreamUsage;
 # ABSTRACT: Role for an engine whose stream request asks for the token usage
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
 
 
@@ -18,7 +18,7 @@ Langertha::Role::StreamUsage - Role for an engine whose stream request asks for 
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

@@ -2,7 +2,7 @@ package DBIx::QuickDB::Driver::MariaDB;
 use strict;
 use warnings;
 
-our $VERSION = '0.000066';
+our $VERSION = '0.000067';
 
 use Carp qw/croak/;
 use Capture::Tiny qw/capture/;
@@ -162,8 +162,7 @@ sub viable {
 
     my @bad;
 
-    push @bad => "Could not load either 'DBD::MariaDB' or 'DBD::mysql', needed for everything"
-        unless $this->dbd_driver;
+    push @bad => $this->_dbd_driver_error($spec) // ();
 
     push @bad => $this->_watcher_unsupported_reason($spec) // ();
 
@@ -274,8 +273,12 @@ See L<DBIx::QuickDB>.
 
 =item dbd_driver => $DRIVER
 
-Should be either L<DBD::mysql> or L<DBD::MariaDB>. If not specified then
-DBD::MariaDB is preferred with a fallback to DBD::MySQL.
+Either L<DBD::MariaDB> or L<DBD::mysql>. When given, only that DBD is used, and
+C<viable()> reports the driver not viable if it cannot be loaded. When not
+given, DBD::MariaDB is used if installed, otherwise DBD::mysql.
+
+Without C<dbd_driver>, C<QDB_MARIADB_DBD> or C<QDB_MYSQLD_DBD> can name a DBD to
+try first. See C<dbd_driver> in L<DBIx::QuickDB::Driver::MySQL>.
 
 =back
 
@@ -350,6 +353,11 @@ config file at all by default.
 
 This is mainly used to allow this dists test suite to pass on systems where
 FIPS is required and enforced.
+
+=head2 QDB_MARIADB_SSL_FIPS
+
+The same as C<QDB_MYSQL_SSL_FIPS>, for MariaDB servers only. When both are set,
+this one is used.
 
 =head1 SOURCE
 

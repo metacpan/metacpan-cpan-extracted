@@ -16,6 +16,56 @@ from the the Encoder and Decoder changelogs:
 * require a version 7 Decoder.                                 *
 ****************************************************************
 
+7.012
+    * Build fixes for NetBSD, Windows and distributions using an installed csnappy
+    * Encoder, Decoder: build with the bundled csnappy when the installed one
+      mishandles truncated input. Thanks to Paul Howarth (GH #364).
+    * Encoder, Decoder, Path: build without compiler warnings under -Wall.
+    * Encoder, Decoder: build again with BSD make, and pass the tests on
+      32-bit Windows perls before 5.22.
+
+7.011
+    * Encoder, Decoder: a bundled open-addressed table replaces the
+      chained pointer table, making encoding and decoding faster, and a
+      reused handle gives back the memory of a large document.
+    * Encoder: encode_sereal no longer leaks the values FREEZE returns.
+    * Decoder: accept class names written as BINARY, STR_UTF8 or COPY with
+      the tracking flag set. Thanks to Steffen Mueller.
+    * Encoder, Decoder: the functional interfaces run in their own scope
+      and no longer leave the handle marked in use. Thanks to James Rouzier.
+    * Decoder: the two checksum ops keep their own names in MSVC Release
+      builds.
+    * On Windows, scale the default recursion limits to the stack left
+      at each call, so deep data no longer crashes a stock perl.exe.
+    * Copyright notices name Yves Orton alongside Steffen Mueller, with the
+      years each has worked on Sereal.
+    * Decoder: reject Snappy bodies that end inside a copy offset.
+    * The Decoder rejects a COPY of anything but a string, closing a way
+      for small documents to decode into enormous structures.
+    * Accept either separator in checksum policy names. Speed up reference-
+      free decoding, decoding hashes, and encoding sorted hashes (PR #357).
+    * Coordinate this Perl release with protocol v7 support in Go and Java.
+      The specification now identifies itself as 7.00 and clarifies the
+      checksum options for each implementation.
+    * Fix bundled Snappy compression in MSVC builds, which corrupted long
+      repeated strings, and a bundled Snappy signed/unsigned length
+      comparison. Fix Zstd archiver selection for cross-compilation.
+    * Fix nested ancillary builds and finalization of partially decoded
+      objects used by Sereal::Path::Iterator.
+    * Add ancillary source, distribution and core-corpus CI checks.
+    * Reuse Test::More and Test2 in the shared test suite instead of
+      requiring additional test-helper distributions.
+    * Build and test inside a Perl core tree, using the bundled compression
+      libraries without probing for system copies.
+    * Build the bundled Zstd with nmake and Microsoft's C compiler.
+    * Fix a false binary128 underflow test failure with MSVC.
+    * Skip the build tools test when no C compiler is on PATH.
+
+7.010
+    * Not released. The version was skipped because the trailing zero
+      is dropped wherever it is used as a number, so 7.010 would show as
+      7.01.
+
 7.009
     * Fix Encoder builds on threaded Perl 5.14 and 5.16.
     * Fix Decoder test portability on older and extended-precision

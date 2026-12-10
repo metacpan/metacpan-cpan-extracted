@@ -90,7 +90,7 @@ static void S_register_xs_parse_sublike(pTHX_ const char *kw, const struct XSPar
   if(!register_xs_parse_sublike_func)
     croak("Must call boot_xs_parse_sublike() first");
 
-  return (*register_xs_parse_sublike_func)(aTHX_ kw, hooks, hookdata);
+  (*register_xs_parse_sublike_func)(aTHX_ kw, hooks, hookdata);
 }
 
 static int (*parseany_xs_parse_sublike_func)(pTHX_ const struct XSParseSublikeHooks *hooks, void *hookdata, OP **op_ptr);

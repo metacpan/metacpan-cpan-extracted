@@ -198,6 +198,11 @@ my $prompt = Developer::Dashboard::Prompt->new(
     indicators => $indicators,
     paths      => $paths,
 );
+# The terminal prompt names its platform so the prompt can apply the
+# platform's own rules (on macOS, a macmenu-true collector is moved to
+# the menu bar and leaves this line). Other Prompt consumers name no
+# platform and render every collector as before.
+my $platform = $^O eq 'darwin' ? 'macos' : $^O eq 'MSWin32' ? 'windows' : $^O;
 
 my $collector_jobs = $config->collectors;
 $indicators->sync_collectors($collector_jobs)
@@ -209,9 +214,10 @@ if ( $mode eq 'tmux-status' || $mode eq 'tmux-status-top' || $mode eq 'tmux-stat
     my $line = $mode eq 'tmux-status-bottom' ? 'bottom' : 'top';
     $line = '' if $mode eq 'tmux-status';
     print $prompt->render_tmux_status(
-        color   => $color,
-        max_age => $max_age,
-        width   => $width,
+        color    => $color,
+        max_age  => $max_age,
+        width    => $width,
+        platform => $platform,
         ( $line ne '' ? ( line => $line ) : () ),
     );
 }
@@ -223,6 +229,7 @@ else {
         color         => $color,
         max_age       => $max_age,
         no_indicators => $no_indicators,
+        platform      => $platform,
     );
 }
 

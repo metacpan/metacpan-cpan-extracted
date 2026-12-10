@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::RowClasses;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 =pod
 
@@ -329,7 +329,7 @@ C<set_row_data()>:
 
     package main;
 
-    my $bare = $app->handle('users')->row_class('My::Bare')->first;
+    my $bare = $app->handle('users')->row_class('My::Bare')->one;
     my $data = $bare->row_data;    # field(), update(), and the rest are yours to add
 
 B<NOTES:>

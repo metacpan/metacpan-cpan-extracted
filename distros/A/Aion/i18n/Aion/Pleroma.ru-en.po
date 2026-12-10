@@ -10,16 +10,16 @@ msgstr "An eon is created when requesting from a container via the `get` or `res
 msgid "Контейнер можно получить с помощью `Aion->pleroma`."
 msgstr "The container can be obtained using `Aion->pleroma`."
 
-msgid "Конфигурацию для создания эонов получает из конфига `PLEROMA` и файла аннотаций (создаётся пакетом `Aion::Annotation`). Файл аннотаций можно заменить через конфиг `INI`."
-msgstr "The configuration for creating eons is obtained from the `PLEROMA` config and the annotation file (created by the `Aion::Annotation` package). The annotation file can be replaced via the `INI` config."
+msgid "Конфигурацию для создания эонов получает из конфига `PLEROMA` и файла аннотаций (см. `Aion::Annotation`).\n"
+"# CONFIG"
+msgstr "The configuration for creating eons is obtained from the `PLEROMA` config and the annotation file (see `Aion::Annotation`).\n"
+"#CONFIG"
 
 msgid "Настройки модуля, которые можно установить в `.env`:"
 msgstr "Module settings that can be set in `.env`:"
 
-msgid "* AION_PLEROMA_INI – файл аннотаций. По умолчанию `etc/annotation/eon.ann`.\n"
-"* AION_PLEROMA_AUTOWARE – подгружать модули автоматически, даже если они не прописаны в конфигурации. По умолчанию `1`."
-msgstr "* AION_PLEROMA_INI – annotation file. Defaults to `etc/annotation/eon.ann`.\n"
-"* AION_PLEROMA_AUTOWARE – load modules automatically, even if they are not specified in the configuration. Default is `1`."
+msgid "* AION_PLEROMA_AUTOWARE – подгружать модули автоматически, даже если они не прописаны в конфигурации. По умолчанию `1`."
+msgstr "* AION_PLEROMA_AUTOWARE – load modules automatically, even if they are not specified in the configuration. Default is `1`."
 
 msgid "В `etc/*.yml` можно добавить ключ `aion.eon` с описанием дополнительных эонов. Это позволяет собирать эоны декларативно: задавать аргументы конструктора (именованные или упорядоченные), вызывать методы после создания и передавать ссылки на другие эоны через `@`."
 msgstr "You can add the `aion.eon` key to `etc/*.yml` with a description of additional eons. This allows you to assemble eons declaratively: specify constructor arguments (named or ordered), call methods after creation, and pass references to other eons via `@`."
@@ -48,8 +48,8 @@ msgstr "Let's read the configuration from `etc/aion/include.yml` and pass it to 
 msgid "## Круговая зависимость"
 msgstr "## Circular dependency"
 
-msgid "Если эоны ссылаются друг на друга, то контейнер не сможет их породить. Цикл вычисляется уже при добавлении эона (`autoware`) — на этапе сборки конфигурации — и выбрасывается исключение с цепочкой ссылок."
-msgstr "If eons refer to each other, then the container will not be able to spawn them. The cycle is calculated already when adding an eon (`autoware`) - at the stage of assembling the configuration - and an exception with a chain of references is thrown."
+msgid "Если эоны ссылаются друг на друга, то контейнер не сможет их породить."
+msgstr "If eons refer to each other, then the container will not be able to spawn them."
 
 msgid "Каждый эон в `aion.eon` описывается строкой или хешем."
 msgstr "Each eon in `aion.eon` is described by a string or hash."
@@ -77,9 +77,6 @@ msgstr ""
 
 msgid "Значение аргумента (или элемента вызова), начинающееся с `@`, воспринимается как ссылка на другой эон: `@ключ` заменяется порождённым эоном из контейнера."
 msgstr "An argument (or call element) value starting with `@` is treated as a reference to another eon: `@key` is replaced by the child eon from the container."
-
-msgid "Файл с аннотациями."
-msgstr "Annotation file."
 
 msgid "Конфигурация: ключ => 'класс#метод_класса'."
 msgstr "Configuration: key => 'class#class_method'."

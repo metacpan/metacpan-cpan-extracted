@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::UUID;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 use Carp qw/croak/;
 use UUID();
@@ -22,7 +22,8 @@ DBIx::QuickORM::Type::UUID - UUIDs stored as text or as 16 bytes.
 
 A field type whose inflated form is the 36-character UUID string. A binary
 field stores the 16 bytes. Any other field, including a native C<uuid> one,
-stores the string. The type can also generate version 7 UUIDs for primary keys.
+stores the string. The type can also generate version 7 UUIDs for primary
+keys.
 
 =head1 SYNOPSIS
 
@@ -52,6 +53,10 @@ If an insert leaves out a primary key of this type, the key gets a new version 7
 =item 2.
 
 The field's C<generate> hint changes that (see L<DBIx::QuickORM::Manual::Keys/"GENERATED KEYS">).
+
+=item 3.
+
+Any field that is not binary, including a native C<uuid> one, gets the string in lower case, from C<text_form()>.
 
 =back
 
@@ -337,8 +342,8 @@ sub inflate_is_identity { ($_[1]->{affinity} // '') ne 'binary' ? 1 : 0 }
 
 =item $raw = $type->deflate($uuid, \%field, $conn)
 
-For a binary field, returns the 16 bytes. For any other field, returns the
-value as given.
+For a binary field, returns the 16 bytes. For any other field, returns what
+C<text_form()> returns for the value, the UUID in lower case.
 
 B<Arguments:>
 
@@ -361,8 +366,8 @@ $conn - Optional: Not used.
     my $type = 'DBIx::QuickORM::Type::UUID';
     my $uuid = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
 
-    my $bytes = $type->deflate($uuid, {affinity => 'binary'});    # 16 bytes
-    my $text  = $type->deflate($uuid, {affinity => 'string'});    # $uuid as given
+    my $bytes = $type->deflate($uuid,    {affinity => 'binary'});    # 16 bytes
+    my $text  = $type->deflate(uc $uuid, {affinity => 'string'});    # $uuid, in lower case
 
 B<NOTES:>
 
@@ -376,6 +381,10 @@ Croaks if given a reference.
 
 For a binary field, croaks if given anything but a UUID string.
 
+=item 3.
+
+If the field has a C<format> hint, the hint rewrites what C<text_form()> returned.
+
 =back
 
 =back
@@ -388,7 +397,7 @@ sub deflate {
 
     my $binary = ($field->{affinity} // '') eq 'binary';
     croak "'$value' is not a UUID" . $class->_for_field($field) if ref($value) || ($binary && $value !~ $UUID);
-    return $value unless $binary;
+    return $class->text_form($value) unless $binary;
 
     my $bin;
     UUID::parse($value, $bin);
@@ -477,6 +486,124 @@ sub canonical_key_value {
     return lc($value)                                      if $len == 36;
     return $class->inflate($value, {affinity => 'binary'}) if $len == 16;
     return $value;
+}
+
+=pod
+
+=over 4
+
+=item $text = $type->text_form($uuid)
+
+Returns the text a non-binary field stores for a UUID string, the string in
+lower case. C<deflate()> calls it for every text UUID it sends, in writes and
+in query values.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$uuid - Required: A UUID string in any case.
+
+=back
+
+    my $text = DBIx::QuickORM::Type::UUID->text_form('0190A6E8-1D2C-7C3B-9F00-123456789ABC');
+    # '0190a6e8-1d2c-7c3b-9f00-123456789abc'
+
+A subclass that stores upper case overrides it:
+
+    package My::Type::UpperUUID;
+    use parent 'DBIx::QuickORM::Type::UUID';
+    sub text_form { uc $_[1] }
+
+    package main;
+
+    my $orm = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        types       => {users => {uuid => '+My::Type::UpperUUID'}},
+    );
+
+A C<format> hint does the same for one field without a subclass, since it
+rewrites what C<text_form()> returned:
+
+    my $orm = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        types       => {
+            users => {
+                uuid => {
+                    class  => 'UUID',
+                    format => sub { uc $_[0] },
+                },
+            },
+        },
+    );
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The row cache files keys in lower case whatever C<text_form()> returns, so rows match in any case.
+
+=back
+
+=back
+
+=cut
+
+sub text_form { lc $_[1] }
+
+=pod
+
+=over 4
+
+=item $bool = $type->validate_raw($raw, field => \%field, connection => $conn)
+
+Returns true if C<$raw> fits the field. For a binary field that is 16 bytes.
+For any other field it is a UUID string as C<deflate()> writes it, through
+C<text_form()> and the field's C<format> hint.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$raw - Required: The value to check.
+
+=back
+
+=over 4
+
+=item * field => \%field - Required: The field's record. Only C<affinity> and C<format> are used.
+
+=item * connection => $conn - Optional: Not used.
+
+=back
+
+    my $type = 'DBIx::QuickORM::Type::UUID';
+    my $uuid = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
+
+    my $yes = $type->validate_raw($uuid,    field => {affinity => 'string'});    # 1
+    my $no  = $type->validate_raw(uc $uuid, field => {affinity => 'string'});    # 0, not lower case
+    my $bin = $type->validate_raw($uuid,    field => {affinity => 'binary'});    # 0, not 16 bytes
+
+=back
+
+=cut
+
+sub validate_raw {
+    my $class = shift;
+    my ($raw, %params) = @_;
+    my $field = $params{field};
+    return 0                          if ref $raw;
+    return length($raw) == 16 ? 1 : 0 if ($field->{affinity} // '') eq 'binary';
+    return 0 unless $raw =~ $UUID;
+    my $want = $class->text_form($raw);
+    $want = $field->{format}->($want) if $field->{format};
+    return $raw eq $want ? 1 : 0;
 }
 
 1;

@@ -55,6 +55,7 @@
 			<li><a href="#snapshots">Replica snapshots</a></li>
 			<li><a href="#layout">On-disk layout</a></li>
 			<li><a href="#locking">Locking and concurrency</a></li>
+			<li><a href="#interrupted">Interrupted syncs</a></li>
 			<li><a href="#security">Security model</a></li>
 		</ul>
 	</div>
@@ -134,8 +135,11 @@
 	file; larger remainders fall back to whole-file transfer.</p>
 
 	<p>Writing is atomic between processes: every file is written to a temporary
-	name and renamed into place. Nothing is <code>fsync</code>ed, so a rename
-	survives a crash as a name but not necessarily as durable data.</p>
+	name, flushed to the disk (<code>fsync</code>) and renamed into place; the
+	directories a session changed are flushed before it ends. The master index
+	and each client's base are written the same way, and only after every file
+	they describe, so after a power cut they never claim a file the disk does
+	not hold.</p>
 
 	<h2 id="conflicts">Conflicts</h2>
 
@@ -241,6 +245,31 @@ filesync restore notes/a.txt --to /tmp/recovered</code></pre>
 	all. Keep the server root and the client's <code>~/.filesync</code> on local
 	disks.</p>
 
+	<h2 id="interrupted">Interrupted syncs</h2>
+
+	<p>A sync can be stopped at any point &mdash; a reboot, a power cut, the OOM
+	killer, a dropped ssh connection &mdash; without losing a file, and the next
+	run from cron completes it. Nothing needs repairing by hand:</p>
+
+	<ul>
+		<li>each file is written to a temporary name, flushed and renamed into
+		place, so a path holds its old or its new version, never part of one;</li>
+		<li>the client's base and cache are written only at the end of a session,
+		after the files they describe are on the disk, so the next session plans
+		from the last agreed state and finds the paths already synced unchanged;</li>
+		<li>deletions and conflict losers are moved aside, never unlinked;</li>
+		<li>the locks are <code>flock</code> locks, which end with the process;</li>
+		<li>a temporary file left behind is never synced, and is removed by the
+		first session more than an hour later.</li>
+	</ul>
+
+	<p>The next run may warn that a path was changed on one side and deleted on
+	the other: a conflict was cut off after one side had moved its version aside,
+	and both versions are kept. If another client changed a file in between, a
+	path the interrupted run had already synced comes back as a conflict, with a
+	copy that duplicates an earlier version. Every crash point of a sync is
+	tested this way in <code>t/reboot.t</code>.</p>
+
 	<h2 id="security">Security model</h2>
 
 	<ul>
@@ -270,7 +299,7 @@ filesync restore notes/a.txt --to /tmp/recovered</code></pre>
 
 <footer class="site-footer">
 	<div class="wrap">
-		<p>App::FileSync 0.003.1 &middot; Copyright 2026 Nigel Horne &middot; GPL-2.0</p>
+		<p>App::FileSync 0.004.1 &middot; Copyright 2026 Nigel Horne &middot; GPL-2.0</p>
 		<p><a href="https://metacpan.org/dist/App-FileSync">CPAN</a> &middot;
 		<a href="https://github.com/nigelhorne/App-FileSync">GitHub</a> &middot;
 		<a href="https://github.com/nigelhorne/App-FileSync/issues">Issues</a> &middot;

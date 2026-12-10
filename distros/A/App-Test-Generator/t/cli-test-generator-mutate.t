@@ -147,7 +147,7 @@ PM
 	# Top-level test: trivially passes for every mutant — never kills anything.
 	{
 		open my $fh, '>', File::Spec->catfile($rt, 'dummy.t') or die $!;
-		print $fh "use Test::More; ok(1, 'loaded'); done_testing;\n";
+		print $fh "use Test::Most; ok(1, 'loaded'); done_testing;\n";
 	}
 
 	# Subdirectory test: verifies the exact boundary value.
@@ -157,7 +157,7 @@ PM
 	{
 		open my $fh, '>', File::Spec->catfile($rsub, 'boundary.t') or die $!;
 		print $fh <<'SUBT';
-use Test::More;
+use Test::Most;
 require Bar;
 is(Bar::check(10), 0, 'check(10) must return 0 — 10 is not strictly > 10');
 is(Bar::check(11), 1, 'check(11) must return 1 — 11 is > 10');
@@ -220,7 +220,7 @@ PM
 
 	{
 		open my $fh, '>', File::Spec->catfile($rt, 'dummy.t') or die $!;
-		print $fh "use Test::More; ok(1, 'loaded'); done_testing;\n";
+		print $fh "use Test::Most; ok(1, 'loaded'); done_testing;\n";
 	}
 
 	my ($stdout, $stderr);
@@ -290,7 +290,7 @@ PM
 	{
 		open my $fh, '>', File::Spec->catfile($rt, 'boundary.t') or die $!;
 		print $fh <<'T';
-use Test::More;
+use Test::Most;
 require Bar;
 is(Bar::check(10), 0, 'check(10) is 0');
 is(Bar::check(11), 1, 'check(11) is 1');
@@ -351,7 +351,7 @@ PM
 
 	{
 		open my $fh, '>', File::Spec->catfile($rt, 'dummy.t') or die $!;
-		print $fh "use Test::More; ok(1, 'loaded'); done_testing;\n";
+		print $fh "use Test::Most; ok(1, 'loaded'); done_testing;\n";
 	}
 
 	my $json = File::Spec->catfile($rdir, 'mutation.json');
@@ -408,7 +408,7 @@ PM
 	};
 
 	$write->('lib/Old.pm', "package Old;\nsub old { return \$_[0] > 1 ? 1 : 0; }\n1;\n");
-	$write->('t/dummy.t', "use Test::More; ok(1, 'loaded'); done_testing;\n");
+	$write->('t/dummy.t', "use Test::Most; ok(1, 'loaded'); done_testing;\n");
 	git_in($rdir, 'init', '-q')                      and die 'git init failed';
 	git_in($rdir, 'config', 'user.email', 'a@b.com') and die 'git config failed';
 	git_in($rdir, 'config', 'user.name', 'test')     and die 'git config failed';
@@ -454,5 +454,63 @@ PM
 }
 
 } # end SKIP: EXTENDED_TESTING
+
+# A mutant that makes the tests hang is stopped by --timeout, the original
+# file is restored, and the mutant counts as killed and timed out.  It runs
+# without EXTENDED_TESTING so that the Windows CI jobs exercise the Win32
+# branch of run_with_timeout (system(1, ...) and kill(-9, ...)).
+# Inverting the condition sends spin(5) into an endless loop.
+
+{
+	my $rdir = tempdir(CLEANUP => 1);
+	my $rlib = File::Spec->catdir($rdir, 'lib');
+	my $rt   = File::Spec->catdir($rdir, 't');
+
+	for my $d (
+		File::Spec->catdir($rdir, 'blib'),
+		File::Spec->catdir($rdir, 'blib', 'lib'),
+		File::Spec->catdir($rdir, 'blib', 'arch'),
+		$rlib, $rt,
+	) {
+		mkdir $d or die "mkdir $d: $!";
+	}
+
+	my $source = "package Spin;\nsub spin { my (\$x) = \@_; if(\$x > 10) { 1 while 1; } return 0; }\n1;\n";
+	my $pm = File::Spec->catfile($rlib, 'Spin.pm');
+	{ open my $fh, '>', $pm or die $!; print $fh $source; }
+	{
+		open my $fh, '>', File::Spec->catfile($rt, 'spin.t') or die $!;
+		print $fh "use Test::Most; require Spin; is(Spin::spin(5), 0); done_testing;\n";
+	}
+
+	my $json = File::Spec->catfile($rdir, 'mutation.json');
+	my ($stdout, $stderr);
+	chdir $rdir or die "chdir $rdir: $!";
+	run3(
+		[
+			$^X, '-I', File::Spec->catdir($orig_cwd, 'lib'),
+			$script,
+			'--file',    File::Spec->catfile('lib', 'Spin.pm'),
+			'--lib',     'lib',
+			'--tests',   't',
+			'--timeout', 2,
+			'--json',    $json,
+		],
+		\undef, \$stdout, \$stderr,
+	);
+	chdir $orig_cwd or die "chdir $orig_cwd: $!";
+
+	my ($count) = $stdout =~ /^Timed out: (\d+)$/m;
+	ok($count, 'a mutant that hangs the tests is stopped by --timeout')
+		or diag("stdout:\n$stdout\nstderr:\n$stderr");
+
+	my $report = do { open my $fh, '<', $json or die "Cannot read $json: $!"; local $/; JSON::MaybeXS::decode_json(<$fh>) };
+	is(scalar(grep { $_->{timed_out} } @{$report->{killed} || []}), $count,
+		'and counts as killed, marked timed_out in the JSON report');
+
+	my $now = do { open my $fh, '<', $pm or die $!; local $/; <$fh> };
+	is($now, $source, 'and the original file is restored');
+}
+
 
 done_testing();

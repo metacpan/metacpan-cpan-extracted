@@ -1,0 +1,60 @@
+{
+   "abstract" : "LiteRT (TensorFlow Lite) and Coral Edge TPU inference engine for PDL ndarrays",
+   "author" : [
+      "C.J. Collier <cjac@google.com>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "PDL-ML-Engine-LiteRT",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "Alien::LiteRT" : "0.011",
+            "ExtUtils::CppGuess" : "0.26",
+            "PDL" : "2.093"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "PDL" : "2.093"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "PDL::ML" : "0.002",
+            "Test::More" : "0.88"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/PDLPorters/PDL-ML-Engine-LiteRT/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/PDLPorters/PDL-ML-Engine-LiteRT.git",
+         "web" : "https://github.com/PDLPorters/PDL-ML-Engine-LiteRT"
+      }
+   },
+   "version" : "0.014",
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

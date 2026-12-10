@@ -33,23 +33,24 @@
       },
       "runtime" : {
          "requires" : {
-            "Sereal::Decoder" : "7.009",
+            "Sereal::Decoder" : "7.012",
             "XSLoader" : "0",
             "perl" : "5.014"
          }
       },
       "test" : {
+         "recommends" : {
+            "Test::Deep" : "0.110"
+         },
          "requires" : {
             "Data::Dumper" : "0",
             "File::Spec" : "0",
             "Hash::Util" : "0",
             "Scalar::Util" : "0",
-            "Sereal::Decoder" : "7.009",
-            "Test::Deep" : "0",
-            "Test::Differences" : "0",
-            "Test::LongString" : "0",
-            "Test::More" : "0.88",
-            "Test::Warn" : "0"
+            "Sereal::Decoder" : "7.012",
+            "Test2::Compare" : "0",
+            "Test2::Tools::Warnings" : "0",
+            "Test::More" : "0.88"
          }
       }
    },
@@ -63,6 +64,6 @@
          "url" : "git://github.com/Sereal/Sereal.git"
       }
    },
-   "version" : "7.009",
+   "version" : "7.012",
    "x_serialization_backend" : "JSON::PP version 4.07"
 }

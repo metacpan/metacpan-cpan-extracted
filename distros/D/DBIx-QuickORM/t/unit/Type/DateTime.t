@@ -89,7 +89,7 @@ subtest canonical_key_value => sub {
     is($key->('2024-02-04 03:35:06.12+05:30',                                                                                     \%TZ), '2024-02-03T22:05:06.120000000Z', "from text in another offset too");
     is($key->('2024-02-03 22:05:06.120000000+0000',                                                                               \%TZ), '2024-02-03T22:05:06.120000000Z', "and from what deflate gives");
     is($key->(DateTime->new(year => 2024, month => 2, day => 4, hour => 3, minute => 35, second => 6, nanosecond => 120_000_000), \%TZ), '2024-02-03T22:05:06.120000000Z', "A floating DateTime is in the ORM's zone");
-    is($key->('2024-02-04 03:35:06.12',                                                                                          \%TZ), '2024-02-03T22:05:06.120000000Z', "and so is text without an offset");
+    is($key->('2024-02-04 03:35:06.12',                                                                                           \%TZ), '2024-02-03T22:05:06.120000000Z', "and so is text without an offset");
 
     is($key->($utc,                                               \%TS), '2024-02-03T22:05:06.120000000', "A timestamp is its own wall clock, whatever its zone, as deflate writes it");
     is($key->('2024-02-03 22:05:06.12',                           \%TS), '2024-02-03T22:05:06.120000000', "as text");
@@ -221,6 +221,17 @@ subtest db_type_for => sub {
         $_ => do { require "DBIx/QuickORM/Dialect/$_.pm"; "DBIx::QuickORM::Dialect::$_"->new(server_version => $_ eq 'MariaDB' ? 10_007_000 : $_ eq 'PostgreSQL' ? 170000 : 1) }
     } qw/PostgreSQL MySQL MariaDB SQLite DuckDB/;
     is({map { $_ => $T->db_type_for($d{$_}) } keys %d}, {PostgreSQL => 'timestamptz', MySQL => 'datetime(6)', MariaDB => 'datetime(6)', SQLite => 'datetime', DuckDB => 'timestamptz'}, "The column type for each backend");
+};
+
+# Test origin: AI
+subtest validate_raw => sub {
+    my $conn = conn()->connection;
+    my $dt   = DateTime->new(year => 2024, month => 2, day => 3, hour => 22, time_zone => 'UTC');
+    for my $field (\%DATE, \%TS, \%TZ) {
+        ok($T->validate_raw($T->deflate($dt, $field, $conn), field => $field, connection => $conn), "What deflate() writes for a $field->{type} fits");
+    }
+    ok(!$T->validate_raw('June 1st', field => \%TS, connection => $conn), "Other text does not");
+    ok(!$T->validate_raw($dt,        field => \%TS, connection => $conn), "nor does a reference");
 };
 
 done_testing;

@@ -17,6 +17,7 @@ t/Test/Utils.pm
 t/Test/ConfigureGrepmail.pm
 
 # Tests
+t/anonymize_mailbox.t
 t/append_header.t
 t/auto_search.t
 t/body.t
@@ -27,6 +28,7 @@ t/count.t
 t/date_manip.t
 t/date.t
 t/date_span.t
+t/debug_information.t
 t/header.t
 t/help.t
 t/ignore_signatures.t
@@ -34,6 +36,7 @@ t/invalid_date.t
 t/invalid_mailbox.t
 t/line_number.t
 t/list.t
+t/maildir.t
 t/match_compressed.t
 t/match_headers.t
 t/match_words.t
@@ -47,7 +50,9 @@ t/pipe_uncompressed.t
 t/received_date.t
 t/recursive.t
 t/size.t
+t/sort_by_date.t
 t/status.t
+t/tar_archive.t
 t/unique.t
 t/speed.pl
 t/no_patterns
@@ -103,6 +108,22 @@ t/results/ignore_signatures_dos
 t/results/invalid_date_1
 t/results/list_handy
 t/results/list_handy_dos
+t/results/maildir_answered
+t/results/maildir_date_order
+t/results/maildir_delivery_order
+t/results/maildir_flagged
+t/results/maildir_from_quoting
+t/results/maildir_line_numbers
+t/results/maildir_list
+t/results/maildir_recursive_count
+t/results/sort_by_date_headers
+t/results/sort_by_date_headers_stdin
+t/results/sort_by_date_line_numbers
+t/results/tar_maildir_count
+t/results/tar_maildir_line_numbers
+t/results/tar_unsafe
+t/results/tar_unsafe_count
+t/results/tar_unsafe_windows
 t/results/match_word_let
 t/results/mime_attachments
 t/results/no_data
@@ -129,6 +150,9 @@ t/results/unique_all_2
 t/results/unique_body
 t/results/unique_body_imagecraft
 t/results/unique_handy
+t/results/e_with_f
+t/results/word_handy
+t/results/y_with_b
 
 # Author tests
 xt/author/changes.t
@@ -136,5 +160,46 @@ xt/author/critic.t
 xt/author/pod.t
 t/results/count_handy_maildir
 t/results/list_maildir_directory
+t/grepmail_options.t
+t/results/a_invalid_module
+t/results/a_without_e
+t/results/n_zero
+t/results/n_with_r
+t/results/newest_3_headers
+t/mailboxes/mailarc-encoded.txt
+t/transfer_encodings.t
+t/results/decoded_qp
+t/results/decoded_base64
+t/results/decoded_multipart
+t/results/decoded_not_pineapple
+t/charsets.t
+t/mailboxes/mailarc-charsets.txt
+t/charset_patterns/cafe_latin1
+t/charset_patterns/cafe_utf8
+t/charset_patterns/euro
+t/charset_patterns/gruesse
+t/charset_patterns/kaigi
+t/charset_patterns/naive
+t/charset_patterns/nihon
+t/charset_patterns/privet_upper
+t/charset_patterns/resume
+t/results/charset_anna
+t/results/charset_ben
+t/results/charset_chie
+t/results/charset_dirk
+t/results/charset_eve
+t/results/charset_fyodor
+t/results/charset_gus
+t/readable_text.t
+t/mailboxes/mailarc-readable.txt
+t/charset_patterns/cafe_nfd
+t/charset_patterns/naive_nbsp
+t/charset_patterns/resume_pdf
+t/charset_patterns/euro5
+t/results/readable_hana
+t/results/readable_ivan
+t/results/readable_hana_jun
+t/results/readable_kim
+t/results/readable_lee_unique
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

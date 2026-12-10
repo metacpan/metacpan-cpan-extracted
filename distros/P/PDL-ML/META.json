@@ -1,0 +1,74 @@
+{
+   "abstract" : "Unified machine learning inference facade for PDL",
+   "author" : [
+      "C.J. Collier <cjac@google.com>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "PDL-ML",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "6.52",
+            "PDL" : "2.093"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Carp" : "0",
+            "Exporter" : "0",
+            "PDL" : "2.093",
+            "Scalar::Util" : "0",
+            "perl" : "5.010"
+         },
+         "suggests" : {
+            "PDL::IO::Safetensors" : "0.013",
+            "PDL::ML::Engine::LibTorch" : "0.013",
+            "PDL::ML::Engine::LiteRT" : "0.013",
+            "PDL::ML::Engine::ONNX" : "0.014",
+            "PDL::ML::Engine::TensorRT" : "0.013",
+            "PDL::ML::Hub" : "0.013",
+            "PDL::ML::Token::SentencePiece" : "0.013",
+            "PDL::ML::Token::Tokenisers" : "0.013"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "File::Temp" : "0",
+            "Test::More" : "0.88",
+            "Test::PDL" : "0"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/PDLPorters/PDL-ML/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/PDLPorters/PDL-ML.git",
+         "web" : "https://github.com/PDLPorters/PDL-ML"
+      }
+   },
+   "version" : "0.002",
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

@@ -6,8 +6,10 @@ use warnings;
 
 use Test2::Bundle::More;
 use JSON::MaybeXS;
-use HTTP::Response;
 use Path::Tiny qw( path );
+
+use lib path(__FILE__)->parent->child('lib')->stringify;
+use Test::FixtureHTTP qw( fixture_http );
 
 use Langertha::Engine::AKI;
 use Langertha::Engine::Remote;
@@ -28,21 +30,7 @@ use Langertha::Engine::AKIAnthropic;
 # Three engines share this file on purpose: the same provider answers on three
 # wires, and the value of the captures is the comparison between them.
 
-my $data_dir = path(__FILE__)->parent->child('data');
 my $json     = JSON::MaybeXS->new->canonical(1)->utf8(1);
-
-# Builds the HTTP::Response chat_response sees: body bytes verbatim from the
-# capture, headers from the sibling <name>.headers.json (also captured, so the
-# rate-limit path is fed real server headers instead of hand-written ones).
-sub fixture_http {
-  my ( $name ) = @_;
-  my $body    = $data_dir->child("$name.json")->slurp_raw;
-  my $headers = $json->decode( $data_dir->child("$name.headers.json")->slurp_raw );
-  my $http    = HTTP::Response->new(200, 'OK');
-  $http->header( $_ => $headers->{$_} ) for sort keys %$headers;
-  $http->content($body);
-  return $http;
-}
 
 # --- 1. AKIOpenAI plain chat -> Role::OpenAICompatible::chat_response ---
 # The path ~25 engines share, and until this capture it had no real fixture at

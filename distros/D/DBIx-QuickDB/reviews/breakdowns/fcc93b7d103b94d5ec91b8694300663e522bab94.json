@@ -1,0 +1,62 @@
+[
+   {
+      "first_line" : "## MANDATORY: read the universal agent rules first",
+      "lines" : [
+         [
+            3,
+            22
+         ]
+      ],
+      "name" : "MANDATORY: read the universal agent rules first"
+   },
+   {
+      "first_line" : "## What this project is",
+      "lines" : [
+         [
+            24,
+            37
+         ]
+      ],
+      "name" : "What this project is"
+   },
+   {
+      "first_line" : "## Canonical sources of truth",
+      "lines" : [
+         [
+            39,
+            48
+         ]
+      ],
+      "name" : "Canonical sources of truth"
+   },
+   {
+      "first_line" : "## Testing",
+      "lines" : [
+         [
+            50,
+            162
+         ]
+      ],
+      "name" : "Testing"
+   },
+   {
+      "first_line" : "## Editing the per-install test machinery",
+      "lines" : [
+         [
+            164,
+            174
+         ]
+      ],
+      "name" : "Editing the per-install test machinery"
+   },
+   {
+      "first_line" : "## Architecture quick-reference",
+      "lines" : [
+         [
+            176,
+            191
+         ]
+      ],
+      "name" : "Architecture quick-reference"
+   }
+]

@@ -1,8 +1,9 @@
 package Langertha::HTTP::ConnectCheck;
 # ABSTRACT: Check that the modules Net::Async::HTTP loads at connect time load
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use strict;
 use warnings;
+use Module::Runtime qw( require_module );
 use URI;
 
 
@@ -26,9 +27,8 @@ sub connect_error {
     : $scheme.' URL';
   for my $need ( \@CONNECTOR, $ssl ? \@SSL : () ) {
     my ( $module, $min_version, $why ) = @{$need};
-    ( my $file = "$module.pm" ) =~ s{::}{/}g;
     local $@;
-    next if eval { require $file; $module->VERSION($min_version) if defined $min_version; 1 };
+    next if eval { require_module($module); $module->VERSION($min_version) if defined $min_version; 1 };
     my ($reason) = split /\n/, $@;
     return "cannot connect to $target: $module failed to load ($reason); $why";
   }
@@ -49,7 +49,7 @@ Langertha::HTTP::ConnectCheck - Check that the modules Net::Async::HTTP loads at
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -73,7 +73,7 @@ every later request to that host waits forever, even once the module loads
 (C<max_connections_per_host> is one by default). Core asks this module before
 it hands a request to a L<Net::Async::HTTP> client
 (L<Langertha::Role::AsyncHTTP>, L<Langertha::Content::Image>), so a broken
-install is an error that names the module instead of a hang (karr k353).
+install is an error that names the module instead of a hang.
 
 =head2 connect_error
 

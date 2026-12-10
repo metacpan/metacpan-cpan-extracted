@@ -5,14 +5,16 @@ use strict;
 use warnings;
 
 use Test2::Bundle::More;
-use JSON::MaybeXS;
 use HTTP::Response;
 use Path::Tiny qw( path );
 
 use lib 't/lib';
+use Test::FixtureHTTP qw( fixture_http );
 use Test::LocalHTTPDaemon;
 
 use Langertha::Engine::Whisper;
+
+my $data_dir = path(__FILE__)->parent->child('data');
 
 # karr k288. The transcription endpoints (OpenAI, Groq, speaches) take
 # response_format json | verbose_json | text | srt | vtt, and the POD
@@ -41,19 +43,6 @@ use Langertha::Engine::Whisper;
 # speaches_transcription_error_no_model is the 422 body for a request without
 # a model field (Engine::Whisper's default), verbose_json_words the answer to
 # timestamp_granularities[] = word, segment.
-
-my $data_dir = path(__FILE__)->parent->child('data');
-my $json     = JSON::MaybeXS->new->canonical(1)->utf8(1);
-
-sub fixture_http {
-  my ( $name, $ext, $code, $message ) = @_;
-  my $body    = $data_dir->child("$name.$ext")->slurp_raw;
-  my $headers = $json->decode( $data_dir->child("$name.headers.json")->slurp_raw );
-  my $http    = HTTP::Response->new($code // 200, $message // 'OK');
-  $http->header( $_ => $headers->{$_} ) for sort keys %$headers;
-  $http->content($body);
-  return $http;
-}
 
 my $whisper = Langertha::Engine::Whisper->new( url => 'http://127.0.0.1:1/v1' );
 
@@ -211,7 +200,8 @@ subtest 'speaches 422 without a model: the detail reaches the caller' => sub {
 };
 
 subtest 'simple_transcription_result round trip' => sub {
-  my $body = $data_dir->child('speaches_transcription_verbose_json_words.json')->slurp_raw;
+  plan skip_all => 'fork-based HTTP::Daemon test not supported on Windows' if $^O eq 'MSWin32';
+  my $body =$data_dir->child('speaches_transcription_verbose_json_words.json')->slurp_raw;
   my $server = Test::LocalHTTPDaemon->start(sub {
     my ( $request ) = @_;
     my $content = $request->content;

@@ -1,6 +1,6 @@
 package Langertha::Role::Runtime::MetricsPoll;
 # ABSTRACT: Async Prometheus /metrics scraper for self-hosted engines
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
 use Future::AsyncAwait;
 use Log::Any qw( $log );
@@ -155,7 +155,7 @@ Langertha::Role::Runtime::MetricsPoll - Async Prometheus /metrics scraper for se
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -179,7 +179,7 @@ Composes onto self-hosted engines that expose a Prometheus
 C<GET /metrics> endpoint at the server's C<url> attribute. The role
 scrapes the body, parses it via L<Langertha::Runtime::Metrics>, and
 returns the parsed ArrayRef. No filtering is applied by default —
-pass a prefix to L</poll_metrics_f($prefix)> or filter with
+pass a prefix to L</poll_metrics_f> or filter with
 L<Langertha::Runtime::Metrics/filter_prefix> downstream.
 
 The parsed records can be exported to any OTLP/HTTP metrics receiver

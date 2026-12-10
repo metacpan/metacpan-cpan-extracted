@@ -1,13 +1,12 @@
 package Langertha::Engine::Virtual;
 # ABSTRACT: Rule-driven engine that answers without network, key or model
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Carp qw( croak );
 use Encode ();
 use HTTP::Response;
 use HTTP::Status ();
 use LWP::UserAgent;
-use Module::Runtime qw( use_module );
 use Path::Tiny;
 use Scalar::Util qw( looks_like_number weaken );
 use YAML::PP;
@@ -44,9 +43,7 @@ sub default_model { 'virtual' }
 sub api_key_env { undef }
 
 
-sub _build_openapi_operations {
-  return use_module('Langertha::Spec::OpenAI')->data;
-}
+sub openapi_spec_class { 'Langertha::Spec::OpenAI' }
 
 has rules => (
   is      => 'ro',
@@ -596,7 +593,7 @@ Langertha::Engine::Virtual - Rule-driven engine that answers without network, ke
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

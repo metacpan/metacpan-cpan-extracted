@@ -11,7 +11,7 @@ use Langertha::Engine::Gemini;
 
 my $json = JSON::MaybeXS->new->canonical(1)->utf8(1);
 
-plan(59);
+plan(60);
 
 my $gemini = Langertha::Engine::Gemini->new(
   api_key => 'test_api_key_123',
@@ -63,7 +63,14 @@ is_deeply($gemini_stream_data, {
 }, 'Gemini streaming request body is correct');
 
 # Test default model
-is($gemini->default_model, 'gemini-3-flash-preview', 'Gemini default model is gemini-3-flash-preview');
+# k397: the preview id is going away; gemini-3.6-flash is Google's named successor
+# (same price as 3.8-flash, and unlike 3.7/3.8-flash it still takes thinkingLevel minimal).
+is($gemini->default_model, 'gemini-3.6-flash', 'Gemini default model is gemini-3.6-flash');
+{
+  my $d = Langertha::Engine::Gemini->new( api_key => 'k', reasoning_effort => 'none' );
+  is( $json->decode( $d->chat('hi')->content )->{generationConfig}{thinkingConfig}{thinkingLevel}, 'minimal',
+    'default gemini-3.6-flash: effort none -> thinkingLevel minimal (full minimal..high set)' );
+}
 
 # --- reasoning_effort -> generationConfig.thinkingConfig.thinkingLevel (karr #16, #26) ---
 ok(!exists $gemini_data->{generationConfig}{thinkingConfig},

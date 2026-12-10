@@ -308,6 +308,63 @@ When C<indicator.label> is omitted, it defaults to that same
 name. Configured collector indicators are seeded immediately, so prompt and
 page status strips show them before the first collector run.
 
+=head2 The macOS menu bar item
+
+On macOS a collector can also appear in the menu bar. The
+opt-in is per collector and lives in the collector's own
+indicator hash, beside its icon:
+
+  "indicator": { "macmenu": true, "icon": "T" }
+
+The menu bar carries one D2 item, never one per collector.
+Its title leads with a face chosen by the state of the
+buckets, followed by the buckets that are not empty, each as
+its symbol with its count beside it, in this order: a green
+circle for good (an C<ok> state and nothing else), a red
+circle for done (an C<error> state and nothing else), an
+orange circle for collecting (C<running>) and a pause symbol
+for not started (a collector that has never run). A bucket
+whose count is zero does not show at all. Every opted-in
+collector sits in exactly one of the four, so the counts
+always add up to the number that opted in. The face is
+chosen in this order: the see-no-evil monkey when at least
+one collector is done; otherwise the monkey when at least
+one is collecting; otherwise the hear-no-evil monkey when at
+least one is not started; otherwise the plain monkey face
+when at least one is good; and the speak-no-evil monkey, on
+its own, when all four counts are zero.
+
+Clicking the item lists the opted-in collectors in
+configuration order. Each entry is a live menu item, not
+greyed text, and shows its collector the way C<d2 ps1> shows
+it: the status glyph, then the icon - the rendered icon
+where the configured icon is a template, never the template
+itself - then the label. On macOS the opt-in is a move, not
+a copy: a collector with C<macmenu> true leaves the
+C<d2 ps1> line, to save terminal space, while the menu
+carries it. The dashboard is unchanged by the move - the
+collector still shows in the page's status strip.
+
+A collector with an indicator but no C<macmenu> is invisible
+to the menu and unchanged everywhere else: it still shows on
+the dashboard and in C<d2 ps1> exactly as before. A
+collector with no indicator hash at all is displayed
+nowhere: not in the menu, not on the dashboard and not in
+the prompt. If no collector opts in, there is no D2 item in
+the menu bar at all.
+
+Membership is live, not settled when the service starts.
+The menu follows the collectors while the service runs:
+stopping a collector removes it from the menu, and starting
+or restarting it restores it; a timer-controlled collector
+outside its window reads as paused. Edits to F<config.json>
+land on the running service with no restart - a collector
+added, removed or toggled takes effect on the menu's own
+cycle. The counts and the listed statuses move as collectors
+change state, with no restart. The menu item is macOS only;
+Windows and Ubuntu keep their existing system menu
+behaviour.
+
 Before a
 collector has produced real output it appears as missing.
 

@@ -1,3 +1,26 @@
+0.000035  2026-12-09 16:12:52-08:00 America/Los_Angeles
+    - Tests pass under perl 5.45, which reports a call whose block spans lines at its first line (GH #32).
+    - Tests pass on MariaDB before 10.10 when an insert crosses a second.
+    - New one() on a handle fetches a single row with LIMIT 1, and only() now fetches at most two rows, each keeping its row for later calls.
+    - only() no longer fills the handle's row cache, so a later all() sends its own query.
+    - where() writes an arrayref of values under a field as IN, switchable with arrays_as_or(), arrays_as_in(), and new(arrays_as => ...). Requires SQL::Abstract 2.000003.
+    - A handle given as a where() value becomes a subquery, with its binds deflated through its own fields.
+    - Objects with a qorm_deflate() method deflate themselves wherever a value is sent, including sql() binds, and a type's new validate_raw() checks the result.
+    - The UUID type writes text UUIDs in lower case, through a text_form() method a subclass can override.
+    - New disconnect() closes the ORM's connection and reconnect() replaces it, and new(ping_after => $seconds) pings before a query after that long idle or a failed query, replacing a dead connection.
+    - A transaction whose rollback fails, as on a lost connection, still ends, so the next transaction can begin.
+    - SQLite's bind_limit() is now 32766, its limit since 3.32.0, so insert_many() sends far fewer statements on SQLite.
+    - identity takes a hashref of true or false values per dialect, as in identity {sqlite => 0, any => 1}.
+    - collate takes undef in a per-dialect hash for no collation on that dialect, as in collate => {sqlite => "NOCASE", any => undef}.
+    - temp_table() picks a per-dialect collate for the database, instead of writing the hashref into the SQL.
+    - Connecting sends fewer setup statements to PostgreSQL, MySQL, MariaDB, and DuckDB.
+    - On MySQL and MariaDB, insert_many() starts a new statement before its values pass half of max_allowed_packet, read when connecting.
+    - On SQLite, identity on a column other than the integer primary key now builds a trigger that numbers new rows without reusing numbers.
+    - Pretty SQL puts a blank line before each statement that spans lines, and lists an identity column that is not a key with the other columns.
+    - DuckDB identity sequences and SQLite identity helper tables and triggers now end their names with a hash of the table and column.
+    - New identity_helper_table() on the SQLite dialect names the helper table that numbers an identity column, for raising its counter after loading rows.
+    - insert_many() takes savepoint => 0 to skip its savepoint inside a transaction, for callers that roll back the whole transaction on failure.
+
 0.000034  2026-12-02 14:38:18-08:00 America/Los_Angeles
     - DBIx::QuickORM->load_class() is now load_class() in DBIx::QuickORM::Util, exported on request, beside croak_at(), rethrow_at(), is_marker(), and is_sql().
     - New Boolean type, on by default, reads boolean and MySQL or MariaDB tinyint(1) fields as JSON::PP::true or false, and takes 'true', \1, and the like. Boolean::Strict skips tinyint(1).

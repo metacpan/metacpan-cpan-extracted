@@ -80,7 +80,9 @@ subtest column_options => sub {
     like(dies { $new->()->add_column('a', {generated => 'a + 1'}) },                   qr/column 'a': 'generated' must be/,                          "as is generated");
     like(dies { $new->()->add_column('a', {collate => {oracle => 'x'}}) },             qr/'collate' names unknown database\(s\): oracle/,            "collate names known databases");
     like(dies { $new->()->add_column('a', {db_type => {oracle => 'x'}}) },             qr/'db_type' names unknown database\(s\): oracle/,            "as does db_type");
-    like(dies { $new->()->add_column('a', {db_type => ['x']}) },                       qr/'db_type' must be a string or a hashref of database/,      "which is a string or a hash");
+    like(dies { $new->()->add_column('a', {db_type => ['x']}) },                       qr/'db_type' must be a string, or a hashref of database/,     "which is a string or a hash");
+    like(dies { $new->()->add_column('a', {identity => ['x']}) },                      qr/'identity' must be a true or false value, or a hashref/,   "identity a flag or a hash");
+    like(dies { $new->()->add_column('a', {identity => {oracle => 1}}) },              qr/'identity' names unknown database\(s\): oracle/,           "of known databases");
 };
 
 subtest references => sub {

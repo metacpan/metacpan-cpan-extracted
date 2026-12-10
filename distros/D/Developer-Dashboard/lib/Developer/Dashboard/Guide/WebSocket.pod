@@ -36,11 +36,16 @@ from the same machine. The web's helper login - the browser
 presenting the web's own session, the C<dashboard_session>
 cookie, exactly as for the web's pages - gates the two
 subscription kinds differently: a command subscription requires
-it on every bind, loopback included, because a command
-subscription runs a real command; a collector subscription, and
-the all-collectors status subscription below, require it under a
-0.0.0.0 bind. The security shape is the web's shape, not a new
-one.
+it on every bind, because a command subscription runs a real
+command, with one exception: a connection whose peer is
+loopback (127.0.0.1) needs no session for a command
+subscription, on either bind and on both ports the streams are
+served on, 7890 and 7531 - the exemption follows the peer, not
+the bind. A connection from anywhere else keeps the session
+requirement unchanged. A collector subscription, and the
+all-collectors status subscription below, require it under a
+0.0.0.0 bind, unchanged. The security shape is the web's shape,
+not a new one.
 
 =head1 Lifecycle
 
@@ -54,11 +59,13 @@ separate start or stop for it.
 
 A page opens a WebSocket connection to the stream server and,
 after the handshake, sends one text frame naming what it wants
-to watch. The answer is a stream of text frames carrying the
-output. Refusals are named, never silent: a malformed
-subscription, an unknown collector, arguments on a collector
-subscription, an unknown command and a security refusal each
-answer with a text frame naming the cause.
+to watch. The answer is a stream of frames carrying the
+output, each one enveloped under the identity it belongs to,
+as L<Frames and Routing> describes. Refusals are named, never
+silent: a malformed subscription, an unknown collector,
+arguments on a collector subscription, an unknown command
+and a security refusal each answer with an envelope naming
+the identity refused, its payload naming the cause.
 
 =head2 A collector's log
 
@@ -89,6 +96,52 @@ The short form with a given command and arguments is the same
 identity and the same stream as the full form with the name
 equal to the command.
 
+=head2 Sending input to a command
+
+  send <identity> <payload>
+
+Only command subscriptions take input. The frame delivers its
+payload as bytes to the running command's own stdin: sending
+never starts anything, and the server never interprets the
+bytes. A connection may send only to an identity it itself
+holds, which inherits the gate by construction - a connection
+holds a command subscription only if it passed the command gate,
+by session or by the loopback exemption, so there is no
+path to feed a command the caller did not subscribe to.
+
+Because command identities can contain spaces (the arguments),
+the frame is resolved against the identities the sending
+connection holds, longest match wins; what follows the identity
+and one space is the payload.
+
+Every failure is a named refusal frame, with the connection left
+open:
+
+=over 4
+
+=item * Not held - the connection does not hold the identity.
+
+=item * No input - the identity takes no input: collector streams, C<ws:collectors> and the internal producers, including C<d2.ws.status>.
+
+=item * Ended - the command has already ended. While the connection lives this stays distinct from not held; after a reconnect the two are the same refusal.
+
+=item * Queue full - the producer's input queue is full (below).
+
+=back
+
+Input is buffered per producer in a queue bounded at 64 KiB of
+payload bytes, and writes never block the serving loop. A
+command that stops reading fills its queue; further sends draw
+the queue-full refusal while the other subscriptions keep
+flowing. A single payload larger than the bound is refused
+whole - part of a payload is never accepted. When a command
+ends or is terminated, including under the idle rule, its input
+closes with it, and a later send draws the ended refusal.
+
+On Windows there is no input channel in this shape: a command's
+stdin stays on devnull, and send draws a named platform no-input
+refusal instead.
+
 =head2 Every collector's status
 
   ws:collectors
@@ -116,6 +169,168 @@ completes, staying green between ticks. Stopping a collector
 changes no status row, so it produces no update on the stream -
 the same behaviour the Ajax-polled page has today.
 
+=head2 The stream server's own status
+
+  ws:cmd@d2.ws.status
+
+The built-in C<d2.ws.status> command, subscribed like any
+command, reports on the stream server itself. As a command
+subscription it carries the command gate: the helper-login
+session is required on every bind, with the loopback exception
+described under Configuring It - a loopback peer needs no
+session for this subscription either. On subscribing it sends a
+snapshot, and then a fresh snapshot every 2 seconds, with no
+client traffic needed. A snapshot is a server summary plus one
+row per live identity:
+
+=over 4
+
+=item * The summary: the server's uptime, how many subscriptions (identities) are live, how many receivers they have between them, and the server process's own CPU and memory.
+
+=item * C<identity> - the subscription identity the row describes. The status stream lists its own row alongside the others.
+
+=item * C<owner> - the page whose subscription created the producer, taken from the handshake's Referer (a page path such as C<pages/home>); a handshake without a Referer shows the endpoint label instead.
+
+=item * C<service> - what the producer serves: a collector stream names its collector, a command stream names its command, and the C<ws:collectors> stream reads C<collectors>.
+
+=item * C<activity> - what the producer is doing: C<tail> for a collector stream, C<status> for the collectors status stream, and for a command stream the command together with its arguments when it has any.
+
+=item * C<subscribed> - when the producer was created, by its first subscription.
+
+=item * C<uptime_seconds> - how long the producer has existed, in seconds; it advances between snapshots.
+
+=item * C<receivers> - how many listeners currently receive this identity.
+
+=item * C<cpu_percent> and C<memory_percent> - the producer process's CPU and memory use. An idle producer may honestly read zero CPU. On a platform that cannot measure them, both read null.
+
+=item * C<last_output> - the producer's most recent output, with the time it was written.
+
+=item * C<producer_state> - where the producer stands: C<running>; a command stopping under the idle rule reads C<terminating>, then C<ended> once its process is gone; a collector that is not running reads C<stopped>.
+
+=item * C<producer_pid> - the producer process's pid.
+
+=back
+
+Two honest notes. The internal producers - C<ws:collectors>
+and the status stream itself - have no process of their own:
+their rows carry the hosting web process's pid, CPU and memory.
+And the status identity is one shared producer under the idle
+rule like any other, so it appears and is freed the same way.
+
+=head2 Leaving a stream: unsubscribe
+
+A connection leaves one identity by sending the verb as a text
+frame:
+
+  unsubscribe <identity>
+
+The verb is accepted in silence - no reply frame; the stream
+simply stops. On the server the connection's receivers for that
+identity drop at once, and when the last listener for an
+identity has left, by the verb or by disconnecting, the
+producer is handed to the idle rule as usual. An identity the
+connection does not hold is refused by name, and the connection
+stays open. Subscribing again on the same connection re-primes
+the stream: a collector subscription re-sends its recent lines,
+including lines written while unsubscribed.
+
+=head1 The Page Bridge: websocket.js
+
+Pages do not hand-roll sockets. The web serves a small bridge
+library at F</js/websocket.js>, loaded like any other built-in
+asset:
+
+  <script src="/js/websocket.js"></script>
+
+It defines one global, C<D2WS>, and offers a page this:
+
+=over 4
+
+=item * C<D2WS.connect()> - opens the page's one socket. Every subscription on the page shares it. The library derives its default endpoint and its scheme from the page itself: the scheme comes from the page protocol (C<ws:> for an C<http:> page, C<wss:> for C<https:>), so a page never names a scheme. The port defaults to 7531 and can be given in the call, as in C<D2WS.connect({ port: 7531 })>.
+
+=item * C<D2WS.subscribe(identity, handler)> - subscribes and routes that identity's frames to the handler, and only there; other identities' frames never reach it.
+
+=item * C<D2WS.unsubscribe(identity)> - sends the unsubscribe verb for the identity; its delivery to this page stops at once while the page's other subscriptions flow on.
+
+=item * C<D2WS.resubscribe(identity)> - subscribes again on the live connection, re-priming the stream as described above.
+
+=item * C<D2WS.send(identity, text)> - sends input to a command subscription the page holds, in the send frame described under Sending Input to a Command; a refusal arrives as a frame at connection level.
+
+=item * C<D2WS.onstate(callback)> - registers a state hook. The hooks fire as the connection's state changes, across a drop and a reconnect.
+
+=item * Automatic reconnect - when the socket drops, the bridge reconnects on its own and resumes every live subscription; the page does nothing.
+
+=back
+
+A page callback that throws does not fail silently. When a
+subscription handler throws, the bridge reports it on the
+browser console with C<console.error>, naming the exception
+and the subscription identity; a state hook that throws is
+reported the same way, naming the exception and the state.
+The throw is contained: the other handlers for the same
+identity still receive the frame, the other state hooks
+still see the state, and the connection is unaffected. A
+delivery that does not throw produces no diagnostic.
+
+A page watching a collector's log is the whole pattern:
+
+  D2WS.connect();
+  D2WS.subscribe('ws:collector:demo.clock', function (line) {
+      document.getElementById('log').textContent += line + '\n';
+  });
+
+=head1 Frames and Routing
+
+Every frame a producer sends travels inside a JSON envelope
+naming the subscription identity it belongs to, the payload
+keeping its own nature: a command's or a collector's line
+stays a string, and the collectors snapshot and the status
+snapshot stay JSON values, never re-encoded as text. The
+bridge unwraps each envelope before delivery and routes on
+the identity alone, so a handler hears only its own
+subscription's frames, however many subscriptions share the
+connection.
+
+A refusal travels the same way: it arrives in an envelope
+naming the identity it answers, and the bridge delivers it
+only to that identity's handlers. A refused subscription is
+not live: the bridge does not hold it, and on a reconnect it
+is not re-sent. Live subscriptions resume on their own; a
+refused one stays refused until the page subscribes it again.
+
+A client frame the protocol does not support - anything that
+is not a subscription, an unsubscribe, a send or another
+supported operation - draws one protocol error frame, a text
+frame beginning C<Protocol error:> and naming the problem.
+The error is its own stable shape, distinct from a
+subscription refusal; the connection stays open and remains
+fully usable for supported frames afterwards.
+
+=head1 Connection Liveness
+
+The server keeps every connection speaking. On a connection
+with no traffic of its own, a liveness frame arrives at
+least every 15 seconds, enveloped like every other frame
+under the reserved identity C<ws:liveness>, its payload an
+object carrying a rising sequence number. Any frame on the
+connection resets that clock, so a busy connection receives
+no liveness frames: the heartbeat guarantees a floor, not a
+fixed stream. The reserved identity is not subscribable;
+asking for it is refused.
+
+The bridge tracks when the connection last carried a frame
+and reports the connection stale through the state hooks
+after 45 seconds of silence, three missed beats; a frame
+arriving after the stale mark clears it. The dashboard page
+shows the state in its indicators area, in an element of its
+own, so a connected page with nothing to report no longer
+looks the same as a connection that has stopped working. The
+stale mark is the page's own view: it means this page has
+seen nothing for 45 seconds, and under heavy congestion a
+live connection can read stale while the server counts it
+healthy; the three-beat threshold is what absorbs ordinary
+bursts.
+
 =head1 Sharing: One Producer Per Identity
 
 Every subscriber on the same identity receives the same stream.
@@ -135,7 +350,7 @@ identity is freed. What termination means depends on the kind:
 
 =item * For a collector stream, the tail stops. The collector itself is never touched and keeps running on its own schedule.
 
-=item * For a command stream, the command itself is stopped.
+=item * For a command stream, the command is stopped, and its whole process family goes with it: children the command started are terminated too, so nothing the command spawned is left running.
 
 =item * For the all-collectors status stream, the producer is simply freed; there is nothing running to stop.
 

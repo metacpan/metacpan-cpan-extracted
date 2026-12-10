@@ -8,7 +8,7 @@ use Encode ();
 use JSON::XS ();
 use Developer::Dashboard::Version ();
 
-our $VERSION = '6.43';
+our $VERSION = '6.50';
 our @EXPORT  = qw(menu);
 
 require Developer::Dashboard::HtmlEscape;
@@ -240,6 +240,20 @@ sub _build_item {
     }
 
     return ($item, \%native);
+}
+
+# item($name)
+# Returns the live item object registered under a name anywhere in the
+# running menu tree, or undef when no item carries that name. This is
+# how code outside a click callback addresses an item - for example a
+# worker refreshing a status item's title from fresh state.
+# Input: menu item name string.
+# Output: item object, or undef when the name is unknown.
+sub item {
+    my ( $self, $name ) = @_;
+    return undef if !defined $name;
+    my $runtime = eval { $self->_runtime } or return undef;
+    return $runtime->{items}{$name};
 }
 
 sub remove {

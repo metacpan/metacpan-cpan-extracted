@@ -109,7 +109,7 @@ subtest update => sub {
 };
 
 subtest delete => sub {
-    is([$b->delete($t, $D, where => {id => [1, 2]})], ['DELETE FROM "users" WHERE ( ( "id" = ? OR "id" = ? ) )', [[id => 1], [id => 2]]], "delete");
+    is([$b->delete($t, $D, where => {id => [1, 2]})], ['DELETE FROM "users" WHERE ( "id" IN ( ?, ? ) )', [[id => 1], [id => 2]]], "delete");
     is([$b->delete($t, $D)], ['DELETE FROM "users"', []], "Without a where every row");
 };
 
@@ -200,6 +200,39 @@ subtest helpers => sub {
         {a => 1, b => 0, -or => [{c => 1}, {d => {'>' => \'1'}}], e => \'2', f => [\1]},
         "A field's \\1 or \\0 becomes 1 or 0, under -or too, while other literal SQL and anything under an operator or in a list is kept",
     );
+};
+
+# Test origin: AI
+subtest arrays_as => sub {
+    is([$b->select($t, $D, where => {id => [1, 2]})],                                   ['SELECT * FROM "users" WHERE ( "id" IN ( ?, ? ) )',                         [[id => 1], [id => 2]]],                "An arrayref of values is IN by default");
+    is([$b->select($t, $D, where => {id => [1, 2]}, arrays_as => 'in')],                ['SELECT * FROM "users" WHERE ( "id" IN ( ?, ? ) )',                         [[id => 1], [id => 2]]],                "and with arrays_as 'in'");
+    is([$b->select($t, $D, where => {id => [1, 2]}, arrays_as => 'or')],                ['SELECT * FROM "users" WHERE ( ( "id" = ? OR "id" = ? ) )',                 [[id => 1], [id => 2]]],                "an OR chain with 'or'");
+    is([$b->count($t, $D, where => {id => [1, 2]}, arrays_as => 'or')],                 ['SELECT COUNT(*) AS count FROM "users" WHERE ( ( "id" = ? OR "id" = ? ) )', [[id => 1], [id => 2]]],                "count takes it");
+    is([$b->update($t, $D, {name => 'x'}, where => {id => [1, 2]}, arrays_as => 'or')], ['UPDATE "users" SET "name" = ? WHERE ( ( "id" = ? OR "id" = ? ) )',         [[name => 'x'], [id => 1], [id => 2]]], "update takes it");
+    is([$b->delete($t, $D, where => {id => [1, 2]}, arrays_as => 'or')],                ['DELETE FROM "users" WHERE ( ( "id" = ? OR "id" = ? ) )',                   [[id => 1], [id => 2]]],                "delete takes it");
+    is([$b->select($t, $D, where => {id => [1]})],                                      ['SELECT * FROM "users" WHERE ( "id" = ? )',                                 [[id => 1]]],                           "One value is an equality");
+    is(
+        [$b->select($t, $D, where => {id => [{'>' => 5}, 1]})],
+        ['SELECT * FROM "users" WHERE ( ( "id" > ? OR "id" = ? ) )', [[id => 5], [id => 1]]],
+        "An array holding a hashref stays an OR chain",
+    );
+    is(
+        [$b->select($t, $D, fields => {n => ['count', 'id']}, group_by => ['name'], having => {name => ['a', 'b']}, arrays_as => 'or')],
+        ['SELECT count("id") AS "n" FROM "users" GROUP BY "name" HAVING ( ( "name" = ? OR "name" = ? ) )', [[name => 'a'], [name => 'b']]],
+        "having takes it",
+    );
+
+    ref_is($b->sqla($D), $b->sqla($D, arrays_as => 'in'), "The default is 'in'");
+    ref_is_not($b->sqla($D), $b->sqla($D, arrays_as => 'or'), "Each setting has its own SQL::Abstract");
+    like(dies { $b->sqla($D, arrays_as => 'and') },                         qr/^'arrays_as' must be 'in' or 'or', got 'and'/, "Any other setting croaks");
+    like(dies { $b->select($t, $D, where => {id => 1}, arrays_as => 'x') }, qr/^'arrays_as' must be 'in' or 'or', got 'x'/,   "through a request too");
+};
+
+# Test origin: AI
+subtest injection_guard => sub {
+    like(dies { $b->select($t, $D, where => {id    => {'; DROP TABLE users' => 1}}) }, qr/Possible SQL injection attempt/, "An operator holding ';' croaks");
+    like(dies { $b->select($t, $D, where => {'-x;' => 1}) },                           qr/Possible SQL injection attempt/, "and so does a '-' key holding one");
+    like(dies { $b->select($t, $D, where => {id => {'; x' => 1}}, arrays_as => 'or') }, qr/Possible SQL injection attempt/, "with either arrays_as setting");
 };
 
 done_testing;

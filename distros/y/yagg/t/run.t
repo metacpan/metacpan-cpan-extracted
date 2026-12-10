@@ -30,6 +30,10 @@ my %tests = (
     ['side_effects','none'],
   "yagg -r 3 -n 2 -o $TEMPDIR/output t/grammars/side_effects.yg" =>
     ['side_effects_limited','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/cached_reset.yg" =>
+    ['cached_reset','none'],
+  "yagg -r 2 -o $TEMPDIR/output t/grammars/cached_value.yg" =>
+    ['cached_value','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/pure.yg" =>
     ['pure','none'],
   # -F ignores %pure and unaction blocks, so the result must not change when

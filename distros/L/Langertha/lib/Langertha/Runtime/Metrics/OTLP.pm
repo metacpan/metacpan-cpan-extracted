@@ -1,6 +1,6 @@
 package Langertha::Runtime::Metrics::OTLP;
 # ABSTRACT: Convert parsed Prometheus records to an OTLP/HTTP (JSON) metrics payload
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Carp qw( croak );
 use Time::HiRes qw( time );
@@ -199,11 +199,14 @@ sub _labels_to_attrs {
 }
 
 # Resource attribute value → OTLP AnyValue. Strings, numbers, and booleans
-# are supported; anything else is stringified.
+# are supported; anything else is stringified. A boolean is a JSON boolean of
+# any backend or a core boolean (!!1) on perl 5.36+; it is re-made as the
+# backend's own true/false, since older JSON::PP / Cpanel::JSON::XS encode a
+# core boolean as 1 or "".
 sub _attr {
   my ( $self, $key, $value ) = @_;
-  if ( ref $value eq 'JSON::PP::Boolean' || ref $value eq 'JSON::XS::Boolean' ) {
-    return { key => $key, value => { boolValue => $value } };
+  if ( JSON::MaybeXS::is_bool($value) ) {
+    return { key => $key, value => { boolValue => $value ? JSON->true : JSON->false } };
   }
   if ( !ref $value ) {
     if ( $value =~ /^-?\d+(?:\.\d+)?$/ ) {
@@ -231,7 +234,7 @@ Langertha::Runtime::Metrics::OTLP - Convert parsed Prometheus records to an OTLP
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -304,7 +307,13 @@ Optional C<%opts>:
 attribute
 
 =item * C<resource_attributes> — HashRef of extra resource attributes
-(e.g. C<< { trace_id => 'trace-123' } >> to attach a trace context)
+(e.g. C<< { trace_id => 'trace-123' } >> to attach a trace context). A value
+A plain decimal number (C<-12>, C<1.5>) goes out as C<doubleValue> (C<1e3>,
+C<+1> and C<.5> go out as C<stringValue>), a boolean as C<boolValue>, always as
+C<true> / C<false>: a JSON boolean of any backend, or a core boolean C<!!1> /
+C<!!0> on perl 5.36 and later with L<JSON::MaybeXS> 1.004006 or later (with an
+older one it goes out as C<doubleValue> 1 or C<stringValue> C<"">). Anything
+else is a C<stringValue>.
 
 =item * C<scope_name> — instrumentation scope name (default C<'langertha'>)
 

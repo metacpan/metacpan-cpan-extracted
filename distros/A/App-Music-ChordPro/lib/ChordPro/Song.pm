@@ -15,7 +15,7 @@ use warnings;
 use ChordPro;
 use ChordPro::Files;
 use ChordPro::Paths;
-use ChordPro::Utils;
+use ChordPro::Utils qw( :DEFAULT is_image );
 use ChordPro::Chords;
 use ChordPro::Chords::Appearance;
 use ChordPro::Chords::Parser;
@@ -30,12 +30,17 @@ use feature 'state';
 use Text::ParseWords qw(quotewords);
 use Ref::Util qw( is_arrayref is_hashref );
 
+use ChordPro::Utils qw( beo beo_backend );
 my $backend;			# backend tag
 
 # Parser context.
-my $def_context = "";
-my $in_context = $def_context;
+my $def_context = "";		# default context is empty
+my $in_context = $def_context;	# logical context
+my $dir_context;		# context from directive
 my $skip_context = 0;
+my @recalls;
+
+# Grids.
 my $grid_arg;			# also used for grilles?
 my $grid_cells;			# also used for grilles?
 my $grid_type = 0;		# 0 = chords, 1,2 = strums
@@ -130,24 +135,26 @@ sub upd_config {
     $decapo    = $config->{settings}->{decapo};
     $lineinfo  = $config->{settings}->{lineinfo};
     $intervals = @{ $config->{notes}->{sharp} };
+    # TEMPORARY: DISABLE sections FOR THIS RELEASE.
+    my $locked = $config->is_locked;
+    $config->unlock if $locked;
+    $config->{sections} = {};
+    $config->lock if $locked;;
 }
 
 sub is_gridstrum($) {
     $_[0] == 1 || $_[0] == 2;
 }
 
-# Fetch a value for key $k from hash $h, with possible specialisation
-# for the current backend.
-sub beo {
-    my ( $h, $k ) = @_;
-    if ( exists( $h->{$backend} )
-	 && exists( $h->{$backend}->{$k} )
-	 && defined( $h->{$backend}->{$k} ) ) {
-	return $h->{$backend}->{$k};
-    }
-    return '' unless exists($h->{$k}) && defined($h->{$k});
-    return $h->{$k};
+sub is_verbatim($) {
+    my ( $ctx ) = @_;
+    return 1 if $ctx eq "tab";
+    return unless exists $config->{section}->{$ctx};
+    return exists $config->{section}->{$ctx}->{verbatim}
+      && $config->{section}->{$ctx}->{verbatim};
 }
+
+my %recall;
 
 sub parse_song {
     my ( $self, $lines, $linecnt, $meta, $defs ) = @_;
@@ -155,7 +162,7 @@ sub parse_song {
 
     local $config = dclone($config);
 
-    $backend = lc( $self->{generate} // "None" );
+    $backend = beo_backend( lc( $self->{generate} // "none" ) );
 
     warn("Processing song ", $diag->{file}, "...\n") if $options->{verbose};
 
@@ -392,7 +399,9 @@ sub parse_song {
 	$re_chords = qr/(\[.*?\])/;
     }
 
+    my $section_postamble = [];
     my $skipcnt = 0;
+
     while ( @$lines ) {
 	if ( $skipcnt ) {
 	    $skipcnt--;
@@ -425,7 +434,13 @@ sub parse_song {
 	s/\t/ /g;
 
 	if ( $config->{debug}->{echo} ) {
-	    warn(sprintf("==[%3d]=> %s\n", $diag->{line}, $diag->{orig} ) );
+	    warn( sprintf( "==[%3d]=> %s%s\n",
+			   $diag->{line}, $diag->{orig},
+			   $config->{debug}->{echo} <= 1 ? ""
+			   : sprintf( "  [%s %s]",
+				      $dir_context||"<none>",
+				      $in_context||"<none>" ),
+			 ) );
 	}
 
 	for my $pp ( "all", "env-$in_context" ) {
@@ -441,6 +456,9 @@ sub parse_song {
 		    $_ = shift(@a);
 		    unshift( @$lines, @a );
 		    $skipcnt += @a;
+		    if ( $config->{debug}->{echo} ) {
+			warn(sprintf("==[%3d]=> %s\n", $diag->{line}, $_ ) );
+		    }
 		}
 	    }
 	}
@@ -558,13 +576,14 @@ sub parse_song {
 
 		# Store in assets.
 		$self->{assets} //= {};
+		my $d = $config->{delegates}->{$type};
 		$self->{assets}->{$id} =
-		  { data => \@data,
-		    type    => "image",
-		    subtype => $type,
-		    module  => beo( $config->{delegates}->{$type}, 'module' ),
-		    handler => beo( $config->{delegates}->{$type}, 'handler' ),
-		    opts    => $kv,
+		  { data     => \@data,
+		    type     => $type,
+		    subtype  => "delegate",
+		    delegate => beo( $d, 'module', ucfirst(beo_backend()) ),
+		    handler  => beo( $d, 'handler', "process" ),
+		    opts     => $kv,
 		  };
 		if ( $config->{debug}->{images} ) {
 		    warn("asset[$id] type=image/$type ",
@@ -625,6 +644,25 @@ sub parse_song {
 		next;
 	    }
 	}
+	elsif ( is_verbatim($in_context) ) {
+	    if ( $dir_context eq $in_context ) {
+		unless ( /^\s*\{\s*end_of_$in_context\s*}\s*$/ ) {
+		    $self->add( type => "tabline", text => $_ );
+		    next;
+		}
+	    }
+	    else {
+		if ( /^\s*\{\s*end_of_section[:\s]+$in_context\s*}\s*$/
+		     || /^\s*\{\s*end_of_section[:\s]+name=(["']?)$in_context\1\s*}\s*$/ ) {
+		    $_ = "{end_of_$in_context}";
+		    $dir_context = $in_context;
+		}
+		else {
+		    $self->add( type => "tabline", text => $_ );
+		    next;
+		}
+	    }
+	}
 
 	if ( exists $config->{delegates}->{$in_context} ) {
 	    # 'open' indicates open.
@@ -634,7 +672,9 @@ sub parse_song {
 		# A subsequent {start_of_XXX} will open a new item
 
 		my $d = $config->{delegates}->{$in_context};
-		if ( beo( $d, 'type' ) eq "image" ) {
+		my $dtype = beo( $d, "type", "ignore" );
+
+		if ( is_image($dtype) ) {
 		    local $_;
 		    my $a = pop( @{ $self->{body} } );
 		    my $id = $a->{id};
@@ -694,7 +734,7 @@ sub parse_song {
 			}
 		    }
 		}
-		elsif ( beo( $d, 'type' ) eq "filter" ) {
+		elsif ( $dtype eq "filter" ) {
 		    local $_;
 		    my $a = pop( @{ $self->{body} } );
 		    my $pkg = 'ChordPro::Delegate::' . $a->{delegate};
@@ -734,11 +774,106 @@ sub parse_song {
 		$prep->{directive}->($dir);
 		$config->{debug}->{pp} && warn("POST: {", $dir, "}\n");
 	    }
-	    $self->add( type => "ignore",
-			text => $_ )
-	      unless $self->directive($dir);
+
+	    my $ctx = $in_context; # save
+	    my $dd = $self->parse_directive($dir);
+	    if ( $self->directive($dd) ) {
+		if ( $self->is_section( $dd, "start" ) ) {
+		    $dir_context = $in_context;
+		    if ( $in_context eq "section" ) {
+			my $kv = parse_kv( $dd->{arg}, "label" );
+			$in_context = $kv->{section} || $kv->{name};
+			if ( $kv->{label} ) {
+			    $self->add( type => "set", name => "label",
+					value => $kv->{label} );
+			}
+		    }
+		    if ( exists($config->{section}->{$in_context})
+			 and my $c = $config->{section}->{$in_context} ) {
+			$section_postamble = [];
+			$c = { %$c };
+#			next unless "quote" eq (delete($c->{recall}) || "quote");
+			while ( my ( $k, $v ) = each %$c ) {
+			    next if $k eq "recall";
+			    next if $k eq "indent";
+			    next if $k eq "bar";
+			    next if $k eq "verbatim";
+			    unless ( $k =~ ($propitems_re.'(?:font|size|colou?r)') ) {
+				do_warn("Invalid section property for $in_context: $k (ignored)");
+				next;
+			    }
+			    unshift( @$lines, "{$k: $v}" );
+			    push( @$section_postamble, "{$k}" );
+			    $skipcnt++;
+			}
+		    }
+		    $recall{$in_context} = [];
+		}
+		elsif ( $self->is_section( $dd, "end" ) ) {
+#		    if ( $ctx eq "section" && $dir_context ) {
+#			$ctx = $dir_context;
+#			undef $dir_context;
+#		    }
+		    unshift( @$lines, "{+section-end}" );
+		    $skipcnt++;
+		    if ( @$section_postamble ) {
+			unshift( @$lines, @$section_postamble );
+			$skipcnt += @$section_postamble;
+			push( @{$recall{$ctx}}, @$section_postamble );
+			$section_postamble = [];
+		    }
+		}
+		# TEMPORARY: DISABLE sections FOR THIS RELEASE.
+		elsif ( 0 and $dd->{name} eq "recall" ) {
+		    my $kv = parse_kv( $dd->{arg}, "section" );
+		    my $ctx = $kv->{section};
+		    if ( $kv->{label} ) {
+			$self->add( type => "set", name => "label",
+				    value => $kv->{label} );
+		    }
+
+		    my $recall_type = $kv->{type};
+		    if ( !$kv->{type}
+			 and exists($config->{section}->{$ctx})
+			 and my $c = $config->{section}->{$ctx} ) {
+			$c = { %$c };
+			$recall_type = $c->{recall};
+		    }
+		    $recall_type ||= "quote";
+		    if ( $recall_type eq "quote" ) {
+			push( @recalls, [ $dir_context, $in_context ] );
+			$in_context = $ctx;
+
+			$memchords = $memchords{$kv->{cctag}//$ctx};
+			$memcrdinx = 0;
+			$memorizing = 0;
+			unshift( @$lines, '{+section-pop}' );
+			$skipcnt++;
+			if ( is_arrayref($recall{$ctx}) ) {
+			    unshift( @$lines, @{$recall{$ctx}} );
+			    $skipcnt += @{$recall{$ctx}};
+			}
+		    }
+		    elsif ( $recall_type =~ /^comment(?:_italic|_box)?$/ ) {
+			unshift( @$lines, "{$recall_type: " .
+				 ($kv->{title} // $ctx) . "}");
+			$skipcnt++;
+		    }
+		    else {
+			do_warn("Invalid section recall type: $recall_type");
+		    }
+		}
+		else {
+		    push( @{$recall{$in_context}}, "{$dir}" );
+		}
+	    }
+	    else {
+		$self->add( type => "ignore", text => $_ );
+	    }
 	    next;
 	}
+
+	push( @{$recall{$in_context}}, $_ ) if $in_context && $dir_context;
 
 	if ( /\S/ && !$fragment && !exists $self->{title} ) {
 	    do_warn("Missing {title} -- prepare for surprising results");
@@ -794,7 +929,7 @@ sub parse_song {
 	    push( @{ $self->{preamble} }, $_ );
 	}
     }
-    do_warn("Unterminated context in song: $in_context")
+    do_warn("Unterminated section in song: $in_context")
       if $in_context;
 
     warn("Processed song...\n") if $options->{verbose};
@@ -923,6 +1058,7 @@ sub add {
 
     $args{line}    ||= $diag->{line} if $lineinfo;
     $args{context} ||= $in_context;
+    # $args{directive} ||= $dir_context;
 
     push( @{$self->{body}}, \%args );
     if ( $in_context eq "chorus" ) {
@@ -1069,7 +1205,7 @@ sub decompose {
 	}
 
 	# Recall memorized chords.
-	elsif ( $memchords && $in_context && $chord !~ /^\*/ ) {
+	elsif ( $memchords && ($in_context||$dir_context) && $chord !~ /^\*/ ) {
 	    if ( $memcrdinx == 0 && @$memchords == 0 ) {
 		do_warn("No chords memorized for $in_context");
 		push( @chords, $self->chord($chord) );
@@ -1310,6 +1446,7 @@ my %directives = (
 		  no_grid	     => \&dir_no_grid,
 		  pagesize	     => \&dir_papersize,
 		  pagetype	     => \&dir_papersize,
+		  recall	     => sub { 1 },
 		  start_of_bridge    => undef,
 		  start_of_chorus    => undef,
 		  start_of_grid	     => undef,
@@ -1359,7 +1496,7 @@ sub _directive_abbrevs { \%abbrevs }
 my $dirpat;
 
 sub parse_directive {
-    my ( $self, $d ) = @_;
+    my ( $self, $d, $defarg ) = @_;
 
     # Pattern for all recognized directives.
     unless ( $dirpat ) {
@@ -1393,17 +1530,20 @@ sub parse_directive {
     $dir =~ s/[: ]+$//;
     # $dir is the lowcase directive name.
     # $arg is the rest, if any.
+    my $r = { name => $dir, arg => $arg, orig => $d, omit => 0 };
+
+    # Parse arguments if there is a default target.
+    if ( $defarg ) {
+	$r->{args} = parse_kv( $arg, $defarg );
+    }
 
     # Check for xxx-yyy selectors.
     if ( $dir =~ /^($dirpat)-(.+)$/ ) {
 	$dir = $abbrevs{$1} // $1;
 	unless ( $self->selected($2) ) {
-	    if ( $dir =~ /^start_of_/ ) {
-		return { name => $dir, arg => $arg, omit => 2 };
-	    }
-	    else {
-		return { name => $dir, arg => $arg, omit => 1 };
-	    }
+	    $r->{name} = $dir;
+	    $r->{omit} = $dir =~ /^start_of_/ ? 2 : 1;
+	    return $r;
 	}
     }
     else {
@@ -1412,11 +1552,12 @@ sub parse_directive {
 
     if ( $dir =~ /^start_of_(.*)/
 	 && exists $config->{delegates}->{$1}
-	 && beo( $config->{delegates}->{$1}, 'type' ) eq 'omit' ) {
-	return { name => $dir, arg => $arg, omit => 2 };
+	 && beo( $config->{delegates}->{$1}, "type", "ignore" ) eq 'omit' ) {
+	$r->{omit} = 2;
     }
 
-    return { name => $dir, arg => $arg, omit => 0 }
+    $r->{name} = $dir;
+    return $r;
 }
 
 # Process a selector.
@@ -1434,10 +1575,17 @@ sub selected {
     return $sel;
 }
 
-sub directive {
-    my ( $self, $d ) = @_;
+sub is_section {
+    my ( $self, $dd, $tag ) = @_;
+    $tag ||= "start";
+    return $1 if $dd->{name} =~ /^${tag}_of_(.+)/;
+    return $2 if $dd->{name} =~ /^${tag}_of_section[:\s]+.*\bname=(['"]?)(.+?)\1/;
+    return;
+}
 
-    my $dd = $self->parse_directive($d);
+sub directive {
+    my ( $self, $dd ) = @_;
+
     return 1 if $dd->{omit} == 1;
 
     my $dir = $dd->{name};
@@ -1534,10 +1682,10 @@ sub directive {
 	    }
 	    my $kv = parse_kv( $arg, "label" );
 	    delete $kv->{label} if ($kv->{label}//"") eq "";
-	    $self->add( type     => beo( $d, 'type' ),
+	    $self->add( type     => beo( $d, 'type', 'ignore' ),
 			subtype  => "delegate",
-			delegate => beo( $d, 'module' ),
-			handler  => beo( $d, 'handler' ),
+			delegate => beo( $d, 'module', ucfirst(beo_backend()) ),
+			handler  => beo( $d, 'handler', 'process' ),
 			data     => [ ],
 			opts     => { %opts, %$kv },
 			exists($kv->{id}) ? ( id => $kv->{id} ) : (),
@@ -1547,7 +1695,7 @@ sub directive {
 	elsif ( $arg ne "" ) {
 	    my $kv = parse_kv( $arg, "label" );
 	    my $label = delete $kv->{label};
-	    my $chords = delete $kv->{cc};
+	    my $chords = delete $kv->{cc} || delete($kv->{name});
 	    if ( %$kv ) {
 		# Assume a mistake.
 		do_warn("Garbage in start_of_$in_context: $arg (ignored)\n");
@@ -1616,7 +1764,7 @@ sub directive {
 
     if ( $dir =~ /^end_of_(\w+)$/ ) {
 	do_warn("Not in " . ucfirst($1) . " context\n")
-	  unless $in_context eq $1;
+	  unless $dir_context eq $1;
 	$grid_type = 0;
 	if ( $in_context eq "grille" && @grille > 1 ) {
 	    my $opts = shift(@grille);
@@ -1708,14 +1856,31 @@ sub directive {
 	return 1;
     }
     # More private hacks.
+    my $d = $dd->{orig};
     if ( !$options->{reference} && $d =~ /^([-+])([-\w.]+)$/i ) {
-	if ( $2 eq "dumpmeta" ) {
+	my $ctl = $2;
+	my $value = $1;
+	if ( $ctl eq "section-pop" ) {
+	    if ( @recalls ) {
+		( $dir_context, $in_context ) = @{pop(@recalls)};
+	    }
+	    else {
+		warn("Empty recall stack?\n");
+		$dir_context = $in_context = $def_context;
+	    }
+	}
+	elsif ( $ctl eq "section-end" ) {
+	    $dir_context = $in_context = $def_context;
+	}
+	elsif ( $ctl eq "dumpmeta" ) {
 	    warn(::dump($self->{meta}));
 	}
-	$self->add( type => "set",
-		    name => $2,
-		    value => $1 eq "+" ? 1 : 0,
-		  );
+	else {
+	    $self->add( type => "set",
+			name => $ctl,
+			value => $value eq "+" ? 1 : 0,
+		      );
+	}
 	return 1;
     }
 
@@ -1730,7 +1895,6 @@ sub directive {
 	$config->lock;
 
 	upd_config();
-
 	return 1;
     }
 
@@ -1898,6 +2062,9 @@ sub dir_image {
 		$opts{lc($k)} = $v;
 	    }
 	}
+	elsif ( $k =~ /^(vfill)$/i ) {
+	    $opts{lc($k)} = $v;
+	}
 	elsif ( $k =~ /^(src|uri)$/i && $v ne "" ) {
 	    $uri = $v;
 	}
@@ -2012,8 +2179,8 @@ sub dir_image {
 	    my $d = $config->{delegates}->{$1};
 	    $a = { type      => "image",
 		   subtype   => "delegate",
-		   delegate  => beo( $d, 'module' ),
-		   handler   => beo( $d, 'handler' ),
+		   delegate  => beo( $d, 'module', ucfirst(beo_backend()) ),
+		   handler   => beo( $d, 'handler', 'process' ),
 		   uri       => $uri,
 		 };
 	}
@@ -2099,6 +2266,7 @@ sub dir_meta {
 		    # When transcoding to nash/roman, parse_chord will
 		    # complain about a missing key. Fake one.
 		    local( $self->{meta}->{key} ) = [ '_dummy_' ];
+		    local( $self->{meta}->{_key} ) = [ '_dummy_' ];
 		    local( $self->{chordsinfo}->{_dummy_} ) = { root_ord => 0 };
 		    $self->parse_chord($val);
 		};
@@ -2216,6 +2384,7 @@ sub dir_columns {
 	do_warn("Invalid argument for columns directive: $arg (should be a number)\n");
 	return 1;
     }
+    $self->add( type => "columns", value => $arg );
     # If there a column specifications in the config, retain them
     # if the number of columns match.
     unless( ref($config->{settings}->{columns}) eq 'ARRAY'
@@ -2861,8 +3030,9 @@ sub parse_chord {
 
     if ( $xc && $info ) {
 	my $key_ord;
-	$key_ord = $self->{chordsinfo}->{$self->{meta}->{key}->[-1]}->{root_ord}
-	  if $self->{meta}->{key};
+	$DB::single = 1;
+	$key_ord = $self->{chordsinfo}->{$self->{meta}->{_key}->[-1]}->{root_ord}
+	  if $self->{meta}->{_key};
 	if ( $xcmov && !defined $key_ord ) {
 	    do_warn("Warning: Transcoding to $xc without key may yield unexpected results\n");
 	    undef $xcmov;

@@ -13,8 +13,8 @@ use Developer::Dashboard::CollectorRunner;
 
 # R601 (tracker item 56, Michael's feature): a config.json command
 # entry gains an optional environment block. Instead of prefixing
-# the command string (TUX_TIMEOUT=30 TUX_TOTAL_TIMEOUT=420
-# TUX_SERVER=kermit d2 ch.tuxedo.status), the entry declares an
+# the command string (DEMO_TIMEOUT=30 DEMO_TOTAL_TIMEOUT=420
+# DEMO_SERVER=demo-host d2 demo.service.status), the entry declares an
 # environment object with the pairs and the command stays plain;
 # the runner sets those variables in the command's own environment
 # when it runs. Existing prefixed entries keep working as today.
@@ -36,9 +36,9 @@ chdir $home or die "Unable to chdir to $home: $!";
 # Control the ambient state for the three variables under test:
 # with any of them already defined in the caller's environment,
 # the assertions below would judge the caller's shell instead of
-# the runner (Q review on PR 152). Deleted locally for this run,
+# the runner. Deleted locally for this run,
 # so every assertion measures only what the runner itself does.
-delete local @ENV{qw(TUX_TIMEOUT TUX_TOTAL_TIMEOUT TUX_SERVER)};
+delete local @ENV{qw(DEMO_TIMEOUT DEMO_TOTAL_TIMEOUT DEMO_SERVER)};
 
 my $paths = Developer::Dashboard::PathRegistry->new(
     home            => $home,
@@ -54,25 +54,25 @@ my $runner   = Developer::Dashboard::CollectorRunner->new(
     paths      => $paths,
 );
 
-my $probe = q{perl -e 'print join(q{|}, map { defined $ENV{$_} ? $ENV{$_} : q{UNSET} } qw(TUX_TIMEOUT TUX_TOTAL_TIMEOUT TUX_SERVER))'};
+my $probe = q{perl -e 'print join(q{|}, map { defined $ENV{$_} ? $ENV{$_} : q{UNSET} } qw(DEMO_TIMEOUT DEMO_TOTAL_TIMEOUT DEMO_SERVER))'};
 
 # The environment block is honoured: the command stays plain and
 # the runner sets the declared pairs in the command's environment.
 {
     my $result = $runner->run_once(
         {
-            name        => 'tuxedo.collector',
+            name        => 'demo.collector',
             command     => $probe,
             cwd         => 'home',
             environment => {
-                TUX_TIMEOUT       => '30',
-                TUX_TOTAL_TIMEOUT => '420',
-                TUX_SERVER        => 'kermit',
+                DEMO_TIMEOUT       => '30',
+                DEMO_TOTAL_TIMEOUT => '420',
+                DEMO_SERVER        => 'demo-host',
             },
         }
     );
     is( $result->{exit_code}, 0, 'environment-block entry runs' );
-    is( $result->{stdout}, '30|420|kermit',
+    is( $result->{stdout}, '30|420|demo-host',
         'the command sees the environment block pairs' );
 }
 
@@ -90,7 +90,7 @@ my $probe = q{perl -e 'print join(q{|}, map { defined $ENV{$_} ? $ENV{$_} : q{UN
     is( $result->{exit_code}, 0, 'entry without a block runs' );
     is( $result->{stdout}, 'UNSET|UNSET|UNSET',
         'an entry without a block behaves exactly as today' );
-    ok( ( $ENV{TUX_SERVER} // '' ) ne 'kermit',
+    ok( ( $ENV{DEMO_SERVER} // '' ) ne 'demo-host',
         'the block does not leak into the runner process environment' );
 }
 
@@ -103,12 +103,12 @@ SKIP: {
     my $result = $runner->run_once(
         {
             name    => 'prefixed.collector',
-            command => q{TUX_SERVER=kermit perl -e 'print $ENV{TUX_SERVER}'},
+            command => q{DEMO_SERVER=demo-host perl -e 'print $ENV{DEMO_SERVER}'},
             cwd     => 'home',
         }
     );
     is( $result->{exit_code}, 0, 'prefixed entry still runs' );
-    is( $result->{stdout}, 'kermit',
+    is( $result->{stdout}, 'demo-host',
         'prefixed entry behaves exactly as today' );
 }
 
@@ -151,8 +151,8 @@ against it, then the five-leg Jenkins proof.
 
 =head1 EXAMPLES
 
-The tuxedo.collector job in this file is Michael's own example
-shape: TUX_TIMEOUT, TUX_TOTAL_TIMEOUT and TUX_SERVER declared in
+The demo.collector job in this file is Michael's own example
+shape: DEMO_TIMEOUT, DEMO_TOTAL_TIMEOUT and DEMO_SERVER declared in
 the block, the command left plain.
 
 =head1 EXPECTED STATE

@@ -3,7 +3,7 @@ package Developer::Dashboard::PathsRegistryArg;
 use strict;
 use warnings;
 
-our $VERSION = '6.43';
+our $VERSION = '6.50';
 
 use Exporter 'import';
 

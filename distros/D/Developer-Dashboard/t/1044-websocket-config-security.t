@@ -14,6 +14,21 @@ use Local::WebSocketProbe;
 
 my $LOADED = eval { require Developer::Dashboard::WebSocket; 1 };
 
+use JSON::PP ();
+my $JSON = JSON::PP->new->allow_nonref;
+
+# The two parts of a frame envelope, or the sentinel pair. Item 87:
+# a refusal travels in an envelope naming the identity it answers,
+# its payload naming the cause.
+sub envelope_parts {
+    my ($frame) = @_;
+    my $env = eval { $JSON->decode( $frame // '' ) };
+    return ( undef, '__NOT_AN_ENVELOPE__' )
+      if !$env || ref $env ne 'HASH' || !exists $env->{identity};
+    return ( $env->{identity},
+        defined $env->{payload} && !ref $env->{payload} ? $env->{payload} : '__NOT_A_TEXT_PAYLOAD__' );
+}
+
 my $home = Local::WebSocketProbe::make_home();
 local $ENV{HOME} = $home;
 my ( $paths, $config ) = Local::WebSocketProbe::paths_and_config($home);
@@ -82,13 +97,16 @@ my $CHOSEN_PORT;
     ok( $started, 'the server starts under a 0.0.0.0 bind' );
 
     SKIP: {
-        skip 'server did not start for the security checks', 3 if !$started;
+        skip 'server did not start for the security checks', 5 if !$started;
 
         my ( $anon, undef ) = Local::WebSocketProbe::ws_handshake($wide_port);
         Local::WebSocketProbe::ws_send_text( $anon, 'ws:collector:anything' ) if $anon;
         my ( undef, $anon_payload ) =
           $anon ? Local::WebSocketProbe::ws_recv_frame( $anon, 5 ) : ( undef, undef );
-        like( $anon_payload // '', qr/refus|login|helper|auth/i,
+        my ( $anon_identity, $anon_cause ) = envelope_parts($anon_payload);
+        is( $anon_identity // '', 'ws:collector:anything',
+            'under 0.0.0.0 the login refusal envelope names the identity it answers' );
+        like( $anon_cause, qr/refus|login|helper|auth/i,
             'under 0.0.0.0 a subscription without the helper login is refused, naming the cause' );
         close $anon if $anon;
 
@@ -109,9 +127,12 @@ my $CHOSEN_PORT;
         Local::WebSocketProbe::ws_send_text( $logged, 'ws:collector:anything' ) if $logged;
         my ( undef, $payload ) =
           $logged ? Local::WebSocketProbe::ws_recv_frame( $logged, 5 ) : ( undef, undef );
-        like( $payload // '', qr/anything/,
+        my ( $identity, $cause ) = envelope_parts($payload);
+        is( $identity // '', 'ws:collector:anything',
+            'with the helper login the answer envelope names the identity it answers' );
+        like( $cause, qr/anything/,
             'with the helper login the subscription is answered on its merits (the refusal, if any, names the collector, not the login)' );
-        unlike( $payload // '', qr/login|helper/i,
+        unlike( $cause, qr/login|helper/i,
             'with the helper login there is no login refusal' );
         close $logged if $logged;
     }

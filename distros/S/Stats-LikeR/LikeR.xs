@@ -3745,8 +3745,14 @@ code that runs in the scope (a predicate, or FETCH on a tied cell) may have
 deleted and freed it. The check compares pointers along the entry's bucket
 chain, using the hash read while the entry was known to be live, so it never
 reads a freed one; if the entry has gone, the iterator is left reset, which is
-what every walk did before. A tied hash is left alone: its iterator is
-FIRSTKEY/NEXTKEY, which any walk restarts.
+what every walk did before. A tied hash's iterator is FIRSTKEY/NEXTKEY,
+which any walk restarts, so it is left alone.
+
+Every hash, tied or not, is held for the scope, so a FETCH, or a predicate,
+that frees it from its container cannot free it under the walk.  Up to 0.3504
+a tied one was not: transpose() of an AoH or HoH whose tied row emptied the
+frame from its FETCH walked the freed row
+(t/tied_cell.borrowed_after_fetch.t).
 
 The pointers carry no restrict: they are perl containers, reachable by other
 routes.*/
@@ -3789,8 +3795,11 @@ static void S_iter_restore(pTHX_ void *p) {
 	SvREFCNT_dec((SV*)hv);
 }
 static void iter_keep(pTHX_ HV *hv) {
-	if (SvRMAGICAL(hv) && mg_find((SV*)hv, PERL_MAGIC_tied)) return;
 	SvREFCNT_inc_simple_void_NN((SV*)hv);
+	if (SvRMAGICAL(hv) && mg_find((SV*)hv, PERL_MAGIC_tied)) {
+		SAVEFREESV((SV*)hv); // held, with no iterator to keep
+		return;
+	}
 	HE *eiter = HvEITER_get(hv);
 	if (!eiter) {// idle: riter is -1 whenever eiter is NULL outside a walk
 		SAVEDESTRUCTOR_X(S_iter_reset, hv);
@@ -15337,13 +15346,14 @@ for i up to the column's own length, so a short column has fewer keys, as a
 sparse HoH row does.  A hole inside the column is a fresh undef, as the AoA
 branch reads one.  The column is held for the walk, because a cell's FETCH
 can delete or replace it in the frame.  ik is the call's position-key cache
-(pos_key()).  No restrict: every pointer here is perl data.*/
-static void tp_hoa_col(pTHX_ HV *out_hv, HE *he_col, AV *col, AV *ik) {
+(pos_key()).  ckey and chash are the column's key, from fr_he_keysv().  No
+restrict: every pointer here is perl data.*/
+static void tp_hoa_col(pTHX_ HV *out_hv, SV *ckey, U32 chash, AV *col, AV *ik) {
 	ENTER;
 	(void)sv_hold(aTHX_ (SV *)col);
 	const SSize_t len = av_len(col) + 1;
 	HV *o = newHV();
-	fr_store_he(aTHX_ out_hv, he_col, newRV_noinc((SV *)o)); // stored first, so a croak below frees it
+	(void)hv_store_ent(out_hv, ckey, newRV_noinc((SV *)o), chash); // stored first, so a croak below frees it
 	if (len > 0) hv_ksplit(o, (IV)len);
 	for (SSize_t i = 0; i < len; i++) {
 		SV *val = av_at(aTHX_ col, i);
@@ -15380,9 +15390,12 @@ static void tp_aoh(pTHX_ AV *in_av, size_t nrows, SV *row0, HV *out_hv) {
 		ITER_KEEP_BEGIN(rh);
 		hv_iterinit(rh);
 		for (HE *he; (he = hv_iternext(rh)) != NULL; ) {
-			SV *val = hv_iterval(rh, he);
-			SvGETMAGIC(val);
+			SV *val = hv_iterval(rh, he); // a tied row's FETCH waits for the SvGETMAGIC() below
+			/*he is read before the FETCH, which may delete it from the row and
+			free it.  Up to 0.3504 it was read after, and a FETCH that emptied
+			its own row handed tp_out_col() a freed entry.*/
 			HV *o = tp_out_col(aTHX_ out_hv, he, i == 0 ? (IV)nrows : 0);
+			SvGETMAGIC(val);
 			SV *cp = SvGMAGICAL(val) ? cf_dup(aTHX_ val) : flt_cell_copy(aTHX_ val);
 			(void)hv_store_ent(o, rk, cp, 0);
 		}
@@ -25332,6 +25345,19 @@ static void fr_store_he(pTHX_ HV *out, HE *he, SV *val) { // no restrict: perl-m
 	}
 }
 
+/*The key of he, an entry of another hash, as a new SV holding what keys()
+returns for it, and in *hash the hash to store it under (0 lets perl hash it).
+For a key that must outlive its entry: perl code run in between, such as a
+FETCH, can delete the entry and free it.*/
+static SV *fr_he_keysv(pTHX_ HE *he, U32 *restrict hash) { // no restrict on he: perl-managed
+	if (HeKLEN(he) == HEf_SVKEY) {
+		*hash = 0;
+		return newSVsv(HeSVKEY(he));
+	}
+	*hash = (HeKFLAGS(he) & HVhek_WASUTF8) ? 0 : HeHASH(he); // a WASUTF8 key goes back in as UTF-8, which hashes differently
+	return newSVhek(HeKEY_hek(he));
+}
+
 /* drop: new inner HV = every source key not present in drop_hv; cells shared.
  The source entry's own key bytes/utf8/hash are reused (no re-hash, utf8-safe).*/
 static HV *row_drop(pTHX_ HV *src, HV *drop_hv) {
@@ -33863,7 +33889,12 @@ _t1_col(src, kind, col, gidx, ng, R, type)
 	SV **cells; //row r's defined cell, NULL for undef or none
 	Newx(cells, R > 0 ? R : 1, SV *);
 	SAVEFREEPV(cells);
-	AV *keep = (AV *)sv_2mortal((SV *)newAV()); //copies of magical cells, so each is FETCHed once
+	/*A reference to every defined cell in cells[]: a magical cell's copy, so it
+	is FETCHed once, and a plain cell itself, so that a later cell's FETCH that
+	clears the frame cannot free it.  Up to 0.3504 plain cells were borrowed,
+	and such a FETCH made perl panic "attempt to copy freed scalar"
+	(t/tied_cell.borrowed_after_fetch.t).*/
+	AV *keep = (AV *)sv_2mortal((SV *)newAV());
 	fr_key k;
 	IV pos = 0; //kind 3: the column's position
 	if (kind == 1) fr_key_init(aTHX_ &k, col);
@@ -33894,6 +33925,8 @@ _t1_col(src, kind, col, gidx, ng, R, type)
 			av_push(keep, cp);
 			sv_setsv_nomg(cp, c);
 			c = cp;
+		} else if (c && SvOK(c)) {
+			av_push(keep, SvREFCNT_inc_simple_NN(c));
 		}
 		cells[r] = c && SvOK(c) ? c : NULL;
 	}
@@ -50565,56 +50598,59 @@ CODE:
  //how many keys each output row ends up with; 0 for a tied hash, which
  //keeps its keys behind FIRSTKEY/NEXTKEY and so just skips the pre-size
 		const IV nrows  = (IV)HvUSEDKEYS(in_hv);
-		HE      *he_row;
 		bool     first_row = 1; // the columns this row opens are the ones pre-sized; see tp_out_col()
 		short int hoa = -1; // -1 = not yet known, 0 = HoH, 1 = HoA; the first value decides
 		AV      *ik = (AV *)sv_2mortal((SV *)newAV()); // HoA: the position keys, made as the columns need them
 		retval_sv = sv_2mortal(newRV_noinc((SV *)out_hv));
 		ITER_KEEP_BEGIN(in_hv);
 		hv_iterinit(in_hv);
-		while ((he_row = hv_iternext(in_hv))) {
-			SV         *row_val = hv_iterval(in_hv, he_row);
-			HV         *in_inner_hv;
-			HE         *he_col;
+		for (HE *he_row; (he_row = hv_iternext(in_hv)) != NULL; ) {
+	/*The row's key, taken before any FETCH: one may delete he_row from the
+	frame and free it.  Up to 0.3504 every cell was stored under he_row
+	itself, and a tied row or cell whose FETCH emptied the frame stored the
+	rest of the row under a freed entry's key.  One SV a row, freed with the
+	row's scope; the column key is still read out of its HE, before the
+	cell's FETCH.  Up to 0.317 the cell loop called hv_iterkeysv() for the
+	column key once per *cell*, and every one of those SVs was mortal, so
+	none of them was reclaimed until the XSUB returned: a 3000x100 frame
+	took 29.1 MB of resident memory to produce a result of about 14.5 MB.
+	fr_he_keysv() also keeps the UTF-8 flag of a key perl stored downgraded
+	(WASUTF8), which the HePV()/HeUTF8() copy before it lost.*/
+			U32 rhash;
+			ENTER;
+			SV *rkey = fr_he_keysv(aTHX_ he_row, &rhash);
+			SAVEFREESV(rkey);
+			SV *row_val = hv_iterval(in_hv, he_row);
 			SvGETMAGIC(row_val);
 			if (hoa < 0)
 				hoa = (SvROK(row_val) && SvTYPE(SvRV(row_val)) == SVt_PVAV) ? 1 : 0;
 			if (hoa) {
 				if (!SvROK(row_val) || SvTYPE(SvRV(row_val)) != SVt_PVAV)
 					croak("Stats::LikeR::transpose: Hash mode – column '%" SVf
-						"' of a hash of arrays is not an array ref", SVfARG(hv_iterkeysv(he_row)));
-				tp_hoa_col(aTHX_ out_hv, he_row, (AV *)SvRV(row_val), ik);
-				continue;
+						"' of a hash of arrays is not an array ref", SVfARG(rkey));
+				tp_hoa_col(aTHX_ out_hv, rkey, rhash, (AV *)SvRV(row_val), ik);
+			} else {
+				if (!SvROK(row_val) || SvTYPE(SvRV(row_val)) != SVt_PVHV)
+					croak("Stats::LikeR::transpose: Hash mode – inner element is not a hash ref");
+				HV *in_inner_hv = (HV *)SvRV(row_val);
+				ITER_KEEP_BEGIN(in_inner_hv);
+				hv_iterinit(in_inner_hv);
+				for (HE *he_col; (he_col = hv_iternext(in_inner_hv)) != NULL; ) {
+					SV *val = hv_iterval(in_inner_hv, he_col); // a tied row's FETCH waits for the SvGETMAGIC() below
+					HV *out_inner_hv = tp_out_col(aTHX_ out_hv, he_col, first_row ? nrows : 0); // before the FETCH, as in tp_aoh()
+					SvGETMAGIC(val);
+					/*A copy, as README promises ("the input is never
+					modified"): storing the caller's own SV made
+					transpose($m)->{x}{a} = 99 write through to $m, and on a
+					tied row to the tie.  Its get magic has run, so the copy
+					does not FETCH again.*/
+					SV *cp = SvGMAGICAL(val) ? cf_dup(aTHX_ val) : flt_cell_copy(aTHX_ val);
+					(void)hv_store_ent(out_inner_hv, rkey, cp, rhash);
+				}
+				ITER_KEEP_END;
+				first_row = 0;
 			}
-			if (!SvROK(row_val) || SvTYPE(SvRV(row_val)) != SVt_PVHV)
-				croak("Stats::LikeR::transpose: Hash mode – inner element is not a hash ref");
-			in_inner_hv = (HV *)SvRV(row_val);
-	/*Both keys are read out of the HE itself rather than built as
-	an SV.  Up to 0.317 the cell loop below called hv_iterkeysv() for
-	the column key once per *cell*, and every one of those SVs was
-	mortal, so none of them was reclaimed until the XSUB returned: a
-	3000x100 frame took 29.1 MB of resident memory to produce a result
-	of about 14.5 MB.  fr_store_he() stores from the HE (its HeHASH(), so
-	no re-hash per cell) and allocates nothing, and the same frame peaked
-	at 14.6 MB with the hand-rolled store it replaced.  It also keeps the
-	UTF-8 flag of a key perl stored downgraded (WASUTF8), which the
-	HePV()/HeUTF8() copy it replaced lost.*/
-			ITER_KEEP_BEGIN(in_inner_hv);
-			hv_iterinit(in_inner_hv);
-			while ((he_col = hv_iternext(in_inner_hv))) {
-				SV *val = hv_iterval(in_inner_hv, he_col);
-				SvGETMAGIC(val);
-				HV *out_inner_hv = tp_out_col(aTHX_ out_hv, he_col, first_row ? nrows : 0);
-				/*A copy, as README promises ("the input is never
-				modified"): storing the caller's own SV made
-				transpose($m)->{x}{a} = 99 write through to $m, and on a
-				tied row to the tie.  Its get magic has run, so the copy
-				does not FETCH again.*/
-				SV *cp = SvGMAGICAL(val) ? cf_dup(aTHX_ val) : flt_cell_copy(aTHX_ val);
-				fr_store_he(aTHX_ out_inner_hv, he_row, cp);
-			}
-			ITER_KEEP_END;
-			first_row = 0;
+			LEAVE;
 		}
 		ITER_KEEP_END;
 	} else if (ref_type == SVt_PVAV && row0 && SvROK(row0) && SvTYPE(SvRV(row0)) == SVt_PVHV) { // Array-of-Hashes

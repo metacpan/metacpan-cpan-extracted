@@ -1,6 +1,6 @@
 package Langertha::Role::ToolResultImages;
 # ABSTRACT: Role for an engine whose tool results carry images the model sees
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
 
 
@@ -18,7 +18,7 @@ Langertha::Role::ToolResultImages - Role for an engine whose tool results carry 
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

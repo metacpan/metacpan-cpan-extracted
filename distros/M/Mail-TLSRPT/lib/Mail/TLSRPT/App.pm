@@ -1,6 +1,6 @@
 package Mail::TLSRPT::App;
 # ABSTRACT: App::Cmd base class
-our $VERSION = '2.20261112'; # VERSION
+our $VERSION = '2.20261210'; # VERSION
 use 5.20.0;
 use Mail::TLSRPT::Pragmas;
 use App::Cmd::Setup -app;
@@ -18,7 +18,7 @@ Mail::TLSRPT::App - App::Cmd base class
 
 =head1 VERSION
 
-version 2.20261112
+version 2.20261210
 
 =head1 AUTHOR
 

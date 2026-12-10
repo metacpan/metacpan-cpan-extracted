@@ -2,7 +2,7 @@ package DBIx::QuickDB::Driver::MySQL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000066';
+our $VERSION = '0.000067';
 
 use Capture::Tiny qw/capture/;
 use Carp qw/confess croak/;
@@ -33,6 +33,8 @@ sub verify_provider { croak "'$_[0]' does not implement verify_provider" }
 sub _run_as_root { $^O ne 'MSWin32' && $> == 0 }
 
 sub dbd_driver_order { shift; grep { $_ } @_, 'DBD::MariaDB', 'DBD::mysql' }
+
+my %DSN_DRIVER = ('DBD::MariaDB' => 'MariaDB', 'DBD::mysql' => 'mysql');
 
 sub server_bin_list  { qw/mysqld/ }
 sub client_bin_list  { qw/mysql/ }
@@ -86,8 +88,9 @@ sub provider_info {
 
 sub choose {
     my $this = shift;
+    my ($params) = @_;
 
-    my $spec = { bootstrap => 1, load_sql => 1 };
+    my $spec = {bootstrap => 1, load_sql => 1, dbd_driver => $params ? $params->{dbd_driver} : undef};
 
     require DBIx::QuickDB::Driver::MariaDB;
     my ($ok, $why) = DBIx::QuickDB::Driver::MariaDB->viable($spec);
@@ -125,7 +128,8 @@ sub new {
     my $class = shift;
 
     if ($class eq __PACKAGE__) {
-        my $real_class = $class->choose or croak("Neither MariaDB, MySQL (Oracle/Community), or Percona are viable");
+        my $params     = @_ == 1 ? $_[0] : {@_};
+        my $real_class = $class->choose($params) or croak($class->_dbd_driver_error($params) // "Neither MariaDB, MySQL (Oracle/Community), or Percona are viable");
         return $real_class->new(@_);
     }
 
@@ -160,9 +164,9 @@ sub version_string {
 
     unless ($binary) {
         if ($class_or_self eq __PACKAGE__) {
-            if (my $sel = $class_or_self->choose) {
-                $binary = $sel->server_bin;
-            }
+            my ($params) = grep { reftype($_) && reftype($_) eq 'HASH' && !blessed($_) } reverse @other;
+            my $sel = $class_or_self->choose($params) or croak($class_or_self->_dbd_driver_error($params // {}) // "Could not find a viable server binary");
+            $binary = $sel->server_bin;
         }
         else {
             $binary = $class_or_self->server_bin;
@@ -179,10 +183,12 @@ sub version_string {
 
 sub dbd_driver {
     my $in = shift;
+    my ($want) = @_;
 
-    return $in->{+DBD_DRIVER} if blessed($in) && $in->{+DBD_DRIVER};
+    $want //= $in->{+DBD_DRIVER} if blessed($in);
 
-    for my $driver ($in->dbd_driver_order) {
+    for my $driver ($want ? ($want) : $in->dbd_driver_order) {
+        next unless $DSN_DRIVER{$driver};
         my $file = $driver;
         $file =~ s{::}{/}g;
         $file .= ".pm";
@@ -193,6 +199,18 @@ sub dbd_driver {
     }
 
     return undef;
+}
+
+sub _dbd_driver_error {
+    my $this = shift;
+    my ($spec) = @_;
+
+    my $want = $spec->{dbd_driver} // (blessed($this) ? $this->{+DBD_DRIVER} : undef);
+    return undef if $this->dbd_driver($want);
+
+    return "Could not load either 'DBD::MariaDB' or 'DBD::mysql', needed for everything" unless $want;
+    return "dbd_driver '$want' is not supported, use 'DBD::MariaDB' or 'DBD::mysql'"     unless $DSN_DRIVER{$want};
+    return "Could not load '$want', the requested dbd_driver";
 }
 
 sub list_env_vars {
@@ -463,14 +481,10 @@ sub connect_string {
     my ($db_name) = @_;
     $db_name = 'quickdb' unless defined $db_name;
 
-    my $socket = $self->{+SOCKET};
+    my $dbd = $self->dbd_driver or croak $self->_dbd_driver_error({});
+    my $dsn = $DSN_DRIVER{$dbd};
 
-    if ($self->dbd_driver eq 'DBD::MariaDB') {
-        return "dbi:MariaDB:dbname=$db_name;mariadb_socket=$socket";
-    }
-    else {
-        return "dbi:mysql:dbname=$db_name;mysql_socket=$socket";
-    }
+    return "dbi:$dsn:dbname=$db_name;" . lc($dsn) . "_socket=$self->{+SOCKET}";
 }
 
 
@@ -506,8 +520,41 @@ See L<DBIx::QuickDB>.
 
 =item dbd_driver => $DRIVER
 
-Should be either L<DBD::mysql> or L<DBD::MariaDB>. If not specified then
-DBD::MariaDB is preferred with a fallback to DBD::MySQL.
+Either L<DBD::MariaDB> or L<DBD::mysql>, and any other name is refused. When
+given, only that DBD is used, and
+C<viable()> reports the driver not viable if it cannot be loaded. When not
+given, DBD::MariaDB is used if installed, otherwise DBD::mysql.
+
+Without C<dbd_driver>, an environment variable can name a DBD to try before
+that default order:
+
+    QDB_MYSQLD_DBD=DBD::mysql prove -l t/
+
+=over 4
+
+=item * MariaDB servers read C<QDB_MARIADB_DBD>, then C<QDB_MYSQLD_DBD>.
+
+=item * MySQL Community servers read C<QDB_MYSQLD_DBD>.
+
+=item * Percona servers read C<QDB_PERCONA_DBD>, then C<QDB_MYSQLD_DBD>.
+
+=back
+
+If the named DBD is not DBD::MariaDB or DBD::mysql, or cannot be loaded, it is
+skipped.
+
+=back
+
+=head1 NOTES
+
+=over 4
+
+=item 1.
+
+The generic C<MySQL> driver tries MariaDB, then MySQL Community, then Percona,
+and takes the first whose server binary is anywhere on C<PATH>. A MariaDB later
+in C<PATH> wins over a MySQL or Percona install that comes first. Name
+C<MariaDB>, C<MySQLCom> or C<Percona> as the driver to pick one.
 
 =back
 

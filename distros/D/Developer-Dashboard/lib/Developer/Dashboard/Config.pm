@@ -3,12 +3,12 @@ package Developer::Dashboard::Config;
 use strict;
 use warnings;
 
-our $VERSION = '6.43';
+our $VERSION = '6.50';
 
 use File::Spec;
 use File::Path qw(make_path);
 use JSON::XS ();
-use Developer::Dashboard::JSON qw(json_decode json_encode);
+use Developer::Dashboard::JSON qw(json_decode json_encode json_normalize_booleans);
 
 # new(%args)
 # Constructs a configuration loader bound to files and paths.
@@ -313,7 +313,7 @@ sub indicator_collectors {
         next if ref( $job->{indicator} ) ne 'HASH';
         next if !defined $job->{name} || $job->{name} eq '';
         next if defined $job->{disable} && $self->_collector_disable_flag( $job->{disable} );
-        push @indicators, { name => $job->{name}, indicator => $job->{indicator} };
+        push @indicators, { name => $job->{name}, indicator => json_normalize_booleans( $job->{indicator} ) };
     }
     return \@indicators;
 }

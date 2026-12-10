@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::Boolean;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 use Carp qw/croak/;
 use JSON::PP();
@@ -382,6 +382,39 @@ sub canonical_key_value {
     my ($value, $field) = @_;
     return $class->deflate($value, $field);
 }
+
+=pod
+
+=over 4
+
+=item $bool = $type->validate_raw($raw, field => \%field, connection => $conn)
+
+Returns true if C<$raw> is 1 or 0, what C<deflate()> writes.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$raw - Required: The value to check.
+
+=back
+
+=over 4
+
+=item * field => \%field, connection => $conn - Optional: Not used.
+
+=back
+
+    my $yes = DBIx::QuickORM::Type::Boolean->validate_raw(1);         # 1
+    my $no  = DBIx::QuickORM::Type::Boolean->validate_raw('true');    # 0
+
+=back
+
+=cut
+
+sub validate_raw { defined($_[1]) && !ref($_[1]) && ($_[1] eq '1' || $_[1] eq '0') ? 1 : 0 }
 
 1;
 

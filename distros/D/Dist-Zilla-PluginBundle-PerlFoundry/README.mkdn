@@ -1,0 +1,231 @@
+# NAME
+
+Dist::Zilla::PluginBundle::PerlFoundry - Create distributions like the PerlFoundry
+
+# VERSION
+
+version 1.0002
+
+# DESCRIPTION
+
+This is the plugin bundle that Ruthie uses to release
+her distributions. It's roughly equivalent to
+
+    ; Source gathering and file selection
+
+    [Git::GatherDir]
+    exclude_filename = Makefile.PL
+    exclude_filename = Build.PL
+    exclude_filename = META.json
+    exclude_filename = META.yml
+    exclude_filename = MANIFEST
+    exclude_filename = cpanfile
+
+    [PruneCruft]
+    [ManifestSkip]
+    [ExecDir]
+
+    ; Version management
+
+    [PreviousVersion::Changelog]
+
+    [NextVersion::Semantic]
+    major = MAJOR, API CHANGES
+    minor = MINOR, NEW FEATURES, ENHANCEMENTS
+    revision = REVISION, BUG FIXES, DOCUMENTATION, STATISTICS
+    format = %d.%02d%02d
+
+    ; Repository integration and contributors
+
+    [Github::Update]
+
+    [Github::Meta]
+    remote = origin
+    p3rl = 1
+    metacpan = 0
+
+    [Git::Contributors]
+    [ContributorsFile]
+
+    ; Distribution policies and documentation
+
+    [License]
+    [ContributorCovenant]
+    [InstallGuide]
+
+    [SecurityPolicy]
+    -policy = Individual
+
+    ; Source and POD munging
+
+    [OurPkgVersion]
+
+    [Authority]
+    authority = cpan:GEEKRUTH
+    locate_comment = 1
+
+    [PerlTidy]
+    perltidyrc = perltidyrc
+
+    [CopyrightYearFromGit]
+    [CoalescePod]
+    [PodWeaver]
+    [ReadmeMarkdownFromPod]
+
+    ; Changelog management
+
+    [ChangeStats::Git]
+    group = STATISTICS
+    develop_branch = main
+    release_branch = releases
+
+    [NextRelease]
+    time_zone = America/New_York
+
+    ; Prerequisites and distribution metadata
+
+    [AutoPrereqs]
+    skip = parent
+
+    [MinimumPerl]
+    default_version = 5.028
+
+    [Prereqs::Plugins]
+    [MetaProvides::Package]
+    [MetaData::BuiltWith]
+
+    ; Generated tests
+
+    [Test::Compile]
+    [Test::CVE]
+    [Test::EOF]
+    [Test::EOL]
+    [Test::Fixme]
+    [Test::Kwalitee::Extra]
+    [Test::MixedScripts]
+    [Test::NoTabs]
+    [Test::ReportPrereqs]
+    [Test::TrailingSpace]
+    [Test::UnusedVars]
+
+    [Test::Perl::Critic]
+    critic_config = perlcriticrc
+
+    ; Build artifacts
+
+    [MakeMaker]
+    eumm_version = 7.22
+
+    [CPANFile]
+    [MetaYAML]
+    [MetaJSON]
+    [CycloneDX]
+    [INI::Baked]
+    [Manifest]
+
+    ; Release validation
+
+    [CheckChangesHasContent]
+    [Git::Check]
+    [SchwartzRatio]
+    [RunExtraTests]
+    [TestRelease]
+    [ConfirmRelease]
+
+    ; Release and repository management
+
+    [Git::Commit]
+
+    [Git::CommitBuild]
+    branch =
+    release_branch = releases
+    multiple_inheritance = 1
+
+    [Git::Tag]
+    tag_format = v%v
+    branch = release
+
+    [Git::Push]
+    push_to = origin main release
+
+    [FakeRelease]
+    ; because I prefer to push to PAUSE manually!
+
+# ARGUMENTS
+
+- `autoprereqs_skip`
+
+    Passed as `skip` to AutoPrereqs.
+
+- `authority`
+
+    Passed to [Dist::Zilla::Plugin::Authority](https://metacpan.org/pod/Dist%3A%3AZilla%3A%3APlugin%3A%3AAuthority).
+
+- `builder`
+
+    `ModuleBuild` or `MakeMaker`. Defaults to `MakeMaker`.
+
+- `mb_class`
+
+    Specifies the Module::Build subclass to use when generating
+    `Build.PL`. This value is passed to the
+    [Dist::Zilla::Plugin::ModuleBuild](https://metacpan.org/pod/Dist%3A%3AZilla%3A%3APlugin%3A%3AModuleBuild) plugin.
+
+    This option is only applicable when `builder` is set to
+    `ModuleBuild`. It is ignored when using `MakeMaker`.
+
+    If not specified, the ModuleBuild plugin's default behavior
+    is used.
+
+        [@GEEKRUTH]
+        builder = ModuleBuild
+        mb_class = My::Builder
+
+- `eumm_version`
+
+    Specifies the minimum version of [ExtUtils::MakeMaker](https://metacpan.org/pod/ExtUtils%3A%3AMakeMaker)
+    required to configure the distribution. This value is passed
+    to the [Dist::Zilla::Plugin::MakeMaker](https://metacpan.org/pod/Dist%3A%3AZilla%3A%3APlugin%3A%3AMakeMaker) plugin.
+
+    This option is only applicable when `builder` is set to
+    `MakeMaker`, which is the default builder for this bundle.
+    It is ignored when using `ModuleBuild`.
+
+    If not specified, the MakeMaker plugin's default behavior
+    is used.
+
+        [@GEEKRUTH]
+        eumm_version = 7.22    ; the default
+
+- `dev_branch`
+
+    Master development branch.
+
+    Defaults to `main`.
+
+- `release_branch`
+
+    Branch on which the CPAN images are committed.
+
+    Defaults to `releases`.
+
+- `remove_plugin`
+
+    Lets you drop a plugin from the bundle for this distro; see [Dist::Zilla::Role::PluginBundle::PluginRemover](https://metacpan.org/pod/Dist%3A%3AZilla%3A%3ARole%3A%3APluginBundle%3A%3APluginRemover).
+
+- `upstream`
+
+    The name of the upstream repo.
+
+    Defaults to `origin`.
+
+# AUTHOR
+
+D Ruth Holloway <ruth@perlfoundry.org>
+
+# COPYRIGHT AND LICENSE
+
+This software is copyright (c) 2026 by D Ruth Holloway.
+
+This is free software; you can redistribute it and/or modify it under
+the same terms as the Perl 5 programming language system itself.

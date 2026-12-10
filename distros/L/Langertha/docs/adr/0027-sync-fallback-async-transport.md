@@ -297,3 +297,43 @@ There is no path that moves the built client to another loop (`_async_loop` is `
 change needs no handling. Test: `t/45_async_http_loop_lifecycle.t` (many short-lived engines with
 and without a keep-alive request, an injected client, an own `_async_loop`, and silent global
 destruction). Before the fix it left 50 notifiers for 50 engines.
+
+## Update (k434 — module names go through `Module::Runtime`; hard dependencies load at compile time)
+
+Two housekeeping changes that touch this ADR's transport code without changing its decision:
+
+- **`ConnectCheck::connect_error` loads through `Module::Runtime::require_module`** instead of a
+  hand-built `Foo/Bar.pm` path. A load failure still comes back as the one-line error naming the
+  module (k353); the check itself, its SSL rule and the backend selection are unchanged. The
+  selection seam keeps `eval { require Net::Async::HTTP }`, because that module is `recommends`
+  and its absence is the normal sync-fallback case.
+- **Hard dependencies the transport and the inline-image fetch use load with `use X ()` at the
+  top of the file** (`HTTP::Request`, `HTTP::Response`, `HTTP::Date`, `LWP::UserAgent`, `URI`,
+  `Socket`: `Content::Image`, `HTTP::UserAgent`, `Role::HTTP`, `Role::AnthropicCompatible`,
+  `Role::Tools`, `RateLimit`, `Engine::Gemini`, `Trace::OTLP`) rather than a `require` inside the
+  method. `HTTP::Request` / `HTTP::Response` come in through `HTTP::Message` (`requires` in the
+  `cpanfile`), `Socket` is core, the rest are `requires` themselves, so the
+  sync LWP fallback needs nothing new. In the files k434 touched, a `require` inside a method
+  stays for `Net::Async::HTTP`, `IO::Async::Loop`, `Request::SyncHTTP`, `HTTP::Redirect` and
+  `ConnectCheck`; `Compress::Raw::*`, the `LWP::Protocol::http(s)` hook patching and internal
+  `Langertha::*` requires were left lazy on purpose. `Role::Langfuse` still requires
+  `HTTP::Request` / `HTTP::Response` inside two helpers.
+
+## Update (k438 — the trace transport loads its HTTP modules at compile time too)
+
+The last sentence of the k434 Update no longer holds. `Role::Langfuse` (the ingestion transport
+that `Plugin::Langfuse` and `Plugin::OTel` share) loads `HTTP::Request`, `HTTP::Response` and
+`LWP::UserAgent`, and `Plugin::OTel` loads `HTTP::Request`, with `use X ()` at the top of the
+file; all three are `requires` (through `HTTP::Message` and `LWP::UserAgent`), so the sync
+fallback needs nothing new.
+
+The reason is the k193 abort, not only house style. `Plugin::OTel::_send_chunks_f` required
+`HTTP::Request` in its own frame, inside the loop body, right before it awaited the send. With a
+coderef in `@INC`, perl 5.38+ localizes `$INC` around the hook call, and Future::AsyncAwait 0.71
+aborts the process when it suspends a frame that still holds that savestack entry
+(`Future::AsyncAwait panic: ... SAVEt_SV with gv != PL_errgv ($main::INC)`). A Langertha engine
+as host never reached it, because `Role::HTTP` loads `HTTP::Request` with the engine; a bare host
+whose send suspends did. `Role::Langfuse`'s requires sat in plain subs, whose `local $INC` is
+unwound when the sub returns, so that path never aborted; they moved with it. Test:
+`t/48_async_require_inc_hook.t` (a host that loads no HTTP module, flushing both plugins through
+a pending request).

@@ -24,6 +24,7 @@ use ChordPro::Files;
 use ChordPro::Paths;
 use ChordPro::Utils;
 use Text::ParseWords qw(shellwords);
+use Ref::Util qw( is_arrayref is_hashref );
 
 use constant { QUICKJS   => "QuickJS",
 	       QUICKJSXS => "QuickJS_XS" };
@@ -42,28 +43,16 @@ sub can( $class, $method ) {
     return \&abc2svg;
 }
 
+use ChordPro::Utils qw( beo beo_backend );
 my $backend;
-
-# Fetch a value for key $k from hash $h, with possible specialisation
-# for the current backend.
-# NOTE: This is a copy from Song.pm. Redo later.
-sub beo {
-    my ( $h, $k ) = @_;
-    if ( exists( $h->{$backend} )
-	 && exists( $h->{$backend}->{$k} )
-	 && defined( $h->{$backend}->{$k} ) ) {
-	return $h->{$backend}->{$k};
-    }
-    return '' unless exists($h->{$k}) && defined($h->{$k});
-    return $h->{$k};
-}
 
 # Default entry point.
 
 sub abc2svg( $song, %args ) {
 
     my $abc2svg = info();
-    $backend = lc $song->{generate};
+    $backend = beo_backend( lc $song->{generate} );
+
     my $cfg = { %{$config->{delegates}->{abc} } };
 
     if ( DEBUG() ) {
@@ -122,8 +111,22 @@ sub abc2svg( $song, %args ) {
 	'%%stretchlast 0',
 	'%%trimsvg 1',
 	'%%staffsep 0',
-	$backend =~ /html/ ? ( '%%fullsvg 1' ) : (),
-	@{ beo( $cfg, 'preamble' ) || [] } );
+      );
+
+    # Only override if there is actual content.
+    if ( is_arrayref($cfg->{preamble}) && @{$cfg->{preamble}} > 0 ) {
+	@preamble = @{$cfg->{preamble}};
+    }
+
+    if ( $backend =~ /^html.+/ ) {
+	push( @preamble, @{$cfg->{html}->{preamble}} )
+	  if is_arrayref(@{$cfg->{html}->{preamble}});
+	push( @preamble, @{$cfg->{$backend}->{preamble}} )
+	  if is_arrayref(@{$cfg->{$backend}->{preamble}});
+    }
+    elsif ( is_arrayref($cfg->{$backend}->{preamble}) ) {
+	push( @preamble, @{$cfg->{$backend}->{preamble}} );
+    }
 
     if ( defined $elt->{opts}->{transpose} ) {
 	my $tr = $elt->{opts}->{transpose};

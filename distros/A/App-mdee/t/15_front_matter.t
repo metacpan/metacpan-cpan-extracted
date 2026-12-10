@@ -26,9 +26,11 @@ my $marks = join ' ',
     q(--cm 'meta_mark=sub{"<MM:$_>"}'),
     q(--cm 'meta_block=sub{"<MB:$_>"}');
 
+# The colors of a highlighter (highlight) are seen in t/16_highlight.t:
+# here the layout, with highlight=0.
 sub show {
     my($text, $config) = @_;
-    my $opt = $config ? "'-Mmd::config($config)'" : '-Mmd';
+    my $opt = "'-Mmd::config(" . join(',', 'highlight=0', $config // ()) . ")'";
     my $out = run("$opt $marks -- " . md_file($text))->stdout;
     $out =~ s/\e\[[\d;]*[mK]//g;
     $out;

@@ -1,6 +1,6 @@
 package Langertha::Request::SyncHTTP;
 # ABSTRACT: Synchronous LWP-backed HTTP client satisfying the async do_request contract
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Future;
 
@@ -86,7 +86,7 @@ Langertha::Request::SyncHTTP - Synchronous LWP-backed HTTP client satisfying the
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head2 user_agent
 

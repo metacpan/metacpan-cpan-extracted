@@ -1,14 +1,17 @@
 package Langertha::Role::Langfuse;
 # ABSTRACT: Langfuse observability integration
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
-use Time::HiRes qw( gettimeofday tv_interval );
+use Time::HiRes qw( gettimeofday );
 use Carp qw( croak );
 use JSON::MaybeXS qw( JSON );
 use MIME::Base64 qw( encode_base64 );
 use Scalar::Util qw( blessed );
 use Future;
 use Future::AsyncAwait;
+use HTTP::Request ();
+use HTTP::Response ();
+use LWP::UserAgent ();
 
 
 has langfuse_public_key => (
@@ -105,10 +108,7 @@ sub _langfuse_id {
 
 sub langfuse_timestamp {
   my ( $self ) = @_;
-  my ($s, $us) = gettimeofday;
-  my @t = gmtime($s);
-  return sprintf("%04d-%02d-%02dT%02d:%02d:%02d.%03dZ",
-    $t[5]+1900, $t[4]+1, $t[3], $t[2], $t[1], $t[0], int($us/1000));
+  return $self->_langfuse_iso_after( [ gettimeofday ], 0 );
 }
 
 
@@ -300,7 +300,6 @@ has langfuse_flush_batch_size => (
 
 sub _langfuse_ingestion_request {
   my ( $class, %args ) = @_;
-  require HTTP::Request;
   my $auth = encode_base64( $args{public_key} . ':' . $args{secret_key}, '' );
   return HTTP::Request->new(
     POST => $args{url} . '/api/public/ingestion',
@@ -342,7 +341,6 @@ sub _langfuse_send_f {
   my ( $class, $engine, $request, %args ) = @_;
   my $http = $engine ? $engine->_async_http : undef;
   unless ( blessed($http) && !$http->isa('Langertha::Request::SyncHTTP') ) {
-    require LWP::UserAgent;
     my $ua = LWP::UserAgent->new( agent => $args{agent}, timeout => $args{timeout} );
     return Future->done( $ua->request($request) );
   }
@@ -351,7 +349,6 @@ sub _langfuse_send_f {
       my ( $message ) = @_;
       $message = ( split /\n/, "$message" )[0] // 'request failed';
       # Same shape LWP gives a transport failure, so both paths report alike.
-      require HTTP::Response;
       return Future->done( HTTP::Response->new(
         500, $message, [ 'Client-Warning' => 'Internal response' ],
       ) );
@@ -425,6 +422,10 @@ async sub langfuse_flush_f {
 # past end. Sub-millisecond precision in the underlying hires time is
 # rounded to whole milliseconds to match the rest of Langfuse timestamp
 # formatting.
+#
+# The one Langfuse timestamp formatter (k431): langfuse_timestamp is
+# "now" at zero delta, and Langertha::Plugin::Langfuse calls both as class
+# methods, so engine and plugin events carry the same stamps.
 sub _langfuse_iso_after {
   my ( $self, $start_hires, $delta_seconds ) = @_;
   # Guard against clock skew / monotonic drift producing a negative delta
@@ -433,9 +434,12 @@ sub _langfuse_iso_after {
   # to report a same-instant end_time than a wall-clock trip into the past.
   $delta_seconds = 0 if $delta_seconds < 0;
   my ($s, $us) = @$start_hires;
-  my $delta_us = $delta_seconds * 1_000_000;
-  $s += int( ($us + $delta_us) / 1_000_000 );
-  $us = int( ($us + $delta_us) % 1_000_000 );
+  # Round to the whole microsecond (gettimeofday's resolution) before
+  # splitting: % truncates its operands, and on long-double perls
+  # 0.001 * 1_000_000 is a hair under 1000, which lost the millisecond.
+  my $total_us = int( $us + $delta_seconds * 1_000_000 + 0.5 );
+  $s += int( $total_us / 1_000_000 );
+  $us = $total_us % 1_000_000;
   $us = 0 if $us < 0;
   my @t = gmtime($s);
   return sprintf("%04d-%02d-%02dT%02d:%02d:%02d.%03dZ",
@@ -516,7 +520,7 @@ Langertha::Role::Langfuse - Langfuse observability integration
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

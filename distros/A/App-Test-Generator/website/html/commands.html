@@ -150,9 +150,11 @@ test-generator-mutate --min-score 85 --json mutation.json
 				<tr><td><code>--json FILE</code></td><td>Write the machine-readable report. <code>mutation.json</code> is what the dashboard reads.</td></tr>
 				<tr><td><code>--min-score N</code></td><td>Exit non-zero if the kill percentage falls below <code>N</code>.</td></tr>
 				<tr><td><code>--changed_only</code>, <code>--base_sha SHA</code></td><td>Mutate only files changed against a git base — the fast mode for a pull request.</td></tr>
-				<tr><td><code>--exclude REGEX</code></td><td>Skip files matching the pattern. Repeatable.</td></tr>
-				<tr><td><code>--cover_json FILE</code></td><td>Use a Devel::Cover report to prioritise mutants in covered code.</td></tr>
-				<tr><td><code>--fail-fast</code></td><td>Stop at the first surviving mutant.</td></tr>
+				<tr><td><code>--exclude PATH</code></td><td>Skip files whose path contains this text (a plain substring, not a pattern). Repeatable.</td></tr>
+				<tr><td><code>--cover_json FILE</code></td><td>The <code>cover -report json</code> output, used to approximate the LCSAJ table.</td></tr>
+				<tr><td><code>--timeout SECONDS</code></td><td>The longest one mutant's <code>prove</code> run may take. A run that takes longer is stopped and the mutant counts as killed. Default ten times the baseline run, at least 60; <code>0</code> turns it off.</td></tr>
+				<tr><td><code>--mutation_level full|fast</code></td><td><code>fast</code> runs one representative mutant per mutation site. Default <code>full</code>.</td></tr>
+				<tr><td><code>--fail-fast</code></td><td>Reserved; currently has no effect.</td></tr>
 				<tr><td><code>-v</code>, <code>--verbose</code></td><td>Show each mutant as it is applied and tested.</td></tr>
 			</tbody>
 		</table>
@@ -322,7 +324,7 @@ instrument-modules lib/My/Module.pm
 
 <footer class="site-footer">
 	<div class="wrap">
-		<p>App::Test::Generator 0.53 — Copyright 2025&ndash;2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
+		<p>App::Test::Generator 0.54 — Copyright 2025&ndash;2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
 		<p>
 			<a href="https://metacpan.org/dist/App-Test-Generator">MetaCPAN</a> ·
 			<a href="https://github.com/nigelhorne/App-Test-Generator">Source</a> ·

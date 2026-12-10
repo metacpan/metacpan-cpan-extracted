@@ -1,5 +1,8 @@
 Revision history for Crypt-Liboqs-Sign
 
+0.02    2026-12-09
+        - Fix test for ML-DSA extmu
+
 0.01    2026-03-07
         - Initial release
         - Drop-in replacement for Crypt::PQClean::Sign

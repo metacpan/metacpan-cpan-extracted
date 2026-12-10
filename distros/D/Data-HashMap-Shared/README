@@ -441,24 +441,45 @@ DESCRIPTION
     created or a frozen map still has a write in flight, and "SHM_CORRUPT" for
     a header an interrupted create left half written.
 
+    "SHM_ATTACH_OBSERVE" maps any map, live or frozen, read-only for a process
+    that must never change it. Its reads take no lock and no reader slot, set
+    no LRU bit and never recover a dead writer: a read torn by a concurrent
+    write is retried until the lane's deadline, then returns "SHM_TIMEOUT",
+    and an update a dead writer left unfinished returns "SHM_STALE" until a
+    writer recovers it. Writes return "SHM_READONLY".
+
     Share mappings and tables across threads and give each lane its own
     "ShmCtx". Keep the table alive during "shm_route"; the returned mapping
     has its own reference, outlives the table, and is released with
     "shm_detach". "shm_route_borrowed" returns a table-owned mapping, valid
-    while the table remains attached. A context pins each mapping it uses
-    until it is freed or "shm_ctx_release_all" returns its pins and reader
-    slots; operations must return before a context is freed or reused.
+    while the table remains attached. "shm_route_index" names the shard a key
+    routes to and "shm_table_shard" returns a shard by index, also owned by
+    the table. "shm_mapping_file" reports the device and inode a mapping was
+    attached at, to detect a file replaced under its path. A context pins each
+    mapping it uses until it is freed or "shm_ctx_release_all" returns its
+    pins and reader slots; operations must return before a context is freed or
+    reused.
 
     Strings and integers are copied into caller-owned buffers. "SHM_TOO_LARGE"
     reports a short output buffer, oversized byte keys or values, or
-    insufficient table or arena capacity for an insert. A TTL other than 0 or
-    "SHM_API_DEFAULT_TTL" needs a TTL-enabled map and otherwise returns
-    "SHM_INCOMPATIBLE". Timeouts bound lock acquisition, including the wait
-    for readers to drain; work already holding a lock, including recovery, can
-    take longer. A lock that needs a reader slot on a shard with none free
-    returns "SHM_AGAIN", though a lock-free lookup can still succeed.
-    "shm_ctx_slots_in_use" counts a lane's slots and
+    insufficient table or arena capacity for an insert. A TTL of 0 is
+    permanent and "SHM_API_DEFAULT_TTL" takes the map's default; any other TTL
+    needs a TTL-enabled map and otherwise returns "SHM_INCOMPATIBLE".
+    "shm_add_ttl" inserts only when the key is absent or expired, and
+    otherwise returns "SHM_EXISTS". Timeouts bound lock acquisition, including
+    the wait for readers to drain; work already holding a lock, including
+    recovery, can take longer. A lock that needs a reader slot on a shard with
+    none free returns "SHM_AGAIN", though a lock-free lookup can still
+    succeed. "shm_ctx_slots_in_use" counts a lane's slots and
     "shm_writer_registry_overflows" counts registry allocation failures.
+
+    "shm_writer_state" judges the write lock as the lock paths do: free, a
+    live writer, a dead one, or "SHM_WRITER_RECYCLED" when the lock names this
+    process but no thread of it holds the map, so a dead writer's PID was
+    reused. "shm_recover_writer" repairs a dead writer's lock as a lock path
+    would, without a key operation or deadline, and reports whether this call
+    did the repair; it returns "SHM_READONLY" on a read-only or observing
+    mapping.
 
     Attach only files from trusted owners on the same architecture and PID
     namespace, and keep the backing file intact while it is mapped. After a

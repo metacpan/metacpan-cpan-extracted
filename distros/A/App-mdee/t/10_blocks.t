@@ -25,6 +25,28 @@ my @cases = (
     [ 'nested quotes',        "> q1\nq2\n> > deep\n> > more\n",               [qw(1-2/1 3-4/2)] ],
     [ 'setext heading',       "Setext\n=====\n\nx\ny\n",                      [qw(4-5/0)] ],
     [ 'heading and japanese', "# 見出し\n\n日本語の\n段落。\n",                [qw(3-4/0)] ],
+    # fenced containers (pandoc, Qiita, Zenn): the fences are not in a paragraph
+    [ 'qiita note',           ":::note info\n一行目。\n二行目。\n:::\n\npara\n", [qw(2-3/0 6-6/0)] ],
+    [ 'zenn message',         ":::message alert\nx\n:::\n",                  [qw(2-2/0)] ],
+    [ 'pandoc fenced div',    "::: note\nx\n:::\n\n::: {.a .b}\ny\n:::\n",  [qw(2-2/0 6-6/0)] ],
+    [ 'longer closing fence', "::: note\nx\n::::::\nafter\n",               [qw(2-2/0 4-4/0)] ],
+    # a container in a container is not looked for: its fences are text
+    [ 'nested containers',    "::::: outer\n::: inner\nx\ny\n:::\n:::::\nz\n", [qw(2-5/0 7-7/0)] ],
+    [ 'shorter fence is text',"::::note\nx\n:::\ny\n::::\n",                [qw(2-4/0)] ],
+    [ 'blank lines inside',   ":::note\n\nx\ny\n\n:::\n",                   [qw(3-4/0)] ],
+    # as for a fenced code block, the markers of a quote are not skipped
+    [ 'container in a quote', "> :::note info\n> x\n> :::\n",               [qw(1-3/1)] ],
+    # indented by 4, a code block: the closing fence below closes nothing
+    [ 'indented by 4',        "    :::note\nx\n:::\n",                       [qw(2-3/0)] ],
+    [ 'container, crlf',      ":::note info\r\nx\r\ny\r\n:::\r\n",          [qw(2-3/0)] ],
+    [ 'colons in code',       "```\n:::note\n```\n\npara\n",                 [qw(5-5/0)] ],
+    [ 'colons inside a line', "a ::: b\nc\n",                               [qw(1-2/0)] ],
+    [ 'colons, none open',    "text\n:::\nmore\n",                           [qw(1-3/0)] ],
+    # an opening fence never closed is text
+    [ 'no closing fence',     ":::note\nx\n\ny\n",                            [qw(1-2/0 4-4/0)] ],
+    # limitation: an opening fence without its own closing fence takes the
+    # next one, and the opening fence of that container is text
+    [ 'closing of the next',  ":::note\nx\n\n::: en\ny\n:::\n",              [qw(2-2/0 4-5/0)] ],
 );
 
 for my $parser (@parsers) {

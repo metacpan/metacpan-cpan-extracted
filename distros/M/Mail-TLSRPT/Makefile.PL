@@ -25,9 +25,11 @@ my %WriteMakefileArgs = (
     "Date::Parse" => 0,
     "DateTime" => 0,
     "English" => 0,
+    "IO::Compress::Gzip" => 0,
     "IO::Uncompress::Gunzip" => 0,
     "Import::Into" => 0,
     "JSON" => 0,
+    "MIME::Base64" => 0,
     "Moo" => 0,
     "Net::IP" => 0,
     "Prometheus::Tiny::Shared" => 0,
@@ -42,14 +44,13 @@ my %WriteMakefileArgs = (
   },
   "TEST_REQUIRES" => {
     "Clone" => 0,
-    "IO::Compress::Gzip" => 0,
-    "MIME::Base64" => 0,
     "Prometheus::Tiny" => 0,
     "Test::Exception" => 0,
     "Test::More" => 0,
+    "Time::HiRes" => 0,
     "lib" => 0
   },
-  "VERSION" => "2.20261112",
+  "VERSION" => "2.20261210",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -75,6 +76,7 @@ my %FallbackPrereqs = (
   "Test::Exception" => 0,
   "Test::More" => 0,
   "Text::CSV" => 0,
+  "Time::HiRes" => 0,
   "Type::Utils" => 0,
   "Types::Standard" => 0,
   "constant" => 0,

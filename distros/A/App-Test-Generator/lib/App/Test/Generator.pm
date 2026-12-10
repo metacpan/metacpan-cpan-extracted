@@ -1,10 +1,5 @@
 package App::Test::Generator;
 
-# FIXME: SchemaExtractor does not strip comments before scanning for a sub's parameters,
-#	so a comment that quotes a parameter-declaration idiom is read as a real declaration
-#	and fails --strict-pod=fatal (seen in generate(); the comment there was reworded)
-# FIXME: Schema extraction is not deterministic: SchemaExtractor::_build_schema_from_meta
-#	extracts its output type as hashref on some runs and string on others (hash order)
 # TODO: Test validator from Params::Validate::Strict 0.16
 # TODO: positional args - when config_undef is set, see what happens when not all args are given
 # TODO: The Dup and TER1/2/3 columns should be moved from the Mutation table
@@ -56,7 +51,7 @@ use Exporter 'import';
 
 our @EXPORT_OK = qw(generate);
 
-our $VERSION = '0.53';
+our $VERSION = '0.54';
 
 Readonly my $DEFAULT_ITERATIONS      => 30;
 Readonly my $DEFAULT_PROPERTY_TRIALS => 1000;
@@ -180,7 +175,7 @@ App::Test::Generator - Fuzz Testing, Mutation Testing, LCSAJ Metrics and Test Da
 
 =head1 VERSION
 
-Version 0.53
+Version 0.54
 
 =head1 SYNOPSIS
 
@@ -1280,7 +1275,7 @@ This example takes you through testing the online_render method of L<HTML::Genea
         - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
 
         - name: Set up Perl
-          uses: shogo82148/actions-setup-perl@8b574cdc2dffdae49f803204a4f2b716a2fa1db7 # v1.44.2
+          uses: shogo82148/actions-setup-perl@5ea674d4659deeadfc66a192e90a239404c012f2 # v1.44.6
           with:
             perl-version: ${{ matrix.perl }}
 

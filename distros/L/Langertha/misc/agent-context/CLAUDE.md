@@ -29,14 +29,14 @@ and lane are in the house rules. Agents in this repo:
 | User-facing POD, `lib/Langertha.pm` catalogues | `langertha-pod-writer` |
 | Commits, `Changes`, card → done, pre-release audit | `langertha-release-manager` |
 | Backfill & record architecture decisions in `docs/adr/` | `langertha-adr-auditor` |
-| Validate / red-team a plan against LLM-provider reality; market & provider Sonderheiten | `langertha-llm-advisor` |
+| Validate / red-team a plan against LLM-provider reality; market & provider Sonderheiten | `langertha-llm-advisor` (shared: the siblings install it too) |
 
 The natural chain: orchestrator plans → `langertha-llm-advisor` validates it against provider
 reality → `langertha-worker` (or the `langertha-async-worker` / `langertha-wire-worker`
 specialist) implements → `langertha-reviewer` reviews → `langertha-adr-auditor` records the
 decision → `langertha-release-manager` audits before a release.
 
-The agents carry their skills via `briefing.skills` (see `.claude/agents/`); the main agent
+The agents carry their skills via `skills:` (see `.claude/agents/`); the main agent
 delegates rather than loading them. Skill sources live under `.claude/skills/`.
 
 ## Coordination & public issues
@@ -79,7 +79,7 @@ refactors:
 - **0025** — `temperature` emission is gated on resolved reasoning effort for OpenAI reasoning models (drop+carp; `temperature=1` passes)
 - **0026** — Raider/Raid extracted to sibling dist `langertha-raider`; core keeps generic primitives (`RunContext`, `Role::Runnable`) and the seams
 - **0027** — sync LWP fallback for the async `_f` transport (`Request::SyncHTTP`, backend selection in `Role::AsyncHTTP`); IO::Async/Net::Async::HTTP are `recommends`
-- **0028** — public hook surface for sibling dists: `async_request_f`, `async_loop` (`Maybe[loop]`), `langfuse_timestamp`, `Usage->from_raw`; `tool_loop_response` / `tool_loop_calls` (k341)
+- **0028** — public hook surface for sibling dists: `async_request_f`, `async_loop` (`Maybe[loop]`), `langfuse_timestamp`, `Usage->from_raw`; `tool_loop_response` / `tool_loop_calls` (k341); plugin hooks: `plugin_llm_call_failed` (each plugin hears of a call once, caller error unchanged), streams fire `plugin_after_llm_response` once with the aggregated `Response`, optional trailing `$call` on the after/tool hooks (k407, k410); `Usage` `has_*_tokens` reported-predicates, Gemini missing-in-block = reported 0 (k411); `Role::PluginHost` name resolution: the first candidate whose file exists wins or dies with Perl's own load error, only a missing file moves on (k436)
 - **0029** — provider manifest v1 (`Langertha::Manifest`): strict structure, open values, no secrets, dialect vocabulary incl. `anthropic-compat`, model-scoped capability allowlist
 - **0030** — server-side tools are a wire-pinned value object (`Langertha::ServerTool`, croaks off its wire) + `Role::ServerTools`/`server_tools` flag; provider-executed calls go to `Response.server_tool_calls`, never `tool_calls`; citations merged, deduped by url without `utm_*`
 - **0031** — `Usage.input_tokens` keeps the wire's meaning; `input_includes_cache` records whether cache reads/writes are in it, and `Pricing` (optional cache rates) prices each token once
@@ -92,6 +92,7 @@ refactors:
 - **0038** — `stream_usage` capability (`Role::StreamUsage`): `OpenAICompatible::chat_stream_request` sends `stream_options.include_usage` itself (before `%extra`, the caller's value wins) on engines whose provider docs name the field; composed per engine, off when in doubt; `OpenAIResponses` clears it; not published in the manifest
 - **0039** — images / PDFs in tool results are public capabilities `tool_result_images` / `tool_result_pdf` (`Role::ToolResultImages` / `Role::ToolResultPDF`); the registry is the single source `format_tool_results` reads (private `_tool_result_*_on_wire` hooks gone); base dependencies after the learned layer: both need a native form on the current `tool_wire_format` (`ToolResult->carries_native`), vision-needing forms (images; PDFs on responses/gemini, `ToolResult->native_needs_vision`) need `image_input`; anthropic PDF follows `_tool_result_source_blocks_on_wire` (not vision-gated); Gemini 3 and later; not published in the manifest (k380)
 - **0040** — new `reasoning_wire_format` `chat_template_kwargs` (`Reasoning->to_chat_template_kwargs`, default on LlamaCpp + SGLang, opt-in elsewhere, vLLM stays `openai`): `none` → only `enable_thinking` JSON false, other levels → `enable_thinking` true + unclamped `reasoning_effort`; tri-state `thinking_enabled` is one concern with `reasoning_effort` (a per-request value of either replaces both engine values, croak only within one layer, off = effort `none`, a switch without a wire form carps, never croaks); caller `chat_template_kwargs` merged one level, caller keys win (unlike ADR 0038's whole-replace); amends 0009 (k382)
+- **0041** — OTLP traces: pure payload builder `Langertha::Trace::OTLP` (no transport, no host needed) + PluginHost plugin `Plugin::OTel`, OTLP/HTTP JSON only (no protobuf, no OTel SDK); GenAI semconv pinned at v1.41.1 (`schemaUrl` …/schemas/1.41.1, re-pin k404); the exporter (not `Usage`, ADR 0031 unchanged) folds cache reads/writes into `gen_ai.usage.input_tokens` when `input_includes_cache` is false; `capture_content` off by default (on: `gen_ai.input/output.messages`, system prompt stays in input messages, image bytes stripped); no root span (k405), `execute_tool` spans are children of the requesting chat span, image generation = `generate_content` + `gen_ai.output.type=image`, provider name from an explicit table (gateways name the gateway); shared plumbing with `Plugin::Langfuse` in internal `Role::TracePlugin` (k403); streamed/failed calls traced, tool spans paired by call id, unreported counts omitted (k407, k410, k411)
 
 Format + when-to-write: skill `langertha-adr`; backfill new ones via the `langertha-adr-auditor`
 agent. `CONTEXT.md` is the domain language for the tools lane (canonical terms, not a decision
@@ -109,13 +110,19 @@ prove -lv t/60_tool_calling.t   # Single test, verbose
 
 **Verify recursively.** `prove -l t/` is NOT recursive and silently skips `t/` subdir tests.
 Use `prove -lr t/` or `dzil test`. Live tests (the `t/8x` files gated in `BEGIN` — list in skill
-`langertha-testing`) are gated on `TEST_LANGERTHA_<ENGINE>_API_KEY` (self-hosted ones on a server
-URL) and skip without keys (and cost real money — be selective).
+`langertha-testing`) cost real money — be selective. A key alone arms nothing: each needs the master
+switch `TEST_LANGERTHA_LIVE=1` plus `TEST_LANGERTHA_<ENGINE>_API_KEY` (self-hosted ones a server
+URL). Pro / Opus pins also need `TEST_LANGERTHA_LIVE_EXPENSIVE=1`; image generation (`t/84`) needs
+all four of `TEST_LANGERTHA_LIVE`, `_EXPENSIVE`, `_ULTRALARGE` and `_IMAGES`. The switches never go
+into `.env`.
 **TSystems is not live-testable** — no developer key is available to the project (the `.env`
 key is empty and none is obtainable), so its wire behavior is **documentation-derived, not
 live-verified**; treat `docs.llmhub.t-systems.net` as the source of truth for it
 (→ ADR 0024 / karr #184).
-Test framework: `Test2::Bundle::More`. `dzil release` is forbidden without explicit go-ahead
+Requires perl 5.24 (`cpanfile`, pinned by `t/00_minimum_perl.t`: `Future::AsyncAwait` passes a
+cancel on to the awaited future only from there on).
+Test framework: `Test2::Bundle::More`. Shared test helpers live in `t/lib/Test/` (`FreePort`,
+`FixtureHTTP`, `LocalHTTPDaemon`, `MockAsyncHTTP`, …). `dzil release` is forbidden without explicit go-ahead
 (house rules).
 
 ## OOP / Async / MCP / POD
@@ -125,6 +132,11 @@ Test framework: `Test2::Bundle::More`. `dzil release` is forbidden without expli
   constructors bless from inside XS) — do not "convert it to Moose". → **ADR 0017**.
 - **`Future::AsyncAwait`** (>= 0.66) for all async methods; **IO::Async** event loop when
   `Net::Async::HTTP` is installed, else a blocking sync LWP fallback (IO::Async is `recommends`) → **ADR 0027**.
+- **JSON booleans** go through `JSON->true` / `JSON->false` (or `JSON::MaybeXS::true` / `false`)
+  and `JSON::MaybeXS::is_bool`, never a `JSON::PP::Boolean` class name; `JSON::PP` is not a
+  direct prerequisite. `YAML::PP`'s `boolean => 'JSON::PP'` is a YAML::PP mode name, leave it:
+  it makes YAML::PP load JSON::PP and return `JSON::PP::Boolean` objects, which `is_bool`
+  recognizes.
 - **MCP**: any `Net::Async::MCP`-compatible client via `mcp_servers` (user-supplied, not a core
   dependency since ADR 0026), `MCP::Server` (tool definitions, `inputSchema` camelCase).
 - **POD**: `@Author::GETTY` PodWeaver. `# ABSTRACT:` required on every `.pm`; inline `=attr`,
@@ -197,7 +209,7 @@ Engine::Remote              url required, JSON + HTTP
   sometimes lacks features), `AKIAnthropic` (`/anthropic` shim, `x-api-key`). All provided;
   no endorsement. Unknown-model handling differs per face: `AKIOpenAI` rejects an unknown ID
   loudly; `AKI` (native) errors on a gated/unknown endpoint (e.g. `Client not authorized for
-  endpoint minimax_m3!`) rather than substituting; only the `AKIAnthropic` shim silently answers
+  endpoint <name>!`) rather than substituting; only the `AKIAnthropic` shim silently answers
   with a different model. Check `$response->model` / watch for errors when it matters which model
   replied.
 - **Whisper / `->whisper`** — `Whisper` extends `TranscriptionBase` (transcription only, no
@@ -231,7 +243,7 @@ delete the inapplicable flag for their family. → **ADR 0015**.
   **AnthropicCompatible** (`/v1/messages` envelope, parallel to `OpenAICompatible`) ·
   **ResponsesCompatible** (Open-Responses `/v1/responses` + `/v1/agent` envelope, shared by
   `OpenAIResponses` + `Perplexity` via divergence hooks — ADR 0020) ·
-  **OpenAPI** (spec validation) · **ThinkTag** (`<think>` filtering) · **Langfuse** (observability).
+  **OpenAPI** (spec validation; `openapi_spec_class` names the generated `Langertha::Spec::*` class an engine loads lazily, k433) · **ThinkTag** (`<think>` filtering) · **Langfuse** (observability).
 - **Runtime::MetricsPoll** — async Prometheus `/metrics` scrape for self-hosted engines
   (vLLM, SGLang, llama.cpp). URL derived by stripping the trailing `/v1` from the engine's
   `url`; Ollama is intentionally not composed (its stats live at `/api/ps` in JSON).
@@ -276,7 +288,9 @@ delete the inapplicable flag for their family. → **ADR 0015**.
   `cache_wire_format`. → **ADR 0009**.
 - **Langertha::Moment** — the instant a provider reports (`Response.created`); a `Time::Moment`
   subclass that numifies to the Unix epoch and stringifies to the full ISO-8601 stamp.
-  `from_wire` is the lenient inbound door (never dies; an unreadable stamp drops the field).
+  `from_wire` is the lenient inbound door (never dies; an unreadable stamp drops the field);
+  the same door builds `RateLimit`'s `*_reset_at` instants and reads, at call time, the
+  `CachedContent` stamps behind `age_seconds` / `is_expired` (the attributes stay strings; k432).
   Deliberately **not** Moose — the one documented exception, asserted in
   `t/91_response_created.t`. → **ADR 0017**.
 - **Langertha::Stream / Stream::Chunk** — streaming iteration; `Stream::Chunk` carries
@@ -305,7 +319,7 @@ The autonomous agent (`Langertha::Raider`, `Raider::Result`), the Raid orchestra
 (`Langertha::Raid`, `Raid::Loop/Parallel/Sequential`) no longer ship in core; raider talks MCP
 through `Net::Async::MCP` directly (the planned `Langertha::Raider::MCP` wrapper was never
 built — ADR 0026 update). They live in **langertha-raider**
-(`requires 'Langertha'`, never the reverse — same pattern as langertha-knarr/skeid).
+(`requires 'Langertha'`, never the reverse — same pattern as langertha-holmgang/knarr/skeid).
 `Langertha::RunContext` and `Langertha::Role::Runnable` (the run context + `run_f` contract those
 nodes use) stay in core as dependency-free generic primitives. ADRs 0007/0008 record Raider
 decisions and stay here as history.
@@ -332,3 +346,4 @@ langertha-raider is installed.
 | ADR format + backfill method | `langertha-adr` |
 | GitHub public issues (`gh`) guardrails | `langertha-github-issues` |
 | karr board commands | `kanban-issues-karr-coordination` |
+| Work across core and the siblings (holmgang, knarr, raider, skeid): ownership, cross-board cards, pins, release order | `langertha-coordination` |

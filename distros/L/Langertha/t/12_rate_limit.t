@@ -9,6 +9,9 @@ use JSON::MaybeXS;
 use HTTP::Response;
 use Path::Tiny qw( path );
 
+use lib path(__FILE__)->parent->child('lib')->stringify;
+use Test::FixtureHTTP qw( fixture_http );
+
 use Langertha::RateLimit;
 use Langertha::Response;
 use Langertha::Engine::OpenAI;
@@ -41,19 +44,6 @@ my $json = JSON::MaybeXS->new->canonical(1)->utf8(1);
 # (Part 7). Each says so where it stands. Parts 1 and 9-12 build
 # Langertha::RateLimit objects directly and never touch HTTP headers at all.
 
-my $data_dir = path(__FILE__)->parent->child('data');
-
-# Builds the HTTP::Response the engine sees from a captured pair: body bytes
-# verbatim via slurp_raw (no decode + re-encode), headers from the sibling
-# <name>.headers.json. Convention follows t/28_aki_fixtures.t.
-sub fixture_http {
-  my ( $name ) = @_;
-  my $headers = $json->decode( $data_dir->child("$name.headers.json")->slurp_raw );
-  my $http    = HTTP::Response->new(200, 'OK');
-  $http->header( $_ => $headers->{$_} ) for sort keys %$headers;
-  $http->content( $data_dir->child("$name.json")->slurp_raw );
-  return $http;
-}
 
 # ======================================================================
 # Part 1: RateLimit data class

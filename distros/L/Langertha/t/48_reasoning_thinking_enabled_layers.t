@@ -6,7 +6,6 @@ use warnings;
 
 use Test2::Bundle::More;
 use JSON::MaybeXS;
-use JSON::PP ();
 
 use lib 't/lib';
 use Test::MockAsyncHTTP;
@@ -23,8 +22,11 @@ use Langertha::Engine::Ollama;
 # replaces both engine attributes; only a same-layer contradiction croaks, at
 # the engine constructor or at request build). Where a wire has no form for it
 # the switch is dropped with a carp, once per engine, never a croak: Gemini 2.5
-# takes a budget (no off switch beside one), DeepSeek V4 and Ollama GPT-OSS have
-# no level-free on-switch. DeepSeek V3.x spells it thinking.type, llama.cpp as a
+# Pro cannot switch thinking off, Ollama GPT-OSS has no level-free on-switch.
+# Gemini 2.5 Flash / Flash-Lite spell off as thinkingBudget 0, and a per-request
+# off switch replaces the engine's thinking_budget (one concern, karr k384);
+# the 2.5 TTS / image ids take no thinkingConfig at all (karr k422). DeepSeek spells the bare on-switch thinking.type (V3.x and, since
+# k386, V4; V4's off stays reasoning_effort none), llama.cpp as a
 # real-boolean chat_template_kwargs.enable_thinking, OpenAI's ADR 0025
 # temperature gate reads an off switch as effort none. It is a canonical chat_f
 # control and must never reach the wire raw. Wire shapes of the non-llama.cpp
@@ -52,23 +54,112 @@ sub gem25    { Langertha::Engine::Gemini->new( api_key => 'k', model => 'gemini-
 sub deepseek { Langertha::Engine::DeepSeek->new( api_key => 'k', @_ ) }
 sub ollama   { Langertha::Engine::Ollama->new( url => 'http://localhost:1', @_ ) }
 
-# --- 1. Gemini 2.5: a budget layer plus a per-request off switch ---
+# --- 1. Gemini 2.5: a budget layer plus a per-request off switch (k384) ---
+# The request's off switch replaces the engine budget: off is thinkingBudget 0.
 {
   my ( $b, $carps, $text ) = probe( gem25( thinking_budget => 512 ), 'chat_request',
     controls => { thinking_enabled => 0 } );
-  like( $text, qr/"thinkingBudget":512/, 'Gemini 2.5 budget 512 + per-request thinking_enabled 0: budget still sent' );
-  is( $carps, 1, '... with a carp, and no croak' );
+  like( $text, qr/"thinkingBudget":0\b/, 'Gemini 2.5 budget 512 + per-request thinking_enabled 0: thinkingBudget 0' );
+  unlike( $text, qr/512/, '... the engine budget is replaced, not sent' );
+  is( $carps, 0, '... no carp, no croak' );
+  my ( undef, undef, $on ) = probe( gem25( thinking_budget => 512 ), 'chat_request',
+    controls => { thinking_enabled => 1 } );
+  like( $on, qr/"thinkingBudget":512/, 'Gemini 2.5 budget 512 + per-request thinking_enabled 1: the agreeing budget stays' );
+  my ( undef, $on_carps, $from_off ) = probe( gem25( thinking_budget => 0 ), 'chat_request',
+    controls => { thinking_enabled => 1 } );
+  unlike( $from_off, qr/thinking/i, 'Gemini 2.5 budget 0 + per-request thinking_enabled 1: the off budget is replaced, nothing sent' );
+  is( $on_carps, 1, '... and the bare on-switch is dropped with a carp' );
+  my ( undef, $b_carps, $budget ) = probe( gem25( thinking_enabled => 0 ), 'chat_request',
+    controls => { thinking_budget => 512 } );
+  like( $budget, qr/"thinkingBudget":512/, 'Gemini 2.5 engine thinking_enabled 0 + per-request thinking_budget 512: the request budget wins' );
+  is( $b_carps, 0, '... no carp, no croak (a cross-layer contradiction)' );
 }
 
-# --- 2. Gemini 2.5: engine off switch alone ---
+# --- 2. Gemini 2.5: engine off switch alone (k384) ---
 {
   my $e = gem25( thinking_enabled => 0 );
   my @warns;
   local $SIG{__WARN__} = sub { push @warns, $_[0] };
   my $one = raw( $e, 'chat_request' );
   my $two = raw( $e, 'chat_request' );
-  unlike( $one . $two, qr/thinking/i, 'Gemini 2.5 engine thinking_enabled 0 alone: nothing reasoning-related sent' );
-  is( scalar(@warns), 1, '... exactly one carp across two requests' );
+  like( $one, qr/"thinkingBudget":0\b/, 'Gemini 2.5 Flash engine thinking_enabled 0 alone: thinkingBudget 0' );
+  is( $one, $two, '... on every request' );
+  is( scalar(@warns), 0, '... and no carp' );
+  my ( undef, undef, $stream ) = probe( gem25( thinking_enabled => 0 ), 'chat_stream_request' );
+  like( $stream, qr/"thinkingBudget":0\b/, '... the streaming request too' );
+}
+
+# --- 2b. Gemini 2.5 Flash-Lite: off is 0, not the 512 budget floor (k384) ---
+{
+  my ( undef, $carps, $text ) = probe( gem25( model => 'gemini-2.5-flash-lite', thinking_enabled => 0 ), 'chat_request' );
+  like( $text, qr/"thinkingBudget":0\b/, 'gemini-2.5-flash-lite thinking_enabled 0: thinkingBudget 0' );
+  is( $carps, 0, '... no carp' );
+}
+
+# --- 2c. Gemini 2.5 Pro cannot switch off: dropped with a carp (k384) ---
+{
+  my ( undef, $carps, $text ) = probe( gem25( model => 'gemini-2.5-pro', thinking_enabled => 0 ), 'chat_request' );
+  unlike( $text, qr/thinking/i, 'gemini-2.5-pro thinking_enabled 0: nothing reasoning-related sent' );
+  is( $carps, 1, '... one carp' );
+  my ( undef, $ctrl_carps, $ctrl ) = probe( gem25( model => 'gemini-2.5-pro', thinking_budget => 1024 ), 'chat_request',
+    controls => { thinking_enabled => 0 } );
+  unlike( $ctrl, qr/thinking/i, 'gemini-2.5-pro budget 1024 + per-request off: the engine budget is replaced too, nothing sent' );
+  is( $ctrl_carps, 1, '... one carp' );
+}
+
+# --- 2d. Gemini 2.5 TTS / image ids take no thinkingConfig (k422) ---
+for my $model (qw( gemini-2.5-flash-preview-tts gemini-2.5-pro-preview-tts gemini-2.5-flash-image gemini-2.5-flash-image-preview )) {
+  my $e = gem25( model => $model, thinking_enabled => 0 );
+  ok( !$e->supports('thinking_budget'), "$model: no thinking_budget capability" );
+  ok( !$e->supports('reasoning_effort'), '... and no reasoning_effort' );
+  my ( undef, undef, $off ) = probe( $e, 'chat_request' );
+  unlike( $off, qr/thinking/i, "$model thinking_enabled 0: no thinkingConfig" );
+  my ( undef, undef, $budget ) = probe( gem25( model => $model, thinking_budget => 512 ), 'chat_request' );
+  unlike( $budget, qr/thinking/i, "$model thinking_budget 512: no thinkingConfig" );
+}
+ok( gem25( model => 'gemini-2.5-flash-lite' )->supports('thinking_budget'),
+  'gemini-2.5-flash-lite keeps thinking_budget (the k422 row is only TTS / image)' );
+
+# --- 2e. a same-layer budget contradiction croaks, at new and at request build (k384) ---
+{
+  my $contradiction = qr/thinking_enabled => [01] contradicts thinking_budget -?\d+/;
+  for my $pair ( [ 0 => 512 ], [ 0 => -1 ], [ 1 => 0 ] ) {
+    my ( $switch, $budget ) = @$pair;
+    ok( !eval { gem25( thinking_enabled => $switch, thinking_budget => $budget ); 1 },
+      "Gemini 2.5 new: thinking_enabled $switch + thinking_budget $budget croaks" );
+    like( $@, $contradiction, '... naming the contradiction' );
+    ok( !eval { raw( gem25(), 'chat_request', controls => { thinking_enabled => $switch, thinking_budget => $budget } ); 1 },
+      "Gemini 2.5 per-request thinking_enabled $switch + thinking_budget $budget croaks" );
+    like( $@, $contradiction, '... naming the contradiction' );
+  }
+  my ( undef, undef, $agree ) = probe( gem25( thinking_enabled => 0, thinking_budget => 0 ), 'chat_request' );
+  like( $agree, qr/"thinkingBudget":0\b/, 'Gemini 2.5 thinking_enabled 0 + thinking_budget 0 agree: thinkingBudget 0' );
+}
+
+# --- 2f. Gemini 2.5 ids outside Flash / Flash-Lite / Pro cannot switch off (k384 review) ---
+# Only Flash and Flash-Lite are documented to take thinkingBudget 0; an unlisted
+# 2.5 id (computer-use, a future one) falls to the catch-all row and must behave
+# like Pro: nothing sent, the switch dropped with a carp.
+for my $model (qw( gemini-2.5-computer-use-preview-10-2025 gemini-2.5-nova )) {
+  is( Langertha::Reasoning::Profile->for_model($model)->model_match, qr/\Agemini-2\.5(?!\d)/,
+    "$model resolves to the Gemini 2.5 catch-all row" );
+  my ( undef, $carps, $text ) = probe( gem25( model => $model, thinking_enabled => 0 ), 'chat_request' );
+  unlike( $text, qr/thinkingBudget/, "$model thinking_enabled 0: no thinkingBudget sent" );
+  is( $carps, 1, '... one carp' );
+}
+
+# --- 2g. the drop carp says "cannot switch thinking off" only where that is true (k384 review) ---
+{
+  my @warns;
+  local $SIG{__WARN__} = sub { push @warns, $_[0] };
+  raw( openai( model => 'gemini-2.5-flash', thinking_enabled => 0 ), 'chat_request' );
+  is( scalar(@warns), 1, 'OpenAI wire + gemini-2.5-flash thinking_enabled 0: one carp' );
+  unlike( $warns[0] // '', qr/cannot switch thinking off/, '... not claiming Flash cannot switch off (only the wire lacks a form)' );
+  like( $warns[0] // '', qr/reasoning wire 'openai' has no off switch/, '... naming the wire' );
+  @warns = ();
+  raw( openai( model => 'gemini-2.5-pro', thinking_enabled => 0 ), 'chat_request' );
+  is( scalar(@warns), 1, 'OpenAI wire + gemini-2.5-pro thinking_enabled 0: one carp' );
+  like( $warns[0] // '', qr/cannot switch thinking off/, '... Pro: the model cannot switch off' );
 }
 
 # --- 3. DeepSeek V3.2: thinking.type ---
@@ -94,9 +185,19 @@ sub ollama   { Langertha::Engine::Ollama->new( url => 'http://localhost:1', @_ )
   my ($off) = probe( deepseek( thinking_enabled => 0 ), 'chat_request' );
   is( $off->{reasoning_effort}, 'none', 'DeepSeek V4 thinking_enabled 0: reasoning_effort none' );
   ok( !exists $off->{thinking}, '... and no thinking object' );
+  # k386: the create-chat-completion reference lists thinking {type: enabled|disabled}
+  # for V4 too, so a bare on-switch is sent as thinking.type enabled, no carp.
   my ( $on, $carps ) = probe( deepseek( thinking_enabled => 1 ), 'chat_request' );
-  ok( !exists $on->{reasoning_effort} && !exists $on->{thinking}, 'DeepSeek V4 thinking_enabled 1: nothing sent' );
-  is( $carps, 1, '... with one carp' );
+  is_deeply( $on->{thinking}, { type => 'enabled' }, 'DeepSeek V4 thinking_enabled 1: thinking.type enabled' );
+  ok( !exists $on->{reasoning_effort}, '... and no reasoning_effort' );
+  is( $carps, 0, '... and no carp' );
+  my ( $ctrl, $ctrl_carps ) = probe( deepseek(), 'chat_request', controls => { thinking_enabled => 1 } );
+  is_deeply( $ctrl->{thinking}, { type => 'enabled' }, 'DeepSeek V4 per-request thinking_enabled 1: thinking.type enabled' );
+  is( $ctrl_carps, 0, '... and no carp' );
+  # k386: with an explicit level the on-switch is implied, so V4 sends only the effort.
+  my ($high) = probe( deepseek( model => 'deepseek-flash', thinking_enabled => 1, reasoning_effort => 'high' ), 'chat_request' );
+  is( $high->{reasoning_effort}, 'high', 'DeepSeek V4 thinking_enabled 1 + reasoning_effort high: reasoning_effort high' );
+  ok( !exists $high->{thinking}, '... and no thinking object' );
 }
 
 # --- 4b. DeepSeek: a same-layer contradiction croaks, a cross-layer one does not ---
@@ -143,10 +244,10 @@ like( $@, qr/contradicts effort/, '... naming the contradiction' );
   my ($b) = probe( llama( reasoning_effort => 'high' ), 'chat_request',
     controls => { reasoning_effort => undef, effort => undef, thinking_enabled => undef } );
   is( $b->{reasoning_effort}, 'high', 'undef per-request controls: engine effort high stays' );
-  is_deeply( $b->{chat_template_kwargs}, { enable_thinking => JSON::PP::true }, '... and thinking stays on' );
+  is_deeply( $b->{chat_template_kwargs}, { enable_thinking => JSON::MaybeXS::true }, '... and thinking stays on' );
   my ($c) = probe( llama( thinking_enabled => 0 ), 'chat_request',
     controls => { thinking_enabled => undef } );
-  is_deeply( $c->{chat_template_kwargs}, { enable_thinking => JSON::PP::false }, 'undef thinking_enabled keeps the engine off switch' );
+  is_deeply( $c->{chat_template_kwargs}, { enable_thinking => JSON::MaybeXS::false }, 'undef thinking_enabled keeps the engine off switch' );
 }
 
 # --- 6. constructor contradictions croak at new ---
@@ -161,9 +262,9 @@ for my $case ( [ LlamaCpp => \&llama ], [ OpenAI => \&openai ] ) {
 for my $builder (qw( chat_request chat_stream_request )) {
   my $q = ollama( model => 'qwen3:8b' );
   my ($off) = probe( $q, $builder, controls => { thinking_enabled => 0 } );
-  ok( JSON::PP::is_bool( $off->{think} ) && !$off->{think}, "qwen3 $builder thinking_enabled 0: think false" );
+  ok( JSON::MaybeXS::is_bool( $off->{think} ) && !$off->{think}, "qwen3 $builder thinking_enabled 0: think false" );
   my ($on) = probe( $q, $builder, controls => { thinking_enabled => 1 } );
-  ok( JSON::PP::is_bool( $on->{think} ) && $on->{think}, "qwen3 $builder thinking_enabled 1: think true" );
+  ok( JSON::MaybeXS::is_bool( $on->{think} ) && $on->{think}, "qwen3 $builder thinking_enabled 1: think true" );
 
   my $g = ollama( model => 'gpt-oss:20b' );
   my ($goff) = probe( $g, $builder, controls => { thinking_enabled => 0 } );
@@ -179,19 +280,29 @@ for my $builder (qw( chat_request chat_stream_request )) {
 # --- 8. caller chat_template_kwargs edge values ---
 {
   my ( $b, undef, $text ) = probe( llama( reasoning_effort => 'none' ), 'chat_request', chat_template_kwargs => undef );
-  is_deeply( $b->{chat_template_kwargs}, { enable_thinking => JSON::PP::false }, 'caller undef: ours is sent' );
+  is_deeply( $b->{chat_template_kwargs}, { enable_thinking => JSON::MaybeXS::false }, 'caller undef: ours is sent' );
   unlike( $text, qr/"chat_template_kwargs":null/, '... never null' );
   my ($s) = probe( llama( reasoning_effort => 'none' ), 'chat_request', chat_template_kwargs => 'custom' );
   is( $s->{chat_template_kwargs}, 'custom', 'caller string value replaces ours whole' );
 }
 
-# --- 9. Reasoning on a budget model ---
+# --- 9. Reasoning on a budget model (k384) ---
 {
   my $r = eval { Langertha::Reasoning->new( model => 'gemini-2.5-pro', thinking_enabled => 0 ) };
   ok( $r, 'gemini-2.5-pro thinking_enabled 0 constructs' );
   ok( !$r->has_effort, '... with no effort' );
+  ok( !$r->has_thinking_budget, '... and no budget (Pro has no off value)' );
   ok( $r->drops_thinking_enabled_on('gemini'), '... drops on gemini' );
   ok( !$r->drops_thinking_enabled_on('chat_template_kwargs'), '... but not on chat_template_kwargs' );
+
+  for my $model (qw( gemini-2.5-flash gemini-2.5-flash-lite )) {
+    my $f = eval { Langertha::Reasoning->new( model => $model, thinking_enabled => 0 ) };
+    ok( $f, "$model thinking_enabled 0 constructs" );
+    ok( !$f->has_effort, '... with no effort' );
+    is( $f->thinking_budget, 0, '... normalized to thinking_budget 0 (the profile off_value)' );
+    ok( !$f->drops_thinking_enabled_on('gemini'), '... not dropped on gemini' );
+    is_deeply( { $f->to('gemini') }, { thinkingConfig => { thinkingBudget => 0 } }, '... serialized as thinkingBudget 0' );
+  }
 }
 
 # --- (a) carp exactly once over three requests ---
@@ -216,7 +327,7 @@ for my $builder (qw( chat_request chat_stream_request )) {
   is( $response->content, 'ok', 'chat_f returns the response' );
   my ($request) = $mock->requests;
   my $body = $json->decode( $request->content );
-  is_deeply( $body->{chat_template_kwargs}, { enable_thinking => JSON::PP::false }, 'chat_f: engine high + thinking_enabled 0 control: thinking off' );
+  is_deeply( $body->{chat_template_kwargs}, { enable_thinking => JSON::MaybeXS::false }, 'chat_f: engine high + thinking_enabled 0 control: thinking off' );
   ok( !exists $body->{reasoning_effort}, '... no reasoning_effort' );
   ok( !exists $body->{thinking_enabled}, '... thinking_enabled not raw on the wire' );
   ok( !exists $body->{controls}, '... controls hash never reaches the wire' );

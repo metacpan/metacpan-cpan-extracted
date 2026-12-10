@@ -449,15 +449,22 @@ back.
 
 =head2 System menu indicator configuration
 
-C<Developer::Dashboard::SystemMenu-E<gt>items_for_platform> projects
-configured indicator names and their current icons for the C<macos>,
-C<windows>, or C<ubuntu> selector. Each platform selector is opt-in; a missing
+C<Developer::Dashboard::SystemMenu-E<gt>items_for_platform> projects the
+system menu for the current host, and the route in differs by platform. For
+C<windows> and C<ubuntu> it projects configured indicator names and their
+current icons from the top-level indicators array, under the C<windows> or
+C<ubuntu> selector. Each platform selector is opt-in; a missing
 or false value disables that item. Invalid values for any supported selector
 are rejected even when the current host is another platform. The projection
-preserves configuration order and does not start a native menu by itself. The
+preserves configuration order and does not start a native menu by itself. For
+C<macos> the sole route in is the per-collector C<macmenu> opt-in in the
+collector's own indicator hash, described in the Collectors guide: the
+projection is either empty, when no collector opted in and no menu item
+exists at all, or the one C<D2> summary item carrying the four counts and
+the click list of the opted-in collectors. The
 private C<web-foreground> runtime supplies merged configuration and the shared
 indicator store to C<Developer::Dashboard::SystemMenu::Runner>. The runner
-starts the menu only when an indicator is enabled for the current host and
+starts the menu only when the projection for the current host is non-empty and
 keeps the helper active for the foreground web-service lifetime. It stops and
 joins the GoRoutine worker when the service returns or fails; disabled or
 unsupported platform settings do not load the native adapter. The existing

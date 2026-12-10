@@ -97,4 +97,11 @@ do_for_pg {
     is($same, '{"b":2}',       "a plain value as given");
 }
 
+# validate_raw
+{
+    my $yes = DBIx::QuickORM::Type::JSON->validate_raw('{"a":1}');                               # 1
+    my $no  = DBIx::QuickORM::Type::JSON->validate_raw('{a:1}');                                 # 0
+    is([$yes, $no], [1, 0], "validate_raw");
+}
+
 done_testing;

@@ -2,7 +2,7 @@ package DBIx::QuickDB::Driver::Percona;
 use strict;
 use warnings;
 
-our $VERSION = '0.000066';
+our $VERSION = '0.000067';
 
 use Capture::Tiny qw/capture/;
 
@@ -39,8 +39,12 @@ See L<DBIx::QuickDB>.
 
 =item dbd_driver => $DRIVER
 
-Should be either L<DBD::mysql> or L<DBD::MariaDB>. If not specified then
-DBD::mysql is preferred with a fallback to DBD::MariaDB.
+Either L<DBD::MariaDB> or L<DBD::mysql>. When given, only that DBD is used, and
+C<viable()> reports the driver not viable if it cannot be loaded. When not
+given, DBD::MariaDB is used if installed, otherwise DBD::mysql.
+
+Without C<dbd_driver>, C<QDB_PERCONA_DBD> or C<QDB_MYSQLD_DBD> can name a DBD to
+try first. See C<dbd_driver> in L<DBIx::QuickDB::Driver::MySQL>.
 
 =back
 

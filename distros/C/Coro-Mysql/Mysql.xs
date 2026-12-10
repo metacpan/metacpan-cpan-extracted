@@ -110,9 +110,11 @@ our_read (VIOPTR vio, xgptr p, xsize_t len)
   if (!our->bufcnt)
     {
       int rd;
+#if !PVIO || MARIADB_PACKAGE_VERSION_ID < 30410
       my_bool dummy;
 
       VIOM (vio)->vioblocking (vio, 0, &dummy);
+#endif
 
       for (;;)
         {
@@ -161,9 +163,11 @@ static xssize_t
 our_write (VIOPTR vio, cxgptr p, xsize_t len)
 {
   char *ptr = (char *)p;
+#if !PVIO || MARIADB_PACKAGE_VERSION_ID < 30410
   my_bool dummy;
 
   VIOM (vio)->vioblocking (vio, 0, &dummy);
+#endif
 
   while (len > 0)
     {
@@ -260,6 +264,11 @@ MODULE = Coro::Mysql		PACKAGE = Coro::Mysql
 
 BOOT:
 {
+#if PVIO
+  if ((MARIADB_PACKAGE_VERSION_ID >= 30410) != (mysql_get_client_version () >= 30410))
+    croak ("Coro::Mysql PVIO ABI mismatch - rebuild Coro::Mysql");
+#endif
+
   readable = get_cv ("Coro::Mysql::readable", 0);
   writable = get_cv ("Coro::Mysql::writable", 0);
 }

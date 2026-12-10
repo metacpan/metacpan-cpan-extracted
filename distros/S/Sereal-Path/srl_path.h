@@ -9,7 +9,9 @@ typedef struct {
     struct srl_iterator *iter;
     AV *expr;       /* srl_path_t do *NOT* own expr */
     AV *results;    /* srl_path_t own results */
-    int i_own_iterator;
+    HV *opt;        /* constructor options, passed on to the iterators it builds */
+    SV *iterator_owner;
+    UV max_query_depth;
 } srl_path_t;
 
 srl_path_t * srl_build_path_struct(pTHX_ HV *opt);

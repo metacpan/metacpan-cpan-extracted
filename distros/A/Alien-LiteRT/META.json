@@ -22,12 +22,23 @@
    "prereqs" : {
       "build" : {
          "requires" : {
-            "Alien::Build::MM" : "0.32"
+            "Alien::Build::MM" : "0.32",
+            "Alien::cmake3" : "0.02",
+            "Archive::Tar" : "0",
+            "Config" : "0",
+            "HTTP::Tiny" : "0.044",
+            "IO::Socket::SSL" : "1.56",
+            "IO::Zlib" : "0",
+            "Mozilla::CA" : "0",
+            "Net::SSLeay" : "1.49",
+            "URI" : "0"
          }
       },
       "configure" : {
          "requires" : {
+            "Alien::Build" : "1.19",
             "Alien::Build::MM" : "0.32",
+            "Alien::Build::Plugin::Build::CMake" : "0.99",
             "ExtUtils::MakeMaker" : "6.52"
          }
       },
@@ -55,11 +66,21 @@
          "web" : "https://github.com/PDLPorters/Alien-LiteRT"
       }
    },
-   "version" : "0.011",
+   "version" : "0.013",
    "x_alienfile" : {
       "generated_by" : "Alien::Build::MM version 2.88",
       "requires" : {
-         "share" : {},
+         "share" : {
+            "Alien::cmake3" : "0.02",
+            "Archive::Tar" : "0",
+            "Config" : "0",
+            "HTTP::Tiny" : "0.044",
+            "IO::Socket::SSL" : "1.56",
+            "IO::Zlib" : "0",
+            "Mozilla::CA" : "0",
+            "Net::SSLeay" : "1.49",
+            "URI" : "0"
+         },
          "system" : {}
       }
    },

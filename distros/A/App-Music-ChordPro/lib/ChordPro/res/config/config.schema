@@ -4,6 +4,34 @@
   "title": "Configuration for ChordPro",
   "description": "See the ChordPro website for more details: https://www.chordpro.org/chordpro/chordpro-configuration-file/.\nThis is a really relaxed JSON document, see https://metacpan.org/pod/JSON::Relaxed#REALLY-RELAXED-EXTENSIONS",
   "definitions": {
+    "configType": {
+      "description": "Recognized types of config files.",
+      "anyOf": [
+        {
+          "const": "config",
+          "title": "This is a generic config file."
+        },
+        {
+          "const": "style",
+          "title": "A style definition."
+        },
+        {
+          "const": "stylemod",
+          "title": "A mdoification to an existing style."
+        },
+        {
+          "const": "instrument",
+          "title": "Definition of an instrument."
+        },
+        {
+          "const": "task",
+          "title": "A preview task."
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
     "backendspec": {
       "description": "Standard properties for backends.",
       "type": "object",
@@ -63,6 +91,10 @@
             {
               "title": "Any named colour",
               "pattern": "^[-A-Za-z0-9]+$"
+            },
+            {
+              "description": "TBD",
+              "pattern": ""
             }
           ]
         }
@@ -227,6 +259,10 @@
               "title": "Treats the section as a generic section."
             },
             {
+              "const": "ignore",
+              "title": "Ignores the section completely."
+            },
+            {
               "const": "omit",
               "title": "Ignores the section."
             },
@@ -283,7 +319,7 @@
         },
         "module": {
           "type": "string",
-          "description": "The name of the (perl) module that implements the delegate."
+          "description": "The name of the module that implements the delegate."
         },
         "preprocess": {
           "description": "Obsolete. Please use `parser.preprocess.env-...` instead.",
@@ -439,7 +475,7 @@
               "type": "string",
               "default": "abc2svg",
               "const": "abc2svg",
-              "description": "Default handler uses `program` (if set), othewise embedded QuickJS or external QuickJS."
+              "description": "Default handler uses `program` (if set), otherwise embedded QuickJS or external QuickJS."
             },
             "program": {
               "type": "string",
@@ -537,17 +573,11 @@
     },
     "parserPreprocessingElement": {
       "type": "object",
-      "additionalProperties": false,
       "required": ["replace"],
       "properties": {
         "replace": {
           "type": "string",
           "description": "A string that replaces occurrences of `target`/`pattern`."
-        },
-        "flags": {
-          "type": "string",
-          "description": "Regular expression flags.",
-          "examples": ["g", "gi"]
         }
       },
       "oneOf": [
@@ -558,6 +588,12 @@
               "type": "string",
               "description": "A regular expression to search for and replace.",
               "format": "regex"
+            },
+            "flags": {
+              "type": "string",
+              "description": "Regular expression flags.",
+              "default": "g",
+              "examples": ["gi"]
             }
           }
         },
@@ -586,6 +622,14 @@
           "type": "object",
           "description": "Settings for the parser/preprocessor.\nFor selected lines, you can specify a series of \n{ \"target\" : \"xxx\", \"replace\" : \"yyy\" }\nEvery occurrence of \"xxx\" will be replaced by \"yyy\".\nUse \"pattern\" instead of \"target\" for regular expression replacement.\nUse wisely.",
           "additionalProperties": false,
+          "patternProperties": {
+            "^env-": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/parserPreprocessingElement"
+              }
+            }
+          },
           "properties": {
             "all": {
               "type": "array",
@@ -597,8 +641,7 @@
               "type": "array",
               "items": {
                 "type": "object",
-                "additionalProperties": false,
-                "anyOf": [
+                "allOf": [
                   {
                     "$ref": "#/definitions/parserPreprocessingElement"
                   },
@@ -774,29 +817,16 @@
               "title": "The type of this config",
               "description": "One or more of `\"config\"`, `\"style\"`, `\"style_mod\"`, `\"instrument\"`, `\"task\"` ...",
               "anyOf": [
-                { "const": "config",
-                  "title": "This is a generic config file."
+                {
+                  "$ref": "#/definitions/configType"
                 },
-                { "const": "style",
-                  "title": "A style definition."
-                },
-                { "const": "stylemod",
-                  "title": "A mdoification to an existing style."
-                },
-                { "const": "instrument",
-                  "title": "Definition of an instrument."
-                },
-                { "const": "task",
-                  "title": "A preview task."
-                },
-                { "type": "string"
-                },
-                { "type": "array",
+                {
+                  "type": "array",
                   "items": {
-                    "type": "string"
+                    "$ref": "#/definitions/configType"
                   },
                   "minItems": 1
-                }  
+                }
               ]
             },
             "title": {
@@ -1392,7 +1422,6 @@
           "description": "Globally defined (added) meta data,\nThis is explicitly NOT intended for the metadata items above.\nDo NOT remove or change `_configversion`!",
           "type": "object",
           "additionalProperties": {
-            "type": "object"
           },
           "properties": {
             "_configversion": {
@@ -2873,7 +2902,7 @@
       "type": "object",
       "properties": {
         "delegates": {
-          "description": "Delegates.\nBasically a delegate is a section `{start_of_XXX}` which content is collected and handled later by the delegate module.",
+          "description": "Delegates.\nBasically a delegate is a section `{start_of_XXX}` which content is collected and handled later by the delegate module.\nConfig settings for delegates can depend on the backend that is used to produce the output. See the ABC settings for examples.",
           "type": "object",
           "properties": {
             "abc": {

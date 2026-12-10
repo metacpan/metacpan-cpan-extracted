@@ -14,7 +14,7 @@ use Sub::Protected;
 
 use App::FileSync::I18N ();
 
-use version; our $VERSION = version->declare('0.003.1');
+use version; our $VERSION = version->declare('0.004.1');
 
 # Raising through _throw should report the subclass's caller, not this file.
 $Carp::Internal{ (__PACKAGE__) }++;

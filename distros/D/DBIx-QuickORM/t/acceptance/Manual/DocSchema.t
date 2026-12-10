@@ -152,9 +152,10 @@ EOT
     duckdb => <<'EOT',
 CREATE TYPE "post_status" AS ENUM ('draft', 'published');
 
-CREATE SEQUENCE "users_id_seq";
+CREATE SEQUENCE "users_id_seq_7661134f";
+
 CREATE TABLE "users" (
-    "id"         integer         DEFAULT nextval('users_id_seq'),
+    "id"         integer         DEFAULT nextval('users_id_seq_7661134f'),
 
     "uuid"       uuid                                                     UNIQUE,
     "name"       text                                         NOT NULL,
@@ -165,9 +166,10 @@ CREATE TABLE "users" (
     PRIMARY KEY ("id")
 );
 
-CREATE SEQUENCE "posts_id_seq";
+CREATE SEQUENCE "posts_id_seq_1736864e";
+
 CREATE TABLE "posts" (
-    "id"         integer          DEFAULT nextval('posts_id_seq'),
+    "id"         integer          DEFAULT nextval('posts_id_seq_1736864e'),
 
     "user_id"    integer                             NOT NULL,
     "title"      text                                NOT NULL,

@@ -14,7 +14,7 @@ use feature qw( signatures );
 no warnings "experimental::signatures";
 
 use ChordPro::Output::Common;
-use ChordPro::Utils qw( fq qquote demarkup is_true is_ttrue );
+use ChordPro::Utils qw( fq qquote demarkup is_true is_ttrue is_image );
 use Ref::Util qw( is_arrayref );
 
 my $re_meta;
@@ -25,12 +25,7 @@ sub generate_songbook ( $self, $sb ) {
     return [] unless eval { $sb->{songs}->[0]->{body} };
 
     # Build regex for the known metadata items.
-    $re_meta = join( '|',
-		     map { quotemeta }
-		     "title", "subtitle",
-		     "artist", "composer", "lyricist", "arranger",
-		     "album", "copyright", "year",
-		     "key", "time", "tempo", "capo", "duration" );
+    $re_meta = join( '|', map { quotemeta } @{ $config->{metadata}->{keys} } );
     $re_meta = qr/^($re_meta)$/;
 
     my @book;
@@ -90,7 +85,7 @@ sub generate_song ( $s ) {
 	my %used;
 	foreach my $k ( sort keys %{ $s->{meta} } ) {
 	    next if $k =~ /^(?:title|subtitle|key)$/;
-	    if ( $k =~ $re_meta ) {
+	    if ( !$msp && $k =~ $re_meta ) {
 		$used{$k}++;
 		push( @s, map { +"{$k: ".fq($_)."}" } @{ $s->{meta}->{$k} } );
 	    }
@@ -165,7 +160,7 @@ sub generate_song ( $s ) {
 
 	if ( $elt->{context} ne $ctx ) {
 	    push(@s, "{end_of_$ctx}") if $ctx;
-	    $ctx = $elt->{context};
+	    $ctx = $elt->{context}; $DB::single = 1 if $ctx eq 'abc';
 	    if ( $ctx ) {
 
 		my $t = "{start_of_$ctx";
@@ -202,13 +197,15 @@ sub generate_song ( $s ) {
 		if ( $ctx =~ /^abc$/ ) {
 		    if ( $elt->{id} ) {
 			push( @s, @{$s->{assets}->{$elt->{id}}->{data}} );
-			next;
+		    }
+		    elsif ( $elt->{data} ) {
+			push( @s, @{$elt->{data}} );
 		    }
 		    else {
 			pop(@s);
 			$ctx = '';
-			next;
 		    }
+		    next;
 		}
 		elsif ( $ctx =~ /^textblock$/ ) {
 		    push( @s, @{$s->{assets}->{$elt->{id}}->{data}} );
@@ -336,7 +333,7 @@ sub generate_song ( $s ) {
 	    next;
 	}
 
-	if ( $elt->{type} eq "image" && !$msp ) {
+	if ( is_image($elt->{type}) && !$msp ) {
 	    my $uri = $s->{assets}->{$elt->{id}}->{uri};
 	    if ( $msp && $uri !~ /^id=/ ) {
 		$imgs{$uri} //= keys(%imgs);

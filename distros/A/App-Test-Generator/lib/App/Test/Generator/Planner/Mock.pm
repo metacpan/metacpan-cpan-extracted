@@ -15,11 +15,11 @@ use Readonly;
 Readonly my $MOCK_SYSTEM     => 'mock_system';
 Readonly my $MOCK_CAPTURE_IO => 'capture_io';
 
-our $VERSION = '0.53';
+our $VERSION = '0.54';
 
 =head1 VERSION
 
-Version 0.53
+Version 0.54
 
 =head1 DESCRIPTION
 

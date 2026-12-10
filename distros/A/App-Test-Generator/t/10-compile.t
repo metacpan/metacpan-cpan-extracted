@@ -1,10 +1,10 @@
 use strict;
 use warnings;
-use Test::More;
+use Test::Most;
 
 BEGIN {
-    use_ok('App::Test::Generator');
-    use_ok('App::Test::Generator::BenchmarkGenerator');
+	use_ok('App::Test::Generator');
+	use_ok('App::Test::Generator::BenchmarkGenerator');
 }
 
 done_testing;

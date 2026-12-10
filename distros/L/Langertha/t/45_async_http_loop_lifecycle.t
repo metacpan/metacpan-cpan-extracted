@@ -147,7 +147,7 @@ subtest 'destruction at program exit is silent' => sub {
   # the user code, and the (in cleanup) / global-destruction messages raised
   # from Langertha's own scopes. A global -w would also check third-party
   # modules: with Cpanel::JSON::XS loaded before JSON::PP (JSON::MaybeXS
-  # first, then Langertha::Role::OpenAPI's `use JSON::PP`), perl 5.36's
+  # first, then Mojo::JSON via OpenAPI::Modern's JSON::Schema::Modern), perl 5.36's
   # JSON::PP::Boolean re-declares the overloads Cpanel::JSON::XS already put
   # on that class, and overload.pm (no `use warnings`) reports it under -w.
   my $code = join ' ',

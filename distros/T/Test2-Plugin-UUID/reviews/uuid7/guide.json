@@ -1,0 +1,142 @@
+[
+   {
+      "commentary" : "This branch makes every Test2 UUID a version 7 id, without forcing anyone to install a UUID module. If the fast UUID module is there, it is used. If not, a small generator written in plain Perl takes over.",
+      "target" : {}
+   },
+   {
+      "commentary" : "Start with the dependencies. The old hard requirement on UUID Tiny is gone, and every UUID module is now only a recommendation. That is the owner's ruling, so the dist installs with nothing extra.",
+      "highlight" : [
+         [
+            32,
+            41
+         ]
+      ],
+      "target" : {
+         "path" : "dist.ini",
+         "view" : "diff"
+      }
+   },
+   {
+      "commentary" : "Here is the heart of the change. The default list is now just the UUID module, then the built-in generator. The other three modules still work, but only when someone names them in a backend list.",
+      "highlight" : [
+         [
+            59,
+            60
+         ]
+      ],
+      "target" : {
+         "block" : "get_gen_uuid",
+         "mode" : "asis",
+         "path" : "lib/Test2/Util/UUID.pm"
+      }
+   },
+   {
+      "commentary" : "This is the built-in generator. The first six bytes are the time in milliseconds, so new ids sort together, and the rest is random. The two lines near the end stamp the version and variant bits the standard requires.",
+      "highlight" : [
+         [
+            111,
+            120
+         ]
+      ],
+      "target" : {
+         "block" : "_gen_builtin",
+         "mode" : "asis",
+         "path" : "lib/Test2/Util/UUID.pm"
+      }
+   },
+   {
+      "commentary" : "Notice there is no counter inside a millisecond, so ids made in the same millisecond come out in random order. Nothing sorts these ids to find creation order, and a million ids from two hundred processes gave no duplicates.",
+      "highlight" : [
+         [
+            86,
+            88
+         ]
+      ],
+      "target" : {
+         "block" : "_gen_builtin",
+         "mode" : "asis",
+         "path" : "lib/Test2/Util/UUID.pm"
+      }
+   },
+   {
+      "commentary" : "The random bytes come from the system's random device, or from Perl's own random function when the device cannot be opened. After a fork the child reopens the device and reseeds, so it never repeats the parent. Threads need nothing extra, as the owner ruled, because Perl reseeds each new thread itself.",
+      "highlight" : [
+         [
+            96,
+            109
+         ]
+      ],
+      "target" : {
+         "block" : "_gen_builtin",
+         "mode" : "asis",
+         "path" : "lib/Test2/Util/UUID.pm"
+      }
+   },
+   {
+      "commentary" : "The tests point the generator at a missing random device through this private argument, to force the fallback. A generator built that way is never cached, so it cannot leak into normal use.",
+      "highlight" : [
+         [
+            62,
+            65
+         ]
+      ],
+      "target" : {
+         "block" : "get_gen_uuid",
+         "path" : "lib/Test2/Util/UUID.pm"
+      }
+   },
+   {
+      "commentary" : "These two small helpers turn a UUID string into sixteen bytes and back. The built-in generator uses them, and so does the Data UUID MT backend now. Before, that backend could only convert when UUID Tiny happened to be installed.",
+      "highlight" : [
+         [
+            83,
+            84
+         ],
+         [
+            150,
+            164
+         ]
+      ],
+      "target" : {
+         "block" : "_gen_data_uuid_mt",
+         "mode" : "asis",
+         "path" : "lib/Test2/Util/UUID.pm"
+      }
+   },
+   {
+      "commentary" : "The documentation now lists the built-in generator and says which UUID version each backend makes. The warnings for the slow and the unsuitable backends now tell you to drop your backend list instead of installing modules.",
+      "target" : {
+         "block" : "UNDER THE HOOD",
+         "path" : "lib/Test2/Util/UUID.pm",
+         "view" : "diff"
+      }
+   },
+   {
+      "commentary" : "The plugin's own documentation gets the same story, and now points at the utility module for the details. The environment variable example also had the wrong name, which is fixed here.",
+      "target" : {
+         "path" : "lib/Test2/Plugin/UUID.pm",
+         "view" : "diff"
+      }
+   },
+   {
+      "commentary" : "This test runs the built-in generator twice, once with the random device and once with the fallback. It checks the version bits, duplicates, the byte conversions, the timestamp, and that a forked child makes different ids.",
+      "target" : {
+         "block" : "check_builtin",
+         "mode" : "asis",
+         "path" : "t/uuid7.t"
+      }
+   },
+   {
+      "commentary" : "Finally, this test is the guard the thread ruling asked for. It forces the fallback, starts two threads, and compares only the random part of every id. If a future Perl stops reseeding per thread, this fails.",
+      "highlight" : [
+         [
+            10,
+            26
+         ]
+      ],
+      "target" : {
+         "mode" : "asis",
+         "path" : "t/uuid7_threads.t"
+      }
+   }
+]

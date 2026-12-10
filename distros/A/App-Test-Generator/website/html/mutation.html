@@ -114,6 +114,7 @@
 			<tbody>
 				<tr><td>Killed</td><td>A test failed with the mutant applied. The behaviour is covered.</td></tr>
 				<tr><td>Survived</td><td>Every test passed. Nothing asserts this behaviour.</td></tr>
+				<tr><td>Timed out</td><td>The tests hung and <code>--timeout</code> stopped them. Counted as killed, because the mutant changed the behaviour.</td></tr>
 				<tr><td>Skipped</td><td>The line is inside a <code>MUTANT_SKIP</code> block, or the file was excluded.</td></tr>
 				<tr><td>Difficulty</td><td>HIGH, MEDIUM or LOW — how hard the survivor is likely to be to kill, used to order the work and to decide what to generate.</td></tr>
 				<tr><td>Score</td><td>Killed as a percentage of mutants that were actually run.</td></tr>
@@ -144,8 +145,9 @@ return 1 if $n &lt;= 1;
 	</p>
 	<ul>
 		<li><strong>Recursion base cases.</strong> Negating the guard that stops a
-		recursive function produces infinite recursion, and the per-mutant
-		<code>prove</code> run has no timeout, so the whole run stalls.</li>
+		recursive function produces infinite recursion. <code>--timeout</code>
+		stops the per-mutant <code>prove</code> run and counts the mutant as
+		killed, but each one costs a full timeout period.</li>
 		<li><strong>Process management.</strong> Lines calling
 		<code>kill</code>, <code>waitpid</code> or <code>fork</code> can hang or
 		emit <code>END</code>-block warnings instead of failing cleanly.</li>
@@ -252,7 +254,7 @@ fuzz-harness-generator --mutation-results mutation.json -o t/fuzz.t schema.yml
 
 <footer class="site-footer">
 	<div class="wrap">
-		<p>App::Test::Generator 0.53 — Copyright 2025&ndash;2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
+		<p>App::Test::Generator 0.54 — Copyright 2025&ndash;2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
 		<p>
 			<a href="https://metacpan.org/dist/App-Test-Generator">MetaCPAN</a> ·
 			<a href="https://github.com/nigelhorne/App-Test-Generator">Source</a> ·

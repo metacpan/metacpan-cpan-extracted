@@ -25,18 +25,19 @@ requires:
   DateTime::Format::MySQL: '0.08'
   DateTime::Format::Pg: '0'
   DateTime::TimeZone: '2.44'
+  Digest::SHA: '0'
   Getopt::Yath: '2.000011'
   Importer: '0.026'
   Object::HashBase: '0.016'
   Role::Tiny: '2.000003'
-  SQL::Abstract: '2.000001'
+  SQL::Abstract: '2.000003'
   Storable: '0'
   UUID: '0.36'
   perl: '5.014000'
 resources:
   bugtracker: https://github.com/exodist/DBIx-QuickORM/issues
   repository: https://github.com/exodist/DBIx-QuickORM/
-version: '0.000034'
+version: '0.000035'
 x_generated_by_perl: v5.44.0
 x_serialization_backend: 'YAML::Tiny version 1.76'
 x_spdx_expression: 'Artistic-1.0-Perl OR GPL-1.0-or-later'

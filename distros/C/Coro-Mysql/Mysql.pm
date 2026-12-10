@@ -6,7 +6,7 @@ Coro::Mysql - let other threads run while doing mysql/mariadb requests
 
  use Coro::Mysql;
 
- my $DBH = Coro::Mysql::unblock DBI->connect (...);
+ my $DBH = Coro::Mysql::unblock (DBI->connect (...));
 
 =head1 DESCRIPTION
 
@@ -98,7 +98,7 @@ sub readable { &Coro::Handle::FH::readable }
 sub writable { &Coro::Handle::FH::writable }
 
 BEGIN {
-   our $VERSION = '2.1';
+   our $VERSION = '2.2';
 
    require XSLoader;
    XSLoader::load Coro::Mysql::, $VERSION;

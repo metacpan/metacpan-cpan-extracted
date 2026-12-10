@@ -21,9 +21,11 @@ use t::Util;
 # The code in a fenced code block is shown in the colors of its
 # language, by a highlighter of Text::ANSI::Highlight.  Here the
 # highlighters are modules made for the test, found before the real
-# ones: they know the languages c and perl, and put a color on each
+# ones: they know the languages c and perl (and those in
+# MDEE_TEST_LANGUAGES), and put a color on each
 # line, 31 by pandoc and 32 by sourcehighlight.  With a style, the
-# color is 35 on the background 40, as a style for a dark screen.
+# color is 36 for haddock, the default in the light mode, and 35 on the
+# background 40 for another, as a style for a dark screen.
 my $dir = tempdir(CLEANUP => 1);
 {
     my $path = "$dir/lib/Text/ANSI/Highlight";
@@ -33,11 +35,11 @@ my $dir = tempdir(CLEANUP => 1);
         open my $fh, '>', "$path/$name.pm" or die;
         print $fh <<"END";
 package Text::ANSI::Highlight::$name;
-sub language { \$_[0] =~ /^(?:c|perl)\$/ ? \$_[0] : undef }
+sub language { my \$l = join '|', qw(c perl), split ' ', \$ENV{MDEE_TEST_LANGUAGES} // ''; \$_[0] =~ /^(?:\$l)\$/ ? \$_[0] : undef }
 sub markdown { 0 }
 our \$STYLE;
 sub highlight {
-    my \$c = defined \$STYLE ? '35;40' : $color;
+    my \$c = !defined \$STYLE ? $color : \$STYLE eq 'haddock' ? 36 : '35;40';
     map { \$_->[1] =~ s/^(.+)\$/\\e[\${c}m\$1\\e[0m/mgr } \@_;
 }
 1;
@@ -73,7 +75,7 @@ sub show {
 my $md = "```c\nint x;\n\nint y;\n```\n";
 
 is(show($md),
-   "<M:```><I:c>\n<B:^[[31mint x;^[[0m\n><B:\n><B:^[[31mint y;^[[0m\n><M:```>\n",
+   "<M:```><I:c>\n<B:^[[36mint x;^[[0m\n><B:\n><B:^[[36mint y;^[[0m\n><M:```>\n",
    'the code is in the colors of the highlighter, inside the code block');
 
 is(show("```\nint x;\n```\n"), "<M:```>\n<B:int x;\n><M:```>\n",
@@ -83,21 +85,47 @@ is(show("```nosuchlanguage\nfoo\n```\n"), "<M:```><I:nosuchlanguage>\n<B:foo\n><
 is(show("```c\n```\n"), "<M:```><I:c>\n<M:```>\n", 'an empty block');
 
 is(show("```c title=\"a.c\"\nint x;\n```\n"),
-   "<M:```><I:c title=\"a.c\">\n<B:^[[31mint x;^[[0m\n><M:```>\n",
+   "<M:```><I:c title=\"a.c\">\n<B:^[[36mint x;^[[0m\n><M:```>\n",
    'the language is the first word after the fence');
 
 is(show("~~~perl\nmy \$x;\n~~~\n\ntext\n\n```c\nint x;\n```\n\n```\nplain\n```\n"),
-   "<M:~~~><I:perl>\n<B:^[[31mmy \$x;^[[0m\n><M:~~~>\n\ntext\n\n"
-   . "<M:```><I:c>\n<B:^[[31mint x;^[[0m\n><M:```>\n\n<M:```>\n<B:plain\n><M:```>\n",
+   "<M:~~~><I:perl>\n<B:^[[36mmy \$x;^[[0m\n><M:~~~>\n\ntext\n\n"
+   . "<M:```><I:c>\n<B:^[[36mint x;^[[0m\n><M:```>\n\n<M:```>\n<B:plain\n><M:```>\n",
    'blocks: each by its language, and the text between them as it was');
 
 is(show("   ````c\n   int x; // ```\n   ````\n"),
-   "<M:   ````><I:c>\n<B:^[[31m   int x; // ```^[[0m\n><M:   ````>\n",
+   "<M:   ````><I:c>\n<B:^[[36m   int x; // ```^[[0m\n><M:   ````>\n",
    'a longer fence with an indent');
 
 is(show("```c\nint x = \"日本語\";\n```\n"),
-   "<M:```><I:c>\n<B:^[[31mint x = \"日本語\";^[[0m\n><M:```>\n",
+   "<M:```><I:c>\n<B:^[[36mint x = \"日本語\";^[[0m\n><M:```>\n",
    'wide characters');
+
+# Front matter: the body in the colors of YAML (between --- lines) or
+# TOML (between +++ lines), on the background of code_block; the
+# delimiter lines in meta_mark.  highlight=0 leaves it as it was, in
+# meta_block.
+{
+    local $ENV{MDEE_TEST_LANGUAGES} = 'yaml toml';
+    my $meta = q(--cm 'meta_block=sub{"<F:$_>"}' --cm 'meta_mark=sub{"<FM:$_>"}');
+    my $front = sub {
+        my($text, $config) = @_;
+        my $opt = $config ? "'-Mmd::config($config)'" : '-Mmd';
+        my $out = run("$opt $marks $meta -- " . md_file($text))->stdout;
+        $out =~ s/\e\[K//g;
+        $out =~ s/\e/^[/g;
+        $out;
+    };
+    is($front->("---\ntitle: x\nid: 1\n---\ntext\n"),
+       "<FM:--->\n<B:^[[36mtitle: x^[[0m\n><B:^[[36mid: 1^[[0m\n><FM:--->\ntext\n",
+       'YAML front matter in the colors of yaml, on the background of code_block');
+    is($front->("+++\ntitle = 1\n+++\ntext\n"),
+       "<FM:+++>\n<B:^[[36mtitle = 1^[[0m\n><FM:+++>\ntext\n",
+       'TOML front matter in the colors of toml');
+    is($front->("---\ntitle: x\n---\ntext\n", 'highlight=0'),
+       "<FM:--->\n<F:title: x\n><FM:--->\ntext\n",
+       'highlight=0: front matter as it was');
+}
 
 # config: highlight
 is(show($md, 'highlight=0'), "<M:```><I:c>\n<B:int x;\n><B:\n><B:int y;\n><M:```>\n",
@@ -115,7 +143,7 @@ is(show($md, 'highlight=nosuchhighlighter'), "<M:```><I:c>\n<B:int x;\n><B:\n><B
 {
     my $out = run("-Mmd -- " . md_file("```c\nint x;\n```\n"))->stdout;
     my($line) = $out =~ /^(.*int x;.*)$/m;
-    like $line, qr/\e\[31mint x;\e\[0m/, 'real colors: the color of the highlighter';
+    like $line, qr/\e\[36mint x;\e\[0m/, 'real colors: the color of the highlighter';
     like $line, qr/\A\e\[48;[\d;]+m/, 'real colors: the background at the top of the line';
     (my $plain = $out) =~ s/\e\[[\d;]*[mK]//g;
     is $plain, "```c\nint x;\n```\n", 'real colors: the text is the same';
@@ -128,8 +156,8 @@ is(show($md, 'mode=dark'),
    "<M:```><I:c>\n<B:^[[35mint x;^[[0m\n><B:\n><B:^[[35mint y;^[[0m\n><M:```>\n",
    'dark: a style for a dark screen, without its background');
 is(show($md, 'mode=light'),
-   "<M:```><I:c>\n<B:^[[31mint x;^[[0m\n><B:\n><B:^[[31mint y;^[[0m\n><M:```>\n",
-   'light: the default style');
+   "<M:```><I:c>\n<B:^[[36mint x;^[[0m\n><B:\n><B:^[[36mint y;^[[0m\n><M:```>\n",
+   'light: pandoc in haddock');
 is(show($md, 'mode=dark,highlight=pandoc'),
    "<M:```><I:c>\n<B:^[[31mint x;^[[0m\n><B:\n><B:^[[31mint y;^[[0m\n><M:```>\n",
    'dark: a highlighter which is named is as it is named');
@@ -157,7 +185,7 @@ SKIP: {
        "<M:```><I:{.embedz define=t}>\n<B:{{ n }}\n><M:```>\n",
        'a template alone is as a code block');
     is(show("```{.embedz as=t}\nx,y\n```\n\n```c\nint x;\n```\n"),
-       "<M:```><I:{.embedz as=t}>\n<D:x,y\n><M:```>\n\n<M:```><I:c>\n<B:^[[31mint x;^[[0m\n><M:```>\n",
+       "<M:```><I:{.embedz as=t}>\n<D:x,y\n><M:```>\n\n<M:```><I:c>\n<B:^[[36mint x;^[[0m\n><M:```>\n",
        'the data alone, and a block of a language after it');
     is(show($embedz, 'highlight=0'),
        "<M:```><I:embedz>\n<B:---\n><B:data: a.csv\n><B:n: 1\n><B:---\n><B:{{ n }}\n><B:---\n><B:x,y\n><M:```>\n",

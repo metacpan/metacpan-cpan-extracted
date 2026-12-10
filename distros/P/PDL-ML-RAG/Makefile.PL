@@ -17,7 +17,7 @@ WriteMakefile(
         'Test::More' => '0.88',
     },
     PREREQ_PM => {
-        'PDL' => '2.080',
+        'PDL' => '2.093',
     },
     clean => { FILES => 'PDL-ML-RAG-*' },
     META_MERGE => {

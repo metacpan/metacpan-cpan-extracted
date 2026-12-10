@@ -1,0 +1,28 @@
+{
+   "anchors" : [
+      {
+         "blob" : "89b88c05ce4529d3a28330bbe855746ec8ccfaa4",
+         "lines" : [
+            [
+               146,
+               160
+            ]
+         ],
+         "path" : "lib/Test2/Util/UUID.pm"
+      },
+      {
+         "blob" : "a10c6aeb03468dd8e6d70d1e93c6a403fc52becc",
+         "lines" : [
+            [
+               150,
+               164
+            ]
+         ],
+         "path" : "lib/Test2/Util/UUID.pm"
+      }
+   ],
+   "detail" : "On master the Data::UUID::MT backend offered uuid2bin and bin2uuid only when UUID::Tiny happened to be installed, so importing them failed otherwise. Found during the doc audit (findings ledger, Test2-Plugin-UUID line). The builtin backend uses the same two helpers.",
+   "kind" : "self-review",
+   "sentence" : "Data::UUID::MT now converts with the shared pure Perl helpers, so its uuid2bin and bin2uuid no longer need UUID::Tiny.",
+   "time" : 1796373288
+}

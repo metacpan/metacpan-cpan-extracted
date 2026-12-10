@@ -1,0 +1,10 @@
+%{
+// items isn't cached because of its actions, so it resets the cached item
+// after the same item object was invalid at length 0. All 8 strings must
+// come out, not only those that start with 1.
+%}
+
+%%
+top : items ;
+items : item { ; } %pure | item items { ; } %pure ;
+item : '1' | '2' ;

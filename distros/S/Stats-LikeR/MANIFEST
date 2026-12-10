@@ -473,6 +473,7 @@ t/tied.fetch.once.t
 t/tied.frames.t
 t/tied.hashes.t
 t/tied.overflow.reread.t
+t/tied_cell.borrowed_after_fetch.t
 t/tied_cell.double_fetch.t
 t/tied_cell.filter_clears_row.t
 t/tied_cell.free_mid_read.t

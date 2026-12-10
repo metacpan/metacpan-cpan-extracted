@@ -1,6 +1,6 @@
 package Langertha::Role::RuntimeKnobs;
 # ABSTRACT: Role for a self-hosted engine with per-request prefix-cache runtime knobs
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
 use Carp qw( croak );
 use Langertha::Runtime::Knobs;
@@ -125,7 +125,7 @@ Langertha::Role::RuntimeKnobs - Role for a self-hosted engine with per-request p
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head2 prefix_cache_salt
 

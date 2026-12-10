@@ -12,6 +12,7 @@ package ChordPro::Output::PDF::Song;
 
 use Storable qw(dclone);
 use Ref::Util qw(is_hashref is_arrayref is_coderef);
+use ChordPro::Utils qw(is_number is_image);
 use Carp;
 use feature 'state';
 use ChordPro::Output::Common qw( roman fmt_subst );
@@ -60,6 +61,20 @@ my @allpages;
 
 use constant SIZE_ITEMS => [ qw( chord text chorus tab grid diagram
 				 toc title footer label ) ];
+sub refresh_settings {
+    for ( $::config->{settings} ) {
+	$suppress_empty_chordsline = $_->{'suppress-empty-chords'};
+	$suppress_empty_lyricsline = $_->{'suppress-empty-lyrics'};
+	$inlinechords = $_->{'inline-chords'};
+	$inlineannots = $_->{'inline-annotations'};
+	$chordsunder  = $_->{'chords-under'};
+    }
+    unless ( exists $::config->{debug}->{hwm} ) {
+	$::config->unlock;
+	$::config->{debug}->{hwm} = 0;
+	$::config->lock;
+    }
+}
 
 sub generate_song {
     my ( $s, $opts ) = @_;
@@ -102,11 +117,8 @@ sub generate_song {
     }
     $source = $s->{source};
 
-    $suppress_empty_chordsline = $::config->{settings}->{'suppress-empty-chords'};
-    $suppress_empty_lyricsline = $::config->{settings}->{'suppress-empty-lyrics'};
-    $inlinechords = $::config->{settings}->{'inline-chords'};
-    $inlineannots = $::config->{settings}->{'inline-annotations'};
-    $chordsunder  = $::config->{settings}->{'chords-under'};
+    refresh_settings();
+
     my $ps = $::config->clone->{pdf};
     $ps->{pr} = $pr;
     $pr->{ps} = $ps;
@@ -263,6 +275,7 @@ sub generate_song {
 
     my $col;
     my $spreadimage;
+    my $highwatermark;
 
     my $col_adjust = sub {
 	if ( $ps->{columns} <= 1 ) {
@@ -382,6 +395,8 @@ sub generate_song {
 	$x = $ps->{__leftmargin};
 	$y = $ps->{_margintop};
 	$y += $ps->{headspace} if $ps->{'head-first-only'} && $class == 2;
+	$highwatermark = $y;
+	warn("HWM: $highwatermark (initial)\n") if $::config->{debug}->{hwm};
 	$x += $ps->{_indent};
 	$ps->{_top} = $y;
 	$col = 0;
@@ -653,6 +668,8 @@ sub generate_song {
 	}
 
 	if ( $elt->{type} eq "colb" ) {
+	    $highwatermark = $y;
+	    warn("HWM: $highwatermark (after colb)\n") if $::config->{debug}->{hwm};
 	    $checkspace->(-1);
 	    next;
 	}
@@ -739,16 +756,46 @@ sub generate_song {
 
 	    # Handle decorations.
 
-	    if ( $elt->{context} eq "chorus" ) {
+	    if ( exists $config->{section}->{$curctx} ) {
+		my $c = { %{$config->{section}->{$curctx}} };
+		if ( $c->{indent} ) {
+		    $indent = $c->{indent};
+		    $indent = $pr->strwidth($indent,$ftext)
+		      unless is_number($indent);
+		}
+		if ( $c->{bar} ) {
+		    my $c = { %{$c->{bar}} };
+		    if ( $c->{offset} && $c->{width} ) {
+			# Allow negative width to stretch to the right,
+			# but not too far...
+			my $cx = $ps->{__leftmargin} + $ps->{_indent}
+			  - $c->{offset}
+			  + $indent;
+			my $wmax = $ps->{__rightmargin} - $cx;
+			$cx -= $c->{width} / 2;
+			my $w = abs($c->{width});
+			if ( $w > $wmax ) {
+			    $cx += ($wmax - $w) / 2;
+			    $w = $wmax;
+			}
+			$pr->vline( $cx, $y, $vsp,
+				    $w,
+				    $c->{color}, 0 );
+		    }
+		}
+	    }
+
+	    elsif ( $elt->{context} eq "chorus" ) {
 		my $style = $ps->{chorus};
 		$indent = $style->{indent};
 		if ( $style->{bar}->{offset} && $style->{bar}->{width} ) {
 		    my $cx = $ps->{__leftmargin} + $ps->{_indent}
 		      - $style->{bar}->{offset}
-			+ $indent;
+		      - $style->{bar}->{width} / 2
+		      + $indent;
 		    $pr->vline( $cx, $y, $vsp,
 				$style->{bar}->{width},
-				$style->{bar}->{color} );
+				$style->{bar}->{color}, 0 );
 		}
 		$curctx = "chorus";
 		$i_tag = "" unless $config->{settings}->{choruslabels};
@@ -913,7 +960,7 @@ sub generate_song {
 	    next;
 	}
 
-	if ( $elt->{type} eq "image" ) {
+	if ( is_image($elt->{type}) ) {
 	    next if defined $elt->{opts}->{spread};
 	    next if $elt->{opts}->{omit};
 
@@ -1079,6 +1126,30 @@ sub generate_song {
 	    next;
 	}
 
+	# Placed columns change.
+	if ( $elt->{type} eq "columns" ) {
+
+	    $col = 0;
+	    set_columns( $ps, $elt->{value} );
+	    $x = $ps->{_leftmargin} + $ps->{_indent};
+
+	    if ( $elt->{value} == 1 ) {
+		warn("HWM: $highwatermark (before columns change)\n") if $::config->{debug}->{hwm};
+		$y = min( $highwatermark, $y );
+		warn("HWM: $y (new y)\n") if $::config->{debug}->{hwm};
+		# Need this for the margin bar of chorus (?)
+		$ps->{__leftmargin} = $ps->{_leftmargin} = $ps->{marginleft};
+	    }
+	    else {
+		# Abuse spreadimage to have next column start 'here'.
+		warn("HWM: $highwatermark (before columns change)\n") if $::config->{debug}->{hwm};
+		$y = min( $highwatermark, $y );
+		$spreadimage = min( $highwatermark, $ps->{_top} - $y );
+		warn("HWM: $spreadimage (spreadimage)\n") if $::config->{debug}->{hwm};
+	    }
+	    next;
+	}
+
 	if ( $elt->{type} eq "set" ) {
 	    if ( $elt->{name} eq "lyrics-only" ) {
 		$lyrics_only = is_true($elt->{value})
@@ -1126,11 +1197,13 @@ sub generate_song {
 	    elsif ( $elt->{name} =~ /^pdf\.(.+)/ ) {
 		prpadd2cfg( $ps, $1 => $elt->{value} );
 	    }
+
 	    # Arbitrary config values.
 	    elsif ( $elt->{name} =~ /^(.+)\.(.+)/ ) {
 		$config->unlock;
 		prpadd2cfg( $config, $elt->{name} => $elt->{value} );
 		$config->lock;
+		refresh_settings();
 	    }
 	    next;
 	}
@@ -1548,7 +1621,9 @@ sub songline {
 		my $xt1;
 		if ( $phrase =~ /^\s+$/ ) {
 		    $xt1 = $xt0 + length($phrase) * $pr->strwidth(" ",$ftext);
-#		    $xt1 = $pr->text( "n" x length($phrase), $xt0, $ytext, $ftext );
+		}
+		elsif ( $phrase =~ /^<strut\s+[^>]*>$/ ) {
+		    $xt1 = $xt0 + $pr->strwidth( $phrase, $ftext );
 		}
 		else {
 		    $xt1 = $pr->text( $phrase, $x, $ytext, $ftext );
@@ -1631,6 +1706,16 @@ sub imageline {
     }
     my $width = $opts->{width};
     my $height = $opts->{height};
+
+    # VFILL: Try to use the rest of the page.
+    if ( $opts->{vfill} ) {
+	my $have = $gety->(0) - $ps->{_bottommargin};
+	my $scale = $have / $asset->{height};
+	$height = $have;
+	$width ||= $asset->{width};
+	$width *= $scale;
+    }
+
     my $avwidth  = $asset->{vwidth};
     my $avheight = $asset->{vheight};
     my $scalex = $asset->{opts}->{design_scale} || 1;
@@ -1715,6 +1800,8 @@ sub imageline {
 	$scalex *= $s[0];
 	$scaley *= $s[1];
     }
+    # If vfill, height is already maximal.
+    $scaley = 1 if $opts->{vfill};
 
     warn("Image scale: ", pv($scalex), " ", pv($scaley), "\n")
       if $config->{debug}->{images};
@@ -2120,8 +2207,9 @@ sub text_vsp {
     }
     my $vsp = $layout->get_size->{height} * $ps->{spacing}->{lyrics};
     #warn("vsp $vsp \"", $layout->get_text, "\"\n");
-    # Calculate the vertical span of this line.
+    return $vsp if $vsp == 0;
 
+    # Calculate the vertical span of this line.
     _vsp( $elt->{context} eq "chorus" ? "chorus" : "text", $ps, "lyrics" );
 }
 
@@ -2400,13 +2488,16 @@ sub wrap {
     my $m = $pr->{ps}->{__rightmargin};
     my $wi = $pr->strwidth( $config->{settings}->{wrapindent},
 			    $pr->{ps}->{fonts}->{text} );
-    #warn("WRAP x=$x rm=$m w=", $m - $x, "\n");
+    warn("WRAP x=$x rm=$m w=", $m - $x, "\n") if $config->{debug}->{wrap};
 
     while ( @chords ) {
 	my $chord  = shift(@chords);
 	my $phrase = shift(@phrases) // "";
 	my $ex = "";
-	#warn("wrap x=$x rm=$m w=", $m - $x, " ch=$chord, ph=$phrase\n");
+	warn("wrap x=$x rm=$m w=", $m - $x, " ch=",
+	     ref($chord) ? $chord->chord_display : "",
+	     ", ph=$phrase\n")
+	  if $config->{debug}->{wrap};
 
 	if ( @rchords && $chord ) {
 	    # Does the chord fit?

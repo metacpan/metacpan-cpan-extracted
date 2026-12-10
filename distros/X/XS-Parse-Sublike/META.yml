@@ -9,7 +9,7 @@ build_requires:
 configure_requires:
   Module::Build: '0.4004'
 dynamic_config: 1
-generated_by: 'Module::Build version 0.4234, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Module::Build version 0.4234, CPAN::Meta::Converter version 2.150013'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -18,17 +18,17 @@ name: XS-Parse-Sublike
 provides:
   Sublike::Extended:
     file: lib/Sublike/Extended.pm
-    version: '0.42'
+    version: '0.43'
   XS::Parse::Sublike:
     file: lib/XS/Parse/Sublike.pm
-    version: '0.42'
+    version: '0.43'
   XS::Parse::Sublike::Builder:
     file: lib/XS/Parse/Sublike/Builder.pm
-    version: '0.42'
+    version: '0.43'
 requires:
   File::ShareDir: '1.00'
   perl: '5.016'
 resources:
   license: http://dev.perl.org/licenses/
-version: '0.42'
+version: '0.43'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

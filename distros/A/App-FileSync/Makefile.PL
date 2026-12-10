@@ -22,7 +22,7 @@ if ($^O eq 'darwin') {
 my %windows_only = $^O eq 'MSWin32' ? ('Win32API::File' => 0) : ();
 
 WriteMakefile(
-	NAME               => 'App::FileSync',
+	NAME       => 'App::FileSync',
 	ABSTRACT_FROM      => 'lib/App/FileSync.pm',
 	VERSION_FROM       => 'lib/App/FileSync.pm',
 	AUTHOR             => 'Nigel Horne (njh@nigelhorne.com)',
@@ -54,7 +54,6 @@ WriteMakefile(
 		'IPC::Open3'     => 0,
 		'IPC::System::Simple' => '1.30',
 		'JSON::MaybeXS'  => '1.004',	# pulls in Cpanel::JSON::XS given a compiler
-		'JSON::PP'       => 0,
 		'List::Util'     => '1.54',
 		'Log::Abstraction' => '0.36',	# structured fields
 		'Object::Configure' => 0,
@@ -102,15 +101,15 @@ WriteMakefile(
 		dynamic_config => 1,
 		no_index    => {
 			directory => [ 't', 'xt' ],	# t/lib/TestSync.pm is not for CPAN
-		},
-		resources   => {
+		}, resources => {
 			repository => {
 				type => 'git',
-				url  => 'https://github.com/nigelhorne/App-FileSync.git',
-				web  => 'https://github.com/nigelhorne/App-FileSync',
-			},
-			bugtracker => {
-				web => 'https://github.com/nigelhorne/App-FileSync/issues',
+				url => 'https://github.com/nigelhorne/App-FileSync.git',
+				web => 'https://github.com/nigelhorne/App-FileSync',
+			}, bugtracker => {
+				# web => 'https://github.com/nigelhorne/App-FileSync/issues',
+				web => 'https://rt.cpan.org/Public/Dist/Display.html?Name=App-FileSync',
+				mailto => 'bug-App-FileSync@rt.cpan.org'
 			},
 		},
 	},

@@ -1,5 +1,5 @@
 package Langertha::Output;
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 # ABSTRACT: Response output transformation helpers
 use strict;
 use warnings;
@@ -50,7 +50,7 @@ Langertha::Output - Response output transformation helpers
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SUPPORT
 

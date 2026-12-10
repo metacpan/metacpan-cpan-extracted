@@ -5,7 +5,7 @@ Aion - постмодернистская объектная система дл
 
 # VERSION
 
-2.6
+2.7
 
 # SYNOPSIS
 
@@ -698,10 +698,10 @@ sub power { shift->new }
 ```perl
 {
 	use Aion::Pleroma;
-	my $pleroma = Aion::Pleroma->new(ini => undef, pleroma => {
-		'ex.counter' => 'CounterEon#new',
-		AccomulatorEon => 'AccomulatorEon#new',
-		'PowerEon#power' => 'PowerEon#power',
+	my $pleroma = Aion::Pleroma->new(annotation_ini => undef, pleroma => {
+		'ex.counter' => {class => 'CounterEon'},
+		AccomulatorEon => {class => 'AccomulatorEon'},
+		'PowerEon#power' => {class => 'PowerEon', method => 'power'},
 	});
 
 	local *Aion::pleroma = sub { $pleroma };

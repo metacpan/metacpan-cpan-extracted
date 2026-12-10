@@ -1,11 +1,10 @@
 package Langertha::Engine::LMStudio;
 # ABSTRACT: LM Studio native REST API
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Carp qw( croak );
 use JSON::MaybeXS;
 use File::ShareDir::ProjectDistDir qw( :all );
-use Module::Runtime qw( use_module );
 
 extends 'Langertha::Engine::Remote';
 
@@ -73,9 +72,7 @@ sub api_key_required { 0 }
 sub openapi_file { yaml => dist_file('Langertha','lmstudio.yaml') };
 
 
-sub _build_openapi_operations {
-  return use_module('Langertha::Spec::LMStudio')->data;
-}
+sub openapi_spec_class { 'Langertha::Spec::LMStudio' }
 
 sub _build_supported_operations {[qw(
   chat
@@ -518,7 +515,7 @@ Langertha::Engine::LMStudio - LM Studio native REST API
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

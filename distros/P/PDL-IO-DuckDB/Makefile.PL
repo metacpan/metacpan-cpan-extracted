@@ -38,10 +38,10 @@ WriteMakefile(
     CONFIGURE_REQUIRES => {
         ($using_system ? () : ('Alien::DuckDB' => '0.011')),
         'ExtUtils::MakeMaker' => '0',
-        'PDL'                 => '2.080',
+        'PDL'                 => '2.093',
     },
     TEST_REQUIRES => { 'Test::More' => '0.88' },
-    PREREQ_PM     => { 'PDL' => '2.080' },
+    PREREQ_PM     => { 'PDL' => '2.093' },
     INC           => '-I. ' . $pdl_inc . ' ' . $cflags,
     XSMULTI       => 1,
     LIBS          => [ $libs ],

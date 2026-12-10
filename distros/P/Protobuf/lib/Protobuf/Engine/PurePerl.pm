@@ -832,7 +832,7 @@ Protobuf::Engine::PurePerl - Pure-Perl execution engine for Protobuf
 
 =head1 VERSION
 
-version 0.145
+version 0.147
 
 =head1 SYNOPSIS
 

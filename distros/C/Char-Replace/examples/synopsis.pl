@@ -17,8 +17,8 @@ our ( $STR, @MAP );
     the map should be read as replace the characters X
     by the string stored at $MAP[ ord('X') ]
   
- Note: the value stored $MAP[ ord('X') ] can be a single char (string length=1) or a string
- at this time any other value is not handled: IVs, NVs, ...
+ Note: the value stored $MAP[ ord('X') ] can be a single char, a string,
+ an integer (IV, treated as ordinal), a code ref (callback), or undef (identity)
 
 =cut
 
@@ -54,6 +54,16 @@ is Char::Replace::replace( q[abcd], \@MAP ), q[AAbc5], "a -> AA ; d -> 5";
     my $removed = Char::Replace::trim_inplace( $str );
     is $str, q[Some spaces], "trim_inplace modifies in place";
     is $removed, 5, "5 whitespace bytes removed";
+}
+
+{ # trim with custom characters
+    is Char::Replace::trim( "xxhelloxx", "x" ), "hello", "trim custom chars";
+    is Char::Replace::trim( "..a.b.c..", "." ), "a.b.c", "trim dots";
+    is Char::Replace::trim( "00123400", "0" ),  "1234",  "trim zeros";
+
+    my $csv = ",,value,,";
+    Char::Replace::trim_inplace( $csv, "," );
+    is $csv, "value", "trim_inplace custom chars";
 }
 
 done_testing;

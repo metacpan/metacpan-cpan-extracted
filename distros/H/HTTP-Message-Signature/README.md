@@ -60,17 +60,19 @@ This module supports verifying HTTP Message Signatures (RFC 9421), notably those
 
 # RECENT CHANGES
 
-Changes for version v0.2.0 (2026-11-30)
+Changes for version v0.2.1 (2026-12-09)
 
 - Enhancements
-    - Added has\_signature method.
-    - Added method check\_signature that returns the reason for failure, or undef on success. The verify method is now a wrapper around check\_signature.
-    - The verify and check\_signature methods do not die unless there is a fatal error. The verify method will show errors as warnings instead.
-    - Added option to check content-digests of responses.
+    - Increased the suggested version of HTTP::StructuredField.
+    - Updated the code to show the error when verify\_public\_keys is enabled but fails.
+    - Improve handling of messages with multiple signatures.
 - Bug Fixes
-    - Changed key verification code so that it applies the max\_public\_keys\_json\_size setting before verifying public keys.
+    - Fixed algorithm selection when verifying content digests.
+- Security
+    - Escape external key ids and parameter names that are passed into error messages. (CVE-2026-147788)
 - Documentation
-    - Added IANA page to the SEE ALSO section.
+    - Added a note about Server Configuration to SECURITY CONSIDERATIONS.
+    - Updated Changes for v0.2.0 with CVE.
 
 See the `Changes` file for more details.
 
@@ -78,13 +80,14 @@ See the `Changes` file for more details.
 
 This module lists the following modules as runtime dependencies:
 
+- [B](https://metacpan.org/pod/B)
 - [Carp](https://metacpan.org/pod/Carp)
 - [Crypt::Digest](https://metacpan.org/pod/Crypt%3A%3ADigest)
 - [Crypt::PK::Ed25519](https://metacpan.org/pod/Crypt%3A%3APK%3A%3AEd25519)
 - [Crypt::PK::RSA](https://metacpan.org/pod/Crypt%3A%3APK%3A%3ARSA)
 - [HTTP::Message](https://metacpan.org/pod/HTTP%3A%3AMessage) version 6.41 or later
 - [HTTP::Request](https://metacpan.org/pod/HTTP%3A%3ARequest)
-- [HTTP::StructuredField](https://metacpan.org/pod/HTTP%3A%3AStructuredField) version v0.0.5 or later
+- [HTTP::StructuredField](https://metacpan.org/pod/HTTP%3A%3AStructuredField) version v0.0.9 or later
 - [Hash::Ordered](https://metacpan.org/pod/Hash%3A%3AOrdered)
 - [JSON](https://metacpan.org/pod/JSON)
 - [LWP::UserAgent](https://metacpan.org/pod/LWP%3A%3AUserAgent)
@@ -151,6 +154,12 @@ If you want to change these, you should pass a configured [LWP::UserAgent](https
 - ["max\_public\_keys\_json\_size"](#max_public_keys_json_size) is used to limit the decompressed size of downloaded public keys.
 - ["max\_keys"](#max_keys) is used to limit the number of keys in the decoded ["public\_keys"](#public_keys).
 - ["verify\_public\_keys"](#verify_public_keys) can be used to enable signature checks when downloading public keys.
+
+## Server Configuration
+
+This code trusts that the request being validated is for the correct host.
+
+If your web server is misconfigured to accept requests for any host, then it can accept replayed signatures for a different host.
 
 # SUPPORT
 

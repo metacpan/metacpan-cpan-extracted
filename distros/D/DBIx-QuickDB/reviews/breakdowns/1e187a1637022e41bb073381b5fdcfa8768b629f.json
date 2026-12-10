@@ -1,0 +1,429 @@
+[
+   {
+      "first_line" : "sub import {",
+      "lines" : [
+         [
+            31,
+            40
+         ]
+      ],
+      "name" : "import"
+   },
+   {
+      "first_line" : "sub init {",
+      "lines" : [
+         [
+            42,
+            60
+         ]
+      ],
+      "name" : "init"
+   },
+   {
+      "first_line" : "sub _remove_or_quarantine {",
+      "lines" : [
+         [
+            66,
+            75
+         ]
+      ],
+      "name" : "_remove_or_quarantine"
+   },
+   {
+      "doc_lines" : [
+         [
+            1156,
+            1163
+         ]
+      ],
+      "first_line" : "sub clear_old_cache {",
+      "lines" : [
+         [
+            77,
+            139
+         ]
+      ],
+      "name" : "clear_old_cache"
+   },
+   {
+      "doc_lines" : [
+         [
+            1224,
+            1231
+         ]
+      ],
+      "first_line" : "sub export {",
+      "lines" : [
+         [
+            141,
+            158
+         ]
+      ],
+      "name" : "export"
+   },
+   {
+      "doc_lines" : [
+         [
+            1212,
+            1223
+         ]
+      ],
+      "first_line" : "sub throw {",
+      "lines" : [
+         [
+            160,
+            165
+         ]
+      ],
+      "name" : "throw"
+   },
+   {
+      "doc_lines" : [
+         [
+            1212,
+            1223
+         ]
+      ],
+      "first_line" : "sub alert {",
+      "lines" : [
+         [
+            167,
+            172
+         ]
+      ],
+      "name" : "alert"
+   },
+   {
+      "doc_lines" : [
+         [
+            1212,
+            1223
+         ]
+      ],
+      "first_line" : "sub diag {",
+      "lines" : [
+         [
+            174,
+            193
+         ]
+      ],
+      "name" : "diag"
+   },
+   {
+      "doc_lines" : [
+         [
+            1089,
+            1145
+         ]
+      ],
+      "first_line" : "sub add_db {",
+      "lines" : [
+         [
+            195,
+            224
+         ]
+      ],
+      "name" : "add_db"
+   },
+   {
+      "doc_lines" : [
+         [
+            1028,
+            1088
+         ]
+      ],
+      "first_line" : "sub add_driver {",
+      "lines" : [
+         [
+            226,
+            265
+         ]
+      ],
+      "name" : "add_driver"
+   },
+   {
+      "doc_lines" : [
+         [
+            1164,
+            1191
+         ]
+      ],
+      "first_line" : "sub instance_dir_user {",
+      "lines" : [
+         [
+            267,
+            281
+         ]
+      ],
+      "name" : "instance_dir_user"
+   },
+   {
+      "doc_lines" : [
+         [
+            1146,
+            1155
+         ]
+      ],
+      "first_line" : "sub fetch_db {",
+      "lines" : [
+         [
+            283,
+            309
+         ]
+      ],
+      "name" : "fetch_db"
+   },
+   {
+      "doc_lines" : [
+         [
+            1164,
+            1191
+         ]
+      ],
+      "first_line" : "sub vivify_db {",
+      "lines" : [
+         [
+            311,
+            348
+         ]
+      ],
+      "name" : "vivify_db"
+   },
+   {
+      "doc_lines" : [
+         [
+            1192,
+            1201
+         ]
+      ],
+      "first_line" : "sub cache_check {",
+      "lines" : [
+         [
+            350,
+            405
+         ]
+      ],
+      "name" : "cache_check"
+   },
+   {
+      "doc_lines" : [
+         [
+            1164,
+            1191
+         ]
+      ],
+      "first_line" : "sub build_db {",
+      "lines" : [
+         [
+            407,
+            445
+         ]
+      ],
+      "name" : "build_db"
+   },
+   {
+      "doc_lines" : [
+         [
+            1164,
+            1191
+         ]
+      ],
+      "first_line" : "sub build_via_clone {",
+      "lines" : [
+         [
+            447,
+            468
+         ]
+      ],
+      "name" : "build_via_clone"
+   },
+   {
+      "doc_lines" : [
+         [
+            1164,
+            1191
+         ]
+      ],
+      "first_line" : "sub build_via_driver {",
+      "lines" : [
+         [
+            470,
+            494
+         ]
+      ],
+      "name" : "build_via_driver"
+   },
+   {
+      "first_line" : "sub write_clone_stamp {",
+      "lines" : [
+         [
+            496,
+            510
+         ]
+      ],
+      "name" : "write_clone_stamp"
+   },
+   {
+      "doc_lines" : [
+         [
+            1202,
+            1211
+         ]
+      ],
+      "first_line" : "sub unlock {",
+      "lines" : [
+         [
+            512,
+            521
+         ]
+      ],
+      "name" : "unlock"
+   },
+   {
+      "doc_lines" : [
+         [
+            1202,
+            1211
+         ]
+      ],
+      "first_line" : "sub lock {",
+      "lines" : [
+         [
+            523,
+            535
+         ]
+      ],
+      "name" : "lock"
+   },
+   {
+      "doc_lines" : [
+         [
+            1164,
+            1191
+         ]
+      ],
+      "first_line" : "sub reclaim {",
+      "lines" : [
+         [
+            537,
+            548
+         ]
+      ],
+      "name" : "reclaim"
+   },
+   {
+      "doc_lines" : [
+         [
+            1192,
+            1201
+         ]
+      ],
+      "first_line" : "sub driver_checksum {",
+      "lines" : [
+         [
+            550,
+            558
+         ]
+      ],
+      "name" : "driver_checksum"
+   },
+   {
+      "doc_lines" : [
+         [
+            564,
+            571
+         ]
+      ],
+      "name" : "NAME"
+   },
+   {
+      "doc_lines" : [
+         [
+            572,
+            593
+         ]
+      ],
+      "name" : "DESCRIPTION"
+   },
+   {
+      "doc_lines" : [
+         [
+            594,
+            688
+         ]
+      ],
+      "name" : "DECLARATIVE SYNOPSIS"
+   },
+   {
+      "doc_lines" : [
+         [
+            689,
+            833
+         ]
+      ],
+      "name" : "EXPORTS"
+   },
+   {
+      "doc_lines" : [
+         [
+            834,
+            926
+         ]
+      ],
+      "name" : "OO SYNOPSIS"
+   },
+   {
+      "doc_lines" : [
+         [
+            927,
+            1025
+         ]
+      ],
+      "name" : "ATTRIBUTES"
+   },
+   {
+      "doc_lines" : [
+         [
+            1026,
+            1027
+         ]
+      ],
+      "name" : "METHODS"
+   },
+   {
+      "doc_lines" : [
+         [
+            1232,
+            1236
+         ]
+      ],
+      "name" : "SOURCE"
+   },
+   {
+      "doc_lines" : [
+         [
+            1237,
+            1244
+         ]
+      ],
+      "name" : "MAINTAINERS"
+   },
+   {
+      "doc_lines" : [
+         [
+            1245,
+            1252
+         ]
+      ],
+      "name" : "AUTHORS"
+   },
+   {
+      "doc_lines" : [
+         [
+            1253,
+            1262
+         ]
+      ],
+      "name" : "COPYRIGHT"
+   }
+]

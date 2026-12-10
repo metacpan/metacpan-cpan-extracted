@@ -1,6 +1,6 @@
 package Langertha::ImageGen;
 # ABSTRACT: Image generation abstraction wrapping an engine with optional overrides
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Future::AsyncAwait;
 use Carp qw( croak );
@@ -160,7 +160,7 @@ Langertha::ImageGen - Image generation abstraction wrapping an engine with optio
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -173,7 +173,7 @@ version 0.505
 
     my $image_gen = Langertha::ImageGen->new(
         engine  => $engine,
-        model   => 'gpt-image-2',
+        model   => 'gpt-image-2.6-flare',
         size    => '1024x1024',
         quality => 'high',
         plugins => ['Langfuse'],

@@ -4,11 +4,12 @@ author:
   - 'C.J. Collier <cjac@google.com>'
 build_requires:
   ExtUtils::MakeMaker: '0'
+  PDL::ML: '0.001'
   Test::More: '0.88'
 configure_requires:
-  Alien::ONNXRuntime: '0.011'
+  Alien::libonnxruntime: '0.014'
   ExtUtils::MakeMaker: '0'
-  PDL: '2.080'
+  PDL: '2.093'
 dynamic_config: 1
 generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
 license: perl
@@ -21,10 +22,10 @@ no_index:
     - t
     - inc
 requires:
-  PDL: '2.080'
+  PDL: '2.093'
   perl: '5.010'
 resources:
   bugtracker: https://github.com/PDLPorters/PDL-ML-Engine-ONNX/issues
   repository: https://github.com/PDLPorters/PDL-ML-Engine-ONNX.git
-version: '0.014'
+version: '0.016'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

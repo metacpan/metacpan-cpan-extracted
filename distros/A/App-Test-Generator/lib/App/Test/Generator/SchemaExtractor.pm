@@ -84,11 +84,11 @@ App::Test::Generator::SchemaExtractor - Extract test schemas from Perl modules
 
 =head1 VERSION
 
-Version 0.53
+Version 0.54
 
 =cut
 
-our $VERSION = '0.53';
+our $VERSION = '0.54';
 
 =head1 SYNOPSIS
 
@@ -2178,10 +2178,16 @@ sub _extract_class_methods {
 		# Find the matching closing brace. $start_pos is just after the
 		# opening '{' consumed by the regex above, so back up one
 		# character to hand the brace itself to extract_bracketed.
+		# Pass a copy, never substr($content, ...) itself: extract_bracketed
+		# chops the match off the front of its argument, and doing that to a
+		# substr lvalue aborts perl 5.43.8 to 5.45.4 (Perl/perl5#24933).
 		require Text::Balanced;
-		my $extracted = Text::Balanced::extract_bracketed(substr($content, $start_pos - 1), '{}');
+		my $rest = substr($content, $start_pos - 1);
+		my $extracted = Text::Balanced::extract_bracketed($rest, '{}');
 
 		next unless defined $extracted;	# unbalanced braces, skip class
+
+		pos($content) = $start_pos - 1 + length($extracted);
 
 		my $class_body = substr($extracted, 1, length($extracted) - 2);
 

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Optimizations;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 1;
 
@@ -49,6 +49,10 @@ Use C<raw_field()> (L</READING FIELDS>).
 =item * Large fields you rarely read
 
 Leave them out with C<auto_omit> or C<omit>, and ask for them with C<fields()> when you need them (L</LEAVING FIELDS OUT>).
+
+=item * C<first()> for one row of a query that matches many
+
+Use C<one()>, which fetches a single row (L</FINDING ROWS>).
 
 =item * A loop of C<find()> calls
 
@@ -331,6 +335,8 @@ C<canon_status()> on a row says why the row is not canonical, and with C<debug> 
 
     my @users = $orm->handle('users')->where({id => {-in => \@ids}})->all;    # one query
 
+    my $newest = $orm->handle('users')->order_by({-desc => 'id'})->one;    # LIMIT 1
+
 Finding a user by primary key, per find:
 
 =over 4
@@ -354,6 +360,10 @@ B<NOTES:>
 Each C<find()> call that misses the cache sends a query.
 
 =item 2.
+
+C<first()> fetches every row the query matches. C<one()> fetches only the row it returns.
+
+=item 3.
 
 With C<-in>, the database returns the rows in its own order, once each. Rebuild the input's order or duplicates yourself.
 

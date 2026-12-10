@@ -110,9 +110,16 @@ static ShmStatus check_layout(ShmLayout *layout, const ShmHeader *hdr, uint64_t 
     return SHM_OK;
 }
 
-static ShmStatus check_attach_mode(const ShmHeader *hdr, int readonly) {
+enum { SHM_MODE_WRITE, SHM_MODE_FROZEN, SHM_MODE_OBSERVE };
+
+static int mapping_mode(const ShmMapping *m) {
+    return m->observe ? SHM_MODE_OBSERVE : m->readonly ? SHM_MODE_FROZEN : SHM_MODE_WRITE;
+}
+
+static ShmStatus check_attach_mode(const ShmHeader *hdr, int mode) {
+    if (mode == SHM_MODE_OBSERVE) return SHM_OK;
     int sealed = __atomic_load_n(&hdr->sealed, __ATOMIC_ACQUIRE) != 0;
-    if (sealed == readonly) return SHM_OK;
+    if (sealed == (mode == SHM_MODE_FROZEN)) return SHM_OK;
     return sealed ? SHM_READONLY : SHM_INCOMPATIBLE;
 }
 
@@ -130,16 +137,16 @@ static ShmStatus check_frozen_write(const ShmHeader *hdr, uint64_t id) {
 }
 
 /* Caller holds shm_attach_mu. A miss leaves *out NULL. */
-static ShmStatus find_attachment(const struct stat *st, ShmVariant variant, int readonly,
+static ShmStatus find_attachment(const struct stat *st, ShmVariant variant, int mode,
                                  ShmMapping **out) {
     for (ShmAttached *entry = shm_attached; entry; entry = entry->next) {
         ShmMapping *m = entry->map;
         if (m->file_dev != st->st_dev || m->file_ino != st->st_ino) continue;
         if (m->hdr->variant_id != (uint32_t)variant ||
             m->mmap_size != (size_t)st->st_size) return SHM_INCOMPATIBLE;
-        ShmStatus status = check_attach_mode(m->hdr, readonly);
+        ShmStatus status = check_attach_mode(m->hdr, mode);
         if (status != SHM_OK) return status;
-        if (m->readonly != readonly) continue;  /* A sealed inode can still have an older RW view. */
+        if (mapping_mode(m) != mode) continue;  /* A sealed inode can still have an older RW view. */
         shm_mapping_ref(m);
         *out = m;
         return SHM_OK;
@@ -148,7 +155,7 @@ static ShmStatus find_attachment(const struct stat *st, ShmVariant variant, int 
 }
 
 static ShmStatus attach_fd(int fd, const struct stat *st, ShmVariant variant,
-                           uint32_t width, int readonly, ShmMapping **out) {
+                           uint32_t width, int mode, ShmMapping **out) {
     ShmHeader snapshot;
     ssize_t n;
     do n = pread(fd, &snapshot, sizeof(snapshot), 0); while (n < 0 && errno == EINTR);
@@ -160,12 +167,12 @@ static ShmStatus attach_fd(int fd, const struct stat *st, ShmVariant variant,
     if (status != SHM_OK) return status;
 
     pthread_mutex_lock(&shm_attach_mu);
-    status = find_attachment(st, variant, readonly, out);
+    status = find_attachment(st, variant, mode, out);
     pthread_mutex_unlock(&shm_attach_mu);
     if (status != SHM_OK || *out) return status;
 
     size_t size = (size_t)st->st_size;
-    ShmHeader *hdr = (ShmHeader *)mmap(NULL, size, PROT_READ | (readonly ? 0 : PROT_WRITE),
+    ShmHeader *hdr = (ShmHeader *)mmap(NULL, size, PROT_READ | (mode == SHM_MODE_WRITE ? PROT_WRITE : 0),
                                       MAP_SHARED, fd, 0);
     if (hdr == MAP_FAILED) return file_error(errno);
     ShmLayout mapped_layout;
@@ -173,7 +180,7 @@ static ShmStatus attach_fd(int fd, const struct stat *st, ShmVariant variant,
     uint64_t id = shm_map_id_of(st->st_dev, st->st_ino, hdr);
     if (status == SHM_OK && !shm_validate_header_live(hdr, variant, width, id))
         status = SHM_CORRUPT;
-    if (status == SHM_OK) status = check_attach_mode(hdr, readonly);
+    if (status == SHM_OK) status = check_attach_mode(hdr, mode);
     if (status != SHM_OK) {
         munmap(hdr, size);
         return status;
@@ -189,15 +196,16 @@ static ShmStatus attach_fd(int fd, const struct stat *st, ShmVariant variant,
     }
     m->rz_resume = resume_resize(variant);
     m->fork_gen = current_fork_gen();
-    m->readonly = readonly;
+    m->readonly = mode != SHM_MODE_WRITE;
+    m->observe = mode == SHM_MODE_OBSERVE;
     m->routing = hdr->routing;
     entry->map = m;
 
     /* Other attaches can finish while the live header is being validated. */
     pthread_mutex_lock(&shm_attach_mu);
-    status = find_attachment(st, variant, readonly, out);
+    status = find_attachment(st, variant, mode, out);
     if (status == SHM_OK && !*out) {
-        status = check_attach_mode(hdr, readonly);
+        status = check_attach_mode(hdr, mode);
         if (status == SHM_OK) {
             entry->next = shm_attached;
             shm_attached = entry;
@@ -218,12 +226,14 @@ ShmStatus shm_attach(const char *path, ShmVariant variant, const ShmAttachOption
     *out = NULL;
     uint32_t width = node_size(variant);
     uint32_t flags = options ? options->flags : 0;
-    if (!path || !*path || !width || (flags & ~(SHM_ATTACH_READONLY | SHM_ATTACH_EXPECT_INODE)))
+    if (!path || !*path || !width || (flags & ~(SHM_ATTACH_READONLY | SHM_ATTACH_OBSERVE | SHM_ATTACH_EXPECT_INODE)) ||
+        (flags & SHM_ATTACH_READONLY && flags & SHM_ATTACH_OBSERVE))
         return SHM_INVALID;
-    int readonly = (flags & SHM_ATTACH_READONLY) != 0;
+    int mode = flags & SHM_ATTACH_OBSERVE ? SHM_MODE_OBSERVE
+             : flags & SHM_ATTACH_READONLY ? SHM_MODE_FROZEN : SHM_MODE_WRITE;
     shm_atfork_ensure();
     if (current_fork_gen() != 1) return SHM_INCOMPATIBLE;  /* exec before attaching */
-    int fd = open(path, (readonly ? O_RDONLY : O_RDWR) | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    int fd = open(path, (mode == SHM_MODE_WRITE ? O_RDWR : O_RDONLY) | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
     if (fd < 0) return file_error(errno);
     struct stat st, named;
     ShmStatus status;
@@ -239,8 +249,8 @@ ShmStatus shm_attach(const char *path, ShmVariant variant, const ShmAttachOption
         else if (st.st_size == 0) status = SHM_AGAIN;  /* a Perl create in progress */
         else if (st.st_size < (off_t)sizeof(ShmHeader)) status = SHM_CORRUPT;
         else {
-            status = attach_fd(fd, &st, variant, width, readonly, out);
-            if (status == SHM_OK && readonly) {
+            status = attach_fd(fd, &st, variant, width, mode, out);
+            if (status == SHM_OK && mode == SHM_MODE_FROZEN) {
                 status = check_frozen_write((*out)->hdr, (*out)->map_id);
                 if (status != SHM_OK) {
                     shm_detach(*out);
@@ -383,10 +393,8 @@ static const char *value_bytes(ShmValue value) {
     return value.bytes ? (const char *)value.bytes : "";
 }
 
-static ShmStatus route_mapping(const ShmTable *table, ShmValue key, ShmMapping **out) {
-    if (!out) return SHM_INVALID;
-    *out = NULL;
-    if (!table) return SHM_INVALID;
+ShmStatus shm_route_index(const ShmTable *table, ShmValue key, uint32_t *idx) {
+    if (!table || !idx) return SHM_INVALID;
     uint64_t hash;
     if (table->variant == SHM_SI || table->variant == SHM_SS) {
         ShmStatus status = check_bytes(key);
@@ -395,11 +403,26 @@ static ShmStatus route_mapping(const ShmTable *table, ShmValue key, ShmMapping *
     } else {
         hash = shm_hash_int64(key.integer);
     }
-    uint32_t idx = shm_hash_to_shard(hash, table->count - 1, table->routing == SHM_ROUTING_SPLIT);
+    *idx = shm_hash_to_shard(hash, table->count - 1, table->routing == SHM_ROUTING_SPLIT);
+    return SHM_OK;
+}
+
+ShmStatus shm_table_shard(const ShmTable *table, uint32_t idx, ShmMapping **out) {
+    if (!out) return SHM_INVALID;
+    *out = NULL;
+    if (!table || idx >= table->count) return SHM_INVALID;
     ShmMapping *map = table->maps[idx];
     if (map->fork_gen != current_fork_gen()) return SHM_INCOMPATIBLE;
     *out = map;
     return SHM_OK;
+}
+
+static ShmStatus route_mapping(const ShmTable *table, ShmValue key, ShmMapping **out) {
+    if (!out) return SHM_INVALID;
+    *out = NULL;
+    uint32_t idx;
+    ShmStatus status = shm_route_index(table, key, &idx);
+    return status == SHM_OK ? shm_table_shard(table, idx, out) : status;
 }
 
 ShmStatus shm_route(const ShmTable *table, ShmValue key, ShmMapping **out) {
@@ -527,6 +550,7 @@ static ShmStatus result(const ShmHandle *h, int ok, ShmStatus negative) {
     case ENOMEM: return SHM_NOMEM;
     case EAGAIN: return SHM_AGAIN;
     case EROFS: return SHM_READONLY;
+    case ESTALE: return SHM_STALE;
     default: return ok ? SHM_OK : negative;
     }
 }
@@ -605,6 +629,24 @@ ShmStatus shm_put_ttl(ShmCtx *ctx, ShmMapping *map, ShmValue key, ShmValue value
     return result(h, ok, SHM_TOO_LARGE);
 }
 
+ShmStatus shm_add_ttl(ShmCtx *ctx, ShmMapping *map, ShmValue key, ShmValue value, uint32_t ttl) {
+    ShmHandle *h;
+    ShmOp op = ttl && ttl != SHM_API_DEFAULT_TTL ? SHM_OP_WRITE_TTL : SHM_OP_WRITE;
+    ShmStatus status = start_op(ctx, map, key, op, &value, &h);
+    if (status != SHM_OK) return status;
+    if (ttl == SHM_TTL_USE_DEFAULT - 1) ttl = SHM_TTL_USE_DEFAULT - 2;
+    int ok;
+    switch (map->hdr->variant_id) {
+    case SHM_II: ok = shm_ii_add_impl(h, key.integer, value.integer, ttl); break;
+    case SHM_IS: ok = shm_is_add_impl(h, key.integer, value_bytes(value), value.size, value.utf8, ttl); break;
+    case SHM_SI: ok = shm_si_add_impl(h, value_bytes(key), key.size, key.utf8, value.integer, ttl); break;
+    case SHM_SS: ok = shm_ss_add_impl(h, value_bytes(key), key.size, key.utf8,
+                                     value_bytes(value), value.size, value.utf8, ttl); break;
+    default: return SHM_INCOMPATIBLE;
+    }
+    return result(h, ok, SHM_EXISTS);
+}
+
 ShmStatus shm_incr_by(ShmCtx *ctx, ShmMapping *map, ShmValue key, int64_t delta, int64_t *out) {
     if (!out) return SHM_INVALID;
     ShmHandle *h;
@@ -648,4 +690,49 @@ ShmStatus shm_delete(ShmCtx *ctx, ShmMapping *map, ShmValue key) {
     default: return SHM_INCOMPATIBLE;
     }
     return result(h, ok, SHM_MISS);
+}
+
+ShmStatus shm_mapping_file(const ShmMapping *map, uint64_t *dev, uint64_t *ino) {
+    if (!map || !dev || !ino) return SHM_INVALID;
+    *dev = (uint64_t)map->file_dev;
+    *ino = (uint64_t)map->file_ino;
+    return SHM_OK;
+}
+
+static ShmWriterState writer_state(const ShmMapping *map, uint32_t word) {
+    if (word < SHM_RWLOCK_WRITER_BIT) return SHM_WRITER_NONE;
+    uint32_t pid = word & SHM_RWLOCK_PID_MASK;
+    if (pid != (uint32_t)getpid()) return shm_pid_alive(pid) ? SHM_WRITER_LIVE : SHM_WRITER_DEAD;
+    uint64_t holds = __atomic_load_n(&map->writers->holds, __ATOMIC_SEQ_CST);
+    if ((uint32_t)holds != 0) return SHM_WRITER_LIVE;
+    /* A hold that wrote the word may have ended before holds was read: its
+     * unlock clears the word first, and a new hold moves the generation. */
+    if (__atomic_load_n(&map->hdr->wlock, __ATOMIC_SEQ_CST) != word ||
+        __atomic_load_n(&map->writers->holds, __ATOMIC_SEQ_CST) != holds)
+        return SHM_WRITER_LIVE;
+    return SHM_WRITER_RECYCLED;
+}
+
+ShmStatus shm_writer_state(const ShmMapping *map, ShmWriterState *out) {
+    if (!map || !out) return SHM_INVALID;
+    if (map->fork_gen != current_fork_gen()) return SHM_INCOMPATIBLE;
+    *out = writer_state(map, __atomic_load_n(&map->hdr->wlock, __ATOMIC_SEQ_CST));
+    return SHM_OK;
+}
+
+ShmStatus shm_recover_writer(ShmCtx *ctx, ShmMapping *map, int *repaired) {
+    if (!ctx || !map || !repaired) return SHM_INVALID;
+    *repaired = 0;
+    uint32_t gen = current_fork_gen();
+    if (ctx->fork_gen != gen || map->fork_gen != gen) return SHM_INCOMPATIBLE;
+    if (map->readonly) return SHM_READONLY;
+    uint32_t word = __atomic_load_n(&map->hdr->wlock, __ATOMIC_SEQ_CST);
+    if (writer_state(map, word) < SHM_WRITER_DEAD) return SHM_OK;
+    ShmHandle *h = binding(ctx, map);
+    if (!h) return SHM_NOMEM;
+    h->ctx.error = 0;
+    h->ctx.deadline_ns = 0;
+    shm_prepare_reader_slot(h);
+    *repaired = shm_recover_stale_lock(h, word);
+    return SHM_OK;
 }

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Values;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 =pod
 
@@ -115,7 +115,7 @@ Nothing in the SQL is quoted. Pass values through C<?> placeholders.
 
 =item 2.
 
-Binds are sent without a declared type, so the database decides what type each one is.
+Binds are sent as given, without a declared type, so the database decides what type each one is. Only objects with C<qorm_deflate()> are deflated (L</"OBJECTS THAT DEFLATE THEMSELVES">).
 
 =item 3.
 
@@ -198,7 +198,7 @@ DateTime, UUID, and Boolean deflate query values themselves, so C<$cutoff> alone
 
 =item 3.
 
-If a value has no field, as in a query over raw SQL, the ORM has no type to deflate it with, so deflate it yourself.
+If a value has no field, as in a query over raw SQL, the ORM has no type to deflate it with, so deflate it yourself, or give an object with C<qorm_deflate()>.
 
 =back
 
@@ -211,6 +211,42 @@ This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> do
 
     my $same  = $orm->handle('files')->where({data => $bytes})->only;                         # so does a where on the table
     my $found = $orm->handle(\'SELECT * FROM files')->where({data => binary($bytes)})->only;    # raw SQL knows no fields, so mark the bytes
+
+=head1 OBJECTS THAT DEFLATE THEMSELVES
+
+An object with a C<qorm_deflate()> method gives its own database form,
+wherever the ORM sends it: inserts, updates, C<where()> values, and C<sql()>
+binds.
+
+    package My::UserId;
+    sub new          { my ($class, $id) = @_; bless {id => $id}, $class }
+    sub qorm_deflate { my ($self, %params) = @_; $self->{id} }
+
+    package main;
+
+    my $id = My::UserId->new($ann->field('id'));
+
+    my $post  = $orm->insert(posts => {user_id => $id, title => 'Mine'});
+    my @mine  = $orm->handle('posts')->where({user_id => $id})->all;
+    my $count = $orm->handle('posts')->where(sql('user_id = ?', $id))->count;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The ORM calls C<< $obj->qorm_deflate(field => \%field, connection => $conn) >>. C<field> is the field's record, or undef for an C<sql()> bind, which has no field.
+
+=item 2.
+
+C<qorm_deflate()> wins over the field's type. If the type has C<validate_raw()>, the ORM croaks when the result does not fit the field, such as a text UUID for a C<binary(16)> field.
+
+=item 3.
+
+A C<raw()> marker sends the object itself, without calling C<qorm_deflate()>.
+
+=back
 
 =head1 WHICH MARKER TO USE
 

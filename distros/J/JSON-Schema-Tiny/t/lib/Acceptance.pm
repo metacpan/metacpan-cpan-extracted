@@ -20,7 +20,7 @@ use lib 't/lib';
 use Helper;
 use Mojo::File 'path';
 use if $ENV{AUTHOR_TESTING}, 'Test2::Warnings' => ':fail_on_warning'; # hooks into done_testing unless overridden
-use Test::JSON::Schema::Acceptance 1.026;
+use Test::JSON::Schema::Acceptance 1.039; # for 'skip_tests'
 use JSON::Schema::Tiny;
 
 BEGIN {

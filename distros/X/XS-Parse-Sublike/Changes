@@ -1,5 +1,14 @@
 Revision history for XS-Parse-Sublike
 
+0.43    2026-12-09
+        [BUGFIXES]
+         * Permit variable attributes on declarations immediately following
+           signatured functions (RT183902)
+         * Don't attempt to `return EXPR` from a void function in shared .h
+           file as some C compilers don't like it (RT170768)
+         * Cast U32 variables to `(int)` when calling `croak()` with a `%u`
+           format, in case some C compilers get upset about sizes (RT150266)
+
 0.42    2026-09-16
         [CHANGES]
          * Use PNf/PNfARG in unit tests to avoid needing to call PadnameSV()

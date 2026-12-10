@@ -8,7 +8,7 @@ use XSLoader;
 use PDL::Core ();
 use PDL::Lite ();
 
-our $VERSION = '0.014';
+our $VERSION = '0.015';
 
 XSLoader::load('PDL::ML::Token::SentencePiece', $VERSION);
 
@@ -24,14 +24,23 @@ sub new {
 sub load {
     my ($self, $file) = @_;
     croak 'Model filename required' unless defined $file;
+    if (!ref($self)) {
+        return $self->new(model => $file);
+    }
     $self->_load($file) or croak "Failed to load SentencePiece model '$file'";
     return $self;
 }
 
 sub encode {
-    my ($self, $text) = @_;
+    my ($self, $text, $type) = @_;
+    $type = PDL::indx() unless defined $type;
     my $ids = $self->_encode_as_ids($text // '');
-    return PDL::Core::pdl(PDL::long(), $ids);
+    return PDL::Core::pdl($type, $ids);
+}
+
+sub vocab_size {
+    my ($self) = @_;
+    return $self->piece_size();
 }
 
 sub decode {
@@ -41,6 +50,8 @@ sub decode {
         : (ref($ids_pdl) eq 'ARRAY' ? @{$ids_pdl} : ());
     return $self->_decode_ids(\@ids);
 }
+
+sub CLONE_SKIP { 1 }
 
 1;
 

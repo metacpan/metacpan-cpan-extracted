@@ -380,7 +380,26 @@ subtest 'State: Planned -> Trigger: manifest or plan -> State: Failed' => sub {
 
 subtest 'State: Planned -> Trigger: done, every path applied -> State: Finished' => sub {
 	my $root = fresh();
-	my $result = serve($root, planned(entry('a.txt', $TEXT{one})), put_file('a.txt', $TEXT{one}), { cmd => 'done' });
+	# Record the directory flushes and renames, to check the side effect
+	# "changed directories flushed, then index and base saved".
+	my (@events, $result);
+	{
+		my %original = map { $_ => \&{"App::FileSync::IO::$_"} } qw(_sync_dir _rename_or_discard);
+		no strict 'refs';	## no critic (TestingAndDebugging::ProhibitNoStrict)
+		no warnings 'redefine';
+		local *{'App::FileSync::IO::_sync_dir'} = sub { push @events, "dir $_[0]"; goto &{ $original{_sync_dir} } };
+		local *{'App::FileSync::IO::_rename_or_discard'} = sub { push @events, "rename $_[1]"; goto &{ $original{_rename_or_discard} } };
+		$result = serve($root, planned(entry('a.txt', $TEXT{one})), put_file('a.txt', $TEXT{one}), { cmd => 'done' });
+	}
+	my $store = store_of($root);
+	my ($installed, $flushed, $index, $base) = map {
+		my $want = $_;
+		my ($at) = grep { $events[$_] eq $want } 0 .. $#events;
+		$at // -1;
+	} 'rename ' . $store->abs_path('a.txt'), 'dir ' . $store->master_dir(), 'rename ' . $store->index_path(), 'rename ' . $store->base_path($CONFIG{client});
+	ok($installed >= 0 && $flushed > $installed, "the master's directory is flushed after a.txt is installed")
+		or diag(explain(\@events));
+	ok($flushed < $index && $flushed < $base, 'and before the index and base are written');
 	is($result->{ok}, 1, 'run returns 1');
 	is_deeply($result->{last}, { ok => 1, summary => { pulled => 0, pushed => 1, deleted => 0, conflicts => 0 } }, 'the summary is sent');
 	is(base_of($root)->{'a.txt'}{h}, sha256_hex($TEXT{one}), 'the base is saved');

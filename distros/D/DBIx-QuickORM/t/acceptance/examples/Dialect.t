@@ -272,6 +272,8 @@ subtest postgresql => sub {
 
             my $max = $dialect->bind_limit;                                            # 65535 on PostgreSQL
 
+            my $bytes = $dialect->byte_limit;                                          # undef on PostgreSQL
+
             my $views = $dialect->supports_temp_views;                                 # 1
 
             my $undone = $dialect->temp_ddl_transactional;                             # 1
@@ -282,6 +284,7 @@ subtest postgresql => sub {
             is($returning, 1,     "supports_returning_insert");
             is($alias,     0,     "having_uses_alias");
             is($max,       65535, "bind_limit");
+            is($bytes,     undef, "byte_limit");
             is($views,     1,     "supports_temp_views");
             is($undone,    1,     "temp_ddl_transactional");
         }

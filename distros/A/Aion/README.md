@@ -1,11 +1,11 @@
-[![Actions Status](https://github.com/darviarush/perl-aion/actions/workflows/test.yml/badge.svg)](https://github.com/darviarush/perl-aion/actions) [![GitHub Issues](https://img.shields.io/github/issues/darviarush/perl-aion?logo=perl)](https://github.com/darviarush/perl-aion/issues) [![MetaCPAN Release](https://badge.fury.io/pl/Aion.svg)](https://metacpan.org/release/Aion) [![Coverage](https://raw.githubusercontent.com/darviarush/perl-aion/master/doc/badges/total.svg)](https://fast2-matrix.cpantesters.org/?dist=Aion+2.6)
+[![Actions Status](https://github.com/darviarush/perl-aion/actions/workflows/test.yml/badge.svg)](https://github.com/darviarush/perl-aion/actions) [![GitHub Issues](https://img.shields.io/github/issues/darviarush/perl-aion?logo=perl)](https://github.com/darviarush/perl-aion/issues) [![MetaCPAN Release](https://badge.fury.io/pl/Aion.svg)](https://metacpan.org/release/Aion) [![Coverage](https://raw.githubusercontent.com/darviarush/perl-aion/master/doc/badges/total.svg)](https://fast2-matrix.cpantesters.org/?dist=Aion+2.7)
 # NAME
 
 Aion - постмодернистская объектная система для Perl 5, такая как «Mouse», «Moose», «Moo», «Mo» и «M», но с улучшениями
 
 # VERSION
 
-2.6
+2.7
 
 # SYNOPSIS
 
@@ -698,10 +698,10 @@ sub power { shift->new }
 ```perl
 {
 	use Aion::Pleroma;
-	my $pleroma = Aion::Pleroma->new(ini => undef, pleroma => {
-		'ex.counter' => 'CounterEon#new',
-		AccomulatorEon => 'AccomulatorEon#new',
-		'PowerEon#power' => 'PowerEon#power',
+	my $pleroma = Aion::Pleroma->new(annotation_ini => undef, pleroma => {
+		'ex.counter' => {class => 'CounterEon'},
+		AccomulatorEon => {class => 'AccomulatorEon'},
+		'PowerEon#power' => {class => 'PowerEon', method => 'power'},
 	});
 
 	local *Aion::pleroma = sub { $pleroma };

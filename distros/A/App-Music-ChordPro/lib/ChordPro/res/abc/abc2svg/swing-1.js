@@ -1,6 +1,6 @@
 // swing.js - module to set a swing feel
 //
-// Copyright (C) 2025 Jean-François Moine
+// Copyright (C) 2025-2026 Jean-François Moine
 //
 // This file is part of abc2svg.
 //
@@ -32,27 +32,26 @@ if (typeof abc2svg == "undefined")
 abc2svg.swing = {
 // this function is called from sndgen
     swing: function(first, voice_tb, cfmt) {
-    var	v, p_v, sw, s, s2, d, m, beat, anac,
+    var	v, p_v, sw, s, s2, d, m, beat, anac, cmp,
 	C = abc2svg.C,
-	a_dur = [],
 	nv = voice_tb.length
 
 	// set the times of the notes subject to swing adjustment
 	function set_dur(s) {
+		cmp = 0
 		if (!s.a_meter[0] || s.a_meter[0].top[0] == 'C'
 		 || !s.a_meter[0].bot)
 			beat = C.BLEN / 4		// quarter note
 		else if (s.a_meter[0].bot[0] == 8
 		      && s.a_meter[0].top[0] % 3 == 0)
-			return 1			// no swing
+			beat = C.BLEN / 8 * 3,
+			cmp = 1
 		else
 			beat = C.BLEN / s.a_meter[0].bot[0] |0
-		a_dur[0] = beat / 2			// x/n/
-		a_dur[1] = beat / 4			// x3//n//
 
 		// check if there is an anacrusis
+		anac = s.time || 0			// resynchronize
 		if (!s.time) {
-			anac = 0
 		    var	wm = s.wmeasure
 			while (s && s.time < wm) {
 				if (s.bar_type) {
@@ -64,13 +63,26 @@ abc2svg.swing = {
 		}
 	} // set_dur()
 
+	function duradj(s, d) {
+		s.dur += d
+		for (m = 0; m < s.nhd; m++)
+			s.notes[m].dur += d
+	} // dur_adj()
+
+	function timadj(s, s2, tim) {
+		while (s != s2) {
+			s = s.next
+			s.time = tim
+		}
+		return s
+	} // timadj()
+
 	for (v = 0; v < nv; v++) {
 		p_v = voice_tb[v]
 		sw = cfmt.swing || p_v.swing
 		if (!sw || !p_v.sym)
 			continue
-		if (set_dur(p_v.meter))
-			continue			// no swing
+		set_dur(p_v.meter)
 		for (s = p_v.sym; s.next; s = s.next) {
 			if (s.subtype == "swing")
 				sw = s.sw
@@ -80,49 +92,85 @@ abc2svg.swing = {
 					set_dur(s)
 				continue
 			}
-			if ((s.time + anac - a_dur[0]) % beat
-			 && (s.time + anac - a_dur[1]) % beat) {
-				s2 = s
+
+			// the first note/rest must
+			// start on the beat ..
+			// .. or end on the beat plus a 8th note
+			// and be equal to or bigger than a 8th note
+			if (((s.time + anac) % beat != 0
+			  && (s.time + anac + s.dur) % beat != 192) // 192 = 8th note
+			 || s.dur < 192
+			 || s.dur == beat)
 				continue
+
+			for (s2 = s.next; s2; s2 = s2.next) {
+				if (s2.dur)
+					break
 			}
-			if (s2 && s2.time + s2.dur == s.time) {
-				d = s2.dur - (s2.time + s2.dur) % beat + sw[0] * beat
-				s2.dur = d
-				for (m = 0; m < s.nhd; m++)
-					s2.notes[m].dur = d
+			if (!s2)
+				break
+
+			// (assume s.dur always multiple of 192 - 8th)
+			// (3.84 i a quarter note / 100
+			if (!cmp) {				// simple meter
+				duradj(s, 3.84 * (sw[0] - 50))
+				s = timadj(s, s2, s.time + s.dur + 3.84 * sw[1])
+				duradj(s, 3.84 * (sw[2] - 50))
+			} else if (s2.dur == 192) {		// compound c/c
+				duradj(s, 3.84 * (sw[0] - 50))
+				s = timadj(s, s2, s.time + s.dur + 3.84 * sw[1])
+				duradj(s, 3.84 * (sw[2] + sw[3] + sw[4] - 100))
+			} else if (s.dur == 384) {		// compound cc/
+				duradj(s, 3.84 * (sw[0] + sw[1] + sw[2] - 100))
+				s = timadj(s, s2, s.time + s.dur + 3.84 * sw[3])
+				duradj(s, 3.84 * (sw[4] - 50))
+			} else {				// compound 3 notes
+				duradj(s, 3.84 * (sw[0] - 50))
+				s = timadj(s, s2, s.time + s.dur + 3.84 * sw[1])
+				duradj(s, 3.84 * (sw[2] - 50))
+				for (s2 = s.next; s2; s2 = s2.next) {
+					if (s2.dur)
+						break
+				}
+				if (!s2)
+					break
+				s = timadj(s, s2, s.time + s.dur + 3.84 * sw[3])
+				duradj(s, 3.84 * (sw[4] - 50))
 			}
-			d = s.time + s.dur
-			s.time = ((s.time / beat | 0) + sw[0] + sw[1]) * beat
-			if (s.dur > beat / 2 || s.ti1)
-				d -= s.time
-			else
-				d = sw[2] * beat
-			s.dur = d
-			for (m = 0; m < s.nhd; m++)
-				s.notes[m].dur = d
-			s2 = s
+			if (s.dur > beat / (cmp ? 1 : 2))
+				s = s.prev
 		}
 	}
     }, // swing()
 
     set_fmt: function(of, cmd, parm) {
-    var	parse, sw, curvoice, i, s
+    var	parse, sw, curvoice, i, s,
+	t = 0
+
+	function bad() {
+		abc.syntax(1, "%%playswing %note [ %silence %note ] *")
+	}
 
 	if (cmd == "playswing") {
 		parse = this.get_parse(),
 		curvoice = this.get_curvoice()
-		sw = /(\d+)\s+(\d+)\s+(\d+)/.exec(parm)
+		sw = /(\d+)\s*(\d*)\s*(\d*)\s*(\d*)\s*(\d*)/.exec(parm)
 
 		if (sw) {
 			sw = sw.splice(1)
-			if (+sw[0] + +sw[1] + +sw[2] > 100)
-				return abc.syntax(1, "playswing greater than 100%")
-			for (i = 0; i < 3; i++)
-				sw[i] = +sw[i] / 100
+			for (i = 0; i < sw.length; i++) {
+				sw[i] = +sw[i]
+				t += sw[i]
+			}
+			if (!sw[0] || t > 150)
+				return bad()
+			if (!sw[2])
+				sw[2] = 100 - sw[0] - sw[1]
+			if (!sw[4])
+				sw[4] = 150 - sw[0] - sw[1] - sw[2] - sw[3]
 		}
 		if (parse.state >= 2) {
-			s = this.new_block("swing")
-			s.play = s.invis = 1 //true
+			s = this.new_block("swing", 1)
 			s.sw = sw
 			if (sw)
 				curvoice.swing = 1 //true

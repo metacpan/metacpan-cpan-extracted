@@ -296,7 +296,7 @@ filesync snapshot restore 2026-10-20 notes --repo offsite</code></pre>
 			<tr><td><code>--trash-days N</code></td><td>30</td><td>How many days the server keeps deleted files. 0 keeps them forever.</td></tr>
 			<tr><td><code>--max-deletes N</code></td><td>200</td><td>The most files one sync may delete: a sync may delete exactly N, and is stopped at N + 1. 0 switches this limit off.</td></tr>
 			<tr><td><code>--max-delete-percent N</code></td><td>10</td><td>The most deletions in one sync, as a percentage (0 to 100) of the files the client last synced, rounded down: 10% of 25 files allows 2. A sync may always delete at least one file. 0 switches this limit off.</td></tr>
-			<tr><td><code>--ignore PATTERN</code></td><td>the default list</td><td>Replaces the default ignore list; repeat it for several patterns.</td></tr>
+			<tr><td><code>--ignore PATTERN</code></td><td>the default list</td><td>Replaces the default ignore list; repeat it for several patterns. The root marker, temporary files and snapshots stay ignored whatever the list says.</td></tr>
 		</tbody>
 	</table>
 	</div>
@@ -344,7 +344,7 @@ filesync snapshot restore 2026-10-20 notes --repo offsite</code></pre>
 
 <footer class="site-footer">
 	<div class="wrap">
-		<p>App::FileSync 0.003.1 &middot; Copyright 2026 Nigel Horne &middot; GPL-2.0</p>
+		<p>App::FileSync 0.004.1 &middot; Copyright 2026 Nigel Horne &middot; GPL-2.0</p>
 		<p><a href="https://metacpan.org/dist/App-FileSync">CPAN</a> &middot;
 		<a href="https://github.com/nigelhorne/App-FileSync">GitHub</a> &middot;
 		<a href="https://github.com/nigelhorne/App-FileSync/issues">Issues</a> &middot;

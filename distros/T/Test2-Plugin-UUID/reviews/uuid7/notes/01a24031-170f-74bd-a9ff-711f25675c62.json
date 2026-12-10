@@ -1,0 +1,28 @@
+{
+   "anchors" : [
+      {
+         "blob" : "4ed7f203960ecf21b8857da9f96bd00a4cff8ea2",
+         "lines" : [
+            [
+               10,
+               28
+            ]
+         ],
+         "path" : "t/uuid7_threads.t"
+      },
+      {
+         "blob" : "f68e68b09d1c1b739743aa5f82c7efb811cc6d4f",
+         "lines" : [
+            [
+               10,
+               26
+            ]
+         ],
+         "path" : "t/uuid7_threads.t"
+      }
+   ],
+   "detail" : "It forces the rand() fallback, uses rand() in the main thread first so the threads inherit used PRNG state, then compares only the random part of each id, so ids made in different milliseconds cannot hide a shared state. It is skipped on perls without threads.",
+   "kind" : "note",
+   "sentence" : "This test is the guard the 2026-12-03 ruling asks for: if a perl stops reseeding rand() per thread, it fails.",
+   "time" : 1796373288
+}

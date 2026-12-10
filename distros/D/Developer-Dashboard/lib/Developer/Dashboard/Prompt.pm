@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use utf8;
 
-our $VERSION = '6.43';
+our $VERSION = '6.50';
 
 use Cwd qw(abs_path);
 use File::Basename qw(basename);
@@ -66,9 +66,10 @@ sub render {
     my @indicator_parts = $no_indicators
       ? ()
       : $self->_indicator_parts(
-          color   => $color,
-          max_age => $max_age,
-          mode    => $mode,
+          color    => $color,
+          max_age  => $max_age,
+          mode     => $mode,
+          platform => $args{platform},
       );
 
     my $ticket = defined $ENV{WORKSPACE_REF} && $ENV{WORKSPACE_REF} ne ''
@@ -110,6 +111,44 @@ sub _timestamp {
     return strftime( '%Y-%m-%d %H:%M:%S', localtime );
 }
 
+# _collector_store()
+# The collector status store over this prompt's own paths, built on
+# first use. The prompt's lifecycle feed: stop state lives on the
+# collector records, not the indicator records it otherwise reads.
+# Input: none.
+# Output: a Developer::Dashboard::Collector instance.
+sub _collector_store {
+    my ($self) = @_;
+    return $self->{_collector_store} ||= do {
+        require Developer::Dashboard::Collector;
+        Developer::Dashboard::Collector->new( paths => $self->{paths} );
+    };
+}
+
+# _indicator_is_stopped($indicator)
+# Reports whether an indicator's collector stands user-stopped: its
+# status record's stopped_at - written by exactly one writer, the
+# stop path, and never cleared - is later than every start and
+# completion the record also carries; a later start supersedes it.
+# An unreadable or absent record is not a stop, and a prompt render
+# never dies on the check.
+# Input: indicator record hash reference.
+# Output: 1 when the collector stands stopped, otherwise 0.
+sub _indicator_is_stopped {
+    my ( $self, $indicator ) = @_;
+    my $name = $indicator->{name};
+    return 0 if !defined $name || $name eq '';
+    my $record = eval { $self->_collector_store->read_status($name) };
+    return 0 if ref($record) ne 'HASH';
+    my $stopped = $record->{stopped_at};
+    return 0 if !defined $stopped || ref($stopped) || $stopped eq '';
+    for my $field (qw(last_started_at last_completed_at)) {
+        my $later = $record->{$field};
+        return 0 if defined $later && !ref($later) && $later ge $stopped;
+    }
+    return 1;
+}
+
 # _indicator_parts(%args)
 # Builds formatted indicator fragments for prompt and page-header rendering.
 # Input: display mode, color flag, and max-age threshold.
@@ -119,10 +158,26 @@ sub _indicator_parts {
     my $mode = $args{mode} || 'compact';
     my $color = exists $args{color} ? $args{color} : 0;
     my $max_age = defined $args{max_age} ? $args{max_age} : 300;
+    my $platform = $args{platform};
 
     my @indicator_parts;
     for my $indicator ( $self->{indicators}->list_indicators ) {
         next if exists $indicator->{prompt_visible} && !$indicator->{prompt_visible};
+        # Michael's lifecycle control on ps1: a user-stopped collector
+        # leaves the prompt line on every platform, as it leaves the
+        # menu. The stop lives on the collector's own status record,
+        # not the indicator record, so the comparison reads that
+        # record as the second feed.
+        next if $self->_indicator_is_stopped($indicator);
+        # Item 90 amendment: on macOS a macmenu-true collector is moved
+        # to the menu bar and leaves the prompt line, saving terminal
+        # space. Only a caller that names the macOS platform takes the
+        # move; every other platform, and every caller that names none,
+        # renders the collector as today. The record's own macmenu key
+        # is read tolerantly - a prompt render never dies on it.
+        next
+          if defined $platform && $platform eq 'macos'
+          && defined $indicator->{macmenu} && $indicator->{macmenu};
         my $status_icon = $self->{indicators}->prompt_status_icon($indicator);
         my $icon = defined $indicator->{icon} ? $indicator->{icon} : '';
         my $label = defined $indicator->{label} ? $indicator->{label} : $indicator->{name};
@@ -170,9 +225,10 @@ sub _tmux_status_lines {
     my $max_age = defined $args{max_age} ? $args{max_age} : 300;
     my $width = defined $args{width} && $args{width} =~ /\A\d+\z/ ? $args{width} + 0 : 0;
     my @parts = $self->_indicator_parts(
-        color   => $color,
-        max_age => $max_age,
-        mode    => 'compact',
+        color    => $color,
+        max_age  => $max_age,
+        mode     => 'compact',
+        platform => $args{platform},
     );
     my $timestamp = "🕒" . $self->_timestamp;
     @parts = ( @parts, $timestamp );

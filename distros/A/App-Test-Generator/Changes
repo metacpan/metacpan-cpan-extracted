@@ -1,5 +1,61 @@
 Revision history for App-Test-Generator
 
+0.54	Wed Dec  9 03:16:41 PM EST 2026
+	[Enhancements]
+	- test-generator-mutate --timeout now works: a mutant whose prove run
+	  takes longer than the limit is stopped, with every test script it
+	  started, and counts as killed.  The summary prints "Timed out: N" and
+	  the JSON marks those killed entries timed_out.  Without the option the
+	  limit is ten times the baseline run, at least 60 seconds; --timeout 0
+	  turns it off.  A mutant that removed a recursion base case or a loop
+	  exit used to hang the run forever
+	- The dashboard counts timed-out mutants: a "Timed out" line in the
+	  Mutation Summary, and a note on each file's mutation page
+	- Generated files use Test::Most rather than Test::More: the
+	  fuzz-harness-generator --replay-corpus harness (Test::Most also brings
+	  in Test::Exception) and the mutant test stubs from test-generator-index
+	[Bug fixes]
+	- deploy-workflows installed out-of-date copies of dashboard.yml and
+	  mutate.yml: actions-setup-perl v1.44.2 instead of v1.44.6, and
+	  dashboard.yml's write permission at the top level instead of on the
+	  job.  The copies are identical to the masters again, both pin
+	  App::Test::Generator 0.54, and t/cli-deploy-workflows.t now fails
+	  when they drift
+	- test-generator-index no longer retries a CPAN Testers summary request
+	  that failed with a client error (a distribution not on CPAN gives
+	  404), and no longer sleeps after its last attempt.  An unknown
+	  distribution cost 46 seconds of backoff
+	- IPC::System::Simple is a runtime prerequisite, not only a test one:
+	  `use autodie qw(:all)` in SchemaExtractor, Template, Generator and
+	  the scripts needs it to load, so an install with --notest gave
+	  modules that could not be loaded
+	  Fixes https://www.cpantesters.org/cpan/report/6f108650-f2af-11f1-ad3a-8d47ae351745
+	- t/golden_schemas.t prepends to PERL5LIB instead of replacing it.  On
+	  a smoker that installs dependencies through local::lib, every
+	  extract-schemas it ran died with "IPC::System::Simple required for
+	  Fatalised/autodying system()"
+	- t/modern.t and t/SchemaExtractor_function.t no longer abort with
+	  signal 6 on perl 5.43.8 to 5.45.4, including 5.44.0 (GitHub issue
+	  #11).  SchemaExtractor passed a substr() lvalue to
+	  Text::Balanced::extract_bracketed, which chops the match off the
+	  front of its argument; on those perls that trips the core bug
+	  Perl/perl5#24933.  It now passes a copy
+	  Fixes https://www.cpantesters.org/cpan/report/2cf87b2c-f379-11f1-b6dd-a28616b4e586
+	[Documentation]
+	- test-generator-mutate's workflow diagram shows the real commands
+	  (prove -Mblib -l -r for the baseline, perl -I <workspace>/lib -c,
+	  prove -l -r per mutant) and the timeout branch
+	- The website documents --timeout and --mutation_level, says
+	  --fail-fast has no effect yet, and describes --exclude (a substring)
+	  and --cover_json (LCSAJ approximation) correctly
+	[Tests]
+	- The test-generator-mutate --timeout test runs without
+	  EXTENDED_TESTING, so the Windows jobs exercise its Win32 branch
+	- t/unused.t loads every module in lib/ (it was loading CGI::Info)
+	- CI runs on perl 5.44 as well
+	- t/deterministic_output.t checks that a tie between inferred return
+	  types is broken by name, not by hash order
+
 0.53	Mon Dec  7 09:09:23 PM EST 2026
 	[Bug fixes]
 	- An arrayref documented as "at least one" is read the same as "one or

@@ -17,6 +17,19 @@ use Local::WebSocketProbe;
 my $LOADED = eval { require Developer::Dashboard::WebSocket; 1 };
 my $LOAD_ERROR = $@ || '';
 
+use JSON::PP ();
+my $JSON = JSON::PP->new->allow_nonref;
+
+# The two parts of a frame envelope, or the sentinel pair.
+sub envelope_parts {
+    my ($frame) = @_;
+    my $env = eval { $JSON->decode( $frame // '' ) };
+    return ( undef, '__NOT_AN_ENVELOPE__' )
+      if !$env || ref $env ne 'HASH' || !exists $env->{identity};
+    return ( $env->{identity},
+        defined $env->{payload} && !ref $env->{payload} ? $env->{payload} : '__NOT_A_TEXT_PAYLOAD__' );
+}
+
 my $home = Local::WebSocketProbe::make_home();
 local $ENV{HOME} = $home;
 my ( $paths, $config ) = Local::WebSocketProbe::paths_and_config($home);
@@ -45,6 +58,11 @@ ok( $LOADED, 'Developer::Dashboard::WebSocket loads' ) or diag $LOAD_ERROR;
     unlike( $source, qr/^\s*use\s+threads/m, 'source pin: no threads module is loaded' );
     unlike( $source, qr/(?<!\w)fork\s*\(/, 'source pin: no direct fork call' );
     like( $source, qr/Developer::Dashboard::GoRoutine/, 'source pin: concurrency is built on the GoRoutine family' );
+    like( $source, qr/^\s*go\s+sub/m, 'source pin: the serving loop is launched with go' );
+    like( $source, qr/\bchannel\(\s*slot/, 'source pin: channel slots carry the registry traffic' );
+    like( $source, qr/\bcontext\(\s*(?:background|with_cancel|cancel|err)/, 'source pin: context carries cancellation for the run' );
+    like( $source, qr/\bwaitgroup\(\s*(?:add|wait|done)/, 'source pin: the waitgroup family tracks the serving loop' );
+    like( $source, qr/^\s+spawn\(/m, 'source pin: producers are started with spawn' );
     like( $source, qr/IO::Socket::INET/, 'source pin: transport is core sockets' );
 }
 
@@ -62,15 +80,20 @@ like( lc( $headers->{upgrade} // '' ), qr/websocket/, 'the response carries the 
 
 # Frames round-trip: a text frame out (a subscription the server must
 # refuse, for a collector that does not exist) is answered by a text
-# frame in, whose payload is the named refusal - proof the frame layer
-# carries text in both directions with its boundaries intact.
+# frame in carrying the refusal envelope - proof the frame layer
+# carries text in both directions with its boundaries intact. Item 87:
+# a refusal travels in an envelope naming the identity it answers,
+# its payload naming the cause.
 SKIP: {
-    skip 'no connection for the frame round-trip', 4 if !$sock;
+    skip 'no connection for the frame round-trip', 5 if !$sock;
     Local::WebSocketProbe::ws_send_text( $sock, 'ws:collector:no-such-collector' );
     my ( $opcode, $payload ) = Local::WebSocketProbe::ws_recv_frame( $sock, 5 );
     is( $opcode // 0, 1, 'the answer arrives as a text frame' );
-    like( $payload // '', qr/no-such-collector/, 'the refusal frame names the unknown collector' );
-    like( $payload // '', qr/refus|unknown|no such/i, 'the refusal frame says it is a refusal' );
+    my ( $identity, $cause ) = envelope_parts($payload);
+    is( $identity // '', 'ws:collector:no-such-collector',
+        'the refusal envelope names the identity it answers' );
+    like( $cause, qr/no-such-collector/, 'the refusal names the unknown collector' );
+    like( $cause, qr/refus|unknown|no such/i, 'the refusal says it is a refusal' );
 
     Local::WebSocketProbe::ws_send_close($sock);
     my ( $close_op, undef ) = Local::WebSocketProbe::ws_recv_frame( $sock, 5 );

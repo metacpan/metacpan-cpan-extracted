@@ -1,15 +1,13 @@
 package Langertha::Role::OpenAPI;
 # ABSTRACT: Role for APIs with OpenAPI definition
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
 
 use Carp qw( croak );
-use JSON::MaybeXS ();
-use JSON::PP ();
 use Log::Any qw( $log );
+use Module::Runtime qw( use_module );
 use OpenAPI::Modern;
 use Path::Tiny;
-use URI;
 use YAML::PP;
 
 requires qw(
@@ -26,6 +24,10 @@ has openapi_operations => (
 );
 sub _build_openapi_operations {
   my ( $self ) = @_;
+  # Fast path: the generated Langertha::Spec::* class, loaded on first use only.
+  if ( my $spec_class = $self->openapi_spec_class ) {
+    return use_module($spec_class)->data;
+  }
   # Slow path: parse YAML + OpenAPI::Modern
   my $oam = $self->openapi;
   my $data = $oam->openapi_document->get('/');
@@ -51,6 +53,9 @@ sub _build_openapi_operations {
   my $server_url = $data->{servers}[0]{url} if $data->{servers};
   return { server_url => $server_url, operations => \%operations };
 }
+
+
+sub openapi_spec_class { undef }
 
 
 has openapi => (
@@ -124,21 +129,33 @@ Langertha::Role::OpenAPI - Role for APIs with OpenAPI definition
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head2 openapi_operations
 
 HashRef of pre-computed OpenAPI operation data. Contains C<server_url> and
 an C<operations> sub-hash mapping each C<operationId> to its HTTP method,
-path, and content type. Built lazily; engines can override
-C<_build_openapi_operations> to provide pre-computed data and skip the
-expensive YAML parsing / OpenAPI::Modern construction.
+path, and content type. Built lazily from the class L</openapi_spec_class>
+names; without one, from the engine's C<openapi_file> through the expensive
+YAML parsing / OpenAPI::Modern construction.
+
+=head2 openapi_spec_class
+
+    sub openapi_spec_class { 'Langertha::Spec::OpenAI' }
+
+The generated C<Langertha::Spec::*> class (see C<maint/generate_spec_data.pl>)
+whose C<data> method holds the engine's pre-computed L</openapi_operations>.
+It is loaded on first use, not when the engine compiles. Defaults to C<undef>,
+which builds the operations from C<openapi_file> instead; that fallback
+currently yields an empty operations table. Engines override it to name their
+spec; a subclass overrides it again to swap the spec.
 
 =head2 openapi
 
 The L<OpenAPI::Modern> instance loaded from the engine's C<openapi_file>. Built
-lazily on first use. Only used as fallback when C<openapi_operations> is not
-overridden. Only YAML format OpenAPI specs are currently supported.
+lazily on first use. Only used as fallback when no L</openapi_spec_class> is
+set, and the operations table built from it currently comes out empty. Only
+YAML format OpenAPI specs are currently supported.
 
 =head2 supported_operations
 

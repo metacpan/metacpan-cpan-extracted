@@ -2,7 +2,7 @@ package DBIx::QuickORM::Row;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 use Object::HashBase qw{
     <orm

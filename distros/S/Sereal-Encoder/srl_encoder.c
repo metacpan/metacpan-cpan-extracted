@@ -61,7 +61,7 @@ extern "C" {
 #include "srl_encoder.h"
 #include "srl_common.h"
 #include "srl_float.h"
-#include "ptable.h"
+#include "srl_inthash.h"
 #include "srl_buffer.h"
 #include "srl_compress.h"
 #include "qsort.h"
@@ -92,7 +92,7 @@ srl_encode_varint_uv(UV value, U8 *out)
  * payload. The MAC covers the packet header, checksum version, payload length,
  * and payload; only the tag bytes themselves are excluded. */
 SRL_STATIC_INLINE void
-srl_protect_packet(pTHX_ srl_encoder_t *enc)
+srl_protect_packet(pTHX_ srl_encoder_t *enc, const size_t sereal_header_len)
 {
     U8 checksum_len_bytes[SRL_MAX_VARINT_LENGTH];
     U8 payload_len_bytes[SRL_MAX_VARINT_LENGTH];
@@ -100,37 +100,20 @@ srl_protect_packet(pTHX_ srl_encoder_t *enc)
     size_t tag_len;
     size_t checksum_len_varint_size;
     size_t payload_len_varint_size;
-    size_t prefix_len;
+    size_t packet_len;
     size_t payload_len;
     size_t extra_len;
-    const U8 *p;
     U8 *envelope;
-    UV suffix_len = 0;
-    unsigned int shift = 0;
-    U8 byte;
     U8 *tag;
     U8 *payload_len_field;
-    U8 *payload;
     srl_u64 digest;
     srl_siphash_ctx sip;
 
-    p = (const U8 *)enc->buf.start + SRL_MAGIC_STRLEN + 1;
-    do {
-        if (p >= (const U8 *)enc->buf.pos)
-            croak("Internal error: missing Sereal header suffix length");
-        byte = *p++;
-        if (shift >= sizeof(UV) * 8 ||
-            (shift == sizeof(UV) * 8 - 1 && (byte & 0x7e)))
-            croak("Internal error: invalid Sereal header suffix length");
-        suffix_len |= ((UV)(byte & 0x7f)) << shift;
-        shift += 7;
-    } while (byte & 0x80);
+    packet_len = (size_t)BUF_POS_OFS(&enc->buf);
+    if (expect_false(sereal_header_len > packet_len))
+        croak("Internal error: invalid Sereal header length");
 
-    if (suffix_len > (UV)((const U8 *)enc->buf.pos - p))
-        croak("Internal error: Sereal header suffix exceeds packet");
-    p += (size_t)suffix_len;
-    prefix_len = (size_t)(p - (const U8 *)enc->buf.start);
-    payload_len = (size_t)((const U8 *)enc->buf.pos - p);
+    payload_len = packet_len - sereal_header_len;
     if ((size_t)(UV)payload_len != payload_len)
         croak("Sereal packet payload is too large for this platform's UV type");
 
@@ -142,17 +125,13 @@ srl_protect_packet(pTHX_ srl_encoder_t *enc)
     BUF_SIZE_ASSERT(&enc->buf, extra_len);
 
     /* BUF_SIZE_ASSERT may relocate the buffer. Recompute packet pointers. */
-    envelope = (U8 *)enc->buf.start + prefix_len;
-    p = envelope;
-    payload_len = (size_t)((const U8 *)enc->buf.pos - p);
-    memmove(envelope + extra_len, p, payload_len);
+    envelope = (U8 *)enc->buf.start + sereal_header_len;
+    Move(envelope, envelope + extra_len, payload_len, U8);
     envelope[0] = enc->siphash_version;
     Copy(checksum_len_bytes, envelope + 1, checksum_len_varint_size, U8);
     tag = envelope + 1 + checksum_len_varint_size;
-    Zero(tag, tag_len, U8);
     payload_len_field = tag + tag_len;
     Copy(payload_len_bytes, payload_len_field, payload_len_varint_size, U8);
-    payload = payload_len_field + payload_len_varint_size;
     enc->buf.pos += extra_len;
 
     /* The high bit of the document-type nibble marks the protected form. */
@@ -160,8 +139,7 @@ srl_protect_packet(pTHX_ srl_encoder_t *enc)
 
     srl_siphash_init(&sip, enc->checksum_key, enc->siphash_version);
     srl_siphash_update(&sip, (const U8 *)enc->buf.start, (size_t)(tag - (const U8 *)enc->buf.start));
-    srl_siphash_update(&sip, payload_len_field, payload_len_varint_size);
-    srl_siphash_update(&sip, payload, payload_len);
+    srl_siphash_update(&sip, payload_len_field, payload_len_varint_size + payload_len);
     if (tag_len == SRL_CHECKSUM_TAG_LENGTH_128) {
         srl_siphash_final128(&sip, tag_bytes);
         Copy(tag_bytes, tag, SRL_CHECKSUM_TAG_LENGTH_128, U8);
@@ -224,10 +202,10 @@ static SRL_NOINLINE SV *srl_get_frozen_object(pTHX_ srl_encoder_t *enc, SV *src,
 static SRL_NOINLINE void srl_handle_unsupported_svtype(pTHX_ srl_encoder_t *enc, SV *src, svtype svt, SV *refsv, SSize_t ref_rewrite_pos, UV weak_rewrite_ofs);
 SRL_STATIC_INLINE int srl_class_allowed(pTHX_ srl_encoder_t *enc, HV *allow_hash,
     SV *allow_cb, HV *stash, SV *src, SV *referent, int with_object);
-SRL_STATIC_INLINE PTABLE_t *srl_init_string_hash(srl_encoder_t *enc);
-SRL_STATIC_INLINE PTABLE_t *srl_init_ref_hash(srl_encoder_t *enc);
-SRL_STATIC_INLINE PTABLE_t *srl_init_freezeobj_svhash(srl_encoder_t *enc);
-SRL_STATIC_INLINE PTABLE_t *srl_init_weak_hash(srl_encoder_t *enc);
+SRL_STATIC_INLINE SRL_INTHASH_t *srl_init_string_hash(srl_encoder_t *enc);
+SRL_STATIC_INLINE SRL_INTHASH_t *srl_init_ref_hash(srl_encoder_t *enc);
+SRL_STATIC_INLINE SRL_INTHASH_t *srl_init_freezeobj_svhash(srl_encoder_t *enc);
+SRL_STATIC_INLINE SRL_INTHASH_t *srl_init_weak_hash(srl_encoder_t *enc);
 
 /* Note: This returns an encoder struct pointer because it will
  *       clone the current encoder struct if it's dirty. That in
@@ -244,7 +222,7 @@ typedef struct srl_encoder_frame {
     struct srl_encoder_frame *parent;
     SV *container;
     HE **cursor;
-    HE_SV *sorted;
+    size_t sorted_base;
     UV sorted_count;
     /* Captured only when a callback is about to run. */
     void *storage;
@@ -269,80 +247,25 @@ srl_frame_push(srl_encoder_t *enc, srl_encoder_frame *frame, SV *container)
     enc->frames = frame;
 }
 
-/* Callback-heavy encodes add many entries to this table on every run.
- * Recycle at most 4096 entries (about 96 KiB on 64-bit platforms) across
- * runs of a reusable Encoder. The spare entries contain no live SV refs. */
-#define SRL_CALLBACK_SPARE_LIMIT 4096
-
+/* Records value as kept alive for the rest of this encode. The table
+ * allocates nothing per entry, so a reused Encoder keeps only its
+ * arrays between runs. */
 SRL_STATIC_INLINE void
 srl_callback_hold(pTHX_ srl_encoder_t *enc, SV *value)
 {
-    PTABLE_t *table;
-    PTABLE_ENTRY_t *entry;
-    UV bucket;
+    bool is_new;
 
     if (!value)
         return;
-    table = enc->callback_seen;
-    if (PTABLE_find(table, value))
+    (void)srl_inthash_lvalue(enc->callback_seen, PTR2UV(value), &is_new);
+    if (!is_new)
         return;
-    if (enc->callback_spare) {
-        entry = enc->callback_spare;
-        enc->callback_spare = entry->next;
-        enc->callback_spare_count--;
-    } else {
-        Newx(entry, 1, PTABLE_ENTRY_t);
-    }
-    bucket = PTABLE_HASH(value) & table->tbl_max;
-    entry->key = value;
-    entry->value = INT2PTR(void *, 1);
-    entry->next = table->tbl_ary[bucket];
-    table->tbl_ary[bucket] = entry;
-    table->tbl_items++;
-    if (entry->next && table->tbl_items > table->tbl_max)
-        PTABLE_grow(table);
     av_push(enc->callback_keepalive, SvREFCNT_inc(value));
-}
-
-SRL_STATIC_INLINE void
-srl_callback_clear_seen(srl_encoder_t *enc)
-{
-    PTABLE_t *table = enc->callback_seen;
-    UV i;
-    if (!table || !table->tbl_items)
-        return;
-    for (i = 0; i <= table->tbl_max; i++) {
-        PTABLE_ENTRY_t *entry = table->tbl_ary[i];
-        while (entry) {
-            PTABLE_ENTRY_t *next = entry->next;
-            if (enc->callback_spare_count < SRL_CALLBACK_SPARE_LIMIT) {
-                entry->next = enc->callback_spare;
-                enc->callback_spare = entry;
-                enc->callback_spare_count++;
-            } else {
-                Safefree(entry);
-            }
-            entry = next;
-        }
-        table->tbl_ary[i] = NULL;
-    }
-    table->tbl_items = 0;
-}
-
-SRL_STATIC_INLINE void
-srl_callback_free_spare(srl_encoder_t *enc)
-{
-    while (enc->callback_spare) {
-        PTABLE_ENTRY_t *entry = enc->callback_spare;
-        enc->callback_spare = entry->next;
-        Safefree(entry);
-    }
-    enc->callback_spare_count = 0;
 }
 
 /* Both SVs and HEKs are aligned. Tag SV identities so one offset table can
  * distinguish class/object identities from shared hash-key identities. */
-#define SRL_CLASS_ID(value) INT2PTR(void *, PTR2UV(value) | (UV)1)
+#define SRL_CLASS_ID(value) (PTR2UV(value) | (UV)1)
 
 SRL_STATIC_INLINE void
 srl_callback_hold_key(pTHX_ srl_encoder_t *enc, HEK *hek)
@@ -373,28 +296,28 @@ srl_callback_begin(pTHX_ srl_encoder_t *enc, SV *value, SV *reference)
         if (!enc->callback_keepalive)
             enc->callback_keepalive = newAV();
         if (!enc->callback_seen)
-            enc->callback_seen = PTABLE_new_size(3);
+            enc->callback_seen = srl_inthash_new();
         srl_callback_hold(aTHX_ enc, enc->root_src);
         srl_callback_hold(aTHX_ enc, enc->header_src);
         /* Keep previously tracked identities alive before user code can
          * release them and recycle their addresses. */
         if (enc->ref_seenhash) {
-            PTABLE_ITER_t *it = PTABLE_iter_new(enc->ref_seenhash);
-            PTABLE_ENTRY_t *entry;
-            while ((entry = PTABLE_iter_next(it)))
-                srl_callback_hold(aTHX_ enc, (SV *)entry->key);
-            PTABLE_iter_free(it);
+            SRL_INTHASH_ITER_t it;
+            SRL_INTHASH_ENTRY_t *entry;
+            srl_inthash_iter_init(enc->ref_seenhash, &it);
+            while ((entry = srl_inthash_iter_next(&it)))
+                srl_callback_hold(aTHX_ enc, INT2PTR(SV *, entry->key));
         }
         if (enc->str_seenhash) {
-            PTABLE_ITER_t *it = PTABLE_iter_new(enc->str_seenhash);
-            PTABLE_ENTRY_t *entry;
-            while ((entry = PTABLE_iter_next(it))) {
-                if (PTR2UV(entry->key) & (UV)1)
-                    srl_callback_hold(aTHX_ enc, INT2PTR(SV *, PTR2UV(entry->key) & ~(UV)1));
+            SRL_INTHASH_ITER_t it;
+            SRL_INTHASH_ENTRY_t *entry;
+            srl_inthash_iter_init(enc->str_seenhash, &it);
+            while ((entry = srl_inthash_iter_next(&it))) {
+                if (entry->key & (UV)1)
+                    srl_callback_hold(aTHX_ enc, INT2PTR(SV *, entry->key & ~(UV)1));
                 else
-                    srl_callback_hold_key(aTHX_ enc, (HEK *)entry->key);
+                    srl_callback_hold_key(aTHX_ enc, INT2PTR(HEK *, entry->key));
             }
-            PTABLE_iter_free(it);
         }
         SRL_ENC_SET_OPER_FLAG(enc, SRL_OF_ENCODER_HAS_CALLBACKS);
     }
@@ -417,6 +340,13 @@ srl_callback_begin(pTHX_ srl_encoder_t *enc, SV *value, SV *reference)
         } else {
             HV *hash = (HV *)container;
             UV i;
+#if PERL_VERSION < 36 && !defined(XPERL_VERSION)
+            /* Older Perls can move the buckets the first time a hash is
+             * iterated. Initialize unused iterator state before recording
+             * the storage address so keys() in a callback can leave it alone. */
+            if (frame->sorted_count && !SvOOK((SV *)hash))
+                (void)hv_iterinit(hash);
+#endif
             frame->storage = HvARRAY(hash);
             frame->limit = HvMAX(hash);
             frame->count = HvUSEDKEYS(hash);
@@ -431,14 +361,15 @@ srl_callback_begin(pTHX_ srl_encoder_t *enc, SV *value, SV *reference)
                     : sv_2mortal(newSVhek(HeKEY_hek(frame->borrowed_entry)));
                 frame->key_guard = 1;
             }
-            if (frame->sorted && !frame->sorted_keyed) {
+            if (frame->sorted_count && !frame->sorted_keyed) {
                 /* The sort already needs this key list. Before the first
                  * callback, give remaining borrowed HEs stable lookup keys.
                  * Validate each HE immediately before use instead of scanning
                  * the entire hash after every callback. Values are still
                  * fetched at use. */
+                HE_SV * const sorted = enc->sort_buf + frame->sorted_base;
                 for (i = 0; i < frame->sorted_count; i++) {
-                    HE_SV *item = &frame->sorted[i];
+                    HE_SV *item = &sorted[i];
                     if (item->key.sv) {
                         srl_callback_hold(aTHX_ enc, item->key.sv);
                     } else {
@@ -773,17 +704,32 @@ srl_destructor_hook(pTHX_ void *p)
     }
 }
 
+/* freezeobj_svhash owns a reference to each FREEZE replacement it holds,
+ * which the table itself does not release. */
+SRL_STATIC_INLINE void
+srl_clear_freezeobj_svhash(pTHX_ SRL_INTHASH_t *table)
+{
+    SRL_INTHASH_ITER_t it;
+    SRL_INTHASH_ENTRY_t *entry;
+    if (srl_inthash_count(table)) {
+        srl_inthash_iter_init(table, &it);
+        while ((entry = srl_inthash_iter_next(&it)))
+            SvREFCNT_dec((SV *)entry->value);
+    }
+    srl_inthash_clear(table);
+}
+
 SRL_STATIC_INLINE void
 srl_clear_seen_hashes(pTHX_ srl_encoder_t *enc)
 {
     if (enc->ref_seenhash != NULL)
-        PTABLE_clear(enc->ref_seenhash);
+        srl_inthash_clear(enc->ref_seenhash);
     if (enc->freezeobj_svhash != NULL)
-        PTABLE_clear_dec(aTHX_ enc->freezeobj_svhash);
+        srl_clear_freezeobj_svhash(aTHX_ enc->freezeobj_svhash);
     if (enc->str_seenhash != NULL)
-        PTABLE_clear(enc->str_seenhash);
+        srl_inthash_clear(enc->str_seenhash);
     if (enc->weak_seenhash != NULL)
-        PTABLE_clear(enc->weak_seenhash);
+        srl_inthash_clear(enc->weak_seenhash);
     srl_str_dedupe_clear(aTHX_ &enc->str_dedupe_tbl);
 }
 
@@ -811,9 +757,15 @@ srl_clear_encoder(pTHX_ srl_encoder_t *enc)
 
     enc->recursion_depth = 0;
     enc->frames = NULL;
+    enc->sort_buf_used = 0;
+    if (enc->sort_buf != NULL && enc->sort_buf_cap > SRL_ENC_SORT_BUF_REUSE_MAX_CAP) {
+        Safefree(enc->sort_buf);
+        enc->sort_buf = NULL;
+        enc->sort_buf_cap = 0;
+    }
     enc->root_src = enc->header_src = NULL;
     if (enc->callback_seen)
-        srl_callback_clear_seen(enc);
+        srl_inthash_clear(enc->callback_seen);
     srl_clear_seen_hashes(aTHX_ enc);
     if (enc->callback_keepalive)
         av_clear(enc->callback_keepalive);
@@ -828,10 +780,15 @@ void
 srl_destroy_encoder(pTHX_ srl_encoder_t *enc)
 {
     enc->frames = NULL;
+    if (enc->sort_buf != NULL) {
+        Safefree(enc->sort_buf);
+        enc->sort_buf = NULL;
+        enc->sort_buf_cap = 0;
+        enc->sort_buf_used = 0;
+    }
     SvREFCNT_dec(enc->callback_keepalive);
     if (enc->callback_seen)
-        PTABLE_free(enc->callback_seen);
-    srl_callback_free_spare(enc);
+        srl_inthash_free(enc->callback_seen);
     if (enc->buf.start != NULL)
         srl_buf_free_buffer(aTHX_ &enc->buf);
 
@@ -846,13 +803,18 @@ srl_destroy_encoder(pTHX_ srl_encoder_t *enc)
     }
 
     if (enc->ref_seenhash != NULL)
-        PTABLE_free(enc->ref_seenhash);
-    if (enc->freezeobj_svhash != NULL)
-        PTABLE_free(enc->freezeobj_svhash);
+        srl_inthash_free(enc->ref_seenhash);
+    if (enc->freezeobj_svhash != NULL) {
+        /* The table owns the FREEZE replacement values. A reusable
+         * encoder releases them when it is cleared after each encode;
+         * a one-shot encoder comes straight here. */
+        srl_clear_freezeobj_svhash(aTHX_ enc->freezeobj_svhash);
+        srl_inthash_free(enc->freezeobj_svhash);
+    }
     if (enc->str_seenhash != NULL)
-        PTABLE_free(enc->str_seenhash);
+        srl_inthash_free(enc->str_seenhash);
     if (enc->weak_seenhash != NULL)
-        PTABLE_free(enc->weak_seenhash);
+        srl_inthash_free(enc->weak_seenhash);
     srl_str_dedupe_free(aTHX_ &enc->str_dedupe_tbl);
     if (enc->freeze_allow_hash != NULL)
         SvREFCNT_dec((SV*)enc->freeze_allow_hash);
@@ -888,6 +850,8 @@ srl_empty_encoder_struct(pTHX)
 
     enc->protocol_version = SRL_PROTOCOL_VERSION;
     enc->max_recursion_depth = DEFAULT_MAX_RECUR_DEPTH;
+    enc->default_recursion_depth = DEFAULT_MAX_RECUR_DEPTH;
+    enc->recursion_stack[0] = enc->recursion_stack[1] = NULL;
     enc->zstd_cctx = NULL;
 
     return enc;
@@ -1143,8 +1107,10 @@ srl_build_encoder_struct(pTHX_ HV *opt, sv_with_hash *options,
                 break;
             case SRL_ENC_OPT_IDX_MAX_RECURSION_DEPTH:
                 max_recursion_depth_set = 1;
-                if (SvTRUE(val))
+                if (SvTRUE(val)) {
                     enc->max_recursion_depth = SvUV(val);
+                    enc->default_recursion_depth = 0;
+                }
                 break;
             case SRL_ENC_OPT_IDX_USE_STANDARD_DOUBLE:
                 use_standard_double_set = 1;
@@ -1204,7 +1170,7 @@ srl_build_encoder_struct(pTHX_ HV *opt, sv_with_hash *options,
 
     if (paranoid) {
         if (!max_recursion_depth_set)
-            enc->max_recursion_depth = PARANOID_MAX_RECUR_DEPTH;
+            enc->max_recursion_depth = enc->default_recursion_depth = PARANOID_MAX_RECUR_DEPTH;
         if (!use_standard_double_set && !native_float_requested)
             SRL_ENC_SET_OPTION(enc, SRL_F_USE_STANDARD_DOUBLE);
         if (!refuse_objects_set && !enc->allow_hash && !enc->allow_cb)
@@ -1344,6 +1310,9 @@ srl_build_encoder_struct_alike(pTHX_ srl_encoder_t *proto)
     /* Copy the configuration-type, non-ephemeral attributes */
     enc->flags = proto->flags;
     enc->max_recursion_depth = proto->max_recursion_depth;
+    enc->default_recursion_depth = proto->default_recursion_depth;
+    enc->recursion_stack[0] = proto->recursion_stack[0];
+    enc->recursion_stack[1] = proto->recursion_stack[1];
     enc->compress_threshold = proto->compress_threshold;
     enc->compress_level = proto->compress_level;
     enc->zstd_cctx = NULL;
@@ -1381,31 +1350,31 @@ srl_build_encoder_struct_alike(pTHX_ srl_encoder_t *proto)
     return enc;
 }
 
-SRL_STATIC_INLINE PTABLE_t *
+SRL_STATIC_INLINE SRL_INTHASH_t *
 srl_init_string_hash(srl_encoder_t *enc)
 {
-    enc->str_seenhash = PTABLE_new_size(4);
+    enc->str_seenhash = srl_inthash_new();
     return enc->str_seenhash;
 }
 
-SRL_STATIC_INLINE PTABLE_t *
+SRL_STATIC_INLINE SRL_INTHASH_t *
 srl_init_ref_hash(srl_encoder_t *enc)
 {
-    enc->ref_seenhash = PTABLE_new_size(4);
+    enc->ref_seenhash = srl_inthash_new();
     return enc->ref_seenhash;
 }
 
-SRL_STATIC_INLINE PTABLE_t *
+SRL_STATIC_INLINE SRL_INTHASH_t *
 srl_init_weak_hash(srl_encoder_t *enc)
 {
-    enc->weak_seenhash = PTABLE_new_size(3);
+    enc->weak_seenhash = srl_inthash_new();
     return enc->weak_seenhash;
 }
 
-SRL_STATIC_INLINE PTABLE_t *
+SRL_STATIC_INLINE SRL_INTHASH_t *
 srl_init_freezeobj_svhash(srl_encoder_t *enc)
 {
-    enc->freezeobj_svhash = PTABLE_new_size(3);
+    enc->freezeobj_svhash = srl_inthash_new();
     return enc->freezeobj_svhash;
 }
 
@@ -1712,7 +1681,7 @@ srl_get_frozen_object(pTHX_ srl_encoder_t *enc, SV *src, SV *referent)
 
         if (expect_false( method != NULL )) {
             SV *replacement= NULL;
-            PTABLE_t *freezeobj_svhash;
+            SRL_INTHASH_t *freezeobj_svhash;
             CV *freeze_cv = GvCV(method);
             /* Weak RVs do not contribute to the referent's refcount. Capture
              * this before a predicate can clear the last ordinary owner or
@@ -1741,7 +1710,7 @@ srl_get_frozen_object(pTHX_ srl_encoder_t *enc, SV *src, SV *referent)
 
             freezeobj_svhash = SRL_GET_FREEZEOBJ_SVHASH(enc);
             if (may_have_frozen) {
-                replacement= (SV *) PTABLE_fetch(freezeobj_svhash, referent);
+                replacement= (SV *) srl_inthash_fetch(freezeobj_svhash, PTR2UV(referent));
             }
             if (!replacement) {
                 int count;
@@ -1755,7 +1724,7 @@ srl_get_frozen_object(pTHX_ srl_encoder_t *enc, SV *src, SV *referent)
                 PUSHs(src);
                 PUSHs(enc->sereal_string_sv); /* not NULL if SRL_F_ENABLE_FREEZE_SUPPORT is set */
                 replacement= (SV*)newAV();
-                PTABLE_store(freezeobj_svhash, referent, replacement);
+                srl_inthash_store(freezeobj_svhash, PTR2UV(referent), replacement);
 
                 PUTBACK;
                 srl_callback_begin(aTHX_ enc, src, referent);
@@ -1824,12 +1793,12 @@ srl_dump_classname(pTHX_ srl_encoder_t *enc, SV *referent, SV *replacement)
         return 0;
     } else {
         const HV *stash = SvSTASH(referent);
-        PTABLE_t *string_seenhash = SRL_GET_STR_PTR_SEENHASH(enc);
+        SRL_INTHASH_t *string_seenhash = SRL_GET_STR_PTR_SEENHASH(enc);
         svtype svt= SvTYPE(referent);
         int is_av_or_hv= (svt == SVt_PVAV || svt== SVt_PVHV);
         ptrdiff_t oldoffset= is_av_or_hv
                            ? 0
-                           : (ptrdiff_t)PTABLE_fetch(string_seenhash, SRL_CLASS_ID(referent));
+                           : (ptrdiff_t)srl_inthash_fetch(string_seenhash, SRL_CLASS_ID(referent));
 
         if (oldoffset) {
             return 0;
@@ -1838,7 +1807,7 @@ srl_dump_classname(pTHX_ srl_encoder_t *enc, SV *referent, SV *replacement)
             if (SRL_UNSUPPORTED_SvTYPE(svt)) {
                 return 0;
             }
-            oldoffset= (ptrdiff_t)PTABLE_fetch(string_seenhash, SRL_CLASS_ID(stash));
+            oldoffset= (ptrdiff_t)srl_inthash_fetch(string_seenhash, SRL_CLASS_ID(stash));
         }
 
         if (oldoffset != 0) {
@@ -1861,7 +1830,7 @@ srl_dump_classname(pTHX_ srl_encoder_t *enc, SV *referent, SV *replacement)
             srl_buf_cat_char(&enc->buf, expect_false(replacement) ? SRL_HDR_OBJECT_FREEZE : SRL_HDR_OBJECT);
 
             /* remember current offset before advancing it */
-            PTABLE_store(string_seenhash, SRL_CLASS_ID(stash), INT2PTR(void *, BODY_POS_OFS(&enc->buf)));
+            srl_inthash_store(string_seenhash, SRL_CLASS_ID(stash), INT2PTR(void *, BODY_POS_OFS(&enc->buf)));
             if (SRL_ENC_HAVE_OPER_FLAG(enc, SRL_OF_ENCODER_HAS_CALLBACKS))
                 srl_callback_hold(aTHX_ enc, (SV *)stash);
 
@@ -1874,13 +1843,13 @@ srl_dump_classname(pTHX_ srl_encoder_t *enc, SV *referent, SV *replacement)
         }
         /* A repeated aggregate may have had this header written only to be
          * replaced with REFP when its referent is reached below. */
-        if (!enc->ref_seenhash || !PTABLE_fetch(enc->ref_seenhash, referent))
+        if (!enc->ref_seenhash || !srl_inthash_fetch(enc->ref_seenhash, PTR2UV(referent)))
             srl_track_class(aTHX_ enc, stash);
         if (is_av_or_hv) {
             return 0;
         } else {
             /* use the string_seenhash to track which items we have seen before */
-            PTABLE_store(string_seenhash, SRL_CLASS_ID(referent), INT2PTR(void *, BODY_POS_OFS(&enc->buf)));
+            srl_inthash_store(string_seenhash, SRL_CLASS_ID(referent), INT2PTR(void *, BODY_POS_OFS(&enc->buf)));
             if (SRL_ENC_HAVE_OPER_FLAG(enc, SRL_OF_ENCODER_HAS_CALLBACKS))
                 srl_callback_hold(aTHX_ enc, referent);
             return 1;
@@ -1908,7 +1877,10 @@ srl_prepare_encoder(pTHX_ srl_encoder_t *enc)
     /* Set to being in use */;
     SRL_ENC_SET_OPER_FLAG(enc, SRL_OF_ENCODER_DIRTY);
 
-    /* Register our structure for destruction on scope exit */
+    /* Register our structure for cleanup when the current scope is left. The
+     * entry holds a raw pointer with no reference to the Perl object that may
+     * own the struct, so callers must ensure the scope it lands on ends before
+     * that object can be released -- see the ENTER/LEAVE in Encoder.xs. */
     SAVEDESTRUCTOR_X(&srl_destructor_hook, (void *)enc);
 
     if (expect_false(enc->buf.start == NULL)) {
@@ -1944,8 +1916,13 @@ SRL_STATIC_INLINE srl_encoder_t *
 srl_dump_data_structure(pTHX_ srl_encoder_t *enc, SV *src, SV *user_header_src)
 {
     U32 compress_flags;
+    ptrdiff_t sereal_header_len;
 
     enc = srl_prepare_encoder(aTHX_ enc);
+    /* After srl_prepare_encoder(), so a FREEZE hook reusing this object
+     * sizes the copy it gets, not the encoder still running above it. */
+    srl_refresh_stack_limit(enc->default_recursion_depth, enc->recursion_stack,
+                            &enc->max_recursion_depth);
     enc->encoding_header = 0;
     enc->root_src = src;
     enc->header_src = user_header_src;
@@ -1956,7 +1933,6 @@ srl_dump_data_structure(pTHX_ srl_encoder_t *enc, SV *src, SV *user_header_src)
 
     if (expect_false(compress_flags))
     { /* Have some sort of compression */
-        ptrdiff_t sereal_header_len;
         STRLEN uncompressed_body_length;
 
         /* Alas, have to write entire packet first since the header length
@@ -1987,6 +1963,7 @@ srl_dump_data_structure(pTHX_ srl_encoder_t *enc, SV *src, SV *user_header_src)
     else
     {
         srl_write_header(aTHX_ enc, user_header_src, compress_flags);
+        sereal_header_len = BUF_POS_OFS(&enc->buf);
         SRL_ENC_UPDATE_BODY_POS(enc);
         srl_write_declarations(aTHX_ enc);
         srl_dump_sv(aTHX_ enc, src);
@@ -1994,7 +1971,7 @@ srl_dump_data_structure(pTHX_ srl_encoder_t *enc, SV *src, SV *user_header_src)
     }
 
     if (enc->checksum_key_set)
-        srl_protect_packet(aTHX_ enc);
+        srl_protect_packet(aTHX_ enc, (size_t)sereal_header_len);
 
     /* NOT doing a
      *   SRL_ENC_RESET_OPER_FLAG(enc, SRL_OF_ENCODER_DIRTY);
@@ -2042,19 +2019,20 @@ srl_dump_data_structure_mortal_sv(pTHX_ srl_encoder_t *enc, SV *src, SV *user_he
 SRL_STATIC_INLINE void
 srl_fixup_weakrefs(pTHX_ srl_encoder_t *enc)
 {
-    PTABLE_t *weak_seenhash = SRL_GET_WEAK_SEENHASH_OR_NULL(enc);
+    SRL_INTHASH_t *weak_seenhash = SRL_GET_WEAK_SEENHASH_OR_NULL(enc);
     if (!weak_seenhash)
         return;
 
     {
-        PTABLE_ITER_t *it = PTABLE_iter_new(weak_seenhash);
-        PTABLE_ENTRY_t *ent;
+        SRL_INTHASH_ITER_t it;
+        SRL_INTHASH_ENTRY_t *ent;
 
         /* we now walk the weak_seenhash and set any tags it points
          * at to the PAD opcode, this basically turns the first weakref
          * we encountered into a normal ref when there is only a weakref
          * pointing at the structure. */
-        while ( NULL != (ent = PTABLE_iter_next(it)) ) {
+        srl_inthash_iter_init(weak_seenhash, &it);
+        while ( NULL != (ent = srl_inthash_iter_next(&it)) ) {
             const ptrdiff_t offset = (ptrdiff_t)ent->value;
             if ( offset ) {
                 srl_buffer_char *pos = enc->buf.body_pos + offset;
@@ -2063,8 +2041,6 @@ srl_fixup_weakrefs(pTHX_ srl_encoder_t *enc)
                 *pos = (srl_buffer_char)((*pos & SRL_HDR_TRACK_FLAG) | SRL_HDR_PAD);
             }
         }
-
-        PTABLE_iter_free(it);
     }
 }
 
@@ -2233,52 +2209,62 @@ srl_hv_iterval(pTHX_ srl_encoder_t *enc, HV *hash, HE *entry)
     return value;
 }
 
-SRL_STATIC_INLINE void
+static SRL_NOINLINE void
 srl_dump_hv_unsorted_nomg(pTHX_ srl_encoder_t *enc, HV *src, UV n)
 {
     HE *he = NULL;
     const int do_share_keys = HvSHAREKEYS((SV *)src);
+    srl_encoder_frame frame;
+    srl_frame_push(enc, &frame, (SV *)src);
+    frame.cursor = &he;
+    frame.sorted_base = 0;
+    frame.sorted_count = 0;
+    frame.sorted_keyed = 0;
+    frame.active_sorted_key = NULL;
 #ifdef XPERL_VERSION
-    UV i;
-    const UV limit = HvENTRY_LIMIT(src);
-    enc->frames->cursor = &he;
+    {
+        UV i;
+        const UV limit = HvENTRY_LIMIT(src);
 
-    /* XPerl stores entries by position without bucket chains. */
-    for (i = 0; i < limit && n; i++) {
-        for (he = HvENTRY_FIRST(src, i); he;
-             he = HvENTRY_NEXT(src, he)) {
-            SV *v = HeVAL(he);
-            if (v != &PL_sv_placeholder) {
-                srl_dump_hk(aTHX_ enc, he, do_share_keys);
-                v = HeVAL(he);
-                CALL_SRL_DUMP_SV(enc, v);
-                if (--n == 0)
-                    break;
+        /* XPerl stores entries by position without bucket chains. */
+        for (i = 0; i < limit && n; i++) {
+            for (he = HvENTRY_FIRST(src, i); he;
+                 he = HvENTRY_NEXT(src, he)) {
+                SV *v = HeVAL(he);
+                if (v != &PL_sv_placeholder) {
+                    srl_dump_hk(aTHX_ enc, he, do_share_keys);
+                    v = HeVAL(he);
+                    CALL_SRL_DUMP_SV(enc, v);
+                    if (--n == 0)
+                        break;
+                }
             }
         }
     }
 #else
-    HE **he_ptr= HvARRAY(src);
-    HE **he_end= he_ptr + HvMAX(src) + 1;
-    enc->frames->cursor = &he;
+    {
+        HE **he_ptr= HvARRAY(src);
+        HE **he_end= he_ptr + HvMAX(src) + 1;
 
-    do {
-        for (he= *he_ptr++; he; he= HeNEXT(he) ) {
-            SV *v= HeVAL(he);
-            if (v != &PL_sv_placeholder) {
-                srl_dump_hk(aTHX_ enc, he, do_share_keys);
-                v = HeVAL(he);
-                CALL_SRL_DUMP_SV(enc, v);
-                if (--n == 0) {
-                    he_ptr= he_end;
-                    break;
+        do {
+            for (he= *he_ptr++; he; he= HeNEXT(he) ) {
+                SV *v= HeVAL(he);
+                if (v != &PL_sv_placeholder) {
+                    srl_dump_hk(aTHX_ enc, he, do_share_keys);
+                    v = HeVAL(he);
+                    CALL_SRL_DUMP_SV(enc, v);
+                    if (--n == 0) {
+                        he_ptr= he_end;
+                        break;
+                    }
                 }
             }
-        }
-    } while ( he_ptr < he_end );
+        } while ( he_ptr < he_end );
+    }
 #endif
     if (n)
         croak("Sereal: input hash was modified during encoding");
+    enc->frames = frame.parent;
 }
 
 /* Walking a hash with hv_iterinit()/hv_iternext() resets the iterator that
@@ -2361,8 +2347,15 @@ srl_dump_hv_unsorted_mg(pTHX_ srl_encoder_t *enc, HV *src, const UV n)
     const int do_share_keys = HvSHAREKEYS((SV *)src);
     /* Tied hashes keep their iterator in Perl (FIRSTKEY/NEXTKEY). */
     const int keep_iter = !mg_find((SV *)src, PERL_MAGIC_tied);
-    srl_hv_iter_state_t iter_state;
-    enc->frames->cursor = &he;
+    /* Read only when keep_iter is set; zeroed to quiet -Wmaybe-uninitialized. */
+    srl_hv_iter_state_t iter_state = { 0 };
+    srl_encoder_frame frame;
+    srl_frame_push(enc, &frame, (SV *)src);
+    frame.cursor = &he;
+    frame.sorted_base = 0;
+    frame.sorted_count = 0;
+    frame.sorted_keyed = 0;
+    frame.active_sorted_key = NULL;
 
     if (keep_iter)
         srl_hv_iter_save(aTHX_ src, &iter_state);
@@ -2380,6 +2373,7 @@ srl_dump_hv_unsorted_mg(pTHX_ srl_encoder_t *enc, HV *src, const UV n)
         croak("Panic: cannot serialize a tied hash which changes its size!");
     if (keep_iter)
         srl_hv_iter_restore(aTHX_ src, &iter_state);
+    enc->frames = frame.parent;
 }
 
 /* sorting hashes - nothing in perl is easy. ever.
@@ -2438,134 +2432,291 @@ SRL_STATIC_INLINE int
 he_sv_islt_fast(const HE_SV *a, const HE_SV *b)
 {
     /* no need for a dTHX here, we don't use anything that needs it */
-    char *a_ptr;
-    char *b_ptr;
+    const char *a_ptr;
+    const char *b_ptr;
     int a_isutf8;
     int b_isutf8;
-    const STRLEN a_len= a->key.sv ? SvCUR(a->key.sv) : HeKLEN(a->val.he);
-    const STRLEN b_len= b->key.sv ? SvCUR(b->key.sv) : HeKLEN(b->val.he);
+    STRLEN a_len;
+    STRLEN b_len;
+    if (expect_true(!a->key.sv && !b->key.sv)) {
+        HEK * const ah = HeKEY_hek(a->val.he);
+        HEK * const bh = HeKEY_hek(b->val.he);
+        const STRLEN la = HEK_LEN(ah);
+        const STRLEN lb = HEK_LEN(bh);
+        int cmp;
+        if (la != lb)
+            return la < lb;
+        cmp = (HEK_UTF8(ah) ? 0 : 1) - (HEK_UTF8(bh) ? 0 : 1);
+        if (cmp)
+            return cmp < 0;
+        return memcmp(HEK_KEY(ah), HEK_KEY(bh), la) < 0;
+    }
+    a_len = a->key.sv ? SvCUR(a->key.sv) : HeKLEN(a->val.he);
+    b_len = b->key.sv ? SvCUR(b->key.sv) : HeKLEN(b->val.he);
     if (a_len != b_len) {
         return a_len < b_len;
     }
-    a_isutf8= (a->key.sv ? SvUTF8(a->key.sv) : HeKUTF8(a->val.he)) ? 0 : 1;
-    b_isutf8= (b->key.sv ? SvUTF8(b->key.sv) : HeKUTF8(b->val.he)) ? 0 : 1;
+    a_isutf8 = (a->key.sv ? SvUTF8(a->key.sv) : HeKUTF8(a->val.he)) ? 0 : 1;
+    b_isutf8 = (b->key.sv ? SvUTF8(b->key.sv) : HeKUTF8(b->val.he)) ? 0 : 1;
     if (a_isutf8 != b_isutf8) {
         return a_isutf8 < b_isutf8;
     }
-    a_ptr= a->key.sv ? SvPVX(a->key.sv) : HeKEY(a->val.he);
-    b_ptr= b->key.sv ? SvPVX(b->key.sv) : HeKEY(b->val.he);
-    return memcmp(a_ptr, b_ptr, a_len < b_len ? a_len : b_len ) < 0;
+    a_ptr = a->key.sv ? SvPVX_const(a->key.sv) : HeKEY(a->val.he);
+    b_ptr = b->key.sv ? SvPVX_const(b->key.sv) : HeKEY(b->val.he);
+    return memcmp(a_ptr, b_ptr, a_len) < 0;
 }
 
 #define ISLT_HE_SV(a,b)    he_sv_islt_fast( a, b )
 #define ISLT_SV_CMP(a,b)   sv_cmp(a->key.sv, b->key.sv) == sort_dir
 
 
+static SRL_NOINLINE void
+srl_qsort_perl(pTHX_ const int sort_dir, const UV n, HE_SV *array)
+{
+    /* hack to forcefully disable "use bytes" */
+    COP cop= *PL_curcop;
+    cop.op_private= 0;
+
+    ENTER;
+    SAVETMPS;
+
+    SAVEVPTR (PL_curcop);
+    PL_curcop= &cop;
+
+    /* now sort */
+    QSORT(HE_SV, array, n, ISLT_SV_CMP);
+
+    FREETMPS;
+    LEAVE;
+}
+
+static SRL_NOINLINE void
+srl_qsort_he_sv(const UV n, HE_SV *array)
+{
+    QSORT(HE_SV, array, n, ISLT_HE_SV);
+}
+
 SRL_STATIC_INLINE void
 srl_qsort(pTHX_ srl_encoder_t *enc, const UV n, HE_SV *array)
 {
+    if (n <= 1)
+        return;
     if ( SRL_ENC_HAVE_OPTION(enc, SRL_F_SORT_KEYS_PERL) ) {
-        int sort_dir= SRL_ENC_HAVE_OPTION(enc, SRL_F_SORT_KEYS_PERL_REV) ? 1 : -1;
-        /* hack to forcefully disable "use bytes" */
-        COP cop= *PL_curcop;
-        cop.op_private= 0;
-
-        ENTER;
-        SAVETMPS;
-
-        SAVEVPTR (PL_curcop);
-        PL_curcop= &cop;
-       
-        /* now sort */
-        QSORT(HE_SV, array, n, ISLT_SV_CMP);
-
-        FREETMPS;
-        LEAVE;
+        const int sort_dir= SRL_ENC_HAVE_OPTION(enc, SRL_F_SORT_KEYS_PERL_REV) ? 1 : -1;
+        srl_qsort_perl(aTHX_ sort_dir, n, array);
+    } else if (n <= 12) {
+        UV i;
+        for (i = 1; i < n; i++) {
+            HE_SV cur = array[i];
+            UV j = i;
+            while (j > 0 && he_sv_islt_fast(&cur, &array[j - 1])) {
+                array[j] = array[j - 1];
+                j--;
+            }
+            array[j] = cur;
+        }
     } else {
-        /* now sort */
-        QSORT(HE_SV, array, n, ISLT_HE_SV);
+        srl_qsort_he_sv(n, array);
     }
 }
 
+/* Forward declarations so sort helpers can share key-dumping logic cleanly. */
+SRL_STATIC_INLINE int srl_try_dump_shared_he_key(pTHX_ srl_encoder_t *enc, HE *src, const int share_keys);
+SRL_STATIC_INLINE void srl_dump_hk_pv(pTHX_ srl_encoder_t *enc, const char *str, STRLEN len, int is_utf8);
+
+SRL_STATIC_INLINE size_t
+srl_sort_buf_alloc(pTHX_ srl_encoder_t *enc, UV n)
+{
+    const size_t base = enc->sort_buf_used;
+    const size_t max_items = (size_t)~(size_t)0 / sizeof(HE_SV);
+    size_t needed;
+    if (expect_false(n > (UV)max_items || (size_t)n > max_items - base))
+        croak("Sereal sort buffer size overflow");
+    needed = base + (size_t)n;
+    if (expect_false(needed > enc->sort_buf_cap)) {
+        size_t new_cap = enc->sort_buf_cap ? enc->sort_buf_cap : 32;
+        HE_SV *new_buf;
+        while (new_cap < needed) {
+            if (new_cap > max_items / 2) {
+                new_cap = needed;
+                break;
+            }
+            new_cap *= 2;
+        }
+        if (enc->sort_buf) {
+            new_buf = enc->sort_buf;
+            Renew(new_buf, new_cap, HE_SV);
+        } else {
+            Newx(new_buf, new_cap, HE_SV);
+        }
+        if (expect_false(!new_buf)) {
+            enc->sort_buf_used = 0;
+            croak("Out of memory");
+        }
+        enc->sort_buf = new_buf;
+        enc->sort_buf_cap = new_cap;
+    }
+    enc->sort_buf_used = needed;
+    return base;
+}
+
+SRL_STATIC_INLINE SV *
+srl_clone_hv_key_pv(pTHX_ srl_encoder_t *enc, SV *key,
+                    const size_t sorted_base, const UV sorted_count, const int is_tie)
+{
+    if (SvMAGICAL(key) || SvROK(key) || !SvOK(key)) {
+        SV * const copy = sv_2mortal(newSV(0));
+        if (!is_tie) {
+            enc->frames->sorted_base = sorted_base;
+            enc->frames->sorted_count = sorted_count;
+        }
+        srl_callback_begin(aTHX_ enc, key, NULL);
+        sv_copypv(copy, key);
+        srl_callback_end(aTHX_ enc);
+        return copy;
+    }
+    if (!SvPOK(key)) {
+        SV * const copy = sv_2mortal(newSV(0));
+        sv_copypv(copy, key);
+        return copy;
+    }
+    return sv_2mortal(newSVsv_flags(key, 0));
+}
 
 static SRL_NOINLINE void
-srl_dump_hv_sv(pTHX_ srl_encoder_t *enc, HV *src, const UV n, HE_SV *array)
+srl_collect_hv_sv_tied(pTHX_ srl_encoder_t *enc, HV *src, const UV n, const size_t base)
 {
     HE *he = NULL;
-    UV i= 0;
-    const int is_tie= SvMAGICAL(src);
+    UV i = 0;
     /* Tied hashes keep their iterator in Perl (FIRSTKEY/NEXTKEY). */
-    const int keep_iter = !(is_tie && mg_find((SV *)src, PERL_MAGIC_tied));
-    srl_hv_iter_state_t iter_state;
+    const int keep_iter = !mg_find((SV *)src, PERL_MAGIC_tied);
+    /* Read only when keep_iter is set; zeroed to quiet -Wmaybe-uninitialized. */
+    srl_hv_iter_state_t iter_state = { 0 };
+    HE_SV * const array = enc->sort_buf + base;
 
-    /* This sub is used for ties, hashes with SV keys, and SORT_KEYS_PERL.
-     * Only keys are collected for sorting; values are fetched at use.
-     * It is the slowest way
-     * and most memory hungry way to serialize a hash. We will use the 
-     * full perl api for extracting the contents of the hash, which fortifies
-     * us against ties, and we will convert all keys into mortal
-     * sv's where necessary. This means we can use sv_cmp on the keys
-     * if we wish.
-     */
-
+    enc->frames->cursor = &he;
     if (keep_iter)
         srl_hv_iter_save(aTHX_ src, &iter_state);
-    enc->frames->cursor = &he;
     srl_hv_iterinit(aTHX_ enc, src); /* return value not reliable according to API docs */
-    {
-        HE_SV *array_end;
-        if (!array) {
-            Newx(array, n, HE_SV);
-            SAVEFREEPV(array);
-        }
-        array_end= array + n;
-        while ((he = srl_hv_iternext(aTHX_ enc, src))) {
-            SV *key;
-            int magic_key = is_tie || HeKLEN(he) == HEf_SVKEY;
-            if (expect_false( i == n ))
-                croak("Panic: cannot serialize a %s hash which changes its size!",is_tie ? "tied" : "untied");
-            if (magic_key) srl_callback_begin(aTHX_ enc, NULL, NULL);
-            key = hv_iterkeysv(he);
-            if (magic_key) srl_callback_end(aTHX_ enc);
-            if (SvGMAGICAL(key) || SvROK(key)) {
-                STRLEN len;
-                const char *pv;
-                srl_callback_begin(aTHX_ enc, key, NULL);
-                SvGETMAGIC(key);
-                pv = SvPV_nomg(key, len);
-                array[i].key.sv = sv_2mortal(newSVpvn(pv, len));
-                if (SvUTF8(key)) SvUTF8_on(array[i].key.sv);
-                srl_callback_end(aTHX_ enc);
-            } else {
-                int magical = SvMAGICAL(key);
-                if (magical) srl_callback_begin(aTHX_ enc, key, NULL);
-                array[i].key.sv = sv_2mortal(newSVsv_flags(key, 0));
-                if (magical) srl_callback_end(aTHX_ enc);
+    while ((he = srl_hv_iternext(aTHX_ enc, src))) {
+        SV *key;
+        srl_callback_begin(aTHX_ enc, NULL, NULL);
+        key = hv_iterkeysv(he);
+        srl_callback_end(aTHX_ enc);
+        if (expect_false( i == n ))
+            croak("Panic: cannot serialize a %s hash which changes its size!", "tied");
+        array[i].key.sv = srl_clone_hv_key_pv(aTHX_ enc, key, 0, 0, 1);
+        array[i].val.he = NULL;
+        i++;
+    }
+    if (expect_false( i != n ))
+        croak("Panic: can not serialize a %s hash which changes it size!", "tied");
+    if (keep_iter)
+        srl_hv_iter_restore(aTHX_ src, &iter_state);
+    enc->frames->cursor = NULL;
+}
+
+static SRL_NOINLINE void
+srl_dump_hv_sv(pTHX_ srl_encoder_t *enc, HV *src, const UV n)
+{
+    HE *he = NULL;
+    const int is_tie= SvMAGICAL(src);
+    srl_encoder_frame frame;
+    const size_t base = srl_sort_buf_alloc(aTHX_ enc, n);
+    HE_SV * const array = enc->sort_buf + base;
+
+    /* This sub is used for ties, hashes with SV keys, and SORT_KEYS_PERL.
+     * Only keys are collected for sorting; values are fetched at use when
+     * magical or after callbacks run. */
+
+    srl_frame_push(enc, &frame, (SV *)src);
+    frame.cursor = &he;
+    frame.sorted_base = 0;
+    frame.sorted_count = 0;
+    frame.sorted_keyed = 0;
+    frame.active_sorted_key = NULL;
+
+    if (is_tie) {
+        srl_collect_hv_sv_tied(aTHX_ enc, src, n, base);
+        frame.cursor = &he;
+    } else {
+        /* Untied, non-magical hash: walk HvARRAY directly so Perl's each()
+         * iterator state is never disturbed and shared/COW mortal keys avoid an extra copy. */
+        UV i = 0;
+#ifdef XPERL_VERSION
+        UV bi;
+        const UV limit = HvENTRY_LIMIT(src);
+        for (bi = 0; bi < limit; bi++) {
+            for (he = HvENTRY_FIRST(src, bi); he; he = HvENTRY_NEXT(src, he)) {
+#else
+        HE **he_ptr = HvARRAY(src);
+        HE ** const he_end = he_ptr + HvMAX(src) + 1;
+        do {
+            for (he = *he_ptr++; he; he = HeNEXT(he)) {
+#endif
+                SV *key;
+                if (HeVAL(he) == &PL_sv_placeholder)
+                    continue;
+                if (expect_false( i == n ))
+                    croak("Panic: cannot serialize a %s hash which changes its size!", "untied");
+                if (expect_false( HeKLEN(he) == HEf_SVKEY )) {
+                    key = HeSVKEY(he);
+                    if (expect_false(!key))
+                        croak("Panic: unexpected NULL SVKEY in hash");
+                    array[i].key.sv = srl_clone_hv_key_pv(aTHX_ enc, key, base, i, 0);
+                } else {
+                    /* hv_iterkeysv returns a shared-hash COW mortal SV on Perl 5.10+. */
+                    array[i].key.sv = hv_iterkeysv(he);
+                }
+                if (expect_false(frame.sorted_keyed))
+                    srl_callback_hold(aTHX_ enc, array[i].key.sv);
+                array[i].val.he = he;
+                i++;
             }
-            i++;
+#ifndef XPERL_VERSION
+        } while (he_ptr < he_end);
+#else
         }
+#endif
         if (expect_false( i != n ))
-            croak("Panic: can not serialize a %s hash which changes it size!", is_tie ? "tied" : "untied");
-        if (keep_iter)
-            srl_hv_iter_restore(aTHX_ src, &iter_state);
+            croak("Panic: can not serialize a %s hash which changes it size!", "untied");
+        frame.sorted_base = base;
+        frame.sorted_count = n;
+    }
 
-        he = NULL;
-        if (SRL_ENC_HAVE_OPTION(enc, SRL_F_SORT_KEYS))
-            srl_qsort(aTHX_ enc, n, array);
+    he = NULL;
+    if (SRL_ENC_HAVE_OPTION(enc, SRL_F_SORT_KEYS))
+        srl_qsort(aTHX_ enc, n, array);
 
-        while ( array < array_end ) {
+    {
+        UV k;
+        for (k = 0; k < n; k++) {
+            /* Nested sorted hashes may Renew enc->sort_buf; index every iteration
+             * and never read item after CALL_SRL_DUMP_SV. */
+            HE_SV * const item = &enc->sort_buf[base + k];
             SV *value;
-            if (is_tie) srl_callback_begin(aTHX_ enc, NULL, NULL);
-            he = hv_fetch_ent(src, array->key.sv, 0, 0);
-            if (is_tie) srl_callback_end(aTHX_ enc);
-            if (!he)
-                croak("Sereal: input hash was modified during encoding");
-            value = HeVAL(he);
-            srl_dump_hk_sv(aTHX_ enc, array->key.sv);
+            frame.active_sorted_key = (!is_tie && frame.sorted_keyed) ? item->key.sv : NULL;
+            if (is_tie || frame.sorted_keyed) {
+                if (is_tie) srl_callback_begin(aTHX_ enc, NULL, NULL);
+                he = hv_fetch_ent(src, item->key.sv, 0, 0);
+                if (is_tie) srl_callback_end(aTHX_ enc);
+                if (!he || (!is_tie && he != item->val.he))
+                    croak("Sereal: input hash was modified during encoding");
+                value = HeVAL(he);
+            } else {
+                he = item->val.he;
+                value = HeVAL(he);
+            }
+            srl_dump_hk_sv(aTHX_ enc, item->key.sv);
             CALL_SRL_DUMP_SV(enc, value);
-            array++;
+            if (!is_tie) {
+                frame.sorted_base = base + k + 1;
+                --frame.sorted_count;
+            }
         }
     }
+    enc->sort_buf_used = base;
+    enc->frames = frame.parent;
 }
 
 
@@ -2574,84 +2725,127 @@ srl_dump_hv_sorted_nomg(pTHX_ srl_encoder_t *enc, HV *src, const UV n)
 {
     HE *he = NULL;
     const int do_share_keys = HvSHAREKEYS((SV *)src);
-    srl_hv_iter_state_t iter_state;
-    srl_encoder_frame *frame = enc->frames;
-    frame->cursor = &he;
-    frame->sorted_keyed = 0;
+    srl_encoder_frame frame;
+    const size_t base = srl_sort_buf_alloc(aTHX_ enc, n);
+    HE_SV * const array = enc->sort_buf + base;
+    HE_SV *array_ptr = array;
+    HE_SV * const array_end = array + n;
+
+    srl_frame_push(enc, &frame, (SV *)src);
+    frame.cursor = &he;
+    frame.sorted_base = 0;
+    frame.sorted_count = 0;
+    frame.sorted_keyed = 0;
+    frame.active_sorted_key = NULL;
 
     /* This sub is used only for untied hashes and when the user wants
-     * sorted keys, but not necessarily the order that perl would use. 
-     */
-
-    srl_hv_iter_save(aTHX_ src, &iter_state);
-    srl_hv_iterinit(aTHX_ enc, src); /* return value not reliable according to API docs */
+     * sorted keys, but not necessarily the order that perl would use. */
     {
-        HE_SV *array;
-        HE_SV *array_ptr;
-        HE_SV *array_end;
-        Newx(array, n, HE_SV);
-        SAVEFREEPV(array);
-        array_ptr = array;
-        while ((he = srl_hv_iternext(aTHX_ enc, src))) {
-            if (HeKLEN(he) == HEf_SVKEY) {
-                srl_hv_iter_restore(aTHX_ src, &iter_state);
-                srl_dump_hv_sv(aTHX_ enc, src, n, array);
-                return;
+#ifdef XPERL_VERSION
+        UV bi;
+        const UV limit = HvENTRY_LIMIT(src);
+        for (bi = 0; bi < limit; bi++) {
+            for (he = HvENTRY_FIRST(src, bi); he; he = HvENTRY_NEXT(src, he)) {
+#else
+        HE **he_ptr = HvARRAY(src);
+        HE ** const he_end = he_ptr + HvMAX(src) + 1;
+        do {
+            for (he = *he_ptr++; he; he = HeNEXT(he)) {
+#endif
+                if (HeVAL(he) == &PL_sv_placeholder)
+                    continue;
+                if (expect_false( HeKLEN(he) == HEf_SVKEY )) {
+                    enc->frames = frame.parent;
+                    enc->sort_buf_used = base;
+                    srl_dump_hv_sv(aTHX_ enc, src, n);
+                    return;
+                }
+                if (expect_false( array_ptr == array_end ))
+                    croak("Panic: cannot serialize an untied hash which changes its size!");
+                if ( HeKWASUTF8(he) ) {
+                    array_ptr->key.sv = hv_iterkeysv(he);
+                } else {
+                    array_ptr->key.sv = NULL;
+                }
+                array_ptr->val.he = he;
+                array_ptr++;
             }
-            if ( HeKWASUTF8(he) ) {
-                array_ptr->key.sv= hv_iterkeysv(he);
-            } else {
-                array_ptr->key.sv = HeSVKEY(he);
-            }
-            array_ptr->val.he = he;
-            array_ptr++;
+#ifndef XPERL_VERSION
+        } while (he_ptr < he_end);
+#else
         }
-        srl_hv_iter_restore(aTHX_ src, &iter_state);
-        
-        frame->sorted = array;
-        frame->sorted_count = n;
-        srl_qsort(aTHX_ enc, n, array);
+#endif
+    }
+    if (expect_false( array_ptr != array_end ))
+        croak("Panic: cannot serialize an untied hash which changes its size!");
 
-        array_end = array + n;
-        for ( array_end= array + n; array < array_end; array++ ) {
+    he = NULL;
+    frame.sorted_base = base;
+    frame.sorted_count = n;
+    srl_qsort(aTHX_ enc, n, array);
+
+    {
+        UV k;
+        for (k = 0; k < n; k++) {
+            /* Nested sorted hashes may Renew enc->sort_buf; index every iteration
+             * and never read item after CALL_SRL_DUMP_SV. */
+            HE_SV * const item = &enc->sort_buf[base + k];
             SV *v;
             /* A previous callback retained the future keys. Reuse that
              * stable key for validation of this entry's callbacks. */
-            frame->active_sorted_key = frame->sorted_keyed ? array->key.sv : NULL;
-            if (frame->sorted_keyed) {
-                he = hv_fetch_ent(src, array->key.sv, 0, 0);
-                if (!he || he != array->val.he)
+            frame.active_sorted_key = frame.sorted_keyed ? item->key.sv : NULL;
+            if (frame.sorted_keyed) {
+                he = hv_fetch_ent(src, item->key.sv, 0, 0);
+                if (!he || he != item->val.he)
                     croak("Sereal: input hash was modified during encoding");
             } else {
-                he = array->val.he;
+                he = item->val.he;
             }
-            srl_dump_hk(aTHX_ enc, he, do_share_keys);
-            v = srl_hv_iterval(aTHX_ enc, src, he);
+            if (!frame.sorted_keyed && item->key.sv != NULL) {
+                /* HeKWASUTF8 key was already upgraded to UTF-8 for sorting. */
+                if (!srl_try_dump_shared_he_key(aTHX_ enc, he, do_share_keys))
+                    srl_dump_hk_pv(aTHX_ enc, SvPVX_const(item->key.sv), SvCUR(item->key.sv), 1);
+            } else {
+                srl_dump_hk(aTHX_ enc, he, do_share_keys);
+            }
+            v = HeVAL(he);
             CALL_SRL_DUMP_SV(enc, v);
-            frame->sorted = array + 1;
-            --frame->sorted_count;
+            frame.sorted_base = base + k + 1;
+            --frame.sorted_count;
         }
     }
+    enc->sort_buf_used = base;
+    enc->frames = frame.parent;
+}
+
+static SRL_NOINLINE UV
+srl_count_tied_hv(pTHX_ srl_encoder_t *enc, HV *src)
+{
+    HE *he = NULL;
+    UV n = 0;
+    srl_encoder_frame frame;
+    srl_frame_push(enc, &frame, (SV *)src);
+    frame.cursor = &he;
+    frame.sorted_base = 0;
+    frame.sorted_count = 0;
+    frame.sorted_keyed = 0;
+    frame.active_sorted_key = NULL;
+    /* for tied hashes, we have to iterate to find the number of entries. Alas... */
+    srl_hv_iterinit(aTHX_ enc, src); /* return value not reliable according to API docs */
+    while ((he = srl_hv_iternext(aTHX_ enc, src))) { ++n; }
+    enc->frames = frame.parent;
+    return n;
 }
 
 static SRL_NOINLINE void
 srl_dump_hv(pTHX_ srl_encoder_t *enc, HV *src, U32 refcount)
 {
-    HE *he = NULL;
     UV n;
-    srl_encoder_frame frame;
-    srl_frame_push(enc, &frame, (SV *)src);
-    frame.cursor = NULL;
-    frame.sorted = NULL;
-    frame.active_sorted_key = NULL;
-    if ( SvMAGICAL(src) && mg_find((SV *)src, PERL_MAGIC_tied) ) {
-        /* for tied hashes, we have to iterate to find the number of entries. Alas... */
-        n= 0;
-        srl_hv_iterinit(aTHX_ enc, src); /* return value not reliable according to API docs */
-        while ((he = srl_hv_iternext(aTHX_ enc, src))) { ++n; }
+    if ( expect_false(SvMAGICAL(src) && mg_find((SV *)src, PERL_MAGIC_tied)) ) {
+        n = srl_count_tied_hv(aTHX_ enc, src);
     }
     else {
-        n= HvUSEDKEYS(src);
+        n = HvUSEDKEYS(src);
     }
 
     BUF_SIZE_ASSERT_HV(&enc->buf, n);
@@ -2667,22 +2861,19 @@ srl_dump_hv(pTHX_ srl_encoder_t *enc, HV *src, U32 refcount)
             /* SORT_KEYS_PERL implies SORT_KEYS, but we check for either just to be
              * careful - yves*/
             if ( SRL_ENC_HAVE_OPTION(enc, SRL_F_SORT_KEYS|SRL_F_SORT_KEYS_PERL) ) {
-                srl_dump_hv_sv(aTHX_ enc, src, n, NULL);
+                srl_dump_hv_sv(aTHX_ enc, src, n);
+                return;
             }
-            else {
-                srl_dump_hv_unsorted_mg(aTHX_ enc, src, n);
-            }
+            srl_dump_hv_unsorted_mg(aTHX_ enc, src, n);
+            return;
         }
-        else {
-            if ( SRL_ENC_HAVE_OPTION(enc, SRL_F_SORT_KEYS) ) {
-                srl_dump_hv_sorted_nomg(aTHX_ enc, src, n);
-            }
-            else {
-                srl_dump_hv_unsorted_nomg(aTHX_ enc, src, n);
-            }
+        if ( SRL_ENC_HAVE_OPTION(enc, SRL_F_SORT_KEYS) ) {
+            srl_dump_hv_sorted_nomg(aTHX_ enc, src, n);
+            return;
         }
+        srl_dump_hv_unsorted_nomg(aTHX_ enc, src, n);
+        return;
     }
-    enc->frames = frame.parent;
 }
 
 
@@ -2692,15 +2883,15 @@ srl_dump_hv(pTHX_ srl_encoder_t *enc, HV *src, U32 refcount)
 SRL_STATIC_INLINE int
 srl_dump_shared_hk(pTHX_ srl_encoder_t *enc, HEK *hek)
 {
-    PTABLE_t *seen = SRL_GET_STR_PTR_SEENHASH(enc);
-    const ptrdiff_t offset = (ptrdiff_t)PTABLE_fetch(seen, hek);
+    SRL_INTHASH_t *seen = SRL_GET_STR_PTR_SEENHASH(enc);
+    const ptrdiff_t offset = (ptrdiff_t)srl_inthash_fetch(seen, PTR2UV(hek));
     if (HEK_FLAGS(hek) & SRL_HVhek_NOTSHARED)
         return 0;
     if (offset) {
         srl_buf_cat_varint(aTHX_ &enc->buf, SRL_HDR_COPY, (UV)offset);
         return 1;
     }
-    PTABLE_store(seen, hek, INT2PTR(void *, BODY_POS_OFS(&enc->buf)));
+    srl_inthash_store(seen, PTR2UV(hek), INT2PTR(void *, BODY_POS_OFS(&enc->buf)));
     if (SRL_ENC_HAVE_OPER_FLAG(enc, SRL_OF_ENCODER_HAS_CALLBACKS))
         srl_callback_hold_key(aTHX_ enc, hek);
     return 0;
@@ -2742,6 +2933,28 @@ srl_dump_hk_sv(pTHX_ srl_encoder_t *enc, SV *src)
     srl_dump_hk_pv(aTHX_ enc, str, len, SvUTF8(src));
 }
 
+SRL_STATIC_INLINE int
+srl_try_dump_shared_he_key(pTHX_ srl_encoder_t *enc, HE *src, const int share_keys)
+{
+    /* This logic is an optimization for output space: We keep track of
+     * all seen hash key strings that are in perl's shared string storage.
+     * If we see one again, we just emit a COPY instruction.
+     * This means that we only need to keep a ptr table since the strings
+     * don't move in the shared key storage -- otherwise, we'd have to
+     * compare strings / keep a full string hash table. */
+    if ( share_keys && SRL_ENC_HAVE_OPTION(enc, SRL_F_SHARED_HASHKEYS)
+         && !SRL_ENC_HAVE_OPTION(enc, SRL_F_DEDUPE_STRINGS)
+#if PERL_VERSION >= 10
+         && (!DO_SHARED_HASH_ENTRY_REFCOUNT_CHECK
+            || src->he_valu.hent_refcount > 1)
+#endif
+        )
+    {
+        return srl_dump_shared_hk(aTHX_ enc, HeKEY_hek(src));
+    }
+    return 0;
+}
+
 SRL_STATIC_INLINE void
 srl_dump_hk(pTHX_ srl_encoder_t *enc, HE *src, const int share_keys)
 {
@@ -2759,23 +2972,8 @@ srl_dump_hk(pTHX_ srl_encoder_t *enc, HE *src, const int share_keys)
     }
     else {
         str = HeKEY(src);
-        /* This logic is an optimization for output space: We keep track of
-         * all seen hash key strings that are in perl's shared string storage.
-         * If we see one again, we just emit a COPY instruction.
-         * This means that we only need to keep a ptr table since the strings
-         * don't move in the shared key storage -- otherwise, we'd have to
-         * compare strings / keep a full string hash table. */
-        if ( share_keys && SRL_ENC_HAVE_OPTION(enc, SRL_F_SHARED_HASHKEYS) /* only enter branch if shared hk's enabled */
-             && !SRL_ENC_HAVE_OPTION(enc, SRL_F_DEDUPE_STRINGS)
-#if PERL_VERSION >= 10
-             && (!DO_SHARED_HASH_ENTRY_REFCOUNT_CHECK
-                || src->he_valu.hent_refcount > 1)
-#endif
-            )
-        {
-            if (srl_dump_shared_hk(aTHX_ enc, HeKEY_hek(src)))
-                return;
-        }
+        if (srl_try_dump_shared_he_key(aTHX_ enc, src, share_keys))
+            return;
         len= HeKLEN(src);
         mode= HeKWASUTF8(src) ? 2 :  HeKUTF8(src) ? 1 : 0;
     }
@@ -2961,13 +3159,13 @@ srl_handle_unsupported_svtype(pTHX_ srl_encoder_t *enc, SV *src, svtype svt, SV 
         if (ref_rewrite_pos) {
             /* make sure we don't keep a reference to the thing that we do not
              * want to serialize around for REFP and ALIAS output */
-            PTABLE_t *ref_seenhash= SRL_GET_REF_SEENHASH(enc);
-            PTABLE_delete(ref_seenhash, src);
+            SRL_INTHASH_t *ref_seenhash= SRL_GET_REF_SEENHASH(enc);
+            srl_inthash_delete(ref_seenhash, PTR2UV(src), NULL);
             if (weak_rewrite_ofs) {
                 srl_buffer_char *weak_pos= enc->buf.body_pos + weak_rewrite_ofs;
                 *weak_pos= (srl_buffer_char)((*weak_pos & SRL_HDR_TRACK_FLAG) |
                                              SRL_HDR_PAD);
-                PTABLE_delete(SRL_GET_WEAK_SEENHASH(enc), src);
+                srl_inthash_delete(SRL_GET_WEAK_SEENHASH(enc), PTR2UV(src), NULL);
             }
             enc->buf.pos= enc->buf.body_pos + ref_rewrite_pos;
         }
@@ -2999,13 +3197,13 @@ srl_handle_unsupported_svtype(pTHX_ srl_encoder_t *enc, SV *src, svtype svt, SV 
         if (ref_rewrite_pos) {
             /* make sure we don't keep a reference to the thing that we do not
              * want to serialize around for REFP and ALIAS output */
-            PTABLE_t *ref_seenhash= SRL_GET_REF_SEENHASH(enc);
-            PTABLE_delete(ref_seenhash, src);
+            SRL_INTHASH_t *ref_seenhash= SRL_GET_REF_SEENHASH(enc);
+            srl_inthash_delete(ref_seenhash, PTR2UV(src), NULL);
             if (weak_rewrite_ofs) {
                 srl_buffer_char *weak_pos= enc->buf.body_pos + weak_rewrite_ofs;
                 *weak_pos= (srl_buffer_char)((*weak_pos & SRL_HDR_TRACK_FLAG) |
                                              SRL_HDR_PAD);
-                PTABLE_delete(SRL_GET_WEAK_SEENHASH(enc), src);
+                srl_inthash_delete(SRL_GET_WEAK_SEENHASH(enc), PTR2UV(src), NULL);
             }
             enc->buf.pos= enc->buf.body_pos + ref_rewrite_pos;
         }
@@ -3046,7 +3244,8 @@ srl_dump_sv(pTHX_ srl_encoder_t *enc, SV *src)
     SSize_t ref_rewrite_pos= 0;      /* preserved between loops - note SSize_t is a perl define */
     assert(src);
 
-    if (expect_false( ++enc->recursion_depth == enc->max_recursion_depth )) {
+    /* >= rather than ==, so a limit of 0 still stops at the first level */
+    if (expect_false( ++enc->recursion_depth >= enc->max_recursion_depth )) {
         croak("Hit maximum recursion depth (%"UVuf"), aborting serialization",
               (UV)enc->max_recursion_depth);
     }
@@ -3061,7 +3260,7 @@ redo_dump:
         /* An aliased magical value already has its wire representation.
          * Do not FETCH it again merely to emit an ALIAS/REFP to that value. */
         if (SvGMAGICAL(src) && enc->ref_seenhash) {
-            const ptrdiff_t offset = (ptrdiff_t)PTABLE_fetch(enc->ref_seenhash, src);
+            const ptrdiff_t offset = (ptrdiff_t)srl_inthash_fetch(enc->ref_seenhash, PTR2UV(src));
             if (offset) {
                 if (ref_rewrite_pos) {
                     enc->buf.pos = enc->buf.body_pos + ref_rewrite_pos;
@@ -3088,13 +3287,13 @@ redo_dump:
     }
 #endif
     if (expect_false( mg || backrefs )) {
-        PTABLE_t *weak_seenhash= SRL_GET_WEAK_SEENHASH(enc);
-        PTABLE_ENTRY_t *pe= PTABLE_find(weak_seenhash, src);
+        SRL_INTHASH_t *weak_seenhash= SRL_GET_WEAK_SEENHASH(enc);
+        SRL_INTHASH_ENTRY_t *pe= srl_inthash_find(weak_seenhash, PTR2UV(src));
         if (!pe) {
             /* not seen it before */
             if (DEBUGHACK) warn("scalar %p - is weak referent, storing %"UVuf, src, weakref_ofs);
             /* if weakref_ofs is false we got here some way that holds a refcount on this item */
-            PTABLE_store(weak_seenhash, src, INT2PTR(void *, weakref_ofs));
+            srl_inthash_store(weak_seenhash, PTR2UV(src), INT2PTR(void *, weakref_ofs));
         } else {
             if (DEBUGHACK) warn("scalar %p - is weak referent, seen before value:%"UVuf" weakref_ofs:%"UVuf,
                     src, (UV)pe->value, (UV)weakref_ofs);
@@ -3126,8 +3325,8 @@ redo_dump:
             return;
         }
         else {
-            PTABLE_t *ref_seenhash= SRL_GET_REF_SEENHASH(enc);
-            const ptrdiff_t oldoffset = (ptrdiff_t)PTABLE_fetch(ref_seenhash, src);
+            SRL_INTHASH_t *ref_seenhash= SRL_GET_REF_SEENHASH(enc);
+            const ptrdiff_t oldoffset = (ptrdiff_t)srl_inthash_fetch(ref_seenhash, PTR2UV(src));
             if (expect_false(oldoffset)) {
                 /* we have seen it before, so we do not need to bless it again */
                 if (ref_rewrite_pos) {
@@ -3143,7 +3342,7 @@ redo_dump:
                 return;
             }
             if (DEBUGHACK) warn("storing %p as %"UVuf, src, (UV)BODY_POS_OFS(&enc->buf));
-            PTABLE_store(ref_seenhash, src, INT2PTR(void *, BODY_POS_OFS(&enc->buf)));
+            srl_inthash_store(ref_seenhash, PTR2UV(src), INT2PTR(void *, BODY_POS_OFS(&enc->buf)));
             if (SRL_ENC_HAVE_OPER_FLAG(enc, SRL_OF_ENCODER_HAS_CALLBACKS))
                 srl_callback_hold(aTHX_ enc, src);
         }

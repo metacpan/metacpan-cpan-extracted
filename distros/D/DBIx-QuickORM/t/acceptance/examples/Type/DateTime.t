@@ -98,6 +98,17 @@ do_for_pg {
         is($utc,     '2024-02-03T04:05:06.000000000Z', "one without an offset is in the ORM's time_zone");
         is($day,     '2024-02-03',                     "a date keys its date");
     }
+
+    # validate_raw
+    {
+        my $field = $orm->db_map->field(users => 'created');
+        my $type  = 'DBIx::QuickORM::Type::DateTime';
+
+        my $yes = $type->validate_raw('2024-06-01 10:00:00', field => $field, connection => $orm->connection);    # 1
+        my $no  = $type->validate_raw('June 1st',            field => $field, connection => $orm->connection);    # 0
+
+        is([$yes, $no], [1, 0], "validate_raw");
+    }
 };
 
 # base_types

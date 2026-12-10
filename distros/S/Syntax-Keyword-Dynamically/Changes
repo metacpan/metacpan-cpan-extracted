@@ -1,5 +1,15 @@
 Revision history for Syntax-Keyword-Dynamically
 
+0.15    2026-12-09
+        [CHANGES]
+         * (undocumented) partial implementation of `dynamically` assigning
+           to globs. Not yet implemeted in async mode
+
+        [BUGFIXES]
+         * Improved module versiom guards in t/8*.t files
+         * Make sure to invoke scalar set magic after restoring elements of
+           HVs (RT178334)
+
 0.14    2024-08-30
         [CHANGES]
          * Various internal adjustments of code for better debugging

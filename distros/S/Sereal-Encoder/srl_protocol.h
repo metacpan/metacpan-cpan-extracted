@@ -23,7 +23,7 @@
     POS_13            | "\r" |  13 | 0x0d | 0b00001101 |
     POS_14            |      |  14 | 0x0e | 0b00001110 |
     POS_15            |      |  15 | 0x0f | 0b00001111 | small positive integer - value in low 4 bits (identity)
-    NEG_16            |      |  16 | 0x10 | 0b00010000 | small negative integer - value in low 4 bits (k+32)
+    NEG_16            |      |  16 | 0x10 | 0b00010000 | small negative integer - value in low 4 bits (low 4 bits are k+16; tag byte is k+32)
     NEG_15            |      |  17 | 0x11 | 0b00010001 |
     NEG_14            |      |  18 | 0x12 | 0b00010010 |
     NEG_13            |      |  19 | 0x13 | 0b00010011 |
@@ -38,7 +38,7 @@
     NEG_4             |      |  28 | 0x1c | 0b00011100 |
     NEG_3             |      |  29 | 0x1d | 0b00011101 |
     NEG_2             |      |  30 | 0x1e | 0b00011110 |
-    NEG_1             |      |  31 | 0x1f | 0b00011111 | small negative integer - value in low 4 bits (k+32)
+    NEG_1             |      |  31 | 0x1f | 0b00011111 | small negative integer - value in low 4 bits (low 4 bits are k+16; tag byte is k+32)
     VARINT            | " "  |  32 | 0x20 | 0b00100000 | <VARINT> - Varint variable length integer
     ZIGZAG            | "!"  |  33 | 0x21 | 0b00100001 | <ZIGZAG-VARINT> - Zigzag variable length integer
     FLOAT             | "\"" |  34 | 0x22 | 0b00100010 | <IEEE-FLOAT>
@@ -54,13 +54,13 @@
     OBJECT            | ","  |  44 | 0x2c | 0b00101100 | <STR-TAG> <ITEM-TAG> - class, object-item
     OBJECTV           | "-"  |  45 | 0x2d | 0b00101101 | <OFFSET-VARINT> <ITEM-TAG> - offset of previously used classname tag - object-item
     ALIAS             | "."  |  46 | 0x2e | 0b00101110 | <OFFSET-VARINT> - alias to item defined at offset
-    COPY              | "/"  |  47 | 0x2f | 0b00101111 | <OFFSET-VARINT> - copy of item defined at offset
+    COPY              | "/"  |  47 | 0x2f | 0b00101111 | <OFFSET-VARINT> - copy of string defined at offset
     WEAKEN            | "0"  |  48 | 0x30 | 0b00110000 | <REF-TAG> - Weaken the following reference
     REGEXP            | "1"  |  49 | 0x31 | 0b00110001 | <PATTERN-STR-TAG> <MODIFIERS-STR-TAG>
     OBJECT_FREEZE     | "2"  |  50 | 0x32 | 0b00110010 | <STR-TAG> <ITEM-TAG> - class, object-item. Need to call "THAW" method on class after decoding
     OBJECTV_FREEZE    | "3"  |  51 | 0x33 | 0b00110011 | <OFFSET-VARINT> <ITEM-TAG> - (OBJECTV_FREEZE is to OBJECT_FREEZE as OBJECTV is to OBJECT)
-    NO                | "4"  |  52 | 0x34 | 0b00110100 | SvIsBOOL() == PL_No,  5.36 and later only (json false)
-    YES               | "5"  |  53 | 0x35 | 0b00110101 | SvIsBOOL() == PL_Yes, 5.36 and later only (json true)
+    NO                | "4"  |  52 | 0x34 | 0b00110100 | Perl 5.36+ boolean false (SvIsBOOL(), json false)
+    YES               | "5"  |  53 | 0x35 | 0b00110101 | Perl 5.36+ boolean true (SvIsBOOL(), json true)
     RESERVED_0        | "6"  |  54 | 0x36 | 0b00110110 | reserved
     RESERVED_1        | "7"  |  55 | 0x37 | 0b00110111 | reserved
     FLOAT_128         | "8"  |  56 | 0x38 | 0b00111000 | IEEE binary128
@@ -176,7 +176,7 @@
 
 /* Bits in the header bitfield */
 #define SRL_PROTOCOL_HDR_USER_DATA      ( 1 )
-#define SRL_PROTOCOL_HDR_CONTINUE       ( 8 ) /* TODO Describe in spec - not urgent since not meaningful yet */
+#define SRL_PROTOCOL_HDR_CONTINUE       ( 8 ) /* unused; bits 1-7 are reserved in the spec */
 
 /* Useful constants */
 /* See also range constants below for the header byte */
@@ -191,9 +191,9 @@
 #define SRL_HDR_POS_LOW         ((U8)0)       /* small positive integer - value in low 4 bits (identity) */
 #define SRL_HDR_POS_HIGH        ((U8)15)      /* small positive integer - value in low 4 bits (identity) */
 
-#define SRL_HDR_NEG             ((U8)16)      /* small negative integer - value in low 4 bits (k+32) */
-#define SRL_HDR_NEG_LOW         ((U8)16)      /* small negative integer - value in low 4 bits (k+32) */
-#define SRL_HDR_NEG_HIGH        ((U8)31)      /* small negative integer - value in low 4 bits (k+32) */
+#define SRL_HDR_NEG             ((U8)16)      /* small negative integer - value in low 4 bits (low 4 bits are k+16; tag byte is k+32) */
+#define SRL_HDR_NEG_LOW         ((U8)16)      /* small negative integer - value in low 4 bits (low 4 bits are k+16; tag byte is k+32) */
+#define SRL_HDR_NEG_HIGH        ((U8)31)      /* small negative integer - value in low 4 bits (low 4 bits are k+16; tag byte is k+32) */
 
 #define SRL_HDR_VARINT          ((U8)32)      /* <VARINT> - Varint variable length integer */
 #define SRL_HDR_ZIGZAG          ((U8)33)      /* <ZIGZAG-VARINT> - Zigzag variable length integer */
@@ -211,7 +211,7 @@
 #define SRL_HDR_OBJECT          ((U8)44)      /* <STR-TAG> <ITEM-TAG> - class, object-item */
 #define SRL_HDR_OBJECTV         ((U8)45)      /* <OFFSET-VARINT> <ITEM-TAG> - offset of previously used classname tag - object-item */
 #define SRL_HDR_ALIAS           ((U8)46)      /* <OFFSET-VARINT> - alias to item defined at offset */
-#define SRL_HDR_COPY            ((U8)47)      /* <OFFSET-VARINT> - copy of item defined at offset */
+#define SRL_HDR_COPY            ((U8)47)      /* <OFFSET-VARINT> - copy of string defined at offset */
 
 #define SRL_HDR_WEAKEN          ((U8)48)      /* <REF-TAG> - Weaken the following reference */
 #define SRL_HDR_REGEXP          ((U8)49)      /* <PATTERN-STR-TAG> <MODIFIERS-STR-TAG>*/
@@ -219,8 +219,8 @@
 #define SRL_HDR_OBJECT_FREEZE   ((U8)50)      /* <STR-TAG> <ITEM-TAG> - class, object-item. Need to call "THAW" method on class after decoding */
 #define SRL_HDR_OBJECTV_FREEZE  ((U8)51)      /* <OFFSET-VARINT> <ITEM-TAG> - (OBJECTV_FREEZE is to OBJECT_FREEZE as OBJECTV is to OBJECT) */
 
-#define SRL_HDR_NO             ((U8)52)      /* SvIsBOOL() == PL_No,  5.36 and later only (json false) */
-#define SRL_HDR_YES            ((U8)53)      /* SvIsBOOL() == PL_Yes, 5.36 and later only (json true)*/
+#define SRL_HDR_NO             ((U8)52)      /* Perl 5.36+ boolean false (SvIsBOOL(), json false) */
+#define SRL_HDR_YES            ((U8)53)      /* Perl 5.36+ boolean true (SvIsBOOL(), json true) */
 
 /* Note: Can do reserved check with a range now, but as we start using
  *       them, might have to explicit == check later. */

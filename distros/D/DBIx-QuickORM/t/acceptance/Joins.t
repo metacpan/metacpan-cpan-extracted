@@ -93,6 +93,12 @@ do_for_all_dbs {
         is($raw->{'orders.amount'}, 6,      "keyed component.field");
         like(dies { $orders->join('customers')->row_class('DBIx::QuickORM::Row')->first }, qr/^A join handle's row_class can only be undef/, "Any other row_class croaks");
 
+        my $joined = $orders->join('customers')->order_by('orders.id');
+        is(ref($joined->one),                              ref($joined->first),                             "one gives the same kind of row as first on a join");
+        is($joined->one->data,                             $joined->first->data,                            "holding the same data");
+        is($joined->row_class(undef)->one,                 $joined->row_class(undef)->first,                "and with row_class undef, the same raw data");
+        is($joined->where({'orders.id' => 1})->only->data, $joined->where({'orders.id' => 1})->first->data, "only matches first on a join as well");
+
         like(dies { $orders->join('customers')->insert({id => 9}) },         qr/^insert\(\) needs a handle on a table, not a query or join/,         "A join cannot be written through");
         like(dies { $orders->join('customers')->find(1) },                   qr/^find\(\) needs a handle on a table/,                                "nor looked up by primary key");
         like(dies { $orders->join('customers')->find_or_insert({id => 9}) }, qr/^find_or_insert\(\) needs a handle on a table, not a query or join/, "nor found or inserted");

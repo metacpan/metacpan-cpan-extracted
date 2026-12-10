@@ -17,11 +17,27 @@
 #   define SRL_ENC_BUF_REUSE_MAX_SIZE (1024 * 1024)
 #endif
 
+/* Cap retained sort scratch slots on reusable encoders so an occasional huge
+ * sorted hash does not permanently pin excess heap memory. */
+#ifndef SRL_ENC_SORT_BUF_REUSE_MAX_CAP
+#   define SRL_ENC_SORT_BUF_REUSE_MAX_CAP 8192
+#endif
+
 #include "srl_inline.h"
 #include "srl_buffer_types.h"
 #include "srl_str_dedupe.h"
 
-typedef struct PTABLE * ptable_ptr;
+typedef struct {
+    union {
+        SV *sv;
+    } key;
+    union {
+        HE *he;
+        SV *sv;
+    } val;
+} HE_SV;
+
+typedef struct srl_inthash * ptable_ptr;
 struct srl_encoder_frame;
 typedef struct {
     srl_buffer_t buf;
@@ -31,6 +47,8 @@ typedef struct {
     U32 flags;                /* flag-like options: See SRL_F_* defines */
     U32 protocol_version;     /* The version of the Sereal protocol to emit. */
     UV max_recursion_depth;   /* Configurable limit on the number of recursive calls we're willing to make */
+    UV default_recursion_depth; /* default the limit derives from, 0 if set explicitly */
+    void *recursion_stack[2]; /* cached stack bottom and top, for the limit */
 
     UV recursion_depth;       /* current Perl-ref recursion depth */
     ptable_ptr ref_seenhash;  /* ptr table for avoiding circular refs */
@@ -43,9 +61,10 @@ typedef struct {
     ptable_ptr freezeobj_svhash; /* ptr table for tracking objects and their frozen replacments via FREEZE */
     srl_str_dedupe_tbl_t str_dedupe_tbl; /* open-addressed C table for COPY/ALIAS string deduplication */
     struct srl_encoder_frame *frames; /* live C traversal state, not input snapshots */
+    HE_SV *sort_buf;          /* reusable scratch buffer for sorted hash traversal */
+    size_t sort_buf_cap;      /* allocated HE_SV slots in sort_buf */
+    size_t sort_buf_used;     /* active HE_SV slots across live recursion frames */
     ptable_ptr callback_seen;
-    struct PTABLE_entry *callback_spare; /* reusable callback_seen entries */
-    UV callback_spare_count;
     U8 encoding_header;
     SV *root_src, *header_src; /* borrowed until the first callback */
     AV *callback_keepalive;   /* values borrowed across actual Perl callbacks */
@@ -74,16 +93,6 @@ typedef struct {
     SV *sv;
     U32 hash;
 } sv_with_hash;
-
-typedef struct {
-    union {
-        SV *sv;
-    } key;
-    union {
-        HE *he;
-        SV *sv;
-    } val;
-} HE_SV;
 
 /* constructor from options */
 srl_encoder_t *srl_build_encoder_struct(pTHX_ HV *opt, sv_with_hash *options,

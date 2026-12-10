@@ -5,6 +5,7 @@ package HTTP::Message::Signature;
 use v5.24;
 use Moo;
 
+use B qw( perlstring );
 use Carp qw( carp croak );
 use Crypt::Digest;
 use Crypt::PK::Ed25519;
@@ -12,7 +13,7 @@ use Crypt::PK::RSA;
 use Hash::Ordered;
 use HTTP::Message 6.41;
 use HTTP::Request;
-use HTTP::StructuredField v0.0.5;
+use HTTP::StructuredField v0.0.9;
 use LWP::UserAgent;
 use JSON          qw( decode_json ); # used by CryptX
 use List::Util    1.29 qw( any first max pairmap );
@@ -32,7 +33,7 @@ use experimental qw( lexical_subs signatures );
 
 use namespace::autoclean;
 
-our $VERSION = 'v0.2.0';
+our $VERSION = 'v0.2.1';
 
 
 
@@ -175,7 +176,9 @@ has public_keys_json => (
                         public_keys_json => $res->decoded_content,
                     );
 
-                    $check->verify( { check_digest => 1 } ) or croak "signatures-directory was not signed";
+                    if ( my $err = $check->check_signature( { check_digest => 1 } ) ) {
+                        croak "signatures-directory: ${err}";
+                    }
 
                 }
                 else {
@@ -300,14 +303,15 @@ sub check_signature( $self, $options = undef ) {
 
     my $keyid = $input->params->get("keyid") or croak "no keyid was found in the signature-input";
     my $kid   = unquote( $keyid->value );
+    my $kidps = perlstring($kid);
 
     my $key = $self->_get_key($kid)
-      or return "keyid '${kid}' was not found in the public keys";
+      or return "keyid ${kidps} was not found in the public keys";
 
     # TODO: add support for looking up keys from a cache based on agent URL and key id, and alg
 
     for my $field ( keys $meta->{key}->%* ) {
-        $key->{$field} eq $meta->{key}{$field} or croak "keyid ${kid} is incompatible with ${alg}";
+        $key->{$field} eq $meta->{key}{$field} or croak "keyid ${kidps} is incompatible with ${alg}";
     }
 
     my $class = $meta->{class};
@@ -335,7 +339,7 @@ sub check_signature( $self, $options = undef ) {
 
             my $alg = first { $digests->exists($_) } qw/ sha-512 sha-256 /;
 
-            my $d = Crypt::Digest->new( uc $alg =~ s/\-//g );
+            my $d = Crypt::Digest->new( uc( $alg =~ s/\-//gr ) );
             # Note: RFC 9530 the Content-Digest is of the encoded content
             $d->add( $self->message->content );
             unless ( $d->digest eq $digests->get($alg)->value ) {
@@ -412,11 +416,8 @@ sub _generate_signature_base( $self, $options ) {
 
     }
 
-    my $header = $self->headers->header("signature-input");
-    croak "unexpected signature-input" unless substr( $header, 0, length($label) + 1 ) eq "${label}=";
-    my $params = substr( $header, length($label) + 1 );
-    _process_header_field( '"@signature-params"' => $params );
-
+    my $header = $self->signature_input->get($label);
+    _process_header_field( '"@signature-params"' => $header->serialize );
     return join( "\n", @buffer );
 }
 
@@ -444,7 +445,10 @@ sub _get_derived_field( $self, $field, $options ) {
                 if ( my ($key) = $params->keys ) {
                     # Note: RFC 9421 Sec 2.2.8 says named parameters with multiple values must not be included
                     my @values = $message->uri->query_param($key);
-                    croak "multipe query-param values for '${key}'" if @values > 1;
+                    if ( @values > 1 ) {
+                        my $keyps = perlstring($key);
+                        croak "multipe query-param values for '${keyps}'";
+                    }
                     return $values[0];
                 }
         }
@@ -506,7 +510,7 @@ HTTP::Message::Signature - Verify HTTP Message Signatures (RFC 9421)
 
 =head1 VERSION
 
-version v0.2.0
+version v0.2.1
 
 =head1 SYNOPSIS
 
@@ -780,6 +784,12 @@ L</max_keys> is used to limit the number of keys in the decoded L</public_keys>.
 L</verify_public_keys> can be used to enable signature checks when downloading public keys.
 
 =back
+
+=head2 Server Configuration
+
+This code trusts that the request being validated is for the correct host.
+
+If your web server is misconfigured to accept requests for any host, then it can accept replayed signatures for a different host.
 
 =head1 SEE ALSO
 

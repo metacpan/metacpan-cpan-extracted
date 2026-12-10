@@ -12,7 +12,7 @@ WriteMakefile(
     MIN_PERL_VERSION   => '5.010',
     CONFIGURE_REQUIRES => { 'ExtUtils::MakeMaker' => '0' },
     TEST_REQUIRES      => { 'Test::More' => '0.88' },
-    PREREQ_PM          => { 'PDL' => '2.080', 'Carp' => '0' },
+    PREREQ_PM          => { 'PDL' => '2.093', 'Carp' => '0' },
     META_MERGE         => {
         'meta-spec' => { version => 2 },
         resources   => {

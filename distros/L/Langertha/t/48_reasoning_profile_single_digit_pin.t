@@ -20,6 +20,9 @@ use Test::ReasoningProfileSnapshot qw( snapshot @PIN_IDS );
 # attributes plus the kwargs emitted on all five reasoning wires for all seven
 # efforts ('CROAK' where Langertha::Reasoning refuses the combination, e.g. an
 # effort on Gemini 2.5). Only multi-digit ids (gpt-5.10, ...) may change.
+# Deliberate later edit (karr k384 review): the 'gemini-2.5' catch-all row lost
+# its off_value (only Flash / Flash-Lite are documented to switch off), so its
+# profile.* attributes moved; its wire output on every effort is unchanged.
 
 my $golden = JSON::MaybeXS->new->decode(
   path('t/data/reasoning_profile_single_digit_pin.json')->slurp_raw );

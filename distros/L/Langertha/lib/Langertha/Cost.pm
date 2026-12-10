@@ -1,6 +1,6 @@
 package Langertha::Cost;
 # ABSTRACT: Immutable value object for the monetary cost of a single LLM call
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 
 has input_usd       => ( is => 'ro', isa => 'Num', default => 0 );
@@ -49,7 +49,7 @@ Langertha::Cost - Immutable value object for the monetary cost of a single LLM c
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head2 input_usd
 

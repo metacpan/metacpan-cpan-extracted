@@ -417,6 +417,7 @@ struct ShmMapping {
     uint32_t refs;
     uint32_t fork_gen;
     uint8_t readonly;
+    uint8_t observe;       /* a PROT_READ view of a live map: never writes or recovers */
     uint8_t routing;
 };
 #ifndef SHM_API_H
@@ -461,7 +462,6 @@ typedef struct {
     uint64_t   sect_bytes;     /* string bytes hashed, stored, compared or copied out
                                   under this write lock */
     volatile int *sig_count;   /* the interpreter's PL_sig_pending */
-    int        sig_seen;       /*   as this write lock found it */
     uint64_t   reclaim_kept;   /* expired slot the last flush kept, table_gen << 32 | slot;
                                   UINT64_MAX if none */
     uint64_t   deadline_ns;   /* 0 for Perl's unbounded waits */
@@ -484,9 +484,11 @@ typedef struct ShmHandle_s {
 
 /* ---- Signals held across a long pass ----
  * Perl croaks from its C signal handler once 120 signals are pending, stranding
- * a held write lock.  A write blocks signals once one arrives (shm_sig_check),
- * or before a step over this many slots or SHM_SIG_HOLD_BYTES of strings; never
- * before taking the lock, or a waiter cannot be killed. */
+ * a held write lock, counting from the start of the XS call.  A write blocks
+ * signals once one is pending (shm_sig_check), checked as it takes the lock and
+ * then at least every few entries, or before a step over this many slots or
+ * SHM_SIG_HOLD_BYTES of strings; never before taking the lock, or a waiter cannot
+ * be killed. */
 #define SHM_SIG_HOLD_MIN 4096u
 #define SHM_SIG_HOLD_BYTES ((uint64_t)SHM_SIG_HOLD_MIN << 8)
 #define SHM_SIG_CHECK_SLOTS 255u    /* masks: a slot scan checks every 256th slot, */
@@ -508,7 +510,7 @@ static inline void shm_sig_hold(ShmHandle *h, uint32_t work) {
     if (work >= SHM_SIG_HOLD_MIN && !h->ctx.sig_held) shm_sig_block(h);
 }
 static inline __attribute__((always_inline)) void shm_sig_check(ShmHandle *h) {
-    if (__builtin_expect(*h->ctx.sig_count != h->ctx.sig_seen, 0) && !h->ctx.sig_held) shm_sig_block(h);
+    if (__builtin_expect(*h->ctx.sig_count != 0, 0) && !h->ctx.sig_held) shm_sig_block(h);
 }
 static inline void shm_sig_check_every(ShmHandle *h, uint32_t done, uint32_t mask) {
     if (!(done & mask)) shm_sig_check(h);
@@ -594,20 +596,27 @@ static inline void shm_rwlock_spin_pause(void) {
 #define SHM_RWLOCK_PID_MASK   0x7FFFFFFFU
 #define SHM_RWLOCK_WR(pid)    (SHM_RWLOCK_WRITER_BIT | ((uint32_t)(pid) & SHM_RWLOCK_PID_MASK))
 
-/* kill(pid,0) succeeds for an unreaped zombie.  An unreadable /proc says "not a
- * zombie", never force-recovering a possibly-live holder. */
-static inline int shm_pid_is_zombie(uint32_t pid) {
+static inline int shm_pid_reaped(uint32_t pid) {
+    return kill((pid_t)pid, 0) == -1 && errno == ESRCH;
+}
+
+/* kill(pid,0) succeeds for an unreaped zombie, and for one being reaped (state
+ * X).  An unreadable /proc says "not a zombie", never force-recovering a
+ * possibly-live holder, unless the pid was reaped since the caller's kill(0). */
+static __attribute__((noinline, cold)) int shm_pid_is_zombie(uint32_t pid) {
     char path[32], buf[1024];
     snprintf(path, sizeof(path), "/proc/%u/stat", (unsigned)pid);
     int fd = open(path, O_RDONLY | O_CLOEXEC);
-    if (fd < 0) return 0;
+    if (fd < 0) return shm_pid_reaped(pid);
     ssize_t n = read(fd, buf, sizeof(buf) - 1);
     close(fd);
-    if (n <= 0) return 0;
+    if (n <= 0) return shm_pid_reaped(pid);
     buf[n] = '\0';
     /* "pid (comm) state ... num_threads"; comm may contain ')' */
     char *p = strrchr(buf, ')');
-    if (!p || p[1] != ' ' || p[2] != 'Z') return 0;
+    if (!p || p[1] != ' ') return 0;
+    if (p[2] == 'X') return 1;
+    if (p[2] != 'Z') return 0;
     p += 2;
     for (int field = 3; field < 20; field++) {
         p = strchr(p, ' ');
@@ -783,9 +792,9 @@ static inline int shm_wrlock_claim_idle(ShmWrlockMap *entry, uint64_t *claimed) 
 }
 
 /* 1 if alive or unknown.  A recycled pid reads alive until that process exits. */
-static inline int shm_pid_alive(uint32_t pid) {
+static __attribute__((noinline, cold)) int shm_pid_alive(uint32_t pid) {
     if (pid == 0) return 0; /* kill(0,0) would ask about our process group */
-    if (kill((pid_t)pid, 0) == -1 && errno == ESRCH) return 0;
+    if (shm_pid_reaped(pid)) return 0;
     return !shm_pid_is_zombie(pid);
 }
 
@@ -803,8 +812,8 @@ static inline void shm_seqlock_write_begin(uint32_t *seq);
 static inline void shm_seqlock_write_end(uint32_t *seq);
 
 /* Force-recover a stale write lock left by a dead process: CAS to our own pid,
- * so a later recoverer can re-recover if we crash mid-repair. */
-static inline void shm_recover_stale_lock(ShmHandle *h, uint32_t observed_wlock) {
+ * so a later recoverer can re-recover if we crash mid-repair. 1 if this call repaired it. */
+static inline int shm_recover_stale_lock(ShmHandle *h, uint32_t observed_wlock) {
     ShmHeader *hdr = h->mapping->hdr;
     uint32_t mypid = SHM_RWLOCK_WR((uint32_t)getpid());
     ShmWrlockMap *ent = shm_wrlock_ent_of(h);
@@ -813,13 +822,13 @@ static inline void shm_recover_stale_lock(ShmHandle *h, uint32_t observed_wlock)
          * map's holds arbitrate instead. */
         uint64_t claimed;
         if (!shm_wrlock_claim_idle(ent, &claimed))
-            return;
+            return 0;
         /* A hold since the claim moves the generation even if the word looks
          * unchanged; the word is read first, so a hold that wrote it is seen. */
         if (__atomic_load_n(&hdr->wlock, __ATOMIC_SEQ_CST) != mypid ||
             __atomic_load_n(&ent->holds, __ATOMIC_SEQ_CST) != claimed) {
             shm_wrlock_unhold(ent);
-            return;
+            return 0;
         }
     } else {
         shm_wrlock_hold(ent);   /* the repair is a hold */
@@ -829,10 +838,10 @@ static inline void shm_recover_stale_lock(ShmHandle *h, uint32_t observed_wlock)
     if (!__atomic_compare_exchange_n(&hdr->wlock, &observed_wlock,
             mypid, 0, __ATOMIC_SEQ_CST, __ATOMIC_RELAXED)) {
         shm_wrlock_unhold(ent);
-        return;
+        return 0;
     }
     __atomic_store_n(&ent->owner_token, h->ctx.token, __ATOMIC_RELEASE);
-    h->ctx.sig_seen = *h->ctx.sig_count;
+    shm_sig_check(h);
     shm_sig_hold(h, hdr->table_cap);
     /* Even out the dead writer's seq first so readers proceed: the repair below
      * touches nothing lock-free readers read.  A resize does: finish it, seq odd. */
@@ -853,6 +862,7 @@ static inline void shm_recover_stale_lock(ShmHandle *h, uint32_t observed_wlock)
     if (__atomic_load_n(&hdr->rwait, __ATOMIC_RELAXED) > 0)
         syscall(SYS_futex, &hdr->wlock, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
     shm_sig_release(h);
+    return 1;
 }
 
 static const struct timespec shm_lock_timeout = { SHM_LOCK_TIMEOUT_SEC, 0 };
@@ -1028,7 +1038,7 @@ static inline int shm_rwlock_rdlock(ShmHandle *h) {
     if (!shm_prepare_reader_slot(h)) return 0;
     ShmHeader *hdr = h->mapping->hdr;
     for (int spin = 0; ; spin++) {
-        if (spin <= 1 && shm_wait_expired(h)) return 0;
+        if (spin == 1 && shm_wait_expired(h)) return 0;  /* after a first try, or a restart */
         uint32_t cur = __atomic_load_n(&hdr->wlock, __ATOMIC_ACQUIRE);
         if (cur == 0) {
             shm_rdepth_inc(h);
@@ -1115,7 +1125,7 @@ static inline int shm_rwlock_wrlock(ShmHandle *h) {
     ShmWrlockMap *ent = shm_wrlock_ent_of(h);
     /* Phase 1: exclude other writers. */
     for (int spin = 0; ; spin++) {
-        if (spin <= 1 && shm_wait_expired(h)) return 0;
+        if (spin == 1 && shm_wait_expired(h)) return 0;  /* after a first try, or a restart */
         uint32_t expected = 0;
         shm_wrlock_hold(ent);
         if (__atomic_compare_exchange_n(&hdr->wlock, &expected, mypid,
@@ -1181,9 +1191,9 @@ static inline int shm_rwlock_wrlock(ShmHandle *h) {
         if (__atomic_load_n(&hdr->slotless_rdepth, __ATOMIC_SEQ_CST) != 0)
             busy = 1;
         if (!busy) {
+            shm_sig_check(h);
             if (h->ctx.occ_sweep_in-- == 0) { h->ctx.occ_sweep_in = SHM_OCC_SWEEP_EVERY; shm_occ_sweep(h); }
             h->ctx.sect_bytes = 0;
-            h->ctx.sig_seen = *h->ctx.sig_count;
             return 1;
         }
         if (shm_wait_expired(h)) {
@@ -1233,7 +1243,7 @@ static inline int shm_write_allowed(ShmHandle *h, int exclusive) {
  * False if seq moved since s was sampled, so the writer was alive after all. */
 static inline int shm_seq_stuck(ShmHandle *h, uint32_t s) {
     if (__atomic_load_n(&h->mapping->hdr->seq, __ATOMIC_ACQUIRE) != s) return 0;
-    if (h->ctx.deadline_ns) h->ctx.error = EILSEQ;
+    if (h->ctx.deadline_ns) h->ctx.error = h->mapping->observe ? ESTALE : EILSEQ;
     return 1;
 }
 
@@ -1245,8 +1255,8 @@ static inline uint32_t shm_seqlock_read_begin(ShmHandle *h) {
         if (__builtin_expect((s & 1) == 0, 1)) return s;
         if (__builtin_expect(spin < budget, 1)) {
             shm_rwlock_spin_pause();
-            spin++;
-            continue;
+            /* A bounded lane checks liveness and its deadline while it spins. */
+            if (++spin % 1024 || !h->ctx.deadline_ns) continue;
         }
         /* Prolonged odd seq -- check for dead writer */
         uint32_t val = __atomic_load_n(&hdr->wlock, __ATOMIC_ACQUIRE);
@@ -1259,6 +1269,7 @@ static inline uint32_t shm_seqlock_read_begin(ShmHandle *h) {
                 || !shm_pid_alive(pid)) {
                 if (h->ctx.readonly) {
                     if (shm_seq_stuck(h, s)) return s;
+                    if (shm_wait_expired(h)) return s;
                     continue;
                 }
                 shm_recover_stale_lock(h, val);
@@ -1267,10 +1278,20 @@ static inline uint32_t shm_seqlock_read_begin(ShmHandle *h) {
             }
         } else if (h->ctx.readonly) {
             if (shm_seq_stuck(h, s)) return s;
+            if (shm_wait_expired(h)) return s;
             continue;
         }
         if (shm_wait_expired(h)) return s;
+        if (spin < budget) continue;
         struct timespec ts = {0, 1000000};
+        if (h->ctx.deadline_ns) {
+            uint64_t now = shm_monotonic_ns();
+            if (now >= h->ctx.deadline_ns) {
+                h->ctx.error = ETIMEDOUT;
+                return s;
+            }
+            if (h->ctx.deadline_ns - now < 1000000) ts.tv_nsec = (long)(h->ctx.deadline_ns - now);
+        }
         nanosleep(&ts, NULL);
         spin = 0;
         budget = 2000;
@@ -3761,15 +3782,15 @@ static inline int SHM_FN(put_ttl)(ShmHandle *h,
 /* -1: arena offset out of bounds (a torn record, or corruption). */
 static inline int SHM_FN(key_at)(const ShmHandle *h, const SHM_NODE_TYPE *n,
                                  const char *key_str, uint32_t key_len, uint64_t arena_cap) {
-    uint32_t kl_packed = n->key_len;
+    uint32_t kl_packed = __atomic_load_n(&n->key_len, __ATOMIC_RELAXED);
     uint32_t kl = SHM_STR_LEN(kl_packed);
     if (kl != key_len) return 0;
+    uint32_t koff = __atomic_load_n(&n->key_off, __ATOMIC_RELAXED);
     if (SHM_IS_INLINE(kl_packed)) {
         char ibuf[SHM_INLINE_MAX];
-        shm_inline_read(n->key_off, kl_packed, ibuf);
+        shm_inline_read(koff, kl_packed, ibuf);
         return memcmp(ibuf, key_str, kl) == 0;
     }
-    uint32_t koff = n->key_off;
     if (koff < SHM_ARENA_MIN_ALLOC || (uint64_t)koff + kl > arena_cap) return -1;
     return memcmp(h->mapping->arena + koff, key_str, kl) == 0;
 }
@@ -3863,6 +3884,7 @@ static int SHM_FN(get)(ShmHandle *h,
             if (!shm_rwlock_rdlock(h)) return 0;
             locked = 1;
         }
+        if (pass && h->ctx.readonly && shm_wait_expired(h)) return 0;
         uint32_t seq = shm_seqlock_read_begin(h);
         if (h->ctx.error) SHM_GET_RETURN(0);
 
@@ -3882,9 +3904,10 @@ static int SHM_FN(get)(ShmHandle *h,
 
         if (found) {
 #ifdef SHM_VAL_IS_STR
-            uint32_t local_vlen_packed = nodes[local_idx].val_len;
+            /* Atomic so a reload cannot slip past the bounds check below. */
+            uint32_t local_vlen_packed = __atomic_load_n(&nodes[local_idx].val_len, __ATOMIC_RELAXED);
             uint32_t local_vl = SHM_STR_LEN(local_vlen_packed);
-            uint32_t local_voff = nodes[local_idx].val_off;
+            uint32_t local_voff = __atomic_load_n(&nodes[local_idx].val_off, __ATOMIC_RELAXED);
             if (h->ctx.deadline_ns && local_vl > h->ctx.copy_limit) {
                 if (shm_seqlock_read_retry(&hdr->seq, seq)) continue;
                 *out_len = local_vl;
@@ -3915,6 +3938,7 @@ static int SHM_FN(get)(ShmHandle *h,
                         if (!shm_ensure_copy_buf(h, local_vl > 0 ? local_vl : 1)) SHM_GET_RETURN(0);
                         continue;
                     }
+                    /* Racy by design: the bytes are dropped unless the seq recheck passes. */
                     memcpy(h->ctx.copy_buf, h->mapping->arena + local_voff, local_vl);
                 }
             }
@@ -3976,6 +4000,7 @@ static int SHM_FN(exists)(ShmHandle *h,
             if (!shm_rwlock_rdlock(h)) return 0;
             locked = 1;
         }
+        if (pass && h->ctx.readonly && shm_wait_expired(h)) return 0;
         uint32_t seq = shm_seqlock_read_begin(h);
         if (h->ctx.error) {
             if (locked) shm_rwlock_rdunlock(h);
@@ -4097,7 +4122,7 @@ static int SHM_FN(add_impl)(ShmHandle *h,
     ShmHeader *hdr = h->mapping->hdr;
     SHM_NODE_TYPE *nodes = (SHM_NODE_TYPE *)h->mapping->nodes;
     uint8_t *states = h->mapping->states;
-    shm_rwlock_wrlock(h);
+    if (!shm_rwlock_wrlock(h) || !shm_write_allowed(h, 1)) return 0;
     uint32_t now = h->mapping->expires_at ? shm_now() : 0;
     shm_seqlock_write_begin(&hdr->seq);
 
@@ -4144,6 +4169,7 @@ static int SHM_FN(add_impl)(ShmHandle *h,
     }
 
     if ((insert_pos = SHM_FN(insert_slot)(h, pos, mask, insert_pos)) == UINT32_MAX) {
+        if (h->ctx.deadline_ns) h->ctx.error = ENOBUFS;
         shm_seqlock_write_end(&hdr->seq);
         shm_rwlock_wrunlock(h);
         return 0;
@@ -4157,6 +4183,7 @@ static int SHM_FN(add_impl)(ShmHandle *h,
     nodes[insert_pos].key = key;
 #else
     if (!SHM_FN(store_or_evict)(h, &nodes[insert_pos].key_off, &nodes[insert_pos].key_len, key_str, key_len, key_utf8, SHM_LRU_NONE)) {
+        if (h->ctx.deadline_ns) h->ctx.error = ENOBUFS;
         shm_seqlock_write_end(&hdr->seq);
         shm_rwlock_wrunlock(h);
         return 0;
@@ -4167,6 +4194,7 @@ static int SHM_FN(add_impl)(ShmHandle *h,
 #ifndef SHM_KEY_IS_INT
         shm_str_free(hdr, h->mapping->arena, nodes[insert_pos].key_off, nodes[insert_pos].key_len);
 #endif
+        if (h->ctx.deadline_ns) h->ctx.error = ENOBUFS;
         shm_seqlock_write_end(&hdr->seq);
         shm_rwlock_wrunlock(h);
         return 0;

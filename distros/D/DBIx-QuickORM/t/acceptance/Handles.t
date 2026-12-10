@@ -95,6 +95,78 @@ do_for_all_dbs {
         is($runs,            3, "without a query");
     };
 
+    subtest one_and_only => sub {
+        my @sql;
+        my $watch = on_execute { push @sql => $_[0] if $_[0] =~ m/\bpeople\b/ };
+        my $h     = $people->order_by('id');
+
+        is($h->one->{id}, 1, "one returns a row");
+        is($h->one->{id}, 1, "the same row again");
+        is(scalar(@sql),  1, "from one query");
+        like($sql[0], qr/LIMIT 1\b/, "capped at one row");
+
+        @sql = ();
+        is($h->first->{id}, 1, "first after one");
+        is(scalar(@sql),    1, "sends the whole query");
+        unlike($sql[0], qr/LIMIT/, "with no cap");
+        is($h->one->{id}, 1, "one after that");
+        is(scalar(@sql),  1, "reads the cached result set");
+
+        @sql = ();
+        my $all = $people->order_by('id');
+        $all->all;
+        is($all->one->{id}, 1, "one after all");
+        is(scalar(@sql),    1, "sends no query of its own");
+
+        @sql = ();
+        is($people->order_by('id')->offset(2)->one->{id}, 3, "one keeps the offset");
+        like($sql[0], qr/LIMIT 1 OFFSET 2\b/, "in the query");
+        is($people->order_by('id')->limit(3)->one->{id}, 1, "and caps a larger limit");
+        like($sql[1], qr/LIMIT 1\b/, "at one row");
+
+        @sql = ();
+        is($people->limit(0)->one,                undef, "With limit(0), one returns undef");
+        is($people->limit(0)->only,               undef, "and so does only");
+        is(scalar(@sql),                          0,     "without a query");
+        is($people->where({name => 'none'})->one, undef, "With no rows, one returns undef");
+
+        @sql = ();
+        my $two = $people->where({id => {'<=' => 2}});
+        like(dies { $two->only }, qr/only\(\) found more than one row/, "only croaks if there is more than one row");
+        like($sql[0],             qr/LIMIT 2\b/,                        "fetching at most two");
+        like(dies { $two->only }, qr/only\(\) found more than one row/, "and croaks again");
+        is(scalar(@sql), 1, "without another query");
+
+        @sql = ();
+        my $bob = $people->where({name => 'p2'});
+        is($bob->only->{id},                              2, "only returns the only row");
+        is($bob->only->{id},                              2, "again");
+        is(scalar(@sql),                                  1, "from one query");
+        is($bob->one->{id},                               2, "one keeps its own row");
+        is(scalar(@sql),                                  2, "so it sends its own query");
+        is($bob->only->{id},                              2, "and only still reads its own");
+        is(scalar(@sql),                                  2, "with no query");
+        is($people->order_by('id')->limit(1)->only->{id}, 1, "With limit(1), only returns the one row the limit leaves");
+        like($sql[2], qr/LIMIT 1\b/, "capped at one row");
+
+        @sql = ();
+        my $cached = $people->order_by('id');
+        $cached->all;
+        like(dies { $cached->only }, qr/only\(\) found more than one row/, "only croaks on a cached result set with more than one row");
+        is(scalar(@sql), 1, "without a query of its own");
+
+        @sql = ();
+        $bob->clear;
+        is($bob->only->{id}, 2, "after clear, only");
+        is($bob->one->{id},  2, "and one");
+        is(scalar(@sql),     2, "send their queries again");
+
+        @sql = ();
+        my $mod = $bob->order_by('id');
+        is($mod->one->{id}, 2, "A modifier's new handle");
+        is(scalar(@sql),    1, "sends its own query");
+    };
+
     subtest string_where => sub {
         my $ids = sub { [sort map { $_->{id} } $_[0]->all] };
         is($ids->($people->where('id > 3')->and({name => 'p4'})),                                    [4],       "A plain-string where is raw SQL under and");
@@ -275,6 +347,11 @@ do_for_all_dbs {
         ok($objects->is_canon(people => $canon), "that went through the row cache");
         is($objects->refresh_row(people => {id => 4}, db => 0, data => 1, canonical => 1), exact_ref($canon), "and with canonical => 1 are the cache's own hashes");
 
+        is($objects->handle('people')->data_only(canonical => 1)->where({id => 4})->one, exact_ref($canon), "one reads the same canonical hash");
+        my $one = $objects->handle('people')->data_only->where({id => 4})->one;
+        is($one, $canon, "and a copy of it with data_only");
+        ref_is_not($one, $canon, "not the hash itself");
+
         my $row = $objects->handle('people')->data_only->where({id => 4})->only;
         ref_is_not($row, $canon, "Without it they are copies");
         is($row, $canon, "holding the same fields");
@@ -292,7 +369,9 @@ do_for_all_dbs {
         $dbh->do("UPDATE people SET name = 'bared' WHERE id = 5");
 
         my $row = $users->bare->where({id => 5})->only;
-        is(ref($row),         'HASH',            "bare gives hashrefs, even where row objects are the default");
+        is(ref($row),                           'HASH', "bare gives hashrefs, even where row objects are the default");
+        is($users->bare->where({id => 5})->one, $row,   "one gives the same hashref data");
+        ok(!$objects->is_canon(people => $users->bare->where({id => 5})->one), "also not canonical");
         is([sort keys %$row], [qw/age id name/], "with the default fields");
         is($row->{name},      'bared',           "as fetched");
         ok(!$objects->is_canon(people => $row), "which are not canonical");

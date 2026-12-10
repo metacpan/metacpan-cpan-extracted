@@ -1,6 +1,6 @@
 package Langertha::Reasoning::BudgetPolicy;
 # ABSTRACT: Invented level<->token-budget interpolation, clamped to a Profile's enforced bounds
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Moose::Util::TypeConstraints;
 use Carp qw( croak );
@@ -236,7 +236,7 @@ Langertha::Reasoning::BudgetPolicy - Invented level<->token-budget interpolation
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -256,7 +256,7 @@ version 0.505
 
 =head1 DESCRIPTION
 
-Category (c) of karr k173's three-category reasoning taxonomy (ADR 0023): the
+Category (c) of the three-category reasoning taxonomy (ADR 0023): the
 B<invented> level-to-token-budget interpolation and its inbound inverse. B<No
 provider publishes an official reasoning-level to token-budget mapping> — OpenAI
 and Anthropic effort is adaptive and undocumented, and the only numeric
@@ -267,10 +267,10 @@ wire-truth>, and L</source> should say so honestly.
 Because the numbers are invented, they must never be able to emit a value the
 API rejects. Every numeric output of this class is B<clamped to the owning
 L<Langertha::Reasoning::Profile>'s category-(b) enforced bounds>
-(L<Langertha::Reasoning::Profile/budget_min> / L</budget_max>). This is the
+(L<Langertha::Reasoning::Profile/budget_min> / L<Langertha::Reasoning::Profile/budget_max>). This is the
 firewall rule: convention (c) may B<read> the profile's enforced bounds (b) but
 can never B<cross> them. Putting those bounds inside this convention layer — as
-the original karr k173 ticket proposed — would let an override silently violate a
+the original design proposed — would let an override silently violate a
 hard API bound; keeping them in the Profile and clamping against them here is the
 single most important correction of the design.
 
@@ -281,7 +281,7 @@ constructs it explicitly. Nothing in Langertha wires it in by default.
 =head2 profile
 
 The owning L<Langertha::Reasoning::Profile>. Its category-(b) bounds
-(L<Langertha::Reasoning::Profile/budget_min> / L</budget_max>) are the firewall
+(L<Langertha::Reasoning::Profile/budget_min> / L<Langertha::Reasoning::Profile/budget_max>) are the firewall
 every numeric output is clamped to. A C<range>-form policy needs both bounds
 present (there is nothing to interpolate across otherwise).
 
@@ -294,8 +294,7 @@ C<explicit> when L</points> is given, otherwise C<range>.
 =head2 curve
 
 For C<form =E<gt> 'range'>: C<linear> (even spacing) or C<log> (geometric
-spacing, finer at the low end). Ignored for C<explicit>. Default C<linear>; per
-karr k173 q3 the curve is convention, so C<log> is offered but not asserted as
+spacing, finer at the low end). Ignored for C<explicit>. Default C<linear>; the curve is convention, so C<log> is offered but not asserted as
 truth.
 
 =head2 points
@@ -354,7 +353,7 @@ ladder; a budget equal to the profile's C<off_value> maps to C<none>.
 
 Convenience constructor mirroring L<Langertha::Reasoning::Profile/for_model>:
 resolves the id to its profile and passes the remaining convention options
-(L</form>, L</curve>, L</points>, L</levels>, L</source>) through to L</new>.
+(L</form>, L</curve>, L</points>, L</levels>, L</source>) through to C<new>.
 
 =head1 SEE ALSO
 

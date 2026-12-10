@@ -2,16 +2,13 @@
 # ABSTRACT: Simple script to check the model list on an OpenAI compatible API
 # PODNAME: langertha_list_models
 
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 
 use strict;
 use warnings;
 use Langertha::Engine::OpenAI;
-use Carp qw( croak );
 use Time::HiRes qw( time );
-use Path::Tiny;
 use JSON::MaybeXS;
-use URI;
 
 binmode(STDOUT, ":utf8");
 binmode(STDERR, ":utf8");
@@ -51,7 +48,7 @@ langertha_list_models - Simple script to check the model list on an OpenAI compa
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

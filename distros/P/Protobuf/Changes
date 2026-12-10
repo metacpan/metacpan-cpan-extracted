@@ -1,5 +1,15 @@
 Revision history for Protobuf
 
+0.147  2026-12-09
+        - Add generated build/test outputs (bin/protoc-gen-perl-pb, t/data,
+          t/generated, upb) to Makefile.PL clean target so repeated builds
+          (including Debian dpkg-buildpackage) leave a clean source tree.
+
+0.146  2026-12-09
+        - Regenerate MANIFEST to include missing vendored upb v36.2 headers and
+          sources (including vendor/upb/message/unknown_fields.h) and prune
+          stale removed vendor entries so CPAN tarballs compile cleanly.
+
 0.145  2026-12-07
         - Switch license to the same terms as Perl itself (perl_5) and sync inline POD VERSION/LICENSE headers.
         - Rewrite README.md for accuracy and add Debian/Ubuntu/Rocky quick-start verification Dockerfiles.

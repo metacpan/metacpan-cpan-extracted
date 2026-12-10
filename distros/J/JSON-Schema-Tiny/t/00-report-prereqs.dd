@@ -55,7 +55,7 @@ do { my $x = {
                                    'Test2::V0' => '0',
                                    'Test2::Warnings' => '0',
                                    'Test::Deep' => '0',
-                                   'Test::JSON::Schema::Acceptance' => '1.026',
+                                   'Test::JSON::Schema::Acceptance' => '1.039',
                                    'perl' => '5.020'
                                  }
                  },

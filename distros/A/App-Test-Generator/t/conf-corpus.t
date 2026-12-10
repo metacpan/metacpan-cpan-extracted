@@ -1,7 +1,7 @@
 use strict;
 use warnings;
 
-use Test::More;
+use Test::Most;
 use IPC::System::Simple qw(system);
 use App::Test::Generator qw(generate);
 

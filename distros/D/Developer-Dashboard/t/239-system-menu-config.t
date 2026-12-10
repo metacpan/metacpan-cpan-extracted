@@ -104,7 +104,7 @@ SKIP: {
         { name => 'tests', icon => '❌', status => 'failed' },
         { name => 'hidden', icon => 'H', status => 'ok' },
     );
-    my $valid_config = { indicators => [ { name => 'build', indicator => { macos => 1 } } ] };
+    my $valid_config = { indicators => [ { name => 'build', indicator => { macos => 1, windows => 1 } } ] };
     rejected(
         config => 'not-a-config', indicators => \@states, platform => 'macos',
         pattern => qr/config must be a hash reference/, name => 'non-hash config is rejected',
@@ -138,13 +138,14 @@ SKIP: {
         platform   => 'macos',
     );
 
+    # Item 86 re-pin: on macOS the projection comes from the
+    # per-collector macmenu route alone, so this top-level-only
+    # configuration projects nothing there. The windows and ubuntu
+    # projections from the same array stand below, unchanged.
     is_deeply(
         $items,
-        [
-            { name => 'build', icon => '✅' },
-            { name => 'tests', icon => '❌' },
-        ],
-        'macOS menu projection contains only enabled configured indicators and current icons',
+        [],
+        'macOS menu projection takes nothing from the top-level indicators array',
     );
 
     is_deeply(
@@ -201,8 +202,8 @@ SKIP: {
             indicators => \@states,
             platform   => 'macos',
         ),
-        [ { name => 'build', icon => '✅' } ],
-        'JSON true boolean enables a macOS item',
+        [],
+        'a top-level JSON true boolean no longer enables a macOS item',
     );
 
     is_deeply(
@@ -233,7 +234,7 @@ SKIP: {
         Developer::Dashboard::SystemMenu->items_for_platform(
             config     => { indicators => 'not-an-array' },
             indicators => \@states,
-            platform   => 'macos',
+            platform   => 'windows',
         );
         1;
     };
@@ -255,7 +256,7 @@ SKIP: {
         Developer::Dashboard::SystemMenu->items_for_platform(
             config     => $merged,
             indicators => [ 'not-a-state' ],
-            platform   => 'macos',
+            platform   => 'windows',
         );
         1;
     };
@@ -271,7 +272,7 @@ SKIP: {
                 ],
             },
             indicators => \@states,
-            platform   => 'macos',
+            platform   => 'windows',
         );
         1;
     };
@@ -282,18 +283,18 @@ SKIP: {
         Developer::Dashboard::SystemMenu->items_for_platform(
             config => {
                 indicators => [
-                    { name => 'build', indicator => { macos => 'yes' } },
+                    { name => 'build', indicator => { windows => 'yes' } },
                 ],
             },
             indicators => \@states,
-            platform   => 'macos',
+            platform   => 'windows',
         );
         1;
     };
     ok( !$bad_platform_flag, 'non-boolean platform selector is refused' );
 
     rejected(
-        config => { indicators => ['not-an-entry'] }, indicators => \@states, platform => 'macos',
+        config => { indicators => ['not-an-entry'] }, indicators => \@states, platform => 'windows',
         pattern => qr/configuration entries must be hash references/, name => 'non-hash config entry is rejected',
     );
     for my $bad_name (
@@ -304,37 +305,37 @@ SKIP: {
         my ( $entry, $label ) = @{$bad_name};
         $entry->{indicator} = { macos => 1 };
         rejected(
-            config => { indicators => [$entry] }, indicators => \@states, platform => 'macos',
+            config => { indicators => [$entry] }, indicators => \@states, platform => 'windows',
             pattern => qr/configuration name must be a non-empty string/, name => "$label is rejected",
         );
     }
     rejected(
         config => { indicators => [ { name => 'build', indicator => [] } ] },
-        indicators => \@states, platform => 'macos',
+        indicators => \@states, platform => 'windows',
         pattern => qr/settings must be a hash reference/, name => 'non-hash platform settings are rejected',
     );
     rejected(
-        config => { indicators => [ { name => 'build', indicator => { macos => [] } } ] },
-        indicators => \@states, platform => 'macos',
-        pattern => qr/macos selector must be boolean/, name => 'reference platform selector is rejected',
+        config => { indicators => [ { name => 'build', indicator => { windows => [] } } ] },
+        indicators => \@states, platform => 'windows',
+        pattern => qr/windows selector must be boolean/, name => 'reference platform selector is rejected',
     );
     is_deeply(
         Developer::Dashboard::SystemMenu->items_for_platform(
-            config => { indicators => [ { name => 'build', indicator => { macos => undef } } ] },
-            indicators => \@states, platform => 'macos',
+            config => { indicators => [ { name => 'build', indicator => { windows => undef } } ] },
+            indicators => \@states, platform => 'windows',
         ),
         [], 'undefined selector follows the disabled path',
     );
     is_deeply(
         Developer::Dashboard::SystemMenu->items_for_platform(
-            config => { indicators => [ { name => 'build', indicator => { macos => '0' } } ] },
-            indicators => \@states, platform => 'macos',
+            config => { indicators => [ { name => 'build', indicator => { windows => '0' } } ] },
+            indicators => \@states, platform => 'windows',
         ),
         [], 'string zero is accepted as a false selector',
     );
 
     rejected(
-        config => $valid_config, indicators => ['not-a-state'], platform => 'macos',
+        config => $valid_config, indicators => ['not-a-state'], platform => 'windows',
         pattern => qr/state entries must be hash references/, name => 'non-hash state entry is rejected',
     );
     for my $bad_state (
@@ -344,16 +345,16 @@ SKIP: {
     ) {
         my ( $state, $label ) = @{$bad_state};
         rejected(
-            config => $valid_config, indicators => [$state], platform => 'macos',
+            config => $valid_config, indicators => [$state], platform => 'windows',
             pattern => qr/state name must be a non-empty string/, name => "$label is rejected",
         );
     }
     rejected(
-        config => $valid_config, indicators => [ { name => 'build' } ], platform => 'macos',
+        config => $valid_config, indicators => [ { name => 'build' } ], platform => 'windows',
         pattern => qr/state icon must be a defined scalar/, name => 'undefined state icon is rejected',
     );
     rejected(
-        config => $valid_config, indicators => [ { name => 'build', icon => [] } ], platform => 'macos',
+        config => $valid_config, indicators => [ { name => 'build', icon => [] } ], platform => 'windows',
         pattern => qr/state icon must be a defined scalar/, name => 'reference state icon is rejected',
     );
 }

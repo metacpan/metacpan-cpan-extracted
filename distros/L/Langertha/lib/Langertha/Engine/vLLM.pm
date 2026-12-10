@@ -1,8 +1,7 @@
 package Langertha::Engine::vLLM;
 # ABSTRACT: vLLM inference server
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
-use Carp qw( croak );
 
 extends 'Langertha::Engine::OpenAIBase';
 
@@ -75,7 +74,7 @@ Langertha::Engine::vLLM - vLLM inference server
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -237,7 +236,7 @@ serialize independently.
 
 Composes L<Langertha::Role::Runtime::MetricsPoll>. vLLM serves Prometheus
 text-format metrics at C<GET <url-stripped-of-/v1>/metrics>; pass a prefix
-to L</poll_metrics_f> (e.g. C<'vllm:'> for the engine's own gauges) or
+to L<Langertha::Role::Runtime::MetricsPoll/poll_metrics_f> (e.g. C<'vllm:'> for the engine's own gauges) or
 filter downstream via L<Langertha::Runtime::Metrics/filter_prefix>.
 
 =head1 SUB-ENGINE: VLLMHook

@@ -16,6 +16,7 @@ lib/Mail/TLSRPT/App/Command/prometheus.pm
 lib/Mail/TLSRPT/Failure.pm
 lib/Mail/TLSRPT/Policy.pm
 lib/Mail/TLSRPT/Pragmas.pm
+lib/Mail/TLSRPT/Record.pm
 lib/Mail/TLSRPT/Report.pm
 t/00-load.t
 t/01-failure-no-sub.t
@@ -31,6 +32,10 @@ t/05-utf8.t
 t/06-size.t
 t/07-optional.t
 t/08-errors.t
+t/09-as-json.t
+t/10-json-gz.t
+t/11-record.t
+t/12-email.t
 t/author-pod-syntax.t
 t/data/email.eml
 t/data/expected.json

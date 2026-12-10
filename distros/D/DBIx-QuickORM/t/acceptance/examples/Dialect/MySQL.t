@@ -68,6 +68,17 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
         is($max, 65535, "the bind limit");
     }
 
+    # byte_limit, with the facts a connection to a server with a 64 MB packet gives
+    {
+        my $dialect = DBIx::QuickORM::Dialect::MySQL->new(DBIx::QuickORM::Dialect::MySQL->_facts('8.4.0', 64 * 1024 * 1024));
+
+        my $bytes = $dialect->byte_limit;                     # 33554432 with a 64 MB packet
+        my $none  = $mysql->byte_limit;                       # undef
+
+        is($bytes, 33554432, "half the packet");
+        is($none,  undef,    "none without a connection");
+    }
+
     # datetime_format
     {
         my ($parser, $formatter, $instants) = $mysql->datetime_format;    # $instants is {timestamp => 1}

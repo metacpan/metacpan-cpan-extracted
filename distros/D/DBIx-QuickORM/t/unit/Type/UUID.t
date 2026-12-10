@@ -35,8 +35,10 @@ subtest convert => sub {
     is($T->inflate($BIN, \%BINARY),      $UUID, "which inflate to the lowercase string");
     is($T->deflate(uc($UUID), \%BINARY), $BIN,  "Upper case deflates too");
 
-    is($T->deflate($UUID, \%TEXT), $UUID, "A text field stores the string as given");
-    is($T->inflate($UUID, \%TEXT), $UUID, "and reads it as stored");
+    is($T->deflate($UUID, \%TEXT),    $UUID, "A text field stores the string");
+    is($T->deflate(uc $UUID, \%TEXT), $UUID, "in lower case");
+    is($T->text_form(uc $UUID),       $UUID, "through text_form()");
+    is($T->inflate($UUID, \%TEXT),    $UUID, "and reads it as stored");
     ok($T->inflate_is_identity(\%TEXT),    "so inflate is the identity for a text field");
     ok(!$T->inflate_is_identity(\%BINARY), "but not for a binary one");
 
@@ -63,7 +65,7 @@ subtest missing_keys => sub {
         ok(!$T->matches(owner_uuid => {}), "A record with no affinity is not claimed by name");
         is($T->inflate($UUID, {}), $UUID, "inflate returns the value as stored");
         ok($T->inflate_is_identity({}), "which is the identity");
-        is($T->deflate($UUID, {}), $UUID, "deflate sends it as given");
+        is($T->deflate($UUID, {}), $UUID, "deflate sends it in lower case");
     };
     is($warnings, [], "A field record missing its keys gives no warnings");
 
@@ -110,6 +112,34 @@ subtest through_the_orm => sub {
     my $hex  = $UUID =~ s/-//gr;
     is($orm->find(texts => $hex),             undef, "A key given as 32 hex digits does not find the held row");
     is($orm->find(texts => $hex, cache => 0), undef, "just as the database does not");
+};
+
+# Test origin: AI
+subtest text_form => sub {
+
+    package My::Test::UpperUUID {
+        use parent -norequire, 'DBIx::QuickORM::Type::UUID';
+        sub text_form { uc $_[1] }
+    }
+    my $U = 'My::Test::UpperUUID';
+    is($U->deflate($UUID, \%TEXT),   uc($UUID), "A subclass's text_form() decides the text");
+    is($U->deflate($UUID, \%BINARY), $BIN,      "but not the bytes");
+    is($U->canonical_key_value(uc $UUID), $UUID, "Keys stay lower case");
+    ok($U->validate_raw(uc $UUID, field => \%TEXT), "validate_raw() wants the subclass's form");
+    ok(!$U->validate_raw($UUID,   field => \%TEXT), "and refuses lower case");
+};
+
+# Test origin: AI
+subtest validate_raw => sub {
+    ok($T->validate_raw($BIN,      field => \%BINARY),                            "16 bytes fit a binary field");
+    ok(!$T->validate_raw($UUID,    field => \%BINARY),                            "text does not");
+    ok($T->validate_raw($UUID,     field => \%TEXT),                              "Lower-case text fits a text field");
+    ok(!$T->validate_raw(uc $UUID, field => \%TEXT),                              "upper case does not");
+    ok(!$T->validate_raw($BIN,     field => \%TEXT),                              "nor do bytes");
+    ok(!$T->validate_raw('abc',    field => \%TEXT),                              "nor other text");
+    ok(!$T->validate_raw([],       field => \%TEXT),                              "nor a reference");
+    ok($T->validate_raw(uc $UUID,  field => {%TEXT, format => sub { uc $_[0] }}), "A format hint decides the form");
+    ok(!$T->validate_raw($UUID,    field => {%TEXT, format => sub { uc $_[0] }}), "after text_form()");
 };
 
 subtest db_type_for => sub {

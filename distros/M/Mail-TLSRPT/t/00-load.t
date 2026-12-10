@@ -12,6 +12,7 @@ my @Modules = qw{
     Mail::TLSRPT::Policy
     Mail::TLSRPT::Failure
     Mail::TLSRPT::Report
+    Mail::TLSRPT::Record
 };
 
     plan tests => scalar @Modules;

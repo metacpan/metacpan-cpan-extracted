@@ -6,7 +6,7 @@ Protobuf::Message - Base class for Protocol Buffer messages
 
 =head1 VERSION
 
-version 0.145
+version 0.147
 
 =head1 SYNOPSIS
 
@@ -245,7 +245,7 @@ require Protobuf;
 use warnings;
 use Carp qw(croak);
 
-our $VERSION = '0.145';
+our $VERSION = '0.147';
 
 use Protobuf::Internal::Repeated;
 use Protobuf::Internal::Map;

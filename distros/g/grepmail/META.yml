@@ -21,17 +21,18 @@ no_index:
 provides:
   grepmail:
     file: grepmail
-    version: '5.3300'
+    version: '5.3500'
 recommends:
   Date::Manip: '6.97'
   Digest::MD5: '0'
 requires:
   Date::Parse: '0'
+  HTML::Parser: '3.84'
   Mail::Mbox::MessageParser: '1.5300'
   Time::Local: '1.2300'
   perl: '5.008001'
 resources:
   bugtracker: https://github.com/coppit/grepmail/issues
   repository: https://github.com/coppit/grepmail.git
-version: '5.3300'
+version: '5.3500'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

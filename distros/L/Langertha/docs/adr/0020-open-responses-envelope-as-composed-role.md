@@ -60,7 +60,7 @@ into one overridable method. Divergence is by-hook, never by `ref($self)` test:
 
 | Hook | OpenAI-Responses default | Perplexity Agent override |
 |---|---|---|
-| `_responses_model_kwargs` | `model => chat_model` | `preset => …` (the four sonar ids map to fast/low/medium/high) or `model` pass-through |
+| `_responses_model_kwargs` | `model => chat_model` | `effort => …` (formerly `preset`, k394; the four sonar ids map to fast/low/medium/high) or `model` pass-through |
 | `_responses_format_kwargs` | `text => { format => … }` (flat json_schema) | top-level `response_format => …` (Chat-Completions shape) |
 | `_responses_dispatch` | OpenAPI operation `createResponse` → `/v1/responses` | direct `POST …/v1/agent` (`generate_http_request`) |
 | `_normalize_input_item` | pass `{ role, content }` through | stamp `{ type => 'message', … }` (typed items) |
@@ -317,3 +317,17 @@ function_call_echo_notools,function_call_stream,search_function_call,mixed_echo}
 `.request.json` holds the body Langertha built, with no key or auth header.
 `t/68_perplexity_function_tools.t` replays them, checking the exact request bodies, the reply
 reading, `chat_with_tools_f` end to end, and the stream.
+
+## Update (k394 — the preset goes out as `effort`, not `preset`)
+
+Perplexity renamed the Agent API request field that selects a preset from `preset` to `effort`
+(changelog October 2026, `agent-post` reference). `preset` remains only as a deprecated alias.
+The value is `name`, `name@latest` or `name@<version>`. Perplexity's
+`_responses_model_kwargs` now emits `effort => …`. The sonar-id → preset mapping is unchanged
+(re-mapping it is k420). The hook and its place in the envelope are unchanged too. The field is
+not related to `reasoning.effort`, which `Reasoning->to_responses` still serializes. This is
+documentation-derived: no live call has been made with `effort`. The k232 captures keep `preset`
+verbatim, because that is the body Perplexity accepted on 2026-09-29.
+`t/68_perplexity_function_tools.t` maps `preset` to `effort` when it compares a built body with
+a capture. Response parsing never read a `preset` field, so replies that carry both fields read
+unchanged.

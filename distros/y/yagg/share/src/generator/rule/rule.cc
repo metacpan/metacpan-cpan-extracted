@@ -8,6 +8,7 @@ string::size_type Rule::s_output_position = 0;
 bool Rule::s_output_reusing = false;
 bool Rule::s_output_rendering = false;
 string::size_type Rule::s_output_first_write = 0;
+unsigned int Rule::s_requested_length = 0;
 
 // ---------------------------------------------------------------------------
 

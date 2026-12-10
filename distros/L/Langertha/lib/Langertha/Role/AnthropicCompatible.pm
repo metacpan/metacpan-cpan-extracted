@@ -1,9 +1,10 @@
 package Langertha::Role::AnthropicCompatible;
 # ABSTRACT: Role for Anthropic-compatible API format
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
-use Carp qw( croak carp );
+use Carp qw( croak );
 use JSON::MaybeXS;
+use URI ();
 use Langertha::ToolChoice;
 use Langertha::Tool;
 use Langertha::Response;
@@ -79,7 +80,8 @@ sub chat_request {
     # Messages API has no native free-form JSON form, so it routes through the
     # synthesized-tool path (open, non-strict input_schema) exactly like the
     # legacy /anthropic shims -- forced where the model allows it, degraded to
-    # tool_choice `auto` where forced tool use 400s (fable-5-1 / mythos-5-1).
+    # tool_choice `auto` where forced tool use 400s (the models whose
+    # model_capability_corrections clear tool_choice_named).
     if ( $self->_rf_is_native_schema($rf) ) {
       $output_config_format = $self->_response_format_to_output_config($rf);
     }
@@ -301,7 +303,8 @@ sub _translate_response_format {
 # caller's, or the open-object stand-in for a bare json_object -- passes here
 # where the native output_config.format validator would 400. The tool is forced
 # where the model allows forced tool use and degraded to `auto` where it does not
-# (claude-fable-5-1 / claude-mythos-5-1 clear tool_choice_named, k133 point 2);
+# (the models whose engine model_capability_corrections clear
+# tool_choice_named, k133 point 2, k393);
 # under `auto` chat_response lifts the tool_use only if the model emits it, so
 # free-form json_object has no guaranteed path on those models (k182).
 sub _response_format_via_tool {
@@ -347,10 +350,13 @@ sub _response_format_via_tool {
 sub _normalize_tool_params {
   my ( $self, $extra, $controls ) = @_;
 
-  if ( exists $extra->{tool_choice} && defined $extra->{tool_choice} ) {
-    if ( my $tc = Langertha::ToolChoice->from_hash( $extra->{tool_choice} ) ) {
-      $extra->{tool_choice} = $tc->to( $self->tool_wire_format );
-    }
+  # The claimed capability decides emission, as on the other envelopes
+  # (Role::Chat::_gate_tool_choice, ADR 0002 k239 Update): a forced choice the
+  # model rejects (its model_capability_corrections clear tool_choice_named /
+  # tool_choice_any, k393) drops with a
+  # carp; an unreadable value still passes through untouched.
+  if ( my $tc = $self->_gate_tool_choice($extra) ) {
+    $extra->{tool_choice} = $tc->to( $self->tool_wire_format );
   }
 
   return unless exists $extra->{tools};
@@ -681,7 +687,6 @@ sub list_models_request {
 
   # Add pagination params if provided
   if (%params) {
-    require URI;
     my $uri = URI->new($url);
     $uri->query_form(%params);
     $url = $uri->as_string;
@@ -793,7 +798,7 @@ Langertha::Role::AnthropicCompatible - Role for Anthropic-compatible API format
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -924,8 +929,10 @@ usable structure is present. Used by the legacy C</anthropic> shim engines and,
 for a bare C<json_object>, by first-party L<Langertha::Engine::Anthropic> (which
 routes a C<json_schema> natively via C<output_config.format> instead). The
 synthesized tool is forced via a named C<tool_choice> where the model supports
-forced tool use, and degraded to C<tool_choice> C<auto> where it does not
-(C<claude-fable-5-1> / C<claude-mythos-5-1>).
+forced tool use, and degraded to C<tool_choice> C<auto> where it does not (the
+models whose C<model_capability_corrections> clear C<tool_choice_named>; see the
+engine's POD). First-party C<chat_f> routes a forced named tool on such a model
+through native structured output (C<output_config.format>) instead.
 
 =head2 _normalize_tool_params
 

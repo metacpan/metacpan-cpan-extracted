@@ -1,6 +1,6 @@
 package Langertha::Role::ResponseSize;
 # ABSTRACT: Role for an engine where you can specify the response size (in tokens)
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
 
 has response_size => (
@@ -56,7 +56,7 @@ Langertha::Role::ResponseSize - Role for an engine where you can specify the res
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head2 response_size
 

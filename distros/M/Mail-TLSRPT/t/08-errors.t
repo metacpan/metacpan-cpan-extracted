@@ -85,6 +85,17 @@ dies_with( sub($d) { $d->{policies}->[0]->{policy}->{'mx-host'} = [ {} ] },
   qr/^policies\[0\]: policy\.mx-host: not a list of strings/, 'mx-host list of non strings' );
 dies_with( sub($d) { $d->{policies}->[0]->{'failure-details'}->[0]->{'sending-mta-ip'} = 'not-an-ip' },
   qr/^policies\[0\]: failure-details\[0\]: Value "not-an-ip" did not pass/, 'bad ip says what' );
+foreach my $not_an_address ( '192.0.2.0/24', '192.0.2.1 - 192.0.2.9', '192.0.2.1 + 1' ) {
+  dies_with( sub($d) { $d->{policies}->[0]->{'failure-details'}->[0]->{'sending-mta-ip'} = $not_an_address },
+    qr/^policies\[0\]: failure-details\[0\]: Value "\Q$not_an_address\E" did not pass/, "$not_an_address is not an ip" );
+}
+{
+  # Net::IP takes minutes over this
+  my $started = time;
+  dies_with( sub($d) { $d->{policies}->[0]->{'failure-details'}->[0]->{'sending-mta-ip'} = '192.0.2.1 + ' . ( '9' x 100_000 ) },
+    qr/^policies\[0\]: failure-details\[0\]: Value "192\.0\.2\.1 \+ 9+" did not pass/, 'an address plus a long number is not an ip' );
+  cmp_ok( time - $started, '<', 2, 'and is refused at once' );
+}
 throws_ok( sub { Mail::TLSRPT::Report->new_from_data([]) },
   qr/^Report is not an object/, 'report not an object' );
 

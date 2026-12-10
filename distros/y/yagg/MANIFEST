@@ -10,6 +10,8 @@ share/src/generator/allocations/allocations_cache.cc
 share/src/generator/allocations/allocations_cache.h
 share/src/generator/checkpoint/checkpoint.cc
 share/src/generator/checkpoint/checkpoint.h
+share/src/generator/forest/forest.cc
+share/src/generator/forest/forest.h
 share/src/generator/rule/nonterminal_rule.cc
 share/src/generator/rule/nonterminal_rule.h
 share/src/generator/rule/rule.cc
@@ -74,11 +76,15 @@ etc/terminal_parser_grammar.yp
 t/Test/Utils.pm
 
 # Tests
+t/caching.t
 t/compile.t
 t/generate.t
 t/run.t
 
 # Test input files
+t/grammars/cached_reset.yg
+t/grammars/cached_value.yg
+t/grammars/caching.yg
 t/grammars/empty_action.yg
 t/grammars/equivalence_reset.lg
 t/grammars/equivalence_reset.yg
@@ -92,6 +98,8 @@ t/grammars/skipped_unaction.yg
 
 
 # Test output files
+t/results/cached_reset
+t/results/cached_value
 t/results/empty_action
 t/results/equivalence_reset
 t/results/infinite_loop

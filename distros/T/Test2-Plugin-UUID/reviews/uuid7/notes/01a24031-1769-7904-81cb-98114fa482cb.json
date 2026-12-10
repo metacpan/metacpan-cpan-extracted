@@ -1,0 +1,18 @@
+{
+   "anchors" : [
+      {
+         "blob" : "8975e1dd059691b3090da41118da9f3f8cc3408c",
+         "lines" : [
+            [
+               32,
+               41
+            ]
+         ],
+         "path" : "dist.ini"
+      }
+   ],
+   "detail" : "These files are regenerated at release by CopyFilesFromBuild, but the owner asked (2026-12-04) that they match dist.ini now, so a git checkout installs correctly. The README still shows the old docs until the next release regenerates it.",
+   "kind" : "note",
+   "sentence" : "The committed cpanfile and Makefile.PL now match dist.ini: UUID::Tiny is only recommended, and UUID is the first recommended backend.",
+   "time" : 1796373288
+}

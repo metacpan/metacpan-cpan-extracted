@@ -201,7 +201,7 @@ abc2svg.ft_re = new RegExp('\
 	"i")
 
 // lyric prefix
-abc2svg.lypre = /^\d.+\.|^[\d-]+\.?|^\w+:|^\(|^\)/;
+abc2svg.lypre = /^\d |^.*\. |^\w:|^[()]/;
 
 // simplify a rational number n/d
 abc2svg.rat = function(n, d) {
@@ -426,7 +426,7 @@ function js_inject(js) {
 }
 // abc2svg - deco.js - decorations
 //
-// Copyright (C) 2014-2025 Jean-Francois Moine
+// Copyright (C) 2014-2026 Jean-Francois Moine
 //
 // This file is part of abc2svg-core.
 //
@@ -508,9 +508,9 @@ var decos = {
 //	"5": "3 fng 5,5 3 3 5",
 	plus: "3 dplus 8,2 2 4",
 	"+": "3 dplus 8,2 2 4",
-	">": "5 accent 3.5,3.5 4 4",
-	accent: "5 accent 3.5,3.5 4 4",
-	emphasis: "5 accent 3.5,3.5 4 4",
+	">": "3 accent 3.5,3.5 4 4",
+	accent: "3 accent 3.5,3.5 4 4",
+	emphasis: "3 accent 3.5,3.5 4 4",
 	marcato: "3 marcato 9 5 5",
 	"^": "3 marcato 9 5 5",
 	mordent: "3 lmrd 6,5 4 6",
@@ -541,9 +541,9 @@ var decos = {
 	"D.S.alcoda": "5 dacs 16 32 32 D.S. al Coda",
 	"D.C.alfine": "5 dacs 16 32 32 D.C. al Fine",
 	"D.S.alfine": "5 dacs 16 32 32 D.S. al Fine",
-	fermata: "5 hld 12 7.5 7.5",
+	fermata: "3 hld 12 7.5 7.5",
 	fine: "5 dacs 16 12 12 Fine",
-	invertedfermata: "7 hld 12 8 8",
+	invertedfermata: "4 hld 12 8 8",
 	segno: "5 sgno 22,2 5 5",
 	f: "6 f 12,5 3 4",
 	ff: "6 ff 12,5 8 5",
@@ -557,10 +557,10 @@ var decos = {
 	pppp: "6 pppp 12,5 14 17",
 	pralltriller: "3 umrd 6,5 4 6",
 	sfz: "6 sfz 12,5 9 9",
-	ped: "6 ped 9 6 10",
-	"ped-up": "6 pedoff 9 4 4",
-	"ped(": "7 lped 14 1 1",
-	"ped)": "7 lped 14 1 1",
+	ped: "6 ped 10 4 10",
+	"ped-up": "6 pedoff 10 4 4",
+	"ped(": "6 lped 12,2 1 1",
+	"ped)": "6 lped 12,2 0 2",
 	"crescendo(": "6 cresc 15,2 0 0",
 	"crescendo)": "6 cresc 15,2 0 0",
 	"<(": "6 cresc 15,2 0 0",
@@ -575,6 +575,7 @@ var decos = {
 	"~)": "8 glisq 0 0 0",
 // internal
 //	color: "10 0 0 0 0",
+//	color: "11 0 0 0 0",
 	invisible: "32 0 0 0 0",
 	beamon: "33 0 0 0 0",
 	trem1: "34 0 0 0 0",
@@ -597,9 +598,9 @@ var decos = {
 	sacc3: "3 sacc3 6,5 4 4",
 	sacc1: "3 sacc1 6,4 4 4",
 	courtesy: "43 0 0 0 0",
-	"cacc-1": "3 cacc-1 0 0 0",
-	cacc3: "3 cacc3 0 0 0",
-	cacc1: "3 cacc1 0 0 0",
+	"cacc-1": "3 cacc-1 0 16 0",
+	cacc3: "3 cacc3 0 16 0",
+	cacc1: "3 cacc1 0 16 0",
 	"tie(": "44 0 0 0 0",
 	"tie)": "44 0 0 0 0",
 	fg: "45 0 0 0 0"},
@@ -611,13 +612,13 @@ var decos = {
 		d_arp		// 2 - arpeggio
 	],
 	f_note = [
-		null, null, null, null,
+		null, null, null,
+		d_upstaff,	// 3 - tied to note
 		d_upstaff	// 4 (below the staff)
 	],
 	f_staff = [
 		null, null, null,
-		d_upstaff,	// 3 - tied to note
-		null,
+		null, null,
 		d_upstaff,	// 5 (above the staff)
 		d_upstaff,	// 6 - tied to staff (dynamic marks)
 		d_upstaff	// 7 (below the staff)
@@ -789,6 +790,13 @@ function d_near(de) {
 		y -= dd.h
 		s.ymn = y - dd.hd
 	}
+
+	// shift the dot
+	if (dd.glyph == "stc" && !s.a_dd[1]		// if alone on the note,
+	 && !(s.beam_st && s.beam_end)			// on a beam
+	 && ((up && s.stem >= 0) || (!up && s.stem < 0))) // and in the same direction
+		de.x += up ? 3.5 : -3.5
+
 	de.x -= dd.wl
 	de.y = y
 	if (s.type == C.NOTE)
@@ -873,6 +881,8 @@ function d_trill(de) {
 	// in the cases "T!trill(!" and "!pp!!<(!"
 	// (side effect on x)
 	function sh_st() {
+		if (dd.name == "ped)")
+			return
 	    var	de3,
 		de2 = de.start,			// start of the decoration
 		s = de2.s,
@@ -905,7 +915,7 @@ function d_trill(de) {
 	    var	de3,
 		i = de.ix			// index of the current decoration
 
-		while (--i > 0) {
+		while (--i >= 0) {
 			de3 = a_de[i]
 			if (!de3 || de3.s != s2)
 				break
@@ -924,11 +934,15 @@ function d_trill(de) {
 				break
 			}
 		}
+		if (dd.name == 'ped)')		// if pedal up
+			w -= 15
 	} //sh_en()
 
 	// d_trill()
+//--fixme:conflict with sh_st?
+//-- what if no 'x' change?
 	if (de2) {			// same height
-		x = de2.s.x + de.dd.wl + 2
+//		x = de2.s.x + de.dd.wl + 2
 		de2.val -= de2.dd.wr
 		if (de2.val < 8)
 			de2.val = 8
@@ -1035,6 +1049,9 @@ function d_upstaff(de) {
 		de.x = x
 		de.y = y
 		return
+	case "pedoff":
+		de.x = x -= 16
+		break
 	}
 
 	if (s.nhd)
@@ -1132,7 +1149,7 @@ function deco_def(nm, nmd) {
 		error(1, null, "%%deco: bad C function value '$1'", a[1])
 		return //undefined
 	}
-	if (c_func > 10
+	if (c_func > 11
 	 && (c_func < 32 || c_func > 45)) {
 		error(1, null, "%%deco: bad C function index '$1'", c_func)
 		return //undefined
@@ -1195,7 +1212,6 @@ function deco_def(nm, nmd) {
 	c = nm.slice(-1)
 	if (c == '(' ||
 	    (c == ')' && nm.indexOf('(') < 0)) {	// not (#)
-		dd.str = null;			// (no string)
 		nm2 = nm.slice(0, -1) + (c == '(' ? ')' : '(');
 		dd2 = dd_tb[nm2]
 		if (dd2) {
@@ -1347,15 +1363,6 @@ function deco_cnv(s, prev) {
 				continue
 			}
 			break
-		case 3:
-			if (fg && dd.glyph == "fng") { // move the fingers out of staves
-				for (i = 0; i <= 5; i++) {
-					decos[i.toString()] = "5 fng 5,5 3 3 " + i
-					if (dd_tb[i.toString()])
-						dd_tb[i.toString()].func = 5
-				}
-			}
-			break
 		case 4:			// below the staff
 		case 5:			// above the staff
 			i = nm.match(/1?[85]([vm])([ab])([()])/)
@@ -1401,6 +1408,8 @@ function deco_cnv(s, prev) {
 			} else {
 				s.color = nm
 			}
+			break
+		case 11:
 			break
 		case 32:		/* invisible */
 			s.invis = true
@@ -1498,10 +1507,9 @@ function deco_cnv(s, prev) {
 				error(1, s, errs.must_note, nm)
 				continue
 			}
-			j = curvoice.acc[s.notes[0].pit + 19]
-			if (s.notes[0].acc || !j)
+			if (s.notes[0].acc)
 				continue
-			court = 1			// defer
+			court = curvoice.acc[s.notes[0].pit + 19] || 3	// defer
 			break
 		case 44:		// cross-voice ties
 			if (s.type != C.NOTE) {
@@ -1535,7 +1543,7 @@ function deco_cnv(s, prev) {
 	}
 	// handle the possible courtesy accidental
 	if (court) {
-		a_dcn.push("cacc" + j)
+		a_dcn.push("cacc" + court)
 		dh_cnv(s, s.notes[0])
 	}
 }
@@ -1672,6 +1680,7 @@ Abc.prototype.draw_all_deco = function() {
 	if (!a_de.length)
 		return
 	var	de, dd, s, note, f, st, x, y, y2, ym, uf, i, str, a,
+		ocol,
 		new_de = [],
 		ymid = []
 
@@ -1736,6 +1745,18 @@ Abc.prototype.draw_all_deco = function() {
 
 		if (dd.dd_en)			// start of long decoration
 			continue
+
+		if (dd.func == 11) {	// set deco color
+			if (ocol) {
+				set_color(ocol)
+				ocol = 0
+			}
+			if (/^#0+$/.test(dd.name))	// if black
+				set_color(0)
+			else
+				ocol = set_color(dd.name)
+			continue
+		}
 
 		// handle the stem direction
 		s = de.s
@@ -1894,7 +1915,8 @@ function draw_deco_near() {
 			y = s.y
 			switch (dd.func) {
 			default:
-				if (dd.func >= 10)
+				if (dd.func >= 10
+				 && dd.func != 11)
 					continue
 				pos = 0
 				break
@@ -2433,7 +2455,7 @@ function draw_deco_staff() {
 			continue
 		w = de.val || 10
 		de.y = y_get(de.st, 0, de.x, w)
-			- (dd.dd_st && cfmt.pedline ? 10 : dd.h)
+			- (dd.dd_st && cfmt.pedline ? 4 : dd.h)
 		y_set(de.st, 0, de.x, w, de.y)	// (no descent)
 	}
 
@@ -2530,7 +2552,7 @@ function draw_measnb() {
 		default:
 			continue
 		case C.BAR:
-			if (!s.bar_num || s.bar_num <= 1)
+			if (!s.bar_num)
 				continue
 			break
 		}
@@ -2692,7 +2714,7 @@ function draw_partempo() {
 }
 // abc2svg - draw.js - draw functions
 //
-// Copyright (C) 2014-2025 Jean-Francois Moine
+// Copyright (C) 2014-2026 Jean-Francois Moine
 //
 // This file is part of abc2svg-core.
 //
@@ -3433,6 +3455,10 @@ function draw_meter(s) {
 	p_staff = staff_tb[s.st],
 	y = p_staff.y
 
+	if (tsnext
+	 && s.time == tsnext.time)		// if the meter changes at end of line
+		insert_meter = 1 ///true	// draw it at start of next line
+
 	// adjust the vertical offset according to the staff definition
 	if (p_staff.stafflines != '|||||')
 		y += (p_staff.topbar + p_staff.botbar) / 2 - 12	// bottom
@@ -3916,16 +3942,18 @@ function draw_rest(s) {
 // -- draw a multi-measure rest --
 // (the staves are defined)
 function draw_mrest(s) {
+	if (s.second)
+		return
     var	x1, x2, s2,
 	p_st = staff_tb[s.st],
 	y = p_st.y + (p_st.topbar + p_st.botbar) / 2,
-	p = s.nmes.toString()
+	p = s.nmeas.toString()
 
 	// output an old multimeasure rest
 	function omrest() {
 	    var	x = s.x,
 		y = p_st.y + 12,
-		n = s.nmes,
+		n = s.nmeas,
 		k = n >> 2			// number of rests
 
 		if (n & 3) {
@@ -3960,13 +3988,13 @@ function draw_mrest(s) {
 	x1 = s2.x + 20
 
 	s2 = s.ts_next		// search the next symbol on the same staff
-	if (s2.staff != s.staff)
-		s2 = s.next
-	x2 = s2.x - 20
+	for (s2 = s.ts_next; s2 && !s2.seqst; s2 = s2.ts_next)
+		;			// search the next symbol on the same staff
+	x2 = s2 ? s2.x - 20 : s.x + 20 
 
 	s.x = (x1 + x2) / 2
 	anno_start(s)
-	if (!cfmt.oldmrest || s.nmes > cfmt.oldmrest) {
+	if (!cfmt.oldmrest || s.nmeas > cfmt.oldmrest) {
 		out_XYAB('<path d="mX Y', x1 + .6, y - 2.7)
 		output += 'v2.7h-1.4v-10.8h1.4v2.7h'
 			+ ((x2 - x1 - 2.8) / stv_g.scale).toFixed(1)
@@ -5025,6 +5053,9 @@ function draw_slurs(s, last) {
 		}
 
 		// set the slur position
+	    if (sl.slr)					// if a slur with repeat
+		sl.ty = sl.slr.ty
+	    else
 		switch (sl.ty & 0x07) {
 		case C.SL_ABOVE: dir = 1; break
 		case C.SL_BELOW: dir = -1; break
@@ -5209,11 +5240,8 @@ function draw_tuplet(s1) {
 	set_dscale(dir == C.SL_ABOVE ? stu : std)
 
 	if (s1 == s2				// tuplet with 1 note (!)
-	 || tp.f[1] == 2) {			// what == nothing
+	 || tp.f[1] >= 1) {			// 'with' == nothing or slur
 		nb_only = true
-	} else if (tp.f[1] == 1) {			/* 'what' == slur */
-		nb_only = true;
-		draw_slur([s1, s2], {ty: dir})
 	} else {
 
 		/* search if a bracket is needed */
@@ -5266,7 +5294,7 @@ function draw_tuplet(s1) {
 
 	/* if number only, draw it */
 	if (nb_only) {
-		if (tp.f[2] == 1)		/* if 'which' == none */
+		if (tp.f[2] == 1)		/* if 'what' == none */
 			return
 		set_font("tuplet")
 		xm = (s2.x + s1.x) / 2
@@ -5277,10 +5305,13 @@ function draw_tuplet(s1) {
 					gene.curfont.size
 
 		if (s1.stem * s2.stem > 0) {
-			if (s1.stem > 0)
-				xm += 4
-			else
-				xm -= 4
+			if (s1.stem > 0) {
+				if (dir == C.SL_ABOVE)
+					xm += 3
+			} else {
+				if (dir != C.SL_ABOVE)
+					xm -= 3
+			}
 		}
 
 		yy = ym + gene.curfont.size * .22
@@ -5303,10 +5334,14 @@ function draw_tuplet(s1) {
 				s3.ymn = ym;
 			y_set(std, 0, xm - 3, 6, ym)
 		}
+
+		// if any, draw the slur now
+		if (tp.f[1] == 1)			// 'with' == slur
+			draw_slur([s1, s3, s2], {ty: dir})
 		return
 	}
 
-	// here, 'what' is square bracket
+	// here, 'with' is square bracket
 
 /*fixme: two staves not treated*/
 /*fixme: to optimize*/
@@ -5512,7 +5547,7 @@ function draw_tie(not1, not2,
 				// 3: no start for clef or staff change
     var	m, x1, s, y, h, time,
 	p = job == 2 ? not1.pit : not2.pit,
-	dir = (not1.tie_ty & 0x07) == C.SL_ABOVE ? 1 : -1,
+	dir = (not1.tie_ty & 0x07) == C.SL_BELOW ? -1 : 1,
 	s1 = not1.s,
 	st = s1.st,
 	s2 = not2.s,
@@ -5799,8 +5834,8 @@ function draw_sym_near() {
 			y_set(s.st, true, s.x + 16, 32, s.ymx + 2)
 			continue
 		default:
-			y_set(s.st, true, s.x - s.wl, s.wl + s.wr, s.ymx + 2);
-			y_set(s.st, false, s.x - s.wl, s.wl + s.wr, s.ymn - 2)
+			y_set(s.st, true, s.x - s.wl + 2, s.wl + s.wr - 4, s.ymx + 2);
+			y_set(s.st, false, s.x - s.wl + 2, s.wl + s.wr - 4, s.ymn - 2)
 			// fall thru
 		case C.PART:
 		case C.TEMPO:
@@ -5859,8 +5894,6 @@ function draw_sym_near() {
 		}
 	}
 
-	draw_deco_note()
-
 	for (v = 0; v < voice_tb.length; v++) {
 		p_voice = voice_tb[v];
 		s = p_voice.sym
@@ -5901,6 +5934,8 @@ function draw_sym_near() {
 
 	if (cfmt.measurenb >= 0)
 		draw_measnb();
+
+	draw_deco_note()		// out of the staff
 
 	/* if any lyric, draw them now as unscaled */
 	set_dscale(-1)
@@ -6130,7 +6165,7 @@ function draw_systems(indent) {
 		thb = ""
 
 	/* -- set the bottom and height of the measure bars -- */
-	function bar_set() {
+	function bar_set(tim) {
 	    var	st, sc, i, j, l, stlines, b, hlmap,
 		dy = 0
 
@@ -6193,6 +6228,8 @@ function draw_systems(indent) {
 			return
 		while (--i >= 0) {
 			b = ba[i]
+			if (b[0].time != tim)
+				break
 			st = b[0].st
 			if (b[1] > bar_bot[st])
 				b[1] = bar_bot[st]
@@ -6200,8 +6237,6 @@ function draw_systems(indent) {
 				b[2] = bar_height[st]
 			if (b[3] < bar_ng[st])
 				b[3] = bar_ng[st]
-			if (b[0].seqst)		// end of time sequence
-				break
 		}
 	} // bar_set()
 
@@ -6278,7 +6313,7 @@ function draw_systems(indent) {
 
 	// draw a measure bar
 	function draw_bar(s, bot, h, ng) {
-	    var	i, s2, yb, w,
+	    var	i, s2, yb, w, f,
 		bar_type = s.bar_type,
 		st = s.st,
 		p_staff = staff_tb[st],
@@ -6345,6 +6380,26 @@ function draw_systems(indent) {
 //			case "[":
 //			case "]":
 				x -= 3;
+				if (cfmt.barwings
+				 && (bar_type[0] == ':' || bar_type.slice(-1) == ':')
+				 && (!st || (cur_sy.staves[st - 1].flags & STOP_BAR)
+				  || st == cur_sy.nstaff
+				  || (cur_sy.staves[st].flags & STOP_BAR))) {
+					f = (!st || (cur_sy.staves[st - 1].flags
+								& STOP_BAR))
+							? 0 : 2	// no top if 2
+					f |= (st == cur_sy.nstaff
+						  || (cur_sy.staves[st].flags
+								& STOP_BAR))
+							? 0 : 4	// no bottom if 4
+					if (bar_type[i] == ']')
+						out_wings(x + 3, bot + h + 2.5,
+								h + 3, f + 1)
+					else
+						out_wings(x, bot + h + 2.5,
+								 h + 3, f)
+					break
+				}
 				if (s.color)
 					out_XYAB('<path class="bthW" d="MX YvF"/>\n',
 						x + 1.5, bot, -h)
@@ -6468,7 +6523,7 @@ function draw_systems(indent) {
 		stl[st] = cur_sy.st_print[st]		// staff at start of line
 		xstaff[st] = !stl[st] ? -1 : 0;
 	}
-	bar_set();
+	bar_set(0)
 	draw_lstaff(0)
 	for (s = tsfirst; s; s = s.ts_next) {
 		switch (s.type) {
@@ -6501,7 +6556,7 @@ function draw_systems(indent) {
 				xstaff[st] = sy.st_print[st] ? x2 : -1
 			}
 			cur_sy = sy;
-			bar_set()
+			bar_set(s.time)
 			continue
 		case C.BAR:		// display the bars after the staves
 			if (s.invis || !s.bar_type
@@ -6682,6 +6737,7 @@ Abc.prototype.draw_symbols = function(p_voice) {
 		case C.METER:
 			p_voice.meter = s
 			if (s.second
+			 || !gene.st_print[st]
 			 || !staff_tb[s.st].topbar)
 				break
 			set_color();
@@ -6693,6 +6749,7 @@ Abc.prototype.draw_symbols = function(p_voice) {
 		case C.KEY:
 			p_voice.ckey = s
 			if (s.second
+			 || !gene.st_print[st]
 			 || !staff_tb[s.st].topbar)
 				break
 			set_color();
@@ -6982,9 +7039,6 @@ function set_tie_room() {
 	for (v = 0; v < voice_tb.length; v++) {
 		p_voice = voice_tb[v];
 		s = p_voice.sym
-		if (!s)
-			continue
-		s = s.next
 		if (!s)
 			continue
 		set_tie_dir(s)
@@ -7436,7 +7490,7 @@ AADRlyIXAAAAAOPSSjM=\
 ") format("truetype")'
 // abc2svg - format.js - formatting functions
 //
-// Copyright (C) 2014-2025 Jean-Francois Moine
+// Copyright (C) 2014-2026 Jean-François Moine
 //
 // This file is part of abc2svg-core.
 //
@@ -7493,6 +7547,7 @@ var cfmt = {
 	footerfont: { name: txt_ff, size: 16 },
 	fullsvg: '',
 	gchordfont: { name: "text,sans-serif", size: 12 },
+//	gracedur: null,
 	gracespace: new Float32Array([6, 8, 11]),	// left, inside, right
 	graceslurs: true,
 	headerfont: { name: txt_ff, size: 16 },
@@ -7518,6 +7573,7 @@ H "History: "',
 	measrepnb: 1,
 	measurefont: {name: txt_ff, style: "italic", size: 10},
 	measurenb: -1,
+	hyphens: [0, 0],
 	musicfont: {name: "music", src: musicfont, size: 24},
 	musicspace: 6,
 //	notespacingfactor: "1.3, 38",
@@ -7533,6 +7589,7 @@ H "History: "',
 	rbmin: 2,
 	repeatfont: {name: txt_ff, size: 9},
 	scale: 1,
+//	shrinksys: 0,
 	slurheight: 1.0,
 	spatab: 	// spacing table (see "notespacingfactor" and set_space())
 		new Float32Array([	// default = "1.3, 38"
@@ -7582,8 +7639,10 @@ bstemdown: true,
 cancelkey: true,
 dynalign: true,
 flatbeams: true,
+gracedur: 1, //true
 gracespace: true,
 hyphencont: true,
+hyphens: 1,
 keywarn: true,
 maxshrink: true,
 maxstaffsep: true,
@@ -7591,6 +7650,7 @@ measrepnb: true,
 rbmax: true,
 rbmin: true,
 shiftunison: true,
+shrinksys: 1, //true
 slurheight: true,
 squarebreve: true,    
 staffsep: true,
@@ -7697,6 +7757,10 @@ function param_set_font(xxxfont, p) {
 		p = p.replace(a[0], "")
 	}
 
+//hack: the font "Figurato" is used for figured bass
+	if (p.indexOf("Figur") >= 0)
+		font.figb = 1 //true
+
 	// accept local(..) and url(...) as the font source
 	if ((p[0] == 'u' && p.slice(0, 4) == "url(")
 	 || (p[0] == 'l' && p.slice(0, 6) == "local(")) {
@@ -7709,7 +7773,7 @@ function param_set_font(xxxfont, p) {
 		font.src = p.slice(0, n + 1)
 		font.fid = abc2svg.font_tb.length
 		abc2svg.font_tb.push(font)
-		font.name = 'ft' + font.fid
+		font.name = 'f' + font.fid
 		p = p.replace(font.src, '')
 	}
 
@@ -7750,9 +7814,6 @@ function param_set_font(xxxfont, p) {
 			.replace("Helvetica", "sans-serif")
 			.replace("Courier", "monospace")
 			.replace("music", cfmt.musicfont.name)
-//hack: the font "Figurato" is used for figured bass
-			if (p.indexOf("Fig") > 0)
-				font.figb = true
 	}
 	if (p && !font.name)
 		font.name = p
@@ -7981,12 +8042,14 @@ Abc.prototype.set_format = function(cmd, param) {
 	case "abc-version":
 	case "bgcolor":
 	case "fgcolor":
+	case "playbeats":			// used in sndgen.js
 	case "propagate-accidentals":
 	case "writeout-accidentals":
 		cfmt[cmd] = param
 		break
 	case "beamslope":
 	case "breaklimit":			// float values
+	case "gracedur":
 	case "lineskipfac":
 	case "maxshrink":
 	case "pagescale":
@@ -8020,6 +8083,7 @@ Abc.prototype.set_format = function(cmd, param) {
 			"* * " + (get_bool(param) ? "box" : "nobox"))
 		break
 	case "altchord":
+	case "barwings":
 	case "bstemdown":
 	case "breakoneoln":
 	case "cancelkey":
@@ -8047,13 +8111,13 @@ Abc.prototype.set_format = function(cmd, param) {
 		param = ":: " + param
 		// fall thru
 	case "bardef":			// %%bardef oldbar newbar
-		v = param.split(/\s+/)
-		if (v.length != 2) {
+		v = /([^\s]+)\s*(.+)/.exec(param)
+		if (!v) {
 			syntax(1, errs.bad_val, "%%bardef")
 		} else {
 			if (parse.ufmt)
-				cfmt.bardef = Object.create(cfmt.bardef)	// new object
-			cfmt.bardef[v[0]] = v[1]
+				cfmt.bardef = Object.create(cfmt.bardef)
+			cfmt.bardef[v[1]] = v[2]
 		}
 		break
 	case "chordalias":
@@ -8070,6 +8134,7 @@ Abc.prototype.set_format = function(cmd, param) {
 	case "maxsysstaffsep":
 	case "musicspace":
 	case "partsspace":
+	case "shrinksys":
 	case "staffsep":
 	case "subtitlespace":
 	case "sysstaffsep":
@@ -8083,6 +8148,15 @@ Abc.prototype.set_format = function(cmd, param) {
 			syntax(1, errs.bad_val, '%%' + cmd)
 		else
 			cfmt[cmd] = f
+		break
+	case "hyphens":
+		v = param.match(/[\d.]+[\s,]*[\d.]*/)
+		if (!v) {
+			syntax(1, errs.bad_val, "%%hyphens")
+			break
+		}
+		v = v[0].split(/[\s,]/)
+		cfmt[cmd] = [ +v[0], v[1] ? +v[1] : cfmt[cmd][1]]
 		break
 	case "page-format":
 		user.page_format = get_bool(param)
@@ -8108,7 +8182,7 @@ Abc.prototype.set_format = function(cmd, param) {
 		break
 	case "concert-score":
 		if (cfmt.sound != "play")
-			cfmt.sound = "concert"
+			cfmt.sound = get_bool(param) ? "concert" : null
 		break
 	case "writefields":
 		set_writefields(param)
@@ -8233,7 +8307,7 @@ Abc.prototype.set_format = function(cmd, param) {
 		break
 	case "sounding-score":
 		if (cfmt.sound != "play")
-			cfmt.sound = "sounding"
+			cfmt.sound = get_bool(param) ? "sounding" : null
 		break
 	case "staffwidth":
 		v = get_unit(param)
@@ -8750,7 +8824,8 @@ function tosvg(in_fname,		// file name
 		init_tune()
 		img.chg = true;
 		set_page();
-		if (cfmt.show_source) {
+		if (cfmt.show_source
+		 && user.img_out) {
 			user.img_out("</div>")
 			if (cfmt.show_source[0][0] == 'a')
 				user.img_out(sav.src)
@@ -8968,6 +9043,8 @@ function tosvg(in_fname,		// file name
 			}
 			switch (a[1]) {
 			case "show_source":
+				if (!user.img_out)
+					continue
 				b = uncomment(a[2])
 				switch (b[0]) {
 				case '*':
@@ -8997,9 +9074,6 @@ function tosvg(in_fname,		// file name
 					delete parse.select
 					continue
 				}
-				select = select.replace(/\(/g, '\\(');
-				select = select.replace(/\)/g, '\\)');
-//				select = select.replace(/\|/g, '\\|');
 				parse.select = new RegExp(select, 'm')
 				continue
 			case "tune":
@@ -9104,6 +9178,7 @@ function tosvg(in_fname,		// file name
 			txt_add = ' ';		// concatenate
 			line0 = last_info
 		}
+		parse.istart = bol
 		text = uncomment(file.slice(bol, eol), line0)
 
 		switch (line0) {
@@ -9128,7 +9203,8 @@ function tosvg(in_fname,		// file name
 			sav.maps = clone(maps, 1);
 			sav.mac = clone(mac);
 			sav.maci = clone(maci);
-			if (cfmt.show_source) {
+			if (cfmt.show_source
+			 && user.img_out) {
 				bol -= 2
 				set_src(cfmt.show_source)
 				if (cfmt.show_source[0][0] == 'b')
@@ -9248,7 +9324,7 @@ function tosvg(in_fname,		// file name
 Abc.prototype.tosvg = tosvg
 // abc2svg - music.js - music generation
 //
-// Copyright (C) 2014-2025 Jean-Francois Moine
+// Copyright (C) 2014-2026 Jean-Francois Moine
 //
 // This file is part of abc2svg-core.
 //
@@ -9315,9 +9391,11 @@ var w_note = new Float32Array([
 
 // get head type, dots, flags of note/rest for a duration
 function identify_note(s, dur_o) {
+    if (dur_o != 3072) {		// if not a breve (2 * whole note)
     var	r = abc2svg.hdn[dur_o]
 	if (r)				// in cache?
 		return r
+    }
 
     var	head, flags,
 	dots = 0,
@@ -9626,6 +9704,28 @@ error(2, s, "Bad linkage")
 
 /* -- unlink a symbol -- */
 function unlksym(s) {
+	if (tsfirst == s) {		// if first symbol of the line
+		if (gene.tslast) {
+			s.ts_prev = gene.tslast
+			gene.tslast = s	// new end of previous line
+		}
+		tsfirst = s.ts_next	// just start on the next symbol
+		if (!tsfirst)
+			return		// no symbol anymore
+		tsfirst.ts_prev = null
+		tsfirst.seqst = 1 //true
+		if (s.p_v.s_prev
+		 && s.p_v.s_prev.next == s) {	// if symbol of the old sequence
+			s.prev = s.p_v.s_prev	// don't unlink
+			s.p_v.s_prev = s
+			s.next.prev = null
+			s.p_v.sym = s.next
+		} else if (s.p_v.sym == s) {
+			s.next.prev = null
+			s.p_v.sym = s.next
+		}
+		return
+	}
 	if (s.next)
 		s.next.prev = s.prev
 	if (s.prev)
@@ -9655,10 +9755,6 @@ function unlksym(s) {
 	}
 	if (s.ts_prev)
 		s.ts_prev.ts_next = s.ts_next
-	if (tsfirst == s)
-		tsfirst = s.ts_next
-	if (tsnext == s)
-		tsnext = s.ts_next
 }
 
 /* -- insert a clef change (treble or bass) before a symbol -- */
@@ -10555,7 +10651,7 @@ function add_end_bar(s) {
 //	if (s.ts_next)
 		s.ts_next.ts_prev = b
 	s.next = s.ts_next = b
-	b.shrink = sn.shrink
+	b.shrink = s.wr + b.wl
 	sn.shrink = sn.wl + 10
 	b.space = sn.space * .9 - 3
 }
@@ -10565,7 +10661,7 @@ function add_end_bar(s) {
 // and once more for each new music line
 function set_allsymwidth(first) {
     var	val, st, s_chs, stup, itup,
-	s = tsfirst,
+	s = first || tsfirst,
 	s2 = s,
 	xa = 0,
 	xl = [],
@@ -10607,7 +10703,7 @@ function set_allsymwidth(first) {
 			s2.space = s2.ts_prev.space /= 2
 
 		if (itup) {
-			if (!first)
+			if (first)		// if not the first time
 				break
 			if (!stup)
 				stup = s2
@@ -10997,8 +11093,8 @@ function set_nl(s) {			// s = start of line
 					s.space = 0
 				}
 				delete s2.part
+				s2.bar_type = "|"
 			}
-			s2.bar_type = "||"
 		} // eol_bar()
 
 		// check if there is a left repeat bar at start of the new line
@@ -11101,104 +11197,113 @@ function set_nl(s) {			// s = start of line
 	// put the warning symbols
 	// the new symbols go in the previous line
 	function do_warn(s) {		// start of next line
-	    var s1, s2, s3, s4, w
+	    var s1, s2, s3, s4, s5, i, type,
+		nl = s,			// new next line
+		sym_a = []
 
-		// advance in the next line
-		for (s2 = s; s2 && s2.time == s.time; s2 = s2.ts_next) {
-			switch (s2.type) {
+		// go backwards in the current line
+		// and find the clefs, keys, meters and bars
+		for (s1 = s.ts_prev; s1 && s1.time == s.time; s1 = s1.ts_prev) {
+			if (s1.type == C.CLEF
+			  || s1.type == C.KEY
+			  || s1.type == C.METER)
+				sym_a.push(s1)
+			else if (s1.bar_type && s1.seqst)
+				s3 = s1
+		}
+
+		if (!s3)			// set the insert point of the clefs
+			s3 = s1.ts_next
+		else if (s3.bar_type[0] == ":")
+			s3 = s3.next
+				
+		// advance in the next line and move the clefs, keys and meters
+		// that must show a warning
+next_sym:	for (s2 = s; s2 && s2.time == s.time; s2 = s2.ts_next) {
+			type = s2.type
+			switch (type) {
+			default:
+				continue
 			case C.KEY:
-				if (!s2.fmt.keywarn
-				 || s2.invis)
-					continue
-				for (s1 = s.ts_prev; s1 ;s1 = s1.ts_prev) {
-					if (s1.type != C.METER)
-						break
-				}
-				// fall thru
+				if (s2.fmt.keywarn
+				 && !s2.invis)
+					break
+				continue
 			case C.METER:
-				if (s2.type == C.METER) {
-					if (!s.fmt.timewarn)
-						continue
-					s1 = s.ts_prev
-				}
-				// fall thru
+				if (s2.fmt.timewarn)
+					break
+				continue
 			case C.CLEF:
-				if (!s2.prev)		// start of voice
-					continue
-				if (s2.type == C.CLEF) {
-					if (s2.clef_none) // if 'K: clef=none' after bar
-						break
-					for (s1 = s.ts_prev; s1; s1 = s1.ts_prev) {
-						switch (s1.type) {
-						case C.BAR:
-							if (s1.bar_type[0] == ':')
-								break
-							// fall thru
-						case C.KEY:
-						case C.METER:
-							continue
-						}
-						break
-					}
-				}
+				break
+			}
 
-				// put the warning symbol at end of line
-				s3 = clone(s2)		// duplicate the K:/M:/clef
+			for (i = 0; i < sym_a.length; i++) {
+				if (sym_a[i].v == s2.v	// if already in current line
+				 && sym_a[i].type == type)
+					continue next_sym
+			}
+			sym_a.push(s2)
 
-				lktsym(s3, s1.ts_next)	// time link
+			s1 = type == C.CLEF ? s3 : nl	// move point
 
-				s1 = s3
-				while (1) {
-					s1 = s1.ts_next
-					if (s1.v == s2.v)
-						break
-				}
-				lkvsym(s3, s1)		// voice link
+			if (s2 == nl) {
+				do {
+					nl = nl.ts_next
+				} while (nl.type == type && !nl.seqst)
+			}
 
-				// care with spacing
-				if (s3.seqst) {
-					self.set_width(s3)
-					s3.shrink = s3.wl
-					s4 = s3.ts_prev
-					w = 0
-					while (1) {
-						if (s4.wr > w)
-							w = s4.wr
-						if (s4.seqst)
-							break
-						s4 = s4.ts_prev
-					}
-					s3.shrink += w
-					s3.space = 0
-					s4 = s3
-					while (1) {
-						if (s4.ts_next.seqst)
-							break
-						s4 = s4.ts_next
-					}
-					w = 0
-					while (1) {
-						if (s4.wl > w)
-							w = s4.wl
-						s4 = s4.ts_next
-						if (s4.seqst)
-							break
-					}
-					s4.shrink = s3.wr + w
-				}
-				delete s3.part
+			if (s2 == s1) {			// if move to the same point
+				while (s2.ts_next && s2.ts_next.type == type
+				    && !s2.ts_next.seqst)
+					s2 = s2.ts_next
 				continue
 			}
-			if (w_tb[s2.type])
-				break		// symbol with a width
+
+			// move the symbols to the current line
+			for (s4 = s2.ts_next;
+			     s4.type == type && !s4.seqst;
+			     s4 = s4.ts_next) {
+				for (s5 = s1; s5.v != s4.v; s5 = s5.ts_next)
+					;
+				if (s4 == s5)
+					continue
+				s4.prev.next=s4.next		// symbol linkage
+				s4.next.prev=s4.prev
+				s4.prev = s5.prev
+				s4.prev.next = s4
+				s5.prev = s4
+				s4.next = s5
+			}
+
+			s5 = s4.ts_prev
+			// sx <-> s2 .. s5 <-> s4
+			// ==> sx <-> sy
+			s2.ts_prev.ts_next = s4
+			s4.ts_prev = s2.ts_prev
+			// s1.ts_prev <-> s2 .. s5 <-> s1
+			s1.ts_prev.ts_next = s2
+			s2.ts_prev = s1.ts_prev
+			s1.ts_prev = s5
+			s5.ts_next = s1
+
+			// adjust the spacing
+			if (!s2.seqst) {
+				s2.seqst = 1 //true
+				for (s5 = s2.ts_prev; !s5.seqst; s5 = s5.ts_prev)
+					;
+				s2.shrink = s5.wr + s2.wl
+			}
+
+			s2 = s4
 		}
+		return nl
 	} // do_warn()
 
 	// divide the left repeat and variant bars
 	s = bardiv(s)
 
 	// add the warning symbols at the end of the previous line
-	do_warn(s)
+	s = do_warn(s)
 
 	/* if normal symbol, cut here */
 	if (s.ts_prev.type != C.STAVES) {
@@ -11792,7 +11897,7 @@ function mrest_expand() {
 	// expand a multi-rest into a set of rest + bar
 	function mexp(s) {
 	    var	bar, s3, s4, tim, nbar,
-		nb = s.nmes,
+		nb = s.nmeas,
 		dur = s.dur / nb,
 		s2 = s.next
 
@@ -11804,7 +11909,7 @@ function mrest_expand() {
 		bar = s2
 		while (!s2.bar_num)		// get the bar number
 			s2 = s2.ts_prev
-		nbar = s2.bar_num - s.nmes
+		nbar = s2.bar_num - s.nmeas
 
 		// change the multi-rest into a single rest
 		s.type = C.REST
@@ -11831,12 +11936,13 @@ function mrest_expand() {
 			s2.time = tim
 			while (s3.time < tim)
 				s3 = s3.ts_next	// bar at end of measure
-			if (s3.time == tim)
+			if (s3.time == tim) {
 				while (!s3.bar_type
 				    && s3.ts_next && s3.ts_next.time == tim)
 					s3 = s3.ts_next
 			while (s3 && s3.v < s.v && s3.type == C.BAR)
 				s3 = s3.ts_next	// keep in order
+			}
 			if (s3) {
 				if (s3.bar_type)
 					s3.seqst = 0 //false
@@ -11859,7 +11965,7 @@ function mrest_expand() {
 				delete s2.bar_num
 				s4 = s2.ts_prev
 			}
-			s2.bar_type = s4.bar_type || "|"
+			s2.bar_type = '|'
 			if (s4.bar_num && !s4.seqst)
 				delete s4.bar_num
 
@@ -11869,19 +11975,12 @@ function mrest_expand() {
 			delete s4.soln
 			delete s4.a_gch
 			delete s4.part
-			if (s2.next) {
-				s4.next = s2.next
-				s4.next.prev = s4
-			} else {
-				s4.next = null
-			}
-			s2.next = s4
-			s4.prev = s2
+			lkvsym(s4, s2.next)	// after last bar
 			s4.time = tim
 
 			while (s3 && !s3.dur && s3.time == tim)
 				s3 = s3.ts_next
-			while (s3 && s3.v < s.v) {
+			while (s3 && s3.time == tim && s3.v < s.v) {
 				s3 = s3.ts_next	// keep in order
 				if (s3 && s3.seqst)
 					break
@@ -11913,7 +12012,7 @@ function mrest_expand() {
 			s2 = s.ts_next
 			while (!s2.seqst) {
 				if (s2.type != C.MREST
-				 || s2.nmes != s.nmes)
+				 || s2.nmeas != s.nmeas)
 					break
 				s2 = s2.ts_next
 			}
@@ -12084,6 +12183,33 @@ function set_clefs() {
 	sy = cur_sy,
 	mid = []
 
+	// adjust the pitches when a voice is transposed
+	function adjoct(s) {
+	    var	d, g, m
+
+		if (s.clef_oct_transp == voice_tb[s.v + 1].clef.clef_oct_transp
+		 && s.clef_octave == voice_tb[s.v + 1].clef.clef_octave)
+			return			// keep the transposition
+		s = (s.clef_octave && !s.clef_oct_transp)
+				? s.p_v.sym
+				:  voice_tb[s.v + 1].sym
+		d = s.p_v.clef.clef_octave
+		s.p_v.clef.clef_octave = null
+		while (s) {
+			if (s.type == C.NOTE) {
+				for (m = 0; m <= s.nhd; m++)
+					s.notes[m].pit += d
+			} else if (s.type == C.GRACE) {
+				for (g = s.extra; g; g = g.next)
+					for (m = 0; m <= g.nhd; m++)
+						g.notes[m].pit += d
+			}
+			s = s.next
+		}
+	} // adjoct
+
+	// ----- set_clefs -----
+
 	// create the staff table
 	staff_tb = new Array(nstaff + 1)
 	for (st = 0; st <= nstaff; st++) {
@@ -12135,10 +12261,23 @@ function set_clefs() {
 				p_voice = voice_tb[v];
 				st = sy.voices[v].st;
 				s2 = p_voice.clef
+
+				// if the next voice is in the same staff,
+				// update the pitches if clef +8/-8
+				// and set the clef to auto
+				if (sy.voices[v + 1]
+				 && sy.voices[v + 1].st == st) {
+					if ((voice_tb[v + 1].clef.clef_octave
+					  && !voice_tb[v + 1].clef.clef_oct_transp)
+					 || (s2.clef_octave
+					  && !s2.clef_oct_transp))
+						adjoct(s2)
+					if (voice_tb[v + 1].clef.clef_type
+							!= s2.clef_type)
+						s2.clef_auto = 1
+				}
+
 				if (s2.clef_auto) {
-//fixme: the staff may have other voices with explicit clefs...
-//					if (!staff_clef[st].autoclef)
-//						???
 					new_type = set_auto_clef(st, s,
 						staff_clef[st].clef ?
 							staff_clef[st].clef.clef_type :
@@ -12295,8 +12434,9 @@ Abc.prototype.set_pitch = function(last_s) {
 		staff_delta[st] = delta_tb[s.clef_type] + s.clef_line * 2
 		if (s.clefpit)
 			staff_delta[st] += s.clefpit
+	    if (s.clef_octave)
 		if (cfmt.sound) {
-			if (s.clef_octave && !s.clef_oct_transp)
+			if (!s.clef_oct_transp)
 				staff_delta[st] += s.clef_octave
 		} else {
 			if (s.clef_oct_transp)
@@ -12645,7 +12785,7 @@ function set_rest_offset() {
 					d = s.next.y
 			else if (s.prev && s.prev.type == C.REST)
 				d = s.prev.y
-			if (s.multi > 0) {
+			if (s.stem > 0 || s.multi > 0) {
 				if (d >= 12)
 					v_s.d = d - s.y
 			} else {
@@ -12860,6 +13000,7 @@ function init_music_line() {
 			s.ts_prev = null
 		if (!s.ts_prev) {
 			tsfirst = s;
+			s.seqst = 1 //true
 		} else {
 			s.ts_prev.ts_next = s
 			delete s.seqst
@@ -12977,7 +13118,7 @@ function init_music_line() {
 			;
 	s2 = s.ts_next
 	s.ts_next = null
-	set_allsymwidth()
+	set_allsymwidth(tsfirst)
 	s.ts_next = s2
 } // init_music_line()
 
@@ -12988,6 +13129,12 @@ function check_end_bar() {
 	while (s.ts_next)
 		s = s.ts_next
 	if (s.type != C.BAR) {
+		for (s2 = s; s2 && s2.time == s.time; s2 = s2.ts_prev) {
+			if (s2.bar_type)	// don't add a bar if "bar block*"
+				return
+			if (s2.type != C.BLOCK)
+				break
+		}
 		s2 = _bar(s)
 		s2.ts_prev = s
 
@@ -13034,6 +13181,14 @@ function set_words(p_voice) {
 			start_flag = true
 			break
 		case C.BAR:
+			if (s.text) {
+				res = s.fmt.bardef[s.bar_type + s.text]
+				if (res) {
+					res = /([|:[\]]+)(.*)/.exec(res)
+					s.bar_type = res[1]
+					s.text = res[2]
+				}
+			}
 			res = s.fmt.bardef[s.bar_type]
 			if (res)
 				s.bar_type = res
@@ -13433,6 +13588,8 @@ function same_head(s1, s2) {
 	}
 	if (s1.stem * s2.stem > 0)
 		return false
+	if ((s1.tp || s2.tp) && l1 != l2)
+		return
 
 	/* check if a common unison */
 	i1 = i2 = 0
@@ -14209,10 +14366,9 @@ Abc.prototype.block_gen = function(s) {
 		blkdiv = 2		// start the next SVG in a new page
 		break
 	case "sep":
-		set_page();
 		vskip(s.sk1);
 		output += '<path class="stroke"\n\td="M';
-		out_sxsy((img.width -s.l) / 2 - img.lm, ' ', 0)
+		out_sxsy((get_lwidth() - s.l) / 2, ' ', 0)
 		output += 'h' + s.l.toFixed(1) + '"/>\n';
 		vskip(s.sk2);
 		break
@@ -14233,7 +14389,8 @@ Abc.prototype.block_gen = function(s) {
 /* -- define the start and end of a piece of tune -- */
 /* tsnext becomes the beginning of the next line */
 function set_piece() {
-    var	s, last, p_voice, st, v, nv, tmp, non_empty,
+    var	s, last, p_voice, st, v, tmp, non_empty,
+	nv = voice_tb.length,
 	non_empty_gl = [],
 	sy = cur_sy
 
@@ -14420,7 +14577,6 @@ function set_piece() {
 		last.ts_next = null;
 
 		// and the end of the voices
-		nv = voice_tb.length
 		for (v = 0; v < nv; v++) {
 			p_voice = voice_tb[v]
 			if (p_voice.sym
@@ -14437,6 +14593,27 @@ function set_piece() {
 			}
 			p_voice.s_next = p_voice.sym;
 			p_voice.sym = null
+		}
+	} else {				// check the 1st symbols of the voices
+		for (v = 0; v < nv; v++) {
+			p_v = voice_tb[v]
+			if (p_v.sym
+			 && p_v.sym.time < tsfirst.time) {	// if old voice
+				p_v.s_next = p_v.sym	// no symbol in this line
+				p_v.sym = null
+			}
+		}
+	}
+
+	// if not the first line, set the starting symbols of the voices
+	if (tsfirst.time) {
+		for (v = 0; v < nv; v++) {
+		    var	p_v = voice_tb[v]
+			if (p_v.sym
+			 && p_v.sym.prev) {
+				p_v.s_prev = p_v.sym.prev
+				p_v.sym.prev = null
+			}
 		}
 	}
 
@@ -14589,20 +14766,17 @@ function set_sym_line() {
 	// set the first symbol of each voice
 	while (--v >= 0) {
 		p_v = voice_tb[v]
-		if (p_v.sym && p_v.s_prev) {
-			p_v.sym.prev = p_v.s_prev
-			p_v.s_prev.next = p_v.sym
+		s = p_v.s_prev			// start
+		if (s) {			// (may be null if time skip)
+			s.next.prev = s
+			p_v.s_prev = null
 		}
 		s = p_v.s_next			// (set in set_piece)
-		p_v.s_next = null
-		p_v.sym = s
 		if (s) {
 			if (s.prev)
 				s.prev.next = s
-			p_v.s_prev = s.prev	// (save for play)
-			s.prev = null
-		} else {
-			p_v.s_prev = null
+			p_v.s_next = null
+			p_v.sym = s
 		}
 	}
 }
@@ -14643,8 +14817,6 @@ function gen_init() {
 			break
 		}
 		unlksym(s)
-		if (s.p_v.s_next == s)
-			s.p_v.s_next = s.next
 	}
 	tsfirst = null			/* no more notes */
 }
@@ -14652,7 +14824,7 @@ function gen_init() {
 /* -- generate the music -- */
 // (possible hook)
 Abc.prototype.output_music = function() {
-    var v, lwidth, indent, lsh, line_height, ts1st, tslast, p_v, meter1,
+    var v, lwidth, indent, lsh, line_height, ts1st, p_v, meter1,
 	nv = voice_tb.length
 
 	set_global()
@@ -14669,7 +14841,7 @@ Abc.prototype.output_music = function() {
 		set_rest_offset();	/* set the vertical offset of rests */
 		set_overlap();		/* shift the notes on voice overlap */
 	}
-	set_allsymwidth(1)		// set the width of all symbols
+	set_allsymwidth()		// set the width of all symbols
 
 	// output the blocks and define the page layout
 	gen_init()
@@ -14721,6 +14893,7 @@ Abc.prototype.output_music = function() {
 			draw_sym_near();		// delayed output
 			line_height = set_staff();
 		    if (line_height) {			// if some music
+			glovar.music_h = line_height + posy	// (for tablature)
 			draw_systems(indent);
 			draw_all_sym();
 			delayed_update();
@@ -14733,20 +14906,20 @@ Abc.prototype.output_music = function() {
 		blk_flush()
 		while (blocks.length)
 			self.block_gen(blocks.shift())
-		if (tslast)
-			tslast.ts_next.ts_prev = tslast
+		if (gene.tslast)			// (don't use tsfirst)
+			gene.tslast.ts_next.ts_prev = gene.tslast
 		if (!tsnext)
 			break
 		tsnext.ts_prev.ts_next =		// (restore for play)
 			tsfirst = tsnext
 
 		// next line
+		gene.tslast = tsfirst.ts_prev
+		tsfirst.ts_prev = null
+		set_sym_line()
 		gen_init()
 		if (!tsfirst)
 			break
-		tslast = tsfirst.ts_prev
-		tsfirst.ts_prev = null;
-		set_sym_line();
 		lwidth = get_lwidth()	// the image size may have changed
 	}
 
@@ -14757,15 +14930,21 @@ Abc.prototype.output_music = function() {
 	v = nv
 	while (--v >= 0) {
 		p_v = voice_tb[v]
-		if (p_v.sym && p_v.s_prev)
-			p_v.sym.prev = p_v.s_prev
+		if (p_v.s_prev)		// restore link start line to previous line
+			p_v.s_prev.next.prev = p_v.s_prev
 		p_v.sym = p_v.osym
+		if (p_v.sym) {
+			if (p_v.sym.next)
+			        p_v.sym.next.prev = p_v.sym
+			if (p_v.sym.ts_next)
+			        p_v.sym.ts_next.ts_prev = p_v.sym
+		}
 	}
 	ts1st.p_v.meter = meter1
 }
 // abc2svg - parse.js - ABC parse
 //
-// Copyright (C) 2014-2025 Jean-Francois Moine
+// Copyright (C) 2014-2026 Jean-Francois Moine
 //
 // This file is part of abc2svg-core.
 //
@@ -15090,13 +15269,20 @@ function get_st_lines(param) {
 }
 
 // create a block symbol in the tune body
-function new_block(subtype) {
+function new_block(subtype, play) {
     var	s = {
 			type: C.BLOCK,
 			subtype: subtype,
 			dur: 0
 		}
 
+	if (play) {
+		s.play = s.invis = 1 //true
+	} else {
+		if (curvoice.clone)
+			do_cloning()
+		curvoice = voice_tb[0]		// switch to the main voice
+	}
 	sym_link(s)
 	return s
 }
@@ -15158,27 +15344,13 @@ Abc.prototype.set_vp = function(a) {
 
 			// instrument=M/N => score=MN and sound=cN
 			// (instrument=M == instrument=M/M)
-			item = a.shift()
-			val = item.indexOf('/')
-			if (val < 0) {
-				val = get_interval('c' + item)
-				if (val == undefined)
-					break
-				curvoice.sound = val
-				tr_p |= 2
-				val = 0
+			val = a.shift().split('/')
+			if (val.length == 1) {
+				self.set_vp(["sound=", 'c' + val[0]])
 			} else {
-				val = get_interval('c' + item.slice(val + 1))
-				if (val == undefined)
-					break
-				curvoice.sound = val
-				tr_p |= 2
-				val = get_interval(item.replace('/', ''))
-				if (val == undefined)
-					break
+				self.set_vp(["sound=", 'c' + val[1]])
+				self.set_vp(["score=", val.join('')])
 			}
-			curvoice.score = cfmt.sound ? curvoice.sound : val
-			tr_p |= 1
 			break
 		case "map=":			// %%voicemap
 			curvoice.map = a.shift()
@@ -15227,10 +15399,14 @@ Abc.prototype.set_vp = function(a) {
 			// score=MN
 			// (score=M == score=Mc)
 			item = a.shift()
-			if (cfmt.sound)
+			if (cfmt.sound && curvoice.time)
 				break
 			val = get_interval(item, true)
 			if (val != undefined) {
+				if (!curvoice.time)	// keep the first score shift
+					curvoice.tr_ins = -val
+				if (cfmt.sound)
+					break
 				curvoice.score = val
 				tr_p |= 1
 			}
@@ -15259,8 +15435,10 @@ Abc.prototype.set_vp = function(a) {
 				break
 			curvoice.sound = val
 			if (cfmt.sound)
-				curvoice.score = val
+				curvoice.score = (curvoice.score || 0) + val
 			tr_p |= 2
+			if (!curvoice.time)		// keep the first sound shift
+				curvoice.tr_ins = val	// instrument sound
 			break
 		case "subname=":
 		case "sname=":
@@ -15318,7 +15496,7 @@ Abc.prototype.set_vp = function(a) {
 				s = item
 				break
 			default:
-				if ("GFC".indexOf(item[0]) >= 0)
+				if (/^[GFC][1-5]?([+-^_]8)?$/.test(item))
 					s = item
 				else if (item.slice(-1) == '=')
 					a.shift()
@@ -15667,7 +15845,9 @@ function new_meter(p) {
 						break
 					meter.top += p[i++]
 				}
-				m1 = eval(meter.top.replace(/ /g, '+'))
+				m1 = meter.top
+					.split(/[ +]+/)
+					.reduce((a, v) => a + +v, 0)
 				break
 			}
 			if (!in_parenth) {
@@ -15889,6 +16069,7 @@ function do_info(info_type, text) {
 		switch (info_type) {
 		default:
 			return
+		case 'L':
 		case 'P':
 		case 'Q':
 		case 'V':
@@ -16047,7 +16228,7 @@ function adjust_dur(s) {
 
 /* -- parse a bar -- */
 function new_bar() {
-	var	s2, c, bar_type,
+	var	s2, c, bar_type, i,
 		line = parse.line,
 		s = {
 			type: C.BAR,
@@ -16149,6 +16330,11 @@ function new_bar() {
 			delete s.text
 		}
 		curvoice.tie_s_rep = null	// no tie anymore on new variant
+		i = curvoice.sls.length
+		while (--i >= 0) {		// remove the slurs with repeat
+			if (!curvoice.sls[i].rep)
+				curvoice.sls.splice(i, 1)
+		}
 	}
 
 	// handle the accidentals (ties and repeat)
@@ -16160,6 +16346,10 @@ function new_bar() {
 				curvoice.acc_tie_rep = curvoice.acc_tie.slice()
 			else if (curvoice.acc_tie_rep)
 				curvoice.acc_tie_rep = null
+			for (i = 0; i < curvoice.sls.length; i++) {
+				if (!curvoice.sls[i].rep)
+					curvoice.sls[i].rep = 1
+			}
 		} else {
 			curvoice.tie_s = curvoice.tie_s_rep
 			if (curvoice.acc_tie_rep)
@@ -16180,7 +16370,8 @@ function new_bar() {
 		s2 = curvoice.last_sym
 
 		// if the previous symbol is also a bar
-		if (s2 && s2.type == C.BAR) {
+		if (s2 && s2.type == C.BAR
+		 && !s2.text) {
 //		&& !s2.a_gch && !s2.a_dd
 //		&& !s.a_gch && !s.a_dd) {
 
@@ -16655,7 +16846,15 @@ function slur_add(s, nt) {		// nt = note if slur ending on note
 		// the slur must not start and stop on a same symbol
 		if (sl.ss == s)
 			continue
-		curvoice.sls.splice(i, 1)
+
+		// if there was a repeat (|: or [1), keep the slur in the voice
+		if (sl.rep) {
+			if (sl.rep >= 10)
+				break
+			sl.rep = 10		// normal end
+		} else {
+			curvoice.sls.splice(i, 1)
+		}
 		sl.se = s			// ending symbol
 		if (nt)
 			sl.nte = nt
@@ -16671,17 +16870,18 @@ function slur_add(s, nt) {		// nt = note if slur ending on note
 	}
 
 	// the lack of a starting slur may be due to a repeat
+    if (sl && sl.rep)					// if repeat
 	for (s2 = s.prev; s2; s2 = s2.prev) {
 		if (s2.type == C.BAR
-		 && s2.bar_type[0] == ':'
-		 && s2.text) {
+		 && (s2.bar_type[0] == ':'
+		  || s2.text)) {
 			if (!s2.sls)
 				s2.sls = [];
 			s2.sls.push({
-//fixme: should go back to the bar "|1" and find the slur type...
 				ty: C.SL_AUTO,
 				ss: s2,
-				se: s
+				se: s,
+				slr: sl		// (for the slur direction)
 			})
 			if (nt)
 				s2.sls[s2.sls.length - 1].nte = nt
@@ -16863,15 +17063,15 @@ Abc.prototype.new_note = function(grace, sls) {
 	case 'Z':
 		s.type = C.MREST;
 		c = line.next_char()
-		s.nmes = (c > '0' && c <= '9') ? line.get_int() : 1;
+		s.nmeas = (c > '0' && c <= '9') ? line.get_int() : 1;
 		if (curvoice.wmeasure == 1) {
 			error(1, s, "multi-measure rest, but no measure!")
 			return
 		}
-		s.dur = curvoice.wmeasure * s.nmes
+		s.dur = curvoice.wmeasure * s.nmeas
 
 		// convert 'Z'/'Z1' to a whole measure rest
-		if (s.nmes == 1) {
+		if (s.nmeas == 1) {
 			s.type = C.REST;
 			s.dur_orig = s.dur;
 			s.fmr = 1		// full measure rest
@@ -16879,12 +17079,10 @@ Abc.prototype.new_note = function(grace, sls) {
 				pit: 18,
 				dur: s.dur
 			}]
+			s.nmeas = 0
 		} else {
 			glovar.mrest_p = true
-			if (par_sy.voices.length == 1) {
-				s.tacet = curvoice.tacet
-				delete s.invis	// show the 'H' when 'Xn'
-			}
+			s.tacet = curvoice.tacet
 		}
 		break
 	case 'y':
@@ -17445,9 +17643,14 @@ function parse_music_line() {
 
 	// parse a macro
 	function parse_mac(k, m, b) {
-	    var	te, ti, curv, s,
+	    var	te, ti, curv,
 		line_sav = line,
-		istart_sav = parse.istart;
+		istart_sav = parse.istart,
+		s = curvoice.last_sym
+
+		if (!s
+		 && cfmt.writefields.indexOf('m') < 0)
+			return syntax(1, "Bad length of the macro sequence")
 
 		parse.line = line = new scanBuf;
 		parse.istart += line_sav.index;
@@ -17457,7 +17660,6 @@ function parse_music_line() {
 
 			// build the display sequence from the original sequence
 			line.buffer = k.replace('n', n2n(b))
-			s = curvoice.last_sym
 			ti = curvoice.time		// start time
 			parse_seq(true)
 			if (!s)
@@ -17869,7 +18071,7 @@ function parse_music_line() {
 }
 // abc2svg - subs.js - text output
 //
-// Copyright (C) 2014-2025 Jean-Francois Moine
+// Copyright (C) 2014-2026 Jean-Francois Moine
 //
 // This file is part of abc2svg-core.
 //
@@ -17920,7 +18122,7 @@ var add_fstyle = abc2svg.el
 	.000,.000,.000,.000,.000,.000,.000,.000,	// 10
 	.000,.000,.000,.000,.000,.000,.000,.000,
 	.250,.333,.408,.500,.500,.833,.778,.333,	// 20
-	.333,.333,.500,.564,.250,.564,.250,.278,
+	.333,.333,.500,.564,.250,.333,.250,.278,
 	.500,.500,.500,.500,.500,.500,.500,.500,	// 30
 	.500,.500,.278,.278,.564,.564,.564,.444,
 	.921,.722,.667,.667,.722,.611,.556,.722,	// 40
@@ -18627,8 +18829,6 @@ Abc.prototype.tunhd = function() {
     var	i, j, area, composer, origin, rhythm, down1, down2, p,
 		lwidth = get_lwidth()
 
-	vskip(cfmt.topspace)
-
 	/* titles */
 	if (info.T
 	 && cfmt.writefields.indexOf('T') >= 0) {
@@ -18735,7 +18935,7 @@ function write_heading() {
 } // write_heading()
 // abc2svg - svg.js - svg functions
 //
-// Copyright (C) 2014-2025 Jean-Francois Moine
+// Copyright (C) 2014-2026 Jean-Francois Moine
 //
 // This file is part of abc2svg-core.
 //
@@ -18858,13 +19058,13 @@ var tgls = {
   flu5: {x:-.3, y:12.5, c:"\ue248"},
   fld5: {x:-.3, y:-14, c:"\ue249"},
  "acc-1": {x:-1, y:0, c:"\ue260"},		// flat
- "cacc-1": {x:-18, y:0, c:"\ue26a\ue260\ue26b"}, // courtesy flat (note deco)
+ "cacc-1": {x:0, y:0, c:"\ue26a\ue260\ue26b"}, // courtesy flat (note deco)
  "sacc-1": {x:-1, y:0, sc:.7, c:"\ue260"},	// small flat (editorial)
   acc3: {x:-1, y:0, c:"\ue261"},		// natural
- "cacc3": {x:-18, y:0, c:"\ue26a\ue261\ue26b"},	// courtesy natural (note deco)
+ "cacc3": {x:0, y:0, c:"\ue26a\ue261\ue26b"},	// courtesy natural (note deco)
   sacc3: {x:-1, y:0, sc:.7, c:"\ue261"},	// small natural (editorial)
   acc1: {x:-2, y:0, c:"\ue262"},		// sharp
- "cacc1": {x:-18, y:0, c:"\ue26a\ue262\ue26b"},	// courtesy sharp (note deco)
+ "cacc1": {x:0, y:0, c:"\ue26a\ue262\ue26b"},	// courtesy sharp (note deco)
   sacc1: {x:-2, y:0, sc: .7, c:"\ue262"},	// small sharp (editorial)
   acc2: {x:-3, y:0, c:"\ue263"},	// double sharp
  "acc-2": {x:-3, y:0, c:"\ue264"},	// double flat
@@ -18918,8 +19118,8 @@ var tgls = {
   roll: {x:0, y:0, c:"\ue618"},
   thumb: {x:-2, y:-2, c:"\ue624"},
   snap: {x:-2, y:-2, c:"\ue630"},
-  ped: {x:-10, y:0, c:"\ue650"},
-  pedoff: {x:-5, y:0, c:"\ue655"},
+  ped: {x:-10, y:-2, c:"\ue650"},
+  pedoff: {x:-5, y:-2, c:"\ue655"},
  "mtro.": {x:0, y:0, c:"\ue910"},	// tempus perfectum prolatione perfecta
   mtro:   {x:0, y:0, c:"\ue911"},		// tempus perfectum
  "mtro|": {x:0, y:0, c:"\ue912"},	// tempus perfectum (twice as fast)
@@ -19010,7 +19210,8 @@ function defs_add(text) {
 				break
 			ie += 3 + tag.length
 		}
-		if (text.substr(is, 7) == '<filter')
+		if (text.substr(is, 7) == '<filter'
+		 || text.substr(is, 7) == '<marker')
 			fulldefs += text.slice(is, ie) + '\n'
 		else
 			glyphs[gl] = text.slice(is, ie)
@@ -19414,6 +19615,8 @@ function xygl(x, y, gl) {
 			if (tgl.sc) {
 				out_XYAB('<text transform="translate(X,Y) scale(A)">B</text>\n',
 					x, y, tgl.sc, tgl.c);
+			} else if (tgl.c.length > 1) {		// many glyphs
+				out_XYAB('<text x="X" y="Y">A</text>\n', x, y, tgl.c)
 			} else {
 //				out_XYAB('<text x="X" y="Y">A</text>\n', x, y, tgl.c)
 				gla[0].push(sx(x))
@@ -19450,31 +19653,64 @@ function out_brace(x, y, h) {
 			')">' + tgls.brace.c + '</text>\n'
 }
 
+// staff system bracket or wings for repeat bars
+// 'f'= bit0 = 0 for [ or 1 for ]
+//	bit1 = 1 for no top wing
+//	bit2 = 1 for no bottom wing
+function out_wings(x, y, h, f) {
+	x += posx
+	y = posy - y - 1
+	h += 2
+	output += '<path d="m' + x.toFixed(1) + ' ' + y.toFixed(1)
+	if (f & 1) {
+		output += (f & 2)
+			? 'h-3\n v'
+			: 'c-10.5 1 -12 -4.5 -12 -3.5c0 1 3.5 5.5 9 5.5\n v'
+		output += h.toFixed(1)
+			+ ((f & 4)
+			? 'h3"/>\n'
+			: 'c-5 0 -9 4.5 -8.5 5.5c0 1 1.5 -4.5 12 -3.5"/>\n')
+	} else {
+		output += (f & 2)
+			? 'h3\n v'
+			: 'c10.5 1 12 -4.5 12 -3.5c0 1 -3.5 5.5 -9 5.5\n v'
+		output += h.toFixed(1)
+			+ ((f & 4)
+			? 'h-3"/>\n'
+			: 'c5 0 9 4.5 8.5 5.5c0 1 -1.5 -4.5 -12 -3.5"/>\n')
+	}
+} // out_wings()
+
 // staff system bracket
 function out_bracket(x, y, h) {
-	x += posx - 5;
-	y = posy - y - 3;
-	h += 2;
-	output += '<path d="m' + x.toFixed(1) + ' ' + y.toFixed(1) + '\n\
-	c10.5 1 12 -4.5 12 -3.5c0 1 -3.5 5.5 -8.5 5.5\n\
-	v' + h.toFixed(1) + '\n\
-	c5 0 8.5 4.5 8.5 5.5c0 1 -1.5 -4.5 -12 -3.5"/>\n'
+	out_wings(x - 5, y + 2, h, 0)
 }
 // hyphen
 function out_hyph(x, y, w) {
-	var	n, a_y,
-		d = 25 + ((w / 20) | 0) * 3
+    var	i,
+	d = 7,					// offset 1st hyphen and hyphen width
+	n = w / d / 6 |0			// number of hyphens less 1
 
-	if (w > 15.)
-		n = ((w - 15) / d) | 0
+	if (!n)					// if only one hyphen
+		d = (w - d) / 2 + 2		// x offset
 	else
-		n = 0;
-	x += (w - d * n - 5) / 2;
-	out_XYAB('<path class="stroke" stroke-width="1.2"\n\
-	stroke-dasharray="5,A"\n\
-	d="mX YhB"/>\n',
-		x, y + 4,		// set the line a bit upper
-		Math.round((d - 5) / stv_g.scale), d * n + 5)
+		w -= d * 3			// ending spaces and the last hyphen
+	x += d					// offset first hyphen
+	if (n) {
+		x -= d / 2			// 1st hyphen a bit closer
+		w += d				// last hyphen a bit furtherer
+	}
+
+	output += '<text class="' + font_class(gene.curfont)
+		+ '" x="' + sx(x).toFixed(2)
+	i = n
+	d = w / n
+	while (--n >= 0) {
+		x += d
+		output += "," + sx(x).toFixed(2)
+	}
+	output += '" y="' + sy(y).toFixed(2)
+		+ '">' + '-'.repeat(i + 1) + '</text>\n'
 }
 // stem [and flags]
 function out_stem(x, y, h, grace,
@@ -20138,7 +20374,11 @@ function svg_flush() {
 		i = 1			// header and first music line
 		blkdiv = 0
 	}
+	if (fmt.shrinksys)
+		user.img_out(`<div style="height:${posy - fmt.shrinksys}px">`)
 	user.img_out(head + output + g + "</svg>");
+	if (fmt.shrinksys)
+		user.img_out("</div>")
 	if (i)
 		user.img_out("</div>")
 	output = ""
@@ -20160,7 +20400,7 @@ function blk_flush() {
 Abc.prototype.blk_flush = blk_flush
 // abc2svg - tune.js - tune generation
 //
-// Copyright (C) 2014-2025 Jean-Francois Moine
+// Copyright (C) 2014-2026 Jean-Francois Moine
 //
 // This file is part of abc2svg-core.
 //
@@ -20308,7 +20548,7 @@ function sort_all() {
 
 	// check if different bars at the same time
 	function b_chk() {
-	    var	bt, s, s2, v, t,
+	    var	bt, s, s2, s3, v, t,
 		ir = 0
 
 		while (1) {
@@ -20320,15 +20560,10 @@ function sort_all() {
 			 || s.time != time)
 				continue
 			if (!bt) {
+				s3 = s
 				bt = s.bar_type
-				if (s.text && bt == '|')
-					t = s.text
-				continue
-			}
-			if (s.bar_type != bt)
-				break
-			if (s.text && !t && bt == '|') {
-				t = s.text
+			} else if (s.bar_type != bt
+				|| s.text != s3.text) {
 				break
 			}
 		}
@@ -20337,42 +20572,85 @@ function sort_all() {
 			return			// no problem
 
 		// change "::" to ":| |:"
-		// and    "|1" to "| [1"
-		if (bt == "::" || bt == ":|"
-		 || t) {
+		// or     "|1" to "| [1"
+		if (bt[0] == ':'
+		 && s.bar_type[0] == ':'
+		 && (bt == "::" || s.bar_type == '::')) {
 			ir = 0
-			bt = t ? '|' : "::"
 			while (1) {
 				v = vn[ir++]
 				if (v == undefined)
-					break
+					return
 				s = vtb[v]
-				if (!s || s.invis
-				 || s.bar_type != bt
-				 || (bt == '|' && !s.text))
+				if (!s || s.invis)
 					continue
-				s2 = clone(s)
-				if (bt == "::") {
-					s.bar_type = ":|"
-					s2.bar_type = "|:"
-				} else {
-//					s.bar_type = '|'
-					delete s.text
-					delete s.rbstart
-					s2.bar_type = '['
-					s2.invis = 1 //true
-					s2.xsh = 0
+				if (s.bar_type[0] != ':') // must be :: or :|
+					break
+				if (s.bar_type != '::') {
+					if (s.bar_type != ":|")
+						break
+					s2 = s
+					while (s2.next
+					 && s2.next.time == s3.time) {
+						s2 = s2.next
+						if (s2.bar_type)
+							break
+					}
+					if (s2.bar_type == "|:")
+						continue
+					break
 				}
+				s2 = clone(s)
+				s.bar_type = ":|"
+				s2.bar_type = "|:"
 				s2.next = s.next
 				if (s2.next)
 					s2.next.prev = s2
 				s2.prev = s
 				s.next = s2
 			}
-		} else {
-			error(1, s, "Different bars $1 and $2",
-				(bt + (t || '')), (s.bar_type + (s.text || '')))
+		} else if (s3.text || s.text) {
+			if (!s3.text)
+				s3 = s
+			t = s3.text
+			ir = 0
+			while (1) {
+				v = vn[ir++]
+				if (v == undefined)
+					return
+				s = vtb[v]
+				if (!s || s.invis)
+					continue
+				if (s.text) {
+					if (s.text == t)
+						continue
+					break
+				}
+				s2 = s
+				while (s2.next
+				 && s2.next.time == s.time) {
+					s2 = s2.next
+					if (s2.text)
+						break
+				}
+				if (!s2.text || s2.text != t)
+					break
+				s2 = clone(s)
+				delete s.text
+				delete s.rbstart
+				s2.bar_type = '['
+				s2.invis = 1 //true
+				s2.xsh = 0
+				s2.next = s.next
+				if (s2.next)
+					s2.next.prev = s2
+				s2.prev = s
+				s.next = s2
+			}
 		}
+		error(1, s3, "Different bars $1 and $2",
+			(bt + (s3.text || '')),
+			(s.bar_type + (s.text || '')))
 	} // b_chk()
 
 	// set the first symbol of each voice
@@ -20446,7 +20724,10 @@ function sort_all() {
 				s.prev.next =
 					s.prev.ts_next = s.next
 				if (s.next) {
-					s.next.part = s	// to the next symbol
+					if (s.next.type == C.KEY && s.next.next)
+						s.next.next.part = s
+					else
+						s.next.part = s	// to the next symbol
 					s.next.prev = s.prev
 					if (s.soln)
 						s.next.soln = 1 //true
@@ -20529,7 +20810,10 @@ function sort_all() {
 					s.p_v.sym = s.next
 				vtb[v] = s.next
 				if (s.next) {
-					s.next.part = s	// to the next symbol
+					if (s.next.type == C.KEY && s.next.next)
+						s.next.next.part = s
+					else
+						s.next.part = s	// to the next symbol
 					s.next.prev = s.prev
 					if (s.soln)
 						s.next.soln = 1 //true
@@ -20650,6 +20934,8 @@ Abc.prototype.voice_adj = function (sys_chg) {
 				sl = p_voice.sls.shift()
 				if (!sl)
 					break
+				if (sl.rep)		// if slur with repeat
+					continue
 				s = sl.ss
 //					error(1, s, "Lack of ending slur(s)")
 					if (!s.sls)
@@ -20710,6 +20996,10 @@ Abc.prototype.voice_adj = function (sys_chg) {
 					break
 				}
 				continue
+			case C.MREST:
+				if (voice_tb.length == 1 && s.tacet && s.invis)
+					s.invis = 0	// show the |---|
+				break
 			case C.NOTE:
 				if (s.feathered_beam)
 					set_feathered_beam(s)
@@ -21090,6 +21380,17 @@ Abc.prototype.do_pscom = function(text) {
 	case "linebreak":
 		set_linebreak(param)
 		return
+	case "loadjs":				// any JS file
+		cmd = param.match(/[^\s]+/)
+		if (!cmd)
+			return
+		cmd = cmd[0]
+		param = param.replace(cmd, '').trim()
+		b = cmd.match(/([^/]*)\.js/)
+		b = b ? b[1] : cmd
+		if (abc2svg[b])
+			abc2svg[b](self, param)	// set the Abc instance and argument
+		return
 	case "map":
 		get_map(param)
 		return
@@ -21213,8 +21514,6 @@ Abc.prototype.do_pscom = function(text) {
 		if (len < 1)
 			len = 90
 		if (parse.state >= 2) {
-			if (curvoice.clone)
-				do_cloning()
 			s = new_block(cmd);
 			s.x = (lwidth - len) / 2 / cfmt.scale;
 			s.l = len / cfmt.scale;
@@ -21271,7 +21570,7 @@ Abc.prototype.do_pscom = function(text) {
 		}
 		if (param.slice(-1) == 'f') {
 			s.stbrk_forced = true
-			param = param.replace(/\sf$/, '')
+			param = param.replace(/\s+f$/, '')
 		}
 		if (param) {
 			val = get_unit(param)
@@ -21280,8 +21579,11 @@ Abc.prototype.do_pscom = function(text) {
 				return
 			}
 			s.xmx = val
-		} else {
-			s.xmx = 14
+		} else {		// no width, change to %%staves without synchro.
+			s.type = C.STAVES
+			s.sy = clone(par_sy, 2)		// clone the staves and voices
+			par_sy.next = s.sy
+			par_sy = s.sy
 		}
 		sym_link(s)
 		return
@@ -21311,8 +21613,6 @@ Abc.prototype.do_pscom = function(text) {
 		k = cmd[0] == 'c' ? 'c' : cfmt.textoption
 		set_font("text")
 		if (parse.state >= 2) {
-			if (curvoice.clone)
-				do_cloning()
 			s = new_block("text")
 			s.text = param
 			s.opt = k
@@ -21362,8 +21662,6 @@ Abc.prototype.do_pscom = function(text) {
 			return
 		}
 		if (parse.state >= 2) {
-			if (curvoice.clone)
-				do_cloning()
 			s = new_block(cmd);
 			s.sk = val
 			return
@@ -21379,8 +21677,6 @@ Abc.prototype.do_pscom = function(text) {
 	case "scale":
 	case "staffwidth":
 		if (parse.state >= 2) {
-			if (curvoice.clone)
-				do_cloning()
 			s = new_block(cmd);
 			s.param = param
 			return
@@ -21632,7 +21928,7 @@ function fill_mr_ba(p_v) {
 		frm: 1, //true			// full measure rest
 		dur: dur,
 		dur_orig: dur,
-		nmes: dur / p_v.wmeasure,
+		nmeas: dur / p_v.wmeasure,
 		notes: [{
 			pit: 18,
 			dur: dur
@@ -21693,9 +21989,11 @@ function get_staves(cmd, parm) {
 		if (p_voice.time > maxtime)
 			maxtime = p_voice.time
 	}
-	if (!maxtime) {				// if first %%staves
+	if (!maxtime) {				// if %%staves at start of tune
 		par_sy.staves = []
 		par_sy.voices = []
+		if (!a_vf)
+			return syntax(1, errs.bad_val, '%%' + cmd)
 	} else {
 //		if (nv)					// if many voices
 		self.voice_adj(1)
@@ -22461,7 +22759,7 @@ function goto_tune() {
 }
 // abc2svg - lyrics.js - lyrics
 //
-// Copyright (C) 2014-2025 Jean-Francois Moine
+// Copyright (C) 2014-2026 Jean-François Moine
 //
 // This file is part of abc2svg-core.
 //
@@ -22637,7 +22935,7 @@ function get_lyrics(p, cont) {
 		if (!p[i])
 			break
 		ln = 0
-		j = parse.istart + i + 2	// start index
+		j = parse.istart + i			// start index
 		switch (p[i]) { 
 		case '|':
 			while (s && s.type != C.BAR)
@@ -22650,9 +22948,10 @@ function get_lyrics(p, cont) {
 			i++
 			continue
 		case '-':
+			word = word == "_" ? "_" : "-"
+			break
 		case '_':
-			word = p[i]
-			ln = p[i] == '-' ? 2 : 3	// line continuation
+			word = word == "-" || (ly && ly.ln) ? "-" : "_"
 			break
 		case '*':
 			word = ""
@@ -22675,7 +22974,7 @@ function get_lyrics(p, cont) {
 					i++
 					continue
 				case '-':
-					ln = 1		// start of line
+					ln = p[i + 1] == '-' ? 2 : 1
 					break
 				case '\\':
 					if (!p[++i])
@@ -22730,11 +23029,10 @@ function get_lyrics(p, cont) {
 // install the words under a note
 // (this function is called during the generation)
 function ly_set(s) {
-    var	i, j, ly, d, s1, s2, p, w, spw, xx, sz, shift, dw, r,
+    var	i, ly, s1, s2, p, w, spw, sz, shift, r,
 	s3 = s,				// start of the current time sequence
 	wx = 0,
 	wl = 0,
-	n = 0,
 	dx = 0,
 	a_ly = s.a_ly,
 	align = 0
@@ -22742,25 +23040,9 @@ function ly_set(s) {
 	// get the available horizontal space before the next lyric words
 	for (s2 = s.ts_next; s2; s2 = s2.ts_next) {
 		if (s2.seqst) {
-			dx += s2.shrink
-			n++			// number of symbols without word
-		}
-		if (s2.bar_type) {		// stop on a bar
-			dx += 3			// and take some of its spacing
+			dx = s2.shrink
 			break
 		}
-		if (!s2.a_ly)
-			continue
-		i = s2.a_ly.length
-		while (--i >= 0) {
-			ly = s2.a_ly[i]
-			if (!ly)
-				continue
-			if (!ly.ln || ly.ln < 2)
-				break
-		}
-		if (i >= 0)
-			break
 	}
 
 	// define the offset of the words
@@ -22769,18 +23051,19 @@ function ly_set(s) {
 		if (!ly)
 			continue
 		gene.curfont = ly.font
-		ly.t = str2svg(ly.t)
-		p = ly.t.replace(/<[^>]*>/g, '')	// remove the XML tags
-		if (ly.ln >= 2) {
+		p = ly.t
+		ly.wh = strwh(p)
+		if (p == "-" || p == "_") {
 			ly.shift = 0
 			continue
 		}
-		spw = cwid(' ') * ly.font.swfac
-		w = ly.t.wh[0]
+		spw = cwid(' ') * ly.font.swfac + 2
+		w = ly.wh[0]
 		r = abc2svg.lypre.exec(p)
 		if (s.type == C.GRACE) {		// %%graceword
 			shift = s.wl
-		} else if (r) {
+		} else if (r
+			&& r[0].length != p.length) {	// if not only a prefix
 			r = r[0]
 			if (p[0] == '(') {
 				sz = spw
@@ -22808,13 +23091,30 @@ function ly_set(s) {
 		ly.shift = shift
 		if (shift > wl)
 			wl = shift		// max left space
-		w += spw * 1.5			// space after the syllable
 		w -= shift			// right width
+		if (ly.ln) {			// if a hyphen
+			if (!s.fmt.hyphens[0]
+			 || (w > dx && w - dx < s.fmt.hyphens[1])
+			 || ly.ln > 1		// (many hyphens)
+			 || (s.dur < 384	// (C.BLEN / 4)
+			  && s.beam_end)
+			 || s.next.bar_type
+			 || (w <= dx
+			  && (dx - w) > s.fmt.hyphens[0])) {
+				w += spw * 3
+			} else {
+				ly.rm = 1	// remove the hyphen
+				w += shift
+			}
+		} else {
+			w += spw * 2		// space after the syllable
+		}
 		if (w > wx)
-			wx = w			// max width
+			wx = w
 	}
 
 	// set the left space
+    if (!ly.rm) {
 	while (!s3.seqst)
 		s3 = s3.ts_prev
 	if (s3.ts_prev && s3.ts_prev.bar_type)
@@ -22823,22 +23123,13 @@ function ly_set(s) {
 		s3.shrink += wl - s3.wl
 		s3.wl = wl
 	}
+    }
 
 	// if not room enough, shift the following notes to the right
-	dx -= 6
-	if (dx < wx && s2) {
-		dx = (wx - dx) / n
-		s1 = s.ts_next
-		while (1) {
-			if (s1.seqst) {
-				s1.shrink += dx
-				s3.wr += dx	// (needed for end of line)
-				s3 = s1
-			}
-			if (s1 == s2)
-				break
-			s1 = s1.ts_next
-		}
+	if (wx > dx && s2) {
+		wx -= dx
+		s2.shrink += wx
+		s.wr += wx
 	}
 
 	if (align > 0) {
@@ -22853,19 +23144,59 @@ function ly_set(s) {
 /* -- draw the lyrics under (or above) notes -- */
 /* (the staves are not yet defined) */
 function draw_lyric_line(p_voice, j, y) {
-	var	p, lastx, w, s, s2, ly, lyl, ln,
-		hyflag, lflag, x0, shift
+    var	p, lastx, w, s, ly, lyl, ln,
+	lflag, x0, shift,
+	hyflag = {}
 
-	if (p_voice.hy_st & (1 << j)) {
-		hyflag = true;
-		p_voice.hy_st &= ~(1 << j)
-	}
+	// output a syllable
+	function out_ly(s, w, p) {
+		if (s.a_ly && s.a_ly[j]
+		 && (user.anno_start || user.anno_stop)) {
+		    var	s2 = {
+				p_v: s.p_v,
+				st: s.st,
+				istart: s.a_ly[j].istart,
+				iend: s.a_ly[j].iend,
+				ts_prev: s,
+				ts_next: s.ts_next,
+				x: lastx,
+				y: y,
+				ymn: y,
+				ymx: y + gene.curfont.size,
+				wl: 0,
+				wr: w
+			}
+			anno_start(s2, 'lyrics')
+		}
+		xy_str(lastx, y, p)
+		if (s2)
+			anno_stop(s2, 'lyrics')
+	} // out_ly()
+
+	function set_hy(v) {
+		if (v) {
+			hyflag.s = s
+			hyflag.p = p
+			hyflag.w = w
+		} else {
+			hyflag.s = null
+			hyflag.p = ""
+			hyflag.w = 0
+		}
+		hyflag.rm = ly?.rm
+	} // set_hy()
+
 	for (s = p_voice.sym; /*s*/; s = s.next)
 		if (s.type != C.CLEF
 		 && s.type != C.KEY && s.type != C.METER)
 			break
-	lastx = s.prev ? s.prev.x : tsfirst.x;
-	x0 = 0
+	x0 = s.x - s.wl - 10
+	lastx = x0
+	set_hy(0)
+	if (p_voice.hy_st & (1 << j)) {
+		hyflag.s = s
+		p_voice.hy_st &= ~(1 << j)
+	}
 	for ( ; s; s = s.next) {
 		if (s.a_ly)
 			ly = s.a_ly[j]
@@ -22876,8 +23207,8 @@ function draw_lyric_line(p_voice, j, y) {
 			case C.REST:
 			case C.MREST:
 				if (lflag) {
-					out_wln(lastx + 3, y, x0 - lastx);
-					lflag = false;
+					out_wln(lflag, y, x0 - lflag)
+					lflag = 0
 					lastx = s.x + s.wr
 				}
 			}
@@ -22886,60 +23217,55 @@ function draw_lyric_line(p_voice, j, y) {
 		if (ly.font != gene.curfont)		/* font change */
 			gene.curfont = ly.font
 		p = ly.t;
+		if (p == "-")
+			continue
 		ln = ly.ln || 0
-		w = p.wh[0]
+		w = ly.wh[0]
 		shift = ly.shift
-		if (hyflag) {
-			if (ln == 3) {			// '_'
-				ln = 2
-			} else if (ln < 2) {		// not '-'
-				out_hyph(lastx, y, s.x - shift - lastx);
-				hyflag = false;
-				lastx = s.x + s.wr
-			}
-		}
-		if (lflag
-		 && ln != 3) {				// not '_'
-			out_wln(lastx + 3, y, x0 - lastx + 3);
-			lflag = false;
-			lastx = s.x + s.wr
-		}
-		if (ln >= 2) {				// '-' or '_'
-			if (x0 == 0 && lastx > s.x - 18)
-				lastx = s.x - 18
-			if (ln == 2)			// '-'
-				hyflag = true
-			else
-				lflag = true;
-			x0 = s.x - shift
+
+		if (p == "_") {
+			if (!lflag)
+				lflag = x0 + 3
+			x0 = s.x - shift + w
 			continue
 		}
-		x0 = s.x - shift;
-		if (ln)					// '-' at end
-			hyflag = true
-		if (user.anno_start || user.anno_stop) {
-			s2 = {
-				p_v: s.p_v,
-				st: s.st,
-				istart: ly.istart,
-				iend: ly.iend,
-				ts_prev: s,
-				ts_next: s.ts_next,
-				x: x0,
-				y: y,
-				ymn: y,
-				ymx: y + gene.curfont.size,
-				wl: 0,
-				wr: w
-			}
-			anno_start(s2, 'lyrics')
+		if (lflag) {
+			out_wln(lflag, y, x0 - lflag)
+			lflag = 0
 		}
-		xy_str(x0, y, p)
-		anno_stop(s2, 'lyrics')
-		lastx = x0 + w
+		x0 = s.x - shift
+		if (hyflag.s) {
+			if (!hyflag.rm) {
+				out_ly(hyflag.s, hyflag.w, hyflag.p)
+				lastx += hyflag.w
+				out_hyph(lastx, y, x0 - lastx)
+				set_hy(0)
+			} else {
+				x0 = lastx
+				if (!ln) {		// recenter
+					x0 += (s.x - x0 - w - hyflag.w) / 2
+					if (x0 < lastx + 5)
+						x0 = lastx + 5
+				}
+			}
+			p = hyflag.p + p		// concatenate
+			w += hyflag.w
+			set_hy(ln)			// (set or reset)
+		}
+		lastx = x0
+		if (ln) {
+			if (!hyflag.s) {
+				set_hy(1)
+				hyflag.rm = ly.rm
+			}
+			continue
+		}
+		out_ly(s, w, p)
+		x0 += w
 	}
-	if (hyflag) {
-		hyflag = false;
+	if (hyflag.s) {
+		out_ly(hyflag.s, hyflag.w, hyflag.p)
+		lastx += hyflag.w
 		x0 = realwidth - 10
 		if (x0 < lastx + 10)
 			x0 = lastx + 10;
@@ -22949,24 +23275,21 @@ function draw_lyric_line(p_voice, j, y) {
 	}
 
 	/* see if any underscore in the next line */
-	for (p_voice.s_next; s; s = s.next) {
+    if (lflag) {
+	for (s = p_voice.s_next; s; s = s.next) {
 		if (s.type == C.NOTE) {
 			if (!s.a_ly)
 				break
 			ly = s.a_ly[j]
-			if (ly && ly.ln == 3) {		 // '_'
-				lflag = true;
-				x0 = realwidth - 15
-				if (x0 < lastx + 12)
-					x0 = lastx + 12
+			if (ly && ly.t == "_") {		 // '_'
+				if (x0 < realwidth - 15)
+					x0 = realwidth - 15
 			}
 			break
 		}
 	}
-	if (lflag) {
-		out_wln(lastx + 3, y, x0 - lastx + 3);
-		lflag = false
-	}
+	out_wln(lflag, y, x0 - lflag)
+    }
 }
 
 function draw_lyrics(p_voice, nly, a_h, y,
@@ -23039,7 +23362,7 @@ function draw_all_lyrics() {
 					ly = a_ly[i]
 					if (ly) {
 						x -= ly.shift;
-						w = ly.t.wh[0]
+						w = ly.wh[0]
 						break
 					}
 				}
@@ -23056,8 +23379,8 @@ function draw_all_lyrics() {
 					if (!ly)
 						continue
 					if (!h_tb[v][i]
-					 || ly.t.wh[1] > h_tb[v][i])
-						h_tb[v][i] = ly.t.wh[1]
+					 || ly.wh[1] > h_tb[v][i])
+						h_tb[v][i] = ly.wh[1]
 				}
 			}
 		} else {
@@ -23710,6 +24033,8 @@ Abc.prototype.deco_put = function(nm, s) {
 	a_dcn.push(nm)
 	deco_cnv(s)
 }
+Abc.prototype.deco_val_tb = deco_val_tb
+Abc.prototype.decos = decos
 Abc.prototype.defs_add = defs_add
 Abc.prototype.dh_put = function(nm, s, nt) {
 	a_dcn.push(nm)
@@ -23797,7 +24122,7 @@ if (typeof module == 'object' && typeof exports == 'object') {
 }
 // abc2svg - modules.js - module handling
 //
-// Copyright (C) 2018-2025 Jean-Francois Moine
+// Copyright (C) 2018-2026 Jean-Francois Moine
 //
 // This file is part of abc2svg-core.
 //
@@ -23831,6 +24156,7 @@ abc2svg.modules = {
 	chordnames: {},
 	clip: {},
 	clairnote: { fn: 'clair' },
+	cpp: {},
 	voicecombine: { fn: 'combine' },
 	diagram: { fn: 'diag' },
 	equalbars: {},
@@ -23840,6 +24166,7 @@ abc2svg.modules = {
 	grid2: {},
 	jazzchord: {},
 	jianpu: {},
+	loadjs: {},				// dummy module
 	mdnn: {},
 	MIDI: {},
 	nns: {},
@@ -23851,6 +24178,7 @@ abc2svg.modules = {
 	soloffs: {},
 	sth: {},
 	strtab: {},
+	tablature: { fn: 'tblt' },
 	temperament: { fn: 'temper' },
 	temponame: { fn: 'tempo' },
 	tropt: {},
@@ -23885,7 +24213,7 @@ abc2svg.modules = {
 		}
 
 		// test if some keyword in the file
-	    var	m, i, fn,
+	    var	m, i, j, k, fn,
 		nreq_i = this.nreq,
 		ls = file.match(/(%%|I:).+?\b/g)
 
@@ -23897,6 +24225,32 @@ abc2svg.modules = {
 
 		for (i = 0; i < ls.length; i++) {
 			fn = ls[i].replace(/\n?(%%|I:)/, '')
+
+			if (fn == "loadjs") {	// load any JS file
+				k = 0
+				while (1) {
+					j = file.indexOf("%%loadjs ", k)
+					if (j < 0)
+						break
+					k = file.indexOf("\n", j)
+					fn = file.slice(j + 9, k)
+					j = fn.indexOf('%')
+					if (j > 0)
+						fn = fn.slice(0, j)
+					fn = fn.match(/[^\s]+/)[0]
+					m = fn.match(/([^/]*)\.js/)
+					m = m ? m[1] : fn	// module name
+					if (typeof abc2svg[m] != "function"
+							// if not statically loaded
+					 && !abc2svg.modules[m]) {
+						abc2svg.modules[m] = {loaded: 1}
+						this.nreq++
+						abc2svg.loadjs(fn, load_end)
+					}
+				}
+				continue
+			}
+
 			m = abc2svg.modules[fn]
 			if (!m || m.loaded)
 				continue
@@ -23918,4 +24272,4 @@ abc2svg.modules = {
 		return this.nreq == nreq_i
 	}
 } // modules
-abc2svg.version="v1.22.34";abc2svg.vdate="2025-11-22"
+abc2svg.version="v1.23.7";abc2svg.vdate="2026-11-08"

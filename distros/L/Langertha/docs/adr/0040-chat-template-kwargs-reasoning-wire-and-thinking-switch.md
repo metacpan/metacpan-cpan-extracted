@@ -72,8 +72,9 @@ Sources read for the wire truth: llama.cpp `tools/server/README.md`,
      `reasoning_effort` or `thinking_enabled` replaces **both** engine values
      (`Role::ReasoningEffort::_reasoning_controls_for`). Engine `reasoning_effort => 'high'`
      plus per-request `thinking_enabled => 0` is thinking off, not a contradiction. An undef
-     per-request value counts as not set. `thinking_budget` and `thinking_display` keep the
-     k46 per-key layering.
+     per-request value counts as not set. `thinking_display` keeps the k46 per-key layering;
+     `thinking_budget` does too, except against a contradicting switch from the other layer
+     (k384, below).
    - **Croak only on a same-layer contradiction**: `thinking_enabled => 0` with an effort other
      than `none`, or `1` with `none` (`Langertha::Reasoning->assert_switch_agrees`). For the
      engine attributes it fires at construction (`around BUILDARGS` on the role, which also
@@ -85,13 +86,35 @@ Sources read for the wire truth: llama.cpp `tools/server/README.md`,
      `BUILDARGS`, and in the role's resolver for readers other than the serializers). So off
      disables thinking exactly where `none` does, and the ADR 0025 temperature gate in
      `Engine::OpenAI` reads the resolved effort and sees it. Exception: a budget-control
-     profile (Gemini 2.5) takes no effort, so the off switch stays bare there and is dropped
-     with a carp; mapping it to `thinkingBudget: 0` is deferred (which 2.5 models take 0 is
-     unverified).
+     profile (Gemini 2.5) takes no effort, so there `normalize_off_switch` maps the off switch
+     to the profile's `off_value` as `thinking_budget` (k384): Flash and Flash-Lite send
+     `thinkingBudget: 0` (on Flash-Lite 0 is the off value, not the 512 floor). Gemini 2.5 Pro
+     has no `off_value` and cannot switch off; its switch stays bare and is dropped with a
+     carp. So does every other 2.5 id outside the Flash / Flash-Lite rows (the catch-all row,
+     e.g. `computer-use`, `gemini-2.5-nova`): only Flash and Flash-Lite are documented as
+     switchable, and the catch-all's budget floor is 512 so a clamp cannot turn thinking off
+     on a model that cannot. On such a profile `thinking_budget` is the same concern as the switch: in one layer
+     off + a non-zero budget, or on + 0, croaks (`assert_switch_agrees` takes the budget as a
+     third argument; -1 counts as on). Across layers a per-request `thinking_enabled`
+     replaces an engine `thinking_budget` that contradicts it, and a per-request
+     `thinking_budget` replaces a contradicting engine `thinking_enabled`; an agreeing value
+     stays (on + engine budget 512 keeps 512). `assert_switch_agrees` is not Gemini-specific, so
+     the same-layer budget croak fires on every engine (Anthropic `thinking_enabled => 0` +
+     `thinking_budget => 2048` now croaks at construction, where it used to croak at the
+     request), while a contradicting engine budget on a per-request off is replaced, not
+     croaked. When the replaced value has no wire form (Pro, engine budget 1024, per-request
+     off) nothing is sent and the engine carps, so the provider runs its dynamic default —
+     which can think more than the engine budget would have allowed; the carp says to
+     configure a low `thinking_budget` instead. The 2.5 TTS and image models take no
+     `thinkingConfig`, so layer 3 clears their `thinking_budget` (k422; the evidence for TTS is
+     Google's Firebase documentation, for the image models only derived).
    - **On without a level** has a wire form only where a level-free on-switch exists:
      `chat_template_kwargs`, the opted-in thinking toggle (MiniMax, Kimi: the profile's
      on-type), Ollama's boolean `think` (not GPT-OSS, which takes only levels), and DeepSeek
-     V3.x `thinking: {type: enabled}`. Everywhere else nothing is sent and the engine carps
+     `thinking: {type: enabled}` (V3.x, and V4 since k386: the API reference documents it for
+     both; a bare on is also the server default, so sending it only makes it explicit; the off
+     form on V4 stays `reasoning_effort: none`, which the reference documents as well).
+     Everywhere else nothing is sent and the engine carps
      once per engine instance, keyed on wire + value + model — a per-request model override
      carps again for the new model (`Reasoning->drops_thinking_enabled_on`,
      `_warn_thinking_enabled_dropped`).
@@ -158,6 +181,10 @@ Sources read for the wire truth: llama.cpp `tools/server/README.md`,
 
 ## Future work
 
-- **Per-model effort clamp on llama.cpp** from `/props` `reasoning_effort_levels`, via the ADR
-  0032 learned-capability seam (explicit probe, never implicit). Not filed yet.
-- **Gemini 2.5 off switch → `thinkingBudget: 0`** once it is verified which 2.5 models accept 0.
+- **Per-model effort clamp on llama.cpp** via the ADR 0032 learned-capability seam (explicit
+  probe, never implicit), k383. Correction: the criterion is `reasoning_effort_rejected`
+  (llama.cpp since 2026-11-16), not `reasoning_effort_levels`, which folds aliases into the
+  highest name (Qwen3.8 lists `low/medium/xhigh`, yet `high` works). Deferred.
+- **Bare `thinking_enabled => 1` on Gemini 2.5 → `dynamic_value` (-1)** — a proposal, not
+  filed. Until then the carp for a dropped on-switch still says "set reasoning_effort", which
+  does not apply there.

@@ -204,6 +204,47 @@ sub read_binary($$$)
     return $self->read_to_timeout();
 }
 
+# Read a 488.2 block
+# Format is #<n>,<m1....mn>bytes
+sub read_block($)
+{
+    my ($self) = @_;
+
+    my $buf;
+    my $ch;
+    my $count = sysread($self->{socket}, $ch, 1);
+    if ($count != 1 || $ch != '#')
+    {
+	die "Invalid 488.2 block header $count: $ch\n";
+    }
+    $count = sysread($self->{socket}, $ch, 1); # Number of digits in blocksize
+    if ($count != 1 || $ch !~ /\A[0-9]\z/)
+    {
+	die "Invalid 488.2 block digit count $count: $ch\n";
+    }
+	
+    $count = sysread($self->{socket}, my $blocksize, $ch);
+    my $data;
+    while ($blocksize > 0)
+    {
+	my $chunksize = 4096;
+	$chunksize = $blocksize if $blocksize < $chunksize;
+	$count = sysread($self->{socket}, my $chunk, $chunksize);
+	if (!defined $count)
+	{
+	    die "Incorrect 488.2 block chunk read\n";
+	}
+	elsif ($count == 0)
+	{
+	    # end of stream
+	    return $data;
+	}
+	$blocksize -= $count;
+	$data .= $chunk;
+    }
+    return $data;
+}
+
 sub warning($)
 {
     my ($self, $s) = @_;

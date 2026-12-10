@@ -31,6 +31,27 @@ use Developer::Dashboard::IndicatorStore;
 
 my $LOADED = eval { require Developer::Dashboard::WebSocket; 1 };
 
+use JSON::PP ();
+my $JSON = JSON::PP->new->allow_nonref;
+
+# Item 87 re-pin helper: the payloads of the envelopes for one
+# identity, in arrival order. A frame that is not an envelope for
+# that identity becomes the sentinel string, so shape assertions
+# fail on it by name.
+sub payloads_of {
+    my ( $identity, @frames ) = @_;
+    my @out;
+    for my $frame (@frames) {
+        my $env = eval { $JSON->decode($frame) };
+        push @out,
+          ( $env && ref $env eq 'HASH' && ( $env->{identity} // '' ) eq $identity
+              && defined $env->{payload} && !ref $env->{payload} )
+          ? $env->{payload}
+          : '__NOT_AN_ENVELOPE__';
+    }
+    return @out;
+}
+
 # Finding 4, as a source pin (the serving loop runs on the engine
 # thread; its crash cannot be provoked from the wire): the _serve
 # body must surface the caught error as a warning.
@@ -142,10 +163,10 @@ SKIP: {
     # pauses, and reads again, and is never dropped.
     my ( $slow, undef ) = Local::WebSocketProbe::ws_handshake($port);
     Local::WebSocketProbe::ws_send_text( $slow, 'ws:collector:ws.demo' );
-    my @early = Local::WebSocketProbe::ws_collect_text( $slow, 1.5 );
+    my @early = payloads_of( 'ws:collector:ws.demo', Local::WebSocketProbe::ws_collect_text( $slow, 1.5 ) );
     ok( ( grep { /^tick \d+$/ } @early ), 'finding 1: the slow client receives its stream' );
     Time::HiRes::sleep(3);
-    my @later = Local::WebSocketProbe::ws_collect_text( $slow, 1.5 );
+    my @later = payloads_of( 'ws:collector:ws.demo', Local::WebSocketProbe::ws_collect_text( $slow, 1.5 ) );
     ok( ( grep { /^tick \d+$/ } @later ),
         'finding 1: a live but slow client is untouched - still subscribed after a pause' );
     is( $server->producer_count('ws:collector:ws.demo'), 1,

@@ -325,7 +325,7 @@ else {
 like( $changes, qr/^\Q$version\E\s+\d{4}-\d{2}-\d{2}$/m, 'Changes top entry matches the bumped version' );
 ok( $security_pod ne '', 'SECURITY.pod is tracked so the release tarball ships a security policy document' );
 ok( $contributing_pod ne '', 'CONTRIBUTING.pod is tracked so the release tarball ships contribution guidance' );
-like( $security_pod, qr/security\@manif3station\.local/i, 'SECURITY.pod includes a concrete private security contact address' );
+like( $security_pod, qr/security\@daveloper-dashboard\.com/, 'SECURITY.pod includes the concrete private security contact address security@daveloper-dashboard.com' );
 
 for my $path (
     qw(
@@ -569,6 +569,16 @@ my @operator_local_files = qw(
         OldFiles/operator-data.json
         CODE/src/main.cpp
         test_by_michael/Dockerfile
+        t/1059-websocket-js-bridge-behaviour.t
+        t/lib/Local/ws-bridge-driver.js
+        t/1062-websocket-js-send.t
+        t/lib/Local/ws-send-driver.js
+        t/1066-websocket-js-frame-routing.t
+        t/lib/Local/ws-routing-driver.js
+        t/1069-websocket-js-liveness.t
+        t/lib/Local/ws-liveness-driver.js
+        t/1071-websocket-js-callback-errors.t
+        t/lib/Local/ws-callback-driver.js
         updates/2026-01-01-migrate.pl
         script/coverage-gate
         integration/blank-env/run-integration.pl

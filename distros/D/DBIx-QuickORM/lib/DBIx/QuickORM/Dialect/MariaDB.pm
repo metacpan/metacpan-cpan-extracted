@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::MariaDB;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 use parent 'DBIx::QuickORM::Dialect::MySQL';
 

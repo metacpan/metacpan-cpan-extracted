@@ -39,6 +39,11 @@ my $song = {
 				   'Swing Low Sweet Chariot'
 				  ]
 		      },
+	    'body' => [
+		       { context => '',
+			 type => "columns",
+			 value => 2 }
+		      ]
 	   };
 
 is_deeply( { %{ $s->{songs}->[0] } }, $song,

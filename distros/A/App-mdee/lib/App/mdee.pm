@@ -4,7 +4,7 @@ package App::mdee;
 # POD documentation is appended from script/mdee at release time.
 # See minil.toml for details.
 
-our $VERSION = "1.37";
+our $VERSION = "1.38";
 
 1;
 =encoding utf-8
@@ -69,7 +69,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 =head1 VERSION
 
-Version 1.37
+Version 1.38
 
 =cut
 =head1 DESCRIPTION
@@ -356,25 +356,26 @@ Supported list markers: C<*>, C<+>, C<->, C<1.>, C<1)>, C<#.>, C<#)>.
 The C<#.> and C<#)> forms are the auto-numbered lists of Pandoc's
 Markdown.
 
-=item B<--[no-]refill>
+=item B<--[no-]refill> / B<-r>
 
 Join the lines of each paragraph into one line.  Default is disabled;
 C<default[refill]=1> in the configuration file enables it.
 
-=item B<-r>
-
-Reverse the default of B<--refill>: enable it when the default is
-disabled, and disable it when C<default[refill]=1> enables it, as for
-a file which is not Markdown.  Each B<-r> reverses it again, so
-B<-rr> gives the default back.  B<--[no-]refill> given on the command
-line takes effect over it.
+B<-r> reverses the default of B<--refill>: it enables it when the
+default is disabled, and disables it when C<default[refill]=1> enables
+it, as for a file which is not Markdown.  B<--[no-]refill> given on
+the command line takes effect over it.
 
 What a paragraph is, a Markdown parser decides: a run of lines at the
 top level, in a block quote, in a list item or in a definition body.
 Those lines are joined in the original text.  Headings, tables, code
-blocks, front matter and everything else stay as written.  A hard
-line break (two or more spaces or a backslash at the end of a line)
-is kept.
+blocks, front matter and everything else stay as written, and so do
+the fences of a fenced container (C<::: note> of pandoc,
+C<:::note info> of Qiita, C<:::message alert> of Zenn), whose text
+inside is joined; a container inside another is not looked for, and
+the fences of the inner one are joined with the text of the outer
+one.  A hard line break (two or more spaces or a backslash at the end
+of a line) is kept.
 
 Lines are joined with one space, or with nothing before and after a
 fullwidth punctuation character and between two characters of a script

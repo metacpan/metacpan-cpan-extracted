@@ -104,11 +104,13 @@
 
 	<h2>Mutation testing costs time — and can hang</h2>
 	<ul>
-		<li><strong>No per-mutant timeout.</strong> The per-mutant
-		<code>prove</code> run is unbounded, so a mutant that causes infinite
-		recursion or a wait on a process stalls the whole run.
-		<a href="mutation.html#skipping">Skip markers</a> are the workaround; a
-		watchdog around the runner is the other.</li>
+		<li><strong>A hanging mutant costs a full timeout.</strong> A mutant
+		that causes infinite recursion or a wait on a process is stopped by
+		<code>--timeout</code> and counted as killed, but only after the limit
+		has passed: by default ten times the baseline run, never less than 60
+		seconds. A routine with many such mutants makes the run slow.
+		<a href="mutation.html#skipping">Skip markers</a> keep those lines from
+		being mutated at all.</li>
 		<li><strong>Four operators.</strong> Absence of survivors does not mean
 		absence of untested code — only that these four transformations are
 		caught.</li>
@@ -207,7 +209,7 @@
 
 <footer class="site-footer">
 	<div class="wrap">
-		<p>App::Test::Generator 0.53 — Copyright 2025&ndash;2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
+		<p>App::Test::Generator 0.54 — Copyright 2025&ndash;2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
 		<p>
 			<a href="https://metacpan.org/dist/App-Test-Generator">MetaCPAN</a> ·
 			<a href="https://github.com/nigelhorne/App-Test-Generator">Source</a> ·

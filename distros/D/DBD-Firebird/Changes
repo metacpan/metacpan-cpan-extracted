@@ -1,4 +1,36 @@
 Revision history for Perl extension DBD::Firebird.
+1.50 [2026-12-10]
+ * statement timeouts (Firebird 4.0+ client and server): $sth->{fb_timeout}
+   in milliseconds, also as a prepare attribute; $dbh->{fb_timeout} (or the
+   connect attribute) is the default for new statements and do()
+1.49 [2026-12-10]
+ * driver-specific names now use the fb_ prefix: DSN parameters
+   (fb_charset, fb_dialect, ...), attributes ($dbh->{fb_enable_utf8}, ...),
+   private methods ($dbh->func('fb_database_info'), ...) and catalog columns
+   (FB_OWNER_NAME, FB_COMPUTED_SOURCE, ...). The old ib_ names still work
+   as aliases, and IB_ catalog columns follow at the end of the row
+ * new connection options, in the DSN or as connect() attributes:
+   fb_session_time_zone, fb_set_bind, fb_decfloat_round, fb_decfloat_traps
+   (FB4), fb_parallel_workers, fb_max_inline_blob_size (FB5), fb_config
+   (per-connection firebird.conf settings, FB3) and fb_search_path (FB6);
+   older servers ignore them
+1.48 [2026-12-09]
+ * last_insert_id: returns a value of the last INSERT ... RETURNING on the
+   database handle (per connection, so safe with concurrent inserts)
+ * new database handle attribute ib_auto_returning: adds
+   RETURNING <identity column> to plain INSERT ... VALUES statements into
+   tables with an identity column (Firebird 3.0+), so last_insert_id works
+   after a plain INSERT; off by default
+1.47 [2026-12-09]
+ * new catalog methods column_info, foreign_key_info and statistics_info
+   (DBI specification; column defaults, comments, character sets,
+   domains, computed and identity columns, foreign key rules, descending,
+   expression and partial indexes)
+1.46 [2026-12-09]
+ * ib_dbi_metadata: PRECISION of NUMERIC/DECIMAL table, view and
+   selectable procedure columns is the declared precision (from
+   RDB$FIELDS), e.g. 5 for NUMERIC(5,2) instead of the storage maximum 9;
+   expressions still give the storage maximum
 1.45 [2026-12-09]
  * new database handle attribute ib_dbi_metadata: statement attributes
    TYPE, PRECISION and SCALE as DBI defines them (digits, non-negative

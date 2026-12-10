@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::BulkInsert;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 =pod
 
@@ -96,15 +96,47 @@ Each statement holds as many rows as C<bind_limit()> on the dialect allows, whic
 
 =item 2.
 
-If the rows take several statements, those statements run in a transaction of their own.
+On MySQL and MariaDB a statement also ends before its values pass half the server's C<max_allowed_packet>. If a row is too big to share a statement, it goes alone, and if it is bigger than the packet the database refuses it.
 
 =item 3.
 
-Inside your transaction, C<insert_many()> takes a savepoint, so a failure undoes only the rows it inserted.
+If the rows take several statements, those statements run in a transaction of their own.
 
 =item 4.
 
+Inside your transaction, C<insert_many()> takes a savepoint, so a failure undoes only the rows it inserted.
+
+=item 5.
+
 DuckDB has no savepoints, so a failure inside your transaction is not undone there. Roll the transaction back.
+
+=back
+
+=head1 WITHOUT THE SAVEPOINT
+
+    my $ok = eval {
+        $orm->txn(sub {
+            $orm->insert_many(users => [{name => 'Jo'}, {name => 'Kim'}], savepoint => 0);
+            $orm->insert_many(users => [{name => 'Lu'}, {name => 'Mo'}],  savepoint => 0);
+        });
+        1;
+    };
+
+C<< savepoint => 0 >> sends the statements inside your transaction without a
+savepoint around them. That saves two statements per call (C<SAVEPOINT> and
+C<RELEASE SAVEPOINT>) when you insert in many calls.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Use it only when a failure rolls back the whole transaction, as the C<txn()> block above does when it dies. Without the savepoint, a failed call can leave some of its rows in the transaction, and PostgreSQL aborts the transaction.
+
+=item 2.
+
+Outside a transaction it changes nothing.
 
 =back
 

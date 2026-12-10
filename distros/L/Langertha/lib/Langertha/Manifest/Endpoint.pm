@@ -1,6 +1,6 @@
 package Langertha::Manifest::Endpoint;
 # ABSTRACT: One endpoint of a provider manifest: wire dialect, base URL, auth reference
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 with 'Langertha::Manifest::Validation';
 
@@ -81,7 +81,7 @@ Langertha::Manifest::Endpoint - One endpoint of a provider manifest: wire dialec
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

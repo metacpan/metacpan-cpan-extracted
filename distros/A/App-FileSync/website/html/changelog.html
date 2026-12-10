@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Changes &mdash; App::FileSync</title>
-<meta name="description" content="Release history for App::FileSync, from the first draft to 0.003.1.">
+<meta name="description" content="Release history for App::FileSync, from the first draft to 0.004.1.">
 <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12161b" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="changelog.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="App::FileSync">
 <meta property="og:title" content="Changes &mdash; App::FileSync">
-<meta property="og:description" content="Release history for App::FileSync, from the first draft to 0.003.1.">
+<meta property="og:description" content="Release history for App::FileSync, from the first draft to 0.004.1.">
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="../css/site.css">
 </head>
@@ -42,6 +42,70 @@
 
 	<p class="lede">Revision history, newest first. The authoritative list is the
 	<code>Changes</code> file in the distribution.</p>
+
+	<h2 id="v0-004-1">0.004.1 <span class="muted">&mdash; unreleased</span></h2>
+
+	<h3>Testing</h3>
+	<ul>
+		<li>The test suite needed over 1.3 GB of memory at its peak
+		(<code>t/unit.t</code> built an 8 MB test payload one Perl scalar per byte),
+		so on small machines without swap the out-of-memory killer stopped
+		<code>cpan</code> during <code>make test</code> and nothing was installed.
+		Test content is now built a piece at a time, and no test file needs more
+		than about 150 MB.</li>
+	</ul>
+
+	<h2 id="v0-004-0">0.004.0 <span class="muted">&mdash; 9 December 2026</span></h2>
+
+	<h3>Bug fixes</h3>
+	<ul>
+		<li>A power cut during or soon after a sync could lose a file. Nothing was
+		flushed to the disk, so the client&rsquo;s base on the server (or its cache)
+		could survive while a file it described came back empty or old; the next
+		sync then copied that damaged file over the good copy on the other side,
+		with no conflict copy and nothing in the trash. An index or base left empty
+		refused every later session until it was repaired by hand. Each installed
+		file is now flushed (fsync) before it is renamed into place, the directories
+		a session changed are flushed before the base and index are written, and
+		those are flushed too. This costs one disk flush per transferred file: a
+		first sync of 2,000 small files took 8.7 seconds instead of 2.2 on an ext4
+		SSD. Unchanged files cost nothing. A disk that refuses a flush now stops the
+		sync with &ldquo;Cannot flush PATH to the disk: REASON&rdquo;, and nothing is
+		recorded as synced; a file system that cannot flush at all is used as
+		before.</li>
+		<li>A repo created with <code>--ignore</code> replaced the whole default
+		ignore list, including the reserved names. After a sync was killed
+		mid-transfer (a reboot, say), the temporary file it left behind was synced to
+		the master and every client as an ordinary file, and the client&rsquo;s
+		<code>.filesync-root</code> marker went to the master. The root marker,
+		<code>.filesync-tmp-*</code> and <code>.filesync-snapshots</code> are now
+		ignored whatever the repo&rsquo;s list says, as the documentation already
+		stated; the server also sends them in its policy, so older clients skip them
+		too.</li>
+	</ul>
+
+	<h3>Testing</h3>
+	<ul>
+		<li>t/reboot.t kills the client and the server together part way through a
+		sync whose plan holds every kind of action, then checks that the next syncs
+		lose nothing, converge and leave no temporary files. It tries one crash
+		point per request type by default and all of them under EXTENDED_TESTING
+		(and on CI). It removes each scenario&rsquo;s files as it goes, and skips
+		when the temporary directory lacks 32&nbsp;MB. The POD and the
+		<a href="how-it-works.html#interrupted">how-it-works page</a> now describe
+		what happens after an interrupted sync. A TODO test records a known
+		weakness: a killed sync can leave a redundant conflict copy if another
+		client edits the same file before the next run.</li>
+		<li>A regression test traces the flushes and renames inside the server
+		process (t/lib/SyncTrace.pm, loaded through PERL5OPT) and checks that every
+		file and directory a sync installs is on the disk before the base, index or
+		client cache that records it is written.</li>
+		<li>Two tests failed on FreeBSD (CPAN Testers): t/integration.t expected
+		JSON::XS whenever Cpanel::JSON::XS was hidden, though nothing installs it,
+		and t/unit.t&rsquo;s seek test used /dev/fd/N for a pipe, which exists on
+		FreeBSD only when fdescfs is mounted. The first now expects JSON::PP when
+		JSON::XS is absent; the second skips.</li>
+	</ul>
 
 	<h2 id="v0-003-1">0.003.1 <span class="muted">&mdash; 30 November 2026</span></h2>
 
@@ -491,7 +555,7 @@
 
 <footer class="site-footer">
 	<div class="wrap">
-		<p>App::FileSync 0.003.1 &middot; Copyright 2026 Nigel Horne &middot; GPL-2.0</p>
+		<p>App::FileSync 0.004.1 &middot; Copyright 2026 Nigel Horne &middot; GPL-2.0</p>
 		<p><a href="https://metacpan.org/dist/App-FileSync">CPAN</a> &middot;
 		<a href="https://github.com/nigelhorne/App-FileSync">GitHub</a> &middot;
 		<a href="https://github.com/nigelhorne/App-FileSync/issues">Issues</a> &middot;

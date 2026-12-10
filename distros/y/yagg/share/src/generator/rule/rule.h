@@ -51,6 +51,12 @@ public:
   // were in the previous string
   static string::size_type First_Changed() { return s_output_first_write; }
 
+  // The length the generator was asked for. A nonterminal of that length
+  // spans the whole string, so its strings are generated only once.
+  static void Set_Requested_Length(const unsigned int in_length)
+    { s_requested_length = in_length; }
+  static unsigned int Requested_Length() { return s_requested_length; }
+
   virtual const Rule* Get_Previous_Rule() const;
 
   virtual const Rule* operator[](const unsigned int in_index) const = 0;
@@ -64,6 +70,14 @@ public:
   {
     if (m_output_start < s_output_unchanged)
       s_output_unchanged = m_output_start;
+  }
+
+  // Note that this rule's text may change after its first in_offset bytes
+  void Mark_Changed_After(const string::size_type in_offset) const
+  {
+    if (m_output_start != string::npos &&
+        m_output_start + in_offset < s_output_unchanged)
+      s_output_unchanged = m_output_start + in_offset;
   }
 
   virtual const bool Get_Accessed() const;
@@ -96,6 +110,22 @@ protected:
   static bool s_output_reusing;
   static bool s_output_rendering;
   static string::size_type s_output_first_write;
+
+  static unsigned int s_requested_length;
+
+  // While rendering, the number of bytes at the start of this rule's text
+  // that are as they were in the previous output, up to in_bytes. Moves the
+  // output position past them. Rules whose text partly changes call it
+  // from Append_Tokens, after Mark_Changed_After.
+  string::size_type Reuse_Output(const string::size_type in_bytes) const
+  {
+    if (!s_output_reusing || m_output_start != s_output_position ||
+        m_output_start + in_bytes > s_output_unchanged)
+      return 0;
+
+    s_output_position += in_bytes;
+    return in_bytes;
+  }
 
   // Stop reusing the previous output: truncate it where the new text starts
   static void Begin_Write(string &out_string)

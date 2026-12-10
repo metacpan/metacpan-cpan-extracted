@@ -20,6 +20,9 @@ my %AUTO_PK = (
     DuckDB     => "INTEGER PRIMARY KEY DEFAULT nextval(SEQ)",
 );
 my %BINARY = (PostgreSQL => 'BYTEA', MySQL => 'VARBINARY(16)', MariaDB => 'VARBINARY(16)', SQLite => 'BLOB', DuckDB => 'BLOB');
+# MySQL-family TIMESTAMP is an instant, and with explicit_defaults_for_timestamp off (MariaDB before 10.10) the first one
+# turns NULL into the current time.
+my %TIMESTAMP = (MySQL => 'DATETIME', MariaDB => 'DATETIME');
 
 sub build_schema {
     my ($dbh, $family) = @_;
@@ -29,7 +32,7 @@ sub build_schema {
             $dbh->do("CREATE SEQUENCE ${table}_seq");
             $pk =~ s/SEQ/'${table}_seq'/;
         }
-        $dbh->do("CREATE TABLE $table (id $pk, name VARCHAR(40) NOT NULL, qty INTEGER, made TIMESTAMP, doc TEXT, blob_val $BINARY{$family})");
+        $dbh->do("CREATE TABLE $table (id $pk, name VARCHAR(40) NOT NULL, qty INTEGER, made " . ($TIMESTAMP{$family} // 'TIMESTAMP') . ", doc TEXT, blob_val $BINARY{$family})");
     }
     $dbh->do("CREATE TABLE uu (key_uuid VARCHAR(36) NOT NULL PRIMARY KEY, name VARCHAR(20))");
     $dbh->do("CREATE TABLE plain3 (a INTEGER NOT NULL PRIMARY KEY, b VARCHAR(20), c INTEGER)");
@@ -97,6 +100,9 @@ sub counting {
 do_for_all_dbs {
     my ($db, $set) = @_;
     my $family = $set->{family};
+
+    # These tests pack statements by the bind limit alone. The servers' 1 MB packet would split them by size too.
+    $db->connect->do('SET GLOBAL max_allowed_packet = 67108864') if $family eq 'MySQL' || $family eq 'MariaDB';
 
     my $dbh = $db->connect;
     build_schema($dbh, $family);

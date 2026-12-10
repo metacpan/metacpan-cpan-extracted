@@ -1441,7 +1441,15 @@ elsif ( $cmd eq 'web-foreground' ) {
     exit 0;
 }
 elsif ( $cmd eq 'system-menu-foreground' ) {
-    die "Usage: d2 system-menu-foreground\n" if @ARGV;
+    # The runner hands the worker the items file's path and then the
+    # serving process's pid as the final arguments: the worker's life
+    # is tied to that service, and on that lifetime exit the worker
+    # removes the items file, as the runner's clean stop does.
+    my $service_pid = @ARGV ? pop @ARGV : undef;
+    my $items_path  = @ARGV ? pop @ARGV : undef;
+    die "Usage: d2 system-menu-foreground [items-file service-pid]\n" if @ARGV;
+    die "system-menu-foreground service pid must be a process id\n"
+      if defined $service_pid && $service_pid !~ /\A\d+\z/;
     require JSON::XS;
     require Developer::Dashboard::System::Menu;
     local $/;
@@ -1452,13 +1460,133 @@ elsif ( $cmd eq 'system-menu-foreground' ) {
     die "system-menu-foreground requires a menu items array\n"
       if ref($items) ne 'ARRAY';
     my $menu = Developer::Dashboard::System::Menu::menu();
+    my $stopping = 0;
+    my $respawn;
+
+    # Item 86: a lone summary item (the D2 item with its counts and its
+    # collector list) is translated by SystemMenu->wire_items into one
+    # status item whose title is the symbol title and whose menu
+    # entries are live items reading as d2 ps1 renders each collector
+    # (item 90). The worker then follows the collectors' live state
+    # itself on a repeating timer: each cycle recomputes the summary
+    # from the current configuration and the live records (item 90's
+    # membership family - a stop removes a member, a start or a
+    # config edit brings one in, a timer window pauses one) and
+    # pushes the changed titles through the menu's icon update. When
+    # a cycle computes a membership that differs from the set the
+    # helper was spawned with, icon updates cannot express it - the
+    # helper's item set is fixed at spawn - so the poll stops the
+    # menu and the branch below respawns the helper with the fresh
+    # set, in both directions, with no service restart. The same poll
+    # watches the service pid it was handed at spawn: when that
+    # process dies, the worker stops its menu, removes the items file
+    # as the runner's clean stop does, and ends, so the item never
+    # outlives the service. A failed poll skips a beat; it never
+    # takes the menu down.
+    require Developer::Dashboard::SystemMenu;
+    my $wire_items = Developer::Dashboard::SystemMenu->wire_items($items);
+    my $poll;
+    if (   @{$items} == 1
+        && ref( $items->[0] ) eq 'HASH'
+        && ref( $items->[0]{counts} ) eq 'HASH'
+        && ref( $items->[0]{menu} ) eq 'ARRAY' )
+    {
+        require Time::HiRes;
+        my $summary = $items->[0];
+        my $current      = $summary;
+        my $current_wire = $wire_items->[0];
+        $poll = sub {
+            if ( defined $service_pid && $service_pid != $$ && !kill 0, $service_pid ) {
+                $stopping = 1;
+                $menu->stop;
+                unlink $items_path if defined $items_path && $items_path ne '';
+                return;
+            }
+            my $next = eval {
+                # The four feeds, read fresh on the cycle: the current
+                # configuration (merged re-reads its files on every
+                # call, so a config edit lands here without a restart),
+                # the collector status records for every configured
+                # collector - not only the ones the menu currently
+                # lists, so a member can also enter - and the indicator
+                # records.
+                my $merged  = $config->merged;
+                my @records = eval { $indicators->list_indicators };
+                my @sources;
+                for my $collector ( @{ $merged->{collectors} // [] } ) {
+                    next if ref($collector) ne 'HASH' || !defined $collector->{name};
+                    my $indicator = $collector->{indicator};
+                    my $name = ref($indicator) eq 'HASH'
+                      && defined $indicator->{name} && $indicator->{name} ne ''
+                      ? $indicator->{name}
+                      : $collector->{name};
+                    my $record = eval { $collectors->read_status($name) } || {};
+                    push @sources,
+                      {
+                        name              => $name,
+                        running           => $record->{running},
+                        last_exit_code    => $record->{last_exit_code},
+                        stopped_at        => $record->{stopped_at},
+                        last_started_at   => $record->{last_started_at},
+                        last_completed_at => $record->{last_completed_at},
+                      };
+                }
+                Developer::Dashboard::SystemMenu->refresh_summary( $current, \@sources, \@records, $merged );
+            } or return;
+            my $next_wire =
+              Developer::Dashboard::SystemMenu->wire_items( [$next] )->[0];
+            my $spawned_names = join "\0", map { $_->{name} } @{ $current_wire->{menu} // [] };
+            my $next_names    = join "\0", map { $_->{name} } @{ $next_wire->{menu} // [] };
+            if ( $next_names ne $spawned_names ) {
+                # Membership changed: the helper's item set is the one
+                # it was spawned with, so no icon update can add or
+                # remove a member. Hand the fresh wire set to the
+                # branch's run loop as a respawn and stop this run;
+                # the loop starts the helper again on the fresh set.
+                $current      = $next;
+                $current_wire = $next_wire;
+                $respawn      = [$next_wire];
+                $menu->stop;
+                return;
+            }
+            if ( $next_wire->{icon} ne $current_wire->{icon} ) {
+                if ( my $root = $menu->item('D2') ) {
+                    $root->icon( $next_wire->{icon} );
+                }
+            }
+            for my $index ( 0 .. $#{ $next_wire->{menu} } ) {
+                my $before = $current_wire->{menu}[$index]{icon};
+                my $after  = $next_wire->{menu}[$index]{icon};
+                next if $after eq $before;
+                if ( my $child = $menu->item( $next_wire->{menu}[$index]{name} ) ) {
+                    $child->icon($after);
+                }
+            }
+            $current      = $next;
+            $current_wire = $next_wire;
+        };
+    }
+
     # A TERM/INT from the parent (the menu runner stopping the worker)
     # asks the menu to stop cleanly: the run loop sees active=0, exits,
     # and the native helper is stopped. Without this the child would die
     # at once and leave the helper running.
-    local $SIG{TERM} = sub { $menu->stop; };
-    local $SIG{INT}  = sub { $menu->stop; };
-    $menu->run($items);
+    local $SIG{TERM} = sub { $stopping = 1; $menu->stop; };
+    local $SIG{INT}  = sub { $stopping = 1; $menu->stop; };
+    if ($poll) {
+        local $SIG{ALRM} = sub { $poll->(); };
+        while (1) {
+            $wire_items = $respawn if $respawn;
+            $respawn = undef;
+            Time::HiRes::setitimer( Time::HiRes::ITIMER_REAL(), 2, 2 );
+            $menu->run($wire_items);
+            last if $stopping || !$respawn;
+        }
+        Time::HiRes::setitimer( Time::HiRes::ITIMER_REAL(), 0 );
+    }
+    else {
+        $menu->run($wire_items);
+    }
     exit 0;
 }
 elsif ( $cmd eq 'web-ssl-backend-foreground' ) {

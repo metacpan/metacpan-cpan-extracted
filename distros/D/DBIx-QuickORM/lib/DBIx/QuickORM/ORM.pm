@@ -2,7 +2,7 @@ package DBIx::QuickORM::ORM;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 use Carp qw/croak/;
 
@@ -299,7 +299,7 @@ B<Arguments:>
 
 =item * tables => \@tables - Optional: Builds only these tables, and the named enums they use.
 
-=item * pretty => $bool - Optional: Writes each column and constraint on its own line, with blank lines between groups.
+=item * pretty => $bool - Optional: Writes each column and constraint on its own line, with a blank line between tables and before each statement that spans lines.
 
 =back
 
@@ -336,12 +336,19 @@ sub _build_sql {
     my $build   = $class->_schema_process($dialect, [$class->_table_ids($spec->{tables})], $args{tables}, pretty => $args{pretty});
     my @groups  = $build->groups;
     return map { @$_ } @groups if $list;
-    return join(
-        $args{pretty} ? "\n" : '' => map {
-            join '' => map { "$_;\n" }
-                @$_
-        } @groups
-    );
+    return join '' => map { "$_;\n" } map { @$_ } @groups unless $args{pretty};
+
+    # A blank line between groups, and before each statement that spans lines, so a statement written ahead of
+    # its table (an enum type, a sequence) stands apart from it.
+    my @out;
+    for my $group (@groups) {
+        for my $i (0 .. $#$group) {
+            my $sql = $group->[$i];
+            push @out => "\n" if @out && (!$i || $sql =~ m/\n/);
+            push @out => "$sql;\n";
+        }
+    }
+    return join '' => @out;
 }
 
 =pod
@@ -516,8 +523,8 @@ sub _table_classes {
 
     if (ref($tables) eq 'ARRAY') {
         for my $table_class (@$tables) {
-            load_class("'tables' lists $table_class, which", $table_class) unless DBIx::QuickORM::DSL->table_spec($table_class);
-            croak "'tables' lists $table_class, which declares no table or view"   unless DBIx::QuickORM::DSL->table_spec($table_class);
+            load_class("'tables' lists $table_class, which", $table_class)       unless DBIx::QuickORM::DSL->table_spec($table_class);
+            croak "'tables' lists $table_class, which declares no table or view" unless DBIx::QuickORM::DSL->table_spec($table_class);
         }
         return @$tables;
     }
@@ -624,7 +631,6 @@ sub _merge {
 
     return %merged;
 }
-
 
 no Importer;    # imported functions are not methods
 

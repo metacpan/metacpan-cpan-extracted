@@ -42,6 +42,33 @@ is(
 eval { Langertha->resolve_engine_class('NoSuchEngine') };
 like($@, qr/Engine 'NoSuchEngine' not found/, 'unknown engine croaks');
 
+# "Not found" means only that the candidate's own file is missing from @INC.
+# Any other load failure -- a name that is no module name, a dependency the
+# engine itself loads and that is missing -- is croaked as it is, at the caller,
+# so a broken engine is not reported as an absent one. The file name to look
+# for comes from Module::Runtime (karr k434).
+{
+  eval { Langertha->resolve_engine_class('Bad-Name') };
+  like($@, qr/Bad-Name/, 'a name that is no module name croaks naming it');
+  unlike($@, qr/not found \(tried:/, '... and is not reported as not found');
+  like($@, qr/ at \Q${\__FILE__}\E line \d+/, '... at the caller');
+}
+
+{
+  local @INC = ( sub {
+    my ( undef, $file ) = @_;
+    return unless $file eq 'LangerthaX/Engine/NeedsMissingDep.pm';
+    my $source = "package LangerthaX::Engine::NeedsMissingDep;\n"
+      . "use Langertha::No::Such::Dependency;\n1;\n";
+    open my $fh, '<', \$source or die "cannot open in-memory source: $!";
+    return $fh;
+  }, @INC );
+  eval { Langertha->resolve_engine_class('LangerthaX::Engine::NeedsMissingDep') };
+  like($@, qr/\ACan't locate Langertha\/No\/Such\/Dependency\.pm in \@INC/,
+    'an engine whose own dependency is missing croaks the missing dependency');
+  unlike($@, qr/not found \(tried:/, '... and is not reported as not found');
+}
+
 {
   my $engine = Langertha->new_engine('TestEngine', answer => 42);
   ok(blessed($engine) && $engine->isa('LangerthaX::Engine::TestEngine'), 'new_engine builds custom engine instance');

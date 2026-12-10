@@ -6,8 +6,8 @@ use warnings;
 
 use Test2::Bundle::More;
 use lib 't/lib';
+use Test::FixtureHTTP qw( fixture_http );
 
-use HTTP::Response;
 use JSON::MaybeXS;
 use Path::Tiny qw( path );
 use Test::MockAsyncHTTP;
@@ -97,15 +97,6 @@ subtest 'extras: diarize, context_bias, timestamp_granularities' => sub {
   my $scalar = $mistral->transcription( $file, context_bias => 'Langertha' );
   like( $scalar->content, qr/name="context_bias"\r\n\r\nLangertha\r\n/, 'a scalar extra is sent as given' );
 };
-
-sub fixture_http {
-  my ( $name ) = @_;
-  my $headers = $json->decode( $data_dir->child("$name.headers.json")->slurp_raw );
-  my $http    = HTTP::Response->new( 200, 'OK' );
-  $http->header( $_ => $headers->{$_} ) for sort keys %$headers;
-  $http->content( $data_dir->child("$name.json")->slurp_raw );
-  return $http;
-}
 
 subtest 'response parsing (transcription_result, k288)' => sub {
   my $http = fixture_http('mistral_transcription_doc');

@@ -453,7 +453,7 @@ sub _generate_replay_tap {
 		}
 	}
 
-	# Build the .t header — include Test::Exception up front since
+	# Build the .t header — Test::Most brings in Test::Exception since
 	# lives_ok is always needed when there are tests to emit
 	my $t = <<'HEADER';
 #!/usr/bin/env perl
@@ -461,8 +461,7 @@ sub _generate_replay_tap {
 # DO NOT EDIT - regenerate from corpus files instead
 use strict;
 use warnings;
-use Test::More;
-use Test::Exception;
+use Test::Most;
 HEADER
 
 	my $test_count = scalar @tests;

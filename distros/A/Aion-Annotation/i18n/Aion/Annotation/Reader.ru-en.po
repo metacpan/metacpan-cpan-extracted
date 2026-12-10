@@ -94,14 +94,20 @@ msgstr "Constructor. `$ann` is passed the name of the annotation (then reads `et
 msgid "Вызов допустим и у экземпляра:"
 msgstr "The call is also valid on an instance:"
 
-msgid "Если файла нет – бросается исключение:"
-msgstr "If the file does not exist, an exception is thrown:"
+msgid "Если файла нет, объект всё равно создаётся – просто файл не будет открыт:"
+msgstr "If there is no file, the object is still created - the file just won’t be opened:"
 
 msgid "Путь к открытому файлу:"
 msgstr "Path to open file:"
 
+msgid "Существует ли файл на диске:"
+msgstr "Does the file exist on disk:"
+
 msgid "Возвращает следующий распознанный элемент. В скалярном контексте – один элемент или `undef`, в списочном – все оставшиеся элементы:"
 msgstr "Returns the next element recognized. In a scalar context - one element or `undef`, in a list context - all remaining elements:"
+
+msgid "Если файл не был открыт, `next` сразу возвращает `undef` (и ничего не читает):"
+msgstr "If the file was not opened, `next` immediately returns `undef` (and reads nothing):"
 
 msgid "Закрывает файл при уничтожении объекта. Обычно вызывается автоматически:"
 msgstr "Closes a file when an object is destroyed. Usually called automatically:"
@@ -112,7 +118,7 @@ msgstr "Recognizes the annotation string. Returns a hash with the keys `pkg`, `n
 msgid "Распознаёт строку комментария. Экранированные последовательности `\\n` превращаются в переводы строк, а `\\<символ>` – в сам символ:"
 msgstr "Recognizes a comment line. Escaped sequences `\\n` are turned into newlines, and `\\<character>` into the character itself:"
 
-msgid "Распознаёт строку времени обновления. Поле `mtime` — это unixtime (в локальном часовом поясе):"
+msgid "Распознаёт строку времени обновления. Поле `mtime` – это unixtime (в локальном часовом поясе):"
 msgstr "Recognizes the update time string. The `mtime` field is unixtime (in the local time zone):"
 
 msgid "Если строка не соответствует формату, выдаётся предупреждение (`warn`), а элемент всё равно возвращается – с неопределёнными полями. Это позволяет не прерывать чтение на повреждённом файле:"

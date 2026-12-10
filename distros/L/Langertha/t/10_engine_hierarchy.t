@@ -109,9 +109,9 @@ ok(Langertha::Engine::Gemini->does('Langertha::Role::Tools'), 'Gemini does Tools
 {
   my $g = Langertha::Engine::Gemini->new(api_key => 'test-key');
   is($g->url, 'https://generativelanguage.googleapis.com', 'Gemini url defaults correctly');
-  is($g->default_model, 'gemini-3-flash-preview', 'Gemini default_model');
+  is($g->default_model, 'gemini-3.6-flash', 'Gemini default_model');
   my $req = $g->chat('hello');
-  like($req->uri, qr{/v1beta/models/gemini-3-flash-preview:generateContent}, 'Gemini chat endpoint');
+  like($req->uri, qr{/v1beta/models/gemini-3.6-flash:generateContent}, 'Gemini chat endpoint');
   like($req->uri, qr{key=test-key}, 'Gemini api_key in URL');
 }
 
@@ -276,7 +276,7 @@ ok(!Langertha::Engine::AKI->does('Langertha::Role::OpenAICompatible'), 'AKI does
 {
   my $a = Langertha::Engine::AKI->new(api_key => 'test-key');
   is($a->url, 'https://aki.io', 'AKI url defaults correctly');
-  is($a->default_model, 'minimax_m3', 'AKI default_model (MiniMax M3; llama3_8b_chat EOL 2026-09-30, karr k132)');
+  is($a->default_model, 'gpt_oss_chat', 'AKI default_model (gpt_oss_chat; minimax_m3 unlisted, karr k396)');
 }
 
 # ======================================================================
@@ -447,8 +447,11 @@ use Langertha::Engine::Perplexity;
   is($req->header('Authorization'), 'Bearer test-key', 'Perplexity sets Bearer Authorization header');
 
   my $body = $json->decode($req->content);
-  is($body->{preset}, 'low', 'sonar-pro maps to preset "low"');
-  ok(!exists $body->{model}, 'no model key when a preset is chosen');
+  # k394: the Agent API request field is `effort`; `preset` is only a
+  # deprecated alias (Perplexity changelog, October 2026).
+  is($body->{effort}, 'low', 'sonar-pro maps to effort "low"');
+  ok(!exists $body->{preset}, 'no deprecated preset key');
+  ok(!exists $body->{model}, 'no model key when an effort is chosen');
   ok(!exists $body->{messages}, 'no /chat/completions messages array');
   is($body->{input}[0]{type}, 'message', 'input item carries type:message');
   is($body->{input}[0]{role}, 'user', 'input item has user role');

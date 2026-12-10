@@ -50,6 +50,7 @@ t/io.t
 t/join.t
 t/journal.t
 t/json.t
+t/lib/SyncTrace.pm
 t/lib/TestSync.pm
 t/locales.t
 t/log.t
@@ -59,6 +60,7 @@ t/mtime.t
 t/mutation.t
 t/path.t
 t/paths.t
+t/reboot.t
 t/regressions.t
 t/reindex.t
 t/replica.t

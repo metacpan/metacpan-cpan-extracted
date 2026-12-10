@@ -2,7 +2,7 @@ package DBIx::QuickORM::WhereBuilder::SQLAbstract;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 use Role::Tiny::With qw/with/;
 with 'DBIx::QuickORM::Role::WhereBuilder';
@@ -21,6 +21,11 @@ The where builder for L<SQL::Abstract>'s syntax, with value markers
 (L<DBIx::QuickORM::Value>) allowed anywhere. It takes every C<where>, so it is
 last in the ORM's default chain.
 
+B<WARNING:> Hash keys are written into the SQL as field names and operators.
+Never pass it a hash built from untrusted input, such as decoded JSON or
+request parameters. L<SQL::Abstract>'s C<injection_guard> refuses only operator
+names that hold C<;> or start with C<GO>, and QuickORM keeps that guard on.
+
 =head1 SYNOPSIS
 
 See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
@@ -35,6 +40,7 @@ documentation uses.
     my $like    = $users->where({name => {-like => 'B%'}});              # ( "name" LIKE ? )
     my $range   = $users->where({id => {'>' => 10, '<' => 20}});         # ( ( "id" < ? AND "id" > ? ) )
     my $in      = $users->where({id => {-in => [1, 2, 3]}});             # ( "id" IN ( ?, ?, ? ) )
+    my $ids     = $users->where({id => [1, 2, 3]});                      # ( "id" IN ( ?, ?, ? ) )
     my $any     = $users->where([{name => 'Bob'}, {email => undef}]);    # ( ( "name" = ? OR "email" IS NULL ) )
     my $marker  = $users->where({id => {'>' => sql('? * 2', 5)}});       # ( "id" > ? * 2 )
     my $literal = $users->where({id => \['> ?', [id => 10]]});           # ( "id" > ? )
@@ -92,6 +98,8 @@ $where - Required: The handle's C<where>.
 
 =item ($sql, \@binds) = $wb->build_where($where, $source, $dialect)
 
+=item ($sql, \@binds) = $wb->build_where($where, $source, $dialect, arrays_as => 'or')
+
 Returns the condition L<SQL::Abstract> writes, and its binds.
 
 B<Arguments:>
@@ -109,6 +117,12 @@ $source - Required: A L<DBIx::QuickORM::Role::Source>. It is not used.
 =item 3.
 
 $dialect - Required: A L<DBIx::QuickORM::Dialect>. The builder uses its quote character.
+
+=back
+
+=over 4
+
+=item * arrays_as => 'in' - Optional: C<'in'> (the default) writes an arrayref of values under a field as C<IN>, and C<'or'> as equalities joined by C<OR>.
 
 =back
 
@@ -132,10 +146,10 @@ sub can_build_where { 1 }
 
 sub build_where {
     my $class = shift;
-    my ($where, $source, $dialect) = @_;
+    my ($where, $source, $dialect, %params) = @_;
 
     my $builder = $SQL_BUILDER //= do { require DBIx::QuickORM::SQLBuilder::SQLAbstract; DBIx::QuickORM::SQLBuilder::SQLAbstract->new };
-    my ($sql, @binds) = $builder->sqla($dialect)->where($builder->convert_where($where));
+    my ($sql, @binds) = $builder->sqla($dialect, arrays_as => $params{arrays_as})->where($builder->convert_where($where));
     $sql =~ s/^ WHERE //;
     return ($sql, \@binds);
 }

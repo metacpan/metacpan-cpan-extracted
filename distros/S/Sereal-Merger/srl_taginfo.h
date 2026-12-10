@@ -1,10 +1,16 @@
 #ifndef SRL_TAGINFO_H
 #define SRL_TAGINFO_H
+
+#include "srl_inline.h"
+
+#define SRL_DECL_NAME(kind) (srl_declaration_name(kind))
+#define SRL_TAG_NAME(tag) (tag_name[(tag) & 127])
+
 /*
 
 =for autoupdater start
 
-* NOTE this section is autoupdated by author_tools/update_from_header.pl
+* NOTE this section is autoupdated by Sereal.git:Perl/shared/author_tools/update_from_header.pl
 */
 
 static const char * const tag_name[] = {
@@ -60,15 +66,15 @@ static const char * const tag_name[] = {
 	"REGEXP",            /* "1"   49 0x31 0b00110001 */
 	"OBJECT_FREEZE",     /* "2"   50 0x32 0b00110010 */
 	"OBJECTV_FREEZE",    /* "3"   51 0x33 0b00110011 */
-	"RESERVED_0",        /* "4"   52 0x34 0b00110100 */
-	"RESERVED_1",        /* "5"   53 0x35 0b00110101 */
-	"RESERVED_2",        /* "6"   54 0x36 0b00110110 */
-	"RESERVED_3",        /* "7"   55 0x37 0b00110111 */
-	"RESERVED_4",        /* "8"   56 0x38 0b00111000 */
+	"NO",                /* "4"   52 0x34 0b00110100 */
+	"YES",               /* "5"   53 0x35 0b00110101 */
+	"RESERVED_0",        /* "6"   54 0x36 0b00110110 */
+	"RESERVED_1",        /* "7"   55 0x37 0b00110111 */
+	"FLOAT_128",         /* "8"   56 0x38 0b00111000 */
 	"CANONICAL_UNDEF",   /* "9"   57 0x39 0b00111001 */
 	"FALSE",             /* ":"   58 0x3a 0b00111010 */
 	"TRUE",              /* ";"   59 0x3b 0b00111011 */
-	"MANY",              /* "<"   60 0x3c 0b00111100 */
+	"NEG_VARINT",        /* "<"   60 0x3c 0b00111100 */
 	"PACKET_START",      /* "="   61 0x3d 0b00111101 */
 	"EXTEND",            /* ">"   62 0x3e 0b00111110 */
 	"PAD",               /* "?"   63 0x3f 0b00111111 */
@@ -138,6 +144,15 @@ static const char * const tag_name[] = {
 	"SHORT_BINARY_31"    /*      127 0x7f 0b01111111 */
 };
 
+SRL_STATIC_INLINE const char *
+srl_declaration_name(UV kind)
+{
+    switch (kind) {
+        case 1: return "LONG_DOUBLE";
+        default: return "UNKNOWN";
+    }
+}
+
 #define SRL_HDR_POS_0                  0
 #define SRL_HDR_POS_1                  1
 #define SRL_HDR_POS_2                  2
@@ -170,11 +185,7 @@ static const char * const tag_name[] = {
 #define SRL_HDR_NEG_3                 29
 #define SRL_HDR_NEG_2                 30
 #define SRL_HDR_NEG_1                 31
-#define SRL_HDR_RESERVED_0            52
-#define SRL_HDR_RESERVED_1            53
-#define SRL_HDR_RESERVED_2            54
-#define SRL_HDR_RESERVED_3            55
-#define SRL_HDR_RESERVED_4            56
+#define SRL_HDR_RESERVED_0            54
 #define SRL_HDR_ARRAYREF_0            64
 #define SRL_HDR_ARRAYREF_1            65
 #define SRL_HDR_ARRAYREF_2            66
@@ -318,10 +329,7 @@ static const char * const tag_name[] = {
 
 #define CASE_SRL_HDR_RESERVED    \
    case SRL_HDR_RESERVED_0:    \
-   case SRL_HDR_RESERVED_1:    \
-   case SRL_HDR_RESERVED_2:    \
-   case SRL_HDR_RESERVED_3:    \
-   case SRL_HDR_RESERVED_4
+   case SRL_HDR_RESERVED_1
 
 
 #define CASE_SRL_HDR_SHORT_BINARY    \
@@ -361,7 +369,7 @@ static const char * const tag_name[] = {
 
 
 /*
-* NOTE the above section is auto-updated by author_tools/update_from_header.pl
+* NOTE the above section is auto-updated by Sereal.git:Perl/shared/author_tools/update_from_header.pl
 
 =for autoupdater stop
 

@@ -1,5 +1,155 @@
 Revision history for Langertha
 
+0.506     2026-12-09 21:50:47Z
+
+    - Gemini 2.5: thinking_enabled => 0 is sent as thinkingBudget 0 on
+      Flash and Flash-Lite. Pro and every other 2.5 id cannot switch
+      thinking off: the switch is dropped with a warning that now says so
+      and points to a low thinking_budget. A per-request thinking_enabled
+      replaces a contradicting engine thinking_budget (and the other way
+      round); thinking_enabled and thinking_budget that contradict each
+      other in one layer croak. The 2.5 TTS and image models take no
+      thinking configuration: supports('thinking_budget') is false and
+      nothing is sent.
+
+    - Gemini: the default model is gemini-3.6-flash, the successor of the
+      retiring gemini-3-flash-preview. It keeps the full thinkingLevel
+      set, so reasoning_effort 'none' and 'minimal' still send 'minimal'.
+
+    - Perplexity Agent API: a preset (sonar, sonar-pro, sonar-reasoning-pro,
+      sonar-deep-research) is sent in the request field 'effort', the
+      name Perplexity gave the field; 'preset' is only a deprecated alias
+      there. The model-to-preset mapping is unchanged, and
+      reasoning_effort still goes out as reasoning.effort.
+
+    - OpenAI image generation: the default model is gpt-image-2.6-flare.
+      gpt-image-2 is deprecated and shuts down on 2027-02-10.
+
+    - AKI (native): the default model is gpt_oss_chat. minimax_m3 is no
+      longer in AKI.IO's public endpoint listing.
+
+    - DeepSeek V4: a bare thinking_enabled => 1 (no reasoning_effort) is
+      sent as thinking: { type: 'enabled' } instead of being dropped with
+      a warning. With an effort level only the effort goes out, and the
+      off switch stays reasoning_effort 'none'.
+
+    - Anthropic Claude 5.5 models (from Anthropic's documentation, not
+      live-verified): claude-haiku-5-5 no longer sends temperature, as a
+      non-default value is a 400 there. claude-opus-5-5, claude-sonnet-5-5,
+      claude-fable-5-2 and claude-mythos-5-2 no longer claim a forced
+      tool_choice (named or any); chat_f sends a forced named tool as
+      native structured output instead. The Anthropic-wire request
+      builder, streaming included, now drops a forced tool_choice the
+      model rejects and warns, instead of sending it into a provider 400.
+      That also applies to claude-fable-5-1 and claude-mythos-5-1, whose
+      capability was already cleared while the field was still sent.
+    - Requires perl 5.24. Only from there on does Future::AsyncAwait pass a
+      cancel on to the future it awaits; on an older perl a cancelled
+      stream or image prefetch kept running.
+    - Role::PluginHost: a plugin that exists but fails to load (syntax
+      error, missing dependency, error at load time) dies with its own
+      load error instead of "Plugin X not found". A plugin that does not
+      exist still reads "not found". The first existing candidate wins or
+      dies; there is no fallback past a broken one.
+    - Langertha::CachedContent reads createTime, updateTime and expireTime
+      through Langertha::Moment, like every other provider timestamp.
+      age_seconds and is_expired no longer die on an impossible stamp (a
+      30 February, a leap second). A year before 1000 or an offset past
+      18 hours counts as no timestamp. Stamps without seconds, with a
+      space or with lowercase letters are read. A bare integer is read as
+      a Unix epoch (seconds; 13 digits and more as milliseconds).
+    - Plugin hooks for streamed and failed chat calls: Langertha::Chat
+      fires plugin_after_llm_response after a stream (the whole stream as
+      one Langertha::Response, { stream => 1 } as third argument) and the
+      new plugin_llm_call_failed when an LLM call fails. The caller's
+      error is unchanged.
+    - plugin_before_tool_call and plugin_after_tool_call get an optional
+      trailing call HashRef ({ id => tool call id }), the same for every
+      plugin and both hooks.
+    - New Langertha::Chat::simple_chat_stream_realtime_f.
+      simple_chat_stream no longer dies with "Not an ARRAY reference".
+    - New Langertha::Plugin::OTel exports LLM calls, tool calls,
+      embeddings and image generations as OpenTelemetry traces (OTLP/HTTP
+      JSON, GenAI semantic conventions v1.41.1) to any OTLP receiver,
+      including Langfuse's OTLP endpoint. Message content is sent only
+      with capture_content. Streamed calls (gen_ai.request.stream,
+      time_to_first_chunk) and failed calls (status ERROR, error.type)
+      are recorded, tool spans are paired by tool call id, and a Gemini
+      IMAGE_SAFETY finish or block reason is reported as content_filter.
+    - New Langertha::Trace::OTLP builds those payloads on its own, without
+      a transport or a host. A Perl float is sent the same way on every
+      perl: as a stringValue with 15 significant digits (1e+20,
+      0.333333333333333); under an integer attribute as an intValue only
+      below 2**53, otherwise as a stringValue such as 1e+17. Strings and
+      Perl integers keep their spelling.
+    - Plugin::Langfuse records streamed generations and failed ones at
+      level ERROR.
+    - Langertha::Usage gains has_input_tokens, has_output_tokens and
+      has_total_tokens, true only when the provider (or the caller)
+      reported the count. The parsers no longer turn a missing count into
+      a reported 0; the numeric accessors still return 0. Gemini's JSON
+      leaves out zero counts, so inside a present usageMetadata block
+      (streamed or not, even an empty one) a missing count is a reported
+      0; only a missing block reports none.
+      Langertha::Trace::OTLP->usage_attributes leaves
+      gen_ai.usage.input_tokens and output_tokens out when the count was
+      not reported; a reported 0 is still sent.
+    - The OTLP metrics export sends a core boolean (!!1 and !!0 on perl
+      5.36 and later) in its resource attributes as boolValue true or
+      false, like a JSON boolean, whatever the JSON backend. It was sent
+      as doubleValue 1 or stringValue "". This needs JSON::MaybeXS
+      1.004006; with an older one core booleans are sent as before.
+    - Role::OpenAPI has an openapi_spec_class method naming the generated
+      Langertha::Spec class an engine reads its operations from. A
+      subclass overrides it to use another spec. The class is loaded on
+      first use only.
+    - connect_address over https works with LWP::Protocol::https 6.10,
+      whose own _check_sock bypassed the pin's connection check: every
+      pinned https request failed with "the connection was not checked
+      before sending", and only after it had been written. The peer and
+      certificate checks now run before the request is written there too.
+    - A URL image that an engine must inline and that fails to fetch on a
+      _f path (a 404, a refused redirect, a size cap) fails the Future
+      with that error on perl 5.24 and 5.26 again, not with "Bizarre copy
+      of CODE in list assignment".
+    - Requests no longer warn 'Argument "2/8" isn't numeric' on perl 5.24
+      and older.
+    - The Langfuse endTime and completionStartTime taken from a call's
+      timing no longer lose a millisecond to floating-point noise (as on
+      long-double perls).
+    - The live tests (t/8x) no longer run on a provider key alone: they
+      need TEST_LANGERTHA_LIVE=1 as well. Pro and Opus model pins also
+      need TEST_LANGERTHA_LIVE_EXPENSIVE=1, and image generation needs
+      TEST_LANGERTHA_LIVE, _EXPENSIVE, _ULTRALARGE and _IMAGES. Several
+      stale model pins in them were updated.
+    - Prerequisites: requires Carp 1.50, the first release whose stack
+      trace survives a freed argument anywhere in the call stack, and
+      JSON::MaybeXS 1.004000, the first with JSON::MaybeXS::true and
+      ::false (with an older one, error tool results, the OTLP trace
+      export, manifests and the vLLM-Hook probes died with "Undefined
+      subroutine &JSON::MaybeXS::true"). JSON::PP is no longer a direct
+      prerequisite; Langertha uses JSON::MaybeXS throughout (YAML::PP
+      still brings JSON::PP in). YAML::XS, which nothing loaded, is
+      gone. Perl::Critic is a develop prerequisite only, and
+      Math::Vector::Similarity (used by one live test) is recommended
+      instead of required.
+    - Documentation: the Plugin::Langfuse SYNOPSIS builds the plugin
+      through its host (plugins => [ Langfuse => {...} ]) instead of a
+      constructor call that dies.
+    - Langertha::Reasoning::Profile: each profile's source names its
+      origin in words and a date.
+    - Internal: unused imports removed; URI, Socket, HTTP::Request,
+      HTTP::Response, HTTP::Date and LWP::UserAgent load at compile time
+      in every module that uses them (Role::Langfuse and Plugin::OTel
+      included), never inside a method; module files are found through
+      Module::Runtime (the load error of a missing module in the
+      Net::Async::HTTP connect check now ends on Module::Runtime's line);
+      Plugin::Langfuse shares its id and timestamp formatting with the
+      engine's Langfuse role, and its snapshot and flush code moved into
+      an internal role; test fixes for Windows (tests that need a forked
+      HTTP daemon skip there), perl 5.24/5.26, long-double perls and
+      installs without the async modules.
+
 0.505     2026-11-05 15:50:14Z
 
     - New reasoning_wire_format chat_template_kwargs: sends

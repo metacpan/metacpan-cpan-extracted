@@ -59,6 +59,7 @@ WriteMakefile(
 		'HTTP::Tiny' => 0,
 		'IPC::Open3' => 0,
 		'IPC::Run3' => 0,
+		'IPC::System::Simple' => 0,
 		'JSON::MaybeXS' => 0,
 		'JSON::PP' => 0,
 		'List::Util' => 0,
@@ -93,7 +94,6 @@ WriteMakefile(
 	}, TEST_REQUIRES => {
 		'Capture::Tiny' => 0,
 		'File::Copy' => 0,
-		'IPC::System::Simple' => 0,
 		'Test::DescribeMe' => 0,
 		'Test::Memory::Cycle' => 0,
 		'Test::Mockingbird' => 0.10,

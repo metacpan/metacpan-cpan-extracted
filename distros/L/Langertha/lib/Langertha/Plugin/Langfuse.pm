@@ -1,6 +1,6 @@
 package Langertha::Plugin::Langfuse;
 # ABSTRACT: Langfuse observability plugin for any PluginHost
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Future::AsyncAwait;
 use Time::HiRes qw( gettimeofday );
@@ -10,7 +10,7 @@ use Future;
 use Langertha::Role::Langfuse ();
 use Langertha::ToolCall;
 use Langertha::Usage;
-use Scalar::Util qw( blessed refaddr weaken );
+use Scalar::Util qw( blessed );
 
 extends 'Langertha::Plugin';
 
@@ -108,11 +108,6 @@ has flush_batch_size => (
 );
 
 
-has _pending_flushes => (
-  is      => 'ro',
-  default => sub { {} },
-);
-
 # --- Internal state ---
 
 has _batch => (
@@ -178,23 +173,10 @@ has _json => (
 
 # --- Langfuse utility methods ---
 
-sub _id {
-  my @hex = map { sprintf("%04x", int(rand(65536))) } 1..8;
-  return join('-',
-    $hex[0].$hex[1],
-    $hex[2],
-    '4'.substr($hex[3], 1),
-    sprintf("%x", 8 + int(rand(4))).substr($hex[4], 1),
-    $hex[5].$hex[6].$hex[7],
-  );
-}
-
-sub _timestamp {
-  my ($s, $us) = gettimeofday;
-  my @t = gmtime($s);
-  return sprintf("%04d-%02d-%02dT%02d:%02d:%02d.%03dZ",
-    $t[5]+1900, $t[4]+1, $t[3], $t[2], $t[1], $t[0], int($us/1000));
-}
+# Ids and timestamps come from Langertha::Role::Langfuse, so plugin and engine
+# events are stamped by the same code (k431).
+sub _id        { Langertha::Role::Langfuse->_langfuse_id }
+sub _timestamp { Langertha::Role::Langfuse->langfuse_timestamp }
 
 # --- Langfuse event creation ---
 
@@ -244,6 +226,8 @@ sub create_generation {
       $opts{metadata}             ? ( metadata           => $opts{metadata} )           : (),
       defined $opts{completion_start_time}
         ? ( completionStartTime => $opts{completion_start_time} ) : (),
+      $opts{level}                ? ( level              => $opts{level} )              : (),
+      $opts{status_message}       ? ( statusMessage      => $opts{status_message} )     : (),
     },
   });
   return $id;
@@ -312,49 +296,15 @@ sub _flush_args {
   );
 }
 
-# The engine whose async backend carries a flush: the host when it is an
-# engine itself, else the host's engine (Chat, Embedder, ImageGen, Raider).
-# None (a host without one, or a host already gone: it is a weak ref) means
-# the dedicated LWP agent with flush_timeout.
-sub _flush_engine {
-  my ( $self ) = @_;
-  my $host = $self->host or return;
-  return $host if $host->can('_async_do_request_f');
-  return unless $host->can('engine');
-  my $engine = $host->engine;
-  return blessed($engine) && $engine->can('_async_do_request_f') ? $engine : undef;
-}
-
 sub _send_f {
   my ( $self, %args ) = @_;
   return Langertha::Role::Langfuse->_langfuse_send_chunks_f( %args, engine => scalar $self->_flush_engine );
 }
 
-# auto_flush from inside an async hook: start the flush and return at once.
-# The future is held on the object until it is ready (flush_timeout bounds
-# that), so it is not lost to garbage collection; flush / flush_f wait for it.
-sub _auto_flush {
-  my ( $self ) = @_;
-  my %args = $self->_flush_args or return;
-  my $future = $self->_send_f(%args);
-  return if $future->is_ready;
-  my $pending = $self->_pending_flushes;
-  my $key     = refaddr $future;
-  $pending->{$key} = $future;
-  weaken( my $weak = $pending );
-  $future->on_ready( sub { delete $weak->{$key} if $weak } );
-  return;
-}
-
 sub flush {
   my ( $self ) = @_;
   return unless $self->enabled;
-  if ( my @pending = values %{ $self->_pending_flushes } ) {
-    # Only the Net::Async::HTTP path leaves a flush pending, so there is a loop.
-    my $engine = $self->_flush_engine;
-    my $loop   = $engine ? $engine->async_loop : undef;
-    $loop->await_all(@pending) if $loop;
-  }
+  $self->_await_pending_flushes;
   my %args = $self->_flush_args or return;
   my @responses = Langertha::Role::Langfuse->_langfuse_send_chunks_f(%args)->get;
   return $responses[-1];
@@ -370,44 +320,6 @@ async sub flush_f {
   return await $self->_send_f(%args);
 }
 
-
-# Deep copy through the encoder: JSON-safe, and a Langertha::Content::Image
-# becomes its compact TO_JSON description (never the image data). A Chat
-# hands the hooks messages already in the engine's wire shape, where an image
-# is a data: URL or a bare base64 string; those are shortened too, or every
-# trace would carry every image once per iteration (as karr k273 for TO_JSON).
-sub _json_safe {
-  my ( $self, $data ) = @_;
-  return $data unless ref $data;
-  my $copy = eval { $self->_json->decode( $self->_json->encode($data) ) };
-  return $data unless defined $copy;
-  my $walk;
-  $walk = sub {
-    my ($node) = @_;
-    my @slots = ref $node eq 'HASH' ? ( map { \$node->{$_} } keys %$node )
-              : ref $node eq 'ARRAY' ? ( map { \$_ } @$node ) : ();
-    for my $slot (@slots) {
-      if ( ref $$slot ) { $walk->($$slot); next }
-      next unless defined $$slot;
-      if ( $$slot =~ m{\A(data:[^;,]+;base64,)(.*)\z}s ) {
-        $$slot = $1 . '[' . _base64_bytes($2) . ' bytes omitted]';
-      }
-      elsif ( length $$slot >= 512 && $$slot =~ m{\A[A-Za-z0-9+/]+={0,2}\z} ) {
-        $$slot = '[base64: ' . _base64_bytes($$slot) . ' bytes omitted]';
-      }
-    }
-  };
-  $walk->($copy);
-  undef $walk;
-  return $copy;
-}
-
-sub _base64_bytes {
-  my ($b64) = @_;
-  $b64 =~ s/\s+//g;
-  my $pad = $b64 =~ /(=+)\z/ ? length $1 : 0;
-  return int( length($b64) * 3 / 4 ) - $pad;
-}
 
 sub _host_engine {
   my ( $self ) = @_;
@@ -557,9 +469,47 @@ async sub plugin_after_llm_response {
     output => $data,
   );
 
+  # This call is recorded: a later failure report for it has nothing to add.
+  $self->_end_iteration;
   $self->_auto_flush if $self->auto_flush;
 
   return $data;
+}
+
+sub _end_iteration {
+  my ( $self ) = @_;
+  $self->_iter_start(undef);
+  $self->_iter_start_hires(undef);
+  $self->_iter_input(undef);
+  return;
+}
+
+# A failed call is a generation at level ERROR whose status message is the
+# first line of the error. The generation already holds the conversation, so
+# the message (which may quote it) adds nothing Langfuse does not keep.
+async sub plugin_llm_call_failed {
+  my ( $self, $error, $iteration, $call ) = @_;
+  return unless $self->enabled && $self->_trace_id && defined $self->_iter_start;
+  my $engine = $self->_host_engine;
+  my $model  = $engine && $engine->can('chat_model') ? $engine->chat_model : undef;
+  my $line   = ( split /\n/, ( defined $error ? "$error" : '' ) )[0];
+  $line = 'LLM call failed' unless defined $line && length $line;
+  $line = substr( $line, 0, 1000 ) . '...' if length $line > 1000;
+
+  $self->create_generation(
+    trace_id       => $self->_trace_id,
+    name           => "generation-$iteration",
+    start_time     => $self->_iter_start,
+    end_time       => _timestamp(),
+    input          => $self->_iter_input,
+    defined $model ? ( model => $model ) : (),
+    level          => 'ERROR',
+    status_message => $line,
+  );
+
+  $self->_end_iteration;
+  $self->_auto_flush if $self->auto_flush;
+  return;
 }
 
 async sub plugin_after_tool_call {
@@ -668,6 +618,10 @@ async sub plugin_after_embedding {
   return $vector;
 }
 
+# JSON-safe snapshots and the non-blocking auto_flush, shared with
+# Plugin::OTel (k403).
+with 'Langertha::Role::TracePlugin';
+
 __PACKAGE__->meta->make_immutable;
 
 1;
@@ -684,35 +638,36 @@ Langertha::Plugin::Langfuse - Langfuse observability plugin for any PluginHost
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
     use Langertha::Chat;
-    use Langertha::Plugin::Langfuse;
-
-    my $langfuse = Langertha::Plugin::Langfuse->new(
-        public_key => 'pk-lf-...',
-        secret_key => 'sk-lf-...',
-    );
 
     my $chat = Langertha::Chat->new(
         engine  => $engine,
-        plugins => [$langfuse],
+        plugins => [ Langfuse => {
+            public_key => 'pk-lf-...',
+            secret_key => 'sk-lf-...',
+            trace_name => 'my-chat',
+        } ],
     );
 
     $chat->simple_chat('Hello!');
+
+    my ($langfuse) = grep { $_->isa('Langertha::Plugin::Langfuse') }
+      @{ $chat->plugin_instances };
     $langfuse->flush;
 
-Or with sugar:
+Or let the plugin send each trace as soon as the call ends:
 
     my $chat = Langertha::Chat->new(
         engine  => $engine,
-        plugins => [Langfuse => {
-            trace_name => 'my-chat',
-            auto_flush => 1,
-        }],
+        plugins => [ Langfuse => { auto_flush => 1 } ],
     );
+
+The plugin is built by its host, which passes itself in as C<host>; a bare
+C<< Langertha::Plugin::Langfuse->new(...) >> without a C<host> does not work.
 
 Environment variables C<LANGFUSE_PUBLIC_KEY>, C<LANGFUSE_SECRET_KEY>, and
 C<LANGFUSE_URL> are auto-populated when not explicitly set.
@@ -736,6 +691,12 @@ response reports a time to first token. The conversation is a JSON-safe
 snapshot taken before the call: a L<Langertha::Content::Image> appears as its
 compact description, and inline image data (a C<data:> URL or a long bare
 base64 string) is replaced by its size, so traces never carry image bytes.
+
+A streamed call through L<Langertha::Chat> is a generation too, recorded when
+the stream has ended from what it delivered (with C<completionStartTime> from
+L<Langertha::Chat/simple_chat_stream_realtime_f>). A failed call (see
+L<Langertha::Chat/FAILED CALLS>) is a generation at level C<ERROR> whose
+status message is the first line of the error.
 
 Embeddings (L<Langertha::Embedder>) and image generations
 (L<Langertha::ImageGen>) become generations too. Called through
@@ -838,7 +799,9 @@ the plugin hooks, but can also be used manually.
 
     $plugin->create_generation(trace_id => $id, model => 'gpt-4o', ...);
 
-Creates a generation event linked to a trace.
+Creates a generation event linked to a trace. Optional C<level>
+(C<DEBUG>, C<DEFAULT>, C<WARNING>, C<ERROR>) and C<status_message> set the
+observation's level and status message.
 
 =head2 create_span
 

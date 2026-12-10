@@ -76,7 +76,7 @@ use JSON::MaybeXS;
 # Reasoning knob is model-gated: Gemini 3 (default) advertises
 # reasoning_effort; Gemini 2.5-* advertises thinking_budget; never both.
 {
-  # Default model = gemini-3-flash-preview -> Gemini 3 line
+  # Default model = gemini-3.6-flash -> Gemini 3 line
   my $e3 = Langertha::Engine::Gemini->new( api_key => 'x' );
   my $c3 = $e3->engine_capabilities;
   ok $c3->{tools_native},      'gemini-3 tools_native';
@@ -94,6 +94,14 @@ use JSON::MaybeXS;
   ok !$c25->{reasoning_effort}, 'gemini-2.5 does NOT advertise reasoning_effort (no level vocabulary)';
   ok $e25->supports('thinking_budget'), 'gemini-2.5 supports() thinking_budget true';
   ok !$e25->supports('reasoning_effort'), 'gemini-2.5 supports() reasoning_effort false';
+
+  # k422: the 2.5 TTS / image models take no thinkingConfig, so layer 3 clears
+  # thinking_budget there (and with it every reasoning field on the wire).
+  for my $model (qw( gemini-2.5-flash-preview-tts gemini-2.5-flash-image )) {
+    my $e = Langertha::Engine::Gemini->new( api_key => 'x', model => $model );
+    ok !$e->supports('thinking_budget'),  "$model supports() thinking_budget false";
+    ok !$e->supports('reasoning_effort'), "$model supports() reasoning_effort false";
+  }
 }
 
 # OpenAI: full grab-bag of caps from composed roles.

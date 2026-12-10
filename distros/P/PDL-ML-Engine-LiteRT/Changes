@@ -1,0 +1,14 @@
+Revision history for PDL-ML-Engine-LiteRT
+
+0.014  2026-12-09
+        - Bump PDL prerequisite to >= 2.093, add CLONE_SKIP on XS handle, and add PDL::ML to TEST_REQUIRES.
+        - Implement Wave 1 unified runner contract (engine_name, backend_version, available_devices, integer_type, load, device, inputs, outputs, run, predict).
+        - Implement multi-tensor named I/O, input/output shape and dtype queries, live Vulkan/OpenCL GPU delegate detection and execution (device => 'gpu'/'vulkan'/'opencl'/'auto' with automatic CPU fallback on 'auto'), and explicit EdgeTPU delegate error handling in litert_bridge.cc / LiteRT.xs.
+        - Embed deterministic 296-byte ReLU .tflite fixture in t/02-compliance.t for live Test::PDL::ML::is_runner_compliant verification.
+        - Restore input_names() / output_names() accessors for backward compatibility.
+
+0.013  2026-12-07
+        - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
+
+0.011    2026-12-01
+        - Initial scaffold.

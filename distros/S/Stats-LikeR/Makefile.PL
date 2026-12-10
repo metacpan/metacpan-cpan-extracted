@@ -137,7 +137,7 @@ my %WriteMakefileArgs = (
     "Test::LeakTrace" => 0,
     "Test::More" => 0
   },
-  "VERSION" => "0.3504",
+  "VERSION" => "0.3505",
   "test" => {
     "TESTS" => "t/*.t"
   }

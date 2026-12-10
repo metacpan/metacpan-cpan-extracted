@@ -58,7 +58,6 @@ This module lists the following modules as runtime dependencies:
 - [Exporter](https://metacpan.org/pod/Exporter) version 5.57 or later
 - [Hash::Ordered](https://metacpan.org/pod/Hash%3A%3AOrdered) version 0.009 or later
 - [Math::Int64](https://metacpan.org/pod/Math%3A%3AInt64)
-- [Ref::Util](https://metacpan.org/pod/Ref%3A%3AUtil)
 - [Sub::Util](https://metacpan.org/pod/Sub%3A%3AUtil)
 - [XSLoader](https://metacpan.org/pod/XSLoader)
 - [experimental](https://metacpan.org/pod/experimental)

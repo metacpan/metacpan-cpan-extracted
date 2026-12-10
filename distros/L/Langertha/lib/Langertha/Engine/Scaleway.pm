@@ -1,6 +1,6 @@
 package Langertha::Engine::Scaleway;
 # ABSTRACT: Scaleway Generative APIs
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Carp qw( croak );
 
@@ -88,7 +88,7 @@ Langertha::Engine::Scaleway - Scaleway Generative APIs
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

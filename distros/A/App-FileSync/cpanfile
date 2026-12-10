@@ -21,7 +21,6 @@ requires 'IO::Handle';
 requires 'IPC::Open3';
 requires 'IPC::System::Simple', '1.30';
 requires 'JSON::MaybeXS', '1.004';   # pulls in Cpanel::JSON::XS given a compiler
-requires 'JSON::PP';
 requires 'List::Util', '1.54';
 requires 'Log::Abstraction', '0.36';   # structured fields
 requires 'Object::Configure';

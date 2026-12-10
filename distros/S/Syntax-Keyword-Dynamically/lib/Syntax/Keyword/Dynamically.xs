@@ -1,7 +1,7 @@
 /*  You may distribute under the terms of either the GNU General Public License
  *  or the Artistic License (the same terms as Perl itself)
  *
- *  (C) Paul Evans, 2018 -- leonerd@leonerd.org.uk
+ *  (C) Paul Evans, 2018-2026 -- leonerd@leonerd.org.uk
  */
 #include "EXTERN.h"
 #include "perl.h"
@@ -179,7 +179,7 @@ static void S_hv_setsv_or_delete(pTHX_ HV *hv, SV *key, SV *val)
     hv_delete_ent(hv, key, G_DISCARD, 0);
   }
   else
-    sv_setsv(HeVAL(hv_fetch_ent(hv, key, 1, 0)), val);
+    sv_setsv_mg(HeVAL(hv_fetch_ent(hv, key, 1, 0)), val);
 }
 
 static void S_popdyn(pTHX_ void *_data)
@@ -340,6 +340,71 @@ static OP *pp_startdyn(pTHX)
   return cUNOP->op_next;
 }
 
+/* Because of how glob assignment works we can't just insert a "startdyn" op
+ * before a regular pp_sassign because we won't know which slot of the GV to
+ * save. We'll only know once we inspect the type of the RHS expression. This
+ * means we'll have to implement an entire replacement of OP_SASSIGN 
+ */
+static XOP xop_sassign_dyn_glob;
+
+static OP *pp_sassign_dyn_glob(pTHX)
+{
+  dSP;
+  SV *gv  = PL_stack_sp[0];
+  SV *rhs = PL_stack_sp[-1];
+
+  /* lhs should be the glob we're assigning into, and rhs should be some kind
+   * of reference to a thing. What kind of thing determines what 'save'
+   * operation we need to perform on the glob
+   */
+  if(SvTYPE(gv) != SVt_PVGV || !SvROK(rhs))
+    /* not something we know how to handle; just let the real pp_sassign
+     * complain about it */
+    return PL_ppaddr[OP_SASSIGN](aTHX);
+
+  svtype rtype = SvTYPE(SvRV(rhs));
+
+  if(is_async) {
+    sv_dump(rhs);
+    sv_dump(gv);
+    croak("TODO: pp sassign dyn glob during async mode");
+  }
+  else {
+    SV **gvslot = NULL;
+    switch(rtype) {
+      case SVt_PVAV:
+        gvslot = (SV **)&GvAV(gv);
+        break;
+      case SVt_PVHV:
+        gvslot = (SV **)&GvHV(gv);
+        break;
+      case SVt_PVCV:
+        gvslot = (SV **)&(GvGP(gv)->gp_cv);
+        break;
+      default:
+        if(rtype > SVt_PVMG)
+          croak("Not sure how to dynamically assign %s into GLOB",
+            sv_reftype(SvRV(rhs), false));
+        gvslot = &GvSV(gv);
+        break;
+    }
+    SV *was_sv = *gvslot;
+    SAVEGENERICSV(*gvslot);
+    /* SvSetMagicSV is going to throw away a reference so we'd best keep it
+     * first
+     */
+    SvREFCNT_inc(*gvslot);
+    SvSetMagicSV(gv, rhs);
+
+    if(GIMME_V == G_VOID)
+      SP -= 2;
+    else
+      SP -= 1;
+  }
+
+  RETURN;
+}
+
 /* HELEMDYN is a variant of core's HELEM op which arranges for the existing
  * value (or absence of) the key in the hash to be restored again on scope
  * exit. It copes with missing keys by deleting them again to "restore".
@@ -448,6 +513,16 @@ static int build_dynamically(pTHX_ OP **out, XSParseKeywordPiece *arg0, void *ho
      * have to change the op_type too */
     lvalop->op_type = OP_CUSTOM;
     lvalop->op_ppaddr = &pp_helemdyn;
+    *out = aop;
+  }
+  else if(lvalop->op_type == OP_RV2GV) {
+    /* dynamically GLOB = EXPR
+     * GV assignment needs special implementation, but it's easier because
+     * we just replace the OP_SASSIGN with our custom one
+     */
+
+    aop->op_type = OP_CUSTOM;
+    aop->op_ppaddr = &pp_sassign_dyn_glob;
     *out = aop;
   }
   else {

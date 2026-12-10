@@ -29,12 +29,12 @@ use App::FileSync::Config;
 use App::FileSync::Constants qw(
 	$PROTOCOL_VERSION $ROLE_CLIENT $ROLE_REPLICA $TYPE_FILE $TYPE_DIR $MODE_MASK
 	$EXIT_OK $EXIT_FATAL $EXIT_LOCKED $EXIT_WARNINGS
-	$ROOT_MARKER $SNAPSHOT_DIR $TEMP_PREFIX $TRASH_DAYS $SNAPSHOT_KEEP
+	$ROOT_MARKER $TEMP_PREFIX $TRASH_DAYS $SNAPSHOT_KEEP
 	$STAT_MODE $STAT_SIZE $STAT_MTIME $SHA_BITS
 );
 use App::FileSync::Delta;
 use App::FileSync::I18N qw(os_error strip_location);
-use App::FileSync::IO qw(append_line ensure_dir install_file list_dir open_file read_text temp_file write_atomic);
+use App::FileSync::IO qw(append_line defer_dir_syncs ensure_dir install_file list_dir open_file read_text temp_file write_atomic);
 use App::FileSync::Ignore;
 use App::FileSync::Lock;
 use App::FileSync::Protocol;
@@ -46,7 +46,7 @@ use App::FileSync::Transport::SSH;
 use App::FileSync::Trash;
 use App::FileSync::Verify;
 
-use version; our $VERSION = version->declare('0.003.1');
+use version; our $VERSION = version->declare('0.004.1');
 
 # Tunables, kept as package variables so tests can localise them.
 our $CHUNK          = 262_144;
@@ -81,7 +81,7 @@ App::FileSync::Client - sync one repo, and the client-side repo commands
 
 =head1 VERSION
 
-0.003.1
+0.004.1
 
 =head1 SYNOPSIS
 
@@ -206,7 +206,10 @@ raising: cron starting a run while the last one is finishing is normal.
 
 Side Effects: changes the local tree and the master; updates the cache;
 prunes this repo's local trash (unless C<no_prune>); appends to the run log,
-whatever the outcome.
+whatever the outcome.  Each pulled file is flushed to the disk before it is
+renamed into place, and the directories the sync changed are flushed before
+C<done>, so the server never records this side as holding a file a power cut
+could take back.
 
 Usage:
 
@@ -253,6 +256,8 @@ Usage:
 	                     could not read                             again
 	client.changed_during_sync  a local path the plan replaces or  sync again: the next plan
 	                     deletes changed after the scan             sees the change
+	io.sync              the disk refused to flush a pulled file    check the disk; the next
+	                     or directory                               sync replans from the tree
 
 =head3 FORMAL SPECIFICATION
 
@@ -455,7 +460,7 @@ sub verify {
 	my $report = App::FileSync::Verify::verify(
 		root    => $root,
 		entries => $cache->{entries},
-		ignore  => App::FileSync::Ignore->new(patterns => _with_reserved($patterns)),
+		ignore  => App::FileSync::Ignore->new(patterns => App::FileSync::Config::with_reserved_ignore($patterns)),
 		deep    => $args->{deep},
 	);
 	$report->{repo} = $self->{name};
@@ -952,7 +957,7 @@ sub _session :Private {
 	}
 
 	my $policy = $hello->{policy} || {};
-	my $patterns = _with_reserved($policy->{ignore} || []);
+	my $patterns = App::FileSync::Config::with_reserved_ignore($policy->{ignore} || []);
 	my $ignore = App::FileSync::Ignore->new(patterns => $patterns, case_insensitive => $hello->{case_insensitive} ? 1 : 0);
 
 	App::FileSync::Scan::clean_stale_temps(root => $root);
@@ -1001,8 +1006,13 @@ sub _session :Private {
 		}
 	}
 
+	# Each pulled file is flushed to the disk as it lands; the directories
+	# that hold them are flushed once, before "done" lets the server record
+	# this side as holding them.  Dropped unflushed if the plan fails.
 	my %after = %{$manifest};
+	my $dir_syncs = defer_dir_syncs();
 	$self->_apply($connection, $_, \%after, $summary) for @actions;
+	$dir_syncs->flush();
 
 	$self->_request($connection, { cmd => 'done' }, 'client.req.end', {});
 	@{$summary}{qw(delta_pulled delta_pushed)} = map { $self->{$_} || 0 } qw(delta_pulled delta_pushed);
@@ -1707,19 +1717,6 @@ sub _trash_root :Private {
 
 sub _legacy_trash_root :Private {
 	return File::Spec->catdir(App::FileSync::Config::home_dir(), 'trash');
-}
-
-# _with_reserved
-# Purpose:     an ignore list that always covers the snapshot directory.
-# Entry:       $patterns is an arrayref (not changed).
-# Exit:        returns a new arrayref.
-# Side effects: none.  A replica's snapshots live inside its root; the
-#              pattern is reserved so it applies even to a repo created
-#              before snapshots existed, whose stored list lacks it.
-sub _with_reserved :Private {
-	my ($patterns) = @_;
-
-	return [ @{$patterns}, (any { $_ eq $SNAPSHOT_DIR } @{$patterns}) ? () : $SNAPSHOT_DIR ];
 }
 
 # _has_warnings

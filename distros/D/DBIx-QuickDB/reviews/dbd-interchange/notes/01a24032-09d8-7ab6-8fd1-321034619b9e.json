@@ -1,0 +1,28 @@
+{
+   "anchors" : [
+      {
+         "blob" : "8beb70b858cacf6ea9d498344eb5b6a3a275dfe3",
+         "lines" : [
+            [
+               1,
+               5
+            ]
+         ],
+         "path" : "Changes"
+      },
+      {
+         "blob" : "52384320a8d308b5f48351390c80a8980337c6c5",
+         "lines" : [
+            [
+               1,
+               6
+            ]
+         ],
+         "path" : "Changes"
+      }
+   ],
+   "detail" : "VERSION is already 0.000067 at the base, with the Changes entries under NEXT, so the next release carries the fix. The release order is the owner call.",
+   "kind" : "note",
+   "sentence" : "Test2-Harness-UI now requires DBIx::QuickDB 0.000067 for this fix, so it must be released before the UI (UI findings ledger item 39).",
+   "time" : 1796373350
+}

@@ -3,7 +3,7 @@ package Crypt::Liboqs::Sign;
 use strict;
 use warnings;
 
-our $VERSION = '0.01';
+our $VERSION = '0.02';
 
 use Exporter qw(import);
 

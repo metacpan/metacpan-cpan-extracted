@@ -6,10 +6,12 @@ use Carp qw/croak/;
 use XSLoader;
 use Sereal::Path::Iterator;
 
-our $VERSION = '4.004';
+our $VERSION = '7.012';
 our $XS_VERSION = $VERSION; $VERSION= eval $VERSION;
 
 XSLoader::load(__PACKAGE__, $XS_VERSION);
+
+sub CLONE_SKIP { 1 }
 
 sub _normalize {
     my ($self, $x) = @_;
@@ -25,7 +27,7 @@ sub _normalize {
 sub traverse {
     my ($self, $query) = @_;
     my $norm = $self->_normalize($query);
-    $norm =~ s/^\$;//;
+    $norm =~ s/^\$(?:;|\z)//;
     my @expr = split(/;/, $norm);
     $self->_traverse(\@expr, '$');
     return $self->results;
@@ -70,7 +72,19 @@ JSONPath.
 
 =back
 
-The result of this documentation describes Sereal::Path module. For others
+These tools accept protocol versions 1 through 7. Iterator retains its own
+document snapshot, so changing the original scalar does not change an active
+cursor. A successful C<set> resets the cursor; a failed replacement preserves
+the previous document and position.
+
+Query evaluation uses C recursion proportional to the matched path depth.
+Avoid excessively deep queries.
+
+Partial decoding finalizes ordinary object blessings and weak references.
+Frozen objects are returned using Decoder's C<no_thaw_objects> representation;
+Path does not invoke C<THAW> callbacks.
+
+The rest of this documentation describes Sereal::Path module. For others
 please use appropriate link above.
 
 =head1 Sereal::Path
@@ -79,21 +93,30 @@ please use appropriate link above.
 
   use Sereal::Path;
   use Sereal::Encoder qw/encode_sereal/;
-  
+
   my $data = [ { foo => 'bar' }, { foo => 'barbar' } ];
   my $sp = Sereal::Path->new(encode_sereal($data));
-  
+
   # $result will contain { foo => 'bar' }
-  my $result = sp->traverse('$[0]');
+  my $result = $sp->traverse('$[0]');
 
   # $result1 will contain [ 'bar', 'barbar' ]
   my $result1 = $sp->traverse('$[*][foo]');
+
+  # checksummed documents are authenticated with the Sereal::Decoder options
+  my $sp2 = Sereal::Path->new($document, { checksum_key_v3 => $key });
 
 =head2 Description
 
 Sereal::Path for Sereal is the same as XPath for XML or JSONPath for JSON.
 Sereal::Path can directly work with encoded Sereal document. In other words,
 there is no need to decode a document before executing queries against it.
+
+An options hash reference may follow the document in C<new>.
+C<max_query_depth> limits a query to 256 path components by default. A longer
+query raises an exception before traversal starts. The C<$> root selector
+does not count as a component. A higher limit permits more C stack use.
+See L<Sereal::Path::Iterator> for the checksum options.
 
 As of first public release of Sereal::Path, it's considered to be in beta phase
 and is not ready for production usage.

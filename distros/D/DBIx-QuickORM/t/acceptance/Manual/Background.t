@@ -125,6 +125,24 @@ do_for_pg {
         is($?, 0, "the child queried through its own connection");
         ref_is($orm->connection, $parent, "and the parent kept its own");
     }
+
+    # LOST CONNECTIONS
+    {
+        my ($dsn, $user, $pass) = ($db->connect_string, $db->username, $db->password);
+
+        my $orm = DBIx::QuickORM->new(
+            connect    => sub { DBI->connect($dsn, $user, $pass, {RaiseError => 1}) },
+            ping_after => 300,    # ping a connection idle 5 minutes before its next query
+        );
+
+        my $count = $orm->handle('users')->count;    # on a new connection if the ping failed
+
+        $orm->reconnect;     # replaces the connection now
+        $orm->disconnect;    # closes it, and the next query connects again
+
+        ok($count, "the query ran");
+        is($orm->handle('users')->count, $count, "and runs again after reconnect() and disconnect()");
+    }
 };
 
 # DATABASES WITHOUT ASYNC SUPPORT, on every database

@@ -7,22 +7,28 @@
 #include "srl_common.h"
 #include "srl_buffer_types.h"
 
-#ifdef MEMDEBUG
-#   define BUFFER_GROWTH_FACTOR 1
-#else
-#   define BUFFER_GROWTH_FACTOR 2
-#endif
-
 /* The static's below plus the ifndef sort of make this header only
  * usable in one place per compilation unit. Drop "static" when necessary.
  * For now, potentially smaller code wins. */
+
+/* Signed-safe maximum buffer size so ptrdiff_t pointer differences never wrap */
+#ifndef SRL_BUF_MAX_SIZE
+#   define SRL_BUF_MAX_SIZE ((~(size_t)0) >> 1)
+#endif
+
+/* Cap retained buffer size on reusable encoders so an occasional huge
+ * packet does not permanently pin multi-MB buffers. */
+#ifndef SRL_ENC_BUF_REUSE_MAX_SIZE
+#   define SRL_ENC_BUF_REUSE_MAX_SIZE (1024 * 1024)
+#endif
 
 /* buffer operations */
 #define BUF_POS_OFS(buf) (((buf)->pos) - ((buf)->start))
 #define BUF_SPACE(buf) (((buf)->end) - ((buf)->pos))
 #define BUF_SIZE(buf) (((buf)->end) - ((buf)->start))
-#define BUF_NEED_GROW(buf, minlen) ((size_t)BUF_SPACE(buf) <= minlen)
-#define BUF_NEED_GROW_TOTAL(buf, minlen) ((size_t)BUF_SIZE(buf) <= minlen)
+/* a negative BUF_SPACE() (pos past end) must not wrap to "plenty of room" */
+#define BUF_NEED_GROW(buf, minlen) (BUF_SPACE(buf) < 0 || (size_t)BUF_SPACE(buf) <= (minlen))
+#define BUF_NEED_GROW_TOTAL(buf, minlen) (BUF_SIZE(buf) < 0 || (size_t)BUF_SIZE(buf) <= (minlen))
 #define BUF_NOT_DONE(buf) ((buf)->pos < (buf)->end)
 #define BUF_DONE(buf) ((buf)->pos >= (buf)->end)
 
@@ -106,22 +112,35 @@ srl_buf_swap_buffer(pTHX_ srl_buffer_t *buf1, srl_buffer_t *buf2)
     Copy(&tmp, buf2, 1, srl_buffer_t);
 }
 
-SRL_STATIC_INLINE void
-srl_buf_grow_nocheck(pTHX_ srl_buffer_t *buf, size_t minlen)
+static SRL_NOINLINE SRL_UNUSED void
+srl_buf_grow_nocheck(pTHX_ srl_buffer_t *buf, const size_t minlen)
 {
     const size_t pos_ofs= BUF_POS_OFS(buf); /* have to store the offset of pos */
-    const size_t body_ofs= buf->body_pos - buf->start; /* have to store the offset of the body */
+    const ptrdiff_t body_ofs= buf->body_pos - buf->start; /* have to store the offset of the body */
 #ifdef MEMDEBUG
     const size_t new_size = minlen;
 #else
     const size_t cur_size = BUF_SIZE(buf);
-    const size_t grown_len = (size_t)(cur_size * BUFFER_GROWTH_FACTOR);
-    const size_t new_size = 100 + (minlen > grown_len ? minlen : grown_len);
+    /* Grow 2x below 64 KiB to minimize early reallocs, then 1.5x above 64 KiB,
+     * clamping at SRL_ENC_BUF_REUSE_MAX_SIZE while demand fits so steady-state
+     * ~1 MiB packets do not overshoot into the oversized trim/steal cliff. */
+    const size_t grow_delta = (cur_size < 65536) ? cur_size : (cur_size >> 1);
+    size_t target_size = (grow_delta > SRL_BUF_MAX_SIZE - cur_size)
+        ? SRL_BUF_MAX_SIZE : (cur_size + grow_delta);
+    size_t new_size;
+    if (cur_size < (size_t)SRL_ENC_BUF_REUSE_MAX_SIZE
+            && minlen <= (size_t)SRL_ENC_BUF_REUSE_MAX_SIZE
+            && target_size > (size_t)SRL_ENC_BUF_REUSE_MAX_SIZE)
+        target_size = (size_t)SRL_ENC_BUF_REUSE_MAX_SIZE;
+    new_size = (minlen > target_size) ? minlen : target_size;
 #endif
 
     DEBUG_ASSERT_BUF_SANE(buf);
+    if (expect_false(minlen > SRL_BUF_MAX_SIZE))
+        croak("Sereal output buffer is too large");
     /* assert that Renew means GROWING the buffer */
-    assert(buf->start + new_size > buf->end);
+    assert(BUF_SIZE(buf) >= (ptrdiff_t)0);
+    assert(new_size > (size_t)BUF_SIZE(buf));
 
     Renew(buf->start, new_size, srl_buffer_char);
     if (buf->start == NULL)
@@ -144,16 +163,25 @@ srl_buf_grow_nocheck(pTHX_ srl_buffer_t *buf, size_t minlen)
 #define BUF_SIZE_ASSERT(buf, minlen)                                    \
   STMT_START {                                                          \
     DEBUG_ASSERT_BUF_SANE(buf);                                         \
-    if (BUF_NEED_GROW(buf, minlen))                                     \
-      srl_buf_grow_nocheck(aTHX_ (buf), (BUF_SIZE(buf) + minlen));      \
+    if (expect_false(BUF_NEED_GROW(buf, minlen))) {                     \
+      const size_t pos_ofs_ = (size_t)BUF_POS_OFS(buf);                 \
+      const size_t minlen_ = (size_t)(minlen);                          \
+      if (minlen_ >= SRL_BUF_MAX_SIZE - pos_ofs_)                       \
+        croak("Sereal output buffer is too large");                     \
+      srl_buf_grow_nocheck(aTHX_ (buf), pos_ofs_ + minlen_ + 1);        \
+    }                                                                   \
     DEBUG_ASSERT_BUF_SANE(buf);                                         \
   } STMT_END
 
 #define BUF_SIZE_ASSERT_TOTAL(buf, minlen)                              \
   STMT_START {                                                          \
     DEBUG_ASSERT_BUF_SANE(buf);                                         \
-    if (BUF_NEED_GROW_TOTAL(buf, minlen))                               \
-      srl_buf_grow_nocheck(aTHX_ (buf), (minlen));                      \
+    if (expect_false(BUF_NEED_GROW_TOTAL(buf, minlen))) {               \
+      const size_t minlen_ = (size_t)(minlen);                          \
+      if (minlen_ >= SRL_BUF_MAX_SIZE)                                  \
+        croak("Sereal output buffer is too large");                     \
+      srl_buf_grow_nocheck(aTHX_ (buf), minlen_ + 1);                   \
+    }                                                                   \
     DEBUG_ASSERT_BUF_SANE(buf);                                         \
   } STMT_END
 
@@ -203,8 +231,6 @@ srl_buf_cat_char_nocheck_int(pTHX_ srl_buffer_t *buf, const char c)
 }
 #define srl_buf_cat_char_nocheck(buf, c) srl_buf_cat_char_nocheck_int(aTHX_ buf, c)
 
-/* define constant for other code to use in preallocations */
-#define SRL_MAX_VARINT_LENGTH 11
 /*
  * This implements "varint" and "zigzag varint" types as used in protobufs, etc.
  *
@@ -221,6 +247,7 @@ srl_buf_cat_char_nocheck_int(pTHX_ srl_buffer_t *buf, const char c)
  * see: https://developers.google.com/protocol-buffers/docs/encoding#types
  *
  */
+/* Currently unused; retained as a reference for debugging.
 #define srl_varint_size(x) (    \
     z <= (1UL << 7)  ? 1 :    \
     z <= (1UL << 14) ? 2 :    \
@@ -232,13 +259,12 @@ srl_buf_cat_char_nocheck_int(pTHX_ srl_buffer_t *buf, const char c)
     z <= (1UL << 56) ? 8 :    \
     z <= (1UL << 63) ? 9 :    \
                      10 )
-
-
+*/
 SRL_STATIC_INLINE void
 srl_buf_cat_varint_raw_nocheck(pTHX_ srl_buffer_t *buf, UV value) {
     DEBUG_ASSERT_BUF_SANE(buf);
     DEBUG_ASSERT_BUF_SPACE(buf, SRL_MAX_VARINT_LENGTH);
-    while (value >= 0x80) {                     /* while we are larger than 7 bits long */
+    while (expect_false(value >= 0x80)) {       /* while we are larger than 7 bits long */
         *buf->pos++ = (value & 0x7f) | 0x80;    /* write out the least significant 7 bits, set the high bit */
         value >>= 7;                            /* shift off the 7 least significant bits */
     }
@@ -248,7 +274,8 @@ srl_buf_cat_varint_raw_nocheck(pTHX_ srl_buffer_t *buf, UV value) {
 
 SRL_STATIC_INLINE UV
 srl_zigzag_iv(IV value) {
-    return (UV)((value << 1) ^ (value >> (sizeof(IV) * 8 - 1)));
+    /* >> of a negative IV is implementation-defined; all supported compilers give all ones */
+    return ((UV)value << 1) ^ (UV)(value >> (sizeof(IV) * 8 - 1));
 }
 
 SRL_STATIC_INLINE void
@@ -273,7 +300,14 @@ SRL_STATIC_INLINE void
 srl_buf_cat_varint(pTHX_ srl_buffer_t *buf, const char tag, const UV value) {
     /* this implements "varint" from google protocol buffers */
     BUF_SIZE_ASSERT(buf, SRL_MAX_VARINT_LENGTH + 1); /* always allocate space for the tag, overalloc is harmless */
-    srl_buf_cat_varint_nocheck(aTHX_ buf, tag, value);
+    if (expect_true(tag))
+        *buf->pos++ = tag;
+    if (expect_true(value < 0x80)) {
+        *buf->pos++ = (U8)value;
+        DEBUG_ASSERT_BUF_SANE(buf);
+    } else {
+        srl_buf_cat_varint_raw_nocheck(aTHX_ buf, value);
+    }
 }
 
 SRL_STATIC_INLINE void

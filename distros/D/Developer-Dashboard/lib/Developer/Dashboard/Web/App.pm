@@ -3,7 +3,7 @@ package Developer::Dashboard::Web::App;
 use strict;
 use warnings;
 
-our $VERSION = '6.43';
+our $VERSION = '6.50';
 
 use Capture::Tiny qw(capture);
 use Digest::SHA qw(sha256_hex);
@@ -911,6 +911,7 @@ sub dispatch_request {
     }
     return $self->status_response(%args) if $path eq '/system/status';
     return $self->jquery_js_response(%args) if $path eq '/js/jquery.js' || $path eq '/js/jquery-4.0.0.min.js';
+    return $self->websocket_js_response(%args) if $path eq '/js/websocket.js';
     return $self->marked_js_response(%args) if $path eq '/marked.min.js';
     return $self->tiff_js_response(%args) if $path eq '/tiff.min.js';
     return $self->loading_image_response(%args) if $path eq '/loading.webp';
@@ -1396,6 +1397,22 @@ sub jquery_js_response {
     return [ 200, 'application/javascript; charset=utf-8', $content ];
 }
 
+# websocket_js_response(%args)
+# Serves the bundled D2WS bridge library (item 84): the reusable
+# browser WebSocket client pages load to hold subscriptions
+# without hand-rolling socket work.
+# Input: normalized request arguments.
+# Output: response array reference.
+sub websocket_js_response {
+    my ( $self, %args ) = @_;
+    my $path = _bundled_public_asset_path( 'js', 'websocket.js' );
+    open my $fh, '<:raw', $path or die "Unable to read $path: $!";
+    local $/;
+    my $content = <$fh>;
+    close $fh or die "Unable to close $path: $!";
+    return [ 200, 'application/javascript; charset=utf-8', $content ];
+}
+
 # _page_raw_instruction($page)
 # Returns the page's stored raw instruction text, falling back to the
 # canonical instruction when no raw text was recorded.
@@ -1530,6 +1547,7 @@ sub static_file_response {
     if ( ( $args{type} || '' ) eq 'js' ) {
         my $file = $args{file} || '';
         return $self->jquery_js_response(%args) if $file eq 'jquery.js' || $file eq 'jquery-4.0.0.min.js';
+        return $self->websocket_js_response(%args) if $file eq 'websocket.js';
     }
     return $self->_serve_static_file( $args{type}, $args{file} );
 }
@@ -3994,12 +4012,13 @@ sub _top_chrome_html {
     my $right_html = $hide_indicators
       ? q{}
       : sprintf(
-        q{<div style="text-align:right;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;font-family:Georgia,'Times New Roman',serif,'Segoe UI Emoji','Noto Color Emoji','Segoe UI Symbol'">%s<span id="status-on-top">%s</span></div>},
+        q{<div style="text-align:right;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;font-family:Georgia,'Times New Roman',serif,'Segoe UI Emoji','Noto Color Emoji','Segoe UI Symbol'">%s<span id="status-ws-state">connected</span> <span id="status-on-top">%s</span></div>},
         $context,
         $status,
       );
     my $ws_port = $self->_web_settings->{websocket_port} || 7531;
     my $script_html = $hide_indicators ? q{} : <<'HTML';
+<script src="/js/websocket.js"></script>
 <script>
 (function() {
   var topRows = [];
@@ -4025,19 +4044,19 @@ sub _top_chrome_html {
     topRows.push(row);
     paintTopStatus();
   }
-  function connectTopStatus() {
-    var scheme = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    var socket = new WebSocket(scheme + '//' + window.location.hostname + ':__WS_PORT__');
-    socket.onopen = function() { socket.send('ws:collectors'); };
-    socket.onmessage = function(event) {
-      var payload;
-      try { payload = JSON.parse(event.data); } catch (err) { return; }
-      if (payload && payload.array) updateTopStatus(payload);
-      else applyStatusRow(payload);
-    };
-    socket.onclose = function() { setTimeout(connectTopStatus, 2000); };
-  }
-  connectTopStatus();
+  D2WS.connect({ port: __WS_PORT__ });
+  D2WS.onstate(function(state) {
+    var el = document.getElementById('status-ws-state');
+    if (!el) return;
+    el.textContent = state === 'stale' ? 'stale' : 'connected';
+    el.setAttribute('data-state', state);
+  });
+  D2WS.subscribe('ws:collectors', function(frame) {
+    var payload = frame && frame.json;
+    if (!payload) return;
+    if (payload.array) updateTopStatus(payload);
+    else applyStatusRow(payload);
+  });
   function pad(value) {
     return String(value).padStart(2, '0');
   }

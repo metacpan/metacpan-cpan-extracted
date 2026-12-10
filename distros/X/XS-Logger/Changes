@@ -1,3 +1,20 @@
+0.006     2026-12-09 21:00:08-07:00 America/Denver
+
+* fix memory safety issues in message formatting and object handling
+* a single argument is logged as it is: a % in it is plain text
+* a format with arguments is expanded with Perl's sprintf rules
+* a format holding a %n conversion croaks
+* die, panic and fatal keep NUL bytes and UTF-8 text in their croak message
+* tied and magical arguments, new() options and setter values are read once
+* logger objects cannot be serialised (Storable); a thread's copy of a logger croaks on use
+* a method called on anything new() did not build croaks
+* a logger and its file handle are freed with the object, also when it was reblessed
+* the log file is opened without following a symlink, created with mode 0640
+* a log file path holding a NUL byte croaks
+* a log line is flushed before the file lock is released
+* control characters in a message and in $0 are escaped (\n, \r, \xNN, C1 controls included): one call writes one line
+* new() no longer leaks memory when an option is invalid
+
 0.005     2018-05-21 16:55:35-06:00 America/Denver
 
 * fix DESTROY which was not correctly plugged

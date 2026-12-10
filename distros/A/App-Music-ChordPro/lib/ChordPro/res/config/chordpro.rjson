@@ -412,21 +412,50 @@ toc {
 // Grid strum overrides.
 gridstrum.symbols {}
 
+// Sections.
+// Work in progress.
+//
+// section {
+//     bridge {
+//         // all text/chord size/font/color are allowed.
+//         textsize: 120%
+//         textcolor: blue
+//         chordcolour: red
+//         // indent is a number, or otherwise the width of the string.
+//         indent: mm
+//         // Side bar, similar to chorus.
+//         bar {
+//             // Bar offset to the left of the text.
+//             // Suppresses bar when zero (default).
+//             offset : 5
+//             // Bar width. Suppress when zero (default).
+//             width :  3
+//             // Bar colour. Default is foreground colour.
+//             color :  lime
+//        }
+//     }
+// }
+
+section {}
+
 // Delegates.
 // Basically a delegate is a section `{start_of_XXX}` which content is collected and handled later by the delegate module.
+// Config settings for delegates can depend on the backend that is used to produce the output. See the ABC settings for examples.
+
 delegates {
 
     // Embedding ABC.
     abc {
 
-        // The result produced by the delegate handler.
-        type : image
+        // The result produced by the delegate handler. Default is to ignore this section. HTML and PDF can handle SVG images.
+	pdf.type :  svg
+	html.type : svg
 
-        // The name of the (perl) module that implements the delegate.
+        // The name of the module that implements the delegate.
         module : ABC
 
         // The module's method to call.
-        // Default handler uses `program` (if set), othewise embedded QuickJS or external QuickJS.
+        // Default handler uses `program` (if set), otherwise embedded QuickJS or external QuickJS.
         handler : abc2svg
 
         // The program/command to execute.
@@ -435,12 +464,34 @@ delegates {
         // Obsolete.
         config : default
 
-        // Specific settings for the PDF backend.
+        // Generic ABC settings.
+	// DO NOT CHANGE unless you know what you are doing!
+        preamble : [
+	    "%%topspace 0"
+	    "%%titlespace 0"
+	    "%%musicspace 0"
+	    "%%composerspace 0"
+	    "%%infospace 0"
+	    "%%textspace 0"
+	    "%%leftmargin 0cm"
+	    "%%rightmargin 0cm"
+	    "%%stretchstaff 1"
+	    "%%stretchlast 0"
+	    "%%trimsvg 1"
+	    "%%staffsep 0"
+	]
+
+	// Specific ABC settings for the PDF backend. Append to generic.
         pdf.preamble : [
             "%%textfont pdf.fonts.text"
             "%%vocalfont pdf.fonts.text"
             "%%gchordfont pdf.fonts.chord"
         ]
+
+	// Specific ABC settings for the HTML backends. Append to generic.
+	html.preamble : [
+	    "%%fullsvg 1"
+	]
 
         // Obsolete. Please use `parser.preprocess.env-...` instead.
         preprocess.abc : []
@@ -449,10 +500,11 @@ delegates {
     // Embedding Lilypond.
     ly {
 
-        // The result produced by the delegate handler.
-        type : image
+        // The result produced by the delegate handler. Default is to ignore this section. HTML and PDF can handle SVG images.
+	pdf.type :  svg
+	html.type : svg
 
-        // The name of the (perl) module that implements the delegate.
+        // The name of the module that implements the delegate.
         module : Lilypond
 
         // The module's method to call.
@@ -475,58 +527,38 @@ delegates {
     // Embedding Strums. EXPERIMENTAL
     strum {
 
-        // The result produced by the delegate handler.
-        type : none
+        // The result produced by the delegate handler. Default is to ignore this section. PDF can handle PDF (XO) images.
+	pdf.type :  pdf
 
         // The module's method to call.
-        handler : none
+	pdf.handler : strum2xo
 
-        // Specific settings for the PDF backend.
-        pdf {
-            handler : strum2xo
-            type    : image
-        }
-
-        // The name of the (perl) module that implements the delegate.
-        module : Strum
     }
 
     // Embedding SVG.
     svg {
 
-        // The result produced by the delegate handler.
-        type : image
+        // The result produced by the delegate handler. Default is to ignore this section. HTML and PDF can handle SVG images.
+	pdf.type :  svg
+	html.type : svg
 
         // The name of the (perl) module that implements the delegate.
         module : SVG
-
-        // The module's method to call.
-        handler : svg2svg
     }
 
     // Embedding textblock.
     textblock {
 
-        // The result produced by the delegate handler.
-        type : none
+        // The result produced by the delegate handler. Default is to ignore this section. HTML does native and PDF can handle SVG images.
+	pdf.type :  svg
+	html.type : html
 
         // The module's method to call.
-        handler : none
+	pdf.handler :     txt2xform
+        html.handler :    txt2html
 
         // The name of the (perl) module that implements the delegate.
         module : TextBlock
-
-        // Specific settings for the PDF backend.
-        pdf {
-            handler : txt2xform
-            type    : image
-        }
-
-        // Specific settings for the HTML backend.
-        html {
-            handler : txt2html
-            type    : html
-        }
     }
 }
 
@@ -1406,6 +1438,7 @@ debug {
     x1          : 0
     x2          : 0
     x3          : 0
+    wrap        : 0
 }
 
 // The schema for this config file.

@@ -88,10 +88,36 @@ sub generate_constant_includes {
     # no-op
 }
 
+# csnappy releases up to at least its 2021 snapshot take the missing offset
+# bytes of a truncated copy from stale input, so a malformed stream can
+# decode as data; the bundled copy rejects it. Decompress such a stream,
+# the one Decoder/t/959_regr_snappy_truncated_copy.t uses, and keep an
+# installed library only if it fails. A probe that cannot run, as when
+# cross-compiling, also falls back to the bundled code.
+sub csnappy_rejects_truncated_copy {
+    my $ok = Devel::CheckLib::check_lib(
+        lib      => 'csnappy',
+        header   => 'csnappy.h',
+        function => <<'EOF_C',
+static const char in[] = "\x04\x64\x00\x0a\x01";
+char out[8];
+uint32_t olen = sizeof(out);
+return csnappy_decompress_noheader(in, 5, out, &olen) == CSNAPPY_E_DATA_MALFORMED ? 0 : 1;
+EOF_C
+    );
+    print "Installed csnappy accepts a truncated copy offset\n" unless $ok;
+    return $ok;
+}
+
 # Prefer external csnappy and miniz libraries over the bundled ones.
 sub check_external_libraries {
     my ( $libs, $defines, $objects, $subdirs ) = @_;
-    require Devel::CheckLib;
+
+    # A Perl core build runs Makefile.PL with miniperl, which cannot load the
+    # File::Temp that Devel::CheckLib needs. A module bundled with perl should
+    # not depend on whichever of these libraries the build host has anyway.
+    local $ENV{SEREAL_USE_BUNDLED_LIBS} = 1 if $ENV{PERL_CORE};
+    require Devel::CheckLib unless $ENV{SEREAL_USE_BUNDLED_LIBS};
 
     $$libs .= ' -L/usr/local/lib'
         if $^O =~ /openbsd/;
@@ -102,7 +128,8 @@ sub check_external_libraries {
         && Devel::CheckLib::check_lib(
             lib    => 'csnappy',
             header => 'csnappy.h'
-        ) )
+        )
+        && csnappy_rejects_truncated_copy() )
     {
         print "Using installed csnappy library\n";
         $$libs    .= ' -lcsnappy';
@@ -247,7 +274,8 @@ sub build_optimize {
 
     # Older Apple Clang releases do not recognize this warning. Probe with
     # unknown warnings promoted to errors before adding the suppression (#302).
-    if ($clang) {
+    # Devel::CheckLib cannot run under the miniperl of a Perl core build.
+    if ( $clang && !$ENV{PERL_CORE} ) {
         require Devel::CheckLib;
         if (
             Devel::CheckLib::check_lib(
@@ -267,7 +295,12 @@ sub WriteMakefile {
     require ExtUtils::MakeMaker;
 
     #Original by Alexandr Ciornii, modified by Yves Orton
-    my %params       = @_;
+    my %params = @_;
+
+    # At build time use make AR=...; MakeMaker's normal AR assignment
+    # takes precedence over an environment value supplied only to make.
+    $params{AR} = $ENV{AR}
+        if !exists $params{AR} && defined $ENV{AR} && length $ENV{AR};
     my $eumm_version = $ExtUtils::MakeMaker::VERSION;
     $eumm_version = eval $eumm_version;
     die "EXTRA_META is deprecated" if exists $params{EXTRA_META};
@@ -296,11 +329,19 @@ sub WriteMakefile {
     delete $params{BINARY_LOCATION}  if $] < 5.005;
     delete $params{OPTIMIZE}         if $^O eq 'MSWin32';
 
+    # MakeMaker moves MY methods into each generated class and replaces
+    # them with forwarding stubs. Nested Makefile.PL files may require this
+    # module from the cache, so reinstall the overrides for every call.
+    _install_makefile_methods();
     ExtUtils::MakeMaker::WriteMakefile(%params);
 }
 
-sub MY::subdir_x {
+sub _subdir_x {
     my ( $self, $dir ) = @_;
+    return "subdirs :: sereal_iterator_build\n"
+        if $dir eq 'Iterator' && $self->{NAME} eq 'Sereal::Path';
+    return "subdirs :: sereal_tie_build\n"
+        if $dir eq 'Tie' && $self->{NAME} eq 'Sereal::Path';
     return $self->MM::subdir_x($dir) if $dir ne 'zstd';
 
     # Both subdirectory builds and linking must use the same archive
@@ -308,13 +349,42 @@ sub MY::subdir_x {
     return 'subdirs :: zstd/libzstd$(OBJ_EXT)' . "\n";
 }
 
-sub MY::postamble {
+sub _postamble {
+    my ($self) = @_;
+    my $text = '';
+
+    # Path and Tie link objects owned by Iterator. Route their object
+    # dependencies and Path's subdirectory build through the same target.
+    my $iterator_dir =
+          $self->{NAME} eq 'Sereal::Path'      ? 'Iterator'
+        : $self->{NAME} eq 'Sereal::Path::Tie' ? '../Iterator'
+        :                                        undef;
+    if ( defined $iterator_dir ) {
+        my @objects = grep { m{^\Q$iterator_dir\E/} } split /\s+/, $self->{OBJECT};
+        $text .= "sereal_iterator_build: $iterator_dir/Makefile FORCE\n";
+        $text .= "\tcd $iterator_dir && \$(MAKE) all\n\n";
+        $text .= join( ' ', @objects ) . " : sereal_iterator_build\n";
+        $text .= "\t\$(NOECHO) \$(NOOP)\n\n";
+        if ( $self->{NAME} eq 'Sereal::Path' ) {
+            $text .= "sereal_tie_build: sereal_iterator_build Tie/Makefile FORCE\n";
+            $text .= "\tcd Tie && \$(MAKE) all\n\n";
+        }
+    }
 
     # Let the child make check its source dependencies on every build.
-    return <<'MAKE_FRAG';
+    $text .= <<'MAKE_FRAG' if grep { $_ eq 'zstd' } @{ $self->{DIR} || [] };
 zstd/libzstd$(OBJ_EXT): zstd/Makefile FORCE
-	cd zstd && $(MAKE) all
+	cd zstd && $(MAKE) all "AR=$(AR)"
 MAKE_FRAG
+    return $text;
 }
+
+sub _install_makefile_methods {
+    no warnings 'redefine';
+    *MY::subdir_x  = \&_subdir_x;
+    *MY::postamble = \&_postamble;
+}
+
+_install_makefile_methods();
 
 1;

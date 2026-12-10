@@ -30,45 +30,18 @@ Or at the command line:
 
 Or via env vars:
 
-    TEST2_UUID_BACKEND="UUID,Data::UUID::MT" TEST2_UUID_WARN=0 perl path/to/test.t
+    TEST2_UUID_BACKEND="UUID,Data::UUID::MT" TEST2_UUID_NO_WARN=1 perl path/to/test.t
 
 Normally warnings will be issued if [UUID::Tiny](https://metacpan.org/pod/UUID%3A%3ATiny) or [Data::UUID](https://metacpan.org/pod/Data%3A%3AUUID) are used as
-the first is slow and the second is not suitible for database keys.
+the first is slow and the second is not suitable for database keys.
 
 # BACKENDS
 
-One of the following modules will be used under the hood, they are listed here
-in order of preference.
-
-- [UUID](https://metacpan.org/pod/UUID) >= 0.35
-
-    When possible this module will use the [UUID](https://metacpan.org/pod/UUID) cpan module, but it must be
-    version 0.35 or greater to avoid a fork related bug. It will generate version 7
-    UUIDs as they are most suitible for database entry.
-
-- [Data::UUID::MT](https://metacpan.org/pod/Data%3A%3AUUID%3A%3AMT)
-
-    [Data::UUID::MT](https://metacpan.org/pod/Data%3A%3AUUID%3A%3AMT) is the second choice for UUID generation. With this module
-    version 4 UUIDs are generated as they are fairly usable in databases.
-
-- [UUID::Tiny](https://metacpan.org/pod/UUID%3A%3ATiny) - slow
-
-    [UUID::Tiny](https://metacpan.org/pod/UUID%3A%3ATiny) is used if the previous 2 are not available. This module is pure
-    perl and thus could be slower than the others. Version 4 UUIDs are generated
-    when this module is used.
-
-    A warning will be issued with this module. You can surpress the warning with
-    either the `$TEST2_UUID_NO_WARN` environment variable or the `warn => 0`
-    import argument.
-
-- [Data::UUID](https://metacpan.org/pod/Data%3A%3AUUID) - Not Suitible for Databases
-
-    This is the last resort module. This generates UUIDs fast, but they are of a
-    type/version that is not suitible for database keys.
-
-    A warning will be issued with this module. You can surpress the warning with
-    either the `$TEST2_UUID_NO_WARN` environment variable or the `warn => 0`
-    import argument.
+The plugin generates version 7 UUIDs with [UUID](https://metacpan.org/pod/UUID) 0.35 or newer when it is
+installed, and with a built-in pure Perl generator otherwise.
+[UUID](https://metacpan.org/pod/UUID) is a recommended dependency, since its generator is faster than the built-in one.
+["UNDER THE HOOD" in Test2::Util::UUID](https://metacpan.org/pod/Test2%3A%3AUtil%3A%3AUUID#UNDER-THE-HOOD) lists the other backends a backend list
+can name, and the UUID version each one generates.
 
 # SOURCE
 

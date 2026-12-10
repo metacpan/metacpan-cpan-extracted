@@ -3,7 +3,7 @@ package Developer::Dashboard::Auth;
 use strict;
 use warnings;
 
-our $VERSION = '6.43';
+our $VERSION = '6.50';
 
 use Crypt::URandom qw(urandom);
 use Fcntl qw(:mode);
@@ -172,7 +172,7 @@ sub verify_user {
         # until its owner's next successful login, when verify_user rehashes
         # it to the PBKDF2 scheme (see _upgrade_legacy_record). The records
         # that stay distinguishable are the ones whose owners never log in;
-        # closing that residue means making the legacy path pay the same,
+        # closing that gap means making the legacy path pay the same,
         # and it is a smaller leak than the one this closes - see the card.
         _pbkdf2_hmac_sha256_hex( $password, $ABSENT_USER_SALT, $PBKDF2_ITERATIONS );
         return;
@@ -518,6 +518,22 @@ sub _ip_is_loopback {
     return 0;
 }
 
+# ip_is_loopback($ip)
+# Reports whether one remote address is a loopback address under the
+# house IP semantics: the address is canonicalized first, then judged
+# by _ip_is_loopback (the whole 127.0.0.0/8 range with strict octets,
+# plus ::1 in both spellings). An undefined or empty address is not
+# loopback, so a caller holding an address it failed to obtain fails
+# closed. This is the IP counterpart to host_is_local_alias: a peer
+# address is a kernel-supplied IP literal, never a name, so the alias
+# and SAN semantics of the name check have no part in deciding it.
+# Input: remote address string or undef.
+# Output: boolean true when the address is loopback.
+sub ip_is_loopback {
+    my ( $self, $ip ) = @_;
+    return $self->_ip_is_loopback( $self->_canonical_ip($ip) );
+}
+
 # _password_hash($username, $password, $salt)
 # Derives the legacy single-round SHA-256 password hash for a user. Retained
 # only so pre-existing helper records created before password stretching keep
@@ -629,6 +645,14 @@ machine: a numeric loopback literal, a configured local-only alias, or a
 well-known localhost hostname. The loopback-admin trust check and the web
 layer's cross-site Origin/Referer defense share this method so both apply
 identical alias semantics.
+
+=head2 ip_is_loopback
+
+Report whether one remote address is a loopback address under the house IP
+semantics (127.0.0.0/8 with strict octets, plus ::1 in both spellings), after
+canonicalization; an undefined or empty address is not loopback. This is the
+IP counterpart to host_is_local_alias, for callers holding a kernel-supplied
+peer address rather than a name.
 
 =for comment FULL-POD-DOC START
 

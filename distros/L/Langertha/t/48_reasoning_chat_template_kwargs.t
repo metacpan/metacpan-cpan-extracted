@@ -6,7 +6,6 @@ use warnings;
 
 use Test2::Bundle::More;
 use JSON::MaybeXS;
-use JSON::PP ();
 
 use Langertha::Reasoning;
 use Langertha::Engine::LlamaCpp;
@@ -92,13 +91,13 @@ for my $case ( [ LlamaCpp => \&llama ], [ SGLang => \&sglang ] ) {
     my $raw = raw_request( $make->( reasoning_effort => 'none' ), $builder );
     like( $raw, qr/"chat_template_kwargs":\{"enable_thinking":false\}/, "$name $builder none: JSON false in the raw body" );
     my $off = $json->decode($raw);
-    ok( JSON::PP::is_bool( $off->{chat_template_kwargs}{enable_thinking} ), "$name $builder none: decoded value is a boolean" );
+    ok( JSON::MaybeXS::is_bool( $off->{chat_template_kwargs}{enable_thinking} ), "$name $builder none: decoded value is a boolean" );
     ok( !exists $off->{reasoning_effort}, "$name $builder none: no reasoning_effort" );
 
     my $on_raw = raw_request( $make->( reasoning_effort => 'high' ), $builder );
     like( $on_raw, qr/"enable_thinking":true/, "$name $builder high: JSON true in the raw body" );
     my $on = $json->decode($on_raw);
-    ok( JSON::PP::is_bool( $on->{chat_template_kwargs}{enable_thinking} ), "$name $builder high: decoded value is a boolean" );
+    ok( JSON::MaybeXS::is_bool( $on->{chat_template_kwargs}{enable_thinking} ), "$name $builder high: decoded value is a boolean" );
     is( $on->{reasoning_effort}, 'high', "$name $builder high: top-level reasoning_effort sent" );
 
     my $none = body( $make->(), $builder );
@@ -119,12 +118,12 @@ for my $case ( [ LlamaCpp => \&llama ], [ SGLang => \&sglang ] ) {
 # --- layering: per-request beats engine, contradictions only within one layer ---
 {
   my $b = body( llama( reasoning_effort => 'high' ), 'chat_request', controls => { thinking_enabled => 0 } );
-  is_deeply( $b->{chat_template_kwargs}, { enable_thinking => JSON::PP::false },
+  is_deeply( $b->{chat_template_kwargs}, { enable_thinking => JSON::MaybeXS::false },
     'engine effort high + per-request thinking_enabled 0: thinking off' );
   ok( !exists $b->{reasoning_effort}, '... and no reasoning_effort' );
 
   my $c = body( llama( thinking_enabled => 0 ), 'chat_request', controls => { reasoning_effort => 'low' } );
-  is_deeply( $c->{chat_template_kwargs}, { enable_thinking => JSON::PP::true },
+  is_deeply( $c->{chat_template_kwargs}, { enable_thinking => JSON::MaybeXS::true },
     'engine thinking_enabled 0 + per-request effort low: thinking on' );
   is( $c->{reasoning_effort}, 'low', '... with effort low' );
 
@@ -155,21 +154,21 @@ for my $case ( [ LlamaCpp => \&llama ], [ SGLang => \&sglang ] ) {
   like( $raw, qr/"chat_template_kwargs":\{"enable_thinking":false\}/, 'generic OpenAI opt-in none: JSON false' );
   ok( !exists $json->decode($raw)->{reasoning_effort}, 'generic OpenAI opt-in none: no reasoning_effort' );
   my $on = body( openai( reasoning_wire_format => $TAG, reasoning_effort => 'medium' ), 'chat_request' );
-  is_deeply( $on->{chat_template_kwargs}, { enable_thinking => JSON::PP::true }, 'generic OpenAI opt-in medium: enable_thinking true' );
+  is_deeply( $on->{chat_template_kwargs}, { enable_thinking => JSON::MaybeXS::true }, 'generic OpenAI opt-in medium: enable_thinking true' );
   is( $on->{reasoning_effort}, 'medium', 'generic OpenAI opt-in medium: reasoning_effort sent' );
 }
 
 # --- merge with a caller's chat_template_kwargs ---
 for my $builder (qw( chat_request chat_stream_request )) {
   my $m = body( llama( reasoning_effort => 'none' ), $builder,
-    chat_template_kwargs => { thinking => JSON::PP::false, foo => 1 } );
+    chat_template_kwargs => { thinking => JSON::MaybeXS::false, foo => 1 } );
   is_deeply( $m->{chat_template_kwargs},
-    { enable_thinking => JSON::PP::false, thinking => JSON::PP::false, foo => 1 },
+    { enable_thinking => JSON::MaybeXS::false, thinking => JSON::MaybeXS::false, foo => 1 },
     "$builder merge: reasoning key and caller keys all present" );
 
   my $w = body( llama( reasoning_effort => 'none' ), $builder,
-    chat_template_kwargs => { enable_thinking => JSON::PP::true } );
-  is_deeply( $w->{chat_template_kwargs}, { enable_thinking => JSON::PP::true },
+    chat_template_kwargs => { enable_thinking => JSON::MaybeXS::true } );
+  is_deeply( $w->{chat_template_kwargs}, { enable_thinking => JSON::MaybeXS::true },
     "$builder merge: caller key wins on collision" );
 
   my $p = body( llama(), $builder, chat_template_kwargs => { foo => 1, bar => 'x' } );

@@ -47,6 +47,27 @@ run-time and you have to store them in variables.
 
     Set this env var to get STDOUT from the database server.
 
+- QDB\_START\_TIMEOUT
+
+    Seconds to wait for a server to start and accept connections. The default is
+    10.
+
+- QDB\_STOP\_GRACE
+
+    Seconds a graceful stop waits for the server to exit before sending stronger
+    signals. The default is 30.
+
+- QDB\_STOP\_LEASH
+
+    Extra seconds `stop()` keeps waiting for a server stuck in shutdown, after
+    warning about it, before killing the watcher. The default is 60.
+
+The three timeouts take a positive whole number. With any other value, the
+default is used.
+
+The MySQL-family drivers read more variables, listed in
+[DBIx::QuickDB::Driver::MySQL](https://metacpan.org/pod/DBIx%3A%3AQuickDB%3A%3ADriver%3A%3AMySQL) and [DBIx::QuickDB::Driver::MariaDB](https://metacpan.org/pod/DBIx%3A%3AQuickDB%3A%3ADriver%3A%3AMariaDB).
+
 # METHODS
 
 - $db = DBIx::QuickDB->build\_db();

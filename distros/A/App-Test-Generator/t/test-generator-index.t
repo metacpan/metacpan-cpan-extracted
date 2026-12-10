@@ -716,5 +716,54 @@ subtest '_skipped_cell() shows the compile count after the MUTANT_SKIP count' =>
 	like($cell, qr/title="3 mutant\(s\) did not compile and were not run"/, 'with an explanation');
 };
 
+# test-generator-mutate --timeout marks a killed mutant timed_out.  The script
+# runs end to end in a scratch git repository (it still asks CPAN Testers and
+# RT about the distribution, so it needs the network): the summary counts those
+# mutants and the file's own page says how many of its kills were timeouts.
+subtest 'timed_out mutants are counted on the dashboard' => sub {
+	plan(skip_all => 'the script fetches from CPAN Testers and RT') if $ENV{NO_NETWORK_TESTING};
+	my $repo = tempdir(CLEANUP => 1);
+	my $orig = abs_path('.');
+	my $root = abs_path(File::Spec->catdir(dirname(abs_path(__FILE__)), '..'));
+	my $write = sub {
+		my ($path, $content) = @_;
+		my $full = File::Spec->catfile($repo, $path);
+		make_path(dirname($full));
+		open(my $fh, '>', $full) or die "Cannot write $full: $!";
+		print $fh $content;
+		close $fh;
+	};
+	$write->('lib/Foo.pm', "package Foo;\nsub f { return \$_[0] > 1 ? 1 : 0 }\n1;\n");
+	$write->('mutation.json', '{"score":100,"total":2,"survived":[],"killed":['
+		. '{"file":"lib/Foo.pm","id":"A","line":2,"description":"a","status":"Killed","timed_out":1},'
+		. '{"file":"lib/Foo.pm","id":"B","line":2,"description":"b","status":"Killed"}]}');
+	$write->('cover_html/cover.json', '{"summary":{"Total":{"total":{"percentage":50}},'
+		. '"lib/Foo.pm":{"total":{"percentage":50},"statement":{"percentage":50}}}}');
+
+	chdir $repo or die "chdir $repo: $!";
+	my $git_ok = !system('git', 'init', '-q')
+		&& !system('git', 'config', 'user.email', 'a@b.com')
+		&& !system('git', 'config', 'user.name', 'test')
+		&& !system('git', 'add', '-A')
+		&& !system('git', 'commit', '-q', '-m', 'init');
+	my $rc;
+	if($git_ok) {
+		local $ENV{GITHUB_REPOSITORY} = 'owner/repo';
+		local $ENV{NO_NETWORK_TESTING} = 1;
+		$rc = system($^X, '-I', File::Spec->catdir($root, 'lib'),
+			File::Spec->catfile($root, 'bin', 'test-generator-index'));
+	}
+	chdir $orig or die "chdir $orig: $!";
+
+	SKIP: {
+		skip 'git is not available', 3 unless $git_ok;
+		is($rc, 0, 'test-generator-index ran');
+		my $slurp = sub { open(my $fh, '<', $_[0]) or return ''; local $/; <$fh> };
+		like($slurp->(File::Spec->catfile($repo, 'cover_html', 'index.html')),
+			qr{<li><b>Timed out</b>:\s*1\s}, 'the summary counts the timed-out mutant');
+		like($slurp->(File::Spec->catfile($repo, 'cover_html', 'mutation_html', 'lib', 'Foo.pm.html')),
+			qr{1 killed mutant\(s\) made the tests hang}, 'and the file page says so');
+	}
+};
 
 done_testing();

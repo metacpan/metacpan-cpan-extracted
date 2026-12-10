@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::MySQL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 use DBI();
 
@@ -10,6 +10,9 @@ use parent 'DBIx::QuickORM::Dialect';
 
 # MYSQL_TYPE_JSON in the client protocol
 use constant MYSQL_TYPE_JSON => 245;
+
+# Read on connecting: the version picks the dialect, and the packet size limits a statement's binds.
+use constant SERVER_SQL => 'SELECT version(), @@max_allowed_packet';
 
 =pod
 
@@ -114,6 +117,29 @@ the field once.
 Returns 65535, the most placeholders a prepared statement may hold.
 
     my $max = $mysql->bind_limit;    # 65535
+
+=item $bytes = $dialect->byte_limit
+
+Returns half of the server's C<max_allowed_packet>, read once when the
+dialect is made for a connection. Returns undef for a dialect made without a
+connection.
+
+    my $bytes = $dialect->byte_limit;    # 33554432 with a 64 MB packet
+    my $none  = $mysql->byte_limit;      # undef
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+L<DBD::MariaDB> writes the binds into the statement, which must fit in one packet. Half of it leaves room for escaping.
+
+=item 2.
+
+C<insert_many()> estimates a value's size from its length in characters, and doubles it. With the packet halved, that allows 4 bytes per character. Only a single row bigger than the packet is refused.
+
+=back
 
 =item ($parser, $formatter, \%instants) = $dialect->datetime_format
 
@@ -308,6 +334,7 @@ sub supports_isolation        { 1 }
 sub begin_sql                 { $_[1] ? ("SET TRANSACTION ISOLATION LEVEL $_[1]", 'BEGIN') : ('BEGIN') }
 sub having_uses_alias         { 1 }
 sub bind_limit                { 65535 }
+sub byte_limit                { ref($_[0]) ? $_[0]->{byte_limit} : undef }    # also answers on the class, like the base
 sub datetime_format           { ('DateTime::Format::MySQL', 'DateTime::Format::MySQL', {timestamp => 1}) }
 sub supports_async            { 1 }
 sub supports_temp_views       { 0 }
@@ -362,15 +389,35 @@ MariaDB, otherwise this class.
 
 =cut
 
-sub dialect_for_dbh {
+sub dialect_for_dbh { ($_[0]->_dialect_and_facts($_[1]))[0] }
+
+# The version string is read with SQL, not from the handshake: MariaDB before 11 reports itself there as
+# "5.5.5-10.x", which only some client libraries strip, and a proxy may answer the handshake with its own version.
+sub _dialect_and_facts {
     my $class = shift;
     my ($dbh) = @_;
 
-    my ($version) = $dbh->selectrow_array('SELECT version()');
-    return $class unless $version =~ m/mariadb/i;
+    my ($version, $packet) = $dbh->selectrow_array(SERVER_SQL);
+    my $dialect = $class;
+    if ($version =~ m/mariadb/i) {
+        require DBIx::QuickORM::Dialect::MariaDB;
+        $dialect = 'DBIx::QuickORM::Dialect::MariaDB';
+    }
 
-    require DBIx::QuickORM::Dialect::MariaDB;
-    return 'DBIx::QuickORM::Dialect::MariaDB';
+    return ($dialect, $dialect->_facts($version, $packet));
+}
+
+sub _server_facts {
+    my $class = shift;
+    my ($dbh) = @_;
+    return $class->_facts($dbh->selectrow_array(SERVER_SQL));
+}
+
+# DBD::MariaDB writes the binds into the statement, which must fit in one packet. Half of it leaves room for escaping.
+sub _facts {
+    my $class = shift;
+    my ($version, $packet) = @_;
+    return (server_version => $class->_version_number($version), byte_limit => $packet ? int($packet / 2) : undef);
 }
 
 =pod
@@ -453,7 +500,28 @@ primary keys (MySQL 8.0.30 and later).
 sub scan_cache_key {
     my $self = shift;
     my ($dbh, $namespace) = @_;
-    my @session = $dbh->selectrow_array('SELECT ' . join(', ' => '@@hostname', '@@port', '@@socket', 'CURRENT_USER()', '@@session.sql_select_limit', $self->_scan_key_columns));
+    return $self->_scan_key($dbh, $namespace, $dbh->selectrow_array($self->_scan_key_sql));
+}
+
+# One query for connecting, unless a subclass overrides either public method.
+sub _namespace_and_scan_key {
+    my $self = shift;
+    my ($dbh) = @_;
+    return $self->SUPER::_namespace_and_scan_key($dbh) if $self->can('namespace') != \&namespace || $self->can('scan_cache_key') != \&scan_cache_key;
+
+    my ($ns, @session) = $dbh->selectrow_array($self->_scan_key_sql('DATABASE()'));
+    return (undef, undef) unless defined $ns;
+    return ($ns,   $self->_scan_key($dbh, $ns, @session));
+}
+
+sub _scan_key_sql {
+    my $self = shift;
+    return 'SELECT ' . join(', ' => @_, '@@hostname', '@@port', '@@socket', 'CURRENT_USER()', '@@session.sql_select_limit', $self->_scan_key_columns);
+}
+
+sub _scan_key {
+    my $self = shift;
+    my ($dbh, $namespace, @session) = @_;
     return join "\0" => map { $_ // '' } $self->SUPER::scan_cache_key($dbh, $namespace), @session;
 }
 
@@ -472,7 +540,7 @@ sub _scan_key_columns {
 
 =item $dialect->init_session($dbh, $time_zone)
 
-Runs C<SET NAMES utf8mb4>, then C<SET time_zone>, sending C<UTC> as C<+00:00>.
+Runs C<SET NAMES utf8mb4> and sets C<time_zone> in the same statement, sending C<UTC> as C<+00:00>.
 
     $dialect->init_session($dbh, 'UTC');
 
@@ -484,7 +552,7 @@ B<NOTES:>
 
 =item 1.
 
-C<+00:00> works without the server's time zone tables. Any other zone name needs them.
+The session always gets an explicit time zone, so QuickORM knows how to convert times. C<+HH:MM> offsets, C<+00:00> among them, work without the server's time zone tables. Any other zone name needs them.
 
 =item 2.
 
@@ -500,11 +568,10 @@ sub init_session {
     my $self = shift;
     my ($dbh, $time_zone) = @_;
 
-    $dbh->do('SET NAMES utf8mb4');
     $dbh->{private_DBIx_QuickORM_pid} = $$;
 
     $time_zone = '+00:00' if $time_zone eq 'UTC';
-    return $dbh->do('SET time_zone = ' . $dbh->quote($time_zone));
+    return $dbh->do('SET NAMES utf8mb4, time_zone = ' . $dbh->quote($time_zone));
 }
 
 =pod

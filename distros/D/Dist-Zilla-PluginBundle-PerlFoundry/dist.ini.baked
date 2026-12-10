@@ -1,0 +1,170 @@
+; This file is generated from dist.ini.baked ( in the source repository ) by Dist::Zilla::Plugin::INI::Baked.
+; It exists for your convenience for development if you need it.
+; You should edit dist.ini.baked in the source repository for any long term changes
+; Source gathering and file selection
+name = Dist-Zilla-PluginBundle-PerlFoundry
+author = D Ruth Holloway <ruth@perlfoundry.org>
+license = Perl_5
+copyright_holder = D Ruth Holloway
+
+[Git::GatherDir]
+exclude_filename = Makefile.PL
+exclude_filename = Build.PL
+exclude_filename = META.json
+exclude_filename = META.yml
+exclude_filename = MANIFEST
+exclude_filename = cpanfile
+
+[PruneCruft]
+
+[ManifestSkip]
+
+[ExecDir]
+
+[ModuleShareDirs]
+; Version management
+Dist::Zilla::MintingProfile::PerlFoundry = share/profiles
+
+[PreviousVersion::Changelog]
+
+[NextVersion::Semantic]
+; Repository integration and contributors
+major = MAJOR, API CHANGES
+minor = MINOR, NEW FEATURES, ENHANCEMENTS
+revision = REVISION, BUG FIXES, DOCUMENTATION, STATISTICS
+format = %d.%02d%02d
+
+[GitHub::Update]
+
+[GitHub::Meta]
+remote = origin
+p3rl = 1
+metacpan = 0
+
+[Git::Contributors]
+
+[ContributorsFile]
+; Distribution policies and documentation
+
+[License]
+
+[ContributorCovenant]
+
+[InstallGuide]
+
+[SecurityPolicy]
+; Source and POD munging
+-policy = Individual
+
+[OurPkgVersion]
+
+[Authority]
+authority = cpan:GEEKRUTH
+locate_comment = 1
+
+[PerlTidy]
+perltidyrc = perltidyrc
+
+[CopyrightYearFromGit]
+
+[CoalescePod]
+
+[PodWeaver]
+
+[ReadmeMarkdownFromPod]
+; Changelog management
+
+[ChangeStats::Git]
+group = STATISTICS
+develop_branch = main
+release_branch = releases
+
+[NextRelease]
+; Prerequisites and distribution metadata
+time_zone = America/New_York
+
+[AutoPrereqs]
+skip = parent
+
+[MinimumPerl]
+default_version = 5.028
+
+[Prereqs::Plugins]
+
+[MetaProvides::Package]
+
+[MetaData::BuiltWith]
+; Generated tests
+
+[Test::Compile]
+
+[Test::CVE]
+
+[Test::EOF]
+
+[Test::EOL]
+
+[Test::Fixme]
+
+[Test::Kwalitee::Extra]
+
+[Test::MixedScripts]
+
+[Test::NoTabs]
+
+[Test::ReportPrereqs]
+
+[Test::TrailingSpace]
+
+[Test::UnusedVars]
+
+[Test::Perl::Critic]
+; Build artifacts
+critic_config = perlcriticrc
+finder = :InstallModules
+
+[MakeMaker]
+eumm_version = 7.22
+
+[CPANFile]
+
+[MetaYAML]
+
+[MetaJSON]
+
+[CycloneDX]
+
+[INI::Baked]
+
+[Manifest]
+; Release validation
+
+[CheckChangesHasContent]
+
+[Git::Check]
+
+[SchwartzRatio]
+
+[RunExtraTests]
+
+[TestRelease]
+
+[ConfirmRelease]
+; Release and repository management
+
+[Git::Commit]
+
+[Git::CommitBuild]
+branch = 
+release_branch = releases
+multiple_inheritance = 1
+
+[Git::Tag]
+tag_format = v%v
+branch = releases
+
+[Git::Push]
+push_to = origin main releases
+
+[FakeRelease]
+; because I prefer to push to PAUSE manually!

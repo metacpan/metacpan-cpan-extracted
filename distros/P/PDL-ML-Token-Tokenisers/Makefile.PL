@@ -13,7 +13,7 @@ WriteMakefile(
     CONFIGURE_REQUIRES => { 'ExtUtils::MakeMaker' => '0' },
     TEST_REQUIRES      => { 'Test::More' => '0.88', 'File::Temp' => '0' },
     PREREQ_PM          => {
-        'PDL'           => '2.080',
+        'PDL'           => '2.093',
         'JSON::MaybeXS' => '0',
         'Carp'          => '0',
     },

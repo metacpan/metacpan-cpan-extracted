@@ -103,7 +103,7 @@ subtest duckdb => sub {
     my $spec = {columns => [{name => 'id', db_type => 'integer', identity => 1, primary_key => 1}], pk => ['id']};
     is(
         [$D{duckdb}->create_table_sql('t', $spec)],
-        [q{CREATE SEQUENCE "t_id_seq"}, q{CREATE TABLE "t" ("id" integer DEFAULT nextval('t_id_seq'), PRIMARY KEY ("id"))}],
+        [q{CREATE SEQUENCE "t_id_seq_0dccdc9e"}, q{CREATE TABLE "t" ("id" integer DEFAULT nextval('t_id_seq_0dccdc9e'), PRIMARY KEY ("id"))}],
         "DuckDB: an identity on an ordinary table makes an ordinary sequence",
     );
     like(dies { $D{duckdb}->create_table_sql('t', {columns => [{name => 'o', db_type => 'integer'}]}, foreign_keys => [{columns => ['o'], table => 'x', their_columns => ['id'], on_delete => 'cascade'}]) }, qr/DuckDB has no foreign key actions/, "DuckDB has no foreign key actions");

@@ -3,7 +3,7 @@ package Developer::Dashboard::EnvAudit;
 use strict;
 use warnings;
 
-our $VERSION = '6.43';
+our $VERSION = '6.50';
 
 use Developer::Dashboard::JSON qw(json_decode json_encode);
 
@@ -124,7 +124,7 @@ sub _load_from_env {
 # environment so exec'd child processes can inspect the same env provenance.
 # Deliberately excludes the recorded value (DD-608): every exec'd child
 # inherits this blob via %ENV regardless of which of its own env vars were
-# scrubbed for it, so a value carried here would duplicate secrets into
+# cleared for it, so a value carried here would duplicate secrets into
 # children never meant to receive them. The key name and source file are not
 # secret; the value is.
 # Input: none.

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Types;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 =pod
 
@@ -301,6 +301,8 @@ In a DSL ORM use C<type>, C<autotype>, and C<append_autotype> (L<DBIx::QuickORM:
 =item * C<canonical_key_value> - Needed on a primary key field. It returns one string for every form of a key.
 
 =item * C<generate_key_value> - Optional. It returns a value for a key that an insert leaves out.
+
+=item * C<validate_raw> - Optional. It returns true if a value is in the field's database form. The ORM uses it to check what an object's C<qorm_deflate()> returned (L<DBIx::QuickORM::Manual::Values/"OBJECTS THAT DEFLATE THEMSELVES">).
 
 =back
 

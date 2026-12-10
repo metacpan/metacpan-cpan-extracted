@@ -18,6 +18,8 @@ subtest "base from request headers" => sub {
 
     ok my $sig = HTTP::Message::Signature->new( message => $req );
 
+    ok $sig->has_signature, 'has_signature';
+
     ok my $base = $sig->_generate_signature_base( { label => 'sig1' } ), '_generate_signature_base';
 
     is $base, "\"\@authority\": example.com
@@ -50,6 +52,8 @@ subtest "base from response headers" => sub {
     );
 
     ok $sig->is_response, "is_response";
+
+    ok $sig->has_signature, 'has_signature';
 
     ok my $base = $sig->_generate_signature_base( { label => 'binding0' } ), '_generate_signature_base';
 

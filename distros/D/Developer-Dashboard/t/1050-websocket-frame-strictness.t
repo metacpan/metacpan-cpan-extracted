@@ -18,6 +18,21 @@ use Local::WebSocketProbe;
 
 my $LOADED = eval { require Developer::Dashboard::WebSocket; 1 };
 
+use JSON::PP ();
+my $JSON = JSON::PP->new->allow_nonref;
+
+# The two parts of a frame envelope, or the sentinel pair. Item 87:
+# a refusal travels in an envelope naming the identity it answers,
+# its payload naming the cause.
+sub envelope_parts {
+    my ($frame) = @_;
+    my $env = eval { $JSON->decode( $frame // '' ) };
+    return ( undef, '__NOT_AN_ENVELOPE__' )
+      if !$env || ref $env ne 'HASH' || !exists $env->{identity};
+    return ( $env->{identity},
+        defined $env->{payload} && !ref $env->{payload} ? $env->{payload} : '__NOT_A_TEXT_PAYLOAD__' );
+}
+
 my $home = Local::WebSocketProbe::make_home();
 local $ENV{HOME} = $home;
 my ( $paths, $config ) = Local::WebSocketProbe::paths_and_config($home);
@@ -32,12 +47,14 @@ SKIP: {
     skip 'server did not start', 5 if !$started;
 
     # Control: a properly masked frame is routed and answered on its
-    # merits - here, the named refusal for an unknown collector.
+    # merits - here, the named refusal for an unknown collector,
+    # enveloped under the identity it answers.
     {
         my ( $sock, undef ) = Local::WebSocketProbe::ws_handshake($port);
         Local::WebSocketProbe::ws_send_frame( $sock, payload => 'ws:collector:nope' );
         my ( undef, $payload ) = Local::WebSocketProbe::ws_recv_frame( $sock, 5 );
-        like( $payload // '', qr/unknown collector/i,
+        my ( $identity, $cause ) = envelope_parts($payload);
+        ok( ( $identity // '' ) eq 'ws:collector:nope' && $cause =~ /unknown collector/i,
             'control: a masked frame with RSV clear is routed normally' );
         close $sock;
     }

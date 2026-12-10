@@ -1,6 +1,6 @@
 package Mail::TLSRPT::Pragmas;
 # ABSTRACT: Setup system wide pragmas
-our $VERSION = '2.20261112'; # VERSION
+our $VERSION = '2.20261210'; # VERSION
 use 5.20.0;
 use strict;
 use warnings;
@@ -41,7 +41,7 @@ Mail::TLSRPT::Pragmas - Setup system wide pragmas
 
 =head1 VERSION
 
-version 2.20261112
+version 2.20261210
 
 =head1 SYNOPSIS
 

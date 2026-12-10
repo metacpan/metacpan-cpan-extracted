@@ -1,6 +1,6 @@
 package Langertha::Moment;
 # ABSTRACT: Instant on the wire - a Time::Moment that numifies to its Unix epoch
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use strict;
 use warnings;
 use parent 'Time::Moment';
@@ -133,7 +133,7 @@ Langertha::Moment - Instant on the wire - a Time::Moment that numifies to its Un
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -149,8 +149,10 @@ version 0.505
 
 =head1 DESCRIPTION
 
-Canonical value object for an instant reported by a provider — currently
-L<Langertha::Response/created>.
+Canonical value object for an instant reported by a provider:
+L<Langertha::Response/created>, the reset instants of a
+L<Langertha::RateLimit>, and the timestamps L<Langertha::CachedContent> reads
+for C<age_seconds> and C<is_expired>.
 
 C<Langertha::Moment> is a subclass of L<Time::Moment> and inherits its whole
 API: nanosecond resolution, UTC offsets, comparison, arithmetic. What it adds

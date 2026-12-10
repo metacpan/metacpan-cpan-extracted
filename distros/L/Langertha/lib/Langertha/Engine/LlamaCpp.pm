@@ -1,8 +1,7 @@
 package Langertha::Engine::LlamaCpp;
 # ABSTRACT: llama.cpp server
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
-use Carp qw( croak );
 
 extends 'Langertha::Engine::OpenAIBase';
 
@@ -94,7 +93,7 @@ Langertha::Engine::LlamaCpp - llama.cpp server
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

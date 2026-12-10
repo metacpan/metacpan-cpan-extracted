@@ -3,7 +3,7 @@
 #
 #  (C) Paul Evans, 2018-2023 -- leonerd@leonerd.org.uk
 
-package Syntax::Keyword::Dynamically 0.14;
+package Syntax::Keyword::Dynamically 0.15;
 
 use v5.14;
 use warnings;

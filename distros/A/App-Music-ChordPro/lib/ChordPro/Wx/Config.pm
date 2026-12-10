@@ -122,11 +122,16 @@ my %prefs =
    enable_xcode	   => 0,
 
    # PDF Viewer.
-   enable_pdfviewer   => undef,
-   pdfviewer   => "",
+   preview             => "pdf",
+   pdf_live_preview    => 0,
+   pdf_enable_viewer   => undef,
+   pdf_viewer          => "",
 
    # HTML Viewer.
-   enable_htmlviewer => undef,
+   # preview           => "html",
+   html_live_preview   => 0,
+   html_viewer         => "html",
+   html_export_preview => "pdf",
 
    # Insert spec chars.
    enable_insert_symbols => 0,
@@ -136,6 +141,12 @@ my %prefs =
    dumpstate	=> 0,
    expert	=> 0,
    advanced	=> 0,
+  );
+
+my %legacy_prefs =
+  (
+   pdfviewer        => "pdf_viewer",
+   enable_pdfviewer => "pdf_enable_viewer",
   );
 
 use constant MAXRECENTS => 10;
@@ -233,6 +244,12 @@ method Load :common {
 	    # printf STDERR ( "$group.$entry:\t%s\n", $value );
 	    if ( $group eq "preferences" ) {
 		my $o;
+
+		# Legacy names mapping.
+		if ( exists $legacy_prefs{$entry} ) {
+		    $entry = $legacy_prefs{$entry};
+		}
+
 		if ( exists $pp{$entry} ) {
 		    $o = delete $pp{$entry};
 		}
@@ -241,6 +258,8 @@ method Load :common {
 		    $cb->DeleteEntry($entry);
 		    next;
 		}
+		# Temporary disable html5 viewer.
+		$value = "html" if $entry eq "html_viewer";
 
 		# These are always returned as lists of hashes.
 		if ( $entry =~ m/^preset_(instruments|styles|stylemods|notations|tasks|xcodes)/ ) {
@@ -309,8 +328,9 @@ method Load :common {
 	}
     }
 
-    $preferences{enable_pdfviewer} //= 0;
-    $preferences{enable_htmlviewer} //= 0;
+    $preferences{pdf_enable_viewer} //= 0;
+    $preferences{preview} //= "pdf";
+    $preferences{html_export_preview} //= "pdf";
     $cb->Flush;
 
     # Collect from the environment.
@@ -447,7 +467,6 @@ sub setup_styles( $refresh = 0 ) {
 
 	foreach ( @$entries ) {
 	    my $file = fn_catfile( $cfglib, $_->{name} );
-#	    warn("try $file\n");
 	    next unless fs_test( s => $file );
 
 	    my $data = fs_blob( $file );

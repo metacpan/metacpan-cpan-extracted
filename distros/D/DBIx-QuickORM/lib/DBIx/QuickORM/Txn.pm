@@ -2,7 +2,7 @@ package DBIx::QuickORM::Txn;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 use Object::HashBase qw{
     <connection
@@ -10,6 +10,7 @@ use Object::HashBase qw{
     <depth
     <caller
     <failed
+    +closed
 };
 
 =pod
@@ -87,6 +88,8 @@ Returns the frame where the transaction was opened, as an arrayref of C<[$packag
 
 Returns the error of a statement that failed inside the transaction, even one you caught, or undef if no statement failed.
 
+If C<disconnect()> or C<reconnect()> on the ORM ended the transaction before any statement failed, it returns the reason, such as C<"its connection was closed by disconnect()">.
+
 B<NOTES:>
 
 =over 4
@@ -147,6 +150,14 @@ If a statement fails inside a savepoint, only the savepoint is marked failed. Ro
 =item 2.
 
 Both C<commit()> and C<rollback()> croak when the transaction is finished, when a transaction opened inside it is still open, while an async query is pending, or when called in another process.
+
+=item 3.
+
+If the connection is lost, rolling back croaks with the database error, and the transaction still ends.
+
+=item 4.
+
+C<disconnect()> and C<reconnect()> on the ORM end the transaction. After that, C<commit()> croaks and C<rollback()> does nothing.
 
 =back
 

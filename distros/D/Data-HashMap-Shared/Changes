@@ -1,5 +1,24 @@
 Revision history for Data-HashMap-Shared
 
+0.25      2026-12-10
+          - C API: new shm_add_ttl, insert only if absent or expired
+            (SHM_EXISTS otherwise).
+          - C API: SHM_ATTACH_OBSERVE attaches any map read-only; its reads
+            never write, lock or recover and return SHM_STALE for a dead
+            writer's unfinished update.
+          - C API: a read with a timeout now ends at its deadline instead of
+            overrunning it by several milliseconds.
+          - C API: shm_route_index, shm_table_shard and shm_mapping_file expose
+            routing and the file a mapping was attached at; shm_writer_state
+            and shm_recover_writer judge and repair a dead writer's lock.
+          - C API: an operation that reaches its lock after its deadline has
+            passed still takes a free lock instead of returning SHM_TIMEOUT.
+          - A lock holder reaped while another process checks whether it is
+            alive is now judged dead at once, instead of after another wait.
+          - A long write interrupted by a fast signal timer no longer leaves its
+            lock held when a signal was already pending as it began.
+          - C API: SHM_API_VERSION is 5.
+
 0.24      2026-12-08
           - New: attach-only C API (shm_api.h) for II, IS, SI and SS maps and
             shard sets.

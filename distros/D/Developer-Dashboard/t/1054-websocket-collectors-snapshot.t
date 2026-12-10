@@ -47,6 +47,13 @@ my $runner = Developer::Dashboard::CollectorRunner->new(
     paths      => $paths,
 );
 
+# Fixture teardown: every loop this file starts is reaped at
+# interpreter end, pass or fail. A collector daemon left behind
+# outlives its temporary home and loads the box the proofs are
+# timed on (Peter's sweep of the AMD64 leg, 9 Dec 2026).
+my @started_loops;
+END { for my $name (@started_loops) { eval { $runner->stop_loop($name) } } }
+
 # The fixture collectors: indrun runs (a long tick, so it stays in its
 # working state), indstop is registered and never started, and all is
 # a collector literally named all, present to prove the status
@@ -88,6 +95,25 @@ my $app = Developer::Dashboard::Web::App->new(
 );
 
 my $JSON = JSON::PP->new;
+
+# Item 87 re-pin helper: the payloads of the envelopes for one
+# identity, in arrival order. A frame that is not an envelope for
+# that identity becomes the sentinel string, so shape assertions
+# fail on it by name.
+my $JSON_ANY = JSON::PP->new->allow_nonref;
+sub payloads_of {
+    my ( $identity, @frames ) = @_;
+    my @out;
+    for my $frame (@frames) {
+        my $env = eval { $JSON_ANY->decode($frame) };
+        push @out,
+          ( $env && ref $env eq 'HASH' && ( $env->{identity} // '' ) eq $identity
+              && defined $env->{payload} && !ref $env->{payload} )
+          ? $env->{payload}
+          : '__NOT_AN_ENVELOPE__';
+    }
+    return @out;
+}
 sub ajax_payload {
     my $response = $app->handle(
         path        => '/system/status',
@@ -111,7 +137,9 @@ sub ajax_payload {
         return Time::HiRes::sleep( $seconds < 1 ? $seconds : 1 );
     };
     $runner->start_loop( $jobs[0] );
+    push @started_loops, $jobs[0]{name};
     $runner->start_loop( $jobs[2] );
+    push @started_loops, $jobs[2]{name};
 }
 my $settled;
 for ( 1 .. 40 ) {
@@ -140,6 +168,12 @@ sub read_snapshot {
         my ( $opcode, $payload ) = Local::WebSocketProbe::ws_recv_frame( $sock, 2 );
         next if !defined $payload;
         my $decoded = eval { $JSON->decode($payload) };
+        # Item 87 re-pin: the snapshot travels as the payload of the
+        # frame envelope, so the snapshot shape is read there, and
+        # only there - a bare snapshot frame is not a snapshot.
+        $decoded = ( $decoded && ref($decoded) eq 'HASH' && exists $decoded->{identity} )
+          ? $decoded->{payload}
+          : undef;
         return $decoded
           if $decoded && ref($decoded) eq 'HASH' && $decoded->{array} && $decoded->{hash};
         return { refusal => $payload } if $payload =~ /refus/i;
@@ -158,19 +192,50 @@ SKIP: {
     my $snapshot = read_snapshot( $sock, 8 );
     ok( $snapshot && !$snapshot->{refusal}, 'the subscription is answered with a snapshot, not a refusal' )
       or diag 'first frame: ' . ( $snapshot ? $JSON->encode($snapshot) : 'none' );
+    # The deep compares run on a snapshot and an Ajax read that
+    # agree. The fixture rows keep moving - a row crosses its
+    # in-flight beat between the setup's settled read and this
+    # subscription - so the pair is re-read until a snapshot and
+    # a fresh Ajax payload agree exactly, bounded at six further
+    # snapshots. A genuine divergence (a field one path drops or
+    # renames) never agrees, and the compares below then fail on
+    # the final pair with both sides shown: the assertion keeps
+    # its full strength, the race does not.
+    my $ajax_now = ajax_payload();
+    if ( $snapshot && !$snapshot->{refusal} ) {
+        my $canon = JSON::PP->new->canonical(1);
+        my $sorted = sub {
+            my ($payload) = @_;
+            return undef if !$payload || !$payload->{array};
+            return [ sort { $a->{prog} cmp $b->{prog} } @{ $payload->{array} } ];
+        };
+        my $agree = sub {
+            return 0 if !$ajax_now;
+            return $canon->encode( $snapshot->{hash} ) eq $canon->encode( $ajax_now->{hash} )
+              && $canon->encode( $sorted->($snapshot) ) eq $canon->encode( $sorted->($ajax_now) )
+              && $canon->encode( $snapshot->{status} ) eq $canon->encode( $ajax_now->{status} );
+        };
+        my $tries = 0;
+        while ( !$agree->() && $tries++ < 6 ) {
+            my $next = read_snapshot( $sock, 3 );
+            last if !$next || $next->{refusal};
+            $snapshot = $next;
+            $ajax_now = ajax_payload();
+        }
+    }
     is_deeply(
         $snapshot ? $snapshot->{hash} : undef,
-        $settled->{hash},
+        $ajax_now ? $ajax_now->{hash} : undef,
         'the snapshot hash carries every collector status, keyed by name, in the Ajax fields'
     );
     is_deeply(
         $snapshot ? [ sort { $a->{prog} cmp $b->{prog} } @{ $snapshot->{array} } ] : undef,
-        [ sort { $a->{prog} cmp $b->{prog} } @{ $settled->{array} } ],
+        $ajax_now ? [ sort { $a->{prog} cmp $b->{prog} } @{ $ajax_now->{array} } ] : undef,
         'the snapshot array carries the same rows as the Ajax payload'
     );
     is_deeply(
         $snapshot ? $snapshot->{status} : undef,
-        $settled->{status},
+        $ajax_now ? $ajax_now->{status} : undef,
         'the snapshot carries the same status map as the Ajax payload'
     );
     close $sock;
@@ -195,7 +260,7 @@ SKIP: {
     # status stream: its frames are that collector's log lines.
     my ( $all, undef ) = Local::WebSocketProbe::ws_handshake($port);
     Local::WebSocketProbe::ws_send_text( $all, 'ws:collector:all' );
-    my @lines = Local::WebSocketProbe::ws_collect_text( $all, 5 );
+    my @lines = payloads_of( 'ws:collector:all', Local::WebSocketProbe::ws_collect_text( $all, 5 ) );
     ok( ( grep { /^alltick \d+$/ } @lines ) >= 1,
         'ws:collector:all streams the log of the collector named all' )
       or diag 'received: ' . join( ' | ', @lines );

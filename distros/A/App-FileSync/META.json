@@ -56,7 +56,6 @@
             "IPC::Open3" : "0",
             "IPC::System::Simple" : "1.30",
             "JSON::MaybeXS" : "1.004",
-            "JSON::PP" : "0",
             "List::Util" : "1.54",
             "Log::Abstraction" : "0.36",
             "Object::Configure" : "0",
@@ -100,7 +99,8 @@
    "release_status" : "stable",
    "resources" : {
       "bugtracker" : {
-         "web" : "https://github.com/nigelhorne/App-FileSync/issues"
+         "mailto" : "bug-App-FileSync@rt.cpan.org",
+         "web" : "https://rt.cpan.org/Public/Dist/Display.html?Name=App-FileSync"
       },
       "repository" : {
          "type" : "git",
@@ -108,6 +108,6 @@
          "web" : "https://github.com/nigelhorne/App-FileSync"
       }
    },
-   "version" : "0.003.1",
-   "x_serialization_backend" : "JSON::PP version 4.18"
+   "version" : "0.004.1",
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

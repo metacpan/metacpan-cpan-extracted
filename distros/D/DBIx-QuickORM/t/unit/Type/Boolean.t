@@ -13,10 +13,10 @@ subtest claims => sub {
     is([$T->base_types], ['boolean', 'bool'], "Base types");
 
     my %dialect = map { $_ => DBIx::QuickORM::Dialect->for_name(lc $_) } qw/MySQL MariaDB PostgreSQL SQLite DuckDB/;
-    ok($T->matches(on => {db_type => 'tinyint(1)'}, $dialect{$_}), "$_: tinyint(1) is a boolean") for qw/MySQL MariaDB/;
-    ok($T->matches(on => {db_type => 'TINYINT(1) unsigned'}, $dialect{MySQL}), "in any case, unsigned too");
-    ok(!$T->matches(on => {db_type => $_}, $dialect{MySQL}), "'$_' is not") for 'tinyint', 'tinyint(4)', 'tinyint(10)', 'smallint(1)';
-    ok(!$T->matches(on => {db_type => 'tinyint(1)'}, $dialect{$_}), "$_: tinyint(1) is not claimed") for qw/PostgreSQL SQLite DuckDB/;
+    ok($T->matches(on  => {db_type => 'tinyint(1)'},          $dialect{$_}),    "$_: tinyint(1) is a boolean") for qw/MySQL MariaDB/;
+    ok($T->matches(on  => {db_type => 'TINYINT(1) unsigned'}, $dialect{MySQL}), "in any case, unsigned too");
+    ok(!$T->matches(on => {db_type => $_},                    $dialect{MySQL}), "'$_' is not") for 'tinyint', 'tinyint(4)', 'tinyint(10)', 'smallint(1)';
+    ok(!$T->matches(on => {db_type => 'tinyint(1)'},          $dialect{$_}),    "$_: tinyint(1) is not claimed") for qw/PostgreSQL SQLite DuckDB/;
     ok(!$T->matches(on => {db_type => 'tinyint(1)'}), "Nor without a dialect");
 
     is($T->db_type_for($dialect{$_}), 'tinyint(1)', "$_ declares tinyint(1)") for qw/MySQL MariaDB/;
@@ -42,7 +42,7 @@ subtest inflate => sub {
 };
 
 subtest deflate => sub {
-    my @true  = (1, '1', 'true', 'TRUE', 't', 'T', \1, \'1', JSON::PP::true(), Cpanel::JSON::XS::true(), !!1);
+    my @true  = (1, '1', 'true',  'TRUE',  't', 'T', \1, \'1', JSON::PP::true(), Cpanel::JSON::XS::true(), !!1);
     my @false = (0, '0', 'false', 'False', 'f', 'F', '', \0, \'0', JSON::PP::false(), Cpanel::JSON::XS::false(), !!0);
     is($T->deflate($_, \%FIELD), 1, "A true value deflates to 1")  for @true;
     is($T->deflate($_, \%FIELD), 0, "A false value deflates to 0") for @false;
@@ -57,13 +57,20 @@ subtest deflate => sub {
 
     like(dies { $T->deflate($_, \%FIELD) }, qr/is not a boolean for flags\.on/, "'$_' croaks, naming the field") for 2, '2', 'yes', 'banana', [1], {}, \2, \'', \undef, sub { 1 };
 
-    is($T->canonical_key_value('t'),   1, "The key of a true value is 1");
-    is($T->canonical_key_value(\0),    0, "and of a false one 0");
+    is($T->canonical_key_value('t'), 1, "The key of a true value is 1");
+    is($T->canonical_key_value(\0),  0, "and of a false one 0");
 };
 
 subtest is_inflated => sub {
     is($T->is_inflated($_), 0, "'$_' is sent as it is") for 1, 0, '1', '0';
     is($T->is_inflated($_), 1, "'$_' is converted first") for 'true', 't', 'f', '', 2, 'banana';
+};
+
+# Test origin: AI
+subtest validate_raw => sub {
+    ok($T->validate_raw($_),  "'$_' fits")     for 1, 0;
+    ok(!$T->validate_raw($_), "'$_' does not") for 'true', 't', '', 2;
+    ok(!$T->validate_raw(JSON::PP::true()), "nor does a boolean object");
 };
 
 done_testing;

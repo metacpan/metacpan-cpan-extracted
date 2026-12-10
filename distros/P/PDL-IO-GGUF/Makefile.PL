@@ -18,7 +18,7 @@ WriteMakefile(
         'File::Temp' => '0',
     },
     PREREQ_PM => {
-        'PDL'  => '2.080',
+        'PDL'  => '2.093',
         'Carp' => '0',
     },
     META_MERGE => {

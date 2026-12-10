@@ -1,5 +1,61 @@
 Revision history for App-FileSync
 
+0.004.1	Wed Dec  9 09:26:20 PM EST 2026
+	[ Testing ]
+	- The test suite needed over 1.3 GB of memory at its peak (t/unit.t
+	  built an 8 MB test payload one Perl scalar per byte), so on small
+	  machines without swap the out-of-memory killer stopped "cpan" during
+	  "make test" and nothing was installed.  Test content is now built a
+	  piece at a time, and no test file needs more than about 150 MB.
+
+0.004.0	Wed Dec  9 09:25:12 AM EST 2026
+	[ Bug Fixes ]
+	- A power cut during or soon after a sync could lose a file.  Nothing
+	  was flushed to the disk, so the client's base on the server (or its
+	  cache) could survive while a file it described came back empty or
+	  old; the next sync then copied that damaged file over the good copy
+	  on the other side, with no conflict copy and nothing in the trash.
+	  An index or base left empty refused every later session until it was
+	  repaired by hand.  Each installed file is now flushed (fsync) before
+	  it is renamed into place, the directories a session changed are
+	  flushed before the base and index are written, and those are flushed
+	  too.  This costs one disk flush per transferred file: a first sync
+	  of 2,000 small files took 8.7 seconds instead of 2.2 on an ext4 SSD.
+	  Unchanged files cost nothing.  A disk that refuses a flush now stops
+	  the sync with "Cannot flush PATH to the disk: REASON", and nothing is
+	  recorded as synced; a file system that cannot flush at all is used
+	  as before.
+	- A repo created with --ignore replaced the whole default ignore list,
+	  including the reserved names.  After a sync was killed mid-transfer
+	  (a reboot, say), the temporary file it left behind was synced to the
+	  master and every client as an ordinary file, and the client's
+	  .filesync-root marker went to the master.  The root marker,
+	  .filesync-tmp-* and .filesync-snapshots are now ignored whatever the
+	  repo's list says, as the documentation already stated; the server
+	  also sends them in its policy, so older clients skip them too.
+
+	[ Testing ]
+	- t/reboot.t kills the client and the server together part way through
+	  a sync whose plan holds every kind of action, then checks that the
+	  next syncs lose nothing, converge and leave no temporary files.  It
+	  tries one crash point per request type by default and all of them
+	  under EXTENDED_TESTING (and on CI).  It removes each scenario's files
+	  as it goes, and skips when the temporary directory lacks 32 MB.  The
+	  POD and the how-it-works page now describe what happens after an
+	  interrupted sync.  A TODO test records a known weakness: a killed
+	  sync can leave a redundant conflict copy if another client edits the
+	  same file before the next run.
+	- A regression test traces the flushes and renames inside the server
+	  process (t/lib/SyncTrace.pm, loaded through PERL5OPT) and checks that
+	  every file and directory a sync installs is on the disk before the
+	  base, index or client cache that records it is written.
+	- Two tests failed on FreeBSD (CPAN Testers): t/integration.t expected
+	  JSON::XS whenever Cpanel::JSON::XS was hidden, though nothing installs
+	  it, and t/unit.t's seek test used /dev/fd/N for a pipe, which exists
+	  on FreeBSD only when fdescfs is mounted.  The first now expects
+	  JSON::PP when JSON::XS is absent; the second skips.
+	  Fixes https://matrix.perl-magpie.org/results/54bd53fe-edd3-11f1-8219-8573b8539d6b
+
 0.003.1	Mon Nov 30 12:15:17 PM EST 2026
 	[ Bug Fixes ]
 	- When ssh failed at once (a rejected key, a bad option), the client

@@ -14,7 +14,7 @@ use warnings;
 use Carp;
 use Data::Identifier v0.34;
 
-our $VERSION = v0.03;
+our $VERSION = v0.05;
 
 use parent 'Lingua::Generic::Interface::Element';
 
@@ -59,7 +59,7 @@ Lingua::Generic::Interface::Fragment - module to interact with strings of words 
 
 =head1 VERSION
 
-version v0.03
+version v0.05
 
 =head1 SYNOPSIS
 

@@ -6,6 +6,7 @@ use warnings;
 
 use Test2::Bundle::More;
 use JSON::MaybeXS;
+use Module::Runtime ();
 use Path::Tiny;
 
 use lib path(__FILE__)->parent->child('lib')->stringify;
@@ -158,6 +159,43 @@ subtest 'to_json round-trips through JSON' => sub {
   is($metric->{gauge}{dataPoints}[0]{asDouble}, 3, 'round-trip keeps value');
   is($decoded->{resourceMetrics}[0]{resource}{attributes}[0]{key}, 'service.name',
     'round-trip keeps resource attribute');
+};
+
+# --- Boolean resource attributes ---
+
+# A boolean resource attribute goes out as boolValue true/false however the
+# caller spelled it: a JSON boolean of any installed JSON backend, or on perl
+# 5.36+ a core boolean such as !!1. The check used to compare ref() against
+# JSON::PP::Boolean / JSON::XS::Boolean, so a core boolean went out as
+# doubleValue 1 or stringValue "". The JSON text has to carry the literals
+# true / false itself: JSON::PP before 4.11 and Cpanel::JSON::XS before 4.38
+# encode a passed-through core boolean as 1 and "".
+subtest 'boolean resource attributes become boolValue' => sub {
+  my $wire_of = sub {
+    my ($value) = @_;
+    return $otlp->to_json( [], resource_attributes => { flag => $value } );
+  };
+  my %want = (
+    true  => qr/\{"key":"flag","value":\{"boolValue":true\}\}/,
+    false => qr/\{"key":"flag","value":\{"boolValue":false\}\}/,
+  );
+
+  for my $mod (qw( Cpanel::JSON::XS JSON::XS JSON::PP )) {
+    next unless eval { Module::Runtime::require_module($mod); 1 };
+    like( $wire_of->( $mod->can('true')->() ),  $want{true},  "$mod true -> boolValue true" );
+    like( $wire_of->( $mod->can('false')->() ), $want{false}, "$mod false -> boolValue false" );
+  }
+
+  SKIP: {
+    skip 'core booleans need perl 5.36, this is '.$], 2 unless $] >= 5.036;
+    skip 'JSON::MaybeXS '.JSON::MaybeXS->VERSION.' does not recognize core booleans (1.004006 does)', 2
+      unless JSON::MaybeXS::is_bool(!!1);
+    like( $wire_of->(!!1), $want{true},  'core boolean !!1 -> boolValue true' );
+    like( $wire_of->(!!0), $want{false}, 'core boolean !!0 -> boolValue false' );
+  }
+
+  like( $wire_of->(1),  qr/\{"key":"flag","value":\{"doubleValue":1\}\}/, 'plain 1 stays a number' );
+  like( $wire_of->(''), qr/\{"key":"flag","value":\{"stringValue":""\}\}/, 'plain "" stays a string' );
 };
 
 # --- Argument validation ---

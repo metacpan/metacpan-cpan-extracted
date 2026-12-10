@@ -10,7 +10,6 @@ use JSON::MaybeXS;
 use IO::Socket::INET;
 use LWP::UserAgent;
 use HTTP::Request;
-use Net::Async::HTTP;
 use Time::HiRes ();
 
 use lib path(__FILE__)->parent->child('lib')->stringify;
@@ -183,7 +182,15 @@ subtest 'a spawned server ends when its parent is gone' => sub {
   chomp $pid;
   waitpid $middle, 0;
   my $gone = 0;
-  for ( 1 .. 40 ) { select undef, undef, undef, 0.1; $gone = !-d "/proc/$pid" || path("/proc/$pid/stat")->slurp =~ /\) Z/; last if $gone }
+  # init can reap the orphan between a -d check and the read, and Path::Tiny
+  # then throws (k402). A failed read counts as gone only when /proc/$pid is
+  # gone too; any other read error (EMFILE, EINTR, ...) just polls again.
+  for ( 1 .. 40 ) {
+    select undef, undef, undef, 0.1;
+    my $stat = eval { path("/proc/$pid/stat")->slurp };
+    $gone = defined $stat ? $stat =~ /\) Z/ : !-e "/proc/$pid";
+    last if $gone;
+  }
   ok( $gone, 'the orphaned server exits by itself' );
   waitpid( $pid, 1 );
 };

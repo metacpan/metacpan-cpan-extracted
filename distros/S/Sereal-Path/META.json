@@ -4,13 +4,13 @@
       "Ivan Kruglov <ivan.kruglov@yahoo.com>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.18, CPAN::Meta::Converter version 2.143240",
+   "generated_by" : "ExtUtils::MakeMaker version 7.64, CPAN::Meta::Converter version 2.150010",
    "license" : [
       "perl_5"
    ],
    "meta-spec" : {
       "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
-      "version" : "2"
+      "version" : 2
    },
    "name" : "Sereal-Path",
    "no_index" : {
@@ -35,19 +35,19 @@
       "runtime" : {
          "requires" : {
             "XSLoader" : "0",
-            "perl" : "5.008"
+            "perl" : "5.014"
          }
       },
       "test" : {
          "requires" : {
             "Data::Dumper" : "0",
             "Scalar::Util" : "0",
-            "Sereal::Decoder" : "4.004",
-            "Sereal::Encoder" : "4.004",
+            "Sereal::Decoder" : "7.012",
+            "Sereal::Encoder" : "7.012",
             "Test::Deep" : "0",
             "Test::Differences" : "0",
             "Test::Exception" : "0.38",
-            "Test::More" : "0.88"
+            "Test::More" : "0.98"
          }
       }
    },
@@ -61,5 +61,6 @@
          "url" : "git://github.com/Sereal/Sereal.git"
       }
    },
-   "version" : "4.004"
+   "version" : "7.012",
+   "x_serialization_backend" : "JSON::PP version 4.07"
 }

@@ -173,7 +173,9 @@ do_for_all_dbs {
             is(names($h->forked->all),                                  [qw/a b c/], "the handle's own reading methods wait as well");
             my $fh = $h->forked;
             ref_is($fh->iter->query, $fh->iter->query, "every iter on a forked handle shares its one query");
-            is(names($fh->all), [qw/a b c/], "which the handle reads too");
+            is(names($fh->all),                                   [qw/a b c/], "which the handle reads too");
+            is($h->forked->one->field('name'),                    'a',         "one waits for its forked row");
+            is($h->forked->where({id => 2})->only->field('name'), 'b',         "and so does only");
             # Whether ready then all runs a second query is not checked here: a forked query runs in a child,
             # where on_execute cannot count it.
 
@@ -244,6 +246,10 @@ do_for_all_dbs {
         is(names($ready->all),                                                                                      [qw/a b c/], "all after ready on an async handle");
         is($ready->first->field('name'),                                                                            'a',         "and first");
         is($runs,                                                                                                   0,           "read the query ready started");
+        is($ready->one->field('name'),                                                                              'a',         "one reads it too");
+        is($runs,                                                                                                   0,           "with no query of its own");
+        is($h->async->one->field('name'),                                                                           'a',         "one on an async handle waits for its row");
+        is($h->async->where({id => 3})->only->field('name'),                                                        'c',         "and so does only");
         is([map { $_->{name} } $h->row_class(undef)->async->iter->all],                                             [qw/a b c/], "row_class applies");
         is([map { $_->field('n') } $orm->handle('items')->fields({n => 'name'})->order_by('id')->async->iter->all], [qw/a b c/], "computed rows work");
     };
@@ -465,9 +471,11 @@ do_for_all_dbs {
         wait_ready($ready);
         my $runs  = 0;
         my $watch = on_execute { $runs++ };
-        is(names($ready->all),           [qw/a b c/], "all after ready on an aside handle");
-        is($ready->first->field('name'), 'a',         "and first");
-        is($runs,                        0,           "read the query ready started");
+        is(names($ready->all),                               [qw/a b c/], "all after ready on an aside handle");
+        is($ready->first->field('name'),                     'a',         "and first");
+        is($runs,                                            0,           "read the query ready started");
+        is($h->aside->one->field('name'),                    'a',         "one waits for its aside row");
+        is($h->aside->where({id => 3})->only->field('name'), 'c',         "and so does only");
 
         my $async = $h->async->iter;
         is(names($h->aside->iter->all), [qw/a b c/], "an aside query runs while the ORM's connection is busy");

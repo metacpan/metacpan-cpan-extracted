@@ -11,7 +11,7 @@ BEGIN {
 }
 
 use Sereal::Decoder;
-use Test::Warn;
+use Test2::Tools::Warnings qw(warnings);
 
 # Regression test: a decoder reused after a failed decode of a document
 # containing a FREEZE'd object.
@@ -72,11 +72,14 @@ for my $cut ( 6 .. length($frozen_doc) - 1 ) {
     $swept++;
 
     my $out;
-    warnings_are {
-        eval { $out = $decoder->decode($good_doc); 1 }
-            or diag("reuse after a failed decode threw: $@");
-    }
-    [], "cut=$cut: reusing the decoder produces no warnings";
+    is_deeply(
+        warnings {
+            eval { $out = $decoder->decode($good_doc); 1 }
+                or diag("reuse after a failed decode threw: $@");
+        },
+        [],
+        "cut=$cut: reusing the decoder produces no warnings"
+    );
 
     check_good( $out, "cut=$cut" );
 }

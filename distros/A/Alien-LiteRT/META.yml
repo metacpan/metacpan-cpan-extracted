@@ -4,10 +4,21 @@ author:
   - 'C.J. Collier <cjac@google.com>'
 build_requires:
   Alien::Build::MM: '0.32'
+  Alien::cmake3: '0.02'
+  Archive::Tar: '0'
+  Config: '0'
+  HTTP::Tiny: '0.044'
+  IO::Socket::SSL: '1.56'
+  IO::Zlib: '0'
+  Mozilla::CA: '0'
+  Net::SSLeay: '1.49'
   Test::Alien: '0'
   Test::More: '0.96'
+  URI: '0'
 configure_requires:
+  Alien::Build: '1.19'
   Alien::Build::MM: '0.32'
+  Alien::Build::Plugin::Build::CMake: '0.99'
   ExtUtils::MakeMaker: '6.52'
 dynamic_config: 1
 generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
@@ -26,10 +37,19 @@ requires:
 resources:
   bugtracker: https://github.com/PDLPorters/Alien-LiteRT/issues
   repository: https://github.com/PDLPorters/Alien-LiteRT.git
-version: '0.011'
+version: '0.013'
 x_alienfile:
   generated_by: 'Alien::Build::MM version 2.88'
   requires:
-    share: {}
+    share:
+      Alien::cmake3: '0.02'
+      Archive::Tar: '0'
+      Config: '0'
+      HTTP::Tiny: '0.044'
+      IO::Socket::SSL: '1.56'
+      IO::Zlib: '0'
+      Mozilla::CA: '0'
+      Net::SSLeay: '1.49'
+      URI: '0'
     system: {}
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

@@ -1,11 +1,10 @@
 package Langertha::Engine::Ollama;
 # ABSTRACT: Ollama API
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use File::ShareDir::ProjectDistDir qw( :all );
 use Carp qw( croak );
 use JSON::MaybeXS;
-use Module::Runtime qw( use_module );
 use Langertha::Response;
 use Langertha::ToolCall;
 use Langertha::Reasoning;
@@ -89,9 +88,7 @@ sub update_request {
 
 sub openapi_file { yaml => dist_file('Langertha','ollama.yaml') };
 
-sub _build_openapi_operations {
-  return use_module('Langertha::Spec::Ollama')->data;
-}
+sub openapi_spec_class { 'Langertha::Spec::Ollama' }
 
 
 has json_format => (
@@ -533,7 +530,7 @@ Langertha::Engine::Ollama - Ollama API
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

@@ -57,7 +57,6 @@ requires:
   IPC::Open3: '0'
   IPC::System::Simple: '1.30'
   JSON::MaybeXS: '1.004'
-  JSON::PP: '0'
   List::Util: '1.54'
   Log::Abstraction: '0.36'
   Object::Configure: '0'
@@ -76,7 +75,7 @@ requires:
   perl: '5.026'
   version: '0.77'
 resources:
-  bugtracker: https://github.com/nigelhorne/App-FileSync/issues
+  bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=App-FileSync
   repository: https://github.com/nigelhorne/App-FileSync.git
-version: 0.003.1
-x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+version: 0.004.1
+x_serialization_backend: 'CPAN::Meta::YAML version 0.021'

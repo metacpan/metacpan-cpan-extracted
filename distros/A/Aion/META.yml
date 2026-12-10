@@ -39,7 +39,7 @@ no_index:
 provides:
   Aion:
     file: lib/Aion.pm
-    version: '2.6'
+    version: '2.7'
   Aion::Meta::Feature:
     file: lib/Aion/Meta/Feature.pm
   Aion::Meta::FeatureConstruct:
@@ -54,6 +54,7 @@ provides:
     file: lib/Aion/Meta/Util.pm
   Aion::Pleroma:
     file: lib/Aion/Pleroma.pm
+    version: '2.7'
   Aion::Type:
     file: lib/Aion/Type.pm
   Aion::Type::DNF:
@@ -68,6 +69,7 @@ requires:
   Aion::Env: '0.1'
   B: '0'
   Exporter: '0'
+  Guard: '0'
   List::Util: '1.68'
   Math::BigFloat: '0'
   Math::BigInt: '1.999837'
@@ -84,7 +86,7 @@ resources:
   bugtracker: https://github.com/darviarush/perl-aion/issues
   homepage: https://github.com/darviarush/perl-aion
   repository: https://github.com/darviarush/perl-aion.git
-version: '2.6'
+version: '2.7'
 x_authority: cpan:DART
 x_contributors:
   - 'Iaroslav O. Kosmina <darviarush@mail.ru>'

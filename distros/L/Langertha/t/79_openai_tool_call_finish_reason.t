@@ -9,6 +9,9 @@ use HTTP::Response;
 use JSON::MaybeXS;
 use Path::Tiny qw( path );
 
+use lib path(__FILE__)->parent->child('lib')->stringify;
+use Test::FixtureHTTP qw( fixture_http );
+
 use Langertha::Engine::AKIOpenAI;
 use Langertha::Engine::OpenAI;
 
@@ -28,12 +31,6 @@ use Langertha::Engine::OpenAI;
 
 my $data_dir = path(__FILE__)->parent->child('data');
 my $json     = JSON::MaybeXS->new( utf8 => 1, canonical => 1 );
-
-sub fixture_http {
-  my ($name) = @_;
-  my $headers = $json->decode( $data_dir->child("$name.headers.json")->slurp_raw );
-  return HTTP::Response->new( 200, 'OK', [ %$headers ], $data_dir->child("$name.json")->slurp_raw );
-}
 
 sub reply_http {
   my ($data) = @_;

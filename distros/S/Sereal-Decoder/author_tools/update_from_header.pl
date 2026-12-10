@@ -133,8 +133,8 @@ sub open_swap {
 }
 
 sub replace_block {
-    my ( $file, $blob ) = @_;
-    my ( $in,   $out )  = open_swap($file);
+    my ( $file, $blob, %opt ) = @_;
+    my ( $in, $out ) = open_swap($file);
     my $gotit;
     READ: {
 
@@ -151,6 +151,10 @@ sub replace_block {
         $blob =~ s/[ \t]+$//mg;
         $blob =~ s/\s+\z//;
 
+        # Generated Perl is kept out of perltidy's reach, so the committed
+        # block is exactly what this script writes and a regen that changes
+        # it means the source header changed, or someone edited the output.
+        $blob = "#start-no-tidy\n$blob\n#end-no-tidy" if $opt{no_tidy};
         print $out "\n$blob\n\n";
 
         while (<$in>) {
@@ -188,11 +192,11 @@ sub update_constants {
     foreach my $mod_suffix (qw(Encoder Decoder Merger Splitter Path)) {
         my %module_define = %define;
 
-        # These modules copy wire payloads while rewriting documents. Their
-        # constants must match the v6 ceiling in srl_reader_header.h; using the
-        # Encoder/Decoder maximum would advertise conversions they do not make.
+        # Merger reads v7 but emits at most v6, converting portable floats
+        # to legacy native payloads. Path and Splitter read the current
+        # protocol, and Splitter preserves that version in its chunks.
         $module_define{SRL_PROTOCOL_VERSION} = 6
-            unless $mod_suffix eq 'Encoder' || $mod_suffix eq 'Decoder';
+            if $mod_suffix eq 'Merger';
         my $defines =
             Data::Dumper->new( [ \%module_define ], ['*DEFINE'] )->Sortkeys(1)->Useqq(1)->Indent(1)
             ->Dump;
@@ -200,24 +204,21 @@ sub update_constants {
         my $file = "Perl/$mod_suffix/lib/Sereal/$mod_suffix/Constants.pm";
         replace_block(
             $file,
-            join "\n",
-            "BEGIN {",
-            $defines,
-            "}",
-            "",
-            "use constant \\%DEFINE;",
-            "push \@EXPORT_OK, keys %DEFINE;",
-            $dump,
-            "\$TAG_INFO_HASH{chr \$_}= \$TAG_INFO_ARRAY[\$_] for 0 .. 127;",
-            $names,
-            "push \@EXPORT_OK, qw(%TAG_INFO_HASH \@TAG_INFO_ARRAY %EXT_TAG_NAME %DECLARATION_NAME);",
+            (
+                join "\n",
+                "BEGIN {",
+                $defines,
+                "}",
+                "",
+                "use constant \\%DEFINE;",
+                "push \@EXPORT_OK, keys %DEFINE;",
+                $dump,
+                "\$TAG_INFO_HASH{chr \$_}= \$TAG_INFO_ARRAY[\$_] for 0 .. 127;",
+                $names,
+                "push \@EXPORT_OK, qw(%TAG_INFO_HASH \@TAG_INFO_ARRAY %EXT_TAG_NAME %DECLARATION_NAME);",
+            ),
+            no_tidy => 1,
         );
-        if (1) {
-            system(   qq[perltidy -w -ple -bbb -bbc -bbs -nolq -l=100 -noll -nola -nwls='=' ]
-                    . qq[-isbc -nolc -otr -kis -ci=4 -se -sot -sct -nsbl -fs -fsb='#start-no-tidy' ]
-                    . qq[-fse='#end-no-tidy' -mft=1 $file] );
-            -e "$file.tdy" and rename "$file.tdy", $file;
-        }
     }
 }
 
@@ -329,11 +330,13 @@ sub update_table {
         ) );
 }
 
-my $git_dir = `git rev-parse --git-dir`
-    or die;    # we will get a message from rev-parse iirc
-chomp($git_dir);
-chdir "$git_dir/.."
-    or die "Failed to chdir to root of repo '$git_dir/..': $!";
+# --show-toplevel also works in a linked worktree, where the git dir is
+# not inside the checkout.
+my $top = `git rev-parse --show-toplevel`
+    or die;    # rev-parse reports its own error
+chomp($top);
+chdir $top
+    or die "Failed to chdir to root of repo '$top': $!";
 read_protocol();
 update_constants();
 update_srl_taginfo_h();

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Connection;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 use Carp qw/croak confess/;
 use Scalar::Util qw/blessed refaddr weaken/;
@@ -14,7 +14,7 @@ use DBIx::QuickORM::LookupTable::Identity();
 use DBIx::QuickORM::RowState();
 use DBIx::QuickORM::Map();
 use DBIx::QuickORM::Txn();
-use DBIx::QuickORM::Util qw/is_marker is_sql load_class/;
+use DBIx::QuickORM::Util qw/croak_at is_marker is_sql load_class/;
 
 use Object::HashBase qw{
     <dbh
@@ -267,7 +267,7 @@ Returns the name of the current schema or database of the handle as a string.
 
 =item $pid = $conn->pid
 
-Returns the ID of the process that opened the connection.
+Returns the ID of the process that opened the connection, or 0 once C<disconnect()> or C<reconnect()> on the ORM, or a failed ping, has closed it.
 
 =item \@txns = $conn->txns
 
@@ -296,11 +296,13 @@ sub init {
     $dbh->{HandleError} = $self->_error_handler($dialect, $self->{+TXNS} = []);
     $dialect->init_session($dbh, $self->{+TIME_ZONE});
 
-    my $ns = $self->{+NAMESPACE} = $dialect->namespace($dbh);
+    my $map = $self->{+DB_MAP};
+    my ($ns, $key) = $map ? ($dialect->namespace($dbh)) : $dialect->_namespace_and_scan_key($dbh);
     croak "The connection has no current schema or database. Select one in the DSN" unless defined $ns;
+    $self->{+NAMESPACE} = $ns;
 
     my $rescan = delete $self->{+RESCAN};
-    $self->{+DB_MAP} = $self->{+DB_MAP} ? $self->{+DB_MAP}->shallow_copy : $self->_scanned_map($dialect, $dbh, $ns, $rescan);
+    $self->{+DB_MAP} = $map ? $map->shallow_copy : $self->_scanned_map($dialect, $dbh, $key, $rescan);
     $self->{+PID}    = $$;
 }
 
@@ -532,7 +534,7 @@ sub insert {
         $shape,
         sub {
             my $sql = 'INSERT INTO ' . $dialect->quote_identifier($table) . ' (' . join(', ' => map { $dialect->quote_identifier($_) } @names) . ') VALUES (' . join(', ' => @$places) . ')';
-            $returning ? $sql . $self->_returning_sql($as_given ? $pk : $self->_read_back_fields($table, @names)) : $sql;
+            $returning ? $sql . $self->_returning_sql($as_given ? $pk : $self->_insert_read_back_fields($table, @names)) : $sql;
         }
     );
     my $sth = $self->_run($t->{fields}, $sql, $binds, undef, defined $shape);
@@ -571,10 +573,10 @@ sub insert {
 
 =item $count = $conn->insert_many($table, \@rows, count => 1)
 
-=item $conn->insert_many($table, \@rows, raw => $bool, count => $bool, void => $bool)
+=item $conn->insert_many($table, \@rows, raw => $bool, count => $bool, void => $bool, savepoint => $bool)
 
 Inserts the rows in as few multi-row C<INSERT> statements as the dialect's
-bind limit allows. Returns the new rows' row data.
+bind limit and byte limit allow. Returns the new rows' row data.
 
 B<Arguments:>
 
@@ -597,6 +599,8 @@ $table - Required: The table name.
 =item * count => $bool - Optional: Return how many rows went in, and store nothing.
 
 =item * void => $bool - Optional: Return and store nothing.
+
+=item * savepoint => $bool - Optional: Inside a transaction, pass 0 to send the statements without a savepoint. Default 1.
 
 =back
 
@@ -624,7 +628,7 @@ The batching and the transaction around it are as L<DBIx::QuickORM/"CRUD operati
 
 =cut
 
-my %INSERT_MANY_ARGS = map { $_ => 1 } qw/raw count void/;
+my %INSERT_MANY_ARGS = map { $_ => 1 } qw/raw count void savepoint/;
 
 sub insert_many {
     my $self = shift;
@@ -653,20 +657,33 @@ sub insert_many {
     my @gen  = $self->_key_generators($t, $values[0]);
     my @cols = sort(@names, @gen);
     my $per  = int($dialect->bind_limit / @cols) || 1;
+
+    my $pk      = $t->{pk}   && @{$t->{pk}} ? $t->{pk} : undef;
+    my $sql_ret = $returning && $dialect->supports_returning_insert;
+    my $into    = 'INSERT INTO ' . $dialect->quote_identifier($table) . ' (' . join(', ' => map { $dialect->quote_identifier($_) } @cols) . ') VALUES ';
+    my $ret     = $sql_ret ? $self->_returning_sql($self->_insert_read_back_fields($table, @cols)) : '';
+    my $place   = '(' . join(', ' => ('?') x @cols) . ')';
+
+    # The bytes of values a statement may hold, where the database limits them (MySQL's packet), less its SQL.
+    my $budget = $dialect->byte_limit;
+    $budget -= length($into) + length($ret) if defined $budget;
+
     my ($chunks, $hashes, $marked);
     if (grep { $fields->{$_}->{format} } @cols) {
         $hashes = $self->_insert_many_hashes($table, $t, \@values, \@names, \@gen, $params{raw});
-        @cols   = sort keys %{$hashes->[0]};
+        if (join("\0" => sort keys %{$hashes->[0]}) ne join("\0" => @cols)) {    # a format hint that returned nothing
+            @cols   = sort keys %{$hashes->[0]};
+            $into   = 'INSERT INTO ' . $dialect->quote_identifier($table) . ' (' . join(', ' => map { $dialect->quote_identifier($_) } @cols) . ') VALUES ';
+            $ret    = $self->_returning_sql($self->_insert_read_back_fields($table, @cols)) if $sql_ret;
+            $budget = $dialect->byte_limit - length($into) - length($ret)                   if defined $budget;
+        }
     }
-    else { ($chunks, $marked) = $self->_insert_many_chunks($table, $t, \@values, \@names, \@gen, \@cols, $per, $params{raw}) }
+    else { ($chunks, $marked) = $self->_insert_many_chunks($table, $t, \@values, \@names, \@gen, \@cols, $per, $params{raw}, $budget) }
 
     # A marker or a column with bind attributes (a binary field) batches every row by its actual binds, through
     # _batches as before. Each statement then goes through _run_plain when it holds only plain values.
     my $binary = grep { defined $dialect->bind_attrs($fields->{$_}) } @cols;
     $hashes //= $self->_insert_many_rows($chunks, \@cols) if $marked || $binary;
-
-    my $pk      = $t->{pk}   && @{$t->{pk}} ? $t->{pk} : undef;
-    my $sql_ret = $returning && $dialect->supports_returning_insert;
     my @keys;
     if ($returning && !$sql_ret) {
         confess "insert_many() into '$table' cannot return rows, since the table has no primary key and the database cannot return them. Pass count => 1 to get the number of rows inserted" unless $pk;
@@ -681,9 +698,6 @@ sub insert_many {
             } @keys;
     }
 
-    my $into    = 'INSERT INTO ' . $dialect->quote_identifier($table) . ' (' . join(', ' => map { $dialect->quote_identifier($_) } @cols) . ') VALUES ';
-    my $ret     = $sql_ret ? $self->_returning_sql($self->_read_back_fields($table, @cols)) : '';
-    my $place   = '(' . join(', ' => ('?') x @cols) . ')';
     my @batches = $hashes
         ? map {
         my ($places, $binds, $marked) = @$_;
@@ -691,7 +705,7 @@ sub insert_many {
         # statements without one go through _run_plain.
         my $plain = !$binary && !$marked;
         [$plain, $into . join(', ' => @$places) . $ret, $plain ? [map { $_->[1] } @$binds] : $binds]
-        } $self->_batches($hashes, \@cols)
+        } $self->_batches($hashes, \@cols, $budget)
         : map { [1, $into . join(', ' => ($place) x (@$_ / @cols)) . $ret, $_] } @$chunks;
 
     my $send = sub {
@@ -705,8 +719,8 @@ sub insert_many {
         return $sql_ret ? \@got : $count;
     };
 
-    my $own_txn = @{$self->{+TXNS}} ? $dialect->supports_savepoints : @batches > 1;
-    my $out     = $own_txn          ? $self->txn($send)             : $send->();
+    my $own_txn = @{$self->{+TXNS}} ? ($params{savepoint} // 1) && $dialect->supports_savepoints : @batches > 1;
+    my $out     = $own_txn          ? $self->txn($send)                                          : $send->();
     return $out unless $returning;
 
     # Without RETURNING each row is its primary key, taken from the given values.
@@ -720,7 +734,7 @@ sub insert_many {
 
 sub _insert_many_chunks {
     my $self = shift;
-    my ($table, $t, $values, $names, $gen, $cols, $per, $raw) = @_;
+    my ($table, $t, $values, $names, $gen, $cols, $per, $raw, $budget) = @_;
 
     my $fields    = $t->{fields};
     my $width     = @$cols;
@@ -728,10 +742,15 @@ sub _insert_many_chunks {
     my @given     = map { [$_, $fields->{$_}, $fields->{$_}->{orm_type} ? 1 : 0, $slot{$_}] } @$names;
     my @generated = map { [$_, $fields->{$_}, $slot{$_}] } @$gen;
 
-    my ($marked, $in, @chunks) = (0, $per);
+    # A row's estimated size: its values twice over (escaping), a quote pair and separator each, and its parentheses.
+    my $row_sql = 4 * $width + 2;
+    my ($marked, $in, $used, @chunks) = (0, $per, 0);
     for (@$values) {    # $_ is this call's copy of the row while user code runs, as it was under the old map
         my $v = $_;
-        push @chunks => [] and $in = 0 if $in == $per;
+        if ($in == $per) {
+            push @chunks => [];
+            ($in, $used) = (0, 0);
+        }
         my $buf = $chunks[-1];
         my $at  = @$buf;
         my @made;
@@ -763,6 +782,17 @@ sub _insert_many_chunks {
             my $value = $self->_deflate_value($table, $name, $field, $made[$i]);
             $marked = 1 if ref($value) && is_marker($value);
             $buf->[$at + $slot] = $value;
+        }
+
+        # The first row of a statement always goes in it, so a row too big alone is sent alone.
+        if (defined $budget) {
+            # One join is far cheaper than a length() per value. A NULL counts as empty. Rows with markers are batched again by _batches(), which measures their values.
+            my $size = do { no warnings 'uninitialized'; $row_sql + 2 * length(join '' => @$buf[$at .. $#$buf]) };
+            if ($in && $used + $size > $budget) {
+                push @chunks => [splice @$buf, $at];
+                ($in, $used) = (0, 0);
+            }
+            $used += $size;
         }
         $in++;
     }
@@ -1259,7 +1289,7 @@ sub select {
     my $pending = {
         ready   => sub { $sth ? $dialect->async_ready($dbh, $sth) : 1 },
         collect => sub {
-            die "This async query was cancelled when the transaction it ran in was rolled back\n" unless $sth;
+            die "This async query was cancelled when the transaction it ran in was rolled back, or its connection was closed\n" unless $sth;
             my $rows;
             my $ok  = eval { $dialect->async_result($dbh, $sth); $rows = $self->_fetch($fields, $sth); 1 };
             my $err = $@;
@@ -1269,8 +1299,10 @@ sub select {
         },
         cancel => sub {
             return unless $sth;
+            # finish(): the statement may be cached, and an active one makes disconnect() warn.
             my $ok  = eval { $dialect->cancel_async($dbh, $sth); 1 };
             my $err = $@;
+            eval { $sth->finish };
             $done->();
             die $err unless $ok;
         },
@@ -1471,8 +1503,8 @@ my @ISOLATION = ('read committed', 'read uncommitted', 'repeatable read', 'seria
 my %ISOLATION = map { $_ => 1 } @ISOLATION;
 
 sub txn {
-    my $self   = shift;
-    my $code   = ref($_[0]) eq 'CODE' ? shift : (@_ % 2 && ref($_[-1]) eq 'CODE') ? pop : undef;    # the block comes first or last
+    my $self = shift;
+    my $code = ref($_[0]) eq 'CODE' ? shift : (@_ % 2 && ref($_[-1]) eq 'CODE') ? pop : undef;    # the block comes first or last
     confess "txn() takes one block, first or last, and name => value pairs" if @_ % 2;
     my %params = @_;
 
@@ -1522,6 +1554,10 @@ Both croak unless the transaction is open and innermost, in the process that ope
 
 =item 2.
 
+If C<disconnect()> or C<reconnect()> on the ORM ended the transaction, C<commit_txn()> croaks and C<rollback_txn()> returns 1 without doing anything.
+
+=item 3.
+
 If the transaction has failed, C<commit_txn()> rolls it back, then croaks.
 
 =back
@@ -1537,7 +1573,11 @@ sub commit_txn {
     $self->_check_open($txn, 'commit');
     $self->_check_idle;    # Before the commit, whose failure would roll back.
     if (defined(my $failed = $txn->failed)) {
-        $self->_unwind($txn);
+        if (defined(my $err = $self->_unwind_or_abandon($txn))) {
+            chomp(my $also = "$err");
+            chomp($failed);
+            $failed .= "\nRolling it back failed too: $also";
+        }
         confess "The transaction opened at " . $txn->opened_at . " was rolled back instead of committed, since a statement in it failed.\nThe failure: $failed\n";
     }
     my $sql = $txn->depth == 1 ? 'COMMIT' : 'RELEASE SAVEPOINT ' . $txn->name;
@@ -1560,10 +1600,14 @@ sub commit_txn {
 sub rollback_txn {
     my $self = shift;
     my ($txn) = @_;
+    return 1 if $txn->{closed};    # closing the connection rolled it back
     $self->_check_open($txn, 'roll back');
     $self->_check_idle;
-    $self->_unwind($txn);
-    return 1;
+    local $@;                      # a successful rollback leaves the caller's $@ alone
+    return 1 if eval { $self->_unwind($txn); 1 };
+    my $err = $@;
+    $self->_abandon($txn);         # as on a lost connection: no retry could succeed
+    die $err;
 }
 
 # {{{ Temporary tables and views
@@ -1861,7 +1905,7 @@ B<NOTES:>
 
 =item 1.
 
-With C<raw> and no markers, it returns the hashref it was given.
+With C<raw> and no references among the values, it returns the hashref it was given.
 
 =item 2.
 
@@ -1884,7 +1928,7 @@ sub deflate {
     $self->_check_fields($table, sort keys %$values);
 
     my $raw = $params{raw};
-    return $values if $raw && !grep { is_marker($_) } values %$values;
+    return $values if $raw && !grep { ref($_) } values %$values;
 
     return {map { $_ => $self->_deflate_value($table, $_, $fields->{$_}, $values->{$_}, $raw) } keys %$values};
 }
@@ -1958,9 +2002,8 @@ sub _forget_scans { %SCAN_CACHE = (); return }
 
 sub _scanned_map {
     my $self = shift;
-    my ($dialect, $dbh, $ns, $rescan) = @_;
+    my ($dialect, $dbh, $key, $rescan) = @_;
 
-    my $key = $dialect->scan_cache_key($dbh, $ns);
     return $SCAN_CACHE{$key}->clone if defined($key) && !$rescan && $SCAN_CACHE{$key};
 
     my $map = DBIx::QuickORM::Map->new(tables => $dialect->scan($dbh));
@@ -2037,7 +2080,11 @@ sub _deflate_value {
         my $kind = $value->kind;
         return $value if $kind eq 'binary' || $kind eq 'sql';
         $value = $value->value;
-        return $value if $kind eq 'raw' || !defined($value);
+        return $value                                              if $kind eq 'raw' || !defined($value);
+        return $self->_qorm_deflate($table, $name, $field, $value) if blessed($value) && $value->can('qorm_deflate');
+    }
+    elsif (ref($value) && blessed($value) && $value->can('qorm_deflate')) {
+        return $self->_qorm_deflate($table, $name, $field, $value);
     }
     elsif ($raw || !defined($value)) {
         return $value;
@@ -2057,6 +2104,16 @@ sub _deflate_value {
     return $format->($out);
 }
 
+# The object deflates itself, even on a typed field. The type only checks the result, when it can.
+sub _qorm_deflate {
+    my $self = shift;
+    my ($table, $name, $field, $value) = @_;
+    my $out  = $value->qorm_deflate(field => $field, connection => $self);
+    my $type = $field ? $field->{orm_type} : undef;
+    return $out unless defined($out) && $type && $type->can('validate_raw');
+    return $out if $type->validate_raw($out, field => $field, connection => $self);
+    confess "The value from " . blessed($value) . "->qorm_deflate() does not fit the field '$name' of '$table' (" . ($field->{db_type} // $type) . ")";
+}
 
 sub _plain {
     my $self = shift;
@@ -2074,7 +2131,7 @@ sub _value_sql {
         $marked = 1 if ref($value) && is_marker($value);
         if (ref($value) && is_sql($value)) {
             push @places => $value->value;
-            push @binds  => map { [undef, $_] } @{$value->binds};
+            push @binds  => map { [undef, $self->_deflate_value('', '', undef, $_, 1)] } @{$value->binds};
             next;
         }
         push @places => '?';
@@ -2086,20 +2143,38 @@ sub _value_sql {
 
 sub _batches {
     my $self = shift;
-    my ($values, $names) = @_;
+    my ($values, $names, $budget) = @_;
 
     my $limit   = $self->{+DIALECT}->bind_limit;
     my $plain   = '(' . join(', ' => ('?') x @$names) . ')';
-    my @batches = ([[], [], 0]);
+    my @batches = ([[], [], 0, 0]);
     for my $row (@$values) {
         my ($places, $binds, $marked) = $self->_value_sql($row, @$names);
-        push @batches             => [[], [], 0] if @{$batches[-1]->[0]} && @{$batches[-1]->[1]} + @$binds > $limit;
-        push @{$batches[-1]->[0]} => $marked ? '(' . join(', ' => @$places) . ')' : $plain;
+        my $place = $marked          ? '(' . join(', ' => @$places) . ')' : $plain;
+        my $size  = defined($budget) ? $self->_row_bytes($place, $binds)  : 0;
+        my $last  = $batches[-1];
+        my $full  = @{$last->[1]} + @$binds > $limit || (defined($budget) && $last->[3] + $size > $budget);
+        push @batches             => [[], [], 0, 0] if @{$last->[0]} && $full;
+        push @{$batches[-1]->[0]} => $place;
         push @{$batches[-1]->[1]} => @$binds;
         $batches[-1]->[2] ||= $marked ? 1 : 0;
+        $batches[-1]->[3] += $size;
     }
 
     return @batches;
+}
+
+# A row's estimated size in the statement: its values twice over (escaping), a quote pair and separator each, and its SQL.
+sub _row_bytes {
+    my $self = shift;
+    my ($place, $binds) = @_;
+    my $size = length($place) + 4 * @$binds;
+    for my $bind (@$binds) {
+        my $value = $bind->[1];
+        $value = $value->value if ref($value) && is_marker($value);
+        $size += 2 * length($value) if defined($value) && !ref($value);
+    }
+    return $size;
 }
 
 sub _resolve_binds {
@@ -2250,6 +2325,15 @@ sub _read_back_fields {
     return [@$default, grep { !$seen{$_}++ } @names];
 }
 
+# A field the database fills after the insert would come back as it was before (SQLite's RETURNING runs before its
+# triggers), so an insert leaves it out and the row reads it when first asked.
+sub _insert_read_back_fields {
+    my $self    = shift;
+    my ($table) = @_;
+    my $fields  = $self->_table($table)->{fields};
+    return [grep { !$fields->{$_}->{db_fills_after_insert} } @{$self->_read_back_fields(@_)}];
+}
+
 sub _where_sql {
     my $self = shift;
     my ($pairs) = @_;
@@ -2341,6 +2425,47 @@ sub _run_guard {
         if defined($txn->failed) && $sql !~ m/^(?:ROLLBACK|RELEASE SAVEPOINT)\b/;
 }
 
+sub _in_use { @{$_[0]->{+TXNS}} || $_[0]->{+BUSY} ? 1 : 0 }
+
+# Ends the session for disconnect(), reconnect(), or a failed ping. Open transactions are rolled back when the
+# handle still works, and always end, marked failed and closed with $why. Temporary tables end with the session.
+sub _close {
+    my $self = shift;
+    my ($why) = @_;
+
+    my $pid = $self->{+PID} or return;
+    if ($pid != $$) {
+        $self->release_inherited;    # a forked child never touches the parent's session
+        $self->{+PID} = 0;
+        return;
+    }
+
+    my $dbh = $self->{+DBH};
+    local $@;
+    # A dead handle cannot cancel or roll back, and closing the session discards both anyway.
+    if (my $busy = $self->{+BUSY}) {
+        unless (eval { $busy->{cancel}->(); 1 }) {
+            my $err = $@;
+            warn "Cancelling the async query pending on the connection failed: $err" if $dbh->ping;
+        }
+    }
+    delete $self->{+TEMPS};    # the session drops them, so no DROP is sent
+    if (my $root = $self->{+TXNS}->[0]) {
+        for my $txn (@{$self->{+TXNS}}) {
+            $txn->{failed} //= $why;
+            $txn->{closed} = $why;
+        }
+        unless (eval { $self->_do('ROLLBACK'); 1 }) {
+            my $err = $@;
+            warn "Rolling back the transaction opened at " . $root->opened_at . " failed: $err" if $dbh->ping;
+        }
+        $self->_abandon($root);
+    }
+    $self->{+PID} = 0;
+    eval { $dbh->disconnect; 1 } or warn "Closing the connection failed: $@";
+    return;
+}
+
 sub _check_idle {
     my $self = shift;
     confess "An async query is still pending on this connection. Collect its iterator first, with ready(), next(), or all()" if $self->{+BUSY};
@@ -2430,7 +2555,12 @@ sub _run_block {
     my $ok = eval {
         if   ($list) { @out    = $code->($txn) }
         else         { $out[0] = $code->($txn) }
-        $self->commit_txn($txn) if $self->_is_open($txn);
+        if ($self->_is_open($txn)) {
+            $self->commit_txn($txn);
+        }
+        elsif (my $why = $txn->{closed}) {
+            croak_at($caller, "The transaction of this txn() block ended before the block returned, since $why. What the block did after that ran outside any transaction");
+        }
         1;
     };
     return (1, undef, @out) if $ok;
@@ -2462,9 +2592,13 @@ sub _check_open {
     my ($txn, $action) = @_;
 
     my $where = $txn->opened_at;
+    unless ($self->_is_open($txn)) {
+        confess "Cannot $action the transaction opened at $where: its connection has been closed" if $txn->{closed};
+        confess "Cannot $action the transaction opened at $where: it is already finished";
+    }
+    confess "Cannot $action the transaction opened at $where: its connection has been closed"                          unless $self->{+PID};                      # closed in a forked child
     confess "Cannot $action the transaction opened at $where from process $$, because process $self->{+PID} opened it" unless $self->{+PID} == $$;
-    confess "Cannot $action the transaction opened at $where: it is already finished"                          unless $self->_is_open($txn);
-    confess "Cannot $action the transaction opened at $where: a transaction opened inside it is still open"    unless $txn->depth == @{$self->{+TXNS}};
+    confess "Cannot $action the transaction opened at $where: a transaction opened inside it is still open"            unless $txn->depth == @{$self->{+TXNS}};
 }
 
 sub _unwind {
@@ -2486,6 +2620,17 @@ sub _unwind {
     }
 
     $self->_drop_levels($txn);
+}
+
+# Rolls $txn back. When that fails, as on a lost connection, it still leaves the stack, and the error is returned.
+sub _unwind_or_abandon {
+    my $self = shift;
+    my ($txn) = @_;
+    local $@;
+    return undef if eval { $self->_unwind($txn); 1 };
+    my $err = $@;
+    $self->_abandon($txn);
+    return $err;
 }
 
 sub _drop_levels {
@@ -2603,7 +2748,6 @@ END {
     local ($?, $@, $!);
     $_->release_inherited for grep { $_ } values %PENDING;
 }
-
 
 no Importer;    # imported functions are not methods
 

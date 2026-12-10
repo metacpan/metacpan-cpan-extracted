@@ -1,0 +1,5 @@
+{
+  "base": "e7f1099dccd881bd48a88ff0b66fd3787149324b",
+  "head": "7ad39bd9fe0b96459d56d539dbe9f28389cbec80",
+  "title": "DBD interchange: honor dbd_driver and QDB_PERCONA_DBD, document env vars and suite limits"
+}

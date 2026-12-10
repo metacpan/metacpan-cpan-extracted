@@ -1,6 +1,6 @@
 package Langertha::Virtual::Rules;
 # ABSTRACT: Helpers that build the rules of Langertha::Engine::Virtual
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use strict;
 use warnings;
 use Carp qw( croak );
@@ -100,7 +100,7 @@ Langertha::Virtual::Rules - Helpers that build the rules of Langertha::Engine::V
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

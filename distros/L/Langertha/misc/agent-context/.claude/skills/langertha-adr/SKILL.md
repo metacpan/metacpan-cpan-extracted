@@ -89,6 +89,7 @@ the same change, or stops and reports.
 | Area | ADRs |
 |---|---|
 | Tool value objects, `tool_wire_format`, inbound `extract` / outbound `to` | 0001, 0010, `CONTEXT.md` |
+| Model-scoped `tool_wire_format` (NousResearch `_is_hermes_model`) | 0033 |
 | Server-side tools (`ServerTool`, `server_tools`, `server_tool_calls`, citations) | 0030 |
 | `Response.tool_calls` as the single source | 0003 |
 | Structured output ↔ forced tool, the `chat_f` rewrite matrix | 0005 |
@@ -102,6 +103,11 @@ the same change, or stops and reports.
 | Normalizing a provider's wire spelling | 0018 |
 | Response observability: timing, `created`, rate-limit reset | 0011, 0017, 0022 |
 | Usage cache counts, `Pricing` cache rates, `Cost` | 0031 |
+| Streamed token usage (`stream_usage`, `stream_options.include_usage`) | 0038 |
+| Non-chat call results (`CallResult`: embedding / transcription / image) | 0034 |
+| Plugin hooks (failed / streamed calls, `$call` arg), public hook surface for siblings, `Usage` reported-predicates | 0028, 0041 |
+| OTLP traces (`Trace::OTLP`, `Plugin::OTel`, semconv pin) | 0041 |
+| Provider manifest (`Langertha::Manifest`) | 0029 |
 | Runtime metrics scrape | 0014 |
 | Async transport, sync fallback | 0027 |
 | Redirects: credential policy on both transports (`HTTP::Redirect`, `HTTP::UserAgent`) | 0036 |

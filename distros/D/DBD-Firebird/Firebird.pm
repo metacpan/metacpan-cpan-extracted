@@ -19,7 +19,7 @@ require Exporter;
 require DynaLoader;
 
 @ISA = qw(Exporter DynaLoader);
-$VERSION = '1.45';
+$VERSION = '1.50';
 
 bootstrap DBD::Firebird $VERSION;
 
@@ -127,9 +127,25 @@ sub gfix {
     DBD::Firebird::db::_gfix($params);
 }
 
+# Driver attributes and DSN parameters are documented as fb_*; the old ib_*
+# names still work. The XS code matches them by their ib_ name, so this
+# returns a copy of a hash with fb_ keys renamed (an fb_ key wins over the
+# ib_ key of the same name).
+sub _ib_names
+{
+    my ($h) = @_;
+    return $h unless $h and ref $h eq 'HASH' and grep { /^fb_/ } keys %$h;
+    my %copy = %$h;
+    for my $k ( grep { /^fb_/ } keys %copy ) {
+        ( my $ib = $k ) =~ s/^fb_/ib_/;
+        $copy{$ib} = delete $copy{$k};
+    }
+    return \%copy;
+}
+
 package DBD::Firebird::dr;
 
-sub connect 
+sub connect
 {
     my($drh, $dsn, $dbuser, $dbpasswd, $attr) = @_;
 
@@ -145,9 +161,14 @@ sub connect
     };
 
     DBD::Firebird->_OdbcParse($dsn, $private_attr_hash,
-                               ['database', 'host', 'port', 'ib_role', 'ib_dbkey_scope',
-                                'ib_charset', 'ib_dialect', 'ib_cache', 'ib_lc_time',
-                                'ib_db_triggers']);
+                               ['database', 'host', 'port', 'fb_role', 'fb_dbkey_scope',
+                                'fb_charset', 'fb_dialect', 'fb_cache', 'fb_lc_time',
+                                'fb_db_triggers', 'fb_session_time_zone',
+                                'fb_set_bind', 'fb_decfloat_round',
+                                'fb_decfloat_traps', 'fb_parallel_workers',
+                                'fb_config', 'fb_max_inline_blob_size',
+                                'fb_search_path']);
+    $private_attr_hash = DBD::Firebird::_ib_names($private_attr_hash);
     $private_attr_hash->{database} ||= $ENV{ISC_DATABASE}; #"employee.fdb"
 
     my ($dbh_name) = ($dsn =~ /(db=[^;]+)/);
@@ -156,7 +177,8 @@ sub connect
                             { Name => $dbh_name },
                             $private_attr_hash);
 
-    DBD::Firebird::db::_login($dbh, $dsn, $dbuser, $dbpasswd, $attr) 
+    DBD::Firebird::db::_login($dbh, $dsn, $dbuser, $dbpasswd,
+                              DBD::Firebird::_ib_names($attr))
         or return undef;
 
     $dbh;
@@ -170,7 +192,11 @@ sub do
 {
     my($dbh, $statement, $attr, @params) = @_;
     my $rows;
-    if (@params) 
+    # (the statement timeout is set on a prepared statement)
+    if (@params
+        or $statement =~ /^\s*INSERT\b/i && $dbh->FETCH('ib_auto_returning')
+        or $dbh->FETCH('ib_timeout')
+        or ref $attr eq 'HASH' && ( $attr->{fb_timeout} || $attr->{ib_timeout} ))
     {
         my $sth = $dbh->prepare($statement, $attr) or return undef;
         defined($sth->execute(@params)) or return undef;
@@ -187,11 +213,78 @@ sub do
 sub prepare 
 {
     my ($dbh, $statement, $attribs) = @_;
-    
+    $attribs = DBD::Firebird::_ib_names($attribs);
+
+    my $sql = $statement;
+    # (the inner handle: driver attributes need FETCH)
+    if ( $statement =~ /^\s*INSERT\b/i && $dbh->FETCH('ib_auto_returning') ) {
+        if ( defined( my $with_returning = _auto_returning_sql( $dbh, $statement ) ) ) {
+            $sql = $with_returning;
+            $attribs = { %{ $attribs || {} }, ib_auto_returning => 1 };
+        }
+    }
+
     my $sth = DBI::_new_sth($dbh, {'Statement' => $statement });
-    DBD::Firebird::st::_prepare($sth, $statement, $attribs)
+    DBD::Firebird::st::_prepare($sth, $sql, $attribs)
         or return undef;
     $sth;
+}
+
+# ib_auto_returning: "INSERT INTO t ... VALUES (...)" into a table with an
+# identity column, without RETURNING -> the same with "RETURNING <identity>"
+sub _auto_returning_sql
+{
+    my ( $dbh, $sql ) = @_;
+
+    return undef unless $sql =~ m{
+        ^ \s* INSERT \s+ INTO \s+
+        ( " (?: [^"] | "" )+ " | [A-Za-z] [\w\$]* )    # table
+        \s* (?: \( [^)]* \) \s* )?                     # column list
+        (?: OVERRIDING \s+ (?: SYSTEM | USER ) \s+ VALUE \s+ )?
+        (?: DEFAULT \s+ )? VALUES \b
+    }six;
+    my $table = $1;
+    return undef if $sql =~ /\bRETURNING\b/i;
+
+    if ( $table =~ /^"(.*)"$/s ) {
+        ( $table = $1 ) =~ s/""/"/g;
+    }
+    else {
+        $table = uc $table;
+    }
+
+    my $column = DBD::Firebird::db::_identity_column( $dbh, $table );
+    return undef unless defined $column;
+
+    ( my $quoted = $column ) =~ s/"/""/g;
+    ( my $stmt = $sql ) =~ s/;\s*\z//;
+    return "$stmt\nRETURNING \"$quoted\"";
+}
+
+sub last_insert_id
+{
+    my ( $dbh, $cat, $schem, $table, $field ) = @_;
+
+    my $rows = $dbh->FETCH('ib_last_returning') or return undef;
+    my @r = @$rows;
+
+    if ( defined $table && length $table ) {
+        @r = grep { $_->[0] eq $table || $_->[0] eq uc $table } @r;
+    }
+    if ( defined $field && length $field ) {
+        @r = grep { $_->[1] eq $field || $_->[1] eq uc $field } @r;
+        return @r ? $r[0][2] : undef;
+    }
+    return undef unless @r;
+    return $r[0][2] if @r == 1;
+
+    # several integer columns returned: take the table's identity column
+    my %tables = map { $_->[0] => 1 } @r;
+    return undef if keys %tables != 1;
+    my $identity = DBD::Firebird::db::_identity_column( $dbh, $r[0][0] );
+    return undef unless defined $identity;
+    my ($hit) = grep { $_->[1] eq $identity } @r;
+    return $hit ? $hit->[2] : undef;
 }
 
 sub primary_key_info
@@ -250,6 +343,293 @@ sub table_info
                             split(',' => $type);
         return $ti->list_tables($self, $name, @types);
     }
+}
+
+# ------- catalog methods: column_info, foreign_key_info, statistics_info --- #
+
+# run a catalog query and return all rows (BLOB text such as descriptions
+# and default sources is read whole)
+sub _catalog_rows
+{
+    my ($dbh, $sql, @bind) = @_;
+
+    local $dbh->{LongReadLen} = 1 << 20;
+    local $dbh->{LongTruncOk} = 1;
+    my $sth = $dbh->prepare($sql) or return;
+    $sth->{ChopBlanks} = 1;
+    $sth->execute(@bind) or return;
+    return $sth->fetchall_arrayref;
+}
+
+# a statement handle that returns the given rows
+sub _catalog_sth
+{
+    my ($dbh, $name, $cols, $rows) = @_;
+
+    # driver-specific FB_ columns are repeated at the end under their old
+    # IB_ names
+    my @fb = grep { $cols->[$_] =~ /^FB_/ } 0 .. $#$cols;
+    if (@fb) {
+        $cols = [ @$cols, map { ( my $c = $cols->[$_] ) =~ s/^FB_/IB_/; $c } @fb ];
+        $rows = [ map { [ @$_, @$_[@fb] ] } @$rows ];
+    }
+
+    my $sponge = DBI->connect('dbi:Sponge:', '', '', { RaiseError => 1, PrintError => 0 })
+      or return $dbh->set_err($DBI::err, "DBD::Sponge: $DBI::errstr");
+    return $sponge->prepare( $name, {
+        rows          => $rows,
+        NUM_OF_FIELDS => scalar @$cols,
+        NAME          => $cols,
+    } ) || $dbh->set_err( $sponge->err, $sponge->errstr );
+}
+
+# WHERE conditions for optional search patterns on CHAR catalog columns
+sub _catalog_like
+{
+    my ($cond, $bind, %pattern) = @_;
+    for my $col ( sort keys %pattern ) {
+        my $p = $pattern{$col};
+        next if !defined $p || $p eq '' || $p eq '%';
+        push @$cond, "TRIM($col) LIKE ? ESCAPE '\\'";    # get_info(14)
+        push @$bind, $p;
+    }
+}
+
+# RDB$FIELDS type -> [ DATA_TYPE, TYPE_NAME, COLUMN_SIZE, DECIMAL_DIGITS,
+#                      NUM_PREC_RADIX, SQL_DATA_TYPE, SQL_DATETIME_SUB ]
+sub _catalog_type
+{
+    my ($type, $sub, $prec, $scale, $chars) = @_;
+    $sub ||= 0;
+    $scale ||= 0;
+
+    my %int = ( 7 => [ SMALLINT => 5, 4 ], 8 => [ INTEGER => 10, 9 ],
+                16 => [ BIGINT => 19, 18 ], 26 => [ INT128 => 39, 38 ] );
+    if ( my $i = $int{$type} ) {
+        my %code = ( SMALLINT => DBI::SQL_SMALLINT(), INTEGER => DBI::SQL_INTEGER(),
+                     BIGINT => DBI::SQL_BIGINT(), INT128 => DBI::SQL_DECIMAL() );
+        if ( $sub == 1 || $sub == 2 || $scale < 0 ) {
+            my ( $name, $code ) = $sub == 2
+              ? ( DECIMAL => DBI::SQL_DECIMAL() ) : ( NUMERIC => DBI::SQL_NUMERIC() );
+            return [ $code, $name, $prec || $i->[2], -$scale, 10, $code, undef ];
+        }
+        return [ $code{ $i->[0] }, $i->[0], $i->[1], 0, 10, $code{ $i->[0] }, undef ];
+    }
+    if ( $type == 27 && $scale < 0 ) {    # dialect 1 NUMERIC/DECIMAL
+        my $code = $sub == 2 ? DBI::SQL_DECIMAL() : DBI::SQL_NUMERIC();
+        return [ $code, $sub == 2 ? 'DECIMAL' : 'NUMERIC', $prec || 15, -$scale, 10, $code, undef ];
+    }
+
+    my $date = 9;    # SQL_DATETIME
+    my %t = (
+        10  => [ DBI::SQL_FLOAT(),   'FLOAT',             24, undef, 2 ],
+        27  => [ DBI::SQL_DOUBLE(),  'DOUBLE PRECISION',  53, undef, 2 ],
+        24  => [ DBI::SQL_DECIMAL(), 'DECFLOAT',          16, undef, 10 ],
+        25  => [ DBI::SQL_DECIMAL(), 'DECFLOAT',          34, undef, 10 ],
+        23  => [ DBI::SQL_BOOLEAN(), 'BOOLEAN',           1,  undef, undef ],
+        14  => [ DBI::SQL_CHAR(),    'CHARACTER',         $chars, undef, undef ],
+        37  => [ DBI::SQL_VARCHAR(), 'CHARACTER VARYING', $chars, undef, undef ],
+        12  => [ 91, 'DATE',                     10, undef, undef, $date, 1 ],
+        13  => [ 92, 'TIME',                     13, 4,     undef, $date, 2 ],
+        35  => [ 93, 'TIMESTAMP',                24, 4,     undef, $date, 3 ],
+        28  => [ 94, 'TIME WITH TIME ZONE',      21, 4,     undef, $date, 4 ],
+        29  => [ 95, 'TIMESTAMP WITH TIME ZONE', 32, 4,     undef, $date, 5 ],
+    );
+    if ( $type == 261 ) {
+        return $sub == 1
+          ? [ DBI::SQL_LONGVARCHAR(),   'BLOB SUB_TYPE TEXT', 2147483647, undef, undef, DBI::SQL_LONGVARCHAR(),   undef ]
+          : [ DBI::SQL_LONGVARBINARY(), 'BLOB',               2147483647, undef, undef, DBI::SQL_LONGVARBINARY(), undef ];
+    }
+    my $r = $t{$type} or return [ undef, "UNKNOWN($type)", undef, undef, undef, undef, undef ];
+    return [ @$r[ 0 .. 4 ], ( defined $r->[5] ? $r->[5] : $r->[0] ), $r->[6] ];
+}
+
+sub _catalog_default
+{
+    my ($src) = @_;
+    return undef unless defined $src;
+    $src =~ s/^\s*DEFAULT\s+//i;
+    $src =~ s/\s+$//;
+    return $src;
+}
+
+my @COLUMN_INFO = qw(
+  TABLE_CAT TABLE_SCHEM TABLE_NAME COLUMN_NAME DATA_TYPE TYPE_NAME COLUMN_SIZE
+  BUFFER_LENGTH DECIMAL_DIGITS NUM_PREC_RADIX NULLABLE REMARKS COLUMN_DEF
+  SQL_DATA_TYPE SQL_DATETIME_SUB CHAR_OCTET_LENGTH ORDINAL_POSITION IS_NULLABLE
+  CHAR_SET_CAT CHAR_SET_SCHEM CHAR_SET_NAME COLLATION_CAT COLLATION_SCHEM
+  COLLATION_NAME UDT_CAT UDT_SCHEM UDT_NAME DOMAIN_CAT DOMAIN_SCHEM DOMAIN_NAME
+  SCOPE_CAT SCOPE_SCHEM SCOPE_NAME MAX_CARDINALITY DTD_IDENTIFIER IS_SELF_REF
+  FB_COMPUTED_SOURCE FB_IDENTITY
+);
+
+sub column_info
+{
+    my ($dbh, $cat, $schem, $table, $column) = @_;
+
+    my ($major) = ( _engine_version($dbh) || '' ) =~ /^(\d+)/;
+    my $identity = ( $major && $major >= 3 ) ? 'rf.rdb$identity_type' : 'CAST(NULL AS SMALLINT)';
+
+    my ( @cond, @bind );
+    _catalog_like( \@cond, \@bind,
+        'rf.rdb$relation_name' => $table, 'rf.rdb$field_name' => $column );
+    my $where = @cond ? 'WHERE ' . join( ' AND ', @cond ) : '';
+
+    my $rows = _catalog_rows( $dbh, <<"__eosql", @bind ) or return;
+SELECT TRIM(rf.rdb\$relation_name), TRIM(rf.rdb\$field_name),
+       f.rdb\$field_type, f.rdb\$field_sub_type, f.rdb\$field_precision,
+       f.rdb\$field_scale, f.rdb\$character_length, f.rdb\$field_length,
+       COALESCE(rf.rdb\$null_flag, f.rdb\$null_flag, 0),
+       rf.rdb\$description,
+       COALESCE(rf.rdb\$default_source, f.rdb\$default_source),
+       TRIM(cs.rdb\$character_set_name), TRIM(co.rdb\$collation_name),
+       TRIM(rf.rdb\$field_source), f.rdb\$computed_source, $identity
+  FROM rdb\$relation_fields rf
+       JOIN rdb\$fields f ON f.rdb\$field_name = rf.rdb\$field_source
+       LEFT JOIN rdb\$character_sets cs
+         ON cs.rdb\$character_set_id = f.rdb\$character_set_id
+       LEFT JOIN rdb\$collations co
+         ON co.rdb\$character_set_id = f.rdb\$character_set_id
+        AND co.rdb\$collation_id = COALESCE(rf.rdb\$collation_id, f.rdb\$collation_id)
+ $where
+ ORDER BY 1, rf.rdb\$field_position
+__eosql
+
+    my ( @out, %pos );
+    for my $r (@$rows) {
+        my ( $tab, $col, $type, $sub, $prec, $scale, $chars, $octets, $notnull,
+             $remarks, $default, $charset, $collation, $source, $computed,
+             $ident ) = @$r;
+        my $t = _catalog_type( $type, $sub, $prec, $scale,
+                               defined $chars ? $chars : $octets );
+        my $text = defined $t->[0]
+          && ( $t->[0] == DBI::SQL_CHAR() || $t->[0] == DBI::SQL_VARCHAR() );
+        $charset = undef unless $text || ( $type == 261 && ( $sub || 0 ) == 1 );
+        $collation = undef unless defined $charset;
+        push @out, [
+            undef, undef, $tab, $col,
+            $t->[0], $t->[1], $t->[2], $octets, $t->[3], $t->[4],
+            $notnull ? 0 : 1, $remarks, _catalog_default($default),
+            $t->[5], $t->[6], $text ? $octets : undef,
+            ++$pos{$tab}, $notnull ? 'NO' : 'YES',
+            undef, undef, $charset, undef, undef, $collation,
+            undef, undef, undef,
+            undef, undef, ( $source =~ /^RDB\$/ ? undef : $source ),
+            undef, undef, undef, undef, undef, undef,
+            $computed,
+            ( !defined $ident ? undef : $ident == 0 ? 'ALWAYS' : 'BY DEFAULT' ),
+        ];
+    }
+    return _catalog_sth( $dbh, 'column_info', \@COLUMN_INFO, \@out );
+}
+
+my %FK_RULE = ( 'CASCADE' => 0, 'RESTRICT' => 1, 'SET NULL' => 2,
+                'NO ACTION' => 3, 'SET DEFAULT' => 4 );
+
+my @FOREIGN_KEY_INFO = qw(
+  UK_TABLE_CAT UK_TABLE_SCHEM UK_TABLE_NAME UK_COLUMN_NAME
+  FK_TABLE_CAT FK_TABLE_SCHEM FK_TABLE_NAME FK_COLUMN_NAME
+  ORDINAL_POSITION UPDATE_RULE DELETE_RULE FK_NAME UK_NAME
+  DEFERABILITY UNIQUE_OR_PRIMARY
+);
+
+sub foreign_key_info
+{
+    my ( $dbh, $uk_cat, $uk_schem, $uk_table, $fk_cat, $fk_schem, $fk_table ) = @_;
+
+    my ( @cond, @bind );
+    if ( defined $uk_table && $uk_table ne '' ) {
+        push @cond, 'uk.rdb$relation_name = ?';
+        push @bind, $uk_table;
+    }
+    if ( defined $fk_table && $fk_table ne '' ) {
+        push @cond, 'fk.rdb$relation_name = ?';
+        push @bind, $fk_table;
+    }
+    my $where = join '', map { " AND $_" } @cond;
+
+    # only the referenced table given: order by the referencing table
+    my $order = ( @bind == 1 && defined $uk_table && $uk_table ne '' )
+      ? '7, 12, 9' : '3, 12, 9';
+
+    my $rows = _catalog_rows( $dbh, <<"__eosql", @bind ) or return;
+SELECT CAST(NULL AS CHAR(1)), CAST(NULL AS CHAR(1)),
+       TRIM(uk.rdb\$relation_name), TRIM(uks.rdb\$field_name),
+       CAST(NULL AS CHAR(1)), CAST(NULL AS CHAR(1)),
+       TRIM(fk.rdb\$relation_name), TRIM(fks.rdb\$field_name),
+       fks.rdb\$field_position + 1,
+       TRIM(rc.rdb\$update_rule), TRIM(rc.rdb\$delete_rule),
+       TRIM(fk.rdb\$constraint_name), TRIM(uk.rdb\$constraint_name),
+       7, TRIM(uk.rdb\$constraint_type)
+  FROM rdb\$relation_constraints fk
+       JOIN rdb\$ref_constraints rc
+         ON rc.rdb\$constraint_name = fk.rdb\$constraint_name
+       JOIN rdb\$relation_constraints uk
+         ON uk.rdb\$constraint_name = rc.rdb\$const_name_uq
+       JOIN rdb\$index_segments fks ON fks.rdb\$index_name = fk.rdb\$index_name
+       JOIN rdb\$index_segments uks ON uks.rdb\$index_name = uk.rdb\$index_name
+                                   AND uks.rdb\$field_position = fks.rdb\$field_position
+ WHERE fk.rdb\$constraint_type = 'FOREIGN KEY'$where
+ ORDER BY $order
+__eosql
+
+    for my $r (@$rows) {
+        $_ = undef for @$r[ 0, 1, 4, 5 ];
+        for my $i ( 9, 10 ) {    # RESTRICT when unknown
+            my $rule = defined $r->[$i] ? $FK_RULE{ $r->[$i] } : undef;
+            $r->[$i] = defined $rule ? $rule : 1;
+        }
+        $r->[14] = $r->[14] eq 'PRIMARY KEY' ? 'PRIMARY' : 'UNIQUE';
+    }
+    return _catalog_sth( $dbh, 'foreign_key_info', \@FOREIGN_KEY_INFO, $rows );
+}
+
+my @STATISTICS_INFO = qw(
+  TABLE_CAT TABLE_SCHEM TABLE_NAME NON_UNIQUE INDEX_QUALIFIER INDEX_NAME TYPE
+  ORDINAL_POSITION COLUMN_NAME ASC_OR_DESC CARDINALITY PAGES FILTER_CONDITION
+  FB_EXPRESSION FB_INACTIVE
+);
+
+sub statistics_info
+{
+    my ( $dbh, $cat, $schem, $table, $unique_only, $quick ) = @_;
+
+    return $dbh->set_err( $DBI::stderr, 'statistics_info: a table name is required' )
+      unless defined $table && $table ne '';
+
+    my ($major) = ( _engine_version($dbh) || '' ) =~ /^(\d+)/;
+    my $condition = ( $major && $major >= 5 )
+      ? 'i.rdb$condition_source' : 'CAST(NULL AS BLOB SUB_TYPE TEXT)';
+    my $unique = $unique_only ? 'AND i.rdb$unique_flag = 1' : '';
+
+    my $rows = _catalog_rows( $dbh, <<"__eosql", $table ) or return;
+SELECT TRIM(i.rdb\$index_name), COALESCE(i.rdb\$unique_flag, 0),
+       COALESCE(i.rdb\$index_type, 0), i.rdb\$statistics,
+       s.rdb\$field_position + 1, TRIM(s.rdb\$field_name),
+       i.rdb\$expression_source, $condition,
+       COALESCE(i.rdb\$index_inactive, 0)
+  FROM rdb\$indices i
+       LEFT JOIN rdb\$index_segments s ON s.rdb\$index_name = i.rdb\$index_name
+ WHERE i.rdb\$relation_name = ? $unique
+ ORDER BY 2 DESC, 1, 5
+__eosql
+
+    my @out;
+    if ( !$quick ) {
+        ( my $q = $table ) =~ s/"/""/g;
+        my ($count) = $dbh->selectrow_array(qq{SELECT COUNT(*) FROM "$q"});
+        push @out, [ undef, undef, $table, undef, undef, undef, 'table',
+                     undef, undef, undef, $count, undef, undef, undef, undef ];
+    }
+    for my $r (@$rows) {
+        my ( $name, $uniq, $desc, $stat, $pos, $col, $expr, $cond, $inactive ) = @$r;
+        my $card = ( $stat && $stat > 0 ) ? int( 1 / $stat + 0.5 ) : undef;
+        $cond =~ s/^\s*WHERE\s+//i if defined $cond;
+        push @out, [ undef, undef, $table, $uniq ? 0 : 1, undef, $name, 'btree',
+                     $pos, $col, $desc ? 'D' : 'A', $card, undef, $cond,
+                     $expr, $inactive ? 1 : 0 ];
+    }
+    return _catalog_sth( $dbh, 'statistics_info', \@STATISTICS_INFO, \@out );
 }
 
 sub ping
@@ -368,8 +748,22 @@ access to Firebird databases.
 =head1 MODULE DOCUMENTATION
 
 This documentation describes driver specific behavior and restrictions. 
-It is not supposed to be used as the only reference for the user. In any 
+It is not supposed to be used as the only reference for the user. In any
 case consult the DBI documentation first !
+
+=head2 fb_ and ib_ names
+
+Driver-specific DSN parameters, attributes and private methods are named
+with the C<fb_> prefix, for example C<fb_charset>, C<< $dbh->{fb_enable_utf8} >>
+and C<< $dbh->func('fb_database_info') >>. Before 1.49 they were named with
+C<ib_> (from InterBase); the old names still work and mean the same thing,
+so C<ib_charset>, C<< $dbh->{ib_enable_utf8} >> and
+C<< $dbh->func('ib_database_info') >> are fine in existing code. If both
+names of a DSN parameter or attribute are given, the C<fb_> one wins.
+
+The driver-specific columns of C<table_info>, C<column_info> and
+C<statistics_info> are named C<FB_...>; the same values follow at the end
+of the row under their old C<IB_...> names.
 
 =head1 THE DBI CLASS
 
@@ -398,11 +792,11 @@ uses all possible parameters:
  dbi:Firebird:dbname=$dbname;
  host=$host;
  port=$port;
- ib_dialect=$dialect;
- ib_role=$role;
- ib_charset=$charset;
- ib_cache=$cache;
- ib_db_triggers=0;
+ fb_dialect=$dialect;
+ fb_role=$role;
+ fb_charset=$charset;
+ fb_cache=$cache;
+ fb_db_triggers=0;
  timeout=$timeout
  DSN
 
@@ -422,24 +816,90 @@ respective meanings:
     host            hostname / IP address
     port            port number                             optional
     timeout         connect timeout in seconds              optional
-    ib_dialect      the SQL dialect to be used              optional
-    ib_role         the role of the user                    optional
-    ib_charset      character set to be used                optional
-    ib_cache        number of database cache buffers        optional
-    ib_dbkey_scope  change default duration of RDB$DB_KEY   optional
-    ib_db_triggers  enable/disable database-level triggers  optional
+    fb_dialect      the SQL dialect to be used              optional
+    fb_role         the role of the user                    optional
+    fb_charset      character set to be used                optional
+    fb_cache        number of database cache buffers        optional
+    fb_dbkey_scope  change default duration of RDB$DB_KEY   optional
+    fb_db_triggers  enable/disable database-level triggers  optional
                     defaults to 1 (enabled)
+    fb_session_time_zone    session time zone (FB4)         optional
+    fb_set_bind             SET BIND OF rules (FB4)         optional
+    fb_decfloat_round       DECFLOAT rounding mode (FB4)    optional
+    fb_decfloat_traps       DECFLOAT traps (FB4)            optional
+    fb_parallel_workers     parallel workers (FB5)          optional
+    fb_config               firebird.conf settings (FB3)    optional
+    fb_max_inline_blob_size inline BLOB limit (FB5)         optional
+    fb_search_path          schema search path (FB6)        optional
+
+The B<fb_db_triggers> and B<fb_session_time_zone> to B<fb_search_path>
+parameters can also be given as C<connect> attributes, which is the only
+way to pass a value that contains a semicolon:
+
+ $dbh = DBI->connect( $dsn, $user, $password, {
+     fb_session_time_zone => 'Europe/Bucharest',
+     fb_set_bind          => 'INT128 TO VARCHAR; DECFLOAT TO DOUBLE PRECISION',
+     fb_config            => "WireCompression = true\nWireCrypt = Required",
+ } );
+
+A value in the DSN takes precedence over the attribute. These options are
+passed to the server as they are; a server older than the version shown
+ignores them. A string value can be at most 255 bytes long.
+
+=over
+
+=item B<fb_session_time_zone>
+
+The session time zone, a region such as C<Europe/Bucharest> or an offset
+such as C<+02:00>, as with C<SET TIME ZONE>. An unknown time zone makes the
+connect fail.
+
+=item B<fb_set_bind>
+
+Rules in the form of C<SET BIND OF>, such as C<INT128 TO VARCHAR> or
+C<TIME ZONE TO LEGACY>, separated by semicolons, that change the data type
+the server sends for columns and expects for parameters.
+
+=item B<fb_decfloat_round>, B<fb_decfloat_traps>
+
+The DECFLOAT rounding mode (for example C<HALF_EVEN>) and the
+comma-separated list of exceptions that raise an error (for example
+C<Division_by_zero,Invalid_operation>), as with C<SET DECFLOAT>.
+
+=item B<fb_parallel_workers>
+
+The number of parallel workers the server may use for this connection, for
+example for index creation or sweep. It is limited by C<MaxParallelWorkers>
+in F<firebird.conf>.
+
+=item B<fb_config>
+
+F<firebird.conf> settings for this connection only, one C<Name = Value>
+per line, for example C<WireCrypt>, C<WireCompression>, C<AuthClient> or
+C<ConnectionTimeout>. Only one line fits in the DSN.
+
+=item B<fb_max_inline_blob_size>
+
+The largest BLOB, in bytes, the server sends together with the row instead
+of on request; 0 turns inline BLOBs off.
+
+=item B<fb_search_path>
+
+The list of SQL schemas searched for unqualified names, for example
+C<SYSTEM, PUBLIC>.
+
+=back
 
 B<database> could be used interchangebly with B<dbname> and B<db>. 
 To connect to a remote host, use the B<host> parameter. 
 Here is an example of DSN to connect to a remote Windows host:
 
- $dsn = "dbi:Firebird:db=C:/temp/test.gdb;host=example.com;ib_dialect=3";
+ $dsn = "dbi:Firebird:db=C:/temp/test.gdb;host=example.com;fb_dialect=3";
 
 Database file alias can be used too in connection string. In the following 
 example, "billing" is defined in aliases.conf:
 
- $dsn = 'dbi:Firebird:hostname=192.168.88.5;db=billing;ib_dialect=3';
+ $dsn = 'dbi:Firebird:hostname=192.168.88.5;db=billing;fb_dialect=3';
 
 Firebird as of version 1.0 listens on port specified within the services
 file. To connect to port other than the default 3050, add the port number at
@@ -456,7 +916,7 @@ dialect controls how Firebird interprets:
  - decimal and numeric datatypes
  - new 1.0 reserved keywords
 
-Valid values for B<ib_dialect> are 1 and 3 .The driver's default value is
+Valid values for B<fb_dialect> are 1 and 3 .The driver's default value is
 3 (Currently it is possible to create databases in Dialect 1 and 3 only,
 however it is recommended that you use Dialect 3 exclusively, since Dialect 1
 will eventually be deprecated. Dialect 2 cannot be used to create a database
@@ -464,13 +924,13 @@ since it only serves to convert Dialect 1 to Dialect 3).
 
 http://www.firebirdsql.org/file/documentation/reference_manuals/user_manuals/html/isql-dialects.html 
 
-B<ib_role> specifies the role of the connecting user. B<SQL role> is
+B<fb_role> specifies the role of the connecting user. B<SQL role> is
 implemented by Firebird to make database administration easier when dealing
 with lots of users. A detailed reading can be found at:
 
  http://www.ibphoenix.com/resources/documents/general/doc_59
 
-If B<ib_cache> is not specified, the default database's cache size value will
+If B<fb_cache> is not specified, the default database's cache size value will
 be used. The Firebird Operation Guide discusses in full length the importance
 of this parameter to gain the best performance.
 
@@ -532,7 +992,7 @@ Implemented by DBI, no driver-specific impact.
 =item B<func>
 
 See B<Transactions> section for information about invoking
-C<ib_set_tx_param()> from func() method.
+C<fb_set_tx_param()> from func() method.
 
 =back
 
@@ -682,6 +1142,78 @@ This driver supports the ping-method, which can be used to check the
 validity of a database-handle. This is especially required by
 C<Apache::DBI>.
 
+=item B<column_info>
+
+  $sth = $dbh->column_info(undef, undef, $table_pattern, $column_pattern);
+
+Supported as proposed by DBI (since 1.46), for tables and views. Table and
+column names are C<LIKE> patterns (C<%>, C<_>, escape character C<\>)
+matched against the names as stored: unquoted identifiers are upper case.
+Catalog and schema are ignored and returned as C<undef>.
+
+C<DATA_TYPE> uses the same codes as the C<TYPE> statement attribute with
+L</fb_dbi_metadata>; C<COLUMN_SIZE> is the declared precision of
+NUMERIC/DECIMAL columns and the length in characters of CHAR/VARCHAR
+columns (C<CHAR_OCTET_LENGTH> is the length in bytes). C<COLUMN_DEF> is
+the default as SQL text (column default, else domain default),
+C<REMARKS> the column comment. Of the extra SQL/CLI columns,
+C<CHAR_SET_NAME>, C<COLLATION_NAME> and C<DOMAIN_NAME> (for user-defined
+domains) are filled in. Driver-specific columns: C<FB_COMPUTED_SOURCE>
+(the expression of a C<COMPUTED BY> column) and C<FB_IDENTITY>
+(C<'BY DEFAULT'> or C<'ALWAYS'> for identity columns, Firebird 3.0+).
+
+=item B<foreign_key_info>
+
+  $sth = $dbh->foreign_key_info(undef, undef, $uk_table,
+                                undef, undef, $fk_table);
+
+Supported as proposed by DBI (since 1.46), with the SQL/CLI column names
+(C<UK_TABLE_NAME>, C<FK_TABLE_NAME>, ...). Give the referenced table, the
+referencing table or both; names are exact, not patterns.
+C<UPDATE_RULE> / C<DELETE_RULE> are 0 (CASCADE), 1 (RESTRICT; Firebird's
+default), 2 (SET NULL), 3 (NO ACTION) or 4 (SET DEFAULT); C<DEFERABILITY>
+is always 7 (not deferrable).
+
+=item B<statistics_info>
+
+  $sth = $dbh->statistics_info(undef, undef, $table, $unique_only, $quick);
+
+Supported as proposed by DBI (since 1.46). Without C<$quick> the first row
+(C<TYPE> C<'table'>) has the row count in C<CARDINALITY>, which runs
+C<SELECT COUNT(*)> on the table. Index rows have C<TYPE> C<'btree'>,
+C<ASC_OR_DESC> C<'A'> or C<'D'> and a C<CARDINALITY> estimated from the
+index selectivity (updated by C<SET STATISTICS INDEX>). C<FILTER_CONDITION>
+is the condition of a partial index (Firebird 5.0+). Driver-specific
+columns: C<FB_EXPRESSION> (the expression of an expression index, which
+has one row with C<COLUMN_NAME> C<undef>) and C<FB_INACTIVE> (1 for an
+inactive index).
+
+=item B<last_insert_id>
+
+  $id = $dbh->last_insert_id(undef, undef, $table, $column);
+
+Supported since 1.48. Firebird has no session-wide "last identity" value,
+so the driver remembers the integer columns returned by the last
+C<INSERT ... RETURNING> executed on the database handle (through
+C<prepare>/C<execute>) and C<last_insert_id> returns one of them:
+C<$column> if given, otherwise the only one, or the table's identity
+column. C<$table> and C<$column> may be omitted; unquoted names may be
+given in lower case. The value belongs to this connection only, so
+concurrent inserts by other connections do not change it.
+
+  my $sth = $dbh->prepare('INSERT INTO orders (item) VALUES (?) RETURNING id');
+  $sth->execute('book');
+  my ($id) = $sth->fetchrow_array;     # or, later:
+  $id = $dbh->last_insert_id(undef, undef, 'ORDERS', 'ID');
+
+An INSERT without C<RETURNING> clears the value (C<last_insert_id> returns
+C<undef>), so a stale id is never reported. Set L</fb_auto_returning> to
+have the driver add C<RETURNING> to plain INSERTs into tables with an
+identity column, which is what generic code (such as C<DBIx::*> modules)
+calling C<last_insert_id> after a plain INSERT needs. Values of
+C<INSERT ... RETURNING> run through C<do> without placeholders are not
+kept (use C<prepare>/C<execute>).
+
 =item B<primary_key_info>
 
   $sth = $dbh->primary_key_info('', '', $table_name);
@@ -695,8 +1227,9 @@ are ignored.
   $sth = $dbh->table_info;
 
 All Firebird versions support the basic DBI-specified columns
-(TABLE_NAME, TABLE_TYPE, etc.) as well as C<IB_TABLE_OWNER>.  Peculiar
-versions may return additional fields, prefixed by C<IB_>.
+(TABLE_NAME, TABLE_TYPE, etc.) as well as C<FB_OWNER_NAME>, and from
+Firebird 2.1 C<FB_RELATION_TYPE>. The same values follow under the old
+names C<IB_OWNER_NAME> and C<IB_RELATION_TYPE>.
 
 Table searching may not work as expected on older Interbase/Firebird engines
 which do not natively offer a TRIM() function.  Some engines store TABLE_NAME
@@ -774,7 +1307,7 @@ Not yet implemented.
 
 Implemented by DBI, not used by the driver.
 
-=item B<ib_softcommit>  (driver-specific, boolean)
+=item B<fb_softcommit>  (driver-specific, boolean)
 
 Set this attribute to TRUE to use Firebird's soft commit feature (default
 to FALSE). Soft commit retains the internal transaction handle when
@@ -789,7 +1322,7 @@ statement handles under AutoCommit on.
 Switching the attribute's value from TRUE to FALSE will force hard commit thus
 closing the current transaction. 
 
-=item B<ib_enable_utf8>  (driver-specific, boolean)
+=item B<fb_enable_utf8>  (driver-specific, boolean)
 
 Setting this attribute to TRUE will cause any Perl Unicode strings supplied as
 statement parameters to be downgraded to octet sequences before passing them
@@ -798,23 +1331,23 @@ to Firebird.
 Also, any character data retrieved from the database (CHAR, VARCHAR, BLOB
 sub_type TEXT) will be upgraded to Perl Unicode strings.
 
-B<Caveat>: Currently this is supported only if the B<ib_charset> DSN parameter
+B<Caveat>: Currently this is supported only if the B<fb_charset> DSN parameter
 is C<UTF8>. In the future, encoding and decoding to/from arbitrary character
 set may be implemented.
 
 Example:
 
-    $dbh = DBI->connect( 'dbi:Firebird:db=database.fdb;ib_charset=UTF8',
-        { ib_enable_utf8 => 1 } );
+    $dbh = DBI->connect( 'dbi:Firebird:db=database.fdb;fb_charset=UTF8',
+        { fb_enable_utf8 => 1 } );
 
-=item B<ib_bignum>  (driver-specific, boolean)
+=item B<fb_bignum>  (driver-specific, boolean)
 
 When TRUE, INT128, NUMERIC/DECIMAL with precision 19..38 and DECFLOAT values
 (Firebird 4.0+) are fetched as C<Math::BigInt> (integers) or
 C<Math::BigFloat> objects instead of decimal strings. Default FALSE. See
 L</"INT128, NUMERIC(38) and DECFLOAT (Firebird 4.0+)">.
 
-=item B<ib_dbi_metadata>  (driver-specific, boolean)
+=item B<fb_dbi_metadata>  (driver-specific, boolean)
 
 When TRUE, the statement attributes C<TYPE>, C<PRECISION> and C<SCALE>
 follow the DBI specification. Default FALSE, which keeps the historical
@@ -822,13 +1355,13 @@ values: C<PRECISION> is the column's length in bytes, C<SCALE> is
 Firebird's negative scale and NUMERIC/DECIMAL columns report the type
 they are stored as (C<SQL_INTEGER>, C<SQL_BIGINT>, ...).
 
-  $dbh = DBI->connect( $dsn, $user, $pass, { ib_dbi_metadata => 1 } );
+  $dbh = DBI->connect( $dsn, $user, $pass, { fb_dbi_metadata => 1 } );
   my $sth = $dbh->prepare('SELECT price FROM items');  # NUMERIC(9,2)
   # $sth->{TYPE}[0]      == SQL_NUMERIC   (legacy: SQL_INTEGER)
   # $sth->{PRECISION}[0] == 9             (legacy: 4)
   # $sth->{SCALE}[0]     == 2             (legacy: -2)
 
-With B<ib_dbi_metadata>:
+With B<fb_dbi_metadata>:
 
 =over 4
 
@@ -839,10 +1372,15 @@ C<SQL_TYPE_TIME_WITH_TIMEZONE> / C<SQL_TYPE_TIMESTAMP_WITH_TIMEZONE>;
 BLOB SUB_TYPE TEXT is C<SQL_LONGVARCHAR> and other BLOBs
 C<SQL_LONGVARBINARY>.
 
-=item * C<PRECISION>: the number of digits for numeric types. Firebird does
-not report the declared precision of NUMERIC/DECIMAL columns, only the
-storage type, so the maximum for that storage is returned: 4 (SMALLINT),
-9 (INTEGER), 18 (BIGINT) or 38 (INT128). Plain SMALLINT, INTEGER, BIGINT
+=item * C<PRECISION>: the number of digits for numeric types. For a
+NUMERIC/DECIMAL column of a table, view or selectable procedure this is
+the declared precision (C<NUMERIC(5,2)> gives 5), read from
+C<RDB$FIELDS> the first time C<PRECISION> is read (since 1.46). The lookup
+runs in the connection's open transaction, or in a short read-only
+transaction of its own; it does not commit anything or disturb open
+cursors. For expressions (C<CAST(x AS NUMERIC(5,1))>, C<a * b>) Firebird
+reports only the storage type, so the maximum for that storage is
+returned: 4 (SMALLINT), 9 (INTEGER), 18 (BIGINT) or 38 (INT128). Plain SMALLINT, INTEGER, BIGINT
 and INT128 give 5, 10, 19 and 39, FLOAT 7, DOUBLE PRECISION 15, DECFLOAT
 16 or 34. CHAR and VARCHAR give their length in bytes (as DBI specifies),
 BLOBs 2147483647, DATE 10, TIME 13, TIMESTAMP 24.
@@ -854,7 +1392,40 @@ C<undef> where scale does not apply (text, BLOB, DATE, FLOAT, DECFLOAT).
 =back
 
 The values are taken when an attribute is first read for a statement, so
-set B<ib_dbi_metadata> before preparing (best: as a C<connect> attribute).
+set B<fb_dbi_metadata> before preparing (best: as a C<connect> attribute).
+
+=item B<fb_auto_returning>  (driver-specific, boolean)
+
+When TRUE, a plain C<INSERT INTO table [(columns)] VALUES (...)> into a
+table that has an identity column (Firebird 3.0+) is sent to the server
+with C<RETURNING> I<identity column> added, so that L</last_insert_id>
+works without changing the SQL (since 1.48). Default FALSE.
+
+  $dbh = DBI->connect( $dsn, $user, $pass, { fb_auto_returning => 1 } );
+  $dbh->do('INSERT INTO orders (item) VALUES (?)', undef, 'book');
+  my $id = $dbh->last_insert_id(undef, undef, 'ORDERS', undef);
+
+The statement otherwise behaves as written: C<execute> and C<do> return
+the row count, C<NUM_OF_FIELDS> is 0, there is nothing to fetch and
+C<AutoCommit> commits as usual; C<< $sth->{Statement} >> is the SQL as
+given. Statements with their own C<RETURNING>, C<INSERT ... SELECT> and
+tables without an identity column are left alone. Each such C<prepare>
+(and C<do>) looks up the identity column in the system tables, one extra
+round trip; C<prepare_cached> avoids repeating it.
+
+=item B<fb_timeout>  (driver-specific, milliseconds)
+
+The default statement timeout (see C<fb_timeout> under
+L</Statement Handle Attributes>) for statements prepared after it is set,
+and for C<do>. C<undef> or 0 is no
+timeout. It can be given as a C<connect> attribute. Needs a Firebird 4.0
+or later client library and server (since 1.50).
+
+  $dbh = DBI->connect( $dsn, $user, $pass, { fb_timeout => 30_000 } );
+
+For a timeout of the whole connection that also covers statements run by
+other tools, there is the SQL statement C<SET STATEMENT TIMEOUT>; an idle
+connection can be closed by the server with C<SET SESSION IDLE TIMEOUT>.
 
 =back
 
@@ -1005,6 +1576,22 @@ Not supported by the driver.
 
 Supported by the driver as proposed by DBI.
 
+=item B<fb_timeout>  (driver-specific, milliseconds)
+
+The longest time each C<execute> of the statement may run, including
+fetching its rows; when it is exceeded the server cancels the statement
+and C<execute> (or C<fetch>) fails with a "timeout expired" error. C<undef>
+or 0 is no timeout (except one set for the connection with C<SET STATEMENT
+TIMEOUT>). The value comes from the database handle's L</fb_timeout> when
+the statement is prepared, and can be changed as a C<prepare> attribute or
+on the statement handle at any time before C<execute>:
+
+  $sth = $dbh->prepare( $sql, { fb_timeout => 5000 } );
+  $sth->{fb_timeout} = 10_000;
+
+Needs a Firebird 4.0 or later client library and server; with an older
+client library only 0 can be set (since 1.50).
+
 =back
 
 =head1 TRANSACTION SUPPORT
@@ -1023,7 +1610,7 @@ start a new transaction. A disconnect will issue a rollback.
 Firebird provides fine control over transaction behavior, where users can
 specify the access mode, the isolation level, the lock resolution, and the 
 table reservation (for a specified table). For this purpose,
-C<ib_set_tx_param()> database handle method is available. 
+C<fb_set_tx_param()> database handle method is available. 
 
 Upon a successful C<connect()>, these default parameter values will be used
 for every SQL operation:
@@ -1032,17 +1619,17 @@ for every SQL operation:
     Isolation level:    snapshot
     Lock resolution:    wait
 
-Any of the above value can be changed using C<ib_set_tx_param()>.
+Any of the above value can be changed using C<fb_set_tx_param()>.
 
 =over 4
 
-=item B<ib_set_tx_param> 
+=item B<fb_set_tx_param> 
 
  $dbh->func( 
     -access_mode     => 'read_write',
     -isolation_level => 'read_committed',
     -lock_resolution => 'wait',
-    'ib_set_tx_param'
+    'fb_set_tx_param'
  );
 
 Valid value for C<-access_mode> is C<read_write>, or C<read_only>. 
@@ -1053,7 +1640,7 @@ specified using hash ref as lock_resolution value:
 
  $dbh->func(
     -lock_resolution => { wait => 5 }, # wait for 5 seconds
-    'ib_set_tx_param'
+    'fb_set_tx_param'
  );
 
 C<-isolation_level> may be: C<read_committed>, C<snapshot>,
@@ -1064,7 +1651,7 @@ C<no_record_version>, then they should be inside an anonymous array:
 
  $dbh->func( 
     -isolation_level => ['read_committed', 'record_version'],
-    'ib_set_tx_param'
+    'fb_set_tx_param'
  );
 
 Table reservation is supported since C<DBD::Firebird 0.30>. Names of the
@@ -1088,7 +1675,7 @@ with C<read> lock and C<protected> access:
                 access  => 'protected',
             },
         },
-    'ib_set_tx_param'
+    'fb_set_tx_param'
  );
 
 Possible table reservation parameters are:
@@ -1110,7 +1697,7 @@ transaction parameters (as with C<AutoCommit> off), but also commits the
 current transaction. The new transaction parameters will be used in
 any newly started transaction. 
 
-C<ib_set_tx_param()> can also be invoked with no parameter in which it resets
+C<fb_set_tx_param()> can also be invoked with no parameter in which it resets
 transaction parameters to the default value.
 
 =back
@@ -1122,8 +1709,8 @@ and TIMESTAMP types.
 
 By default, it uses "%c" for TIMESTAMP, "%x" for DATE, and "%X" for TIME,
 and pass them to ANSI C's strftime() function to format your query results.
-These values are respectively stored in ib_timestampformat, ib_dateformat,
-and ib_timeformat attributes, and may be changed in two ways:
+These values are respectively stored in fb_timestampformat, fb_dateformat,
+and fb_timeformat attributes, and may be changed in two ways:
 
 =over 
 
@@ -1131,9 +1718,9 @@ and ib_timeformat attributes, and may be changed in two ways:
 
 This replaces the default values. Example:
 
- $dbh->{ib_timestampformat} = '%m-%d-%Y %H:%M';
- $dbh->{ib_dateformat} = '%m-%d-%Y';
- $dbh->{ib_timeformat} = '%H:%M';
+ $dbh->{fb_timestampformat} = '%m-%d-%Y %H:%M';
+ $dbh->{fb_dateformat} = '%m-%d-%Y';
+ $dbh->{fb_timeformat} = '%H:%M';
 
 =item * At $sth level
 
@@ -1141,9 +1728,9 @@ This overrides the default values only for the currently prepared statement.
 Example:
 
  $attr = {
-    ib_timestampformat => '%m-%d-%Y %H:%M',
-    ib_dateformat => '%m-%d-%Y',
-    ib_timeformat => '%H:%M',
+    fb_timestampformat => '%m-%d-%Y %H:%M',
+    fb_dateformat => '%m-%d-%Y',
+    fb_timeformat => '%H:%M',
  };
  # then, pass it to prepare() method. 
  $sth = $dbh->prepare($sql, $attr);
@@ -1157,10 +1744,10 @@ Perl's localtime(). The C<ISO> format applies sprintf()'s pattern
 "%04d-%02d-%02d %02d:%02d:%02d.%04d" for TIMESTAMP, "%04d-%02d-%02d" for DATE,
 and "%02d:%02d:%02d.%04d" for TIME.
 
-C<$dbh-E<gt>{ib_time_all}> can be used to specify all of the three formats at
+C<$dbh-E<gt>{fb_time_all}> can be used to specify all of the three formats at
 once. Example:
 
- $dbh->{ib_time_all} = 'TM';
+ $dbh->{fb_time_all} = 'TM';
 
 
 =head1 TIMESTAMP WITH TIME ZONE and TIME WITH TIME ZONE (Firebird 4.0+)
@@ -1173,7 +1760,7 @@ like C<+05:30>).
 =head2 Reading (fetching)
 
 C<TIMESTAMP WITH TIME ZONE> and C<TIME WITH TIME ZONE> columns use the same
-C<ib_timestampformat> and C<ib_timeformat> format attributes as their non-TZ
+C<fb_timestampformat> and C<fb_timeformat> format attributes as their non-TZ
 counterparts, with the following extensions:
 
 =over
@@ -1237,10 +1824,10 @@ Use L<Math::BigInt> or L<Math::BigFloat> to calculate with them in Perl:
 
   my $big = Math::BigInt->new($i);
 
-or let the driver do it by setting the B<ib_bignum> database handle
+or let the driver do it by setting the B<fb_bignum> database handle
 attribute (also accepted by C<connect>):
 
-  $dbh->{ib_bignum} = 1;
+  $dbh->{fb_bignum} = 1;
   my ($i, $n, $d) = $dbh->selectrow_array(...);   # same query as above
   # $i is a Math::BigInt (INT128, NUMERIC/DECIMAL(19..38) with scale 0)
   # $n and $d are Math::BigFloat (scaled NUMERIC/DECIMAL, DECFLOAT)
@@ -1279,51 +1866,51 @@ posted event received.
 
 =over
 
-=item C<ib_init_event>
+=item C<fb_init_event>
 
- $evh = $dbh->func(@event_names, 'ib_init_event');
+ $evh = $dbh->func(@event_names, 'fb_init_event');
 
 Creates an event handle from a list of event names. 
 
-=item C<ib_wait_event>
+=item C<fb_wait_event>
 
- $dbh->func($evh, 'ib_wait_event');
+ $dbh->func($evh, 'fb_wait_event');
 
 Wait synchronously for particular events registered via event handle $evh.
 Returns a hashref containing pair(s) of posted event's name and its
 corresponding count, or undef on failure.
 
-=item C<ib_register_callback>
+=item C<fb_register_callback>
 
  my $cb = sub { my $posted_events = $_[0]; ++$::COUNT < 6 };
- $dbh->func($evh, $cb, 'ib_register_callback');
+ $dbh->func($evh, $cb, 'fb_register_callback');
 
  sub inc_count { my $posted_events = shift; ++$::COUNT < 6 };
- $dbh->func($evh, \&inc_count, 'ib_register_callback');
+ $dbh->func($evh, \&inc_count, 'fb_register_callback');
 
  # or anonyomus subroutine
  $dbh->func(
    $evh, 
    sub { my ($pe) = @_; ++$::COUNT < 6 }, 
-   'ib_register_callback'
+   'fb_register_callback'
  );
 
 Associates an event handle with an asynchronous callback. A callback will be
 passed a hashref as its argument, this hashref contains pair(s) of posted
 event's name and its corresponding count.
 
-It is safe to call C<ib_register_callback> multiple times for the same event
+It is safe to call C<fb_register_callback> multiple times for the same event
 handle. In this case, the previously registered callback will be automatically
 cancelled.
 
 If the callback returns FALSE, the registered callback will be no longer
 invoked, but internally it is still there until the event handle goes out of
-scope (or undef-ed), or you call C<ib_cancel_callback> to actually
+scope (or undef-ed), or you call C<fb_cancel_callback> to actually
 disassociate it from the event handle.
 
-=item C<ib_cancel_callback>
+=item C<fb_cancel_callback>
 
- $dbh->func($evh, 'ib_cancel_callback');
+ $dbh->func($evh, 'fb_cancel_callback');
 
 Unregister a callback from an event handle. This function has a limitation,
 however, that it can't be called from inside a callback. In many cases, you
@@ -1338,31 +1925,31 @@ up.
 
 =over
 
-=item C<ib_tx_info>
+=item C<fb_tx_info>
 
- $hash_ref = $dbh->func('ib_tx_info');
+ $hash_ref = $dbh->func('fb_tx_info');
 
 Retrieve information about current active transaction.
 
-=item C<ib_database_info>
+=item C<fb_database_info>
 
- $hash_ref = $dbh->func(@info, 'ib_database_info');
- $hash_ref = $dbh->func([@info], 'ib_database_info');
+ $hash_ref = $dbh->func(@info, 'fb_database_info');
+ $hash_ref = $dbh->func([@info], 'fb_database_info');
 
 Retrieve database information from current connection. 
 
-=item C<ib_plan>
+=item C<fb_plan>
 
- $plan = $sth->func('ib_plan');
+ $plan = $sth->func('fb_plan');
 
 Retrieve query plan from a prepared SQL statement. 
 
  my $sth = $dbh->prepare('SELECT * FROM foo');
- print $sth->func('ib_plan'); # PLAN (FOO NATURAL)
+ print $sth->func('fb_plan'); # PLAN (FOO NATURAL)
 
-=item C<ib_drop_database>
+=item C<fb_drop_database>
 
- $result = $dbh->func('ib_drop_database');
+ $result = $dbh->func('fb_drop_database');
 
 Drops the database, associated with the connection. The database handle is no
 longer valid after calling this function.
@@ -1548,7 +2135,7 @@ If yours is default to AutoCommit on, you can put the snippet within a block:
      $dbh->commit;
  }
 
-=item * Using $dbh->{ib_softcommit} = 1
+=item * Using $dbh->{fb_softcommit} = 1
 
 This is a driver-specific attribute,You may want to look at
 t/70-nested-sth.t to see it in action.
@@ -1573,7 +2160,7 @@ much alike:
      $dbh->commit;
  }
 
-You may also use $dbh->{ib_softcommit}  please check
+You may also use $dbh->{fb_softcommit}  please check
 t/70nested-sth.t for an example on how to use it.
 
 =head2 Why do placeholders fail to bind, generating unknown datatype error message?
@@ -1607,7 +2194,14 @@ PRODUCE_ID with increment size of 1.
    NEW.PRODUCE_ID = NEXT VALUE FOR PROD_ID_SEQ;
  END");
 
-From Firebird 3.0 there is Identity support 
+From Firebird 3.0 there are identity columns, which need no sequence or
+trigger:
+
+ $dbh->do("CREATE TABLE ORDERS (ID INTEGER GENERATED BY DEFAULT AS IDENTITY, ITEM VARCHAR(40))");
+
+To get the generated value use C<INSERT ... RETURNING ID>, or
+L</last_insert_id>, which with L</fb_auto_returning> also works after a
+plain INSERT.
 
 =head2 How can I perform LIMIT clause as I usually do in MySQL?
 
@@ -1634,9 +2228,9 @@ Those attributes take the same format as the C function strftime()'s.
 Examples:
 
  $attr = {
-    ib_timestampformat => '%m-%d-%Y %H:%M',
-    ib_dateformat => '%m-%d-%Y',
-    ib_timeformat => '%H:%M',
+    fb_timestampformat => '%m-%d-%Y %H:%M',
+    fb_dateformat => '%m-%d-%Y',
+    fb_timeformat => '%H:%M',
  };
 
 Then, pass it to prepare() method. 
@@ -1649,12 +2243,12 @@ Then, pass it to prepare() method.
 
 =head2 Can I set the date/time formatting attributes between prepare and fetch?
 
-No. C<ib_dateformat>, C<ib_timeformat>, and C<ib_timestampformat> can only
+No. C<fb_dateformat>, C<fb_timeformat>, and C<fb_timestampformat> can only
 be set during $sth->prepare. If this is a problem to you, let me know, and
 probably I'll add this capability for the next release.
 
 
-=head2 Can I change ib_dialect after DBI->connect ?
+=head2 Can I change fb_dialect after DBI->connect ?
 
 No. If this is a problem to you, let me know, and probably I'll add this 
 capability for the next release.
@@ -1666,7 +2260,13 @@ capability for the next release.
 
 =item Private Method
 
-C<set_tx_param()> is obsoleted by C<ib_set_tx_param()>.
+C<set_tx_param()> is obsoleted by C<fb_set_tx_param()>.
+
+=item ib_ names
+
+The C<ib_> names of DSN parameters, attributes, private methods and
+catalog columns are kept as aliases of the C<fb_> names, see
+L</fb_ and ib_ names>.
 
 =back
 

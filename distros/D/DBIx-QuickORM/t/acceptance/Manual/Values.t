@@ -75,7 +75,7 @@ do_for_pg {
         raw => 1,    # every value is in database form
     );
 
-    $eve->update({created => raw('2024-02-03 04:05:06')});                                                            # one value
+    $eve->update({created => raw('2024-02-03 04:05:06')});    # one value
 
     is($eve->field('created')->datetime_ref->month, 2, "a row's update takes raw() per value");
 
@@ -94,6 +94,26 @@ do_for_pg {
 
     is($fay->field('prefs'),                {theme => 'dark'},     "inflated() is deflated under raw => 1");
     is([map { $_->field('name') } @before], ['Ann', 'Eve', 'Fay'], "inflated() in a where is deflated through the field's type");
+
+    # OBJECTS THAT DEFLATE THEMSELVES
+    {
+
+        package My::UserId;
+        sub new          { my ($class, $id)     = @_; bless {id => $id}, $class }
+        sub qorm_deflate { my ($self,  %params) = @_; $self->{id} }
+
+        package main;
+
+        my $id = My::UserId->new($ann->field('id'));
+
+        my $post  = $orm->insert(posts => {user_id => $id, title => 'Mine'});
+        my @mine  = $orm->handle('posts')->where({user_id => $id})->all;
+        my $count = $orm->handle('posts')->where(sql('user_id = ?', $id))->count;
+
+        is($post->field('user_id'),            $ann->field('id'), "the insert sent the object's id");
+        is([map { $_->field('title') } @mine], ['Mine'],          "a where() value deflates it");
+        is($count,                             1,                 "and so does an sql() bind");
+    }
 };
 
 do_for_pg {

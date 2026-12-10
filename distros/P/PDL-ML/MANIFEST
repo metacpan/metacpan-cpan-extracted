@@ -1,0 +1,14 @@
+Changes
+Dockerfile
+MANIFEST
+MANIFEST.SKIP
+Makefile.PL
+README.md
+lib/PDL/Demos/ML.pm
+lib/PDL/ML.pm
+lib/PDL/ML/Engine/Trivial.pm
+lib/Test/PDL/ML.pm
+t/01-ml.t
+t/02-trivial-compliance.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

@@ -143,6 +143,41 @@ my $yaml_text = "---\ntitle: x\ntags:\n  - a\n  - b\nprivate: false\nid: null\n-
 my $yaml = md_file($yaml_text);
 my $yaml_dots = md_file($yaml_text =~ s/\n---\npara/\n...\npara/r);
 
+# fenced containers of Qiita and pandoc: the fences are not joined, the
+# text inside is; a fence in a code block is left alone
+my $container_md = md_file(<<'EOF');
+:::note info
+note a
+note b
+:::
+
+::: en
+div a
+div b
+:::
+
+```
+::: x
+code
+:::
+```
+EOF
+my $container_joined = <<'EOF';
+:::note info
+note a note b
+:::
+
+::: en
+div a div b
+:::
+
+```
+::: x
+code
+:::
+```
+EOF
+
 for my $parser (@parsers) {
 note "refill_parser=$parser";
 my $config = "refill=1,refill_parser=$parser";
@@ -183,6 +218,11 @@ subtest 'fold joined lines' => sub {
     $out = run("'-Mmd::config($config,fold=1,fold_width=40)' $fold_md")->stdout;
     like(plain($out), qr/^> the quick.*\n> lazy dog/m, 'quote continuation lines repeat the marker with colorize on');
     like(plain($out), qr/^- the quick.*\n  lazy dog/m, 'list continuation lines are indented with colorize on');
+};
+
+subtest 'fenced containers' => sub {
+    my $out = run("'-Mmd::config(colorize=0,$config)' $container_md")->stdout;
+    is(plain($out), $container_joined, 'the fences stay on lines of their own, the text inside is joined');
 };
 
 subtest 'two files' => sub {

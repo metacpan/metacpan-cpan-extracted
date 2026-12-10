@@ -1,6 +1,6 @@
 package Langertha::HTTP::BoundedDecode;
 # ABSTRACT: Bounded Content-Encoding inflate shared by the response-body decoders
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use strict;
 use warnings;
 
@@ -101,7 +101,7 @@ Langertha::HTTP::BoundedDecode - Bounded Content-Encoding inflate shared by the 
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -128,8 +128,8 @@ endpoint. This module inflates in bounded blocks and refuses a body once its
 decoded size passes C<$max>, so the memory is capped.
 
 It carries no error text of its own: each caller passes the three croak points,
-so L<Langertha::Content::Image> (image fetches, karr k342) and
-L<Langertha::Role::HTTP> (provider/metrics response bodies, karr k346) keep
+so L<Langertha::Content::Image> (image fetches) and
+L<Langertha::Role::HTTP> (provider/metrics response bodies) keep
 their own messages while sharing one inflate path. It returns the decoded
 B<bytes>; charset decoding is the caller's concern.
 
@@ -151,9 +151,9 @@ C<identity>). Each handler is expected to croak.
 
 =over
 
-=item * L<Langertha::Content::Image> - Bounds inline image fetches (karr k342)
+=item * L<Langertha::Content::Image> - Bounds inline image fetches
 
-=item * L<Langertha::Role::HTTP> - Bounds provider/metrics response bodies (karr k346)
+=item * L<Langertha::Role::HTTP> - Bounds provider/metrics response bodies
 
 =back
 

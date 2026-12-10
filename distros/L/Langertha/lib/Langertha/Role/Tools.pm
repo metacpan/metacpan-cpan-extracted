@@ -1,12 +1,13 @@
 package Langertha::Role::Tools;
 # ABSTRACT: Role for MCP tool calling support
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
 use Future::AsyncAwait;
 use Carp qw( croak );
 use JSON::MaybeXS;
 use Scalar::Util qw( blessed refaddr );
 use Log::Any qw( $log );
+use HTTP::Response ();
 use Langertha::Tool;
 use Langertha::ToolCall;
 use Langertha::ToolResult;
@@ -389,7 +390,6 @@ sub _raw_text_content {
 # real response, so it is kept as it was -- karr k338.
 sub _chat_response_from_data {
   my ( $self, $data ) = @_;
-  require HTTP::Response;
   my $http = HTTP::Response->new( 200, 'OK',
     [ 'Content-Type' => 'application/json' ], $self->json->encode($data) );
   return $self->chat_response($http) unless $self->can('_last_rate_limit');
@@ -880,7 +880,7 @@ Langertha::Role::Tools - Role for MCP tool calling support
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -1081,7 +1081,7 @@ L<Langertha::Engine::MoonshotAnthropic> and (conservatively, not live-verified)
 L<Langertha::Engine::LMStudioAnthropic>, whose C</anthropic> endpoints take no
 C<document> or C<search_result> in a C<tool_result>: there the text goes out as
 a C<text> block and a PDF as a placeholder, and C<tool_result_pdf> is false. The
-PDF C<document> block elsewhere does not depend on C<image_input> (k371), but it
+PDF C<document> block elsewhere does not depend on C<image_input>, but it
 does follow C<tool_result_pdf>: an engine forced onto the C<anthropic> wire
 with C<tool_wire_format> that does not claim it sends the placeholder. An
 Anthropic-native C<document> or C<search_result> block in a tool's output
@@ -1121,8 +1121,7 @@ off by the token limit, pass the reply to L</tool_loop_calls>.
 
 The calls one tool-loop turn runs, and the wire body to build its assistant
 echo (L</format_tool_results>) from, for a C<$reply> from
-L</tool_loop_response>. C<$data> defaults to C<< $reply->raw >>. Public since
-k341 for sibling distributions that run their own tool loop, such as
+L</tool_loop_response>. C<$data> defaults to C<< $reply->raw >>. Public for sibling distributions that run their own tool loop, such as
 langertha-raider.
 
 C<$calls> is an ArrayRef of L<Langertha::ToolCall>. When the reply hit its

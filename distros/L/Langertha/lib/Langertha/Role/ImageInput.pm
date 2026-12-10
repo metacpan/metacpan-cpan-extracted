@@ -1,6 +1,6 @@
 package Langertha::Role::ImageInput;
 # ABSTRACT: Role for an engine whose wire can carry image input
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
 
 
@@ -19,7 +19,7 @@ Langertha::Role::ImageInput - Role for an engine whose wire can carry image inpu
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -41,7 +41,7 @@ endpoint accepts. Composing it contributes the C<image_input> flag to
 L<Langertha::Role::Capabilities/engine_capabilities>.
 
 C<image_input> is B<model-scoped> and means B<the model sees the image>, not
-merely that the wire accepts the part (ADR 0019, k266 Update). Most providers
+merely that the wire accepts the part (ADR 0019). Most providers
 serve text-only and vision models side by side, so an engine that composes
 this role refines the flag per model:
 

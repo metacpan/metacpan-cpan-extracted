@@ -1,0 +1,17 @@
+%{
+#include <string>
+using namespace std;
+
+// top's action reads the value of item, which has a return type but no
+// action. Reading it used to crash once item's strings came from its cache.
+%}
+
+%union {
+  string* text;
+}
+
+%type <text> item
+
+%%
+top : item item { if ($1 == NULL || $2 == NULL) yyerror("no value"); } %pure ;
+item : 'a' | 'b' ;

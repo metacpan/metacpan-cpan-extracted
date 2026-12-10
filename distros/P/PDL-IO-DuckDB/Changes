@@ -1,5 +1,9 @@
 Revision history for PDL-IO-DuckDB
 
+0.015  2026-12-09
+        - Bump PDL prerequisite to >= 2.093 and add CLONE_SKIP on XS handle classes.
+        - Populate namespaced ->hdr->{pdl_io_duckdb} metadata (column name, type, SQL query) on ndarrays returned by query_pdl().
+
 0.014  2026-12-07
         - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
 

@@ -48,7 +48,7 @@ WriteMakefile(
         'ExtUtils::CppGuess'   => '0.26',
     },
     TEST_REQUIRES => { 'Test::More' => '0.88' },
-    PREREQ_PM     => { 'PDL' => '2.080', 'Carp' => '0' },
+    PREREQ_PM     => { 'PDL' => '2.093', 'Carp' => '0' },
     %cpp_opts,
     INC           => '-I. ' . $cflags,
     LIBS          => [ $libs ],

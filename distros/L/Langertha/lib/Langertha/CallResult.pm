@@ -1,6 +1,6 @@
 package Langertha::CallResult;
 # ABSTRACT: Result of an embedding, transcription or image call, with usage, rate limit and timing
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Langertha::Usage;
 
@@ -103,7 +103,7 @@ Langertha::CallResult - Result of an embedding, transcription or image call, wit
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -144,7 +144,7 @@ transcription's C<usage>, Ollama's C<prompt_eval_count>. Not set when the body
 reports none (Gemini embeddings, Whisper servers), and not set for a
 duration-billed transcription (C<< usage => { type => 'duration', seconds => N } >>):
 it has no tokens to count, and its seconds stay in L</raw>. Check
-L</has_usage> first.
+C<has_usage> first.
 
 =head2 rate_limit
 

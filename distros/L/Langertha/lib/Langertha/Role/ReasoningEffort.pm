@@ -1,9 +1,10 @@
 package Langertha::Role::ReasoningEffort;
 # ABSTRACT: Role for an engine with a request-side reasoning-effort control
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
 use Carp qw( carp );
 use Langertha::Reasoning;
+use Langertha::Reasoning::Profile;
 
 has reasoning_effort => (
   is        => 'ro',
@@ -36,6 +37,7 @@ around BUILDARGS => sub {
   Langertha::Reasoning->assert_switch_agrees(
     $args->{thinking_enabled},
     defined $args->{reasoning_effort} ? $args->{reasoning_effort} : $args->{effort},
+    $args->{thinking_budget},
   );
   return $args;
 };
@@ -100,11 +102,16 @@ sub reasoning_kwargs_for {
 # attributes, so engine reasoning_effort=high + per-request thinking_enabled=0
 # is thinking off, not a contradiction. Only a contradiction within one layer
 # croaks (Langertha::Reasoning BUILD). An undef per-request value counts as not
-# set, so it neither replaces the engine values nor is sent. thinking_enabled=0
-# without an effort is resolved to effort 'none' here as well as in
-# Langertha::Reasoning (Langertha::Reasoning::normalize_off_switch, not on a
-# budget generation), so readers of the resolved effort (Engine::OpenAI's ADR
-# 0025 temperature gate, DeepSeek) see the off switch.
+# set, so it neither replaces the engine values nor is sent. thinking_budget is
+# the same concern as the switch (karr k384): a per-request thinking_enabled
+# replaces an engine thinking_budget that contradicts it (off vs a non-zero
+# budget, on vs 0), and a per-request thinking_budget replaces an engine
+# thinking_enabled that contradicts it; an agreeing value stays.
+# thinking_enabled=0 without an effort is resolved here as well as in
+# Langertha::Reasoning (Langertha::Reasoning::normalize_off_switch: effort
+# 'none', or the off budget on Gemini 2.5 Flash / Flash-Lite), so readers of the
+# resolved controls (Engine::OpenAI's ADR 0025 temperature gate, DeepSeek) see
+# the off switch.
 sub _reasoning_controls_for {
   my ( $self, %args ) = @_;
   my $request_sets_switch =
@@ -114,28 +121,40 @@ sub _reasoning_controls_for {
     my $predicate = 'has_' . $name;
     return $self->$predicate ? ( $key => $self->$name ) : ();
   };
+  my %engine_switch = $attr->( thinking_enabled => 'thinking_enabled' );
+  %engine_switch = () if defined $args{thinking_budget}
+    && !Langertha::Reasoning->budget_agrees_with_switch(
+      $engine_switch{thinking_enabled}, $args{thinking_budget} );
+  my %engine_budget = $attr->( thinking_budget => 'thinking_budget' );
+  %engine_budget = ()
+    unless Langertha::Reasoning->budget_agrees_with_switch(
+      $args{thinking_enabled}, $engine_budget{thinking_budget} );
   my %merged = (
     ( $request_sets_switch ? (
       ( map { defined $args{$_} ? ( $_ => $args{$_} ) : () } qw( effort thinking_enabled ) ),
       ( defined $args{reasoning_effort} ? ( effort => $args{reasoning_effort} ) : () ),
     ) : (
       $attr->( reasoning_effort => 'effort' ),
-      $attr->( thinking_enabled => 'thinking_enabled' ),
+      %engine_switch,
     ) ),
-    $attr->( thinking_budget  => 'thinking_budget' ),
+    %engine_budget,
     $attr->( thinking_display => 'thinking_display' ),
     ( map { exists $args{$_} ? ( $_ => $args{$_} ) : () } qw( thinking_budget thinking_display ) ),
   );
   my $model = $self->can('chat_model') ? $self->chat_model : undef;
   my $normalized = Langertha::Reasoning->normalize_off_switch(
     { %merged, ( defined $model ? ( model => $model ) : () ) } );
-  $merged{effort} = $normalized->{effort} if defined $normalized->{effort};
+  for my $key (qw( effort thinking_budget )) {
+    $merged{$key} = $normalized->{$key} if defined $normalized->{$key};
+  }
   return %merged;
 }
 
 # A switch without an effort level that has no wire form here (karr k382):
 # thinking_enabled => 1 on a wire without a level-free on-switch, or => 0 on a
-# budget generation (Gemini 2.5), which takes no effort. Never croak: one
+# budget generation where it has no form: one that cannot switch thinking off
+# (Gemini 2.5 Pro and unlisted 2.5 ids, karr k384), or Flash / Flash-Lite on a
+# wire other than gemini (only gemini carries thinkingBudget). Never croak: one
 # request matrix runs over every engine (Holmgang), so the switch is dropped
 # with a carp, once per engine instance, value and wire.
 sub _warn_thinking_enabled_dropped {
@@ -147,8 +166,12 @@ sub _warn_thinking_enabled_dropped {
       ? " -- reasoning wire '" . $fmt . "' has no thinking on-switch without an "
         . "effort level; set reasoning_effort (e.g. 'medium') to turn thinking on"
       : " -- model '" . $model . "' takes a thinking budget, not an effort level, "
-        . "so reasoning wire '" . $fmt . "' has no off switch for it; configure "
-        . 'thinking_budget instead' );
+        # Flash / Flash-Lite can switch off (off_value), only this wire has no
+        # form for it; the clause is true only for a model without one (k384).
+        . ( Langertha::Reasoning::Profile->for_model($model)->has_off_value
+          ? '' : 'and cannot switch thinking off, ' )
+        . "so reasoning wire '" . $fmt . "' has "
+        . 'no off switch for it; configure a low thinking_budget instead' );
   my $once = 'thinking_enabled=' . ( $on ? 1 : 0 ) . ' wire=' . $fmt . ' model=' . $model;
   return $self->_langertha_carp( $message, $once ) if $self->can('_langertha_carp');
   carp $message;
@@ -177,7 +200,7 @@ Langertha::Role::ReasoningEffort - Role for an engine with a request-side reason
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head2 reasoning_effort
 
@@ -205,7 +228,7 @@ deliberately not modeled: it 400s on current Claude families.)
 
 =head2 thinking_enabled
 
-Optional explicit thinking on/off switch without an effort level (karr k382),
+Optional explicit thinking on/off switch without an effort level,
 for servers whose chat template takes a boolean (C<enable_thinking> on
 llama.cpp, SGLang and other C<chat_template_kwargs> endpoints). Tri-state: unset
 (the default, nothing sent), C<0> or C<1>.
@@ -213,24 +236,35 @@ llama.cpp, SGLang and other C<chat_template_kwargs> endpoints). Tri-state: unset
 C<0> means the same as C<< reasoning_effort =E<gt> 'none' >> on every wire, and
 so it cannot disable thinking where effort C<none> cannot: Gemini 3/4 raise it
 to their floor level, OpenAI and Responses models without C<none> (gpt-6,
-legacy gpt-5) drop it, GPT-OSS on Ollama raises it to C<low>. On a Gemini 2.5
-model (thinking budget, no effort) it is dropped with a carp, once per engine;
-a L</thinking_budget> there still goes out.
+legacy gpt-5) drop it, GPT-OSS on Ollama raises it to C<low>. On Gemini 2.5
+Flash and Flash-Lite (thinking budget, no effort) it is sent as
+C<thinkingBudget =E<gt> 0>; Gemini 2.5 Pro and every other 2.5 id (e.g.
+computer-use) are not documented to switch thinking off, so there it is
+dropped with a carp, once per engine. The Gemini 2.5 TTS and image models
+take no thinking configuration at all (C<supports('thinking_budget')> is false),
+so nothing is sent for them.
 
 C<1> without a L</reasoning_effort> is sent only on the C<chat_template_kwargs>
 wire (C<enable_thinking =E<gt> true>), on the thinking-toggle endpoints
-(MiniMax, Kimi: the model's on-type), on DeepSeek V3.x (C<thinking> enabled)
+(MiniMax, Kimi: the model's on-type), on DeepSeek (C<thinking> enabled)
 and on native Ollama (C<think =E<gt> true>, not GPT-OSS); on every other wire
 nothing is sent and the engine carps once.
 
-It is the same concern as L</reasoning_effort>. Within one layer the two must
-agree -- C<< thinking_enabled =E<gt> 0 >> with an effort other than C<none>, or
-C<< thinking_enabled =E<gt> 1 >> with C<none>, croaks: for the engine
-attributes at construction, for the per-request controls when the request is
-built (L<Langertha::Reasoning/assert_switch_agrees>). Across layers a per-request control (chat_f)
-carrying either C<reasoning_effort> or C<thinking_enabled> replaces B<both>
-engine attributes, so C<< reasoning_effort =E<gt> 'high' >> on the engine plus a
-per-request C<< thinking_enabled =E<gt> 0 >> turns thinking off without a croak.
+It is the same concern as L</reasoning_effort> and L</thinking_budget>. Within
+one layer they must agree -- C<< thinking_enabled =E<gt> 0 >> with an effort
+other than C<none> or a budget other than C<0>, or
+C<< thinking_enabled =E<gt> 1 >> with C<none> or a budget of C<0>, croaks: for
+the engine attributes at construction, for the per-request controls when the
+request is built (L<Langertha::Reasoning/assert_switch_agrees>). Across layers
+a per-request control (chat_f) carrying either C<reasoning_effort> or
+C<thinking_enabled> replaces B<both> engine attributes, so
+C<< reasoning_effort =E<gt> 'high' >> on the engine plus a per-request
+C<< thinking_enabled =E<gt> 0 >> turns thinking off without a croak. A
+per-request C<thinking_enabled> also replaces an engine L</thinking_budget>
+that contradicts it (engine budget C<512> plus a per-request off switch is
+C<thinkingBudget =E<gt> 0> on Gemini 2.5 Flash; an agreeing budget stays), and
+a per-request C<thinking_budget> replaces an engine C<thinking_enabled> that
+contradicts it.
 
 =head2 thinking_display
 

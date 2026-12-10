@@ -1,6 +1,6 @@
 package Langertha::Plugin;
 # ABSTRACT: Base class for plugins
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Future::AsyncAwait;
 
@@ -48,17 +48,22 @@ async sub plugin_before_llm_call {
 }
 
 async sub plugin_after_llm_response {
-  my ( $self, $data, $iteration ) = @_;
+  my ( $self, $data, $iteration, $call ) = @_;
   return $data;
 }
 
+async sub plugin_llm_call_failed {
+  my ( $self, $error, $iteration, $call ) = @_;
+  return;
+}
+
 async sub plugin_before_tool_call {
-  my ( $self, $name, $input ) = @_;
+  my ( $self, $name, $input, $call ) = @_;
   return ($name, $input);
 }
 
 async sub plugin_after_tool_call {
-  my ( $self, $name, $input, $result ) = @_;
+  my ( $self, $name, $input, $result, $call ) = @_;
   return $result;
 }
 
@@ -92,7 +97,7 @@ Langertha::Plugin - Base class for plugins
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -138,8 +143,11 @@ Plugins are registered via the C<plugins> attribute on the host:
     );
 
 Short names are resolved first to C<Langertha::Plugin::$name>, then to
-C<LangerthaX::Plugin::$name>. Fully qualified names (containing C<::>)
-are used as-is.
+C<LangerthaX::Plugin::$name>. A name containing C<::> is tried as given
+first, then with both prefixes; a package of that name that is already loaded
+is used last. A plugin whose file exists but fails to load makes the host die
+with Perl's own load error instead of falling through to the next candidate.
+See L<Langertha::Role::PluginHost/plugins>.
 
 =head1 HOOK METHODS
 
@@ -161,18 +169,53 @@ Transform the assembled conversation (mission + history + messages).
 
 Transform the conversation before each LLM request.
 
-=item B<plugin_after_llm_response>($data, $iteration) -> $data
+=item B<plugin_after_llm_response>($data, $iteration, $call?) -> $data
 
-Inspect or transform the parsed LLM response.
+Inspect or transform the parsed LLM response. C<$call> is a HashRef about the
+call, passed by L<Langertha::Chat> (see L<Langertha::Chat/PLUGIN HOOKS>): its
+C<stream> is true when the answer was streamed. A streamed answer reaches this
+hook once the stream has ended, as one L<Langertha::Response> built from the
+chunks (text, thinking, tool calls, model, finish reason, usage when the
+provider sent one, and timing, with C<ttft_seconds> when the host measured
+it); its chunks have already gone to the caller's callback, so a change made
+here only reaches the text the streaming method returns. A host that passes
+no C<$call> (such as L<Langertha::Raider>) means a call that was not
+streamed.
 
-=item B<plugin_before_tool_call>($name, $input) -> ($name, $input) or ()
+=item B<plugin_llm_call_failed>($error, $iteration, $call?)
+
+Observe an LLM call that failed after C<plugin_before_llm_call> and before
+this plugin's own C<plugin_after_llm_response> finished for it: that hook is
+then not called, or did not finish. Each plugin hears of a call once, from
+one of the two hooks: a plugin whose C<plugin_after_llm_response> already
+finished is not called here, even when a later plugin's after-hook then dies
+and fails the call for the caller. C<$error> is the exception, as the caller
+will get it: usually an error message, which can quote the provider's answer
+and with it parts of the prompt. C<$call> is the HashRef described above; its
+C<http_response> is the L<HTTP::Response> when the server answered. The
+return value is ignored (a Future is waited for, a cancelled one counts as
+finished), and the error reaches the caller unchanged after the plugins have
+run this hook: a plugin that dies here is warned about, never replaces the
+error. The default does nothing. Fired by L<Langertha::Chat> (see
+L<Langertha::Chat/FAILED CALLS>).
+
+=item B<plugin_before_tool_call>($name, $input, $call?) -> ($name, $input) or ()
 
 Inspect or transform before each tool execution. Return an empty list
-to skip the tool call.
+to skip the tool call. C<$call> is a HashRef about the tool call, passed by
+L<Langertha::Chat>: its C<id> is the tool call id the model sent (an empty
+string when the provider sends none). Every plugin gets the same HashRef,
+whatever the plugins before it returned; it is not part of the return value.
+A host that passes no C<$call> (such as L<Langertha::Raider>) calls the hook
+with two arguments.
 
-=item B<plugin_after_tool_call>($name, $input, $result) -> $result
+=item B<plugin_after_tool_call>($name, $input, $result, $call?) -> $result
 
-Transform the tool result after execution.
+Transform the tool result after execution. C<$call> is the same HashRef
+C<plugin_before_tool_call> got for this tool call, so a plugin can pair the
+two hooks by it even when a later plugin renamed the call or skipped another
+one with the same name and arguments. A skipped call never reaches this
+hook.
 
 =item B<plugin_after_raid>($result) -> $result
 

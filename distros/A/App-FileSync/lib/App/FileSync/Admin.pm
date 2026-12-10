@@ -29,7 +29,7 @@ use App::FileSync::Store;
 use App::FileSync::Trash;
 use App::FileSync::Verify;
 
-use version; our $VERSION = version->declare('0.003.1');
+use version; our $VERSION = version->declare('0.004.1');
 
 # The per-repo metadata directories a new repo starts with.
 Readonly my @META_DIRS => qw(clients trash journal locks);
@@ -178,7 +178,8 @@ empty index.
 Args: C<name> (a repo id), optional C<trash_days>, C<max_deletes>,
 C<max_delete_percent> (non-negative integers; C<max_delete_percent> is at
 most 100) and C<ignore> (patterns; the
-default ignore list when absent or empty).  A C<trash_days> of 0 keeps the
+default ignore list when absent or empty.  The reserved names in
+C<@App::FileSync::Config::RESERVED_IGNORE> are ignored whatever the list says).  A C<trash_days> of 0 keeps the
 server's trash forever.  A C<max_deletes> or C<max_delete_percent> of 0
 switches that deletion limit off; the other still applies, and setting both
 to 0 lets a sync delete any number of files without C<--force>.  Both limits
@@ -777,7 +778,7 @@ sub verify {
 	my $report = App::FileSync::Verify::verify(
 		root    => $store->master_dir(),
 		entries => $store->load_index(),
-		ignore  => App::FileSync::Ignore->new(patterns => $store->config->{ignore}),
+		ignore  => App::FileSync::Ignore->new(patterns => App::FileSync::Config::with_reserved_ignore($store->config->{ignore})),
 		deep    => $args->{deep},
 		sample  => $args->{sample},
 	);

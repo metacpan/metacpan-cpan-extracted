@@ -1,0 +1,20 @@
+Revision history for Dist-Zilla-PluginBundle-PerlFoundry
+
+1.0002    2026-12-09 12:09:22-05:00 America/New_York
+ [REVISION]
+ - Found a stray Codeberg reference
+ - Don't create repos on mint
+
+ [STATISTICS]
+ - code churn: 3 files changed, 3 insertions(+), 20 deletions(-)
+
+1.0001 2026-12-09T11:52:19-05:00 America/New_York
+ [REVISION]
+ - Remove author pledge, fix a template
+
+ [STATISTICS]
+ - code churn: 4 files changed, 4 insertions(+), 11 deletions(-)
+
+1.0000 2026-12-09T11:41:41-05:00 America/New_York
+ [MAJOR]
+ - First version.

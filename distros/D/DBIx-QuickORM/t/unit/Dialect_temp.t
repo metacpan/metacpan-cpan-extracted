@@ -67,10 +67,10 @@ subtest identity => sub {
     is([$D{SQLite}->create_table_sql('t', $spec, temp => 1)],     [q{CREATE TEMPORARY TABLE "t" ("id" integer PRIMARY KEY)}],                                          "SQLite: the rowid alias, keyed on its column");
     is(
         [$D{DuckDB}->create_table_sql('t', $spec, temp => 1)],
-        [q{CREATE TEMPORARY SEQUENCE "t_id_seq"}, q{CREATE TEMPORARY TABLE "t" ("id" integer DEFAULT nextval('t_id_seq'), PRIMARY KEY ("id"))}],
+        [q{CREATE TEMPORARY SEQUENCE "t_id_seq_0dccdc9e"}, q{CREATE TEMPORARY TABLE "t" ("id" integer DEFAULT nextval('t_id_seq_0dccdc9e'), PRIMARY KEY ("id"))}],
         "DuckDB: a temporary sequence"
     );
-    is([$D{DuckDB}->drop_sql('t', 'table', $spec, temp => 1)], [q{DROP TABLE "t"}, q{DROP SEQUENCE "t_id_seq"}], "which is dropped after the table");
+    is([$D{DuckDB}->drop_sql('t', 'table', $spec, temp => 1)], [q{DROP TABLE "t"}, q{DROP SEQUENCE "t_id_seq_0dccdc9e"}], "which is dropped after the table");
 
     like(dies { $D{SQLite}->create_table_sql('t', {columns => [{name => 'id', db_type => 'bigint', identity => 1}], pk => ['id']}, temp => 1) }, qr/must be its only primary key column, declared 'integer'/, "SQLite croaks for any other identity");
     like(dies { DBIx::QuickORM::Dialect::PostgreSQL->new(server_version => 90600)->identity_sql('t', {}) },                                      qr/Identity columns need PostgreSQL 10/,                     "and PostgreSQL before 10");

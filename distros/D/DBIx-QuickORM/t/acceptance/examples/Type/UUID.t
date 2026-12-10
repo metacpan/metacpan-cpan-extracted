@@ -35,6 +35,43 @@ do_for_pg {
         is($ann->field('name'), 'Ann', "a UUID string finds the row");
     }
 
+    # text_form: a subclass that stores upper case, or a format hint
+    {
+        my %credentials = (dsn => $db->connect_string, user => $db->username, pass => $db->password);
+
+        my $upper = do {
+
+            package My::Type::UpperUUID;
+            use parent 'DBIx::QuickORM::Type::UUID';
+            sub text_form { uc $_[1] }
+
+            package main;
+
+            my $orm = DBIx::QuickORM->new(
+                credentials => \%credentials,
+                types       => {users => {uuid => '+My::Type::UpperUUID'}},
+            );
+        };
+
+        my $hinted = do {
+            my $orm = DBIx::QuickORM->new(
+                credentials => \%credentials,
+                types       => {
+                    users => {
+                        uuid => {
+                            class  => 'UUID',
+                            format => sub { uc $_[0] },
+                        },
+                    },
+                },
+            );
+        };
+
+        is($upper->db_map->field(users => 'uuid')->{orm_type},             'My::Type::UpperUUID', "the subclass types the field");
+        is($upper->connection->deflate(users => {uuid => $uuid})->{uuid},  uc $uuid,              "and writes upper case");
+        is($hinted->connection->deflate(users => {uuid => $uuid})->{uuid}, uc $uuid,              "and so does the format hint");
+    }
+
     # db_type_for
     {
         my $db_type = DBIx::QuickORM::Type::UUID->db_type_for($orm->connection->dialect);    # 'uuid'
@@ -103,11 +140,11 @@ do_for_pg {
     my $type = 'DBIx::QuickORM::Type::UUID';
     my $uuid = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
 
-    my $bytes = $type->deflate($uuid, {affinity => 'binary'});                                    # 16 bytes
-    my $text  = $type->deflate($uuid, {affinity => 'string'});                                    # $uuid as given
+    my $bytes = $type->deflate($uuid,    {affinity => 'binary'});                                 # 16 bytes
+    my $text  = $type->deflate(uc $uuid, {affinity => 'string'});                                 # $uuid, in lower case
 
     is(length($bytes), 16,    "a binary field gets the 16 bytes");
-    is($text,          $uuid, "a text field gets the string");
+    is($text,          $uuid, "a text field gets the string in lower case");
 }
 
 # generate_key_value
@@ -127,6 +164,25 @@ do_for_pg {
     my $from_bytes = $type->canonical_key_value($type->deflate($uuid, {affinity => 'binary'}));
 
     is([$from_text, $from_upper, $from_bytes], [$uuid, $uuid, $uuid], "every form of one UUID gives one key");
+}
+
+# text_form
+{
+    my $text = DBIx::QuickORM::Type::UUID->text_form('0190A6E8-1D2C-7C3B-9F00-123456789ABC');
+    # '0190a6e8-1d2c-7c3b-9f00-123456789abc'
+    is($text, '0190a6e8-1d2c-7c3b-9f00-123456789abc', "text_form() lowers the case");
+}
+
+# validate_raw
+{
+    my $type = 'DBIx::QuickORM::Type::UUID';
+    my $uuid = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
+
+    my $yes = $type->validate_raw($uuid,    field => {affinity => 'string'});    # 1
+    my $no  = $type->validate_raw(uc $uuid, field => {affinity => 'string'});    # 0, not lower case
+    my $bin = $type->validate_raw($uuid,    field => {affinity => 'binary'});    # 0, not 16 bytes
+
+    is([$yes, $no, $bin], [1, 0, 0], "validate_raw");
 }
 
 done_testing;

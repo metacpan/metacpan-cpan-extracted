@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::DocSchema;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 1;
 
@@ -221,9 +221,10 @@ The C<uuid> type needs MariaDB 10.7 or later. Older servers get C<binary(16)>, a
 
     CREATE TYPE "post_status" AS ENUM ('draft', 'published');
 
-    CREATE SEQUENCE "users_id_seq";
+    CREATE SEQUENCE "users_id_seq_7661134f";
+
     CREATE TABLE "users" (
-        "id"         integer         DEFAULT nextval('users_id_seq'),
+        "id"         integer         DEFAULT nextval('users_id_seq_7661134f'),
 
         "uuid"       uuid                                                     UNIQUE,
         "name"       text                                         NOT NULL,
@@ -234,9 +235,10 @@ The C<uuid> type needs MariaDB 10.7 or later. Older servers get C<binary(16)>, a
         PRIMARY KEY ("id")
     );
 
-    CREATE SEQUENCE "posts_id_seq";
+    CREATE SEQUENCE "posts_id_seq_1736864e";
+
     CREATE TABLE "posts" (
-        "id"         integer          DEFAULT nextval('posts_id_seq'),
+        "id"         integer          DEFAULT nextval('posts_id_seq_1736864e'),
 
         "user_id"    integer                             NOT NULL,
         "title"      text                                NOT NULL,

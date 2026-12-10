@@ -2,6 +2,7 @@ use alienfile;
 use File::Spec;
 
 my @inc_dirs = (
+  '/opt/homebrew/include',
   '/usr/include',
   '/usr/local/include',
   '/usr/include/x86_64-linux-gnu',
@@ -9,8 +10,11 @@ my @inc_dirs = (
   '/usr/include/edgetpu',
 );
 my @lib_dirs = (
+  '/opt/homebrew/lib',
+  '/opt/homebrew/lib/litert',
   '/usr/lib',
   '/usr/local/lib',
+  '/usr/local/lib/litert',
   '/usr/lib/x86_64-linux-gnu',
   '/usr/lib/aarch64-linux-gnu',
   '/usr/local/cuda/lib64',
@@ -27,10 +31,99 @@ probe sub {
 sys {
   gather sub {
     my ($build) = @_;
-    my $inc = join(' ', map { "-I$_" } grep { -d $_ } @inc_dirs);
-    my $lib = join(' ', map { "-L$_" } grep { -d $_ } @lib_dirs) . ' -lLiteRtRuntimeCApi';
+    my @exist_inc = grep { -d $_ } @inc_dirs;
+    my @exist_lib = grep { -d $_ } @lib_dirs;
+    my $inc = join(' ', map { "-I$_" } @exist_inc);
+    my $lflag = '-lLiteRtRuntimeCApi';
+    my $rpath = '';
+    for my $d (@exist_lib) {
+      if (-f File::Spec->catfile($d, 'libtensorflow-lite.so')
+          || -f File::Spec->catfile($d, 'libtensorflow-lite.dylib')
+          || -f File::Spec->catfile($d, 'libtensorflow-lite.a')) {
+        $lflag = '-ltensorflow-lite';
+        $rpath = " -Wl,-rpath,$d" if $d =~ /litert|homebrew/;
+        last;
+      }
+      if (-f File::Spec->catfile($d, 'libLiteRtRuntimeCApi.so')
+          || -f File::Spec->catfile($d, 'libLiteRtRuntimeCApi.dylib')) {
+        $lflag = '-lLiteRtRuntimeCApi';
+        last;
+      }
+    }
+    my $lib = join(' ', map { "-L$_" } @exist_lib) . $rpath . " $lflag";
     $build->runtime_prop->{cflags}  = $inc;
     $build->runtime_prop->{libs}    = $lib;
     $build->runtime_prop->{version} = 'system';
+  };
+};
+
+share {
+  requires 'Alien::cmake3' => '0.02';
+
+  start_url 'https://github.com/tensorflow/tensorflow/archive/refs/tags/v2.18.0.tar.gz';
+  plugin Download => ();
+  plugin Extract  => 'tar.gz';
+  plugin 'Build::CMake' => ();
+
+  my $enable_gpu = (-f '/usr/include/vulkan/vulkan.h' && -f '/usr/include/CL/cl.h') ? 'ON' : 'OFF';
+
+  build [
+    [
+      '%{cmake}',
+      @{ meta->prop->{plugin_build_cmake}->{args} },
+      '-DCMAKE_BUILD_TYPE=Release',
+      '-DTFLITE_ENABLE_INSTALL=OFF',
+      "-DTFLITE_ENABLE_GPU=$enable_gpu",
+      '-DTFLITE_ENABLE_XNNPACK=OFF',
+      '-DTFLITE_ENABLE_RUY=OFF',
+      '-DBUILD_SHARED_LIBS=ON',
+      '-S', '%{.install.extract}/tensorflow/lite',
+      '-B', '_build',
+    ],
+    [ '%{cmake}', '--build', '_build', '--target', 'tensorflow-lite', '--parallel' ],
+    sub {
+      my ($build) = @_;
+      require File::Path;
+      require File::Find;
+      require File::Copy;
+      my $stage = $build->install_prop->{stage};
+      my $lib_dir = File::Spec->catdir($stage, 'lib');
+      my $inc_dir = File::Spec->catdir($stage, 'include');
+      File::Path::make_path($lib_dir, $inc_dir);
+      File::Find::find(sub {
+        return unless -f $_ && /\.so(?:\.|$)/;
+        File::Copy::copy($File::Find::name, File::Spec->catfile($lib_dir, $_));
+      }, '_build');
+      my $extract = $build->install_prop->{extract};
+      for my $sub (qw(tensorflow/lite tensorflow/compiler/mlir/lite)) {
+        my $src_root = File::Spec->catdir($extract, $sub);
+        next unless -d $src_root;
+        File::Find::find(sub {
+          return unless -f $_ && /\.h\z/;
+          my $rel = File::Spec->abs2rel($File::Find::name, $extract);
+          my $dst = File::Spec->catfile($inc_dir, $rel);
+          File::Path::make_path((File::Spec->splitpath($dst))[1]);
+          File::Copy::copy($File::Find::name, $dst);
+        }, $src_root);
+      }
+      my $fb_inc = File::Spec->catdir('_build', 'flatbuffers', 'include', 'flatbuffers');
+      if (-d $fb_inc) {
+        File::Find::find(sub {
+          return unless -f $_ && /\.h\z/;
+          my $rel = File::Spec->abs2rel($File::Find::name, File::Spec->catdir('_build', 'flatbuffers', 'include'));
+          my $dst = File::Spec->catfile($inc_dir, $rel);
+          File::Path::make_path((File::Spec->splitpath($dst))[1]);
+          File::Copy::copy($File::Find::name, $dst);
+        }, $fb_inc);
+      }
+    },
+  ];
+
+  gather sub {
+    my ($build) = @_;
+    my $prefix = $build->runtime_prop->{prefix};
+    $build->runtime_prop->{cflags}  = "-I$prefix/include";
+    $build->runtime_prop->{libs}    = "-L$prefix/lib -Wl,-rpath,$prefix/lib -ltensorflow-lite";
+    $build->runtime_prop->{version} = '2.18.0';
   };
 };

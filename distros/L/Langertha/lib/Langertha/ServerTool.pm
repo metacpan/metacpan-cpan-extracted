@@ -1,6 +1,6 @@
 package Langertha::ServerTool;
 # ABSTRACT: Provider-native server-side tool definition, pinned to one wire format
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Carp qw( croak );
 use Scalar::Util qw( blessed );
@@ -144,7 +144,7 @@ Langertha::ServerTool - Provider-native server-side tool definition, pinned to o
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

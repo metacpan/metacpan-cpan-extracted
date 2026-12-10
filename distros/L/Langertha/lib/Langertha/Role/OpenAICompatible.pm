@@ -1,6 +1,6 @@
 package Langertha::Role::OpenAICompatible;
 # ABSTRACT: Role for OpenAI-compatible API format
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
 use File::ShareDir::ProjectDistDir qw( :all );
 use Carp qw( croak carp );
@@ -30,11 +30,13 @@ sub openapi_file { yaml => dist_file('Langertha','openai.yaml') };
 
 sub default_embedding_model { 'text-embedding-3-large' }
 # gpt-image-1 is removed by OpenAI on 2026-10-23 (gpt-image-1-mini, -1.5 and
-# chatgpt-image-latest on 2026-12-01); gpt-image-2 is the default (k308, k313).
+# chatgpt-image-latest on 2026-12-01); gpt-image-2 is deprecated since
+# 2026-11-10 and shut down on 2027-02-10, so gpt-image-2.6-flare, its
+# replacement at the same image-output price, is the default (k308, k313, k398).
 # whisper-1 is the transcription alias OpenAI-compatible servers accept;
 # Engine::OpenAI overrides it with the OpenAI-only gpt-transcribe (k313).
 sub default_transcription_model { 'whisper-1' }
-sub default_image_model { 'gpt-image-2' }
+sub default_image_model { 'gpt-image-2.6-flare' }
 
 # Dynamic model listing
 
@@ -807,7 +809,7 @@ Langertha::Role::OpenAICompatible - Role for OpenAI-compatible API format
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -1173,7 +1175,7 @@ keeps them out of the next stream that shares the same state.
     my $request = $engine->image_request($prompt, %extra);
 
 Generates an OpenAI-format image generation request for the given
-C<$prompt>. Uses C<image_model> (default: C<gpt-image-2>). Accepts
+C<$prompt>. Uses C<image_model> (default: C<gpt-image-2.6-flare>). Accepts
 optional C<model>, C<size>, C<quality> and C<n> via C<%extra>, passed
 through as given. Returns an HTTP request object.
 

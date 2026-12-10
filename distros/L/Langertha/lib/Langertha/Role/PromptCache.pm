@@ -1,6 +1,6 @@
 package Langertha::Role::PromptCache;
 # ABSTRACT: Role for an engine with a request-side prompt-caching control
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
 use Langertha::PromptCache;
 
@@ -86,7 +86,7 @@ Langertha::Role::PromptCache - Role for an engine with a request-side prompt-cac
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head2 prompt_cache
 

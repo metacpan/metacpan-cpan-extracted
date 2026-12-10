@@ -19,6 +19,8 @@ subtest "base from PSGI" => sub {
 
     isa_ok $sig->message, 'Plack::Request';
 
+    ok $sig->has_signature, 'has_signature';
+
     ok my $base = $sig->_generate_signature_base( { label => 'sig1' } ), '_generate_signature_base';
 
     is $base, "\"\@authority\": www.example.net

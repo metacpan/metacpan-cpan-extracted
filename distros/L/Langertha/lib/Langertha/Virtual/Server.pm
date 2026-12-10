@@ -1,6 +1,6 @@
 package Langertha::Virtual::Server;
 # ABSTRACT: HTTP endpoint in front of a Langertha::Engine::Virtual
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Carp qw( croak );
 use Encode ();
@@ -328,7 +328,7 @@ Langertha::Virtual::Server - HTTP endpoint in front of a Langertha::Engine::Virt
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

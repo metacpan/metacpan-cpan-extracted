@@ -111,6 +111,12 @@ do_for_all_dbs {
         like(dies { $row->field('bogus') }, qr/^The aggregate row has no field 'bogus'/, "field croaks for a missing column");
         is($by_customer->fields({customer_id => 'customer_id', total => [sum => 'amount']})->first->field('total'), 129, "A summed column reads directly");
 
+        my $grouped = $by_customer->fields({customer_id => 'customer_id', n => [count => 'id']});
+        isa_ok($grouped->one, ['DBIx::QuickORM::AggregateRow'], "one gives aggregate rows too");
+        is($grouped->one->row_data,                             $grouped->first->row_data,         "the same row first gives");
+        is($grouped->row_class(undef)->one,                     $grouped->row_class(undef)->first, "and as data with row_class undef");
+        is($grouped->where({customer_id => 3})->only->row_data, {customer_id => 3, n => 1},        "only works on a grouped handle");
+
         my $h = $row->follow_fk('customers');
         is($h->state,               'single', "A plain field keeps its foreign key; to a primary key it is single");
         is($h->only->field('name'), 'ann',    "and follows it");

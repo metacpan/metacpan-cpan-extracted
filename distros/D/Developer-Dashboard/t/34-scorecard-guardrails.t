@@ -38,8 +38,10 @@ like( $license, qr/THE SOFTWARE IS PROVIDED "AS IS"/,
 my $security = _slurp( File::Spec->catfile( $ROOT, 'SECURITY.pod' ) );
 like( $security, qr/Reporting A Vulnerability/i,
     'SECURITY.pod documents vulnerability reporting' );
-like( $security, qr/security@/i,
-    'SECURITY.pod includes a private reporting contact' );
+like( $security, qr/security\@daveloper-dashboard\.com/,
+    'SECURITY.pod names the security contact security@daveloper-dashboard.com' );
+unlike( $security, qr/manif3station\.local/,
+    'SECURITY.pod does not carry the retired .local contact address' );
 
 for my $retired (qw(
   coverage.yml dockerhub-image.yml platform-compatibility.yml release-github.yml

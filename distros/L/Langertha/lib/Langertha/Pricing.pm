@@ -1,6 +1,6 @@
 package Langertha::Pricing;
 # ABSTRACT: Model-to-price catalog producing Langertha::Cost from Langertha::Usage
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Langertha::Cost;
 
@@ -72,7 +72,7 @@ Langertha::Pricing - Model-to-price catalog producing Langertha::Cost from Lange
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

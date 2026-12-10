@@ -3,7 +3,7 @@ package Developer::Dashboard::Web::DancerApp;
 use strict;
 use warnings;
 
-our $VERSION = '6.43';
+our $VERSION = '6.50';
 
 use Dancer2 appname => 'DeveloperDashboard';
 use Dancer2::Core::Hook ();
@@ -222,6 +222,63 @@ sub _response_header_overrides {
     return \%overrides;
 }
 
+# _csp_with_connect_src($policy, $backend)
+# Widens the default Content Security Policy with the connect-src
+# the WebSocket endpoint needs (item 84's browser-cell defect):
+# the shipped policy had no connect-src, so default-src 'self'
+# governed and a real browser refused the page's socket to the
+# endpoint, a different origin by port. The added directive is
+# exactly 'self' plus the ws and wss forms of the endpoint built
+# from this request's host and the configured websocket_port -
+# no bare scheme token, no wildcard, and no other directive is
+# touched. A policy that already carries a connect-src, and a
+# request whose host cannot be named, keep the policy as it
+# stands. The widening is applied to the default header only:
+# a hook or backend CSP still wins whole, as the merge order in
+# _response_from_result has always ruled.
+# Input: policy string and the backend record.
+# Output: the policy string, widened where it applies.
+sub _csp_with_connect_src {
+    my ( $policy, $backend ) = @_;
+    return $policy if $policy =~ /(?:^|;)\s*connect-src(?:\s|;|\z)/;
+    my $env     = request->env;
+    my $headers = _request_headers($env);
+    my $host    = $headers->{host};
+    $host = scalar( $env->{SERVER_NAME} // '' ) if !defined $host || $host eq '';
+    $host = _endpoint_host($host);
+    return $policy if $host eq '';
+    # The host is embedded into the policy verbatim, so it must
+    # stay inside the hostname character class: a delimiter-
+    # bearing Host (a semicolon or an asterisk needs no space to
+    # survive) could otherwise inject a directive of its own
+    # into the served policy (Q's finding on PR 207, CWE-116).
+    # An out-of-class host draws the policy exactly as shipped,
+    # unwidened.
+    return $policy if $host !~ /\A[A-Za-z0-9.\-:\[\]]+\z/;
+    my $app      = $backend->{app};
+    my $settings = $app && $app->can('_web_settings') ? $app->_web_settings : {};
+    my $port     = $settings->{websocket_port} || 7531;
+    my $connect  = "connect-src 'self' ws://$host:$port wss://$host:$port";
+    my $widened  = $policy;
+    return $widened if $widened =~ s/\A(default-src[^;]*;)\s*/$1 $connect; /;
+    return "$connect; $widened";
+}
+
+# _endpoint_host($host)
+# The hostname part of a Host value for the endpoint's URL: a
+# trailing port is dropped, and a bracketed IPv6 literal keeps
+# its brackets.
+# Input: host string, possibly with a port.
+# Output: hostname string.
+sub _endpoint_host {
+    my ($host) = @_;
+    $host = '' if !defined $host;
+    $host =~ s/\s+//g;
+    return $1 if $host =~ /\A(\[[^\]]+\])(?::\d+)?\z/;
+    return $1 if $host =~ /\A([^:]+)(?::\d+)?\z/;
+    return $host;
+}
+
 # _response_from_result($result)
 # Applies one backend response onto the active Dancer2 response object.
 # Input: backend response array reference.
@@ -233,9 +290,14 @@ sub _response_from_result {
     my ( $code, $type, $body, $headers ) = @{$result};
     my $backend = _current_backend();
     my $default_headers = $backend->{default_headers} || {};
+    my %defaults = %{$default_headers};
+    if ( defined $defaults{'Content-Security-Policy'} ) {
+        $defaults{'Content-Security-Policy'} =
+          _csp_with_connect_src( $defaults{'Content-Security-Policy'}, $backend );
+    }
     my $hook_headers = _response_header_overrides($default_headers);
     my %merged_headers = (
-        %{$default_headers},
+        %defaults,
         %{$hook_headers},
         %{ $headers || {} },
     );
@@ -515,7 +577,7 @@ runtime directories created or removed in the meantime.
 
 =head1 METHODS
 
-=head2 build_psgi_app, _load_skill_dashboard_modules, _authorize_skill_dashboard_routes, _current_backend, _request_headers, _request_args, _response_header_overrides, _response_from_result, _with_request_scopes, _run_backend, _run_authorized
+=head2 build_psgi_app, _load_skill_dashboard_modules, _authorize_skill_dashboard_routes, _current_backend, _request_headers, _request_args, _response_header_overrides, _csp_with_connect_src, _endpoint_host, _response_from_result, _with_request_scopes, _run_backend, _run_authorized
 
 Build and serve the Dancer2 application around the dashboard route handlers.
 

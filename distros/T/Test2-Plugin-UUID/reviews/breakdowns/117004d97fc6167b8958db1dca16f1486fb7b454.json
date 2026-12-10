@@ -1,0 +1,72 @@
+[
+   {
+      "first_line" : "sub builtin {",
+      "lines" : [
+         [
+            13,
+            16
+         ]
+      ],
+      "name" : "builtin"
+   },
+   {
+      "first_line" : "sub check_builtin {",
+      "lines" : [
+         [
+            18,
+            59
+         ]
+      ],
+      "name" : "check_builtin"
+   },
+   {
+      "first_line" : "subtest builtin_urandom => sub {",
+      "lines" : [
+         [
+            61,
+            64
+         ]
+      ],
+      "name" : "builtin_urandom"
+   },
+   {
+      "first_line" : "subtest builtin_rand => sub {",
+      "lines" : [
+         [
+            66,
+            68
+         ]
+      ],
+      "name" : "builtin_rand"
+   },
+   {
+      "first_line" : "subtest default_without_uuid => sub {",
+      "lines" : [
+         [
+            70,
+            79
+         ]
+      ],
+      "name" : "default_without_uuid"
+   },
+   {
+      "first_line" : "subtest default_with_uuid => sub {",
+      "lines" : [
+         [
+            81,
+            89
+         ]
+      ],
+      "name" : "default_with_uuid"
+   },
+   {
+      "first_line" : "subtest plugin => sub {",
+      "lines" : [
+         [
+            91,
+            98
+         ]
+      ],
+      "name" : "plugin"
+   }
+]

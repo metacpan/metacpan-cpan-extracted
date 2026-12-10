@@ -10,7 +10,7 @@ use PDL::Types;
 use PDL::Slices;
 use XSLoader;
 
-our $VERSION = '0.014';
+our $VERSION = '0.015';
 
 XSLoader::load('PDL::IO::Arrow', $VERSION);
 
@@ -86,7 +86,21 @@ sub pdl2arrow_type {
 sub _read_format {
     my ($source, $format, %opts) = @_;
     croak 'Source file path is required' unless defined $source;
-    return _xs_read_pdls($source, $format, \%PDL_ENUM);
+    my $cols = _xs_read_pdls($source, $format, \%PDL_ENUM);
+    my $fmt_name = ($format == FORMAT_PARQUET) ? 'parquet' : 'arrow';
+    if (ref($cols) eq 'HASH') {
+        for my $col (keys %$cols) {
+            my $pdl = $cols->{$col};
+            if (ref($pdl) && eval { $pdl->isa('PDL') }) {
+                $pdl->sethdr({
+                    name   => $col,
+                    format => $fmt_name,
+                    meta   => { source => $source },
+                });
+            }
+        }
+    }
+    return $cols;
 }
 
 sub _write_format {

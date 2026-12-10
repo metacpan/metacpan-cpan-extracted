@@ -1,3 +1,66 @@
+6.50  2026-12-10
+
+  - Loopback command subscriptions no longer need a helper
+    login: on 127.0.0.1 a command subscription is accepted
+    with no session, and connections from anywhere else
+    still need the login.
+  - Repaired the GoRoutine engine's boolean registration,
+    which a clone could drop, breaking the build.
+  - Fixed the command-layer collector stop so a stop is
+    recorded for collectors without a running loop, the
+    failure CPAN Testers reported against 6.49.
+
+6.49  2026-12-10
+
+  - The macOS menu bar item now shows the collector state
+    counts as symbols: a face for the leading state, then
+    the non-zero counts as a green, red or orange circle
+    or the pause symbol. Menu entries follow the d2 ps1
+    rendering for each collector live, including templated
+    icons, and membership follows the configuration and
+    the collector lifecycle as they change.
+
+6.48  2026-12-10
+
+  - Fixed the status JSON encoding: boolean and blessed
+    values in a collector status payload no longer kill
+    the encode. Values are normalized at the status
+    boundary, an encoder failure is located, and the
+    encode is retried in the flipped process.
+
+6.47  2026-12-09
+
+  - Correct the security contact address in the shipped
+    security policy, so vulnerability reports reach the
+    maintainers.
+  - The browser library no longer swallows exceptions
+    thrown by page callbacks: a callback error is now
+    reported instead of vanishing silently.
+
+6.46  2026-12-09
+
+  - Add browser input to live command subscriptions: a page
+    subscribed to a running command can send it input.
+  - Add the macOS menu bar summary: one D2 item shows the
+    opted-in collectors, with counts by status and a click
+    list of each collector's state.
+  - WebSocket frames now travel in an envelope and are
+    routed on identity alone.
+
+6.45  2026-12-09
+
+  - Clean up.
+
+6.44  2026-12-09
+
+  - Add the WebSocket JavaScript bridge: the built-in
+    /js/websocket.js library lets pages subscribe,
+    unsubscribe and resubscribe to collector and command
+    streams, and the built-in d2.ws.status subscription
+    reports live stream state (PR #207).
+  - Command stream termination now takes the command's
+    process tree with it, not the command alone (PR #207).
+
 6.43  2026-12-09
 
   - Fix the distribution contents: only bin/d2 ships in the
@@ -3099,8 +3162,8 @@
 
 4.65  2026-09-21
 
-  - DD-941: t/15-release-metadata.t's retired-internal-wording gate
-    (unlike $doc, qr/\blegacy\b/i) correctly bans that retired wording,
+  - DD-941: t/15-release-metadata.t's wording gate
+    (unlike $doc, qr/\blegacy\b/i) correctly flags that wording,
     case-insensitively, in shipped docs/POD, but FIXED_BUGS.md's
     append-only DD-931 (4.37) and DD-933 (4.42) entries legitimately
     reference the real, current,
@@ -3111,8 +3174,8 @@
     Q-179). Widened the allow-list (a new _strip_legacy_namespace_mentions
     helper in t/15-release-metadata.t) to also strip the phrase
     "legacy-namespace" case-insensitively before the check runs, alongside
-    the existing identifier exemption, while a genuinely retired bare
-    mention of that same banned term anywhere else still fails the gate.
+    the existing identifier exemption, while a bare
+    mention of that same term anywhere else still fails the gate.
     No FIXED_BUGS.md entry was reworded.
 
 4.64  2026-09-21
@@ -3986,8 +4049,8 @@
     before tests and coverage, on 5 consecutive pushes.
   - DD-568: an early CI step failing silently skipped the test and coverage
     steps that followed it; those steps now run with if: always().
-  - DD-572: the pre-push security grep matched 'brewfile' against the
-    retired-system marker pattern 'ewf', making a required gate return
+  - DD-572: the pre-push security grep matched 'brewfile' against a
+    marker pattern, making a required gate return
     permanent noise.
   - DD-573: 13 operator-tool specs existed under dd-tg with nothing ever
     running them, so a broken spec could never fail loudly.

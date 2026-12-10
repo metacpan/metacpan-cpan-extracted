@@ -1,6 +1,6 @@
 package Langertha::Tool;
 # ABSTRACT: Immutable canonical tool definition with cross-provider format conversion
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Carp qw( croak carp );
 use JSON::MaybeXS;
@@ -546,7 +546,7 @@ Langertha::Tool - Immutable canonical tool definition with cross-provider format
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head2 classify
 
@@ -634,7 +634,7 @@ C<to($fmt)> (a server tool croaks off its own wire);
 extras such as C<function.strict> and C<cache_control> included;
 
 =item * a function-tool hash in another shape (MCP C<inputSchema>, canonical
-C<input_schema>, another dialect's shape) is converted through L</from_hash>,
+C<input_schema>, another dialect's shape) is converted through C<from_hash>,
 keeping C<strict> (OpenAI and Anthropic) and C<cache_control> (Anthropic);
 
 =item * anything else -- a provider built-in, a typed item Langertha does not

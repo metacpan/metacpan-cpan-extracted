@@ -89,7 +89,7 @@ sub _wait_for_file {
 }
 
 SKIP: {
-    skip 'system-menu runner is not implemented yet', 14 if !$runner_loaded;
+    skip 'system-menu runner is not implemented yet', 16 if !$runner_loaded;
 
     my $disabled_dir = tempdir( CLEANUP => 1 );
     my $disabled = Developer::Dashboard::SystemMenu::Runner->new(
@@ -105,11 +105,30 @@ SKIP: {
     ok( !_wait_for_file( File::Spec->catfile( $disabled_dir, 'entered.json' ), 1 ),
         'disabled setting spawns no worker process' );
 
-    my $enabled_dir = tempdir( CLEANUP => 1 );
-    my $enabled = Developer::Dashboard::SystemMenu::Runner->new(
+    # Item 86 re-pin: on macOS the top-level indicators array no
+    # longer governs the menu in either direction, so a top-level
+    # macos setting by itself projects nothing and starts no
+    # flat-list worker.
+    my $top_level_dir = tempdir( CLEANUP => 1 );
+    my $top_level = Developer::Dashboard::SystemMenu::Runner->new(
         config => { indicators => [
             { name => 'build', indicator => { macos => 1 } },
             { name => 'hidden', indicator => { macos => 0 } },
+        ] },
+        platform       => 'macos',
+        store          => Local::SystemMenuTestStore->new,
+        worker_command => _fake_worker_command($top_level_dir),
+    );
+
+    ok( !$top_level->start, 'a top-level macos setting by itself starts no menu worker under the macmenu route' );
+    ok( !_wait_for_file( File::Spec->catfile( $top_level_dir, 'entered.json' ), 1 ),
+        'a top-level macos setting spawns no worker process' );
+
+    my $enabled_dir = tempdir( CLEANUP => 1 );
+    my $enabled = Developer::Dashboard::SystemMenu::Runner->new(
+        config => { collectors => [
+            { name => 'build', indicator => { macmenu => JSON::XS::true, icon => '✅' } },
+            { name => 'hidden', indicator => { icon => '❌' } },
         ] },
         platform       => 'macos',
         store          => Local::SystemMenuTestStore->new,
@@ -117,16 +136,24 @@ SKIP: {
     );
 
     my $pid = $enabled->start;
-    ok( $pid && $pid =~ /\A[0-9]+\z/, 'enabled setting starts a controlled menu worker process' );
+    ok( $pid && $pid =~ /\A[0-9]+\z/, 'an opted-in collector starts a controlled menu worker process' );
 
     my $entered_file = File::Spec->catfile( $enabled_dir, 'entered.json' );
     ok( _wait_for_file( $entered_file, 10 ), 'worker enters the native menu run loop' );
     my $entered_json = do { local $/; open my $efh, '<', $entered_file or die "Unable to read entered file: $!"; <$efh> };
-    is 0 + utf8::is_utf8( decode_json($entered_json)->[0]{icon} ), 1,
+    is 0 + utf8::is_utf8( decode_json($entered_json)->[0]{menu}[0]{icon} ), 1,
       'worker menu input retains the icon UTF-8 flag';
     is_deeply(
-        decode_json($entered_json), [ { name => 'build', icon => '✅' } ],
-        'menu receives only enabled indicators and their latest stored icons',
+        decode_json($entered_json),
+        [
+            {
+                name   => 'D2',
+                counts => { good => 1, done => 0, collecting => 0, not_started => 0 },
+                title  => "\N{U+1F435} \N{U+1F7E2}1",
+                menu   => [ { name => 'build', icon => '✅', label => 'build', status => 'ok' } ],
+            }
+        ],
+        'menu worker receives the one D2 summary item for the opted-in collectors',
     );
 
     ok( $enabled->stop, 'stop requests clean menu shutdown and waits for the worker' );
@@ -135,8 +162,8 @@ SKIP: {
 
     my $service_dir = tempdir( CLEANUP => 1 );
     my $service_runner = Developer::Dashboard::SystemMenu::Runner->new(
-        config => { indicators => [
-            { name => 'build', indicator => { macos => 1 } },
+        config => { collectors => [
+            { name => 'build', indicator => { macmenu => JSON::XS::true, icon => '✅' } },
         ] },
         platform       => 'macos',
         store          => Local::SystemMenuTestStore->new,
@@ -152,8 +179,8 @@ SKIP: {
 
     my $failure_dir = tempdir( CLEANUP => 1 );
     my $failure_runner = Developer::Dashboard::SystemMenu::Runner->new(
-        config => { indicators => [
-            { name => 'build', indicator => { macos => 1 } },
+        config => { collectors => [
+            { name => 'build', indicator => { macmenu => JSON::XS::true, icon => '✅' } },
         ] },
         platform       => 'macos',
         store          => Local::SystemMenuTestStore->new,

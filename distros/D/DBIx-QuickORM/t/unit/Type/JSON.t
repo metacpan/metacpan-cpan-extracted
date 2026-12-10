@@ -71,4 +71,12 @@ subtest db_type_for => sub {
     is($T->db_type_for(DBIx::QuickORM::Dialect::PostgreSQL->new(server_version => 90300)), 'json',                                                                                          "PostgreSQL before 9.4 has no jsonb");
 };
 
+# Test origin: AI
+subtest validate_raw => sub {
+    ok($T->validate_raw('{"a":1}'), "JSON text fits");
+    ok($T->validate_raw('"x"'),     "a JSON string too");
+    ok(!$T->validate_raw('{a:1}'),  "Other text does not");
+    ok(!$T->validate_raw({a => 1}), "nor does a reference");
+};
+
 done_testing;

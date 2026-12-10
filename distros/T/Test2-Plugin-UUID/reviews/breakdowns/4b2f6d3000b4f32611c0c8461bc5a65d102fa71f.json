@@ -1,0 +1,173 @@
+[
+   {
+      "first_line" : "sub import {",
+      "lines" : [
+         [
+            17,
+            48
+         ]
+      ],
+      "name" : "import"
+   },
+   {
+      "first_line" : "sub clear_cache { %GEN_UUID_CACHE = () }",
+      "lines" : [
+         [
+            52,
+            52
+         ]
+      ],
+      "name" : "clear_cache"
+   },
+   {
+      "first_line" : "sub get_gen_uuid {",
+      "lines" : [
+         [
+            54,
+            75
+         ]
+      ],
+      "name" : "get_gen_uuid"
+   },
+   {
+      "first_line" : "sub _gen_uuid {",
+      "lines" : [
+         [
+            77,
+            96
+         ]
+      ],
+      "name" : "_gen_uuid"
+   },
+   {
+      "first_line" : "sub _gen_data_uuid_mt {",
+      "lines" : [
+         [
+            98,
+            116
+         ]
+      ],
+      "name" : "_gen_data_uuid_mt"
+   },
+   {
+      "first_line" : "sub _gen_uuid_tiny {",
+      "lines" : [
+         [
+            118,
+            134
+         ]
+      ],
+      "name" : "_gen_uuid_tiny"
+   },
+   {
+      "first_line" : "sub _gen_data_uuid {",
+      "lines" : [
+         [
+            136,
+            163
+         ]
+      ],
+      "name" : "_gen_data_uuid"
+   },
+   {
+      "doc_lines" : [
+         [
+            275,
+            282
+         ]
+      ],
+      "first_line" : "sub looks_like_uuid {",
+      "lines" : [
+         [
+            165,
+            169
+         ]
+      ],
+      "name" : "looks_like_uuid"
+   },
+   {
+      "doc_lines" : [
+         [
+            175,
+            182
+         ]
+      ],
+      "name" : "NAME"
+   },
+   {
+      "doc_lines" : [
+         [
+            183,
+            186
+         ]
+      ],
+      "name" : "DESCRIPTION"
+   },
+   {
+      "doc_lines" : [
+         [
+            187,
+            196
+         ]
+      ],
+      "name" : "SYNOPSIS"
+   },
+   {
+      "doc_lines" : [
+         [
+            197,
+            266
+         ]
+      ],
+      "name" : "UNDER THE HOOD"
+   },
+   {
+      "doc_lines" : [
+         [
+            267,
+            274
+         ],
+         [
+            283,
+            284
+         ]
+      ],
+      "name" : "EXPORTS"
+   },
+   {
+      "doc_lines" : [
+         [
+            285,
+            289
+         ]
+      ],
+      "name" : "SOURCE"
+   },
+   {
+      "doc_lines" : [
+         [
+            290,
+            297
+         ]
+      ],
+      "name" : "MAINTAINERS"
+   },
+   {
+      "doc_lines" : [
+         [
+            298,
+            305
+         ]
+      ],
+      "name" : "AUTHORS"
+   },
+   {
+      "doc_lines" : [
+         [
+            306,
+            315
+         ]
+      ],
+      "name" : "COPYRIGHT"
+   }
+]

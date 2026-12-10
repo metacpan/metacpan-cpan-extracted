@@ -124,9 +124,9 @@ method preview( $args, %opts ) {
 
     push( @ARGV, '--noconfig' ) unless $haveconfig;
 
-    if ( $preferences{enable_htmlviewer} ) {
+    if ( $preferences{preview} eq "html" ) {
 	$preview_file = fn_catfile( $tmpdir, "preview.html" );
-	push( @ARGV, '--generate', "HTML" );
+	push( @ARGV, '--generate', uc($preferences{html_viewer}) );
     }
     else {
 	$preview_file = fn_catfile( $tmpdir, "preview.pdf" );
@@ -227,13 +227,17 @@ method preview( $args, %opts ) {
     goto ERROR unless fs_test( e => $preview_file );
 
     $unsaved_preview = 1;
-    if ( $preferences{enable_htmlviewer} ) {
-	fs_copy( CP->findres( $_, class => "styles" ),
-		 fn_catfile( $tmpdir, $_ ) )
-	  for qw( chordpro.css chordpro_print.css );
+    if ( $preferences{preview} eq "html" ) {
+	if ( $preferences{html_viewer} eq "html" ) {
+	    fs_copy( CP->findres( $_, class => "styles" ),
+		     fn_catfile( $tmpdir, $_ ) )
+	      for qw( chordpro.css chordpro_print.css );
+	}
+	elsif ( $preferences{html_viewer} eq "html5" ) {
+	}
     }
 
-    if ( !$preferences{enable_pdfviewer}
+    if ( !$preferences{pdf_enable_viewer}
 	 && $panel->{webview}->isa('Wx::WebView') ) {
 
 	for ( $panel ) {
@@ -262,7 +266,7 @@ method preview( $args, %opts ) {
     else {
 	$self->log( 'S', "Output generated, starting previewer");
 
-	if ( my $cmd = $preferences{pdfviewer} ) {
+	if ( my $cmd = $preferences{pdf_viewer} ) {
 	    if ( $cmd =~ s/\%f/$preview_file/g ) {
 	    }
 	    elsif ( $cmd =~ /\%u/ ) {
@@ -277,7 +281,7 @@ method preview( $args, %opts ) {
 	else {
 	    my $wxTheMimeTypesManager = Wx::MimeTypesManager->new;
 	    my $ft = $wxTheMimeTypesManager->GetFileTypeFromExtension
-	      ( $preferences{enable_htmlviewer} ? "html" : "pdf");
+	      ( $preferences{preview} );
 	    if ( $ft && ( my $cmd = $ft->GetOpenCommand($preview_file) ) ) {
 		Wx::ExecuteCommand($cmd);
 	    }
@@ -319,22 +323,22 @@ sub OnWebViewError {
     my $url = $event->GetURL;
 
     my $errormap =
-      { wxWEBVIEW_NAV_ERR_CONNECTION()	    => 'wxWEB_NAV_ERR_CONNECTION',
-	wxWEBVIEW_NAV_ERR_CERTIFICATE()	    => 'wxWEB_NAV_ERR_CERTIFICATE',
-	wxWEBVIEW_NAV_ERR_AUTH()	    => 'wxWEB_NAV_ERR_AUTH',
-	wxWEBVIEW_NAV_ERR_SECURITY()	    => 'wxWEB_NAV_ERR_SECURITY',
-	wxWEBVIEW_NAV_ERR_NOT_FOUND()	    => 'wxWEB_NAV_ERR_NOT_FOUND',
-	wxWEBVIEW_NAV_ERR_REQUEST()	    => 'wxWEB_NAV_ERR_REQUEST',
-	wxWEBVIEW_NAV_ERR_USER_CANCELLED()  => 'wxWEB_NAV_ERR_USER_CANCELLED',
-	wxWEBVIEW_NAV_ERR_OTHER()	    => 'wxWEB_NAV_ERR_OTHER',
+      { Wx::wxWEBVIEW_NAV_ERR_CONNECTION()     => 'wxWEB_NAV_ERR_CONNECTION',
+	Wx::wxWEBVIEW_NAV_ERR_CERTIFICATE()    => 'wxWEB_NAV_ERR_CERTIFICATE',
+	Wx::wxWEBVIEW_NAV_ERR_AUTH()	       => 'wxWEB_NAV_ERR_AUTH',
+	Wx::wxWEBVIEW_NAV_ERR_SECURITY()       => 'wxWEB_NAV_ERR_SECURITY',
+	Wx::wxWEBVIEW_NAV_ERR_NOT_FOUND()      => 'wxWEB_NAV_ERR_NOT_FOUND',
+	Wx::wxWEBVIEW_NAV_ERR_REQUEST()	       => 'wxWEB_NAV_ERR_REQUEST',
+	Wx::wxWEBVIEW_NAV_ERR_USER_CANCELLED() => 'wxWEB_NAV_ERR_USER_CANCELLED',
+	Wx::wxWEBVIEW_NAV_ERR_OTHER()	       => 'wxWEB_NAV_ERR_OTHER',
       };
 
     my $errorid = $event->GetInt;
-    my $errname = exists( $errormap->{$errorid} ) ? $errormap->{$errorid} : '<UNKNOWN ID>';
+    my $errname = exists( $errormap->{$errorid} ) ? $errormap->{$errorid} : "<ID $errorid>";
 
     $self->log( 'E',
 		sprintf( 'Getting %s Webview reports the following error code and string : %s : %s',
-			 $url, $errname, $errorstring ) );
+		 	 $url, $errname, $errorstring ) );
 }
 
 sub _makeurl {
@@ -348,7 +352,8 @@ sub _makeurl {
 method save {
     return unless fs_test( s => $preview_file );
 
-    if ( $preferences{enable_htmlviewer} ) {
+    if ( $preferences{preview} eq "html"
+	 && $preferences{html_export_preview} eq "pdf" ) {
 	return $panel->{webview}->Print;
     }
 
@@ -357,14 +362,14 @@ method save {
 	$savefile = $state{currentfile} =~ s/\.\w+$//r;
     }
     if ( $state{mode} eq "sbexport" && $state{sbe_folder} ) {
-	$savefile = $state{sbe_folder} . ".pdf";
+	$savefile = $state{sbe_folder} . "." . $preferences{preview};
     }
 
     my $fd = Wx::FileDialog->new
       ( $panel,
 	_T("Choose output file"),
 	fn_dirname($savefile), fn_basename($savefile),
-	"*.pdf",
+	"*." . $preferences{preview},
 	0|wxFD_SAVE|wxFD_OVERWRITE_PROMPT );
     my $ret = $fd->ShowModal;
     my $fn = $fd->GetPath;

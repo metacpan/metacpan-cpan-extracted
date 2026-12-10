@@ -1,5 +1,11 @@
 Revision history for Perl extension Coro::Mysql
 
+2.2  Wed 09 Dec 2026 22:25:26 CET
+        - support MariaDB Connector/C 3.4.10, which removed the PVIO
+          blocking method and changed the PVIO ABI without changing the
+          library soname. Very bad style.
+        - detect this PVIO ABI mismatch at load time instead of crashing.
+
 2.1  Mon Mar  4 12:40:34 CET 2019
 	- first attempt at supporting DBD::MariaDB.
         - new Coro::Mysql::is_unblocked function.

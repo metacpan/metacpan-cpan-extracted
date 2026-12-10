@@ -10,7 +10,7 @@ use File::Spec;
 use Getopt::Long qw(GetOptions);
 use Pod::Usage;
 
-our $VERSION = '0.53';
+our $VERSION = '0.54';
 
 =head1 NAME
 
@@ -146,8 +146,7 @@ __DATA__
 #   for any CPAN module.  Just copy to .github/workflows/dashboard.yml to your repo
 name: Test Dashboard
 
-permissions:
-  contents: write # needed to push to gh-pages
+permissions: {}
 
 on:
   push:
@@ -167,6 +166,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    permissions:
+      contents: write # needed to push to gh-pages
     strategy:
       matrix:
         perl: ["5.40"]
@@ -178,7 +179,7 @@ jobs:
 
       # Install Perl via perlbrew
       - name: Setup Perl environment
-        uses: shogo82148/actions-setup-perl@8b574cdc2dffdae49f803204a4f2b716a2fa1db7 # v1.44.2
+        uses: shogo82148/actions-setup-perl@5ea674d4659deeadfc66a192e90a239404c012f2 # v1.44.6
         with:
           perl-version: ${{ matrix.perl }}
           # install cpanminus
@@ -252,7 +253,7 @@ jobs:
             perl Makefile.PL && make install
           else
             echo "Install ATG"
-            cpanm -iqn App::Test::Generator@0.52
+            cpanm -iqn App::Test::Generator@0.54
           fi
 
       - name: Generate dashboard
@@ -377,7 +378,7 @@ jobs:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
         with:
           fetch-depth: 0
-      - uses: shogo82148/actions-setup-perl@8b574cdc2dffdae49f803204a4f2b716a2fa1db7 # v1.44.2
+      - uses: shogo82148/actions-setup-perl@5ea674d4659deeadfc66a192e90a239404c012f2 # v1.44.6
 
       - run: cpanm --verbose --skip-satisfied --installdeps .
       - run: prove -l t/
@@ -406,7 +407,7 @@ jobs:
         run: |
           if [ "${{ github.repository }}" != "nigelhorne/App-Test-Generator" ]; then
             cpanm -iqn Data::Random::Structure Data::Random::String::Matches Data::Random::String Data::Random
-            cpanm -iqn App::Test::Generator@0.52
+            cpanm -iqn App::Test::Generator@0.54
           fi
 
       - name: Generate the mutants

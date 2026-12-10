@@ -196,7 +196,7 @@ do_for_pg {
         while (my $post = $h->next) {
             my $title = $post->field('title');
         }
-        my $first = $h->first;
+        my $first = $h->one;
         my $it    = $h->iter;                                    # an independent cursor over the same rows
 
         # a custom ResultSet method is a sub
@@ -216,6 +216,17 @@ do_for_pg {
         is($n,                                25,               "a sub narrows the handle it is given");
         is($titled->count,                    25,               "a plain string is SQL as written");
         is($short->count,                     9,                "sql() takes binds");
+    }
+
+    # Arrays and handles in where()
+    {
+        my @some = $orm->handle('posts')->where({id => [1, 2, 3]})->all;    # "id" IN ( ?, ?, ? )
+
+        my $alice = $orm->handle('users')->where({name => 'Alice'})->fields(['id']);
+        my @hers  = $orm->handle('posts')->where({user_id => $alice})->all;    # "user_id" IN ( SELECT "id" FROM "users" ... )
+
+        is([sort map { $_->field('id') } @some], [1, 2, 3], "an arrayref is IN");
+        is(scalar(@hers),                        26,        "a handle is a subquery");
     }
 
     # LITERAL SQL
@@ -292,7 +303,7 @@ do_for_pg {
             my $since  = DateTime->now->subtract(days => 7);
             my @recent = $orm->handle('users')->where({created => {'>' => $since}})->all;    # deflated to the column's format
 
-            my $newest = $orm->handle('users')->fields({newest => [max => 'created']})->first;
+            my $newest = $orm->handle('users')->fields({newest => [max => 'created']})->one;
             my $when   = $newest->field('newest')->datetime_ref;    # max() keeps the field's type
 
         ok(scalar(@recent), "a DateTime works in where()");

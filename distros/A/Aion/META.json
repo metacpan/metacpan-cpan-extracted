@@ -53,6 +53,7 @@
             "Aion::Env" : "0.1",
             "B" : "0",
             "Exporter" : "0",
+            "Guard" : "0",
             "List::Util" : "1.68",
             "Math::BigFloat" : "0",
             "Math::BigInt" : "1.999837",
@@ -89,7 +90,7 @@
    "provides" : {
       "Aion" : {
          "file" : "lib/Aion.pm",
-         "version" : "2.6"
+         "version" : "2.7"
       },
       "Aion::Meta::Feature" : {
          "file" : "lib/Aion/Meta/Feature.pm"
@@ -110,7 +111,8 @@
          "file" : "lib/Aion/Meta/Util.pm"
       },
       "Aion::Pleroma" : {
-         "file" : "lib/Aion/Pleroma.pm"
+         "file" : "lib/Aion/Pleroma.pm",
+         "version" : "2.7"
       },
       "Aion::Type" : {
          "file" : "lib/Aion/Type.pm"
@@ -140,7 +142,7 @@
          "web" : "https://github.com/darviarush/perl-aion"
       }
    },
-   "version" : "2.6",
+   "version" : "2.7",
    "x_authority" : "cpan:DART",
    "x_contributors" : [
       "Iaroslav O. Kosmina <darviarush@mail.ru>",

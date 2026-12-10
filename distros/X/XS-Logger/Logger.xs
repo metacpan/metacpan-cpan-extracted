@@ -12,14 +12,131 @@
 #include <unistd.h>
 #include "logger.h"
 
+/* perl < 5.18 leaves only the private flags set after get magic and in a copy of a magical value */
+#define XLOG_IOK(sv) ( SvIOK(sv) || ( SvGMAGICAL(sv) && SvIOKp(sv) ) )
+#define XLOG_POK(sv) ( SvPOK(sv) || ( SvGMAGICAL(sv) && SvPOKp(sv) ) )
+
+#ifndef mg_findext /* perl < 5.14 */
+static MAGIC *
+xlog_mg_findext(const SV *sv, int type, const MGVTBL *vtbl) {
+    MAGIC *mg;
+    if (SvTYPE(sv) >= SVt_PVMG)
+        for (mg = SvMAGIC(sv); mg; mg = mg->mg_moremagic)
+            if (mg->mg_type == type && mg->mg_virtual == vtbl) return mg;
+    return NULL;
+}
+#  define mg_findext(sv, type, vtbl) xlog_mg_findext(sv, type, vtbl)
+#endif
+
+#ifndef SVfARG /* perl 5.10.0 */
+#  define SVfARG(p) ((void *)(p))
+#endif
+
+#ifndef croak_sv /* perl < 5.14 */
+#  define croak_sv(sv) ( sv_setsv(ERRSV, sv), croak(NULL) )
+#endif
+
+/* close and free the logger held by the magic; a second call is a no-op */
+static void
+xlog_free_logger(MAGIC *mg) {
+    MyLogger *mylogger = (MyLogger *) mg->mg_ptr;
+
+    if ( !mylogger ) return;
+    if ( mylogger->fhandle )
+        fclose( mylogger->fhandle );
+    Safefree( mylogger );
+    mg->mg_ptr = NULL;
+}
+
+/* the referent is being freed: its logger goes with it, whatever its class */
+static int
+xlog_mg_free(pTHX_ SV *sv, MAGIC *mg) {
+    PERL_UNUSED_ARG(sv);
+    xlog_free_logger(mg);
+    return 0;
+}
+
+/* local() on the referent: the temporary value gets no logger (MGf_LOCAL) */
+static int
+xlog_mg_local(pTHX_ SV *nsv, MAGIC *mg) {
+    PERL_UNUSED_ARG(nsv);
+    PERL_UNUSED_ARG(mg);
+    return 0;
+}
+
+/* a new thread's copy holds no logger: CLONE_SKIP is per class, a reblessed object escapes it */
+#ifdef USE_ITHREADS
+static int
+xlog_mg_dup(pTHX_ MAGIC *mg, CLONE_PARAMS *param) {
+    PERL_UNUSED_ARG(param);
+    mg->mg_ptr = NULL;
+    return 0;
+}
+#else
+#  define xlog_mg_dup NULL
+#endif
+
+/* identifies the magic that carries a MyLogger* on the object's referent */
+static MGVTBL xlog_vtbl = { NULL, NULL, NULL, NULL, xlog_mg_free, NULL, xlog_mg_dup, xlog_mg_local };
+
+/* the logger magic on a referent, or NULL: a type below SVt_PVMG has no magic slot to read */
+static MAGIC *
+xlog_obj_magic(pTHX_ SV *obj) {
+    if ( !obj || SvTYPE(obj) < SVt_PVMG ) return NULL;
+    return mg_findext( obj, PERL_MAGIC_ext, &xlog_vtbl );
+}
+
+/* the magic holding the MyLogger* of an object, or NULL for anything else */
+static MAGIC *
+xlog_find_magic(pTHX_ SV *self) {
+    if ( !self || !SvROK(self) ) return NULL;
+    return xlog_obj_magic( aTHX_ SvRV(self) );
+}
+
+/* the MyLogger* held by a referent built by new(), else croak */
+static MyLogger *
+xlog_logger(pTHX_ SV *obj) {
+    MAGIC *mg = xlog_obj_magic( aTHX_ obj );
+    if ( !mg || !mg->mg_ptr ) croak("not an XS::Logger object");
+    return (MyLogger *) mg->mg_ptr;
+}
+
+/* the MyLogger* of a live object built by new(), else croak */
+static MyLogger *
+xlog_self(pTHX_ SV *self) {
+    return xlog_logger(aTHX_ SvROK(self) ? SvRV(self) : NULL);
+}
+
+/* run get magic on $XS::Logger::PATH_FILE: a FETCH runs here, before any logger lookup */
+static void
+xlog_fetch_path_file(pTHX) {
+    SV *sv = get_sv( "XS::Logger::PATH_FILE", 0 );
+    if ( sv ) SvGETMAGIC(sv);
+}
+
+/* an option value held for the call and fetched once: a FETCH cannot free it or the hash */
+static SV *
+xlog_option(pTHX_ HV *opts, const char *key, I32 klen) {
+    SV **svp = hv_fetch( opts, key, klen, FALSE );
+    SV *val;
+
+    if ( !svp ) return NULL;
+    val = sv_2mortal( SvREFCNT_inc_simple_NN(*svp) );
+    SvGETMAGIC(val);
+    return val;
+}
+
 char*
 get_default_file_path() {
     char *path;
     SV   *sv = get_sv( "XS::Logger::PATH_FILE", 0 );
 
-    if ( sv && SvPOK(sv) )
-        path = SvPV_nolen( sv );
-    else
+    if ( sv && XLOG_POK(sv) ) {
+        STRLEN len;
+        path = SvPV_nomg( sv, len ); /* fetched by the XSUB before its logger lookup */
+        if ( memchr(path, '\0', len) ) /* the C path would end early */
+            croak("invalid logfile path: contains NUL");
+    } else
         path = (char *) DEFAULT_LOG_FILE; /* fallback to default path */
 
     return path;
@@ -33,9 +150,80 @@ _file_path_for_logger(MyLogger *self) {
 		return get_default_file_path();
 }
 
+#ifndef O_CLOEXEC
+#  define O_CLOEXEC 0
+#endif
+#ifndef O_NOFOLLOW
+#  define O_NOFOLLOW 0
+#endif
+
+/* open a log file to append: a symlink is refused, a new file gets 0640 before the umask */
+static FILE *
+xlog_open(const char *path) {
+    FILE *fhandle;
+    int fd = open( path, O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0640 );
+
+    if ( fd < 0 ) return NULL;
+    if ( (fhandle = fdopen(fd, "a")) == NULL ) close(fd);
+    return fhandle;
+}
+
+/* true when a format holds a %n conversion (it would write into an argument) */
+static bool
+xlog_format_has_n(const char *pat, STRLEN len) {
+    const char *p = pat, *end = pat + len;
+
+    while ( (p = (const char *) memchr(p, '%', end - p)) ) {
+        /* skip index, flags, vector flag, width, precision and size */
+        for ( ++p; p < end && *p && strchr("0123456789$-+ #*.vhlqLVjztIQ", *p); ++p ) ;
+        if ( p == end ) break;
+        if ( *p++ == 'n' ) return true;
+    }
+    return false;
+}
+
+/* the message as one log line: \n and \r escaped, other C0 controls but \t, DEL and C1 controls
+   (U+0080-U+009F in valid UTF-8, bytes 0x80-0x9f otherwise) as \xNN; one trailing \n is dropped */
+static SV *
+xlog_escape(pTHX_ const char *msg, STRLEN len) {
+    static const char hex[] = "0123456789abcdef";
+    SV *out;
+    char *d;
+    STRLEN i;
+    bool utf8;
+
+    if ( len && msg[len - 1] == '\n' ) --len;
+    if ( len > ( (STRLEN) -1 - 1 ) / 4 ) croak("log message too long");
+    utf8 = is_utf8_string( (const U8 *) msg, len );
+    out = sv_2mortal( newSV( 4 * len + 1 ) ); /* the worst case: every byte becomes \xNN */
+    d = SvPVX(out);
+    for ( i = 0; i < len; ++i ) {
+        unsigned char c = (unsigned char) msg[i];
+
+        if ( utf8 && c == 0xc2 && i + 1 < len && (unsigned char) msg[i + 1] <= 0x9f )
+            c = (unsigned char) msg[++i]; /* a C1 character: C2 80 to C2 9F */
+        else if ( c == '\t' || ( c >= 0x20 && c != 0x7f && ( utf8 || c < 0x80 || c > 0x9f ) ) ) {
+            *d++ = (char) c;
+            continue;
+        }
+        *d++ = '\\';
+        if ( c == '\n' )      *d++ = 'n';
+        else if ( c == '\r' ) *d++ = 'r';
+        else {
+            *d++ = 'x';
+            *d++ = hex[c >> 4];
+            *d++ = hex[c & 0xf];
+        }
+    }
+    *d = '\0';
+    SvCUR_set( out, d - SvPVX(out) );
+    SvPOK_on(out);
+    return out;
+}
+
 /* c internal functions */
 void
-do_log(MyLogger *mylogger, logLevel level, const char *fmt, int num_args, ...) {
+do_log(MyLogger *mylogger, logLevel level, const char *source, const char *msg, STRLEN len) {
     FILE *fhandle = NULL;
     char *path = NULL;
     SV *sv = NULL;
@@ -66,7 +254,7 @@ do_log(MyLogger *mylogger, logLevel level, const char *fmt, int num_args, ...) {
             mylogger->fhandle = NULL;
         }
         if ( ! mylogger->fhandle ) {
-            if ( (fhandle = fopen( path, "a" )) == NULL ) /* open in append mode */
+            if ( (fhandle = xlog_open( path )) == NULL ) /* open in append mode */
                 croak("Failed to open file \"%s\"", path);
             mylogger->fhandle = fhandle; /* save the fhandle for future reuse */
             mylogger->pid = pid; /* store the pid which open the file */
@@ -80,7 +268,7 @@ do_log(MyLogger *mylogger, logLevel level, const char *fmt, int num_args, ...) {
         path = get_default_file_path();
         has_logger_object = false;
 
-        if ( (fhandle = fopen( path, "a" )) == NULL ) /* open in append mode */
+        if ( (fhandle = xlog_open( path )) == NULL ) /* open in append mode */
             croak("Failed to open file \"%s\"", path);
 
         ACQUIRE_LOCK_ONCE(fhandle); /* get a lock before moving to the end */
@@ -88,9 +276,7 @@ do_log(MyLogger *mylogger, logLevel level, const char *fmt, int num_args, ...) {
     }
 
     if ( fhandle ) {
-        va_list args;
         int abs_gmtoff = lt.tm_gmtoff >= 0 ? lt.tm_gmtoff : -1 * lt.tm_gmtoff;
-        if (num_args) va_start(args, num_args);
 
         ACQUIRE_LOCK_ONCE(fhandle);
 
@@ -112,37 +298,12 @@ do_log(MyLogger *mylogger, logLevel level, const char *fmt, int num_args, ...) {
                  LOG_LEVEL_NAMES[level]
             );
         }
-        {
-            SV *const dollar_0 = get_sv("0",GV_ADDWARN); /* $0 - application name */
-            char *str_dollar_0;
-
-            if ( !SvPOK(dollar_0) ) { /* probably a better helper to simply get the PV at all cost */
-                if ( SvIOK(dollar_0) )
-                    SvUPGRADE(dollar_0, SVt_PVIV);
-                else
-                    croak("dollar_0 is not a string?!");
-            }
-            str_dollar_0 = SvPV_nolen( dollar_0 );
-            M_FPRINTF( fhandle, " %u [%s] ", (unsigned int) pid, str_dollar_0 ); /* print the source */
-            /* with the pid ? */
-            /* fprintf( fhandle, " [%u %s] ", (unsigned int) pid, str_dollar_0 ); */
-        }
-        {
-            int len = 0;
-
-            //PerlIO_printf( PerlIO_stderr(), "# num_args %d\n", num_args );
-            if ( fmt && (len=strlen(fmt)) ) {
-                if (num_args == 0)  /* no need to use sprintf when not needed */
-                    M_FPUTS( fmt, fhandle )
-                else
-                    M_VFPRINTF( fhandle, fmt, args )
-            }
-            // only add "\n" if missing from fmt
-            if ( !len || fmt[len-1] != '\n')
-                M_FPUTS( "\n", fhandle );
-        }
-        if (has_logger_object) fflush(fhandle); /* otherwise we are going to close the ffhandle just after */
-        if (num_args) va_end(args);
+        M_FPRINTF( fhandle, " %d [%s] ", (int) pid, source ); /* pid and application name */
+        /* the message is already formatted: write its bytes as they are */
+        if ( len )
+            M_FWRITE( msg, len, fhandle )
+        M_FPUTS( "\n", fhandle ); /* the message holds no newline: it is escaped */
+        fflush(fhandle); /* write the whole line out while the lock is held */
     }
 
     RELEASE_LOCK(fhandle); /* only release if acquired before */
@@ -155,25 +316,26 @@ do_log(MyLogger *mylogger, logLevel level, const char *fmt, int num_args, ...) {
 /* function exposed to the module */
 /* maybe a bad idea to use a prefix */
 MODULE = XS__Logger    PACKAGE = XS::Logger PREFIX = xlog_
+PROTOTYPES: ENABLE
 
-TYPEMAP: <<HERE
-
-MyLogger*  T_PTROBJ
-XS::Logger T_PTROBJ
-
-HERE
-
-XS::Logger
+SV*
 xlog_new(class, ...)
-    char* class;
+    SV* class;
 PREINIT:
         MyLogger* mylogger;
+        MyLogger      opt; /* the options, checked before anything is allocated */
         HV*           opts = NULL;
-        SV **svp;
+        SV *obj;
+        SV *classname;
+        const char *cpv;
+        STRLEN clen;
 CODE:
 {
-    Newxz( mylogger, 1, MyLogger );
-    RETVAL = mylogger;
+    /* a private copy of the class name, taken before any option FETCH can change the caller's */
+    cpv = SvPV_const( class, clen );
+    classname = sv_2mortal( newSVpvn(cpv, clen) );
+    if ( SvUTF8(class) ) SvUTF8_on(classname);
+    Zero( &opt, 1, MyLogger );
 
     if( items > 1 ) { /* could also probably use va_start, va_list, ... */
         SV *extra = (SV*) ST(1);
@@ -183,31 +345,45 @@ CODE:
     }
 
     /* default (non zero) values */
-    mylogger->use_color = true; /* maybe use a GV from the stash to set the default value */
+    opt.use_color = true; /* maybe use a GV from the stash to set the default value */
     if ( opts ) {
-        if ( (svp = hv_fetchs(opts, "color", FALSE)) ) {
-            if (!SvIOK(*svp)) croak("invalid color option value: should be a boolean 1/0");
-            mylogger->use_color = (bool) SvIV(*svp);
+        SV *val;
+
+        sv_2mortal( SvREFCNT_inc_simple_NN( (SV *) opts ) ); /* a FETCH can drop the caller's hash */
+        if ( (val = xlog_option(aTHX_ opts, STR_WITH_LEN("color"))) ) {
+            if (!XLOG_IOK(val)) croak("invalid color option value: should be a boolean 1/0");
+            opt.use_color = (bool) SvIV_nomg(val);
         }
-        if ( (svp = hv_fetchs(opts, "level", FALSE)) ) {
-            if (!SvIOK(*svp)) croak("invalid log level: should be one integer");
-            mylogger->level = (logLevel) SvIV(*svp);
+        if ( (val = xlog_option(aTHX_ opts, STR_WITH_LEN("level"))) ) {
+            if (!XLOG_IOK(val)) croak("invalid log level: should be one integer");
+            opt.level = (logLevel) SvIV_nomg(val);
         }
-        if ( (svp = hv_fetchs(opts, "quiet", FALSE)) ) {
-            if (!SvIOK(*svp)) croak("invalid quiet value: should be one integer 0 or 1");
-            mylogger->quiet = (logLevel) SvIV(*svp);
+        if ( (val = xlog_option(aTHX_ opts, STR_WITH_LEN("quiet"))) ) {
+            if (!XLOG_IOK(val)) croak("invalid quiet value: should be one integer 0 or 1");
+            opt.quiet = (logLevel) SvIV_nomg(val);
         }
-        if ( (svp = hv_fetchs(opts, "logfile", FALSE)) || (svp = hv_fetchs(opts, "path", FALSE)) ) {
+        if ( (val = xlog_option(aTHX_ opts, STR_WITH_LEN("logfile"))) || (val = xlog_option(aTHX_ opts, STR_WITH_LEN("path"))) ) {
             STRLEN len;
             char *src;
 
-            if (!SvPOK(*svp)) croak("invalid logfile path: must be a string");
-            src = SvPV(*svp, len);
-            if (len >= sizeof(mylogger->filepath))
+            if (!XLOG_POK(val)) croak("invalid logfile path: must be a string");
+            src = SvPV_nomg(val, len);
+            if ( memchr(src, '\0', len) ) /* the C path would end early */
+                croak("invalid logfile path: contains NUL");
+            if (len >= sizeof(opt.filepath))
                 croak("file path too long max=256!");
-            strcpy(mylogger->filepath, src); /* do a copy to the object */
+            strcpy(opt.filepath, src); /* do a copy to the object */
         }
     }
+
+    /* every option is valid: a croak above leaks nothing */
+    Newx( mylogger, 1, MyLogger );
+    StructCopy( &opt, mylogger, MyLogger );
+
+    /* the pointer lives in magic on the referent: Perl code cannot forge or copy it */
+    obj = newSV(0);
+    sv_magicext( obj, NULL, PERL_MAGIC_ext, &xlog_vtbl, (const char *) mylogger, 0 )->mg_flags |= MGf_LOCAL | MGf_DUP;
+    RETVAL = sv_bless( newRV_noinc(obj), gv_stashsv(classname, GV_ADD) );
 }
 OUTPUT:
     RETVAL
@@ -225,6 +401,7 @@ ALIAS:
 PREINIT:
         SV *ret;
         SV* self; /* optional */
+        SV* obj = NULL; /* the referent of self, held for the call */
 CODE:
 {
      logLevel level = LOG_DISABLE;
@@ -232,8 +409,10 @@ CODE:
      MyLogger* mylogger = NULL; /* can be null when not called on an object */
      int args_start_at = 0;
      bool should_die = false;
-     const char *fmt;
-     MultiValue targs[10] = {0}; /* no need to malloc limited to 10 */
+     const char *msg = EMPTY_STR;
+     STRLEN len = 0;
+     SV *msgsv = &PL_sv_no; /* the message as an SV, for the die/fatal croak */
+     const char *source = EMPTY_STR; /* $0, the application name */
 
      switch (ix) {
          case 1: /* info */
@@ -261,129 +440,100 @@ CODE:
             level = LOG_DISABLE;
      }
 
-     /* check if called as function or method call */
-     if ( items && SvROK(ST(0)) && SvOBJECT(SvRV(ST(0))) ) { /* check if self is an object */
+     if ( items ) /* get magic once here: the argument loop below skips ST(0) */
+        SvGETMAGIC( ST(0) );
+
+     /* a method call only when the first argument is an XS::Logger object */
+     if ( items && SvROK(ST(0)) && SvOBJECT(SvRV(ST(0))) && sv_derived_from(ST(0), "XS::Logger") ) {
         self = ST(0);
         args_start_at = 1;
-        mylogger = INT2PTR(MyLogger*, SvIV(SvRV(self)));
+        mylogger = xlog_self(aTHX_ self);
+        /* hold the object until the call ends: formatting can drop its last reference */
+        obj = sv_2mortal( SvREFCNT_inc_simple_NN( SvRV(self) ) );
         /* check the caller level */
         if ( level < mylogger->level )
             dolog = false;
      }
 
-     if (dolog) {
-        SV **list;
-        if ( items < (1 + args_start_at) ) {
-            fmt = EMPTY_STR;
-            do_log( mylogger, level, fmt, 0 ); /* do a simple call */
-        } else if ( items <= ( 11 + args_start_at ) ) { /* set a cap on the maximum of item we can use: 10 arguments + 1 format + 1 for self */
-            IV i;
-            I32 nitems = items - args_start_at; /* for self */
-
-            //Newx(list, nitems, SV*);
-            for ( i = args_start_at ; i < items ; ++i ) {
-                SV *sv = ST(i);
-                if ( !SvOK(sv) )
-                    croak( "Invalid element item %i - not an SV.", (int) i );
-                else {
-                    /* do a switch on the type */
-                    if ( i == args_start_at ) { /* the first entry shoulkd be the format */
-                        if ( !SvPOK(sv) ) { /* maybe upgrade to a PV */
-                            if ( SvIOK(sv) )
-                                 SvUPGRADE(sv, SVt_PVIV);
-                            else
-                                croak("First argument must be a string.");
-                        }
-                        fmt = SvPV_nolen( sv );
-                    } else {
-                        int ix = i - 1 - args_start_at;
-
-                        if ( SvIOK(sv) ) { /* SvTYPE(sv) == SVt_IV */
-                            targs[ix].ival = SvIV(sv);
-                        } else if ( SvNOK(sv) ) { // not working for now
-                            //PerlIO_printf( PerlIO_stderr(), "# SV SV %f\n", 1.345 );
-                            //PerlIO_printf( PerlIO_stderr(), "# SV SV %f\n", SvNV(sv) );
-                            targs[ix].fval = SvNV(sv);
-                        } else {
-                            targs[ix].sval = SvPV_nolen(sv);
-                        }
-                    }
-                }
-            }
-            /* not really necessary but probaby better for performance */
-            switch ( nitems ) {
-                case 1:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0]
-                );
-                break;
-                case 2:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0], targs[1]
-                );
-                break;
-                case 3:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0], targs[1], targs[2]
-                );
-                break;
-                case 4:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0], targs[1], targs[2], targs[3]
-                );
-                break;
-                case 5:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0], targs[1], targs[2], targs[3], targs[4]
-                );
-                break;
-                case 6:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0], targs[1], targs[2], targs[3], targs[4],
-                        targs[5]
-                );
-                break;
-                case 7:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0], targs[1], targs[2], targs[3], targs[4],
-                        targs[5], targs[6]
-                );
-                break;
-                case 8:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0], targs[1], targs[2], targs[3], targs[4],
-                        targs[5], targs[6], targs[7]
-                );
-                break;
-                case 9:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0], targs[1], targs[2], targs[3], targs[4],
-                        targs[5], targs[6], targs[7], targs[8]
-                );
-                break;
-                case 10:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0], targs[1], targs[2], targs[3], targs[4],
-                        targs[5], targs[6], targs[7], targs[8], targs[9]
-                );
-                break;
-                default:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0], targs[1], targs[2], targs[3], targs[4],
-                        targs[5], targs[6], targs[7], targs[8], targs[9]
-                );
-            }
-        } else {
+     /* build the message once, when it is logged or carried by the croak below */
+     if ( dolog || should_die ) {
+        if ( items > ( 11 + args_start_at ) ) /* a cap of 10 arguments + 1 format + 1 for self */
             croak("Too many args to the caller (max=10).");
+
+        if ( items > args_start_at ) {
+            IV i;
+            SV *copies[11]; /* the format and up to 10 arguments */
+            SV *fmtsv;
+
+            /* read each argument once (get magic included) into a private mortal copy:
+               formatting then neither calls FETCH again nor sees an argument freed */
+            for ( i = args_start_at ; i < items ; ++i ) {
+                SV *arg = ST(i);
+
+                if ( i ) SvGETMAGIC(arg);
+                if ( !SvOK(arg) )
+                    croak( "Invalid element item %i - not an SV.", (int) i );
+                copies[i - args_start_at] = sv_newmortal();
+                sv_setsv_flags( copies[i - args_start_at], arg, SV_NOSTEAL );
+                SvREADONLY_on( copies[i - args_start_at] ); /* a %n the scan misses croaks in sv_vcatpvfn */
+            }
+            fmtsv = copies[0];
+            if ( !SvPOKp(fmtsv) && !SvIOKp(fmtsv) && !sv_isobject(fmtsv) ) /* an object logs as its string form */
+                croak("First argument must be a string.");
+
+            if ( items == args_start_at + 1 ) { /* a single argument is the message itself */
+                msgsv = fmtsv;
+                msg = SvPV_const( fmtsv, len );
+            } else { /* a format plus arguments: Perl's sprintf over the SVs */
+                STRLEN patlen;
+                const char *pat = SvPV_const( fmtsv, patlen );
+                SV *out = sv_2mortal( newSVpvs("") );
+                /* the pattern bytes may be lent by another SV that an argument's overload can rewrite */
+                SV *patcopy = sv_2mortal( newSVpvn(pat, patlen) );
+
+                pat = SvPVX_const( patcopy );
+
+                if ( xlog_format_has_n( pat, patlen ) )
+                    croak("Invalid log format: %%n is not supported");
+
+                if ( DO_UTF8(fmtsv) ) SvUTF8_on(out);
+                sv_vcatpvfn( out, pat, patlen, NULL, &copies[1], items - args_start_at - 1, NULL );
+                for ( i = 1; i < items - args_start_at; ++i ) /* an overload cleared READONLY: a %n may have run */
+                    if ( !SvREADONLY(copies[i]) )
+                        croak("Invalid log format: %%n is not supported");
+                msgsv = out;
+                msg = SvPV_const( out, len );
+            }
         }
-     } /* end of dolog */
+     }
+
+     /* $0 and $XS::Logger::PATH_FILE are read before the logger lookup and the file lock */
+     if ( dolog ) {
+        STRLEN slen;
+        const char *s0;
+        SV *tmp; /* SvPV* macros take a plain variable: before perl 5.38 they evaluate it more than once */
+
+        /* each borrowed buffer is escaped into a mortal before the next Perl code (FETCH, overload) runs */
+        tmp = xlog_escape(aTHX_ msg, len); /* caller text cannot forge log lines */
+        msg = SvPV_const( tmp, len );
+        tmp = sv_mortalcopy( get_sv("0", GV_ADD) );
+        s0 = SvPV_const( tmp, slen );
+        tmp = xlog_escape(aTHX_ s0, slen); /* $0 is caller text too */
+        source = SvPV_nolen( tmp );
+
+        xlog_fetch_path_file(aTHX);
+     }
+
+     if ( obj ) /* formatting can run DESTROY on the logger: look it up again */
+        mylogger = xlog_logger(aTHX_ obj);
+
+     if (dolog)
+        do_log( mylogger, level, source, msg, len );
 
      if ( should_die ) /* maybe fatal needs to exit */ {
-         /* FIXME: right now only using the fmt without the args */
-        /* exit level [panic] [pid=6904] (This is a message) */
-        croak( "exit level [%s] [pid=%d] (%s)\n", LOG_LEVEL_NAMES_lc[level], getpid(),
-            fmt
-        );
+        /* exit level [panic] [pid=6904] (This is a message): an SV keeps NUL bytes and UTF-8 */
+        croak_sv( sv_2mortal( newSVpvf( "exit level [%s] [pid=%d] (%" SVf ")\n",
+            LOG_LEVEL_NAMES_lc[level], (int) getpid(), SVfARG(msgsv) ) ) );
      }
 
      /* no need to return anything there */
@@ -391,8 +541,8 @@ CODE:
 }
 
 SV*
-xlog_getters(self)
-    XS::Logger self;
+xlog_getters(sv_self)
+    SV* sv_self;
 ALIAS:
      XS::Logger::get_pid               = 1
      XS::Logger::use_color             = 2
@@ -401,10 +551,13 @@ ALIAS:
      XS::Logger::get_file_path         = 5
      XS::Logger::logfile               = 5
 PREINIT:
-    MyLogger* mylogger;
+    MyLogger* self;
     char *fp;
 CODE:
 {   /* some getters: mainly used for test for now to access internals */
+    if ( ix == 5 )
+        xlog_fetch_path_file(aTHX);
+    self = xlog_self(aTHX_ sv_self);
 
     switch (ix) {
         case 1:
@@ -431,25 +584,29 @@ OUTPUT:
     RETVAL
 
 void
-xlog_setters(self, value)
-    XS::Logger self;
+xlog_setters(sv_self, value)
+    SV* sv_self;
     SV* value;
 ALIAS:
      XS::Logger::set_level             = 1
      XS::Logger::set_quiet             = 2
 PREINIT:
-    MyLogger* mylogger;
+    MyLogger* self;
+    IV iv;
 CODE:
-{   /* improve protection on self/logger here */
- 
+{
+    /* read the value (get magic included) before the logger: a FETCH can destroy it */
+    SvGETMAGIC(value);
+    if ( !XLOG_IOK(value) )
+        croak( ix == 2 ? "invalid quiet value: must be interger." : "invalid level: must be interger." );
+    iv = SvIV_nomg(value);
+    self = xlog_self(aTHX_ sv_self);
     switch (ix) {
         case 1:
-            if ( !SvIOK(value) ) croak("invalid level: must be interger.");
-             self->level = SvIV(value);
+             self->level = iv;
         break;
         case 2:
-            if ( !SvIOK(value) ) croak("invalid quiet value: must be interger.");
-             self->quiet = SvIV(value);
+             self->quiet = iv;
         break;
         default:
              croak("undefined setter");
@@ -458,30 +615,17 @@ CODE:
      XSRETURN_EMPTY;
 }
 
-void xlog_DESTROY(self)
-    XS::Logger self;
+void
+xlog_DESTROY(self)
+    SV* self;
 PREINIT:
-        I32* temp;
-PPCODE:
+    MAGIC *mg;
+CODE:
 {
-        temp = PL_markstack_ptr++;
-
-        if ( self ) {
-            /* close the file fhandle on destroy if exists */
-            if ( self->fhandle )
-                fclose( self->fhandle );
-            /* free the logger... maybe more to clear from struct */
-            Safefree(self);
-        }
-
-        if (PL_markstack_ptr != temp) {
-            /* truly void, because dXSARGS not invoked */
-            PL_markstack_ptr = temp;
-            XSRETURN_EMPTY;
-            /* return empty stack */
-        }  /* must have used dXSARGS; list context implied */
-
-        return;  /* assume stack size is correct */
+    /* free the logger once: a second DESTROY or a forged object is a no-op */
+    mg = xlog_find_magic(aTHX_ self);
+    if ( mg )
+        xlog_free_logger( mg );
 }
 
 BOOT:

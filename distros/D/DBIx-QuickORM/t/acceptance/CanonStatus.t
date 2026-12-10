@@ -18,7 +18,7 @@ do_for_all_dbs {
 
     my $dbh = $db->connect;
     $dbh->do("CREATE TABLE people (id INTEGER NOT NULL PRIMARY KEY, name VARCHAR(20), bio VARCHAR(50))");
-    $dbh->do("INSERT INTO people (id, name, bio) VALUES ($_, 'p$_', 'b$_')") for 1 .. 11;
+    $dbh->do("INSERT INTO people (id, name, bio) VALUES ($_, 'p$_', 'b$_')") for 1 .. 12;
     $dbh->do("CREATE TABLE pets (id INTEGER NOT NULL PRIMARY KEY, owner_id INTEGER, name VARCHAR(20), FOREIGN KEY (owner_id) REFERENCES people(id))");
     $dbh->do("INSERT INTO pets (id, owner_id, name) VALUES (1, 1, 'rex')");
 
@@ -40,6 +40,11 @@ do_for_all_dbs {
         is($one->canon_status,                           {cause => 'replaced', by => frame_at('DBIx::QuickORM::Handle::only', $line)}, "A narrower read replaces the copy, naming the call");
         is($orm->canon_status(people => $one->row_data), $one->canon_status,                                                           "the ORM's primitive gives the same for the row data");
         is($two->canon_status,                           undef,                                                                        "the new row is canonical");
+
+        my $three = $orm->find(people => 3);
+        $orm->handle('people')->fields(['name'])->where({id => 3})->one;
+        my $one_line = __LINE__ - 1;                                                   # the call above
+        is($three->canon_status, {cause => 'replaced', by => frame_at('DBIx::QuickORM::Handle::one', $one_line)}, "one names its own call too");
 
         like(
             dies { $one->update({name => 'x'}) },
@@ -155,6 +160,11 @@ do_for_all_dbs {
         $h->only;
         my $handle_line = __LINE__ - 1;    # the call above
         is($two->canon_status, {cause => 'replaced', by => frame_at('DBIx::QuickORM::Handle::only', $handle_line)}, "and under a handle's reader the same way");
+
+        my $three = $orm->find(people => 12);
+        $orm->handle('people')->fields(['name'])->where({id => 12})->async->one;
+        my $one_line = __LINE__ - 1;       # the call above
+        is($three->canon_status, {cause => 'replaced', by => frame_at('DBIx::QuickORM::Handle::one', $one_line)}, "one on a pending query as well");
     };
 
     subtest read_around_the_cache => sub {

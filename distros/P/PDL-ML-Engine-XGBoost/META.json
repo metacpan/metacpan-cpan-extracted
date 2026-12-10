@@ -28,17 +28,18 @@
       "configure" : {
          "requires" : {
             "ExtUtils::MakeMaker" : "0",
-            "PDL" : "2.080"
+            "PDL" : "2.093"
          }
       },
       "runtime" : {
          "requires" : {
-            "PDL" : "2.080",
+            "PDL" : "2.093",
             "perl" : "5.010"
          }
       },
       "test" : {
          "requires" : {
+            "PDL::ML" : "0.002",
             "Test::More" : "0.88"
          }
       }
@@ -54,6 +55,6 @@
          "web" : "https://github.com/PDLPorters/PDL-ML-Engine-XGBoost"
       }
    },
-   "version" : "0.015",
+   "version" : "0.016",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

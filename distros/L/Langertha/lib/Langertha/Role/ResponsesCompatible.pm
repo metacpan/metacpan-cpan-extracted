@@ -1,8 +1,8 @@
 package Langertha::Role::ResponsesCompatible;
 # ABSTRACT: Role for the Open-Responses wire envelope (input/instructions/output[])
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
-use Carp qw( croak carp );
+use Carp qw( croak );
 use JSON::MaybeXS;
 use Langertha::Tool;
 use Langertha::ToolCall;
@@ -728,7 +728,7 @@ Langertha::Role::ResponsesCompatible - Role for the Open-Responses wire envelope
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -785,8 +785,8 @@ default baked in:
 
 =over 4
 
-=item * L</_responses_model_kwargs> - C<model> vs C<preset> (or C<models>)
-selection.
+=item * L</_responses_model_kwargs> - C<model> vs C<effort> (a Perplexity
+preset; formerly the C<preset> field) or C<models> selection.
 
 =item * L</_responses_format_kwargs> - structured output slot: OpenAI's
 C<text.format> (flat json_schema) vs the Chat-Completions-shaped top-level
@@ -812,28 +812,29 @@ its Agent input schema accepts).
     my $request = $engine->chat_request($messages, %extra);
 
 Builds an Open-Responses request body (C<input> / C<instructions> / model or
-preset / optional structured-output slot / C<reasoning> / C<max_output_tokens>
+effort / optional structured-output slot / C<reasoning> / C<max_output_tokens>
 / C<temperature>) and hands it to L</_responses_dispatch>. Returns an HTTP
 request object.
 
 =head2 _responses_model_kwargs
 
 Returns the model-selection kwargs for the body. Default emits
-C<< model => chat_model >>. Overridden by consumers that select a C<preset>
-or C<models[]> instead (Perplexity maps its user-facing model ids to presets).
+C<< model => chat_model >>. Overridden by consumers that select a preset
+(Perplexity's C<effort> field, formerly C<preset>) or C<models[]> instead
+(Perplexity maps its user-facing model ids to presets).
 
 =head2 _responses_format_kwargs
 
 Returns the structured-output kwargs for the body from a Chat-Completions-shaped
 C<response_format> hash. Default is OpenAI's C<< text => { format => ... } >>
-(flat json_schema, see L</_responses_text_format>). Overridden by consumers
+(flat json_schema, see C<_responses_text_format>). Overridden by consumers
 whose wire keeps the top-level Chat-Completions C<response_format> shape
 (Perplexity).
 
 =head2 _responses_dispatch
 
 Turns the built body into an HTTP request. Default resolves the endpoint from
-the OpenAPI spec via L</chat_operation_id> (C<createResponse> ->
+the OpenAPI spec via C<chat_operation_id> (C<createResponse> ->
 C</v1/responses>). Overridden by consumers on a non-OpenAPI parent to
 C<POST> a fixed provider path directly (Perplexity -> C</v1/agent>).
 

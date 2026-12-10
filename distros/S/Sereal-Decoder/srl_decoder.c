@@ -68,7 +68,7 @@ extern "C" {
 #include "srl_common.h"
 #include "srl_float.h"
 #include "srl_reader_skip.h"
-#include "ptable.h"
+#include "srl_inthash.h"
 #include "srl_reader.h"
 #include "srl_reader_error.h"
 #include "srl_reader_varint.h"
@@ -141,7 +141,7 @@ SRL_STATIC_INLINE void srl_assert_input_unchanged(pTHX_ srl_decoder_t *dec);    
 /* the internal routines to handle each kind of object we have to deserialize */
 static SRL_NOINLINE void srl_read_copy(pTHX_ srl_decoder_t *dec, SV* into);
 
-SRL_STATIC_INLINE void srl_read_hash(pTHX_ srl_decoder_t *dec, SV* into, U8 tag);
+static SRL_NOINLINE void srl_read_hash(pTHX_ srl_decoder_t *dec, SV* into, U8 tag);
 static SRL_NOINLINE void srl_read_array(pTHX_ srl_decoder_t *dec, SV* into, U8 tag);
 static SRL_NOINLINE void srl_read_regexp(pTHX_ srl_decoder_t *dec, SV* into);
 
@@ -162,7 +162,7 @@ SRL_STATIC_INLINE void srl_read_objectv(pTHX_ srl_decoder_t *dec, SV* into, U8 o
 SRL_STATIC_INLINE void srl_track_sv(pTHX_ srl_decoder_t *dec, const U8 *track_pos, SV *sv);
 SRL_STATIC_INLINE void srl_read_frozen_object(pTHX_ srl_decoder_t *dec, HV *class_stash, SV *into);
 SRL_STATIC_INLINE SV * srl_follow_refp_alias_reference(pTHX_ srl_decoder_t *dec, UV offset, int is_refn_referent);
-SRL_STATIC_INLINE AV * srl_follow_objectv_reference(pTHX_ srl_decoder_t *dec, UV offset);
+SRL_STATIC_INLINE srl_class_slot_t * srl_follow_objectv_reference(pTHX_ srl_decoder_t *dec, UV offset);
 SRL_STATIC_INLINE SV *srl_thaw_object(pTHX_ srl_decoder_t *dec, HV *class_stash, SV *sv);
 SRL_STATIC_INLINE int srl_class_allowed(pTHX_ HV *allow_hash, SV *allow_cb, HV *class_stash);
 SRL_STATIC_INLINE void srl_track_class(pTHX_ srl_decoder_t *dec, SV *class_entry);
@@ -188,18 +188,47 @@ static SRL_NOINLINE int srl_read_extend(pTHX_ srl_decoder_t *dec, SV* into);
     }                                                                          \
 } STMT_END
 
-#define IS_SRL_HDR_ARRAYREF(tag) (((tag) & SRL_HDR_ARRAYREF) == SRL_HDR_ARRAYREF)
-#define IS_SRL_HDR_HASHREF(tag) (((tag) & SRL_HDR_HASHREF) == SRL_HDR_HASHREF)
-#define IS_SRL_HDR_SHORT_BINARY(tag) (((tag) & SRL_HDR_SHORT_BINARY_LOW) == SRL_HDR_SHORT_BINARY_LOW)
+#define IS_SRL_HDR_SHORT_BINARY(tag) ((tag) >= SRL_HDR_SHORT_BINARY_LOW && (tag) <= SRL_HDR_SHORT_BINARY_HIGH)
 #define SRL_HDR_SHORT_BINARY_LEN_FROM_TAG(tag) ((tag) & SRL_MASK_SHORT_BINARY_LEN)
 
 
 #define SRL_ASSERT_REF_PTR_TABLES(dec) STMT_START {     \
-            if (expect_false( !(dec)->ref_stashes )) {  \
-                (dec)->ref_stashes = PTABLE_new();      \
-                (dec)->ref_bless_av = PTABLE_new();     \
-            }                                           \
+            if (expect_false( !(dec)->ref_classes ))    \
+                (dec)->ref_classes = srl_inthash_new(); \
         } STMT_END
+
+/* Each class named in the document has one slot, holding both its stash
+ * and the objects to bless into it, so an OBJECTV needs one lookup for
+ * both. Returns the slot for the class name at offset ofs, or NULL. The
+ * pointer is valid only until the next class is added, as adding one can
+ * move the slots: code that decodes nested values in between must look
+ * the slot up again. */
+SRL_STATIC_INLINE srl_class_slot_t *
+srl_class_slot(srl_decoder_t *dec, UV ofs)
+{
+    void *found;
+    if (expect_false( !dec->ref_classes ))
+        return NULL;
+    found = srl_inthash_fetch(dec->ref_classes, ofs);
+    return found ? &dec->class_slots[PTR2UV(found) - 1] : NULL;
+}
+
+SRL_STATIC_INLINE srl_class_slot_t *
+srl_add_class_slot(pTHX_ srl_decoder_t *dec, UV ofs, SV *class_entry)
+{
+    srl_class_slot_t *slot;
+    if (dec->class_slots_used == dec->class_slots_size) {
+        const UV size = dec->class_slots_size ? dec->class_slots_size * 2 : 8;
+        Renew(dec->class_slots, size, srl_class_slot_t);
+        dec->class_slots_size = size;
+    }
+    slot = &dec->class_slots[dec->class_slots_used];
+    slot->class_entry = class_entry;
+    slot->objects = (AV *)sv_2mortal((SV *)newAV());
+    dec->class_slots_used++;
+    srl_inthash_store(dec->ref_classes, ofs, INT2PTR(void *, dec->class_slots_used));
+    return slot;
+}
 
 #define SRL_sv_set_rv_to(into,referent)             \
     STMT_START {                                    \
@@ -214,19 +243,17 @@ static SRL_NOINLINE int srl_read_extend(pTHX_ srl_decoder_t *dec, SV* into);
  * valid offsets in raw packets larger than 4 GiB on 64-bit Perl. */
 #define COPY_OFFSET_ERROR_FMT_PREFIX "Corrupted COPY tag, offset %"UVuf" with length %"UVuf" must precede the tag's own offset"
 
-STATIC void
-srl_ptable_debug_callback(PTABLE_ENTRY_t *e)
-{
-    dTHX;
-    printf("KEY=%"UVuf"\nVALUE:\n", (UV)e->key);
-    sv_dump((SV *)e->value);
-    printf("\n");
-}
-
 SRL_STATIC_INLINE void
-srl_ptable_debug_dump(pTHX_ PTABLE_t *tbl)
+srl_ptable_debug_dump(pTHX_ SRL_INTHASH_t *tbl)
 {
-    PTABLE_debug_dump(tbl, srl_ptable_debug_callback);
+    SRL_INTHASH_ITER_t it;
+    SRL_INTHASH_ENTRY_t *e;
+    srl_inthash_iter_init(tbl, &it);
+    while ((e = srl_inthash_iter_next(&it))) {
+        printf("KEY=%"UVuf"\nVALUE:\n", e->key);
+        sv_dump((SV *)e->value);
+        printf("\n");
+    }
 }
 
 static U32
@@ -317,8 +344,10 @@ srl_build_decoder_struct(pTHX_ HV *opt, sv_with_hash *options,
     Newxz(dec, 1, srl_decoder_t);
     SAVEDESTRUCTOR_X(&srl_decoder_destructor_hook, (void *)dec);
 
-    dec->ref_seenhash = PTABLE_new();
+    dec->ref_seenhash = NULL;
     dec->max_recursion_depth = DEFAULT_MAX_RECUR_DEPTH;
+    dec->default_recursion_depth = DEFAULT_MAX_RECUR_DEPTH;
+    dec->recursion_stack[0] = dec->recursion_stack[1] = NULL;
      /* 0 == any number for array, hash & string */
     dec->max_num_hash_entries = 0;
     dec->max_num_array_entries = 0;
@@ -440,8 +469,10 @@ srl_build_decoder_struct(pTHX_ HV *opt, sv_with_hash *options,
                     if (SvOK(val)) {
                         UV limit = srl_limit_option_uv(aTHX_ val, "max_recursion_depth");
                         max_recursion_depth_set = 1;
-                        if (limit)
+                        if (limit) {
                             dec->max_recursion_depth = limit;
+                            dec->default_recursion_depth = 0;
+                        }
                     }
                     break;
                 }
@@ -629,7 +660,7 @@ srl_build_decoder_struct(pTHX_ HV *opt, sv_with_hash *options,
 
         if (paranoid) {
             if (!max_recursion_depth_set)
-                dec->max_recursion_depth = PARANOID_MAX_RECUR_DEPTH;
+                dec->max_recursion_depth = dec->default_recursion_depth = PARANOID_MAX_RECUR_DEPTH;
             if (!max_uncompressed_size_set)
                 dec->max_uncompressed_size = PARANOID_MAX_UNCOMPRESSED_SIZE;
             if (!max_string_length_set)
@@ -726,8 +757,11 @@ srl_build_decoder_struct_alike(pTHX_ srl_decoder_t *proto)
 
     Newxz(dec, 1, srl_decoder_t);
 
-    dec->ref_seenhash = PTABLE_new();
+    dec->ref_seenhash = NULL;
     dec->max_recursion_depth = proto->max_recursion_depth;
+    dec->default_recursion_depth = proto->default_recursion_depth;
+    dec->recursion_stack[0] = proto->recursion_stack[0];
+    dec->recursion_stack[1] = proto->recursion_stack[1];
     dec->max_num_hash_entries = proto->max_num_hash_entries;
     dec->max_num_array_entries = proto->max_num_array_entries;
     dec->max_string_length = proto->max_string_length;
@@ -781,17 +815,29 @@ srl_destroy_decoder(pTHX_ srl_decoder_t *dec)
         ZSTD_freeDCtx((ZSTD_DCtx *)dec->zstd_dctx);
         dec->zstd_dctx = NULL;
     }
-    PTABLE_free(dec->ref_seenhash);
-    if (dec->ref_stashes) {
-        PTABLE_free(dec->ref_stashes);
-        PTABLE_free(dec->ref_bless_av);
+    if (dec->ref_seenhash) {
+        srl_inthash_free(dec->ref_seenhash);
+        dec->ref_seenhash = NULL;
     }
+    if (dec->copy_strings) {
+        srl_inthash_free(dec->copy_strings);
+        dec->copy_strings = NULL;
+        SvREFCNT_dec(dec->copy_strings_av);
+        dec->copy_strings_av = NULL;
+    }
+    if (dec->ref_classes) {
+        srl_inthash_free(dec->ref_classes);
+        dec->ref_classes = NULL;
+    }
+    Safefree(dec->class_slots);
+    dec->class_slots = NULL;
+    dec->class_slots_used = dec->class_slots_size = 0;
     if (dec->weakref_av) {
         SvREFCNT_dec(dec->weakref_av);
         dec->weakref_av = NULL;
     }
     if (dec->ref_thawhash)
-        PTABLE_free(dec->ref_thawhash);
+        srl_inthash_free(dec->ref_thawhash);
     if (dec->thaw_av) {
         SvREFCNT_dec(dec->thaw_av);
         dec->thaw_av = NULL;
@@ -1031,7 +1077,12 @@ srl_decode_all_into(pTHX_ srl_decoder_t *dec, SV *src, SV *header_into, SV *body
 SRL_STATIC_INLINE void
 srl_clear_decoder(pTHX_ srl_decoder_t *dec)
 {
-    if (dec->buf.start == dec->buf.end)
+    /* Nothing to clean up unless a decode has begun. Keyed on DIRTY rather than
+     * on buf.start == buf.end: every site that clears DIRTY also clears the
+     * buffer, so this still returns early wherever the buffer test did, and it
+     * no longer skips the cleanup for an empty input, where the buffer is
+     * legitimately empty while a decode is in progress. */
+    if (!SRL_DEC_HAVE_OPTION(dec, SRL_F_DECODER_DIRTY))
         return;
 
     srl_clear_decoder_body_state(aTHX_ dec);
@@ -1047,10 +1098,22 @@ srl_clear_decoder_body_state(pTHX_ srl_decoder_t *dec)
     if (dec->weakref_av)
         av_clear(dec->weakref_av);
 
-    PTABLE_clear(dec->ref_seenhash);
-    if (dec->ref_stashes) {
-        PTABLE_clear(dec->ref_stashes);
-        PTABLE_clear(dec->ref_bless_av);
+    if (dec->ref_seenhash)
+        srl_inthash_clear(dec->ref_seenhash);
+    if (dec->copy_strings) {
+        srl_inthash_clear(dec->copy_strings);
+        av_clear(dec->copy_strings_av);
+    }
+    if (dec->ref_classes)
+        srl_inthash_clear(dec->ref_classes);
+    /* The slots hold only mortals, released with the decode's temporaries.
+     * Keep the array for the next document unless one with many classes
+     * grew it. */
+    dec->class_slots_used = 0;
+    if (dec->class_slots_size > 1024) {
+        Safefree(dec->class_slots);
+        dec->class_slots = NULL;
+        dec->class_slots_size = 0;
     }
 
     srl_clear_thaw_state(aTHX_ dec);
@@ -1063,11 +1126,11 @@ srl_clear_decoder_body_state(pTHX_ srl_decoder_t *dec)
  *
  * thaw_av holds the frozen items awaiting a THAW call, and ref_thawhash maps the
  * address of each frozen item's argument AV to its class stash (see the
- * PTABLE_store in srl_read_frozen_object). Both are consumed by
+ * srl_inthash_store in srl_read_frozen_object). Both are consumed by
  * srl_finalize_structure, which frees those argument AVs as it goes.
  *
  * Neither may survive into another document. An entry left in ref_thawhash is
- * keyed on an address perl is free to recycle, so a later PTABLE_find can match
+ * keyed on an address perl is free to recycle, so a later lookup can match
  * an unrelated AV and hand back a stale class stash -- or a mortal info AV that
  * died documents ago. An item left in thaw_av gets thawed as part of the *next*
  * document, operating on an SV that belongs to the previous one.
@@ -1079,7 +1142,7 @@ SRL_STATIC_INLINE void
 srl_clear_thaw_state(pTHX_ srl_decoder_t *dec)
 {
     if (dec->ref_thawhash)
-        PTABLE_clear(dec->ref_thawhash);
+        srl_inthash_clear(dec->ref_thawhash);
     if (dec->thaw_av)
         av_clear(dec->thaw_av);
 }
@@ -1098,6 +1161,10 @@ srl_begin_decoding(pTHX_ srl_decoder_t *dec, SV *src, UV start_offset, int copy_
         dec = srl_build_decoder_struct_alike(aTHX_ proto);
         SRL_DEC_UNSET_OPTION(dec, SRL_F_DECODER_REUSE);
     }
+    /* After the copy above, so a THAW hook reusing this object sizes the
+     * copy it gets, not the decoder still running above it. */
+    srl_refresh_stack_limit(dec->default_recursion_depth, dec->recursion_stack,
+                            &dec->max_recursion_depth);
 
     /* Needs to be before setting DIRTY because DIRTY is volatile. */
     SRL_DEC_RESET_VOLATILE_FLAGS(dec);
@@ -1106,14 +1173,17 @@ srl_begin_decoding(pTHX_ srl_decoder_t *dec, SV *src, UV start_offset, int copy_
     SRL_DEC_SET_OPTION(dec, SRL_F_DECODER_DIRTY);
 
     /* Start from a clean slate regardless of how the previous decode on this
-     * decoder ended. srl_clear_decoder() returns early when buf.start ==
-     * buf.end, so cleanup on the way out is not guaranteed to have run -- and
-     * after a croak there may have been no cleanup at all. Leftover frozen-object
-     * state is not merely stale, it is a use-after-free waiting to happen
-     * (see srl_clear_thaw_state). */
+     * decoder ended. Leftover frozen-object state is not merely stale, it is a
+     * use-after-free waiting to happen (see srl_clear_thaw_state). Kept as a
+     * belt-and-braces reset: srl_clear_decoder() used to be able to skip the
+     * cleanup on the way out, and while its guard no longer does that, every
+     * decode goes through here and this is the cheaper place to be sure. */
     srl_clear_thaw_state(aTHX_ dec);
 
-    /* Register our structure for destruction on scope exit */
+    /* Register our structure for cleanup when the current scope is left. The
+     * entry holds a raw pointer with no reference to the Perl object that may
+     * own the struct, so callers must ensure the scope it lands on ends before
+     * that object can be released -- see the ENTER/LEAVE in Decoder.xs. */
     SAVEDESTRUCTOR_X(&srl_decoder_destructor_hook, (void *)dec);
 
     /* Copy only when the API's output aliases its input, or when a UTF-8
@@ -1433,12 +1503,6 @@ srl_read_header(pTHX_ srl_decoder_t *dec, SV *header_user_data)
         croak("out of memory at %s line %d.", __FILE__, __LINE__);   \
 } STMT_END
 
-#define SAFE_PTABLE_NEW(the_ptr_table) STMT_START {                 \
-    the_ptr_table= PTABLE_new();                                    \
-    if (!the_ptr_table)                                             \
-        croak("out of memory at %s line %d.", __FILE__, __LINE__);   \
-} STMT_END
-
 
 
 /* Fetch or register a reference to an already seen frozen object.
@@ -1457,7 +1521,7 @@ SRL_STATIC_INLINE SV *
 srl_fetch_register_frozen_object(pTHX_ srl_decoder_t *dec, SV *item, const int push)
 {
     if (dec->ref_thawhash) {
-        PTABLE_ENTRY_t *tblent = PTABLE_find(dec->ref_thawhash, SvRV(item));
+        SRL_INTHASH_ENTRY_t *tblent = srl_inthash_find(dec->ref_thawhash, PTR2UV(SvRV(item)));
         if (tblent) {
             AV *info_av = (AV*)tblent->value;
             if (push) {
@@ -1604,51 +1668,38 @@ srl_finalize_structure(pTHX_ srl_decoder_t *dec)
      * normal cache mechanism to handle multiple references.
      */
 
-    if (dec->ref_stashes) {
-        /* The iterator could be leaked on exceptions if not for PTABLE_FLAG_AUTOCLEAN. */
-        PTABLE_ITER_t *it = PTABLE_iter_new_flags(dec->ref_stashes, PTABLE_FLAG_AUTOCLEAN);
-        PTABLE_ENTRY_t *ent;
+    if (dec->class_slots_used) {
+        /* Slots are read by index on each pass, since releasing an object
+         * below can run DESTROY code. */
+        UV i;
 
         /* On modern Perl, check every class before blessing any ordinary
          * object. The 5.8 workaround checked when it blessed during parsing. */
 #if !USE_588_WORKAROUND
         if (!nobless && (dec->allow_hash || dec->allow_cb)) {
-            while (NULL != (ent = PTABLE_iter_next(it))) {
-                SV *class_entry = (SV *)ent->value;
-                HV *stash;
-                if (expect_false(!class_entry)) {
-                    PTABLE_iter_free(it);
-                    SRL_RDR_ERROR(dec->pbuf, "missing class entry!");
-                }
-                stash = SvTYPE(class_entry) == SVt_PVHV
+            for (i = 0; i < dec->class_slots_used; i++) {
+                SV *class_entry = dec->class_slots[i].class_entry;
+                HV *stash = SvTYPE(class_entry) == SVt_PVHV
                     ? (HV *)class_entry : gv_stashsv(class_entry, GV_ADD);
                 if (!srl_class_allowed(aTHX_ dec->allow_hash, dec->allow_cb, stash)) {
-                    PTABLE_iter_free(it);
                     SRL_RDR_ERRORf1(dec->pbuf,
                         "Object class '%s' is not in allow_classes", HvNAME(stash));
                 }
             }
-            PTABLE_iter_free(it);
-            it = PTABLE_iter_new_flags(dec->ref_stashes, PTABLE_FLAG_AUTOCLEAN);
         }
 #endif
 
         /* We have gotten here without error, so bless all the objects.
          * We defer to the end like this so that we only bless data structures
          * if the entire deserialization completes. */
-        while ( NULL != (ent = PTABLE_iter_next(it)) ) {
-            SV *class_entry = (SV *)ent->value; /* see srl_class_stash() */
+        for (i = 0; i < dec->class_slots_used; i++) {
+            SV *class_entry = dec->class_slots[i].class_entry; /* see srl_class_stash() */
             HV *stash = NULL;
-            AV *ref_bless_av  = (AV *) PTABLE_fetch(dec->ref_bless_av, ent->key);
+            AV *ref_bless_av = dec->class_slots[i].objects;
             SSize_t len;
-            if (expect_false( !class_entry || !ref_bless_av )) {
-                PTABLE_iter_free(it);
-                SRL_RDR_ERROR(dec->pbuf, "missing stash or ref_bless_av!");
-            }
             for( len= av_len(ref_bless_av) ; len >= 0 ; len-- ) {
                 SV* obj= av_pop(ref_bless_av); /*note that av_pop does NOT refcnt dec the sv*/
                 if (expect_false(!obj)) {
-                    PTABLE_iter_free(it);
                     SRL_RDR_ERROR(dec->pbuf, "object missing from ref_bless_av array?");
                 }
                 /* Keep weak targets alive until blessing is finished. A weak
@@ -1672,12 +1723,13 @@ srl_finalize_structure(pTHX_ srl_decoder_t *dec)
                     /* was blessed early, don't rebless */
 #else
                     if (!nobless) {
-                        if (!stash) {
-                            /* updating the current entry's value is safe while iterating */
-                            if (SvTYPE(class_entry) != SVt_PVHV)
-                                ent->value = (void *)gv_stashsv(class_entry, GV_ADD);
-                            stash = (HV *)ent->value;
-                        }
+                        /* Keep the stash in a local, not the slot: releasing
+                         * an object above can run DESTROY, and a Path
+                         * iterator lets that code decode with this decoder,
+                         * which may free or replace the slots. */
+                        if (!stash)
+                            stash = SvTYPE(class_entry) == SVt_PVHV
+                                ? (HV *)class_entry : gv_stashsv(class_entry, GV_ADD);
                         if ( SRL_DEC_HAVE_OPTION(dec, SRL_F_DECODER_READONLY_FLAGS) && SvREADONLY(SvRV(obj))) {
                             /* the referenced scalar was readonly, temporary
                                set it rw to bless its reference */
@@ -1695,7 +1747,6 @@ srl_finalize_structure(pTHX_ srl_decoder_t *dec)
                 SvREFCNT_dec(obj);
             }
         }
-        PTABLE_iter_free(it);
     }
     /* Release temporary ownership only after surviving ordinary objects have
      * been blessed and their readonly flags restored. Weak-only targets were
@@ -1793,6 +1844,14 @@ srl_finalize_structure(pTHX_ srl_decoder_t *dec)
 
 /* PRIVATE UTILITY FUNCTIONS */
 
+SRL_STATIC_INLINE SRL_INTHASH_t *
+srl_dec_get_ref_seenhash(srl_decoder_t *dec)
+{
+    if (expect_false(dec->ref_seenhash == NULL))
+        dec->ref_seenhash = srl_inthash_new();
+    return dec->ref_seenhash;
+}
+
 SRL_STATIC_INLINE void
 srl_track_sv(pTHX_ srl_decoder_t *dec, const U8 *track_pos, SV *sv)
 {
@@ -1806,7 +1865,7 @@ srl_track_sv(pTHX_ srl_decoder_t *dec, const U8 *track_pos, SV *sv)
      * Update all of them when aliasing replaces the destination scalar. */
     do {
         if (*track_pos & SRL_HDR_TRACK_FLAG)
-            PTABLE_store(dec->ref_seenhash, (void *)(track_pos - dec->buf.body_pos), (void *)sv);
+            srl_inthash_store(srl_dec_get_ref_seenhash(dec), (UV)(track_pos - dec->buf.body_pos), sv);
         if ((*track_pos & ~SRL_HDR_TRACK_FLAG) != SRL_HDR_PAD)
             break;
         ++track_pos;
@@ -1817,7 +1876,9 @@ srl_track_sv(pTHX_ srl_decoder_t *dec, const U8 *track_pos, SV *sv)
 SRL_STATIC_INLINE SV *
 srl_fetch_item(pTHX_ srl_decoder_t *dec, UV item, const char * const tag_name)
 {
-    SV *sv= (SV *)PTABLE_fetch(dec->ref_seenhash, (void *)item);
+    SV *sv = dec->ref_seenhash
+        ? (SV *)srl_inthash_fetch(dec->ref_seenhash, (UV)item)
+        : NULL;
 #ifndef FOLLOW_REFERENCES_IF_NOT_STASHED
     if (expect_false( !sv )) {
         /*srl_ptable_debug_dump(aTHX_ dec->ref_seenhash);*/
@@ -2107,16 +2168,94 @@ srl_read_long_double(pTHX_ srl_decoder_t *dec, SV* into)
 
 
 SRL_STATIC_INLINE void
-srl_array_set_iv(pTHX_ srl_decoder_t *dec, SV **slot, IV iv)
+srl_slot_set_iv(pTHX_ srl_decoder_t *dec, SV **slot, IV iv)
 {
     if (expect_false(IS_IV_ALIAS(dec, iv))) {
-        *slot = NULL;
         srl_alias_iv(aTHX_ dec, slot, NULL, iv);
     } else {
         SV * const sv = newSViv(iv);
         if (expect_false(dec->flags_readonly))
             SvREADONLY_on(sv);
         *slot = sv;
+    }
+}
+
+/* Decode untracked scalar leaf values directly into *slot without first
+ * allocating an SVt_NULL placeholder. Caller ensures !at_max_depth. */
+SRL_STATIC_INLINE int
+srl_try_read_leaf_sv(pTHX_ srl_decoder_t *dec, SV **slot)
+{
+    U8 elem_tag;
+    if (expect_false(SRL_RDR_DONE(dec->pbuf)))
+        return 0;
+    elem_tag = *dec->buf.pos;
+    if (elem_tag <= SRL_HDR_NEG_HIGH) {
+        const IV iv = (elem_tag <= SRL_HDR_POS_HIGH)
+            ? (IV)elem_tag
+            : (IV)elem_tag - 32;
+        dec->buf.pos++;
+        srl_slot_set_iv(aTHX_ dec, slot, iv);
+        return 1;
+    }
+    if (elem_tag >= SRL_HDR_SHORT_BINARY_LOW
+            && elem_tag <= SRL_HDR_SHORT_BINARY_HIGH) {
+        const STRLEN slen = (STRLEN)SRL_HDR_SHORT_BINARY_LEN_FROM_TAG(elem_tag);
+        SV *sv;
+        dec->buf.pos++;
+        SRL_CHECK_MAX_STRING_LENGTH(dec, slen, "string");
+        SRL_RDR_ASSERT_SPACE(dec->pbuf, slen, " while reading ascii string");
+        sv = newSVpvn((const char *)dec->buf.pos, slen);
+        dec->buf.pos += slen;
+        if (expect_false(dec->flags_readonly))
+            SvREADONLY_on(sv);
+        *slot = sv;
+        return 1;
+    }
+    switch (elem_tag) {
+        case SRL_HDR_VARINT:
+        {
+            UV uv;
+            dec->buf.pos++;
+            uv = srl_read_varint_uv(aTHX_ dec->pbuf);
+            if (expect_true(uv <= (UV)IV_MAX)) {
+                srl_slot_set_iv(aTHX_ dec, slot, (IV)uv);
+            } else {
+                SV * const sv = newSVuv(uv);
+                if (expect_false(dec->flags_readonly))
+                    SvREADONLY_on(sv);
+                *slot = sv;
+            }
+            return 1;
+        }
+        case SRL_HDR_DOUBLE:
+        {
+            SV *sv;
+            dec->buf.pos++;
+            sv = newSVnv((NV)srl_read_double_val(aTHX_ dec));
+            if (expect_false(dec->flags_readonly))
+                SvREADONLY_on(sv);
+            *slot = sv;
+            return 1;
+        }
+        case SRL_HDR_CANONICAL_UNDEF:
+            if (expect_false(dec->proto_version < 3)) {
+                dec->buf.pos++;
+                SRL_RDR_ERROR(dec->pbuf, "CANONICAL_UNDEF tag requires protocol version 3 or later");
+            }
+            /* fall through */
+        case SRL_HDR_UNDEF:
+            dec->buf.pos++;
+            if (SRL_DEC_HAVE_OPTION(dec, SRL_F_DECODER_USE_UNDEF)) {
+                *slot = &PL_sv_undef;
+            } else {
+                SV * const sv = FRESH_SV();
+                if (expect_false(dec->flags_readonly))
+                    SvREADONLY_on(sv);
+                *slot = sv;
+            }
+            return 1;
+        default:
+            return 0;
     }
 }
 
@@ -2167,81 +2306,10 @@ srl_read_array(pTHX_ srl_decoder_t *dec, SV *into, U8 tag) {
         }
 
         for ( ; av_array < av_end ; av_array++) {
-            U8 elem_tag;
             dec->owed_bytes--;
-            if (expect_false(SRL_RDR_DONE(dec->pbuf))) {
+            if (!srl_try_read_leaf_sv(aTHX_ dec, av_array)) {
                 *av_array = FRESH_SV();
                 srl_read_single_value(aTHX_ dec, *av_array, av_array);
-                continue;
-            }
-            elem_tag = *dec->buf.pos;
-            if (elem_tag <= SRL_HDR_NEG_HIGH) {
-                const IV iv = (elem_tag <= SRL_HDR_POS_HIGH)
-                    ? (IV)elem_tag
-                    : (IV)elem_tag - 32;
-                dec->buf.pos++;
-                srl_array_set_iv(aTHX_ dec, av_array, iv);
-            } else if (elem_tag >= SRL_HDR_SHORT_BINARY_LOW
-                    && elem_tag <= SRL_HDR_SHORT_BINARY_HIGH) {
-                const STRLEN slen = (STRLEN)SRL_HDR_SHORT_BINARY_LEN_FROM_TAG(elem_tag);
-                SV *sv;
-                dec->buf.pos++;
-                SRL_CHECK_MAX_STRING_LENGTH(dec, slen, "string");
-                SRL_RDR_ASSERT_SPACE(dec->pbuf, slen, " while reading ascii string");
-                sv = newSVpvn((const char *)dec->buf.pos, slen);
-                dec->buf.pos += slen;
-                if (expect_false(dec->flags_readonly))
-                    SvREADONLY_on(sv);
-                *av_array = sv;
-            } else {
-                switch (elem_tag) {
-                    case SRL_HDR_VARINT:
-                    {
-                        UV uv;
-                        dec->buf.pos++;
-                        uv = srl_read_varint_uv(aTHX_ dec->pbuf);
-                        if (expect_true(uv <= (UV)IV_MAX)) {
-                            srl_array_set_iv(aTHX_ dec, av_array, (IV)uv);
-                        } else {
-                            SV * const sv = newSVuv(uv);
-                            if (expect_false(dec->flags_readonly))
-                                SvREADONLY_on(sv);
-                            *av_array = sv;
-                        }
-                        break;
-                    }
-                    case SRL_HDR_DOUBLE:
-                    {
-                        SV *sv;
-                        dec->buf.pos++;
-                        sv = newSVnv((NV)srl_read_double_val(aTHX_ dec));
-                        if (expect_false(dec->flags_readonly))
-                            SvREADONLY_on(sv);
-                        *av_array = sv;
-                        break;
-                    }
-                    case SRL_HDR_CANONICAL_UNDEF:
-                        if (expect_false(dec->proto_version < 3)) {
-                            dec->buf.pos++;
-                            SRL_RDR_ERROR(dec->pbuf, "CANONICAL_UNDEF tag requires protocol version 3 or later");
-                        }
-                        /* fall through */
-                    case SRL_HDR_UNDEF:
-                        dec->buf.pos++;
-                        if (SRL_DEC_HAVE_OPTION(dec, SRL_F_DECODER_USE_UNDEF)) {
-                            *av_array = &PL_sv_undef;
-                        } else {
-                            SV * const sv = FRESH_SV();
-                            if (expect_false(dec->flags_readonly))
-                                SvREADONLY_on(sv);
-                            *av_array = sv;
-                        }
-                        break;
-                    default:
-                        *av_array = FRESH_SV();
-                        srl_read_single_value(aTHX_ dec, *av_array, av_array);
-                        break;
-                }
             }
         }
     }
@@ -2335,7 +2403,7 @@ srl_croak_duplicate_key(pTHX_ srl_decoder_t *dec, const U8 *from, UV key_len_uv)
         "duplicate key %.*s in hash", display_len, display);
 }
 
-SRL_STATIC_INLINE void
+static SRL_NOINLINE void
 srl_read_hash(pTHX_ srl_decoder_t *dec, SV* into, U8 tag) {
     UV num_keys;
     if (tag) {
@@ -2368,106 +2436,141 @@ srl_read_hash(pTHX_ srl_decoder_t *dec, SV* into, U8 tag) {
     /* NOTE: contents of hash are stored VALUE/KEY, reverse from normal perl
      * storage, this is because it simplifies the hash storage logic somewhat */
     dec->owed_bytes += num_keys * 2;
-    for (; num_keys > 0 ; num_keys--) {
-        const U8 *from;
-        U8 tag;
-        SV **fetched_sv;
-        UV key_len_uv;
+    {
+#if !defined(OLDHASH) && defined(HV_FETCH_EMPTY_HE)
+        const int at_max_depth = dec->recursion_depth >= dec->max_recursion_depth;
+#endif
+        for (; num_keys > 0 ; num_keys--) {
+            const U8 *from;
+            U8 key_tag;
+            UV key_len_uv;
 #ifndef OLDHASH
-        U32 flags= 0;
+            U32 flags= 0;
 #endif
-        KEYLENTYPE key_len;
-        const UV keys_before = HvKEYS((HV *)into);
+            KEYLENTYPE key_len;
+#if defined(OLDHASH) || !defined(HV_FETCH_EMPTY_HE)
+            SV **fetched_sv;
+            const UV keys_before = HvKEYS((HV *)into);
+#endif
 
-        dec->owed_bytes -= 2;
-        SRL_RDR_ASSERT_SPACE(dec->pbuf,1," while reading key tag byte for HASH");
-        tag= (*dec->buf.pos++)&127;
-        if (IS_SRL_HDR_SHORT_BINARY(tag)) {
-            key_len_uv= SRL_HDR_SHORT_BINARY_LEN_FROM_TAG(tag);
-            SRL_CHECK_MAX_STRING_LENGTH(dec, key_len_uv, "hash key");
-            key_len= (KEYLENTYPE)key_len_uv;
-            SRL_RDR_ASSERT_SPACE(dec->pbuf,key_len," while reading string/SHORT_BINARY key");
-            from= dec->buf.pos;
-            dec->buf.pos += key_len;
-        } else if (tag == SRL_HDR_BINARY) {
-            key_len_uv= srl_read_varint_uv_length(aTHX_ dec->pbuf, " while reading string/BINARY key");
-            SRL_CHECK_MAX_STRING_LENGTH(dec, key_len_uv, "hash key");
-            key_len= (KEYLENTYPE)key_len_uv;
-            SRL_RDR_ASSERT_SPACE(dec->pbuf,key_len," while reading binary key");
-            from= dec->buf.pos;
-            dec->buf.pos += key_len;
-        } else if (tag == SRL_HDR_STR_UTF8) {
-            key_len_uv= srl_read_varint_uv_length(aTHX_ dec->pbuf, " while reading UTF8 key");
-            SRL_CHECK_MAX_STRING_LENGTH(dec, key_len_uv, "hash key");
-            key_len= (KEYLENTYPE)key_len_uv;
-            SRL_RDR_ASSERT_SPACE(dec->pbuf,key_len," while reading string key");
-            from= dec->buf.pos;
-            dec->buf.pos += key_len;
-#ifdef OLDHASH
-            key_len= -key_len;
-#else
-            flags= HVhek_UTF8;
-#endif
-        } else if (tag == SRL_HDR_COPY) {
-            const U8 *copytag_start = dec->buf.pos - 1;
-            UV ofs= srl_read_backref_offset(aTHX_ dec, " while reading COPY tag");
-            from= dec->buf.body_pos + ofs;
-            tag= *from++ & ~SRL_HDR_TRACK_FLAG;
-            if (IS_SRL_HDR_SHORT_BINARY(tag)) {
-                key_len_uv= SRL_HDR_SHORT_BINARY_LEN_FROM_TAG(tag);
+            dec->owed_bytes -= 2;
+            SRL_RDR_ASSERT_SPACE(dec->pbuf,1," while reading key tag byte for HASH");
+            key_tag= (*dec->buf.pos++)&127;
+            if (IS_SRL_HDR_SHORT_BINARY(key_tag)) {
+                key_len_uv= SRL_HDR_SHORT_BINARY_LEN_FROM_TAG(key_tag);
                 SRL_CHECK_MAX_STRING_LENGTH(dec, key_len_uv, "hash key");
                 key_len= (KEYLENTYPE)key_len_uv;
-            }
-            else
-            if (tag == SRL_HDR_BINARY) {
-                key_len_uv = S_read_varint_uv_length_char_ptr(
-                    aTHX_ &from, copytag_start,
-                    " while reading binary key via COPY"
-                );
+                SRL_RDR_ASSERT_SPACE(dec->pbuf,key_len," while reading string/SHORT_BINARY key");
+                from= dec->buf.pos;
+                dec->buf.pos += key_len;
+            } else if (key_tag == SRL_HDR_BINARY) {
+                key_len_uv= srl_read_varint_uv_length(aTHX_ dec->pbuf, " while reading string/BINARY key");
                 SRL_CHECK_MAX_STRING_LENGTH(dec, key_len_uv, "hash key");
-                key_len = (KEYLENTYPE)key_len_uv;
-            }
-            else
-            if (tag == SRL_HDR_STR_UTF8) {
-                key_len_uv = S_read_varint_uv_length_char_ptr(
-                    aTHX_ &from, copytag_start,
-                    " while reading UTF8-encoded key via COPY"
-                );
+                key_len= (KEYLENTYPE)key_len_uv;
+                SRL_RDR_ASSERT_SPACE(dec->pbuf,key_len," while reading binary key");
+                from= dec->buf.pos;
+                dec->buf.pos += key_len;
+            } else if (key_tag == SRL_HDR_STR_UTF8) {
+                key_len_uv= srl_read_varint_uv_length(aTHX_ dec->pbuf, " while reading UTF8 key");
                 SRL_CHECK_MAX_STRING_LENGTH(dec, key_len_uv, "hash key");
-                key_len = (KEYLENTYPE)key_len_uv;
+                key_len= (KEYLENTYPE)key_len_uv;
+                SRL_RDR_ASSERT_SPACE(dec->pbuf,key_len," while reading string key");
+                from= dec->buf.pos;
+                dec->buf.pos += key_len;
 #ifdef OLDHASH
                 key_len= -key_len;
 #else
                 flags= HVhek_UTF8;
 #endif
-            }
-            else {
-                SRL_RDR_ERROR_BAD_COPY(dec->pbuf, SRL_HDR_HASH);
-            }
-            if (expect_false(from > copytag_start
-                    || (UV)(copytag_start - from) < key_len_uv)) {
-                SRL_RDR_ERRORf2(dec->pbuf,
-                    COPY_OFFSET_ERROR_FMT_PREFIX " while reading key", (UV)ofs, key_len_uv);
-            }
-        } else {
-            SRL_RDR_ERROR_UNEXPECTED(dec->pbuf, tag, "a stringish type");
-        }
-        if (SvREADONLY(into)) {
-            SvREADONLY_off(into);
-        }
+            } else if (key_tag == SRL_HDR_COPY) {
+                const U8 *copytag_start = dec->buf.pos - 1;
+                UV ofs= srl_read_backref_offset(aTHX_ dec, " while reading COPY tag");
+                from= dec->buf.body_pos + ofs;
+                key_tag= *from++ & ~SRL_HDR_TRACK_FLAG;
+                if (IS_SRL_HDR_SHORT_BINARY(key_tag)) {
+                    key_len_uv= SRL_HDR_SHORT_BINARY_LEN_FROM_TAG(key_tag);
+                    SRL_CHECK_MAX_STRING_LENGTH(dec, key_len_uv, "hash key");
+                    key_len= (KEYLENTYPE)key_len_uv;
+                }
+                else
+                if (key_tag == SRL_HDR_BINARY) {
+                    key_len_uv = S_read_varint_uv_length_char_ptr(
+                        aTHX_ &from, copytag_start,
+                        " while reading binary key via COPY"
+                    );
+                    SRL_CHECK_MAX_STRING_LENGTH(dec, key_len_uv, "hash key");
+                    key_len = (KEYLENTYPE)key_len_uv;
+                }
+                else
+                if (key_tag == SRL_HDR_STR_UTF8) {
+                    key_len_uv = S_read_varint_uv_length_char_ptr(
+                        aTHX_ &from, copytag_start,
+                        " while reading UTF8-encoded key via COPY"
+                    );
+                    SRL_CHECK_MAX_STRING_LENGTH(dec, key_len_uv, "hash key");
+                    key_len = (KEYLENTYPE)key_len_uv;
 #ifdef OLDHASH
-        fetched_sv= hv_fetch((HV *)into, (char *)from, key_len, IS_LVALUE);
+                    key_len= -key_len;
 #else
-        fetched_sv= (SV **) hv_common((HV *)into, NULL, (char *)from, key_len, flags, HV_FETCH_LVALUE|HV_FETCH_JUST_SV, NULL, 0);
+                    flags= HVhek_UTF8;
 #endif
-        if (expect_false( !fetched_sv )) {
-            SRL_RDR_ERROR_PANIC(dec->pbuf, "failed to hv_store");
+                }
+                else {
+                    SRL_RDR_ERROR_BAD_COPY(dec->pbuf, SRL_HDR_HASH);
+                }
+                if (expect_false(from > copytag_start
+                        || (UV)(copytag_start - from) < key_len_uv)) {
+                    SRL_RDR_ERRORf2(dec->pbuf,
+                        COPY_OFFSET_ERROR_FMT_PREFIX " while reading key", (UV)ofs, key_len_uv);
+                }
+            } else {
+                SRL_RDR_ERROR_UNEXPECTED(dec->pbuf, key_tag, "a stringish type");
+            }
+            if (expect_false(SvREADONLY(into))) {
+                SvREADONLY_off(into);
+            }
+#if !defined(OLDHASH) && defined(HV_FETCH_EMPTY_HE)
+            {
+                HE *he;
+                /* Read a leaf value before its key goes in: the reader can
+                 * croak, and the hash may belong to the caller (decode's
+                 * output argument), so it must never hold a half-made
+                 * entry. A failed leaf simply leaves its key out. */
+                SV *leaf = NULL;
+                const int have_leaf = expect_true(!at_max_depth)
+                                   && srl_try_read_leaf_sv(aTHX_ dec, &leaf);
+                he = (HE *)hv_common((HV *)into, NULL, (char *)from, key_len, flags,
+                                     HV_FETCH_LVALUE|HV_FETCH_EMPTY_HE, NULL, 0);
+                if (expect_false(!he || HeVAL(he) != NULL)) {
+                    if (have_leaf)
+                        SvREFCNT_dec(leaf);
+                    if (!he)
+                        SRL_RDR_ERROR_PANIC(dec->pbuf, "failed to hv_store");
+                    srl_croak_duplicate_key(aTHX_ dec, from, key_len_uv);
+                }
+                if (have_leaf) {
+                    HeVAL(he) = leaf;
+                    continue;
+                }
+                HeVAL(he) = FRESH_SV();
+                srl_read_single_value(aTHX_ dec, HeVAL(he), &HeVAL(he));
+            }
+#else
+#ifdef OLDHASH
+            fetched_sv= hv_fetch((HV *)into, (char *)from, key_len, IS_LVALUE);
+#else
+            fetched_sv= (SV **) hv_common((HV *)into, NULL, (char *)from, key_len, flags, HV_FETCH_LVALUE|HV_FETCH_JUST_SV, NULL, 0);
+#endif
+            if (expect_false( !fetched_sv )) {
+                SRL_RDR_ERROR_PANIC(dec->pbuf, "failed to hv_store");
+            }
+            else
+            if ( expect_false( (UV)HvKEYS((HV *)into) == keys_before ) ) {
+                srl_croak_duplicate_key(aTHX_ dec, from, key_len_uv);
+            }
+            srl_read_single_value(aTHX_ dec, *fetched_sv, fetched_sv );
+#endif
         }
-        else
-        if ( expect_false( (UV)HvKEYS((HV *)into) == keys_before ) ) {
-            srl_croak_duplicate_key(aTHX_ dec, from, key_len_uv);
-        }
-        srl_read_single_value(aTHX_ dec, *fetched_sv, fetched_sv );
     }
 }
 
@@ -2515,36 +2618,118 @@ srl_read_refn(pTHX_ srl_decoder_t *dec, SV* into)
     }
 }
 
+#ifdef FOLLOW_REFERENCES_IF_NOT_STASHED
+/* A REFP names its referent without the OBJECT that gave it its class.
+ * An OBJECT can even bless an earlier value after the selected slice.
+ * Index the first logical root once, without decoding its values. */
+SRL_STATIC_INLINE void
+srl_index_partial_objects(pTHX_ srl_decoder_t *dec)
+{
+    srl_reader_buffer_t scan = dec->buf;
+    UV pending = 1;
+    if (dec->partial_index->indexed) return;
+    scan.pos = scan.body_start;
+    scan.end = dec->partial_index->end;
+    while (pending) {
+        UV object = SRL_RDR_BODY_POS_OFS(&scan);
+        U8 tag;
+        UV children = srl_reader_scan_token(aTHX_ &scan, dec->proto_version, &tag);
+        pending--;
+        if (children > UV_MAX - pending)
+            SRL_RDR_ERROR(&scan, "Container child count overflow");
+        pending += children;
+        if (tag == SRL_HDR_OBJECT || tag == SRL_HDR_OBJECTV ||
+            tag == SRL_HDR_OBJECT_FREEZE || tag == SRL_HDR_OBJECTV_FREEZE) {
+            srl_reader_buffer_t value = scan;
+            int refn = 0;
+            while (SRL_RDR_NOT_DONE(&value)) {
+                U8 raw = *value.pos;
+                U8 kind = raw & ~SRL_HDR_TRACK_FLAG;
+                UV target = SRL_RDR_BODY_POS_OFS(&value);
+                if (raw & SRL_HDR_TRACK_FLAG) {
+                    if (!dec->partial_index->object_offsets) dec->partial_index->object_offsets = srl_inthash_new();
+                    srl_inthash_store(dec->partial_index->object_offsets, (UV)target, INT2PTR(void *, object));
+                }
+                value.pos++;
+                if (kind == SRL_HDR_PAD || (!refn && srl_reader_is_reference_prefix(kind))) continue;
+                if (!refn && kind == SRL_HDR_REFN) {
+                    refn = 1;
+                    continue;
+                }
+                if (!refn && kind == SRL_HDR_REFP) {
+                    target = srl_read_varint_uv_offset(aTHX_ &value, " while scanning a blessed reference");
+                    if (!dec->partial_index->late_objects) dec->partial_index->late_objects = srl_inthash_new();
+                    srl_inthash_store(dec->partial_index->late_objects, (UV)target, INT2PTR(void *, object));
+                }
+                break;
+            }
+        }
+    }
+    dec->partial_index->indexed = 1;
+}
+#endif
+
 SRL_STATIC_INLINE SV *
 srl_follow_refp_alias_reference(pTHX_ srl_decoder_t *dec, UV offset, int is_refn_referent)
 {
     SV* into = sv_2mortal(FRESH_SV());
     srl_reader_char_ptr orig_pos = dec->buf.pos;
     srl_reader_char_ptr new_pos = dec->buf.body_pos + offset;
+#ifdef FOLLOW_REFERENCES_IF_NOT_STASHED
+    UV object = 0;
+#endif
 
     if (new_pos >= orig_pos) {
         SRL_RDR_ERROR(dec->pbuf, "Corrupted packed. Reference offset points forward!");
     }
 
+#ifdef FOLLOW_REFERENCES_IF_NOT_STASHED
+    if (*new_pos & SRL_HDR_TRACK_FLAG) {
+        srl_index_partial_objects(aTHX_ dec);
+        if (dec->partial_index->object_offsets)
+            object = PTR2UV(srl_inthash_fetch(dec->partial_index->object_offsets, (UV)offset));
+        if (object && object < offset) {
+            SV *target;
+            dec->buf.pos = dec->buf.body_pos + object;
+            srl_read_single_value(aTHX_ dec, into, NULL);
+            dec->buf.pos = orig_pos;
+            target = dec->ref_seenhash
+                ? (SV *) srl_inthash_fetch(dec->ref_seenhash, (UV)offset)
+                : NULL;
+            if (!target) SRL_RDR_ERROR(dec->pbuf, "Object did not define its tracked value");
+            return target;
+        }
+    }
+#endif
     /* Remember the target before reading it, as if it had been tracked:
      * a reference inside it to the same offset (a cycle) then finds it
      * instead of reading it again until the recursion limit, and so does
      * every later reference, which would otherwise read it again each
      * time (exponentially often for a chain of such references). */
-    PTABLE_store(dec->ref_seenhash, (void *)offset, (void *)into);
+    srl_inthash_store(srl_dec_get_ref_seenhash(dec), (UV)offset, into);
 
     dec->buf.pos = new_pos;
     /* a REFP target is the referent of the original REFN, so it may be a
      * bare ARRAY or HASH tag; an ALIAS target never is */
-    srl_read_single_value_ex(aTHX_ dec, into, NULL, is_refn_referent);
+    while (new_pos < dec->buf.end && (*new_pos & ~SRL_HDR_TRACK_FLAG) == SRL_HDR_PAD)
+        new_pos++;
+    if (new_pos < dec->buf.end && (*new_pos & ~SRL_HDR_TRACK_FLAG) == SRL_HDR_ALIAS) {
+        AV *owner = (AV *)sv_2mortal((SV *)newAV());
+        SV **slot = av_store(owner, 0, SvREFCNT_inc(into));
+        srl_read_single_value_ex(aTHX_ dec, into, slot, is_refn_referent);
+        into = *slot; /* decoding an alias replaces the containing slot */
+        srl_inthash_store(srl_dec_get_ref_seenhash(dec), (UV)offset, into);
+    } else {
+        srl_read_single_value_ex(aTHX_ dec, into, NULL, is_refn_referent);
+    }
     dec->buf.pos = orig_pos;
     return into;
 }
 
-SRL_STATIC_INLINE AV *
+SRL_STATIC_INLINE srl_class_slot_t *
 srl_follow_objectv_reference(pTHX_ srl_decoder_t *dec, UV offset)
 {
-    AV *av= NULL;
+    srl_class_slot_t *slot;
     srl_reader_char_ptr orig_pos = dec->buf.pos;
     srl_reader_char_ptr new_pos = dec->buf.body_pos + offset;
 
@@ -2552,15 +2737,18 @@ srl_follow_objectv_reference(pTHX_ srl_decoder_t *dec, UV offset)
         SRL_RDR_ERROR(dec->pbuf, "Corrupted packed. Reference offset points forward!");
     }
 
-    SRL_ASSERT_REF_PTR_TABLES(dec); /* init dec->ref_stashes and dec->ref_bless_av */
+    SRL_ASSERT_REF_PTR_TABLES(dec);
 
     dec->buf.pos = new_pos;
     /* call srl_read_object() with read_class_name_only=1 */
     /* into and obj_tag are not used in this case */
     srl_read_object(aTHX_ dec, NULL, 0, 1);
-    av= (AV *)PTABLE_fetch(dec->ref_bless_av, (void *)offset);
+    /* An out-of-slice class-name definition did not schedule the ordinary
+     * OBJECT finalization that also finishes its later OBJECTV values. */
+    SRL_DEC_SET_OPTION(dec, SRL_F_DECODER_NEEDS_FINALIZE);
+    slot = srl_class_slot(dec, offset);
     dec->buf.pos = orig_pos;
-    return av;
+    return slot;
 }
 
 /* reuse a reference to a previous item */
@@ -2628,18 +2816,18 @@ srl_read_weaken(pTHX_ srl_decoder_t *dec, SV* into)
     }
 }
 
-/* dec->ref_stashes maps the offset of a class name to its stash, or to
- * the class name itself (a mortal string) while no package of that name
- * exists: reading a class name must not create a package, as that is
- * permanent. Returns the stash, creating the package if necessary. */
+/* A class slot holds the class's stash, or the class name itself (a
+ * mortal string) while no package of that name exists: reading a class
+ * name must not create a package, as that is permanent. Returns the
+ * stash, creating the package if necessary. */
 SRL_STATIC_INLINE HV *
-srl_class_stash(pTHX_ srl_decoder_t *dec, UV pos, SV *class_entry)
+srl_class_stash(pTHX_ srl_class_slot_t *slot)
 {
     HV *stash;
-    if (SvTYPE(class_entry) == SVt_PVHV)
-        return (HV *)class_entry;
-    stash= gv_stashsv(class_entry, GV_ADD);
-    PTABLE_store(dec->ref_stashes, (void *)pos, (void *)stash);
+    if (SvTYPE(slot->class_entry) == SVt_PVHV)
+        return (HV *)slot->class_entry;
+    stash= gv_stashsv(slot->class_entry, GV_ADD);
+    slot->class_entry= (SV *)stash;
     return stash;
 }
 
@@ -2689,7 +2877,9 @@ srl_is_canonical_regexp_object(pTHX_ SV *value, SV *class_entry)
 SRL_STATIC_INLINE void
 srl_read_objectv(pTHX_ srl_decoder_t *dec, SV* into, U8 obj_tag)
 {
-    AV *av= NULL;
+    srl_class_slot_t *slot;
+    SV *class_entry;
+    AV *av;
     STRLEN ofs;
 
     if (expect_false( obj_tag == SRL_HDR_OBJECTV_FREEZE &&
@@ -2698,38 +2888,32 @@ srl_read_objectv(pTHX_ srl_decoder_t *dec, SV* into, U8 obj_tag)
 
     ofs= srl_read_backref_offset(aTHX_ dec, " while reading OBJECTV(_FREEZE) classname");
 
-    if (expect_false( !dec->ref_bless_av )) {
+    if (expect_false( !dec->ref_classes )) {
 #ifdef FOLLOW_REFERENCES_IF_NOT_STASHED
-        SRL_ASSERT_REF_PTR_TABLES(dec); /* init dec->ref_stashes and dec->ref_bless_av */
+        SRL_ASSERT_REF_PTR_TABLES(dec);
 #else
         SRL_RDR_ERROR(dec->pbuf, "Corrupted packet. OBJECTV(_FREEZE) used without "
                       "preceding OBJECT(_FREEZE) to define classname");
 #endif
     }
 
-    av= (AV *)PTABLE_fetch(dec->ref_bless_av, (void *)ofs);
-    if (expect_false( NULL == av )) {
+    slot= srl_class_slot(dec, (UV)ofs);
+    if (expect_false( NULL == slot )) {
 #ifdef FOLLOW_REFERENCES_IF_NOT_STASHED
-        av = srl_follow_objectv_reference(aTHX_ dec, (UV) ofs);
-        if (expect_false( NULL == av ))
+        slot = srl_follow_objectv_reference(aTHX_ dec, (UV) ofs);
+        if (expect_false( NULL == slot ))
 #endif
             SRL_RDR_ERRORf1(dec->pbuf, "Corrupted packet. OBJECTV(_FREEZE) references unknown classname offset: %"UVuf, (UV)ofs);
     }
-
-    {
-        SV *class_entry = (SV *)PTABLE_fetch(dec->ref_stashes, (void *)ofs);
-        if (expect_false(!class_entry))
-            SRL_RDR_ERROR(dec->pbuf, "Missing class for OBJECTV(_FREEZE)");
-        srl_track_class(aTHX_ dec, class_entry);
-    }
+    /* Decoding the object below can add classes, which may move the slots,
+     * so keep what is needed afterwards. */
+    class_entry= slot->class_entry;
+    av= slot->objects;
+    srl_track_class(aTHX_ dec, class_entry);
 
     /* checking tag: SRL_HDR_OBJECTV_FREEZE or SRL_HDR_OBJECTV? */
     if (expect_false( obj_tag == SRL_HDR_OBJECTV_FREEZE )) {
-        SV *class_entry= (SV *) PTABLE_fetch(dec->ref_stashes, (void *)ofs);
-        if (expect_false( class_entry == NULL ))
-            SRL_RDR_ERROR(dec->pbuf, "Corrupted packet. OBJECTV(_FREEZE) used without "
-                          "preceding OBJECT(_FREEZE) to define classname");
-        srl_read_frozen_object(aTHX_ dec, srl_class_stash(aTHX_ dec, ofs, class_entry), into);
+        srl_read_frozen_object(aTHX_ dec, srl_class_stash(aTHX_ slot), into);
     } else {
         /* SRL_HDR_OBJECTV, not SRL_HDR_OBJECTV_FREEZE */
         /* now deparse the thing we are going to bless */
@@ -2738,7 +2922,6 @@ srl_read_objectv(pTHX_ srl_decoder_t *dec, SV* into, U8 obj_tag)
         if (expect_false(!SvROK(into)))
             SRL_RDR_ERROR(dec->pbuf, "OBJECT(V) must be followed by a reference");
         if (expect_false(SRL_DEC_HAVE_OPTION(dec, SRL_F_DECODER_REFUSE_OBJECTS))) {
-            SV *class_entry = (SV *)PTABLE_fetch(dec->ref_stashes, (void *)ofs);
             if (!srl_is_canonical_regexp_object(aTHX_ into, class_entry))
                 SRL_RDR_ERROR_REFUSE_OBJECT(dec->pbuf);
         }
@@ -2748,18 +2931,12 @@ srl_read_objectv(pTHX_ srl_decoder_t *dec, SV* into, U8 obj_tag)
         av_push(av, SvREFCNT_inc(into));
 
 #if USE_588_WORKAROUND
-        {
-            /* See 'define USE_588_WORKAROUND' above for a discussion of what this does. */
-            SV *class_entry= PTABLE_fetch(dec->ref_stashes, (void *)ofs);
-            if (expect_false( class_entry == NULL ))
-                SRL_RDR_ERROR(dec->pbuf, "Corrupted packet. OBJECTV(_FREEZE) used without "
-                              "preceding OBJECT(_FREEZE) to define classname");
-            if (!SRL_DEC_HAVE_OPTION(dec, SRL_F_DECODER_NO_BLESS_OBJECTS)) {
-                HV *stash = srl_class_stash(aTHX_ dec, ofs, class_entry);
-                if (!srl_class_allowed(aTHX_ dec->allow_hash, dec->allow_cb, stash))
-                    SRL_RDR_ERRORf1(dec->pbuf, "Object class '%s' is not in allow_classes", HvNAME(stash));
-                sv_bless(into, stash);
-            }
+        /* See 'define USE_588_WORKAROUND' above for a discussion of what this does. */
+        if (!SRL_DEC_HAVE_OPTION(dec, SRL_F_DECODER_NO_BLESS_OBJECTS)) {
+            HV *stash = srl_class_stash(aTHX_ srl_class_slot(dec, (UV)ofs));
+            if (!srl_class_allowed(aTHX_ dec->allow_hash, dec->allow_cb, stash))
+                SRL_RDR_ERRORf1(dec->pbuf, "Object class '%s' is not in allow_classes", HvNAME(stash));
+            sv_bless(into, stash);
         }
 #endif
     }
@@ -2770,6 +2947,7 @@ SRL_STATIC_INLINE void
 srl_read_object(pTHX_ srl_decoder_t *dec, SV* into, U8 obj_tag, int read_class_name_only)
 {
     SV *class_entry= NULL; /* stash or class name, see srl_class_stash() */
+    srl_class_slot_t *slot= NULL;
     AV *av= NULL;
     STRLEN storepos= 0;
     UV ofs= 0;
@@ -2792,7 +2970,7 @@ srl_read_object(pTHX_ srl_decoder_t *dec, SV* into, U8 obj_tag, int read_class_n
 
     /* Now read the class name and cache it */
     storepos= SRL_RDR_BODY_POS_OFS(dec->pbuf);
-    tag= *dec->buf.pos++;
+    tag= *dec->buf.pos++ & ~SRL_HDR_TRACK_FLAG;
 
     if (IS_SRL_HDR_SHORT_BINARY(tag)) {
         key_len_uv= SRL_HDR_SHORT_BINARY_LEN_FROM_TAG(tag);
@@ -2832,12 +3010,12 @@ srl_read_object(pTHX_ srl_decoder_t *dec, SV* into, U8 obj_tag, int read_class_n
         storepos= ofs;
         /* if this string was seen before as part of a classname then we expect
          * a stash available below. However it might have been serialized as a key
-         * or something like that, which would mean we don't have an entry in ref_stashes
-         * anymore. So first we check if we have a stash. If we do, then we can avoid
+         * or something like that, which would mean we don't have a class slot for
+         * it. So first we check if we have one. If we do, then we can avoid
          * some work. */
-        if (expect_true( dec->ref_stashes != NULL )) {
-            class_entry= (SV *) PTABLE_fetch(dec->ref_stashes, (void *)ofs);
-        }
+        slot= srl_class_slot(dec, (UV)ofs);
+        if (slot)
+            class_entry= slot->class_entry;
         /* Check if we actually got a class_entry back. If we didn't then we need
          * to deserialize the class name */
         if (!class_entry) {
@@ -2892,9 +3070,9 @@ srl_read_object(pTHX_ srl_decoder_t *dec, SV* into, U8 obj_tag, int read_class_n
     /* A COPY of this OBJECT tag re-reads an inline class name at the same
      * offset; reuse its registration so objects queued earlier against it
      * are still blessed. */
-    if (!class_entry)
-        class_entry= (SV *) PTABLE_fetch(dec->ref_stashes, (void *)storepos);
-    if (!class_entry) {
+    if (!slot)
+        slot= srl_class_slot(dec, (UV)storepos);
+    if (!slot) {
         /* no class stash - so we need to look it up and then store it away
          * for future use. Only a frozen object needs the package now; for
          * the others it is created when they are blessed. */
@@ -2902,24 +3080,16 @@ srl_read_object(pTHX_ srl_decoder_t *dec, SV* into, U8 obj_tag, int read_class_n
             obj_tag == SRL_HDR_OBJECT_FREEZE ? flags : flags & ~GV_ADD);
         if (!class_entry)
             class_entry= sv_2mortal(newSVpvn_flags((char *)from, key_len, flags & SVf_UTF8));
-        PTABLE_store(dec->ref_stashes, (void *)storepos, (void *)class_entry);
-        /* Since this is the first time we have seen this stash then it is the first time
-         * that we have stored an item in the ref_bless_av hash as well. So create a new one
-         * and store it away. */
-        av= newAV();
-        sv_2mortal((SV*)av);
-        PTABLE_store(dec->ref_bless_av, (void *)storepos, (void *)av);
+        /* The first time we see this class, so it has no objects yet. */
+        slot= srl_add_class_slot(aTHX_ dec, (UV)storepos, class_entry);
     } else {
-        /* we have a class stash so we should have a ref_bless_av as well. */
-        av= (AV *)PTABLE_fetch(dec->ref_bless_av, (void *)storepos);
-        if ( !av )
-            SRL_RDR_ERRORf1(dec->pbuf, "Panic, no ref_bless_av for %"UVuf, (UV)storepos);
+        class_entry= slot->class_entry;
     }
+    av= slot->objects;
 
 #ifdef FOLLOW_REFERENCES_IF_NOT_STASHED
-    /* at this point we have class name read and have coressponding records in
-     * dec->dec->ref_stashes and dec->ref_bless_av. So, we can simply fetch
-     * from hashes outside this function. The code */
+    /* at this point we have read the class name and given it a class slot,
+     * which callers can look up by its offset. */
     if (read_class_name_only) return;
 #else
     assert(into != NULL);
@@ -2929,7 +3099,7 @@ srl_read_object(pTHX_ srl_decoder_t *dec, SV* into, U8 obj_tag, int read_class_n
     srl_track_class(aTHX_ dec, class_entry);
     SRL_DEC_SET_OPTION(dec, SRL_F_DECODER_NEEDS_FINALIZE);
     if (expect_false( obj_tag == SRL_HDR_OBJECT_FREEZE )) {
-        srl_read_frozen_object(aTHX_ dec, srl_class_stash(aTHX_ dec, storepos, class_entry), into);
+        srl_read_frozen_object(aTHX_ dec, srl_class_stash(aTHX_ slot), into);
     } else {
 
         /* We now have a stash so we /could/ bless... except that
@@ -2951,7 +3121,7 @@ srl_read_object(pTHX_ srl_decoder_t *dec, SV* into, U8 obj_tag, int read_class_n
 #if USE_588_WORKAROUND
         /* See 'define USE_588_WORKAROUND' above for a discussion of what this does. */
         if (!SRL_DEC_HAVE_OPTION(dec, SRL_F_DECODER_NO_BLESS_OBJECTS)) {
-            HV *stash = srl_class_stash(aTHX_ dec, storepos, class_entry);
+            HV *stash = srl_class_stash(aTHX_ srl_class_slot(dec, (UV)storepos));
             if (!srl_class_allowed(aTHX_ dec->allow_hash, dec->allow_cb, stash))
                 SRL_RDR_ERRORf1(dec->pbuf, "Object class '%s' is not in allow_classes", HvNAME(stash));
             sv_bless(into, stash);
@@ -2984,17 +3154,17 @@ srl_read_frozen_object(pTHX_ srl_decoder_t *dec, HV *class_stash, SV *into)
         SRL_RDR_ERROR(dec->pbuf, "Corrupted packet. OBJECT(V)_FREEZE must be followed by an array reference");
 
     if (!dec->ref_thawhash)
-        SAFE_PTABLE_NEW(dec->ref_thawhash);
+        dec->ref_thawhash = srl_inthash_new();
 
     /* REFP may reuse a frozen object, but a second frozen declaration must
      * not overwrite the class/fixup record for the same argument array. */
-    if (expect_false(PTABLE_find(dec->ref_thawhash, (void *)SvRV(into))))
+    if (expect_false(srl_inthash_find(dec->ref_thawhash, PTR2UV(SvRV(into)))))
         SRL_RDR_ERROR(dec->pbuf, "Frozen argument array is already assigned to an object");
 
     /* we need to do this *after* we have called srl_read_single_value() as
        we use the address of the AV that into references as the key to find the
        class stash. */
-    PTABLE_store(dec->ref_thawhash, (void *)SvRV(into), (void *)class_stash);
+    srl_inthash_store(dec->ref_thawhash, PTR2UV(SvRV(into)), class_stash);
 }
 
 /* Invoke a THAW callback on the given class. Pass in the next item in the
@@ -3084,6 +3254,7 @@ srl_read_regexp(pTHX_ srl_decoder_t *dec, SV* into)
 {
     SV *sv_pat= sv_2mortal(FRESH_SV());
     U8 pat_tag;
+    U8 mod_tag;
     /* The pattern must be a string. Given a reference to an existing
      * regexp, CALLREGCOMP returns that regexp itself. A COPY may only
      * point at a string, which is checked after reading it. */
@@ -3099,7 +3270,8 @@ srl_read_regexp(pTHX_ srl_decoder_t *dec, SV* into)
     /* For now we will serialize the flags as ascii strings. Maybe we should use
      * something else but this is easy to debug and understand - since the modifiers
      * are tagged it doesn't matter much, we can add other tags later */
-    if ( expect_true( IS_SRL_HDR_SHORT_BINARY(*dec->buf.pos) ) ) {
+    mod_tag = *dec->buf.pos & ~SRL_HDR_TRACK_FLAG;
+    if ( expect_true( IS_SRL_HDR_SHORT_BINARY(mod_tag) ) ) {
         U8 mod_len= SRL_HDR_SHORT_BINARY_LEN_FROM_TAG(*dec->buf.pos++);
         U32 flags= 0;
         U8 seen_x = 0;
@@ -3254,6 +3426,15 @@ srl_read_extend(pTHX_ srl_decoder_t *dec, SV* into)
     return 0;
 }
 
+/* Outside the core, SV_DO_COW_SVSETSV is 0 and sv_setsv() never shares a
+ * buffer. SV_COW_SHARED_HASH_KEYS asks for copy-on-write explicitly; perls
+ * without it simply copy. */
+#ifdef SV_COW_SHARED_HASH_KEYS
+#define SRL_SV_COW_FLAGS (SV_COW_SHARED_HASH_KEYS|SV_NOSTEAL)
+#else
+#define SRL_SV_COW_FLAGS SV_NOSTEAL
+#endif
+
 static SRL_NOINLINE void
 srl_read_copy(pTHX_ srl_decoder_t *dec, SV* into)
 {
@@ -3270,6 +3451,38 @@ srl_read_copy(pTHX_ srl_decoder_t *dec, SV* into)
     if (expect_false( target_start >= copytag_start )) {
         SRL_RDR_ERRORf1(dec->pbuf, "COPY target %d must precede its own tag", (int)ofs);
     }
+    {
+        /* COPY may only repeat a string. Encoders use it for repeated keys,
+         * class names and string values; a COPY of anything else was never
+         * legal, and repeating a large container a few bytes at a time lets
+         * a small document build an enormous structure. */
+        const U8 target_tag = *target_start & ~SRL_HDR_TRACK_FLAG;
+        if (expect_false( target_tag != SRL_HDR_BINARY
+                       && target_tag != SRL_HDR_STR_UTF8
+                       && ( target_tag < SRL_HDR_SHORT_BINARY_LOW
+                         || target_tag > SRL_HDR_SHORT_BINARY_HIGH ) ))
+        {
+            SRL_RDR_ERRORf1(dec->pbuf, "COPY target %d is not a string", (int)ofs);
+        }
+    }
+    if (dec->copy_strings) {
+        /* A later COPY of the same string shares the first copy's buffer
+         * through copy-on-write where Perl supports it, so a big string
+         * repeated by many COPYs is not rebuilt for each of them. */
+        SV *shared = (SV *)srl_inthash_fetch(dec->copy_strings, PTR2UV(target_start));
+        if (shared) {
+            sv_setsv_flags(into, shared, SRL_SV_COW_FLAGS);
+#if defined(PERL_COPY_ON_WRITE) || defined(PERL_NEW_COPY_ON_WRITE)
+            /* A buffer counts its sharers in one byte, so after about 254
+             * of them sv_setsv() makes a full copy. Share that new buffer
+             * from now on, rather than copying every later COPY in full.
+             * Perls 5.20 and 5.22 spell the macro PERL_NEW_COPY_ON_WRITE. */
+            if (SvPOK(into) && SvPVX_const(into) != SvPVX_const(shared))
+                sv_setsv_flags(shared, into, SRL_SV_COW_FLAGS);
+#endif
+            return;
+        }
+    }
     dec->save_pos= dec->buf.pos;
     dec->buf.pos= target_start;
     /* Bound the entire copied value, including lengths and nested values,
@@ -3282,6 +3495,17 @@ srl_read_copy(pTHX_ srl_decoder_t *dec, SV* into)
     dec->buf.end= packet_end;
     dec->buf.pos= dec->save_pos;
     dec->save_pos= 0;
+    {
+        SV *shared;
+        if (!dec->copy_strings) {
+            dec->copy_strings = srl_inthash_new();
+            dec->copy_strings_av = newAV();
+        }
+        shared = newSV(0);
+        sv_setsv_flags(shared, into, SRL_SV_COW_FLAGS);
+        av_push(dec->copy_strings_av, shared);
+        srl_inthash_store(dec->copy_strings, PTR2UV(target_start), shared);
+    }
 }
 
 
@@ -3293,7 +3517,48 @@ srl_read_copy(pTHX_ srl_decoder_t *dec, SV* into)
 void
 srl_decode_single_value(pTHX_ srl_decoder_t *dec, SV* into, SV** container)
 {
+#ifdef FOLLOW_REFERENCES_IF_NOT_STASHED
+    srl_reader_char_ptr start = dec->buf.pos;
+#endif
     srl_read_single_value(aTHX_ dec, into, container);
+#ifdef FOLLOW_REFERENCES_IF_NOT_STASHED
+    if (start != dec->buf.body_start && dec->ref_seenhash && srl_inthash_count(dec->ref_seenhash)) {
+        srl_reader_char_ptr end = dec->buf.pos;
+        srl_index_partial_objects(aTHX_ dec);
+        if (dec->partial_index->late_objects) {
+            ptable_ptr late = dec->partial_index->late_objects;
+            ptable_ptr seen = dec->ref_seenhash;
+            ptable_ptr smaller = srl_inthash_count(late) < srl_inthash_count(seen) ? late : seen;
+            SRL_INTHASH_ENTRY_t *entry;
+            SRL_INTHASH_ITER_t it;
+            AV *pending = NULL;
+            srl_inthash_iter_init(smaller, &it);
+            while ((entry = srl_inthash_iter_next(&it))) {
+                UV offset = PTR2UV(srl_inthash_fetch(late, entry->key));
+                if (offset && srl_inthash_fetch(seen, entry->key)) {
+                    srl_reader_char_ptr obj = dec->buf.body_pos + offset;
+                    if (obj < start || obj >= end) {
+                        if (!pending) pending = (AV *)sv_2mortal((SV *)newAV());
+                        av_push(pending, newSVuv(offset));
+                    }
+                }
+            }
+            /* Replaying a class declaration can add tracked values: finish
+             * iterating over the original table before modifying it. */
+            if (pending) {
+                SSize_t i;
+                for (i = 0; i <= av_len(pending); ++i) {
+                    SV *wrapper = sv_2mortal(FRESH_SV());
+                    dec->buf.pos = dec->buf.body_pos + SvUV(*av_fetch(pending, i, 0));
+                    srl_read_single_value(aTHX_ dec, wrapper, NULL);
+                }
+            }
+            dec->buf.pos = end;
+        }
+    }
+#endif
+    if (expect_false(SRL_DEC_HAVE_OPTION(dec, SRL_F_DECODER_NEEDS_FINALIZE)))
+        srl_finalize_structure(aTHX_ dec);
 }
 
 SRL_STATIC_INLINE void

@@ -86,7 +86,7 @@
             "Test2::V0" : "0",
             "Test2::Warnings" : "0",
             "Test::Deep" : "0",
-            "Test::JSON::Schema::Acceptance" : "1.026",
+            "Test::JSON::Schema::Acceptance" : "1.039",
             "perl" : "5.020"
          }
       },
@@ -171,7 +171,7 @@
    "provides" : {
       "JSON::Schema::Tiny" : {
          "file" : "lib/JSON/Schema/Tiny.pm",
-         "version" : "0.037"
+         "version" : "0.038"
       }
    },
    "release_status" : "stable",
@@ -186,7 +186,7 @@
          "web" : "https://github.com/karenetheridge/JSON-Schema-Tiny"
       }
    },
-   "version" : "0.037",
+   "version" : "0.038",
    "x_Dist_Zilla" : {
       "perl" : {
          "version" : "5.045005"
@@ -1067,7 +1067,7 @@
                   "branch" : null,
                   "changelog" : "Changes",
                   "signed" : 0,
-                  "tag" : "v0.037",
+                  "tag" : "v0.038",
                   "tag_format" : "v%V",
                   "tag_message" : "v%v%t%n%n%c"
                },

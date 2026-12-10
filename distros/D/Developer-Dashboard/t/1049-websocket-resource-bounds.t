@@ -25,6 +25,27 @@ use Developer::Dashboard::IndicatorStore;
 
 my $LOADED = eval { require Developer::Dashboard::WebSocket; 1 };
 
+use JSON::PP ();
+my $JSON = JSON::PP->new->allow_nonref;
+
+# Item 87 re-pin helper: the payloads of the envelopes for one
+# identity, in arrival order. A frame that is not an envelope for
+# that identity becomes the sentinel string, so shape assertions
+# fail on it by name.
+sub payloads_of {
+    my ( $identity, @frames ) = @_;
+    my @out;
+    for my $frame (@frames) {
+        my $env = eval { $JSON->decode($frame) };
+        push @out,
+          ( $env && ref $env eq 'HASH' && ( $env->{identity} // '' ) eq $identity
+              && defined $env->{payload} && !ref $env->{payload} )
+          ? $env->{payload}
+          : '__NOT_AN_ENVELOPE__';
+    }
+    return @out;
+}
+
 my $home = Local::WebSocketProbe::make_home();
 local $ENV{HOME} = $home;
 my ( $paths, $config ) = Local::WebSocketProbe::paths_and_config($home);
@@ -107,7 +128,7 @@ SKIP: {
         my ( $sock, undef ) = Local::WebSocketProbe::ws_handshake($port);
         Local::WebSocketProbe::ws_send_frame( $sock, fin => 0, opcode => 1, payload => 'ws:collector:ws' );
         Local::WebSocketProbe::ws_send_frame( $sock, fin => 1, opcode => 0, payload => '.demo' );
-        my @lines = Local::WebSocketProbe::ws_collect_text( $sock, 3 );
+        my @lines = payloads_of( 'ws:collector:ws.demo', Local::WebSocketProbe::ws_collect_text( $sock, 3 ) );
         ok( ( grep { /^tick \d+$/ } @lines ),
             'control: a fragmented subscription inside the cap is delivered whole' );
         close $sock;

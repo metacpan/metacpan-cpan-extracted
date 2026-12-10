@@ -30,6 +30,7 @@ do_for_pg {
         my $like    = $users->where({name => {-like => 'B%'}});              # ( "name" LIKE ? )
         my $range   = $users->where({id   => {'>'   => 10, '<' => 20}});     # ( ( "id" < ? AND "id" > ? ) )
         my $in      = $users->where({id   => {-in   => [1, 2, 3]}});         # ( "id" IN ( ?, ?, ? ) )
+        my $ids     = $users->where({id   => [1, 2, 3]});                    # ( "id" IN ( ?, ?, ? ) )
         my $any     = $users->where([{name => 'Bob'}, {email => undef}]);    # ( ( "name" = ? OR "email" IS NULL ) )
         my $marker  = $users->where({id => {'>' => sql('? * 2', 5)}});       # ( "id" > ? * 2 )
         my $literal = $users->where({id => \['> ?', [id => 10]]});           # ( "id" > ? )
@@ -43,6 +44,7 @@ do_for_pg {
         is($where->($like),    '( "name" LIKE ? )',                               "-like");
         is($where->($range),   '( ( "id" < ? AND "id" > ? ) )',                   "a range");
         is($where->($in),      '( "id" IN ( ?, ?, ? ) )',                         "-in");
+        is($where->($ids),     '( "id" IN ( ?, ?, ? ) )',                         "an arrayref of values is IN");
         is($where->($any),     '( ( "name" = ? OR "email" IS NULL ) )',           "an arrayref is OR");
         is($where->($marker),  '( "id" > ? * 2 )',                                "an sql marker");
         is($where->($literal), '( "id" > ? )',                                    "literal SQL");

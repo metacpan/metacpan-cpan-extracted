@@ -1,0 +1,54 @@
+{
+   "abstract" : "PyTorch / LibTorch C++ tensor and inference engine for PDL ndarrays",
+   "author" : [
+      "C.J. Collier <cjac@google.com>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "PDL-ML-Engine-LibTorch",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "Alien::LibTorch" : "0.01",
+            "ExtUtils::CppGuess" : "0.26",
+            "PDL" : "2.093"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "PDL" : "2.093"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/PDLPorters/PDL-ML-Engine-LibTorch/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/PDLPorters/PDL-ML-Engine-LibTorch.git",
+         "web" : "https://github.com/PDLPorters/PDL-ML-Engine-LibTorch"
+      }
+   },
+   "version" : "0.014",
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

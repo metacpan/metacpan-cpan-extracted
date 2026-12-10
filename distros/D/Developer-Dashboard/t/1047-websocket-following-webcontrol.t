@@ -22,8 +22,43 @@ use Developer::Dashboard::IndicatorStore;
 # releases the websocket listener, starting brings it back, and the web
 # control layer is wired to the module (a source pin over the two web
 # control modules, since the wiring itself is what AC9 promises).
+#
+# Item 87 re-pin: producer frames travel inside the frame envelope, so
+# the delivery assertions below read the payload of the envelope
+# carrying this subscription's identity, and the stream-ended frame is
+# the envelope whose payload names the end; a frame that is not such
+# an envelope maps to a sentinel and fails by name.
 
 my $LOADED = eval { require Developer::Dashboard::WebSocket; 1 };
+
+use JSON::PP ();
+my $JSON = JSON::PP->new->allow_nonref;
+
+# The payloads of the envelopes for one identity, in arrival order.
+# A frame that is not an envelope for that identity becomes the
+# sentinel string, so shape assertions fail on it by name.
+sub payloads_of {
+    my ( $identity, @frames ) = @_;
+    my @out;
+    for my $frame (@frames) {
+        my $env = eval { $JSON->decode($frame) };
+        push @out,
+          ( $env && ref $env eq 'HASH' && ( $env->{identity} // '' ) eq $identity
+              && defined $env->{payload} && !ref $env->{payload} )
+          ? $env->{payload}
+          : '__NOT_AN_ENVELOPE__';
+    }
+    return @out;
+}
+
+# The payload of a single frame's envelope, or the sentinel.
+sub envelope_payload {
+    my ($frame) = @_;
+    my $env = eval { $JSON->decode( $frame // '' ) };
+    return ( $env && ref $env eq 'HASH' && defined $env->{payload} && !ref $env->{payload} )
+      ? $env->{payload}
+      : '__NOT_AN_ENVELOPE__';
+}
 
 my $home = Local::WebSocketProbe::make_home();
 local $ENV{HOME} = $home;
@@ -73,7 +108,7 @@ SKIP: {
 
     my ( $sock, undef ) = Local::WebSocketProbe::ws_handshake($port);
     Local::WebSocketProbe::ws_send_text( $sock, 'ws:collector:ws.follow' );
-    my @before = Local::WebSocketProbe::ws_collect_text( $sock, 2 );
+    my @before = payloads_of( 'ws:collector:ws.follow', Local::WebSocketProbe::ws_collect_text( $sock, 2 ) );
     ok( ( grep { /^tick \d+$/ } @before ), 'the subscription delivers before the stop' );
 
     # Stopping the collector ends the stream: an end arrives as a close
@@ -85,14 +120,14 @@ SKIP: {
         my ( $opcode, $payload ) = Local::WebSocketProbe::ws_recv_frame( $sock, $deadline - time() );
         last if !defined $opcode;
         $ended = 1 if $opcode == 8;
-        $ended = 1 if $opcode == 1 && ( $payload // '' ) =~ /end|stopped|closed|stop/i;
+        $ended = 1 if $opcode == 1 && envelope_payload($payload) =~ /end|stopped|closed|stop/i;
     }
     ok( $ended, 'stopping the collector ends the stream for its subscribers' );
 
     # Restarting the collector resumes delivery to the still-subscribed
     # listener, on the same subscription.
     _start_collector();
-    my @after = Local::WebSocketProbe::ws_collect_text( $sock, 5 );
+    my @after = payloads_of( 'ws:collector:ws.follow', Local::WebSocketProbe::ws_collect_text( $sock, 5 ) );
     ok( ( grep { /^tick \d+$/ } @after ),
         'restarting the collector resumes delivery to the live subscription' );
     close $sock;

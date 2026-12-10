@@ -539,13 +539,13 @@ subtest 'Mutator run_tests() — prove exit 0 gives true, non-zero gives false (
 	# Always-passing test
 	my $passing_t = File::Spec->catfile($t_dir, 'pass.t');
 	open my $tfh, '>', $passing_t or die "Cannot write $passing_t: $!";
-	print $tfh "use Test::More; pass('always passes'); done_testing;\n";
+	print $tfh "use Test::Most; pass('always passes'); done_testing;\n";
 	close $tfh;
 
 	# Always-failing test
 	my $failing_t = File::Spec->catfile($t_dir, 'fail.t');
 	open my $ffh, '>', $failing_t or die "Cannot write $failing_t: $!";
-	print $ffh "use Test::More; fail('always fails'); done_testing;\n";
+	print $ffh "use Test::Most; fail('always fails'); done_testing;\n";
 	close $ffh;
 
 	my $orig_dir = cwd();
@@ -561,7 +561,7 @@ subtest 'Mutator run_tests() — prove exit 0 gives true, non-zero gives false (
 	# prove failing: run_tests() must return false
 	{
 		open my $fh, '>', $failing_t or die $!;
-		print $fh "use Test::More; fail('always fails'); done_testing;\n";
+		print $fh "use Test::Most; fail('always fails'); done_testing;\n";
 		close $fh;
 		my $mutator = App::Test::Generator::Mutator->new(file => 'lib/Dummy.pm');
 		ok(!$mutator->run_tests(), 'run_tests() returns false for a failing test suite');

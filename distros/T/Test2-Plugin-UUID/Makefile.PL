@@ -17,15 +17,14 @@ my %WriteMakefileArgs = (
   "MIN_PERL_VERSION" => "5.010000",
   "NAME" => "Test2::Plugin::UUID",
   "PREREQ_PM" => {
-    "Test2::API" => "1.302165",
-    "UUID::Tiny" => "1.04"
+    "Test2::API" => "1.302165"
   },
   "TEST_REQUIRES" => {
     "Test2::Require::Module" => "0.000162",
     "Test2::Util::Table" => "0.000162",
     "Test2::V0" => "0.000162"
   },
-  "VERSION" => "0.002011",
+  "VERSION" => "0.003000",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -36,8 +35,7 @@ my %FallbackPrereqs = (
   "Test2::API" => "1.302165",
   "Test2::Require::Module" => "0.000162",
   "Test2::Util::Table" => "0.000162",
-  "Test2::V0" => "0.000162",
-  "UUID::Tiny" => "1.04"
+  "Test2::V0" => "0.000162"
 );
 
 

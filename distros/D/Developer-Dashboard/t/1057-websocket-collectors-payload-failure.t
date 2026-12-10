@@ -61,6 +61,12 @@ sub read_snapshot {
         my ( $opcode, $payload ) = Local::WebSocketProbe::ws_recv_frame( $sock, 2 );
         next if !defined $payload;
         my $decoded = eval { $JSON->decode($payload) };
+        # Item 87 re-pin: the snapshot travels as the payload of the
+        # frame envelope, so the snapshot shape is read there, and
+        # only there - a bare snapshot frame is not a snapshot.
+        $decoded = ( $decoded && ref($decoded) eq 'HASH' && exists $decoded->{identity} )
+          ? $decoded->{payload}
+          : undef;
         return $decoded
           if $decoded && ref($decoded) eq 'HASH' && $decoded->{hash} && $decoded->{hash}{indrun};
     }

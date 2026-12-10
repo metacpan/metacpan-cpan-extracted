@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::JSON;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 use Cpanel::JSON::XS();
 
@@ -297,6 +297,45 @@ sub deflate {
     my $class = shift;
     my ($value) = @_;
     return ref($value) ? $JSON->encode($value) : $value;
+}
+
+=pod
+
+=over 4
+
+=item $bool = $type->validate_raw($raw, field => \%field, connection => $conn)
+
+Returns true if C<$raw> is valid JSON text.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$raw - Required: The value to check.
+
+=back
+
+=over 4
+
+=item * field => \%field, connection => $conn - Optional: Not used.
+
+=back
+
+    my $yes = DBIx::QuickORM::Type::JSON->validate_raw('{"a":1}');    # 1
+    my $no  = DBIx::QuickORM::Type::JSON->validate_raw('{a:1}');      # 0
+
+=back
+
+=cut
+
+sub validate_raw {
+    my $class = shift;
+    my ($raw) = @_;
+    return 0 if ref $raw;
+    local $@;
+    return eval { $class->inflate($raw); 1 } ? 1 : 0;
 }
 
 1;

@@ -85,7 +85,10 @@ do_for_pg {
         # FINDING ROWS
         my @users = $orm->handle('users')->where({id => {-in => \@ids}})->all;    # one query
 
-        is([sort map { $_->field('name') } @users], ['Ann', 'Bob'], "-in finds every key in one handle");
+        my $newest = $orm->handle('users')->order_by({-desc => 'id'})->one;       # LIMIT 1
+
+        is([sort map { $_->field('name') } @users], ['Ann', 'Bob'],               "-in finds every key in one handle");
+        is($newest->field('id'),                    (sort { $b <=> $a } @ids)[0], "one returns the newest user");
     };
 
     subtest aggregates => sub {

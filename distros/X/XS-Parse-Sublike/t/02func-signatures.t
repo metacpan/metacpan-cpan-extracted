@@ -86,4 +86,14 @@ BEGIN { $^H{"t::func/func"}++ }
       'variable in later defaulting expression can see earlier params' );
 }
 
+# RT183902
+{
+   sub MODIFY_SCALAR_ATTRIBUTES {} ## just to make the following shut up
+
+   func has_a_signature($x, $y) {}
+   my $var :HasAnAttribute;
+
+   pass( 'Variables are permitted to use attributes immediately after a signatured func' );
+}
+
 done_testing;

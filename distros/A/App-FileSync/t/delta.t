@@ -134,8 +134,8 @@ sub text_file {
 
 {
 	my $dir = tempdir(CLEANUP => 1);
-	my $old = write_raw(File::Spec->catfile($dir, 'a.bin'), join '', map { chr(($_ * 7) % 256) } 1 .. 300_000);
-	my $new_content = join '', map { chr(($_ * 13 + 5) % 256) } 1 .. 300_000;
+	my $old = write_raw(File::Spec->catfile($dir, 'a.bin'), TestSync->bytes(300_000, sub { $_[0] * 7 }));
+	my $new_content = TestSync->bytes(300_000, sub { $_[0] * 13 + 5 });
 	my $new = write_raw(File::Spec->catfile($dir, 'b.bin'), $new_content);
 
 	open my $spool, '>', File::Spec->catfile($dir, 'diff') or die $!;
@@ -331,7 +331,7 @@ sub text_file {
 	my $dir = tempdir(CLEANUP => 1);
 	srand 11;
 	my %contents = (
-		random => join('', map { chr int rand 256 } 1 .. 400_000),
+		random => TestSync->bytes(400_000, sub { int rand 256 }),
 		ff     => "\xff" x 400_000,
 		text   => text_file(8_000),
 	);
@@ -352,7 +352,7 @@ sub text_file {
 {
 	my $dir = tempdir(CLEANUP => 1);
 	srand 12;
-	my $old_content = join '', map { chr int rand 256 } 1 .. 300_000;
+	my $old_content = TestSync->bytes(300_000, sub { int rand 256 });
 	my $new_content = substr($old_content, 0, 5_000) . ('XYZ' x 3_000) . substr($old_content, 9_000) . ('tail' x 10);
 	my $old = write_raw(File::Spec->catfile($dir, 'old.bin'), $old_content);
 	my $new = write_raw(File::Spec->catfile($dir, 'new.bin'), $new_content);
@@ -425,7 +425,7 @@ sub text_file {
 	};
 
 	srand 13;
-	my $old_content = join '', map { chr int rand 256 } 1 .. 300_000;
+	my $old_content = TestSync->bytes(300_000, sub { int rand 256 });
 	my $new_content = $old_content;
 	substr($new_content, 2_048, 0, '!');	# shifts every block after the second
 	my $old = write_raw(File::Spec->catfile($dir, 'old.bin'), $old_content);
@@ -454,7 +454,7 @@ sub text_file {
 
 	# A last tail chunk of "0" is still data: the loop tests length, not truth.
 	{
-		my $small_old = join '', map { chr int rand 256 } 1 .. 70_000;
+		my $small_old = TestSync->bytes(70_000, sub { int rand 256 });
 		my $small_new = "X$small_old" . '0';
 		my $from = write_raw(File::Spec->catfile($dir, 'small-old.bin'), $small_old);
 		my $to   = write_raw(File::Spec->catfile($dir, 'small-new.bin'), $small_new);
@@ -496,7 +496,7 @@ sub text_file {
 {
 	my $dir = tempdir(CLEANUP => 1);
 	srand 17;
-	my $old_content = join '', map { chr int rand 256 } 1 .. $App::FileSync::Delta::MIN_SIZE;
+	my $old_content = TestSync->bytes($App::FileSync::Delta::MIN_SIZE, sub { int rand 256 });
 	my $new_content = "X$old_content";
 	my $old = write_raw(File::Spec->catfile($dir, 'old.bin'), $old_content);
 	my $new = write_raw(File::Spec->catfile($dir, 'new.bin'), $new_content);
@@ -589,7 +589,7 @@ sub text_file {
 {
 	my $env = TestSync->new_env();
 	srand 19;
-	my $old = join '', map { chr int rand 256 } 1 .. $App::FileSync::Delta::MIN_SIZE;
+	my $old = TestSync->bytes($App::FileSync::Delta::MIN_SIZE, sub { int rand 256 });
 	$env->write_file('client', 'least.bin', $old, 1_700_000_000);
 	$env->sync();
 

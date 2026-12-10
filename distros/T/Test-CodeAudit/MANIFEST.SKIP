@@ -1,0 +1,22 @@
+# Repository tooling, not part of the distribution
+^\.git/
+^\.githooks/
+^\.github/
+^\.gitattributes$
+^\.gitignore$
+^\.perlcriticrc$
+^\.perltidyrc$
+/\.perlcrc$
+^CONTRIBUTING\.md$
+^tools/
+
+# Files MakeMaker and the tests write
+^Makefile$
+^Makefile\.old$
+^MANIFEST\.bak$
+^META\.(yml|json)$
+^MYMETA\.
+^pm_to_blib$
+^blib/
+^Test-CodeAudit-
+\.DS_Store$

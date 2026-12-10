@@ -10,7 +10,7 @@ use PDL::Core;
 use PDL::Types;
 use PDL::Slices;
 
-our $VERSION = '0.014';
+our $VERSION = '0.015';
 
 our @EXPORT_OK = qw(
     flat_l2
@@ -31,6 +31,8 @@ sub search {
     $k ||= 1;
     return $self->_xs_search($queries->float(), $k);
 }
+
+sub CLONE_SKIP { 1 }
 
 1;
 

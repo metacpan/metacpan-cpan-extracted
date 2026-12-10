@@ -15,7 +15,7 @@ use Carp;
 use Data::Identifier v0.30;
 use Data::Identifier::Generate;
 
-our $VERSION = v0.03;
+our $VERSION = v0.05;
 
 
 #@returns Lingua::Generic::Interface::Word
@@ -199,7 +199,7 @@ Lingua::Generic::Interface - Perl module to provide generic, language independen
 
 =head1 VERSION
 
-version v0.03
+version v0.05
 
 =head1 SYNOPSIS
 

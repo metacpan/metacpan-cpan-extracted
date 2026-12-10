@@ -2,14 +2,13 @@
 # ABSTRACT: Simple transcription with a Whisper compatible server or OpenAI
 # PODNAME: langertha_whisper
 
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 
 use strict;
 use warnings;
 use Langertha::Engine::Whisper;
 use Langertha::Engine::OpenAI;
 use Langertha::Engine::Groq;
-use Carp qw( croak );
 use Time::HiRes qw( time );
 use Path::Tiny;
 
@@ -53,7 +52,7 @@ langertha_whisper - Simple transcription with a Whisper compatible server or Ope
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

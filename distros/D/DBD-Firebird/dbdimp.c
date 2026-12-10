@@ -260,8 +260,9 @@ int ib_error_check(SV *h, ISC_STATUS *status)
  * server's description of a column (before any coercion, see OUT_DESC).
  * NUMERIC/DECIMAL are stored as SMALLINT/INTEGER/BIGINT/INT128 with
  * sqlsubtype 1 (NUMERIC) or 2 (DECIMAL) and a negative sqlscale; the
- * declared precision is not part of the description, so PRECISION is the
- * largest precision the storage type allows.
+ * declared precision is not part of the description: it is looked up in
+ * the system tables for table/view/procedure columns (ib_declared_precision),
+ * otherwise PRECISION is the largest precision the storage type allows.
  */
 static int ib2sql_type(int ibtype);
 
@@ -374,6 +375,263 @@ static int ib_dbi_scale(const XSQLVAR *var)
     return -1;
 }
 
+/* append a name as an SQL string literal ('' for each quote) */
+static void ib_sv_cat_literal(SV *sql, const char *s, int len)
+{
+    int i;
+
+    sv_catpvs(sql, "'");
+    for (i = 0; i < len; i++)
+    {
+        if (s[i] == '\'')
+            sv_catpvs(sql, "'");
+        sv_catpvn(sql, s + i, 1);
+    }
+    sv_catpvs(sql, "'");
+}
+
+/*
+ * Declared precision of a NUMERIC/DECIMAL select-list item that comes
+ * straight from a table, view or selectable procedure column, read from
+ * RDB$FIELDS.RDB$FIELD_PRECISION. Runs in the connection's transaction when
+ * one is active (so uncommitted DDL is visible and nothing is committed),
+ * otherwise in a short read-only transaction of its own, never through the
+ * DBI layer: AutoCommit and open cursors are not affected.
+ * Returns -1 when unknown (expression, no match, more than one different
+ * match, any error); errors are not reported.
+ */
+static int ib_declared_precision(imp_dbh_t *imp_dbh, const XSQLVAR *var)
+{
+    static char tpb[] = { isc_tpb_version3, isc_tpb_read,
+                          isc_tpb_read_committed, isc_tpb_rec_version,
+                          isc_tpb_nowait };
+    ISC_STATUS status[ISC_STATUS_LENGTH];
+    isc_tr_handle tr = imp_dbh->tr;
+    isc_stmt_handle stmt = 0;
+    int own_tr = 0;
+    int result = -1;
+    ISC_SHORT prec = 0;
+    ISC_SHORT ind = 0;
+    XSQLDA out_da;                  /* room for one XSQLVAR */
+    XSQLDA *out = &out_da;
+    SV *sql;
+
+    if (var->relname_length <= 0 || var->sqlname_length <= 0 || !imp_dbh->db)
+        return -1;
+
+    sql = newSVpvs("SELECT F.RDB$FIELD_PRECISION FROM RDB$RELATION_FIELDS RF"
+                   " JOIN RDB$FIELDS F ON F.RDB$FIELD_NAME = RF.RDB$FIELD_SOURCE"
+                   " WHERE RF.RDB$RELATION_NAME = ");
+    ib_sv_cat_literal(sql, var->relname, var->relname_length);
+    sv_catpvs(sql, " AND RF.RDB$FIELD_NAME = ");
+    ib_sv_cat_literal(sql, var->sqlname, var->sqlname_length);
+    sv_catpvs(sql, " UNION ALL SELECT F.RDB$FIELD_PRECISION"
+                   " FROM RDB$PROCEDURE_PARAMETERS PP"
+                   " JOIN RDB$FIELDS F ON F.RDB$FIELD_NAME = PP.RDB$FIELD_SOURCE"
+                   " WHERE PP.RDB$PARAMETER_TYPE = 1 AND PP.RDB$PROCEDURE_NAME = ");
+    ib_sv_cat_literal(sql, var->relname, var->relname_length);
+    sv_catpvs(sql, " AND PP.RDB$PARAMETER_NAME = ");
+    ib_sv_cat_literal(sql, var->sqlname, var->sqlname_length);
+
+    memset(&out_da, 0, sizeof(out_da));
+    out->version = SQLDA_OK_VERSION;
+    out->sqln = 1;
+
+    if (!tr)
+    {
+        isc_start_transaction(status, &tr, 1, &(imp_dbh->db),
+                              (unsigned short) sizeof(tpb), tpb);
+        if (status[0] == 1 && status[1])
+            goto done;
+        own_tr = 1;
+    }
+
+    isc_dsql_alloc_statement2(status, &(imp_dbh->db), &stmt);
+    if (status[0] == 1 && status[1])
+        goto done;
+
+    isc_dsql_prepare(status, &tr, &stmt, 0, SvPV_nolen(sql),
+                     imp_dbh->sqldialect, out);
+    if ((status[0] == 1 && status[1]) || out->sqld != 1)
+        goto done;
+
+    out->sqlvar[0].sqltype = SQL_SHORT | 1;
+    out->sqlvar[0].sqlscale = 0;
+    out->sqlvar[0].sqldata = (char *)&prec;
+    out->sqlvar[0].sqlind = &ind;
+
+    isc_dsql_execute(status, &tr, &stmt, 1, NULL);
+    if (status[0] == 1 && status[1])
+        goto done;
+
+    while (isc_dsql_fetch(status, &stmt, 1, out) == 0)
+    {
+        if (ind != 0 || prec <= 0 || (result > 0 && result != prec))
+        {
+            result = -2;            /* unknown or ambiguous */
+            break;
+        }
+        result = prec;
+    }
+
+done:
+    if (stmt)
+        isc_dsql_free_statement(status, &stmt, DSQL_drop);
+    if (own_tr)
+        isc_commit_transaction(status, &tr);
+    SvREFCNT_dec(sql);
+
+    return result > 0 ? result : -1;
+}
+
+/*
+ * Name of the identity column of a table (Firebird 3.0+), or undef.
+ * Same transaction handling as ib_declared_precision: nothing is committed
+ * and open cursors are not affected. Errors (e.g. Firebird 2.5, which has
+ * no RDB$IDENTITY_TYPE) give undef and are not reported.
+ */
+SV *dbd_db_identity_column(imp_dbh_t *imp_dbh, const char *table, STRLEN len)
+{
+    static char tpb[] = { isc_tpb_version3, isc_tpb_read,
+                          isc_tpb_read_committed, isc_tpb_rec_version,
+                          isc_tpb_nowait };
+    ISC_STATUS status[ISC_STATUS_LENGTH];
+    isc_tr_handle tr = imp_dbh->tr;
+    isc_stmt_handle stmt = 0;
+    int own_tr = 0;
+    SV *result = &PL_sv_undef;
+    char buf[sizeof(short) + 260];      /* VARCHAR(63) in up to 4 bytes/char */
+    short ind = 0;
+    XSQLDA out_da;
+    XSQLDA *out = &out_da;
+    SV *sql;
+
+    if (!imp_dbh->db || len == 0)
+        return newSV(0);
+
+    sql = newSVpvs("SELECT TRIM(RDB$FIELD_NAME) FROM RDB$RELATION_FIELDS"
+                   " WHERE RDB$IDENTITY_TYPE IS NOT NULL"
+                   " AND RDB$RELATION_NAME = ");
+    ib_sv_cat_literal(sql, table, (int) len);
+
+    memset(&out_da, 0, sizeof(out_da));
+    out->version = SQLDA_OK_VERSION;
+    out->sqln = 1;
+
+    if (!tr)
+    {
+        isc_start_transaction(status, &tr, 1, &(imp_dbh->db),
+                              (unsigned short) sizeof(tpb), tpb);
+        if (status[0] == 1 && status[1])
+            goto done;
+        own_tr = 1;
+    }
+
+    isc_dsql_alloc_statement2(status, &(imp_dbh->db), &stmt);
+    if (status[0] == 1 && status[1])
+        goto done;
+
+    isc_dsql_prepare(status, &tr, &stmt, 0, SvPV_nolen(sql),
+                     imp_dbh->sqldialect, out);
+    if ((status[0] == 1 && status[1]) || out->sqld != 1)
+        goto done;
+
+    out->sqlvar[0].sqltype = SQL_VARYING | 1;
+    out->sqlvar[0].sqllen = (short) (sizeof(buf) - sizeof(short));
+    out->sqlvar[0].sqldata = buf;
+    out->sqlvar[0].sqlind = &ind;
+
+    isc_dsql_execute(status, &tr, &stmt, 1, NULL);
+    if (status[0] == 1 && status[1])
+        goto done;
+
+    if (isc_dsql_fetch(status, &stmt, 1, out) == 0 && ind == 0)
+    {
+        short l = *(short *) buf;
+        if (l > 0 && l <= (short) (sizeof(buf) - sizeof(short)))
+            result = newSVpvn(buf + sizeof(short), l);
+    }
+
+done:
+    if (stmt)
+        isc_dsql_free_statement(status, &stmt, DSQL_drop);
+    if (own_tr)
+        isc_commit_transaction(status, &tr);
+    SvREFCNT_dec(sql);
+
+    return result == &PL_sv_undef ? newSV(0) : result;
+}
+
+/* first keyword of a statement is one of the DML verbs */
+static int ib_is_dml_text(const char *s)
+{
+    static const char *verbs[] = { "INSERT", "UPDATE", "DELETE", "MERGE", NULL };
+    int i;
+
+    while (*s && isSPACE(*s))
+        s++;
+    for (i = 0; verbs[i]; i++)
+    {
+        const char *v = verbs[i], *p = s;
+        while (*v && *p && toUPPER(*p) == *v)
+            v++, p++;
+        if (!*v && !isALNUM(*p))
+            return 1;
+    }
+    return 0;
+}
+
+/*
+ * After an INSERT/UPDATE/DELETE/MERGE ... RETURNING: remember the integer
+ * columns of the returned row as [table, column, value] for last_insert_id.
+ */
+static void ib_keep_returning(imp_dbh_t *imp_dbh, imp_sth_t *imp_sth)
+{
+    AV *rows = newAV();
+    int i;
+
+    for (i = 0; i < imp_sth->out_sqlda->sqld; i++)
+    {
+        const XSQLVAR *d = OUT_DESC_P(imp_sth, i);
+        const XSQLVAR *v = &imp_sth->out_sqlda->sqlvar[i];
+        int t = d->sqltype & ~1;
+        SV *value;
+        AV *row;
+
+        if (d->sqlscale != 0 || d->relname_length <= 0 || d->sqlname_length <= 0)
+            continue;
+
+        if ((v->sqltype & 1) && v->sqlind && *v->sqlind == -1)
+            value = newSV(0);
+        else if (t == SQL_SHORT)
+            value = newSViv(*(ISC_SHORT *) v->sqldata);
+        else if (t == SQL_LONG)
+            value = newSViv(*(ISC_LONG *) v->sqldata);
+#ifdef SQL_INT64
+        else if (t == SQL_INT64)
+        {
+            char s[24];
+            snprintf(s, sizeof(s), "%lld", (long long) *(ISC_INT64 *) v->sqldata);
+            value = newSVpv(s, 0);
+        }
+#endif
+        else if (t == SQL_INT128 && (v->sqltype & ~1) == SQL_VARYING)
+            value = newSVpvn(v->sqldata + sizeof(short), *(short *) v->sqldata);
+        else
+            continue;
+
+        row = newAV();
+        av_push(row, newSVpvn(d->relname, d->relname_length));
+        av_push(row, newSVpvn(d->sqlname, d->sqlname_length));
+        av_push(row, value);
+        av_push(rows, newRV_noinc((SV *) row));
+    }
+
+    if (imp_dbh->last_returning)
+        SvREFCNT_dec(imp_dbh->last_returning);
+    imp_dbh->last_returning = newRV_noinc((SV *) rows);
+}
+
 
 static int ib2sql_type(int ibtype)
 {
@@ -467,6 +725,86 @@ static int ib_sql_type(imp_sth_t *imp_sth, char *name, int sql_type)
 }
 #endif
 
+/*
+ * Connection options passed on as DPB items. The tag numbers are part of the
+ * wire protocol, so they are defined here when the client headers are older
+ * than the server; a server that does not know an item ignores it.
+ */
+#ifndef isc_dpb_config
+#define isc_dpb_config               87
+#endif
+#ifndef isc_dpb_session_time_zone
+#define isc_dpb_session_time_zone    91
+#endif
+#ifndef isc_dpb_set_bind
+#define isc_dpb_set_bind             93
+#endif
+#ifndef isc_dpb_decfloat_round
+#define isc_dpb_decfloat_round       94
+#endif
+#ifndef isc_dpb_decfloat_traps
+#define isc_dpb_decfloat_traps       95
+#endif
+#ifndef isc_dpb_parallel_workers
+#define isc_dpb_parallel_workers     100
+#endif
+#ifndef isc_dpb_max_inline_blob_size
+#define isc_dpb_max_inline_blob_size 104
+#endif
+#ifndef isc_dpb_search_path
+#define isc_dpb_search_path          105
+#endif
+
+#define IB_DPB_OPT(name, code, is_int) { name, sizeof(name) - 1, code, is_int }
+
+static const struct {
+    const char *name;
+    I32         len;
+    char        code;
+    char        is_int;
+} ib_dpb_options[] = {
+    IB_DPB_OPT("ib_session_time_zone",    isc_dpb_session_time_zone,    0),
+    IB_DPB_OPT("ib_set_bind",             isc_dpb_set_bind,             0),
+    IB_DPB_OPT("ib_decfloat_round",       isc_dpb_decfloat_round,       0),
+    IB_DPB_OPT("ib_decfloat_traps",       isc_dpb_decfloat_traps,       0),
+    IB_DPB_OPT("ib_parallel_workers",     isc_dpb_parallel_workers,     1),
+    IB_DPB_OPT("ib_config",               isc_dpb_config,               0),
+    IB_DPB_OPT("ib_max_inline_blob_size", isc_dpb_max_inline_blob_size, 1),
+    IB_DPB_OPT("ib_search_path",          isc_dpb_search_path,          0)
+};
+
+#define IB_DPB_OPTIONS (sizeof(ib_dpb_options) / sizeof(ib_dpb_options[0]))
+
+/* statement timeouts: fb_dsql_set_timeout() is in the Firebird 4+ client */
+#if defined(FB_API_VER) && FB_API_VER >= 40
+#define HAVE_FB_TIMEOUT 1
+#endif
+
+/* fb_timeout value in milliseconds; undef or 0 is no timeout */
+static unsigned long ib_timeout_value(SV *value)
+{
+    IV ms = (value && SvOK(value)) ? SvIV(value) : 0;
+
+    if (ms < 0)
+        croak("fb_timeout: the timeout must not be negative");
+#ifndef HAVE_FB_TIMEOUT
+    if (ms > 0)
+        croak("fb_timeout needs a Firebird 4.0 or later client library");
+#endif
+    return (unsigned long) ms;
+}
+
+/* a connection option from the DSN, else from the connect() attributes */
+static SV *ib_login_option(HV *dsn, SV *attr, const char *name, I32 len)
+{
+    SV **svp = hv_fetch(dsn, name, len, FALSE);
+
+    if (!svp && attr && SvROK(attr) && SvTYPE(SvRV(attr)) == SVt_PVHV)
+        svp = hv_fetch((HV *) SvRV(attr), name, len, FALSE);
+
+    return (svp && SvOK(*svp)) ? *svp : NULL;
+}
+
 int dbd_db_login6(SV *dbh, imp_dbh_t *imp_dbh, char *dbname, char *uid,
                   char *pwd, SV *attr)
 {
@@ -483,6 +821,8 @@ int dbd_db_login6(SV *dbh, imp_dbh_t *imp_dbh, char *dbname, char *uid,
     char *ib_role;
     char ISC_FAR *dpb_buffer, *dpb;
     int connect_timeout = 0;
+    SV *dpb_opt[IB_DPB_OPTIONS];
+    unsigned int i;
 
     char ISC_FAR *database;
 
@@ -502,6 +842,10 @@ int dbd_db_login6(SV *dbh, imp_dbh_t *imp_dbh, char *dbname, char *uid,
     imp_dbh->ib_enable_utf8 = FALSE;
     imp_dbh->ib_bignum = FALSE;
     imp_dbh->ib_dbi_metadata = FALSE;
+    imp_dbh->ib_auto_returning = FALSE;
+    imp_dbh->timeout = 0;
+    imp_dbh->timeout_set = FALSE;
+    imp_dbh->last_returning = NULL;
 
     /* default date/time formats
        +     *
@@ -609,22 +953,29 @@ int dbd_db_login6(SV *dbh, imp_dbh_t *imp_dbh, char *dbname, char *uid,
         DPB_PREP_INTEGER(buflen);
     }
 
-    if ((svp = hv_fetch(hv, "ib_db_triggers", 14, FALSE)))
+    if ((sv = ib_login_option(hv, attr, "ib_db_triggers", 14)))
     {
-        ib_db_triggers = SvTRUE(*svp);
+        ib_db_triggers = SvTRUE(sv);
         if (!ib_db_triggers)
             DPB_PREP_BYTE(buflen);
     }
-    else {
-        if (SvOK(attr)) {
-            HV *attr_h = (HV*) SvRV(attr);
-            if (SvTYPE(hv) == SVt_PVHV) {
-                if (svp = hv_fetch(attr_h, "ib_db_triggers", 14, FALSE)) {
-                    ib_db_triggers = SvTRUE(*svp);
-                    if (!ib_db_triggers)
-                        DPB_PREP_BYTE(buflen);
-                }
-            }
+
+    for (i = 0; i < IB_DPB_OPTIONS; i++)
+    {
+        dpb_opt[i] = ib_login_option(hv, attr, ib_dpb_options[i].name,
+                                     ib_dpb_options[i].len);
+        if (!dpb_opt[i])
+            continue;
+
+        if (ib_dpb_options[i].is_int)
+            DPB_PREP_INTEGER(buflen);
+        else
+        {
+            (void) SvPV(dpb_opt[i], len);
+            if (len > 255)
+                croak("fb_%s: value too long (%lu bytes, at most 255)",
+                      ib_dpb_options[i].name + 3, (unsigned long) len);
+            DPB_PREP_STRING_LEN(buflen, len);
         }
     }
 
@@ -682,6 +1033,22 @@ int dbd_db_login6(SV *dbh, imp_dbh_t *imp_dbh, char *dbname, char *uid,
     if (!ib_db_triggers)
     {
         DPB_FILL_BYTE(dpb, isc_dpb_no_db_triggers, 1);
+    }
+
+    for (i = 0; i < IB_DPB_OPTIONS; i++)
+    {
+        if (!dpb_opt[i])
+            continue;
+
+        if (ib_dpb_options[i].is_int)
+        {
+            DPB_FILL_INTEGER(dpb, ib_dpb_options[i].code, SvIV(dpb_opt[i]));
+        }
+        else
+        {
+            char *p = SvPV(dpb_opt[i], len);
+            DPB_FILL_STRING_LEN(dpb, ib_dpb_options[i].code, p, len);
+        }
     }
 
     dpb_length = dpb - dpb_buffer;
@@ -779,6 +1146,11 @@ int dbd_db_disconnect(SV *dbh, imp_dbh_t *imp_dbh)
     FREE_SETNULL(imp_dbh->timeformat);
     FREE_SETNULL(imp_dbh->timestampformat);
     FREE_SETNULL(imp_dbh->charset_bytes_per_char);
+    if (imp_dbh->last_returning)
+    {
+        SvREFCNT_dec(imp_dbh->last_returning);
+        imp_dbh->last_returning = NULL;
+    }
 
     /* detach database */
     isc_detach_database(status, &(imp_dbh->db));
@@ -837,10 +1209,31 @@ int dbd_db_rollback(SV *dbh, imp_dbh_t *imp_dbh)
 }
 
 
+/*
+ * Driver attributes are documented with the fb_ prefix; the old ib_ names
+ * still work. Internally they are matched by their ib_ name, so an fb_ key
+ * is rewritten into buf.
+ */
+#define IB_KEYBUF 64
+static char *ib_attr_key(SV *keysv, STRLEN *kl, char *buf)
+{
+    char *key = SvPV(keysv, *kl);
+
+    if (*kl > 3 && *kl < IB_KEYBUF && key[0] == 'f' && key[1] == 'b' && key[2] == '_')
+    {
+        Copy(key, buf, *kl + 1, char);
+        buf[0] = 'i';
+        buf[1] = 'b';
+        return buf;
+    }
+    return key;
+}
+
 int dbd_db_STORE_attrib(SV *dbh, imp_dbh_t *imp_dbh, SV *keysv, SV *valuesv)
 {
     STRLEN  kl;
-    char *key   = SvPV(keysv, kl);
+    char keybuf[IB_KEYBUF];
+    char *key   = ib_attr_key(keysv, &kl, keybuf);
     int  on     = SvTRUE(valuesv)? 1: 0;
     int  oldval;
     int  set_frmts = 0;
@@ -898,7 +1291,7 @@ int dbd_db_STORE_attrib(SV *dbh, imp_dbh_t *imp_dbh, SV *keysv, SV *valuesv)
                 imp_dbh->ib_enable_utf8 = TRUE;
                 return TRUE;
             }
-            else croak( "ib_enable_utf8 requires ib_charset=UTF8 in DSN (you gave %s)", imp_dbh->ib_charset ? imp_dbh->ib_charset : "<nothing>" );
+            else croak( "fb_enable_utf8 requires fb_charset=UTF8 in DSN (you gave %s)", imp_dbh->ib_charset ? imp_dbh->ib_charset : "<nothing>" );
         }
         else {
             imp_dbh->ib_enable_utf8 = FALSE;
@@ -915,6 +1308,15 @@ int dbd_db_STORE_attrib(SV *dbh, imp_dbh_t *imp_dbh, SV *keysv, SV *valuesv)
     }
     else if ((kl==15) && strEQ(key, "ib_dbi_metadata")) {
         imp_dbh->ib_dbi_metadata = on ? TRUE : FALSE;
+        return TRUE;
+    }
+    else if ((kl==17) && strEQ(key, "ib_auto_returning")) {
+        imp_dbh->ib_auto_returning = on ? TRUE : FALSE;
+        return TRUE;
+    }
+    else if ((kl==10) && strEQ(key, "ib_timeout")) {
+        imp_dbh->timeout     = ib_timeout_value(valuesv);
+        imp_dbh->timeout_set = TRUE;
         return TRUE;
     }
     else if ((kl==11) && strEQ(key, "ib_time_all"))
@@ -946,7 +1348,8 @@ int dbd_db_STORE_attrib(SV *dbh, imp_dbh_t *imp_dbh, SV *keysv, SV *valuesv)
 SV *dbd_db_FETCH_attrib(SV *dbh, imp_dbh_t *imp_dbh, SV *keysv)
 {
     STRLEN  kl;
-    char *  key = SvPV(keysv, kl);
+    char    keybuf[IB_KEYBUF];
+    char *  key = ib_attr_key(keysv, &kl, keybuf);
     SV *    result = NULL;
 
     DBI_TRACE_imp_xxh(imp_dbh, 2, (DBIc_LOGPIO(imp_dbh), "dbd_db_FETCH - %s\n", key));
@@ -961,6 +1364,13 @@ SV *dbd_db_FETCH_attrib(SV *dbh, imp_dbh_t *imp_dbh, SV *keysv)
         result = boolSV(imp_dbh->ib_bignum);
     else if ((kl==15) && strEQ(key, "ib_dbi_metadata"))
         result = boolSV(imp_dbh->ib_dbi_metadata);
+    else if ((kl==17) && strEQ(key, "ib_auto_returning"))
+        result = boolSV(imp_dbh->ib_auto_returning);
+    else if ((kl==10) && strEQ(key, "ib_timeout"))
+        result = imp_dbh->timeout_set ? newSVuv(imp_dbh->timeout) : newSV(0);
+    else if ((kl==17) && strEQ(key, "ib_last_returning"))
+        result = imp_dbh->last_returning
+               ? newRV_inc(SvRV(imp_dbh->last_returning)) : newSV(0);
     else if ((kl==13) && strEQ(key, "ib_dateformat"))
         result = newSVpvn(imp_dbh->dateformat, strlen(imp_dbh->dateformat));
     else if ((kl==13) && strEQ(key, "ib_timeformat"))
@@ -1075,6 +1485,8 @@ int dbd_st_prepare(SV *sth, imp_sth_t *imp_sth, char *statement, SV *attribs)
     imp_sth->out_desc    = NULL;
     imp_sth->in_desc     = NULL;
     imp_sth->cursor_name = NULL;
+    imp_sth->dml_returning  = FALSE;
+    imp_sth->auto_returning = FALSE;
 
     imp_sth->dateformat      = NULL;
     imp_sth->timestampformat = NULL;
@@ -1084,9 +1496,21 @@ int dbd_st_prepare(SV *sth, imp_sth_t *imp_sth, char *statement, SV *attribs)
     imp_sth->prev_sth = NULL;
     imp_sth->next_sth = NULL;
 
+    /* the statement timeout defaults to the database handle's */
+    imp_sth->timeout     = imp_dbh->timeout;
+    imp_sth->timeout_set = imp_dbh->timeout_set;
+
+    /* prepare attributes come with ib_ names: DBD::Firebird::db::prepare
+       renames fb_ ones */
     if (attribs)
     {
         SV **svp;
+
+        if ((svp = DBD_ATTRIB_GET_SVP(attribs, "ib_timeout", 10)) != NULL)
+        {
+            imp_sth->timeout     = ib_timeout_value(*svp);
+            imp_sth->timeout_set = TRUE;
+        }
 
         if ((svp = DBD_ATTRIB_GET_SVP(attribs, "ib_time_all", 11)) != NULL)
         {
@@ -1104,6 +1528,11 @@ int dbd_st_prepare(SV *sth, imp_sth_t *imp_sth, char *statement, SV *attribs)
 
         if ((svp = DBD_ATTRIB_GET_SVP(attribs, "ib_timeformat", 13)) != NULL)
             IB_SQLtimeformat(sth, imp_sth->timeformat, *svp);
+
+        /* set by DBD::Firebird::db::prepare when it added the RETURNING */
+        if ((svp = DBD_ATTRIB_GET_SVP(attribs, "ib_auto_returning", 17)) != NULL
+            && SvTRUE(*svp))
+            imp_sth->auto_returning = TRUE;
     }
 
 
@@ -1225,6 +1654,15 @@ int dbd_st_prepare(SV *sth, imp_sth_t *imp_sth, char *statement, SV *attribs)
             break;
     }
 
+    /* INSERT/UPDATE/DELETE/MERGE ... RETURNING of one row is executed like a
+       procedure (isc_dsql_execute2); the row is kept for last_insert_id */
+    imp_sth->dml_returning =
+        imp_sth->type == isc_info_sql_stmt_exec_procedure && ib_is_dml_text(statement);
+    if (!imp_sth->dml_returning)
+        imp_sth->auto_returning = FALSE;
+    if (imp_sth->auto_returning)
+        count_item = isc_info_req_insert_count;   /* behaves like the INSERT */
+
     imp_sth->count_item = count_item;
 
     /* scan statement for '?', ':1' and/or ':foo' style placeholders    */
@@ -1314,7 +1752,8 @@ int dbd_st_prepare(SV *sth, imp_sth_t *imp_sth, char *statement, SV *attribs)
 
     /* the columns are described already: make NUM_OF_FIELDS, NAME, TYPE,
        PRECISION, SCALE and NULLABLE available right after prepare */
-    DBIc_NUM_FIELDS(imp_sth) = imp_sth->out_sqlda ? imp_sth->out_sqlda->sqld : 0;
+    DBIc_NUM_FIELDS(imp_sth) = (imp_sth->out_sqlda && !imp_sth->auto_returning)
+                               ? imp_sth->out_sqlda->sqld : 0;
 
     /* tell DBI that we have a real statement handle now */
     DBIc_IMPSET_on(imp_sth);
@@ -1416,6 +1855,16 @@ int dbd_st_execute(SV *sth, imp_sth_t *imp_sth)
     if (imp_sth->type == isc_info_sql_stmt_ddl)
         imp_dbh->sth_ddl++;
 
+#ifdef HAVE_FB_TIMEOUT
+    /* fb_timeout: the client sends it with the execute */
+    if (imp_sth->timeout_set)
+    {
+        fb_dsql_set_timeout(status, &(imp_sth->stmt), (ISC_ULONG) imp_sth->timeout);
+        if (ib_error_check(sth, status))
+            return result;
+    }
+#endif
+
 
     /* exec procedure statement */
     if (imp_sth->type == isc_info_sql_stmt_exec_procedure)
@@ -1432,10 +1881,19 @@ int dbd_st_execute(SV *sth, imp_sth_t *imp_sth)
         if (ib_error_check(sth, status))
         {
             ib_cleanup_st_execute(imp_sth);
+
+            /* as for a plain INSERT: end the transaction under AutoCommit */
+            if (imp_sth->auto_returning
+                && DBIc_has(imp_dbh, DBIcf_AutoCommit) && imp_dbh->tr)
+                ib_commit_transaction(sth, imp_dbh);
+
             return result;
         }
 
         DBI_TRACE_imp_xxh(imp_sth, 3, (DBIc_LOGPIO(imp_sth), "dbd_st_execute: isc_dsql_execute2 succeed.\n"));
+
+        if (imp_sth->dml_returning && imp_sth->out_sqlda)
+            ib_keep_returning(imp_dbh, imp_sth);
 
         result = row_count = imp_sth->affected = 0;
     }
@@ -1463,6 +1921,13 @@ int dbd_st_execute(SV *sth, imp_sth_t *imp_sth)
         }
 
         DBI_TRACE_imp_xxh(imp_sth, 3, (DBIc_LOGPIO(imp_sth), "dbd_st_execute: isc_dsql_execute succeed.\n"));
+
+        /* an INSERT without RETURNING: no id to report any more */
+        if (imp_sth->type == isc_info_sql_stmt_insert && imp_dbh->last_returning)
+        {
+            SvREFCNT_dec(imp_dbh->last_returning);
+            imp_dbh->last_returning = NULL;
+        }
     }
 
     if (imp_sth->count_item)
@@ -1485,9 +1950,10 @@ int dbd_st_execute(SV *sth, imp_sth_t *imp_sth)
      * or within finish()
      */
     if (DBIc_has(imp_dbh, DBIcf_AutoCommit)
-        && imp_sth->type != isc_info_sql_stmt_select
-        && imp_sth->type != isc_info_sql_stmt_select_for_upd
-        && imp_sth->type != isc_info_sql_stmt_exec_procedure)
+        && ((imp_sth->type != isc_info_sql_stmt_select
+             && imp_sth->type != isc_info_sql_stmt_select_for_upd
+             && imp_sth->type != isc_info_sql_stmt_exec_procedure)
+            || imp_sth->auto_returning))
     {
         DBI_TRACE_imp_xxh(imp_sth, 3, (DBIc_LOGPIO(imp_sth), "dbd_st_execute: calling ib_commit_transaction..\n"));
 
@@ -1517,6 +1983,8 @@ int dbd_st_execute(SV *sth, imp_sth_t *imp_sth)
         case isc_info_sql_stmt_select:
         case isc_info_sql_stmt_select_for_upd:
         case isc_info_sql_stmt_exec_procedure:
+            if (imp_sth->auto_returning)
+                break;      /* no row for the caller: like a plain INSERT */
             DBIc_NUM_FIELDS(imp_sth) = (imp_sth->out_sqlda)?
                                         imp_sth->out_sqlda->sqld: 0;
             DBIc_ACTIVE_on(imp_sth);
@@ -2486,7 +2954,20 @@ SV* dbd_st_FETCH_attrib(SV *sth, imp_sth_t *imp_sth, SV *keysv)
         {
             if (dbi_meta)
             {
-                int p = ib_dbi_precision(OUT_DESC_P(imp_sth, i));
+                const XSQLVAR *d = OUT_DESC_P(imp_sth, i);
+                int p = ib_dbi_precision(d);
+                int t = d->sqltype & ~1;
+
+                if (ib_is_exact_numeric(d) && (t == SQL_SHORT || t == SQL_LONG
+#ifdef SQL_INT64
+                    || t == SQL_INT64
+#endif
+                    || t == SQL_INT128 || t == SQL_DOUBLE))
+                {
+                    int declared = ib_declared_precision(imp_dbh, d);
+                    if (declared > 0)
+                        p = declared;
+                }
                 av_store(av, i, p < 0 ? newSV(0) : newSViv(p));
             }
             else
@@ -2546,6 +3027,12 @@ SV* dbd_st_FETCH_attrib(SV *sth, imp_sth_t *imp_sth, SV *keysv)
             return Nullsv;
 	result = newRV_inc((SV*)imp_sth->param_values);
     }
+    /**************************************************************************/
+    else if ((kl==10 && strEQ(key, "ib_timeout")) || (kl==10 && strEQ(key, "fb_timeout")))
+    {
+        cacheit = FALSE;    /* can change with STORE */
+        result = imp_sth->timeout_set ? newSVuv(imp_sth->timeout) : newSV(0);
+    }
     else
         return Nullsv;
 
@@ -2566,6 +3053,13 @@ int dbd_st_STORE_attrib(SV *sth, imp_sth_t *imp_sth, SV *keysv, SV *valuesv)
     char    *key = SvPV(keysv, kl);
 
     DBI_TRACE_imp_xxh(imp_sth, 2, (DBIc_LOGPIO(imp_sth), "dbd_st_STORE - %s\n", key));
+
+    if ((kl==10 && strEQ(key, "ib_timeout")) || (kl==10 && strEQ(key, "fb_timeout")))
+    {
+        imp_sth->timeout     = ib_timeout_value(valuesv);
+        imp_sth->timeout_set = TRUE;
+        return TRUE;
+    }
 
     return FALSE;
 }

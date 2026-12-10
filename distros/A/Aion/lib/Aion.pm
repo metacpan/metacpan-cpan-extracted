@@ -2,7 +2,7 @@ package Aion;
 
 use common::sense;
 
-our $VERSION = "2.6";
+our $VERSION = "2.7";
 
 use Aion::Types qw//;
 use Aion::Meta::RequiresAnyFunction;
@@ -612,7 +612,7 @@ Aion - a postmodern object system for Perl 5, such as “Mouse”, “Moose”, 
 
 =head1 VERSION
 
-2.6
+2.7
 
 =head1 SYNOPSIS
 
@@ -1289,10 +1289,10 @@ We use pleroma locally:
 
 	{
 		use Aion::Pleroma;
-		my $pleroma = Aion::Pleroma->new(ini => undef, pleroma => {
-			'ex.counter' => 'CounterEon#new',
-			AccomulatorEon => 'AccomulatorEon#new',
-			'PowerEon#power' => 'PowerEon#power',
+		my $pleroma = Aion::Pleroma->new(annotation_ini => undef, pleroma => {
+			'ex.counter' => {class => 'CounterEon'},
+			AccomulatorEon => {class => 'AccomulatorEon'},
+			'PowerEon#power' => {class => 'PowerEon', method => 'power'},
 		});
 	
 		local *Aion::pleroma = sub { $pleroma };

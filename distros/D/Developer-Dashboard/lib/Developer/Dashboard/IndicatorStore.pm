@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use utf8;
 
-our $VERSION = '6.43';
+our $VERSION = '6.50';
 
 use Developer::Dashboard::PathIdentity qw(current_working_directory);
 use Fcntl qw(:flock);
@@ -12,7 +12,7 @@ use File::Spec;
 use Time::HiRes qw(time);
 use Errno qw(ENOENT ENOTDIR);
 
-use Developer::Dashboard::JSON qw(json_encode json_decode);
+use Developer::Dashboard::JSON qw(json_encode json_decode json_normalize_booleans);
 use Developer::Dashboard::CronSchedule ();
 use Developer::Dashboard::IndicatorStore::Watch;
 use Developer::Dashboard::PathsRegistryArg qw(require_paths_arg);
@@ -711,7 +711,8 @@ sub collector_indicator_candidate {
         }
     }
 
-    return \%candidate;
+    my $normalized = json_normalize_booleans( \%candidate );
+    return $normalized;
 }
 
 # delete_indicator($name)

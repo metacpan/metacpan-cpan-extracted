@@ -1,6 +1,6 @@
 package Langertha::Role::ToolResultPDF;
 # ABSTRACT: Role for an engine whose tool results carry PDFs the model reads
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
 
 
@@ -18,7 +18,7 @@ Langertha::Role::ToolResultPDF - Role for an engine whose tool results carry PDF
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

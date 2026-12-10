@@ -1,3 +1,5 @@
+requires "perl" => "5.010";
+
 
 #requires "Git::Repository"             => 0;
 #recommends "YAML"             => "0";

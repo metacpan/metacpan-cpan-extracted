@@ -2,10 +2,11 @@ package Developer::Dashboard::WebSocket;
 
 use strict;
 use warnings;
-our $VERSION = '6.43';
+our $VERSION = '6.50';
 
 use Digest::SHA qw(sha1);
 use Errno ();
+use Fcntl qw(O_NONBLOCK O_RDWR O_WRONLY);
 use File::Spec;
 use IO::Select;
 use IO::Socket::INET;
@@ -15,7 +16,15 @@ use Time::HiRes ();
 
 use Developer::Dashboard::Config;
 use Developer::Dashboard::GoRoutine qw(go channel choose context waitgroup spawn process_exited terminate_process wait_process);
-use Developer::Dashboard::JSON qw(json_encode);
+use Developer::Dashboard::JSON qw(json_encode json_encode_with_options);
+use Developer::Dashboard::Platform qw(is_windows);
+use POSIX ();
+
+# The per-producer input queue bound for the send verb (item 85):
+# 64 KiB of buffered payload bytes. A single payload over the
+# bound is refused whole, and a send that would carry the queue
+# past it draws the queue-full refusal.
+use constant INPUT_QUEUE_MAX => 65536;
 
 # Item 80: a WebSocket server built from the ground up. Transport is
 # Perl core sockets only (IO::Socket::INET), with the RFC 6455
@@ -109,6 +118,7 @@ sub start {
         paths        => $self->{paths},
         host         => $host,
         wide_open    => $host eq '0.0.0.0' ? 1 : 0,
+        windows      => is_windows() ? 1 : 0,
         idle_seconds => $self->{idle_seconds},
         listener_fd  => fileno($listener),
         chan_registry => $self->{chan_registry},
@@ -201,6 +211,218 @@ sub _drain_registry {
     return;
 }
 
+# _subscription_form($producer)
+# The subscription string a client used for a producer's
+# identity, rebuilt from the producer record: the send verb
+# resolves its frame against these forms, because identities
+# themselves are the registry shape (a command's held identity
+# is ws:cmd:<skill>:<name>, never the ws:cmd@<dotted> string the
+# client sends).
+# Input: producer record.
+# Output: the subscription string.
+sub _subscription_form {
+    my ($producer) = @_;
+    return 'ws:collectors' if $producer->{kind} eq 'collectors';
+    return "ws:collector:$producer->{name}" if $producer->{kind} eq 'collector';
+    return 'ws:cmd@d2.ws.status' if $producer->{internal_status};
+    my $form = "ws:cmd\@$producer->{command}";
+    $form .= "?$producer->{args}"
+      if defined $producer->{args} && $producer->{args} ne '';
+    return $form;
+}
+
+# _envelope_form($producer)
+# The identity a producer's frames travel under (item 87): the
+# canonical subscription spelling of the producer's identity.
+# Where the subscription's name is the command itself, that is
+# the short form (ws:cmd@<dotted>) - the two spellings of that
+# identity are one subscription, and the short form is its
+# canonical name. Every other identity travels under its
+# registry string, which is the explicit spelling its
+# subscribers used.
+# Input: producer record.
+# Output: the identity string for the envelope.
+sub _envelope_form {
+    my ($producer) = @_;
+    return _subscription_form($producer) if $producer->{kind} ne 'cmd';
+    return _subscription_form($producer) if $producer->{internal_status};
+    return _subscription_form($producer)
+      if defined $producer->{name}
+      && defined $producer->{command}
+      && $producer->{name} eq $producer->{command};
+    return $producer->{identity};
+}
+
+# _send_refusal($state, $client, $identity, $message)
+# Queues one named send refusal to the sending connection and
+# flushes it, enveloped under the identity it answers (item 87)
+# so the client delivers it to that subscription alone; the
+# connection always stays open.
+# Input: serving state, client record, subscription string form,
+#        refusal text.
+# Output: nothing.
+sub _send_refusal {
+    my ( $state, $client, $identity, $message ) = @_;
+    _queue_envelope( $client, $identity, $message );
+    _flush_client( $state, $client );
+    return;
+}
+
+# _handle_send($cfg, $state, $client, $rest)
+# The send verb (item 85). $rest is the frame after "send ":
+# the identity in the subscription grammar the client used, one
+# space, and the payload. Identities can contain spaces (a
+# command's args), so the frame is resolved against the
+# identities THIS connection holds, longest subscription-form
+# match wins, and the remainder after the form and one space is
+# the payload. A connection sends only to identities it holds,
+# which inherits the every-bind session gate by construction.
+# Only command subscriptions take input; collector streams, the
+# collectors stream and internal producers draw the no-input
+# refusal. On Windows there is no FIFO shape in this item, the
+# command's stdin stays on the null device, and a send draws the
+# platform no-input refusal. A send to a command that has ended
+# draws the ended refusal, kept distinct from not-held by the
+# per-connection tombstone _detach_all leaves behind. An
+# accepted payload is queued on the producer (payload plus a
+# newline: the channel is line-oriented, as a terminal is),
+# bounded at INPUT_QUEUE_MAX buffered bytes - a single payload
+# over the bound is refused whole, and a send that would carry
+# the queue past it draws the queue-full refusal. _drain_input
+# moves the queue into the command's FIFO without ever blocking
+# the serving loop.
+# Input: configuration, serving state, client record, frame rest.
+# Output: nothing.
+sub _handle_send {
+    my ( $cfg, $state, $client, $rest ) = @_;
+    if ( $rest !~ /\S/ ) {
+        # A send frame with no identity token at all cannot be
+        # parsed as a send: there is no identity to answer for,
+        # so it belongs to the protocol-error class - one bare
+        # connection-level frame, never an enveloped refusal
+        # (an envelope needs an identity to name).
+        _queue_text( $client,
+            "Protocol error: invalid frame - a send frame must name an identity" );
+        _flush_client( $state, $client );
+        return;
+    }
+    my ( $identity, $form, $payload );
+    for my $held ( keys %{ $client->{subs} } ) {
+        my $producer = $state->{producers}{$held} or next;
+        # The send names the identity in the grammar the client
+        # used: either canonical spelling of the identity - the
+        # short subscription form or the registry string (the
+        # explicit spelling) - names the same subscription.
+        my @candidates = ( _subscription_form($producer) );
+        push @candidates, $producer->{identity}
+          if defined $producer->{identity} && $producer->{identity} ne $candidates[0];
+        for my $candidate (@candidates) {
+            my $rest_payload;
+            if ( $rest eq $candidate ) {
+                $rest_payload = '';
+            }
+            elsif ( substr( $rest, 0, length($candidate) + 1 ) eq "$candidate " ) {
+                $rest_payload = substr( $rest, length($candidate) + 1 );
+            }
+            else {
+                next;
+            }
+            next if defined $form && length($candidate) <= length($form);
+            ( $identity, $form, $payload ) = ( $held, $candidate, $rest_payload );
+        }
+    }
+    if ( !defined $identity ) {
+        my ($token) = split /\s+/, $rest, 2;
+        my ($parsed) = _parse_subscription( defined $token ? $token : '' );
+        if ( $parsed && $client->{ended_subs}{ $parsed->{identity} } ) {
+            # Under the platform gate the ended answer would mask
+            # the platform one: a command whose stdin sits on the
+            # null device ends the moment it reads, so on Windows
+            # a held command is usually already ended by the time
+            # a send arrives - and the platform refusal is the
+            # true one there, since the command could never have
+            # taken input at all.
+            if ( $cfg->{windows} && $parsed->{kind} eq 'cmd' ) {
+                _send_refusal( $state, $client, $token,
+                    'Send refused: command input is not available on this platform (Windows)' );
+                return;
+            }
+            _send_refusal( $state, $client, $token,
+                "Send refused: the command for '$token' has ended" );
+            return;
+        }
+        _send_refusal( $state, $client, $token,
+            "Send refused: this connection does not hold a subscription to '$token'" );
+        return;
+    }
+    my $producer = $state->{producers}{$identity};
+    if ( $producer->{kind} ne 'cmd' || $producer->{internal_status} ) {
+        _send_refusal( $state, $client, $form, "Send refused: '$form' takes no input" );
+        return;
+    }
+    if ( $cfg->{windows} ) {
+        _send_refusal( $state, $client, $form,
+            'Send refused: command input is not available on this platform (Windows)' );
+        return;
+    }
+    if ( !$producer->{pid} || $producer->{terminating_at} ) {
+        _send_refusal( $state, $client, $form,
+            "Send refused: the command for '$form' has ended" );
+        return;
+    }
+    my $bytes = $payload . "\n";
+    if ( length($bytes) > INPUT_QUEUE_MAX
+        || length( $producer->{in_queue} // '' ) + length($bytes) > INPUT_QUEUE_MAX )
+    {
+        _send_refusal( $state, $client, $form,
+            "Send refused: the input queue for '$form' is full" );
+        return;
+    }
+    $producer->{in_queue} .= $bytes;
+    return;
+}
+
+# _drain_input($producer)
+# Moves a command producer's queued input into its FIFO: opens
+# the write end nonblocking when it is not open (the open is
+# retried on a later pass when the reader is not there yet),
+# syswrites what fits, and keeps the remainder queued - a full
+# FIFO costs a later pass, never a stalled loop. The write end
+# closes again once the queue empties; the keeper handle opened
+# at creation (see _new_command_producer) holds the read side
+# open throughout, so the command never sees an end of input
+# between sends. A write to a dead reader drops the queue: the
+# exit path frees the producer itself.
+# Input: producer record.
+# Output: nothing.
+sub _drain_input {
+    my ($producer) = @_;
+    return if !$producer->{in_fifo};
+    if ( !$producer->{in_fh} ) {
+        my $fh;
+        return if !sysopen( $fh, $producer->{in_fifo}, O_WRONLY | O_NONBLOCK );
+        $producer->{in_fh} = $fh;
+    }
+    my $fh = $producer->{in_fh};
+    while ( length $producer->{in_queue} ) {
+        my $written = syswrite( $fh, $producer->{in_queue} );
+        if ( !defined $written ) {
+            return if $!{EAGAIN} || $!{EWOULDBLOCK};
+            close $fh;
+            $producer->{in_fh}    = undef;
+            $producer->{in_queue} = '';
+            return;
+        }
+        last if $written == 0;
+        substr( $producer->{in_queue}, 0, $written ) = '';
+    }
+    if ( !length $producer->{in_queue} && $producer->{in_fh} ) {
+        close $producer->{in_fh};
+        $producer->{in_fh} = undef;
+    }
+    return;
+}
+
 # _parse_subscription($raw)
 # Parses one subscription string into its identity and parts, or
 # returns the named refusal for it. Pure: used by the serving routine
@@ -272,6 +494,10 @@ sub _parse_subscription {
 # Output: identity string.
 sub _cmd_identity {
     my ( $name, $command, $args ) = @_;
+    # The built-in status command (item 84) is keyed by its
+    # subscription string itself, so the registry, the status rows
+    # and producer_count all name it the way its subscribers do.
+    return 'ws:cmd@d2.ws.status' if $command eq 'd2.ws.status';
     my $identity = "ws:cmd:$name:$command";
     $identity .= "?$args" if defined $args;
     return $identity;
@@ -358,6 +584,7 @@ sub _serve_loop {
         sans      => $sans,
         cfg       => $cfg,
         status_host => $status_host,
+        started_at  => time(),
     };
 
     while (1) {
@@ -382,6 +609,7 @@ sub _serve_loop {
         _flush_pending($state);
         _tick_producers( $cfg, $state, $collectors );
         _reap_idle( $cfg, $state );
+        _tick_liveness($state);
         if ( $state->{dirty} ) {
             _publish_registry( $cfg, $state );
             $state->{dirty} = 0;
@@ -439,9 +667,19 @@ sub _accept_clients {
             out         => '',
             cookie      => undef,
             peer        => $peer,
+            # The one peer decision for this connection, taken at
+            # accept time from the kernel-supplied address through
+            # Auth's IP semantics: the command-subscription gate
+            # consults it, and send inherits its standing from the
+            # subscription the decision admitted. An address that
+            # could not be obtained is not loopback (fail closed).
+            peer_is_loopback => $state->{auth}->ip_is_loopback($peer) ? 1 : 0,
             frag_opcode => undef,
             frag_data   => '',
             subs        => {},
+            ended_subs  => {},
+            last_sent_at => time(),
+            liveness_seq => 0,
         };
     }
     return;
@@ -507,7 +745,8 @@ sub _answer_handshake {
         my ( $name, $value ) = split /:\s*/, $line, 2;
         $headers{ lc $name } = $value if defined $name && defined $value;
     }
-    $client->{cookie} = $headers{cookie};
+    $client->{cookie}  = $headers{cookie};
+    $client->{referer} = $headers{referer};
     my $key = $headers{'sec-websocket-key'};
     my $upgrade = lc( $headers{upgrade} // '' );
     if ( !defined $key || $key eq '' || $upgrade !~ /websocket/ ) {
@@ -779,12 +1018,38 @@ sub _queue_frame {
 }
 
 # _queue_text($client, $text)
-# Queues one text frame.
+# Queues one text frame. Every queued frame stamps the client's
+# last-sent time: the liveness tick measures the connection's
+# silence from it, so any traffic at all holds the heartbeat off.
 # Input: client record and payload text.
 # Output: nothing.
 sub _queue_text {
     my ( $client, $text ) = @_;
+    $client->{last_sent_at} = time();
     _queue_frame( $client, 1, $text );
+    return;
+}
+
+# _envelope($identity, $payload)
+# The one wire shape (item 87): a JSON object carrying the
+# subscription identity a frame belongs to and its payload, the
+# payload keeping its nature - a text line stays a string, a JSON
+# snapshot stays a JSON value, never double-encoded as text. A
+# client routes on the identity alone.
+# Input: subscription string form and the payload value.
+# Output: the envelope as JSON text.
+sub _envelope {
+    my ( $identity, $payload ) = @_;
+    return json_encode( { identity => $identity, payload => $payload } );
+}
+
+# _queue_envelope($client, $identity, $payload)
+# Queues one enveloped frame to one client.
+# Input: client record, subscription string form, payload value.
+# Output: nothing.
+sub _queue_envelope {
+    my ( $client, $identity, $payload ) = @_;
+    _queue_text( $client, _envelope( $identity, $payload ) );
     return;
 }
 
@@ -835,6 +1100,34 @@ sub _flush_pending {
     return;
 }
 
+# _tick_liveness($state)
+# The connection heartbeat (item 87): a connection that has had
+# no frame queued to it for 15 seconds receives one liveness
+# envelope under the reserved ws:liveness identity, its payload
+# an object carrying a per-connection rising sequence number.
+# Any other traffic resets the clock (every queue stamps
+# last_sent_at), so a busy connection never sees a beat, and the
+# reserved identity is never a subscription - it sits outside
+# the subscription grammar, so no client can subscribe to it.
+# A client can therefore treat 45 seconds of total silence as a
+# stale connection. Only established connections are beaten on:
+# a socket still in its handshake phase is not in the frame
+# protocol yet.
+# Input: serving state.
+# Output: nothing.
+sub _tick_liveness {
+    my ($state) = @_;
+    my $now = time();
+    for my $client ( values %{ $state->{clients} } ) {
+        next if $client->{phase} ne 'open';
+        next if $now - ( $client->{last_sent_at} // $now ) < 15;
+        _queue_envelope( $client, 'ws:liveness',
+            { seq => ++$client->{liveness_seq} } );
+        _flush_client( $state, $client );
+    }
+    return;
+}
+
 # _drop_client($cfg, $state, $client)
 # Removes one client everywhere: from every producer it subscribed
 # to (stamping the idle clock on any producer it leaves empty) and
@@ -875,31 +1168,116 @@ sub _drop_client {
 # collector or an unknown command; otherwise the client joins the
 # identity's producer (created on first subscription). The security
 # gate: a command subscription requires the helper-login session on
-# every bind (a command runs with caller arguments, so the loopback
-# bind is no exception), and under a 0.0.0.0 bind every subscription
-# requires it; a collector subscription on a loopback bind is the
-# one shape that runs without a session.
+# every bind unless the connection's peer is loopback (a command
+# runs with caller arguments, so a remote peer is no exception on
+# the loopback bind; a loopback peer is exempt on either bind, the
+# decision taken once at accept time), and under a 0.0.0.0 bind
+# every subscription requires it; a collector subscription on a
+# loopback bind is the one shape that runs without a session.
 # Input: configuration, serving state, client record, the raw
 #        subscription string, and the worker-side helpers.
 # Output: nothing.
 sub _route_subscription {
     my ( $cfg, $state, $client, $raw, $collectors, $sessions, $dispatcher ) = @_;
+    # The send verb (item 85): a text frame "send " plus the
+    # identity, a space and the payload delivers the payload to
+    # that subscription's running command. It is recognised here,
+    # beside the unsubscribe verb and before the subscription
+    # grammar: the frame is input for a subscription the
+    # connection already holds, not a new subscription, and the
+    # held-only rule carries the helper-login gate with it (a
+    # connection the gate refused holds nothing to send to).
+    # _handle_send holds the whole contract.
+    if ( defined $raw && $raw =~ /\Asend (.+)\z/s ) {
+        _handle_send( $cfg, $state, $client, $1 );
+        return;
+    }
+    # The unsubscribe verb (item 84, Ryan's ruling (b)): a text
+    # frame "unsubscribe " plus the identity removes that identity
+    # from this connection at once. It is recognised here, before
+    # the subscription grammar (the verb is not a ws: frame) and
+    # before the session gate (leaving creates nothing and must
+    # stay possible on an expired session). An accepted verb is
+    # silent; an identity this connection does not hold draws a
+    # named refusal and the connection stays open.
+    if ( defined $raw && $raw =~ /\Aunsubscribe (.+)\z/s ) {
+        my $target   = $1;
+        my $identity = $target;
+        if ( !$client->{subs}{$identity} ) {
+            # The verb names the identity in the subscription
+            # grammar the client used, but a command's held
+            # identity is the registry form (ws:cmd:<skill>:<name>,
+            # not ws:cmd@<dotted>), so resolve the string the way
+            # a subscription resolves before judging whether this
+            # connection holds it. Without this, leaving a command
+            # subscription was refused by name and no idle clock
+            # ever started for it while the connection stayed open.
+            my ($parsed) = _parse_subscription($target);
+            $identity = $parsed->{identity} if $parsed;
+        }
+        if ( $client->{subs}{$identity} ) {
+            my $producer = $state->{producers}{$identity};
+            if ($producer) {
+                delete $producer->{subscribers}{ $client->{fd} };
+                if ( !keys %{ $producer->{subscribers} } ) {
+                    $producer->{last_empty_at} = time();
+                }
+            }
+            delete $client->{subs}{$identity};
+        }
+        else {
+            _queue_envelope( $client, $target,
+                "Subscription refused: this connection is not subscribed to '$target'" );
+            _flush_client( $state, $client );
+        }
+        return;
+    }
     my ( $parsed, $refusal ) = _parse_subscription($raw);
     if ( !$parsed ) {
-        _queue_text( $client, $refusal );
+        # Two failure shapes (item 87). A frame that does not open
+        # with the ws: scheme is not a subscription attempt at all:
+        # it draws the one bare connection-level protocol error. A
+        # subscription-shaped frame that fails the grammar names
+        # an identity, so its refusal travels in an envelope under
+        # the identity it answers - the frame's own string, minus
+        # any arguments part it carried.
+        if ( $raw !~ /\Aws:/ ) {
+            my ($token) = split /\s+/, $raw;
+            _queue_text( $client,
+                "Protocol error: invalid frame - '"
+                  . ( defined $token ? $token : '' )
+                  . "' is not a supported operation" );
+        }
+        else {
+            my $attempted = $raw;
+            $attempted =~ s/\?.*\z//s;
+            _queue_envelope( $client, $attempted, $refusal );
+        }
         _flush_client( $state, $client );
         return;
     }
+    # The built-in status command's identity is canonicalised in
+    # _cmd_identity, so the parse here already carries it.
     if ( $cfg->{wide_open} || $parsed->{kind} eq 'cmd' ) {
-        my $session = $sessions->from_cookie(
-            $client->{cookie},
-            remote_addr => $client->{peer},
-        );
-        if ( !$session ) {
-            _queue_text( $client,
-                'Subscription refused: the helper login is required before this subscription is accepted' );
-            _flush_client( $state, $client );
-            return;
+        # The loopback exemption (item 92): a command subscription
+        # from a loopback peer needs no helper-login session, on
+        # either bind - the decision is the peer's, taken once at
+        # accept time and carried on the client record. Every other
+        # gated case (a non-loopback command peer, and any
+        # subscription at all under a wide bind) goes through the
+        # session check exactly as before.
+        my $exempt = $parsed->{kind} eq 'cmd' && $client->{peer_is_loopback};
+        if ( !$exempt ) {
+            my $session = $sessions->from_cookie(
+                $client->{cookie},
+                remote_addr => $client->{peer},
+            );
+            if ( !$session ) {
+                _queue_envelope( $client, $raw,
+                    'Subscription refused: the helper login is required before this subscription is accepted' );
+                _flush_client( $state, $client );
+                return;
+            }
         }
     }
     my $identity = $parsed->{identity};
@@ -908,7 +1286,7 @@ sub _route_subscription {
         if ( $parsed->{kind} eq 'collector' ) {
             my $job = eval { $collectors->read_job( $parsed->{name} ) };
             if ( !$job ) {
-                _queue_text( $client, "Subscription refused: unknown collector '$parsed->{name}'" );
+                _queue_envelope( $client, $raw, "Subscription refused: unknown collector '$parsed->{name}'" );
                 _flush_client( $state, $client );
                 return;
             }
@@ -917,15 +1295,20 @@ sub _route_subscription {
         elsif ( $parsed->{kind} eq 'collectors' ) {
             $producer = _new_collectors_producer( $cfg, $parsed );
         }
+        elsif ( $parsed->{kind} eq 'cmd' && $parsed->{command} eq 'd2.ws.status' ) {
+            $producer = _new_status_producer( $cfg, $parsed );
+        }
         else {
             my ( $created, $error ) = _new_command_producer( $cfg, $parsed, $dispatcher );
             if ( !$created ) {
-                _queue_text( $client, $error );
+                _queue_envelope( $client, $raw, $error );
                 _flush_client( $state, $client );
                 return;
             }
             $producer = $created;
         }
+        $producer->{started_at} = time();
+        $producer->{owner}      = _owner_label($client);
         $state->{producers}{$identity} = $producer;
         $state->{dirty} = 1;
         # Publish the new producer at once, not only at the end of
@@ -940,18 +1323,29 @@ sub _route_subscription {
     $producer->{subscribers}{$fd} = $client;
     $producer->{last_empty_at} = undef;
     $client->{subs}{$identity} = 1;
+    delete $client->{ended_subs}{$identity};
     if ( $producer->{kind} eq 'collector' && $producer->{fresh} ) {
         $producer->{fresh} = 0;
-        _queue_text( $client, $_ ) for @{ $producer->{recent} };
+        _queue_envelope( $client, _envelope_form($producer), $_ )
+          for @{ $producer->{recent} };
         _flush_client( $state, $client );
     }
     if ( $producer->{kind} eq 'collectors' ) {
         my $payload = _status_payload($state);
         if ($payload) {
             $producer->{last_rows} = _payload_rows($payload);
-            _queue_text( $client, json_encode($payload) );
+            _stamp_output( $producer, json_encode($payload) );
+            _queue_envelope( $client, _envelope_form($producer), $payload );
             _flush_client( $state, $client );
         }
+    }
+    if ( $producer->{kind} eq 'cmd' && $producer->{internal_status} ) {
+        my $values = _status_snapshot_values( $cfg, $state );
+        _stamp_output( $producer,
+            join( "\n", map { json_encode_with_options($_) } @$values ) );
+        _queue_envelope( $client, _envelope_form($producer), $_ )
+          for @$values;
+        _flush_client( $state, $client );
     }
     return;
 }
@@ -967,11 +1361,268 @@ sub _new_collectors_producer {
     return {
         kind          => 'collectors',
         name          => 'collectors',
+        identity      => 'ws:collectors',
         subscribers   => {},
         last_empty_at => undef,
         last_rows     => {},
         last_check    => time(),
     };
+}
+
+# _new_status_producer($cfg, $parsed)
+# Builds the built-in d2.ws.status producer (item 84 part 2): an
+# internal producer behind the cmd grammar. The status data lives
+# only in this worker's memory, so no external command could ever
+# report it; the producer is special-cased here instead of being
+# resolved through the skill dispatcher. Its kind stays cmd, so
+# the every-bind session gate and the cmd idle rule apply
+# unchanged, and it carries no pid of its own - the reaper deletes
+# a pid-less cmd producer the moment its idle window closes.
+# Input: configuration and the parsed subscription.
+# Output: the producer record.
+sub _new_status_producer {
+    my ( $cfg, $parsed ) = @_;
+    return {
+        kind            => 'cmd',
+        internal_status => 1,
+        name            => 'd2.ws.status',
+        command         => 'd2.ws.status',
+        identity        => $parsed->{identity},
+        subscribers     => {},
+        last_empty_at   => undef,
+        terminating_at  => undef,
+        killed          => 0,
+        pid             => undef,
+        file            => undef,
+        last_snapshot_at => 0,
+    };
+}
+
+# _owner_label($client)
+# The owner a status row names for a producer: the page that
+# opened the creating connection, read from the handshake Referer
+# the client record retained (its path is the page), or the
+# connection endpoint label for a client that sent none.
+# Input: client record.
+# Output: owner string.
+sub _owner_label {
+    my ($client) = @_;
+    my $referer = $client->{referer};
+    if ( defined $referer && $referer ne '' ) {
+        my $path = $referer;
+        $path =~ s{\A[a-zA-Z][a-zA-Z0-9+.-]*://[^/]+}{};
+        return $path ne '' ? $path : $referer;
+    }
+    return defined $client->{peer} && $client->{peer} ne ''
+      ? $client->{peer}
+      : 'direct connection';
+}
+
+# _tick_status($cfg, $state, $producer)
+# One status producer pass: a fresh snapshot every 2 seconds.
+# Each snapshot value (the summary, then one row per live
+# identity) travels as its own enveloped frame (item 87); the
+# producer's output stamp keeps the snapshot's joined text form,
+# exactly as the pre-envelope wire carried it.
+# Input: configuration, serving state, producer record.
+# Output: nothing.
+sub _tick_status {
+    my ( $cfg, $state, $producer ) = @_;
+    my $now = time();
+    return if $now - $producer->{last_snapshot_at} < 2;
+    $producer->{last_snapshot_at} = $now;
+    my $values = _status_snapshot_values( $cfg, $state );
+    _stamp_output( $producer, join( "\n", map { json_encode_with_options($_) } @$values ) );
+    _broadcast( $state, $producer, $_ ) for @$values;
+    return;
+}
+
+# _status_snapshot_values($cfg, $state)
+# Assembles one status snapshot as its values: the server summary
+# object (its uptime, the live subscription count, the total
+# receivers, and the hosting process's CPU and memory figures),
+# then one row per live subscription identity, including the
+# status identity's own row. Figures are measured, never invented;
+# a figure the platform cannot give reads null.
+# Input: configuration and serving state.
+# Output: array reference of hash references.
+sub _status_snapshot_values {
+    my ( $cfg, $state ) = @_;
+    my $now = time();
+    my $total_receivers = 0;
+    $total_receivers += scalar keys %{ $_->{subscribers} }
+      for values %{ $state->{producers} };
+    my ( $server_cpu, $server_mem ) = _process_figures( $state, $$ );
+    my $summary = {
+        server_uptime_seconds => $now - ( $state->{started_at} || $now ),
+        live_subscriptions    => scalar keys %{ $state->{producers} },
+        total_receivers       => $total_receivers,
+        server_cpu_percent    => $server_cpu,
+        server_memory_percent => $server_mem,
+    };
+    my @values = ($summary);
+    for my $identity ( sort keys %{ $state->{producers} } ) {
+        push @values, _status_row( $cfg, $state, $state->{producers}{$identity}, $now );
+    }
+    return \@values;
+}
+
+# _status_snapshot($cfg, $state)
+# The snapshot in its joined text form, kept for the status
+# producer's output stamp (see _tick_status).
+# Input: configuration and serving state.
+# Output: the snapshot as newline-joined JSON lines.
+sub _status_snapshot {
+    my ( $cfg, $state ) = @_;
+    my $values = _status_snapshot_values( $cfg, $state );
+    return join "\n", map { json_encode_with_options($_) } @$values;
+}
+
+# _status_row($cfg, $state, $producer, $now)
+# One identity's status row, in the plan's field set. Internal
+# producers (the collectors stream and the status stream itself)
+# report the hosting web process's pid and figures, as the
+# documentation states; a collector row reads its loop pid from
+# the collector's own records, the same read _collector_running
+# makes.
+# Input: configuration, serving state, producer record, now.
+# Output: the row hash reference.
+sub _status_row {
+    my ( $cfg, $state, $producer, $now ) = @_;
+    my ( $service, $activity, $pid, $producer_state );
+    if ( $producer->{kind} eq 'collector' ) {
+        $service  = $producer->{name};
+        $activity = 'tail';
+        $pid      = _collector_loop_pid( $cfg->{paths}, $producer->{name} );
+        $producer_state = $producer->{ended} ? 'stopped' : ( $producer->{running} ? 'running' : 'stopped' );
+    }
+    elsif ( $producer->{kind} eq 'collectors' ) {
+        $service        = 'collectors';
+        $activity       = 'status';
+        $pid            = $$;
+        $producer_state = 'running';
+    }
+    elsif ( $producer->{internal_status} ) {
+        $service        = $producer->{command};
+        $activity       = $producer->{command};
+        $pid            = $$;
+        $producer_state = 'running';
+    }
+    else {
+        $service  = $producer->{command};
+        $activity = $producer->{command}
+          . ( defined $producer->{args} && $producer->{args} ne '' ? " $producer->{args}" : '' );
+        $pid = $producer->{pid};
+        $producer_state = $producer->{terminating_at} ? 'terminating'
+          : $producer->{pid} ? 'running' : 'ended';
+    }
+    my ( $cpu, $mem ) = defined $pid ? _process_figures( $producer, $pid ) : ( undef, undef );
+    my $started = $producer->{started_at} || $now;
+    return {
+        identity       => $producer->{identity},
+        owner          => $producer->{owner},
+        service        => $service,
+        activity       => $activity,
+        subscribed     => $started,
+        uptime_seconds => $now - $started,
+        receivers      => scalar keys %{ $producer->{subscribers} },
+        cpu_percent    => $cpu,
+        memory_percent => $mem,
+        last_output    => $producer->{last_output},
+        last_output_at => $producer->{last_output_at},
+        producer_state => $producer_state,
+        producer_pid   => $pid,
+    };
+}
+
+# _collector_loop_pid($paths, $name)
+# The pid in one collector's loop.json state file, or undef when
+# the file or the pid is not there - the pid half of the read
+# _collector_running makes for its yes or no.
+# Input: PathRegistry and collector name.
+# Output: pid or undef.
+sub _collector_loop_pid {
+    my ( $paths, $name ) = @_;
+    my $state_file = File::Spec->catfile( $paths->collector_dir($name), 'loop.json' );
+    return undef if !-f $state_file;
+    open my $fh, '<:raw', $state_file or return undef;
+    local $/;
+    my $text = <$fh>;
+    close $fh;
+    return ( defined $text && $text =~ /"pid"\s*:\s*(\d+)/ ) ? $1 + 0 : undef;
+}
+
+# _process_figures($holder, $pid)
+# Measured CPU and memory for one process, on the CollectorRunner
+# precedent: /proc first, and undef where the platform cannot say
+# (off Linux both figures read null). CPU percent is the process's
+# utime plus stime advance over the wall time since the holder's
+# last sample of this pid, as a percent of one core; the first
+# sample of a pid reads 0. Memory percent is the resident set
+# against the system total. The sample lives on the holder (a
+# producer record, or the serving state for the server's own
+# figures), keyed by pid so a recycled pid restarts its sample.
+# Input: the sample holder hash reference and the pid.
+# Output: (cpu percent or undef, memory percent or undef).
+sub _process_figures {
+    my ( $holder, $pid ) = @_;
+    return ( undef, undef ) if !defined $pid || !-d '/proc';
+    my $stat = _read_small_file("/proc/$pid/stat");
+    return ( undef, undef ) if !defined $stat;
+    my $rest = $stat;
+    $rest =~ s/.*\)\s+//s or return ( undef, undef );
+    my @fields = split /\s+/, $rest;
+    # After the parenthesised name: field 3 is state, so utime
+    # (field 14) sits at index 11 and stime (field 15) at 12.
+    my $ticks = ( $fields[11] || 0 ) + ( $fields[12] || 0 );
+    my $now = Time::HiRes::time();
+    my $cpu = 0;
+    my $sample = $holder->{_figure_sample};
+    if ( $sample && $sample->{pid} == $pid && $now > $sample->{at} ) {
+        my $clock_ticks = _clock_ticks_per_second();
+        if ($clock_ticks) {
+            $cpu = 100 * ( ( $ticks - $sample->{ticks} ) / $clock_ticks ) / ( $now - $sample->{at} );
+            $cpu = 0 if $cpu < 0;
+            $cpu = int( $cpu * 10 + 0.5 ) / 10;
+        }
+    }
+    $holder->{_figure_sample} = { pid => $pid, ticks => $ticks, at => $now };
+    my $mem;
+    my $status  = _read_small_file("/proc/$pid/status");
+    my $meminfo = _read_small_file('/proc/meminfo');
+    my ($rss)   = defined $status  ? $status =~ /^VmRSS:\s*(\d+)\s*kB/m       : ();
+    my ($total) = defined $meminfo ? $meminfo =~ /^MemTotal:\s*(\d+)\s*kB/m : ();
+    if ( defined $rss && defined $total && $total ) {
+        $mem = int( 1000 * $rss / $total + 0.5 ) / 10;
+    }
+    return ( $cpu, $mem );
+}
+
+# _clock_ticks_per_second()
+# The kernel clock ticks per second for /proc stat accounting:
+# POSIX sysconf where it answers, the near-universal 100 where
+# it does not.
+# Input: nothing.
+# Output: ticks per second.
+sub _clock_ticks_per_second {
+    my $ticks = eval {
+        require POSIX;
+        POSIX::sysconf( POSIX::_SC_CLK_TCK() );
+    };
+    return $ticks && $ticks > 0 ? $ticks : 100;
+}
+
+# _read_small_file($path)
+# Reads one small procfs-style file whole, or undef.
+# Input: file path.
+# Output: content string or undef.
+sub _read_small_file {
+    my ($path) = @_;
+    open my $fh, '<:raw', $path or return undef;
+    local $/;
+    my $content = <$fh>;
+    close $fh;
+    return $content;
 }
 
 # _status_payload($state)
@@ -1082,23 +1733,52 @@ sub _new_command_producer {
       . ' if (!defined $ok && $!) { print STDERR $!; exit 255; }'
       . ' exit 0;'
       : 'open(STDERR, q{>&}, STDOUT) or exit 127; exec { $ARGV[0] } @ARGV';
+    # The send verb's input channel (item 85): on POSIX the
+    # command's stdin is a per-producer FIFO. The serving side
+    # opens a keeper handle on it read-write BEFORE the spawn -
+    # the child's own read open then never waits for a writer,
+    # and the command never sees an end of input when the last
+    # real writer closes between sends. The write end is opened
+    # per drain, nonblocking, in _drain_input. Any failure in
+    # the FIFO setup falls back to the null device, the pre-item
+    # shape, and sends then drain nowhere. On Windows there is
+    # no FIFO shape in this item: stdin stays on the null device
+    # and the send verb answers with its platform refusal.
+    my ( $fifo, $keeper );
+    if ( !$cfg->{windows} ) {
+        my $candidate = "$file.fifo";
+        if ( POSIX::mkfifo( $candidate, 0600 )
+            && sysopen( $keeper, $candidate, O_RDWR ) )
+        {
+            $fifo = $candidate;
+        }
+        else {
+            unlink $candidate;
+            $keeper = undef;
+        }
+    }
     my $pid = eval {
         spawn(
             [ $^X, '-e', $wrapper, $path, @args ],
             {
-                stdin  => File::Spec->devnull(),
-                stdout => $file,
-                stderr => File::Spec->devnull(),
+                stdin         => defined $fifo ? $fifo : File::Spec->devnull(),
+                stdout        => $file,
+                stderr        => File::Spec->devnull(),
+                process_group => 1,
             },
         );
     };
-    return ( undef, "Subscription refused: command '$parsed->{command}' could not be started" )
-      if !$pid;
+    if ( !$pid ) {
+        close $keeper if $keeper;
+        unlink $fifo  if $fifo;
+        return ( undef, "Subscription refused: command '$parsed->{command}' could not be started" );
+    }
     return (
         {
             kind          => 'cmd',
             name          => $parsed->{name},
             command       => $parsed->{command},
+            args          => $parsed->{args},
             identity      => $parsed->{identity},
             pid           => $pid,
             file          => $file,
@@ -1108,6 +1788,10 @@ sub _new_command_producer {
             last_empty_at => undef,
             terminating_at => undef,
             killed        => 0,
+            in_fifo       => $fifo,
+            in_keeper     => $keeper,
+            in_fh         => undef,
+            in_queue      => '',
         },
         undef
     );
@@ -1302,18 +1986,41 @@ sub _poll_tail {
     return @lines;
 }
 
-# _broadcast($state, $producer, $line)
-# Sends one line as a text frame to every subscriber of a producer,
-# flushing each. A subscriber whose out-buffer has overflowed is
-# dropped.
-# Input: serving state, producer record, line text.
+# _broadcast($state, $producer, $payload)
+# Sends one payload to every subscriber of a producer, flushing
+# each, inside the item 87 envelope naming the producer's
+# subscription form. The payload keeps its nature (a text line
+# stays a string, a JSON snapshot stays a value). The output stamp
+# is taken from the payload's own text form BEFORE the wrap, so
+# the status rows keep carrying the raw line. A subscriber whose
+# out-buffer has overflowed is dropped.
+# Input: serving state, producer record, payload value.
 # Output: nothing.
 sub _broadcast {
-    my ( $state, $producer, $line ) = @_;
+    my ( $state, $producer, $payload, $own_output ) = @_;
+    _stamp_output( $producer, ref $payload ? json_encode($payload) : $payload )
+      if $own_output;
+    my $wire = _envelope( _envelope_form($producer), $payload );
     for my $client ( values %{ $producer->{subscribers} } ) {
-        _queue_text( $client, $line );
+        _queue_text( $client, $wire );
         _flush_client( $state, $client );
     }
+    return;
+}
+
+# _stamp_output($producer, $line)
+# Records the producer's own most recent output line for the
+# status rows (item 84): the line truncated to 200 characters,
+# with the time it was produced. Server-generated end and control
+# frames never call this - they are not the producer's output
+# (Ryan's ruling on the item 84 preparation).
+# Input: producer record and the output line.
+# Output: nothing.
+sub _stamp_output {
+    my ( $producer, $line ) = @_;
+    return if !defined $line;
+    $producer->{last_output}    = length($line) > 200 ? substr( $line, 0, 200 ) : $line;
+    $producer->{last_output_at} = time();
     return;
 }
 
@@ -1364,13 +2071,13 @@ sub _tick_collectors {
     my @names_last = sort keys %{ $producer->{last_rows} };
     if ( "@names_now" ne "@names_last" ) {
         $producer->{last_rows} = $rows;
-        _broadcast( $state, $producer, json_encode($payload) );
+        _broadcast( $state, $producer, $payload, 1 );
         return;
     }
     for my $name (@names_now) {
         next if $rows->{$name} eq $producer->{last_rows}{$name};
         $producer->{last_rows}{$name} = $rows->{$name};
-        _broadcast( $state, $producer, $rows->{$name} );
+        _broadcast( $state, $producer, $payload->{hash}{$name}, 1 );
     }
     return;
 }
@@ -1404,7 +2111,7 @@ sub _tick_collector {
     }
     return if $producer->{ended};
     my @lines = _poll_collector($producer);
-    _broadcast( $state, $producer, $_ ) for @lines;
+    _broadcast( $state, $producer, $_, 1 ) for @lines;
     return;
 }
 
@@ -1416,13 +2123,18 @@ sub _tick_collector {
 # Output: nothing.
 sub _tick_command {
     my ( $cfg, $state, $producer ) = @_;
+    if ( $producer->{internal_status} ) {
+        _tick_status( $cfg, $state, $producer );
+        return;
+    }
     my @lines = _poll_tail($producer);
-    _broadcast( $state, $producer, $_ ) for @lines;
+    _broadcast( $state, $producer, $_, 1 ) for @lines;
+    _drain_input($producer) if length $producer->{in_queue};
     return if !$producer->{pid};
     return if $producer->{terminating_at};
     if ( process_exited( $producer->{pid} ) ) {
         my @rest = _poll_tail($producer);
-        _broadcast( $state, $producer, $_ ) for @rest;
+        _broadcast( $state, $producer, $_, 1 ) for @rest;
         _broadcast( $state, $producer,
             "Command '$producer->{command}' finished - stream ended" );
         wait_process( $producer->{pid} );
@@ -1494,7 +2206,7 @@ sub _reap_idle {
             elsif ( $producer->{pid} && !$producer->{killed}
                 && $now - $producer->{terminating_at} >= 1 )
             {
-                terminate_process( $producer->{pid}, 'KILL' );
+                _signal_producer( $producer, 'KILL' );
                 $producer->{killed} = 1;
             }
             next;
@@ -1524,8 +2236,29 @@ sub _reap_idle {
     return;
 }
 
+# _signal_producer($producer, $signal)
+# Signals a command producer's whole process family (Michael's
+# process-tree ruling, item 84): command producers spawn as
+# process-group leaders, so the signal goes to the group - the
+# negative pid - and children the command spawned end with it
+# instead of surviving orphaned. A group that no longer answers
+# falls back to signalling the process itself. Both termination
+# paths (the idle rule and the shutdown teardown) and the KILL
+# escalation go through here, so the family is the unit at every
+# step.
+# Input: producer record and signal name.
+# Output: nothing.
+sub _signal_producer {
+    my ( $producer, $signal ) = @_;
+    my $pid = $producer->{pid} or return;
+    my $sent = kill $signal, -$pid;
+    terminate_process( $pid, $signal ) if !$sent;
+    return;
+}
+
 # _terminate_command($producer)
-# Sends TERM to a command producer's process, if it is still there.
+# Sends TERM to a command producer's whole family, if it is
+# still there.
 # Input: producer record.
 # Output: nothing.
 sub _terminate_command {
@@ -1536,7 +2269,7 @@ sub _terminate_command {
         $producer->{pid} = undef;
         return;
     }
-    terminate_process( $producer->{pid}, 'TERM' );
+    _signal_producer( $producer, 'TERM' );
     return;
 }
 
@@ -1550,14 +2283,21 @@ sub _detach_all {
     my ( $state, $producer ) = @_;
     for my $client ( values %{ $producer->{subscribers} } ) {
         delete $client->{subs}{ $producer->{identity} };
+        # The send verb's tombstone (item 85): the identity is
+        # remembered as ended on this connection, so a later send
+        # to it draws the ended refusal rather than not-held. It
+        # lives and dies with the client record, so a reconnect
+        # collapses the two refusals again, as documented.
+        $client->{ended_subs}{ $producer->{identity} } = 1;
     }
     $producer->{subscribers} = {};
     return;
 }
 
 # _close_producer_files($producer)
-# Removes a command producer's output file. Collector producers own
-# no files (the log is the collector's).
+# Removes a command producer's output file and its input channel
+# (the write and keeper handles and the FIFO itself, item 85).
+# Collector producers own no files (the log is the collector's).
 # Input: producer record.
 # Output: nothing.
 sub _close_producer_files {
@@ -1566,6 +2306,19 @@ sub _close_producer_files {
         unlink $producer->{file};
         $producer->{file} = undef;
     }
+    if ( $producer->{in_fh} ) {
+        close $producer->{in_fh};
+        $producer->{in_fh} = undef;
+    }
+    if ( $producer->{in_keeper} ) {
+        close $producer->{in_keeper};
+        $producer->{in_keeper} = undef;
+    }
+    if ( $producer->{in_fifo} ) {
+        unlink $producer->{in_fifo};
+        $producer->{in_fifo} = undef;
+    }
+    $producer->{in_queue} = '';
     return;
 }
 
@@ -1669,23 +2422,55 @@ websocket_port (7531 when unset), read through the same accessors as
 the other web settings. The bind follows the web host setting:
 127.0.0.1 by default. The helper login (the web's own session,
 presented as the dashboard_session cookie) is required before a
-command subscription is accepted on every bind, and before any
-subscription under a 0.0.0.0 bind; a collector subscription on a
-loopback bind runs without it.
+command subscription from a non-loopback peer is accepted, on every
+bind, and before any subscription under a 0.0.0.0 bind; a command
+subscription from a loopback peer is accepted with no session on
+either bind (the exemption follows the peer, decided once at accept
+time through Auth's IP loopback semantics), and a collector
+subscription on a loopback bind runs without it.
 
 Subscriptions arrive as one text frame after the handshake.
 Refusals are named, never silent: a malformed subscription, an
 unknown collector, arguments on a collector subscription, an
 unknown command and a security refusal each answer with a text
-frame naming the cause. One producer runs per identity; a second
+frame naming the cause, and so does a frame that is neither a
+subscription nor one of the two verbs, with the connection
+staying open. One producer runs per identity; a second
 subscriber joins the live stream. An identity with no listener for
 longer than the idle window is terminated and freed: for a
 collector stream the tail stops and the collector itself is never
-touched; for a command stream the running command is terminated;
+touched; for a command stream the running command is terminated
+with its whole process family (commands spawn as process-group
+leaders and termination signals the group, the KILL escalation
+included);
 for the status stream the producer is simply freed, as there is
 nothing running to terminate.
 A collector stop ends its stream with a named end frame, and a
 collector start reattaches the tail for live subscriptions.
+
+A connection leaves one identity with the unsubscribe verb, a
+text frame of the form C<unsubscribe E<lt>identityE<gt>>. The
+verb is accepted in silence and the stream stops; the
+connection's receivers for the identity drop at once, and the
+last listener leaving hands the producer to the idle rule as
+usual. An identity the connection does not hold is refused by
+name, and the connection stays open. Subscribing again on the
+same connection re-primes the stream.
+
+A connection sends input to a command it holds with the send
+verb, a text frame of the form C<send E<lt>identityE<gt>
+E<lt>payloadE<gt>>, resolved against the identities the
+connection holds, longest match wins. The payload is written as
+bytes to the running command's own stdin; only command
+subscriptions take input. The refusals are named, with the
+connection staying open: an identity not held; an identity that
+takes no input (collector streams, the status streams and the
+internal producers); a command that has already ended, kept
+distinct from not held while the connection lives; and a full
+input queue. Input is buffered per producer up to 64 KiB and a
+payload larger than the bound is refused whole. On Windows a
+command's stdin stays on devnull and send draws the named
+platform no-input refusal.
 
 The all-collectors identity, ws:collectors, takes no arguments
 and is a status stream, not a log: its one shared producer answers
@@ -1734,12 +2519,24 @@ exercise it directly.
       /system/status payload shape, then a push each time a
       collector's status row changes.
 
+  ws:cmd@d2.ws.status
+      The built-in status command: a snapshot of the stream
+      server itself - a summary plus one row per live identity
+      (owner, service, activity, receivers, CPU and memory, the
+      latest output, the producer's state and pid) - repeated
+      every 2 seconds.
+
 =head1 SAFETY
 
 The listener binds the web host setting and defaults to loopback,
 like the web itself. Command subscriptions run real commands with
 the caller's privileges, so they are gated on the web's own
-session check on every bind, loopback included; collector
+session check on every bind, with one exception: a connection
+whose peer is loopback needs no session for a command
+subscription - the exemption follows the peer, not the bind. A
+connection from anywhere else keeps the session requirement, and
+sending input to a command inherits that gate, because a connection can
+send only to a subscription it holds; collector
 subscriptions and the all-collectors status subscription are
 gated on that check under a non-loopback bind. The security
 shape is the web's shape, not a new one.

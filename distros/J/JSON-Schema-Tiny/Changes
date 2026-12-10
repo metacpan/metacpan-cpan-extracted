@@ -1,5 +1,8 @@
 Revision history for JSON-Schema-Tiny
 
+0.038     2026-12-09 17:20:56Z
+          - bump a prereq to fix cpantesters issues
+
 0.037     2026-12-06 20:54:15Z
           - bump required version of Math::BigInt for bdiv, bmod fixes
           - POSSIBLY BREAKING CHANGE: fix handling of \d, \D, \s, \S, \w, \W

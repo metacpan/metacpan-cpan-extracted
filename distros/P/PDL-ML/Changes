@@ -1,0 +1,10 @@
+Revision history for PDL-ML
+
+0.002  2026-12-09
+        - Add is_estimator_compliant() to Test::PDL::ML for Wave 2+ stateful
+          estimators (PDL::ML::Engine::MLPack, PDL::ML::Engine::XGBoost).
+
+0.001  2026-12-08
+        - Initial release of PDL::ML unified inference facade,
+          PDL::ML::Engine::Trivial reference runner, Test::PDL::ML
+          compliance test suite, and PDL::Demos::ML.

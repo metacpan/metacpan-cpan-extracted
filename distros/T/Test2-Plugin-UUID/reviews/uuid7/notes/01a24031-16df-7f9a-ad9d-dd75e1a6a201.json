@@ -1,0 +1,28 @@
+{
+   "anchors" : [
+      {
+         "blob" : "89b88c05ce4529d3a28330bbe855746ec8ccfaa4",
+         "lines" : [
+            [
+               92,
+               100
+            ]
+         ],
+         "path" : "lib/Test2/Util/UUID.pm"
+      },
+      {
+         "blob" : "a10c6aeb03468dd8e6d70d1e93c6a403fc52becc",
+         "lines" : [
+            [
+               96,
+               104
+            ]
+         ],
+         "path" : "lib/Test2/Util/UUID.pm"
+      }
+   ],
+   "detail" : "RULINGS.md, \"no per-thread reseed in Test2-Plugin-UUID\". The threads module has reseeded rand() in every new thread since threads 1.00 (perl 5.8.1), checked on 12 threaded perls, so the premise that threads share PRNG state was wrong. t/uuid7_threads.t guards it and the NOTES in the POD say it. Rules out a pid plus thread-id reseed. Revisit if a perl stops reseeding per thread, which would fail that test.",
+   "kind" : "note",
+   "sentence" : "Owner ruling (2026-12-03): the rand() fallback gets no per-thread reseed, only the per-process one.",
+   "time" : 1796373288
+}

@@ -92,6 +92,46 @@ subtest "hash element" => sub {
    is( $hash{key}, "old", 'value recreated after block leave' );
 };
 
+subtest "glob slot (SCALAR)" => sub {
+   our $VAR = 123;
+
+   {
+      dynamically *VAR = \456;
+      is( $VAR, 456, 'new value within scope' );
+   }
+   is( $VAR, 123, 'old value restored after block leave' );
+};
+
+subtest "glob slot (ARRAY)" => sub {
+   our @VAR = ( 1, 23 );
+
+   {
+      dynamically *VAR = [ 4, 56 ];
+      is( \@VAR, [ 4, 56 ], 'new value within scope' );
+   }
+   is( \@VAR, [ 1, 23 ], 'old value restored after block leave' );
+};
+
+subtest "glob slot (HASH)" => sub {
+   our %VAR = ( one => 1 );
+
+   {
+      dynamically *VAR = { two => 2 };
+      is( \%VAR, { two => 2 }, 'new value within scope' );
+   }
+   is( \%VAR, { one => 1 }, 'old value restored after block leave' );
+};
+
+sub FUNC { 123 }
+subtest "glob slot (CODE)" => sub {
+   {
+      no warnings 'redefine';
+      dynamically *FUNC = sub { 456 };
+      is( FUNC(), 456, 'new value within scope' );
+   }
+   is( FUNC(), 123, 'old value restored after block leave' );
+};
+
 my $value;
 sub func :lvalue { $value }
 subtest "lvalue function" => sub {

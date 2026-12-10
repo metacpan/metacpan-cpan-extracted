@@ -395,7 +395,7 @@ main_step_msg = \
   if test $(DISABLE_COLORS) = 'false'; then \
     $(call set_colors,$(MAIN_STEP_FOREGROUND),$(MAIN_STEP_BACKGROUND)); \
   fi; \
-  echo -n '===> $(1)'; \
+  printf '%s' '===> $(1)'; \
   if test $(DISABLE_COLORS) = 'false'; then \
     $(call set_colors,$(DEFAULT_FOREGROUND),$(DEFAULT_BACKGROUND)); \
   fi; \
@@ -405,7 +405,7 @@ sub_step_msg = \
   if test $(DISABLE_COLORS) = 'false'; then \
     $(call set_colors,$(SUB_STEP_FOREGROUND),$(SUB_STEP_BACKGROUND)); \
   fi; \
-  echo -n '> $(1)'; \
+  printf '%s' '> $(1)'; \
   if test $(DISABLE_COLORS) = 'false'; then \
     $(call set_colors,$(DEFAULT_FOREGROUND),$(DEFAULT_BACKGROUND)); \
   fi; \
@@ -415,7 +415,7 @@ warning_msg = \
   if test $(DISABLE_COLORS) = 'false'; then \
     $(call set_colors,$(WARNING_FOREGROUND),$(WARNING_BACKGROUND)); \
   fi; \
-  echo -n '> $(1)'; \
+  printf '%s' '> $(1)'; \
   if test $(DISABLE_COLORS) = 'false'; then \
     $(call set_colors,$(DEFAULT_FOREGROUND),$(DEFAULT_BACKGROUND)); \
   fi; \
@@ -425,7 +425,7 @@ error_msg = \
   if test $(DISABLE_COLORS) = 'false'; then \
     $(call set_colors,$(ERROR_FOREGROUND),$(ERROR_BACKGROUND)); \
   fi; \
-  echo -n '\#\#\#> $(1)'; \
+  printf '%s' '\#\#\#> $(1)'; \
   if test $(DISABLE_COLORS) = 'false'; then \
     $(call set_colors,$(DEFAULT_FOREGROUND),$(DEFAULT_BACKGROUND)); \
   fi; \
@@ -501,13 +501,13 @@ $(BUILDDIR)/%.$(CCFILEEXT).d : $(SRCDIR)/%.$(LEXFILEEXT)
 	$(call make_directory,$(shell $(DIRNAME) $@))
 	@$(call sub_step_msg,Making dependencies file $@)
 	@set -e; rm -f $@; \
-	 echo -e '$(BUILDDIR)/$*.$(CCFILEEXT) $@: \\'"\\n  $<\\n" > $@
+	 printf '%s \\\n  %s\n\n' '$(BUILDDIR)/$*.$(CCFILEEXT) $@:' '$<' > $@
 
 $(BUILDDIR)/%.$(CCFILEEXT).d : $(SRCDIR)/%.$(YACCFILEEXT)
 	$(call make_directory,$(shell $(DIRNAME) $@))
 	@$(call sub_step_msg,Making dependencies file $@)
 	@set -e; rm -f $@; \
-	 echo -e '$(BUILDDIR)/$*.$(CCFILEEXT) $(BUILDDIR)/$*.h $@: \\'"\\n  $<\\n" > $@
+	 printf '%s \\\n  %s\n\n' '$(BUILDDIR)/$*.$(CCFILEEXT) $(BUILDDIR)/$*.h $@:' '$<' > $@
 
 # -----------------------------------------------------------------------------
 
@@ -555,7 +555,7 @@ run_compiled_tests : compiled_tests
 	@export COMPILED_TESTS_PASS="0"; \
 	 export COMPILED_TESTS_FAIL="0"; \
 	 for test in $(COMPILED_TESTS); do \
-	   echo -n '> Running test '"$$test... "; \
+	   printf '%s' '> Running test '"$$test... "; \
 	   if ( if [ $(COMPILED_TESTS_BYTE_LIMIT) -gt 0 ]; then \
 	          ulimit -f `$(EXPR) \( $(COMPILED_TESTS_BYTE_LIMIT) + 511 \) / 512`; \
 	        fi; \
@@ -586,7 +586,7 @@ run_noncompiled_tests : noncompiled_tests
 	@export NONCOMPILED_TESTS_PASS="0"; \
 	 export NONCOMPILED_TESTS_FAIL="0"; \
 	 for test in $(NONCOMPILED_TESTS); do \
-	   echo -n '> Running test '"$$test... "; \
+	   printf '%s' '> Running test '"$$test... "; \
 	   if $$test 1>$$test.stdout 2>$$test.stderr ; then \
 	     NONCOMPILED_TESTS_PASS=`$(EXPR) $$NONCOMPILED_TESTS_PASS + 1`; \
 	     echo PASS; \

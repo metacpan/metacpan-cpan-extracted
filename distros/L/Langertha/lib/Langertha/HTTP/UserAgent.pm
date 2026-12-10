@@ -1,13 +1,15 @@
 package Langertha::HTTP::UserAgent;
 # ABSTRACT: LWP::UserAgent that keeps credentials on their origin across redirects
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use MooseX::NonMoose;
 
 extends 'LWP::UserAgent';
 
 use Carp qw( croak );
+use HTTP::Response ();
 use Scalar::Util ();
+use Socket ();
 use Langertha::HTTP::Redirect;
 
 
@@ -45,7 +47,6 @@ sub BUILD {
 sub connect_address_error {
   my ($address) = @_;
   return 'connect_address must be an IP address literal, not undef' unless defined $address;
-  require Socket;
   return undef if $address =~ /\A[0-9.]+\z/ && Socket::inet_pton( Socket::AF_INET(), $address );
   return undef if $address =~ /:/ && $address !~ /[\[\]%]/ && Socket::inet_pton( Socket::AF_INET6(), $address );
   return "connect_address must be an IPv4 or IPv6 address literal (no brackets, port or scope), not '$address'";
@@ -87,14 +88,17 @@ sub send_request {
   # object works for this agent and the host is the pinned one, so another
   # agent's request (from a content callback, say) is never touched. https
   # has its own _extra_sock_opts (calling SUPER without the host), so both
-  # are wrapped. Checked against LWP 6.83 / LWP::Protocol::https 6.17; the
+  # are wrapped; _check_sock is wrapped on https too, because
+  # LWP::Protocol::https 6.10 has its own without SUPER (6.17 dropped it).
+  # Checked against LWP 6.83 / LWP::Protocol::https 6.17 and 6.10; the
   # Client-Peer check below is the backstop if either hook stops being called.
   # LWP::Protocol::https is a hard dependency (ADR 0027).
   require LWP::Protocol::http;
   require LWP::Protocol::https;
-  my $http_opts  = \&LWP::Protocol::http::_extra_sock_opts;
-  my $https_opts = \&LWP::Protocol::https::_extra_sock_opts;
-  my $check      = \&LWP::Protocol::http::_check_sock;
+  my $http_opts   = \&LWP::Protocol::http::_extra_sock_opts;
+  my $https_opts  = \&LWP::Protocol::https::_extra_sock_opts;
+  my $check       = \&LWP::Protocol::http::_check_sock;
+  my $https_check = LWP::Protocol::https->can('_check_sock');   # its own, or the http one
   no warnings 'redefine';
   local *LWP::Protocol::http::_extra_sock_opts = sub {
     return ( $http_opts->(@_), $self->_pin_sock_opts( 'http', @_ ) );
@@ -105,6 +109,10 @@ sub send_request {
   my $checked;
   local *LWP::Protocol::http::_check_sock = sub {
     $check->(@_);
+    $checked = 1 if $self->_pin_check_sock(@_);
+  };
+  local *LWP::Protocol::https::_check_sock = sub {
+    $https_check->(@_);
     $checked = 1 if $self->_pin_check_sock(@_);
   };
   my $response = $self->SUPER::send_request( $request, @rest );
@@ -208,13 +216,11 @@ sub tls_identity_error {
 
 sub _is_address {
   my ($host) = @_;
-  require Socket;
   return ( Socket::inet_pton( Socket::AF_INET(), $host ) || Socket::inet_pton( Socket::AF_INET6(), $host ) ) ? 1 : 0;
 }
 
 sub same_address {
   my ( $left, $right ) = @_;
-  require Socket;
   for my $family ( Socket::AF_INET(), Socket::AF_INET6() ) {
     my ( $l, $r ) = map { Socket::inet_pton( $family, $_ ) } $left, $right;
     return 1 if defined $l && defined $r && $l eq $r;
@@ -228,7 +234,6 @@ sub same_address {
 # The error response LWP itself gives for a request it could not send.
 sub _pin_failure {
   my ( $request, $message ) = @_;
-  require HTTP::Response;
   my $response = HTTP::Response->new( 500, $message, [ 'Client-Warning' => 'Internal response',
     'Content-Type' => 'text/plain' ], "$message\n" );
   $response->request($request);
@@ -252,7 +257,7 @@ Langertha::HTTP::UserAgent - LWP::UserAgent that keeps credentials on their orig
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -268,7 +273,7 @@ takes the same constructor arguments as L<LWP::UserAgent> and differs only in
 how it follows redirects: through L<Langertha::HTTP::Redirect>, the policy the
 L<Net::Async::HTTP> backend follows as well. A redirect to another origin
 carries no credential header (of any name) and no credential in the URL; a
-redirect from C<https> to C<http> is not followed (karr k374).
+redirect from C<https> to C<http> is not followed.
 
 Pass one as C<user_agent> when you bring your own agent and want that policy;
 a plain L<LWP::UserAgent> keeps LWP's own redirect behaviour.
@@ -276,7 +281,7 @@ a plain L<LWP::UserAgent> keeps LWP's own redirect behaviour.
 Built with L</connect_host> and L</connect_address> it also B<pins> the
 connection: a request to that host connects to that address instead of
 resolving the name, while the C<Host> header, TLS SNI and the certificate's
-name check still use the host name (karr k375). An engine builds its agent
+name check still use the host name. An engine builds its agent
 this way when it has a L<Langertha::Role::HTTP/connect_address>.
 
 =head2 connect_host

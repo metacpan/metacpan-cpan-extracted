@@ -157,6 +157,9 @@ static int parse(pTHX_
 
   I32 floor_ix = start_subparse(FALSE, subparse_flags);
   SAVEFREESV(PL_compcv);
+#if HAVE_PERL_VERSION(5, 28, 0)
+  SAVEBOOL(PL_parser->sig_seen);
+#endif
 
 #ifdef HAVE_LEXICAL_SUB
   if(ctx.actions & XS_PARSE_SUBLIKE_ACTION_INSTALL_LEXICAL)
@@ -612,10 +615,10 @@ static void IMPL_register_xps_signature_attribute(pTHX_ const char *name, const 
 {
   if(funcs->ver < 5)
     croak("Mismatch in signature param attribute ABI version field: module wants %u; we require >= 5\n",
-      funcs->ver);
+      (int)funcs->ver);
   if(funcs->ver > XSPARSESUBLIKE_ABI_VERSION)
     croak("Mismatch in signature param attribute ABI version field: module wants %u; we support <= %d\n",
-      funcs->ver, XSPARSESUBLIKE_ABI_VERSION);
+      (int)funcs->ver, XSPARSESUBLIKE_ABI_VERSION);
 
   if(!name || !(name[0] >= 'A' && name[0] <= 'Z'))
     croak("Signature param attribute names must begin with a capital letter");

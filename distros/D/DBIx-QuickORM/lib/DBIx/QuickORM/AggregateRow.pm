@@ -2,7 +2,7 @@ package DBIx::QuickORM::AggregateRow;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 use Carp qw/croak/;
 
@@ -47,7 +47,7 @@ documentation uses.
             posts   => [count => '*'],
             top     => [max => 'views'],
         })
-        ->first;
+        ->one;
 
     my $count  = $stat->field('posts');
     my $author = $stat->follow_fk('users')->only;    # user_id keeps its foreign key
@@ -295,7 +295,7 @@ $other_table - Required: The table to follow to.
             last   => [max => 'user_id'],
             oldest => sql('MIN(user_id)'),    # raw SQL has no foreign key
         })
-        ->first;
+        ->one;
 
     my $last   = $span->follow_fk('users', link => {last => 'id'})->only;    # first and last both reach users
     my $oldest = $span->follow_fk('users', via => {oldest => 'id'})->only;   # oldest has no key

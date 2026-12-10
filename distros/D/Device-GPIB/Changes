@@ -32,4 +32,9 @@ Revision history for Perl extension Device::GPIB.
       - Refactored controller and transport warning() and debug() to all go through Device::GPIB::Controller::warning()
       and Device::GPIB::Controller::debug() for easy overriding and redirecting.
       - Testing with linux-gpib 4.3.7, some changes required.
-      
+
+1.5   2026-12-10
+      - Added support for SCPI based instruments, via TCP connection. All Mandatory SCPI instructions included
+      - Added support for Agilent N1996A Spectrum Analyser via SCPI.
+      - Added n1996a program to interact with Agilent N1996A, including getting screen dumps
+      and issuing arbitrary commands

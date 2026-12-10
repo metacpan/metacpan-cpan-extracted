@@ -1,43 +1,56 @@
 package Aion::Pleroma;
 # Контейнер для эонов (сервисов)
-
 use common::sense;
+use warnings FATAL => 'recursion';
 
-use Aion::Env AION_PLEROMA_INI => (default => 'etc/annotation/eon.ann');
-use Aion::Env AION_PLEROMA_AUTOWARE => (default => 1);
-use Aion::Env::Etc EON => (default => {}, key => 'aion.eon');
+our $VERSION = "2.7";
 
 use Aion;
 
-# Файл с аннотациями
-has ini => (is => 'ro', isa => Maybe[Str], default => AION_PLEROMA_INI);
+use Guard qw/guard/;
 
-# Конфигурация: ключ => хеш-описание эона (class, method, arguments, calls)
+BEGIN {
+	subtype 'EonIni', as Dict[
+		class => Option[PackageName],
+		method => Option[Str],
+		arguments => Option[HashRef | ArrayRef],
+		calls => Option[ArrayRef[ArrayRef() & Lim[1, '+inf']]],
+	];
+}
+
+use Aion::Env AION_ANNOTATION_INI => (isa => Str, default => 'etc/annotation');
+use Aion::Env AION_PLEROMA_AUTOWARE => (isa => Bool, default => 1);
+use Aion::Env::Etc EON => (isa => HashRef[EonIni], default => {}, key => 'aion.eon');
+
+# Путь к файлу аннотаций
+has annotation_ini => (is => 'ro', isa => Maybe[Str], default => AION_ANNOTATION_INI . "/eon.ann");
+
+# Конфигурация: ключ => хеш-описание эона {class, arguments, calls}
 has pleroma => (is => 'ro?!', isa => HashRef, default => sub {
 	my ($self) = @_;
 
-	$self->{pleroma} = {};
-	$self->autoware('Aion::Pleroma');
-	for my $key (keys %{&EON}) { $self->autoware(EON->{$key}, $key) }
+	$self->{pleroma} = my $pleroma = +{ %{EON()}, 'Aion::Pleroma' => {} };
 
-	return $self->pleroma unless defined $self->ini and -e $self->ini;
+	my $path = $self->annotation_ini;
 
-	open my $f, '<:encoding(UTF-8)', $self->ini or die "Not open ${\$self->ini}: $!";
+	return $pleroma unless defined $path and -f $path;
+	
+	open my $f, "<:encoding(utf8)", $path or die "Not open $path: $!";
+	my $close_f = guard { close $f };
+	
 	while(<$f>) {
-		do { close $f; die "${\$self->ini} corrupt at line $.: $_" } unless /^([\w:]+)#(\w*),\d+=(.*)$/;
-		my ($pkg, $sub, $key) = ($1, $2, $3);
-
-		$key = $key ne ""? $key: ($sub? "$pkg#$sub": $pkg);
-
-		$self->autoware(+{class => $pkg, method => $sub || 'new'}, $key);
+		warn "$path:$.: `$_` corrupt!\n" unless /^(?<action>[\w:]+#\w*),\d+=(?<ann>.*)$/a;
+		$self->autoware($+{action}, $+{ann} eq ''? (): $+{ann});
 	}
-	close $f;
-
-	$self->pleroma
+	
+	$pleroma
 });
 
 # Совокупность порождённых эонов-сервисов
 has eon => (is => 'ro', isa => HashRef[Object], lazy => 0, default => sub { +{'Aion::Pleroma' => shift} });
+
+# Загружающиеся эоны
+has autoware_on => (is => 'ro', isa => Bool, default => AION_PLEROMA_AUTOWARE);
 
 # Получить эон из контейнера
 sub get {
@@ -45,179 +58,108 @@ sub get {
 	
 	my $eon = $self->{eon}{$key};
 	return $eon if $eon;
-	
-	my $config = _hash_config($self->pleroma->{$key});
-	if($config) {
-		$self->{eon}{$key} = $self->_build($key, $config);
+
+	my $ini = $self->pleroma->{$key};
+	unless($ini) {
+		if($self->{autoware_on} and $key =~ /^([\w:]+)(#\w+)?$/ and _find_pm($1)) {
+			$self->autoware($key);
+			$ini = $self->{pleroma}{$key};
+		}
+
+		return undef unless $ini;
 	}
-	elsif(AION_PLEROMA_AUTOWARE and $key =~ /^([\w:]+)(#\w+)?$/ and _find_pm($1)) { $self->autoware($key)->get($key) }
-	else { undef }
+	
+	my ($class, $method, $arguments, $calls) = @$ini{qw/class method arguments calls/};
+	$class //= $key;
+	unless($class->can('new') || $class->can('does')) {
+		my $class_path = _need_pkg($class);
+		require $class_path if $class_path;
+	}
+
+	my $method = $ini->{method} // 'new';
+	$eon = $class->$method($self->_arguments($arguments));
+
+	for my $call (@$calls) {
+    	my ($method, @args) = @$call;
+    	$eon->$method($self->_arguments(\@args));
+	}
+
+	$self->{eon}{$key} = $eon;
 }
 
 # Получить эон из контейнера или исключение, если его там нет
 sub resolve {
 	my ($self, $key) = @_;
-	
+
 	$self->get($key) // die "$key is'nt eon!";
 }
 
-# Добавить в плерому эон. $config — строка 'класс#метод' либо хеш (class, method, arguments, calls)
+# Добавить в плерому эон. $action — строка <класс> или <класс#метод> либо хеш (class?, method?, arguments?, calls?)
 sub autoware {
-	my ($self, $config, $key) = @_;
-
-	$config = _hash_config($config) unless ref $config eq 'HASH';
-	my $pkg = $config->{class} // die "autoware: class is undef!";
-	my $sub = $config->{method} // 'new';
-	my $action = "$pkg#$sub";
-	$key //= $sub eq 'new'? $pkg: $action;
-
-	my $pleroma = $self->pleroma;
-	my $exists = $pleroma->{$key};
-	if(defined $exists) {
-		my $str = _string_config($exists);
-		die "Added eon $key twice, with $action ne $str" if $str ne $action;
-		return $self;
+	my ($self, $action, $key) = @_;
+	
+	if(ref $action) {
+		$key //= $action->{class};
+	} else {
+		$key //= $action =~ s/#$//r;
+		die "autoware: $action is'nt pkg or pkg#method!" if $action !~ /^([a-z_]\w*(?:::[a-z_]\w*)*)(?:#(?:([a-z_]\w*))?)?\z/ai;
+		$action = +{ class => $1, method => $2 };
 	}
 
-	$pleroma->{$key} = $config;
+	die "autoware key `$key` is empty" if $key !~ /\S/;
 
-	# При добавлении нового ключа проверяем, не замкнулся ли цикл ссылок
-	$self->_check_cycle($key);
+	delete $action->{class} if $key eq $action->{class};
+	delete $action->{method} if $action->{method} =~ /^(|new)\z/;
+
+	PackageName->validate($key, "autoware `$key`") unless exists $action->{class};
+	EonIni->{as}->validate($action, "autoware `$key`");
+
+	my $pleroma = $self->pleroma;
+	die "autoware: $key exists!" if exists $pleroma->{$key};
+	$pleroma->{$key} = $action;
 
 	$self
 }
 
-# Пройти по @-ссылкам от $key и выбросить исключение, если цепочка замкнулась на себя
-sub _check_cycle {
-	my ($self, $start) = @_;
+# Плоский список разрезолвленных аргументов
+sub _arguments {
+	my ($self, $args) = @_;
 
-	my %visiting;
-	my $walk;
-	$walk = sub {
-		my ($key, $path) = @_;
-
-		die "Circular eon dependency: " . join(' -> ', @$path, $key)
-			if exists $visiting{$key};
-
-		my $pleroma = $self->pleroma;
-		my $conf = _hash_config($pleroma->{$key}) or return;
-
-		$visiting{$key} = 1;
-		$walk->($_, [@$path, $key]) for _conf_refs($conf);
-		delete $visiting{$key};
-	};
-
-	$walk->($start, []);
-}
-
-# Ключи эонов, на которые ссылается конфигурация (значения, начинающиеся с '@')
-sub _conf_refs {
-	my ($conf) = @_;
-	return () unless $conf;
-	my @refs;
-	my $collect;
-	$collect = sub {
-		my ($v) = @_;
-		if(defined $v && !ref $v) {
-			push @refs, $1 if $v =~ /^@(.+)/;
-		}
-		elsif(ref $v eq 'ARRAY') { $collect->($_) for @$v }
-		elsif(ref $v eq 'HASH')  { $collect->($_) for values %$v }
-	};
-	$collect->($conf);
-	@refs
-}
-
-# Построить эон из хеш-описания: class, method, arguments, calls
-sub _build {
-	my ($self, $key, $conf) = @_;
-
-	my $pkg = $conf->{class} // ($key =~ /^[\w:]+$/a ? $key : undef)
-		// die "Eon $key: class is undef! Optional 'class' key or key-as-class.";
-	my $method = $conf->{method} // 'new';
-
-	_require($pkg);
-
-	my $args = $conf->{arguments} // {};
-	$args = $self->_resolve_args($args);
-
-	my $eon = $self->_construct("$pkg#$method", $args);
-
-	for my $call (@{ $conf->{calls} // [] }) {
-		my ($name, @call_args);
-		if(ref $call eq 'ARRAY') { ($name, @call_args) = @$call }
-		else { $name = $call }
-		@call_args = map { $self->_resolve_value($_) } @call_args;
-		$eon->$name(@call_args);
-	}
-
-	$eon
-}
-
-# Вызвать конструктор: именованные (hashref) или упорядоченные (arrayref) аргументы
-sub _construct {
-	my ($self, $action, $args) = @_;
-	my ($pkg, $method) = $action =~ /^([^#]+)#(.+)$/? ($1, $2): ($action, 'new');
-
-	_require($pkg);
-
-	ref($args) eq 'ARRAY'? $pkg->$method(@$args): $pkg->$method(%$args);
-}
-
-# Подгрузить пакет, если он ещё не определён в памяти
-sub _require {
-	my ($pkg) = @_;
-	return if $pkg->can('new') || $pkg->can('does');
-	$pkg =~ s!::!/!g;
-	$pkg =~ s!\z!.pm!;
-	require $pkg;
-}
-
-# Есть ли файл такого пакета на @INC (для ветки autoware в get)
-sub _find_pm {
-	my ($pkg) = @_;
-	return 1 if $pkg->can('new') || $pkg->can('does');
-	my $path = $pkg =~ s!::!/!gr;
-	$path .= '.pm';
-	for my $dir (@INC) {
-		next if ref $dir;
-		return 1 if -e "$dir/$path";
-	}
-	''
-}
-
-# Строковое действие -> хеш-конфигурация {class, method}
-sub _hash_config {
-	my ($action) = @_;
-	return $action if ref $action eq 'HASH';
-	return undef unless defined $action && $action ne '';
-	my ($pkg, $method) = $action =~ /^([^#]+)#(.+)$/? ($1, $2): ($action, 'new');
-	+{ class => $pkg, method => $method };
-}
-
-# Хеш-конфигурация -> строковое действие 'класс#метод'
-sub _string_config {
-	my ($conf) = @_;
-	return undef unless defined $conf && ref $conf eq 'HASH';
-	join '#', @$conf{qw/class method/};
+	!defined($args)? ():
+	ref $args eq 'HASH'? %{$self->_resolve_args($args)}: @{$self->_resolve_args($args)};
 }
 
 # Заменить в аргументах ссылки "@key" на эоны
 sub _resolve_args {
 	my ($self, $args) = @_;
-	if(ref $args eq 'ARRAY') {
-		+[ map { $self->_resolve_value($_) } @$args ]
-	}
-	else {
-		+{ map { $_ => $self->_resolve_value($args->{$_}) } keys %$args }
-	}
+	if(ref $args eq 'ARRAY') { +[ map { $self->_resolve_value($_) } @$args ] }
+	else { +{ map { $_ => $self->_resolve_value($args->{$_}) } keys %$args } }
 }
 
 # Значение, начинающееся с "@", воспринимается как ссылка на эон
 sub _resolve_value {
 	my ($self, $val) = @_;
-	return $val unless defined $val && !ref $val && $val =~ /^@(.+)/;
-	$self->resolve($1);
+	defined $val && !ref $val && $val =~ /^@(.+)/? $self->resolve($1): $val;
+}
+
+# Требуется ли загрузить пакет? Тогда выдаёт $path, а иначе – undef
+sub _need_pkg {
+	my ($pkg) = @_;
+	return undef if $pkg->can('new') || $pkg->can('does');
+	$pkg =~ s!::!/!g;
+	$pkg =~ s!\z!.pm!;
+	return undef if $INC{$pkg};	
+	$pkg
+}
+
+# Есть ли файл такого пакета на @INC (для ветки autoware в get)
+sub _find_pm {
+	my ($pkg) = @_;
+	my $path = _need_pkg($pkg) // return '';
+	for my $dir (@INC) {
+		return 1 if !ref $dir and -e "$dir/$path";
+	}
+	''
 }
 
 1;
@@ -247,15 +189,12 @@ An eon is created when requesting from a container via the C<get> or C<resolve> 
 
 The container can be obtained using C<< Aion-E<gt>pleroma >>.
 
-The configuration for creating eons is obtained from the C<PLEROMA> config and the annotation file (created by the C<Aion::Annotation> package). The annotation file can be replaced via the C<INI> config.
-
+The configuration for creating eons is obtained from the C<PLEROMA> config and the annotation file (see C<Aion::Annotation>).
 =head1 CONFIG
 
 Module settings that can be set in C<.env>:
 
 =over
-
-=item * AION_PLEROMA_INI – annotation file. Defaults to C<etc/annotation/eon.ann>.
 
 =item * AION_PLEROMA_AUTOWARE – load modules automatically, even if they are not specified in the configuration. Default is C<1>.
 
@@ -331,24 +270,35 @@ Let's read the configuration from C<etc/aion/include.yml> and pass it to the con
 	my $pleroma = Aion::Pleroma->new(pleroma => $etc->{aion}{eon});
 	
 	my $jupiter = $pleroma->resolve('Ex::Eon::Jupiter');
-	$jupiter->name    # => Jupiter
-	$jupiter->moons   # => 95
+	$jupiter->name             # => Jupiter
+	$jupiter->moons            # => 95
 	$jupiter->discoverer->name # => Galileo Galilei
 	ref($jupiter->discoverer)  # => Ex::Eon::Astronomer
 	
 	my $galileo = $pleroma->resolve('Ex::Eon::Galileo');
-	$galileo->name  # => Galileo Galilei
-	$galileo->telescope  # => refracting telescope
+	$galileo->name            # => Galileo Galilei
+	$galileo->telescope       # => refracting telescope
 	ref($galileo->seen->[0])  # => Ex::Eon::Planet
 	$galileo->seen->[0]->name # => Saturn
 
 =head2 Circular dependency
 
-If eons refer to each other, then the container will not be able to spawn them. The cycle is calculated already when adding an eon (C<autoware>) - at the stage of assembling the configuration - and an exception with a chain of references is thrown.
+If eons refer to each other, then the container will not be able to spawn them.
 
 	my $cnt = Aion::Pleroma->new;
-	$cnt->autoware({ class => 'Ex::Eon::Galileo', arguments => [ 'Galileo Galilei', 'refracting telescope' ], calls => [[ 'observe', '@Ex::Eon::Jupiter' ]] }, 'Ex::Eon::Galileo');
-	$cnt->autoware({ class => 'Ex::Eon::Planet', arguments => { name => 'Jupiter', moons => 95, discoverer => '@Ex::Eon::Galileo' } }, 'Ex::Eon::Jupiter') # @~> Circular eon dependency: .+Ex::Eon::Jupiter
+	
+	$cnt->autoware(+{
+		class => 'Ex::Eon::Astronomer',
+		arguments => [ 'Galileo Galilei', 'refracting telescope' ],
+		calls => [[ 'observe', '@Ex::Eon::Planet' ]],
+	}, 'Ex::Eon::Galileo');
+	
+	$cnt->autoware(+{
+		class => 'Ex::Eon::Planet',
+		arguments => { name => 'Planet', moons => 95, discoverer => '@Ex::Eon::Galileo' },
+	}, 'Ex::Eon::Planet');
+	
+	$cnt->get('Ex::Eon::Planet') # @-> Deep recursion on subroutine "Aion::Pleroma::get"
 
 =head2 Eon description keys
 
@@ -377,12 +327,6 @@ The hash can contain the keys:
 An argument (or call element) value starting with C<@> is treated as a reference to another eon: C<@key> is replaced by the child eon from the container.
 
 =head1 FEATURES
-
-=head2 ini
-
-Annotation file.
-
-	Aion::Pleroma->new->ini # => etc/annotation/eon.ann
 
 =head2 pleroma
 
@@ -415,7 +359,7 @@ File etc/annotation/eon.ann:
 
 
 
-	Aion::Pleroma->new->pleroma # --> { "Ex::Eon::AnimalEon#dog" => { class => "Ex::Eon::AnimalEon", method => "dog" }, "Ex::Eon::AnimalEon" => { class => "Ex::Eon::AnimalEon", method => "new" }, "ex.cat" => { class => "Ex::Eon::AnimalEon", method => "cat" }, "Aion::Pleroma" => { class => "Aion::Pleroma", method => "new" } }
+	Aion::Pleroma->new->pleroma # --> { "Ex::Eon::AnimalEon#dog" => { class => "Ex::Eon::AnimalEon", method => "dog" }, "Ex::Eon::AnimalEon" => {}, "ex.cat" => { class => "Ex::Eon::AnimalEon", method => "cat" }, "Aion::Pleroma" => {} }
 
 =head2 eon
 
@@ -468,10 +412,11 @@ File lib/Ex/Eon/AstroEon.pm:
 	$pleroma->autoware('Ex::Eon::AstroEon#mars', 'ex.mars')->get('ex.mars')->role # => mars
 	$pleroma->autoware('Ex::Eon::AstroEon#venus')->get('Ex::Eon::AstroEon#venus')->role # => venus
 	
-	$pleroma->autoware({class => 'Ex::Eon::AstroEon', method => 'venus'})->get('Ex::Eon::AstroEon#venus')->role # => venus
+	$pleroma->autoware({class => 'Ex::Eon::AstroEon', method => 'venus'}) # @-> autoware: Ex::Eon::AstroEon exists!
+	$pleroma->autoware({class => 'Ex::Eon::AstroEon', method => 'venus'}, 'ex.venus')->get('ex.venus')->role # => venus
 	
-	$pleroma->autoware('Ex::Eon::AstroEon')->get('Ex::Eon::AstroEon')->role # => upiter
-	$pleroma->autoware('Ex::Eon::AstroEon#mars', 'Ex::Eon::AstroEon#venus') # @-> Added eon Ex::Eon::AstroEon#venus twice, with Ex::Eon::AstroEon#mars ne Ex::Eon::AstroEon#venus
+	$pleroma->autoware('Ex::Eon::AstroEon') # @-> autoware: Ex::Eon::AstroEon exists!
+	$pleroma->autoware('Ex::Eon::AstroEon#mars', 'Ex::Eon::AstroEon#venus') # @-> autoware: Ex::Eon::AstroEon#venus exists!
 
 =head1 AUTHOR
 

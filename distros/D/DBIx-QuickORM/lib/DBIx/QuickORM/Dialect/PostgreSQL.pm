@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::PostgreSQL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 use Carp qw/croak/;
 
@@ -238,12 +238,30 @@ Returns undef, so nothing is cached, if the session already has temporary tables
 
 =cut
 
+my $SCAN_KEY_COLUMNS = q{pg_my_temp_schema(), inet_server_addr(), current_user, current_setting('search_path'), current_setting('quote_all_identifiers')};
+
 sub scan_cache_key {
     my $self = shift;
     my ($dbh, $namespace) = @_;
-    my @resolved = map { $dbh->{$_} } qw/pg_host pg_port pg_db pg_user/;
-    my ($temp, @session) = $dbh->selectrow_array(q{SELECT pg_my_temp_schema(), inet_server_addr(), current_user, current_setting('search_path'), current_setting('quote_all_identifiers')});
+    return $self->_scan_key($dbh, $namespace, $dbh->selectrow_array("SELECT $SCAN_KEY_COLUMNS"));
+}
+
+# One query for connecting, unless a subclass overrides either public method.
+sub _namespace_and_scan_key {
+    my $self = shift;
+    my ($dbh) = @_;
+    return $self->SUPER::_namespace_and_scan_key($dbh) if $self->can('namespace') != \&DBIx::QuickORM::Dialect::namespace || $self->can('scan_cache_key') != \&scan_cache_key;
+
+    my ($ns, @session) = $dbh->selectrow_array("SELECT current_schema(), $SCAN_KEY_COLUMNS");
+    return (undef, undef) unless defined $ns;
+    return ($ns,   $self->_scan_key($dbh, $ns, @session));
+}
+
+sub _scan_key {
+    my $self = shift;
+    my ($dbh, $namespace, $temp, @session) = @_;
     return undef if $temp;    # its temporary tables can shadow names on the search path for this session only
+    my @resolved = map { $dbh->{$_} } qw/pg_host pg_port pg_db pg_user/;
     return join "\0" => map { $_ // '' } $self->SUPER::scan_cache_key($dbh, $namespace), @resolved, @session;
 }
 
@@ -309,8 +327,8 @@ sub release_inherited {
 
 =item $dialect->init_session($dbh, $time_zone)
 
-Sets C<client_encoding> to C<UTF8>, turns on C<pg_enable_utf8>, then sets
-the time zone and C<DateStyle> C<ISO, YMD>.
+Turns on C<pg_enable_utf8>, then sets C<client_encoding> to C<UTF8>, the
+time zone, and C<DateStyle> C<ISO, YMD> in one statement.
 
     $dialect->init_session($dbh, 'America/New_York');
 
@@ -334,11 +352,10 @@ sub init_session {
     my $self = shift;
     my ($dbh, $time_zone) = @_;
 
-    $dbh->do("SET client_encoding TO 'UTF8'");
     $dbh->{pg_enable_utf8} = 1;
 
-    $dbh->do('SET TIME ZONE ' . $dbh->quote($time_zone));
-    return $dbh->do("SET DateStyle TO 'ISO, YMD'");
+    # One statement for all three: SET takes one setting.
+    return $dbh->do("SELECT set_config('client_encoding', 'UTF8', false), set_config('TimeZone', " . $dbh->quote($time_zone) . ", false), set_config('DateStyle', 'ISO, YMD', false)");
 }
 
 =pod

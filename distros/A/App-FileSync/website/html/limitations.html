@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Limitations &mdash; App::FileSync</title>
-<meta name="description" content="The design weaknesses of App::FileSync: one master, whole-manifest runs, clock-based conflict resolution, no fsync, bounded deltas and unsynced metadata.">
+<meta name="description" content="The design weaknesses of App::FileSync: one master, whole-manifest runs, clock-based conflict resolution, a disk flush per transferred file, bounded deltas and unsynced metadata.">
 <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12161b" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="limitations.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="App::FileSync">
 <meta property="og:title" content="Limitations &mdash; App::FileSync">
-<meta property="og:description" content="The design weaknesses of App::FileSync: one master, whole-manifest runs, clock-based conflict resolution, no fsync, bounded deltas and unsynced metadata.">
+<meta property="og:description" content="The design weaknesses of App::FileSync: one master, whole-manifest runs, clock-based conflict resolution, a disk flush per transferred file, bounded deltas and unsynced metadata.">
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="../css/site.css">
 </head>
@@ -99,11 +99,16 @@
 	<h2>Durability</h2>
 
 	<ul>
-		<li><strong>No fsync.</strong> Renames are atomic between processes but not
-		durable across a power cut; the new name can point at a file whose data
-		never reached the disk. Adding <code>IO::Handle::sync</code> before each
-		rename would make every upload pay a disk flush; the trade-off has not been
-		measured.</li>
+		<li><strong>A disk flush per transferred file.</strong> Each pulled or
+		pushed file is flushed to the disk before its rename, and the directories
+		a session changed are flushed once before the client's base or cache is
+		written, so neither ever describes a file the disk does not hold. That
+		costs one flush per transferred file and nothing for unchanged ones: a
+		first sync of 2,000 small files took 8.7 seconds instead of 2.2 on an
+		ext4 SSD. Moves to the trash and conflict renames are
+		not flushed: one lost in a power cut brings the file back, and the next sync
+		treats it as new. Where the file system cannot flush, and for directories on
+		Windows, the data is as safe as the platform makes it.</li>
 		<li><strong>No extended metadata.</strong> <code>File::Copy::copy</code> does
 		not copy extended attributes, ACLs or alternate data streams.</li>
 		<li><strong>Snapshots share the disk.</strong> They live inside the replica
@@ -213,7 +218,7 @@
 
 <footer class="site-footer">
 	<div class="wrap">
-		<p>App::FileSync 0.003.1 &middot; Copyright 2026 Nigel Horne &middot; GPL-2.0</p>
+		<p>App::FileSync 0.004.1 &middot; Copyright 2026 Nigel Horne &middot; GPL-2.0</p>
 		<p><a href="https://metacpan.org/dist/App-FileSync">CPAN</a> &middot;
 		<a href="https://github.com/nigelhorne/App-FileSync">GitHub</a> &middot;
 		<a href="https://github.com/nigelhorne/App-FileSync/issues">Issues</a> &middot;

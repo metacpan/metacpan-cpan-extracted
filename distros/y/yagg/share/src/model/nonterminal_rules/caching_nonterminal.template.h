@@ -4,11 +4,9 @@
 #include "generator/rule/nonterminal_rule.h"
 #include "model/utility/nonterminal_utility.h"
 
+#include "generator/forest/forest.h"
+
 #include <list>
-#ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-#include <map>
-#include <vector>
-#endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
 
 using namespace std;
 
@@ -36,30 +34,16 @@ if (defined $return_type)
   virtual const bool Check_For_String();
   virtual void Append_Tokens(string &out_string) const;
 
+  // This nonterminal's strings at a length, built once and shared
+  static const Forest_Node* Get_Forest(const unsigned int in_length);
+
 protected:
 #ifndef DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
-  // Caching implementation. The strings of one length are kept end to end
-  // in one string, as Append_Tokens writes them, with where each one ends.
-  struct Cached_Strings
-  {
-    string tokens;
-    vector<string::size_type> ends;
-
-    void swap(Cached_Strings &io_other)
-    {
-      tokens.swap(io_other.tokens);
-      ends.swap(io_other.ends);
-    }
-  };
-
-  static map<const unsigned int, Cached_Strings> m_generated_cache;
-  static map<const unsigned int, Cached_Strings> m_intermediate_cache;
-  static map<const unsigned int, searchable_list< [[[$nonterminal]]]* > > m_active_terminals;
-  // The cache in use, and the number of the current string in it
-  const Cached_Strings *m_cache;
-  vector<string::size_type>::size_type m_current_string;
-  bool m_first_cache_string;
-  bool m_using_cache;
+  // The current string, as a choice at each node of the forest. No search
+  // and no stored strings: the tokens are written out from the forest.
+  Forest_Cursor m_cursor;
+  bool m_first_string;
+  bool m_exhausted;
 #endif // DISABLE_GENERATED_STRING_CACHING_OPTIMIZATION
 
 [[[

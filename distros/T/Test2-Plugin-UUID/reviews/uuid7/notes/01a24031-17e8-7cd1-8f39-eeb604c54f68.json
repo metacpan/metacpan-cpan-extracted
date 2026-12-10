@@ -1,0 +1,33 @@
+{
+   "anchors" : [
+      {
+         "blob" : "89b88c05ce4529d3a28330bbe855746ec8ccfaa4",
+         "lines" : [
+            [
+               10,
+               11
+            ]
+         ],
+         "path" : "lib/Test2/Util/UUID.pm"
+      },
+      {
+         "blob" : "a10c6aeb03468dd8e6d70d1e93c6a403fc52becc",
+         "lines" : [
+            [
+               62,
+               65
+            ]
+         ],
+         "path" : "lib/Test2/Util/UUID.pm"
+      }
+   ],
+   "detail" : "The implementer added it as a test seam, marked with an Agent Note comment and left out of the POD. It is still visible and settable by any user. t/uuid7.t and t/uuid7_threads.t localize it to a missing path. The owner should confirm a package variable is an acceptable seam here, rather than, say, a private sub the tests override.",
+   "kind" : "note",
+   "resolved" : {
+      "color" : "yellow",
+      "reason" : "Owner ruled 2026-12-04: removed. The path is now a private _urandom argument to get_gen_uuid(), captured by the generator's closure, and a generator built with it is never cached. Folded into bd94123 (code) and 7b21e2b (tests).",
+      "time" : 1796409358
+   },
+   "sentence" : "A package variable, $Test2::Util::UUID::URANDOM, exists only so the tests can force the rand() fallback.",
+   "time" : 1796373288
+}

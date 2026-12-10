@@ -4,7 +4,7 @@ use 5.026;
 use warnings;
 use utf8;
 
-our $VERSION = "1.37";
+our $VERSION = "1.38";
 
 use Exporter 'import';
 our @EXPORT_OK = qw(blocks available);
@@ -21,15 +21,59 @@ sub blocks {
     my($text, %opt) = @_;
     my $parser = $opt{parser} || (available())[0]
         // die "refill: no Markdown parser is available (CommonMark, Markdown::Perl or pandoc with sourcepos)\n";
-    if ($parser eq 'cmark') {
-        return cmark_blocks($text);
-    } elsif ($parser eq 'mdperl') {
-        return mdperl_blocks($text);
-    } elsif ($parser eq 'pandoc') {
-        return pandoc_blocks($text);
-    } else {
-        die "refill_parser: $parser: use cmark, mdperl or pandoc\n";
+    my $find = { cmark => \&cmark_blocks, mdperl => \&mdperl_blocks, pandoc => \&pandoc_blocks }->{$parser}
+        // die "refill_parser: $parser: use cmark, mdperl or pandoc\n";
+    cut_at_fences($text, $find->($text));
+}
+
+# Fenced containers: a pandoc fenced div (::: note), a container of
+# Qiita (:::note info) or of Zenn (:::message alert), a custom container
+# of markdown-it.  CommonMark has none of them, and none of the parsers
+# here reads them (pandoc is run with the gfm reader), so the fences are
+# reported as lines of a paragraph.  They are found here, the same way
+# for every parser, and as App::Greple::md finds a fenced code block:
+# an opening fence of three colons or more, indented by up to three
+# spaces, with a name or words after them, and the first closing fence
+# below it, colons only, at least as long.  Code blocks are taken out
+# of the way first, so that a fence in one is not taken.  The
+# paragraphs are cut at the fences, which are left as they are.
+#
+# Limitations, as of a fenced code block: a container inside another
+# is not looked for (Qiita has none), and its fences stay in the text
+# of the outer one, joined with it; an opening fence that has no
+# closing fence of its own takes the next one below, of another
+# container; a container in a block quote (> :::) is not looked for.
+my $CODE_BLOCK = qr{^( {0,3})((`|~)\3{2,})(.*)\n((?s:.*?))^( {0,3})(\2\3*)(\h*)\r?$}m;
+my $CONTAINER  = qr{^ {0,3}(:{3,})[ \t]*[^\s:].*\n((?s:.*?))^ {0,3}\1:*[ \t]*\r?$}m;
+sub fence_lines {
+    my $text = shift =~ s{$CODE_BLOCK}{ ${^MATCH} =~ s/[^\n]/ /gr }gper;
+    my($line, $pos, @lines) = (1, 0);
+    while ($text =~ /$CONTAINER/g) {
+        # the line of the opening fence, counted on from the last one
+        $line += substr($text, $pos, $-[0] - $pos) =~ tr/\n//;
+        $pos = $-[0];
+        push @lines, $line, $line + 1 + ($2 =~ tr/\n//);
     }
+    @lines;
+}
+sub cut_at_fences {
+    my($text, @blocks) = @_;
+    my %fence = map { $_ => 1 } fence_lines($text);
+    %fence or return @blocks;
+    my @out;
+    for my $b (@blocks) {
+        if ($b->{type} ne 'Para' and $b->{type} ne 'Plain') {
+            push @out, $b;
+            next;
+        }
+        my $start = $b->{first};
+        for my $n (grep { $fence{$_} } $b->{first} .. $b->{last}) {
+            push @out, { %$b, first => $start, last => $n - 1 } if $n > $start;
+            $start = $n + 1;
+        }
+        push @out, { %$b, first => $start } if $start <= $b->{last};
+    }
+    @out;
 }
 
 # The parsers that work here, the fastest first.
@@ -258,6 +302,42 @@ paragraphs, like libcmark, so that the three parsers agree.
 
 L<pandoc|https://pandoc.org> 2.11.3 or later, run as a child process
 with C<-f gfm+sourcepos+definition_lists -t json>.
+
+=back
+
+The fences of a fenced container, as pandoc (C<::: note>), Qiita
+(C<:::note info>), Zenn (C<:::message alert>) and the custom
+containers of markdown-it write them, are found by the module itself,
+the same way for every parser, since CommonMark has no such blocks and
+the parsers take the fences as lines of a paragraph.  They are found
+as a fenced code block is: an opening fence of three colons or more
+with something after them, and the first closing fence below it, of
+colons only and at least as long.  The paragraphs are cut at the
+fences, which are not joined with the text inside.
+
+=head1 LIMITATIONS
+
+As a fenced code block is found by a pattern, so are the fenced
+containers, and nesting is not handled:
+
+=over 4
+
+=item *
+
+A container inside another is not looked for.  The fences of the
+inner one stay in the text of the outer one and are joined with it.
+pandoc and the custom containers of markdown-it can be nested (the
+outer fence longer than the inner ones); Qiita cannot.
+
+=item *
+
+An opening fence that has no closing fence of its own takes the next
+closing fence below, of another container, whose opening fence is
+then text.
+
+=item *
+
+A container in a block quote (C<< > ::: >>) is not looked for.
 
 =back
 

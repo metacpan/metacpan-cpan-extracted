@@ -15,7 +15,7 @@ use Carp;
 use Scalar::Util;
 use Data::Identifier v0.34;
 
-our $VERSION = v0.03;
+our $VERSION = v0.05;
 
 use parent qw(Data::Identifier::Interface::Subobjects Data::Identifier::Interface::Simple);
 
@@ -83,7 +83,7 @@ Lingua::Generic::Interface::Base - base module used by language independent ling
 
 =head1 VERSION
 
-version v0.03
+version v0.05
 
 =head1 SYNOPSIS
 

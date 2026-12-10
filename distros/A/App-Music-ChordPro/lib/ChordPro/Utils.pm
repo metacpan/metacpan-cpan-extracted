@@ -184,6 +184,12 @@ sub parse_kvm ( @lines ) {
 
 push( @EXPORT, 'parse_kvm' );
 
+sub is_number( $arg ) {
+    ($arg//'') =~ /^[-+]?\d+(?:\.\d+)?$/;
+}
+
+push( @EXPORT, 'is_number' );
+
 # Odd/even.
 
 sub is_odd( $arg ) {
@@ -646,6 +652,14 @@ sub propitems_re() {
 push( @EXPORT, "propitems_re" );
 push( @EXPORT_OK, "propitems" );
 
+# Image types.
+
+sub is_image( $type ) {
+    $type =~ /^(?:image|svg|pdf|xo)$/o;
+}
+
+push( @EXPORT_OK, "is_image" );
+
 # For debugging encoding problems.
 
 sub as( $s ) {
@@ -707,5 +721,44 @@ sub XP_KEY()     { 3 }
 
 $EXPORT_TAGS{"xp"} = [ qw( XP_DEFAULT XP_FOLLOW XP_SHARP XP_FLAT XP_KEY ) ];
 push( @EXPORT_OK, @{ $EXPORT_TAGS{"xp"} } );
+
+{ my $backend;
+
+  sub beo_backend( $be = undef ) {
+      return $backend unless defined $be;
+      $backend = $be;
+  }
+
+  # Fetch a value for key $k from hash $h, with possible specialisation
+  # for the current backend.
+  # Hierarchy:
+  #    backend.key	if exists
+  #    key		if exists
+  #    $default
+
+  sub beo ( $hash, $key, $default = '' ) {
+    Carp::confess("beo: not hash") unless is_hashref($hash);
+    my $res = '';
+
+    # Note: the hash is usually locked, so careful testing is required.
+
+    # backend.foo
+    if ( exists $hash->{$backend}
+	 && is_hashref($hash->{$backend})
+	 && exists($hash->{$backend}->{$key}) ) {
+	return $hash->{$backend}->{$key};
+    }
+
+    # foo
+    if ( exists $hash->{$key} ) {
+	return $hash->{$key};
+    }
+
+    # No key, return default.
+    return $default;
+  }
+}
+
+push( @EXPORT_OK, "beo", "beo_backend" );
 
 1;

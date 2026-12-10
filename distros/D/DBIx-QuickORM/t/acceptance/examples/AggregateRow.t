@@ -25,7 +25,7 @@ do_for_pg {
         user_id => 'user_id',
         posts   => [count => '*'],
         top     => [max   => 'views'],
-    })->first;
+    })->one;
 
     my $count  = $stat->field('posts');
     my $author = $stat->follow_fk('users')->only;    # user_id keeps its foreign key
@@ -93,7 +93,7 @@ do_for_pg {
             first  => [min => 'user_id'],     # MIN and MAX keep user_id's foreign key
             last   => [max => 'user_id'],
             oldest => sql('MIN(user_id)'),    # raw SQL has no foreign key
-        })->first;
+        })->one;
 
         my $last   = $span->follow_fk('users', link => {last   => 'id'})->only;    # first and last both reach users
         my $oldest = $span->follow_fk('users', via  => {oldest => 'id'})->only;    # oldest has no key

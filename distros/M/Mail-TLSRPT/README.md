@@ -4,7 +4,7 @@ Mail::TLSRPT - TLSRPT object
 
 # VERSION
 
-version 2.20261112
+version 2.20261210
 
 # DESCRIPTION
 

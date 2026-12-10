@@ -15,6 +15,7 @@ use ChordPro::Output::Common;
 use ChordPro::Utils qw();
 use ChordPro::Assets;
 use Storable 'dclone';
+use Encode qw( decode_utf8 );
 
 sub generate_songbook {
     my ( $self, $sb ) = @_;
@@ -118,6 +119,15 @@ sub generate_song {
     push(@s, "") if $tidy;
 
     my @elts = @{$s->{body}};
+
+    if ( my $spreadimage = $s->{spreadimage} ) {
+	unshift( @elts, { context => "",
+			  id => $spreadimage->{id},
+			  type => "image" } );
+    }
+
+    my $gridcells = 16;
+
     while ( @elts ) {
 	my $elt = shift(@elts);
 
@@ -166,6 +176,25 @@ sub generate_song {
 		    push( @s, songline( $s, $e ) );
 		    next;
 		}
+		if ( $e->{type} eq "gridline" ) {
+		    my @grid;
+		    while ( $e->{type} eq "gridline" ) {
+			push( @grid, $e );
+			$e = shift(@elts);
+		    }
+		    unshift( @elts, $e );
+		    eval {
+			require ChordPro::Output::SVG::Strum::GridRenderer;
+			my $svg = ChordPro::Output::SVG::Strum::GridRenderer::grid_block_svg
+			  ( rows => \@grid,
+			    columns => $gridcells,
+			  );
+			unshift( @elts, { type => "svg",
+					  data => $svg,
+					} );
+		    };
+		    next;
+		}
 		if ( $e->{type} =~ /^comment(_\w+)?$/ ) {
 		    push( @s,
 			  '<div class="' . $e->{type} . '">' .
@@ -193,7 +222,7 @@ sub generate_song {
 		}
 		if ( $e->{type} eq "svg" ) {
 		    push( @s, '<div class="' . $e->{type} . '">' );
-		    push( @s, fs_load( $e->{uri} ) );
+		    push( @s, $e->{data} || fs_load( $e->{uri} ) );
 		    push( @s, "</div>" );
 		    push( @s, "" ) if $tidy;
 		    next;
@@ -281,7 +310,7 @@ sub generate_song {
 
 	    my @images;
 	    if ( $s->{assets}->{$elt->{id}}->{data} ) {
-		@images = mimedata( \$asset->{data} );
+		@images = mimedata( \join("\n",@{$asset->{data}}) );
 	    }
 	    else {
 		@images = mimedata($elt->{uri});
@@ -315,6 +344,15 @@ sub generate_song {
 	    if ( $elt->{name} eq "lyrics-only" ) {
 		$lyrics_only = $elt->{value}
 		  unless $lyrics_only > 1;
+	    }
+	}
+
+	if ( $elt->{type} eq "set" ) {
+	    if ( $elt->{name} eq "gridparams" ) {
+		$gridcells = 0;
+		for ( @{ $elt->{value} } ) {
+		    $gridcells += $_;
+		}
 	    }
 	}
     }

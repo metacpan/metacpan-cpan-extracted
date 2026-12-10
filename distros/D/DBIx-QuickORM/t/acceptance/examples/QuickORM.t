@@ -164,13 +164,13 @@ do_for_pg {
                 created => DateTime->new(year => 2024, month => 2, day => 3),
             },
         );
-        my $created = $dan->field('created');                                                                                 # a lazy DateTime
-        my $year    = $created->datetime_ref->year;                                                                           # 2024
-        my $later   = $created->datetime->add(days => 1);                                                                     # a copy, safe to change
+        my $created = $dan->field('created');                                               # a lazy DateTime
+        my $year    = $created->datetime_ref->year;                                         # 2024
+        my $later   = $created->datetime->add(days => 1);                                   # a copy, safe to change
 
         # UUID
         my $erin = $orm->insert(users => {name => 'Erin', uuid => '0190a6e8-1d2c-7c3b-9f00-123456789abc'});
-        my $uuid = $erin->field('uuid');                                                                                      # the 36-character string
+        my $uuid = $erin->field('uuid');                                                                      # the 36-character string
 
         is($theme, 'dark', "JSON inflates");
         like($json, qr/^\{"theme": ?"dark"\}\z/, "raw_field is the JSON text");
@@ -307,15 +307,11 @@ do_for_pg {
 
     # AGGREGATES
     {
-        my @stats = $orm->handle('posts')
-            ->group_by('user_id')
-            ->fields({
-                user_id => 'user_id',
-                posts   => [count => '*'],
-                views   => [sum   => 'views'],
-            })
-            ->order_by('user_id')
-            ->all;
+        my @stats = $orm->handle('posts')->group_by('user_id')->fields({
+            user_id => 'user_id',
+            posts   => [count => '*'],
+            views   => [sum   => 'views'],
+        })->order_by('user_id')->all;
 
         my $count = $stats[0]->field('posts');
 
@@ -406,13 +402,13 @@ do_for_pg {
     # new
     {
         my $orm = DBIx::QuickORM->new(
-            credentials  => {
+            credentials => {
                 dsn  => $dsn,
                 user => $user,
                 pass => $pass,
             },
-            omit         => {users => ['prefs']},                            # selected only when asked for
-            row_classes  => {posts => undef},                                # posts come back as hashrefs
+            omit         => {users => ['prefs']},    # selected only when asked for
+            row_classes  => {posts => undef},        # posts come back as hashrefs
             retain_cache => 1,
         );
 
@@ -424,41 +420,62 @@ do_for_pg {
     # new: as many options as fit together
     {
         my $orm = DBIx::QuickORM->new(
-            credentials      => {
+            credentials => {
                 dsn   => $dsn,
                 user  => $user,
                 pass  => $pass,
                 attrs => {pg_enable_utf8 => 1},
             },
-            rescan           => 1,                                                        # scan again, even if this process did
-            dialect          => 'DBIx::QuickORM::Dialect::PostgreSQL',                    # or a subclass of your own
-            autotype         => ['JSON', 'UUID', 'DateTime', 'Boolean'],                  # the types tried on each field
-            append_autotype  => ['+My::Type::Trimmed'],                                   # tried after those
-            types            => {users => {prefs => undef}},                              # prefs stays JSON text
-            type_options     => {DateTime => {format => sub { $_[0] =~ s/\.\d+//r }}},    # no fractional seconds
+            rescan           => 1,                                                                                       # scan again, even if this process did
+            dialect          => 'DBIx::QuickORM::Dialect::PostgreSQL',                                                   # or a subclass of your own
+            autotype         => ['JSON', 'UUID', 'DateTime', 'Boolean'],                                                 # the types tried on each field
+            append_autotype  => ['+My::Type::Trimmed'],                                                                  # tried after those
+            types            => {users    => {prefs  => undef}},                                                         # prefs stays JSON text
+            type_options     => {DateTime => {format => sub { $_[0] =~ s/\.\d+//r }}},                                   # no fractional seconds
             time_zone        => 'America/New_York',
-            datetime_parsers => ['My::DateParser'],                                       # any class with parse_datetime
-            elective         => ['audit_log'],                                            # the database may lack it
-            omit             => {users => ['prefs']},                                     # selected only when asked for
-            default_fields   => {posts => ['title', 'status']},                           # plus the primary key
-            auto_omit        => {types => ['JSON']},                                      # every JSON field omitted
-            row_class        => 'My::Row',                                                # the default row class
-            row_classes      => {posts => undef},                                         # posts come back as hashrefs
-            row_namespace    => 'My::App::Row',                                           # My::App::Row::Users, if it exists
-            lookup           => 'Identity',                                               # the default, needed by retain_cache
+            datetime_parsers => ['My::DateParser'],                                                                      # any class with parse_datetime
+            elective         => ['audit_log'],                                                                           # the database may lack it
+            omit             => {users => ['prefs']},                                                                    # selected only when asked for
+            default_fields   => {posts => ['title', 'status']},                                                          # plus the primary key
+            auto_omit        => {types => ['JSON']},                                                                     # every JSON field omitted
+            row_class        => 'My::Row',                                                                               # the default row class
+            row_classes      => {posts => undef},                                                                        # posts come back as hashrefs
+            row_namespace    => 'My::App::Row',                                                                          # My::App::Row::Users, if it exists
+            lookup           => 'Identity',                                                                              # the default, needed by retain_cache
             retain_cache     => 1,
             enforce_canon    => 1,
             debug            => 1,
             isolation        => 'repeatable read',
+            ping_after       => 300,                                                                                     # ping a connection idle 5 minutes
             sql_builder      => 'DBIx::QuickORM::SQLBuilder::SQLAbstract',
             where_builders   => ['DBIx::QuickORM::WhereBuilder::Simple', 'DBIx::QuickORM::WhereBuilder::SQLAbstract'],
+            arrays_as        => 'in',                                                                                    # {id => \@ids} is id IN (...)
             like_aggregates  => ['any_value'],
         );
 
-        is($orm->time_zone, 'America/New_York', "the options take");
-        is(ref($orm->find(posts => $post->field('id'))), 'HASH', "posts are hashrefs");
+        is($orm->time_zone,                              'America/New_York', "the options take");
+        is($orm->ping_after,                             300,                "ping_after");
+        is(ref($orm->find(posts => $post->field('id'))), 'HASH',             "posts are hashrefs");
         isa_ok($orm->find(users => $id), ['My::Row'], "users use the default row class");
         ok(!$orm->db_map->field(users => 'prefs')->{orm_type}, "prefs has no type");
+    }
+
+    # disconnect, reconnect
+    {
+        my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
+        my $old = $orm->connection;
+
+        $orm->disconnect;    # before forking workers, or going idle for a long time
+
+        my $count = $orm->handle('users')->count;    # connects again
+
+        my $before = $orm->connection;
+
+        $orm->reconnect;                             # after the database restarted
+
+        ok($orm->connection != $old,    "disconnect");
+        ok(defined $count,              "and the next query connects again");
+        ok($orm->connection != $before, "reconnect");
     }
 
     # is_canon
@@ -491,12 +508,12 @@ do_for_pg {
 
     # CRUD operations
     {
-        my $row  = $orm->insert(users => {name => 'Hal'});               # a row object
-        my $data = $orm->insert(users => {name => 'Ida'}, data => 1);    # row data, a hashref
-        my $hash = $orm->find(users => $id, row_class => undef);         # row data too
+        my $row  = $orm->insert(users => {name => 'Hal'});                 # a row object
+        my $data = $orm->insert(users => {name => 'Ida'}, data => 1);      # row data, a hashref
+        my $hash = $orm->find(users => $id, row_class => undef);           # row data too
         my $own  = $orm->find(users => $id, data => 1, canonical => 1);    # the row cache's own hash
 
-        $orm->insert(users => {name => 'Jan'});                          # in void context nothing is read back
+        $orm->insert(users => {name => 'Jan'});                            # in void context nothing is read back
 
         use DBIx::QuickORM::Value qw/raw/;
 
@@ -505,9 +522,9 @@ do_for_pg {
         $orm->insert(users => {name => 'Mo',  prefs => '{"theme":"dark"}'}, raw => 1);    # sent as given
 
         isa_ok($row, ['DBIx::QuickORM::Row'], "a row object");
-        is(ref($data),                                                                                'HASH',                             "data => 1");
-        is(ref($hash),                                                                                'HASH',                             "row_class => undef");
-        ok(!$orm->is_canon(users => $hash) && $orm->is_canon(users => $own),                          "copies, unless canonical => 1");
+        is(ref($data), 'HASH', "data => 1");
+        is(ref($hash), 'HASH', "row_class => undef");
+        ok(!$orm->is_canon(users => $hash) && $orm->is_canon(users => $own), "copies, unless canonical => 1");
         is($orm->handle('users')->where({name => 'Jan'})->count,                                      1,                                  "void insert");
         is([map { $orm->handle('users')->where({name => $_})->only->field('prefs') } qw/Kay Lee Mo/], [map { {theme => 'dark'} } 1 .. 3], "the same JSON each way");
     }
@@ -549,14 +566,14 @@ do_for_pg {
 
     # delete_row
     {
-        my $gone = $orm->delete_row(users => $renamed);                 # 1
+        my $gone = $orm->delete_row(users => $renamed);                                 # 1
         is($gone, 1, "delete_row");
     }
 
     # refresh_row
     {
-        my $fresh  = $orm->refresh_row(users => $id, cache => 0);       # always a query
-        my $cached = $orm->refresh_row(users => $id, db    => 0);       # never a query
+        my $fresh  = $orm->refresh_row(users => $id, cache => 0);                       # always a query
+        my $cached = $orm->refresh_row(users => $id, db    => 0);                       # never a query
 
         is($fresh->field('id'),  $id, "a query");
         is($cached->field('id'), $id, "from the cache");
@@ -565,7 +582,7 @@ do_for_pg {
     # find
     {
         my $user = $orm->find(users => $id);
-        my $none = $orm->find(users => -1);                             # undef
+        my $none = $orm->find(users => -1);                                             # undef
 
         is($user->field('id'), $id,   "find");
         is($none,              undef, "none");
@@ -675,7 +692,7 @@ do_for_pg {
 
     # require_type
     {
-        my $class = $orm->require_type('JSON');                                               # 'DBIx::QuickORM::Type::JSON'
+        my $class = $orm->require_type('JSON');    # 'DBIx::QuickORM::Type::JSON'
         is($class, 'DBIx::QuickORM::Type::JSON', "require_type");
     }
 

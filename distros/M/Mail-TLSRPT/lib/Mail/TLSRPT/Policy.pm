@@ -1,6 +1,6 @@
 package Mail::TLSRPT::Policy;
 # ABSTRACT: TLSRPT policy object
-our $VERSION = '2.20261112'; # VERSION
+our $VERSION = '2.20261210'; # VERSION
 use 5.20.0;
 use Moo;
 use Mail::TLSRPT::Pragmas;
@@ -95,9 +95,10 @@ sub as_struct($self) {
             'policy-domain' => $self->policy_domain,
             'mx-host' => $self->_has_policy_mx_hosts ? $self->policy_mx_hosts : $self->policy_mx_host,
         },
+        # JSON numbers, as RFC 8460 asks, even when given strings such as '5'
         summary => {
-            'total-successful-session-count' => $self->total_successful_session_count,
-            'total-failure-session-count' => $self->total_failure_session_count,
+            'total-successful-session-count' => 0 + $self->total_successful_session_count,
+            'total-failure-session-count' => 0 + $self->total_failure_session_count,
         },
         scalar $self->failures->@* ? ( 'failure-details' => \@failures ) : (),
     };
@@ -180,7 +181,7 @@ Mail::TLSRPT::Policy - TLSRPT policy object
 
 =head1 VERSION
 
-version 2.20261112
+version 2.20261210
 
 =head1 SYNOPSIS
 

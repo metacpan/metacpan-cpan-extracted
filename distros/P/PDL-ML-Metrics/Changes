@@ -1,5 +1,8 @@
 Revision history for PDL-ML-Metrics
 
+0.014  2026-12-09
+        - Wave 0/1 RFC v6 alignment (PDL >= 2.093, CLONE_SKIP, ->hdr metadata, tokenizer/hub/runner contracts).
+
 0.013  2026-12-07
         - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
 

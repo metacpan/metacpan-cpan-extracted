@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::DBIC;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 1;
 
@@ -231,6 +231,10 @@ Every form needs C<RaiseError> and C<AutoCommit> on. C<credentials> turns both o
 
 With C<dbh> there is no second connection, so forking, C<aside()>, and C<forked()> croak (L<DBIx::QuickORM::Manual::Background>).
 
+=item 3.
+
+DBIx::Class pings a connection before using it again. Pass C<ping_after> to C<new()> for the same (L<DBIx::QuickORM::Manual::Background/LOST CONNECTIONS>).
+
 =back
 
 =head1 CREATE, READ, UPDATE, DELETE
@@ -314,7 +318,7 @@ DBIx::QuickORM:
     while (my $post = $h->next) {
         my $title = $post->field('title');
     }
-    my $first = $h->first;
+    my $first = $h->one;
     my $it    = $h->iter;    # an independent cursor over the same rows
 
     # a custom ResultSet method is a sub
@@ -336,17 +340,32 @@ A handle runs its query on the first read and keeps the rows until you call C<cl
 
 =item 2.
 
-C<and()> and C<or()> croak if the handle has no C<where()> condition.
+C<first()> fetches every row, then hands out the first. C<one()> fetches a single row with C<LIMIT 1>, unless the handle already holds the rows.
 
 =item 3.
 
-Conditions are L<SQL::Abstract> 2.x syntax.
+C<and()> and C<or()> croak if the handle has no C<where()> condition.
 
 =item 4.
+
+Conditions are L<SQL::Abstract> 2.x syntax.
+
+=item 5.
 
 Never interpolate untrusted input into a SQL string. Use binds with C<sql()>.
 
 =back
+
+=head2 Arrays and handles in where()
+
+    my @some = $orm->handle('posts')->where({id => [1, 2, 3]})->all;    # "id" IN ( ?, ?, ? )
+
+    my $alice = $orm->handle('users')->where({name => 'Alice'})->fields(['id']);
+    my @hers  = $orm->handle('posts')->where({user_id => $alice})->all;    # "user_id" IN ( SELECT "id" FROM "users" ... )
+
+An arrayref under a field is C<IN>. DBIx::Class, through L<SQL::Abstract>,
+makes it an C<OR> of equalities. C<arrays_as_or()> on a handle gives the
+C<OR> form. A handle given as a value is a subquery.
 
 =head1 LITERAL SQL
 
@@ -493,7 +512,7 @@ computed fields:
     my $since  = DateTime->now->subtract(days => 7);
     my @recent = $orm->handle('users')->where({created => {'>' => $since}})->all;    # deflated to the column's format
 
-    my $newest = $orm->handle('users')->fields({newest => [max => 'created']})->first;
+    my $newest = $orm->handle('users')->fields({newest => [max => 'created']})->one;
     my $when   = $newest->field('newest')->datetime_ref;    # max() keeps the field's type
 
 B<NOTES:>

@@ -119,6 +119,7 @@ THX_pp1_sereal_decode(pTHX_ U8 opopt)
     SV *body_into, *header_into;
     srl_decoder_t *decoder;
     char *stash_name;
+    SV *retvalue = NULL;
     dSP;
 
     header_into = expect_false(opopt & OPOPT_OUTARG_HEADER)
@@ -147,6 +148,18 @@ THX_pp1_sereal_decode(pTHX_ U8 opopt)
     }
 
     decoder = (srl_decoder_t *)SvIV(decoder_sv);
+
+    /* The decode needs its own scope. srl_begin_decoding() registers a
+     * savestack destructor holding a raw srl_decoder_t *, and perl unwinds the
+     * savestack at the end of the enclosing *scope* but runs FREETMPS at the end
+     * of the enclosing *statement* -- statement first. So without this, a
+     * decoder released before the scope ended, as in
+     * sereal_decode_with_object(Sereal::Decoder->new, $doc), was freed by
+     * DESTROY and the destructor then ran on freed memory.
+     *
+     * No SAVETMPS/FREETMPS: body_into, header_into and srl_begin_decoding()'s
+     * copy of a utf8 source are mortal and must survive. */
+    ENTER;
     /* A callback may clear the variable holding this handle. Retain its
      * referent, which owns the C decoder, until decode cleanup has run. */
     SAVEFREESV(SvREFCNT_inc(decoder_sv));
@@ -161,22 +174,28 @@ THX_pp1_sereal_decode(pTHX_ U8 opopt)
         srl_decode_header_into(aTHX_ decoder, src_sv, header_into, offset);
     }
 
+    /* Take our own references to the outputs before LEAVE. The decode holds
+     * caller-supplied outputs on the savestack, and a THAW callback may have
+     * dropped their other owner, so LEAVE can release their last reference.
+     * The return value must not depend on it. */
     if (expect_true(need_retvalue)) {
-        SV *retvalue;
         if (expect_true(opopt & OPOPT_DO_BODY)) {
             if (opopt & OPOPT_DO_HEADER) {
                 AV *retav = newAV();
-                retvalue = newRV_noinc((SV*)retav);
-                sv_2mortal(retvalue);
+                retvalue = sv_2mortal(newRV_noinc((SV*)retav));
                 av_extend(retav, 1);
                 av_store(retav, 0, SvREFCNT_inc(header_into));
                 av_store(retav, 1, SvREFCNT_inc(body_into));
             } else {
-                retvalue = body_into;
+                retvalue = sv_2mortal(SvREFCNT_inc_simple_NN(body_into));
             }
         } else {
-            retvalue = header_into;
+            retvalue = sv_2mortal(SvREFCNT_inc_simple_NN(header_into));
         }
+    }
+    LEAVE;
+
+    if (expect_true(need_retvalue)) {
         SPAGAIN;
         XPUSHs(retvalue);
         PUTBACK;
@@ -230,15 +249,22 @@ SRL_PP(THX_pp_looks_like_sereal, 1)
     return NORMAL;
 }
 
+/* These two must not compile to the same code. Custom op names are looked
+ * up by pp address, and MSVC Release links with /OPT:ICF, which merges
+ * identical functions into one address; both ops then reported the name
+ * registered last. Each one fixes its own validate bit, which op_private
+ * already carries, so the bodies differ without changing what they do. */
 SRL_PP(THX_pp_get_sereal_checksum, PL_op->op_private & 3)
 {
-    THX_pp1_checksum(aTHX_ PL_op->op_private, PL_op->op_private & 3);
+    THX_pp1_checksum(aTHX_ (U8)(PL_op->op_private & ~OPOPT_VALIDATE_CHECKSUM),
+                     PL_op->op_private & 3);
     return NORMAL;
 }
 
 SRL_PP(THX_pp_validate_sereal_checksum, PL_op->op_private & 3)
 {
-    THX_pp1_checksum(aTHX_ PL_op->op_private, PL_op->op_private & 3);
+    THX_pp1_checksum(aTHX_ (U8)(PL_op->op_private | OPOPT_VALIDATE_CHECKSUM),
+                     PL_op->op_private & 3);
     return NORMAL;
 }
 
@@ -296,6 +322,7 @@ THX_ck_entersub_args_sereal_decoder(pTHX_ OP *entersubop, GV *namegv, SV *ckobj)
 
 #ifdef op_sibling_splice
     /* op_sibling_splice is new in 5.31 and we have to do things differenly */
+    PERL_UNUSED_VAR(lastargop); /* only the older-perl branch needs it */
 
     /* cut out all ops between the pushmark and the RV2CV */
     op_sibling_splice(NULL, pushop, arity, NULL);

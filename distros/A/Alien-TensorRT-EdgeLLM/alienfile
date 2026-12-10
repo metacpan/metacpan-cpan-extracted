@@ -1,7 +1,14 @@
 use alienfile;
 use File::Spec;
 
+my @extra_prefixes = grep { defined && length && -d $_ } (
+  $ENV{EDGELLM_PREFIX},
+  $ENV{PERL_LOCAL_LIB_ROOT},
+  (defined $ENV{HOME} ? File::Spec->catdir($ENV{HOME}, 'perl5') : undef),
+);
+
 my @inc_dirs = (
+  (map { File::Spec->catdir($_, 'include') } @extra_prefixes),
   '/usr/include',
   '/usr/local/include',
   '/usr/include/x86_64-linux-gnu',
@@ -10,6 +17,7 @@ my @inc_dirs = (
   '/usr/local/cuda/targets/sbsa-linux/include',
 );
 my @lib_dirs = (
+  (map { File::Spec->catdir($_, 'lib') } @extra_prefixes),
   '/usr/lib',
   '/usr/local/lib',
   '/usr/lib/x86_64-linux-gnu',
@@ -28,8 +36,36 @@ probe sub {
 sys {
   gather sub {
     my ($build) = @_;
-    my $inc = join(' ', map { "-I$_" } grep { -d $_ } @inc_dirs);
-    my $lib = join(' ', map { "-L$_" } grep { -d $_ } @lib_dirs) . ' -ledgellmCore -ledgellmBuilder -ledgellmKernels -ledgellmTokenizer -lnvinfer -lcudart';
+    my @exist_inc = grep { -d $_ } @inc_dirs;
+    my @exist_lib = grep { -d $_ } @lib_dirs;
+    my $inc = join(' ', map { "-I$_" } @exist_inc);
+    my $plugin = '';
+    my $rpaths = '';
+    my $has_bridge = 0;
+    for my $d (@exist_lib) {
+      if (-f File::Spec->catfile($d, 'libbridge.so')) {
+        $has_bridge = 1;
+        $rpaths .= " -Wl,-rpath,$d";
+        last;
+      }
+    }
+    if (!$has_bridge) {
+      for my $d (@exist_lib) {
+        if (-f File::Spec->catfile($d, 'libNvInfer_edgellm_plugin.so')) {
+          $plugin = ' -lNvInfer_edgellm_plugin';
+          $rpaths .= " -Wl,-rpath,$d";
+          last;
+        }
+      }
+    }
+    if (-d '/usr/local/cuda/lib64') {
+      $rpaths .= ' -Wl,-rpath,/usr/local/cuda/lib64';
+    }
+    my $core_libs = $has_bridge ? ' -lbridge' : (' -ledgellmCore -ledgellmTokenizer' . $plugin);
+    my $lib = join(' ', map { "-L$_" } @exist_lib)
+      . $rpaths
+      . $core_libs
+      . ' -lnvinfer -lcudart';
     $build->runtime_prop->{cflags}  = $inc;
     $build->runtime_prop->{libs}    = $lib;
     $build->runtime_prop->{version} = 'system';

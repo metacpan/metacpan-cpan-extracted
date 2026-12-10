@@ -297,7 +297,7 @@ subtest 'ImageGen with real OpenAI engine builds correct request' => sub {
   );
 
   ok($engine->does('Langertha::Role::ImageGeneration'), 'OpenAI has ImageGeneration role');
-  is($engine->image_model, 'gpt-image-2', 'default image_model (k308: gpt-image-1 is removed 2026-10-23)');
+  is($engine->image_model, 'gpt-image-2.6-flare', 'default image_model (k398: gpt-image-2 shuts down 2027-02-10)');
 
   # Build request without sending
   my $request = $engine->image_request('A cat in space');
@@ -308,7 +308,7 @@ subtest 'ImageGen with real OpenAI engine builds correct request' => sub {
   # Check request body
   my $body = JSON::MaybeXS->new->decode($request->content);
   is($body->{prompt}, 'A cat in space', 'prompt in body');
-  is($body->{model}, 'gpt-image-2', 'model in body');
+  is($body->{model}, 'gpt-image-2.6-flare', 'model in body');
   ok(!exists $body->{response_format}, 'no response_format for a GPT image model');
 };
 
@@ -351,10 +351,10 @@ subtest 'GPT image models never get response_format' => sub {
     local $SIG{__WARN__} = sub { push @warnings, @_ };
     $decode->( $engine->image_request( 'A cat', response_format => 'url', size => '1024x1024' ) );
   };
-  ok(!exists $body->{response_format}, 'default gpt-image-2: caller response_format dropped');
+  ok(!exists $body->{response_format}, 'default gpt-image-2.6-flare: caller response_format dropped');
   is($body->{size}, '1024x1024', 'other extras still pass');
   is(scalar @warnings, 1, 'the drop warns once');
-  like($warnings[0] // '', qr/gpt-image-2 does not take response_format/, 'warning names the model');
+  like($warnings[0] // '', qr/gpt-image-2\.6-flare does not take response_format/, 'warning names the model');
 
   @warnings = ();
   $body = do {
@@ -421,8 +421,8 @@ subtest 'OpenAI image round trip on documented bodies' => sub {
   is($request->uri, 'https://api.openai.com/v1/images/generations', 'images endpoint');
   is($request->header('Authorization'), 'Bearer sk-img', 'Bearer auth with the engine api_key');
   is_deeply($json->decode($request->content),
-    { model => 'gpt-image-2', n => 2, prompt => 'Two cats' },
-    'gpt-image-2 body: model, n, prompt -- nothing else');
+    { model => 'gpt-image-2.6-flare', n => 2, prompt => 'Two cats' },
+    'gpt-image-2.6-flare body: model, n, prompt -- nothing else');
 
   my $images = $request->response_call->( $fixture->('openai_image_gpt_image_b64') );
   is(scalar @$images, 2, 'gpt-image n=2: both images');

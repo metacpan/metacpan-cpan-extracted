@@ -1,0 +1,25 @@
+FROM debian:12
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Exact Debian/Ubuntu prerequisites from Protobuf/README.md
+RUN apt-get update && apt-get install -y \
+    perl perl-modules cpanminus liblocal-lib-perl \
+    libtemplate-perl gcc g++ make libpcre2-dev \
+    pkg-config protobuf-compiler \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src/Protobuf
+COPY . .
+
+# Exact "From Source" instructions from Protobuf/README.md
+RUN cpanm --installdeps . \
+ && perl Makefile.PL \
+ && make -j"$(nproc)" \
+ && make test \
+ && make install
+
+# Verify README Usage & Codegen snippets
+RUN perl -MGoogle::Protobuf::Timestamp -e 'my $ts = Google::Protobuf::Timestamp::Timestamp->new(seconds => time, nanos => 0); die unless $ts->seconds > 0' \
+ && test "$(PROTOBUF_NO_XS=1 perl -MProtobuf -e 'print ref(Protobuf->engine)')" = "Protobuf::Engine::PurePerl" \
+ && command -v protoc-gen-perl-pb

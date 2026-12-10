@@ -35,10 +35,10 @@ do_for_pg {
     my $off = $flags->handle->where({active => \0})->count;    # 0
 
     ref_is($active, JSON::PP::true(), "a true field reads as JSON::PP::true");
-    is($stored, 1,                   "and is stored as 1");
-    is($label,  'on',                "true in boolean context");
-    is($json,   '{"active":true}',   "JSON true");
-    is($off,    0,                   "no field is false");
+    is($stored, 1,                 "and is stored as 1");
+    is($label,  'on',              "true in boolean context");
+    is($json,   '{"active":true}', "JSON true");
+    is($off,    0,                 "no field is false");
 
     # deflate_in_queries
     {
@@ -75,8 +75,8 @@ do_for_pg {
 
 # is_inflated
 {
-    my $no  = DBIx::QuickORM::Type::Boolean->is_inflated(1);         # 0
-    my $yes = DBIx::QuickORM::Type::Boolean->is_inflated('true');    # 1
+    my $no  = DBIx::QuickORM::Type::Boolean->is_inflated(1);                                            # 0
+    my $yes = DBIx::QuickORM::Type::Boolean->is_inflated('true');                                       # 1
     is([$no, $yes], [0, 1], "is_inflated");
 }
 
@@ -84,8 +84,8 @@ do_for_pg {
 {
     my $type = 'DBIx::QuickORM::Type::Boolean';
 
-    my $true  = $type->inflate('t');    # JSON::PP::true
-    my $false = $type->inflate('');     # JSON::PP::false, as DuckDB returns false
+    my $true  = $type->inflate('t');                                                                    # JSON::PP::true
+    my $false = $type->inflate('');                                                                     # JSON::PP::false, as DuckDB returns false
 
     ref_is($true,  JSON::PP::true(),  "inflate true");
     ref_is($false, JSON::PP::false(), "inflate false");
@@ -95,17 +95,24 @@ do_for_pg {
 {
     my $type = 'DBIx::QuickORM::Type::Boolean';
 
-    my @ones  = map { $type->deflate($_) } (1, 'true', 'T', \1, JSON::PP::true);    # all 1
-    my @zeros = map { $type->deflate($_) } (0, 'false', 'f', '', \0, JSON::PP::false);    # all 0
+    my @ones  = map { $type->deflate($_) } (1, 'true',  'T', \1, JSON::PP::true);                       # all 1
+    my @zeros = map { $type->deflate($_) } (0, 'false', 'f', '', \0, JSON::PP::false);                  # all 0
 
-    is(\@ones,  [1, 1, 1, 1, 1],    "true values");
+    is(\@ones, [1, 1, 1, 1, 1], "true values");
     is(\@zeros, [0, 0, 0, 0, 0, 0], "false values");
 }
 
 # canonical_key_value
 {
-    my $key = DBIx::QuickORM::Type::Boolean->canonical_key_value('t');    # 1
+    my $key = DBIx::QuickORM::Type::Boolean->canonical_key_value('t');                                  # 1
     is($key, 1, "canonical_key_value");
+}
+
+# validate_raw
+{
+    my $yes = DBIx::QuickORM::Type::Boolean->validate_raw(1);                                           # 1
+    my $no  = DBIx::QuickORM::Type::Boolean->validate_raw('true');                                      # 0
+    is([$yes, $no], [1, 0], "validate_raw");
 }
 
 done_testing;

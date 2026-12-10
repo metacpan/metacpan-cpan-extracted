@@ -1,4 +1,4 @@
-use common::sense; use open qw/:std :utf8/;  use Carp qw//; use Cwd qw//; use File::Basename qw//; use File::Find qw//; use File::Slurper qw//; use File::Spec qw//; use File::Path qw//; use Scalar::Util qw//;  use Test::More 0.98;  use String::Diff qw//; use Data::Dumper qw//; use Term::ANSIColor qw//;  BEGIN { 	$SIG{__DIE__} = sub { 		my ($msg) = @_; 		if(ref $msg) { 			$msg->{STACKTRACE} = Carp::longmess "?" if "HASH" eq Scalar::Util::reftype $msg; 			die $msg; 		} else { 			die Carp::longmess defined($msg)? $msg: "undef" 		} 	}; 	 	my $t = File::Slurper::read_text(__FILE__); 	 	my @dirs = File::Spec->splitdir(File::Basename::dirname(Cwd::abs_path(__FILE__))); 	my $project_dir = File::Spec->catfile(@dirs[0..$#dirs-3]); 	my $project_name = $dirs[$#dirs-3]; 	my @test_dirs = @dirs[$#dirs-3+2 .. $#dirs];  	$ENV{TMPDIR} = $ENV{LIVEMAN_TMPDIR} if exists $ENV{LIVEMAN_TMPDIR};  	my $dir_for_tests = File::Spec->catfile(File::Spec->tmpdir, ".liveman", $project_name, join("!", @test_dirs, File::Basename::basename(__FILE__))); 	 	File::Find::find(sub { chmod 0700, $_ if !/^\.{1,2}\z/ }, $dir_for_tests), File::Path::rmtree($dir_for_tests) if -e $dir_for_tests; 	File::Path::mkpath($dir_for_tests); 	 	chdir $dir_for_tests or die "chdir $dir_for_tests: $!"; 	 	push @INC, "$project_dir/lib", "lib"; 	 	$ENV{PROJECT_DIR} = $project_dir; 	$ENV{DIR_FOR_TESTS} = $dir_for_tests; 	 	while($t =~ /^#\@> (.*)\n((#>> .*\n)*)#\@< EOF\n/gm) { 		my ($file, $code) = ($1, $2); 		$code =~ s/^#>> //mg; 		File::Path::mkpath(File::Basename::dirname($file)); 		File::Slurper::write_text($file, $code); 	} }  my $white = Term::ANSIColor::color('BRIGHT_WHITE'); my $red = Term::ANSIColor::color('BRIGHT_RED'); my $green = Term::ANSIColor::color('BRIGHT_GREEN'); my $reset = Term::ANSIColor::color('RESET'); my @diff = ( 	remove_open => "$white\[$red", 	remove_close => "$white]$reset", 	append_open => "$white\{$green", 	append_close => "$white}$reset", );  sub _string_diff { 	my ($got, $expected, $chunk) = @_; 	$got = substr($got, 0, length $expected) if $chunk == 1; 	$got = substr($got, -length $expected) if $chunk == -1; 	String::Diff::diff_merge($got, $expected, @diff) }  sub _struct_diff { 	my ($got, $expected) = @_; 	String::Diff::diff_merge( 		Data::Dumper->new([$got], ['diff'])->Indent(0)->Useqq(1)->Dump, 		Data::Dumper->new([$expected], ['diff'])->Indent(0)->Useqq(1)->Dump, 		@diff 	) }  # 
+use common::sense; use open qw/:std :utf8/;  use Carp qw//; use Cwd qw//; use File::Basename qw//; use File::Find qw//; use File::Slurper qw//; use File::Spec qw//; use File::Path qw//; use Scalar::Util qw//;  use Test::More 0.98;  BEGIN { 	$SIG{__DIE__} = sub { 		my ($msg) = @_; 		if(ref $msg) { 			$msg->{STACKTRACE} = Carp::longmess "?" if "HASH" eq Scalar::Util::reftype $msg; 			die $msg; 		} else { 			die Carp::longmess defined($msg)? $msg: "undef" 		} 	}; 	 	my $t = File::Slurper::read_text(__FILE__); 	 	my @dirs = File::Spec->splitdir(File::Basename::dirname(Cwd::abs_path(__FILE__))); 	my $project_dir = File::Spec->catfile(@dirs[0..$#dirs-3]); 	my $project_name = $dirs[$#dirs-3]; 	my @test_dirs = @dirs[$#dirs-3+2 .. $#dirs];  	my $live_root = File::Spec->catdir($ENV{LIVEMAN_TMPDIR} // File::Spec->tmpdir, '.liveman'); 	$ENV{TMPDIR} = $live_root;  	my $dir_for_tests = File::Spec->catfile($live_root, $project_name, join("!", @test_dirs, File::Basename::basename(__FILE__))); 	 	my $cwd = Cwd::abs_path(Cwd::getcwd); 	my $target = Cwd::abs_path($dir_for_tests) // ''; 	chdir File::Spec->rootdir if length $target && index($cwd, $target) == 0; 	if(-e $dir_for_tests) { 		File::Find::find(sub { chmod 0700, $_ if !/^\.{1,2}\z/ }, $dir_for_tests) if -d $dir_for_tests; 		File::Path::rmtree($dir_for_tests); 	} 	File::Path::mkpath($dir_for_tests); 	 	chdir $dir_for_tests or die "chdir $dir_for_tests: $!"; 	 	push @INC, "$project_dir/lib", "lib"; 	 	$ENV{PROJECT_DIR} = $project_dir; 	$ENV{DIR_FOR_TESTS} = $dir_for_tests; 	 	while($t =~ /^#\@> (.*)\n((#>> .*\n)*)#\@< EOF\n/gm) { 		my ($file, $code) = ($1, $2); 		$code =~ s/^#>> //mg; 		File::Path::mkpath(File::Basename::dirname($file)); 		File::Slurper::write_text($file, $code); 	} }   use String::Diff qw//; use Data::Dumper qw//; use Term::ANSIColor qw//;  { 	my $white = Term::ANSIColor::color('BRIGHT_WHITE'); 	my $red = Term::ANSIColor::color('BRIGHT_RED'); 	my $green = Term::ANSIColor::color('BRIGHT_GREEN'); 	my $reset = Term::ANSIColor::color('RESET'); 	my @diff = ( 		remove_open => "$white\[$red", 		remove_close => "$white]$reset", 		append_open => "$white\{$green", 		append_close => "$white}$reset", 	); 	 	sub _string_diff { 		my ($got, $expected, $chunk) = @_; 		$got = substr($got, 0, length $expected) if $chunk == 1; 		$got = substr($got, -length $expected) if $chunk == -1; 		String::Diff::diff_merge($got, $expected, @diff) 	} 	 	sub _struct_diff { 		my ($got, $expected) = @_; 		String::Diff::diff_merge( 			Data::Dumper->new([$got], ['diff'])->Indent(0)->Useqq(1)->Dump, 			Data::Dumper->new([$expected], ['diff'])->Indent(0)->Useqq(1)->Dump, 			@diff 		) 	} }  # 
 # # NAME
 # 
 # Aion::Annotation::Reader - считывает аннотации, комментарии и времена обновления модулей
@@ -151,7 +151,7 @@ local ($::_g0 = do {-f $reader}, $::_e0 = do {1}); ::ok defined($::_g0) == defin
 # 
 ::done_testing; }; subtest '""' => sub { 
 my $reader = Aion::Annotation::Reader->new('todo');
-local ($::_g0 = do {"$reader"}, $::_e0 = "Aion::Annotation::Reader<ann,etc/annotation/todo.ann>"); ::ok $::_g0 eq $::_e0, '"$reader" # => Aion::Annotation::Reader<ann,etc/annotation/todo.ann>' or ::diag ::_string_diff($::_g0, $::_e0); undef $::_g0; undef $::_e0;
+local ($::_g0 = do {"$reader"}, $::_e0 = "Aion::Annotation::Reader<etc/annotation/todo.ann>"); ::ok $::_g0 eq $::_e0, '"$reader" # => Aion::Annotation::Reader<etc/annotation/todo.ann>' or ::diag ::_string_diff($::_g0, $::_e0); undef $::_g0; undef $::_e0;
 
 # 
 # # CONSTANTS
@@ -216,9 +216,9 @@ local ($::_g0 = do {"$+{module}|$+{year}-$+{mon}-$+{mday} $+{hour}:$+{min}:$+{se
 # 
 ::done_testing; }; subtest 'new ($cls, $ann)' => sub { 
 my $reader = Aion::Annotation::Reader->new('todo');
-local ($::_g0 = do {ref $reader}, $::_e0 = do {"Aion::Annotation::Reader"}); ::ok defined($::_g0) == defined($::_e0) && $::_g0 eq $::_e0, 'ref $reader       # -> "Aion::Annotation::Reader"' or ::diag ::_struct_diff($::_g0, $::_e0); undef $::_g0; undef $::_e0;
-local ($::_g0 = do {$reader->{type}}, $::_e0 = do {"ann"}); ::ok defined($::_g0) == defined($::_e0) && $::_g0 eq $::_e0, '$reader->{type}   # -> "ann"' or ::diag ::_struct_diff($::_g0, $::_e0); undef $::_g0; undef $::_e0;
-local ($::_g0 = do {$reader->path}, $::_e0 = do {"etc/annotation/todo.ann"}); ::ok defined($::_g0) == defined($::_e0) && $::_g0 eq $::_e0, '$reader->path     # -> "etc/annotation/todo.ann"' or ::diag ::_struct_diff($::_g0, $::_e0); undef $::_g0; undef $::_e0;
+local ($::_g0 = do {ref $reader}, $::_e0 = "Aion::Annotation::Reader"); ::ok $::_g0 eq $::_e0, 'ref $reader    # => Aion::Annotation::Reader' or ::diag ::_string_diff($::_g0, $::_e0); undef $::_g0; undef $::_e0;
+local ($::_g0 = do {$reader->{ann}}, $::_e0 = "todo"); ::ok $::_g0 eq $::_e0, '$reader->{ann} # => todo' or ::diag ::_string_diff($::_g0, $::_e0); undef $::_g0; undef $::_e0;
+local ($::_g0 = do {$reader->path}, $::_e0 = "etc/annotation/todo.ann"); ::ok $::_g0 eq $::_e0, '$reader->path  # => etc/annotation/todo.ann' or ::diag ::_string_diff($::_g0, $::_e0); undef $::_g0; undef $::_e0;
 
 # 
 # Вызов допустим и у экземпляра:
@@ -228,11 +228,11 @@ my $reader = Aion::Annotation::Reader->new('todo');
 local ($::_g0 = do {$reader->new('todo')->path}, $::_e0 = do {"etc/annotation/todo.ann"}); ::ok defined($::_g0) == defined($::_e0) && $::_g0 eq $::_e0, '$reader->new(\'todo\')->path  # -> "etc/annotation/todo.ann"' or ::diag ::_struct_diff($::_g0, $::_e0); undef $::_g0; undef $::_e0;
 
 # 
-# Если файла нет – бросается исключение:
+# Если файла нет, объект всё равно создаётся – просто файл не будет открыт:
 # 
 
-eval { Aion::Annotation::Reader->new('no_such_annotation') };
-::like scalar do {$@}, qr{^etc/annotation/no_such_annotation\.ann:}, '$@ # ~> ^etc/annotation/no_such_annotation\.ann:'; undef $::_g0; undef $::_e0;
+my $reader = Aion::Annotation::Reader->new('no_such_annotation');
+local ($::_g0 = do {$reader->path}, $::_e0 = do {"etc/annotation/no_such_annotation.ann"}); ::ok defined($::_g0) == defined($::_e0) && $::_g0 eq $::_e0, '$reader->path    # -> "etc/annotation/no_such_annotation.ann"' or ::diag ::_struct_diff($::_g0, $::_e0); undef $::_g0; undef $::_e0;
 
 # 
 # ## path ()
@@ -242,6 +242,18 @@ eval { Aion::Annotation::Reader->new('no_such_annotation') };
 ::done_testing; }; subtest 'path ()' => sub { 
 my $reader = Aion::Annotation::Reader->new(Aion::Annotation::Reader::READ_REMARKS);
 local ($::_g0 = do {$reader->path}, $::_e0 = do {"etc/annotation/remarks.ini"}); ::ok defined($::_g0) == defined($::_e0) && $::_g0 eq $::_e0, '$reader->path  # -> "etc/annotation/remarks.ini"' or ::diag ::_struct_diff($::_g0, $::_e0); undef $::_g0; undef $::_e0;
+
+# 
+# ## exists ()
+# 
+# Существует ли файл на диске:
+# 
+::done_testing; }; subtest 'exists ()' => sub { 
+my $reader = Aion::Annotation::Reader->new('todo');
+local ($::_g0 = do {$reader->exists}, $::_e0 = do {1}); ::ok defined($::_g0) == defined($::_e0) && $::_g0 eq $::_e0, '$reader->exists  # -> 1' or ::diag ::_struct_diff($::_g0, $::_e0); undef $::_g0; undef $::_e0;
+
+my $missing = Aion::Annotation::Reader->new('no_such_annotation');
+local ($::_g0 = do {$missing->exists}, $::_e0 = do {undef}); ::ok defined($::_g0) == defined($::_e0) && $::_g0 eq $::_e0, '$missing->exists  # -> undef' or ::diag ::_struct_diff($::_g0, $::_e0); undef $::_g0; undef $::_e0;
 
 # 
 # ## next ()
@@ -254,6 +266,14 @@ my $reader = Aion::Annotation::Reader->new('todo');
 local ($::_g0 = do {scalar $reader->next}, $::_e0 = do {{pkg => 'For::Test', name => 'abc', line => '5', annotation => 'add1'}}); ::is_deeply $::_g0, $::_e0, 'scalar $reader->next # --> {pkg => \'For::Test\', name => \'abc\', line => \'5\', annotation => \'add1\'}' or ::diag ::_struct_diff($::_g0, $::_e0); undef $::_g0; undef $::_e0;
 local ($::_g0 = do {scalar $reader->next}, $::_e0 = do {{pkg => 'For::Test', name => 'xyz', line => '11', annotation => 'add2'}}); ::is_deeply $::_g0, $::_e0, 'scalar $reader->next # --> {pkg => \'For::Test\', name => \'xyz\', line => \'11\', annotation => \'add2\'}' or ::diag ::_struct_diff($::_g0, $::_e0); undef $::_g0; undef $::_e0;
 local ($::_g0 = do {scalar $reader->next}, $::_e0 = do {undef}); ::ok defined($::_g0) == defined($::_e0) && $::_g0 eq $::_e0, 'scalar $reader->next # -> undef' or ::diag ::_struct_diff($::_g0, $::_e0); undef $::_g0; undef $::_e0;
+
+# 
+# Если файл не был открыт, `next` сразу возвращает `undef` (и ничего не читает):
+# 
+
+my $missing = Aion::Annotation::Reader->new('no_such_annotation');
+local ($::_g0 = do {scalar $missing->next}, $::_e0 = do {undef}); ::ok defined($::_g0) == defined($::_e0) && $::_g0 eq $::_e0, 'scalar $missing->next # -> undef' or ::diag ::_struct_diff($::_g0, $::_e0); undef $::_g0; undef $::_e0;
+local ($::_g0 = do {0+($missing->next)}, $::_e0 = do {0}); ::ok defined($::_g0) == defined($::_e0) && $::_g0 eq $::_e0, '0+($missing->next)   # -> 0' or ::diag ::_struct_diff($::_g0, $::_e0); undef $::_g0; undef $::_e0;
 
 # 
 # ## DESTROY ()
@@ -299,7 +319,7 @@ local ($::_g0 = do {Aion::Annotation::Reader::detect_remark($reader, "For::Test#
 # 
 # ## detect_mtime ($self, $line)
 # 
-# Распознаёт строку времени обновления. Поле `mtime` — это unixtime (в локальном часовом поясе):
+# Распознаёт строку времени обновления. Поле `mtime` – это unixtime (в локальном часовом поясе):
 # 
 ::done_testing; }; subtest 'detect_mtime ($self, $line)' => sub { 
 use Time::Local qw/timelocal/;

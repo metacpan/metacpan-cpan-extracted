@@ -1,6 +1,6 @@
 package Langertha::Content;
 # ABSTRACT: Base role for canonical multimodal content blocks with cross-provider serialization
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose::Role;
 
 use Carp qw( croak );
@@ -35,7 +35,7 @@ Langertha::Content - Base role for canonical multimodal content blocks with cros
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -66,7 +66,11 @@ C<< "<class> cannot be sent on the <fmt> wire; implement to_<fmt>" >>.
 
 =head2 to_responses
 
+Serializes the content for the C<responses> wire. See L</to_lmstudio> for the default.
+
 =head2 to_ollama
+
+Serializes the content for the C<ollama> wire. See L</to_lmstudio> for the default.
 
 =head2 to_lmstudio
 

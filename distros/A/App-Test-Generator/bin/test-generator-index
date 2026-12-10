@@ -238,6 +238,10 @@ Readonly my %config => (
 # connection itself fails (as opposed to a server error)
 Readonly my $HTTP_CONNECTION_FAILED => 599;
 
+# HTTP client-error range: the request itself is wrong, so retrying cannot help
+Readonly my $HTTP_CLIENT_ERROR_MIN => 400;
+Readonly my $HTTP_CLIENT_ERROR_MAX => 499;
+
 # Base for exponential backoff between API retries
 Readonly my $BACKOFF_BASE_SECS => 2;
 
@@ -1471,7 +1475,10 @@ while($retry < $config{max_retry}) {
 		$success = 1;
 		last;
 	}
+	# A client error (404 for a distribution not on CPAN) will not change on a retry
+	last if $res->{status} >= $HTTP_CLIENT_ERROR_MIN && $res->{status} <= $HTTP_CLIENT_ERROR_MAX;
 	$retry++;
+	last if $retry >= $config{max_retry};
 	# Cap sleep at 16 seconds — exponential backoff but don't wait forever
 	my $sleep_secs = $BACKOFF_BASE_SECS ** $retry;
 	$sleep_secs = $BACKOFF_MAX_SECS if $sleep_secs > $BACKOFF_MAX_SECS;
@@ -3667,7 +3674,7 @@ sub _generate_mutant_tests {
 
 use strict;
 use warnings;
-use Test::More;
+use Test::Most;
 
 HEADER
 
@@ -4488,6 +4495,10 @@ sub _mutation_index {
 		"<li><b>Total</b>: $data->{total}</li>";
 	push @html, '<li><b>Killed</b>: ', scalar(@{$data->{killed} || []}), '</li>';
 	push @html, '<li><b>Survived</b>: ', scalar(@{$data->{survived} || []}), '</li>';
+	if(my $timed_out = grep { ref($_) && $_->{timed_out} } @{$data->{killed} || []}) {
+		push @html, '<li><b>Timed out</b>: ', $timed_out,
+			' <em>(killed: the tests hung and were stopped by <code>--timeout</code>)</em></li>';
+	}
 	if($data->{compile_skipped}) {
 		my $compile_skipped = 0;
 		$compile_skipped += $_ for values %{$data->{compile_skipped}};
@@ -5467,6 +5478,9 @@ sub _mutant_file_report {
 
 	if(my $compile_skipped = $mutants->{compile_skipped}) {
 		print $out "<p><em>$compile_skipped mutant(s) did not compile and were not run.</em></p>\n";
+	}
+	if(my $timed_out = grep { $_->{timed_out} } @{$mutants->{killed} || []}) {
+		print $out "<p><em>$timed_out killed mutant(s) made the tests hang and were stopped by --timeout.</em></p>\n";
 	}
 
 	# --------------------------------------------------

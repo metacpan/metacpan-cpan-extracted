@@ -157,7 +157,7 @@ subtest 'simple_image_result_f: images, gpt-image usage, model' => sub {
   is $result->usage->output_tokens, 4160, 'image output tokens';
   is $result->usage->total_tokens, 4210, 'total tokens';
   is $result->rate_limit->requests_remaining, 4999, 'rate limit';
-  is $result->model, 'gpt-image-2', 'requested model (the body names none)';
+  is $result->model, 'gpt-image-2.6-flare', 'requested model (the body names none)';
 
   my $f = $e->simple_image_result_f('A dog');
   ok $f->is_failed, 'no image fails the future';

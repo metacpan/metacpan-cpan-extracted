@@ -31,6 +31,12 @@ sub new($$)
 	load Device::GPIB::Controllers::Serial;
 	return  Device::GPIB::Controllers::Serial->new($1);
     }
+    elsif ($port =~ /^tcp:(.+)/i)
+    {
+	# Argument can be [hostoripaddress[:portnumber]]
+	load Device::GPIB::Controllers::TCP;
+	return  Device::GPIB::Controllers::TCP->new($1);
+    }
     else
     {
 	# Historical default is Prologix serial port specification

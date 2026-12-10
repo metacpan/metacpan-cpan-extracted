@@ -9,7 +9,7 @@ use PDL::Core ();
 use PDL::Lite ();
 use PDL::Types ();
 
-our $VERSION   = '0.013';
+our $VERSION   = '0.014';
 our @EXPORT_OK = qw(rgguf wgguf gguf_header);
 
 # GGUF v3 constants
@@ -206,6 +206,11 @@ sub rgguf {
             unless length($raw) == $expected;
         ${ $pdl->get_dataref } = $raw;
         $pdl->upd_data;
+        $pdl->sethdr({
+            name   => $t->{name},
+            format => 'gguf',
+            meta   => { %{ $hdr->{metadata} || {} }, ggml_type => $t->{type} },
+        });
         $out{ $t->{name} } = $pdl;
     }
 
@@ -217,9 +222,32 @@ sub wgguf {
     my ($file, $tensors, $metadata) = @_;
     croak 'Filename and tensor hashref required'
         unless defined $file && ref($tensors) eq 'HASH';
-    $metadata ||= {};
+
+    my %explicit_meta = (ref($metadata) eq 'HASH') ? %{$metadata} : ();
+    my %harvested_meta;
+    my %meta_source;
 
     my @names = sort keys %{$tensors};
+    for my $name (@names) {
+        my $pdl = $tensors->{$name};
+        my $hdr = (ref($pdl) && eval { $pdl->isa('PDL') }) ? $pdl->gethdr : undef;
+        if (ref($hdr) eq 'HASH' && ref($hdr->{meta}) eq 'HASH') {
+            for my $k (sort keys %{ $hdr->{meta} }) {
+                next if $k eq 'ggml_type' || exists $explicit_meta{$k};
+                my $v = $hdr->{meta}{$k};
+                next if ref($v);
+                my $str = defined($v) ? "$v" : '';
+                if (exists $harvested_meta{$k} && "$harvested_meta{$k}" ne $str) {
+                    croak "Conflicting metadata for key '$k' between '$meta_source{$k}' and '$name'";
+                }
+                $harvested_meta{$k} = $v;
+                $meta_source{$k}    = $name;
+            }
+        }
+    }
+
+    my %merged_meta = (%harvested_meta, %explicit_meta);
+    $metadata = \%merged_meta;
     my @kv_keys = sort keys %{$metadata};
     my $align = $metadata->{'general.alignment'} || GGUF_DEFAULT_ALIGN;
 

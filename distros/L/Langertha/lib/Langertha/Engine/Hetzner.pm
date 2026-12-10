@@ -1,6 +1,6 @@
 package Langertha::Engine::Hetzner;
 # ABSTRACT: Hetzner Inference API (OpenAI-compatible)
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Carp qw( croak );
 
@@ -88,7 +88,7 @@ Langertha::Engine::Hetzner - Hetzner Inference API (OpenAI-compatible)
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -170,7 +170,7 @@ If a live test confirms the gateway honors them for the model you use,
 re-add them in the engine's C<around engine_capabilities>.
 
 B<No embeddings or transcription:> the Hetzner Inference endpoint exposes chat
-completions + image processing only. L</embedding> and L</transcription> are
+completions + image processing only. L<Langertha::Role::Embedding/embedding> and L<Langertha::Role::Transcription/transcription> are
 not composed on this engine.
 
 Get your API key at L<https://inference.hetzner.com/> and set

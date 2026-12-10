@@ -10,7 +10,6 @@ use warnings;
 use FindBin;
 use File::Spec;
 use YAML::PP;
-use JSON::PP ();
 
 my $base = File::Spec->catdir($FindBin::Bin, '..');
 my $share_dir = File::Spec->catdir($base, 'share');

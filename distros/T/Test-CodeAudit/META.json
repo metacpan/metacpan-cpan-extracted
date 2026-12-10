@@ -1,0 +1,69 @@
+{
+   "abstract" : "Test that a pattern appears nowhere in your code",
+   "author" : [
+      "Miller Hall"
+   ],
+   "dynamic_config" : 0,
+   "generated_by" : "ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Test-CodeAudit",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc",
+         "t",
+         "xt"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Carp" : "0",
+            "Encode" : "2.23",
+            "English" : "0",
+            "Exporter::Tiny" : "1.000000",
+            "File::Find" : "0",
+            "Path::Tiny" : "0.079",
+            "Test::Builder" : "0",
+            "perl" : "5.008001",
+            "re" : "0"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Exporter" : "5.57",
+            "Test::Builder::Tester" : "0",
+            "Test::More" : "0.96",
+            "Test::Script" : "1.29",
+            "Test::Tester" : "0.108"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/tmhall/perl-Test-CodeAudit/issues"
+      },
+      "repository" : {
+         "url" : "https://github.com/tmhall/perl-Test-CodeAudit.git"
+      }
+   },
+   "version" : "0.035",
+   "x_serialization_backend" : "JSON::PP version 4.06"
+}

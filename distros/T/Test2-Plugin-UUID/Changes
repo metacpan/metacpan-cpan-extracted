@@ -1,3 +1,11 @@
+0.003000  2026-12-09 15:39:05-08:00 America/Los_Angeles
+
+    - New UUIDs are version 7 by default, so the version moves to 0.003000.
+    - Add a built-in pure Perl version 7 UUID generator, used when UUID 0.35 or newer is not installed.
+    - Drop the UUID::Tiny requirement. UUID::Tiny, Data::UUID::MT, and Data::UUID are now used only when a backend list names them.
+    - Make uuid2bin() and bin2uuid() available with the Data::UUID::MT backend when UUID::Tiny is not installed.
+    - Fix the documentation of uuid2bin(), bin2uuid(), the backends import argument, and the TEST2_UUID_NO_WARN variable.
+
 0.002011  2026-10-27 17:20:56-07:00 America/Los_Angeles
 
     - Add [PruneCruft] to dist.ini so build artifacts (blib/,

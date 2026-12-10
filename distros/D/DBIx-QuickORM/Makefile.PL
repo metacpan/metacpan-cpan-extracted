@@ -29,11 +29,12 @@ my %WriteMakefileArgs = (
     "DateTime::Format::MySQL" => "0.08",
     "DateTime::Format::Pg" => 0,
     "DateTime::TimeZone" => "2.44",
+    "Digest::SHA" => 0,
     "Getopt::Yath" => "2.000011",
     "Importer" => "0.026",
     "Object::HashBase" => "0.016",
     "Role::Tiny" => "2.000003",
-    "SQL::Abstract" => "2.000001",
+    "SQL::Abstract" => "2.000003",
     "Storable" => 0,
     "UUID" => "0.36"
   },
@@ -42,7 +43,7 @@ my %WriteMakefileArgs = (
     "Test2::Tools::QuickDB" => "0.000066",
     "Test2::V0" => "0.000060"
   },
-  "VERSION" => "0.000034",
+  "VERSION" => "0.000035",
   "test" => {
     "TESTS" => "t/*.t t/acceptance/*.t t/acceptance/Manual/*.t t/acceptance/Manual/DocSchema/*.t t/acceptance/examples/*.t t/acceptance/examples/Command/*.t t/acceptance/examples/Dialect/*.t t/acceptance/examples/Exception/*.t t/acceptance/examples/LookupTable/*.t t/acceptance/examples/Map/*.t t/acceptance/examples/Role/*.t t/acceptance/examples/SQLBuilder/*.t t/acceptance/examples/SchemaBuilder/*.t t/acceptance/examples/SchemaBuilder/Table/*.t t/acceptance/examples/Source/Table/*.t t/acceptance/examples/Type/*.t t/acceptance/examples/Type/Boolean/*.t t/acceptance/examples/Type/DateTime/*.t t/acceptance/examples/WhereBuilder/*.t t/regression/*.t t/unit/*.t t/unit/Command/*.t t/unit/Connection/*.t t/unit/Dialect/*.t t/unit/Exception/*.t t/unit/LookupTable/*.t t/unit/Process/*.t t/unit/Role/*.t t/unit/SQLBuilder/*.t t/unit/SchemaBuilder/*.t t/unit/SchemaBuilder/Table/*.t t/unit/Source/*.t t/unit/Source/Table/*.t t/unit/Type/*.t t/unit/Type/Boolean/*.t t/unit/Type/DateTime/*.t t/unit/WhereBuilder/*.t"
   }
@@ -60,11 +61,12 @@ my %FallbackPrereqs = (
   "DateTime::Format::Pg" => 0,
   "DateTime::Format::Strptime" => 0,
   "DateTime::TimeZone" => "2.44",
+  "Digest::SHA" => 0,
   "Getopt::Yath" => "2.000011",
   "Importer" => "0.026",
   "Object::HashBase" => "0.016",
   "Role::Tiny" => "2.000003",
-  "SQL::Abstract" => "2.000001",
+  "SQL::Abstract" => "2.000003",
   "Storable" => 0,
   "Test2::Tools::QuickDB" => "0.000066",
   "Test2::V0" => "0.000060",

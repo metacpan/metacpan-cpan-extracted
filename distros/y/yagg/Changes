@@ -1,5 +1,43 @@
 Revision history for yagg
 
+1.4300  2026-12-09
+  - Faster generation, with far less memory, for grammars with nonterminals
+    that have no actions or equivalence terminals below them. hexadecimal at
+    length 6 takes 0.7 s and 3.6 MB instead of 3.7 s and 342 MB, and
+    logical_expressions_simple at length 10 0.6 s instead of 2.9 s.
+    Grammars that cache nothing, such as fault_trees, don't change.
+    - Such nonterminals no longer cache their strings. Each one builds a
+      shared forest instead: for each length, which productions and length
+      allocations give strings, pointing to the forests of their rules. The
+      current string is a choice at each node, written out from the forest,
+      so nothing is stored and nothing is searched for. Since nothing is
+      stored, the start rule is cached this way too. Left-recursive grammars
+      gain less (see BUGS).
+    - Strings that span the whole length asked for are generated only once,
+      so they are no longer held in memory.
+    - The generator looks up the rule to generate once, instead of in a map
+      keyed by its name for every string, which took about a quarter of the
+      time for hexadecimal. This helps every grammar whose strings are
+      cheap to find.
+  - yagg -c turns off the caching of nonterminals' strings, so that you can
+    check that caching doesn't change them: the generator should produce
+    exactly the same strings, only more slowly. t/caching.t does this for
+    grammars with cached nonterminals, and checks that hexadecimal at length
+    4 produces 16^4 strings.
+  - Fix missing strings when a nonterminal that isn't cached, because it has
+    an action, contains one that is. Once the cached one had been tried at
+    a length with no strings, such as 0, it stayed invalid after being reset
+    from its cache, so the strings after the first change of an earlier
+    token were lost. For items : item { ; } %pure | item items { ; } %pure
+    with item : '1' | '2', length 3 gave only the 4 strings starting with 1.
+  - Fix a crash when an action reads the value of a nonterminal that has a
+    return type but no actions below it, once that nonterminal's strings
+    came from its cache. Such nonterminals are no longer cached.
+  - Fix the generated makefile's messages starting with "-n" on systems whose
+    /bin/sh echo doesn't take -n, such as macOS, and its dependency files for
+    lex and yacc sources starting with "-e" where echo doesn't take -e (Debian
+    and Ubuntu's dash too). It uses printf instead.
+
 1.4200  2026-12-08
   - Action blocks with side effects no longer need unaction blocks: the
     generator forks before running such an action, and undoes it by ending

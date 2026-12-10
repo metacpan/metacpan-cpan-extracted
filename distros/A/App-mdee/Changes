@@ -1,5 +1,21 @@
 Revision history for Perl extension App-mdee
 
+1.38 2026-12-10T05:16:14Z
+
+    - The default highlighter in the light mode is pandoc in the style
+      haddock: the default style of pandoc, pygments, has yellow,
+      which is hard to read on a light background.  highlight=pandoc
+      uses pygments.
+
+    - Front matter is in the colors of YAML (between --- lines) or TOML
+      (between +++ lines) with highlight, on the background of
+      code_block, as the code of a fenced code block is; the delimiter
+      lines stay in meta_mark.
+
+    - --refill keeps the fences of a fenced container (::: note of
+      pandoc, :::note of Qiita, :::message of Zenn) on lines of their
+      own; a container inside another is not looked for.
+
 1.37 2026-12-08T16:02:33Z
 
     - New theme clean leaves out what is not seen in the document

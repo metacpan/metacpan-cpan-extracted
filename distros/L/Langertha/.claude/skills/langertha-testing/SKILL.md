@@ -13,9 +13,9 @@ that behavior changes is wrong. Never weaken an assertion to go green.
 | Claim | Layer | How |
 |---|---|---|
 | What goes on the wire | request building | `$engine->chat(...)` etc. build an `HTTP::Request` without sending. Decode the body with a canonical `JSON::MaybeXS` and `is_deeply` the payload (`t/20_chat_requests.t`). |
-| How a server answer is read | response parsing | Feed an `HTTP::Response` into `chat_response`. Use **verbatim captures** from `t/data/` (`<engine>_<case>.json` + `<engine>_<case>.headers.json`), read with `Path::Tiny` `slurp_raw`, never decoded and re-encoded (`t/28_aki_fixtures.t`). |
+| How a server answer is read | response parsing | Feed an `HTTP::Response` into `chat_response`. Use **verbatim captures** from `t/data/` (`<engine>_<case>.json` + `<engine>_<case>.headers.json`), read byte for byte, never decoded and re-encoded, through `Test::FixtureHTTP` (`t/lib/Test/FixtureHTTP.pm`, `fixture_http($name, $ext, $code, $message)` returns the `HTTP::Response`; `t/28_aki_fixtures.t`). |
 | `_f` orchestration, tool loops, `chat_f` rewrites | mocked async | `Test::MockAsyncHTTP` (`t/lib/Test/`) injected via the `_async_http => $mock` constructor arg; script its responses, assert on its recorded requests. |
-| HTTP backends, streaming, error / abort / truncation | transport boundary | Real LWP / `Net::Async::HTTP` against `Test::LocalHTTPDaemon` (`t/lib/Test/LocalHTTPDaemon.pm`, `->start(sub { $http_response })`, `->url`; a CODE-ref content is sent chunked). Reference: `t/45_sync_http_real_lwp.t`. |
+| HTTP backends, streaming, error / abort / truncation | transport boundary | Real LWP / `Net::Async::HTTP` against `Test::LocalHTTPDaemon` (`t/lib/Test/LocalHTTPDaemon.pm`, `->start(sub { $http_response })`, `->url`; a CODE-ref content is sent chunked). Reference: `t/45_sync_http_real_lwp.t`. A dead address (connection refused) comes from `Test::FreePort` (`free_port`, `t/lib/Test/FreePort.pm`); do not bind a server to that port. |
 | What a provider accepts today | live | Only when asked. See below. |
 
 Hard-won rules behind the table:
@@ -40,6 +40,13 @@ Live files are the ones gated on an env var, not a number range:
   `82_live_embedding`, `83_live_chat`, `83_live_minimax`, `84_live_imagegen`,
   `85_live_perplexity`, `85_live_responses`, `86_live_prompt_cache`,
   `86_live_reasoning_effort`, `88_live_hetzner`.
+- Cost switches (a key or URL alone never arms a live file): `TEST_LANGERTHA_LIVE=1` is the master
+  switch, required first by every live `t/8x` file. On top of it, `TEST_LANGERTHA_LIVE_EXPENSIVE=1`
+  gates the pro/premium tier (the Anthropic opus blocks of `86_live_reasoning_effort` and
+  `86_live_prompt_cache`; selects `gpt-5.5-pro` instead of `gpt-6-luna` in `85_live_responses`).
+  Image generation (`84_live_imagegen`, very expensive) needs **all four**: `TEST_LANGERTHA_LIVE=1`,
+  `TEST_LANGERTHA_LIVE_EXPENSIVE=1`, `TEST_LANGERTHA_LIVE_ULTRALARGE=1` (the tier only images use
+  for now) and `TEST_LANGERTHA_LIVE_IMAGES=1`. Rule: images = all four.
 - Server-URL gated (self-hosted, `TEST_LANGERTHA_*_URL`): `87_live_vllm_hook`,
   `88_live_vllm_reasoning`, `89_runtime_metrics_live`.
 - `89_langertha_sugar.t` is **not** live.

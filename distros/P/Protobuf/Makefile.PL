@@ -1,6 +1,6 @@
 use strict;
 use warnings;
-our $VERSION = '0.145';
+our $VERSION = '0.147';
 BEGIN {
     $ENV{PACKAGE_STASH_IMPLEMENTATION} ||= 'PP';
     $ENV{MOO_XS_DISABLE} ||= '1';
@@ -795,6 +795,17 @@ if ($is_linux) {
     }
 }
 
+# Generated plugin binary, test fixtures/classes, and vendored upb object tree
+for my $path (qw(
+    bin/protoc-gen-perl-pb
+    bin/protoc-gen-perl-pb.exe
+    t/data
+    t/generated
+    upb
+)) {
+    $clean_files_map{$path} = 1;
+}
+
 my @clean_files = sort keys %clean_files_map;
 
 if (!-f 'Protobuf.xs' && -f 'maint/generate_xs.pl') {
@@ -900,7 +911,7 @@ WriteMakefile(
 
     # Clean the generated object files and the static library
     clean             => { FILES => join(' ', sort @clean_files) },
-    realclean         => { FILES => 'Protobuf-*.tar.gz lua ruby perl local MANIFEST MANIFEST.bak make.log test_c.log Protobuf.xs BUILD.bazel META.json META.yml' },
+    realclean         => { FILES => 'Protobuf-*.tar.gz lua ruby perl local MANIFEST.bak make.log test_c.log Protobuf.xs BUILD.bazel META.json META.yml' },
 
     dist              => {
         PREOP => '$(PERL) -MExtUtils::Manifest=mkmanifest -e "mkmanifest"',

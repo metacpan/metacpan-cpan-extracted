@@ -1,6 +1,6 @@
 package Langertha::Engine::OpenAI;
 # ABSTRACT: OpenAI API
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Carp qw( croak );
 use Langertha::Engine::TranscriptionBase;
@@ -170,7 +170,7 @@ Langertha::Engine::OpenAI - OpenAI API
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -212,8 +212,8 @@ output, text+image input, knowledge cutoff 2026-04-30), C<gpt-5.6-terra>
 (default, balances intelligence and cost — the GPT-5.6 successor of the former
 mini tier), C<gpt-5.6> (Sol, frontier), C<gpt-5.6-luna> (cost-sensitive,
 successor of the former nano tier), C<text-embedding-3-large> (embeddings),
-C<gpt-transcribe> (transcription, default), C<gpt-image-2> (image generation,
-default).
+C<gpt-transcribe> (transcription, default), C<gpt-image-2.6-flare> (image
+generation, default; C<gpt-image-2> is shut down on 2027-02-10).
 
 Dynamic model listing is supported via L<Langertha::Role::Models/list_models>.
 Results are cached for C<models_cache_ttl> seconds (default: 3600).

@@ -96,7 +96,7 @@ Per-model reasoning truth lives in `Reasoning::Profile`, not in inline hashes (A
 
 ## Privates that siblings depend on
 
-Siblings (langertha-raider, -knarr, -skeid) use the **public hooks** of ADR 0028:
+Siblings (langertha-holmgang, -knarr, -raider, -skeid) use the **public hooks** of ADR 0028:
 `async_request_f`, `async_loop` (`Maybe[loop]`), `langfuse_timestamp`, `Usage->from_raw`,
 and — for composers of `Role::PluginHost` — `plugin_instances`, `plugin_args`,
 `plugin_pipeline_tool_call_f` (k226). The old privates (`_async_http`, `_async_loop`,
@@ -106,3 +106,21 @@ reshaping one still needs a karr ticket naming the sibling caller. `_async_http`
 `Langertha::Request::SyncHTTP` when Net::Async::HTTP is absent (ADR 0027), so nobody may assume
 `->loop` exists — and core must never `use` IO::Async / Net::Async::HTTP at file scope (they
 are `recommends`).
+
+langertha-holmgang calls no core private method (its `async_loop` use is the public hook,
+`Target.pm` retry pause and deadline), but leans on seams that are not methods:
+
+- **The failure text.** `Target` classifies a failed request and retries 429/502/503/504 by
+  reading `<class> request failed: <status line> - <body>`. It is built by the private
+  `Role::HTTP::_request_failed_message`, with the variants `streaming request failed` and
+  `tool chat request failed` and an optional `(retry after Ns)` after the status line.
+- **`local $Langertha::Role::HTTP::error_body_max_length`** around `chat_f`. It only takes
+  effect on the sync path: on the async path the text is built after the `await`, when the
+  `local` has already ended.
+- **Role names.** `does('Langertha::Role::OpenAICompatible')` and
+  `does('Langertha::Role::ImageInput')` gate variants and the vision pre-check; its mock
+  target applies `Role::ImageInput` at runtime (`apply_all_roles`), which works only because
+  `engine_capabilities` asks `does` on every call.
+
+Rewording that text, renaming the variable or a role, or caching the capability set needs a
+card on holmgang's board, too.

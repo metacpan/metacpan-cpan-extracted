@@ -1,6 +1,6 @@
 package Langertha::Result;
 # ABSTRACT: Reserved namespace - the result value object moved to Langertha::Raider::Result
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use strict;
 use warnings;
 
@@ -18,7 +18,7 @@ Langertha::Result - Reserved namespace - the result value object moved to Langer
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 DESCRIPTION
 

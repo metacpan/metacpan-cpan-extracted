@@ -1,4 +1,11 @@
 Revision history for Alien-LiteRT
 
+0.013  2026-12-09
+        - Support system libtensorflow-lite.so in sys {} gather alongside libLiteRtRuntimeCApi.
+        - Fix share {} CMake build to build TensorFlow Lite v2.18.0 with optional Vulkan/OpenCL GPU delegate support.
+
+0.012  2026-12-07
+        - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
+
 0.011    2026-12-01
         - Initial Alien::Build wrapper with Inline AUTO_INCLUDE support.

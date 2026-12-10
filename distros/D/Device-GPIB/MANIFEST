@@ -10,6 +10,7 @@ lib/Device/GPIB/HP/HP8904A.pm
 lib/Device/GPIB/HP/HP3577A.pm
 lib/Device/GPIB/Tektronix.pm
 lib/Device/GPIB/Advantest/TR4131.pm
+lib/Device/GPIB/Agilent/AgilentN1996A.pm
 lib/Device/GPIB/Controller.pm
 lib/Device/GPIB/Tektronix/AFG310.pm
 lib/Device/GPIB/Tektronix/DM5110.pm
@@ -27,6 +28,7 @@ lib/Device/GPIB/Controllers/Prologix.pm
 lib/Device/GPIB/Controllers/Serial.pm
 lib/Device/GPIB/Controllers/TCP.pm
 lib/Device/GPIB/Generic.pm
+lib/Device/GPIB/SCPI.pm
 Makefile.PL
 bin/afg310.pl
 bin/afg5101.pl
@@ -41,6 +43,7 @@ bin/hp5342a.pl
 bin/hp8904a.pl
 bin/la1240.pl
 bin/mi5010.pl
+bin/n1996A
 bin/pfg5105.pl
 bin/ps5010.pl
 bin/scan.pl

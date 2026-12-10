@@ -2840,5 +2840,31 @@ END_PM
 	ok(!exists $input->{opts}, 'the slurpy in the comment is not a parameter');
 };
 
-done_testing();
+# _extract_class_methods used to pass substr($content, ...) straight to
+# Text::Balanced::extract_bracketed, which chops the match off its argument:
+# on a substr lvalue that aborts perl 5.43.8 to 5.45.4 (Perl/perl5#24933).
+# Scanning resumes after each class body, so a class-like string inside one
+# is not read as a second class.  First::ghost is expected: the method scan
+# reads the whole class body, strings included.
+subtest '_extract_class_methods finds each class once and skips its body' => sub {
+	my $e = App::Test::Generator::SchemaExtractor->new(input_file => (_make_pm($SIMPLE_SRC))[0]);
+	my $content = <<'END_CLASSES';
+class First {
+	method one ($x) { return "class Inner { method ghost { } }" }
+}
+class Second {
+	method two { }
+}
+END_CLASSES
+	my $copy = $content;
+	my @methods;
+	$e->_extract_class_methods($content, \@methods);
+	is_deeply(
+		[ map { "$_->{class}::$_->{name}" } @methods ],
+		[ 'First::one', 'First::ghost', 'Second::two' ],
+		'both classes are found, and the class in a string is not (no Inner::ghost)',
+	);
+	is($content, $copy, 'the caller\'s source is unchanged');
+};
 
+done_testing();

@@ -30,7 +30,7 @@ srl_is_handle(SV *sv)
 #define SRL_IS_HANDLE(sv) srl_is_handle(sv)
 
 /* Generated code for exposing C constants to Perl */
-#include "ptable.h"
+#include "srl_inthash.h"
 
 #ifndef GvCV_set
 # define GvCV_set(gv, cv) (GvCV(gv) = (cv))
@@ -72,6 +72,14 @@ THX_pp1_sereal_encode_with_object(pTHX_ U8 has_hdr)
   }
   /* we should never have an IV smaller than a PTR */
   enc= INT2PTR(srl_encoder_t *,SvIV(encoder_sv));
+  /* The encode needs its own scope, for the reason spelled out in
+   * Decoder.xs's THX_pp1_sereal_decode(): srl_prepare_encoder()'s savestack
+   * destructor holds a raw srl_encoder_t *, and it used to outlive an encoder
+   * that was released at the end of the statement rather than the scope.
+   *
+   * No SAVETMPS/FREETMPS: ret_sv is mortal. LEAVE precedes the SPAGAIN so the
+   * stack pointer is resynced afterwards. */
+  ENTER;
   /* User code may clear the variable containing the encoder while it runs.
    * Keep the owner alive until the encode cleanup hook has finished. */
   SAVEFREESV(SvREFCNT_inc(encoder_sv));
@@ -83,7 +91,9 @@ THX_pp1_sereal_encode_with_object(pTHX_ U8 has_hdr)
    * means we already have to do a malloc and we might as well use the
    * opportunity to allocate only as much memory as we really need to hold
    * the output. */
+
   ret_sv= srl_dump_data_structure_mortal_sv(aTHX_ enc, body_sv, header_sv, SRL_ENC_SV_COPY_ALWAYS);
+  LEAVE;
   SPAGAIN;
   TOPs = ret_sv;
 }
@@ -133,6 +143,7 @@ THX_ck_entersub_args_sereal_encode_with_object(pTHX_ OP *entersubop, GV *namegv,
 
 #ifdef op_sibling_splice
   /* op_sibling_splice is new in 5.31 and we have to do things differenly */
+  PERL_UNUSED_VAR(lastargop); /* only the older-perl branch needs it */
 
   /* cut out all ops between the pushmark and the RV2CV */
   op_sibling_splice(NULL, pushop, arity, NULL);
@@ -397,6 +408,16 @@ flags(enc)
     RETVAL = enc->flags;
   OUTPUT: RETVAL
 
+# The per-run SRL_OF_* flags, as opposed to the persistent options in flags().
+# Undocumented, like flags(); tests use it to assert the encoder is not left
+# marked in-use once an encode has returned.
+U32
+operational_flags(enc)
+    srl_encoder_t *enc;
+  CODE:
+    RETVAL = enc->operational_flags;
+  OUTPUT: RETVAL
+
 void
 encode_sereal(src, opt = NULL)
     SV *src;
@@ -448,25 +469,25 @@ MODULE = Sereal::Encoder        PACKAGE = Sereal::Encoder::_ptabletest
 void
 test()
   PREINIT:
-    PTABLE_t *tbl;
-    PTABLE_ITER_t *iter;
-    PTABLE_ENTRY_t *ent;
+    SRL_INTHASH_t *tbl;
+    SRL_INTHASH_ITER_t iter;
+    SRL_INTHASH_ENTRY_t *ent;
     UV i, n = 20;
     char *check[20];
     char fail[5] = "not ";
     char noop[1] = "";
   CODE:
-    tbl = PTABLE_new_size(10);
+    tbl = srl_inthash_new();
     for (i = 0; i < (UV)n; ++i) {
-      PTABLE_store(tbl, INT2PTR(void *,(1000+i)), INT2PTR(void *, (1000+i)));
+      srl_inthash_store(tbl, 1000+i, INT2PTR(void *, (1000+i)));
       check[i] = fail;
     }
     for (i = 0; i < (UV)n; ++i) {
-      const UV res = PTR2UV(PTABLE_fetch(tbl, INT2PTR(void *, (1000+i))));
+      const UV res = PTR2UV(srl_inthash_fetch(tbl, 1000+i));
       printf("%sok %u - fetch %u\n", (res == (UV)(1000+i)) ? noop : fail, (unsigned int)(1+i), (unsigned int)(i+1));
     }
-    iter = PTABLE_iter_new(tbl);
-    while ( NULL != (ent = PTABLE_iter_next(iter)) ) {
+    srl_inthash_iter_init(tbl, &iter);
+    while ( NULL != (ent = srl_inthash_iter_next(&iter)) ) {
       const UV res = (PTR2UV(ent->value)) - 1000;
       if (res < 20)
         check[res] = noop;
@@ -476,5 +497,75 @@ test()
     for (i = 0; i < (UV)n; ++i) {
       printf("%sok %u - iter %u\n", check[i], (unsigned int)(21+i), (unsigned int)(i+1));
     }
-    PTABLE_iter_free(iter);
-    PTABLE_free(tbl);
+    for (i = 0; i < (UV)n; ++i)
+      srl_inthash_delete(tbl, 1000+i, NULL);
+    printf("%sok 41 - delete empties the table\n",
+           srl_inthash_count(tbl) == 0 ? noop : fail);
+    /* Use the table as a long-lived set: keep 512 keys live while storing
+     * and deleting many distinct ones. Deletion leaves no tombstones, so
+     * the index must stay the size it reached with 512 live keys. */
+    {
+      U32 max_before = 0;
+      for (i = 0; i < 100000; ++i) {
+        srl_inthash_store(tbl, 5000+i, INT2PTR(void *, 1));
+        if (i >= 512)
+          srl_inthash_delete(tbl, 5000+i-512, NULL);
+        if (i == 512)
+          max_before = tbl->mask;
+      }
+      printf("%sok 42 - store/delete churn keeps the item count\n",
+             srl_inthash_count(tbl) == 512 ? noop : fail);
+      printf("%sok 43 - store/delete churn does not grow the table\n",
+             tbl->mask == max_before ? noop : fail);
+    }
+    srl_inthash_clear(tbl);
+    /* Decoder offsets start at 0, so key 0 must be an ordinary key. */
+    srl_inthash_store(tbl, 0, INT2PTR(void *, 7));
+    printf("%sok 44 - key 0 is stored and fetched\n",
+           srl_inthash_find(tbl, 0) && PTR2UV(srl_inthash_fetch(tbl, 0)) == 7
+           ? noop : fail);
+    {
+      bool first, second;
+      (void)srl_inthash_lvalue(tbl, 42, &first);
+      (void)srl_inthash_lvalue(tbl, 42, &second);
+      printf("%sok 45 - lvalue reports a new key once\n",
+             first && !second ? noop : fail);
+    }
+    /* The encoder deletes nothing while walking, but the table allows
+     * deleting the entry returned last; check the walk still sees every
+     * entry once. */
+    {
+      UV seen = 0;
+      srl_inthash_clear(tbl);
+      for (i = 0; i < 100; ++i)
+        srl_inthash_store(tbl, 2*i + 1, INT2PTR(void *, i));
+      srl_inthash_iter_init(tbl, &iter);
+      while ( NULL != (ent = srl_inthash_iter_next(&iter)) ) {
+        seen++;
+        if (PTR2UV(ent->value) & 1)
+          srl_inthash_delete(tbl, ent->key, NULL);
+      }
+      printf("%sok 46 - deleting during a walk visits each entry once\n",
+             seen == 100 && srl_inthash_count(tbl) == 50 ? noop : fail);
+    }
+    srl_inthash_clear(tbl);
+    srl_inthash_store(tbl, 99, INT2PTR(void *, 3));
+    printf("%sok 47 - a cleared table is reusable\n",
+           srl_inthash_count(tbl) == 1 && PTR2UV(srl_inthash_fetch(tbl, 99)) == 3
+           && !srl_inthash_find(tbl, 2*7 + 1) ? noop : fail);
+    /* A reused Encoder or Decoder must not keep the memory of one large
+     * document forever: after a run of small uses the arrays are freed. */
+    {
+      UV round;
+      for (i = 0; i < 100000; ++i)
+        srl_inthash_store(tbl, 8*i, INT2PTR(void *, 1));
+      srl_inthash_clear(tbl);
+      for (round = 0; round < 8; ++round) {
+        for (i = 0; i < 10; ++i)
+          srl_inthash_store(tbl, 8*i, INT2PTR(void *, 1));
+        srl_inthash_clear(tbl);
+      }
+      printf("%sok 48 - small uses after a large one free the index\n",
+             tbl->index == NULL ? noop : fail);
+    }
+    srl_inthash_free(tbl);

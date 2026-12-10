@@ -11,7 +11,7 @@ use File::Spec;
 use HTTP::Tiny;
 use MIME::Base64 qw(encode_base64);
 
-our $VERSION = '0.013';
+our $VERSION = '0.014';
 
 sub new {
   my ($class, %args) = @_;
@@ -42,6 +42,9 @@ sub parse_uri {
   if ($uri =~ m{^oci://([^/]+)/(.+)$}) {
     return { provider => 'oci', registry => $1, ref => $2 };
   }
+  if ($uri =~ m{^file:(?://)?(.+)$}i) {
+    return { provider => 'file', path => $1 };
+  }
   if ($uri =~ m{^https?://}) {
     return { provider => 'http', url => $uri };
   }
@@ -60,6 +63,9 @@ sub resolve_url {
   }
   if ($p->{provider} eq 'huggingface') {
     return "https://huggingface.co/$p->{repo}/resolve/$p->{revision}/$p->{file}";
+  }
+  if ($p->{provider} eq 'file') {
+    return $p->{path};
   }
   if ($p->{provider} eq 'http') {
     return $p->{url};
@@ -114,8 +120,21 @@ sub cache_path {
 
 sub fetch {
   my ($self, $uri, %opts) = @_;
+  if (!ref($self)) {
+    if ($self eq __PACKAGE__) {
+      $self = $self->new();
+    } else {
+      unshift @_, $uri if defined $uri;
+      $uri  = $self;
+      $self = __PACKAGE__->new();
+    }
+  }
   my $parsed = $self->parse_uri($uri);
-  my $dest   = $opts{dest} || $self->cache_path($parsed);
+  if ($parsed->{provider} eq 'file') {
+    croak "Local file not found for URI '$uri'" unless -e $parsed->{path};
+    return $parsed->{path};
+  }
+  my $dest = $opts{dest} || $self->cache_path($parsed);
   return $dest if -f $dest && !$opts{force};
 
   my $dest_dir = dirname($dest);

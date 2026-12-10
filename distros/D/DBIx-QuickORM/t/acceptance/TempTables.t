@@ -220,6 +220,32 @@ do_for_all_dbs {
         );
     };
 
+    subtest temp_collations => sub {
+        my $t = $orm->temp_table(sub {
+            $_[0]->add_column('id', {db_type => 'integer', primary_key => 1});
+            $_[0]->add_column('name', {
+                db_type => {postgresql => 'text', any_mysql => 'varchar(20) CHARACTER SET utf8mb4', sqlite => 'text', duckdb => 'varchar'},
+                collate => {postgresql => 'C', any_mysql => 'utf8mb4_bin', sqlite => 'BINARY', duckdb => 'nocase'},
+            });
+        });
+        ok($t->handle->insert({id => 1, name => 'a'}), "A collation per dialect is picked for the database");
+        $t->drop;
+        like(
+            dies {
+                $orm->temp_table(sub { $_[0]->add_column('x', {db_type => 'integer', collate => {oracle_only => 'x'}}) })
+            },
+            qr/'collate' names unknown database/,
+            "An unknown database in it croaks"
+        );
+        like(
+            dies {
+                $orm->temp_table(sub { $_[0]->add_column('x', {db_type => 'text', collate => {mariadb => 'utf8mb4_bin'}}) })
+            },
+            qr/The column 'x' of the temporary table '\w+' has no collation for/,
+            "A hash without this database's key croaks"
+        ) unless $family eq 'MariaDB';
+    };
+
     subtest mysql_family_keys => sub {
         skip_all "MySQL and MariaDB only" unless $mysql;
         my $t = $orm->temp_table(sub { $_[0]->add_column('x', {db_type => {any_mysql => 'smallint', mysql => 'mediumint', any => 'integer'}}) });
@@ -240,7 +266,7 @@ do_for_all_dbs {
         skip_all "DuckDB only" unless $family eq 'DuckDB';
         my $dialect = DBIx::QuickORM::Dialect->for_dbh($dbh);
         my $spec    = {columns => [{name => 'id', db_type => 'integer', identity => 1}, {name => 'n', db_type => 'integer'}], pk => ['id']};
-        my $count   = sub { ($dbh->selectrow_array(q{SELECT count(*) FROM duckdb_sequences() WHERE sequence_name = 'seq_t_id_seq'}))[0] };
+        my $count   = sub { ($dbh->selectrow_array(q{SELECT count(*) FROM duckdb_sequences() WHERE sequence_name = 'seq_t_id_seq_5bd180d2'}))[0] };
 
         $dbh->do($_) for $dialect->create_table_sql('seq_t', $spec, temp => 1);
         is($count->(), 1, "An identity column on a temporary table makes its sequence");

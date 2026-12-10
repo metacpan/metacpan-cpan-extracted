@@ -358,6 +358,7 @@ do_for_all_dbs {
     CREATE TYPE "mood" AS ENUM ('happy', 'sad');
 
     CREATE TYPE "feelings_enum_1" AS ENUM ('low', 'high');
+
     CREATE TABLE "feelings" (
         "id"       integer,
 

@@ -21,7 +21,7 @@ has missing_after                  => 1800;
 has [qw(remove_after stuck_after)] => 172800;
 has tasks                          => sub { {} };
 
-our $VERSION = '13.0';
+our $VERSION = '13.02';
 
 sub add_task {
   my ($self, $name, $task) = @_;
@@ -1439,6 +1439,12 @@ Licensed under the MIT License, L<http://creativecommons.org/licenses/MIT>.
   Copyright (C) 2011-2015, Vitaly Puzrin.
 
 Licensed under the MIT License, L<http://creativecommons.org/licenses/MIT>.
+
+=head2 DSEG
+
+  Copyright (C) 2017, keshikan, with Reserved Font Name "DSEG".
+
+Licensed under the SIL OFL 1.1, L<http://scripts.sil.org/OFL>.
 
 =head1 AUTHORS
 

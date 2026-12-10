@@ -1,18 +1,23 @@
 use strict;
 use warnings;
-use blib;
-use Benchmark qw(cmpthese :hireswallclock);
+
+# Set this only when deliberately benchmarking installed modules. Otherwise
+# keep using the distribution's local build, as this script always has.
+# Example installed comparison with common wire format:
+# SEREAL_BENCH_INSTALLED=1 perl bench.pl --only='^srl$' --encoder --decoder --protocol-version=5
+use if !$ENV{SEREAL_BENCH_INSTALLED}, 'blib';
+use Benchmark       qw(cmpthese :hireswallclock);
 use Sereal::Decoder qw(decode_sereal sereal_decode_with_object);
 use Sereal::Encoder qw(encode_sereal sereal_encode_with_object);
-use Storable qw(nfreeze thaw);
-use Data::Dumper qw(Dumper);
-
+use Storable        qw(nfreeze thaw);
+use Data::Dumper    qw(Dumper);
 
 use Getopt::Long qw(GetOptions);
 require bytes;
 
 GetOptions(
     'secs|duration=f'                    => \( my $duration           = -5 ),
+    'protocol-version=i'                 => \( my $protocol_version   = undef ),
     'encoder'                            => \( my $encoder            = 0 ),
     'decoder'                            => \( my $decoder            = 0 ),
     'dump|d'                             => \( my $dump               = 0 ),
@@ -29,8 +34,7 @@ GetOptions(
     'diagram_output=s'                   => \( my $diagram_output_dir = "" ),
 ) or die "Bad option";
 
-my $fail =
-  $tiny_data + $small_data + $medium_data + $very_large_data + $large_data - 1;
+my $fail = $tiny_data + $small_data + $medium_data + $very_large_data + $large_data - 1;
 if ( $fail and $fail > 0 ) {
     die "Only one of --tiny, --small, --medium, --large, --very-large allowed!";
 }
@@ -38,25 +42,40 @@ $encoder = 1 if not $encoder and not $decoder;
 
 #our %opt = @ARGV;
 our %opt;
+$opt{protocol_version} = $protocol_version if defined $protocol_version;
+unless ($dump) {
+    printf "Perl=%s Encoder=%s Decoder=%s protocol=%s\n",
+        $^V, $Sereal::Encoder::VERSION, $Sereal::Decoder::VERSION,
+        defined($protocol_version) ? $protocol_version : 'default';
+    print "Encoder module: $INC{'Sereal/Encoder.pm'}\nDecoder module: $INC{'Sereal/Decoder.pm'}\n";
+}
 
 my $data_set_name;
 srand(0);
 my $chars = join( "", "a" .. "z", "A" .. "Z" ) x 2;
 my @str;
-push @str, substr( $chars, int( rand( int( length($chars) / 2 + 1 ) ) ), 10 )
-  for 1 .. 1000;
+push @str, substr( $chars, int( rand( int( length($chars) / 2 + 1 ) ) ), 10 ) for 1 .. 1000;
 my @rand = map rand, 1 .. 1000;
 
 our (
-    $enc, $dec,
-    $enc_snappy,        $dec_snappy,
-    $enc_zlib_fast,     $dec_zlib_fast,
-    $enc_zlib_small,    $dec_zlib_small,
-    $jsonxs, $msgpack, $dd_noindent, $dd_indent, $cbor
+    $enc,            $dec,
+    $enc_snappy,     $dec_snappy,
+    $enc_zlib_fast,  $dec_zlib_fast,
+    $enc_zlib_small, $dec_zlib_small,
+    $enc_dedupe,     $dec_dedupe,
+    $enc_adedupe,    $dec_adedupe,
+    $enc_zstd,       $dec_zstd,
+    $enc_zstd_fast,  $dec_zstd_fast,
+    $enc_sort,       $dec_sort,
+    $enc_sort_perl,  $dec_sort_perl,
+    $enc_csum,       $dec_csum,
+    $enc_csum_zstd,  $dec_csum_zstd,
+    $csum_enc_opt,   $csum_dec_opt,
+    $jsonxs,         $msgpack, $dd_noindent, $dd_indent, $cbor
 );
-my $storable_tag= "strbl";
-my $sereal_tag= "srl";
-my %meta = (
+my $storable_tag = "strbl";
+my $sereal_tag   = "srl";
+my %meta         = (
     jxs => {
         enc  => '$::jsonxs->encode($data);',
         dec  => '$::jsonxs->decode($encoded);',
@@ -71,9 +90,9 @@ my %meta = (
         dec  => 'Data::Undump::undump($encoded);',
         name => 'Data::Dump::Limited',
         use  => [
-                    'use Data::Undump qw(undump);',
-                    'use Data::Dumper::Limited qw(DumpLimited);',
-                ],
+            'use Data::Undump qw(undump);',
+            'use Data::Dumper::Limited qw(DumpLimited);',
+        ],
     },
     mp => {
         enc  => '$::msgpack->pack($data);',
@@ -88,9 +107,9 @@ my %meta = (
         enc  => '$::cbor->encode($data);',
         dec  => '$::cbor->decode($encoded);',
         name => 'CBOR::XS',
-        use => 'use CBOR::XS qw(encode_cbor decode_cbor);',
+        use  => 'use CBOR::XS qw(encode_cbor decode_cbor);',
         init => sub {
-            $cbor= CBOR::XS->new();
+            $cbor = CBOR::XS->new();
         },
     },
     dd_noind => {
@@ -123,7 +142,7 @@ my %meta = (
         dec  => '$::dec->decode($encoded);',
         name => 'Sereal OO',
         init => sub {
-            $enc = Sereal::Encoder->new( %opt ? \%opt : () );
+            $enc = Sereal::Encoder->new( %opt  ? \%opt : () );
             $dec = Sereal::Decoder->new( \%opt ? \%opt : () );
         },
     },
@@ -132,12 +151,10 @@ my %meta = (
         dec  => '$::dec_snappy->decode($encoded);',
         name => 'Sereal OO snappy',
         init => sub {
-            $enc_snappy = Sereal::Encoder->new(
-                {
-                    %opt,
-                    compress => Sereal::Encoder::SRL_SNAPPY
-                }
-            );
+            $enc_snappy = Sereal::Encoder->new( {
+                %opt,
+                compress => Sereal::Encoder::SRL_SNAPPY
+            } );
             $dec_snappy = Sereal::Decoder->new( %opt ? \%opt : () );
         },
     },
@@ -146,14 +163,12 @@ my %meta = (
         dec  => '$::dec_zlib_fast->decode($encoded);',
         name => 'Sereal OO zlib fast',
         init => sub {
-            $enc_zlib_fast = Sereal::Encoder->new(
-                {
-                    %opt,
-                    compress           => Sereal::Encoder::SRL_ZLIB,
-                    compress_level     => 1,
-                    compress_threshold => 0,
-                }
-            );
+            $enc_zlib_fast = Sereal::Encoder->new( {
+                %opt,
+                compress           => Sereal::Encoder::SRL_ZLIB,
+                compress_level     => 1,
+                compress_threshold => 0,
+            } );
             $dec_zlib_fast = Sereal::Decoder->new( %opt ? \%opt : () );
         },
     },
@@ -162,33 +177,154 @@ my %meta = (
         dec  => '$::dec_zlib_small->decode($encoded);',
         name => 'Sereal OO zib best',
         init => sub {
-            $enc_zlib_small = Sereal::Encoder->new(
-                {
-                    %opt,
-                    compress           => Sereal::Encoder::SRL_ZLIB,
-                    compress_level     => 10,
-                    compress_threshold => 0,
-                }
-            );
+            $enc_zlib_small = Sereal::Encoder->new( {
+                %opt,
+                compress           => Sereal::Encoder::SRL_ZLIB,
+                compress_level     => 10,
+                compress_threshold => 0,
+            } );
             $dec_zlib_small = Sereal::Decoder->new( %opt ? \%opt : () );
+        },
+    },
+    srl_dedupe => {
+        enc  => '$::enc_dedupe->encode($data);',
+        dec  => '$::dec_dedupe->decode($encoded);',
+        name => 'Sereal OO dedupe_strings',
+        init => sub {
+            $enc_dedupe = Sereal::Encoder->new( {
+                %opt,
+                dedupe_strings => 1,
+            } );
+            $dec_dedupe = Sereal::Decoder->new();
+        },
+    },
+    srl_adedupe => {
+        enc  => '$::enc_adedupe->encode($data);',
+        dec  => '$::dec_adedupe->decode($encoded);',
+        name => 'Sereal OO aliased_dedupe_strings',
+        init => sub {
+            $enc_adedupe = Sereal::Encoder->new( {
+                %opt,
+                aliased_dedupe_strings => 1,
+            } );
+            $dec_adedupe = Sereal::Decoder->new();
+        },
+    },
+    srl_zstd => {
+        enc  => '$::enc_zstd->encode($data);',
+        dec  => '$::dec_zstd->decode($encoded);',
+        name => 'Sereal OO zstd',
+        init => sub {
+            $enc_zstd = Sereal::Encoder->new( {
+                %opt,
+                compress           => Sereal::Encoder::SRL_ZSTD,
+                compress_threshold => 0,
+            } );
+            $dec_zstd = Sereal::Decoder->new();
+        },
+    },
+    srl_zstd_fast => {
+        enc  => '$::enc_zstd_fast->encode($data);',
+        dec  => '$::dec_zstd_fast->decode($encoded);',
+        name => 'Sereal OO zstd fast',
+        init => sub {
+            $enc_zstd_fast = Sereal::Encoder->new( {
+                %opt,
+                compress           => Sereal::Encoder::SRL_ZSTD,
+                compress_level     => 1,
+                compress_threshold => 0,
+            } );
+            $dec_zstd_fast = Sereal::Decoder->new();
+        },
+    },
+    srl_sort => {
+        enc  => '$::enc_sort->encode($data);',
+        dec  => '$::dec_sort->decode($encoded);',
+        name => 'Sereal OO sort_keys',
+        init => sub {
+            $enc_sort = Sereal::Encoder->new( {
+                %opt,
+                sort_keys => 1,
+            } );
+            $dec_sort = Sereal::Decoder->new();
+        },
+    },
+    srl_sort_perl => {
+        enc  => '$::enc_sort_perl->encode($data);',
+        dec  => '$::dec_sort_perl->decode($encoded);',
+        name => 'Sereal OO sort_keys_perl',
+        init => sub {
+            $enc_sort_perl = Sereal::Encoder->new( {
+                %opt,
+                sort_keys => 2,
+            } );
+            $dec_sort_perl = Sereal::Decoder->new();
+        },
+    },
+    srl_csum => {
+        enc  => '$::enc_csum->encode($data);',
+        dec  => '$::dec_csum->decode($encoded);',
+        name => 'Sereal OO keyed checksum',
+        init => sub {
+            $enc_csum = Sereal::Encoder->new( {
+                %opt,
+                protocol_version =>
+                    ( ( $opt{protocol_version} || 0 ) >= 6 ? $opt{protocol_version} : 6 ),
+                checksum_key => '0123456789abcdef',
+            } );
+            $dec_csum = Sereal::Decoder->new( {
+                checksum_key => '0123456789abcdef',
+            } );
+        },
+    },
+    srl_csum_func => {
+        enc  => 'encode_sereal($data, $::csum_enc_opt);',
+        dec  => 'decode_sereal($encoded, $::csum_dec_opt);',
+        name => 'Sereal functional keyed checksum',
+        init => sub {
+            $csum_enc_opt = {
+                %opt,
+                protocol_version =>
+                    ( ( $opt{protocol_version} || 0 ) >= 6 ? $opt{protocol_version} : 6 ),
+                checksum_key => '0123456789abcdef',
+            };
+            $csum_dec_opt = {
+                checksum_key => '0123456789abcdef',
+            };
+        },
+    },
+    srl_csum_zstd => {
+        enc  => '$::enc_csum_zstd->encode($data);',
+        dec  => '$::dec_csum_zstd->decode($encoded);',
+        name => 'Sereal OO keyed checksum + zstd',
+        init => sub {
+            $enc_csum_zstd = Sereal::Encoder->new( {
+                %opt,
+                protocol_version =>
+                    ( ( $opt{protocol_version} || 0 ) >= 6 ? $opt{protocol_version} : 6 ),
+                checksum_key       => '0123456789abcdef',
+                compress           => Sereal::Encoder::SRL_ZSTD,
+                compress_threshold => 0,
+            } );
+            $dec_csum_zstd = Sereal::Decoder->new( {
+                checksum_key => '0123456789abcdef',
+            } );
         },
     },
 );
 if ($only) {
-    my @pat= map { split /\s*,\s*/, $_ } @$only;
+    my @pat = map { split /\s*,\s*/, $_ } @$only;
     $only = {};
-    foreach my $key (keys %meta) {
-        $key=~/$_/ and $only->{$key}= 1
-            for @pat;
+    foreach my $key ( keys %meta ) {
+        $key =~ /$_/ and $only->{$key} = 1 for @pat;
     }
     die "Only [@pat] produced no matches!" unless keys %$only;
 }
 if ($exclude) {
-    my @pat= map { split /\s*,\s*/, $_ } @$exclude;
+    my @pat = map { split /\s*,\s*/, $_ } @$exclude;
     $exclude = {};
-    foreach my $key (keys %meta) {
-        $key=~/$_/ and $exclude->{$key}= 1
-            for @pat;
+    foreach my $key ( keys %meta ) {
+        $key =~ /$_/ and $exclude->{$key} = 1 for @pat;
     }
     die "Exclude [@pat] produced no matches!" unless keys %$exclude;
 }
@@ -200,31 +336,33 @@ our %enc_bench;
 our %dec_bench;
 foreach my $key ( sort keys %meta ) {
     my $info = $meta{$key};
-    $info->{tag}= $key;
-    next if $only    and not $only->{$key}    and $key ne $storable_tag;
-    next if $exclude and     $exclude->{$key} and $key ne $storable_tag;
-    if (my $use= $info->{use}) {
-        $use= [$use] unless ref $use;
-        $use= join ";\n", @$use, 1;
-        unless (eval $use) {
+    $info->{tag} = $key;
+    next if $sereal_only and $key !~ /^srl/    and $key ne $storable_tag;
+    next if $only        and not $only->{$key} and $key ne $storable_tag;
+    next if $exclude     and $exclude->{$key}  and $key ne $storable_tag;
+    if ( my $use = $info->{use} ) {
+        $use = [$use] unless ref $use;
+        $use = join ";\n", @$use, 1;
+        unless ( eval $use ) {
             warn "Can't load dependencies for $info->{name}, skipping\n";
             next;
         }
     }
-    $info->{enc}=~s/\$data/\$::data{$key}/g;
-    $info->{dec}=~s/\$encoded/\$::encoded{$key}/g;
-    $info->{enc}=~s/\$opt/%opt ? "\\%::opt" : ""/ge;
-    $info->{dec}=~s/\$opt/%opt ? "\\%::opt" : ""/ge;
+    $info->{enc} =~ s/\$data/\$::data{$key}/g;
+    $info->{dec} =~ s/\$encoded/\$::encoded{$key}/g;
+    $info->{enc} =~ s/\$opt/%opt ? "\\%::opt" : ""/ge;
+    $info->{dec} =~ s/\$opt/%opt ? "\\%::opt" : ""/ge;
 
-    $data{$key}    = make_data();
+    $data{$key} = make_data();
     $info->{init}->() if $info->{init};
     $encoded{$key} = eval $info->{enc}
-      or die "Failed to eval $info->{enc}: $@";
+        or die "Failed to eval $info->{enc}: $@";
     $decoded{$key} = eval '$::x = ' . $info->{dec} . '; 1'
-      or die "Failed to eval $info->{dec}: $@\n$encoded{$key}\n";
-    $info->{size}    = bytes::length( $encoded{$key} );
-    next if $only    and not $only->{$key};
-    next if $exclude and     $exclude->{$key};
+        or die "Failed to eval $info->{dec}: $@\n$encoded{$key}\n";
+    $info->{size} = bytes::length( $encoded{$key} );
+    next if $sereal_only and $key !~ /^srl/;
+    next if $only        and not $only->{$key};
+    next if $exclude     and $exclude->{$key};
     $enc_bench{$key} = '$::x_' . $key . ' = ' . $info->{enc};
     $dec_bench{$key} = '$::x_' . $key . ' = ' . $info->{dec};
 }
@@ -232,17 +370,18 @@ foreach my $key ( sort keys %meta ) {
 my $sereal = $encoded{$sereal_tag};
 print($sereal), exit if $dump;
 
-my $storable_len = bytes::length($encoded{$storable_tag});
+my $storable_len = bytes::length( $encoded{$storable_tag} );
 foreach my $info (
     sort { $a->{size} <=> $b->{size} || $a->{name} cmp $b->{name} }
-    grep { defined $_->{size} }
-    values %meta
-) {
+    grep { defined $_->{size} } values %meta
+    )
+{
     next unless $info->{size};
-    if ($info->{tag} eq $storable_tag) {
+    if ( $info->{tag} eq $storable_tag ) {
         printf "%-40s %12d bytes\n",
             $info->{name} . " ($info->{tag})", $info->{size};
-    } else {
+    }
+    else {
         printf "%-40s %12d bytes %6.2f%% of $storable_tag\n",
             $info->{name} . " ($info->{tag})", $info->{size},
             $info->{size} / $storable_len * 100;
@@ -275,29 +414,25 @@ sub make_data {
         };
     }
     elsif ($medium_data) {
-        my @obj = (
-            {
+        my @obj = ( {
                 foo => 1,
                 bar => [ 100, 101, 102 ],
                 str => "this is a \x{df} string which has to be serialized"
             },
             {
-                foo => 2,
-                bar => [ 103, 103, 106, 999 ],
-                str2 =>
-                  "this is a \x{df} aaaaaastring which has to be serialized"
+                foo  => 2,
+                bar  => [ 103, 103, 106, 999 ],
+                str2 => "this is a \x{df} aaaaaastring which has to be serialized"
             },
             {
                 foozle => 3,
                 bar    => [100],
-                str3 =>
-                  "this is a \x{df} string which haaaaadsadas to be serialized"
+                str3   => "this is a \x{df} string which haaaaadsadas to be serialized"
             },
             {
                 foozle => 3,
                 bar    => [],
-                st4r =>
-                  "this is a \x{df} string which has to be sdassdaerialized"
+                st4r   => "this is a \x{df} string which has to be sdassdaerialized"
             },
             {
                 foo  => 1,
@@ -307,20 +442,17 @@ sub make_data {
             {
                 foo => 2,
                 bar => [ 103, 103, 106, 999 ],
-                str =>
-                  "this is a \x{df} aaaaaastring which has to be serialized"
+                str => "this is a \x{df} aaaaaastring which has to be serialized"
             },
             {
                 foozle => 3,
                 bar    => [100],
-                str =>
-                  "this is a \x{df} string which haaaaadsadas to be serialized"
+                str    => "this is a \x{df} string which haaaaadsadas to be serialized"
             },
             {
                 foozle => 3,
                 bar    => [],
-                str2 =>
-                  "this is a \x{df} string which has to be sdassdaerialized"
+                str2   => "this is a \x{df} string which has to be sdassdaerialized"
             },
             {
                 foo2 => -99999,
@@ -330,24 +462,21 @@ sub make_data {
             {
                 foo2 => 213,
                 bar  => [ 103, 103, 106, 999 ],
-                str =>
-                  "this is a \x{df} aaaaaastring which has to be serialized"
+                str  => "this is a \x{df} aaaaaastring which has to be serialized"
             },
             {
                 foozle2 => undef,
                 bar     => [100],
-                str =>
-                  "this is a \x{df} string which haaaaadsadas to be serialized"
+                str     => "this is a \x{df} string which haaaaadsadas to be serialized"
             },
             {
                 foozle2 => undef,
                 bar     => [ 1 .. 20 ],
-                str =>
-                  "this is a \x{df} string which has to be sdassdaerialized"
+                str     => "this is a \x{df} string which has to be sdassdaerialized"
             },
         );
         my @classes = qw(Baz Baz Baz3 Baz2 Baz Baz Baz3 Baz2 Baz Baz Baz3 Baz2);
-        if ( $nobless ) {
+        if ($nobless) {
             $data_set_name = "array of small hashes with relations";
         }
         else {
@@ -369,13 +498,13 @@ sub make_data {
         return [
             \@refs, \@refs,
             [ map { [ reverse 1 .. 100 ] } ( 0 .. 1000 ) ],
-            [ map { +{ foo => "bar", baz => "buz" } } 1 .. 2000 ]
-        ];
+            [ map { +{ foo => "bar", baz => "buz" } } 1 .. 2000 ] ];
     }
-    else {    # "large data"
+    else {                        # "large data"
         $data_set_name = "large data structure";
         return [
-            [ map { my $y= "$_"; $_ } 1 .. 10000 ], {@str}, {@str}, [ map { my $y= "$_"; $_ } 1 .. 10000 ],
+            [ map { my $y = "$_"; $_ } 1 .. 10000 ], {@str}, {@str},
+            [ map { my $y = "$_"; $_ } 1 .. 10000 ],
             {@str}, [@rand], {@str}, {@str},
         ];
     }
@@ -393,7 +522,7 @@ if ($diagrams) {
     foreach my $dia (
         [ "Encoder performance [1/s]", $enc_data ],
         [ "Decoder performance [1/s]", $dec_data ],
-      )
+        )
     {
         my ( $title, $d ) = @$dia;
         next if not $d;
@@ -408,8 +537,7 @@ if ($diagrams) {
                     $x =~ s/\[1\/s\]/per second/;
                     $data_set_name . " - " . $x;
                 },
-            }
-        );
+            } );
     }
 
     my %names = (
@@ -427,7 +555,7 @@ if ($diagrams) {
         "size",
         [
             sort { $b->[1] <=> $a->[1] }
-            map { $_->{size} ? [ $_->{name}, $_->{size} ] : () } values %meta
+            map  { $_->{size} ? [ $_->{name}, $_->{size} ] : () } values %meta
         ],
         {
             title    => "Encoded output sizes [bytes]",
@@ -440,8 +568,10 @@ if ($diagrams) {
 
 sub make_bar_chart {
     my ( $name, $data, $opts ) = @_;
-    my $h = TH1D->new( $name, ( $opts->{title} || $name ),
-        scalar(@$data), -0.5, scalar(@$data) - 0.5 );
+    my $h = TH1D->new(
+        $name, ( $opts->{title} || $name ),
+        scalar(@$data), -0.5, scalar(@$data) - 0.5
+    );
     $h->keep;
     $h->SetFillColor( $opts->{color} || kBlue() );
     $h->SetBarOffset(0.12);
@@ -467,7 +597,7 @@ sub make_bar_chart {
         require File::Path;
         File::Path::mkpath($diagram_output_dir);
         my $file = $opts->{filename}
-          || do { my $f = $opts->{title}; $f =~ s/[^a-zA-Z0-9_\ ]/_/g; $f };
+            || do { my $f = $opts->{title}; $f =~ s/[^a-zA-Z0-9_\ ]/_/g; $f };
         $c->SaveAs("$diagram_output_dir/$file.png");
     }
 }

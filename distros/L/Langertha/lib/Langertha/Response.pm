@@ -1,6 +1,6 @@
 package Langertha::Response;
 # ABSTRACT: LLM response with metadata
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Langertha::Moment;
 use Langertha::ServerToolCall;
@@ -340,7 +340,7 @@ Langertha::Response - LLM response with metadata
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -586,7 +586,7 @@ emit a plain number either way.
 =back
 
 One smaller change: C<created> is now true in boolean context even when the
-stamp is the epoch zero, where the old C<Int> C<0> was false. L</has_created>
+stamp is the epoch zero, where the old C<Int> C<0> was false. C<has_created>
 is the predicate for "did the provider report a stamp", and it is unaffected.
 
 =head2 cached_tokens
@@ -643,7 +643,7 @@ B<provider> ran itself during this request (a C<web_search_call>, an
 C<mcp_call>, ...), in wire order, when there were any. They are deliberately
 B<not> on L</tool_calls>, which lists only calls the client must execute, so
 C<chat_with_tools_f> and C<chat_f> callers never try to run a web search
-themselves (ADR 0003 Update k206, ADR 0030). Each record carries the item
+themselves (ADR 0003, ADR 0030). Each record carries the item
 verbatim in C<data>. Set by the Responses wire
 (L<Langertha::Engine::OpenAIResponses>); C<undef> elsewhere. Survives
 L</clone_with>. Not part of L</to_hash> / C<TO_JSON> (the bounded shape, like

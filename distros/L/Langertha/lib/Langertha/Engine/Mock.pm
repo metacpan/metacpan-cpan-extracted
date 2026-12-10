@@ -1,6 +1,6 @@
 package Langertha::Engine::Mock;
 # ABSTRACT: Langertha::Engine::Virtual under the engine name Mock
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 
 extends 'Langertha::Engine::Virtual';
@@ -23,7 +23,7 @@ Langertha::Engine::Mock - Langertha::Engine::Virtual under the engine name Mock
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

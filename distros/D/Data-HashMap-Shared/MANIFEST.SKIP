@@ -25,3 +25,4 @@
 (^|/)\.claude($|/)
 ^Data-HashMap-Shared-[0-9][0-9.]*/
 ^Data-HashMap-Shared-[0-9][0-9.]*\.tar\.gz$
+^xt/interop/

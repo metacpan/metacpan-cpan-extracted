@@ -2257,14 +2257,22 @@ Readonly my %DELTA => (
 	record    => 36,
 	big_file  => 128 * 1024 * 1024,
 	huge_file => 100 * 1024 * 1024 * 1024,
+	piece     => 65_536,
 );
 
 # random_bytes($length): incompressible, reproducible content.
+# Built a piece at a time: one map over the whole length makes a list of
+# $length scalars, about 600 MB for the 8 MiB chunk, which got the install
+# OOM-killed on small machines.  The bytes are the same either way.
 sub random_bytes {
 	my ($length) = @_;
 
 	srand($length);
-	return pack 'C*', map { int rand 256 } 1 .. $length;
+	my $bytes = '';
+	while ((my $left = $length - length $bytes) > 0) {
+		$bytes .= pack 'C*', map { int rand 256 } 1 .. ($left < $DELTA{piece} ? $left : $DELTA{piece});
+	}
+	return $bytes;
 }
 
 # full_handle(): a handle whose every write fails, as on a full disk.
@@ -2447,6 +2455,8 @@ subtest 'Delta::diff and apply' => sub {
 		print {$writer} 'abc';
 		close $writer;
 		my $pipe = '/dev/fd/' . fileno($reader);
+		# FreeBSD without fdescfs mounted has a /dev/fd holding only 0, 1 and 2.
+		skip_states("no $pipe", 1, 'Delta::apply/io.seek') unless -e $pipe;
 		open my $copy_in, '<', \$delta or die "in-memory handle: $!";
 		like(error_of(sub { App::FileSync::Delta::apply($pipe, $copy_in, \*STDOUT) }), qr/\ACannot seek in \Q$pipe\E: \S/, 'io.seek');
 		covered('Delta::apply/io.seek');

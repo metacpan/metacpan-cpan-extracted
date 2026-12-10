@@ -1,6 +1,6 @@
 package Langertha::Engine::TSystems;
 # ABSTRACT: T-Systems AI Foundation Services (LLM Hub)
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Carp qw( croak );
 
@@ -89,7 +89,7 @@ Langertha::Engine::TSystems - T-Systems AI Foundation Services (LLM Hub)
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 

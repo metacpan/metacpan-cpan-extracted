@@ -1,6 +1,6 @@
 package Langertha::Engine::AKI;
 # ABSTRACT: AKI.IO native API
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Carp qw( croak carp );
 use JSON::MaybeXS;
@@ -48,14 +48,15 @@ has '+url' => (
   default => sub { 'https://aki.io' },
 );
 
-# AKI's native /api/endpoints listing carries `minimax_m3` (endpoint_details
-# reports "MiniMax M3 428B", category chat) — AKI.IO's current-generation
-# MiniMax and the chosen default now that llama3_8b_chat is marked end-of-life
-# 2026-09-30. Verified live against the native endpoint listing on 2026-09-10.
-# MiniMax is a per-account gated endpoint: a key without the entitlement is
-# answered with "Client not authorized for endpoint minimax_m3!" (not a silent
-# fallback), so check $response->model / the error when it matters. -- karr k132
-sub default_model { 'minimax_m3' }
+# gpt_oss_chat (the GPT-OSS chat endpoint) is the native default. AKI's public endpoint
+# listing (aki.io/api/endpoints, read 2026-11-26) no longer carries any
+# minimax* endpoint, so the former default minimax_m3 (karr k132) is gone; it
+# was also a per-account gated endpoint. gpt_oss_chat is in line with the
+# gpt-oss-120b defaults of AKIOpenAI and AKIAnthropic, and is the endpoint the live tests
+# t/80 and t/81 already prefer. The native face errors loudly on an unknown or
+# gated endpoint ("Client not authorized for endpoint ...!") rather than
+# substituting, so check $response->model / the error when it matters. -- karr k396
+sub default_model { 'gpt_oss_chat' }
 
 
 sub hermes_extract_content {
@@ -281,7 +282,7 @@ Langertha::Engine::AKI - AKI.IO native API
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -289,7 +290,7 @@ version 0.505
 
     my $aki = Langertha::Engine::AKI->new(
         api_key => $ENV{AKI_API_KEY},
-        model   => 'llama3_8b_chat',
+        model   => 'gpt_oss_chat',
     );
 
     print $aki->simple_chat('Hello from Perl!');
@@ -339,11 +340,12 @@ environment variable. Sent as a C<key> field in the JSON request body
 
 =head2 default_model
 
-Returns C<minimax_m3>, AKI.IO's current-generation MiniMax M3 (428B) on the
-native endpoint. This replaces C<llama3_8b_chat>, which AKI.IO marks
-end-of-life 2026-09-30. MiniMax is a B<per-account gated> endpoint: a key
-without the entitlement is answered with C<"Client not authorized for endpoint
-minimax_m3!"> rather than a silent model substitution, so check
+Returns C<gpt_oss_chat>, AKI.IO's GPT-OSS chat endpoint, in line with the
+C<gpt-oss-120b> defaults of L<Langertha::Engine::AKIOpenAI> and
+L<Langertha::Engine::AKIAnthropic>. It replaces C<minimax_m3>, which
+AKI.IO's public endpoint listing no longer carries. The native API answers an
+unknown or per-account gated endpoint with an error (C<"Client not authorized
+for endpoint ...!">) rather than a silent model substitution; check
 C<< $response->model >> if it matters which model replied.
 
 =head2 top_k

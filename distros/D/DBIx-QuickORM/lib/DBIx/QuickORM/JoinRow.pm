@@ -2,7 +2,7 @@ package DBIx::QuickORM::JoinRow;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 use Carp qw/croak/;
 
@@ -33,7 +33,7 @@ documentation uses.
 
 =for highlighter language=perl
 
-    my $jrow = $orm->handle('posts')->join('users')->first;
+    my $jrow = $orm->handle('posts')->join('users')->one;
 
     my $post  = $jrow->row('posts');
     my $name  = $jrow->row('users')->field('name');

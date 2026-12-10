@@ -10,9 +10,10 @@ use File::Find qw(find);
 use File::Spec;
 use Getopt::Long qw(GetOptions);
 use JSON::MaybeXS;
+use POSIX ();
 use Pod::Usage;
 use Readonly;
-use Time::HiRes qw(time);
+use Time::HiRes qw(time sleep);
 
 use App::Test::Generator::Mutator;
 
@@ -48,8 +49,9 @@ pass/fail result.  Two common cases:
 The C<ConditionalInversion> and C<BooleanNegation> operators will negate
 any C<if> condition, including the guard that terminates a recursive
 function.  A mutant that removes the base case causes infinite recursion
-and the per-mutant C<prove> run hangs indefinitely (there is currently
-no per-mutant timeout).  Protect the base-case condition:
+and the per-mutant C<prove> run hangs until L</--timeout> stops it.
+Each such mutant costs a full timeout period, so protect the base-case
+condition:
 
     sub factorial {
         my ($n) = @_;
@@ -266,7 +268,16 @@ The default is C<full>.
 
 =head2 --timeout <seconds>
 
-(Reserved for future use.)
+The longest a single mutant's C<prove> run may take.  A run that takes
+longer is stopped (its whole process group, so the test scripts C<prove>
+started go too), the original file is restored, and the mutant counts as
+killed: a hang is a change in behaviour the tests detected.  The summary
+prints C<Timed out: N> and each such entry in the JSON C<killed> list
+has C<timed_out: 1>.
+
+Without this option the limit is ten times the duration of the baseline
+test run, and never less than 60 seconds.  C<--timeout 0> turns the limit
+off.
 
 =head2 --verbose
 
@@ -332,94 +343,102 @@ Calculate and report mutation statistics.
 
 The mutation testing process follows this execution flow:
 
-    ┌───────────────────────────────┐
-    │ Start                         │
-    └───────────────┬───────────────┘
-                    │
-                    ▼
-    ┌───────────────────────────────┐
-    │ Collect Target Files          │
-    │  --file OR scan --lib/*.pm    │
-    └───────────────┬───────────────┘
-                    │
-                    ▼
-    ┌───────────────────────────────┐
-    │ Run Baseline Tests            │
-    │ prove -l t                    │
-    └───────────────┬───────────────┘
-                    │
-         Baseline OK? ── No ──► Exit (code 2)
-                    │
-                   Yes
-                    │
-                    ▼
-    ┌───────────────────────────────┐
-    │ For Each File                │
-    └───────────────┬───────────────┘
-                    │
-                    ▼
-    ┌───────────────────────────────┐
-    │ Generate Mutants             │
-    │ (conditional flips, etc.)    │
-    └───────────────┬───────────────┘
-                    │
-                    ▼
-        ┌───────────────────────────────┐
-        │ For Each Mutant              │
-        └───────────────┬───────────────┘
-                        │
-                        ▼
-        ┌───────────────────────────────┐
-        │ Prepare Workspace            │
-        │ (isolated temp directory)    │
-        └───────────────┬───────────────┘
-                        │
-                        ▼
-        ┌───────────────────────────────┐
-        │ Apply Mutant                 │
-        └───────────────┬───────────────┘
-                        │
-                        ▼
-        ┌───────────────────────────────┐
-        │ Syntax Check                 │
-        │ perl -Ilib -c mutated_file.pm│
-        └───────────────┬───────────────┘
-                        │
-              Compiles? ── No ──► Skip Mutant (Skipped (compile))
-                        │
-                       Yes
-                        │
-                        ▼
-        ┌───────────────────────────────┐
-        │ Run Test Suite               │
-        │ prove t                      │
-        └───────────────┬───────────────┘
-                        │
-          Tests Fail? ── Yes ──► Killed++
-                        │
-                       No
-                        │
-                        ▼
-                   Survived++
-                        │
-                        ▼
-        ┌───────────────────────────────┐
-        │ Repeat for Next Mutant       │
-        └───────────────┬───────────────┘
-                        │
-                        ▼
-    ┌───────────────────────────────┐
-    │ Calculate Mutation Score      │
-    │ (killed / total) * 100        │
-    └───────────────┬───────────────┘
-                    │
-                    ▼
-    ┌───────────────────────────────┐
-    │ Print Report / Write JSON     │
-    └───────────────┬───────────────┘
-                    │
-                    ▼
-                 Finish
+    ┌─────────────────────────────────┐
+    │ Start                           │
+    └────────────────┬────────────────┘
+                     │
+                     ▼
+    ┌─────────────────────────────────┐
+    │ Collect Target Files            │
+    │  --file OR scan --lib/*.pm      │
+    └────────────────┬────────────────┘
+                     │
+                     ▼
+    ┌─────────────────────────────────┐
+    │ Run Baseline Tests              │
+    │ prove -Mblib -l -r --tests      │
+    │ time it: default --timeout      │
+    │ = max(60s, 10 x baseline)       │
+    └────────────────┬────────────────┘
+                     │
+        Baseline OK? ── No ──► Exit (code 2)
+                     │
+                    Yes
+                     │
+                     ▼
+    ┌─────────────────────────────────┐
+    │ For Each File                   │
+    └────────────────┬────────────────┘
+                     │
+                     ▼
+    ┌─────────────────────────────────┐
+    │ Generate Mutants                │
+    │ (conditional flips, etc.)       │
+    └────────────────┬────────────────┘
+                     │
+                     ▼
+        ┌─────────────────────────────────┐
+        │ For Each Mutant                 │
+        └────────────────┬────────────────┘
+                         │
+                         ▼
+        ┌─────────────────────────────────┐
+        │ Prepare Workspace               │
+        │ (isolated temp directory)       │
+        └────────────────┬────────────────┘
+                         │
+                         ▼
+        ┌─────────────────────────────────┐
+        │ Apply Mutant to workspace       │
+        └────────────────┬────────────────┘
+                         │
+                         ▼
+        ┌─────────────────────────────────┐
+        │ Syntax Check                    │
+        │ perl -I <workspace>/lib -c      │
+        └────────────────┬────────────────┘
+                         │
+               Compiles? ── No ──► Skip Mutant (Skipped (compile))
+                         │
+                        Yes
+                         │
+                         ▼
+        ┌─────────────────────────────────┐
+        │ Copy mutant over the project    │
+        │ file, prove -l -r --tests,      │
+        │ then restore the original       │
+        └────────────────┬────────────────┘
+                         │
+         Over --timeout? ── Yes ──► stop its process group,
+                                    Killed++, Timed out++
+                         │
+                        No
+                         │
+             Tests Fail? ── Yes ──► Killed++
+                         │
+                        No
+                         │
+                         ▼
+                    Survived++
+                         │
+                         ▼
+        ┌─────────────────────────────────┐
+        │ Repeat for Next Mutant          │
+        └────────────────┬────────────────┘
+                         │
+                         ▼
+    ┌─────────────────────────────────┐
+    │ Calculate Mutation Score        │
+    │ (killed / total) * 100          │
+    └────────────────┬────────────────┘
+                     │
+                     ▼
+    ┌─────────────────────────────────┐
+    │ Print Report / Write JSON       │
+    └────────────────┬────────────────┘
+                     │
+                     ▼
+                  Finish
 
 =cut
 
@@ -453,6 +472,14 @@ Readonly my $STATUS_KILLED   => 'Killed';
 # --------------------------------------------------
 Readonly my $MUTATION_LEVEL_FULL => 'full';
 Readonly my $MUTATION_LEVEL_FAST => 'fast';
+
+Readonly my $TIMEOUT_MIN_SECONDS         => 60;
+Readonly my $TIMEOUT_BASELINE_MULTIPLIER => 10;
+Readonly my $TIMEOUT_KILL_GRACE_SECONDS  => 5;
+Readonly my $TIMEOUT_POLL_SECONDS        => 0.1;
+Readonly my $RUN_PASSED   => 'passed';
+Readonly my $RUN_FAILED   => 'failed';
+Readonly my $RUN_TIMED_OUT => 'timed_out';
 
 my @excludes;
 
@@ -501,7 +528,8 @@ pod2usage(-exitval => 0, -verbose => 2) if $opt{man};
 # Warn when reserved-for-future-use options are supplied so the
 # caller knows they have no effect yet rather than silently ignoring
 warn "--fail-fast is reserved for future use and has no effect" if $opt{fail_fast};
-warn "--timeout is reserved for future use and has no effect" if $opt{timeout};
+pod2usage(-exitval => 3, -message => '--timeout must not be negative')
+	if defined($opt{timeout}) && $opt{timeout} < 0;
 
 # -------------------------
 # Collect Files
@@ -562,10 +590,17 @@ print "Running baseline tests...\n" if $opt{verbose};
 #
 # Use list form of system() to avoid shell interpolation of $opt{tests},
 # which could be a security risk if the path contains special characters
+my $baseline_start = time();
 if(system('prove', '-Mblib', '-l', '-r', $opt{tests}) != 0) {
 	print STDERR "Baseline tests failed.\n";
 	exit 2;
 }
+my $timeout = $opt{timeout};
+if(!defined($timeout)) {
+	$timeout = int((time() - $baseline_start) * $TIMEOUT_BASELINE_MULTIPLIER) + 1;
+	$timeout = $TIMEOUT_MIN_SECONDS if $timeout < $TIMEOUT_MIN_SECONDS;
+}
+print 'Per-mutant timeout: ', ($timeout ? "${timeout}s" : 'none'), "\n" if $opt{verbose};
 
 # Pass absolute target file paths to the LCSAJ runtime debugger
 # via environment variable so it knows which files to instrument
@@ -583,6 +618,7 @@ if(@files) {
 
 my $total   = 0;
 my $killed  = 0;
+my $timed_out = 0;
 my @survivors;
 my @killed_mutants;
 my %skipped_by_file;	# lines excluded by MUTANT_SKIP annotations, keyed by filename
@@ -659,12 +695,16 @@ for my $file (@files) {
 		local $ENV{PERL5OPT} = '';
 
 		# -l adds the project's lib/ to @INC for tests that don't use 'use lib'.
-		my $survived = (system('prove', '-l', '-r', $opt{tests}) == 0);
+		my $result = run_with_timeout($timeout, 'prove', '-l', '-r', $opt{tests});
 
 		# Always restore the original, even if prove crashes.
 		{ open(my $fh, '>', $file) or croak "Cannot restore $file: $!"; print $fh $orig_content; }
 
-		if($survived) {
+		if($result eq $RUN_TIMED_OUT) {
+			print STDERR 'Mutant ', $mutant->id, " ($file line ", $mutant->line, ") timed out after ${timeout}s\n";
+		}
+
+		if($result eq $RUN_PASSED) {
 			# Representative survived — mark the entire group as survived
 			for my $m (@{$group}) {
 				my $difficulty = mutation_difficulty($m);
@@ -691,10 +731,12 @@ for my $file (@files) {
 					file        => $file,
 					description => $m->description(),
 					status      => $STATUS_KILLED,
+					($result eq $RUN_TIMED_OUT ? (timed_out => 1) : ()),
 				};
 
 				$total++;
 				$killed++;
+				$timed_out++ if $result eq $RUN_TIMED_OUT;
 			}
 		}
 
@@ -715,6 +757,7 @@ unless($opt{quiet}) {
 		"Total: $total\n",
 		"Killed: $killed\n",
 		'Survived: ', scalar(@survivors), "\n",
+		"Timed out: $timed_out\n",
 		'Skipped (compile): ', $compile_skipped, "\n";
 }
 
@@ -812,6 +855,52 @@ exit 0;
 #             differences do not create spurious groups.
 #             Used only when --mutation_level=fast.
 # --------------------------------------------------
+# Runs @cmd and returns $RUN_PASSED, $RUN_FAILED or $RUN_TIMED_OUT.
+# The child leads its own process group so a hung test script that prove
+# started is killed along with prove.  Win32 has no process groups;
+# there a negative signal kills the process tree instead.
+sub run_with_timeout {
+	my ($limit, @cmd) = @_;
+
+	return system(@cmd) == 0 ? $RUN_PASSED : $RUN_FAILED unless $limit;
+
+	my $pid;
+	if($^O eq 'MSWin32') {
+		$pid = system(1, @cmd);
+		croak "Cannot run $cmd[0]: $!" if $pid <= 0;
+	} else {
+		$pid = fork() // croak "Cannot fork: $!";
+		if($pid == 0) {
+			setpgrp(0, 0);
+			{ no warnings 'exec'; exec { $cmd[0] } @cmd; }
+			POSIX::_exit(127);
+		}
+	}
+
+	my $deadline = time() + $limit;
+	while(time() < $deadline) {
+		my $reaped = waitpid($pid, POSIX::WNOHANG());
+		return $? == 0 ? $RUN_PASSED : $RUN_FAILED if $reaped == $pid;
+		return $RUN_FAILED if $reaped < 0;
+		sleep($TIMEOUT_POLL_SECONDS);
+	}
+
+	if($^O eq 'MSWin32') {
+		kill(-9, $pid);
+	} else {
+		kill('TERM', -$pid);
+		my $grace = time() + $TIMEOUT_KILL_GRACE_SECONDS;
+		while(time() < $grace) {
+			last if waitpid($pid, POSIX::WNOHANG()) == $pid;
+			sleep($TIMEOUT_POLL_SECONDS);
+		}
+		kill('KILL', -$pid);
+	}
+	waitpid($pid, 0);
+
+	return $RUN_TIMED_OUT;
+}
+
 sub group_mutants {
 	my ($file, $mutants) = @_;
 

@@ -1,6 +1,6 @@
 package Langertha;
 # ABSTRACT: The clan of fierce vikings with axes and shields to AId your rAId
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use utf8;
 use strict;
 use warnings;
@@ -8,7 +8,7 @@ use warnings;
 use Carp ();
 use Import::Into;
 use Module::Pluggable::Object ();
-use Module::Runtime qw( require_module use_module );
+use Module::Runtime qw( is_module_name module_notional_filename require_module use_module );
 
 my %_sugar_plugins;  # per-class plugin accumulator
 
@@ -50,17 +50,15 @@ sub import {
   }
 }
 
-sub _module_path {
-  my ($module) = @_;
-  my $path = $module;
-  $path =~ s{::}{/}g;
-  return $path . '.pm';
-}
-
+# Second caller: Langertha::Role::PluginHost::_load_plugin_candidate (k436),
+# which tells a missing plugin from a broken one the same way.
 sub _is_missing_module_error {
   my ($err, $module) = @_;
   return 0 unless defined $err && length $err;
-  my $pm_path = _module_path($module);
+  # require_module refused a name that is not a module name before looking for
+  # a file; module_notional_filename would die on it here instead.
+  return 0 unless is_module_name($module);
+  my $pm_path = module_notional_filename($module);
   return index($err, "Can't locate $pm_path in \@INC") >= 0 ? 1 : 0;
 }
 
@@ -156,7 +154,7 @@ Langertha - The clan of fierce vikings with axes and shields to AId your rAId
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -260,8 +258,8 @@ Langertha can set up your package as a Raider subclass or Plugin role:
     use Langertha qw( Plugin );
 
     around plugin_before_tool_call => async sub {
-        my ($orig, $self, $name, $input) = @_;
-        my @result = await $self->$orig($name, $input);
+        my ($orig, $self, $name, $input, @rest) = @_;
+        my @result = await $self->$orig($name, $input, @rest);
         return unless @result;
         return if $name eq 'dangerous_tool';
         return @result;
@@ -505,6 +503,11 @@ langertha-raider distribution)
 =item * L<Langertha::Role::Langfuse> - Engine-level Langfuse observability,
 composed by L<Langertha::Role::Chat>
 
+=item * L<Langertha::Role::TracePlugin> - Internal plumbing shared by
+L<Langertha::Plugin::Langfuse> and L<Langertha::Plugin::OTel> (JSON-safe
+snapshots without image bytes, non-blocking flushes); not public API, not for
+use outside those plugins
+
 =item * L<Langertha::Role::OpenAPI> - OpenAPI spec support
 
 =back
@@ -530,6 +533,8 @@ These classes wrap an engine with optional overrides and plugin lifecycle hooks:
 =item * L<Langertha::Plugin> - Base class for all plugins
 
 =item * L<Langertha::Plugin::Langfuse> - Langfuse observability (traces, generations, spans)
+
+=item * L<Langertha::Plugin::OTel> - OpenTelemetry traces (OTLP/HTTP JSON, GenAI semantic conventions); payloads built by L<Langertha::Trace::OTLP>
 
 =back
 

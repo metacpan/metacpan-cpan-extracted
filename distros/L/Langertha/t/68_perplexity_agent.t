@@ -42,7 +42,9 @@ subtest 'endpoint, auth, and Bearer header' => sub {
         'Bearer auth unchanged from Sonar' );
 };
 
-subtest 'model -> preset selection' => sub {
+subtest 'model -> preset selection, sent as `effort` (k394)' => sub {
+    # Perplexity renamed the request field from `preset` to `effort` (changelog
+    # October 2026); `preset` is a deprecated alias Langertha no longer sends.
     my %expect = (
         'sonar'               => 'fast',
         'sonar-pro'           => 'low',
@@ -51,21 +53,23 @@ subtest 'model -> preset selection' => sub {
     );
     for my $model ( sort keys %expect ) {
         my $body = body_of( ppx( model => $model )->chat_request( [ { role => 'user', content => 'Hi' } ] ) );
-        is( $body->{preset}, $expect{$model}, "$model -> preset $expect{$model}" );
+        is( $body->{effort}, $expect{$model}, "$model -> effort $expect{$model}" );
+        ok( !exists $body->{preset}, "$model: no deprecated preset key" );
         ok( !exists $body->{model}, "$model: no model key when a preset is used" );
         ok( !exists $body->{models}, "$model: no models[] key either" );
     }
 
     # Default model is sonar -> fast.
     my $default = body_of( ppx()->chat_request( [ { role => 'user', content => 'Hi' } ] ) );
-    is( $default->{preset}, 'fast', 'default model sonar -> preset fast' );
+    is( $default->{effort}, 'fast', 'default model sonar -> effort fast' );
 
     # An unknown id is passed through as `model` so a caller can target an
     # explicit Agent model/preset by name.
     my $unknown = body_of( ppx( model => 'perplexity/some-future-model' )
         ->chat_request( [ { role => 'user', content => 'Hi' } ] ) );
     is( $unknown->{model}, 'perplexity/some-future-model', 'unknown id passes through as model' );
-    ok( !exists $unknown->{preset}, 'no preset for an unknown id' );
+    ok( !exists $unknown->{effort}, 'no effort for an unknown id' );
+    ok( !exists $unknown->{preset}, 'no preset for an unknown id either' );
 };
 
 subtest 'input items are typed, system lifted to instructions' => sub {

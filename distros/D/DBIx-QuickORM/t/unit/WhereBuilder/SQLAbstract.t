@@ -16,4 +16,8 @@ is([$B->build_where({id => raw(5)}, undef, $D)],                  ['( "id" = ? )
 is([$B->build_where({id => sql('> ?', 2)}, undef, $D)],           ['( "id" > ? )',                    [[undef, 2]]],               "An sql() marker under a field is literal SQL");
 is([$B->build_where({}, undef, $D)],                              ['',                                []],                         "An empty hash is no condition");
 
+# Test origin: AI
+is([$B->build_where({id => [1, 2]}, undef, $D)], ['( "id" IN ( ?, ? ) )', [[id => 1], [id => 2]]], "An arrayref of values is IN by default");
+is([$B->build_where({id => [1, 2]}, undef, $D, arrays_as => 'or')], ['( ( "id" = ? OR "id" = ? ) )', [[id => 1], [id => 2]]], "and an OR chain with arrays_as 'or'");
+
 done_testing;

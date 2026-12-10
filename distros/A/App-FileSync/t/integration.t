@@ -613,9 +613,12 @@ subtest 'optional JSON backend combinations via Test::Without::Module' => sub {
 	Test::Without::Module->unimport('Win32API::File');
 
 	# Combinations of optional JSON::MaybeXS speedups (Cpanel::JSON::XS, JSON::XS).
+	# JSON::MaybeXS installs only Cpanel::JSON::XS, so without it the choice
+	# is JSON::XS where that happens to be installed, else JSON::PP.
+	my $has_json_xs = eval { require JSON::XS; 1 } ? 1 : 0;
 	my @combos = (
 		{ label => 'default (all available)', hide => [] },
-		{ label => 'without Cpanel::JSON::XS', hide => [ 'Cpanel::JSON::XS' ], expect => 'JSON::XS' },
+		{ label => 'without Cpanel::JSON::XS', hide => [ 'Cpanel::JSON::XS' ], expect => $has_json_xs ? 'JSON::XS' : 'JSON::PP' },
 		{ label => 'without JSON::XS',         hide => [ 'JSON::XS' ] },
 		{ label => 'without Cpanel::JSON::XS and JSON::XS (JSON::PP)', hide => [ 'Cpanel::JSON::XS', 'JSON::XS' ], expect => 'JSON::PP' },
 	);

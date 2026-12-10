@@ -37,7 +37,7 @@ no_index:
 provides:
   Aion::Annotation:
     file: lib/Aion/Annotation.pm
-    version: v0.2.0
+    version: v0.2.1
   Aion::Annotation::Reader:
     file: lib/Aion/Annotation/Reader.pm
   Aion::Annotation::ScannedEvent:
@@ -60,7 +60,7 @@ resources:
   bugtracker: https://github.com/darviarush/perl-aion-annotation/issues
   homepage: https://github.com/darviarush/perl-aion-annotation
   repository: https://github.com/darviarush/perl-aion-annotation.git
-version: 0.2.0
+version: 0.2.1
 x_authority: cpan:DART
 x_contributors:
   - 'Yaroslav O. Kosmina <dart@cpan.org>'

@@ -1,0 +1,163 @@
+[
+   {
+      "commentary" : "This branch makes the MySQL family drivers use the DBD you ask for. Before, asking for DBD MariaDB could pass every check with only DBD mysql installed, and then fail to connect. It also documents environment variables the code already read.",
+      "target" : {}
+   },
+   {
+      "commentary" : "This is the heart of it. When a caller names a DBD, that one is the only one tried. Without a name the order stays as it was, MariaDB first, and only the two known DBDs ever count.",
+      "highlight" : [
+         [
+            184,
+            202
+         ]
+      ],
+      "target" : {
+         "block" : "dbd_driver",
+         "path" : "lib/DBIx/QuickDB/Driver/MySQL.pm",
+         "view" : "diff"
+      }
+   },
+   {
+      "commentary" : "This new helper turns a missing DBD into a reason a person can read, and every driver viability check now uses it. Notice the middle case. A name it does not know is now refused, where it used to slip through and connect with DBD mysql.",
+      "highlight" : [
+         [
+            204,
+            214
+         ]
+      ],
+      "target" : {
+         "block" : "_dbd_driver_error",
+         "path" : "lib/DBIx/QuickDB/Driver/MySQL.pm",
+         "view" : "diff"
+      }
+   },
+   {
+      "commentary" : "The generic MySQL driver picks a real server driver for you. It now passes the requested DBD along when it chooses, and when nothing fits, it says which DBD was the problem. The version lookup further down does the same.",
+      "highlight" : [
+         [
+            131,
+            132
+         ]
+      ],
+      "target" : {
+         "block" : "new",
+         "path" : "lib/DBIx/QuickDB/Driver/MySQL.pm",
+         "view" : "diff"
+      }
+   },
+   {
+      "commentary" : "Because MariaDB is tried first, a MariaDB server anywhere on the path wins over a MySQL or Percona install that comes earlier. That is old behavior, kept on purpose, and the notes in the documentation now say so.",
+      "highlight" : [
+         [
+            95,
+            105
+         ]
+      ],
+      "target" : {
+         "block" : "choose",
+         "mode" : "asis",
+         "path" : "lib/DBIx/QuickDB/Driver/MySQL.pm",
+         "view" : "file"
+      }
+   },
+   {
+      "commentary" : "The connection string now comes from the same small table of the two known DBDs. If the DBD cannot load, this croaks with the reason, rather than guessing the mysql one as it used to.",
+      "highlight" : [
+         [
+            484,
+            487
+         ]
+      ],
+      "target" : {
+         "block" : "connect_string",
+         "path" : "lib/DBIx/QuickDB/Driver/MySQL.pm",
+         "view" : "diff"
+      }
+   },
+   {
+      "commentary" : "A pool checks a driver before it builds databases with it. It now hands over the DBD named in its driver arguments, so the check matches what the pool will really build.",
+      "highlight" : [
+         [
+            248,
+            248
+         ]
+      ],
+      "target" : {
+         "block" : "add_driver",
+         "path" : "lib/DBIx/QuickDB/Pool.pm",
+         "view" : "diff"
+      }
+   },
+   {
+      "commentary" : "This one line is the Percona fix. Percona passed its own environment variable in here, and this method dropped it. Now it is tried first, ahead of the shared MySQL variable.",
+      "highlight" : [
+         [
+            14,
+            14
+         ]
+      ],
+      "target" : {
+         "block" : "dbd_driver_order",
+         "path" : "lib/DBIx/QuickDB/Driver/MySQLCom.pm",
+         "view" : "diff"
+      }
+   },
+   {
+      "commentary" : "The documentation now says what the code does. Notice the list of which variable each server type reads. The Community and Percona pages had claimed DBD mysql came first, which was never true.",
+      "highlight" : [
+         [
+            521,
+            547
+         ]
+      ],
+      "target" : {
+         "block" : "dbd_driver",
+         "mode" : "asis",
+         "path" : "lib/DBIx/QuickDB/Driver/MySQL.pm",
+         "view" : "file"
+      }
+   },
+   {
+      "commentary" : "Three timeout variables were read by the code but never documented. Here they are with their defaults, and a pointer to the MySQL family pages for the rest.",
+      "highlight" : [
+         [
+            176,
+            198
+         ]
+      ],
+      "target" : {
+         "block" : "SYNOPSIS",
+         "path" : "lib/DBIx/QuickDB.pm",
+         "view" : "diff"
+      }
+   },
+   {
+      "commentary" : "This test hides DBD mysql, to act like a host that only has DBD MariaDB. Asking for the hidden one must fail with a clear reason, and asking for MariaDB must connect. It runs once per local install.",
+      "highlight" : [
+         [
+            44,
+            70
+         ]
+      ],
+      "target" : {
+         "block" : "only_mariadb",
+         "mode" : "asis",
+         "path" : "t/mysql_dbd_driver.t",
+         "view" : "file"
+      }
+   },
+   {
+      "commentary" : "Last, the agent notes. With every local install present, the default test fan-out ran out of memory, so this records a smaller one that passed. The defaults themselves did not change.",
+      "highlight" : [
+         [
+            96,
+            105
+         ]
+      ],
+      "target" : {
+         "block" : "Testing",
+         "path" : "AGENTS.md",
+         "view" : "diff"
+      }
+   }
+]

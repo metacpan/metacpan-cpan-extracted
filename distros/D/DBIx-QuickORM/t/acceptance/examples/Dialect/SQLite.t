@@ -29,6 +29,13 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
         is([$parser, $formatter], ['DateTime::Format::Pg', undef], "a parser and no formatter");
     }
 
+    # bind_limit
+    {
+        my $max = $sqlite->bind_limit;                                   # 32766
+
+        is($max, 32766, "SQLite's limit since 3.32.0");
+    }
+
     # identity_sql
     {
         my $field = {
@@ -42,17 +49,69 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
         is($none, undef, "no clause for the inline integer key");
     }
 
+    # create_table_sql and drop_sql
+    {
+        my $spec = {
+            columns => [
+                {
+                    name    => 'id',
+                    db_type => 'text',
+                },
+                {
+                    name     => 'ord',
+                    db_type  => 'integer',
+                    identity => 1,
+                },
+            ],
+            pk => ['id'],
+        };
+
+        my @sql = $sqlite->create_table_sql('runs', $spec, pretty => 1);
+
+        my @want = split m/\n\n(?=CREATE)/, <<'        SQL' =~ s/^        //gmr =~ s/\n+\z//r;
+        CREATE TABLE "runs_ord_seq_34b4440c" ("n" integer PRIMARY KEY AUTOINCREMENT)
+
+        CREATE TABLE "runs" (
+            "id"     text,
+
+            "ord"    integer,
+
+            PRIMARY KEY ("id")
+        )
+
+        CREATE TRIGGER "runs_ord_identity_34b4440c" AFTER INSERT ON "runs"
+        FOR EACH ROW WHEN NEW."ord" IS NULL
+        BEGIN
+            INSERT INTO "runs_ord_seq_34b4440c" ("n") VALUES (NULL);
+            UPDATE "runs" SET "ord" = last_insert_rowid() WHERE rowid = NEW.rowid;
+            DELETE FROM "runs_ord_seq_34b4440c";
+        END
+        SQL
+        is(\@sql, \@want, "the helper table, the table, and the trigger");
+
+        my @drop = $sqlite->drop_sql('runs', 'table', $spec, temp => 1);    # ('DROP TABLE "runs"', 'DROP TABLE "runs_ord_seq_34b4440c"')
+
+        is(\@drop, ['DROP TABLE "runs"', 'DROP TABLE "runs_ord_seq_34b4440c"'], "dropping drops the helper too");
+    }
+
+    # identity_helper_table
+    {
+        my $helper = $sqlite->identity_helper_table('runs', 'ord');         # 'runs_ord_seq_34b4440c'
+
+        is($helper, 'runs_ord_seq_34b4440c', "the helper table's name");
+    }
+
     # quote_binary
     {
         my $dbh;
-        my $literal = $sqlite->quote_binary($dbh, "\xDE\xAD");    # X'dead'
+        my $literal = $sqlite->quote_binary($dbh, "\xDE\xAD");              # X'dead'
 
         is($literal, q{X'dead'}, "a blob literal");
     }
 
     # setting_sql
     {
-        my $sql = $sqlite->setting_sql(busy_timeout => 5000);     # PRAGMA busy_timeout = 5000
+        my $sql = $sqlite->setting_sql(busy_timeout => 5000);               # PRAGMA busy_timeout = 5000
 
         is($sql, 'PRAGMA busy_timeout = 5000', "a pragma");
     }
@@ -195,6 +254,37 @@ local $ENV{QORM_TEST_SETS} = join ',' => @names;
         my $key = $dialect->scan_cache_key($dbh, 'main');                 # undef for an in-memory database
 
         is(defined($key), !$in_memory, "a key only for a database file");
+    }
+
+    # identity_helper_table, raising the counter
+    {
+        my $spec = {
+            columns => [
+                {
+                    name    => 'id',
+                    db_type => 'text',
+                },
+                {
+                    name     => 'ord',
+                    db_type  => 'integer',
+                    identity => 1,
+                },
+            ],
+            pk => ['id'],
+        };
+        $dbh->do($_) for $dialect->create_table_sql('runs', $spec, temp => 1);
+        $dbh->do(q{INSERT INTO "runs" ("id", "ord") VALUES ('loaded', 40)});
+
+        my $helper = $sqlite->identity_helper_table('runs', 'ord');
+
+        my $h = $dbh->quote_identifier($helper);
+        my ($max) = $dbh->selectrow_array('SELECT MAX("ord") FROM "runs"');
+        $dbh->do(qq{INSERT INTO $h ("n") VALUES (?)}, undef, $max);
+        $dbh->do(qq{DELETE FROM $h});
+
+        $dbh->do(q{INSERT INTO "runs" ("id") VALUES ('next')});
+        my ($next) = $dbh->selectrow_array(q{SELECT "ord" FROM "runs" WHERE "id" = 'next'});
+        is($next, 41, "the next row is numbered after the loaded one");
     }
 
     # pk_sql

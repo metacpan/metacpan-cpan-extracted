@@ -1,9 +1,8 @@
 package Langertha::Reasoning::Profile;
 # ABSTRACT: Typed per-model reasoning wire-truth (accepted vocabulary + numeric bounds)
-our $VERSION = '0.505';
+our $VERSION = '0.506';
 use Moose;
 use Moose::Util::TypeConstraints;
-use Carp qw( croak );
 
 
 # The normalized ascending reasoning vocabulary, defined ONCE and reused. A
@@ -227,23 +226,23 @@ my $DEFAULT;
 
 # developers.openai.com/api/docs/guides/reasoning + per-model pages,
 # advisor-verified 2026-09-01 (karr k140); gpt-6-astra 2026-09-14 (karr k151).
-my $OPENAI_SRC = 'developers.openai.com/api/docs/guides/reasoning; k140 2026-09-01, gpt-6 k151 2026-09-14';
+my $OPENAI_SRC = 'developers.openai.com/api/docs/guides/reasoning; checked 2026-09-01, gpt-6 2026-09-14';
 # ai.google.dev/gemini-api/docs/thinking level table, verified 2026-09-01
 # (karr k140); gemini-3.8-flash 2026-09-14 (karr k153).
-my $GEMINI3_SRC = 'ai.google.dev/gemini-api/docs/thinking; k140 2026-09-01, 3.8-flash k153 2026-09-14';
+my $GEMINI3_SRC = 'ai.google.dev/gemini-api/docs/thinking; checked 2026-09-01, 3.8-flash 2026-09-14';
 # ai.google.dev/gemini-api/docs/thinking budget table (2.5), advisor-verified
 # 2026-09-16 (karr k173).
-my $GEMINI25_SRC = 'ai.google.dev/gemini-api/docs/thinking budget table; k173 2026-09-16';
+my $GEMINI25_SRC = 'ai.google.dev/gemini-api/docs/thinking budget table; checked 2026-09-16';
 # ai.google.dev/gemini-api/docs/generate-content/latest-model + the Vertex
 # gemini-4-argon guide, fetched 2026-10-19 (karr k381) -- doc-sourced, not live.
-my $GEMINI4_SRC = 'ai.google.dev/gemini-api/docs/generate-content/latest-model + Vertex gemini-4-argon guide; k381 2026-10-19 (doc-sourced, not live)';
+my $GEMINI4_SRC = 'ai.google.dev/gemini-api/docs/generate-content/latest-model + Vertex gemini-4-argon guide; checked 2026-10-19 (doc-sourced, not live)';
 # Self-hosted Qwen3.x reasoning family: the loaded model's chat template — NOT
 # the vLLM/SGLang/llama.cpp server — fixes the accepted reasoning_effort
 # vocabulary. Live-probed 2026-09-17 on a cortex vLLM server (karr k79/k180):
 # Qwen/Qwen3.8-27B-FP8 400s on reasoning_effort=high ("Unexpected reasoning
 # effort high. Supported types are xhigh (default), medium, and low."), accepting
 # only none/low/medium/xhigh.
-my $QWEN_SELFHOSTED_SRC = 'live-probed 2026-09-17 cortex vLLM Qwen/Qwen3.8-27B-FP8: reasoning_effort high->400, accepts none/low/medium/xhigh (k79/k180)';
+my $QWEN_SELFHOSTED_SRC = 'live-probed 2026-09-17 cortex vLLM Qwen/Qwen3.8-27B-FP8: reasoning_effort high->400, accepts none/low/medium/xhigh';
 
 # karr k176: 'max' is Responses-only for the gpt-6 and gpt-5.6 generations. The
 # gpt-5.6 split is live-confirmed (2026-09-16 on gpt-5.6-terra): Chat Completions
@@ -251,28 +250,28 @@ my $QWEN_SELFHOSTED_SRC = 'live-probed 2026-09-17 cortex vLLM Qwen/Qwen3.8-27B-F
 # 'medium', 'high', and 'xhigh'."), Responses reasoning.effort=max -> HTTP 200.
 # The gpt-6 split is doc-sourced (advisor Azure mirror, same Responses-only-max
 # pattern) — not live-probed.
-my $OPENAI_K176_LIVE = "$OPENAI_SRC; k176 2026-09-16 live gpt-5.6-terra: chat reasoning_effort=max->400, responses reasoning.effort=max->200";
-my $OPENAI_K176_DOC  = "$OPENAI_SRC; k176 gpt-6 max Responses-only (advisor Azure mirror, doc-sourced, not live-probed)";
+my $OPENAI_K176_LIVE = "$OPENAI_SRC; live-probed 2026-09-16 on gpt-5.6-terra: chat reasoning_effort=max->400, responses reasoning.effort=max->200";
+my $OPENAI_K176_DOC  = "$OPENAI_SRC; gpt-6 max is Responses-only (advisor Azure mirror, doc-sourced, not live-probed)";
 # karr k174: gpt-5.1 is gated (Azure Foundry reasoning table, advisor-verified
 # 2026-09-16 — doc-sourced, NOT live-probed). Base gpt-5.1 drops minimal/xhigh/max
 # (none|low|medium|high); gpt-5.1-codex-max re-adds xhigh (still no max). Both
 # wires identical (xhigh is not Responses-only), so no openai_levels split.
-my $OPENAI_K174_DOC  = "$OPENAI_SRC; k174 gpt-5.1 gate (Azure Foundry reasoning table, advisor-verified 2026-09-16, doc-sourced not live)";
+my $OPENAI_K174_DOC  = "$OPENAI_SRC; gpt-5.1 gate (Azure Foundry reasoning table, advisor-verified 2026-09-16, doc-sourced not live)";
 # karr k177: Claude 4.6 (opus/sonnet) accepts low|medium|high|max but NOT xhigh
 # — Anthropic's effort doc lists 4.6 under `max` yet not under `xhigh`; 4.7+/5
 # take the full set. Advisor-verified 2026-09-16 (doc-sourced, NOT live-probed).
-my $ANTHROPIC_K177_DOC = 'platform.claude.com output_config.effort doc; k177 2026-09-16 claude-4.6 no xhigh (advisor-verified, doc-sourced not live)';
+my $ANTHROPIC_K177_DOC = 'platform.claude.com output_config.effort doc; 2026-09-16 claude-4.6 takes no xhigh (advisor-verified, doc-sourced not live)';
 # karr k208: xAI reasoning page (updated 2026-09-21), advisor-verified
 # 2026-09-25 — doc-sourced, NOT live-probed (the reply to an off-enum value,
 # 400 or ignored, is unverified).
-my $XAI_K208_DOC = 'docs.x.ai/developers/model-capabilities/text/reasoning; k208 2026-09-25 (advisor-verified, doc-sourced not live)';
+my $XAI_K208_DOC = 'docs.x.ai/developers/model-capabilities/text/reasoning; checked 2026-09-25 (advisor-verified, doc-sourced not live)';
 
 # karr k209: MiniMax chat/completions + /anthropic request schemas, advisor
 # 2026-09-25 — doc-sourced, NOT live-probed.
-my $MINIMAX_K209_DOC = 'platform.minimax.io openapi-chat-openai.json + openapi-chat-anthropic.json; k209 2026-09-25 (advisor-verified, doc-sourced not live)';
+my $MINIMAX_K209_DOC = 'platform.minimax.io openapi-chat-openai.json + openapi-chat-anthropic.json; checked 2026-09-25 (advisor-verified, doc-sourced not live)';
 # karr k215: Kimi Messages API + Claude Code guide, advisor 2026-09-25 —
 # doc-sourced, NOT live-probed (budget_tokens on `enabled` unverified).
-my $KIMI_K215_DOC = 'platform.kimi.ai docs/api/messages.md + docs/guide/claude-code-kimi.md; k215 2026-09-25 (advisor-verified, doc-sourced not live; budget_tokens unverified)';
+my $KIMI_K215_DOC = 'platform.kimi.ai docs/api/messages.md + docs/guide/claude-code-kimi.md; checked 2026-09-25 (advisor-verified, doc-sourced not live; budget_tokens unverified)';
 # $levels is the superset a family accepts on the `responses` (Responses API)
 # wire; $extra{openai_levels} is the narrower Chat Completions set, defaulting to
 # $levels when the two wires agree. The k176 per-wire max split is exactly this
@@ -315,7 +314,7 @@ sub _non_reasoning_like {
   return $like->meta->clone_object( $like,
     model_match        => $match,
     is_reasoning_model => 0,
-    source             => $like->source . "; k186 non-reasoning chat carve-out",
+    source             => $like->source . "; non-reasoning chat carve-out",
   );
 }
 
@@ -383,7 +382,7 @@ sub _family_profiles {
       levels       => [@ANTHROPIC_EFFORT_LEVELS],
       can_disable  => 0,
       disable_form => 'absent',
-      source       => 'Anthropic Messages API; Fable/Mythos always-on thinking, k173 2026-09-16',
+      source       => 'Anthropic Messages API; Fable/Mythos always-on thinking, checked 2026-09-16',
     ),
 
     # OpenAI generation ladders. gpt-6 (astra): no none/minimal. gpt-5.6 /
@@ -436,7 +435,7 @@ sub _family_profiles {
       levels                => [@ANTHROPIC_EFFORT_LEVELS],
       default_reasoning_off => 1,
       is_reasoning_model    => 1,
-      source                => 'k185 2026-09-19 live: gpt-5.2/5.4 no-effort default reasoning off; effort ladder uncurated (passthrough)',
+      source                => 'live-probed 2026-09-19: gpt-5.2/5.4 no-effort default reasoning off; effort ladder uncurated (passthrough)',
     ),
     _openai_profile( qr/\Agpt-5(?![.\d])/,
       [qw( minimal low medium high )], disable_form => 'absent',
@@ -450,14 +449,14 @@ sub _family_profiles {
     # all, so it is an unknown id (non-reasoning, temperature kept). The undotted
     # gpt-6 and o-series rows carry the same guard (gpt-60, o10 are unknown).
     _openai_passthrough( qr/\Agpt-5\.\d(?!\d)/, 1,
-      'k186: uncurated gpt-5.N reasoning line; effort ladder passthrough' ),
+      'uncurated gpt-5.N reasoning line; effort ladder passthrough' ),
     _openai_passthrough( qr/\Ao\d(?!\d)/, 1,
-      'k186: OpenAI o-series reasoning models; effort ladder passthrough' ),
+      'OpenAI o-series reasoning models; effort ladder passthrough' ),
     # Non-reasoning OpenAI chat models (karr k186), marked explicitly so the
     # classification never falls out of the default: gpt-4o / gpt-4.1 (and the
     # rest of gpt-4*). Same passthrough serialization as the unlisted default.
     _openai_passthrough( qr/\Agpt-4/, 0,
-      'k186: non-reasoning gpt-4 line (gpt-4o, gpt-4.1); effort ladder passthrough' ),
+      'non-reasoning gpt-4 line (gpt-4o, gpt-4.1); effort ladder passthrough' ),
 
     # xAI grok (karr k208): grok-4.6 / grok-4.7 (and later single-digit 4.N)
     # accept low|medium|high|xhigh, grok-4.5 low|medium|high; reasoning cannot
@@ -481,7 +480,7 @@ sub _family_profiles {
     # Engine::Moonshot only). (?!\d): kimi-k30 is an unknown id (k196 guard).
     _openai_profile( qr/\Akimi-k3(?!\d)/,
       [qw( low high max )],
-      source => 'platform.kimi.ai use-reasoning-effort + api/chat + api/messages; k207 2026-09-25 (advisor-verified, doc-sourced not live)',
+      source => 'platform.kimi.ai use-reasoning-effort + api/chat + api/messages; checked 2026-09-25 (advisor-verified, doc-sourced not live)',
       can_disable => 0, disable_form => 'absent' ),
 
     # Thinking-toggle families (karr k209, k215): the wire takes a `thinking`
@@ -583,11 +582,18 @@ sub _family_profiles {
       budget_min => 128, budget_max => 32768, dynamic_value => -1, can_disable => 0,
       disable_form => 'absent', source => $GEMINI25_SRC,
     ),
+    # Any other 2.5 id (computer-use, live / audio variants not under -flash,
+    # future ids): only Flash and Flash-Lite are documented to take
+    # thinkingBudget 0, so the catch-all claims no off_value and behaves like
+    # Pro -- a thinking_enabled => 0 is dropped with a carp rather than sent as
+    # a budget the model may reject (karr k384 review). The bounds are the
+    # intersection of the documented 2.5 rows (Flash-Lite's 512 floor, Flash's
+    # 24576 ceiling), so a BudgetPolicy clamp never lands on 0 here.
     __PACKAGE__->new(
       model_match => qr/\Agemini-2\.5(?!\d)/,
       control => 'budget', wire_format => 'gemini', levels => [],
-      budget_min => 0, budget_max => 24576, off_value => 0, dynamic_value => -1,
-      disable_form => 'budget_zero', source => $GEMINI25_SRC,
+      budget_min => 512, budget_max => 24576, dynamic_value => -1, can_disable => 0,
+      disable_form => 'absent', source => $GEMINI25_SRC,
     ),
 
     # Gemini 3 thinkingLevel families, most-specific-first: 3.7/3.8-flash and
@@ -621,7 +627,7 @@ sub _family_profiles {
       control     => 'effort',
       wire_format => 'anthropic',
       levels      => [@ANTHROPIC_EFFORT_LEVELS],
-      source      => 'Anthropic Messages API output_config.effort; k173 2026-09-16',
+      source      => 'Anthropic Messages API output_config.effort; checked 2026-09-16',
     ),
 
     # GPT-OSS on Ollama: the one family that takes graded level STRINGS on the
@@ -637,7 +643,7 @@ sub _family_profiles {
       wire_format   => 'ollama',
       levels        => [@ANTHROPIC_EFFORT_LEVELS],
       ollama_levels => [qw( low medium high max )],
-      source        => 'live-probed 2026-09-17 via ollama.com gpt-oss:20b (k175)',
+      source        => 'live-probed 2026-09-17 via ollama.com gpt-oss:20b',
     ),
   );
 }
@@ -683,7 +689,7 @@ Langertha::Reasoning::Profile - Typed per-model reasoning wire-truth (accepted v
 
 =head1 VERSION
 
-version 0.505
+version 0.506
 
 =head1 SYNOPSIS
 
@@ -695,7 +701,7 @@ version 0.505
 
 Immutable value object holding what a reasoning model's wire literally accepts —
 the linchpin datatype behind L<Langertha::Reasoning>. It carries the two
-non-overridable categories from karr k173's three-category taxonomy: the
+non-overridable categories of the three-category reasoning taxonomy: the
 B<accepted vocabulary + native control type> (which levels the wire takes,
 effort/budget/boolean) and the B<provider-enforced numeric bounds & magic
 values> (Gemini 2.5's budget floor/ceiling, C<0>=off, C<-1>=dynamic). The
@@ -730,10 +736,10 @@ Gemini 3 family it is the accepted C<thinkingLevel> subset.
 =head2 levels_by_wire
 
 Per-wire refinement of L</levels> for a family whose accepted set differs
-between the wires it speaks (the OpenAI C<openai> vs C<responses> axis, karr
-k176). The gpt-6 and gpt-5.6 generations drop C<max> on the C<openai> (Chat
+between the wires it speaks (the OpenAI C<openai> vs C<responses> axis).
+The gpt-6 and gpt-5.6 generations drop C<max> on the C<openai> (Chat
 Completions) wire while keeping it on C<responses> — C<max> is Responses-only
-(live-confirmed 2026-09-16, karr k176). A family whose wires agree populates
+(live-confirmed 2026-09-16). A family whose wires agree populates
 both keys with the same set; the unlisted-id default leaves it empty (no
 per-wire restriction).
 
@@ -742,7 +748,7 @@ per-wire restriction).
 The graded level strings this model accepts on Ollama's C<options.think> knob,
 in place of the model-agnostic boolean. Set only on the GPT-OSS family, which
 ignores C<think:true>/C<think:false> and instead takes C<low|medium|high|max>
-(live-probed 2026-09-17 via ollama.com gpt-oss:20b, k175). L</has_ollama_levels>
+(live-probed 2026-09-17 via ollama.com gpt-oss:20b). C<has_ollama_levels>
 gates L<Langertha::Reasoning/to_ollama> between the level-string and boolean
 serializations; unset for every other model (they take the boolean).
 
@@ -771,11 +777,11 @@ non-default C<temperature> while reasoning is active. C<1> is set explicitly on
 the o-series, the gpt-5 line (non-chat), the single-digit gpt-5.N lines
 (non-chat) and gpt-6 (with its single-digit gpt-6.N point releases). A
 multi-digit id such as C<gpt-5.10> or C<gpt-6.10> matches no family and is an
-unknown id (karr k196, k201).
+unknown id.
 The explicit non-reasoning entries (gpt-4o / gpt-4.1 and every C<gpt-5-chat> /
 C<gpt-5.N-chat> id) carry C<0>, and so does the unlisted-id default: an unknown
 model never classifies as reasoning, because wrongly dropping a caller's
-temperature is the worse error (karr k186). Only the OpenAI families are
+temperature is the worse error. Only the OpenAI families are
 curated; a C<0> on another family (Claude, Gemini, Qwen, GPT-OSS) means "not
 classified", not "known non-reasoning". Consumed read-only by
 L<Langertha::Engine::OpenAI/_temperature_rejected_by_reasoning>.
@@ -792,7 +798,7 @@ read by L</thinking_toggle_for>).
 
 Set only on a B<thinking-toggle> model: one whose wire takes a C<thinking>
 object with an on/off C<type> and no effort level (MiniMax-M3 / M2.x, Kimi
-K2.x; karr k209, k215). Its value is the "on" type the model takes:
+K2.x). Its value is the "on" type the model takes:
 C<adaptive> (MiniMax) or C<enabled> (Kimi). When set, L<Langertha::Reasoning>
 serializes the effort onto that toggle on the C<openai> and C<anthropic> wires
 instead of an effort field (see L</thinking_toggle_for>); the level ladder
@@ -814,6 +820,8 @@ C<low>|C<high> collapse an unknown model takes). The name predates Gemini 4.
 
 =head2 budget_min
 
+Lower provider-enforced C<thinkingBudget> bound; see L</budget_max> for the shared description.
+
 =head2 budget_max
 
 Provider-enforced integer C<thinkingBudget> bounds for a C<budget>-control
@@ -824,7 +832,9 @@ through verbatim, as today).
 =head2 off_value
 
 The magic C<thinkingBudget> that disables thinking (Gemini flash / flash-lite:
-C<0>); C<undef> where the family cannot disable (Gemini 2.5 pro).
+C<0>); C<undef> where the family cannot disable (Gemini 2.5 pro) and on the
+Gemini 2.5 catch-all row (any other 2.5 id, e.g. computer-use), where
+switching off is not documented.
 
 =head2 dynamic_value
 
@@ -846,7 +856,7 @@ L</can_disable>): they carry an effort but never a C<thinking> block.
     $profile->thinking_toggle_for('none')   # { type => 'disabled' } on MiniMax-M3
     $profile->thinking_toggle_for('high')   # { type => 'adaptive' }
 
-The C<thinking> object a thinking-toggle model (L</has_thinking_on>) takes for
+The C<thinking> object a thinking-toggle model (C<has_thinking_on>) takes for
 a normalized effort: C<none> gives C<< { type =E<gt> 'disabled' } >> when
 L</disable_form> is C<thinking_disabled>, and nothing (C<undef>) on a model
 that cannot turn thinking off — the field is omitted and the server default
@@ -869,7 +879,7 @@ Whether the effort maps onto this model's C<output_config.effort> vocabulary.
 Per-model, checking membership in the resolved profile's own L</levels> rather
 than a uniform Anthropic set: Claude 4.6 (opus/sonnet) accepts
 C<low|medium|high|max> but B<not> C<xhigh>, while Claude 4.7+/5 accept the full
-C<low|medium|high|xhigh|max> (karr k177). The normalized C<none>/C<minimal> have
+C<low|medium|high|xhigh|max>. The normalized C<none>/C<minimal> have
 no Anthropic equivalent and are absent from every Claude profile's C<levels>.
 
 =head2 gemini_level_for
@@ -892,7 +902,7 @@ Maps the normalized effort onto the GPT-OSS C<options.think> level vocabulary
 C<xhigh>/C<max> become C<max>, C<medium> and C<high> pass through. GPT-OSS
 always reasons, so C<none> collapses onto the floor C<low> rather than an off
 state (there is no off — C<think:false> is ignored). Mirrors
-L</gemini_level_for>; only meaningful when L</has_ollama_levels> is true.
+L</gemini_level_for>; only meaningful when C<has_ollama_levels> is true.
 
 =head2 for_model
 

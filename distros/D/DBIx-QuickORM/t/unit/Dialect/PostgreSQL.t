@@ -28,8 +28,40 @@ is($D->supports_isolation,          1,                                      "Lev
 
 my ($dbh, $sql) = fake_dbh();
 $D->init_session($dbh, 'UTC');
-is($sql,                   ["SET client_encoding TO 'UTF8'", "SET TIME ZONE 'UTC'", "SET DateStyle TO 'ISO, YMD'"], "UTF-8 client encoding, the time zone by name, then ISO dates");
-is($dbh->{pg_enable_utf8}, 1,                                                                                       "pg_enable_utf8 turned on");
+is($sql,                   ["SELECT set_config('client_encoding', 'UTF8', false), set_config('TimeZone', 'UTC', false), set_config('DateStyle', 'ISO, YMD', false)"], "UTF-8 client encoding, the time zone by name, and ISO dates, in one statement");
+is($dbh->{pg_enable_utf8}, 1,                                                                                                                                         "pg_enable_utf8 turned on");
+
+subtest namespace_and_scan_key => sub {
+    my $key_sql = q{SELECT pg_my_temp_schema(), inet_server_addr(), current_user, current_setting('search_path'), current_setting('quote_all_identifiers')};
+    my $both    = q{SELECT current_schema(), pg_my_temp_schema(), inet_server_addr(), current_user, current_setting('search_path'), current_setting('quote_all_identifiers')};
+    my @session = (undef, '10.0.0.5', 'app', '"$user", public', 'off');
+
+    my @sql;
+    my $answer = sub {
+        my ($ns, $temp) = @_;
+        return mock {Driver => {Name => 'Pg'}, Name => 'dbname=app', Username => 'app', pg_host => 'db1', pg_port => 5432, pg_db => 'app', pg_user => 'app'} => (
+            add => [selectrow_array => sub { push @sql => $_[1]; my @r = ($temp, @session[1 .. $#session]); $_[1] eq $both ? ($ns, @r) : $_[1] eq $key_sql ? @r : $ns }],
+        );
+    };
+
+    my $dbh = $answer->('public');
+    my @got = $D->_namespace_and_scan_key($dbh);
+    is(\@sql, [$both],                                        "Connecting reads the namespace and the key in one query");
+    is(\@got, ['public', $D->scan_cache_key($dbh, 'public')], "and gets the same key as scan_cache_key()");
+
+    is([$D->_namespace_and_scan_key($answer->('public', 99))], ['public', undef], "No key with temporary tables");
+    is([$D->_namespace_and_scan_key($answer->(undef))],        [undef,    undef], "No key without a current schema");
+
+    {
+
+        package My::Test::PgKey;
+        our @ISA = ('DBIx::QuickORM::Dialect::PostgreSQL');
+        sub scan_cache_key { 'mine' }
+    }
+    @sql = ();
+    is([My::Test::PgKey->_namespace_and_scan_key($answer->('public'))], ['public', 'mine'],          "A subclass's scan_cache_key() is used");
+    is(\@sql,                                                           ['SELECT current_schema()'], "after namespace()");
+};
 
 is($D->_server_version({pg_server_version => 110004}), 110004, "The server version is pg_server_version");
 like($D->new(server_version => 110000)->unique_sql, qr/i\.indnkeyatts - 1/, "Unique keys leave out INCLUDE columns on PostgreSQL 11 and later");

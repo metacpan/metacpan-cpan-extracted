@@ -151,7 +151,7 @@ my $reader = Aion::Annotation::Reader->new('todo');
 
 ```perl
 my $reader = Aion::Annotation::Reader->new('todo');
-"$reader" # => Aion::Annotation::Reader<ann,etc/annotation/todo.ann>
+"$reader" # => Aion::Annotation::Reader<etc/annotation/todo.ann>
 ```
 
 # CONSTANTS
@@ -216,9 +216,9 @@ $line =~ Aion::Annotation::Reader::MTIME_REGEX;
 
 ```perl
 my $reader = Aion::Annotation::Reader->new('todo');
-ref $reader       # -> "Aion::Annotation::Reader"
-$reader->{type}   # -> "ann"
-$reader->path     # -> "etc/annotation/todo.ann"
+ref $reader    # => Aion::Annotation::Reader
+$reader->{ann} # => todo
+$reader->path  # => etc/annotation/todo.ann
 ```
 
 Вызов допустим и у экземпляра:
@@ -228,11 +228,11 @@ my $reader = Aion::Annotation::Reader->new('todo');
 $reader->new('todo')->path  # -> "etc/annotation/todo.ann"
 ```
 
-Если файла нет – бросается исключение:
+Если файла нет, объект всё равно создаётся – просто файл не будет открыт:
 
 ```perl
-eval { Aion::Annotation::Reader->new('no_such_annotation') };
-$@ # ~> ^etc/annotation/no_such_annotation\.ann: 
+my $reader = Aion::Annotation::Reader->new('no_such_annotation');
+$reader->path    # -> "etc/annotation/no_such_annotation.ann"
 ```
 
 ## path ()
@@ -242,6 +242,18 @@ $@ # ~> ^etc/annotation/no_such_annotation\.ann:
 ```perl
 my $reader = Aion::Annotation::Reader->new(Aion::Annotation::Reader::READ_REMARKS);
 $reader->path  # -> "etc/annotation/remarks.ini"
+```
+
+## exists ()
+
+Существует ли файл на диске:
+
+```perl
+my $reader = Aion::Annotation::Reader->new('todo');
+$reader->exists  # -> 1
+
+my $missing = Aion::Annotation::Reader->new('no_such_annotation');
+$missing->exists  # -> undef
 ```
 
 ## next ()
@@ -254,6 +266,14 @@ my $reader = Aion::Annotation::Reader->new('todo');
 scalar $reader->next # --> {pkg => 'For::Test', name => 'abc', line => '5', annotation => 'add1'}
 scalar $reader->next # --> {pkg => 'For::Test', name => 'xyz', line => '11', annotation => 'add2'}
 scalar $reader->next # -> undef
+```
+
+Если файл не был открыт, `next` сразу возвращает `undef` (и ничего не читает):
+
+```perl
+my $missing = Aion::Annotation::Reader->new('no_such_annotation');
+scalar $missing->next # -> undef
+0+($missing->next)   # -> 0
 ```
 
 ## DESTROY ()
@@ -299,7 +319,7 @@ Aion::Annotation::Reader::detect_remark($reader, "For::Test#abc,9=Is property\\n
 
 ## detect_mtime ($self, $line)
 
-Распознаёт строку времени обновления. Поле `mtime` — это unixtime (в локальном часовом поясе):
+Распознаёт строку времени обновления. Поле `mtime` – это unixtime (в локальном часовом поясе):
 
 ```perl
 use Time::Local qw/timelocal/;

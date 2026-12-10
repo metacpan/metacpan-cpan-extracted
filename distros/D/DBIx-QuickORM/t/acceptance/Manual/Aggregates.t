@@ -101,7 +101,7 @@ do_for_pg {
                 agg => [max => 'id'],
                 fk  => 'posts',
             },
-        })->order_by('user_id')->first;
+        })->order_by('user_id')->one;
 
         my $author = $stat->follow_fk('users')->only;    # through user_id
         my $latest = $stat->follow_fk('posts')->only;    # through latest

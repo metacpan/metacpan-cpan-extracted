@@ -5,7 +5,7 @@ use warnings;
 use Scalar::Util qw/reftype/;
 use DBIx::QuickDB::Util qw/find_bin/;
 
-our $VERSION = '0.000066';
+our $VERSION = '0.000067';
 
 use parent 'DBIx::QuickDB::Driver';
 
@@ -53,8 +53,27 @@ sub viable {
     push @bad => "'DBD::DuckDB' module could not be loaded, needed for connecting" unless $DBDDUCKDB;
     push @bad => "'duckdb' command is missing, needed for loading SQL"              unless $check{+DUCKDB};
 
+    # The CLI writes the database file that DBD::DuckDB then opens, and DuckDB cannot read a file from a newer version.
+    if (!@bad && -x $check{+DUCKDB}) {
+        (my $cli = version_string(\%check) // '') =~ s/\s+\z//;
+        my $lib = eval { DBD::DuckDB::FFI::duckdb_library_version() } // 'unknown';
+        push @bad => "The 'duckdb' command ($cli) is newer than the DuckDB library DBD::DuckDB uses ($lib), which cannot read the files it writes"
+            if $this->_cli_is_newer($cli, $lib);
+    }
+
     return (1, undef) unless @bad;
     return (0, join "\n" => @bad);
+}
+
+# True when the CLI's major.minor version is above the library's. A version it cannot parse counts as matching.
+sub _cli_is_newer {
+    my $this = shift;
+    my ($cli, $lib) = @_;
+
+    my @cli = ($cli // '') =~ m/(\d+)\.(\d+)/ or return 0;
+    my @lib = ($lib // '') =~ m/(\d+)\.(\d+)/ or return 0;
+
+    return ($cli[0] <=> $lib[0] || $cli[1] <=> $lib[1]) > 0 ? 1 : 0;
 }
 
 sub init {
@@ -147,6 +166,11 @@ Required for connecting to the database.
 Required for C<load_sql>. DBD::DuckDB cannot prepare multiple statements at
 once, so SQL files are piped through the CLI which handles multi-statement
 input.
+
+The CLI writes the database file that DBD::DuckDB opens, and DuckDB cannot
+read a file written by a newer version. The driver is not viable when the
+CLI's major and minor version is newer than the DuckDB library DBD::DuckDB
+uses, as when Alien::DuckDB bundled an older DuckDB than the system one.
 
 =back
 

@@ -10,7 +10,7 @@ use warnings;
 use autodie qw(:all);
 
 use File::Spec;
-use JSON::PP ();
+use JSON::MaybeXS ();
 use Sub::Private { mode => 'enforce' };
 
 use App::FileSync qw(json_encode json_decode read_text write_atomic validate_repo_name);
@@ -22,9 +22,15 @@ use App::FileSync::Constants qw(
 use App::FileSync::I18N qw(throw strip_location);
 use App::FileSync::IO qw(ensure_dir);
 
-use version; our $VERSION = version->declare('0.003.1');
+use version; our $VERSION = version->declare('0.004.1');
 
-# Patterns that must never enter a manifest; they are excluded on both sides.
+# Patterns that must never enter a manifest, whatever a repo's ignore list
+# says: the root marker, the temporary files a killed transfer leaves behind,
+# and a replica's snapshots.  A repo created with its own list replaces
+# @DEFAULT_IGNORE, so with_reserved_ignore() adds these back.
+our @RESERVED_IGNORE = ($ROOT_MARKER, "$TEMP_PREFIX*", $SNAPSHOT_DIR);
+
+# The ignore list of a new repo.
 our @DEFAULT_IGNORE = (
 	$ROOT_MARKER,
 	"$TEMP_PREFIX*",
@@ -452,8 +458,8 @@ sub default_repo_config {
 		max_deletes        => $MAX_DELETES,
 		max_delete_percent => $MAX_DELETE_PERCENT,
 		conflicts          => 'inline',
-		preserve_mode      => JSON::PP::true,
-		allow_symlinks     => JSON::PP::false,
+		preserve_mode      => JSON::MaybeXS::true,
+		allow_symlinks     => JSON::MaybeXS::false,
 		clients            => {},
 		ignore             => [ @DEFAULT_IGNORE ],
 	};
@@ -466,7 +472,8 @@ Purpose: read a repo's policy from the server root.
 Args: C<$root>, C<$repo>.
 
 Returns: the configuration hashref; C<ignore> is always an array and
-C<clients> always a hash.
+C<clients> always a hash.  The ignore list is the stored one: callers that
+match paths pass it through L</with_reserved_ignore>.
 
 Side Effects: none.
 
@@ -521,6 +528,59 @@ sub load_repo {
 	$config->{clients} = {} unless ref($config->{clients}) eq 'HASH';
 
 	return $config;
+}
+
+=head2 with_reserved_ignore
+
+Purpose: an ignore list that also covers the names filesync keeps for itself.
+
+Args: C<\@patterns> (not changed).
+
+Returns: a new arrayref: C<@patterns>, then each of C<@RESERVED_IGNORE> (the
+root marker C<.filesync-root>, temporary files C<.filesync-tmp-*> and the
+snapshot directory C<.filesync-snapshots>) that the list does not already
+hold.  Appended last, they win over an earlier negation.
+
+Side Effects: none.
+
+Usage:
+
+	my $ignore = App::FileSync::Ignore->new(
+		patterns => App::FileSync::Config::with_reserved_ignore($config->{ignore}),
+	);
+
+=head3 EXAMPLE
+
+	# A repo created with --ignore '*.bak' still never syncs the temporary
+	# file a killed transfer left behind.
+	my $patterns = App::FileSync::Config::with_reserved_ignore(['*.bak']);
+	# [ '*.bak', '.filesync-root', '.filesync-tmp-*', '.filesync-snapshots' ]
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	[ { name => 'patterns', type => 'arrayref' } ]
+
+=head4 OUTPUT
+
+	{ type => 'arrayref' }
+
+=head3 MESSAGES
+
+None: it raises nothing.
+
+=head3 FORMAL SPECIFICATION
+
+	with_reserved_ignore(ps) = ps ⁀ ⟨ r : RESERVED | r ∉ ran ps ⟩
+
+=cut
+
+sub with_reserved_ignore {
+	my ($patterns) = @_;
+
+	my %have = map { $_ => 1 } grep { defined } @{$patterns};
+	return [ @{$patterns}, grep { !$have{$_} } @RESERVED_IGNORE ];
 }
 
 =head2 save_repo

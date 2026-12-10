@@ -2,7 +2,7 @@ package DBIx::QuickORM::SchemaBuilder::Table;
 use strict;
 use warnings;
 
-our $VERSION = '0.000034';
+our $VERSION = '0.000035';
 
 use Carp qw/croak/;
 use Scalar::Util qw/blessed/;
@@ -130,7 +130,7 @@ $name - Required: The column's name.
 
 =item * primary_key => 1 - Optional: Makes the column part of the primary key, in the order added.
 
-=item * identity => 1 - Optional: Makes it an identity column, which the database numbers.
+=item * identity => 1 - Optional: Makes it an identity column, which the database numbers (on SQLite through a trigger, unless it is the integer primary key). Give C<\%by_dialect> of true or false values to choose per database. The build croaks if that hash has no entry for the dialect.
 
 =item * unique => 1 - Optional: Makes the column unique.
 
@@ -146,7 +146,7 @@ $name - Required: The column's name.
 
 =item * check => \$sql - Optional: A check on the column.
 
-=item * collate => $name - Optional: The column's collation, or C<\%by_dialect>.
+=item * collate => $name - Optional: The column's collation, or C<\%by_dialect> with undef for none on a dialect.
 
 =back
 
@@ -209,10 +209,11 @@ sub add_column {
     my @bad  = sort grep { !$COLUMN_OPTS{$_} } keys %opts;
     croak "column '$name' got unknown option(s): " . join(', ' => @bad) if @bad;
 
-    for my $opt (qw/db_type collate/) {
+    for my $opt (qw/db_type collate identity/) {
         my $value = $opts{$opt};
-        next                                                                              unless ref($value);
-        croak "column '$name': '$opt' must be a string or a hashref of database => value" unless ref($value) eq 'HASH';
+        next unless ref($value);
+        my $plain = $opt eq 'identity' ? 'a true or false value' : 'a string';
+        croak "column '$name': '$opt' must be $plain, or a hashref of database => value" unless ref($value) eq 'HASH';
         my @keys = sort grep { !$DB_TYPE{$_} } keys %$value;
         croak "column '$name': '$opt' names unknown database(s): " . join(', ' => @keys) . ". The known ones are: " . join(', ' => sort keys %DB_TYPE) if @keys;
     }

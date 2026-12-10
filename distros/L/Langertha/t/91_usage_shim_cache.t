@@ -3,9 +3,10 @@
 use strict;
 use warnings;
 use Test2::Bundle::More;
-use JSON::MaybeXS;
-use HTTP::Response;
 use Path::Tiny qw( path );
+
+use lib path(__FILE__)->parent->child('lib')->stringify;
+use Test::FixtureHTTP qw( fixture_http );
 
 use Langertha::Usage;
 use Langertha::Pricing;
@@ -27,17 +28,6 @@ use Langertha::Engine::LMStudioAnthropic;
 # streaming path alike, and must not leak onto the other Anthropic engines.
 # Usage->merge used to drop the cache counts and the flag, so a summed Usage
 # priced every cached token at the full input rate.
-
-my $data_dir = path(__FILE__)->parent->child('data');
-my $json     = JSON::MaybeXS->new->canonical(1)->utf8(1);
-
-sub fixture_http {
-  my ($name) = @_;
-  my $http = HTTP::Response->new( 200, 'OK' );
-  $http->header( 'Content-Type' => 'application/json' );
-  $http->content( $data_dir->child("$name.json")->slurp_raw );
-  return $http;
-}
 
 sub usd_is {
   my ( $got, $want, $name ) = @_;
